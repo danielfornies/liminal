@@ -1,0 +1,131 @@
+import { openSpanOf } from '../construction/edgeFrame';
+import { archetypes } from '../design/archetypes';
+import { worldConfig } from '../design/worldConfig';
+import { zones } from '../design/zones';
+import type { Vec2 } from '../types/geometry';
+import type { ChunkCoordinates, Side } from '../types/world';
+import type { WorldLayout } from '../world/WorldLayout';
+import { element } from './dom';
+
+export type MinimapView = { position: Vec2; yaw: number; targetEdge?: { chunk: ChunkCoordinates; side: Side } };
+
+const radiusInChunks = 5;
+const cellPixels = 30;
+
+/** A top-down plan of the chunks around the player: zones, archetypes and every edge's opening. */
+export class Minimap {
+    private readonly canvas = element('canvas', { className: 'minimap' });
+    private readonly context: CanvasRenderingContext2D;
+
+    constructor(
+        parent: HTMLElement,
+        private readonly layout: WorldLayout,
+    ) {
+        const size = (radiusInChunks * 2 + 1) * cellPixels;
+        this.canvas.width = size * devicePixelRatio;
+        this.canvas.height = size * devicePixelRatio;
+        this.canvas.style.width = `${size}px`;
+        this.canvas.style.height = `${size}px`;
+        const context = this.canvas.getContext('2d');
+        if (!context) throw new Error('2D canvas unavailable');
+
+        this.context = context;
+        parent.append(this.canvas);
+    }
+
+    set visible(visible: boolean) {
+        this.canvas.classList.toggle('visible', visible);
+    }
+
+    get visible(): boolean {
+        return this.canvas.classList.contains('visible');
+    }
+
+    draw(view: MinimapView): void {
+        if (!this.visible) return;
+
+        const { context } = this;
+        const chunkSize = worldConfig.chunkSize;
+        const center = { x: Math.floor(view.position[0] / chunkSize), z: Math.floor(view.position[1] / chunkSize) };
+        context.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+        context.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        const origin = (coordinates: ChunkCoordinates): Vec2 => [
+            (coordinates.x - center.x + radiusInChunks) * cellPixels,
+            (coordinates.z - center.z + radiusInChunks) * cellPixels,
+        ];
+        for (let dx = -radiusInChunks; dx <= radiusInChunks; dx++) {
+            for (let dz = -radiusInChunks; dz <= radiusInChunks; dz++) {
+                const coordinates = { x: center.x + dx, z: center.z + dz };
+                this.drawChunk(coordinates, origin(coordinates), dx === 0 && dz === 0);
+            }
+        }
+        if (view.targetEdge) this.drawEdge(view.targetEdge.side, origin(view.targetEdge.chunk), '#ff5a3c', 3);
+        this.drawPlayer(view, center);
+    }
+
+    private drawChunk(coordinates: ChunkCoordinates, [x, y]: Vec2, isCurrent: boolean): void {
+        const { context } = this;
+        const record = this.layout.chunk(coordinates);
+        context.globalAlpha = this.layout.isCommitted(coordinates) ? 0.95 : 0.45;
+        context.fillStyle = zones[record.zone].mapColor;
+        context.fillRect(x, y, cellPixels, cellPixels);
+        context.globalAlpha = 1;
+        context.fillStyle = 'rgba(0, 0, 0, 0.55)';
+        context.font = '9px ui-monospace, monospace';
+        context.fillText(archetypes[record.archetype].label.slice(0, 4), x + 3, y + 11);
+        const edges = this.layout.edgesOf(coordinates);
+        for (const side of ['n', 'w'] as const)
+            this.drawEdge(side, [x, y], '#1d2326', 1.5, openSpanOf(edges[side].shape));
+        if (isCurrent) {
+            context.strokeStyle = '#ffffff';
+            context.lineWidth = 1.5;
+            context.strokeRect(x + 1, y + 1, cellPixels - 2, cellPixels - 2);
+        }
+    }
+
+    /** Draws an edge, leaving a gap where it is open. */
+    private drawEdge(side: Side, [x, y]: Vec2, color: string, width: number, gap: Vec2 | null = null): void {
+        const { context } = this;
+        const scale = cellPixels / worldConfig.chunkSize;
+        const along: Vec2[] = gap
+            ? [
+                  [0, gap[0] * scale],
+                  [gap[1] * scale, cellPixels],
+              ]
+            : [[0, cellPixels]];
+        context.strokeStyle = color;
+        context.lineWidth = width;
+        context.beginPath();
+        for (const [from, to] of along) {
+            if (to - from < 0.5) continue;
+
+            const horizontal = side === 'n' || side === 's';
+            const fixed = side === 's' ? y + cellPixels : side === 'e' ? x + cellPixels : horizontal ? y : x;
+            if (horizontal) {
+                context.moveTo(x + from, fixed);
+                context.lineTo(x + to, fixed);
+            } else {
+                context.moveTo(fixed, y + from);
+                context.lineTo(fixed, y + to);
+            }
+        }
+        context.stroke();
+    }
+
+    private drawPlayer(view: MinimapView, center: ChunkCoordinates): void {
+        const { context } = this;
+        const scale = cellPixels / worldConfig.chunkSize;
+        const x = (view.position[0] - (center.x - radiusInChunks) * worldConfig.chunkSize) * scale;
+        const y = (view.position[1] - (center.z - radiusInChunks) * worldConfig.chunkSize) * scale;
+        context.save();
+        context.translate(x, y);
+        context.rotate(-view.yaw);
+        context.fillStyle = '#ffffff';
+        context.beginPath();
+        context.moveTo(0, -7);
+        context.lineTo(4.5, 5);
+        context.lineTo(-4.5, 5);
+        context.fill();
+        context.restore();
+    }
+}

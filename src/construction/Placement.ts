@@ -1,0 +1,68 @@
+import { worldConfig } from '../design/worldConfig';
+import { rectOf, rectsOverlap } from '../shared/rect';
+import type { ChunkEdge } from '../types/chunk';
+import type { Rect } from '../types/geometry';
+import { type Side, sides } from '../types/world';
+import { openSpanOf } from './edgeFrame';
+
+export type PlacementOptions = {
+    /** Clearance from the chunk border. */
+    borderMargin?: number;
+    /** Allow standing in front of openings, as columns may. */
+    ignoreDoorways?: boolean;
+};
+
+const doorwayDepth = 2.2;
+const openEdgeDepth = 1;
+
+const doorwayRect = (side: Side, [start, end]: [number, number], depth: number): Rect => {
+    const size = worldConfig.chunkSize;
+    switch (side) {
+        case 'n':
+            return rectOf(start, 0, end, depth);
+        case 's':
+            return rectOf(start, size - depth, end, size);
+        case 'w':
+            return rectOf(0, start, depth, end);
+        case 'e':
+            return rectOf(size - depth, start, size, end);
+    }
+};
+
+/** Tracks floor space taken by furniture and keeps doorways walkable. */
+export class Placement {
+    private readonly claimed: Rect[] = [];
+    private readonly doorways: Rect[];
+
+    constructor(edges: Record<Side, ChunkEdge>) {
+        this.doorways = sides.flatMap((side) => {
+            const span = openSpanOf(edges[side].shape);
+            if (!span) return [];
+
+            const isOpen = edges[side].shape.kind === 'open';
+            const padded: [number, number] = isOpen ? span : [span[0] - 0.4, span[1] + 0.4];
+            return [doorwayRect(side, padded, isOpen ? openEdgeDepth : doorwayDepth)];
+        });
+    }
+
+    isFree(rect: Rect, options: PlacementOptions = {}): boolean {
+        const margin = options.borderMargin ?? 0.25;
+        const size = worldConfig.chunkSize;
+        if (rect.x0 < margin || rect.z0 < margin || rect.x1 > size - margin || rect.z1 > size - margin) return false;
+        if (this.claimed.some((other) => rectsOverlap(rect, other))) return false;
+        return options.ignoreDoorways || !this.doorways.some((doorway) => rectsOverlap(rect, doorway));
+    }
+
+    /** Takes `rect` if it is free. */
+    claim(rect: Rect, options: PlacementOptions = {}): boolean {
+        if (!this.isFree(rect, options)) return false;
+
+        this.claimed.push(rect);
+        return true;
+    }
+
+    /** Takes `rect` unconditionally, for structure that was decided before furniture. */
+    reserve(rect: Rect): void {
+        this.claimed.push(rect);
+    }
+}
