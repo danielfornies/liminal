@@ -16,54 +16,59 @@ export const addBench = (context: ChunkContext, placement: PropPlacement, length
             mesh.roundedBox('teak', [-half, 0.385, z], [half, 0.43, z + 0.095], 0.012, 1);
         }
         context.addBoxCollider({ x0: -half, z0: -0.24, x1: half, z1: 0.24 });
+        context.addSeat([0, 0.43, 0], { span: Math.max(0, half - 0.3), backless: true });
     });
 
-/** A white sun lounger on a tubular frame, head end at +z with its slatted backrest raised. */
+/**
+ * A white sun lounger on a tubular frame, its slatted backrest raised at the head end (-z), so whoever lies
+ * on it looks out over its foot, the way it faces (+z).
+ */
 export const addLounger = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
-        const { mesh } = context;
-        for (const side of [-1, 1]) {
-            const x = side * 0.3;
-            mesh.tube('plasticWhite', [x, 0.26, -0.95], [x, 0.26, 0.45], 0.022, 8);
-            mesh.tube('plasticWhite', [x, 0.02, -0.88], [x, 0.26, -0.8], 0.02, 8);
-            mesh.tube('plasticWhite', [x, 0.02, 0.38], [x, 0.26, 0.32], 0.02, 8);
-            mesh.cylinder('rubber', [x, -0.88], 0.03, [0, 0.03], { segments: 8 });
-            mesh.torus('rubber', [x, 0.06, 0.38], 0.05, 0.018, { axis: 'x' });
-        }
-        mesh.tube('plasticWhite', [-0.3, 0.26, -0.95], [0.3, 0.26, -0.95], 0.022, 8);
-        for (let slat = 0; slat < 11; slat++) {
-            const z = -0.93 + slat * 0.125;
-            mesh.box('plasticWhite', [-0.3, 0.27, z], [0.3, 0.3, z + 0.1]);
-        }
-        const tilt = 0.95;
-        const reach = 0.72;
-        const [dy, dz] = [Math.sin(tilt), Math.cos(tilt)];
-        mesh.withFrame(
-            { position: [0, 0.45], turns: 0 },
-            () => {
-                for (let slat = 0; slat < 6; slat++) {
-                    const along = 0.06 + slat * 0.115;
-                    mesh.orientedBox(
-                        'plasticWhite',
-                        [0, 0.3 + along * dy, along * dz],
-                        [0.6, 0.03, 0.095],
-                        [-tilt, 0, 0],
-                    );
-                }
-                for (const x of [-0.3, 0.3])
-                    mesh.tube('plasticWhite', [x, 0.28, 0], [x, 0.28 + reach * dy, reach * dz], 0.02, 8);
-            },
-            0,
-        );
-        mesh.tube(
-            'plasticWhite',
-            [-0.3, 0.28 + reach * dy, 0.45 + reach * dz],
-            [0.3, 0.28 + reach * dy, 0.45 + reach * dz],
-            0.02,
-            8,
-        );
-        context.addBoxCollider({ x0: -0.35, z0: -1, x1: 0.35, z1: 0.95 });
+        context.mesh.withFrame({ position: [0, 0], turns: 2 }, () => drawLounger(context));
+        context.addSeat([0, 0.3, -0.2], { posture: 'reclined' });
     });
+
+/** The lounger itself, its head end at +z. */
+const drawLounger = (context: ChunkContext): void => {
+    const { mesh } = context;
+    for (const side of [-1, 1]) {
+        const x = side * 0.3;
+        mesh.tube('plasticWhite', [x, 0.26, -0.95], [x, 0.26, 0.45], 0.022, 8);
+        mesh.tube('plasticWhite', [x, 0.02, -0.88], [x, 0.26, -0.8], 0.02, 8);
+        mesh.tube('plasticWhite', [x, 0.02, 0.38], [x, 0.26, 0.32], 0.02, 8);
+        mesh.cylinder('rubber', [x, -0.88], 0.03, [0, 0.03], { segments: 8 });
+        mesh.torus('rubber', [x, 0.06, 0.38], 0.05, 0.018, { axis: 'x' });
+    }
+    mesh.tube('plasticWhite', [-0.3, 0.26, -0.95], [0.3, 0.26, -0.95], 0.022, 8);
+    for (let slat = 0; slat < 11; slat++) {
+        const z = -0.93 + slat * 0.125;
+        mesh.box('plasticWhite', [-0.3, 0.27, z], [0.3, 0.3, z + 0.1]);
+    }
+    const tilt = 0.95;
+    const reach = 0.72;
+    const [dy, dz] = [Math.sin(tilt), Math.cos(tilt)];
+    mesh.withFrame(
+        { position: [0, 0.45], turns: 0 },
+        () => {
+            for (let slat = 0; slat < 6; slat++) {
+                const along = 0.06 + slat * 0.115;
+                mesh.orientedBox('plasticWhite', [0, 0.3 + along * dy, along * dz], [0.6, 0.03, 0.095], [-tilt, 0, 0]);
+            }
+            for (const x of [-0.3, 0.3])
+                mesh.tube('plasticWhite', [x, 0.28, 0], [x, 0.28 + reach * dy, reach * dz], 0.02, 8);
+        },
+        0,
+    );
+    mesh.tube(
+        'plasticWhite',
+        [-0.3, 0.28 + reach * dy, 0.45 + reach * dz],
+        [0.3, 0.28 + reach * dy, 0.45 + reach * dz],
+        0.02,
+        8,
+    );
+    context.addBoxCollider({ x0: -0.35, z0: -1, x1: 0.35, z1: 0.95 });
+};
 
 /** One arching palm frond from `base`, reaching `length` towards `angle`, its tip drooping. */
 const addFrond = (mesh: MeshBatcher, base: Vec3, angle: number, length: number, rise: number): void => {

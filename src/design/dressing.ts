@@ -33,10 +33,12 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
     nightPools: {
         art: { chance: 0.15, scales: { small: 2, large: 1 } },
         inWater: { chance: 0.35, kinds: { statue: 3, veiled: 1.4, heroicStatue: 1 } },
+        furniture: { chance: 0.3, pool: 'poolside', most: 2 },
     },
     poolrooms: {
         art: { chance: 0.2, scales: { small: 3, large: 1 } },
         inWater: { chance: 0.2, kinds: { statue: 1, veiled: 1.5, castPerson: 1 } },
+        furniture: { chance: 0.35, pool: 'poolside', most: 2 },
         tableau: 0.08,
     },
     sauna: { art: { chance: 0.06, scales: { small: 1 } } },
@@ -114,6 +116,7 @@ const placeInWater = (
     if (!position) return false;
 
     piece.draw({ position, turns: randomTurns(random), elevation: water.height });
+    context.addSight(position, Math.max(...piece.half));
     return true;
 };
 

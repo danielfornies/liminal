@@ -220,6 +220,7 @@ export const addArmchair = (context: ChunkContext, placement: PropPlacement, cov
             );
         }
         context.addBoxCollider({ x0: -0.45, z0: -0.42, x1: 0.45, z1: 0.42 });
+        context.addSeat([0, 0.48, 0.05]);
     });
 
 /** `[radius, height]` profiles of a lamp table and its lamp, bottom to top. */
@@ -414,6 +415,7 @@ export const addBanquette = (context: ChunkContext, placement: PropPlacement, le
             for (const z of [-0.1, 0.1]) mesh.sphere('velvet', [x + (z > 0 ? 0.06 : 0), 0.437, z], 0.016, 5);
         }
         context.addBoxCollider({ x0: -half, z0: -0.27, x1: half, z1: 0.27 });
+        context.addSeat([0, 0.44, 0], { span: Math.max(0, half - 0.3), backless: true });
     });
 
 /** A brass luggage trolley with an arched handle, left wherever its last guest let go, perhaps still loaded. */

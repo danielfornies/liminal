@@ -243,6 +243,9 @@ export const addEdgeGuard = (
         });
     }
     guardVisual(context, from, to, heights, options);
+    const style = options.style ?? 'railing';
+    if (style !== 'none' && heights[0] === heights[1])
+        context.addRail(from, to, heights[0], options.height ?? (style === 'parapet' ? 1.05 : 1));
 };
 
 export type SlabOptions = {

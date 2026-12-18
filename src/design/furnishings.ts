@@ -25,9 +25,11 @@ import { addBoxStack, addFilingCabinet, addWaterCooler } from '../construction/p
 import { addPram, addRockingHorse } from '../construction/props/sculptureProps';
 import { addBench, addLounger, addPlant } from '../construction/props/spaProps';
 import type { SeededRandom } from '../shared/random';
+import { rectAround } from '../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../types/geometry';
 import type { Side } from '../types/world';
-import { claimAgainstRoomWall, claimFreeSpot, turnsToward } from './archetypes/recipes';
+import { claimAgainstRoomWall, claimFreeSpot } from './archetypes/recipes';
+import { againstAWall, placeSeat, turnsToMiddle } from './seating';
 
 /**
  * Furniture chosen piece by piece from a pool, so no two rooms of a kind are furnished alike: a wardrobe
@@ -62,7 +64,10 @@ const pieces = {
     mirror: { size: [0.8, 0.55], draw: (context, placement) => addStandingMirror(context, placement) },
     television: {
         size: [0.75, 0.5],
-        draw: (context, placement) => addTelevision(context, placement, context.random.chance(0.3)),
+        draw: (context, placement) => {
+            addTelevision(context, placement, context.random.chance(0.3));
+            context.addSight(placement.position, 0.4);
+        },
     },
     telephone: { size: [0.5, 0.4], draw: addTelephoneTable },
     birdcage: { size: [0.75, 0.45], draw: addBirdcage },
@@ -94,6 +99,48 @@ const pieces = {
 } satisfies Record<string, Furnishing>;
 
 export type FurnishingId = keyof typeof pieces;
+
+/**
+ * Where a piece belongs: a seat where it looks at something (see {@link placeSeat}), a cabinet, a bed or a
+ * clock with its back to a wall, anything else free on the floor.
+ */
+type Role = 'seat' | 'wall' | 'free';
+
+const roles: Record<FurnishingId, Role> = {
+    sofa: 'seat',
+    armchair: 'seat',
+    rockingChair: 'seat',
+    chair: 'seat',
+    bench: 'seat',
+    lounger: 'seat',
+    clock: 'wall',
+    piano: 'wall',
+    wardrobe: 'wall',
+    mirror: 'wall',
+    television: 'wall',
+    telephone: 'wall',
+    bookcase: 'wall',
+    ironBed: 'wall',
+    filingCabinet: 'wall',
+    waterCooler: 'wall',
+    coatStand: 'wall',
+    boxes: 'wall',
+    floorLamp: 'free',
+    lampTable: 'free',
+    birdcage: 'free',
+    dressForm: 'free',
+    gramophone: 'free',
+    wheelchair: 'free',
+    mannequin: 'free',
+    suitcases: 'free',
+    rockingHorse: 'free',
+    pram: 'free',
+    plant: 'free',
+    urn: 'free',
+};
+
+/** The order pieces go in: what stands against the walls and about the floor first, then the seats facing them. */
+const roleOrder: Record<Role, number> = { wall: 0, free: 1, seat: 2 };
 
 /** The odds of each piece turning up, by the kind of place. */
 export const furnishingPools = {
@@ -152,6 +199,8 @@ export const furnishingPools = {
     },
     /** The baths and their service rooms. */
     baths: { plant: 3, bench: 2, lounger: 1.5, wheelchair: 0.6, ironBed: 0.5, coatStand: 0.8, mirror: 0.8, chair: 1 },
+    /** Somewhere to lie or sit by the water. */
+    poolside: { lounger: 3, bench: 1.5, chair: 1 },
     /** Furniture put out on the street, or left behind in a field or the desert. */
     dumped: {
         sofa: 3,
@@ -175,9 +224,54 @@ export type FurnishingPool = keyof typeof furnishingPools;
 const pickFrom = (random: SeededRandom, pool: FurnishingPool): FurnishingId =>
     random.weighted<FurnishingId>(furnishingPools[pool]);
 
+/** A piece of `size` anywhere on free floor, turned roughly towards the middle of the room. */
+const onFreeFloor = (
+    context: ChunkContext,
+    random: SeededRandom,
+    size: Vec2,
+    clearance: number,
+): PropPlacement | undefined => {
+    const radius = Math.hypot(...size) / 2;
+    const position = claimFreeSpot(context, random, [radius, radius], { clearance });
+    if (!position) return undefined;
+
+    return { position, turns: turnsToMiddle(context, position), pose: { yaw: random.range(-0.35, 0.35) } };
+};
+
+/** Where a piece of `role` goes: a seat facing something, a cabinet against a wall, or, failing those, anywhere. */
+const placeFor = (
+    context: ChunkContext,
+    random: SeededRandom,
+    role: Role,
+    size: Vec2,
+    clearance: number,
+): PropPlacement | undefined => {
+    const placed =
+        role === 'seat'
+            ? placeSeat(context, random, size, clearance)
+            : role === 'wall'
+              ? againstAWall(context, random, size)
+              : undefined;
+    return placed ?? onFreeFloor(context, random, size, clearance);
+};
+
+/** A lamp table or a standing lamp at one end of a sofa or beside an armchair, if there is room. */
+const besideSeat = (context: ChunkContext, random: SeededRandom, seat: PropPlacement, size: Vec2): void => {
+    const angle = (seat.turns * Math.PI) / 2 + (seat.pose?.yaw ?? 0);
+    const reach = (size[0] / 2 + 0.35) * (random.chance(0.5) ? 1 : -1);
+    const position: Vec2 = [seat.position[0] + Math.cos(angle) * reach, seat.position[1] - Math.sin(angle) * reach];
+    const cover = rectAround(position, 0.3);
+    if (!context.isClear(cover) || !context.placement.claim(cover)) return;
+
+    const piece = random.chance(0.6) ? pieces.lampTable : pieces.floorLamp;
+    piece.draw(context, { position, turns: seat.turns });
+};
+
 /**
- * Up to `count` pieces from `pool` on free floor about the room, each facing roughly towards its middle,
- * listing a little when `neglected`. Returns how many went in.
+ * Up to `count` pieces from `pool` about the room, each where it belongs: cabinets and beds against the
+ * walls, seats looking at the water, a statue, a television or into the room from a wall, the rest on free
+ * floor. Indoors an easy chair may get a lamp beside it. Listing a little when `neglected`. Returns how
+ * many went in.
  */
 export const furnishFreely = (
     context: ChunkContext,
@@ -186,18 +280,25 @@ export const furnishFreely = (
     count: number,
     options: { neglected?: boolean; clearance?: number } = {},
 ): number => {
+    const clearance = options.clearance ?? 0.6;
+    const wanted = Array.from({ length: count }, () => pickFrom(random, pool)).sort(
+        (a, b) => roleOrder[roles[a]] - roleOrder[roles[b]],
+    );
+    const spares = Array.from({ length: count }, () => pickFrom(random, pool));
     let placed = 0;
-    for (let attempt = 0; attempt < count * 2 && placed < count; attempt++) {
-        const piece = pieces[pickFrom(random, pool)];
-        const radius = Math.hypot(...piece.size) / 2;
-        const position = claimFreeSpot(context, random, [radius, radius], { clearance: options.clearance ?? 0.6 });
-        if (!position) continue;
+    for (const id of [...wanted, ...spares]) {
+        if (placed >= count) break;
+        const piece = pieces[id];
+        const placement = placeFor(context, random, roles[id], piece.size, clearance);
+        if (!placement) continue;
 
-        const middle = context.size / 2;
-        const turns = turnsToward([middle - position[0], middle - position[1]]);
-        const yaw = random.range(-0.35, 0.35);
-        const pose = options.neglected && random.chance(0.3) ? { yaw, roll: random.range(-0.06, 0.06) } : { yaw };
-        piece.draw(context, { position, turns, pose });
+        const pose =
+            options.neglected && random.chance(0.3)
+                ? { yaw: (placement.pose?.yaw ?? 0) + random.range(-0.25, 0.25), roll: random.range(-0.06, 0.06) }
+                : placement.pose;
+        piece.draw(context, { ...placement, pose });
+        if ((id === 'armchair' || id === 'sofa' || id === 'rockingChair') && !context.isOutdoor && random.chance(0.45))
+            besideSeat(context, random, placement, piece.size);
         placed++;
     }
     return placed;

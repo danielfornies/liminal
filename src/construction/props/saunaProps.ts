@@ -106,6 +106,9 @@ export const addTieredBenches = (context: ChunkContext, placement: PropPlacement
             mesh.box('saunaBench', [-half, y, -0.62], [half, y + 0.09, -0.58], ['n']);
         }
         context.addBoxCollider({ x0: -half, z0: -0.6, x1: half, z1: 0.62 });
+        const span = Math.max(0, half - 0.3);
+        context.addSeat([0, 0.46, 0.3], { span });
+        context.addSeat([0, 0.92, -0.32], { span });
     });
 
 /** A staved wooden bucket bound with brass hoops, and a ladle resting in it. */

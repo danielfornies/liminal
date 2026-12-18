@@ -16,7 +16,7 @@ pnpm build
 | Key | Action |
 | --- | --- |
 | WASD / Shift | walk / run |
-| E | open or close the door you look at; at home, go to sleep in the bed |
+| E | open or close the door you look at; sit on the chair, bench or lounger you look at; lean on the railing in front of you; get up again (so does walking); at home, go to sleep in the bed |
 | M | map |
 | G | graphics quality (high → medium → low) |
 | N | music on / off |

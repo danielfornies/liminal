@@ -27,6 +27,7 @@ export const addRailing = (
     }
     for (const rail of [height, height * 0.5])
         context.mesh.tube(material, at(0, base + rail), at(1, base + rail), rail === height ? 0.028 : 0.015, 8);
+    context.addRail(from, to, base, height);
     if (options.collides ?? true) {
         const steps = Math.max(1, Math.ceil(length / 0.4));
         for (let step = 0; step <= steps; step++) {

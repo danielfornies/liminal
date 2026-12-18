@@ -11,6 +11,7 @@ import { rectAround, rectOf } from '../../shared/rect';
 import type { QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import { sides } from '../../types/world';
+import { facingAlong, turnsToMiddle } from '../seating';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { axisFrame, preferredAxis, randomTurns } from './recipes';
@@ -100,10 +101,11 @@ const skyBasin: Archetype = {
             [[2.2, size - 2.2], 2],
             [[size - 2.2, size - 2.2], 2],
         ];
-        for (const [position, turns] of corners) {
-            const footprint = rectAround(position, 0.5, 1.1);
-            if (random.chance(0.45) && context.placement.claim(footprint))
-                addLounger(context, { position, turns, pose: { yaw: random.range(-0.3, 0.3) } });
+        // Loungers in the corners, looking out over the pool and the door standing in it.
+        for (const [position] of corners) {
+            const facing = facingAlong([center[0] - position[0], center[1] - position[1]]);
+            if (random.chance(0.45) && context.placement.claim(rectAround(position, 1.1)))
+                addLounger(context, { position, ...facing });
         }
     },
 };
@@ -229,7 +231,7 @@ const vignettes: Vignette[] = [
     },
     (context, _bay, center) => {
         if (context.placement.claim(rectAround(center, 0.4)))
-            addPlainChair(context, { position: center, turns: randomTurns(context.random) });
+            addPlainChair(context, { position: center, turns: turnsToMiddle(context, center) });
     },
     (context, _bay, center) =>
         addPool(context, rectAround(center, 1.9), { depth: 0.4, copingWidth: 0.2, finish: dreamFinish }),

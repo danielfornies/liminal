@@ -240,7 +240,10 @@ const castPerson: PieceMaker = (context, random, room, style) => {
         height: figureHeight[pose],
         draw: (placement) =>
             context.withFrame(placement, () => {
-                if (pose === 'seated') addPlainChair(context, { position: [0, 0], turns: 0 }, material);
+                if (pose === 'seated') {
+                    addPlainChair(context, { position: [0, 0], turns: 0 }, material);
+                    context.occupySeat();
+                }
                 addFigure(context, { position: [0, 0], turns: 0, elevation: 0 }, { pose, material });
             }),
     };
@@ -626,6 +629,7 @@ export const placePiece = (
     const square = Math.abs(piece.half[0] - piece.half[1]) < 0.05;
     if (context.isOutdoor) context.flatten(expandRect(rectAround(position, half[0], half[1]), 0.4));
     piece.draw({ position, turns: square ? facing : turns, elevation: options.elevation });
+    context.addSight(position, Math.max(...piece.half));
     return true;
 };
 
@@ -685,7 +689,11 @@ const lastSupper: Tableau = (context, random, material) => {
             const x = -tableHalf + 0.32 + (seat % perSide) * 0.64;
             const placement: PropPlacement = { position: [x, side * 0.72], turns: side < 0 ? 0 : 2 };
             addPlainChair(context, placement, material);
-            if (seat !== empty) context.withFrame(placement, () => drawFigure(context.mesh, 'seated', material));
+            if (seat !== empty)
+                context.withFrame(placement, () => {
+                    drawFigure(context.mesh, 'seated', material);
+                    context.occupySeat();
+                });
         }
     });
     return true;
@@ -777,7 +785,11 @@ const vigil: Tableau = (context, random, material) => {
                 pose: { yaw: -angle - Math.PI / 2 },
             };
             addPlainChair(context, placement, material);
-            if (seat !== empty) context.withFrame(placement, () => drawFigure(context.mesh, 'seated', material));
+            if (seat !== empty)
+                context.withFrame(placement, () => {
+                    drawFigure(context.mesh, 'seated', material);
+                    context.occupySeat();
+                });
         }
     });
     return true;
@@ -857,6 +869,7 @@ export const hangPainting = (
 
     const [x, , z] = wallFacePoint(side, along, 0, options.turned ? 0.07 : 0.004);
     const turns = turnsToward(options.turned ? [-nx, -nz] : [nx, nz]);
+    if (!options.turned) context.addSight([x, z], options.width / 2);
     const centre = options.centre ?? 1.6;
     context.withFrame({ position: [x, z], turns, elevation: 0 }, () => {
         const height = options.width / paintingAspect[options.subject];

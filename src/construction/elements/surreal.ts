@@ -285,6 +285,7 @@ export const addPlainChair = (context: ChunkContext, placement: PropPlacement, m
         mesh.roundedBox(material, [-0.22, 0.78, -0.235], [0.22, 0.94, -0.195], 0.012, 1);
         mesh.box(material, [-0.18, 0.56, -0.225], [0.18, 0.6, -0.2]);
         context.addCircleCollider([0, 0], 0.27);
+        context.addSeat([0, 0.47, 0.02]);
     });
 
 /** A framed window onto the painted sky in a wall flat's face at `front`, and the light it lets in. */

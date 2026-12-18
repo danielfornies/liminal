@@ -249,6 +249,7 @@ const cafeTable = (context: ChunkContext, center: Vec2): void => {
         const [x, z] = [center[0] + Math.cos(angle) * 0.75, center[1] + Math.sin(angle) * 0.75];
         context.withFrame({ position: [x, z], turns: turnsToward([-Math.cos(angle), -Math.sin(angle)]) }, () => {
             mesh.roundedBox('plasticWhite', [-0.23, 0.42, -0.22], [0.23, 0.46, 0.23], 0.02);
+            context.addSeat([0, 0.46, 0.02]);
             mesh.orientedBox('plasticWhite', [0, 0.68, -0.25], [0.44, 0.4, 0.03], [-0.14, 0, 0], 0.012);
             for (const x of [-0.18, -0.06, 0.06, 0.18])
                 mesh.box('rubber', [x - 0.02, 0.58, -0.262], [x + 0.02, 0.8, -0.258]);
