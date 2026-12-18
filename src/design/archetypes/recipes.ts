@@ -391,7 +391,7 @@ export const footprintOf = ({ position, turns }: PropPlacement, [width, depth]: 
 
 /**
  * Like {@link againstRoomWall}, `depth` measured from the wall's face rather than its middle, but claims the prop's footprint first and returns nothing when the floor
- * is taken, such as by a doorway. The offset shrinks so the prop stays inside the room.
+ * is taken, such as by a doorway. A prop whose origin stands nearer the wall than half its depth is taken to start at the wall. The offset shrinks so the prop stays inside the room.
  */
 export const claimAgainstRoomWall = (
     context: ChunkContext,
@@ -411,9 +411,19 @@ export const claimAgainstRoomWall = (
         e: room.x1 >= context.size - 0.01,
     }[side];
     const wallFace = atBorder ? worldConfig.wallHalfThickness : interiorWallHalfThickness;
-    const placement = againstRoomWall(room, side, depth + wallFace, Math.max(-reach, Math.min(reach, offset)));
-    const footprint = footprintOf(placement, size);
-    if (avoid.some((rect) => rectsOverlap(rect, footprint))) return null;
+    const along = Math.max(-reach, Math.min(reach, offset));
+    const placement = againstRoomWall(room, side, depth + wallFace, along);
+    // A prop drawn from its back, as a shower stall or a changing cabin is, still reaches its whole depth into
+    // the room: the footprint is centred on the origin but never runs back behind the wall's face.
+    const footprint = footprintOf(againstRoomWall(room, side, Math.max(depth, size[1] / 2) + wallFace, along), size);
+    // A room too shallow for it would push it through the far wall into the next.
+    const inside = expandRect(room, -interiorWallHalfThickness + 0.01);
+    const fits =
+        footprint.x0 >= inside.x0 &&
+        footprint.x1 <= inside.x1 &&
+        footprint.z0 >= inside.z0 &&
+        footprint.z1 <= inside.z1;
+    if (!fits || avoid.some((rect) => rectsOverlap(rect, footprint))) return null;
     return context.placement.claim(footprint, { borderMargin: 0.05 }) ? placement : null;
 };
 

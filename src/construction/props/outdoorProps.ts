@@ -241,8 +241,15 @@ export const addColumnStump = (
                 [random.range(-0.3, 0.3), random.range(0, Math.PI), random.range(-0.3, 0.3)],
             );
         }
-        if (random.chance(0.5)) {
-            const angle = random.range(0, Math.PI * 2);
+        // The capital, if it fell, lies where it stays inside the chunk, never across its border.
+        const start = random.range(0, Math.PI * 2);
+        const angle = [0, 1, 2, 3]
+            .map((quarter) => start + (quarter * Math.PI) / 2)
+            .find((each) => {
+                const [x, , z] = mesh.toChunk([Math.cos(each) * 1.4, 0, Math.sin(each) * 1.4]);
+                return Math.min(x, z, context.size - x, context.size - z) > 0.7;
+            });
+        if (random.chance(0.5) && angle !== undefined) {
             const [x, z] = [Math.cos(angle) * 1.4, Math.sin(angle) * 1.4];
             const tip = random.range(-0.25, 0.25);
             mesh.orientedBox(material, [x, 0.1, z], [0.95, 0.2, 0.95], [tip, angle, 0], 0.02);

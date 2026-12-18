@@ -29,6 +29,7 @@ import {
     addRoomWallPanel,
     alongRoomWall,
     backWallOf,
+    doorApproaches,
     doorSidesOf,
     dressCore,
     freeInRoom,
@@ -312,10 +313,12 @@ const furnishServiceRoom = (context: ChunkContext, room: PlanRoom): void => {
     const back = backWallOf(room);
     const kind = random.pick(['lockers', 'lockers', 'stores', 'shower', 'cleaning', 'empty'] as const);
     if (kind === 'empty') return;
+    // Nothing stands against a doorway's casing or in the way in.
+    const avoid = doorApproaches(room);
     if (kind === 'lockers') {
-        const lockers = claimAgainstRoomWall(context, room.rect, back, [1.6, 0.5], 0.5);
+        const lockers = claimAgainstRoomWall(context, room.rect, back, [1.6, 0.5], 0.5, 0, avoid);
         if (lockers) addLockerBank(context, lockers, 1.6);
-        const bench = claimAgainstRoomWall(context, room.rect, back, [1.6, 0.4], 1.4);
+        const bench = claimAgainstRoomWall(context, room.rect, back, [1.6, 0.4], 1.4, 0, avoid);
         if (bench) addBench(context, nudged(random, bench, 0.03), 1.6);
         return;
     }
@@ -336,7 +339,7 @@ const furnishServiceRoom = (context: ChunkContext, room: PlanRoom): void => {
         return;
     }
     if (kind === 'shower') {
-        const stall = claimAgainstRoomWall(context, room.rect, back, [1.2, 1.4], 0.1, random.range(-1, 1));
+        const stall = claimAgainstRoomWall(context, room.rect, back, [1.2, 1.4], 0.1, random.range(-1, 1), avoid);
         if (stall) addShowerStall(context, stall);
         return;
     }

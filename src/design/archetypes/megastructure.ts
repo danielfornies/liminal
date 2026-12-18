@@ -14,6 +14,7 @@ import {
     addPipeOffcuts,
     addRubble,
 } from '../../construction/props/sculptureProps';
+import { clamp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
@@ -147,11 +148,15 @@ const alongTheEdge = (
     const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
     const length = Math.hypot(dx, dz);
     const normal: Vec2 = [-dz / length, dx / length];
+    const placed: Vec2[] = [];
     for (let item = 0; item < count; item++) {
         const t = narrow ? random.pick([random.range(0.12, 0.3), random.range(0.7, 0.88)]) : random.range(0.15, 0.85);
         const side = random.chance(0.5) ? 1 : -1;
         const out = side * (half - (narrow ? 0.5 : 0.7) - random.range(0, 0.1));
         const position: Vec2 = [from[0] + dx * t + normal[0] * out, from[1] + dz * t + normal[1] * out];
+        // Each piece is dropped clear of the others.
+        if (placed.some(([x, z]) => Math.hypot(x - position[0], z - position[1]) < 1)) continue;
+        placed.push(position);
         const placement = { ...anyWay(random, position, elevation), pose: askew(random, Math.PI / 4) };
         const kind = random.weighted(
             narrow ? { reel: 2, rubble: 1.5 } : { reel: 2, crates: 2, pipes: 2, rubble: 1.5, barrier: 0.6 },
@@ -450,7 +455,10 @@ const pipeGallery: Archetype = {
         highLines(context, frame, lowAtStart ? size - 0.5 : 0.5, lowAtStart ? -1 : 1);
         for (let cable = random.integer(3, 6); cable > 0; cable--) {
             const along = random.range(1, size - 1);
-            const [a, b] = [frame.point(along, 0.3), frame.point(along + random.range(-2, 2), size - 0.3)];
+            const [a, b] = [
+                frame.point(along, 0.3),
+                frame.point(clamp(along + random.range(-2, 2), 0.3, size - 0.3), size - 0.3),
+            ];
             const top = ceilingHeight - random.range(1, 3);
             const end: Vec3 = [b[0], top + random.range(-1, 1), b[1]];
             slungCable(context, [a[0], top, a[1]], end, random.range(1.5, 4), random.range(0.025, 0.07));

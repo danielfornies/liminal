@@ -217,5 +217,16 @@ export const addCeilingBeams = (
 /** A lowered ceiling over `rect` at `height`, with its sides closed up to the room's ceiling. */
 export const addDropCeiling = (context: ChunkContext, rect: Rect, height: number, material?: MaterialKey): void => {
     const key = material ?? context.info.zone.materials.ceiling;
-    context.mesh.box(key, [rect.x0, height, rect.z0], [rect.x1, context.ceilingHeight, rect.z1], ['top']);
+    // Like a beam, it stops at an edge wall's face rather than reaching on into the reveal of a tall opening.
+    const { size } = context;
+    context.mesh.box(
+        key,
+        [rect.x0 + edgeWallInset(context, 'w', rect.x0, 0), height, rect.z0 + edgeWallInset(context, 'n', rect.z0, 0)],
+        [
+            rect.x1 + edgeWallInset(context, 'e', rect.x1, size),
+            context.ceilingHeight,
+            rect.z1 + edgeWallInset(context, 's', rect.z1, size),
+        ],
+        ['top'],
+    );
 };

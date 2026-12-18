@@ -393,7 +393,8 @@ export const addWheelieBin = (context: ChunkContext, placement: PropPlacement): 
             for (let scrap = 0; scrap < 4; scrap++)
                 mesh.orientedBox(
                     random.pick(['cardboard', 'plasticWhite', 'rubber'] as const),
-                    [at[0] + random.range(-0.2, 0.9), 0.01, at[1] + random.range(-0.5, 0.5)],
+                    // Each a hair above the last, so where two overlap neither flickers through the other.
+                    [at[0] + random.range(-0.2, 0.9), 0.01 + scrap * 0.003, at[1] + random.range(-0.5, 0.5)],
                     [random.range(0.08, 0.22), 0.012, random.range(0.08, 0.22)],
                     [0, random.range(0, 3), 0],
                 );

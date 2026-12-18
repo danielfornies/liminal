@@ -370,8 +370,13 @@ const dormitory: Archetype = {
                 const isOdd = index++ === odd;
                 const missing = !isOdd && random.chance(0.06);
                 const at = frame.point(along + random.range(-0.1, 0.1), across);
-                // Where a bed was, only its mattress is left on the boards, thrown any way.
-                if (missing) addMattress(context, anyWay(random, at));
+                // Where a bed was, only its mattress is left on the boards, dragged askew.
+                if (missing)
+                    addMattress(context, {
+                        position: at,
+                        turns: ((turns + random.pick([0, 2])) % 4) as QuarterTurns,
+                        pose: { yaw: random.range(-0.3, 0.3) },
+                    });
                 else
                     addBed(
                         context,
@@ -383,7 +388,15 @@ const dormitory: Archetype = {
                         isOdd ? 'velvet' : 'damask',
                     );
                 const table = frame.point(along + 1.35, across - 0.8);
-                if (!missing && along < 12 && random.chance(0.85) && context.placement.claim(rectAround(table, 0.3)))
+                // The turned bed swings its corners out over the tables either side of it.
+                if (
+                    !missing &&
+                    !isOdd &&
+                    index !== odd &&
+                    along < 12 &&
+                    random.chance(0.85) &&
+                    context.placement.claim(rectAround(table, 0.3))
+                )
                     addLampTable(context, { position: table, turns: 0, pose: askew(random, 0.2) }, random.chance(0.35));
                 if (!missing && random.chance(0.1)) {
                     // A kitchen chair drawn up at the foot of the bed, or knocked over beside it.

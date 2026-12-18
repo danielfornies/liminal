@@ -740,7 +740,8 @@ const drift = (context: ChunkContext, random: SeededRandom): boolean => {
         const position = pointInWater(water, random, Math.max(...stray.size) / 2 + 0.2);
         // Each piece drifts clear of the pool's steps, of anything standing in it and of the pieces before it.
         const reach = { bottom: water.height, top: worldConfig.waterLevel + 1 };
-        if (!position || !context.isFloorClear(position, Math.max(...stray.size) / 2, reach, water.height)) continue;
+        // Drifted any way round, a piece reaches as far as its corners.
+        if (!position || !context.isFloorClear(position, Math.hypot(...stray.size) / 2, reach, water.height)) continue;
 
         stray.draw(context, {
             position,

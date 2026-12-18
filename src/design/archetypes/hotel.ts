@@ -79,12 +79,11 @@ import {
 
 /** Two armchairs across a lamp table on a rug, if the floor is free. */
 const seatingGroup = (context: ChunkContext, center: Vec2): boolean => {
-    const area = rectAround(center, 1.3, 0.8);
+    const alongX = context.random.chance(0.5);
+    const area = alongX ? rectAround(center, 1.3, 0.8) : rectAround(center, 0.8, 1.3);
     if (!context.placement.claim(area)) return false;
 
-    const alongX = context.random.chance(0.5);
-    const rug = alongX ? area : rectAround(center, 0.8, 1.3);
-    context.mesh.level('velvet', expandRect(rug, -0.05), 0.006);
+    context.mesh.level('velvet', expandRect(area, -0.05), 0.006);
     addLampTable(context, { position: center, turns: 0, pose: askew(context.random, 3) }, context.random.chance(0.8));
     for (const sign of [-1, 1]) {
         if (context.random.chance(0.08)) continue;
