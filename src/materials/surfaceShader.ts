@@ -1,10 +1,13 @@
 import { Color, type MeshBasicMaterial, type MeshStandardMaterial, ShaderChunk } from 'three';
 import atmosphereParameters from './glsl/atmosphere.pars.glsl?raw';
 import atmosphereLightsFragment from './glsl/atmosphereLights.frag.glsl?raw';
+import fan from './glsl/fan.glsl?raw';
 import fieldFogFragment from './glsl/fieldFog.frag.glsl?raw';
 import lightFieldFragment from './glsl/lightField.frag.glsl?raw';
 import lightFieldParameters from './glsl/lightField.pars.glsl?raw';
 import solidPattern from './glsl/solidPattern.glsl?raw';
+import spotsFragment from './glsl/spots.frag.glsl?raw';
+import spotsParameters from './glsl/spots.pars.glsl?raw';
 import surfaceFragment from './glsl/surface.frag.glsl?raw';
 import surfaceFragmentParameters from './glsl/surface.pars.frag.glsl?raw';
 import surfaceVertexParameters from './glsl/surface.pars.vert.glsl?raw';
@@ -64,7 +67,8 @@ const solidFinishFragment = `#include <metalnessmap_fragment>
 #endif`;
 
 /**
- * Lights a standard material with the air of its own place and the light field, fogs it with the haze
+ * Lights a standard material with the air of its own place, the light field and the spots near the player
+ * (see `SpotLights`), fogs it with the haze
  * along the view ray, and adds planar reflection and caustics as its spec asks.
  */
 export const patchSurface = (material: MeshStandardMaterial, spec: StandardSpec, shared: SharedUniforms): void => {
@@ -96,7 +100,7 @@ export const patchSurface = (material: MeshStandardMaterial, spec: StandardSpec,
         shader.fragmentShader = shader.fragmentShader
             .replace(
                 '#include <common>',
-                `#include <common>\n${surfaceFragmentParameters}\n${caustics ? waterDisturbance : ''}\n${airParameters}\n${solidPattern}\nuniform vec3 u_translucencyColor;\nuniform float u_translucencyWrap;`,
+                `#include <common>\n${surfaceFragmentParameters}\n${caustics ? waterDisturbance : ''}\n${airParameters}\n${fan}\n${spotsParameters}\n${solidPattern}\nuniform vec3 u_translucencyColor;\nuniform float u_translucencyWrap;`,
             )
             .replace('#include <map_fragment>', solidColorFragment)
             .replace('#include <metalnessmap_fragment>', solidFinishFragment)
@@ -105,14 +109,27 @@ export const patchSurface = (material: MeshStandardMaterial, spec: StandardSpec,
                 translucency ? translucentLights : '#include <lights_physical_pars_fragment>',
             )
             .replace('#include <lights_fragment_begin>', lightsFragmentBegin)
-            .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${lightFieldFragment}`)
+            .replace(
+                '#include <lights_fragment_maps>',
+                `#include <lights_fragment_maps>\n${lightFieldFragment}\n${spotsFragment}`,
+            )
             .replace('#include <opaque_fragment>', `${surfaceFragment}\n#include <opaque_fragment>`)
             .replace('#include <fog_fragment>', fieldFogFragment);
     };
 };
 
-export const patchUnlitFog = (material: MeshBasicMaterial, shared: SharedUniforms): void => {
-    material.customProgramCacheKey = () => 'unlit:air';
+/** The glowing face of a ventilation fan: the light behind it, cut by its turning blades. */
+const fanFaceFragment = `#include <map_fragment>
+{
+    vec2 fanOffset = vUv - 0.5;
+    float fanOpen = fanOpening(length(fanOffset) * 2.0, atan(fanOffset.y, fanOffset.x));
+    diffuseColor.rgb = mix(vec3(0.006), diffuseColor.rgb, fanOpen);
+}`;
+
+/** Fogs an unlit material with the haze along the view ray; a `fan` face turns its blades over its glow. */
+export const patchUnlitFog = (material: MeshBasicMaterial, shared: SharedUniforms, fanFace = false): void => {
+    if (fanFace) material.defines = { ...material.defines, USE_UV: '' };
+    material.customProgramCacheKey = () => (fanFace ? 'unlit:air:fan' : 'unlit:air');
     material.onBeforeCompile = (shader) => {
         Object.assign(shader.uniforms, shared);
         shader.vertexShader = shader.vertexShader
@@ -124,5 +141,9 @@ export const patchUnlitFog = (material: MeshBasicMaterial, shared: SharedUniform
         shader.fragmentShader = shader.fragmentShader
             .replace('#include <common>', `#include <common>\nvarying vec3 v_worldPosition;\n${airParameters}`)
             .replace('#include <fog_fragment>', fieldFogFragment);
+        if (fanFace)
+            shader.fragmentShader = shader.fragmentShader
+                .replace('#include <common>', `#include <common>\nuniform float u_time;\n${fan}`)
+                .replace('#include <map_fragment>', fanFaceFragment);
     };
 };

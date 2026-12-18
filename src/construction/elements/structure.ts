@@ -96,7 +96,13 @@ export const addColumn = (context: ChunkContext, center: Vec2, options: ColumnOp
     context.placement.reserve(rectAround(center, radius + 0.3));
 };
 
-export type SkylightOptions = { shaftHeight?: number; mullionSpacing?: number; sunbeam?: boolean };
+export type SkylightOptions = {
+    shaftHeight?: number;
+    mullionSpacing?: number;
+    sunbeam?: boolean;
+    /** The beam's material: sunlight unless given, such as moonlight. */
+    beam?: MaterialKey;
+};
 
 /**
  * A hole through the ceiling to a glowing lightwell. Its mullions cast the sun's grid onto the floor, and a
@@ -131,7 +137,8 @@ export const addSkylight = (context: ChunkContext, rect: Rect, options: Skylight
         const z = z0 + ((z1 - z0) * j) / rows;
         mesh.box('frame', [x0, barHeight, z - 0.04], [x1, barHeight + 0.14, z + 0.04]);
     }
-    if (options.sunbeam ?? true) addSunShaft(context, rect, bottom);
+    if (options.sunbeam ?? true)
+        addSunShaft(context, rect, bottom, options.beam, { spacing, barHeight: barHeight + 0.07 });
 };
 
 /** `[radius, height]` profiles of a fountain's turned pedestal, its bowl and the finial in it. */

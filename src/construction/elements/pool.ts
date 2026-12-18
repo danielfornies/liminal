@@ -1,10 +1,12 @@
 import { worldConfig } from '../../design/worldConfig';
-import type { MaterialKey } from '../../materials/materialCatalog';
+import { type MaterialKey, materialCatalog } from '../../materials/materialCatalog';
 import { expandRect, rectOf, subtractRects } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { edgeSpan } from '../edgeFrame';
+import { glowColorOf } from './lighting';
 
 export type PoolOptions = {
     depth: number;
@@ -144,8 +146,18 @@ const addLadder = (context: ChunkContext, rect: Rect, side: Side, along: number)
     }
 };
 
+/** How strongly each lamp under the water shines, per unit of its glowing lens's luminance. */
+const lampCandelaPerLuminance = 0.8;
+
 const addUnderwaterLights = (context: ChunkContext, rect: Rect, depth: number, finish: PoolFinish) => {
     const height = -Math.min(0.6, depth * 0.45);
+    const lens = materialCatalog[finish.light];
+    const luminance = lens.kind === 'emissive' ? lens.luminance : 4;
+    context.addPoolLamps(rect, height, {
+        color: glowColorOf(finish.light),
+        candela: luminance * lampCandelaPerLuminance,
+        behavior: steadyLight,
+    });
     for (const side of sides) {
         const [start, end] = edgeSpan(rect, side);
         const count = Math.floor((end - start) / 3);
@@ -177,6 +189,8 @@ export const addPool = (context: ChunkContext, rect: Rect, options: PoolOptions)
     if (options.laneCount) addLaneLines(context, rect, options.depth, options.laneCount, finish);
     for (const ladder of options.ladders ?? []) addLadder(context, rect, ladder.side, ladder.along);
     if (options.underwaterLights ?? true) addUnderwaterLights(context, rect, options.depth, finish);
+    // Dark under water, it still throws the room's light up off its surface.
+    else context.addPoolLamps(rect, -0.5, { color: 0, candela: 0, behavior: steadyLight });
 };
 
 const sectorCount = 12;

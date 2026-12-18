@@ -1,3 +1,5 @@
+import type { Rect, Vec2, Vec3 } from './geometry';
+
 /**
  * How a light's brightness, and sometimes its colour, changes over time. Shared by the point lights that
  * follow fixtures and by the emissive surfaces of those fixtures, so both always agree.
@@ -18,3 +20,59 @@ export type LightBehavior =
     | { kind: 'cycle'; periodSeconds: number; colors: readonly number[] };
 
 export const steadyLight = { kind: 'steady' } as const satisfies LightBehavior;
+
+/**
+ * Light thrown onto surfaces in a shape, as a point light cannot: the patch a beam lands in, the pool under
+ * a hooded lamp, the light of lamps under water. Chunk coordinates while building, world ones once built.
+ *
+ * - `shaft`: daylight or moonlight falling through the opening `rect` at height `top`, sliding by `shear`
+ *   metres for every metre it falls, down to `bottom`. The opening's glazing bars, `grid` panes across,
+ *   stand at `barHeight` and cast their shadows into the patch. `level` is its irradiance where it lands.
+ * - `cone`: a hooded lamp at `apex` shining straight down, `radius` wide where it reaches `bottom`.
+ * - `pool`: lamps every 3 m round the walls of the pool `rect`, at height `lamps`, under water standing
+ *   at `water`: they light the basin, and the water throws their shimmer up onto the ceiling and walls.
+ * - `fan`: a lamp `depth` behind a ventilation fan of `radius` at `center`, shining along `axis` through
+ *   its turning blades (turned by `phase`) for `reach` metres, so their shadows sweep the room.
+ */
+export type Spot =
+    | {
+          kind: 'shaft';
+          rect: Rect;
+          top: number;
+          bottom: number;
+          shear: Vec2;
+          grid: Vec2;
+          barHeight: number;
+          color: number;
+          level: number;
+          daylight: boolean;
+      }
+    | {
+          kind: 'cone';
+          apex: Vec3;
+          radius: number;
+          bottom: number;
+          color: number;
+          candela: number;
+          behavior: LightBehavior;
+      }
+    | {
+          kind: 'fan';
+          center: Vec3;
+          axis: Vec3;
+          radius: number;
+          depth: number;
+          reach: number;
+          phase: number;
+          color: number;
+          candela: number;
+      }
+    | {
+          kind: 'pool';
+          rect: Rect;
+          water: number;
+          lamps: number;
+          color: number;
+          candela: number;
+          behavior: LightBehavior;
+      };

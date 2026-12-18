@@ -143,7 +143,7 @@ const backDoor = (context: ChunkContext, side: Side, along: number): void => {
         [bulb[0] - 0.09, bulb[1] + 0.06, bulb[2] - 0.09],
         [bulb[0] + 0.09, bulb[1] + 0.1, bulb[2] + 0.09],
     );
-    addLightCone(context, [bulb[0], bulb[1] - 0.05, bulb[2]], 1.1, { behavior });
+    addLightCone(context, [bulb[0], bulb[1] - 0.05, bulb[2]], 1.1, { behavior, candela: 5 });
 };
 
 /** A brick annex jutting out of a façade, narrowing the alley. */

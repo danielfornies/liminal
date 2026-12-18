@@ -6,7 +6,9 @@ import {
     bakeRow,
     blockIndex,
     blockLength,
+    bounceConfig,
     fillNeutral,
+    gatherBounceRow,
     lightFieldConfig,
     toFieldFixture,
 } from '../bake';
@@ -26,16 +28,18 @@ const lightAt = (out: Uint8Array, x: number, layer: number, z: number): number =
 const ambientAt = (out: Uint8Array, x: number, layer: number, z: number): number =>
     (out[blockIndex(x, layer, z) + 3] / 255) * lightFieldConfig.ambientRange;
 
-/** Bakes a chunk at the origin with one lamp at `lamp` and the given walls. */
-const bake = (lamp: [number, number, number], colliders: Collider[]): Uint8Array => {
+/** Bakes a chunk at the origin with one lamp at `lamp` and the given walls, with the floor bounce or without. */
+const bake = (lamp: [number, number, number], colliders: Collider[], bounce = true): Uint8Array => {
     const source: BakeSource = {
         origin: [0, 0],
         floor: 0,
         fixtures: [toFieldFixture({ position: lamp, color: 0xffffff, candela: 12, behavior: steadyLight })],
+        bounce: [],
         occupancy: buildOccupancy(colliders, [-16, -16], [48, 48]),
         outdoor: false,
         seed: 1,
     };
+    if (bounce) for (let row = 0; row < bounceConfig.samples; row++) gatherBounceRow(source, row);
     const out = new Uint8Array(blockLength());
     for (let row = 0; row < lightFieldConfig.cellsPerChunk; row++) bakeRow(source, row, out);
     return out;
@@ -89,10 +93,20 @@ describe('light field bake', () => {
     });
 
     test('a wall shades the room behind it, and light spills through its doorway', () => {
-        const out = bake([4, 2.6, 8], wallWithDoor);
+        const out = bake([4, 2.6, 8], wallWithDoor, false);
         expect(lightAt(out, 11, headLayer, 2)).toBe(0);
         expect(lightAt(out, 11, headLayer, 8)).toBeGreaterThan(0);
         expect(ambientAt(out, 11, headLayer, 2)).toBeLessThan(ambientAt(out, 4, headLayer, 8));
+    });
+
+    test('light bouncing off the lit floor turns the corner of a doorway into the dark room beyond', () => {
+        // Seen from (11, 8), the lamp hides behind the wall; the floor it lights by the doorway does not.
+        const direct = bake([4, 2.6, 3], wallWithDoor, false);
+        const bounced = bake([4, 2.6, 3], wallWithDoor);
+        expect(lightAt(direct, 11, headLayer, 8)).toBe(0);
+        expect(lightAt(bounced, 11, headLayer, 8)).toBeGreaterThan(0);
+        // Deep behind the solid wall, out of sight of the doorway, it stays dark.
+        expect(lightAt(bounced, 15, headLayer, 0)).toBeLessThan(lightAt(bounced, 11, headLayer, 8));
     });
 
     test('ambient fill drops where nothing shines indoors, far less outdoors', () => {

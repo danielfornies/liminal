@@ -1,0 +1,111 @@
+import { Color, type Vector3, type Vector4 } from 'three';
+import type { SharedUniforms } from '../materials/sharedUniforms';
+import { lightColor, lightLevel } from '../shared/lightBehavior';
+import { smoothstep } from '../shared/math';
+import type { Spot } from '../types/lights';
+
+/** A spot and the light seed of the chunk it belongs to, so it flickers in step with its lamp. */
+export type SeededSpot = { spot: Spot; seed: number };
+
+/** Spots fade out between these distances from the eye, before they are swapped for nearer ones. */
+const fade = { from: 46, to: 30 };
+
+const kinds = { shaft: 0, cone: 1, pool: 2, fan: 3 } as const;
+
+/** The point of a spot that counts for its distance from the eye. */
+const anchorOf = (spot: Spot, eye: Vector3): [number, number, number] => {
+    switch (spot.kind) {
+        case 'shaft':
+            return [(spot.rect.x0 + spot.rect.x1) / 2, (spot.top + spot.bottom) / 2, (spot.rect.z0 + spot.rect.z1) / 2];
+        case 'cone':
+            return [spot.apex[0], (spot.apex[1] + spot.bottom) / 2, spot.apex[2]];
+        case 'fan': {
+            const ahead = spot.reach * 0.4;
+            const [x, y, z] = spot.center;
+            return [x + spot.axis[0] * ahead, y + spot.axis[1] * ahead, z + spot.axis[2] * ahead];
+        }
+        case 'pool':
+            return [
+                Math.min(Math.max(eye.x, spot.rect.x0), spot.rect.x1),
+                spot.water,
+                Math.min(Math.max(eye.z, spot.rect.z0), spot.rect.z1),
+            ];
+    }
+};
+
+/**
+ * Hands the shader the spots nearest the eye, a fixed number of them (see `spotCount`), packed four
+ * vectors each, with their lamps' flicker and the daylight applied to their strength.
+ */
+export class SpotLights {
+    private readonly vectors: Vector4[];
+    private readonly color = new Color();
+
+    constructor(private readonly shared: SharedUniforms) {
+        this.vectors = shared.u_spots.value;
+    }
+
+    update(eye: Vector3, spots: SeededSpot[], seconds: number): void {
+        const count = this.vectors.length / 4;
+        const ranked = spots
+            .map((entry) => {
+                const [x, y, z] = anchorOf(entry.spot, eye);
+                const range = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
+                return { entry, range, weight: smoothstep(fade.from, fade.to, range) };
+            })
+            .filter(({ weight }) => weight > 0)
+            .sort((a, b) => a.range - b.range)
+            .slice(0, count);
+        for (let index = 0; index < count; index++) {
+            const candidate = ranked[index];
+            if (candidate) this.pack(index, candidate.entry, candidate.weight, seconds);
+            else this.vectors[index * 4 + 2].set(0, 0, 0, -1);
+        }
+    }
+
+    private pack(index: number, { spot, seed }: SeededSpot, weight: number, seconds: number): void {
+        const [first, second, light, fourth] = this.vectors.slice(index * 4, index * 4 + 4);
+        const color = this.color;
+        switch (spot.kind) {
+            case 'shaft': {
+                const { rect, shear, grid } = spot;
+                const daylight = spot.daylight ? this.shared.u_daylight.value : 1;
+                first.set(rect.x0, rect.z0, rect.x1, rect.z1);
+                second.set(spot.top, spot.bottom, shear[0], shear[1]);
+                fourth.set(grid[0], grid[1], spot.barHeight, 0);
+                color.setHex(spot.color).multiplyScalar(spot.level * daylight * weight);
+                break;
+            }
+            case 'cone': {
+                const [x, y, z] = spot.apex;
+                const drop = Math.max(0.3, y - spot.bottom);
+                const slope = spot.radius / drop;
+                first.set(x, y, z, spot.bottom);
+                second.set(slope, slope * 0.55, Math.hypot(drop, spot.radius) * 1.6, 0);
+                color
+                    .setHex(lightColor(spot.behavior, spot.color, seconds, seed))
+                    .multiplyScalar(spot.candela * lightLevel(spot.behavior, seconds, seed) * weight);
+                break;
+            }
+            case 'fan': {
+                const [x, y, z] = spot.center;
+                first.set(x, y, z, spot.radius);
+                second.set(spot.axis[0], spot.axis[1], spot.axis[2], spot.depth);
+                fourth.set(spot.reach, spot.phase, 0, 0);
+                color.setHex(spot.color).multiplyScalar(spot.candela * weight);
+                break;
+            }
+            case 'pool': {
+                const { rect } = spot;
+                first.set(rect.x0, rect.z0, rect.x1, rect.z1);
+                // The fade goes apart too: a pool whose lamps are dark still throws the room's light up.
+                second.set(spot.water, spot.lamps, weight, 0);
+                color
+                    .setHex(spot.color)
+                    .multiplyScalar(spot.candela * lightLevel(spot.behavior, seconds, seed) * weight);
+                break;
+            }
+        }
+        light.set(color.r, color.g, color.b, kinds[spot.kind]);
+    }
+}

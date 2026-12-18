@@ -12,6 +12,9 @@ import {
 /** Vectors holding the light field's floor planes, four slots each: `lightFieldConfig.slots` squared over 4. */
 export const lightFieldLevelVectors = 25;
 
+/** Spots lit at once around the player, four vectors each. Matches `SPOT_COUNT` in the spots shader. */
+export const spotCount = 16;
+
 /** How many ripples the water remembers at once. Matches `RIPPLE_COUNT` in the water shader. */
 export const rippleCount = 24;
 
@@ -45,6 +48,8 @@ export type SharedUniforms = {
      * cells are baked from its own floor up, so a sunken wing and a raised one each get the whole range.
      */
     u_lightFieldLevels: IUniform<Vector4[]>;
+    /** The spots nearest the player, four vectors each: see `SpotLights`. */
+    u_spots: IUniform<Vector4[]>;
     /** The air around the player, layer by layer: see `AtmosphereMap`. */
     u_atmosphere: IUniform<DataArrayTexture | null>;
     /** The air the sky shows, coarse and soft over the same window: haze, zenith, and sun with cloud cover. */
@@ -70,6 +75,7 @@ export const createSharedUniforms = (): SharedUniforms => ({
     u_lightFieldSpan: { value: new Vector4(160, -12, 36, 4) },
     u_lightFieldStrength: { value: 1 },
     u_lightFieldLevels: { value: Array.from({ length: lightFieldLevelVectors }, () => new Vector4()) },
+    u_spots: { value: Array.from({ length: spotCount * 4 }, () => new Vector4(0, 0, 0, -1)) },
     u_atmosphere: { value: null },
     u_skyAir: { value: null },
     u_atmosphereWindow: { value: new Vector4(0, 0, 1, 0) },

@@ -177,7 +177,7 @@ export class MaterialLibrary {
     private createEmissive(spec: EmissiveSpec): MeshBasicMaterial {
         const map = this.texturesOf(spec)?.map ?? null;
         const material = new MeshBasicMaterial({ color: new Color(spec.color).multiplyScalar(spec.luminance), map });
-        patchUnlitFog(material, this.shared);
+        patchUnlitFog(material, this.shared, spec.fan);
         return material;
     }
 

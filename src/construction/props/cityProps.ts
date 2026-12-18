@@ -47,6 +47,7 @@ export const addStreetLamp = (context: ChunkContext, placement: PropPlacement, o
             addLightCone(context, [0, height - 0.05, reach], 2.4, {
                 behavior,
                 material: material === 'sodium' ? 'lampCone' : 'coolCone',
+                candela: 26,
             });
         }
         context.addCircleCollider([0, 0], 0.22);

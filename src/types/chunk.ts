@@ -1,6 +1,7 @@
 import type { MaterialKey } from '../materials/materialCatalog';
 import type { Door } from './doors';
 import type { Rect, Vec2 } from './geometry';
+import type { Spot } from './lights';
 import type {
     ChunkCoordinates,
     ChunkRecord,
@@ -60,6 +61,8 @@ export type ChunkContents = {
     colliders: Collider[];
     floorRegions: FloorRegion[];
     fixtures: LightFixture[];
+    /** Light thrown onto surfaces in shapes: patches under beams, pools under lamps, lit pools. */
+    spots: Spot[];
     /** World height of the chunk's floor plane; its pools' surfaces stand at the water level above it. */
     elevation: number;
     /** World height of the open ground at a world point inside the chunk; the elevation on a flat floor. */
