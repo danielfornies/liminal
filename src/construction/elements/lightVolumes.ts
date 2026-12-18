@@ -1,31 +1,50 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { Rect, Vec3 } from '../../types/geometry';
-import type { LightBehavior } from '../../types/lights';
+import { type LightBehavior, steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import type { Quad } from '../quads';
+import { glowColorOf } from './lighting';
 
 /**
- * A beam of sunlight slanting down from `rect` at height `top` to the floor, along the sun's direction.
- * It brightens and dims with the daylight of the zone the player is in.
+ * A beam of sunlight slanting down from `rect` at height `top` to the floor, along the sun's direction,
+ * landing in a bright patch. It brightens and dims with the daylight of the zone the player is in.
+ * `glazing` is the opening's bars, `spacing` apart at `barHeight`, whose shadows cross the patch.
  */
-export const addSunShaft = (context: ChunkContext, rect: Rect, top: number, material: MaterialKey = 'sunShaft'): void =>
-    context.addBeam(rect, top, material);
+export const addSunShaft = (
+    context: ChunkContext,
+    rect: Rect,
+    top: number,
+    material: MaterialKey = 'sunShaft',
+    glazing?: { spacing: number; barHeight: number },
+): void => context.addBeam(rect, top, material, glazing);
 
 /**
- * A cone of glowing air under a lamp: from `apex` down to the ground, `radius` wide at the bottom.
- * With a behaviour, it flickers along with its lamp.
+ * A cone of glowing air under a lamp: from `apex` down to the ground, `radius` wide at the bottom, and
+ * the pool of light it throws there, `candela` strong. With a behaviour, both flicker along with the lamp.
  */
 export const addLightCone = (
     context: ChunkContext,
     apex: Vec3,
     radius: number,
-    options: { material?: MaterialKey; behavior?: LightBehavior; topRadius?: number; bottom?: number } = {},
+    options: {
+        material?: MaterialKey;
+        behavior?: LightBehavior;
+        topRadius?: number;
+        bottom?: number;
+        candela?: number;
+    } = {},
 ): void => {
     const segments = 24;
     const [x, top, z] = apex;
     const bottom = options.bottom ?? 0;
+    const material = options.material ?? 'lampCone';
+    context.addDownlight(apex, radius * 1.25, bottom, {
+        color: glowColorOf(material),
+        candela: options.candela ?? 6,
+        behavior: options.behavior ?? steadyLight,
+    });
     const topRadius = options.topRadius ?? 0.08;
-    const slot = { material: options.material ?? 'lampCone', animation: options.behavior };
+    const slot = { material, animation: options.behavior };
     for (let i = 0; i < segments; i++) {
         const angles = [i, i + 1].map((step) => (step / segments) * Math.PI * 2);
         const ring = (r: number, y: number, angle: number): Vec3 => [

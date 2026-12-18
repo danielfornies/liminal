@@ -97,3 +97,12 @@ export const isBlocked = (occupancy: Occupancy, from: Vec2, to: Vec2, margin: nu
     }
     return false;
 };
+
+/** Whether a solid stands at `point`. Outside the grid nothing does. */
+export const isOccupied = (occupancy: Occupancy, [x, z]: Vec2): boolean => {
+    const { origin, cell, columns, rows, blocked } = occupancy;
+    const column = Math.floor((x - origin[0]) / cell);
+    const row = Math.floor((z - origin[1]) / cell);
+    if (column < 0 || row < 0 || column >= columns || row >= rows) return false;
+    return blocked[row * columns + column] === 1;
+};

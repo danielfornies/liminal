@@ -66,5 +66,10 @@ export const coreMaterials = {
     sunShaft: { kind: 'volume', color: '#fff3dc', intensity: 0.2, daylight: true },
     lampCone: { kind: 'volume', color: '#ffbf7a', intensity: 0.22 },
     coolCone: { kind: 'volume', color: '#bfe2ff', intensity: 0.18 },
+    /** Ventilation fans with a lamp behind them, and the haze their light crosses. */
+    fanFaceWarm: { kind: 'emissive', color: '#ffcf96', luminance: 5, fan: true },
+    fanFaceCold: { kind: 'emissive', color: '#d6ecff', luminance: 5, fan: true },
+    fanBeamWarm: { kind: 'volume', color: '#ffc58a', intensity: 0.12 },
+    fanBeamCold: { kind: 'volume', color: '#cfe6ff', intensity: 0.1 },
     neonHaze: { kind: 'volume', color: '#ff4fc0', intensity: 0.16 },
 } as const satisfies Record<string, MaterialSpec>;

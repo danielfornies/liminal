@@ -4,7 +4,7 @@ import { hash, valueNoise } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import type { LightFixture } from '../../types/world';
-import { isBlocked, type Occupancy } from './occupancy';
+import { isBlocked, isOccupied, type Occupancy } from './occupancy';
 
 /**
  * The light field: a coarse grid of the light every fixture spreads around it, a metre per cell, kept for
@@ -27,6 +27,24 @@ export const lightFieldConfig = {
     margin: 0.7,
 } as const;
 
+/**
+ * Light bouncing once off the floors: the fixtures' light where it lands becomes soft light of its own,
+ * sampled every `spacing` metres over a chunk and its neighbours, so it turns corners and spills through
+ * doorways into darker rooms beside lit ones, tinted by the light that fell there.
+ */
+export const bounceConfig = {
+    spacing: 2,
+    /** Samples along each side of the three chunks across: rows, and columns in a row. */
+    samples: 24,
+    /** Height of the samples above the floor, where the light is read. */
+    height: 0.9,
+    /** Share of the light landing on a sample's patch of floor that it sends on. */
+    gain: 0.16,
+    reach: 10,
+    /** Samples darker than this send nothing. */
+    minimum: 0.01,
+} as const;
+
 /** A fixture as the field sees it: a world position, a linear colour scaled by its power, and how far it reaches. */
 export type FieldFixture = { x: number; y: number; z: number; r: number; g: number; b: number; reach: number };
 
@@ -37,6 +55,8 @@ export type BakeSource = {
     /** World height of the chunk's floor plane: its layers start `bottom` metres from it. */
     floor: number;
     fixtures: FieldFixture[];
+    /** The light bouncing off the floors around, gathered by {@link gatherBounceRow} before the cells are baked. */
+    bounce: FieldFixture[];
     occupancy: Occupancy;
     outdoor: boolean;
     seed: number;
@@ -81,13 +101,26 @@ export const shadeAt = (seed: number, x: number, z: number): number =>
     0.15 * valueNoise(x / 4.5, z / 4.5, hash(seed, 'shade', 3));
 
 /**
- * The factor on the zone's ambient fill: indoors, dark where no fixture shines and bright under working
- * lights; outdoors the sky fills everywhere, so it varies far less.
+ * The mood of a wing, around 1: broad stretches of the world where the dark between lamps runs deeper
+ * (down to about 0.35), and others where it is gentler, so some places brood and others merely rest.
  */
-export const ambientFactor = (outdoor: boolean, shade: number, luminance: number): number => {
+export const moodAt = (seed: number, x: number, z: number): number => {
+    const noise =
+        0.75 * valueNoise(x / 58, z / 58, hash(seed, 'mood', 1)) +
+        0.25 * valueNoise(x / 19, z / 19, hash(seed, 'mood', 2));
+    return 0.35 + 0.8 * smoothstep(0.2, 0.75, noise);
+};
+
+/**
+ * The factor on the zone's ambient fill: indoors, dark where no fixture shines (darker still in a brooding
+ * `mood`) and bright under working lights; outdoors the sky fills everywhere, so it varies far less.
+ */
+export const ambientFactor = (outdoor: boolean, shade: number, luminance: number, mood = 1): number => {
     const lit = smoothstep(0.05, 1.5, luminance);
-    const factor = outdoor ? (1 + 0.3 * shade) * (0.8 + 0.3 * lit) : (0.95 + 0.6 * shade) * (0.28 + 0.9 * lit);
-    return clamp(factor, 0.08, lightFieldConfig.ambientRange);
+    const factor = outdoor
+        ? (1 + 0.3 * shade) * (0.8 + 0.3 * lit) * (0.85 + 0.15 * mood)
+        : (0.95 + 0.6 * shade) * (0.28 * mood + 0.9 * lit);
+    return clamp(factor, 0.06, lightFieldConfig.ambientRange);
 };
 
 /** Index of a cell's first byte in a chunk's block, `x` fastest, then the layer, then `z`. */
@@ -111,14 +144,60 @@ export const fillNeutral = (out: Uint8Array): void => {
     for (let index = 0; index < out.length; index += 4) writeCell(out, index, 0, 0, 0, 1);
 };
 
-/** The fixtures that reach `(x, z)` with no wall in the way. */
+/** The lights of `lights` that reach `(x, z)` with no wall in the way, added to `into`. */
+const addVisible = (source: BakeSource, lights: FieldFixture[], x: number, z: number, into: FieldFixture[]): void => {
+    for (const light of lights) {
+        if (Math.hypot(light.x - x, light.z - z) >= light.reach) continue;
+        if (isBlocked(source.occupancy, [x, z], [light.x, light.z], lightFieldConfig.margin)) continue;
+
+        into.push(light);
+    }
+};
+
+/** The fixtures and floor bounce that reach `(x, z)` with no wall in the way. */
 const visibleFixtures = (source: BakeSource, x: number, z: number, into: FieldFixture[]): void => {
     into.length = 0;
-    for (const fixture of source.fixtures) {
-        if (Math.hypot(fixture.x - x, fixture.z - z) >= fixture.reach) continue;
-        if (isBlocked(source.occupancy, [x, z], [fixture.x, fixture.z], lightFieldConfig.margin)) continue;
+    addVisible(source, source.fixtures, x, z, into);
+    addVisible(source, source.bounce, x, z, into);
+};
 
-        into.push(fixture);
+/** Light from `lights` at a point, as the cells add it up. */
+const lightAt = (lights: FieldFixture[], x: number, y: number, z: number): [number, number, number] => {
+    let [r, g, b] = [0, 0, 0];
+    for (const light of lights) {
+        const distanceSquared = (light.x - x) ** 2 + (light.y - y) ** 2 + (light.z - z) ** 2;
+        const ratio = distanceSquared / (light.reach * light.reach);
+        if (ratio >= 1) continue;
+
+        const weight = (1 - ratio * ratio) ** 2 / (distanceSquared + 1);
+        r += light.r * weight;
+        g += light.g * weight;
+        b += light.b * weight;
+    }
+    return [r, g, b];
+};
+
+/**
+ * Gathers row `row` of the floor bounce over the chunk and its neighbours into `source.bounce`: each
+ * sample not inside a wall reads the fixtures' light there and, if lit, sends a share of it on.
+ */
+export const gatherBounceRow = (source: BakeSource, row: number): void => {
+    const { spacing, height, gain, reach, minimum } = bounceConfig;
+    const size = lightFieldConfig.cellsPerChunk;
+    const visible: FieldFixture[] = [];
+    const z = source.origin[1] - size + (row + 0.5) * spacing;
+    for (let column = 0; column < bounceConfig.samples; column++) {
+        const x = source.origin[0] - size + (column + 0.5) * spacing;
+        if (isOccupied(source.occupancy, [x, z])) continue;
+
+        visible.length = 0;
+        addVisible(source, source.fixtures, x, z, visible);
+        const y = source.floor + height;
+        const [r, g, b] = lightAt(visible, x, y, z);
+        if (0.2126 * r + 0.7152 * g + 0.0722 * b < minimum) continue;
+
+        const share = gain * spacing * spacing;
+        source.bounce.push({ x, y, z, r: r * share, g: g * share, b: b * share, reach });
     }
 };
 
@@ -128,21 +207,12 @@ const bakeColumn = (source: BakeSource, column: number, row: number, visible: Fi
     const z = source.origin[1] + row + 0.5;
     visibleFixtures(source, x, z, visible);
     const shade = shadeAt(source.seed, x, z);
+    const mood = moodAt(source.seed, x, z);
     for (let layer = 0; layer < lightFieldConfig.layers; layer++) {
         const y = source.floor + lightFieldConfig.bottom + layer + 0.5;
-        let [r, g, b] = [0, 0, 0];
-        for (const fixture of visible) {
-            const distanceSquared = (fixture.x - x) ** 2 + (fixture.y - y) ** 2 + (fixture.z - z) ** 2;
-            const ratio = distanceSquared / (fixture.reach * fixture.reach);
-            if (ratio >= 1) continue;
-
-            const weight = (1 - ratio * ratio) ** 2 / (distanceSquared + 1);
-            r += fixture.r * weight;
-            g += fixture.g * weight;
-            b += fixture.b * weight;
-        }
+        const [r, g, b] = lightAt(visible, x, y, z);
         const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-        writeCell(out, blockIndex(column, layer, row), r, g, b, ambientFactor(source.outdoor, shade, luminance));
+        writeCell(out, blockIndex(column, layer, row), r, g, b, ambientFactor(source.outdoor, shade, luminance, mood));
     }
 };
 

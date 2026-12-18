@@ -1,10 +1,12 @@
 import type { ChunkContext } from '../construction/ChunkContext';
+import { wallFaceNormal, wallFacePoint } from '../construction/edgeFrame';
+import { addFan, type FanOptions } from '../construction/elements/fans';
 import { hash, SeededRandom } from '../shared/random';
-import { rectAround, rectsOverlap } from '../shared/rect';
+import { rectAround, rectOf, rectsOverlap } from '../shared/rect';
 import type { Vec2 } from '../types/geometry';
-import type { FloorRegion, ZoneId } from '../types/world';
+import { type FloorRegion, sides, type ZoneId } from '../types/world';
 import { regionContains } from '../world/WorldPhysics';
-import { randomTurns } from './archetypes/recipes';
+import { isSolidAt, randomTurns } from './archetypes/recipes';
 import { type ArtScale, addArtwork, addTableau, type PieceKind, pieceOf } from './artworks';
 import { type FurnishingPool, furnishFreely } from './furnishings';
 import { worldConfig } from './worldConfig';
@@ -12,7 +14,8 @@ import { worldConfig } from './worldConfig';
 /**
  * The last touches to a finished room, after its archetype and before anything strange: a statue in the
  * baths, a sofa put out on the street, a piano left in a field, a giant's head half sunk in the sand.
- * Zones that dress their own rooms (the hotel, the palace, the concrete halls, the offices) take nothing here.
+ * Zones that dress their own rooms (the hotel, the palace, the concrete halls, the offices) take nothing here
+ * but, now and then, a ventilation fan with a lamp behind it.
  */
 
 type Dressing = {
@@ -91,6 +94,52 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
     },
 };
 
+/** Odds of a ventilation fan on a wall with a lamp shining through it, the lamp's colour and strength. */
+type FanDressing = { chance: number; tone: FanOptions['tone']; candela: number };
+
+const fanDressings: Partial<Record<ZoneId, FanDressing>> = {
+    service: { chance: 0.4, tone: 'warm', candela: 64 },
+    parking: { chance: 0.3, tone: 'cold', candela: 72 },
+    megastructure: { chance: 0.4, tone: 'warm', candela: 88 },
+    brutalist: { chance: 0.22, tone: 'cold', candela: 80 },
+    alley: { chance: 0.3, tone: 'warm', candela: 56 },
+    sauna: { chance: 0.12, tone: 'warm', candela: 40 },
+    office: { chance: 0.06, tone: 'cold', candela: 48 },
+    arcade: { chance: 0.1, tone: 'cold', candela: 48 },
+};
+
+/**
+ * A fan high on one of the room's solid walls, clear of its openings and of anything built against it,
+ * throwing its light and its blades' turning shadows into the room.
+ */
+const placeFan = (context: ChunkContext, random: SeededRandom, dressing: FanDressing): void => {
+    const radius = random.range(0.45, 0.75);
+    const height = Math.min(context.ceilingHeight - radius * 1.4 - 0.2, random.range(2.5, 3.8));
+    if (height - radius < 1.6) return;
+
+    for (const side of random.shuffle([...sides])) {
+        const along = random.range(2.5, context.size - 2.5);
+        if (context.info.edges[side].shape.kind !== 'wall' && !isSolidAt(context, side, along, radius + 0.8)) continue;
+
+        const [x0, , z0] = wallFacePoint(side, along - radius - 0.3, 0, 0);
+        const [x1, , z1] = wallFacePoint(side, along + radius + 0.3, 0, 0.5);
+        if (!context.isClear(rectOf(x0, z0, x1, z1))) continue;
+        const housing = radius * 1.2;
+        if (!context.mountOnWall(side, [along - housing, along + housing], [height - housing, height + housing]))
+            continue;
+
+        const center = wallFacePoint(side, along, height, 0);
+        addFan(context, center, wallFaceNormal(side), {
+            radius,
+            reach: random.range(7, 9.5),
+            candela: dressing.candela,
+            tone: dressing.tone,
+            phase: random.range(0, Math.PI * 2),
+        });
+        return;
+    }
+};
+
 /** A point inside the water floor `region` with `half` to spare all round and clear of the `raised` floors, or none. */
 const pointInWater = (
     region: FloorRegion,
@@ -141,8 +190,13 @@ const placeInWater = (
 /** Dresses a finished room as its zone asks. Draws from its own random stream, so the room itself is untouched. */
 export const dressRoom = (context: ChunkContext): void => {
     const { coordinates, worldSeed, record } = context.info;
+    if (coordinates.x === 0 && coordinates.z === 0) return;
+
+    const fans = fanDressings[record.zone];
+    const fanRandom = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'fans'));
+    if (fans && fanRandom.chance(fans.chance)) placeFan(context, fanRandom, fans);
     const dressing = dressings[record.zone];
-    if (!dressing || (coordinates.x === 0 && coordinates.z === 0)) return;
+    if (!dressing) return;
 
     const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'dressing'));
     if (dressing.inWater && context.waterFloors.length && random.chance(dressing.inWater.chance))

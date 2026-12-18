@@ -30,6 +30,7 @@ import { LightField } from './rendering/lightField/LightField';
 import { PlanarReflection } from './rendering/PlanarReflection';
 import { PostProcessing } from './rendering/PostProcessing';
 import { nextQualityLevel, type QualityLevel, qualityPresets } from './rendering/quality';
+import { SpotLights } from './rendering/SpotLights';
 import { WaterRipples } from './rendering/WaterRipples';
 import { dampFactor } from './shared/math';
 import { randomSeed, seedFromText } from './shared/random';
@@ -133,6 +134,7 @@ export class App {
     private readonly player: PlayerController;
     private readonly atmosphere: AtmosphereRig;
     private readonly fixtureLights: FixtureLights;
+    private readonly spotLights: SpotLights;
     private readonly lightField: LightField;
     private readonly reflection: PlanarReflection;
     private readonly post: PostProcessing;
@@ -193,6 +195,7 @@ export class App {
         this.listenToFeet();
         this.atmosphere = this.createAtmosphere(preset.shadowMapSize);
         this.fixtureLights = new FixtureLights(this.scene, preset.pointLights);
+        this.spotLights = new SpotLights(this.shared);
         this.lightField = new LightField(this.renderer, this.shared, options.seed, {
             chunks: () => this.streamer.chunks,
             chunk: (coordinates) => this.streamer.chunk(coordinates),
@@ -433,10 +436,13 @@ export class App {
         this.castersVersion = this.streamer.version;
         const atmosphereBudget = this.options.debugView ? Number.POSITIVE_INFINITY : 3;
         this.atmosphere.update(deltaSeconds, this.camera, atmosphereBudget, castersMoved);
-        const fixtures = this.streamer
-            .around(focus)
-            .flatMap((chunk) => chunk.fixtures.map((fixture) => ({ fixture, seed: chunk.flickerSeed })));
+        const around = this.streamer.around(focus);
+        const fixtures = around.flatMap((chunk) =>
+            chunk.fixtures.map((fixture) => ({ fixture, seed: chunk.flickerSeed })),
+        );
         this.fixtureLights.update(this.camera.position, fixtures, this.seconds);
+        const spots = around.flatMap((chunk) => chunk.spots.map((spot) => ({ spot, seed: chunk.flickerSeed })));
+        this.spotLights.update(this.camera.position, spots, this.seconds);
         this.checkExit(focus);
         this.followLevel(deltaSeconds);
         if (this.seconds - this.lastSaveSeconds > saveIntervalSeconds) this.save();

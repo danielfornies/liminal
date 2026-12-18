@@ -49,7 +49,14 @@ export type StandardSpec = Common & {
  * Unlit and brighter than white, so it blooms. `luminance` scales `color` in linear HDR.
  * Daylight surfaces (sky, windows) dim with the sun of the zone the player is in.
  */
-export type EmissiveSpec = Common & { kind: 'emissive'; color: string; luminance: number; daylight?: boolean };
+export type EmissiveSpec = Common & {
+    kind: 'emissive';
+    color: string;
+    luminance: number;
+    daylight?: boolean;
+    /** The face of a ventilation fan: its blades turn over the glow (see `fan.glsl`). */
+    fan?: boolean;
+};
 
 export type GlassSpec = { kind: 'glass'; color: string; opacity: number };
 

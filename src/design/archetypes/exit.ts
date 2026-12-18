@@ -101,7 +101,7 @@ const exitDoor: Archetype = {
             context.addLight([0, signBottom + 0.1, 0], { color: 0x19ff8c, candela: 3, behavior: steadyLight });
         });
         const coneTop = context.isOutdoor ? 3.4 : ceilingHeight - 0.05;
-        addLightCone(context, [center[0], coneTop, center[1]], 1.6, { material: 'coolCone' });
+        addLightCone(context, [center[0], coneTop, center[1]], 1.6, { material: 'coolCone', candela: 8 });
         context.setExit(center, 0.45);
     },
 };

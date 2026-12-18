@@ -1,14 +1,15 @@
 import { Color } from 'three';
 import { worldConfig } from '../design/worldConfig';
-import type { MaterialKey } from '../materials/materialCatalog';
+import { type MaterialKey, materialCatalog } from '../materials/materialCatalog';
+import type { MaterialSpec } from '../materials/materialSpec';
 import { boundsOf, colliderBounds, distanceToSegment } from '../shared/geometry';
 import { smoothstep } from '../shared/math';
-import { hash, SeededRandom, valueNoise } from '../shared/random';
+import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
 import { offsetRect, rectArea, rectCenter, rectsOverlap } from '../shared/rect';
 import type { Beam, ChunkContents, ChunkInfo, ExitPortal } from '../types/chunk';
 import type { Door } from '../types/doors';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
-import { steadyLight } from '../types/lights';
+import { type LightBehavior, type Spot, steadyLight } from '../types/lights';
 import {
     type Collider,
     type ColliderSpan,
@@ -27,6 +28,45 @@ import { cornerReservations } from './softening';
 import { groundHeight, type TerrainShape } from './terrain';
 
 const offsetPoint = ([x, z]: Vec2, [ox, oz]: Vec2): Vec2 => [x + ox, z + oz];
+
+/** What lamps drift towards: the amber of an old bulb, and the green-white of a tube near its end. */
+const warmDrift = new Color(0xffc98f);
+const coldDrift = new Color(0xd8ffe6);
+
+/** A shaft's irradiance where it lands, per unit of its beam material's intensity. */
+const shaftGain = 30;
+
+/** A spot moved to world coordinates and lifted to the chunk's elevation. */
+const liftSpot = (spot: Spot, origin: Vec2, elevation: number): Spot => {
+    switch (spot.kind) {
+        case 'shaft':
+            return {
+                ...spot,
+                rect: offsetRect(spot.rect, origin),
+                top: spot.top + elevation,
+                bottom: spot.bottom + elevation,
+                barHeight: spot.barHeight + elevation,
+            };
+        case 'cone':
+            return {
+                ...spot,
+                apex: [spot.apex[0] + origin[0], spot.apex[1] + elevation, spot.apex[2] + origin[1]],
+                bottom: spot.bottom + elevation,
+            };
+        case 'fan':
+            return {
+                ...spot,
+                center: [spot.center[0] + origin[0], spot.center[1] + elevation, spot.center[2] + origin[1]],
+            };
+        case 'pool':
+            return {
+                ...spot,
+                rect: offsetRect(spot.rect, origin),
+                water: spot.water + elevation,
+                lamps: spot.lamps + elevation,
+            };
+    }
+};
 
 const offsetCollider = (collider: Collider, origin: Vec2): Collider => {
     switch (collider.shape) {
@@ -141,6 +181,8 @@ export class ChunkContext {
     private seatsWithheld = 0;
     /** Beams of light through the air, in chunk coordinates. */
     readonly beams: Beam[] = [];
+    /** Light thrown onto surfaces in shapes, in chunk coordinates. */
+    private readonly spots: Spot[] = [];
     /** What the room holds worth looking at, for seats to face. */
     readonly sights: Sight[] = [];
 
@@ -398,19 +440,54 @@ export class ChunkContext {
         return true;
     }
 
+    /**
+     * A light at `position`. No two lamps are quite alike: each drifts a little warmer or colder (aged tubes
+     * go green), and a little brighter or dimmer, seeded by where it hangs so the room's own randomness is
+     * left alone. Daylight fill does not drift.
+     */
     addLight(position: Vec3, light: Omit<LightFixture, 'position'>): void {
-        this.fixtures.push({ ...light, position: this.mesh.toChunk(position) });
+        const chunkPosition = this.mesh.toChunk(position);
+        this.fixtures.push({ ...(light.fill ? light : this.drifted(light, chunkPosition)), position: chunkPosition });
+    }
+
+    private drifted(light: Omit<LightFixture, 'position'>, [x, y, z]: Vec3): Omit<LightFixture, 'position'> {
+        const { coordinates, worldSeed } = this.info;
+        const at = (salt: string) =>
+            hashUnit(hash(worldSeed, coordinates.x, coordinates.z, salt), x * 31 + y * 7, z * 17);
+        const temperature = at('temperature') * 2 - 1;
+        const color = new Color(light.color);
+        if (temperature > 0) color.lerp(warmDrift, temperature * 0.3);
+        else color.lerp(coldDrift, -temperature * 0.25);
+        return { ...light, color: color.getHex(), candela: light.candela * (0.78 + 0.4 * at('strength')) };
     }
 
     /**
      * A beam of sunlight (or moonlight) falling from `rect` at height `top` to the floor of the current
      * frame, slanting along the sun's direction.
      */
-    addBeam(rect: Rect, top: number, material: MaterialKey): void {
+    addBeam(rect: Rect, top: number, material: MaterialKey, glazing?: { spacing: number; barHeight: number }): void {
         const [sx, sy, sz] = worldConfig.sunDirection;
         const bottom = this.lift;
         const shear: Vec2 = [-sx / sy, -sz / sy];
-        this.beams.push({ rect: this.mesh.toChunkRect(rect), top: top + bottom, bottom, shear, material });
+        const chunkRect = this.mesh.toChunkRect(rect);
+        this.beams.push({ rect: chunkRect, top: top + bottom, bottom, shear, material });
+        // The patch where it lands, sharp-edged and barred by the glazing, brighter the brighter the beam.
+        const spec: MaterialSpec = materialCatalog[material];
+        if (spec.kind === 'volume') {
+            const panes = (length: number) => (glazing ? Math.max(1, Math.round(length / glazing.spacing)) : 1);
+            this.spots.push({
+                kind: 'shaft',
+                rect: chunkRect,
+                top: top + bottom,
+                bottom,
+                shear,
+                grid: [panes(chunkRect.x1 - chunkRect.x0), panes(chunkRect.z1 - chunkRect.z0)],
+                barHeight: (glazing?.barHeight ?? top) + bottom,
+                color: new Color(spec.color).getHex(),
+                level: spec.intensity * shaftGain,
+                daylight: !!spec.daylight,
+            });
+        }
         // Where the beam lands, the lit floor glows back into the room; kept inside the chunk.
         const area = rectArea(rect);
         const landing = this.toChunkPoint(rectCenter(rect));
@@ -419,6 +496,47 @@ export class ChunkContext {
             ...this.daylight,
             candela: area * 0.5 * this.daylightStrength,
             position: [inside(landing[0] + shear[0] * top), bottom + 0.5, inside(landing[1] + shear[1] * top)],
+        });
+    }
+
+    /** A hooded lamp at `apex` throwing a pool of light straight down, `radius` wide where it meets `bottom`. */
+    addDownlight(
+        apex: Vec3,
+        radius: number,
+        bottom: number,
+        light: { color: number; candela: number; behavior: LightBehavior },
+    ): void {
+        const [x, y, z] = this.mesh.toChunk(apex);
+        const floor = this.mesh.toChunk([apex[0], bottom, apex[2]])[1];
+        this.spots.push({ kind: 'cone', apex: [x, y, z], radius, bottom: floor, ...light });
+    }
+
+    /**
+     * A lamp `depth` behind a ventilation fan of `radius` at `center`, shining along the unit `axis` through
+     * its blades (turned by `phase`) for `reach` metres. See {@link Spot}.
+     */
+    addFanLight(
+        center: Vec3,
+        axis: Vec3,
+        options: { radius: number; depth: number; reach: number; phase: number; color: number; candela: number },
+    ): void {
+        const chunkCenter = this.mesh.toChunk(center);
+        const ahead = this.mesh.toChunk([center[0] + axis[0], center[1] + axis[1], center[2] + axis[2]]);
+        const offset: Vec3 = [ahead[0] - chunkCenter[0], ahead[1] - chunkCenter[1], ahead[2] - chunkCenter[2]];
+        const length = Math.hypot(...offset);
+        const chunkAxis: Vec3 = [offset[0] / length, offset[1] / length, offset[2] / length];
+        this.spots.push({ kind: 'fan', center: chunkCenter, axis: chunkAxis, ...options });
+    }
+
+    /** Lamps under the water round the walls of the pool `rect`, at height `lamps`; see {@link Spot}. */
+    addPoolLamps(rect: Rect, lamps: number, light: { color: number; candela: number; behavior: LightBehavior }): void {
+        const lift = this.lift;
+        this.spots.push({
+            kind: 'pool',
+            rect: this.mesh.toChunkRect(rect),
+            water: worldConfig.waterLevel + lift,
+            lamps: lamps + lift,
+            ...light,
         });
     }
 
@@ -509,6 +627,7 @@ export class ChunkContext {
                 ...fixture,
                 position: [fixture.position[0] + ox, fixture.position[1] + elevation, fixture.position[2] + oz],
             })),
+            spots: this.spots.map((spot) => liftSpot(spot, origin, elevation)),
             elevation,
             ground: ([x, z]) => groundHeight(terrain, [x - ox, z - oz]) + elevation,
             spawn: this.spawn && {

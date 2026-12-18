@@ -264,3 +264,12 @@ src/
 Nothing about the light switches when you cross into another zone. An atmosphere map around the player (`rendering/atmosphere/`) blends every zone's sky and ground fill, sun, fog and zenith across chunk borders: open-air places melt into one another over a long stretch, rooms take in a little of the air beyond their doorways, and walls keep each side to itself. Every surface is lit by the air of its own place, the haze is marched along each view ray through every place it crosses, and the sky dome shows each place's own zenith, with stars over the night. Only what belongs to the eye follows the player: exposure and grade adapt, gradually, to the places in view.
 
 Each chunk merges into one mesh per material, so draw calls stay low however cluttered a room gets. Floors share one planar reflection, and only the nearest ceiling fixtures get real point lights.
+
+The light field (`rendering/lightField/`) bakes how every fixture's light spreads through the rooms around it, walls casting their shadows, and then lets it bounce once off the floors: a lit floor sends a share of its light on, so it turns corners and spills through doorways into the darker hall beside a lit one, tinted by the lamps that lit it. No two lamps are alike (each drifts a little warmer or greener, brighter or dimmer), and a slow mood over the world makes the dark between lamps run deeper in some wings than others.
+
+Some light falls in shapes no point light can make. `SpotLights` hands the surface shader the nearest of these spots each frame (`types/lights.ts`, `materials/glsl/spots.pars.glsl`):
+
+- **Shafts**: sunlight or moonlight through a skylight lands in a sharp patch, barred by the glazing, blurring the further it falls, down into a pool's basin.
+- **Cones**: a hooded lamp (a street lamp, a bulb over a back door) throws a pool of light with a soft rim.
+- **Pools**: the lamps under the water light the basin, the water swallowing red first, and the water throws a rippling net of light up onto the ceiling and the walls near it, from its own lamps and from the room's light falling on it.
+- **Fans**: a ventilation fan with a lamp behind it (`construction/elements/fans.ts`, placed by `design/dressing.ts` in the back-of-house, the car park, the megastructure, the concrete halls, the alleys and a few others) glows between its turning blades, and their shadows sweep slowly round the floor and walls in front.

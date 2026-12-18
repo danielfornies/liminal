@@ -14,7 +14,16 @@ import type { SharedUniforms } from '../../materials/sharedUniforms';
 import type { Vec2 } from '../../types/geometry';
 import type { ChunkCoordinates } from '../../types/world';
 import type { LoadedChunk } from '../../world/ChunkStreamer';
-import { type BakeSource, bakeRow, blockLength, fillNeutral, lightFieldConfig, toFieldFixture } from './bake';
+import {
+    type BakeSource,
+    bakeRow,
+    blockLength,
+    bounceConfig,
+    fillNeutral,
+    gatherBounceRow,
+    lightFieldConfig,
+    toFieldFixture,
+} from './bake';
 import { buildOccupancy } from './occupancy';
 
 /** What the field reads of the world: the loaded chunks, and whether a chunk is open to the sky. */
@@ -26,7 +35,15 @@ export type LightFieldWorld = {
 
 type Neighborhood = (LoadedChunk | undefined)[];
 
-type Job = { chunk: LoadedChunk; neighbors: Neighborhood; source: BakeSource; row: number; data: Uint8Array };
+/** A chunk's bake: first the rows of floor bounce around it, then its own rows of cells. */
+type Job = {
+    chunk: LoadedChunk;
+    neighbors: Neighborhood;
+    source: BakeSource;
+    bounceRow: number;
+    row: number;
+    data: Uint8Array;
+};
 
 const offsets = [-1, 0, 1].flatMap((dz) => [-1, 0, 1].map((dx) => [dx, dz] as const));
 
@@ -95,6 +112,11 @@ export class LightField {
             const job = this.job;
             if (!job) return;
 
+            if (job.bounceRow < bounceConfig.samples) {
+                gatherBounceRow(job.source, job.bounceRow);
+                job.bounceRow++;
+                continue;
+            }
             bakeRow(job.source, job.row, job.data);
             job.row++;
             if (job.row === lightFieldConfig.cellsPerChunk) {
@@ -152,6 +174,7 @@ export class LightField {
             chunk,
             neighbors,
             source: this.sourceOf(chunk, neighbors),
+            bounceRow: 0,
             row: 0,
             data: new Uint8Array(blockLength()),
         };
@@ -165,6 +188,7 @@ export class LightField {
             origin,
             floor: chunk.elevation,
             fixtures: present.flatMap((neighbor) => neighbor.fixtures.map(toFieldFixture)),
+            bounce: [],
             occupancy: buildOccupancy(
                 present.flatMap((neighbor) => neighbor.colliders),
                 [origin[0] - size, origin[1] - size],

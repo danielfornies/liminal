@@ -1,6 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBareBulb, addPendant } from '../../construction/elements/lighting';
-import { addSunShaft } from '../../construction/elements/lightVolumes';
 import { addPool, type PoolFinish } from '../../construction/elements/pool';
 import { addFlight } from '../../construction/elements/stairs';
 import { addSkylight } from '../../construction/elements/structure';
@@ -64,8 +63,7 @@ const nightLagoon: Archetype = {
         glowFromBelow(context, pool, 2);
         for (const along of [middle - length / 4, middle + length / 4]) {
             const opening = rectAround(frame.point(along, middle), 1.1);
-            addSkylight(context, opening, { sunbeam: false, mullionSpacing: 0.75 });
-            addSunShaft(context, opening, context.ceilingHeight, 'moonShaft');
+            addSkylight(context, opening, { mullionSpacing: 0.75, beam: 'moonShaft' });
         }
         loungersAlong(context, frame, middle - width / 2 - 1.7, 1);
         loungersAlong(context, frame, middle + width / 2 + 1.7, -1);
