@@ -24,7 +24,9 @@ export const outdoorZones = {
             darkness: 0.15,
             reflection: { intensity: 0 },
             grade: { tint: [1, 0.99, 0.97], saturation: 0.75, contrast: 1, vignette: 0.5 },
-            particles: { dust: 0.05 },
+            // Dead leaves and litter tumbling across the lots in the gusts.
+            particles: { dust: 0.05, leaves: 0.025 },
+            weather: { wind: 1 },
         },
     },
     desert: {
@@ -49,6 +51,7 @@ export const outdoorZones = {
             reflection: { intensity: 0 },
             grade: { tint: [1.04, 1, 0.94], saturation: 1, contrast: 1.06, vignette: 0.4 },
             particles: { sand: 0.4 },
+            weather: { wind: 1, heat: 1 },
         },
     },
 } as const satisfies Record<string, ZoneDefinition>;

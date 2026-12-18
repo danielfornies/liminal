@@ -1,7 +1,14 @@
 import { zones } from '../../../design/zones';
 import type { ChunkCoordinates, EdgeShape, Side, ZoneId } from '../../../types/world';
 import { edgeKey } from '../../../world/chunkKeys';
-import { AtmosphereGrid, type AtmosphereWorld, atmosphereVector, channels, vectorLength } from '../atmosphereBlend';
+import {
+    AtmosphereGrid,
+    type AtmosphereWorld,
+    atmosphereVector,
+    channels,
+    particleChannels,
+    vectorLength,
+} from '../atmosphereBlend';
 
 /** Chunks west of x = 0 are `west`, the rest `east`; every edge is `shape`, the one at x = 0 `border`. */
 const world = (
@@ -64,6 +71,23 @@ describe('atmosphere blend', () => {
         expect(threshold[0]).toBeCloseTo(threshold[1], 3);
         expect(fogDensity(sample(grid, 0.5, 13))).toBeCloseTo(densityOf('nightPools'), 6);
         expect(fogDensity(sample(grid, 5, 8))).toBeCloseTo(densityOf('nightPools'), 6);
+    });
+
+    test('rain and wind stay outside a wall, and only come a little way in at a door', () => {
+        const rain = (vector: Float32Array) => vector[particleChannels.rain];
+        const walled = new AtmosphereGrid(
+            world('street', 'arcade', { kind: 'wall' }, { kind: 'wall' }),
+            { x: 0, z: 0 },
+            2,
+        );
+        expect(rain(sample(walled, -0.3, 8))).toBeCloseTo(zones.street.atmosphere.particles.rain ?? 0, 6);
+        expect(rain(sample(walled, 0.3, 8))).toBe(0);
+        expect(sample(walled, 0.3, 8)[channels.wind]).toBe(0);
+
+        const door: EdgeShape = { kind: 'door', start: 7, end: 9 };
+        const open = new AtmosphereGrid(world('street', 'arcade', door, { kind: 'wall' }), { x: 0, z: 0 }, 2);
+        expect(rain(sample(open, 0.3, 8))).toBeGreaterThan(0);
+        expect(rain(sample(open, 4, 8))).toBe(0);
     });
 
     test('the sun counts as nearby only where some place has one', () => {

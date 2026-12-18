@@ -2,8 +2,9 @@ import { type Camera, DirectionalLight, FogExp2, type Scene, Vector3, type WebGL
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { dampFactor } from '../shared/math';
 import type { Vec3 } from '../types/geometry';
+import { type ParticleKind, particleKinds } from '../types/zones';
 import { AtmosphereMap } from './atmosphere/AtmosphereMap';
-import { type AtmosphereWorld, channels, vectorLength } from './atmosphere/atmosphereBlend';
+import { type AtmosphereWorld, channels, particleChannels, vectorLength } from './atmosphere/atmosphereBlend';
 import { SkyDome } from './SkyDome';
 
 const sunDirection = new Vector3().setFromSphericalCoords(1, (28 * Math.PI) / 180, (35 * Math.PI) / 180);
@@ -25,6 +26,13 @@ const lookSamples = [
 ] as const;
 
 /**
+ * Where to look for what hangs in the air near the eye: rings round it, out past the furthest any kind of
+ * particle is drawn, so rain in the street outside shows from a doorway. Looked at a few times a second.
+ */
+const nearbyRings = [0, 6, 12] as const;
+const nearbySeconds = 0.25;
+
+/**
  * The light and air of the world. Every surface is lit by the sky, ground and sun of its own place and
  * fogged by the haze of every place between it and the eye (see {@link AtmosphereMap}); the sky shows
  * each place's zenith. Only what belongs to the eye follows the player: exposure and grade adapt to the
@@ -39,6 +47,9 @@ export class AtmosphereRig {
     private readonly sample = new Float32Array(vectorLength);
     private readonly forward = new Vector3();
     private adaptedOnce = false;
+    /** The most of each kind of particle in the air near the eye, by {@link particleKinds} order. */
+    private readonly nearby = new Float32Array(particleKinds.length);
+    private nearbyAge = Number.POSITIVE_INFINITY;
     /** Whether the shadow box or what casts into it has moved since the sun's shadows were last drawn. */
     private shadowStale = true;
 
@@ -80,6 +91,21 @@ export class AtmosphereRig {
         return this.adapted[channels.reflection];
     }
 
+    /** How much of the wind reaches the places in view, from 0 to 1. */
+    get wind(): number {
+        return this.adapted[channels.wind];
+    }
+
+    /** How strongly the air shimmers with heat in the places in view, from 0 to 1. */
+    get heat(): number {
+        return this.adapted[channels.heat];
+    }
+
+    /** The most of `kind` there is in the air near the eye, lately. */
+    densityNear(kind: ParticleKind): number {
+        return this.nearby[particleKinds.indexOf(kind)];
+    }
+
     get tint(): Vec3 {
         const at = channels.tint;
         return [this.adapted[at], this.adapted[at + 1], this.adapted[at + 2]];
@@ -98,6 +124,8 @@ export class AtmosphereRig {
         const { position } = camera;
         this.map.update([position.x, position.z], budgetMilliseconds);
         this.look(camera);
+        this.nearbyAge += deltaSeconds;
+        if (this.nearbyAge >= nearbySeconds) this.gatherNearby(position.x, position.z);
         const t = this.adaptedOnce ? dampFactor(adaptationRate, deltaSeconds) : 1;
         for (let index = 0; index < vectorLength; index++)
             this.adapted[index] += (this.target[index] - this.adapted[index]) * t;
@@ -126,6 +154,21 @@ export class AtmosphereRig {
                 this.sample,
             );
             for (let index = 0; index < vectorLength; index++) this.target[index] += this.sample[index] * weight;
+        }
+    }
+
+    private gatherNearby(x: number, z: number): void {
+        this.nearbyAge = 0;
+        this.nearby.fill(0);
+        for (const radius of nearbyRings) {
+            const points = radius === 0 ? 1 : 8;
+            for (let point = 0; point < points; point++) {
+                const angle = (point / points) * Math.PI * 2;
+                this.map.sampleAt(x + Math.cos(angle) * radius, z + Math.sin(angle) * radius, this.sample);
+                particleKinds.forEach((kind, index) => {
+                    this.nearby[index] = Math.max(this.nearby[index], this.sample[particleChannels[kind]]);
+                });
+            }
         }
     }
 

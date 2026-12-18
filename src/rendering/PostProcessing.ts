@@ -23,7 +23,8 @@ import fullscreenVertex from './glsl/fullscreen.vert.glsl?raw';
 import gradeFragment from './glsl/grade.frag.glsl?raw';
 import type { QualityPreset } from './quality';
 
-export type GradeSettings = { seconds: number; tint: Vec3; underwaterIntensity: number };
+/** `heat`, from 0 to 1, is how strongly the air shimmers over hot ground far off. */
+export type GradeSettings = { seconds: number; tint: Vec3; underwaterIntensity: number; heat: number };
 
 /** Runs a change of renderer or camera state between passes, rendering nothing itself. */
 class StatePass extends Pass {
@@ -244,13 +245,13 @@ export class PostProcessing {
     private readonly ambientOcclusion: AmbientOcclusionPass;
     private readonly grade: ShaderPass;
 
-    /** `airLayer` holds glowing air, which ambient occlusion leaves out. */
+    /** `airLayers` hold glowing air and what hangs in it, which ambient occlusion leaves out. */
     constructor(
         renderer: WebGLRenderer,
         scene: Scene,
         camera: PerspectiveCamera,
         quality: QualityPreset,
-        airLayer: number,
+        airLayers: number[],
     ) {
         const size = renderer.getDrawingBufferSize(new Vector2());
         this.composer = new EffectComposer(renderer, new WebGLRenderTarget(size.x, size.y, { type: HalfFloatType }));
@@ -276,9 +277,9 @@ export class PostProcessing {
             samples: 16,
         });
         this.ambientOcclusion.enabled = quality.ambientOcclusion;
-        this.composer.addPass(new StatePass(() => camera.layers.disable(airLayer)));
+        this.composer.addPass(new StatePass(() => airLayers.forEach((layer) => camera.layers.disable(layer))));
         this.composer.addPass(this.ambientOcclusion);
-        this.composer.addPass(new StatePass(() => camera.layers.enable(airLayer)));
+        this.composer.addPass(new StatePass(() => airLayers.forEach((layer) => camera.layers.enable(layer))));
         this.composer.addPass(new StatePass(() => (renderer.shadowMap.autoUpdate = true)));
         this.composer.addPass(new EyeAdaptationPass());
         this.composer.addPass(new GlareBloomPass(new Vector2(size.x / 2, size.y / 2), 0.6, 0.6, 1.4, 0.6));
@@ -293,11 +294,17 @@ export class PostProcessing {
                 u_vignetteIntensity: { value: 0.55 },
                 u_aberrationIntensity: { value: 0.01 },
                 u_underwaterIntensity: { value: 0 },
+                u_heat: { value: 0 },
+                tDepth: { value: null },
+                u_cameraNear: { value: camera.near },
+                u_cameraFar: { value: camera.far },
                 ...dream,
             },
             vertexShader: fullscreenVertex,
             fragmentShader: gradeFragment,
         });
+        // Set after the pass clones its uniforms: a render target's texture cannot be cloned.
+        this.grade.uniforms.tDepth.value = scenePass.depth;
         this.composer.addPass(this.grade);
     }
 
@@ -316,6 +323,7 @@ export class PostProcessing {
         uniforms.u_time.value = settings.seconds;
         uniforms.u_tint.value.set(...settings.tint);
         uniforms.u_underwaterIntensity.value = settings.underwaterIntensity;
+        uniforms.u_heat.value = settings.heat;
         this.composer.render();
     }
 }

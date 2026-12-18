@@ -24,6 +24,8 @@ export const cityZones = {
             reflection: { intensity: 1 },
             grade: { tint: [0.95, 0.98, 1.08], saturation: 1.1, contrast: 1.12, vignette: 0.65 },
             particles: { rain: 2.2 },
+            // Façades close the street in: the wind gets down to it only now and then.
+            weather: { wind: 0.35 },
         },
     },
     alley: {
@@ -48,6 +50,7 @@ export const cityZones = {
             reflection: { intensity: 1 },
             grade: { tint: [1.04, 0.94, 1.05], saturation: 1.15, contrast: 1.15, vignette: 0.75 },
             particles: { rain: 2.8, steam: 0.15 },
+            weather: { wind: 0.2 },
         },
     },
     arcade: {

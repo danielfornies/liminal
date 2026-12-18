@@ -27,7 +27,10 @@ export const wildZones = {
             darkness: 0.2,
             reflection: { intensity: 0 },
             grade: { tint: [0.93, 1.02, 0.94], saturation: 0.68, contrast: 1.12, vignette: 0.8 },
-            particles: { dust: 0.18 },
+            // Leaves let go by the canopy, and a few fireflies in the dark under it.
+            particles: { dust: 0.18, leaves: 0.05, fireflies: 0.06 },
+            // The canopy breaks the wind: it moves the tops of the trees more than the air on the path.
+            weather: { wind: 0.45 },
         },
     },
     fair: {
@@ -52,7 +55,8 @@ export const wildZones = {
             darkness: 0.55,
             reflection: { intensity: 0 },
             grade: { tint: [1.05, 0.97, 0.97], saturation: 0.78, contrast: 1.06, vignette: 0.6 },
-            particles: { dust: 0.08 },
+            particles: { dust: 0.08, leaves: 0.035 },
+            weather: { wind: 0.75 },
         },
     },
 } as const satisfies Record<string, ZoneDefinition>;

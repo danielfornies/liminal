@@ -19,7 +19,7 @@ const textures = {
 export const coreMaterials = {
     plasterWall: { kind: 'standard', textures: textures.plaster, repeatMeters: [2.5, 2.5] },
     plaster: { kind: 'standard', textures: textures.plaster, repeatMeters: [3, 3] },
-    concrete: { kind: 'standard', textures: textures.concrete, repeatMeters: [2, 2] },
+    concrete: { kind: 'standard', textures: textures.concrete, repeatMeters: [2, 2], rainRings: true },
     darkPaint: { kind: 'standard', textures: textures.darkPaint, repeatMeters: [2.5, 2.5] },
     doorFrame: plain('#d9d3c2', 0.5),
     teak: { kind: 'standard', textures: textures.teak, repeatMeters: [1.5, 1.5] },
@@ -40,7 +40,7 @@ export const coreMaterials = {
     plasticYellow: plain('#d8a521', 0.4),
     screen: plain('#0b0f10', 0.12),
     terracotta: plain('#a2563a', 0.8),
-    leaf: plain('#3f6b35', 0.6),
+    leaf: { ...plain('#3f6b35', 0.6), sway: 0.05 },
     cardboard: plain('#a88358', 0.9),
     sky: { kind: 'emissive', color: '#e9f6ff', luminance: 7, daylight: true },
     window: { kind: 'emissive', color: '#f4fbff', luminance: 4.5, textures: textures.windowPanes, daylight: true },

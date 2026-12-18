@@ -31,6 +31,8 @@ export const bathZones = {
             reflection: { intensity: 1 },
             grade: { tint: [0.97, 1.01, 1.03], saturation: 0.85, contrast: 1.05, vignette: 0.55 },
             particles: { dust: 0.25, steam: 0.06 },
+            // The pools are warm: steam lifts off them and hangs low over the water.
+            weather: { mist: 0.8 },
         },
     },
     service: {
@@ -78,6 +80,7 @@ export const bathZones = {
             reflection: { intensity: 1 },
             grade: { tint: [0.9, 1.02, 1.08], saturation: 0.8, contrast: 1.1, vignette: 0.75 },
             particles: { dust: 0.08 },
+            weather: { mist: 0.4 },
         },
     },
     sauna: {

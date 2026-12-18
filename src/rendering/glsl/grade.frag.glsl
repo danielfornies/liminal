@@ -6,6 +6,10 @@ uniform float u_grainIntensity;
 uniform float u_vignetteIntensity;
 uniform float u_aberrationIntensity;
 uniform float u_underwaterIntensity;
+uniform float u_heat;
+uniform sampler2D tDepth;
+uniform float u_cameraNear;
+uniform float u_cameraFar;
 uniform float u_softness;
 uniform float u_glow;
 uniform float u_fade;
@@ -43,6 +47,20 @@ void main() {
     float texel = max(1.0, floor(u_resolution.y / 540.0 + 0.5));
     vec2 uv = v_uv;
     uv += vec2(sin(uv.y * 22.0 + u_time * 2.0), cos(uv.x * 18.0 + u_time * 1.7)) * 0.004 * u_underwaterIntensity;
+    // Heat rising off hot ground: far things, and the sky low over them, waver in fine ripples running
+    // upwards, while what is near the eye stays still.
+    if (u_heat > 0.001) {
+        float depth = texture2D(tDepth, v_uv).r;
+        float viewDistance = u_cameraNear * u_cameraFar / (u_cameraFar - depth * (u_cameraFar - u_cameraNear));
+        float far = smoothstep(7.0, 38.0, viewDistance);
+        vec2 ripple = vec2(uv.x * u_resolution.x / u_resolution.y, uv.y) * vec2(31.0, 47.0);
+        float rising = ripple.y - u_time * 4.1;
+        vec2 waver = vec2(
+            sin(rising + 1.7 * sin(ripple.x * 0.61 + u_time * 0.9)),
+            0.6 * sin(rising * 1.31 + ripple.x * 0.37 + 2.0)
+        );
+        uv += waver * u_heat * far * (2.2 / u_resolution.y);
+    }
     vec2 fromCenter = uv - 0.5;
     float radiusSquared = dot(fromCenter, fromCenter);
     // Colour fringes, faint near the middle and growing towards the edges, as from a cheap lens.

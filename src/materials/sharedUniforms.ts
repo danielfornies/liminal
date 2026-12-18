@@ -61,6 +61,11 @@ export type SharedUniforms = {
     u_atmosphereWindow: IUniform<Vector4>;
     /** World height the haze thins above: the floor the player has lately stood on, followed slowly. */
     u_hazeBase: IUniform<number>;
+    /**
+     * The weather now (see `rendering/weather/wind.ts`): the unit vector the wind blows towards in `x`, `y`
+     * (world x, z), and how hard it rains, as a share of a downpour, in `z`.
+     */
+    u_weather: IUniform<Vector4>;
 };
 
 export const createSharedUniforms = (): SharedUniforms => ({
@@ -84,4 +89,5 @@ export const createSharedUniforms = (): SharedUniforms => ({
     u_skyAir: { value: null },
     u_atmosphereWindow: { value: new Vector4(0, 0, 1, 0) },
     u_hazeBase: { value: 0 },
+    u_weather: { value: new Vector4(1, 0, 1, 0) },
 });

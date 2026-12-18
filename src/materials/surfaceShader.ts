@@ -1,4 +1,5 @@
 import { Color, type MeshBasicMaterial, type MeshStandardMaterial, ShaderChunk } from 'three';
+import { gustGlsl } from '../rendering/weather/wind';
 import atmosphereParameters from './glsl/atmosphere.pars.glsl?raw';
 import atmosphereLightsFragment from './glsl/atmosphereLights.frag.glsl?raw';
 import fan from './glsl/fan.glsl?raw';
@@ -12,7 +13,10 @@ import surfaceFragment from './glsl/surface.frag.glsl?raw';
 import surfaceFragmentParameters from './glsl/surface.pars.frag.glsl?raw';
 import surfaceVertexParameters from './glsl/surface.pars.vert.glsl?raw';
 import surfaceVertex from './glsl/surface.vert.glsl?raw';
+import swayVertex from './glsl/sway.vert.glsl?raw';
 import waterDisturbance from './glsl/waterDisturbance.glsl?raw';
+import wetnessFragment from './glsl/wetness.frag.glsl?raw';
+import wetness from './glsl/wetness.glsl?raw';
 import { type StandardSpec, solidPatterns } from './materialSpec';
 import type { SharedUniforms } from './sharedUniforms';
 
@@ -77,8 +81,18 @@ const solidFinishFragment = `#include <metalnessmap_fragment>
  * (see `SpotLights`), fogs it with the haze
  * along the view ray, and adds planar reflection and caustics as its spec asks.
  */
+/** What leaves need to sway with the wind (see `sway.vert.glsl`), declared only for those that do. */
+const swayParameters = `#ifdef USE_SWAY
+uniform float u_time;
+uniform vec4 u_weather;
+uniform float u_sway;
+uniform highp sampler2DArray u_atmosphere;
+uniform vec4 u_atmosphereWindow;
+${gustGlsl}
+#endif`;
+
 export const patchSurface = (material: MeshStandardMaterial, spec: StandardSpec, shared: SharedUniforms): void => {
-    const { reflection, caustics, solid, translucency } = spec;
+    const { reflection, caustics, solid, translucency, condensation, rainRings, sway } = spec;
     material.defines = {
         ...material.defines,
         USE_LIGHT_FIELD: '',
@@ -86,9 +100,13 @@ export const patchSurface = (material: MeshStandardMaterial, spec: StandardSpec,
         ...(caustics ? { USE_CAUSTICS: '' } : {}),
         ...(solid ? { USE_SOLID_PATTERN: '', SOLID_PATTERN: solidPatterns.indexOf(solid.pattern) } : {}),
         ...(translucency ? { USE_TRANSLUCENCY: '' } : {}),
+        ...(condensation ? { USE_CONDENSATION: '' } : {}),
+        ...(rainRings ? { USE_RAIN_RINGS: '' } : {}),
+        ...(sway ? { USE_SWAY: '' } : {}),
     };
+    const wet = !!condensation || !!rainRings;
     material.customProgramCacheKey = () =>
-        `surface:${!!reflection}:${!!caustics}:${solid?.pattern ?? ''}:${!!translucency}:air`;
+        `surface:${!!reflection}:${!!caustics}:${solid?.pattern ?? ''}:${!!translucency}:${!!condensation}:${!!rainRings}:${!!sway}:air`;
     material.onBeforeCompile = (shader) => {
         Object.assign(shader.uniforms, shared, {
             u_surfaceReflection: { value: reflection?.intensity ?? 0 },
@@ -99,15 +117,19 @@ export const patchSurface = (material: MeshStandardMaterial, spec: StandardSpec,
             u_solidAmount: { value: solid?.amount ?? 1 },
             u_translucencyColor: { value: new Color(translucency?.color ?? '#000000') },
             u_translucencyWrap: { value: translucency?.wrap ?? 0 },
+            u_condensation: { value: condensation ?? 0 },
+            u_sway: { value: sway ?? 0 },
         });
         shader.vertexShader = shader.vertexShader
-            .replace('#include <common>', `#include <common>\n${surfaceVertexParameters}`)
+            .replace('#include <common>', `#include <common>\n${surfaceVertexParameters}\n${swayParameters}`)
+            .replace('#include <begin_vertex>', `#include <begin_vertex>\n${swayVertex}`)
             .replace('#include <project_vertex>', `#include <project_vertex>\n${surfaceVertex}`);
         shader.fragmentShader = shader.fragmentShader
             .replace(
                 '#include <common>',
-                `#include <common>\n${surfaceFragmentParameters}\n${caustics ? waterDisturbance : ''}\n${airParameters}\n${fan}\n${spotsParameters}\n${solidPattern}\nuniform vec3 u_translucencyColor;\nuniform float u_translucencyWrap;`,
+                `#include <common>\n${surfaceFragmentParameters}\n${caustics ? waterDisturbance : ''}\n${airParameters}\n${fan}\n${spotsParameters}\n${solidPattern}\nuniform vec3 u_translucencyColor;\nuniform float u_translucencyWrap;\nuniform vec4 u_weather;\nuniform float u_condensation;\n${wet ? wetness : ''}`,
             )
+            .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${wetnessFragment}`)
             .replace('#include <map_fragment>', solidColorFragment)
             .replace('#include <metalnessmap_fragment>', solidFinishFragment)
             .replace(

@@ -9,6 +9,7 @@ uniform float u_daylight;
 uniform vec3 u_waterColor;
 uniform float u_clarity;
 uniform vec3 u_fallbackSkyColor;
+uniform vec4 u_weather;
 varying vec4 v_reflectionCoordinates;
 varying vec3 v_worldPosition;
 
@@ -21,6 +22,7 @@ vec2 waveSlope(vec2 position, vec2 direction, float frequency, float amplitude) 
 }
 
 #include <water_disturbance>
+#include <wetness>
 
 // The surface normal: the pool's own swell plus `disturbance`, the slope of what has stirred it.
 vec3 waterNormal(vec2 position, vec2 disturbance) {
@@ -38,6 +40,9 @@ vec3 waterNormal(vec2 position, vec2 disturbance) {
 
 void main() {
     vec3 disturbance = waterDisturbance(v_worldPosition.xz);
+    // Rain falling on open water rings it as it does the puddles.
+    float rain = atmosphereLayer(v_worldPosition.xz, 5.0).x / 3.0 * u_weather.z;
+    if (rain > 0.02) disturbance.xy += rainRings(v_worldPosition.xz, rain) * 0.05;
     vec3 normal = waterNormal(v_worldPosition.xz, disturbance.xy);
     vec3 toCamera = normalize(cameraPosition - v_worldPosition);
     if (!gl_FrontFacing) {

@@ -43,9 +43,9 @@ export const outdoorMaterials = {
     /** Undergrowth too dense to see into, where a wall of the woods rises. */
     forestThicket: { kind: 'standard', textures: textures.forestThicket, repeatMeters: [4, 4] },
     /** Needles and leaves high in the dark canopy, and the ferns under it. */
-    foliageDark: plain('#1e2a19', 0.85),
-    foliageOlive: plain('#2f3a1f', 0.85),
-    fern: plain('#2c4223', 0.7),
+    foliageDark: { ...plain('#1e2a19', 0.85), sway: 0.12 },
+    foliageOlive: { ...plain('#2f3a1f', 0.85), sway: 0.12 },
+    fern: { ...plain('#2c4223', 0.7), sway: 0.06 },
     deadwood: plain('#4a4238', 0.95),
     /** A pale toadstool cap, the only bright thing on the forest floor. */
     toadstool: plain('#c9bfa6', 0.55),

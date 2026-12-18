@@ -11,7 +11,7 @@ import {
 
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { AudioEngine } from './audio/AudioEngine';
-import { airLayer, reflectiveLayer } from './construction/buildChunk';
+import { airLayer, reflectiveLayer, weatherLayer } from './construction/buildChunk';
 import { wallFacePoint } from './construction/edgeFrame';
 import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
@@ -33,6 +33,8 @@ import { PostProcessing } from './rendering/PostProcessing';
 import { nextQualityLevel, type QualityLevel, qualityPresets } from './rendering/quality';
 import { SpotLights } from './rendering/SpotLights';
 import { WaterRipples } from './rendering/WaterRipples';
+import type { SteamingPool } from './rendering/weather/PoolMist';
+import { WeatherRig } from './rendering/weather/WeatherRig';
 import { dampFactor } from './shared/math';
 import { randomSeed, seedFromText } from './shared/random';
 import type { Door } from './types/doors';
@@ -143,6 +145,8 @@ export class App {
     private readonly atmosphere: AtmosphereRig;
     private readonly fixtureLights: FixtureLights;
     private readonly spotLights: SpotLights;
+    /** The wind, the showers, and what hangs in the air around the player. */
+    private readonly weather: WeatherRig;
     private readonly lightField: LightField;
     private readonly reflection: PlanarReflection;
     private readonly post: PostProcessing;
@@ -191,6 +195,7 @@ export class App {
         this.configureRenderer();
         this.camera.layers.enable(reflectiveLayer);
         this.camera.layers.enable(airLayer);
+        this.camera.layers.enable(weatherLayer);
         this.layout = new WorldLayout(
             options.seed,
             this.previewing ? emptySave() : loadSave(options.seed),
@@ -207,6 +212,7 @@ export class App {
         this.atmosphere = this.createAtmosphere(preset.shadowMapSize);
         this.fixtureLights = new FixtureLights(this.scene, preset.pointLights);
         this.spotLights = new SpotLights(this.shared);
+        this.weather = new WeatherRig(this.scene, this.shared, weatherLayer, preset.particles);
         this.lightField = new LightField(this.renderer, this.shared, options.seed, {
             chunks: () => this.streamer.chunks,
             chunk: (coordinates) => this.streamer.chunk(coordinates),
@@ -214,7 +220,7 @@ export class App {
             darkness: (coordinates) => zones[this.layout.chunk(coordinates).zone].atmosphere.darkness,
         });
         this.reflection = new PlanarReflection(this.renderer, this.shared, preset.reflectionScale, 0, airLayer);
-        this.post = new PostProcessing(this.renderer, this.scene, this.camera, preset, airLayer);
+        this.post = new PostProcessing(this.renderer, this.scene, this.camera, preset, [airLayer, weatherLayer]);
         this.eyes = new Eyes(root);
         this.toast = new Toast(root);
         this.prompt = new Prompt(root);
@@ -471,9 +477,38 @@ export class App {
         this.fixtureLights.update(this.camera.position, fixtures, this.seconds);
         const spots = around.flatMap((chunk) => chunk.spots.map((spot) => ({ spot, seed: chunk.flickerSeed })));
         this.spotLights.update(this.camera.position, spots, this.seconds);
+        const heard = this.weather.update({
+            seconds: this.seconds,
+            deltaSeconds,
+            camera: this.camera,
+            pixelHeight: this.renderer.domElement.height,
+            windHere: this.atmosphere.wind,
+            densityNear: (kind) => this.atmosphere.densityNear(kind),
+            pools: () => this.steamingPools(focus),
+        });
+        this.audio.weather({ ...heard, leaves: this.atmosphere.densityNear('leaves') });
         this.checkExit(focus);
         this.followLevel(deltaSeconds);
         if (this.seconds - this.lastSaveSeconds > saveIntervalSeconds) this.save();
+    }
+
+    /** The pools near `focus` whose places steam, and how thickly, nearest first. */
+    private steamingPools(focus: Vec2): SteamingPool[] {
+        const gap = ({ rect }: SteamingPool) =>
+            Math.hypot(
+                Math.max(rect.x0 - focus[0], 0, focus[0] - rect.x1),
+                Math.max(rect.z0 - focus[1], 0, focus[1] - rect.z1),
+            );
+        return this.streamer
+            .around(focus)
+            .flatMap((chunk) => {
+                const mist = zones[this.layout.chunk(chunk.coordinates).zone].atmosphere.weather?.mist ?? 0;
+                if (mist <= 0) return [];
+                return chunk.spots.flatMap((spot) =>
+                    spot.kind === 'pool' ? [{ rect: spot.rect, water: spot.water, mist }] : [],
+                );
+            })
+            .sort((a, b) => gap(a) - gap(b));
     }
 
     /**
@@ -503,6 +538,7 @@ export class App {
             seconds: this.seconds,
             tint: this.atmosphere.tint,
             underwaterIntensity: this.player.isUnderwater ? 1 : 0,
+            heat: this.atmosphere.heat,
         });
         document.body.dataset.frames = String(Number(document.body.dataset.frames ?? 0) + 1);
     }

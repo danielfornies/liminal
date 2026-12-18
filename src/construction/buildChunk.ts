@@ -78,6 +78,12 @@ export const reflectiveLayer = 1;
  */
 export const airLayer = 2;
 
+/**
+ * Mesh layer of what hangs in the air around the player, such as rain and steam: only the main camera
+ * draws it, so neither ambient occlusion nor the floor's mirror spends time on it.
+ */
+export const weatherLayer = 3;
+
 /** Turns batched geometry into meshes on `group`, with the materials and layers their roles ask for. */
 const addBatches = (
     group: Group,

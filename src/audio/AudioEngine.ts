@@ -128,6 +128,30 @@ const bedAccents: readonly { bed: SoundBed; voice: Voice; perSecond: number }[] 
     },
 ];
 
+/**
+ * The weather as heard: `gust` how hard the wind gusts where the player is and `windHere` how much of it
+ * reaches them (both 0 to 1), `shower` how hard it rains as a share of a downpour, and `leaves` how thick
+ * leaves are in the air near them, which rustle as the wind gusts.
+ */
+export type HeardWeather = { gust: number; windHere: number; shower: number; leaves: number };
+
+/** How the weather moves the sound. */
+const weatherVoice = {
+    /** The wind bed's level, scaled between a lull and the height of a gust. */
+    windBed: [0.5, 1.5],
+    /** The rain bed's level, scaled between the lightest drizzle and a downpour. */
+    rainBed: [0.35, 1.1],
+    /** A gust rushing past: its loudest, and the band of noise it rises through as it builds. */
+    rush: { level: 0.09, hertz: [240, 820] },
+    /** Leaves rustling as a gust shakes them, at their thickest. */
+    rustle: { level: 0.03, fullLeaves: 0.06 },
+    /** Seconds the sound takes to follow the weather. */
+    follow: 0.35,
+} as const;
+
+/** The gusts rushing past, the band they rise through, and the leaves they shake. */
+type GustVoice = { level: GainNode; band: BiquadFilterNode; rustle: GainNode };
+
 /** A distant event, picked afresh each time. */
 const anyDistantEvent: Voice = (context, output, noise, places) =>
     distantEvents[Math.floor(Math.random() * distantEvents.length)](context, output, noise, places);
@@ -189,6 +213,12 @@ export class AudioEngine {
     private musicOn = true;
     private reverbSend?: GainNode;
     private beds?: Map<SoundBed, GainNode>;
+    /** Each bed's level as the weather moves it, after the zone's own level. */
+    private readonly bedScales = new Map<SoundBed, GainNode>();
+    /** The gusts rushing past, and the leaves they shake. */
+    private gustVoice?: GustVoice;
+    private shower = 1;
+    private lastWeather = Number.NEGATIVE_INFINITY;
     private noise?: NoiseBank;
     private zone?: ZoneId;
     private mixedZone?: ZoneId;
@@ -227,6 +257,7 @@ export class AudioEngine {
         this.noise = noise;
         this.beds = new Map(soundBeds.map((bed) => [bed, this.makeBed(context, noise, bed)]));
         this.roomTone(context, noise);
+        this.gustVoice = this.makeGusts(context, noise);
         const throughWater: Output = (node, _reverb, pan) => {
             const panner = context.createStereoPanner();
             panner.pan.value = pan ?? 0;
@@ -245,6 +276,30 @@ export class AudioEngine {
     set musicEnabled(on: boolean) {
         this.musicOn = on;
         if (this.music) this.music.enabled = on;
+    }
+
+    /**
+     * Lets the wind rise and fall with the gusts the player sees in the trees, and the rain with the
+     * showers. Called every frame; the sound follows a few times a second.
+     */
+    weather({ gust, windHere, shower, leaves }: HeardWeather): void {
+        const { context, gustVoice } = this;
+        this.shower = shower;
+        if (!context || !gustVoice) return;
+        const now = context.currentTime;
+        if (now - this.lastWeather < 0.1) return;
+
+        this.lastWeather = now;
+        const { windBed, rainBed, rush, rustle, follow } = weatherVoice;
+        const showerShare = (shower - 0.3) / 0.7;
+        this.bedScales.get('wind')?.gain.setTargetAtTime(windBed[0] + (windBed[1] - windBed[0]) * gust, now, follow);
+        this.bedScales
+            .get('rain')
+            ?.gain.setTargetAtTime(rainBed[0] + (rainBed[1] - rainBed[0]) * showerShare, now, follow * 3);
+        gustVoice.level.gain.setTargetAtTime(rush.level * windHere * gust * gust, now, follow);
+        gustVoice.band.frequency.setTargetAtTime(rush.hertz[0] + (rush.hertz[1] - rush.hertz[0]) * gust, now, follow);
+        const leafy = Math.min(1, leaves / rustle.fullLeaves);
+        gustVoice.rustle.gain.setTargetAtTime(rustle.level * leafy * windHere * gust * gust * gust, now, follow);
     }
 
     /** Fades the beds and the reverb towards `zone`'s soundscape. */
@@ -386,7 +441,7 @@ export class AudioEngine {
             ...bedAccents.map(({ bed, voice, perSecond }) => ({
                 key: bed,
                 voice,
-                perSecond: perSecond * (beds[bed] ?? 0),
+                perSecond: perSecond * (beds[bed] ?? 0) * (bed === 'rain' ? this.shower : 1),
             })),
         ];
         const now = context.currentTime;
@@ -417,7 +472,9 @@ export class AudioEngine {
         const voice: { reverb: number; from?: SoundPlace } = bedVoices[bed];
         const level = context.createGain();
         level.gain.value = 0;
-        makeBed(context, noise, bed).connect(level);
+        const scale = gain(context, 1);
+        this.bedScales.set(bed, scale);
+        makeBed(context, noise, bed).connect(scale).connect(level);
         if (!voice.from) {
             this.output(level, voice.reverb);
             return level;
@@ -447,6 +504,24 @@ export class AudioEngine {
         send.gain.value = reverbFactor;
         out.connect(send).connect(this.reverbSend);
     };
+
+    /**
+     * The gusts as they rush past, a band of noise rising as each builds, and the leaves they shake: a
+     * bright, papery hiss. Both silent until the weather says otherwise.
+     */
+    private makeGusts(context: AudioContext, noise: NoiseBank): GustVoice {
+        const level = gain(context, 0);
+        const band = filter(context, 'bandpass', weatherVoice.rush.hertz[0], 0.8);
+        stereoLoop(context, noise.white).connect(band).connect(level);
+        this.output(level, 0.35);
+        const rustle = gain(context, 0);
+        stereoLoop(context, noise.white)
+            .connect(filter(context, 'highpass', 2600))
+            .connect(filter(context, 'lowpass', 7800))
+            .connect(rustle);
+        this.output(rustle, 0.1);
+        return { level, band, rustle };
+    }
 
     /** The air of the place itself, different in each ear. */
     private roomTone(context: AudioContext, noise: NoiseBank): void {

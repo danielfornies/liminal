@@ -4,7 +4,7 @@ import { zones } from '../../design/zones';
 import { smoothstep } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
 import type { ChunkCoordinates, EdgeShape, Side, ZoneId } from '../../types/world';
-import type { Atmosphere } from '../../types/zones';
+import { type Atmosphere, type ParticleKind, particleKinds } from '../../types/zones';
 
 /**
  * Where each quantity sits in an atmosphere vector. Colours are linear and already scaled by their
@@ -26,14 +26,25 @@ export const channels = {
     /** The sky straight up, and how many stars show in it. Layer 4. */
     zenith: 16,
     stars: 19,
+    /** How thick each kind of particle hangs in the air (see {@link particleChannels}). Layers 5 and 6. */
+    particles: 20,
+    /** How much of the wind reaches the place, from 0 to 1. Layer 6, after the particles. */
+    wind: 27,
     /** The final grade's multiplier, CPU only. */
-    tint: 20,
+    tint: 28,
     /** How much of the sky cloud hides, from 0 to 1. Only in the sky's own map (see `AtmosphereMap`). */
-    clouds: 23,
+    clouds: 31,
+    /** How strongly the air shimmers over hot ground, from 0 to 1. CPU only: the eye sees it. */
+    heat: 32,
 } as const;
 
-export const vectorLength = 24;
-export const textureLayers = 5;
+export const vectorLength = 33;
+export const textureLayers = 7;
+
+/** Where each kind of particle's density sits in an atmosphere vector. */
+export const particleChannels = Object.fromEntries(
+    particleKinds.map((kind, index) => [kind, channels.particles + index]),
+) as Record<ParticleKind, number>;
 
 const linear = (hex: string, scale = 1): [number, number, number] => {
     const color = new Color(hex);
@@ -56,6 +67,9 @@ export const atmosphereVector = (atmosphere: Atmosphere): Float32Array => {
     vector[channels.stars] = atmosphere.sky.stars;
     vector[channels.clouds] = atmosphere.sky.clouds;
     vector.set(atmosphere.grade.tint, channels.tint);
+    for (const kind of particleKinds) vector[particleChannels[kind]] = atmosphere.particles[kind] ?? 0;
+    vector[channels.wind] = atmosphere.weather?.wind ?? 0;
+    vector[channels.heat] = atmosphere.weather?.heat ?? 0;
     return vector;
 };
 

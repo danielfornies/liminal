@@ -10,6 +10,8 @@ export type QualityPreset = {
     pointLights: number;
     /** Scales the segments of curved geometry: chair legs, pipes, lamps. Applies to chunks built after a change. */
     geometryDetail: number;
+    /** The share of each kind of particle's motes drawn: rain, dust, steam. Applies after a reload. */
+    particles: number;
 };
 
 export const qualityPresets = {
@@ -21,6 +23,7 @@ export const qualityPresets = {
         reflectionScale: 0.5,
         pointLights: 8,
         geometryDetail: 1,
+        particles: 1,
     },
     medium: {
         pixelRatioMax: 1.25,
@@ -30,6 +33,7 @@ export const qualityPresets = {
         reflectionScale: 0.4,
         pointLights: 6,
         geometryDetail: 0.75,
+        particles: 0.75,
     },
     low: {
         pixelRatioMax: 1,
@@ -39,6 +43,7 @@ export const qualityPresets = {
         reflectionScale: 0.3,
         pointLights: 4,
         geometryDetail: 0.5,
+        particles: 0.5,
     },
 } as const satisfies Record<string, QualityPreset>;
 

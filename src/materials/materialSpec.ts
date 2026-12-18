@@ -38,6 +38,15 @@ export type StandardSpec = Common & {
      * in marble, alabaster and porcelain. `wrap` from 0 (none) to 1 is how far round it reaches.
      */
     translucency?: { color: string; wrap: number };
+    /**
+     * Beads of condensation, as on tile in a warm, wet hall, from 0 (none) to 1: close to, they glint as the
+     * eye moves; further off they only leave the surface glossier. Down walls a drop now and then runs.
+     */
+    condensation?: number;
+    /** Rain landing on it in spreading rings, as hard as it rains where it lies, clearest in its puddles. */
+    rainRings?: boolean;
+    /** Leaves and fronds: how far, in metres, its highest parts sway where the wind reaches them. */
+    sway?: number;
     /** A thin clear layer over the surface: a glaze, a lacquer, car paint. */
     clearcoat?: { amount: number; roughness: number };
     /** Holes where the texture's alpha is low, seen from both sides: fences, leaves, grilles. */

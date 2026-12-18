@@ -2,8 +2,11 @@ import type { MaterialKey } from '../materials/materialCatalog';
 import type { Vec3 } from './geometry';
 import type { EdgeKind, FootstepSurface } from './world';
 
-export const particleKinds = ['dust', 'rain', 'steam', 'sand', 'ash'] as const;
-/** Motes drifting around the player: dust in sunbeams, rain, steam, blown sand or falling ash. */
+export const particleKinds = ['dust', 'rain', 'steam', 'sand', 'ash', 'leaves', 'fireflies'] as const;
+/**
+ * Motes drifting around the player: dust in sunbeams, rain, steam, blown sand, falling ash, leaves
+ * carried on the wind, or fireflies.
+ */
 export type ParticleKind = (typeof particleKinds)[number];
 
 export const soundBeds = [
@@ -45,9 +48,22 @@ export type Atmosphere = {
      * `vignette` darkens the borders from 0 to 1.
      */
     grade: { tint: Vec3; saturation: number; contrast: number; vignette: number };
-    /** Particles per cubic metre around the player, by kind. */
+    /**
+     * How thick each kind of particle hangs in the air, by kind; rain comes and goes in showers. Each kind
+     * shows all its motes at the density `particleLooks` gives it (`rendering/weather/particleLooks.ts`).
+     */
     particles: Partial<Record<ParticleKind, number>>;
+    /** The weather felt in the place. Left out, it is still and mild. */
+    weather?: Weather;
 };
+
+/**
+ * Weather, each from 0 to 1: `wind` is how much of the wind reaches the place (open ground all of it, a
+ * street between tall façades some, indoors none), and so how hard its leaves stir and what drifts in
+ * the air is carried, and how loud it blows; `heat`, how strongly the air shimmers over hot ground far
+ * off; `mist`, how thickly steam rises off its pools.
+ */
+export type Weather = { wind?: number; heat?: number; mist?: number };
 
 /** What a zone sounds like: ambience levels from 0 to 1, reverb wetness, and how often something stirs. */
 export type Soundscape = {
