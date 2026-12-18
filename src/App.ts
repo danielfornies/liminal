@@ -30,7 +30,7 @@ import { FixtureLights } from './rendering/FixtureLights';
 import { LightField } from './rendering/lightField/LightField';
 import { PlanarReflection } from './rendering/PlanarReflection';
 import { PostProcessing } from './rendering/PostProcessing';
-import { nextQualityLevel, type QualityLevel, qualityPresets } from './rendering/quality';
+import { nextQualityLevel, type QualityLevel, qualityPresets, renderPixelRatio } from './rendering/quality';
 import { SpotLights } from './rendering/SpotLights';
 import { WaterRipples } from './rendering/WaterRipples';
 import type { SteamingPool } from './rendering/weather/PoolMist';
@@ -394,8 +394,8 @@ export class App {
     }
 
     private resize(): void {
-        const pixelRatio = Math.min(devicePixelRatio, qualityPresets[this.quality].pixelRatioMax);
         const [width, height] = [window.innerWidth, window.innerHeight];
+        const pixelRatio = renderPixelRatio(qualityPresets[this.quality], devicePixelRatio, width, height);
         this.renderer.setPixelRatio(pixelRatio);
         this.renderer.setSize(width, height);
         this.camera.aspect = width / height;

@@ -1,6 +1,11 @@
 /** Render settings traded against frame rate. */
 export type QualityPreset = {
     pixelRatioMax: number;
+    /**
+     * The most pixels drawn a frame, whatever the window's size: a big or dense screen renders a little softer
+     * rather than paying for every one of its pixels, since the cost of a frame follows their number.
+     */
+    maxPixels: number;
     shadowMapSize: number;
     ambientOcclusion: boolean;
     msaaSamples: number;
@@ -17,6 +22,7 @@ export type QualityPreset = {
 export const qualityPresets = {
     high: {
         pixelRatioMax: 1.5,
+        maxPixels: 2560 * 1440,
         shadowMapSize: 4096,
         ambientOcclusion: true,
         msaaSamples: 4,
@@ -27,6 +33,7 @@ export const qualityPresets = {
     },
     medium: {
         pixelRatioMax: 1.25,
+        maxPixels: 1920 * 1080,
         shadowMapSize: 2048,
         ambientOcclusion: true,
         msaaSamples: 2,
@@ -37,6 +44,7 @@ export const qualityPresets = {
     },
     low: {
         pixelRatioMax: 1,
+        maxPixels: 1280 * 900,
         shadowMapSize: 1024,
         ambientOcclusion: false,
         msaaSamples: 0,
@@ -56,3 +64,17 @@ export const isQualityLevel = (value: string | null): value is QualityLevel =>
 
 export const nextQualityLevel = (level: QualityLevel): QualityLevel =>
     qualityLevels[(qualityLevels.indexOf(level) + 1) % qualityLevels.length];
+
+/** No coarser than this, however big the window: below it the picture breaks into blocks. */
+const minimumPixelRatio = 0.5;
+
+/** The pixel ratio to draw a `width` × `height` window at (CSS pixels): the screen's, within the preset's limits. */
+export const renderPixelRatio = (
+    preset: QualityPreset,
+    devicePixelRatio: number,
+    width: number,
+    height: number,
+): number => {
+    const withinBudget = Math.sqrt(preset.maxPixels / Math.max(1, width * height));
+    return Math.max(minimumPixelRatio, Math.min(devicePixelRatio, preset.pixelRatioMax, withinBudget));
+};
