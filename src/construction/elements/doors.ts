@@ -658,29 +658,116 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
 };
 
 /**
- * A "do not disturb" card hung by its slot on the knob of `leaf`, on its `face`: white card, a red band
- * and two dark lines of type, its foot resting against the door and turned a little on the knob.
+ * A "do not disturb" card in the current frame, hung by its slot from the origin and facing +z: white
+ * card, a red band and two dark lines of type on both faces, its foot leaning back against the door.
  */
+const drawCard = (mesh: MeshBatcher): void => {
+    mesh.box('plasticWhite', [-0.045, -0.23, -0.0015], [0.045, 0, 0.0015]);
+    mesh.box('metalDark', [-0.012, -0.045, 0.0015], [0.012, -0.02, 0.002]);
+    for (const z of [0.0015, -0.002]) {
+        mesh.box('plasticRed', [-0.045, -0.11, z], [0.045, -0.075, z + 0.0005]);
+        mesh.box('metalDark', [-0.032, -0.142, z], [0.032, -0.132, z + 0.0005]);
+        mesh.box('metalDark', [-0.026, -0.165, z], [0.026, -0.155, z + 0.0005]);
+    }
+};
+
+/** How far a card's slot hangs out from the face of the door, on the neck of the knob. */
+const cardStandoff = 0.035;
+
+/** A card on the knob of `leaf`, on its `face`, turned a little on the knob. */
 const doNotDisturb = (mesh: MeshBatcher, leaf: LeafFrame, face: Face, key: string): void => {
-    const turn = (hashUnit(key, 'sign') - 0.5) * 0.3;
     const placement = {
-        position: [leaf.width - 0.075, face.z + face.out * 0.035] as Vec2,
+        position: [leaf.width - 0.075, face.z + face.out * cardStandoff] as Vec2,
         turns: face.out > 0 ? (0 as const) : (2 as const),
-        pose: { pitch: 0.12, roll: turn },
+        pose: { pitch: 0.12, roll: (hashUnit(key, 'sign') - 0.5) * 0.3 },
     };
-    mesh.withFrame(
-        placement,
-        () => {
-            mesh.box('plasticWhite', [-0.045, -0.23, -0.0015], [0.045, 0, 0.0015]);
-            mesh.box('metalDark', [-0.012, -0.045, 0.0015], [0.012, -0.02, 0.002]);
-            for (const z of [0.0015, -0.002]) {
-                mesh.box('plasticRed', [-0.045, -0.11, z], [0.045, -0.075, z + 0.0005]);
-                mesh.box('metalDark', [-0.032, -0.142, z], [0.032, -0.132, z + 0.0005]);
-                mesh.box('metalDark', [-0.026, -0.165, z], [0.026, -0.155, z + 0.0005]);
-            }
-        },
-        1.03,
+    mesh.withFrame(placement, () => drawCard(mesh), 1.03);
+};
+
+/**
+ * A "do not disturb" card hung on a knob at `knob` (on the floor plan, at the door's face), facing the
+ * way `out` points, for a door drawn into the room rather than hung, such as a shut leaf no one opens.
+ */
+export const addDoNotDisturb = (context: ChunkContext, knob: Vec2, out: Vec2, height = 1.02): void => {
+    const length = Math.hypot(out[0], out[1]);
+    const [ux, uz] = [out[0] / length, out[1] / length];
+    const turns = Math.abs(ux) > Math.abs(uz) ? (ux > 0 ? 1 : 3) : uz > 0 ? 0 : 2;
+    const position: Vec2 = [knob[0] + ux * cardStandoff, knob[1] + uz * cardStandoff];
+    const roll = (hashUnit(position[0] * 100, position[1] * 100) - 0.5) * 0.3;
+    context.withFrame({ position, turns, elevation: height + 0.01, pose: { pitch: 0.12, roll } }, () =>
+        drawCard(context.mesh),
     );
+};
+
+/**
+ * A doorway in a wall inside the room: the wall runs along `axis` at `at` metres across, `half` thick
+ * each side of that line, and the opening fills `span` along it, `height` tall from the floor. The door
+ * swings towards `into` (+1 the higher side), the room it opens into.
+ */
+export type RoomDoorway = { axis: 'x' | 'z'; at: number; span: Vec2; height: number; half: number; into: 1 | -1 };
+
+/**
+ * A real door in a doorway of a wall inside the room, as one between chunks: one leaf, hinged at the
+ * start of the opening or its end, swinging into the room as far as the room lets it, with stops round
+ * the opening behind it. Hung once the room is furnished, so it knows what stands in its way; returns
+ * whether it went up, which it does not where it could not open far enough.
+ */
+export const hangRoomDoor = (
+    context: ChunkContext,
+    doorway: RoomDoorway,
+    options: { style: DoorStyle; initial: number; hingeAtStart: boolean; sign?: Door['sign'] },
+): boolean => {
+    const { axis, at, height, half, into } = doorway;
+    const [start, end] = doorway.span;
+    const { style, initial, hingeAtStart, sign } = options;
+    const thickness = thicknesses[style];
+    const { recess, latchGap, underGap, overGap, stopWidth } = doorLayout;
+    const point = (along: number, across: number): Vec2 => (axis === 'x' ? [along, across] : [across, along]);
+    const forward: Vec2 = axis === 'x' ? [1, 0] : [0, 1];
+    const normal: Vec2 = axis === 'x' ? [0, into] : [into, 0];
+    const face = at + into * half;
+    const inset = thickness + 0.006;
+    const closed: Vec2 = hingeAtStart ? forward : [-forward[0], -forward[1]];
+    const leaf: DoorLeaf = {
+        hinge: point(hingeAtStart ? start + inset : end - inset, face - into * recess),
+        closed,
+        width: end - start - inset - latchGap,
+        swing: swingToward(closed, normal),
+        maxAngle: 0,
+        travel: 0,
+    };
+    const { x, z } = context.info.coordinates;
+    const door: Door = {
+        key: `${x},${z}:room:${axis}:${at.toFixed(2)}:${start.toFixed(2)}`,
+        style,
+        motion: 'swing',
+        leaves: [leaf],
+        height: height - underGap - overGap,
+        thickness,
+        bottom: underGap,
+        center: point((start + end) / 2, at),
+        normal,
+        halfWidth: (end - start) / 2,
+        initial,
+        ...(sign ? { sign } : {}),
+    };
+    leaf.maxAngle = freeSwing(context, door, leaf);
+    if (leaf.maxAngle < doorConfig.narrowestSwing) return false;
+
+    // The stops, from the back of the shut leaf to the far face of the wall, where the wall is deep enough.
+    const behind = face - into * (recess + thickness + 0.004);
+    const far = at - into * half;
+    if ((behind - far) * into > 0.01) {
+        const stop = (alongRange: Vec2, heights: Vec2) => {
+            const [a, b] = [point(alongRange[0], behind), point(alongRange[1], far)];
+            context.mesh.box('doorFrame', [a[0], heights[0], a[1]], [b[0], heights[1], b[1]]);
+        };
+        stop([start, start + stopWidth * 2], [0, height]);
+        stop([end - stopWidth * 2, end], [0, height]);
+        stop([start, end], [height - stopWidth, height]);
+    }
+    context.addDoor(door);
+    return true;
 };
 
 /**

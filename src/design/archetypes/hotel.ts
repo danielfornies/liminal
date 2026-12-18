@@ -1,5 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf } from '../../construction/edgeFrame';
+import { addDoNotDisturb, hangRoomDoor } from '../../construction/elements/doors';
 import { addGallery as addGalleryRound } from '../../construction/elements/galleries';
 import type { RaisedOpening } from '../../construction/elements/levels';
 import { addEdgeGuard, addSlab, orientedRect, polar } from '../../construction/elements/organic';
@@ -13,7 +14,9 @@ import {
     openRooms,
     type PlanRoom,
     type PlanStyle,
+    planWallHalf,
     roomCentre,
+    spaces,
 } from '../../construction/floorPlan';
 import { addVendingMachine } from '../../construction/props/cityProps';
 import {
@@ -34,6 +37,7 @@ import { addWashstand } from '../../construction/props/serviceProps';
 import { addPlant } from '../../construction/props/spaProps';
 import { paintingMaterials } from '../../materials/catalog/artMaterials';
 import { paintingAspect } from '../../materials/textures/paintingTexture';
+import type { SeededRandom } from '../../shared/random';
 import { expandRect, rectAround, rectCenter, rectOf } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side } from '../../types/world';
@@ -95,6 +99,45 @@ const seatingGroup = (context: ChunkContext, center: Vec2): boolean => {
     return true;
 };
 
+/**
+ * How a guest room's door is found: mostly shut, some ajar, some left wide, and now and then a "do not
+ * disturb" card on its knob, most often on a door that is shut.
+ */
+const guestDoor = (random: SeededRandom) => {
+    const state = random.weighted({ shut: 4.5, ajar: 2.5, open: 3 });
+    const initial = state === 'shut' ? 0 : state === 'ajar' ? random.range(0.08, 0.3) : random.range(0.6, 1);
+    const sign = random.chance(state === 'open' ? 0.04 : 0.24) ? ('doNotDisturb' as const) : undefined;
+    return { style: 'panel' as const, initial, hingeAtStart: random.chance(0.5), sign };
+};
+
+/**
+ * Real doors in the doorways of a guest floor's open rooms, each swinging into the room it belongs to.
+ * The shut leaves of the rooms no one enters keep their place, a card now and then on the corridor side.
+ */
+const hangGuestDoors = (context: ChunkContext, plan: FloorPlan): void => {
+    const { random } = context;
+    const lockedRooms = new Set(plan.rooms.filter((room) => room.locked).map((room) => room.id));
+    for (const door of plan.doors) {
+        const point = (along: number, across: number): Vec2 => (door.axis === 'x' ? [along, across] : [across, along]);
+        const lockedSide = door.spaces.findIndex((space) => lockedRooms.has(space));
+        if (lockedSide >= 0) {
+            // The shut leaf stands in the middle of the wall; the corridor is the side away from the room.
+            const out = lockedSide === 1 ? -1 : 1;
+            if (random.chance(0.22))
+                addDoNotDisturb(context, point(door.span[1] - 0.09, door.at + out * 0.0225), point(0, out));
+            continue;
+        }
+        const room = door.spaces[door.into > 0 ? 1 : 0];
+        const fromCorridor = door.spaces.includes(spaces.corridor) && room !== spaces.corridor;
+        const look = guestDoor(random);
+        hangRoomDoor(
+            context,
+            { axis: door.axis, at: door.at, span: door.span, height: door.height, half: planWallHalf, into: door.into },
+            { ...look, sign: fromCorridor ? look.sign : undefined },
+        );
+    }
+};
+
 /** The two walls of a room either side of the line from its door to its back wall. */
 const sideWallsOf = (back: Side): [Side, Side] => (back === 'n' || back === 's' ? ['w', 'e'] : ['n', 's']);
 
@@ -142,6 +185,8 @@ const hotelCorridor: Archetype = {
                     random.range(-0.6, 0.6),
                 );
         }
+        // Hung last, once each room is furnished, so every leaf knows how far it can swing.
+        for (const { doorway } of rooms) if (doorway) hangRoomDoor(context, doorway, guestDoor(random));
     },
 };
 
@@ -581,7 +626,8 @@ const hotelWing: Archetype = {
     weight: 3,
     build: (context) => {
         const plan = layFloorPlan(context, guestPlan);
-        buildFloorPlan(context, plan, { leaf: 'woodPanel', casing: 'doorFrame', leafOpen: 0.85, fireDoors: 10 });
+        // The open rooms' doors are real ones, hung once the rooms are furnished.
+        buildFloorPlan(context, plan, { leaf: 'woodPanel', casing: 'doorFrame', leafOpen: 0, fireDoors: 10 });
         dressCore(context, plan, 'brass');
         layRunners(context, plan);
         const used = lightPlan(context, plan, {
@@ -599,6 +645,7 @@ const hotelWing: Archetype = {
         });
         let lampsLeft = 22 - used - fillAlcoves(context, plan);
         for (const room of openRooms(plan)) lampsLeft -= furnishGuestRoom(context, room, lampsLeft);
+        hangGuestDoors(context, plan);
     },
 };
 

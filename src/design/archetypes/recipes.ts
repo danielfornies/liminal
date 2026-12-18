@@ -1,5 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
+import type { RoomDoorway } from '../../construction/elements/doors';
 import { ceilingFixture, type FixtureState } from '../../construction/elements/lighting';
 import { addColumn, addSkylight, type ColumnOptions } from '../../construction/elements/structure';
 import { addWallPanel } from '../../construction/elements/wallDecor';
@@ -221,8 +222,11 @@ const clearRoomsOfEdgeDoors = (context: ChunkContext, pieces: Vec2[], side: Side
     return rooms;
 };
 
-/** A room of a corridor plan, and the side its door opens onto the corridor. */
-export type CellularRoom = { rect: Rect; doorSide: Side };
+/**
+ * A room of a corridor plan, the side its door opens onto the corridor, and that doorway in the wall
+ * between them, unless the room is entered another way.
+ */
+export type CellularRoom = { rect: Rect; doorSide: Side; doorway?: RoomDoorway };
 
 export type CellularOptions = {
     corridorWidth: number;
@@ -240,13 +244,20 @@ export const cellularPlan = (context: ChunkContext, options: CellularOptions): C
     const { size, random } = context;
     const half = options.corridorWidth / 2;
     const corridor: Vec2 = [size / 2 - half, size / 2 + half];
-    const rows: { across: Vec2; wallAt: number; doorSide: Side; edge: Side }[] = [
-        { across: [0, corridor[0]], wallAt: corridor[0], doorSide: frame.acrossSides[1], edge: frame.acrossSides[0] },
+    const rows: { across: Vec2; wallAt: number; doorSide: Side; edge: Side; into: 1 | -1 }[] = [
+        {
+            across: [0, corridor[0]],
+            wallAt: corridor[0],
+            doorSide: frame.acrossSides[1],
+            edge: frame.acrossSides[0],
+            into: -1,
+        },
         {
             across: [corridor[1], size],
             wallAt: corridor[1],
             doorSide: frame.acrossSides[0],
             edge: frame.acrossSides[1],
+            into: 1,
         },
     ];
     const rooms: CellularRoom[] = [];
@@ -278,11 +289,22 @@ export const cellularPlan = (context: ChunkContext, options: CellularOptions): C
         // Keep the floor either side of each door clear, so nothing put against a wall can shut a room off.
         for (const { start, end } of openings)
             context.placement.reserve(frame.rect([start - 0.15, end + 0.15], [row.wallAt - 1.1, row.wallAt + 1.1]));
-        for (const [start, end] of spans) {
+        spans.forEach(([start, end], index) => {
             if (end < size - 0.01)
                 buildInteriorWall(context, frame.point(end, row.across[0]), frame.point(end, row.across[1]));
-            rooms.push({ rect: frame.rect([start, end], row.across), doorSide: row.doorSide });
-        }
+            const door = doors[index];
+            const doorway: RoomDoorway | undefined = openings.includes(door)
+                ? {
+                      axis: frame.axis,
+                      at: row.wallAt,
+                      span: [door.start, door.end],
+                      height: door.height,
+                      half: interiorWallHalfThickness,
+                      into: row.into,
+                  }
+                : undefined;
+            rooms.push({ rect: frame.rect([start, end], row.across), doorSide: row.doorSide, doorway });
+        });
     }
     const { lights } = options;
     if (lights) {
