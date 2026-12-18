@@ -16,6 +16,7 @@ import { wallFacePoint } from './construction/edgeFrame';
 import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
 import type { OddityId } from './design/oddities';
+import { defaultPreset, type PresetId } from './design/presets';
 import { strangenessAt } from './design/strangeness';
 import { bedroomConfig, worldConfig } from './design/worldConfig';
 import { zones } from './design/zones';
@@ -82,6 +83,8 @@ export type DebugView = { position: Vec2; height: number; yaw: number; pitch: nu
  */
 export type AppOptions = {
     seed: number;
+    /** The kind of dream the world is, when it is made; a world already played keeps its own. */
+    preset: PresetId;
     quality: QualityLevel;
     /** The most pixels drawn a frame, apart from quality. */
     resolution: ResolutionLevel;
@@ -210,7 +213,7 @@ export class App {
         this.camera.layers.enable(weatherLayer);
         this.layout = new WorldLayout(
             options.seed,
-            this.previewing ? emptySave() : loadSave(options.seed),
+            this.previewing ? emptySave() : loadSave(options.seed, options.preset),
             options.overrides,
         );
         this.layout.save.doors ??= {};
@@ -238,12 +241,13 @@ export class App {
         this.prompt = new Prompt(root);
         this.hud = new Hud(root);
         this.minimap = new Minimap(root, this.layout);
-        this.title = new TitleScreen(root, options.seed, {
+        this.title = new TitleScreen(root, options.seed, this.layout.preset, {
             enter: () => this.enter(),
-            newWorld: (text) => this.openSeed(text.trim() === String(options.seed) ? randomSeed() : seedFromText(text)),
+            newWorld: (text, preset) =>
+                this.openSeed(text.trim() === String(options.seed) ? randomSeed() : seedFromText(text), preset),
         });
         this.ending = new EndScreen(root, options.seed, {
-            newWorld: () => this.openSeed(randomSeed()),
+            newWorld: () => this.openSeed(randomSeed(), this.layout.preset),
             keepWandering: () => {
                 this.ending.hide();
                 this.enter();
@@ -584,6 +588,7 @@ export class App {
             coordinates,
             record,
             seed: this.layout.seed,
+            preset: this.layout.preset,
             architect: this.architecting,
         });
         this.minimap.draw({
@@ -992,16 +997,19 @@ export class App {
         this.layout.dirty = false;
     }
 
-    private openSeed(seed: number): void {
+    /** Opens the world of this seed and preset: a new one, or where it was left if it was played before. */
+    private openSeed(seed: number, preset: PresetId): void {
         const url = new URL(location.href);
         url.searchParams.set('seed', String(seed));
+        if (preset === defaultPreset) url.searchParams.delete('preset');
+        else url.searchParams.set('preset', preset);
         location.assign(url);
     }
 
     private openWorld(world: WorldExport): void {
         const { seed, ...save } = world;
         storeSave(seed, save);
-        this.openSeed(seed);
+        this.openSeed(seed, save.preset ?? defaultPreset);
     }
 }
 

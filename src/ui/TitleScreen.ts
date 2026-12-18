@@ -1,10 +1,12 @@
+import { type PresetId, presetIds, worldPreset } from '../design/presets';
 import { element } from './dom';
 
-export type TitleScreenActions = { enter: () => void; newWorld: (seedText: string) => void };
+export type TitleScreenActions = { enter: () => void; newWorld: (seedText: string, preset: PresetId) => void };
 
 const controls = [
     ['WASD', 'walk'],
     ['Shift', 'run'],
+    ['C', 'crouch'],
     ['E', 'open / close a door'],
     ['M', 'map'],
     ['G', 'graphics quality'],
@@ -59,7 +61,10 @@ export const murmur = (line: HTMLElement, text: string): void => {
     );
 };
 
-/** The title card: loading progress, the world seed, and the way back in after pausing. */
+/**
+ * The title card: loading progress, the way back in after pausing, and what a new world will be: the kind of
+ * dream, chosen by stepping through the presets, and the seed.
+ */
 export class TitleScreen {
     private readonly root: HTMLDivElement;
     private readonly progress = element('div', {
@@ -76,19 +81,35 @@ export class TitleScreen {
         attributes: { type: 'text', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'World seed' },
     });
     private readonly enterButton = element('button', { text: 'Enter', attributes: { disabled: '' } });
+    private readonly presetButton = element('button', { className: 'preset' });
+    private readonly presetBlurb = element('span', { className: 'blurb' });
+    private preset: PresetId;
 
-    constructor(parent: HTMLElement, seed: number, actions: TitleScreenActions) {
+    constructor(parent: HTMLElement, seed: number, preset: PresetId, actions: TitleScreenActions) {
         this.seedInput.value = String(seed);
+        this.preset = preset;
+        this.showPreset();
         const newWorldButton = element('button', { text: 'New world' });
         this.enterButton.addEventListener('click', actions.enter);
-        newWorldButton.addEventListener('click', () => actions.newWorld(this.seedInput.value));
+        newWorldButton.addEventListener('click', () => actions.newWorld(this.seedInput.value, this.preset));
+        this.presetButton.addEventListener('click', () => this.stepPreset(1));
+        this.presetButton.addEventListener('keydown', (event) => {
+            const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+            if (!step) return;
+            event.preventDefault();
+            this.stepPreset(step);
+        });
         this.root = dreamOverlay('loading', seed, [
             element('div', { className: 'card' }, [
                 element('h1', { text: 'WAKE UP', attributes: { 'data-text': 'WAKE UP' } }),
                 this.status,
                 this.progress,
                 element('div', { className: 'buttons' }, [this.enterButton, newWorldButton]),
-                element('label', { className: 'seed' }, ['seed', this.seedInput]),
+                element('div', { className: 'setting dream' }, [
+                    element('span', { text: 'dream' }),
+                    element('div', { className: 'choice' }, [this.presetButton, this.presetBlurb]),
+                ]),
+                element('label', { className: 'setting seed' }, [element('span', { text: 'seed' }), this.seedInput]),
             ]),
             element(
                 'dl',
@@ -97,6 +118,20 @@ export class TitleScreen {
             ),
         ]);
         parent.append(this.root);
+    }
+
+    /** Steps to the next preset, or back to the one before, for the next new world. */
+    private stepPreset(step: number): void {
+        const index = presetIds.indexOf(this.preset);
+        this.preset = presetIds[(index + step + presetIds.length) % presetIds.length];
+        this.showPreset();
+    }
+
+    private showPreset(): void {
+        const { name, blurb } = worldPreset(this.preset);
+        this.presetButton.textContent = `‹ ${name} ›`;
+        this.presetButton.setAttribute('aria-label', `Dream of a new world: ${name}. Press to change.`);
+        this.presetBlurb.textContent = blurb;
     }
 
     showProgress(fraction: number, message: string): void {

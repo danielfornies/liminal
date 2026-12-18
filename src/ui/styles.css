@@ -228,15 +228,52 @@ body {
     cursor: default;
 }
 
-.title-screen .seed {
+.title-screen .setting {
     display: flex;
     align-items: baseline;
     gap: 1.2em;
-    margin-top: 22px;
+    margin-top: 8px;
     padding-left: 2.2em;
     font: 10.5px var(--mono);
     letter-spacing: 0.3em;
     text-transform: uppercase;
+    color: var(--paper-faint);
+}
+
+.title-screen .setting > span:first-child {
+    min-width: 5em;
+}
+
+.title-screen .dream {
+    margin-top: 22px;
+}
+
+.title-screen .dream .choice {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+/* The kind of dream: one choice, stepped through like a dial rather than picked from a list. */
+.title-screen .dream button {
+    padding: 2px 0;
+    font: 12px var(--mono);
+    letter-spacing: 0.2em;
+    color: var(--paper-dim);
+}
+
+.title-screen .dream button::before {
+    content: none;
+}
+
+.title-screen .dream button:is(:hover, :focus-visible) {
+    letter-spacing: 0.2em;
+}
+
+.title-screen .dream .blurb {
+    font: italic 13px / 1.4 var(--serif);
+    letter-spacing: 0.02em;
+    text-transform: none;
     color: var(--paper-faint);
 }
 

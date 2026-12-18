@@ -4,6 +4,7 @@ import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import { type ChunkCoordinates, type Side, sides, type ZoneId } from '../types/world';
 import { chunkKey, edgeKey, neighborOf } from '../world/chunkKeys';
+import { presetOf, worldPreset } from './presets';
 import { transitionConfig } from './transitions';
 import { bedroomConfig, type FamilyId, regionConfig, type ZoneOdds } from './worldConfig';
 import { zones } from './zones';
@@ -26,8 +27,6 @@ export const journeyConfig = {
     halfWidth: { base: 4.2, swing: 1.8, wavelength: 13, least: 2.6 },
     /** The band opens round the bedroom as a disc this wide: the spa and its back-of-house. */
     startRadius: 6,
-    /** The family of themes round the bedroom, first along the band. */
-    start: 'baths' as FamilyId,
     /** Half the stretch over which one family gives way to the next. */
     blend: 4,
     /** Family borders wander this far either way, so they run in fingers rather than straight across. */
@@ -95,9 +94,9 @@ export const journeyEditionOf = (seed: number): JourneyEdition => editions.get(s
 
 /**
  * A key for caches of anything worked out from a world's seed and its journey: the seed, with the edition
- * of its journey, so worlds of one seed laid by different editions never share what they work out.
+ * of its journey and its preset, so worlds of one seed laid by different rules never share what they work out.
  */
-export const worldKey = (seed: number): string => `${seed}/${journeyEditionOf(seed)}`;
+export const worldKey = (seed: number): string => `${seed}/${journeyEditionOf(seed)}/${presetOf(seed)}`;
 
 /** A point along the band's middle line, `along` chunks from the bedroom, and the way it runs there. */
 type SpineSample = { x: number; z: number; along: number; tangent: Vec2 };
@@ -145,14 +144,18 @@ const affinity = (a: FamilyId, b: FamilyId): number => {
 };
 
 /**
- * The families of themes along the band, in order: the baths first, then each a relative of the one
- * before, so one gives way to the next through the themes they share. Each is drawn by its weight among
- * the relatives left; where a draw leaves no relative for the next, another is tried, and only where no
- * chain of relatives runs long enough do unrelated families carry on from the longest.
+ * The families of themes along the band, in order: the preset's first (the baths, in most dreams), then
+ * each a relative of the one before, so one gives way to the next through the themes they share. Only the
+ * preset's families come up, each drawn by its weight, times the preset's multiplier, among the relatives
+ * left; where a draw leaves no relative for the next, another is tried, and only where no chain of
+ * relatives runs long enough do unrelated families carry on from the longest. A preset of few families
+ * has as many on its journey as it holds, each lasting longer.
  */
 const chooseFamilies = (seed: number, count: number): FamilyId[] => {
     const random = new SeededRandom(hash(seed, 'journey', 'families'));
-    const all = typedKeys(regionConfig.families);
+    const preset = worldPreset(presetOf(seed));
+    const all = typedKeys(regionConfig.families).filter((id) => (preset.families[id] ?? 0) > 0);
+    const weightOf = (id: FamilyId) => regionConfig.families[id].weight * (preset.families[id] ?? 0);
     const wanted = Math.min(count, all.length);
     let longest: FamilyId[] = [];
     const extend = (order: FamilyId[]): FamilyId[] | undefined => {
@@ -162,7 +165,7 @@ const chooseFamilies = (seed: number, count: number): FamilyId[] => {
         const related = Object.fromEntries(
             all
                 .filter((id) => !order.includes(id))
-                .map((id) => [id, regionConfig.families[id].weight * affinity(last, id)])
+                .map((id) => [id, weightOf(id) * affinity(last, id)])
                 .filter(([, weight]) => (weight as number) > 0),
         ) as Partial<Record<FamilyId, number>>;
         while (Object.keys(related).length) {
@@ -173,10 +176,10 @@ const chooseFamilies = (seed: number, count: number): FamilyId[] => {
         }
         return undefined;
     };
-    const order = extend([journeyConfig.start]) ?? [...longest];
+    const order = extend([preset.start]) ?? [...longest];
     while (order.length < wanted) {
         const left = all.filter((id) => !order.includes(id));
-        const odds = Object.fromEntries(left.map((id) => [id, regionConfig.families[id].weight]));
+        const odds = Object.fromEntries(left.map((id) => [id, weightOf(id)]));
         order.push(random.weighted(odds as Partial<Record<FamilyId, number>>));
     }
     return order;

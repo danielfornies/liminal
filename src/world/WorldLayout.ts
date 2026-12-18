@@ -20,6 +20,7 @@ import {
     placeOf,
     useJourneyEdition,
 } from '../design/journey';
+import { defaultPreset, type PresetId, usePreset } from '../design/presets';
 import { chunkStrangeness } from '../design/strangeness';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
 import {
@@ -149,6 +150,12 @@ export class WorldLayout {
         this.discovered = new Set(save.discovered);
         this.journeyEdition = save.journey ?? (save.exit ? 1 : latestJourney);
         useJourneyEdition(seed, this.journeyEdition);
+        usePreset(seed, this.preset);
+    }
+
+    /** The kind of dream this world is, as its save names it. */
+    get preset(): PresetId {
+        return this.save.preset ?? defaultPreset;
     }
 
     /**

@@ -1,5 +1,6 @@
 import { isArchetypeId } from '../design/archetypes';
 import { isJourneyEdition, type JourneyEdition } from '../design/journey';
+import { defaultPreset, isPresetId, type PresetId } from '../design/presets';
 import type { Vec3 } from '../types/geometry';
 import {
     type ChunkCoordinates,
@@ -23,6 +24,8 @@ export type WorldSave = {
      * chosen before there were journeys have none, and no bounds.
      */
     journey?: JourneyEdition;
+    /** The kind of dream the world is (see `presets.ts`), chosen when it was made; worlds without one drift. */
+    preset?: PresetId;
     /** Time spent walking this world, in seconds. */
     playSeconds?: number;
     /** When the exit was first reached: after how long, and how many places had been walked through. */
@@ -45,8 +48,11 @@ export type WorldExport = WorldSave & { seed: number };
 
 export const emptySave = (): WorldSave => ({ chunks: {}, edges: {} });
 
-const storageKey = (seed: number) => `liminal.world.${seed}`;
+/** Where a world is kept. Worlds that drift keep the key they had before there were presets. */
+const storageKey = (seed: number, preset: PresetId = defaultPreset) =>
+    preset === defaultPreset ? `liminal.world.${seed}` : `liminal.world.${seed}.${preset}`;
 const lastSeedKey = 'liminal.lastSeed';
+const lastPresetKey = 'liminal.lastPreset';
 
 const isZoneId = (value: unknown): value is ZoneId => zoneIds.some((zone) => zone === value);
 
@@ -108,6 +114,7 @@ export const parseSave = (value: unknown): WorldSave => {
         player: parsePlayer(value.player),
         exit: parseCoordinates(value.exit),
         journey: isJourneyEdition(value.journey) ? value.journey : undefined,
+        preset: isPresetId(value.preset) && value.preset !== defaultPreset ? value.preset : undefined,
         playSeconds: finiteOrUndefined(value.playSeconds),
         escaped: parseEscape(value.escaped),
         awake: value.awake === true ? true : value.awake === false ? false : undefined,
@@ -119,30 +126,41 @@ export const parseSave = (value: unknown): WorldSave => {
     };
 };
 
-export const loadSave = (seed: number): WorldSave => {
+/** The save of the world of this seed and preset, or a new one, naming its preset, if it was never played. */
+export const loadSave = (seed: number, preset: PresetId = defaultPreset): WorldSave => {
+    const named = (save: WorldSave): WorldSave => ({
+        ...save,
+        preset: preset === defaultPreset ? undefined : preset,
+    });
     try {
-        const stored = localStorage.getItem(storageKey(seed));
-        return stored ? parseSave(JSON.parse(stored)) : emptySave();
+        const stored = localStorage.getItem(storageKey(seed, preset));
+        return named(stored ? parseSave(JSON.parse(stored)) : emptySave());
     } catch {
-        return emptySave();
+        return named(emptySave());
     }
 };
 
 export const storeSave = (seed: number, save: WorldSave): void => {
     try {
-        localStorage.setItem(storageKey(seed), JSON.stringify(save));
+        localStorage.setItem(storageKey(seed, save.preset), JSON.stringify(save));
         localStorage.setItem(lastSeedKey, String(seed));
+        localStorage.setItem(lastPresetKey, save.preset ?? defaultPreset);
     } catch (error) {
         console.warn('The world could not be saved', error);
     }
 };
 
-export const lastPlayedSeed = (): number | undefined => {
+/** The world played last, if any: its seed and its preset. */
+export const lastPlayedWorld = (): { seed: number; preset: PresetId } | undefined => {
     const stored = localStorage.getItem(lastSeedKey);
-    return stored === null ? undefined : Number(stored) >>> 0;
+    if (stored === null) return undefined;
+
+    const preset = localStorage.getItem(lastPresetKey);
+    return { seed: Number(stored) >>> 0, preset: isPresetId(preset) ? preset : defaultPreset };
 };
 
-export const forgetSave = (seed: number): void => localStorage.removeItem(storageKey(seed));
+export const forgetSave = (seed: number, preset: PresetId = defaultPreset): void =>
+    localStorage.removeItem(storageKey(seed, preset));
 
 export const parseExport = (text: string): WorldExport | undefined => {
     try {

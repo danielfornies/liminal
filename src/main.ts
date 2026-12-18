@@ -2,17 +2,19 @@ import './ui/styles.css';
 import { App, type DebugView, storedQuality, storedResolution } from './App';
 import { isArchetypeId } from './design/archetypes';
 import { oddityIds } from './design/oddities';
+import { defaultPreset, isPresetId } from './design/presets';
 import { defaultResolution, isQualityLevel, isResolutionLevel } from './rendering/quality';
 import { randomSeed, seedFromText } from './shared/random';
 import { type ZoneId, zoneIds } from './types/world';
-import { lastPlayedSeed } from './world/worldSave';
+import { lastPlayedWorld } from './world/worldSave';
 
 /**
  * `?view=x,z,yawDegrees,pitchDegrees[,height]` pins the camera, for screenshots, standing on the ground
  * there; `height` stands it on a floor that many metres above or below it, such as a bridge or the bottom
  * of a shaft. `?zone=desert` or
  * `?archetype=grandPool` previews one zone or room everywhere, without touching the save. `?light=flat`
- * leaves out the light the fixtures spread, for comparison.
+ * leaves out the light the fixtures spread, for comparison. `?preset=greyHours` names the kind of dream a
+ * world is; a seed without one drifts. With no seed, the world played last opens.
  */
 const parseView = (text: string | null): DebugView | undefined => {
     const values = text?.split(',').map(Number) ?? [];
@@ -35,12 +37,15 @@ const zoneParameter = parameters.get('zone');
 const archetypeParameter = parameters.get('archetype') ?? '';
 const seedParameter = parameters.get('seed');
 const oddityParameter = parameters.get('oddity');
+const presetParameter = parameters.get('preset');
 const qualityParameter = parameters.get('quality') ?? storedQuality();
 const resolutionParameter = parameters.get('resolution') ?? storedResolution();
+const lastWorld = seedParameter ? undefined : lastPlayedWorld();
 const root = document.getElementById('app');
 if (root) {
     App.create(root, {
-        seed: seedParameter ? seedFromText(seedParameter) : (lastPlayedSeed() ?? randomSeed()),
+        seed: seedParameter ? seedFromText(seedParameter) : (lastWorld?.seed ?? randomSeed()),
+        preset: isPresetId(presetParameter) ? presetParameter : (lastWorld?.preset ?? defaultPreset),
         quality: isQualityLevel(qualityParameter) ? qualityParameter : 'high',
         resolution: isResolutionLevel(resolutionParameter) ? resolutionParameter : defaultResolution,
         debugView: parseView(parameters.get('view')),

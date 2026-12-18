@@ -8,6 +8,7 @@ import { archetypes } from '../archetypes';
 import { planDoor } from '../doors';
 import { journeyConfig, journeyEditions, journeyPlan, latestJourney, placeOf } from '../journey';
 import { addOddities } from '../oddities';
+import { defaultPreset, presetIds, usePreset, worldPreset } from '../presets';
 import { transitionConfig } from '../transitions';
 import { regionConfig } from '../worldConfig';
 
@@ -191,4 +192,40 @@ describe('worlds from before there were journeys', () => {
         expect(open).toBeGreaterThan(10);
         expect(legacy.exit).toEqual({ x: 5, z: -2 });
     }, 60_000);
+});
+
+describe('worlds of a preset', () => {
+    test('walk only through the families of their preset, from the one it starts with', () => {
+        for (const preset of presetIds.filter((id) => id !== defaultPreset)) {
+            const { start, families } = worldPreset(preset);
+            const own = new Set(Object.keys(families));
+            for (const seed of seeds) {
+                usePreset(seed, preset);
+                try {
+                    const plan = journeyPlan(seed);
+                    expect(plan.families[0]).toBe(start);
+                    expect(new Set(plan.families)).toEqual(own);
+                    for (const [key, place] of plan.places) {
+                        if (place.along < 8) continue;
+                        const { family } = districtOf(seed, coordinatesOf(key));
+                        expect(own.has(family), `${preset} ${seed} ${key} ${family}`).toBe(true);
+                    }
+                } finally {
+                    usePreset(seed, defaultPreset);
+                }
+            }
+        }
+    }, 60_000);
+
+    test('are laid by the preset their save names, and the same seed without one drifts', () => {
+        const seed = 23758;
+        const save = emptySave();
+        save.preset = 'farWeather';
+        const layout = new WorldLayout(seed, parseSave(JSON.parse(JSON.stringify(save))));
+        expect(layout.preset).toBe('farWeather');
+        expect(journeyPlan(seed).families[0]).toBe('land');
+
+        expect(new WorldLayout(seed, emptySave()).preset).toBe(defaultPreset);
+        expect(journeyPlan(seed).families[0]).toBe('baths');
+    });
 });

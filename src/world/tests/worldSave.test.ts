@@ -14,4 +14,10 @@ describe('worldSave', () => {
         expect(parseSave(JSON.parse(JSON.stringify(save))).wentOut).toBe(true);
         expect(parseSave({ ...emptySave(), wentOut: 'yes' }).wentOut).toBeUndefined();
     });
+
+    test('keeps the preset a world was made with; worlds that drift name none', () => {
+        expect(parseSave({ ...emptySave(), preset: 'greyHours' }).preset).toBe('greyHours');
+        expect(parseSave({ ...emptySave(), preset: 'drift' }).preset).toBeUndefined();
+        expect(parseSave({ ...emptySave(), preset: 'nowhere' }).preset).toBeUndefined();
+    });
 });
