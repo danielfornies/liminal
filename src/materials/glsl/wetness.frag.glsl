@@ -20,8 +20,8 @@
             float small = 1.0 - smoothstep(0.0015, 0.004, footprint);
             // Thicker in some patches than others, as it gathers.
             float gathered = u_condensation * (0.25 + 1.1 * wetNoise(plane * 1.7));
-            vec3 beads = condensationBeads(plane, 0.024, gathered * 0.55);
-            vec3 fine = condensationBeads(plane + 0.37, 0.011, gathered * 0.45);
+            vec3 beads = condensationBeads(plane, 0.024, gathered * 0.45);
+            vec3 fine = condensationBeads(plane + 0.37, 0.011, gathered * 0.35);
             slope += beads.xy * large + fine.xy * small;
             wet = mix(wet, max(beads.z * large, fine.z * small), large);
             if (!level) {
