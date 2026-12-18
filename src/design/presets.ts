@@ -1,4 +1,5 @@
 import { typedKeys } from '../shared/objects';
+import type { ZoneId } from '../types/world';
 import type { FamilyId } from './worldConfig';
 
 /**
@@ -19,6 +20,17 @@ export type WorldPreset = {
      * comes up, but its zones may still appear as another family's pockets.
      */
     families: Partial<Record<FamilyId, number>>;
+    /**
+     * Multipliers on the odds of single themes among a family's districts, such as fewer dry canyons in a
+     * dream of water. Never zero every district theme of a family the preset holds.
+     */
+    themes?: Partial<Record<ZoneId, number>>;
+    /** Odds that a small cell holds a pocket of a related theme, in place of `regionConfig.pockets.chance`. */
+    pockets?: number;
+    /** Lets any family follow any other, rather than only a relative: the walk lurches from one to the next. */
+    strangers?: true;
+    /** Half the stretch over which one family gives way to the next, in place of `journeyConfig.blend`. */
+    blend?: number;
 };
 
 const everyFamily: Record<FamilyId, number> = {
@@ -56,6 +68,39 @@ export const worldPresets = {
         blurb: 'open sky, long grass, wind somewhere ahead',
         start: 'land',
         families: { land: 1, depths: 1, fairground: 1 },
+    },
+    /** Hotels, palaces and amber halls, then down into the baths: plush, gilt and very quiet. */
+    gildedSleep: {
+        name: 'Gilded Sleep',
+        blurb: 'carpet, brass, a hotel at four in the morning',
+        start: 'grand',
+        families: { grand: 1, baths: 1 },
+    },
+    /** The city after the last train: streets and alleys, then the megablocks in the rain and the sewers under them. */
+    lastTrain: {
+        name: 'Last Train',
+        blurb: 'wet streets, shutters down, lights left on for no one',
+        start: 'city',
+        families: { city: 1, sprawl: 1 },
+    },
+    /** Water all the way: the baths and the tiled dream, then the caves and their dark pools, with pools slipped in everywhere. */
+    stillWater: {
+        name: 'Still Water',
+        blurb: 'tile, warm water, the echo of your own steps',
+        start: 'baths',
+        families: { baths: 1, depths: 1 },
+        themes: { canyon: 0.3, desert: 0 },
+        pockets: 0.16,
+    },
+    /** Anything after anything, each place giving way abruptly, and rooms of other places everywhere. */
+    fever: {
+        name: 'Fever',
+        blurb: 'anything, after anything',
+        start: 'baths',
+        families: everyFamily,
+        pockets: 0.18,
+        strangers: true,
+        blend: 1.5,
     },
 } as const satisfies Record<string, WorldPreset>;
 

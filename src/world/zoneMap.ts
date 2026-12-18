@@ -1,4 +1,5 @@
 import { drawTheme, familyMixAt, worldKey } from '../design/journey';
+import { presetOf, worldPreset } from '../design/presets';
 import { chunkStrangeness } from '../design/strangeness';
 import { kinship, transitionConfig, yieldsTo } from '../design/transitions';
 import { type FamilyId, regionConfig } from '../design/worldConfig';
@@ -92,7 +93,11 @@ const districtTheme = (seed: number, cell: Cell, point: Point): { family: Family
     let theme = districtThemes.get(key);
     if (!theme) {
         if (districtThemes.size > 50_000) districtThemes.clear();
-        theme = drawTheme(familyMixAt(seed, point), new SeededRandom(hash(seed, 'district', cell.x, cell.z)));
+        theme = drawTheme(
+            familyMixAt(seed, point),
+            new SeededRandom(hash(seed, 'district', cell.x, cell.z)),
+            worldPreset(presetOf(seed)).themes,
+        );
         districtThemes.set(key, theme);
     }
     return theme;
@@ -105,14 +110,15 @@ const districtAt = (seed: number, point: Point) => {
     return { ...districtTheme(seed, district.cell, district.point), depth: district.depth };
 };
 
-/** A pocket of a related theme, if the small cell around the point holds one. */
+/** A pocket of a related theme, if the small cell around the point holds one: as often as the world's preset says. */
 const pocketAt = (seed: number, point: Point, family: FamilyId): ZoneId | undefined => {
     const odds = regionConfig.families[family].pockets;
     if (Object.keys(odds).length === 0) return undefined;
 
     const pocket = nearestCell(point.x, point.z, regionConfig.pockets.cellSize, hash(seed, 'pocket'));
     const random = new SeededRandom(hash(seed, 'pocket', pocket.x, pocket.z));
-    return random.chance(regionConfig.pockets.chance) ? random.weighted(odds) : undefined;
+    const chance = worldPreset(presetOf(seed)).pockets ?? regionConfig.pockets.chance;
+    return random.chance(chance) ? random.weighted(odds) : undefined;
 };
 
 /** The district around a chunk: its family and theme, and how many chunks in from its nearest border it lies. */

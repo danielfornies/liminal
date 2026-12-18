@@ -149,7 +149,8 @@ const affinity = (a: FamilyId, b: FamilyId): number => {
  * preset's families come up, each drawn by its weight, times the preset's multiplier, among the relatives
  * left; where a draw leaves no relative for the next, another is tried, and only where no chain of
  * relatives runs long enough do unrelated families carry on from the longest. A preset of few families
- * has as many on its journey as it holds, each lasting longer.
+ * has as many on its journey as it holds, each lasting longer; a preset of strangers draws every family
+ * after the first by its weight alone.
  */
 const chooseFamilies = (seed: number, count: number): FamilyId[] => {
     const random = new SeededRandom(hash(seed, 'journey', 'families'));
@@ -165,7 +166,7 @@ const chooseFamilies = (seed: number, count: number): FamilyId[] => {
         const related = Object.fromEntries(
             all
                 .filter((id) => !order.includes(id))
-                .map((id) => [id, weightOf(id) * affinity(last, id)])
+                .map((id) => [id, weightOf(id) * (preset.strangers ? 1 : affinity(last, id))])
                 .filter(([, weight]) => (weight as number) > 0),
         ) as Partial<Record<FamilyId, number>>;
         while (Object.keys(related).length) {
@@ -389,7 +390,8 @@ export type FamilyMix = { from: FamilyId; to: FamilyId; t: number };
  */
 export const familyMixAt = (seed: number, point: { x: number; z: number }): FamilyMix => {
     const plan = journeyPlan(seed);
-    const { blend, borderWander } = journeyConfig;
+    const { borderWander } = journeyConfig;
+    const blend = worldPreset(presetOf(seed)).blend ?? journeyConfig.blend;
     const wander =
         valueNoise(
             point.x / borderWander.wavelength,
@@ -416,11 +418,17 @@ const normalized = (odds: ZoneOdds): ZoneOdds => {
 /**
  * A theme drawn for a district between two families: each family's own odds, weighed by how far the mix
  * has gone, so themes both share come up most where one gives way to the other. Its family is the one that
- * gave it the most.
+ * gave it the most. `themes` scales the odds of single themes before either family's are weighed.
  */
-export const drawTheme = (mix: FamilyMix, random: SeededRandom): { family: FamilyId; zone: ZoneId } => {
-    const from = normalized(regionConfig.families[mix.from].zones);
-    const to = normalized(regionConfig.families[mix.to].zones);
+export const drawTheme = (
+    mix: FamilyMix,
+    random: SeededRandom,
+    themes: Partial<Record<ZoneId, number>> = {},
+): { family: FamilyId; zone: ZoneId } => {
+    const scaled = (odds: ZoneOdds): ZoneOdds =>
+        Object.fromEntries(typedEntries(odds).map(([zone, weight]) => [zone, (weight ?? 0) * (themes[zone] ?? 1)]));
+    const from = normalized(scaled(regionConfig.families[mix.from].zones));
+    const to = normalized(scaled(regionConfig.families[mix.to].zones));
     const odds: ZoneOdds = {};
     for (const zone of new Set([...Object.keys(from), ...Object.keys(to)] as ZoneId[]))
         odds[zone] = (1 - mix.t) * (from[zone] ?? 0) + mix.t * (to[zone] ?? 0);

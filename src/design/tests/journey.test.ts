@@ -204,7 +204,11 @@ describe('worlds of a preset', () => {
                 try {
                     const plan = journeyPlan(seed);
                     expect(plan.families[0]).toBe(start);
-                    expect(new Set(plan.families)).toEqual(own);
+                    expect(new Set(plan.families).size).toBe(plan.families.length);
+                    expect(plan.families.every((family) => own.has(family))).toBe(true);
+                    // A preset of few families walks through all of them.
+                    if (own.size <= journeyEditions[latestJourney].families[0])
+                        expect(plan.families).toHaveLength(own.size);
                     for (const [key, place] of plan.places) {
                         if (place.along < 8) continue;
                         const { family } = districtOf(seed, coordinatesOf(key));
@@ -213,6 +217,19 @@ describe('worlds of a preset', () => {
                 } finally {
                     usePreset(seed, defaultPreset);
                 }
+            }
+        }
+    }, 60_000);
+
+    test('leave out the themes their preset turns off', () => {
+        for (const seed of seeds.slice(0, 4)) {
+            usePreset(seed, 'stillWater');
+            try {
+                const plan = journeyPlan(seed);
+                for (const [key, place] of plan.places)
+                    if (place.along >= 8) expect(districtOf(seed, coordinatesOf(key)).zone).not.toBe('desert');
+            } finally {
+                usePreset(seed, defaultPreset);
             }
         }
     }, 60_000);
