@@ -5,6 +5,7 @@ import { addBench } from '../../construction/props/spaProps';
 import { buildInteriorWall, type WallFinish } from '../../construction/walls';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
+import { pickPiece } from '../artworks';
 import type { Archetype } from './archetype';
 import { axisFrame, facadeWindows, fixtureState, preferredAxis, randomTurns, solidSides } from './recipes';
 
@@ -147,4 +148,50 @@ const panelRuins: Archetype = {
     },
 };
 
-export const fieldArchetypes = { emptyLot, panelRuins } satisfies Record<string, Archetype>;
+/** The widest a monument may stand, half its footprint, so a walk round it stays open on every side. */
+const monumentReach = 4.4;
+
+/**
+ * A lot given over to one enormous thing: a figure as tall as the blocks, a head or a hand the size of a
+ * house, standing in the waste ground with a gravel path worn past its feet. It goes down first, in the
+ * open middle, and the poles and slabs find what room is left.
+ */
+const monument: Archetype = {
+    zone: 'field',
+    label: 'Monument',
+    weight: 1.4,
+    build: (context) => {
+        const { size, random } = context;
+        const frame = axisFrame(preferredAxis(context));
+        const pathSide = random.chance(0.5) ? 1 : -1;
+        const pathAcross = size / 2 + pathSide * random.range(5.2, 5.8);
+        const middle: Vec2 = frame.point(size / 2 + random.range(-1, 1), size / 2 - pathSide * random.range(0.4, 1));
+        const piece = [0, 1, 2, 3]
+            .map((attempt) => pickPiece(context, random, attempt < 3 ? 'monumental' : 'colossal'))
+            .find((candidate) => candidate && Math.max(...candidate.half) <= monumentReach);
+        if (piece) {
+            const turns = frame.facingAcross(pathSide > 0 ? 1 : -1);
+            const half: Vec2 = turns % 2 ? [piece.half[1], piece.half[0]] : piece.half;
+            const footprint = expandRect(rectAround(middle, half[0], half[1]), 0.4);
+            context.flatten(footprint);
+            context.placement.reserve(footprint);
+            piece.draw({ position: middle, turns });
+            context.addSight(middle, Math.max(...piece.half));
+        }
+        const path = frame.rect([0, size], [pathAcross - 0.7, pathAcross + 0.7]);
+        context.flatten(path);
+        context.mesh.level('gravel', frame.rect([1.6, size - 1.6], [pathAcross - 0.7, pathAcross + 0.7]), 0.012);
+        context.placement.reserve(expandRect(path, 0.3));
+        const lamp = frame.point(random.range(3, 13), pathAcross - pathSide * 1.3);
+        if (random.chance(0.6) && context.placement.claim(rectAround(lamp, 0.3)))
+            addStreetLamp(
+                context,
+                { position: lamp, turns: frame.facingAcross(pathSide > 0 ? 1 : -1) },
+                { state: fixtureState(random, { flickering: 0.3, dead: 0.4 }), height: 5 },
+            );
+        scatterSlabs(context, random.integer(0, 2));
+        panelFacades(context);
+    },
+};
+
+export const fieldArchetypes = { emptyLot, panelRuins, monument } satisfies Record<string, Archetype>;
