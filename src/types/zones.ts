@@ -6,7 +6,7 @@ export const particleKinds = ['dust', 'rain', 'steam', 'sand', 'ash'] as const;
 /** Motes drifting around the player: dust in sunbeams, rain, steam, blown sand or falling ash. */
 export type ParticleKind = (typeof particleKinds)[number];
 
-export const soundBeds = ['water', 'hum', 'buzz', 'rain', 'wind', 'steam', 'drone', 'city', 'fire'] as const;
+export const soundBeds = ['water', 'hum', 'buzz', 'rain', 'wind', 'steam', 'drone', 'city', 'fire', 'birds'] as const;
 /** A looping ambience. Zones mix several at their own levels. */
 export type SoundBed = (typeof soundBeds)[number];
 

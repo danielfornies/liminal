@@ -1,10 +1,10 @@
 import type { DoorMotion, DoorStyle } from '../types/doors';
 import { within } from './musicChoice';
 import type { NoiseBank } from './soundBeds';
-import { noiseBurst, type Output } from './soundEvents';
+import { noiseBurst, type Output, type Placement } from './soundEvents';
 
-/** Where the door is from the listener: `pan` from -1 (left) to 1 (right), `level` falling off with distance. */
-export type DoorPlacement = { pan: number; level: number };
+/** Where the door is from the listener. */
+export type DoorPlacement = Placement;
 
 /** How a kind of door sounds: what it is made of, how heavy it is, and whether its hinges complain. */
 type DoorVoice = {

@@ -2,10 +2,11 @@ import { zones } from '../design/zones';
 import type { DoorMotion, DoorStyle } from '../types/doors';
 import type { FootstepSurface, ZoneId } from '../types/world';
 import { type SoundBed, soundBeds } from '../types/zones';
+import { birdsong } from './birdsong';
 import { type DoorPlacement, doorSound } from './doorSounds';
 import { MusicDirector } from './MusicDirector';
 import { bedVoices, type NoiseBank, noiseBuffer } from './soundBeds';
-import { crackle, distantEvents, noiseBurst, type Output, rainTick, type Voice } from './soundEvents';
+import { crackle, distantEvents, noiseBurst, type Output, type Placement, rainTick, type Voice } from './soundEvents';
 import { drip, lap, runoff, splash, WadingSound, type WadingState, wadeStep } from './water';
 
 /** One band of noise in a step: `delay` seconds after the foot lands. */
@@ -83,11 +84,12 @@ const bedAccents: readonly { bed: SoundBed; voice: Voice; perSecond: number }[] 
     { bed: 'water', voice: lap, perSecond: 0.45 },
     { bed: 'rain', voice: rainTick, perSecond: 5 },
     { bed: 'fire', voice: crackle, perSecond: 7 },
+    { bed: 'birds', voice: (context, output, _noise, outdoors) => birdsong(context, output, outdoors), perSecond: 0.3 },
 ];
 
 /** A distant event, picked afresh each time. */
-const anyDistantEvent: Voice = (context, output, noise) =>
-    distantEvents[Math.floor(Math.random() * distantEvents.length)](context, output, noise);
+const anyDistantEvent: Voice = (context, output, noise, outdoors) =>
+    distantEvents[Math.floor(Math.random() * distantEvents.length)](context, output, noise, outdoors);
 
 /** Seconds until the next of a random stream of events happening `perSecond` times a second on average. */
 const nextInterval = (perSecond: number): number => -Math.log(1 - Math.random()) / perSecond;
@@ -103,8 +105,9 @@ const impulseResponse = (context: AudioContext, seconds: number): AudioBuffer =>
 };
 
 /**
- * Procedural sound. Each zone mixes its own soundscape from nine looping beds (water, hum, buzz, rain,
- * wind, steam, drone, city, fire) with the accents that come with them (drips, rain ticks, crackles),
+ * Procedural sound. Each zone mixes its own soundscape from ten looping beds (water, hum, buzz, rain,
+ * wind, steam, drone, city, fire, birds) with the accents that come with them (drips, rain ticks, crackles,
+ * birdsong),
  * distant unexplained events, room tone and footsteps, all through one reverb whose wetness follows the zone.
  * Over it, now and then, a stretch of the recorded music suited to the place (`MusicDirector`).
  */
@@ -120,6 +123,7 @@ export class AudioEngine {
     private zone?: ZoneId;
     private mixedZone?: ZoneId;
     private readonly nextAccent = new Map<string, number>();
+    private outdoors: Placement = { pan: 0, level: 1 };
 
     /** Starts audio; browsers only allow it inside a user gesture. */
     start(): void {
@@ -169,6 +173,11 @@ export class AudioEngine {
     setZone(zone: ZoneId): void {
         this.zone = zone;
         this.mix(zone);
+    }
+
+    /** Where the outdoors is heard from, as the player stands and turns: a window's birds sing from there. */
+    hearOutdoorsFrom(at: Placement): void {
+        this.outdoors = at;
     }
 
     /** A step on `surface`; in water, `waterDepth` is how deep, 0 for a film of water over the floor. */
@@ -284,7 +293,7 @@ export class AudioEngine {
             } else if (next === undefined) {
                 this.nextAccent.set(key, now + nextInterval(perSecond));
             } else if (now >= next) {
-                voice(context, this.output, noise);
+                voice(context, this.output, noise, this.outdoors);
                 this.nextAccent.set(key, now + nextInterval(perSecond));
             }
         }

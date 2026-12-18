@@ -184,6 +184,17 @@ const fire = (context: BaseAudioContext, noise: NoiseBank): AudioNode => {
     return out;
 };
 
+/** A morning outside the window: leaves stirring, faint through the glass. Its birds are separate accents. */
+const birds = (context: BaseAudioContext, noise: NoiseBank): AudioNode => {
+    const out = gain(context, 0.01);
+    loop(context, noise.white)
+        .connect(filter(context, 'bandpass', 2600, 0.5))
+        .connect(filter(context, 'lowpass', 5000))
+        .connect(out);
+    sway(context, out.gain, 0.08, 0.006);
+    return out;
+};
+
 /** How each bed is made, and how much of it reaches the reverb. */
 export const bedVoices = {
     water: { make: water, reverb: 0.6 },
@@ -195,6 +206,7 @@ export const bedVoices = {
     drone: { make: drone, reverb: 0.8 },
     city: { make: city, reverb: 0.4 },
     fire: { make: fire, reverb: 0.2 },
+    birds: { make: birds, reverb: 0.1 },
 } as const satisfies Record<
     SoundBed,
     { make: (context: BaseAudioContext, noise: NoiseBank) => AudioNode; reverb: number }

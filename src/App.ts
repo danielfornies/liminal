@@ -12,6 +12,7 @@ import {
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { AudioEngine } from './audio/AudioEngine';
 import { airLayer, reflectiveLayer } from './construction/buildChunk';
+import { wallFacePoint } from './construction/edgeFrame';
 import type { OddityId } from './design/oddities';
 import { strangenessAt } from './design/strangeness';
 import { bedroomConfig, worldConfig } from './design/worldConfig';
@@ -67,6 +68,12 @@ export type AppOptions = {
 const qualityStorageKey = 'liminal.quality';
 /** The bedroom's door onto the world, locked once the player is home. */
 const bedroomDoorKey = edgeKey(bedroomConfig.chunk, bedroomConfig.door.side);
+/** The middle of the bedroom window, in the world: where the birds sing in the real bedroom. */
+const bedroomWindow: Vec2 = (() => {
+    const { chunk, window } = bedroomConfig;
+    const [x, , z] = wallFacePoint(window.side, (window.span[0] + window.span[1]) / 2, 0);
+    return [chunk.x * worldConfig.chunkSize + x, chunk.z * worldConfig.chunkSize + z];
+})();
 /** The player's radius, as doors see it when they swing towards them. */
 const playerRadius = 0.3;
 const musicStorageKey = 'liminal.music';
@@ -372,6 +379,7 @@ export class App {
             this.zone = zone;
             this.audio.setZone(zone);
         }
+        if (zone === 'realBedroom') this.audio.hearOutdoorsFrom(this.placeSound(bedroomWindow));
         this.audio.update(zone, strangenessAt(this.layout.seed, focus));
         this.wade(deltaSeconds);
         const doorsTurned = this.doors.update(deltaSeconds, this.streamer.hungDoors(), {
@@ -521,12 +529,16 @@ export class App {
 
     /** Plays a door's sound from where it stands relative to the player. */
     private hearDoor({ door, kind }: DoorEvent): void {
-        const [dx, dz] = [door.center[0] - this.player.position.x, door.center[1] - this.player.position.z];
+        this.audio.door(door.style, door.motion, kind, this.placeSound(door.center), doorSeconds(door));
+    }
+
+    /** How a sound at `at` reaches the player: panned to the side it is on, quieter the further it is. */
+    private placeSound(at: Vec2): { pan: number; level: number } {
+        const [dx, dz] = [at[0] - this.player.position.x, at[1] - this.player.position.z];
         const distance = Math.hypot(dx, dz);
         const right = [Math.cos(this.player.yaw), -Math.sin(this.player.yaw)];
         const pan = distance > 0.01 ? ((dx * right[0] + dz * right[1]) / distance) * 0.8 : 0;
-        const level = 1 / (1 + distance * 0.3);
-        this.audio.door(door.style, door.motion, kind, { pan, level }, doorSeconds(door));
+        return { pan, level: 1 / (1 + distance * 0.3) };
     }
 
     /**

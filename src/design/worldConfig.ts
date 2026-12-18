@@ -147,6 +147,12 @@ export const openingConfig = {
 export const bedroomConfig = {
     chunk: { x: 0, z: 0 } satisfies ChunkCoordinates,
     door: { side: 'n' satisfies Side, span: [4.1, 5.1] satisfies [number, number] },
+    /** Its one window, where the birds are heard in the real bedroom: along the wall, and sill to head. */
+    window: {
+        side: 'w' satisfies Side,
+        span: [1.4, 2.9] satisfies [number, number],
+        heights: [0.95, 2.1] satisfies [number, number],
+    },
 } as const;
 
 /** Hand-authored chunks, by `"x,z"`. They win over the procedural rules. */

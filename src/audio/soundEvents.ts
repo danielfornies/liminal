@@ -3,7 +3,11 @@ import type { NoiseBank } from './soundBeds';
 /** Where a one-shot sound goes: dry to the master, `reverb` times as loud into the hall, panned by `pan`. */
 export type Output = (node: AudioNode, reverb: number, pan?: number) => void;
 
-export type Voice = (context: AudioContext, output: Output, noise: NoiseBank) => void;
+/** Where a sound comes from, heard by the player: `pan` from -1 (left) to 1 (right), `level` falling off with distance. */
+export type Placement = { pan: number; level: number };
+
+/** A one-shot sound; those coming from a particular place outside, like birds, sound from `outdoors`. */
+export type Voice = (context: AudioContext, output: Output, noise: NoiseBank, outdoors: Placement) => void;
 
 const randomPan = () => Math.random() * 1.6 - 0.8;
 
