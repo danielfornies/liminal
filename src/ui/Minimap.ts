@@ -12,10 +12,20 @@ export type MinimapView = { position: Vec2; yaw: number; targetEdge?: { chunk: C
 
 const radiusInChunks = 5;
 const cellPixels = 30;
+const ink = 'rgba(24, 19, 14, 0.85)';
+const paper = '#efe7d6';
+const labelFont = "9px 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace";
 
-/** A top-down plan of the chunks around the player: zones, archetypes and every edge's opening. */
+/**
+ * A top-down plan of the chunks around the player: zones, archetypes and every edge's opening, faded like
+ * a remembered map and dissolving into the dark at its edges.
+ */
 export class Minimap {
-    private readonly canvas = element('canvas', { className: 'minimap' });
+    private readonly canvas = element('canvas');
+    private readonly root = element('div', { className: 'minimap' }, [
+        this.canvas,
+        element('div', { className: 'grain' }),
+    ]);
     private readonly context: CanvasRenderingContext2D;
 
     constructor(
@@ -31,15 +41,15 @@ export class Minimap {
         if (!context) throw new Error('2D canvas unavailable');
 
         this.context = context;
-        parent.append(this.canvas);
+        parent.append(this.root);
     }
 
     set visible(visible: boolean) {
-        this.canvas.classList.toggle('visible', visible);
+        this.root.classList.toggle('visible', visible);
     }
 
     get visible(): boolean {
-        return this.canvas.classList.contains('visible');
+        return this.root.classList.contains('visible');
     }
 
     draw(view: MinimapView): void {
@@ -67,20 +77,21 @@ export class Minimap {
     private drawChunk(coordinates: ChunkCoordinates, [x, y]: Vec2, isCurrent: boolean): void {
         const { context } = this;
         const record = this.layout.chunk(coordinates);
-        context.globalAlpha = this.layout.isCommitted(coordinates) ? 0.95 : 0.45;
+        context.globalAlpha = this.layout.isCommitted(coordinates) ? 0.9 : 0.35;
         context.fillStyle = zones[record.zone].mapColor;
         context.fillRect(x, y, cellPixels, cellPixels);
         context.globalAlpha = 1;
-        context.fillStyle = 'rgba(0, 0, 0, 0.55)';
-        context.font = '9px ui-monospace, monospace';
+        context.fillStyle = 'rgba(24, 19, 14, 0.5)';
+        context.font = labelFont;
         context.fillText(archetypes[record.archetype].label.slice(0, 4), x + 3, y + 11);
         const edges = this.layout.edgesOf(coordinates);
-        for (const side of ['n', 'w'] as const)
-            this.drawEdge(side, [x, y], '#1d2326', 1.5, openSpanOf(edges[side].shape));
+        for (const side of ['n', 'w'] as const) this.drawEdge(side, [x, y], ink, 1.5, openSpanOf(edges[side].shape));
         if (isCurrent) {
-            context.strokeStyle = '#ffffff';
-            context.lineWidth = 1.5;
-            context.strokeRect(x + 1, y + 1, cellPixels - 2, cellPixels - 2);
+            context.strokeStyle = paper;
+            context.lineWidth = 1;
+            context.setLineDash([3, 3]);
+            context.strokeRect(x + 2, y + 2, cellPixels - 4, cellPixels - 4);
+            context.setLineDash([]);
         }
     }
 
@@ -121,12 +132,19 @@ export class Minimap {
         context.save();
         context.translate(x, y);
         context.rotate(-view.yaw);
-        context.fillStyle = '#ffffff';
+        context.fillStyle = paper;
+        context.shadowColor = 'rgba(255, 235, 205, 0.9)';
+        context.shadowBlur = 8;
         context.beginPath();
         context.moveTo(0, -7);
         context.lineTo(4.5, 5);
         context.lineTo(-4.5, 5);
+        context.closePath();
         context.fill();
+        context.shadowBlur = 0;
+        context.strokeStyle = ink;
+        context.lineWidth = 1;
+        context.stroke();
         context.restore();
     }
 }
