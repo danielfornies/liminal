@@ -1,6 +1,7 @@
 import type { ChunkContext } from '../construction/ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../construction/edgeFrame';
 import { addFan, type FanOptions } from '../construction/elements/fans';
+import { addPoolToy, type PoolToy, poolToyReach } from '../construction/props/spaProps';
 import { hash, SeededRandom } from '../shared/random';
 import { rectAround, rectOf, rectsOverlap } from '../shared/rect';
 import type { Vec2 } from '../types/geometry';
@@ -27,6 +28,8 @@ type Dressing = {
     furniture?: { chance: number; pool: FurnishingPool; most: number; neglected?: boolean };
     /** Odds of a frozen moment: people cast at dinner, asleep, waiting. */
     tableau?: number;
+    /** Odds of toys left floating in the pool, and how many at most. */
+    toys?: { chance: number; most: number; kinds: Partial<Record<PoolToy, number>> };
 };
 
 /** The size a piece of art falls back to when one of `scale` finds no room. */
@@ -42,17 +45,24 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
         art: { chance: 0.35, scales: { small: 3, large: 1 } },
         inWater: { chance: 0.15, kinds: { statue: 2, veiled: 1 } },
         furniture: { chance: 0.15, pool: 'baths', most: 1 },
+        toys: { chance: 0.16, most: 2, kinds: { kickboard: 3, noodle: 2, ring: 1, ball: 0.5 } },
     },
     nightPools: {
         art: { chance: 0.15, scales: { small: 2, large: 1 } },
         inWater: { chance: 0.35, kinds: { statue: 3, veiled: 1.4, heroicStatue: 1 } },
         furniture: { chance: 0.3, pool: 'poolside', most: 2 },
+        toys: { chance: 0.3, most: 3, kinds: { ring: 2, lilo: 1.5, ball: 1.5, noodle: 1, duck: 0.4 } },
     },
     poolrooms: {
         art: { chance: 0.2, scales: { small: 3, large: 1 } },
         inWater: { chance: 0.2, kinds: { statue: 1, veiled: 1.5, castPerson: 1 } },
         furniture: { chance: 0.35, pool: 'poolside', most: 2 },
         tableau: 0.08,
+        toys: {
+            chance: 0.35,
+            most: 4,
+            kinds: { ring: 2, ball: 2, lilo: 1, noodle: 1.5, kickboard: 1, duck: 0.8 },
+        },
     },
     sauna: { art: { chance: 0.06, scales: { small: 1 } } },
     service: { furniture: { chance: 0.14, pool: 'baths', most: 2, neglected: true } },
@@ -187,6 +197,55 @@ const placeInWater = (
     return true;
 };
 
+/** How deep water must stand for a toy to float on it rather than lie in a puddle. */
+const floatingDepth = 0.25;
+
+/**
+ * Up to `most` toys left afloat on the room's pools, any way round, rocked a little by the water, and
+ * kept off whatever already stands in it.
+ */
+const placeToys = (context: ChunkContext, random: SeededRandom, toys: NonNullable<Dressing['toys']>): void => {
+    const waters = context.waterFloors.filter(
+        (floor) =>
+            worldConfig.waterLevel - floor.height > floatingDepth &&
+            floor.x1 - floor.x0 > 1.2 &&
+            floor.z1 - floor.z0 > 1.2,
+    );
+    if (!waters.length) return;
+
+    const raised = context.waterFloors.filter((floor) => worldConfig.waterLevel - floor.height <= floatingDepth);
+    const count = random.integer(1, toys.most);
+    for (let index = 0; index < count; index++) {
+        const toy = random.weighted(toys.kinds);
+        const reach = poolToyReach[toy];
+        const position = pointInWater(random.pick(waters), raised, random, reach + 0.1);
+        if (!position) continue;
+        if (
+            context.sights.some(
+                (sight) =>
+                    Math.hypot(sight.position[0] - position[0], sight.position[1] - position[1]) <
+                    sight.radius + reach + 0.2,
+            )
+        )
+            continue;
+
+        addPoolToy(
+            context,
+            {
+                position,
+                turns: randomTurns(random),
+                elevation: worldConfig.waterLevel,
+                pose: {
+                    yaw: random.range(-Math.PI / 4, Math.PI / 4),
+                    pitch: random.range(-0.06, 0.06),
+                    roll: random.range(-0.06, 0.06),
+                },
+            },
+            toy,
+        );
+    }
+};
+
 /** Dresses a finished room as its zone asks. Draws from its own random stream, so the room itself is untouched. */
 export const dressRoom = (context: ChunkContext): void => {
     const { coordinates, worldSeed, record } = context.info;
@@ -213,4 +272,7 @@ export const dressRoom = (context: ChunkContext): void => {
             clearance: 0.7,
         });
     if (dressing.tableau && random.chance(dressing.tableau)) addTableau(context, random);
+    // From a stream of their own, so the rest of the dressing stays as it was.
+    const toyRandom = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'toys'));
+    if (dressing.toys && toyRandom.chance(dressing.toys.chance)) placeToys(context, toyRandom, dressing.toys);
 };

@@ -220,3 +220,77 @@ export const addPlant = (context: ChunkContext, placement: PropPlacement, height
         for (let shoot = 0; shoot < 3; shoot++)
             addFrond(mesh, lean, random.range(0, Math.PI * 2), random.range(0.2, 0.3), random.range(0.35, 0.5));
     });
+
+/** What can be left floating in a pool. */
+export type PoolToy = 'ring' | 'noodle' | 'kickboard' | 'ball' | 'lilo' | 'duck';
+
+/** The bright plastics a pool toy comes in, faded by the water. */
+const toyColours = ['plasticRed', 'plasticYellow', 'fairTeal', 'fairBlue', 'plasticWhite', 'fairRed'] as const;
+
+/** Half the width of each toy on the water, for finding it room. */
+export const poolToyReach: Record<PoolToy, number> = {
+    ring: 0.5,
+    noodle: 0.8,
+    kickboard: 0.3,
+    ball: 0.2,
+    lilo: 0.95,
+    duck: 0.1,
+};
+
+/**
+ * A pool toy afloat, its origin on the water's surface: a swim ring, a noodle, a kickboard, a beach ball,
+ * an airbed going soft at one end, or a rubber duck. Each sits a little low in the water and tipped by the
+ * last ripple, nobody near it.
+ */
+export const addPoolToy = (context: ChunkContext, placement: PropPlacement, toy: PoolToy): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const colour = random.pick(toyColours);
+        switch (toy) {
+            case 'ring': {
+                mesh.torus(colour, [0, 0.02, 0], 0.34, 0.11, { axis: 'y' });
+                // A ring in two colours has its stripes painted on in quarters.
+                if (random.chance(0.6))
+                    for (const turn of [0, Math.PI])
+                        mesh.torus(random.pick(toyColours), [0, 0.021, 0], 0.34, 0.112, {
+                            axis: 'y',
+                            arc: Math.PI / 2,
+                            turn,
+                        });
+                return;
+            }
+            case 'noodle': {
+                // Bent by the water into a slow curve.
+                const bend = random.range(0.05, 0.25);
+                const points: Vec3[] = [-0.75, -0.25, 0.25, 0.75].map((x) => [x, 0.02, bend * (1 - (x / 0.75) ** 2)]);
+                for (let index = 0; index < points.length - 1; index++)
+                    mesh.tube(colour, points[index], points[index + 1], 0.04, 8, true);
+                return;
+            }
+            case 'kickboard':
+                mesh.roundedBox(colour, [-0.2, -0.02, -0.28], [0.2, 0.035, 0.24], 0.02, 1);
+                mesh.roundedBox(colour, [-0.14, -0.02, 0.2], [0.14, 0.035, 0.3], 0.03, 1);
+                return;
+            case 'ball': {
+                const second = random.pick(toyColours);
+                mesh.sphere(colour, [0, 0.1, 0], 0.18, 12);
+                mesh.ellipsoid(second, [0, 0.1, 0], [0.183, 0.183, 0.06], [1, 0, 0], 0, 12);
+                return;
+            }
+            case 'lilo': {
+                // Ribbed lengthwise; the foot end has let its air go and slumps into the water.
+                const soft = random.chance(0.4) ? random.range(0.03, 0.06) : 0;
+                for (let rib = 0; rib < 5; rib++) {
+                    const x = -0.28 + rib * 0.14;
+                    mesh.tube(colour, [x, 0.04, -0.85], [x, 0.04 - soft, 0.7], 0.07, 8, true);
+                }
+                mesh.roundedBox(colour, [-0.34, 0.02, 0.72], [0.34, 0.14, 0.92], 0.06, 1);
+                return;
+            }
+            case 'duck':
+                mesh.ellipsoid('plasticYellow', [0, 0.03, 0], [0.06, 0.045, 0.08], [0, 1, 0], 0, 10);
+                mesh.sphere('plasticYellow', [0, 0.1, 0.05], 0.035, 8);
+                mesh.box('plasticRed', [-0.012, 0.09, 0.08], [0.012, 0.1, 0.11]);
+                return;
+        }
+    });

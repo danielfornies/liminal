@@ -476,6 +476,83 @@ const drawCar = (mesh: MeshBatcher, { model, state, paint, warp, folds }: CarSpe
     drawEnds(mesh, paint, plain, model === 'twin', stretch);
 };
 
+/** Which of a car's doors: the long front door, or the one behind it. */
+export type CarDoor = 'front' | 'rear';
+
+/** Doors left open on one `side` (±1) of a car, swung out `angle` radians on their hinges. */
+export type OpenDoors = { side: 1 | -1; doors: readonly CarDoor[]; angle: number };
+
+/** Where a door's leading edge (its hinge) and trailing edge run along the car, before any stretch. */
+const doorSpan = (body: Body, door: CarDoor): Vec2 =>
+    door === 'front'
+        ? [body.cabin.front - 0.05, body.pillars[0]]
+        : [body.pillars[0], body.pillars[1] ?? body.sideGlass[0] + 0.05];
+
+/** The outside of the skin along the flank, where the doors hang. */
+const doorSkin = halfWidth + 0.013;
+
+/** The tip of a door's trailing edge, swung out `angle` from its hinge on `side`, in the car's frame. */
+export const openDoorTip = (model: CarModel, door: CarDoor, side: 1 | -1, angle: number): [Vec2, Vec2] => {
+    const [hinge, trailing] = doorSpan(bodies[model], door);
+    const width = hinge - trailing;
+    const from: Vec2 = [side * doorSkin, hinge];
+    return [from, [from[0] + side * width * Math.sin(angle), hinge - width * Math.cos(angle)]];
+};
+
+/**
+ * A door swung open on its hinge at the front of its opening: the painted skin, the trim and armrest
+ * inside it, its handle, and the frame of its window, the glass up or wound down. The opening it left
+ * shows dark on the flank.
+ */
+const drawOpenDoor = (
+    mesh: MeshBatcher,
+    body: Body,
+    paint: MaterialKey,
+    door: CarDoor,
+    side: 1 | -1,
+    angle: number,
+    windowDown: boolean,
+) => {
+    const [hinge, trailing] = doorSpan(body, door);
+    const width = hinge - trailing;
+    const across = (a: number, b: number): [number, number] => [
+        Math.min(side * a, side * b),
+        Math.max(side * a, side * b),
+    ];
+    const [gx0, gx1] = across(halfWidth - 0.005, doorSkin + 0.003);
+    mesh.box('fabricDark', [gx0, 0.33, trailing + 0.02], [gx1, belt - 0.02, hinge - 0.02]);
+
+    mesh.withFrame({ position: [side * doorSkin, hinge], turns: 0, pose: { yaw: -side * angle } }, () => {
+        const [sx0, sx1] = across(-0.07, 0);
+        mesh.box(paint, [sx0, 0.32, -width], [sx1, belt, 0]);
+        const [tx0, tx1] = across(-0.076, -0.07);
+        mesh.box('fabricDark', [tx0, 0.36, -width + 0.05], [tx1, belt - 0.04, -0.05]);
+        const [ax0, ax1] = across(-0.13, -0.076);
+        mesh.box('rubber', [ax0, 0.62, -width * 0.72], [ax1, 0.67, -width * 0.2]);
+        const [hx0, hx1] = across(0, 0.012);
+        mesh.box('chrome', [hx0, 0.8, -width + 0.1], [hx1, 0.825, -width + 0.22]);
+
+        // The window frame: a post at the trailing edge, a rail along the top, and on a front door a
+        // rail sloping down the windscreen pillar to the hinge.
+        const x = -side * 0.03;
+        const rail = (material: MaterialKey, [z0, y0]: Vec2, [z1, y1]: Vec2) => {
+            const length = Math.hypot(z1 - z0, y1 - y0);
+            const tilt = Math.atan2(y1 - y0, z1 - z0);
+            mesh.orientedBox(material, [x, (y0 + y1) / 2, (z0 + z1) / 2], [0.03, 0.03, length], [-tilt, 0, 0]);
+        };
+        const top = door === 'front' ? 1.34 : 1.3;
+        const slope = door === 'front' ? -0.4 : 0;
+        rail(paint, [-width + 0.02, belt], [-width + 0.02, top]);
+        rail(paint, [-width + 0.02, top], [slope, top]);
+        if (door === 'front') rail(paint, [slope, top], [-0.02, belt + 0.02]);
+        else rail(paint, [-0.02, belt], [-0.02, top]);
+        if (!windowDown) {
+            const [wx0, wx1] = across(-0.033, -0.027);
+            mesh.box('carGlass', [wx0, belt, -width + 0.04], [wx1, top - 0.02, slope - 0.02]);
+        }
+    });
+};
+
 /** Something left on a car in its own frame: a ticket on the windscreen, a box on the roof, leaflets under a wiper. */
 const drawExtra = (mesh: MeshBatcher, extra: 'ticket' | 'roofBox' | 'leaflets'): void => {
     if (extra === 'roofBox') {
@@ -505,6 +582,8 @@ export const addCar = (
         end?: number;
         /** A small thing left on a parked car: a ticket under the wiper, or a box strapped to the roof. */
         extra?: 'ticket' | 'roofBox' | 'leaflets';
+        /** Doors left standing open, on a parked car that is whole. */
+        open?: OpenDoors;
     } = {},
 ): void =>
     context.withFrame(placement, () => {
@@ -526,6 +605,13 @@ export const addCar = (
         }
         drawCar(context.mesh, spec);
         if (options.extra && spec.state === 'parked' && form === 'whole') drawExtra(context.mesh, options.extra);
+        const { open } = options;
+        if (open && spec.state === 'parked' && form === 'whole' && spec.model !== 'twin')
+            for (const door of open.doors) {
+                const windowDown = context.random.chance(0.4);
+                drawOpenDoor(context.mesh, bodies[spec.model], paint, door, open.side, open.angle, windowDown);
+                context.addSegmentCollider(...openDoorTip(spec.model, door, open.side, open.angle), 0.06);
+            }
         const reach = 2.3 + stretchShift(stretch);
         context.addBoxCollider({ x0: -0.95, z0: -reach, x1: 0.95, z1: reach });
     });
@@ -547,13 +633,69 @@ export const addParkedCar = (
     const pose = { ...placement.pose, yaw: (placement.pose?.yaw ?? 0) + random.range(-0.05, 0.05), roll: flat };
     const askewPlacement: PropPlacement = { ...placement, pose };
     const extra = random.weighted({ none: 8, ticket: 1, roofBox: 0.6, leaflets: 0.6 });
+    const model: CarModel = random.chance(0.3) ? 'estate' : 'saloon';
+    const state: CarState = form !== 'melted' && random.chance(coverOdds) ? 'covered' : 'parked';
+    const open =
+        form === 'whole' && state === 'parked' && random.chance(0.12)
+            ? openDoorsOf(context, askewPlacement, model, random)
+            : undefined;
     addCar(context, askewPlacement, random.pick(carPaints), {
         extra: extra === 'none' ? undefined : extra,
-        model: random.chance(0.3) ? 'estate' : 'saloon',
-        state: form !== 'melted' && random.chance(coverOdds) ? 'covered' : 'parked',
+        model,
+        state,
         form,
         end: random.chance(0.5) ? 1 : -1,
+        open,
     });
+};
+
+/** How far out from its middle line a car's claimed footprint, nudged, can reach. */
+const outsideFootprint = 1.25;
+
+/**
+ * Doors to leave open on a car at `placement`, as if someone had got out and not come back: the front
+ * door, now and then the one behind it too, on a side with room to swing them, as wide as that room
+ * allows. Claims the floor they sweep; none when neither side has room.
+ */
+const openDoorsOf = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    model: CarModel,
+    random: SeededRandom,
+): OpenDoors | undefined => {
+    const doors: CarDoor[] = random.chance(0.25) ? ['front', 'rear'] : ['front'];
+    const heading = (placement.turns * Math.PI) / 2 + (placement.pose?.yaw ?? 0);
+    const [cos, sin] = [Math.cos(heading), Math.sin(heading)];
+    const toChunk = ([x, z]: Vec2): Vec2 => [
+        placement.position[0] + x * cos + z * sin,
+        placement.position[1] - x * sin + z * cos,
+    ];
+    const first: 1 | -1 = random.chance(0.5) ? 1 : -1;
+    for (const side of [first, -first as 1 | -1])
+        for (const angle of [random.range(0.9, 1.15), random.range(0.55, 0.75), 0.4]) {
+            // Only the floor past the car's own footprint, which its caller claimed along with any nudge.
+            const corners = doors.flatMap((door) => {
+                const [[, hinge], [tipX, tipZ]] = openDoorTip(model, door, side, angle);
+                return [
+                    [side * outsideFootprint, hinge],
+                    [side * outsideFootprint, tipZ],
+                    [tipX, hinge],
+                    [tipX, tipZ],
+                ] as Vec2[];
+            });
+            if (corners.every(([x]) => Math.abs(x) <= outsideFootprint)) continue;
+            const points = corners.map(toChunk);
+            const xs = points.map(([x]) => x);
+            const zs = points.map(([, z]) => z);
+            const swept = {
+                x0: Math.min(...xs) - 0.1,
+                z0: Math.min(...zs) - 0.1,
+                x1: Math.max(...xs) + 0.1,
+                z1: Math.max(...zs) + 0.1,
+            };
+            if (context.isClear(swept) && context.placement.claim(swept)) return { side, doors, angle };
+        }
+    return undefined;
 };
 
 /**

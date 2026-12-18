@@ -4,6 +4,7 @@ import { zones } from '../../design/zones';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { leafPose, leafSegment, swingToward } from '../../shared/doorMath';
 import { distanceToSegment } from '../../shared/geometry';
+import { hashUnit } from '../../shared/random';
 import { rectContains } from '../../shared/rect';
 import type { Door, DoorLeaf, DoorMotion, DoorStyle } from '../../types/doors';
 import type { Vec2, Vec3 } from '../../types/geometry';
@@ -333,6 +334,9 @@ const addEdgeDoor = (context: ChunkContext, side: Side, heights: EdgeHeights): v
     for (const motion of motionOrder[plan.motion]) {
         const door = hangers[motion](context, doorway);
         if (door) {
+            // Now and then a hotel door asks not to be disturbed, whoever might be behind it.
+            if (own === 'hotel' && door.style === 'panel' && hashUnit(context.info.worldSeed, key, 'sign') < 0.14)
+                door.sign = 'doNotDisturb';
             context.addDoor(door);
             return;
         }
@@ -654,6 +658,32 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
 };
 
 /**
+ * A "do not disturb" card hung by its slot on the knob of `leaf`, on its `face`: white card, a red band
+ * and two dark lines of type, its foot resting against the door and turned a little on the knob.
+ */
+const doNotDisturb = (mesh: MeshBatcher, leaf: LeafFrame, face: Face, key: string): void => {
+    const turn = (hashUnit(key, 'sign') - 0.5) * 0.3;
+    const placement = {
+        position: [leaf.width - 0.075, face.z + face.out * 0.035] as Vec2,
+        turns: face.out > 0 ? (0 as const) : (2 as const),
+        pose: { pitch: 0.12, roll: turn },
+    };
+    mesh.withFrame(
+        placement,
+        () => {
+            mesh.box('plasticWhite', [-0.045, -0.23, -0.0015], [0.045, 0, 0.0015]);
+            mesh.box('metalDark', [-0.012, -0.045, 0.0015], [0.012, -0.02, 0.002]);
+            for (const z of [0.0015, -0.002]) {
+                mesh.box('plasticRed', [-0.045, -0.11, z], [0.045, -0.075, z + 0.0005]);
+                mesh.box('metalDark', [-0.032, -0.142, z], [0.032, -0.132, z + 0.0005]);
+                mesh.box('metalDark', [-0.026, -0.165, z], [0.026, -0.155, z + 0.0005]);
+            }
+        },
+        1.03,
+    );
+};
+
+/**
  * Draws one leaf of `door` in its own frame, its hinge (or pocket edge) at the origin and +x along the
  * leaf, ready to turn about +y or slide along x. Its body lies away from the room that owns it.
  */
@@ -668,4 +698,7 @@ export const drawLeaf = (mesh: MeshBatcher, door: Door, leaf: DoorLeaf): void =>
     };
     leafStyles[door.style](mesh, frame);
     if (door.motion === 'slide') edgePull(mesh, frame, 'metalDark');
+    // On the face away from the room the leaf swings into: the corridor side of a guest room's door.
+    if (door.sign === 'doNotDisturb' && door.motion === 'swing' && leaf === door.leaves[0])
+        doNotDisturb(mesh, frame, leaf.swing > 0 ? { z: frame.z1, out: 1 } : { z: frame.z0, out: -1 }, door.key);
 };

@@ -38,4 +38,6 @@ export type Door = {
     normal: Vec2;
     halfWidth: number;
     initial: number;
+    /** A card hung on the handle of its first leaf, on the side away from the room it opens into. */
+    sign?: 'doNotDisturb';
 };
