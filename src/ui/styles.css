@@ -465,9 +465,17 @@ body {
     font: 11px / 1.7 var(--mono);
     letter-spacing: 0.2em;
     text-transform: uppercase;
-    color: rgba(232, 225, 211, 0.75);
+    color: rgba(232, 225, 211, 0.62);
     text-shadow: var(--halo);
     pointer-events: none;
+}
+
+.hud .place {
+    margin-bottom: 4px;
+    font: italic 18px / 1.3 var(--serif);
+    letter-spacing: 0.02em;
+    text-transform: none;
+    color: rgba(232, 225, 211, 0.9);
 }
 
 /* The map: a faded plan, grained and scanlined like the title screen, dissolving into the dark. */

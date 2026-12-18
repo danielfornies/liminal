@@ -11,7 +11,10 @@ export type HudState = {
     architect: boolean;
 };
 
-/** Silent while playing; in architect mode, the zone, where you stand and what the generator put there. */
+/**
+ * Silent while playing; in architect mode, the zone in the dreamer's voice, and beneath it in type where you
+ * stand and what the generator put there.
+ */
 export class Hud {
     private readonly root = element('div', { className: 'hud' });
     private lastText = '';
@@ -32,6 +35,10 @@ export class Hud {
         if (text === this.lastText) return;
 
         this.lastText = text;
-        this.root.textContent = text;
+        const [place, ...details] = lines;
+        this.root.replaceChildren(
+            ...(place ? [element('div', { className: 'place', text: place })] : []),
+            ...details.map((line) => element('div', { text: line })),
+        );
     }
 }
