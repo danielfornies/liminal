@@ -65,6 +65,11 @@ export const zoneMoods: Record<ZoneId, MusicMood> = {
  * dashed). Hints for recordings with nothing still enough to keep are unused until the import keeps some.
  */
 export const trackHints: Record<string, { zones?: readonly ZoneId[]; dream?: boolean }> = {
+    alienscape: { zones: ['megastructure', 'brutalist', 'parking'], dream: true },
+    'equilibrium-1-1': { zones: ['spa', 'hotel', 'field'] },
+    'first-drone': { zones: ['megastructure', 'brutalist', 'service', 'nightPools'] },
+    reflect: { zones: ['poolrooms', 'spa', 'palace', 'nightPools'], dream: true },
+    solar1: { zones: ['desert', 'field', 'palace'] },
     'artemis-i': { zones: ['nightPools', 'street', 'field', 'forest'] },
     'artemis-ii': { zones: ['nightPools', 'street', 'field'] },
     'artemis-iii': { zones: ['nightPools', 'street', 'field'] },

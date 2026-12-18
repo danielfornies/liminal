@@ -4,7 +4,8 @@
  *   node scripts/music/import.ts [folder=~/Documents] [--no-encode] [--all]
  *
  * Every track is measured second by second and split into passages where its character shifts. Only
- * the stillest passages are kept (`stillest`; `--all` keeps every one): each unbroken run of them is
+ * the stillest passages are kept (`stillest`; `--all` keeps every one), at most `longestPerRecording` of
+ * each recording: each unbroken run of them is
  * cut out of its recording as a clip, given moods relative to the rest of the library, written to
  * `src/design/musicLibrary.ts` and encoded to AAC in `public/music/` with macOS's `afconvert`.
  * Encodings the library no longer plays are removed. Measurements are cached, so re-running after
@@ -27,7 +28,13 @@ const noveltyWindow = 20;
 const shortestPassage = 40;
 /** A track's lead-in and tail count as silence below its loud moments by this many dB. */
 const silenceBelowPeak = 28;
+/** AAC at this rate, with the encoder's best quality, sounds about as good as MP3 at 192 kbps. */
 const encodeBitRate = 128_000;
+/**
+ * The most seconds kept from any one recording: its stillest passages up to this, the last cut down to its
+ * stillest stretch. A piece plays a minute or two, so more of one recording adds size more than variety.
+ */
+const longestPerRecording = 8 * 60;
 
 type Measured = {
     id: string;
@@ -130,22 +137,26 @@ const passagesOf = (track: Measured, standardise: (v: number[]) => number[], thr
     const passages: Passage[] = [];
     for (let i = 0; i + 1 < seams.length; i++) {
         const [start, end] = [seams[i], seams[i + 1]];
-        if (end - start < shortestPassage * 0.75) continue;
-        const seconds = track.seconds.slice(start, end);
-        passages.push({
-            start,
-            end,
-            loudness: powerMean(seconds.map((s) => s.loudness)),
-            raw: [
-                Math.log2(mean(seconds.map((s) => s.centroid)) + 1),
-                mean(seconds.map((s) => s.low)),
-                mean(seconds.map((s) => s.pulse)) + mean(seconds.map((s) => s.flux)),
-                powerMean(seconds.map((s) => s.loudness)),
-                mean(seconds.map((s) => Math.log10(s.flatness + 1e-6))),
-            ],
-        });
+        if (end - start >= shortestPassage * 0.75) passages.push(passageOf(track, start, end));
     }
     return passages;
+};
+
+/** A stretch of a track measured as one passage. */
+const passageOf = (track: Measured, start: number, end: number): Passage => {
+    const seconds = track.seconds.slice(start, end);
+    return {
+        start,
+        end,
+        loudness: powerMean(seconds.map((s) => s.loudness)),
+        raw: [
+            Math.log2(mean(seconds.map((s) => s.centroid)) + 1),
+            mean(seconds.map((s) => s.low)),
+            mean(seconds.map((s) => s.pulse)) + mean(seconds.map((s) => s.flux)),
+            powerMean(seconds.map((s) => s.loudness)),
+            mean(seconds.map((s) => Math.log10(s.flatness + 1e-6))),
+        ],
+    };
 };
 
 /** Pearson correlation of `a` against `b` from `offset`, over `a`'s length. */
@@ -220,12 +231,48 @@ type Clip = { id: string; track: Measured; start: number; end: number; passages:
 
 const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
-/** Keeps the stillest passages and joins each run of neighbouring ones into a clip. */
+/**
+ * `length` seconds of a passage, measured as a passage of its own: the end that meets a kept neighbour, so
+ * the clip runs on unbroken, or else its stillest stretch by pulse and change.
+ */
+const trimmed = (track: Measured, passage: Passage, length: number, kept: Passage[]): Passage => {
+    if (kept.some((other) => other.end === passage.start))
+        return passageOf(track, passage.start, passage.start + length);
+    if (kept.some((other) => other.start === passage.end)) return passageOf(track, passage.end - length, passage.end);
+    const motionAt = (t: number) => track.seconds[t].pulse + track.seconds[t].flux;
+    let [best, bestStart, sum] = [Number.POSITIVE_INFINITY, passage.start, 0];
+    for (let t = passage.start; t < passage.end; t++) {
+        sum += motionAt(t);
+        if (t - passage.start + 1 > length) sum -= motionAt(t - length);
+        if (t - passage.start + 1 >= length && sum < best) [best, bestStart] = [sum, t - length + 1];
+    }
+    return passageOf(track, bestStart, bestStart + length);
+};
+
+/** A recording's kept passages, stillest first, up to `longestPerRecording` seconds, back in order. */
+const capped = (track: Measured, passages: Passage[]): Passage[] => {
+    let left = longestPerRecording;
+    const kept: Passage[] = [];
+    for (const passage of [...passages].sort((a, b) => a.raw[2] - b.raw[2])) {
+        const length = passage.end - passage.start;
+        if (length <= left) kept.push(passage);
+        else if (left >= shortestPassage * 0.75) kept.push(trimmed(track, passage, left, kept));
+        else continue;
+        left -= Math.min(length, left);
+    }
+    return kept.sort((a, b) => a.start - b.start);
+};
+
+/** Keeps the stillest passages, at most `longestPerRecording` of each recording, and joins each run of neighbouring ones into a clip. */
 const clipsOf = (entries: { track: Measured; passages: Passage[] }[], share: number): Clip[] => {
     const motion = ranks(entries.flatMap(({ passages }) => passages.map((p) => p.raw[2])));
     let index = 0;
     const clips: Clip[] = [];
-    for (const { track, passages } of entries) {
+    for (const { track, passages: all } of entries) {
+        const passages = capped(
+            track,
+            all.filter(() => motion[index++] <= share),
+        );
         let run: Passage[] = [];
         const close = () => {
             if (run.length === 0) return;
@@ -234,27 +281,35 @@ const clipsOf = (entries: { track: Measured; passages: Passage[] }[], share: num
             run = [];
         };
         for (const passage of passages) {
-            const kept = motion[index++] <= share;
-            if (kept && run.length > 0 && run[run.length - 1].end !== passage.start) close();
-            if (kept) run.push(passage);
-            else close();
+            if (run.length > 0 && run[run.length - 1].end !== passage.start) close();
+            run.push(passage);
         }
         close();
     }
     return clips;
 };
 
-/** Cuts a clip from its recording and encodes it, unless an encoding newer than the recording exists. */
+/** The bit rate an encoding was made at, as `afinfo` reports it. */
+const bitRateOf = (path: string): number =>
+    Number(/bit rate: (\d+)/.exec(execFileSync('afinfo', [path], { encoding: 'utf8' }))?.[1] ?? 0);
+
+/** Whether an encoding is newer than its recording and was made at the current bit rate. */
+const upToDate = (target: string, source: string): boolean =>
+    existsSync(target) &&
+    statSync(target).mtimeMs >= statSync(source).mtimeMs &&
+    Math.abs(bitRateOf(target) - encodeBitRate) < encodeBitRate * 0.1;
+
+/** Cuts a clip from its recording and encodes it, unless an up-to-date encoding exists. */
 const encode = (clip: Clip): void => {
     const target = join(audioFolder, `${clip.id}.m4a`);
-    if (existsSync(target) && statSync(target).mtimeMs >= statSync(clip.track.source).mtimeMs) return;
+    if (upToDate(target, clip.track.source)) return;
     process.stdout.write(`  encoding ${clip.track.title} ${clock(clip.start)}–${clock(clip.end)}…\n`);
     mkdirSync(audioFolder, { recursive: true });
     mkdirSync(cacheFolder, { recursive: true });
     const slice = join(cacheFolder, `${clip.id}.aif`);
     writeAiffSlice(clip.track.source, clip.start, clip.end, slice);
     try {
-        execFileSync('afconvert', ['-f', 'm4af', '-d', 'aac', '-b', String(encodeBitRate), slice, target]);
+        execFileSync('afconvert', ['-f', 'm4af', '-d', 'aac', '-b', String(encodeBitRate), '-q', '127', slice, target]);
     } finally {
         rmSync(slice, { force: true });
     }
