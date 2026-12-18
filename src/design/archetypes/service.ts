@@ -118,6 +118,7 @@ const showers: Archetype = {
 const serviceCorridor: Archetype = {
     zone: 'service',
     label: 'Service corridor',
+    takesStairs: false,
     weight: 2,
     build: (context) => {
         const { rooms } = cellularPlan(context, {

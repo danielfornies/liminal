@@ -66,7 +66,7 @@ export type FloorPlan = {
 export type PlanOptions = {
     /** Come in through the chunk's openings. True unless the plan is on another floor, as a basement is. */
     entrances?: boolean;
-    /** Areas that must stay corridor and join the rest, such as the foot of a stair. */
+    /** Areas that must stay corridor and join the rest, such as the foot of a stair, besides the stairwells. */
     anchors?: Rect[];
 };
 
@@ -243,7 +243,9 @@ export const layFloorPlan = (context: ChunkContext, style: PlanStyle, options: P
     if (layout === 'spine') carveSpine(carver, entrances);
     else if (layout === 'warren') carveWarren(carver);
     else core = layRing(carver, style);
-    for (const anchor of options.anchors ?? []) connectArea(carver, toCells(anchor));
+    // On the chunk's own floor, the stairs to its raised openings stand in corridor, never cut off by a room.
+    const stairwells = options.entrances === false ? [] : context.stairwells;
+    for (const anchor of [...(options.anchors ?? []), ...stairwells]) connectArea(carver, toCells(anchor));
     for (const entrance of entrances) connectEntrance(carver, entrance);
     joinCorridors(carver);
 

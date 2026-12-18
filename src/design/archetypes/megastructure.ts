@@ -1,16 +1,28 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { wallFacePoint } from '../../construction/edgeFrame';
+import { addDescendingShaft } from '../../construction/elements/descent';
 import { addBareBulb, type FixtureState } from '../../construction/elements/lighting';
-import { addEdgeGuard, addPathGuard, addShaft, addSlab } from '../../construction/elements/organic';
-import { addFlight, addWellStair } from '../../construction/elements/stairs';
+import { addEdgeGuard, addPathGuard, addSlab } from '../../construction/elements/organic';
+import { addFlight, addWellStair, wellStairEntry } from '../../construction/elements/stairs';
 import { addColumn } from '../../construction/elements/structure';
 import { addCeilingBeams } from '../../construction/elements/vaults';
 import { addSlabPile } from '../../construction/props/outdoorProps';
 import { rectAround } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
+import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
-import { type AxisFrame, axisFrame, fixtureState, preferredAxis, randomTurns, solidSides } from './recipes';
+import { buildStairHall, climbToTheRest, raisedCeiling, raisedOpeningWithin } from './levels';
+import {
+    type AxisFrame,
+    alongHeading,
+    axisFrame,
+    axisFrameTowards,
+    fixtureState,
+    preferredAxis,
+    randomTurns,
+    solidSides,
+} from './recipes';
 
 const guard = { style: 'parapet', material: 'megaConcrete', height: 1 } as const;
 const railing = { style: 'railing', material: 'metalDark', height: 1.05 } as const;
@@ -135,16 +147,23 @@ const shaftBulbs = (context: ChunkContext, pit: Rect, depth: number): void => {
 const voidCrossing: Archetype = {
     zone: 'megastructure',
     label: 'Void crossing',
-    weight: 2.5,
+    takesStairs: false,
+    weight: 0,
+    descender: { weight: 2.5, drops: [9, 22.5] },
     build: (context) => {
         const { size, random } = context;
         context.raiseCeiling(random.pick([24, 28]));
         const inset = 2.6;
         const pit: Rect = { x0: inset, z0: inset, x1: size - inset, z1: size - inset };
-        const depth = random.pick([18, 22]);
         const stairWidth = 1.5;
-        addShaft(context, pit, { depth, wall: 'megaPanel', floor: 'megaFloor' });
-        addWellStair(context, pit, { width: stairWidth, from: 0, to: -depth, material: 'megaConcrete', guard });
+        const stair = { width: stairWidth, material: 'megaConcrete', guard } as const;
+        const { depth, firstWall } = addDescendingShaft(context, pit, {
+            fallback: random.pick([18, 22]),
+            wall: 'megaPanel',
+            floor: 'megaFloor',
+            stair,
+        });
+        addWellStair(context, pit, { ...stair, from: 0, to: -depth, firstWall });
         const span = pit.x1 - pit.x0;
         const half = 0.8;
         const bridgeGaps = [0, 1, 2, 3].map(
@@ -153,7 +172,7 @@ const voidCrossing: Archetype = {
         addPathGuard(context, cornersOf(pit), 0, {
             closed: true,
             ...guard,
-            gaps: [...bridgeGaps, [span * 4 - stairWidth, span * 4]],
+            gaps: [...bridgeGaps, wellStairEntry(pit, firstWall, stairWidth)],
         });
         crossBridges(context, pit, half);
         const middle = size / 2;
@@ -179,69 +198,76 @@ const voidCrossing: Archetype = {
  * A landing `height` up, from `along[0]` (where a flight `width` wide arrives in the middle of its edge)
  * to `along[1]`, `half` either side of `middle` across, guarded all round but where the flight meets it.
  */
+/** The edge of a rect's outline (as {@link cornersOf} gives it) facing each side. */
+const edgeFacing: Record<Side, number> = { n: 0, e: 1, s: 2, w: 3 };
+
 const addLanding = (
     context: ChunkContext,
     frame: AxisFrame,
     {
         along,
+        across,
         middle,
-        half,
         width,
         height,
-    }: { along: Vec2; middle: number; half: number; width: number; height: number },
+    }: { along: Vec2; across: Vec2; middle: number; width: number; height: number },
 ): void => {
-    const landing = frame.rect(along, [middle - half, middle + half]);
+    const landing = frame.rect(along, across);
     addSlab(context, cornersOf(landing), height, {
         thickness: 0.8,
         material: 'megaFloor',
         sideMaterial: 'megaConcrete',
         guard,
-        openEdges: [frame.axis === 'x' ? 3 : 0],
+        // Open where the flight arrives, and at the far wall, where the doorway it climbs to opens.
+        openEdges: [edgeFacing[frame.startSide], edgeFacing[frame.endSide]],
     });
     for (const [from, to] of [
-        [middle - half, middle - width / 2],
-        [middle + width / 2, middle + half],
+        [across[0], middle - width / 2],
+        [middle + width / 2, across[1]],
     ])
         addEdgeGuard(context, frame.point(along[0], from), frame.point(along[0], to), height, guard);
-    for (const across of [middle - half + 0.4, middle + half - 0.4]) {
-        const pier = frame.point(along[1] - 2.2, across);
+    for (const offset of [across[0] + 0.4, across[1] - 0.4]) {
+        const pier = frame.point(along[1] - 2.2, offset);
         if (context.placement.claim(rectAround(pier, 0.7), { ignoreDoorways: true }))
             addColumn(context, pier, { style: 'square', radius: 0.5, material: 'megaConcrete' });
     }
 };
 
 /**
- * A slab of concrete standing on a landing `height` up, `along` the frame, with a doorway cut into it:
- * dark, and nothing behind it. A bulb hangs in front of it.
- */
-const doorToNowhere = (context: ChunkContext, frame: AxisFrame, along: number, middle: number, height: number) => {
-    const wall = frame.rect([along - 0.25, along + 0.25], [middle - 2.2, middle + 2.2]);
-    const door = frame.rect([along - 0.27, along - 0.24], [middle - 0.65, middle + 0.65]);
-    context.mesh.box('megaConcrete', [wall.x0, height, wall.z0], [wall.x1, height + 5.5, wall.z1]);
-    context.mesh.box('darkPaint', [door.x0, height, door.z0], [door.x1, height + 2.4, door.z1]);
-    context.addBoxCollider(wall, { bottom: height, top: height + 5.5 });
-    const [x, z] = frame.point(along - 1.4, middle);
-    coldBulb(context, [x, height + 3.2, z], height + 5.5);
-};
-
-/**
  * A stair built for something larger than people: a broad flight climbing between parapets to a landing
- * high over the floor, and at the head of it a doorway in a slab of concrete that opens onto nothing.
+ * high over the floor, and at the head of it, in the wall, the doorway to the next level of the structure.
+ * It stands only below a level a storey up, which it climbs to; any other it reaches by stairs on the walls.
  */
 const stairCanyon: Archetype = {
     zone: 'megastructure',
     label: 'Stair canyon',
-    weight: 2,
+    weight: 0,
+    connector: 2,
     build: (context) => {
         const { size, random } = context;
-        context.raiseCeiling(random.pick([18, 22]));
-        const frame = axisFrame(preferredAxis(context));
-        const middle = size / 2 + random.range(-1, 1);
-        const [width, height] = [random.range(3.2, 4.4), random.pick([4.68, 5.4])];
+        const target = raisedOpeningWithin(context, [3.6, 5.4]);
+        if (!target) {
+            buildStairHall(context);
+            return;
+        }
+        context.raiseCeiling(Math.max(random.pick([18, 22]), raisedCeiling(context, 4)));
+        const frame = axisFrameTowards(target.side);
+        const [width, height] = [random.range(3.2, 4.4), target.level];
+        const middle = Math.min(
+            size - width / 2 - 1.6,
+            Math.max(width / 2 + 1.6, (target.span[0] + target.span[1]) / 2),
+        );
+        const across: Vec2 = [
+            Math.max(0.4, Math.min(middle - width / 2 - 1.2, target.span[0] - 0.3)),
+            Math.min(size - 0.4, Math.max(middle + width / 2 + 1.2, target.span[1] + 0.3)),
+        ];
         const start = 2.4;
+        // Its own flight and landing come first; stairs to any other raised opening go round them.
+        context.placement.reserve(frame.rect([start - 1.2, size], across));
+        climbToTheRest(context, [target]);
         const flight = addFlight(context, {
             start: frame.point(start, middle),
-            heading: frame.axis === 'x' ? 0 : Math.PI / 2,
+            heading: alongHeading(frame),
             width,
             from: 0,
             to: height,
@@ -251,9 +277,15 @@ const stairCanyon: Archetype = {
             right: guard,
         });
         const arrival = start + flight.length;
-        const landingEnd = Math.min(size - 1.4, arrival + 3.6);
-        addLanding(context, frame, { along: [arrival, landingEnd], middle, half: width / 2 + 1.2, width, height });
-        doorToNowhere(context, frame, landingEnd - 0.35, middle, height);
+        addLanding(context, frame, {
+            along: [arrival, size - worldConfig.wallHalfThickness],
+            across,
+            middle,
+            width,
+            height,
+        });
+        const [lx, lz] = frame.point(size - 2.4, middle);
+        coldBulb(context, [lx, height + 3.2, lz], context.ceilingHeight);
         const flightFoot = frame.point(start - 1, middle + width / 2 + 1.6);
         coldBulb(context, [flightFoot[0], 3.4, flightFoot[1]], context.ceilingHeight);
         hangingCables(context, { x0: 1, z0: 1, x1: size - 1, z1: size - 1 }, random.integer(4, 8), height + 3);

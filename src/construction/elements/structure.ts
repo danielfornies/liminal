@@ -74,9 +74,14 @@ const addSquareColumn = (context: ChunkContext, center: Vec2, radius: number, ma
     context.addBoxCollider(rectAround(center, radius + 0.06));
 };
 
-/** A full-height column with plinth and capital. Columns may stand in doorways, so they skip placement. */
+/**
+ * A full-height column with plinth and capital. Columns may stand in doorways, so they skip placement,
+ * but never in a stairwell.
+ */
 export const addColumn = (context: ChunkContext, center: Vec2, options: ColumnOptions): void => {
     const radius = options.radius ?? 0.38;
+    // A column falls short of a stair climbing past it: the room stands round its stairs.
+    if (!context.clearOfStairs(rectAround(center, radius + 0.35))) return;
     const material = options.material ?? 'columnTile';
     const top = context.ceilingHeight;
     if (options.style === 'round') addRoundColumn(context, center, radius, material);

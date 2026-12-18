@@ -1,4 +1,4 @@
-import { type ArchetypeId, archetypes, isConnector } from '../../design/archetypes';
+import { type ArchetypeId, archetypes, climbsIn } from '../../design/archetypes';
 import { addOddities, type OddityId, oddityIds } from '../../design/oddities';
 import { zones } from '../../design/zones';
 import { typedKeys } from '../../shared/objects';
@@ -6,7 +6,7 @@ import { hash, SeededRandom } from '../../shared/random';
 import type { ChunkInfo } from '../../types/chunk';
 import type { Vec2 } from '../../types/geometry';
 import { type Collider, type EdgeShape, type Seat, sides, type ZoneId, zoneIds } from '../../types/world';
-import { WorldLayout } from '../../world/WorldLayout';
+import { sunkDoor, WorldLayout } from '../../world/WorldLayout';
 import { blocksBodyAt, chooseFloorRegion, pushOut, regionContains, regionHeight } from '../../world/WorldPhysics';
 import { emptySave } from '../../world/worldSave';
 import { ChunkContext } from '../ChunkContext';
@@ -381,8 +381,9 @@ describe.each(typedKeys(archetypes))('archetype %s', (id) => {
 });
 
 /**
- * Rooms that climb, as the layout hands them out below a higher neighbour: in several zones, with one or
- * two of their openings raised a storey or more, the rest at the floor.
+ * Rooms that climb, as the layout hands them out below a higher neighbour: those built for it in several
+ * zones, the rest in their own, with one or two of their openings raised a storey or more, the rest at
+ * the floor.
  */
 const climbingSamples = (id: ArchetypeId): ChunkInfo[] => {
     const outdoor = zones[archetypes[id].zone].enclosure === 'outdoor';
@@ -416,8 +417,38 @@ const climbingSamples = (id: ArchetypeId): ChunkInfo[] => {
     );
 };
 
-describe.each(typedKeys(archetypes).filter(isConnector))('climbing %s', (id) => {
+describe.each(typedKeys(archetypes).filter((id) => climbsIn(id, archetypes[id].zone)))('climbing %s', (id) => {
     checkRooms(`climbing ${id}`, () => climbingSamples(id).map((info) => ({ info, context: build(info) })));
+});
+
+/**
+ * Rooms that descend, as the layout hands them out above a lower neighbour: one opening a door at the
+ * neighbour's floor, storeys down, at each drop they take; the rest at the floor.
+ */
+const descendingSamples = (id: ArchetypeId): ChunkInfo[] => {
+    const { descender } = archetypes[id];
+    if (!descender) return [];
+    const storey = 4.5;
+    const drops = Array.from({ length: 6 }, (_, index) => (index + 1) * storey).filter(
+        (drop) => drop > descender.drops[0] - 0.05 && drop < descender.drops[1] + 0.05,
+    );
+    return samples(id).map((info, index) => {
+        const random = new SeededRandom(hash(info.worldSeed, index, 'descend'));
+        const down = random.pick(sides);
+        const drop = drops[index % drops.length];
+        const edges = Object.fromEntries(
+            sides.map((side) => {
+                const edge = info.edges[side];
+                if (side === down) return [side, { ...edge, shape: sunkDoor(), rise: -drop, level: -drop }];
+                return [side, { ...edge, rise: 0, level: 0 }];
+            }),
+        ) as ChunkInfo['edges'];
+        return { ...info, edges };
+    });
+};
+
+describe.each(typedKeys(archetypes).filter((id) => archetypes[id].descender))('descending %s', (id) => {
+    checkRooms(`descending ${id}`, () => descendingSamples(id).map((info) => ({ info, context: build(info) })));
 });
 
 /** A few rooms of every zone, each built as that zone's most common archetype, with only `oddity` let in. */

@@ -162,6 +162,7 @@ const stockShop = (context: ChunkContext, room: Rect, back: Side): void => {
 const neonPassage: Archetype = {
     zone: 'arcade',
     label: 'Neon passage',
+    takesStairs: false,
     weight: 2,
     build: (context) => {
         const { random } = context;

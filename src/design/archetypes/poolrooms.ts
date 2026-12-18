@@ -39,6 +39,7 @@ const addPillar = (context: ChunkContext, [x, z]: Vec2, half: number, [bottom, t
 const wadingHall: Archetype = {
     zone: 'poolrooms',
     label: 'Wading hall',
+    takesStairs: false,
     weight: 3,
     build: (context) => {
         const { size, random, ceilingHeight } = context;
@@ -161,6 +162,7 @@ const addSlide = (
 const slideHall: Archetype = {
     zone: 'poolrooms',
     label: 'Waterslide',
+    takesStairs: false,
     weight: 1.6,
     build: (context) => {
         const { random } = context;
@@ -244,6 +246,7 @@ const vignettes: Vignette[] = [
 const tiledQuarters: Archetype = {
     zone: 'poolrooms',
     label: 'Tiled quarters',
+    takesStairs: false,
     weight: 2,
     build: (context) => {
         const { size, random, ceilingHeight } = context;

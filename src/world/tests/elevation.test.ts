@@ -1,5 +1,5 @@
 import { ChunkContext } from '../../construction/ChunkContext';
-import { type ArchetypeId, archetypes, isConnector } from '../../design/archetypes';
+import { type ArchetypeId, archetypes, climbsIn } from '../../design/archetypes';
 import { elevationConfig, isLand } from '../../design/elevation';
 import { worldConfig } from '../../design/worldConfig';
 import type { ChunkEdge } from '../../types/chunk';
@@ -18,14 +18,21 @@ const area: ChunkCoordinates[] = Array.from({ length: (radius * 2 + 1) ** 2 }, (
 
 const elevationOf = (layout: WorldLayout, coordinates: ChunkCoordinates) => layout.chunk(coordinates).elevation ?? 0;
 
-/** A built room's opening: any above its floor is one it climbs to, and none drops below its floor. */
+/**
+ * A built room's opening: any above its floor is one it climbs to, and any below it, beside another
+ * built room, the foot of a shaft it descends by, at a drop it takes.
+ */
 const checkOpening = (archetype: ArchetypeId, edge: ChunkEdge, where: string): void => {
     if (edge.shape.kind === 'wall') return;
     if (edge.level > 0.05) {
-        expect(isConnector(archetype), `${where}: ${archetype} cannot climb`).toBe(true);
+        expect(climbsIn(archetype, archetypes[archetype].zone), `${where}: ${archetype} cannot climb`).toBe(true);
         expect(edge.level, where).toBeLessThanOrEqual(elevationConfig.maximumRise + 0.5);
     }
-    if (!isLand(edge.neighbor.zone)) expect(edge.level, where).toBeGreaterThan(-0.05);
+    if (isLand(edge.neighbor.zone) || edge.level > -0.05) return;
+    const drops = archetypes[archetype].descender?.drops;
+    expect(drops, `${where}: ${archetype} cannot descend`).toBeDefined();
+    if (drops) expect(-edge.level, where).toBeGreaterThan(drops[0] - 0.05);
+    if (drops) expect(-edge.level, where).toBeLessThan(drops[1] + 0.05);
 };
 
 describe('levels', () => {
@@ -46,6 +53,17 @@ describe('levels', () => {
                 }
             }
         }
+    }, 30_000);
+
+    test('some rooms descend through a shaft to a room storeys below', () => {
+        const descending = seeds.flatMap((seed) => {
+            const layout = new WorldLayout(seed, emptySave());
+            return area.filter((chunk) => {
+                const side = layout.descentSide(chunk);
+                return side !== undefined && layout.edgesOf(chunk)[side].shape.kind === 'door';
+            });
+        });
+        expect(descending.length).toBeGreaterThan(seeds.length);
     }, 30_000);
 
     test('rooms meet on one level, or the lower one climbs to the higher', () => {
@@ -79,7 +97,10 @@ describe('levels', () => {
             expect(levels.size, `seed ${seed}: ${[...levels].join(', ')}`).toBeGreaterThanOrEqual(4);
             const heights = [...levels];
             expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThanOrEqual(2 * elevationConfig.storey);
-            const climbing = built.filter((chunk) => isConnector(layout.chunk(chunk).archetype));
+            const climbing = built.filter((chunk) => {
+                const { archetype, zone } = layout.chunk(chunk);
+                return climbsIn(archetype, zone);
+            });
             expect(climbing.length).toBeGreaterThan(0);
         }
     });

@@ -99,6 +99,7 @@ const mirrorGallery: Archetype = {
 const grandStair: Archetype = {
     zone: 'palace',
     label: 'Grand staircase',
+    takesStairs: false,
     weight: 1,
     build: (context) => {
         const { size, ceilingHeight, random } = context;
@@ -181,6 +182,7 @@ const flankDoorway = (context: ChunkContext, frame: AxisFrame, along: number, of
 const enfilade: Archetype = {
     zone: 'palace',
     label: 'Enfilade',
+    takesStairs: false,
     weight: 2,
     build: (context) => {
         const { size, ceilingHeight, random } = context;

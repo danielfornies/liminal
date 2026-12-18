@@ -1,6 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { addDescendingShaft } from '../../construction/elements/descent';
 import { addBareBulb, addGlow, addTubeLight } from '../../construction/elements/lighting';
-import { addEdgeGuard, addPathGuard, addShaft, addSlab, arcPath, polar } from '../../construction/elements/organic';
+import { addEdgeGuard, addPathGuard, addSlab, arcPath, polar } from '../../construction/elements/organic';
 import { addHelixRamp } from '../../construction/elements/ramps';
 import { circlePoints } from '../../construction/elements/rotunda';
 import { addColumn } from '../../construction/elements/structure';
@@ -11,6 +12,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
+import type { Side } from '../../types/world';
 import type { Archetype } from './archetype';
 import { type AxisFrame, axisFrame, ceilingLightGrid, fixtureState, gridCenters, preferredAxis } from './recipes';
 
@@ -156,6 +158,7 @@ const exitSign = (context: ChunkContext, center: Vec3, alongX: boolean): void =>
 const liftLobby: Archetype = {
     zone: 'parking',
     label: 'Lift lobby',
+    takesStairs: false,
     weight: 1,
     build: (context) => {
         const { size, random } = context;
@@ -230,21 +233,54 @@ const addTubesAround = (context: ChunkContext, center: Vec2, clearance: number):
     }
 };
 
+/** The way each side lies from a chunk's middle, as an angle on the floor plane. */
+const sideAngle: Record<Side, number> = { e: 0, s: Math.PI / 2, w: Math.PI, n: -Math.PI / 2 };
+
+/**
+ * Where a helix ramp winding `direction` from a corner starts and how many turns it takes, to end a little
+ * before the doorway at the foot of its shaft facing `side`: one corner leaves it a little over a turn and
+ * a half, the turn above then passing over the doorway high enough to clear it.
+ */
+const helixToward = (side: Side, direction: number): { entry: number; turns: number } => {
+    const end = sideAngle[side] - direction * 0.45;
+    const turn = Math.PI * 2;
+    const options = [0, 1, 2, 3].map((corner) => {
+        const entry = corner * (Math.PI / 2) + Math.PI / 4;
+        const rest = ((((end - entry) * direction) % turn) + turn) % turn;
+        return { entry, turns: 1 + rest / turn };
+    });
+    return options.reduce((best, option) =>
+        Math.abs(option.turns - 1.55) < Math.abs(best.turns - 1.55) ? option : best,
+    );
+};
+
+/**
+ * A round shaft with a ramp winding down round a core to the room a storey below, its foot opening onto
+ * it through a passage; or, with nowhere below to reach, to a floor of its own.
+ */
 const helixRamp: Archetype = {
     zone: 'parking',
     label: 'Helix ramp',
-    weight: 1.5,
+    weight: 0,
+    descender: { weight: 1.5, drops: [4.5, 4.5] },
+    takesStairs: false,
     build: (context) => {
         const { size, random } = context;
         const center: Vec2 = [size / 2, size / 2];
         const [core, radius] = [2, 5.6];
-        const depth = random.pick([4.6, 5.2]);
-        const turns = 1.6;
         const direction = random.pick([1, -1]);
-        const entry = random.integer(0, 3) * (Math.PI / 2) + Math.PI / 4;
-        const landing = 0.55 * direction;
         const wall = 'garageConcrete';
-        addShaft(context, rectAround(center, radius), { depth, wall, floor: wall }, circlePoints(center, radius, 48));
+        const { depth, descent } = addDescendingShaft(context, rectAround(center, radius), {
+            fallback: random.pick([4.6, 5.2]),
+            wall,
+            floor: wall,
+            round: circlePoints(center, radius, 48),
+            height: 2.25,
+        });
+        const { entry, turns } = descent
+            ? helixToward(descent.side, direction)
+            : { entry: random.integer(0, 3) * (Math.PI / 2) + Math.PI / 4, turns: 1.6 };
+        const landing = 0.55 * direction;
         const ramp: Vec2 = [core + 0.05, radius - 0.05];
         addSlab(
             context,

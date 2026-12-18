@@ -1,8 +1,9 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBasement, type Basement } from '../../construction/elements/basement';
+import { addDescendingShaft } from '../../construction/elements/descent';
 import { addBareBulb, addTroffer, addTubeLight } from '../../construction/elements/lighting';
-import { addPathGuard, addShaft } from '../../construction/elements/organic';
-import { addWellStair } from '../../construction/elements/stairs';
+import { addPathGuard } from '../../construction/elements/organic';
+import { addWellStair, wellStairEntry } from '../../construction/elements/stairs';
 import { addColumn, addSkylight } from '../../construction/elements/structure';
 import {
     buildFloorPlan,
@@ -165,6 +166,7 @@ const spanningTree = (random: SeededRandom, count: number, edges: MazeEdge[]): S
 const backrooms: Archetype = {
     zone: 'office',
     label: 'Backrooms maze',
+    takesStairs: false,
     weight: 3,
     build: (context) => {
         const { random, size } = context;
@@ -201,6 +203,7 @@ const backrooms: Archetype = {
 const cellular: Archetype = {
     zone: 'office',
     label: 'Corridor and offices',
+    takesStairs: false,
     weight: 2,
     build: (context) => {
         const { rooms } = cellularPlan(context, {
@@ -258,6 +261,7 @@ const voidOffice: Archetype = {
 const conference: Archetype = {
     zone: 'office',
     label: 'Glass meeting room',
+    takesStairs: false,
     weight: 1,
     build: (context) => {
         const { size, random } = context;
@@ -296,31 +300,30 @@ const conference: Archetype = {
 const stairwellVoid: Archetype = {
     zone: 'office',
     label: 'Stairwell void',
-    weight: 1,
+    takesStairs: false,
+    weight: 0,
+    descender: { weight: 1, drops: [9, 13.5] },
     build: (context) => {
         const { size, random } = context;
         const half = random.pick([3, 3.4]);
         const well = rectAround([size / 2, size / 2], half);
-        const depth = random.pick([8.64, 11.52]);
         const width = 1.3;
-        addShaft(context, well, { depth, wall: 'wallpaper', floor: 'carpet' });
         const railing = { style: 'railing', material: 'metalPaint' } as const;
-        addWellStair(context, well, {
-            width,
-            from: 0,
-            to: -depth,
-            material: 'carpet',
-            sideMaterial: 'plaster',
-            guard: railing,
+        const stair = { width, material: 'carpet', sideMaterial: 'plaster', guard: railing } as const;
+        const { depth, firstWall } = addDescendingShaft(context, well, {
+            fallback: random.pick([8.64, 11.52]),
+            wall: 'wallpaper',
+            floor: 'carpet',
+            stair,
         });
-        const perimeter = half * 8;
+        addWellStair(context, well, { ...stair, from: 0, to: -depth, firstWall });
         const rim: Vec2[] = [
             [well.x0, well.z0],
             [well.x1, well.z0],
             [well.x1, well.z1],
             [well.x0, well.z1],
         ];
-        addPathGuard(context, rim, 0, { ...railing, closed: true, gaps: [[perimeter - width, perimeter]] });
+        addPathGuard(context, rim, 0, { ...railing, closed: true, gaps: [wellStairEntry(well, firstWall, width)] });
         const shaftHeight = random.range(8, 14);
         addSkylight(context, well, { shaftHeight, mullionSpacing: 99, sunbeam: false });
         const clear = expandRect(well, 0.8);

@@ -1,5 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { addGallery as addGalleryRound, gallerySides } from '../../construction/elements/galleries';
+import { openSpanOf } from '../../construction/edgeFrame';
+import { addGallery as addGalleryRound } from '../../construction/elements/galleries';
+import type { RaisedOpening } from '../../construction/elements/levels';
 import { addEdgeGuard, addSlab, orientedRect, polar } from '../../construction/elements/organic';
 import { addSpiralStair } from '../../construction/elements/stairs';
 import { addColumn } from '../../construction/elements/structure';
@@ -26,12 +28,21 @@ import {
 import { addPlant } from '../../construction/props/spaProps';
 import { paintingMaterials } from '../../materials/catalog/artMaterials';
 import { paintingAspect } from '../../materials/textures/paintingTexture';
-import { expandRect, rectAround, rectCenter } from '../../shared/rect';
+import { expandRect, rectAround, rectCenter, rectOf } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side } from '../../types/world';
 import { addArtwork, hangPaintings, linePlinths, paintingSubjects } from '../artworks';
 import { furnishAgainstWall, furnishFreely } from '../furnishings';
+import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
+import {
+    buildStairHall,
+    climbTo,
+    climbToTheRest,
+    planGalleryClimb,
+    raisedCeiling,
+    raisedOpeningWithin,
+} from './levels';
 import { addRoomWallPanel, backWallOf, dressCore, lightPlan } from './planRecipes';
 import {
     axisFrame,
@@ -71,6 +82,7 @@ const sideWallsOf = (back: Side): [Side, Side] => (back === 'n' || back === 's' 
 const hotelCorridor: Archetype = {
     zone: 'hotel',
     label: 'Guest corridor',
+    takesStairs: false,
     weight: 1.5,
     build: (context) => {
         const { random, size } = context;
@@ -146,7 +158,13 @@ const lobby: Archetype = {
     },
 };
 
-/** A gallery along one wall at `top`, guarded on its room side except where `entry` (a range across it) meets it. */
+/** How far along the edge at `side` a point lies. */
+const alongEdge = (side: Side, [x, z]: Vec2): number => (side === 'n' || side === 's' ? x : z);
+
+/**
+ * A gallery along one wall at `top`, against it from corner 1 to corner 2, guarded on its ends and on its
+ * room side except where `entry` (a range across it) meets it.
+ */
 const addGallery = (context: ChunkContext, corners: Vec2[], top: number, entry: [Vec2, Vec2]): void => {
     const guard = { style: 'glass', material: 'brass' } as const;
     addSlab(context, corners, top, {
@@ -155,7 +173,7 @@ const addGallery = (context: ChunkContext, corners: Vec2[], top: number, entry: 
         sideMaterial: 'woodPanel',
         underside: 'hotelCeiling',
         guard,
-        openEdges: [3],
+        openEdges: [1, 3],
     });
     addEdgeGuard(context, corners[3], entry[0], top, guard);
     addEdgeGuard(context, entry[1], corners[0], top, guard);
@@ -163,21 +181,36 @@ const addGallery = (context: ChunkContext, corners: Vec2[], top: number, entry: 
 
 /**
  * A lobby two storeys high, where a spiral stair winds round a brass post up to a bridge and a gallery
- * along one wall, armchairs waiting at the top for no one.
+ * along one wall, armchairs waiting at the top beside a doorway to the floor above. It stands only below
+ * a floor a storey up, which its gallery meets; any other it reaches by stairs on the walls.
  */
 const spiralGallery: Archetype = {
     zone: 'hotel',
     label: 'Spiral gallery',
-    weight: 1.5,
+    weight: 0,
+    connector: 1.5,
     build: (context) => {
-        const { size, random } = context;
-        context.raiseCeiling(8.2);
-        const walls = solidSides(context);
-        const turns = walls.length ? turnsToSide(random.pick(walls)) : random.integer(0, 3);
+        const { size } = context;
+        const target = raisedOpeningWithin(context, [3.6, 5.4]);
+        if (!target) {
+            buildStairHall(context);
+            return;
+        }
+        context.raiseCeiling(Math.max(8.2, raisedCeiling(context, 3.6)));
+        const turns = turnsToSide(target.side);
         const at = quarterTurns(size, turns);
         const turn = (turns * Math.PI) / 2;
         const center = at([6.2, 8]);
-        const [inner, outer, top] = [0.2, 1.9, 4.32];
+        const [inner, outer, top] = [0.2, 1.9, target.level];
+        const { doorway, reach } = galleryReach(target, at([15.8, 0]), size);
+        const back = size - worldConfig.wallHalfThickness;
+        // Its own stair, bridge and gallery come first; stairs to any other raised opening go round them.
+        for (const [a, b] of [
+            [at([12, reach[0]]), at([back, reach[1]])],
+            [at([6.2 - outer - 0.5, 8 - outer - 0.5]), at([12, 8 + outer + 0.5])],
+        ])
+            context.placement.reserve(rectOf(a[0], a[1], b[0], b[1]));
+        climbToTheRest(context, [target]);
         const sweep = Math.PI * 2.5;
         const end = addSpiralStair(context, {
             center,
@@ -201,26 +234,54 @@ const spiralGallery: Archetype = {
             guard: { style: 'glass', material: 'brass' },
             openEdges: [1, 3],
         });
-        addGallery(context, [at([12, 1.5]), at([15.8, 1.5]), at([15.8, 14.5]), at([12, 14.5])], top, [
+        addGallery(context, [at([12, reach[0]]), at([back, reach[0]]), at([back, reach[1]]), at([12, reach[1]])], top, [
             at([12, 7.85]),
             at([12, 6.05]),
         ]);
-        for (const along of [3.5, 11.5]) {
-            addArmchair(context, {
-                position: at([14.6, along]),
-                turns: turnsToward(polar([0, 0], turn + Math.PI, 1)),
-                elevation: top,
-            });
-        }
-        addChandelier(context, at([9.5, 11.5]), context.ceilingHeight - 3, 1.1);
-        addChandelier(context, at([9, 3.6]), context.ceilingHeight - 2.4, 0.7);
-        let groups = 0;
-        for (let attempt = 0; attempt < 16 && groups < 2; attempt++) {
-            if (seatingGroup(context, [random.range(2.5, size - 2.5), random.range(2.5, size - 2.5)])) groups++;
-        }
-        if (random.chance(0.5)) addArtwork(context, random, random.chance(0.3) ? 'large' : 'small');
-        if (random.chance(0.4)) furnishFreely(context, random, 'lobby', 1);
+        furnishSpiralGallery(context, { at, turn, top, doorway });
     },
+};
+
+/**
+ * How far a spiral gallery against the doorway's wall runs along it, in its own frame, where `corner`
+ * is the frame's point (15.8, 0): from 1.5 to 14.5 m and on over the whole doorway. Also where the
+ * doorway falls, in that frame.
+ */
+const galleryReach = (target: RaisedOpening, corner: Vec2, size: number): { doorway: number[]; reach: Vec2 } => {
+    const flipped = Math.abs(alongEdge(target.side, corner) - size) < 0.01;
+    const doorway = target.span.map((along) => (flipped ? size - along : along)).sort((a, b) => a - b);
+    const edge = worldConfig.wallHalfThickness;
+    const reach: Vec2 = [
+        Math.max(edge, Math.min(1.5, doorway[0] - 0.3)),
+        Math.min(size - edge, Math.max(14.5, doorway[1] + 0.3)),
+    ];
+    return { doorway, reach };
+};
+
+/**
+ * A spiral gallery's furniture: armchairs on the gallery `top` up, clear of the doorway, chandeliers, and
+ * seats about the floor, in the gallery's frame `at` turned `turn`.
+ */
+const furnishSpiralGallery = (
+    context: ChunkContext,
+    { at, turn, top, doorway }: { at: (point: Vec2) => Vec2; turn: number; top: number; doorway: number[] },
+): void => {
+    const { size, random } = context;
+    for (const along of [3.5, 11.5].filter((along) => along < doorway[0] - 1 || along > doorway[1] + 1)) {
+        addArmchair(context, {
+            position: at([14.6, along]),
+            turns: turnsToward(polar([0, 0], turn + Math.PI, 1)),
+            elevation: top,
+        });
+    }
+    addChandelier(context, at([9.5, 11.5]), context.ceilingHeight - 3, 1.1);
+    addChandelier(context, at([9, 3.6]), context.ceilingHeight - 2.4, 0.7);
+    let groups = 0;
+    for (let attempt = 0; attempt < 16 && groups < 2; attempt++) {
+        if (seatingGroup(context, [random.range(2.5, size - 2.5), random.range(2.5, size - 2.5)])) groups++;
+    }
+    if (random.chance(0.5)) addArtwork(context, random, random.chance(0.3) ? 'large' : 'small');
+    if (random.chance(0.4)) furnishFreely(context, random, 'lobby', 1);
 };
 
 /** Guest floors: corridors that turn and jog to meet the stairs, rooms in rows, nearly every door shut. */
@@ -308,6 +369,7 @@ const fillAlcoves = (context: ChunkContext, plan: FloorPlan): number => {
 const hotelWing: Archetype = {
     zone: 'hotel',
     label: 'Guest wing',
+    takesStairs: false,
     weight: 3,
     build: (context) => {
         const plan = layFloorPlan(context, guestPlan);
@@ -342,33 +404,75 @@ const furnishBallroom = (context: ChunkContext): void => {
     if (random.chance(0.35)) furnishFreely(context, random, 'lobby', 1);
 };
 
-/** Doors to rooms off the gallery, shut, along the walls it runs past. */
+/** Doors to rooms off the gallery, shut, along the walls it runs past, clear of a real doorway onto it. */
 const galleryDoors = (context: ChunkContext, side: Side, height: number): void => {
+    const span = openSpanOf(context.info.edges[side].shape);
     for (let along = 2.2; along < context.size - 2; along += context.random.range(3, 4.2)) {
+        if (span && along + 0.5 > span[0] - 0.4 && along - 0.5 < span[1] + 0.4) continue;
         addWallPanel(context, side, [along - 0.5, along + 0.5], [height, height + 2.15], 'woodPanel', 'doorFrame');
+    }
+};
+
+/** Lights flush under a ballroom's gallery, its underside `soffit` up, and chandeliers over its well. */
+const lightBallroom = (
+    context: ChunkContext,
+    gallery: { well: Rect; strips: { side: Side; rect: Rect }[] },
+    soffit: number,
+) => {
+    const under = soffit - context.ceilingHeight;
+    let lights = 0;
+    for (const { side, rect } of gallery.strips) {
+        const alongX = side === 'n' || side === 's';
+        const [a0, a1] = alongX ? [rect.x0, rect.x1] : [rect.z0, rect.z1];
+        const across = alongX ? (rect.z0 + rect.z1) / 2 : (rect.x0 + rect.x1) / 2;
+        for (let along = a0 + 2; along < a1 - 1.5 && lights < 12; along += 4) {
+            const point: Vec2 = alongX ? [along, across] : [across, along];
+            context.withFrame({ position: [0, 0], turns: 0, elevation: under }, () => addFlushLight(context, point, 5));
+            lights++;
+        }
+    }
+    const { well } = gallery;
+    const middle = rectCenter(well);
+    addChandelier(context, middle, context.ceilingHeight - 2.2, 1.2);
+    const alongX = well.x1 - well.x0 >= well.z1 - well.z0;
+    for (const sign of [-1, 1]) {
+        const offset = (alongX ? well.x1 - well.x0 : well.z1 - well.z0) / 4;
+        addChandelier(
+            context,
+            alongX ? [middle[0] + sign * offset, middle[1]] : [middle[0], middle[1] + sign * offset],
+            context.ceilingHeight - 1.8,
+            0.7,
+        );
     }
 };
 
 /**
  * A ballroom two storeys high, a gallery round three or four of its walls on piers, a stair doubling back
- * up to it, doors all along the gallery that open on nothing, and chandeliers over the empty floor.
+ * up to it, shut doors all along the gallery and one open onto the floor above, and chandeliers over the
+ * empty floor. It stands only below a floor a storey up, which its gallery meets.
  */
 const ballroomGallery: Archetype = {
     zone: 'hotel',
     label: 'Ballroom gallery',
-    weight: 1.5,
+    weight: 0,
+    connector: 1.5,
     build: (context) => {
         const { random } = context;
-        context.raiseCeiling(7.6);
-        const [height, thickness] = [3.9, 0.45];
-        const candidates = random.shuffle(gallerySides(context, height, thickness));
-        const chosen = candidates.slice(0, Math.max(Math.min(2, candidates.length), random.integer(2, 4)));
+        const target = raisedOpeningWithin(context, [3.6, 5.4]);
+        if (!target) {
+            buildStairHall(context);
+            return;
+        }
+        context.raiseCeiling(Math.max(7.6, raisedCeiling(context, 3.6)));
+        const [height, thickness, depth] = [target.level, 0.45, random.range(2.4, 3)];
+        const { onGallery, others } = planGalleryClimb(context, height, depth, thickness);
+        const chosen = [...onGallery, ...random.shuffle(others).slice(0, random.integer(1, 3))];
         const gallery =
-            chosen.length >= 2 &&
+            chosen.length > 0 &&
             addGalleryRound(context, {
                 sides: chosen,
                 height,
-                depth: random.range(2.4, 3),
+                depth,
                 thickness,
                 floor: 'hotelCarpet',
                 fascia: 'woodPanel',
@@ -378,37 +482,12 @@ const ballroomGallery: Archetype = {
                 piers: { material: 'marbleWhite', half: 0.22, spacing: 3.6 },
             });
         if (!gallery) {
+            climbTo(context, onGallery);
             lobby.build(context);
             return;
         }
         for (const side of chosen) galleryDoors(context, side, height);
-        const under = height - thickness - context.ceilingHeight;
-        let lights = 0;
-        for (const { side, rect } of gallery.strips) {
-            const alongX = side === 'n' || side === 's';
-            const [a0, a1] = alongX ? [rect.x0, rect.x1] : [rect.z0, rect.z1];
-            const across = alongX ? (rect.z0 + rect.z1) / 2 : (rect.x0 + rect.x1) / 2;
-            for (let along = a0 + 2; along < a1 - 1.5 && lights < 12; along += 4) {
-                const point: Vec2 = alongX ? [along, across] : [across, along];
-                context.withFrame({ position: [0, 0], turns: 0, elevation: under }, () =>
-                    addFlushLight(context, point, 5),
-                );
-                lights++;
-            }
-        }
-        const { well } = gallery;
-        const middle = rectCenter(well);
-        addChandelier(context, middle, context.ceilingHeight - 2.2, 1.2);
-        const alongX = well.x1 - well.x0 >= well.z1 - well.z0;
-        for (const sign of [-1, 1]) {
-            const offset = (alongX ? well.x1 - well.x0 : well.z1 - well.z0) / 4;
-            addChandelier(
-                context,
-                alongX ? [middle[0] + sign * offset, middle[1]] : [middle[0], middle[1] + sign * offset],
-                context.ceilingHeight - 1.8,
-                0.7,
-            );
-        }
+        lightBallroom(context, gallery, height - thickness);
         furnishBallroom(context);
     },
 };

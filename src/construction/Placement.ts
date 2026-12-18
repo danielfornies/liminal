@@ -44,8 +44,8 @@ export class Placement {
     constructor(edges: Record<Side, ChunkEdge>) {
         this.doorways = sides.flatMap((side) => {
             const span = openSpanOf(edges[side].shape);
-            // An opening above the floor is reached by a stair, not across the floor in front of it.
-            if (!span || edges[side].level > 0.05) return [];
+            // An opening above or below the floor is reached by a stair, not across the floor in front of it.
+            if (!span || Math.abs(edges[side].level) > 0.05) return [];
 
             const isOpen = edges[side].shape.kind === 'open';
             const padded: [number, number] = isOpen ? span : [span[0] - 0.4, span[1] + 0.4];

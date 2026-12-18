@@ -2,9 +2,10 @@ import {
     type ArchetypeId,
     archetypes,
     archetypeWeights,
+    climbsIn,
     connectorWeights,
+    descenderWeights,
     isArchetypeId,
-    isConnector,
 } from '../design/archetypes';
 import type { Archetype } from '../design/archetypes/archetype';
 import { elevationConfig, isLand, landHeight, proceduralElevation } from '../design/elevation';
@@ -58,6 +59,13 @@ const edgeSegment = (a: ChunkCoordinates, b: ChunkCoordinates): [Vec2, Vec2] => 
     ];
 };
 
+/** The doorway at the foot of a shaft: a door in the middle of the edge, where every shaft meets it. */
+export const sunkDoor = (): EdgeShape => {
+    const width = (openingConfig.door.widthRange[0] + openingConfig.door.widthRange[1]) / 2;
+    const start = toCentimetres((worldConfig.chunkSize - width) / 2);
+    return { kind: 'door', start, end: toCentimetres(start + width) };
+};
+
 const cycle = <T>(items: readonly T[], current: T, step: number): T =>
     items[(items.indexOf(current) + step + items.length) % items.length];
 
@@ -65,9 +73,10 @@ const cycle = <T>(items: readonly T[], current: T, step: number): T =>
  * How an edge can be walked across: `level` is the world height of the floor in its opening. Between
  * two built floors it is the higher; the lower room climbs to it, and `raised` says it must. Between open
  * ground and a floor, the floor's level, the ground settling to it; between two stretches of open
- * ground, just below the lowest ground along the edge.
+ * ground, just below the lowest ground along the edge. Where the higher room descends to the lower
+ * through a shaft instead, it is the lower, and `sunk`: it opens at the foot of the shaft.
  */
-export type Crossing = { level: number; raised: boolean };
+export type Crossing = { level: number; raised: boolean; sunk?: boolean };
 
 /** Previews: every chunk built from rules that know only this zone, or only this archetype. */
 export type LayoutOverrides = { zone?: ZoneId; archetype?: ArchetypeId };
@@ -124,6 +133,7 @@ export class WorldLayout {
         const [a, b] = chunksOfEdge(key);
         const crossing = this.crossing(a, b);
         if (!crossing) return { kind: 'wall' };
+        if (crossing.sunk) return sunkDoor();
         if (crossing.raised && shape.kind === 'open' && enclosuresOf(this.zoneOf(a), this.zoneOf(b)) !== 'outdoor')
             return this.shapeEdge('wide', new SeededRandom(hash(this.seed, key, 'raised')));
         return shape;
@@ -211,13 +221,42 @@ export class WorldLayout {
         }
         const [levelA, levelB] = [this.elevation(a), this.elevation(b)];
         if (Math.abs(levelA - levelB) < 0.05) return { level: Math.max(levelA, levelB), raised: false };
-        if (Math.abs(levelA - levelB) > maximumRise || !this.climbs(levelA < levelB ? a : b)) return undefined;
-        return { level: Math.max(levelA, levelB), raised: true };
+        const [low, high] = levelA < levelB ? [a, b] : [b, a];
+        const climbed = Math.abs(levelA - levelB) <= maximumRise && this.climbs(low);
+        // A room already built to climb keeps its stair; otherwise a shaft above that descends to it wins.
+        if (!(climbed && this.isCommitted(low)) && this.descendsTo(high, low))
+            return { level: Math.min(levelA, levelB), raised: false, sunk: true };
+        return climbed ? { level: Math.max(levelA, levelB), raised: true } : undefined;
+    }
+
+    /** The side a chunk's room descends by through its shaft, if it is built to and a neighbour lies at a drop it takes. */
+    descentSide(coordinates: ChunkCoordinates): Side | undefined {
+        const { descender } = archetypes[this.chunk(coordinates).archetype];
+        return descender && this.sideDropping(coordinates, this.elevation(coordinates), descender.drops);
+    }
+
+    /** Whether the room of `high` descends to its neighbour `low`. */
+    private descendsTo(high: ChunkCoordinates, low: ChunkCoordinates): boolean {
+        const side = this.descentSide(high);
+        if (!side) return false;
+        const neighbor = neighborOf(high, side);
+        return neighbor.x === low.x && neighbor.z === low.z;
+    }
+
+    /** The first side of a chunk at `elevation` whose built neighbour lies between `drops` below it. */
+    private sideDropping(coordinates: ChunkCoordinates, elevation: number, [least, most]: [number, number]) {
+        return sides.find((side) => {
+            const neighbor = neighborOf(coordinates, side);
+            if (isLand(this.zoneOf(neighbor))) return false;
+            const drop = elevation - this.elevation(neighbor);
+            return drop > least - 0.05 && drop < most + 0.05;
+        });
     }
 
     /** Whether a chunk's room climbs to openings above its floor. */
     climbs(coordinates: ChunkCoordinates): boolean {
-        return isConnector(this.chunk(coordinates).archetype);
+        const { archetype, zone } = this.chunk(coordinates);
+        return climbsIn(archetype, zone);
     }
 
     /** Ground amplitude at each corner: the lowest of the four chunks meeting there, so flat zones stay flat. */
@@ -350,14 +389,16 @@ export class WorldLayout {
         const [nearest, farthest] = worldConfig.exit.distanceChunks;
         let distance = random.range(nearest, farthest);
         for (let attempt = 0; ; attempt++) {
+            // Anywhere within its range first, where the levels vary enough to leave few places level all round.
+            if (attempt < 96) distance = random.range(nearest, farthest);
             const angle = random.range(0, Math.PI * 2);
             const candidate = { x: Math.round(Math.cos(angle) * distance), z: Math.round(Math.sin(angle) * distance) };
             const decided =
                 this.isCommitted(candidate) ||
                 chunkKey(candidate) in fixedChunks ||
                 sides.some((side) => edgeKey(candidate, side) in this.save.edges);
-            if ((!decided && this.levelNeighbors(candidate) === sides.length) || attempt > 200) return candidate;
-            if (attempt % 8 === 7) distance += 1;
+            if ((!decided && this.levelNeighbors(candidate) === sides.length) || attempt > 300) return candidate;
+            if (attempt >= 96 && attempt % 8 === 7) distance += 1;
         }
     }
 
@@ -393,11 +434,37 @@ export class WorldLayout {
         if (this.isExit(coordinates)) return { zone, archetype: 'exitDoor', variant: 0, elevation };
 
         const random = new SeededRandom(hash(this.seed, coordinates.x, coordinates.z, 'archetype'));
-        const climbing =
-            this.liesBelowNeighbor(coordinates, elevation) &&
-            hashUnit(this.seed, coordinates.x, coordinates.z, 'connector') < elevationConfig.connectorChance;
-        const weights = climbing ? connectorWeights(zone) : archetypeWeights(zone);
-        return { zone, archetype: random.weighted(weights), variant: 0, elevation };
+        return {
+            zone,
+            archetype: random.weighted(this.archetypeOdds(coordinates, zone, elevation)),
+            variant: 0,
+            elevation,
+        };
+    }
+
+    /**
+     * The odds of each room for a new chunk. Below a higher neighbour, only rooms that climb to it: now and
+     * then one built for it, otherwise any of the zone's rooms with space for a stair, or where there are
+     * none, one built for it after all.
+     */
+    private archetypeOdds(coordinates: ChunkCoordinates, zone: ZoneId, elevation: number) {
+        if (!this.liesBelowNeighbor(coordinates, elevation)) {
+            const descending = isLand(zone)
+                ? []
+                : descenderWeights(zone).filter(({ drops }) => this.sideDropping(coordinates, elevation, drops));
+            const descends =
+                hashUnit(this.seed, coordinates.x, coordinates.z, 'descent') < elevationConfig.descentChance;
+            if (descending.length && descends)
+                return Object.fromEntries(descending.map(({ id, weight }) => [id, weight]));
+            return archetypeWeights(zone);
+        }
+        if (hashUnit(this.seed, coordinates.x, coordinates.z, 'connector') < elevationConfig.connectorChance)
+            return connectorWeights(zone);
+
+        const climbing = typedEntries(archetypeWeights(zone)).filter(
+            ([id, weight]) => (weight ?? 0) > 0 && climbsIn(id, zone),
+        );
+        return climbing.length ? Object.fromEntries(climbing) : connectorWeights(zone);
     }
 
     /** A chunk's level by the rules; previews of one archetype stay on one floor, or on the lie of the land. */
@@ -413,7 +480,7 @@ export class WorldLayout {
      * The level a chunk must take to keep a visited neighbour's plan, as when the rules change after a
      * visit: where a committed neighbour opens onto it through a saved edge and `level` would not meet it.
      * Beside open ground, the storey nearest the ground at the edge; beside a built floor, that floor,
-     * unless the neighbour climbs to `level`.
+     * unless the neighbour climbs to `level` or descends to it.
      */
     private committedLevel(coordinates: ChunkCoordinates, level: number): number | undefined {
         const { maximumRise, groundReach, storey } = elevationConfig;
@@ -431,9 +498,11 @@ export class WorldLayout {
             }
             const theirs = record.elevation ?? 0;
             const rise = level - theirs;
+            const drops = archetypes[record.archetype].descender?.drops;
             const met =
                 Math.abs(rise) < 0.05 ||
-                (rise > 0 && rise <= maximumRise && isConnector(record.archetype));
+                (rise > 0 && rise <= maximumRise && climbsIn(record.archetype, record.zone)) ||
+                (drops !== undefined && -rise > drops[0] - 0.05 && -rise < drops[1] + 0.05);
             if (!met) return theirs;
         }
         return undefined;
@@ -466,9 +535,12 @@ export class WorldLayout {
         const crossing = this.crossing(a, b);
         if (!crossing) return { kind: 'wall' };
 
+        if (crossing.sunk) return sunkDoor();
         const odds = this.edgeOdds(this.chunk(a).zone, this.chunk(b).zone, [a, b]);
-        // A room built to climb to its neighbour seldom turns its back on it.
-        const rules = crossing.raised ? { ...odds, wall: (odds.wall ?? 0) * 0.3 } : odds;
+        // A room that climbs to its neighbour never turns its back on it, where the zones meet at all: its
+        // stair leads somewhere.
+        const opens = typedEntries(odds).some(([kind, weight]) => kind !== 'wall' && (weight ?? 0) > 0);
+        const rules = crossing.raised && opens ? { ...odds, wall: 0 } : odds;
         const random = new SeededRandom(hash(this.seed, key, 'edge'));
         const kind = random.weighted(rules);
         const neverWalled = [a, b].some((chunk) => (chunk.x === 0 && chunk.z === 0) || this.isExit(chunk));

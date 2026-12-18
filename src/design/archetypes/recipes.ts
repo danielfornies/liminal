@@ -45,6 +45,28 @@ export const axisFrame = (axis: Axis): AxisFrame => {
     };
 };
 
+/** The frame along the axis that ends at `side`: its `along` grows towards that side. */
+export const axisFrameTowards = (side: Side): AxisFrame => {
+    const frame = axisFrame(side === 'e' || side === 'w' ? 'x' : 'z');
+    if (side === frame.endSide) return frame;
+
+    const size = worldConfig.chunkSize;
+    return {
+        ...frame,
+        point: (along, across) => frame.point(size - along, across),
+        rect: ([a0, a1], across) => frame.rect([size - a1, size - a0], across),
+        startSide: frame.endSide,
+        endSide: frame.startSide,
+        facingAlong: (sign) => frame.facingAlong(sign === 1 ? -1 : 1),
+    };
+};
+
+/** The way `along` grows in a frame, as an angle on the floor plane. */
+export const alongHeading = (frame: AxisFrame): number => {
+    const [a, b] = [frame.point(0, 0), frame.point(1, 0)];
+    return Math.atan2(b[1] - a[1], b[0] - a[0]);
+};
+
 const openness = (context: ChunkContext, side: Side) =>
     ({ open: 3, wide: 2, door: 1, wall: 0 })[context.info.edges[side].shape.kind];
 

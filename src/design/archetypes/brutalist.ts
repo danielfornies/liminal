@@ -1,28 +1,38 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { otherAxis } from '../../construction/edgeFrame';
-import { addGallery, gallerySides } from '../../construction/elements/galleries';
+import { openSpanOf, otherAxis } from '../../construction/edgeFrame';
+import { addDescendingShaft } from '../../construction/elements/descent';
+import { addGallery } from '../../construction/elements/galleries';
+import {
+    addBalcony,
+    type LevelStyle,
+    type RaisedOpening,
+    raisedOpenings,
+    wallFrame,
+} from '../../construction/elements/levels';
 import { addBareBulb } from '../../construction/elements/lighting';
 import {
     addEdgeGuard,
     addPathGuard,
     addPathWall,
-    addShaft,
     addSlab,
     orientedRect,
     polar,
 } from '../../construction/elements/organic';
 import { addPlatform, addSunkenFloor } from '../../construction/elements/platforms';
-import { addSwitchback, addWellStair } from '../../construction/elements/stairs';
+import { addSwitchback, addWellStair, wellStairEntry } from '../../construction/elements/stairs';
 import { addColumn, addSkylight } from '../../construction/elements/structure';
 import { addCeilingBeams } from '../../construction/elements/vaults';
 import { addWallPanel } from '../../construction/elements/wallDecor';
 import { addBench, addPlant } from '../../construction/props/spaProps';
 import { rectAround, rectCenter } from '../../shared/rect';
 import type { Axis, Rect, Vec2 } from '../../types/geometry';
+import type { Side } from '../../types/world';
 import { addArtwork, pickPiece } from '../artworks';
 import { placeSeat } from '../seating';
+import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
-import { axisFrame, gridCenters, preferredAxis, quarterTurns, randomTurns, solidSides } from './recipes';
+import { buildStairHall, climbTo, planGalleryClimb, raisedCeiling, raisedOpeningWithin } from './levels';
+import { axisFrame, gridCenters, preferredAxis, quarterTurns, randomTurns, solidSides, turnsToSide } from './recipes';
 
 /** Deep beams across the room with a strip of sky between each pair, light raking down between them. */
 const beamsAndSlots = (context: ChunkContext, beamAxis: Axis, spacing = 4): void => {
@@ -69,6 +79,7 @@ const planter = (context: ChunkContext, center: Vec2): void => {
 const terraceAtrium: Archetype = {
     zone: 'brutalist',
     label: 'Terrace atrium',
+    takesStairs: false,
     weight: 2,
     build: (context) => {
         const { size, random } = context;
@@ -120,6 +131,7 @@ const terraceAtrium: Archetype = {
 const sunkenForum: Archetype = {
     zone: 'brutalist',
     label: 'Sunken forum',
+    takesStairs: false,
     weight: 2,
     build: (context) => {
         const { size, random } = context;
@@ -200,55 +212,74 @@ const pillarHall: Archetype = {
 
 /**
  * A square shaft falling out of sight, crossed corner to corner by a bridge, with a stair winding down
- * its walls past landings lit by bare bulbs to a floor far below.
+ * its walls past landings lit by bare bulbs to the floor of the room storeys below, through a passage
+ * from its foot.
  */
 const abyss: Archetype = {
     zone: 'brutalist',
     label: 'Abyss',
-    weight: 1.5,
+    takesStairs: false,
+    weight: 0,
+    descender: { weight: 1.5, drops: [9, 18] },
     build: (context) => {
         const { size, random } = context;
         context.raiseCeiling(random.pick([15, 18]));
         const inset = 3;
         const pit: Rect = { x0: inset, z0: inset, x1: size - inset, z1: size - inset };
-        const depth = random.pick([11.5, 15.5]);
-        const stairWidth = 1.5;
-        addShaft(context, pit, { depth, wall: 'boardConcrete', floor: 'concrete' });
-        addWellStair(context, pit, {
-            width: stairWidth,
-            from: 0,
-            to: -depth,
+        const stair = {
+            width: 1.5,
             material: 'boardConcrete',
             guard: { style: 'parapet', material: 'boardConcrete', height: 0.95 },
+        } as const;
+        const { depth, firstWall } = addDescendingShaft(context, pit, {
+            fallback: random.pick([11.5, 15.5]),
+            wall: 'boardConcrete',
+            floor: 'concrete',
+            stair,
         });
-        const span = pit.x1 - pit.x0;
-        const bridgeHalf = 1.1;
-        const gap = bridgeHalf * Math.SQRT2;
-        const perimeter = span * 4;
-        addPathGuard(
+        addWellStair(context, pit, { ...stair, from: 0, to: -depth, firstWall });
+        // The bridge spans the two corners the stair does not start from.
+        bridgeTheAbyss(
             context,
-            [
-                [pit.x0, pit.z0],
-                [pit.x1, pit.z0],
-                [pit.x1, pit.z1],
-                [pit.x0, pit.z1],
-            ],
-            0,
-            {
-                closed: true,
-                style: 'parapet',
-                material: 'boardConcrete',
-                gaps: [
-                    [span - gap, span + gap],
-                    [span * 3 - gap, span * 3 + gap],
-                    [perimeter - stairWidth, perimeter],
-                ],
-            },
+            pit,
+            wellStairEntry(pit, firstWall, stair.width),
+            firstWall % 2 === 0 ? [1, 3] : [0, 2],
         );
-        diagonalBridge(context, [pit.x1, pit.z0], [pit.x0, pit.z1], bridgeHalf);
         shaftLights(context, pit, depth);
         beamsAndSlots(context, random.chance(0.5) ? 'x' : 'z', 4);
     },
+};
+
+/**
+ * A parapet round the abyss's rim, open at the head of its stair, `entry` along it from its north-west
+ * corner, and a bridge across it between two opposite `corners` (0 north-west, round clockwise from above).
+ */
+const bridgeTheAbyss = (context: ChunkContext, pit: Rect, entry: Vec2, corners: [number, number]): void => {
+    const span = pit.x1 - pit.x0;
+    const bridgeHalf = 1.1;
+    const gap = bridgeHalf * Math.SQRT2;
+    const perimeter = span * 4;
+    const rim: Vec2[] = [
+        [pit.x0, pit.z0],
+        [pit.x1, pit.z0],
+        [pit.x1, pit.z1],
+        [pit.x0, pit.z1],
+    ];
+    const bridgeGaps = corners.flatMap((corner): Vec2[] =>
+        corner === 0
+            ? [
+                  [0, gap],
+                  [perimeter - gap, perimeter],
+              ]
+            : [[corner * span - gap, corner * span + gap]],
+    );
+    addPathGuard(context, rim, 0, {
+        closed: true,
+        style: 'parapet',
+        material: 'boardConcrete',
+        gaps: [...bridgeGaps, entry],
+    });
+    diagonalBridge(context, rim[corners[0]], rim[corners[1]], bridgeHalf);
 };
 
 /** A slab bridge from rim corner `from` to rim corner `to`, its ends resting on the floor beyond. */
@@ -306,38 +337,103 @@ const addTwistedColumn = (context: ChunkContext, center: Vec2, radius: number, [
     context.placement.reserve(rectAround(center, radius + 0.3));
 };
 
+const monolithGuard = { style: 'parapet', material: 'boardConcrete', height: 1 } as const;
+
+/** Balconies in board-marked concrete, deep, behind a parapet. */
+const balconyStyle: LevelStyle = {
+    floor: 'polishedConcrete',
+    fascia: 'boardConcrete',
+    underside: 'boardConcrete',
+    guard: monolithGuard,
+    stair: { width: 1.5, material: 'boardConcrete' },
+    depth: 2.6,
+    thickness: 0.5,
+};
+
+/** How far a point stands out from the wall at `side`, and how far along it. */
+const fromWall = (side: Side, [x, z]: Vec2): { depth: number; along: number } => {
+    const [edge, far] = [worldConfig.wallHalfThickness, worldConfig.chunkSize - worldConfig.wallHalfThickness];
+    const depth = { n: z - edge, s: far - z, w: x - edge, e: far - x }[side];
+    return { depth, along: side === 'n' || side === 's' ? x : z };
+};
+
 /**
- * A cliff of a stair: a switchback rising corner to corner through a towering hall to a balcony nine
- * metres up, beside a column twisting into the dark and a monolith hanging from the roof.
+ * From the head of a stair at `end`, facing `heading`, a slab running on until it stands on a balcony
+ * along the wall of `opening`, at its level and across it: the stair's way on.
+ */
+const bridgeToOpening = (
+    context: ChunkContext,
+    opening: RaisedOpening,
+    [end, heading]: [Vec2, number],
+    width: number,
+) => {
+    const { side, level, span } = opening;
+    const reach = balconyStyle.depth - 0.3;
+    const slab = (length: number) => orientedRect(end, heading, length, width);
+    const farthest = (length: number) =>
+        Math.max(fromWall(side, slab(length)[1]).depth, fromWall(side, slab(length)[2]).depth);
+    let length = 0.6;
+    while (length < 12 && farthest(length) > reach) length += 0.1;
+    const outline = slab(length);
+    addSlab(context, outline, level, { thickness: 0.5, material: 'boardConcrete', guard: false });
+    // Its sides are guarded up to the balcony's front, where they cross it; the front stays open between.
+    const crossings = [
+        [outline[0], outline[1]],
+        [outline[3], outline[2]],
+    ].map(([a, b]) => {
+        const [p, q] = [fromWall(side, a), fromWall(side, b)];
+        const t = Math.min(1, Math.max(0, (p.depth - balconyStyle.depth) / (p.depth - q.depth || 1)));
+        const crossing: Vec2 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        addEdgeGuard(context, a, crossing, level, monolithGuard);
+        return p.along + (q.along - p.along) * t;
+    });
+    const gap: Vec2 = [Math.min(...crossings) - 0.05, Math.max(...crossings) + 0.05];
+    const [low, high] = [worldConfig.wallHalfThickness, context.size - worldConfig.wallHalfThickness];
+    const along: Vec2 = [
+        Math.max(low, Math.min(span[0] - 0.6, gap[0] - 0.4)),
+        Math.min(high, Math.max(span[1] + 0.6, gap[1] + 0.4)),
+    ];
+    addBalcony(context, side, along, level, balconyStyle, { gaps: [gap] });
+    context.placement.reserve(wallFrame(side).rect(along, [0, balconyStyle.depth + 0.3]));
+};
+
+/**
+ * A cliff of a stair: a switchback rising corner to corner through a towering hall, two storeys or one,
+ * and a slab on from its head to a balcony and the doorway in the wall above, beside a column twisting
+ * into the dark and a monolith hanging from the roof. It stands only below the one floor it climbs to.
  */
 const monolithStair: Archetype = {
     zone: 'brutalist',
     label: 'Monolith stair',
-    weight: 1.5,
+    weight: 0,
+    connector: 1.5,
     build: (context) => {
         const { size, random } = context;
-        const ceiling = random.pick([14, 16]);
+        // Its stair fills the hall: it climbs to one doorway, no more.
+        const openings = raisedOpenings(context);
+        const [only] = openings;
+        const target = openings.length === 1 && only.level > 4.4 && only.level < 9.4 ? only : undefined;
+        if (!target) {
+            buildStairHall(context);
+            return;
+        }
+        const ceiling = Math.max(random.pick([14, 16]), raisedCeiling(context, 4));
         context.raiseCeiling(ceiling);
-        const turns = random.integer(0, 3);
+        // Turned so the stair's head faces the doorway's wall: the frame's south wall.
+        const turns = (turnsToSide(target.side) + 3) % 4;
         const at = quarterTurns(size, turns);
         const heading = -Math.PI / 4 + (turns * Math.PI) / 2;
-        const [half, head] = [6.12, 9.36];
+        const head = target.level;
         const width = 2.2;
-        const guard = { style: 'parapet', material: 'boardConcrete', height: 1 } as const;
         const top = addSwitchback(context, {
             start: at([2.8, 13.2]),
             heading,
             width,
-            heights: [0, half, head],
+            heights: [0, head * 0.654, head],
             material: 'boardConcrete',
-            guard,
+            guard: monolithGuard,
         });
-        addSlab(context, orientedRect(top.end, top.heading, 2.6, width), head, {
-            thickness: 0.5,
-            material: 'boardConcrete',
-            guard,
-            openEdges: [3],
-        });
+        bridgeToOpening(context, target, [top.end, top.heading], width);
         const [bx, bz] = polar(top.end, top.heading, 1.6);
         addBareBulb(context, [bx, head + 2.4, bz], { material: 'sodium', candela: 7, cableTop: ceiling });
         const [lx, lz] = polar(top.end, top.heading, 1.3);
@@ -345,7 +441,9 @@ const monolithStair: Archetype = {
         addTwistedColumn(context, at([4, 4]), random.range(0.9, 1.2), [0, ceiling], random.range(0.8, 1.6));
         const [mx, mz] = at([12.4, 12.4]);
         const monolith = [0, 1, 2, 3].map((corner) => polar([mx, mz], 0.5 + (corner + 0.5) * (Math.PI / 2), 1.3));
-        context.mesh.prism('boardConcrete', monolith, [ceiling - random.range(4, 6), ceiling]);
+        const hangs = ceiling - random.range(4, 6);
+        if (hangs > head + 2.6 || context.clearOfStairs(rectAround([mx, mz], 1.4)))
+            context.mesh.prism('boardConcrete', monolith, [hangs, ceiling]);
         beamsAndSlots(context, random.chance(0.5) ? 'x' : 'z', 4);
     },
 };
@@ -357,6 +455,7 @@ const monolithStair: Archetype = {
 const curvedGallery: Archetype = {
     zone: 'brutalist',
     label: 'Curved gallery',
+    takesStairs: false,
     weight: 1.5,
     build: (context) => {
         const { size, random, ceilingHeight } = context;
@@ -386,27 +485,46 @@ const curvedGallery: Archetype = {
     },
 };
 
+/** Steel doors along the walls at `sides`, `height` up on a gallery, clear of the openings there. */
+const steelDoorsAlong = (context: ChunkContext, sides: readonly Side[], height: number): void => {
+    const { random } = context;
+    for (const side of sides) {
+        const span = openSpanOf(context.info.edges[side].shape);
+        for (let along = 2.4; along < context.size - 2; along += random.range(3.4, 5)) {
+            if (span && along + 0.55 > span[0] - 0.4 && along - 0.55 < span[1] + 0.4) continue;
+            addWallPanel(context, side, [along - 0.55, along + 0.55], [height, height + 2.2], 'metalPaint', 'concrete');
+        }
+    }
+};
+
 /**
  * A civic atrium three storeys high: a deep concrete gallery round it on square piers, its parapet the
- * only rail, a stair doubling back up to it; steel doors along the gallery, slots of sky above the well.
+ * only rail, a stair doubling back up to it; steel doors along the gallery and a doorway onto the floor
+ * above, slots of sky above the well. It stands only below a floor a storey up, which its gallery meets.
  */
 const galleryAtrium: Archetype = {
     zone: 'brutalist',
     label: 'Gallery atrium',
-    weight: 1.5,
+    weight: 0,
+    connector: 1.5,
     build: (context) => {
         const { random } = context;
-        context.raiseCeiling(10);
-        const [height, thickness] = [4.6, 0.55];
-        const candidates = random.shuffle(gallerySides(context, height, thickness));
-        const chosen = candidates.slice(0, Math.max(Math.min(2, candidates.length), random.integer(2, 4)));
+        const target = raisedOpeningWithin(context, [3.6, 5.4]);
+        if (!target) {
+            buildStairHall(context);
+            return;
+        }
+        context.raiseCeiling(Math.max(10, raisedCeiling(context, 3.6)));
+        const [height, thickness, depth] = [target.level, 0.55, random.range(2.8, 3.4)];
+        const { onGallery, others } = planGalleryClimb(context, height, depth, thickness);
+        const chosen = [...onGallery, ...random.shuffle(others).slice(0, random.integer(1, 3))];
         const parapet = { style: 'parapet', material: 'boardConcrete' } as const;
         const gallery =
-            chosen.length >= 2 &&
+            chosen.length > 0 &&
             addGallery(context, {
                 sides: chosen,
                 height,
-                depth: random.range(2.8, 3.4),
+                depth,
                 thickness,
                 floor: 'polishedConcrete',
                 fascia: 'boardConcrete',
@@ -416,21 +534,11 @@ const galleryAtrium: Archetype = {
                 piers: { material: 'boardConcrete', half: 0.32, spacing: 4.2 },
             });
         if (!gallery) {
+            climbTo(context, onGallery);
             pillarHall.build(context);
             return;
         }
-        for (const side of chosen) {
-            for (let along = 2.4; along < context.size - 2; along += random.range(3.4, 5)) {
-                addWallPanel(
-                    context,
-                    side,
-                    [along - 0.55, along + 0.55],
-                    [height, height + 2.2],
-                    'metalPaint',
-                    'concrete',
-                );
-            }
-        }
+        steelDoorsAlong(context, chosen, height);
         const { well } = gallery;
         const alongX = well.x1 - well.x0 >= well.z1 - well.z0;
         const frame = axisFrame(alongX ? 'z' : 'x');

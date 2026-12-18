@@ -169,6 +169,7 @@ const plungeBaths: Archetype = {
 const fountainHall: Archetype = {
     zone: 'spa',
     label: 'Fountain hall',
+    takesStairs: false,
     weight: 2,
     build: (context) => {
         const { size, random } = context;
@@ -255,6 +256,7 @@ const inGap = (angle: number, gap: RoundRoomGap, margin: number): boolean => {
 const rotunda: Archetype = {
     zone: 'spa',
     label: 'Domed rotunda',
+    takesStairs: false,
     weight: 2,
     build: (context) => {
         const { size, random, ceilingHeight } = context;

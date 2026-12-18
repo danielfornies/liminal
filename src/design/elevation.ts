@@ -16,17 +16,29 @@ export type LevelProfile = { perChunk: number; limit: number; jitter: number };
 
 /**
  * The world is not one floor. The land rolls in long slopes, hills and winding valleys, and open ground
- * follows it. Built places stand on whole storeys: each wing of a few chunks takes one level, following
- * the land as its family does, sinking or rising the deeper it lies inside a district of a theme that
- * goes down or up, and now and then a storey off from its neighbours. Where two levels meet, the lower
- * side's room climbs to the higher (a stair hall, a tiered bath, terraces), or a wall stands between them.
- * Lengths are in metres; wing sizes in chunks.
+ * follows it. Built places stand on whole storeys: each wing of a few chunks takes one level, riding a
+ * slow swell that lifts and sinks everything built, so no level is the floor the rest branch from;
+ * following the land as its family does; sinking or rising the deeper it lies inside a district of a theme
+ * that goes down or up; and often a storey or two off from its neighbours. Where two levels meet, the
+ * lower side's room climbs to the higher (any room with space for a stair, a stair hall, a tiered bath,
+ * terraces), or a wall stands between them. Lengths are in metres; wing sizes in chunks.
  */
 export const elevationConfig = {
     /** Built floors step by whole storeys. */
     storey: 4.5,
     /** A wing of floors at one level, as a Voronoi cell this many chunks across. */
-    wingCellSize: 4.5,
+    wingCellSize: 3,
+    /**
+     * The swell under every built place, in two lengths: a long one carrying whole quarters up and down
+     * by several storeys, and a shorter one setting wing against wing. Built places follow it as far as
+     * they do not follow the land.
+     */
+    drift: [
+        { amplitude: 24, wavelength: 300 },
+        { amplitude: 10, wavelength: 110 },
+    ],
+    /** Odds, on top of a zone's own jitter, that a wing stands a storey or two off where it would. */
+    jitter: 0.3,
     land: {
         /** A slope running for kilometres. */
         tilt: { amplitude: 26, wavelength: 760 },
@@ -73,8 +85,10 @@ export const elevationConfig = {
     } satisfies Record<ZoneId, LevelProfile>,
     /** The most one room climbs between its floor and an opening: four storeys. */
     maximumRise: 18,
-    /** Odds that a chunk below a neighbouring level becomes the room that climbs to it. */
-    connectorChance: 0.55,
+    /** Odds that a chunk above a neighbour storeys below, which a room of its zone can descend to, does. */
+    descentChance: 0.6,
+    /** Odds that a chunk below a neighbouring level takes a room built to climb, not one of its zone's own. */
+    connectorChance: 0.3,
     /** A built floor within this of open ground beside it meets it, the ground sloping to its openings. */
     groundReach: 6,
     /** Chunks this close to the origin hall, in chunks, stand at its level. */
@@ -114,6 +128,26 @@ export const landHeight = (seed: number, [x, z]: Vec2): number => {
     return relief(seed, x, z) - origin;
 };
 
+const driftRelief = (seed: number, x: number, z: number): number =>
+    elevationConfig.drift.reduce(
+        (sum, { amplitude, wavelength }, index) =>
+            sum + amplitude * fractal(x, z, wavelength, hash(seed, 'drift', index)),
+        0,
+    );
+
+const originDrifts = new Map<number, number>();
+
+/** The swell under built places at a world point in metres, 0 at the middle of the origin hall. */
+export const driftHeight = (seed: number, [x, z]: Vec2): number => {
+    let origin = originDrifts.get(seed);
+    if (origin === undefined) {
+        const middle = worldConfig.chunkSize / 2;
+        origin = driftRelief(seed, middle, middle);
+        originDrifts.set(seed, origin);
+    }
+    return driftRelief(seed, x, z) - origin;
+};
+
 const chunkCenter = ({ x, z }: ChunkCoordinates): Vec2 => [
     (x + 0.5) * worldConfig.chunkSize,
     (z + 0.5) * worldConfig.chunkSize,
@@ -134,9 +168,13 @@ const wingLevel = (seed: number, cell: { x: number; z: number }, point: { x: num
     const profile: LevelProfile = profiles[district.zone];
     const sunk = profile.perChunk * district.depth;
     const shift = profile.limit < 0 ? Math.max(profile.limit, sunk) : Math.min(profile.limit, sunk);
+    const odds = Math.min(0.9, profile.jitter + elevationConfig.jitter);
     const roll = hashUnit(seed, 'wing', cell.x, cell.z);
-    const jitter = roll < profile.jitter / 2 ? -storey : roll > 1 - profile.jitter / 2 ? storey : 0;
-    const land = follow[district.family] * landHeight(seed, chunkCenter(at));
+    const storeys = hashUnit(seed, 'wing', cell.x, cell.z, 'storeys') < 0.3 ? 2 : 1;
+    const jitter = (roll < odds / 2 ? -storey : roll > 1 - odds / 2 ? storey : 0) * storeys;
+    const center = chunkCenter(at);
+    const following = follow[district.family];
+    const land = following * landHeight(seed, center) + (1 - following) * driftHeight(seed, center);
     const level = Math.round((land + shift + jitter) / storey) * storey;
     if (wingLevels.size > 50_000) wingLevels.clear();
     wingLevels.set(key, level);

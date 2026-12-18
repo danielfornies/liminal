@@ -192,6 +192,7 @@ const passageBay = (context: ChunkContext, bay: Bay): void => {
 const showroomPath: Archetype = {
     zone: 'furnitureStore',
     label: 'Showroom path',
+    takesStairs: false,
     weight: 3,
     build: (context) => {
         const { size, random } = context;

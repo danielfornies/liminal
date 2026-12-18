@@ -1,16 +1,13 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { gallerySides } from '../../construction/elements/galleries';
 import {
-    addBalcony,
     addRingTiers,
-    addStairTower,
     addTerraces,
     type LevelStyle,
     type RaisedOpening,
     raisedOpenings,
     reachRaisedOpenings,
     type TerraceStyle,
-    towerFootprint,
-    towerHeights,
     wallFrame,
 } from '../../construction/elements/levels';
 import { addBareBulb, addPendant } from '../../construction/elements/lighting';
@@ -18,7 +15,7 @@ import { addPool } from '../../construction/elements/pool';
 import { addSkylight } from '../../construction/elements/structure';
 import { addStreetLamp } from '../../construction/props/cityProps';
 import { edgeOpeningLevel, edgeOpeningTop } from '../../construction/walls';
-import { expandRect, rectAround } from '../../shared/rect';
+import { expandRect, rectAround, rectsOverlap } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides, type ZoneId } from '../../types/world';
 import type { Archetype } from './archetype';
@@ -26,8 +23,9 @@ import { fixtureState, gridCenters } from './recipes';
 
 /**
  * Rooms that climb. Where a wing of the world stands a storey or several above its neighbour, the layout
- * puts one of these on the low side, and the edge between them opens high in its wall: a stair hall with
- * balconies under such openings, a spa hall ringed by tiers of galleries, terraces under the open sky.
+ * puts a room that climbs on the low side, and the edge between them opens high in its wall: any indoor
+ * room with a balcony and a stair tower against that wall, or one built for it: a stair hall, a spa hall
+ * ringed by tiers of galleries, terraces under the open sky. Every stair leads to a way on.
  */
 
 const storey = 4.5;
@@ -124,33 +122,73 @@ const lightBalconies = (context: ChunkContext, openings: readonly RaisedOpening[
 };
 
 /**
- * A balcony and its stair, climbing a storey against the first solid wall that takes them, for a stair
- * hall that has no raised opening to reach: a landing that leads nowhere.
+ * For a room not built to climb, where the layout raised openings in its walls: lifts its ceiling over
+ * them and, before the room claims its floor, puts a balcony under each with a stair tower up to it.
  */
-const blindBalcony = (context: ChunkContext, style: LevelStyle, height: number): boolean => {
-    const { size, random } = context;
-    const heights = towerHeights(0, height);
-    const width = style.stair.width;
-    for (const side of random.shuffle(sides.filter((side) => context.info.edges[side].shape.kind === 'wall'))) {
-        const hand: 1 | -1 = random.chance(0.5) ? 1 : -1;
-        const along = size / 2 - (hand * (width + 0.3)) / 2;
-        const footprint = towerFootprint({ side, along, hand, depth: style.depth, heights }, width);
-        if (!context.placement.isFree(footprint, { borderMargin: 0.1 })) continue;
+export const climbToRaisedOpenings = (context: ChunkContext): void => {
+    const openings = raisedOpenings(context);
+    if (context.isOutdoor || !openings.length) return;
 
-        const tower = addStairTower(context, {
-            side,
-            along,
-            hand,
-            depth: style.depth,
-            heights,
-            landings: heights.map(() => true),
-            style,
-        });
-        addBalcony(context, side, [2, size - 2], height, style, { gaps: [tower.arriving] });
-        return true;
-    }
-    return false;
+    const style = levelStyleFor(context);
+    raiseOver(context, openings[0].level, Math.max(context.info.zone.ceilingHeight, 3.2));
+    lightBalconies(context, reachRaisedOpenings(context, style, { hug: true }), style);
 };
+
+/** The lowest raised opening between `low` and `high` metres up, for a room whose own stair can climb that far. */
+export const raisedOpeningWithin = (context: ChunkContext, [low, high]: Vec2): RaisedOpening | undefined =>
+    raisedOpenings(context)
+        .filter((opening) => opening.level > low - 0.05 && opening.level < high + 0.05)
+        .sort((a, b) => a.level - b.level)[0];
+
+/** The height a room must reach to clear all its raised openings with `headroom` to spare: 0 without any. */
+export const raisedCeiling = (context: ChunkContext, headroom: number): number => {
+    const highest = raisedOpenings(context)[0];
+    return highest ? Math.max(highest.level + headroom, edgeOpeningTop(context, highest.side) + 0.5) : 0;
+};
+
+/**
+ * For a room built to climb that reached `reached` by its own stair: balconies and wall towers up to every
+ * other raised opening, round what it built.
+ */
+export const climbToTheRest = (
+    context: ChunkContext,
+    reached: readonly RaisedOpening[],
+    avoid: readonly Rect[] = [],
+): void => {
+    const style = levelStyleFor(context);
+    const skip = (opening: RaisedOpening) => reached.some((each) => each.side === opening.side);
+    lightBalconies(context, reachRaisedOpenings(context, style, { hug: true, skip, avoid }), style);
+};
+
+/**
+ * For a hall whose gallery, `depth` deep at `height`, is its way up: stairs to every raised opening off
+ * the gallery's height, clear of the walls whose openings it meets; then those walls, which it must run
+ * along, and the others it may, untouched by those stairs.
+ */
+export const planGalleryClimb = (
+    context: ChunkContext,
+    height: number,
+    depth: number,
+    thickness: number,
+): { onGallery: Side[]; others: Side[] } => {
+    const strip = (side: Side) => wallFrame(side).rect([0, context.size], [0, depth + 0.4]);
+    const meets = raisedOpenings(context).filter((opening) => Math.abs(opening.level - height) < 0.05);
+    const onGallery = meets.map((opening) => opening.side);
+    climbToTheRest(context, meets, onGallery.map(strip));
+    const taken = (side: Side) => context.stairwells.some((rect) => rectsOverlap(rect, strip(side)));
+    const others = gallerySides(context, height, thickness).filter((side) => !onGallery.includes(side) && !taken(side));
+    return { onGallery, others };
+};
+
+/** Balconies and wall towers up to the raised openings on `wanted` sides, for a room whose own way up failed. */
+export const climbTo = (context: ChunkContext, wanted: readonly Side[]): void =>
+    climbToTheRest(
+        context,
+        raisedOpenings(context).filter((opening) => !wanted.includes(opening.side)),
+    );
+
+/** A stair hall in the zone's own finish, for a room built to climb whose own stair reaches none of its openings. */
+export const buildStairHall = (context: ChunkContext): void => stairHall.build(context);
 
 const stairHall: Archetype = {
     zone: 'service',
@@ -163,7 +201,6 @@ const stairHall: Archetype = {
         const highest = openings[0]?.level ?? storey;
         raiseOver(context, highest, Math.max(context.info.zone.ceilingHeight, 3.6));
         const reached = reachRaisedOpenings(context, style);
-        if (!reached.length) blindBalcony(context, style, highest);
         const hasSun = context.info.zone.atmosphere.sun.intensity > 0;
         const middle = expandRect({ x0: 0, z0: 0, x1: context.size, z1: context.size }, -5.5);
         if (hasSun && context.isClear(middle)) addSkylight(context, middle, { mullionSpacing: 1.2 });
@@ -236,7 +273,7 @@ const poolInWell = (context: ChunkContext, well: Rect): void => {
 const balconyBaths: Archetype = {
     zone: 'spa',
     label: 'Balcony baths',
-    weight: 1.5,
+    weight: 0,
     connector: 3,
     build: (context) => {
         const { random } = context;

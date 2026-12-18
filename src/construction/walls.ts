@@ -372,8 +372,8 @@ export const buildEdgeWall = (context: ChunkContext, side: Side): void => {
         bottom: foot,
         finish: zoneFinish(context),
     });
-    if (span && level > 0.05) {
-        // The floor through the depth of a raised opening, between the neighbour's floor and the landing.
+    if (span && Math.abs(level) > 0.05) {
+        // The floor through the depth of a raised or sunk opening, between the neighbour's floor and the stair.
         const [a, b] = [
             wallFacePoint(side, span[0], 0, -worldConfig.wallHalfThickness),
             wallFacePoint(side, span[1], 0, 0),

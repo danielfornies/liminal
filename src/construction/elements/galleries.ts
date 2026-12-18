@@ -249,9 +249,16 @@ export const addGallery = (context: ChunkContext, options: GalleryOptions): Gall
     return { well, strips, stair: stair.footprint };
 };
 
-/** The walls a gallery at `height` can run along: solid ones whose openings below stay under its slab. */
+/**
+ * The walls a gallery at `height` can run along: solid ones whose openings stay under its slab, and those
+ * whose raised opening stands at its height, where the gallery is the way to it.
+ */
 export const gallerySides = (context: ChunkContext, height: number, thickness: number): Side[] =>
-    sides.filter(
-        (side) =>
-            context.info.edges[side].shape.kind !== 'open' && edgeOpeningTop(context, side) < height - thickness - 0.25,
-    );
+    sides.filter((side) => {
+        const { shape, level } = context.info.edges[side];
+        if (shape.kind === 'open') return false;
+        return (
+            edgeOpeningTop(context, side) < height - thickness - 0.25 ||
+            (shape.kind !== 'wall' && Math.abs(level - height) < 0.05)
+        );
+    });

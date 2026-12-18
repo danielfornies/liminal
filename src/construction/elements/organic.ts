@@ -2,6 +2,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { boundsOf } from '../../shared/geometry';
 import { expandRect } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
+import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { signedArea } from '../MeshBatcher';
 import type { Quad } from '../quads';
@@ -288,6 +289,77 @@ export type ShaftOptions = {
     depth: number;
     wall?: MaterialKey;
     floor?: MaterialKey;
+    /**
+     * A doorway at the foot of the wall facing `side`, `span` along that wall as the chunk's edge on that
+     * side counts it, `height` tall.
+     */
+    doorway?: { side: Side; span: Vec2; height: number };
+};
+
+/** Where `span` falls along segment `a`–`b`, as fractions of its length, lowest first. */
+const fractionsAlong = (a: Vec2, b: Vec2, side: Side, span: Vec2): Vec2 => {
+    const axis = side === 'n' || side === 's' ? 0 : 1;
+    const [from, to] = span.map((at) => (at - a[axis]) / (b[axis] - a[axis]));
+    return [Math.max(0, Math.min(from, to)), Math.min(1, Math.max(from, to))];
+};
+
+const lerp2 = (a: Vec2, b: Vec2, t: number): Vec2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+
+/** Whether segment `a`–`b` of an outline round `center` lies on its `side`. */
+const facesSide = (a: Vec2, b: Vec2, center: Vec2, side: Side): boolean => {
+    const [axis, sign] = { n: [1, -1], s: [1, 1], w: [0, -1], e: [0, 1] }[side];
+    return (a[axis] - center[axis]) * sign > 1e-6 && (b[axis] - center[axis]) * sign > 1e-6;
+};
+
+/**
+ * The walls of a shaft `depth` deep round `shape` and the colliders behind them along `rim`, the wall
+ * facing the doorway's side cut round it.
+ */
+const addShaftWalls = (
+    context: ChunkContext,
+    [shape, rim]: [Vec2[], Vec2[]],
+    {
+        depth,
+        wall,
+        doorway,
+        smooth,
+    }: { depth: number; wall: MaterialKey; doorway?: ShaftOptions['doorway']; smooth: boolean },
+): void => {
+    const inward = signedArea(shape) > 0 ? 1 : -1;
+    const span = { bottom: -depth - 1, top: -0.02 };
+    if (!doorway) {
+        context.mesh.wall(wall, shape, [-depth, 0], inward, { closed: true, smooth });
+        for (let i = 0; i < rim.length; i++) context.addSegmentCollider(rim[i], rim[(i + 1) % rim.length], 0.06, span);
+        return;
+    }
+    const top = -depth + doorway.height;
+    const center: Vec2 = [
+        shape.reduce((sum, point) => sum + point[0], 0) / shape.length,
+        shape.reduce((sum, point) => sum + point[1], 0) / shape.length,
+    ];
+    shape.forEach((a, index) => {
+        const b = shape[(index + 1) % shape.length];
+        const [rimA, rimB] = [rim[index], rim[(index + 1) % shape.length]];
+        const [from, to] = facesSide(a, b, center, doorway.side)
+            ? fractionsAlong(a, b, doorway.side, doorway.span)
+            : [1, 1];
+        const pieces: [Vec2, number][] =
+            to > from
+                ? [
+                      [[0, from], -depth],
+                      [[from, to], top],
+                      [[to, 1], -depth],
+                  ]
+                : [[[0, 1], -depth]];
+        for (const [[from, to], bottom] of pieces) {
+            if (to - from < 1e-4) continue;
+            context.mesh.wall(wall, [lerp2(a, b, from), lerp2(a, b, to)], [bottom, 0], inward);
+            context.addSegmentCollider(lerp2(rimA, rimB, from), lerp2(rimA, rimB, to), 0.06, {
+                ...span,
+                bottom: bottom === -depth ? span.bottom : bottom,
+            });
+        }
+    });
 };
 
 /**
@@ -325,13 +397,10 @@ export const addShaft = (context: ChunkContext, rect: Rect, options: ShaftOption
         );
     }
     const inward = signedArea(shape) > 0 ? 1 : -1;
-    context.mesh.wall(wall, shape, [-depth, 0], inward, { closed: true, smooth: !!outline });
+    const rim = offsetPath(shape, -inward * 0.06, true);
+    addShaftWalls(context, [shape, rim], { depth, wall, doorway: options.doorway, smooth: !!outline });
     context.mesh.polygon(floor, shape, -depth);
     context.addFloorPolygon(shape.map(([x, z]): Vec3 => [x, -depth, z]));
-    const rim = offsetPath(shape, -inward * 0.06, true);
-    for (let i = 0; i < rim.length; i++) {
-        context.addSegmentCollider(rim[i], rim[(i + 1) % rim.length], 0.06, { bottom: -depth - 1, top: -0.02 });
-    }
 };
 
 /** The parts of `[start, end]` outside every gap. */

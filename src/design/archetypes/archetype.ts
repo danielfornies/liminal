@@ -18,6 +18,19 @@ export type Archetype = {
      * Such a room must reach every raised opening on foot, whatever the layout hands it.
      */
     connector?: number;
+    /**
+     * Indoors, a room not built to climb still climbs where the layout puts it below a higher neighbour:
+     * before it is built, a balcony goes up under each raised opening with a stair tower to it, and it
+     * builds round them. False for rooms with no space to spare for them, which the layout keeps level.
+     */
+    takesStairs?: false;
+    /**
+     * Set for rooms that descend through a shaft to a neighbour storeys below, its foot opening onto it:
+     * its odds among its zone's descending rooms, and the drops in metres it can take. The layout puts it
+     * only above such a neighbour, and the edge between them opens at the foot of the shaft, as
+     * `context.info.edges[side].level` gives it below the floor.
+     */
+    descender?: { weight: number; drops: [number, number] };
     /** Built the same in every world: its random stream leaves out the world's seed. */
     sameInEveryWorld?: boolean;
     build: (context: ChunkContext) => void;

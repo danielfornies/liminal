@@ -31,6 +31,7 @@ const stoveSpot = (room: Rect, back: Side, random: ChunkContext['random']): Prop
 const saunaCabins: Archetype = {
     zone: 'sauna',
     label: 'Sauna cabins',
+    takesStairs: false,
     weight: 3,
     build: (context) => {
         const { random, size } = context;

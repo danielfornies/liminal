@@ -122,6 +122,11 @@ export class ChunkContext {
     readonly random: SeededRandom;
     readonly placement: Placement;
     readonly floorHoles: Rect[] = [];
+    /**
+     * Where a stair climbs to a raised opening, laid before the room: its structure (columns, partitions)
+     * keeps out, as its furniture keeps out of what placement holds.
+     */
+    readonly stairwells: Rect[] = [];
     readonly ceilingHoles: Rect[] = [];
     readonly terrain: TerrainShape;
     private readonly colliders: Collider[] = [];
@@ -178,7 +183,7 @@ export class ChunkContext {
      * Call it before anything reads {@link ceilingHeight}. Openings stay below the neighbours' ceilings.
      */
     raiseCeiling(height: number): void {
-        if (!this.isOutdoor) this.raisedCeiling = Math.max(height, this.info.zone.ceilingHeight);
+        if (!this.isOutdoor) this.raisedCeiling = Math.max(height, this.ceilingHeight);
     }
 
     get isOutdoor(): boolean {
@@ -199,6 +204,11 @@ export class ChunkContext {
      * Whether no structure built so far stands on `rect` or cuts into it: no collider, no floor above or
      * below the plane, no hole in floor or ceiling. Chunk coordinates.
      */
+    /** Whether `rect` keeps out of every stairwell. */
+    clearOfStairs(rect: Rect): boolean {
+        return !this.stairwells.some((stairwell) => rectsOverlap(stairwell, rect));
+    }
+
     isClear(rect: Rect): boolean {
         const overlaps = (other: Rect) => rectsOverlap(other, rect);
         if (this.floorHoles.some(overlaps) || this.ceilingHoles.some(overlaps)) return false;
@@ -484,7 +494,11 @@ export class ChunkContext {
                 yaw: this.spawn.yaw,
                 height: elevation + this.groundHeight(this.spawn.position),
                 bed: this.spawn.bed && {
-                    pillow: [this.spawn.bed.pillow[0] + ox, this.spawn.bed.pillow[1] + elevation, this.spawn.bed.pillow[2] + oz],
+                    pillow: [
+                        this.spawn.bed.pillow[0] + ox,
+                        this.spawn.bed.pillow[1] + elevation,
+                        this.spawn.bed.pillow[2] + oz,
+                    ],
                     facing: this.spawn.bed.facing,
                 },
                 homecoming: this.spawn.homecoming && {

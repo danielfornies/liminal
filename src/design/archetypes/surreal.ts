@@ -107,6 +107,7 @@ const invertedOffice: Archetype = {
 const roomInRoom: Archetype = {
     zone: 'palace',
     label: 'Room within a room',
+    takesStairs: false,
     weight: 0.8,
     build: (context) => {
         const { size, random, ceilingHeight } = context;
@@ -235,6 +236,7 @@ const stairsToNowhere: Archetype = {
 const hangingColonnade: Archetype = {
     zone: 'spa',
     label: 'Hanging colonnade',
+    takesStairs: false,
     weight: 0.7,
     build: (context) => {
         const { size, random, ceilingHeight } = context;

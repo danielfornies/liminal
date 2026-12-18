@@ -1,12 +1,13 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { rectsOverlap } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side, sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { edgeAxis, openSpanOf, wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import { addEdgeGuard, addSlab, type GuardOptions } from './organic';
 import { addStairs } from './platforms';
-import { addSwitchback } from './stairs';
+import { addFlight, addSwitchback } from './stairs';
 
 /**
  * Rooms that climb between levels. Where a chunk stands below a neighbour, the layout opens the edge
@@ -253,6 +254,129 @@ export const towerGaps = (tower: StairTower, index: number, count: number): Vec2
     return gaps;
 };
 
+export type WallTowerOptions = {
+    side: Side;
+    arrive: number;
+    direction: 1 | -1;
+    /** Floor heights it climbs through, from the bottom: a switchback between each pair. */
+    heights: readonly number[];
+    style: LevelStyle;
+};
+
+/** How deep from its wall a wall tower reaches: two lanes and the well between them. */
+export const wallTowerDepth = (width: number): number => width * 2 + laneGap;
+
+/** How far along its wall a wall tower runs from where it arrives: a flight and the half landing. */
+const wallTowerLength = (heights: readonly number[], width: number): number => {
+    const halves = heights.slice(1).map((height, index) => (height - heights[index]) / 2);
+    return Math.ceil(Math.max(...halves, 0.2) / maximumRise) * tread + width + 0.4;
+};
+
+/** The ground a wall tower would take, before it is built, its landings between storeys included. */
+export const wallTowerFootprint = (options: Omit<WallTowerOptions, 'style'>, width: number): Rect => {
+    const { arrive, direction, heights } = options;
+    const behind = heights.length > 2 ? width + 0.4 : 0;
+    const ends = [arrive - direction * behind, arrive + direction * wallTowerLength(heights, width)];
+    return wallFrame(options.side).rect([Math.min(...ends), Math.max(...ends)], [0, wallTowerDepth(width) + 0.15]);
+};
+
+/**
+ * The floor before a wall tower's first step, where its outer lane leaves `arrive`: the way onto it,
+ * which a room built round the tower must leave open.
+ */
+const wallTowerFoot = (options: Omit<WallTowerOptions, 'style'>, width: number): Rect => {
+    const { arrive, direction } = options;
+    const ends = [arrive - direction * 1.4, arrive + direction * 0.3];
+    return wallFrame(options.side).rect(
+        [Math.min(...ends), Math.max(...ends)],
+        [width + laneGap - 0.2, wallTowerDepth(width) + 0.8],
+    );
+};
+
+/**
+ * The guards of a wall tower's flight heading `heading`: always on the hand facing the room, and on the
+ * other unless the flight runs in the lane against the wall.
+ */
+const towerGuards = (
+    frame: ReturnType<typeof wallFrame>,
+    guard: GuardOptions,
+    heading: number,
+    wallSide: boolean,
+): { left: GuardOptions | false; right: GuardOptions | false } => {
+    const roomward = Math.cos(heading - Math.PI / 2 - frame.heading) > 0;
+    const left = roomward ? guard : wallSide ? false : guard;
+    const right = roomward ? (wallSide ? false : guard) : guard;
+    return { left, right };
+};
+
+/**
+ * A wall tower's landing across both lanes from `from` to `to` along its wall, `height` up: open against
+ * the wall and at `openAt`, where the flights meet it, with a guard across the well between them there.
+ */
+const towerLanding = (
+    context: ChunkContext,
+    frame: ReturnType<typeof wallFrame>,
+    style: LevelStyle,
+    [from, to, height, openAt]: [number, number, number, number],
+): void => {
+    const [u0, u1] = from < to ? [from, to] : [to, from];
+    const width = style.stair.width;
+    const outline = frame.outline([u0, u1], [0, wallTowerDepth(width)]);
+    // Edge 0 lies against the wall; the edge at `openAt` meets the flights.
+    addSlab(context, outline, height, {
+        thickness: 0.4,
+        material: style.stair.material,
+        sideMaterial: style.fascia,
+        guard: style.guard,
+        openEdges: [0, Math.abs(openAt - u1) < 1e-6 ? 1 : 3],
+    });
+    addEdgeGuard(context, frame.point(openAt, width), frame.point(openAt, width + laneGap), height, style.guard);
+};
+
+/**
+ * A stair tower hugging the wall at `side`: switchbacks running along the wall in two lanes, the outer
+ * one leaving `arrive` in `direction`, a half landing at the far end, the lane against the wall coming
+ * back to `arrive` a storey up, stacked storey over storey. It keeps to a strip `wallTowerDepth` deep,
+ * out of the way of the room. Between storeys it lays a landing beyond `arrive`; at the top, whatever it
+ * arrives at (a balcony) meets it there.
+ */
+export const addWallTower = (context: ChunkContext, options: WallTowerOptions): void => {
+    const { side, arrive, direction, heights, style } = options;
+    const width = style.stair.width;
+    const frame = wallFrame(side);
+    const [inner, outer] = [width / 2, width + laneGap + width / 2];
+    const run = wallTowerLength(heights, width) - width - 0.4;
+    const away = Math.atan2(
+        frame.point(arrive + direction, 0)[1] - frame.point(arrive, 0)[1],
+        frame.point(arrive + direction, 0)[0] - frame.point(arrive, 0)[0],
+    );
+    const flight = (start: Vec2, heading: number, [from, to]: Vec2, wallSide: boolean) =>
+        addFlight(context, {
+            start,
+            heading,
+            width,
+            from,
+            to,
+            material: style.stair.material,
+            sideMaterial: style.fascia,
+            support: { kind: 'floating', thickness: 0.4 },
+            ...towerGuards(frame, style.guard, heading, wallSide),
+        });
+    for (let index = 0; index < heights.length - 1; index++) {
+        const [from, to] = [heights[index], heights[index + 1]];
+        const half = (from + to) / 2;
+        const turn = arrive + direction * run;
+        flight(frame.point(arrive, outer), away, [from, half], false);
+        towerLanding(context, frame, style, [turn, turn + direction * (width + 0.4), half, turn]);
+        flight(frame.point(turn, inner), away + Math.PI, [half, to], true);
+        if (index < heights.length - 2)
+            towerLanding(context, frame, style, [arrive - direction * (width + 0.4), arrive, to, arrive]);
+    }
+    const footprint = wallTowerFootprint(options, width);
+    context.placement.reserve(footprint);
+    context.stairwells.push(wallTowerFoot(options, width), footprint);
+};
+
 /** The end of a wall run at `along` 0 or the chunk's size: the side of the chunk it meets there. */
 const cornerSide = (side: Side, atStart: boolean): Side =>
     edgeAxis(side) === 'x' ? (atStart ? 'w' : 'e') : atStart ? 'n' : 's';
@@ -262,6 +386,136 @@ export type ReachOptions = {
     skip?: (opening: RaisedOpening) => boolean;
     /** Walls that already carry balconies, whose corners the new ones keep clear of. */
     crowded?: readonly Side[];
+    /**
+     * Climbs by stair towers hugging the walls where one fits, and balconies as deep as they are, so the
+     * climb keeps to the walls of a room built round it.
+     */
+    hug?: boolean;
+    /** Ground the room keeps for something of its own, which the stairs and balconies stay out of. */
+    avoid?: readonly Rect[];
+};
+
+/**
+ * A way up to a raised opening along the walls: a wall tower, and the balcony along the opening's wall it
+ * arrives at, `depth` deep over `along`, left open at `gaps` in its front and at its `openEnds`; `endGuard`
+ * guards the end the tower arrives at beyond its inner lane.
+ */
+type WallClimb = {
+    tower: Omit<WallTowerOptions, 'style'>;
+    balcony: { along: Vec2; depth: number; gaps: Vec2[]; openEnds: [boolean, boolean]; endGuard?: number };
+};
+
+/**
+ * The ways to climb to `opening` by a wall tower: on its own wall beside it, arriving at the end of a
+ * balcony as deep as the tower; or on a neighbouring wall, arriving at the corner where the balcony starts.
+ */
+const wallClimbs = (
+    context: ChunkContext,
+    opening: RaisedOpening,
+    style: LevelStyle,
+    bounds: Vec2,
+    raisedSides: ReadonlySet<Side>,
+): WallClimb[] => {
+    const { size, random } = context;
+    const { side, level, span } = opening;
+    const width = style.stair.width;
+    const heights = towerHeights(0, level);
+    const edge = worldConfig.wallHalfThickness;
+    const besides = random.shuffle([1, -1] as const).flatMap((direction): WallClimb[] => {
+        const arrive = direction === 1 ? span[1] + 0.6 : span[0] - 0.6;
+        const far = arrive + direction * wallTowerLength(heights, width);
+        if (far > bounds[1] + 1e-6 || far < bounds[0] - 1e-6) return [];
+        const along: Vec2 =
+            direction === 1
+                ? [Math.max(bounds[0], span[0] - 0.6), arrive]
+                : [arrive, Math.min(bounds[1], span[1] + 0.6)];
+        const openEnds: [boolean, boolean] = direction === 1 ? [false, true] : [true, false];
+        const depth = Math.max(style.depth, wallTowerDepth(width));
+        return [
+            {
+                tower: { side, arrive, direction, heights },
+                balcony: { along, depth, gaps: [], openEnds, endGuard: arrive },
+            },
+        ];
+    });
+    const around = random.shuffle([true, false]).flatMap((atStart): WallClimb[] => {
+        const wall = cornerSide(side, atStart);
+        const { shape, level: wallLevel } = context.info.edges[wall];
+        if (raisedSides.has(wall) || shape.kind === 'open' || (shape.kind !== 'wall' && wallLevel > 0.05)) return [];
+        const corner = cornerSide(wall, true) === side;
+        const tower = {
+            side: wall,
+            arrive: corner ? edge + style.depth : size - edge - style.depth,
+            direction: corner ? (1 as const) : (-1 as const),
+            heights,
+        };
+        const along: Vec2 = atStart
+            ? [edge, Math.min(bounds[1], span[1] + 0.6)]
+            : [Math.max(bounds[0], span[0] - 0.6), size - edge];
+        const gaps: Vec2[] = [atStart ? [edge, edge + width] : [size - edge - width, size - edge]];
+        const openEnds: [boolean, boolean] = atStart ? [true, false] : [false, true];
+        return [{ tower, balcony: { along, depth: style.depth, gaps, openEnds } }];
+    });
+    return [...besides, ...around];
+};
+
+/** Whether a wall climb stands inside the chunk, clear of what is built and kept, `avoid` included. */
+const fitsWallClimb = (context: ChunkContext, climb: WallClimb, side: Side, width: number, avoid: readonly Rect[]) => {
+    const { size } = context;
+    const edge = worldConfig.wallHalfThickness;
+    const footprint = wallTowerFootprint(climb.tower, width);
+    const balcony = wallFrame(side).rect(climb.balcony.along, [0, climb.balcony.depth]);
+    const inside =
+        footprint.x0 > edge - 0.01 &&
+        footprint.z0 > edge - 0.01 &&
+        footprint.x1 < size - edge + 0.01 &&
+        footprint.z1 < size - edge + 0.01;
+    const kept = (rect: Rect) => !avoid.some((other) => rectsOverlap(other, rect));
+    return (
+        inside &&
+        kept(footprint) &&
+        kept(balcony) &&
+        context.placement.isFree(footprint, { borderMargin: 0 }) &&
+        context.isClear(footprint)
+    );
+};
+
+const buildWallClimb = (context: ChunkContext, opening: RaisedOpening, climb: WallClimb, style: LevelStyle) => {
+    const { side, level } = opening;
+    const frame = wallFrame(side);
+    const { along, depth, gaps, openEnds, endGuard } = climb.balcony;
+    addWallTower(context, { ...climb.tower, style });
+    addBalcony(context, side, along, level, { ...style, depth }, { gaps, openEnds });
+    if (endGuard !== undefined)
+        addEdgeGuard(
+            context,
+            frame.point(endGuard, style.stair.width),
+            frame.point(endGuard, depth),
+            level,
+            style.guard,
+        );
+    // Nothing tall may stand under the balcony and pierce its floor.
+    context.placement.reserve(frame.rect(along, [0, depth + 0.3]));
+    context.stairwells.push(frame.rect(along, [0, depth]));
+};
+
+/**
+ * Reaches `opening` by a balcony and a wall tower, the first way that fits between `bounds` along its
+ * wall (see {@link wallClimbs}). Returns false, having built nothing, where none does.
+ */
+const hugWalls = (
+    context: ChunkContext,
+    opening: RaisedOpening,
+    style: LevelStyle,
+    bounds: Vec2,
+    raisedSides: ReadonlySet<Side>,
+    avoid: readonly Rect[],
+): boolean => {
+    const climb = wallClimbs(context, opening, style, bounds, raisedSides).find((each) =>
+        fitsWallClimb(context, each, opening.side, style.stair.width, avoid),
+    );
+    if (climb) buildWallClimb(context, opening, climb, style);
+    return climb !== undefined;
 };
 
 /**
@@ -289,6 +543,10 @@ export const reachRaisedOpenings = (
         const margin = (atStart: boolean) =>
             raisedSides.has(cornerSide(side, atStart)) ? style.depth + 0.2 : worldConfig.wallHalfThickness + 0.05;
         const [lowest, highest] = [margin(true), size - margin(false)];
+        if (options.hug && hugWalls(context, opening, style, [lowest, highest], raisedSides, options.avoid ?? [])) {
+            reached.push(opening);
+            continue;
+        }
         const heights = towerHeights(0, level);
         const middle = (span[0] + span[1]) / 2;
         const hands: (1 | -1)[] = random.chance(0.5) ? [1, -1] : [-1, 1];
@@ -319,6 +577,9 @@ export const reachRaisedOpenings = (
             Math.min(highest, Math.max(span[1] + 0.6, tower.arriving[1] + 0.4, tower.leaving[1] + 0.4)),
         ];
         addBalcony(context, side, along, level, style, { gaps: [tower.arriving] });
+        // Nothing tall may stand under it and pierce its floor.
+        context.placement.reserve(wallFrame(side).rect(along, [0, style.depth + 0.3]));
+        context.stairwells.push(wallFrame(side).rect(along, [0, style.depth]), tower.footprint);
         reached.push(opening);
     }
     return reached;

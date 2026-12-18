@@ -171,6 +171,8 @@ export type WellStairOptions = {
     guard?: GuardOptions;
     /** Floating flights show a stepped soffit; solid ones fill down to `to`. */
     floating?: boolean;
+    /** The wall the first flight runs along: 0 north (the default), 1 east, 2 south, 3 west. */
+    firstWall?: number;
 };
 
 /** Distance along each wall of `rect` and inward from it, as a point, going round north, east, south, west. */
@@ -212,32 +214,64 @@ const addCornerLanding = (
         );
 };
 
+type WellFlight = { wall: number; startAlong: number; from: number; to: number; last: boolean };
+
+/** The flights of a well stair, as {@link addWellStair} builds them, each on the wall it runs along. */
+const planWellStair = (rect: Rect, options: WellStairOptions): WellFlight[] => {
+    const { width } = options;
+    const direction = Math.sign(options.to - options.from);
+    const flights: WellFlight[] = [];
+    let height = options.from;
+    for (let turn = 0; Math.abs(options.to - height) > 1e-6 && turn < 12; turn++) {
+        const wall = ((options.firstWall ?? 0) + turn) % 4;
+        const startAlong = turn === 0 ? 0 : width;
+        const room = Math.floor((wallFrame(rect, wall).length - width - startAlong) / 0.3);
+        const needed = Math.ceil(Math.abs(options.to - height) / maximumRise);
+        const last = Math.min(room, needed) >= needed;
+        const next = last ? options.to : height + direction * Math.min(room, needed) * maximumRise * 0.95;
+        flights.push({ wall, startAlong, from: height, to: next, last });
+        height = next;
+    }
+    return flights;
+};
+
 /**
- * A stair winding round the inside walls of the well `rect`, from `from` at the north-west corner of
- * its north wall, along the north, east, south and west walls in turn, with a landing at each corner,
- * until it reaches `to`. Its open side is guarded. Returns where it ends.
+ * The wall (0 north, 1 east, 2 south, 3 west) a well stair in `rect` must start along for its last
+ * flight to end against the wall `before`: the wall at its foot then has no flight low down.
+ */
+export const wellStairStartFor = (rect: Rect, options: WellStairOptions, before: number): number =>
+    [0, 1, 2, 3].find((firstWall) => {
+        const flights = planWellStair(rect, { ...options, firstWall });
+        return (flights[flights.length - 1].wall + 1) % 4 === before;
+    }) ?? (before + 2) % 4;
+
+/**
+ * Where along the closed outline of `rect` from its north-west corner (north, east, south, west) a well
+ * stair starting along `firstWall` is stepped onto from the floor: the last `width` before that wall.
+ */
+export const wellStairEntry = (rect: Rect, firstWall: number, width: number): Vec2 => {
+    const lengths = [rect.x1 - rect.x0, rect.z1 - rect.z0, rect.x1 - rect.x0, rect.z1 - rect.z0];
+    const start =
+        lengths.slice(0, firstWall).reduce((sum, length) => sum + length, 0) || lengths[0] * 2 + lengths[1] * 2;
+    return [start - width, start];
+};
+
+/**
+ * A stair winding round the inside walls of the well `rect`, from `from` at the start of one wall (the
+ * north wall's west end unless `firstWall` says another), along the walls in turn clockwise from above,
+ * with a landing at each corner, until it reaches `to`. Its open side is guarded. Returns where it ends.
  */
 export const addWellStair = (context: ChunkContext, rect: Rect, options: WellStairOptions): Vec2 => {
     const { width } = options;
-    const direction = Math.sign(options.to - options.from);
-    let height = options.from;
     let end: Vec2 = [rect.x0, rect.z0];
-    for (let turn = 0; Math.abs(options.to - height) > 1e-6 && turn < 12; turn++) {
-        const side = turn % 4;
+    for (const { wall: side, startAlong, from, to, last } of planWellStair(rect, options)) {
         const wall = wallFrame(rect, side);
-        const startAlong = turn === 0 ? 0 : width;
-        const room = Math.floor((wall.length - width - startAlong) / 0.3);
-        const steps = Math.min(room, Math.ceil(Math.abs(options.to - height) / maximumRise));
-        const next =
-            steps >= Math.ceil(Math.abs(options.to - height) / maximumRise)
-                ? options.to
-                : height + direction * steps * maximumRise * 0.95;
         const flight = addFlight(context, {
             start: wall.point(startAlong, width / 2),
             heading: wall.heading,
             width,
-            from: height,
-            to: next,
+            from,
+            to,
             material: options.material,
             sideMaterial: options.sideMaterial,
             support:
@@ -247,10 +281,8 @@ export const addWellStair = (context: ChunkContext, rect: Rect, options: WellSta
             left: false,
             right: options.guard ?? {},
         });
-        height = next;
         end = flight.end;
-        if (Math.abs(options.to - height) < 1e-6) break;
-        addCornerLanding(context, wall, startAlong + flight.length, height, options);
+        if (!last) addCornerLanding(context, wall, startAlong + flight.length, to, options);
     }
     return end;
 };

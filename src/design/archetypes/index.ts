@@ -15,7 +15,7 @@ import { fieldArchetypes } from './field';
 import { forestArchetypes } from './forest';
 import { furnitureStoreArchetypes } from './furnitureStore';
 import { hotelArchetypes } from './hotel';
-import { levelArchetypes } from './levels';
+import { climbToRaisedOpenings, levelArchetypes } from './levels';
 import { megastructureArchetypes } from './megastructure';
 import { nightPoolArchetypes } from './nightPools';
 import { officeArchetypes } from './office';
@@ -28,7 +28,10 @@ import { spaArchetypes } from './spa';
 import { streetArchetypes } from './street';
 import { surrealArchetypes } from './surreal';
 
-/** An archetype that, once its room is built, lets its zone dress it (see {@link dressRoom}). */
+/**
+ * An archetype that first climbs to any raised opening it is not built to reach itself (see
+ * {@link climbToRaisedOpenings}), and once its room is built, lets its zone dress it (see {@link dressRoom}).
+ */
 const dressed = <T extends Record<string, Archetype>>(recipes: T): T =>
     Object.fromEntries(
         Object.entries(recipes).map(([id, archetype]) => [
@@ -36,6 +39,8 @@ const dressed = <T extends Record<string, Archetype>>(recipes: T): T =>
             {
                 ...archetype,
                 build: (context: ChunkContext) => {
+                    if (archetype.connector === undefined && archetype.takesStairs !== false)
+                        climbToRaisedOpenings(context);
                     archetype.build(context);
                     dressRoom(context);
                 },
@@ -88,8 +93,22 @@ export const archetypeWeights = (zone: ZoneId): Partial<Record<ArchetypeId, numb
             .map((id) => [id, archetypes[id].weight]),
     );
 
-/** Whether an archetype's room climbs to openings above its floor. */
+/** Whether an archetype's room is built to climb to openings above its floor. */
 export const isConnector = (id: ArchetypeId): boolean => archetypes[id].connector !== undefined;
+
+/**
+ * Whether an archetype's room, in `zone`, reaches openings above its floor: rooms built to climb
+ * anywhere, and indoors, every room with space for a stair.
+ */
+export const climbsIn = (id: ArchetypeId, zone: ZoneId): boolean =>
+    isConnector(id) || (zones[zone].enclosure === 'indoor' && archetypes[id].takesStairs !== false);
+
+/** Relative odds of each room that descends to a lower neighbour in `zone`, each with the drops it takes. */
+export const descenderWeights = (zone: ZoneId): { id: ArchetypeId; weight: number; drops: [number, number] }[] =>
+    typedKeys(archetypes).flatMap((id) => {
+        const { descender } = archetypes[id];
+        return archetypes[id].zone === zone && descender ? [{ id, ...descender }] : [];
+    });
 
 /**
  * Relative odds of each room that climbs to a higher neighbour in `zone`: the zone's own, or else the
