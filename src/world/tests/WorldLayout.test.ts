@@ -29,7 +29,12 @@ describe('WorldLayout', () => {
     test('starts in the bedroom, walled in but for its one door', () => {
         for (const seed of [7, 8, 9]) {
             const layout = new WorldLayout(seed, emptySave());
-            expect(layout.chunk({ x: 0, z: 0 })).toEqual({ zone: 'bedroom', archetype: 'bedroom', variant: 0, elevation: 0 });
+            expect(layout.chunk({ x: 0, z: 0 })).toEqual({
+                zone: 'bedroom',
+                archetype: 'bedroom',
+                variant: 0,
+                elevation: 0,
+            });
             const edges = layout.edgesOf({ x: 0, z: 0 });
             const { side: doorSide, span } = bedroomConfig.door;
             for (const side of sides) {
@@ -43,7 +48,12 @@ describe('WorldLayout', () => {
         const layout = new WorldLayout(7, emptySave());
         const edges = layout.edgesOf({ x: 0, z: 0 });
         expect(layout.wakeBedroom()).toBe(true);
-        expect(layout.chunk({ x: 0, z: 0 })).toEqual({ zone: 'realBedroom', archetype: 'bedroom', variant: 0, elevation: 0 });
+        expect(layout.chunk({ x: 0, z: 0 })).toEqual({
+            zone: 'realBedroom',
+            archetype: 'bedroom',
+            variant: 0,
+            elevation: 0,
+        });
         expect(layout.edgesOf({ x: 0, z: 0 })).toEqual(edges);
         expect(layout.wakeBedroom()).toBe(false);
     });

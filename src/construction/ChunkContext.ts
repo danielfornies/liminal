@@ -484,7 +484,11 @@ export class ChunkContext {
                 yaw: this.spawn.yaw,
                 height: elevation + this.groundHeight(this.spawn.position),
                 bed: this.spawn.bed && {
-                    pillow: [this.spawn.bed.pillow[0] + ox, this.spawn.bed.pillow[1] + elevation, this.spawn.bed.pillow[2] + oz],
+                    pillow: [
+                        this.spawn.bed.pillow[0] + ox,
+                        this.spawn.bed.pillow[1] + elevation,
+                        this.spawn.bed.pillow[2] + oz,
+                    ],
                     facing: this.spawn.bed.facing,
                 },
                 homecoming: this.spawn.homecoming && {

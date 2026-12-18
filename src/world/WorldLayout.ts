@@ -431,9 +431,7 @@ export class WorldLayout {
             }
             const theirs = record.elevation ?? 0;
             const rise = level - theirs;
-            const met =
-                Math.abs(rise) < 0.05 ||
-                (rise > 0 && rise <= maximumRise && isConnector(record.archetype));
+            const met = Math.abs(rise) < 0.05 || (rise > 0 && rise <= maximumRise && isConnector(record.archetype));
             if (!met) return theirs;
         }
         return undefined;
