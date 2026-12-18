@@ -4,7 +4,7 @@ import { zones } from '../../design/zones';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { leafPose, leafSegment, swingToward } from '../../shared/doorMath';
 import { distanceToSegment } from '../../shared/geometry';
-import { hashUnit } from '../../shared/random';
+import { hashUnit, type SeededRandom } from '../../shared/random';
 import { rectContains } from '../../shared/rect';
 import type { Door, DoorLeaf, DoorMotion, DoorStyle } from '../../types/doors';
 import type { Vec2, Vec3 } from '../../types/geometry';
@@ -706,17 +706,30 @@ export const addDoNotDisturb = (context: ChunkContext, knob: Vec2, out: Vec2, he
  */
 export type RoomDoorway = { axis: 'x' | 'z'; at: number; span: Vec2; height: number; half: number; into: 1 | -1 };
 
+/** How a room's door is hung and how it is found: its style, how open, which jamb its hinges are on. */
+export type RoomDoorLook = { style: DoorStyle; initial: number; hingeAtStart: boolean; sign?: Door['sign'] };
+
+/**
+ * A room's door as it was left: shut, ajar or standing open, by the weights in `odds`, hinged on either
+ * jamb.
+ */
+export const leftDoor = (
+    random: SeededRandom,
+    style: DoorStyle,
+    odds: { shut: number; ajar: number; open: number } = { shut: 4.5, ajar: 2.5, open: 3 },
+): RoomDoorLook => {
+    const state = random.weighted(odds);
+    const initial = state === 'shut' ? 0 : state === 'ajar' ? random.range(0.08, 0.3) : random.range(0.6, 1);
+    return { style, initial, hingeAtStart: random.chance(0.5) };
+};
+
 /**
  * A real door in a doorway of a wall inside the room, as one between chunks: one leaf, hinged at the
  * start of the opening or its end, swinging into the room as far as the room lets it, with stops round
  * the opening behind it. Hung once the room is furnished, so it knows what stands in its way; returns
  * whether it went up, which it does not where it could not open far enough.
  */
-export const hangRoomDoor = (
-    context: ChunkContext,
-    doorway: RoomDoorway,
-    options: { style: DoorStyle; initial: number; hingeAtStart: boolean; sign?: Door['sign'] },
-): boolean => {
+export const hangRoomDoor = (context: ChunkContext, doorway: RoomDoorway, options: RoomDoorLook): boolean => {
     const { axis, at, height, half, into } = doorway;
     const [start, end] = doorway.span;
     const { style, initial, hingeAtStart, sign } = options;

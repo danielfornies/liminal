@@ -1,6 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf } from '../../construction/edgeFrame';
-import { addDoNotDisturb, hangRoomDoor } from '../../construction/elements/doors';
+import { addDoNotDisturb, hangRoomDoor, leftDoor } from '../../construction/elements/doors';
 import { addGallery as addGalleryRound } from '../../construction/elements/galleries';
 import type { RaisedOpening } from '../../construction/elements/levels';
 import { addEdgeGuard, addSlab, orientedRect, polar } from '../../construction/elements/organic';
@@ -10,11 +10,11 @@ import { addWallPanel } from '../../construction/elements/wallDecor';
 import {
     buildFloorPlan,
     type FloorPlan,
+    hangPlanDoors,
     layFloorPlan,
     openRooms,
     type PlanRoom,
     type PlanStyle,
-    planWallHalf,
     roomCentre,
     spaces,
 } from '../../construction/floorPlan';
@@ -104,10 +104,9 @@ const seatingGroup = (context: ChunkContext, center: Vec2): boolean => {
  * disturb" card on its knob, most often on a door that is shut.
  */
 const guestDoor = (random: SeededRandom) => {
-    const state = random.weighted({ shut: 4.5, ajar: 2.5, open: 3 });
-    const initial = state === 'shut' ? 0 : state === 'ajar' ? random.range(0.08, 0.3) : random.range(0.6, 1);
-    const sign = random.chance(state === 'open' ? 0.04 : 0.24) ? ('doNotDisturb' as const) : undefined;
-    return { style: 'panel' as const, initial, hingeAtStart: random.chance(0.5), sign };
+    const look = leftDoor(random, 'panel');
+    const sign = random.chance(look.initial > 0.5 ? 0.04 : 0.24) ? ('doNotDisturb' as const) : undefined;
+    return { ...look, sign };
 };
 
 /**
@@ -118,24 +117,19 @@ const hangGuestDoors = (context: ChunkContext, plan: FloorPlan): void => {
     const { random } = context;
     const lockedRooms = new Set(plan.rooms.filter((room) => room.locked).map((room) => room.id));
     for (const door of plan.doors) {
-        const point = (along: number, across: number): Vec2 => (door.axis === 'x' ? [along, across] : [across, along]);
         const lockedSide = door.spaces.findIndex((space) => lockedRooms.has(space));
-        if (lockedSide >= 0) {
-            // The shut leaf stands in the middle of the wall; the corridor is the side away from the room.
-            const out = lockedSide === 1 ? -1 : 1;
-            if (random.chance(0.22))
-                addDoNotDisturb(context, point(door.span[1] - 0.09, door.at + out * 0.0225), point(0, out));
-            continue;
-        }
+        if (lockedSide < 0 || !random.chance(0.22)) continue;
+        // The shut leaf stands in the middle of the wall; the corridor is the side away from the room.
+        const out = lockedSide === 1 ? -1 : 1;
+        const point = (along: number, across: number): Vec2 => (door.axis === 'x' ? [along, across] : [across, along]);
+        addDoNotDisturb(context, point(door.span[1] - 0.09, door.at + out * 0.0225), point(0, out));
+    }
+    hangPlanDoors(context, plan, (door) => {
         const room = door.spaces[door.into > 0 ? 1 : 0];
         const fromCorridor = door.spaces.includes(spaces.corridor) && room !== spaces.corridor;
         const look = guestDoor(random);
-        hangRoomDoor(
-            context,
-            { axis: door.axis, at: door.at, span: door.span, height: door.height, half: planWallHalf, into: door.into },
-            { ...look, sign: fromCorridor ? look.sign : undefined },
-        );
-    }
+        return { ...look, sign: fromCorridor ? look.sign : undefined };
+    });
 };
 
 /** The two walls of a room either side of the line from its door to its back wall. */

@@ -1,6 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBasement, type Basement } from '../../construction/elements/basement';
 import { addDescendingShaft } from '../../construction/elements/descent';
+import { hangRoomDoor, leftDoor } from '../../construction/elements/doors';
 import { addBareBulb, addTroffer, addTubeLight, trofferReach, tubeReach } from '../../construction/elements/lighting';
 import { addPathGuard } from '../../construction/elements/organic';
 import { addWellStair, wellStairEntry } from '../../construction/elements/stairs';
@@ -8,6 +9,7 @@ import { addColumn, addSkylight } from '../../construction/elements/structure';
 import {
     buildFloorPlan,
     type FloorPlan,
+    hangPlanDoors,
     layFloorPlan,
     openRooms,
     type PlanRoom,
@@ -231,6 +233,13 @@ const backrooms: Archetype = {
     },
 };
 
+/**
+ * An office's door as the last one out left it: a veneered door with a slit of glass, now and then all
+ * glass, shut less often than not.
+ */
+const officeDoor = (random: SeededRandom, glass = 0) =>
+    leftDoor(random, random.chance(glass) ? 'glass' : 'flush', { shut: 3.5, ajar: 2.5, open: 4 });
+
 const cellular: Archetype = {
     zone: 'office',
     label: 'Corridor and offices',
@@ -269,6 +278,7 @@ const cellular: Archetype = {
                 );
             }
         }
+        for (const { doorway } of rooms) if (doorway) hangRoomDoor(context, doorway, officeDoor(context.random));
     },
 };
 
@@ -479,7 +489,7 @@ const lightOfficePlan = (context: ChunkContext, plan: FloorPlan, budget: number,
 
 /**
  * A floor of an office building as its architect drew it: corridors joining the doorways round a lift core,
- * a court of light or down a spine, offices off them behind doors, half of them shut, fire doors across
+ * a court of light or down a spine, offices off them behind doors, some of them shut, fire doors across
  * the long runs. The same plan in every wing, as though the drawing had been copied too many times.
  */
 const officeWing: Archetype = {
@@ -488,10 +498,11 @@ const officeWing: Archetype = {
     weight: 3,
     build: (context) => {
         const plan = layFloorPlan(context, officePlan);
-        buildFloorPlan(context, plan, { leaf: 'teak', casing: 'doorFrame', leafOpen: 0.75, fireDoors: 9 });
+        buildFloorPlan(context, plan, { leaf: 'teak', casing: 'doorFrame', leafOpen: 0, fireDoors: 9 });
         const courtLights = dressCore(context, plan);
         lightOfficePlan(context, plan, 20 - courtLights, 'troffer');
         for (const room of openRooms(plan)) furnishOffice(context, room);
+        hangPlanDoors(context, plan, () => officeDoor(context.random, 0.1));
     },
 };
 
@@ -618,11 +629,12 @@ const openOffice: Archetype = {
     build: (context) => {
         const { frame, along, across, rect } = placeHall(context, [7.5, 11]);
         const plan = layFloorPlan(context, sideRoomPlan, { halls: [rect] });
-        buildFloorPlan(context, plan, { leaf: 'teak', casing: 'doorFrame', leafOpen: 0.75 });
+        buildFloorPlan(context, plan, { leaf: 'teak', casing: 'doorFrame', leafOpen: 0 });
         deskRows(context, frame, along, across);
         ceilingLightGrid(context, troffers(context), rect);
         lightOfficePlan(context, plan, 10, 'troffer');
         for (const room of openRooms(plan)) furnishSideRoom(context, room);
+        hangPlanDoors(context, plan, () => officeDoor(context.random, 0.3));
         scatterLeftovers(context, 2);
     },
 };

@@ -5,6 +5,7 @@ import { rectCenter } from '../../shared/rect';
 import type { Axis, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
+import { hangRoomDoor, type RoomDoorLook } from '../elements/doors';
 import { buildWallRun, type WallFinish } from '../walls';
 import { type CellRect, cellsToRect, planCell, planCells, spaces } from './grid';
 import { type FloorPlan, planWallHalf } from './plan';
@@ -376,3 +377,18 @@ export const openRooms = (plan: FloorPlan) => plan.rooms.filter((room) => !room.
 
 /** The middle of a room's floor. */
 export const roomCentre = (room: { interior: Rect }): Vec2 => rectCenter(room.interior);
+
+/**
+ * Real doors in the doorways of `plan`'s rooms, each swinging into the space the plan has it open into,
+ * as `look` has it hung and left. Hung once the rooms are furnished, so each knows what stands in its
+ * way; built with `leafOpen: 0`, so no drawn leaf stands where a real one goes. A locked room keeps its
+ * shut leaf.
+ */
+export const hangPlanDoors = (context: ChunkContext, plan: FloorPlan, look: (door: PlanDoor) => RoomDoorLook): void => {
+    const locked = new Set(plan.rooms.filter((room) => room.locked).map((room) => room.id));
+    for (const door of plan.doors) {
+        if (door.spaces.some((space) => locked.has(space))) continue;
+        const { axis, at, span, height, into } = door;
+        hangRoomDoor(context, { axis, at, span, height, half: planWallHalf, into }, look(door));
+    }
+};
