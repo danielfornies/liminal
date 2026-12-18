@@ -13,42 +13,95 @@ const controls = [
     ['Esc', 'pause'],
 ] as const;
 
+/** How many cells the loading bar is drawn with. */
+const progressCells = 24;
+
+/** Loading progress as a row of characters, like an old terminal. */
+const progressBar = (fraction: number): string => {
+    const filled = Math.round(Math.min(1, Math.max(0, fraction)) * progressCells);
+    return '▓'.repeat(filled) + '░'.repeat(progressCells - filled);
+};
+
+/**
+ * The orange date a film camera burns into the corner of a print: today's month and day, in a year of the
+ * nineties that belongs to this world, so every world was photographed in its own year.
+ */
+export const dateStamp = (seed: number, today = new Date()): string => {
+    const pad = (value: number) => String(value).padStart(2, '0');
+    return `'${90 + (Math.abs(Math.trunc(seed)) % 10)} ${pad(today.getMonth() + 1)} ${pad(today.getDate())}`;
+};
+
+/**
+ * The dreamer's overlay, shared by the title and end screens: the world behind it faded and out of focus,
+ * grain, a light leak, and the camera's date in the corner.
+ */
+export const dreamOverlay = (className: string, seed: number, children: (Node | string)[]): HTMLDivElement =>
+    element('div', { className: `title-screen ${className}` }, [
+        element('div', { className: 'light-leak' }),
+        element('div', { className: 'grain' }),
+        ...children,
+        element('div', { className: 'date-stamp', text: dateStamp(seed) }),
+    ]);
+
+/** Shows a new line of the dreamer's voice, surfacing slowly. */
+export const murmur = (line: HTMLElement, text: string): void => {
+    if (line.textContent === text) return;
+
+    line.textContent = text;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    line.animate(
+        [
+            { opacity: 0, filter: 'blur(4px)' },
+            { opacity: 1, filter: 'blur(0)' },
+        ],
+        { duration: 1400, easing: 'ease-out' },
+    );
+};
+
 /** The title card: loading progress, the world seed, and the way back in after pausing. */
 export class TitleScreen {
     private readonly root: HTMLDivElement;
-    private readonly progress = element('div', { className: 'progress-fill' });
-    private readonly status = element('p', { className: 'status', text: 'Generating surfaces…' });
-    private readonly seedInput = element('input', { attributes: { type: 'text', spellcheck: 'false' } });
+    private readonly progress = element('div', {
+        className: 'progress',
+        text: progressBar(0),
+        attributes: { 'aria-hidden': 'true' },
+    });
+    private readonly status = element('p', {
+        className: 'status',
+        text: 'Generating surfaces…',
+        attributes: { 'aria-live': 'polite' },
+    });
+    private readonly seedInput = element('input', {
+        attributes: { type: 'text', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'World seed' },
+    });
     private readonly enterButton = element('button', { text: 'Enter', attributes: { disabled: '' } });
 
     constructor(parent: HTMLElement, seed: number, actions: TitleScreenActions) {
         this.seedInput.value = String(seed);
-        const newWorldButton = element('button', { className: 'secondary', text: 'New world' });
+        const newWorldButton = element('button', { text: 'New world' });
         this.enterButton.addEventListener('click', actions.enter);
         newWorldButton.addEventListener('click', () => actions.newWorld(this.seedInput.value));
-        this.root = element('div', { className: 'title-screen' }, [
+        this.root = dreamOverlay('loading', seed, [
             element('div', { className: 'card' }, [
-                element('h1', { text: 'WAKE UP' }),
-                element('div', { className: 'progress' }, [this.progress]),
+                element('h1', { text: 'WAKE UP', attributes: { 'data-text': 'WAKE UP' } }),
                 this.status,
-                element('label', { className: 'seed' }, ['World seed', this.seedInput]),
+                this.progress,
                 element('div', { className: 'buttons' }, [this.enterButton, newWorldButton]),
-                element(
-                    'dl',
-                    { className: 'controls' },
-                    controls.flatMap(([key, action]) => [
-                        element('dt', { text: key }),
-                        element('dd', { text: action }),
-                    ]),
-                ),
+                element('label', { className: 'seed' }, ['seed', this.seedInput]),
             ]),
+            element(
+                'dl',
+                { className: 'controls' },
+                controls.flatMap(([key, action]) => [element('dt', { text: key }), element('dd', { text: action })]),
+            ),
         ]);
         parent.append(this.root);
     }
 
     showProgress(fraction: number, message: string): void {
-        this.progress.style.width = `${Math.round(fraction * 100)}%`;
-        this.status.textContent = message;
+        this.progress.textContent = progressBar(fraction);
+        murmur(this.status, message);
     }
 
     /** `home` when the player came home through the exit and has yet to sleep; `awake` once they have woken. */
@@ -60,8 +113,9 @@ export class TitleScreen {
                   ? 'You woke from this dream once. The way out is still there.'
                   : resumed
                     ? 'The dream remembers where you were.'
-                    : 'Ready.';
+                    : 'Somewhere, a door has been left open.';
         this.showProgress(1, message);
+        this.root.classList.remove('loading');
         this.enterButton.removeAttribute('disabled');
     }
 

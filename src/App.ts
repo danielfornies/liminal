@@ -209,7 +209,7 @@ export class App {
             enter: () => this.enter(),
             newWorld: (text) => this.openSeed(text.trim() === String(options.seed) ? randomSeed() : seedFromText(text)),
         });
-        this.ending = new EndScreen(root, {
+        this.ending = new EndScreen(root, options.seed, {
             newWorld: () => this.openSeed(randomSeed()),
             keepWandering: () => {
                 this.ending.hide();

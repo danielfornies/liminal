@@ -1,4 +1,5 @@
 import { element } from './dom';
+import { dreamOverlay } from './TitleScreen';
 
 export type EndScreenActions = { newWorld: () => void; keepWandering: () => void };
 
@@ -15,14 +16,14 @@ export class EndScreen {
     private readonly root: HTMLDivElement;
     private readonly summary = element('p', { className: 'status' });
 
-    constructor(parent: HTMLElement, actions: EndScreenActions) {
+    constructor(parent: HTMLElement, seed: number, actions: EndScreenActions) {
         const newWorldButton = element('button', { text: 'New world' });
-        const wanderButton = element('button', { className: 'secondary', text: 'Keep wandering' });
+        const wanderButton = element('button', { text: 'Keep wandering' });
         newWorldButton.addEventListener('click', actions.newWorld);
         wanderButton.addEventListener('click', actions.keepWandering);
-        this.root = element('div', { className: 'title-screen end-screen hidden' }, [
+        this.root = dreamOverlay('end-screen hidden', seed, [
             element('div', { className: 'card' }, [
-                element('h1', { text: 'AWAKE' }),
+                element('h1', { text: 'AWAKE', attributes: { 'data-text': 'AWAKE' } }),
                 element('p', { className: 'subtitle', text: 'You found the way out, and woke up.' }),
                 this.summary,
                 element('div', { className: 'buttons' }, [newWorldButton, wanderButton]),
