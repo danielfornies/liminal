@@ -186,16 +186,21 @@ export class ChunkContext {
 
     /**
      * Whether a circle of `radius` at `point` stands on plain floor, clear of everything built so far
-     * that reaches into the heights `span`: no collider, no floor above or below the floor plane, no rise
-     * in the ground, and inside the chunk. Doors check their swing with it. Chunk coordinates.
+     * that reaches into the heights `span`: no collider, no floor within that reach, no pit that a floor at
+     * ground level does not cover, no rise in the ground, and inside the chunk. Doors check their swing with it. Chunk coordinates.
      */
     isFloorClear(point: Vec2, radius: number, span: { bottom: number; top: number }): boolean {
         const [x, z] = point;
         if (x < radius || z < radius || x > this.size - radius || z > this.size - radius) return false;
         if (this.groundHeight(point) > 0.04) return false;
-        const raised = (region: FloorRegion) =>
-            regionContains(region, point) && Math.abs(regionHeight(region, point)) > 0.04;
-        if (this.floorRegions.some(raised)) return false;
+        const heights = this.floorRegions
+            .filter((region) => regionContains(region, point))
+            .map((region) => regionHeight(region, point));
+        // A floor within the leaf's reach blocks it, and so does a pit, unless a floor at ground level spans it:
+        // a basement under a slab, or a gallery overhead, leaves the swing free.
+        if (heights.some((height) => height > 0.04 && height < span.top)) return false;
+        if (heights.some((height) => height < -0.04) && !heights.some((height) => Math.abs(height) <= 0.04))
+            return false;
         const reaches = (collider: Collider) =>
             (collider.bottom ?? Number.NEGATIVE_INFINITY) < span.top &&
             (collider.top ?? Number.POSITIVE_INFINITY) > span.bottom;

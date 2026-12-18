@@ -164,3 +164,30 @@ describe('doors in the world', () => {
         expect(hung).toBeGreaterThan(5);
     });
 });
+
+describe('room for a leaf to swing', () => {
+    const fresh = () =>
+        new ChunkContext(new WorldLayout(9, emptySave(), { zone: 'office' }).commitInfo({ x: 3, z: 3 }));
+    const whole = { x0: 0, z0: 0, x1: 16, z1: 16 };
+    const span = { bottom: 0.05, top: 2.2 };
+    const clear = (context: ChunkContext) => context.isFloorClear([8, 8], 0.06, span);
+
+    test('a basement under a floor slab, or a gallery overhead, leaves it free', () => {
+        const basement = fresh();
+        basement.addFloorRegion(whole, -2.9);
+        basement.addFloorRegion(whole, 0);
+        expect(clear(basement)).toBe(true);
+        const gallery = fresh();
+        gallery.addFloorRegion(whole, 4);
+        expect(clear(gallery)).toBe(true);
+    });
+
+    test('a pit with nothing over it, or a floor within its reach, blocks it', () => {
+        const pit = fresh();
+        pit.addFloorRegion(whole, -1.4, true);
+        expect(clear(pit)).toBe(false);
+        const platform = fresh();
+        platform.addFloorRegion(whole, 0.6);
+        expect(clear(platform)).toBe(false);
+    });
+});
