@@ -18,8 +18,6 @@ import { zones } from './zones';
  * world goes on, but walled off. Lengths are in chunks.
  */
 export const journeyConfig = {
-    /** How far the far end lies from the bedroom, along the band. */
-    length: [36, 46] as [number, number],
     /** How far the band may set off from straight out of the bedroom door, either way, in radians. */
     headingSpread: 0.55,
     /** The band winds from side to side this far, over this length, after running straight this far. */
@@ -28,8 +26,7 @@ export const journeyConfig = {
     halfWidth: { base: 4.2, swing: 1.8, wavelength: 13, least: 2.6 },
     /** The band opens round the bedroom as a disc this wide: the spa and its back-of-house. */
     startRadius: 6,
-    /** Families of themes along the band, the baths round the bedroom first. */
-    families: 4,
+    /** The family of themes round the bedroom, first along the band. */
     start: 'baths' as FamilyId,
     /** Half the stretch over which one family gives way to the next. */
     blend: 4,
@@ -62,6 +59,46 @@ export const journeyConfig = {
     },
 } as const;
 
+/**
+ * How long the walk is, by the edition of the rules a world was planned by: a world keeps its edition in
+ * its save, so changing how long journeys are never moves the far end of a world already walked. `families`
+ * is how many families of themes the band runs through: the least on the shortest band, the most on the
+ * longest. Add an edition, rather than change one, to make journeys of a new shape.
+ */
+export const journeyEditions = {
+    /** The first journeys: a short walk through four families. */
+    1: { length: [36, 46], families: [4, 4] },
+    /** A long walk, each family lasting a good stretch of it. */
+    2: { length: [120, 160], families: [5, 6] },
+} as const satisfies Record<number, { length: [number, number]; families: [number, number] }>;
+
+export type JourneyEdition = keyof typeof journeyEditions;
+
+/** The edition new worlds are planned by. */
+export const latestJourney: JourneyEdition = 2;
+
+export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
+    typeof value === 'number' && value in journeyEditions;
+
+/**
+ * The edition each world's journey is laid by, by seed, as its layout said when it was opened; any other
+ * seed is laid by the latest. One world is walked at a time, so the seed alone says which.
+ */
+const editions = new Map<number, JourneyEdition>();
+
+export const useJourneyEdition = (seed: number, edition: JourneyEdition): void => {
+    if (edition === latestJourney) editions.delete(seed);
+    else editions.set(seed, edition);
+};
+
+export const journeyEditionOf = (seed: number): JourneyEdition => editions.get(seed) ?? latestJourney;
+
+/**
+ * A key for caches of anything worked out from a world's seed and its journey: the seed, with the edition
+ * of its journey, so worlds of one seed laid by different editions never share what they work out.
+ */
+export const worldKey = (seed: number): string => `${seed}/${journeyEditionOf(seed)}`;
+
 /** A point along the band's middle line, `along` chunks from the bedroom, and the way it runs there. */
 type SpineSample = { x: number; z: number; along: number; tangent: Vec2 };
 
@@ -81,6 +118,7 @@ export type DeadEnd = {
 };
 
 export type JourneyPlan = {
+    edition: JourneyEdition;
     length: number;
     families: FamilyId[];
     spine: SpineSample[];
@@ -108,24 +146,38 @@ const affinity = (a: FamilyId, b: FamilyId): number => {
 
 /**
  * The families of themes along the band, in order: the baths first, then each a relative of the one
- * before where any is left, so one gives way to the next through the themes they share.
+ * before, so one gives way to the next through the themes they share. Each is drawn by its weight among
+ * the relatives left; where a draw leaves no relative for the next, another is tried, and only where no
+ * chain of relatives runs long enough do unrelated families carry on from the longest.
  */
-const chooseFamilies = (seed: number): FamilyId[] => {
+const chooseFamilies = (seed: number, count: number): FamilyId[] => {
     const random = new SeededRandom(hash(seed, 'journey', 'families'));
     const all = typedKeys(regionConfig.families);
-    const order: FamilyId[] = [journeyConfig.start];
-    while (order.length < Math.min(journeyConfig.families, all.length)) {
+    const wanted = Math.min(count, all.length);
+    let longest: FamilyId[] = [];
+    const extend = (order: FamilyId[]): FamilyId[] | undefined => {
+        if (order.length > longest.length) longest = order;
+        if (order.length === wanted) return order;
         const last = order[order.length - 1];
-        const left = all.filter((id) => !order.includes(id));
         const related = Object.fromEntries(
-            left.map((id) => [id, regionConfig.families[id].weight * affinity(last, id)]),
+            all
+                .filter((id) => !order.includes(id))
+                .map((id) => [id, regionConfig.families[id].weight * affinity(last, id)])
+                .filter(([, weight]) => (weight as number) > 0),
         ) as Partial<Record<FamilyId, number>>;
-        const anyRelated = Object.values(related).some((weight) => (weight ?? 0) > 0);
-        order.push(
-            random.weighted(
-                anyRelated ? related : Object.fromEntries(left.map((id) => [id, regionConfig.families[id].weight])),
-            ),
-        );
+        while (Object.keys(related).length) {
+            const next = random.weighted(related);
+            const chain = extend([...order, next]);
+            if (chain) return chain;
+            delete related[next];
+        }
+        return undefined;
+    };
+    const order = extend([journeyConfig.start]) ?? [...longest];
+    while (order.length < wanted) {
+        const left = all.filter((id) => !order.includes(id));
+        const odds = Object.fromEntries(left.map((id) => [id, regionConfig.families[id].weight]));
+        order.push(random.weighted(odds as Partial<Record<FamilyId, number>>));
     }
     return order;
 };
@@ -258,9 +310,11 @@ const growDeadEnds = (seed: number, length: number, spine: SpineSample[], places
     return deadEnds;
 };
 
-const layJourney = (seed: number): JourneyPlan => {
-    const [shortest, longest] = journeyConfig.length;
-    const length = shortest + hashUnit(seed, 'journey', 'length') * (longest - shortest);
+const layJourney = (seed: number, edition: JourneyEdition): JourneyPlan => {
+    const { length: span, families } = journeyEditions[edition];
+    const [shortest, longest] = span;
+    const stretch = hashUnit(seed, 'journey', 'length');
+    const length = shortest + stretch * (longest - shortest);
     const spine = laySpine(seed, length);
     const reach = journeyConfig.halfWidth.base + journeyConfig.halfWidth.swing + journeyConfig.deadEnds.reach[1] + 4;
     const xs = spine.map(({ x }) => x);
@@ -279,8 +333,9 @@ const layJourney = (seed: number): JourneyPlan => {
     }
     const deadEnds = growDeadEnds(seed, length, spine, places);
     return {
+        edition,
         length,
-        families: chooseFamilies(seed),
+        families: chooseFamilies(seed, Math.round(families[0] + stretch * (families[1] - families[0]))),
         spine,
         places,
         deadEnds,
@@ -288,15 +343,16 @@ const layJourney = (seed: number): JourneyPlan => {
     };
 };
 
-const plans = new Map<number, JourneyPlan>();
+const plans = new Map<string, JourneyPlan>();
 
-/** The shape of a world's journey: pure, from the seed alone. */
+/** The shape of a world's journey: pure, from the seed and the edition of the rules it is laid by. */
 export const journeyPlan = (seed: number): JourneyPlan => {
-    let plan = plans.get(seed);
+    const key = worldKey(seed);
+    let plan = plans.get(key);
     if (!plan) {
         if (plans.size > 16) plans.clear();
-        plan = layJourney(seed);
-        plans.set(seed, plan);
+        plan = layJourney(seed, journeyEditionOf(seed));
+        plans.set(key, plan);
     }
     return plan;
 };

@@ -1,4 +1,4 @@
-import { drawTheme, familyMixAt } from '../design/journey';
+import { drawTheme, familyMixAt, worldKey } from '../design/journey';
 import { chunkStrangeness } from '../design/strangeness';
 import { kinship, transitionConfig, yieldsTo } from '../design/transitions';
 import { type FamilyId, regionConfig } from '../design/worldConfig';
@@ -79,7 +79,7 @@ const warped = (seed: number, { x, z }: ChunkCoordinates): Point => {
     return { x: x + 0.5 + bend('x'), z: z + 0.5 + bend('z') };
 };
 
-/** Themes already drawn for districts, by seed and district cell; the rules are pure, so they never go stale. */
+/** Themes already drawn for districts, by world and district cell; the rules are pure, so they never go stale. */
 const districtThemes = new Map<string, { family: FamilyId; zone: ZoneId }>();
 
 /**
@@ -88,7 +88,7 @@ const districtThemes = new Map<string, { family: FamilyId; zone: ZoneId }>();
  * to the next take either, or a theme both share.
  */
 const districtTheme = (seed: number, cell: Cell, point: Point): { family: FamilyId; zone: ZoneId } => {
-    const key = `${seed},${cell.x},${cell.z}`;
+    const key = `${worldKey(seed)},${cell.x},${cell.z}`;
     let theme = districtThemes.get(key);
     if (!theme) {
         if (districtThemes.size > 50_000) districtThemes.clear();
@@ -135,13 +135,13 @@ export const districtOf = (seed: number, coordinates: ChunkCoordinates): Distric
     return { family, zone, depth: Math.min(depth, outside) };
 };
 
-/** Raw zones already worked out, by seed and chunk; the rules are pure, so they never go stale. */
+/** Raw zones already worked out, by world and chunk; the rules are pure, so they never go stale. */
 const rawZones = new Map<string, ZoneId>();
 const rawZoneCacheLimit = 200_000;
 
 /** The zone the rules give a chunk before stray single chunks are smoothed away. */
 const rawZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => {
-    const key = `${seed},${coordinates.x},${coordinates.z}`;
+    const key = `${worldKey(seed)},${coordinates.x},${coordinates.z}`;
     let zone = rawZones.get(key);
     if (!zone) {
         if (rawZones.size >= rawZoneCacheLimit) rawZones.clear();
@@ -207,7 +207,7 @@ const isBuffer = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId): bo
  * side's border chunks become service corridors, so you pass through the back-of-house between them.
  */
 export const proceduralZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => {
-    const key = `${seed},${coordinates.x},${coordinates.z}`;
+    const key = `${worldKey(seed)},${coordinates.x},${coordinates.z}`;
     let zone = finalZones.get(key);
     if (!zone) {
         if (finalZones.size >= rawZoneCacheLimit) finalZones.clear();
@@ -218,5 +218,5 @@ export const proceduralZone = (seed: number, coordinates: ChunkCoordinates): Zon
     return zone;
 };
 
-/** Zones already worked out, back-of-house and all, by seed and chunk. */
+/** Zones already worked out, back-of-house and all, by world and chunk. */
 const finalZones = new Map<string, ZoneId>();

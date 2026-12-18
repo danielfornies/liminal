@@ -13,9 +13,10 @@ describe('proceduralZone', () => {
     });
 
     test('far away, many different zones appear', () => {
+        // Over the ground the journey covers: it heads north, out of the bedroom door, for well over a hundred chunks.
         const seen = new Set<string>();
-        for (let x = -40; x <= 40; x += 2) {
-            for (let z = -40; z <= 40; z += 2) seen.add(proceduralZone(12345, { x, z }));
+        for (let x = -80; x <= 80; x += 4) {
+            for (let z = -170; z <= 40; z += 4) seen.add(proceduralZone(12345, { x, z }));
         }
         expect(seen.size).toBeGreaterThanOrEqual(10);
         for (const zone of seen) expect(zoneIds).toContain(zone);

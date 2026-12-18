@@ -2,11 +2,11 @@ import { ChunkContext } from '../../construction/ChunkContext';
 import { type ChunkCoordinates, sides } from '../../types/world';
 import { chunkKey, chunksOfEdge, edgeKey, neighborOf } from '../../world/chunkKeys';
 import { WorldLayout } from '../../world/WorldLayout';
-import { emptySave } from '../../world/worldSave';
+import { emptySave, parseSave } from '../../world/worldSave';
 import { districtOf, proceduralZone } from '../../world/zoneMap';
 import { archetypes } from '../archetypes';
 import { planDoor } from '../doors';
-import { journeyConfig, journeyPlan, placeOf } from '../journey';
+import { journeyConfig, journeyEditions, journeyPlan, latestJourney, placeOf } from '../journey';
 import { addOddities } from '../oddities';
 import { transitionConfig } from '../transitions';
 import { regionConfig } from '../worldConfig';
@@ -22,8 +22,12 @@ describe('the journey', () => {
     test('sets off out of the bedroom door and runs a long way to its far end', () => {
         for (const seed of seeds) {
             const plan = journeyPlan(seed);
-            expect(plan.length).toBeGreaterThanOrEqual(journeyConfig.length[0]);
-            expect(plan.length).toBeLessThanOrEqual(journeyConfig.length[1]);
+            const { length, families } = journeyEditions[latestJourney];
+            expect(plan.edition).toBe(latestJourney);
+            expect(plan.length).toBeGreaterThanOrEqual(length[0]);
+            expect(plan.length).toBeLessThanOrEqual(length[1]);
+            expect(plan.families.length).toBeGreaterThanOrEqual(families[0]);
+            expect(plan.families.length).toBeLessThanOrEqual(families[1]);
             // The bedroom door faces north, towards -z.
             const end = plan.spine[plan.spine.length - 1];
             expect(end.z).toBeLessThan(-plan.length * 0.6);
@@ -137,6 +141,29 @@ describe('dead ends', () => {
             expect(addOddities(context).length).toBeGreaterThan(0);
         }
         expect(glimpses).toBeGreaterThan(0);
+    }, 60_000);
+});
+
+describe('worlds planned by an earlier edition of the journey', () => {
+    test('keep the walk they were planned with, and new worlds of the same seed take the latest', () => {
+        const seed = 7920;
+        const save = emptySave();
+        save.journey = 1;
+        const earlier = new WorldLayout(seed, save);
+        const exit = earlier.exit;
+        const short = journeyPlan(seed);
+        expect(short.edition).toBe(1);
+        expect(short.families).toHaveLength(4);
+        expect(short.length).toBeLessThanOrEqual(journeyEditions[1].length[1]);
+        expect(placeOf(short, exit as ChunkCoordinates)?.along).toBeGreaterThan(short.length * 0.5);
+
+        const stored = JSON.parse(JSON.stringify(save));
+        new WorldLayout(seed, emptySave());
+        expect(journeyPlan(seed).length).toBeGreaterThan(short.length * 2);
+
+        const reopened = new WorldLayout(seed, parseSave(stored));
+        expect(journeyPlan(seed)).toBe(short);
+        expect(reopened.exit).toEqual(exit);
     }, 60_000);
 });
 

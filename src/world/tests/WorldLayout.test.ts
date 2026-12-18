@@ -151,7 +151,7 @@ describe('the exit', () => {
             if (along >= plan.length - journeyConfig.exit.tipDepth - 1) atFarEnd++;
         }
         expect(atFarEnd / seeds.length).toBeGreaterThan(0.65);
-    });
+    }, 60_000);
 
     test('stands in its own room, open to every room of the journey beside it', () => {
         for (const seed of seeds) {
@@ -167,7 +167,7 @@ describe('the exit', () => {
                 if (!beyond) expect(kind).toBe('wall');
             }
         }
-    });
+    }, 60_000);
 
     test('is walked to from the bedroom, inside a world walled off from what lies beyond', () => {
         for (const seed of seeds.slice(0, 12)) {
@@ -181,7 +181,7 @@ describe('the exit', () => {
                 const chunk = queue.pop() as ChunkCoordinates;
                 for (const side of sides) {
                     const neighbor = neighborOf(chunk, side);
-                    if (reached.has(chunkKey(neighbor)) || layout.edgesOf(chunk)[side].shape.kind === 'wall') continue;
+                    if (reached.has(chunkKey(neighbor)) || layout.edge(edgeKey(chunk, side)).kind === 'wall') continue;
                     expect(placeOf(plan, neighbor), `seed ${seed}: ${chunkKey(neighbor)} lies outside`).toBeDefined();
                     reached.add(chunkKey(neighbor));
                     queue.push(neighbor);

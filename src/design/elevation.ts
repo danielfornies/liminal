@@ -3,6 +3,7 @@ import { hash, hashUnit, valueNoise } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import { districtOf, voronoiCell } from '../world/zoneMap';
+import { worldKey } from './journey';
 import type { FamilyId } from './worldConfig';
 import { worldConfig } from './worldConfig';
 import { zones } from './zones';
@@ -92,6 +93,12 @@ export const elevationConfig = {
     connectorChance: 0.3,
     /** A built floor within this of open ground beside it meets it, the ground sloping to its openings. */
     groundReach: 6,
+    /**
+     * On the journey, built floors this many rooms in from open ground still step towards it, a room's climb
+     * at a time, so halls high above the land, or sunk far below it, come down or up to it over the last
+     * rooms before it rather than at a cliff no room can climb.
+     */
+    landRamp: 4,
     /** Chunks this close to the origin hall, in chunks, stand at its level. */
     originRadius: 1,
 } as const;
@@ -154,12 +161,12 @@ const chunkCenter = ({ x, z }: ChunkCoordinates): Vec2 => [
     (z + 0.5) * worldConfig.chunkSize,
 ];
 
-/** Wing levels already worked out, by seed and wing; the rules are pure, so they never go stale. */
+/** Wing levels already worked out, by world and wing; the rules are pure, so they never go stale. */
 const wingLevels = new Map<string, number>();
 
 /** The level of a wing of built floors, whose point lies at `point` in chunk units. */
 const wingLevel = (seed: number, cell: { x: number; z: number }, point: { x: number; z: number }): number => {
-    const key = `${seed},${cell.x},${cell.z}`;
+    const key = `${worldKey(seed)},${cell.x},${cell.z}`;
     const known = wingLevels.get(key);
     if (known !== undefined) return known;
 

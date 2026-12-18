@@ -142,15 +142,10 @@ const addDoorLeaves = (
 };
 
 /**
- * Runs the chunk's archetype, lets in whatever oddity the chunk holds, wraps it in its shell and turns the
- * batches into meshes.
+ * Lays out everything in a chunk, short of meshes: runs its archetype, lets in whatever oddity it holds and
+ * wraps it in its shell. What it lays out comes from `info` alone, so a chunk is the same each time it is built.
  */
-export const buildChunk = (
-    info: ChunkInfo,
-    library: MaterialLibrary,
-    detail = 1,
-    oddities: OddityOptions = {},
-): BuiltChunk => {
+export const assembleChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptions = {}): ChunkContext => {
     const context = new ChunkContext(info, detail);
     try {
         archetypes[info.record.archetype].build(context);
@@ -166,7 +161,17 @@ export const buildChunk = (
         console.error(`Oddities failed at ${info.coordinates.x},${info.coordinates.z}`, error);
     }
     buildShell(context);
+    return context;
+};
 
+/** Lays out the chunk (see {@link assembleChunk}) and turns its batches into meshes. */
+export const buildChunk = (
+    info: ChunkInfo,
+    library: MaterialLibrary,
+    detail = 1,
+    oddities: OddityOptions = {},
+): BuiltChunk => {
+    const context = assembleChunk(info, detail, oddities);
     const flickerSeed = hash(info.worldSeed, info.coordinates.x, info.coordinates.z, 'flicker');
     const group = new Group();
     group.position.set(context.origin[0], info.elevation, context.origin[1]);

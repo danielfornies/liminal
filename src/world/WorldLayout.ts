@@ -9,7 +9,17 @@ import {
 } from '../design/archetypes';
 import type { Archetype } from '../design/archetypes/archetype';
 import { elevationConfig, isLand, landHeight, proceduralElevation } from '../design/elevation';
-import { forwardness, glimpseZone, type JourneyPlan, journeyConfig, journeyPlan, placeOf } from '../design/journey';
+import {
+    forwardness,
+    glimpseZone,
+    type JourneyEdition,
+    type JourneyPlan,
+    journeyConfig,
+    journeyPlan,
+    latestJourney,
+    placeOf,
+    useJourneyEdition,
+} from '../design/journey';
 import { chunkStrangeness } from '../design/strangeness';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
 import {
@@ -88,6 +98,22 @@ const rarestFirst = <K extends string>(odds: Partial<Record<K, number>>): Partia
         Record<K, number>
     >;
 
+/** Offsets of the chunks from `least` to `most` rooms' walk away, nearest first. */
+const offsetsWithin = (least: number, most: number): readonly Vec2[] => {
+    const span = Array.from({ length: 2 * most + 1 }, (_, index) => index - most);
+    const rooms = ([dx, dz]: Vec2) => Math.abs(dx) + Math.abs(dz);
+    return span
+        .flatMap((dx) => span.map((dz): Vec2 => [dx, dz]))
+        .filter((offset) => rooms(offset) >= least && rooms(offset) <= most)
+        .sort((a, b) => rooms(a) - rooms(b));
+};
+
+/** The chunks a built chunk decides with it: itself, then every chunk within two rooms of it. */
+const decidedAround = offsetsWithin(0, 2);
+
+/** The chunks past its neighbours whose open ground a built floor on the band steps towards. */
+const landRampOffsets = offsetsWithin(2, elevationConfig.landRamp);
+
 /**
  * The world's plan: which zone and archetype each chunk has and what each edge between chunks is,
  * without building anything. Every answer comes from, in order: the save, the fixed chunks, the seeded rules.
@@ -104,6 +130,16 @@ export class WorldLayout {
     /** Set while the journey is planned: the exit is not chosen yet, and rules worked out once are kept. */
     private planning = false;
     private memo?: { chunks: Map<string, ChunkRecord>; elevations: Map<string, number> };
+    /**
+     * Whether each chunk asked about is open ground on the band, by key: built floors near it step towards
+     * it. Only an edit of a chunk's zone changes it, which forgets it all.
+     */
+    private readonly landOnBand = new Map<string, boolean>();
+    /**
+     * The edition of the journey rules this world is laid by: the one its save names; the first for worlds
+     * from before there were journeys, whose themes it has laid ever since; the latest for a new world.
+     */
+    private readonly journeyEdition: JourneyEdition;
 
     constructor(
         readonly seed: number,
@@ -111,6 +147,8 @@ export class WorldLayout {
         private readonly overrides: LayoutOverrides = {},
     ) {
         this.discovered = new Set(save.discovered);
+        this.journeyEdition = save.journey ?? (save.exit ? 1 : latestJourney);
+        useJourneyEdition(seed, this.journeyEdition);
     }
 
     /**
@@ -125,7 +163,7 @@ export class WorldLayout {
             this.memo = { chunks: new Map(), elevations: new Map() };
             try {
                 this.save.exit = this.planJourney(journeyPlan(this.seed));
-                this.save.journey = 1;
+                this.save.journey = this.journeyEdition;
             } finally {
                 this.planning = false;
                 this.memo = undefined;
@@ -438,6 +476,7 @@ export class WorldLayout {
             const bedroomDoor = edgeKey(chunk, door.side);
             this.save.edges[bedroomDoor] = this.bedroomEdge(bedroomDoor) ?? { kind: 'wall' };
             this.save.chunks[chunkKey(house)] = { zone: 'house', archetype: 'house', variant: 0, elevation: 0 };
+            this.landOnBand.clear();
             for (const side of sides) {
                 const key = edgeKey(house, side);
                 if (key !== bedroomDoor) this.save.edges[key] = { kind: 'wall' };
@@ -450,6 +489,7 @@ export class WorldLayout {
 
     /** Forgets a chunk and its edges: they come from the rules again. */
     reset(coordinates: ChunkCoordinates): void {
+        this.landOnBand.clear();
         delete this.save.chunks[chunkKey(coordinates)];
         for (const side of sides) delete this.save.edges[edgeKey(coordinates, side)];
         this.dirty = true;
@@ -457,10 +497,20 @@ export class WorldLayout {
 
     // ── rules ─────────────────────────────────────────────────────────────────
 
+    /**
+     * Saves a chunk as built, and everything its building reads, so it is built the same whenever it is
+     * built again: its edges, and the records of every chunk within two of it, nearest first. A room meets
+     * its neighbours by their levels and rooms, and whether a neighbour's shaft descends to it by the levels
+     * of that neighbour's own neighbours; left to the rules, those would be worked out again later, once
+     * more of the world round them is decided, and could come out otherwise.
+     */
     private commit(coordinates: ChunkCoordinates): void {
-        const key = chunkKey(coordinates);
-        if (!this.save.chunks[key]) {
-            this.save.chunks[key] = this.proceduralChunk(coordinates);
+        for (const [dx, dz] of decidedAround) {
+            const chunk = { x: coordinates.x + dx, z: coordinates.z + dz };
+            const key = chunkKey(chunk);
+            if (this.save.chunks[key]) continue;
+
+            this.save.chunks[key] = this.proceduralChunk(chunk);
             this.dirty = true;
         }
         for (const side of sides) {
@@ -476,6 +526,7 @@ export class WorldLayout {
         this.commit(coordinates);
         const key = chunkKey(coordinates);
         this.save.chunks[key] = { ...this.save.chunks[key], ...patch };
+        this.landOnBand.clear();
         this.dirty = true;
     }
 
@@ -704,7 +755,8 @@ export class WorldLayout {
         const key = `${chunkKey(coordinates)},${zone}`;
         const known = this.memo?.elevations.get(key);
         if (known !== undefined) return known;
-        const level = this.ruledElevation(coordinates, zone);
+        // Plus zero turns a level of -0 into 0, as the save, stored as JSON, gives it back.
+        const level = this.ruledElevation(coordinates, zone) + 0;
         this.memo?.elevations.set(key, level);
         return level;
     }
@@ -722,8 +774,12 @@ export class WorldLayout {
 
     /**
      * On the band, a built room beside open ground keeps its floor where it meets that ground: no more than
-     * a step above it, nor further below than a room can climb, at the storey nearest its own level. So the
-     * journey never runs into a cliff where buildings give way to the land.
+     * a step above it, nor further below than a room can climb, at the storey nearest its own level. Rooms
+     * further in from open ground on the band step towards it too, each allowed one climb further off it, less
+     * a storey so that rounding to storeys and the lie of the land never leave two rooms more than a climb
+     * apart. So the journey never runs into a cliff where buildings give way to the land: halls high above it
+     * come down to it, a climb at a time, over the last rooms before it. Where open ground at different
+     * heights pulls a room more ways than it can meet, it meets the ground beside it alone.
      */
     private withinReachOfLand(coordinates: ChunkCoordinates, level: number): number {
         const plan = this.journey;
@@ -731,19 +787,52 @@ export class WorldLayout {
         if (!place || place.deadEnd !== undefined) return level;
 
         const { maximumRise, groundReach, storey } = elevationConfig;
-        let [lowest, highest] = [Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY];
-        for (const side of sides) {
-            const neighbor = neighborOf(coordinates, side);
-            if (this.sealed(edgeKey(coordinates, side)) || !isLand(this.zoneOf(neighbor))) continue;
-            const [from, to] = edgeSegment(coordinates, neighbor);
-            const ground = landHeight(this.seed, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]);
-            lowest = Math.max(lowest, ground - maximumRise + 1);
-            highest = Math.min(highest, ground + groundReach - 0.5);
-        }
-        if (lowest > highest) return level;
+        const window = (ground: number, slack: number): [number, number] => [
+            ground - maximumRise + 1 - slack,
+            ground + groundReach - 0.5 + slack,
+        ];
+        const beside = this.meet(
+            sides.flatMap((side) => {
+                const neighbor = neighborOf(coordinates, side);
+                if (this.sealed(edgeKey(coordinates, side)) || !isLand(this.zoneOf(neighbor))) return [];
+                const [from, to] = edgeSegment(coordinates, neighbor);
+                return [window(landHeight(this.seed, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]), 0)];
+            }),
+        );
+        const further = landRampOffsets.flatMap(([dx, dz]) => {
+            const chunk = { x: coordinates.x + dx, z: coordinates.z + dz };
+            if (!this.isLandOnBand(plan, chunk)) return [];
+            const rooms = Math.abs(dx) + Math.abs(dz);
+            const center: Vec2 = [(chunk.x + 0.5) * worldConfig.chunkSize, (chunk.z + 0.5) * worldConfig.chunkSize];
+            return [window(landHeight(this.seed, center), (rooms - 1) * (maximumRise - storey))];
+        });
+        const [lowest, highest] = this.meet([beside, ...further]) ??
+            beside ?? [Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY];
         if (level > highest) return Math.floor(highest / storey) * storey;
         if (level < lowest) return Math.ceil(lowest / storey) * storey;
         return level;
+    }
+
+    private isLandOnBand(plan: JourneyPlan, chunk: ChunkCoordinates): boolean {
+        const key = chunkKey(chunk);
+        let land = this.landOnBand.get(key);
+        if (land === undefined) {
+            const place = placeOf(plan, chunk);
+            land = !!place && place.deadEnd === undefined && isLand(this.zoneOf(chunk));
+            this.landOnBand.set(key, land);
+        }
+        return land;
+    }
+
+    /** The span of levels inside every one of `windows`, or undefined where they share none. */
+    private meet(windows: ([number, number] | undefined)[]): [number, number] | undefined {
+        let [lowest, highest] = [Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY];
+        for (const window of windows) {
+            if (!window) continue;
+            lowest = Math.max(lowest, window[0]);
+            highest = Math.min(highest, window[1]);
+        }
+        return lowest <= highest ? [lowest, highest] : undefined;
     }
 
     /**

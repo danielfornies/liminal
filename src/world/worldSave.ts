@@ -1,4 +1,5 @@
 import { isArchetypeId } from '../design/archetypes';
+import { isJourneyEdition, type JourneyEdition } from '../design/journey';
 import type { Vec3 } from '../types/geometry';
 import {
     type ChunkCoordinates,
@@ -17,10 +18,11 @@ export type WorldSave = {
     /** The chunk holding the way out, chosen the first time the world is played. */
     exit?: ChunkCoordinates;
     /**
-     * The version of the journey rules the exit was chosen by: the world is a band of places walled off
-     * from what lies beyond. Worlds whose exit was chosen before there were journeys have none, and no bounds.
+     * The edition of the journey rules the exit was chosen by (see `journeyEditions`): the world is a band
+     * of places walled off from what lies beyond, as long as that edition lays it. Worlds whose exit was
+     * chosen before there were journeys have none, and no bounds.
      */
-    journey?: 1;
+    journey?: JourneyEdition;
     /** Time spent walking this world, in seconds. */
     playSeconds?: number;
     /** When the exit was first reached: after how long, and how many places had been walked through. */
@@ -105,7 +107,7 @@ export const parseSave = (value: unknown): WorldSave => {
         edges: validEntries(value.edges, isEdgeShape),
         player: parsePlayer(value.player),
         exit: parseCoordinates(value.exit),
-        journey: value.journey === 1 ? 1 : undefined,
+        journey: isJourneyEdition(value.journey) ? value.journey : undefined,
         playSeconds: finiteOrUndefined(value.playSeconds),
         escaped: parseEscape(value.escaped),
         awake: value.awake === true ? true : value.awake === false ? false : undefined,
