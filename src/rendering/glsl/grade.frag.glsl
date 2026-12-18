@@ -6,27 +6,90 @@ uniform float u_grainIntensity;
 uniform float u_vignetteIntensity;
 uniform float u_aberrationIntensity;
 uniform float u_underwaterIntensity;
+uniform float u_softness;
+uniform float u_glow;
+uniform float u_fade;
+uniform float u_levels;
 varying vec2 v_uv;
 
-float noise(vec2 position) {
-    return fract(sin(dot(position, vec2(12.9898, 78.233))) * 43758.5453);
+float hash(vec2 position) {
+    vec3 p = fract(vec3(position.xyx) * 0.1031);
+    p += dot(p, p.yzx + 33.33);
+    return fract((p.x + p.y) * p.z);
+}
+
+float bayer2(vec2 cell) {
+    cell = floor(cell);
+    return fract(cell.x / 2.0 + cell.y * cell.y * 0.75);
+}
+
+// A 4×4 ordered dither threshold in [0, 1), the pattern of old consoles' 15-bit colour.
+float bayer(vec2 cell) {
+    return bayer2(cell * 0.5) * 0.25 + bayer2(cell);
+}
+
+vec3 sampleAberrated(vec2 uv, vec2 aberration) {
+    return vec3(
+        texture2D(tDiffuse, uv - aberration).r,
+        texture2D(tDiffuse, uv).g,
+        texture2D(tDiffuse, uv + aberration).b
+    );
 }
 
 void main() {
+    // How big one pixel of the picture's texture is: the dither and grain keep the size they have on a
+    // screen about 540 pixels high, so they read as texture on any display.
+    float texel = max(1.0, floor(u_resolution.y / 540.0 + 0.5));
     vec2 uv = v_uv;
     uv += vec2(sin(uv.y * 22.0 + u_time * 2.0), cos(uv.x * 18.0 + u_time * 1.7)) * 0.004 * u_underwaterIntensity;
     vec2 fromCenter = uv - 0.5;
     float radiusSquared = dot(fromCenter, fromCenter);
     vec2 aberration = fromCenter * radiusSquared * u_aberrationIntensity;
-    vec3 color = vec3(
-        texture2D(tDiffuse, uv - aberration).r,
-        texture2D(tDiffuse, uv).g,
-        texture2D(tDiffuse, uv + aberration).b
-    );
+    vec3 sharp = sampleAberrated(uv, aberration);
+
+    // Soft focus: a ring of taps around the pixel, wider towards the edges of the picture, as through an
+    // old lens with petroleum jelly at its rim.
+    vec2 pixel = 1.0 / u_resolution;
+    float reach = (2.0 + radiusSquared * 14.0) * texel;
+    float spin = hash(floor(gl_FragCoord.xy / texel)) * 6.2832;
+    vec3 blur = vec3(0.0);
+    for (int i = 0; i < 8; i++) {
+        float angle = spin + float(i) * 2.3999;
+        float distance = reach * sqrt((float(i) + 0.5) / 8.0);
+        blur += texture2D(tDiffuse, uv + vec2(cos(angle), sin(angle)) * distance * pixel).rgb;
+    }
+    blur /= 8.0;
+    float edge = smoothstep(0.03, 0.3, radiusSquared);
+    vec3 color = mix(sharp, blur, u_softness * (0.12 + 0.88 * edge));
+
+    // Glow: the light parts of the blur screened over the picture, so bright things bleed into the air
+    // around them in a warm halo.
+    vec3 bright = max(blur - 0.45, 0.0) / 0.55;
+    vec3 halo = bright * bright * vec3(1.0, 0.86, 0.74) * u_glow;
+    color = 1.0 - (1.0 - color) * (1.0 - halo);
+
     color *= u_tint;
     color = mix(color, color * vec3(0.35, 0.75, 0.85) + vec3(0.0, 0.05, 0.07), u_underwaterIntensity);
     float vignette = smoothstep(0.9, 0.25, length(fromCenter * vec2(1.0, 0.85)));
     color *= mix(1.0, vignette, u_vignetteIntensity);
-    color += (noise(uv * u_resolution + fract(u_time) * 97.0) - 0.5) * u_grainIntensity;
-    gl_FragColor = vec4(color, 1.0);
+
+    // A faded print: blacks lifted to a soft violet-grey, highlights rolled off short of white, and the
+    // colour drained a little.
+    float luma = dot(color, vec3(0.299, 0.587, 0.114));
+    color = mix(vec3(luma), color, 1.0 - 0.12 * u_fade);
+    color = mix(vec3(0.06, 0.052, 0.07) * u_fade, vec3(1.0 - 0.06 * u_fade, 0.975 - 0.04 * u_fade, 0.93 - 0.03 * u_fade), color);
+
+    // Grain, coarse and stepped at twelve frames a second like film, strongest in the middle tones.
+    vec2 grainCell = floor(gl_FragCoord.xy / texel);
+    float frame = floor(u_time * 12.0);
+    float grain = hash(grainCell + frame * vec2(37.0, 17.0)) + hash(grainCell * 1.7 + frame * vec2(11.0, 53.0)) - 1.0;
+    color += grain * u_grainIntensity * (0.45 + 2.2 * luma * (1.0 - luma));
+
+    // Posterised to a few levels a channel through an ordered dither, so gradients break into a fine
+    // cross-hatch instead of bands.
+    if (u_levels > 0.0) {
+        float threshold = bayer(gl_FragCoord.xy / texel) - 0.5;
+        color = floor(color * u_levels + 0.5 + threshold) / u_levels;
+    }
+    gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
 }

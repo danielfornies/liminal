@@ -1,15 +1,16 @@
-import { type MeshBasicMaterial, type MeshStandardMaterial, ShaderChunk } from 'three';
+import { Color, type MeshBasicMaterial, type MeshStandardMaterial, ShaderChunk } from 'three';
 import atmosphereParameters from './glsl/atmosphere.pars.glsl?raw';
 import atmosphereLightsFragment from './glsl/atmosphereLights.frag.glsl?raw';
 import fieldFogFragment from './glsl/fieldFog.frag.glsl?raw';
 import lightFieldFragment from './glsl/lightField.frag.glsl?raw';
 import lightFieldParameters from './glsl/lightField.pars.glsl?raw';
+import solidPattern from './glsl/solidPattern.glsl?raw';
 import surfaceFragment from './glsl/surface.frag.glsl?raw';
 import surfaceFragmentParameters from './glsl/surface.pars.frag.glsl?raw';
 import surfaceVertexParameters from './glsl/surface.pars.vert.glsl?raw';
 import surfaceVertex from './glsl/surface.vert.glsl?raw';
 import waterDisturbance from './glsl/waterDisturbance.glsl?raw';
-import type { StandardSpec } from './materialSpec';
+import { type StandardSpec, solidPatterns } from './materialSpec';
 import type { SharedUniforms } from './sharedUniforms';
 
 /** The light field and the air around the player, as one block of fragment declarations. */
@@ -36,23 +37,58 @@ const lightsFragmentBegin = replaceOnce(
 );
 
 /**
+ * three.js's direct light with some of it wrapped round past the shadow line and tinted, as light soaks
+ * through marble or porcelain and comes out on the far side of a form.
+ */
+const translucentLights = replaceOnce(
+    ShaderChunk.lights_physical_pars_fragment,
+    'vec3 irradiance = dotNL * directLight.color;',
+    `vec3 irradiance = dotNL * directLight.color;
+	#ifdef USE_TRANSLUCENCY
+		float wrapped = saturate( ( dot( geometryNormal, directLight.direction ) + u_translucencyWrap ) / ( 1.0 + u_translucencyWrap ) );
+		reflectedLight.directDiffuse += ( wrapped - dotNL ) * directLight.color * u_translucencyColor * BRDF_Lambert( material.diffuseColor );
+	#endif`,
+);
+
+/** The pattern's colour over the surface's own, and where it is patina, a dull crust over the metal. */
+const solidColorFragment = `#include <map_fragment>
+#ifdef USE_SOLID_PATTERN
+    float solidMix = solidPattern(v_objectPosition * u_solidScale) * u_solidAmount;
+    diffuseColor.rgb = mix(diffuseColor.rgb, u_solidColor, solidMix);
+#endif`;
+
+const solidFinishFragment = `#include <metalnessmap_fragment>
+#if defined(USE_SOLID_PATTERN) && SOLID_PATTERN == 2
+    metalnessFactor *= 1.0 - solidMix;
+    roughnessFactor = mix(roughnessFactor, 0.9, solidMix);
+#endif`;
+
+/**
  * Lights a standard material with the air of its own place and the light field, fogs it with the haze
  * along the view ray, and adds planar reflection and caustics as its spec asks.
  */
 export const patchSurface = (material: MeshStandardMaterial, spec: StandardSpec, shared: SharedUniforms): void => {
-    const { reflection, caustics } = spec;
+    const { reflection, caustics, solid, translucency } = spec;
     material.defines = {
         ...material.defines,
         USE_LIGHT_FIELD: '',
         ...(reflection ? { USE_PLANAR_REFLECTION: '' } : {}),
         ...(caustics ? { USE_CAUSTICS: '' } : {}),
+        ...(solid ? { USE_SOLID_PATTERN: '', SOLID_PATTERN: solidPatterns.indexOf(solid.pattern) } : {}),
+        ...(translucency ? { USE_TRANSLUCENCY: '' } : {}),
     };
-    material.customProgramCacheKey = () => `surface:${!!reflection}:${!!caustics}:air`;
+    material.customProgramCacheKey = () =>
+        `surface:${!!reflection}:${!!caustics}:${solid?.pattern ?? ''}:${!!translucency}:air`;
     material.onBeforeCompile = (shader) => {
         Object.assign(shader.uniforms, shared, {
             u_surfaceReflection: { value: reflection?.intensity ?? 0 },
             u_causticsIntensity: { value: caustics?.intensity ?? 0 },
             u_causticsWaterLevel: { value: caustics?.waterLevel ?? 0 },
+            u_solidColor: { value: new Color(solid?.color ?? '#000000') },
+            u_solidScale: { value: solid?.scale ?? 1 },
+            u_solidAmount: { value: solid?.amount ?? 1 },
+            u_translucencyColor: { value: new Color(translucency?.color ?? '#000000') },
+            u_translucencyWrap: { value: translucency?.wrap ?? 0 },
         });
         shader.vertexShader = shader.vertexShader
             .replace('#include <common>', `#include <common>\n${surfaceVertexParameters}`)
@@ -60,7 +96,13 @@ export const patchSurface = (material: MeshStandardMaterial, spec: StandardSpec,
         shader.fragmentShader = shader.fragmentShader
             .replace(
                 '#include <common>',
-                `#include <common>\n${surfaceFragmentParameters}\n${caustics ? waterDisturbance : ''}\n${airParameters}`,
+                `#include <common>\n${surfaceFragmentParameters}\n${caustics ? waterDisturbance : ''}\n${airParameters}\n${solidPattern}\nuniform vec3 u_translucencyColor;\nuniform float u_translucencyWrap;`,
+            )
+            .replace('#include <map_fragment>', solidColorFragment)
+            .replace('#include <metalnessmap_fragment>', solidFinishFragment)
+            .replace(
+                '#include <lights_physical_pars_fragment>',
+                translucency ? translucentLights : '#include <lights_physical_pars_fragment>',
             )
             .replace('#include <lights_fragment_begin>', lightsFragmentBegin)
             .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${lightFieldFragment}`)
@@ -69,7 +111,6 @@ export const patchSurface = (material: MeshStandardMaterial, spec: StandardSpec,
     };
 };
 
-/** Fogs an unlit material, such as a glowing panel, with the haze of the places between it and the eye. */
 export const patchUnlitFog = (material: MeshBasicMaterial, shared: SharedUniforms): void => {
     material.customProgramCacheKey = () => 'unlit:air';
     material.onBeforeCompile = (shader) => {

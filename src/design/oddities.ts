@@ -13,7 +13,8 @@ import {
     addTinyDoor,
     type DoorwayFill,
 } from '../construction/elements/surreal';
-import { addArcadeCabinet, addCar, addVendingMachine, carPaints } from '../construction/props/cityProps';
+import { addStrayCar } from '../construction/props/car';
+import { addArcadeCabinet, addVendingMachine } from '../construction/props/cityProps';
 import {
     addArmchair,
     addBed,
@@ -177,7 +178,7 @@ const strays: Stray[] = [
         home: 'street',
         size: [1.9, 4.6],
         height: 1.5,
-        draw: (context, placement) => addCar(context, placement, context.random.pick(carPaints)),
+        draw: (context, placement) => addStrayCar(context, placement, context.random),
     },
     { home: 'land', size: [3.5, 1.8], height: 2.4, draw: addSwingSet },
     {
@@ -841,11 +842,12 @@ const sculpture = (context: ChunkContext, random: SeededRandom): boolean => {
  * Something too big for the place: a giant kneeling under the ceiling, a head that fills the room, a hand
  * reaching out of the floor, a colossus fallen on its back across a street or buried to the chest in sand.
  */
-const colossus = (context: ChunkContext, random: SeededRandom): boolean =>
-    addArtwork(context, random, artHeadroom(context) > 5 || random.chance(0.4) ? 'colossal' : 'large', {
-        averted: random.chance(0.4),
-        clearance: 1.1,
-    });
+const colossus = (context: ChunkContext, random: SeededRandom): boolean => {
+    const options = { averted: random.chance(0.4), clearance: 1.1 };
+    // In the open air, as often as not, something the size of a building.
+    if (context.isOutdoor && random.chance(0.5) && addArtwork(context, random, 'monumental', options)) return true;
+    return addArtwork(context, random, artHeadroom(context) > 5 || random.chance(0.4) ? 'colossal' : 'large', options);
+};
 
 /** People cast where they were at one moment of their lives: at dinner, asleep, waiting, holding each other. */
 const tableau = (context: ChunkContext, random: SeededRandom): boolean => addTableau(context, random);

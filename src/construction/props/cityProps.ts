@@ -1,27 +1,10 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import type { PropPlacement, Vec2 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow, behaviorOf, type FixtureState } from '../elements/lighting';
 import { addLightCone } from '../elements/lightVolumes';
-import type { MeshBatcher, SlotInput } from '../MeshBatcher';
-
-/** Paints a parked car may come in. */
-export const carPaints = [
-    'plasticRed',
-    'plasticWhite',
-    'metalPaint',
-    'plasticBeige',
-    'metalDark',
-    'plasticYellow',
-] as const satisfies readonly MaterialKey[];
-
-/** Points along an arc around `center`, from `from` to `to` radians, in the side-view `[z, y]` plane. */
-const arc = (center: Vec2, radius: number, from: number, to: number, steps: number): Vec2[] =>
-    Array.from({ length: steps + 1 }, (_, step) => {
-        const angle = from + ((to - from) * step) / steps;
-        return [center[0] + Math.cos(angle) * radius, center[1] + Math.sin(angle) * radius];
-    });
+import type { SlotInput } from '../MeshBatcher';
 
 export type StreetLampOptions = { height?: number; state?: FixtureState; material?: MaterialKey };
 
@@ -67,94 +50,6 @@ export const addStreetLamp = (context: ChunkContext, placement: PropPlacement, o
             });
         }
         context.addCircleCollider([0, 0], 0.22);
-    });
-
-/** The side view of a saloon's lower body, rear to front, with arches over wheels at ±`axle`. */
-const carBodyOutline = (axle: number, archRadius: number): Vec2[] => [
-    [-2.2, 0.3],
-    ...arc([-axle, 0.3], archRadius, Math.PI, 0, 8),
-    ...arc([axle, 0.3], archRadius, Math.PI, 0, 8),
-    [2.16, 0.3],
-    [2.24, 0.45],
-    [2.24, 0.62],
-    [2.16, 0.8],
-    [1.9, 0.86],
-    [0.95, 0.91],
-    [-1.5, 0.93],
-    [-2.05, 0.92],
-    [-2.2, 0.84],
-    [-2.26, 0.6],
-    [-2.24, 0.38],
-];
-
-/** A wheel whose outer face is at `x`, on the car's `side` (±1): tyre, rim, hub and wheel nuts. */
-const addWheel = (mesh: MeshBatcher, [x, y, z]: Vec3, side: number): void => {
-    mesh.torus('rubber', [x - side * 0.1, y, z], 0.22, 0.1, { axis: 'x' });
-    mesh.tube('rubber', [x - side * 0.2, y, z], [x, y, z], 0.32, 16);
-    mesh.tube('chrome', [x - side * 0.06, y, z], [x + side * 0.005, y, z], 0.19, 14, true);
-    mesh.tube('metalDark', [x, y, z], [x + side * 0.012, y, z], 0.07, 10, true);
-    for (let nut = 0; nut < 5; nut++) {
-        const angle = (nut / 5) * Math.PI * 2;
-        const [ny, nz] = [y + Math.sin(angle) * 0.13, z + Math.cos(angle) * 0.13];
-        mesh.box('metalDark', [x - 0.004, ny - 0.016, nz - 0.016], [x + side * 0.014, ny + 0.016, nz + 0.016]);
-    }
-};
-
-/** One flank of a car on `side` (±1): pillars, mirror, door seams and handles, rubbing strip and wheels. */
-const addCarSide = (mesh: MeshBatcher, paint: MaterialKey, side: number, axle: number): void => {
-    const x = side * 0.79;
-    mesh.orientedBox(paint, [x, 1.13, 0.58], [0.04, 0.6, 0.07], [-1.0, 0, 0]);
-    mesh.box(paint, [x - 0.02, 0.9, -0.42], [x + 0.02, 1.37, -0.3]);
-    mesh.orientedBox(paint, [x, 1.18, -1.28], [0.04, 0.5, 0.12], [0.75, 0, 0]);
-    mesh.roundedBox(paint, [side * 0.8, 0.92, 0.7], [side * 0.98, 1.03, 0.82], 0.02, 1);
-    const skin = side * 0.885;
-    for (const z of [-1.05, 0.25, -0.38])
-        mesh.box('metalDark', [skin - 0.004, 0.42, z - 0.004], [skin + 0.004, 0.9, z + 0.004]);
-    for (const z of [-0.55, 0.12]) mesh.box('chrome', [skin, 0.78, z - 0.1], [skin + side * 0.015, 0.8, z + 0.02]);
-    mesh.box('rubber', [skin, 0.42, -1.0], [skin + side * 0.02, 0.48, 0.95]);
-    for (const z of [-axle, axle]) addWheel(mesh, [side * 0.84, 0.32, z], side);
-};
-
-/** A rounded saloon, its bonnet towards +z: body, glasshouse, pillars, lamps, bumpers, mirrors, wheels. */
-export const addCar = (context: ChunkContext, placement: PropPlacement, paint: MaterialKey): void =>
-    context.withFrame(placement, () => {
-        const { mesh } = context;
-        const axle = 1.4;
-        mesh.extrudeSide(paint, carBodyOutline(axle, 0.38), [-0.88, 0.88], 0.05);
-        mesh.box('metalDark', [-0.84, 0.22, -2.0], [0.84, 0.32, 2.0], ['top']);
-        mesh.extrudeSide(
-            'screen',
-            [
-                [-1.55, 0.9],
-                [0.92, 0.9],
-                [0.22, 1.36],
-                [-1.05, 1.38],
-                [-1.5, 1.0],
-            ],
-            [-0.8, 0.8],
-            0.03,
-        );
-        mesh.roundedBox(paint, [-0.78, 1.35, -1.08], [0.78, 1.41, 0.24], 0.03);
-        for (const side of [-1, 1]) addCarSide(mesh, paint, side, axle);
-        for (const x of [-0.62, 0.62]) {
-            mesh.roundedBox('chrome', [x - 0.2, 0.56, 2.12], [x + 0.2, 0.76, 2.22], 0.03, 1);
-            mesh.roundedBox('plasticWhite', [x - 0.17, 0.59, 2.19], [x + 0.17, 0.73, 2.235], 0.025, 1);
-            mesh.roundedBox('plasticRed', [x - 0.2, 0.62, -2.27], [x + 0.2, 0.8, -2.2], 0.025, 1);
-        }
-        mesh.box('metalDark', [-0.4, 0.5, 2.2], [0.4, 0.74, 2.23]);
-        for (let slat = 0; slat < 4; slat++) {
-            const y = 0.53 + slat * 0.055;
-            mesh.box('chrome', [-0.4, y, 2.23], [0.4, y + 0.015, 2.24]);
-        }
-        for (const [z0, z1] of [
-            [2.18, 2.32],
-            [-2.32, -2.2],
-        ]) {
-            mesh.roundedBox('chrome', [-0.9, 0.3, z0], [0.9, 0.44, z1], 0.05);
-            const plateZ = z1 > 0 ? z1 : z0;
-            mesh.box('plasticWhite', [-0.25, 0.46, plateZ - 0.005], [0.25, 0.58, plateZ + 0.005]);
-        }
-        context.addBoxCollider({ x0: -0.95, z0: -2.3, x1: 0.95, z1: 2.3 });
     });
 
 /** A short yellow post with a domed head and a reflective band. */

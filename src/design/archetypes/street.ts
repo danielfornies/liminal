@@ -6,7 +6,8 @@ import { addBareBulb, addGlow } from '../../construction/elements/lighting';
 import { addEdgeGuard, addSlab } from '../../construction/elements/organic';
 import { addPlatform } from '../../construction/elements/platforms';
 import { addFlight } from '../../construction/elements/stairs';
-import { addCar, addStreetLamp, addTrafficSignal, addTrashBags, carPaints } from '../../construction/props/cityProps';
+import { addParkedCar } from '../../construction/props/car';
+import { addStreetLamp, addTrafficSignal, addTrashBags } from '../../construction/props/cityProps';
 import { addBench } from '../../construction/props/spaProps';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
@@ -49,7 +50,7 @@ const parkedCar = (context: ChunkContext, frame: AxisFrame, along: number, acros
     if (!context.placement.claim(footprint)) return;
 
     const turns = frame.facingAlong(context.random.chance(0.5) ? 1 : -1);
-    addCar(context, { position: frame.point(along, across), turns }, context.random.pick(carPaints));
+    addParkedCar(context, { position: frame.point(along, across), turns }, context.random);
 };
 
 const crossroads: Archetype = {
