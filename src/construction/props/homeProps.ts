@@ -44,6 +44,27 @@ export const addSofa = (
             mesh.roundedBox(cover, [x - 0.11, 0.4, -0.42], [x + 0.11, 0.62, 0.45], 0.05, 1);
             mesh.ellipsoid(cover, [x, 0.63, 0.06], [0.12, 0.05, 0.39], [0, 1, 0], 0, 8);
         }
+        const { random } = context;
+        const left = random.next();
+        // A cushion askew on the seat, slid to the floor, or a blanket thrown over the arm.
+        if (left < 0.25)
+            mesh.orientedBox(
+                cover,
+                [random.range(-half + 0.4, half - 0.4), 0.6, 0.1],
+                [0.4, 0.14, 0.14],
+                [-0.3, random.range(-0.6, 0.6), 0.1],
+                0.05,
+            );
+        else if (left < 0.4)
+            mesh.orientedBox(
+                cover,
+                [random.range(-0.4, 0.4), 0.07, 0.72],
+                [0.42, 0.13, 0.4],
+                [0, random.range(-1.2, 1.2), 0],
+                0.05,
+            );
+        else if (left < 0.5)
+            mesh.orientedBox('fabricDark', [half - 0.11, 0.66, 0.05], [0.28, 0.05, 0.7], [0.1, 0.05, 0.1], 0.03);
         context.addBoxCollider({ x0: -half, z0: -0.46, x1: half, z1: 0.46 });
         context.addSeat([0, 0.5, 0.08], { span: Math.max(0, half - 0.5) });
     });
@@ -187,7 +208,7 @@ export const addWardrobe = (context: ChunkContext, placement: PropPlacement, woo
                 mesh.torus('chrome', [x, 1.79, 0], 0.02, 0.004, { axis: 'x', arc: Math.PI });
                 mesh.orientedBox('chrome', [x, 1.7, 0], [0.006, 0.006, 0.38], [0.25, 0, 0]);
             }
-            mesh.withFrame({ position: [-0.545, 0.3], turns: 0, pose: { yaw: -1.3 } }, () =>
+            mesh.withFrame({ position: [-0.545, 0.3], turns: 0, pose: { yaw: random.range(-1.6, -0.5) } }, () =>
                 mesh.box(wood, [0, 0.1, -0.015], [0.54, 1.98, 0.015]),
             );
         } else mesh.box(wood, [-0.545, 0.1, 0.27], [-0.005, 1.98, 0.3]);
@@ -386,6 +407,19 @@ export const addCoatStand = (context: ChunkContext, placement: PropPlacement): v
         context.addCircleCollider([0, 0], 0.3);
     });
 
+/** One place at a table, `[x, side]` along it and to which side: a plate or none, a glass standing or knocked over. */
+const layPlace = (context: ChunkContext, [x, side]: Vec2, china: MaterialKey, glass: MaterialKey): void => {
+    const { mesh, random } = context;
+    const setting = random.next();
+    if (setting > 0.1) mesh.cylinder(china, [x, side * 0.3], 0.11, [0.76, 0.775], { segments: 14 });
+    if (setting > 0.85) mesh.cylinder(china, [x + 0.02, side * 0.3], 0.07, [0.775, 0.79], { segments: 10 });
+    if (setting < 0.08)
+        // A glass knocked over, rolled a little way.
+        mesh.tube(glass, [x + 0.1, 0.785, side * 0.15], [x + 0.2, 0.785, side * 0.1], 0.03, 7);
+    else if (setting < 0.9)
+        mesh.cylinder(glass, [x + 0.15, side * 0.2], 0.03, [0.76, 0.88], { segments: 8, capped: false });
+};
+
 /** A table laid for `seats`, plates and glasses set out and the chairs drawn up; its length along x. */
 export const addDiningTable = (
     context: ChunkContext,
@@ -405,12 +439,15 @@ export const addDiningTable = (
         for (let seat = 0; seat < perSide * 2; seat++) {
             const side = seat < perSide ? -1 : 1;
             const x = -half + 0.32 + (seat % perSide) * 0.64;
-            mesh.cylinder(china, [x, side * 0.3], 0.11, [0.76, 0.775], { segments: 14 });
-            mesh.cylinder(glass, [x + 0.15, side * 0.2], 0.03, [0.76, 0.88], { segments: 8, capped: false });
+            layPlace(context, [x, side], china, glass);
             if (options.chairs !== false && random.chance(0.85))
                 addPlainChair(
                     context,
-                    { position: [x, side * 0.7], turns: side < 0 ? 0 : 2, pose: { yaw: random.range(-0.15, 0.15) } },
+                    {
+                        position: [x + random.range(-0.08, 0.08), side * random.range(0.62, 0.95)],
+                        turns: side < 0 ? 0 : 2,
+                        pose: { yaw: random.range(-0.3, 0.3) },
+                    },
                     material,
                 );
         }

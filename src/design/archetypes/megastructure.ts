@@ -7,20 +7,29 @@ import { addFlight, addWellStair, wellStairEntry } from '../../construction/elem
 import { addColumn } from '../../construction/elements/structure';
 import { addCeilingBeams } from '../../construction/elements/vaults';
 import { addSlabPile } from '../../construction/props/outdoorProps';
+import {
+    addCableDrum,
+    addCrateStack,
+    addFallenBarrier,
+    addPipeOffcuts,
+    addRubble,
+} from '../../construction/props/sculptureProps';
 import { rectAround } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
+import { leftBehind } from './brutalist';
 import { buildStairHall, climbToTheRest, raisedCeiling, raisedOpeningWithin } from './levels';
 import {
     type AxisFrame,
     alongHeading,
+    anyWay,
+    askew,
     axisFrame,
     axisFrameTowards,
     fixtureState,
     preferredAxis,
-    randomTurns,
     solidSides,
 } from './recipes';
 
@@ -123,6 +132,38 @@ const crossBridges = (context: ChunkContext, pit: Rect, half: number): void => {
     }
 };
 
+/**
+ * Things the builders left at the edge of a walkway at `elevation`, `count` of them along `from`–`to` on
+ * set in from the rail on either side: a cable reel, a few crates, offcuts of pipe, a rubble of concrete.
+ * On a `narrow` bridge only the smallest, so the way past stays open.
+ */
+const alongTheEdge = (
+    context: ChunkContext,
+    [from, to]: [Vec2, Vec2],
+    count: number,
+    { half, elevation, narrow }: { half: number; elevation: number; narrow: boolean },
+): void => {
+    const { random } = context;
+    const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
+    const length = Math.hypot(dx, dz);
+    const normal: Vec2 = [-dz / length, dx / length];
+    for (let item = 0; item < count; item++) {
+        const t = narrow ? random.pick([random.range(0.12, 0.3), random.range(0.7, 0.88)]) : random.range(0.15, 0.85);
+        const side = random.chance(0.5) ? 1 : -1;
+        const out = side * (half - (narrow ? 0.5 : 0.7) - random.range(0, 0.1));
+        const position: Vec2 = [from[0] + dx * t + normal[0] * out, from[1] + dz * t + normal[1] * out];
+        const placement = { ...anyWay(random, position, elevation), pose: askew(random, Math.PI / 4) };
+        const kind = random.weighted(
+            narrow ? { reel: 2, rubble: 1.5 } : { reel: 2, crates: 2, pipes: 2, rubble: 1.5, barrier: 0.6 },
+        );
+        if (kind === 'reel') addCableDrum(context, placement, random.range(0.22, 0.32));
+        else if (kind === 'crates') addCrateStack(context, placement);
+        else if (kind === 'pipes') addPipeOffcuts(context, placement, random.pick(['metalRust', 'metalDark'] as const));
+        else if (kind === 'rubble') addRubble(context, placement, random.range(0.22, 0.32), 'megaConcrete');
+        else addFallenBarrier(context, placement);
+    }
+};
+
 /** Cold bulbs down a shaft's corners every five metres of its `depth`, and one over its middle. */
 const shaftBulbs = (context: ChunkContext, pit: Rect, depth: number): void => {
     const corners: Vec2[] = [
@@ -137,6 +178,28 @@ const shaftBulbs = (context: ChunkContext, pit: Rect, depth: number): void => {
     }
     const middle = context.size / 2;
     coldBulb(context, [middle + 0.4, 2.6, middle + 0.4], 7);
+};
+
+/** Reels and rubble along the two bridges over `pit`, each `half` wide each side of its middle. */
+const bridgeLitter = (context: ChunkContext, pit: Rect, half: number): void => {
+    const { random, size } = context;
+    const middle = size / 2;
+    const rim = (along: number): [Vec2, Vec2] => [
+        [pit.x0 - 0.5, along],
+        [pit.x1 + 0.5, along],
+    ];
+    const edge = { half, elevation: 0.02, narrow: true };
+    if (random.chance(0.7)) alongTheEdge(context, rim(middle), random.integer(1, 3), edge);
+    if (random.chance(0.7))
+        alongTheEdge(
+            context,
+            [
+                [middle, pit.z0 - 0.5],
+                [middle, pit.z1 + 0.5],
+            ],
+            random.integer(1, 3),
+            edge,
+        );
 };
 
 /**
@@ -176,6 +239,8 @@ const voidCrossing: Archetype = {
         });
         crossBridges(context, pit, half);
         const middle = size / 2;
+        bridgeLitter(context, pit, half);
+        if (random.chance(0.5)) leftBehind(context, 1);
         const [near, far]: Vec2[] = [
             [pit.x0 + stairWidth + 0.6, middle - half - 0.6],
             [middle + half + 0.6, pit.x1 - stairWidth - 0.6],
@@ -233,6 +298,34 @@ const addLanding = (
     }
 };
 
+/** Things left on the landing's flanks, where the flight does not arrive and the doorway does not open. */
+const landingLitter = (
+    context: ChunkContext,
+    frame: AxisFrame,
+    {
+        arrival,
+        across,
+        middle,
+        width,
+        height,
+    }: { arrival: number; across: Vec2; middle: number; width: number; height: number },
+): void => {
+    const { random, size } = context;
+    const flank = Math.max(0.9, width / 2 + 0.9);
+    for (const side of [-1, 1]) {
+        if (random.chance(0.45)) continue;
+        const [reachFrom, reachTo] = [arrival + 1.4, size - 3.4];
+        if (reachTo - reachFrom < 1) continue;
+        const row = middle + side * (flank + random.range(0, 0.4));
+        if (row < across[0] + 0.7 || row > across[1] - 0.7) continue;
+        alongTheEdge(context, [frame.point(reachFrom, row), frame.point(reachTo, row)], random.integer(1, 2), {
+            half: 0.4,
+            elevation: height,
+            narrow: false,
+        });
+    }
+};
+
 /**
  * A stair built for something larger than people: a broad flight climbing between parapets to a landing
  * high over the floor, and at the head of it, in the wall, the doorway to the next level of the structure.
@@ -284,6 +377,8 @@ const stairCanyon: Archetype = {
             width,
             height,
         });
+        landingLitter(context, frame, { arrival, across, middle, width, height });
+        leftBehind(context, random.integer(0, 2));
         const [lx, lz] = frame.point(size - 2.4, middle);
         coldBulb(context, [lx, height + 3.2, lz], context.ceilingHeight);
         const flightFoot = frame.point(start - 1, middle + width / 2 + 1.6);
@@ -368,8 +463,9 @@ const pipeGallery: Archetype = {
         if (random.chance(0.5)) {
             const position = frame.point(random.range(4, 12), lowAtStart ? size - 3 : 3);
             if (context.placement.claim(rectAround(position, 1.7)))
-                addSlabPile(context, { position, turns: randomTurns(random) }, 'megaConcrete');
+                addSlabPile(context, anyWay(random, position), 'megaConcrete');
         }
+        leftBehind(context, random.integer(1, 3));
         cellWalls(context, 5.4);
     },
 };
@@ -416,8 +512,9 @@ const colonnade: Archetype = {
         if (random.chance(0.4)) {
             const position: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
             if (context.placement.claim(rectAround(position, 1.7)))
-                addSlabPile(context, { position, turns: randomTurns(random) }, 'megaConcrete');
+                addSlabPile(context, anyWay(random, position), 'megaConcrete');
         }
+        leftBehind(context, random.integer(0, 3));
         addCeilingBeams(context, { x0: 0, z0: 0, x1: size, z1: size }, ['x', 'z'], {
             spacing: size / 2,
             width: 1.4,

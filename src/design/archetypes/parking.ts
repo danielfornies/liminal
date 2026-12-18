@@ -6,7 +6,7 @@ import { addHelixRamp } from '../../construction/elements/ramps';
 import { circlePoints } from '../../construction/elements/rotunda';
 import { addColumn } from '../../construction/elements/structure';
 import { addParkedCar } from '../../construction/props/car';
-import { addBollard } from '../../construction/props/cityProps';
+import { addBollard, addTrafficCones } from '../../construction/props/cityProps';
 import { buildInteriorWall } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround } from '../../shared/rect';
@@ -14,7 +14,16 @@ import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { Side } from '../../types/world';
 import type { Archetype } from './archetype';
-import { type AxisFrame, axisFrame, ceilingLightGrid, fixtureState, gridCenters, preferredAxis } from './recipes';
+import {
+    type AxisFrame,
+    axisFrame,
+    ceilingLightGrid,
+    fixtureState,
+    gridCenters,
+    nudged,
+    preferredAxis,
+    randomTurns,
+} from './recipes';
 
 const paintHeight = 0.004;
 
@@ -102,7 +111,7 @@ const bayRow = (context: ChunkContext, frame: AxisFrame, row: BayRow, start: num
         const footprint = frame.rect([center - 1, center + 1], [across - 2.35, across + 2.35]);
         const noseIn = random.chance(0.8) ? row.nose : row.nose === 1 ? -1 : 1;
         if (context.placement.claim(footprint, { borderMargin: 0.15, ignoreOpenEdges: true }))
-            addParkedCar(context, { position, turns: frame.facingAcross(noseIn) }, random);
+            addParkedCar(context, nudged(random, { position, turns: frame.facingAcross(noseIn) }, 0.03, 0.12), random);
     }
     for (let index = 0; index <= 6; index++) {
         const along = start + index * bayWidth;
@@ -128,6 +137,11 @@ const parkingBays = (context: ChunkContext, frame: AxisFrame, occupancy: number)
         paint(context, frame.rect([along, along + 1.5], [middle - 0.06, middle + 0.06]));
     laneArrow(context, frame, size * 0.3, middle + 1.5);
     laneArrow(context, frame, size * 0.7, middle + 1.5);
+    if (context.random.chance(0.25)) {
+        const position = frame.point(context.random.range(2, size - 2), middle + context.random.range(-0.8, 0.8));
+        if (context.placement.claim(rectAround(position, 0.9)))
+            addTrafficCones(context, { position, turns: randomTurns(context.random) });
+    }
 };
 
 const parkingDeck: Archetype = {

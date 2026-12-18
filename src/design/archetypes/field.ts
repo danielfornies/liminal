@@ -1,13 +1,33 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addStreetLamp } from '../../construction/props/cityProps';
-import { addSlabPile, addSwingSet, addUtilityPole, addWires } from '../../construction/props/outdoorProps';
+import {
+    addBentSign,
+    addDrum,
+    addFenceRun,
+    addLotChair,
+    addSlabPile,
+    addSwingSet,
+    addTrolley,
+    addTyres,
+    addUtilityPole,
+    addWires,
+} from '../../construction/props/outdoorProps';
 import { addBench } from '../../construction/props/spaProps';
 import { buildInteriorWall, type WallFinish } from '../../construction/walls';
 import { expandRect, rectAround } from '../../shared/rect';
-import type { Rect, Vec2 } from '../../types/geometry';
+import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { pickPiece } from '../artworks';
 import type { Archetype } from './archetype';
-import { axisFrame, facadeWindows, fixtureState, preferredAxis, randomTurns, solidSides } from './recipes';
+import {
+    anyWay,
+    askew,
+    axisFrame,
+    facadeWindows,
+    fixtureState,
+    preferredAxis,
+    randomTurns,
+    solidSides,
+} from './recipes';
 
 /** Panel-block façades with their rows of small windows. */
 const panelFacades = (context: ChunkContext): void => {
@@ -15,16 +35,40 @@ const panelFacades = (context: ChunkContext): void => {
         facadeWindows(context, side, { firstFloor: 1.2, storey: 2.8, spacing: 3.2, lit: 0.1 });
 };
 
-/** Concrete slabs dropped wherever the ground is free. */
+/** Concrete slabs dropped wherever the ground is free, each turned however it landed. */
 const scatterSlabs = (context: ChunkContext, count: number): void => {
     const { random, size } = context;
     for (let attempt = 0, placed = 0; attempt < count * 4 && placed < count; attempt++) {
         const position: Vec2 = [random.range(2.5, size - 2.5), random.range(2.5, size - 2.5)];
         const turns = randomTurns(random);
-        const footprint = turns % 2 ? rectAround(position, 1, 2) : rectAround(position, 2, 1);
+        const footprint = turns % 2 ? rectAround(position, 1.3, 2.1) : rectAround(position, 2.1, 1.3);
         if (!context.placement.claim(footprint)) continue;
 
-        addSlabPile(context, { position, turns });
+        addSlabPile(context, { position, turns, pose: askew(random, 0.2) });
+        placed++;
+    }
+};
+
+/** What gets dumped on waste ground: tyres, a trolley, a chair, drums, a run of fence, a bent sign. */
+const litter = (context: ChunkContext, count: number): void => {
+    const { random, size } = context;
+    const kinds = {
+        tyres: { radius: 0.55, draw: addTyres },
+        trolley: { radius: 0.8, draw: addTrolley },
+        chair: { radius: 0.5, draw: addLotChair },
+        drum: { radius: 0.6, draw: addDrum },
+        sign: { radius: 0.3, draw: addBentSign },
+        fence: {
+            radius: 2.4,
+            draw: (c: ChunkContext, at: PropPlacement) => addFenceRun(c, at, random.range(2.4, 5)),
+        },
+    };
+    for (let attempt = 0, placed = 0; attempt < count * 5 && placed < count; attempt++) {
+        const kind = kinds[random.pick(Object.keys(kinds) as (keyof typeof kinds)[])];
+        const position: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
+        if (!context.placement.claim(rectAround(position, kind.radius), { borderMargin: 0.3 })) continue;
+
+        kind.draw(context, anyWay(random, position));
         placed++;
     }
 };
@@ -61,17 +105,26 @@ const emptyLot: Archetype = {
             {
                 position: frame.point(lampAlong, pathAcross + lampSide * 1.3),
                 turns: frame.facingAcross(lampSide > 0 ? -1 : 1),
+                pose: askew(random, 0.05, 0.04),
             },
             { state: fixtureState(random, { flickering: 0.25, dead: 0.25 }), height: 5 },
         );
         const bench = frame.point(lampAlong + 1.6, pathAcross + lampSide * 1.3);
         if (random.chance(0.6) && context.placement.claim(rectAround(bench, 1, 0.4)))
-            addBench(context, { position: bench, turns: frame.facingAcross(lampSide > 0 ? -1 : 1) }, 1.8);
+            addBench(
+                context,
+                { position: bench, turns: frame.facingAcross(lampSide > 0 ? -1 : 1), pose: askew(random, 0.1) },
+                1.8,
+            );
         const poleAcross = pathAcross > 8 ? pathAcross - 3.6 : pathAcross + 3.6;
         const poles = [3, 13].map((along) => frame.point(along, poleAcross));
         if (poles.every((position) => context.placement.claim(rectAround(position, 0.25)))) {
             const [a, b] = poles.map((position) =>
-                addUtilityPole(context, { position, turns: frame.axis === 'x' ? 1 : 0 }),
+                addUtilityPole(context, {
+                    position,
+                    turns: frame.axis === 'x' ? 1 : 0,
+                    pose: askew(random, 0.03, 0.03),
+                }),
             );
             addWires(context, a, b, 0.8);
         }
@@ -80,10 +133,15 @@ const emptyLot: Archetype = {
             const footprint = rectAround(center, 2, 1.2);
             if (context.placement.claim(footprint)) {
                 context.flatten(footprint);
-                addSwingSet(context, { position: center, turns: frame.axis === 'x' ? 0 : 1 });
+                addSwingSet(context, {
+                    position: center,
+                    turns: frame.axis === 'x' ? 0 : 1,
+                    pose: askew(random, 0.12),
+                });
             }
         }
         scatterSlabs(context, random.integer(0, 3));
+        litter(context, random.integer(2, 5));
         panelFacades(context);
     },
 };
@@ -117,7 +175,7 @@ const panelRuins: Archetype = {
             const next = corners[(index + 1) % 4];
             const length = Math.hypot(next[0] - corner[0], next[1] - corner[1]);
             const door = random.range(0.8, length - 2.2);
-            const height = random.pick([2.8, 2.8, 5.6]);
+            const height = random.pick([1.4, 2.2, 2.8, 2.8, 4.2, 5.6]);
             const low = corner[1] === next[1] ? Math.min(corner[0], next[0]) : Math.min(corner[1], next[1]);
             buildInteriorWall(context, corner, next, {
                 thickness: 0.22,
@@ -126,7 +184,7 @@ const panelRuins: Archetype = {
                 finish,
                 openings: random.chance(0.6) ? [{ start: low + door, end: low + door + 1.2, height: 2.2 }] : [],
             });
-            for (let rebar = 0; rebar < 4; rebar++) {
+            for (let rebar = random.integer(1, 6); rebar > 0; rebar--) {
                 const t = random.range(0.05, 0.95);
                 const [x, z] = [corner[0] + (next[0] - corner[0]) * t, corner[1] + (next[1] - corner[1]) * t];
                 context.mesh.tube(
@@ -139,10 +197,15 @@ const panelRuins: Archetype = {
             }
         });
         scatterSlabs(context, random.integer(1, 3));
+        litter(context, random.integer(1, 4));
         if (random.chance(0.5)) {
             const position = frame.point(random.pick([2, size - 2]), random.pick([2.5, size - 2.5]));
             if (context.placement.claim(rectAround(position, 0.3)))
-                addStreetLamp(context, { position, turns: randomTurns(random) }, { state: 'dead', height: 5 });
+                addStreetLamp(
+                    context,
+                    { position, turns: randomTurns(random), pose: askew(random, Math.PI, 0.1) },
+                    { state: 'dead', height: random.range(4, 5.5) },
+                );
         }
         panelFacades(context);
     },
@@ -186,10 +249,11 @@ const monument: Archetype = {
         if (random.chance(0.6) && context.placement.claim(rectAround(lamp, 0.3)))
             addStreetLamp(
                 context,
-                { position: lamp, turns: frame.facingAcross(pathSide > 0 ? 1 : -1) },
+                { position: lamp, turns: frame.facingAcross(pathSide > 0 ? 1 : -1), pose: askew(random, 0.05, 0.04) },
                 { state: fixtureState(random, { flickering: 0.3, dead: 0.4 }), height: 5 },
             );
         scatterSlabs(context, random.integer(0, 2));
+        litter(context, random.integer(1, 3));
         panelFacades(context);
     },
 };

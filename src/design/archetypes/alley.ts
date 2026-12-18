@@ -7,7 +7,15 @@ import { addLightCone } from '../../construction/elements/lightVolumes';
 import { addEdgeGuard, addShaft, addSlab } from '../../construction/elements/organic';
 import { addFlight } from '../../construction/elements/stairs';
 import { addWallPanel } from '../../construction/elements/wallDecor';
-import { addDumpster, addTrashBags, addVendingMachine, neonColors } from '../../construction/props/cityProps';
+import {
+    addCrateStack,
+    addDumpster,
+    addTrafficCones,
+    addTrashBags,
+    addVendingMachine,
+    addWheelieBin,
+    neonColors,
+} from '../../construction/props/cityProps';
 import { addWires } from '../../construction/props/outdoorProps';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
@@ -19,6 +27,7 @@ import {
     axisFrame,
     facadeWindows,
     isSolidAt,
+    nudged,
     preferredAxis,
     randomTurns,
     turnsToward,
@@ -197,8 +206,12 @@ const backAlley: Archetype = {
         for (const side of frame.acrossSides) {
             alongWall(context, side, 3.4, [2.1, 1.3], (position, turns) => {
                 const roll = random.next();
-                if (roll < 0.35) addDumpster(context, { position, turns });
-                else if (roll < 0.7) addTrashBags(context, { position, turns });
+                const placement = nudged(random, { position, turns }, 0.05, 0.1);
+                if (roll < 0.25) addDumpster(context, placement);
+                else if (roll < 0.45) addTrashBags(context, placement);
+                else if (roll < 0.6) addWheelieBin(context, nudged(random, { position, turns }, 0.5, 0.2));
+                else if (roll < 0.72) addCrateStack(context, placement);
+                else if (roll < 0.8) addTrafficCones(context, placement);
             });
         }
         if (random.chance(0.6)) {
@@ -246,11 +259,29 @@ const cafeTable = (context: ChunkContext, center: Vec2): void => {
         20,
     );
     context.addCircleCollider(center, 0.42);
+    if (random.chance(0.5))
+        mesh.cylinder(
+            'plasticWhite',
+            [center[0] + random.range(-0.2, 0.2), center[1] + random.range(-0.2, 0.2)],
+            0.04,
+            [0.74, 0.8],
+            { segments: 6 },
+        );
+    if (random.chance(0.25))
+        mesh.orientedBox(
+            'cardboard',
+            [center[0] + 0.1, 0.745, center[1] - 0.1],
+            [0.2, 0.01, 0.28],
+            [0, random.range(0, 3), 0],
+        );
     const chairs = random.integer(1, 3);
     for (let chair = 0; chair < chairs; chair++) {
         const angle = random.range(0, Math.PI * 2);
-        const [x, z] = [center[0] + Math.cos(angle) * 0.75, center[1] + Math.sin(angle) * 0.75];
-        context.withFrame({ position: [x, z], turns: turnsToward([-Math.cos(angle), -Math.sin(angle)]) }, () => {
+        const reach = random.range(0.6, 1);
+        const [x, z] = [center[0] + Math.cos(angle) * reach, center[1] + Math.sin(angle) * reach];
+        const turns = turnsToward([-Math.cos(angle), -Math.sin(angle)]);
+        // Each chair faces the table only roughly, as it was last pushed back.
+        context.withFrame({ position: [x, z], turns, pose: { yaw: random.range(-0.5, 0.5) } }, () => {
             mesh.roundedBox('plasticWhite', [-0.23, 0.42, -0.22], [0.23, 0.46, 0.23], 0.02);
             context.addSeat([0, 0.46, 0.02]);
             mesh.orientedBox('plasticWhite', [0, 0.68, -0.25], [0.44, 0.4, 0.03], [-0.14, 0, 0], 0.012);
@@ -398,7 +429,17 @@ const subwayStairs: Archetype = {
         }
         for (let attempt = 0; attempt < 4; attempt++) {
             const position = frame.point(random.range(1, size - 1), random.pick([1.2, size - 1.2]));
-            if (context.placement.claim(rectAround(position, 0.6))) addTrashBags(context, { position, turns: 0 });
+            if (context.placement.claim(rectAround(position, 0.6)))
+                addTrashBags(context, { position, turns: randomTurns(random) });
+        }
+        for (let attempt = 0; attempt < 2; attempt++) {
+            const position = frame.point(random.range(1, size - 1), random.pick([1.1, size - 1.1]));
+            if (random.chance(0.4) && context.placement.claim(rectAround(position, 1)))
+                addWheelieBin(context, {
+                    position,
+                    turns: randomTurns(random),
+                    pose: { yaw: random.range(-0.5, 0.5) },
+                });
         }
     },
 };
@@ -439,8 +480,13 @@ const tenementDecks: Archetype = {
         for (let attempt = 0; attempt < 6; attempt++) {
             const position: Vec2 = [random.range(1.5, context.size - 1.5), random.range(1.5, context.size - 1.5)];
             if (!context.placement.claim(rectAround(position, 1.1))) continue;
-            if (random.chance(0.5)) addDumpster(context, { position, turns: randomTurns(random) });
-            else addTrashBags(context, { position, turns: 0 });
+            const placement = { position, turns: randomTurns(random), pose: { yaw: random.range(-0.15, 0.15) } };
+            const kind = random.weighted({ skip: 3, bags: 3, bin: 2, crates: 1.5, cones: 1 });
+            if (kind === 'skip') addDumpster(context, placement);
+            else if (kind === 'bags') addTrashBags(context, placement);
+            else if (kind === 'bin') addWheelieBin(context, placement);
+            else if (kind === 'crates') addCrateStack(context, placement);
+            else addTrafficCones(context, placement);
         }
     },
 };

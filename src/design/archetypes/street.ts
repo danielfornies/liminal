@@ -7,7 +7,15 @@ import { addEdgeGuard, addSlab } from '../../construction/elements/organic';
 import { addPlatform } from '../../construction/elements/platforms';
 import { addFlight } from '../../construction/elements/stairs';
 import { addParkedCar } from '../../construction/props/car';
-import { addStreetLamp, addTrafficSignal, addTrashBags } from '../../construction/props/cityProps';
+import {
+    addCrateStack,
+    addDumpster,
+    addStreetLamp,
+    addTrafficCones,
+    addTrafficSignal,
+    addTrashBags,
+    addWheelieBin,
+} from '../../construction/props/cityProps';
 import { addBench } from '../../construction/props/spaProps';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
@@ -19,7 +27,9 @@ import {
     facadeWindows,
     fixtureState,
     isSolidAt,
+    nudged,
     preferredAxis,
+    randomTurns,
     solidSides,
 } from './recipes';
 
@@ -50,7 +60,29 @@ const parkedCar = (context: ChunkContext, frame: AxisFrame, along: number, acros
     if (!context.placement.claim(footprint)) return;
 
     const turns = frame.facingAlong(context.random.chance(0.5) ? 1 : -1);
-    addParkedCar(context, { position: frame.point(along, across), turns }, context.random);
+    // Left a little off the curb, and not quite in line with the road.
+    const placement = nudged(context.random, { position: frame.point(along, across), turns }, 0.04, 0.12);
+    addParkedCar(context, placement, context.random);
+};
+
+/** Something left on the pavement at `position`: a bin, bags, crates, cones or a skip, any way round. */
+const pavementLitter = (context: ChunkContext, position: Vec2, elevation = 0): void => {
+    const { random } = context;
+    if (!context.placement.claim(rectAround(position, 1.0))) return;
+
+    const placement = {
+        position,
+        turns: randomTurns(random),
+        pose: { yaw: random.range(-0.4, 0.4) },
+        ...(elevation ? { elevation } : {}),
+    };
+    const kind = random.weighted({ bin: 3, bags: 3, crates: 2, cones: 2, skip: 1 });
+    if (kind === 'bin') addWheelieBin(context, placement);
+    else if (kind === 'bags') addTrashBags(context, placement);
+    else if (kind === 'crates') addCrateStack(context, placement);
+    else if (kind === 'cones') addTrafficCones(context, placement);
+    else if (elevation === 0) addDumpster(context, placement);
+    else addWheelieBin(context, placement);
 };
 
 const crossroads: Archetype = {
@@ -97,6 +129,10 @@ const crossroads: Archetype = {
         });
         const frame = axisFrame(preferredAxis(context));
         if (random.chance(0.6)) parkedCar(context, frame, random.pick([2.3, size - 2.3]), block + 1.2);
+        if (random.chance(0.5))
+            pavementLitter(context, [random.range(1.2, block - 1), random.range(1.2, block - 1)], curbHeight);
+        if (random.chance(0.35))
+            pavementLitter(context, [random.range(5.5, size - 5.5), random.range(5.5, size - 5.5)]);
         facades(context);
     },
 };
@@ -167,6 +203,13 @@ const boulevard: Archetype = {
             if (random.chance(0.35)) parkedCar(context, frame, along, curb[0] + 1.2);
             if (random.chance(0.35)) parkedCar(context, frame, along, curb[1] - 1.2);
         }
+        for (let attempt = 0; attempt < 3; attempt++) {
+            if (!random.chance(0.45)) continue;
+
+            const onNear = random.chance(0.5);
+            const across = onNear ? random.range(0.9, curb[0] - 1.3) : random.range(curb[1] + 1.3, size - 0.9);
+            pavementLitter(context, frame.point(random.range(1, size - 1), across), curbHeight);
+        }
         const [shelterSide, shelterAcross, facing] = random.chance(0.5)
             ? ([frame.acrossSides[0], 1.6, 1] as const)
             : ([frame.acrossSides[1], size - 1.6, -1] as const);
@@ -175,7 +218,11 @@ const boulevard: Archetype = {
         else {
             const along = random.range(3, 13);
             if (isSolidAt(context, shelterSide, along, 1.5))
-                addTrashBags(context, { position: frame.point(along, shelterAcross), turns: 0, elevation: curbHeight });
+                addTrashBags(context, {
+                    position: frame.point(along, shelterAcross),
+                    turns: randomTurns(random),
+                    elevation: curbHeight,
+                });
         }
         facades(context);
     },
@@ -276,6 +323,7 @@ const overpass: Archetype = {
         for (const along of [3, 8]) {
             if (random.chance(0.4)) parkedCar(context, frame, along, curb[1] - 1.2);
         }
+        if (random.chance(0.6)) pavementLitter(context, frame.point(random.range(1, size - 1), 1.6), curbHeight);
         facades(context);
     },
 };
@@ -328,8 +376,10 @@ const deckAccess: Archetype = {
         if (random.chance(0.6)) parkedCar(context, frame, random.range(4, 12), far(3.4));
         if (random.chance(0.5)) {
             const position = frame.point(random.range(2, 14), far(1));
-            if (context.placement.claim(rectAround(position, 0.5))) addTrashBags(context, { position, turns: 0 });
+            if (context.placement.claim(rectAround(position, 0.5)))
+                addTrashBags(context, { position, turns: randomTurns(random) });
         }
+        if (random.chance(0.4)) pavementLitter(context, frame.point(random.range(2, 14), far(2.2)));
     },
 };
 

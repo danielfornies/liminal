@@ -268,25 +268,108 @@ export const addCurtain = (
     context.addSegmentCollider(from, to, 0.14, { bottom: heights[0], top: heights[1] });
 };
 
-/** A plain wooden kitchen chair, facing +z. */
+/** The back of a plain chair between its posts, in one of its styles, a slat or a rail gone from it now and then. */
+const drawChairBack = (
+    context: ChunkContext,
+    material: MaterialKey,
+    back: 'board' | 'slats' | 'ladder' | 'spindles',
+    postTop: number,
+): void => {
+    const { mesh, random } = context;
+    if (back === 'board') {
+        mesh.roundedBox(material, [-0.22, postTop - 0.17, -0.235], [0.22, postTop - 0.01, -0.195], 0.012, 1);
+        if (random.chance(0.7)) mesh.box(material, [-0.18, 0.56, -0.225], [0.18, 0.6, -0.2]);
+    } else if (back === 'slats') {
+        mesh.box(material, [-0.19, postTop - 0.06, -0.23], [0.19, postTop, -0.19]);
+        for (const x of [-0.12, 0, 0.12]) {
+            if (random.chance(0.15)) continue;
+            mesh.box(material, [x - 0.025, 0.52, -0.22], [x + 0.025, postTop - 0.06, -0.2]);
+        }
+    } else if (back === 'ladder') {
+        for (const y of [postTop - 0.08, postTop - 0.22, postTop - 0.36]) {
+            if (random.chance(0.12)) continue;
+            mesh.box(material, [-0.19, y, -0.225], [0.19, y + 0.05, -0.2]);
+        }
+    } else {
+        mesh.box(material, [-0.19, postTop - 0.05, -0.23], [0.19, postTop, -0.19]);
+        for (const x of [-0.12, -0.04, 0.04, 0.12])
+            if (random.chance(0.9)) mesh.tube(material, [x, 0.5, -0.21], [x, postTop - 0.05, -0.21], 0.012, 4);
+    }
+};
+
+/**
+ * The wood of one plain chair, facing +z, differing from the next in its legs (square, turned, splayed), its
+ * back (a board, slats, rails), how much of it is left (a missing rung, a slat gone), its height and whether
+ * a cushion was ever tied to its seat. Offers the seat; leaves the collider to the caller.
+ */
+const drawPlainChair = (context: ChunkContext, material: MaterialKey): void => {
+    const { mesh, random } = context;
+    const legs = random.pick(['square', 'square', 'round', 'splayed'] as const);
+    const back = random.pick(['board', 'board', 'slats', 'ladder', 'spindles'] as const);
+    const postTop = random.range(0.88, 1.0);
+    const rung = random.pick([0.16, 0.16, 0.24]);
+    for (const [x, z] of [
+        [-0.19, -0.19],
+        [0.19, -0.19],
+        [-0.19, 0.19],
+        [0.19, 0.19],
+    ]) {
+        if (legs === 'square') mesh.box(material, [x - 0.02, 0, z - 0.02], [x + 0.02, 0.44, z + 0.02]);
+        else if (legs === 'round') mesh.tube(material, [x, 0, z], [x, 0.44, z], 0.022, 5);
+        else mesh.taperedTube(material, [x * 1.15, 0, z * 1.15], [x, 0.44, z], [0.015, 0.024], 5);
+    }
+    // Rungs between the legs, one now and then fallen out.
+    if (random.chance(0.88)) mesh.box(material, [-0.17, rung, -0.19], [0.17, rung + 0.03, -0.17]);
+    if (random.chance(0.8)) mesh.box(material, [-0.17, rung, 0.17], [0.17, rung + 0.03, 0.19]);
+    if (random.chance(0.15)) mesh.box(material, [-0.19, rung + 0.05, -0.17], [-0.17, rung + 0.08, 0.17]);
+    const seat = random.range(0.035, 0.05);
+    mesh.roundedBox(material, [-0.23, 0.47 - seat, -0.23], [0.23, 0.47, 0.23], 0.012, 1);
+    let top = 0.47;
+    if (random.chance(0.22)) {
+        top = 0.5;
+        mesh.roundedBox(random.pick(['velvet', 'fabricDark'] as const), [-0.2, 0.47, -0.19], [0.2, top, 0.2], 0.012, 1);
+    }
+    for (const x of [-0.19, 0.19]) mesh.box(material, [x - 0.02, 0.47, -0.23], [x + 0.02, postTop, -0.19]);
+    drawChairBack(context, material, back, postTop);
+    context.addSeat([0, top, 0.02]);
+};
+
+/** A plain wooden kitchen chair, facing +z, each one a little different from the last. */
 export const addPlainChair = (context: ChunkContext, placement: PropPlacement, material: MaterialKey = 'teak'): void =>
     context.withFrame(placement, () => {
-        const { mesh } = context;
-        for (const [x, z] of [
-            [-0.19, -0.19],
-            [0.19, -0.19],
-            [-0.19, 0.19],
-            [0.19, 0.19],
-        ])
-            mesh.box(material, [x - 0.02, 0, z - 0.02], [x + 0.02, 0.44, z + 0.02]);
-        mesh.box(material, [-0.17, 0.16, -0.19], [0.17, 0.19, -0.17]);
-        mesh.box(material, [-0.17, 0.16, 0.17], [0.17, 0.19, 0.19]);
-        mesh.roundedBox(material, [-0.23, 0.43, -0.23], [0.23, 0.47, 0.23], 0.012, 1);
-        for (const x of [-0.19, 0.19]) mesh.box(material, [x - 0.02, 0.47, -0.23], [x + 0.02, 0.95, -0.19]);
-        mesh.roundedBox(material, [-0.22, 0.78, -0.235], [0.22, 0.94, -0.195], 0.012, 1);
-        mesh.box(material, [-0.18, 0.56, -0.225], [0.18, 0.6, -0.2]);
+        drawPlainChair(context, material);
         context.addCircleCollider([0, 0], 0.27);
-        context.addSeat([0, 0.47, 0.02]);
+    });
+
+/**
+ * A plain chair knocked over, on its side or flat on its back, where it fell. It offers no seat, and its
+ * collider stands in the upright frame, where it covers the floor the chair lies on.
+ */
+export const addToppledChair = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    material: MaterialKey = 'teak',
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const side = random.chance(0.5) ? 1 : -1;
+        context.withoutSeats(() => {
+            if (random.chance(0.5)) {
+                mesh.withFrame(
+                    { position: [0, 0], turns: 0, pose: { roll: (side * Math.PI) / 2, yaw: random.range(-0.2, 0.2) } },
+                    () => drawPlainChair(context, material),
+                    0.25,
+                );
+                context.addCircleCollider([-side * 0.42, 0], 0.5);
+            } else {
+                mesh.withFrame(
+                    { position: [0, 0], turns: 0, pose: { pitch: -Math.PI / 2, roll: random.range(-0.2, 0.2) } },
+                    () => drawPlainChair(context, material),
+                    0.25,
+                );
+                context.addCircleCollider([0, -0.42], 0.5);
+            }
+        });
     });
 
 /** A framed window onto the painted sky in a wall flat's face at `front`, and the light it lets in. */

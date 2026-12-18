@@ -18,7 +18,9 @@ import {
     axisFrame,
     columnGrid,
     gridCenters,
+    nudged,
     preferredAxis,
+    randomTurns,
     solidSides,
     turnsToward,
     yawToward,
@@ -58,12 +60,12 @@ const furnishWalls = (context: ChunkContext): void => {
             const [x, , z] = wallFacePoint(side, along, 0, 0.45);
             const footprint = rectAround([x, z], nx ? 0.3 : 1, nz ? 0.3 : 1);
             if (context.placement.claim(footprint)) {
-                addBench(context, { position: [x, z], turns: turnsToward([nx, nz]) });
+                addBench(context, nudged(random, { position: [x, z], turns: turnsToward([nx, nz]) }, 0.05));
             }
         }
         const [x, , z] = wallFacePoint(side, 1.1, 0, 0.6);
         if (random.chance(0.3) && context.placement.claim(rectAround([x, z], 0.35)))
-            addPlant(context, { position: [x, z], turns: 0 });
+            addPlant(context, { position: [x, z], turns: randomTurns(random) }, random.range(0.9, 1.8));
     }
 };
 
@@ -74,7 +76,7 @@ const loungerRow = (context: ChunkContext, frame: AxisFrame, across: number, alo
         const [x, z] = frame.point(along, across);
         const footprint = frame.rect([along - 1, along + 1], [across - 0.4, across + 0.4]);
         if (context.random.chance(0.7) && context.placement.claim(footprint))
-            addLounger(context, { position: [x, z], turns });
+            addLounger(context, nudged(context.random, { position: [x, z], turns }, 0.14, 0.12));
     }
 };
 
@@ -186,7 +188,7 @@ const fountainHall: Archetype = {
         ]) {
             const position: Vec2 = [center[0] + dx * (radius + 1.8), center[1] + dz * (radius + 1.8)];
             if (context.placement.claim(rectAround(position, 1, 1))) {
-                addBench(context, { position, turns: turnsToward([-dx, -dz]) });
+                addBench(context, nudged(random, { position, turns: turnsToward([-dx, -dz]) }, 0.12, 0.1));
             }
         }
         for (const [dx, dz] of [
@@ -289,7 +291,10 @@ const rotunda: Archetype = {
             const angle = ((i + 0.5) / 4) * Math.PI * 2;
             const position = polar(center, angle, 6.6);
             if (clear(angle, 0.35) && random.chance(0.75) && context.placement.claim(rectAround(position, 1)))
-                addBench(context, { position, turns: turnsToward([-Math.cos(angle), -Math.sin(angle)]) });
+                addBench(
+                    context,
+                    nudged(random, { position, turns: turnsToward([-Math.cos(angle), -Math.sin(angle)]) }, 0.1),
+                );
         }
     },
 };

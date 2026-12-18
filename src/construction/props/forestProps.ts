@@ -59,6 +59,21 @@ const drawBroadleaf = (context: ChunkContext, { height, girth }: TreeOptions): v
         const size = height * random.range(0.17, 0.24);
         mesh.ellipsoid(leaves, tip, [size, size * 0.62, size * 0.9], [0, 1, 0], angle, 7);
     }
+    if (random.chance(0.25)) {
+        // A second trunk grown up beside the first from the same root.
+        const angle = random.range(0, Math.PI * 2);
+        const tip = around(angle, girth * 2.2 + 0.4, height * random.range(0.5, 0.75));
+        mesh.taperedTube('bark', around(angle, girth * 0.5, -0.2), tip, [girth * 0.6, girth * 0.25], 5);
+        const size = height * random.range(0.12, 0.17);
+        mesh.ellipsoid(leaves, tip, [size, size * 0.6, size * 0.9], [0, 1, 0], angle, 7);
+    }
+    if (random.chance(0.3)) {
+        // A limb snapped off and left hanging, bare.
+        const angle = random.range(0, Math.PI * 2);
+        const from: Vec3 = [fork[0], forkY + height * 0.1, fork[2]];
+        const to: Vec3 = [from[0] + Math.cos(angle) * 1.2, from[1] - 0.9, from[2] + Math.sin(angle) * 1.2];
+        mesh.taperedTube('deadwood', from, to, [girth * 0.22, 0.02], 4);
+    }
     const crown = height * random.range(0.2, 0.26);
     mesh.ellipsoid(leaves, [fork[0], height - crown * 0.5, fork[2]], [crown, crown * 0.6, crown], [0, 1, 0], 0, 7);
 };
@@ -68,14 +83,18 @@ const drawConifer = (context: ChunkContext, { height, girth }: TreeOptions): voi
     const { mesh, random } = context;
     mesh.taperedTube('bark', [0, -0.3, 0], [0, height, 0], [girth, 0.03], 6);
     addRoots(context, girth * 0.8, 'bark');
-    const tiers = random.integer(4, 6);
-    const base = height * random.range(0.2, 0.35);
+    const tiers = random.integer(4, 7);
+    const base = height * random.range(0.15, 0.4);
     const step = (height - base) / tiers;
-    const spread = height * random.range(0.16, 0.22);
+    const spread = height * random.range(0.14, 0.23);
+    const bare = random.chance(0.3);
     for (let tier = 0; tier < tiers; tier++) {
+        if (bare && tier < 2) continue;
+
         const y = base + tier * step;
-        const radius = spread * (1 - tier / (tiers + 0.6));
-        mesh.cylinder('foliageDark', [0, 0], radius, [y, y + step * 1.5], {
+        const radius = spread * (1 - tier / (tiers + 0.6)) * random.range(0.8, 1.1);
+        const drift = random.range(-0.12, 0.12) * radius;
+        mesh.cylinder('foliageDark', [drift, drift * 0.6], radius, [y, y + step * 1.5], {
             topRadius: radius * 0.12,
             segments: 8,
         });
@@ -101,6 +120,16 @@ const drawDead = (context: ChunkContext, { height, girth }: TreeOptions): void =
             from[2] + Math.sin(angle) * reach,
         ];
         mesh.taperedTube('deadwood', from, to, [girth * 0.35, 0.02], 4);
+    }
+    if (random.chance(0.5)) {
+        const reach = random.range(0.3, 0.8);
+        mesh.taperedTube(
+            'deadwood',
+            [lean[0], top - 0.05, lean[1]],
+            [lean[0] + random.range(-0.2, 0.2), top + reach, lean[1] + random.range(-0.2, 0.2)],
+            [girth * 0.35, 0.01],
+            4,
+        );
     }
 };
 
@@ -130,6 +159,21 @@ export const addFallenLog = (context: ChunkContext, placement: PropPlacement, le
                 4,
             );
         }
+        for (let stub = random.integer(0, 3); stub > 0; stub--) {
+            const [x, side] = [random.range(-half, half) * 0.8, random.pick([-1, 1])];
+            mesh.taperedTube(
+                material,
+                [x, girth * 0.9, side * girth * 0.5],
+                [
+                    x + random.range(-0.2, 0.2),
+                    girth * 0.9 + random.range(0.2, 0.5),
+                    side * girth * random.range(1.2, 2.2),
+                ],
+                [girth * 0.2, 0.015],
+                4,
+            );
+        }
+        if (random.chance(0.4)) mesh.disc('deadwood', [-half, 0], [girth * 0.7, girth * 0.7], girth * 0.8);
         mesh.ellipsoid(
             'fern',
             [random.range(-half, half) * 0.5, girth * 1.5, 0],
@@ -145,9 +189,33 @@ export const addFallenLog = (context: ChunkContext, placement: PropPlacement, le
 export const addStump = (context: ChunkContext, placement: PropPlacement, girth = 0.32): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
-        const height = random.range(0.25, 0.6);
+        const snapped = random.chance(0.3);
+        const height = snapped ? random.range(0.8, 1.5) : random.range(0.25, 0.6);
         mesh.cylinder('bark', [0, 0], girth, [-0.2, height], { topRadius: girth * 0.92, segments: 8 });
-        mesh.disc('deadwood', [0, 0], [girth * 0.9, girth * 0.9], height + 0.005);
+        if (snapped)
+            for (let splinter = 0; splinter < 3; splinter++) {
+                const angle = random.range(0, Math.PI * 2);
+                const from = around(angle, girth * 0.5, height - 0.05);
+                mesh.taperedTube(
+                    'deadwood',
+                    from,
+                    [from[0] + random.range(-0.05, 0.05), height + random.range(0.1, 0.4), from[2]],
+                    [girth * 0.2, 0.01],
+                    4,
+                );
+            }
+        else {
+            mesh.disc('deadwood', [0, 0], [girth * 0.9, girth * 0.9], height + 0.005);
+            if (random.chance(0.35))
+                mesh.ellipsoid(
+                    'toadstool',
+                    [girth * 0.95, height * 0.5, 0],
+                    [0.1, 0.03, 0.08],
+                    [1, 0, 0],
+                    random.range(0, 1),
+                    6,
+                );
+        }
         addRoots(context, girth, 'bark');
         context.addCircleCollider([0, 0], girth);
     });
@@ -156,12 +224,13 @@ export const addStump = (context: ChunkContext, placement: PropPlacement, girth 
 export const addFern = (context: ChunkContext, placement: PropPlacement, size = 0.6): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
-        const fronds = random.integer(4, 6);
+        const fronds = random.integer(3, 8);
         const start = random.range(0, Math.PI * 2);
         for (let frond = 0; frond < fronds; frond++) {
-            const angle = start + (frond / fronds) * Math.PI * 2;
+            const angle = start + (frond / fronds) * Math.PI * 2 + random.range(-0.3, 0.3);
             const length = size * random.range(0.7, 1.1);
-            const up: Vec3 = [Math.cos(angle) * 0.85, 0.55, Math.sin(angle) * 0.85];
+            const droop = random.range(0.3, 0.9);
+            const up: Vec3 = [Math.cos(angle) * 0.85, droop, Math.sin(angle) * 0.85];
             mesh.ellipsoid(
                 'fern',
                 [up[0] * length * 0.5, up[1] * length * 0.5, up[2] * length * 0.5],
@@ -177,11 +246,12 @@ export const addFern = (context: ChunkContext, placement: PropPlacement, size = 
 export const addToadstools = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
-        for (let stool = random.integer(2, 5); stool > 0; stool--) {
+        const lone = random.chance(0.25);
+        for (let stool = lone ? 1 : random.integer(2, 6); stool > 0; stool--) {
             const [x, z] = [random.range(-0.25, 0.25), random.range(-0.25, 0.25)];
-            const height = random.range(0.05, 0.14);
+            const height = lone ? random.range(0.15, 0.25) : random.range(0.04, 0.14);
             mesh.cylinder('plasticWhite', [x, z], 0.012, [-0.02, height], { segments: 5 });
-            const cap = random.range(0.03, 0.06);
+            const cap = lone ? random.range(0.07, 0.1) : random.range(0.025, 0.06);
             mesh.ellipsoid('toadstool', [x, height, z], [cap, cap * 0.5, cap], [0, 1, 0], 0, 6);
         }
     });
@@ -189,7 +259,17 @@ export const addToadstools = (context: ChunkContext, placement: PropPlacement): 
 /** A boulder half sunk into the ground and green with moss. */
 export const addBoulder = (context: ChunkContext, position: Vec2, radius: number): void => {
     const ground = context.groundHeight(position);
-    addFloatingRock(context, [position[0], ground + radius * 0.25, position[1]], radius, 'mossStone');
+    const { random } = context;
+    addFloatingRock(context, [position[0], ground + radius * random.range(0.1, 0.4), position[1]], radius, 'mossStone');
+    for (let stone = random.integer(0, 3); stone > 0; stone--) {
+        const [angle, reach, small] = [
+            random.range(0, Math.PI * 2),
+            radius * random.range(1, 1.5),
+            radius * random.range(0.12, 0.3),
+        ];
+        const at: Vec2 = [position[0] + Math.cos(angle) * reach, position[1] + Math.sin(angle) * reach];
+        addFloatingRock(context, [at[0], context.groundHeight(at) + small * 0.2, at[1]], small, 'mossStone');
+    }
     context.addCircleCollider(position, radius * 0.9);
 };
 
@@ -197,9 +277,24 @@ export const addBoulder = (context: ChunkContext, position: Vec2, radius: number
 export const addWaymarker = (context: ChunkContext, placement: PropPlacement, band: MaterialKey): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
-        const height = random.range(1, 1.3);
-        mesh.box('deadwood', [-0.06, -0.2, -0.06], [0.06, height, 0.06]);
-        mesh.box(band, [-0.065, height - 0.24, -0.065], [0.065, height - 0.12, 0.065]);
+        const height = random.range(0.7, 1.4);
+        const lean = random.range(-0.1, 0.1);
+        const width = random.range(0.05, 0.075);
+        mesh.withFrame({ position: [0, 0], turns: 0, pose: { roll: lean, pitch: random.range(-0.08, 0.08) } }, () => {
+            mesh.box('deadwood', [-width, -0.2, -width], [width, height, width]);
+            if (random.chance(0.85))
+                mesh.box(
+                    band,
+                    [-width - 0.005, height - 0.24, -width - 0.005],
+                    [width + 0.005, height - 0.12, width + 0.005],
+                );
+            if (random.chance(0.2))
+                mesh.box(
+                    band,
+                    [-width - 0.005, height - 0.4, -width - 0.005],
+                    [width + 0.005, height - 0.34, width + 0.005],
+                );
+        });
         context.addCircleCollider([0, 0], 0.09);
     });
 
@@ -271,6 +366,8 @@ export const addHighSeat = (context: ChunkContext, placement: PropPlacement): vo
         const foot = half + 1.2;
         for (const x of [-0.25, 0.25]) mesh.tube('deadwood', [x, 0, foot], [x, floor, half + 0.05], 0.035, 5);
         for (let rung = 1; rung * 0.35 < floor; rung++) {
+            if (random.chance(0.1)) continue;
+
             const t = (rung * 0.35) / floor;
             const z = foot + (half + 0.05 - foot) * t;
             mesh.tube('deadwood', [-0.25, rung * 0.35, z], [0.25, rung * 0.35, z], 0.022, 4);
@@ -282,4 +379,44 @@ export const addHighSeat = (context: ChunkContext, placement: PropPlacement): vo
             [half * 1.18, half * 1.18],
         ] as Vec2[])
             context.addCircleCollider([x, z], 0.08);
+    });
+
+/** Stones lying loose on the forest floor, small and large, some sunk to their shoulders. */
+export const addStones = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        for (let stone = random.integer(2, 5); stone > 0; stone--) {
+            const size = random.range(0.05, 0.2);
+            mesh.ellipsoid(
+                'mossStone',
+                [random.range(-0.4, 0.4), size * random.range(0.1, 0.4), random.range(-0.4, 0.4)],
+                [size * random.range(1, 1.6), size * random.range(0.5, 0.8), size],
+                [random.range(-0.3, 0.3), 1, random.range(-0.3, 0.3)],
+                random.range(0, Math.PI),
+                6,
+            );
+        }
+    });
+
+/** A scatter of fallen boughs, thin and grey, crossed over one another. Nothing to stop anyone walking through. */
+export const addBoughs = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        for (let bough = random.integer(2, 4); bough > 0; bough--) {
+            const [x, z, angle, length] = [
+                random.range(-0.3, 0.3),
+                random.range(-0.3, 0.3),
+                random.range(0, Math.PI),
+                random.range(0.7, 1.6),
+            ];
+            const [dx, dz] = [Math.cos(angle) * length * 0.5, Math.sin(angle) * length * 0.5];
+            const lift = random.range(0.03, 0.12);
+            mesh.taperedTube(
+                'deadwood',
+                [x - dx, lift, z - dz],
+                [x + dx, lift + random.range(0, 0.1), z + dz],
+                [0.03, 0.012],
+                4,
+            );
+        }
     });

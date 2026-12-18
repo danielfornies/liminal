@@ -476,12 +476,36 @@ const drawCar = (mesh: MeshBatcher, { model, state, paint, warp, folds }: CarSpe
     drawEnds(mesh, paint, plain, model === 'twin', stretch);
 };
 
+/** Something left on a car in its own frame: a ticket on the windscreen, a box on the roof, leaflets under a wiper. */
+const drawExtra = (mesh: MeshBatcher, extra: 'ticket' | 'roofBox' | 'leaflets'): void => {
+    if (extra === 'roofBox') {
+        mesh.box('metalDark', [-0.4, 1.42, -0.8], [0.4, 1.55, 0.0]);
+        return;
+    }
+    // The windscreen falls from the roof at z 0.2 to the bonnet at z 0.95.
+    const wide = extra === 'leaflets' ? 0.3 : 0.16;
+    mesh.orientedBox(
+        extra === 'ticket' ? 'paintYellow' : 'plasticWhite',
+        [0.3, 1.2, 0.6],
+        [wide, 0.008, 0.11],
+        [0.53, 0, 0.1],
+    );
+};
+
 /** A car, its bonnet towards +z, in `paint`: lofted body, glass, bumpers, lamps, mirrors and wheels. */
 export const addCar = (
     context: ChunkContext,
     placement: PropPlacement,
     paint: MaterialKey,
-    options: { model?: CarModel; state?: CarState; form?: CarForm; stretch?: number; end?: number } = {},
+    options: {
+        model?: CarModel;
+        state?: CarState;
+        form?: CarForm;
+        stretch?: number;
+        end?: number;
+        /** A small thing left on a parked car: a ticket under the wiper, or a box strapped to the roof. */
+        extra?: 'ticket' | 'roofBox' | 'leaflets';
+    } = {},
 ): void =>
     context.withFrame(placement, () => {
         const form = options.form ?? 'whole';
@@ -501,6 +525,7 @@ export const addCar = (
             return;
         }
         drawCar(context.mesh, spec);
+        if (options.extra && spec.state === 'parked' && form === 'whole') drawExtra(context.mesh, options.extra);
         const reach = 2.3 + stretchShift(stretch);
         context.addBoxCollider({ x0: -0.95, z0: -reach, x1: 0.95, z1: reach });
     });
@@ -517,7 +542,13 @@ export const addParkedCar = (
     coverOdds = 0.14,
 ): void => {
     const form = random.chance(0.08) ? random.pick(['twoFaced', 'melted'] as const) : 'whole';
-    addCar(context, placement, random.pick(carPaints), {
+    // Parked by someone in a hurry: a little askew, and now and then sagging on a flat tyre.
+    const flat = random.chance(0.1) ? random.pick([-1, 1]) * 0.03 : 0;
+    const pose = { ...placement.pose, yaw: (placement.pose?.yaw ?? 0) + random.range(-0.05, 0.05), roll: flat };
+    const askewPlacement: PropPlacement = { ...placement, pose };
+    const extra = random.weighted({ none: 8, ticket: 1, roofBox: 0.6, leaflets: 0.6 });
+    addCar(context, askewPlacement, random.pick(carPaints), {
+        extra: extra === 'none' ? undefined : extra,
         model: random.chance(0.3) ? 'estate' : 'saloon',
         state: form !== 'melted' && random.chance(coverOdds) ? 'covered' : 'parked',
         form,

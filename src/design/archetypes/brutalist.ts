@@ -21,8 +21,19 @@ import {
 import { addPlatform, addSunkenFloor } from '../../construction/elements/platforms';
 import { addSwitchback, addWellStair, wellStairEntry } from '../../construction/elements/stairs';
 import { addColumn, addSkylight } from '../../construction/elements/structure';
+import { addPlainChair, addToppledChair } from '../../construction/elements/surreal';
 import { addCeilingBeams } from '../../construction/elements/vaults';
 import { addWallPanel } from '../../construction/elements/wallDecor';
+import {
+    addCableDrum,
+    addCrateStack,
+    addEmptyPlinth,
+    addFallenBarrier,
+    addFallenMonolith,
+    addMattress,
+    addPipeOffcuts,
+    addRubble,
+} from '../../construction/props/sculptureProps';
 import { addBench, addPlant } from '../../construction/props/spaProps';
 import { rectAround, rectCenter } from '../../shared/rect';
 import type { Axis, Rect, Vec2 } from '../../types/geometry';
@@ -32,7 +43,19 @@ import { placeSeat } from '../seating';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { buildStairHall, climbTo, planGalleryClimb, raisedCeiling, raisedOpeningWithin } from './levels';
-import { axisFrame, gridCenters, preferredAxis, quarterTurns, randomTurns, solidSides, turnsToSide } from './recipes';
+import {
+    anyWay,
+    askew,
+    axisFrame,
+    claimFreeSpot,
+    gridCenters,
+    nudged,
+    preferredAxis,
+    quarterTurns,
+    randomTurns,
+    solidSides,
+    turnsToSide,
+} from './recipes';
 
 /** Deep beams across the room with a strip of sky between each pair, light raking down between them. */
 const beamsAndSlots = (context: ChunkContext, beamAxis: Axis, spacing = 4): void => {
@@ -66,14 +89,74 @@ const monument = (context: ChunkContext, chance: number): void => {
         });
 };
 
-/** A concrete planter with a plant in it. */
-const planter = (context: ChunkContext, center: Vec2): void => {
-    if (!context.placement.claim(rectAround(center, 0.7))) return;
+/**
+ * What the people who used a hall left in it: heaps of fallen concrete, a lone chair upright or knocked
+ * over, a mattress, a cable drum, crates, offcuts of pipe, a barrier thrown down, an empty plinth, a slab
+ * of black stone laid on its face. `count` of them, each in a clear spot and turned any way.
+ */
+export const leftBehind = (context: ChunkContext, count: number, elevation?: number): void => {
+    const { random } = context;
+    for (let item = 0; item < count; item++) {
+        const kind = random.weighted({
+            rubble: 3,
+            chair: 2,
+            toppled: 1,
+            mattress: 1,
+            drum: 1.5,
+            crates: 1.5,
+            pipes: 1.5,
+            barrier: 1,
+            plinth: 1,
+            slab: 0.6,
+        });
+        const reach = {
+            rubble: 1,
+            chair: 0.4,
+            toppled: 0.7,
+            mattress: 1.3,
+            drum: 0.8,
+            crates: 0.7,
+            pipes: 1.2,
+            barrier: 1.2,
+            plinth: 0.55,
+            slab: 1.5,
+        }[kind];
+        const spot = claimFreeSpot(context, random, [reach, reach], { clearance: 0.6, margin: 0.4 });
+        if (!spot) continue;
 
-    context.addSight(center, 0.7);
-    context.mesh.box('boardConcrete', [center[0] - 0.6, 0, center[1] - 0.6], [center[0] + 0.6, 0.55, center[1] + 0.6]);
-    context.addBoxCollider(rectAround(center, 0.6));
-    addPlant(context, { position: center, turns: 0, elevation: 0.1 }, 1.7);
+        const placement = anyWay(random, spot, elevation);
+        if (kind === 'rubble')
+            addRubble(context, placement, random.range(0.45, 1), random.pick(['concrete', 'boardConcrete'] as const));
+        else if (kind === 'chair')
+            addPlainChair(context, { ...placement, pose: { yaw: random.range(-Math.PI, Math.PI) } });
+        else if (kind === 'toppled') addToppledChair(context, placement);
+        else if (kind === 'mattress') addMattress(context, placement);
+        else if (kind === 'drum') addCableDrum(context, placement, random.range(0.35, 0.65));
+        else if (kind === 'crates') addCrateStack(context, placement);
+        else if (kind === 'pipes')
+            addPipeOffcuts(context, placement, random.pick(['metalRust', 'metalDark', 'concrete'] as const));
+        else if (kind === 'barrier') addFallenBarrier(context, placement);
+        else if (kind === 'plinth')
+            addEmptyPlinth(context, placement, {
+                material: random.pick(['boardConcrete', 'polishedConcrete'] as const),
+            });
+        else addFallenMonolith(context, placement, random.range(1.4, 2.2));
+    }
+};
+
+/** A concrete planter with a plant in it, or gone to dirt, turned a little off the hall's grid. */
+const planter = (context: ChunkContext, center: Vec2): void => {
+    const { random } = context;
+    const [half, height] = [random.range(0.45, 0.7), random.range(0.35, 0.75)];
+    if (!context.placement.claim(rectAround(center, half + 0.15))) return;
+
+    context.addSight(center, half);
+    context.withFrame({ position: center, turns: 0, pose: askew(random, 0.12) }, () => {
+        context.mesh.box('boardConcrete', [-half, 0, -half], [half, height, half]);
+        context.addBoxCollider(rectAround([0, 0], half));
+        if (random.chance(0.75))
+            addPlant(context, { position: [0, 0], turns: 0, elevation: height - 0.45 }, random.range(1.2, 1.9));
+    });
 };
 
 const terraceAtrium: Archetype = {
@@ -123,8 +206,9 @@ const terraceAtrium: Archetype = {
         const benches = random.integer(1, 3);
         for (let bench = 0; bench < benches; bench++) {
             const placement = placeSeat(context, random, [2, 0.5], 0.8);
-            if (placement) addBench(context, placement, 2);
+            if (placement) addBench(context, nudged(random, placement, 0.12), random.pick([1.6, 2, 2.4]));
         }
+        leftBehind(context, random.integer(1, 3));
     },
 };
 
@@ -148,24 +232,24 @@ const sunkenForum: Archetype = {
         const frame = axisFrame(preferredAxis(context));
         for (const sign of [-1, 1] as const) {
             const across = middle + sign * (half - 0.45);
-            addBench(
-                context,
-                {
-                    position: frame.point(middle - 2.4, across),
-                    turns: frame.facingAcross(sign === 1 ? -1 : 1),
-                    elevation: -depth,
-                },
-                2.2,
-            );
-            addBench(
-                context,
-                {
-                    position: frame.point(middle + 2.4, across),
-                    turns: frame.facingAcross(sign === 1 ? -1 : 1),
-                    elevation: -depth,
-                },
-                2.2,
-            );
+            for (const along of [middle - 2.4, middle + 2.4]) {
+                // Some benches are gone, the rest shoved about by whoever last sat.
+                if (random.chance(0.15)) continue;
+                addBench(
+                    context,
+                    nudged(
+                        random,
+                        {
+                            position: frame.point(along, across),
+                            turns: frame.facingAcross(sign === 1 ? -1 : 1),
+                            elevation: -depth,
+                        },
+                        0.07,
+                        0.12,
+                    ),
+                    random.pick([1.8, 2.2, 2.6]),
+                );
+            }
         }
         addSkylight(context, rectAround([middle, middle], half - 0.6), { mullionSpacing: 1.5, shaftHeight: 2.4 });
         for (const x of [middle - half - 1.6, middle + half + 1.6]) {
@@ -179,6 +263,16 @@ const sunkenForum: Archetype = {
             : undefined;
         if (piece && Math.max(...piece.half) < 1.6)
             piece.draw({ position: [middle, middle], turns: randomTurns(random), elevation: -depth });
+        else if (random.chance(0.6)) {
+            // Or only a chair, set down in the middle of the pit as if for one person.
+            const seat: Vec2 = [middle + random.range(-0.8, 0.8), middle + random.range(-0.8, 0.8)];
+            if (context.placement.claim(rectAround(seat, 0.4)))
+                (random.chance(0.8) ? addPlainChair : addToppledChair)(context, {
+                    ...anyWay(random, seat, -depth),
+                    pose: { yaw: random.range(-Math.PI, Math.PI) },
+                });
+        }
+        leftBehind(context, random.integer(0, 2));
     },
 };
 
@@ -207,6 +301,7 @@ const pillarHall: Archetype = {
                 addSkylight(context, frame.rect([along - 0.5, along + 0.5], [0.8, size - 0.8]), { mullionSpacing: 4 });
         }
         monument(context, 0.35);
+        leftBehind(context, random.integer(2, 4));
     },
 };
 
@@ -247,6 +342,7 @@ const abyss: Archetype = {
         );
         shaftLights(context, pit, depth);
         beamsAndSlots(context, random.chance(0.5) ? 'x' : 'z', 4);
+        if (random.chance(0.6)) leftBehind(context, 1);
     },
 };
 
@@ -464,6 +560,7 @@ const monolithStair: Archetype = {
         if (hangs > head + 2.6 || context.clearOfStairs(rectAround([mx, mz], 1.4)))
             context.mesh.prism('boardConcrete', monolith, [hangs, ceiling]);
         beamsAndSlots(context, random.chance(0.5) ? 'x' : 'z', 4);
+        leftBehind(context, random.integer(0, 2));
     },
 };
 
@@ -501,6 +598,7 @@ const curvedGallery: Archetype = {
             smooth: true,
         });
         beamsAndSlots(context, frame.axis === 'x' ? 'z' : 'x', 3.2);
+        leftBehind(context, random.integer(1, 3));
     },
 };
 
@@ -580,6 +678,7 @@ const galleryAtrium: Archetype = {
         for (let attempt = 0; attempt < 6; attempt++) {
             planter(context, [random.range(well.x0 + 1.5, well.x1 - 1.5), random.range(well.z0 + 1.5, well.z1 - 1.5)]);
         }
+        leftBehind(context, random.integer(1, 3));
     },
 };
 

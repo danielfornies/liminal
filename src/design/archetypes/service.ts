@@ -12,8 +12,8 @@ import {
 } from '../../construction/floorPlan';
 import { addCeilingPipe, addTank } from '../../construction/props/basementProps';
 import { addBoxStack } from '../../construction/props/officeProps';
-import { addLockerBank, addShowerStall } from '../../construction/props/serviceProps';
-import { addBench } from '../../construction/props/spaProps';
+import { addCleaningTrolley, addLockerBank, addMopBucket, addShowerStall } from '../../construction/props/serviceProps';
+import { addBench, addPlant } from '../../construction/props/spaProps';
 import { expandRect, rectAround, rectsOverlap, unionRect } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide } from '../../types/world';
@@ -22,6 +22,7 @@ import { backWallOf, dressCore, freeInRoom, lightPlan } from './planRecipes';
 import {
     type AxisFrame,
     alongWall,
+    anyWay,
     axisFrame,
     type CeilingLightOptions,
     ceilingLightGrid,
@@ -29,8 +30,8 @@ import {
     claimAgainstRoomWall,
     fixtureState,
     gridCenters,
+    nudged,
     preferredAxis,
-    randomTurns,
     solidSides,
 } from './recipes';
 
@@ -67,11 +68,34 @@ const lockerIsland = (context: ChunkContext, frame: AxisFrame, across: number): 
             if (context.placement.claim(footprint)) {
                 addBench(
                     context,
-                    { position: frame.point(along, benchAcross), turns: frame.facingAcross(1) },
+                    nudged(
+                        context.random,
+                        { position: frame.point(along, benchAcross), turns: frame.facingAcross(1) },
+                        0.03,
+                        0.1,
+                    ),
                     length - 0.6,
                 );
             }
         }
+    }
+};
+
+/** Whatever the cleaners left in a changing room: a mop in its bucket, a trolley, a plant nobody waters. */
+const leaveCleaning = (context: ChunkContext): void => {
+    const { random, size } = context;
+    const kind = random.pick(['mop', 'trolley', 'plant', 'none'] as const);
+    if (kind === 'none') return;
+
+    for (let attempt = 0; attempt < 6; attempt++) {
+        const position: Vec2 = [random.range(1.5, size - 1.5), random.range(1.5, size - 1.5)];
+        if (!context.placement.claim(rectAround(position, 0.7))) continue;
+
+        const placement = anyWay(random, position);
+        if (kind === 'mop') addMopBucket(context, placement);
+        else if (kind === 'trolley') addCleaningTrolley(context, placement);
+        else addPlant(context, placement, random.range(0.7, 1.3));
+        return;
     }
 };
 
@@ -92,6 +116,7 @@ const lockerRoom: Archetype = {
                 0.5,
             );
         }
+        leaveCleaning(context);
         ceilingLightGrid(context, tubeLights(frame.axis));
     },
 };
@@ -116,6 +141,7 @@ const showers: Archetype = {
         const middle = context.size / 2;
         const drain = frame.rect([1.5, context.size - 1.5], [middle - 0.08, middle + 0.08]);
         context.mesh.level('metalDark', drain, 0.003);
+        if (context.random.chance(0.5)) leaveCleaning(context);
         ceilingLightGrid(context, tubeLights(frame.axis));
     },
 };
@@ -136,6 +162,7 @@ const serviceCorridor: Archetype = {
 
             const placement = claimAgainstRoomWall(context, room.rect, oppositeSide[room.doorSide], [1.6, 0.5], 0.6);
             if (placement) addLockerBank(context, placement, 1.6);
+            else if (context.random.chance(0.4)) leaveCleaning(context);
         }
     },
 };
@@ -181,13 +208,29 @@ const pipeCorridors = (context: ChunkContext, plan: FloorPlan, avoid?: Rect): vo
 const furnishServiceRoom = (context: ChunkContext, room: PlanRoom): void => {
     const { random } = context;
     const back = backWallOf(room);
-    const kind = random.pick(['lockers', 'lockers', 'stores', 'shower', 'empty'] as const);
+    const kind = random.pick(['lockers', 'lockers', 'stores', 'shower', 'cleaning', 'empty'] as const);
     if (kind === 'empty') return;
     if (kind === 'lockers') {
         const lockers = claimAgainstRoomWall(context, room.rect, back, [1.6, 0.5], 0.5);
         if (lockers) addLockerBank(context, lockers, 1.6);
         const bench = claimAgainstRoomWall(context, room.rect, back, [1.6, 0.4], 1.4);
-        if (bench) addBench(context, bench, 1.6);
+        if (bench) addBench(context, nudged(random, bench, 0.03), 1.6);
+        return;
+    }
+    if (kind === 'cleaning') {
+        const { interior } = room;
+        for (let attempt = 0; attempt < 6; attempt++) {
+            const position: Vec2 = [
+                random.range(interior.x0 + 0.6, interior.x1 - 0.6),
+                random.range(interior.z0 + 0.6, interior.z1 - 0.6),
+            ];
+            if (!freeInRoom(room, position, [0.6, 0.6]) || !context.placement.claim(rectAround(position, 0.6)))
+                continue;
+
+            if (random.chance(0.5)) addMopBucket(context, anyWay(random, position));
+            else addCleaningTrolley(context, anyWay(random, position));
+            return;
+        }
         return;
     }
     if (kind === 'shower') {
@@ -202,7 +245,7 @@ const furnishServiceRoom = (context: ChunkContext, room: PlanRoom): void => {
             random.range(interior.z0 + 0.4, interior.z1 - 0.4),
         ];
         if (freeInRoom(room, position, [0.3, 0.3]) && context.placement.claim(rectAround(position, 0.32)))
-            addBoxStack(context, { position, turns: randomTurns(random) });
+            addBoxStack(context, anyWay(random, position));
     }
 };
 

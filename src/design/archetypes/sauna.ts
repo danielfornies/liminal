@@ -13,6 +13,7 @@ import {
     footprintOf,
     gridCenters,
     isSolidAt,
+    nudged,
     randomTurns,
     turnsToward,
 } from './recipes';
@@ -43,7 +44,18 @@ const saunaCabins: Archetype = {
             const benches = claimAgainstRoomWall(context, room.rect, back, [benchLength, 1.22], 0.62);
             if (benches) addTieredBenches(context, benches, benchLength);
             const stove = stoveSpot(room.rect, back, random);
-            if (context.placement.claim(footprintOf(stove, [1.3, 1.3]))) addSaunaStove(context, stove);
+            if (context.placement.claim(footprintOf(stove, [1.3, 1.3])))
+                addSaunaStove(context, nudged(random, stove, 0.08));
+            if (random.chance(0.45)) {
+                const [cx, cz] = rectCenter(room.rect);
+                const bucket: Vec2 = [cx + random.range(-0.4, 0.4), cz + random.range(-0.4, 0.4)];
+                if (context.placement.claim(rectAround(bucket, 0.25)))
+                    addBucket(context, {
+                        position: bucket,
+                        turns: randomTurns(random),
+                        pose: { yaw: random.range(-3, 3) },
+                    });
+            }
             if (random.chance(0.85)) addFlushLight(context, rectCenter(room.rect), 4);
         }
         for (const along of gridCenters(size, 4)) {
@@ -67,9 +79,11 @@ const steamHall: Archetype = {
               ];
         for (const position of stoves) {
             context.placement.reserve(rectAround(position, 0.9));
-            addSaunaStove(context, { position, turns: randomTurns(random) });
-            const bucket: Vec2 = [position[0] + 1.1, position[1] + 0.3];
-            if (context.placement.claim(rectAround(bucket, 0.25))) addBucket(context, { position: bucket, turns: 0 });
+            addSaunaStove(context, { position, turns: randomTurns(random), pose: { yaw: random.range(-0.2, 0.2) } });
+            const angle = random.range(0, Math.PI * 2);
+            const bucket: Vec2 = [position[0] + Math.cos(angle) * 1.2, position[1] + Math.sin(angle) * 1.2];
+            if (context.placement.claim(rectAround(bucket, 0.25)))
+                addBucket(context, { position: bucket, turns: 0, pose: { yaw: random.range(-3, 3) } });
         }
         for (const side of sides) {
             if (context.info.edges[side].shape.kind === 'open') continue;

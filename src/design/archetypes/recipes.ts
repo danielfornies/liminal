@@ -6,7 +6,7 @@ import { addWallPanel } from '../../construction/elements/wallDecor';
 import { buildInteriorWall, edgeOpeningTop, type WallOpening } from '../../construction/walls';
 import type { SeededRandom } from '../../shared/random';
 import { expandRect, rectAround, rectCenter, rectOf, rectsOverlap } from '../../shared/rect';
-import type { Axis, PropPlacement, QuarterTurns, Rect, Vec2 } from '../../types/geometry';
+import type { Axis, PropPlacement, PropPose, QuarterTurns, Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { worldConfig } from '../worldConfig';
 
@@ -319,6 +319,44 @@ export const againstRoomWall = (room: Rect, side: Side, depth: number, offset = 
 };
 
 export const randomTurns = (random: SeededRandom): QuarterTurns => random.pick([0, 1, 2, 3] as const);
+
+/**
+ * A pose a little off true, as things set down by hand stand: turned up to `yaw` radians either way and, with
+ * `tilt`, leaning up to that much forwards or sideways. Nothing is tipped when `tilt` is 0.
+ */
+export const askew = (random: SeededRandom, yaw = 0.12, tilt = 0): PropPose => {
+    const pose: PropPose = { yaw: random.range(-yaw, yaw) };
+    if (tilt > 0) {
+        pose.pitch = random.range(-tilt, tilt);
+        pose.roll = random.range(-tilt, tilt);
+    }
+    return pose;
+};
+
+/**
+ * `placement` knocked a little out of true: turned up to `yaw` more either way on top of its own pose, and
+ * moved up to `shift` metres in any direction. Keep both small where its footprint was claimed square.
+ */
+export const nudged = (random: SeededRandom, placement: PropPlacement, yaw = 0.1, shift = 0): PropPlacement => {
+    const angle = random.range(0, Math.PI * 2);
+    const distance = shift > 0 ? random.range(0, shift) : 0;
+    return {
+        ...placement,
+        position: [
+            placement.position[0] + Math.cos(angle) * distance,
+            placement.position[1] + Math.sin(angle) * distance,
+        ],
+        pose: { ...placement.pose, yaw: (placement.pose?.yaw ?? 0) + random.range(-yaw, yaw) },
+    };
+};
+
+/** A placement facing any way at all: random quarter turns and a free turn between them. */
+export const anyWay = (random: SeededRandom, position: Vec2, elevation?: number): PropPlacement => ({
+    position,
+    turns: randomTurns(random),
+    pose: { yaw: random.range(-Math.PI / 4, Math.PI / 4) },
+    ...(elevation === undefined ? {} : { elevation }),
+});
 
 /** The floor a prop `size` (width along its x, depth along its z) covers once placed and turned. */
 export const footprintOf = ({ position, turns }: PropPlacement, [width, depth]: Vec2): Rect =>

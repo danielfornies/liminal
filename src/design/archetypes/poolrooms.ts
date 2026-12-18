@@ -5,7 +5,7 @@ import { addSpiralStair } from '../../construction/elements/stairs';
 import { addSkylight } from '../../construction/elements/structure';
 import { addDoorToNowhere, addPaintedSky, addPlainChair } from '../../construction/elements/surreal';
 import { addBed, addLampTable } from '../../construction/props/grandProps';
-import { addLounger } from '../../construction/props/spaProps';
+import { addBench, addLounger, addPlant } from '../../construction/props/spaProps';
 import { buildInteriorWall } from '../../construction/walls';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
@@ -14,7 +14,7 @@ import { sides } from '../../types/world';
 import { facingAlong, turnsToMiddle } from '../seating';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
-import { axisFrame, preferredAxis, randomTurns } from './recipes';
+import { anyWay, axisFrame, nudged, preferredAxis, randomTurns } from './recipes';
 
 /** Pale tile under water clearer than water. */
 const dreamFinish: Partial<PoolFinish> = { tile: 'dreamPoolTile', water: 'dreamWater', coping: 'dreamFloor' };
@@ -30,6 +30,24 @@ const addLightPanel = (context: ChunkContext, [x, z]: Vec2, half: number): void 
 const addPillar = (context: ChunkContext, [x, z]: Vec2, half: number, [bottom, top]: Vec2): void => {
     context.mesh.box('dreamWall', [x - half, bottom, z - half], [x + half, top, z + half]);
     context.addBoxCollider(rectAround([x, z], half), { bottom, top });
+};
+
+/** On the dry walk: a lounger left at an angle, a bench, a plant that has outlived everyone. */
+const leaveOnDryWalk = (context: ChunkContext): void => {
+    const { size, random } = context;
+    for (const [x, z] of [
+        [1.2, 1.2],
+        [size - 1.2, 1.2],
+        [1.2, size - 1.2],
+        [size - 1.2, size - 1.2],
+    ] as Vec2[]) {
+        const roll = random.next();
+        if (roll > 0.55 || !context.placement.claim(rectAround([x, z], 1.1))) continue;
+
+        if (roll < 0.2) addPlant(context, { position: [x, z], turns: 0 }, random.range(0.8, 1.6));
+        else if (roll < 0.35) addBench(context, anyWay(random, [x, z]));
+        else addLounger(context, anyWay(random, [x, z]));
+    }
 };
 
 /**
@@ -73,6 +91,7 @@ const wadingHall: Archetype = {
         for (const x of [1.2, size - 1.2]) {
             for (const z of [1.2, size - 1.2]) if (random.chance(0.5)) addLightPanel(context, [x, z], 0.45);
         }
+        leaveOnDryWalk(context);
     },
 };
 
@@ -106,7 +125,7 @@ const skyBasin: Archetype = {
         for (const [position] of corners) {
             const facing = facingAlong([center[0] - position[0], center[1] - position[1]]);
             if (random.chance(0.45) && context.placement.claim(rectAround(position, 1.1)))
-                addLounger(context, { position, ...facing });
+                addLounger(context, nudged(random, { position, ...facing }, 0.35, 0.2));
         }
     },
 };
@@ -224,16 +243,19 @@ const vignettes: Vignette[] = [
         addDoorToNowhere(context, { position: center, turns: randomTurns(context.random) }, { fill: 'light' }),
     (context, bay, center) => {
         addPaintedSky(context, bay);
-        if (context.placement.claim(rectAround(center, 0.5, 1.1))) addLounger(context, { position: center, turns: 0 });
+        if (context.placement.claim(rectAround(center, 0.5, 1.1))) addLounger(context, anyWay(context.random, center));
     },
     (context, _bay, center) => {
         if (!context.placement.claim(rectAround(center, 1.4))) return;
         addBed(context, { position: center, turns: randomTurns(context.random) });
-        addLampTable(context, { position: [center[0] + 1.25, center[1] - 1.1], turns: 0 });
+        addLampTable(context, nudged(context.random, { position: [center[0] + 1.25, center[1] - 1.1], turns: 0 }, 0.5));
     },
     (context, _bay, center) => {
         if (context.placement.claim(rectAround(center, 0.4)))
-            addPlainChair(context, { position: center, turns: turnsToMiddle(context, center) });
+            addPlainChair(
+                context,
+                nudged(context.random, { position: center, turns: turnsToMiddle(context, center) }, 0.5),
+            );
     },
     (context, _bay, center) =>
         addPool(context, rectAround(center, 1.9), { depth: 0.4, copingWidth: 0.2, finish: dreamFinish }),

@@ -7,7 +7,7 @@ import { axisQuad } from '../quads';
  * The locker `width` wide from `x0` with its door swung open: its dark inside, two shelves, a rail. Its
  * walls stand a hair inside the carcass, whose end panels would otherwise show through them.
  */
-const addOpenLocker = (mesh: MeshBatcher, x0: number, width: number, height: number): void => {
+const addOpenLocker = (mesh: MeshBatcher, x0: number, width: number, height: number, swing = 1.1): void => {
     const [left, right] = [x0 + 0.002, x0 + width - 0.002];
     mesh.quad('metalDark', axisQuad('z', -0.46, [x0, 0.1, 0], [x0 + width, height, 0]), [0, 0, 1]);
     mesh.quad('metalDark', axisQuad('x', left, [left, 0.1, -0.46], [left, height, 0]), [1, 0, 0]);
@@ -18,9 +18,9 @@ const addOpenLocker = (mesh: MeshBatcher, x0: number, width: number, height: num
     mesh.withFrame({ position: [x0 + width, 0], turns: 0 }, () => {
         mesh.orientedBox(
             'locker',
-            [-Math.cos(1.1) * width * 0.5, 1, Math.sin(1.1) * width * 0.5],
+            [-Math.cos(swing) * width * 0.5, 1, Math.sin(swing) * width * 0.5],
             [width - 0.01, height - 0.1, 0.012],
-            [0, 1.1, 0],
+            [0, swing, 0],
         );
     });
 };
@@ -36,7 +36,10 @@ export const addLockerBank = (context: ChunkContext, placement: PropPlacement, l
         const height = 1.9;
         const doors = Math.max(1, Math.round(length / 0.4));
         const doorWidth = length / doors;
-        const open = doors > 2 && random.chance(0.35) ? random.integer(0, doors - 1) : -1;
+        const open = new Map<number, number>();
+        if (doors > 2 && random.chance(0.5))
+            for (let n = random.integer(1, 2); n > 0; n--)
+                open.set(random.integer(0, doors - 1), random.range(0.5, 1.5));
         mesh.box('metalPaint', [-half, 0, -0.5], [half, height, -0.02], ['bottom', 's']);
         mesh.box('metalPaint', [-half - 0.01, 0.1, -0.5], [half + 0.01, height, -0.48], ['bottom', 'top']);
         for (const x of [-half - 0.01, half])
@@ -53,8 +56,9 @@ export const addLockerBank = (context: ChunkContext, placement: PropPlacement, l
                 [u + 0.25, 1],
                 [u, 1],
             ];
-            if (door === open) {
-                addOpenLocker(mesh, x0, doorWidth, height);
+            const swing = open.get(door);
+            if (swing !== undefined) {
+                addOpenLocker(mesh, x0, doorWidth, height, swing);
                 continue;
             }
             mesh.quad('locker', face, [0, 0, 1], uvs);
@@ -63,11 +67,48 @@ export const addLockerBank = (context: ChunkContext, placement: PropPlacement, l
             mesh.box('chrome', [handleX - 0.02, 1.0, 0.03], [handleX + 0.02, 1.08, 0.035], ['n']);
             const middle = x0 + doorWidth / 2;
             mesh.box('brass', [middle - 0.035, 1.7, 0], [middle + 0.035, 1.735, 0.004], ['n']);
+            if (random.chance(0.06)) {
+                const hang = random.pick(['linen', 'fabric', 'plasticRed'] as const);
+                mesh.box(hang, [middle - 0.08, 0.5, 0.004], [middle + 0.06, 0.62, 0.012]);
+                mesh.box(hang, [middle - 0.08, 0.5, -0.004], [middle + 0.06, 0.62, 0.004], ['n']);
+            }
+        }
+        for (let n = 0; n < 2; n++) {
+            if (random.chance(0.12)) {
+                const x = random.range(-half + 0.2, half - 0.2);
+                mesh.orientedBox('rubber', [x, 0.012, 0.25], [0.1, 0.024, 0.26], [0, random.range(-1, 1), 0]);
+            }
         }
         // A hair short of the carcass's ends, so its own ends never lie in their plane.
         mesh.box('metalDark', [-half + 0.002, 0, -0.04], [half - 0.002, 0.1, 0.0], ['bottom']);
         context.addBoxCollider({ x0: -half, z0: -0.5, x1: half, z1: 0 });
     });
+
+/** What a bather left in the stall: a soap, a dropped towel, a bottle, or nothing. */
+const addShowerLitter = (context: ChunkContext, half: number): void => {
+    const { mesh, random } = context;
+    const litter = random.pick(['soap', 'towel', 'bottle', 'none', 'none'] as const);
+    if (litter === 'soap')
+        mesh.orientedBox(
+            'plasticBeige',
+            [random.range(-0.3, 0.3), 0.02, random.range(0.5, 1)],
+            [0.09, 0.035, 0.06],
+            [0, random.range(0, 3), 0],
+            0.012,
+        );
+    else if (litter === 'towel')
+        mesh.orientedBox(
+            'linen',
+            [random.range(-0.2, 0.2), 0.015, random.range(0.6, 1)],
+            [0.6, 0.03, 0.4],
+            [0, random.range(-0.6, 0.6), 0],
+            0.012,
+        );
+    else if (litter === 'bottle')
+        mesh.cylinder('plasticYellow', [half * random.pick([-1, 1]) * 0.7, random.range(0.2, 0.5)], 0.04, [0, 0.2], {
+            segments: 8,
+        });
+};
 
 /** A shower stall: tiled side partitions with rounded fronts, a mixer, a riser and a rose. Open towards +z. */
 export const addShowerStall = (context: ChunkContext, placement: PropPlacement, width = 1.2): void =>
@@ -104,4 +145,41 @@ export const addShowerStall = (context: ChunkContext, placement: PropPlacement, 
         mesh.roundedBox('chrome', [0.25, 1.25, 0], [0.4, 1.27, 0.1], 0.008, 1);
         mesh.disc('chrome', [0, 0.6], [0.05, 0.08], 0.004);
         mesh.disc('metalDark', [0, 0.6], [0, 0.05], 0.003);
+        addShowerLitter(context, half);
+    });
+
+/** A mop standing in its yellow wringer bucket, the strands gone grey, left where the last shift ended. */
+export const addMopBucket = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        mesh.cylinder('plasticYellow', [0, 0], 0.17, [0.02, 0.36], { topRadius: 0.21, segments: 12 });
+        mesh.disc('darkWater', [0, 0], [0, 0.2], random.range(0.2, 0.3));
+        mesh.box('metalPaint', [-0.2, 0.36, -0.12], [0.2, 0.4, 0.12]);
+        const lean = random.range(0.1, 0.25);
+        mesh.tube('woodPanel', [0, 0.3, 0], [lean, 1.5, 0.05], 0.014, 6);
+        mesh.cylinder('linen', [0, 0], 0.07, [0.38, 0.5], { topRadius: 0.1, segments: 8 });
+        context.addCircleCollider([0, 0], 0.24);
+    });
+
+/** A cleaner's trolley: a grey frame on casters, a bin bag on one side, shelves of rags, bottles and rolls. */
+export const addCleaningTrolley = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        for (const x of [-0.4, 0.4])
+            for (const z of [-0.2, 0.2]) {
+                mesh.cylinder('rubber', [x, z], 0.04, [0, 0.08], { segments: 6 });
+                mesh.tube('chrome', [x, 0.08, z], [x, 0.95, z], 0.014, 6);
+            }
+        for (const y of [0.3, 0.62]) mesh.box('metalPaint', [-0.44, y, -0.24], [0.44, y + 0.03, 0.24]);
+        mesh.box('metalPaint', [-0.44, 0.95, -0.24], [0.44, 0.97, -0.2]);
+        mesh.cylinder('plasticBeige', [-0.2, 0], 0.18, [0.1, 0.62], { segments: 8 });
+        const items = random.integer(2, 4);
+        for (let n = 0; n < items; n++) {
+            const x = random.range(0, 0.38);
+            const shelf = random.pick([0.33, 0.65] as const);
+            const kind = random.pick(['bottle', 'plasticRed', 'linen'] as const);
+            mesh.cylinder(kind, [x, random.range(-0.14, 0.14)], 0.045, [shelf, shelf + 0.2], { segments: 6 });
+        }
+        mesh.orientedBox('linen', [0.15, 0.68, 0], [0.3, 0.06, 0.3], [0, random.range(-0.5, 0.5), 0], 0.02);
+        context.addBoxCollider({ x0: -0.46, z0: -0.26, x1: 0.46, z1: 0.26 });
     });

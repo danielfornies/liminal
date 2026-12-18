@@ -4,11 +4,11 @@ import { addPool, type PoolFinish } from '../../construction/elements/pool';
 import { addFlight } from '../../construction/elements/stairs';
 import { addSkylight } from '../../construction/elements/structure';
 import { addArcade, addBarrelVault, addDropCeiling } from '../../construction/elements/vaults';
-import { addLounger } from '../../construction/props/spaProps';
+import { addBench, addLounger, addPlant } from '../../construction/props/spaProps';
 import { rectAround, rectCenter } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
-import { type AxisFrame, axisFrame, gridCenters, preferredAxis } from './recipes';
+import { type AxisFrame, axisFrame, gridCenters, nudged, preferredAxis, randomTurns } from './recipes';
 
 const darkFinish: Partial<PoolFinish> = {
     coping: 'nightTile',
@@ -39,7 +39,25 @@ const loungersAlong = (context: ChunkContext, frame: AxisFrame, across: number, 
         if (!context.random.chance(0.45)) continue;
 
         const footprint = frame.rect([along - 0.4, along + 0.4], [across - 1, across + 1]);
-        if (context.placement.claim(footprint)) addLounger(context, { position: frame.point(along, across), turns });
+        if (context.placement.claim(footprint))
+            addLounger(context, nudged(context.random, { position: frame.point(along, across), turns }, 0.3, 0.15));
+    }
+};
+
+/** A bench or a plant in a corner, left where the dark swallowed it. */
+const cornerLitter = (context: ChunkContext): void => {
+    const { random, size } = context;
+    for (const [x, z] of [
+        [1.2, 1.2],
+        [size - 1.2, 1.2],
+        [1.2, size - 1.2],
+        [size - 1.2, size - 1.2],
+    ] as Vec2[]) {
+        if (!random.chance(0.3) || !context.placement.claim(rectAround([x, z], 1))) continue;
+
+        if (random.chance(0.5)) addPlant(context, { position: [x, z], turns: 0 }, random.range(0.8, 1.7));
+        else
+            addBench(context, { position: [x, z], turns: randomTurns(random), pose: { yaw: random.range(-0.4, 0.4) } });
     }
 };
 
@@ -68,6 +86,7 @@ const nightLagoon: Archetype = {
         loungersAlong(context, frame, middle - width / 2 - 1.7, 1);
         loungersAlong(context, frame, middle + width / 2 + 1.7, -1);
         if (random.chance(0.5)) addPendant(context, frame.point(1.6, 1.6), 2.6);
+        cornerLitter(context);
     },
 };
 

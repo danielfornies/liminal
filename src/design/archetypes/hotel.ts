@@ -21,9 +21,12 @@ import {
     addBed,
     addChandelier,
     addFlushLight,
+    addGiltChair,
     addLampTable,
     addLuggageCart,
     addReceptionDesk,
+    addRoomTray,
+    addServiceTrolley,
 } from '../../construction/props/grandProps';
 import { addPlant } from '../../construction/props/spaProps';
 import { paintingMaterials } from '../../materials/catalog/artMaterials';
@@ -45,13 +48,16 @@ import {
 } from './levels';
 import { addRoomWallPanel, backWallOf, dressCore, lightPlan } from './planRecipes';
 import {
+    anyWay,
+    askew,
     axisFrame,
     cellularPlan,
     claimAgainstRoomWall,
+    claimFreeSpot,
     gridCenters,
+    nudged,
     preferredAxis,
     quarterTurns,
-    randomTurns,
     solidSides,
     turnsToSide,
     turnsToward,
@@ -65,12 +71,15 @@ const seatingGroup = (context: ChunkContext, center: Vec2): boolean => {
     const alongX = context.random.chance(0.5);
     const rug = alongX ? area : rectAround(center, 0.8, 1.3);
     context.mesh.level('velvet', expandRect(rug, -0.05), 0.006);
-    addLampTable(context, { position: center, turns: 0 }, context.random.chance(0.8));
+    addLampTable(context, { position: center, turns: 0, pose: askew(context.random, 3) }, context.random.chance(0.8));
     for (const sign of [-1, 1]) {
+        if (context.random.chance(0.08)) continue;
         const offset: Vec2 = alongX ? [sign * 0.85, 0] : [0, sign * 0.85];
+        // Swung a little towards each other, or the window, as people leave them.
         addArmchair(context, {
             position: [center[0] + offset[0], center[1] + offset[1]],
             turns: turnsToward([-offset[0], -offset[1]]),
+            pose: askew(context.random, 0.3),
         });
     }
     return true;
@@ -100,7 +109,18 @@ const hotelCorridor: Archetype = {
             if (random.chance(0.7)) addFlushLight(context, rectCenter(room.rect), 5);
             if (random.chance(0.15)) {
                 const cart = claimAgainstRoomWall(context, room.rect, room.doorSide, [1.1, 0.7], 1.3, -1);
-                if (cart) addLuggageCart(context, cart);
+                if (cart) addLuggageCart(context, nudged(random, cart, 0.4, 0.1));
+            }
+            if (random.chance(0.12)) {
+                const tray = claimAgainstRoomWall(
+                    context,
+                    room.rect,
+                    room.doorSide,
+                    [0.6, 0.45],
+                    0.5,
+                    random.range(-0.6, 0.6),
+                );
+                if (tray) addRoomTray(context, nudged(random, tray, 0.5));
             }
             if (random.chance(0.65))
                 furnishAgainstWall(
@@ -149,8 +169,9 @@ const lobby: Archetype = {
             const position: Vec2 = [random.range(1, size - 1), random.range(1, size - 1)];
             if (!context.placement.claim(rectAround(position, 0.6))) continue;
 
-            if (random.chance(0.75)) addPlant(context, { position, turns: 0 }, 1.6);
-            else addLuggageCart(context, { position, turns: randomTurns(random) });
+            if (random.chance(0.75)) addPlant(context, { position, turns: 0 }, random.range(1.3, 1.9));
+            else if (random.chance(0.3)) addServiceTrolley(context, anyWay(random, position));
+            else addLuggageCart(context, anyWay(random, position));
         }
         furnishFreely(context, random, 'lobby', random.integer(1, 3));
         if (random.chance(0.45)) addArtwork(context, random, 'small');
@@ -271,6 +292,7 @@ const furnishSpiralGallery = (
         addArmchair(context, {
             position: at([14.6, along]),
             turns: turnsToward(polar([0, 0], turn + Math.PI, 1)),
+            pose: askew(random, 0.4),
             elevation: top,
         });
     }
@@ -318,10 +340,23 @@ const furnishGuestRoom = (context: ChunkContext, room: PlanRoom, lampsLeft: numb
     addBed(context, bed, random.pick(['damask', 'velvet', 'hotelCarpet'] as const));
     const stand = claimAgainstRoomWall(context, room.rect, back, [0.6, 0.6], 0.35, random.pick([-1.4, 1.4]));
     const lit = lampsLeft > 0 && random.chance(0.6);
-    if (stand) addLampTable(context, stand, lit);
+    if (stand) addLampTable(context, nudged(random, stand, 0.6), lit);
     if (random.chance(0.12)) {
         const cart = claimAgainstRoomWall(context, room.rect, oppositeSide[back], [1.1, 0.7], 0.5, random.range(-1, 1));
-        if (cart) addLuggageCart(context, cart);
+        if (cart)
+            if (random.chance(0.4)) addServiceTrolley(context, nudged(random, cart, 0.5, 0.1));
+            else addLuggageCart(context, nudged(random, cart, 0.5, 0.1));
+    }
+    if (random.chance(0.1)) {
+        const tray = claimAgainstRoomWall(
+            context,
+            room.rect,
+            oppositeSide[back],
+            [0.6, 0.45],
+            0.4,
+            random.range(-1.5, 1.5),
+        );
+        if (tray) addRoomTray(context, nudged(random, tray, 0.5));
     }
     if (random.chance(0.7))
         furnishAgainstWall(
@@ -399,6 +434,13 @@ const furnishBallroom = (context: ChunkContext): void => {
     let groups = 0;
     for (let attempt = 0; attempt < 14 && groups < 2; attempt++) {
         if (seatingGroup(context, [random.range(3, size - 3), random.range(3, size - 3)])) groups++;
+    }
+    // Gilt chairs left where the last dance ended: some pushed back, one now and then on its side.
+    for (let chair = 0; chair < random.integer(2, 7); chair++) {
+        const position = claimFreeSpot(context, random, [0.5, 0.5], { clearance: 0.4, margin: 1.5 });
+        if (!position) break;
+
+        addGiltChair(context, anyWay(random, position), chair === 0 && random.chance(0.4));
     }
     linePlinths(context, random, random.integer(0, 3));
     if (random.chance(0.35)) furnishFreely(context, random, 'lobby', 1);

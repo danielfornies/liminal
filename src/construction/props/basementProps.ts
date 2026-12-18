@@ -25,11 +25,41 @@ export const addShelving = (context: ChunkContext, placement: PropPlacement, len
                 if (random.chance(0.22)) continue;
                 const x0 = -half + (length * bay) / bays + 0.04;
                 const width = length / bays - 0.08;
-                const fill = random.range(0.5, 1) * width;
-                const material: MaterialKey = random.chance(0.7)
-                    ? 'cardboard'
-                    : random.pick(['fabricDark', 'plasticBeige'] as const);
-                mesh.box(material, [x0, y + 0.025, -0.2], [x0 + fill, y + random.range(0.22, 0.3), 0.2], ['bottom']);
+                const base = y + 0.025;
+                const material = (): MaterialKey =>
+                    random.chance(0.7)
+                        ? 'cardboard'
+                        : random.pick(['fabricDark', 'plasticBeige', 'plasticRed'] as const);
+                if (random.chance(0.35)) {
+                    // Binders and boxes of all sizes with gaps between, one leaning on its neighbour.
+                    let x = x0 + random.range(0, 0.1);
+                    while (x < x0 + width - 0.1) {
+                        const wide = random.range(0.08, 0.26);
+                        if (x + wide > x0 + width) break;
+
+                        const high = random.range(0.15, 0.32);
+                        if (random.chance(0.12)) {
+                            mesh.orientedBox(
+                                material(),
+                                [x + wide / 2, base + high / 2, 0],
+                                [wide, high, 0.32],
+                                [0, 0, 0.3],
+                            );
+                        } else {
+                            mesh.box(
+                                material(),
+                                [x, base, -0.18],
+                                [x + wide, base + high, 0.18 + random.range(-0.06, 0.02)],
+                                ['bottom'],
+                            );
+                        }
+                        x += wide + (random.chance(0.3) ? random.range(0.05, 0.25) : 0.01);
+                    }
+                    continue;
+                }
+                const fill = random.range(0.4, 1) * width;
+                const left = random.chance(0.5) ? x0 : x0 + width - fill;
+                mesh.box(material(), [left, base, -0.2], [left + fill, y + random.range(0.2, 0.3), 0.2], ['bottom']);
             }
         }
         context.addBoxCollider({ x0: -half - 0.03, z0: -0.27, x1: half + 0.03, z1: 0.27 });

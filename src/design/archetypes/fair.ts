@@ -16,7 +16,17 @@ import { addBench } from '../../construction/props/spaProps';
 import { expandRect, rectAround, rectsOverlap } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
-import { type AxisFrame, axisFrame, footprintOf, layTrails, preferredAxis, randomTurns, turnsToward } from './recipes';
+import {
+    type AxisFrame,
+    anyWay,
+    axisFrame,
+    footprintOf,
+    layTrails,
+    nudged,
+    preferredAxis,
+    randomTurns,
+    turnsToward,
+} from './recipes';
 
 type FairFestoonPaint = FairStripe[number];
 
@@ -50,11 +60,38 @@ const litter = (context: ChunkContext, count: number): void => {
     const { random, size } = context;
     for (let item = 0; item < count; item++) {
         const position: Vec2 = [random.range(1.5, size - 1.5), random.range(1.5, size - 1.5)];
-        if (random.chance(0.6)) {
+        const kind = random.weighted({ bags: 3, bench: 2, cup: 1.5, balloon: 1 });
+        if (kind === 'bags') {
             if (context.placement.claim(rectAround(position, 0.5)))
                 addTrashBags(context, { position, turns: randomTurns(random) });
-        } else if (context.placement.claim(rectAround(position, 1, 0.45)))
-            addBench(context, { position, turns: random.pick([0, 2] as const) }, 1.6);
+        } else if (kind === 'bench') {
+            if (context.placement.claim(rectAround(position, 1, 0.55)))
+                addBench(context, nudged(random, { position, turns: random.pick([0, 2] as const) }, 0.15), 1.6);
+        } else if (kind === 'cup') {
+            const { mesh } = context;
+            const [x, z] = position;
+            const ground = context.groundHeight(position);
+            mesh.orientedBox(
+                random.pick(['plasticWhite', 'fairRed', 'fairCream'] as const),
+                [x, ground + 0.04, z],
+                [0.08, 0.1, 0.08],
+                [random.range(1.2, 1.6), random.range(0, 3), 0],
+            );
+        } else {
+            // A balloon on its string, caught on a stake in the ground.
+            const [x, z] = position;
+            const ground = context.groundHeight(position);
+            const top = ground + random.range(0.6, 1.2);
+            context.mesh.tube('rubber', [x, ground, z], [x + 0.03, top, z], 0.004, 3);
+            context.mesh.ellipsoid(
+                random.pick(['fairRed', 'fairBlue', 'fairYellow'] as const),
+                [x + 0.03, top + 0.16, z],
+                [0.12, 0.16, 0.12],
+                [0, 1, 0],
+                0,
+                6,
+            );
+        }
     }
 };
 
@@ -69,7 +106,7 @@ const stallRow = (context: ChunkContext, frame: AxisFrame, across: number, facin
         };
         if (random.chance(0.85) && context.placement.claim(footprintOf(placement, [width + 0.1, 2.6]))) {
             const kind = random.weighted<StallKind>({ prizes: 2, darts: 1.3, food: 1 });
-            addStall(context, placement, width, {
+            addStall(context, nudged(random, placement, 0.06), width, {
                 stripe: random.pick(fairStripes),
                 kind,
             });
@@ -267,11 +304,32 @@ const scatterDodgems = (context: ChunkContext, rink: Rect, [floor, roof]: Vec2):
         const placement: PropPlacement = {
             position,
             turns: randomTurns(random),
-            pose: { yaw: random.range(-0.6, 0.6) },
+            pose: { yaw: random.chance(0.5) ? random.range(-0.4, 0.4) : random.range(-1.1, 1.1) },
             elevation: floor + context.groundHeight(position),
         };
         const paint = random.pick(['fairRed', 'fairBlue', 'fairYellow', 'fairTeal', 'carSilver'] as const);
         addDodgem(context, placement, paint, roof - floor);
+        // Sometimes a second car has been nosed into this one's flank.
+        if (random.chance(0.25) && cars > 0) {
+            const bump: Vec2 = [position[0] + random.pick([-1, 1]) * 1.25, position[1] + random.range(-0.6, 0.6)];
+            const bumped = rectAround(bump, 1);
+            if (
+                bump[0] > rink.x0 + 0.8 &&
+                bump[0] < rink.x1 - 0.8 &&
+                bump[1] > rink.z0 + 0.8 &&
+                bump[1] < rink.z1 - 0.8 &&
+                !taken.slice(0, -1).some((other) => rectsOverlap(other, bumped))
+            ) {
+                taken.push(bumped);
+                cars--;
+                addDodgem(
+                    context,
+                    { ...anyWay(random, bump, floor + context.groundHeight(bump)), turns: placement.turns },
+                    random.pick(['fairRed', 'fairBlue', 'fairYellow', 'fairTeal', 'carSilver'] as const),
+                    roof - floor,
+                );
+            }
+        }
     }
 };
 

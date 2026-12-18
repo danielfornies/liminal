@@ -4,7 +4,13 @@ import { addPathWall, addSlab, orientedRect } from '../../construction/elements/
 import { addPool } from '../../construction/elements/pool';
 import { addFlight } from '../../construction/elements/stairs';
 import { addSkylight } from '../../construction/elements/structure';
-import { addDoorToNowhere, addPaintedSky, addWallFlat } from '../../construction/elements/surreal';
+import {
+    addDoorToNowhere,
+    addPaintedSky,
+    addPlainChair,
+    addToppledChair,
+    addWallFlat,
+} from '../../construction/elements/surreal';
 import { addWallPanel, addWindowRow } from '../../construction/elements/wallDecor';
 import { addStreetLamp } from '../../construction/props/cityProps';
 import { addArmchair, addBanquette, addBed, addLampTable } from '../../construction/props/grandProps';
@@ -16,14 +22,17 @@ import {
     addTelevision,
 } from '../../construction/props/homeProps';
 import { addCrtMonitor, addDesk, addOfficeChair } from '../../construction/props/officeProps';
-import { drawPainting } from '../../construction/props/sculptureProps';
+import { addMattress, addRubble, drawPainting } from '../../construction/props/sculptureProps';
 import { addLounger } from '../../construction/props/spaProps';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { Axis, QuarterTurns, Vec2 } from '../../types/geometry';
 import type { ZoneId } from '../../types/world';
 import { paintingSubjects } from '../artworks';
 import type { Archetype } from './archetype';
+import { leftBehind } from './brutalist';
 import {
+    anyWay,
+    askew,
     axisFrame,
     claimFreeSpot,
     facadeWindows,
@@ -78,26 +87,53 @@ const invertedOffice: Archetype = {
             for (const z of [4, 8, 12]) {
                 if (!random.chance(0.8)) continue;
 
-                // Low enough to strike a head: nobody walks under it.
-                const footprint = rectAround([x, z], 0.85);
+                // Low enough to strike a head: nobody walks under it. Each hangs a little off its row.
+                const at: Vec2 = [x + random.range(-0.25, 0.25), z + random.range(-0.25, 0.25)];
+                const footprint = rectAround(at, 1.05);
                 context.placement.reserve(footprint);
                 context.addBoxCollider(footprint, { bottom: ceilingHeight - 1.2, top: ceilingHeight });
-                const pose = { roll: Math.PI, yaw: random.range(-0.06, 0.06) };
-                context.withFrame({ position: [x, z], turns: facing, elevation: ceilingHeight, pose }, () => {
-                    addDesk(context, { position: [0, -0.35], turns: 0 });
-                    addCrtMonitor(context, { position: [0, -0.35], turns: 0 }, random.chance(0.6));
-                    addOfficeChair(context, { position: [0, 0.45], turns: 2, pose: { yaw: random.range(-0.4, 0.4) } });
-                });
+                const pose = { ...askew(random, 0.14, 0.04), roll: Math.PI + random.range(-0.04, 0.04) };
+                const turned = random.chance(0.15) ? 2 : 0;
+                context.withFrame(
+                    { position: at, turns: ((facing + turned) % 4) as QuarterTurns, elevation: ceilingHeight, pose },
+                    () => {
+                        addDesk(context, { position: [0, -0.35], turns: 0 });
+                        if (random.chance(0.9))
+                            addCrtMonitor(context, { position: [0, -0.35], turns: 0 }, random.chance(0.6));
+                        if (random.chance(0.85))
+                            addOfficeChair(context, {
+                                position: [random.range(-0.15, 0.15), random.range(0.4, 0.8)],
+                                turns: 2,
+                                pose: { yaw: random.range(-0.9, 0.9) },
+                            });
+                    },
+                );
             }
         }
-        const spot = claimFreeSpot(context, random, [0.35, 0.35]);
-        if (spot)
-            addOfficeChair(context, {
-                position: spot,
-                turns: randomTurns(random),
-                pose: { yaw: random.range(-0.5, 0.5) },
-            });
+        const spot = claimFreeSpot(context, random, [0.5, 0.5]);
+        if (spot) {
+            const placement = anyWay(random, spot);
+            const lying = random.weighted({ office: 2, plain: 1, toppled: 1 });
+            if (lying === 'office') addOfficeChair(context, placement);
+            else if (lying === 'plain') addPlainChair(context, placement);
+            else addToppledChair(context, placement);
+        }
+        // Ceiling tiles from above lie broken on the floor where the lights shine up through them.
+        if (random.chance(0.6)) leftBehind(context, 1);
     },
+};
+
+/** What the marble hall round a room within a room keeps: a heap of fallen plaster, a chair, a mattress. */
+const hallLitter = (context: ChunkContext): void => {
+    const { random } = context;
+    const spot = claimFreeSpot(context, random, [1, 1], { margin: 0.6 });
+    if (spot && random.chance(0.6)) {
+        const placement = anyWay(random, spot);
+        const kind = random.weighted({ rubble: 2, chair: 1, mattress: 1 });
+        if (kind === 'rubble') addRubble(context, placement, random.range(0.4, 0.8), 'plasterWall');
+        else if (kind === 'chair') addPlainChair(context, placement);
+        else addMattress(context, placement);
+    }
 };
 
 /**
@@ -145,19 +181,34 @@ const roomInRoom: Archetype = {
             );
             addDoorToNowhere(context, { position: [door, -b], turns: 0 }, { fill: 'empty' });
             const bedX = random.range(-a + 1.4, a - 1.4);
-            addBed(context, { position: [bedX, b - 1.2], turns: 2 });
+            addBed(context, { position: [bedX, b - 1.2], turns: 2, pose: askew(random, 0.05) });
             addLampTable(context, { position: [bedX + (bedX < 0 ? 1.3 : -1.3), b - 0.5], turns: 0 });
             addArmchair(context, {
                 position: [door < 0 ? a - 0.75 : -a + 0.75, -b + 0.85],
                 turns: 0,
-                pose: { yaw: 0.4 },
+                pose: { yaw: random.range(0.15, 0.7) * (random.chance(0.5) ? 1 : -1) },
             });
             addPendant(context, [0, 0], 2.5);
         });
         if (random.chance(0.5)) addPaintedSky(context, rectOf(2, 2, size - 2, size - 2));
+        hallLitter(context);
         for (const side of solidSides(context))
             addWallPanel(context, side, [size / 2 - 1.1, size / 2 + 1.1], [1, ceilingHeight - 2.8], 'chrome', 'gold');
     },
+};
+
+/** Blocks of the same concrete hanging in the air, no two the same size or turned the same way. */
+const hangingBlocks = (context: ChunkContext): void => {
+    const { random } = context;
+    for (let block = random.integer(1, 3); block > 0; block--) {
+        const edge = random.range(0.5, 1.9);
+        context.mesh.orientedBox(
+            'boardConcrete',
+            [random.range(3, 13), random.range(4.5, 7), random.range(3, 13)],
+            [edge * random.range(0.6, 1.3), edge, edge * random.range(0.6, 1.3)],
+            [random.range(0, 1.4), random.range(0, 3), random.range(0, 1.4)],
+        );
+    }
 };
 
 /**
@@ -216,14 +267,18 @@ const stairsToNowhere: Archetype = {
                 { position: door, turns: turnsToward([dx, dz]), elevation: rise },
                 { fill: 'light' },
             );
+            // Someone waited here: a chair set facing the door, or flung down beside it.
+            const beside: Vec2 = [top[0] + dx * 0.6 - dz * 0.7, top[1] + dz * 0.6 + dx * 0.7];
+            if (random.chance(0.5))
+                (random.chance(0.7) ? addPlainChair : addToppledChair)(context, {
+                    position: beside,
+                    turns: turnsToward([dx, dz]),
+                    pose: { yaw: random.range(-0.5, 0.5) },
+                    elevation: rise,
+                });
         }
-        const [x, z] = [random.range(4, 12), random.range(4, 12)];
-        context.mesh.orientedBox(
-            'boardConcrete',
-            [x, random.range(5, 6.4), z],
-            [1.4, 1.4, 1.4],
-            [random.range(0, 1), random.range(0, 1), random.range(0, 1)],
-        );
+        hangingBlocks(context);
+        leftBehind(context, random.integer(1, 3));
         for (const corner of [3.5, context.size - 3.5])
             addSkylight(context, rectAround([corner, context.size - corner], 1.1), { mullionSpacing: 1.1 });
     },
@@ -270,9 +325,23 @@ const hangingColonnade: Archetype = {
             for (const across of [middle - 5.4, middle + 5.4]) {
                 const footprint = frame.rect([along - 1, along + 1], [across - 0.4, across + 0.4]);
                 if (random.chance(0.5) && context.placement.claim(footprint))
-                    addLounger(context, { position: frame.point(along, across), turns: frame.facingAlong(1) });
+                    addLounger(context, {
+                        position: frame.point(along + random.range(-0.3, 0.3), across + random.range(-0.15, 0.15)),
+                        turns: frame.facingAlong(random.chance(0.8) ? 1 : -1),
+                        pose: askew(random, 0.14),
+                    });
             }
         }
+        // A column's drum, fallen from where it hung, lies on the deck; a chair left beside the pool.
+        const drum = claimFreeSpot(context, random, [0.9, 0.9], { margin: 0.6 });
+        if (drum && random.chance(0.5)) {
+            const pose = anyWay(random, drum);
+            context.withFrame(pose, () => {
+                context.mesh.tube('columnTile', [-0.6, 0.4, 0], [0.6, 0.4, 0], 0.4, 16, true);
+                context.addBoxCollider({ x0: -0.6, z0: -0.4, x1: 0.6, z1: 0.4 });
+            });
+        }
+        if (random.chance(0.4)) leftBehind(context, 1);
         for (const side of solidSides(context)) addWindowRow(context, side);
     },
 };
@@ -299,14 +368,33 @@ const dormitory: Archetype = {
                     continue;
                 }
                 const isOdd = index++ === odd;
-                addBed(
-                    context,
-                    { position: frame.point(along, across), turns, pose: isOdd ? { yaw: random.range(0.3, 0.6) } : {} },
-                    isOdd ? 'velvet' : 'damask',
-                );
+                const missing = !isOdd && random.chance(0.06);
+                const at = frame.point(along + random.range(-0.1, 0.1), across);
+                // Where a bed was, only its mattress is left on the boards, thrown any way.
+                if (missing) addMattress(context, anyWay(random, at));
+                else
+                    addBed(
+                        context,
+                        {
+                            position: at,
+                            turns,
+                            pose: isOdd ? { yaw: random.range(0.3, 0.6) } : askew(random, 0.035),
+                        },
+                        isOdd ? 'velvet' : 'damask',
+                    );
                 const table = frame.point(along + 1.35, across - 0.8);
-                if (along < 12 && context.placement.claim(rectAround(table, 0.3)))
-                    addLampTable(context, { position: table, turns: 0 }, random.chance(0.35));
+                if (!missing && along < 12 && random.chance(0.85) && context.placement.claim(rectAround(table, 0.3)))
+                    addLampTable(context, { position: table, turns: 0, pose: askew(random, 0.2) }, random.chance(0.35));
+                if (!missing && random.chance(0.1)) {
+                    // A kitchen chair drawn up at the foot of the bed, or knocked over beside it.
+                    const seat = frame.point(along - 0.2, across + 1.45);
+                    if (context.placement.claim(rectAround(seat, 0.3)))
+                        (random.chance(0.7) ? addPlainChair : addToppledChair)(context, {
+                            position: seat,
+                            turns: randomTurns(random),
+                            pose: { yaw: random.range(-0.8, 0.8) },
+                        });
+                }
             }
         }
     },
@@ -317,16 +405,35 @@ const addLivingRoom = (context: ChunkContext, center: Vec2, turns: QuarterTurns)
     const { random } = context;
     context.flatten(rectAround(center, 3.8));
     context.withFrame({ position: center, turns }, () => {
-        context.mesh.roundedBox('hotelCarpet', [-1.8, -0.02, -1.4], [1.8, 0.025, 1.4], 0.01, 1);
+        context.mesh.withFrame(
+            { position: [0, 0], turns: 0, pose: askew(random, 0.1) },
+            () => context.mesh.roundedBox('hotelCarpet', [-1.8, -0.02, -1.4], [1.8, 0.025, 1.4], 0.01, 1),
+            0,
+        );
         const window = random.chance(0.7);
         addWallFlat(context, { position: [0, -2.2], turns: 0 }, { length: 4.8, height: 2.7, window });
         if (random.chance(0.6))
-            addSofa(context, { position: [0, -1.2], turns: 0 }, random.pick(['fabric', 'velvet', 'damask'] as const));
+            addSofa(
+                context,
+                { position: [random.range(-0.2, 0.2), -1.2], turns: 0, pose: askew(random, 0.06) },
+                random.pick(['fabric', 'velvet', 'damask'] as const),
+            );
         else addBanquette(context, { position: [0, -1.25], turns: 0 }, 2);
-        if (random.chance(0.7)) addArmchair(context, { position: [-1.55, 0.2], turns: 1, pose: { yaw: -0.3 } });
-        else addRockingChair(context, { position: [-1.5, 0.2], turns: 1, pose: { yaw: -0.3 } });
-        if (random.chance(0.5)) addLampTable(context, { position: [1.5, -1.25], turns: 0 });
+        const slewed = { yaw: random.range(-0.7, 0.3) };
+        const [armX, armZ] = [random.range(-1.7, -1.35), random.range(0, 0.5)];
+        if (random.chance(0.7)) addArmchair(context, { position: [armX, armZ], turns: 1, pose: slewed });
+        else addRockingChair(context, { position: [armX, armZ], turns: 1, pose: slewed });
+        if (random.chance(0.5)) addLampTable(context, { position: [1.5, -1.25], turns: 0, pose: askew(random, 0.2) });
         else addFloorLamp(context, { position: [1.45, -1.4], turns: 0 });
+        if (random.chance(0.4)) {
+            // A kitchen chair brought in from somewhere, left at an angle to everything, or fallen.
+            const chair = {
+                position: [random.range(0.7, 1.6), random.range(0.2, 0.9)] as Vec2,
+                turns: randomTurns(random),
+            };
+            if (random.chance(0.75)) addPlainChair(context, { ...chair, pose: { yaw: random.range(-0.8, 0.8) } });
+            else addToppledChair(context, chair);
+        }
         if (random.chance(0.5)) {
             context.mesh.roundedBox('teak', [-0.5, 0, 1.45], [0.5, 0.5, 1.95], 0.02, 1);
             context.addBoxCollider({ x0: -0.5, z0: 1.45, x1: 0.5, z1: 1.95 });

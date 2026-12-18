@@ -31,7 +31,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, QuarterTurns, Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
-import { type AxisFrame, axisFrame, ceilingLightGrid, footprintOf, preferredAxis, solidSides } from './recipes';
+import { type AxisFrame, axisFrame, ceilingLightGrid, footprintOf, nudged, preferredAxis, solidSides } from './recipes';
 
 const storeLights = (context: ChunkContext, frame: AxisFrame): void =>
     ceilingLightGrid(context, { kind: 'tube', spacing: 4, axis: frame.axis, odds: { flickering: 0.06, dead: 0.18 } });
@@ -66,6 +66,7 @@ const placeInBay = (
     size: Vec2,
     turns: QuarterTurns,
     draw: (placement: PropPlacement) => void,
+    skew = 0,
 ): boolean => {
     const { frame, along, back, facing } = bay;
     const placement: PropPlacement = {
@@ -74,7 +75,8 @@ const placeInBay = (
     };
     if (!context.placement.claim(footprintOf(placement, size))) return false;
 
-    draw(placement);
+    // Whatever a shopper could have shoved is left a little off its mark.
+    draw(skew > 0 ? { ...placement, pose: { yaw: context.random.range(-skew, skew) } } : placement);
     return true;
 };
 
@@ -99,23 +101,46 @@ const roomSets = {
         const { random } = context;
         bayRug(context, bay, [0.6, 3.4]);
         placeInBay(context, bay, [0, 0.6], [2.2, 0.95], 0, (p) => addSofa(context, p, random.pick(covers), 2.2));
-        placeInBay(context, bay, [0, 2], [1.1, 0.6], 0, (p) => addCoffeeTable(context, p));
+        placeInBay(context, bay, [random.range(-0.2, 0.2), 2], [1.1, 0.6], 0, (p) => addCoffeeTable(context, p), 0.12);
         const side = random.chance(0.5) ? 1 : -1;
-        placeInBay(context, bay, [side * 1.45, 2.2], [0.9, 0.9], side > 0 ? 3 : 1, (p) =>
-            addArmchair(context, p, random.pick(covers)),
+        placeInBay(
+            context,
+            bay,
+            [side * 1.45, 2.2],
+            [0.9, 0.9],
+            side > 0 ? 3 : 1,
+            (p) => addArmchair(context, p, random.pick(covers)),
+            0.14,
         );
-        placeInBay(context, bay, [-side * (bayWidth(bay) / 2 - 0.35), 0.45], [0.5, 0.5], 0, (p) =>
-            addFloorLamp(context, p, random.chance(0.2)),
+        placeInBay(
+            context,
+            bay,
+            [-side * (bayWidth(bay) / 2 - 0.35), 0.45],
+            [0.5, 0.5],
+            0,
+            (p) => addFloorLamp(context, p, random.chance(0.2)),
+            0.3,
         );
-        placeInBay(context, bay, [0, 3.7], [0.75, 0.5], 2, (p) => addTelevision(context, p, random.chance(0.15)));
+        placeInBay(context, bay, [0, 3.7], [0.75, 0.5], 2, (p) => addTelevision(context, p, random.chance(0.15)), 0.1);
     },
     dining: (context: ChunkContext, bay: Bay) => {
         const { random } = context;
         bayRug(context, bay, [1, 3.8]);
         const seats = random.pick([4, 6]);
         if (
-            placeInBay(context, bay, [0, 2.4], [seats === 6 ? 2.2 : 1.6, 1.9], random.pick([0, 1] as const), (p) =>
-                addDiningTable(context, p, { seats, material: 'birch', chairs: true }),
+            placeInBay(
+                context,
+                bay,
+                [0, 2.4],
+                [seats === 6 ? 2.2 : 1.6, 1.9],
+                random.pick([0, 1] as const),
+                (p) =>
+                    addDiningTable(context, p, {
+                        seats,
+                        material: random.pick(['birch', 'woodPanel'] as const),
+                        chairs: true,
+                    }),
+                0.1,
             )
         ) {
             const [x, z] = bay.frame.point((bay.along[0] + bay.along[1]) / 2, bay.back + bay.facing * 2.4);
@@ -133,8 +158,14 @@ const roomSets = {
             addBed(context, p, random.pick(['quilt', 'linen', 'sofaOat', 'damask'] as const)),
         );
         for (const side of [-1, 1])
-            placeInBay(context, bay, [side * 1.25, 0.4], [0.6, 0.6], 0, (p) =>
-                addLampTable(context, p, random.chance(0.3)),
+            placeInBay(
+                context,
+                bay,
+                [side * 1.25, 0.4],
+                [0.6, 0.6],
+                0,
+                (p) => addLampTable(context, p, random.chance(0.3)),
+                0.2,
             );
         if (bayWidth(bay) > 3.8)
             placeInBay(context, bay, [bayWidth(bay) / 2 - 0.6, 3.6], [1.2, 0.65], 2, (p) =>
@@ -145,12 +176,18 @@ const roomSets = {
         const { random } = context;
         placeInBay(context, bay, [-0.7, 0.2], [1.2, 0.35], 0, (p) => addBookcase(context, p, 1.2, 'birch'));
         placeInBay(context, bay, [0.7, 0.2], [1.2, 0.35], 0, (p) => addBookcase(context, p, 1.2, 'birch'));
-        placeInBay(context, bay, [0, 2], [1.4, 0.75], 2, (p) => addDesk(context, p, 1.4));
+        placeInBay(context, bay, [0, 2], [1.4, 0.75], 2, (p) => addDesk(context, p, 1.4), 0.06);
         placeInBay(context, bay, [0.1, 2.75], [0.65, 0.65], 2, (p) =>
-            addOfficeChair(context, { ...p, pose: { yaw: random.range(-0.5, 0.5) } }),
+            addOfficeChair(context, { ...p, pose: { yaw: random.range(-0.9, 0.9) } }),
         );
-        placeInBay(context, bay, [-(bayWidth(bay) / 2 - 0.35), 2.2], [0.5, 0.5], 0, (p) =>
-            addFloorLamp(context, p, random.chance(0.3)),
+        placeInBay(
+            context,
+            bay,
+            [-(bayWidth(bay) / 2 - 0.35), 2.2],
+            [0.5, 0.5],
+            0,
+            (p) => addFloorLamp(context, p, random.chance(0.3)),
+            0.3,
         );
     },
     nursery: (context: ChunkContext, bay: Bay) => {
@@ -159,9 +196,15 @@ const roomSets = {
         placeInBay(context, bay, [-(bayWidth(bay) / 2 - 0.65), 1.15], [1, 2.1], 0, (p) =>
             addIronBed(context, p, 'plasticWhite'),
         );
-        placeInBay(context, bay, [0.7, 2.4], [0.5, 1.2], 1, (p) => addRockingHorse(context, p, 'birch'));
-        placeInBay(context, bay, [0.9, 0.8], [0.6, 0.8], random.pick([0, 1, 2, 3] as const), (p) =>
-            addTricycle(context, p),
+        placeInBay(context, bay, [0.7, 2.4], [0.5, 1.2], 1, (p) => addRockingHorse(context, p, 'birch'), 0.2);
+        placeInBay(
+            context,
+            bay,
+            [0.9, 0.8],
+            [0.6, 0.8],
+            random.pick([0, 1, 2, 3] as const),
+            (p) => addTricycle(context, p),
+            0.5,
         );
     },
     wardrobes: (context: ChunkContext, bay: Bay) => {
@@ -173,7 +216,7 @@ const roomSets = {
                 addWardrobe(context, p, random.pick(['birch', 'woodPanel', 'plasticWhite'] as const)),
             );
         }
-        placeInBay(context, bay, [0, 2.8], [0.8, 0.55], 2, (p) => addStandingMirror(context, p));
+        placeInBay(context, bay, [0, 2.8], [0.8, 0.55], 2, (p) => addStandingMirror(context, p), 0.1);
     },
 } as const;
 
@@ -235,8 +278,14 @@ const showroomPath: Archetype = {
                     roomSets[
                         random.weighted({ living: 3, dining: 2, bedroom: 2, study: 1.4, nursery: 1, wardrobes: 1 })
                     ](context, bay);
-                placeInBay(context, bay, [bayWidth(bay) / 2 - 0.3, Math.abs(front - back) - 0.4], [0.3, 0.3], 0, (p) =>
-                    addPriceTag(context, p),
+                placeInBay(
+                    context,
+                    bay,
+                    [bayWidth(bay) / 2 - 0.3, Math.abs(front - back) - 0.4],
+                    [0.3, 0.3],
+                    0,
+                    (p) => addPriceTag(context, p),
+                    0.6,
                 );
             });
         }
@@ -261,6 +310,46 @@ const partitionBays = (context: ChunkContext, doorway: Vec2 | undefined): Vec2[]
     spans.push([cursor, size]);
     return spans;
 };
+
+/** A flat-pack left leaning on a rack's end, or a dropped pallet, in a cross aisle. */
+const leaveFlatPacks = (context: ChunkContext, frame: AxisFrame): void => {
+    const { random, mesh } = context;
+    for (let pack = random.integer(0, 2); pack > 0; pack--) {
+        const position = frame.point(random.range(7, 9), random.pick([3, 8, 13]) + random.pick([-0.5, 0.5]));
+        if (!context.placement.claim(rectAround(position, 0.6))) continue;
+
+        const turns = random.pick([0, 1, 2, 3] as const);
+        context.withFrame({ position, turns, pose: { yaw: random.range(-0.5, 0.5) } }, () => {
+            if (random.chance(0.5))
+                mesh.orientedBox('cardboard', [0, 0.95, 0], [0.18, 1.8, 1.2], [random.range(0.08, 0.14), 0, 0]);
+            else mesh.box('woodPanel', [-0.5, 0, -0.6], [0.5, 0.14, 0.6]);
+            context.addBoxCollider({ x0: -0.5, z0: -0.6, x1: 0.5, z1: 0.6 });
+        });
+    }
+};
+
+/** A flat warehouse trolley, its handle at -z, a box or two left on it. */
+const addFlatCart = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        mesh.box('metalPaint', [-0.32, 0.22, -0.75], [0.32, 0.26, 0.75]);
+        for (const x of [-0.26, 0.26])
+            for (const z of [-0.65, 0.65]) mesh.cylinder('rubber', [x, z], 0.08, [0.02, 0.2], { segments: 8 });
+        mesh.tube('metalPaint', [-0.28, 0.26, -0.75], [-0.28, 1.05, -0.78], 0.015, 5);
+        mesh.tube('metalPaint', [0.28, 0.26, -0.75], [0.28, 1.05, -0.78], 0.015, 5);
+        mesh.tube('metalPaint', [-0.28, 1.05, -0.78], [0.28, 1.05, -0.78], 0.015, 5);
+        for (let box = random.integer(0, 3); box > 0; box--) {
+            const y = 0.26 + (3 - box) * 0.12;
+            const [slip, turn] = [random.range(-0.05, 0.05), random.range(-0.08, 0.08)];
+            mesh.orientedBox(
+                'cardboard',
+                [slip, y + 0.055, 0.05],
+                [0.56, 0.11, 1.3 - random.range(0, 0.3)],
+                [0, turn, 0],
+            );
+        }
+        context.addBoxCollider({ x0: -0.34, z0: -0.8, x1: 0.34, z1: 0.77 });
+    });
 
 /**
  * The self-serve warehouse: pallet racking three storeys high in long rows, flat-packed boxes on every
@@ -308,29 +397,13 @@ const warehouse: Archetype = {
             const placement: PropPlacement = {
                 position,
                 turns: frame.axis === 'x' ? 1 : 0,
-                pose: { yaw: random.range(-0.4, 0.4) },
+                pose: { yaw: random.range(-0.7, 0.7) },
             };
             if (context.placement.claim(rectAround(position, 0.9))) addFlatCart(context, placement);
         }
+        leaveFlatPacks(context, frame);
     },
 };
-
-/** A flat warehouse trolley, its handle at -z, a box or two left on it. */
-const addFlatCart = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        mesh.box('metalPaint', [-0.32, 0.22, -0.75], [0.32, 0.26, 0.75]);
-        for (const x of [-0.26, 0.26])
-            for (const z of [-0.65, 0.65]) mesh.cylinder('rubber', [x, z], 0.08, [0.02, 0.2], { segments: 8 });
-        mesh.tube('metalPaint', [-0.28, 0.26, -0.75], [-0.28, 1.05, -0.78], 0.015, 5);
-        mesh.tube('metalPaint', [0.28, 0.26, -0.75], [0.28, 1.05, -0.78], 0.015, 5);
-        mesh.tube('metalPaint', [-0.28, 1.05, -0.78], [0.28, 1.05, -0.78], 0.015, 5);
-        for (let box = random.integer(0, 2); box > 0; box--) {
-            const y = 0.26 + (2 - box) * 0.12;
-            mesh.box('cardboard', [-0.28, y, -0.6], [0.28, y + 0.11, 0.7]);
-        }
-        context.addBoxCollider({ x0: -0.34, z0: -0.8, x1: 0.34, z1: 0.77 });
-    });
 
 /**
  * The bed department: rows of beds made up and waiting, one after another, all facing the same way, an
@@ -351,9 +424,10 @@ const bedDepartment: Archetype = {
         for (let across = 1.6; across < size - 1; across += 2.6) {
             if (Math.abs(across - aisle) < 1.8) continue;
             for (let along = 2; along < size - 1.2; along += 3.3) {
-                const placement: PropPlacement = { position: frame.point(along, across), turns: frame.facingAlong(1) };
-                if (!context.placement.claim(footprintOf(placement, [1.7, 2.25]))) continue;
+                const base: PropPlacement = { position: frame.point(along, across), turns: frame.facingAlong(1) };
+                if (!context.placement.claim(footprintOf(base, [1.7, 2.25]))) continue;
 
+                const placement = nudged(random, base, 0.07);
                 addBed(context, placement, random.chance(0.8) ? cover : random.pick(covers));
                 if (random.chance(0.3))
                     addShowroomPendant(context, placement.position, 2.1, {
@@ -387,6 +461,12 @@ const checkouts: Archetype = {
             if (!context.placement.claim(footprintOf(placement, [2.1, 3]))) continue;
 
             addCheckout(context, placement, random.chance(0.15));
+            // A basket or two left in the lane's mouth.
+            const basket = frame.point(line - flow * random.range(1.8, 2.8), across + random.range(-0.5, 0.5));
+            if (random.chance(0.3) && context.placement.claim(rectAround(basket, 0.3)))
+                context.withFrame({ position: basket, turns: 0, pose: { yaw: random.range(-3, 3) } }, () =>
+                    context.mesh.box('signOrange', [-0.2, 0, -0.14], [0.2, 0.22, 0.14], ['bottom']),
+                );
             const shelf = frame.point(line - flow * 2.1, across - 0.1);
             if (random.chance(0.5) && context.placement.claim(rectAround(shelf, 0.6, 0.6)))
                 addShelving(context, { position: shelf, turns: frame.facingAlong(flow) }, 1, 1.3);
@@ -399,17 +479,34 @@ const checkouts: Archetype = {
             const center = frame.point(cafe + flow * random.range(0, 1.5), random.range(2, size - 2));
             if (!context.placement.claim(rectAround(center, 0.95))) continue;
 
-            context.mesh.cylinder('birch', center, 0.4, [0.72, 0.75], { segments: 14 });
+            const radius = random.range(0.35, 0.48);
+            context.mesh.cylinder(
+                random.pick(['birch', 'woodPanel', 'plasticWhite'] as const),
+                center,
+                radius,
+                [0.72, 0.75],
+                {
+                    segments: 14,
+                },
+            );
             context.mesh.cylinder('chrome', center, 0.03, [0, 0.72], { segments: 6 });
-            context.addCircleCollider(center, 0.4);
+            context.addCircleCollider(center, radius);
+            if (random.chance(0.4))
+                context.mesh.cylinder('plasticWhite', [center[0] + 0.1, center[1] - 0.08], 0.04, [0.75, 0.83], {
+                    topRadius: 0.05,
+                    segments: 6,
+                });
             for (const sign of [-1, 1]) {
+                if (random.chance(0.15)) continue;
+
                 const [x, z] = center;
-                const offset = frame.point(0, sign * 0.62);
+                const out = random.range(0.55, 0.95);
+                const offset = frame.point(random.range(-0.2, 0.2), sign * out);
                 const base = frame.point(0, 0);
                 addPlainChair(context, {
                     position: [x + offset[0] - base[0], z + offset[1] - base[1]],
                     turns: frame.facingAcross(sign > 0 ? -1 : 1),
-                    pose: { yaw: random.range(-0.4, 0.4) },
+                    pose: { yaw: random.range(-0.8, 0.8) },
                 });
             }
         }

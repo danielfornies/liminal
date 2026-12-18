@@ -159,6 +159,10 @@ export const furnishingPools = {
         dressForm: 0.4,
         birdcage: 0.3,
         pram: 0.2,
+        chair: 0.8,
+        lampTable: 0.6,
+        plant: 0.4,
+        gramophone: 0.2,
     },
     /** What stands about a lobby or a ballroom. */
     lobby: {
@@ -172,6 +176,11 @@ export const furnishingPools = {
         coatStand: 0.8,
         suitcases: 1,
         mirror: 0.6,
+        armchair: 1.2,
+        lampTable: 0.6,
+        urn: 0.6,
+        bench: 0.5,
+        chair: 0.4,
     },
     /** A palace's state rooms. */
     palace: {
@@ -183,6 +192,12 @@ export const furnishingPools = {
         birdcage: 0.8,
         dressForm: 0.6,
         rockingHorse: 0.3,
+        sofa: 0.6,
+        chair: 0.8,
+        lampTable: 0.5,
+        floorLamp: 0.5,
+        gramophone: 0.3,
+        plant: 0.4,
     },
     /** Corners of an office. */
     office: {
@@ -196,11 +211,25 @@ export const furnishingPools = {
         telephone: 0.6,
         mannequin: 0.2,
         wheelchair: 0.15,
+        chair: 1,
+        floorLamp: 0.3,
+        suitcases: 0.3,
     },
     /** The baths and their service rooms. */
-    baths: { plant: 3, bench: 2, lounger: 1.5, wheelchair: 0.6, ironBed: 0.5, coatStand: 0.8, mirror: 0.8, chair: 1 },
+    baths: {
+        plant: 3,
+        bench: 2,
+        lounger: 1.5,
+        wheelchair: 0.6,
+        ironBed: 0.5,
+        coatStand: 0.8,
+        mirror: 0.8,
+        chair: 1,
+        waterCooler: 0.4,
+        suitcases: 0.3,
+    },
     /** Somewhere to lie or sit by the water. */
-    poolside: { lounger: 3, bench: 1.5, chair: 1 },
+    poolside: { lounger: 3, bench: 1.5, chair: 1, plant: 0.5, suitcases: 0.15 },
     /** Furniture put out on the street, or left behind in a field or the desert. */
     dumped: {
         sofa: 3,
@@ -216,6 +245,14 @@ export const furnishingPools = {
         chair: 1.4,
         clock: 0.4,
         lampTable: 0.6,
+        boxes: 0.8,
+        floorLamp: 0.5,
+        bookcase: 0.4,
+        wheelchair: 0.3,
+        mannequin: 0.3,
+        coatStand: 0.3,
+        birdcage: 0.2,
+        rockingHorse: 0.15,
     },
 } satisfies Record<string, Partial<Record<FurnishingId, number>>>;
 
@@ -255,6 +292,28 @@ const placeFor = (
     return placed ?? onFreeFloor(context, random, size, clearance);
 };
 
+/**
+ * `placement` of a piece `size` across set down by hand rather than to the grid: turned a little, less the
+ * wider it is, and drawn forward off whatever stands behind it by as much as the turn swings its back
+ * corners, so it never turns into a wall. Pieces against a wall only sometimes stand off true.
+ */
+const settled = (random: SeededRandom, placement: PropPlacement, role: Role, size: Vec2): PropPlacement => {
+    if (role === 'free' || (role === 'wall' && random.chance(0.5))) return placement;
+
+    const most = role === 'seat' ? Math.min(0.15, 0.2 / size[0]) : Math.min(0.08, 0.06 / size[0]);
+    const turn = random.range(-most, most);
+    const angle = (placement.turns * Math.PI) / 2 + (placement.pose?.yaw ?? 0) + turn;
+    const forward = (Math.abs(Math.sin(turn)) * size[0]) / 2 + random.range(0, role === 'seat' ? 0.12 : 0.03);
+    return {
+        ...placement,
+        position: [
+            placement.position[0] + Math.sin(angle) * forward,
+            placement.position[1] + Math.cos(angle) * forward,
+        ],
+        pose: { ...placement.pose, yaw: (placement.pose?.yaw ?? 0) + turn },
+    };
+};
+
 /** A lamp table or a standing lamp at one end of a sofa or beside an armchair, if there is room. */
 const besideSeat = (context: ChunkContext, random: SeededRandom, seat: PropPlacement, size: Vec2): void => {
     const angle = (seat.turns * Math.PI) / 2 + (seat.pose?.yaw ?? 0);
@@ -264,7 +323,7 @@ const besideSeat = (context: ChunkContext, random: SeededRandom, seat: PropPlace
     if (!context.isClear(cover) || !context.placement.claim(cover)) return;
 
     const piece = random.chance(0.6) ? pieces.lampTable : pieces.floorLamp;
-    piece.draw(context, { position, turns: seat.turns });
+    piece.draw(context, { position, turns: seat.turns, pose: { yaw: random.range(-0.4, 0.4) } });
 };
 
 /**
@@ -289,8 +348,9 @@ export const furnishFreely = (
     for (const id of [...wanted, ...spares]) {
         if (placed >= count) break;
         const piece = pieces[id];
-        const placement = placeFor(context, random, roles[id], piece.size, clearance);
-        if (!placement) continue;
+        const found = placeFor(context, random, roles[id], piece.size, clearance);
+        if (!found) continue;
+        const placement = settled(random, found, roles[id], piece.size);
 
         const pose =
             options.neglected && random.chance(0.3)
@@ -316,9 +376,10 @@ export const furnishAgainstWall = (
     pool: FurnishingPool,
     offset = 0,
 ): boolean => {
-    const piece = pieces[pickFrom(random, pool)];
+    const id = pickFrom(random, pool);
+    const piece = pieces[id];
     const placement = claimAgainstRoomWall(context, room, side, piece.size, piece.size[1] / 2, offset);
     if (!placement) return false;
-    piece.draw(context, placement);
+    piece.draw(context, settled(random, placement, roles[id] === 'free' ? 'free' : 'wall', piece.size));
     return true;
 };

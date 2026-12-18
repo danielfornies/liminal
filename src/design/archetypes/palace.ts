@@ -12,7 +12,8 @@ import {
     type PlanStyle,
     roomCentre,
 } from '../../construction/floorPlan';
-import { addBanquette, addChandelier, addFlushLight, addUrn } from '../../construction/props/grandProps';
+import { addArmchair, addBanquette, addChandelier, addFlushLight, addUrn } from '../../construction/props/grandProps';
+import { addStandingMirror } from '../../construction/props/homeProps';
 import { addStatue } from '../../construction/props/sculptureProps';
 import { buildInteriorWall } from '../../construction/walls';
 import { paintingMaterials } from '../../materials/catalog/artMaterials';
@@ -26,12 +27,16 @@ import type { Archetype } from './archetype';
 import { addRoomWallPanel, backWallOf } from './planRecipes';
 import {
     type AxisFrame,
+    askew,
     axisFrame,
     claimAgainstRoomWall,
+    claimFreeSpot,
     clearOfEdgeDoors,
     gridCenters,
     isSolidAt,
+    nudged,
     preferredAxis,
+    randomTurns,
     turnsToward,
 } from './recipes';
 
@@ -71,7 +76,15 @@ const banquettes = (context: ChunkContext, frame: AxisFrame): void => {
             const across = middle + sign * 2.2;
             const footprint = frame.rect([along - 1.1, along + 1.1], [across - 0.35, across + 0.35]);
             if (context.random.chance(0.6) && context.placement.claim(footprint))
-                addBanquette(context, { position: frame.point(along, across), turns: frame.facingAcross(sign) }, 2);
+                addBanquette(
+                    context,
+                    {
+                        position: frame.point(along, across + context.random.range(-0.15, 0.15)),
+                        turns: frame.facingAcross(sign),
+                        pose: askew(context.random, 0.1),
+                    },
+                    context.random.pick([1.6, 2, 2, 2.2]),
+                );
         }
     }
 };
@@ -93,6 +106,14 @@ const mirrorGallery: Archetype = {
         for (const along of gridCenters(size, 5.33))
             addChandelier(context, frame.point(along, size / 2), ceilingHeight - 4, 1.3);
         banquettes(context, frame);
+        // A cheval glass someone leant against the light, giving the hall back once more.
+        const glass = claimFreeSpot(context, context.random, [0.5, 0.5], { clearance: 0.5, margin: 1.5 });
+        if (glass && context.random.chance(0.5))
+            addStandingMirror(
+                context,
+                { position: glass, turns: randomTurns(context.random), pose: askew(context.random, 0.5) },
+                context.random.range(0.02, 0.2),
+            );
         if (context.random.chance(0.45)) linePlinths(context, context.random, context.random.integer(1, 2));
     },
 };
@@ -129,7 +150,7 @@ const grandStair: Archetype = {
         for (const along of [middle - 1.6, middle + 1.6]) {
             for (const across of [middle - 2.1, middle + 2.1]) {
                 const position = frame.point(along, across);
-                if (statues)
+                if (statues && random.chance(0.85))
                     addStatue(
                         context,
                         { position, turns: frame.facingAlong(along < middle ? -1 : 1), elevation: height },
@@ -140,7 +161,12 @@ const grandStair: Archetype = {
                             plinthHeight: 0.6,
                         },
                     );
-                else addUrn(context, { position, turns: 0, elevation: height }, 1.4);
+                else
+                    addUrn(
+                        context,
+                        { position, turns: randomTurns(random), elevation: height },
+                        random.range(1.2, 1.6),
+                    );
             }
         }
         if (random.chance(0.35)) addArtwork(context, random, 'large');
@@ -176,7 +202,7 @@ const flankDoorway = (context: ChunkContext, frame: AxisFrame, along: number, of
         if (!context.placement.claim(rectAround(spot, 0.36))) continue;
         const bust = busts && pieceOf(context, random, 'bust');
         if (bust) bust.draw({ position: spot, turns: frame.facingAlong(sign) });
-        else addUrn(context, { position: spot, turns: turnsToward([0, 1]) }, 1.5);
+        else addUrn(context, { position: spot, turns: turnsToward([0, 1]) }, random.range(1.3, 1.7));
     }
 };
 
@@ -213,9 +239,18 @@ const enfilade: Archetype = {
             if (context.placement.claim(footprint))
                 addBanquette(
                     context,
-                    { position: frame.point(along, across), turns: frame.facingAcross(across < middle ? 1 : -1) },
+                    {
+                        position: frame.point(along, across),
+                        turns: frame.facingAcross(across < middle ? 1 : -1),
+                        pose: askew(random, 0.12),
+                    },
                     2,
                 );
+            else if (random.chance(0.5)) {
+                const chair = claimFreeSpot(context, random, [0.5, 0.5], { clearance: 0.5, margin: 1.5 });
+                if (chair)
+                    addArmchair(context, { position: chair, turns: randomTurns(random), pose: askew(random, 0.6) });
+            }
         }
         for (const side of frame.acrossSides) {
             for (let room = 0; room < rooms.length - 1; room++) {
@@ -282,10 +317,15 @@ const stateApartments: Archetype = {
                 );
             }
             const bench = claimBench(context, room.rect, back);
-            if (bench) addBanquette(context, bench, 2);
+            if (bench) addBanquette(context, nudged(random, bench, 0.1, 0.1), random.pick([1.6, 2, 2.4]));
             if (random.chance(0.5)) {
                 const urn = claimUrn(context, room.rect, back);
-                if (urn) addUrn(context, urn, 1.5);
+                if (urn) addUrn(context, urn, random.range(1.3, 1.7));
+            }
+            if (random.chance(0.35)) {
+                const chair = claimFreeSpot(context, random, [0.5, 0.5], { clearance: 0.5, margin: 1.5 });
+                if (chair)
+                    addArmchair(context, { position: chair, turns: randomTurns(random), pose: askew(random, 0.6) });
             }
             if (random.chance(0.4))
                 furnishAgainstWall(context, random, room.rect, oppositeSide[back], 'palace', random.range(-1.5, 1.5));

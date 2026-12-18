@@ -74,8 +74,32 @@ const addSlats = (context: ChunkContext, half: number, [z0, z1]: Vec2, top: numb
     const count = Math.max(2, Math.round((z1 - z0) / 0.12));
     const pitch = (z1 - z0) / count;
     for (let slat = 0; slat < count; slat++) {
+        if (context.random.chance(0.03)) continue;
         const z = z0 + slat * pitch;
         context.mesh.box('saunaBench', [-half, top - 0.045, z + 0.01], [half, top, z + pitch - 0.01]);
+    }
+};
+
+/** What bathers left on the benches: a towel folded or thrown down, a wooden headrest, a dropped sandal. */
+const addBenchLitter = (context: ChunkContext, half: number): void => {
+    const { mesh, random } = context;
+    for (const [top, z] of [
+        [0.92, -0.3],
+        [0.46, 0.3],
+    ]) {
+        if (!random.chance(0.35)) continue;
+
+        const x = random.range(-half + 0.4, half - 0.4);
+        const kind = random.pick(['folded', 'thrown', 'rest', 'sandal'] as const);
+        const yaw = random.range(-0.5, 0.5);
+        if (kind === 'folded') mesh.orientedBox('linen', [x, top + 0.03, z], [0.45, 0.06, 0.3], [0, yaw, 0], 0.02);
+        else if (kind === 'thrown') {
+            mesh.orientedBox('linen', [x, top + 0.012, z], [0.9, 0.024, 0.45], [0, yaw * 0.4, 0]);
+            mesh.orientedBox('linen', [x + 0.1, top + 0.03, z], [0.3, 0.03, 0.4], [0, yaw, 0.1]);
+        } else if (kind === 'rest') mesh.orientedBox('saunaWood', [x, top + 0.04, z], [0.4, 0.08, 0.16], [0, yaw, 0]);
+        else
+            for (const dx of [0, 0.13])
+                mesh.orientedBox('rubber', [x + dx, top + 0.012, z], [0.1, 0.024, 0.26], [0, yaw + dx, 0]);
     }
 };
 
@@ -105,47 +129,71 @@ export const addTieredBenches = (context: ChunkContext, placement: PropPlacement
             const y = 1.15 + rest * 0.14;
             mesh.box('saunaBench', [-half, y, -0.62], [half, y + 0.09, -0.58], ['n']);
         }
+        addBenchLitter(context, half);
         context.addBoxCollider({ x0: -half, z0: -0.6, x1: half, z1: 0.62 });
         const span = Math.max(0, half - 0.3);
         context.addSeat([0, 0.46, 0.3], { span });
         context.addSeat([0, 0.92, -0.32], { span });
     });
 
-/** A staved wooden bucket bound with brass hoops, and a ladle resting in it. */
+/**
+ * A staved wooden bucket bound with brass hoops: full or dry, with a ladle in it, across its rim or none at all,
+ * and now and then a stave gone grey.
+ */
 export const addBucket = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
-        const { mesh } = context;
+        const { mesh, random } = context;
         mesh.cylinder('saunaWood', [0, 0], 0.15, [0, 0.03], { segments: 14 });
         const staves = 14;
+        const worn = random.chance(0.3) ? random.integer(0, staves - 1) : -1;
         for (let stave = 0; stave < staves; stave++) {
             const angle = (stave / staves) * Math.PI * 2;
             const radius = 0.165;
             const middle: Vec3 = [Math.cos(angle) * radius, 0.14, Math.sin(angle) * radius];
             const width = ((Math.PI * 2 * radius) / staves) * 0.95;
-            mesh.orientedBox('saunaWood', middle, [0.022, 0.28, width], [0, -angle, 0]);
+            const height = stave === worn ? 0.25 : 0.28;
+            mesh.orientedBox(
+                stave === worn ? 'saunaBench' : 'saunaWood',
+                [middle[0], height / 2, middle[2]],
+                [0.022, height, width],
+                [0, -angle, 0],
+            );
         }
         for (const [height, radius] of [
             [0.06, 0.168],
             [0.22, 0.172],
         ])
             mesh.torus('brass', [0, height, 0], radius + 0.012, 0.007, { axis: 'y' });
-        mesh.disc('darkWater', [0, 0], [0, 0.155], 0.21);
-        mesh.tube('saunaWood', [0.04, 0.2, 0], [0.32, 0.5, 0], 0.012, 6);
-        mesh.lathe(
-            'saunaWood',
-            [0.04, 0.12, 0],
-            [
-                [0, 0],
-                [0.04, 0.005],
-                [0.05, 0.04],
-                [0.045, 0.07],
-                [0.04, 0.07],
-                [0.044, 0.04],
-                [0.035, 0.01],
-                [0, 0.01],
-            ],
-            10,
-        );
+        if (random.chance(0.6)) mesh.disc('darkWater', [0, 0], [0, 0.155], random.range(0.1, 0.21));
+        const ladle = random.pick(['inside', 'across', 'none'] as const);
+        if (ladle === 'none') {
+            context.addCircleCollider([0, 0], 0.2);
+            return;
+        }
+        const yaw = random.range(0, Math.PI * 2);
+        mesh.withFrame({ position: [0, 0], turns: 0, pose: { yaw } }, () => {
+            if (ladle === 'across') {
+                mesh.tube('saunaWood', [-0.1, 0.285, 0.04], [0.34, 0.285, 0.04], 0.012, 6);
+                mesh.cylinder('saunaWood', [-0.1, 0.04], 0.045, [0.255, 0.285], { segments: 8 });
+                return;
+            }
+            mesh.tube('saunaWood', [0.04, 0.2, 0], [0.32, 0.5, 0], 0.012, 6);
+            mesh.lathe(
+                'saunaWood',
+                [0.04, 0.12, 0],
+                [
+                    [0, 0],
+                    [0.04, 0.005],
+                    [0.05, 0.04],
+                    [0.045, 0.07],
+                    [0.04, 0.07],
+                    [0.044, 0.04],
+                    [0.035, 0.01],
+                    [0, 0.01],
+                ],
+                10,
+            );
+        });
         context.addCircleCollider([0, 0], 0.2);
     });
 

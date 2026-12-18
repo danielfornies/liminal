@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import type { SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
@@ -63,11 +64,11 @@ export const addFestoon = (context: ChunkContext, from: Vec3, to: Vec3, sag: num
 };
 
 /** A carousel horse on its pole, nose towards +x, its legs flung out mid-gallop, at saddle height `y`. */
-const drawHorse = (mesh: MeshBatcher, y: number, body: MaterialKey, saddle: MaterialKey): void => {
+const drawHorse = (mesh: MeshBatcher, y: number, body: MaterialKey, saddle: MaterialKey, bare = false): void => {
     mesh.ellipsoid(body, [0, y, 0], [0.42, 0.17, 0.15], [0, 1, 0], 0, 7);
     mesh.taperedTube(body, [0.28, y + 0.04, 0], [0.5, y + 0.36, 0], [0.11, 0.07], 5);
     mesh.ellipsoid(body, [0.58, y + 0.38, 0], [0.16, 0.07, 0.07], [0.6, -0.8, 0], 0, 6);
-    mesh.box(saddle, [-0.14, y + 0.12, -0.16], [0.12, y + 0.2, 0.16]);
+    if (!bare) mesh.box(saddle, [-0.14, y + 0.12, -0.16], [0.12, y + 0.2, 0.16]);
     for (const [x, reach] of [
         [0.26, 0.45],
         [-0.28, -0.45],
@@ -137,8 +138,12 @@ const drawHorses = (
         const saddle = random.pick(saddles);
         const saddleHeight = deck + random.range(0.75, 1.15);
         mesh.withFrame(
-            { position: [x, z], turns: 0, pose: { yaw: -angle - Math.PI / 2 } },
-            () => drawHorse(mesh, saddleHeight, body, saddle),
+            {
+                position: [x, z],
+                turns: 0,
+                pose: { yaw: -angle - Math.PI / 2 + random.range(-0.08, 0.08), pitch: random.range(-0.07, 0.07) },
+            },
+            () => drawHorse(mesh, saddleHeight, body, saddle, random.chance(0.15)),
             0,
         );
     }
@@ -252,24 +257,35 @@ export const addFerrisWheel = (
 export type StallKind = 'prizes' | 'darts' | 'food';
 
 /** A stall's awning, striped, sloping from `back` at 2.6 m out past `front`, with pennants along its edge. */
-const drawAwning = (mesh: MeshBatcher, half: number, [back, front]: Vec2, [paint, trim]: FairStripe): void => {
+const drawAwning = (
+    mesh: MeshBatcher,
+    random: SeededRandom,
+    half: number,
+    [back, front]: Vec2,
+    [paint, trim]: FairStripe,
+): void => {
     const width = half * 2;
+    const reach = random.pick([0.4, 0.7, 0.7, 1]);
+    const droop = random.chance(0.25) ? random.range(0.03, 0.09) : 0;
     const stripes = Math.max(3, Math.round(width / 0.42));
-    const tip = front + 0.7;
+    const tip = front + reach;
     const angle = Math.atan2(0.45, tip - back);
     const length = Math.hypot(tip - back, 0.45);
     const stripeWidth = width / stripes;
     for (let stripe = 0; stripe < stripes; stripe++) {
         const x = -half + (stripe + 0.5) * stripeWidth;
         const [face, pennant] = stripe % 2 ? [trim, paint] : [paint, trim];
-        mesh.orientedBox(face, [x, 2.375, (back + tip) / 2], [stripeWidth + 0.002, 0.03, length], [angle, 0, 0]);
+        const sag = droop * Math.sin(((stripe + 0.5) / stripes) * Math.PI * 3);
+        mesh.orientedBox(face, [x, 2.375 - sag, (back + tip) / 2], [stripeWidth + 0.002, 0.03, length], [angle, 0, 0]);
+        if (random.chance(0.1)) continue;
+
         mesh.quad(
             pennant,
             [
-                [x - stripeWidth / 2, 2.15, tip],
-                [x + stripeWidth / 2, 2.15, tip],
-                [x, 1.95, tip],
-                [x, 1.95, tip],
+                [x - stripeWidth / 2, 2.15 - sag, tip],
+                [x + stripeWidth / 2, 2.15 - sag, tip],
+                [x, 1.95 - sag, tip],
+                [x, 1.95 - sag, tip],
             ],
             [0, 0, 1],
         );
@@ -283,9 +299,20 @@ const stallStock: Record<StallKind, (context: ChunkContext, half: number, back: 
         for (const y of [1.3, 1.75]) {
             mesh.box('woodPanel', [-half + 0.1, y - 0.03, back + 0.02], [half - 0.1, y, back + 0.3]);
             for (let x = -half + 0.3; x < half - 0.2; x += random.range(0.28, 0.4)) {
+                if (random.chance(0.15)) continue;
+
                 const toy = random.pick(['fairRed', 'fairBlue', 'fairYellow', 'fairTeal', 'plasticWhite'] as const);
-                mesh.ellipsoid(toy, [x, y + 0.13, back + 0.16], [0.11, 0.13, 0.09], [0, 1, 0], 0, 6);
-                mesh.sphere(toy, [x, y + 0.31, back + 0.16], 0.075, 6);
+                const big = random.chance(0.2) ? 1.25 : 1;
+                const lean = random.chance(0.25) ? random.range(-0.05, 0.05) : 0;
+                mesh.ellipsoid(
+                    toy,
+                    [x, y + 0.13 * big, back + 0.16],
+                    [0.11 * big, 0.13 * big, 0.09 * big],
+                    [lean * 4, 1, 0],
+                    0,
+                    6,
+                );
+                mesh.sphere(toy, [x + lean, y + 0.31 * big, back + 0.16], 0.075 * big, 6);
             }
         }
     },
@@ -297,15 +324,51 @@ const stallStock: Record<StallKind, (context: ChunkContext, half: number, back: 
                 if (!random.chance(0.45)) continue;
                 const balloon = random.pick(['fairRed', 'fairBlue', 'fairYellow'] as const);
                 mesh.ellipsoid(balloon, [x, y, back + 0.1], [0.07, 0.09, 0.07], [0, 1, 0], 0, 6);
+                if (random.chance(0.08))
+                    mesh.tube('darkPaint', [x + 0.1, y + 0.02, back + 0.4], [x, y, back + 0.1], 0.006, 3);
             }
         }
     },
     food: (context, half, back) => {
-        const { mesh } = context;
-        mesh.box('chrome', [-half + 0.2, 0, back + 0.05], [-half + 1, 0.95, back + 0.65]);
+        const { mesh, random } = context;
+        const [a, b] = random.chance(0.5) ? [half - 1, half - 0.2] : [-half + 0.2, -half + 1];
+        mesh.box('chrome', [a, 0, back + 0.05], [b, 0.95, back + 0.65]);
+        if (random.chance(0.5))
+            mesh.cylinder('metalDark', [(a + b) / 2, back + 0.35], 0.18, [0.95, 1.1], { segments: 8 });
         mesh.box('darkPaint', [-half + 0.25, 1.3, back + 0.01], [half - 0.25, 2.05, back + 0.03]);
-        mesh.box('fairYellow', [-half + 0.24, 1.95, back + 0.02], [half - 0.24, 2.06, back + 0.04]);
+        const banner = random.pick(['fairYellow', 'fairRed', 'fairCream'] as const);
+        mesh.box(banner, [-half + 0.24, 1.95, back + 0.02], [half - 0.24, 2.06, back + 0.04]);
+        for (let line = random.integer(0, 4); line > 0; line--) {
+            const y = 1.35 + line * 0.1;
+            const end = -half + 0.4 + random.range(0.3, 0.9);
+            mesh.box('fairCream', [-half + 0.4, y, back + 0.035], [end, y + 0.02, back + 0.045]);
+        }
     },
+};
+
+/** What was left on a stall's counter: a cup, a dropped toy, a scrap of paper, or nothing. */
+const counterLitter = (context: ChunkContext, half: number, front: number): void => {
+    const { mesh, random } = context;
+    const x = random.range(-half + 0.3, half - 0.3);
+    const z = front - 0.12;
+    switch (random.integer(0, 3)) {
+        case 0:
+            mesh.cylinder('plasticWhite', [x, z], 0.04, [1.05, 1.17], { topRadius: 0.05, segments: 6 });
+            break;
+        case 1:
+            mesh.ellipsoid(
+                random.pick(['fairRed', 'fairBlue', 'fairTeal'] as const),
+                [x, 1.11, z],
+                [0.12, 0.06, 0.09],
+                [0, 1, 0],
+                random.range(0, 3),
+                6,
+            );
+            break;
+        case 2:
+            mesh.orientedBox('fairCream', [x, 1.056, z], [0.12, 0.012, 0.08], [0, random.range(-1, 1), 0]);
+            break;
+    }
 };
 
 /**
@@ -319,14 +382,15 @@ export const addStall = (
     options: { stripe: FairStripe; kind: StallKind },
 ): void =>
     context.withFrame(placement, () => {
-        const { mesh } = context;
+        const { mesh, random } = context;
         const half = width / 2;
         const [back, front] = [-1, 0.7];
         mesh.box('fairFence', [-half, 0, back - 0.06], [half, 2.6, back]);
         for (const x of [-half, half - 0.06]) mesh.box('fairFence', [x, 0, back], [x + 0.06, 2.3, front]);
         mesh.box(options.stripe[0], [-half + 0.06, 0, front - 0.06], [half - 0.06, 1, front], ['bottom', 'e', 'w']);
         mesh.box('woodPanel', [-half - 0.02, 1, front - 0.3], [half + 0.02, 1.05, front + 0.05]);
-        drawAwning(mesh, half, [back, front], options.stripe);
+        drawAwning(mesh, random, half, [back, front], options.stripe);
+        counterLitter(context, half, front);
         stallStock[options.kind](context, half, back);
         context.addBoxCollider({ x0: -half, z0: back - 0.06, x1: half, z1: front });
     });
@@ -340,6 +404,11 @@ export const addTicketBooth = (context: ChunkContext, placement: PropPlacement, 
         mesh.box(trim, [-0.7, 1.05, -0.7], [0.7, 2.2, -0.62]);
         for (const x of [-0.7, 0.62]) mesh.box(trim, [x, 1.05, -0.62], [x + 0.08, 2.2, 0.7]);
         mesh.box('glass', [-0.62, 1.05, 0.66], [0.62, 2.1, 0.68]);
+        const { random } = context;
+        const blind = random.pick([0, 0.3, 0.7]);
+        if (blind > 0) mesh.box(trim, [-0.6, 2.1 - blind, 0.69], [0.6, 2.1, 0.7]);
+        if (random.chance(0.3))
+            mesh.orientedBox('plasticWhite', [0.3, 1.5, 0.705], [0.2, 0.26, 0.004], [0, 0, random.range(-0.3, 0.3)]);
         mesh.box('darkPaint', [-0.2, 1.05, 0.69], [0.2, 1.15, 0.71]);
         mesh.cylinder(paint, [0, 0], 1.08, [2.2, 3], { topRadius: 0.02, segments: 4 });
         mesh.sphere('gold', [0, 3.05, 0], 0.07, 8);
@@ -355,6 +424,9 @@ export const addDodgem = (context: ChunkContext, placement: PropPlacement, paint
         mesh.box('fabricDark', [-0.4, 0.62, -0.7], [0.4, 0.95, -0.55]);
         mesh.tube('metalDark', [0, 0.6, 0.3], [0, 0.85, 0.15], 0.015, 4);
         mesh.torus('rubber', [0, 0.87, 0.12], 0.14, 0.015, { axis: 'z', turn: 0 });
-        mesh.tube('chrome', [0, 0.62, -0.75], [0, pole, -0.75], 0.018, 4);
+        const lean = context.random.range(-0.05, 0.05);
+        mesh.tube('chrome', [0, 0.62, -0.75], [lean, pole, -0.75 + lean * 0.5], 0.018, 4);
+        if (context.random.chance(0.2)) mesh.box('fabricDark', [-0.4, 0.62, -0.55], [0.4, 0.66, 0.2]);
+        else mesh.box('chrome', [-0.3, 0.32, 0.8], [0.3, 0.38, 0.9]);
         context.addBoxCollider({ x0: -0.62, z0: -0.9, x1: 0.62, z1: 0.9 });
     });

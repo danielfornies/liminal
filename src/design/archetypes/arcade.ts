@@ -2,6 +2,7 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { addNeonTube } from '../../construction/elements/fittings';
 import { addArcadeCabinet, addVendingMachine, neonColors } from '../../construction/props/cityProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { rectAround } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import type { Side } from '../../types/world';
@@ -12,6 +13,7 @@ import {
     axisFrame,
     cellularPlan,
     claimAgainstRoomWall,
+    nudged,
     preferredAxis,
     solidSides,
 } from './recipes';
@@ -46,17 +48,30 @@ const cabinetRow = (context: ChunkContext, frame: AxisFrame, across: number): vo
             );
             if (random.chance(0.12) || !context.placement.claim(footprint)) continue;
 
-            addArcadeCabinet(
-                context,
+            // Back to back they have been shoved about: a few degrees off, one a little out of the row.
+            const placement = nudged(
+                random,
                 { position: frame.point(along, center), turns: frame.facingAcross(sign) },
-                random.pick(neonColors),
-                {
-                    isOn: random.chance(0.85),
-                    castsLight: random.chance(0.25),
-                },
+                0.05,
+                0.03,
             );
+            addArcadeCabinet(context, placement, random.pick(neonColors), {
+                isOn: random.chance(0.85),
+                castsLight: random.chance(0.25),
+            });
+            if (random.chance(0.12)) stool(context, frame, along, center + sign * random.range(0.9, 1.3));
         }
     }
+};
+
+/** A round stool left at a cabinet, pushed back from it and turned a little. */
+const stool = (context: ChunkContext, frame: AxisFrame, along: number, across: number): void => {
+    const position = frame.point(along + context.random.range(-0.2, 0.2), across);
+    if (!context.placement.claim(rectAround(position, 0.22))) return;
+
+    context.mesh.cylinder('metalDark', position, 0.025, [0, 0.58], { segments: 5 });
+    context.mesh.cylinder('plasticRed', position, 0.17, [0.58, 0.64], { segments: 8 });
+    context.addCircleCollider(position, 0.2);
 };
 
 const gameHall: Archetype = {
@@ -75,7 +90,7 @@ const gameHall: Archetype = {
                 if (random.chance(0.4))
                     addVendingMachine(
                         context,
-                        { position, turns },
+                        nudged(random, { position, turns }, 0.06, 0.05),
                         random.pick(['plasticRed', 'metalPaint', 'plasticYellow'] as const),
                     );
             });

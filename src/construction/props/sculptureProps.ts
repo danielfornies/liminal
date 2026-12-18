@@ -51,15 +51,84 @@ export const addStatue = (
     },
 ): void =>
     context.withFrame(placement, () => {
-        const { mesh } = context;
+        const { mesh, random } = context;
         const scale = options.scale ?? 1;
         const half = 0.38 * scale;
-        const top = options.plinth ? drawPlinth(mesh, options.plinth, half, options.plinthHeight ?? 0.9) : 0;
+        // Now and then the plinth has settled, and the whole piece stands a hair out of true.
+        const settled = options.plinth && random.chance(0.3) ? 0.035 : 0;
+        const pose = { pitch: random.range(-settled, settled), roll: random.range(-settled, settled) };
         mesh.withFrame(
-            { position: [0, 0], turns: 0, pose: { scale } },
-            () => drawFigure(mesh, options.pose, options.material, options.style, options.decay),
-            top,
+            { position: [0, 0], turns: 0, pose },
+            () => {
+                const top = options.plinth ? drawPlinth(mesh, options.plinth, half, options.plinthHeight ?? 0.9) : 0;
+                mesh.withFrame(
+                    { position: [0, 0], turns: 0, pose: { scale } },
+                    () => drawFigure(mesh, options.pose, options.material, options.style, options.decay),
+                    top,
+                );
+            },
+            0,
         );
+        context.addBoxCollider({ x0: -half - 0.05, z0: -half - 0.05, x1: half + 0.05, z1: half + 0.05 });
+    });
+
+/** What a plinth keeps of what stood on it. */
+export type PlinthRemains = 'none' | 'feet' | 'rubble' | 'cloth';
+
+/**
+ * A plinth `half` wide each way with nothing on it but what was left: a pair of feet and the stumps of
+ * ankles, a scatter of broken stone, a dust sheet, or only the wear of a long standing.
+ */
+export const addEmptyPlinth = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    options: { material: MaterialKey; stone?: MaterialKey; half?: number; height?: number; remains?: PlinthRemains },
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const half = options.half ?? random.range(0.3, 0.42);
+        const height = options.height ?? random.range(0.7, 1.1);
+        const stone = options.stone ?? 'basalt';
+        const top = drawPlinth(mesh, options.material, half, height);
+        const remains = options.remains ?? random.pick(['none', 'feet', 'rubble', 'cloth'] as const);
+        if (remains === 'feet') {
+            const turn = random.range(-0.5, 0.5);
+            mesh.withFrame(
+                { position: [random.range(-0.04, 0.04), 0], turns: 0, pose: { yaw: turn } },
+                () => {
+                    for (const x of [-0.09, 0.09]) {
+                        mesh.roundedBox(stone, [x - 0.05, 0, -0.14], [x + 0.05, 0.05, 0.12], 0.015, 1);
+                        mesh.tube(stone, [x, 0.04, -0.04], [x + random.range(-0.02, 0.02), 0.2, -0.04], 0.035, 6);
+                    }
+                },
+                top,
+            );
+        } else if (remains === 'rubble') {
+            for (let chunk = random.integer(2, 5); chunk > 0; chunk--) {
+                const size = random.range(0.04, 0.12);
+                mesh.orientedBox(
+                    stone,
+                    [random.range(-half, half) * 0.8, top + size * 0.4, random.range(-half, half) * 0.8],
+                    [size * 1.4, size, size * 1.1],
+                    [random.range(-0.5, 0.5), random.range(0, Math.PI), random.range(-0.5, 0.5)],
+                );
+            }
+        } else if (remains === 'cloth') {
+            mesh.roundedBox(
+                'plasterCast',
+                [-half * 0.9, top, -half * 0.8],
+                [half * 0.9, top + 0.05, half * 0.8],
+                0.02,
+                1,
+            );
+            mesh.orientedBox(
+                'plasterCast',
+                [random.range(-0.1, 0.1), top + 0.2, random.range(-0.1, 0.1)],
+                [0.3, 0.32, 0.26],
+                [0, random.range(0, Math.PI), 0],
+                0.08,
+            );
+        }
         context.addBoxCollider({ x0: -half - 0.05, z0: -half - 0.05, x1: half + 0.05, z1: half + 0.05 });
     });
 
@@ -332,7 +401,7 @@ const drawHeld = (context: ChunkContext, thing: 'chair' | 'sphere' | 'house', sc
 };
 
 /** The look of a plain chair, without a collider, for scenes where it cannot be bumped into. */
-const drawChairShape = (mesh: MeshBatcher, material: MaterialKey): void => {
+const drawChairShape = (mesh: MeshBatcher, material: MaterialKey, bare = false): void => {
     for (const [x, z] of [
         [-0.19, -0.19],
         [0.19, -0.19],
@@ -342,7 +411,7 @@ const drawChairShape = (mesh: MeshBatcher, material: MaterialKey): void => {
         mesh.box(material, [x - 0.02, 0, z - 0.02], [x + 0.02, 0.44, z + 0.02]);
     mesh.roundedBox(material, [-0.23, 0.43, -0.23], [0.23, 0.47, 0.23], 0.012, 1);
     for (const x of [-0.19, 0.19]) mesh.box(material, [x - 0.02, 0.47, -0.23], [x + 0.02, 0.95, -0.19]);
-    mesh.roundedBox(material, [-0.22, 0.78, -0.235], [0.22, 0.94, -0.195], 0.012, 1);
+    if (!bare) mesh.roundedBox(material, [-0.22, 0.78, -0.235], [0.22, 0.94, -0.195], 0.012, 1);
 };
 
 /** A small gabled house a metre wide, its door at +z, a window lit in `window`. */
@@ -373,7 +442,13 @@ export const addMonolith = (
 ): void =>
     context.withFrame(placement, () => {
         const [width, depth] = [height * (4 / 9), height / 9];
-        context.mesh.box(material, [-width / 2, 0, -depth / 2], [width / 2, height, depth / 2], ['bottom']);
+        // It has stood so long the ground under it has given a little.
+        const lean = context.random.chance(0.3) ? context.random.range(-0.03, 0.03) : 0;
+        context.mesh.withFrame(
+            { position: [0, 0], turns: 0, pose: { pitch: lean, roll: lean * 0.6 } },
+            () => context.mesh.box(material, [-width / 2, 0, -depth / 2], [width / 2, height, depth / 2], ['bottom']),
+            0,
+        );
         context.addBoxCollider({ x0: -width / 2, z0: -depth / 2, x1: width / 2, z1: depth / 2 });
     });
 
@@ -458,7 +533,7 @@ export const addChairTower = (
             const lift = pose.roll > 2 ? 0.95 : 0;
             mesh.withFrame(
                 { position: [random.range(-0.08, 0.08), random.range(-0.08, 0.08)], turns: 0, pose },
-                () => drawChairShape(mesh, material),
+                () => drawChairShape(mesh, material, random.chance(0.15)),
                 y + lift,
             );
             y += random.range(0.42, 0.62);
@@ -677,4 +752,229 @@ export const addEasel = (context: ChunkContext, placement: PropPlacement, subjec
             0.82,
         );
         context.addCircleCollider([0, -0.1], 0.45);
+    });
+
+/**
+ * A heap of broken concrete `radius` across: blocks of every size thrown down any way, and here and there
+ * a bent rod of rebar standing out of one.
+ */
+export const addRubble = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    radius = 0.8,
+    material: MaterialKey = 'concrete',
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        for (let chunk = random.integer(4, 8); chunk > 0; chunk--) {
+            const reach = radius * 0.8 * Math.sqrt(random.range(0, 1));
+            const angle = random.range(0, Math.PI * 2);
+            const size = radius * random.range(0.22, 0.55);
+            const dims: Vec3 = [
+                size * random.range(0.7, 1.4),
+                size * random.range(0.4, 0.9),
+                size * random.range(0.6, 1.2),
+            ];
+            const centre: Vec3 = [
+                Math.cos(angle) * reach,
+                dims[1] * 0.5 + (reach < radius * 0.35 ? size * 0.5 : 0),
+                Math.sin(angle) * reach,
+            ];
+            mesh.orientedBox(
+                material,
+                centre,
+                dims,
+                [random.range(-0.6, 0.6), random.range(0, Math.PI), random.range(-0.6, 0.6)],
+                0.02,
+            );
+            if (random.chance(0.25))
+                mesh.tube(
+                    'metalRust',
+                    centre,
+                    [
+                        centre[0] + random.range(-0.3, 0.3),
+                        centre[1] + random.range(0.15, 0.4),
+                        centre[2] + random.range(-0.3, 0.3),
+                    ],
+                    0.01,
+                    4,
+                );
+        }
+        context.addCircleCollider([0, 0], radius * 0.8);
+    });
+
+/**
+ * A cable drum of wood and wound cable, `radius` to the rim: standing on its rim with its axle across, or
+ * lying flat on a flange; a length of cable trailing off the one, now and then.
+ */
+export const addCableDrum = (context: ChunkContext, placement: PropPlacement, radius = 0.5): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const width = radius * random.range(0.8, 1.2);
+        const wound = radius * random.range(0.55, 0.85);
+        const flange = random.pick(['woodPanel', 'teak'] as const);
+        if (random.chance(0.6)) {
+            for (const x of [-width / 2, width / 2 - 0.04])
+                mesh.tube(flange, [x, radius, 0], [x + 0.04, radius, 0], radius, 12, true);
+            mesh.tube('cable', [-width / 2 + 0.04, radius, 0], [width / 2 - 0.04, radius, 0], wound, 12);
+            mesh.tube('metalDark', [-width / 2 - 0.05, radius, 0], [width / 2 + 0.05, radius, 0], 0.035, 5, true);
+            if (random.chance(0.5)) {
+                const [to, out] = [random.range(0, Math.PI * 2), random.range(0.6, 1.6)];
+                mesh.tube(
+                    'cable',
+                    [0, 0.02, radius],
+                    [Math.cos(to) * out, 0.02, radius + Math.sin(to) * out],
+                    0.015,
+                    4,
+                );
+            }
+            context.addBoxCollider({ x0: -width / 2 - 0.05, z0: -radius, x1: width / 2 + 0.05, z1: radius });
+        } else {
+            mesh.cylinder(flange, [0, 0], radius, [0, 0.04], { segments: 12 });
+            mesh.cylinder('cable', [0, 0], wound, [0.04, width], { segments: 12 });
+            mesh.cylinder(flange, [0, 0], radius, [width, width + 0.04], { segments: 12 });
+            context.addCircleCollider([0, 0], radius);
+        }
+    });
+
+/** Crates left one on another, each a little off the one below, a lid lifted on the top one now and then. */
+export const addCrateStack = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const material = random.pick(['woodPanel', 'woodPanel', 'cardboard'] as const);
+        const [width, depth, height] = [random.range(0.5, 0.75), random.range(0.4, 0.55), random.range(0.32, 0.45)];
+        let y = 0;
+        const count = random.integer(1, 3);
+        for (let level = 0; level < count; level++) {
+            mesh.withFrame(
+                {
+                    position: [random.range(-0.06, 0.06), random.range(-0.05, 0.05)],
+                    turns: 0,
+                    pose: { yaw: random.range(-0.3, 0.3) },
+                },
+                () => {
+                    mesh.box(material, [-width / 2, 0, -depth / 2], [width / 2, height, depth / 2], ['bottom']);
+                    mesh.box(
+                        'metalDark',
+                        [-width / 2 - 0.005, height * 0.4, -0.02],
+                        [width / 2 + 0.005, height * 0.55, 0.02],
+                    );
+                    if (level === count - 1 && random.chance(0.35))
+                        mesh.orientedBox(
+                            material,
+                            [0.1, height + 0.05, -depth / 2 + 0.05],
+                            [width, 0.03, depth],
+                            [random.range(0.2, 0.5), 0, 0],
+                        );
+                },
+                y,
+            );
+            y += height;
+        }
+        const reach = Math.hypot(width, depth) / 2 + 0.06;
+        context.addCircleCollider([0, 0], reach);
+    });
+
+/** A bare mattress on the floor, stained, one more on it now and then, turned a little off the first. */
+export const addMattress = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const [length, width] = [random.range(1.8, 2), random.range(0.8, 1)];
+        let y = 0.02;
+        for (let layer = random.chance(0.3) ? 2 : 1; layer > 0; layer--) {
+            const thick = random.range(0.14, 0.2);
+            mesh.withFrame(
+                { position: [random.range(-0.05, 0.05), 0], turns: 0, pose: { yaw: random.range(-0.25, 0.25) } },
+                () => {
+                    mesh.roundedBox('fabric', [-width / 2, 0, -length / 2], [width / 2, thick, length / 2], 0.04, 1);
+                    if (random.chance(0.6))
+                        mesh.box(
+                            'fabricDark',
+                            [random.range(-0.2, 0), thick, random.range(-0.5, 0.3)],
+                            [random.range(0.1, 0.3), thick + 0.002, random.range(0.4, 0.6)],
+                        );
+                },
+                y,
+            );
+            y += 0.17;
+        }
+        context.addBoxCollider({
+            x0: -width / 2 - 0.2,
+            z0: -length / 2 - 0.1,
+            x1: width / 2 + 0.2,
+            z1: length / 2 + 0.1,
+        });
+    });
+
+/** A striped barrier board and its trestle legs, thrown down where they stood. */
+export const addFallenBarrier = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const length = random.range(1.6, 2.2);
+        mesh.box('metalPaint', [-length / 2, 0, -0.1], [length / 2, 0.04, 0.1]);
+        for (let stripe = -length / 2 + 0.1; stripe < length / 2 - 0.2; stripe += 0.4)
+            mesh.box('plasticRed', [stripe, 0.04, -0.1], [stripe + 0.2, 0.042, 0.1]);
+        for (const x of [-length * 0.38, length * 0.38]) {
+            const out = random.range(-0.4, 0.4);
+            mesh.tube('metalDark', [x, 0.02, 0.3], [x + out, 0.02, 0.9], 0.02, 4);
+            mesh.tube('metalDark', [x, 0.02, 0.3], [x - out * 0.5, 0.02, -0.4], 0.02, 4);
+        }
+        context.addBoxCollider({ x0: -length / 2, z0: -0.45, x1: length / 2, z1: 0.95 });
+    });
+
+/** Offcuts of pipe left in a stack, two or three along the floor with another across them, all different lengths. */
+export const addPipeOffcuts = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    material: MaterialKey = 'metalRust',
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const radius = random.range(0.05, 0.11);
+        const below = random.integer(2, 3);
+        let reach = 0.5;
+        for (let pipe = 0; pipe < below; pipe++) {
+            const length = random.range(0.7, 2);
+            const z = (pipe - (below - 1) / 2) * radius * 2.05;
+            const x = random.range(-0.2, 0.2);
+            reach = Math.max(reach, Math.abs(x) + length / 2);
+            mesh.tube(
+                material,
+                [x - length / 2, radius, z],
+                [x + length / 2, radius, z + random.range(-0.02, 0.02)],
+                radius,
+                8,
+                true,
+            );
+        }
+        if (random.chance(0.7)) {
+            const length = random.range(0.6, 1.6);
+            const [a, b] = [random.range(-0.3, 0.3), random.range(-0.15, 0.15)];
+            mesh.tube(material, [a + b, radius * 2.8, -length / 2], [a - b, radius * 2.8, length / 2], radius, 8, true);
+        }
+        context.addBoxCollider({ x0: -reach, z0: -radius * 3, x1: reach, z1: radius * 3 });
+    });
+
+/**
+ * A slab of black stone laid down on its broad face instead of stood on end, broken in two across its
+ * length, the halves a little apart and out of line.
+ */
+export const addFallenMonolith = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    height: number,
+    material: MaterialKey = 'obsidian',
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const [width, thick] = [height * (4 / 9), height / 9];
+        const cut = random.range(0.35, 0.65) * height;
+        const gap = random.range(0.04, 0.2);
+        mesh.box(material, [-width / 2, 0, -height / 2], [width / 2, thick, -height / 2 + cut]);
+        mesh.withFrame(
+            { position: [random.range(-0.05, 0.05), gap], turns: 0, pose: { yaw: random.range(-0.12, 0.12) } },
+            () => mesh.box(material, [-width / 2, 0, -height / 2 + cut], [width / 2, thick, height / 2]),
+            0,
+        );
+        context.addBoxCollider({ x0: -width / 2 - 0.1, z0: -height / 2, x1: width / 2 + 0.1, z1: height / 2 + gap });
     });
