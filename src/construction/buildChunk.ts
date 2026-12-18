@@ -55,9 +55,13 @@ const beamGeometry = ({ rect, top, bottom, shear }: Beam): BufferGeometry => {
     return geometry;
 };
 
-const addBeams = (group: Group, beams: Beam[], library: MaterialLibrary, origin: Vec2): Material[] =>
+/** The beams' meshes, in chunk coordinates; their materials see them in the world, at the chunk's elevation. */
+const addBeams = (group: Group, beams: Beam[], library: MaterialLibrary, origin: Vec2, elevation: number): Material[] =>
     beams.map((beam) => {
-        const material = library.createBeam(beam, origin);
+        const material = library.createBeam(
+            { ...beam, top: beam.top + elevation, bottom: beam.bottom + elevation },
+            origin,
+        );
         const mesh = new Mesh(beamGeometry(beam), material);
         mesh.layers.set(airLayer);
         mesh.matrixAutoUpdate = false;
@@ -159,12 +163,12 @@ export const buildChunk = (
 
     const flickerSeed = hash(info.worldSeed, info.coordinates.x, info.coordinates.z, 'flicker');
     const group = new Group();
-    group.position.set(context.origin[0], 0, context.origin[1]);
+    group.position.set(context.origin[0], info.elevation, context.origin[1]);
     const batches = context.mesh.entries();
     const animatedMaterials = addBatches(group, batches, library, flickerSeed);
     const doors = addDoorLeaves(group, context.hungDoors, library, detail, flickerSeed);
     animatedMaterials.push(...doors.animated);
-    const ownedMaterials = addBeams(group, context.beams, library, context.origin);
+    const ownedMaterials = addBeams(group, context.beams, library, context.origin, info.elevation);
     group.updateMatrixWorld(true);
     const footing = new FootingIndex(batches, worldConfig.chunkSize);
     return {

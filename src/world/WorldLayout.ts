@@ -1,4 +1,12 @@
-import { type ArchetypeId, archetypes, archetypeWeights, isArchetypeId } from '../design/archetypes';
+import {
+    type ArchetypeId,
+    archetypes,
+    archetypeWeights,
+    connectorWeights,
+    isArchetypeId,
+    isConnector,
+} from '../design/archetypes';
+import { elevationConfig, isLand, landHeight, proceduralElevation } from '../design/elevation';
 import { chunkStrangeness } from '../design/strangeness';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
 import {
@@ -13,8 +21,9 @@ import {
 import { zones } from '../design/zones';
 import { clamp, toCentimetres } from '../shared/math';
 import { recordOf, typedEntries } from '../shared/objects';
-import { hash, SeededRandom } from '../shared/random';
-import type { ChunkEdge, ChunkInfo, CornerAmplitudes } from '../types/chunk';
+import { hash, hashUnit, SeededRandom } from '../shared/random';
+import type { ChunkEdge, ChunkInfo, CornerAmplitudes, GroundAnchor, GroundInfo } from '../types/chunk';
+import type { Vec2 } from '../types/geometry';
 import {
     type ChunkCoordinates,
     type ChunkRecord,
@@ -30,8 +39,33 @@ import { chunkKey, chunksOfEdge, edgeKey, neighborOf } from './chunkKeys';
 import type { WorldSave } from './worldSave';
 import { proceduralZone } from './zoneMap';
 
+/** The edge between two neighbouring chunks as a line in world metres, from its lower end. */
+const edgeSegment = (a: ChunkCoordinates, b: ChunkCoordinates): [Vec2, Vec2] => {
+    const size = worldConfig.chunkSize;
+    if (a.x === b.x) {
+        const z = Math.max(a.z, b.z) * size;
+        return [
+            [a.x * size, z],
+            [(a.x + 1) * size, z],
+        ];
+    }
+    const x = Math.max(a.x, b.x) * size;
+    return [
+        [x, a.z * size],
+        [x, (a.z + 1) * size],
+    ];
+};
+
 const cycle = <T>(items: readonly T[], current: T, step: number): T =>
     items[(items.indexOf(current) + step + items.length) % items.length];
+
+/**
+ * How an edge can be walked across: `level` is the world height of the floor in its opening. Between
+ * two built floors it is the higher; the lower room climbs to it, and `raised` says it must. Between open
+ * ground and a floor, the floor's level, the ground settling to it; between two stretches of open
+ * ground, just below the lowest ground along the edge.
+ */
+export type Crossing = { level: number; raised: boolean };
 
 /** Previews: every chunk built from rules that know only this zone, or only this archetype. */
 export type LayoutOverrides = { zone?: ZoneId; archetype?: ArchetypeId };
@@ -77,14 +111,35 @@ export class WorldLayout {
         return chunkKey(coordinates) in this.save.chunks;
     }
 
+    /**
+     * What the edge is: as saved or by the rules, but walled wherever the floors on its two sides cannot
+     * meet, and never open across a change of level indoors.
+     */
     edge(key: string): EdgeShape {
-        return this.save.edges[key] ?? this.proceduralEdge(key);
+        const shape = this.save.edges[key] ?? this.proceduralEdge(key);
+        if (shape.kind === 'wall') return shape;
+
+        const [a, b] = chunksOfEdge(key);
+        const crossing = this.crossing(a, b);
+        if (!crossing) return { kind: 'wall' };
+        if (crossing.raised && shape.kind === 'open' && enclosuresOf(this.zoneOf(a), this.zoneOf(b)) !== 'outdoor')
+            return this.shapeEdge('wide', new SeededRandom(hash(this.seed, key, 'raised')));
+        return shape;
     }
 
     edgesOf(coordinates: ChunkCoordinates): Record<Side, ChunkEdge> {
+        const elevation = this.elevation(coordinates);
         return recordOf(sides, (side) => {
             const key = edgeKey(coordinates, side);
-            return { key, shape: this.edge(key), neighbor: this.chunk(neighborOf(coordinates, side)) };
+            const neighbor = neighborOf(coordinates, side);
+            const crossing = this.crossing(coordinates, neighbor);
+            return {
+                key,
+                shape: this.edge(key),
+                neighbor: this.chunk(neighbor),
+                rise: this.elevation(neighbor) - elevation,
+                level: crossing ? crossing.level - elevation : 0,
+            };
         });
     }
 
@@ -97,15 +152,73 @@ export class WorldLayout {
             record,
             zone: zones[record.zone],
             edges: this.edgesOf(coordinates),
-            terrainCorners: this.terrainCorners(coordinates),
+            elevation: this.elevation(coordinates),
+            ...(isLand(record.zone) ? { ground: this.groundInfo(coordinates) } : {}),
             worldSeed: this.seed,
         };
     }
 
+    /** World height of a chunk's floor plane: as saved (0 for chunks saved before levels), or by the rules. */
+    elevation(coordinates: ChunkCoordinates): number {
+        const saved = this.save.chunks[chunkKey(coordinates)];
+        if (saved) return saved.elevation ?? 0;
+
+        return this.proceduralElevation(coordinates, this.zoneOf(coordinates));
+    }
+
+    /** The zone of a chunk, without choosing its archetype. */
+    zoneOf(coordinates: ChunkCoordinates): ZoneId {
+        const saved = this.save.chunks[chunkKey(coordinates)];
+        if (saved) return saved.zone;
+        if (this.overrides.archetype) return archetypes[this.overrides.archetype].zone;
+        if (this.overrides.zone) return this.overrides.zone;
+
+        return fixedChunks[chunkKey(coordinates)]?.zone ?? proceduralZone(this.seed, coordinates);
+    }
+
+    /**
+     * How the edge between two neighbouring chunks can be walked across, or `undefined` where their
+     * floors cannot meet: different levels, unless the lower room climbs and the rise is not too great.
+     */
+    crossing(a: ChunkCoordinates, b: ChunkCoordinates): Crossing | undefined {
+        const [landA, landB] = [isLand(this.zoneOf(a)), isLand(this.zoneOf(b))];
+        const [from, to] = edgeSegment(a, b);
+        if (landA && landB) {
+            const lowest = Math.min(
+                ...Array.from({ length: 9 }, (_, index) =>
+                    landHeight(this.seed, [
+                        from[0] + ((to[0] - from[0]) * index) / 8,
+                        from[1] + ((to[1] - from[1]) * index) / 8,
+                    ]),
+                ),
+            );
+            return { level: Math.floor((lowest - 0.4) * 100) / 100, raised: false };
+        }
+        const { maximumRise, groundReach } = elevationConfig;
+        if (landA || landB) {
+            const built = landA ? b : a;
+            const floor = this.elevation(built);
+            const ground = landHeight(this.seed, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]);
+            const rise = ground - floor;
+            if (Math.abs(rise) <= groundReach) return { level: floor, raised: false };
+            if (rise > 0 && rise <= maximumRise && this.climbs(built))
+                return { level: floor + Math.round(rise * 2) / 2, raised: true };
+            return undefined;
+        }
+        const [levelA, levelB] = [this.elevation(a), this.elevation(b)];
+        if (Math.abs(levelA - levelB) < 0.05) return { level: Math.max(levelA, levelB), raised: false };
+        if (Math.abs(levelA - levelB) > maximumRise || !this.climbs(levelA < levelB ? a : b)) return undefined;
+        return { level: Math.max(levelA, levelB), raised: true };
+    }
+
+    /** Whether a chunk's room climbs to openings above its floor. */
+    climbs(coordinates: ChunkCoordinates): boolean {
+        return isConnector(this.chunk(coordinates).archetype);
+    }
+
     /** Ground amplitude at each corner: the lowest of the four chunks meeting there, so flat zones stay flat. */
     terrainCorners({ x, z }: ChunkCoordinates): CornerAmplitudes {
-        const amplitudeOf = (coordinates: ChunkCoordinates) =>
-            zones[this.chunk(coordinates).zone].terrain?.amplitude ?? 0;
+        const amplitudeOf = (coordinates: ChunkCoordinates) => zones[this.zoneOf(coordinates)].terrain?.amplitude ?? 0;
         const corner = (cornerX: number, cornerZ: number) =>
             Math.min(
                 amplitudeOf({ x: cornerX - 1, z: cornerZ - 1 }),
@@ -114,6 +227,43 @@ export class WorldLayout {
                 amplitudeOf({ x: cornerX, z: cornerZ }),
             );
         return [corner(x, z), corner(x + 1, z), corner(x, z + 1), corner(x + 1, z + 1)];
+    }
+
+    /**
+     * What shapes the open ground of a chunk: its dunes, and every opening between open ground and a
+     * built floor near enough to bend it, so neighbouring chunks of ground work out the same slopes.
+     */
+    groundInfo(coordinates: ChunkCoordinates): GroundInfo {
+        const anchors: GroundAnchor[] = [];
+        const seen = new Set<string>();
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dz = -1; dz <= 1; dz++) {
+                const chunk = { x: coordinates.x + dx, z: coordinates.z + dz };
+                for (const side of sides) {
+                    const key = edgeKey(chunk, side);
+                    if (seen.has(key)) continue;
+                    seen.add(key);
+                    const [a, b] = chunksOfEdge(key);
+                    if (isLand(this.zoneOf(a)) === isLand(this.zoneOf(b))) continue;
+                    const shape = this.edge(key);
+                    const crossing = shape.kind !== 'wall' && this.crossing(a, b);
+                    if (!crossing) continue;
+
+                    const [from, to] = edgeSegment(a, b);
+                    const length = worldConfig.chunkSize;
+                    const [start, end] =
+                        shape.kind === 'open'
+                            ? [0, length]
+                            : [Math.max(0, shape.start - 1.5), Math.min(length, shape.end + 1.5)];
+                    const at = (along: number): Vec2 => [
+                        from[0] + ((to[0] - from[0]) * along) / length,
+                        from[1] + ((to[1] - from[1]) * along) / length,
+                    ];
+                    anchors.push({ from: at(start), to: at(end), height: crossing.level });
+                }
+            }
+        }
+        return { dunes: this.terrainCorners(coordinates), anchors };
     }
 
     // ── architect edits ───────────────────────────────────────────────────────
@@ -189,29 +339,85 @@ export class WorldLayout {
                 this.isCommitted(candidate) ||
                 chunkKey(candidate) in fixedChunks ||
                 sides.some((side) => edgeKey(candidate, side) in this.save.edges);
-            if (!decided || attempt > 200) return candidate;
+            if ((!decided && this.levelNeighbors(candidate) === sides.length) || attempt > 200) return candidate;
             if (attempt % 8 === 7) distance += 1;
         }
+    }
+
+    /** How many of a chunk's neighbours stand at its own level, or are ground that meets it. */
+    private levelNeighbors(coordinates: ChunkCoordinates): number {
+        const zone = this.zoneOf(coordinates);
+        const elevation = this.proceduralElevation(coordinates, zone);
+        return sides.filter((side) => {
+            const neighbor = neighborOf(coordinates, side);
+            if (isLand(zone) && isLand(this.zoneOf(neighbor))) return true;
+            if (isLand(this.zoneOf(neighbor)) || isLand(zone)) {
+                const [from, to] = edgeSegment(coordinates, neighbor);
+                const ground = landHeight(this.seed, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]);
+                const floor = isLand(zone) ? this.elevation(neighbor) : elevation;
+                return Math.abs(ground - floor) <= elevationConfig.groundReach;
+            }
+            return Math.abs(this.elevation(neighbor) - elevation) < 0.05;
+        }).length;
     }
 
     private proceduralChunk(coordinates: ChunkCoordinates): ChunkRecord {
         const { overrides } = this;
         if (overrides.archetype) {
-            return { zone: archetypes[overrides.archetype].zone, archetype: overrides.archetype, variant: 0 };
+            const zone = archetypes[overrides.archetype].zone;
+            const elevation = this.proceduralElevation(coordinates, zone);
+            return { zone, archetype: overrides.archetype, variant: 0, elevation };
         }
         const fixed = overrides.zone ? undefined : fixedChunks[chunkKey(coordinates)];
-        if (fixed) return fixed;
+        if (fixed) return { ...fixed, elevation: fixed.elevation ?? this.proceduralElevation(coordinates, fixed.zone) };
 
         const zone = overrides.zone ?? proceduralZone(this.seed, coordinates);
-        if (this.isExit(coordinates)) return { zone, archetype: 'exitDoor', variant: 0 };
+        const elevation = this.proceduralElevation(coordinates, zone);
+        if (this.isExit(coordinates)) return { zone, archetype: 'exitDoor', variant: 0, elevation };
 
         const random = new SeededRandom(hash(this.seed, coordinates.x, coordinates.z, 'archetype'));
-        return { zone, archetype: random.weighted(archetypeWeights(zone)), variant: 0 };
+        const climbing =
+            this.liesBelowNeighbor(coordinates, elevation) &&
+            hashUnit(this.seed, coordinates.x, coordinates.z, 'connector') < elevationConfig.connectorChance;
+        const weights = climbing ? connectorWeights(zone) : archetypeWeights(zone);
+        return { zone, archetype: random.weighted(weights), variant: 0, elevation };
+    }
+
+    /** A chunk's level by the rules; previews of one archetype stay on one floor, or on the lie of the land. */
+    private proceduralElevation(coordinates: ChunkCoordinates, zone: ZoneId): number {
+        if (this.overrides.archetype && !isLand(zone)) return 0;
+        if (chunkKey(coordinates) in fixedChunks && fixedChunks[chunkKey(coordinates)].elevation !== undefined)
+            return fixedChunks[chunkKey(coordinates)].elevation ?? 0;
+        return proceduralElevation(this.seed, coordinates, zone);
+    }
+
+    /**
+     * Whether a built chunk at `elevation` stands below a neighbour's floor, or the ground beside it, by
+     * more than it can meet on the level and no more than a room can climb.
+     */
+    private liesBelowNeighbor(coordinates: ChunkCoordinates, elevation: number): boolean {
+        if (isLand(this.zoneOf(coordinates))) return false;
+        const { maximumRise, groundReach } = elevationConfig;
+        return sides.some((side) => {
+            const neighbor = neighborOf(coordinates, side);
+            if (isLand(this.zoneOf(neighbor))) {
+                const [from, to] = edgeSegment(coordinates, neighbor);
+                const rise = landHeight(this.seed, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]) - elevation;
+                return rise > groundReach && rise <= maximumRise;
+            }
+            const rise = this.elevation(neighbor) - elevation;
+            return rise > 0.05 && rise <= maximumRise;
+        });
     }
 
     private proceduralEdge(key: string): EdgeShape {
         const [a, b] = chunksOfEdge(key);
-        const rules = this.edgeOdds(this.chunk(a).zone, this.chunk(b).zone, [a, b]);
+        const crossing = this.crossing(a, b);
+        if (!crossing) return { kind: 'wall' };
+
+        const odds = this.edgeOdds(this.chunk(a).zone, this.chunk(b).zone, [a, b]);
+        // A room built to climb to its neighbour seldom turns its back on it.
+        const rules = crossing.raised ? { ...odds, wall: (odds.wall ?? 0) * 0.3 } : odds;
         const random = new SeededRandom(hash(this.seed, key, 'edge'));
         const kind = random.weighted(rules);
         const neverWalled = [a, b].some((chunk) => (chunk.x === 0 && chunk.z === 0) || this.isExit(chunk));

@@ -7,7 +7,7 @@ import { addStreetLamp } from '../../construction/props/cityProps';
 import { addColumnStump, addLoneDoorframe, addWallFragment } from '../../construction/props/outdoorProps';
 import { addLounger } from '../../construction/props/spaProps';
 import { expandRect, rectAround, subtractRects } from '../../shared/rect';
-import type { Rect, Vec2 } from '../../types/geometry';
+import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { axisFrame, preferredAxis, randomTurns } from './recipes';
 
@@ -167,6 +167,37 @@ const stepwellWall = (context: ChunkContext, rim: Rect, [floor, top]: Vec2): voi
 };
 
 /**
+ * Where the sand round a stepwell's rim lies above the floor plane, as it may on a slope, the masonry rises
+ * to meet it, so the cut never shows; underfoot the rim stays at the plane.
+ */
+const stepwellLip = (context: ChunkContext, rim: Rect, center: Vec2): void => {
+    const corners = outlineOf(rim);
+    const steps = 8;
+    corners.forEach(([x0, z0], index) => {
+        const [x1, z1] = corners[(index + 1) % 4];
+        const [mx, mz] = [(x0 + x1) / 2, (z0 + z1) / 2];
+        const inward = Math.hypot(center[0] - mx, center[1] - mz);
+        const normal: Vec3 = [(center[0] - mx) / inward, 0, (center[1] - mz) / inward];
+        for (let step = 0; step < steps; step++) {
+            const at = (t: number): Vec2 => [x0 + (x1 - x0) * t, z0 + (z1 - z0) * t];
+            const [a, b] = [at(step / steps), at((step + 1) / steps)];
+            const [ha, hb] = [a, b].map((point) => context.groundHeight(point) + 0.04);
+            if (ha <= 0.05 && hb <= 0.05) continue;
+            context.mesh.quad(
+                'sandstone',
+                [
+                    [a[0], 0, a[1]],
+                    [b[0], 0, b[1]],
+                    [b[0], Math.max(0, hb), b[1]],
+                    [a[0], Math.max(0, ha), a[1]],
+                ],
+                normal,
+            );
+        }
+    });
+};
+
+/**
  * A square stepwell sunk in the sand: terraces narrowing as they fall to a dry floor, a short stair
  * from each to the next, turning a quarter round the well each time.
  */
@@ -182,7 +213,16 @@ const stepwell: Archetype = {
         context.flatten(expandRect(rims[0], 2));
         context.floorHoles.push(rims[0]);
         context.placement.reserve(expandRect(rims[0], 0.4));
-        const firstSide = random.integer(0, 3);
+        // The way in leaves from the side where the sand lies nearest the rim's height.
+        const rimGround = (side: number) => {
+            const heading = (side * Math.PI) / 2 + Math.PI / 2;
+            const reach = rims[0].x1 - center[0] + 0.3;
+            return context.groundHeight([center[0] - Math.cos(heading) * reach, center[1] - Math.sin(heading) * reach]);
+        };
+        const firstSide = [0, 1, 2, 3]
+            .map((side) => ({ side, ground: Math.abs(rimGround(side)) + random.range(0, 0.15) }))
+            .sort((a, b) => a.ground - b.ground)[0].side;
+        stepwellLip(context, rims[0], center);
         rims.forEach((rim, level) => {
             const [top, floor] = [-level * drop, -(level + 1) * drop];
             stepwellWall(context, rim, [floor, top]);
@@ -197,11 +237,14 @@ const stepwell: Archetype = {
                 center[0] - Math.cos(heading) * half - Math.sin(heading) * along,
                 center[1] - Math.sin(heading) * half + Math.cos(heading) * along,
             ];
+            // The first flight leaves from the sand at the rim, within a step of where the slope has it.
+            const outside: Vec2 = [start[0] - Math.cos(heading) * 0.3, start[1] - Math.sin(heading) * 0.3];
+            const sand = Math.min(context.groundHeight(outside), 0.4);
             addFlight(context, {
                 start,
                 heading,
                 width: 1.4,
-                from: top,
+                from: level === 0 ? Math.max(top, sand) : top,
                 to: floor,
                 material: 'sandstone',
                 left: false,

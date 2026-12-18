@@ -30,6 +30,7 @@ const ambientAt = (out: Uint8Array, x: number, layer: number, z: number): number
 const bake = (lamp: [number, number, number], colliders: Collider[]): Uint8Array => {
     const source: BakeSource = {
         origin: [0, 0],
+        floor: 0,
         fixtures: [toFieldFixture({ position: lamp, color: 0xffffff, candela: 12, behavior: steadyLight })],
         occupancy: buildOccupancy(colliders, [-16, -16], [48, 48]),
         outdoor: false,

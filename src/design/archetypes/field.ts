@@ -28,6 +28,19 @@ const scatterSlabs = (context: ChunkContext, count: number): void => {
     }
 };
 
+/**
+ * On a slope a ruin's pad may not quite reach the ends of a wall from `from` to `to`: where the ground
+ * falls below the floor plane, the wall's foot goes down into it.
+ */
+const footInGround = (context: ChunkContext, from: Vec2, to: Vec2): { bottom?: number } => {
+    const lowest = Math.min(
+        ...[0, 0.25, 0.5, 0.75, 1].map((t) =>
+            context.groundHeight([from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t]),
+        ),
+    );
+    return lowest < 0.02 ? { bottom: Math.min(0, lowest) - 0.3 } : {};
+};
+
 const emptyLot: Archetype = {
     zone: 'field',
     label: 'Empty lot',
@@ -107,6 +120,7 @@ const panelRuins: Archetype = {
             const low = corner[1] === next[1] ? Math.min(corner[0], next[0]) : Math.min(corner[1], next[1]);
             buildInteriorWall(context, corner, next, {
                 thickness: 0.22,
+                ...footInGround(context, corner, next),
                 height,
                 finish,
                 openings: random.chance(0.6) ? [{ start: low + door, end: low + door + 1.2, height: 2.2 }] : [],

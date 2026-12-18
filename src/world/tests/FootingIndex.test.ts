@@ -79,7 +79,7 @@ describe('every archetype', () => {
                     if (region?.water) continue;
                     const feet = region ? regionHeight(region, point) : ground;
                     total++;
-                    if (footing.surfaceAt([x, z], feet)) known++;
+                    if (footing.surfaceAt([x, z], feet - contents.elevation)) known++;
                 }
             }
         }

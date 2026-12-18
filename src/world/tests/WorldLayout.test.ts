@@ -28,7 +28,7 @@ describe('WorldLayout', () => {
 
     test('starts in a grand pool hall that is never walled in', () => {
         const layout = new WorldLayout(7, emptySave());
-        expect(layout.chunk({ x: 0, z: 0 })).toEqual({ zone: 'spa', archetype: 'grandPool', variant: 0 });
+        expect(layout.chunk({ x: 0, z: 0 })).toEqual({ zone: 'spa', archetype: 'grandPool', variant: 0, elevation: 0 });
         const edges = layout.edgesOf({ x: 0, z: 0 });
         for (const side of sides) expect(edges[side].shape.kind).not.toBe('wall');
     });

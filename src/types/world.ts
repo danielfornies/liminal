@@ -36,8 +36,12 @@ export type EdgeShape = { kind: 'wall' } | { kind: 'open' } | { kind: 'door' | '
 /** Integer chunk coordinates; chunk `(x, z)` covers `[x, x + 1) × [z, z + 1)` chunk sizes. */
 export type ChunkCoordinates = { x: number; z: number };
 
-/** Every decision that defines a chunk. Frozen into the save the first time the chunk is built. */
-export type ChunkRecord = { zone: ZoneId; archetype: ArchetypeId; variant: number };
+/**
+ * Every decision that defines a chunk. Frozen into the save the first time the chunk is built.
+ * `elevation` is the world height of its floor plane, in metres; chunks saved before levels existed
+ * have none, and stand at 0.
+ */
+export type ChunkRecord = { zone: ZoneId; archetype: ArchetypeId; variant: number; elevation?: number };
 
 export const footstepSurfaces = [
     'tile',

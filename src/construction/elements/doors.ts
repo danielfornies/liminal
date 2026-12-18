@@ -55,12 +55,12 @@ const doorLayout = {
  * meet. Each chunk lays its own half, both in the same finish.
  */
 export const addThreshold = (context: ChunkContext, side: Side): void => {
-    const { shape, neighbor } = context.info.edges[side];
+    const { shape, neighbor, level } = context.info.edges[side];
     const span = openSpanOf(shape);
     if (!span || shape.kind === 'open') return;
 
     const { sillHeight, sillLip, stripWidth } = doorLayout;
-    const point = (along: number, height: number, depth: number) => wallFacePoint(side, along, height, depth);
+    const point = (along: number, height: number, depth: number) => wallFacePoint(side, along, level + height, depth);
     const back = -worldConfig.wallHalfThickness;
     if (shape.kind === 'door') {
         const outdoors = context.isOutdoor || zones[neighbor.zone].enclosure === 'outdoor';
@@ -93,9 +93,10 @@ const restingLeaves = (context: ChunkContext): [Vec2, Vec2][] =>
 const freeSwing = (context: ChunkContext, door: Door, leaf: DoorLeaf): number => {
     const radius = door.thickness / 2 + 0.03;
     const span = { bottom: door.bottom + 0.05, top: door.bottom + door.height };
+    const floor = door.bottom - doorLayout.underGap;
     const others = restingLeaves(context);
     const clearOf = (point: Vec2) =>
-        context.isFloorClear(point, radius, span) &&
+        context.isFloorClear(point, radius, span, floor) &&
         others.every(([from, to]) => distanceToSegment(point, from, to) > radius + 0.05);
     const clearAt = (angle: number) => {
         const [from, to] = leafSegment(leaf, door.thickness, angle);
@@ -112,14 +113,14 @@ const freeSwing = (context: ChunkContext, door: Door, leaf: DoorLeaf): number =>
 };
 
 /** The stops round the opening, on the far side of the shut leaf, so no light shows round it. */
-const addStops = (context: ChunkContext, side: Side, [start, end]: Vec2, top: number, behind: number) => {
+const addStops = (context: ChunkContext, side: Side, [start, end]: Vec2, [level, top]: Vec2, behind: number) => {
     const { stopWidth } = doorLayout;
     const back = -worldConfig.wallHalfThickness;
     const box = (alongRange: Vec2, heights: Vec2) =>
         context.mesh.box(
             'doorFrame',
-            wallFacePoint(side, alongRange[0], heights[0], back),
-            wallFacePoint(side, alongRange[1], heights[1], behind),
+            wallFacePoint(side, alongRange[0], level + heights[0], back),
+            wallFacePoint(side, alongRange[1], level + heights[1], behind),
         );
     box([start, start + stopWidth * 2], [0, top]);
     box([end - stopWidth * 2, end], [0, top]);
@@ -133,8 +134,9 @@ type Doorway = {
     style: DoorStyle;
     initial: number;
     hingeAtStart: boolean;
-    /** Where the opening runs along the wall, and how high it is. */
+    /** Where the opening runs along the wall, the height of its floor, and how high it is above that. */
     span: Vec2;
+    level: number;
     height: number;
     /** How high this chunk's half of the wall stands over it. */
     wallHeight: number;
@@ -152,7 +154,7 @@ const doorIn = (doorway: Doorway, motion: DoorMotion, leaves: DoorLeaf[]): Door 
         leaves,
         height: doorway.height - underGap - overGap,
         thickness: doorway.thickness,
-        bottom: underGap,
+        bottom: doorway.level + underGap,
         center: toPlan(wallFacePoint(doorway.side, (start + end) / 2, 0, -worldConfig.wallHalfThickness)),
         normal: toPlan(wallFaceNormal(doorway.side)),
         halfWidth: (end - start) / 2,
@@ -199,14 +201,14 @@ const swingingDoor = (context: ChunkContext, doorway: Doorway): Door | undefined
     for (const each of leaves) each.maxAngle = freeSwing(context, door, each);
     if (leaves.some((each) => each.maxAngle < doorConfig.narrowestSwing)) return undefined;
 
-    addStops(context, side, span, doorway.height, -recess - thickness - 0.004);
+    addStops(context, side, span, [doorway.level, doorway.height], -recess - thickness - 0.004);
     return door;
 };
 
 /** The slot each sliding leaf runs in: a strip of jamb on each face of it at the mouth of its pocket. */
 const addPocketMouth = (context: ChunkContext, doorway: Doorway, mouth: number, inward: 1 | -1) => {
     const { pocketDepth } = doorLayout;
-    const top = doorway.height;
+    const [bottom, top] = [doorway.level, doorway.level + doorway.height];
     const lip: Vec2 = [mouth, mouth + inward * 0.014];
     for (const depth of [
         [-pocketDepth + 0.005, 0.012],
@@ -214,7 +216,7 @@ const addPocketMouth = (context: ChunkContext, doorway: Doorway, mouth: number, 
     ] as Vec2[])
         context.mesh.box(
             'doorFrame',
-            wallFacePoint(doorway.side, Math.min(...lip), 0, depth[0]),
+            wallFacePoint(doorway.side, Math.min(...lip), bottom, depth[0]),
             wallFacePoint(doorway.side, Math.max(...lip), top, depth[1]),
         );
 };
@@ -228,7 +230,7 @@ const slidingDoor = (context: ChunkContext, doorway: Doorway): Door | undefined 
     const { side, span, height } = doorway;
     const [start, end] = span;
     const { pocketDepth, pocketOverlap, latchGap, pull, overGap } = doorLayout;
-    if (doorway.wallHeight < height + 0.05) return undefined;
+    if (doorway.wallHeight < doorway.level + height + 0.05) return undefined;
 
     const along = along2(side);
     const back: Vec2 = [-along[0], -along[1]];
@@ -275,6 +277,7 @@ const sinkingDoor = (context: ChunkContext, doorway: Doorway): Door | undefined 
     const { side, span } = doorway;
     const [start, end] = span;
     const { pocketDepth, sillHeight } = doorLayout;
+    if (Math.abs(doorway.level) > 0.04) return undefined;
     const below = (point: Vec2) =>
         context.floorHoles.some((hole) => rectContains(hole, point)) ||
         context.raisedFloors.some((region) => regionContains(region, point) && regionHeight(region, point) < -0.04);
@@ -322,6 +325,7 @@ const addEdgeDoor = (context: ChunkContext, side: Side, heights: EdgeHeights): v
         initial: plan.initial,
         hingeAtStart: plan.hingeAtStart,
         span: [shape.start, shape.end],
+        level: heights.level,
         height: heights.opening,
         wallHeight: heights.wall,
         thickness: thicknesses[plan.style],
@@ -335,8 +339,11 @@ const addEdgeDoor = (context: ChunkContext, side: Side, heights: EdgeHeights): v
     }
 };
 
-/** How high an edge's opening reaches, and how high this chunk's half of the wall round it stands. */
-export type EdgeHeights = { opening: number; wall: number };
+/**
+ * Where an edge's opening starts (its floor, above this chunk's floor plane), how high it reaches above
+ * that, and how high this chunk's half of the wall round it stands.
+ */
+export type EdgeHeights = { level: number; opening: number; wall: number };
 
 /** Hangs the doors this chunk owns in its edge doorways. */
 export const addEdgeDoors = (context: ChunkContext, heights: Record<Side, EdgeHeights>): void => {

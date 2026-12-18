@@ -2,6 +2,7 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { typedKeys } from '../../shared/objects';
 import type { ZoneId } from '../../types/world';
 import { dressRoom } from '../dressing';
+import { zones } from '../zones';
 import { alleyArchetypes } from './alley';
 import { arcadeArchetypes } from './arcade';
 import type { Archetype } from './archetype';
@@ -10,6 +11,7 @@ import { desertArchetypes } from './desert';
 import { exitArchetypes } from './exit';
 import { fieldArchetypes } from './field';
 import { hotelArchetypes } from './hotel';
+import { levelArchetypes } from './levels';
 import { nightPoolArchetypes } from './nightPools';
 import { officeArchetypes } from './office';
 import { palaceArchetypes } from './palace';
@@ -54,6 +56,7 @@ export const archetypes = dressed({
     ...desertArchetypes,
     ...poolroomArchetypes,
     ...surrealArchetypes,
+    ...levelArchetypes,
     ...exitArchetypes,
 } satisfies Record<string, Archetype>);
 
@@ -68,3 +71,17 @@ export const archetypeWeights = (zone: ZoneId): Partial<Record<ArchetypeId, numb
             .filter((id) => archetypes[id].zone === zone)
             .map((id) => [id, archetypes[id].weight]),
     );
+
+/** Whether an archetype's room climbs to openings above its floor. */
+export const isConnector = (id: ArchetypeId): boolean => archetypes[id].connector !== undefined;
+
+/**
+ * Relative odds of each room that climbs to a higher neighbour in `zone`: the zone's own, or else the
+ * stair hall indoors and the terraces under the sky, built in the zone's materials.
+ */
+export const connectorWeights = (zone: ZoneId): Partial<Record<ArchetypeId, number>> => {
+    const own = typedKeys(archetypes).filter((id) => archetypes[id].zone === zone && isConnector(id));
+    if (own.length) return Object.fromEntries(own.map((id) => [id, archetypes[id].connector ?? 0]));
+
+    return zones[zone].enclosure === 'outdoor' ? { terraces: 1 } : { stairHall: 1 };
+};

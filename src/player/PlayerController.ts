@@ -42,6 +42,8 @@ export class PlayerController {
     private fallSpeed = 0;
     private stridePhase = 0;
     private standingInWater = false;
+    /** World height of the surface of the water underfoot, or of the pools of the floor stood on. */
+    private waterSurface: number = worldConfig.waterLevel;
 
     constructor(
         private readonly camera: PerspectiveCamera,
@@ -53,7 +55,7 @@ export class PlayerController {
 
     /** Whether the eyes are below the surface of the water the player wades in; dry floors below it do not count. */
     get isUnderwater(): boolean {
-        return this.standingInWater && this.camera.position.y < worldConfig.waterLevel;
+        return this.standingInWater && this.camera.position.y < this.waterSurface;
     }
 
     get inWater(): boolean {
@@ -62,7 +64,7 @@ export class PlayerController {
 
     /** How far the feet are below the water's surface, 0 out of the water. */
     get waterDepth(): number {
-        return this.standingInWater ? Math.max(0, worldConfig.waterLevel - this.position.y) : 0;
+        return this.standingInWater ? Math.max(0, this.waterSurface - this.position.y) : 0;
     }
 
     /** Horizontal velocity in metres a second along `x` and `z`. */
@@ -129,6 +131,7 @@ export class PlayerController {
         const wasWet = this.waterDepth > 0;
         const floor = this.physics.floorAt([this.position.x, this.position.z], this.position.y);
         this.standingInWater = floor.water;
+        this.waterSurface = floor.surface;
         let impact = 0;
         if (floor.height < this.position.y) {
             this.fallSpeed += movement.gravity * deltaSeconds;

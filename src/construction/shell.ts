@@ -7,7 +7,7 @@ import { addEdgeDoors } from './elements/doors';
 import type { Quad } from './quads';
 import { planCorners, softenRoom } from './softening';
 import { groundHeight, isFlat, type TerrainShape } from './terrain';
-import { buildEdgeWall, edgeOpeningHeight, edgeWallHeight } from './walls';
+import { buildEdgeWall, edgeOpeningHeight, edgeOpeningLevel, edgeWallHeight } from './walls';
 
 const terrainCellMeters = 0.5;
 const normalStepMeters = 0.25;
@@ -27,13 +27,12 @@ const buildSkirts = (context: ChunkContext, count: number): void => {
     const step = size / count;
     const skirt = (from: Vec2, to: Vec2, normal: Vec3) => {
         const [h0, h1] = [groundHeight(terrain, from), groundHeight(terrain, to)];
-        if (Math.max(h0, h1) < 0.01) return;
-
+        const foot = Math.min(h0, h1) - 0.8;
         mesh.quad(
             floor,
             [
-                [from[0], -0.3, from[1]],
-                [to[0], -0.3, to[1]],
+                [from[0], foot, from[1]],
+                [to[0], foot, to[1]],
                 [to[0], h1, to[1]],
                 [from[0], h0, from[1]],
             ],
@@ -106,6 +105,10 @@ export const buildShell = (context: ChunkContext): void => {
     softenRoom(context, corners);
     addEdgeDoors(
         context,
-        recordOf(sides, (side) => ({ opening: edgeOpeningHeight(context, side), wall: edgeWallHeight(context, side) })),
+        recordOf(sides, (side) => ({
+            level: edgeOpeningLevel(context, side),
+            opening: edgeOpeningHeight(context, side),
+            wall: edgeWallHeight(context, side),
+        })),
     );
 };

@@ -34,6 +34,8 @@ export type FieldFixture = { x: number; y: number; z: number; r: number; g: numb
 export type BakeSource = {
     /** The chunk's world corner. */
     origin: Vec2;
+    /** World height of the chunk's floor plane: its layers start `bottom` metres from it. */
+    floor: number;
     fixtures: FieldFixture[];
     occupancy: Occupancy;
     outdoor: boolean;
@@ -127,7 +129,7 @@ const bakeColumn = (source: BakeSource, column: number, row: number, visible: Fi
     visibleFixtures(source, x, z, visible);
     const shade = shadeAt(source.seed, x, z);
     for (let layer = 0; layer < lightFieldConfig.layers; layer++) {
-        const y = lightFieldConfig.bottom + layer + 0.5;
+        const y = source.floor + lightFieldConfig.bottom + layer + 0.5;
         let [r, g, b] = [0, 0, 0];
         for (const fixture of visible) {
             const distanceSquared = (fixture.x - x) ** 2 + (fixture.y - y) ** 2 + (fixture.z - z) ** 2;

@@ -27,6 +27,7 @@ import { PlanarReflection } from './rendering/PlanarReflection';
 import { PostProcessing } from './rendering/PostProcessing';
 import { nextQualityLevel, type QualityLevel, qualityPresets } from './rendering/quality';
 import { WaterRipples } from './rendering/WaterRipples';
+import { dampFactor } from './shared/math';
 import { randomSeed, seedFromText } from './shared/random';
 import type { Vec2 } from './types/geometry';
 import type { FootstepSurface, ZoneId } from './types/world';
@@ -45,7 +46,7 @@ import { WorldPhysics } from './world/WorldPhysics';
 import { emptySave, loadSave, storeSave, type WorldExport } from './world/worldSave';
 
 /** A fixed camera for screenshots and tests, skipping the title screen. Angles in radians. */
-/** A pinned camera: where the player stands, on the floor at `height`, and where they look. */
+/** A pinned camera: where the player stands, on a floor `height` above the ground there, and where they look. */
 export type DebugView = { position: Vec2; height: number; yaw: number; pitch: number };
 
 /**
@@ -107,6 +108,8 @@ export class App {
     private castersVersion = -1;
     /** Off while the player stands in the exit's light, so stepping back out and in again is needed. */
     private exitArmed = false;
+    /** Whether the haze has found the player's level once; until then it jumps there. */
+    private hazeSettled = false;
 
     private constructor(
         private readonly root: HTMLElement,
@@ -237,16 +240,17 @@ export class App {
         const saved = this.layout.save.player;
         if (debugView) {
             const [x, z] = debugView.position;
-            this.streamer.ensure(chunkAt(x, z, worldConfig.chunkSize));
-            this.player.teleport([x, debugView.height, z], debugView.yaw, debugView.pitch);
+            const ground = this.streamer.ensure(chunkAt(x, z, worldConfig.chunkSize)).ground([x, z]);
+            this.player.teleport([x, ground + debugView.height, z], debugView.yaw, debugView.pitch);
             return false;
         }
         if (saved) {
             this.player.teleport(saved.position, saved.yaw);
             return true;
         }
-        const spawn = this.streamer.ensure({ x: 0, z: 0 }).spawn ?? { position: [8, 8], yaw: 0 };
-        this.player.teleport([spawn.position[0], 0, spawn.position[1]], spawn.yaw);
+        const origin = this.streamer.ensure({ x: 0, z: 0 });
+        const spawn = origin.spawn ?? { position: [8, 8], yaw: 0, height: origin.elevation };
+        this.player.teleport([spawn.position[0], spawn.height, spawn.position[1]], spawn.yaw);
         return false;
     }
 
@@ -338,7 +342,29 @@ export class App {
             .flatMap((chunk) => chunk.fixtures.map((fixture) => ({ fixture, seed: chunk.flickerSeed })));
         this.fixtureLights.update(this.camera.position, fixtures, this.seconds);
         this.checkExit(focus);
+        this.followLevel(deltaSeconds);
         if (this.seconds - this.lastSaveSeconds > saveIntervalSeconds) this.save();
+    }
+
+    /**
+     * Puts the mirror on the floor plane the player stands on, or the nearest beneath their feet among the
+     * chunks around, so the floors of the level they walk on reflect; and lets the haze settle, slowly, to
+     * thin above that level, so deep places are no foggier than high ones.
+     */
+    private followLevel(deltaSeconds: number): void {
+        const feet = this.player.position.y;
+        const planes = this.streamer
+            .around([this.player.position.x, this.player.position.z])
+            .map((chunk) => chunk.elevation);
+        const below = planes.filter((plane) => plane <= feet + 0.3);
+        const candidates = below.length ? below : planes;
+        if (candidates.length)
+            this.reflection.height = candidates.reduce((best, plane) =>
+                Math.abs(plane - feet) < Math.abs(best - feet) ? plane : best,
+            );
+        const haze = this.shared.u_hazeBase;
+        haze.value += (feet - haze.value) * (this.hazeSettled ? dampFactor(0.4, deltaSeconds) : 1);
+        this.hazeSettled = true;
     }
 
     private draw(): void {
@@ -457,7 +483,9 @@ export class App {
             position[0] - chunk.coordinates.x * chunkSize,
             position[1] - chunk.coordinates.z * chunkSize,
         ];
-        return (local && chunk?.footing.surfaceAt(local, feet)) ?? zones[this.zoneAt(position)].footsteps;
+        return (
+            (local && chunk?.footing.surfaceAt(local, feet - chunk.elevation)) ?? zones[this.zoneAt(position)].footsteps
+        );
     }
 
     private zoneAt(position: Vec2): ZoneId {

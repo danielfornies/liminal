@@ -1,24 +1,33 @@
+import { landHeight } from '../design/elevation';
 import { worldConfig } from '../design/worldConfig';
-import { smoothstep } from '../shared/math';
-import { valueNoise } from '../shared/random';
-import type { CornerAmplitudes } from '../types/chunk';
+import { closestOnSegment } from '../shared/geometry';
+import { clamp, smoothstep } from '../shared/math';
+import { hash, valueNoise } from '../shared/random';
+import type { GroundInfo } from '../types/chunk';
 import type { Rect, Vec2 } from '../types/geometry';
-import type { Side } from '../types/world';
 
-/** What shapes one chunk's ground. Heights follow world-space noise, so neighbouring chunks meet. */
+/**
+ * What shapes one chunk's open ground. The ground is one surface over the world (the land's relief,
+ * settling to the floors of built places at their openings, with dunes on top), so neighbouring chunks
+ * of it meet wherever they touch; each chunk only flattens pads of its own, well inside its border.
+ */
 export type TerrainShape = {
-    corners: CornerAmplitudes;
-    /** Sides with a wall: the ground settles to the floor plane along them. */
-    closedSides: readonly Side[];
+    /** Open ground, if the chunk's floor is the land; a level floor otherwise. */
+    ground?: GroundInfo;
     seed: number;
     /** The chunk's corner in world metres. */
     origin: Vec2;
+    /** World height of the chunk's floor plane: local heights are measured from it. */
+    elevation: number;
     /** Chunk-local areas kept level with the floor plane, such as around pools and ruins. */
     flatAreas: readonly Rect[];
 };
 
-const settleMeters = 3.5;
-const flattenMeters = 2.5;
+/** How far from the chunk's border a pad's level fades out, so the ground still meets its neighbours. */
+const borderMeters = 4;
+const flattenMeters = 3.5;
+/** Ground right by an opening stays level with its floor this far before sloping away. */
+const apronMeters = 1.4;
 
 /** Rolling dunes in `[0, 1]`: broad swells with sharper wind-cut crests. */
 export const duneNoise = (x: number, z: number, seed: number): number => {
@@ -28,47 +37,61 @@ export const duneNoise = (x: number, z: number, seed: number): number => {
     return Math.min(1, 0.55 * swell + 0.4 * crest ** 3 + 0.05 * ripple);
 };
 
-const distanceToSide = (side: Side, [x, z]: Vec2): number => {
-    const size = worldConfig.chunkSize;
-    switch (side) {
-        case 'n':
-            return z;
-        case 's':
-            return size - z;
-        case 'w':
-            return x;
-        case 'e':
-            return size - x;
-    }
-};
-
 const distanceOutside = (rect: Rect, [x, z]: Vec2): number =>
     Math.hypot(Math.max(rect.x0 - x, 0, x - rect.x1), Math.max(rect.z0 - z, 0, z - rect.z1));
 
-export const isFlat = (shape: TerrainShape): boolean => shape.corners.every((corner) => corner <= 0);
+export const isFlat = (shape: TerrainShape): boolean => !shape.ground;
 
-/** Ground height at a chunk-local point. Never below 0, so anything built on the floor plane only sinks in. */
+/**
+ * The world height of the open ground at a world point: the land, bent towards the floors it meets
+ * (the further the floor is from the land, the longer the slope to it), with dunes rising on top where
+ * nothing holds them down. Every chunk works it out alike, from the anchors around it.
+ */
+export const worldGround = (seed: number, origin: Vec2, ground: GroundInfo, point: Vec2): number => {
+    const natural = landHeight(seed, point);
+    let weights = 0;
+    let pull = 0;
+    for (const anchor of ground.anchors) {
+        const nearest = closestOnSegment(point, anchor.from, anchor.to);
+        const distance = Math.hypot(point[0] - nearest[0], point[1] - nearest[1]);
+        if (distance >= 15) continue;
+        const gap = Math.abs(anchor.height - landHeight(seed, nearest));
+        const reach = clamp(5 + gap * 1.6, 5, 15);
+        if (distance >= reach) continue;
+
+        const weight = 1 - smoothstep(apronMeters, reach, distance);
+        weights += weight;
+        pull += weight * (anchor.height - natural);
+    }
+    const settled = natural + (weights > 1 ? pull / weights : pull);
+    const size = worldConfig.chunkSize;
+    const u = smoothstep(0, 1, (point[0] - origin[0]) / size);
+    const v = smoothstep(0, 1, (point[1] - origin[1]) / size);
+    const [a, b, c, d] = ground.dunes;
+    const amplitude = (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+    if (amplitude <= 0) return settled;
+
+    const free = 1 - Math.min(1, weights);
+    return settled + amplitude * free * duneNoise(point[0], point[1], hash(seed, 'terrain'));
+};
+
+/**
+ * Ground height at a chunk-local point, from the chunk's floor plane: above or below it as the land
+ * rolls, and level with it over the chunk's pads. 0 everywhere on a built floor.
+ */
 export const groundHeight = (shape: TerrainShape, point: Vec2): number => {
-    if (isFlat(shape)) return 0;
+    const { ground, origin } = shape;
+    if (!ground) return 0;
+
+    const [x, z] = point;
+    const height = worldGround(shape.seed, origin, ground, [x + origin[0], z + origin[1]]) - shape.elevation;
+    if (!shape.flatAreas.length) return height;
 
     const size = worldConfig.chunkSize;
-    const [x, z] = point;
-    const u = smoothstep(0, 1, x / size);
-    const v = smoothstep(0, 1, z / size);
-    const [a, b, c, d] = shape.corners;
-    const amplitude = (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
-    if (amplitude <= 0) return 0;
-
-    const settled = shape.closedSides.reduce(
-        (factor, side) => factor * smoothstep(0, settleMeters, distanceToSide(side, point)),
-        1,
-    );
-    const border = Math.min(x, z, size - x, size - z);
     const flattened = shape.flatAreas.reduce(
         (factor, rect) => factor * smoothstep(0, flattenMeters, distanceOutside(rect, point)),
         1,
     );
-    const flatness = 1 - (1 - flattened) * smoothstep(0, 2, border);
-    const [ox, oz] = shape.origin;
-    return amplitude * duneNoise(x + ox, z + oz, shape.seed) * settled * flatness;
+    const border = Math.min(x, z, size - x, size - z);
+    return height * (1 - (1 - flattened) * smoothstep(0, borderMeters, border));
 };

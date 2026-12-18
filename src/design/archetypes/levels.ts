@@ -1,0 +1,321 @@
+import type { ChunkContext } from '../../construction/ChunkContext';
+import {
+    addBalcony,
+    addRingTiers,
+    addStairTower,
+    addTerraces,
+    type LevelStyle,
+    type RaisedOpening,
+    raisedOpenings,
+    reachRaisedOpenings,
+    type TerraceStyle,
+    towerFootprint,
+    towerHeights,
+    wallFrame,
+} from '../../construction/elements/levels';
+import { addBareBulb, addPendant } from '../../construction/elements/lighting';
+import { addPool } from '../../construction/elements/pool';
+import { addSkylight } from '../../construction/elements/structure';
+import { addStreetLamp } from '../../construction/props/cityProps';
+import { edgeOpeningLevel, edgeOpeningTop } from '../../construction/walls';
+import { expandRect, rectAround } from '../../shared/rect';
+import type { Rect, Vec2 } from '../../types/geometry';
+import { type Side, sides, type ZoneId } from '../../types/world';
+import type { Archetype } from './archetype';
+import { fixtureState, gridCenters } from './recipes';
+
+/**
+ * Rooms that climb. Where a wing of the world stands a storey or several above its neighbour, the layout
+ * puts one of these on the low side, and the edge between them opens high in its wall: a stair hall with
+ * balconies under such openings, a spa hall ringed by tiers of galleries, terraces under the open sky.
+ */
+
+const storey = 4.5;
+
+/** Balconies and stairs in a zone's own finish; zones without one take their floor, walls and ceiling. */
+const levelStyles: Partial<Record<ZoneId, Partial<LevelStyle>>> = {
+    spa: {
+        floor: 'spaFloor',
+        fascia: 'marbleWhite',
+        underside: 'plaster',
+        guard: { style: 'railing', material: 'brass' },
+        stair: { width: 1.4, material: 'marbleWhite' },
+    },
+    service: {
+        floor: 'concrete',
+        fascia: 'concrete',
+        guard: { style: 'railing', material: 'paintYellow' },
+        stair: { width: 1.2, material: 'concrete' },
+        depth: 1.8,
+    },
+    nightPools: { guard: { style: 'glass', material: 'metalDark' }, stair: { width: 1.4, material: 'nightDeck' } },
+    office: {
+        fascia: 'plaster',
+        guard: { style: 'glass', material: 'metalPaint' },
+        stair: { width: 1.3, material: 'concrete' },
+    },
+    hotel: {
+        fascia: 'woodPanel',
+        guard: { style: 'glass', material: 'brass' },
+        stair: { width: 1.3, material: 'woodPanel' },
+    },
+    palace: {
+        fascia: 'marbleWhite',
+        guard: { style: 'railing', material: 'brass' },
+        stair: { width: 1.6, material: 'marbleWhite' },
+        depth: 2.8,
+    },
+    brutalist: {
+        guard: { style: 'parapet', material: 'boardConcrete', height: 0.95 },
+        stair: { width: 1.5, material: 'boardConcrete' },
+        depth: 2.8,
+        thickness: 0.6,
+    },
+    parking: { guard: { style: 'parapet', material: 'garageConcrete' }, stair: { width: 1.2, material: 'concrete' } },
+    poolrooms: { guard: { style: 'parapet', material: 'dreamWall' }, stair: { width: 1.4, material: 'dreamFloor' } },
+};
+
+const levelStyleFor = (context: ChunkContext): LevelStyle => {
+    const { materials } = context.info.zone;
+    return {
+        floor: materials.floor,
+        fascia: materials.wallUpper,
+        underside: materials.ceiling,
+        guard: { style: 'railing', material: 'metalDark' },
+        stair: { width: 1.3, material: materials.floor },
+        depth: 2.2,
+        thickness: 0.45,
+        ...levelStyles[context.info.record.zone],
+    };
+};
+
+/**
+ * Lifts the room's ceiling a full storey over its highest floor (`highest`), and clear of the raised
+ * openings in its walls. Those openings answer only to the neighbour's ceiling, so this reads none of its own.
+ */
+const raiseOver = (context: ChunkContext, highest: number, headroom: number): void => {
+    const tops = sides.map((side) => (edgeOpeningLevel(context, side) > 0.05 ? edgeOpeningTop(context, side) : 0));
+    context.raiseCeiling(Math.max(highest + headroom, ...tops.map((top) => top + 0.5)));
+};
+
+/** Pendants hung in the open middle of a tall hall, their globes staggered down through its floors. */
+const hangPendants = (context: ChunkContext, heights: Vec2, count: number): void => {
+    const { random, size } = context;
+    const spots = gridCenters(size, size / 3).flatMap((x) => gridCenters(size, size / 3).map((z): Vec2 => [x, z]));
+    let hung = 0;
+    for (const spot of random.shuffle(spots)) {
+        if (hung >= count) break;
+        if (!context.isClear(rectAround(spot, 0.5))) continue;
+
+        const state = fixtureState(random, { flickering: 0.06, dead: 0.08 }, context.blackoutAt(spot));
+        if (state === 'dead') continue;
+        addPendant(context, spot, random.range(heights[0], heights[1]));
+        hung++;
+    }
+};
+
+/** A bare bulb over each balcony, near the wall, so every floor of the hall has its own light. */
+const lightBalconies = (context: ChunkContext, openings: readonly RaisedOpening[], style: LevelStyle): void => {
+    for (const { side, level, span } of openings.slice(0, 4)) {
+        const [x, z] = wallFrame(side).point((span[0] + span[1]) / 2, style.depth * 0.5);
+        const state = fixtureState(context.random, { flickering: 0.15, dead: 0.1 }, context.blackoutAt([x, z]));
+        addBareBulb(context, [x, level + 2.6, z], { state, cableTop: level + 3.2 });
+    }
+};
+
+/**
+ * A balcony and its stair, climbing a storey against the first solid wall that takes them, for a stair
+ * hall that has no raised opening to reach: a landing that leads nowhere.
+ */
+const blindBalcony = (context: ChunkContext, style: LevelStyle, height: number): boolean => {
+    const { size, random } = context;
+    const heights = towerHeights(0, height);
+    const width = style.stair.width;
+    for (const side of random.shuffle(sides.filter((side) => context.info.edges[side].shape.kind === 'wall'))) {
+        const hand: 1 | -1 = random.chance(0.5) ? 1 : -1;
+        const along = size / 2 - (hand * (width + 0.3)) / 2;
+        const footprint = towerFootprint({ side, along, hand, depth: style.depth, heights }, width);
+        if (!context.placement.isFree(footprint, { borderMargin: 0.1 })) continue;
+
+        const tower = addStairTower(context, {
+            side,
+            along,
+            hand,
+            depth: style.depth,
+            heights,
+            landings: heights.map(() => true),
+            style,
+        });
+        addBalcony(context, side, [2, size - 2], height, style, { gaps: [tower.arriving] });
+        return true;
+    }
+    return false;
+};
+
+const stairHall: Archetype = {
+    zone: 'service',
+    label: 'Stair hall',
+    weight: 0,
+    connector: 1,
+    build: (context) => {
+        const style = levelStyleFor(context);
+        const openings = raisedOpenings(context);
+        const highest = openings[0]?.level ?? storey;
+        raiseOver(context, highest, Math.max(context.info.zone.ceilingHeight, 3.6));
+        const reached = reachRaisedOpenings(context, style);
+        if (!reached.length) blindBalcony(context, style, highest);
+        const hasSun = context.info.zone.atmosphere.sun.intensity > 0;
+        const middle = expandRect({ x0: 0, z0: 0, x1: context.size, z1: context.size }, -5.5);
+        if (hasSun && context.isClear(middle)) addSkylight(context, middle, { mullionSpacing: 1.2 });
+        hangPendants(context, [2.6, Math.max(2.8, context.ceilingHeight - 2.4)], hasSun ? 2 : 4);
+        lightBalconies(context, reached, style);
+    },
+};
+
+/** Runs of neighbouring walls round a hall, every one of `sides` order, longest first. */
+const wallRuns = (allowed: readonly Side[]): Side[][] => {
+    const order: Side[] = ['n', 'e', 's', 'w'];
+    if (allowed.length === 4) return [order];
+    const runs: Side[][] = [];
+    for (let start = 0; start < 4; start++) {
+        for (let length = Math.min(3, allowed.length); length >= 1; length--) {
+            const run = Array.from({ length }, (_, index) => order[(start + index) % 4]);
+            if (run.every((side) => allowed.includes(side))) runs.push(run);
+        }
+    }
+    return runs.sort((a, b) => b.length - a.length);
+};
+
+/** Whether galleries at `tiers` can run along the wall at `side` without cutting across its opening. */
+const takesGalleries = (context: ChunkContext, side: Side, tiers: readonly number[], thickness: number): boolean => {
+    const { shape } = context.info.edges[side];
+    if (shape.kind === 'wall') return true;
+    if (shape.kind === 'open') return false;
+    const [bottom, top] = [edgeOpeningLevel(context, side), edgeOpeningTop(context, side)];
+    return tiers.every((tier) => tier <= bottom + 0.05 || tier - thickness >= top + 0.1);
+};
+
+/** Whether a raised opening meets one of the tiers on a wall the galleries run along. */
+const onTier = (opening: RaisedOpening, ring: readonly Side[], tiers: readonly number[]): boolean =>
+    ring.includes(opening.side) && tiers.some((tier) => Math.abs(tier - opening.level) < 0.05);
+
+/** A pool in the well, clear of the stair towers, with daylight over it. */
+const poolInWell = (context: ChunkContext, well: Rect): void => {
+    const { random } = context;
+    const whole = expandRect(well, -1.4);
+    const [mx, mz] = [(whole.x0 + whole.x1) / 2, (whole.z0 + whole.z1) / 2];
+    const candidates: Rect[] = [
+        whole,
+        { ...whole, x1: mx - 0.6 },
+        { ...whole, x0: mx + 0.6 },
+        { ...whole, z1: mz - 0.6 },
+        { ...whole, z0: mz + 0.6 },
+    ];
+    const fits = (rect: Rect) =>
+        rect.x1 - rect.x0 >= 2.6 &&
+        rect.z1 - rect.z0 >= 2.6 &&
+        context.placement.isFree(expandRect(rect, 0.6)) &&
+        context.isClear(expandRect(rect, 0.6));
+    const pool = candidates.find(fits);
+    if (!pool) return;
+
+    addPool(context, pool, {
+        depth: random.range(1.2, 1.8),
+        stepsFrom: random.pick(sides),
+        underwaterLights: random.chance(0.6),
+    });
+    addSkylight(context, expandRect(pool, 0.2), { mullionSpacing: 1.2, shaftHeight: 2 });
+    context.placement.reserve(expandRect(pool, 0.6));
+};
+
+/**
+ * The spa's tall halls: galleries round a pool, tier over tier, each a full storey above the last, one
+ * stair climbing through them all, and wherever a neighbouring hall stands higher, its doorway opens
+ * onto one of them.
+ */
+const balconyBaths: Archetype = {
+    zone: 'spa',
+    label: 'Balcony baths',
+    weight: 1.5,
+    connector: 3,
+    build: (context) => {
+        const { random } = context;
+        const style = levelStyleFor(context);
+        const openings = raisedOpenings(context);
+        const highest = openings[0]?.level ?? 0;
+        const count = Math.max(random.integer(2, 4), Math.round(highest / storey));
+        const tiers = Array.from({ length: count }, (_, index) => storey * (index + 1));
+        raiseOver(context, tiers[tiers.length - 1], storey);
+        // Walls with a raised opening off the tiers keep clear of the galleries, for its own balcony.
+        const offTier = new Set(
+            openings
+                .filter((opening) => !tiers.some((tier) => Math.abs(tier - opening.level) < 0.05))
+                .map((o) => o.side),
+        );
+        const allowed = sides.filter(
+            (side) => !offTier.has(side) && takesGalleries(context, side, tiers, style.thickness),
+        );
+        const runs = wallRuns(allowed);
+        let ring: Side[] = [];
+        let well: Rect | undefined;
+        for (const run of runs.slice(0, 4)) {
+            for (const towerSide of random.shuffle([...run])) {
+                well = addRingTiers(context, { sides: run, tiers, towerSide, style });
+                if (well) break;
+            }
+            if (well) {
+                ring = run;
+                break;
+            }
+        }
+        if (!well) {
+            stairHall.build(context);
+            return;
+        }
+        const reached = reachRaisedOpenings(context, style, {
+            skip: (opening) => onTier(opening, ring, tiers),
+            crowded: ring,
+        });
+        poolInWell(context, well);
+        hangPendants(context, [storey + 1.5, context.ceilingHeight - 2.4], 3);
+        lightBalconies(context, reached, style);
+    },
+};
+
+/** Terraces in the street's own stone, or a zone's walls where it has no terraces of its own. */
+const terraceStyleFor = (context: ChunkContext): TerraceStyle => {
+    const { materials } = context.info.zone;
+    return {
+        top: context.info.record.zone === 'street' ? 'concrete' : materials.floor,
+        wall: materials.wallLower,
+        guard: { style: 'railing', material: 'metalDark' },
+        depth: 2.6,
+        stairWidth: 2.2,
+    };
+};
+
+/**
+ * Outdoors, a block standing on higher ground: terraces against its retaining walls, reached by steps,
+ * with lamps along the street below.
+ */
+const terraces: Archetype = {
+    zone: 'street',
+    label: 'Terraces',
+    weight: 0,
+    connector: 1,
+    build: (context) => {
+        const { random, size } = context;
+        addTerraces(context, terraceStyleFor(context));
+        for (const along of [size * 0.3, size * 0.7]) {
+            const point = wallFrame(random.pick(sides)).point(along, size / 2 - 3);
+            if (context.placement.claim(rectAround(point, 0.4)))
+                addStreetLamp(
+                    context,
+                    { position: point, turns: random.integer(0, 3) as 0 | 1 | 2 | 3 },
+                    { state: fixtureState(random, { flickering: 0.2, dead: 0.15 }) },
+                );
+        }
+    },
+};
+
+export const levelArchetypes = { stairHall, balconyBaths, terraces } satisfies Record<string, Archetype>;

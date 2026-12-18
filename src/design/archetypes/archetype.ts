@@ -12,5 +12,11 @@ export type Archetype = {
     label: string;
     /** Relative odds among its zone's archetypes for a new chunk. */
     weight: number;
+    /**
+     * Set for rooms that climb to openings above their floor, as `context.info.edges[side].level` gives
+     * them: its odds among its zone's climbing rooms, for a chunk standing below a neighbouring level.
+     * Such a room must reach every raised opening on foot, whatever the layout hands it.
+     */
+    connector?: number;
     build: (context: ChunkContext) => void;
 };

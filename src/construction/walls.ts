@@ -10,10 +10,11 @@ import { addThreshold } from './elements/doors';
 import type { BoxFace } from './MeshBatcher';
 
 /**
- * A gap in a wall, `start` to `end` metres along it, open from the floor up to `height`. With an `arch`,
- * `height` is where the arch springs from the jambs and its head curves up to `crown`.
+ * A gap in a wall, `start` to `end` metres along it, open from `bottom` (the floor, by default) up to
+ * `height`. Below a raised opening the wall stands as a sill. With an `arch`, `height` is where the arch
+ * springs from the jambs and its head curves up to `crown`. Heights are from the floor plane.
  */
-export type WallOpening = { start: number; end: number; height: number; arch?: { crown: number } };
+export type WallOpening = { start: number; end: number; height: number; bottom?: number; arch?: { crown: number } };
 
 export type WallFinish = { lower: MaterialKey; upper: MaterialKey; wainscotHeight: number };
 
@@ -25,23 +26,51 @@ export type WallRun = {
     across: Vec2;
     openings: WallOpening[];
     height: number;
+    /** Where the wall's foot is, below the floor plane where open ground falls away; 0 by default. */
+    bottom?: number;
     finish: WallFinish;
     /** Faces nobody can see, such as the back of an edge wall. */
     hiddenFaces?: BoxFace[];
 };
 
-/** A solid piece of a wall run; headers are the pieces above openings, arched ones above their crown. */
-export type WallSegment = { start: number; end: number; bottom: number; isHeader: boolean; arch?: ArchHead };
+/**
+ * A solid piece of a wall run, from `bottom` up to `top` (the wall's height when left out). Headers are
+ * the pieces above openings, arched ones above their crown; sills, the pieces below raised ones.
+ */
+export type WallSegment = {
+    start: number;
+    end: number;
+    bottom: number;
+    top?: number;
+    isHeader: boolean;
+    isSill?: boolean;
+    arch?: ArchHead;
+};
 
 /** The arched head of an opening, spanning the whole opening from `start` to `end`. */
 export type ArchHead = { start: number; end: number; springing: number; crown: number };
 
-/** Splits a wall into full-height pieces between openings and header pieces above them. */
-export const wallSegments = ([from, to]: Vec2, openings: readonly WallOpening[], height: number): WallSegment[] => {
+/** Splits a wall into full-height pieces between openings, header pieces above them and sills below. */
+export const wallSegments = (
+    [from, to]: Vec2,
+    openings: readonly WallOpening[],
+    height: number,
+    foot = 0,
+): WallSegment[] => {
     const segments: WallSegment[] = [];
     let cursor = from;
     for (const opening of [...openings].sort((a, b) => a.start - b.start)) {
-        if (opening.start > cursor) segments.push({ start: cursor, end: opening.start, bottom: 0, isHeader: false });
+        if (opening.start > cursor) segments.push({ start: cursor, end: opening.start, bottom: foot, isHeader: false });
+        const sill = opening.bottom ?? 0;
+        if (sill > foot + 0.005)
+            segments.push({
+                start: Math.max(cursor, opening.start),
+                end: opening.end,
+                bottom: foot,
+                top: sill,
+                isHeader: false,
+                isSill: true,
+            });
         if (opening.height < height - 0.01) {
             const crown = Math.min(opening.arch?.crown ?? opening.height, height);
             segments.push({
@@ -56,7 +85,7 @@ export const wallSegments = ([from, to]: Vec2, openings: readonly WallOpening[],
         }
         cursor = Math.max(cursor, opening.end);
     }
-    if (cursor < to) segments.push({ start: cursor, end: to, bottom: 0, isHeader: false });
+    if (cursor < to) segments.push({ start: cursor, end: to, bottom: foot, isHeader: false });
     return segments.filter((segment) => segment.end - segment.start > 0.005);
 };
 
@@ -126,13 +155,21 @@ export const buildWallRun = (context: ChunkContext, run: WallRun): void => {
         else context.mesh.box(material, [t0, bottom, segment.start], [t1, top, segment.end], hidden);
     };
     const { lower, upper, wainscotHeight } = run.finish;
-    for (const segment of wallSegments(run.along, run.openings, run.height)) {
-        const hidden: BoxFace[] = ['top', ...(run.hiddenFaces ?? []), ...(segment.isHeader ? [] : ['bottom' as const])];
+    for (const segment of wallSegments(run.along, run.openings, run.height, run.bottom)) {
+        const top = segment.top ?? run.height;
+        const hidden: BoxFace[] = [
+            ...(segment.isSill ? [] : ['top' as const]),
+            ...(run.hiddenFaces ?? []),
+            ...(segment.isHeader ? [] : ['bottom' as const]),
+        ];
         if (segment.bottom < wainscotHeight) {
-            box(lower, segment, segment.bottom, Math.min(wainscotHeight, run.height), [...hidden, 'top']);
-            box(upper, segment, wainscotHeight, run.height, [...hidden, 'bottom']);
+            box(lower, segment, segment.bottom, Math.min(wainscotHeight, top), [
+                ...hidden,
+                ...(top > wainscotHeight ? ['top' as const] : []),
+            ]);
+            box(upper, segment, wainscotHeight, top, [...hidden, 'bottom']);
         } else {
-            box(upper, segment, segment.bottom, run.height, hidden);
+            box(upper, segment, segment.bottom, top, hidden);
         }
         if (segment.arch)
             buildArch(
@@ -148,6 +185,7 @@ export const buildWallRun = (context: ChunkContext, run: WallRun): void => {
             run.axis === 'x'
                 ? { x0: segment.start, z0: t0, x1: segment.end, z1: t1 }
                 : { x0: t0, z0: segment.start, x1: t1, z1: segment.end },
+            segment.isSill ? { top: top - 0.02 } : {},
         );
     }
 };
@@ -163,7 +201,13 @@ export const buildInteriorWall = (
     context: ChunkContext,
     from: Vec2,
     to: Vec2,
-    options: { openings?: WallOpening[]; thickness?: number; height?: number; finish?: WallFinish } = {},
+    options: {
+        openings?: WallOpening[];
+        thickness?: number;
+        height?: number;
+        finish?: WallFinish;
+        bottom?: number;
+    } = {},
 ): void => {
     const half = (options.thickness ?? 0.14) / 2;
     const axis: Axis = Math.abs(to[0] - from[0]) >= Math.abs(to[1] - from[1]) ? 'x' : 'z';
@@ -175,6 +219,7 @@ export const buildInteriorWall = (
         openings: options.openings ?? [],
         height: options.height ?? context.ceilingHeight,
         finish: options.finish ?? zoneFinish(context),
+        ...(options.bottom !== undefined ? { bottom: options.bottom } : {}),
     });
 };
 
@@ -193,13 +238,33 @@ const edgeRunGeometry: Record<Side, Pick<WallRun, 'axis' | 'across' | 'hiddenFac
     },
 };
 
-/** How high the opening at `side` reaches: never above the lower of the two ceilings it joins. */
+/** The floor of the opening at `side`, above this chunk's floor plane: 0 unless it climbs to a higher one. */
+export const edgeOpeningLevel = (context: ChunkContext, side: Side): number =>
+    context.info.edges[side].shape.kind === 'wall' ? 0 : context.info.edges[side].level;
+
+/**
+ * Whether the opening at `side` joins two floors at one level, as both chunks see it: no sill, no
+ * landing, nothing for either room to climb.
+ */
+const isLevelEdge = (context: ChunkContext, side: Side): boolean => {
+    const { level, rise } = context.info.edges[side];
+    return Math.abs(level) < 0.05 && Math.abs(level - rise) < 0.05;
+};
+
+/**
+ * How high the opening at `side` reaches above its floor: never above the lower of the two ceilings it
+ * joins. A room that climbs to a raised opening lifts its own ceiling to clear it, so only the other
+ * room's ceiling counts there.
+ */
 export const edgeOpeningHeight = (context: ChunkContext, side: Side): number => {
-    const { shape, neighbor } = context.info.edges[side];
+    const { shape, neighbor, level, rise } = context.info.edges[side];
     const neighborZone = zones[neighbor.zone];
+    const neighborLevel = level - rise;
     const neighborCeiling =
-        neighborZone.enclosure === 'outdoor' ? Number.POSITIVE_INFINITY : neighborZone.ceilingHeight;
-    const ownCeiling = context.isOutdoor ? Number.POSITIVE_INFINITY : context.ceilingHeight;
+        neighborZone.enclosure === 'outdoor' || neighborLevel > 0.05
+            ? Number.POSITIVE_INFINITY
+            : neighborZone.ceilingHeight - neighborLevel;
+    const ownCeiling = context.isOutdoor || level > 0.05 ? Number.POSITIVE_INFINITY : context.ceilingHeight - level;
     const lowerCeiling = Math.min(ownCeiling, neighborCeiling, openingConfig.outdoorOpenHeight);
     switch (shape.kind) {
         case 'wall':
@@ -212,15 +277,39 @@ export const edgeOpeningHeight = (context: ChunkContext, side: Side): number => 
 };
 
 /**
- * How tall this chunk's half of the wall on `side` stands. Outdoors it rises as a façade at least a little
- * above the neighbour's ceiling, so no roof or hidden wall back ever shows over it.
+ * How tall this chunk's half of the wall on `side` stands, from its floor plane. Outdoors it rises as a
+ * façade at least a little above the neighbour's ceiling, or above the top of a neighbouring façade that
+ * stands higher, so no roof or hidden wall back ever shows over it. It always clears its opening.
  */
 export const edgeWallHeight = (context: ChunkContext, side: Side): number => {
-    if (!context.isOutdoor) return context.ceilingHeight;
+    const { neighbor, rise, level, shape } = context.info.edges[side];
+    const openingTop =
+        shape.kind === 'wall' || shape.kind === 'open' ? 0 : level + edgeOpeningHeight(context, side) + 0.3;
+    if (!context.isOutdoor) return Math.max(context.ceilingHeight, openingTop);
 
-    const neighbor = zones[context.info.edges[side].neighbor.zone];
-    const neighborTop = neighbor.enclosure === 'outdoor' ? 0 : neighbor.ceilingHeight + 0.8;
-    return Math.max(context.ceilingHeight, neighborTop);
+    const beyond = zones[neighbor.zone];
+    const neighborTop =
+        beyond.enclosure === 'outdoor'
+            ? rise > 0.05
+                ? rise + beyond.ceilingHeight
+                : 0
+            : rise + beyond.ceilingHeight + 0.8;
+    return Math.max(context.ceilingHeight, neighborTop, openingTop);
+};
+
+/**
+ * Where this chunk's half of the wall on `side` stands from: below the lowest open ground along it, so
+ * none of the ground's slope shows under the wall, or the floor plane.
+ */
+export const edgeWallFoot = (context: ChunkContext, side: Side): number => {
+    if (!context.info.ground) return 0;
+
+    let lowest = 0;
+    for (let along = 0; along <= context.size + 1e-6; along += 0.5) {
+        const [x, , z] = wallFacePoint(side, along, 0, -worldConfig.wallHalfThickness);
+        lowest = Math.min(lowest, context.groundHeight([clamp(x, 0, context.size), clamp(z, 0, context.size)]));
+    }
+    return lowest < -0.01 ? lowest - 0.6 : 0;
 };
 
 const archConfig = {
@@ -236,7 +325,7 @@ const archConfig = {
  */
 export const edgeArch = (context: ChunkContext, side: Side): ArchHead | undefined => {
     const { shape, neighbor } = context.info.edges[side];
-    if (shape.kind !== 'wide') return undefined;
+    if (shape.kind !== 'wide' || !isLevelEdge(context, side)) return undefined;
 
     const own = context.info.zone;
     const beyond = zones[neighbor.zone];
@@ -252,30 +341,54 @@ export const edgeArch = (context: ChunkContext, side: Side): ArchHead | undefine
     return { start: shape.start, end: shape.end, springing: height - down, crown: height + up };
 };
 
-/** How high the opening at `side` reaches at its highest, its arch's crown included; 0 for a wall. */
+/** How high the opening at `side` reaches at its highest, from the floor plane, its arch's crown included; 0 for a wall. */
 export const edgeOpeningTop = (context: ChunkContext, side: Side): number =>
-    edgeArch(context, side)?.crown ?? edgeOpeningHeight(context, side);
+    context.info.edges[side].shape.kind === 'wall'
+        ? 0
+        : (edgeArch(context, side)?.crown ?? edgeOpeningLevel(context, side) + edgeOpeningHeight(context, side));
 
 /** This chunk's half of the wall on `side`, with its opening and, for doors, a frame. */
 export const buildEdgeWall = (context: ChunkContext, side: Side): void => {
     const span = openSpanOf(context.info.edges[side].shape);
     const arch = edgeArch(context, side);
-    const height = arch?.springing ?? edgeOpeningHeight(context, side);
+    const level = edgeOpeningLevel(context, side);
+    const height = arch?.springing ?? level + edgeOpeningHeight(context, side);
+    const foot = Math.min(edgeWallFoot(context, side), level - 0.3 < 0 ? level - 0.3 : 0);
     buildWallRun(context, {
         ...edgeRunGeometry[side],
         along: [0, worldConfig.chunkSize],
         openings: span
-            ? [{ start: span[0], end: span[1], height, ...(arch ? { arch: { crown: arch.crown } } : {}) }]
+            ? [
+                  {
+                      start: span[0],
+                      end: span[1],
+                      height,
+                      bottom: level,
+                      ...(arch ? { arch: { crown: arch.crown } } : {}),
+                  },
+              ]
             : [],
         height: edgeWallHeight(context, side),
+        bottom: foot,
         finish: zoneFinish(context),
     });
-    if (span && context.info.edges[side].shape.kind === 'door') buildDoorFrame(context, side, span, height);
+    if (span && level > 0.05) {
+        // The floor through the depth of a raised opening, between the neighbour's floor and the landing.
+        const [a, b] = [
+            wallFacePoint(side, span[0], 0, -worldConfig.wallHalfThickness),
+            wallFacePoint(side, span[1], 0, 0),
+        ];
+        context.addFloorRegion(
+            { x0: Math.min(a[0], b[0]), z0: Math.min(a[2], b[2]), x1: Math.max(a[0], b[0]), z1: Math.max(a[2], b[2]) },
+            level,
+        );
+    }
+    if (span && context.info.edges[side].shape.kind === 'door') buildDoorFrame(context, side, span, [level, height]);
     addThreshold(context, side);
 };
 
 /** A door's casing inside the opening, and its moulded architrave, plinth blocks and head on the wall face. */
-const buildDoorFrame = (context: ChunkContext, side: Side, [start, end]: Vec2, height: number) => {
+const buildDoorFrame = (context: ChunkContext, side: Side, [start, end]: Vec2, [level, height]: Vec2) => {
     const width = 0.07;
     const piece = (along: Vec2, vertical: Vec2, depth: Vec2, rounding = 0) => {
         const min = wallFacePoint(side, along[0], vertical[0], depth[0]);
@@ -284,15 +397,15 @@ const buildDoorFrame = (context: ChunkContext, side: Side, [start, end]: Vec2, h
         else context.mesh.box('doorFrame', min, max);
     };
     const casing: Vec2 = [-worldConfig.wallHalfThickness, 0.012];
-    piece([start - width, start], [0, height + width], casing);
-    piece([end, end + width], [0, height + width], casing);
+    piece([start - width, start], [level, height + width], casing);
+    piece([end, end + width], [level, height + width], casing);
     piece([start - width, end + width], [height, height + width], casing);
     for (const [a, b] of [
         [start - 0.16, start - 0.02],
         [end + 0.02, end + 0.16],
     ] as Vec2[]) {
-        piece([a, b], [0.2, height + 0.14], [0, 0.04], 0.012);
-        piece([a - 0.01, b + 0.01], [0, 0.22], [0, 0.055], 0.01);
+        piece([a, b], [level + 0.2, height + 0.14], [0, 0.04], 0.012);
+        piece([a - 0.01, b + 0.01], [level, level + 0.22], [0, 0.055], 0.01);
     }
     piece([start - 0.16, end + 0.16], [height + 0.02, height + 0.16], [0, 0.04], 0.012);
     piece([start - 0.2, end + 0.2], [height + 0.16, height + 0.2], [0, 0.065], 0.01);

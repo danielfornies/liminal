@@ -3,6 +3,7 @@
 
 uniform sampler2D u_reflectionMap;
 uniform float u_reflectionIntensity;
+uniform float u_reflectionHeight;
 uniform float u_time;
 uniform float u_daylight;
 uniform vec3 u_waterColor;
@@ -49,7 +50,8 @@ void main() {
     } else {
         float fresnel = 0.02 + 0.98 * pow(1.0 - clamp(dot(normal, toCamera), 0.0, 1.0), 5.0);
         vec2 reflectionUv = v_reflectionCoordinates.xy / v_reflectionCoordinates.w + normal.xz * 0.07;
-        vec3 reflection = mix(u_fallbackSkyColor, texture2D(u_reflectionMap, reflectionUv).rgb, u_reflectionIntensity);
+        float onPlane = 1.0 - smoothstep(0.3, 0.8, abs(v_worldPosition.y - u_reflectionHeight));
+        vec3 reflection = mix(u_fallbackSkyColor, texture2D(u_reflectionMap, reflectionUv).rgb, u_reflectionIntensity * onPlane);
         // Blending gives background * (1 - alpha) + color * alpha; solve for a body tint plus a reflection.
         float transmittance = mix(0.3, 0.82, u_clarity);
         float alpha = 1.0 - transmittance * (1.0 - fresnel);

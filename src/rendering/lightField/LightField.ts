@@ -6,6 +6,7 @@ import {
     RGBAFormat,
     UnsignedByteType,
     Vector3,
+    type Vector4,
     type WebGLRenderer,
 } from 'three';
 import { worldConfig } from '../../design/worldConfig';
@@ -51,6 +52,7 @@ export class LightField {
     private readonly baked = new Map<LoadedChunk, Neighborhood>();
     private readonly neutral = new Uint8Array(blockLength());
     private job?: Job;
+    private readonly levels: Vector4[];
 
     constructor(
         private readonly renderer: WebGLRenderer,
@@ -80,6 +82,7 @@ export class LightField {
         this.block.type = UnsignedByteType;
         renderer.initTexture(this.texture);
         shared.u_lightField.value = this.texture;
+        this.levels = shared.u_lightFieldLevels.value;
         shared.u_lightFieldSpan.value.set(width, bottom, layers, lightRange);
     }
 
@@ -110,6 +113,7 @@ export class LightField {
             const previous = this.slotOwners.get(slot);
             if (previous) this.baked.delete(previous);
             this.slotOwners.set(slot, chunk);
+            this.levels[Math.floor(slot / 4)].setComponent(slot % 4, chunk.elevation);
             this.upload(chunk.coordinates, this.neutral);
         }
     }
@@ -159,11 +163,14 @@ export class LightField {
         const present = neighbors.filter((neighbor): neighbor is LoadedChunk => !!neighbor);
         return {
             origin,
+            floor: chunk.elevation,
             fixtures: present.flatMap((neighbor) => neighbor.fixtures.map(toFieldFixture)),
             occupancy: buildOccupancy(
                 present.flatMap((neighbor) => neighbor.colliders),
                 [origin[0] - size, origin[1] - size],
                 [size * 3, size * 3],
+                0.5,
+                chunk.elevation,
             ),
             outdoor: this.world.isOutdoor(chunk.coordinates),
             seed: this.seed,

@@ -13,8 +13,27 @@ import type {
 } from './world';
 import type { ZoneDefinition } from './zones';
 
-/** One side of a chunk as its builder sees it: what the edge is and what lies beyond. */
-export type ChunkEdge = { key: string; shape: EdgeShape; neighbor: ChunkRecord };
+/**
+ * One side of a chunk as its builder sees it: what the edge is and what lies beyond. Heights are in the
+ * chunk's own frame, metres above its floor plane: `rise` is how far the neighbour's floor plane stands
+ * above this one (negative below), and `level` is where you walk through the opening, if there is one.
+ * Between two built floors the opening is at the higher of them; the lower chunk climbs to it.
+ */
+export type ChunkEdge = { key: string; shape: EdgeShape; neighbor: ChunkRecord; rise: number; level: number };
+
+/**
+ * Where open ground must meet a built floor: a stretch of chunk border, in world metres, along which the
+ * ground settles to `height`, the world height of the floor beyond.
+ */
+export type GroundAnchor = { from: Vec2; to: Vec2; height: number };
+
+/** What shapes open ground in world space, so that neighbouring chunks of it agree wherever they meet. */
+export type GroundInfo = {
+    /** Rolling dunes on top of the land's relief, as their amplitude at each corner of the chunk. */
+    dunes: CornerAmplitudes;
+    /** Floors nearby that the ground settles to, around their openings. */
+    anchors: GroundAnchor[];
+};
 
 /** Height of rolling ground at the chunk's corners, in metres: `[x0z0, x1z0, x0z1, x1z1]`. */
 export type CornerAmplitudes = [number, number, number, number];
@@ -25,8 +44,10 @@ export type ChunkInfo = {
     record: ChunkRecord;
     zone: ZoneDefinition;
     edges: Record<Side, ChunkEdge>;
-    /** Shared with the neighbours at each corner, so their ground meets. */
-    terrainCorners: CornerAmplitudes;
+    /** World height of the chunk's floor plane: everything it builds stands this far up. */
+    elevation: number;
+    /** Open ground, for zones whose floor is the land itself; built floors have none. */
+    ground?: GroundInfo;
     worldSeed: number;
 };
 
@@ -35,9 +56,12 @@ export type ChunkContents = {
     colliders: Collider[];
     floorRegions: FloorRegion[];
     fixtures: LightFixture[];
-    /** Height of the open ground at a world point inside the chunk; 0 on a flat floor. */
+    /** World height of the chunk's floor plane; its pools' surfaces stand at the water level above it. */
+    elevation: number;
+    /** World height of the open ground at a world point inside the chunk; the elevation on a flat floor. */
     ground: (position: Vec2) => number;
-    spawn?: Spawn;
+    /** Where the player starts, at world height `height`. */
+    spawn?: Spawn & { height: number };
     /** The way out of the world, if this chunk holds it: reaching within `radius` of `position` ends the game. */
     exit?: ExitPortal;
     /** The hinged doors this chunk hangs: their leaves swing into it, and stop whoever they meet. */

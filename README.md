@@ -44,21 +44,22 @@ In **architect mode**, these edits apply to the chunk you stand in or the edge y
 
 ## How the world stays stable
 
-The world is a grid of 16 m chunks. `WorldLayout` answers two questions: what each chunk is (zone, archetype, variant), and what each shared edge between two chunks is (wall, door, wide opening or open). It checks three sources in order:
+The world is a grid of 16 m chunks. `WorldLayout` answers two questions: what each chunk is (zone, archetype, variant, and the height of its floor), and what each shared edge between two chunks is (wall, door, wide opening or open). It checks three sources in order:
 
 1. **The save** (`localStorage`, per seed).
 2. **Fixed chunks** in `design/worldConfig.ts`.
 3. **Seeded rules**: zone noise, archetype weights, edge rules per zone pair.
 
-When a chunk is built, its answers are committed to the save. Places you have visited never change, even if you edit the rules later; only unvisited places pick up new rules. Architect edits write straight to the save.
+When a chunk is built, its answers are committed to the save, its floor height with them (chunks saved before levels existed stand at 0). Places you have visited never change, even if you edit the rules later; only unvisited places pick up new rules. Architect edits write straight to the save.
 
 ## Designing the world
 
 Everything you would tune lives in `src/design/`:
 
 - `worldConfig.ts`: chunk size, zone regions, door and opening sizes, how likely each kind of edge is between two zones, and hand-placed chunks.
+- `elevation.ts`: how the world rises and falls (see Levels and land).
 - `zones/*.ts`: each zone's height, enclosure (indoor or outdoor), materials, form (rounded corners, coves, arches), edge odds, footsteps, soundscape and atmosphere (fog, sky, light, exposure, reflections, grade), grouped by family.
-- `archetypes/*.ts`: room recipes. An archetype is `{ zone, label, weight, build(context) }`. `build` places elements and props through the `ChunkContext`, using the `SeededRandom` it is given, so the same variant always builds the same room. Shared layout helpers are in `archetypes/recipes.ts`. To add an archetype, export it from its file and spread it into `archetypes/index.ts`; `weight` sets its odds among its zone's archetypes.
+- `archetypes/*.ts`: room recipes. An archetype is `{ zone, label, weight, build(context) }`. `build` places elements and props through the `ChunkContext`, using the `SeededRandom` it is given, so the same variant always builds the same room. Shared layout helpers are in `archetypes/recipes.ts`. To add an archetype, export it from its file and spread it into `archetypes/index.ts`; `weight` sets its odds among its zone's archetypes, and `connector` marks a room that climbs to openings above its floor (see Levels and land).
 
 Materials are recipes in `materials/catalog/*.ts`, with textures generated procedurally at load time.
 
@@ -71,6 +72,17 @@ Themes belong to families (`regionConfig.families`), and `design/transitions.ts`
 - **Where the world frays** (the same `strangenessAt` noise that brings oddities, above `transitionConfig.surrealFrom`), all of that falls away. There, the office door opens straight onto the desert, and a hotel corridor opens wide onto a bath hall.
 
 Every doorway has a sill through the depth of the wall, and wherever a wide opening joins two different floors, a thin metal strip marks where one floor ends.
+
+## Levels and land
+
+The world is not one floor. `design/elevation.ts` gives every chunk the world height of its floor:
+
+- **Built places stand on whole storeys** (4.5 m). The world is split into wings a few chunks across, and each wing takes one level. It follows the lie of the land (closely in the city, loosely indoors), goes deeper the further into some districts you walk (`profiles`: the concrete halls sink up to eight storeys, the poolrooms and night pools five, the car park four; offices and hotels climb), and now and then sits a storey off its neighbours. The wings round the first room stay at 0.
+- **Open land rolls** (`land`): a long tilt, broad hills and winding valleys, one surface over the whole world, so neighbouring chunks of field or desert meet wherever they touch. Near a built place the ground bends to meet its doorways, over a longer slope the further it has to come, and an archetype's pads (pools, ruins, swing sets) are levelled into the hill.
+
+Where two levels meet, the edge between them is walled, unless the lower room climbs (`connector` on its archetype) and the rise is at most `maximumRise`. Then the opening sits high in the lower room's wall, at the upper floor, with a sill beneath it, and the room reaches it on foot. The layout puts climbing rooms on the low side of a level change (`connectorChance`): a **stair hall** in the zone's own finish (stacked switchbacks up to a balcony under each opening), the spa's **balcony baths** (galleries tier over tier round a pool, one stair climbing through all of them, which also turn up anywhere in the thermal halls), and outdoors, **terraces** against a retaining wall with steps or a stair tower. Their pieces are in `construction/elements/levels.ts`.
+
+Each chunk is built in its own frame and lifted to its height, so archetypes keep building on a floor at 0. Physics, doors, footsteps, the light field (one floor level per slot), the planar reflection (it follows the floor you stand on; floors on other levels fade it out), caustics and the haze (it thins with height above your feet) all work from the chunk's own floor.
 
 ## Doors
 
@@ -97,6 +109,7 @@ Rooms are not limited to walls along the grid. `construction/elements/` has the 
 - `ramps.ts`: helical ramps whose turns pass over one another.
 - `rotunda.ts`: round rooms with gaps facing the chunk's openings, and domes with an oculus.
 - `basement.ts`: digs a storey under the whole chunk, with the slab above, a railed stairwell and a flight down; the archetype then builds the room below in a lowered frame.
+- `levels.ts`: balconies under raised openings, stair towers of stacked switchbacks, galleries tier over tier, and outdoor terraces with their retaining walls.
 - `galleries.ts`: a balcony along chosen walls of a tall room, guarded along the well's edge, on piers, reached by a switchback.
 - `decks.ts`: a deck-access block: a building mass against one side, with open walkways stacked along its front, an optional passage through the ground floor, and an outside stair to the first walkway.
 

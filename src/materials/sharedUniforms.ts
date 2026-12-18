@@ -9,6 +9,9 @@ import {
     Vector4,
 } from 'three';
 
+/** Vectors holding the light field's floor planes, four slots each: `lightFieldConfig.slots` squared over 4. */
+export const lightFieldLevelVectors = 25;
+
 /** How many ripples the water remembers at once. Matches `RIPPLE_COUNT` in the water shader. */
 export const rippleCount = 24;
 
@@ -20,6 +23,8 @@ export type SharedUniforms = {
     u_reflectionMatrix: IUniform<Matrix4>;
     /** From 0 to 1; 0 while no reflection was rendered this frame. */
     u_reflectionIntensity: IUniform<number>;
+    /** World height of the mirror plane: floors far above or below it show no reflection. */
+    u_reflectionHeight: IUniform<number>;
     /** Strength of daylight where the player is, about 0 at night to 1 under a clear sun. */
     u_daylight: IUniform<number>;
     /** Unit vector towards the sun. */
@@ -35,12 +40,19 @@ export type SharedUniforms = {
     u_lightFieldSpan: IUniform<Vector4>;
     /** Scales the fixtures' fill light from the light field. */
     u_lightFieldStrength: IUniform<number>;
+    /**
+     * The floor plane of the chunk in each slot of the light field, four slots to a vector: every chunk's
+     * cells are baked from its own floor up, so a sunken wing and a raised one each get the whole range.
+     */
+    u_lightFieldLevels: IUniform<Vector4[]>;
     /** The air around the player, layer by layer: see `AtmosphereMap`. */
     u_atmosphere: IUniform<DataArrayTexture | null>;
     /** The air the sky shows, coarse and soft over the same window: haze, zenith, and sun with cloud cover. */
     u_skyAir: IUniform<DataArrayTexture | null>;
     /** The atmosphere map's world corner `x`, `z`, its width in metres, and how fast haze thins with height. */
     u_atmosphereWindow: IUniform<Vector4>;
+    /** World height the haze thins above: the floor the player has lately stood on, followed slowly. */
+    u_hazeBase: IUniform<number>;
 };
 
 export const createSharedUniforms = (): SharedUniforms => ({
@@ -48,6 +60,7 @@ export const createSharedUniforms = (): SharedUniforms => ({
     u_reflectionMap: { value: null },
     u_reflectionMatrix: { value: new Matrix4() },
     u_reflectionIntensity: { value: 0 },
+    u_reflectionHeight: { value: 0 },
     u_daylight: { value: 1 },
     u_sunDirection: { value: new Vector3(0, 1, 0) },
     u_sunColor: { value: new Color(1, 1, 1) },
@@ -56,7 +69,9 @@ export const createSharedUniforms = (): SharedUniforms => ({
     u_lightField: { value: null },
     u_lightFieldSpan: { value: new Vector4(160, -12, 36, 4) },
     u_lightFieldStrength: { value: 1 },
+    u_lightFieldLevels: { value: Array.from({ length: lightFieldLevelVectors }, () => new Vector4()) },
     u_atmosphere: { value: null },
     u_skyAir: { value: null },
     u_atmosphereWindow: { value: new Vector4(0, 0, 1, 0) },
+    u_hazeBase: { value: 0 },
 });

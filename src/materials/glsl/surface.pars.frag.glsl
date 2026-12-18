@@ -1,11 +1,14 @@
 uniform sampler2D u_reflectionMap;
 uniform float u_reflectionIntensity;
+uniform float u_reflectionHeight;
 uniform float u_surfaceReflection;
 uniform float u_time;
 uniform float u_causticsIntensity;
 uniform float u_causticsWaterLevel;
 varying vec4 v_reflectionCoordinates;
 varying vec3 v_worldPosition;
+// World height of the frame the surface was built in: a chunk's floor plane, which caustics measure from.
+varying float v_floorPlane;
 
 // Tileable water caustics after Dave Hoskins' "Tileable Water Caustic"; tiles every unit of `position`.
 float causticPattern(vec2 position, float time) {

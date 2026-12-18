@@ -8,8 +8,9 @@ import { type ZoneId, zoneIds } from './types/world';
 import { lastPlayedSeed } from './world/worldSave';
 
 /**
- * `?view=x,z,yawDegrees,pitchDegrees[,height]` pins the camera, for screenshots; `height` stands it on a
- * floor above or below the ground, such as a bridge or the bottom of a shaft. `?zone=desert` or
+ * `?view=x,z,yawDegrees,pitchDegrees[,height]` pins the camera, for screenshots, standing on the ground
+ * there; `height` stands it on a floor that many metres above or below it, such as a bridge or the bottom
+ * of a shaft. `?zone=desert` or
  * `?archetype=grandPool` previews one zone or room everywhere, without touching the save. `?light=flat`
  * leaves out the light the fixtures spread, for comparison.
  */

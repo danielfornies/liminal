@@ -139,10 +139,13 @@ export class AtmosphereRig {
         const step = Math.max(1, Math.round(shadowStepMetres / texel)) * texel;
         const x = Math.round(focus.x / step) * step;
         const z = Math.round(focus.z / step) * step;
-        if (x === this.sun.target.position.x && z === this.sun.target.position.z) return false;
+        // Levels follow in whole storeys, so climbing a stair does not redraw the shadows at every step.
+        const y = Math.round(focus.y / 4) * 4;
+        const { position } = this.sun.target;
+        if (x === position.x && y === position.y && z === position.z) return false;
 
-        this.sun.target.position.set(x, 0, z);
-        this.sun.position.set(x, 0, z).addScaledVector(sunDirection, 80);
+        this.sun.target.position.set(x, y, z);
+        this.sun.position.set(x, y, z).addScaledVector(sunDirection, 80);
         this.sun.target.updateMatrixWorld();
         return true;
     }

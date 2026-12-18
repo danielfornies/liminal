@@ -332,6 +332,8 @@ const sweep = (
 ) => {
     const [repeatU, repeatV] = repeatMetersOf(material);
     const { stations } = run;
+    // A run with no length, all its stations at one point, has nothing to sweep, and its caps no facing.
+    if (stations[stations.length - 1].distance - stations[0].distance < 1e-4) return;
     const points = profile.points;
     for (let i = 0; i < stations.length - 1; i++) {
         const [a, b] = [stations[i], stations[i + 1]];

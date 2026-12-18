@@ -8,6 +8,45 @@ import type { ChunkCoordinates, ZoneId } from '../types/world';
 
 type Cell = { x: number; z: number };
 
+/** The jittered point of a grid cell, in the grid's own units scaled by `cellSize`. */
+const cellPoint = (cell: Cell, cellSize: number, seed: number): Cell => ({
+    x: (cell.x + 0.15 + hashUnit(seed, cell.x, cell.z, 0) * 0.7) * cellSize,
+    z: (cell.z + 0.15 + hashUnit(seed, cell.x, cell.z, 1) * 0.7) * cellSize,
+});
+
+/**
+ * The jittered grid cell whose point lies nearest `(x, z)`: a Voronoi cell, in grid coordinates, with its
+ * point and how far `(x, z)` lies inside it, as half the gap between its nearest and second-nearest points.
+ */
+export const voronoiCell = (
+    x: number,
+    z: number,
+    cellSize: number,
+    seed: number,
+): { cell: Cell; point: Cell; depth: number } => {
+    const gridX = Math.floor(x / cellSize);
+    const gridZ = Math.floor(z / cellSize);
+    let best: Cell = { x: gridX, z: gridZ };
+    let bestPoint = cellPoint(best, cellSize, seed);
+    let [first, second] = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY];
+    for (let dx = -2; dx <= 2; dx++) {
+        for (let dz = -2; dz <= 2; dz++) {
+            const cell = { x: gridX + dx, z: gridZ + dz };
+            const point = cellPoint(cell, cellSize, seed);
+            const distance = Math.hypot(point.x - x, point.z - z);
+            if (distance < first) {
+                second = first;
+                first = distance;
+                best = cell;
+                bestPoint = point;
+            } else if (distance < second) {
+                second = distance;
+            }
+        }
+    }
+    return { cell: best, point: bestPoint, depth: (second - first) / 2 };
+};
+
 /** The jittered grid cell whose point lies nearest `(x, z)`: a Voronoi cell, in grid coordinates. */
 export const nearestCell = (x: number, z: number, cellSize: number, seed: number): Cell => {
     const gridX = Math.floor(x / cellSize);
@@ -17,9 +56,8 @@ export const nearestCell = (x: number, z: number, cellSize: number, seed: number
     for (let dx = -1; dx <= 1; dx++) {
         for (let dz = -1; dz <= 1; dz++) {
             const cell = { x: gridX + dx, z: gridZ + dz };
-            const pointX = (cell.x + 0.15 + hashUnit(seed, cell.x, cell.z, 0) * 0.7) * cellSize;
-            const pointZ = (cell.z + 0.15 + hashUnit(seed, cell.x, cell.z, 1) * 0.7) * cellSize;
-            const distance = Math.hypot(pointX - x, pointZ - z);
+            const point = cellPoint(cell, cellSize, seed);
+            const distance = Math.hypot(point.x - x, point.z - z);
             if (distance < bestDistance) {
                 bestDistance = distance;
                 best = cell;
@@ -59,6 +97,31 @@ const pocketAt = (seed: number, point: Point, family: FamilyId): ZoneId | undefi
     const pocket = nearestCell(point.x, point.z, regionConfig.pockets.cellSize, hash(seed, 'pocket'));
     const random = new SeededRandom(hash(seed, 'pocket', pocket.x, pocket.z));
     return random.chance(regionConfig.pockets.chance) ? random.weighted(odds) : undefined;
+};
+
+/** The district around a chunk: its family and theme, and how many chunks in from its nearest border it lies. */
+export type District = { family: FamilyId; zone: ZoneId; depth: number };
+
+/**
+ * The district a chunk lies in, ignoring pockets and the back-of-house between unrelated places: the
+ * theme of the district, and how deep inside it the chunk is, in chunks to the nearest border of its
+ * district or region. The spa round the origin is a district of its own, the service band a seam.
+ */
+export const districtOf = (seed: number, coordinates: ChunkCoordinates): District => {
+    const { spaRadius, serviceBandWidth, regions, districts } = regionConfig;
+    const point = warped(seed, coordinates);
+    const distance = Math.hypot(point.x - 0.5, point.z - 0.5);
+    if (distance < spaRadius) return { family: 'baths', zone: 'spa', depth: spaRadius - distance };
+    const outside = distance - spaRadius - serviceBandWidth;
+    if (outside < 0) return { family: 'work', zone: 'service', depth: 0 };
+
+    const family = familyAt(seed, point);
+    const region = voronoiCell(point.x, point.z, regions.cellSize, hash(seed, 'region'));
+    const district = voronoiCell(point.x, point.z, districts.cellSize, hash(seed, 'district'));
+    const zone = new SeededRandom(hash(seed, 'district', district.cell.x, district.cell.z, family)).weighted(
+        regionConfig.families[family].zones,
+    );
+    return { family, zone, depth: Math.min(region.depth, district.depth, outside) };
 };
 
 /** Raw zones already worked out, by seed and chunk; the rules are pure, so they never go stale. */

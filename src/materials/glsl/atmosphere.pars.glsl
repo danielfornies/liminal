@@ -1,5 +1,6 @@
 uniform highp sampler2DArray u_atmosphere;
 uniform vec4 u_atmosphereWindow;
+uniform float u_hazeBase;
 
 // One layer of the air at a world point (see `channels` in atmosphereBlend.ts): 0 sky fill and
 // environment, 1 ground fill and reflection, 2 sun and exposure, 3 fog colour and density, 4 zenith and stars.
@@ -32,7 +33,7 @@ vec3 applyAtmosphericFog(vec3 color, vec3 position) {
         float along = (float(i) + 0.5) / float(ATMOSPHERE_FOG_STEPS);
         vec3 point = cameraPosition + ray * along;
         vec4 fog = atmosphereLayer(point.xz, 3.0);
-        float thinning = exp(-max(point.y - 4.0, 0.0) * u_atmosphereWindow.w);
+        float thinning = exp(-max(point.y - u_hazeBase - 4.0, 0.0) * u_atmosphereWindow.w);
         opticalDepth += fog.a * thinning * stepLength;
         // Squared depth, as exponential-squared fog: clear near the eye, closing in quickly beyond.
         float remaining = exp(-opticalDepth * opticalDepth);

@@ -1,9 +1,11 @@
-import { type ArchetypeId, archetypes } from '../../design/archetypes';
+import { type ArchetypeId, archetypes, isConnector } from '../../design/archetypes';
 import { addOddities, type OddityId, oddityIds } from '../../design/oddities';
+import { zones } from '../../design/zones';
 import { typedKeys } from '../../shared/objects';
+import { hash, SeededRandom } from '../../shared/random';
 import type { ChunkInfo } from '../../types/chunk';
 import type { Vec2 } from '../../types/geometry';
-import { type Collider, sides, zoneIds } from '../../types/world';
+import { type Collider, type EdgeShape, sides, type ZoneId, zoneIds } from '../../types/world';
 import { WorldLayout } from '../../world/WorldLayout';
 import { blocksBodyAt, chooseFloorRegion, pushOut, regionContains, regionHeight } from '../../world/WorldPhysics';
 import { emptySave } from '../../world/worldSave';
@@ -135,16 +137,16 @@ const buildWalkGraph = (context: ChunkContext) => {
         const height = regionHeight(region, point);
         return surfaces[index].find((surface) => Math.abs(surface.height - height) < 1e-6) ?? surfaces[index][0];
     };
-    return { count, surfaces, landing };
+    return { count, surfaces, landing, grounds };
 };
 
-/** Surfaces reachable from the cells `starts`, entered at floor level. */
-const flood = (graph: ReturnType<typeof buildWalkGraph>, starts: number[]): Set<Surface> => {
+/** Surfaces reachable from the cells `starts`, each entered with the feet at its given height. */
+const flood = (graph: ReturnType<typeof buildWalkGraph>, starts: [number, number][]): Set<Surface> => {
     const { count, landing } = graph;
     const seen = new Set<Surface>();
     const queue: [number, Surface][] = [];
-    for (const index of starts) {
-        const surface = landing(index, 0);
+    for (const [index, feet] of starts) {
+        const surface = landing(index, feet);
         if (surface.free && !seen.has(surface)) {
             seen.add(surface);
             queue.push([index, surface]);
@@ -172,17 +174,24 @@ const flood = (graph: ReturnType<typeof buildWalkGraph>, starts: number[]): Set<
     return seen;
 };
 
-/** Cells just inside each opening of the chunk, by side. */
-const openingCells = (context: ChunkContext, count: number) =>
+/**
+ * Cells just inside each opening of the chunk, by side, each with the height the feet arrive at: the
+ * opening's floor, or on open land, the ground there.
+ */
+const openingCells = (context: ChunkContext, graph: ReturnType<typeof buildWalkGraph>) =>
     sides.flatMap((side) => {
-        const span = openSpanOf(context.info.edges[side].shape);
+        const edge = context.info.edges[side];
+        const span = openSpanOf(edge.shape);
         if (!span) return [];
-        const cells: number[] = [];
+        const { count, grounds } = graph;
+        const cells: [number, number][] = [];
         const depth = Math.ceil(0.6 / cellMeters);
         for (let k = Math.ceil(span[0] / cellMeters); k < Math.floor(span[1] / cellMeters); k++) {
             for (let d = 0; d < depth; d++) {
                 const [i, j] = { n: [k, d], s: [k, count - 1 - d], w: [d, k], e: [count - 1 - d, k] }[side];
-                cells.push(j * count + i);
+                const index = j * count + i;
+                const feet = context.info.ground ? grounds[index] : context.info.elevation + edge.level;
+                cells.push([index, feet]);
             }
         }
         return [{ side, cells }];
@@ -235,10 +244,25 @@ const checkRooms = (id: string, buildRooms: () => Built[]): void => {
         }
     });
 
+    test('gives every surface a facing', () => {
+        // A zero normal turns to NaN in the shaders, and bloom spreads one such pixel over the whole frame.
+        for (const { info, context } of built) {
+            for (const entry of context.mesh.entries()) {
+                const { normals } = entry;
+                for (let index = 0; index < normals.length; index += 3) {
+                    const length = Math.hypot(normals[index], normals[index + 1], normals[index + 2]);
+                    if (length > 0.5) continue;
+                    const where = `${id} seed ${info.worldSeed} at ${info.coordinates.x},${info.coordinates.z}`;
+                    expect.fail(`${where}: ${JSON.stringify(entry.slot)} has a normal of length ${length}`);
+                }
+            }
+        }
+    });
+
     test('lets the player reach its deepest and highest floors', () => {
         for (const { info, context } of built) {
             const graph = walkGraph(context);
-            const openings = openingCells(context, graph.count);
+            const openings = openingCells(context, graph);
             if (!openings.length) continue;
 
             const reached = flood(
@@ -261,11 +285,14 @@ const checkRooms = (id: string, buildRooms: () => Built[]): void => {
     test('connects every opening to every other on foot', () => {
         for (const { info, context } of built) {
             const graph = walkGraph(context);
-            const openings = openingCells(context, graph.count);
+            const openings = openingCells(context, graph);
             if (openings.length < 2) continue;
 
             const reached = flood(graph, openings[0].cells);
-            const reachedCell = (cell: number) => graph.surfaces[cell].some((surface) => reached.has(surface));
+            const reachedCell = ([cell, feet]: [number, number]) => {
+                const surface = graph.landing(cell, feet);
+                return reached.has(surface) && Math.abs(surface.height - feet) <= maximumStepMeters + 1e-6;
+            };
             for (const opening of openings.slice(1)) {
                 const edges = JSON.stringify(Object.fromEntries(sides.map((side) => [side, info.edges[side].shape])));
                 const where = `${id} seed ${info.worldSeed} at ${info.coordinates.x},${info.coordinates.z} ${edges}`;
@@ -280,6 +307,46 @@ const checkRooms = (id: string, buildRooms: () => Built[]): void => {
 
 describe.each(typedKeys(archetypes))('archetype %s', (id) => {
     checkRooms(id, () => samples(id).map((info) => ({ info, context: build(info) })));
+});
+
+/**
+ * Rooms that climb, as the layout hands them out below a higher neighbour: in several zones, with one or
+ * two of their openings raised a storey or more, the rest at the floor.
+ */
+const climbingSamples = (id: ArchetypeId): ChunkInfo[] => {
+    const outdoor = zones[archetypes[id].zone].enclosure === 'outdoor';
+    const zoneChoices: ZoneId[] = outdoor
+        ? ['street', 'alley']
+        : id === 'stairHall'
+          ? ['service', 'office', 'sauna', 'palace', 'brutalist', 'nightPools', 'parking']
+          : [archetypes[id].zone];
+    return seeds.flatMap((seed) =>
+        zoneChoices.flatMap((zone, zoneIndex) => {
+            const layout = new WorldLayout(seed, emptySave(), { zone: archetypes[id].zone, archetype: id });
+            return [0, 1].map((index) => {
+                const info = layout.commitInfo({ x: 2 + zoneIndex * 2, z: 7 + index * 3 });
+                const random = new SeededRandom(hash(seed, zoneIndex, index, 'climb'));
+                const open = sides.filter((side) => info.edges[side].shape.kind !== 'wall');
+                const raised = random.shuffle(open).slice(0, Math.min(open.length - 1, random.integer(1, 2)));
+                const levels = outdoor ? [1.5, 3, 4.5, 9] : [4.5, 9, 13.5];
+                const edges = Object.fromEntries(
+                    sides.map((side) => {
+                        const edge = info.edges[side];
+                        if (!raised.includes(side)) return [side, { ...edge, rise: 0, level: 0 }];
+                        const level = random.pick(levels);
+                        const shape: EdgeShape =
+                            edge.shape.kind === 'open' && !outdoor ? { kind: 'wide', start: 5, end: 11 } : edge.shape;
+                        return [side, { ...edge, shape, rise: level, level }];
+                    }),
+                ) as ChunkInfo['edges'];
+                return { ...info, zone: zones[zone], record: { ...info.record, zone }, edges };
+            });
+        }),
+    );
+};
+
+describe.each(typedKeys(archetypes).filter(isConnector))('climbing %s', (id) => {
+    checkRooms(`climbing ${id}`, () => climbingSamples(id).map((info) => ({ info, context: build(info) })));
 });
 
 /** A few rooms of every zone, each built as that zone's most common archetype, with only `oddity` let in. */

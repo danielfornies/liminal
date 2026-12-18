@@ -39,7 +39,8 @@ export class PlanarReflection {
         private readonly renderer: WebGLRenderer,
         private readonly shared: SharedUniforms,
         private scale: number,
-        private readonly height = 0,
+        /** World height of the mirror plane; it follows the floor the player stands on. */
+        public height = 0,
         /** A layer the mirror shows besides the default, such as the sky and glowing air. */
         extraLayer?: number,
     ) {
@@ -57,6 +58,7 @@ export class PlanarReflection {
         camera.getWorldPosition(this.cameraPosition);
         const visible = intensity > 0.001 && this.cameraPosition.y > this.height + 0.05;
         this.shared.u_reflectionIntensity.value = visible ? intensity : 0;
+        this.shared.u_reflectionHeight.value = this.height;
         if (!visible) return;
 
         this.placeMirrorCamera(camera);

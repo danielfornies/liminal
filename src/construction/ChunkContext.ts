@@ -9,14 +9,7 @@ import type { Beam, ChunkContents, ChunkInfo, ExitPortal } from '../types/chunk'
 import type { Door } from '../types/doors';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
 import { steadyLight } from '../types/lights';
-import {
-    type Collider,
-    type ColliderSpan,
-    type FloorRegion,
-    type LightFixture,
-    type Spawn,
-    sides,
-} from '../types/world';
+import { type Collider, type ColliderSpan, type FloorRegion, type LightFixture, type Spawn } from '../types/world';
 import { pushOut, regionContains, regionHeight } from '../world/WorldPhysics';
 import { MeshBatcher } from './MeshBatcher';
 import { Placement } from './Placement';
@@ -53,6 +46,22 @@ const offsetRegion = (region: FloorRegion, origin: Vec2): FloorRegion => {
         moved.plane = [a - b * ox - c * oz, b, c];
     }
     return moved;
+};
+
+/** A collider in world coordinates lifted to the chunk's elevation; an unbounded span stays unbounded. */
+const liftCollider = (collider: Collider, elevation: number): Collider => {
+    if (elevation === 0) return collider;
+    const lifted = { ...collider };
+    if (collider.bottom !== undefined) lifted.bottom = collider.bottom + elevation;
+    if (collider.top !== undefined) lifted.top = collider.top + elevation;
+    return lifted;
+};
+
+const liftRegion = (region: FloorRegion, elevation: number): FloorRegion => {
+    if (elevation === 0) return region;
+    const lifted: FloorRegion = { ...region, height: region.height + elevation };
+    if (region.plane) lifted.plane = [region.plane[0] + elevation, region.plane[1], region.plane[2]];
+    return lifted;
 };
 
 /** The plane `[a, b, c]` (height `a + b x + c z`) through the first, middle and last of `points`. */
@@ -102,10 +111,10 @@ export class ChunkContext {
         this.placement = new Placement(info.edges);
         for (const corner of cornerReservations(info)) this.placement.reserve(corner);
         this.terrain = {
-            corners: info.terrainCorners,
-            closedSides: sides.filter((side) => info.edges[side].shape.kind !== 'open'),
-            seed: hash(worldSeed, 'terrain'),
+            ...(info.ground ? { ground: info.ground } : {}),
+            seed: worldSeed,
             origin: this.origin,
+            elevation: info.elevation,
             flatAreas: this.flatAreas,
         };
     }
@@ -154,22 +163,23 @@ export class ChunkContext {
     }
 
     /**
-     * Whether a circle of `radius` at `point` stands on plain floor, clear of everything built so far
-     * that reaches into the heights `span`: no collider, no floor within that reach, no pit that a floor at
-     * ground level does not cover, no rise in the ground, and inside the chunk. Doors check their swing with it. Chunk coordinates.
+     * Whether a circle of `radius` at `point` stands on plain floor at height `floor`, clear of everything
+     * built so far that reaches into the heights `span`: no collider, no floor within that reach, no pit
+     * that a floor at that height does not cover, no rise in the ground, and inside the chunk. Doors check
+     * their swing with it, a raised landing's door at the landing's height. Chunk coordinates.
      */
-    isFloorClear(point: Vec2, radius: number, span: Required<ColliderSpan>): boolean {
+    isFloorClear(point: Vec2, radius: number, span: Required<ColliderSpan>, floor = 0): boolean {
         const [x, z] = point;
         if (x < radius || z < radius || x > this.size - radius || z > this.size - radius) return false;
-        if (this.groundHeight(point) > 0.04) return false;
         const heights = this.floorRegions
             .filter((region) => regionContains(region, point))
             .map((region) => regionHeight(region, point));
-        // A floor within the leaf's reach blocks it, and so does a pit, unless a floor at ground level spans it:
-        // a basement under a slab, or a gallery overhead, leaves the swing free.
-        if (heights.some((height) => height > 0.04 && height < span.top)) return false;
-        if (heights.some((height) => height < -0.04) && !heights.some((height) => Math.abs(height) <= 0.04))
-            return false;
+        const isLevel = (height: number) => Math.abs(height - floor) <= 0.04;
+        if (!heights.some(isLevel) && Math.abs(this.groundHeight(point) - floor) > 0.04) return false;
+        // A floor within the leaf's reach blocks it, and so does a pit, unless a floor at its own height spans
+        // it: a basement under a slab, or a gallery overhead, leaves the swing free.
+        if (heights.some((height) => height > floor + 0.04 && height < span.top)) return false;
+        if (heights.some((height) => height < floor - 0.04) && !heights.some(isLevel)) return false;
         const reaches = (collider: Collider) =>
             (collider.bottom ?? Number.NEGATIVE_INFINITY) < span.top &&
             (collider.top ?? Number.POSITIVE_INFINITY) > span.bottom;
@@ -186,7 +196,7 @@ export class ChunkContext {
         this.doors.push(door);
     }
 
-    /** Height of the open ground at a chunk-local point; 0 unless the zone has rolling terrain. */
+    /** Height of the open ground at a chunk-local point, from the floor plane; 0 unless the zone is open land. */
     groundHeight(point: Vec2): number {
         return groundHeight(this.terrain, point);
     }
@@ -350,28 +360,31 @@ export class ChunkContext {
         return [cx, cz];
     }
 
-    /** The chunk's gameplay data, moved to world coordinates. */
+    /** The chunk's gameplay data, moved to world coordinates and lifted to its elevation. */
     contents(): ChunkContents {
         const origin = this.origin;
         const [ox, oz] = origin;
+        const { elevation } = this.info;
         const terrain = this.terrain;
         return {
-            colliders: this.colliders.map((collider) => offsetCollider(collider, origin)),
-            floorRegions: this.floorRegions.map((region) => offsetRegion(region, origin)),
+            colliders: this.colliders.map((collider) => liftCollider(offsetCollider(collider, origin), elevation)),
+            floorRegions: this.floorRegions.map((region) => liftRegion(offsetRegion(region, origin), elevation)),
             fixtures: this.fixtures.map((fixture) => ({
                 ...fixture,
-                position: [fixture.position[0] + ox, fixture.position[1], fixture.position[2] + oz],
+                position: [fixture.position[0] + ox, fixture.position[1] + elevation, fixture.position[2] + oz],
             })),
-            ground: ([x, z]) => groundHeight(terrain, [x - ox, z - oz]),
+            elevation,
+            ground: ([x, z]) => groundHeight(terrain, [x - ox, z - oz]) + elevation,
             spawn: this.spawn && {
                 position: [this.spawn.position[0] + ox, this.spawn.position[1] + oz],
                 yaw: this.spawn.yaw,
+                height: elevation + this.groundHeight(this.spawn.position),
             },
             exit: this.exit && {
                 position: [this.exit.position[0] + ox, this.exit.position[1] + oz],
                 radius: this.exit.radius,
             },
-            doors: this.doors.map((door) => offsetDoor(door, origin)),
+            doors: this.doors.map((door) => ({ ...offsetDoor(door, origin), bottom: door.bottom + elevation })),
         };
     }
 }

@@ -1,0 +1,498 @@
+import { worldConfig } from '../../design/worldConfig';
+import type { MaterialKey } from '../../materials/materialCatalog';
+import type { Rect, Vec2 } from '../../types/geometry';
+import { oppositeSide, type Side, sides } from '../../types/world';
+import type { ChunkContext } from '../ChunkContext';
+import { edgeAxis, openSpanOf, wallFaceNormal, wallFacePoint } from '../edgeFrame';
+import { addEdgeGuard, addSlab, type GuardOptions } from './organic';
+import { addStairs } from './platforms';
+import { addSwitchback } from './stairs';
+
+/**
+ * Rooms that climb between levels. Where a chunk stands below a neighbour, the layout opens the edge
+ * between them high in this room's wall, at the neighbour's floor; these pieces reach such openings: a
+ * balcony along the wall under the opening, a stair tower doubling back up to it, galleries stacked round a
+ * hall, and outdoors, terraces against a retaining wall with steps down. Heights are from the floor plane.
+ */
+
+/** An opening above the room's floor: on `side`, `span` along it, its floor `level` metres up. */
+export type RaisedOpening = { side: Side; level: number; span: Vec2 };
+
+/** The openings of a chunk that stand above its floor, highest first. */
+export const raisedOpenings = (context: ChunkContext): RaisedOpening[] =>
+    sides
+        .flatMap((side) => {
+            const edge = context.info.edges[side];
+            const span = openSpanOf(edge.shape);
+            return span && edge.level > 0.05 ? [{ side, level: edge.level, span }] : [];
+        })
+        .sort((a, b) => b.level - a.level);
+
+/** How a room's balconies and stairs are finished. */
+export type LevelStyle = {
+    floor: MaterialKey;
+    fascia: MaterialKey;
+    underside: MaterialKey;
+    guard: GuardOptions;
+    stair: { width: number; material: MaterialKey };
+    /** How far balconies reach out from their wall. */
+    depth: number;
+    thickness: number;
+};
+
+/** The most a stair tower climbs in one switchback, so its flights stay short and stack with headroom. */
+const switchbackRise = 4.5;
+const laneGap = 0.3;
+const tread = 0.3;
+const maximumRise = 0.18;
+
+/** Points on the floor plane measured from the inner face of the wall at `side`: `along` it, `depth` into the room. */
+export const wallFrame = (side: Side) => {
+    const point = (along: number, depth: number): Vec2 => {
+        const [x, , z] = wallFacePoint(side, along, 0, depth);
+        return [x, z];
+    };
+    const [nx, , nz] = wallFaceNormal(side);
+    return {
+        side,
+        point,
+        /** The way into the room, as an angle on the floor plane. */
+        heading: Math.atan2(nz, nx),
+        /** The way along the wall, towards growing `along`. */
+        alongAngle: edgeAxis(side) === 'x' ? 0 : Math.PI / 2,
+        rect: ([u0, u1]: Vec2, [d0, d1]: Vec2): Rect => {
+            const [a, b] = [point(u0, d0), point(u1, d1)];
+            return {
+                x0: Math.min(a[0], b[0]),
+                z0: Math.min(a[1], b[1]),
+                x1: Math.max(a[0], b[0]),
+                z1: Math.max(a[1], b[1]),
+            };
+        },
+        outline: ([u0, u1]: Vec2, [d0, d1]: Vec2): Vec2[] => [
+            point(u0, d0),
+            point(u1, d0),
+            point(u1, d1),
+            point(u0, d1),
+        ],
+    };
+};
+
+/** The pieces of `[from, to]` outside every gap. */
+const outside = ([from, to]: Vec2, gaps: readonly Vec2[]): Vec2[] => {
+    const pieces: Vec2[] = [];
+    let cursor = from;
+    for (const [a, b] of [...gaps].sort((p, q) => p[0] - q[0])) {
+        if (b <= cursor || a >= to) continue;
+        if (a > cursor) pieces.push([cursor, a]);
+        cursor = Math.max(cursor, b);
+    }
+    if (cursor < to) pieces.push([cursor, to]);
+    return pieces.filter(([a, b]) => b - a > 0.05);
+};
+
+export type BalconyOptions = {
+    /** Stretches of its front edge left unguarded, where stairs arrive or leave, as ranges along the wall. */
+    gaps?: readonly Vec2[];
+    /** The front edge's own extent, where it borders the well; the whole balcony by default. */
+    front?: Vec2;
+    /** Whether each end, at the low and the high `along`, meets something walkable and stays unguarded. */
+    openEnds?: [boolean, boolean];
+};
+
+/**
+ * A balcony along the wall at `side`, `along` it and `style.depth` deep, its floor at `height`: a slab,
+ * walkable on top and solid at its own height, guarded along its front and its ends.
+ */
+export const addBalcony = (
+    context: ChunkContext,
+    side: Side,
+    along: Vec2,
+    height: number,
+    style: LevelStyle,
+    options: BalconyOptions = {},
+): void => {
+    const frame = wallFrame(side);
+    const depth: Vec2 = [0, style.depth];
+    const rect = frame.rect(along, depth);
+    const { thickness } = style;
+    context.mesh.prism(style.fascia, frame.outline(along, depth), [height - thickness, height], {
+        hidden: ['top', 'bottom'],
+    });
+    context.mesh.level(style.floor, rect, height);
+    context.mesh.level(style.underside, rect, height - thickness, 'down');
+    context.addFloorRegion(rect, height);
+    context.addBoxCollider(rect, { bottom: height - thickness, top: height - 0.02 });
+    for (const [a, b] of outside(options.front ?? along, options.gaps ?? []))
+        addEdgeGuard(context, frame.point(a, style.depth), frame.point(b, style.depth), height, style.guard);
+    const [openLow, openHigh] = options.openEnds ?? [false, false];
+    if (!openLow)
+        addEdgeGuard(context, frame.point(along[0], 0), frame.point(along[0], style.depth), height, style.guard);
+    if (!openHigh)
+        addEdgeGuard(context, frame.point(along[1], 0), frame.point(along[1], style.depth), height, style.guard);
+};
+
+/** Where a stair tower stands and how it meets the floors it serves. */
+export type StairTower = {
+    footprint: Rect;
+    /** The lane its flights arrive by and the lane they leave by, as ranges along the wall. */
+    arriving: Vec2;
+    leaving: Vec2;
+};
+
+export type StairTowerOptions = {
+    side: Side;
+    /** Middle of the lane the first flight climbs, along the wall. */
+    along: number;
+    /** 1 puts the lane the flights arrive by at greater `along`, -1 at less. */
+    hand: 1 | -1;
+    /** How far from the wall the flights start: the front edge of what they meet. */
+    depth: number;
+    /** Floor heights it climbs through, from the bottom: a switchback between each pair. */
+    heights: readonly number[];
+    /** For each height, whether the tower lays its own landing there instead of meeting a balcony. */
+    landings: readonly boolean[];
+    style: LevelStyle;
+};
+
+/** Floor heights from `from` to `to` in switchbacks of no more than {@link switchbackRise}. */
+export const towerHeights = (from: number, to: number): number[] => {
+    const count = Math.max(1, Math.ceil((to - from) / switchbackRise - 1e-6));
+    return Array.from({ length: count + 1 }, (_, index) => from + ((to - from) * index) / count);
+};
+
+/** How far into the room a tower reaches beyond `depth`, climbing through `heights`. */
+const towerReach = (heights: readonly number[], width: number): number => {
+    const halves = heights.slice(1).map((height, index) => (height - heights[index]) / 2);
+    const steps = Math.ceil(Math.max(...halves, 0.2) / maximumRise);
+    return steps * tread + width + 0.6;
+};
+
+/** The lanes of a tower: the first flight's and, `hand` beside it, the returning flight's. */
+const towerLanes = (along: number, hand: 1 | -1, width: number): { leaving: Vec2; arriving: Vec2 } => {
+    const other = along + hand * (width + laneGap);
+    return { leaving: [along - width / 2, along + width / 2], arriving: [other - width / 2, other + width / 2] };
+};
+
+/** The ground a tower would take, before it is built. */
+export const towerFootprint = (options: Omit<StairTowerOptions, 'landings' | 'style'>, width: number): Rect => {
+    const lanes = towerLanes(options.along, options.hand, width);
+    const low = Math.min(lanes.leaving[0], lanes.arriving[0]) - 0.15;
+    const high = Math.max(lanes.leaving[1], lanes.arriving[1]) + 0.15;
+    return wallFrame(options.side).rect(
+        [low, high],
+        [options.depth - width - 0.2, options.depth + towerReach(options.heights, width)],
+    );
+};
+
+/**
+ * A stair tower against the front edge of a balcony (or the floor beneath one): switchbacks stacked
+ * one over another, each climbing between two of `heights`, leaving the front edge by one lane and
+ * coming back to it by the other. Where no balcony meets it at a height, it lays its own landing there.
+ */
+export const addStairTower = (context: ChunkContext, options: StairTowerOptions): StairTower => {
+    const { side, depth, heights, style } = options;
+    const width = style.stair.width;
+    const frame = wallFrame(side);
+    const lanes = towerLanes(options.along, options.hand, width);
+    // A switchback lays its second flight a quarter turn from its heading, by its own `hand`: pick the
+    // hand that puts it at greater `along` when ours is 1.
+    const quarter = Math.cos(frame.heading + Math.PI / 2 - frame.alongAngle);
+    const turn: 1 | -1 = quarter * options.hand > 0 ? 1 : -1;
+    for (let index = 0; index < heights.length - 1; index++) {
+        const [from, to] = [heights[index], heights[index + 1]];
+        addSwitchback(context, {
+            start: frame.point(options.along, depth),
+            heading: frame.heading,
+            width,
+            heights: [from, (from + to) / 2, to],
+            gap: laneGap,
+            hand: turn,
+            material: style.stair.material,
+            sideMaterial: style.fascia,
+            guard: style.guard,
+        });
+    }
+    const [low, high] = [Math.min(lanes.leaving[0], lanes.arriving[0]), Math.max(lanes.leaving[1], lanes.arriving[1])];
+    const between: Vec2 = [
+        Math.min(lanes.leaving[1], lanes.arriving[1]),
+        Math.max(lanes.leaving[0], lanes.arriving[0]),
+    ];
+    for (let index = 1; index < heights.length - 1; index++) {
+        if (!options.landings[index]) continue;
+        const outline = frame.outline([low, high], [depth - width, depth]);
+        addSlab(context, outline, heights[index], {
+            thickness: 0.4,
+            material: style.stair.material,
+            sideMaterial: style.fascia,
+            guard: style.guard,
+            openEdges: [2],
+        });
+        addEdgeGuard(
+            context,
+            frame.point(between[0], depth),
+            frame.point(between[1], depth),
+            heights[index],
+            style.guard,
+        );
+    }
+    const footprint = towerFootprint(options, width);
+    context.placement.reserve(footprint);
+    return { footprint, ...lanes };
+};
+
+/** The gaps a tower leaves in the front edge of the balcony it meets at step `index` of its heights. */
+export const towerGaps = (tower: StairTower, index: number, count: number): Vec2[] => {
+    const gaps: Vec2[] = [];
+    if (index > 0) gaps.push(tower.arriving);
+    if (index < count - 1) gaps.push(tower.leaving);
+    if (gaps.length === 2) {
+        const [a, b] = [...gaps].sort((p, q) => p[0] - q[0]);
+        return [[a[0], b[1]]];
+    }
+    return gaps;
+};
+
+/** The end of a wall run at `along` 0 or the chunk's size: the side of the chunk it meets there. */
+const cornerSide = (side: Side, atStart: boolean): Side =>
+    edgeAxis(side) === 'x' ? (atStart ? 'w' : 'e') : atStart ? 'n' : 's';
+
+export type ReachOptions = {
+    /** Leaves out openings something else reaches. */
+    skip?: (opening: RaisedOpening) => boolean;
+    /** Walls that already carry balconies, whose corners the new ones keep clear of. */
+    crowded?: readonly Side[];
+};
+
+/**
+ * Reaches each raised opening of the room on foot, highest first: a balcony along the wall beneath it,
+ * and a stair tower doubling back up to the balcony from the floor, wherever one fits clear of what is
+ * already built.
+ */
+export const reachRaisedOpenings = (
+    context: ChunkContext,
+    style: LevelStyle,
+    options: ReachOptions = {},
+): RaisedOpening[] => {
+    const { size, random } = context;
+    const skip = options.skip ?? (() => false);
+    const openings = raisedOpenings(context);
+    const raisedSides = new Set([...openings.map((opening) => opening.side), ...(options.crowded ?? [])]);
+    const width = style.stair.width;
+    const pair = width * 2 + laneGap;
+    const reached: RaisedOpening[] = [];
+    for (const opening of openings) {
+        if (skip(opening)) continue;
+
+        const { side, level, span } = opening;
+        // Keep clear of the corners where another raised balcony runs along the wall beside this one.
+        const margin = (atStart: boolean) =>
+            raisedSides.has(cornerSide(side, atStart)) ? style.depth + 0.2 : worldConfig.wallHalfThickness + 0.05;
+        const [lowest, highest] = [margin(true), size - margin(false)];
+        const heights = towerHeights(0, level);
+        const middle = (span[0] + span[1]) / 2;
+        const hands: (1 | -1)[] = random.chance(0.5) ? [1, -1] : [-1, 1];
+        const placements = [0, -1.5, 1.5, -3, 3, -4.5, 4.5, -6, 6].flatMap((offset) =>
+            hands.map((hand) => {
+                const center = Math.min(highest - pair / 2 - 0.2, Math.max(lowest + pair / 2 + 0.2, middle + offset));
+                return { along: center - (hand * (width + laneGap)) / 2, hand };
+            }),
+        );
+        const fits = (along: number, hand: 1 | -1) => {
+            const footprint = towerFootprint({ side, along, hand, depth: style.depth, heights }, width);
+            const inside =
+                footprint.x0 > 0.2 && footprint.z0 > 0.2 && footprint.x1 < size - 0.2 && footprint.z1 < size - 0.2;
+            return inside && context.placement.isFree(footprint, { borderMargin: 0.1 }) && context.isClear(footprint);
+        };
+        const chosen = placements.find(({ along, hand }) => fits(along, hand)) ?? placements[0];
+        const tower = addStairTower(context, {
+            side,
+            along: chosen.along,
+            hand: chosen.hand,
+            depth: style.depth,
+            heights,
+            landings: heights.map(() => true),
+            style,
+        });
+        const along: Vec2 = [
+            Math.max(lowest, Math.min(span[0] - 0.6, tower.arriving[0] - 0.4, tower.leaving[0] - 0.4)),
+            Math.min(highest, Math.max(span[1] + 0.6, tower.arriving[1] + 0.4, tower.leaving[1] + 0.4)),
+        ];
+        addBalcony(context, side, along, level, style, { gaps: [tower.arriving] });
+        reached.push(opening);
+    }
+    return reached;
+};
+
+export type RingOptions = {
+    /** The walls the galleries run along: neighbours round the hall, so every tier is one walk. */
+    sides: Side[];
+    /** Floor heights of the tiers, from the lowest. */
+    tiers: number[];
+    /** The wall the stair tower climbs against. */
+    towerSide: Side;
+    style: LevelStyle;
+};
+
+/** The well a ring of galleries leaves open in the middle of the hall. */
+export const ringWell = (context: ChunkContext, ringSides: readonly Side[], depth: number): Rect => {
+    const edge = worldConfig.wallHalfThickness;
+    const reach = (side: Side) => (ringSides.includes(side) ? edge + depth : edge);
+    return { x0: reach('w'), z0: reach('n'), x1: context.size - reach('e'), z1: context.size - reach('s') };
+};
+
+/**
+ * Galleries stacked round a tall hall, a tier at each of `tiers` along each of `sides`, joined at the
+ * corners, with one stair tower climbing through all of them. Returns the open well, or nothing when
+ * the tower finds no room, having built nothing.
+ */
+export const addRingTiers = (context: ChunkContext, options: RingOptions): Rect | undefined => {
+    const { size, random } = context;
+    const { style, towerSide, tiers } = options;
+    const has = (side: Side) => options.sides.includes(side);
+    const edge = worldConfig.wallHalfThickness;
+    const width = style.stair.width;
+    const pair = width * 2 + laneGap;
+    const well = ringWell(context, options.sides, style.depth);
+    const heights = [0, ...tiers];
+    // Each wall's run, and where its front edge borders the well.
+    const run = (side: Side): { along: Vec2; front: Vec2; ends: [boolean, boolean] } => {
+        const [low, high] = [cornerSide(side, true), cornerSide(side, false)];
+        const end = (corner: Side) => (context.info.edges[corner].shape.kind === 'open' ? 0.6 : edge);
+        if (edgeAxis(side) === 'x')
+            return {
+                along: [end(low), size - end(high)],
+                front: [
+                    has(low) ? edge + style.depth : end(low),
+                    has(high) ? size - edge - style.depth : size - end(high),
+                ],
+                ends: [end(low) === edge, end(high) === edge],
+            };
+        const along: Vec2 = [
+            has(low) ? edge + style.depth : end(low),
+            has(high) ? size - edge - style.depth : size - end(high),
+        ];
+        return { along, front: along, ends: [has(low) || end(low) === edge, has(high) || end(high) === edge] };
+    };
+    const towerRun = run(towerSide);
+    const [first, last] = [towerRun.front[0] + 0.4, towerRun.front[1] - pair - 0.4];
+    if (last < first) return undefined;
+    let tower: { along: number; hand: 1 | -1 } | undefined;
+    for (let attempt = 0; attempt < 16 && !tower; attempt++) {
+        const hand: 1 | -1 = random.chance(0.5) ? 1 : -1;
+        const low = random.range(first, last);
+        const along = hand === 1 ? low + width / 2 : low + pair - width / 2;
+        const footprint = towerFootprint({ side: towerSide, along, hand, depth: style.depth, heights }, width);
+        if (context.placement.isFree(footprint, { borderMargin: 0.1 }) && context.isClear(footprint))
+            tower = { along, hand };
+    }
+    if (!tower) return undefined;
+
+    const built = addStairTower(context, {
+        side: towerSide,
+        ...tower,
+        depth: style.depth,
+        heights,
+        landings: heights.map(() => false),
+        style,
+    });
+    tiers.forEach((height, tier) => {
+        for (const side of options.sides) {
+            const { along, front, ends } = run(side);
+            const gaps = side === towerSide ? towerGaps(built, tier + 1, heights.length) : [];
+            addBalcony(context, side, along, height, style, { gaps, front, openEnds: ends });
+        }
+    });
+    return well;
+};
+
+export type TerraceStyle = {
+    top: MaterialKey;
+    wall: MaterialKey;
+    guard: GuardOptions;
+    depth: number;
+    stairWidth: number;
+};
+
+/**
+ * The way down from a terrace at `level` along the wall at `side`: one flight of steps off its front, or
+ * a stair tower where the climb is too long for a flight. Returns the stretch of its front it leaves open.
+ */
+const terraceStairs = (
+    context: ChunkContext,
+    side: Side,
+    rect: Rect,
+    along: Vec2,
+    level: number,
+    style: TerraceStyle,
+): Vec2 => {
+    const middle = (along[0] + along[1]) / 2;
+    const flightLength = Math.ceil(level / 0.17) * tread;
+    if (flightLength + style.depth <= context.size - 3) {
+        addStairs(context, rect, level, {
+            side: oppositeSide[side],
+            width: style.stairWidth,
+            along: middle,
+            material: style.top,
+        });
+        return [middle - style.stairWidth / 2, middle + style.stairWidth / 2];
+    }
+    const heights = towerHeights(0, level);
+    const tower = addStairTower(context, {
+        side,
+        along: middle - (style.stairWidth + laneGap) / 2,
+        hand: 1,
+        depth: style.depth,
+        heights,
+        landings: heights.map(() => true),
+        style: {
+            floor: style.top,
+            fascia: style.wall,
+            underside: style.wall,
+            guard: style.guard,
+            stair: { width: Math.min(style.stairWidth, 1.6), material: style.top },
+            depth: style.depth,
+            thickness: 0.4,
+        },
+    });
+    return tower.arriving;
+};
+
+/**
+ * Outdoors, raised openings are reached from terraces: a solid platform against the edge at the
+ * opening's level, its face a retaining wall, guarded where it drops, with a flight of steps down to the
+ * ground, or a stair tower where the climb is too long for one flight.
+ */
+export const addTerraces = (context: ChunkContext, style: TerraceStyle): void => {
+    const { size } = context;
+    const openings = raisedOpenings(context);
+    const raisedSides = new Set(openings.map((opening) => opening.side));
+    for (const opening of openings) {
+        const { side, level, span } = opening;
+        const frame = wallFrame(side);
+        const margin = (atStart: boolean) => (raisedSides.has(cornerSide(side, atStart)) ? style.depth + 0.3 : 0.12);
+        const whole = context.info.edges[side].shape.kind === 'open';
+        const along: Vec2 = whole
+            ? [margin(true), size - margin(false)]
+            : [Math.max(margin(true), span[0] - 1.6), Math.min(size - margin(false), span[1] + 1.6)];
+        const rect = frame.rect(along, [0, style.depth]);
+        context.mesh.level(style.top, rect, level);
+        context.mesh.box(style.wall, [rect.x0, 0, rect.z0], [rect.x1, level, rect.z1], ['top', 'bottom']);
+        context.addFloorRegion(rect, level);
+        context.flatten(rect);
+        context.placement.reserve(rect);
+        const gap = terraceStairs(context, side, rect, along, level, style);
+        for (const [a, b] of outside(along, [gap]))
+            addEdgeGuard(
+                context,
+                frame.point(a, style.depth - 0.06),
+                frame.point(b, style.depth - 0.06),
+                level,
+                style.guard,
+            );
+        for (const end of [0, 1] as const) {
+            const u = along[end] + (end === 0 ? 0.06 : -0.06);
+            addEdgeGuard(context, frame.point(u, 0), frame.point(u, style.depth), level, style.guard);
+        }
+    }
+};

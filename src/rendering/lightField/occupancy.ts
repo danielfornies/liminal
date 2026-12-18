@@ -11,9 +11,13 @@ export type Occupancy = { origin: Vec2; cell: number; columns: number; rows: num
 /** How close to a cell's centre a solid must come to block the cell: just over half a cell, so no wall slips through. */
 const blockRadius = 0.3;
 
-/** Whether a collider is tall and grounded enough to cast light's shadow: walls and columns, not railings. */
-export const castsLightShadow = (collider: Collider): boolean =>
-    (collider.bottom ?? Number.NEGATIVE_INFINITY) <= 0.6 && (collider.top ?? Number.POSITIVE_INFINITY) >= 2;
+/**
+ * Whether a collider is tall and grounded enough to cast light's shadow: walls and columns, not railings.
+ * Heights are from `floor`, the world height of the floor plane of the chunk being lit.
+ */
+export const castsLightShadow = (collider: Collider, floor = 0): boolean =>
+    (collider.bottom ?? Number.NEGATIVE_INFINITY) <= floor + 0.6 &&
+    (collider.top ?? Number.POSITIVE_INFINITY) >= floor + 2;
 
 const segmentDistance = ([px, pz]: Vec2, [ax, az]: Vec2, [bx, bz]: Vec2): number => {
     const [dx, dz] = [bx - ax, bz - az];
@@ -48,12 +52,18 @@ export const colliderDistance = (collider: Collider, point: Vec2): number => {
 };
 
 /** Rasterises the light-blocking colliders over `size` metres from `origin`. */
-export const buildOccupancy = (colliders: Iterable<Collider>, origin: Vec2, size: Vec2, cell = 0.5): Occupancy => {
+export const buildOccupancy = (
+    colliders: Iterable<Collider>,
+    origin: Vec2,
+    size: Vec2,
+    cell = 0.5,
+    floor = 0,
+): Occupancy => {
     const columns = Math.ceil(size[0] / cell);
     const rows = Math.ceil(size[1] / cell);
     const blocked = new Uint8Array(columns * rows);
     for (const collider of colliders) {
-        if (!castsLightShadow(collider)) continue;
+        if (!castsLightShadow(collider, floor)) continue;
 
         const { x0, z0, x1, z1 } = colliderBounds(collider);
         const first = (value: number, start: number) => Math.max(0, Math.floor((value - blockRadius - start) / cell));

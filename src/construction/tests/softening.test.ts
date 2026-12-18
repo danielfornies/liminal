@@ -19,10 +19,12 @@ const chunkInfo = (zone: ZoneId, edges: Partial<Record<Side, EdgeShape>> = {}, b
                 key: side,
                 shape: edges[side] ?? { kind: 'wall' },
                 neighbor: { zone: beyond, archetype: 'colonnade', variant: 0 },
+                rise: 0,
+                level: 0,
             },
         ]),
     ) as ChunkInfo['edges'],
-    terrainCorners: [0, 0, 0, 0],
+    elevation: 0,
     worldSeed: 1,
 });
 
