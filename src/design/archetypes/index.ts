@@ -66,10 +66,13 @@ export type ArchetypeId = keyof typeof archetypes;
 
 export const isArchetypeId = (value: string): value is ArchetypeId => value in archetypes;
 
+/** Zones that grow another zone's rooms: the real bedroom is the dream's own room. */
+const grownAs: Partial<Record<ZoneId, ZoneId>> = { realBedroom: 'bedroom' };
+
 /** Relative odds of each archetype that grows in `zone`. */
 export const archetypeWeights = (zone: ZoneId): Partial<Record<ArchetypeId, number>> =>
     Object.fromEntries(
         typedKeys(archetypes)
-            .filter((id) => archetypes[id].zone === zone)
+            .filter((id) => archetypes[id].zone === (grownAs[zone] ?? zone))
             .map((id) => [id, archetypes[id].weight]),
     );

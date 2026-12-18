@@ -4,7 +4,9 @@ import { addPlainChair, addSkyWindow } from '../../construction/elements/surreal
 import { addBed, addFlushLight, addLampTable } from '../../construction/props/grandProps';
 import { addBookcase, addWardrobe } from '../../construction/props/homeProps';
 import { drawPainting } from '../../construction/props/sculptureProps';
+import { rectOf } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import { bedroomConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { yawToward } from './recipes';
@@ -48,6 +50,9 @@ const addWritingDesk = (context: ChunkContext, position: Vec2): void =>
  * asleep. A made double bed with the lamp beside it still on (the ceiling light off) and the alarm clock glowing, a window onto
  * the morning, a desk, a wardrobe, a few shelves of books, slippers waiting by the bed, and a shut door.
  * Out through that door lies the world; the way out of it is the way to wake.
+ *
+ * Built in the `realBedroom` zone, it is the same room as it really is, found on coming home through the
+ * exit: broad daylight through the window, and the lamp switched off.
  */
 const bedroom: Archetype = {
     zone: 'bedroom',
@@ -72,13 +77,18 @@ const bedroom: Archetype = {
                 wainscot: { material: 'doorFrame', height: context.info.zone.wainscotHeight },
             },
         );
+        const real = context.info.record.zone === 'realBedroom';
         addSkyWindow(context, 'w', [1.4, 2.9], [0.95, 2.1]);
+        if (real) {
+            context.addLight([0.9, 1.6, 2.15], { color: 0xfff1dc, candela: 12, behavior: steadyLight });
+            context.addDaylight(rectOf(0.3, 0.3, room.x1 - 0.2, room.z1 - 0.2), ceilingHeight);
+        }
         mesh.box('bedroomRug', [1.25, 0, 1.55], [3.95, 0.012, 4.45], ['bottom']);
 
         addBed(context, { position: bed.center, turns: 2 }, 'quilt');
         addLampTable(context, { position: [bed.center[0] - 1.3, room.z1 - 0.42], turns: 0 }, false);
         const nightstand: Vec2 = [bed.center[0] + 1.3, room.z1 - 0.42];
-        addLampTable(context, { position: nightstand, turns: 0 });
+        addLampTable(context, { position: nightstand, turns: 0 }, true, !real);
         // The alarm clock, its red figures turned towards the pillow.
         const [clockX, clockZ] = [nightstand[0] - 0.2, nightstand[1] - 0.04];
         mesh.roundedBox(

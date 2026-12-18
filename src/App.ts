@@ -484,7 +484,10 @@ export class App {
         return awake === false ? 'home' : 'awake';
     }
 
-    /** Through the exit: the view whites out, and clears on the player standing inside their bedroom door. */
+    /**
+     * Through the exit: the view whites out, and clears on the player standing inside their bedroom door,
+     * the real bedroom now, in daylight.
+     */
     private comeHome({ position, yaw }: Stance): void {
         this.layout.save.awake = false;
         this.doors.shut(bedroomDoorKey);
@@ -543,6 +546,7 @@ export class App {
         const { save } = this.layout;
         save.escaped ??= { seconds: save.playSeconds ?? 0, places: Object.keys(save.chunks).length };
         this.audio.exitReached();
+        if (this.layout.wakeBedroom()) this.streamer.rebuild(bedroomConfig.chunk);
         const homecoming = this.streamer.ensure(bedroomConfig.chunk).spawn?.homecoming;
         if (homecoming) {
             this.comeHome(homecoming);

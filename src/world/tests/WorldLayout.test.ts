@@ -39,6 +39,15 @@ describe('WorldLayout', () => {
         }
     });
 
+    test('finds the bedroom real on coming home, walled in as before', () => {
+        const layout = new WorldLayout(7, emptySave());
+        const edges = layout.edgesOf({ x: 0, z: 0 });
+        expect(layout.wakeBedroom()).toBe(true);
+        expect(layout.chunk({ x: 0, z: 0 })).toEqual({ zone: 'realBedroom', archetype: 'bedroom', variant: 0 });
+        expect(layout.edgesOf({ x: 0, z: 0 })).toEqual(edges);
+        expect(layout.wakeBedroom()).toBe(false);
+    });
+
     test('keeps the hall a world started in before there was a bedroom, never walled in', () => {
         const save = emptySave();
         save.chunks['0,0'] = { zone: 'spa', archetype: 'grandPool', variant: 0 };

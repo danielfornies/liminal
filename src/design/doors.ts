@@ -30,6 +30,7 @@ export const doorConfig = {
         field: 0.6,
         desert: 0.5,
         bedroom: 1,
+        realBedroom: 1,
     } satisfies Record<ZoneId, number>,
     /** Odds between two different zones: kin, and unrelated. */
     betweenOdds: { kin: 0.85, foreign: 0.97 },
@@ -51,6 +52,7 @@ export const doorConfig = {
         field: 'gate',
         desert: 'gate',
         bedroom: 'panel',
+        realBedroom: 'panel',
     } satisfies Record<ZoneId, DoorStyle>,
     /** How doors stand when first found: shut, ajar, or wide open. */
     initial: {
@@ -80,6 +82,7 @@ export const doorConfig = {
         field: 0,
         desert: 0,
         bedroom: 0,
+        realBedroom: 0,
     } satisfies Record<ZoneId, number>,
     /** Where the world frays, the odds that a door sinks into the floor instead, as if it were never there. */
     sinkOdds: 0.15,
@@ -105,7 +108,7 @@ export type DoorPlan = { owner: 0 | 1; style: DoorStyle; motion: DoorMotion; ini
  */
 export const planDoor = (seed: number, edgeKey: string, a: ZoneId, b: ZoneId): DoorPlan | undefined => {
     // The bedroom's own door is always there, shut when you wake, and swings into the room.
-    const home = [a, b].indexOf('bedroom');
+    const home = [a, b].findIndex((zone) => zone === 'bedroom' || zone === 'realBedroom');
     if (home !== -1)
         return { owner: home === 0 ? 0 : 1, style: 'panel', motion: 'swing', initial: 0, hingeAtStart: false };
 

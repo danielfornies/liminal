@@ -52,6 +52,7 @@ export const zoneMoods: Record<ZoneId, MusicMood> = {
     field: { brightness: 0.75, depth: 0.35, motion: 0.3, intensity: 0.4, texture: 0.5 },
     desert: { brightness: 0.8, depth: 0.3, motion: 0.15, intensity: 0.4, texture: 0.4 },
     bedroom: { brightness: 0.55, depth: 0.4, motion: 0.15, intensity: 0.15, texture: 0.3 },
+    realBedroom: { brightness: 0.85, depth: 0.25, motion: 0.15, intensity: 0.1, texture: 0.2 },
 };
 
 /**

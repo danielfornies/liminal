@@ -343,6 +343,21 @@ describe('the bedroom', () => {
         }
     });
 
+    test('is the same room for real, by day with the lamp off', () => {
+        const [dream] = bedrooms();
+        const layout = new WorldLayout(3, emptySave());
+        layout.wakeBedroom();
+        const real = build(layout.commitInfo({ x: 0, z: 0 }));
+        expect(real.contents().colliders).toEqual(dream.contents().colliders);
+        const warmLamps = (context: ChunkContext) =>
+            context.contents().fixtures.filter((fixture) => fixture.position[1] > 1 && fixture.position[1] < 1.1);
+        expect(warmLamps(dream)).toHaveLength(1);
+        expect(warmLamps(real)).toHaveLength(0);
+        const light = (context: ChunkContext) =>
+            context.contents().fixtures.reduce((sum, fixture) => sum + fixture.candela, 0);
+        expect(light(real)).toBeGreaterThan(light(dream) * 2);
+    });
+
     test('wakes the player in bed, and lets them walk between the door, the bedside and the way in', () => {
         for (const context of bedrooms()) {
             const { spawn } = context.contents();

@@ -147,6 +147,19 @@ export class WorldLayout {
         this.dirty = true;
     }
 
+    /**
+     * Makes the bedroom the real one, as found on coming home through the exit. Returns whether anything
+     * changed: not where it already is, nor where the origin holds something other than the bedroom.
+     */
+    wakeBedroom(): boolean {
+        const { chunk } = bedroomConfig;
+        const record = this.chunk(chunk);
+        if (record.archetype !== 'bedroom' || record.zone === 'realBedroom') return false;
+
+        this.update(chunk, { zone: 'realBedroom' });
+        return true;
+    }
+
     /** Forgets a chunk and its edges: they come from the rules again. */
     reset(coordinates: ChunkCoordinates): void {
         delete this.save.chunks[chunkKey(coordinates)];

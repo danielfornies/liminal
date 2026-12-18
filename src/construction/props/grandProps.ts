@@ -263,16 +263,17 @@ const lampTableProfiles = {
     ],
 } satisfies Record<string, Vec2[]>;
 
-/** A small round table on a turned pedestal, with a glowing shaded lamp on it when `lamp` is set. */
-export const addLampTable = (context: ChunkContext, placement: PropPlacement, lamp = true): void =>
+/** A small round table on a turned pedestal, with a shaded lamp on it when `lamp` is set, glowing unless not `lit`. */
+export const addLampTable = (context: ChunkContext, placement: PropPlacement, lamp = true, lit = true): void =>
     context.withFrame(placement, () => {
         const { mesh } = context;
         mesh.lathe('teak', [0, 0, 0], lampTableProfiles.table, 20);
         if (lamp) {
             mesh.lathe('brass', [0, 0.645, 0], lampTableProfiles.lampBase, 12);
-            addGlow(context, 'bulbWarm', { behavior: steadyLight, lightPosition: [0, 1.05, 0], candela: 3 }, (slot) =>
-                mesh.sphere(slot, [0, 1.02, 0], 0.045, 8),
-            );
+            const bulb = (slot: SlotInput) => mesh.sphere(slot, [0, 1.02, 0], 0.045, 8);
+            if (lit)
+                addGlow(context, 'bulbWarm', { behavior: steadyLight, lightPosition: [0, 1.05, 0], candela: 3 }, bulb);
+            else bulb('plasticWhite');
             mesh.lathe('plasticBeige', [0, 0.93, 0], lampTableProfiles.shadeOutside, 16);
             mesh.lathe('plasticBeige', [0, 0.93, 0], lampTableProfiles.shadeInside, 16);
             mesh.sphere('brass', [0, 1.23, 0], 0.015, 6);

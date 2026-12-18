@@ -110,6 +110,7 @@ const homes: Record<ZoneId, Home> = {
     desert: 'land',
     poolrooms: 'dream',
     bedroom: 'house',
+    realBedroom: 'house',
 };
 
 /** Rooms whose solid walls stay bare, so a window or a door can appear in them without meeting a mural. */
