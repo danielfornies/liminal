@@ -16,7 +16,7 @@ export const outdoorZones = {
         soundscape: { beds: { wind: 0.7, city: 0.25, drone: 0.2 }, reverb: 0.05, eventsPerMinute: 0.8 },
         atmosphere: {
             fog: { color: '#8f9496', densityPerMeter: 0.03 },
-            sky: { zenithColor: '#59646e', stars: 0, clouds: 0.9 },
+            sky: { zenithColor: '#59646e', stars: 0, clouds: 0.8 },
             hemisphere: { skyColor: '#b8c0c6', groundColor: '#4a4a3a', intensity: 0.9 },
             sun: { intensity: 1.2, color: '#ffd6b0' },
             environment: { intensity: 0.25 },

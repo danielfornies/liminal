@@ -103,8 +103,8 @@ void main() {
     float billow = shape * 0.75 + detail * 0.25;
     float threshold = mix(0.78, 0.18, cover);
     float cloud = smoothstep(threshold, threshold + 0.32, billow);
-    // A heavy sky is overcast between its billows too.
-    cloud = mix(cloud, 1.0, cover * cover * cover * 0.55);
+    // A heavy sky is overcast between its billows too, though its billows still show.
+    cloud = mix(cloud, 1.0, cover * cover * cover * 0.35);
     cloud *= smoothstep(-0.02, 0.12, up) * smoothstep(0.0, 0.15, cover);
 
     // Cloud is lit by the sky around it, the haze below (a city's glow at night) and the sun behind it:
@@ -112,12 +112,13 @@ void main() {
     vec3 ambient = zenith.rgb * 0.55 + haze.rgb * 0.75;
     float thickness = smoothstep(0.35, 1.0, billow);
     vec3 lit = ambient + sunTint * sunStrength * (0.25 + 0.45 * pow(toSun, 3.0));
-    vec3 cloudColor = mix(lit * 1.15, ambient * 0.6, thickness * 0.7);
+    vec3 cloudColor = mix(lit * 1.25, ambient * 0.45, thickness * 0.85);
     cloudColor += sunTint * sunStrength * pow(toSun, 12.0) * (1.0 - thickness) * 0.8;
     sky = mix(sky, cloudColor, cloud);
 
     // The haze between the eye and the sky, marched through the places the ray crosses, thinning with
-    // height so the zenith shows overhead.
+    // height so the zenith shows overhead. Under a cloud deck the haze lies low, as fog does beneath
+    // an overcast, so the clouds above it still show.
     float stepLength = u_skyDistance / float(SKY_HAZE_STEPS);
     float opticalDepth = 0.0;
     float transmittance = 1.0;
@@ -125,7 +126,7 @@ void main() {
     for (int i = 0; i < SKY_HAZE_STEPS; i++) {
         vec3 point = cameraPosition + direction * (float(i) + 0.5) * stepLength;
         vec4 fog = skyAir(point.xz, 0.0);
-        float thinning = exp(-max(point.y - 4.0, 0.0) * u_atmosphereWindow.w);
+        float thinning = exp(-max(point.y - 4.0, 0.0) * u_atmosphereWindow.w * (1.0 + 1.8 * cover));
         opticalDepth += fog.a * thinning * stepLength;
         float remaining = exp(-opticalDepth * opticalDepth);
         scattered += (transmittance - remaining) * fog.rgb;
