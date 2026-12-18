@@ -13,6 +13,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { AudioEngine } from './audio/AudioEngine';
 import { airLayer, reflectiveLayer } from './construction/buildChunk';
 import type { OddityId } from './design/oddities';
+import { strangenessAt } from './design/strangeness';
 import { worldConfig } from './design/worldConfig';
 import { zones } from './design/zones';
 import { MaterialLibrary } from './materials/MaterialLibrary';
@@ -322,7 +323,7 @@ export class App {
             this.zone = zone;
             this.audio.setZone(zone);
         }
-        this.audio.update(zone);
+        this.audio.update(zone, strangenessAt(this.layout.seed, focus));
         this.wade(deltaSeconds);
         this.doors.update(deltaSeconds, this.streamer.hungDoors(), {
             position: focus,
