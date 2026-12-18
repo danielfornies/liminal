@@ -1,0 +1,6 @@
+# Dependency build scripts. pnpm (since 11) runs a dependency's install scripts only when it is
+# listed here, and fails the install if an unlisted one wants to build.
+allowBuilds:
+  # Both arrive with wrangler (the deploy CLI) and only fetch their platform binaries.
+  esbuild: true
+  workerd: true

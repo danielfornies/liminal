@@ -111,6 +111,19 @@ The **Tiled Dream** zone (`zones/baths.ts`, `archetypes/poolrooms.ts`) is a fami
 
 `audio/` is fully procedural. Each zone's `soundscape` mixes nine looping beds (`water`, `hum`, `buzz`, `rain`, `wind`, `steam`, `drone`, `city`, `fire`; `audio/soundBeds.ts`) at its own levels, and crossfades as you walk between zones. Beds bring their accents with them: drips with water, ticks with rain, crackles with fire. Distant unexplained thuds, creaks, knocks and clanks (`audio/soundEvents.ts`) come at the zone's `eventsPerMinute`, and everything passes through a reverb as wet as the zone's `reverb`.
 
+## Hosting
+
+The game is a static build on Cloudflare Pages (project `liminal`, `wrangler.toml`), behind Cloudflare Access so only invited emails can open it.
+
+```sh
+pnpm exec wrangler login   # once
+pnpm run deploy            # build, then upload dist/
+```
+
+Deploy from this machine, not CI: the music in `public/music/` is not in the repository, so a build anywhere else ships silent. It is also the working tree that gets built, uncommitted changes included. Pages takes files up to 25 MiB; the largest track is about 17 MB.
+
+Access is set up once in the Cloudflare dashboard, under Zero Trust → Access → Applications: a self-hosted application for `liminal.pages.dev` (and `*.liminal.pages.dev` for preview deployments) with an Allow policy listing the invited emails. They log in with a one-time code sent to their email. Without that application the site is public.
+
 ## The exit
 
 Each world starts in the origin hall. One chunk, 5 to 8 chunks away (`worldConfig.exit`), holds a glowing door marked EXIT; where it is depends on the seed and is kept in the save. Walking through it ends the game and shows how long it took and how many places you passed through.
