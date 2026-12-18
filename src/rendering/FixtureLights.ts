@@ -1,6 +1,7 @@
 import { PointLight, type Scene, type Vector3 } from 'three';
 import { lightColor, lightLevel } from '../shared/lightBehavior';
 import { clamp, smoothstep } from '../shared/math';
+import type { Vec3 } from '../types/geometry';
 import type { LightFixture } from '../types/world';
 
 /** A fixture and the light seed of the chunk it belongs to. */
@@ -25,7 +26,8 @@ export class FixtureLights {
         });
     }
 
-    update(focus: Vector3, fixtures: SeededFixture[], seconds: number): void {
+    /** Lights the fixtures nearest `focus`; `power` scales each by where it hangs, as when the power fails. */
+    update(focus: Vector3, fixtures: SeededFixture[], seconds: number, power?: (position: Vec3) => number): void {
         const ranked = fixtures
             .filter((entry) => !entry.fixture.fill)
             .map((entry) => {
@@ -48,7 +50,8 @@ export class FixtureLights {
             const { fixture, seed } = candidate.entry;
             light.position.set(...fixture.position);
             light.color.setHex(lightColor(fixture.behavior, fixture.color, seconds, seed));
-            light.intensity = fixture.candela * lightLevel(fixture.behavior, seconds, seed) * candidate.weight;
+            const supply = power ? power(fixture.position) : 1;
+            light.intensity = fixture.candela * lightLevel(fixture.behavior, seconds, seed) * candidate.weight * supply;
             light.distance = candidate.reach * 1.4;
         });
     }

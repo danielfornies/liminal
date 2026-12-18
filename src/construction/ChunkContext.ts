@@ -366,7 +366,21 @@ export class ChunkContext {
 
     /** Colliders may stop only bodies within a `span` of heights (see {@link ColliderSpan}). */
     addBoxCollider(rect: Rect, span: ColliderSpan = {}): void {
-        this.colliders.push({ shape: 'box', ...this.mesh.toChunkRect(rect), ...this.liftSpan(span) });
+        const bounds = this.mesh.toChunkRect(rect);
+        const area = (rect.x1 - rect.x0) * (rect.z1 - rect.z0) * this.mesh.frameScale ** 2;
+        // A prop turned well off the grid stops bodies at its own outline, not at the square round it, which
+        // would close a walk past a bench set on a diagonal.
+        if ((bounds.x1 - bounds.x0) * (bounds.z1 - bounds.z0) > area * 1.2 + 1e-6) {
+            const corners: Vec2[] = [
+                [rect.x0, rect.z0],
+                [rect.x1, rect.z0],
+                [rect.x1, rect.z1],
+                [rect.x0, rect.z1],
+            ];
+            this.addPolygonCollider(corners, span);
+            return;
+        }
+        this.colliders.push({ shape: 'box', ...bounds, ...this.liftSpan(span) });
     }
 
     /** A stretch of a room's wall, floor to ceiling: it stops the player and the light of lamps behind it. */

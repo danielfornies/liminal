@@ -1,5 +1,7 @@
+import { worldConfig } from '../../design/worldConfig';
+import type { ChunkContents } from '../../types/chunk';
 import type { Collider, FloorRegion } from '../../types/world';
-import { blocksBodyAt, chooseFloorRegion, regionHeight } from '../WorldPhysics';
+import { blocksBodyAt, chooseFloorRegion, regionHeight, WorldPhysics } from '../WorldPhysics';
 
 const slab = (height: number): FloorRegion => ({ x0: 0, z0: 0, x1: 4, z1: 4, height, water: false });
 
@@ -36,5 +38,27 @@ describe('blocksBodyAt', () => {
 
     test('stops everyone when it has no span', () => {
         expect(blocksBodyAt({ shape: 'circle', center: [0, 0], radius: 1 }, -10)).toBe(true);
+    });
+});
+
+describe('crouching', () => {
+    // The roof of a crawlway: a ceiling 1.3 m over the floor.
+    const crawlRoof: Collider = { shape: 'box', x0: 0, z0: 0, x1: 4, z1: 1.2, bottom: 1.3 };
+    const physics = new WorldPhysics({
+        around: () => [{ colliders: [crawlRoof] } as unknown as ChunkContents],
+        chunkAt: () => undefined,
+    });
+
+    test('lets a crouching body under a ceiling that stops it upright', () => {
+        expect(blocksBodyAt(crawlRoof, 0)).toBe(true);
+        expect(blocksBodyAt(crawlRoof, 0, worldConfig.crouch.bodyHeight)).toBe(false);
+        // Wading deep enough, the body passes upright.
+        expect(blocksBodyAt(crawlRoof, -0.5)).toBe(false);
+    });
+
+    test('keeps a body crouched until it is out from under the ceiling', () => {
+        expect(physics.hasHeadroom([2, 0.6], 0.3, 0)).toBe(false);
+        expect(physics.hasHeadroom([2, 1.6], 0.3, 0)).toBe(true);
+        expect(physics.resolveCircle([2, 0.6], 0.3, 0, worldConfig.crouch.bodyHeight)).toEqual([2, 0.6]);
     });
 });

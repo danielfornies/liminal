@@ -16,6 +16,7 @@ pnpm build
 | Key | Action |
 | --- | --- |
 | WASD / Shift | walk / run |
+| C | crouch, and stand again; under a ceiling too low to stand, you stay down until there is room |
 | E | open or close the door you look at; sit on the chair, bench or lounger you look at; lean on the railing in front of you; get up again (so does walking); at home, go to sleep in the bed, or go out of the front door |
 | M | map |
 | G | graphics quality (high → medium → low) |
@@ -40,6 +41,7 @@ pnpm build
 - `?view=x,z,yawDegrees,pitchDegrees[,height]`: pins the camera and skips the title screen. Use it for screenshots; `height` stands the camera on a floor above or below the ground, such as a bridge or the bottom of a shaft.
 - `?zone=<id>` / `?archetype=<id>`: builds every chunk as that zone or room recipe, for checking one in isolation.
 - `?oddity=<id>`: puts that oddity (see below) in every chunk where it fits, for checking one in isolation.
+- `?unease=<kind>`: plays that uneasy moment (see Unease) a few seconds after entering and every half minute after, wherever you are, for trying one out: `follower`, `brownout`, `hush`, `breath`, `whisper`, `runner`, `knock`, `doorShut`, `swell` or `glimpse`.
 
 ## How the world stays stable
 
@@ -71,6 +73,18 @@ Some places at the edges of the map:
 - **Megastructure** (`archetypes/megastructure.ts`, its own family, kin to the concrete halls): a void crossed by grated bridges, with a stair winding down its walls; a stair canyon climbing to a door that opens onto nothing; a pipe gallery; and a colonnade of pillars too big for any building. Every solid wall is honeycombed with dark cells.
 - **Furniture store** (`archetypes/furnitureStore.ts`, family `retail`, with the car park and the arcade): a showroom path with arrows on the floor between staged room sets, a self-serve warehouse of pallet racking, a bed department, and the checkouts.
 - **Abandoned fair** (`archetypes/fair.ts`, family `fairground`, which runs into the empty lots and the forest): a midway of stalls under festoons, a carousel, a big wheel and the dodgems, almost every bulb dead.
+
+### Burrows
+
+Every zone's range of sizes runs from its great halls down to burrows (`archetypes/burrows.ts`): a chunk that is solid mass but for a hall inside each opening, a chamber somewhere in the middle, and straight passages between them. A passage is either too low to walk upright, so you pass it crouched (C; the prompt says so when a low ceiling is ahead), too narrow for two, or flooded, so you wade through it with the vault a hand over your head. `construction/elements/burrows.ts` hollows the mass out on a 10 cm grid: walls, barrel vaults or flat soffits, sunk floors with steps down into the water, and over each passage a collider that stops a body upright but not crouched (`worldConfig.crouch`). The burrows so far:
+
+- **Flooded culverts** (spa): tiled vaults springing just above thigh-deep water, to a cistern; the only light comes up through the water.
+- **Drowned passage** (night pools): black tile, the water to the chest, the vault just clearing your head.
+- **Crawl ducts** (back-of-house), **culverts** (concrete halls) and **maintenance crawlways** (megastructure): dry ducts about 1.3 m high, piped and cabled, with a caged bulb here and there.
+- **Servants' passages** (hotel) and **passages in the walls** (palace): a metre wide, between hidden halls.
+- **Ginnels** (back alleys): covered passages a body wide through a block of houses, between yards walled to the sky.
+
+The halls and the way across the chamber are kept clear of anything placed later, even of what is set down by checking the floor rather than claiming it, such as furniture adrift in the water (`ChunkContext.keptClear`). None of them climb (`takesStairs: false`), and they are rare, so dead ends, which favour a zone's rarer rooms, find them more often.
 
 ## The journey
 
@@ -190,6 +204,12 @@ Some rooms are surreal by design (`archetypes/surreal.ts`):
 - a living room left out in the field, on the street or in the desert
 
 The **Tiled Dream** zone (`zones/baths.ts`, `archetypes/poolrooms.ts`) is a family of white-tiled pool halls under even, sourceless light. It has wading halls, a sky basin with a door standing in the water, a slide hall with a spiral stair, and tiled quarters. The pieces these rooms share are in `construction/elements/surreal.ts`.
+
+## Unease
+
+Now and then, something is wrong (`design/unease.ts`, played out by `world/Unease.ts`). Steps keep pace a beat behind yours, and stop when you turn round; the lamps around you stutter and die, the hum with them, and in the dark a breath or a knock; the sound of the place drains away to a ringing in the ears, until a door slams; breath, or a whisper, close at one shoulder; someone running far off; three knocks on the wall beside you; a door you passed swings shut behind you; a low drone swells with a quickening heartbeat as the dark closes in from the edges of the view, and cuts off dead; a dark figure stands at the edge of sight, gone when you look (`rendering/Glimpse.ts`). Nothing ever happens.
+
+None comes in the first minutes of play, and after each the world lets things be for a while (`settleSeconds`, `cooldown`). Their odds follow each zone's `pressure`: high in the sewers, the caves, the car park and the forest, low in the open fields, none at home. Burrows press three times as hard, dead ends harder, and so does the world where it frays. The sounds are in `audio/dread.ts`; the dark closing in is the grade's `u_dread`, and failing lamps dim the fixture and spot lights near the player and the room's light with them.
 
 ## Sound
 

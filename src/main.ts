@@ -3,6 +3,7 @@ import { App, type DebugView, storedQuality, storedResolution } from './App';
 import { isArchetypeId } from './design/archetypes';
 import { oddityIds } from './design/oddities';
 import { defaultPreset, isPresetId } from './design/presets';
+import { uneaseKinds } from './design/unease';
 import { defaultResolution, isQualityLevel, isResolutionLevel } from './rendering/quality';
 import { randomSeed, seedFromText } from './shared/random';
 import { type ZoneId, zoneIds } from './types/world';
@@ -55,5 +56,6 @@ if (root) {
         },
         oddity: oddityIds.find((id) => id === oddityParameter),
         flatLight: parameters.get('light') === 'flat',
+        unease: uneaseKinds.find((kind) => kind === parameters.get('unease')),
     }).catch((error: unknown) => showFatal(root, error));
 }

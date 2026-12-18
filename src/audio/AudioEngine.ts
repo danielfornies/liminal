@@ -4,6 +4,7 @@ import type { FootstepSurface, ZoneId } from '../types/world';
 import { type SoundBed, soundBeds } from '../types/zones';
 import { birdsong } from './birdsong';
 import { type DoorPlacement, doorSound } from './doorSounds';
+import { breath, knockBeside, ringing, runner, slam, swell, whisper } from './dread';
 import { MusicDirector } from './MusicDirector';
 import { bedVoices, filter, gain, makeBed, type NoiseBank, noiseBuffer, stereoLoop } from './soundBeds';
 import {
@@ -152,6 +153,18 @@ const weatherVoice = {
 /** The gusts rushing past, the band they rise through, and the leaves they shake. */
 type GustVoice = { level: GainNode; band: BiquadFilterNode; rustle: GainNode };
 
+/**
+ * A sound of an uneasy moment (see `dread.ts`), placed by `pan`; `seconds` for those that last, `near` from
+ * 0 to 1 for a slam.
+ */
+export type UneasySound =
+    | { kind: 'breath' | 'whisper' | 'knock' | 'runner'; pan: number }
+    | { kind: 'slam'; pan: number; near: number }
+    | { kind: 'swell' | 'ringing'; seconds: number };
+
+/** A step heard again a moment after the player's own, as if someone else's: when, from where, and how loud. */
+export type StepEcho = { delay: number; pan: number; level: number };
+
 /** A distant event, picked afresh each time. */
 const anyDistantEvent: Voice = (context, output, noise, places) =>
     distantEvents[Math.floor(Math.random() * distantEvents.length)](context, output, noise, places);
@@ -213,6 +226,8 @@ export class AudioEngine {
     private musicOn = true;
     private reverbSend?: GainNode;
     private beds?: Map<SoundBed, GainNode>;
+    /** What drains out when the place falls silent: every bed, the room tone and the music. */
+    private readonly hushes: GainNode[] = [];
     /** Each bed's level as the weather moves it, after the zone's own level. */
     private readonly bedScales = new Map<SoundBed, GainNode>();
     /** The gusts rushing past, and the leaves they shake. */
@@ -264,7 +279,10 @@ export class AudioEngine {
             node.connect(panner).connect(context.destination);
         };
         this.wading = new WadingSound(context, noise, this.output, muffle, throughWater);
-        this.music = new MusicDirector(context, this.master, this.musicOn);
+        const musicHush = gain(context, 1);
+        musicHush.connect(this.master);
+        this.hushes.push(musicHush);
+        this.music = new MusicDirector(context, musicHush, this.musicOn);
         if (this.zone) this.mix(this.zone);
     }
 
@@ -323,25 +341,31 @@ export class AudioEngine {
         }
     }
 
-    /** A step on `surface`; in water, `waterDepth` is how deep, 0 for a film of water over the floor. */
-    footstep(surface: FootstepSurface, intensity: number, waterDepth = 0): void {
+    /**
+     * A step on `surface`; in water, `waterDepth` is how deep, 0 for a film of water over the floor. With
+     * `echo`, it is someone else's step on the same floor, heard after the player's, further off.
+     */
+    footstep(surface: FootstepSurface, intensity: number, waterDepth = 0, echo?: StepEcho): void {
         const { context, noise } = this;
         if (!context || !noise) return;
         if (surface === 'water') {
-            wadeStep(context, this.output, noise, { intensity, depth: waterDepth });
+            if (!echo) wadeStep(context, this.output, noise, { intensity, depth: waterDepth });
             return;
         }
 
         const voice: StepVoice = footstepVoices[surface];
         // Each foot lands a little to its own side.
-        this.foot = this.foot === 1 ? -1 : 1;
-        const pan = this.foot * (0.1 + Math.random() * 0.06);
-        const pitch = 0.9 + Math.random() * 0.2;
-        const weight = intensity * (0.85 + Math.random() * 0.3);
-        const strikes = [{ delay: 0, level: 1, pitch }];
+        if (!echo) this.foot = this.foot === 1 ? -1 : 1;
+        const pan = echo ? echo.pan : this.foot * (0.1 + Math.random() * 0.06);
+        // Someone heavier, further off: a little lower, and more of them heard through the hall.
+        const pitch = (0.9 + Math.random() * 0.2) * (echo ? 0.86 : 1);
+        const weight = intensity * (0.85 + Math.random() * 0.3) * (echo?.level ?? 1);
+        const reverb = voice.reverb * (echo ? 2.2 : 1);
+        const start = echo?.delay ?? 0;
+        const strikes = [{ delay: start, level: 1, pitch }];
         if (voice.toe)
             strikes.push({
-                delay: voice.toe.delay * (0.85 + Math.random() * 0.3),
+                delay: start + voice.toe.delay * (0.85 + Math.random() * 0.3),
                 level: voice.toe.level,
                 pitch: pitch * 1.12,
             });
@@ -351,7 +375,7 @@ export class AudioEngine {
                     frequency: layer.frequency * strike.pitch,
                     seconds: layer.seconds,
                     level: layer.gain * weight * strike.level,
-                    reverb: voice.reverb,
+                    reverb,
                     pan,
                     delay: strike.delay + (layer.delay ?? 0),
                 };
@@ -366,10 +390,10 @@ export class AudioEngine {
                 frequency: grains.frequency * (0.6 + Math.random() * 0.8),
                 q: grains.q,
                 seconds: 0.012 + Math.random() * 0.02,
-                level: grains.gain * intensity * (0.4 + Math.random() * 0.6),
-                reverb: voice.reverb,
+                level: grains.gain * intensity * (echo?.level ?? 1) * (0.4 + Math.random() * 0.6),
+                reverb,
                 pan: pan + (Math.random() - 0.5) * 0.3,
-                delay: Math.random() ** 1.5 * grains.spread,
+                delay: start + Math.random() ** 1.5 * grains.spread,
             });
         }
     }
@@ -400,6 +424,40 @@ export class AudioEngine {
         if (!context || !noise) return;
 
         doorSound(context, this.output, noise, { style, motion }, kind, at, seconds);
+    }
+
+    /**
+     * Drains the place's sound towards `level` (1 as it is, 0 silent) over about `seconds`: every bed, the
+     * room's own tone and the music, leaving steps and whatever comes next alone in the quiet.
+     */
+    hush(level: number, seconds: number): void {
+        const { context } = this;
+        if (!context) return;
+        for (const node of this.hushes) node.gain.setTargetAtTime(level, context.currentTime, seconds / 3);
+    }
+
+    /** Plays a sound of an uneasy moment. */
+    uneasy(sound: UneasySound): void {
+        const { context, noise } = this;
+        if (!context || !noise) return;
+
+        const out = this.output;
+        switch (sound.kind) {
+            case 'breath':
+                return breath(context, out, noise, sound.pan);
+            case 'whisper':
+                return whisper(context, out, noise, sound.pan);
+            case 'knock':
+                return knockBeside(context, out, noise, sound.pan);
+            case 'runner':
+                return runner(context, out, noise, sound.pan);
+            case 'slam':
+                return slam(context, out, noise, sound.pan, sound.near);
+            case 'swell':
+                return swell(context, out, sound.seconds);
+            case 'ringing':
+                return ringing(context, out, sound.seconds);
+        }
     }
 
     /** A slow, open chord swelling and fading through the reverb: the way out. */
@@ -474,7 +532,9 @@ export class AudioEngine {
         level.gain.value = 0;
         const scale = gain(context, 1);
         this.bedScales.set(bed, scale);
-        makeBed(context, noise, bed).connect(scale).connect(level);
+        const hush = gain(context, 1);
+        this.hushes.push(hush);
+        makeBed(context, noise, bed).connect(scale).connect(hush).connect(level);
         if (!voice.from) {
             this.output(level, voice.reverb);
             return level;
@@ -526,8 +586,11 @@ export class AudioEngine {
     /** The air of the place itself, different in each ear. */
     private roomTone(context: AudioContext, noise: NoiseBank): void {
         const level = gain(context, 0.05);
+        const hush = gain(context, 1);
+        this.hushes.push(hush);
         stereoLoop(context, noise.brown)
             .connect(filter(context, 'lowpass', 900))
+            .connect(hush)
             .connect(level);
         this.output(level, 0.3);
     }

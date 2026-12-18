@@ -25,7 +25,8 @@ import gradeFragment from './glsl/grade.frag.glsl?raw';
 import type { QualityPreset } from './quality';
 
 /** `heat`, from 0 to 1, is how strongly the air shimmers over hot ground far off. */
-export type GradeSettings = { seconds: number; tint: Vec3; underwaterIntensity: number; heat: number };
+/** `dread`, from 0 to 1, closes the dark in from the edges of the view and drains its colour. */
+export type GradeSettings = { seconds: number; tint: Vec3; underwaterIntensity: number; heat: number; dread?: number };
 
 /**
  * Whether every channel is a number, read from the bits so no compiler can assume it away. One NaN pixel
@@ -342,6 +343,7 @@ export class PostProcessing {
                 u_aberrationIntensity: { value: 0.01 },
                 u_underwaterIntensity: { value: 0 },
                 u_heat: { value: 0 },
+                u_dread: { value: 0 },
                 tDepth: { value: null },
                 u_cameraNear: { value: camera.near },
                 u_cameraFar: { value: camera.far },
@@ -371,6 +373,7 @@ export class PostProcessing {
         uniforms.u_tint.value.set(...settings.tint);
         uniforms.u_underwaterIntensity.value = settings.underwaterIntensity;
         uniforms.u_heat.value = settings.heat;
+        uniforms.u_dread.value = settings.dread ?? 0;
         this.composer.render();
     }
 }

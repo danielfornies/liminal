@@ -166,37 +166,45 @@ const drawFace = (context: ChunkContext, face: Face, bands: readonly [number, Ma
     }
 };
 
+const neighbours: readonly { di: number; dj: number; axis: Axis }[] = [
+    { di: 1, dj: 0, axis: 'z' },
+    { di: -1, dj: 0, axis: 'z' },
+    { di: 0, dj: 1, axis: 'x' },
+    { di: 0, dj: -1, axis: 'x' },
+];
+
+/**
+ * The stretches of wall round the hollow cell `(i, j)`: up against the mass beside it, to `top`, and up
+ * the riser to a neighbour's higher floor.
+ */
+const facesOfCell = ({ kinds, floors }: Grid, i: number, j: number, top: number): Face[] => {
+    const floor = floors[j * count + i];
+    const faces: Face[] = [];
+    for (const { di, dj, axis } of neighbours) {
+        const [ni, nj] = [i + di, j + dj];
+        if (ni < 0 || nj < 0 || ni >= count || nj >= count) continue;
+
+        const other = kinds[nj * count + ni];
+        const otherFloor = floors[nj * count + ni];
+        // The face lies on the line between the two cells, facing back into this one.
+        const line = axis === 'z' ? Math.max(i, ni) : Math.max(j, nj);
+        const facing = (axis === 'z' ? -di : -dj) as 1 | -1;
+        const along = axis === 'z' ? j : i;
+        const face = { axis, line, from: along, to: along + 1, facing };
+        if (other === solid) faces.push({ ...face, bottom: floor, top });
+        else if (otherFloor > floor + 1e-3) faces.push({ ...face, bottom: floor, top: otherFloor });
+    }
+    return faces;
+};
+
 /** The walls round every hollow: against the mass, down into sunk floors, and up the risers between floors. */
 const buildWalls = (context: ChunkContext, grid: Grid, finish: BurrowFinish, shape: BurrowShape): void => {
-    const { kinds, floors } = grid;
     const faces: Face[] = [];
-    const topOf = (kind: number) => (kind === hall ? shape.hallHeight : shape.spring);
-    const neighbours: { di: number; dj: number; axis: Axis }[] = [
-        { di: 1, dj: 0, axis: 'z' },
-        { di: -1, dj: 0, axis: 'z' },
-        { di: 0, dj: 1, axis: 'x' },
-        { di: 0, dj: -1, axis: 'x' },
-    ];
     for (let j = 0; j < count; j++) {
         for (let i = 0; i < count; i++) {
-            const kind = kinds[j * count + i];
+            const kind = grid.kinds[j * count + i];
             if (kind === solid) continue;
-
-            const floor = floors[j * count + i];
-            for (const { di, dj, axis } of neighbours) {
-                const [ni, nj] = [i + di, j + dj];
-                if (ni < 0 || nj < 0 || ni >= count || nj >= count) continue;
-
-                const other = kinds[nj * count + ni];
-                const otherFloor = floors[nj * count + ni];
-                // The face lies on the line between the two cells, facing back into this one.
-                const line = axis === 'z' ? Math.max(i, ni) : Math.max(j, nj);
-                const facing = (axis === 'z' ? -di : -dj) as 1 | -1;
-                const along = axis === 'z' ? j : i;
-                const face = { axis, line, from: along, to: along + 1, facing };
-                if (other === solid) faces.push({ ...face, bottom: floor, top: topOf(kind) });
-                else if (otherFloor > floor + 1e-3) faces.push({ ...face, bottom: floor, top: otherFloor });
-            }
+            faces.push(...facesOfCell(grid, i, j, kind === hall ? shape.hallHeight : shape.spring));
         }
     }
     for (const face of joinFaces(faces)) {

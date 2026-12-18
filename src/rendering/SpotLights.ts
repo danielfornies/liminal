@@ -45,7 +45,8 @@ export class SpotLights {
         this.vectors = shared.u_spots.value;
     }
 
-    update(eye: Vector3, spots: SeededSpot[], seconds: number): void {
+    /** Packs the spots nearest `eye`; `power`, from 0 to 1, dims those lamps light, as when the power fails. */
+    update(eye: Vector3, spots: SeededSpot[], seconds: number, power = 1): void {
         const count = this.vectors.length / 4;
         const ranked = spots
             .map((entry) => {
@@ -58,7 +59,13 @@ export class SpotLights {
             .slice(0, count);
         for (let index = 0; index < count; index++) {
             const candidate = ranked[index];
-            if (candidate) this.pack(index, candidate.entry, candidate.weight, seconds);
+            if (candidate)
+                this.pack(
+                    index,
+                    candidate.entry,
+                    candidate.weight * (candidate.entry.spot.kind === 'shaft' ? 1 : power),
+                    seconds,
+                );
             else this.vectors[index * 4 + 2].set(0, 0, 0, -1);
         }
     }

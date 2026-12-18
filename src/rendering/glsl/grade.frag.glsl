@@ -4,6 +4,8 @@ uniform vec2 u_resolution;
 uniform vec3 u_tint;
 uniform float u_grainIntensity;
 uniform float u_vignetteIntensity;
+// From 0 to 1: the dark closing in from the edges and the colour draining, in an uneasy moment.
+uniform float u_dread;
 uniform float u_aberrationIntensity;
 uniform float u_underwaterIntensity;
 uniform float u_heat;
@@ -96,8 +98,9 @@ void main() {
 
     color *= u_tint;
     color = mix(color, color * vec3(0.35, 0.75, 0.85) + vec3(0.0, 0.05, 0.07), u_underwaterIntensity);
-    float vignette = smoothstep(0.9, 0.25, length(fromCenter * vec2(1.0, 0.85)));
-    color *= mix(1.0, vignette, u_vignetteIntensity);
+    float vignette = smoothstep(0.9 - 0.3 * u_dread, 0.25 - 0.15 * u_dread, length(fromCenter * vec2(1.0, 0.85)));
+    color *= mix(1.0, vignette, min(1.0, u_vignetteIntensity + 0.4 * u_dread));
+    color = mix(color, vec3(dot(color, lumaWeights)), 0.45 * u_dread);
 
     // A faded print: blacks lifted to a soft violet-grey, highlights rolled off short of white, and the
     // colour drained a little.

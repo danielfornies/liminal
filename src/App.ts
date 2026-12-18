@@ -18,6 +18,7 @@ import { houseWindows } from './design/archetypes/house';
 import type { OddityId } from './design/oddities';
 import { defaultPreset, type PresetId } from './design/presets';
 import { strangenessAt } from './design/strangeness';
+import { pressureOf, type UneaseKind } from './design/unease';
 import { bedroomConfig, worldConfig } from './design/worldConfig';
 import { zones } from './design/zones';
 import { MaterialLibrary } from './materials/MaterialLibrary';
@@ -28,6 +29,7 @@ import { Repose } from './player/Repose';
 import { type EyePose, type EyeSequence, fallingAsleep, wakingUp } from './player/sleep';
 import { AtmosphereRig } from './rendering/AtmosphereRig';
 import { FixtureLights } from './rendering/FixtureLights';
+import { Glimpse } from './rendering/Glimpse';
 import { LightField } from './rendering/lightField/LightField';
 import { PlanarReflection } from './rendering/PlanarReflection';
 import { PostProcessing } from './rendering/PostProcessing';
@@ -69,6 +71,7 @@ import {
     railAhead,
     sittingOn,
 } from './world/restingPlaces';
+import { Unease, type UneaseEffects } from './world/Unease';
 import { type LayoutOverrides, WorldLayout } from './world/WorldLayout';
 import { WorldPhysics } from './world/WorldPhysics';
 import { emptySave, loadSave, storeSave, type WorldExport } from './world/worldSave';
@@ -93,6 +96,8 @@ export type AppOptions = {
     oddity?: OddityId;
     /** Leaves the light field unbaked, for comparing with flat ambient light. */
     flatLight?: boolean;
+    /** Plays this uneasy moment soon after entering and every half minute after, to try it. */
+    unease?: UneaseKind;
 };
 
 const qualityStorageKey = 'liminal.quality';
@@ -174,6 +179,11 @@ export class App {
     private readonly architect: ArchitectTools;
     private readonly doors: DoorSystem;
     private readonly prompt: Prompt;
+    /** The uneasy moments, and what the one playing does to the light and the picture. */
+    private readonly unease: Unease;
+    private uneaseEffects: UneaseEffects = { power: 1, dread: 0 };
+    /** A figure seen at the edge of sight in one of them. */
+    private readonly glimpse: Glimpse;
     private quality: QualityLevel;
     private resolution: ResolutionLevel;
     private seconds = 0;
@@ -254,6 +264,8 @@ export class App {
             },
         });
         this.architect = this.createArchitect(root);
+        this.glimpse = new Glimpse(this.scene);
+        this.unease = this.createUnease(options.unease);
         this.bindEvents();
     }
 
@@ -270,6 +282,20 @@ export class App {
             },
             openWorld: (world) => this.openWorld(world),
         });
+    }
+
+    /** The director of uneasy moments, acting through the sound, the doors and the figure at the edge of sight. */
+    private createUnease(only?: UneaseKind): Unease {
+        return new Unease(
+            {
+                sound: (sound) => this.audio.uneasy(sound),
+                hush: (level, seconds) => this.audio.hush(level, seconds),
+                step: (surface, intensity, echo) => this.audio.footstep(surface, intensity, 0, echo),
+                shutDoorBehind: () => this.shutDoorBehind(),
+                glimpse: () => this.placeGlimpse(),
+            },
+            only,
+        );
     }
 
     /** Whether this world previews one zone or archetype everywhere: such a world is never saved. */
@@ -489,7 +515,9 @@ export class App {
             const window = houseWindowsInWorld.reduce((best, each) => (distance(each) < distance(best) ? each : best));
             this.audio.hearFrom('outdoors', this.placeSound(window));
         }
-        this.audio.update(zone, strangenessAt(this.layout.seed, focus));
+        const strangeness = strangenessAt(this.layout.seed, focus);
+        this.audio.update(zone, strangeness);
+        this.feelUneasy(deltaSeconds, focus, strangeness);
         this.wade(deltaSeconds);
         const doorsTurned = this.doors.update(deltaSeconds, this.streamer.hungDoors(), {
             position: focus,
@@ -500,13 +528,7 @@ export class App {
         this.castersVersion = this.streamer.version;
         const atmosphereBudget = this.options.debugView ? Number.POSITIVE_INFINITY : 3;
         this.atmosphere.update(deltaSeconds, this.camera, atmosphereBudget, castersMoved);
-        const around = this.streamer.around(focus);
-        const fixtures = around.flatMap((chunk) =>
-            chunk.fixtures.map((fixture) => ({ fixture, seed: chunk.flickerSeed })),
-        );
-        this.fixtureLights.update(this.camera.position, fixtures, this.seconds);
-        const spots = around.flatMap((chunk) => chunk.spots.map((spot) => ({ spot, seed: chunk.flickerSeed })));
-        this.spotLights.update(this.camera.position, spots, this.seconds);
+        this.lightLamps(focus);
         const heard = this.weather.update({
             seconds: this.seconds,
             deltaSeconds,
@@ -523,6 +545,17 @@ export class App {
         this.checkExit(focus);
         this.followLevel(deltaSeconds);
         if (this.seconds - this.lastSaveSeconds > saveIntervalSeconds) this.save();
+    }
+
+    /** Lights the lamps and the shapes they throw near `focus`, dimmed where an uneasy moment cuts the power. */
+    private lightLamps(focus: Vec2): void {
+        const around = this.streamer.around(focus);
+        const fixtures = around.flatMap((chunk) =>
+            chunk.fixtures.map((fixture) => ({ fixture, seed: chunk.flickerSeed })),
+        );
+        this.fixtureLights.update(this.camera.position, fixtures, this.seconds, (position) => this.powerAt(position));
+        const spots = around.flatMap((chunk) => chunk.spots.map((spot) => ({ spot, seed: chunk.flickerSeed })));
+        this.spotLights.update(this.camera.position, spots, this.seconds, this.uneaseEffects.power);
     }
 
     /** The pools near `focus` whose places steam, and how thickly, nearest first. */
@@ -567,11 +600,15 @@ export class App {
 
     private draw(): void {
         this.reflection.update(this.scene, this.camera, this.atmosphere.reflectionIntensity);
+        // When the lamps fail, the light they spread in the room goes with them.
+        const dimmed = 0.45 + 0.55 * this.uneaseEffects.power;
+        const [r, g, b] = this.atmosphere.tint;
         this.post.render({
             seconds: this.seconds,
-            tint: this.atmosphere.tint,
+            tint: [r * dimmed, g * dimmed, b * dimmed],
             underwaterIntensity: this.player.isUnderwater ? 1 : 0,
             heat: this.atmosphere.heat,
+            dread: this.uneaseEffects.dread,
         });
         document.body.dataset.frames = String(Number(document.body.dataset.frames ?? 0) + 1);
     }
@@ -943,6 +980,7 @@ export class App {
     private listenToFeet(): void {
         this.player.onFootstep = ({ surface, intensity, position, waterDepth }) => {
             this.audio.footstep(surface, intensity, waterDepth);
+            this.unease.heardStep(surface, intensity);
             if (waterDepth > 0) this.ripples.add(position, this.seconds, 0.5 + 0.6 * intensity);
         };
         this.player.onWaterCrossing = ({ entering, strength, position }) => {
@@ -950,6 +988,87 @@ export class App {
             if (entering) this.ripples.add(position, this.seconds, strength);
             this.deepestWade = 0;
         };
+    }
+
+    /**
+     * Lets the place press towards an uneasy moment, more where it is close and dark, far from home, or
+     * strange, and plays it out: only out in the dream, with the player free to move.
+     */
+    private feelUneasy(deltaSeconds: number, focus: Vec2, strangeness: number): void {
+        const record = this.layout.chunk(chunkAt(focus[0], focus[1], worldConfig.chunkSize));
+        const active =
+            this.input.locked &&
+            !this.architecting &&
+            !this.bedScene &&
+            this.goingOut === undefined &&
+            !this.homecoming &&
+            !this.player.isUnderwater;
+        this.uneaseEffects = this.unease.update({
+            deltaSeconds,
+            pressure: pressureOf(record.zone, record.archetype, record.deadEnd === true, strangeness),
+            active,
+            moving: this.player.speed > 0.4,
+            yaw: this.player.yaw,
+        });
+        this.glimpse.update(deltaSeconds, this.camera);
+    }
+
+    /** How much light a lamp at `position` gives in an uneasy moment: those near the player fail first. */
+    private powerAt([x, y, z]: Vec3): number {
+        const { power } = this.uneaseEffects;
+        if (power >= 1) return 1;
+        const { position } = this.camera;
+        const distance = Math.hypot(x - position.x, y - position.y, z - position.z);
+        const reach = Math.max(0, Math.min(1, (22 - distance) / 12));
+        return 1 - (1 - power) * reach;
+    }
+
+    /** Swings shut an open door behind the player and out of sight, as if someone had closed it. */
+    private shutDoorBehind(): boolean {
+        const { x, z } = this.player.position;
+        const forward: Vec2 = [-Math.sin(this.player.yaw), -Math.cos(this.player.yaw)];
+        const behind = this.streamer
+            .around([x, z])
+            .flatMap((chunk) => chunk.doors)
+            .filter((door) => !door.leadsOut && door.key !== bedroomDoorKey && this.doors.isOpening(door))
+            .map((door) => {
+                const [dx, dz] = [door.center[0] - x, door.center[1] - z];
+                const distance = Math.hypot(dx, dz);
+                return { door, distance, facing: (dx * forward[0] + dz * forward[1]) / Math.max(distance, 1e-6) };
+            })
+            .filter(({ distance, facing }) => distance > 3 && distance < 15 && facing < -0.15)
+            .sort((a, b) => a.distance - b.distance);
+        if (!behind.length) return false;
+        this.doors.toggle(behind[0].door);
+        return true;
+    }
+
+    /**
+     * Stands a figure at the edge of sight, a little off to one side, at the far end of the floor the
+     * player can see there; false when no floor reaches far enough.
+     */
+    private placeGlimpse(): boolean {
+        const { x, y, z } = this.player.position;
+        const side = Math.random() < 0.5 ? -1 : 1;
+        for (let attempt = 0; attempt < 6; attempt++) {
+            const heading = this.player.yaw + side * (attempt % 2 ? -1 : 1) * (0.5 + Math.random() * 0.3);
+            const direction: Vec2 = [-Math.sin(heading), -Math.cos(heading)];
+            let reach = 0;
+            let floor = y;
+            for (let distance = 1; distance <= 18; distance += 0.4) {
+                const point: Vec2 = [x + direction[0] * distance, z + direction[1] * distance];
+                const under = this.physics.floorAt(point, y);
+                if (under.water || Math.abs(under.height - y) > 0.3) break;
+                if (this.physics.isAnyBlocked([point], y, undefined, 0.35)) break;
+                reach = distance;
+                floor = under.height;
+            }
+            if (reach < 7) continue;
+            const distance = Math.min(reach - 0.6, 7 + Math.random() * 7);
+            this.glimpse.show([x + direction[0] * distance, floor, z + direction[1] * distance], [x, y, z]);
+            return true;
+        }
+        return false;
     }
 
     /** Lets the water and the sound follow the player through pools. */
