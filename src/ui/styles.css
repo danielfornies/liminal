@@ -3,6 +3,12 @@
     --muted: #9fb3ae;
     --panel: rgba(12, 22, 24, 0.72);
     --accent: #6fd3d6;
+    --paper: #e8e1d3;
+    --paper-dim: rgba(232, 225, 211, 0.6);
+    --paper-faint: rgba(232, 225, 211, 0.32);
+    --stamp: #ff8a3a;
+    --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
     font-family: 'Futura', 'Century Gothic', 'Avenir Next', system-ui, sans-serif;
     color: var(--ink);
 }
@@ -32,12 +38,6 @@ body {
  * scanlines, a slow tracking band, a light leak, and the date a film camera burns into the corner.
  */
 .title-screen {
-    --paper: #e8e1d3;
-    --paper-dim: rgba(232, 225, 211, 0.6);
-    --paper-faint: rgba(232, 225, 211, 0.32);
-    --stamp: #ff8a3a;
-    --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-    --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
     position: fixed;
     inset: 0;
     overflow: hidden;
@@ -518,48 +518,67 @@ dd {
 .toast {
     position: fixed;
     left: 50%;
-    bottom: 60px;
-    padding: 8px 16px;
-    font-size: 13px;
-    letter-spacing: 0.08em;
-    background: var(--panel);
+    bottom: 56px;
+    font: 11px / 1.5 var(--mono);
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--paper);
+    text-shadow:
+        0 0 10px rgba(0, 0, 0, 0.9),
+        0 0 3px rgba(0, 0, 0, 0.8),
+        0 0 14px rgba(255, 235, 205, 0.25);
     opacity: 0;
+    filter: blur(3px);
     transform: translateX(-50%);
-    transition: opacity 0.3s;
+    transition:
+        opacity 0.9s ease,
+        filter 0.9s ease;
     pointer-events: none;
 }
 
 .toast.visible {
-    opacity: 1;
+    opacity: 0.8;
+    filter: blur(0.3px);
+    transition-duration: 0.5s;
 }
 
+/* What E would do, under the centre of the view: the key in type, the act whispered beside it. */
 .prompt {
     position: fixed;
     left: 50%;
     top: calc(50% + 34px);
     display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.75);
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+    align-items: baseline;
+    gap: 10px;
+    font: italic 16px / 1 var(--serif);
+    letter-spacing: 0.04em;
+    color: var(--paper);
+    text-shadow:
+        0 0 8px rgba(0, 0, 0, 0.85),
+        0 0 12px rgba(255, 235, 205, 0.2);
     opacity: 0;
+    filter: blur(3px);
     transform: translateX(-50%);
-    transition: opacity 0.2s;
+    transition:
+        opacity 0.6s ease,
+        filter 0.6s ease;
     pointer-events: none;
 }
 
 .prompt.visible {
-    opacity: 1;
+    opacity: 0.82;
+    filter: blur(0.3px);
+    transition-duration: 0.35s;
 }
 
 .prompt kbd {
-    padding: 1px 6px;
-    font: 11px ui-monospace, monospace;
-    border: 1px solid rgba(255, 255, 255, 0.45);
-    border-radius: 3px;
+    padding: 2px 5px 1px;
+    font: 10px / 1 var(--mono);
+    font-style: normal;
+    letter-spacing: 0;
+    border: 1px solid rgba(232, 225, 211, 0.5);
+    box-shadow: 0 0 6px rgba(0, 0, 0, 0.5);
 }
 
 .eyelids {
