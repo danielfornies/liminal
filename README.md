@@ -133,16 +133,23 @@ The **Tiled Dream** zone (`zones/baths.ts`, `archetypes/poolrooms.ts`) is a fami
 
 ## Hosting
 
-The game is a static build on Cloudflare Pages (project `liminal`, `wrangler.toml`), behind Cloudflare Access so only invited emails can open it.
+The game is a static build on an Azure Static Web App (Free plan, $0), and only invited players can open it. `staticwebapp.config.json` lets in only signed-in users with the `player` role, and sends everyone else to sign in with GitHub.
 
 ```sh
-pnpm exec wrangler login   # once
-pnpm run deploy            # build, then upload dist/
+az group create -n liminal-rg -l eastus2                      # once
+az deployment group create -g liminal-rg -f infra/main.bicep  # once, and after editing it
+pnpm run deploy                                               # build this working tree and upload it
 ```
 
-Deploy from this machine, not CI: the music in `public/music/` is not in the repository, so a build anywhere else ships silent. It is also the working tree that gets built, uncommitted changes included. Pages takes files up to 25 MiB; the largest track is about 17 MB.
+`pnpm run deploy` (`infra/deploy.sh`) needs `az login` and Docker, which runs the uploader: it has no build for Apple Silicon. It builds the working tree, uncommitted changes included. Pass it a `dist` folder built elsewhere to deploy that instead. The music in `public/music/` is not in the repository, so a build from a clean checkout has none. The Free plan holds 250 MB, and an upload of about 150 MB or more can outlast the two minutes its signature is valid on a slow connection.
 
-Access is set up once in the Cloudflare dashboard, under Zero Trust → Access → Applications: a self-hosted application for `liminal.pages.dev` (and `*.liminal.pages.dev` for preview deployments) with an Allow policy listing the invited emails. They log in with a one-time code sent to their email. Without that application the site is public.
+To let someone in, invite them with their GitHub username, then send them the link it prints. You need an invitation yourself too.
+
+```sh
+az staticwebapp users invite -n liminal -g liminal-rg --authentication-provider GitHub \
+  --user-details <github-username> --roles player --invitation-expiration-in-hours 168 \
+  --domain "$(az staticwebapp show -n liminal -g liminal-rg --query defaultHostname -o tsv)"
+```
 
 ## The exit
 

@@ -1,4 +1,0 @@
-# Cloudflare Pages project. `pnpm run deploy` uploads `dist/` to it; see README → Hosting.
-name = "liminal"
-pages_build_output_dir = "dist"
-compatibility_date = "2026-12-01"

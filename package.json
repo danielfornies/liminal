@@ -8,7 +8,7 @@
     "develop": "vite",
     "build": "pnpm type-check && vite build",
     "preview": "vite preview",
-    "deploy": "pnpm build && wrangler pages deploy",
+    "deploy": "infra/deploy.sh",
     "type-check": "tsc --noEmit",
     "test": "vitest run",
     "format": "biome format .",
@@ -24,7 +24,6 @@
     "@types/three": "^0.187.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.4",
-    "vitest": "^5.1.2",
-    "wrangler": "^4.175.0"
+    "vitest": "^5.1.2"
   }
 }
