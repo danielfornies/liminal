@@ -1,5 +1,5 @@
 import { zones } from '../design/zones';
-import type { DoorStyle } from '../types/doors';
+import type { DoorMotion, DoorStyle } from '../types/doors';
 import type { FootstepSurface, ZoneId } from '../types/world';
 import { type SoundBed, soundBeds } from '../types/zones';
 import { type DoorPlacement, doorSound } from './doorSounds';
@@ -221,11 +221,17 @@ export class AudioEngine {
     }
 
     /** A door at `at` beginning to open or close, or coming to rest shut. */
-    door(style: DoorStyle, kind: 'open' | 'close' | 'shut', at: DoorPlacement, swingSeconds: number): void {
+    door(
+        style: DoorStyle,
+        motion: DoorMotion,
+        kind: 'open' | 'close' | 'shut',
+        at: DoorPlacement,
+        seconds: number,
+    ): void {
         const { context, noise } = this;
         if (!context || !noise) return;
 
-        doorSound(context, this.output, noise, style, kind, at, swingSeconds);
+        doorSound(context, this.output, noise, { style, motion }, kind, at, seconds);
     }
 
     /** A slow, open chord swelling and fading through the reverb: the way out. */

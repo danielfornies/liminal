@@ -1,5 +1,5 @@
-import type { DoorLeaf } from '../types/doors';
-import type { Vec2 } from '../types/geometry';
+import type { Door, DoorLeaf } from '../types/doors';
+import type { Vec2, Vec3 } from '../types/geometry';
 
 /**
  * The way a leaf runs from its hinge when turned `angle` radians open. It turns as three.js turns an
@@ -32,3 +32,33 @@ export const leafSegment = (leaf: DoorLeaf, thickness: number, angle: number): [
 
 /** A smooth start and stop: how far through its swing a leaf is, `openness` of the way from shut to open. */
 export const easeSwing = (openness: number): number => openness * openness * (3 - 2 * openness);
+
+/**
+ * Where a leaf of `door` stands `openness` of the way open. `angle` is its turn about the hinge,
+ * `shift` how far it has moved in its own frame (+x from the hinge along the shut leaf, +y up), `segment`
+ * the line its collider follows and `bottom` the height of its lower edge.
+ */
+export type LeafPose = { angle: number; shift: Vec3; segment: [Vec2, Vec2]; bottom: number };
+
+export const leafPose = (door: Door, leaf: DoorLeaf, openness: number): LeafPose => {
+    const eased = easeSwing(openness);
+    if (door.motion === 'swing') {
+        const angle = leaf.maxAngle * eased;
+        return { angle, shift: [0, 0, 0], segment: leafSegment(leaf, door.thickness, angle), bottom: door.bottom };
+    }
+    const distance = leaf.travel * eased;
+    const [from, to] = leafSegment(leaf, door.thickness, 0);
+    if (door.motion === 'sink')
+        return { angle: 0, shift: [0, -distance, 0], segment: [from, to], bottom: door.bottom - distance };
+
+    const [dx, dz] = [-leaf.closed[0] * distance, -leaf.closed[1] * distance];
+    return {
+        angle: 0,
+        shift: [-distance, 0, 0],
+        segment: [
+            [from[0] + dx, from[1] + dz],
+            [to[0] + dx, to[1] + dz],
+        ],
+        bottom: door.bottom,
+    };
+};

@@ -39,7 +39,7 @@ import { TitleScreen } from './ui/TitleScreen';
 import { Toast } from './ui/Toast';
 import { ChunkStreamer } from './world/ChunkStreamer';
 import { edgeKey } from './world/chunkKeys';
-import { type DoorEvent, DoorSystem, doorMotion } from './world/DoorSystem';
+import { type DoorEvent, DoorSystem, doorSeconds } from './world/DoorSystem';
 import { type LayoutOverrides, WorldLayout } from './world/WorldLayout';
 import { WorldPhysics } from './world/WorldPhysics';
 import { emptySave, loadSave, storeSave, type WorldExport } from './world/worldSave';
@@ -398,7 +398,7 @@ export class App {
         const right = [Math.cos(this.player.yaw), -Math.sin(this.player.yaw)];
         const pan = distance > 0.01 ? ((dx * right[0] + dz * right[1]) / distance) * 0.8 : 0;
         const level = 1 / (1 + distance * 0.3);
-        this.audio.door(door.style, kind, { pan, level }, doorMotion.swingSeconds[door.style]);
+        this.audio.door(door.style, door.motion, kind, { pan, level }, doorSeconds(door));
     }
 
     /** Ends the game when the player walks into the exit's light. */

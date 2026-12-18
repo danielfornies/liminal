@@ -1,13 +1,13 @@
-import { BufferGeometry, Float32BufferAttribute, Group, type Material, Mesh, type Object3D } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Group, type Material, Mesh } from 'three';
 import { archetypes } from '../design/archetypes';
 import { addOddities, type OddityOptions } from '../design/oddities';
 import { worldConfig } from '../design/worldConfig';
 import type { AnimatedMaterial, MaterialLibrary } from '../materials/MaterialLibrary';
-import { easeSwing, leafYaw } from '../shared/doorMath';
 import { hash } from '../shared/random';
 import type { Beam, ChunkContents, ChunkInfo } from '../types/chunk';
 import type { Door } from '../types/doors';
 import type { Vec2 } from '../types/geometry';
+import { type LeafParts, poseLeaf } from '../world/DoorSystem';
 import { FootingIndex } from '../world/FootingIndex';
 import { ChunkContext } from './ChunkContext';
 import { drawLeaf } from './elements/doors';
@@ -23,8 +23,8 @@ export type BuiltChunk = ChunkContents & {
     flickerSeed: number;
     /** What the ground is made of underfoot, in chunk-local coordinates. */
     footing: FootingIndex;
-    /** The turning part of each leaf of each door, in the order of `doors` and their leaves. */
-    doorLeaves: Object3D[][];
+    /** The moving parts of each leaf of each door, in the order of `doors` and their leaves. */
+    doorLeaves: LeafParts[][];
 };
 
 /** The box a beam fills, slanted: its top rect and its bottom rect slid along the sun. */
@@ -103,8 +103,8 @@ const addBatches = (
 };
 
 /**
- * The leaves of the chunk's doors, each its own group pivoting on its hinge, so they can turn while the
- * rest of the chunk stays one batch per material. Doors are in chunk coordinates.
+ * The leaves of the chunk's doors, each in its own groups pivoting on its hinge and sliding along it, so
+ * they can move while the rest of the chunk stays one batch per material. Doors are in chunk coordinates.
  */
 const addDoorLeaves = (
     group: Group,
@@ -112,18 +112,20 @@ const addDoorLeaves = (
     library: MaterialLibrary,
     detail: number,
     flickerSeed: number,
-): { leaves: Object3D[][]; animated: AnimatedMaterial[] } => {
+): { leaves: LeafParts[][]; animated: AnimatedMaterial[] } => {
     const animated: AnimatedMaterial[] = [];
     const leaves = doors.map((door) =>
         door.leaves.map((leaf) => {
             const mesh = new MeshBatcher([0, 0], detail);
             drawLeaf(mesh, door, leaf);
-            const pivot = new Group();
-            pivot.position.set(leaf.hinge[0], door.bottom, leaf.hinge[1]);
-            pivot.rotation.y = leafYaw(leaf, leaf.maxAngle * easeSwing(door.initial));
-            animated.push(...addBatches(pivot, mesh.entries(), library, flickerSeed));
-            group.add(pivot);
-            return pivot;
+            const slide = new Group();
+            const parts: LeafParts = { turn: new Group(), slide };
+            parts.turn.position.set(leaf.hinge[0], door.bottom, leaf.hinge[1]);
+            parts.turn.add(slide);
+            poseLeaf(parts, door, leaf, door.initial);
+            animated.push(...addBatches(slide, mesh.entries(), library, flickerSeed));
+            group.add(parts.turn);
+            return parts;
         }),
     );
     return { leaves, animated };

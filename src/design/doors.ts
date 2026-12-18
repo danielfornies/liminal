@@ -1,6 +1,8 @@
 import { hash, SeededRandom } from '../shared/random';
-import type { DoorStyle } from '../types/doors';
+import type { DoorMotion, DoorStyle } from '../types/doors';
 import type { ZoneId } from '../types/world';
+import { chunksOfEdge } from '../world/chunkKeys';
+import { chunkStrangeness } from './strangeness';
 import { kinship, transitionConfig } from './transitions';
 import { zones } from './zones';
 
@@ -54,6 +56,30 @@ export const doorConfig = {
         kin: { shut: 0.7, ajar: 0.15, open: 0.15 },
         foreign: { shut: 0.88, ajar: 0.1, open: 0.02 },
     },
+    /**
+     * Odds that a door here slides into a pocket in the wall rather than swinging, where both would fit:
+     * glass doors gliding apart in the spa, an old house's parlour doors rolling into the wall. Wherever a
+     * swinging leaf has no room, a door slides if the wall beside the opening can take it.
+     */
+    slideOdds: {
+        spa: 0.4,
+        service: 0.2,
+        nightPools: 0.35,
+        sauna: 0,
+        poolrooms: 0.25,
+        office: 0.12,
+        parking: 0.25,
+        hotel: 0.03,
+        palace: 0.15,
+        brutalist: 0.2,
+        arcade: 0.35,
+        street: 0.1,
+        alley: 0.15,
+        field: 0,
+        desert: 0,
+    } satisfies Record<ZoneId, number>,
+    /** Where the world frays, the odds that a door sinks into the floor instead, as if it were never there. */
+    sinkOdds: 0.15,
     /** Openings wider than this hang a pair of leaves. */
     pairFrom: 1.5,
     /** The furthest a leaf swings, in radians, where nothing stops it sooner. */
@@ -63,10 +89,12 @@ export const doorConfig = {
 } as const;
 
 /**
- * A door decided for an edge: which of its two chunks it swings into, its style, how open it starts and,
- * for a single leaf, whether it hangs from the jamb at the start of the opening or at its end.
+ * A door decided for an edge: which of its two chunks owns it (the room it swings into, or whose half of
+ * the wall it slides into), its style, how it would rather open, how open it starts and, for a single
+ * leaf, whether it hangs (or its pocket lies) at the start of the opening or at its end. The motion is a
+ * wish: where it does not fit, the builder tries the others.
  */
-export type DoorPlan = { owner: 0 | 1; style: DoorStyle; initial: number; hingeAtStart: boolean };
+export type DoorPlan = { owner: 0 | 1; style: DoorStyle; motion: DoorMotion; initial: number; hingeAtStart: boolean };
 
 /**
  * The door in the doorway between chunks of zones `a` and `b` (in the edge's order, see `chunksOfEdge`),
@@ -87,7 +115,15 @@ export const planDoor = (seed: number, edgeKey: string, a: ZoneId, b: ZoneId): D
         outdoor[0] && outdoor[1] ? doorConfig.styles[ownerZone] : serviceSide ? 'metal' : indoorStyle(ownerZone);
     const stance = random.weighted(doorConfig.initial[relation]);
     const initial = stance === 'shut' ? 0 : stance === 'ajar' ? random.range(0.1, 0.25) : random.range(0.75, 1);
-    return { owner, style, initial, hingeAtStart: random.chance(0.5) };
+    return { owner, style, motion: doorMotionFor(seed, edgeKey, ownerZone), initial, hingeAtStart: random.chance(0.5) };
+};
+
+/** How the door on an edge would rather open, by its own draw so the rest of its plan stays as it was. */
+const doorMotionFor = (seed: number, edgeKey: string, ownerZone: ZoneId): DoorMotion => {
+    const random = new SeededRandom(hash(seed, edgeKey, 'door motion'));
+    const strangeness = Math.max(...chunksOfEdge(edgeKey).map((chunk) => chunkStrangeness(seed, chunk)));
+    if (strangeness >= transitionConfig.surrealFrom && random.chance(doorConfig.sinkOdds)) return 'sink';
+    return random.chance(doorConfig.slideOdds[ownerZone]) ? 'slide' : 'swing';
 };
 
 /** A gate belongs in a fence; a building's own doors are what it hangs indoors. */

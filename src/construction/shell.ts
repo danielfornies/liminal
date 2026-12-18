@@ -7,7 +7,7 @@ import { addEdgeDoors } from './elements/doors';
 import type { Quad } from './quads';
 import { planCorners, softenRoom } from './softening';
 import { groundHeight, isFlat, type TerrainShape } from './terrain';
-import { buildEdgeWall, edgeOpeningHeight } from './walls';
+import { buildEdgeWall, edgeOpeningHeight, edgeWallHeight } from './walls';
 
 const terrainCellMeters = 0.5;
 const normalStepMeters = 0.25;
@@ -106,6 +106,6 @@ export const buildShell = (context: ChunkContext): void => {
     softenRoom(context, corners);
     addEdgeDoors(
         context,
-        recordOf(sides, (side) => edgeOpeningHeight(context, side)),
+        recordOf(sides, (side) => ({ opening: edgeOpeningHeight(context, side), wall: edgeWallHeight(context, side) })),
     );
 };

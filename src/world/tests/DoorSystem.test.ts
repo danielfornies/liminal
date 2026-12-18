@@ -2,20 +2,33 @@ import { ChunkContext } from '../../construction/ChunkContext';
 import { buildShell } from '../../construction/shell';
 import { archetypes } from '../../design/archetypes';
 import { doorConfig, planDoor } from '../../design/doors';
-import { leafSegment } from '../../shared/doorMath';
-import type { Door } from '../../types/doors';
+import { leafPose, leafSegment } from '../../shared/doorMath';
+import type { Door, DoorMotion } from '../../types/doors';
 import type { Vec2 } from '../../types/geometry';
-import { sides } from '../../types/world';
+import { type Side, sides } from '../../types/world';
 import { chunksOfEdge } from '../chunkKeys';
 import { DoorSystem, rayToUpright } from '../DoorSystem';
 import { WorldLayout } from '../WorldLayout';
 import { emptySave, parseSave } from '../worldSave';
 
-/** A shut door across the line z = 5, from x = 0 to 1, swinging into +z. */
-const door = (initial = 0): Door => ({
+/**
+ * A shut door across the line z = 5, from x = 0 to 1, swinging into +z; or sliding back past x = 0, or
+ * sinking into the floor.
+ */
+const door = (initial = 0, motion: DoorMotion = 'swing'): Door => ({
     key: 'test',
     style: 'panel',
-    leaves: [{ hinge: [0, 5], closed: [1, 0], width: 1, swing: -1, maxAngle: Math.PI / 2 }],
+    motion,
+    leaves: [
+        {
+            hinge: [0, 5],
+            closed: [1, 0],
+            width: 1,
+            swing: -1,
+            maxAngle: motion === 'swing' ? Math.PI / 2 : 0,
+            travel: motion === 'slide' ? 0.97 : motion === 'sink' ? 2.1 : 0,
+        },
+    ],
     height: 2.1,
     thickness: 0.05,
     bottom: 0,
@@ -39,6 +52,26 @@ describe('door leaves', () => {
         const [from, to] = leafSegment(door().leaves[0], 0.05, Math.PI / 2);
         expect(to[1]).toBeGreaterThan(from[1] + 0.9);
         expect(Math.abs(to[0] - from[0])).toBeLessThan(0.05);
+    });
+
+    test('slide back along their own line into the wall', () => {
+        const sliding = door(0, 'slide');
+        const [leaf] = sliding.leaves;
+        const shut = leafPose(sliding, leaf, 0);
+        const open = leafPose(sliding, leaf, 1);
+        expect(open.angle).toBe(0);
+        expect(open.shift).toEqual([-0.97, 0, 0]);
+        expect(open.segment[1][0]).toBeCloseTo(shut.segment[1][0] - 0.97);
+        expect(open.segment[1][1]).toBeCloseTo(shut.segment[1][1]);
+        expect(open.bottom).toBe(sliding.bottom);
+    });
+
+    test('sink straight down into the floor', () => {
+        const sinking = door(0, 'sink');
+        const open = leafPose(sinking, sinking.leaves[0], 1);
+        expect(open.segment).toEqual(leafPose(sinking, sinking.leaves[0], 0).segment);
+        expect(open.shift).toEqual([0, -2.1, 0]);
+        expect(open.bottom + sinking.height).toBeCloseTo(0);
     });
 });
 
@@ -110,11 +143,76 @@ describe('DoorSystem', () => {
         ).toBeUndefined();
     });
 
+    test('a door that slides or sinks clears its doorway, and is aimed at only through the doorway', () => {
+        for (const motion of ['slide', 'sink'] as const) {
+            const system = new DoorSystem({});
+            const shut = door(0, motion);
+            system.toggle(shut);
+            run(system, [shut], 4);
+            expect(system.openness(shut)).toBe(1);
+            const [collider] = system.colliders([shut]);
+            if (collider.shape !== 'segment') throw new Error('a leaf collides along a segment');
+            if (motion === 'sink') expect(collider.top).toBeLessThan(0.45);
+            else expect(Math.max(collider.from[0], collider.to[0])).toBeLessThan(0.1);
+            expect(system.aimed([0.5, 1.6, 6.5], [0, 0, -1], [shut])).toBe(shut);
+            // Beside the doorway, where the slid leaf hides in the wall, there is nothing to use.
+            expect(system.aimed([-0.5, 1.6, 6.5], [0, 0, -1], [shut])).toBeUndefined();
+        }
+    });
+
+    test('a sliding door waits for someone standing in its doorway before closing', () => {
+        const system = new DoorSystem({ test: 1 });
+        const open = door(1, 'slide');
+        system.toggle(open);
+        run(system, [open], 4, { position: [0.5, 5], radius: 0.3, feet: 0 });
+        expect(system.openness(open)).toBeGreaterThan(0);
+        run(system, [open], 4, { position: [3, 8], radius: 0.3, feet: 0 });
+        expect(system.openness(open)).toBe(0);
+    });
+
     test('a save keeps only sensible door states', () => {
         const save = parseSave({ chunks: {}, edges: {}, doors: { a: 1, b: 0.2, c: 4, d: 'open' } });
         expect(save.doors).toEqual({ a: 1, b: 0.2 });
     });
 });
+
+/** A doorway's span along its wall, `start` to `end`. */
+type Span = { start: number; end: number };
+
+/** A swinging leaf turns far enough, and shut it lies within the opening. */
+const expectSwingFits = (door: Door, span: Span, alongOf: (point: Vec2) => number) => {
+    for (const leaf of door.leaves) {
+        expect(leaf.maxAngle).toBeGreaterThanOrEqual(doorConfig.narrowestSwing);
+        for (const along of leafSegment(leaf, door.thickness, 0).map(alongOf)) {
+            expect(along).toBeGreaterThanOrEqual(span.start);
+            expect(along).toBeLessThanOrEqual(span.end);
+        }
+    }
+};
+
+/**
+ * Leaves that slide or sink span the doorway shut, their ends in the jambs; open, a slid leaf leaves the
+ * doorway clear but for its pull, and none ever runs out of its own wall.
+ */
+const expectHiddenFits = (door: Door, span: Span, alongOf: (point: Vec2) => number) => {
+    const shut = door.leaves.flatMap((leaf) => leafSegment(leaf, door.thickness, 0).map(alongOf));
+    expect(Math.min(...shut)).toBeLessThanOrEqual(span.start + 0.01);
+    expect(Math.max(...shut)).toBeGreaterThanOrEqual(span.end - 0.01);
+    for (const leaf of door.leaves) {
+        const open = leafPose(door, leaf, 1).segment.map(alongOf);
+        expect(Math.min(...open, ...shut)).toBeGreaterThan(0);
+        expect(Math.max(...open, ...shut)).toBeLessThan(16);
+        if (door.motion !== 'slide') continue;
+        const inside = open.map((along) => Math.min(along - span.start, span.end - along));
+        expect(Math.max(...inside)).toBeLessThan(0.04);
+    }
+};
+
+const expectFits = (door: Door, span: Span, side: Side) => {
+    const alongOf = (point: Vec2) => (side === 'n' || side === 's' ? point[0] : point[1]);
+    if (door.motion === 'swing') expectSwingFits(door, span, alongOf);
+    else expectHiddenFits(door, span, alongOf);
+};
 
 describe('doors in the world', () => {
     const seed = 31;
@@ -133,8 +231,8 @@ describe('doors in the world', () => {
     };
     const area = Array.from({ length: 64 }, (_, index) => ({ x: (index % 8) - 4, z: Math.floor(index / 8) - 4 }));
 
-    test('every door hangs from one side of its doorway only, inside the opening, and swings freely', () => {
-        let hung = 0;
+    test('every door hangs from one side of its doorway only, and opens freely its own way', () => {
+        const hung: Record<DoorMotion, number> = { swing: 0, slide: 0, sink: 0 };
         for (const coordinates of area) {
             for (const side of sides) {
                 const { key, shape } = layout.edgesOf(coordinates)[side];
@@ -147,21 +245,14 @@ describe('doors in the world', () => {
                 const found = doors.flat()[0];
                 if (!found) continue;
 
-                hung++;
+                hung[found.motion]++;
                 expect(plan).toBeDefined();
                 expect(doors[plan?.owner ?? 0]).toHaveLength(1);
-                for (const leaf of found.leaves) {
-                    expect(leaf.maxAngle).toBeGreaterThanOrEqual(doorConfig.narrowestSwing);
-                    const [from, to] = leafSegment(leaf, found.thickness, 0);
-                    const alongOf = (point: Vec2) => (side === 'n' || side === 's' ? point[0] : point[1]);
-                    for (const point of [from, to]) {
-                        expect(alongOf(point)).toBeGreaterThanOrEqual(shape.start);
-                        expect(alongOf(point)).toBeLessThanOrEqual(shape.end);
-                    }
-                }
+                expectFits(found, shape, side);
             }
         }
-        expect(hung).toBeGreaterThan(5);
+        expect(hung.swing).toBeGreaterThan(5);
+        expect(hung.slide).toBeGreaterThan(0);
     });
 });
 

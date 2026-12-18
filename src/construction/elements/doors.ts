@@ -2,12 +2,13 @@ import { doorConfig, planDoor } from '../../design/doors';
 import { worldConfig } from '../../design/worldConfig';
 import { zones } from '../../design/zones';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { leafSegment, swingToward } from '../../shared/doorMath';
-import type { Door, DoorLeaf, DoorStyle } from '../../types/doors';
+import { leafPose, leafSegment, swingToward } from '../../shared/doorMath';
+import { rectContains } from '../../shared/rect';
+import type { Door, DoorLeaf, DoorMotion, DoorStyle } from '../../types/doors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { chunksOfEdge } from '../../world/chunkKeys';
-import { closestOnSegment } from '../../world/WorldPhysics';
+import { closestOnSegment, regionContains, regionHeight } from '../../world/WorldPhysics';
 import type { ChunkContext } from '../ChunkContext';
 import { edgeAxis, openSpanOf, wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import type { MeshBatcher } from '../MeshBatcher';
@@ -37,6 +38,14 @@ const doorLayout = {
     latchGap: 0.008,
     /** The stops the shut leaf rests against, round the opening on its far side. */
     stopWidth: 0.03,
+    /**
+     * A leaf that slides or sinks runs this far behind the wall face, inside this chunk's half of the
+     * wall; shut, it stays this far into its pocket, and open it stands this far proud of the jamb, to be
+     * caught by its edge.
+     */
+    pocketDepth: 0.035,
+    pocketOverlap: 0.03,
+    pull: 0.025,
 } as const;
 
 /**
@@ -81,7 +90,7 @@ const toPlan = ([x, , z]: Vec3): Vec2 => [x, z];
 /** Where the leaves of doors already hung rest, shut and fully open, as segments a new leaf must miss. */
 const restingLeaves = (context: ChunkContext): [Vec2, Vec2][] =>
     context.hungDoors.flatMap((door) =>
-        door.leaves.flatMap((leaf) => [0, leaf.maxAngle].map((angle) => leafSegment(leaf, door.thickness, angle))),
+        door.leaves.flatMap((leaf) => [0, 1].map((openness) => leafPose(door, leaf, openness).segment)),
     );
 
 /** How far a leaf may swing before it meets anything in the room, from shut; 0 if it cannot open at all. */
@@ -121,12 +130,187 @@ const addStops = (context: ChunkContext, side: Side, [start, end]: Vec2, top: nu
     box([start, end], [top - stopWidth, top]);
 };
 
+/** A doorway that hangs a door, and what the plan says of it: everything each way of hanging one needs. */
+type Doorway = {
+    side: Side;
+    key: string;
+    style: DoorStyle;
+    initial: number;
+    hingeAtStart: boolean;
+    /** Where the opening runs along the wall, and how high it is. */
+    span: Vec2;
+    height: number;
+    /** How high this chunk's half of the wall stands over it. */
+    wallHeight: number;
+    thickness: number;
+};
+
+/** A door in `doorway` with these leaves, before anything checks they fit. */
+const doorIn = (doorway: Doorway, motion: DoorMotion, leaves: DoorLeaf[]): Door => {
+    const [start, end] = doorway.span;
+    const { underGap, overGap } = doorLayout;
+    return {
+        key: doorway.key,
+        style: doorway.style,
+        motion,
+        leaves,
+        height: doorway.height - underGap - overGap,
+        thickness: doorway.thickness,
+        bottom: underGap,
+        center: toPlan(wallFacePoint(doorway.side, (start + end) / 2, 0, -worldConfig.wallHalfThickness)),
+        normal: toPlan(wallFaceNormal(doorway.side)),
+        halfWidth: (end - start) / 2,
+        initial: doorway.initial,
+    };
+};
+
+/** A leaf `width` long, its hinge (or pocket edge) `position` along the wall and `depth` behind its face. */
+const leafAt = (
+    doorway: Doorway,
+    position: number,
+    depth: number,
+    closed: Vec2,
+    width: number,
+    travel = 0,
+): DoorLeaf => ({
+    hinge: toPlan(wallFacePoint(doorway.side, position, 0, -depth)),
+    closed,
+    width,
+    swing: swingToward(closed, toPlan(wallFaceNormal(doorway.side))),
+    maxAngle: 0,
+    travel,
+});
+
+/** Hinged leaves, one or a pair, each swinging as far as the room lets it; none if one cannot swing far enough. */
+const swingingDoor = (context: ChunkContext, doorway: Doorway): Door | undefined => {
+    const { side, span, thickness } = doorway;
+    const [start, end] = span;
+    const along = along2(side);
+    const back: Vec2 = [-along[0], -along[1]];
+    const inset = thickness + 0.006;
+    const { recess, latchGap } = doorLayout;
+    const clear = end - start;
+    const leaves =
+        clear > doorConfig.pairFrom
+            ? [
+                  leafAt(doorway, start + inset, recess, along, (clear - 2 * inset - latchGap) / 2),
+                  leafAt(doorway, end - inset, recess, back, (clear - 2 * inset - latchGap) / 2),
+              ]
+            : doorway.hingeAtStart
+              ? [leafAt(doorway, start + inset, recess, along, clear - inset - latchGap)]
+              : [leafAt(doorway, end - inset, recess, back, clear - inset - latchGap)];
+    const door = doorIn(doorway, 'swing', leaves);
+    for (const each of leaves) each.maxAngle = freeSwing(context, door, each);
+    if (leaves.some((each) => each.maxAngle < doorConfig.narrowestSwing)) return undefined;
+
+    addStops(context, side, span, doorway.height, -recess - thickness - 0.004);
+    return door;
+};
+
+/** The slot each sliding leaf runs in: a strip of jamb on each face of it at the mouth of its pocket. */
+const addPocketMouth = (context: ChunkContext, doorway: Doorway, mouth: number, inward: 1 | -1) => {
+    const { pocketDepth } = doorLayout;
+    const top = doorway.height;
+    const lip: Vec2 = [mouth, mouth + inward * 0.014];
+    for (const depth of [
+        [-pocketDepth + 0.005, 0.012],
+        [-worldConfig.wallHalfThickness, -pocketDepth - doorway.thickness - 0.005],
+    ] as Vec2[])
+        context.mesh.box(
+            'doorFrame',
+            wallFacePoint(doorway.side, Math.min(...lip), 0, depth[0]),
+            wallFacePoint(doorway.side, Math.max(...lip), top, depth[1]),
+        );
+};
+
 /**
- * The door in the doorway at `side`, if the plan hangs one there and this chunk is the room it swings
- * into: one leaf, or a pair across a wide doorway, each swinging as far as the room lets it. Run once the
- * room and its shell are built, so the leaves know what stands in their way.
+ * Leaves that slide into pockets in the wall beside the opening: one, or a pair parting from the middle.
+ * Each pocket is the solid wall beyond its jamb, so the room in front of the door can be as tight as it
+ * likes; none where the wall is too short or too low to take the leaf.
  */
-const addEdgeDoor = (context: ChunkContext, side: Side, height: number): void => {
+const slidingDoor = (context: ChunkContext, doorway: Doorway): Door | undefined => {
+    const { side, span, height } = doorway;
+    const [start, end] = span;
+    const { pocketDepth, pocketOverlap, latchGap, pull, overGap } = doorLayout;
+    if (doorway.wallHeight < height + 0.05) return undefined;
+
+    const along = along2(side);
+    const back: Vec2 = [-along[0], -along[1]];
+    const clear = end - start;
+    const margin = worldConfig.wallHalfThickness;
+    // A pocket from the start of the opening runs back towards 0; one from its end, on towards the corner.
+    const pocketAtStart = (width: number, travel: number) =>
+        start - pocketOverlap - travel >= margin
+            ? leafAt(doorway, start - pocketOverlap, pocketDepth, along, width, travel)
+            : undefined;
+    const pocketAtEnd = (width: number, travel: number) =>
+        end + pocketOverlap + travel <= worldConfig.chunkSize - margin
+            ? leafAt(doorway, end + pocketOverlap, pocketDepth, back, width, travel)
+            : undefined;
+
+    let leaves: (DoorLeaf | undefined)[];
+    if (clear > doorConfig.pairFrom) {
+        const width = clear / 2 + pocketOverlap - latchGap / 2;
+        const travel = clear / 2 - latchGap / 2 - pull;
+        leaves = [pocketAtStart(width, travel), pocketAtEnd(width, travel)];
+    } else {
+        const width = clear + pocketOverlap - latchGap;
+        const travel = clear - latchGap - pull;
+        const [first, second] = doorway.hingeAtStart ? [pocketAtStart, pocketAtEnd] : [pocketAtEnd, pocketAtStart];
+        leaves = [first(width, travel) ?? second(width, travel)];
+    }
+    if (!leaves.every((leaf) => leaf !== undefined)) return undefined;
+
+    for (const leaf of leaves) {
+        const atStart = leaf.closed[0] === along[0] && leaf.closed[1] === along[1];
+        addPocketMouth(context, doorway, atStart ? start : end, atStart ? 1 : -1);
+    }
+    const door = doorIn(doorway, 'slide', leaves);
+    // The head of a sliding leaf runs in a track hidden in the wall, so it reaches up to the lintel.
+    return { ...door, height: door.height + overGap - 0.002 };
+};
+
+/**
+ * One leaf across the whole doorway, its ends lost in the jambs, that sinks into the floor through a slot
+ * in the sill until only its top edge is left flush with it. None where anything below the floor would
+ * show it: a basement, a pit, a basin.
+ */
+const sinkingDoor = (context: ChunkContext, doorway: Doorway): Door | undefined => {
+    const { side, span } = doorway;
+    const [start, end] = span;
+    const { pocketDepth, sillHeight } = doorLayout;
+    const below = (point: Vec2) =>
+        context.floorHoles.some((hole) => rectContains(hole, point)) ||
+        context.raisedFloors.some((region) => regionContains(region, point) && regionHeight(region, point) < -0.04);
+    for (let position = start - 0.3; position <= end + 0.3; position += 0.2)
+        for (const depth of [0.1, 0.5]) if (below(toPlan(wallFacePoint(side, position, 0, depth)))) return undefined;
+
+    const overlap = 0.02;
+    const door = doorIn(doorway, 'sink', []);
+    const travel = door.bottom + door.height - sillHeight * 0.4;
+    door.leaves.push(leafAt(doorway, start - overlap, pocketDepth, along2(side), end - start + 2 * overlap, travel));
+    return door;
+};
+
+const hangers: Record<DoorMotion, (context: ChunkContext, doorway: Doorway) => Door | undefined> = {
+    swing: swingingDoor,
+    slide: slidingDoor,
+    sink: sinkingDoor,
+};
+
+/** The ways to hang a door, the plan's wish first: a swing that has no room slides, and a slide swings. */
+const motionOrder: Record<DoorMotion, DoorMotion[]> = {
+    swing: ['swing', 'slide'],
+    slide: ['slide', 'swing'],
+    sink: ['sink', 'slide', 'swing'],
+};
+
+/**
+ * The door in the doorway at `side`, if the plan hangs one there and this chunk owns it, opening the way
+ * the plan would like if that fits and otherwise any way that does. Run once the room and its shell are
+ * built, so the leaves know what stands in their way.
+ */
+const addEdgeDoor = (context: ChunkContext, side: Side, heights: EdgeHeights): void => {
     const { key, shape, neighbor } = context.info.edges[side];
     if (shape.kind !== 'door') return;
 
@@ -135,51 +319,31 @@ const addEdgeDoor = (context: ChunkContext, side: Side, height: number): void =>
     const plan = planDoor(context.info.worldSeed, key, first ? own : neighbor.zone, first ? neighbor.zone : own);
     if (!plan || plan.owner !== (first ? 0 : 1)) return;
 
-    const thickness = thicknesses[plan.style];
-    const { recess, underGap, overGap, latchGap } = doorLayout;
-    const normal = toPlan(wallFaceNormal(side));
-    const along = along2(side);
-    const back: Vec2 = [-along[0], -along[1]];
-    const inset = thickness + 0.006;
-    const hingeAt = (position: number) => toPlan(wallFacePoint(side, position, 0, -recess));
-    const leaf = (position: number, closed: Vec2, width: number): DoorLeaf => ({
-        hinge: hingeAt(position),
-        closed,
-        width,
-        swing: swingToward(closed, normal),
-        maxAngle: 0,
-    });
-    const clear = shape.end - shape.start;
-    const leaves =
-        clear > doorConfig.pairFrom
-            ? [
-                  leaf(shape.start + inset, along, (clear - 2 * inset - latchGap) / 2),
-                  leaf(shape.end - inset, back, (clear - 2 * inset - latchGap) / 2),
-              ]
-            : plan.hingeAtStart
-              ? [leaf(shape.start + inset, along, clear - inset - latchGap)]
-              : [leaf(shape.end - inset, back, clear - inset - latchGap)];
-    const door: Door = {
+    const doorway: Doorway = {
+        side,
         key,
         style: plan.style,
-        leaves,
-        height: height - underGap - overGap,
-        thickness,
-        bottom: underGap,
-        center: toPlan(wallFacePoint(side, (shape.start + shape.end) / 2, 0, -worldConfig.wallHalfThickness)),
-        normal,
-        halfWidth: clear / 2,
         initial: plan.initial,
+        hingeAtStart: plan.hingeAtStart,
+        span: [shape.start, shape.end],
+        height: heights.opening,
+        wallHeight: heights.wall,
+        thickness: thicknesses[plan.style],
     };
-    for (const each of leaves) each.maxAngle = freeSwing(context, door, each);
-    if (leaves.some((each) => each.maxAngle < doorConfig.narrowestSwing)) return;
-
-    addStops(context, side, [shape.start, shape.end], height, -recess - thickness - 0.004);
-    context.addDoor(door);
+    for (const motion of motionOrder[plan.motion]) {
+        const door = hangers[motion](context, doorway);
+        if (door) {
+            context.addDoor(door);
+            return;
+        }
+    }
 };
 
-/** Hangs the doors this chunk owns in its edge doorways. `heights` gives each side's opening height. */
-export const addEdgeDoors = (context: ChunkContext, heights: Record<Side, number>): void => {
+/** How high an edge's opening reaches, and how high this chunk's half of the wall round it stands. */
+export type EdgeHeights = { opening: number; wall: number };
+
+/** Hangs the doors this chunk owns in its edge doorways. */
+export const addEdgeDoors = (context: ChunkContext, heights: Record<Side, EdgeHeights>): void => {
     for (const side of sides) addEdgeDoor(context, side, heights[side]);
 };
 
@@ -250,6 +414,7 @@ export const addFalseDoor = (
     context.addDoor({
         key: `${context.info.coordinates.x},${context.info.coordinates.z}:${side}:${along.toFixed(2)}:false`,
         style: options.style,
+        motion: 'swing',
         leaves: [
             {
                 hinge: toPlan(wallFacePoint(side, span[0] + inset, 0, proudBy - 0.012)),
@@ -257,6 +422,7 @@ export const addFalseDoor = (
                 width: width - inset - doorLayout.latchGap,
                 swing: swingToward(closed, normal),
                 maxAngle: doorConfig.widestSwing - 0.1,
+                travel: 0,
             },
         ],
         height: height - 0.02,
@@ -273,9 +439,10 @@ export const addFalseDoor = (
 
 /**
  * A leaf in its own frame: `x` from the hinge (0) to the latch edge (`width`), `y` up from its bottom
- * edge, its body between `z0` and `z1`.
+ * edge, its body between `z0` and `z1`. A `flush` leaf slides or sinks out of sight, so nothing on it may
+ * stand proud enough to catch: it has flush pulls for handles, and no hinges.
  */
-type LeafFrame = { width: number; height: number; z0: number; z1: number };
+type LeafFrame = { width: number; height: number; z0: number; z1: number; flush: boolean };
 
 /** One face of the leaf: where it is and which way it looks. */
 type Face = { z: number; out: 1 | -1 };
@@ -313,9 +480,35 @@ const glazedBody = (
 
 /** The knuckles of three hinges down the hinge edge. */
 const hinges = (mesh: MeshBatcher, leaf: LeafFrame, material: MaterialKey): void => {
+    if (leaf.flush) return;
     for (const y of [0.22, leaf.height / 2, leaf.height - 0.28])
         mesh.tube(material, [0, y, 0], [0, y + 0.11, 0], 0.011, mesh.segments(8, 5), true);
 };
+
+/** A pull let into the face of a sliding leaf: a rim, and the dark cup inside it. */
+const flushPull = (mesh: MeshBatcher, material: MaterialKey, face: Face, x: number, y: number): void => {
+    proud(mesh, material, face, [x - 0.03, x + 0.03], [y - 0.09, y + 0.09], 0.003);
+    proud(mesh, 'metalDark', face, [x - 0.018, x + 0.018], [y - 0.07, y + 0.07], 0.004);
+};
+
+/** A grip let into the latch edge of a sliding leaf, so it can be drawn out of its pocket. */
+const edgePull = (mesh: MeshBatcher, leaf: LeafFrame, material: MaterialKey): void => {
+    const middle = (leaf.z0 + leaf.z1) / 2;
+    const half = Math.min(0.012, (leaf.z1 - leaf.z0) / 2 - 0.006);
+    mesh.box(material, [leaf.width - 0.002, 0.92, middle - half], [leaf.width + 0.002, 1.12, middle + half]);
+};
+
+/** A handle drawn as `kind`, or flush with the face on a leaf that slides or sinks. */
+const handle =
+    (leaf: LeafFrame, kind: typeof knob): typeof knob =>
+    (mesh, material, face, x, y) =>
+        (leaf.flush ? flushPull : kind)(mesh, material, face, x, y);
+
+/** A push bar, or on a leaf that slides or sinks a flush pull near its latch edge. */
+const bar =
+    (leaf: LeafFrame): typeof pushBar =>
+    (mesh, material, face, xs, y) =>
+        leaf.flush ? flushPull(mesh, material, face, xs[1] - 0.04, y) : pushBar(mesh, material, face, xs, y);
 
 const knob = (mesh: MeshBatcher, material: MaterialKey, face: Face, x: number, y: number): void => {
     proud(mesh, material, face, [x - 0.03, x + 0.03], [y - 0.03, y + 0.03], 0.008);
@@ -362,7 +555,7 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
         slab(mesh, 'woodPanel', [0, leaf.width], [0, leaf.height], [leaf.z0, leaf.z1]);
         for (const face of facesOf(leaf)) {
             for (const [xs, ys] of fields(leaf)) proud(mesh, 'woodPanel', face, xs, ys, 0.009);
-            knob(mesh, 'brass', face, leaf.width - 0.075, 1);
+            handle(leaf, knob)(mesh, 'brass', face, leaf.width - 0.075, 1);
         }
         hinges(mesh, leaf, 'brass');
     },
@@ -378,7 +571,7 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
                 proud(mesh, 'gold', face, [x0 - bead, x0], [y0, y1], 0.014);
                 proud(mesh, 'gold', face, [x1, x1 + bead], [y0, y1], 0.014);
             }
-            lever(mesh, 'gold', face, leaf.width - 0.08, 1.02);
+            handle(leaf, lever)(mesh, 'gold', face, leaf.width - 0.08, 1.02);
         }
         hinges(mesh, leaf, 'gold');
     },
@@ -388,7 +581,7 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
         glazedBody(mesh, leaf, 'laminate', [middle - 0.07, middle + 0.07], [1.2, Math.min(1.95, leaf.height - 0.2)]);
         for (const face of facesOf(leaf)) {
             proud(mesh, 'metalPaint', face, [0.03, leaf.width - 0.03], [0.02, 0.24], 0.002);
-            lever(mesh, 'chrome', face, leaf.width - 0.08, 1);
+            handle(leaf, lever)(mesh, 'chrome', face, leaf.width - 0.08, 1);
         }
         hinges(mesh, leaf, 'chrome');
     },
@@ -403,7 +596,7 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
         slab(mesh, 'frame', [stile, width - stile], [height - 0.09, height], depth);
         const middle = (z0 + z1) / 2;
         mesh.box('glass', [stile, 0.22, middle - 0.006], [width - stile, height - 0.09, middle + 0.006]);
-        for (const face of facesOf(leaf)) pushBar(mesh, 'chrome', face, [0.16, width - 0.1], 1.02);
+        for (const face of facesOf(leaf)) bar(leaf)(mesh, 'chrome', face, [0.16, width - 0.1], 1.02);
         hinges(mesh, leaf, 'frame');
     },
     /** A painted steel fire door: wired glass, a push bar and a kick plate. */
@@ -412,7 +605,7 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
         glazedBody(mesh, leaf, 'metalPaint', [middle - 0.12, middle + 0.12], [1.35, 1.75]);
         for (const face of facesOf(leaf)) {
             proud(mesh, 'metalDark', face, [0.02, leaf.width - 0.02], [0.02, 0.3], 0.002);
-            pushBar(mesh, 'metalDark', face, [0.12, leaf.width - 0.06], 0.98);
+            bar(leaf)(mesh, 'metalDark', face, [0.12, leaf.width - 0.06], 0.98);
         }
         hinges(mesh, leaf, 'metalDark');
     },
@@ -422,6 +615,10 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
         glazedBody(mesh, leaf, 'saunaWood', [0.13, leaf.width - 0.13], [leaf.height * 0.42, top]);
         for (const face of facesOf(leaf)) {
             const x = leaf.width - 0.065;
+            if (leaf.flush) {
+                flushPull(mesh, 'saunaBench', face, x, 1.02);
+                continue;
+            }
             proud(mesh, 'saunaBench', face, [x - 0.02, x + 0.02], [0.78, 0.82], 0.05);
             proud(mesh, 'saunaBench', face, [x - 0.02, x + 0.02], [1.24, 1.28], 0.05);
             proud(mesh, 'saunaBench', face, [x - 0.022, x + 0.022], [0.76, 1.3], 0.075);
@@ -448,21 +645,24 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
     /** A door tiled like the walls round it, with a small brass knob. */
     dream: (mesh, leaf) => {
         slab(mesh, 'dreamWall', [0, leaf.width], [0, leaf.height], [leaf.z0, leaf.z1]);
-        for (const face of facesOf(leaf)) knob(mesh, 'brass', face, leaf.width - 0.07, 1);
+        for (const face of facesOf(leaf)) handle(leaf, knob)(mesh, 'brass', face, leaf.width - 0.07, 1);
         hinges(mesh, leaf, 'chrome');
     },
 };
 
 /**
- * Draws one leaf of `door` in its own frame, its hinge at the origin and +x along the leaf, ready to turn
- * about +y. Its body lies away from the room it swings into.
+ * Draws one leaf of `door` in its own frame, its hinge (or pocket edge) at the origin and +x along the
+ * leaf, ready to turn about +y or slide along x. Its body lies away from the room that owns it.
  */
 export const drawLeaf = (mesh: MeshBatcher, door: Door, leaf: DoorLeaf): void => {
     const far = leaf.swing * door.thickness;
-    leafStyles[door.style](mesh, {
+    const frame: LeafFrame = {
         width: leaf.width,
         height: door.height,
         z0: Math.min(0, far),
         z1: Math.max(0, far),
-    });
+        flush: door.motion !== 'swing',
+    };
+    leafStyles[door.style](mesh, frame);
+    if (door.motion === 'slide') edgePull(mesh, frame, 'metalDark');
 };

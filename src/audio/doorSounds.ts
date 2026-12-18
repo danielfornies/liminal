@@ -1,4 +1,4 @@
-import type { DoorStyle } from '../types/doors';
+import type { DoorMotion, DoorStyle } from '../types/doors';
 import type { NoiseBank } from './soundBeds';
 import { noiseBurst, type Output } from './soundEvents';
 
@@ -171,19 +171,76 @@ const thud = (context: AudioContext, output: Output, noise: NoiseBank, voice: Do
 };
 
 /**
- * A door being used, `kind` as {@link DoorEvent} names it: opening sounds the latch, then the swing and
- * perhaps the hinges; closing the swing; coming to rest shut, the thud and the latch catching.
+ * A leaf running in its track or its slot: a rumble of rollers (or of stone grinding, for a leaf sinking
+ * into the floor) that swells as it gets going and fades as it slows, with a faint rattle of the leaf in
+ * its guides.
+ */
+const run = (
+    context: AudioContext,
+    output: Output,
+    noise: NoiseBank,
+    voice: DoorVoice,
+    motion: DoorMotion,
+    at: DoorPlacement,
+    seconds: number,
+) => {
+    const now = context.currentTime + 0.03;
+    const sinking = motion === 'sink';
+    const source = context.createBufferSource();
+    source.buffer = noise.brown;
+    const filter = context.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = sinking ? 1.4 : 2.2;
+    const pitch = sinking ? 70 : voice.thump.frequency * 2.4;
+    filter.frequency.setValueAtTime(pitch * 0.8, now);
+    filter.frequency.linearRampToValueAtTime(pitch * 1.15, now + seconds * 0.5);
+    filter.frequency.linearRampToValueAtTime(pitch * 0.85, now + seconds);
+    const envelope = context.createGain();
+    const loud = (sinking ? 0.5 : 0.32) * at.level;
+    envelope.gain.setValueAtTime(0, now);
+    envelope.gain.linearRampToValueAtTime(loud, now + seconds * 0.3);
+    envelope.gain.linearRampToValueAtTime(loud * 0.8, now + seconds * 0.75);
+    envelope.gain.linearRampToValueAtTime(0, now + seconds);
+    source.connect(filter).connect(envelope);
+    output(envelope, sinking ? 2.2 : 1.2, at.pan);
+    const length = Math.min(seconds + 0.1, noise.brown.duration - 0.2);
+    source.start(now, Math.random() * (noise.brown.duration - length - 0.1), length);
+    for (let tick = 0; tick < 3; tick++)
+        noiseBurst(context, output, noise, {
+            frequency: voice.latch * 0.5 * (0.8 + Math.random() * 0.4),
+            q: 6,
+            seconds: 0.03,
+            level: 0.04 * at.level,
+            reverb: 1,
+            pan: at.pan,
+            delay: 0.03 + seconds * (0.15 + Math.random() * 0.7),
+        });
+};
+
+/** Which door is heard: what it is made of, and how it opens. */
+export type DoorKind = { style: DoorStyle; motion: DoorMotion };
+
+/**
+ * A door being used, `kind` as {@link DoorEvent} names it. A swinging door: opening sounds the latch,
+ * then the swing and perhaps the hinges; closing the swing; coming to rest shut, the thud and the latch
+ * catching. A leaf that slides or sinks has no latch to give: it runs in its track, and meets its stop
+ * more softly.
  */
 export const doorSound = (
     context: AudioContext,
     output: Output,
     noise: NoiseBank,
-    style: DoorStyle,
+    { style, motion }: DoorKind,
     kind: 'open' | 'close' | 'shut',
     at: DoorPlacement,
-    swingSeconds: number,
+    seconds: number,
 ): void => {
     const voice = voices[style];
+    if (motion !== 'swing') {
+        if (kind === 'shut') thud(context, output, noise, voice, { ...at, level: at.level * 0.55 });
+        else run(context, output, noise, voice, motion, at, seconds);
+        return;
+    }
     if (kind === 'shut') {
         thud(context, output, noise, voice, at);
         latch(context, output, noise, voice, { ...at, level: at.level * 0.7 });
@@ -191,5 +248,5 @@ export const doorSound = (
     }
     if (kind === 'open') latch(context, output, noise, voice, at);
     swish(context, output, noise, voice, at);
-    creak(context, output, voice, at, swingSeconds * (0.6 + Math.random() * 0.4));
+    creak(context, output, voice, at, seconds * (0.6 + Math.random() * 0.4));
 };

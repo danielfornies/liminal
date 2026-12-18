@@ -1,7 +1,7 @@
 import type { Object3D } from 'three';
 import { worldConfig } from '../design/worldConfig';
-import { easeSwing, leafSegment, leafYaw } from '../shared/doorMath';
-import type { Door, DoorStyle } from '../types/doors';
+import { leafPose, leafYaw } from '../shared/doorMath';
+import type { Door, DoorLeaf, DoorMotion, DoorStyle } from '../types/doors';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { Collider } from '../types/world';
 import { closestOnSegment } from './WorldPhysics';
@@ -18,18 +18,39 @@ export const doorMotion = {
         gate: 1.35,
         dream: 1.6,
     } satisfies Record<DoorStyle, number>,
+    /**
+     * How a door's motion stretches that: a slide runs on rollers a little quicker than a swing, and a
+     * leaf sinking into the floor takes its time.
+     */
+    pace: { swing: 1, slide: 0.85, sink: 1.8 } satisfies Record<DoorMotion, number>,
     /** How far from the eyes a door can be reached, in metres. */
     reach: 2.4,
 } as const;
 
-/** A door in a loaded chunk, with the parts of it that turn: one per leaf, pivoting on its hinge. */
-export type HungDoor = { door: Door; leaves: readonly Object3D[] };
+/** Seconds a door takes to open fully, or to shut. */
+export const doorSeconds = (door: Door): number => doorMotion.swingSeconds[door.style] * doorMotion.pace[door.motion];
+
+/**
+ * The moving parts of one leaf: `turn` pivots on its hinge, and `slide`, inside it, carries the leaf along
+ * its own frame as it slides or sinks.
+ */
+export type LeafParts = { turn: Object3D; slide: Object3D };
+
+/** A door in a loaded chunk, with the parts of each leaf that move. */
+export type HungDoor = { door: Door; leaves: readonly LeafParts[] };
 
 /**
  * Something a door did that can be heard: it began to open (the latch, then the hinges), began to close,
  * or came to rest shut (the thud and the latch catching).
  */
 export type DoorEvent = { door: Door; kind: 'open' | 'close' | 'shut' };
+
+/** Turns and slides a leaf's parts to stand `openness` of the way open. */
+export const poseLeaf = (parts: LeafParts, door: Door, leaf: DoorLeaf, openness: number): void => {
+    const { angle, shift } = leafPose(door, leaf, openness);
+    parts.turn.rotation.y = leafYaw(leaf, angle);
+    parts.slide.position.set(...shift);
+};
 
 /** Who might stand in a door's way: where on the floor, how wide, and the height of their feet. */
 export type DoorBody = { position: Vec2; radius: number; feet: number };
@@ -65,11 +86,12 @@ export const rayToUpright = (
 
 /** Whether a body overlaps the leaves of a door at `openness`. */
 const blocks = (door: Door, openness: number, body: DoorBody): boolean => {
-    if (body.feet > door.bottom + door.height || body.feet + worldConfig.bodyHeight < door.bottom) return false;
-
-    const angle = easeSwing(openness);
     return door.leaves.some((leaf) => {
-        const [from, to] = leafSegment(leaf, door.thickness, leaf.maxAngle * angle);
+        const { segment, bottom } = leafPose(door, leaf, openness);
+        if (body.feet + worldConfig.maximumStep > bottom + door.height || body.feet + worldConfig.bodyHeight < bottom)
+            return false;
+
+        const [from, to] = segment;
         const [x, z] = closestOnSegment(body.position, from, to);
         return Math.hypot(body.position[0] - x, body.position[1] - z) < body.radius + door.thickness / 2;
     });
@@ -106,8 +128,9 @@ export class DoorSystem {
     }
 
     /**
-     * The door the eyes are aimed at within reach: one of its leaves, or the doorway it closes, so an open
-     * door can be shut by looking through it. The nearest wins.
+     * The door the eyes are aimed at within reach: a swinging leaf, or the doorway it closes, so an open
+     * door can be shut by looking through it. A leaf that slides or sinks stays in its doorway, or hidden
+     * in the wall or the floor where nobody can point at it. The nearest wins.
      */
     aimed(eye: Vec3, direction: Vec3, doors: Iterable<Door>): Door | undefined {
         let nearest: Door | undefined;
@@ -117,7 +140,7 @@ export class DoorSystem {
             if (Math.hypot(cx - eye[0], cz - eye[2]) > doorMotion.reach + door.halfWidth + 0.5) continue;
 
             const top = door.bottom + door.height;
-            const angle = easeSwing(this.openness(door));
+            const openness = this.openness(door);
             const along: Vec2 = [-door.normal[1], door.normal[0]];
             const doorway: [Vec2, Vec2] = [
                 [cx - along[0] * door.halfWidth, cz - along[1] * door.halfWidth],
@@ -125,7 +148,7 @@ export class DoorSystem {
             ];
             const targets = [
                 doorway,
-                ...door.leaves.map((leaf) => leafSegment(leaf, door.thickness, leaf.maxAngle * angle)),
+                ...(door.motion === 'swing' ? door.leaves.map((leaf) => leafPose(door, leaf, openness).segment) : []),
             ];
             for (const target of targets) {
                 const distance = rayToUpright(eye, direction, target, 0, top);
@@ -143,10 +166,9 @@ export class DoorSystem {
         for (const { door, leaves } of doors) {
             const state = this.stateOf(door);
             if (state.openness !== state.target) this.swing(door, state, deltaSeconds, body);
-            const angle = easeSwing(state.openness);
             door.leaves.forEach((leaf, index) => {
-                const pivot = leaves[index];
-                if (pivot) pivot.rotation.y = leafYaw(leaf, leaf.maxAngle * angle);
+                const parts = leaves[index];
+                if (parts) poseLeaf(parts, door, leaf, state.openness);
             });
         }
     }
@@ -155,16 +177,16 @@ export class DoorSystem {
     colliders(doors: Iterable<Door>): Collider[] {
         const colliders: Collider[] = [];
         for (const door of doors) {
-            const angle = easeSwing(this.openness(door));
+            const openness = this.openness(door);
             for (const leaf of door.leaves) {
-                const [from, to] = leafSegment(leaf, door.thickness, leaf.maxAngle * angle);
+                const { segment, bottom } = leafPose(door, leaf, openness);
                 colliders.push({
                     shape: 'segment',
-                    from,
-                    to,
+                    from: segment[0],
+                    to: segment[1],
                     radius: door.thickness / 2 + 0.005,
-                    bottom: door.bottom,
-                    top: door.bottom + door.height,
+                    bottom,
+                    top: bottom + door.height,
                 });
             }
         }
@@ -172,7 +194,7 @@ export class DoorSystem {
     }
 
     private swing(door: Door, state: DoorState, deltaSeconds: number, body?: DoorBody): void {
-        const step = deltaSeconds / doorMotion.swingSeconds[door.style];
+        const step = deltaSeconds / doorSeconds(door);
         const next =
             state.target > state.openness
                 ? Math.min(state.target, state.openness + step)

@@ -76,7 +76,13 @@ Every doorway has a sill through the depth of the wall, and wherever a wide open
 
 Doorways hang real doors (`design/doors.ts`): almost always between different places, and inside a theme as it is used to (every hotel room has one, a spa hall rarely does). Each zone has its own kind: panelled wood in the hotel, gilded double doors in the palace, veneered office doors with a glass slit, glass doors in the baths, steel fire doors in the back-of-house and the car park, pine and glass at the sauna, and gates between open-air places. Openings wider than 1.5 m hang a pair of leaves.
 
-A door swings into one of the two rooms it joins (into the building, where one side is outdoors). It swings as far as that room lets it, and a doorway whose leaf cannot open far stays empty. Doors start shut, ajar or open. Press **E** while looking at a door, or through its doorway, to open or close it. A leaf stops for anyone standing in its way, and you cannot walk through a shut one. Every door you move is kept in the save. The leaves are their own meshes, pivoting on their hinges (`construction/elements/doors.ts`). `world/DoorSystem.ts` swings them, aims at them and adds their colliders to the physics, and `audio/doorSounds.ts` gives each kind its latch, hinges and thud.
+A door belongs to one of the two rooms it joins (to the building, where one side is outdoors), and opens in one of three ways:
+
+- **Swinging** into that room, as far as the room lets it.
+- **Sliding** into a pocket in the wall beside the opening: one leaf, or a pair parting from the middle. Some places prefer these (glass doors in the spa and the arcade, back-of-house doors, an old palace's parlour doors; `doorConfig.slideOdds`). Wherever a room is too tight for a leaf to swing, the door slides instead, so narrow corridors and cramped cells keep their doors. A doorway stays empty only if neither fits: the room is too tight to swing a leaf, and the wall beside the opening too short or too low for a pocket.
+- **Sinking** into the floor through a slot in the sill, only where the world frays (`doorConfig.sinkOdds`), and never over a basement or a pit that would show it.
+
+Sliding and sinking leaves have flush pulls, and they roll or grind instead of creaking. Doors start shut, ajar or open. Press **E** while looking at a door, or through its doorway, to open or close it. A leaf stops for anyone standing in its way, and you cannot walk through a shut one. Every door you move is kept in the save. The leaves are their own meshes, pivoting on their hinges or sliding along their own line (`construction/elements/doors.ts`). `shared/doorMath.ts` works out where a leaf stands at any point in its motion, `world/DoorSystem.ts` moves them, aims at them and adds their colliders to the physics, and `audio/doorSounds.ts` gives each kind its latch, hinges, rollers and thud.
 
 One oddity uses them: a real door hung on a solid wall that opens onto bricks, a painted sky or nothing at all.
 
