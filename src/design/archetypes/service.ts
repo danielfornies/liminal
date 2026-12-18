@@ -337,6 +337,12 @@ const furnishServiceRoom = (context: ChunkContext, room: PlanRoom): void => {
         if (stall) addShowerStall(context, stall);
         return;
     }
+    stackStores(context, room);
+};
+
+/** Stacks of archive boxes set down about a store room. */
+const stackStores = (context: ChunkContext, room: PlanRoom): void => {
+    const { random } = context;
     const { interior } = room;
     for (let attempt = 0; attempt < 6; attempt++) {
         const position: Vec2 = [
@@ -344,8 +350,11 @@ const furnishServiceRoom = (context: ChunkContext, room: PlanRoom): void => {
             random.range(interior.z0 + 0.4, interior.z1 - 0.4),
         ];
         // Loose boxes fall up to 0.7 m beside a stack: keep that far in from the walls.
-        if (freeInRoom(room, position, [0.75, 0.75]) && context.placement.claim(rectAround(position, 0.32)))
-            addBoxStack(context, anyWay(random, position));
+        if (!freeInRoom(room, position, [0.75, 0.75])) continue;
+        // A stack with room beside it may have let a box slide off; one in a tight spot stands tidy.
+        const loose = context.placement.claim(rectAround(position, 0.72));
+        if (loose || context.placement.claim(rectAround(position, 0.32)))
+            addBoxStack(context, anyWay(random, position), loose);
     }
 };
 

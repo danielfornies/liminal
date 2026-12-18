@@ -360,9 +360,10 @@ export const edgeArch = (context: ChunkContext, side: Side): ArchHead | undefine
 
 /**
  * `point` moved in, where it lies past one, to just inside the face of the chunk's edge wall, so that a haze or a
- * glow spreading towards it stops at the wall rather than showing through it in the room beyond.
+ * glow spreading towards it stops at the wall rather than showing through it in the room beyond. In the mesh's
+ * current frame, like the point itself.
  */
-export const insideEdgeWalls = (context: ChunkContext, [x, y, z]: Vec3): Vec3 => {
+export const insideEdgeWalls = (context: ChunkContext, point: Vec3): Vec3 => {
     const inner = worldConfig.wallHalfThickness + 0.02;
     const walled = (side: Side) => context.info.edges[side].shape.kind !== 'open';
     const keep = (value: number, low: Side, high: Side) =>
@@ -370,7 +371,9 @@ export const insideEdgeWalls = (context: ChunkContext, [x, y, z]: Vec3): Vec3 =>
             walled(high) ? context.size - inner : Number.POSITIVE_INFINITY,
             Math.max(walled(low) ? inner : Number.NEGATIVE_INFINITY, value),
         );
-    return [keep(x, 'w', 'e'), y, keep(z, 'n', 's')];
+    const [x, y, z] = context.mesh.toChunk(point);
+    const [kx, kz] = [keep(x, 'w', 'e'), keep(z, 'n', 's')];
+    return kx === x && kz === z ? point : context.mesh.fromChunk([kx, y, kz]);
 };
 
 /** How high the opening at `side` reaches at its highest, from the floor plane, its arch's crown included; 0 for a wall. */

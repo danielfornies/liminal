@@ -47,6 +47,7 @@ const scratchNormalMatrix = new Matrix3();
 const scratchLocalNormalMatrix = new Matrix3();
 const scratchTransform = new Matrix4();
 const scratchShapeMatrix = new Matrix4();
+const scratchInverse = new Matrix4();
 const unitScale = new Vector3(1, 1, 1);
 const quarterTurnBack = new Matrix4().makeRotationY(-Math.PI / 2);
 
@@ -169,6 +170,15 @@ export class MeshBatcher {
         if (!this.frame) return point;
 
         scratchVector.set(...point).applyMatrix4(this.frame);
+        return [scratchVector.x, scratchVector.y, scratchVector.z];
+    }
+
+    /** A point in chunk coordinates, in the current frame: the inverse of {@link toChunk}. */
+    fromChunk(point: Vec3): Vec3 {
+        if (!this.frame) return point;
+
+        scratchInverse.copy(this.frame).invert();
+        scratchVector.set(...point).applyMatrix4(scratchInverse);
         return [scratchVector.x, scratchVector.y, scratchVector.z];
     }
 

@@ -738,7 +738,8 @@ export const addTerraces = (context: ChunkContext, style: TerraceStyle): void =>
             : [Math.max(margin(true), span[0] - 1.6), Math.min(size - margin(false), span[1] + 1.6)];
         const rect = frame.rect(along, [0, style.depth]);
         context.mesh.level(style.top, rect, level);
-        context.mesh.box(style.wall, [rect.x0, 0, rect.z0], [rect.x1, level, rect.z1], ['top', 'bottom']);
+        // Its back stands against the edge wall, where nothing sees it.
+        context.mesh.box(style.wall, [rect.x0, 0, rect.z0], [rect.x1, level, rect.z1], ['top', 'bottom', side]);
         context.addFloorRegion(rect, level);
         context.flatten(rect);
         context.placement.reserve(rect);

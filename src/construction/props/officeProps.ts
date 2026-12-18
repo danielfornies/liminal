@@ -62,6 +62,20 @@ const deskClutter = (context: ChunkContext, [x, z]: Vec2, top: number): void => 
     }
 };
 
+/** Up to two things left on a desk top between `from` and `to` across it, set down apart from each other. */
+const leaveClutter = (context: ChunkContext, [from, to]: number[], hd: number): void => {
+    const { random } = context;
+    const set: Vec2[] = [];
+    for (let item = 0; item < random.integer(0, 2); item++) {
+        if (to <= from) continue;
+        const at: Vec2 = [random.range(from, to), random.range(-hd + 0.14, hd - 0.14)];
+        // Two things set down side by side, not one inside the other.
+        if (set.some(([x, z]) => Math.hypot(x - at[0], z - at[1]) < 0.4)) continue;
+        set.push(at);
+        deskClutter(context, at, 0.755);
+    }
+};
+
 /** A laminate desk with a drawer pedestal at its right, its user's side at +z. */
 export const addDesk = (context: ChunkContext, placement: PropPlacement, width = 1.5, depth = 0.75): void =>
     context.withFrame(placement, () => {
@@ -100,25 +114,21 @@ export const addDesk = (context: ChunkContext, placement: PropPlacement, width =
                 [middle + 0.07, top - 0.03, hd - 0.04 + out],
             );
             if (out > 0) {
+                // The drawer's floor and sides run out to the back of its front.
+                const front = hd - 0.085 + out;
                 mesh.box(
                     'metalDark',
                     [pedestal[0] + 0.03, bottom + 0.02, hd - 0.06],
-                    [pedestal[1] - 0.03, bottom + 0.04, hd - 0.06 + out],
+                    [pedestal[1] - 0.03, bottom + 0.04, front],
                 );
                 for (const x of [pedestal[0] + 0.03, pedestal[1] - 0.04])
-                    mesh.box('metalDark', [x, bottom + 0.04, hd - 0.06], [x + 0.01, top - 0.04, hd - 0.06 + out]);
+                    mesh.box('metalDark', [x, bottom + 0.04, hd - 0.06], [x + 0.01, top - 0.04, front]);
                 sheet(context, [middle, hd - 0.06 + out / 2], bottom + 0.04, random.range(-0.3, 0.3));
             }
         }
         // Whatever the last person left on the top, off to the side of where a screen would stand.
         const clutterX = side > 0 ? [-hw + 0.14, -0.4] : [0.55, hw - 0.14];
-        for (let item = 0; item < random.integer(0, 2); item++)
-            if (clutterX[1] > clutterX[0])
-                deskClutter(
-                    context,
-                    [random.range(clutterX[0], clutterX[1]), random.range(-hd + 0.14, hd - 0.14)],
-                    0.755,
-                );
+        leaveClutter(context, clutterX, hd);
         context.addBoxCollider({ x0: -hw, z0: -hd, x1: hw, z1: hd });
     });
 
@@ -254,7 +264,9 @@ export const addFilingCabinet = (context: ChunkContext, placement: PropPlacement
         const drawers = random.integer(2, 4);
         const height = 0.02 + drawers * 0.315;
         const body = random.chance(0.8) ? 'metalPaint' : 'metalDark';
-        const open = random.chance(0.3) ? random.integer(0, drawers - 1) : -1;
+        // A drawer is left out only where the floor it sweeps is free.
+        const sweep = mesh.toChunkRect({ x0: -0.23, z0: 0.3, x1: 0.23, z1: 0.75 });
+        const open = random.chance(0.3) && context.placement.claim(sweep) ? random.integer(0, drawers - 1) : -1;
         mesh.box(body, [-0.23, 0.04, -0.3], [0.23, height, 0.29], ['bottom']);
         mesh.box('metalDark', [-0.22, 0, -0.29], [0.22, 0.04, 0.28], ['bottom']);
         mesh.roundedBox(body, [-0.235, height - 0.01, -0.305], [0.235, height + 0.01, 0.3], 0.008, 1);

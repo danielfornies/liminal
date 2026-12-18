@@ -359,14 +359,10 @@ const furnitureSets: FurnitureSet[] = [
         },
     },
     {
-        size: [3.2, 2.4],
+        size: [3.2, 3],
         height: 1.05,
-        draw: (context) => {
-            addConferenceTable(context, { position: [0, 0], turns: 0 }, 2.2);
-            for (const x of [-0.6, 0.6])
-                for (const side of [-1, 1] as const)
-                    addOfficeChair(context, { position: [x, side * 0.85], turns: side > 0 ? 2 : 0 });
-        },
+        // The table brings its own chairs.
+        draw: (context) => addConferenceTable(context, { position: [0, 0], turns: 0 }, 2.2),
     },
     {
         size: [2.6, 1.8],
@@ -742,7 +738,9 @@ const drift = (context: ChunkContext, random: SeededRandom): boolean => {
     for (let item = 0; item < count; item++) {
         const stray = random.pick(floaters);
         const position = pointInWater(water, random, Math.max(...stray.size) / 2 + 0.2);
-        if (!position) continue;
+        // Each piece drifts clear of the pool's steps, of anything standing in it and of the pieces before it.
+        const reach = { bottom: water.height, top: worldConfig.waterLevel + 1 };
+        if (!position || !context.isFloorClear(position, Math.max(...stray.size) / 2, reach, water.height)) continue;
 
         stray.draw(context, {
             position,

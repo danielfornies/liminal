@@ -171,7 +171,8 @@ export const addTrashBags = (context: ChunkContext, placement: PropPlacement): v
                 for (let scrap = 0; scrap < 3; scrap++)
                     mesh.orientedBox(
                         random.pick(['cardboard', 'plasticWhite', 'rubber'] as const),
-                        [at[0] + random.range(-0.7, 0.7), 0.01, at[1] + random.range(0.2, 0.7)],
+                        // Each scrap lies a little above the last, so none shares a plane with another.
+                        [at[0] + random.range(-0.7, 0.7), 0.01 + scrap * 0.003, at[1] + random.range(0.2, 0.7)],
                         [random.range(0.08, 0.2), 0.012, random.range(0.08, 0.2)],
                         [0, random.range(0, 3), 0],
                     );

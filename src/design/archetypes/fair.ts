@@ -18,7 +18,6 @@ import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import {
     type AxisFrame,
-    anyWay,
     axisFrame,
     footprintOf,
     layTrails,
@@ -309,26 +308,21 @@ const scatterDodgems = (context: ChunkContext, rink: Rect, [floor, roof]: Vec2):
         };
         const paint = random.pick(['fairRed', 'fairBlue', 'fairYellow', 'fairTeal', 'carSilver'] as const);
         addDodgem(context, placement, paint, roof - floor);
-        // Sometimes a second car has been nosed into this one's flank.
+        // Sometimes a second car has been nosed into this one's flank, square to it, its bumper against the side.
         if (random.chance(0.25) && cars > 0) {
-            const bump: Vec2 = [position[0] + random.pick([-1, 1]) * 1.25, position[1] + random.range(-0.6, 0.6)];
-            const bumped = rectAround(bump, 1);
-            if (
-                bump[0] > rink.x0 + 0.8 &&
-                bump[0] < rink.x1 - 0.8 &&
-                bump[1] > rink.z0 + 0.8 &&
-                bump[1] < rink.z1 - 0.8 &&
-                !taken.slice(0, -1).some((other) => rectsOverlap(other, bumped))
-            ) {
+            const side = random.pick([-1, 1] as const);
+            const bump: Vec2 = [side * 1.56, random.range(-0.5, 0.5)];
+            const second = random.pick(['fairRed', 'fairBlue', 'fairYellow', 'fairTeal', 'carSilver'] as const);
+            context.withFrame(placement, () => {
+                const [x, , z] = context.mesh.toChunk([bump[0], 0, bump[1]]);
+                const bumped = rectAround([x, z], 1);
+                const inRink = x > rink.x0 + 0.8 && x < rink.x1 - 0.8 && z > rink.z0 + 0.8 && z < rink.z1 - 0.8;
+                if (!inRink || taken.slice(0, -1).some((other) => rectsOverlap(other, bumped))) return;
                 taken.push(bumped);
                 cars--;
-                addDodgem(
-                    context,
-                    { ...anyWay(random, bump, floor + context.groundHeight(bump)), turns: placement.turns },
-                    random.pick(['fairRed', 'fairBlue', 'fairYellow', 'fairTeal', 'carSilver'] as const),
-                    roof - floor,
-                );
-            }
+                const pose = { yaw: random.range(-0.15, 0.15) };
+                addDodgem(context, { position: bump, turns: turnsToward([-side, 0]), pose }, second, roof - floor);
+            });
         }
     }
 };
