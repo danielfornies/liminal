@@ -50,7 +50,8 @@ const addRoundColumn = (context: ChunkContext, center: Vec2, radius: number, mat
         ],
         32,
     );
-    context.addCircleCollider(center, radius + 0.08);
+    // Up to the ceiling, so it casts the lamps' shadows as a wall does.
+    context.addCircleCollider(center, radius + 0.08, { top });
 };
 
 /** A square column with a stepped plinth, a moulded base and a corniced capital. */
@@ -71,7 +72,7 @@ const addSquareColumn = (context: ChunkContext, center: Vec2, radius: number, ma
     box(radius + 0.01, top - 0.38, top - 0.3, 'plaster');
     box(radius + 0.06, top - 0.3, top - 0.24, 'plaster', 0.015);
     box(radius + 0.12, top - 0.24, top - 0.17, 'plaster', 0.02);
-    context.addBoxCollider(rectAround(center, radius + 0.06));
+    context.addBoxCollider(rectAround(center, radius + 0.06), { top });
 };
 
 /**

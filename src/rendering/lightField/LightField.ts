@@ -28,7 +28,7 @@ import {
     lightFieldConfig,
     toFieldFixture,
 } from './bake';
-import { buildOccupancy, stopsLampLight } from './occupancy';
+import { buildOccupancy } from './occupancy';
 
 /**
  * What the field reads of the world: the loaded chunks, whether a chunk is open to the sky and how dark
@@ -57,7 +57,7 @@ type Job = {
  * The walls spots are shaded by (see `spots.pars.glsl`): a top-down map of what stops light, finer than
  * the field's own so a lamp's pool or the shimmer off a pool stops at the wall of its room. It wraps over
  * the same slots as the field, `cellsPerMetre` texels a metre, each blocked where a wall comes within
- * `radius` of its centre (see `stopsLampLight`).
+ * `radius` of its centre (see `castsLightShadow`).
  */
 export const occlusionConfig = { cellsPerMetre: 4, radius: 0.15 } as const;
 
@@ -262,7 +262,6 @@ export class LightField {
             1 / occlusionConfig.cellsPerMetre,
             chunk.elevation,
             occlusionConfig.radius,
-            stopsLampLight,
         );
         const data = occupancy.blocked;
         for (let index = 0; index < data.length; index++) data[index] *= 255;

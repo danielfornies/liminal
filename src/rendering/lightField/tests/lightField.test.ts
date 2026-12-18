@@ -16,8 +16,8 @@ import { buildOccupancy, castsLightShadow, colliderDistance, isBlocked } from '.
 
 /** A wall across x = 8 of a 16 m chunk, with a doorway from z = 7 to z = 9. */
 const wallWithDoor: Collider[] = [
-    { shape: 'box', x0: 7.9, z0: 0, x1: 8.1, z1: 7 },
-    { shape: 'box', x0: 7.9, z0: 9, x1: 8.1, z1: 16 },
+    { shape: 'box', x0: 7.9, z0: 0, x1: 8.1, z1: 7, wall: true },
+    { shape: 'box', x0: 7.9, z0: 9, x1: 8.1, z1: 16, wall: true },
 ];
 
 const lightAt = (out: Uint8Array, x: number, layer: number, z: number): number => {
@@ -50,10 +50,12 @@ const bake = (lamp: [number, number, number], colliders: Collider[], bounce = tr
 const headLayer = Math.floor(1.5 - lightFieldConfig.bottom);
 
 describe('occupancy', () => {
-    test('only grounded, head-high colliders cast light shadows', () => {
-        expect(castsLightShadow({ shape: 'circle', center: [0, 0], radius: 0.3 })).toBe(true);
+    test('walls and grounded solids known to be head-high cast light shadows, furniture does not', () => {
+        expect(castsLightShadow({ shape: 'box', x0: 0, z0: 0, x1: 4, z1: 0.2, wall: true })).toBe(true);
+        expect(castsLightShadow({ shape: 'circle', center: [0, 0], radius: 0.3, top: 3 })).toBe(true);
+        expect(castsLightShadow({ shape: 'circle', center: [0, 0], radius: 0.3 })).toBe(false);
         expect(castsLightShadow({ shape: 'circle', center: [0, 0], radius: 0.3, top: 1 })).toBe(false);
-        expect(castsLightShadow({ shape: 'circle', center: [0, 0], radius: 0.3, bottom: 4 })).toBe(false);
+        expect(castsLightShadow({ shape: 'circle', center: [0, 0], radius: 0.3, bottom: 4, top: 7 })).toBe(false);
     });
 
     test('distances to each shape', () => {
@@ -98,6 +100,13 @@ describe('light field bake', () => {
         expect(lightAt(out, 11, headLayer, 2)).toBe(0);
         expect(lightAt(out, 11, headLayer, 8)).toBeGreaterThan(0);
         expect(ambientAt(out, 11, headLayer, 2)).toBeLessThan(ambientAt(out, 4, headLayer, 8));
+    });
+
+    test('furniture of unknown height, such as a bed, does not shade the room', () => {
+        const bed: Collider[] = [{ shape: 'box', x0: 7, z0: 6, x1: 9, z1: 10 }];
+        const open = bake([4, 2.6, 8], [], false);
+        const furnished = bake([4, 2.6, 8], bed, false);
+        expect(lightAt(furnished, 11, headLayer, 8)).toBeCloseTo(lightAt(open, 11, headLayer, 8));
     });
 
     test('light bouncing off the lit floor turns the corner of a doorway into the dark room beyond', () => {

@@ -12,12 +12,14 @@ export type Occupancy = { origin: Vec2; cell: number; columns: number; rows: num
 const blockRadius = 0.3;
 
 /**
- * Whether a collider is tall and grounded enough to cast light's shadow: walls and columns, not railings.
- * Heights are from `floor`, the world height of the floor plane of the chunk being lit.
+ * Whether a collider stops light reaching what lies beyond it, in the light field's bake and for the spots
+ * and point lights (see `occlusionConfig`): a room's walls, and solids known to stand from the floor to
+ * above head height, such as columns. Furniture, whose height is not known, lets light past, and so do
+ * railings. Heights are from `floor`, the world height of the floor plane of the chunk being lit.
  */
 export const castsLightShadow = (collider: Collider, floor = 0): boolean =>
     (collider.bottom ?? Number.NEGATIVE_INFINITY) <= floor + 0.6 &&
-    (collider.top ?? Number.POSITIVE_INFINITY) >= floor + 2;
+    (collider.wall === true || (collider.top !== undefined && collider.top >= floor + 2));
 
 const segmentDistance = ([px, pz]: Vec2, [ax, az]: Vec2, [bx, bz]: Vec2): number => {
     const [dx, dz] = [bx - ax, bz - az];
@@ -52,16 +54,7 @@ export const colliderDistance = (collider: Collider, point: Vec2): number => {
 };
 
 /**
- * Whether a collider stops a lamp's light reaching the surfaces beyond it, for the spots and point lights
- * (see `occlusionConfig`): a room's walls, and solids known to stand from the floor to above head height.
- * Furniture, whose height is not known, lets it pass. Heights are from `floor`, as for {@link castsLightShadow}.
- */
-export const stopsLampLight = (collider: Collider, floor = 0): boolean =>
-    (collider.bottom ?? Number.NEGATIVE_INFINITY) <= floor + 0.6 &&
-    (collider.wall === true || (collider.top !== undefined && collider.top >= floor + 2));
-
-/**
- * Rasterises the light-blocking colliders over `size` metres from `origin`, those that `blocks`. A cell is
+ * Rasterises the light-blocking colliders over `size` metres from `origin`. A cell is
  * blocked where a solid comes within `radius` of its centre: just over half a cell, so no wall slips between cells.
  */
 export const buildOccupancy = (
@@ -71,13 +64,12 @@ export const buildOccupancy = (
     cell = 0.5,
     floor = 0,
     radius = blockRadius,
-    blocks: (collider: Collider, floor: number) => boolean = castsLightShadow,
 ): Occupancy => {
     const columns = Math.ceil(size[0] / cell);
     const rows = Math.ceil(size[1] / cell);
     const blocked = new Uint8Array(columns * rows);
     for (const collider of colliders) {
-        if (!blocks(collider, floor)) continue;
+        if (!castsLightShadow(collider, floor)) continue;
 
         const { x0, z0, x1, z1 } = colliderBounds(collider);
         const first = (value: number, start: number) => Math.max(0, Math.floor((value - radius - start) / cell));
