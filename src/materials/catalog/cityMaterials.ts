@@ -1,4 +1,4 @@
-import { type MaterialSpec, recipe } from '../materialSpec';
+import { type MaterialSpec, recipe, type StandardSpec } from '../materialSpec';
 import { asphaltTexture } from '../textures/groundTextures';
 import { boardFormedConcreteTexture } from '../textures/stoneTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
@@ -61,7 +61,25 @@ const textures = {
 };
 
 /** Wet night streets, alleys, neon arcades and parking garages. */
+/** Car paint: a coloured base under a clear lacquer that catches the lights. */
+const carPaint = (color: string, roughness = 0.42, metalness = 0): StandardSpec => ({
+    ...plain(color, roughness, metalness),
+    clearcoat: { amount: 0.8, roughness: 0.14 },
+});
+
 export const cityMaterials = {
+    carOxblood: carPaint('#5e1517'),
+    carCream: carPaint('#d6ccb4'),
+    carTeal: carPaint('#2a5557'),
+    carSilver: carPaint('#8f949a', 0.35, 0.7),
+    carBlack: carPaint('#121315', 0.3),
+    carMustard: carPaint('#a88128'),
+    carBrown: carPaint('#4a3222', 0.4, 0.3),
+    carPowderBlue: carPaint('#7f9db3'),
+    /** Tinted car glass: dark, glossy, mirroring the lights. */
+    carGlass: plain('#0c1113', 0.12, 0.25),
+    /** The canvas of a dust cover over a car that has not moved in years. */
+    carCover: { ...plain('#8c8f8a', 0.96), translucency: { color: '#f0ece0', wrap: 0.4 } },
     wetAsphalt: {
         kind: 'standard',
         textures: textures.wetAsphalt,

@@ -6,12 +6,17 @@ import { zones } from '../zones';
 import { alleyArchetypes } from './alley';
 import { arcadeArchetypes } from './arcade';
 import type { Archetype } from './archetype';
+import { bedroomArchetypes } from './bedroom';
 import { brutalistArchetypes } from './brutalist';
 import { desertArchetypes } from './desert';
 import { exitArchetypes } from './exit';
+import { fairArchetypes } from './fair';
 import { fieldArchetypes } from './field';
+import { forestArchetypes } from './forest';
+import { furnitureStoreArchetypes } from './furnitureStore';
 import { hotelArchetypes } from './hotel';
 import { levelArchetypes } from './levels';
+import { megastructureArchetypes } from './megastructure';
 import { nightPoolArchetypes } from './nightPools';
 import { officeArchetypes } from './office';
 import { palaceArchetypes } from './palace';
@@ -38,7 +43,10 @@ const dressed = <T extends Record<string, Archetype>>(recipes: T): T =>
         ]),
     ) as T;
 
-/** Every room recipe, by id. Each names its zone and its odds there; the exit weighs 0, placed only by the layout. */
+/**
+ * Every room recipe, by id. Each names its zone and its odds there; the exit weighs 0, placed only by the
+ * layout, and the bedroom grows only where the world holds it.
+ */
 export const archetypes = dressed({
     ...spaArchetypes,
     ...serviceArchetypes,
@@ -48,27 +56,35 @@ export const archetypes = dressed({
     ...hotelArchetypes,
     ...palaceArchetypes,
     ...brutalistArchetypes,
+    ...megastructureArchetypes,
     ...parkingArchetypes,
     ...arcadeArchetypes,
     ...streetArchetypes,
     ...alleyArchetypes,
     ...fieldArchetypes,
     ...desertArchetypes,
+    ...forestArchetypes,
+    ...furnitureStoreArchetypes,
+    ...fairArchetypes,
     ...poolroomArchetypes,
     ...surrealArchetypes,
     ...levelArchetypes,
     ...exitArchetypes,
+    ...bedroomArchetypes,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;
 
 export const isArchetypeId = (value: string): value is ArchetypeId => value in archetypes;
 
+/** Zones that grow another zone's rooms: the real bedroom is the dream's own room. */
+const grownAs: Partial<Record<ZoneId, ZoneId>> = { realBedroom: 'bedroom' };
+
 /** Relative odds of each archetype that grows in `zone`. */
 export const archetypeWeights = (zone: ZoneId): Partial<Record<ArchetypeId, number>> =>
     Object.fromEntries(
         typedKeys(archetypes)
-            .filter((id) => archetypes[id].zone === zone)
+            .filter((id) => archetypes[id].zone === (grownAs[zone] ?? zone))
             .map((id) => [id, archetypes[id].weight]),
     );
 

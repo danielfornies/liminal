@@ -10,6 +10,11 @@ type Common = {
     textures?: TextureRecipe;
 };
 
+/** Patterns {@link StandardSpec.solid} draws through a material, in the order the shader numbers them. */
+export const solidPatterns = ['veins', 'crackle', 'patina'] as const;
+
+export type SolidPattern = (typeof solidPatterns)[number];
+
 /** A lit PBR surface. `color` multiplies the texture. */
 export type StandardSpec = Common & {
     kind: 'standard';
@@ -21,6 +26,20 @@ export type StandardSpec = Common & {
     reflection?: { intensity: number };
     /** Animated light patterns cast by water above the surface. */
     caustics?: { waterLevel: number; intensity: number };
+    /**
+     * A pattern running through the material in three dimensions, as veins run through a block of stone,
+     * so a carved or cast shape shows it without seams: `veins` of marble, the `crackle` of an old glaze,
+     * blotches of `patina` (which also dull a metal where they lie). `color` is the pattern's, `scale` how
+     * many repeats a metre holds.
+     */
+    solid?: { pattern: SolidPattern; color: string; scale: number; amount?: number };
+    /**
+     * Light that soaks into the material and comes out softer and tinted `color` on the shadowed side, as
+     * in marble, alabaster and porcelain. `wrap` from 0 (none) to 1 is how far round it reaches.
+     */
+    translucency?: { color: string; wrap: number };
+    /** A thin clear layer over the surface: a glaze, a lacquer, car paint. */
+    clearcoat?: { amount: number; roughness: number };
     /** Holes where the texture's alpha is low, seen from both sides: fences, leaves, grilles. */
     cutout?: boolean;
     castShadow?: boolean;

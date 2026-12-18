@@ -15,7 +15,7 @@ import {
     joinCorridors,
     type PlanLayout,
 } from './corridors';
-import { type CellRect, cellsToRect, cellSize, PlanGrid, planCell, planCells, spaces } from './grid';
+import { type CellRect, cellSize, cellsToRect, PlanGrid, planCell, planCells, spaces } from './grid';
 import {
     contactLength,
     type DraftRoom,

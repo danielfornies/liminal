@@ -49,6 +49,8 @@ export type ChunkInfo = {
     /** Open ground, for zones whose floor is the land itself; built floors have none. */
     ground?: GroundInfo;
     worldSeed: number;
+    /** Built the same in every world: the room's random stream leaves out the world's seed. */
+    sameInEveryWorld?: boolean;
 };
 
 /** What a built chunk tells the simulation, in world coordinates. */

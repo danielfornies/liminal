@@ -1,0 +1,276 @@
+import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
+import type { Vec3 } from '../../types/geometry';
+
+/**
+ * Solids as signed distance fields: a function that says how far a point lies outside the surface (negative
+ * inside), and a box it fits in. Parts blend into one another like clay with {@link smoothUnion}, so a body
+ * modelled from limbs and a torso comes out as one carved surface with no seams at its joints.
+ */
+
+/** Distance to the surface from a point, negative inside. A bound rather than the exact distance is enough. */
+export type Field = (x: number, y: number, z: number) => number;
+
+/** The smallest and largest corner of an axis-aligned box. */
+export type Bounds = [Vec3, Vec3];
+
+export type Solid = { field: Field; bounds: Bounds };
+
+/** The length of a vector: `Math.hypot` without its care for overflow, several times faster. */
+const length3 = (x: number, y: number, z: number): number => Math.sqrt(x * x + y * y + z * z);
+
+const length2 = (x: number, y: number): number => Math.sqrt(x * x + y * y);
+
+const around = ([x, y, z]: Vec3, r: number): Bounds => [
+    [x - r, y - r, z - r],
+    [x + r, y + r, z + r],
+];
+
+const merge = (boxes: readonly Bounds[]): Bounds => [
+    [0, 1, 2].map((axis) => Math.min(...boxes.map(([min]) => min[axis]))) as Vec3,
+    [0, 1, 2].map((axis) => Math.max(...boxes.map(([, max]) => max[axis]))) as Vec3,
+];
+
+const grow = ([min, max]: Bounds, by: number): Bounds => [
+    [min[0] - by, min[1] - by, min[2] - by],
+    [max[0] + by, max[1] + by, max[2] + by],
+];
+
+/** The inverse of a rotation, as the nine numbers that take a world offset into the solid's own axes. */
+type Basis = [number, number, number, number, number, number, number, number, number];
+
+/** The rotation that turns local +y to point along `up`, then spins `spin` radians about it. */
+const basisOf = (up: Vec3, spin = 0): Basis => {
+    const rotation = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(...up).normalize());
+    if (spin) rotation.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), spin));
+    return inverseBasis(new Matrix4().makeRotationFromQuaternion(rotation));
+};
+
+const inverseBasis = (rotation: Matrix4): Basis => {
+    const e = rotation.elements;
+    // A rotation's inverse is its transpose: rows of the inverse are the columns of the rotation.
+    return [e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10]];
+};
+
+export const sphere = (center: Vec3, radius: number): Solid => {
+    const [cx, cy, cz] = center;
+    return {
+        field: (x, y, z) => length3(x - cx, y - cy, z - cz) - radius,
+        bounds: around(center, radius),
+    };
+};
+
+/**
+ * An ellipsoid with `radii` along its own axes, its y axis turned to `up` and spun `spin` about it. Its
+ * field is a close bound, not exact, which is all meshing needs.
+ */
+export const ellipsoid = (center: Vec3, radii: Vec3, up: Vec3 = [0, 1, 0], spin = 0): Solid => {
+    const [cx, cy, cz] = center;
+    const [rx, ry, rz] = radii;
+    const b = basisOf(up, spin);
+    return {
+        field: (x, y, z) => {
+            const [dx, dy, dz] = [x - cx, y - cy, z - cz];
+            const lx = b[0] * dx + b[1] * dy + b[2] * dz;
+            const ly = b[3] * dx + b[4] * dy + b[5] * dz;
+            const lz = b[6] * dx + b[7] * dy + b[8] * dz;
+            const k0 = length3(lx / rx, ly / ry, lz / rz);
+            const k1 = length3(lx / (rx * rx), ly / (ry * ry), lz / (rz * rz));
+            return k1 < 1e-9 ? -Math.min(rx, ry, rz) : (k0 * (k0 - 1)) / k1;
+        },
+        bounds: around(center, Math.max(...radii)),
+    };
+};
+
+/**
+ * A rod from `a` to `b` whose round ends have radii `ra` and `rb`, the cone between them tangent to both:
+ * limbs, fingers, horns. Exact, after Inigo Quilez.
+ */
+export const roundCone = (a: Vec3, b: Vec3, ra: number, rb: number): Solid => {
+    const [ax, ay, az] = a;
+    const [bax, bay, baz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const l2 = bax * bax + bay * bay + baz * baz;
+    const rr = ra - rb;
+    const a2 = l2 - rr * rr;
+    const bounds = merge([around(a, ra), around(b, rb)]);
+    if (a2 <= 1e-9) {
+        // One end swallows the other: the larger ball is the whole shape.
+        return ra >= rb ? sphere(a, ra) : sphere(b, rb);
+    }
+    const il2 = 1 / l2;
+    const k0 = Math.sign(rr) * rr * rr;
+    return {
+        field: (x, y, z) => {
+            const [pax, pay, paz] = [x - ax, y - ay, z - az];
+            const t = pax * bax + pay * bay + paz * baz;
+            const u = t - l2;
+            const qx = pax * l2 - bax * t;
+            const qy = pay * l2 - bay * t;
+            const qz = paz * l2 - baz * t;
+            const x2 = qx * qx + qy * qy + qz * qz;
+            const y2 = t * t * l2;
+            const z2 = u * u * l2;
+            const k = k0 * x2;
+            if (Math.sign(u) * a2 * z2 > k) return Math.sqrt(x2 + z2) * il2 - rb;
+            if (Math.sign(t) * a2 * y2 < k) return Math.sqrt(x2 + y2) * il2 - ra;
+            return (Math.sqrt(x2 * a2 * il2) + t * rr) * il2 - ra;
+        },
+        bounds,
+    };
+};
+
+/** A rod of one radius from `a` to `b`, with round ends. */
+export const capsule = (a: Vec3, b: Vec3, radius: number): Solid => roundCone(a, b, radius, radius);
+
+/** A box `half` its size each way around `center`, its edges rounded by `radius`, turned by `rotation` (XYZ). */
+export const roundBox = (center: Vec3, half: Vec3, radius = 0, rotation: Vec3 = [0, 0, 0]): Solid => {
+    const [cx, cy, cz] = center;
+    const [hx, hy, hz] = half.map((value) => value - radius);
+    const b = inverseBasis(new Matrix4().makeRotationFromEuler(new Euler(...rotation)));
+    return {
+        field: (x, y, z) => {
+            const [dx, dy, dz] = [x - cx, y - cy, z - cz];
+            const qx = Math.abs(b[0] * dx + b[1] * dy + b[2] * dz) - hx;
+            const qy = Math.abs(b[3] * dx + b[4] * dy + b[5] * dz) - hy;
+            const qz = Math.abs(b[6] * dx + b[7] * dy + b[8] * dz) - hz;
+            const outside = length3(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0));
+            return outside + Math.min(Math.max(qx, qy, qz), 0) - radius;
+        },
+        bounds: around(center, Math.hypot(...half)),
+    };
+};
+
+/** A ring of tube `tube` thick, `radius` from `center`, lying in the plane square to `up`. */
+export const torus = (center: Vec3, radius: number, tube: number, up: Vec3 = [0, 1, 0]): Solid => {
+    const [cx, cy, cz] = center;
+    const b = basisOf(up);
+    return {
+        field: (x, y, z) => {
+            const [dx, dy, dz] = [x - cx, y - cy, z - cz];
+            const lx = b[0] * dx + b[1] * dy + b[2] * dz;
+            const ly = b[3] * dx + b[4] * dy + b[5] * dz;
+            const lz = b[6] * dx + b[7] * dy + b[8] * dz;
+            return length2(length2(lx, lz) - radius, ly) - tube;
+        },
+        bounds: around(center, radius + tube),
+    };
+};
+
+/** A cylinder of `radius` around the axis from `a` to `b`, cut flat at both ends: bores and drill holes. */
+export const cylinder = (a: Vec3, b: Vec3, radius: number): Solid => {
+    const [ax, ay, az] = a;
+    const [bax, bay, baz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const length = length3(bax, bay, baz);
+    const [ux, uy, uz] = [bax / length, bay / length, baz / length];
+    return {
+        field: (x, y, z) => {
+            const [px, py, pz] = [x - ax, y - ay, z - az];
+            const along = px * ux + py * uy + pz * uz;
+            const radial = length3(px - ux * along, py - uy * along, pz - uz * along) - radius;
+            const axial = Math.abs(along - length / 2) - length / 2;
+            return Math.min(Math.max(radial, axial), 0) + length2(Math.max(radial, 0), Math.max(axial, 0));
+        },
+        bounds: merge([around(a, radius), around(b, radius)]),
+    };
+};
+
+/** Polynomial smooth minimum: the two surfaces meet in a fillet about `k` wide. */
+const smoothMin = (a: number, b: number, k: number): number => {
+    const h = Math.max(k - Math.abs(a - b), 0) / k;
+    return Math.min(a, b) - h * h * k * 0.25;
+};
+
+/** Solids melted into one, their joins filleted about `k` wide; `k` 0 for a plain union. */
+export const smoothUnion = (k: number, ...solids: readonly Solid[]): Solid => {
+    const parts = solids.map(({ field }) => field);
+    const boxes = solids.map(({ bounds }) => bounds);
+    const count = parts.length;
+    const flat = Float64Array.from(boxes.flatMap(([min, max]) => [...min, ...max]));
+    const field: Field =
+        k > 0
+            ? (x, y, z) => {
+                  let distance = parts[0](x, y, z);
+                  for (let i = 1; i < count; i++) {
+                      // A part whose box lies further off than the blend reaches cannot change the result.
+                      const reach = distance + k;
+                      if (reach > 0) {
+                          const b = i * 6;
+                          const dx = Math.max(flat[b] - x, 0, x - flat[b + 3]);
+                          const dy = Math.max(flat[b + 1] - y, 0, y - flat[b + 4]);
+                          const dz = Math.max(flat[b + 2] - z, 0, z - flat[b + 5]);
+                          if (dx * dx + dy * dy + dz * dz > reach * reach) continue;
+                      }
+                      distance = smoothMin(distance, parts[i](x, y, z), k);
+                  }
+                  return distance;
+              }
+            : (x, y, z) => {
+                  let distance = parts[0](x, y, z);
+                  for (let i = 1; i < count; i++) distance = Math.min(distance, parts[i](x, y, z));
+                  return distance;
+              };
+    return { field, bounds: merge(boxes) };
+};
+
+/** `base` with `cut` carved out of it, the edge of the cut rounded about `k` wide. */
+export const subtract = (base: Solid, cut: Solid, k = 0): Solid => ({
+    field: (x, y, z) => {
+        const a = base.field(x, y, z);
+        const b = -cut.field(x, y, z);
+        return k > 0 ? -smoothMin(-a, -b, k) : Math.max(a, b);
+    },
+    bounds: base.bounds,
+});
+
+/** What two solids share. */
+export const intersect = (a: Solid, b: Solid): Solid => ({
+    field: (x, y, z) => Math.max(a.field(x, y, z), b.field(x, y, z)),
+    bounds: a.bounds,
+});
+
+/** A solid's skin `thickness` thick, hollow inside: a mask, a shell. */
+export const shell = (solid: Solid, thickness: number): Solid => ({
+    field: (x, y, z) => Math.abs(solid.field(x, y, z)) - thickness / 2,
+    bounds: grow(solid.bounds, thickness),
+});
+
+/**
+ * A solid whose surface is pushed out by `offset(x, y, z)` (in by a negative one), up to `reach` either way:
+ * lumps, drips, the sag of cloth. Keep the offset gentle, so the field stays a fair bound.
+ */
+export const displace = (solid: Solid, offset: Field, reach: number): Solid => ({
+    field: (x, y, z) => solid.field(x, y, z) - offset(x, y, z),
+    bounds: grow(solid.bounds, reach),
+});
+
+/**
+ * A solid seen through a change of space: `warp` takes each sample point to where it is read from the
+ * original, and `stretch` is the most it stretches lengths, so distances stay a bound. Twists and bends.
+ */
+export const warp = (solid: Solid, map: (point: Vec3) => Vec3, bounds: Bounds, stretch = 1): Solid => ({
+    field: (x, y, z) => {
+        const [u, v, w] = map([x, y, z]);
+        return solid.field(u, v, w) / stretch;
+    },
+    bounds,
+});
+
+/** A box that contains a solid with `margin` to spare. */
+export const padded = (solid: Solid, margin: number): Bounds => grow(solid.bounds, margin);
+
+/** Cheap smooth 3D value noise in about [-1, 1], for lumps and wobble in a surface. */
+export const valueNoise = (x: number, y: number, z: number): number => {
+    const [ix, iy, iz] = [Math.floor(x), Math.floor(y), Math.floor(z)];
+    const [fx, fy, fz] = [x - ix, y - iy, z - iz];
+    const [sx, sy, sz] = [fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy), fz * fz * (3 - 2 * fz)];
+    const hash = (i: number, j: number, k: number) => {
+        let h = (i * 374761393 + j * 668265263 + k * 1274126177) | 0;
+        h = Math.imul(h ^ (h >>> 13), 1274126177);
+        return ((h ^ (h >>> 16)) & 0xffff) / 0x8000 - 1;
+    };
+    const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+    const x00 = lerp(hash(ix, iy, iz), hash(ix + 1, iy, iz), sx);
+    const x10 = lerp(hash(ix, iy + 1, iz), hash(ix + 1, iy + 1, iz), sx);
+    const x01 = lerp(hash(ix, iy, iz + 1), hash(ix + 1, iy, iz + 1), sx);
+    const x11 = lerp(hash(ix, iy + 1, iz + 1), hash(ix + 1, iy + 1, iz + 1), sx);
+    return lerp(lerp(x00, x10, sy), lerp(x01, x11, sy), sz);
+};

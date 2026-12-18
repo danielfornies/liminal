@@ -113,7 +113,8 @@ export const addFacePanel = (
     piece([start - trim, start], [bottom - trim, top + trim]);
     piece([end, end + trim], [bottom - trim, top + trim]);
     piece([start, end], [top, top + trim]);
-    piece([start, end], [bottom - trim, bottom]);
+    // A hair above the foot, so a panel standing on the floor never lays its sill's top in the floor.
+    piece([start, end], [bottom - trim, bottom + 0.002]);
 };
 
 /** The faces a ring's core shows to the corridor round it. */

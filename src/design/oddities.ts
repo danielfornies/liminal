@@ -13,7 +13,8 @@ import {
     addTinyDoor,
     type DoorwayFill,
 } from '../construction/elements/surreal';
-import { addArcadeCabinet, addCar, addVendingMachine, carPaints } from '../construction/props/cityProps';
+import { addStrayCar } from '../construction/props/car';
+import { addArcadeCabinet, addVendingMachine } from '../construction/props/cityProps';
 import {
     addArmchair,
     addBed,
@@ -89,7 +90,7 @@ export const oddityConfig = {
     dreamBonus: 0.25,
 } as const;
 
-/** Where things belong. An object is strange anywhere but its home; nowhere here is a house. */
+/** Where things belong. An object is strange anywhere but its home; the only house is the bedroom. */
 type Home = 'bath' | 'office' | 'grand' | 'street' | 'land' | 'dream' | 'house';
 
 const homes: Record<ZoneId, Home> = {
@@ -107,7 +108,14 @@ const homes: Record<ZoneId, Home> = {
     alley: 'street',
     field: 'land',
     desert: 'land',
+    forest: 'land',
+    megastructure: 'grand',
+    // Everything in a furniture store belongs in a house; it is strange only that no one lives there.
+    furnitureStore: 'house',
+    fair: 'street',
     poolrooms: 'dream',
+    bedroom: 'house',
+    realBedroom: 'house',
 };
 
 /** Rooms whose solid walls stay bare, so a window or a door can appear in them without meeting a mural. */
@@ -125,6 +133,8 @@ const flatCeilingZones: readonly ZoneId[] = [
     'brutalist',
     'arcade',
     'poolrooms',
+    'megastructure',
+    'furnitureStore',
 ];
 
 /** Something that can turn up where it does not belong: its home, footprint (x by z) and height. */
@@ -176,7 +186,7 @@ const strays: Stray[] = [
         home: 'street',
         size: [1.9, 4.6],
         height: 1.5,
-        draw: (context, placement) => addCar(context, placement, context.random.pick(carPaints)),
+        draw: (context, placement) => addStrayCar(context, placement, context.random),
     },
     { home: 'land', size: [3.5, 1.8], height: 2.4, draw: addSwingSet },
     {
@@ -840,11 +850,12 @@ const sculpture = (context: ChunkContext, random: SeededRandom): boolean => {
  * Something too big for the place: a giant kneeling under the ceiling, a head that fills the room, a hand
  * reaching out of the floor, a colossus fallen on its back across a street or buried to the chest in sand.
  */
-const colossus = (context: ChunkContext, random: SeededRandom): boolean =>
-    addArtwork(context, random, artHeadroom(context) > 5 || random.chance(0.4) ? 'colossal' : 'large', {
-        averted: random.chance(0.4),
-        clearance: 1.1,
-    });
+const colossus = (context: ChunkContext, random: SeededRandom): boolean => {
+    const options = { averted: random.chance(0.4), clearance: 1.1 };
+    // In the open air, as often as not, something the size of a building.
+    if (context.isOutdoor && random.chance(0.5) && addArtwork(context, random, 'monumental', options)) return true;
+    return addArtwork(context, random, artHeadroom(context) > 5 || random.chance(0.4) ? 'colossal' : 'large', options);
+};
 
 /** People cast where they were at one moment of their lives: at dinner, asleep, waiting, holding each other. */
 const tableau = (context: ChunkContext, random: SeededRandom): boolean => addTableau(context, random);
@@ -941,7 +952,8 @@ export type OddityOptions = {
  */
 export const addOddities = (context: ChunkContext, options: OddityOptions = {}): OddityId[] => {
     const { coordinates, worldSeed, record } = context.info;
-    if (record.archetype === 'exitDoor' || (coordinates.x === 0 && coordinates.z === 0)) return [];
+    const kept = record.archetype === 'exitDoor' || record.archetype === 'bedroom';
+    if (kept || (coordinates.x === 0 && coordinates.z === 0)) return [];
 
     const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'oddity'));
     const dream = homeOf(context) === 'dream' ? oddityConfig.dreamBonus : 0;

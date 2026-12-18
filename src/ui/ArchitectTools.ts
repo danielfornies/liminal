@@ -130,6 +130,6 @@ export class ArchitectTools {
         const text = await pickTextFile('application/json');
         const world = text ? parseExport(text) : undefined;
         if (world) this.host.openWorld(world);
-        else if (text) this.host.toast.show('That file is not a Liminal world');
+        else if (text) this.host.toast.show('That file is not a Wake Up world');
     }
 }

@@ -239,3 +239,60 @@ dd {
     border: 1px solid rgba(255, 255, 255, 0.45);
     border-radius: 3px;
 }
+
+.eyelids {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.eyelids.hidden {
+    display: none;
+}
+
+.eyelids.shut {
+    background: #000;
+}
+
+.eyelid {
+    position: absolute;
+    left: -10%;
+    width: 120%;
+    height: 62%;
+    background: #000;
+}
+
+.eyelid.upper {
+    top: 0;
+    border-radius: 0 0 50% 50% / 0 0 40% 40%;
+    box-shadow: 0 2vh 6vh 4vh #000;
+}
+
+.eyelid.lower {
+    bottom: 0;
+    border-radius: 50% 50% 0 0 / 40% 40% 0 0;
+    box-shadow: 0 -2vh 6vh 4vh #000;
+}
+
+/* Stepping through the exit: the world whites out, and home comes up out of the light. */
+.whiteout {
+    position: fixed;
+    inset: 0;
+    background: #fff;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.whiteout.flash {
+    animation: wake-flash 3.5s ease-in forwards;
+}
+
+@keyframes wake-flash {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+    }
+}

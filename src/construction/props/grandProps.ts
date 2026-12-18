@@ -263,16 +263,17 @@ const lampTableProfiles = {
     ],
 } satisfies Record<string, Vec2[]>;
 
-/** A small round table on a turned pedestal, with a glowing shaded lamp on it when `lamp` is set. */
-export const addLampTable = (context: ChunkContext, placement: PropPlacement, lamp = true): void =>
+/** A small round table on a turned pedestal, with a shaded lamp on it when `lamp` is set, glowing unless not `lit`. */
+export const addLampTable = (context: ChunkContext, placement: PropPlacement, lamp = true, lit = true): void =>
     context.withFrame(placement, () => {
         const { mesh } = context;
         mesh.lathe('teak', [0, 0, 0], lampTableProfiles.table, 20);
         if (lamp) {
             mesh.lathe('brass', [0, 0.645, 0], lampTableProfiles.lampBase, 12);
-            addGlow(context, 'bulbWarm', { behavior: steadyLight, lightPosition: [0, 1.05, 0], candela: 3 }, (slot) =>
-                mesh.sphere(slot, [0, 1.02, 0], 0.045, 8),
-            );
+            const bulb = (slot: SlotInput) => mesh.sphere(slot, [0, 1.02, 0], 0.045, 8);
+            if (lit)
+                addGlow(context, 'bulbWarm', { behavior: steadyLight, lightPosition: [0, 1.05, 0], candela: 3 }, bulb);
+            else bulb('plasticWhite');
             mesh.lathe('plasticBeige', [0, 0.93, 0], lampTableProfiles.shadeOutside, 16);
             mesh.lathe('plasticBeige', [0, 0.93, 0], lampTableProfiles.shadeInside, 16);
             mesh.sphere('brass', [0, 1.23, 0], 0.015, 6);
@@ -352,7 +353,7 @@ export const addBed = (context: ChunkContext, placement: PropPlacement, cover: M
         context.addBoxCollider({ x0: -0.85, z0: -1.12, x1: 0.85, z1: 1.07 });
     });
 
-/** A frosted dish flush with the ceiling, in a brass rim with a finial at its middle. */
+/** A frosted dish flush with the ceiling, in a brass rim with a finial at its middle. At 0 candela it is off. */
 export const addFlushLight = (context: ChunkContext, [x, z]: Vec2, candela = 7): void => {
     const y = context.ceilingHeight;
     const { mesh } = context;
@@ -368,7 +369,7 @@ export const addFlushLight = (context: ChunkContext, [x, z]: Vec2, candela = 7):
         ],
         20,
     );
-    addGlow(context, 'globe', { behavior: steadyLight, lightPosition: [x, y - 0.35, z], candela }, (slot) =>
+    const dish = (slot: SlotInput) =>
         mesh.lathe(
             slot,
             [x, y - 0.12, z],
@@ -380,8 +381,10 @@ export const addFlushLight = (context: ChunkContext, [x, z]: Vec2, candela = 7):
                 [0.245, 0.075],
             ],
             20,
-        ),
-    );
+        );
+    if (candela > 0)
+        addGlow(context, 'globe', { behavior: steadyLight, lightPosition: [x, y - 0.35, z], candela }, dish);
+    else dish('plasticWhite');
     mesh.lathe(
         'brass',
         [x, y - 0.16, z],
@@ -422,7 +425,7 @@ export const addLuggageCart = (context: ChunkContext, placement: PropPlacement):
         for (const x of [-0.45, 0.45]) {
             mesh.tube('brass', [x, 0.22, 0], [x, 1.45, 0], 0.02, 8);
             for (const z of [-0.25, 0.25]) {
-                mesh.box('brass', [x - 0.02, 0.09, z - 0.02], [x + 0.02, 0.14, z + 0.02]);
+                mesh.box('brass', [x - 0.019, 0.09, z - 0.02], [x + 0.019, 0.14, z + 0.02]);
                 mesh.tube('rubber', [x - 0.02, 0.06, z], [x + 0.02, 0.06, z], 0.06, 10, true);
             }
             mesh.sphere('brass', [x, 0.22, 0], 0.035, 8);
@@ -446,8 +449,8 @@ export const addLuggageCart = (context: ChunkContext, placement: PropPlacement):
                 mesh.roundedBox(leather, [dx - width / 2, y, -0.2], [dx + width / 2, y + height, 0.2], 0.03);
                 mesh.box(
                     'brass',
-                    [dx - width / 2 - 0.003, y + height * 0.45, -0.2],
-                    [dx + width / 2 + 0.003, y + height * 0.55, 0.2],
+                    [dx - width / 2 - 0.003, y + height * 0.45, -0.203],
+                    [dx + width / 2 + 0.003, y + height * 0.55, 0.203],
                 );
                 mesh.torus('rubber', [dx, y + height + 0.005, 0], 0.05, 0.01, { axis: 'z', arc: Math.PI });
                 y += height;

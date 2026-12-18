@@ -70,7 +70,8 @@ const reachOf = (collider: Collider): [number, number, number, number] => {
     ];
 };
 
-type Surface = { height: number; water: boolean; free: boolean };
+/** `bare` is the open ground itself, not a floor built on it. */
+type Surface = { height: number; water: boolean; free: boolean; bare: boolean };
 
 const graphs = new WeakMap<ChunkContext, ReturnType<typeof buildWalkGraph>>();
 
@@ -110,12 +111,13 @@ const buildWalkGraph = (context: ChunkContext) => {
         const regionSurfaces = coverings[index].map((region) => ({
             height: regionHeight(region, point),
             water: region.water,
+            bare: false,
             free: true,
         }));
         const height = grounds[index];
         const bare = onGround(point) && !regionSurfaces.some((surface) => Math.abs(surface.height - height) < 1e-6);
         return bare || !regionSurfaces.length
-            ? [{ height, water: false, free: true }, ...regionSurfaces]
+            ? [{ height, water: false, free: true, bare: true }, ...regionSurfaces]
             : regionSurfaces;
     });
     const cell = (value: number) => Math.min(count - 1, Math.max(0, Math.floor(value / cellMeters)));
@@ -213,6 +215,20 @@ const checkRooms = (id: string, buildRooms: () => Built[]): void => {
         built = [];
     });
 
+    test('gives every surface a normal, which shading needs to be a number', () => {
+        for (const { context } of built) {
+            for (const { slot, normals } of context.mesh.entries()) {
+                for (let i = 0; i < normals.length; i += 3) {
+                    const length = Math.hypot(normals[i], normals[i + 1], normals[i + 2]);
+                    if (length > 0.5) continue;
+
+                    const where = `${id} seed ${context.info.worldSeed} at ${context.info.coordinates.x},${context.info.coordinates.z}`;
+                    expect.fail(`${where}: ${slot.material} has a normal of length ${length}`);
+                }
+            }
+        }
+    });
+
     test('keeps colliders and lights inside its chunk', () => {
         for (const { context } of built) {
             const { colliders, fixtures } = context.contents();
@@ -269,7 +285,13 @@ const checkRooms = (id: string, buildRooms: () => Built[]): void => {
                 graph,
                 openings.flatMap((opening) => opening.cells),
             );
-            const dry = graph.surfaces.flat().filter((surface) => surface.free && !surface.water);
+            // On open land the bare ground rolls: its highest and lowest patches are only where the slope
+            // happens to run, and may be reached from the next chunk. What must be reached is what is built.
+            const land = !!context.info.ground;
+            const dry = graph.surfaces
+                .flat()
+                .filter((surface) => surface.free && !surface.water && !(land && surface.bare));
+            if (!dry.length) continue;
             const heights = dry.map((surface) => surface.height);
             const where = `${id} seed ${info.worldSeed} at ${info.coordinates.x},${info.coordinates.z}`;
             for (const target of [Math.min(...heights), Math.max(...heights)]) {
@@ -378,5 +400,51 @@ describe.each(oddityIds)('oddity %s', (oddity) => {
     test('finds a place in some rooms', () => {
         const placed = rooms.filter(({ context }) => placedOddities.get(context)?.includes(oddity));
         expect(placed.length, `${oddity} placed in ${placed.length} of ${rooms.length} rooms`).toBeGreaterThan(2);
+    });
+});
+
+describe('the bedroom', () => {
+    const bedrooms = () =>
+        [3, 41, 977].map((seed) => build(new WorldLayout(seed, emptySave()).commitInfo({ x: 0, z: 0 })));
+
+    test('is the same room in every world', () => {
+        const [first, ...others] = bedrooms();
+        for (const other of others) {
+            expect(other.mesh.entries()).toEqual(first.mesh.entries());
+            expect(other.contents()).toMatchObject({
+                spawn: first.contents().spawn,
+                colliders: first.contents().colliders,
+            });
+        }
+    });
+
+    test('is the same room for real, by day with the lamp off', () => {
+        const [dream] = bedrooms();
+        const layout = new WorldLayout(3, emptySave());
+        layout.wakeBedroom();
+        const real = build(layout.commitInfo({ x: 0, z: 0 }));
+        expect(real.contents().colliders).toEqual(dream.contents().colliders);
+        const warmLamps = (context: ChunkContext) =>
+            context.contents().fixtures.filter((fixture) => fixture.position[1] > 1 && fixture.position[1] < 1.1);
+        expect(warmLamps(dream)).toHaveLength(1);
+        expect(warmLamps(real)).toHaveLength(0);
+        const light = (context: ChunkContext) =>
+            context.contents().fixtures.reduce((sum, fixture) => sum + fixture.candela, 0);
+        expect(light(real)).toBeGreaterThan(light(dream) * 2);
+    });
+
+    test('wakes the player in bed, and lets them walk between the door, the bedside and the way in', () => {
+        for (const context of bedrooms()) {
+            const { spawn } = context.contents();
+            expect(spawn?.bed).toBeDefined();
+            const graph = walkGraph(context);
+            const [door, ...others] = openingCells(context, graph);
+            expect(others).toHaveLength(0);
+            const reached = flood(graph, door.cells);
+            for (const spot of [spawn?.position, spawn?.homecoming?.position]) {
+                const [i, j] = (spot ?? [-1, -1]).map((value) => Math.floor(value / cellMeters));
+                expect(graph.surfaces[j * graph.count + i]?.some((surface) => reached.has(surface))).toBe(true);
+            }
+        }
     });
 });

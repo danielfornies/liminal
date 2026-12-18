@@ -20,6 +20,11 @@ export type WorldSave = {
     playSeconds?: number;
     /** When the exit was first reached: after how long, and how many places had been walked through. */
     escaped?: { seconds: number; places: number };
+    /**
+     * Whether, home through the exit, the player has slept in the real bedroom and woken. Until they have,
+     * its door stays locked on the dream.
+     */
+    awake?: boolean;
     /** Doors someone moved, by key: how open each was left, from 0 (shut) to 1 (open). */
     doors?: Record<string, number>;
 };
@@ -93,6 +98,7 @@ export const parseSave = (value: unknown): WorldSave => {
         exit: parseCoordinates(value.exit),
         playSeconds: finiteOrUndefined(value.playSeconds),
         escaped: parseEscape(value.escaped),
+        awake: value.awake === true ? true : value.awake === false ? false : undefined,
         doors: validEntries(value.doors, isOpenness),
     };
 };

@@ -500,10 +500,11 @@ export const addBookcase = (
                         continue;
                     }
                     const [thick, tall] = [random.range(0.025, 0.06), random.range(0.22, 0.34)];
-                    if (random.chance(0.06))
-                        mesh.box(random.pick(covers), [x, y + 0.03, -0.26], [x + tall, y + 0.03 + thick, -0.06]);
-                    else mesh.box(random.pick(covers), [x, y + 0.03, -0.26], [x + thick, y + 0.03 + tall, -0.06]);
-                    x += thick + 0.004;
+                    // Now and then one lies on its side, where it fits, and the next stands clear of it.
+                    const lying = random.chance(0.06) && x + tall < half - 0.03;
+                    const [wide, high] = lying ? [tall, thick] : [thick, tall];
+                    mesh.box(random.pick(covers), [x, y + 0.03, -0.26], [x + wide, y + 0.03 + high, -0.06]);
+                    x += wide + 0.004;
                 }
             }
             mesh.box(wood, [-half, height - 0.03, -0.32], [half, height, 0.0]);

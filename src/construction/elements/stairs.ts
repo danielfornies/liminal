@@ -62,10 +62,12 @@ export const addFlight = (context: ChunkContext, options: FlightOptions): Flight
         const top = options.from + step * rise;
         const outline = stepOutline(options, (step - 1) * tread, step * tread);
         const bottom = support.kind === 'solid' ? support.base : top - (support.thickness ?? 0.32);
-        context.mesh.prism(material, outline, [bottom, top], {
-            sides: options.sideMaterial ?? material,
-            hidden: ['bottom'],
-        });
+        // A solid step with no height is the floor it lands on: drawn, it would flicker against that floor.
+        if (top - bottom > 1e-6)
+            context.mesh.prism(material, outline, [bottom, top], {
+                sides: options.sideMaterial ?? material,
+                hidden: ['bottom'],
+            });
         if (support.kind === 'floating')
             context.mesh.polygon(options.sideMaterial ?? material, outline, bottom, 'down');
         const wet = options.wet === true && top < worldConfig.waterLevel;

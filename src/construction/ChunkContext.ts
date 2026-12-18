@@ -107,7 +107,8 @@ export class ChunkContext {
     ) {
         const { coordinates, record, worldSeed } = info;
         this.mesh = new MeshBatcher(this.origin, detail);
-        this.random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.archetype, record.variant));
+        const roomSeed = info.sameInEveryWorld ? 0 : worldSeed;
+        this.random = new SeededRandom(hash(roomSeed, coordinates.x, coordinates.z, record.archetype, record.variant));
         this.placement = new Placement(info.edges);
         for (const corner of cornerReservations(info)) this.placement.reserve(corner);
         this.terrain = {
@@ -328,8 +329,9 @@ export class ChunkContext {
         return { color: new Color(this.info.zone.atmosphere.sun.color).getHex(), behavior: steadyLight, fill: true };
     }
 
-    setSpawn(position: Vec2, yaw: number): void {
-        this.spawn = { position, yaw };
+    /** Where a game starts in this room, standing; first waking in `bed`, when given. See {@link Spawn}. */
+    setSpawn(position: Vec2, yaw: number, home?: Pick<Spawn, 'bed' | 'homecoming'>): void {
+        this.spawn = { position, yaw, ...home };
     }
 
     /** Marks the way out of the world: reaching within `radius` of `position` ends the game. */
@@ -379,6 +381,14 @@ export class ChunkContext {
                 position: [this.spawn.position[0] + ox, this.spawn.position[1] + oz],
                 yaw: this.spawn.yaw,
                 height: elevation + this.groundHeight(this.spawn.position),
+                bed: this.spawn.bed && {
+                    pillow: [this.spawn.bed.pillow[0] + ox, this.spawn.bed.pillow[1] + elevation, this.spawn.bed.pillow[2] + oz],
+                    facing: this.spawn.bed.facing,
+                },
+                homecoming: this.spawn.homecoming && {
+                    position: [this.spawn.homecoming.position[0] + ox, this.spawn.homecoming.position[1] + oz],
+                    yaw: this.spawn.homecoming.yaw,
+                },
             },
             exit: this.exit && {
                 position: [this.exit.position[0] + ox, this.exit.position[1] + oz],

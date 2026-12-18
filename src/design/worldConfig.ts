@@ -1,5 +1,5 @@
 import type { Vec3 } from '../types/geometry';
-import type { ChunkRecord, EdgeKind, ZoneId } from '../types/world';
+import type { ChunkCoordinates, ChunkRecord, EdgeKind, Side, ZoneId } from '../types/world';
 
 /** Fixed dimensions every builder shares. Lengths in metres. */
 export const worldConfig = {
@@ -19,7 +19,7 @@ export const worldConfig = {
     /** Unit vector towards the sun (or moon); skylight beams slant along it. */
     sunDirection: [0.27, 0.883, 0.384] satisfies Vec3,
     /**
-     * Every world has one way out, this many chunks from the origin hall where a game starts. It lands on
+     * Every world has one way out, this many chunks from the bedroom where a game starts. It lands on
      * ground nobody has visited yet, so it never appears inside a place already seen.
      */
     exit: { distanceChunks: [5, 8] satisfies [number, number] },
@@ -37,10 +37,11 @@ export type ZoneFamily = { weight: number; zones: ZoneOdds; pockets: ZoneOdds };
 /**
  * Where each zone lies. The spa sits at the origin inside a band of service corridors. Beyond them, very
  * large regions each belong to one family of related themes (baths, offices, grand interiors, raw
- * concrete, the city at night, open land), and large districts inside a region each take one theme of
- * its family, so a theme lasts for a long walk and gives way to a relative. Rarely, a pocket of a related
- * theme sits inside a district, and anywhere at all the tiled dream may leak through: a few white-tiled
- * rooms of clear water in an office block, a hotel, or out in the desert. Distances are in chunks.
+ * concrete, the city at night, open land and woods, the megastructure, a retail park, a fairground), and
+ * large districts inside a region each take one theme of its family, so a theme lasts for a long walk and
+ * gives way to a relative. Rarely, a pocket of a related theme sits inside a district, and anywhere at
+ * all the tiled dream may leak through: a few white-tiled rooms of clear water in an office block, a
+ * hotel, or out in the desert. Distances are in chunks.
  */
 export const regionConfig = {
     spaRadius: 4.2,
@@ -69,10 +70,29 @@ export const regionConfig = {
         raw: {
             weight: 1.6,
             zones: { brutalist: 3, parking: 1.5, service: 0.8 },
-            pockets: { nightPools: 1, poolrooms: 0.8 },
+            pockets: { nightPools: 1, poolrooms: 0.8, megastructure: 0.8 },
         },
         city: { weight: 2.2, zones: { street: 3, alley: 2.5 }, pockets: { arcade: 1, poolrooms: 0.4 } },
-        land: { weight: 1.5, zones: { field: 2, desert: 1.6 }, pockets: { poolrooms: 1 } },
+        land: {
+            weight: 1.9,
+            zones: { field: 2, desert: 1.6, forest: 2.2 },
+            pockets: { poolrooms: 1, fair: 0.6 },
+        },
+        megastructure: {
+            weight: 1.6,
+            zones: { megastructure: 4, brutalist: 1 },
+            pockets: { service: 1, parking: 0.6, poolrooms: 0.4 },
+        },
+        retail: {
+            weight: 1.5,
+            zones: { furnitureStore: 3, parking: 1.2, arcade: 0.6 },
+            pockets: { office: 1, service: 0.8, poolrooms: 0.5 },
+        },
+        fairground: {
+            weight: 1.1,
+            zones: { fair: 3, field: 1.2, forest: 1 },
+            pockets: { arcade: 1, poolrooms: 0.4 },
+        },
     },
 } as const satisfies { families: Record<string, ZoneFamily>; [key: string]: unknown };
 
@@ -105,6 +125,11 @@ export const edgeOverrides: Partial<Record<ZonePairKey, EdgeOdds>> = {
     'nightPools|poolrooms': { wide: 0.35, door: 0.5, wall: 0.15 },
     'alley|street': { open: 0.3, wide: 0.45, door: 0.15, wall: 0.1 },
     'desert|field': { open: 0.8, wide: 0.2 },
+    'field|forest': { open: 0.85, wide: 0.15 },
+    'fair|field': { open: 0.7, wide: 0.25, wall: 0.05 },
+    'fair|forest': { open: 0.6, wide: 0.3, wall: 0.1 },
+    'brutalist|megastructure': { wide: 0.5, open: 0.2, door: 0.25, wall: 0.05 },
+    'furnitureStore|parking': { door: 0.5, wide: 0.3, wall: 0.2 },
 };
 
 /** Sizes of the openings that have a span. Heights are capped below the lower ceiling of the two chunks. */
@@ -115,7 +140,16 @@ export const openingConfig = {
     outdoorOpenHeight: 40,
 } as const;
 
+/**
+ * Where every game starts: the player's bedroom, the same in every world. Its one door leads out into the
+ * world on `door.side`, over `door.span` metres along that edge; every other side is a wall.
+ */
+export const bedroomConfig = {
+    chunk: { x: 0, z: 0 } satisfies ChunkCoordinates,
+    door: { side: 'n' satisfies Side, span: [4.1, 5.1] satisfies [number, number] },
+} as const;
+
 /** Hand-authored chunks, by `"x,z"`. They win over the procedural rules. */
 export const fixedChunks: Record<string, ChunkRecord> = {
-    '0,0': { zone: 'spa', archetype: 'grandPool', variant: 0 },
+    '0,0': { zone: 'bedroom', archetype: 'bedroom', variant: 0 },
 };

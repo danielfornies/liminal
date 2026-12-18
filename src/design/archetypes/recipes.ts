@@ -341,3 +341,42 @@ export const claimFreeSpot = (
     }
     return undefined;
 };
+
+/** A trail: points from where it enters the chunk to where it ends, about `step` metres apart. */
+export type Trail = { side: Side; points: Vec2[] };
+
+/**
+ * A winding trail from every opening of the chunk to `hub`, `halfWidth` either side of it kept clear of
+ * anything placed later, so trees, stalls or rubble never cut one opening off from another. A trail enters
+ * a doorway at its middle and an open side anywhere along it.
+ */
+export const layTrails = (context: ChunkContext, hub: Vec2, halfWidth: number, step = 0.4): Trail[] => {
+    const { random, size } = context;
+    return sides.flatMap((side) => {
+        const span = openSpanOf(context.info.edges[side].shape);
+        if (!span) return [];
+
+        const along =
+            context.info.edges[side].shape.kind === 'open'
+                ? random.range(Math.max(span[0], 3), Math.min(span[1], size - 3))
+                : (span[0] + span[1]) / 2;
+        const [nx, , nz] = wallFaceNormal(side);
+        const entry: Vec2 = { n: [along, 0], s: [along, size], w: [0, along], e: [size, along] }[side] as Vec2;
+        const inside: Vec2 = [entry[0] + nx * 2.4, entry[1] + nz * 2.4];
+        const wander = random.range(-2, 2);
+        const middle: Vec2 = [(inside[0] + hub[0]) / 2 + nz * wander, (inside[1] + hub[1]) / 2 + nx * wander];
+        const points: Vec2[] = [];
+        const corners = [entry, inside, middle, hub];
+        for (let leg = 0; leg < corners.length - 1; leg++) {
+            const [from, to] = [corners[leg], corners[leg + 1]];
+            const steps = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / step));
+            for (let index = 0; index < steps; index++) {
+                const t = index / steps;
+                points.push([from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t]);
+            }
+        }
+        points.push(hub);
+        for (const point of points) context.placement.reserve(rectAround(point, halfWidth));
+        return [{ side, points }];
+    });
+};

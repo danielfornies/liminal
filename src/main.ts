@@ -24,7 +24,7 @@ const parseView = (text: string | null): DebugView | undefined => {
 
 const showFatal = (root: HTMLElement, error: unknown) => {
     console.error(error);
-    root.textContent = 'Liminal needs WebGL 2. Try a recent desktop browser.';
+    root.textContent = 'Wake Up needs WebGL 2. Try a recent desktop browser.';
     root.classList.add('fatal');
 };
 

@@ -24,6 +24,12 @@ export const zoneIds = [
     'field',
     'desert',
     'poolrooms',
+    'forest',
+    'megastructure',
+    'furnitureStore',
+    'fair',
+    'bedroom',
+    'realBedroom',
 ] as const;
 export type ZoneId = (typeof zoneIds)[number];
 
@@ -85,4 +91,14 @@ export type FloorRegion = Rect & { height: number; water: boolean; polygon?: Vec
  */
 export type LightFixture = { position: Vec3; color: number; candela: number; behavior: LightBehavior; fill?: boolean };
 
-export type Spawn = { position: Vec2; yaw: number };
+/** Where the sleeper lies: their eye on the pillow, and the yaw their feet point along. */
+export type Bed = { pillow: Vec3; facing: number };
+
+/** Standing at `position`, facing `yaw`. */
+export type Stance = { position: Vec2; yaw: number };
+
+/**
+ * Where a game starts: standing at `position`, facing `yaw`; first waking in `bed`, when there is one.
+ * `homecoming` is where someone coming home through the exit finds themselves: just inside the door.
+ */
+export type Spawn = Stance & { bed?: Bed; homecoming?: Stance };

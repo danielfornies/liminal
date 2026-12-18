@@ -397,9 +397,11 @@ const buildDoorFrame = (context: ChunkContext, side: Side, [start, end]: Vec2, [
         else context.mesh.box('doorFrame', min, max);
     };
     const casing: Vec2 = [-worldConfig.wallHalfThickness, 0.012];
-    piece([start - width, start], [level, height + width], casing);
-    piece([end, end + width], [level, height + width], casing);
-    piece([start - width, end + width], [height, height + width], casing);
+    // A hair into the opening, so the casing's faces never share a plane with the wall's reveal and flicker.
+    const proud = 0.002;
+    piece([start - width, start + proud], [level, height + width], casing);
+    piece([end - proud, end + width], [level, height + width], casing);
+    piece([start - width, end + width], [height - proud, height + width], casing);
     for (const [a, b] of [
         [start - 0.16, start - 0.02],
         [end + 0.02, end + 0.16],

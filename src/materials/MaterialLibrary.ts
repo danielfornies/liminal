@@ -1,4 +1,12 @@
-import { Color, DoubleSide, type Material, MeshBasicMaterial, MeshStandardMaterial, Vector2 } from 'three';
+import {
+    Color,
+    DoubleSide,
+    type Material,
+    MeshBasicMaterial,
+    MeshPhysicalMaterial,
+    MeshStandardMaterial,
+    Vector2,
+} from 'three';
 import type { BatchSlot } from '../construction/MeshBatcher';
 import { isAnimated } from '../shared/lightBehavior';
 import { typedKeys } from '../shared/objects';
@@ -141,14 +149,21 @@ export class MaterialLibrary {
 
     private createStandard(spec: StandardSpec): MeshStandardMaterial {
         const textures = this.texturesOf(spec);
-        const material = new MeshStandardMaterial({
+        const parameters = {
             color: spec.color ?? 0xffffff,
             roughness: spec.roughness ?? 1,
             metalness: spec.metalness ?? 0,
             map: textures?.map ?? null,
             normalMap: textures?.normalMap ?? null,
             roughnessMap: textures?.roughnessMap ?? null,
-        });
+        };
+        const material = spec.clearcoat
+            ? new MeshPhysicalMaterial({
+                  ...parameters,
+                  clearcoat: spec.clearcoat.amount,
+                  clearcoatRoughness: spec.clearcoat.roughness,
+              })
+            : new MeshStandardMaterial(parameters);
         if (textures?.normalMap) material.normalScale = new Vector2(spec.normalScale ?? 1, spec.normalScale ?? 1);
         if (spec.cutout) {
             material.alphaTest = 0.5;

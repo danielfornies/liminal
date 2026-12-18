@@ -1,7 +1,16 @@
 import type { ChunkContext } from '../construction/ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../construction/edgeFrame';
 import { addPlainChair } from '../construction/elements/surreal';
-import { addFigure, addVeiledFigure, drawFigure, type FigurePose, figureHeight } from '../construction/props/figures';
+import {
+    addFigure,
+    addVeiledFigure,
+    drawFigure,
+    type FigurePose,
+    type FigureStyle,
+    figureDecay,
+    figureHeight,
+    figureHeightOf,
+} from '../construction/props/figures';
 import { addDiningTable, addIronBed } from '../construction/props/homeProps';
 import {
     addCairn,
@@ -22,7 +31,10 @@ import {
     drawPlinth,
     type HandGesture,
     type HeadAttitude,
+    type HeadForm,
+    headDecay,
 } from '../construction/props/sculptureProps';
+import type { Decay } from '../construction/sculpt/degenerate';
 import type { MaterialKey } from '../materials/materialCatalog';
 import { type PaintingSubject, paintingAspect } from '../materials/textures/paintingTexture';
 import type { SeededRandom } from '../shared/random';
@@ -37,31 +49,34 @@ import { claimFreeSpot, isSolidAt, randomTurns, turnsToward } from './archetypes
  * and paintings. Archetypes set a piece where a room wants one; oddities let one in where it should not be.
  */
 
-/** How big a piece is: something for a corner, a centrepiece, or something far too big for the room. */
-export type ArtScale = 'small' | 'large' | 'colossal';
+/**
+ * How big a piece is: something for a corner, a centrepiece, something far too big for the room, or, in
+ * the open air, something the size of a building.
+ */
+export type ArtScale = 'small' | 'large' | 'colossal' | 'monumental';
 
 /** What a place carves and casts its art in. */
 type ArtStyle = { stone: readonly MaterialKey[]; metal: readonly MaterialKey[]; plinth: readonly MaterialKey[] };
 
 const styles = {
     classical: {
-        stone: ['marbleWhite', 'marbleWhite', 'plasterCast'],
+        stone: ['marbleStatuary', 'marbleStatuary', 'alabaster', 'plasterCast', 'porcelain', 'marbleBlack'],
         metal: ['bronze', 'gold'],
         plinth: ['marbleWhite', 'marbleChecker', 'basalt'],
     },
     civic: {
-        stone: ['concrete', 'plasterCast', 'basalt'],
+        stone: ['concrete', 'plasterCast', 'basalt', 'marbleStatuary'],
         metal: ['bronze', 'verdigris', 'chrome'],
         plinth: ['concrete', 'basalt', 'boardConcrete'],
     },
     weathered: {
-        stone: ['sandstone', 'basalt', 'concrete'],
+        stone: ['sandstone', 'basalt', 'concrete', 'alabaster'],
         metal: ['verdigris', 'bronze', 'metalRust'],
         plinth: ['sandstone', 'concrete', 'basalt'],
     },
     dream: {
-        stone: ['plasterCast', 'marbleWhite', 'dreamWall'],
-        metal: ['chrome', 'plasterCast'],
+        stone: ['porcelain', 'celadon', 'plasterCast', 'marbleStatuary'],
+        metal: ['chrome', 'porcelain'],
         plinth: ['dreamWall', 'plasterCast', 'marbleWhite'],
     },
 } satisfies Record<string, ArtStyle>;
@@ -81,7 +96,13 @@ const zoneStyles: Record<ZoneId, ArtStyle> = {
     alley: styles.weathered,
     field: styles.weathered,
     desert: styles.weathered,
+    forest: styles.weathered,
+    megastructure: styles.civic,
+    furnitureStore: styles.dream,
+    fair: styles.weathered,
     poolrooms: styles.dream,
+    bedroom: styles.classical,
+    realBedroom: styles.classical,
 };
 
 const styleOf = (context: ChunkContext): ArtStyle => zoneStyles[context.info.record.zone];
@@ -105,19 +126,38 @@ const statuePoses: readonly FigurePose[] = [
     'walking',
 ];
 
+/** How a sculptor saw a figure: as it is, as a dream of it, or coming apart partway into something else. */
+type Vision = { style: FigureStyle; decay?: Decay; height: number };
+
+/**
+ * A way of seeing a figure in `pose`, drawn from `random`: a plain body unless, with odds `strangeness`,
+ * it is stretched, bored through, melting, many-armed or egg-headed, or decays from a body into something
+ * else partway up. `height` is how tall it then stands at life size, with room for what flies off it.
+ */
+const visionOf = (random: SeededRandom, pose: FigurePose, strangeness: number): Vision => {
+    if (!random.chance(strangeness)) return { style: 'classical', height: figureHeight[pose] };
+    if (random.chance(0.55))
+        return { style: 'classical', decay: figureDecay(random, pose), height: figureHeight[pose] * 1.2 };
+    const style = random.weighted<FigureStyle>({ elongated: 1.4, hollow: 1.2, melting: 1, manyArmed: 0.8, eggHead: 1 });
+    return { style, height: figureHeightOf(pose, style) };
+};
+
 const statue: PieceMaker = (context, random, room, style) => {
     const pose = random.pick(statuePoses);
+    const vision = visionOf(random, pose, 0.3);
     const plinth = random.range(0.4, 1);
-    const scale = Math.min(random.range(0.9, 1.15), (room - plinth - 0.15) / figureHeight[pose]);
+    const scale = Math.min(random.range(0.9, 1.15), (room - plinth - 0.15) / vision.height);
     if (scale < 0.8) return undefined;
     const material = random.chance(0.6) ? random.pick(style.stone) : random.pick(style.metal);
     return {
         half: [0.45 * scale, 0.45 * scale],
-        height: plinth + figureHeight[pose] * scale,
+        height: plinth + vision.height * scale,
         draw: (placement) =>
             addStatue(context, placement, {
                 pose,
                 material,
+                style: vision.style,
+                decay: vision.decay,
                 plinth: random.pick(style.plinth),
                 plinthHeight: plinth,
                 scale,
@@ -183,7 +223,11 @@ const veiled: PieceMaker = (context, random, room) =>
               half: [0.4, 0.4],
               height: 1.84,
               draw: (placement) =>
-                  addVeiledFigure(context, placement, random.pick(['linen', 'marbleWhite', 'plasterCast'] as const)),
+                  addVeiledFigure(
+                      context,
+                      placement,
+                      random.pick(['linen', 'marbleStatuary', 'plasterCast', 'porcelain'] as const),
+                  ),
           };
 
 /** A person cast where they sat, on an ordinary chair; or curled on the floor, or kneeling, with no plinth at all. */
@@ -205,7 +249,9 @@ const castPerson: PieceMaker = (context, random, room, style) => {
 /** A plain thing from a childhood, cast whole in plaster on a low dais. */
 const castMemory: PieceMaker = (context, random) => {
     const kind = random.pick(['rockingHorse', 'pram', 'tricycle', 'dollhouse'] as const);
-    const material = random.chance(0.75) ? 'plasterCast' : random.pick(['bronze', 'marbleWhite'] as const);
+    const material = random.chance(0.75)
+        ? 'plasterCast'
+        : random.pick(['bronze', 'marbleStatuary', 'porcelain', 'celadon'] as const);
     const dais = random.chance(0.6);
     const draw = {
         rockingHorse: (placement: PropPlacement) => addRockingHorse(context, placement, material),
@@ -231,6 +277,16 @@ const easel: PieceMaker = (context, random) => ({
     draw: (placement) => addEasel(context, placement, random.pick(paintingSubjects)),
 });
 
+/** What a giant egg is made of: stone and glaze that hold the light, or metal that throws it back. */
+const eggMaterials = [
+    'marbleStatuary',
+    'chrome',
+    'bronze',
+    'obsidian',
+    'porcelain',
+    'marbleBlack',
+] as const satisfies readonly MaterialKey[];
+
 const abstractForm: PieceMaker = (context, random, room, style) => {
     const kind = random.weighted({
         egg: 1,
@@ -247,13 +303,7 @@ const abstractForm: PieceMaker = (context, random, room, style) => {
             return {
                 half: [height * 0.4, height * 0.4],
                 height,
-                draw: (p) =>
-                    addGiantEgg(
-                        context,
-                        p,
-                        height,
-                        random.pick(['marbleWhite', 'chrome', 'bronze', 'obsidian'] as const),
-                    ),
+                draw: (p) => addGiantEgg(context, p, height, random.pick(eggMaterials)),
             };
         }
         case 'cairn': {
@@ -300,17 +350,20 @@ const abstractForm: PieceMaker = (context, random, room, style) => {
 /** A statue of a person half again to twice as big as life. */
 const heroicStatue: PieceMaker = (context, random, room, style) => {
     const pose = random.pick(statuePoses);
+    const vision = visionOf(random, pose, 0.45);
     const plinth = random.range(0.6, 1.4);
-    const scale = Math.min(random.range(1.5, 2.4), (room - plinth - 0.2) / figureHeight[pose]);
+    const scale = Math.min(random.range(1.5, 2.4), (room - plinth - 0.2) / vision.height);
     if (scale < 1.4) return undefined;
     const material = random.chance(0.5) ? random.pick(style.stone) : random.pick(style.metal);
     return {
         half: [0.45 * scale, 0.45 * scale],
-        height: plinth + figureHeight[pose] * scale,
+        height: plinth + vision.height * scale,
         draw: (placement) =>
             addStatue(context, placement, {
                 pose,
                 material,
+                style: vision.style,
+                decay: vision.decay,
                 plinth: random.pick(style.plinth),
                 plinthHeight: plinth,
                 scale,
@@ -332,10 +385,12 @@ const giantHead =
         }
         if (height < minimum * 0.8) return undefined;
         const reach = attitude === 'onSide' || attitude === 'faceUp' ? 0.65 : 0.55;
+        const form = random.weighted<HeadForm>({ whole: 3, split: 1, mask: 0.9, janus: 0.7 });
+        const decay = form === 'whole' && random.chance(0.35) ? headDecay(random) : undefined;
         return {
             half: [height * reach, height * reach],
-            height: height * top[attitude],
-            draw: (placement) => addColossalHead(context, placement, { height, material, attitude }),
+            height: height * top[attitude] * (decay ? 1.15 : 1),
+            draw: (placement) => addColossalHead(context, placement, { height, material, attitude, form, decay }),
         };
     };
 
@@ -356,44 +411,51 @@ const giantHand =
         };
     };
 
-/** A figure many times a person's size: standing with its back turned, kneeling, sitting hunched, or curled up. */
-const colossalFigure: PieceMaker = (context, random, room, style) => {
-    const pose = random.weighted<FigurePose>({
-        standing: 1.4,
-        kneeling: 1.5,
-        mourning: 1.2,
-        huddled: 1.5,
-        seated: 0.8,
-        praying: 1,
-        coveringEyes: 1,
-    });
-    const scale = Math.min(random.range(3, 7), (room - 0.3) / figureHeight[pose]);
-    if (scale < 2.4) return undefined;
-    const material = random.pick([...style.stone, ...style.metal]);
-    const half = pose === 'seated' || pose === 'huddled' || pose === 'kneeling' || pose === 'praying' ? 0.42 : 0.33;
-    return {
-        half: [half * scale, half * scale],
-        height: figureHeight[pose] * scale,
-        draw: (placement) =>
-            context.withFrame(placement, () => {
-                if (pose === 'seated')
-                    context.mesh.roundedBox(
-                        material === 'basalt' ? 'concrete' : 'basalt',
-                        [-0.3 * scale, 0, -0.3 * scale],
-                        [0.3 * scale, 0.45 * scale, 0.1 * scale],
-                        0.04 * scale,
-                        1,
+/**
+ * A figure `sizes` times a person's size, no smaller than `smallest`: standing with its back turned,
+ * kneeling, sitting hunched, or curled up; dreamt strange or coming apart with odds `strangeness`.
+ */
+const colossalFigure =
+    (sizes: Vec2, smallest: number, strangeness: number): PieceMaker =>
+    (context, random, room, style) => {
+        const pose = random.weighted<FigurePose>({
+            standing: 1.4,
+            kneeling: 1.5,
+            mourning: 1.2,
+            huddled: 1.5,
+            seated: 0.8,
+            praying: 1,
+            coveringEyes: 1,
+        });
+        const vision = visionOf(random, pose, strangeness);
+        const scale = Math.min(random.range(...sizes), (room - 0.3) / vision.height);
+        if (scale < smallest) return undefined;
+        const material = random.pick([...style.stone, ...style.metal]);
+        const half = pose === 'seated' || pose === 'huddled' || pose === 'kneeling' || pose === 'praying' ? 0.42 : 0.33;
+        const spread = vision.style === 'manyArmed' || vision.style === 'melting' ? 1.4 : vision.decay ? 1.2 : 1;
+        return {
+            half: [half * scale * spread, half * scale * spread],
+            height: vision.height * scale,
+            draw: (placement) =>
+                context.withFrame(placement, () => {
+                    if (pose === 'seated')
+                        context.mesh.roundedBox(
+                            material === 'basalt' ? 'concrete' : 'basalt',
+                            [-0.3 * scale, 0, -0.3 * scale],
+                            [0.3 * scale, 0.45 * scale, 0.1 * scale],
+                            0.04 * scale,
+                            1,
+                        );
+                    context.withFrame({ position: [0, 0], turns: 0, elevation: 0, pose: { scale } }, () =>
+                        drawFigure(context.mesh, pose, material, vision.style, vision.decay),
                     );
-                context.withFrame({ position: [0, 0], turns: 0, elevation: 0, pose: { scale } }, () =>
-                    drawFigure(context.mesh, pose, material),
-                );
-                context.addCircleCollider(
-                    [0, pose === 'kneeling' || pose === 'praying' ? -0.1 * scale : 0.05 * scale],
-                    half * scale * 0.85,
-                );
-            }),
+                    context.addCircleCollider(
+                        [0, pose === 'kneeling' || pose === 'praying' ? -0.1 * scale : 0.05 * scale],
+                        half * scale * 0.85,
+                    );
+                }),
+        };
     };
-};
 
 /** A giant fallen on its back or its side, arms at its sides or flung wide, sinking a little into the ground. */
 const toppledColossus: PieceMaker = (context, random, room, style) => {
@@ -402,6 +464,7 @@ const toppledColossus: PieceMaker = (context, random, room, style) => {
     const pose = random.pick(['standing', 'armsOpen', 'reaching'] as const);
     const onBack = random.chance(0.6);
     const material = random.pick([...style.stone, ...style.metal]);
+    const decay = random.chance(0.35) ? figureDecay(random, pose) : undefined;
     const width = pose === 'armsOpen' ? 0.85 : 0.35;
     const length = 1.85 * scale;
     return {
@@ -411,7 +474,7 @@ const toppledColossus: PieceMaker = (context, random, room, style) => {
             context.withFrame(placement, () => {
                 const { mesh } = context;
                 const lie = onBack ? 0.08 * scale : 0.2 * scale;
-                const body = () => drawFigure(mesh, pose, material);
+                const body = () => drawFigure(mesh, pose, material, 'classical', decay);
                 // Pitched back it lies face up; turned a quarter about its own length first, it lies on its side.
                 mesh.withFrame(
                     { position: [0, length / 2 - 0.05 * scale], turns: 0, pose: { scale, pitch: -Math.PI / 2 } },
@@ -436,29 +499,32 @@ const toppledColossus: PieceMaker = (context, random, room, style) => {
 };
 
 /** A giant buried to the chest: shoulders, a bowed head, an arm reaching out of the floor. */
-const buriedColossus: PieceMaker = (context, random, room, style) => {
-    const scale = Math.min(random.range(3, 6), (room - 0.2) / 0.9);
-    if (scale < 2.2) return undefined;
-    const pose = random.pick(['reaching', 'mourning', 'standing', 'coveringEyes'] as const);
-    const material = random.pick([...style.stone, ...style.metal]);
-    return {
-        half: [0.4 * scale, 0.4 * scale],
-        height: 0.9 * scale,
-        draw: (placement) =>
-            context.withFrame(placement, () => {
-                context.withFrame(
-                    {
-                        position: [0, 0],
-                        turns: 0,
-                        elevation: -0.95 * scale,
-                        pose: { scale, pitch: random.range(-0.15, 0.15), roll: random.range(-0.12, 0.12) },
-                    },
-                    () => drawFigure(context.mesh, pose, material),
-                );
-                context.addCircleCollider([0, 0.03 * scale], 0.24 * scale);
-            }),
+const buriedColossus =
+    (sizes: Vec2, smallest: number): PieceMaker =>
+    (context, random, room, style) => {
+        const scale = Math.min(random.range(...sizes), (room - 0.2) / 0.9);
+        if (scale < smallest) return undefined;
+        const pose = random.pick(['reaching', 'mourning', 'standing', 'coveringEyes'] as const);
+        const material = random.pick([...style.stone, ...style.metal]);
+        const decay = random.chance(0.35) ? figureDecay(random, pose) : undefined;
+        return {
+            half: [0.4 * scale, 0.4 * scale],
+            height: 0.9 * scale,
+            draw: (placement) =>
+                context.withFrame(placement, () => {
+                    context.withFrame(
+                        {
+                            position: [0, 0],
+                            turns: 0,
+                            elevation: -0.95 * scale,
+                            pose: { scale, pitch: random.range(-0.15, 0.15), roll: random.range(-0.12, 0.12) },
+                        },
+                        () => drawFigure(context.mesh, pose, material, 'classical', decay),
+                    );
+                    context.addCircleCollider([0, 0.03 * scale], 0.24 * scale);
+                }),
+        };
     };
-};
 
 /** The makers of each size of piece, and their odds. */
 const makers: Record<ArtScale, [PieceMaker, number][]> = {
@@ -478,11 +544,18 @@ const makers: Record<ArtScale, [PieceMaker, number][]> = {
         [abstractForm, 1.4],
     ],
     colossal: [
-        [colossalFigure, 3],
+        [colossalFigure([3, 7], 2.4, 0.5), 3],
         [giantHead(2.8, 6), 2.6],
         [giantHand(3.2, 8), 2],
         [toppledColossus, 1.8],
-        [buriedColossus, 1.8],
+        [buriedColossus([3, 6], 2.2), 1.8],
+    ],
+    // As big as a building, for the open air: seen from three streets away through the haze.
+    monumental: [
+        [colossalFigure([7, 12], 5.5, 0.6), 3],
+        [giantHead(7, 12), 2],
+        [giantHand(9, 16), 1.6],
+        [buriedColossus([8, 14], 6), 2],
     ],
 };
 
@@ -508,8 +581,8 @@ export const pieceOf = (
     room = artHeadroom(context),
 ): Piece | undefined => namedMakers[kind](context, random, room, styleOf(context));
 
-/** The highest a piece may stand in this room: under its ceiling, or well up into the sky outdoors. */
-export const artHeadroom = (context: ChunkContext): number => (context.isOutdoor ? 16 : context.ceilingHeight - 0.2);
+/** The highest a piece may stand in this room: under its ceiling, or as high as a building outdoors. */
+export const artHeadroom = (context: ChunkContext): number => (context.isOutdoor ? 24 : context.ceilingHeight - 0.2);
 
 /** A piece of `scale` fit for the room, made by a maker drawn by its odds; none when none fits. */
 export const pickPiece = (
@@ -780,6 +853,7 @@ export const hangPainting = (
     const [x1, , z1] = wallFacePoint(side, along + options.width / 2 + 0.1, 0, 0.5);
     const strip = { x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1) };
     if (!context.isClear(strip) || !context.placement.isFree(strip, { borderMargin: 0 })) return false;
+    context.placement.reserve(strip);
 
     const [x, , z] = wallFacePoint(side, along, 0, options.turned ? 0.07 : 0.004);
     const turns = turnsToward(options.turned ? [-nx, -nz] : [nx, nz]);

@@ -1,6 +1,6 @@
-# Liminal
+# Wake Up
 
-A walking simulator through endless empty places: thermal baths and saunas, offices, a grand hotel and a mirror palace, night streets, back alleys, an arcade, a car park, concrete halls, empty lots, a desert and a white-tiled dream of pools, each leaking into the next. Somewhere in each world there is a way out; find the exit to finish. Built with three.js and TypeScript.
+A walking simulator through endless empty places: thermal baths and saunas, offices, a grand hotel and a mirror palace, night streets, back alleys, an arcade, a car park, concrete halls, an endless megastructure, a furniture store after closing, empty lots, dark forest paths, an abandoned fairground at dusk, a desert and a white-tiled dream of pools, each leaking into the next. Every game starts with you waking up in your bedroom; open its door and you are out in the world, and somewhere in it there is a way out. The exit leads home to your real bedroom: go to sleep there, and wake up for real. Built with three.js and TypeScript.
 
 ```sh
 pnpm install
@@ -16,7 +16,7 @@ pnpm build
 | Key | Action |
 | --- | --- |
 | WASD / Shift | walk / run |
-| E | open or close the door you look at |
+| E | open or close the door you look at; at home, go to sleep in the bed |
 | M | map |
 | G | graphics quality (high → medium → low) |
 | N | music on / off |
@@ -63,6 +63,15 @@ Everything you would tune lives in `src/design/`:
 
 Materials are recipes in `materials/catalog/*.ts`, with textures generated procedurally at load time.
 
+Rooms on open ground that fill up with obstacles, such as the forest and the fair, first wind a trail from every opening to a hub with `layTrails` (`archetypes/recipes.ts`), which keeps it clear, so no tree or stall can cut one way in off from another.
+
+Some places at the edges of the map:
+
+- **Forest paths** (`archetypes/forest.ts`, family `land`): a dark wood whose canopy shuts out the sky, with marked trails, fallen logs and ferns, and now and then a lantern still lit on a crook. A clearing has a ring of stones, a cairn, a doorframe or a table laid for supper in the middle. A spruce plantation stands in straight rows, with a hunter's high seat looking down a ride.
+- **Megastructure** (`archetypes/megastructure.ts`, its own family, kin to the concrete halls): a void crossed by grated bridges, with a stair winding down its walls; a stair canyon climbing to a door that opens onto nothing; a pipe gallery; and a colonnade of pillars too big for any building. Every solid wall is honeycombed with dark cells.
+- **Furniture store** (`archetypes/furnitureStore.ts`, family `retail`, with the car park and the arcade): a showroom path with arrows on the floor between staged room sets, a self-serve warehouse of pallet racking, a bed department, and the checkouts.
+- **Abandoned fair** (`archetypes/fair.ts`, family `fairground`, which runs into the empty lots and the forest): a midway of stalls under festoons, a carousel, a big wheel and the dodgems, almost every bulb dead.
+
 ## Between places
 
 Themes belong to families (`regionConfig.families`), and `design/transitions.ts` says how two zones meet:
@@ -86,7 +95,7 @@ Each chunk is built in its own frame and lifted to its height, so archetypes kee
 
 ## Doors
 
-Doorways hang real doors (`design/doors.ts`): almost always between different places, and inside a theme as it is used to (every hotel room has one, a spa hall rarely does). Each zone has its own kind: panelled wood in the hotel, gilded double doors in the palace, veneered office doors with a glass slit, glass doors in the baths, steel fire doors in the back-of-house and the car park, pine and glass at the sauna, and gates between open-air places. Openings wider than 1.5 m hang a pair of leaves.
+Doorways hang real doors (`design/doors.ts`): almost always between different places, and inside a theme as it is used to (every hotel room has one, a spa hall rarely does). Each zone has its own kind: panelled wood in the hotel, gilded double doors in the palace, veneered office doors with a glass slit, glass doors in the baths, steel fire doors in the back-of-house, the car park and the megastructure, glass in the furniture store, pine and glass at the sauna, and gates between open-air places. Openings wider than 1.5 m hang a pair of leaves.
 
 A door belongs to one of the two rooms it joins (to the building, where one side is outdoors), and opens in one of three ways:
 
@@ -115,7 +124,7 @@ Rooms are not limited to walls along the grid. `construction/elements/` has the 
 
 Physics is layered, so floors can stack. A floor region can be any polygon, flat or sloped, and a collider can carry a `{ bottom, top }` span: it stops only bodies at its height, so you walk under a bridge and over the pit beneath it. A body stands on the highest floor within a step (`worldConfig.maximumStep`) of its feet, or on the bare ground beneath a gallery.
 
-Rooms built this way include the abyss, the monolith stair and the curved gallery (concrete halls), the rotunda (thermal halls), the drowned stair (night pools), the stairwell void (offices), the spiral gallery (hotel), the helix ramp (car park), subway stairs (back alleys), the overpass (night streets) and the stepwell (desert).
+Rooms built this way include the abyss, the monolith stair and the curved gallery (concrete halls), the rotunda (thermal halls), the drowned stair (night pools), the stairwell void (offices), the spiral gallery (hotel), the helix ramp (car park), subway stairs (back alleys), the overpass (night streets), the stepwell (desert), and the void crossing and stair canyon (megastructure).
 
 ## Floor plans
 
@@ -216,9 +225,15 @@ The import measures every second of every track (level, brightness, low end, noi
 
 `audio/MusicDirector.ts` plays them. After a silence it picks the passage that best suits the place, fades it in, and plays a piece of a few minutes, carrying on into the clip's next passage while that still suits, then fades out and rests. Settle somewhere the piece does not suit and it crossfades to one that does; recordings heard lately are passed over for a while. A session starts quieter and opens out over its first minutes. In strange wings (`design/strangeness.ts`, the same noise the oddities follow) the rests shorten, the dreamier recordings are favoured and the tape runs slightly slow. Everything to tune is in `design/music.ts`: each zone's mood, hints from the tracks' titles, and the timing. Without the files the game is silent of music and says so once in the console.
 
+## The bedroom
+
+Every game starts in the player's bedroom (`archetypes/bedroom.ts`, zone `bedroom` in `zones/home.ts`), held at the origin by `worldConfig.bedroomConfig`. It is the same room in every world: the archetype is `sameInEveryWorld`, so its random stream leaves out the seed, and the layout gives it fixed edges, walls on three sides and one shut panelled door (`planDoor`) on the fourth. The room fills the chunk's north-west corner; the rest of the chunk lies sealed behind its walls. No oddity or dressing ever reaches it.
+
+A new game opens with the eyes shut. Once you enter, `player/sleep.ts` moves the eye from the pillow: the eyes open and blink (`ui/Eyes.ts`), you sit up, swing round onto the edge of the bed and stand facing the door, and the controls are yours. Open the door and the world lies beyond it. A world first played before there was a bedroom keeps the hall it started in.
+
 ## The exit
 
-Each world starts in the origin hall. One chunk, 5 to 8 chunks away (`worldConfig.exit`), holds a glowing door marked EXIT; where it is depends on the seed and is kept in the save. Walking through it ends the game and shows how long it took and how many places you passed through.
+One chunk, 5 to 8 chunks from the bedroom (`worldConfig.exit`), holds a glowing door marked EXIT; where it is depends on the seed and is kept in the save. Walking through it takes you home: the view whites out and clears on you standing just inside your bedroom door, the real bedroom this time, its door locked on the dream behind you. Look at the bed and press **E** to sleep: you lie down, your eyes close, and you wake again, in the real world. Then the card shows how long it took and how many places you dreamed through; keep wandering, and the door opens on the dream again. Where you are in this ending is kept in the save (`escaped`, `awake`).
 
 ## Detail and budgets
 
@@ -235,9 +250,9 @@ src/
   construction/   chunk building: MeshBatcher, shell, walls, elements, props
   materials/      catalog, procedural textures, GLSL patches, water
   rendering/      atmosphere, planar reflection, fixture lights, post-processing
-  player/         input and controller
+  player/         input, controller and waking up
   audio/          procedural ambience, footsteps and the music director
-  ui/             title, HUD, minimap, architect tools
+  ui/             title, eyelids, HUD, minimap, architect tools
   App.ts          composition root
 ```
 

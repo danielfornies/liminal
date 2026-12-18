@@ -1,6 +1,7 @@
 import {
     BoxGeometry,
-    type BufferGeometry,
+    BufferAttribute,
+    BufferGeometry,
     CylinderGeometry,
     Euler,
     ExtrudeGeometry,
@@ -21,6 +22,8 @@ import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
 import type { LightBehavior } from '../types/lights';
 import type { Side } from '../types/world';
 import { axisQuad, levelQuad, type Quad } from './quads';
+import type { Solid } from './sculpt/sdf';
+import { meshSolid } from './sculpt/surfaceNets';
 
 /** A material plus how its light animates. Animated slots get their own material instance per chunk. */
 export type BatchSlot = { material: MaterialKey; animation?: LightBehavior };
@@ -68,6 +71,15 @@ const cachedShape = (key: string, create: () => BufferGeometry): BufferGeometry 
     }
     return shape;
 };
+
+/**
+ * Meshed sculptures by name and fineness. Meshing a solid is far slower than building a lathe, and the same
+ * figure in the same pose turns up in room after room.
+ */
+const sculptureCache = new Map<string, BufferGeometry>();
+const sculptureCacheLimit = 160;
+
+const identity = new Matrix4();
 
 /** Texture coordinates from the plane a face lies in, so textures keep their real-world size. */
 const planarUv = ([x, y, z]: Vec3, [nx, ny, nz]: Vec3, [repeatU, repeatV]: Vec2): Vec2 => {
@@ -216,6 +228,25 @@ export class MeshBatcher {
             [pa, pb, pc, pa, pc, pd],
             [ma, mb, mc, ma, mc, md],
             [uvs[0], uvs[1], uvs[2], uvs[0], uvs[2], uvs[3]],
+        );
+    }
+
+    /** A triangle with a normal per corner, wound to face the way they point. UVs are planar from above. */
+    smoothTriangle(input: SlotInput, corners: readonly [Vec3, Vec3, Vec3], normals: readonly [Vec3, Vec3, Vec3]): void {
+        const slot = slotOf(input);
+        let [a, b, c] = corners;
+        let [na, nb, nc] = normals;
+        const facing: Vec3 = [na[0] + nb[0] + nc[0], na[1] + nb[1] + nc[1], na[2] + nb[2] + nc[2]];
+        if (isClockwiseAgainst(a, b, c, facing)) {
+            [b, c] = [c, b];
+            [nb, nc] = [nc, nb];
+        }
+        const uvs = [a, b, c].map((corner) => this.planarUvOf(slot, corner, [0, 1, 0]));
+        this.appendChunkSpace(
+            slot,
+            [a, b, c].map((corner) => this.toChunk(corner)),
+            [na, nb, nc].map((normal) => this.toChunkDirection(normal)),
+            uvs,
         );
     }
 
@@ -368,6 +399,29 @@ export class MeshBatcher {
             () => new SphereGeometry(radius, around, Math.max(3, Math.ceil(around * 0.75))),
         );
         this.appendShape(input, shape, matrix);
+    }
+
+    /**
+     * A solid modelled as a distance field (see `sculpt/sdf.ts`), meshed with cubes `cell` metres across in
+     * its own frame (finer at higher detail) and remembered under `name`, which must say everything that
+     * shapes it. `solid` is only called when no mesh is remembered.
+     */
+    sculpture(input: SlotInput, name: string, cell: number, solid: () => Solid): void {
+        const size = cell / Math.max(this.detail, 0.25);
+        const key = `${name}@${size.toFixed(4)}`;
+        let geometry = sculptureCache.get(key);
+        if (!geometry) {
+            if (sculptureCache.size >= sculptureCacheLimit) {
+                for (const old of sculptureCache.values()) old.dispose();
+                sculptureCache.clear();
+            }
+            const { positions, normals } = meshSolid(solid(), size);
+            geometry = new BufferGeometry();
+            geometry.setAttribute('position', new BufferAttribute(positions, 3));
+            geometry.setAttribute('normal', new BufferAttribute(normals, 3));
+            sculptureCache.set(key, geometry);
+        }
+        if (geometry.attributes.position.count) this.appendShape(input, geometry, identity, 'planar');
     }
 
     /** The side of a vertical cylinder, facing out of or into it, without caps. */

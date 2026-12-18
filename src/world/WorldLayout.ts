@@ -6,10 +6,12 @@ import {
     isArchetypeId,
     isConnector,
 } from '../design/archetypes';
+import type { Archetype } from '../design/archetypes/archetype';
 import { elevationConfig, isLand, landHeight, proceduralElevation } from '../design/elevation';
 import { chunkStrangeness } from '../design/strangeness';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
 import {
+    bedroomConfig,
     type EdgeOdds,
     edgeOverrides,
     enclosureEdgeRules,
@@ -147,6 +149,7 @@ export class WorldLayout {
     commitInfo(coordinates: ChunkCoordinates): ChunkInfo {
         this.commit(coordinates);
         const record = this.chunk(coordinates);
+        const archetype: Archetype = archetypes[record.archetype];
         return {
             coordinates,
             record,
@@ -155,6 +158,7 @@ export class WorldLayout {
             elevation: this.elevation(coordinates),
             ...(isLand(record.zone) ? { ground: this.groundInfo(coordinates) } : {}),
             worldSeed: this.seed,
+            sameInEveryWorld: archetype.sameInEveryWorld,
         };
     }
 
@@ -293,6 +297,19 @@ export class WorldLayout {
         this.dirty = true;
     }
 
+    /**
+     * Makes the bedroom the real one, as found on coming home through the exit. Returns whether anything
+     * changed: not where it already is, nor where the origin holds something other than the bedroom.
+     */
+    wakeBedroom(): boolean {
+        const { chunk } = bedroomConfig;
+        const record = this.chunk(chunk);
+        if (record.archetype !== 'bedroom' || record.zone === 'realBedroom') return false;
+
+        this.update(chunk, { zone: 'realBedroom' });
+        return true;
+    }
+
     /** Forgets a chunk and its edges: they come from the rules again. */
     reset(coordinates: ChunkCoordinates): void {
         delete this.save.chunks[chunkKey(coordinates)];
@@ -388,7 +405,38 @@ export class WorldLayout {
         if (this.overrides.archetype && !isLand(zone)) return 0;
         if (chunkKey(coordinates) in fixedChunks && fixedChunks[chunkKey(coordinates)].elevation !== undefined)
             return fixedChunks[chunkKey(coordinates)].elevation ?? 0;
-        return proceduralElevation(this.seed, coordinates, zone);
+        const level = proceduralElevation(this.seed, coordinates, zone);
+        return isLand(zone) ? level : (this.committedLevel(coordinates, level) ?? level);
+    }
+
+    /**
+     * The level a chunk must take to keep a visited neighbour's plan, as when the rules change after a
+     * visit: where a committed neighbour opens onto it through a saved edge and `level` would not meet it.
+     * Beside open ground, the storey nearest the ground at the edge; beside a built floor, that floor,
+     * unless the neighbour climbs to `level`.
+     */
+    private committedLevel(coordinates: ChunkCoordinates, level: number): number | undefined {
+        const { maximumRise, groundReach, storey } = elevationConfig;
+        for (const side of sides) {
+            const neighbor = neighborOf(coordinates, side);
+            const record = this.save.chunks[chunkKey(neighbor)];
+            const saved = this.save.edges[edgeKey(coordinates, side)];
+            if (!record || !saved || saved.kind === 'wall') continue;
+
+            if (isLand(record.zone)) {
+                const [from, to] = edgeSegment(coordinates, neighbor);
+                const ground = landHeight(this.seed, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]);
+                if (Math.abs(ground - level) > groundReach) return Math.round(ground / storey) * storey;
+                continue;
+            }
+            const theirs = record.elevation ?? 0;
+            const rise = level - theirs;
+            const met =
+                Math.abs(rise) < 0.05 ||
+                (rise > 0 && rise <= maximumRise && isConnector(record.archetype));
+            if (!met) return theirs;
+        }
+        return undefined;
     }
 
     /**
@@ -411,6 +459,9 @@ export class WorldLayout {
     }
 
     private proceduralEdge(key: string): EdgeShape {
+        const bedroom = this.bedroomEdge(key);
+        if (bedroom) return bedroom;
+
         const [a, b] = chunksOfEdge(key);
         const crossing = this.crossing(a, b);
         if (!crossing) return { kind: 'wall' };
@@ -422,6 +473,21 @@ export class WorldLayout {
         const kind = random.weighted(rules);
         const neverWalled = [a, b].some((chunk) => (chunk.x === 0 && chunk.z === 0) || this.isExit(chunk));
         return this.shapeEdge(neverWalled && kind === 'wall' ? 'wide' : kind, random);
+    }
+
+    /**
+     * An edge of the bedroom, where it stands at its place: its door on the side the world lies, walls on
+     * every other. Undefined for any other edge, and where the origin holds something else, as in a world
+     * first played before there was a bedroom.
+     */
+    private bedroomEdge(key: string): EdgeShape | undefined {
+        const { chunk, door } = bedroomConfig;
+        const touches = chunksOfEdge(key).some((each) => each.x === chunk.x && each.z === chunk.z);
+        if (!touches || this.chunk(chunk).archetype !== 'bedroom') return undefined;
+        if (key !== edgeKey(chunk, door.side)) return { kind: 'wall' };
+
+        const [start, end] = door.span;
+        return { kind: 'door', start, end };
     }
 
     /**

@@ -36,7 +36,17 @@ export const elevationConfig = {
         detail: { amplitude: 1.3, wavelength: 46 },
     },
     /** How closely the built places of each family follow the land beneath them, from 0 to 1. */
-    follow: { baths: 0.3, work: 0.3, grand: 0.3, raw: 0.4, city: 0.85, land: 1 } satisfies Record<FamilyId, number>,
+    follow: {
+        baths: 0.3,
+        work: 0.3,
+        grand: 0.3,
+        raw: 0.4,
+        city: 0.85,
+        land: 1,
+        megastructure: 0.2,
+        retail: 0.4,
+        fairground: 1,
+    } satisfies Record<FamilyId, number>,
     profiles: {
         spa: { perChunk: 0, limit: 0, jitter: 0.6 },
         service: { perChunk: -0.8, limit: -9, jitter: 0.2 },
@@ -53,6 +63,13 @@ export const elevationConfig = {
         field: { perChunk: 0, limit: 0, jitter: 0 },
         desert: { perChunk: 0, limit: 0, jitter: 0 },
         poolrooms: { perChunk: -2.5, limit: -22.5, jitter: 0.35 },
+        /** The megastructure has no top: it climbs storey over storey, and its wings stagger wildly. */
+        megastructure: { perChunk: 4.5, limit: 36, jitter: 0.6 },
+        furnitureStore: { perChunk: 0, limit: 0, jitter: 0.2 },
+        forest: { perChunk: 0, limit: 0, jitter: 0 },
+        fair: { perChunk: 0, limit: 0, jitter: 0 },
+        bedroom: { perChunk: 0, limit: 0, jitter: 0 },
+        realBedroom: { perChunk: 0, limit: 0, jitter: 0 },
     } satisfies Record<ZoneId, LevelProfile>,
     /** The most one room climbs between its floor and an opening: four storeys. */
     maximumRise: 18,

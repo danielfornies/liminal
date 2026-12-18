@@ -2,10 +2,26 @@ import { paintingMaterials } from '../../materials/catalog/artMaterials';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PaintingSubject } from '../../materials/textures/paintingTexture';
 import { paintingAspect } from '../../materials/textures/paintingTexture';
+import type { SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { MeshBatcher } from '../MeshBatcher';
-import { drawFigure, type FigurePose } from './figures';
+import { type Decay, decayKinds, drawDecayed } from '../sculpt/degenerate';
+import {
+    capsule,
+    displace,
+    ellipsoid,
+    intersect,
+    roundBox,
+    roundCone,
+    type Solid,
+    shell,
+    smoothUnion,
+    subtract,
+    valueNoise,
+    warp,
+} from '../sculpt/sdf';
+import { drawFigure, type FigurePose, type FigureStyle } from './figures';
 
 /**
  * Sculpture and painting: statues on plinths, busts, heads and hands at a giant's scale, abstract forms,
@@ -24,7 +40,15 @@ export const drawPlinth = (mesh: MeshBatcher, material: MaterialKey, half: numbe
 export const addStatue = (
     context: ChunkContext,
     placement: PropPlacement,
-    options: { pose: FigurePose; material: MaterialKey; plinth?: MaterialKey; plinthHeight?: number; scale?: number },
+    options: {
+        pose: FigurePose;
+        material: MaterialKey;
+        style?: FigureStyle;
+        decay?: Decay;
+        plinth?: MaterialKey;
+        plinthHeight?: number;
+        scale?: number;
+    },
 ): void =>
     context.withFrame(placement, () => {
         const { mesh } = context;
@@ -33,27 +57,99 @@ export const addStatue = (
         const top = options.plinth ? drawPlinth(mesh, options.plinth, half, options.plinthHeight ?? 0.9) : 0;
         mesh.withFrame(
             { position: [0, 0], turns: 0, pose: { scale } },
-            () => drawFigure(mesh, options.pose, options.material),
+            () => drawFigure(mesh, options.pose, options.material, options.style, options.decay),
             top,
         );
         context.addBoxCollider({ x0: -half - 0.05, z0: -half - 0.05, x1: half + 0.05, z1: half + 0.05 });
     });
 
-/** A smooth head 1.07 tall, chin to crown, facing +z: eyes closed, lips shut, a broken stump of neck. */
-const drawHead = (mesh: MeshBatcher, material: MaterialKey, segments = 18): void => {
-    mesh.cylinder(material, [0, -0.02], 0.21, [-0.06, 0.2], { segments: 14, topRadius: 0.19 });
-    mesh.ellipsoid(material, [0, 0.58, -0.02], [0.4, 0.5, 0.45], [0, 1, 0], 0, segments);
-    mesh.ellipsoid(material, [0, 0.34, 0.08], [0.32, 0.3, 0.36], [0, 1, 0.1], 0, segments);
-    mesh.ellipsoid(material, [0, 0.19, 0.29], [0.13, 0.1, 0.1], [0, 1, 0], 0, 10);
-    mesh.ellipsoid(material, [0, 0.68, 0.36], [0.3, 0.06, 0.09], [0, 1, 0], 0, 10);
-    mesh.ellipsoid(material, [0, 0.5, 0.43], [0.055, 0.14, 0.07], [0, 1, 0.35], 0, 8);
-    for (const side of [-1, 1]) {
-        mesh.ellipsoid(material, [side * 0.14, 0.59, 0.37], [0.095, 0.035, 0.05], [0, 1, 0], side * 0.12, 8);
-        mesh.ellipsoid(material, [side * 0.405, 0.52, 0.02], [0.04, 0.12, 0.075], [0, 1, -0.1], 0, 8);
-        mesh.ellipsoid(material, [side * 0.22, 0.4, 0.34], [0.09, 0.08, 0.06], [0, 1, 0], 0, 8);
+/**
+ * A head 1.07 tall from the base of its neck to its crown, facing +z: a calm face with its eyes closed,
+ * brow and cheekbones, lips shut, hair worn into soft curls, and a broken stump of neck.
+ */
+const headSolid = (): Solid => {
+    const features = smoothUnion(
+        0.1,
+        ellipsoid([0, 0.6, -0.03], [0.37, 0.47, 0.43]),
+        ellipsoid([0, 0.42, 0.1], [0.29, 0.36, 0.32]),
+        ellipsoid([0, 0.27, 0.12], [0.23, 0.17, 0.27]),
+        ellipsoid([0, 0.2, 0.29], [0.11, 0.085, 0.09]),
+        roundCone([0, -0.1, -0.02], [0, 0.32, -0.04], 0.21, 0.19),
+        ...[-1, 1].flatMap((side) => [
+            ellipsoid([side * 0.19, 0.44, 0.27], [0.11, 0.075, 0.09]),
+            ellipsoid([side * 0.37, 0.5, 0.0], [0.04, 0.12, 0.075], [0, 1, -0.15]),
+        ]),
+    );
+    const brow = smoothUnion(0.06, features, capsule([-0.19, 0.625, 0.36], [0.19, 0.625, 0.36], 0.045));
+    const sockets = [-1, 1].reduce(
+        (solid, side) => subtract(solid, ellipsoid([side * 0.135, 0.55, 0.43], [0.085, 0.05, 0.07]), 0.05),
+        brow,
+    );
+    const face = smoothUnion(
+        0.025,
+        sockets,
+        ...[-1, 1].map((side) => ellipsoid([side * 0.135, 0.548, 0.375], [0.072, 0.038, 0.05], [0, 1, 0], 0)),
+        roundCone([0, 0.6, 0.42], [0, 0.43, 0.5], 0.032, 0.048),
+        ellipsoid([0, 0.405, 0.455], [0.068, 0.038, 0.05]),
+        ellipsoid([0, 0.322, 0.425], [0.1, 0.024, 0.05]),
+        ellipsoid([0, 0.287, 0.415], [0.084, 0.027, 0.048]),
+    );
+    const lips = subtract(face, capsule([-0.085, 0.305, 0.47], [0.085, 0.305, 0.47], 0.007), 0.01);
+    // Hair over the crown and the back of the head, worn into soft curls.
+    const haired = displace(
+        lips,
+        (x, y, z) => {
+            const cover = Math.min(1, Math.max(0, (y - 0.62) * 6 + Math.max(0, -z) * 4));
+            return cover * (0.012 + 0.014 * valueNoise(x * 16, y * 16, z * 16));
+        },
+        0.03,
+    );
+    return subtract(haired, roundBox([0, -0.56, 0], [1, 0.5, 1]));
+};
+
+/** What became of a colossal head: whole, cut in two and parted, a hollow mask, or a face on either side. */
+export type HeadForm = 'whole' | 'split' | 'mask' | 'janus';
+
+/** A head in `form`, from {@link headSolid}. */
+const formedHead = (form: HeadForm): Solid => {
+    const head = headSolid();
+    switch (form) {
+        case 'whole':
+            return head;
+        case 'split': {
+            // Sliced down the middle and the halves drawn apart, the cut faces flat as glass.
+            const gap = 0.09;
+            return {
+                field: (x, y, z) =>
+                    Math.min(
+                        Math.max(head.field(x + gap, y, z), x + gap),
+                        Math.max(head.field(x - gap, y, z), gap - x),
+                    ),
+                bounds: [
+                    [head.bounds[0][0] - gap, head.bounds[0][1], head.bounds[0][2]],
+                    [head.bounds[1][0] + gap, head.bounds[1][1], head.bounds[1][2]],
+                ],
+            };
+        }
+        case 'mask':
+            // Only the front of the face, a hand's breadth thick, hollow behind.
+            return intersect(shell(head, 0.07), roundBox([0, 0.5, 0.55], [0.6, 0.7, 0.55]));
+        case 'janus':
+            // The same face looking both ways.
+            return { field: (x, y, z) => head.field(x, y, Math.abs(z) + 0.02), bounds: head.bounds };
     }
-    mesh.ellipsoid(material, [0, 0.315, 0.415], [0.11, 0.025, 0.045], [0, 1, 0], 0, 8);
-    mesh.ellipsoid(material, [0, 0.275, 0.405], [0.1, 0.028, 0.045], [0, 1, 0], 0, 8);
+};
+
+const drawHead = (mesh: MeshBatcher, material: MaterialKey, form: HeadForm = 'whole', decay?: Decay): void =>
+    drawDecayed(mesh, material, `head:${form}`, mesh.frameScale > 3 ? 0.034 : 0.044, () => formedHead(form), decay);
+
+/** A decay for a colossal head: up from the cheekbones, or across from one side, drawn from `random`. */
+export const headDecay = (random: SeededRandom): Decay => {
+    const kind = random.pick(decayKinds);
+    const seed = random.integer(0, 3);
+    return random.chance(0.5)
+        ? { kind, seed, from: 0.4, to: 1.05, axis: [0, 1, 0] }
+        : { kind, seed, from: -0.15, to: 0.42, axis: [random.chance(0.5) ? 1 : -1, 0, 0] };
 };
 
 /** How a colossal head lies where it was left. */
@@ -66,12 +162,12 @@ export type HeadAttitude = 'upright' | 'onSide' | 'faceUp' | 'sunken';
 export const addColossalHead = (
     context: ChunkContext,
     placement: PropPlacement,
-    options: { height: number; material: MaterialKey; attitude: HeadAttitude },
+    options: { height: number; material: MaterialKey; attitude: HeadAttitude; form?: HeadForm; decay?: Decay },
 ): void =>
     context.withFrame(placement, () => {
         const { mesh } = context;
         const s = options.height;
-        const draw = () => drawHead(mesh, options.material);
+        const draw = () => drawHead(mesh, options.material, options.form, options.decay);
         switch (options.attitude) {
             case 'upright':
                 mesh.withFrame({ position: [0, 0], turns: 0, pose: { scale: s } }, draw, 0.05 * s);
@@ -102,16 +198,14 @@ export type HandGesture = 'reaching' | 'grasping' | 'offering' | 'pointing';
 
 /**
  * A finger from its knuckle at `base` along its three joints, leaning `spread` radians out from straight up
- * and curling towards the palm (+z) by `curl` at each joint.
+ * and curling towards the palm (+z) by `curl` at each joint, tapering to its tip.
  */
-const drawFinger = (
-    mesh: MeshBatcher,
-    material: MaterialKey,
+const fingerSolid = (
     base: Vec3,
     lengths: Vec3,
     { curl, spread, thickness }: { curl: number; spread: number; thickness: number },
-) => {
-    mesh.sphere(material, base, thickness * 1.08, 7);
+): Solid => {
+    const segments: Solid[] = [];
     let point = base;
     let angle = 0;
     lengths.forEach((length, joint) => {
@@ -123,41 +217,67 @@ const drawFinger = (
             point[2] + Math.sin(angle) * length,
         ];
         const radius = thickness * (1 - joint * 0.1);
-        mesh.taperedTube(material, point, next, [radius, radius * 0.92], 8);
-        mesh.sphere(material, next, radius * 0.92, 7);
+        segments.push(roundCone(point, next, radius, radius * (joint === 2 ? 0.8 : 0.9)));
         point = next;
     });
+    return smoothUnion(0.012, ...segments);
 };
 
 /** How far each gesture curls the fingers at each joint. */
 const fingerCurls: Record<HandGesture, number> = { reaching: 0.12, grasping: 0.95, offering: 0.25, pointing: 1.05 };
 
 /** A hand from the wrist at its origin, fingers up along +y, palm facing +z, about 0.8 long. */
-const drawHand = (mesh: MeshBatcher, material: MaterialKey, gesture: HandGesture): void => {
-    mesh.ellipsoid(material, [0, 0.02, 0], [0.14, 0.09, 0.075], [0, 1, 0], 0, 12);
-    mesh.roundedBox(material, [-0.165, 0.02, -0.058], [0.165, 0.38, 0.058], 0.05, 2);
-    mesh.ellipsoid(material, [0.11, 0.1, 0.04], [0.065, 0.12, 0.05], [0.3, 1, 0.2], 0, 9);
+const handSolid = (gesture: HandGesture): Solid => {
     // Little finger to index finger; the thumb is on the +x side.
-    const fingers: [number, number][] = [
-        [-0.12, 0.78],
-        [-0.04, 0.96],
-        [0.04, 1],
-        [0.12, 0.92],
-    ];
-    fingers.forEach(([x, length], index) => {
-        const curl = gesture === 'pointing' && index === 3 ? 0.04 : fingerCurls[gesture] * (1 + (index % 2) * 0.12);
-        drawFinger(mesh, material, [x, 0.37, 0.005], [0.17 * length, 0.12 * length, 0.09 * length], {
-            curl,
+    const fingers = (
+        [
+            [-0.115, 0.78],
+            [-0.038, 0.96],
+            [0.04, 1],
+            [0.118, 0.92],
+        ] as Vec2[]
+    ).map(([x, length], index) =>
+        fingerSolid([x, 0.36, 0.0], [0.17 * length, 0.12 * length, 0.09 * length], {
+            curl: gesture === 'pointing' && index === 3 ? 0.04 : fingerCurls[gesture] * (1 + (index % 2) * 0.12),
             spread: (index - 1.5) * 0.07,
-            thickness: 0.034,
-        });
-    });
+            thickness: 0.036,
+        }),
+    );
     const thumbCurl = gesture === 'grasping' || gesture === 'pointing' ? 0.85 : 0.25;
-    drawFinger(mesh, material, [0.165, 0.1, 0.03], [0.13, 0.1, 0.08], {
-        curl: thumbCurl,
-        spread: 0.75,
-        thickness: 0.04,
-    });
+    return smoothUnion(
+        0.03,
+        roundCone([0, -0.1, -0.005], [0, 0.04, 0], 0.12, 0.11),
+        roundBox([0, 0.21, 0], [0.155, 0.17, 0.05], 0.045),
+        ellipsoid([0.1, 0.12, 0.035], [0.07, 0.13, 0.055], [0.3, 1, 0.2]),
+        ...fingers,
+        fingerSolid([0.15, 0.12, 0.03], [0.13, 0.1, 0.08], { curl: thumbCurl, spread: 0.75, thickness: 0.042 }),
+    );
+};
+
+/** How high the wrist of a giant hand stands above the floor, in the hand's own size. */
+const wristHeight = 0.42;
+
+/** The hand tipped back by `pitch` at the wrist, on a forearm rising straight out of the floor. */
+const giantHandSolid = (gesture: HandGesture, pitch: number): Solid => {
+    const hand = handSolid(gesture);
+    const [c, s] = [Math.cos(pitch), Math.sin(pitch)];
+    const corners = hand.bounds.flatMap(([x0, y0, z0], index, [, [x1, y1, z1]]) =>
+        index ? [] : [x0, x1].flatMap((x) => [y0, y1].flatMap((y) => [z0, z1].map((z): Vec3 => [x, y, z]))),
+    );
+    const turned = corners.map(([x, y, z]): Vec3 => [x, y * c - z * s + wristHeight, y * s + z * c]);
+    const tipped = warp(
+        hand,
+        ([x, y, z]) => {
+            const dy = y - wristHeight;
+            return [x, dy * c + z * s, -dy * s + z * c];
+        },
+        [
+            [0, 1, 2].map((axis) => Math.min(...turned.map((point) => point[axis]))) as Vec3,
+            [0, 1, 2].map((axis) => Math.max(...turned.map((point) => point[axis]))) as Vec3,
+        ],
+    );
+    const arm = roundCone([0, -0.2, -0.01], [0, wristHeight, 0], 0.16, 0.122);
+    return subtract(smoothUnion(0.05, arm, tipped), roundBox([0, -0.55, 0], [1, 0.5, 1]));
 };
 
 /**
@@ -172,39 +292,24 @@ export const addGiantHand = (
     context.withFrame(placement, () => {
         const { mesh } = context;
         const s = options.height / 1.3;
-        mesh.withFrame(
-            { position: [0, 0], turns: 0, pose: { scale: s } },
-            () => {
-                mesh.shapedLathe(
-                    options.material,
-                    [0, -0.3, 0],
-                    [
-                        [0, 0],
-                        [0.17, 0],
-                        [0.16, 0.3],
-                        [0.135, 0.62],
-                        [0.12, 0.72],
-                        [0, 0.72],
-                    ],
-                    { scale: [1, 1, 0.72], segments: 16 },
-                );
-                const pitch = options.gesture === 'offering' ? -1.2 : 0;
-                mesh.withFrame(
-                    { position: [0, 0], turns: 0, pose: { pitch } },
-                    () => {
-                        drawHand(mesh, options.material, options.gesture);
-                        if (options.gesture !== 'offering' || !options.holding) return;
-                        mesh.withFrame(
-                            { position: [0, 0.07], turns: 0, pose: { pitch: -pitch } },
-                            () => drawHeld(context, options.holding ?? 'sphere', 1 / s),
-                            0.26,
-                        );
-                    },
-                    0.42,
-                );
-            },
-            0,
-        );
+        const pitch = options.gesture === 'offering' ? -1.2 : 0;
+        mesh.withFrame({ position: [0, 0], turns: 0, pose: { scale: s } }, () => {
+            mesh.sculpture(options.material, `hand:${options.gesture}`, s > 2.5 ? 0.026 : 0.032, () =>
+                giantHandSolid(options.gesture, pitch),
+            );
+            if (options.gesture !== 'offering' || !options.holding) return;
+            const holding = options.holding;
+            mesh.withFrame(
+                { position: [0, 0], turns: 0, pose: { pitch } },
+                () =>
+                    mesh.withFrame(
+                        { position: [0, 0.07], turns: 0, pose: { pitch: -pitch } },
+                        () => drawHeld(context, holding, 1 / s),
+                        0.26,
+                    ),
+                wristHeight,
+            );
+        });
         context.addCircleCollider([0, 0], 0.2 * s);
     });
 
@@ -296,7 +401,7 @@ export const addGiantEgg = (
     context: ChunkContext,
     placement: PropPlacement,
     height: number,
-    material: MaterialKey = 'marbleWhite',
+    material: MaterialKey = 'marbleStatuary',
 ): void =>
     context.withFrame(placement, () => {
         const { mesh } = context;
@@ -362,7 +467,26 @@ export const addChairTower = (
         context.addCircleCollider([0, 0], 0.45);
     });
 
-/** Something reclining, worn smooth: two swelling forms joined round a hollow, on a low base. */
+/**
+ * A body lying propped on one elbow, worn down to its masses the way water wears a stone: the swell of the
+ * legs drawn up, the torso, a small head, and a hole through the middle where the light comes through.
+ * 2.4 long, its head towards -x.
+ */
+const recliningSolid = (): Solid =>
+    subtract(
+        smoothUnion(
+            0.16,
+            roundCone([0.15, 0.36, 0], [0.75, 0.68, 0.02], 0.3, 0.24),
+            roundCone([0.75, 0.68, 0.02], [1.12, 0.26, 0.05], 0.24, 0.17),
+            roundCone([-0.05, 0.4, 0], [-0.62, 0.82, -0.02], 0.36, 0.28),
+            roundCone([-0.62, 0.85, 0.18], [-0.86, 0.26, 0.24], 0.11, 0.14),
+            ellipsoid([-0.9, 1.22, 0.02], [0.14, 0.18, 0.15], [0.35, 1, 0]),
+        ),
+        capsule([-0.3, 0.62, -0.6], [-0.26, 0.58, 0.6], 0.14),
+        0.09,
+    );
+
+/** Something reclining, worn smooth: a body lying propped on its elbow with a hole through it, on a low base. */
 export const addRecliningForm = (
     context: ChunkContext,
     placement: PropPlacement,
@@ -373,10 +497,14 @@ export const addRecliningForm = (
         const { mesh } = context;
         const s = length / 2.4;
         mesh.roundedBox('basalt', [-1.3 * s, 0, -0.5 * s], [1.3 * s, 0.15 * s, 0.5 * s], 0.03, 1);
-        mesh.ellipsoid(material, [-0.6 * s, 0.6 * s, 0], [0.6 * s, 0.45 * s, 0.4 * s], [0.4, 1, 0], 0, 16);
-        mesh.ellipsoid(material, [0.6 * s, 0.4 * s, 0], [0.62 * s, 0.25 * s, 0.38 * s], [0.15, 1, 0], 0, 16);
-        mesh.torus(material, [0, 0.45 * s, 0], 0.35 * s, 0.16 * s, { axis: 'z' });
-        mesh.ellipsoid(material, [-0.95 * s, 1.05 * s, 0.05 * s], [0.18 * s, 0.22 * s, 0.17 * s], [0.3, 1, 0], 0, 10);
+        mesh.withFrame(
+            { position: [0, 0], turns: 0, pose: { scale: s } },
+            () =>
+                mesh.sculpture(material, 'reclining', 0.05, () =>
+                    subtract(recliningSolid(), roundBox([0, -0.4, 0], [2, 0.5, 2])),
+                ),
+            0.05 * s,
+        );
         context.addBoxCollider({ x0: -1.3 * s, z0: -0.5 * s, x1: 1.3 * s, z1: 0.5 * s });
     });
 

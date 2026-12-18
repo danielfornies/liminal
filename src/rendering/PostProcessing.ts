@@ -1,4 +1,5 @@
 import {
+    DepthTexture,
     HalfFloatType,
     NoBlending,
     type PerspectiveCamera,
@@ -14,7 +15,6 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
@@ -38,17 +38,34 @@ class StatePass extends Pass {
 }
 
 /**
- * Renders the scene with multisampling into a target of its own, then copies the resolved image into the
- * composer's buffer. Only the scene has edges to smooth, so the full-screen passes after it work on plain
- * targets and skip a multisample resolve each.
+ * Whether every channel is a number, read from the bits so no compiler can assume it away. One NaN pixel
+ * left in the image would spread through the blur of bloom, and of ambient occlusion, into black blocks.
  */
-class MultisampleRenderPass extends Pass {
+const finiteGlsl = `
+bool isFinite(vec4 value) {
+    return all(notEqual(floatBitsToUint(value) & 0x7f800000u, uvec4(0x7f800000u)));
+}`;
+
+/**
+ * Renders the scene into a target of its own, multisampled as the quality asks, then copies it into the
+ * composer's buffer, blacking out any pixel that is not a number. Only the scene has edges to smooth, so
+ * the full-screen passes after it work on plain targets and skip a multisample resolve each. Its depth is
+ * kept, for ambient occlusion to follow the edges of what is in front.
+ */
+class ScenePass extends Pass {
     private readonly target: WebGLRenderTarget;
     private readonly copy = new FullScreenQuad(
         new ShaderMaterial({
             uniforms: UniformsUtils.clone(CopyShader.uniforms),
             vertexShader: CopyShader.vertexShader,
-            fragmentShader: CopyShader.fragmentShader,
+            fragmentShader: `
+uniform sampler2D tDiffuse;
+varying vec2 vUv;
+${finiteGlsl}
+void main() {
+    vec4 texel = texture2D(tDiffuse, vUv);
+    gl_FragColor = isFinite(texel) ? texel : vec4(0.0, 0.0, 0.0, 1.0);
+}`,
             blending: NoBlending,
             depthTest: false,
             depthWrite: false,
@@ -63,8 +80,17 @@ class MultisampleRenderPass extends Pass {
     ) {
         super();
         this.needsSwap = false;
-        this.target = new WebGLRenderTarget(size.x, size.y, { type: HalfFloatType, samples });
+        this.target = new WebGLRenderTarget(size.x, size.y, {
+            type: HalfFloatType,
+            samples,
+            depthTexture: new DepthTexture(size.x, size.y),
+        });
         (this.copy.material as ShaderMaterial).uniforms.tDiffuse.value = this.target.texture;
+    }
+
+    /** The scene's depth, at full resolution. */
+    get depth(): DepthTexture {
+        return this.target.depthTexture as DepthTexture;
     }
 
     override setSize(width: number, height: number): void {
@@ -80,18 +106,96 @@ class MultisampleRenderPass extends Pass {
     }
 }
 
+/** Ambient occlusion is worked out at half the screen's resolution and blended in at full. */
+const occlusionSize = (pixels: number) => Math.max(1, Math.ceil(pixels / 2));
+
 /**
- * Ground-truth ambient occlusion, darkening the image in place. three.js's pass copies the whole image to
- * the other buffer before darkening that copy; multiplying the occlusion straight into the image gives
- * the same picture without the copy.
+ * Brings half-resolution occlusion up to full resolution, following edges: each pixel blends the four
+ * nearest occlusion samples by how close they sit, as plain bilinear filtering would, but only as far as
+ * each was worked out at the pixel's own depth. Occlusion of a wall behind a column so never darkens the
+ * column's edge. Where no sample is at the pixel's depth, as along a thin rail, the nearest in depth
+ * stands in. Occlusion that is not a number leaves the pixel alone.
+ */
+const upsampleFragment = `
+#include <packing>
+uniform float intensity;
+uniform sampler2D tDiffuse;
+uniform sampler2D tDepth;
+uniform sampler2D tOcclusionDepth;
+uniform vec2 occlusionSize;
+uniform float cameraNear;
+uniform float cameraFar;
+varying vec2 vUv;
+${finiteGlsl}
+
+float viewDistance(float depth) {
+    return -perspectiveDepthToViewZ(depth, cameraNear, cameraFar);
+}
+
+void main() {
+    float here = viewDistance(texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r);
+    vec2 position = vUv * occlusionSize - 0.5;
+    vec2 base = floor(position);
+    vec2 fraction = position - base;
+    ivec2 last = ivec2(occlusionSize) - 1;
+    vec4 sum = vec4(0.0);
+    float total = 0.0;
+    vec4 nearest = vec4(1.0);
+    float nearestGap = 1e9;
+    for (int j = 0; j < 2; j++) {
+        for (int i = 0; i < 2; i++) {
+            ivec2 texel = clamp(ivec2(base) + ivec2(i, j), ivec2(0), last);
+            vec4 occlusion = texelFetch(tDiffuse, texel, 0);
+            // How far apart in depth, as a share of the distance: 2% already counts as another surface.
+            float gap = abs(viewDistance(texelFetch(tOcclusionDepth, texel, 0).r) - here) / max(here, 1e-3);
+            float bilinear = (i == 0 ? 1.0 - fraction.x : fraction.x) * (j == 0 ? 1.0 - fraction.y : fraction.y);
+            float weight = bilinear * exp(-gap * gap * 2500.0);
+            sum += occlusion * weight;
+            total += weight;
+            if (gap < nearestGap) {
+                nearestGap = gap;
+                nearest = occlusion;
+            }
+        }
+    }
+    vec4 texel = total > 1e-4 ? sum / total : nearest;
+    if (!isFinite(texel)) texel = vec4(1.0);
+    gl_FragColor = vec4(mix(vec3(1.0), texel.rgb, intensity), texel.a);
+}`;
+
+/**
+ * Ground-truth ambient occlusion at half resolution, darkening the image in place through an edge-aware
+ * upsample (see {@link upsampleFragment}). three.js's pass copies the whole image to the other buffer
+ * before darkening that copy; multiplying the occlusion straight into the image gives the same picture
+ * without the copy.
  */
 class AmbientOcclusionPass extends GTAOPass {
     private readonly blend = new FullScreenQuad(this.blendMaterial);
 
-    constructor(scene: Scene, camera: PerspectiveCamera, width: number, height: number) {
-        super(scene, camera, width, height);
+    /** @param sceneDepth The full-resolution depth of the image being darkened. */
+    constructor(
+        scene: Scene,
+        private readonly view: PerspectiveCamera,
+        width: number,
+        height: number,
+        sceneDepth: DepthTexture,
+    ) {
+        super(scene, view, occlusionSize(width), occlusionSize(height));
         this.output = GTAOPass.OUTPUT.Off;
         this.needsSwap = false;
+        Object.assign(this.blendMaterial.uniforms, {
+            tDepth: { value: sceneDepth },
+            tOcclusionDepth: { value: null },
+            occlusionSize: { value: new Vector2() },
+            cameraNear: { value: view.near },
+            cameraFar: { value: view.far },
+        });
+        this.blendMaterial.fragmentShader = upsampleFragment;
+        this.blendMaterial.needsUpdate = true;
+    }
+
+    override setSize(width: number, height: number): void {
+        super.setSize(occlusionSize(width), occlusionSize(height));
     }
 
     override render(
@@ -102,8 +206,13 @@ class AmbientOcclusionPass extends GTAOPass {
         maskActive: boolean,
     ): void {
         super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
-        this.blendMaterial.uniforms.intensity.value = this.blendIntensity;
-        this.blendMaterial.uniforms.tDiffuse.value = this.pdRenderTarget.texture;
+        const { uniforms } = this.blendMaterial;
+        uniforms.intensity.value = this.blendIntensity;
+        uniforms.tDiffuse.value = this.pdRenderTarget.texture;
+        uniforms.tOcclusionDepth.value = this.depthTexture;
+        uniforms.occlusionSize.value.set(this.pdRenderTarget.width, this.pdRenderTarget.height);
+        uniforms.cameraNear.value = this.view.near;
+        uniforms.cameraFar.value = this.view.far;
         const autoClear = renderer.autoClear;
         renderer.autoClear = false;
         renderer.setRenderTarget(readBuffer);
@@ -112,7 +221,19 @@ class AmbientOcclusionPass extends GTAOPass {
     }
 }
 
-/** HDR scene → ambient occlusion → bloom → tone mapping → film grade (aberration, vignette, grain). */
+/**
+ * The look laid over every frame: a soft lens, warm halation round bright things, a faded print with
+ * lifted blacks, coarse film grain, and colour posterised through an ordered dither, so the world reads
+ * as a half-remembered photograph rather than a clean render.
+ */
+const dream = {
+    u_softness: { value: 0.7 },
+    u_glow: { value: 0.32 },
+    u_fade: { value: 1 },
+    u_levels: { value: 40 },
+};
+
+/** HDR scene → ambient occlusion → bloom → tone mapping → film grade (soft focus, glow, fade, grain, dither). */
 export class PostProcessing {
     private readonly composer: EffectComposer;
     private readonly ambientOcclusion: AmbientOcclusionPass;
@@ -128,15 +249,12 @@ export class PostProcessing {
     ) {
         const size = renderer.getDrawingBufferSize(new Vector2());
         this.composer = new EffectComposer(renderer, new WebGLRenderTarget(size.x, size.y, { type: HalfFloatType }));
-        this.composer.addPass(
-            quality.msaaSamples > 0
-                ? new MultisampleRenderPass(scene, camera, size, quality.msaaSamples)
-                : new RenderPass(scene, camera),
-        );
+        const scenePass = new ScenePass(scene, camera, size, quality.msaaSamples);
+        this.composer.addPass(scenePass);
         // Every render call redraws the shadow maps; the scene above has drawn this frame's, so the
         // ambient occlusion pass, which renders the scene again, reuses them.
         this.composer.addPass(new StatePass(() => (renderer.shadowMap.autoUpdate = false)));
-        this.ambientOcclusion = new AmbientOcclusionPass(scene, camera, size.x, size.y);
+        this.ambientOcclusion = new AmbientOcclusionPass(scene, camera, size.x, size.y, scenePass.depth);
         this.ambientOcclusion.updateGtaoMaterial({
             radius: 0.7,
             distanceExponent: 1.6,
@@ -165,10 +283,11 @@ export class PostProcessing {
                 u_time: { value: 0 },
                 u_resolution: { value: new Vector2(size.x, size.y) },
                 u_tint: { value: new Vector3(1, 1, 1) },
-                u_grainIntensity: { value: 0.035 },
+                u_grainIntensity: { value: 0.05 },
                 u_vignetteIntensity: { value: 0.55 },
                 u_aberrationIntensity: { value: 0.012 },
                 u_underwaterIntensity: { value: 0 },
+                ...dream,
             },
             vertexShader: fullscreenVertex,
             fragmentShader: gradeFragment,

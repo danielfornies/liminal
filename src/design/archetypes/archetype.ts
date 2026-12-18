@@ -18,5 +18,7 @@ export type Archetype = {
      * Such a room must reach every raised opening on foot, whatever the layout hands it.
      */
     connector?: number;
+    /** Built the same in every world: its random stream leaves out the world's seed. */
+    sameInEveryWorld?: boolean;
     build: (context: ChunkContext) => void;
 };

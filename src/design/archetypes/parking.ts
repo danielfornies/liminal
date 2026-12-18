@@ -4,7 +4,8 @@ import { addEdgeGuard, addPathGuard, addShaft, addSlab, arcPath, polar } from '.
 import { addHelixRamp } from '../../construction/elements/ramps';
 import { circlePoints } from '../../construction/elements/rotunda';
 import { addColumn } from '../../construction/elements/structure';
-import { addBollard, addCar, carPaints } from '../../construction/props/cityProps';
+import { addParkedCar } from '../../construction/props/car';
+import { addBollard } from '../../construction/props/cityProps';
 import { buildInteriorWall } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround } from '../../shared/rect';
@@ -99,7 +100,7 @@ const bayRow = (context: ChunkContext, frame: AxisFrame, row: BayRow, start: num
         const footprint = frame.rect([center - 1, center + 1], [across - 2.35, across + 2.35]);
         const noseIn = random.chance(0.8) ? row.nose : row.nose === 1 ? -1 : 1;
         if (context.placement.claim(footprint, { borderMargin: 0.15, ignoreOpenEdges: true }))
-            addCar(context, { position, turns: frame.facingAcross(noseIn) }, random.pick(carPaints));
+            addParkedCar(context, { position, turns: frame.facingAcross(noseIn) }, random);
     }
     for (let index = 0; index <= 6; index++) {
         const along = start + index * bayWidth;
@@ -202,7 +203,7 @@ const liftLobby: Archetype = {
             const alongX = random.chance(0.5);
             const footprint = alongX ? rectAround(position, 2.3, 1.05) : rectAround(position, 1.05, 2.3);
             if (random.chance(0.5) && context.placement.claim(footprint))
-                addCar(context, { position, turns: alongX ? 1 : 0 }, random.pick(carPaints));
+                addParkedCar(context, { position, turns: alongX ? 1 : 0 }, random, 0.3);
         }
         ceilingLightGrid(context, {
             kind: 'tube',

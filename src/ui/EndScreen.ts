@@ -10,7 +10,7 @@ export const formatDuration = (seconds: number): string => {
     return hours ? `${hours}:${pad(minutes)}:${pad(rest)}` : `${minutes}:${pad(rest)}`;
 };
 
-/** The card shown on reaching the exit: how long it took, and what next. */
+/** The card shown on waking up for real, home through the exit: how long it took, and what next. */
 export class EndScreen {
     private readonly root: HTMLDivElement;
     private readonly summary = element('p', { className: 'status' });
@@ -22,8 +22,8 @@ export class EndScreen {
         wanderButton.addEventListener('click', actions.keepWandering);
         this.root = element('div', { className: 'title-screen end-screen hidden' }, [
             element('div', { className: 'card' }, [
-                element('h1', { text: 'EXIT' }),
-                element('p', { className: 'subtitle', text: 'You found the way out.' }),
+                element('h1', { text: 'AWAKE' }),
+                element('p', { className: 'subtitle', text: 'You found the way out, and woke up.' }),
                 this.summary,
                 element('div', { className: 'buttons' }, [newWorldButton, wanderButton]),
             ]),
@@ -33,7 +33,7 @@ export class EndScreen {
 
     show(stats: { seconds: number; places: number }): void {
         const places = `${stats.places} ${stats.places === 1 ? 'place' : 'places'}`;
-        this.summary.textContent = `${formatDuration(stats.seconds)} · ${places} walked through`;
+        this.summary.textContent = `${formatDuration(stats.seconds)} · ${places} dreamed through`;
         this.root.classList.remove('hidden');
     }
 
