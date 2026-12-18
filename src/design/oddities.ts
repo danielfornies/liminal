@@ -58,11 +58,11 @@ import { addBench, addLounger, addPlant } from '../construction/props/spaProps';
 import { lerp } from '../shared/math';
 import { typedKeys } from '../shared/objects';
 import { hash, SeededRandom } from '../shared/random';
-import { expandRect, rectAround, rectOf, rectsOverlap } from '../shared/rect';
+import { expandRect, rectArea, rectAround, rectOf, rectsOverlap } from '../shared/rect';
 import type { PropPlacement, PropPose, QuarterTurns, Rect, Vec2 } from '../types/geometry';
 import { type FloorRegion, type Side, sides, type ZoneId } from '../types/world';
 import { regionContains } from '../world/WorldPhysics';
-import { claimFreeSpot } from './archetypes/recipes';
+import { claimFreeSpot, randomTurns } from './archetypes/recipes';
 import {
     addArtwork,
     addTableau,
@@ -257,8 +257,6 @@ const ceilingClear = (context: ChunkContext, rect: Rect): boolean =>
     !context.ceilingHoles.some((hole) => rectsOverlap(hole, rect)) &&
     !context.raisedFloors.some((floor) => floor.height > 0.3 && rectsOverlap(floor, rect));
 
-const quarter = (random: SeededRandom): QuarterTurns => random.pick([0, 1, 2, 3] as const);
-
 /** The half-extents of a footprint `size` once turned, widened to cover any yaw when it is set askew. */
 const halfOf = ([width, depth]: Vec2, turns: QuarterTurns, askew: boolean): Vec2 => {
     if (askew) {
@@ -273,7 +271,7 @@ const halfOf = ([width, depth]: Vec2, turns: QuarterTurns, askew: boolean): Vec2
  * floor at a tilt, or hovering a little way above it.
  */
 const strangePose = (context: ChunkContext, random: SeededRandom, height: number): Omit<PropPlacement, 'position'> => {
-    const turns = quarter(random);
+    const turns = randomTurns(random);
     const yaw = random.range(-0.5, 0.5);
     const roll = random.next();
     if (roll < 0.45) return { turns, pose: { yaw } };
@@ -390,7 +388,7 @@ const invertedRoom = (context: ChunkContext, random: SeededRandom): boolean => {
     const set = random.pick(furnitureSets.filter((candidate) => candidate.height < context.ceilingHeight - 1.3));
     if (!set) return false;
 
-    const turns = quarter(random);
+    const turns = randomTurns(random);
     const half = halfOf(set.size, turns, false);
     const { size, ceilingHeight } = context;
     const bottom = ceilingHeight - set.height;
@@ -423,7 +421,7 @@ const doorFill = (random: SeededRandom): DoorwayFill => random.weighted({ light:
 
 /** The widest pool basin in the room, if any: the water floor with the most area. */
 const widestWater = (context: ChunkContext): FloorRegion | undefined =>
-    [...context.waterFloors].sort((a, b) => (b.x1 - b.x0) * (b.z1 - b.z0) - (a.x1 - a.x0) * (a.z1 - a.z0))[0];
+    [...context.waterFloors].sort((a, b) => rectArea(b) - rectArea(a))[0];
 
 /** A point inside the water floor `region` with `half` to spare all round, or none. */
 const pointInWater = (region: FloorRegion, random: SeededRandom, half: number): Vec2 | undefined => {
@@ -454,7 +452,7 @@ const doorToNowhere = (context: ChunkContext, random: SeededRandom): boolean => 
     if (water && random.chance(0.6)) {
         const position = pointInWater(water, random, 0.9);
         if (position) {
-            const turns = quarter(random);
+            const turns = randomTurns(random);
             addDoorToNowhere(
                 context,
                 { position, turns, elevation: water.height },
@@ -463,7 +461,7 @@ const doorToNowhere = (context: ChunkContext, random: SeededRandom): boolean => 
             return true;
         }
     }
-    const turns = quarter(random);
+    const turns = randomTurns(random);
     if (random.chance(0.25)) {
         const count = random.integer(3, 5);
         const length = (count - 1) * 1.7;
@@ -502,7 +500,7 @@ const stairToNowhere = (context: ChunkContext, random: SeededRandom): boolean =>
 
     const width = random.range(1.1, 1.8);
     const length = Math.ceil(rise / 0.18) * 0.3;
-    const turns = quarter(random);
+    const turns = randomTurns(random);
     const heading = (turns * Math.PI) / 2;
     const [dx, dz] = [Math.round(Math.cos(heading)), Math.round(Math.sin(heading))];
     const half: Vec2 = dx ? [length / 2 + 0.8, width / 2] : [width / 2, length / 2 + 0.8];
@@ -647,7 +645,7 @@ const tinyDoor = (context: ChunkContext, random: SeededRandom): boolean => {
  */
 const audience = (context: ChunkContext, random: SeededRandom): boolean => {
     const [columns, rows] = [random.integer(3, 5), random.integer(2, 3)];
-    const turns = quarter(random);
+    const turns = randomTurns(random);
     const [width, depth] = [columns * 0.75, rows * 0.95 + 2.6];
     const half = halfOf([width, depth], turns, false);
     const center = claimFreeSpot(context, random, half, { clearance: 0.7 });
@@ -723,7 +721,7 @@ const drift = (context: ChunkContext, random: SeededRandom): boolean => {
 
         stray.draw(context, {
             position,
-            turns: quarter(random),
+            turns: randomTurns(random),
             elevation: worldConfig.waterLevel - stray.height * random.range(0.2, 0.4),
             pose: { yaw: random.range(-1, 1), pitch: random.range(-0.18, 0.18), roll: random.range(-0.2, 0.2) },
         });
@@ -735,7 +733,7 @@ const drift = (context: ChunkContext, random: SeededRandom): boolean => {
 /** A swimming pool where there should be floor: in an office's carpet, a car park, the desert sand. */
 const misplacedPool = (context: ChunkContext, random: SeededRandom): boolean => {
     const [width, depth] = [random.range(2.6, 5), random.range(2, 3.4)];
-    const turns = quarter(random);
+    const turns = randomTurns(random);
     const half: Vec2 = turns % 2 ? [depth / 2, width / 2] : [width / 2, depth / 2];
     const center = claimFreeSpot(context, random, [half[0] + 0.4, half[1] + 0.4], { clearance: 0.9, margin: 1.4 });
     if (!center) return false;
@@ -769,7 +767,7 @@ const wrongScale = (context: ChunkContext, random: SeededRandom): boolean => {
         if (!position) return false;
 
         const set = random.pick(furnitureSets);
-        context.withFrame({ position, turns: quarter(random), pose: { scale, yaw: random.range(-0.4, 0.4) } }, () =>
+        context.withFrame({ position, turns: randomTurns(random), pose: { scale, yaw: random.range(-0.4, 0.4) } }, () =>
             set.draw(context),
         );
         return true;
@@ -777,7 +775,7 @@ const wrongScale = (context: ChunkContext, random: SeededRandom): boolean => {
     const scale = Math.min(random.range(2.4, 4.2), (headroom(context) - 0.3) / stray.height);
     if (scale < 2) return false;
 
-    const turns = quarter(random);
+    const turns = randomTurns(random);
     const position = claimFreeSpot(
         context,
         random,

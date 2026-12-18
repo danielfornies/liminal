@@ -4,6 +4,7 @@ import { worldConfig } from '../design/worldConfig';
 import { zones } from '../design/zones';
 import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates, Side } from '../types/world';
+import { chunkAt } from '../world/chunkKeys';
 import type { WorldLayout } from '../world/WorldLayout';
 import { element } from './dom';
 
@@ -46,7 +47,7 @@ export class Minimap {
 
         const { context } = this;
         const chunkSize = worldConfig.chunkSize;
-        const center = { x: Math.floor(view.position[0] / chunkSize), z: Math.floor(view.position[1] / chunkSize) };
+        const center = chunkAt(view.position[0], view.position[1], chunkSize);
         context.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
         context.clearRect(0, 0, this.canvas.width, this.canvas.height);
         const origin = (coordinates: ChunkCoordinates): Vec2 => [

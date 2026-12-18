@@ -37,8 +37,8 @@ import { buildInteriorWall, type WallOpening } from '../../construction/walls';
 import { paintingMaterials } from '../../materials/catalog/artMaterials';
 import { paintingAspect } from '../../materials/textures/paintingTexture';
 import type { SeededRandom } from '../../shared/random';
-import { expandRect, rectAround, rectCenter, rectsOverlap } from '../../shared/rect';
-import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
+import { expandRect, rectAround, rectCenter, rectsOverlap, unionRect } from '../../shared/rect';
+import type { PropPlacement, Vec2 } from '../../types/geometry';
 import { oppositeSide } from '../../types/world';
 import { addArtwork, paintingSubjects } from '../artworks';
 import { furnishAgainstWall } from '../furnishings';
@@ -481,12 +481,7 @@ const shelveRoom = (context: ChunkContext, room: PlanRoom): void => {
 
 /** The archive below: its plan, lit by flickering tubes, pipes along the passages, shelving in the rooms. */
 const fillArchive = (context: ChunkContext, basement: Basement): void => {
-    const anchor: Rect = {
-        x0: Math.min(basement.well.x0, basement.foot.x0),
-        z0: Math.min(basement.well.z0, basement.foot.z0),
-        x1: Math.max(basement.well.x1, basement.foot.x1),
-        z1: Math.max(basement.well.z1, basement.foot.z1),
-    };
+    const anchor = unionRect(basement.well, basement.foot);
     const plan = layFloorPlan(context, archivePlan, { entrances: false, anchors: [anchor] });
     buildFloorPlan(context, plan, {
         finish: { lower: 'concrete', upper: 'plaster', wainscotHeight: 1.1 },

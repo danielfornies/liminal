@@ -3,12 +3,13 @@ import { worldConfig } from '../../design/worldConfig';
 import { zones } from '../../design/zones';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { leafPose, leafSegment, swingToward } from '../../shared/doorMath';
+import { distanceToSegment } from '../../shared/geometry';
 import { rectContains } from '../../shared/rect';
 import type { Door, DoorLeaf, DoorMotion, DoorStyle } from '../../types/doors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { chunksOfEdge } from '../../world/chunkKeys';
-import { closestOnSegment, regionContains, regionHeight } from '../../world/WorldPhysics';
+import { regionContains, regionHeight } from '../../world/WorldPhysics';
 import type { ChunkContext } from '../ChunkContext';
 import { edgeAxis, openSpanOf, wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import type { MeshBatcher } from '../MeshBatcher';
@@ -76,11 +77,6 @@ const isFirstOf = (context: ChunkContext, edgeKey: string): boolean => {
     const [first] = chunksOfEdge(edgeKey);
     const { x, z } = context.info.coordinates;
     return first.x === x && first.z === z;
-};
-
-const distanceToSegment = (point: Vec2, from: Vec2, to: Vec2): number => {
-    const [x, z] = closestOnSegment(point, from, to);
-    return Math.hypot(point[0] - x, point[1] - z);
 };
 
 const along2 = (side: Side): Vec2 => (edgeAxis(side) === 'x' ? [1, 0] : [0, 1]);

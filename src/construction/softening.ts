@@ -1,5 +1,6 @@
 import { worldConfig } from '../design/worldConfig';
 import { type MaterialKey, repeatMetersOf } from '../materials/materialCatalog';
+import { rectOf } from '../shared/rect';
 import type { ChunkInfo } from '../types/chunk';
 import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import type { Side } from '../types/world';
@@ -65,12 +66,7 @@ const cornerSquare = (corner: Corner, radius: number): Rect => {
     const { point, diagonal } = cornerLayout[corner];
     const reach = radius + 0.15;
     const far: Vec2 = [point[0] + diagonal[0] * reach, point[1] + diagonal[1] * reach];
-    return {
-        x0: Math.min(point[0], far[0]),
-        z0: Math.min(point[1], far[1]),
-        x1: Math.max(point[0], far[0]),
-        z1: Math.max(point[1], far[1]),
-    };
+    return rectOf(point[0], point[1], far[0], far[1]);
 };
 
 /** Whether a rounded corner of `radius` keeps clear of the openings along both its walls. */

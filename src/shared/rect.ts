@@ -34,6 +34,16 @@ export const rectCenter = (rect: Rect): Vec2 => [(rect.x0 + rect.x1) / 2, (rect.
 
 export const rectSize = (rect: Rect): Vec2 => [rect.x1 - rect.x0, rect.z1 - rect.z0];
 
+export const rectArea = (rect: Rect): number => (rect.x1 - rect.x0) * (rect.z1 - rect.z0);
+
+/** The smallest rect holding both. */
+export const unionRect = (a: Rect, b: Rect): Rect => ({
+    x0: Math.min(a.x0, b.x0),
+    z0: Math.min(a.z0, b.z0),
+    x1: Math.max(a.x1, b.x1),
+    z1: Math.max(a.z1, b.z1),
+});
+
 const sortedCuts = (low: number, high: number, cuts: number[]) =>
     [...new Set([low, high, ...cuts.filter((cut) => cut > low && cut < high)])].sort((a, b) => a - b);
 

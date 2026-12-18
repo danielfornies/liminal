@@ -1,11 +1,18 @@
 import { worldConfig } from '../design/worldConfig';
-import type { Axis, Vec2, Vec3 } from '../types/geometry';
+import type { Axis, Rect, Vec2, Vec3 } from '../types/geometry';
 import type { EdgeShape, Side } from '../types/world';
 
 const { chunkSize, wallHalfThickness } = worldConfig;
 
 /** The axis an edge wall runs along. */
 export const edgeAxis = (side: Side): Axis => (side === 'n' || side === 's' ? 'x' : 'z');
+
+/** The axis across `axis` on the floor plane. */
+export const otherAxis = (axis: Axis): Axis => (axis === 'x' ? 'z' : 'x');
+
+/** The span of `rect` along its `side`: its x extent on the north and south sides, its z extent on the others. */
+export const edgeSpan = (rect: Rect, side: Side): Vec2 =>
+    edgeAxis(side) === 'x' ? [rect.x0, rect.x1] : [rect.z0, rect.z1];
 
 /**
  * A chunk point relative to the inner face of the wall at `side`.

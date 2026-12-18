@@ -1,3 +1,4 @@
+import { colliderBounds, pointInPolygon } from '../../shared/geometry';
 import type { Vec2 } from '../../types/geometry';
 import type { Collider } from '../../types/world';
 
@@ -21,16 +22,6 @@ const segmentDistance = ([px, pz]: Vec2, [ax, az]: Vec2, [bx, bz]: Vec2): number
     return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
 };
 
-const insidePolygon = ([px, pz]: Vec2, points: Vec2[]): boolean => {
-    let inside = false;
-    for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-        const [xi, zi] = points[i];
-        const [xj, zj] = points[j];
-        if (zi > pz !== zj > pz && px < ((xj - xi) * (pz - zi)) / (zj - zi) + xi) inside = !inside;
-    }
-    return inside;
-};
-
 /** Distance from a point to a collider's outline, 0 inside it. */
 export const colliderDistance = (collider: Collider, point: Vec2): number => {
     const [px, pz] = point;
@@ -45,38 +36,13 @@ export const colliderDistance = (collider: Collider, point: Vec2): number => {
         case 'segment':
             return Math.max(0, segmentDistance(point, collider.from, collider.to) - collider.radius);
         case 'polygon': {
-            if (insidePolygon(point, collider.points)) return 0;
+            if (pointInPolygon(point, collider.points)) return 0;
             let nearest = Number.POSITIVE_INFINITY;
             collider.points.forEach((from, index) => {
                 const to = collider.points[(index + 1) % collider.points.length];
                 nearest = Math.min(nearest, segmentDistance(point, from, to));
             });
             return nearest;
-        }
-    }
-};
-
-const boundsOf = (collider: Collider): [number, number, number, number] => {
-    switch (collider.shape) {
-        case 'box':
-            return [collider.x0, collider.z0, collider.x1, collider.z1];
-        case 'circle': {
-            const [x, z] = collider.center;
-            return [x - collider.radius, z - collider.radius, x + collider.radius, z + collider.radius];
-        }
-        case 'segment': {
-            const { from, to, radius } = collider;
-            return [
-                Math.min(from[0], to[0]) - radius,
-                Math.min(from[1], to[1]) - radius,
-                Math.max(from[0], to[0]) + radius,
-                Math.max(from[1], to[1]) + radius,
-            ];
-        }
-        case 'polygon': {
-            const xs = collider.points.map(([x]) => x);
-            const zs = collider.points.map(([, z]) => z);
-            return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
         }
     }
 };
@@ -89,7 +55,7 @@ export const buildOccupancy = (colliders: Iterable<Collider>, origin: Vec2, size
     for (const collider of colliders) {
         if (!castsLightShadow(collider)) continue;
 
-        const [x0, z0, x1, z1] = boundsOf(collider);
+        const { x0, z0, x1, z1 } = colliderBounds(collider);
         const first = (value: number, start: number) => Math.max(0, Math.floor((value - blockRadius - start) / cell));
         const last = (value: number, start: number, count: number) =>
             Math.min(count - 1, Math.floor((value + blockRadius - start) / cell));

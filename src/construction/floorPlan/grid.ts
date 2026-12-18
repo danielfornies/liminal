@@ -1,6 +1,7 @@
 import { worldConfig } from '../../design/worldConfig';
-import type { Axis, Rect, Vec2 } from '../../types/geometry';
+import type { Rect, Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
+import { edgeAxis } from '../edgeFrame';
 
 /** The plan grid's cell, in metres. Every wall of a plan stands on a line between cells. */
 export const planCell = 0.5;
@@ -32,12 +33,9 @@ export const cellsToRect = ({ i0, j0, i1, j1 }: CellRect): Rect => ({
 /** Width (along x) and depth (along z), in cells. */
 export const cellSize = ({ i0, j0, i1, j1 }: CellRect): Vec2 => [i1 - i0, j1 - j0];
 
-/** Cells running along `side` count along x on the north and south sides, along z on the others. */
-export const sideAxis = (side: Side): Axis => (side === 'n' || side === 's' ? 'x' : 'z');
-
 /** The span of `rect` along `side`, in cells. */
 export const sideSpan = (rect: CellRect, side: Side): Vec2 =>
-    sideAxis(side) === 'x' ? [rect.i0, rect.i1] : [rect.j0, rect.j1];
+    edgeAxis(side) === 'x' ? [rect.i0, rect.i1] : [rect.j0, rect.j1];
 
 /** The space of the cell just across `side` of `rect`, at `along` cells along that side. */
 export const cellBeyond = (grid: PlanGrid, rect: CellRect, side: Side, along: number): number => {

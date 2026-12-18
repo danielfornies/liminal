@@ -38,7 +38,7 @@ import { Prompt } from './ui/Prompt';
 import { TitleScreen } from './ui/TitleScreen';
 import { Toast } from './ui/Toast';
 import { ChunkStreamer } from './world/ChunkStreamer';
-import { edgeKey } from './world/chunkKeys';
+import { chunkAt, edgeKey } from './world/chunkKeys';
 import { type DoorEvent, DoorSystem, doorSeconds } from './world/DoorSystem';
 import { type LayoutOverrides, WorldLayout } from './world/WorldLayout';
 import { WorldPhysics } from './world/WorldPhysics';
@@ -236,11 +236,8 @@ export class App {
         const { debugView } = this.options;
         const saved = this.layout.save.player;
         if (debugView) {
-            this.streamer.ensure({
-                x: Math.floor(debugView.position[0] / worldConfig.chunkSize),
-                z: Math.floor(debugView.position[1] / worldConfig.chunkSize),
-            });
             const [x, z] = debugView.position;
+            this.streamer.ensure(chunkAt(x, z, worldConfig.chunkSize));
             this.player.teleport([x, debugView.height, z], debugView.yaw, debugView.pitch);
             return false;
         }
@@ -359,10 +356,7 @@ export class App {
 
         this.lastOverlaySeconds = this.seconds;
         const position: Vec2 = [this.player.position.x, this.player.position.z];
-        const coordinates = {
-            x: Math.floor(position[0] / worldConfig.chunkSize),
-            z: Math.floor(position[1] / worldConfig.chunkSize),
-        };
+        const coordinates = chunkAt(position[0], position[1], worldConfig.chunkSize);
         const record = this.layout.chunk(coordinates);
         this.hud.update({
             zone: zones[record.zone],

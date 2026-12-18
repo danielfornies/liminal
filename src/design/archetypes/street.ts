@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { edgeAxis } from '../../construction/edgeFrame';
 import { addDeckBlock, deckBlockPassage, deckBlockSides } from '../../construction/elements/decks';
 import type { FixtureState } from '../../construction/elements/lighting';
 import { addBareBulb, addGlow } from '../../construction/elements/lighting';
@@ -312,7 +313,7 @@ const deckAccess: Archetype = {
                 frame: 'concrete',
             },
         });
-        const frame = axisFrame(side === 'n' || side === 's' ? 'x' : 'z');
+        const frame = axisFrame(edgeAxis(side));
         const far = (offset: number) => (side === 'n' || side === 'w' ? size - offset : offset);
         for (const along of [3.5, 12.5]) {
             const position = frame.point(along, far(1.2));

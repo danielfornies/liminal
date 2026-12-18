@@ -1,12 +1,12 @@
 import type { LightBehavior } from '../types/lights';
-import { smoothstep } from './math';
+import { smoothFraction, smoothstep } from './math';
 import { hashUnit } from './random';
 
 /** Smooth noise over time in `[0, 1]`, one random value per second blended with its neighbours. */
 const wander = (seconds: number, seed: number): number => {
     const whole = Math.floor(seconds);
     const t = seconds - whole;
-    const eased = t * t * (3 - 2 * t);
+    const eased = smoothFraction(t);
     return hashUnit(seed, whole) * (1 - eased) + hashUnit(seed, whole + 1) * eased;
 };
 

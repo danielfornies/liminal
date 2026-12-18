@@ -1,10 +1,10 @@
 import type { Object3D } from 'three';
 import { worldConfig } from '../design/worldConfig';
 import { leafPose, leafYaw } from '../shared/doorMath';
+import { distanceToSegment } from '../shared/geometry';
 import type { Door, DoorLeaf, DoorMotion, DoorStyle } from '../types/doors';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { Collider } from '../types/world';
-import { closestOnSegment } from './WorldPhysics';
 
 export const doorMotion = {
     /** Seconds a leaf takes to swing from shut to fully open: a heavy fire door slower than a glass one. */
@@ -99,8 +99,7 @@ const blocks = (door: Door, openness: number, body: DoorBody): boolean => {
             return false;
 
         const [from, to] = segment;
-        const [x, z] = closestOnSegment(body.position, from, to);
-        return Math.hypot(body.position[0] - x, body.position[1] - z) < body.radius + door.thickness / 2;
+        return distanceToSegment(body.position, from, to) < body.radius + door.thickness / 2;
     });
 };
 

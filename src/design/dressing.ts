@@ -3,6 +3,7 @@ import { hash, SeededRandom } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import type { FloorRegion, ZoneId } from '../types/world';
 import { regionContains } from '../world/WorldPhysics';
+import { randomTurns } from './archetypes/recipes';
 import { type ArtScale, addArtwork, addTableau, type PieceKind, pieceOf } from './artworks';
 import { type FurnishingPool, furnishFreely } from './furnishings';
 
@@ -100,7 +101,7 @@ const placeInWater = (
     const position = pointInWater(water, random, Math.max(...piece.half) + 0.2);
     if (!position) return false;
 
-    piece.draw({ position, turns: random.pick([0, 1, 2, 3] as const), elevation: water.height });
+    piece.draw({ position, turns: randomTurns(random), elevation: water.height });
     return true;
 };
 

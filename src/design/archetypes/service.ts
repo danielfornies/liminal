@@ -14,7 +14,7 @@ import { addCeilingPipe, addTank } from '../../construction/props/basementProps'
 import { addBoxStack } from '../../construction/props/officeProps';
 import { addLockerBank, addShowerStall } from '../../construction/props/serviceProps';
 import { addBench } from '../../construction/props/spaProps';
-import { expandRect, rectAround, rectsOverlap } from '../../shared/rect';
+import { expandRect, rectAround, rectsOverlap, unionRect } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide } from '../../types/world';
 import type { Archetype } from './archetype';
@@ -255,12 +255,7 @@ const fillPlantRoom = (context: ChunkContext, room: PlanRoom): void => {
 };
 
 const fillPlantFloor = (context: ChunkContext, basement: Basement): void => {
-    const anchor: Rect = {
-        x0: Math.min(basement.well.x0, basement.foot.x0),
-        z0: Math.min(basement.well.z0, basement.foot.z0),
-        x1: Math.max(basement.well.x1, basement.foot.x1),
-        z1: Math.max(basement.well.z1, basement.foot.z1),
-    };
+    const anchor = unionRect(basement.well, basement.foot);
     const plan = layFloorPlan(context, plantPlan, { entrances: false, anchors: [anchor] });
     buildFloorPlan(context, plan, {
         finish: { lower: 'serviceWall', upper: 'concrete', wainscotHeight: 1.6 },

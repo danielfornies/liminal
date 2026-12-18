@@ -1,0 +1,56 @@
+import type { Rect, Vec2 } from '../types/geometry';
+import type { Collider } from '../types/world';
+import { clamp } from './math';
+import { expandRect, rectOf } from './rect';
+
+/** Straight-line distance between two points on the floor plane. */
+export const distanceBetween = (a: Vec2, b: Vec2): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/** The point of segment `a`–`b` nearest to `p`. */
+export const closestOnSegment = ([x, z]: Vec2, a: Vec2, b: Vec2): Vec2 => {
+    const dx = b[0] - a[0];
+    const dz = b[1] - a[1];
+    const lengthSq = dx * dx + dz * dz;
+    const t = lengthSq > 1e-12 ? clamp(((x - a[0]) * dx + (z - a[1]) * dz) / lengthSq, 0, 1) : 0;
+    return [a[0] + dx * t, a[1] + dz * t];
+};
+
+/** Distance from `point` to the segment `from`–`to`. */
+export const distanceToSegment = (point: Vec2, from: Vec2, to: Vec2): number =>
+    distanceBetween(point, closestOnSegment(point, from, to));
+
+/** Even-odd test: whether `p` lies inside the outline. */
+export const pointInPolygon = ([x, z]: Vec2, points: readonly Vec2[]): boolean => {
+    let inside = false;
+    for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+        const [xi, zi] = points[i];
+        const [xj, zj] = points[j];
+        if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+    }
+    return inside;
+};
+
+/** The smallest rect around some points. */
+export const boundsOf = (points: readonly Vec2[]): Rect => {
+    const xs = points.map(([x]) => x);
+    const zs = points.map(([, z]) => z);
+    return { x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs) };
+};
+
+/** The floor a collider covers, as a rect. A box is its own rect. */
+export const colliderBounds = (collider: Collider): Rect => {
+    switch (collider.shape) {
+        case 'box':
+            return collider;
+        case 'circle': {
+            const [x, z] = collider.center;
+            return expandRect(rectOf(x, z, x, z), collider.radius);
+        }
+        case 'segment': {
+            const [[ax, az], [bx, bz]] = [collider.from, collider.to];
+            return expandRect(rectOf(ax, az, bx, bz), collider.radius);
+        }
+        case 'polygon':
+            return boundsOf(collider.points);
+    }
+};

@@ -4,6 +4,7 @@ import { expandRect, rectOf, subtractRects } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
+import { edgeSpan } from '../edgeFrame';
 
 export type PoolOptions = {
     depth: number;
@@ -57,9 +58,6 @@ const bandOffWall = (rect: Rect, side: Side, inward: Vec2, span: Vec2): Rect => 
     return rectOf(ax, az, bx, bz);
 };
 
-const wallSpan = (rect: Rect, side: Side): Vec2 =>
-    side === 'n' || side === 's' ? [rect.x0, rect.x1] : [rect.z0, rect.z1];
-
 const intoPool: Record<Side, Vec3> = { n: [0, 0, 1], s: [0, 0, -1], w: [1, 0, 0], e: [-1, 0, 0] };
 
 const addCoping = (context: ChunkContext, rect: Rect, width: number, finish: PoolFinish) => {
@@ -70,7 +68,7 @@ const addCoping = (context: ChunkContext, rect: Rect, width: number, finish: Poo
 
 const addBasin = (context: ChunkContext, rect: Rect, depth: number, finish: PoolFinish) => {
     for (const side of sides) {
-        const [start, end] = wallSpan(rect, side);
+        const [start, end] = edgeSpan(rect, side);
         const [ax, az] = poolPoint(rect, side, start, 0);
         const [bx, bz] = poolPoint(rect, side, end, 0);
         const corners: [Vec3, Vec3, Vec3, Vec3] = [
@@ -90,7 +88,7 @@ const addSteps = (context: ChunkContext, rect: Rect, depth: number, side: Side, 
     const count = Math.max(2, Math.round(depth / 0.3));
     const rise = depth / (count + 1);
     const tread = 0.36;
-    const [start, end] = wallSpan(rect, side);
+    const [start, end] = edgeSpan(rect, side);
     const middle = (start + end) / 2;
     const half = Math.min(1.3, (end - start) / 2 - 0.3);
     for (let step = 0; step < count; step++) {
@@ -149,7 +147,7 @@ const addLadder = (context: ChunkContext, rect: Rect, side: Side, along: number)
 const addUnderwaterLights = (context: ChunkContext, rect: Rect, depth: number, finish: PoolFinish) => {
     const height = -Math.min(0.6, depth * 0.45);
     for (const side of sides) {
-        const [start, end] = wallSpan(rect, side);
+        const [start, end] = edgeSpan(rect, side);
         const count = Math.floor((end - start) / 3);
         for (let light = 1; light <= count; light++) {
             const along = start + ((end - start) * light) / (count + 1);

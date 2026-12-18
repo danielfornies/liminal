@@ -1,4 +1,5 @@
 import type { DoorMotion, DoorStyle } from '../types/doors';
+import { within } from './musicChoice';
 import type { NoiseBank } from './soundBeds';
 import { noiseBurst, type Output } from './soundEvents';
 
@@ -72,8 +73,6 @@ const voices: Record<DoorStyle, DoorVoice> = {
     },
 };
 
-const between = ([low, high]: [number, number]) => low + Math.random() * (high - low);
-
 /** The latch giving, or catching: two clicks close together. */
 const latch = (context: AudioContext, output: Output, noise: NoiseBank, voice: DoorVoice, at: DoorPlacement) => {
     for (const [delay, scale] of [
@@ -98,7 +97,7 @@ const creak = (context: AudioContext, output: Output, voice: DoorVoice, at: Door
     if (hinge.odds === 0 || Math.random() > hinge.odds) return;
 
     const now = context.currentTime + 0.08;
-    const pitch = between(hinge.pitch);
+    const pitch = within(hinge.pitch, Math.random);
     const oscillator = context.createOscillator();
     oscillator.type = 'sawtooth';
     oscillator.frequency.setValueAtTime(pitch, now);

@@ -1,6 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { addDeckBlock, deckBlockPassage, deckBlockSides } from '../../construction/elements/decks';
 import { wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
+import { addDeckBlock, deckBlockPassage, deckBlockSides } from '../../construction/elements/decks';
 import { addNeonTube, addRailing } from '../../construction/elements/fittings';
 import { addBareBulb, addGlow } from '../../construction/elements/lighting';
 import { addLightCone } from '../../construction/elements/lightVolumes';
@@ -13,7 +13,16 @@ import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { Archetype } from './archetype';
-import { type AxisFrame, alongWall, axisFrame, facadeWindows, isSolidAt, preferredAxis, turnsToward } from './recipes';
+import {
+    type AxisFrame,
+    alongWall,
+    axisFrame,
+    facadeWindows,
+    isSolidAt,
+    preferredAxis,
+    randomTurns,
+    turnsToward,
+} from './recipes';
 
 /** A point `depth` metres off the façade at `side`, `along` it, `height` up, in chunk space. */
 const offWall = (side: Side, along: number, height: number, depth: number): Vec3 =>
@@ -424,7 +433,7 @@ const tenementDecks: Archetype = {
         for (let attempt = 0; attempt < 6; attempt++) {
             const position: Vec2 = [random.range(1.5, context.size - 1.5), random.range(1.5, context.size - 1.5)];
             if (!context.placement.claim(rectAround(position, 1.1))) continue;
-            if (random.chance(0.5)) addDumpster(context, { position, turns: random.pick([0, 1, 2, 3] as const) });
+            if (random.chance(0.5)) addDumpster(context, { position, turns: randomTurns(random) });
             else addTrashBags(context, { position, turns: 0 });
         }
     },

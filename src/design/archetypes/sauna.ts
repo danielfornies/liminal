@@ -13,6 +13,7 @@ import {
     footprintOf,
     gridCenters,
     isSolidAt,
+    randomTurns,
     turnsToward,
 } from './recipes';
 
@@ -65,7 +66,7 @@ const steamHall: Archetype = {
               ];
         for (const position of stoves) {
             context.placement.reserve(rectAround(position, 0.9));
-            addSaunaStove(context, { position, turns: random.pick([0, 1, 2, 3] as const) });
+            addSaunaStove(context, { position, turns: randomTurns(random) });
             const bucket: Vec2 = [position[0] + 1.1, position[1] + 0.3];
             if (context.placement.claim(rectAround(bucket, 0.25))) addBucket(context, { position: bucket, turns: 0 });
         }

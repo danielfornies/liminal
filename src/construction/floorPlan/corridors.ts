@@ -3,7 +3,8 @@ import type { SeededRandom } from '../../shared/random';
 import type { Axis, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
-import { type CellRect, cellSize, type PlanGrid, planCell, planCells, sideAxis, spaces } from './grid';
+import { edgeAxis, otherAxis } from '../edgeFrame';
+import { type CellRect, cellSize, type PlanGrid, planCell, planCells, spaces } from './grid';
 
 /**
  * Corridor networks on the plan grid. Every network is one connected piece, and reaches every opening of
@@ -22,8 +23,6 @@ export type CoreKind = 'rooms' | 'sealed' | 'lightwell';
 export type PlanLayout = 'spine' | 'ring' | 'warren';
 
 export type Carver = { grid: PlanGrid; pieces: CorridorPiece[]; width: number; random: SeededRandom };
-
-const otherAxis = (axis: Axis): Axis => (axis === 'x' ? 'z' : 'x');
 
 const middle = ([a, b]: Vec2) => (a + b) / 2;
 
@@ -109,7 +108,7 @@ const vestibuleOf = ({ side, mouth, depth }: PlanEntrance): { cells: CellRect; i
 export const connectEntrance = (carver: Carver, entrance: PlanEntrance): void => {
     const { cells, inner } = vestibuleOf(entrance);
     const target = nearestCorridor(carver.grid, inner);
-    const inward = otherAxis(sideAxis(entrance.side));
+    const inward = otherAxis(edgeAxis(entrance.side));
     carver.grid.fill(cells, spaces.corridor);
     carver.pieces.push({ cells, axis: inward });
     if (target) carveElbow(carver, inner, target, inward);
@@ -148,7 +147,7 @@ export const joinCorridors = (carver: Carver): void => {
  */
 export const carveSpine = (carver: Carver, entrances: readonly PlanEntrance[]): void => {
     const { random, width } = carver;
-    const endsOf = (axis: Axis) => entrances.filter((entrance) => sideAxis(entrance.side) !== axis);
+    const endsOf = (axis: Axis) => entrances.filter((entrance) => edgeAxis(entrance.side) !== axis);
     const [alongX, alongZ] = [endsOf('x').length, endsOf('z').length];
     const axis: Axis = alongX === alongZ ? random.pick(['x', 'z'] as const) : alongX > alongZ ? 'x' : 'z';
     const ends = endsOf(axis);

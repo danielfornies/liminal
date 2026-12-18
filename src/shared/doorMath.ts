@@ -1,5 +1,6 @@
 import type { Door, DoorLeaf } from '../types/doors';
 import type { Vec2, Vec3 } from '../types/geometry';
+import { smoothFraction } from './math';
 
 /**
  * The way a leaf runs from its hinge when turned `angle` radians open. It turns as three.js turns an
@@ -31,7 +32,7 @@ export const leafSegment = (leaf: DoorLeaf, thickness: number, angle: number): [
 };
 
 /** A smooth start and stop: how far through its swing a leaf is, `openness` of the way from shut to open. */
-export const easeSwing = (openness: number): number => openness * openness * (3 - 2 * openness);
+export const easeSwing = (openness: number): number => smoothFraction(openness);
 
 /**
  * Where a leaf of `door` stands `openness` of the way open. `angle` is its turn about the hinge,

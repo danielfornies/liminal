@@ -1,5 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SeededRandom } from '../../shared/random';
+import { rectCenter } from '../../shared/rect';
 import type { Axis, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -359,7 +360,4 @@ export const corridorLightPoints = (plan: FloorPlan, spacing: number): { point: 
 export const openRooms = (plan: FloorPlan) => plan.rooms.filter((room) => !room.locked);
 
 /** The middle of a room's floor. */
-export const roomCentre = (room: { interior: Rect }): Vec2 => [
-    (room.interior.x0 + room.interior.x1) / 2,
-    (room.interior.z0 + room.interior.z1) / 2,
-];
+export const roomCentre = (room: { interior: Rect }): Vec2 => rectCenter(room.interior);

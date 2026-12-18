@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { boundsOf } from '../../shared/geometry';
 import { expandRect } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
@@ -44,13 +45,6 @@ export const offsetPath = (path: readonly Vec2[], distance: number, closed = fal
         const stretch = distance / Math.max(0.35, mitre[0] * reference[0] + mitre[1] * reference[1]);
         return [point[0] + mitre[0] * stretch, point[1] + mitre[1] * stretch];
     });
-
-/** The smallest rect around some points. */
-export const boundsOf = (points: readonly Vec2[]): Rect => {
-    const xs = points.map(([x]) => x);
-    const zs = points.map(([, z]) => z);
-    return { x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs) };
-};
 
 /** A rectangle `length` long and `width` wide, running from `start` in direction `angle`, as an outline. */
 export const orientedRect = (start: Vec2, angle: number, length: number, width: number): Vec2[] => {

@@ -1,4 +1,5 @@
 import { worldConfig } from '../design/worldConfig';
+import { closestOnSegment, distanceBetween, pointInPolygon } from '../shared/geometry';
 import { clamp } from '../shared/math';
 import { rectContains } from '../shared/rect';
 import type { ChunkContents } from '../types/chunk';
@@ -14,26 +15,6 @@ export type ChunkSource = {
 };
 
 export type FloorSample = { height: number; water: boolean };
-
-/** The point of segment `a`–`b` nearest to `p`. */
-export const closestOnSegment = ([x, z]: Vec2, a: Vec2, b: Vec2): Vec2 => {
-    const dx = b[0] - a[0];
-    const dz = b[1] - a[1];
-    const lengthSq = dx * dx + dz * dz;
-    const t = lengthSq > 1e-12 ? clamp(((x - a[0]) * dx + (z - a[1]) * dz) / lengthSq, 0, 1) : 0;
-    return [a[0] + dx * t, a[1] + dz * t];
-};
-
-/** Even-odd test: whether `p` lies inside the outline. */
-export const pointInPolygon = ([x, z]: Vec2, points: readonly Vec2[]): boolean => {
-    let inside = false;
-    for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-        const [xi, zi] = points[i];
-        const [xj, zj] = points[j];
-        if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
-    }
-    return inside;
-};
 
 const awayFrom = ([x, z]: Vec2, [cx, cz]: Vec2, overlap: number): Vec2 | null => {
     if (overlap <= 0) return null;
@@ -65,7 +46,7 @@ const pushOutOfPolygon = (point: Vec2, radius: number, points: readonly Vec2[]):
     let nearestDistance = Number.POSITIVE_INFINITY;
     for (let i = 0; i < points.length; i++) {
         const candidate = closestOnSegment(point, points[i], points[(i + 1) % points.length]);
-        const distance = Math.hypot(point[0] - candidate[0], point[1] - candidate[1]);
+        const distance = distanceBetween(point, candidate);
         if (distance < nearestDistance) {
             nearest = candidate;
             nearestDistance = distance;
@@ -82,12 +63,12 @@ const pushOutOfPolygon = (point: Vec2, radius: number, points: readonly Vec2[]):
 export const pushOut = (point: Vec2, radius: number, collider: Collider): Vec2 | null => {
     switch (collider.shape) {
         case 'circle': {
-            const distance = Math.hypot(point[0] - collider.center[0], point[1] - collider.center[1]);
+            const distance = distanceBetween(point, collider.center);
             return awayFrom(point, collider.center, radius + collider.radius - distance);
         }
         case 'segment': {
             const nearest = closestOnSegment(point, collider.from, collider.to);
-            const distance = Math.hypot(point[0] - nearest[0], point[1] - nearest[1]);
+            const distance = distanceBetween(point, nearest);
             return awayFrom(point, nearest, radius + collider.radius - distance);
         }
         case 'polygon':

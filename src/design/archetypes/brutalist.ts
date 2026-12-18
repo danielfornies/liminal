@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { otherAxis } from '../../construction/edgeFrame';
 import { addGallery, gallerySides } from '../../construction/elements/galleries';
 import { addBareBulb } from '../../construction/elements/lighting';
 import {
@@ -20,9 +21,7 @@ import { rectAround, rectCenter } from '../../shared/rect';
 import type { Axis, Rect, Vec2 } from '../../types/geometry';
 import { addArtwork, pickPiece } from '../artworks';
 import type { Archetype } from './archetype';
-import { axisFrame, gridCenters, preferredAxis, quarterTurns, solidSides } from './recipes';
-
-const otherAxis = (axis: Axis): Axis => (axis === 'x' ? 'z' : 'x');
+import { axisFrame, gridCenters, preferredAxis, quarterTurns, randomTurns, solidSides } from './recipes';
 
 /** Deep beams across the room with a strip of sky between each pair, light raking down between them. */
 const beamsAndSlots = (context: ChunkContext, beamAxis: Axis, spacing = 4): void => {
@@ -163,7 +162,7 @@ const sunkenForum: Archetype = {
             ? pickPiece(context, random, 'large', context.ceilingHeight + depth - 0.4)
             : undefined;
         if (piece && Math.max(...piece.half) < 1.6)
-            piece.draw({ position: [middle, middle], turns: random.pick([0, 1, 2, 3] as const), elevation: -depth });
+            piece.draw({ position: [middle, middle], turns: randomTurns(random), elevation: -depth });
     },
 };
 

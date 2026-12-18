@@ -29,7 +29,7 @@ import type { SeededRandom } from '../shared/random';
 import { expandRect, rectAround } from '../shared/rect';
 import type { PropPlacement, QuarterTurns, Vec2 } from '../types/geometry';
 import { type Side, sides, type ZoneId } from '../types/world';
-import { claimFreeSpot, isSolidAt, turnsToward } from './archetypes/recipes';
+import { claimFreeSpot, isSolidAt, randomTurns, turnsToward } from './archetypes/recipes';
 
 /**
  * Art the world keeps of the people who are not in it: statues and busts, heads and hands at a giant's
@@ -538,7 +538,7 @@ export const placePiece = (
     piece: Piece,
     options: { clearance?: number; margin?: number; averted?: boolean; elevation?: number } = {},
 ): boolean => {
-    const turns: QuarterTurns = random.pick([0, 1, 2, 3] as const);
+    const turns = randomTurns(random);
     const half: Vec2 = turns % 2 ? [piece.half[1], piece.half[0]] : piece.half;
     const position = claimFreeSpot(context, random, half, {
         clearance: options.clearance ?? 0.9,
@@ -672,7 +672,7 @@ const congregation: Tableau = (context, random, material) => {
 
 /** Someone asleep in a narrow bed under a sheet, bed and sleeper and sheet one cast. */
 const sleeper: Tableau = (context, random, material) => {
-    const turns: QuarterTurns = random.pick([0, 1, 2, 3]);
+    const turns = randomTurns(random);
     const center = claimFreeSpot(context, random, turns % 2 ? [1.1, 0.6] : [0.6, 1.1], { clearance: 0.6 });
     if (!center) return false;
 
@@ -715,7 +715,7 @@ const embrace: Tableau = (context, random, material) => {
     const center = claimFreeSpot(context, random, [0.7, 0.7], { clearance: 0.8 });
     if (!center) return false;
 
-    const turns: QuarterTurns = random.pick([0, 1, 2, 3]);
+    const turns = randomTurns(random);
     const plinth = random.chance(0.5);
     context.withFrame({ position: center, turns }, () => {
         const lift = plinth ? drawPlinth(context.mesh, 'basalt', 0.6, 0.3) : 0;

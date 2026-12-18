@@ -1,3 +1,4 @@
+import { smoothFraction } from './math';
 import { typedEntries } from './objects';
 
 const hashText = (text: string): number => {
@@ -105,7 +106,5 @@ export const valueNoise = (x: number, z: number, seed: number): number => {
     const d = corner(xi + 1, zi + 1);
     return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 };
-
-const smoothFraction = (t: number) => t * t * (3 - 2 * t);
 
 export const randomSeed = () => Math.floor(Math.random() * 2 ** 32) >>> 0;

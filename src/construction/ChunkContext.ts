@@ -1,9 +1,10 @@
 import { Color } from 'three';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialKey } from '../materials/materialCatalog';
+import { boundsOf, colliderBounds } from '../shared/geometry';
 import { smoothstep } from '../shared/math';
 import { hash, SeededRandom, valueNoise } from '../shared/random';
-import { offsetRect, rectsOverlap } from '../shared/rect';
+import { offsetRect, rectArea, rectCenter, rectsOverlap } from '../shared/rect';
 import type { Beam, ChunkContents, ChunkInfo, ExitPortal } from '../types/chunk';
 import type { Door } from '../types/doors';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
@@ -34,38 +35,6 @@ const offsetCollider = (collider: Collider, origin: Vec2): Collider => {
             return { ...collider, from: offsetPoint(collider.from, origin), to: offsetPoint(collider.to, origin) };
         case 'polygon':
             return { ...collider, points: collider.points.map((point) => offsetPoint(point, origin)) };
-    }
-};
-
-/** The floor a collider covers, as a rect. */
-const colliderBounds = (collider: Collider): Rect => {
-    switch (collider.shape) {
-        case 'box':
-            return collider;
-        case 'circle': {
-            const [x, z] = collider.center;
-            return {
-                x0: x - collider.radius,
-                z0: z - collider.radius,
-                x1: x + collider.radius,
-                z1: z + collider.radius,
-            };
-        }
-        case 'segment': {
-            const [[ax, az], [bx, bz]] = [collider.from, collider.to];
-            const r = collider.radius;
-            return {
-                x0: Math.min(ax, bx) - r,
-                z0: Math.min(az, bz) - r,
-                x1: Math.max(ax, bx) + r,
-                z1: Math.max(az, bz) + r,
-            };
-        }
-        case 'polygon': {
-            const xs = collider.points.map(([x]) => x);
-            const zs = collider.points.map(([, z]) => z);
-            return { x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs) };
-        }
     }
 };
 
@@ -189,7 +158,7 @@ export class ChunkContext {
      * that reaches into the heights `span`: no collider, no floor within that reach, no pit that a floor at
      * ground level does not cover, no rise in the ground, and inside the chunk. Doors check their swing with it. Chunk coordinates.
      */
-    isFloorClear(point: Vec2, radius: number, span: { bottom: number; top: number }): boolean {
+    isFloorClear(point: Vec2, radius: number, span: Required<ColliderSpan>): boolean {
         const [x, z] = point;
         if (x < radius || z < radius || x > this.size - radius || z > this.size - radius) return false;
         if (this.groundHeight(point) > 0.04) return false;
@@ -276,10 +245,8 @@ export class ChunkContext {
     addFloorPolygon(corners: readonly Vec3[], water = false): void {
         const points = corners.map((corner) => this.mesh.toChunk(corner));
         const outline = points.map(([x, , z]): Vec2 => [x, z]);
-        const xs = outline.map(([x]) => x);
-        const zs = outline.map(([, z]) => z);
         const heights = points.map(([, y]) => y);
-        const bounds = { x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs) };
+        const bounds = boundsOf(outline);
         const height = Math.min(...heights);
         const flat = Math.max(...heights) - height < 1e-4;
         const plane = flat ? undefined : planeThrough(points);
@@ -300,8 +267,8 @@ export class ChunkContext {
         const shear: Vec2 = [-sx / sy, -sz / sy];
         this.beams.push({ rect: this.mesh.toChunkRect(rect), top: top + bottom, bottom, shear, material });
         // Where the beam lands, the lit floor glows back into the room; kept inside the chunk.
-        const area = (rect.x1 - rect.x0) * (rect.z1 - rect.z0);
-        const landing = this.toChunkPoint([(rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2]);
+        const area = rectArea(rect);
+        const landing = this.toChunkPoint(rectCenter(rect));
         const inside = (value: number) => Math.min(this.size - 0.3, Math.max(0.3, value));
         this.fixtures.push({
             ...this.daylight,
@@ -317,7 +284,7 @@ export class ChunkContext {
     addDaylight(rect: Rect, height: number): void {
         const columns = Math.max(1, Math.round((rect.x1 - rect.x0) / 2.5));
         const rows = Math.max(1, Math.round((rect.z1 - rect.z0) / 2.5));
-        const area = (rect.x1 - rect.x0) * (rect.z1 - rect.z0);
+        const area = rectArea(rect);
         const candela = (area / (columns * rows)) * 0.7 * this.daylightStrength;
         for (let column = 0; column < columns; column++) {
             for (let row = 0; row < rows; row++) {

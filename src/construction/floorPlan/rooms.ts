@@ -1,7 +1,8 @@
 import type { SeededRandom } from '../../shared/random';
 import type { Axis, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side, sides } from '../../types/world';
-import { type CellRect, cellBeyond, cellSize, type PlanGrid, planCell, sideAxis, sideSpan, spaces } from './grid';
+import { edgeAxis } from '../edgeFrame';
+import { type CellRect, cellBeyond, cellSize, type PlanGrid, planCell, sideSpan, spaces } from './grid';
 
 /** How a room is cut out of what the corridors leave, and how it is entered. */
 export type RoomRules = {
@@ -112,7 +113,7 @@ export const subdivideBlock = (
     const [wide, deep] = cellSize(block);
     const ranked = random.shuffle([...sides]).sort((a, b) => contact[b] - contact[a]);
     const front = contact[ranked[0]] >= 3 ? ranked[0] : wide >= deep ? 'n' : 'w';
-    const depth = sideAxis(front) === 'x' ? deep : wide;
+    const depth = edgeAxis(front) === 'x' ? deep : wide;
     const span = sideSpan(block, front);
     const maximumDepth = Math.max(3, Math.round(rules.roomDepth / planCell));
     if (contact[front] >= 3 && wide * deep >= 60 && depth <= maximumDepth * 2 && random.chance(rules.hall))

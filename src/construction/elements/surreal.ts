@@ -1,6 +1,7 @@
 import { IcosahedronGeometry, Matrix4 } from 'three';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { hashUnit } from '../../shared/random';
+import { rectArea } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { Side } from '../../types/world';
@@ -192,7 +193,7 @@ export const addPaintedSky = (context: ChunkContext, rect: Rect, height = contex
     mesh.box('doorFrame', [rect.x1, bottom, rect.z0], [rect.x1 + trim, height, rect.z1], ['top']);
     const columns = Math.max(1, Math.round((rect.x1 - rect.x0) / 4));
     const rows = Math.max(1, Math.round((rect.z1 - rect.z0) / 4));
-    const area = (rect.x1 - rect.x0) * (rect.z1 - rect.z0);
+    const area = rectArea(rect);
     for (let column = 0; column < columns; column++) {
         for (let row = 0; row < rows; row++) {
             const x = rect.x0 + ((column + 0.5) / columns) * (rect.x1 - rect.x0);

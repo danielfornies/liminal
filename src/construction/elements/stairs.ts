@@ -1,9 +1,10 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { boundsOf } from '../../shared/geometry';
 import { expandRect } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
-import { addEdgeGuard, addSlab, boundsOf, type GuardOptions, orientedRect, polar } from './organic';
+import { addEdgeGuard, addSlab, type GuardOptions, orientedRect, polar } from './organic';
 
 /** The steepest rise of one step, in metres: every flight splits its climb into steps no taller. */
 const maximumRise = 0.18;

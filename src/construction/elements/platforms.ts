@@ -4,6 +4,7 @@ import { expandRect, rectOf } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
+import { edgeSpan } from '../edgeFrame';
 import type { Quad } from '../quads';
 import { addRailing, type RailingOptions } from './fittings';
 
@@ -32,12 +33,9 @@ const bandOffSide = (rect: Rect, side: Side, [near, far]: Vec2, along: Vec2): Re
     }
 };
 
-const sideSpan = (rect: Rect, side: Side): Vec2 =>
-    side === 'n' || side === 's' ? [rect.x0, rect.x1] : [rect.z0, rect.z1];
-
 /** The span of a flight `width` wide centred on `along` (or the side's middle), within the side. */
 const flightSpan = (rect: Rect, side: Side, width: number, along?: number): Vec2 => {
-    const [start, end] = sideSpan(rect, side);
+    const [start, end] = edgeSpan(rect, side);
     const half = Math.min(width, end - start) / 2;
     const middle = along ?? (start + end) / 2;
     return [middle - half, middle + half];
@@ -115,7 +113,7 @@ const guardEdges = (context: ChunkContext, rect: Rect, options: PlatformOptions)
             .map((stairs) => flightSpan(rect, side, stairs.width ?? 1.6, stairs.along));
         const line = { n: rect.z0, s: rect.z1, w: rect.x0, e: rect.x1 }[side];
         const railLine = line + (side === 'n' || side === 'w' ? inset : -inset);
-        for (const [from, to] of withoutGaps(sideSpan(rect, side), gaps)) {
+        for (const [from, to] of withoutGaps(edgeSpan(rect, side), gaps)) {
             const horizontal = side === 'n' || side === 's';
             context.addBoxCollider(
                 horizontal

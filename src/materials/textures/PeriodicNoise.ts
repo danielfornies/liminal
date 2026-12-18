@@ -1,3 +1,4 @@
+import { smoothFraction } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
 
 /**
@@ -16,8 +17,8 @@ export class PeriodicNoise {
         const y = v * periodV;
         const xFloor = Math.floor(x);
         const yFloor = Math.floor(y);
-        const tx = smooth(x - xFloor);
-        const ty = smooth(y - yFloor);
+        const tx = smoothFraction(x - xFloor);
+        const ty = smoothFraction(y - yFloor);
         const x0 = wrap(xFloor, periodU);
         const y0 = wrap(yFloor, periodV);
         const x1 = (x0 + 1) % periodU;
@@ -54,7 +55,5 @@ export class PeriodicNoise {
         return lattice;
     }
 }
-
-const smooth = (t: number) => t * t * (3 - 2 * t);
 
 const wrap = (value: number, period: number) => ((value % period) + period) % period;
