@@ -16,6 +16,7 @@ import { fieldArchetypes } from './field';
 import { forestArchetypes } from './forest';
 import { furnitureStoreArchetypes } from './furnitureStore';
 import { hotelArchetypes } from './hotel';
+import { houseArchetypes } from './house';
 import { climbToRaisedOpenings, levelArchetypes } from './levels';
 import { megastructureArchetypes } from './megastructure';
 import { nightPoolArchetypes } from './nightPools';
@@ -81,6 +82,7 @@ export const archetypes = dressed({
     ...levelArchetypes,
     ...exitArchetypes,
     ...bedroomArchetypes,
+    ...houseArchetypes,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;

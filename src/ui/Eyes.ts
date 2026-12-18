@@ -2,8 +2,9 @@ import { element } from './dom';
 
 /**
  * The player's eyes, over the view: two lids, shut while they sleep and parting as they wake, the view
- * between them coming into focus as they open; and a dazzle of overexposed light that floods the view all
- * at once and clears slowly, as stepping through the exit does.
+ * between them coming into focus as they open; a dazzle of overexposed light that floods the view all at
+ * once and clears slowly, as stepping through the exit does; and the morning, rising to fill the view
+ * for good, as going out through the front door does.
  */
 export class Eyes {
     private readonly upper = element('div', { className: 'eyelid upper' });
@@ -34,5 +35,11 @@ export class Eyes {
         this.whiteout.classList.remove('flash');
         void this.whiteout.offsetWidth;
         this.whiteout.classList.add('flash');
+    }
+
+    /** Lets the daylight rise until it fills the view, and keeps it there. */
+    fillWithDay(): void {
+        this.whiteout.classList.remove('flash');
+        this.whiteout.classList.add('day');
     }
 }

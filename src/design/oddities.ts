@@ -118,6 +118,7 @@ const homes: Record<ZoneId, Home> = {
     poolrooms: 'dream',
     bedroom: 'house',
     realBedroom: 'house',
+    house: 'house',
 };
 
 /** Rooms whose solid walls stay bare, so a window or a door can appear in them without meeting a mural. */
@@ -968,7 +969,7 @@ export type OddityOptions = {
  */
 export const addOddities = (context: ChunkContext, options: OddityOptions = {}): OddityId[] => {
     const { coordinates, worldSeed, record } = context.info;
-    const kept = record.archetype === 'exitDoor' || record.archetype === 'bedroom';
+    const kept = record.archetype === 'exitDoor' || record.archetype === 'bedroom' || record.archetype === 'house';
     if (kept || (coordinates.x === 0 && coordinates.z === 0)) return [];
 
     const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'oddity'));

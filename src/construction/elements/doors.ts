@@ -399,7 +399,7 @@ export const addFalseDoor = (
     context: ChunkContext,
     side: Side,
     along: number,
-    options: { style: DoorStyle; behind: FalseDoorBehind; width?: number; height?: number },
+    options: { style: DoorStyle; behind: FalseDoorBehind; width?: number; height?: number; leadsOut?: boolean },
 ): void => {
     const width = options.width ?? 0.92;
     const height = options.height ?? 2.1;
@@ -439,6 +439,7 @@ export const addFalseDoor = (
         normal,
         halfWidth: width / 2,
         initial: 0,
+        ...(options.leadsOut ? { leadsOut: true as const } : {}),
     });
 };
 

@@ -30,6 +30,8 @@ export type WorldSave = {
      * its door stays locked on the dream.
      */
     awake?: boolean;
+    /** Set once the player, awake, has gone out through the front door of their home: the game is over for good. */
+    wentOut?: true;
     /** Doors someone moved, by key: how open each was left, from 0 (shut) to 1 (open). */
     doors?: Record<string, number>;
     /** The chunks the player has stood in, by key: all the map shows. */
@@ -107,6 +109,7 @@ export const parseSave = (value: unknown): WorldSave => {
         playSeconds: finiteOrUndefined(value.playSeconds),
         escaped: parseEscape(value.escaped),
         awake: value.awake === true ? true : value.awake === false ? false : undefined,
+        wentOut: value.wentOut === true ? true : undefined,
         doors: validEntries(value.doors, isOpenness),
         discovered: Array.isArray(value.discovered)
             ? value.discovered.filter((key): key is string => typeof key === 'string')

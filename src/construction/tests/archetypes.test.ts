@@ -1,5 +1,6 @@
 import { type ArchetypeId, archetypes, climbsIn } from '../../design/archetypes';
 import { addOddities, type OddityId, oddityIds } from '../../design/oddities';
+import { bedroomConfig } from '../../design/worldConfig';
 import { zones } from '../../design/zones';
 import { typedKeys } from '../../shared/objects';
 import { hash, SeededRandom } from '../../shared/random';
@@ -376,7 +377,8 @@ const checkRooms = (id: string, buildRooms: () => Built[]): void => {
     });
 };
 
-describe.each(typedKeys(archetypes))('archetype %s', (id) => {
+// The house stands only beyond the bedroom door, walled in but for it: it is checked there, below.
+describe.each(typedKeys(archetypes).filter((id) => id !== 'house'))('archetype %s', (id) => {
     checkRooms(id, () => samples(id).map((info) => ({ info, context: build(info) })));
 });
 
@@ -452,19 +454,22 @@ describe.each(typedKeys(archetypes).filter((id) => archetypes[id].descender))('d
 });
 
 /** A few rooms of every zone, each built as that zone's most common archetype, with only `oddity` let in. */
+// No oddity finds its way into the house, the one place no longer a dream.
 const oddityRooms = (oddity: OddityId): Built[] =>
-    zoneIds.flatMap((zone) => {
-        const [archetype] = typedKeys(archetypes)
-            .filter((id) => archetypes[id].zone === zone)
-            .sort((a, b) => archetypes[b].weight - archetypes[a].weight);
-        return [5, 77].flatMap((seed) => {
-            const layout = new WorldLayout(seed, emptySave(), { zone, archetype });
-            return [0, 1].map((index) => {
-                const info = layout.commitInfo({ x: 2 + index * 3, z: 4 - index * 5 });
-                return { info, context: build(info, oddity) };
+    zoneIds
+        .filter((zone) => zone !== 'house')
+        .flatMap((zone) => {
+            const [archetype] = typedKeys(archetypes)
+                .filter((id) => archetypes[id].zone === zone)
+                .sort((a, b) => archetypes[b].weight - archetypes[a].weight);
+            return [5, 77].flatMap((seed) => {
+                const layout = new WorldLayout(seed, emptySave(), { zone, archetype });
+                return [0, 1].map((index) => {
+                    const info = layout.commitInfo({ x: 2 + index * 3, z: 4 - index * 5 });
+                    return { info, context: build(info, oddity) };
+                });
             });
         });
-    });
 
 describe.each(oddityIds)('oddity %s', (oddity) => {
     let rooms: Built[] = [];
@@ -480,6 +485,49 @@ describe.each(oddityIds)('oddity %s', (oddity) => {
     test('finds a place in some rooms', () => {
         const placed = rooms.filter(({ context }) => placedOddities.get(context)?.includes(oddity));
         expect(placed.length, `${oddity} placed in ${placed.length} of ${rooms.length} rooms`).toBeGreaterThan(2);
+    });
+});
+
+/** The house, where it stands once the player is home for real: beyond the bedroom door, the dream walked first. */
+const houses = () =>
+    [3, 41, 977].map((seed) => {
+        const layout = new WorldLayout(seed, emptySave());
+        layout.commitInfo(bedroomConfig.house);
+        layout.wakeHome();
+        const info = layout.commitInfo(bedroomConfig.house);
+        return { info, context: build(info) };
+    });
+
+describe('the house', () => {
+    checkRooms('house', houses);
+
+    // Its edge walls reach down to whatever the dream's neighbours stood at; the house within is the same.
+    test('is the same house in every world', () => {
+        const [first, ...others] = houses();
+        for (const other of others) {
+            expect(other.context.contents().colliders).toEqual(first.context.contents().colliders);
+            expect(other.context.hungDoors).toEqual(first.context.hungDoors);
+        }
+    });
+
+    test('lets the player walk from the bedroom door to the front door and up to every door in it', () => {
+        for (const { context } of houses()) {
+            const graph = walkGraph(context);
+            const [bedroomDoor, ...others] = openingCells(context, graph);
+            expect(others).toHaveLength(0);
+            const reached = flood(graph, bedroomDoor.cells);
+            const doors = context.hungDoors;
+            expect(doors.filter((door) => door.leadsOut)).toHaveLength(1);
+            for (const door of doors) {
+                // A step into the room the door opens into, in front of the middle of its doorway.
+                const [x, z] = [door.center[0] + door.normal[0] * 0.6, door.center[1] + door.normal[1] * 0.6];
+                const index = Math.floor(z / cellMeters) * graph.count + Math.floor(x / cellMeters);
+                expect(
+                    graph.surfaces[index]?.some((surface) => reached.has(surface)),
+                    door.key,
+                ).toBe(true);
+            }
+        }
     });
 });
 
@@ -501,7 +549,7 @@ describe('the bedroom', () => {
     test('is the same room for real, by day with the lamp off', () => {
         const [dream] = bedrooms();
         const layout = new WorldLayout(3, emptySave());
-        layout.wakeBedroom();
+        layout.wakeHome();
         const real = build(layout.commitInfo({ x: 0, z: 0 }));
         expect(real.contents().colliders).toEqual(dream.contents().colliders);
         const warmLamps = (context: ChunkContext) =>

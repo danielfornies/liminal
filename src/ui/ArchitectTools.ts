@@ -37,6 +37,14 @@ const bindings: Binding[] = [
     { keys: 'X / I', action: 'export / import world' },
 ];
 
+/**
+ * The key that switches architect mode on and off, kept out of every list of controls: the one left of
+ * 1, as a game's console is opened. On a Mac with an ISO keyboard that key is §, which browsers report
+ * either way round.
+ */
+const isArchitectKey = (event: KeyboardEvent): boolean =>
+    event.code === 'Backquote' || event.code === 'IntlBackslash' || event.key === '§' || event.key === '±';
+
 /** The side of the current chunk the player is looking towards. */
 export const facedSide = (yaw: number): Side => {
     const [x, z] = [-Math.sin(yaw), -Math.cos(yaw)];
@@ -84,7 +92,7 @@ export class ArchitectTools {
     }
 
     private onKey(event: KeyboardEvent): void {
-        if (event.code === 'Tab') {
+        if (isArchitectKey(event)) {
             event.preventDefault();
             this.active = !this.active;
             this.panel.classList.toggle('visible', this.active);

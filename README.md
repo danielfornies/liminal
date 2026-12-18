@@ -1,6 +1,6 @@
 # Wake Up
 
-A walking simulator through endless empty places: thermal baths and saunas, offices, a grand hotel and a mirror palace, night streets, back alleys, an arcade, a car park, concrete halls, an endless megastructure, a furniture store after closing, empty lots, dark forest paths, an abandoned fairground at dusk, a desert and a white-tiled dream of pools, each leaking into the next. Every game starts with you waking up in your bedroom; open its door and you are out in the world, and far off, at the other end of it, there is a way out. The exit leads home to your real bedroom: go to sleep there, and wake up for real. Built with three.js and TypeScript.
+A walking simulator through endless empty places: thermal baths and saunas, offices, a grand hotel and a mirror palace, night streets, back alleys, an arcade, a car park, concrete halls, an endless megastructure, a furniture store after closing, empty lots, dark forest paths, an abandoned fairground at dusk, a desert and a white-tiled dream of pools, each leaking into the next. Every game starts with you waking up in your bedroom; open its door and you are out in the world, and far off, at the other end of it, there is a way out. The exit leads home to your real bedroom: go to sleep there, and wake up for real, free to walk about your house until you go out of its front door. Built with three.js and TypeScript.
 
 ```sh
 pnpm install
@@ -16,14 +16,13 @@ pnpm build
 | Key | Action |
 | --- | --- |
 | WASD / Shift | walk / run |
-| E | open or close the door you look at; sit on the chair, bench or lounger you look at; lean on the railing in front of you; get up again (so does walking); at home, go to sleep in the bed |
+| E | open or close the door you look at; sit on the chair, bench or lounger you look at; lean on the railing in front of you; get up again (so does walking); at home, go to sleep in the bed, or go out of the front door |
 | M | map |
 | G | graphics quality (high → medium → low) |
 | N | music on / off |
-| Tab | architect mode |
 | Esc | pause |
 
-In **architect mode**, these edits apply to the chunk you stand in or the edge you face. Changes are saved and the area rebuilds in place.
+**Architect mode** is switched on and off with the key left of 1 (`§` on a Mac ISO keyboard, `` ` `` elsewhere), in development and in the deployed game alike. On purpose, no list of controls in the game mentions it. Its edits apply to the chunk you stand in or the edge you face. Changes are saved and the area rebuilds in place.
 
 | Key | Edit |
 | --- | --- |
@@ -241,7 +240,9 @@ A new game opens with the eyes shut. Once you enter, `player/sleep.ts` moves the
 
 ## The exit
 
-One chunk, most often at the far end of the journey (see The journey), holds a glowing door marked EXIT; where it is depends on the seed and is kept in the save. Walking through it takes you home: the view whites out and clears on you standing just inside your bedroom door, the real bedroom this time, in daylight with the lamp off, the alarm clock ticking and birds singing outside the window, its door locked on the dream behind you. Look at the bed and press **E** to sleep: you lie down, your eyes close, and you wake again, in the real world. Then the card shows how long it took and how many places you dreamed through; keep wandering, and the door opens on the dream again. Where you are in this ending is kept in the save (`escaped`, `awake`).
+One chunk, most often at the far end of the journey (see The journey), holds a glowing door marked EXIT; where it is depends on the seed and is kept in the save. Walking through it takes you home: the view whites out and clears on you standing just inside your bedroom door, the real bedroom this time, in daylight with the lamp off, the alarm clock ticking and birds singing outside the window, its door locked on the dream behind you. Look at the bed and press **E** to sleep: you lie down, your eyes close, and you wake again, in the real world. Then the card shows how long it took and how many places you dreamed through.
+
+Keep wandering, and the bedroom door opens on your house (`archetypes/house.ts`, zone `house`), not on the dream: a hall, a tiled bathroom, a kitchen with the table laid, and a living room in the same daylight, birds outside every window. It is built on reaching the exit (`WorldLayout.wakeHome`), in the chunk beyond the bedroom door (`bedroomConfig.house`), in place of whatever of the dream stood there, and walled off from the dream on every side; a world whose exit was reached before the house existed finds it there on loading. Like the bedroom, it is the same in every world and no oddity reaches it. Its front door, at the end of the entrance hall, is the end of the game: opening it, the morning rises to fill the view, then the last card shows, with only a new world to follow. Reloading that world shows the card again. Where you are in this ending is kept in the save (`escaped`, `awake`, `wentOut`).
 
 ## Detail and budgets
 

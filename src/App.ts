@@ -14,6 +14,7 @@ import { AudioEngine } from './audio/AudioEngine';
 import { airLayer, reflectiveLayer } from './construction/buildChunk';
 import { wallFacePoint } from './construction/edgeFrame';
 import { alarmClock } from './design/archetypes/bedroom';
+import { houseWindows } from './design/archetypes/house';
 import type { OddityId } from './design/oddities';
 import { strangenessAt } from './design/strangeness';
 import { bedroomConfig, worldConfig } from './design/worldConfig';
@@ -96,6 +97,13 @@ const bedroomWindow: Vec2 = (() => {
 })();
 /** The alarm clock on the nightstand, ticking in the real bedroom. */
 const bedroomClock = inBedroom(alarmClock);
+/** The house's windows, in the world: the birds sing outside the nearest. */
+const houseWindowsInWorld: Vec2[] = houseWindows.map(([x, z]) => [
+    bedroomConfig.house.x * worldConfig.chunkSize + x,
+    bedroomConfig.house.z * worldConfig.chunkSize + z,
+]);
+/** Seconds from opening the front door until the morning fills the view and the game ends. */
+const goingOutSeconds = 2;
 /** The player's radius, as doors see it when they swing towards them. */
 const playerRadius = 0.3;
 /** Seconds settled in a rest before the hint to get up fades, leaving the view to itself. */
@@ -145,8 +153,8 @@ export class App {
     private readonly minimap: Minimap;
     private readonly title: TitleScreen;
     private readonly ending: EndScreen;
-    /** Architect mode, only in local development: the deployed game has no way to reshape the world. */
-    private readonly architect?: ArchitectTools;
+    /** Architect mode, behind a key no list of controls mentions. */
+    private readonly architect: ArchitectTools;
     private readonly doors: DoorSystem;
     private readonly prompt: Prompt;
     private quality: QualityLevel;
@@ -170,6 +178,8 @@ export class App {
     private repose?: Repose;
     /** Whether the movement keys have been let go since sitting down, so that pressing one again gets up. */
     private movementReleased = false;
+    /** Seconds since the player opened the front door to go out, from then on: the controls are set aside. */
+    private goingOut?: number;
 
     private constructor(
         private readonly root: HTMLElement,
@@ -221,7 +231,7 @@ export class App {
                 this.enter();
             },
         });
-        this.architect = import.meta.env.DEV ? this.createArchitect(root) : undefined;
+        this.architect = this.createArchitect(root);
         this.bindEvents();
     }
 
@@ -289,6 +299,7 @@ export class App {
         await this.library.build((fraction) => this.title.showProgress(fraction * 0.8, 'Generating surfaces…'));
         this.title.showProgress(0.85, 'Laying out the halls…');
         void this.layout.exit;
+        this.settleHome();
         this.placePlayer();
         this.streamer.update([this.player.position.x, this.player.position.z], Number.POSITIVE_INFINITY);
         this.title.showProgress(0.95, 'Spreading the light…');
@@ -298,6 +309,7 @@ export class App {
         this.renderer.compile(this.scene, this.camera);
         this.title.showReady(this.homecoming);
         if (this.options.debugView) this.title.visible = false;
+        if (this.layout.save.wentOut) this.showGoneOut();
         requestAnimationFrame(this.frame);
     }
 
@@ -370,6 +382,7 @@ export class App {
     }
 
     private enter(): void {
+        if (this.layout.save.wentOut) return;
         this.audio.start();
         this.input.requestLock();
     }
@@ -405,12 +418,14 @@ export class App {
         this.seconds += deltaSeconds;
         this.shared.u_time.value = this.seconds;
         if (this.input.locked) {
-            if (this.bedScene) this.advanceScene(deltaSeconds);
+            if (this.goingOut !== undefined) this.input.consumeLook();
+            else if (this.bedScene) this.advanceScene(deltaSeconds);
             else if (this.repose) this.rest(deltaSeconds);
             else this.player.update(deltaSeconds);
             this.layout.save.playSeconds = (this.layout.save.playSeconds ?? 0) + deltaSeconds;
         }
         this.simulate(deltaSeconds);
+        this.advanceGoingOut(deltaSeconds);
         this.updatePrompt();
         this.draw();
         this.updateOverlays();
@@ -432,6 +447,11 @@ export class App {
         if (zone === 'realBedroom') {
             this.audio.hearFrom('outdoors', this.placeSound(bedroomWindow));
             this.audio.hearFrom('clock', this.placeSound(bedroomClock));
+        }
+        if (zone === 'house') {
+            const distance = ([x, z]: Vec2) => Math.hypot(x - focus[0], z - focus[1]);
+            const window = houseWindowsInWorld.reduce((best, each) => (distance(each) < distance(best) ? each : best));
+            this.audio.hearFrom('outdoors', this.placeSound(window));
         }
         this.audio.update(zone, strangenessAt(this.layout.seed, focus));
         this.wade(deltaSeconds);
@@ -504,19 +524,19 @@ export class App {
         this.minimap.draw({
             position,
             yaw: this.player.yaw,
-            targetEdge: this.architect?.targetEdge(),
+            targetEdge: this.architect.targetEdge(),
             revealAll: this.architecting,
         });
     }
 
     /** Whether the world is being edited in architect mode. */
     private get architecting(): boolean {
-        return this.architect?.isActive ?? false;
+        return this.architect.isActive;
     }
 
     /** Whether the player can act on what they look at: not in a scene, nor editing the world. */
     private get canUse(): boolean {
-        return this.input.locked && !this.architecting && !this.bedScene;
+        return this.input.locked && !this.architecting && !this.bedScene && this.goingOut === undefined;
     }
 
     /** The door the player looks at within reach, when they can use one. The bedroom's, home, is locked. */
@@ -602,7 +622,8 @@ export class App {
                 this.goToSleep(action.home);
                 return;
             case 'door':
-                this.doors.toggle(action.door);
+                if (action.door.leadsOut) this.goOut(action.door);
+                else this.doors.toggle(action.door);
                 return;
             case 'seat': {
                 const rest = sittingOn(action.aimed, body);
@@ -623,7 +644,11 @@ export class App {
         const action = this.action();
         const labels = {
             bed: () => 'sleep',
-            door: () => (action?.kind === 'door' && this.doors.isOpening(action.door) ? 'close' : 'open'),
+            door: () => {
+                if (action?.kind !== 'door') return undefined;
+                if (action.door.leadsOut) return 'go out';
+                return this.doors.isOpening(action.door) ? 'close' : 'open';
+            },
             seat: () => (action?.kind === 'seat' && action.aimed.seat.posture === 'reclined' ? 'lie back' : 'sit'),
             rail: () => 'lean',
             rise: () => ((this.repose?.restedSeconds ?? 0) > restHintSeconds ? undefined : 'get up'),
@@ -709,7 +734,8 @@ export class App {
 
     /**
      * Where the player stands in the ending: `home` once through the exit, in the real bedroom, its door
-     * locked on the dream until they have slept; `awake` once they have woken there.
+     * locked until they have slept; `awake` once they have woken there, free to walk about the house
+     * beyond it, the dream walled off for good.
      */
     private get homecoming(): 'home' | 'awake' | undefined {
         const { escaped, awake } = this.layout.save;
@@ -752,6 +778,52 @@ export class App {
         document.exitPointerLock();
     }
 
+    /**
+     * Makes the home real in a world whose exit was reached before the house stood beyond the bedroom
+     * door. A player who had wandered back out into the dream, now walled off from it, wakes in bed.
+     */
+    private settleHome(): void {
+        const { save } = this.layout;
+        if (!save.escaped || !this.layout.wakeHome()) return;
+
+        const position = save.player?.position;
+        if (!position) return;
+        const chunk = chunkAt(position[0], position[2], worldConfig.chunkSize);
+        const atHome = [bedroomConfig.chunk, bedroomConfig.house].some(({ x, z }) => x === chunk.x && z === chunk.z);
+        if (!atHome) delete save.player;
+    }
+
+    /**
+     * Out through the front door: it swings open on the morning, which rises to fill the view; then the
+     * last card. There is no coming back in.
+     */
+    private goOut(door: Door): void {
+        this.doors.toggle(door);
+        this.goingOut = 0;
+        this.eyes.fillWithDay();
+    }
+
+    private advanceGoingOut(deltaSeconds: number): void {
+        if (this.goingOut === undefined || this.layout.save.wentOut) return;
+
+        this.goingOut += deltaSeconds;
+        if (this.goingOut < goingOutSeconds) return;
+        this.layout.save.wentOut = true;
+        this.save();
+        this.showGoneOut();
+        document.exitPointerLock();
+    }
+
+    /** The last card, for a player who has gone out through the front door: only a new world follows. */
+    private showGoneOut(): void {
+        const { save } = this.layout;
+        this.title.visible = false;
+        this.ending.show(
+            save.escaped ?? { seconds: save.playSeconds ?? 0, places: this.layout.discoveredCount },
+            'out',
+        );
+    }
+
     /** Plays a door's sound from where it stands relative to the player. */
     private hearDoor({ door, kind }: DoorEvent): void {
         this.audio.door(door.style, door.motion, kind, this.placeSound(door.center), doorSeconds(door));
@@ -783,7 +855,8 @@ export class App {
         const { save } = this.layout;
         save.escaped ??= { seconds: save.playSeconds ?? 0, places: this.layout.discoveredCount };
         this.audio.exitReached();
-        if (this.layout.wakeBedroom()) this.streamer.rebuild(bedroomConfig.chunk);
+        // The house, and the bedroom, rebuild with their neighbours: the dream beyond the house is walled off.
+        if (this.layout.wakeHome()) this.streamer.rebuild(bedroomConfig.house);
         const homecoming = this.streamer.ensure(bedroomConfig.chunk).spawn?.homecoming;
         if (homecoming) {
             this.comeHome(homecoming);

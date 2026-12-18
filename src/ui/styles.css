@@ -313,6 +313,22 @@ body {
     backdrop-filter: blur(6px) saturate(0.6) sepia(0.32) brightness(0.92);
 }
 
+/* Gone out for good: the morning that filled the view settles slowly into the last card. */
+.end-screen.out {
+    background: radial-gradient(ellipse 120% 90% at 55% 42%, #4a3e32, #14110d 82%);
+    backdrop-filter: none;
+    animation: settle 3s ease-out both;
+}
+
+@keyframes settle {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
 .end-screen .status {
     margin-top: 18px;
     font: 11px / 1.5 var(--mono);
@@ -711,6 +727,20 @@ body {
 
 .whiteout.flash {
     animation: wake-flash 3.5s ease-in forwards;
+}
+
+/* Out through the front door: the morning rises to fill the view, and stays. */
+.whiteout.day {
+    animation: day-rises 1.8s ease-in forwards;
+}
+
+@keyframes day-rises {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
 }
 
 .eyelids .grain,

@@ -8,4 +8,10 @@ describe('worldSave', () => {
         }
         expect(parseSave({ ...emptySave(), awake: 'yes' }).awake).toBeUndefined();
     });
+
+    test('keeps whether the player has gone out through the front door', () => {
+        const save = { ...emptySave(), escaped: { seconds: 60, places: 4 }, awake: true, wentOut: true as const };
+        expect(parseSave(JSON.parse(JSON.stringify(save))).wentOut).toBe(true);
+        expect(parseSave({ ...emptySave(), wentOut: 'yes' }).wentOut).toBeUndefined();
+    });
 });

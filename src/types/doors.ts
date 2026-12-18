@@ -40,4 +40,6 @@ export type Door = {
     initial: number;
     /** A card hung on the handle of its first leaf, on the side away from the room it opens into. */
     sign?: 'doNotDisturb';
+    /** The front door of the player's real home: opening it is going out, and the end of the game. */
+    leadsOut?: true;
 };

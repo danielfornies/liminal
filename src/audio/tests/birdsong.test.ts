@@ -24,10 +24,10 @@ describe('birdsong', () => {
         }
     });
 
-    it('is heard only in the real bedroom', () => {
+    it('is heard only at home, for real', () => {
         const singing = Object.entries(zones)
             .filter(([, zone]) => (zone.soundscape.beds.birds ?? 0) > 0)
             .map(([id]) => id);
-        expect(singing).toEqual(['realBedroom']);
+        expect(singing).toEqual(['realBedroom', 'house']);
     });
 });

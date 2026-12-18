@@ -343,6 +343,7 @@ const leavings: Record<ZoneId, Leavings> = {
     fair: { tops: fair, seats: fair },
     bedroom: { tops: { ...homeTop, ...bedroomTop }, seats: { ...homeSeat, ...bedroomSeat } },
     realBedroom: { tops: { ...homeTop, ...bedroomTop }, seats: { ...homeSeat, ...bedroomSeat } },
+    house: { tops: homeTop, seats: homeSeat },
 };
 
 /** The odds a top of each kind holds anything, and the most it holds per square metre. */

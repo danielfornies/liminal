@@ -419,16 +419,33 @@ export class WorldLayout {
     }
 
     /**
-     * Makes the bedroom the real one, as found on coming home through the exit. Returns whether anything
-     * changed: not where it already is, nor where the origin holds something other than the bedroom.
+     * Makes the home real, as found on coming home through the exit: the bedroom the real one, and beyond
+     * its door, in place of the dream, the rest of the house, walled off from the dream on every other side.
+     * Returns whether anything changed: not where it already is, nor where the origin holds something other
+     * than the bedroom, as in a world first played before there was one.
      */
-    wakeBedroom(): boolean {
-        const { chunk } = bedroomConfig;
+    wakeHome(): boolean {
+        const { chunk, door, house } = bedroomConfig;
         const record = this.chunk(chunk);
-        if (record.archetype !== 'bedroom' || record.zone === 'realBedroom') return false;
+        if (record.archetype !== 'bedroom') return false;
 
-        this.update(chunk, { zone: 'realBedroom' });
-        return true;
+        let changed = false;
+        if (record.zone !== 'realBedroom') {
+            this.update(chunk, { zone: 'realBedroom' });
+            changed = true;
+        }
+        if (this.chunk(house).archetype !== 'house') {
+            const bedroomDoor = edgeKey(chunk, door.side);
+            this.save.edges[bedroomDoor] = this.bedroomEdge(bedroomDoor) ?? { kind: 'wall' };
+            this.save.chunks[chunkKey(house)] = { zone: 'house', archetype: 'house', variant: 0, elevation: 0 };
+            for (const side of sides) {
+                const key = edgeKey(house, side);
+                if (key !== bedroomDoor) this.save.edges[key] = { kind: 'wall' };
+            }
+            this.dirty = true;
+            changed = true;
+        }
+        return changed;
     }
 
     /** Forgets a chunk and its edges: they come from the rules again. */

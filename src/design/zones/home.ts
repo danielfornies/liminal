@@ -11,7 +11,8 @@ const bedroomMaterials = {
  * The bedroom every game starts in: a low, quiet room before dawn, the only place in the world that is
  * somebody's home. It never grows anywhere else; the world holds it at the origin. `realBedroom` is the
  * same room as it really is, found on coming home through the exit: broad daylight, the lamp off, and
- * none of the dream's sounds in the distance.
+ * none of the dream's sounds in the distance. `house` is the rest of the home beyond its door, there only
+ * once the player is home for real: the same light, birds outside the windows, and a front door out.
  */
 export const homeZones = {
     bedroom: {
@@ -60,6 +61,29 @@ export const homeZones = {
             reflection: { intensity: 0.3 },
             grade: { tint: [1.04, 1.01, 0.96], saturation: 1, contrast: 1, vignette: 0.3 },
             particles: { dust: 0.4 },
+        },
+    },
+    house: {
+        label: 'Home',
+        mapColor: '#d8b88e',
+        enclosure: 'indoor',
+        ceilingHeight: 2.6,
+        wainscotHeight: 0.12,
+        materials: bedroomMaterials,
+        edges: { wall: 1 },
+        footsteps: 'wood',
+        soundscape: { beds: { wind: 0.04, birds: 0.6 }, reverb: 0.05, eventsPerMinute: 0 },
+        atmosphere: {
+            fog: { color: '#d9d2c6', densityPerMeter: 0.004 },
+            sky: { zenithColor: '#cfe0f0', stars: 0, clouds: 0 },
+            hemisphere: { skyColor: '#fff6e8', groundColor: '#8a6a4c', intensity: 0.85 },
+            sun: { intensity: 6, color: '#fff1dc' },
+            environment: { intensity: 0.3 },
+            exposure: 1,
+            darkness: 0.3,
+            reflection: { intensity: 0.3 },
+            grade: { tint: [1.04, 1.01, 0.96], saturation: 1, contrast: 1, vignette: 0.3 },
+            particles: { dust: 0.3 },
         },
     },
 } as const satisfies Record<string, ZoneDefinition>;

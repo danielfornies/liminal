@@ -142,6 +142,8 @@ export const openingConfig = {
 export const bedroomConfig = {
     chunk: { x: 0, z: 0 } satisfies ChunkCoordinates,
     door: { side: 'n' satisfies Side, span: [4.1, 5.1] satisfies [number, number] },
+    /** The chunk beyond its door, where the rest of the home stands once the player is home for real. */
+    house: { x: 0, z: -1 } satisfies ChunkCoordinates,
     /** Its one window, where the birds are heard in the real bedroom: along the wall, and sill to head. */
     window: {
         side: 'w' satisfies Side,

@@ -7,7 +7,6 @@ const controls = [
     ['Shift', 'run'],
     ['E', 'open / close a door'],
     ['M', 'map'],
-    ...(import.meta.env.DEV ? ([['Tab', 'architect mode']] as const) : []),
     ['G', 'graphics quality'],
     ['N', 'music on / off'],
     ['Esc', 'pause'],
@@ -110,11 +109,7 @@ export class TitleScreen {
      */
     showReady(ending?: 'home' | 'awake'): void {
         const message =
-            ending === 'home'
-                ? 'You are home. Get some sleep.'
-                : ending === 'awake'
-                  ? 'You woke from this dream once. The way out is still there.'
-                  : '';
+            ending === 'home' ? 'You are home. Get some sleep.' : ending === 'awake' ? 'You are awake, at home.' : '';
         this.showProgress(1, message);
         this.root.classList.remove('loading');
         this.enterButton.removeAttribute('disabled');

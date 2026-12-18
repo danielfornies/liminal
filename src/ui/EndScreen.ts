@@ -11,29 +11,38 @@ export const formatDuration = (seconds: number): string => {
     return hours ? `${hours}:${pad(minutes)}:${pad(rest)}` : `${minutes}:${pad(rest)}`;
 };
 
-/** The card shown on waking up for real, home through the exit: how long it took, and what next. */
+/**
+ * The card shown on waking up for real, home through the exit: how long it took, and what next. `awake`
+ * lets the player keep wandering, about the house; `out`, once they have gone out through its front
+ * door, is the end, and only a new world follows.
+ */
 export class EndScreen {
     private readonly root: HTMLDivElement;
     private readonly summary = element('p', { className: 'status' });
+    private readonly farewell = element('p', { className: 'status' });
+    private readonly wanderButton = element('button', { text: 'Keep wandering' });
 
     constructor(parent: HTMLElement, seed: number, actions: EndScreenActions) {
         const newWorldButton = element('button', { text: 'New world' });
-        const wanderButton = element('button', { text: 'Keep wandering' });
         newWorldButton.addEventListener('click', actions.newWorld);
-        wanderButton.addEventListener('click', actions.keepWandering);
+        this.wanderButton.addEventListener('click', actions.keepWandering);
         this.root = dreamOverlay('end-screen hidden', seed, [
             element('div', { className: 'card' }, [
                 element('h1', { text: 'AWAKE', attributes: { 'data-text': 'AWAKE' } }),
                 this.summary,
-                element('div', { className: 'buttons' }, [newWorldButton, wanderButton]),
+                this.farewell,
+                element('div', { className: 'buttons' }, [newWorldButton, this.wanderButton]),
             ]),
         ]);
         parent.append(this.root);
     }
 
-    show(stats: { seconds: number; places: number }): void {
+    show(stats: { seconds: number; places: number }, ending: 'awake' | 'out' = 'awake'): void {
         const places = `${stats.places} ${stats.places === 1 ? 'place' : 'places'}`;
         this.summary.textContent = `${formatDuration(stats.seconds)} · ${places} dreamed through`;
+        this.farewell.textContent = ending === 'out' ? 'Out into the morning' : '';
+        this.wanderButton.hidden = ending === 'out';
+        this.root.classList.toggle('out', ending === 'out');
         this.root.classList.remove('hidden');
     }
 

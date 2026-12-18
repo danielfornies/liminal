@@ -82,6 +82,7 @@ export const elevationConfig = {
         fair: { perChunk: 0, limit: 0, jitter: 0 },
         bedroom: { perChunk: 0, limit: 0, jitter: 0 },
         realBedroom: { perChunk: 0, limit: 0, jitter: 0 },
+        house: { perChunk: 0, limit: 0, jitter: 0 },
     } satisfies Record<ZoneId, LevelProfile>,
     /** The most one room climbs between its floor and an opening: four storeys. */
     maximumRise: 18,

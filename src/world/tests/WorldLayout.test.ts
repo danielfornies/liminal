@@ -1,7 +1,7 @@
 import { journeyConfig, journeyPlan, placeOf } from '../../design/journey';
 import { bedroomConfig } from '../../design/worldConfig';
 import { type ChunkCoordinates, sides } from '../../types/world';
-import { chunkKey, neighborOf } from '../chunkKeys';
+import { chunkKey, edgeKey, neighborOf } from '../chunkKeys';
 import { WorldLayout } from '../WorldLayout';
 import { emptySave } from '../worldSave';
 
@@ -47,16 +47,42 @@ describe('WorldLayout', () => {
 
     test('finds the bedroom real on coming home, walled in as before', () => {
         const layout = new WorldLayout(7, emptySave());
-        const edges = layout.edgesOf({ x: 0, z: 0 });
-        expect(layout.wakeBedroom()).toBe(true);
+        const shapes = () => sides.map((side) => layout.edgesOf({ x: 0, z: 0 })[side].shape);
+        const edges = shapes();
+        expect(layout.wakeHome()).toBe(true);
         expect(layout.chunk({ x: 0, z: 0 })).toEqual({
             zone: 'realBedroom',
             archetype: 'bedroom',
             variant: 0,
             elevation: 0,
         });
-        expect(layout.edgesOf({ x: 0, z: 0 })).toEqual(edges);
-        expect(layout.wakeBedroom()).toBe(false);
+        expect(shapes()).toEqual(edges);
+        expect(layout.wakeHome()).toBe(false);
+    });
+
+    test('finds the house beyond the bedroom door on coming home, walled off from the dream', () => {
+        for (const seed of [7, 41, 977]) {
+            const layout = new WorldLayout(seed, emptySave());
+            const { house, door } = bedroomConfig;
+            // The dream beyond the door was walked through first, and saved as it was.
+            layout.commitInfo(house);
+            layout.wakeHome();
+            expect(layout.chunk(house)).toEqual({ zone: 'house', archetype: 'house', variant: 0, elevation: 0 });
+            const edges = layout.edgesOf(house);
+            for (const side of sides) {
+                const toBedroom = edgeKey(house, side) === edgeKey(bedroomConfig.chunk, door.side);
+                expect(edges[side].shape).toEqual(
+                    toBedroom ? { kind: 'door', start: door.span[0], end: door.span[1] } : { kind: 'wall' },
+                );
+            }
+        }
+    });
+
+    test('leaves a world without a bedroom as it is on coming home', () => {
+        const layout = new WorldLayout(7, emptySave());
+        layout.save.chunks['0,0'] = { zone: 'spa', archetype: 'grandPool', variant: 0 };
+        expect(layout.wakeHome()).toBe(false);
+        expect(layout.chunk(bedroomConfig.house).archetype).not.toBe('house');
     });
 
     test('keeps the hall a world started in before there was a bedroom, never walled in', () => {

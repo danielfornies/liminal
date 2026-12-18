@@ -36,6 +36,7 @@ export const doorConfig = {
         fair: 0.6,
         bedroom: 1,
         realBedroom: 1,
+        house: 1,
     } satisfies Record<ZoneId, number>,
     /** Odds between two different zones: kin, and unrelated. */
     betweenOdds: { kin: 0.85, foreign: 0.97 },
@@ -62,6 +63,7 @@ export const doorConfig = {
         fair: 'gate',
         bedroom: 'panel',
         realBedroom: 'panel',
+        house: 'panel',
     } satisfies Record<ZoneId, DoorStyle>,
     /** How doors stand when first found: shut, ajar, or wide open. */
     initial: {
@@ -96,6 +98,7 @@ export const doorConfig = {
         fair: 0,
         bedroom: 0,
         realBedroom: 0,
+        house: 0,
     } satisfies Record<ZoneId, number>,
     /** Where the world frays, the odds that a door sinks into the floor instead, as if it were never there. */
     sinkOdds: 0.15,
