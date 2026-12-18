@@ -66,6 +66,10 @@ export type SharedUniforms = {
      * (world x, z), and how hard it rains, as a share of a downpour, in `z`.
      */
     u_weather: IUniform<Vector4>;
+    /** The height of the highest thing over each patch of ground around the player (see `CoverMap`). */
+    u_cover: IUniform<Texture | null>;
+    /** Where that map lies: its least world x and z, one over its size, and the height it looks down from. */
+    u_coverWindow: IUniform<Vector4>;
 };
 
 export const createSharedUniforms = (): SharedUniforms => ({
@@ -90,4 +94,6 @@ export const createSharedUniforms = (): SharedUniforms => ({
     u_atmosphereWindow: { value: new Vector4(0, 0, 1, 0) },
     u_hazeBase: { value: 0 },
     u_weather: { value: new Vector4(1, 0, 1, 0) },
+    u_cover: { value: null },
+    u_coverWindow: { value: new Vector4(1e9, 1e9, 1, 0) },
 });

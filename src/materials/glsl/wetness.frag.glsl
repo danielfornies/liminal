@@ -36,6 +36,8 @@
 #ifdef USE_RAIN_RINGS
     if (level) {
         float rain = atmosphereLayer(v_worldPosition.xz, 5.0).x / 3.0 * u_weather.z;
+        // Nothing lands under cover.
+        if (v_worldPosition.y < coverAt(v_worldPosition.xz) - 0.15) rain = 0.0;
         if (rain > 0.02) {
             // The rings show most in the glossy puddles; on rough ground, drops only darken it.
             float puddle = 1.0 - smoothstep(0.08, 0.4, roughnessFactor);

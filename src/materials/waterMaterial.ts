@@ -1,4 +1,5 @@
 import { Color, DoubleSide, ShaderMaterial, UniformsLib, UniformsUtils } from 'three';
+import { coverGlsl } from '../rendering/weather/CoverMap';
 import fieldFogFragment from './glsl/fieldFog.frag.glsl?raw';
 import waterFragment from './glsl/water.frag.glsl?raw';
 import waterVertex from './glsl/water.vert.glsl?raw';
@@ -22,7 +23,7 @@ export const createWaterMaterial = (spec: WaterSpec, shared: SharedUniforms): Sh
         vertexShader: waterVertex,
         fragmentShader: waterFragment
             .replace('#include <water_disturbance>', waterDisturbance)
-            .replace('#include <wetness>', wetness)
+            .replace('#include <wetness>', `${coverGlsl}\n${wetness}`)
             .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${airParameters}`)
             .replace('#include <fog_fragment>', fieldFogFragment),
         transparent: true,

@@ -13,6 +13,7 @@ import {
 } from 'three';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { airParameters } from '../../materials/surfaceShader';
+import { coverGlsl } from './CoverMap';
 import particleLight from './glsl/particleLight.glsl?raw';
 import particleFragment from './glsl/particles.frag.glsl?raw';
 import particleVertex from './glsl/particles.vert.glsl?raw';
@@ -41,6 +42,7 @@ export const createParticleMaterial = (
         defines.DENSITY_LAYER = `${Math.floor(channel / 4)}.0`;
         defines.DENSITY_COMPONENT = channel % 4;
     }
+    if (look.fromSky) defines.FROM_SKY = '';
     return new ShaderMaterial({
         name: `particles:${look.shape}`,
         defines,
@@ -63,7 +65,7 @@ export const createParticleMaterial = (
             u_near: { value: new Vector2(...look.near) },
             u_pixelAngle: { value: 0.001 },
         },
-        vertexShader: `#include <common>\n${airParameters}\n${particleLight}\n${particleVertex}`,
+        vertexShader: `#include <common>\n${airParameters}\n${coverGlsl}\n${particleLight}\n${particleVertex}`,
         fragmentShader: particleFragment,
         transparent: true,
         depthWrite: false,

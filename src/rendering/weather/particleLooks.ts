@@ -41,16 +41,20 @@ export type ParticleLook = {
     near: Vec2;
     /** How much more of it the gusts lift, as a share of it in a lull: blown sand comes in streams. */
     gusting?: number;
+    /** Only in the open air, as rain and blown sand: none under a roof, an awning or a ceiling (see `CoverMap`). */
+    fromSky?: boolean;
 };
 
 export const particleLooks: Record<ParticleKind, ParticleLook> = {
     rain: {
-        count: 2000,
+        // Many fine, faint drops rather than a few bold lines: rain shows as a sheen in the light, not as
+        // strokes. None is drawn close enough to the eye to look thick.
+        count: 3200,
         fullDensity: 3,
         radius: 10,
         below: -4,
         above: 9,
-        size: [0.009, 0.42],
+        size: [0.0035, 0.32],
         velocity: [0, -9, 0],
         carried: 0.45,
         wander: 0,
@@ -58,16 +62,18 @@ export const particleLooks: Record<ParticleKind, ParticleLook> = {
         shape: 'streak',
         blending: 'add',
         color: '#c4d2e4',
-        opacity: 0.45,
-        near: [0.25, 0.7],
+        opacity: 0.3,
+        near: [1.4, 3.2],
+        fromSky: true,
     },
     sand: {
-        count: 900,
+        // Fine grains in streams, as a haze along the ground more than as strokes.
+        count: 1400,
         fullDensity: 0.5,
         radius: 10,
         below: -1.9,
         above: 0.5,
-        size: [0.011, 0.24],
+        size: [0.0045, 0.18],
         velocity: [0, -0.15, 0],
         carried: 1.1,
         wander: 0.25,
@@ -75,9 +81,10 @@ export const particleLooks: Record<ParticleKind, ParticleLook> = {
         shape: 'streak',
         blending: 'over',
         color: '#a8814f',
-        opacity: 0.7,
+        opacity: 0.5,
         gusting: 1.6,
-        near: [0.25, 0.6],
+        near: [1, 2.4],
+        fromSky: true,
     },
     dust: {
         count: 500,
@@ -94,7 +101,7 @@ export const particleLooks: Record<ParticleKind, ParticleLook> = {
         blending: 'add',
         color: '#fff2dc',
         opacity: 1.6,
-        near: [0.2, 0.5],
+        near: [0.6, 1.2],
     },
     steam: {
         count: 48,
@@ -128,7 +135,7 @@ export const particleLooks: Record<ParticleKind, ParticleLook> = {
         blending: 'over',
         color: '#8d8a86',
         opacity: 0.8,
-        near: [0.25, 0.6],
+        near: [0.8, 1.6],
     },
     leaves: {
         count: 110,
@@ -145,7 +152,7 @@ export const particleLooks: Record<ParticleKind, ParticleLook> = {
         blending: 'over',
         color: '#6b5432',
         opacity: 0.95,
-        near: [0.3, 0.7],
+        near: [0.9, 1.8],
     },
     fireflies: {
         count: 40,

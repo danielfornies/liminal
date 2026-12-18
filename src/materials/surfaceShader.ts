@@ -1,4 +1,5 @@
 import { Color, type MeshBasicMaterial, type MeshStandardMaterial, ShaderChunk } from 'three';
+import { coverGlsl } from '../rendering/weather/CoverMap';
 import { gustGlsl } from '../rendering/weather/wind';
 import atmosphereParameters from './glsl/atmosphere.pars.glsl?raw';
 import atmosphereLightsFragment from './glsl/atmosphereLights.frag.glsl?raw';
@@ -127,7 +128,7 @@ export const patchSurface = (material: MeshStandardMaterial, spec: StandardSpec,
         shader.fragmentShader = shader.fragmentShader
             .replace(
                 '#include <common>',
-                `#include <common>\n${surfaceFragmentParameters}\n${caustics ? waterDisturbance : ''}\n${airParameters}\n${fan}\n${spotsParameters}\n${solidPattern}\nuniform vec3 u_translucencyColor;\nuniform float u_translucencyWrap;\nuniform vec4 u_weather;\nuniform float u_condensation;\n${wet ? wetness : ''}`,
+                `#include <common>\n${surfaceFragmentParameters}\n${caustics ? waterDisturbance : ''}\n${airParameters}\n${fan}\n${spotsParameters}\n${solidPattern}\nuniform vec3 u_translucencyColor;\nuniform float u_translucencyWrap;\nuniform vec4 u_weather;\nuniform float u_condensation;\n${wet ? `${coverGlsl}\n${wetness}` : ''}`,
             )
             .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${wetnessFragment}`)
             .replace('#include <map_fragment>', solidColorFragment)

@@ -212,7 +212,7 @@ export class App {
         this.atmosphere = this.createAtmosphere(preset.shadowMapSize);
         this.fixtureLights = new FixtureLights(this.scene, preset.pointLights);
         this.spotLights = new SpotLights(this.shared);
-        this.weather = new WeatherRig(this.scene, this.shared, weatherLayer, preset.particles);
+        this.weather = new WeatherRig(this.scene, this.shared, weatherLayer, preset.particles, [0, reflectiveLayer]);
         this.lightField = new LightField(this.renderer, this.shared, options.seed, {
             chunks: () => this.streamer.chunks,
             chunk: (coordinates) => this.streamer.chunk(coordinates),
@@ -485,6 +485,9 @@ export class App {
             windHere: this.atmosphere.wind,
             densityNear: (kind) => this.atmosphere.densityNear(kind),
             pools: () => this.steamingPools(focus),
+            renderer: this.renderer,
+            covers: () => Array.from(this.streamer.chunks, (chunk) => chunk.group),
+            coversVersion: this.streamer.version,
         });
         this.audio.weather({ ...heard, leaves: this.atmosphere.densityNear('leaves') });
         this.checkExit(focus);

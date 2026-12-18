@@ -2,7 +2,8 @@
 // the fragments only shape it: where it is, whether its place has any of it, how it is lit and fogged.
 // Defines: SHAPE_STREAK, SHAPE_MOTE, SHAPE_PUFF, SHAPE_FLAKE or SHAPE_GLOW; DENSITY_LAYER and
 // DENSITY_COMPONENT, where its density sits in the air (see `particleChannels`); and MIST for steam
-// rising off pools, whose motes sit where `PoolMist` puts them instead of filling a box.
+// rising off pools, whose motes sit where `PoolMist` puts them instead of filling a box; FROM_SKY for
+// what falls only where nothing stands overhead.
 
 uniform float u_time;
 uniform vec4 u_weather;
@@ -70,6 +71,12 @@ void main() {
     float top = u_center.y + u_boxBottom + u_boxSize.y;
     alpha *= 1.0 - smoothstep(0.75, 1.0, length(fromCenter.xz) / (0.5 * u_boxSize.x));
     alpha *= smoothstep(boxMin.y, boxMin.y + 0.6, at.y) * (1.0 - smoothstep(top - 0.8, top, at.y));
+    #ifdef FROM_SKY
+        // Under a roof, an awning or a ceiling it does not fall.
+        if (at.y < coverAt(at.xz) - 0.05) alpha = 0.0;
+        // Some drops catch more light than others.
+        alpha *= 0.45 + 0.55 * a_random.w;
+    #endif
 #endif
 
     vec3 toEye = cameraPosition - at;
