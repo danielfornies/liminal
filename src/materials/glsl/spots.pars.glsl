@@ -172,15 +172,20 @@ vec3 spotPool(vec4 rect, vec4 heights, vec3 lamps, vec3 position, vec3 normal) {
     facing *= spotReach(vec3(nearest.x, water, nearest.y), position, normal, 0.2, 40.0);
     if (facing <= 0.0) return vec3(0.0);
 
+    // The water glows like a panel: its lamps' light spread over its area, and the room's light given back.
+    // A surface sees that panel through its view factor, area / (area + pi range^2) for a disc, so a big pool
+    // lights the ceiling over it no brighter than a small one does, and the light falls away with height.
     float lampCount = 2.0 * (floor(size.x / 3.0) + floor(size.y / 3.0));
+    float area = size.x * size.y;
+    float view = area / (area + 3.1416 * range * range);
     vec3 roomLight = sampleLightField(vec3(nearest.x, water + 0.5, nearest.y)).rgb;
-    vec3 incoming = lamps * lampCount * 0.09 + roomLight * 0.5 * heights.z;
+    vec3 incoming = (lamps * lampCount * 8.0 / area + roomLight * 0.3 * heights.z) * view;
     // On a wall the network stretches with height, as it does where light strikes it at a slant.
     vec2 at = (position.xz + vec2(0.0, position.y * 0.6) * (1.0 - abs(normal.y))) * 0.3;
     float caustic = causticPattern(at, u_time * 0.35) + causticPattern(at * 0.7 + 0.31, u_time * 0.28 + 2.0);
     float sharpness = 1.0 - smoothstep(4.0, 18.0, range);
-    float shimmer = mix(0.7, 0.1 + 2.0 * caustic, sharpness);
-    float spread = 1.0 / (1.0 + range * range * 0.025);
+    // The network carries on average as much light as the blur far off; its brightest threads about twice that.
+    float shimmer = mix(0.7, 0.25 + 1.4 * caustic, sharpness);
     float fade = 1.0 - smoothstep(9.0, 14.0, range);
-    return incoming * shimmer * facing * spread * fade;
+    return incoming * shimmer * facing * fade;
 }

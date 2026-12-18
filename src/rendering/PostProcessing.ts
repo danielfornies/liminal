@@ -16,9 +16,9 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import type { Vec3 } from '../types/geometry';
+import { EyeAdaptationPass, GlareBloomPass } from './EyeAdaptation';
 import fullscreenVertex from './glsl/fullscreen.vert.glsl?raw';
 import gradeFragment from './glsl/grade.frag.glsl?raw';
 import type { QualityPreset } from './quality';
@@ -235,7 +235,10 @@ const dream = {
     u_chromaBleed: { value: 0.6 },
 };
 
-/** HDR scene → ambient occlusion → bloom → tone mapping → film grade (soft focus, fringes, glow, fade, grain, dither). */
+/**
+ * HDR scene → ambient occlusion → the eye stopping down against glare → bloom → tone mapping → film grade
+ * (soft focus, fringes, glow, fade, grain, dither).
+ */
 export class PostProcessing {
     private readonly composer: EffectComposer;
     private readonly ambientOcclusion: AmbientOcclusionPass;
@@ -277,7 +280,8 @@ export class PostProcessing {
         this.composer.addPass(this.ambientOcclusion);
         this.composer.addPass(new StatePass(() => camera.layers.enable(airLayer)));
         this.composer.addPass(new StatePass(() => (renderer.shadowMap.autoUpdate = true)));
-        this.composer.addPass(new UnrealBloomPass(new Vector2(size.x / 2, size.y / 2), 0.55, 0.7, 1.05));
+        this.composer.addPass(new EyeAdaptationPass());
+        this.composer.addPass(new GlareBloomPass(new Vector2(size.x / 2, size.y / 2), 0.6, 0.6, 1.4, 0.6));
         this.composer.addPass(new OutputPass());
         this.grade = new ShaderPass({
             uniforms: {
