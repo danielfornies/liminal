@@ -1,16 +1,16 @@
 :root {
-    --ink: #e9f1ef;
-    --muted: #9fb3ae;
-    --panel: rgba(12, 22, 24, 0.72);
-    --accent: #6fd3d6;
     --paper: #e8e1d3;
     --paper-dim: rgba(232, 225, 211, 0.6);
     --paper-faint: rgba(232, 225, 211, 0.32);
     --stamp: #ff8a3a;
+    --record: #ff5a3c;
+    --halo:
+        0 0 8px rgba(0, 0, 0, 0.85),
+        0 0 2px rgba(0, 0, 0, 0.9);
     --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
     --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
     font-family: 'Futura', 'Century Gothic', 'Avenir Next', system-ui, sans-serif;
-    color: var(--ink);
+    color: var(--paper);
 }
 
 html,
@@ -327,10 +327,16 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .title-screen,
     .title-screen *,
+    .title-screen *::before,
+    .title-screen *::after,
     .title-screen::after,
     .minimap,
-    .minimap * {
+    .minimap *,
+    .architect,
+    .architect *,
+    .architect *::before {
         animation: none !important;
     }
 }
@@ -446,34 +452,16 @@ body {
     }
 }
 
-dl {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 4px 14px;
-    margin: 22px 0 0;
-    font-size: 13px;
-}
-
-dt {
-    font-family: ui-monospace, monospace;
-    color: var(--accent);
-}
-
-dd {
-    margin: 0;
-    color: var(--muted);
-}
-
 .hud {
     position: fixed;
-    left: 22px;
-    bottom: 18px;
+    left: 24px;
+    bottom: 20px;
     white-space: pre;
-    font-size: 13px;
-    letter-spacing: 0.14em;
+    font: 11px / 1.7 var(--mono);
+    letter-spacing: 0.2em;
     text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.7);
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+    color: rgba(232, 225, 211, 0.75);
+    text-shadow: var(--halo);
     pointer-events: none;
 }
 
@@ -517,31 +505,59 @@ dd {
     }
 }
 
+/* Architect mode, like a camera recording: a blinking red dot, and the keys in type with no panel. */
 .architect {
     position: fixed;
-    top: 18px;
-    left: 18px;
+    top: 22px;
+    left: 24px;
     display: none;
-    padding: 14px 18px;
-    background: var(--panel);
-    border-left: 2px solid #ff5a3c;
+    font: 11px / 1.5 var(--mono);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    text-shadow: var(--halo);
     pointer-events: none;
 }
 
 .architect.visible {
     display: block;
+    animation: surface 0.6s ease-out;
 }
 
 .architect h2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     margin: 0;
-    font-size: 13px;
-    font-weight: 500;
-    letter-spacing: 0.3em;
-    text-transform: uppercase;
+    font: inherit;
+    font-size: 12px;
+    letter-spacing: 0.34em;
+    color: var(--paper);
+}
+
+.architect h2::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--record);
+    box-shadow: 0 0 8px var(--record);
+    animation: blink 1.6s steps(1) infinite;
 }
 
 .architect dl {
-    margin-top: 10px;
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 4px 18px;
+    margin: 14px 0 0;
+}
+
+.architect dt {
+    color: rgba(232, 225, 211, 0.75);
+}
+
+.architect dd {
+    margin: 0;
+    color: rgba(232, 225, 211, 0.6);
 }
 
 .toast {
