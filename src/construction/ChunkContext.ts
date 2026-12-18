@@ -155,7 +155,7 @@ export class ChunkContext {
     }
 
     /** Floors above or below the floor plane so far, such as basins, steps and galleries. Chunk coordinates. */
-    get raisedFloors(): readonly Rect[] {
+    get raisedFloors(): readonly FloorRegion[] {
         return this.floorRegions;
     }
 
@@ -201,7 +201,12 @@ export class ChunkContext {
 
     addCircleCollider(center: Vec2, radius: number, span: ColliderSpan = {}): void {
         const scaled = radius * this.mesh.frameScale;
-        this.colliders.push({ shape: 'circle', center: this.toChunkPoint(center), radius: scaled, ...this.liftSpan(span) });
+        this.colliders.push({
+            shape: 'circle',
+            center: this.toChunkPoint(center),
+            radius: scaled,
+            ...this.liftSpan(span),
+        });
     }
 
     /** A thick line, such as a thin wall, a railing or a piece of a curved wall. */

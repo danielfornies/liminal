@@ -23,6 +23,7 @@ export const zoneIds = [
     'alley',
     'field',
     'desert',
+    'poolrooms',
 ] as const;
 export type ZoneId = (typeof zoneIds)[number];
 

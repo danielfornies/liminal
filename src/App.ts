@@ -10,6 +10,7 @@ import {
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { AudioEngine } from './audio/AudioEngine';
 import { airLayer, reflectiveLayer } from './construction/buildChunk';
+import type { OddityId } from './design/oddities';
 import { worldConfig } from './design/worldConfig';
 import { zones } from './design/zones';
 import { MaterialLibrary } from './materials/MaterialLibrary';
@@ -42,13 +43,15 @@ import { emptySave, loadSave, storeSave, type WorldExport } from './world/worldS
 export type DebugView = { position: Vec2; height: number; yaw: number; pitch: number };
 
 /**
- * `overrides` previews one zone or archetype everywhere; such a world is never saved.
+ * `overrides` previews one zone or archetype everywhere; such a world is never saved. `oddity` lets that
+ * oddity into every room, to look at it.
  */
 export type AppOptions = {
     seed: number;
     quality: QualityLevel;
     debugView?: DebugView;
     overrides?: LayoutOverrides;
+    oddity?: OddityId;
     /** Leaves the light field unbaked, for comparing with flat ambient light. */
     flatLight?: boolean;
 };
@@ -104,7 +107,7 @@ export class App {
             options.overrides,
         );
         this.library = new MaterialLibrary(this.shared, this.renderer.capabilities.getMaxAnisotropy());
-        this.streamer = new ChunkStreamer(this.scene, this.layout, this.library, preset.geometryDetail);
+        this.streamer = new ChunkStreamer(this.scene, this.layout, this.library, preset.geometryDetail, options.oddity);
         this.input = new PlayerInput(this.renderer.domElement);
         this.player = this.createPlayer();
         this.player.onFootstep = ({ surface, intensity }) => this.audio.footstep(surface, intensity);

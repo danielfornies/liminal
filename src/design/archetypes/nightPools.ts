@@ -1,8 +1,8 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBareBulb, addPendant } from '../../construction/elements/lighting';
-import { addFlight } from '../../construction/elements/stairs';
 import { addSunShaft } from '../../construction/elements/lightVolumes';
 import { addPool, type PoolFinish } from '../../construction/elements/pool';
+import { addFlight } from '../../construction/elements/stairs';
 import { addSkylight } from '../../construction/elements/structure';
 import { addArcade, addBarrelVault, addDropCeiling } from '../../construction/elements/vaults';
 import { addLounger } from '../../construction/props/spaProps';

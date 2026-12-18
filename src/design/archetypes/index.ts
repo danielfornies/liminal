@@ -12,10 +12,12 @@ import { nightPoolArchetypes } from './nightPools';
 import { officeArchetypes } from './office';
 import { palaceArchetypes } from './palace';
 import { parkingArchetypes } from './parking';
+import { poolroomArchetypes } from './poolrooms';
 import { saunaArchetypes } from './sauna';
 import { serviceArchetypes } from './service';
 import { spaArchetypes } from './spa';
 import { streetArchetypes } from './street';
+import { surrealArchetypes } from './surreal';
 
 /** Every room recipe, by id. Each names its zone and its odds there; the exit weighs 0, placed only by the layout. */
 export const archetypes = {
@@ -33,6 +35,8 @@ export const archetypes = {
     ...alleyArchetypes,
     ...fieldArchetypes,
     ...desertArchetypes,
+    ...poolroomArchetypes,
+    ...surrealArchetypes,
     ...exitArchetypes,
 } satisfies Record<string, Archetype>;
 

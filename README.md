@@ -1,6 +1,6 @@
 # Liminal
 
-A walking simulator through endless empty places: thermal baths and saunas, offices, a grand hotel and a mirror palace, night streets, back alleys, an arcade, a car park, concrete halls, empty lots and a desert, each leaking into the next. Somewhere in each world there is a way out; find the exit to finish. Built with three.js and TypeScript.
+A walking simulator through endless empty places: thermal baths and saunas, offices, a grand hotel and a mirror palace, night streets, back alleys, an arcade, a car park, concrete halls, empty lots, a desert and a white-tiled dream of pools, each leaking into the next. Somewhere in each world there is a way out; find the exit to finish. Built with three.js and TypeScript.
 
 ```sh
 pnpm install
@@ -38,6 +38,7 @@ In **architect mode**, these edits apply to the chunk you stand in or the edge y
 - `?quality=high|medium|low`
 - `?view=x,z,yawDegrees,pitchDegrees[,height]`: pins the camera and skips the title screen. Use it for screenshots; `height` stands the camera on a floor above or below the ground, such as a bridge or the bottom of a shaft.
 - `?zone=<id>` / `?archetype=<id>`: builds every chunk as that zone or room recipe, for checking one in isolation.
+- `?oddity=<id>`: puts that oddity (see below) in every chunk where it fits, for checking one in isolation.
 
 ## How the world stays stable
 
@@ -73,6 +74,38 @@ Rooms are not limited to walls along the grid. `construction/elements/` has the 
 Physics is layered, so floors can stack. A floor region can be any polygon, flat or sloped, and a collider can carry a `{ bottom, top }` span: it stops only bodies at its height, so you walk under a bridge and over the pit beneath it. A body stands on the highest floor within a step (`worldConfig.maximumStep`) of its feet, or on the bare ground beneath a gallery.
 
 Rooms built this way include the abyss, the monolith stair and the curved gallery (concrete halls), the rotunda (thermal halls), the drowned stair (night pools), the stairwell void (offices), the spiral gallery (hotel), the helix ramp (car park), subway stairs (back alleys), the overpass (night streets) and the stepwell (desert).
+
+## Dreams and oddities
+
+Now and then the world forgets what a place is for. After a room is built and before its shell goes up, `design/oddities.ts` may slip something strange into it:
+
+- a stray object from another zone
+- a set of furniture hanging from the ceiling
+- a lit door frame standing on its own, glowing from the front and empty from behind
+- a stair that climbs to nothing
+- floating rocks and spheres
+- a painted sky in place of a ceiling or wall
+- a door too small to use
+- rows of empty chairs facing a wall
+- a curtain hung across the room
+- a lamp afloat in a pool
+- a pool where no pool should be
+- a familiar object at the wrong scale
+- a chandelier in the open air
+- a cable that hangs out of the dark
+
+How strange a place gets follows a slow `strangenessAt` noise over the world, so whole wings stay ordinary while others drift into the uncanny; the odds and wing size are in `oddityConfig`. Oddities draw on their own random stream, so they never disturb the rooms they visit. Props can now be tilted and scaled (`PropPlacement.pose`), and their colliders scale with them.
+
+Some rooms are surreal by design (`archetypes/surreal.ts`):
+
+- an inverted office
+- a room built inside a palace hall
+- stairs to nowhere in the concrete halls
+- a colonnade hanging over the spa
+- a hotel dormitory
+- a living room left out in the field, on the street or in the desert
+
+The **Tiled Dream** zone (`zones/baths.ts`, `archetypes/poolrooms.ts`) is a family of white-tiled pool halls under even, sourceless light. It has wading halls, a sky basin with a door standing in the water, a slide hall with a spiral stair, and tiled quarters. The pieces these rooms share are in `construction/elements/surreal.ts`.
 
 ## Sound
 

@@ -130,11 +130,20 @@ export class MeshBatcher {
         return this.frame !== null;
     }
 
-    /** Draws with `placement` as the local frame, raised by `elevation`: +z is the prop's front. Frames nest. */
+    /**
+     * Draws with `placement` as the local frame, raised by `elevation`: +z is the prop's front. Frames nest.
+     * A placement's pose turns, tips and scales the frame about its origin.
+     */
     withFrame(placement: PropPlacement, draw: () => void, elevation = 0): void {
         const previous = this.frame;
         const [x, z] = placement.position;
-        const local = new Matrix4().makeRotationY((placement.turns * Math.PI) / 2).setPosition(x, elevation, z);
+        const pose = placement.pose ?? {};
+        const local = new Matrix4()
+            .makeRotationY((placement.turns * Math.PI) / 2 + (pose.yaw ?? 0))
+            .setPosition(x, elevation, z);
+        if (pose.pitch) local.multiply(new Matrix4().makeRotationX(pose.pitch));
+        if (pose.roll) local.multiply(new Matrix4().makeRotationZ(pose.roll));
+        if (pose.scale !== undefined && pose.scale !== 1) local.scale(new Vector3(pose.scale, pose.scale, pose.scale));
         this.frame = previous ? previous.clone().multiply(local) : local;
         try {
             draw();
@@ -151,11 +160,25 @@ export class MeshBatcher {
         return [scratchVector.x, scratchVector.y, scratchVector.z];
     }
 
-    /** A rect of the current frame, in chunk coordinates. Exact, since frames only turn by quarters. */
+    /**
+     * A rect of the current frame, in chunk coordinates: the bounds of its four corners, exact when the
+     * frame turns by quarters and covering it when a pose sets it askew.
+     */
     toChunkRect(rect: Rect): Rect {
-        const [ax, , az] = this.toChunk([rect.x0, 0, rect.z0]);
-        const [bx, , bz] = this.toChunk([rect.x1, 0, rect.z1]);
-        return { x0: Math.min(ax, bx), z0: Math.min(az, bz), x1: Math.max(ax, bx), z1: Math.max(az, bz) };
+        const corners = [
+            this.toChunk([rect.x0, 0, rect.z0]),
+            this.toChunk([rect.x1, 0, rect.z0]),
+            this.toChunk([rect.x1, 0, rect.z1]),
+            this.toChunk([rect.x0, 0, rect.z1]),
+        ];
+        const xs = corners.map(([x]) => x);
+        const zs = corners.map(([, , z]) => z);
+        return { x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs) };
+    }
+
+    /** How much the current frame scales lengths: 1 unless a pose grows or shrinks a prop. */
+    get frameScale(): number {
+        return this.frame ? scratchVector.setFromMatrixColumn(this.frame, 0).length() : 1;
     }
 
     /** A flat quad. Corner order does not matter: winding follows `normal`. UVs default to planar. */

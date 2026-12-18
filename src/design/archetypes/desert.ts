@@ -1,8 +1,8 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { signedArea } from '../../construction/MeshBatcher';
 import { addSunkenFloor } from '../../construction/elements/platforms';
 import { addFlight } from '../../construction/elements/stairs';
 import { addArcade } from '../../construction/elements/vaults';
+import { signedArea } from '../../construction/MeshBatcher';
 import { addStreetLamp } from '../../construction/props/cityProps';
 import { addColumnStump, addLoneDoorframe, addWallFragment } from '../../construction/props/outdoorProps';
 import { addLounger } from '../../construction/props/spaProps';

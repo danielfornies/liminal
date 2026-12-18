@@ -1,5 +1,6 @@
 import type { Scene } from 'three';
 import { type BuiltChunk, buildChunk, disposeChunk } from '../construction/buildChunk';
+import type { OddityId } from '../design/oddities';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
 import { lightColor, lightLevel } from '../shared/lightBehavior';
@@ -21,6 +22,8 @@ export class ChunkStreamer {
         private readonly library: MaterialLibrary,
         /** Geometry detail for curved surfaces, from the quality preset. */
         private readonly detail = 1,
+        /** An oddity to let into every room, to look at it; otherwise they come by chance. */
+        private readonly oddity?: OddityId,
     ) {}
 
     get pendingCount(): number {
@@ -111,7 +114,13 @@ export class ChunkStreamer {
     }
 
     private load(coordinates: ChunkCoordinates): LoadedChunk {
-        const chunk = { ...buildChunk(this.layout.commitInfo(coordinates), this.library, this.detail), coordinates };
+        const chunk = {
+            ...buildChunk(this.layout.commitInfo(coordinates), this.library, this.detail, {
+                always: !!this.oddity,
+                only: this.oddity,
+            }),
+            coordinates,
+        };
         this.loaded.set(chunkKey(coordinates), chunk);
         this.scene.add(chunk.group);
         return chunk;

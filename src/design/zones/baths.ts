@@ -2,7 +2,10 @@ import type { ZoneDefinition } from '../../types/zones';
 
 const enclosedSky = (color: string) => ({ zenithColor: color, stars: 0, clouds: 0 });
 
-/** Tiled water halls: the spa at the heart of the world, its service corridors, the night pools and saunas. */
+/**
+ * Tiled water halls: the spa at the heart of the world, its service corridors, the night pools and saunas,
+ * and the tiled dream: white tile and clear water going on further than any building could.
+ */
 export const bathZones = {
     spa: {
         label: 'Thermal Halls',
@@ -94,6 +97,29 @@ export const bathZones = {
             reflection: { intensity: 0 },
             grade: { tint: [1.1, 0.92, 0.82], saturation: 0.9, contrast: 1.1, vignette: 0.8 },
             particles: { steam: 0.8 },
+        },
+    },
+    poolrooms: {
+        label: 'Tiled Dream',
+        mapColor: '#bfeef0',
+        enclosure: 'indoor',
+        ceilingHeight: 4.6,
+        wainscotHeight: 4.6,
+        form: { cornerRadius: 1.4, ceilingCove: 0.7, floorCove: 0.2, arches: true },
+        materials: { floor: 'dreamFloor', ceiling: 'dreamWall', wallLower: 'dreamWall', wallUpper: 'dreamWall' },
+        edges: { open: 0.3, wide: 0.4, door: 0.25, wall: 0.05 },
+        footsteps: 'tile',
+        soundscape: { beds: { water: 0.9, hum: 0.12, drone: 0.12 }, reverb: 0.95, eventsPerMinute: 0.5 },
+        atmosphere: {
+            fog: { color: '#d9eeee', densityPerMeter: 0.011 },
+            sky: enclosedSky('#eef8f8'),
+            hemisphere: { skyColor: '#f4fbfb', groundColor: '#a9c9c8', intensity: 0.85 },
+            sun: { intensity: 5, color: '#fffaf0' },
+            environment: { intensity: 0.45 },
+            exposure: 0.85,
+            reflection: { intensity: 1 },
+            grade: { tint: [0.99, 1.02, 1.03], saturation: 0.8, contrast: 0.98, vignette: 0.35 },
+            particles: { dust: 0.06 },
         },
     },
 } as const satisfies Record<string, ZoneDefinition>;

@@ -1,5 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute, Group, type Material, Mesh } from 'three';
 import { archetypes } from '../design/archetypes';
+import { addOddities, type OddityOptions } from '../design/oddities';
 import type { AnimatedMaterial, MaterialLibrary } from '../materials/MaterialLibrary';
 import { hash } from '../shared/random';
 import type { Beam, ChunkContents, ChunkInfo } from '../types/chunk';
@@ -63,8 +64,16 @@ export const reflectiveLayer = 1;
  */
 export const airLayer = 2;
 
-/** Runs the chunk's archetype, wraps it in its shell and turns the batches into meshes. */
-export const buildChunk = (info: ChunkInfo, library: MaterialLibrary, detail = 1): BuiltChunk => {
+/**
+ * Runs the chunk's archetype, lets in whatever oddity the chunk holds, wraps it in its shell and turns the
+ * batches into meshes.
+ */
+export const buildChunk = (
+    info: ChunkInfo,
+    library: MaterialLibrary,
+    detail = 1,
+    oddities: OddityOptions = {},
+): BuiltChunk => {
     const context = new ChunkContext(info, detail);
     try {
         archetypes[info.record.archetype].build(context);
@@ -73,6 +82,11 @@ export const buildChunk = (info: ChunkInfo, library: MaterialLibrary, detail = 1
             `Archetype ${info.record.archetype} failed at ${info.coordinates.x},${info.coordinates.z}`,
             error,
         );
+    }
+    try {
+        addOddities(context, oddities);
+    } catch (error) {
+        console.error(`Oddities failed at ${info.coordinates.x},${info.coordinates.z}`, error);
     }
     buildShell(context);
 

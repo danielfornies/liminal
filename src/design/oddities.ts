@@ -1,0 +1,768 @@
+import type { ChunkContext } from '../construction/ChunkContext';
+import { addBareBulb } from '../construction/elements/lighting';
+import { addPool } from '../construction/elements/pool';
+import { addFlight } from '../construction/elements/stairs';
+import {
+    addCurtain,
+    addDoorToNowhere,
+    addFloatingRock,
+    addPaintedSky,
+    addPlainChair,
+    addSkyWindow,
+    addTinyDoor,
+    type DoorwayFill,
+} from '../construction/elements/surreal';
+import { addArcadeCabinet, addCar, addVendingMachine, carPaints } from '../construction/props/cityProps';
+import {
+    addArmchair,
+    addBed,
+    addChandelier,
+    addLampTable,
+    addLuggageCart,
+    addUrn,
+} from '../construction/props/grandProps';
+import {
+    addConferenceTable,
+    addCrtMonitor,
+    addDesk,
+    addFilingCabinet,
+    addOfficeChair,
+    addWaterCooler,
+} from '../construction/props/officeProps';
+import { addSwingSet } from '../construction/props/outdoorProps';
+import { addBucket, addSaunaStove } from '../construction/props/saunaProps';
+import { addBench, addLounger, addPlant } from '../construction/props/spaProps';
+import { lerp, smoothstep } from '../shared/math';
+import { typedKeys } from '../shared/objects';
+import { hash, SeededRandom, valueNoise } from '../shared/random';
+import { expandRect, rectAround, rectsOverlap } from '../shared/rect';
+import type { PropPlacement, PropPose, QuarterTurns, Rect, Vec2 } from '../types/geometry';
+import { type FloorRegion, type Side, sides, type ZoneId } from '../types/world';
+import { regionContains } from '../world/WorldPhysics';
+import { claimFreeSpot } from './archetypes/recipes';
+import { worldConfig } from './worldConfig';
+
+/**
+ * How often the world stops making sense. A slow noise over the world sets how strange each wing is, so
+ * whole stretches stay plausible and others fray: there, most rooms hold something that should not be there.
+ */
+export const oddityConfig = {
+    /** Odds that a room holds an oddity, where reality holds and where it frays most. */
+    chance: [0.1, 0.55] as Vec2,
+    /** Odds of a second oddity in a room that has one. */
+    another: 0.3,
+    /** Metres across a wing of strangeness. */
+    wingMeters: 72,
+    /** Rooms of the tiled dream are strange more often still. */
+    dreamBonus: 0.25,
+} as const;
+
+/** Where things belong. An object is strange anywhere but its home. */
+type Home = 'bath' | 'office' | 'grand' | 'street' | 'land' | 'dream';
+
+const homes: Record<ZoneId, Home> = {
+    spa: 'bath',
+    service: 'bath',
+    nightPools: 'bath',
+    sauna: 'bath',
+    office: 'office',
+    parking: 'office',
+    hotel: 'grand',
+    palace: 'grand',
+    brutalist: 'grand',
+    arcade: 'street',
+    street: 'street',
+    alley: 'street',
+    field: 'land',
+    desert: 'land',
+    poolrooms: 'dream',
+};
+
+/** Rooms whose solid walls stay bare, so a window or a door can appear in them without meeting a mural. */
+const bareWalledZones: readonly ZoneId[] = ['office', 'parking', 'nightPools', 'sauna', 'poolrooms'];
+
+/** Rooms whose ceiling is a plain plane at their ceiling height, so things can hang from it. */
+const flatCeilingZones: readonly ZoneId[] = [
+    'spa',
+    'service',
+    'sauna',
+    'office',
+    'parking',
+    'hotel',
+    'palace',
+    'brutalist',
+    'arcade',
+    'poolrooms',
+];
+
+/** Something that can turn up where it does not belong: its home, footprint (x by z) and height. */
+type Stray = {
+    home: Home;
+    size: Vec2;
+    height: number;
+    draw: (context: ChunkContext, placement: PropPlacement) => void;
+};
+
+const strays: Stray[] = [
+    { home: 'grand', size: [1.7, 2.25], height: 1.35, draw: (context, placement) => addBed(context, placement) },
+    { home: 'grand', size: [0.85, 0.85], height: 1, draw: (context, placement) => addArmchair(context, placement) },
+    { home: 'grand', size: [0.7, 0.7], height: 1.25, draw: (context, placement) => addLampTable(context, placement) },
+    { home: 'grand', size: [0.7, 0.7], height: 1.6, draw: (context, placement) => addUrn(context, placement) },
+    { home: 'grand', size: [1.1, 0.7], height: 1.9, draw: addLuggageCart },
+    {
+        home: 'office',
+        size: [1.5, 1.5],
+        height: 1.2,
+        draw: (context, placement) =>
+            context.withFrame(placement, () => {
+                addDesk(context, { position: [0, -0.35], turns: 0 });
+                addCrtMonitor(context, { position: [0, -0.35], turns: 0 }, true);
+                addOfficeChair(context, { position: [0.1, 0.4], turns: 2, pose: { yaw: 0.4 } });
+            }),
+    },
+    { home: 'office', size: [0.65, 0.65], height: 1.05, draw: addOfficeChair },
+    { home: 'office', size: [0.5, 0.7], height: 1.35, draw: addFilingCabinet },
+    { home: 'office', size: [0.45, 0.45], height: 1.35, draw: addWaterCooler },
+    { home: 'bath', size: [0.7, 2.1], height: 1, draw: addLounger },
+    { home: 'bath', size: [0.8, 0.8], height: 1.6, draw: (context, placement) => addPlant(context, placement) },
+    { home: 'bath', size: [1.8, 0.5], height: 0.5, draw: (context, placement) => addBench(context, placement) },
+    { home: 'bath', size: [1.3, 1.3], height: 1.1, draw: addSaunaStove },
+    {
+        home: 'street',
+        size: [0.95, 0.85],
+        height: 1.9,
+        draw: (context, placement) => addVendingMachine(context, placement),
+    },
+    {
+        home: 'street',
+        size: [0.8, 1],
+        height: 1.9,
+        draw: (context, placement) =>
+            addArcadeCabinet(context, placement, 'neonPink', { isOn: true, castsLight: true }),
+    },
+    {
+        home: 'street',
+        size: [1.9, 4.6],
+        height: 1.5,
+        draw: (context, placement) => addCar(context, placement, context.random.pick(carPaints)),
+    },
+    { home: 'land', size: [3.5, 1.8], height: 2.4, draw: addSwingSet },
+    {
+        home: 'dream',
+        size: [0.55, 0.55],
+        height: 0.95,
+        draw: (context, placement) => addPlainChair(context, placement),
+    },
+];
+
+/** Everyday things to blow up to a giant's size or shrink to a doll's. */
+const resizable: Stray[] = [
+    ...strays.filter((stray) => stray.size[0] < 1 && stray.size[1] < 1),
+    { home: 'bath', size: [0.4, 0.4], height: 0.4, draw: addBucket },
+];
+
+const isIndoor = (context: ChunkContext) => !context.isOutdoor;
+const homeOf = (context: ChunkContext): Home => homes[context.info.record.zone];
+
+/** The highest an object may stand: just under the ceiling indoors, well up in the air outdoors. */
+const headroom = (context: ChunkContext): number => (context.isOutdoor ? 14 : context.ceilingHeight - 0.25);
+
+/** Whether nothing hangs from or opens in the ceiling over `rect`, and no gallery runs beneath it. */
+const ceilingClear = (context: ChunkContext, rect: Rect): boolean =>
+    !context.ceilingHoles.some((hole) => rectsOverlap(hole, rect)) &&
+    !context.raisedFloors.some((floor) => floor.height > 0.3 && rectsOverlap(floor, rect));
+
+const quarter = (random: SeededRandom): QuarterTurns => random.pick([0, 1, 2, 3] as const);
+
+/** The half-extents of a footprint `size` once turned, widened to cover any yaw when it is set askew. */
+const halfOf = ([width, depth]: Vec2, turns: QuarterTurns, askew: boolean): Vec2 => {
+    if (askew) {
+        const radius = Math.hypot(width, depth) / 2;
+        return [radius, radius];
+    }
+    return turns % 2 ? [depth / 2, width / 2] : [width / 2, depth / 2];
+};
+
+/**
+ * One of the ways a thing can be wrong where it stands: upright but turned a little off, sinking into the
+ * floor at a tilt, or hovering a little way above it.
+ */
+const strangePose = (context: ChunkContext, random: SeededRandom, height: number): Omit<PropPlacement, 'position'> => {
+    const turns = quarter(random);
+    const yaw = random.range(-0.5, 0.5);
+    const roll = random.next();
+    if (roll < 0.45) return { turns, pose: { yaw } };
+    if (roll < 0.75) {
+        const tilt: PropPose = {
+            yaw,
+            pitch: random.range(0.08, 0.28) * (random.chance(0.5) ? 1 : -1),
+            roll: random.range(0.04, 0.2) * (random.chance(0.5) ? 1 : -1),
+        };
+        return { turns, pose: tilt, elevation: -height * random.range(0.2, 0.45) };
+    }
+    const lift = random.range(0.35, 1.5);
+    if (lift + height > headroom(context)) return { turns, pose: { yaw } };
+    return { turns, pose: { yaw, pitch: random.range(-0.12, 0.12), roll: random.range(-0.12, 0.12) }, elevation: lift };
+};
+
+/** The ground under `position`, plus `elevation` when the pose lifts or sinks it from there. */
+const grounded = (context: ChunkContext, position: Vec2, elevation?: number): number | undefined =>
+    elevation === undefined ? undefined : context.groundHeight(position) + elevation;
+
+const strayObject = (context: ChunkContext, random: SeededRandom): boolean => {
+    const home = homeOf(context);
+    const room = headroom(context);
+    const candidates = strays.filter((stray) => stray.home !== home && stray.height < room);
+    if (!candidates.length) return false;
+
+    const stray = random.pick(candidates);
+    const { turns, pose, elevation } = strangePose(context, random, stray.height);
+    const position = claimFreeSpot(context, random, halfOf(stray.size, turns, true));
+    if (!position) return false;
+
+    stray.draw(context, { position, turns, pose, elevation: grounded(context, position, elevation) });
+    return true;
+};
+
+/** A set of furniture that belongs together, laid out round its origin in `size`. */
+type FurnitureSet = { size: Vec2; height: number; draw: (context: ChunkContext) => void };
+
+const furnitureSets: FurnitureSet[] = [
+    {
+        size: [2.2, 1.6],
+        height: 1.25,
+        draw: (context) => {
+            addArmchair(context, { position: [-0.5, 0.1], turns: 0, pose: { yaw: 0.3 } });
+            addLampTable(context, { position: [0.55, -0.35], turns: 0 });
+        },
+    },
+    {
+        size: [1.6, 1.6],
+        height: 1.2,
+        draw: (context) => {
+            addDesk(context, { position: [0, -0.35], turns: 0 });
+            addCrtMonitor(context, { position: [0, -0.35], turns: 0 }, true);
+            addOfficeChair(context, { position: [0, 0.45], turns: 2 });
+        },
+    },
+    {
+        size: [2.6, 2.4],
+        height: 1.35,
+        draw: (context) => {
+            addBed(context, { position: [0, 0], turns: 0 });
+            addLampTable(context, { position: [1.25, -0.8], turns: 0 });
+        },
+    },
+    {
+        size: [3.2, 2.4],
+        height: 1.05,
+        draw: (context) => {
+            addConferenceTable(context, { position: [0, 0], turns: 0 }, 2.2);
+            for (const x of [-0.6, 0.6])
+                for (const side of [-1, 1] as const)
+                    addOfficeChair(context, { position: [x, side * 0.85], turns: side > 0 ? 2 : 0 });
+        },
+    },
+    {
+        size: [2.4, 2],
+        height: 0.95,
+        draw: (context) => {
+            for (const [x, z, turns] of [
+                [-0.6, 0.6, 2],
+                [0.6, 0.6, 2],
+                [-0.6, -0.6, 0],
+                [0.6, -0.6, 0],
+            ] as [number, number, QuarterTurns][])
+                addPlainChair(context, { position: [x, z], turns });
+        },
+    },
+];
+
+/**
+ * A corner of a room hanging upside down from the ceiling, lamp still lit; sometimes with its twin
+ * standing the right way up on the floor beneath, as if the room were reflected in its own ceiling.
+ */
+const invertedRoom = (context: ChunkContext, random: SeededRandom): boolean => {
+    const set = random.pick(furnitureSets.filter((candidate) => candidate.height < context.ceilingHeight - 1.3));
+    if (!set) return false;
+
+    const turns = quarter(random);
+    const half = halfOf(set.size, turns, false);
+    const { size, ceilingHeight } = context;
+    const bottom = ceilingHeight - set.height;
+    const hangsLow = bottom < worldConfig.bodyHeight + 0.1;
+    const twin = random.chance(0.5);
+    for (let attempt = 0; attempt < 24; attempt++) {
+        const position: Vec2 = [
+            random.range(2.4 + half[0], size - 2.4 - half[0]),
+            random.range(2.4 + half[1], size - 2.4 - half[1]),
+        ];
+        const footprint = rectAround(position, half[0], half[1]);
+        if (!ceilingClear(context, expandRect(footprint, 0.4)) || !context.isClear(footprint)) continue;
+        // Anything hanging to head height, or with its twin beneath, needs the floor under it kept clear.
+        const around = expandRect(footprint, 0.9);
+        const needsFloor = hangsLow || twin;
+        if (needsFloor && (!context.isClear(around) || !context.placement.isFree(around))) continue;
+
+        if (needsFloor) context.placement.reserve(around);
+        if (hangsLow) context.addBoxCollider(footprint, { bottom, top: ceilingHeight });
+        context.withFrame({ position, turns, elevation: ceilingHeight, pose: { roll: Math.PI } }, () =>
+            set.draw(context),
+        );
+        if (twin) context.withFrame({ position, turns }, () => set.draw(context));
+        return true;
+    }
+    return false;
+};
+
+const doorFill = (random: SeededRandom): DoorwayFill => random.weighted({ light: 0.45, sky: 0.32, empty: 0.23 });
+
+/** The widest pool basin in the room, if any: the water floor with the most area. */
+const widestWater = (context: ChunkContext): FloorRegion | undefined =>
+    [...context.waterFloors].sort((a, b) => (b.x1 - b.x0) * (b.z1 - b.z0) - (a.x1 - a.x0) * (a.z1 - a.z0))[0];
+
+/** A point inside the water floor `region` with `half` to spare all round, or none. */
+const pointInWater = (region: FloorRegion, random: SeededRandom, half: number): Vec2 | undefined => {
+    if (region.x1 - region.x0 < half * 2 + 0.4 || region.z1 - region.z0 < half * 2 + 0.4) return undefined;
+
+    for (let attempt = 0; attempt < 12; attempt++) {
+        const point: Vec2 = [
+            random.range(region.x0 + half, region.x1 - half),
+            random.range(region.z0 + half, region.z1 - half),
+        ];
+        const corners: Vec2[] = [
+            [point[0] - half, point[1] - half],
+            [point[0] + half, point[1] - half],
+            [point[0] - half, point[1] + half],
+            [point[0] + half, point[1] + half],
+        ];
+        if (corners.every((corner) => regionContains(region, corner))) return point;
+    }
+    return undefined;
+};
+
+/**
+ * A door standing on its own, full of light or sky from the front; now and then up to its knees in a
+ * pool, or one of a row of doors one behind another, only the last of them lit.
+ */
+const doorToNowhere = (context: ChunkContext, random: SeededRandom): boolean => {
+    const water = widestWater(context);
+    if (water && random.chance(0.6)) {
+        const position = pointInWater(water, random, 0.9);
+        if (position) {
+            const turns = quarter(random);
+            addDoorToNowhere(
+                context,
+                { position, turns, elevation: water.height },
+                { fill: doorFill(random), height: Math.min(2.9, 2.1 - water.height) },
+            );
+            return true;
+        }
+    }
+    const turns = quarter(random);
+    if (random.chance(0.25)) {
+        const count = random.integer(3, 5);
+        const length = (count - 1) * 1.7;
+        const along: Vec2 = turns % 2 ? [length / 2 + 1, 0.9] : [0.9, length / 2 + 1];
+        const center = claimFreeSpot(context, random, along);
+        if (center) {
+            for (let door = 0; door < count; door++) {
+                const offset = -length / 2 + door * 1.7;
+                const position: Vec2 = turns % 2 ? [center[0] + offset, center[1]] : [center[0], center[1] + offset];
+                addDoorToNowhere(
+                    context,
+                    { position, turns },
+                    { fill: door === count - 1 ? 'light' : 'empty', leaf: door === count - 1 },
+                );
+            }
+            return true;
+        }
+    }
+    const position = claimFreeSpot(context, random, turns % 2 ? [1.2, 0.8] : [0.8, 1.2]);
+    if (!position) return false;
+
+    addDoorToNowhere(
+        context,
+        { position, turns: turns % 2 ? 1 : 0, pose: { yaw: random.range(-0.25, 0.25) } },
+        {
+            fill: doorFill(random),
+        },
+    );
+    return true;
+};
+
+/** A flight of steps climbing out of the floor to stop in the air, with nothing at the top. */
+const stairToNowhere = (context: ChunkContext, random: SeededRandom): boolean => {
+    const rise = Math.min(random.range(1.6, 3.8), headroom(context) - 2.1);
+    if (rise < 1.4) return false;
+
+    const width = random.range(1.1, 1.8);
+    const length = Math.ceil(rise / 0.18) * 0.3;
+    const turns = quarter(random);
+    const heading = (turns * Math.PI) / 2;
+    const [dx, dz] = [Math.round(Math.cos(heading)), Math.round(Math.sin(heading))];
+    const half: Vec2 = dx ? [length / 2 + 0.8, width / 2] : [width / 2, length / 2 + 0.8];
+    const center = claimFreeSpot(context, random, half);
+    if (!center) return false;
+
+    const start: Vec2 = [center[0] - (dx * length) / 2, center[1] - (dz * length) / 2];
+    if (context.isOutdoor) context.flatten(rectAround(center, half[0] + 0.3, half[1] + 0.3));
+    addFlight(context, {
+        start,
+        heading,
+        width,
+        from: 0,
+        to: rise,
+        material: random.pick(['concrete', 'marbleWhite', 'dreamFloor', context.info.zone.materials.floor] as const),
+        sideMaterial: random.pick(['concrete', 'plaster', 'marbleWhite'] as const),
+        support: { kind: 'solid', base: -0.4 },
+        left: false,
+        right: false,
+    });
+    if (random.chance(0.45)) {
+        const [x, z] = [start[0] + dx * (length - 0.4), start[1] + dz * (length - 0.4)];
+        addBareBulb(context, [x, rise + 2.3, z], { cableTop: context.isOutdoor ? 60 : context.ceilingHeight });
+    }
+    return true;
+};
+
+/** Something hanging in the air that nothing holds up: a mirror ball, or outdoors a boulder over the roofs. */
+const floatingThing = (context: ChunkContext, random: SeededRandom): boolean => {
+    const { size } = context;
+    if (context.isOutdoor && random.chance(0.6)) {
+        const radius = random.range(1.6, 3.2);
+        const center: Vec2 = [random.range(radius + 1, size - radius - 1), random.range(radius + 1, size - radius - 1)];
+        addFloatingRock(
+            context,
+            [center[0], random.range(7, 13), center[1]],
+            radius,
+            random.pick(['sandstone', 'concrete', 'grimeConcrete'] as const),
+        );
+        return true;
+    }
+    const radius = context.isOutdoor ? random.range(0.8, 1.6) : random.range(0.28, 0.6);
+    const high = headroom(context) - radius - 0.3;
+    const low = random.chance(0.5) || high < 2 + radius;
+    const position = claimFreeSpot(context, random, [radius, radius], { clearance: low ? 0.9 : 0.2 });
+    if (!position) return false;
+
+    const ground = context.groundHeight(position);
+    const height =
+        ground + (low ? radius + random.range(0.12, 0.4) : random.range(2 + radius, Math.max(2 + radius, high)));
+    context.mesh.sphere('chrome', [position[0], height, position[1]], radius, 40);
+    context.addCircleCollider(position, radius, { bottom: height - radius, top: height + radius });
+    return true;
+};
+
+/** Daylight where there can be none: a window onto a fair sky in a bare wall, or a painted sky overhead. */
+const impossibleSky = (context: ChunkContext, random: SeededRandom): boolean => {
+    const walls = sides.filter((side) => context.info.edges[side].shape.kind === 'wall');
+    if (walls.length && bareWalledZones.includes(context.info.record.zone) && random.chance(0.55)) {
+        const side = random.pick(walls);
+        const width = random.range(1.4, 3.2);
+        const along = random.range(2.6 + width / 2, context.size - 2.6 - width / 2);
+        const bottom = Math.min(1.1, context.ceilingHeight * 0.3);
+        const top = Math.min(context.ceilingHeight - 0.35, bottom + random.range(1.3, 2.4));
+        if (top - bottom < 0.9) return false;
+
+        addSkyWindow(context, side, [along - width / 2, along + width / 2], [bottom, top]);
+        return true;
+    }
+    if (!flatCeilingZones.includes(context.info.record.zone)) return false;
+
+    const [width, depth] = [random.range(3, 7), random.range(3, 7)];
+    for (let attempt = 0; attempt < 16; attempt++) {
+        const x = random.range(1.8, context.size - 1.8 - width);
+        const z = random.range(1.8, context.size - 1.8 - depth);
+        const rect = { x0: x, z0: z, x1: x + width, z1: z + depth };
+        if (!ceilingClear(context, expandRect(rect, 0.3))) continue;
+
+        addPaintedSky(context, rect);
+        return true;
+    }
+    return false;
+};
+
+/** A door no higher than a child, low in a bare wall, light leaking round it. */
+const tinyDoor = (context: ChunkContext, random: SeededRandom): boolean => {
+    const walls = sides.filter((side) => context.info.edges[side].shape.kind === 'wall');
+    if (!walls.length) return false;
+
+    const side: Side = random.pick(walls);
+    for (let attempt = 0; attempt < 10; attempt++) {
+        const along = random.range(3, context.size - 3);
+        const [x, z] = {
+            n: [along, 0.5],
+            s: [along, context.size - 0.5],
+            w: [0.5, along],
+            e: [context.size - 0.5, along],
+        }[side];
+        const front = rectAround([x, z], 0.5);
+        if (!context.isClear(front) || !context.placement.isFree(front, { borderMargin: 0 })) continue;
+
+        context.placement.reserve(front);
+        const scale = random.range(0.8, 1.15);
+        addTinyDoor(context, side, along, 0.5 * scale, 0.85 * scale);
+        return true;
+    }
+    return false;
+};
+
+/**
+ * Rows of chairs facing something as if waiting for it to begin: a television left on, a door full of
+ * light, a lamp. One chair has fallen over.
+ */
+const audience = (context: ChunkContext, random: SeededRandom): boolean => {
+    const [columns, rows] = [random.integer(3, 5), random.integer(2, 3)];
+    const turns = quarter(random);
+    const [width, depth] = [columns * 0.75, rows * 0.95 + 2.6];
+    const half = halfOf([width, depth], turns, false);
+    const center = claimFreeSpot(context, random, half, { clearance: 0.7 });
+    if (!center) return false;
+
+    const fallen = random.integer(0, columns * rows - 1);
+    context.withFrame({ position: center, turns }, () => {
+        const front = depth / 2 - 0.4;
+        const focus = random.next();
+        if (focus < 0.4) {
+            addCrtMonitor(context, { position: [0, front], turns: 2, elevation: -0.755 }, true);
+            context.mesh.box('metalDark', [-0.3, 0, front - 0.25], [0.3, 0.02, front + 0.25]);
+        } else if (focus < 0.7) {
+            addDoorToNowhere(context, { position: [0, front], turns: 2 }, { fill: 'light' });
+        } else {
+            addLampTable(context, { position: [0, front], turns: 0 });
+        }
+        let index = 0;
+        for (let row = 0; row < rows; row++) {
+            for (let column = 0; column < columns; column++) {
+                const position: Vec2 = [(column - (columns - 1) / 2) * 0.75, -depth / 2 + 0.45 + row * 0.95];
+                const jitter = { yaw: random.range(-0.08, 0.08) };
+                if (index++ === fallen)
+                    addPlainChair(context, {
+                        position,
+                        turns: 0,
+                        pose: { roll: Math.PI / 2, yaw: 0.6 },
+                        elevation: 0.235,
+                    });
+                else addPlainChair(context, { position, turns: 0, pose: jitter });
+            }
+        }
+    });
+    return true;
+};
+
+/** A heavy curtain hanging across the room from a rod that is fixed to nothing. */
+const curtain = (context: ChunkContext, random: SeededRandom): boolean => {
+    const length = random.range(2.6, 4.4);
+    const alongX = random.chance(0.5);
+    const center = claimFreeSpot(context, random, alongX ? [length / 2, 0.3] : [0.3, length / 2]);
+    if (!center) return false;
+
+    const top = context.isOutdoor
+        ? random.range(3, 4.2)
+        : Math.min(context.ceilingHeight - 0.06, random.range(3.2, 5.5));
+    const [from, to]: [Vec2, Vec2] = alongX
+        ? [
+              [center[0] - length / 2, center[1]],
+              [center[0] + length / 2, center[1]],
+          ]
+        : [
+              [center[0], center[1] - length / 2],
+              [center[0], center[1] + length / 2],
+          ];
+    const bottom = context.groundHeight(center) + 0.03;
+    addCurtain(context, from, to, [bottom, top], random.pick(['velvet', 'velvet', 'fabricDark', 'damask'] as const));
+    return true;
+};
+
+/** Furniture adrift in a pool, waterlogged and listing, as if the room had flooded and drained around it. */
+const drift = (context: ChunkContext, random: SeededRandom): boolean => {
+    const water = widestWater(context);
+    if (!water) return false;
+
+    const floaters = strays.filter((stray) => stray.size[0] < 2.3 && stray.size[1] < 2.3 && stray.home !== 'street');
+    const count = random.integer(1, 3);
+    let placed = 0;
+    for (let item = 0; item < count; item++) {
+        const stray = random.pick(floaters);
+        const position = pointInWater(water, random, Math.max(...stray.size) / 2 + 0.2);
+        if (!position) continue;
+
+        stray.draw(context, {
+            position,
+            turns: quarter(random),
+            elevation: worldConfig.waterLevel - stray.height * random.range(0.2, 0.4),
+            pose: { yaw: random.range(-1, 1), pitch: random.range(-0.18, 0.18), roll: random.range(-0.2, 0.2) },
+        });
+        placed++;
+    }
+    return placed > 0;
+};
+
+/** A swimming pool where there should be floor: in an office's carpet, a car park, the desert sand. */
+const misplacedPool = (context: ChunkContext, random: SeededRandom): boolean => {
+    const [width, depth] = [random.range(2.6, 5), random.range(2, 3.4)];
+    const turns = quarter(random);
+    const half: Vec2 = turns % 2 ? [depth / 2, width / 2] : [width / 2, depth / 2];
+    const center = claimFreeSpot(context, random, [half[0] + 0.4, half[1] + 0.4], { clearance: 0.9, margin: 1.4 });
+    if (!center) return false;
+
+    const rect = rectAround(center, half[0], half[1]);
+    addPool(context, rect, {
+        depth: random.range(1.1, 1.6),
+        copingWidth: 0.35,
+        stepsFrom: random.pick(sides),
+        finish: random.chance(0.5) ? { tile: 'dreamPoolTile', water: 'dreamWater', coping: 'coping' } : {},
+    });
+    if (random.chance(0.5)) {
+        const side = random.chance(0.5) ? 1 : -1;
+        const position: Vec2 =
+            turns % 2
+                ? [center[0] + side * (half[0] + 1.3), center[1]]
+                : [center[0], center[1] + side * (half[1] + 1.3)];
+        const footprint = rectAround(position, 1.1);
+        if (context.isClear(footprint) && context.placement.claim(footprint))
+            addLounger(context, { position, turns: turns % 2 ? 0 : 1 });
+    }
+    return true;
+};
+
+/** An everyday thing at a giant's size, or a whole doll's-house corner of it on the floor. */
+const wrongScale = (context: ChunkContext, random: SeededRandom): boolean => {
+    const stray = random.pick(resizable);
+    if (random.chance(0.35)) {
+        const scale = random.range(0.14, 0.28);
+        const position = claimFreeSpot(context, random, [0.5, 0.5], { clearance: 0.3 });
+        if (!position) return false;
+
+        const set = random.pick(furnitureSets);
+        context.withFrame({ position, turns: quarter(random), pose: { scale, yaw: random.range(-0.4, 0.4) } }, () =>
+            set.draw(context),
+        );
+        return true;
+    }
+    const scale = Math.min(random.range(2.4, 4.2), (headroom(context) - 0.3) / stray.height);
+    if (scale < 2) return false;
+
+    const turns = quarter(random);
+    const position = claimFreeSpot(
+        context,
+        random,
+        halfOf([stray.size[0] * scale, stray.size[1] * scale], turns, true),
+    );
+    if (!position) return false;
+
+    stray.draw(context, { position, turns, pose: { scale, yaw: random.range(-0.4, 0.4) } });
+    return true;
+};
+
+/** A chandelier where none should hang: over a car park's bays, or from the open sky over a street. */
+const strayChandelier = (context: ChunkContext, random: SeededRandom): boolean => {
+    const position = claimFreeSpot(context, random, [0.9, 0.9], { clearance: 0.2 });
+    if (!position) return false;
+
+    const ground = context.groundHeight(position);
+    const bottom = context.isOutdoor ? ground + random.range(2.2, 3.4) : Math.max(2.05, context.ceilingHeight - 1.9);
+    addChandelier(context, position, bottom, random.range(0.55, 0.95));
+    return true;
+};
+
+/** A bare bulb at head height on a cable that rises out of sight. */
+const endlessCable = (context: ChunkContext, random: SeededRandom): boolean => {
+    const position = claimFreeSpot(context, random, [0.3, 0.3], { clearance: 0.3 });
+    if (!position) return false;
+
+    const ground = context.groundHeight(position);
+    addBareBulb(context, [position[0], ground + random.range(1.95, 2.4), position[1]], {
+        cableTop: context.isOutdoor ? 80 : context.ceilingHeight,
+        state: random.chance(0.3) ? 'flickering' : 'lit',
+        candela: random.range(4, 7),
+    });
+    return true;
+};
+
+type Oddity = {
+    /** Relative odds in a given room; 0 when it cannot happen there. */
+    weight: (context: ChunkContext) => number;
+    /** Puts it in the room, drawing from `random`; false when it found no place. */
+    place: (context: ChunkContext, random: SeededRandom) => boolean;
+};
+
+const oddities = {
+    strayObject: { weight: () => 5, place: strayObject },
+    invertedRoom: {
+        weight: (context) =>
+            isIndoor(context) && flatCeilingZones.includes(context.info.record.zone) && context.ceilingHeight >= 2.55
+                ? 2.4
+                : 0,
+        place: invertedRoom,
+    },
+    doorToNowhere: { weight: (context) => (context.waterFloors.length ? 4 : 2.6), place: doorToNowhere },
+    stairToNowhere: { weight: (context) => (headroom(context) > 4.5 ? 1.6 : 0), place: stairToNowhere },
+    floatingThing: { weight: () => 1.8, place: floatingThing },
+    impossibleSky: { weight: (context) => (isIndoor(context) ? 2.2 : 0), place: impossibleSky },
+    tinyDoor: {
+        weight: (context) => (bareWalledZones.includes(context.info.record.zone) ? 1.4 : 0),
+        place: tinyDoor,
+    },
+    audience: { weight: () => 1.2, place: audience },
+    curtain: { weight: (context) => (context.ceilingHeight > 3 || context.isOutdoor ? 1.2 : 0), place: curtain },
+    drift: { weight: (context) => (context.waterFloors.length ? 3.5 : 0), place: drift },
+    misplacedPool: {
+        weight: (context) => (homeOf(context) === 'bath' || homeOf(context) === 'dream' ? 0 : 1.3),
+        place: misplacedPool,
+    },
+    wrongScale: { weight: () => 1.3, place: wrongScale },
+    strayChandelier: {
+        weight: (context) => (homeOf(context) !== 'grand' && headroom(context) > 3.6 ? 1 : 0),
+        place: strayChandelier,
+    },
+    endlessCable: { weight: (context) => (headroom(context) > 3.6 ? 0.9 : 0), place: endlessCable },
+} satisfies Record<string, Oddity>;
+
+export type OddityId = keyof typeof oddities;
+
+export const oddityIds = typedKeys(oddities);
+
+/** How strange the wing around a chunk is, from 0 (plausible) to 1 (fraying), by slow noise over the world. */
+export const strangenessAt = (context: ChunkContext): number => {
+    const { coordinates, worldSeed } = context.info;
+    const [x, z] = [(coordinates.x + 0.5) * context.size, (coordinates.z + 0.5) * context.size];
+    const noise = valueNoise(x / oddityConfig.wingMeters, z / oddityConfig.wingMeters, hash(worldSeed, 'strangeness'));
+    return smoothstep(-0.45, 0.55, noise);
+};
+
+export type OddityOptions = {
+    /** Every room gets one, for tests and screenshots. */
+    always?: boolean;
+    /** Only this oddity, for checking it alone. */
+    only?: OddityId;
+};
+
+/**
+ * Lets something strange into a finished room, now and then: an object from another place, a door to
+ * nowhere, furniture on the ceiling, a sky indoors. Runs after the room's archetype and before its shell,
+ * and only takes floor the room left free, so every opening stays reachable. Returns what it let in.
+ */
+export const addOddities = (context: ChunkContext, options: OddityOptions = {}): OddityId[] => {
+    const { coordinates, worldSeed, record } = context.info;
+    if (record.archetype === 'exitDoor' || (coordinates.x === 0 && coordinates.z === 0)) return [];
+
+    const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'oddity'));
+    const dream = homeOf(context) === 'dream' ? oddityConfig.dreamBonus : 0;
+    const chance = lerp(oddityConfig.chance[0], oddityConfig.chance[1], strangenessAt(context)) + dream;
+    if (!options.always && !random.chance(chance)) return [];
+
+    const weights: Partial<Record<OddityId, number>> = {};
+    for (const id of oddityIds) weights[id] = options.only && options.only !== id ? 0 : oddities[id].weight(context);
+    const count = random.chance(oddityConfig.another) ? 2 : 1;
+    const placed: OddityId[] = [];
+    for (let attempt = 0; placed.length < count && attempt < 4; attempt++) {
+        if (!Object.values(weights).some((weight) => (weight ?? 0) > 0)) break;
+
+        const id = random.weighted(weights);
+        if (oddities[id].place(context, random)) placed.push(id);
+        weights[id] = 0;
+    }
+    return placed;
+};

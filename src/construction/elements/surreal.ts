@@ -1,0 +1,374 @@
+import { IcosahedronGeometry, Matrix4 } from 'three';
+import type { MaterialKey } from '../../materials/materialCatalog';
+import { hashUnit } from '../../shared/random';
+import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
+import type { Side } from '../../types/world';
+import type { ChunkContext } from '../ChunkContext';
+import { wallFaceNormal, wallFacePoint } from '../edgeFrame';
+import type { Quad } from '../quads';
+
+/** What fills a door to nowhere, seen from its front: blinding light, a painted day sky, or nothing at all. */
+export type DoorwayFill = 'light' | 'sky' | 'empty';
+
+export type NowhereDoorOptions = {
+    fill: DoorwayFill;
+    width?: number;
+    height?: number;
+    /** The casing and the leaf. */
+    material?: MaterialKey;
+    /** Whether the leaf still hangs in the frame, swung open away from the front. */
+    leaf?: boolean;
+};
+
+/** The door's casing and architraves, `half` wide inside and `height` tall, set `depth` either side of z = 0. */
+const addCasing = (context: ChunkContext, material: MaterialKey, [half, height, depth]: Vec3): void => {
+    const { mesh } = context;
+    const casing = doorCasing;
+    for (const x of [-half - casing, half])
+        mesh.roundedBox(material, [x, -0.3, -depth], [x + casing, height, depth], 0.012, 1);
+    mesh.roundedBox(material, [-half - casing, height, -depth], [half + casing, height + casing, depth], 0.012, 1);
+    mesh.box(material, [-half, -0.3, -depth], [half, 0.015, depth]);
+    const outer = half + casing + 0.08;
+    const head = height + casing + 0.08;
+    for (const z of [depth, -depth - 0.02]) {
+        mesh.roundedBox(material, [-outer, -0.3, z], [-half - casing, head, z + 0.02], 0.006, 1);
+        mesh.roundedBox(material, [half + casing, -0.3, z], [outer, head, z + 0.02], 0.006, 1);
+        mesh.roundedBox(material, [-outer, height + casing, z], [outer, head, z + 0.02], 0.006, 1);
+    }
+    context.addBoxCollider({ x0: -half - casing, z0: -depth, x1: -half, z1: depth });
+    context.addBoxCollider({ x0: half, z0: -depth, x1: half + casing, z1: depth });
+};
+
+/** Light or sky filling the opening, seen only from the front, and the glow it throws into the room. */
+const addDoorwayFill = (context: ChunkContext, fill: Exclude<DoorwayFill, 'empty'>, [half, height]: Vec2): void => {
+    const { random } = context;
+    const corners: Quad = [
+        [-half, 0.015, 0],
+        [half, 0.015, 0],
+        [half, height, 0],
+        [-half, height, 0],
+    ];
+    // A window's worth of the painted sky, not all of it squeezed in.
+    const [u0, v0] = [random.range(0, 0.8), random.range(0, 0.6)];
+    const [u1, v1] = [u0 + (half * 2) / 9, v0 + height / 9];
+    const uvs: [Vec2, Vec2, Vec2, Vec2] = [
+        [u0, v0],
+        [u1, v0],
+        [u1, v1],
+        [u0, v1],
+    ];
+    context.mesh.quad(fill === 'light' ? 'portalLight' : 'paintedSky', corners, [0, 0, 1], uvs);
+    context.addLight([0, height * 0.5, 0.8], {
+        color: fill === 'light' ? 0xfff1dc : 0xcfe2ff,
+        candela: fill === 'light' ? 8 : 4,
+        behavior: steadyLight,
+    });
+};
+
+/** The leaf, swung open away from the front on its hinge at the -x jamb, with its knobs. */
+const addOpenLeaf = (context: ChunkContext, material: MaterialKey, [half, height, depth]: Vec3): void => {
+    const { mesh, random } = context;
+    const swing = random.range(0.5, 1.4);
+    const width = half * 2 - 0.02;
+    const hinge: Vec2 = [-half + 0.01, -depth];
+    const [dx, dz] = [Math.cos(swing), -Math.sin(swing)];
+    const center: Vec3 = [hinge[0] + (dx * width) / 2, height / 2, hinge[1] + (dz * width) / 2];
+    mesh.orientedBox(material, center, [width, height - 0.02, 0.045], [0, swing, 0], 0.008);
+    const knob: Vec3 = [hinge[0] + dx * (width - 0.08), height * 0.48, hinge[1] + dz * (width - 0.08)];
+    mesh.sphere('brass', [knob[0] - dz * 0.04, knob[1], knob[2] + dx * 0.04], 0.03, 8);
+    mesh.sphere('brass', [knob[0] + dz * 0.04, knob[1], knob[2] - dx * 0.04], 0.03, 8);
+    for (const t of [0.3, 0.6, 0.9])
+        context.addCircleCollider([hinge[0] + dx * width * t, hinge[1] + dz * width * t], 0.05);
+};
+
+const doorCasing = 0.1;
+
+/**
+ * A cased door standing alone, facing +z. From the front its opening is full of light or sky; walk round
+ * it and the same opening shows only the room behind, the leaf swung open into nothing. You can walk
+ * through it, and nothing happens.
+ */
+export const addDoorToNowhere = (context: ChunkContext, placement: PropPlacement, options: NowhereDoorOptions): void =>
+    context.withFrame(placement, () => {
+        const size: Vec3 = [(options.width ?? 0.9) / 2, options.height ?? 2.1, 0.12];
+        const material = options.material ?? 'doorFrame';
+        addCasing(context, material, size);
+        if (options.fill !== 'empty') addDoorwayFill(context, options.fill, [size[0], size[1]]);
+        if (options.leaf ?? true) addOpenLeaf(context, material, size);
+    });
+
+/**
+ * A little door no taller than a child, set in the wall at `side`, `along` metres down it. Light leaks
+ * round its edge and under it, as if someone had left a lamp on on the other side.
+ */
+export const addTinyDoor = (context: ChunkContext, side: Side, along: number, width = 0.5, height = 0.85): void => {
+    const { mesh } = context;
+    const point = (a: number, y: number, depth: number) => wallFacePoint(side, a, y, depth);
+    const [a0, a1] = [along - width / 2, along + width / 2];
+    const casing = 0.06;
+    mesh.box('doorFrame', point(a0 - casing, 0, 0), point(a0, height + casing, 0.05));
+    mesh.box('doorFrame', point(a1, 0, 0), point(a1 + casing, height + casing, 0.05));
+    mesh.box('doorFrame', point(a0, height, 0), point(a1, height + casing, 0.05));
+    const gap = 0.022;
+    mesh.box('woodPanel', point(a0 + gap, 0.018, 0), point(a1 - 0.004, height - 0.004, 0.035));
+    for (const [y0, y1] of [
+        [0.08, height * 0.45],
+        [height * 0.52, height - 0.08],
+    ])
+        mesh.box('woodPanel', point(a0 + gap + 0.06, y0, 0.035), point(a1 - 0.06, y1, 0.042));
+    const normal = wallFaceNormal(side);
+    const glowStrip = (alongRange: Vec2, heights: Vec2) =>
+        mesh.quad(
+            'portalLight',
+            [
+                point(alongRange[0], heights[0], 0.004),
+                point(alongRange[1], heights[0], 0.004),
+                point(alongRange[1], heights[1], 0.004),
+                point(alongRange[0], heights[1], 0.004),
+            ],
+            normal,
+        );
+    glowStrip([a0, a0 + gap], [0, height]);
+    glowStrip([a0, a1], [0, 0.018]);
+    mesh.sphere('brass', point(a0 + gap + 0.07, height * 0.48, 0.06), 0.022, 8);
+    context.addLight(point(along, 0.12, 0.4), { color: 0xfff1da, candela: 1.4, behavior: steadyLight });
+};
+
+/**
+ * A window in the bare wall at `side` onto a bright afternoon sky, deep underground or in the dead of
+ * night: a painted sky behind glazing bars, its light falling into the room.
+ * @param span Metres along the wall.
+ * @param heights Sill and head, in metres above the floor.
+ */
+export const addSkyWindow = (context: ChunkContext, side: Side, span: Vec2, heights: Vec2): void => {
+    const { mesh, random } = context;
+    const [a0, a1] = span;
+    const [y0, y1] = heights;
+    const point = (along: number, height: number, depth = 0.008) => wallFacePoint(side, along, height, depth);
+    const scale = 1 / 7;
+    const [u0, v0] = [random.range(0, 0.6), random.range(0, 0.5)];
+    const [u1, v1] = [u0 + (a1 - a0) * scale, v0 + (y1 - y0) * scale];
+    mesh.quad('paintedSky', [point(a0, y0), point(a1, y0), point(a1, y1), point(a0, y1)], wallFaceNormal(side), [
+        [u0, v0],
+        [u1, v0],
+        [u1, v1],
+        [u0, v1],
+    ]);
+    const bar = 0.05;
+    const piece = (along: Vec2, vertical: Vec2, depth: number) =>
+        mesh.box('doorFrame', point(along[0], vertical[0], 0), point(along[1], vertical[1], depth));
+    piece([a0 - 0.1, a0], [y0 - 0.1, y1 + 0.1], 0.1);
+    piece([a1, a1 + 0.1], [y0 - 0.1, y1 + 0.1], 0.1);
+    piece([a0, a1], [y1, y1 + 0.1], 0.1);
+    piece([a0 - 0.16, a1 + 0.16], [y0 - 0.1, y0], 0.2);
+    const panes = Math.max(2, Math.round((a1 - a0) / 0.8));
+    for (let pane = 1; pane < panes; pane++) {
+        const along = a0 + ((a1 - a0) * pane) / panes;
+        piece([along - bar / 2, along + bar / 2], [y0, y1], 0.05);
+    }
+    const transom = y0 + (y1 - y0) * 0.62;
+    piece([a0, a1], [transom - bar / 2, transom + bar / 2], 0.05);
+    const area = (a1 - a0) * (y1 - y0);
+    context.addLight(point((a0 + a1) / 2, (y0 + y1) / 2, 1.2), {
+        color: 0xd6e6ff,
+        candela: area * 2,
+        behavior: steadyLight,
+    });
+};
+
+/**
+ * A painted sky across the ceiling over `rect`, framed by a thin moulding: a fair afternoon overhead in a
+ * room with no way out to it. It lights the room a little, as an overcast day would.
+ */
+export const addPaintedSky = (context: ChunkContext, rect: Rect, height = context.ceilingHeight): void => {
+    const { mesh } = context;
+    mesh.level('paintedSky', rect, height - 0.012, 'down');
+    const trim = 0.09;
+    const bottom = height - 0.07;
+    mesh.box('doorFrame', [rect.x0 - trim, bottom, rect.z0 - trim], [rect.x1 + trim, height, rect.z0], ['top']);
+    mesh.box('doorFrame', [rect.x0 - trim, bottom, rect.z1], [rect.x1 + trim, height, rect.z1 + trim], ['top']);
+    mesh.box('doorFrame', [rect.x0 - trim, bottom, rect.z0], [rect.x0, height, rect.z1], ['top']);
+    mesh.box('doorFrame', [rect.x1, bottom, rect.z0], [rect.x1 + trim, height, rect.z1], ['top']);
+    const columns = Math.max(1, Math.round((rect.x1 - rect.x0) / 4));
+    const rows = Math.max(1, Math.round((rect.z1 - rect.z0) / 4));
+    const area = (rect.x1 - rect.x0) * (rect.z1 - rect.z0);
+    for (let column = 0; column < columns; column++) {
+        for (let row = 0; row < rows; row++) {
+            const x = rect.x0 + ((column + 0.5) / columns) * (rect.x1 - rect.x0);
+            const z = rect.z0 + ((row + 0.5) / rows) * (rect.z1 - rect.z0);
+            context.addLight([x, height - 0.6, z], {
+                color: 0xd8e8ff,
+                candela: (area / (columns * rows)) * 0.35,
+                behavior: steadyLight,
+                fill: true,
+            });
+        }
+    }
+};
+
+/**
+ * A boulder hanging in the air over `center`, flat on top and dragged to a blunt point beneath, as if
+ * torn out of a cliff. Nothing holds it up.
+ */
+export const addFloatingRock = (
+    context: ChunkContext,
+    center: Vec3,
+    radius: number,
+    material: MaterialKey = 'sandstone',
+): void => {
+    const geometry = new IcosahedronGeometry(1, 2);
+    const seed = context.random.integer(0, 2 ** 30);
+    const position = geometry.attributes.position;
+    for (let i = 0; i < position.count; i++) {
+        const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+        // Hashed on the vertex itself, so the copies of a shared corner move together and faces stay closed.
+        const key = [x, y, z].map((value) => Math.round(value * 1e4));
+        const bump = 0.84 + 0.3 * hashUnit(seed, ...key);
+        const stretch = y > 0 ? 0.5 : 1 - y * 0.7;
+        position.setXYZ(i, x * bump * radius, y * bump * stretch * radius, z * bump * radius);
+    }
+    geometry.computeVertexNormals();
+    context.mesh.geometry(material, geometry, new Matrix4().makeTranslation(...center), 'planar');
+};
+
+/**
+ * A heavy curtain hanging in folds from a rod between `from` and `to`, from `heights[1]` down to just off
+ * the floor at `heights[0]`. It hides nothing: there is only more room behind it.
+ */
+export const addCurtain = (
+    context: ChunkContext,
+    from: Vec2,
+    to: Vec2,
+    heights: Vec2,
+    material: MaterialKey = 'velvet',
+): void => {
+    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const [dx, dz] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+    const folds = Math.max(4, Math.round(length / 0.3));
+    const steps = folds * 6;
+    const path = Array.from({ length: steps + 1 }, (_, step): Vec2 => {
+        const t = step / steps;
+        const wave = Math.sin(t * folds * Math.PI * 2) * 0.07;
+        return [from[0] + dx * length * t - dz * wave, from[1] + dz * length * t + dx * wave];
+    });
+    context.mesh.wall(material, path, heights, 1, { smooth: true });
+    context.mesh.wall(material, path, heights, -1, { smooth: true });
+    const rod = heights[1] + 0.04;
+    context.mesh.tube(
+        'brass',
+        [from[0] - dx * 0.1, rod, from[1] - dz * 0.1],
+        [to[0] + dx * 0.1, rod, to[1] + dz * 0.1],
+        0.022,
+        8,
+        true,
+    );
+    context.addSegmentCollider(from, to, 0.14, { bottom: heights[0], top: heights[1] });
+};
+
+/** A plain wooden kitchen chair, facing +z. */
+export const addPlainChair = (context: ChunkContext, placement: PropPlacement, material: MaterialKey = 'teak'): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        for (const [x, z] of [
+            [-0.19, -0.19],
+            [0.19, -0.19],
+            [-0.19, 0.19],
+            [0.19, 0.19],
+        ])
+            mesh.box(material, [x - 0.02, 0, z - 0.02], [x + 0.02, 0.44, z + 0.02]);
+        mesh.box(material, [-0.17, 0.16, -0.19], [0.17, 0.19, -0.17]);
+        mesh.box(material, [-0.17, 0.16, 0.17], [0.17, 0.19, 0.19]);
+        mesh.roundedBox(material, [-0.23, 0.43, -0.23], [0.23, 0.47, 0.23], 0.012, 1);
+        for (const x of [-0.19, 0.19]) mesh.box(material, [x - 0.02, 0.47, -0.23], [x + 0.02, 0.95, -0.19]);
+        mesh.roundedBox(material, [-0.22, 0.78, -0.235], [0.22, 0.94, -0.195], 0.012, 1);
+        mesh.box(material, [-0.18, 0.56, -0.225], [0.18, 0.6, -0.2]);
+        context.addCircleCollider([0, 0], 0.27);
+    });
+
+/** A framed window onto the painted sky in a wall flat's face at `front`, and the light it lets in. */
+const addFlatWindow = (context: ChunkContext, front: number, height: number): void => {
+    const { mesh } = context;
+
+    const [x0, x1, y0, y1] = [-0.7, 0.7, 1, Math.min(height - 0.35, 2.2)];
+    const glass = front + 0.003;
+    const [u0, v0] = [context.random.range(0, 0.6), context.random.range(0, 0.5)];
+    mesh.quad(
+        'paintedSky',
+        [
+            [x0, y0, glass],
+            [x1, y0, glass],
+            [x1, y1, glass],
+            [x0, y1, glass],
+        ],
+        [0, 0, 1],
+        [
+            [u0, v0],
+            [u0 + 0.2, v0],
+            [u0 + 0.2, v0 + (y1 - y0) / 7],
+            [u0, v0 + (y1 - y0) / 7],
+        ],
+    );
+    for (const [a, b] of [
+        [
+            [x0 - 0.08, y0 - 0.08],
+            [x0, y1 + 0.08],
+        ],
+        [
+            [x1, y0 - 0.08],
+            [x1 + 0.08, y1 + 0.08],
+        ],
+        [
+            [x0, y1],
+            [x1, y1 + 0.08],
+        ],
+        [
+            [-0.025, y0],
+            [0.025, y1],
+        ],
+        [
+            [x0, (y0 + y1) / 2 - 0.025],
+            [x1, (y0 + y1) / 2 + 0.025],
+        ],
+    ] as [Vec2, Vec2][])
+        mesh.box('doorFrame', [a[0], a[1], front], [b[0], b[1], front + 0.06]);
+    mesh.box('doorFrame', [x0 - 0.14, y0 - 0.1, front], [x1 + 0.14, y0, front + 0.16]);
+    context.addLight([0, (y0 + y1) / 2, 1], { color: 0xd6e6ff, candela: 5, behavior: steadyLight });
+};
+
+export type WallFlatOptions = {
+    length: number;
+    height: number;
+    /** The papered face, at +z. */
+    face?: MaterialKey;
+    back?: MaterialKey;
+    /** A framed window in the papered face, onto a sky that is not the one outside. */
+    window?: boolean;
+};
+
+/**
+ * One wall of a room with the room taken away: papered and skirted on its face (+z), bare behind, and
+ * sometimes with a window in it onto a different sky.
+ */
+export const addWallFlat = (context: ChunkContext, placement: PropPlacement, options: WallFlatOptions): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        const half = options.length / 2;
+        const { height } = options;
+        const thickness = 0.075;
+        mesh.box(options.back ?? 'plaster', [-half, -0.3, -thickness], [half, height, thickness]);
+        const front = thickness + 0.003;
+        mesh.quad(
+            options.face ?? 'wallpaper',
+            [
+                [-half, 0.12, front],
+                [half, 0.12, front],
+                [half, height, front],
+                [-half, height, front],
+            ],
+            [0, 0, 1],
+        );
+        mesh.box('doorFrame', [-half, -0.3, thickness], [half, 0.13, thickness + 0.02]);
+        context.addBoxCollider({ x0: -half, z0: -thickness, x1: half, z1: thickness + 0.02 });
+        if (options.window) addFlatWindow(context, front, height);
+    });

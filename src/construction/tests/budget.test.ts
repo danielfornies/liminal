@@ -1,4 +1,5 @@
 import { type ArchetypeId, archetypes } from '../../design/archetypes';
+import { addOddities } from '../../design/oddities';
 import { typedKeys } from '../../shared/objects';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
@@ -7,7 +8,8 @@ import { buildShell } from '../shell';
 
 /**
  * About 30 chunks are in view at once, so what one chunk costs the GPU decides the frame rate. These caps
- * keep a world of the busiest archetype near a million triangles at full detail.
+ * keep a world of the busiest archetype near a million triangles at full detail, even with an oddity in
+ * every room.
  */
 const budget = { averageTriangles: 40_000, mostTriangles: 60_000, mostLights: 32 };
 const seeds = [5, 88];
@@ -23,6 +25,7 @@ describe('chunk budget', () => {
             return Array.from({ length: chunksPerSeed }, (_, index) => {
                 const context = new ChunkContext(layout.commitInfo({ x: 2 + index * 2, z: 3 }));
                 archetypes[id].build(context);
+                addOddities(context, { always: true });
                 buildShell(context);
                 return { triangles: trianglesOf(context), lights: context.contents().fixtures.length };
             });

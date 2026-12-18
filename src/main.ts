@@ -1,6 +1,7 @@
 import './ui/styles.css';
 import { App, type DebugView, storedQuality } from './App';
 import { isArchetypeId } from './design/archetypes';
+import { oddityIds } from './design/oddities';
 import { isQualityLevel } from './rendering/quality';
 import { randomSeed, seedFromText } from './shared/random';
 import { type ZoneId, zoneIds } from './types/world';
@@ -32,6 +33,7 @@ const parameters = new URLSearchParams(location.search);
 const zoneParameter = parameters.get('zone');
 const archetypeParameter = parameters.get('archetype') ?? '';
 const seedParameter = parameters.get('seed');
+const oddityParameter = parameters.get('oddity');
 const qualityParameter = parameters.get('quality') ?? storedQuality();
 const root = document.getElementById('app');
 if (root) {
@@ -43,6 +45,7 @@ if (root) {
             zone: isZoneId(zoneParameter) ? zoneParameter : undefined,
             archetype: isArchetypeId(archetypeParameter) ? archetypeParameter : undefined,
         },
+        oddity: oddityIds.find((id) => id === oddityParameter),
         flatLight: parameters.get('light') === 'flat',
     }).catch((error: unknown) => showFatal(root, error));
 }

@@ -1,11 +1,11 @@
 import { type ArchetypeId, archetypes } from '../../design/archetypes';
+import { addOddities, type OddityId, oddityIds } from '../../design/oddities';
 import { typedKeys } from '../../shared/objects';
 import type { ChunkInfo } from '../../types/chunk';
 import type { Vec2 } from '../../types/geometry';
-import type { Collider } from '../../types/world';
-import { blocksBodyAt, chooseFloorRegion, pushOut, regionContains, regionHeight } from '../../world/WorldPhysics';
-import { sides } from '../../types/world';
+import { type Collider, sides, zoneIds } from '../../types/world';
 import { WorldLayout } from '../../world/WorldLayout';
+import { blocksBodyAt, chooseFloorRegion, pushOut, regionContains, regionHeight } from '../../world/WorldPhysics';
 import { emptySave } from '../../world/worldSave';
 import { ChunkContext } from '../ChunkContext';
 import { openSpanOf } from '../edgeFrame';
@@ -26,9 +26,15 @@ const samples = (id: ArchetypeId): ChunkInfo[] =>
         );
     });
 
-const build = (info: ChunkInfo) => {
+/**
+ * Builds a chunk as the game does, but with an oddity in every room (only `oddity`, when given), so none
+ * of them ever blocks the way.
+ */
+const build = (info: ChunkInfo, oddity?: OddityId) => {
     const context = new ChunkContext(info);
     archetypes[info.record.archetype].build(context);
+    const oddities = addOddities(context, { always: true, only: oddity });
+    placedOddities.set(context, oddities);
     buildShell(context);
     return context;
 };
@@ -65,6 +71,9 @@ const reachOf = (collider: Collider): [number, number, number, number] => {
 type Surface = { height: number; water: boolean; free: boolean };
 
 const graphs = new WeakMap<ChunkContext, ReturnType<typeof buildWalkGraph>>();
+
+/** The oddities let into each built room. */
+const placedOddities = new WeakMap<ChunkContext, OddityId[]>();
 
 /** The walk graph of a built chunk, made once and shared by every test that walks it. */
 const walkGraph = (context: ChunkContext) => {
@@ -179,10 +188,20 @@ const openingCells = (context: ChunkContext, count: number) =>
         return [{ side, cells }];
     });
 
-describe.each(typedKeys(archetypes))('archetype %s', (id) => {
-    const built = samples(id).map((info) => ({ info, context: build(info) }));
+type Built = { info: ChunkInfo; context: ChunkContext };
+
+/**
+ * The checks every built room must pass, named `id` in failures. Rooms are built when the group starts
+ * and dropped when it ends, so only one group's geometry is held at a time.
+ */
+const checkRooms = (id: string, buildRooms: () => Built[]): void => {
+    let built: Built[] = [];
+    beforeAll(() => {
+        built = buildRooms();
+    });
     afterAll(() => {
         for (const { context } of built) graphs.delete(context);
+        built = [];
     });
 
     test('keeps colliders and lights inside its chunk', () => {
@@ -256,5 +275,41 @@ describe.each(typedKeys(archetypes))('archetype %s', (id) => {
                 ).toBe(true);
             }
         }
+    });
+};
+
+describe.each(typedKeys(archetypes))('archetype %s', (id) => {
+    checkRooms(id, () => samples(id).map((info) => ({ info, context: build(info) })));
+});
+
+/** A few rooms of every zone, each built as that zone's most common archetype, with only `oddity` let in. */
+const oddityRooms = (oddity: OddityId): Built[] =>
+    zoneIds.flatMap((zone) => {
+        const [archetype] = typedKeys(archetypes)
+            .filter((id) => archetypes[id].zone === zone)
+            .sort((a, b) => archetypes[b].weight - archetypes[a].weight);
+        return [5, 77].flatMap((seed) => {
+            const layout = new WorldLayout(seed, emptySave(), { zone, archetype });
+            return [0, 1].map((index) => {
+                const info = layout.commitInfo({ x: 2 + index * 3, z: 4 - index * 5 });
+                return { info, context: build(info, oddity) };
+            });
+        });
+    });
+
+describe.each(oddityIds)('oddity %s', (oddity) => {
+    let rooms: Built[] = [];
+    checkRooms(oddity, () => {
+        rooms = oddityRooms(oddity);
+        return rooms;
+    });
+
+    afterAll(() => {
+        rooms = [];
+    });
+
+    test('finds a place in some rooms', () => {
+        const placed = rooms.filter(({ context }) => placedOddities.get(context)?.includes(oddity));
+        expect(placed.length, `${oddity} placed in ${placed.length} of ${rooms.length} rooms`).toBeGreaterThan(2);
     });
 });

@@ -39,7 +39,8 @@ export type ZoneFamily = { weight: number; zones: ZoneOdds; pockets: ZoneOdds };
  * large regions each belong to one family of related themes (baths, offices, grand interiors, raw
  * concrete, the city at night, open land), and large districts inside a region each take one theme of
  * its family, so a theme lasts for a long walk and gives way to a relative. Rarely, a pocket of a related
- * theme sits inside a district. Distances are in chunks.
+ * theme sits inside a district, and anywhere at all the tiled dream may leak through: a few white-tiled
+ * rooms of clear water in an office block, a hotel, or out in the desert. Distances are in chunks.
  */
 export const regionConfig = {
     spaRadius: 4.2,
@@ -50,12 +51,28 @@ export const regionConfig = {
     districts: { cellSize: 12 },
     pockets: { cellSize: 4, chance: 0.07 },
     families: {
-        baths: { weight: 2, zones: { spa: 3, nightPools: 2, sauna: 1 }, pockets: { sauna: 2, nightPools: 1 } },
-        work: { weight: 3, zones: { office: 4, parking: 2, service: 1 }, pockets: { service: 2, office: 1 } },
-        grand: { weight: 2.5, zones: { hotel: 3, palace: 2, arcade: 1.2 }, pockets: { palace: 1, spa: 1 } },
-        raw: { weight: 1.6, zones: { brutalist: 3, parking: 1.5, service: 0.8 }, pockets: { nightPools: 1 } },
-        city: { weight: 2.2, zones: { street: 3, alley: 2.5 }, pockets: { arcade: 1 } },
-        land: { weight: 1.5, zones: { field: 2, desert: 1.6 }, pockets: {} },
+        baths: {
+            weight: 2,
+            zones: { spa: 3, nightPools: 2, sauna: 1, poolrooms: 1.2 },
+            pockets: { sauna: 2, nightPools: 1, poolrooms: 1.5 },
+        },
+        work: {
+            weight: 3,
+            zones: { office: 4, parking: 2, service: 1 },
+            pockets: { service: 2, office: 1, poolrooms: 0.5 },
+        },
+        grand: {
+            weight: 2.5,
+            zones: { hotel: 3, palace: 2, arcade: 1.2 },
+            pockets: { palace: 1, spa: 1, poolrooms: 0.5 },
+        },
+        raw: {
+            weight: 1.6,
+            zones: { brutalist: 3, parking: 1.5, service: 0.8 },
+            pockets: { nightPools: 1, poolrooms: 0.8 },
+        },
+        city: { weight: 2.2, zones: { street: 3, alley: 2.5 }, pockets: { arcade: 1, poolrooms: 0.4 } },
+        land: { weight: 1.5, zones: { field: 2, desert: 1.6 }, pockets: { poolrooms: 1 } },
     },
 } as const satisfies { families: Record<string, ZoneFamily>; [key: string]: unknown };
 
@@ -84,6 +101,8 @@ export const edgeOverrides: Partial<Record<ZonePairKey, EdgeOdds>> = {
     'office|spa': { door: 0.75, wall: 0.25 },
     'office|service': { door: 0.85, wall: 0.15 },
     'nightPools|spa': { wide: 0.4, door: 0.5, wall: 0.1 },
+    'poolrooms|spa': { wide: 0.45, door: 0.45, wall: 0.1 },
+    'nightPools|poolrooms': { wide: 0.35, door: 0.5, wall: 0.15 },
     'alley|street': { open: 0.3, wide: 0.45, door: 0.15, wall: 0.1 },
     'desert|field': { open: 0.8, wide: 0.2 },
 };

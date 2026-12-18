@@ -2,8 +2,7 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBareBulb, addTroffer } from '../../construction/elements/lighting';
 import { addPathGuard, addShaft } from '../../construction/elements/organic';
 import { addWellStair } from '../../construction/elements/stairs';
-import { addSkylight } from '../../construction/elements/structure';
-import { addColumn } from '../../construction/elements/structure';
+import { addColumn, addSkylight } from '../../construction/elements/structure';
 import {
     addBoxStack,
     addConferenceTable,

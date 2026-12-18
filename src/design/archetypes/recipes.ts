@@ -308,3 +308,33 @@ export const quarterTurns =
 
 /** How many quarter turns carry the east side of the chunk round to `side`. */
 export const turnsToSide = (side: Side): number => ({ e: 0, s: 1, w: 2, n: 3 })[side];
+
+/**
+ * A free spot for something `half` wide each way, at least `margin` in from the chunk's border, with
+ * `clearance` all round clear of structure, furniture and doorways: a walk round it stays open. Reserves
+ * that much and returns the spot's middle, or nothing when none turns up.
+ */
+export const claimFreeSpot = (
+    context: ChunkContext,
+    random: SeededRandom,
+    half: Vec2,
+    options: { clearance?: number; margin?: number; attempts?: number } = {},
+): Vec2 | undefined => {
+    const { size } = context;
+    const clearance = options.clearance ?? 0.9;
+    const margin = (options.margin ?? 1.2) + clearance;
+    if (half[0] * 2 + margin * 2 > size || half[1] * 2 + margin * 2 > size) return undefined;
+
+    for (let attempt = 0; attempt < (options.attempts ?? 30); attempt++) {
+        const position: Vec2 = [
+            random.range(margin + half[0], size - margin - half[0]),
+            random.range(margin + half[1], size - margin - half[1]),
+        ];
+        const around = expandRect(rectAround(position, half[0], half[1]), clearance);
+        if (!context.isClear(around) || !context.placement.isFree(around)) continue;
+
+        context.placement.reserve(around);
+        return position;
+    }
+    return undefined;
+};
