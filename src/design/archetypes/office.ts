@@ -17,6 +17,7 @@ import {
 import { addCeilingPipe, addShelving } from '../../construction/props/basementProps';
 import {
     addCoatStand,
+    addDiningTable,
     addDressForm,
     addFloorLamp,
     addMannequin,
@@ -35,6 +36,7 @@ import {
     addWaterCooler,
     addWorkstation,
 } from '../../construction/props/officeProps';
+import { addWashstand } from '../../construction/props/serviceProps';
 import { addPlant } from '../../construction/props/spaProps';
 import { buildInteriorWall, type WallOpening } from '../../construction/walls';
 import { paintingMaterials } from '../../materials/catalog/artMaterials';
@@ -46,8 +48,20 @@ import { oppositeSide } from '../../types/world';
 import { addArtwork, paintingSubjects } from '../artworks';
 import { furnishAgainstWall } from '../furnishings';
 import type { Archetype } from './archetype';
-import { addRoomWallPanel, backWallOf, dressCore, freeInRoom, lightPlan } from './planRecipes';
 import {
+    addRoomWallPanel,
+    alongRoomWall,
+    backWallOf,
+    dressCore,
+    freeInRoom,
+    lightPlan,
+    placeHall,
+    roomShape,
+    roomSides,
+} from './planRecipes';
+import {
+    type AxisFrame,
+    anyWay,
     axisFrame,
     type CeilingLightOptions,
     ceilingLightGrid,
@@ -115,7 +129,7 @@ const scatterLeftovers = (context: ChunkContext, count: number): void => {
 const openPlan: Archetype = {
     zone: 'office',
     label: 'Open-plan cubicles',
-    weight: 3,
+    weight: 1.5,
     build: (context) => {
         const frame = axisFrame(preferredAxis(context));
         const cell = 2.4;
@@ -261,7 +275,7 @@ const cellular: Archetype = {
 const voidOffice: Archetype = {
     zone: 'office',
     label: 'Empty floor',
-    weight: 1,
+    weight: 0.7,
     build: (context) => {
         for (const x of gridCenters(context.size, context.size / 3)) {
             for (const z of gridCenters(context.size, context.size / 3))
@@ -481,6 +495,138 @@ const officeWing: Archetype = {
     },
 };
 
+/** Rooms along an open-plan floor: meeting rooms, offices, a kitchenette, a room of files. */
+const sideRoomPlan: PlanStyle = {
+    layouts: { hall: 1 },
+    corridorWidth: [1.8, 2.2],
+    roomWidth: [2.8, 5.2],
+    roomDepth: 5,
+    hall: 0.06,
+    door: { width: 0.95, height: 2.1 },
+    locked: 0.25,
+    connecting: 0.1,
+};
+
+/**
+ * Cubicles in back-to-back rows down an open floor `along` × `across` its frame, an aisle after every
+ * pair, and a walk kept clear along its walls, past the doors of the rooms.
+ */
+const deskRows = (context: ChunkContext, frame: AxisFrame, along: Vec2, across: Vec2): void => {
+    const cell = 2.4;
+    const walk = 1.1;
+    const rows = Math.floor((across[1] - across[0] - 2 * walk) / cell);
+    const columns = Math.floor((along[1] - along[0] - 2 * walk) / cell);
+    const firstRow = (across[0] + across[1]) / 2 - (rows * cell) / 2 + cell / 2;
+    const firstColumn = (along[0] + along[1]) / 2 - (columns * cell) / 2 + cell / 2;
+    for (let row = 0; row < rows; row++) {
+        if (row % 3 === 2) continue;
+        const at = firstRow + row * cell;
+        const turns = frame.facingAcross(row % 3 === 0 ? -1 : 1);
+        for (let column = 0; column < columns; column++) {
+            const on = firstColumn + column * cell;
+            const footprint = frame.rect([on - cell / 2, on + cell / 2], [at - cell / 2, at + cell / 2]);
+            if (context.random.chance(0.9) && context.placement.claim(footprint))
+                addWorkstation(context, { position: frame.point(on, at), turns }, cell);
+        }
+    }
+};
+
+/** A conference table down the middle of `room`, chairs round it. False where none fits. */
+const meetingRoom = (context: ChunkContext, room: PlanRoom): boolean => {
+    const { long, axis } = roomShape(room);
+    const length = Math.min(long - 2.6, 4.8);
+    if (length < 1.8) return false;
+    const half: Vec2 = axis === 'x' ? [length / 2 + 0.7, 1.3] : [1.3, length / 2 + 0.7];
+    const centre = roomCentre(room);
+    if (!freeInRoom(room, centre, half) || !context.placement.claim(rectAround(centre, half[0], half[1]))) return false;
+    addConferenceTable(context, { position: centre, turns: axis === 'x' ? 0 : 1 }, length);
+    return true;
+};
+
+/** A counter with a sink against the back wall, a water cooler, a table for lunch where it fits. */
+const kitchenette = (context: ChunkContext, room: PlanRoom): void => {
+    const { random } = context;
+    const back = backWallOf(room);
+    const wall =
+        back === 'n' || back === 's' ? room.interior.x1 - room.interior.x0 : room.interior.z1 - room.interior.z0;
+    const length = Math.min(2.7, wall - 0.8);
+    const counter = length >= 1.4 && claimAgainstRoomWall(context, room.rect, back, [length, 0.6], 0);
+    if (counter) addWashstand(context, counter, length);
+    const side = random.pick(roomSides(room).long.filter((each) => each !== back));
+    const cooler = side && claimAgainstRoomWall(context, room.rect, side, [0.45, 0.45], 0.25, random.range(-1, 1));
+    if (cooler) addWaterCooler(context, cooler);
+    const centre = roomCentre(room);
+    const alongX = roomShape(room).axis === 'x';
+    const footprint = alongX ? rectAround(centre, 1.3, 0.9) : rectAround(centre, 0.9, 1.3);
+    if (freeInRoom(room, centre, alongX ? [1.3, 0.9] : [0.9, 1.3]) && context.placement.claim(footprint))
+        addDiningTable(context, nudged(random, { position: centre, turns: alongX ? 1 : 0 }, 0.1), {
+            seats: 4,
+            material: 'laminate',
+        });
+};
+
+/** Filing cabinets shoulder to shoulder down the walls, boxes on the floor. */
+const fileRoom = (context: ChunkContext, room: PlanRoom): void => {
+    const { random } = context;
+    const back = backWallOf(room);
+    for (const side of [back, ...roomSides(room).long.filter((each) => each !== back)])
+        alongRoomWall(
+            context,
+            room,
+            side,
+            0.5,
+            [0.46, 0.63],
+            (placement) => {
+                if (random.chance(0.85)) addFilingCabinet(context, nudged(random, placement, 0.03));
+            },
+            0.32,
+        );
+    const { interior } = room;
+    for (let attempt = 0; attempt < 4; attempt++) {
+        const position: Vec2 = [
+            random.range(interior.x0 + 0.8, interior.x1 - 0.8),
+            random.range(interior.z0 + 0.8, interior.z1 - 0.8),
+        ];
+        if (freeInRoom(room, position, [0.75, 0.75]) && context.placement.claim(rectAround(position, 0.35)))
+            addBoxStack(context, anyWay(random, position));
+    }
+};
+
+/** A room off the open floor as one of the things an office keeps behind doors. */
+const furnishSideRoom = (context: ChunkContext, room: PlanRoom): void => {
+    const { short, long } = roomShape(room);
+    const kind = context.random.weighted({
+        meeting: long >= 4.2 && short >= 3 ? 2.5 : 0,
+        office: 3,
+        kitchen: short >= 2.6 && long >= 3 ? 1.2 : 0,
+        files: 1.2,
+    });
+    if (kind === 'meeting' && meetingRoom(context, room)) return;
+    if (kind === 'kitchen') kitchenette(context, room);
+    else if (kind === 'files') fileRoom(context, room);
+    else furnishOffice(context, room);
+};
+
+/**
+ * An open-plan floor of cubicles with a band of rooms down one side or both, and sometimes across one end:
+ * meeting rooms, offices, a kitchenette, a room of files, behind doors onto the floor.
+ */
+const openOffice: Archetype = {
+    zone: 'office',
+    label: 'Open office with rooms',
+    weight: 3.5,
+    build: (context) => {
+        const { frame, along, across, rect } = placeHall(context, [7.5, 11]);
+        const plan = layFloorPlan(context, sideRoomPlan, { halls: [rect] });
+        buildFloorPlan(context, plan, { leaf: 'teak', casing: 'doorFrame', leafOpen: 0.75 });
+        deskRows(context, frame, along, across);
+        ceilingLightGrid(context, troffers(context), rect);
+        lightOfficePlan(context, plan, 10, 'troffer');
+        for (const room of openRooms(plan)) furnishSideRoom(context, room);
+        scatterLeftovers(context, 2);
+    },
+};
+
 /** How the storeys under an office are planned: narrow passages between rooms of shelving. */
 const archivePlan: PlanStyle = {
     layouts: { warren: 2, spine: 2, ring: 1 },
@@ -600,5 +746,6 @@ export const officeArchetypes = {
     conference,
     stairwellVoid,
     officeWing,
+    openOffice,
     archiveBasement,
 } satisfies Record<string, Archetype>;

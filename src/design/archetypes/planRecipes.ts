@@ -18,7 +18,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { expandRect, rectAround, rectsOverlap } from '../../shared/rect';
 import type { Axis, PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { oppositeSide, type Side } from '../../types/world';
-import { claimAgainstRoomWall, fixtureState } from './recipes';
+import { type AxisFrame, axisFrame, claimAgainstRoomWall, fixtureState, preferredAxis } from './recipes';
 
 /** Recipes for rooms laid out on a floor plan: lighting it within a budget, and dressing its walls. */
 
@@ -307,4 +307,28 @@ export const lowerCeilingOver = (
         }
         for (const key of [...open.keys()]) if (!runs.has(key)) close(key, j);
     }
+};
+
+/** A metre value drawn from `range`, rounded to the half metre the plan grid can draw. */
+export const halfMetres = (context: ChunkContext, [from, to]: Vec2): number =>
+    Math.round(context.random.range(from, to) * 2) / 2;
+
+/** A hall down the chunk: `along` and `across` its frame, and its floor. */
+export type HallPlacement = { frame: AxisFrame; along: Vec2; across: Vec2; rect: Rect };
+
+/**
+ * Where a hall goes in a chunk it shares with a band of rooms: down the chunk's preferred axis, `width`
+ * across (in half metres), against one side or with rooms on both, and with odds `endRooms` stopping short
+ * of one end for a row of rooms across it too. Lay the plan round `rect` with `halls`.
+ */
+export const placeHall = (context: ChunkContext, width: Vec2, endRooms = 0.4): HallPlacement => {
+    const { random, size } = context;
+    const frame = axisFrame(preferredAxis(context));
+    const wide = halfMetres(context, width);
+    const placing = random.weighted({ middle: 2, start: 1, end: 1 });
+    const left = placing === 'start' ? 0 : placing === 'end' ? size - wide : halfMetres(context, [3, size - wide - 3]);
+    const across: Vec2 = [left, left + wide];
+    const end = random.chance(endRooms) ? halfMetres(context, [3.5, 4.5]) : 0;
+    const along: Vec2 = end && random.chance(0.5) ? [end, size] : [0, size - end];
+    return { frame, along, across, rect: frame.rect(along, across) };
 };

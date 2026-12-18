@@ -10,7 +10,9 @@ export const officeZones = {
         wainscotHeight: 0.12,
         form: { cornerRadius: 0.6 },
         materials: { floor: 'carpet', ceiling: 'ceilingTile', wallLower: 'baseboard', wallUpper: 'wallpaper' },
-        edges: { open: 0.38, wide: 0.17, door: 0.33, wall: 0.12 },
+        // Open floors run on into the next now and then, but most wings meet through a door or a gap in a
+        // partition, so a floor is a run of places rather than one plain of carpet.
+        edges: { open: 0.2, wide: 0.25, door: 0.42, wall: 0.13 },
         footsteps: 'carpet',
         soundscape: { beds: { hum: 1, drone: 0.1 }, reverb: 0.15, eventsPerMinute: 1 },
         atmosphere: {

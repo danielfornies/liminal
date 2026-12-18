@@ -26,21 +26,14 @@ import {
     alongRoomWall,
     backWallOf,
     doorSidesOf,
+    halfMetres,
     lowerCeilingOver,
     lowerRoomCeiling,
+    placeHall,
     roomShape,
     roomSides,
 } from './planRecipes';
-import {
-    type AxisFrame,
-    axisFrame,
-    claimAgainstRoomWall,
-    fixtureState,
-    gridCenters,
-    nudged,
-    preferredAxis,
-    randomTurns,
-} from './recipes';
+import { type AxisFrame, claimAgainstRoomWall, fixtureState, gridCenters, nudged, randomTurns } from './recipes';
 
 /**
  * The thermal halls at a smaller scale: rooms off the great halls, as a real bath house has them. Steam
@@ -53,10 +46,6 @@ import {
 const bathDoors: PlanFinish = { leaf: 'teak', casing: 'coping', leafOpen: 0.75 };
 
 const lightOdds = { flickering: 0.08, dead: 0.12 };
-
-/** A rectangle `[from, to]` long with steps of half a metre, chosen at random. */
-const halfMetres = (context: ChunkContext, [from, to]: Vec2): number =>
-    Math.round(context.random.range(from, to) * 2) / 2;
 
 /** Whether nothing stands on `rect` yet, no stair climbs through it and no doorway needs it. */
 const isOpenFloor = (context: ChunkContext, rect: Rect): boolean =>
@@ -296,17 +285,8 @@ const poolHall: Archetype = {
     label: 'Pool hall with side rooms',
     weight: 3.5,
     build: (context) => {
-        const { random, size } = context;
-        const frame = axisFrame(preferredAxis(context));
-        const width = halfMetres(context, [7.5, 10.5]);
-        const placing = random.weighted({ middle: 2, start: 1, end: 1 });
-        const left =
-            placing === 'start' ? 0 : placing === 'end' ? size - width : halfMetres(context, [3, size - width - 3]);
-        const across: Vec2 = [left, left + width];
-        const endRooms = random.chance(0.4) ? halfMetres(context, [3.5, 4.5]) : 0;
-        const along: Vec2 = endRooms && random.chance(0.5) ? [endRooms, size] : [0, size - endRooms];
-        const hall = frame.rect(along, across);
-        const plan = layFloorPlan(context, hallRooms, { halls: [hall] });
+        const { frame, along, across, rect } = placeHall(context, [7.5, 10.5]);
+        const plan = layFloorPlan(context, hallRooms, { halls: [rect] });
         buildFloorPlan(context, plan, bathDoors);
         const ceiling = halfMetres(context, [3.2, 3.8]);
         const rooms = openRooms(plan);
