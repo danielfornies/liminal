@@ -8,8 +8,10 @@ import skyVertex from './glsl/sky.vert.glsl?raw';
 const skyDistance = 120;
 
 /**
- * The sky, drawn behind everything and following the eye: each place's own zenith overhead, stars where
- * the night is clear, and the haze of the places a ray crosses towards the horizon.
+ * The sky, drawn behind everything and following the eye: each place's own zenith overhead, its sun or
+ * moon, drifting cloud as heavy as the place's sky asks, stars where the night is clear, and the haze of
+ * the places a ray crosses, settling into mist along the horizon. It reads the air's soft copy, so the
+ * borders between places never draw lines across it.
  */
 export class SkyDome {
     private readonly mesh: Mesh<SphereGeometry, ShaderMaterial>;

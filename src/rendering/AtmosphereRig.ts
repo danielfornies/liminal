@@ -47,6 +47,7 @@ export class AtmosphereRig {
         skyLayer: number,
     ) {
         this.map = new AtmosphereMap(shared, world);
+        shared.u_sunDirection.value.copy(sunDirection);
         new SkyDome(scene, shared, skyLayer);
         scene.fog = this.fog;
         scene.background = null;

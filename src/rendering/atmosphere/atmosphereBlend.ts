@@ -28,6 +28,8 @@ export const channels = {
     stars: 19,
     /** The final grade's multiplier, CPU only. */
     tint: 20,
+    /** How much of the sky cloud hides, from 0 to 1. Only in the sky's own map (see `AtmosphereMap`). */
+    clouds: 23,
 } as const;
 
 export const vectorLength = 24;
@@ -52,6 +54,7 @@ export const atmosphereVector = (atmosphere: Atmosphere): Float32Array => {
     vector[channels.fogDensity] = atmosphere.fog.densityPerMeter;
     vector.set(linear(atmosphere.sky.zenithColor), channels.zenith);
     vector[channels.stars] = atmosphere.sky.stars;
+    vector[channels.clouds] = atmosphere.sky.clouds;
     vector.set(atmosphere.grade.tint, channels.tint);
     return vector;
 };

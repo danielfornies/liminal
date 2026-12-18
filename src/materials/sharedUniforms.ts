@@ -37,6 +37,8 @@ export type SharedUniforms = {
     u_lightFieldStrength: IUniform<number>;
     /** The air around the player, layer by layer: see `AtmosphereMap`. */
     u_atmosphere: IUniform<DataArrayTexture | null>;
+    /** The air the sky shows, coarse and soft over the same window: haze, zenith, and sun with cloud cover. */
+    u_skyAir: IUniform<DataArrayTexture | null>;
     /** The atmosphere map's world corner `x`, `z`, its width in metres, and how fast haze thins with height. */
     u_atmosphereWindow: IUniform<Vector4>;
 };
@@ -55,5 +57,6 @@ export const createSharedUniforms = (): SharedUniforms => ({
     u_lightFieldSpan: { value: new Vector4(160, -12, 36, 4) },
     u_lightFieldStrength: { value: 1 },
     u_atmosphere: { value: null },
+    u_skyAir: { value: null },
     u_atmosphereWindow: { value: new Vector4(0, 0, 1, 0) },
 });
