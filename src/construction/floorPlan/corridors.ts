@@ -20,7 +20,8 @@ export type PlanEntrance = { side: Side; mouth: Vec2; depth: number };
 /** What a layout fills the middle of a ring with. */
 export type CoreKind = 'rooms' | 'sealed' | 'lightwell';
 
-export type PlanLayout = 'spine' | 'ring' | 'warren';
+/** `hall` carves no corridors of its own: the plan's halls and the ways in to them are all its circulation. */
+export type PlanLayout = 'spine' | 'ring' | 'warren' | 'hall';
 
 export type Carver = { grid: PlanGrid; pieces: CorridorPiece[]; width: number; random: SeededRandom };
 

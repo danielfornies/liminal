@@ -41,7 +41,9 @@ export const grandZones = {
             wallLower: 'marbleWhite',
             wallUpper: 'palaceWall',
         },
-        edges: { open: 0.45, wide: 0.35, door: 0.15, wall: 0.05 },
+        // A palace is a run of rooms one through the next: doorways and arches, now and then a gallery open
+        // into the room beyond.
+        edges: { open: 0.15, wide: 0.42, door: 0.35, wall: 0.08 },
         footsteps: 'tile',
         soundscape: { beds: { drone: 0.2, wind: 0.1 }, reverb: 0.95, eventsPerMinute: 0.8 },
         atmosphere: {

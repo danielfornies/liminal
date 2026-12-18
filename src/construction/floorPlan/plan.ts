@@ -54,8 +54,10 @@ export type FloorPlan = {
     layout: PlanLayout;
     rooms: PlanRoom[];
     doors: PlanDoor[];
-    /** The straight pieces the corridors were laid out as, in metres. */
+    /** The straight pieces the corridors were laid out as, in metres. Halls are not among them. */
     corridors: { rect: Rect; axis: Axis }[];
+    /** The open halls the plan was laid out round, in metres, as {@link PlanOptions.halls} gave them. */
+    halls: Rect[];
     /** Recesses off the corridors, too narrow for a room. */
     alcoves: Rect[];
     core?: { rect: Rect; kind: CoreKind };
@@ -69,6 +71,12 @@ export type PlanOptions = {
     entrances?: boolean;
     /** Areas that must stay corridor and join the rest, such as the foot of a stair, besides the stairwells. */
     anchors?: Rect[];
+    /**
+     * Open floor laid down before any corridor, as a hall is: rooms are cut from what is left round it and
+     * open onto it as onto a corridor. Unlike a corridor it is not kept clear, so a pool or benches may
+     * stand in it, away from its doors.
+     */
+    halls?: Rect[];
 };
 
 /** Half the thickness of the walls a plan puts up between its spaces. */
@@ -249,10 +257,14 @@ export const layFloorPlan = (context: ChunkContext, style: PlanStyle, options: P
     // A margin round each keeps the plan's walls clear of the stair, never flush with a landing's end.
     const stairwells = options.entrances === false ? [] : context.stairwells.map((rect) => expandRect(rect, 0.25));
     const anchors = [...(options.anchors ?? []), ...stairwells].map(toCells);
+    const halls = (options.halls ?? []).map(toCells);
+    for (const hall of halls) grid.fill(hall, spaces.corridor);
     let core: FloorPlan['core'];
     if (layout === 'spine') carveSpine(carver, entrances);
     else if (layout === 'warren') carveWarren(carver);
-    else core = layRing(carver, style, anchors);
+    else if (layout === 'ring') core = layRing(carver, style, anchors);
+    // A ring's sealed core may have covered part of a hall: the hall wins.
+    for (const hall of halls) grid.fill(hall, spaces.corridor);
     for (const anchor of anchors) connectArea(carver, anchor);
     for (const entrance of entrances) connectEntrance(carver, entrance);
     joinCorridors(carver);
@@ -280,6 +292,7 @@ export const layFloorPlan = (context: ChunkContext, style: PlanStyle, options: P
         })),
         doors,
         corridors: carver.pieces.map((piece) => ({ rect: cellsToRect(piece.cells), axis: piece.axis })),
+        halls: halls.map(cellsToRect),
         alcoves: alcoves.map(cellsToRect),
         core,
         closedSides,

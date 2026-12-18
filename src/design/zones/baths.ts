@@ -15,7 +15,9 @@ export const bathZones = {
         wainscotHeight: 2.2,
         form: { cornerRadius: 1.6, ceilingCove: 0.8, floorCove: 0.16, arches: true },
         materials: { floor: 'spaFloor', ceiling: 'plaster', wallLower: 'spaWall', wallUpper: 'plasterWall' },
-        edges: { open: 0.42, wide: 0.33, door: 0.15, wall: 0.1 },
+        // Halls meet mostly through arches and doors, so the baths read as a run of rooms, not one endless floor;
+        // now and then two halls stand open to each other as one.
+        edges: { open: 0.12, wide: 0.4, door: 0.36, wall: 0.12 },
         footsteps: 'tile',
         soundscape: { beds: { water: 0.8, drone: 0.25, hum: 0.08 }, reverb: 0.8, eventsPerMinute: 1.2 },
         atmosphere: {
@@ -62,7 +64,7 @@ export const bathZones = {
         wainscotHeight: 3,
         form: { cornerRadius: 2, ceilingCove: 1, floorCove: 0.16, arches: true },
         materials: { floor: 'nightDeck', ceiling: 'darkPlaster', wallLower: 'nightTile', wallUpper: 'darkPlaster' },
-        edges: { open: 0.3, wide: 0.35, door: 0.2, wall: 0.15 },
+        edges: { open: 0.18, wide: 0.42, door: 0.25, wall: 0.15 },
         footsteps: 'tile',
         soundscape: { beds: { water: 1, drone: 0.6 }, reverb: 1, eventsPerMinute: 2.5 },
         atmosphere: {

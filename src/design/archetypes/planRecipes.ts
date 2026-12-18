@@ -1,21 +1,24 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import type { FixtureState } from '../../construction/elements/lighting';
+import { addGlow, behaviorOf, type FixtureState } from '../../construction/elements/lighting';
 import { addSkylight } from '../../construction/elements/structure';
+import { addDropCeiling } from '../../construction/elements/vaults';
 import { addWallPanel } from '../../construction/elements/wallDecor';
 import {
     corridorLightPoints,
     type FloorPlan,
     openRooms,
     type PlanRoom,
+    planCell,
+    planCells,
     planWallHalf,
     roomCentre,
 } from '../../construction/floorPlan';
 import { addPlant } from '../../construction/props/spaProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { expandRect, rectAround, rectsOverlap } from '../../shared/rect';
-import type { Axis, Rect, Vec2, Vec3 } from '../../types/geometry';
+import type { Axis, PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { oppositeSide, type Side } from '../../types/world';
-import { fixtureState } from './recipes';
+import { claimAgainstRoomWall, fixtureState } from './recipes';
 
 /** Recipes for rooms laid out on a floor plan: lighting it within a budget, and dressing its walls. */
 
@@ -206,4 +209,102 @@ export const addRoomWallPanel = (
     if (edge.kind !== 'wall' && 'start' in edge && edge.start < span[1] + 0.3 && edge.end > span[0] - 0.3) return false;
     addWallPanel(context, side, span, heights, material, frame);
     return true;
+};
+
+/** A room's clear floor by its proportions: its short and long sides in metres, and the axis its length runs along. */
+export const roomShape = (room: PlanRoom): { short: number; long: number; axis: Axis } => {
+    const { interior } = room;
+    const [wide, deep] = [interior.x1 - interior.x0, interior.z1 - interior.z0];
+    return { short: Math.min(wide, deep), long: Math.max(wide, deep), axis: wide >= deep ? 'x' : 'z' };
+};
+
+/** The sides of `room` whose walls run along its length, and those across its ends. */
+export const roomSides = (room: PlanRoom): { long: [Side, Side]; ends: [Side, Side] } =>
+    roomShape(room).axis === 'x' ? { long: ['n', 's'], ends: ['w', 'e'] } : { long: ['w', 'e'], ends: ['n', 's'] };
+
+/**
+ * Props `size` (width along the wall, depth into the room) in a row down the inside of `room`'s wall at
+ * `side`, `spacing` apart and centred on it, each standing `depth` off the wall's face and only where its
+ * floor is free, as a doorway's is not. Returns how many went in.
+ */
+export const alongRoomWall = (
+    context: ChunkContext,
+    room: PlanRoom,
+    side: Side,
+    spacing: number,
+    size: Vec2,
+    place: (placement: PropPlacement) => void,
+    depth = size[1] / 2,
+): number => {
+    const { interior } = room;
+    const length = side === 'n' || side === 's' ? interior.x1 - interior.x0 : interior.z1 - interior.z0;
+    const count = Math.floor((length - 0.2 - size[0]) / spacing) + 1;
+    let placed = 0;
+    for (let k = 0; k < count; k++) {
+        const placement = claimAgainstRoomWall(context, room.rect, side, size, depth, (k - (count - 1) / 2) * spacing);
+        if (!placement) continue;
+        place(placement);
+        placed++;
+    }
+    return placed;
+};
+
+/**
+ * A ceiling lowered over `room` to `height`, as small rooms off a tall hall have: the walls run on up
+ * behind it, unseen. Keep it clear of any stair, which climbs past it.
+ */
+export const lowerRoomCeiling = (context: ChunkContext, room: PlanRoom, height: number, material?: MaterialKey) =>
+    context.mesh.level(material ?? context.info.zone.materials.ceiling, room.interior, height, 'down');
+
+/** An opal globe close under a ceiling at `ceiling`, as under a lowered one. Dead, it is a dull white ball. */
+export const addCeilingGlobe = (context: ChunkContext, [x, z]: Vec2, ceiling: number, state: FixtureState): void => {
+    context.mesh.cylinder('metalDark', [x, z], 0.09, [ceiling - 0.05, ceiling], { segments: 12 });
+    const draw = (slot: Parameters<ChunkContext['mesh']['sphere']>[0]) =>
+        context.mesh.sphere(slot, [x, ceiling - 0.22, z], 0.19, 16);
+    if (state === 'dead') {
+        draw('plasticWhite');
+        return;
+    }
+    addGlow(context, 'globe', { behavior: behaviorOf(state), lightPosition: [x, ceiling - 0.45, z], candela: 8 }, draw);
+};
+
+/**
+ * Lowers the ceiling to `height` over every cell of the plan whose space passes `test`, as solid bulkheads
+ * down from the real ceiling: where such a cell meets an opening, the bulkhead closes the gap above it.
+ * Neighbouring cells merge into as few blocks as they make up.
+ */
+export const lowerCeilingOver = (
+    context: ChunkContext,
+    plan: FloorPlan,
+    test: (space: number) => boolean,
+    height: number,
+    material?: MaterialKey,
+): void => {
+    const open = new Map<string, { i0: number; i1: number; j0: number }>();
+    const close = (key: string, j1: number) => {
+        const block = open.get(key);
+        if (!block) return;
+        open.delete(key);
+        addDropCeiling(
+            context,
+            { x0: block.i0 * planCell, z0: block.j0 * planCell, x1: block.i1 * planCell, z1: j1 * planCell },
+            height,
+            material,
+        );
+    };
+    for (let j = 0; j <= planCells; j++) {
+        const runs = new Set<string>();
+        let start = -1;
+        for (let i = 0; i <= planCells; i++) {
+            const passes = j < planCells && i < planCells && test(plan.grid.at(i, j));
+            if (passes && start < 0) start = i;
+            if (!passes && start >= 0) {
+                const key = `${start},${i}`;
+                runs.add(key);
+                if (!open.has(key)) open.set(key, { i0: start, i1: i, j0: j });
+                start = -1;
+            }
+        }
+        for (const key of [...open.keys()]) if (!runs.has(key)) close(key, j);
+    }
 };

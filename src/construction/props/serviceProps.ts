@@ -183,3 +183,51 @@ export const addCleaningTrolley = (context: ChunkContext, placement: PropPlaceme
         mesh.orientedBox('linen', [0.15, 0.68, 0], [0.3, 0.06, 0.3], [0, random.range(-0.5, 0.5), 0], 0.02);
         context.addBoxCollider({ x0: -0.46, z0: -0.26, x1: 0.46, z1: 0.26 });
     });
+
+/**
+ * A changing cabin `width` wide and `depth` deep, its back to the wall: the placement is the middle of its
+ * back, facing out. Laminate partitions either side on short chrome legs, a slatted bench across the back,
+ * a hook, and a curtain on a rail across the front, drawn most of the way aside.
+ */
+export const addChangingCabin = (context: ChunkContext, placement: PropPlacement, width = 1.1, depth = 1.3): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const half = width / 2;
+        for (const x of [-half + 0.02, half - 0.02]) {
+            mesh.box('laminate', [x - 0.015, 0.15, 0], [x + 0.015, 2, depth]);
+            mesh.cylinder('chrome', [x, depth - 0.04], 0.018, [0, 0.15], { segments: 6 });
+            context.addBoxCollider({ x0: x - 0.02, z0: 0, x1: x + 0.02, z1: depth });
+        }
+        mesh.tube('chrome', [-half + 0.02, 1.96, depth - 0.04], [half - 0.02, 1.96, depth - 0.04], 0.01, 6);
+        const drawn = random.range(0.18, 0.4) * width;
+        const from = random.chance(0.5) ? -half + 0.04 : half - 0.04 - drawn;
+        mesh.box('fabric', [from, 0.4, depth - 0.07], [from + drawn, 1.93, depth - 0.03]);
+        mesh.box('teak', [-half + 0.05, 0.42, 0.02], [half - 0.05, 0.46, 0.42]);
+        for (const x of [-half + 0.08, half - 0.12]) mesh.box('metalDark', [x, 0, 0.06], [x + 0.04, 0.42, 0.38]);
+        mesh.tube('chrome', [0, 1.65, 0], [0, 1.68, 0.09], 0.008, 6);
+        context.addBoxCollider({ x0: -half + 0.05, z0: 0, x1: half - 0.05, z1: 0.42 });
+        context.addSeat([0, 0.46, 0.22], { span: Math.max(0, half - 0.4), backless: true });
+    });
+
+/**
+ * A tiled washstand `length` long, its back to the wall: the placement is the middle of its back, facing
+ * out. A stone top with a white basin and a chrome tap about every 0.9 m.
+ */
+export const addWashstand = (context: ChunkContext, placement: PropPlacement, length: number): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        const half = length / 2;
+        mesh.box('serviceWall', [-half, 0, 0], [half, 0.82, 0.55], ['bottom']);
+        mesh.box('coping', [-half - 0.02, 0.82, 0], [half + 0.02, 0.86, 0.58], ['bottom']);
+        const basins = Math.max(1, Math.floor(length / 0.9));
+        for (let k = 0; k < basins; k++) {
+            const x = -half + ((k + 0.5) * length) / basins;
+            mesh.disc('plasticWhite', [x, 0.32], [0, 0.19], 0.862);
+            mesh.ring('plasticWhite', [x, 0.32], 0.19, [0.86, 0.885], 'outward');
+            mesh.disc('plasticWhite', [x, 0.32], [0.16, 0.19], 0.885);
+            mesh.disc('metalDark', [x, 0.32], [0, 0.025], 0.864);
+            mesh.tube('chrome', [x, 0.86, 0.06], [x, 1.04, 0.06], 0.014, 8);
+            mesh.tube('chrome', [x, 1.04, 0.06], [x, 1.02, 0.17], 0.012, 8);
+        }
+        context.addBoxCollider({ x0: -half, z0: 0, x1: half, z1: 0.58 });
+    });

@@ -25,6 +25,7 @@ import { poolroomArchetypes } from './poolrooms';
 import { saunaArchetypes } from './sauna';
 import { serviceArchetypes } from './service';
 import { spaArchetypes } from './spa';
+import { spaSuiteArchetypes } from './spaSuites';
 import { streetArchetypes } from './street';
 import { surrealArchetypes } from './surreal';
 
@@ -54,6 +55,7 @@ const dressed = <T extends Record<string, Archetype>>(recipes: T): T =>
  */
 export const archetypes = dressed({
     ...spaArchetypes,
+    ...spaSuiteArchetypes,
     ...serviceArchetypes,
     ...nightPoolArchetypes,
     ...saunaArchetypes,

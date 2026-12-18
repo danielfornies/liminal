@@ -300,14 +300,21 @@ const addFireScreens = (context: ChunkContext, plan: FloorPlan, spacing: number,
     }
 };
 
-/** Keeps furniture and oddities out of the corridors, the doorways and the rooms nobody enters. */
+/** Whether cell `(i, j)` lies in one of the plan's halls. */
+const inHall = (plan: FloorPlan, i: number, j: number): boolean => {
+    const [x, z] = [(i + 0.5) * planCell, (j + 0.5) * planCell];
+    return plan.halls.some((hall) => x > hall.x0 && x < hall.x1 && z > hall.z0 && z < hall.z1);
+};
+
+/** Keeps furniture and oddities out of the corridors (not the halls), the doorways and the rooms nobody enters. */
 const reservePlan = (context: ChunkContext, plan: FloorPlan, locked: Set<number>): void => {
     const { grid } = plan;
     for (let j = 0; j < planCells; j++) {
         let start = -1;
         for (let i = 0; i <= planCells; i++) {
             const space = i < planCells ? grid.at(i, j) : spaces.free;
-            const kept = space === spaces.corridor || space === spaces.sealed || space === spaces.lightwell;
+            const corridor = space === spaces.corridor && !inHall(plan, i, j);
+            const kept = corridor || space === spaces.sealed || space === spaces.lightwell;
             const blocked = kept || locked.has(space);
             if (blocked && start < 0) start = i;
             if (!blocked && start >= 0) {

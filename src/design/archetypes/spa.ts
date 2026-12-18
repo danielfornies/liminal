@@ -83,7 +83,7 @@ const loungerRow = (context: ChunkContext, frame: AxisFrame, across: number, alo
 const grandPool: Archetype = {
     zone: 'spa',
     label: 'Grand pool',
-    weight: 3,
+    weight: 2.5,
     build: (context) => {
         const { size, random } = context;
         const frame = axisFrame(preferredAxis(context));
@@ -113,7 +113,7 @@ const grandPool: Archetype = {
 const colonnade: Archetype = {
     zone: 'spa',
     label: 'Colonnade with lap pool',
-    weight: 3,
+    weight: 2.5,
     build: (context) => {
         const { size, random } = context;
         const frame = axisFrame(preferredAxis(context));
