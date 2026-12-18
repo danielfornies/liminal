@@ -10,7 +10,14 @@ export type PlacementOptions = {
     borderMargin?: number;
     /** Allow standing in front of openings, as columns may. */
     ignoreDoorways?: boolean;
+    /**
+     * Allow standing in the strip kept clear along open edges, but not in front of doors: for things that
+     * belong against the border, such as cars nosed into bays, where the rest of the edge stays open.
+     */
+    ignoreOpenEdges?: boolean;
 };
+
+type Doorway = { rect: Rect; isOpenEdge: boolean };
 
 const doorwayDepth = 2.2;
 const openEdgeDepth = 1;
@@ -32,7 +39,7 @@ const doorwayRect = (side: Side, [start, end]: [number, number], depth: number):
 /** Tracks floor space taken by furniture and keeps doorways walkable. */
 export class Placement {
     private readonly claimed: Rect[] = [];
-    private readonly doorways: Rect[];
+    private readonly doorways: Doorway[];
 
     constructor(edges: Record<Side, ChunkEdge>) {
         this.doorways = sides.flatMap((side) => {
@@ -41,7 +48,7 @@ export class Placement {
 
             const isOpen = edges[side].shape.kind === 'open';
             const padded: [number, number] = isOpen ? span : [span[0] - 0.4, span[1] + 0.4];
-            return [doorwayRect(side, padded, isOpen ? openEdgeDepth : doorwayDepth)];
+            return [{ rect: doorwayRect(side, padded, isOpen ? openEdgeDepth : doorwayDepth), isOpenEdge: isOpen }];
         });
     }
 
@@ -50,7 +57,11 @@ export class Placement {
         const size = worldConfig.chunkSize;
         if (rect.x0 < margin || rect.z0 < margin || rect.x1 > size - margin || rect.z1 > size - margin) return false;
         if (this.claimed.some((other) => rectsOverlap(rect, other))) return false;
-        return options.ignoreDoorways || !this.doorways.some((doorway) => rectsOverlap(rect, doorway));
+        if (options.ignoreDoorways) return true;
+
+        return !this.doorways.some(
+            (doorway) => !(options.ignoreOpenEdges && doorway.isOpenEdge) && rectsOverlap(rect, doorway.rect),
+        );
     }
 
     /** Takes `rect` if it is free. */

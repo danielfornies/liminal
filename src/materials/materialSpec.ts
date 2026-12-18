@@ -1,0 +1,55 @@
+import type { Vec2 } from '../types/geometry';
+import type { TextureSet } from './textures/TexelCanvas';
+
+/** Creates a texture set on first use and shares it between every material that names it. */
+export type TextureRecipe = () => TextureSet;
+
+type Common = {
+    /** Metres one texture repeat covers, `[u, v]`. */
+    repeatMeters?: Vec2;
+    textures?: TextureRecipe;
+};
+
+/** A lit PBR surface. `color` multiplies the texture. */
+export type StandardSpec = Common & {
+    kind: 'standard';
+    color?: string;
+    roughness?: number;
+    metalness?: number;
+    normalScale?: number;
+    /** Mirror-like reflection of the room, for surfaces lying on the floor plane. */
+    reflection?: { intensity: number };
+    /** Animated light patterns cast by water above the surface. */
+    caustics?: { waterLevel: number; intensity: number };
+    /** Holes where the texture's alpha is low, seen from both sides: fences, leaves, grilles. */
+    cutout?: boolean;
+    castShadow?: boolean;
+};
+
+/**
+ * Unlit and brighter than white, so it blooms. `luminance` scales `color` in linear HDR.
+ * Daylight surfaces (sky, windows) dim with the sun of the zone the player is in.
+ */
+export type EmissiveSpec = Common & { kind: 'emissive'; color: string; luminance: number; daylight?: boolean };
+
+export type GlassSpec = { kind: 'glass'; color: string; opacity: number };
+
+/** Pool water. `clarity` from 0 (murky) to 1 (clear) sets how much of the basin shows through. */
+export type WaterSpec = { kind: 'water'; color: string; clarity?: number };
+
+/**
+ * Glowing air: sunbeams through skylights, cones under lamps. Additive, soft at its silhouette and fading
+ * towards the bottom of its texture coordinates. Daylight volumes fade with the sun.
+ */
+export type VolumeSpec = { kind: 'volume'; color: string; intensity: number; daylight?: boolean };
+
+export type MaterialSpec = StandardSpec | EmissiveSpec | GlassSpec | WaterSpec | VolumeSpec;
+
+/** Wraps a texture generator so it runs once, on first use. */
+export const recipe = (create: TextureRecipe): TextureRecipe => {
+    let cached: TextureSet | undefined;
+    return () => {
+        cached ??= create();
+        return cached;
+    };
+};

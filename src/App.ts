@@ -25,19 +25,29 @@ import { randomSeed, seedFromText } from './shared/random';
 import type { Vec2 } from './types/geometry';
 import type { ZoneId } from './types/world';
 import { ArchitectTools } from './ui/ArchitectTools';
+import { EndScreen } from './ui/EndScreen';
 import { Hud } from './ui/Hud';
 import { Minimap } from './ui/Minimap';
 import { TitleScreen } from './ui/TitleScreen';
 import { Toast } from './ui/Toast';
 import { ChunkStreamer } from './world/ChunkStreamer';
-import { WorldLayout } from './world/WorldLayout';
+import { type LayoutOverrides, WorldLayout } from './world/WorldLayout';
 import { WorldPhysics } from './world/WorldPhysics';
-import { loadSave, storeSave, type WorldExport } from './world/worldSave';
+import { emptySave, loadSave, storeSave, type WorldExport } from './world/worldSave';
 
 /** A fixed camera for screenshots and tests, skipping the title screen. Angles in radians. */
-export type DebugView = { position: Vec2; yaw: number; pitch: number };
+/** A pinned camera: where the player stands, on the floor at `height`, and where they look. */
+export type DebugView = { position: Vec2; height: number; yaw: number; pitch: number };
 
-export type AppOptions = { seed: number; quality: QualityLevel; debugView?: DebugView };
+/**
+ * `overrides` previews one zone or archetype everywhere; such a world is never saved.
+ */
+export type AppOptions = {
+    seed: number;
+    quality: QualityLevel;
+    debugView?: DebugView;
+    overrides?: LayoutOverrides;
+};
 
 const qualityStorageKey = 'liminal.quality';
 const saveIntervalSeconds = 5;
@@ -62,6 +72,7 @@ export class App {
     private readonly hud: Hud;
     private readonly minimap: Minimap;
     private readonly title: TitleScreen;
+    private readonly ending: EndScreen;
     private readonly architect: ArchitectTools;
     private quality: QualityLevel;
     private seconds = 0;
@@ -69,6 +80,8 @@ export class App {
     private lastSaveSeconds = 0;
     private lastOverlaySeconds = 0;
     private zone: ZoneId = 'spa';
+    /** Off while the player stands in the exit's light, so stepping back out and in again is needed. */
+    private exitArmed = false;
 
     private constructor(
         private readonly root: HTMLElement,
@@ -78,9 +91,14 @@ export class App {
         const preset = qualityPresets[this.quality];
         this.configureRenderer();
         this.camera.layers.enable(reflectiveLayer);
-        this.layout = new WorldLayout(options.seed, loadSave(options.seed));
+        const previewing = !!(options.overrides?.zone || options.overrides?.archetype);
+        this.layout = new WorldLayout(
+            options.seed,
+            previewing ? emptySave() : loadSave(options.seed),
+            options.overrides,
+        );
         this.library = new MaterialLibrary(this.shared, this.renderer.capabilities.getMaxAnisotropy());
-        this.streamer = new ChunkStreamer(this.scene, this.layout, this.library);
+        this.streamer = new ChunkStreamer(this.scene, this.layout, this.library, preset.geometryDetail);
         const physics = new WorldPhysics({
             around: (position, radius) => this.streamer.around(position, radius),
             chunkAt: (position) => this.streamer.chunkAt(position),
@@ -103,6 +121,13 @@ export class App {
         this.title = new TitleScreen(root, options.seed, {
             enter: () => this.enter(),
             newWorld: (text) => this.openSeed(text.trim() === String(options.seed) ? randomSeed() : seedFromText(text)),
+        });
+        this.ending = new EndScreen(root, {
+            newWorld: () => this.openSeed(randomSeed()),
+            keepWandering: () => {
+                this.ending.hide();
+                this.enter();
+            },
         });
         this.architect = new ArchitectTools(root, {
             layout: this.layout,
@@ -136,10 +161,11 @@ export class App {
         this.resize();
         await this.library.build((fraction) => this.title.showProgress(fraction * 0.8, 'Generating surfaces…'));
         this.title.showProgress(0.85, 'Laying out the halls…');
+        void this.layout.exit;
         const resumed = this.placePlayer();
         this.streamer.update([this.player.position.x, this.player.position.z], Number.POSITIVE_INFINITY);
         this.renderer.compile(this.scene, this.camera);
-        this.title.showReady(resumed);
+        this.title.showReady(resumed, !!this.layout.save.escaped);
         if (this.options.debugView) this.title.visible = false;
         requestAnimationFrame(this.frame);
     }
@@ -153,8 +179,8 @@ export class App {
                 x: Math.floor(debugView.position[0] / worldConfig.chunkSize),
                 z: Math.floor(debugView.position[1] / worldConfig.chunkSize),
             });
-            this.player.teleport([debugView.position[0], 0, debugView.position[1]], debugView.yaw);
-            this.player.pitch = debugView.pitch;
+            const [x, z] = debugView.position;
+            this.player.teleport([x, debugView.height, z], debugView.yaw, debugView.pitch);
             return false;
         }
         if (saved) {
@@ -170,7 +196,7 @@ export class App {
         window.addEventListener('resize', () => this.resize());
         this.renderer.domElement.addEventListener('click', () => this.enter());
         document.addEventListener('pointerlockchange', () => {
-            if (!this.options.debugView) this.title.visible = !this.input.locked;
+            if (!this.options.debugView) this.title.visible = !this.input.locked && !this.ending.visible;
         });
         window.addEventListener('keydown', (event) => {
             if (event.code === 'KeyM') this.minimap.visible = !this.minimap.visible;
@@ -208,7 +234,10 @@ export class App {
         this.lastFrameMilliseconds = milliseconds;
         this.seconds += deltaSeconds;
         this.shared.u_time.value = this.seconds;
-        if (this.input.locked) this.player.update(deltaSeconds);
+        if (this.input.locked) {
+            this.player.update(deltaSeconds);
+            this.layout.save.playSeconds = (this.layout.save.playSeconds ?? 0) + deltaSeconds;
+        }
         this.simulate(deltaSeconds);
         this.draw();
         this.updateOverlays();
@@ -228,8 +257,9 @@ export class App {
         this.atmosphere.update(deltaSeconds, zones[zone].atmosphere, this.player.position);
         const fixtures = this.streamer
             .around(focus)
-            .flatMap((chunk) => chunk.fixtures.map((fixture) => ({ fixture, flickerSeed: chunk.flickerSeed })));
+            .flatMap((chunk) => chunk.fixtures.map((fixture) => ({ fixture, seed: chunk.flickerSeed })));
         this.fixtureLights.update(this.camera.position, fixtures, this.seconds);
+        this.checkExit(focus);
         if (this.seconds - this.lastSaveSeconds > saveIntervalSeconds) this.save();
     }
 
@@ -263,6 +293,25 @@ export class App {
         this.minimap.draw({ position, yaw: this.player.yaw, targetEdge: this.architect.targetEdge() });
     }
 
+    /** Ends the game when the player walks into the exit's light. */
+    private checkExit(focus: Vec2): void {
+        const exit = this.streamer.chunkAt(focus)?.exit;
+        const inside = !!exit && Math.hypot(focus[0] - exit.position[0], focus[1] - exit.position[1]) < exit.radius;
+        if (!inside) {
+            this.exitArmed = true;
+            return;
+        }
+        if (!this.exitArmed || this.options.debugView || !this.input.locked) return;
+
+        this.exitArmed = false;
+        const { save } = this.layout;
+        save.escaped ??= { seconds: save.playSeconds ?? 0, places: Object.keys(save.chunks).length };
+        this.save();
+        this.ending.show(save.escaped);
+        document.exitPointerLock();
+        this.audio.exitReached();
+    }
+
     private zoneAt(position: Vec2): ZoneId {
         const chunk = this.streamer.chunkAt(position);
         return chunk ? this.layout.chunk(chunk.coordinates).zone : this.zone;
@@ -270,7 +319,7 @@ export class App {
 
     private save(): void {
         this.lastSaveSeconds = this.seconds;
-        if (this.options.debugView) return;
+        if (this.options.debugView || this.options.overrides?.zone || this.options.overrides?.archetype) return;
 
         const { x, y, z } = this.player.position;
         this.layout.save.player = { position: [x, y, z], yaw: this.player.yaw };

@@ -1,12 +1,14 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { wallFaceNormal } from '../../construction/edgeFrame';
+import { openSpanOf, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { ceilingFixture, type FixtureState } from '../../construction/elements/lighting';
 import { addColumn, addSkylight, type ColumnOptions } from '../../construction/elements/structure';
+import { addWallPanel } from '../../construction/elements/wallDecor';
 import { buildInteriorWall } from '../../construction/walls';
 import type { SeededRandom } from '../../shared/random';
 import { expandRect, rectAround, rectCenter, rectOf, rectsOverlap } from '../../shared/rect';
 import type { Axis, PropPlacement, QuarterTurns, Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
+import { worldConfig } from '../worldConfig';
 
 /**
  * Coordinates along and across an axis, so one layout serves both orientations.
@@ -128,11 +130,15 @@ export type CellularRoom = { rect: Rect; doorSide: Side };
 export type CellularOptions = {
     corridorWidth: number;
     roomLength: Vec2;
-    lights: Omit<CeilingLightOptions, 'axis' | 'spacing'>;
+    /** Ceiling fixtures down the corridor and one per room; left out, the archetype lights its own. */
+    lights?: Omit<CeilingLightOptions, 'axis' | 'spacing'>;
 };
 
+/** The rooms of a corridor plan, the frame it runs along and the corridor's span across it. */
+export type CellularPlan = { rooms: CellularRoom[]; frame: AxisFrame; corridor: Vec2 };
+
 /** A corridor down the middle with a row of rooms either side, each with a door onto it. */
-export const cellularPlan = (context: ChunkContext, options: CellularOptions): CellularRoom[] => {
+export const cellularPlan = (context: ChunkContext, options: CellularOptions): CellularPlan => {
     const frame = axisFrame(preferredAxis(context));
     const { size, random } = context;
     const half = options.corridorWidth / 2;
@@ -155,13 +161,16 @@ export const cellularPlan = (context: ChunkContext, options: CellularOptions): C
             rooms.push({ rect: frame.rect([start, end], row.across), doorSide: row.doorSide });
         }
     }
-    const addFixture = ceilingFixture(options.lights.kind);
-    const corridorLights = gridCenters(size, 4).map((along) => frame.point(along, size / 2));
-    for (const center of [...corridorLights, ...rooms.map((room) => rectCenter(room.rect))]) {
-        addFixture(context, center, frame.axis, fixtureState(random, options.lights.odds));
+    const { lights } = options;
+    if (lights) {
+        const addFixture = ceilingFixture(lights.kind);
+        const corridorLights = gridCenters(size, 4).map((along) => frame.point(along, size / 2));
+        for (const center of [...corridorLights, ...rooms.map((room) => rectCenter(room.rect))]) {
+            addFixture(context, center, frame.axis, fixtureState(random, lights.odds));
+        }
     }
     context.placement.reserve(frame.rect([0, size], corridor));
-    return rooms;
+    return { rooms, frame, corridor };
 };
 
 /** Quarter turns that point a prop's front (+z) towards `direction`. */
@@ -187,3 +196,99 @@ export const againstRoomWall = (room: Rect, side: Side, depth: number, offset = 
 };
 
 export const randomTurns = (random: SeededRandom): QuarterTurns => random.pick([0, 1, 2, 3] as const);
+
+/** The floor a prop `size` (width along its x, depth along its z) covers once placed and turned. */
+export const footprintOf = ({ position, turns }: PropPlacement, [width, depth]: Vec2): Rect =>
+    turns % 2 ? rectAround(position, depth / 2, width / 2) : rectAround(position, width / 2, depth / 2);
+
+/** Half the thickness of the walls {@link cellularPlan} puts up between rooms. */
+const interiorWallHalfThickness = 0.07;
+
+/**
+ * Like {@link againstRoomWall}, `depth` measured from the wall's face rather than its middle, but claims the prop's footprint first and returns nothing when the floor
+ * is taken, such as by a doorway. The offset shrinks so the prop stays inside the room.
+ */
+export const claimAgainstRoomWall = (
+    context: ChunkContext,
+    room: Rect,
+    side: Side,
+    size: Vec2,
+    depth = size[1] / 2,
+    offset = 0,
+): PropPlacement | null => {
+    const wallLength = side === 'n' || side === 's' ? room.x1 - room.x0 : room.z1 - room.z0;
+    const reach = Math.max(0, wallLength / 2 - size[0] / 2 - 0.1);
+    const atBorder = {
+        n: room.z0 <= 0.01,
+        s: room.z1 >= context.size - 0.01,
+        w: room.x0 <= 0.01,
+        e: room.x1 >= context.size - 0.01,
+    }[side];
+    const wallFace = atBorder ? worldConfig.wallHalfThickness : interiorWallHalfThickness;
+    const placement = againstRoomWall(room, side, depth + wallFace, Math.max(-reach, Math.min(reach, offset)));
+    return context.placement.claim(footprintOf(placement, size), { borderMargin: 0.05 }) ? placement : null;
+};
+
+/**
+ * Props spaced along the inner face of a wall, facing into the room, each placed only where its `footprint`
+ * (width along the wall, depth into the room) is free. `originDepth` is how far the prop's origin stands off
+ * the wall: the middle of its depth unless its origin is elsewhere, such as at a locker's front.
+ */
+export const alongWall = (
+    context: ChunkContext,
+    side: Side,
+    spacing: number,
+    footprint: Vec2,
+    place: (position: Vec2, turns: ReturnType<typeof turnsToward>) => void,
+    originDepth = footprint[1] / 2,
+): void => {
+    const [nx, , nz] = wallFaceNormal(side);
+    const turns = turnsToward([nx, nz]);
+    for (let along = 1.2 + spacing / 2; along < context.size - 1.2; along += spacing) {
+        const [cx, , cz] = wallFacePoint(side, along, 0, footprint[1] / 2);
+        const [halfX, halfZ] = nx ? [footprint[1] / 2, footprint[0] / 2] : [footprint[0] / 2, footprint[1] / 2];
+        if (!context.placement.claim(rectAround([cx, cz], halfX, halfZ), { borderMargin: 0.1 })) continue;
+
+        const [x, , z] = wallFacePoint(side, along, 0, originDepth);
+        place([x, z], turns);
+    }
+};
+
+/** Whether the edge wall at `side` is solid at `along`, at least `margin` metres clear of its opening. */
+export const isSolidAt = (context: ChunkContext, side: Side, along: number, margin = 0.5): boolean => {
+    const span = openSpanOf(context.info.edges[side].shape);
+    return !span || along < span[0] - margin || along > span[1] + margin;
+};
+
+/**
+ * Rows of windows up the outdoor façade at `side`, from `firstFloor` metres to near its top: mostly dark,
+ * a few lit by someone still awake.
+ */
+export const facadeWindows = (
+    context: ChunkContext,
+    side: Side,
+    options: { firstFloor?: number; storey?: number; spacing?: number; lit?: number } = {},
+): void => {
+    const { random, size, ceilingHeight } = context;
+    const storey = options.storey ?? 3;
+    const lit = options.lit ?? 0.15;
+    for (let bottom = options.firstFloor ?? 3.6; bottom + 1.6 < ceilingHeight - 0.6; bottom += storey) {
+        for (const along of gridCenters(size, options.spacing ?? 2.6)) {
+            const material = random.chance(lit) ? 'litWindow' : 'darkWindow';
+            addWallPanel(context, side, [along - 0.6, along + 0.6], [bottom, bottom + 1.5], material, 'concrete');
+        }
+    }
+};
+
+/** Turns a point a number of quarter turns about the middle of the chunk. */
+export const quarterTurns =
+    (size: number, turns: number) =>
+    (point: Vec2): Vec2 => {
+        const middle = size / 2;
+        let [x, z] = [point[0] - middle, point[1] - middle];
+        for (let turn = 0; turn < turns; turn++) [x, z] = [-z, x];
+        return [middle + x, middle + z];
+    };
+
+/** How many quarter turns carry the east side of the chunk round to `side`. */
+export const turnsToSide = (side: Side): number => ({ e: 0, s: 1, w: 2, n: 3 })[side];

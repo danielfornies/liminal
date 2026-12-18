@@ -1,0 +1,83 @@
+import type { ZoneDefinition } from '../../types/zones';
+
+const enclosedSky = (color: string) => ({ zenithColor: color, stars: 0, clouds: 0 });
+
+/** Grand interiors: an empty luxury hotel, a gilded palace and raw concrete halls. */
+export const grandZones = {
+    hotel: {
+        label: 'Grand Hotel',
+        mapColor: '#8a3b3b',
+        enclosure: 'indoor',
+        ceilingHeight: 3.1,
+        wainscotHeight: 1,
+        materials: { floor: 'hotelCarpet', ceiling: 'hotelCeiling', wallLower: 'woodPanel', wallUpper: 'damask' },
+        edges: { door: 0.55, wide: 0.2, open: 0.1, wall: 0.15 },
+        footsteps: 'carpet',
+        soundscape: { beds: { hum: 0.25, drone: 0.35 }, reverb: 0.2, eventsPerMinute: 1.5 },
+        atmosphere: {
+            fog: { color: '#3b2a1c', densityPerMeter: 0.035 },
+            sky: enclosedSky('#2a1a10'),
+            hemisphere: { skyColor: '#ffd9a8', groundColor: '#4a2a18', intensity: 0.55 },
+            sun: { intensity: 0, color: '#fff1dc' },
+            environment: { intensity: 0.1 },
+            exposure: 1.15,
+            reflection: { intensity: 0 },
+            grade: { tint: [1.06, 0.98, 0.88], saturation: 0.95, contrast: 1.05, vignette: 0.65 },
+            particles: { dust: 0.1 },
+        },
+    },
+    palace: {
+        label: 'Mirror Palace',
+        mapColor: '#e2c46a',
+        enclosure: 'indoor',
+        ceilingHeight: 9,
+        wainscotHeight: 1.2,
+        materials: {
+            floor: 'marbleChecker',
+            ceiling: 'palaceCeiling',
+            wallLower: 'marbleWhite',
+            wallUpper: 'palaceWall',
+        },
+        edges: { open: 0.45, wide: 0.35, door: 0.15, wall: 0.05 },
+        footsteps: 'tile',
+        soundscape: { beds: { drone: 0.2, wind: 0.1 }, reverb: 0.95, eventsPerMinute: 0.8 },
+        atmosphere: {
+            fog: { color: '#e8d9c4', densityPerMeter: 0.012 },
+            sky: enclosedSky('#f3e6d0'),
+            hemisphere: { skyColor: '#fff4e0', groundColor: '#a08a6a', intensity: 1.15 },
+            sun: { intensity: 5, color: '#fff1d8' },
+            environment: { intensity: 0.5 },
+            exposure: 0.9,
+            reflection: { intensity: 1 },
+            grade: { tint: [1.03, 1, 0.95], saturation: 1.05, contrast: 1.05, vignette: 0.45 },
+            particles: { dust: 0.35 },
+        },
+    },
+    brutalist: {
+        label: 'Concrete Halls',
+        mapColor: '#8d8f8e',
+        enclosure: 'indoor',
+        ceilingHeight: 8,
+        wainscotHeight: 0,
+        materials: {
+            floor: 'polishedConcrete',
+            ceiling: 'boardConcrete',
+            wallLower: 'boardConcrete',
+            wallUpper: 'boardConcrete',
+        },
+        edges: { open: 0.35, wide: 0.35, door: 0.15, wall: 0.15 },
+        footsteps: 'concrete',
+        soundscape: { beds: { wind: 0.25, drone: 0.4 }, reverb: 0.9, eventsPerMinute: 1.2 },
+        atmosphere: {
+            fog: { color: '#8d8f8e', densityPerMeter: 0.016 },
+            sky: enclosedSky('#c3c8ca'),
+            hemisphere: { skyColor: '#d6dcdf', groundColor: '#55585a', intensity: 0.7 },
+            sun: { intensity: 7, color: '#fff4e4' },
+            environment: { intensity: 0.2 },
+            exposure: 0.95,
+            reflection: { intensity: 0.6 },
+            grade: { tint: [0.98, 1, 1.02], saturation: 0.7, contrast: 1.12, vignette: 0.6 },
+            particles: { dust: 0.3 },
+        },
+    },
+} as const satisfies Record<string, ZoneDefinition>;

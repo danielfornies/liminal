@@ -1,0 +1,260 @@
+import { type ArchetypeId, archetypes } from '../../design/archetypes';
+import { typedKeys } from '../../shared/objects';
+import type { ChunkInfo } from '../../types/chunk';
+import type { Vec2 } from '../../types/geometry';
+import type { Collider } from '../../types/world';
+import { blocksBodyAt, chooseFloorRegion, pushOut, regionContains, regionHeight } from '../../world/WorldPhysics';
+import { sides } from '../../types/world';
+import { WorldLayout } from '../../world/WorldLayout';
+import { emptySave } from '../../world/worldSave';
+import { ChunkContext } from '../ChunkContext';
+import { openSpanOf } from '../edgeFrame';
+import { maximumStepMeters } from '../elements/platforms';
+import { buildShell } from '../shell';
+
+const playerRadius = 0.3;
+const cellMeters = 0.2;
+const seeds = [3, 41, 977];
+const chunksPerSeed = 8;
+
+/** Chunks of one archetype on realistic edges: a world where every chunk is that archetype. */
+const samples = (id: ArchetypeId): ChunkInfo[] =>
+    seeds.flatMap((seed) => {
+        const layout = new WorldLayout(seed, emptySave(), { zone: archetypes[id].zone, archetype: id });
+        return Array.from({ length: chunksPerSeed }, (_, index) =>
+            layout.commitInfo({ x: 3 + (index % 4) * 2, z: -5 + Math.floor(index / 4) * 3 }),
+        );
+    });
+
+const build = (info: ChunkInfo) => {
+    const context = new ChunkContext(info);
+    archetypes[info.record.archetype].build(context);
+    buildShell(context);
+    return context;
+};
+
+/** Everything a collider could touch, widened by the player's radius. */
+const reachOf = (collider: Collider): [number, number, number, number] => {
+    const points: Vec2[] =
+        collider.shape === 'box'
+            ? [
+                  [collider.x0, collider.z0],
+                  [collider.x1, collider.z1],
+              ]
+            : collider.shape === 'circle'
+              ? [
+                    [collider.center[0] - collider.radius, collider.center[1] - collider.radius],
+                    [collider.center[0] + collider.radius, collider.center[1] + collider.radius],
+                ]
+              : collider.shape === 'segment'
+                ? [collider.from, collider.to].flatMap(([x, z]): Vec2[] => [
+                      [x - collider.radius, z - collider.radius],
+                      [x + collider.radius, z + collider.radius],
+                  ])
+                : collider.points;
+    const xs = points.map(([x]) => x);
+    const zs = points.map(([, z]) => z);
+    return [
+        Math.min(...xs) - playerRadius,
+        Math.min(...zs) - playerRadius,
+        Math.max(...xs) + playerRadius,
+        Math.max(...zs) + playerRadius,
+    ];
+};
+
+type Surface = { height: number; water: boolean; free: boolean };
+
+const graphs = new WeakMap<ChunkContext, ReturnType<typeof buildWalkGraph>>();
+
+/** The walk graph of a built chunk, made once and shared by every test that walks it. */
+const walkGraph = (context: ChunkContext) => {
+    const cached = graphs.get(context);
+    if (cached) return cached;
+    const graph = buildWalkGraph(context);
+    graphs.set(context, graph);
+    return graph;
+};
+
+/**
+ * Where a player can stand: every floor over each grid cell (a bridge and the pit beneath it are two),
+ * each free unless a collider spanning that height is in the way.
+ */
+const buildWalkGraph = (context: ChunkContext) => {
+    const { colliders, floorRegions, ground } = context.contents();
+    const [ox, oz] = context.origin;
+    const count = Math.round(context.size / cellMeters);
+    const world = (index: number): Vec2 => [
+        ((index % count) + 0.5) * cellMeters + ox,
+        (Math.floor(index / count) + 0.5) * cellMeters + oz,
+    ];
+    const holes = context.floorHoles;
+    const onGround = ([x, z]: Vec2) =>
+        !holes.some((hole) => x - ox > hole.x0 && x - ox < hole.x1 && z - oz > hole.z0 && z - oz < hole.z1);
+    const coverings = Array.from({ length: count * count }, (_, index) =>
+        floorRegions.filter((region) => regionContains(region, world(index))),
+    );
+    const grounds = Array.from({ length: count * count }, (_, index) => ground(world(index)));
+    const surfaces: Surface[][] = Array.from({ length: count * count }, (_, index) => {
+        const point = world(index);
+        const regionSurfaces = coverings[index].map((region) => ({
+            height: regionHeight(region, point),
+            water: region.water,
+            free: true,
+        }));
+        const height = grounds[index];
+        const bare = onGround(point) && !regionSurfaces.some((surface) => Math.abs(surface.height - height) < 1e-6);
+        return bare || !regionSurfaces.length
+            ? [{ height, water: false, free: true }, ...regionSurfaces]
+            : regionSurfaces;
+    });
+    const cell = (value: number) => Math.min(count - 1, Math.max(0, Math.floor(value / cellMeters)));
+    for (const collider of colliders) {
+        const [x0, z0, x1, z1] = reachOf(collider);
+        for (let i = cell(x0 - ox); i <= cell(x1 - ox); i++) {
+            for (let j = cell(z0 - oz); j <= cell(z1 - oz); j++) {
+                const index = j * count + i;
+                if (!pushOut(world(index), playerRadius, collider)) continue;
+                for (const surface of surfaces[index]) if (blocksBodyAt(collider, surface.height)) surface.free = false;
+            }
+        }
+    }
+    /** The surface the player lands on stepping into cell `index` with feet at `feet`, as physics decides. */
+    const landing = (index: number, feet: number): Surface => {
+        const point = world(index);
+        const region = chooseFloorRegion(coverings[index], point, feet, grounds[index]);
+        if (!region) return surfaces[index][0];
+        const height = regionHeight(region, point);
+        return surfaces[index].find((surface) => Math.abs(surface.height - height) < 1e-6) ?? surfaces[index][0];
+    };
+    return { count, surfaces, landing };
+};
+
+/** Surfaces reachable from the cells `starts`, entered at floor level. */
+const flood = (graph: ReturnType<typeof buildWalkGraph>, starts: number[]): Set<Surface> => {
+    const { count, landing } = graph;
+    const seen = new Set<Surface>();
+    const queue: [number, Surface][] = [];
+    for (const index of starts) {
+        const surface = landing(index, 0);
+        if (surface.free && !seen.has(surface)) {
+            seen.add(surface);
+            queue.push([index, surface]);
+        }
+    }
+    while (queue.length) {
+        const [index, from] = queue.pop() as [number, Surface];
+        const [i, j] = [index % count, Math.floor(index / count)];
+        for (const [di, dj] of [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+        ]) {
+            const [ni, nj] = [i + di, j + dj];
+            if (ni < 0 || nj < 0 || ni >= count || nj >= count) continue;
+            const next = nj * count + ni;
+            const to = landing(next, from.height);
+            if (seen.has(to) || !to.free) continue;
+            if (!from.water && !to.water && Math.abs(from.height - to.height) > maximumStepMeters + 1e-6) continue;
+            seen.add(to);
+            queue.push([next, to]);
+        }
+    }
+    return seen;
+};
+
+/** Cells just inside each opening of the chunk, by side. */
+const openingCells = (context: ChunkContext, count: number) =>
+    sides.flatMap((side) => {
+        const span = openSpanOf(context.info.edges[side].shape);
+        if (!span) return [];
+        const cells: number[] = [];
+        const depth = Math.ceil(0.6 / cellMeters);
+        for (let k = Math.ceil(span[0] / cellMeters); k < Math.floor(span[1] / cellMeters); k++) {
+            for (let d = 0; d < depth; d++) {
+                const [i, j] = { n: [k, d], s: [k, count - 1 - d], w: [d, k], e: [count - 1 - d, k] }[side];
+                cells.push(j * count + i);
+            }
+        }
+        return [{ side, cells }];
+    });
+
+describe.each(typedKeys(archetypes))('archetype %s', (id) => {
+    const built = samples(id).map((info) => ({ info, context: build(info) }));
+    afterAll(() => {
+        for (const { context } of built) graphs.delete(context);
+    });
+
+    test('keeps colliders and lights inside its chunk', () => {
+        for (const { context } of built) {
+            const { colliders, fixtures } = context.contents();
+            const [ox, oz] = context.origin;
+            const inside = (x: number, z: number) =>
+                x >= ox - 0.01 && z >= oz - 0.01 && x <= ox + context.size + 0.01 && z <= oz + context.size + 0.01;
+            for (const collider of colliders) {
+                const where = `${id} seed ${context.info.worldSeed} at ${context.info.coordinates.x},${context.info.coordinates.z}: ${JSON.stringify(collider)}`;
+                const points: Vec2[] =
+                    collider.shape === 'box'
+                        ? [
+                              [collider.x0, collider.z0],
+                              [collider.x1, collider.z1],
+                          ]
+                        : collider.shape === 'circle'
+                          ? [collider.center]
+                          : collider.shape === 'segment'
+                            ? [collider.from, collider.to]
+                            : collider.points;
+                expect(
+                    points.every(([x, z]) => inside(x, z)),
+                    where,
+                ).toBe(true);
+            }
+            for (const { position } of fixtures) {
+                expect(inside(position[0], position[2])).toBe(true);
+                expect(position[1]).toBeGreaterThan(-40);
+            }
+        }
+    });
+
+    test('lets the player reach its deepest and highest floors', () => {
+        for (const { info, context } of built) {
+            const graph = walkGraph(context);
+            const openings = openingCells(context, graph.count);
+            if (!openings.length) continue;
+
+            const reached = flood(
+                graph,
+                openings.flatMap((opening) => opening.cells),
+            );
+            const dry = graph.surfaces.flat().filter((surface) => surface.free && !surface.water);
+            const heights = dry.map((surface) => surface.height);
+            const where = `${id} seed ${info.worldSeed} at ${info.coordinates.x},${info.coordinates.z}`;
+            for (const target of [Math.min(...heights), Math.max(...heights)]) {
+                const level = dry.filter((surface) => Math.abs(surface.height - target) < 0.05);
+                expect(
+                    level.length < 12 || level.some((surface) => reached.has(surface)),
+                    `${where}: floor at ${target.toFixed(2)} m out of reach`,
+                ).toBe(true);
+            }
+        }
+    });
+
+    test('connects every opening to every other on foot', () => {
+        for (const { info, context } of built) {
+            const graph = walkGraph(context);
+            const openings = openingCells(context, graph.count);
+            if (openings.length < 2) continue;
+
+            const reached = flood(graph, openings[0].cells);
+            const reachedCell = (cell: number) => graph.surfaces[cell].some((surface) => reached.has(surface));
+            for (const opening of openings.slice(1)) {
+                const edges = JSON.stringify(Object.fromEntries(sides.map((side) => [side, info.edges[side].shape])));
+                const where = `${id} seed ${info.worldSeed} at ${info.coordinates.x},${info.coordinates.z} ${edges}`;
+                expect(
+                    opening.cells.some(reachedCell),
+                    `${where}: ${opening.side} cut off from ${openings[0].side}`,
+                ).toBe(true);
+            }
+        }
+    });
+});

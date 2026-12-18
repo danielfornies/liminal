@@ -24,6 +24,8 @@ export type TileTextureOptions = {
     /** Dirt in the grout and blotches on the glaze, from 0 to 1. */
     grime?: number;
     staggered?: boolean;
+    /** Alternates the swatches in order, as a checkerboard, instead of picking them at random. */
+    checker?: boolean;
     normalStrength?: number;
 };
 
@@ -78,7 +80,10 @@ export const tileTexture = (options: TileTextureOptions): TextureSet => {
         const brightnessUnit = ((tileHash >>> 10) & 1023) / 1023;
         const glossUnit = ((tileHash >>> 20) & 1023) / 1023;
         const brightness = 1 + (brightnessUnit - 0.5) * 2 * jitter + (speck - 0.5) * 0.03 - grime * 0.08 * blotch;
-        writeRgb(texel.color, pickSwatch(pickUnit), brightness);
+        const swatch = options.checker
+            ? options.swatches[(cell.column + cell.row) % options.swatches.length].color
+            : pickSwatch(pickUnit);
+        writeRgb(texel.color, swatch, brightness);
         const edge = smoothstep(groutHalf, groutHalf + bevel, cell.edgeDistance);
         texel.relief = 0.35 + 0.65 * edge + (glossUnit - 0.5) * 0.04 + speck * 0.02;
         const [roughMin, roughMax] = options.roughnessRange;

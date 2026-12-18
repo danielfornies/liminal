@@ -1,0 +1,196 @@
+import type { SoundBed } from '../types/zones';
+
+/** Looping noise every bed draws on, made once. */
+export type NoiseBank = { white: AudioBuffer; brown: AudioBuffer };
+
+export const noiseBuffer = (context: BaseAudioContext, seconds: number, color: 'white' | 'brown'): AudioBuffer => {
+    const buffer = context.createBuffer(1, Math.floor(context.sampleRate * seconds), context.sampleRate);
+    const samples = buffer.getChannelData(0);
+    let previous = 0;
+    for (let i = 0; i < samples.length; i++) {
+        const white = Math.random() * 2 - 1;
+        previous = color === 'brown' ? (previous + 0.02 * white) / 1.02 : white;
+        samples[i] = color === 'brown' ? previous * 3.5 : white;
+    }
+    return buffer;
+};
+
+/** A noise loop starting at a random point, so beds sharing a buffer never line up. */
+const loop = (context: BaseAudioContext, buffer: AudioBuffer): AudioBufferSourceNode => {
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.start(0, Math.random() * buffer.duration);
+    return source;
+};
+
+const filter = (context: BaseAudioContext, type: BiquadFilterType, frequency: number, q = 0.7): BiquadFilterNode => {
+    const node = context.createBiquadFilter();
+    node.type = type;
+    node.frequency.value = frequency;
+    node.Q.value = q;
+    return node;
+};
+
+const gain = (context: BaseAudioContext, level: number): GainNode => {
+    const node = context.createGain();
+    node.gain.value = level;
+    return node;
+};
+
+/** Sways `param` around its value by `depth`, `hertz` times a second. */
+const sway = (context: BaseAudioContext, param: AudioParam, hertz: number, depth: number): void => {
+    const lfo = context.createOscillator();
+    lfo.frequency.value = hertz * (0.85 + Math.random() * 0.3);
+    const amount = gain(context, depth);
+    lfo.connect(amount).connect(param);
+    lfo.start(context.currentTime + Math.random() * 4);
+};
+
+/** Water lapping at tiled edges: low noise swelling slowly. */
+const water = (context: BaseAudioContext, noise: NoiseBank): AudioNode => {
+    const out = gain(context, 0.12);
+    loop(context, noise.brown)
+        .connect(filter(context, 'lowpass', 520))
+        .connect(out);
+    sway(context, out.gain, 0.13, 0.05);
+    const slosh = gain(context, 0.012);
+    loop(context, noise.white)
+        .connect(filter(context, 'bandpass', 1800, 0.9))
+        .connect(slosh)
+        .connect(out);
+    sway(context, slosh.gain, 0.31, 0.01);
+    return out;
+};
+
+/** Mains hum: a fundamental and its odd harmonics, through the building's ducts. */
+const hum = (context: BaseAudioContext): AudioNode => {
+    const out = filter(context, 'bandpass', 200, 0.8);
+    for (const harmonic of [1, 2, 3, 5]) {
+        const oscillator = context.createOscillator();
+        oscillator.type = 'sawtooth';
+        oscillator.frequency.value = 100 * harmonic;
+        oscillator.connect(gain(context, 0.035 / harmonic)).connect(out);
+        oscillator.start();
+    }
+    return out;
+};
+
+/** A fluorescent or neon buzz: a harsh 120 Hz edge, fluttering. */
+const buzz = (context: BaseAudioContext): AudioNode => {
+    const out = gain(context, 0.034);
+    const oscillator = context.createOscillator();
+    oscillator.type = 'square';
+    oscillator.frequency.value = 120;
+    oscillator
+        .connect(filter(context, 'highpass', 900))
+        .connect(filter(context, 'lowpass', 4200))
+        .connect(out);
+    oscillator.start();
+    sway(context, out.gain, 7.3, 0.009);
+    return out;
+};
+
+/** Rain: a bright hiss on the ground and a dull drumming on roofs overhead. */
+const rain = (context: BaseAudioContext, noise: NoiseBank): AudioNode => {
+    const out = gain(context, 1);
+    const hiss = gain(context, 0.05);
+    loop(context, noise.white)
+        .connect(filter(context, 'highpass', 1200))
+        .connect(filter(context, 'lowpass', 7000))
+        .connect(hiss)
+        .connect(out);
+    sway(context, hiss.gain, 0.09, 0.012);
+    loop(context, noise.brown)
+        .connect(filter(context, 'lowpass', 260))
+        .connect(gain(context, 0.07))
+        .connect(out);
+    return out;
+};
+
+/** Wind: a band of noise whose pitch and strength wander in gusts. */
+const wind = (context: BaseAudioContext, noise: NoiseBank): AudioNode => {
+    const out = gain(context, 0.15);
+    const band = filter(context, 'bandpass', 420, 1.1);
+    loop(context, noise.white).connect(band).connect(out);
+    sway(context, band.frequency, 0.06, 240);
+    sway(context, out.gain, 0.11, 0.09);
+    const low = gain(context, 0.05);
+    loop(context, noise.brown)
+        .connect(filter(context, 'lowpass', 180))
+        .connect(low)
+        .connect(out);
+    return out;
+};
+
+/** Steam: a high hiss from pipes and coals, surging. */
+const steam = (context: BaseAudioContext, noise: NoiseBank): AudioNode => {
+    const out = gain(context, 0.026);
+    loop(context, noise.white)
+        .connect(filter(context, 'highpass', 3800))
+        .connect(out);
+    sway(context, out.gain, 0.17, 0.018);
+    return out;
+};
+
+/** The building's own drone: two low tones beating against each other and a fifth above. */
+const drone = (context: BaseAudioContext): AudioNode => {
+    const out = gain(context, 0.028);
+    const lowpass = filter(context, 'lowpass', 240);
+    lowpass.connect(out);
+    for (const [frequency, level] of [
+        [55, 1],
+        [55.35, 0.8],
+        [82.6, 0.45],
+        [110.2, 0.2],
+    ]) {
+        const oscillator = context.createOscillator();
+        oscillator.frequency.value = frequency;
+        oscillator.connect(gain(context, level)).connect(lowpass);
+        oscillator.start();
+    }
+    sway(context, out.gain, 0.03, 0.011);
+    return out;
+};
+
+/** A city far off: the low roar of traffic, cars swelling past, tyres on wet roads. */
+const city = (context: BaseAudioContext, noise: NoiseBank): AudioNode => {
+    const out = gain(context, 0.11);
+    loop(context, noise.brown)
+        .connect(filter(context, 'lowpass', 230))
+        .connect(out);
+    sway(context, out.gain, 0.045, 0.05);
+    const tyres = gain(context, 0.008);
+    loop(context, noise.white)
+        .connect(filter(context, 'bandpass', 700, 0.6))
+        .connect(tyres)
+        .connect(out);
+    sway(context, tyres.gain, 0.07, 0.006);
+    return out;
+};
+
+/** A stove's low roar; its crackles are separate accents. */
+const fire = (context: BaseAudioContext, noise: NoiseBank): AudioNode => {
+    const out = gain(context, 0.08);
+    loop(context, noise.brown)
+        .connect(filter(context, 'lowpass', 320))
+        .connect(out);
+    sway(context, out.gain, 0.4, 0.025);
+    return out;
+};
+
+/** How each bed is made, and how much of it reaches the reverb. */
+export const bedVoices = {
+    water: { make: water, reverb: 0.6 },
+    hum: { make: hum, reverb: 0.2 },
+    buzz: { make: buzz, reverb: 0.15 },
+    rain: { make: rain, reverb: 0.25 },
+    wind: { make: wind, reverb: 0.4 },
+    steam: { make: steam, reverb: 0.3 },
+    drone: { make: drone, reverb: 0.8 },
+    city: { make: city, reverb: 0.4 },
+    fire: { make: fire, reverb: 0.2 },
+} as const satisfies Record<
+    SoundBed,
+    { make: (context: BaseAudioContext, noise: NoiseBank) => AudioNode; reverb: number }
+>;

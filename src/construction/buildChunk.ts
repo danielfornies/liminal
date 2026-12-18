@@ -17,8 +17,8 @@ export type BuiltChunk = ChunkContents & {
 export const reflectiveLayer = 1;
 
 /** Runs the chunk's archetype, wraps it in its shell and turns the batches into meshes. */
-export const buildChunk = (info: ChunkInfo, library: MaterialLibrary): BuiltChunk => {
-    const context = new ChunkContext(info);
+export const buildChunk = (info: ChunkInfo, library: MaterialLibrary, detail = 1): BuiltChunk => {
+    const context = new ChunkContext(info, detail);
     try {
         archetypes[info.record.archetype].build(context);
     } catch (error) {

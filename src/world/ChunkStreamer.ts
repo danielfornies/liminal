@@ -2,7 +2,7 @@ import type { Scene } from 'three';
 import { type BuiltChunk, buildChunk, disposeChunk } from '../construction/buildChunk';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
-import { flickerFactor } from '../shared/flicker';
+import { lightColor, lightLevel } from '../shared/lightBehavior';
 import type { Vec2 } from '../types/geometry';
 import { type ChunkCoordinates, sides } from '../types/world';
 import { chunkAt, chunkKey, neighborOf } from './chunkKeys';
@@ -19,6 +19,8 @@ export class ChunkStreamer {
         private readonly scene: Scene,
         private readonly layout: WorldLayout,
         private readonly library: MaterialLibrary,
+        /** Geometry detail for curved surfaces, from the quality preset. */
+        private readonly detail = 1,
     ) {}
 
     get pendingCount(): number {
@@ -94,16 +96,17 @@ export class ChunkStreamer {
         for (const key of [...this.loaded.keys()]) this.unload(key);
     }
 
+    /** Steps every animated light surface to `seconds`, in step with the point lights of its fixture. */
     animate(seconds: number): void {
         for (const chunk of this.loaded.values()) {
-            for (const animated of chunk.animatedMaterials) {
-                animated.material.color.copy(animated.baseColor).multiplyScalar(flickerFactor(seconds, animated.seed));
+            for (const { behavior, seed, color, apply } of chunk.animatedMaterials) {
+                apply(lightLevel(behavior, seconds, seed), lightColor(behavior, color, seconds, seed));
             }
         }
     }
 
     private load(coordinates: ChunkCoordinates): LoadedChunk {
-        const chunk = { ...buildChunk(this.layout.commitInfo(coordinates), this.library), coordinates };
+        const chunk = { ...buildChunk(this.layout.commitInfo(coordinates), this.library, this.detail), coordinates };
         this.loaded.set(chunkKey(coordinates), chunk);
         this.scene.add(chunk.group);
         return chunk;

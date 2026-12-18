@@ -72,7 +72,7 @@ export const windowPaneTexture = (columns: number, rows: number, size = 256): Te
                 texel.relief = 0;
                 texel.roughness = 1;
             })
-            .colorTexture(),
+            .colorImage(),
     };
 };
 
@@ -86,5 +86,5 @@ export const diffuserTexture = (size = 128): TextureSet => ({
             texel.relief = 0;
             texel.roughness = 1;
         })
-        .colorTexture(),
+        .colorImage(),
 });

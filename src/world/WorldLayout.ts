@@ -1,10 +1,18 @@
-import { archetypes, isArchetypeId } from '../design/archetypes';
-import { edgeRules, fixedChunks, openingConfig, regionConfig, worldConfig, zonePairKey } from '../design/worldConfig';
+import { type ArchetypeId, archetypes, archetypeWeights, isArchetypeId } from '../design/archetypes';
+import {
+    type EdgeOdds,
+    edgeOverrides,
+    enclosureEdgeRules,
+    fixedChunks,
+    openingConfig,
+    worldConfig,
+    zonePairKey,
+} from '../design/worldConfig';
 import { zones } from '../design/zones';
 import { clamp, toCentimetres } from '../shared/math';
 import { recordOf, typedEntries } from '../shared/objects';
-import { hash, SeededRandom, valueNoise } from '../shared/random';
-import type { ChunkEdge, ChunkInfo } from '../types/chunk';
+import { hash, SeededRandom } from '../shared/random';
+import type { ChunkEdge, ChunkInfo, CornerAmplitudes } from '../types/chunk';
 import {
     type ChunkCoordinates,
     type ChunkRecord,
@@ -18,9 +26,13 @@ import {
 } from '../types/world';
 import { chunkKey, chunksOfEdge, edgeKey, neighborOf } from './chunkKeys';
 import type { WorldSave } from './worldSave';
+import { proceduralZone } from './zoneMap';
 
 const cycle = <T>(items: readonly T[], current: T, step: number): T =>
     items[(items.indexOf(current) + step + items.length) % items.length];
+
+/** Previews: every chunk built from rules that know only this zone, or only this archetype. */
+export type LayoutOverrides = { zone?: ZoneId; archetype?: ArchetypeId };
 
 /**
  * The world's plan: which zone and archetype each chunk has and what each edge between chunks is,
@@ -34,7 +46,26 @@ export class WorldLayout {
     constructor(
         readonly seed: number,
         readonly save: WorldSave,
+        private readonly overrides: LayoutOverrides = {},
     ) {}
+
+    /**
+     * The chunk holding this world's way out: chosen the first time it is asked for, on ground not yet
+     * visited, then kept in the save. Worlds previewing a zone or archetype have none.
+     */
+    get exit(): ChunkCoordinates | undefined {
+        if (this.overrides.zone || this.overrides.archetype) return undefined;
+        if (!this.save.exit) {
+            this.save.exit = this.chooseExit();
+            this.dirty = true;
+        }
+        return this.save.exit;
+    }
+
+    isExit(coordinates: ChunkCoordinates): boolean {
+        const { exit } = this;
+        return !!exit && exit.x === coordinates.x && exit.z === coordinates.z;
+    }
 
     chunk(coordinates: ChunkCoordinates): ChunkRecord {
         return this.save.chunks[chunkKey(coordinates)] ?? this.proceduralChunk(coordinates);
@@ -64,8 +95,23 @@ export class WorldLayout {
             record,
             zone: zones[record.zone],
             edges: this.edgesOf(coordinates),
+            terrainCorners: this.terrainCorners(coordinates),
             worldSeed: this.seed,
         };
+    }
+
+    /** Ground amplitude at each corner: the lowest of the four chunks meeting there, so flat zones stay flat. */
+    terrainCorners({ x, z }: ChunkCoordinates): CornerAmplitudes {
+        const amplitudeOf = (coordinates: ChunkCoordinates) =>
+            zones[this.chunk(coordinates).zone].terrain?.amplitude ?? 0;
+        const corner = (cornerX: number, cornerZ: number) =>
+            Math.min(
+                amplitudeOf({ x: cornerX - 1, z: cornerZ - 1 }),
+                amplitudeOf({ x: cornerX, z: cornerZ - 1 }),
+                amplitudeOf({ x: cornerX - 1, z: cornerZ }),
+                amplitudeOf({ x: cornerX, z: cornerZ }),
+            );
+        return [corner(x, z), corner(x + 1, z), corner(x, z + 1), corner(x + 1, z + 1)];
     }
 
     // ── architect edits ───────────────────────────────────────────────────────
@@ -73,13 +119,13 @@ export class WorldLayout {
     cycleZone(coordinates: ChunkCoordinates, step: 1 | -1): void {
         const zone = cycle(zoneIds, this.chunk(coordinates).zone, step);
         const random = new SeededRandom(hash(this.seed, coordinates.x, coordinates.z, zone, 'rezone'));
-        this.update(coordinates, { zone, archetype: random.weighted(zones[zone].archetypes), variant: 0 });
+        this.update(coordinates, { zone, archetype: random.weighted(archetypeWeights(zone)), variant: 0 });
     }
 
     /** Steps through the zone's own archetypes first, then every other one: any archetype runs in any zone. */
     cycleArchetype(coordinates: ChunkCoordinates, step: 1 | -1): void {
         const record = this.chunk(coordinates);
-        const own = typedEntries(zones[record.zone].archetypes).map(([id]) => id);
+        const own = typedEntries(archetypeWeights(record.zone)).map(([id]) => id);
         const all = Object.keys(archetypes).filter(isArchetypeId);
         const ordered = [...all.filter((id) => own.includes(id)), ...all.filter((id) => !own.includes(id))];
         this.update(coordinates, { archetype: cycle(ordered, record.archetype, step) });
@@ -126,35 +172,58 @@ export class WorldLayout {
         this.dirty = true;
     }
 
-    private proceduralZone({ x, z }: ChunkCoordinates): ZoneId {
-        const { warp, pockets, spaRadius, serviceBandWidth } = regionConfig;
-        const distance =
-            Math.hypot(x, z) +
-            valueNoise(x * warp.frequency, z * warp.frequency, hash(this.seed, 'warp')) * warp.amount;
-        if (distance < spaRadius) return 'spa';
-        if (distance < spaRadius + serviceBandWidth) return 'service';
-
-        const pocket = valueNoise(x * pockets.frequency, z * pockets.frequency, hash(this.seed, 'pocket'));
-        if (pocket > pockets.threshold) return 'spa';
-        return pocket > pockets.threshold - pockets.serviceMargin ? 'service' : 'office';
+    /**
+     * A chunk `distanceChunks` from the origin in a seeded direction, moving further out while the chunk, or
+     * any edge around it, is already decided: the exit must not turn up somewhere already seen or edited.
+     */
+    private chooseExit(): ChunkCoordinates {
+        const random = new SeededRandom(hash(this.seed, 'exit'));
+        const [nearest, farthest] = worldConfig.exit.distanceChunks;
+        let distance = random.range(nearest, farthest);
+        for (let attempt = 0; ; attempt++) {
+            const angle = random.range(0, Math.PI * 2);
+            const candidate = { x: Math.round(Math.cos(angle) * distance), z: Math.round(Math.sin(angle) * distance) };
+            const decided =
+                this.isCommitted(candidate) ||
+                chunkKey(candidate) in fixedChunks ||
+                sides.some((side) => edgeKey(candidate, side) in this.save.edges);
+            if (!decided || attempt > 200) return candidate;
+            if (attempt % 8 === 7) distance += 1;
+        }
     }
 
     private proceduralChunk(coordinates: ChunkCoordinates): ChunkRecord {
-        const fixed = fixedChunks[chunkKey(coordinates)];
+        const { overrides } = this;
+        if (overrides.archetype) {
+            return { zone: archetypes[overrides.archetype].zone, archetype: overrides.archetype, variant: 0 };
+        }
+        const fixed = overrides.zone ? undefined : fixedChunks[chunkKey(coordinates)];
         if (fixed) return fixed;
 
-        const zone = this.proceduralZone(coordinates);
+        const zone = overrides.zone ?? proceduralZone(this.seed, coordinates);
+        if (this.isExit(coordinates)) return { zone, archetype: 'exitDoor', variant: 0 };
+
         const random = new SeededRandom(hash(this.seed, coordinates.x, coordinates.z, 'archetype'));
-        return { zone, archetype: random.weighted(zones[zone].archetypes), variant: 0 };
+        return { zone, archetype: random.weighted(archetypeWeights(zone)), variant: 0 };
     }
 
     private proceduralEdge(key: string): EdgeShape {
         const [a, b] = chunksOfEdge(key);
-        const rules = edgeRules[zonePairKey(this.chunk(a).zone, this.chunk(b).zone)] ?? { door: 1 };
+        const rules = this.edgeOdds(this.chunk(a).zone, this.chunk(b).zone);
         const random = new SeededRandom(hash(this.seed, key, 'edge'));
         const kind = random.weighted(rules);
-        const touchesOrigin = [a, b].some((chunk) => chunk.x === 0 && chunk.z === 0);
-        return this.shapeEdge(touchesOrigin && kind === 'wall' ? 'wide' : kind, random);
+        const neverWalled = [a, b].some((chunk) => (chunk.x === 0 && chunk.z === 0) || this.isExit(chunk));
+        return this.shapeEdge(neverWalled && kind === 'wall' ? 'wide' : kind, random);
+    }
+
+    private edgeOdds(a: ZoneId, b: ZoneId): EdgeOdds {
+        if (a === b) return zones[a].edges;
+
+        const override = edgeOverrides[zonePairKey(a, b)];
+        if (override) return override;
+
+        const outdoors = [a, b].filter((zone) => zones[zone].enclosure === 'outdoor').length;
+        return enclosureEdgeRules[outdoors === 0 ? 'indoor' : outdoors === 2 ? 'outdoor' : 'mixed'];
     }
 
     private shapeEdge(kind: EdgeKind, random: SeededRandom): EdgeShape {

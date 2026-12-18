@@ -1,3 +1,4 @@
+import { worldConfig } from '../../design/worldConfig';
 import { sides } from '../../types/world';
 import { neighborOf } from '../chunkKeys';
 import { WorldLayout } from '../WorldLayout';
@@ -73,5 +74,49 @@ describe('WorldLayout', () => {
         layout.reset(chunk);
         expect(layout.chunk(chunk)).toEqual(before);
         expect(layout.edge(key).kind).toBe(kind);
+    });
+});
+
+describe('the exit', () => {
+    const seeds = Array.from({ length: 40 }, (_, index) => index * 7919 + 1);
+
+    test('each world has one, the same for the same seed, within reach of the start', () => {
+        const [nearest, farthest] = worldConfig.exit.distanceChunks;
+        for (const seed of seeds) {
+            const exit = new WorldLayout(seed, emptySave()).exit;
+            expect(exit).toEqual(new WorldLayout(seed, emptySave()).exit);
+            if (!exit) throw new Error('no exit');
+            const distance = Math.hypot(exit.x, exit.z);
+            expect(distance).toBeGreaterThan(nearest - 1);
+            expect(distance).toBeLessThan(farthest + 1);
+        }
+    });
+
+    test('stands in its own room, never walled in', () => {
+        for (const seed of seeds) {
+            const layout = new WorldLayout(seed, emptySave());
+            const exit = layout.exit;
+            if (!exit) throw new Error('no exit');
+            expect(layout.chunk(exit).archetype).toBe('exitDoor');
+            for (const side of sides) expect(layout.edgesOf(exit)[side].shape.kind).not.toBe('wall');
+        }
+    });
+
+    test('never lands on a place already visited, and stays where the save put it', () => {
+        const save = emptySave();
+        const first = new WorldLayout(11, emptySave());
+        const planned = first.exit;
+        if (!planned) throw new Error('no exit');
+        const visited = new WorldLayout(11, save);
+        visited.commitInfo(planned);
+        delete save.exit;
+        const moved = new WorldLayout(11, save).exit;
+        expect(moved).not.toEqual(planned);
+        expect(save.exit).toEqual(moved);
+        expect(new WorldLayout(11, save).exit).toEqual(moved);
+    });
+
+    test('previews have none', () => {
+        expect(new WorldLayout(3, emptySave(), { zone: 'desert' }).exit).toBeUndefined();
     });
 });

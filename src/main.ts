@@ -1,16 +1,22 @@
 import './ui/styles.css';
 import { App, type DebugView, storedQuality } from './App';
+import { isArchetypeId } from './design/archetypes';
 import { isQualityLevel } from './rendering/quality';
 import { randomSeed, seedFromText } from './shared/random';
+import { type ZoneId, zoneIds } from './types/world';
 import { lastPlayedSeed } from './world/worldSave';
 
-/** `?view=x,z,yawDegrees,pitchDegrees` pins the camera, for screenshots. */
+/**
+ * `?view=x,z,yawDegrees,pitchDegrees[,height]` pins the camera, for screenshots; `height` stands it on a
+ * floor above or below the ground, such as a bridge or the bottom of a shaft. `?zone=desert` or
+ * `?archetype=grandPool` previews one zone or room everywhere, without touching the save.
+ */
 const parseView = (text: string | null): DebugView | undefined => {
     const values = text?.split(',').map(Number) ?? [];
-    if (values.length !== 4 || !values.every(Number.isFinite)) return undefined;
+    if (values.length < 4 || values.length > 5 || !values.every(Number.isFinite)) return undefined;
 
-    const [x, z, yawDegrees, pitchDegrees] = values;
-    return { position: [x, z], yaw: (yawDegrees * Math.PI) / 180, pitch: (pitchDegrees * Math.PI) / 180 };
+    const [x, z, yawDegrees, pitchDegrees, height = 0] = values;
+    return { position: [x, z], height, yaw: (yawDegrees * Math.PI) / 180, pitch: (pitchDegrees * Math.PI) / 180 };
 };
 
 const showFatal = (root: HTMLElement, error: unknown) => {
@@ -19,7 +25,11 @@ const showFatal = (root: HTMLElement, error: unknown) => {
     root.classList.add('fatal');
 };
 
+const isZoneId = (value: string | null): value is ZoneId => zoneIds.some((zone) => zone === value);
+
 const parameters = new URLSearchParams(location.search);
+const zoneParameter = parameters.get('zone');
+const archetypeParameter = parameters.get('archetype') ?? '';
 const seedParameter = parameters.get('seed');
 const qualityParameter = parameters.get('quality') ?? storedQuality();
 const root = document.getElementById('app');
@@ -28,5 +38,9 @@ if (root) {
         seed: seedParameter ? seedFromText(seedParameter) : (lastPlayedSeed() ?? randomSeed()),
         quality: isQualityLevel(qualityParameter) ? qualityParameter : 'high',
         debugView: parseView(parameters.get('view')),
+        overrides: {
+            zone: isZoneId(zoneParameter) ? zoneParameter : undefined,
+            archetype: isArchetypeId(archetypeParameter) ? archetypeParameter : undefined,
+        },
     }).catch((error: unknown) => showFatal(root, error));
 }

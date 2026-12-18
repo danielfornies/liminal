@@ -1,7 +1,10 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
-import { addPendant } from '../../construction/elements/lighting';
-import { addPool } from '../../construction/elements/pool';
+import { addPendant, fixtureLights } from '../../construction/elements/lighting';
+import { addSunShaft } from '../../construction/elements/lightVolumes';
+import { polar } from '../../construction/elements/organic';
+import { addDome, addRoundRoom, openCeilingOverCircle, type RoundRoomGap } from '../../construction/elements/rotunda';
+import { addPool, addRoundPool } from '../../construction/elements/pool';
 import { addColumn, addFountain, addSkylight } from '../../construction/elements/structure';
 import { addWallPanel, addWindowRow } from '../../construction/elements/wallDecor';
 import { addBench, addLounger, addPlant } from '../../construction/props/spaProps';
@@ -78,6 +81,7 @@ const loungerRow = (context: ChunkContext, frame: AxisFrame, across: number, alo
 const grandPool: Archetype = {
     zone: 'spa',
     label: 'Grand pool',
+    weight: 3,
     build: (context) => {
         const { size, random } = context;
         const frame = axisFrame(preferredAxis(context));
@@ -107,6 +111,7 @@ const grandPool: Archetype = {
 const colonnade: Archetype = {
     zone: 'spa',
     label: 'Colonnade with lap pool',
+    weight: 3,
     build: (context) => {
         const { size, random } = context;
         const frame = axisFrame(preferredAxis(context));
@@ -136,6 +141,7 @@ const colonnade: Archetype = {
 const plungeBaths: Archetype = {
     zone: 'spa',
     label: 'Plunge baths',
+    weight: 2,
     build: (context) => {
         const { size, random } = context;
         const pools: Rect[] = [];
@@ -163,6 +169,7 @@ const plungeBaths: Archetype = {
 const fountainHall: Archetype = {
     zone: 'spa',
     label: 'Fountain hall',
+    weight: 2,
     build: (context) => {
         const { size, random } = context;
         const center: Vec2 = [size / 2 + random.range(-0.5, 0.5), size / 2 + random.range(-0.5, 0.5)];
@@ -194,4 +201,97 @@ const fountainHall: Archetype = {
     },
 };
 
-export const spaArchetypes = { grandPool, colonnade, plungeBaths, fountainHall } satisfies Record<string, Archetype>;
+/** A globe on a bracket against a round wall, at `angle` round `center`, facing in. */
+const addSconce = (context: ChunkContext, center: Vec2, radius: number, angle: number, height: number): void => {
+    const [bx, bz] = polar(center, angle, radius - 0.05);
+    const [gx, gz] = polar(center, angle, radius - 0.42);
+    context.mesh.tube('metalDark', [bx, height - 0.15, bz], [gx, height - 0.15, gz], 0.02, 6);
+    context.mesh.cylinder('metalDark', [gx, gz], 0.07, [height - 0.22, height - 0.12], { segments: 12 });
+    context.mesh.sphere('globe', [gx, height, gz], 0.16, 16);
+    context.addLight([gx, height - 0.1, gz], { ...fixtureLights.pendant, candela: 6, behavior: { kind: 'steady' } });
+};
+
+/** A ring of columns under a round beam, standing in the walk between a round pool and the wall. */
+const addTholos = (context: ChunkContext, center: Vec2, radius: number, count: number): void => {
+    const top = context.ceilingHeight;
+    for (let i = 0; i < count; i++) {
+        const angle = ((i + 0.5) / count) * Math.PI * 2;
+        addColumn(context, polar(center, angle, radius), { style: 'round', radius: 0.32, material: 'marbleWhite' });
+    }
+    const band: Vec2 = [radius - 0.45, radius + 0.45];
+    context.mesh.disc('marbleWhite', center, band, top - 0.7, 'down');
+    context.mesh.ring('marbleWhite', center, band[0], [top - 0.7, top], 'inward');
+    context.mesh.ring('marbleWhite', center, band[1], [top - 0.7, top], 'outward');
+    context.mesh.ring('coping', center, band[0] - 0.04, [top - 0.78, top - 0.7], 'inward');
+};
+
+/** The meridian ribs of a dome, from its springing up to the oculus. */
+const addDomeRibs = (context: ChunkContext, center: Vec2, radius: number, [spring, rise]: Vec2, oculus: number) => {
+    const top = Math.acos(oculus / radius);
+    for (let rib = 0; rib < 16; rib++) {
+        const theta = (rib / 16) * Math.PI * 2;
+        let previous: [number, number, number] | null = null;
+        for (let step = 0; step <= 8; step++) {
+            const phi = (step / 8) * top;
+            const r = radius * Math.cos(phi) - 0.05;
+            const point: [number, number, number] = [
+                center[0] + Math.cos(theta) * r,
+                spring + rise * Math.sin(phi) - 0.05,
+                center[1] + Math.sin(theta) * r,
+            ];
+            if (previous) context.mesh.tube('coping', previous, point, 0.07, 5);
+            previous = point;
+        }
+    }
+};
+
+/** Whether `angle` falls within `margin` of a round room's gap, however the angles wrap. */
+const inGap = (angle: number, gap: RoundRoomGap, margin: number): boolean => {
+    const middle = (gap.from + gap.to) / 2;
+    const offset = Math.atan2(Math.sin(angle - middle), Math.cos(angle - middle));
+    return Math.abs(offset) <= (gap.to - gap.from) / 2 + margin;
+};
+
+const rotunda: Archetype = {
+    zone: 'spa',
+    label: 'Domed rotunda',
+    weight: 2,
+    build: (context) => {
+        const { size, random, ceilingHeight } = context;
+        const center: Vec2 = [size / 2, size / 2];
+        const radius = 7.6;
+        const gaps = addRoundRoom(context, {
+            radius,
+            height: ceilingHeight,
+            inner: 'plasterWall',
+            wainscot: { material: 'spaWall', height: 2.2 },
+        });
+        const dome: Vec2 = [ceilingHeight, random.range(4, 5.2)];
+        const inner = radius - 0.2;
+        const oculus = random.range(1.3, 1.8);
+        const collarTop = ceilingHeight + dome[1] + 1.4;
+        openCeilingOverCircle(context, radius + 0.2, ceilingHeight);
+        addDome(context, center, inner, dome, { oculus, collarTop, rings: 10 });
+        addDomeRibs(context, center, inner, dome, oculus);
+        context.mesh.disc('sky', center, [0, oculus], collarTop, 'down');
+        addSunShaft(context, rectAround(center, oculus * 0.7), collarTop);
+        addRoundPool(context, center, random.range(2.6, 3.2), { depth: random.range(1.2, 1.6) });
+        addTholos(context, center, 5.2, 8);
+        const clear = (angle: number, margin: number) => !gaps.some((gap) => inGap(angle, gap, margin));
+        for (let i = 0; i < 8; i++) {
+            const angle = ((i + 0.5) / 8) * Math.PI * 2;
+            if (clear(angle, 0.15)) addSconce(context, center, inner, angle, 3.1);
+        }
+        for (let i = 0; i < 4; i++) {
+            const angle = ((i + 0.5) / 4) * Math.PI * 2;
+            const position = polar(center, angle, 6.6);
+            if (clear(angle, 0.35) && random.chance(0.75) && context.placement.claim(rectAround(position, 1)))
+                addBench(context, { position, turns: turnsToward([-Math.cos(angle), -Math.sin(angle)]) });
+        }
+    },
+};
+
+export const spaArchetypes = { grandPool, colonnade, plungeBaths, fountainHall, rotunda } satisfies Record<
+    string,
+    Archetype
+>;

@@ -1,16 +1,18 @@
 import { PointLight, type Scene, type Vector3 } from 'three';
-import { flickerFactor } from '../shared/flicker';
-import { smoothstep } from '../shared/math';
+import { lightColor, lightLevel } from '../shared/lightBehavior';
+import { clamp, smoothstep } from '../shared/math';
 import type { LightFixture } from '../types/world';
 
-/** A fixture and the flicker seed of the chunk it belongs to. */
-export type SeededFixture = { fixture: LightFixture; flickerSeed: number };
+/** A fixture and the light seed of the chunk it belongs to. */
+export type SeededFixture = { fixture: LightFixture; seed: number };
 
-const reachMeters = 11;
+/** How far a fixture's point light reaches: brighter fixtures carry further. */
+export const reachOf = (fixture: LightFixture): number => clamp(Math.sqrt(fixture.candela) * 3.6, 8, 24);
 
 /**
- * A fixed handful of point lights that jump to the fixtures nearest the player. Their count never
- * changes, since that would recompile every material; distant ones fade out before they are swapped.
+ * A fixed handful of point lights that jump to the fixtures nearest the player, ranked by how much light
+ * they bring. Their count never changes, since that would recompile every material; distant ones fade
+ * out before they are swapped. Each follows its fixture's behaviour: flicker, buzz, pulse, colour cycles.
  */
 export class FixtureLights {
     private readonly lights: PointLight[];
@@ -24,25 +26,29 @@ export class FixtureLights {
     }
 
     update(focus: Vector3, fixtures: SeededFixture[], seconds: number): void {
-        const distanceOf = ({ fixture }: SeededFixture) =>
-            Math.hypot(fixture.position[0] - focus.x, fixture.position[1] - focus.y, fixture.position[2] - focus.z);
-        const nearest = fixtures
-            .map((entry) => ({ entry, distance: distanceOf(entry) }))
-            .filter(({ distance }) => distance < reachMeters)
-            .sort((a, b) => a.distance - b.distance)
+        const ranked = fixtures
+            .map((entry) => {
+                const [x, y, z] = entry.fixture.position;
+                const distance = Math.hypot(x - focus.x, y - focus.y, z - focus.z);
+                const reach = reachOf(entry.fixture);
+                return { entry, distance, reach, weight: smoothstep(reach, reach * 0.55, distance) };
+            })
+            .filter(({ weight }) => weight > 0)
+            .sort(
+                (a, b) => b.weight * Math.sqrt(b.entry.fixture.candela) - a.weight * Math.sqrt(a.entry.fixture.candela),
+            )
             .slice(0, this.lights.length);
         this.lights.forEach((light, index) => {
-            const candidate = nearest[index];
+            const candidate = ranked[index];
             if (!candidate) {
                 light.intensity = 0;
                 return;
             }
-            const { fixture, flickerSeed } = candidate.entry;
-            const flicker = fixture.flickers ? flickerFactor(seconds, flickerSeed) : 1;
+            const { fixture, seed } = candidate.entry;
             light.position.set(...fixture.position);
-            light.color.setHex(fixture.color);
-            light.intensity =
-                fixture.candela * flicker * smoothstep(reachMeters, reachMeters * 0.55, candidate.distance);
+            light.color.setHex(lightColor(fixture.behavior, fixture.color, seconds, seed));
+            light.intensity = fixture.candela * lightLevel(fixture.behavior, seconds, seed) * candidate.weight;
+            light.distance = candidate.reach * 1.4;
         });
     }
 }

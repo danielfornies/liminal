@@ -1,0 +1,172 @@
+import { worldConfig } from '../../design/worldConfig';
+import { type MaterialSpec, recipe, type StandardSpec, type TextureRecipe } from '../materialSpec';
+import { muralTexture } from '../textures/muralTexture';
+import { lockerTexture } from '../textures/panelTextures';
+import { plankTexture } from '../textures/patternTextures';
+import { plasterTexture } from '../textures/surfaceTextures';
+import { glow, grout, hex, swatches, tiles } from './helpers';
+
+const textures = {
+    spaFloor: tiles({
+        seed: 11,
+        columns: 8,
+        swatches: swatches(['#e9ece7', 20], ['#dfe6e2', 6], ['#cfe3e1', 1]),
+        groutWidth: 0.07,
+        grout: grout('#a9aca4'),
+        roughnessRange: [0.06, 0.2],
+    }),
+    spaWall: tiles({
+        seed: 12,
+        columns: 6,
+        swatches: swatches(['#efe9da', 12], ['#e7e0cf', 4]),
+        groutWidth: 0.05,
+        grout: grout('#b9b4a6'),
+        roughnessRange: [0.05, 0.14],
+    }),
+    poolMosaic: tiles({
+        seed: 13,
+        columns: 40,
+        swatches: swatches(['#2e9fa8', 6], ['#2189a0', 4], ['#45b5b6', 3], ['#1c7590', 2], ['#7fcfcb', 1]),
+        groutWidth: 0.12,
+        bevelWidth: 0.18,
+        grout: grout('#d5e3df', 0.7),
+        roughnessRange: [0.1, 0.3],
+        grime: 0.1,
+    }),
+    laneMosaic: tiles({
+        seed: 14,
+        columns: 40,
+        swatches: swatches(['#1a2f55', 5], ['#223a66', 3], ['#142645', 2]),
+        groutWidth: 0.12,
+        bevelWidth: 0.18,
+        grout: grout('#9fb2b8', 0.7),
+        roughnessRange: [0.1, 0.3],
+    }),
+    coping: tiles({
+        seed: 15,
+        columns: 2,
+        swatches: swatches(['#e8e1cf', 4], ['#ddd5c1', 3], ['#efe9db', 2]),
+        groutWidth: 0.02,
+        bevelWidth: 0.02,
+        grout: grout('#9d988a'),
+        roughnessRange: [0.12, 0.3],
+        brightnessJitter: 0.03,
+    }),
+    columnMosaic: tiles({
+        seed: 16,
+        columns: 16,
+        swatches: swatches(['#3fb0b4', 5], ['#e9efe9', 2], ['#2d8f9c', 3]),
+        groutWidth: 0.1,
+        grout: grout('#d8ddd6'),
+        roughnessRange: [0.08, 0.25],
+    }),
+    serviceFloor: tiles({
+        seed: 17,
+        columns: 10,
+        swatches: swatches(['#9b4a35', 5], ['#8a3f2d', 4], ['#b0705a', 2], ['#6e3427', 1]),
+        groutWidth: 0.08,
+        grout: grout('#6f675c'),
+        roughnessRange: [0.25, 0.5],
+        grime: 0.35,
+    }),
+    serviceWall: tiles({
+        seed: 18,
+        columns: 8,
+        rows: 16,
+        swatches: swatches(['#b9d3bd', 6], ['#aecaaf', 4], ['#c4dbc5', 2]),
+        groutWidth: 0.06,
+        grout: grout('#8c9a8b'),
+        roughnessRange: [0.08, 0.2],
+        staggered: true,
+        grime: 0.3,
+    }),
+    nightTile: tiles({
+        seed: 19,
+        columns: 12,
+        swatches: swatches(['#0f3a4a', 6], ['#124556', 4], ['#0b2f3d', 3], ['#1d5a66', 1]),
+        groutWidth: 0.06,
+        grout: grout('#2b4a50', 0.6),
+        roughnessRange: [0.04, 0.14],
+        grime: 0.15,
+    }),
+    nightDeck: tiles({
+        seed: 20,
+        columns: 8,
+        swatches: swatches(['#1d2b33', 6], ['#22323b', 4], ['#18242b', 2]),
+        groutWidth: 0.05,
+        grout: grout('#0e1418', 0.6),
+        roughnessRange: [0.03, 0.12],
+    }),
+    plasterGreen: recipe(() => plasterTexture({ seed: 22, color: hex('#9fb59c'), stain: 0.18 })),
+    darkPlaster: recipe(() => plasterTexture({ seed: 34, color: hex('#20282c'), stain: 0.25 })),
+    locker: recipe(() => lockerTexture(31, hex('#5f8580'))),
+    saunaWood: recipe(() => plankTexture({ seed: 35, color: hex('#6b4426'), boards: 8, contrast: 0.3 })),
+    saunaBench: recipe(() => plankTexture({ seed: 36, color: hex('#a0703f'), boards: 5, gap: 0.12 })),
+    saunaFloor: tiles({
+        seed: 37,
+        columns: 6,
+        swatches: swatches(['#3a2a22', 5], ['#432f25', 3], ['#2f221c', 2]),
+        groutWidth: 0.05,
+        grout: grout('#1a1411'),
+        roughnessRange: [0.35, 0.6],
+        grime: 0.4,
+    }),
+    muralSunrise: recipe(() => muralTexture(41)),
+    muralTide: recipe(() => muralTexture(42)),
+    muralSwimmers: recipe(() => muralTexture(43)),
+};
+
+const mural = (texture: TextureRecipe): StandardSpec => ({ kind: 'standard', textures: texture, roughness: 1 });
+
+const underwater = (waterLevel: number, intensity = 1) => ({ caustics: { waterLevel, intensity } });
+
+/** Thermal halls, service corridors, the night pools and the sauna. */
+export const bathMaterials = {
+    spaFloor: { kind: 'standard', textures: textures.spaFloor, reflection: { intensity: 1 }, normalScale: 0.6 },
+    spaWall: { kind: 'standard', textures: textures.spaWall, repeatMeters: [0.9, 0.9], normalScale: 0.6 },
+    poolTile: {
+        kind: 'standard',
+        textures: textures.poolMosaic,
+        normalScale: 0.7,
+        ...underwater(worldConfig.waterLevel),
+    },
+    poolLane: { kind: 'standard', textures: textures.laneMosaic, ...underwater(worldConfig.waterLevel) },
+    fountainTile: {
+        kind: 'standard',
+        textures: textures.poolMosaic,
+        ...underwater(worldConfig.fountain.waterLevel, 0.8),
+    },
+    coping: {
+        kind: 'standard',
+        textures: textures.coping,
+        repeatMeters: [0.8, 0.8],
+        reflection: { intensity: 0.7 },
+    },
+    columnTile: { kind: 'standard', textures: textures.columnMosaic, repeatMeters: [0.8, 0.8] },
+    serviceFloor: { kind: 'standard', textures: textures.serviceFloor, reflection: { intensity: 0.55 } },
+    serviceWall: { kind: 'standard', textures: textures.serviceWall, repeatMeters: [0.8, 1.6], normalScale: 0.7 },
+    paintGreen: { kind: 'standard', textures: textures.plasterGreen, repeatMeters: [2.5, 2.5] },
+    locker: { kind: 'standard', textures: textures.locker, repeatMeters: [1.6, 2.0] },
+    nightTile: { kind: 'standard', textures: textures.nightTile, repeatMeters: [1.2, 1.2], normalScale: 0.6 },
+    nightPoolTile: {
+        kind: 'standard',
+        textures: textures.nightTile,
+        repeatMeters: [0.9, 0.9],
+        ...underwater(worldConfig.waterLevel, 0.6),
+    },
+    nightDeck: { kind: 'standard', textures: textures.nightDeck, reflection: { intensity: 1 }, normalScale: 0.5 },
+    darkPlaster: { kind: 'standard', textures: textures.darkPlaster, repeatMeters: [3, 3] },
+    saunaWood: { kind: 'standard', textures: textures.saunaWood, repeatMeters: [1.6, 1.2] },
+    saunaBench: { kind: 'standard', textures: textures.saunaBench, repeatMeters: [1.2, 0.5] },
+    saunaFloor: { kind: 'standard', textures: textures.saunaFloor, repeatMeters: [1.2, 1.2] },
+    stoveStone: { kind: 'standard', color: '#3b3735', roughness: 0.95 },
+    ember: glow('#ff5a1f', 5),
+    poolLight: glow('#d8fbff', 6),
+    poolLightDim: glow('#7fe8ff', 3.5),
+    moonShaft: { kind: 'volume', color: '#9fc7ff', intensity: 0.05 },
+    muralSunrise: mural(textures.muralSunrise),
+    muralTide: mural(textures.muralTide),
+    muralSwimmers: mural(textures.muralSwimmers),
+    water: { kind: 'water', color: '#3fa7a6', clarity: 0.75 },
+    darkWater: { kind: 'water', color: '#0d3a48', clarity: 0.45 },
+} as const satisfies Record<string, MaterialSpec>;

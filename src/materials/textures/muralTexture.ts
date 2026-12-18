@@ -13,7 +13,12 @@ const muralColors = {
     white: '#f4f1e8',
 } as const;
 
-type Painter = (context: CanvasRenderingContext2D, random: SeededRandom, width: number, height: number) => void;
+type Painter = (
+    context: OffscreenCanvasRenderingContext2D,
+    random: SeededRandom,
+    width: number,
+    height: number,
+) => void;
 
 const paintSky: Painter = (context, _random, width, height) => {
     const gradient = context.createLinearGradient(0, 0, 0, height);
@@ -114,10 +119,7 @@ const paintBanner: Painter = (context, random, width, height) => {
 };
 
 const composition = (seed: number, columns: number, rows: number): Uint8ClampedArray => {
-    const canvas = document.createElement('canvas');
-    canvas.width = columns;
-    canvas.height = rows;
-    const context = canvas.getContext('2d');
+    const context = new OffscreenCanvas(columns, rows).getContext('2d');
     if (!context) throw new Error('2D canvas unavailable');
 
     const random = new SeededRandom(seed);

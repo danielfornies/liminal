@@ -4,48 +4,99 @@ import { rectAround } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { axisQuad, type Quad } from '../quads';
+import { addSunShaft } from './lightVolumes';
 
 export type ColumnOptions = { style: 'round' | 'square'; radius?: number; material?: MaterialKey };
+
+/** A turned base and flared capital for a round column at `center`, between `bottom` and `top`. */
+const addRoundColumn = (context: ChunkContext, center: Vec2, radius: number, material: MaterialKey): void => {
+    const { mesh } = context;
+    const top = context.ceilingHeight;
+    const [x, z] = center;
+    mesh.roundedBox(
+        'coping',
+        [x - radius - 0.09, 0, z - radius - 0.09],
+        [x + radius + 0.09, 0.16, z + radius + 0.09],
+        0.02,
+    );
+    mesh.lathe(
+        'coping',
+        [x, 0.16, z],
+        [
+            [radius + 0.08, 0],
+            [radius + 0.08, 0.03],
+            [radius + 0.06, 0.08],
+            [radius + 0.03, 0.1],
+            [radius + 0.05, 0.13],
+            [radius + 0.02, 0.18],
+            [radius, 0.2],
+            [0, 0.2],
+        ],
+        32,
+    );
+    mesh.cylinder(material, center, radius, [0.36, top - 0.5], { segments: 32, capped: false });
+    mesh.torus('plaster', [x, top - 0.5, z], radius + 0.005, 0.025, { axis: 'y' });
+    mesh.lathe(
+        'plaster',
+        [x, top - 0.48, z],
+        [
+            [radius, 0],
+            [radius + 0.01, 0.06],
+            [radius + 0.03, 0.1],
+            [radius + 0.12, 0.2],
+            [radius + 0.24, 0.27],
+            [radius + 0.3, 0.3],
+            [0, 0.3],
+        ],
+        32,
+    );
+    context.addCircleCollider(center, radius + 0.08);
+};
+
+/** A square column with a stepped plinth, a moulded base and a corniced capital. */
+const addSquareColumn = (context: ChunkContext, center: Vec2, radius: number, material: MaterialKey): void => {
+    const { mesh } = context;
+    const top = context.ceilingHeight;
+    const box = (half: number, bottom: number, height: number, key: MaterialKey, rounding = 0) => {
+        const a: Vec3 = [center[0] - half, bottom, center[1] - half];
+        const b: Vec3 = [center[0] + half, height, center[1] + half];
+        if (rounding > 0) mesh.roundedBox(key, a, b, rounding);
+        else mesh.box(key, a, b, ['bottom']);
+    };
+    box(radius + 0.06, 0, 0.12, 'coping', 0.015);
+    box(radius + 0.04, 0.12, 0.18, 'coping', 0.012);
+    box(radius + 0.02, 0.18, 0.22, 'coping', 0.012);
+    box(radius, 0.22, top - 0.42, material);
+    box(radius + 0.025, top - 0.42, top - 0.38, 'plaster', 0.012);
+    box(radius + 0.01, top - 0.38, top - 0.3, 'plaster');
+    box(radius + 0.06, top - 0.3, top - 0.24, 'plaster', 0.015);
+    box(radius + 0.12, top - 0.24, top - 0.17, 'plaster', 0.02);
+    context.addBoxCollider(rectAround(center, radius + 0.06));
+};
 
 /** A full-height column with plinth and capital. Columns may stand in doorways, so they skip placement. */
 export const addColumn = (context: ChunkContext, center: Vec2, options: ColumnOptions): void => {
     const radius = options.radius ?? 0.38;
     const material = options.material ?? 'columnTile';
     const top = context.ceilingHeight;
-    const { mesh } = context;
-    if (options.style === 'round') {
-        mesh.cylinder('coping', center, radius + 0.08, [0, 0.3], { segments: 24 });
-        mesh.cylinder(material, center, radius, [0.3, top - 0.45], { segments: 24, capped: false });
-        mesh.cylinder('plaster', center, radius + 0.02, [top - 0.45, top - 0.12], {
-            segments: 24,
-            topRadius: radius + 0.32,
-        });
-        context.addCircleCollider(center, radius + 0.08);
-    } else {
-        const box = (half: number, bottom: number, height: number, key: MaterialKey) =>
-            mesh.box(
-                key,
-                [center[0] - half, bottom, center[1] - half],
-                [center[0] + half, height, center[1] + half],
-                ['bottom'],
-            );
-        box(radius + 0.06, 0, 0.18, 'coping');
-        box(radius, 0.18, top - 0.3, material);
-        context.addBoxCollider(rectAround(center, radius + 0.06));
-    }
+    if (options.style === 'round') addRoundColumn(context, center, radius, material);
+    else addSquareColumn(context, center, radius, material);
     const abacus = radius + 0.4;
-    mesh.box(
+    context.mesh.box(
         'plaster',
-        [center[0] - abacus, top - 0.12, center[1] - abacus],
+        [center[0] - abacus, top - 0.17, center[1] - abacus],
         [center[0] + abacus, top, center[1] + abacus],
         ['top'],
     );
     context.placement.reserve(rectAround(center, radius + 0.3));
 };
 
-export type SkylightOptions = { shaftHeight?: number; mullionSpacing?: number };
+export type SkylightOptions = { shaftHeight?: number; mullionSpacing?: number; sunbeam?: boolean };
 
-/** A hole through the ceiling to a glowing lightwell. Its mullions cast the sun's grid onto the floor. */
+/**
+ * A hole through the ceiling to a glowing lightwell. Its mullions cast the sun's grid onto the floor, and a
+ * dusty beam of light slants down through it unless `sunbeam` is false.
+ */
 export const addSkylight = (context: ChunkContext, rect: Rect, options: SkylightOptions = {}): void => {
     const { x0, z0, x1, z1 } = rect;
     const bottom = context.ceilingHeight;
@@ -74,7 +125,46 @@ export const addSkylight = (context: ChunkContext, rect: Rect, options: Skylight
         const z = z0 + ((z1 - z0) * j) / rows;
         mesh.box('frame', [x0, barHeight, z - 0.04], [x1, barHeight + 0.14, z + 0.04]);
     }
+    if (options.sunbeam ?? true) addSunShaft(context, rect, bottom);
 };
+
+/** `[radius, height]` profiles of a fountain's turned pedestal, its bowl and the finial in it. */
+const fountainProfiles = {
+    pedestal: [
+        [0, 0],
+        [0.5, 0],
+        [0.5, 0.08],
+        [0.42, 0.14],
+        [0.36, 0.2],
+        [0.3, 0.5],
+        [0.24, 1.1],
+        [0.3, 1.25],
+        [0.26, 1.35],
+        [0.3, 1.45],
+        [0, 1.45],
+    ],
+    bowl: [
+        [0, 0],
+        [0.3, 0],
+        [0.6, 0.08],
+        [0.88, 0.2],
+        [0.97, 0.26],
+        [0.95, 0.3],
+        [0.85, 0.27],
+        [0, 0.2],
+    ],
+    finial: [
+        [0, 0],
+        [0.12, 0],
+        [0.08, 0.06],
+        [0.06, 0.2],
+        [0.12, 0.27],
+        [0.17, 0.36],
+        [0.12, 0.46],
+        [0.03, 0.52],
+        [0, 0.53],
+    ],
+} satisfies Record<string, Vec2[]>;
 
 /** A raised round basin with a pedestal bowl in the middle. */
 export const addFountain = (context: ChunkContext, center: Vec2, radius: number): void => {
@@ -86,9 +176,12 @@ export const addFountain = (context: ChunkContext, center: Vec2, radius: number)
     mesh.disc('coping', center, [radius - wall, radius], rimHeight);
     mesh.disc('fountainTile', center, [0, radius - wall], 0.05);
     mesh.disc('water', center, [0, radius - wall], waterLevel);
-    mesh.cylinder('coping', center, 0.32, [0.05, 1.5], { segments: 24 });
-    mesh.cylinder('fountainTile', center, 0.6, [1.5, 1.68], { segments: 32, topRadius: 0.95 });
-    mesh.sphere('coping', [center[0], 1.85, center[1]], 0.18);
+    const [x, z] = center;
+    mesh.torus('coping', [x, rimHeight, z], radius - wall / 2, wall / 2 + 0.01, { axis: 'y' });
+    mesh.lathe('coping', [x, 0.05, z], fountainProfiles.pedestal, 28);
+    mesh.lathe('fountainTile', [x, 1.45, z], fountainProfiles.bowl, 36);
+    mesh.disc('water', center, [0, 0.86], 1.69);
+    mesh.lathe('coping', [x, 1.65, z], fountainProfiles.finial, 20);
     context.addCircleCollider(center, radius);
     context.placement.reserve(rectAround(center, radius + 0.6));
 };

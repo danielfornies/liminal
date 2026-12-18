@@ -1,5 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { Vec2 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../edgeFrame';
@@ -49,7 +50,7 @@ export const addWallPanel = (
 export const addWindow = (context: ChunkContext, side: Side, span: Vec2, heights: Vec2): void => {
     addWallPanel(context, side, span, heights, 'window', 'plaster');
     const lightPosition = wallFacePoint(side, (span[0] + span[1]) / 2, (heights[0] + heights[1]) / 2, 1.4);
-    context.addLight(lightPosition, { ...fixtureLights.window, flickers: false });
+    context.addLight(lightPosition, { ...fixtureLights.window, behavior: steadyLight });
 };
 
 /** Evenly spaced tall windows along a solid edge wall. */

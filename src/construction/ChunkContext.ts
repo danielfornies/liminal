@@ -1,11 +1,58 @@
 import { worldConfig } from '../design/worldConfig';
 import { hash, SeededRandom } from '../shared/random';
 import { offsetRect } from '../shared/rect';
-import type { ChunkContents, ChunkInfo } from '../types/chunk';
+import type { ChunkContents, ChunkInfo, ExitPortal } from '../types/chunk';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
-import type { Collider, FloorRegion, LightFixture, Spawn } from '../types/world';
+import {
+    type Collider,
+    type ColliderSpan,
+    type FloorRegion,
+    type LightFixture,
+    type Spawn,
+    sides,
+} from '../types/world';
 import { MeshBatcher } from './MeshBatcher';
 import { Placement } from './Placement';
+import { groundHeight, type TerrainShape } from './terrain';
+
+const offsetPoint = ([x, z]: Vec2, [ox, oz]: Vec2): Vec2 => [x + ox, z + oz];
+
+const offsetCollider = (collider: Collider, origin: Vec2): Collider => {
+    switch (collider.shape) {
+        case 'box':
+            return { ...collider, ...offsetRect(collider, origin) };
+        case 'circle':
+            return { ...collider, center: offsetPoint(collider.center, origin) };
+        case 'segment':
+            return { ...collider, from: offsetPoint(collider.from, origin), to: offsetPoint(collider.to, origin) };
+        case 'polygon':
+            return { ...collider, points: collider.points.map((point) => offsetPoint(point, origin)) };
+    }
+};
+
+const offsetRegion = (region: FloorRegion, origin: Vec2): FloorRegion => {
+    const [ox, oz] = origin;
+    const moved: FloorRegion = { ...region, ...offsetRect(region, origin) };
+    if (region.polygon) moved.polygon = region.polygon.map((point) => offsetPoint(point, origin));
+    if (region.plane) {
+        const [a, b, c] = region.plane;
+        moved.plane = [a - b * ox - c * oz, b, c];
+    }
+    return moved;
+};
+
+/** The plane `[a, b, c]` (height `a + b x + c z`) through the first, middle and last of `points`. */
+const planeThrough = (points: readonly Vec3[]): Vec3 | undefined => {
+    const [p, q, r] = [points[0], points[Math.floor(points.length / 2)], points[points.length - 1]];
+    const [ux, uy, uz] = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
+    const [vx, vy, vz] = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
+    const [nx, ny, nz] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    if (Math.abs(ny) < 1e-9) return undefined;
+
+    const b = -nx / ny;
+    const c = -nz / ny;
+    return [p[1] - b * p[0] - c * p[2], b, c];
+};
 
 /**
  * What an archetype builds with: geometry ({@link mesh}), seeded randomness, free-floor bookkeeping
@@ -18,16 +65,31 @@ export class ChunkContext {
     readonly placement: Placement;
     readonly floorHoles: Rect[] = [];
     readonly ceilingHoles: Rect[] = [];
+    readonly terrain: TerrainShape;
     private readonly colliders: Collider[] = [];
     private readonly floorRegions: FloorRegion[] = [];
     private readonly fixtures: LightFixture[] = [];
+    private readonly flatAreas: Rect[] = [];
     private spawn?: Spawn;
+    private exit?: ExitPortal;
+    private raisedCeiling?: number;
 
-    constructor(readonly info: ChunkInfo) {
+    /** @param detail Scales curved surfaces' segments, from the quality setting. */
+    constructor(
+        readonly info: ChunkInfo,
+        detail = 1,
+    ) {
         const { coordinates, record, worldSeed } = info;
-        this.mesh = new MeshBatcher(this.origin);
+        this.mesh = new MeshBatcher(this.origin, detail);
         this.random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.archetype, record.variant));
         this.placement = new Placement(info.edges);
+        this.terrain = {
+            corners: info.terrainCorners,
+            closedSides: sides.filter((side) => info.edges[side].shape.kind !== 'open'),
+            seed: hash(worldSeed, 'terrain'),
+            origin: this.origin,
+            flatAreas: this.flatAreas,
+        };
     }
 
     /** The chunk's corner in world metres. */
@@ -35,27 +97,83 @@ export class ChunkContext {
         return [this.info.coordinates.x * this.size, this.info.coordinates.z * this.size];
     }
 
+    /** Where the ceiling is: the zone's, unless raised. For outdoor zones, the height of the façades. */
     get ceilingHeight(): number {
-        return this.info.zone.ceilingHeight;
+        return this.raisedCeiling ?? this.info.zone.ceilingHeight;
     }
 
-    /** Builds a prop in its own frame; geometry, colliders and lights inside follow it. */
+    /**
+     * Lifts this chunk's ceiling, and its walls with it, to `height`: for halls taller than their zone.
+     * Call it before anything reads {@link ceilingHeight}. Openings stay below the neighbours' ceilings.
+     */
+    raiseCeiling(height: number): void {
+        if (!this.isOutdoor) this.raisedCeiling = Math.max(height, this.info.zone.ceilingHeight);
+    }
+
+    get isOutdoor(): boolean {
+        return this.info.zone.enclosure === 'outdoor';
+    }
+
+    /** Height of the open ground at a chunk-local point; 0 unless the zone has rolling terrain. */
+    groundHeight(point: Vec2): number {
+        return groundHeight(this.terrain, point);
+    }
+
+    /** Keeps the ground level with the floor plane over `rect`, so pools and ruins sit on it. */
+    flatten(rect: Rect): void {
+        this.flatAreas.push(rect);
+    }
+
+    /**
+     * Builds a prop in its own frame; geometry, colliders and lights inside follow it. An outermost frame
+     * stands on the ground beneath it.
+     */
     withFrame(placement: PropPlacement, draw: () => void): void {
-        this.mesh.withFrame(placement, draw);
+        const elevation = placement.elevation ?? (this.mesh.isInFrame ? 0 : this.groundHeight(placement.position));
+        this.mesh.withFrame(placement, draw, elevation);
     }
 
-    addBoxCollider(rect: Rect): void {
-        this.colliders.push({ shape: 'box', ...this.mesh.toChunkRect(rect) });
+    /** Colliders may stop only bodies within a `span` of heights (see {@link ColliderSpan}). */
+    addBoxCollider(rect: Rect, span: ColliderSpan = {}): void {
+        this.colliders.push({ shape: 'box', ...this.mesh.toChunkRect(rect), ...this.liftSpan(span) });
     }
 
-    addCircleCollider(center: Vec2, radius: number): void {
-        const [x, , z] = this.mesh.toChunk([center[0], 0, center[1]]);
-        this.colliders.push({ shape: 'circle', center: [x, z], radius });
+    addCircleCollider(center: Vec2, radius: number, span: ColliderSpan = {}): void {
+        this.colliders.push({ shape: 'circle', center: this.toChunkPoint(center), radius, ...this.liftSpan(span) });
     }
 
-    /** Later regions win where they overlap, so add a basin before its steps. */
+    /** A thick line, such as a thin wall, a railing or a piece of a curved wall. */
+    addSegmentCollider(from: Vec2, to: Vec2, radius: number, span: ColliderSpan = {}): void {
+        const [a, b] = [from, to].map((point) => this.toChunkPoint(point));
+        this.colliders.push({ shape: 'segment', from: a, to: b, radius, ...this.liftSpan(span) });
+    }
+
+    /** A solid outline, such as a turned stair or a slanted block. */
+    addPolygonCollider(points: readonly Vec2[], span: ColliderSpan = {}): void {
+        const chunkPoints = points.map((point) => this.toChunkPoint(point));
+        this.colliders.push({ shape: 'polygon', points: chunkPoints, ...this.liftSpan(span) });
+    }
+
+    /** Later regions win where they overlap and are both in reach, so add a basin before its steps. */
     addFloorRegion(rect: Rect, height: number, water = false): void {
-        this.floorRegions.push({ ...rect, height, water });
+        this.floorRegions.push({ ...this.mesh.toChunkRect(rect), height: height + this.lift, water });
+    }
+
+    /**
+     * A floor shaped by an outline whose corners carry their heights (`[x, height, z]`): flat when the
+     * heights agree, otherwise a ramp through the plane of its first, middle and last corners.
+     */
+    addFloorPolygon(corners: readonly Vec3[], water = false): void {
+        const points = corners.map((corner) => this.mesh.toChunk(corner));
+        const outline = points.map(([x, , z]): Vec2 => [x, z]);
+        const xs = outline.map(([x]) => x);
+        const zs = outline.map(([, z]) => z);
+        const heights = points.map(([, y]) => y);
+        const bounds = { x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs) };
+        const height = Math.min(...heights);
+        const flat = Math.max(...heights) - height < 1e-4;
+        const plane = flat ? undefined : planeThrough(points);
+        this.floorRegions.push({ ...bounds, height, water, polygon: outline, ...(plane ? { plane } : {}) });
     }
 
     addLight(position: Vec3, light: Omit<LightFixture, 'position'>): void {
@@ -66,24 +184,54 @@ export class ChunkContext {
         this.spawn = { position, yaw };
     }
 
+    /** Marks the way out of the world: reaching within `radius` of `position` ends the game. */
+    setExit(position: Vec2, radius: number): void {
+        this.exit = { position, radius };
+    }
+
+    /** How high the current frame stands above the chunk's floor plane. */
+    private get lift(): number {
+        return this.mesh.toChunk([0, 0, 0])[1];
+    }
+
+    /**
+     * A collider's span lifted with its frame. Inside a lifted frame, as for a chair on a gallery, an open
+     * span stands on the frame's floor and stops at a prop's height, so bodies pass beneath.
+     */
+    private liftSpan(span: ColliderSpan): ColliderSpan {
+        const lift = this.lift;
+        const { bottom, top } = lift === 0 ? span : { bottom: span.bottom ?? -0.05, top: span.top ?? 2.6 };
+        return {
+            ...(bottom === undefined ? {} : { bottom: bottom + lift }),
+            ...(top === undefined ? {} : { top: top + lift }),
+        };
+    }
+
+    private toChunkPoint([x, z]: Vec2): Vec2 {
+        const [cx, , cz] = this.mesh.toChunk([x, 0, z]);
+        return [cx, cz];
+    }
+
     /** The chunk's gameplay data, moved to world coordinates. */
     contents(): ChunkContents {
         const origin = this.origin;
         const [ox, oz] = origin;
+        const terrain = this.terrain;
         return {
-            colliders: this.colliders.map((collider) =>
-                collider.shape === 'box'
-                    ? { ...collider, ...offsetRect(collider, origin) }
-                    : { ...collider, center: [collider.center[0] + ox, collider.center[1] + oz] },
-            ),
-            floorRegions: this.floorRegions.map((region) => ({ ...region, ...offsetRect(region, origin) })),
+            colliders: this.colliders.map((collider) => offsetCollider(collider, origin)),
+            floorRegions: this.floorRegions.map((region) => offsetRegion(region, origin)),
             fixtures: this.fixtures.map((fixture) => ({
                 ...fixture,
                 position: [fixture.position[0] + ox, fixture.position[1], fixture.position[2] + oz],
             })),
+            ground: ([x, z]) => groundHeight(terrain, [x - ox, z - oz]),
             spawn: this.spawn && {
                 position: [this.spawn.position[0] + ox, this.spawn.position[1] + oz],
                 yaw: this.spawn.yaw,
+            },
+            exit: this.exit && {
+                position: [this.exit.position[0] + ox, this.exit.position[1] + oz],
+                radius: this.exit.radius,
             },
         };
     }

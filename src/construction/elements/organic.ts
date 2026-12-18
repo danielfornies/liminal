@@ -1,0 +1,376 @@
+import type { MaterialKey } from '../../materials/materialCatalog';
+import { expandRect } from '../../shared/rect';
+import type { Rect, Vec2, Vec3 } from '../../types/geometry';
+import type { Quad } from '../quads';
+import type { ChunkContext } from '../ChunkContext';
+import { signedArea } from '../MeshBatcher';
+
+/**
+ * Building blocks for architecture that is not a box: walls of any plan, floors of any outline and at
+ * any height, the guards along their edges and shafts dropping out of sight. Angles are in radians on
+ * the floor plane: 0 points along +x, π/2 along +z.
+ */
+
+/** Points along a circular arc around `center`, from angle `from` to angle `to`. */
+export const arcPath = (center: Vec2, radius: number, from: number, to: number, segments: number): Vec2[] =>
+    Array.from({ length: segments + 1 }, (_, index) => {
+        const angle = from + ((to - from) * index) / segments;
+        return [center[0] + Math.cos(angle) * radius, center[1] + Math.sin(angle) * radius];
+    });
+
+/** The point `distance` metres from `origin` in direction `angle`. */
+export const polar = (origin: Vec2, angle: number, distance: number): Vec2 => [
+    origin[0] + Math.cos(angle) * distance,
+    origin[1] + Math.sin(angle) * distance,
+];
+
+/** The unit normal to the left of segment `a`–`b` (`[-dz, dx]`): towards the inside of a growing-angle turn. */
+const leftNormal = (a: Vec2, b: Vec2): Vec2 => {
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [-(b[1] - a[1]) / length, (b[0] - a[0]) / length];
+};
+
+/** `path` moved sideways by `distance` towards its left (see {@link leftNormal}), corners mitred. */
+export const offsetPath = (path: readonly Vec2[], distance: number, closed = false): Vec2[] =>
+    path.map((point, index) => {
+        const previous = index > 0 ? path[index - 1] : closed ? path[path.length - 1] : undefined;
+        const next = index < path.length - 1 ? path[index + 1] : closed ? path[0] : undefined;
+        const before = previous && leftNormal(previous, point);
+        const after = next && leftNormal(point, next);
+        const normal = before && after ? [before[0] + after[0], before[1] + after[1]] : (before ?? after ?? [0, 0]);
+        const length = Math.hypot(normal[0], normal[1]) || 1;
+        const mitre: Vec2 = [normal[0] / length, normal[1] / length];
+        const reference = before ?? after ?? mitre;
+        const stretch = distance / Math.max(0.35, mitre[0] * reference[0] + mitre[1] * reference[1]);
+        return [point[0] + mitre[0] * stretch, point[1] + mitre[1] * stretch];
+    });
+
+/** The smallest rect around some points. */
+export const boundsOf = (points: readonly Vec2[]): Rect => {
+    const xs = points.map(([x]) => x);
+    const zs = points.map(([, z]) => z);
+    return { x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs) };
+};
+
+/** A rectangle `length` long and `width` wide, running from `start` in direction `angle`, as an outline. */
+export const orientedRect = (start: Vec2, angle: number, length: number, width: number): Vec2[] => {
+    const [ax, az] = [Math.cos(angle), Math.sin(angle)];
+    const [cx, cz] = [-az * (width / 2), ax * (width / 2)];
+    const end: Vec2 = [start[0] + ax * length, start[1] + az * length];
+    return [
+        [start[0] - cx, start[1] - cz],
+        [end[0] - cx, end[1] - cz],
+        [end[0] + cx, end[1] + cz],
+        [start[0] + cx, start[1] + cz],
+    ];
+};
+
+export type PathWallOptions = {
+    height: number;
+    bottom?: number;
+    thickness?: number;
+    material?: MaterialKey;
+    /** The face on the path's left (see {@link leftNormal}) when it differs, such as a tiled inside. */
+    leftMaterial?: MaterialKey;
+    /** A band of another finish along the foot of both faces. */
+    wainscot?: { material: MaterialKey; height: number };
+    closed?: boolean;
+    smooth?: boolean;
+    collides?: boolean;
+};
+
+const wallFaces = (
+    context: ChunkContext,
+    side: Vec2[],
+    facing: 1 | -1,
+    material: MaterialKey,
+    options: PathWallOptions,
+) => {
+    const bottom = options.bottom ?? 0;
+    const flags = { closed: options.closed, smooth: options.smooth };
+    const { wainscot } = options;
+    if (wainscot && wainscot.height > bottom && wainscot.height < options.height) {
+        context.mesh.wall(wainscot.material, side, [bottom, wainscot.height], facing, flags);
+        context.mesh.wall(material, side, [wainscot.height, options.height], facing, flags);
+    } else {
+        context.mesh.wall(material, side, [bottom, options.height], facing, flags);
+    }
+};
+
+/**
+ * A wall of any plan along `path`: curved, slanted or winding, with both faces, its top and its ends.
+ * It collides along its length, between its foot and its top.
+ */
+export const addPathWall = (context: ChunkContext, path: readonly Vec2[], options: PathWallOptions): void => {
+    const half = (options.thickness ?? 0.3) / 2;
+    const bottom = options.bottom ?? 0;
+    const material = options.material ?? context.info.zone.materials.wallUpper;
+    const closed = !!options.closed;
+    const left = offsetPath(path, half, closed);
+    const right = offsetPath(path, -half, closed);
+    wallFaces(context, left, 1, options.leftMaterial ?? material, options);
+    wallFaces(context, right, -1, material, options);
+    const top = (points: Vec2[]): Vec3[] =>
+        (closed ? [...points, points[0]] : points).map(([x, z]) => [x, options.height, z]);
+    context.mesh.strip(material, top(left), top(right), [0, 1, 0]);
+    if (!closed) {
+        for (const index of [0, path.length - 1]) {
+            const [a, b] = [left[index], right[index]];
+            const outward = index === 0 ? -1 : 1;
+            const along = leftNormal(right[index], left[index]);
+            context.mesh.quad(
+                material,
+                [
+                    [a[0], bottom, a[1]],
+                    [b[0], bottom, b[1]],
+                    [b[0], options.height, b[1]],
+                    [a[0], options.height, a[1]],
+                ],
+                [along[0] * -outward, 0, along[1] * -outward],
+            );
+        }
+    }
+    if (options.collides === false) return;
+    const points = closed ? [...path, path[0]] : path;
+    for (let i = 0; i < points.length - 1; i++)
+        context.addSegmentCollider(points[i], points[i + 1], half, { bottom, top: options.height });
+};
+
+export type GuardOptions = {
+    /** A railing of posts and rails, a solid parapet, a glass balustrade, or only the invisible stop. */
+    style?: 'railing' | 'parapet' | 'glass' | 'none';
+    material?: MaterialKey;
+    height?: number;
+};
+
+const railingPieces = (from: Vec2, to: Vec2, floor: Vec2) => {
+    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const count = Math.max(1, Math.round(length / 1.1));
+    return Array.from({ length: count + 1 }, (_, index): Vec3 => {
+        const t = index / count;
+        return [from[0] + (to[0] - from[0]) * t, floor[0] + (floor[1] - floor[0]) * t, from[1] + (to[1] - from[1]) * t];
+    });
+};
+
+/** A parapet following a slope, such as a stair's string wall: a band from below the nosings to `height` above. */
+const addSlopedParapet = (
+    context: ChunkContext,
+    from: Vec2,
+    to: Vec2,
+    [low, high]: Vec2,
+    { material, height }: { material: MaterialKey; height: number },
+): void => {
+    const [nx, nz] = leftNormal(from, to);
+    const edge = (sign: number, drop: number, lift: number): Vec3[] => [
+        [from[0] + nx * 0.09 * sign, low - drop + lift, from[1] + nz * 0.09 * sign],
+        [to[0] + nx * 0.09 * sign, high - drop + lift, to[1] + nz * 0.09 * sign],
+    ];
+    const { mesh } = context;
+    for (const sign of [1, -1])
+        mesh.strip(material, edge(sign, 0.45, 0), edge(sign, 0, height), [nx * sign, 0, nz * sign]);
+    mesh.strip(material, edge(1, 0, height), edge(-1, 0, height), [0, 1, 0]);
+    mesh.strip(material, edge(1, 0.45, 0), edge(-1, 0.45, 0), [0, -1, 0]);
+    const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
+    for (const [end, direction] of [
+        [0, -1],
+        [1, 1],
+    ] as const) {
+        const corners = [edge(1, 0.45, 0), edge(1, 0, height), edge(-1, 0, height), edge(-1, 0.45, 0)].map(
+            (pair) => pair[end],
+        ) as Quad;
+        mesh.quad(material, corners, [dx * direction, 0, dz * direction]);
+    }
+};
+
+const guardVisual = (context: ChunkContext, from: Vec2, to: Vec2, floor: Vec2, options: GuardOptions) => {
+    const style = options.style ?? 'railing';
+    const height = options.height ?? (style === 'parapet' ? 1.05 : 1);
+    const material = options.material ?? (style === 'parapet' ? 'concrete' : 'metalDark');
+    if (style === 'none') return;
+    if (style === 'parapet') {
+        if (Math.abs(floor[1] - floor[0]) > 0.01) {
+            addSlopedParapet(context, from, to, floor, { material, height });
+            return;
+        }
+        const outline = orientedRect(
+            from,
+            Math.atan2(to[1] - from[1], to[0] - from[0]),
+            Math.hypot(to[0] - from[0], to[1] - from[1]),
+            0.18,
+        );
+        context.mesh.prism(material, outline, [floor[0] - 0.02, floor[0] + height]);
+        return;
+    }
+    const posts = railingPieces(from, to, floor);
+    const rail = (lift: number, radius: number, slot: MaterialKey) => {
+        for (let i = 0; i < posts.length - 1; i++) {
+            const [a, b] = [posts[i], posts[i + 1]];
+            context.mesh.tube(slot, [a[0], a[1] + lift, a[2]], [b[0], b[1] + lift, b[2]], radius, 6);
+        }
+    };
+    for (const [x, y, z] of posts) context.mesh.tube(material, [x, y, z], [x, y + height, z], 0.022, 6);
+    rail(height, 0.028, material);
+    if (style === 'glass') {
+        for (let i = 0; i < posts.length - 1; i++) {
+            const [a, b] = [posts[i], posts[i + 1]];
+            const quad: [Vec3, Vec3, Vec3, Vec3] = [
+                [a[0], a[1] + 0.08, a[2]],
+                [b[0], b[1] + 0.08, b[2]],
+                [b[0], b[1] + height - 0.06, b[2]],
+                [a[0], a[1] + height - 0.06, a[2]],
+            ];
+            const normal = leftNormal([a[0], a[2]], [b[0], b[2]]);
+            context.mesh.quad('glass', quad, [normal[0], 0, normal[1]]);
+            context.mesh.quad('glass', quad, [-normal[0], 0, -normal[1]]);
+        }
+    } else {
+        rail(height * 0.5, 0.015, material);
+    }
+};
+
+/**
+ * Stops anyone walking on a floor at `floor` (or sloping from `floor[0]` to `floor[1]`) from stepping off
+ * the edge `from`–`to`, while bodies well below or above pass. Shown as a railing, parapet or glass.
+ */
+export const addEdgeGuard = (
+    context: ChunkContext,
+    from: Vec2,
+    to: Vec2,
+    floor: number | Vec2,
+    options: GuardOptions = {},
+): void => {
+    const heights: Vec2 = typeof floor === 'number' ? [floor, floor] : floor;
+    const pieces = railingPieces(from, to, heights);
+    for (let i = 0; i < pieces.length - 1; i++) {
+        const [a, b] = [pieces[i], pieces[i + 1]];
+        context.addSegmentCollider([a[0], a[2]], [b[0], b[2]], 0.06, {
+            bottom: Math.min(a[1], b[1]) - 0.1,
+            top: Math.max(a[1], b[1]) + 1.1,
+        });
+    }
+    guardVisual(context, from, to, heights, options);
+};
+
+export type SlabOptions = {
+    thickness?: number;
+    material?: MaterialKey;
+    sideMaterial?: MaterialKey;
+    /** The soffit seen from below, when it differs from the sides. */
+    underside?: MaterialKey;
+    /** Guards every edge but those listed in `openEdges` (edge `i` runs from corner `i` to the next). */
+    guard?: GuardOptions | false;
+    openEdges?: readonly number[];
+};
+
+/**
+ * A walkable slab of any outline with its top at `top`: a landing, a bridge, a floating terrace. Bodies
+ * below walk under it wherever it clears their heads; below that it stops them.
+ */
+export const addSlab = (
+    context: ChunkContext,
+    outline: readonly Vec2[],
+    top: number,
+    options: SlabOptions = {},
+): void => {
+    const thickness = options.thickness ?? 0.35;
+    const material = options.material ?? 'concrete';
+    const sides = options.sideMaterial ?? material;
+    context.mesh.prism(material, outline, [top - thickness, top], { sides, hidden: ['bottom'] });
+    context.mesh.polygon(options.underside ?? sides, outline, top - thickness, 'down');
+    context.addFloorPolygon(outline.map(([x, z]): Vec3 => [x, top, z]));
+    context.addPolygonCollider(outline, { bottom: top - thickness, top: top - 0.02 });
+    if (top - thickness < 2.3) context.placement.reserve(expandRect(boundsOf(outline), 0.3));
+    if (options.guard === false) return;
+    const open = new Set(options.openEdges ?? []);
+    for (let i = 0; i < outline.length; i++) {
+        if (!open.has(i)) addEdgeGuard(context, outline[i], outline[(i + 1) % outline.length], top, options.guard);
+    }
+};
+
+export type ShaftOptions = {
+    depth: number;
+    wall?: MaterialKey;
+    floor?: MaterialKey;
+};
+
+/**
+ * A sheer drop: the floor opens over `outline` (a rect, or any outline inside `rect`) and its walls fall
+ * `depth` metres to a floor far below. The walls stop only those down in the shaft; guard its rim
+ * yourself, leaving gaps where bridges and stairs meet it.
+ */
+export const addShaft = (context: ChunkContext, rect: Rect, options: ShaftOptions, outline?: readonly Vec2[]): void => {
+    const { depth } = options;
+    const wall = options.wall ?? 'concrete';
+    const floor = options.floor ?? 'concrete';
+    const shape: Vec2[] = outline
+        ? [...outline]
+        : [
+              [rect.x0, rect.z0],
+              [rect.x1, rect.z0],
+              [rect.x1, rect.z1],
+              [rect.x0, rect.z1],
+          ];
+    context.floorHoles.push(rect);
+    context.flatten(expandRect(rect, 1));
+    context.placement.reserve(expandRect(rect, 0.4));
+    if (outline) {
+        context.mesh.polygon(
+            context.info.zone.materials.floor,
+            [
+                [rect.x0, rect.z0],
+                [rect.x1, rect.z0],
+                [rect.x1, rect.z1],
+                [rect.x0, rect.z1],
+            ],
+            0,
+            'up',
+            [shape],
+        );
+    }
+    const inward = signedArea(shape) > 0 ? 1 : -1;
+    context.mesh.wall(wall, shape, [-depth, 0], inward, { closed: true, smooth: !!outline });
+    context.mesh.polygon(floor, shape, -depth);
+    context.addFloorPolygon(shape.map(([x, z]): Vec3 => [x, -depth, z]));
+    const rim = offsetPath(shape, -inward * 0.06, true);
+    for (let i = 0; i < rim.length; i++) {
+        context.addSegmentCollider(rim[i], rim[(i + 1) % rim.length], 0.06, { bottom: -depth - 1, top: -0.02 });
+    }
+};
+
+/** The parts of `[start, end]` outside every gap. */
+const outsideGaps = ([start, end]: Vec2, gaps: readonly Vec2[]): Vec2[] => {
+    const pieces: Vec2[] = [];
+    let cursor = start;
+    for (const [from, to] of [...gaps].sort((a, b) => a[0] - b[0])) {
+        if (to <= cursor || from >= end) continue;
+        if (from > cursor) pieces.push([cursor, from]);
+        cursor = Math.max(cursor, to);
+    }
+    if (cursor < end) pieces.push([cursor, end]);
+    return pieces.filter(([from, to]) => to - from > 0.05);
+};
+
+/**
+ * Guards along a whole path at `floor` height, such as the rim of a shaft, except over `gaps`: ranges of
+ * distance along the path where bridges and stairs meet it.
+ */
+export const addPathGuard = (
+    context: ChunkContext,
+    path: readonly Vec2[],
+    floor: number,
+    options: GuardOptions & { closed?: boolean; gaps?: readonly Vec2[] } = {},
+): void => {
+    const points = options.closed ? [...path, path[0]] : path;
+    let distance = 0;
+    for (let i = 0; i < points.length - 1; i++) {
+        const [a, b] = [points[i], points[i + 1]];
+        const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const at = (along: number): Vec2 => {
+            const t = (along - distance) / length;
+            return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        };
+        for (const [from, to] of outsideGaps([distance, distance + length], options.gaps ?? []))
+            addEdgeGuard(context, at(from), at(to), floor, options);
+        distance += length;
+    }
+};

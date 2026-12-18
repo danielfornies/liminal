@@ -3,7 +3,7 @@ import surfaceFragment from './glsl/surface.frag.glsl?raw';
 import surfaceFragmentParameters from './glsl/surface.pars.frag.glsl?raw';
 import surfaceVertexParameters from './glsl/surface.pars.vert.glsl?raw';
 import surfaceVertex from './glsl/surface.vert.glsl?raw';
-import type { StandardSpec } from './materialCatalog';
+import type { StandardSpec } from './materialSpec';
 import type { SharedUniforms } from './sharedUniforms';
 
 /** Adds planar reflection and caustics to a standard material, as its spec asks. */

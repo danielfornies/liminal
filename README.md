@@ -1,6 +1,6 @@
 # Liminal
 
-A walking simulator through an endless Soviet-era thermal spa that leaks into endless offices. Built with three.js and TypeScript.
+A walking simulator through endless empty places: thermal baths and saunas, offices, a grand hotel and a mirror palace, night streets, back alleys, an arcade, a car park, concrete halls, empty lots and a desert, each leaking into the next. Somewhere in each world there is a way out; find the exit to finish. Built with three.js and TypeScript.
 
 ```sh
 pnpm install
@@ -36,7 +36,8 @@ In **architect mode**, these edits apply to the chunk you stand in or the edge y
 
 - `?seed=anything`: the world seed. The same seed always gives the same world.
 - `?quality=high|medium|low`
-- `?view=x,z,yawDegrees,pitchDegrees`: pins the camera and skips the title screen. Use it for screenshots.
+- `?view=x,z,yawDegrees,pitchDegrees[,height]`: pins the camera and skips the title screen. Use it for screenshots; `height` stands the camera on a floor above or below the ground, such as a bridge or the bottom of a shaft.
+- `?zone=<id>` / `?archetype=<id>`: builds every chunk as that zone or room recipe, for checking one in isolation.
 
 ## How the world stays stable
 
@@ -53,10 +54,35 @@ When a chunk is built, its answers are committed to the save. Places you have vi
 Everything you would tune lives in `src/design/`:
 
 - `worldConfig.ts`: chunk size, zone regions, door and opening sizes, how likely each kind of edge is between two zones, and hand-placed chunks.
-- `zones.ts`: each zone's height, materials, archetype odds, footsteps and atmosphere (fog, light, exposure, reflections, grade).
-- `archetypes/*.ts`: room recipes. An archetype is `{ zone, label, build(context) }`. `build` places elements and props through the `ChunkContext`, using the `SeededRandom` it is given, so the same variant always builds the same room. Shared layout helpers are in `archetypes/recipes.ts`. To add an archetype, export it from a zone file and give it a weight in `zones.ts`.
+- `zones/*.ts`: each zone's height, enclosure (indoor or outdoor), materials, edge odds, footsteps, soundscape and atmosphere (fog, light, exposure, reflections, grade), grouped by family.
+- `archetypes/*.ts`: room recipes. An archetype is `{ zone, label, weight, build(context) }`. `build` places elements and props through the `ChunkContext`, using the `SeededRandom` it is given, so the same variant always builds the same room. Shared layout helpers are in `archetypes/recipes.ts`. To add an archetype, export it from its file and spread it into `archetypes/index.ts`; `weight` sets its odds among its zone's archetypes.
 
-Materials are recipes in `materials/materialCatalog.ts`, with textures generated procedurally at load time.
+Materials are recipes in `materials/catalog/*.ts`, with textures generated procedurally at load time.
+
+## Architecture beyond the box
+
+Rooms are not limited to walls along the grid. `construction/elements/` has the pieces for curves, diagonals and many levels:
+
+- `organic.ts`: walls along any path (curved, sinuous, slanted), slabs of any outline at any height (bridges, galleries, landings), shafts dropping out of sight, and guards (railing, parapet, glass) along any edge, sloping with stairs.
+- `stairs.ts`: straight flights in any direction (floating or solid, optionally wading into water), switchbacks, spiral stairs round a post or a well, and stairs winding down the walls of a shaft.
+- `ramps.ts`: helical ramps whose turns pass over one another.
+- `rotunda.ts`: round rooms with gaps facing the chunk's openings, and domes with an oculus.
+
+Physics is layered, so floors can stack. A floor region can be any polygon, flat or sloped, and a collider can carry a `{ bottom, top }` span: it stops only bodies at its height, so you walk under a bridge and over the pit beneath it. A body stands on the highest floor within a step (`worldConfig.maximumStep`) of its feet, or on the bare ground beneath a gallery.
+
+Rooms built this way include the abyss, the monolith stair and the curved gallery (concrete halls), the rotunda (thermal halls), the drowned stair (night pools), the stairwell void (offices), the spiral gallery (hotel), the helix ramp (car park), subway stairs (back alleys), the overpass (night streets) and the stepwell (desert).
+
+## Sound
+
+`audio/` is fully procedural. Each zone's `soundscape` mixes nine looping beds (`water`, `hum`, `buzz`, `rain`, `wind`, `steam`, `drone`, `city`, `fire`; `audio/soundBeds.ts`) at its own levels, and crossfades as you walk between zones. Beds bring their accents with them: drips with water, ticks with rain, crackles with fire. Distant unexplained thuds, creaks, knocks and clanks (`audio/soundEvents.ts`) come at the zone's `eventsPerMinute`, and everything passes through a reverb as wet as the zone's `reverb`.
+
+## The exit
+
+Each world starts in the origin hall. One chunk, 5 to 8 chunks away (`worldConfig.exit`), holds a glowing door marked EXIT; where it is depends on the seed and is kept in the save. Walking through it ends the game and shows how long it took and how many places you passed through.
+
+## Detail and budgets
+
+Props are built from bevelled boxes, lathed profiles, tori and extruded outlines (`MeshBatcher`), with their curve segments scaled by the quality preset's `geometryDetail`. Prepared shapes are cached, since rooms repeat the same chair or cabinet dozens of times. `construction/tests/budget.test.ts` keeps every archetype within a per-chunk triangle and light budget, and `archetypes.test.ts` checks that every room keeps its openings reachable from one another on foot, and its deepest and highest floors within reach.
 
 ## Layout
 

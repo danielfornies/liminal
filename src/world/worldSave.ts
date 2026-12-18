@@ -1,12 +1,25 @@
 import { isArchetypeId } from '../design/archetypes';
 import type { Vec3 } from '../types/geometry';
-import { type ChunkRecord, type EdgeShape, edgeKinds, type ZoneId, zoneIds } from '../types/world';
+import {
+    type ChunkCoordinates,
+    type ChunkRecord,
+    type EdgeShape,
+    edgeKinds,
+    type ZoneId,
+    zoneIds,
+} from '../types/world';
 
 /** Everything decided about a world so far. Together with the seed, it rebuilds the world exactly. */
 export type WorldSave = {
     chunks: Record<string, ChunkRecord>;
     edges: Record<string, EdgeShape>;
     player?: { position: Vec3; yaw: number };
+    /** The chunk holding the way out, chosen the first time the world is played. */
+    exit?: ChunkCoordinates;
+    /** Time spent walking this world, in seconds. */
+    playSeconds?: number;
+    /** When the exit was first reached: after how long, and how many places had been walked through. */
+    escaped?: { seconds: number; places: number };
 };
 
 /** A world as exported to a file: its seed and its save. */
@@ -46,6 +59,25 @@ const parsePlayer = (value: unknown): WorldSave['player'] => {
     return [x, y, z].every(Number.isFinite) ? { position: [x, y, z], yaw: value.yaw } : undefined;
 };
 
+const finiteOrUndefined = (value: unknown): number | undefined =>
+    typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+
+const parseCoordinates = (value: unknown): ChunkCoordinates | undefined => {
+    if (!isRecord(value)) return undefined;
+
+    const { x, z } = value;
+    return typeof x === 'number' && typeof z === 'number' && Number.isInteger(x) && Number.isInteger(z)
+        ? { x, z }
+        : undefined;
+};
+
+const parseEscape = (value: unknown): WorldSave['escaped'] => {
+    if (!isRecord(value)) return undefined;
+
+    const [seconds, places] = [finiteOrUndefined(value.seconds), finiteOrUndefined(value.places)];
+    return seconds === undefined || places === undefined ? undefined : { seconds, places };
+};
+
 /** Keeps what is valid in parsed JSON; entries naming archetypes that no longer exist are dropped. */
 export const parseSave = (value: unknown): WorldSave => {
     if (!isRecord(value)) return emptySave();
@@ -54,6 +86,9 @@ export const parseSave = (value: unknown): WorldSave => {
         chunks: validEntries(value.chunks, isChunkRecord),
         edges: validEntries(value.edges, isEdgeShape),
         player: parsePlayer(value.player),
+        exit: parseCoordinates(value.exit),
+        playSeconds: finiteOrUndefined(value.playSeconds),
+        escaped: parseEscape(value.escaped),
     };
 };
 

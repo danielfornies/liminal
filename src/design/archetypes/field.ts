@@ -1,0 +1,136 @@
+import type { ChunkContext } from '../../construction/ChunkContext';
+import { addStreetLamp } from '../../construction/props/cityProps';
+import { addSlabPile, addSwingSet, addUtilityPole, addWires } from '../../construction/props/outdoorProps';
+import { addBench } from '../../construction/props/spaProps';
+import { buildInteriorWall, type WallFinish } from '../../construction/walls';
+import { expandRect, rectAround } from '../../shared/rect';
+import type { Rect, Vec2 } from '../../types/geometry';
+import type { Archetype } from './archetype';
+import { axisFrame, facadeWindows, fixtureState, preferredAxis, randomTurns, solidSides } from './recipes';
+
+/** Panel-block façades with their rows of small windows. */
+const panelFacades = (context: ChunkContext): void => {
+    for (const side of solidSides(context))
+        facadeWindows(context, side, { firstFloor: 1.2, storey: 2.8, spacing: 3.2, lit: 0.1 });
+};
+
+/** Concrete slabs dropped wherever the ground is free. */
+const scatterSlabs = (context: ChunkContext, count: number): void => {
+    const { random, size } = context;
+    for (let attempt = 0, placed = 0; attempt < count * 4 && placed < count; attempt++) {
+        const position: Vec2 = [random.range(2.5, size - 2.5), random.range(2.5, size - 2.5)];
+        const turns = randomTurns(random);
+        const footprint = turns % 2 ? rectAround(position, 1, 2) : rectAround(position, 2, 1);
+        if (!context.placement.claim(footprint)) continue;
+
+        addSlabPile(context, { position, turns });
+        placed++;
+    }
+};
+
+const emptyLot: Archetype = {
+    zone: 'field',
+    label: 'Empty lot',
+    weight: 3,
+    build: (context) => {
+        const { size, random } = context;
+        const frame = axisFrame(preferredAxis(context));
+        const pathAcross = random.range(5.5, 10.5);
+        const path = frame.rect([0, size], [pathAcross - 0.7, pathAcross + 0.7]);
+        context.flatten(path);
+        context.mesh.level('gravel', frame.rect([1.6, size - 1.6], [pathAcross - 0.7, pathAcross + 0.7]), 0.012);
+        context.placement.reserve(expandRect(path, 0.3));
+        const lampAlong = random.range(4, 12);
+        const lampSide = random.chance(0.5) ? 1 : -1;
+        addStreetLamp(
+            context,
+            {
+                position: frame.point(lampAlong, pathAcross + lampSide * 1.3),
+                turns: frame.facingAcross(lampSide > 0 ? -1 : 1),
+            },
+            { state: fixtureState(random, { flickering: 0.25, dead: 0.25 }), height: 5 },
+        );
+        const bench = frame.point(lampAlong + 1.6, pathAcross + lampSide * 1.3);
+        if (random.chance(0.6) && context.placement.claim(rectAround(bench, 1, 0.4)))
+            addBench(context, { position: bench, turns: frame.facingAcross(lampSide > 0 ? -1 : 1) }, 1.8);
+        const poleAcross = pathAcross > 8 ? pathAcross - 3.6 : pathAcross + 3.6;
+        const poles = [3, 13].map((along) => frame.point(along, poleAcross));
+        if (poles.every((position) => context.placement.claim(rectAround(position, 0.25)))) {
+            const [a, b] = poles.map((position) =>
+                addUtilityPole(context, { position, turns: frame.axis === 'x' ? 1 : 0 }),
+            );
+            addWires(context, a, b, 0.8);
+        }
+        if (random.chance(0.4)) {
+            const center = frame.point(random.range(4, 12), pathAcross > 8 ? 3.4 : size - 3.4);
+            const footprint = rectAround(center, 2, 1.2);
+            if (context.placement.claim(footprint)) {
+                context.flatten(footprint);
+                addSwingSet(context, { position: center, turns: frame.axis === 'x' ? 0 : 1 });
+            }
+        }
+        scatterSlabs(context, random.integer(0, 3));
+        panelFacades(context);
+    },
+};
+
+const panelRuins: Archetype = {
+    zone: 'field',
+    label: 'Unfinished block',
+    weight: 2,
+    build: (context) => {
+        const { size, random } = context;
+        const frame = axisFrame(preferredAxis(context));
+        const middle = size / 2;
+        const [halfAlong, halfAcross] = [random.range(3.2, 4.4), random.range(2.4, 3.2)];
+        const footprint: Rect = frame.rect(
+            [middle - halfAlong, middle + halfAlong],
+            [middle - halfAcross, middle + halfAcross],
+        );
+        context.flatten(expandRect(footprint, 0.6));
+        context.placement.reserve(expandRect(footprint, 0.4));
+        context.mesh.level('concrete', expandRect(footprint, 0.3), 0.03);
+        const finish: WallFinish = { lower: 'panelConcrete', upper: 'panelConcrete', wainscotHeight: 0 };
+        const corners: Vec2[] = [
+            [footprint.x0, footprint.z0],
+            [footprint.x1, footprint.z0],
+            [footprint.x1, footprint.z1],
+            [footprint.x0, footprint.z1],
+        ];
+        corners.forEach((corner, index) => {
+            if (random.chance(0.25)) return;
+
+            const next = corners[(index + 1) % 4];
+            const length = Math.hypot(next[0] - corner[0], next[1] - corner[1]);
+            const door = random.range(0.8, length - 2.2);
+            const height = random.pick([2.8, 2.8, 5.6]);
+            const low = corner[1] === next[1] ? Math.min(corner[0], next[0]) : Math.min(corner[1], next[1]);
+            buildInteriorWall(context, corner, next, {
+                thickness: 0.22,
+                height,
+                finish,
+                openings: random.chance(0.6) ? [{ start: low + door, end: low + door + 1.2, height: 2.2 }] : [],
+            });
+            for (let rebar = 0; rebar < 4; rebar++) {
+                const t = random.range(0.05, 0.95);
+                const [x, z] = [corner[0] + (next[0] - corner[0]) * t, corner[1] + (next[1] - corner[1]) * t];
+                context.mesh.tube(
+                    'metalRust',
+                    [x, height, z],
+                    [x + random.range(-0.15, 0.15), height + random.range(0.4, 0.9), z + random.range(-0.15, 0.15)],
+                    0.012,
+                    4,
+                );
+            }
+        });
+        scatterSlabs(context, random.integer(1, 3));
+        if (random.chance(0.5)) {
+            const position = frame.point(random.pick([2, size - 2]), random.pick([2.5, size - 2.5]));
+            if (context.placement.claim(rectAround(position, 0.3)))
+                addStreetLamp(context, { position, turns: randomTurns(random) }, { state: 'dead', height: 5 });
+        }
+        panelFacades(context);
+    },
+};
+
+export const fieldArchetypes = { emptyLot, panelRuins } satisfies Record<string, Archetype>;

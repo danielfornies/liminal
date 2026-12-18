@@ -1,11 +1,29 @@
-import { type BufferGeometry, CylinderGeometry, Matrix3, Matrix4, Quaternion, SphereGeometry, Vector3 } from 'three';
+import {
+    BoxGeometry,
+    type BufferGeometry,
+    CylinderGeometry,
+    Euler,
+    ExtrudeGeometry,
+    LatheGeometry,
+    Matrix3,
+    Matrix4,
+    Quaternion,
+    Shape,
+    ShapeUtils,
+    SphereGeometry,
+    TorusGeometry,
+    Vector2,
+    Vector3,
+} from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { type MaterialKey, repeatMetersOf } from '../materials/materialCatalog';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
+import type { LightBehavior } from '../types/lights';
 import type { Side } from '../types/world';
 import { axisQuad, levelQuad, type Quad } from './quads';
 
-/** A material plus how its instance animates. Animated slots get their own material clone per chunk. */
-export type BatchSlot = { material: MaterialKey; animation?: 'flicker' };
+/** A material plus how its light animates. Animated slots get their own material instance per chunk. */
+export type BatchSlot = { material: MaterialKey; animation?: LightBehavior };
 
 /** A material key, or a full slot when the geometry animates. */
 export type SlotInput = MaterialKey | BatchSlot;
@@ -18,10 +36,38 @@ type Bucket = { slot: BatchSlot; positions: number[]; normals: number[]; uvs: nu
 
 const slotOf = (input: SlotInput): BatchSlot => (typeof input === 'string' ? { material: input } : input);
 
-const slotKey = ({ material, animation }: BatchSlot) => (animation ? `${material}:${animation}` : material);
+const slotKey = ({ material, animation }: BatchSlot) =>
+    animation && animation.kind !== 'steady' ? `${material}:${JSON.stringify(animation)}` : material;
 
 const scratchVector = new Vector3();
 const scratchNormalMatrix = new Matrix3();
+const scratchLocalNormalMatrix = new Matrix3();
+const scratchTransform = new Matrix4();
+const scratchShapeMatrix = new Matrix4();
+const unitScale = new Vector3(1, 1, 1);
+const quarterTurnBack = new Matrix4().makeRotationY(-Math.PI / 2);
+
+/**
+ * Prepared (non-indexed) shapes by their construction parameters. Props repeat the same parts dozens of
+ * times per chunk, and building a lathe or a rounded box costs far more than copying it.
+ */
+const shapeCache = new Map<string, BufferGeometry>();
+const shapeCacheLimit = 800;
+
+const cachedShape = (key: string, create: () => BufferGeometry): BufferGeometry => {
+    let shape = shapeCache.get(key);
+    if (!shape) {
+        if (shapeCache.size >= shapeCacheLimit) {
+            for (const old of shapeCache.values()) old.dispose();
+            shapeCache.clear();
+        }
+        const built = create();
+        shape = built.index ? built.toNonIndexed() : built;
+        if (shape !== built) built.dispose();
+        shapeCache.set(key, shape);
+    }
+    return shape;
+};
 
 /** Texture coordinates from the plane a face lies in, so textures keep their real-world size. */
 const planarUv = ([x, y, z]: Vec3, [nx, ny, nz]: Vec3, [repeatU, repeatV]: Vec2): Vec2 => {
@@ -31,6 +77,22 @@ const planarUv = ([x, y, z]: Vec3, [nx, ny, nz]: Vec3, [repeatU, repeatV]: Vec2)
     if (ay >= ax && ay >= az) return [x / repeatU, z / repeatV];
     if (ax >= az) return [z / repeatU, y / repeatV];
     return [x / repeatU, y / repeatV];
+};
+
+/** Twice the signed area of an outline on the floor plane: positive when its angle grows as it goes round. */
+export const signedArea = (outline: readonly Vec2[]): number => {
+    let area = 0;
+    for (let i = 0; i < outline.length; i++) {
+        const [x0, z0] = outline[i];
+        const [x1, z1] = outline[(i + 1) % outline.length];
+        area += x0 * z1 - x1 * z0;
+    }
+    return area;
+};
+
+const sideNormal = ([x0, z0]: Vec2, [x1, z1]: Vec2, facing: 1 | -1): Vec3 => {
+    const length = Math.hypot(x1 - x0, z1 - z0) || 1;
+    return [(-(z1 - z0) / length) * facing, 0, ((x1 - x0) / length) * facing];
 };
 
 const isClockwiseAgainst = (a: Vec3, b: Vec3, c: Vec3, normal: Vec3) => {
@@ -49,14 +111,30 @@ export class MeshBatcher {
     private readonly buckets = new Map<string, Bucket>();
     private frame: Matrix4 | null = null;
 
-    /** @param origin The chunk's corner in world metres. */
-    constructor(private readonly origin: Vec2) {}
+    /**
+     * @param origin The chunk's corner in world metres.
+     * @param detail Scales the segments of every curved surface: 1 at full quality, less to save triangles.
+     */
+    constructor(
+        private readonly origin: Vec2,
+        readonly detail = 1,
+    ) {}
 
-    /** Draws with `placement` as the local frame: +z is the prop's front. Frames nest. */
-    withFrame(placement: PropPlacement, draw: () => void): void {
+    /** How many segments a curve that wants `wanted` at full detail gets. */
+    segments(wanted: number, minimum = 3): number {
+        return Math.max(minimum, Math.round(wanted * this.detail));
+    }
+
+    /** Whether drawing happens inside a prop frame. */
+    get isInFrame(): boolean {
+        return this.frame !== null;
+    }
+
+    /** Draws with `placement` as the local frame, raised by `elevation`: +z is the prop's front. Frames nest. */
+    withFrame(placement: PropPlacement, draw: () => void, elevation = 0): void {
         const previous = this.frame;
         const [x, z] = placement.position;
-        const local = new Matrix4().makeRotationY((placement.turns * Math.PI) / 2).setPosition(x, 0, z);
+        const local = new Matrix4().makeRotationY((placement.turns * Math.PI) / 2).setPosition(x, elevation, z);
         this.frame = previous ? previous.clone().multiply(local) : local;
         try {
             draw();
@@ -94,6 +172,26 @@ export class MeshBatcher {
         this.appendChunkSpace(slot, [pa, pb, pc, pa, pc, pd], [n, n, n, n, n, n], [ua, ub, uc, ua, uc, ud]);
     }
 
+    /** A quad with a normal per corner, for smooth curved surfaces such as terrain. Winding follows the first. */
+    smoothQuad(input: SlotInput, corners: Quad, normals: Quad): void {
+        const slot = slotOf(input);
+        let [a, b, c, d] = corners;
+        let [na, nb, nc, nd] = normals;
+        if (isClockwiseAgainst(a, b, c, na)) {
+            [b, d] = [d, b];
+            [nb, nd] = [nd, nb];
+        }
+        const uvs = [a, b, c, d].map((corner) => this.planarUvOf(slot, corner, [0, 1, 0]));
+        const [pa, pb, pc, pd] = [a, b, c, d].map((corner) => this.toChunk(corner));
+        const [ma, mb, mc, md] = [na, nb, nc, nd].map((normal) => this.toChunkDirection(normal));
+        this.appendChunkSpace(
+            slot,
+            [pa, pb, pc, pa, pc, pd],
+            [ma, mb, mc, ma, mc, md],
+            [uvs[0], uvs[1], uvs[2], uvs[0], uvs[2], uvs[3]],
+        );
+    }
+
     /** A horizontal rectangle at `height`, facing up or down. */
     level(input: SlotInput, rect: Rect, height: number, facing: 'up' | 'down' = 'up'): void {
         this.quad(input, levelQuad(rect, height), [0, facing === 'up' ? 1 : -1, 0]);
@@ -118,23 +216,14 @@ export class MeshBatcher {
         }
     }
 
-    /** Appends a three.js geometry placed by `matrix` (in the current frame), then disposes of it. */
-    geometry(input: SlotInput, geometry: BufferGeometry, matrix: Matrix4, uvFactor: Vec2 = [1, 1]): void {
+    /**
+     * Appends a three.js geometry placed by `matrix` (in the current frame), then disposes of it. UVs are the
+     * geometry's own scaled by `uvFactor`, or with `'planar'` projected at the material's real-world scale,
+     * as boxes and quads are.
+     */
+    geometry(input: SlotInput, geometry: BufferGeometry, matrix: Matrix4, uvFactor: Vec2 | 'planar' = [1, 1]): void {
         const flat = geometry.index ? geometry.toNonIndexed() : geometry;
-        const transform = this.frame ? this.frame.clone().multiply(matrix) : matrix;
-        scratchNormalMatrix.getNormalMatrix(transform);
-        const { position, normal, uv } = flat.attributes;
-        const positions: Vec3[] = [];
-        const normals: Vec3[] = [];
-        const uvs: Vec2[] = [];
-        for (let i = 0; i < position.count; i++) {
-            scratchVector.fromBufferAttribute(position, i).applyMatrix4(transform);
-            positions.push([scratchVector.x, scratchVector.y, scratchVector.z]);
-            scratchVector.fromBufferAttribute(normal, i).applyMatrix3(scratchNormalMatrix).normalize();
-            normals.push([scratchVector.x, scratchVector.y, scratchVector.z]);
-            uvs.push(uv ? [uv.getX(i) * uvFactor[0], uv.getY(i) * uvFactor[1]] : [0, 0]);
-        }
-        this.appendChunkSpace(slotOf(input), positions, normals, uvs);
+        this.appendShape(input, flat, matrix, uvFactor);
         flat.dispose();
         geometry.dispose();
     }
@@ -151,36 +240,50 @@ export class MeshBatcher {
         const topRadius = options.topRadius ?? radius;
         const height = y1 - y0;
         const [repeatU, repeatV] = repeatMetersOf(slotOf(input).material);
-        const shape = new CylinderGeometry(
-            topRadius,
-            radius,
-            height,
-            options.segments ?? 20,
-            1,
-            options.capped === false,
+        const segments = this.segments(options.segments ?? 20);
+        const open = options.capped === false;
+        const shape = cachedShape(
+            `cylinder:${topRadius}:${radius}:${height}:${segments}:${open}`,
+            () => new CylinderGeometry(topRadius, radius, height, segments, 1, open),
         );
-        const matrix = new Matrix4().makeTranslation(center[0], y0 + height / 2, center[1]);
-        this.geometry(input, shape, matrix, [(Math.PI * 2 * Math.max(radius, topRadius)) / repeatU, height / repeatV]);
+        const matrix = scratchShapeMatrix.makeTranslation(center[0], y0 + height / 2, center[1]);
+        this.appendShape(input, shape, matrix, [
+            (Math.PI * 2 * Math.max(radius, topRadius)) / repeatU,
+            height / repeatV,
+        ]);
     }
 
-    tube(input: SlotInput, from: Vec3, to: Vec3, radius: number, segments = 10): void {
+    /** A straight round bar from `from` to `to`, open-ended unless `capped`. */
+    tube(input: SlotInput, from: Vec3, to: Vec3, radius: number, segments = 10, capped = false): void {
         const start = new Vector3(...from);
         const direction = new Vector3(...to).sub(start);
         const length = direction.length();
+        if (length < 1e-6) return;
+
         const rotation = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), direction.normalize());
         const middle = start.addScaledVector(direction, length / 2);
-        const matrix = new Matrix4().compose(middle, rotation, new Vector3(1, 1, 1));
-        this.geometry(input, new CylinderGeometry(radius, radius, length, segments, 1, true), matrix);
+        const matrix = scratchShapeMatrix.compose(middle, rotation, unitScale);
+        const around = this.segments(segments);
+        const shape = cachedShape(
+            `tube:${radius}:${length}:${around}:${capped}`,
+            () => new CylinderGeometry(radius, radius, length, around, 1, !capped),
+        );
+        this.appendShape(input, shape, matrix);
     }
 
     sphere(input: SlotInput, center: Vec3, radius: number, segments = 16): void {
-        const matrix = new Matrix4().makeTranslation(...center);
-        this.geometry(input, new SphereGeometry(radius, segments, Math.ceil(segments * 0.75)), matrix);
+        const matrix = scratchShapeMatrix.makeTranslation(...center);
+        const around = this.segments(segments, 4);
+        const shape = cachedShape(
+            `sphere:${radius}:${around}`,
+            () => new SphereGeometry(radius, around, Math.max(3, Math.ceil(around * 0.75))),
+        );
+        this.appendShape(input, shape, matrix);
     }
 
     /** The side of a vertical cylinder, facing out of or into it, without caps. */
     ring(input: SlotInput, center: Vec2, radius: number, heightRange: Vec2, facing: 'outward' | 'inward'): void {
-        const segments = 40;
+        const segments = this.segments(40, 8);
         const sign = facing === 'outward' ? 1 : -1;
         const [y0, y1] = heightRange;
         const slot = slotOf(input);
@@ -209,7 +312,7 @@ export class MeshBatcher {
 
     /** A horizontal disc, or an annulus when `radii[0] > 0`. */
     disc(input: SlotInput, center: Vec2, radii: Vec2, height: number, facing: 'up' | 'down' = 'up'): void {
-        const segments = 40;
+        const segments = this.segments(40, 8);
         const normal: Vec3 = facing === 'up' ? [0, 1, 0] : [0, -1, 0];
         const [inner, outer] = radii;
         const point = (radius: number, angle: number): Vec3 => [
@@ -221,6 +324,214 @@ export class MeshBatcher {
             const a0 = (i / segments) * Math.PI * 2;
             const a1 = ((i + 1) / segments) * Math.PI * 2;
             this.quad(input, [point(inner, a0), point(outer, a0), point(outer, a1), point(inner, a1)], normal);
+        }
+    }
+
+    /** A box between two opposite corners with its edges rounded off by `radius`. */
+    roundedBox(input: SlotInput, cornerA: Vec3, cornerB: Vec3, radius: number, segments = 1): void {
+        const size = cornerA.map((value, axis) => Math.abs(cornerB[axis] - value));
+        const center = cornerA.map((value, axis) => (value + cornerB[axis]) / 2);
+        const rounding = Math.min(radius, ...size.map((length) => length / 2 - 0.001));
+        const steps = this.segments(segments, 1);
+        const shape = cachedShape(
+            `roundedBox:${size.join(':')}:${steps}:${rounding}`,
+            () => new RoundedBoxGeometry(size[0], size[1], size[2], steps, Math.max(0.001, rounding)),
+        );
+        this.appendShape(input, shape, scratchShapeMatrix.makeTranslation(center[0], center[1], center[2]), 'planar');
+    }
+
+    /** A box `size` big around `center`, turned by `rotation` (Euler angles in radians, XYZ order). */
+    orientedBox(input: SlotInput, center: Vec3, size: Vec3, rotation: Vec3, radius = 0): void {
+        const matrix = scratchShapeMatrix.compose(
+            scratchVector.set(...center),
+            new Quaternion().setFromEuler(new Euler(...rotation)),
+            unitScale,
+        );
+        const rounding = Math.min(radius, ...size.map((length) => length / 2 - 0.001));
+        const shape = cachedShape(`orientedBox:${size.join(':')}:${Math.max(rounding, 0)}`, () =>
+            rounding > 0 ? new RoundedBoxGeometry(size[0], size[1], size[2], 1, rounding) : new BoxGeometry(...size),
+        );
+        this.appendShape(input, shape, matrix, 'planar');
+    }
+
+    /**
+     * A solid of revolution around the vertical axis through `base`: `profile` lists `[radius, height]`
+     * points from bottom to top, as on a lathe. Vases, lamp bases, bollards, turned legs.
+     */
+    lathe(input: SlotInput, base: Vec3, profile: readonly Vec2[], segments = 24): void {
+        const around = this.segments(segments, 5);
+        const shape = cachedShape(`lathe:${profile.join(';')}:${around}`, () => {
+            const points = profile.map(([radius, height]) => new Vector2(Math.max(radius, 0), height));
+            return new LatheGeometry(points, around);
+        });
+        this.appendShape(input, shape, scratchShapeMatrix.makeTranslation(...base), 'planar');
+    }
+
+    /**
+     * A ring of tube `tube` thick, `radius` from `center`, lying in the plane facing `axis`. `arc` draws
+     * only part of it, starting along the plane's first axis. Rims, handles, hoops, wreaths.
+     */
+    torus(
+        input: SlotInput,
+        center: Vec3,
+        radius: number,
+        tube: number,
+        options: { axis?: 'x' | 'y' | 'z'; arc?: number; turn?: number } = {},
+    ): void {
+        const axis = options.axis ?? 'y';
+        const rotation = new Euler(axis === 'y' ? Math.PI / 2 : 0, axis === 'x' ? Math.PI / 2 : 0, options.turn ?? 0);
+        const matrix = scratchShapeMatrix.compose(
+            scratchVector.set(...center),
+            new Quaternion().setFromEuler(rotation),
+            unitScale,
+        );
+        const arc = options.arc ?? Math.PI * 2;
+        const around = this.segments(Math.max(8, Math.round((radius * 48 * arc) / (Math.PI * 2))), 4);
+        const radial = this.segments(8, 4);
+        const shape = cachedShape(
+            `torus:${radius}:${tube}:${radial}:${around}:${arc}`,
+            () => new TorusGeometry(radius, tube, radial, around, arc),
+        );
+        this.appendShape(input, shape, matrix, 'planar');
+    }
+
+    /**
+     * A flat outline extruded across x from `xRange[0]` to `xRange[1]`: `outline` lists `[z, y]` points, as
+     * the shape seen from the side. With `bevel`, its edges are rounded off. Car bodies, chair sides, signs.
+     */
+    extrudeSide(input: SlotInput, outline: readonly Vec2[], xRange: Vec2, bevel = 0): void {
+        const width = xRange[1] - xRange[0] - bevel * 2;
+        const [bevelSegments, curveSegments] = [this.segments(2, 1), this.segments(8, 2)];
+        const geometry = cachedShape(`extrude:${outline.join(';')}:${width}:${bevel}:${bevelSegments}`, () => {
+            const shape = new Shape(outline.map(([z, y]) => new Vector2(z, y)));
+            return new ExtrudeGeometry(shape, {
+                depth: Math.max(0.001, width),
+                bevelEnabled: bevel > 0,
+                bevelThickness: bevel,
+                bevelSize: bevel,
+                bevelSegments,
+                curveSegments,
+            });
+        });
+        const matrix = scratchShapeMatrix.makeTranslation(xRange[1] - bevel, 0, 0).multiply(quarterTurnBack);
+        this.appendShape(input, geometry, matrix, 'planar');
+    }
+
+    /**
+     * A flat horizontal outline at `height` minus its `holes`, facing up or down: any simple polygon, in
+     * either winding, such as a curved landing or a slanted slab.
+     */
+    polygon(
+        input: SlotInput,
+        outline: readonly Vec2[],
+        height: number,
+        facing: 'up' | 'down' = 'up',
+        holes: readonly (readonly Vec2[])[] = [],
+    ): void {
+        const slot = slotOf(input);
+        const contour = outline.map(([x, z]) => new Vector2(x, z));
+        const holeContours = holes.map((hole) => hole.map(([x, z]) => new Vector2(x, z)));
+        const triangles = ShapeUtils.triangulateShape(contour, holeContours);
+        const all = [...contour, ...holeContours.flat()];
+        const normal: Vec3 = [0, facing === 'up' ? 1 : -1, 0];
+        const n = this.toChunkDirection(normal);
+        for (const [i, j, k] of triangles) {
+            let [a, b, c] = [all[i], all[j], all[k]].map((point): Vec3 => [point.x, height, point.y]);
+            if (isClockwiseAgainst(a, b, c, normal)) [b, c] = [c, b];
+            const uvs = [a, b, c].map((point) => this.planarUvOf(slot, point, normal));
+            const positions = [a, b, c].map((point) => this.toChunk(point));
+            this.appendChunkSpace(slot, positions, [n, n, n], uvs);
+        }
+    }
+
+    /**
+     * A vertical surface along `path`, between `heights`: a curved or slanted wall face. `facing` 1 faces
+     * the inside of a path that turns with growing angle (a circle traced as `[cos a, sin a]`), -1 the
+     * outside. Smooth paths share normals at their corners; textures run along the path's length.
+     */
+    wall(
+        input: SlotInput,
+        path: readonly Vec2[],
+        heights: Vec2,
+        facing: 1 | -1,
+        options: { closed?: boolean; smooth?: boolean } = {},
+    ): void {
+        const slot = slotOf(input);
+        const points = options.closed ? [...path, path[0]] : [...path];
+        const [repeatU, repeatV] = repeatMetersOf(slot.material);
+        const [y0, y1] = heights;
+        const normals = points.slice(1).map((point, index) => sideNormal(points[index], point, facing));
+        const last = normals.length - 1;
+        const vertexNormal = (index: number): Vec3 => {
+            const before = index > 0 ? normals[index - 1] : options.closed ? normals[last] : normals[0];
+            const after = index <= last ? normals[index] : options.closed ? normals[0] : normals[last];
+            const sum: Vec3 = [before[0] + after[0], 0, before[2] + after[2]];
+            const length = Math.hypot(sum[0], sum[2]) || 1;
+            return [sum[0] / length, 0, sum[2] / length];
+        };
+        let distance = 0;
+        for (let i = 0; i <= last; i++) {
+            const [a, b] = [points[i], points[i + 1]];
+            const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+            if (length < 1e-6) continue;
+
+            const [u0, u1] = [distance / repeatU, (distance + length) / repeatU];
+            distance += length;
+            const corners: Quad = [
+                [a[0], y0, a[1]],
+                [b[0], y0, b[1]],
+                [b[0], y1, b[1]],
+                [a[0], y1, a[1]],
+            ];
+            const uvs: [Vec2, Vec2, Vec2, Vec2] = [
+                [u0, y0 / repeatV],
+                [u1, y0 / repeatV],
+                [u1, y1 / repeatV],
+                [u0, y1 / repeatV],
+            ];
+            if (!options.smooth) {
+                this.quad(slot, corners, normals[i], uvs);
+                continue;
+            }
+            const [na, nb] = [vertexNormal(i), vertexNormal(i + 1)];
+            this.appendQuad(slot, corners, [na, nb, nb, na], uvs, normals[i]);
+        }
+    }
+
+    /** A solid with a horizontal outline from `heights[0]` to `heights[1]`: a slab, a wedge, a slanted pier. */
+    prism(
+        input: SlotInput,
+        outline: readonly Vec2[],
+        heights: Vec2,
+        options: { hidden?: readonly ('top' | 'bottom')[]; sides?: SlotInput; smooth?: boolean } = {},
+    ): void {
+        const hidden = options.hidden ?? [];
+        if (!hidden.includes('top')) this.polygon(input, outline, heights[1], 'up');
+        if (!hidden.includes('bottom')) this.polygon(input, outline, heights[0], 'down');
+        const outward = signedArea(outline) > 0 ? -1 : 1;
+        this.wall(options.sides ?? input, outline, heights, outward, { closed: true, smooth: options.smooth });
+    }
+
+    /** Quads between two polylines of as many points, such as a ramp or a stair's soffit, facing `toward`. */
+    strip(input: SlotInput, a: readonly Vec3[], b: readonly Vec3[], toward: Vec3): void {
+        for (let i = 0; i < a.length - 1; i++) {
+            const quad: Quad = [a[i], a[i + 1], b[i + 1], b[i]];
+            const e1 = [a[i + 1][0] - a[i][0], a[i + 1][1] - a[i][1], a[i + 1][2] - a[i][2]];
+            const e2 = [b[i][0] - a[i][0], b[i][1] - a[i][1], b[i][2] - a[i][2]];
+            const cross: Vec3 = [
+                e1[1] * e2[2] - e1[2] * e2[1],
+                e1[2] * e2[0] - e1[0] * e2[2],
+                e1[0] * e2[1] - e1[1] * e2[0],
+            ];
+            const length = Math.hypot(...cross);
+            if (length < 1e-9) continue;
+
+            const sign = cross[0] * toward[0] + cross[1] * toward[1] + cross[2] * toward[2] < 0 ? -1 : 1;
+            this.quad(input, quad, [
+                (cross[0] / length) * sign,
+                (cross[1] / length) * sign,
+                (cross[2] / length) * sign,
+            ]);
         }
     }
 
@@ -248,17 +559,87 @@ export class MeshBatcher {
         return [scratchVector.x, scratchVector.y, scratchVector.z];
     }
 
-    private appendChunkSpace(slot: BatchSlot, positions: Vec3[], normals: Vec3[], uvs: Vec2[]): void {
+    private bucketOf(slot: BatchSlot): Bucket {
         const key = slotKey(slot);
         let bucket = this.buckets.get(key);
         if (!bucket) {
             bucket = { slot, positions: [], normals: [], uvs: [] };
             this.buckets.set(key, bucket);
         }
+        return bucket;
+    }
+
+    /** A quad with its own normals and UVs, wound to face `faceNormal`. */
+    private appendQuad(slot: BatchSlot, corners: Quad, normals: Quad, uvs: [Vec2, Vec2, Vec2, Vec2], faceNormal: Vec3) {
+        let [a, b, c, d] = corners;
+        let [na, nb, nc, nd] = normals;
+        let [ua, ub, uc, ud] = uvs;
+        if (isClockwiseAgainst(a, b, c, faceNormal)) {
+            [b, d] = [d, b];
+            [nb, nd] = [nd, nb];
+            [ub, ud] = [ud, ub];
+        }
+        const [pa, pb, pc, pd] = [a, b, c, d].map((corner) => this.toChunk(corner));
+        const [ma, mb, mc, md] = [na, nb, nc, nd].map((normal) => this.toChunkDirection(normal));
+        this.appendChunkSpace(slot, [pa, pb, pc, pa, pc, pd], [ma, mb, mc, ma, mc, md], [ua, ub, uc, ua, uc, ud]);
+    }
+
+    private appendChunkSpace(slot: BatchSlot, positions: Vec3[], normals: Vec3[], uvs: Vec2[]): void {
+        const bucket = this.bucketOf(slot);
         for (let i = 0; i < positions.length; i++) {
-            bucket.positions.push(...positions[i]);
-            bucket.normals.push(...normals[i]);
-            bucket.uvs.push(...uvs[i]);
+            const [p, n, uv] = [positions[i], normals[i], uvs[i]];
+            bucket.positions.push(p[0], p[1], p[2]);
+            bucket.normals.push(n[0], n[1], n[2]);
+            bucket.uvs.push(uv[0], uv[1]);
+        }
+    }
+
+    /**
+     * Copies a non-indexed shape placed by `matrix` (in the current frame) into its bucket, transforming
+     * as it goes. Planar UVs are projected from the shape's place before the frame, as quads' are.
+     */
+    private appendShape(input: SlotInput, shape: BufferGeometry, matrix: Matrix4, uvFactor: Vec2 | 'planar' = [1, 1]) {
+        const slot = slotOf(input);
+        const bucket = this.bucketOf(slot);
+        const transform = this.frame ? scratchTransform.multiplyMatrices(this.frame, matrix) : matrix;
+        const t = transform.elements;
+        const n = scratchNormalMatrix.getNormalMatrix(transform).elements;
+        const m = matrix.elements;
+        const ln = scratchLocalNormalMatrix.getNormalMatrix(matrix).elements;
+        const position = shape.attributes.position.array;
+        const normal = shape.attributes.normal.array;
+        const uv = shape.attributes.uv?.array;
+        const [repeatU, repeatV] = repeatMetersOf(slot.material);
+        const [offsetX, offsetZ] = this.frame ? [0, 0] : this.origin;
+        const count = shape.attributes.position.count;
+        for (let i = 0; i < count; i++) {
+            const [x, y, z] = [position[i * 3], position[i * 3 + 1], position[i * 3 + 2]];
+            const [nx, ny, nz] = [normal[i * 3], normal[i * 3 + 1], normal[i * 3 + 2]];
+            bucket.positions.push(
+                t[0] * x + t[4] * y + t[8] * z + t[12],
+                t[1] * x + t[5] * y + t[9] * z + t[13],
+                t[2] * x + t[6] * y + t[10] * z + t[14],
+            );
+            const [cx, cy, cz] = [
+                n[0] * nx + n[3] * ny + n[6] * nz,
+                n[1] * nx + n[4] * ny + n[7] * nz,
+                n[2] * nx + n[5] * ny + n[8] * nz,
+            ];
+            const length = Math.hypot(cx, cy, cz) || 1;
+            bucket.normals.push(cx / length, cy / length, cz / length);
+            if (uvFactor !== 'planar') {
+                bucket.uvs.push(uv ? uv[i * 2] * uvFactor[0] : 0, uv ? uv[i * 2 + 1] * uvFactor[1] : 0);
+                continue;
+            }
+            const lx = m[0] * x + m[4] * y + m[8] * z + m[12] + offsetX;
+            const ly = m[1] * x + m[5] * y + m[9] * z + m[13];
+            const lz = m[2] * x + m[6] * y + m[10] * z + m[14] + offsetZ;
+            const ax = Math.abs(ln[0] * nx + ln[3] * ny + ln[6] * nz);
+            const ay = Math.abs(ln[1] * nx + ln[4] * ny + ln[7] * nz);
+            const az = Math.abs(ln[2] * nx + ln[5] * ny + ln[8] * nz);
+            if (ay >= ax && ay >= az) bucket.uvs.push(lx / repeatU, lz / repeatV);
+            else if (ax >= az) bucket.uvs.push(lz / repeatU, ly / repeatV);
+            else bucket.uvs.push(lx / repeatU, ly / repeatV);
         }
     }
 }

@@ -1,0 +1,72 @@
+import type { MaterialKey } from '../../materials/materialCatalog';
+import type { Vec2, Vec3 } from '../../types/geometry';
+import type { ChunkContext } from '../ChunkContext';
+import type { Quad } from '../quads';
+import { polar } from './organic';
+
+export type HelixOptions = {
+    center: Vec2;
+    /** The ramp's inside and outside radii. */
+    radii: Vec2;
+    /** Angle the ramp starts at, and how far it turns (its sign sets the direction). */
+    startAngle: number;
+    sweep: number;
+    /** Floor height at the start and at the end. */
+    from: number;
+    to: number;
+    thickness?: number;
+    material?: MaterialKey;
+    sideMaterial?: MaterialKey;
+};
+
+const normalOf = ([a, b, c]: readonly Vec3[]): Vec3 => {
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const n: Vec3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const length = Math.hypot(...n) || 1;
+    return [n[0] / length, n[1] / length, n[2] / length];
+};
+
+/** Faces `normal` toward `toward`, flipping it if it points away. */
+const facing = (normal: Vec3, toward: Vec3): Vec3 =>
+    normal[0] * toward[0] + normal[1] * toward[1] + normal[2] * toward[2] < 0
+        ? [-normal[0], -normal[1], -normal[2]]
+        : normal;
+
+/**
+ * A ramp winding round `center` as it climbs or falls, as in a car park's helix: a sloping band of
+ * slab whose turns pass over one another. Each piece is walkable and stops whoever is below it once it
+ * is too low to walk under.
+ */
+export const addHelixRamp = (context: ChunkContext, options: HelixOptions): void => {
+    const { center, radii, startAngle, sweep, from, to } = options;
+    const material = options.material ?? 'concrete';
+    const sides = options.sideMaterial ?? material;
+    const thickness = options.thickness ?? 0.35;
+    const pieces = Math.max(4, Math.ceil(Math.abs(sweep) / (Math.PI / 14)));
+    const at = (piece: number, radius: number, lift = 0): Vec3 => {
+        const [x, z] = polar(center, startAngle + (sweep * piece) / pieces, radius);
+        return [x, from + ((to - from) * piece) / pieces + lift, z];
+    };
+    for (let piece = 0; piece < pieces; piece++) {
+        const top: Quad = [at(piece, radii[0]), at(piece, radii[1]), at(piece + 1, radii[1]), at(piece + 1, radii[0])];
+        const bottom = top.map(([x, y, z]): Vec3 => [x, y - thickness, z]) as Quad;
+        const { mesh } = context;
+        mesh.quad(material, top, facing(normalOf(top), [0, 1, 0]));
+        mesh.quad(sides, bottom, facing(normalOf(bottom), [0, -1, 0]));
+        for (const [a, b, radius] of [
+            [0, 3, radii[0]],
+            [1, 2, radii[1]],
+        ] as const) {
+            const edge: Quad = [top[a], top[b], bottom[b], bottom[a]];
+            const [mx, , mz] = at(piece + 0.5, radius);
+            const outward: Vec3 = [mx - center[0], 0, mz - center[1]];
+            const sign = radius === radii[0] ? -1 : 1;
+            mesh.quad(sides, edge, facing(normalOf(edge), [outward[0] * sign, 0, outward[2] * sign]));
+        }
+        context.addFloorPolygon([top[0], top[1], top[2], top[3]]);
+        const low = Math.min(top[0][1], top[2][1]);
+        const outline = top.map(([x, , z]): Vec2 => [x, z]);
+        context.addPolygonCollider(outline, { bottom: low - thickness, top: low - 0.02 });
+    }
+};

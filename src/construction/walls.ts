@@ -119,7 +119,11 @@ const edgeRunGeometry: Record<Side, Pick<WallRun, 'axis' | 'across' | 'hiddenFac
 /** How high the opening at `side` reaches: never above the lower of the two ceilings it joins. */
 export const edgeOpeningHeight = (context: ChunkContext, side: Side): number => {
     const { shape, neighbor } = context.info.edges[side];
-    const lowerCeiling = Math.min(context.ceilingHeight, zones[neighbor.zone].ceilingHeight);
+    const neighborZone = zones[neighbor.zone];
+    const neighborCeiling =
+        neighborZone.enclosure === 'outdoor' ? Number.POSITIVE_INFINITY : neighborZone.ceilingHeight;
+    const ownCeiling = context.isOutdoor ? Number.POSITIVE_INFINITY : context.ceilingHeight;
+    const lowerCeiling = Math.min(ownCeiling, neighborCeiling, openingConfig.outdoorOpenHeight);
     switch (shape.kind) {
         case 'wall':
             return 0;
@@ -130,6 +134,18 @@ export const edgeOpeningHeight = (context: ChunkContext, side: Side): number => 
     }
 };
 
+/**
+ * How tall this chunk's half of the wall on `side` stands. Outdoors it rises as a façade at least a little
+ * above the neighbour's ceiling, so no roof or hidden wall back ever shows over it.
+ */
+export const edgeWallHeight = (context: ChunkContext, side: Side): number => {
+    if (!context.isOutdoor) return context.ceilingHeight;
+
+    const neighbor = zones[context.info.edges[side].neighbor.zone];
+    const neighborTop = neighbor.enclosure === 'outdoor' ? 0 : neighbor.ceilingHeight + 0.8;
+    return Math.max(context.ceilingHeight, neighborTop);
+};
+
 /** This chunk's half of the wall on `side`, with its opening and, for doors, a frame. */
 export const buildEdgeWall = (context: ChunkContext, side: Side): void => {
     const span = openSpanOf(context.info.edges[side].shape);
@@ -138,20 +154,32 @@ export const buildEdgeWall = (context: ChunkContext, side: Side): void => {
         ...edgeRunGeometry[side],
         along: [0, worldConfig.chunkSize],
         openings: span ? [{ start: span[0], end: span[1], height }] : [],
-        height: context.ceilingHeight,
+        height: edgeWallHeight(context, side),
         finish: zoneFinish(context),
     });
     if (span && context.info.edges[side].shape.kind === 'door') buildDoorFrame(context, side, span, height);
 };
 
+/** A door's casing inside the opening, and its moulded architrave, plinth blocks and head on the wall face. */
 const buildDoorFrame = (context: ChunkContext, side: Side, [start, end]: Vec2, height: number) => {
     const width = 0.07;
-    const piece = (along: Vec2, vertical: Vec2) => {
-        const min = wallFacePoint(side, along[0], vertical[0], -worldConfig.wallHalfThickness);
-        const max = wallFacePoint(side, along[1], vertical[1], 0.03);
-        context.mesh.box('doorFrame', min, max);
+    const piece = (along: Vec2, vertical: Vec2, depth: Vec2, rounding = 0) => {
+        const min = wallFacePoint(side, along[0], vertical[0], depth[0]);
+        const max = wallFacePoint(side, along[1], vertical[1], depth[1]);
+        if (rounding > 0) context.mesh.roundedBox('doorFrame', min, max, rounding);
+        else context.mesh.box('doorFrame', min, max);
     };
-    piece([start - width, start], [0, height + width]);
-    piece([end, end + width], [0, height + width]);
-    piece([start - width, end + width], [height, height + width]);
+    const casing: Vec2 = [-worldConfig.wallHalfThickness, 0.012];
+    piece([start - width, start], [0, height + width], casing);
+    piece([end, end + width], [0, height + width], casing);
+    piece([start - width, end + width], [height, height + width], casing);
+    for (const [a, b] of [
+        [start - 0.16, start - 0.02],
+        [end + 0.02, end + 0.16],
+    ] as Vec2[]) {
+        piece([a, b], [0.2, height + 0.14], [0, 0.04], 0.012);
+        piece([a - 0.01, b + 0.01], [0, 0.22], [0, 0.055], 0.01);
+    }
+    piece([start - 0.16, end + 0.16], [height + 0.02, height + 0.16], [0, 0.04], 0.012);
+    piece([start - 0.2, end + 0.2], [height + 0.16, height + 0.2], [0, 0.065], 0.01);
 };

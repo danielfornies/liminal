@@ -1,5 +1,8 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { addTroffer } from '../../construction/elements/lighting';
+import { addBareBulb, addTroffer } from '../../construction/elements/lighting';
+import { addPathGuard, addShaft } from '../../construction/elements/organic';
+import { addWellStair } from '../../construction/elements/stairs';
+import { addSkylight } from '../../construction/elements/structure';
 import { addColumn } from '../../construction/elements/structure';
 import {
     addBoxStack,
@@ -13,16 +16,16 @@ import {
 import { addPlant } from '../../construction/props/spaProps';
 import { buildInteriorWall, type WallOpening } from '../../construction/walls';
 import type { SeededRandom } from '../../shared/random';
-import { rectAround, rectCenter } from '../../shared/rect';
+import { expandRect, rectAround, rectCenter } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { oppositeSide } from '../../types/world';
 import type { Archetype } from './archetype';
 import {
-    againstRoomWall,
     axisFrame,
     type CeilingLightOptions,
     ceilingLightGrid,
     cellularPlan,
+    claimAgainstRoomWall,
     fixtureState,
     gridCenters,
     preferredAxis,
@@ -53,6 +56,7 @@ const scatterLeftovers = (context: ChunkContext, count: number): void => {
 const openPlan: Archetype = {
     zone: 'office',
     label: 'Open-plan cubicles',
+    weight: 3,
     build: (context) => {
         const frame = axisFrame(preferredAxis(context));
         const cell = 2.4;
@@ -118,6 +122,7 @@ const spanningTree = (random: SeededRandom, count: number, edges: MazeEdge[]): S
 const backrooms: Archetype = {
     zone: 'office',
     label: 'Backrooms maze',
+    weight: 3,
     build: (context) => {
         const { random, size } = context;
         const count = 4;
@@ -153,20 +158,26 @@ const backrooms: Archetype = {
 const cellular: Archetype = {
     zone: 'office',
     label: 'Corridor and offices',
+    weight: 2,
     build: (context) => {
-        const rooms = cellularPlan(context, {
+        const { rooms } = cellularPlan(context, {
             corridorWidth: 2.2,
             roomLength: [3.2, 5.3],
             lights: { kind: 'troffer', odds: { flickering: 0.08, dead: 0.1 } },
         });
         for (const room of rooms) {
             const back = oppositeSide[room.doorSide];
-            if (context.random.chance(0.75)) {
-                addDesk(context, againstRoomWall(room.rect, back, 1.2));
-                addOfficeChair(context, againstRoomWall(room.rect, back, 1.9));
+            const desk =
+                context.random.chance(0.75) && claimAgainstRoomWall(context, room.rect, back, [1.5, 0.75], 1.2);
+            if (desk) {
+                addDesk(context, desk);
+                const chair = claimAgainstRoomWall(context, room.rect, back, [0.6, 0.6], 1.9);
+                if (chair) addOfficeChair(context, chair);
             }
-            if (context.random.chance(0.5))
-                addFilingCabinet(context, againstRoomWall(room.rect, room.doorSide, 0.4, 1.2));
+            const cabinet =
+                context.random.chance(0.5) &&
+                claimAgainstRoomWall(context, room.rect, room.doorSide, [0.46, 0.63], 0.4, 1.2);
+            if (cabinet) addFilingCabinet(context, cabinet);
         }
     },
 };
@@ -174,6 +185,7 @@ const cellular: Archetype = {
 const voidOffice: Archetype = {
     zone: 'office',
     label: 'Empty floor',
+    weight: 1,
     build: (context) => {
         for (const x of gridCenters(context.size, context.size / 3)) {
             for (const z of gridCenters(context.size, context.size / 3))
@@ -187,6 +199,7 @@ const voidOffice: Archetype = {
 const conference: Archetype = {
     zone: 'office',
     label: 'Glass meeting room',
+    weight: 1,
     build: (context) => {
         const { size, random } = context;
         const frame = axisFrame(preferredAxis(context));
@@ -217,7 +230,69 @@ const conference: Archetype = {
     },
 };
 
-export const officeArchetypes = { openPlan, backrooms, cellular, voidOffice, conference } satisfies Record<
-    string,
-    Archetype
->;
+/**
+ * A square hole in the carpet: a stairwell of the same wallpaper winding down three or four storeys that
+ * are not there, under a shaft rising just as far into a glow.
+ */
+const stairwellVoid: Archetype = {
+    zone: 'office',
+    label: 'Stairwell void',
+    weight: 1,
+    build: (context) => {
+        const { size, random } = context;
+        const half = random.pick([3, 3.4]);
+        const well = rectAround([size / 2, size / 2], half);
+        const depth = random.pick([8.64, 11.52]);
+        const width = 1.3;
+        addShaft(context, well, { depth, wall: 'wallpaper', floor: 'carpet' });
+        const railing = { style: 'railing', material: 'metalPaint' } as const;
+        addWellStair(context, well, {
+            width,
+            from: 0,
+            to: -depth,
+            material: 'carpet',
+            sideMaterial: 'plaster',
+            guard: railing,
+        });
+        const perimeter = half * 8;
+        const rim: Vec2[] = [
+            [well.x0, well.z0],
+            [well.x1, well.z0],
+            [well.x1, well.z1],
+            [well.x0, well.z1],
+        ];
+        addPathGuard(context, rim, 0, { ...railing, closed: true, gaps: [[perimeter - width, perimeter]] });
+        const shaftHeight = random.range(8, 14);
+        addSkylight(context, well, { shaftHeight, mullionSpacing: 99, sunbeam: false });
+        const clear = expandRect(well, 0.8);
+        for (const x of gridCenters(size, 4)) {
+            for (const z of gridCenters(size, 4)) {
+                const inside = x > clear.x0 && x < clear.x1 && z > clear.z0 && z < clear.z1;
+                if (!inside) addTroffer(context, [x, z], 'x', random.chance(0.15) ? 'flickering' : 'lit');
+            }
+        }
+        const [cx, cz] = rectCenter(well);
+        for (let bulb = 0; bulb < 3; bulb++) {
+            const angle = bulb * 2.1 + random.range(0, 0.5);
+            const position: [number, number, number] = [
+                cx + Math.cos(angle) * 0.7,
+                -random.range(0.15, 0.85) * depth,
+                cz + Math.sin(angle) * 0.7,
+            ];
+            addBareBulb(context, position, {
+                state: random.chance(0.3) ? 'flickering' : 'lit',
+                cableTop: context.ceilingHeight + shaftHeight,
+            });
+        }
+        scatterLeftovers(context, 3);
+    },
+};
+
+export const officeArchetypes = {
+    openPlan,
+    backrooms,
+    cellular,
+    voidOffice,
+    conference,
+    stairwellVoid,
+} satisfies Record<string, Archetype>;

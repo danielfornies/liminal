@@ -8,6 +8,8 @@ export type QualityPreset = {
     reflectionScale: number;
     /** Point lights following the nearest fixtures. Changing it recompiles every material. */
     pointLights: number;
+    /** Scales the segments of curved geometry: chair legs, pipes, lamps. Applies to chunks built after a change. */
+    geometryDetail: number;
 };
 
 export const qualityPresets = {
@@ -18,6 +20,7 @@ export const qualityPresets = {
         msaaSamples: 4,
         reflectionScale: 0.5,
         pointLights: 8,
+        geometryDetail: 1,
     },
     medium: {
         pixelRatioMax: 1.25,
@@ -26,6 +29,7 @@ export const qualityPresets = {
         msaaSamples: 2,
         reflectionScale: 0.4,
         pointLights: 6,
+        geometryDetail: 0.75,
     },
     low: {
         pixelRatioMax: 1,
@@ -34,6 +38,7 @@ export const qualityPresets = {
         msaaSamples: 0,
         reflectionScale: 0.3,
         pointLights: 4,
+        geometryDetail: 0.5,
     },
 } as const satisfies Record<string, QualityPreset>;
 

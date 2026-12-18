@@ -1,5 +1,6 @@
 import type { ArchetypeId } from '../design/archetypes';
 import type { Rect, Vec2, Vec3 } from './geometry';
+import type { LightBehavior } from './lights';
 
 export const sides = ['n', 'e', 's', 'w'] as const;
 /** A chunk side: `n` faces -z, `s` faces +z, `w` faces -x, `e` faces +x. */
@@ -7,7 +8,22 @@ export type Side = (typeof sides)[number];
 
 export const oppositeSide = { n: 's', s: 'n', e: 'w', w: 'e' } as const satisfies Record<Side, Side>;
 
-export const zoneIds = ['spa', 'service', 'office'] as const;
+export const zoneIds = [
+    'spa',
+    'service',
+    'nightPools',
+    'sauna',
+    'office',
+    'hotel',
+    'palace',
+    'brutalist',
+    'parking',
+    'arcade',
+    'street',
+    'alley',
+    'field',
+    'desert',
+] as const;
 export type ZoneId = (typeof zoneIds)[number];
 
 export const edgeKinds = ['wall', 'door', 'wide', 'open'] as const;
@@ -22,13 +38,32 @@ export type ChunkCoordinates = { x: number; z: number };
 /** Every decision that defines a chunk. Frozen into the save the first time the chunk is built. */
 export type ChunkRecord = { zone: ZoneId; archetype: ArchetypeId; variant: number };
 
-export type FootstepSurface = 'tile' | 'carpet' | 'water';
+export const footstepSurfaces = ['tile', 'carpet', 'water', 'wood', 'concrete', 'metal', 'sand', 'grass'] as const;
+export type FootstepSurface = (typeof footstepSurfaces)[number];
 
-export type Collider = ({ shape: 'box' } & Rect) | { shape: 'circle'; center: Vec2; radius: number };
+/**
+ * How far up a collider reaches, in metres: it stops only a body that overlaps the span, so a bridge's
+ * railing does not block the floor beneath it. Unbounded where left out.
+ */
+export type ColliderSpan = { bottom?: number; top?: number };
 
-/** A patch of floor at a height other than 0, such as a pool basin or one of its steps. */
-export type FloorRegion = Rect & { height: number; water: boolean };
+/** Something the player cannot walk through: a box, a post, a thick line (a wall or railing) or an outline. */
+export type Collider = (
+    | ({ shape: 'box' } & Rect)
+    | { shape: 'circle'; center: Vec2; radius: number }
+    | { shape: 'segment'; from: Vec2; to: Vec2; radius: number }
+    | { shape: 'polygon'; points: Vec2[] }
+) &
+    ColliderSpan;
 
-export type LightFixture = { position: Vec3; color: number; candela: number; flickers: boolean };
+/**
+ * A patch of floor at a height other than 0, such as a pool basin, one of its steps or a bridge. The rect
+ * bounds it; `polygon`, when given, is its exact outline. `plane` tilts it into a ramp: its height at
+ * `(x, z)` is `plane[0] + plane[1] * x + plane[2] * z`, and `height` is then only its lowest point.
+ */
+export type FloorRegion = Rect & { height: number; water: boolean; polygon?: Vec2[]; plane?: Vec3 };
+
+/** A point light source. `candela` is its three.js intensity; its reach grows with it. */
+export type LightFixture = { position: Vec3; color: number; candela: number; behavior: LightBehavior };
 
 export type Spawn = { position: Vec2; yaw: number };

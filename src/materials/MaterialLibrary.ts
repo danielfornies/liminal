@@ -1,57 +1,64 @@
-import {
-    Color,
-    DoubleSide,
-    type Material,
-    MeshBasicMaterial,
-    MeshStandardMaterial,
-    type Texture,
-    Vector2,
-} from 'three';
+import { Color, DoubleSide, type Material, MeshBasicMaterial, MeshStandardMaterial, Vector2 } from 'three';
 import type { BatchSlot } from '../construction/MeshBatcher';
-import { nextFrame, typedKeys } from '../shared/objects';
-import {
-    type EmissiveSpec,
-    type GlassSpec,
-    type MaterialKey,
-    type MaterialSpec,
-    materialCatalog,
-    type StandardSpec,
-} from './materialCatalog';
+import { isAnimated } from '../shared/lightBehavior';
+import { typedKeys } from '../shared/objects';
+import type { LightBehavior } from '../types/lights';
+import { type MaterialKey, materialCatalog } from './materialCatalog';
+import type { EmissiveSpec, GlassSpec, MaterialSpec, StandardSpec } from './materialSpec';
 import type { SharedUniforms } from './sharedUniforms';
 import { patchSurface } from './surfaceShader';
-import type { TextureSet } from './textures/TexelCanvas';
+import { type GpuTextures, toGpuTextures } from './textures/gpuTextures';
+import { TextureBaker } from './textures/TextureBaker';
+import { createVolumeMaterial } from './volumeMaterial';
 import { createWaterMaterial } from './waterMaterial';
 
-/** A material instance that animates, owned by one chunk and disposed of with it. */
-export type AnimatedMaterial = { material: MeshBasicMaterial; baseColor: Color; seed: number };
+/**
+ * A material instance whose light changes over time, owned by one chunk and disposed of with it.
+ * `apply` sets its brightness factor and colour, as {@link lightLevel} and {@link lightColor} give them.
+ */
+export type AnimatedMaterial = {
+    material: Material;
+    behavior: LightBehavior;
+    seed: number;
+    /** The material's own colour, as an sRGB hex. */
+    color: number;
+    apply: (level: number, color: number) => void;
+};
 
 /** How a material's meshes take part in rendering. */
 export type MaterialRole = { castShadow: boolean; reflective: boolean };
 
-const withAnisotropy = (textures: TextureSet | undefined, anisotropy: number): TextureSet | undefined => {
-    for (const texture of [textures?.map, textures?.normalMap, textures?.roughnessMap]) {
-        if (texture) texture.anisotropy = anisotropy;
-    }
-    return textures;
-};
+type DaylightMaterial = { material: MeshBasicMaterial; base: Color };
 
 /** Builds every catalogue material once and hands them out by key. */
 export class MaterialLibrary {
     private readonly materials = new Map<MaterialKey, Material>();
+    private readonly textures = new Map<unknown, GpuTextures>();
+    private readonly daylightMaterials: DaylightMaterial[] = [];
 
     constructor(
         private readonly shared: SharedUniforms,
         private readonly anisotropy: number,
     ) {}
 
-    /** Generates every texture and material, yielding a frame between them so progress can be shown. */
+    /** Generates every texture on worker threads, then every material, reporting progress from 0 to 1. */
     async build(onProgress: (fraction: number) => void): Promise<void> {
         const keys = typedKeys(materialCatalog);
-        for (const [index, key] of keys.entries()) {
-            this.materials.set(key, this.create(materialCatalog[key]));
-            onProgress((index + 1) / keys.length);
-            await nextFrame();
+        const textureKeys = TextureBaker.distinctTextureKeys(keys);
+        const baker = new TextureBaker();
+        let done = 0;
+        try {
+            await Promise.all(
+                textureKeys.map(async (key) => {
+                    const set = await baker.bake(key);
+                    if (set) this.textures.set(TextureBaker.recipeOf(key), toGpuTextures(set, this.anisotropy));
+                    onProgress(++done / textureKeys.length);
+                }),
+            );
+        } finally {
+            baker.dispose();
         }
+        for (const key of keys) this.materials.set(key, this.create(key));
     }
 
     get(key: MaterialKey): Material {
@@ -72,30 +79,55 @@ export class MaterialLibrary {
         }
     }
 
-    /** The material for a batch slot. An animated slot gets a fresh instance, returned as `animated` too. */
-    instantiate(slot: BatchSlot, seed: number): { material: Material; animated?: AnimatedMaterial } {
-        const shared = this.get(slot.material);
-        if (!slot.animation || !(shared instanceof MeshBasicMaterial)) return { material: shared };
-
-        const material = shared.clone();
-        return { material, animated: { material, baseColor: material.color.clone(), seed } };
+    /** Dims daylight surfaces, such as skylights and windows, to `level` of their full glow. */
+    setDaylight(level: number): void {
+        for (const { material, base } of this.daylightMaterials) material.color.copy(base).multiplyScalar(level);
     }
 
-    private create(spec: MaterialSpec): Material {
+    /** The material for a batch slot. An animated slot gets a fresh instance, returned as `animated` too. */
+    instantiate(slot: BatchSlot, seed: number): { material: Material; animated?: AnimatedMaterial } {
+        const behavior = slot.animation;
+        const spec: MaterialSpec = materialCatalog[slot.material];
+        if (!behavior || !isAnimated(behavior)) return { material: this.get(slot.material) };
+
+        if (spec.kind === 'emissive') {
+            const material = this.createEmissive(spec);
+            const brightness = spec.luminance;
+            const apply = (level: number, color: number) =>
+                material.color.setHex(color).multiplyScalar(brightness * level);
+            return { material, animated: { material, behavior, seed, color: new Color(spec.color).getHex(), apply } };
+        }
+        if (spec.kind === 'volume') {
+            const material = createVolumeMaterial(spec, this.shared);
+            const apply = (level: number, color: number) =>
+                material.uniforms.u_color.value.setHex(color).multiplyScalar(spec.intensity * level);
+            return { material, animated: { material, behavior, seed, color: new Color(spec.color).getHex(), apply } };
+        }
+        return { material: this.get(slot.material) };
+    }
+
+    private create(key: MaterialKey): Material {
+        const spec: MaterialSpec = materialCatalog[key];
         switch (spec.kind) {
             case 'standard':
                 return this.createStandard(spec);
             case 'emissive':
-                return this.createEmissive(spec);
+                return this.registerDaylight(spec, this.createEmissive(spec));
             case 'glass':
                 return createGlass(spec);
             case 'water':
                 return createWaterMaterial(spec, this.shared);
+            case 'volume':
+                return createVolumeMaterial(spec, this.shared);
         }
     }
 
+    private texturesOf(spec: StandardSpec | EmissiveSpec): GpuTextures | undefined {
+        return spec.textures && this.textures.get(spec.textures);
+    }
+
     private createStandard(spec: StandardSpec): MeshStandardMaterial {
-        const textures = withAnisotropy(spec.textures?.(), this.anisotropy);
+        const textures = this.texturesOf(spec);
         const material = new MeshStandardMaterial({
             color: spec.color ?? 0xffffff,
             roughness: spec.roughness ?? 1,
@@ -105,13 +137,23 @@ export class MaterialLibrary {
             roughnessMap: textures?.roughnessMap ?? null,
         });
         if (textures?.normalMap) material.normalScale = new Vector2(spec.normalScale ?? 1, spec.normalScale ?? 1);
+        if (spec.cutout) {
+            material.alphaTest = 0.5;
+            material.side = DoubleSide;
+            material.alphaToCoverage = true;
+        }
         patchSurface(material, spec, this.shared);
         return material;
     }
 
     private createEmissive(spec: EmissiveSpec): MeshBasicMaterial {
-        const map: Texture | null = withAnisotropy(spec.textures?.(), this.anisotropy)?.map ?? null;
+        const map = this.texturesOf(spec)?.map ?? null;
         return new MeshBasicMaterial({ color: new Color(spec.color).multiplyScalar(spec.luminance), map });
+    }
+
+    private registerDaylight(spec: EmissiveSpec, material: MeshBasicMaterial): MeshBasicMaterial {
+        if (spec.daylight) this.daylightMaterials.push({ material, base: material.color.clone() });
+        return material;
     }
 }
 

@@ -1,21 +1,18 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { addLockerBank, addShowerStall } from '../../construction/props/serviceProps';
 import { addBench } from '../../construction/props/spaProps';
-import { rectAround } from '../../shared/rect';
-import type { Vec2 } from '../../types/geometry';
-import { oppositeSide, type Side } from '../../types/world';
+import { oppositeSide } from '../../types/world';
 import type { Archetype } from './archetype';
 import {
     type AxisFrame,
-    againstRoomWall,
+    alongWall,
     axisFrame,
     type CeilingLightOptions,
     ceilingLightGrid,
     cellularPlan,
+    claimAgainstRoomWall,
     preferredAxis,
     solidSides,
-    turnsToward,
 } from './recipes';
 
 const tubeLights = (axis: AxisFrame['axis']): CeilingLightOptions => ({
@@ -24,23 +21,6 @@ const tubeLights = (axis: AxisFrame['axis']): CeilingLightOptions => ({
     axis,
     odds: { flickering: 0.12, dead: 0.1 },
 });
-
-/** Props spaced along the inner face of a wall, each placed only where the floor is free. */
-const alongWall = (
-    context: ChunkContext,
-    side: Side,
-    spacing: number,
-    footprint: Vec2,
-    place: (position: Vec2, turns: ReturnType<typeof turnsToward>) => void,
-): void => {
-    const [nx, , nz] = wallFaceNormal(side);
-    const turns = turnsToward([nx, nz]);
-    for (let along = 1.2 + spacing / 2; along < context.size - 1.2; along += spacing) {
-        const [x, , z] = wallFacePoint(side, along, 0, footprint[1] / 2);
-        const [halfX, halfZ] = nx ? [footprint[1] / 2, footprint[0] / 2] : [footprint[0] / 2, footprint[1] / 2];
-        if (context.placement.claim(rectAround([x, z], halfX, halfZ))) place([x, z], turns);
-    }
-};
 
 /** A pair of locker banks back to back down the room, split by a walkway, with benches either side. */
 const lockerIsland = (context: ChunkContext, frame: AxisFrame, across: number): void => {
@@ -74,12 +54,18 @@ const lockerIsland = (context: ChunkContext, frame: AxisFrame, across: number): 
 const lockerRoom: Archetype = {
     zone: 'service',
     label: 'Locker room',
+    weight: 3,
     build: (context) => {
         const frame = axisFrame(preferredAxis(context));
         lockerIsland(context, frame, context.size / 2);
         for (const side of solidSides(context)) {
-            alongWall(context, side, 1.6, [1.6, 0.5], (position, turns) =>
-                addLockerBank(context, { position, turns }, 1.6),
+            alongWall(
+                context,
+                side,
+                1.6,
+                [1.6, 0.5],
+                (position, turns) => addLockerBank(context, { position, turns }, 1.6),
+                0.5,
             );
         }
         ceilingLightGrid(context, tubeLights(frame.axis));
@@ -89,12 +75,18 @@ const lockerRoom: Archetype = {
 const showers: Archetype = {
     zone: 'service',
     label: 'Showers',
+    weight: 2,
     build: (context) => {
         const frame = axisFrame(preferredAxis(context));
         const walls = solidSides(context);
         for (const side of walls.length ? walls : frame.acrossSides) {
-            alongWall(context, side, 1.25, [1.2, 1.4], (position, turns) =>
-                addShowerStall(context, { position, turns }),
+            alongWall(
+                context,
+                side,
+                1.25,
+                [1.2, 1.4],
+                (position, turns) => addShowerStall(context, { position, turns }),
+                0.1,
             );
         }
         const middle = context.size / 2;
@@ -107,15 +99,18 @@ const showers: Archetype = {
 const serviceCorridor: Archetype = {
     zone: 'service',
     label: 'Service corridor',
+    weight: 2,
     build: (context) => {
-        const rooms = cellularPlan(context, {
+        const { rooms } = cellularPlan(context, {
             corridorWidth: 2.4,
             roomLength: [3, 5.3],
             lights: { kind: 'tube', odds: { flickering: 0.15, dead: 0.15 } },
         });
         for (const room of rooms) {
-            const placement = againstRoomWall(room.rect, oppositeSide[room.doorSide], 0.6);
-            if (context.random.chance(0.5)) addLockerBank(context, placement, 1.6);
+            if (!context.random.chance(0.5)) continue;
+
+            const placement = claimAgainstRoomWall(context, room.rect, oppositeSide[room.doorSide], [1.6, 0.5], 0.6);
+            if (placement) addLockerBank(context, placement, 1.6);
         }
     },
 };

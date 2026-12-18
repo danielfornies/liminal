@@ -1,0 +1,57 @@
+import type { LightBehavior } from '../types/lights';
+import { smoothstep } from './math';
+import { hashUnit } from './random';
+
+/** Smooth noise over time in `[0, 1]`, one random value per second blended with its neighbours. */
+const wander = (seconds: number, seed: number): number => {
+    const whole = Math.floor(seconds);
+    const t = seconds - whole;
+    const eased = t * t * (3 - 2 * t);
+    return hashUnit(seed, whole) * (1 - eased) + hashUnit(seed, whole + 1) * eased;
+};
+
+/**
+ * Brightness factor of a light at `seconds`, from 0 (dark) to about 1. Lights sharing a `seed` stay in step,
+ * as the tubes and panels of one chunk do.
+ */
+export const lightLevel = (behavior: LightBehavior, seconds: number, seed: number): number => {
+    switch (behavior.kind) {
+        case 'steady':
+        case 'cycle':
+            return 1;
+        case 'flicker': {
+            const inBurst = hashUnit(seed, Math.floor(seconds * 0.7)) < 0.35;
+            if (!inBurst) return 1;
+
+            return hashUnit(seed, Math.floor(seconds * 14)) < 0.5 ? 0.12 : 1;
+        }
+        case 'buzz': {
+            const shimmer = 0.96 + 0.04 * Math.sin(seconds * 120 + seed);
+            const stutters = hashUnit(seed, Math.floor(seconds * 0.4)) < 0.12;
+            const dropped = stutters && hashUnit(seed, Math.floor(seconds * 22)) < 0.45;
+            return dropped ? 0.08 : shimmer;
+        }
+        case 'fire':
+            return 0.62 + 0.28 * wander(seconds * 3.1, seed) + 0.1 * wander(seconds * 11.3, seed + 7);
+        case 'pulse': {
+            const wave = 0.5 + 0.5 * Math.sin((seconds / behavior.periodSeconds + hashUnit(seed)) * Math.PI * 2);
+            return behavior.minimum + (1 - behavior.minimum) * wave;
+        }
+        case 'blink': {
+            const position = (seconds / behavior.periodSeconds + (behavior.phase ?? 0)) % 1;
+            const edge = 0.02;
+            return smoothstep(0, edge, position) * smoothstep(behavior.duty, behavior.duty - edge, position);
+        }
+    }
+};
+
+/** The colour a light shows at `seconds`: its own, unless it cycles through others. */
+export const lightColor = (behavior: LightBehavior, color: number, seconds: number, seed: number): number => {
+    if (behavior.kind !== 'cycle' || behavior.colors.length === 0) return color;
+
+    const step = Math.floor(seconds / behavior.periodSeconds + hashUnit(seed) * behavior.colors.length);
+    return behavior.colors[step % behavior.colors.length];
+};
+
+/** Whether a behavior changes over time at all; steady lights need no per-frame work. */
+export const isAnimated = (behavior: LightBehavior): boolean => behavior.kind !== 'steady';

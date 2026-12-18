@@ -27,7 +27,7 @@ export class TitleScreen {
         this.root = element('div', { className: 'title-screen' }, [
             element('div', { className: 'card' }, [
                 element('h1', { text: 'LIMINAL' }),
-                element('p', { className: 'subtitle', text: 'Thermal halls that open into endless offices.' }),
+                element('p', { className: 'subtitle', text: 'Somewhere in the halls there is a way out. Find it.' }),
                 element('div', { className: 'progress' }, [this.progress]),
                 this.status,
                 element('label', { className: 'seed' }, ['World seed', this.seedInput]),
@@ -50,8 +50,13 @@ export class TitleScreen {
         this.status.textContent = message;
     }
 
-    showReady(resumed: boolean): void {
-        this.showProgress(1, resumed ? 'Your world remembers where you were.' : 'Ready.');
+    showReady(resumed: boolean, escaped = false): void {
+        const message = escaped
+            ? 'You found the way out of this world once. It is still there.'
+            : resumed
+              ? 'Your world remembers where you were.'
+              : 'Ready.';
+        this.showProgress(1, message);
         this.enterButton.removeAttribute('disabled');
     }
 

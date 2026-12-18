@@ -1,0 +1,99 @@
+import { smoothstep } from '../../shared/math';
+import { hash, hashUnit } from '../../shared/random';
+import { mixRgb, type Rgb, writeRgb } from './colors';
+import { PeriodicNoise } from './PeriodicNoise';
+import { TexelCanvas, type TextureSet } from './TexelCanvas';
+
+export type MarbleOptions = {
+    seed: number;
+    base: Rgb;
+    vein: Rgb;
+    /** A second stone for checkerboard floors. */
+    alternate?: Rgb;
+    /** Slabs per repeat along each side; 0 for one seamless slab. */
+    slabs?: number;
+    size?: number;
+};
+
+/** Polished marble with warped veins, optionally laid as a checkerboard of slabs. */
+export const marbleTexture = ({ seed, base, vein, alternate, slabs = 0, size = 1024 }: MarbleOptions): TextureSet => {
+    const noise = new PeriodicNoise(seed);
+    return new TexelCanvas(size)
+        .paint((texel, { u, v }) => {
+            const slabU = slabs ? u * slabs : 0;
+            const slabV = slabs ? v * slabs : 0;
+            const parity = slabs ? (Math.floor(slabU) + Math.floor(slabV)) % 2 : 0;
+            const stone = parity && alternate ? alternate : base;
+            const warp = noise.fractal(u, v, 3, 5) * 5 + (parity ? 2.3 : 0);
+            const veinLine = Math.abs(Math.sin((u * 2 + v * 3 + warp) * Math.PI));
+            const veinStrength = smoothstep(0.08, 0, veinLine) * (0.4 + noise.fractal(u, v, 6, 3) * 0.6);
+            const cloud = noise.fractal(u, v, 4, 4);
+            const seam = slabs
+                ? Math.min(slabU % 1, 1 - (slabU % 1), slabV % 1, 1 - (slabV % 1)) < 0.004 * slabs
+                : false;
+            writeRgb(texel.color, mixRgb(stone, vein, veinStrength), seam ? 0.6 : 0.94 + cloud * 0.1);
+            texel.relief = seam ? 0 : 0.8;
+            texel.roughness = seam ? 0.6 : 0.04 + cloud * 0.06;
+        })
+        .toTextureSet(1.2);
+};
+
+/** Concrete cast against timber boards: horizontal planks, their grain and tie holes. */
+export const boardFormedConcreteTexture = ({
+    seed,
+    color,
+    boards = 6,
+    size = 512,
+}: {
+    seed: number;
+    color: Rgb;
+    boards?: number;
+    size?: number;
+}): TextureSet => {
+    const noise = new PeriodicNoise(seed);
+    return new TexelCanvas(size)
+        .paint((texel, { u, v }) => {
+            const board = Math.floor(v * boards);
+            const local = (v * boards) % 1;
+            const shade = (hash(seed, board) % 1000) / 1000;
+            const grain = noise.fractal(u, v, 2, 3, 48) * 0.6 + noise.sample(u, v, 128) * 0.4;
+            const joint = smoothstep(0.03, 0, Math.min(local, 1 - local));
+            const holeU = (u * 4 + (board % 2) * 0.5) % 1;
+            const hole = Math.hypot((holeU - 0.5) * 4, (local - 0.5) * boards * 0.3) < 0.12 && board % 2 === 0;
+            const stain = smoothstep(0.55, 0.85, noise.fractal(u, v, 2, 4, 1));
+            writeRgb(
+                texel.color,
+                color,
+                (0.9 + shade * 0.1 + grain * 0.08 - joint * 0.12 - stain * 0.18) * (hole ? 0.45 : 1),
+            );
+            texel.relief = hole ? 0 : 0.6 + grain * 0.3 - joint * 0.3;
+            texel.roughness = 0.88;
+        })
+        .toTextureSet(2);
+};
+
+/** Terrazzo: stone chips in a cement matrix, ground smooth. */
+export const terrazzoTexture = ({
+    seed,
+    matrix,
+    chips,
+    size = 512,
+}: {
+    seed: number;
+    matrix: Rgb;
+    chips: Rgb[];
+    size?: number;
+}): TextureSet => {
+    const noise = new PeriodicNoise(seed);
+    return new TexelCanvas(size)
+        .paint((texel, { u, v }) => {
+            const cell = noise.sample(u, v, 64);
+            const chipUnit = hashUnit(seed, Math.floor(cell * 40));
+            const isChip = noise.sample(u, v, 48) > 0.62;
+            const color = isChip ? chips[Math.floor(chipUnit * chips.length)] : matrix;
+            writeRgb(texel.color, color, 0.92 + noise.sample(u, v, 256) * 0.12);
+            texel.relief = 0.5;
+            texel.roughness = isChip ? 0.12 : 0.25;
+        })
+        .toTextureSet(0.5);
+};

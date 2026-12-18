@@ -42,18 +42,19 @@ export class PlayerController {
         private readonly surfaceAt: (position: Vec2) => FootstepSurface,
     ) {}
 
+    /** Whether the eyes are below the surface of the water the player wades in; dry floors below it do not count. */
     get isUnderwater(): boolean {
-        return this.camera.position.y < worldConfig.waterLevel;
+        return this.standingInWater && this.camera.position.y < worldConfig.waterLevel;
     }
 
     get inWater(): boolean {
         return this.standingInWater;
     }
 
-    teleport([x, y, z]: Vec3, yaw: number): void {
+    teleport([x, y, z]: Vec3, yaw: number, pitch = 0): void {
         this.position.set(x, y, z);
         this.yaw = yaw;
-        this.pitch = 0;
+        this.pitch = pitch;
         this.velocity.set(0, 0);
         this.updateCamera(0);
     }
@@ -89,7 +90,7 @@ export class PlayerController {
         const substeps = Math.max(1, Math.ceil(step.length() / 0.15));
         for (let i = 0; i < substeps; i++) {
             const next: Vec2 = [this.position.x + step.x / substeps, this.position.z + step.y / substeps];
-            const [x, z] = this.physics.resolveCircle(next, movement.radius);
+            const [x, z] = this.physics.resolveCircle(next, movement.radius, this.position.y);
             this.position.x = x;
             this.position.z = z;
         }
@@ -97,7 +98,7 @@ export class PlayerController {
 
     /** Falls into pools under gravity and climbs out of them smoothly, as if up their steps. */
     private followFloor(deltaSeconds: number): void {
-        const floor = this.physics.floorAt([this.position.x, this.position.z]);
+        const floor = this.physics.floorAt([this.position.x, this.position.z], this.position.y);
         this.standingInWater = floor.water;
         if (floor.height < this.position.y) {
             this.fallSpeed += movement.gravity * deltaSeconds;

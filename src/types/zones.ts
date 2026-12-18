@@ -1,33 +1,60 @@
-import type { ArchetypeId } from '../design/archetypes';
 import type { MaterialKey } from '../materials/materialCatalog';
 import type { Vec3 } from './geometry';
-import type { FootstepSurface } from './world';
+import type { EdgeKind, FootstepSurface } from './world';
+
+export const particleKinds = ['dust', 'rain', 'steam', 'sand', 'ash'] as const;
+/** Motes drifting around the player: dust in sunbeams, rain, steam, blown sand or falling ash. */
+export type ParticleKind = (typeof particleKinds)[number];
+
+export const soundBeds = ['water', 'hum', 'buzz', 'rain', 'wind', 'steam', 'drone', 'city', 'fire'] as const;
+/** A looping ambience. Zones mix several at their own levels. */
+export type SoundBed = (typeof soundBeds)[number];
 
 /** How a zone is lit, fogged and graded. The player's surroundings blend between zones' atmospheres. */
 export type Atmosphere = {
     fog: { color: string; densityPerMeter: number };
+    /** The sky dome; its horizon always melts into the fog colour. */
+    sky: { zenithColor: string; stars: number; clouds: number };
     hemisphere: { skyColor: string; groundColor: string; intensity: number };
-    /** Sunlight through skylights, in lux-like three.js units. 0 turns its shadows off. */
-    sun: { intensity: number };
+    /** Sunlight, or moonlight, in lux-like three.js units. 0 turns its shadows off. */
+    sun: { intensity: number; color: string };
     /** Image-based fill from the room environment map. */
     environment: { intensity: number };
     exposure: number;
     /** How much floors mirror the room, from 0 to 1. */
     reflection: { intensity: number };
-    /** Multiplies the final image per channel. */
-    grade: { tint: Vec3 };
+    /**
+     * The final image: `tint` multiplies each channel, `saturation` and `contrast` are factors around 1,
+     * `vignette` darkens the borders from 0 to 1.
+     */
+    grade: { tint: Vec3; saturation: number; contrast: number; vignette: number };
+    /** Particles per cubic metre around the player, by kind. */
+    particles: Partial<Record<ParticleKind, number>>;
+};
+
+/** What a zone sounds like: ambience levels from 0 to 1, reverb wetness, and how often something stirs. */
+export type Soundscape = {
+    beds: Partial<Record<SoundBed, number>>;
+    reverb: number;
+    /** Distant unexplained sounds per minute. */
+    eventsPerMinute: number;
 };
 
 export type ZoneDefinition = {
     label: string;
     /** Fill on the minimap. */
     mapColor: string;
+    /** Outdoor zones have no ceiling: their walls rise as façades `ceilingHeight` tall, open to the sky. */
+    enclosure: 'indoor' | 'outdoor';
     ceilingHeight: number;
     /** Where wall tiles (or a skirting board) give way to the upper finish. */
     wainscotHeight: number;
     materials: { floor: MaterialKey; ceiling: MaterialKey; wallLower: MaterialKey; wallUpper: MaterialKey };
-    /** Relative odds of each archetype for a new chunk of this zone. */
-    archetypes: Partial<Record<ArchetypeId, number>>;
+    /** Rolling ground: the highest a dune or hill rises, in metres. Flat when left out. */
+    terrain?: { amplitude: number };
+    /** Relative odds of each opening kind on an edge between two chunks of this zone. */
+    edges: Partial<Record<EdgeKind, number>>;
     footsteps: FootstepSurface;
+    soundscape: Soundscape;
     atmosphere: Atmosphere;
 };
