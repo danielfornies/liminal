@@ -332,6 +332,10 @@ const sweep = (
 ) => {
     const [repeatU, repeatV] = repeatMetersOf(material);
     const { stations } = run;
+    // A run that goes nowhere, as round a corner whose both sides are blocked, has no cove to cap. Its
+    // caps would have no direction to face, and a surface without a normal shades as NaN.
+    if (stations[stations.length - 1].distance - stations[0].distance < 1e-4) return;
+
     const points = profile.points;
     for (let i = 0; i < stations.length - 1; i++) {
         const [a, b] = [stations[i], stations[i + 1]];

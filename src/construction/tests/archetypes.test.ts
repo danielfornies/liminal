@@ -204,6 +204,20 @@ const checkRooms = (id: string, buildRooms: () => Built[]): void => {
         built = [];
     });
 
+    test('gives every surface a normal, which shading needs to be a number', () => {
+        for (const { context } of built) {
+            for (const { slot, normals } of context.mesh.entries()) {
+                for (let i = 0; i < normals.length; i += 3) {
+                    const length = Math.hypot(normals[i], normals[i + 1], normals[i + 2]);
+                    if (length > 0.5) continue;
+
+                    const where = `${id} seed ${context.info.worldSeed} at ${context.info.coordinates.x},${context.info.coordinates.z}`;
+                    expect.fail(`${where}: ${slot.material} has a normal of length ${length}`);
+                }
+            }
+        }
+    });
+
     test('keeps colliders and lights inside its chunk', () => {
         for (const { context } of built) {
             const { colliders, fixtures } = context.contents();
