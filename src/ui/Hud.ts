@@ -11,7 +11,7 @@ export type HudState = {
     architect: boolean;
 };
 
-/** The zone's name, and in architect mode where you stand and what the generator put there. */
+/** Silent while playing; in architect mode, the zone, where you stand and what the generator put there. */
 export class Hud {
     private readonly root = element('div', { className: 'hud' });
     private lastText = '';
@@ -27,7 +27,7 @@ export class Hud {
                   `chunk ${coordinates.x}, ${coordinates.z} · ${archetypes[record.archetype].label} · variant ${record.variant}`,
                   `seed ${seed}`,
               ]
-            : [zone.label];
+            : [];
         const text = lines.join('\n');
         if (text === this.lastText) return;
 
