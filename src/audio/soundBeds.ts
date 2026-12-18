@@ -1,3 +1,4 @@
+import { SeededRandom } from '../shared/random';
 import type { SoundBed } from '../types/zones';
 import type { SoundPlace } from './soundEvents';
 
@@ -244,11 +245,13 @@ const tickSeconds = 1;
 
 /**
  * Two seconds of a quartz alarm clock: a tick on the second and a slightly lower, softer tock on the
- * next, each a click of the movement ringing briefly in the plastic case, then silence.
+ * next, each a click of the movement ringing briefly in the plastic case, then silence. The grit in each
+ * click is seeded, so the tock is always the softer of the two.
  */
 export const clockTicks = (sampleRate: number): Float32Array<ArrayBuffer> => {
     const samples = new Float32Array(Math.round(sampleRate * tickSeconds * 2));
     const clickLength = Math.round(sampleRate * 0.04);
+    const grit = new SeededRandom(0x7ac);
     for (const [beat, pitch, level] of [
         [0, 1, 1],
         [1, 0.9, 0.85],
@@ -263,7 +266,7 @@ export const clockTicks = (sampleRate: number): Float32Array<ArrayBuffer> => {
                 (ring(3200, 0.0025, 0.45) +
                     ring(1750, 0.008, 0.25) +
                     ring(5600, 0.0012, 0.15) +
-                    (Math.random() * 2 - 1) * 0.15 * Math.exp(-t / 0.0008));
+                    (grit.next() * 2 - 1) * 0.15 * Math.exp(-t / 0.0008));
         }
     }
     return samples;
