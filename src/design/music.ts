@@ -12,12 +12,12 @@ export const musicConfig = {
     targetLoudness: -20,
     levelling: 0.6,
     /** Silence after starting before the first piece. */
-    firstEntry: [35, 70] as [number, number],
+    firstEntry: [70, 150] as [number, number],
     /** How long a piece plays before it fades, unless its passage ends first or carries on into the next. */
-    piece: [100, 220] as [number, number],
+    piece: [80, 160] as [number, number],
     /** Silence between pieces. Strange wings shorten it by up to `strangeRest` of itself. */
-    rest: [50, 140] as [number, number],
-    strangeRest: 0.6,
+    rest: [180, 420] as [number, number],
+    strangeRest: 0.4,
     fadeIn: 7,
     fadeOut: 10,
     /** Fade when the music gives way to music that suits a new place better. */
