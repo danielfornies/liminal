@@ -28,6 +28,8 @@ export type ChunkInfo = {
     /** Shared with the neighbours at each corner, so their ground meets. */
     terrainCorners: CornerAmplitudes;
     worldSeed: number;
+    /** Built the same in every world: the room's random stream leaves out the world's seed. */
+    sameInEveryWorld?: boolean;
 };
 
 /** What a built chunk tells the simulation, in world coordinates. */

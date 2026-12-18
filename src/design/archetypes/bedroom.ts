@@ -1,0 +1,113 @@
+import type { ChunkContext } from '../../construction/ChunkContext';
+import { addPathWall } from '../../construction/elements/organic';
+import { addPlainChair, addSkyWindow } from '../../construction/elements/surreal';
+import { addBed, addFlushLight, addLampTable } from '../../construction/props/grandProps';
+import { addBookcase, addWardrobe } from '../../construction/props/homeProps';
+import { drawPainting } from '../../construction/props/sculptureProps';
+import type { Vec2 } from '../../types/geometry';
+import { bedroomConfig } from '../worldConfig';
+import type { Archetype } from './archetype';
+import { yawToward } from './recipes';
+
+/**
+ * The room, in the chunk's north-west corner: the chunk's north and west walls are two of its own, and
+ * the door in the north wall (see `bedroomConfig`) is its only way out. The rest of the chunk lies sealed
+ * behind its other two walls. Metres, chunk coordinates.
+ */
+const room = { x1: 5.6, z1: 4.8 };
+const wallThickness = 0.16;
+/** The bed, its headboard against the south wall, and where the sleeper's eye rests on its east pillow. */
+const bed = { center: [2.6, 3.6] as Vec2, pillow: [2.98, 0.78, 4.25] as const };
+/** Where the player stands once out of bed, beside it on the side nearer the door. */
+const standing: Vec2 = [3.95, 3];
+
+/** A plain wooden writing desk against a wall, its knee-hole at +z, with a few books and a mug on it. */
+const addWritingDesk = (context: ChunkContext, position: Vec2): void =>
+    context.withFrame({ position, turns: 0 }, () => {
+        const { mesh } = context;
+        const [halfWidth, halfDepth, top] = [0.55, 0.28, 0.74];
+        mesh.roundedBox('teak', [-halfWidth, top, -halfDepth], [halfWidth, top + 0.035, halfDepth], 0.01, 1);
+        for (const x of [-halfWidth + 0.03, halfWidth - 0.07])
+            for (const z of [-halfDepth + 0.03, halfDepth - 0.07])
+                mesh.box('teak', [x, 0, z], [x + 0.04, top, z + 0.04], ['bottom', 'top']);
+        mesh.box('teak', [-halfWidth + 0.03, top - 0.12, -halfDepth + 0.03], [halfWidth - 0.03, top, halfDepth - 0.04]);
+        mesh.sphere('brass', [0, top - 0.06, halfDepth - 0.03], 0.015, 6);
+        const books: [number, number, 'velvet' | 'fabricDark' | 'plasticBeige'][] = [
+            [0.05, 0.035, 'velvet'],
+            [0.085, 0.03, 'fabricDark'],
+            [0.115, 0.04, 'plasticBeige'],
+        ];
+        for (const [y, thickness, cover] of books)
+            mesh.box(cover, [-0.42, top + y - 0.015, -0.2], [-0.16, top + y - 0.015 + thickness, -0.02]);
+        mesh.cylinder('plasticWhite', [0.3, -0.05], 0.04, [top + 0.035, top + 0.13], { segments: 10 });
+        context.addBoxCollider({ x0: -halfWidth, z0: -halfDepth, x1: halfWidth, z1: halfDepth });
+    });
+
+/**
+ * The player's bedroom, where every game starts: the same room in every world, as it was when they fell
+ * asleep. A made double bed with the lamp beside it still on (the ceiling light off) and the alarm clock glowing, a window onto
+ * the morning, a desk, a wardrobe, a few shelves of books, slippers waiting by the bed, and a shut door.
+ * Out through that door lies the world; the way out of it is the way to wake.
+ */
+const bedroom: Archetype = {
+    zone: 'bedroom',
+    label: 'Bedroom',
+    // It never grows on its own: the world holds it at the origin. Previews of the zone still find it.
+    weight: 1,
+    sameInEveryWorld: true,
+    build: (context) => {
+        const { mesh, ceilingHeight } = context;
+        const half = wallThickness / 2;
+        addPathWall(
+            context,
+            [
+                [room.x1 + half, 0],
+                [room.x1 + half, room.z1 + half],
+                [0, room.z1 + half],
+            ],
+            {
+                height: ceilingHeight,
+                thickness: wallThickness,
+                material: 'bedroomWallpaper',
+                wainscot: { material: 'doorFrame', height: context.info.zone.wainscotHeight },
+            },
+        );
+        addSkyWindow(context, 'w', [1.4, 2.9], [0.95, 2.1]);
+        mesh.box('bedroomRug', [1.25, 0, 1.55], [3.95, 0.012, 4.45], ['bottom']);
+
+        addBed(context, { position: bed.center, turns: 2 }, 'quilt');
+        addLampTable(context, { position: [bed.center[0] - 1.3, room.z1 - 0.42], turns: 0 }, false);
+        const nightstand: Vec2 = [bed.center[0] + 1.3, room.z1 - 0.42];
+        addLampTable(context, { position: nightstand, turns: 0 });
+        // The alarm clock, its red figures turned towards the pillow.
+        const [clockX, clockZ] = [nightstand[0] - 0.2, nightstand[1] - 0.04];
+        mesh.roundedBox(
+            'darkPaint',
+            [clockX - 0.04, 0.645, clockZ - 0.07],
+            [clockX + 0.04, 0.73, clockZ + 0.07],
+            0.012,
+            1,
+        );
+        mesh.box('signalRed', [clockX - 0.046, 0.665, clockZ - 0.05], [clockX - 0.04, 0.705, clockZ + 0.05]);
+        context.withFrame({ position: [bed.center[0], room.z1], turns: 2 }, () =>
+            drawPainting(mesh, 'house', 0.9, 1.45, 'woodPanel'),
+        );
+        for (const z of [3.18, 3.34]) mesh.roundedBox('fabricDark', [3.52, 0, z], [3.79, 0.05, z + 0.1], 0.02, 1);
+
+        addWardrobe(context, { position: [room.x1 - 0.33, 3.9], turns: 3 });
+        addBookcase(context, { position: [room.x1 - 0.16, 2.2], turns: 3 }, 1);
+        addWritingDesk(context, [2, 0.12 + 0.3]);
+        addPlainChair(context, { position: [2.05, 1.05], turns: 2, pose: { yaw: 0.25 } });
+        // The ceiling light is off: only the bedside lamp and the window light the room.
+        addFlushLight(context, [2.8, 2.4], 0);
+
+        const [doorStart, doorEnd] = bedroomConfig.door.span;
+        const door: Vec2 = [(doorStart + doorEnd) / 2, 0];
+        context.setSpawn(standing, yawToward([door[0] - standing[0], door[1] - standing[1]]), {
+            pillow: [...bed.pillow],
+            facing: 0,
+        });
+    },
+};
+
+export const bedroomArchetypes = { bedroom } satisfies Record<string, Archetype>;

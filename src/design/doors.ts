@@ -29,6 +29,7 @@ export const doorConfig = {
         alley: 0.85,
         field: 0.6,
         desert: 0.5,
+        bedroom: 1,
     } satisfies Record<ZoneId, number>,
     /** Odds between two different zones: kin, and unrelated. */
     betweenOdds: { kin: 0.85, foreign: 0.97 },
@@ -49,6 +50,7 @@ export const doorConfig = {
         alley: 'metal',
         field: 'gate',
         desert: 'gate',
+        bedroom: 'panel',
     } satisfies Record<ZoneId, DoorStyle>,
     /** How doors stand when first found: shut, ajar, or wide open. */
     initial: {
@@ -77,6 +79,7 @@ export const doorConfig = {
         alley: 0.15,
         field: 0,
         desert: 0,
+        bedroom: 0,
     } satisfies Record<ZoneId, number>,
     /** Where the world frays, the odds that a door sinks into the floor instead, as if it were never there. */
     sinkOdds: 0.15,
@@ -101,6 +104,11 @@ export type DoorPlan = { owner: 0 | 1; style: DoorStyle; motion: DoorMotion; ini
  * or none. Pure: both chunks work it out alike, and only the owner builds it.
  */
 export const planDoor = (seed: number, edgeKey: string, a: ZoneId, b: ZoneId): DoorPlan | undefined => {
+    // The bedroom's own door is always there, shut when you wake, and swings into the room.
+    const home = [a, b].indexOf('bedroom');
+    if (home !== -1)
+        return { owner: home === 0 ? 0 : 1, style: 'panel', motion: 'swing', initial: 0, hingeAtStart: false };
+
     const random = new SeededRandom(hash(seed, edgeKey, 'door'));
     const relation = kinship(a, b);
     const odds = relation === 'same' ? doorConfig.leafOdds[a] : doorConfig.betweenOdds[relation];

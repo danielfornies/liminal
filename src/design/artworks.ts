@@ -82,6 +82,7 @@ const zoneStyles: Record<ZoneId, ArtStyle> = {
     field: styles.weathered,
     desert: styles.weathered,
     poolrooms: styles.dream,
+    bedroom: styles.classical,
 };
 
 const styleOf = (context: ChunkContext): ArtStyle => zoneStyles[context.info.record.zone];

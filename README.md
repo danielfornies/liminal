@@ -1,6 +1,6 @@
-# Liminal
+# Wake Up
 
-A walking simulator through endless empty places: thermal baths and saunas, offices, a grand hotel and a mirror palace, night streets, back alleys, an arcade, a car park, concrete halls, empty lots, a desert and a white-tiled dream of pools, each leaking into the next. Somewhere in each world there is a way out; find the exit to finish. Built with three.js and TypeScript.
+A walking simulator through endless empty places: thermal baths and saunas, offices, a grand hotel and a mirror palace, night streets, back alleys, an arcade, a car park, concrete halls, empty lots, a desert and a white-tiled dream of pools, each leaking into the next. Every game starts with you waking up in your bedroom; open its door and you are out in the world, and somewhere in it there is a way out. Reach the exit to wake up. Built with three.js and TypeScript.
 
 ```sh
 pnpm install
@@ -203,9 +203,15 @@ The import measures every second of every track (level, brightness, low end, noi
 
 `audio/MusicDirector.ts` plays them. After a silence it picks the passage that best suits the place, fades it in, and plays a piece of a few minutes, carrying on into the clip's next passage while that still suits, then fades out and rests. Settle somewhere the piece does not suit and it crossfades to one that does; recordings heard lately are passed over for a while. A session starts quieter and opens out over its first minutes. In strange wings (`design/strangeness.ts`, the same noise the oddities follow) the rests shorten, the dreamier recordings are favoured and the tape runs slightly slow. Everything to tune is in `design/music.ts`: each zone's mood, hints from the tracks' titles, and the timing. Without the files the game is silent of music and says so once in the console.
 
+## The bedroom
+
+Every game starts in the player's bedroom (`archetypes/bedroom.ts`, zone `bedroom` in `zones/home.ts`), held at the origin by `worldConfig.bedroomConfig`. It is the same room in every world: the archetype is `sameInEveryWorld`, so its random stream leaves out the seed, and the layout gives it fixed edges, walls on three sides and one shut panelled door (`planDoor`) on the fourth. The room fills the chunk's north-west corner; the rest of the chunk lies sealed behind its walls. No oddity or dressing ever reaches it.
+
+A new game opens with the eyes shut. Once you enter, `player/WakeUp.ts` moves the eye from the pillow: the eyes open and blink (`ui/Eyelids.ts`), you sit up, swing round onto the edge of the bed and stand facing the door, and the controls are yours. Open the door and the world lies beyond it. A world first played before there was a bedroom keeps the hall it started in.
+
 ## The exit
 
-Each world starts in the origin hall. One chunk, 5 to 8 chunks away (`worldConfig.exit`), holds a glowing door marked EXIT; where it is depends on the seed and is kept in the save. Walking through it ends the game and shows how long it took and how many places you passed through.
+One chunk, 5 to 8 chunks from the bedroom (`worldConfig.exit`), holds a glowing door marked EXIT; where it is depends on the seed and is kept in the save. Walking through it wakes you up: the view whites out, and the card shows how long it took and how many places you dreamed through.
 
 ## Detail and budgets
 
@@ -222,9 +228,9 @@ src/
   construction/   chunk building: MeshBatcher, shell, walls, elements, props
   materials/      catalog, procedural textures, GLSL patches, water
   rendering/      atmosphere, planar reflection, fixture lights, post-processing
-  player/         input and controller
+  player/         input, controller and waking up
   audio/          procedural ambience, footsteps and the music director
-  ui/             title, HUD, minimap, architect tools
+  ui/             title, eyelids, HUD, minimap, architect tools
   App.ts          composition root
 ```
 

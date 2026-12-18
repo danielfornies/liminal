@@ -1,4 +1,4 @@
-import { worldConfig } from '../../design/worldConfig';
+import { bedroomConfig, worldConfig } from '../../design/worldConfig';
 import { sides } from '../../types/world';
 import { neighborOf } from '../chunkKeys';
 import { WorldLayout } from '../WorldLayout';
@@ -26,10 +26,23 @@ describe('WorldLayout', () => {
         }
     });
 
-    test('starts in a grand pool hall that is never walled in', () => {
-        const layout = new WorldLayout(7, emptySave());
-        expect(layout.chunk({ x: 0, z: 0 })).toEqual({ zone: 'spa', archetype: 'grandPool', variant: 0 });
-        const edges = layout.edgesOf({ x: 0, z: 0 });
+    test('starts in the bedroom, walled in but for its one door', () => {
+        for (const seed of [7, 8, 9]) {
+            const layout = new WorldLayout(seed, emptySave());
+            expect(layout.chunk({ x: 0, z: 0 })).toEqual({ zone: 'bedroom', archetype: 'bedroom', variant: 0 });
+            const edges = layout.edgesOf({ x: 0, z: 0 });
+            const { side: doorSide, span } = bedroomConfig.door;
+            for (const side of sides) {
+                const door = { kind: 'door', start: span[0], end: span[1] };
+                expect(edges[side].shape).toEqual(side === doorSide ? door : { kind: 'wall' });
+            }
+        }
+    });
+
+    test('keeps the hall a world started in before there was a bedroom, never walled in', () => {
+        const save = emptySave();
+        save.chunks['0,0'] = { zone: 'spa', archetype: 'grandPool', variant: 0 };
+        const edges = new WorldLayout(7, save).edgesOf({ x: 0, z: 0 });
         for (const side of sides) expect(edges[side].shape.kind).not.toBe('wall');
     });
 

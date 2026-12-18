@@ -352,7 +352,7 @@ export const addBed = (context: ChunkContext, placement: PropPlacement, cover: M
         context.addBoxCollider({ x0: -0.85, z0: -1.12, x1: 0.85, z1: 1.07 });
     });
 
-/** A frosted dish flush with the ceiling, in a brass rim with a finial at its middle. */
+/** A frosted dish flush with the ceiling, in a brass rim with a finial at its middle. At 0 candela it is off. */
 export const addFlushLight = (context: ChunkContext, [x, z]: Vec2, candela = 7): void => {
     const y = context.ceilingHeight;
     const { mesh } = context;
@@ -368,7 +368,7 @@ export const addFlushLight = (context: ChunkContext, [x, z]: Vec2, candela = 7):
         ],
         20,
     );
-    addGlow(context, 'globe', { behavior: steadyLight, lightPosition: [x, y - 0.35, z], candela }, (slot) =>
+    const dish = (slot: SlotInput) =>
         mesh.lathe(
             slot,
             [x, y - 0.12, z],
@@ -380,8 +380,10 @@ export const addFlushLight = (context: ChunkContext, [x, z]: Vec2, candela = 7):
                 [0.245, 0.075],
             ],
             20,
-        ),
-    );
+        );
+    if (candela > 0)
+        addGlow(context, 'globe', { behavior: steadyLight, lightPosition: [x, y - 0.35, z], candela }, dish);
+    else dish('plasticWhite');
     mesh.lathe(
         'brass',
         [x, y - 0.16, z],

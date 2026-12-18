@@ -10,6 +10,7 @@ import type { Door } from '../types/doors';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
 import { steadyLight } from '../types/lights';
 import {
+    type Bed,
     type Collider,
     type ColliderSpan,
     type FloorRegion,
@@ -98,7 +99,8 @@ export class ChunkContext {
     ) {
         const { coordinates, record, worldSeed } = info;
         this.mesh = new MeshBatcher(this.origin, detail);
-        this.random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.archetype, record.variant));
+        const roomSeed = info.sameInEveryWorld ? 0 : worldSeed;
+        this.random = new SeededRandom(hash(roomSeed, coordinates.x, coordinates.z, record.archetype, record.variant));
         this.placement = new Placement(info.edges);
         for (const corner of cornerReservations(info)) this.placement.reserve(corner);
         this.terrain = {
@@ -318,8 +320,9 @@ export class ChunkContext {
         return { color: new Color(this.info.zone.atmosphere.sun.color).getHex(), behavior: steadyLight, fill: true };
     }
 
-    setSpawn(position: Vec2, yaw: number): void {
-        this.spawn = { position, yaw };
+    /** Where a game starts in this room, standing; first waking in `bed`, when given. */
+    setSpawn(position: Vec2, yaw: number, bed?: Bed): void {
+        this.spawn = { position, yaw, bed };
     }
 
     /** Marks the way out of the world: reaching within `radius` of `position` ends the game. */
@@ -366,6 +369,10 @@ export class ChunkContext {
             spawn: this.spawn && {
                 position: [this.spawn.position[0] + ox, this.spawn.position[1] + oz],
                 yaw: this.spawn.yaw,
+                bed: this.spawn.bed && {
+                    pillow: [this.spawn.bed.pillow[0] + ox, this.spawn.bed.pillow[1], this.spawn.bed.pillow[2] + oz],
+                    facing: this.spawn.bed.facing,
+                },
             },
             exit: this.exit && {
                 position: [this.exit.position[0] + ox, this.exit.position[1] + oz],

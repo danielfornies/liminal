@@ -89,7 +89,7 @@ export const oddityConfig = {
     dreamBonus: 0.25,
 } as const;
 
-/** Where things belong. An object is strange anywhere but its home; nowhere here is a house. */
+/** Where things belong. An object is strange anywhere but its home; the only house is the bedroom. */
 type Home = 'bath' | 'office' | 'grand' | 'street' | 'land' | 'dream' | 'house';
 
 const homes: Record<ZoneId, Home> = {
@@ -108,6 +108,7 @@ const homes: Record<ZoneId, Home> = {
     field: 'land',
     desert: 'land',
     poolrooms: 'dream',
+    bedroom: 'house',
 };
 
 /** Rooms whose solid walls stay bare, so a window or a door can appear in them without meeting a mural. */
@@ -941,7 +942,8 @@ export type OddityOptions = {
  */
 export const addOddities = (context: ChunkContext, options: OddityOptions = {}): OddityId[] => {
     const { coordinates, worldSeed, record } = context.info;
-    if (record.archetype === 'exitDoor' || (coordinates.x === 0 && coordinates.z === 0)) return [];
+    const kept = record.archetype === 'exitDoor' || record.archetype === 'bedroom';
+    if (kept || (coordinates.x === 0 && coordinates.z === 0)) return [];
 
     const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'oddity'));
     const dream = homeOf(context) === 'dream' ? oddityConfig.dreamBonus : 0;

@@ -5,6 +5,7 @@ import { dressRoom } from '../dressing';
 import { alleyArchetypes } from './alley';
 import { arcadeArchetypes } from './arcade';
 import type { Archetype } from './archetype';
+import { bedroomArchetypes } from './bedroom';
 import { brutalistArchetypes } from './brutalist';
 import { desertArchetypes } from './desert';
 import { exitArchetypes } from './exit';
@@ -36,7 +37,10 @@ const dressed = <T extends Record<string, Archetype>>(recipes: T): T =>
         ]),
     ) as T;
 
-/** Every room recipe, by id. Each names its zone and its odds there; the exit weighs 0, placed only by the layout. */
+/**
+ * Every room recipe, by id. Each names its zone and its odds there; the exit weighs 0, placed only by the
+ * layout, and the bedroom grows only where the world holds it.
+ */
 export const archetypes = dressed({
     ...spaArchetypes,
     ...serviceArchetypes,
@@ -55,6 +59,7 @@ export const archetypes = dressed({
     ...poolroomArchetypes,
     ...surrealArchetypes,
     ...exitArchetypes,
+    ...bedroomArchetypes,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;

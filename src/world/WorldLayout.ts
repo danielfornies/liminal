@@ -1,7 +1,9 @@
 import { type ArchetypeId, archetypes, archetypeWeights, isArchetypeId } from '../design/archetypes';
+import type { Archetype } from '../design/archetypes/archetype';
 import { chunkStrangeness } from '../design/strangeness';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
 import {
+    bedroomConfig,
     type EdgeOdds,
     edgeOverrides,
     enclosureEdgeRules,
@@ -92,6 +94,7 @@ export class WorldLayout {
     commitInfo(coordinates: ChunkCoordinates): ChunkInfo {
         this.commit(coordinates);
         const record = this.chunk(coordinates);
+        const archetype: Archetype = archetypes[record.archetype];
         return {
             coordinates,
             record,
@@ -99,6 +102,7 @@ export class WorldLayout {
             edges: this.edgesOf(coordinates),
             terrainCorners: this.terrainCorners(coordinates),
             worldSeed: this.seed,
+            sameInEveryWorld: archetype.sameInEveryWorld,
         };
     }
 
@@ -210,12 +214,30 @@ export class WorldLayout {
     }
 
     private proceduralEdge(key: string): EdgeShape {
+        const bedroom = this.bedroomEdge(key);
+        if (bedroom) return bedroom;
+
         const [a, b] = chunksOfEdge(key);
         const rules = this.edgeOdds(this.chunk(a).zone, this.chunk(b).zone, [a, b]);
         const random = new SeededRandom(hash(this.seed, key, 'edge'));
         const kind = random.weighted(rules);
         const neverWalled = [a, b].some((chunk) => (chunk.x === 0 && chunk.z === 0) || this.isExit(chunk));
         return this.shapeEdge(neverWalled && kind === 'wall' ? 'wide' : kind, random);
+    }
+
+    /**
+     * An edge of the bedroom, where it stands at its place: its door on the side the world lies, walls on
+     * every other. Undefined for any other edge, and where the origin holds something else, as in a world
+     * first played before there was a bedroom.
+     */
+    private bedroomEdge(key: string): EdgeShape | undefined {
+        const { chunk, door } = bedroomConfig;
+        const touches = chunksOfEdge(key).some((each) => each.x === chunk.x && each.z === chunk.z);
+        if (!touches || this.chunk(chunk).archetype !== 'bedroom') return undefined;
+        if (key !== edgeKey(chunk, door.side)) return { kind: 'wall' };
+
+        const [start, end] = door.span;
+        return { kind: 'door', start, end };
     }
 
     /**

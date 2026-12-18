@@ -28,8 +28,7 @@ export class TitleScreen {
         newWorldButton.addEventListener('click', () => actions.newWorld(this.seedInput.value));
         this.root = element('div', { className: 'title-screen' }, [
             element('div', { className: 'card' }, [
-                element('h1', { text: 'LIMINAL' }),
-                element('p', { className: 'subtitle', text: 'Somewhere in the halls there is a way out. Find it.' }),
+                element('h1', { text: 'WAKE UP' }),
                 element('div', { className: 'progress' }, [this.progress]),
                 this.status,
                 element('label', { className: 'seed' }, ['World seed', this.seedInput]),
@@ -54,9 +53,9 @@ export class TitleScreen {
 
     showReady(resumed: boolean, escaped = false): void {
         const message = escaped
-            ? 'You found the way out of this world once. It is still there.'
+            ? 'You woke from this dream once. The way out is still there.'
             : resumed
-              ? 'Your world remembers where you were.'
+              ? 'The dream remembers where you were.'
               : 'Ready.';
         this.showProgress(1, message);
         this.enterButton.removeAttribute('disabled');

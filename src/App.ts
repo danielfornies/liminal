@@ -20,6 +20,7 @@ import { MaterialLibrary } from './materials/MaterialLibrary';
 import { createSharedUniforms } from './materials/sharedUniforms';
 import { PlayerController } from './player/PlayerController';
 import { PlayerInput } from './player/PlayerInput';
+import { type EyePose, WakeUp } from './player/WakeUp';
 import { AtmosphereRig } from './rendering/AtmosphereRig';
 import { FixtureLights } from './rendering/FixtureLights';
 import { LightField } from './rendering/lightField/LightField';
@@ -29,9 +30,10 @@ import { nextQualityLevel, type QualityLevel, qualityPresets } from './rendering
 import { WaterRipples } from './rendering/WaterRipples';
 import { randomSeed, seedFromText } from './shared/random';
 import type { Vec2 } from './types/geometry';
-import type { FootstepSurface, ZoneId } from './types/world';
+import type { Bed, FootstepSurface, Spawn, ZoneId } from './types/world';
 import { ArchitectTools } from './ui/ArchitectTools';
 import { EndScreen } from './ui/EndScreen';
+import { Eyelids } from './ui/Eyelids';
 import { Hud } from './ui/Hud';
 import { Minimap } from './ui/Minimap';
 import { Prompt } from './ui/Prompt';
@@ -89,6 +91,7 @@ export class App {
     private readonly reflection: PlanarReflection;
     private readonly post: PostProcessing;
     private readonly audio = new AudioEngine();
+    private readonly eyelids: Eyelids;
     private readonly toast: Toast;
     private readonly hud: Hud;
     private readonly minimap: Minimap;
@@ -107,6 +110,8 @@ export class App {
     private castersVersion = -1;
     /** Off while the player stands in the exit's light, so stepping back out and in again is needed. */
     private exitArmed = false;
+    /** Getting out of bed at the start of a game, until the player stands; the eye moves on its own. */
+    private waking?: WakeUp;
 
     private constructor(
         private readonly root: HTMLElement,
@@ -118,10 +123,9 @@ export class App {
         this.configureRenderer();
         this.camera.layers.enable(reflectiveLayer);
         this.camera.layers.enable(airLayer);
-        const previewing = !!(options.overrides?.zone || options.overrides?.archetype);
         this.layout = new WorldLayout(
             options.seed,
-            previewing ? emptySave() : loadSave(options.seed),
+            this.previewing ? emptySave() : loadSave(options.seed),
             options.overrides,
         );
         this.layout.save.doors ??= {};
@@ -141,6 +145,7 @@ export class App {
         });
         this.reflection = new PlanarReflection(this.renderer, this.shared, preset.reflectionScale, 0, airLayer);
         this.post = new PostProcessing(this.renderer, this.scene, this.camera, preset, airLayer);
+        this.eyelids = new Eyelids(root);
         this.toast = new Toast(root);
         this.prompt = new Prompt(root);
         this.hud = new Hud(root);
@@ -168,6 +173,11 @@ export class App {
             openWorld: (world) => this.openWorld(world),
         });
         this.bindEvents();
+    }
+
+    /** Whether this world previews one zone or archetype everywhere: such a world is never saved. */
+    private get previewing(): boolean {
+        return !!(this.options.overrides?.zone || this.options.overrides?.archetype);
     }
 
     /** The player, walking the floors and colliders of the loaded chunks. */
@@ -231,7 +241,7 @@ export class App {
         requestAnimationFrame(this.frame);
     }
 
-    /** Puts the player where they left off, at the debug view, or at the origin hall's spawn. */
+    /** Puts the player where they left off, at the debug view, or asleep in bed at the start of a game. */
     private placePlayer(): boolean {
         const { debugView } = this.options;
         const saved = this.layout.save.player;
@@ -247,7 +257,40 @@ export class App {
         }
         const spawn = this.streamer.ensure({ x: 0, z: 0 }).spawn ?? { position: [8, 8], yaw: 0 };
         this.player.teleport([spawn.position[0], 0, spawn.position[1]], spawn.yaw);
+        if (spawn.bed) this.lieInBed(spawn.bed, spawn);
         return false;
+    }
+
+    /**
+     * Lays the player in bed with their eyes shut, to wake once they enter. They already stand where they
+     * will get up, so the world loads and lights around the bedroom.
+     */
+    private lieInBed(bed: Bed, spawn: Spawn): void {
+        this.waking = new WakeUp(bed, spawn);
+        this.eyelids.openness = 0;
+        this.showEye(this.waking.pose);
+    }
+
+    /** Moves the eye through getting out of bed, then hands the player the pose it ends in. */
+    private wake(deltaSeconds: number): void {
+        const { waking } = this;
+        if (!waking) return;
+
+        this.input.consumeLook();
+        waking.advance(deltaSeconds);
+        this.eyelids.openness = waking.eyesOpen;
+        if (!waking.done) {
+            this.showEye(waking.pose);
+            return;
+        }
+        const { position, yaw, pitch } = waking.standing;
+        this.player.teleport([position[0], 0, position[2]], yaw, pitch);
+        this.waking = undefined;
+    }
+
+    private showEye({ position, yaw, pitch }: EyePose): void {
+        this.camera.position.set(...position);
+        this.camera.rotation.set(pitch, yaw, 0, 'YXZ');
     }
 
     private bindEvents(): void {
@@ -301,7 +344,8 @@ export class App {
         this.seconds += deltaSeconds;
         this.shared.u_time.value = this.seconds;
         if (this.input.locked) {
-            this.player.update(deltaSeconds);
+            if (this.waking) this.wake(deltaSeconds);
+            else this.player.update(deltaSeconds);
             this.layout.save.playSeconds = (this.layout.save.playSeconds ?? 0) + deltaSeconds;
         }
         this.simulate(deltaSeconds);
@@ -370,7 +414,7 @@ export class App {
 
     /** The door the player looks at within reach, when they can use one. */
     private aimedDoor() {
-        if (!this.input.locked || this.architect.isActive) return undefined;
+        if (!this.input.locked || this.architect.isActive || this.waking) return undefined;
 
         const eye = this.camera.position;
         const direction = this.camera.getWorldDirection(this.lookDirection);
@@ -467,7 +511,7 @@ export class App {
 
     private save(): void {
         this.lastSaveSeconds = this.seconds;
-        if (this.options.debugView || this.options.overrides?.zone || this.options.overrides?.archetype) return;
+        if (this.options.debugView || this.previewing) return;
 
         const { x, y, z } = this.player.position;
         this.layout.save.player = { position: [x, y, z], yaw: this.player.yaw };

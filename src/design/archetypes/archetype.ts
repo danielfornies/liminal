@@ -12,5 +12,7 @@ export type Archetype = {
     label: string;
     /** Relative odds among its zone's archetypes for a new chunk. */
     weight: number;
+    /** Built the same in every world: its random stream leaves out the world's seed. */
+    sameInEveryWorld?: boolean;
     build: (context: ChunkContext) => void;
 };

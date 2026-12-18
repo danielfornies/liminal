@@ -327,3 +327,32 @@ describe.each(oddityIds)('oddity %s', (oddity) => {
         expect(placed.length, `${oddity} placed in ${placed.length} of ${rooms.length} rooms`).toBeGreaterThan(2);
     });
 });
+
+describe('the bedroom', () => {
+    const bedrooms = () =>
+        [3, 41, 977].map((seed) => build(new WorldLayout(seed, emptySave()).commitInfo({ x: 0, z: 0 })));
+
+    test('is the same room in every world', () => {
+        const [first, ...others] = bedrooms();
+        for (const other of others) {
+            expect(other.mesh.entries()).toEqual(first.mesh.entries());
+            expect(other.contents()).toMatchObject({
+                spawn: first.contents().spawn,
+                colliders: first.contents().colliders,
+            });
+        }
+    });
+
+    test('wakes the player in bed, and lets them walk from beside it out of the door', () => {
+        for (const context of bedrooms()) {
+            const { spawn } = context.contents();
+            expect(spawn?.bed).toBeDefined();
+            const graph = walkGraph(context);
+            const [door, ...others] = openingCells(context, graph.count);
+            expect(others).toHaveLength(0);
+            const reached = flood(graph, door.cells);
+            const [i, j] = (spawn?.position ?? [0, 0]).map((value) => Math.floor(value / cellMeters));
+            expect(graph.surfaces[j * graph.count + i].some((surface) => reached.has(surface))).toBe(true);
+        }
+    });
+});

@@ -1,5 +1,5 @@
 import type { Vec3 } from '../types/geometry';
-import type { ChunkRecord, EdgeKind, ZoneId } from '../types/world';
+import type { ChunkCoordinates, ChunkRecord, EdgeKind, Side, ZoneId } from '../types/world';
 
 /** Fixed dimensions every builder shares. Lengths in metres. */
 export const worldConfig = {
@@ -19,7 +19,7 @@ export const worldConfig = {
     /** Unit vector towards the sun (or moon); skylight beams slant along it. */
     sunDirection: [0.27, 0.883, 0.384] satisfies Vec3,
     /**
-     * Every world has one way out, this many chunks from the origin hall where a game starts. It lands on
+     * Every world has one way out, this many chunks from the bedroom where a game starts. It lands on
      * ground nobody has visited yet, so it never appears inside a place already seen.
      */
     exit: { distanceChunks: [5, 8] satisfies [number, number] },
@@ -115,7 +115,16 @@ export const openingConfig = {
     outdoorOpenHeight: 40,
 } as const;
 
+/**
+ * Where every game starts: the player's bedroom, the same in every world. Its one door leads out into the
+ * world on `door.side`, over `door.span` metres along that edge; every other side is a wall.
+ */
+export const bedroomConfig = {
+    chunk: { x: 0, z: 0 } satisfies ChunkCoordinates,
+    door: { side: 'n' satisfies Side, span: [4.1, 5.1] satisfies [number, number] },
+} as const;
+
 /** Hand-authored chunks, by `"x,z"`. They win over the procedural rules. */
 export const fixedChunks: Record<string, ChunkRecord> = {
-    '0,0': { zone: 'spa', archetype: 'grandPool', variant: 0 },
+    '0,0': { zone: 'bedroom', archetype: 'bedroom', variant: 0 },
 };

@@ -29,11 +29,13 @@ export const footstepSurfaceOf: Partial<Record<MaterialKey, FootstepSurface>> = 
     teak: 'wood',
     laminate: 'wood',
     woodPanel: 'wood',
+    floorboards: 'wood',
     doorFrame: 'wood',
     cardboard: 'wood',
 
     carpet: 'carpet',
     hotelCarpet: 'carpet',
+    bedroomRug: 'carpet',
     fabric: 'carpet',
     fabricDark: 'carpet',
     velvet: 'carpet',
