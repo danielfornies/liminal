@@ -31,9 +31,12 @@ type Body = {
     /** Where the side glass runs, and the middle of each door pillar between the panes. */
     sideGlass: Vec2;
     pillars: readonly number[];
+    /** Half the width of a pillar between panes, along the car. */
+    pillarHalf?: number;
 };
 
-export type CarModel = 'saloon' | 'estate';
+/** `twin` is a dream's car: a bonnet, a windscreen and headlamps at both ends, and no back. */
+export type CarModel = 'saloon' | 'estate' | 'twin';
 
 const bodies: Record<CarModel, Body> = {
     saloon: {
@@ -70,6 +73,23 @@ const bodies: Record<CarModel, Body> = {
         cabin: { rear: -2.24, rearRoof: -2.05, frontRoof: 0.2, front: 0.95 },
         sideGlass: [-2.0, 0.88],
         pillars: [-0.36, -1.25],
+    },
+    twin: {
+        top: [
+            [-2.27, 0.64],
+            [-2.18, 0.82],
+            [-2.0, 0.9],
+            [-0.95, 0.96],
+            [-0.2, 1.4],
+            [0.2, 1.4],
+            [0.95, 0.96],
+            [2.0, 0.9],
+            [2.18, 0.82],
+            [2.27, 0.64],
+        ],
+        cabin: { rear: -0.95, rearRoof: -0.2, frontRoof: 0.2, front: 0.95 },
+        sideGlass: [-0.88, 0.88],
+        pillars: [0],
     },
 };
 
@@ -154,7 +174,8 @@ const bandOf = (body: Body, z: number, point: number): Band => {
     if (point === 5) {
         const [from, to] = body.sideGlass;
         if (z < from || z > to) return 'paint';
-        return body.pillars.some((pillar) => Math.abs(z - pillar) < 0.05) ? 'paint' : 'glass';
+        const half = body.pillarHalf ?? 0.05;
+        return body.pillars.some((pillar) => Math.abs(z - pillar) < half) ? 'paint' : 'glass';
     }
     if (point === 7) {
         const screen = z > cabin.frontRoof + 0.06 || z < cabin.rearRoof - 0.06;
@@ -173,7 +194,8 @@ const stationsOf = (body: Body): number[] => {
     const { cabin, sideGlass, pillars } = body;
     for (const z of [cabin.rear, cabin.rearRoof, cabin.frontRoof, cabin.front])
         [-0.06, 0, 0.06].forEach((d) => add(z + d));
-    for (const z of [...sideGlass, ...pillars.flatMap((p) => [p - 0.05, p + 0.05])]) add(z);
+    const half = body.pillarHalf ?? 0.05;
+    for (const z of [...sideGlass, ...pillars.flatMap((p) => [p - half, p + half])]) add(z);
     for (const z of [-2.3, -2.26, 2.24, 2.27]) add(z);
     const last = body.top[body.top.length - 1][0];
     const first = body.top[0][0];
@@ -182,15 +204,63 @@ const stationsOf = (body: Body): number[] => {
 
 type Loft = { stations: number[]; sections: Vec3[][]; normals: Vec3[][] };
 
+/**
+ * How a body is bent out of true: its cabin drawn out `stretch` times its length, and its `end` (+1 the
+ * front, -1 the back) slumped `melt` of the way into a puddle on the ground.
+ */
+type Warp = { stretch: number; melt: number; end: number };
+
+const straight: Warp = { stretch: 1, melt: 0, end: 1 };
+
+/** The part of the car a stretch draws out: the cabin between the front and back doors' outer edges. */
+const stretchFrom = -0.9;
+const stretchTo = 0.5;
+
+/** How far a stretch pushes each end of the car out, front forward and back backward. */
+const stretchShift = (stretch: number): number => ((stretch - 1) * (stretchTo - stretchFrom)) / 2;
+
+/** Where a point at `z` along a straight car lies along one drawn out `stretch` times. */
+const stretchedZ = (z: number, stretch: number): number => {
+    const shift = stretchShift(stretch);
+    if (z < stretchFrom) return z - shift;
+    if (z > stretchTo) return z + shift;
+    return stretchFrom - shift + (z - stretchFrom) * stretch;
+};
+
+/** A body with its cabin drawn out: more pillars along it, each as narrow as before once stretched. */
+const stretchedBody = (body: Body, stretch: number): Body => {
+    if (stretch === 1) return body;
+    const panes = Math.max(1, Math.round(((stretchTo - stretchFrom) * stretch) / 0.95));
+    const inside = Array.from({ length: panes + 1 }, (_, i) => stretchFrom + ((stretchTo - stretchFrom) * i) / panes);
+    const outside = body.pillars.filter((pillar) => pillar < stretchFrom - 0.1 || pillar > stretchTo + 0.1);
+    return { ...body, pillars: [...outside, ...inside], pillarHalf: 0.05 / stretch };
+};
+
+/** A point of a straight car where the warp puts it: along the stretch, then slumped toward the ground. */
+const warped = ([x, y, z]: Vec3, warp: Warp, length: number): Vec3 => {
+    const along = stretchedZ(z, warp.stretch);
+    if (!warp.melt) return [x, y, along];
+    const t = Math.min(1, Math.max(0, ((along * warp.end) / length + 0.35) / 1.2));
+    const slump = warp.melt * t * t * (3 - 2 * t);
+    const ripple = slump * 0.035 * Math.sin(along * 7 + x * 5);
+    // It spreads as it sinks, but no further than the car stood: it shrinks back as much as it flows out.
+    return [
+        x * (1 + 0.1 * slump),
+        Math.max(0.02, y * (1 - 0.9 * slump) + ripple),
+        along * (1 - 0.13 * slump) + warp.end * slump * 0.3 * (1 - Math.min(1, y / 1.5)),
+    ];
+};
+
 const lofts = new Map<string, Loft>();
 
 /** The body's skin as rings of points, one ring per station, with a smooth normal at every point. */
-const loftOf = (model: CarModel, drape: Drape): Loft => {
-    const key = `${model}:${drape ? `${drape.inflate}:${drape.folds}` : ''}`;
+const loftOf = (model: CarModel, drape: Drape, warp: Warp = straight): Loft => {
+    const key = `${model}:${drape ? `${drape.inflate}:${drape.folds}` : ''}:${warp.stretch}:${warp.melt}:${warp.end}`;
     const cached = lofts.get(key);
     if (cached) return cached;
-    const body = bodies[model];
+    const body = stretchedBody(bodies[model], warp.stretch);
     const stations = stationsOf(body);
+    const length = stretchedZ(stations[stations.length - 1], warp.stretch);
     const sections = stations.map((z) => {
         const half = halfSection(body, z, drape);
         const right = half.map(([x, y]): Vec3 => [x, y, z]);
@@ -198,11 +268,12 @@ const loftOf = (model: CarModel, drape: Drape): Loft => {
             .slice(1, -1)
             .reverse()
             .map(([x, y]): Vec3 => [-x, y, z]);
-        return [...right, ...left];
+        return [...right, ...left].map((point) => warped(point, warp, length));
     });
     const count = sections[0].length;
-    const normals = sections.map((ring, s) =>
-        ring.map((point, j) => {
+    const normals = sections.map((ring, s) => {
+        const middle = ring.reduce((sum, [, y]) => sum + y, 0) / count;
+        return ring.map((point, j) => {
             const before = sections[Math.max(0, s - 1)][j];
             const after = sections[Math.min(sections.length - 1, s + 1)][j];
             const [prev, next] = [ring[(j - 1 + count) % count], ring[(j + 1) % count]];
@@ -214,12 +285,12 @@ const loftOf = (model: CarModel, drape: Drape): Loft => {
                 around[0] * along[1] - around[1] * along[0],
             ];
             // Point away from the middle of the section.
-            const outward = point[0] * n[0] + (point[1] - 0.7) * n[1] < 0;
+            const outward = point[0] * n[0] + (point[1] - middle) * n[1] < 0;
             if (outward) n = [-n[0], -n[1], -n[2]];
             const length = Math.hypot(...n) || 1;
             return [n[0] / length, n[1] / length, n[2] / length] as Vec3;
-        }),
-    );
+        });
+    });
     const loft = { stations, sections, normals };
     lofts.set(key, loft);
     return loft;
@@ -248,7 +319,7 @@ const drawLoft = (mesh: MeshBatcher, body: Body, loft: Loft, paint: MaterialKey,
         [stations.length - 1, 1],
     ] as const) {
         const ring = sections[s];
-        const center: Vec3 = [0, ring.reduce((sum, [, y]) => sum + y, 0) / count, stations[s]];
+        const center = [0, 1, 2].map((axis) => ring.reduce((sum, point) => sum + point[axis], 0) / count) as Vec3;
         const normal: Vec3 = [0, 0, facing];
         for (let j = 0; j < count; j++)
             mesh.smoothTriangle(paint, [center, ring[j], ring[(j + 1) % count]], [normal, normal, normal]);
@@ -287,34 +358,43 @@ const drawWheel = (mesh: MeshBatcher, [x, y, z]: Vec3, side: number, tyre: Mater
 };
 
 /** The rest of one flank: mirror, door handles, door seams, a rubbing strip, and the wheels. */
-const drawFlank = (mesh: MeshBatcher, paint: MaterialKey, side: number, body: Body, plain: boolean) => {
+const drawFlank = (
+    mesh: MeshBatcher,
+    paint: MaterialKey,
+    side: number,
+    body: Body,
+    plain: boolean,
+    stretch: number,
+    twin: boolean,
+) => {
     const chrome = plain ? paint : 'chrome';
     const dark = plain ? paint : 'rubber';
+    const along = (z: number) => stretchedZ(z, stretch);
     const x = side * halfWidth;
-    mesh.roundedBox(paint, [x - side * 0.02, 1.0, 0.72], [x + side * 0.13, 1.1, 0.84], 0.03, 1);
-    if (!plain) mesh.box('carGlass', [x + side * 0.125, 1.01, 0.735], [x + side * 0.132, 1.09, 0.825]);
+    // A twin's mirrors face both ways, as it does.
+    for (const end of twin ? [-1, 1] : [1]) {
+        const [z0, z1] = [along(end * 0.72), along(end * 0.84)].sort((a, b) => a - b);
+        mesh.roundedBox(paint, [x - side * 0.02, 1.0, z0], [x + side * 0.13, 1.1, z1], 0.03, 1);
+        if (!plain) mesh.box('carGlass', [x + side * 0.125, 1.01, z0 + 0.015], [x + side * 0.132, 1.09, z1 - 0.015]);
+    }
     const skin = side * (halfWidth + 0.013);
-    const doors = [body.sideGlass[0] + 0.05, ...body.pillars, body.cabin.front - 0.05];
+    const doors = [body.sideGlass[0] + 0.05, ...body.pillars, body.cabin.front - 0.05].map(along);
     for (const z of doors) mesh.box(dark, [skin - 0.004, 0.42, z - 0.003], [skin + 0.002, belt - 0.01, z + 0.003]);
-    for (const z of body.pillars.concat([body.cabin.front - 0.05]))
+    for (const z of doors.slice(1))
         mesh.box(chrome, [skin - 0.01, 0.8, z - 0.22], [skin + side * 0.012, 0.825, z - 0.1]);
-    mesh.box(dark, [skin - 0.01, 0.52, -1.0], [skin + side * 0.012, 0.56, 1.0]);
+    mesh.box(dark, [skin - 0.01, 0.52, along(-1.0)], [skin + side * 0.012, 0.56, along(1.0)]);
     for (const z of [-axle, axle])
-        drawWheel(mesh, [side * 0.83, wheelRadius, z], side, plain ? paint : 'rubber', chrome);
+        drawWheel(mesh, [side * 0.83, wheelRadius, along(z)], side, plain ? paint : 'rubber', chrome);
 };
 
-/** Bumpers, lamps, grille and number plates, front (+z) and back. */
-const drawEnds = (mesh: MeshBatcher, paint: MaterialKey, plain: boolean) => {
+/** The front of a car, towards +z: bumper, number plate, headlamps and grille. */
+const drawFront = (mesh: MeshBatcher, paint: MaterialKey, plain: boolean) => {
     const chrome = plain ? paint : 'chrome';
-    for (const end of [-1, 1]) {
-        const z = end * 2.24;
-        mesh.roundedBox(chrome, [-0.88, 0.32, z - 0.08], [0.88, 0.46, z + 0.08], 0.05, 2);
-        mesh.box(plain ? paint : 'plasticWhite', [-0.25, 0.48, z + end * 0.02], [0.25, 0.6, z + end * 0.028]);
-    }
+    mesh.roundedBox(chrome, [-0.88, 0.32, 2.16], [0.88, 0.46, 2.32], 0.05, 2);
+    mesh.box(plain ? paint : 'plasticWhite', [-0.25, 0.48, 2.26], [0.25, 0.6, 2.268]);
     for (const x of [-0.62, 0.62]) {
         mesh.roundedBox(chrome, [x - 0.17, 0.58, 2.2], [x + 0.17, 0.74, 2.26], 0.04, 1);
         mesh.roundedBox(plain ? paint : 'plasticWhite', [x - 0.14, 0.6, 2.24], [x + 0.14, 0.72, 2.275], 0.03, 1);
-        mesh.roundedBox(plain ? paint : 'plasticRed', [x - 0.19, 0.64, -2.305], [x + 0.17, 0.8, -2.22], 0.03, 1);
     }
     mesh.roundedBox(plain ? paint : 'metalDark', [-0.38, 0.52, 2.2], [0.38, 0.74, 2.262], 0.02, 1);
     if (!plain)
@@ -324,60 +404,164 @@ const drawEnds = (mesh: MeshBatcher, paint: MaterialKey, plain: boolean) => {
         }
 };
 
+/** The back of a car, towards -z: bumper, number plate and tail lamps. */
+const drawBack = (mesh: MeshBatcher, paint: MaterialKey, plain: boolean) => {
+    const chrome = plain ? paint : 'chrome';
+    mesh.roundedBox(chrome, [-0.88, 0.32, -2.32], [0.88, 0.46, -2.16], 0.05, 2);
+    mesh.box(plain ? paint : 'plasticWhite', [-0.25, 0.48, -2.268], [0.25, 0.6, -2.26]);
+    for (const x of [-0.62, 0.62])
+        mesh.roundedBox(plain ? paint : 'plasticRed', [x - 0.19, 0.64, -2.305], [x + 0.17, 0.8, -2.22], 0.03, 1);
+};
+
+/** Both ends of a car, each pushed out by its stretch; a twin has a front at its back too. */
+const drawEnds = (mesh: MeshBatcher, paint: MaterialKey, plain: boolean, twin: boolean, stretch: number) => {
+    const shift = stretchShift(stretch);
+    mesh.withFrame({ position: [0, shift], turns: 0 }, () => drawFront(mesh, paint, plain));
+    mesh.withFrame({ position: [0, -shift], turns: twin ? 2 : 0 }, () =>
+        twin ? drawFront(mesh, paint, plain) : drawBack(mesh, paint, plain),
+    );
+};
+
 /**
  * How a car is found: `parked` as its owner left it, `covered` under a dust sheet, or `cast` whole in one
  * material, glass and tyres and all, like a statue of a car.
  */
 export type CarState = 'parked' | 'covered' | 'cast';
 
+/**
+ * What a dream makes of a car: the car itself, `stretched` into a limousine that goes on too long,
+ * `twoFaced` with a front at both ends, `melted` with one end slumped into a puddle of itself, or
+ * `upended`, stood on its tail with its nose to the sky.
+ */
+export type CarForm = 'whole' | 'stretched' | 'twoFaced' | 'melted' | 'upended';
+
+/** How long a stretched car's cabin is drawn out, a few lengths so the same few bodies are lofted. */
+const stretches = [2.2, 2.8] as const;
+
+/** What shapes one car: its body, how it is found, its paint, and how the dream has bent it. */
+type CarSpec = { model: CarModel; state: CarState; paint: MaterialKey; warp: Warp; folds: number };
+
+/** Draws a car in its own frame, its bonnet towards +z and its wheels on the ground. */
+const drawCar = (mesh: MeshBatcher, { model, state, paint, warp, folds }: CarSpec) => {
+    const { stretch } = warp;
+    const body = stretchedBody(bodies[model], stretch);
+    if (state === 'covered') {
+        drawLoft(mesh, body, loftOf(model, { inflate: 0.05, folds }, warp), 'carCover', 'carCover');
+        for (const side of [-1, 1])
+            for (const z of [-axle, axle])
+                drawWheel(mesh, [side * 0.83, wheelRadius, stretchedZ(z, stretch)], side, 'rubber', 'rubber');
+        return;
+    }
+    const plain = state === 'cast';
+    drawLoft(mesh, body, loftOf(model, null, warp), paint, plain ? paint : 'carGlass');
+    if (warp.melt) {
+        // The trim has run with the paint; only the wheels at the end still standing keep their shape.
+        for (const side of [-1, 1])
+            drawWheel(
+                mesh,
+                [side * 0.83, wheelRadius, -warp.end * axle],
+                side,
+                plain ? paint : 'rubber',
+                plain ? paint : 'chrome',
+            );
+        return;
+    }
+    mesh.box(
+        plain ? paint : 'metalDark',
+        [-0.8, 0.22, stretchedZ(-1.95, stretch)],
+        [0.8, 0.31, stretchedZ(1.95, stretch)],
+        ['top'],
+    );
+    for (const side of [-1, 1]) drawFlank(mesh, paint, side, body, plain, stretch, model === 'twin');
+    drawEnds(mesh, paint, plain, model === 'twin', stretch);
+};
+
 /** A car, its bonnet towards +z, in `paint`: lofted body, glass, bumpers, lamps, mirrors and wheels. */
 export const addCar = (
     context: ChunkContext,
     placement: PropPlacement,
     paint: MaterialKey,
-    options: { model?: CarModel; state?: CarState } = {},
+    options: { model?: CarModel; state?: CarState; form?: CarForm; stretch?: number; end?: number } = {},
 ): void =>
     context.withFrame(placement, () => {
-        const { mesh } = context;
-        const model = options.model ?? 'saloon';
-        const state = options.state ?? 'parked';
-        const body = bodies[model];
-        if (state === 'covered') {
-            const folds = 9 + (Math.abs(placement.position[0] * 7 + placement.position[1] * 3) % 5);
-            drawLoft(mesh, body, loftOf(model, { inflate: 0.05, folds }), 'carCover', 'carCover');
-            for (const side of [-1, 1])
-                for (const z of [-axle, axle]) drawWheel(mesh, [side * 0.83, wheelRadius, z], side, 'rubber', 'rubber');
-        } else {
-            const plain = state === 'cast';
-            drawLoft(mesh, body, loftOf(model, null), paint, plain ? paint : 'carGlass');
-            mesh.box(plain ? paint : 'metalDark', [-0.8, 0.22, -1.95], [0.8, 0.31, 1.95], ['top']);
-            for (const side of [-1, 1]) drawFlank(mesh, paint, side, body, plain);
-            drawEnds(mesh, paint, plain);
+        const form = options.form ?? 'whole';
+        const stretch = form === 'stretched' ? (options.stretch ?? stretches[0]) : 1;
+        const spec: CarSpec = {
+            model: form === 'twoFaced' ? 'twin' : (options.model ?? 'saloon'),
+            state: options.state ?? 'parked',
+            paint,
+            warp: { stretch, melt: form === 'melted' ? 1 : 0, end: options.end ?? 1 },
+            folds: 9 + (Math.abs(placement.position[0] * 7 + placement.position[1] * 3) % 5),
+        };
+        if (form === 'upended') {
+            // Stood on its back bumper, belly towards -z, filling a square of ground under its own height.
+            const pose = { pitch: -Math.PI / 2 };
+            context.mesh.withFrame({ position: [0, 0.7], turns: 0, pose }, () => drawCar(context.mesh, spec), 2.32);
+            context.addBoxCollider({ x0: -0.95, z0: -0.78, x1: 0.95, z1: 0.5 });
+            return;
         }
-        context.addBoxCollider({ x0: -0.95, z0: -2.3, x1: 0.95, z1: 2.3 });
+        drawCar(context.mesh, spec);
+        const reach = 2.3 + stretchShift(stretch);
+        context.addBoxCollider({ x0: -0.95, z0: -reach, x1: 0.95, z1: reach });
     });
 
 /**
  * A car as a place leaves it, drawn from `random`: in a faded paint, a saloon or now and then an estate,
- * and with odds `coverOdds` under a dust sheet, as if no one were coming back for it.
+ * and with odds `coverOdds` under a dust sheet, as if no one were coming back for it. Now and then the
+ * dream has got at it: two-faced, or melting where it stands.
  */
 export const addParkedCar = (
     context: ChunkContext,
     placement: PropPlacement,
     random: SeededRandom,
     coverOdds = 0.14,
-): void =>
+): void => {
+    const form = random.chance(0.08) ? random.pick(['twoFaced', 'melted'] as const) : 'whole';
     addCar(context, placement, random.pick(carPaints), {
         model: random.chance(0.3) ? 'estate' : 'saloon',
-        state: random.chance(coverOdds) ? 'covered' : 'parked',
+        state: form !== 'melted' && random.chance(coverOdds) ? 'covered' : 'parked',
+        form,
+        end: random.chance(0.5) ? 1 : -1,
     });
-
-/** A car where no car should be: parked, under its sheet, or cast whole in plaster, marble, porcelain or bronze. */
-export const addStrayCar = (context: ChunkContext, placement: PropPlacement, random: SeededRandom): void => {
-    const state = random.weighted<CarState>({ parked: 1, covered: 1, cast: 1.2 });
-    const paint =
-        state === 'cast'
-            ? random.pick(['plasterCast', 'marbleStatuary', 'porcelain', 'bronze'] as const)
-            : random.pick(carPaints);
-    addCar(context, placement, paint, { model: random.chance(0.3) ? 'estate' : 'saloon', state });
 };
+
+/**
+ * A car where no car should be: parked, under its sheet, or cast whole in plaster, marble, porcelain or
+ * bronze; and as often as not bent by the dream, two-faced, melting, or, out under the sky, stood on its
+ * tail.
+ */
+export const addStrayCar = (context: ChunkContext, placement: PropPlacement, random: SeededRandom): void => {
+    // Only under the sky: a stray may be lifted off the ground, and a car on its tail is 4.6 metres tall.
+    const form = random.weighted<CarForm>({
+        whole: 1.2,
+        twoFaced: 0.8,
+        melted: 0.9,
+        upended: context.isOutdoor ? 0.8 : 0,
+    });
+    const sheeted = form === 'whole' || form === 'twoFaced';
+    const state = random.weighted<CarState>({ parked: 1, covered: sheeted ? 1 : 0, cast: 1.2 });
+    addCar(context, placement, strayPaint(random, state), {
+        model: random.chance(0.3) ? 'estate' : 'saloon',
+        state,
+        form,
+        end: random.chance(0.5) ? 1 : -1,
+    });
+};
+
+/** A limousine with no end to it, lying in a room that has no use for one: as long as `length` allows. */
+export const addStretchedCar = (context: ChunkContext, placement: PropPlacement, random: SeededRandom): void => {
+    const state = random.weighted<CarState>({ parked: 2, cast: 1 });
+    addCar(context, placement, strayPaint(random, state), {
+        state,
+        form: 'stretched',
+        stretch: random.pick(stretches),
+    });
+};
+
+/** The length of the longest stretched car, bumper to bumper. */
+export const stretchedCarLength = 4.6 + 2 * stretchShift(stretches[stretches.length - 1]);
+
+const strayPaint = (random: SeededRandom, state: CarState): MaterialKey =>
+    state === 'cast'
+        ? random.pick(['plasterCast', 'marbleStatuary', 'porcelain', 'bronze'] as const)
+        : random.pick(carPaints);

@@ -13,7 +13,7 @@ import {
     addTinyDoor,
     type DoorwayFill,
 } from '../construction/elements/surreal';
-import { addStrayCar } from '../construction/props/car';
+import { addStrayCar, addStretchedCar, stretchedCarLength } from '../construction/props/car';
 import { addArcadeCabinet, addVendingMachine } from '../construction/props/cityProps';
 import {
     addArmchair,
@@ -187,6 +187,12 @@ const strays: Stray[] = [
         size: [1.9, 4.6],
         height: 1.5,
         draw: (context, placement) => addStrayCar(context, placement, context.random),
+    },
+    {
+        home: 'street',
+        size: [1.9, stretchedCarLength],
+        height: 1.5,
+        draw: (context, placement) => addStretchedCar(context, placement, context.random),
     },
     { home: 'land', size: [3.5, 1.8], height: 2.4, draw: addSwingSet },
     {
