@@ -279,31 +279,31 @@ export class App {
         await this.library.build((fraction) => this.title.showProgress(fraction * 0.8, 'Generating surfaces…'));
         this.title.showProgress(0.85, 'Laying out the halls…');
         void this.layout.exit;
-        const resumed = this.placePlayer();
+        this.placePlayer();
         this.streamer.update([this.player.position.x, this.player.position.z], Number.POSITIVE_INFINITY);
         this.title.showProgress(0.95, 'Spreading the light…');
         if (!this.options.flatLight)
             this.lightField.update([this.player.position.x, this.player.position.z], Number.POSITIVE_INFINITY);
         this.atmosphere.update(0, this.camera, Number.POSITIVE_INFINITY);
         this.renderer.compile(this.scene, this.camera);
-        this.title.showReady(resumed, this.homecoming);
+        this.title.showReady(this.homecoming);
         if (this.options.debugView) this.title.visible = false;
         requestAnimationFrame(this.frame);
     }
 
     /** Puts the player where they left off, at the debug view, or asleep in bed at the start of a game. */
-    private placePlayer(): boolean {
+    private placePlayer(): void {
         const { debugView } = this.options;
         const saved = this.layout.save.player;
         if (debugView) {
             const [x, z] = debugView.position;
             const ground = this.streamer.ensure(chunkAt(x, z, worldConfig.chunkSize)).ground([x, z]);
             this.player.teleport([x, ground + debugView.height, z], debugView.yaw, debugView.pitch);
-            return false;
+            return;
         }
         if (saved) {
             this.player.teleport(saved.position, saved.yaw);
-            return true;
+            return;
         }
         const origin = this.streamer.ensure({ x: 0, z: 0 });
         const spawn = origin.spawn ?? { position: [8, 8], yaw: 0, height: origin.elevation };
@@ -311,7 +311,6 @@ export class App {
         // Asleep in bed with the eyes shut, to wake once they enter. They already stand where they will get
         // up, so the world loads and lights around the bedroom.
         if (spawn.bed) this.playScene(wakingUp(spawn.bed, spawn), (stood) => this.standUp(stood));
-        return false;
     }
 
     /** Plays a scene of the eye, then `then`. */

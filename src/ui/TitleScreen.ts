@@ -104,16 +104,17 @@ export class TitleScreen {
         murmur(this.status, message);
     }
 
-    /** `home` when the player came home through the exit and has yet to sleep; `awake` once they have woken. */
-    showReady(resumed: boolean, ending?: 'home' | 'awake'): void {
+    /**
+     * Says nothing under the title once loaded, unless the dream has ended: `home` when the player came home
+     * through the exit and has yet to sleep; `awake` once they have woken.
+     */
+    showReady(ending?: 'home' | 'awake'): void {
         const message =
             ending === 'home'
                 ? 'You are home. Get some sleep.'
                 : ending === 'awake'
                   ? 'You woke from this dream once. The way out is still there.'
-                  : resumed
-                    ? 'The dream remembers where you were.'
-                    : 'Somewhere, a door has been left open.';
+                  : '';
         this.showProgress(1, message);
         this.root.classList.remove('loading');
         this.enterButton.removeAttribute('disabled');

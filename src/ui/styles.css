@@ -107,7 +107,7 @@ body {
 .title-screen .card {
     position: absolute;
     left: clamp(28px, 9vw, 150px);
-    bottom: clamp(36px, 15vh, 170px);
+    top: 46vh;
     width: min(560px, 84vw);
 }
 
@@ -160,7 +160,6 @@ body {
     font: 11px / 1 var(--mono);
     color: var(--paper-faint);
     white-space: nowrap;
-    transition: opacity 2.5s ease;
 }
 
 .title-screen.loading .progress::after {
@@ -169,8 +168,9 @@ body {
     animation: blink 1.1s steps(1) infinite;
 }
 
-.title-screen:not(.loading) .progress {
-    opacity: 0;
+.title-screen:not(.loading) .progress,
+.title-screen .status:empty {
+    display: none;
 }
 
 .title-screen .buttons {
