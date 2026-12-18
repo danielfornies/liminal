@@ -51,8 +51,11 @@ export type PlanLighting = {
     /** The most lights the plan may give; dead fixtures do not count. */
     budget: number;
     corridor: (point: Vec2, axis: Axis, state: FixtureState) => void;
-    /** How far a corridor fixture runs either way along its corridor. */
-    reach?: number;
+    /**
+     * How far a corridor fixture runs either way along its corridor, so that it keeps clear of the walls at the
+     * corridor's ends: 0 for a fixture hanging at a point.
+     */
+    reach: number;
     room?: (room: PlanRoom, state: FixtureState) => void;
     /** Odds that a room has a fixture at all. */
     roomOdds?: number;
@@ -241,7 +244,9 @@ export const alongRoomWall = (
     const count = Math.floor((length - 0.2 - size[0]) / spacing) + 1;
     let placed = 0;
     for (let k = 0; k < count; k++) {
-        const placement = claimAgainstRoomWall(context, room.rect, side, size, depth, (k - (count - 1) / 2) * spacing);
+        const offset = (k - (count - 1) / 2) * spacing;
+        // Nothing stands in the way into the room, nor against a doorway's casing.
+        const placement = claimAgainstRoomWall(context, room.rect, side, size, depth, offset, doorApproaches(room));
         if (!placement) continue;
         place(placement);
         placed++;

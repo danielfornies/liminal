@@ -138,8 +138,10 @@ const fitLockers = (context: ChunkContext, room: PlanRoom): void => {
     }
     const doors = doorSidesOf(room);
     const blank = ends.filter((side) => !doors.includes(side));
-    if (long >= 4) for (const side of blank) wallLockers(side);
-    const end = blank[0];
+    const lockered = long >= 4 ? blank : [];
+    for (const side of lockered) wallLockers(side);
+    // A mirror goes up only on an end the lockers have left bare.
+    const end = blank.find((side) => !lockered.includes(side));
     if (end && context.random.chance(0.5)) addRoomWallPanel(context, room, end, 1.2, [1.1, 2], 'chrome', 'metalDark');
 };
 
@@ -217,6 +219,7 @@ const changingSuite = (
         odds: { flickering: 0.12, dead: 0.12 },
         budget: 16,
         corridor: (point, axis, state) => addTubeLight(context, point, axis, state),
+        reach: tubeReach,
         room: (room, state) => {
             const { long, axis } = roomShape(room);
             const [x, z] = roomCentre(room);
@@ -433,6 +436,7 @@ const fillPlantFloor = (context: ChunkContext, basement: Basement): void => {
                 state,
                 cableTop: context.ceilingHeight,
             }),
+        reach: 0,
         room: (room, state) => addTubeLight(context, roomCentre(room), 'x', state),
     });
     pipeCorridors(context, plan, anchor);

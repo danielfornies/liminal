@@ -126,6 +126,21 @@ const addFrond = (mesh: MeshBatcher, base: Vec3, angle: number, length: number, 
     }
 };
 
+/**
+ * `length` cut back, a fifth at a time, until a frond from `base` towards `angle` reaches nothing solid, as a palm
+ * stood by a wall grows its fronds along it rather than through it.
+ */
+const fittedFrond = (context: ChunkContext, base: Vec3, angle: number, length: number, rise: number): number => {
+    const tip = (reach: number): Vec3 => [
+        base[0] + Math.cos(angle) * reach,
+        base[1] + rise * Math.sin(Math.PI * 0.85) - reach * 0.25,
+        base[2] + Math.sin(angle) * reach,
+    ];
+    let fitted = length;
+    while (fitted > 0.3 && context.isSolidNear(tip(fitted + 0.05), 0.08)) fitted = Math.max(0.3, fitted * 0.8);
+    return fitted;
+};
+
 /** A pot of one of three sorts: flared terracotta, plain beige plastic or a squat concrete tub. */
 const addPot = (context: ChunkContext, kind: 'terracotta' | 'plasticBeige' | 'concrete'): number => {
     const { mesh } = context;
@@ -215,7 +230,8 @@ export const addPlant = (context: ChunkContext, placement: PropPlacement, height
         const fronds = random.integer(6, 10);
         for (let frond = 0; frond < fronds; frond++) {
             const angle = (frond / fronds) * Math.PI * 2 + random.range(-0.25, 0.25);
-            addFrond(mesh, lean, angle, random.range(0.4, 0.8), random.range(0.1, 0.35));
+            const rise = random.range(0.1, 0.35);
+            addFrond(mesh, lean, angle, fittedFrond(context, lean, angle, random.range(0.4, 0.8), rise), rise);
         }
         for (let shoot = 0; shoot < 3; shoot++)
             addFrond(mesh, lean, random.range(0, Math.PI * 2), random.range(0.2, 0.3), random.range(0.35, 0.5));

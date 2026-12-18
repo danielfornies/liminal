@@ -262,6 +262,31 @@ export class ChunkContext {
     }
 
     /**
+     * Whether `point`, in the current frame, lies within `radius` of anything solid built so far, or of an edge
+     * wall: a wall, a column, a piece of furniture. Collision shapes stand in for the things themselves, so it is a fair guess
+     * rather than exact.
+     */
+    isSolidNear(point: Vec3, radius = 0.05): boolean {
+        const [x, y, z] = this.mesh.toChunk(point);
+        // The edge walls go up after the room's contents, so they count before their colliders exist.
+        const inner = worldConfig.wallHalfThickness + radius;
+        const walled = (side: Side) => this.info.edges[side].shape.kind !== 'open';
+        if (
+            (walled('w') && x < inner) ||
+            (walled('e') && x > this.size - inner) ||
+            (walled('n') && z < inner) ||
+            (walled('s') && z > this.size - inner)
+        )
+            return true;
+        return this.colliders.some(
+            (collider) =>
+                (collider.bottom ?? Number.NEGATIVE_INFINITY) <= y &&
+                (collider.top ?? Number.POSITIVE_INFINITY) >= y &&
+                pushOut([x, z], radius, collider) !== null,
+        );
+    }
+
+    /**
      * Whether a circle of `radius` at `point` stands on plain floor at height `floor`, clear of everything
      * built so far that reaches into the heights `span`: no collider, no floor within that reach, no pit
      * that a floor at that height does not cover, no rise in the ground, and inside the chunk. Doors check

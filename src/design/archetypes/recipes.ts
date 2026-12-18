@@ -373,6 +373,7 @@ export const claimAgainstRoomWall = (
     size: Vec2,
     depth = size[1] / 2,
     offset = 0,
+    avoid: readonly Rect[] = [],
 ): PropPlacement | null => {
     const wallLength = side === 'n' || side === 's' ? room.x1 - room.x0 : room.z1 - room.z0;
     const reach = Math.max(0, wallLength / 2 - size[0] / 2 - 0.1);
@@ -384,7 +385,9 @@ export const claimAgainstRoomWall = (
     }[side];
     const wallFace = atBorder ? worldConfig.wallHalfThickness : interiorWallHalfThickness;
     const placement = againstRoomWall(room, side, depth + wallFace, Math.max(-reach, Math.min(reach, offset)));
-    return context.placement.claim(footprintOf(placement, size), { borderMargin: 0.05 }) ? placement : null;
+    const footprint = footprintOf(placement, size);
+    if (avoid.some((rect) => rectsOverlap(rect, footprint))) return null;
+    return context.placement.claim(footprint, { borderMargin: 0.05 }) ? placement : null;
 };
 
 /**

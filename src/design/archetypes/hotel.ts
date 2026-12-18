@@ -591,6 +591,7 @@ const hotelWing: Archetype = {
             corridor: (point, _axis, state) => {
                 if (state !== 'dead') addFlushLight(context, point, state === 'flickering' ? 4 : 6);
             },
+            reach: 0,
             room: (room, state) => {
                 if (state !== 'dead') addFlushLight(context, roomCentre(room), 5);
             },
