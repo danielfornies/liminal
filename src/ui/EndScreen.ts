@@ -10,7 +10,7 @@ export const formatDuration = (seconds: number): string => {
     return hours ? `${hours}:${pad(minutes)}:${pad(rest)}` : `${minutes}:${pad(rest)}`;
 };
 
-/** The card shown on reaching the exit and waking up: how long it took, and what next. */
+/** The card shown on waking up for real, home through the exit: how long it took, and what next. */
 export class EndScreen {
     private readonly root: HTMLDivElement;
     private readonly summary = element('p', { className: 'status' });
@@ -34,9 +34,7 @@ export class EndScreen {
     show(stats: { seconds: number; places: number }): void {
         const places = `${stats.places} ${stats.places === 1 ? 'place' : 'places'}`;
         this.summary.textContent = `${formatDuration(stats.seconds)} · ${places} dreamed through`;
-        this.root.classList.remove('hidden', 'waking');
-        void this.root.offsetWidth;
-        this.root.classList.add('waking');
+        this.root.classList.remove('hidden');
     }
 
     hide(): void {

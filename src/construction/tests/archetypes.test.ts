@@ -343,7 +343,7 @@ describe('the bedroom', () => {
         }
     });
 
-    test('wakes the player in bed, and lets them walk from beside it out of the door', () => {
+    test('wakes the player in bed, and lets them walk between the door, the bedside and the way in', () => {
         for (const context of bedrooms()) {
             const { spawn } = context.contents();
             expect(spawn?.bed).toBeDefined();
@@ -351,8 +351,10 @@ describe('the bedroom', () => {
             const [door, ...others] = openingCells(context, graph.count);
             expect(others).toHaveLength(0);
             const reached = flood(graph, door.cells);
-            const [i, j] = (spawn?.position ?? [0, 0]).map((value) => Math.floor(value / cellMeters));
-            expect(graph.surfaces[j * graph.count + i].some((surface) => reached.has(surface))).toBe(true);
+            for (const spot of [spawn?.position, spawn?.homecoming?.position]) {
+                const [i, j] = (spot ?? [-1, -1]).map((value) => Math.floor(value / cellMeters));
+                expect(graph.surfaces[j * graph.count + i]?.some((surface) => reached.has(surface))).toBe(true);
+            }
         }
     });
 });

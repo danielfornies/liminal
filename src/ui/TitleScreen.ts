@@ -51,12 +51,16 @@ export class TitleScreen {
         this.status.textContent = message;
     }
 
-    showReady(resumed: boolean, escaped = false): void {
-        const message = escaped
-            ? 'You woke from this dream once. The way out is still there.'
-            : resumed
-              ? 'The dream remembers where you were.'
-              : 'Ready.';
+    /** `home` when the player came home through the exit and has yet to sleep; `awake` once they have woken. */
+    showReady(resumed: boolean, ending?: 'home' | 'awake'): void {
+        const message =
+            ending === 'home'
+                ? 'You are home. Get some sleep.'
+                : ending === 'awake'
+                  ? 'You woke from this dream once. The way out is still there.'
+                  : resumed
+                    ? 'The dream remembers where you were.'
+                    : 'Ready.';
         this.showProgress(1, message);
         this.enterButton.removeAttribute('disabled');
     }

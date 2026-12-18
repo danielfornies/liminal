@@ -76,6 +76,17 @@ describe('door leaves', () => {
 });
 
 describe('DoorSystem', () => {
+    test('shuts a door at once, wherever it stood, and keeps it shut in the save', () => {
+        const saved: Record<string, number> = {};
+        const system = new DoorSystem(saved);
+        const open = door(1);
+        expect(system.openness(open)).toBe(1);
+        system.shut(open.key);
+        expect(system.openness(open)).toBe(0);
+        expect(system.isOpening(open)).toBe(false);
+        expect(saved[open.key]).toBe(0);
+    });
+
     test('opens a shut door over its swing, remembers it, and closes it again', () => {
         const saved: Record<string, number> = {};
         const system = new DoorSystem(saved);

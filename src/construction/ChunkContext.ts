@@ -10,7 +10,6 @@ import type { Door } from '../types/doors';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
 import { steadyLight } from '../types/lights';
 import {
-    type Bed,
     type Collider,
     type ColliderSpan,
     type FloorRegion,
@@ -320,9 +319,9 @@ export class ChunkContext {
         return { color: new Color(this.info.zone.atmosphere.sun.color).getHex(), behavior: steadyLight, fill: true };
     }
 
-    /** Where a game starts in this room, standing; first waking in `bed`, when given. */
-    setSpawn(position: Vec2, yaw: number, bed?: Bed): void {
-        this.spawn = { position, yaw, bed };
+    /** Where a game starts in this room, standing; first waking in `bed`, when given. See {@link Spawn}. */
+    setSpawn(position: Vec2, yaw: number, home?: Pick<Spawn, 'bed' | 'homecoming'>): void {
+        this.spawn = { position, yaw, ...home };
     }
 
     /** Marks the way out of the world: reaching within `radius` of `position` ends the game. */
@@ -372,6 +371,10 @@ export class ChunkContext {
                 bed: this.spawn.bed && {
                     pillow: [this.spawn.bed.pillow[0] + ox, this.spawn.bed.pillow[1], this.spawn.bed.pillow[2] + oz],
                     facing: this.spawn.bed.facing,
+                },
+                homecoming: this.spawn.homecoming && {
+                    position: [this.spawn.homecoming.position[0] + ox, this.spawn.homecoming.position[1] + oz],
+                    yaw: this.spawn.homecoming.yaw,
                 },
             },
             exit: this.exit && {

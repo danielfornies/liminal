@@ -1,0 +1,11 @@
+import { emptySave, parseSave } from '../worldSave';
+
+describe('worldSave', () => {
+    test('keeps whether the player has woken, home through the exit', () => {
+        for (const awake of [true, false]) {
+            const save = { ...emptySave(), escaped: { seconds: 60, places: 4 }, awake };
+            expect(parseSave(JSON.parse(JSON.stringify(save))).awake).toBe(awake);
+        }
+        expect(parseSave({ ...emptySave(), awake: 'yes' }).awake).toBeUndefined();
+    });
+});

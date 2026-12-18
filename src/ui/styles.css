@@ -275,14 +275,17 @@ dd {
     box-shadow: 0 -2vh 6vh 4vh #000;
 }
 
-/* Reaching the exit: the world whites out, and the card comes up out of the light. */
-.end-screen.waking::before {
-    content: '';
-    position: absolute;
+/* Stepping through the exit: the world whites out, and home comes up out of the light. */
+.whiteout {
+    position: fixed;
     inset: 0;
     background: #fff;
+    opacity: 0;
     pointer-events: none;
-    animation: wake-flash 3s ease-in forwards;
+}
+
+.whiteout.flash {
+    animation: wake-flash 3.5s ease-in forwards;
 }
 
 @keyframes wake-flash {

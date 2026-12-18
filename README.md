@@ -1,6 +1,6 @@
 # Wake Up
 
-A walking simulator through endless empty places: thermal baths and saunas, offices, a grand hotel and a mirror palace, night streets, back alleys, an arcade, a car park, concrete halls, empty lots, a desert and a white-tiled dream of pools, each leaking into the next. Every game starts with you waking up in your bedroom; open its door and you are out in the world, and somewhere in it there is a way out. Reach the exit to wake up. Built with three.js and TypeScript.
+A walking simulator through endless empty places: thermal baths and saunas, offices, a grand hotel and a mirror palace, night streets, back alleys, an arcade, a car park, concrete halls, empty lots, a desert and a white-tiled dream of pools, each leaking into the next. Every game starts with you waking up in your bedroom; open its door and you are out in the world, and somewhere in it there is a way out. The exit leads home to your real bedroom: go to sleep there, and wake up for real. Built with three.js and TypeScript.
 
 ```sh
 pnpm install
@@ -16,7 +16,7 @@ pnpm build
 | Key | Action |
 | --- | --- |
 | WASD / Shift | walk / run |
-| E | open or close the door you look at |
+| E | open or close the door you look at; at home, go to sleep in the bed |
 | M | map |
 | G | graphics quality (high → medium → low) |
 | N | music on / off |
@@ -207,11 +207,11 @@ The import measures every second of every track (level, brightness, low end, noi
 
 Every game starts in the player's bedroom (`archetypes/bedroom.ts`, zone `bedroom` in `zones/home.ts`), held at the origin by `worldConfig.bedroomConfig`. It is the same room in every world: the archetype is `sameInEveryWorld`, so its random stream leaves out the seed, and the layout gives it fixed edges, walls on three sides and one shut panelled door (`planDoor`) on the fourth. The room fills the chunk's north-west corner; the rest of the chunk lies sealed behind its walls. No oddity or dressing ever reaches it.
 
-A new game opens with the eyes shut. Once you enter, `player/WakeUp.ts` moves the eye from the pillow: the eyes open and blink (`ui/Eyelids.ts`), you sit up, swing round onto the edge of the bed and stand facing the door, and the controls are yours. Open the door and the world lies beyond it. A world first played before there was a bedroom keeps the hall it started in.
+A new game opens with the eyes shut. Once you enter, `player/sleep.ts` moves the eye from the pillow: the eyes open and blink (`ui/Eyes.ts`), you sit up, swing round onto the edge of the bed and stand facing the door, and the controls are yours. Open the door and the world lies beyond it. A world first played before there was a bedroom keeps the hall it started in.
 
 ## The exit
 
-One chunk, 5 to 8 chunks from the bedroom (`worldConfig.exit`), holds a glowing door marked EXIT; where it is depends on the seed and is kept in the save. Walking through it wakes you up: the view whites out, and the card shows how long it took and how many places you dreamed through.
+One chunk, 5 to 8 chunks from the bedroom (`worldConfig.exit`), holds a glowing door marked EXIT; where it is depends on the seed and is kept in the save. Walking through it takes you home: the view whites out and clears on you standing just inside your bedroom door, the real bedroom this time, its door locked on the dream behind you. Look at the bed and press **E** to sleep: you lie down, your eyes close, and you wake again, in the real world. Then the card shows how long it took and how many places you dreamed through; keep wandering, and the door opens on the dream again. Where you are in this ending is kept in the save (`escaped`, `awake`).
 
 ## Detail and budgets
 

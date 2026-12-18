@@ -85,5 +85,11 @@ export type LightFixture = { position: Vec3; color: number; candela: number; beh
 /** Where the sleeper lies: their eye on the pillow, and the yaw their feet point along. */
 export type Bed = { pillow: Vec3; facing: number };
 
-/** Where a game starts: standing at `position`, facing `yaw`; first waking in `bed`, when there is one. */
-export type Spawn = { position: Vec2; yaw: number; bed?: Bed };
+/** Standing at `position`, facing `yaw`. */
+export type Stance = { position: Vec2; yaw: number };
+
+/**
+ * Where a game starts: standing at `position`, facing `yaw`; first waking in `bed`, when there is one.
+ * `homecoming` is where someone coming home through the exit finds themselves: just inside the door.
+ */
+export type Spawn = Stance & { bed?: Bed; homecoming?: Stance };
