@@ -1,11 +1,13 @@
 import type { ChunkContext } from '../construction/ChunkContext';
 import { hash, SeededRandom } from '../shared/random';
+import { rectAround, rectsOverlap } from '../shared/rect';
 import type { Vec2 } from '../types/geometry';
 import type { FloorRegion, ZoneId } from '../types/world';
 import { regionContains } from '../world/WorldPhysics';
 import { randomTurns } from './archetypes/recipes';
 import { type ArtScale, addArtwork, addTableau, type PieceKind, pieceOf } from './artworks';
 import { type FurnishingPool, furnishFreely } from './furnishings';
+import { worldConfig } from './worldConfig';
 
 /**
  * The last touches to a finished room, after its archetype and before anything strange: a statue in the
@@ -89,8 +91,13 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
     },
 };
 
-/** A point inside the water floor `region` with `half` to spare all round, or none. */
-const pointInWater = (region: FloorRegion, random: SeededRandom, half: number): Vec2 | undefined => {
+/** A point inside the water floor `region` with `half` to spare all round and clear of the `raised` floors, or none. */
+const pointInWater = (
+    region: FloorRegion,
+    raised: readonly FloorRegion[],
+    random: SeededRandom,
+    half: number,
+): Vec2 | undefined => {
     for (let attempt = 0; attempt < 12; attempt++) {
         const point: Vec2 = [
             random.range(region.x0 + half, region.x1 - half),
@@ -102,7 +109,8 @@ const pointInWater = (region: FloorRegion, random: SeededRandom, half: number): 
             [point[0] - half, point[1] + half],
             [point[0] + half, point[1] - half],
         ];
-        if (corners.every((corner) => regionContains(region, corner))) return point;
+        const onSteps = raised.some((step) => rectsOverlap(step, rectAround(point, half)));
+        if (!onSteps && corners.every((corner) => regionContains(region, corner))) return point;
     }
     return undefined;
 };
@@ -119,9 +127,10 @@ const placeInWater = (
     if (!water || water.x1 - water.x0 < 2 || water.z1 - water.z0 < 2) return false;
 
     const room = context.ceilingHeight - water.height - 0.2;
-    const piece = pieceOf(context, random, random.weighted(kinds), room);
+    const piece = pieceOf(context, random, random.weighted(kinds), room, worldConfig.waterLevel - water.height);
     if (!piece) return false;
-    const position = pointInWater(water, random, Math.max(...piece.half) + 0.2);
+    const raised = context.waterFloors.filter((floor) => floor.height > water.height);
+    const position = pointInWater(water, raised, random, Math.max(...piece.half) + 0.2);
     if (!position) return false;
 
     piece.draw({ position, turns: randomTurns(random), elevation: water.height });

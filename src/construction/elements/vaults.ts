@@ -68,6 +68,12 @@ const addArch = (context: ChunkContext, frame: ArcadeFrame, start: number, radiu
     }
 };
 
+/** How far to move `at` in from the chunk edge `border` on `side` so as to stop at the face of the edge wall there. */
+const edgeWallInset = (context: ChunkContext, side: Side, at: number, border: number): number =>
+    Math.abs(at - border) < 1e-6 && context.info.edges[side].shape.kind !== 'open'
+        ? Math.sign(context.size / 2 - border) * worldConfig.wallHalfThickness
+        : 0;
+
 /**
  * A wall pierced by a row of round arches, from `from` to `to` (axis-aligned). Faces follow the arc
  * exactly, with a curved soffit under each arch; only the piers collide.
@@ -97,9 +103,13 @@ export const addArcade = (context: ChunkContext, from: Vec2, to: Vec2, options: 
         if (!span || span[0] - 0.25 > across + half || span[1] + 0.25 < across - half) return 0;
         return edgeOpeningTop(context, side) + 0.17;
     };
-    const pierBox = (a: number, b: number) => {
+    const pierBox = (start: number, end: number) => {
         const { across, half } = frame;
-        const foot = footOf(a, b);
+        const foot = footOf(start, end);
+        // A pier against an edge wall stands at its face rather than in it.
+        const [startSide, endSide]: [Side, Side] = axis === 'x' ? ['w', 'e'] : ['n', 's'];
+        const a = start + edgeWallInset(context, startSide, start, 0);
+        const b = end + edgeWallInset(context, endSide, end, context.size);
         context.mesh.box(
             frame.material,
             frame.point(a, foot, across - half),
@@ -182,14 +192,10 @@ export const addCeilingBeams = (
     const half = options.width / 2;
     // A beam reaching an edge wall stops at its face, not running on into the reveals of its openings.
     const { size } = context;
-    const inset = (side: Side, at: number, border: number) =>
-        Math.abs(at - border) < 1e-6 && context.info.edges[side].shape.kind !== 'open'
-            ? Math.sign(size / 2 - border) * worldConfig.wallHalfThickness
-            : 0;
-    const x0 = rect.x0 + inset('w', rect.x0, 0);
-    const x1 = rect.x1 + inset('e', rect.x1, size);
-    const z0 = rect.z0 + inset('n', rect.z0, 0);
-    const z1 = rect.z1 + inset('s', rect.z1, size);
+    const x0 = rect.x0 + edgeWallInset(context, 'w', rect.x0, 0);
+    const x1 = rect.x1 + edgeWallInset(context, 'e', rect.x1, size);
+    const z0 = rect.z0 + edgeWallInset(context, 'n', rect.z0, 0);
+    const z1 = rect.z1 + edgeWallInset(context, 's', rect.z1, size);
     for (const axis of axes) {
         const [acrossStart, acrossEnd] = axis === 'x' ? [rect.z0, rect.z1] : [rect.x0, rect.x1];
         for (let across = acrossStart + options.spacing / 2; across < acrossEnd; across += options.spacing) {

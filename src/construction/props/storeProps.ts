@@ -10,7 +10,7 @@ export const addPriceTag = (context: ChunkContext, placement: PropPlacement): vo
         mesh.cylinder('chrome', [0, 0], 0.12, [0, 0.015], { segments: 10 });
         mesh.tube('chrome', [0, 0.015, 0], [0, 1.05, 0], 0.01, 5);
         mesh.box('plasticWhite', [-0.16, 1.02, -0.01], [0.16, 1.34, 0.01]);
-        mesh.box('signOrange', [-0.16, 1.28, -0.012], [0.16, 1.34, 0.012]);
+        mesh.box('signOrange', [-0.162, 1.28, -0.012], [0.162, 1.342, 0.012]);
         for (let line = 0; line < 3; line++) {
             const y = 1.2 - line * 0.05;
             mesh.box('darkPaint', [-0.12, y, 0.011], [0.12 - line * 0.05, y + 0.012, 0.013]);

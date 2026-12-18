@@ -68,7 +68,14 @@ const digOut = (context: ChunkContext, area: Rect, depth: number, options: Basem
         [x0, z1],
     ];
     context.floorHoles.push(area);
-    context.mesh.wall(options.wall, outline, [-depth, 0], 1, { closed: true });
+    // A hair in front of the edge walls' faces, which reach down past the floor into the top of the pit.
+    const faces: Vec2[] = [
+        [x0 + 0.002, z0 + 0.002],
+        [x1 - 0.002, z0 + 0.002],
+        [x1 - 0.002, z1 - 0.002],
+        [x0 + 0.002, z1 - 0.002],
+    ];
+    context.mesh.wall(options.wall, faces, [-depth, 0], 1, { closed: true });
     context.mesh.level(options.floor, area, -depth);
     context.addFloorRegion(area, -depth);
     for (let i = 0; i < 4; i++) {

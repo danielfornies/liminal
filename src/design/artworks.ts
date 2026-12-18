@@ -110,8 +110,17 @@ const styleOf = (context: ChunkContext): ArtStyle => zoneStyles[context.info.rec
 /** What a piece of art takes up, and how to set it down: `half` its footprint each way before turning. */
 export type Piece = { half: Vec2; height: number; draw: (placement: PropPlacement) => void };
 
-/** Makes a piece for a room `room` metres high, or nothing when none fits. */
-type PieceMaker = (context: ChunkContext, random: SeededRandom, room: number, style: ArtStyle) => Piece | undefined;
+/**
+ * Makes a piece for a room `room` metres high, or nothing when none fits. `surface` is how high above the piece's
+ * foot a surface lies that it stands in, as a pool's water.
+ */
+type PieceMaker = (
+    context: ChunkContext,
+    random: SeededRandom,
+    room: number,
+    style: ArtStyle,
+    surface?: number,
+) => Piece | undefined;
 
 /** Poses fit for a statue on a plinth. */
 const statuePoses: readonly FigurePose[] = [
@@ -142,10 +151,12 @@ const visionOf = (random: SeededRandom, pose: FigurePose, strangeness: number): 
     return { style, height: figureHeightOf(pose, style) };
 };
 
-const statue: PieceMaker = (context, random, room, style) => {
+const statue: PieceMaker = (context, random, room, style, surface) => {
     const pose = random.pick(statuePoses);
     const vision = visionOf(random, pose, 0.3);
-    const plinth = random.range(0.4, 1);
+    const drawn = random.range(0.4, 1);
+    // A plinth whose top met the water's surface would flicker through it: it stays a little under.
+    const plinth = surface !== undefined && Math.abs(drawn - surface) < 0.03 ? surface - 0.03 : drawn;
     const scale = Math.min(random.range(0.9, 1.15), (room - plinth - 0.15) / vision.height);
     if (scale < 0.8) return undefined;
     const material = random.chance(0.6) ? random.pick(style.stone) : random.pick(style.metal);
@@ -582,7 +593,8 @@ export const pieceOf = (
     random: SeededRandom,
     kind: PieceKind,
     room = artHeadroom(context),
-): Piece | undefined => namedMakers[kind](context, random, room, styleOf(context));
+    surface?: number,
+): Piece | undefined => namedMakers[kind](context, random, room, styleOf(context), surface);
 
 /** The highest a piece may stand in this room: under its ceiling, or as high as a building outdoors. */
 export const artHeadroom = (context: ChunkContext): number => (context.isOutdoor ? 24 : context.ceilingHeight - 0.2);

@@ -157,8 +157,13 @@ export const buildWallRun = (context: ChunkContext, run: WallRun): void => {
     const { lower, upper, wainscotHeight } = run.finish;
     for (const segment of wallSegments(run.along, run.openings, run.height, run.bottom)) {
         const top = segment.top ?? run.height;
+        // A sill shows its top, unless that lies in the floor's or the ground's plane, as under an opening
+        // level with what it opens from.
+        const middle = (segment.start + segment.end) / 2;
+        const ground = context.groundHeight(run.axis === 'x' ? [middle, (t0 + t1) / 2] : [(t0 + t1) / 2, middle]);
+        const sillShows = segment.isSill && Math.abs(top) > 1e-4 && Math.abs(top - ground) > 1e-3;
         const hidden: BoxFace[] = [
-            ...(segment.isSill ? [] : ['top' as const]),
+            ...(sillShows ? [] : ['top' as const]),
             ...(run.hiddenFaces ?? []),
             ...(segment.isHeader ? [] : ['bottom' as const]),
         ];

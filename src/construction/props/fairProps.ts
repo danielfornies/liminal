@@ -163,7 +163,7 @@ export const addCarousel = (
         const outline = Array.from({ length: 24 }, (_, index) => onCircle((index / 24) * Math.PI * 2, radius, deck));
         context.addFloorPolygon(outline);
         const drum = radius * 0.28;
-        mesh.cylinder('chrome', [0, 0], drum, [deck, canopy], { segments: 12 });
+        mesh.cylinder('chrome', [0, 0], drum, [deck, canopy - 0.01], { segments: 12 });
         mesh.cylinder(paint, [0, 0], drum + 0.05, [canopy - 0.5, canopy], { segments: 12 });
         context.addCircleCollider([0, 0], drum + 0.05, { bottom: deck - 0.5 });
         drawCanopy(mesh, radius + 0.15, canopy, options.stripe);
@@ -304,7 +304,7 @@ const stallStock: Record<StallKind, (context: ChunkContext, half: number, back: 
         const { mesh } = context;
         mesh.box('chrome', [-half + 0.2, 0, back + 0.05], [-half + 1, 0.95, back + 0.65]);
         mesh.box('darkPaint', [-half + 0.25, 1.3, back + 0.01], [half - 0.25, 2.05, back + 0.03]);
-        mesh.box('fairYellow', [-half + 0.25, 1.95, back + 0.02], [half - 0.25, 2.05, back + 0.04]);
+        mesh.box('fairYellow', [-half + 0.24, 1.95, back + 0.02], [half - 0.24, 2.06, back + 0.04]);
     },
 };
 
@@ -324,8 +324,8 @@ export const addStall = (
         const [back, front] = [-1, 0.7];
         mesh.box('fairFence', [-half, 0, back - 0.06], [half, 2.6, back]);
         for (const x of [-half, half - 0.06]) mesh.box('fairFence', [x, 0, back], [x + 0.06, 2.3, front]);
-        mesh.box(options.stripe[0], [-half, 0, front - 0.06], [half, 1, front]);
-        mesh.box('woodPanel', [-half, 1, front - 0.3], [half, 1.05, front + 0.05]);
+        mesh.box(options.stripe[0], [-half + 0.06, 0, front - 0.06], [half - 0.06, 1, front], ['bottom', 'e', 'w']);
+        mesh.box('woodPanel', [-half - 0.02, 1, front - 0.3], [half + 0.02, 1.05, front + 0.05]);
         drawAwning(mesh, half, [back, front], options.stripe);
         stallStock[options.kind](context, half, back);
         context.addBoxCollider({ x0: -half, z0: back - 0.06, x1: half, z1: front });
