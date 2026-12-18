@@ -59,7 +59,7 @@ import { addBench, addLounger, addPlant } from '../construction/props/spaProps';
 import { lerp } from '../shared/math';
 import { typedKeys } from '../shared/objects';
 import { hash, SeededRandom } from '../shared/random';
-import { expandRect, rectArea, rectAround, rectOf, rectsOverlap } from '../shared/rect';
+import { expandRect, rectArea, rectAround, rectContains, rectOf, rectsOverlap } from '../shared/rect';
 import type { PropPlacement, PropPose, QuarterTurns, Rect, Vec2 } from '../types/geometry';
 import { type FloorRegion, type Side, sides, type ZoneId } from '../types/world';
 import { regionContains } from '../world/WorldPhysics';
@@ -266,6 +266,12 @@ const headroom = (context: ChunkContext): number => (context.isOutdoor ? 14 : co
 const ceilingClear = (context: ChunkContext, rect: Rect): boolean =>
     !context.ceilingHoles.some((hole) => rectsOverlap(hole, rect)) &&
     !context.raisedFloors.some((floor) => floor.height > 0.3 && rectsOverlap(floor, rect));
+
+/** Whether a light hangs near the edge of `rect`, where the moulding round a painted sky would cut it. */
+const lightsUnderEdge = (context: ChunkContext, rect: Rect): boolean => {
+    const [outer, inner] = [expandRect(rect, 0.8), expandRect(rect, -0.8)];
+    return context.lights.some(({ position: [x, , z] }) => rectContains(outer, [x, z]) && !rectContains(inner, [x, z]));
+};
 
 /** The half-extents of a footprint `size` once turned, widened to cover any yaw when it is set askew. */
 const halfOf = ([width, depth]: Vec2, turns: QuarterTurns, askew: boolean): Vec2 => {
@@ -576,6 +582,8 @@ const impossibleSky = (context: ChunkContext, random: SeededRandom): boolean => 
         const bottom = Math.min(1.1, context.ceilingHeight * 0.3);
         const top = Math.min(context.ceilingHeight - 0.35, bottom + random.range(1.3, 2.4));
         if (top - bottom < 0.9) return false;
+        const span: Vec2 = [along - width / 2 - 0.16, along + width / 2 + 0.16];
+        if (!context.mountOnWall(side, span, [bottom - 0.1, top + 0.1])) return false;
 
         addSkyWindow(context, side, [along - width / 2, along + width / 2], [bottom, top]);
         return true;
@@ -587,7 +595,7 @@ const impossibleSky = (context: ChunkContext, random: SeededRandom): boolean => 
         const x = random.range(1.8, context.size - 1.8 - width);
         const z = random.range(1.8, context.size - 1.8 - depth);
         const rect = { x0: x, z0: z, x1: x + width, z1: z + depth };
-        if (!ceilingClear(context, expandRect(rect, 0.3))) continue;
+        if (!ceilingClear(context, expandRect(rect, 0.3)) || lightsUnderEdge(context, rect)) continue;
 
         addPaintedSky(context, rect);
         return true;
@@ -613,6 +621,7 @@ const falseDoor = (context: ChunkContext, random: SeededRandom): boolean => {
             e: rectOf(context.size - 1.3, along - 0.75, context.size, along + 0.75),
         }[side];
         if (!context.isClear(sweep) || !context.placement.isFree(sweep, { borderMargin: 0 })) continue;
+        if (!context.mountOnWall(side, [along - 0.7, along + 0.7], [0, 2.4])) continue;
 
         context.placement.reserve(sweep);
         addFalseDoor(context, side, along, {
@@ -666,7 +675,7 @@ const audience = (context: ChunkContext, random: SeededRandom): boolean => {
         const front = depth / 2 - 0.4;
         const focus = random.next();
         if (focus < 0.4) {
-            addCrtMonitor(context, { position: [0, front], turns: 2, elevation: -0.755 }, true);
+            addCrtMonitor(context, { position: [0, front], turns: 2, elevation: -0.735 }, true);
             context.mesh.box('metalDark', [-0.3, 0, front - 0.25], [0.3, 0.02, front + 0.25]);
         } else if (focus < 0.7) {
             addDoorToNowhere(context, { position: [0, front], turns: 2 }, { fill: 'light' });

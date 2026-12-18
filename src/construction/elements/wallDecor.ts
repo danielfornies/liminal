@@ -7,7 +7,8 @@ import { wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import { fixtureLights } from './lighting';
 
 /**
- * A framed panel on the inner face of the edge wall at `side`, its texture stretched across it once.
+ * A framed panel on the inner face of the edge wall at `side`, its texture stretched across it once;
+ * none where something already hangs on that stretch of wall. Returns whether it went up.
  * @param span Metres along the wall.
  * @param heights Bottom and top, in metres above the floor.
  */
@@ -18,9 +19,11 @@ export const addWallPanel = (
     heights: Vec2,
     material: MaterialKey,
     frameMaterial: MaterialKey,
-): void => {
+): boolean => {
     const [start, end] = span;
     const [bottom, top] = heights;
+    const frame = 0.09;
+    if (!context.mountOnWall(side, [start - frame * 2, end + frame * 2], [bottom - frame, top + frame])) return false;
     const point = (along: number, height: number) => wallFacePoint(side, along, height, 0.006);
     context.mesh.quad(
         material,
@@ -33,23 +36,25 @@ export const addWallPanel = (
             [0, 1],
         ],
     );
-    const frame = 0.09;
+    // Each piece's back lies on the wall, where nothing sees it.
     const piece = (along: Vec2, vertical: Vec2, depth: number) =>
         context.mesh.box(
             frameMaterial,
             wallFacePoint(side, along[0], vertical[0], 0),
             wallFacePoint(side, along[1], vertical[1], depth),
+            [side],
         );
     piece([start - frame, start], [bottom - frame, top + frame], 0.08);
     piece([end, end + frame], [bottom - frame, top + frame], 0.08);
     piece([start, end], [top, top + frame], 0.08);
     // A hair above the foot, so a panel standing on a floor never lays its sill's top in the floor.
     piece([start - frame * 2, end + frame * 2], [bottom - frame, bottom + 0.002], 0.18);
+    return true;
 };
 
 /** A glowing window with a light inside the room, so it seems to let daylight in. */
 export const addWindow = (context: ChunkContext, side: Side, span: Vec2, heights: Vec2): void => {
-    addWallPanel(context, side, span, heights, 'window', 'plaster');
+    if (!addWallPanel(context, side, span, heights, 'window', 'plaster')) return;
     const lightPosition = wallFacePoint(side, (span[0] + span[1]) / 2, (heights[0] + heights[1]) / 2, 1.4);
     context.addLight(lightPosition, { ...fixtureLights.window, behavior: steadyLight });
 };

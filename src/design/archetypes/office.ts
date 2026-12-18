@@ -53,6 +53,7 @@ import {
     claimAgainstRoomWall,
     fixtureState,
     gridCenters,
+    meetsEdgeDoor,
     preferredAxis,
     randomTurns,
 } from './recipes';
@@ -184,6 +185,8 @@ const backrooms: Archetype = {
                 const start = along + random.range(0.4, cellSize - 1.8);
                 openings.push({ start, end: start + random.range(1, 1.4), height: 2.2 });
             }
+            // A wall that would run into a door in the edge wall is left out: the maze only opens up.
+            if (meetsEdgeDoor(context, edge.from, edge.to, 0.1)) continue;
             buildInteriorWall(context, edge.from, edge.to, { openings, thickness: 0.2 });
         }
         for (const x of gridCenters(size, cellSize)) {

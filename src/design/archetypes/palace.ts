@@ -28,6 +28,7 @@ import {
     type AxisFrame,
     axisFrame,
     claimAgainstRoomWall,
+    clearOfEdgeDoors,
     gridCenters,
     isSolidAt,
     preferredAxis,
@@ -55,7 +56,7 @@ const mirrorWall = (context: ChunkContext, side: Side, top: number): void => {
     for (const along of gridCenters(size, 3.2)
         .map((value) => value + 1.6)
         .filter((value) => value < size - 0.5)) {
-        if (!isSolidAt(context, side, along, 0.6)) continue;
+        if (!isSolidAt(context, side, along, 0.7)) continue;
 
         const [x, , z] = wallFacePoint(side, along, 0, 0.3);
         addColumn(context, [x, z], { style: 'round', radius: 0.22, material: 'marbleWhite' });
@@ -189,7 +190,13 @@ const enfilade: Archetype = {
         const frame = axisFrame(preferredAxis(context));
         const middle = size / 2;
         const doorway = random.range(2.2, 3);
-        const rooms = [0, size / 3, (size * 2) / 3, size];
+        // Its walls run from one edge wall to the other: clear of the doors in them, or not at all.
+        const walls: number[] = [];
+        for (const third of [size / 3, (size * 2) / 3]) {
+            const at = clearOfEdgeDoors(context, frame.acrossSides, third, 0.2, [walls.at(-1) ?? 0, size], 3);
+            if (at !== null) walls.push(at);
+        }
+        const rooms = [0, ...walls, size];
         for (const along of rooms.slice(1, -1)) {
             buildInteriorWall(context, frame.point(along, 0), frame.point(along, size), {
                 thickness: 0.4,
@@ -198,7 +205,7 @@ const enfilade: Archetype = {
             for (const sign of [-1, 1] as const)
                 flankDoorway(context, frame, along + sign * 0.6, doorway / 2 + 0.5, sign);
         }
-        for (let room = 0; room < 3; room++) {
+        for (let room = 0; room < rooms.length - 1; room++) {
             const along = (rooms[room] + rooms[room + 1]) / 2;
             addChandelier(context, frame.point(along, middle), ceilingHeight - 3.6, 1.1);
             const across = random.pick([middle - 4.8, middle + 4.8]);
@@ -211,7 +218,7 @@ const enfilade: Archetype = {
                 );
         }
         for (const side of frame.acrossSides) {
-            for (let room = 0; room < 3; room++) {
+            for (let room = 0; room < rooms.length - 1; room++) {
                 const along = (rooms[room] + rooms[room + 1]) / 2;
                 if (isSolidAt(context, side, along, 1.4))
                     addWallPanel(context, side, [along - 1.1, along + 1.1], [1, ceilingHeight - 2.8], 'chrome', 'gold');

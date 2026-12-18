@@ -157,7 +157,8 @@ const addLeaf = (
     { hinge, width, angle, toward }: { hinge: number; width: number; angle: number; toward: 1 | -1 },
 ): void => {
     const { axis, at, into } = door;
-    const face = at + into * planWallHalf;
+    // A hair off the wall's face, where the hinge end would lie in the plane of the casing's back.
+    const face = at + into * (planWallHalf + 0.001);
     const [alongDirection, acrossDirection] = [Math.cos(angle) * toward, Math.sin(angle) * into];
     const tipAlong = hinge + alongDirection * width;
     const tipAcross = face + acrossDirection * width;

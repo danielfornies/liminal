@@ -314,7 +314,7 @@ const drawEnds = (mesh: MeshBatcher, paint: MaterialKey, plain: boolean) => {
     for (const x of [-0.62, 0.62]) {
         mesh.roundedBox(chrome, [x - 0.17, 0.58, 2.2], [x + 0.17, 0.74, 2.26], 0.04, 1);
         mesh.roundedBox(plain ? paint : 'plasticWhite', [x - 0.14, 0.6, 2.24], [x + 0.14, 0.72, 2.275], 0.03, 1);
-        mesh.roundedBox(plain ? paint : 'plasticRed', [x - 0.19, 0.64, -2.3], [x + 0.17, 0.8, -2.22], 0.03, 1);
+        mesh.roundedBox(plain ? paint : 'plasticRed', [x - 0.19, 0.64, -2.305], [x + 0.17, 0.8, -2.22], 0.03, 1);
     }
     mesh.roundedBox(plain ? paint : 'metalDark', [-0.38, 0.52, 2.2], [0.38, 0.74, 2.262], 0.02, 1);
     if (!plain)

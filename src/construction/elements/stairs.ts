@@ -58,13 +58,16 @@ export const addFlight = (context: ChunkContext, options: FlightOptions): Flight
     const rise = (options.to - options.from) / steps;
     const material = options.material ?? 'concrete';
     const support = options.support ?? { kind: 'solid', base: Math.min(options.from, options.to) };
+    const descends = options.to < options.from;
     for (let step = 1; step <= steps; step++) {
         const top = options.from + step * rise;
         const outline = stepOutline(options, (step - 1) * tread, step * tread);
         const bottom = support.kind === 'solid' ? support.base : top - (support.thickness ?? 0.32);
-        // A solid step with no height is the floor it lands on: drawn, it would flicker against that floor.
+        // Going down, the last step is drawn a hair above the floor it lands on, rather than in its plane;
+        // a solid one with no height is that floor, and is not drawn at all.
+        const drawnTop = top + (descends && step === steps ? 0.002 : 0);
         if (top - bottom > 1e-6)
-            context.mesh.prism(material, outline, [bottom, top], {
+            context.mesh.prism(material, outline, [bottom, drawnTop], {
                 sides: options.sideMaterial ?? material,
                 hidden: ['bottom'],
             });
@@ -140,7 +143,9 @@ export const addSpiralStair = (context: ChunkContext, options: SpiralOptions): n
     const thickness = options.thickness ?? 0.28;
     for (let step = 1; step <= steps; step++) {
         const top = options.from + step * rise;
-        const angles: Vec2 = [startAngle + (step - 1) * turn, startAngle + step * turn + turn * 0.04];
+        // Each step reaches a little under the next; the last stops where the stair does, at its landing.
+        const overlap = step < steps ? turn * 0.04 : 0;
+        const angles: Vec2 = [startAngle + (step - 1) * turn, startAngle + step * turn + overlap];
         const outline = wedge(center, [inner, outer], angles);
         context.mesh.prism(material, outline, [top - thickness, top]);
         context.addFloorPolygon(outline.map(([x, z]): Vec3 => [x, top, z]));

@@ -865,21 +865,18 @@ export const hangPainting = (
     const [x1, , z1] = wallFacePoint(side, along + options.width / 2 + 0.1, 0, 0.5);
     const strip = { x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1) };
     if (!context.isClear(strip) || !context.placement.isFree(strip, { borderMargin: 0 })) return false;
+    const height = options.width / paintingAspect[options.subject];
+    const bottom = Math.max(0.5, (options.centre ?? 1.6) - height / 2);
+    const trim = Math.max(0.05, options.width * 0.06);
+    const covers: Vec2 = [along - options.width / 2 - trim, along + options.width / 2 + trim];
+    if (!context.mountOnWall(side, covers, [bottom - trim, bottom + height + trim])) return false;
     context.placement.reserve(strip);
 
     const [x, , z] = wallFacePoint(side, along, 0, options.turned ? 0.07 : 0.004);
     const turns = turnsToward(options.turned ? [-nx, -nz] : [nx, nz]);
     if (!options.turned) context.addSight([x, z], options.width / 2);
-    const centre = options.centre ?? 1.6;
     context.withFrame({ position: [x, z], turns, elevation: 0 }, () => {
-        const height = options.width / paintingAspect[options.subject];
-        drawPainting(
-            context.mesh,
-            options.subject,
-            options.width,
-            Math.max(0.5, centre - height / 2),
-            options.frame ?? 'gold',
-        );
+        drawPainting(context.mesh, options.subject, options.width, bottom, options.frame ?? 'gold');
     });
     return true;
 };

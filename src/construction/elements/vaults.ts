@@ -1,7 +1,11 @@
+import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { Axis, Rect, Vec2, Vec3 } from '../../types/geometry';
+import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
+import { openSpanOf } from '../edgeFrame';
 import type { Quad } from '../quads';
+import { edgeOpeningTop } from '../walls';
 
 /** Maps `(along, height, across)` to chunk space for a construction running along `axis`. */
 const framePoint =
@@ -82,15 +86,31 @@ export const addArcade = (context: ChunkContext, from: Vec2, to: Vec2, options: 
     };
     const pier = options.pierWidth ?? 0.6;
     const bay = (end - start) / options.bays;
+    // A pier against an edge wall where a door opens in it starts above the door and its casing.
+    const footOf = (a: number, b: number): number => {
+        const side: Side | null =
+            a <= 1e-6 ? (axis === 'x' ? 'w' : 'n') : b >= context.size - 1e-6 ? (axis === 'x' ? 'e' : 's') : null;
+        if (!side) return 0;
+        const { shape } = context.info.edges[side];
+        const span = shape.kind === 'door' ? openSpanOf(shape) : null;
+        const { across, half } = frame;
+        if (!span || span[0] - 0.25 > across + half || span[1] + 0.25 < across - half) return 0;
+        return edgeOpeningTop(context, side) + 0.17;
+    };
     const pierBox = (a: number, b: number) => {
         const { across, half } = frame;
-        context.mesh.box(frame.material, frame.point(a, 0, across - half), frame.point(b, options.top, across + half), [
-            'bottom',
-        ]);
+        const foot = footOf(a, b);
+        context.mesh.box(
+            frame.material,
+            frame.point(a, foot, across - half),
+            frame.point(b, options.top, across + half),
+            foot > 0 ? [] : ['bottom'],
+        );
         context.addBoxCollider(
             axis === 'x'
                 ? { x0: a, z0: across - half, x1: b, z1: across + half }
                 : { x0: across - half, z0: a, x1: across + half, z1: b },
+            foot > 0 ? { bottom: foot } : {},
         );
     };
     for (let index = 0; index < options.bays; index++) {
@@ -160,18 +180,28 @@ export const addCeilingBeams = (
     const bottom = top - options.depth;
     const material = options.material ?? context.info.zone.materials.ceiling;
     const half = options.width / 2;
+    // A beam reaching an edge wall stops at its face, not running on into the reveals of its openings.
+    const { size } = context;
+    const inset = (side: Side, at: number, border: number) =>
+        Math.abs(at - border) < 1e-6 && context.info.edges[side].shape.kind !== 'open'
+            ? Math.sign(size / 2 - border) * worldConfig.wallHalfThickness
+            : 0;
+    const x0 = rect.x0 + inset('w', rect.x0, 0);
+    const x1 = rect.x1 + inset('e', rect.x1, size);
+    const z0 = rect.z0 + inset('n', rect.z0, 0);
+    const z1 = rect.z1 + inset('s', rect.z1, size);
     for (const axis of axes) {
         const [acrossStart, acrossEnd] = axis === 'x' ? [rect.z0, rect.z1] : [rect.x0, rect.x1];
         for (let across = acrossStart + options.spacing / 2; across < acrossEnd; across += options.spacing) {
             const [a, b]: [Vec3, Vec3] =
                 axis === 'x'
                     ? [
-                          [rect.x0, bottom, across - half],
-                          [rect.x1, top, across + half],
+                          [x0, bottom, across - half],
+                          [x1, top, across + half],
                       ]
                     : [
-                          [across - half, bottom, rect.z0],
-                          [across + half, top, rect.z1],
+                          [across - half, bottom, z0],
+                          [across + half, top, z1],
                       ];
             context.mesh.box(material, a, b, ['top']);
         }

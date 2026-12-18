@@ -101,7 +101,7 @@ export const addWorkstation = (context: ChunkContext, placement: PropPlacement, 
         const half = cellSize / 2;
         const height = 1.45;
         mesh.box('fabric', [-half, 0.08, -half], [half, height, -half + 0.06], ['bottom']);
-        mesh.box('fabric', [-half, 0.08, -half + 0.06], [-half + 0.06, height, half - 0.4], ['bottom']);
+        mesh.box('fabric', [-half, 0.08, -half + 0.06], [-half + 0.06, height, half - 0.4], ['bottom', 'n']);
         mesh.box('metalDark', [-half, 0, -half + 0.005], [half, 0.08, -half + 0.055], ['bottom']);
         mesh.box('metalDark', [-half + 0.005, 0, -half + 0.06], [-half + 0.055, 0.08, half - 0.4], ['bottom']);
         mesh.roundedBox('metalDark', [-half, height, -half - 0.005], [half, height + 0.03, -half + 0.065], 0.012, 1);
@@ -117,7 +117,7 @@ export const addWorkstation = (context: ChunkContext, placement: PropPlacement, 
                 'metalDark',
                 [x - 0.015, 0.08, -half + 0.06],
                 [x + 0.015, height, -half + 0.07],
-                ['bottom', 'top'],
+                ['bottom', 'top', 'n'],
             );
         mesh.box('metalDark', [-half + 0.06, 0.08, half - 0.42], [-half + 0.07, height, half - 0.4], ['bottom', 'top']);
         if (random.chance(0.6)) {

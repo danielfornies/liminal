@@ -17,6 +17,7 @@ import {
     type Rail,
     type Seat,
     type SeatPosture,
+    type Side,
     type Spawn,
 } from '../types/world';
 import { pushOut, regionContains, regionHeight } from '../world/WorldPhysics';
@@ -144,6 +145,8 @@ export class ChunkContext {
     readonly sights: Sight[] = [];
 
     private readonly flatAreas: Rect[] = [];
+    /** What hangs on the edge walls so far: windows, panels, paintings, false doors. */
+    private readonly wallMounts: { side: Side; along: Vec2; heights: Vec2 }[] = [];
     private spawn?: Spawn;
     private exit?: ExitPortal;
     private raisedCeiling?: number;
@@ -374,6 +377,25 @@ export class ChunkContext {
     /** Marks something worth looking at, `radius` across, at `position` in the current frame. */
     addSight(position: Vec2, radius: number): void {
         this.sights.push({ position: this.toChunkPoint(position), radius: radius * this.mesh.frameScale });
+    }
+
+    /** The lights put up so far, in chunk coordinates. */
+    get lights(): readonly LightFixture[] {
+        return this.fixtures;
+    }
+
+    /**
+     * Takes the stretch of the edge wall at `side` that something hung on it covers, `along` it and over
+     * `heights`, unless something already hangs there. Returns whether it was free.
+     */
+    mountOnWall(side: Side, along: Vec2, heights: Vec2): boolean {
+        const overlap = (a: Vec2, b: Vec2) => a[0] < b[1] && b[0] < a[1];
+        const taken = this.wallMounts.some(
+            (mount) => mount.side === side && overlap(mount.along, along) && overlap(mount.heights, heights),
+        );
+        if (taken) return false;
+        this.wallMounts.push({ side, along, heights });
+        return true;
     }
 
     addLight(position: Vec3, light: Omit<LightFixture, 'position'>): void {

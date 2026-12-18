@@ -223,7 +223,7 @@ export const addArcadeCabinet = (
         mesh.box('rubber', [-0.33, 0.1, 0.5], [0.33, 0.12, 0.51]);
         mesh.orientedBox('metalDark', [0, 1.29, 0.205], [0.62, 0.48, 0.02], [-0.13, 0, 0]);
         mesh.orientedBox(isOn ? 'screenGlow' : 'screen', [0, 1.29, 0.217], [0.52, 0.4, 0.015], [-0.13, 0, 0]);
-        mesh.orientedBox('metalDark', [0, panelTop(0.4) - 0.006, 0.4], [0.66, 0.012, 0.33], [-0.155, 0, 0]);
+        mesh.orientedBox('metalDark', [0, panelTop(0.4) - 0.006, 0.4], [0.65, 0.012, 0.33], [-0.155, 0, 0]);
         mesh.cylinder('metalDark', [-0.17, 0.4], 0.02, [panelTop(0.4), panelTop(0.4) + 0.02], { segments: 6 });
         mesh.cylinder('chrome', [-0.17, 0.4], 0.008, [panelTop(0.4), panelTop(0.4) + 0.08], {
             segments: 4,

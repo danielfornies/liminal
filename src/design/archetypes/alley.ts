@@ -52,6 +52,7 @@ const airConditioners = (context: ChunkContext, side: Side): void => {
     for (let unit = 0; unit < random.integer(1, 4); unit++) {
         const along = random.range(1.5, size - 1.5);
         const height = random.range(3, 8);
+        if (!context.mountOnWall(side, [along - 0.4, along + 0.4], [height, height + 0.55])) continue;
         const a = offWall(side, along - 0.4, height, 0);
         const b = offWall(side, along + 0.4, height + 0.55, 0.5);
         context.mesh.box(
@@ -67,6 +68,8 @@ const fireEscape = (context: ChunkContext, side: Side, start: number): void => {
     const { mesh } = context;
     const length = 3.6;
     for (const height of [3.6, 6.8]) {
+        // Its landings take their stretch of wall, so nothing is fixed to the wall through them.
+        context.mountOnWall(side, [start, start + length], [height, height + 0.06]);
         const a = offWall(side, start, height, 0);
         const b = offWall(side, start + length, height + 0.06, 1.2);
         mesh.box(
@@ -182,9 +185,9 @@ const backAlley: Archetype = {
             };
             const pipeAt = free(0.3);
             if (pipeAt !== null) pipes(context, side, pipeAt);
-            airConditioners(context, side);
             const escapeAt = random.chance(0.5) ? free(3.6) : null;
             if (escapeAt !== null) fireEscape(context, side, escapeAt);
+            airConditioners(context, side);
             const signAt = random.chance(0.7) ? free(0.2) : null;
             if (signAt !== null) bladeSign(context, side, signAt + 0.1);
             const doorAt = random.chance(0.7) ? free(1.2) : null;

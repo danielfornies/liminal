@@ -184,9 +184,10 @@ export const addSkyWindow = (context: ChunkContext, side: Side, span: Vec2, heig
  */
 export const addPaintedSky = (context: ChunkContext, rect: Rect, height = context.ceilingHeight): void => {
     const { mesh } = context;
-    mesh.level('paintedSky', rect, height - 0.012, 'down');
+    mesh.level('paintedSky', rect, height - 0.008, 'down');
     const trim = 0.09;
-    const bottom = height - 0.07;
+    // Shallower than a light's housing, so where one crosses it their undersides never share a plane.
+    const bottom = height - 0.06;
     mesh.box('doorFrame', [rect.x0 - trim, bottom, rect.z0 - trim], [rect.x1 + trim, height, rect.z0], ['top']);
     mesh.box('doorFrame', [rect.x0 - trim, bottom, rect.z1], [rect.x1 + trim, height, rect.z1 + trim], ['top']);
     mesh.box('doorFrame', [rect.x0 - trim, bottom, rect.z0], [rect.x0, height, rect.z1], ['top']);

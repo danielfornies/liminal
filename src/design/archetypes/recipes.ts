@@ -3,7 +3,7 @@ import { openSpanOf, wallFaceNormal, wallFacePoint } from '../../construction/ed
 import { ceilingFixture, type FixtureState } from '../../construction/elements/lighting';
 import { addColumn, addSkylight, type ColumnOptions } from '../../construction/elements/structure';
 import { addWallPanel } from '../../construction/elements/wallDecor';
-import { buildInteriorWall } from '../../construction/walls';
+import { buildInteriorWall, edgeOpeningTop, type WallOpening } from '../../construction/walls';
 import type { SeededRandom } from '../../shared/random';
 import { expandRect, rectAround, rectCenter, rectOf, rectsOverlap } from '../../shared/rect';
 import type { Axis, PropPlacement, QuarterTurns, Rect, Vec2 } from '../../types/geometry';
@@ -162,6 +162,65 @@ export const partition = (random: SeededRandom, [from, to]: Vec2, minimum: numbe
     return pieces;
 };
 
+/** Half the thickness of the walls {@link cellularPlan} puts up between rooms. */
+const interiorWallHalfThickness = 0.07;
+
+/**
+ * Where a wall `half` thick meeting the edge walls at `sides` square on, `along` them, may stand clear of
+ * their doors and the casings round them: `along` itself, or else the nearer place just past the door
+ * that leaves `room` metres either way within `bounds`; null where there is none.
+ */
+export const clearOfEdgeDoors = (
+    context: ChunkContext,
+    sides: readonly Side[],
+    along: number,
+    half: number,
+    bounds: Vec2,
+    room: number,
+): number | null => {
+    const doors = sides.flatMap((side): Vec2[] => {
+        const { shape } = context.info.edges[side];
+        const span = shape.kind === 'door' ? openSpanOf(shape) : null;
+        return span ? [[span[0] - half - 0.2, span[1] + half + 0.2]] : [];
+    });
+    const inDoor = (at: number) => doors.some(([a, b]) => at > a && at < b);
+    if (!inDoor(along)) return along;
+    const places = doors.flatMap(([a, b]) => [a, b]).filter((at) => !inDoor(at));
+    const fitting = places.filter((at) => at - bounds[0] >= room && bounds[1] - at >= room);
+    fitting.sort((a, b) => Math.abs(a - along) - Math.abs(b - along));
+    return fitting[0] ?? null;
+};
+
+/** The edge wall a wall from `end` towards `other` leaves square, and where along it; null inside the chunk. */
+const edgeLeft = (size: number, [x, z]: Vec2, [ox, oz]: Vec2): [Side, number] | null => {
+    if (x <= 1e-6 && ox > x) return ['w', z];
+    if (x >= size - 1e-6 && ox < x) return ['e', z];
+    if (z <= 1e-6 && oz > z) return ['n', x];
+    if (z >= size - 1e-6 && oz < z) return ['s', x];
+    return null;
+};
+
+/** Whether a wall `half` thick from `from` to `to` runs square into a door in an edge wall at either end. */
+export const meetsEdgeDoor = (context: ChunkContext, from: Vec2, to: Vec2, half: number): boolean =>
+    [edgeLeft(context.size, from, to), edgeLeft(context.size, to, from)].some(
+        (met) => met !== null && clearOfEdgeDoors(context, [met[0]], met[1], half, [0, context.size], 0) !== met[1],
+    );
+
+/** `pieces` of a row of rooms, their walls moved clear of the doors in the edge wall at `side`, or left out. */
+const clearRoomsOfEdgeDoors = (context: ChunkContext, pieces: Vec2[], side: Side, room: number): Vec2[] => {
+    const finish = pieces[pieces.length - 1][1];
+    const rooms: Vec2[] = [];
+    let start = pieces[0][0];
+    for (const [, end] of pieces.slice(0, -1)) {
+        const wall = clearOfEdgeDoors(context, [side], end, interiorWallHalfThickness, [start, finish], room);
+        if (wall === null) continue;
+        rooms.push([start, wall]);
+        start = wall;
+    }
+    rooms.push([start, finish]);
+    return rooms;
+};
+
 /** A room of a corridor plan, and the side its door opens onto the corridor. */
 export type CellularRoom = { rect: Rect; doorSide: Side };
 
@@ -181,17 +240,40 @@ export const cellularPlan = (context: ChunkContext, options: CellularOptions): C
     const { size, random } = context;
     const half = options.corridorWidth / 2;
     const corridor: Vec2 = [size / 2 - half, size / 2 + half];
-    const rows: { across: Vec2; wallAt: number; doorSide: Side }[] = [
-        { across: [0, corridor[0]], wallAt: corridor[0], doorSide: frame.acrossSides[1] },
-        { across: [corridor[1], size], wallAt: corridor[1], doorSide: frame.acrossSides[0] },
+    const rows: { across: Vec2; wallAt: number; doorSide: Side; edge: Side }[] = [
+        { across: [0, corridor[0]], wallAt: corridor[0], doorSide: frame.acrossSides[1], edge: frame.acrossSides[0] },
+        {
+            across: [corridor[1], size],
+            wallAt: corridor[1],
+            doorSide: frame.acrossSides[0],
+            edge: frame.acrossSides[1],
+        },
     ];
     const rooms: CellularRoom[] = [];
     for (const row of rows) {
-        const spans = partition(random, [0, size], options.roomLength[0], options.roomLength[1]);
-        const openings = spans.map(([start, end]) => {
+        // The walls between rooms run out to the edge wall: never into one of its doors.
+        const pieces = partition(random, [0, size], options.roomLength[0], options.roomLength[1]);
+        const spans = clearRoomsOfEdgeDoors(context, pieces, row.edge, 2.2);
+        const doors = spans.map(([start, end]) => {
             const door = random.range(start + 0.5, end - 1.5);
             return { start: door, end: door + 1, height: 2.1 };
         });
+        // Where a door in an end wall meets this wall, it opens on both sides of it: the wall gives way there.
+        const above = (side: Side) => Math.max(2.1, edgeOpeningTop(context, side) + 0.2);
+        const ends = [
+            { side: frame.startSide, opening: { start: 0, end: 1.3, height: above(frame.startSide) } },
+            { side: frame.endSide, opening: { start: size - 1.3, end: size, height: above(frame.endSide) } },
+        ]
+            .filter(
+                ({ side }) =>
+                    clearOfEdgeDoors(context, [side], row.wallAt, interiorWallHalfThickness, [0, size], 0) !==
+                    row.wallAt,
+            )
+            .map(({ opening }) => opening);
+        const apart = (a: WallOpening, b: WallOpening) => a.end + 0.3 < b.start || b.end + 0.3 < a.start;
+        const openings = [...doors.filter((door) => ends.every((end) => apart(door, end))), ...ends].sort(
+            (a, b) => a.start - b.start,
+        );
         buildInteriorWall(context, frame.point(0, row.wallAt), frame.point(size, row.wallAt), { openings });
         // Keep the floor either side of each door clear, so nothing put against a wall can shut a room off.
         for (const { start, end } of openings)
@@ -241,9 +323,6 @@ export const randomTurns = (random: SeededRandom): QuarterTurns => random.pick([
 /** The floor a prop `size` (width along its x, depth along its z) covers once placed and turned. */
 export const footprintOf = ({ position, turns }: PropPlacement, [width, depth]: Vec2): Rect =>
     turns % 2 ? rectAround(position, depth / 2, width / 2) : rectAround(position, width / 2, depth / 2);
-
-/** Half the thickness of the walls {@link cellularPlan} puts up between rooms. */
-const interiorWallHalfThickness = 0.07;
 
 /**
  * Like {@link againstRoomWall}, `depth` measured from the wall's face rather than its middle, but claims the prop's footprint first and returns nothing when the floor

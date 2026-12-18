@@ -219,10 +219,15 @@ const interiorOf = (cells: CellRect, edgeInset: number): Rect => {
     };
 };
 
-/** The core of a ring, set aside before anything else is laid out, unless it holds rooms. */
-const layRing = (carver: Carver, style: PlanStyle): FloorPlan['core'] => {
+/**
+ * The core of a ring, set aside before anything else is laid out, unless it holds rooms: as it must where
+ * an anchor would cut into it, such as the foot of a stair.
+ */
+const layRing = (carver: Carver, style: PlanStyle, anchors: readonly CellRect[]): FloorPlan['core'] => {
     const cells = carveRing(carver);
-    const kind = carver.random.weighted(style.core ?? { rooms: 1 });
+    const drawn = carver.random.weighted(style.core ?? { rooms: 1 });
+    const cut = anchors.some((a) => a.i0 < cells.i1 && cells.i0 < a.i1 && a.j0 < cells.j1 && cells.j0 < a.j1);
+    const kind = cut ? 'rooms' : drawn;
     if (kind !== 'rooms') carver.grid.fill(cells, kind === 'sealed' ? spaces.sealed : spaces.lightwell);
     return { rect: cellsToRect(cells), kind };
 };
@@ -239,13 +244,14 @@ export const layFloorPlan = (context: ChunkContext, style: PlanStyle, options: P
     const carver: Carver = { grid, pieces: [], width, random };
     const entrances = options.entrances === false ? [] : entrancesOf(context, random, width);
     const layout = random.weighted(style.layouts);
+    // On the chunk's own floor, the stairs to its raised openings stand in corridor, never cut off by a room.
+    const stairwells = options.entrances === false ? [] : context.stairwells;
+    const anchors = [...(options.anchors ?? []), ...stairwells].map(toCells);
     let core: FloorPlan['core'];
     if (layout === 'spine') carveSpine(carver, entrances);
     else if (layout === 'warren') carveWarren(carver);
-    else core = layRing(carver, style);
-    // On the chunk's own floor, the stairs to its raised openings stand in corridor, never cut off by a room.
-    const stairwells = options.entrances === false ? [] : context.stairwells;
-    for (const anchor of [...(options.anchors ?? []), ...stairwells]) connectArea(carver, toCells(anchor));
+    else core = layRing(carver, style, anchors);
+    for (const anchor of anchors) connectArea(carver, anchor);
     for (const entrance of entrances) connectEntrance(carver, entrance);
     joinCorridors(carver);
 
