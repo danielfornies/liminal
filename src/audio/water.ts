@@ -1,5 +1,5 @@
 import { clamp } from '../shared/math';
-import { filter, gain, loop, type NoiseBank, sway } from './soundBeds';
+import { filter, gain, loop, type NoiseBank, stereoLoop, sway } from './soundBeds';
 import type { Output, Voice } from './soundEvents';
 
 /**
@@ -268,7 +268,7 @@ export class WadingSound {
         this.swish = gain(context, 0);
         this.swishBand = filter(context, 'bandpass', 600, 1.1);
         const breakup = gain(context, 0.7);
-        loop(context, noise.white).connect(this.swishBand).connect(breakup).connect(this.swish);
+        stereoLoop(context, noise.white).connect(this.swishBand).connect(breakup).connect(this.swish);
         loop(context, noise.brown)
             .connect(filter(context, 'lowpass', 14))
             .connect(gain(context, 9))
@@ -279,7 +279,7 @@ export class WadingSound {
         this.stir = gain(context, 0);
         const stirBand = filter(context, 'bandpass', 420, 0.9);
         const stirBreakup = gain(context, 0.6);
-        loop(context, noise.white).connect(stirBand).connect(stirBreakup).connect(this.stir);
+        stereoLoop(context, noise.white).connect(stirBand).connect(stirBreakup).connect(this.stir);
         loop(context, noise.brown)
             .connect(filter(context, 'lowpass', 6))
             .connect(gain(context, 15))

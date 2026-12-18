@@ -3,6 +3,12 @@
     --muted: #9fb3ae;
     --panel: rgba(12, 22, 24, 0.72);
     --accent: #6fd3d6;
+    --paper: #e8e1d3;
+    --paper-dim: rgba(232, 225, 211, 0.6);
+    --paper-faint: rgba(232, 225, 211, 0.32);
+    --stamp: #ff8a3a;
+    --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
     font-family: 'Futura', 'Century Gothic', 'Avenir Next', system-ui, sans-serif;
     color: var(--ink);
 }
@@ -27,98 +33,414 @@ body {
     height: 100%;
 }
 
+/*
+ * The title and end screens: the paused world behind them as a faded, out-of-focus print, with grain,
+ * scanlines, a slow tracking band, a light leak, and the date a film camera burns into the corner.
+ */
 .title-screen {
     position: fixed;
     inset: 0;
-    display: grid;
-    place-items: center;
-    background: radial-gradient(ellipse at center, rgba(10, 20, 22, 0.35), rgba(5, 10, 11, 0.85));
-    backdrop-filter: blur(6px);
-    transition: opacity 0.4s;
+    overflow: hidden;
+    color: var(--paper);
+    background:
+        radial-gradient(ellipse 115% 85% at 55% 42%, rgba(24, 20, 16, 0.1), rgba(5, 5, 5, 0.9) 80%),
+        rgba(16, 14, 12, 0.32);
+    backdrop-filter: blur(9px) saturate(0.5) sepia(0.28) brightness(0.78);
+    transition: opacity 1.8s ease;
 }
 
 .title-screen.hidden {
     opacity: 0;
     pointer-events: none;
+    transition-duration: 0.7s;
 }
 
-.card {
-    width: min(440px, 88vw);
-    padding: 36px 40px;
-    background: var(--panel);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+/* Scanlines. */
+.title-screen::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px);
+    pointer-events: none;
 }
 
-.card h1 {
-    margin: 0;
-    font-size: 44px;
-    font-weight: 500;
-    letter-spacing: 0.42em;
+/* A tracking band rolling down the picture, as on a worn tape. */
+.title-screen::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -24vh;
+    height: 20vh;
+    background: linear-gradient(
+        to bottom,
+        transparent,
+        rgba(255, 248, 235, 0.025) 40%,
+        rgba(255, 248, 235, 0.06) 50%,
+        rgba(255, 248, 235, 0.025) 60%,
+        transparent
+    );
+    animation: tracking 13s linear infinite;
+    pointer-events: none;
 }
 
-.subtitle,
-.status {
-    color: var(--muted);
-    font-size: 14px;
+.title-screen .grain {
+    position: absolute;
+    inset: -100%;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    opacity: 0.11;
+    animation: grain 0.9s steps(1) infinite;
+    pointer-events: none;
 }
 
-.progress {
-    height: 2px;
-    margin-top: 24px;
-    background: rgba(255, 255, 255, 0.1);
+.title-screen .light-leak {
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(ellipse 38% 55% at 102% 8%, rgba(255, 112, 40, 0.24), transparent 70%),
+        radial-gradient(ellipse 30% 40% at -4% 104%, rgba(255, 70, 60, 0.12), transparent 70%);
+    mix-blend-mode: screen;
+    animation: leak 17s ease-in-out infinite alternate;
+    pointer-events: none;
 }
 
-.progress-fill {
-    width: 0;
-    height: 100%;
-    background: var(--accent);
-    transition: width 0.2s;
+.title-screen .card {
+    position: absolute;
+    left: clamp(28px, 9vw, 150px);
+    top: 46vh;
+    width: min(560px, 84vw);
 }
 
-.seed {
-    display: grid;
-    gap: 6px;
-    margin-top: 18px;
-    color: var(--muted);
-    font-size: 12px;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+.title-screen h1 {
+    position: relative;
+    margin: 0 0 0 -0.04em;
+    font:
+        300 clamp(46px, 7.5vw, 100px) / 1 'Futura',
+        'Century Gothic',
+        'Avenir Next',
+        sans-serif;
+    letter-spacing: 0.36em;
+    white-space: nowrap;
+    color: rgba(236, 229, 214, 0.86);
+    text-shadow:
+        -1.5px 0 rgba(255, 70, 70, 0.32),
+        1.5px 0 rgba(80, 220, 230, 0.28),
+        0 0 18px rgba(255, 236, 210, 0.32),
+        0 0 64px rgba(255, 220, 180, 0.14);
+    filter: blur(0.8px);
+    animation:
+        breathe 12s ease-in-out infinite alternate,
+        flicker 10s linear infinite;
 }
 
-.seed input {
-    padding: 8px 10px;
-    font: 15px ui-monospace, monospace;
-    color: var(--ink);
-    background: rgba(0, 0, 0, 0.3);
-    border: 1px solid rgba(255, 255, 255, 0.15);
+/* The title seen twice, as by eyes that will not quite focus. */
+.title-screen h1::after {
+    content: attr(data-text);
+    position: absolute;
+    inset: 0;
+    color: rgba(236, 229, 214, 0.36);
+    text-shadow: none;
+    filter: blur(2.5px);
+    animation: ghost 15s ease-in-out infinite;
+    pointer-events: none;
 }
 
-.buttons {
+.title-screen .status {
+    min-height: 1.5em;
+    margin: 26px 0 0;
+    font: italic 17px / 1.5 var(--serif);
+    letter-spacing: 0.02em;
+    color: rgba(232, 225, 211, 0.72);
+    text-shadow: 0 0 10px rgba(255, 230, 200, 0.18);
+}
+
+.title-screen .progress {
+    margin-top: 10px;
+    font: 11px / 1 var(--mono);
+    color: var(--paper-faint);
+    white-space: nowrap;
+}
+
+.title-screen.loading .progress::after {
+    content: '_';
+    margin-left: 4px;
+    animation: blink 1.1s steps(1) infinite;
+}
+
+.title-screen:not(.loading) .progress,
+.title-screen .status:empty {
+    display: none;
+}
+
+.title-screen .buttons {
     display: flex;
-    gap: 10px;
-    margin-top: 18px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    margin-top: 26px;
 }
 
-button {
-    flex: 1;
-    padding: 10px;
-    font: inherit;
-    letter-spacing: 0.1em;
-    color: #08201f;
-    background: var(--accent);
-    border: none;
+.title-screen button {
+    position: relative;
+    padding: 5px 0 5px 1.7em;
+    font: 13px / 1.4 var(--mono);
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: var(--paper-dim);
+    background: none;
+    border: 0;
     cursor: pointer;
+    transition:
+        color 0.5s,
+        text-shadow 0.5s,
+        letter-spacing 0.8s ease-out;
 }
 
-button.secondary {
-    color: var(--ink);
-    background: transparent;
-    border: 1px solid rgba(255, 255, 255, 0.25);
+.title-screen button::before {
+    content: '▸';
+    position: absolute;
+    left: 0;
+    opacity: 0;
 }
 
-button:disabled {
-    opacity: 0.4;
+.title-screen button:not(:disabled):is(:hover, :focus-visible) {
+    color: var(--paper);
+    letter-spacing: 0.4em;
+    text-shadow: 0 0 10px rgba(255, 235, 205, 0.5);
+    outline: none;
+}
+
+.title-screen button:not(:disabled):is(:hover, :focus-visible)::before {
+    opacity: 1;
+    animation: blink 1.1s steps(1) infinite;
+}
+
+/* The first choice is the one the cursor rests on until another is pointed at. */
+.title-screen .buttons:not(:hover, :focus-within) button:first-child:not(:disabled)::before {
+    opacity: 0.55;
+}
+
+.title-screen button:disabled {
+    color: rgba(232, 225, 211, 0.2);
     cursor: default;
+}
+
+.title-screen .seed {
+    display: flex;
+    align-items: baseline;
+    gap: 1.2em;
+    margin-top: 22px;
+    padding-left: 2.2em;
+    font: 10.5px var(--mono);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--paper-faint);
+}
+
+.title-screen .seed input {
+    width: 16ch;
+    padding: 2px 0;
+    font: 12px var(--mono);
+    letter-spacing: 0.14em;
+    color: var(--paper-dim);
+    background: transparent;
+    border: 0;
+    border-bottom: 1px dashed rgba(232, 225, 211, 0.22);
+    border-radius: 0;
+    outline: none;
+    caret-color: var(--stamp);
+    transition:
+        color 0.4s,
+        border-color 0.4s;
+}
+
+.title-screen .seed input:focus {
+    color: var(--paper);
+    border-bottom-color: rgba(232, 225, 211, 0.55);
+}
+
+.title-screen .controls {
+    position: absolute;
+    top: clamp(24px, 6vh, 60px);
+    right: clamp(24px, 5vw, 76px);
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 4px 18px;
+    margin: 0;
+    font: 10.5px / 1.5 var(--mono);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--paper-faint);
+}
+
+.title-screen .controls dt {
+    font: inherit;
+    text-align: right;
+    color: rgba(232, 225, 211, 0.55);
+}
+
+.title-screen .controls dd {
+    margin: 0;
+    color: inherit;
+}
+
+/* The orange date a film camera burns into the corner of the print. */
+.title-screen .date-stamp {
+    position: absolute;
+    right: clamp(24px, 5vw, 76px);
+    bottom: clamp(22px, 5vh, 50px);
+    font: 700 22px / 1 'Courier New', var(--mono);
+    letter-spacing: 0.16em;
+    color: var(--stamp);
+    text-shadow:
+        0 0 3px rgba(255, 110, 30, 0.9),
+        0 0 14px rgba(255, 80, 20, 0.5);
+    opacity: 0.72;
+    filter: blur(0.6px);
+    transform: rotate(-0.5deg);
+    mix-blend-mode: screen;
+    pointer-events: none;
+}
+
+/* Waking for real, in the bedroom: a little more light comes through. */
+.end-screen {
+    background:
+        radial-gradient(ellipse 120% 90% at 55% 42%, rgba(40, 32, 24, 0.05), rgba(8, 7, 6, 0.78) 82%),
+        rgba(20, 17, 14, 0.2);
+    backdrop-filter: blur(6px) saturate(0.6) sepia(0.32) brightness(0.92);
+}
+
+.end-screen .status {
+    margin-top: 18px;
+    font: 11px / 1.5 var(--mono);
+    font-style: normal;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--paper-faint);
+}
+
+@media (max-width: 760px), (max-height: 560px) {
+    .title-screen .controls {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .title-screen *,
+    .title-screen::after {
+        animation: none !important;
+    }
+}
+
+@keyframes breathe {
+    from {
+        letter-spacing: 0.33em;
+    }
+    to {
+        letter-spacing: 0.43em;
+    }
+}
+
+@keyframes flicker {
+    0%,
+    100% {
+        opacity: 1;
+        transform: none;
+    }
+    41% {
+        opacity: 1;
+    }
+    41.4% {
+        opacity: 0.45;
+    }
+    41.8% {
+        opacity: 0.95;
+    }
+    42.3% {
+        opacity: 0.6;
+    }
+    43% {
+        opacity: 1;
+    }
+    86% {
+        transform: none;
+    }
+    86.3% {
+        transform: translateX(-4px) skewX(7deg);
+    }
+    86.6% {
+        transform: translateX(3px) skewX(-3deg);
+    }
+    87% {
+        transform: none;
+    }
+}
+
+@keyframes ghost {
+    0%,
+    100% {
+        opacity: 0.6;
+        transform: translate(0, 0);
+    }
+    30% {
+        opacity: 1;
+        transform: translate(7px, -3px);
+    }
+    65% {
+        opacity: 0.4;
+        transform: translate(-5px, 2px);
+    }
+}
+
+@keyframes grain {
+    0% {
+        transform: translate(0, 0);
+    }
+    12% {
+        transform: translate(-6%, -11%);
+    }
+    25% {
+        transform: translate(-16%, 5%);
+    }
+    37% {
+        transform: translate(8%, -19%);
+    }
+    50% {
+        transform: translate(-4%, 17%);
+    }
+    62% {
+        transform: translate(-17%, 9%);
+    }
+    75% {
+        transform: translate(13%, 0%);
+    }
+    87% {
+        transform: translate(1%, 13%);
+    }
+}
+
+@keyframes tracking {
+    from {
+        transform: translateY(0);
+    }
+    to {
+        transform: translateY(150vh);
+    }
+}
+
+@keyframes leak {
+    from {
+        opacity: 0.55;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes blink {
+    50% {
+        opacity: 0;
+    }
 }
 
 dl {
@@ -196,48 +518,67 @@ dd {
 .toast {
     position: fixed;
     left: 50%;
-    bottom: 60px;
-    padding: 8px 16px;
-    font-size: 13px;
-    letter-spacing: 0.08em;
-    background: var(--panel);
+    bottom: 56px;
+    font: 11px / 1.5 var(--mono);
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--paper);
+    text-shadow:
+        0 0 10px rgba(0, 0, 0, 0.9),
+        0 0 3px rgba(0, 0, 0, 0.8),
+        0 0 14px rgba(255, 235, 205, 0.25);
     opacity: 0;
+    filter: blur(3px);
     transform: translateX(-50%);
-    transition: opacity 0.3s;
+    transition:
+        opacity 0.9s ease,
+        filter 0.9s ease;
     pointer-events: none;
 }
 
 .toast.visible {
-    opacity: 1;
+    opacity: 0.8;
+    filter: blur(0.3px);
+    transition-duration: 0.5s;
 }
 
+/* What E would do, under the centre of the view: the key in type, the act whispered beside it. */
 .prompt {
     position: fixed;
     left: 50%;
     top: calc(50% + 34px);
     display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.75);
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+    align-items: baseline;
+    gap: 10px;
+    font: italic 16px / 1 var(--serif);
+    letter-spacing: 0.04em;
+    color: var(--paper);
+    text-shadow:
+        0 0 8px rgba(0, 0, 0, 0.85),
+        0 0 12px rgba(255, 235, 205, 0.2);
     opacity: 0;
+    filter: blur(3px);
     transform: translateX(-50%);
-    transition: opacity 0.2s;
+    transition:
+        opacity 0.6s ease,
+        filter 0.6s ease;
     pointer-events: none;
 }
 
 .prompt.visible {
-    opacity: 1;
+    opacity: 0.82;
+    filter: blur(0.3px);
+    transition-duration: 0.35s;
 }
 
 .prompt kbd {
-    padding: 1px 6px;
-    font: 11px ui-monospace, monospace;
-    border: 1px solid rgba(255, 255, 255, 0.45);
-    border-radius: 3px;
+    padding: 2px 5px 1px;
+    font: 10px / 1 var(--mono);
+    font-style: normal;
+    letter-spacing: 0;
+    border: 1px solid rgba(232, 225, 211, 0.5);
+    box-shadow: 0 0 6px rgba(0, 0, 0, 0.5);
 }
 
 .eyelids {

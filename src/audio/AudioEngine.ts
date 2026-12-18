@@ -5,7 +5,7 @@ import { type SoundBed, soundBeds } from '../types/zones';
 import { birdsong } from './birdsong';
 import { type DoorPlacement, doorSound } from './doorSounds';
 import { MusicDirector } from './MusicDirector';
-import { bedVoices, gain, type NoiseBank, noiseBuffer } from './soundBeds';
+import { bedVoices, filter, gain, makeBed, type NoiseBank, noiseBuffer, stereoLoop } from './soundBeds';
 import {
     crackle,
     distantEvents,
@@ -15,20 +15,35 @@ import {
     rainTick,
     type SoundPlace,
     soundPlaces,
+    thump,
     type Voice,
 } from './soundEvents';
 import { drip, lap, runoff, splash, WadingSound, type WadingState, wadeStep } from './water';
 
-/** One band of noise in a step: `delay` seconds after the foot lands. */
-type StepLayer = { frequency: number; q: number; seconds: number; gain: number; delay?: number };
+/**
+ * One part of a step, `delay` seconds after the foot lands: a band of noise rising to `gain` in `attack`
+ * seconds, or with `thump`, a low tone dropping in pitch, the weight of the body arriving.
+ */
+type StepLayer = {
+    frequency: number;
+    q: number;
+    seconds: number;
+    gain: number;
+    delay?: number;
+    attack?: number;
+    thump?: true;
+};
 
 /**
- * How a step sounds on each surface: a few bands of noise (a heel's thump, the surface's own ring or
- * swish) and, on loose ground, a scatter of tiny grains crunching under the sole. `reverb` is how much
- * of the step reaches the hall: soft ground swallows it. Steps in water are the wading voices' own.
+ * How a step sounds on each surface. On hard ground it is a sharp click where the heel strikes, the floor's
+ * own knock or ring and a dull thump of weight, then the same again, lighter and a little higher, as the toe
+ * comes down `toe.delay` seconds later; on loose ground, a scatter of tiny grains crunching under the sole.
+ * `reverb` is how much of the step reaches the hall: soft ground swallows it. Steps in water are the wading
+ * voices' own.
  */
 type StepVoice = {
     layers: StepLayer[];
+    toe?: { delay: number; level: number };
     grains?: { count: number; spread: number; frequency: number; q: number; gain: number };
     reverb: number;
 };
@@ -36,39 +51,51 @@ type StepVoice = {
 const footstepVoices = {
     tile: {
         layers: [
-            { frequency: 2600, q: 1.6, seconds: 0.06, gain: 0.45 },
-            { frequency: 190, q: 0.9, seconds: 0.07, gain: 0.35 },
+            { frequency: 3200, q: 1.8, seconds: 0.025, gain: 0.275, attack: 0.001 },
+            { frequency: 1700, q: 10, seconds: 0.07, gain: 0.15, attack: 0.001 },
+            { frequency: 4300, q: 12, seconds: 0.05, gain: 0.1, attack: 0.001 },
+            { frequency: 120, q: 1, seconds: 0.05, gain: 0.04, thump: true },
         ],
+        toe: { delay: 0.07, level: 0.45 },
         reverb: 1.2,
     },
     concrete: {
         layers: [
-            { frequency: 1500, q: 1, seconds: 0.07, gain: 0.4 },
-            { frequency: 140, q: 0.8, seconds: 0.08, gain: 0.4 },
+            { frequency: 1900, q: 1.4, seconds: 0.03, gain: 0.25, attack: 0.001 },
+            { frequency: 650, q: 2, seconds: 0.04, gain: 0.15, attack: 0.001 },
+            { frequency: 95, q: 1, seconds: 0.06, gain: 0.05, thump: true },
         ],
-        grains: { count: 3, spread: 0.05, frequency: 4200, q: 1.5, gain: 0.06 },
+        toe: { delay: 0.08, level: 0.5 },
         reverb: 1,
     },
     wood: {
         layers: [
-            { frequency: 620, q: 1.8, seconds: 0.12, gain: 0.45 },
-            { frequency: 240, q: 3, seconds: 0.16, gain: 0.3 },
+            { frequency: 2400, q: 2, seconds: 0.015, gain: 0.15, attack: 0.001 },
+            { frequency: 520, q: 5, seconds: 0.08, gain: 0.225, attack: 0.001 },
+            { frequency: 190, q: 6, seconds: 0.14, gain: 0.15, attack: 0.002 },
+            { frequency: 110, q: 1, seconds: 0.07, gain: 0.04, thump: true },
         ],
+        toe: { delay: 0.07, level: 0.55 },
         reverb: 0.8,
     },
     carpet: {
         layers: [
             { frequency: 320, q: 0.7, seconds: 0.12, gain: 0.3 },
             { frequency: 1800, q: 0.5, seconds: 0.08, gain: 0.04, delay: 0.02 },
+            { frequency: 80, q: 1, seconds: 0.07, gain: 0.03, thump: true },
         ],
+        toe: { delay: 0.08, level: 0.25 },
         reverb: 0.25,
     },
     metal: {
         layers: [
-            { frequency: 120, q: 0.8, seconds: 0.07, gain: 0.35 },
-            { frequency: 3100, q: 7, seconds: 0.3, gain: 0.22 },
-            { frequency: 880, q: 9, seconds: 0.35, gain: 0.18 },
+            { frequency: 4200, q: 2.5, seconds: 0.015, gain: 0.225, attack: 0.001 },
+            { frequency: 3100, q: 14, seconds: 0.35, gain: 0.15, attack: 0.001 },
+            { frequency: 880, q: 12, seconds: 0.4, gain: 0.125, attack: 0.001 },
+            { frequency: 1460, q: 16, seconds: 0.3, gain: 0.1, attack: 0.001 },
+            { frequency: 110, q: 1, seconds: 0.06, gain: 0.04, thump: true },
         ],
+        toe: { delay: 0.07, level: 0.5 },
         reverb: 1.2,
     },
     sand: {
@@ -108,14 +135,43 @@ const anyDistantEvent: Voice = (context, output, noise, places) =>
 /** Seconds until the next of a random stream of events happening `perSecond` times a second on average. */
 const nextInterval = (perSecond: number): number => -Math.log(1 - Math.random()) / perSecond;
 
-/** A decaying noise tail, standing in for a large tiled hall's impulse response. */
+/**
+ * A decaying noise tail, standing in for a large tiled hall's impulse response: different in each ear, and
+ * swelling in over its first moments so the early reflections are heard before it.
+ */
 const impulseResponse = (context: AudioContext, seconds: number): AudioBuffer => {
     const buffer = context.createBuffer(2, Math.floor(context.sampleRate * seconds), context.sampleRate);
+    const swell = context.sampleRate * 0.025;
     for (let channel = 0; channel < 2; channel++) {
         const samples = buffer.getChannelData(channel);
-        for (let i = 0; i < samples.length; i++) samples[i] = (Math.random() * 2 - 1) * (1 - i / samples.length) ** 3;
+        for (let i = 0; i < samples.length; i++) {
+            samples[i] = (Math.random() * 2 - 1) * (1 - i / samples.length) ** 3 * Math.min(1, i / swell);
+        }
     }
     return buffer;
+};
+
+/**
+ * The first echoes off the nearest walls and floor, arriving at each ear at different moments and a little
+ * dulled: what makes a sound seem to stand in a room around the listener rather than inside the head.
+ */
+const earlyReflections = (context: AudioContext, input: AudioNode, output: AudioNode): void => {
+    const dull = filter(context, 'lowpass', 5000);
+    const merger = context.createChannelMerger(2);
+    const taps = [
+        { seconds: 0.011, level: 0.32, ear: 0 },
+        { seconds: 0.017, level: 0.3, ear: 1 },
+        { seconds: 0.023, level: 0.24, ear: 1 },
+        { seconds: 0.029, level: 0.22, ear: 0 },
+        { seconds: 0.041, level: 0.16, ear: 0 },
+        { seconds: 0.053, level: 0.14, ear: 1 },
+    ];
+    for (const tap of taps) {
+        const delay = context.createDelay(0.1);
+        delay.delayTime.value = tap.seconds;
+        input.connect(delay).connect(gain(context, tap.level)).connect(merger, 0, tap.ear);
+    }
+    merger.connect(dull).connect(output);
 };
 
 /**
@@ -136,6 +192,8 @@ export class AudioEngine {
     private noise?: NoiseBank;
     private zone?: ZoneId;
     private mixedZone?: ZoneId;
+    /** Which foot lands next, -1 the left and 1 the right. */
+    private foot: -1 | 1 = 1;
     private readonly nextAccent = new Map<string, number>();
     private readonly places = Object.fromEntries(soundPlaces.map((place) => [place, { pan: 0, level: 1 }])) as Record<
         SoundPlace,
@@ -164,6 +222,7 @@ export class AudioEngine {
         this.reverbSend = context.createGain();
         this.reverbSend.gain.value = 0;
         this.reverbSend.connect(reverb).connect(this.master);
+        earlyReflections(context, this.reverbSend, this.master);
         const noise = { white: noiseBuffer(context, 2, 'white'), brown: noiseBuffer(context, 6, 'brown') };
         this.noise = noise;
         this.beds = new Map(soundBeds.map((bed) => [bed, this.makeBed(context, noise, bed)]));
@@ -219,16 +278,31 @@ export class AudioEngine {
         }
 
         const voice: StepVoice = footstepVoices[surface];
+        // Each foot lands a little to its own side.
+        this.foot = this.foot === 1 ? -1 : 1;
+        const pan = this.foot * (0.1 + Math.random() * 0.06);
         const pitch = 0.9 + Math.random() * 0.2;
-        for (const layer of voice.layers) {
-            noiseBurst(context, this.output, noise, {
-                frequency: layer.frequency * pitch,
-                q: layer.q,
-                seconds: layer.seconds,
-                level: layer.gain * intensity,
-                reverb: voice.reverb,
-                delay: layer.delay,
+        const weight = intensity * (0.85 + Math.random() * 0.3);
+        const strikes = [{ delay: 0, level: 1, pitch }];
+        if (voice.toe)
+            strikes.push({
+                delay: voice.toe.delay * (0.85 + Math.random() * 0.3),
+                level: voice.toe.level,
+                pitch: pitch * 1.12,
             });
+        for (const strike of strikes) {
+            for (const layer of voice.layers) {
+                const sound = {
+                    frequency: layer.frequency * strike.pitch,
+                    seconds: layer.seconds,
+                    level: layer.gain * weight * strike.level,
+                    reverb: voice.reverb,
+                    pan,
+                    delay: strike.delay + (layer.delay ?? 0),
+                };
+                if (layer.thump) thump(context, this.output, sound);
+                else noiseBurst(context, this.output, noise, { ...sound, q: layer.q, attack: layer.attack });
+            }
         }
         const { grains } = voice;
         if (!grains) return;
@@ -239,6 +313,7 @@ export class AudioEngine {
                 seconds: 0.012 + Math.random() * 0.02,
                 level: grains.gain * intensity * (0.4 + Math.random() * 0.6),
                 reverb: voice.reverb,
+                pan: pan + (Math.random() - 0.5) * 0.3,
                 delay: Math.random() ** 1.5 * grains.spread,
             });
         }
@@ -339,10 +414,10 @@ export class AudioEngine {
     }
 
     private makeBed(context: AudioContext, noise: NoiseBank, bed: SoundBed): GainNode {
-        const voice: { make: (typeof bedVoices)[SoundBed]['make']; reverb: number; from?: SoundPlace } = bedVoices[bed];
+        const voice: { reverb: number; from?: SoundPlace } = bedVoices[bed];
         const level = context.createGain();
         level.gain.value = 0;
-        voice.make(context, noise).connect(level);
+        makeBed(context, noise, bed).connect(level);
         if (!voice.from) {
             this.output(level, voice.reverb);
             return level;
@@ -373,17 +448,12 @@ export class AudioEngine {
         out.connect(send).connect(this.reverbSend);
     };
 
+    /** The air of the place itself, different in each ear. */
     private roomTone(context: AudioContext, noise: NoiseBank): void {
-        const source = context.createBufferSource();
-        source.buffer = noise.brown;
-        source.loop = true;
-        const filter = context.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.frequency.value = 900;
-        const gain = context.createGain();
-        gain.gain.value = 0.05;
-        source.connect(filter).connect(gain);
-        this.output(gain, 0.3);
-        source.start();
+        const level = gain(context, 0.05);
+        stereoLoop(context, noise.brown)
+            .connect(filter(context, 'lowpass', 900))
+            .connect(level);
+        this.output(level, 0.3);
     }
 }

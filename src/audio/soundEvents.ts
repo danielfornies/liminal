@@ -34,6 +34,8 @@ export const noiseBurst = (
         pan?: number;
         /** Seconds from now until it sounds. */
         delay?: number;
+        /** Seconds to rise to full level: a hard knock is near instant. */
+        attack?: number;
     },
 ): void => {
     const now = context.currentTime + (sound.delay ?? 0);
@@ -45,11 +47,31 @@ export const noiseBurst = (
     band.Q.value = sound.q;
     const envelope = context.createGain();
     envelope.gain.setValueAtTime(0, now);
-    envelope.gain.linearRampToValueAtTime(sound.level, now + 0.006);
+    envelope.gain.linearRampToValueAtTime(sound.level, now + (sound.attack ?? 0.006));
     envelope.gain.exponentialRampToValueAtTime(0.0001, now + sound.seconds);
     source.connect(band).connect(envelope);
     output(envelope, sound.reverb ?? 1, sound.pan);
     source.start(now, Math.random() * (noise.white.duration - sound.seconds - 0.1), sound.seconds + 0.05);
+};
+
+/** The dull body of an impact: a low tone dropping in pitch as it dies, felt more than heard. */
+export const thump = (
+    context: AudioContext,
+    output: Output,
+    sound: { frequency: number; seconds: number; level: number; reverb?: number; pan?: number; delay?: number },
+): void => {
+    const now = context.currentTime + (sound.delay ?? 0);
+    const oscillator = context.createOscillator();
+    oscillator.frequency.setValueAtTime(sound.frequency * 1.6, now);
+    oscillator.frequency.exponentialRampToValueAtTime(sound.frequency, now + sound.seconds * 0.4);
+    const envelope = context.createGain();
+    envelope.gain.setValueAtTime(0, now);
+    envelope.gain.linearRampToValueAtTime(sound.level, now + 0.002);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, now + sound.seconds);
+    oscillator.connect(envelope);
+    output(envelope, sound.reverb ?? 1, sound.pan);
+    oscillator.start(now);
+    oscillator.stop(now + sound.seconds + 0.02);
 };
 
 /** A single heavy drop on a sill or a car roof. */

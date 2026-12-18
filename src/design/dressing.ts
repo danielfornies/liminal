@@ -24,6 +24,14 @@ type Dressing = {
     tableau?: number;
 };
 
+/** The size a piece of art falls back to when one of `scale` finds no room. */
+const smaller: Record<ArtScale, ArtScale | undefined> = {
+    monumental: 'colossal',
+    colossal: 'small',
+    large: 'small',
+    small: undefined,
+};
+
 const dressings: Partial<Record<ZoneId, Dressing>> = {
     spa: {
         art: { chance: 0.35, scales: { small: 3, large: 1 } },
@@ -57,7 +65,8 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
         furniture: { chance: 0.32, pool: 'dumped', most: 3, neglected: true },
     },
     field: {
-        art: { chance: 0.24, scales: { large: 1, colossal: 2.5 } },
+        // Open land and a long view: the art is as big as a house, or bigger.
+        art: { chance: 0.24, scales: { colossal: 1, monumental: 2 } },
         furniture: { chance: 0.35, pool: 'dumped', most: 2, neglected: true },
         tableau: 0.07,
     },
@@ -130,12 +139,10 @@ export const dressRoom = (context: ChunkContext): void => {
     if (dressing.inWater && context.waterFloors.length && random.chance(dressing.inWater.chance))
         placeInWater(context, random, dressing.inWater.kinds);
     if (dressing.art && random.chance(dressing.art.chance)) {
-        const scale = random.weighted(dressing.art.scales);
-        const placed = addArtwork(context, random, scale, {
-            averted: random.chance(0.3),
-            clearance: scale === 'small' ? 0.8 : 1.1,
-        });
-        if (!placed && scale !== 'small') addArtwork(context, random, 'small');
+        let scale: ArtScale | undefined = random.weighted(dressing.art.scales);
+        const options = { averted: random.chance(0.3), clearance: scale === 'small' ? 0.8 : 1.1 };
+        // A piece with no room to stand gives way to the next size down.
+        while (scale && !addArtwork(context, random, scale, options)) scale = smaller[scale];
     }
     if (dressing.furniture && random.chance(dressing.furniture.chance))
         furnishFreely(context, random, dressing.furniture.pool, random.integer(1, dressing.furniture.most), {
