@@ -4,8 +4,9 @@
 #   infra/deploy.sh             # build this working tree, uncommitted changes included, and deploy it
 #   infra/deploy.sh path/dist   # deploy a build made elsewhere, such as a clean checkout of main
 #
-# Needs `az login` and Docker running. The upload always carries staticwebapp.config.json, the rule
-# that only invited players get in: without it, anyone with the address could play.
+# Needs `az login`, or the token in SWA_CLI_DEPLOYMENT_TOKEN as the GitHub workflow gives it, and
+# on a Mac, Docker running. The upload always carries staticwebapp.config.json, the rule that only
+# invited players get in: without it, anyone with the address could play.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -20,23 +21,29 @@ else
 fi
 cp "$root/staticwebapp.config.json" "$dist/"
 
-token="$(az staticwebapp secrets list --name "$app" --resource-group "$resource_group" \
-    --query properties.apiKey --output tsv)"
+token="${SWA_CLI_DEPLOYMENT_TOKEN:-}"
+if [[ -z "$token" ]]; then
+    token="$(az staticwebapp secrets list --name "$app" --resource-group "$resource_group" \
+        --query properties.apiKey --output tsv)"
+fi
 if [[ -z "$token" ]]; then
     echo "No deployment token for $app in $resource_group: deploy infra/main.bicep first." >&2
     exit 1
 fi
+export SWA_CLI_DEPLOYMENT_TOKEN="$token"
 
-# The upload runs in an Intel Linux container. swa deploy hands the files to StaticSitesClient,
-# which ships for macOS only as an Intel binary, and an Apple Silicon Mac without Rosetta cannot
-# run it ("spawn Unknown system error -86"). Docker runs the Linux build instead. The token goes in
-# through the environment rather than the command line, and DOTNET_SYSTEM_GLOBALIZATION_INVARIANT
-# spares the .NET uploader from needing ICU in the image.
-#
 # swa deploy signs its upload for about two minutes, so a very large one (all the music is
 # ~150 MB) can fail with AuthenticationFailed on a slow connection. Run it again on a faster one.
-export SWA_CLI_DEPLOYMENT_TOKEN="$token"
-docker run --rm --platform linux/amd64 \
-    -e SWA_CLI_DEPLOYMENT_TOKEN -e DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 \
-    -v "$dist":/site:ro \
-    node:22 npx --yes @azure/static-web-apps-cli deploy /site --env production
+if [[ "$(uname -s)-$(uname -m)" == Linux-x86_64 ]]; then
+    npx --yes @azure/static-web-apps-cli deploy "$dist" --env production
+else
+    # Anywhere else, the upload runs in an Intel Linux container. swa deploy hands the files to
+    # StaticSitesClient, which ships for macOS only as an Intel binary, and an Apple Silicon Mac
+    # without Rosetta cannot run it ("spawn Unknown system error -86"). The token goes in through
+    # the environment rather than the command line, and DOTNET_SYSTEM_GLOBALIZATION_INVARIANT
+    # spares the .NET uploader from needing ICU in the image.
+    docker run --rm --platform linux/amd64 \
+        -e SWA_CLI_DEPLOYMENT_TOKEN -e DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 \
+        -v "$dist":/site:ro \
+        node:22 npx --yes @azure/static-web-apps-cli deploy /site --env production
+fi

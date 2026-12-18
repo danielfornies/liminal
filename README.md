@@ -157,7 +157,9 @@ az deployment group create -g liminal-rg -f infra/main.bicep  # once, and after 
 pnpm run deploy                                               # build this working tree and upload it
 ```
 
-`pnpm run deploy` (`infra/deploy.sh`) needs `az login` and Docker, which runs the uploader: it has no build for Apple Silicon. It builds the working tree, uncommitted changes included. Pass it a `dist` folder built elsewhere to deploy that instead. The music in `public/music/` is not in the repository, so a build from a clean checkout has none. The Free plan holds 250 MB, and an upload of about 150 MB or more can outlast the two minutes its signature is valid on a slow connection.
+Every push to `main` deploys it (`.github/workflows/deploy.yml`), once the tests pass. It builds the pushed commit, with the deployment token from the `AZURE_STATIC_WEB_APPS_TOKEN` secret.
+
+To deploy by hand, `pnpm run deploy` (`infra/deploy.sh`) needs `az login` and Docker, which runs the uploader: it has no build for Apple Silicon. It builds the working tree, uncommitted changes included. Pass it a `dist` folder built elsewhere to deploy that instead. The music in `public/music/` is not in the repository, so a build from a clean checkout has none. The Free plan holds 250 MB, and an upload of about 150 MB or more can outlast the two minutes its signature is valid on a slow connection.
 
 To let someone in, invite them with their GitHub username, then send them the link it prints. You need an invitation yourself too.
 

@@ -1,0 +1,43 @@
+# Deploy main to the Static Web App on every push (README → Hosting).
+#
+# It builds the pushed commit, not anyone's working tree, so nothing uncommitted reaches the site.
+# The music is not in the repository, so the deployed game has none.
+#
+# The only credential is the app's deployment token, in the AZURE_STATIC_WEB_APPS_TOKEN secret:
+#
+#   az staticwebapp secrets list -n liminal -g liminal-rg --query properties.apiKey -o tsv |
+#     gh secret set AZURE_STATIC_WEB_APPS_TOKEN
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time. A push while one runs waits, and a newer push replaces it in the queue, so
+# a burst of pushes deploys the last one. An upload is never cut off halfway.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.26.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      # Builds (type-check included), adds staticwebapp.config.json and uploads.
+      - run: pnpm run deploy
+        env:
+          SWA_CLI_DEPLOYMENT_TOKEN: ${{ secrets.AZURE_STATIC_WEB_APPS_TOKEN }}
