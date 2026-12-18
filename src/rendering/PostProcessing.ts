@@ -14,7 +14,6 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
@@ -38,17 +37,33 @@ class StatePass extends Pass {
 }
 
 /**
- * Renders the scene with multisampling into a target of its own, then copies the resolved image into the
- * composer's buffer. Only the scene has edges to smooth, so the full-screen passes after it work on plain
- * targets and skip a multisample resolve each.
+ * Whether every channel is a number, read from the bits so no compiler can assume it away. One NaN pixel
+ * left in the image would spread through the blur of bloom, and of ambient occlusion, into black blocks.
  */
-class MultisampleRenderPass extends Pass {
+const finiteGlsl = `
+bool isFinite(vec4 value) {
+    return all(notEqual(floatBitsToUint(value) & 0x7f800000u, uvec4(0x7f800000u)));
+}`;
+
+/**
+ * Renders the scene into a target of its own, multisampled as the quality asks, then copies it into the
+ * composer's buffer, blacking out any pixel that is not a number. Only the scene has edges to smooth, so
+ * the full-screen passes after it work on plain targets and skip a multisample resolve each.
+ */
+class ScenePass extends Pass {
     private readonly target: WebGLRenderTarget;
     private readonly copy = new FullScreenQuad(
         new ShaderMaterial({
             uniforms: UniformsUtils.clone(CopyShader.uniforms),
             vertexShader: CopyShader.vertexShader,
-            fragmentShader: CopyShader.fragmentShader,
+            fragmentShader: `
+uniform sampler2D tDiffuse;
+varying vec2 vUv;
+${finiteGlsl}
+void main() {
+    vec4 texel = texture2D(tDiffuse, vUv);
+    gl_FragColor = isFinite(texel) ? texel : vec4(0.0, 0.0, 0.0, 1.0);
+}`,
             blending: NoBlending,
             depthTest: false,
             depthWrite: false,
@@ -80,18 +95,36 @@ class MultisampleRenderPass extends Pass {
     }
 }
 
+/** Ambient occlusion is worked out at half the screen's resolution and blended in at full. */
+const occlusionSize = (pixels: number) => Math.max(1, Math.ceil(pixels / 2));
+
 /**
- * Ground-truth ambient occlusion, darkening the image in place. three.js's pass copies the whole image to
- * the other buffer before darkening that copy; multiplying the occlusion straight into the image gives
- * the same picture without the copy.
+ * Ground-truth ambient occlusion at half resolution, darkening the image in place. three.js's pass copies
+ * the whole image to the other buffer before darkening that copy; multiplying the occlusion straight into
+ * the image gives the same picture without the copy. Occlusion that is not a number leaves the pixel alone.
  */
 class AmbientOcclusionPass extends GTAOPass {
     private readonly blend = new FullScreenQuad(this.blendMaterial);
 
     constructor(scene: Scene, camera: PerspectiveCamera, width: number, height: number) {
-        super(scene, camera, width, height);
+        super(scene, camera, occlusionSize(width), occlusionSize(height));
         this.output = GTAOPass.OUTPUT.Off;
         this.needsSwap = false;
+        this.blendMaterial.fragmentShader = `
+uniform float intensity;
+uniform sampler2D tDiffuse;
+varying vec2 vUv;
+${finiteGlsl}
+void main() {
+    vec4 texel = texture2D(tDiffuse, vUv);
+    if (!isFinite(texel)) texel = vec4(1.0);
+    gl_FragColor = vec4(mix(vec3(1.0), texel.rgb, intensity), texel.a);
+}`;
+        this.blendMaterial.needsUpdate = true;
+    }
+
+    override setSize(width: number, height: number): void {
+        super.setSize(occlusionSize(width), occlusionSize(height));
     }
 
     override render(
@@ -128,11 +161,7 @@ export class PostProcessing {
     ) {
         const size = renderer.getDrawingBufferSize(new Vector2());
         this.composer = new EffectComposer(renderer, new WebGLRenderTarget(size.x, size.y, { type: HalfFloatType }));
-        this.composer.addPass(
-            quality.msaaSamples > 0
-                ? new MultisampleRenderPass(scene, camera, size, quality.msaaSamples)
-                : new RenderPass(scene, camera),
-        );
+        this.composer.addPass(new ScenePass(scene, camera, size, quality.msaaSamples));
         // Every render call redraws the shadow maps; the scene above has drawn this frame's, so the
         // ambient occlusion pass, which renders the scene again, reuses them.
         this.composer.addPass(new StatePass(() => (renderer.shadowMap.autoUpdate = false)));
