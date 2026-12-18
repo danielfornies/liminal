@@ -1,7 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBasement, type Basement } from '../../construction/elements/basement';
 import { addDescendingShaft } from '../../construction/elements/descent';
-import { addBareBulb, addTroffer, addTubeLight } from '../../construction/elements/lighting';
+import { addBareBulb, addTroffer, addTubeLight, trofferReach, tubeReach } from '../../construction/elements/lighting';
 import { addPathGuard } from '../../construction/elements/organic';
 import { addWellStair, wellStairEntry } from '../../construction/elements/stairs';
 import { addColumn, addSkylight } from '../../construction/elements/structure';
@@ -454,6 +454,7 @@ const lightOfficePlan = (context: ChunkContext, plan: FloorPlan, budget: number,
         odds: { flickering: 0.08, dead: 0.12 },
         budget,
         corridor: (point, axis, state) => fixture(context, point, axis, state),
+        reach: kind === 'troffer' ? trofferReach : tubeReach,
         room: (room, state) => {
             const { interior } = room;
             const axis = interior.x1 - interior.x0 >= interior.z1 - interior.z0 ? 'x' : 'z';
@@ -529,6 +530,7 @@ const fillArchive = (context: ChunkContext, basement: Basement): void => {
         odds: { flickering: 0.25, dead: 0.25 },
         budget: 9,
         corridor: (point, axis, state) => addTubeLight(context, point, axis, state),
+        reach: tubeReach,
         room: (room, state) => addTubeLight(context, roomCentre(room), 'x', state),
         roomOdds: 0.6,
     });

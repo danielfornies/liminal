@@ -146,6 +146,19 @@ const buildArch = (context: ChunkContext, run: WallRun, arch: ArchHead, material
     }
 };
 
+/** Whether the ground anywhere along `segment` of `run` lies level with its top. */
+const meetsGround = (context: ChunkContext, run: WallRun, segment: WallSegment): boolean => {
+    const top = segment.top ?? run.height;
+    const across = (run.across[0] + run.across[1]) / 2;
+    const steps = Math.max(1, Math.ceil((segment.end - segment.start) / 0.25));
+    for (let step = 0; step <= steps; step++) {
+        const along = segment.start + ((segment.end - segment.start) * step) / steps;
+        const ground = context.groundHeight(run.axis === 'x' ? [along, across] : [across, along]);
+        if (Math.abs(ground - top) < 2e-3) return true;
+    }
+    return false;
+};
+
 export const buildWallRun = (context: ChunkContext, run: WallRun): void => {
     const [t0, t1] = run.across;
     const box = (material: MaterialKey, segment: WallSegment, bottom: number, top: number, hidden: BoxFace[]) => {
@@ -156,12 +169,11 @@ export const buildWallRun = (context: ChunkContext, run: WallRun): void => {
     };
     const { lower, upper, wainscotHeight } = run.finish;
     for (const segment of wallSegments(run.along, run.openings, run.height, run.bottom)) {
-        const top = segment.top ?? run.height;
-        // A sill shows its top, unless that lies in the floor's or the ground's plane, as under an opening
-        // level with what it opens from.
-        const middle = (segment.start + segment.end) / 2;
-        const ground = context.groundHeight(run.axis === 'x' ? [middle, (t0 + t1) / 2] : [(t0 + t1) / 2, middle]);
-        const sillShows = segment.isSill && Math.abs(top) > 1e-4 && Math.abs(top - ground) > 1e-3;
+        // A sill shows its top, unless that lies in the floor's plane, as under an opening at floor level; where
+        // the ground meets it, it stands a hair proud of the ground so that the two never flicker.
+        const sillShows = segment.isSill && Math.abs(segment.top ?? run.height) > 1e-4;
+        const lift = sillShows && meetsGround(context, run, segment) ? 0.003 : 0;
+        const top = (segment.top ?? run.height) + lift;
         const hidden: BoxFace[] = [
             ...(sillShows ? [] : ['top' as const]),
             ...(run.hiddenFaces ?? []),
@@ -344,6 +356,21 @@ export const edgeArch = (context: ChunkContext, side: Side): ArchHead | undefine
     if (up + down < archConfig.smallestRise) return undefined;
 
     return { start: shape.start, end: shape.end, springing: height - down, crown: height + up };
+};
+
+/**
+ * `point` moved in, where it lies past one, to just inside the face of the chunk's edge wall, so that a haze or a
+ * glow spreading towards it stops at the wall rather than showing through it in the room beyond.
+ */
+export const insideEdgeWalls = (context: ChunkContext, [x, y, z]: Vec3): Vec3 => {
+    const inner = worldConfig.wallHalfThickness + 0.02;
+    const walled = (side: Side) => context.info.edges[side].shape.kind !== 'open';
+    const keep = (value: number, low: Side, high: Side) =>
+        Math.min(
+            walled(high) ? context.size - inner : Number.POSITIVE_INFINITY,
+            Math.max(walled(low) ? inner : Number.NEGATIVE_INFINITY, value),
+        );
+    return [keep(x, 'w', 'e'), y, keep(z, 'n', 's')];
 };
 
 /** How high the opening at `side` reaches at its highest, from the floor plane, its arch's crown included; 0 for a wall. */

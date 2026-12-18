@@ -66,6 +66,9 @@ const addTrofferTrim = (context: ChunkContext, [x, z]: Vec2, [halfX, halfZ]: Vec
     context.mesh.box('metalPaint', [x - barX, top - 0.014, z - barZ], [x + barX, top - 0.004, z + barZ], ['top']);
 };
 
+/** How far a troffer and its rim run either way along its long side. */
+export const trofferReach = 0.63;
+
 /** A recessed 0.6 × 1.2 m fluorescent panel, its long side along `axis`. */
 export const addTroffer = (context: ChunkContext, [x, z]: Vec2, axis: Axis, state: FixtureState = 'lit'): void => {
     const [halfX, halfZ] = axis === 'x' ? [0.6, 0.3] : [0.3, 0.6];
@@ -100,6 +103,9 @@ export const addTroffer = (context: ChunkContext, [x, z]: Vec2, axis: Axis, stat
         context.addLight([x, y - 0.3, z], { ...fixtureLights.troffer, behavior: behaviorOf(state) });
     }
 };
+
+/** How far a tube light's housing runs either way along it. */
+export const tubeReach = 0.67;
 
 /** A surface-mounted fluorescent tube in a steel housing. */
 export const addTubeLight = (context: ChunkContext, [x, z]: Vec2, axis: Axis, state: FixtureState = 'lit'): void => {

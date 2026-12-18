@@ -48,6 +48,8 @@ export type PlanLighting = {
     /** The most lights the plan may give; dead fixtures do not count. */
     budget: number;
     corridor: (point: Vec2, axis: Axis, state: FixtureState) => void;
+    /** How far a corridor fixture runs either way along its corridor. */
+    reach?: number;
     room?: (room: PlanRoom, state: FixtureState) => void;
     /** Odds that a room has a fixture at all. */
     roomOdds?: number;
@@ -64,7 +66,7 @@ export const lightPlan = (context: ChunkContext, plan: FloorPlan, lighting: Plan
         const chosen = fixtureState(random, lighting.odds, context.blackoutAt(point));
         return used >= lighting.budget ? 'dead' : chosen;
     };
-    for (const { point, axis } of corridorLightPoints(plan, lighting.spacing)) {
+    for (const { point, axis } of corridorLightPoints(plan, lighting.spacing, lighting.reach)) {
         const chosen = state(point);
         lighting.corridor(point, axis, chosen);
         if (chosen !== 'dead') used++;

@@ -1,6 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBasement, type Basement } from '../../construction/elements/basement';
-import { addBareBulb, addTubeLight } from '../../construction/elements/lighting';
+import { addBareBulb, addTubeLight, tubeReach } from '../../construction/elements/lighting';
 import {
     buildFloorPlan,
     type FloorPlan,
@@ -266,6 +266,7 @@ const serviceWarren: Archetype = {
             odds: { flickering: 0.15, dead: 0.18 },
             budget: 20,
             corridor: (point, axis, state) => addTubeLight(context, point, axis, state),
+            reach: tubeReach,
             room: (room, state) => addTubeLight(context, roomCentre(room), 'x', state),
             roomOdds: 0.7,
         });

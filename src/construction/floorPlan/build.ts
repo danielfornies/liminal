@@ -1,3 +1,4 @@
+import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SeededRandom } from '../../shared/random';
 import { rectCenter } from '../../shared/rect';
@@ -336,15 +337,21 @@ export const buildFloorPlan = (context: ChunkContext, plan: FloorPlan, options: 
     reservePlan(context, plan, locked);
 };
 
-/** Points down the middle of the corridors about `spacing` apart, for ceiling fixtures. */
-export const corridorLightPoints = (plan: FloorPlan, spacing: number): { point: Vec2; axis: Axis }[] => {
+/**
+ * Points down the middle of the corridors about `spacing` apart, for ceiling fixtures running `reach` either way
+ * along them.
+ */
+export const corridorLightPoints = (plan: FloorPlan, spacing: number, reach = 0): { point: Vec2; axis: Axis }[] => {
     const points: { point: Vec2; axis: Axis }[] = [];
     for (const { rect, axis } of plan.corridors) {
         const [a0, a1] = axis === 'x' ? [rect.x0, rect.x1] : [rect.z0, rect.z1];
         const across = axis === 'x' ? (rect.z0 + rect.z1) / 2 : (rect.x0 + rect.x1) / 2;
+        // A fixture keeps clear of the walls at the corridor's ends; a stub too short to hold one gets none.
+        const [first, last] = [a0 + worldConfig.wallHalfThickness + reach, a1 - worldConfig.wallHalfThickness - reach];
+        if (first > last) continue;
         const count = Math.max(1, Math.round((a1 - a0) / spacing));
         for (let k = 0; k < count; k++) {
-            const along = a0 + ((k + 0.5) * (a1 - a0)) / count;
+            const along = Math.min(last, Math.max(first, a0 + ((k + 0.5) * (a1 - a0)) / count));
             const point: Vec2 = axis === 'x' ? [along, across] : [across, along];
             if (plan.grid.spaceAt(point) !== spaces.corridor) continue;
             if (

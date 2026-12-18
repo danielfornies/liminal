@@ -3,6 +3,7 @@ import type { Rect, Vec3 } from '../../types/geometry';
 import { type LightBehavior, steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import type { Quad } from '../quads';
+import { insideEdgeWalls } from '../walls';
 import { glowColorOf } from './lighting';
 
 /**
@@ -47,11 +48,9 @@ export const addLightCone = (
     const slot = { material, animation: options.behavior };
     for (let i = 0; i < segments; i++) {
         const angles = [i, i + 1].map((step) => (step / segments) * Math.PI * 2);
-        const ring = (r: number, y: number, angle: number): Vec3 => [
-            x + Math.cos(angle) * r,
-            y,
-            z + Math.sin(angle) * r,
-        ];
+        // The cone spreads no further than the chunk's walls, flattening against them where it would pass through.
+        const ring = (r: number, y: number, angle: number): Vec3 =>
+            insideEdgeWalls(context, [x + Math.cos(angle) * r, y, z + Math.sin(angle) * r]);
         const quad: Quad = [
             ring(radius, bottom, angles[0]),
             ring(radius, bottom, angles[1]),

@@ -2,6 +2,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { Quad } from '../quads';
+import { insideEdgeWalls } from '../walls';
 import { glowColorOf } from './lighting';
 
 export type FanOptions = {
@@ -104,7 +105,9 @@ const addHaze = (
     [radius, far, length]: Vec3,
 ): void => {
     const segments = 20;
-    const ring = (r: number, out: number, angle: number) => at(Math.cos(angle) * r, Math.sin(angle) * r, out);
+    // The haze spreads no further than the chunk's walls, flattening against them where it would pass through.
+    const ring = (r: number, out: number, angle: number) =>
+        insideEdgeWalls(context, at(Math.cos(angle) * r, Math.sin(angle) * r, out));
     const outward = (angle: number): Vec3 => add(add([0, 0, 0], tangent, Math.cos(angle)), bitangent, Math.sin(angle));
     for (let step = 0; step < segments; step++) {
         const [a0, a1] = [step, step + 1].map((index) => (index / segments) * Math.PI * 2);
