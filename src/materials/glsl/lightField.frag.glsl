@@ -8,6 +8,6 @@
     vec4 field = sampleLightField(v_worldPosition + atmosphereNormal * 0.6);
     irradiance = irradiance * field.a + field.rgb;
     iblIrradiance *= field.a;
-    radiance *= mix(1.0, field.a, 0.8);
+    radiance *= mix(1.0, field.a, 0.9);
 }
 #endif

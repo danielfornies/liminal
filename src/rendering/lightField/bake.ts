@@ -1,5 +1,5 @@
 import { Color } from 'three';
-import { clamp, smoothstep } from '../../shared/math';
+import { clamp, lerp, smoothstep } from '../../shared/math';
 import { hash, valueNoise } from '../../shared/random';
 import type { Vec2 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
@@ -59,6 +59,8 @@ export type BakeSource = {
     bounce: FieldFixture[];
     occupancy: Occupancy;
     outdoor: boolean;
+    /** How dark the place goes where no fixture reaches, from its zone's atmosphere or {@link defaultDarkness}. */
+    darkness: number;
     seed: number;
 };
 
@@ -102,25 +104,37 @@ export const shadeAt = (seed: number, x: number, z: number): number =>
 
 /**
  * The mood of a wing, around 1: broad stretches of the world where the dark between lamps runs deeper
- * (down to about 0.35), and others where it is gentler, so some places brood and others merely rest.
+ * (down to about 0.25), and others where it is gentler, so some places brood and others merely rest.
  */
 export const moodAt = (seed: number, x: number, z: number): number => {
     const noise =
         0.75 * valueNoise(x / 58, z / 58, hash(seed, 'mood', 1)) +
         0.25 * valueNoise(x / 19, z / 19, hash(seed, 'mood', 2));
-    return 0.35 + 0.8 * smoothstep(0.2, 0.75, noise);
+    return 0.25 + 0.9 * smoothstep(0.2, 0.75, noise);
 };
 
+/** How dark a place goes where no fixture reaches when its zone does not say: rooms need their lamps, the open sky does not. */
+export const defaultDarkness = (outdoor: boolean): number => (outdoor ? 0 : 0.6);
+
 /**
- * The factor on the zone's ambient fill: indoors, dark where no fixture shines (darker still in a brooding
- * `mood`) and bright under working lights; outdoors the sky fills everywhere, so it varies far less.
+ * The factor on the zone's ambient fill: bright under working lights and, the more `darkness` the zone has,
+ * dark where no fixture shines (darker still in a brooding `mood`). Indoors only openings to the sky
+ * (`shade`) lift it; outdoors a daylit sky fills everywhere, while a night sky leaves the streets between
+ * their lamps nearly black.
  */
-export const ambientFactor = (outdoor: boolean, shade: number, luminance: number, mood = 1): number => {
+export const ambientFactor = (
+    outdoor: boolean,
+    shade: number,
+    luminance: number,
+    mood = 1,
+    darkness = defaultDarkness(outdoor),
+): number => {
     const lit = smoothstep(0.05, 1.5, luminance);
     const factor = outdoor
-        ? (1 + 0.3 * shade) * (0.8 + 0.3 * lit) * (0.85 + 0.15 * mood)
-        : (0.95 + 0.6 * shade) * (0.28 * mood + 0.9 * lit);
-    return clamp(factor, 0.06, lightFieldConfig.ambientRange);
+        ? (1 + 0.3 * shade) *
+          (lerp(0.8, 0.1, darkness) * lerp(0.85 + 0.15 * mood, mood, darkness) + lerp(0.3, 0.9, darkness) * lit)
+        : (0.95 + 0.6 * shade) * (lerp(0.36, 0.03, darkness) * mood + 0.95 * lit);
+    return clamp(factor, 0.025, lightFieldConfig.ambientRange);
 };
 
 /** Index of a cell's first byte in a chunk's block, `x` fastest, then the layer, then `z`. */
@@ -212,7 +226,8 @@ const bakeColumn = (source: BakeSource, column: number, row: number, visible: Fi
         const y = source.floor + lightFieldConfig.bottom + layer + 0.5;
         const [r, g, b] = lightAt(visible, x, y, z);
         const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-        writeCell(out, blockIndex(column, layer, row), r, g, b, ambientFactor(source.outdoor, shade, luminance, mood));
+        const ambient = ambientFactor(source.outdoor, shade, luminance, mood, source.darkness);
+        writeCell(out, blockIndex(column, layer, row), r, g, b, ambient);
     }
 };
 

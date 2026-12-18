@@ -13,7 +13,7 @@ vec4 atmosphereLayer(vec2 position, float layer) {
 // under working lights. Far off, past the chunks the light field holds, the haze keeps its own colour.
 float hazeLight(vec3 position, float distanceFromEye) {
     vec4 field = sampleLightField(position);
-    float lit = clamp(field.a + dot(field.rgb, vec3(0.2126, 0.7152, 0.0722)) * 0.12, 0.22, 1.05);
+    float lit = clamp(field.a + dot(field.rgb, vec3(0.2126, 0.7152, 0.0722)) * 0.12, 0.07, 1.05);
     return mix(lit, 1.0, smoothstep(40.0, 64.0, distanceFromEye));
 }
 

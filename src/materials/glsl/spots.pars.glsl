@@ -3,9 +3,14 @@
 #define SPOT_COUNT 16
 uniform vec4 u_spots[SPOT_COUNT * 4];
 
+// How much of the light around a fan's blades take away where they cross its beam: in a lit room the
+// rest of the light still turns with them, so their shadows read there too, not only in the dark.
+#define FAN_SHADOW 0.62
+
 // A lamp `axis.w` behind a fan of radius `center.w` at `center.xyz`, shining along `axis.xyz` for
 // `extra.x` metres through blades turned by `extra.y`. Their shadows sharp near it, blurring further off.
-float spotFan(vec4 center, vec4 axis, vec4 extra, vec3 position, vec3 normal) {
+// Returns the light; `shade` is multiplied by what the blades leave of the rest of the light.
+float spotFan(vec4 center, vec4 axis, vec4 extra, vec3 position, vec3 normal, inout float shade) {
     vec3 offset = position - (center.xyz - axis.xyz * axis.w);
     float along = dot(offset, axis.xyz);
     if (along <= axis.w + 0.02) return 0.0;
@@ -26,6 +31,9 @@ float spotFan(vec4 center, vec4 axis, vec4 extra, vec3 position, vec3 normal) {
     float open = mix(fanOpening(radius, angle), 0.45, 0.35 * smoothstep(3.0, extra.x * 1.2, beyond));
     float facing = max(dot(normal, -offset * inversesqrt(rangeSquared)), 0.0);
     float window = 1.0 - rangeSquared / (reach * reach);
+
+    float edge = 1.0 - smoothstep(0.86, 1.0, radius);
+    shade *= 1.0 - FAN_SHADOW * (1.0 - open) * edge * smoothstep(0.0, 0.2, facing) * window;
     return open * facing * window * window / (rangeSquared + 0.5);
 }
 

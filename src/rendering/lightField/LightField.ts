@@ -19,6 +19,7 @@ import {
     bakeRow,
     blockLength,
     bounceConfig,
+    defaultDarkness,
     fillNeutral,
     gatherBounceRow,
     lightFieldConfig,
@@ -26,11 +27,15 @@ import {
 } from './bake';
 import { buildOccupancy } from './occupancy';
 
-/** What the field reads of the world: the loaded chunks, and whether a chunk is open to the sky. */
+/**
+ * What the field reads of the world: the loaded chunks, whether a chunk is open to the sky and how dark
+ * its zone goes away from its lamps, when the zone says.
+ */
 export type LightFieldWorld = {
     chunks: () => Iterable<LoadedChunk>;
     chunk: (coordinates: ChunkCoordinates) => LoadedChunk | undefined;
     isOutdoor: (coordinates: ChunkCoordinates) => boolean;
+    darkness: (coordinates: ChunkCoordinates) => number | undefined;
 };
 
 type Neighborhood = (LoadedChunk | undefined)[];
@@ -184,6 +189,7 @@ export class LightField {
         const size = worldConfig.chunkSize;
         const origin: Vec2 = [chunk.coordinates.x * size, chunk.coordinates.z * size];
         const present = neighbors.filter((neighbor): neighbor is LoadedChunk => !!neighbor);
+        const outdoor = this.world.isOutdoor(chunk.coordinates);
         return {
             origin,
             floor: chunk.elevation,
@@ -196,7 +202,8 @@ export class LightField {
                 0.5,
                 chunk.elevation,
             ),
-            outdoor: this.world.isOutdoor(chunk.coordinates),
+            outdoor,
+            darkness: this.world.darkness(chunk.coordinates) ?? defaultDarkness(outdoor),
             seed: this.seed,
         };
     }

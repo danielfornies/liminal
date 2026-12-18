@@ -1,6 +1,9 @@
 #ifdef USE_LIGHT_FIELD
 {
     vec3 spotNormal = inverseTransformDirection(normal, viewMatrix);
+    // Fans' light is kept apart: their blades shade everything else that lights the surface, not it.
+    vec3 fanLight = vec3(0.0);
+    float fanShade = 1.0;
     for (int index = 0; index < SPOT_COUNT; index++) {
         vec4 light = u_spots[index * 4 + 2];
         if (light.w < 0.0) continue;
@@ -14,7 +17,12 @@
         else if (light.w < 2.5)
             irradiance += spotPool(first, second, light.rgb, v_worldPosition, spotNormal);
         else
-            irradiance += light.rgb * spotFan(first, second, u_spots[index * 4 + 3], v_worldPosition, spotNormal);
+            fanLight += light.rgb * spotFan(first, second, u_spots[index * 4 + 3], v_worldPosition, spotNormal, fanShade);
     }
+    irradiance = irradiance * fanShade + fanLight;
+    iblIrradiance *= fanShade;
+    radiance *= fanShade;
+    reflectedLight.directDiffuse *= fanShade;
+    reflectedLight.directSpecular *= fanShade;
 }
 #endif

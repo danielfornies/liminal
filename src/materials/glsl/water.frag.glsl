@@ -57,7 +57,7 @@ void main() {
         float alpha = 1.0 - transmittance * (1.0 - fresnel);
         // The water's own colour is light scattered inside it: dark in an unlit hall, glowing where lamps shine.
         vec4 field = sampleLightField(v_worldPosition + vec3(0.0, 0.3, 0.0));
-        float scattered = clamp(field.a * 0.8 + dot(field.rgb, vec3(0.2126, 0.7152, 0.0722)) * 0.7, 0.1, 1.6);
+        float scattered = clamp(field.a * 0.8 + dot(field.rgb, vec3(0.2126, 0.7152, 0.0722)) * 0.7, 0.05, 1.6);
         // Crests of stirred water gather the light overhead into glints.
         vec3 glint = u_fallbackSkyColor * max(disturbance.z, 0.0) * 0.1;
         vec3 color = (u_waterColor * scattered * (1.0 - transmittance) * (1.0 - fresnel) + reflection * fresnel + glint) / max(alpha, 1e-3);

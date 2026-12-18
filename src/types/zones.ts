@@ -33,6 +33,11 @@ export type Atmosphere = {
     /** Image-based fill from the room environment map. */
     environment: { intensity: number };
     exposure: number;
+    /**
+     * How dark the place goes where no fixture reaches, from 0 (the fill above lights it everywhere) to 1
+     * (only its lamps do). Defaults to 0.6 indoors and 0 outdoors.
+     */
+    darkness?: number;
     /** How much floors mirror the room, from 0 to 1. */
     reflection: { intensity: number };
     /**

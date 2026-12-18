@@ -21,6 +21,7 @@ export const outdoorZones = {
             sun: { intensity: 1.2, color: '#ffd6b0' },
             environment: { intensity: 0.25 },
             exposure: 1,
+            darkness: 0.15,
             reflection: { intensity: 0 },
             grade: { tint: [1, 0.99, 0.97], saturation: 0.75, contrast: 1, vignette: 0.5 },
             particles: { dust: 0.05 },
