@@ -64,6 +64,18 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
         furniture: { chance: 0.15, pool: 'dumped', most: 1, neglected: true },
         tableau: 0.04,
     },
+    forest: {
+        art: { chance: 0.16, scales: { large: 2, colossal: 1.5 } },
+        furniture: { chance: 0.1, pool: 'dumped', most: 1, neglected: true },
+        tableau: 0.05,
+    },
+    megastructure: { art: { chance: 0.12, scales: { large: 1, colossal: 3 } } },
+    furnitureStore: { tableau: 0.07 },
+    fair: {
+        art: { chance: 0.1, scales: { large: 2, colossal: 1 } },
+        furniture: { chance: 0.15, pool: 'dumped', most: 2, neglected: true },
+        tableau: 0.04,
+    },
 };
 
 /** A point inside the water floor `region` with `half` to spare all round, or none. */

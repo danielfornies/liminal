@@ -9,8 +9,12 @@ import { bedroomArchetypes } from './bedroom';
 import { brutalistArchetypes } from './brutalist';
 import { desertArchetypes } from './desert';
 import { exitArchetypes } from './exit';
+import { fairArchetypes } from './fair';
 import { fieldArchetypes } from './field';
+import { forestArchetypes } from './forest';
+import { furnitureStoreArchetypes } from './furnitureStore';
 import { hotelArchetypes } from './hotel';
+import { megastructureArchetypes } from './megastructure';
 import { nightPoolArchetypes } from './nightPools';
 import { officeArchetypes } from './office';
 import { palaceArchetypes } from './palace';
@@ -50,12 +54,16 @@ export const archetypes = dressed({
     ...hotelArchetypes,
     ...palaceArchetypes,
     ...brutalistArchetypes,
+    ...megastructureArchetypes,
     ...parkingArchetypes,
     ...arcadeArchetypes,
     ...streetArchetypes,
     ...alleyArchetypes,
     ...fieldArchetypes,
     ...desertArchetypes,
+    ...forestArchetypes,
+    ...furnitureStoreArchetypes,
+    ...fairArchetypes,
     ...poolroomArchetypes,
     ...surrealArchetypes,
     ...exitArchetypes,

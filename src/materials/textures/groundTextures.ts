@@ -77,3 +77,27 @@ export const gravelTexture = ({ seed, color, size = 512 }: GroundOptions) => {
         })
         .toTextureSet(2.5);
 };
+
+/**
+ * A forest floor: matted leaf litter in browns and olives, dark earth showing between the leaves, and
+ * moss creeping over it in soft patches.
+ */
+export const leafLitterTexture = ({ seed, color, size = 512 }: GroundOptions) => {
+    const noise = new PeriodicNoise(seed);
+    const moss: Rgb = [0.15, 0.2, 0.09];
+    const earth: Rgb = [0.08, 0.065, 0.045];
+    return new TexelCanvas(size)
+        .paint((texel, { u, v, x, y }) => {
+            const leaves = noise.sample(u, v, 40);
+            const fine = noise.sample(u, v, 120);
+            const leaf = smoothstep(0.42, 0.6, leaves);
+            const tone = hashUnit(seed, Math.floor(leaves * 24), Math.floor(fine * 5));
+            const mossy = smoothstep(0.56, 0.72, noise.fractal(u, v, 3, 4));
+            const gap = smoothstep(0.36, 0.24, leaves) * 0.75;
+            const base = mixRgb(mixRgb(color, earth, gap), moss, mossy * 0.8);
+            writeRgb(texel.color, base, 0.72 + tone * 0.45 + (hashUnit(seed, x, y) - 0.5) * 0.1);
+            texel.relief = leaf * 0.6 + fine * 0.3 + mossy * 0.1;
+            texel.roughness = 0.92 - mossy * 0.1;
+        })
+        .toTextureSet(1.8);
+};

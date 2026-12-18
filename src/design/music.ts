@@ -51,6 +51,10 @@ export const zoneMoods: Record<ZoneId, MusicMood> = {
     alley: { brightness: 0.2, depth: 0.8, motion: 0.45, intensity: 0.5, texture: 0.7 },
     field: { brightness: 0.75, depth: 0.35, motion: 0.3, intensity: 0.4, texture: 0.5 },
     desert: { brightness: 0.8, depth: 0.3, motion: 0.15, intensity: 0.4, texture: 0.4 },
+    forest: { brightness: 0.2, depth: 0.75, motion: 0.25, intensity: 0.55, texture: 0.75 },
+    megastructure: { brightness: 0.05, depth: 1, motion: 0.35, intensity: 0.9, texture: 0.55 },
+    furnitureStore: { brightness: 0.75, depth: 0.3, motion: 0.6, intensity: 0.2, texture: 0.15 },
+    fair: { brightness: 0.45, depth: 0.55, motion: 0.4, intensity: 0.55, texture: 0.8 },
     bedroom: { brightness: 0.55, depth: 0.4, motion: 0.15, intensity: 0.15, texture: 0.3 },
     realBedroom: { brightness: 0.85, depth: 0.25, motion: 0.15, intensity: 0.1, texture: 0.2 },
 };
@@ -61,23 +65,23 @@ export const zoneMoods: Record<ZoneId, MusicMood> = {
  * dashed). Hints for recordings with nothing still enough to keep are unused until the import keeps some.
  */
 export const trackHints: Record<string, { zones?: readonly ZoneId[]; dream?: boolean }> = {
-    'artemis-i': { zones: ['nightPools', 'street', 'field'] },
+    'artemis-i': { zones: ['nightPools', 'street', 'field', 'forest'] },
     'artemis-ii': { zones: ['nightPools', 'street', 'field'] },
     'artemis-iii': { zones: ['nightPools', 'street', 'field'] },
-    atbassphere1: { zones: ['parking', 'service', 'office'] },
-    atbassphere2: { zones: ['parking', 'service', 'brutalist'] },
+    atbassphere1: { zones: ['parking', 'service', 'office', 'furnitureStore'] },
+    atbassphere2: { zones: ['parking', 'service', 'brutalist', 'megastructure'] },
     atbassphere3: { zones: ['parking', 'service', 'office'] },
-    atbassphere4: { zones: ['parking', 'service', 'brutalist'] },
+    atbassphere4: { zones: ['parking', 'service', 'brutalist', 'megastructure'] },
     atbassphere5: { zones: ['parking', 'service', 'office'] },
     'cave-of-poetry': { zones: ['sauna', 'service', 'spa'] },
     h: { zones: ['poolrooms', 'spa'], dream: true },
     'red-sun': { zones: ['desert', 'field'] },
-    'terra-synthwave': { zones: ['arcade', 'street', 'alley'] },
+    'terra-synthwave': { zones: ['arcade', 'street', 'alley', 'fair'] },
     'the-breeze-above-the-horizon': { zones: ['field', 'desert'] },
-    'the-end-of-summer': { zones: ['field', 'desert', 'hotel'] },
-    'the-void': { zones: ['brutalist', 'nightPools'], dream: true },
-    'the-stolen-child': { zones: ['poolrooms', 'palace'], dream: true },
-    'third-encounter': { zones: ['brutalist', 'palace', 'nightPools'], dream: true },
+    'the-end-of-summer': { zones: ['field', 'desert', 'hotel', 'fair'] },
+    'the-void': { zones: ['brutalist', 'nightPools', 'megastructure'], dream: true },
+    'the-stolen-child': { zones: ['poolrooms', 'palace', 'forest'], dream: true },
+    'third-encounter': { zones: ['brutalist', 'palace', 'nightPools', 'megastructure'], dream: true },
     us: { zones: ['hotel', 'palace', 'poolrooms'] },
 };
 

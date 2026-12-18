@@ -24,6 +24,10 @@ export const zoneIds = [
     'field',
     'desert',
     'poolrooms',
+    'forest',
+    'megastructure',
+    'furnitureStore',
+    'fair',
     'bedroom',
     'realBedroom',
 ] as const;

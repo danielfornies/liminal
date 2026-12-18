@@ -108,6 +108,11 @@ const homes: Record<ZoneId, Home> = {
     alley: 'street',
     field: 'land',
     desert: 'land',
+    forest: 'land',
+    megastructure: 'grand',
+    // Everything in a furniture store belongs in a house; it is strange only that no one lives there.
+    furnitureStore: 'house',
+    fair: 'street',
     poolrooms: 'dream',
     bedroom: 'house',
     realBedroom: 'house',
@@ -128,6 +133,8 @@ const flatCeilingZones: readonly ZoneId[] = [
     'brutalist',
     'arcade',
     'poolrooms',
+    'megastructure',
+    'furnitureStore',
 ];
 
 /** Something that can turn up where it does not belong: its home, footprint (x by z) and height. */

@@ -4,10 +4,13 @@ import { bathMaterials } from './catalog/bathMaterials';
 import { cityMaterials } from './catalog/cityMaterials';
 import { coreMaterials } from './catalog/coreMaterials';
 import { dreamMaterials } from './catalog/dreamMaterials';
+import { fairMaterials } from './catalog/fairMaterials';
 import { grandMaterials } from './catalog/grandMaterials';
 import { homeMaterials } from './catalog/homeMaterials';
+import { megastructureMaterials } from './catalog/megastructureMaterials';
 import { officeMaterials } from './catalog/officeMaterials';
 import { outdoorMaterials } from './catalog/outdoorMaterials';
+import { storeMaterials } from './catalog/storeMaterials';
 import type { MaterialSpec } from './materialSpec';
 
 /** Every surface in the world, by key. Builders and zones name materials only through these keys. */
@@ -21,6 +24,9 @@ export const materialCatalog = {
     ...dreamMaterials,
     ...artMaterials,
     ...homeMaterials,
+    ...megastructureMaterials,
+    ...storeMaterials,
+    ...fairMaterials,
 } as const satisfies Record<string, MaterialSpec>;
 
 export type MaterialKey = keyof typeof materialCatalog;
