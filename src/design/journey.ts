@@ -1,0 +1,408 @@
+import { clamp, smoothstep } from '../shared/math';
+import { typedEntries, typedKeys } from '../shared/objects';
+import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
+import type { Vec2 } from '../types/geometry';
+import { type ChunkCoordinates, type Side, sides, type ZoneId } from '../types/world';
+import { chunkKey, edgeKey, neighborOf } from '../world/chunkKeys';
+import { transitionConfig } from './transitions';
+import { bedroomConfig, type FamilyId, regionConfig, type ZoneOdds } from './worldConfig';
+import { zones } from './zones';
+
+/**
+ * Every world is one long walk. From the bedroom, a winding band of places runs out to a far end, and the
+ * way out waits there, most often at its very tip. The band is wide enough for many ways through, and
+ * themes follow one another along it, each family of places giving way slowly to a related one, so the
+ * walk drifts from the baths through whatever this world holds to somewhere quite different at its end.
+ * Off its sides hang dead ends: blind ways behind a shut, narrow, plain door, which a walker heading on
+ * mostly passes by, and which end in the strangest room around. Beyond the band and its dead ends the
+ * world goes on, but walled off. Lengths are in chunks.
+ */
+export const journeyConfig = {
+    /** How far the far end lies from the bedroom, along the band. */
+    length: [36, 46] as [number, number],
+    /** How far the band may set off from straight out of the bedroom door, either way, in radians. */
+    headingSpread: 0.55,
+    /** The band winds from side to side this far, over this length, after running straight this far. */
+    meander: { amplitude: 6, wavelength: 26, straightFor: 8 },
+    /** Half the band's width: swelling and narrowing along it, never below `least`. */
+    halfWidth: { base: 4.2, swing: 1.8, wavelength: 13, least: 2.6 },
+    /** The band opens round the bedroom as a disc this wide: the spa and its back-of-house. */
+    startRadius: 6,
+    /** Families of themes along the band, the baths round the bedroom first. */
+    families: 4,
+    start: 'baths' as FamilyId,
+    /** Half the stretch over which one family gives way to the next. */
+    blend: 4,
+    /** Family borders wander this far either way, so they run in fingers rather than straight across. */
+    borderWander: { amount: 3, wavelength: 7 },
+    /** Zones that leak in anywhere: they say nothing about which families belong together. */
+    leaksAnywhere: ['poolrooms'] as readonly ZoneId[],
+    /** Walls across the band's run, between rooms one after the other on the way, are this much rarer. */
+    forwardWalls: 0.5,
+    deadEnds: {
+        /** One every this many chunks along the band, give or take, on either side. */
+        spacing: 7,
+        /** None this close to the bedroom, nor this close to the far end. */
+        from: 9,
+        before: 5,
+        /** How many rooms deep the blind way runs before any chamber at its end. */
+        reach: [2, 5] as [number, number],
+        /** Odds that it turns once on its way, and that it ends in a chamber of four rooms. */
+        turnChance: 0.3,
+        chamberChance: 0.55,
+        /** Odds that its last room is a glimpse of what lies further on, in a theme from up ahead. */
+        glimpseChance: 0.5,
+    },
+    exit: {
+        /** Odds that the exit stands at the far end; otherwise anywhere in the band past `elsewhereFrom`. */
+        farEndOdds: 0.8,
+        /** How far back from the furthest reachable room the far end reaches. */
+        tipDepth: 2.5,
+        elsewhereFrom: 0.55,
+    },
+} as const;
+
+/** A point along the band's middle line, `along` chunks from the bedroom, and the way it runs there. */
+type SpineSample = { x: number; z: number; along: number; tangent: Vec2 };
+
+/** A chunk in the world: how far along the band it lies, and the dead end it belongs to, if any. */
+export type Place = { along: number; deadEnd?: number; terminus?: boolean };
+
+/**
+ * A blind way off the band: its rooms, from the one behind its door to its last; the edge of its door;
+ * the room of the band that door opens from; and whether its last room glimpses a theme from up ahead.
+ */
+export type DeadEnd = {
+    chunks: ChunkCoordinates[];
+    entrance: string;
+    from: ChunkCoordinates;
+    terminus: ChunkCoordinates;
+    glimpse: boolean;
+};
+
+export type JourneyPlan = {
+    length: number;
+    families: FamilyId[];
+    spine: SpineSample[];
+    /** Every chunk of the world, by key: the band and its dead ends. Any other chunk lies outside. */
+    places: Map<string, Place>;
+    deadEnds: DeadEnd[];
+    /** The edges of the dead ends' doors. */
+    entrances: Set<string>;
+};
+
+const spineStep = 0.25;
+
+const sideDirection: Record<Side, Vec2> = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
+
+/** Families that share a theme, other than the back-of-house and the dream, belong next to each other. */
+const affinity = (a: FamilyId, b: FamilyId): number => {
+    const own = (id: FamilyId) => {
+        const { zones: districts, pockets } = regionConfig.families[id];
+        return new Set([...Object.keys(districts), ...Object.keys(pockets)]);
+    };
+    const ignored = new Set<string>([...transitionConfig.connective, ...journeyConfig.leaksAnywhere]);
+    const theirs = own(b);
+    return [...own(a)].filter((zone) => !ignored.has(zone) && theirs.has(zone)).length;
+};
+
+/**
+ * The families of themes along the band, in order: the baths first, then each a relative of the one
+ * before where any is left, so one gives way to the next through the themes they share.
+ */
+const chooseFamilies = (seed: number): FamilyId[] => {
+    const random = new SeededRandom(hash(seed, 'journey', 'families'));
+    const all = typedKeys(regionConfig.families);
+    const order: FamilyId[] = [journeyConfig.start];
+    while (order.length < Math.min(journeyConfig.families, all.length)) {
+        const last = order[order.length - 1];
+        const left = all.filter((id) => !order.includes(id));
+        const related = Object.fromEntries(
+            left.map((id) => [id, regionConfig.families[id].weight * affinity(last, id)]),
+        ) as Partial<Record<FamilyId, number>>;
+        const anyRelated = Object.values(related).some((weight) => (weight ?? 0) > 0);
+        order.push(
+            random.weighted(
+                anyRelated ? related : Object.fromEntries(left.map((id) => [id, regionConfig.families[id].weight])),
+            ),
+        );
+    }
+    return order;
+};
+
+const laySpine = (seed: number, length: number): SpineSample[] => {
+    const { headingSpread, meander } = journeyConfig;
+    const turn = (hashUnit(seed, 'journey', 'heading') * 2 - 1) * headingSpread;
+    const [doorX, doorZ] = sideDirection[bedroomConfig.door.side];
+    const heading: Vec2 = [
+        doorX * Math.cos(turn) - doorZ * Math.sin(turn),
+        doorX * Math.sin(turn) + doorZ * Math.cos(turn),
+    ];
+    const normal: Vec2 = [-heading[1], heading[0]];
+    const offset = (along: number) =>
+        meander.amplitude *
+        valueNoise(along / meander.wavelength, 0.5, hash(seed, 'journey', 'meander')) *
+        smoothstep(0, meander.straightFor, along);
+    const origin: Vec2 = [bedroomConfig.chunk.x + 0.5, bedroomConfig.chunk.z + 0.5];
+    const at = (along: number): Vec2 => [
+        origin[0] + heading[0] * along + normal[0] * offset(along),
+        origin[1] + heading[1] * along + normal[1] * offset(along),
+    ];
+    const samples: SpineSample[] = [];
+    for (let along = 0; along <= length + 1e-6; along += spineStep) {
+        const [x, z] = at(along);
+        const [aheadX, aheadZ] = at(along + spineStep);
+        const run = Math.hypot(aheadX - x, aheadZ - z) || 1;
+        samples.push({ x, z, along, tangent: [(aheadX - x) / run, (aheadZ - z) / run] });
+    }
+    return samples;
+};
+
+/** The point of the band's middle line nearest `(x, z)`, in chunk units. */
+const nearestSample = (spine: SpineSample[], x: number, z: number): SpineSample => {
+    let best = spine[0];
+    let bestDistance = Number.POSITIVE_INFINITY;
+    for (const sample of spine) {
+        const distance = (sample.x - x) ** 2 + (sample.z - z) ** 2;
+        if (distance < bestDistance) {
+            bestDistance = distance;
+            best = sample;
+        }
+    }
+    return best;
+};
+
+const halfWidthAt = (seed: number, along: number): number => {
+    const { base, swing, wavelength, least } = journeyConfig.halfWidth;
+    return Math.max(least, base + swing * valueNoise(along / wavelength, 0.5, hash(seed, 'journey', 'width')));
+};
+
+/** The blind ways hanging off the band, each grown outwards from a room on its edge. */
+const growDeadEnds = (seed: number, length: number, spine: SpineSample[], places: Map<string, Place>): DeadEnd[] => {
+    const { spacing, from, before, reach, turnChance, chamberChance, glimpseChance } = journeyConfig.deadEnds;
+    const random = new SeededRandom(hash(seed, 'journey', 'dead ends'));
+    const deadEnds: DeadEnd[] = [];
+    const step = (chunk: ChunkCoordinates, [dx, dz]: Vec2): ChunkCoordinates => ({ x: chunk.x + dx, z: chunk.z + dz });
+    // A dead end keeps to itself: never on the band, nor beside another dead end.
+    const free = (chunk: ChunkCoordinates, index: number) =>
+        !places.has(chunkKey(chunk)) &&
+        sides.every((side) => {
+            const deadEnd = places.get(chunkKey(neighborOf(chunk, side)))?.deadEnd;
+            return deadEnd === undefined || deadEnd === index;
+        });
+
+    for (
+        let along = from + random.range(0, spacing);
+        along < length - before;
+        along += spacing * random.range(0.7, 1.3)
+    ) {
+        const index = deadEnds.length;
+        const sample = spine[Math.round(along / spineStep)];
+        const outwards = random.chance(0.5) ? 1 : -1;
+        const [nx, nz] = [-sample.tangent[1] * outwards, sample.tangent[0] * outwards];
+        const direction: Vec2 = Math.abs(nx) > Math.abs(nz) ? [Math.sign(nx), 0] : [0, Math.sign(nz)];
+
+        let first = { x: Math.floor(sample.x), z: Math.floor(sample.z) };
+        for (
+            let guard = 0;
+            guard < 40 && places.get(chunkKey(first))?.deadEnd === undefined && places.has(chunkKey(first));
+            guard++
+        )
+            first = step(first, direction);
+        const behind = step(first, [-direction[0], -direction[1]]);
+        const opensFrom = places.get(chunkKey(behind));
+        if (!opensFrom || opensFrom.deadEnd !== undefined || !free(first, index)) continue;
+
+        const chunks = [first];
+        const claim = (chunk: ChunkCoordinates) => {
+            chunks.push(chunk);
+            places.set(chunkKey(chunk), { along: sample.along, deadEnd: index });
+        };
+        places.set(chunkKey(first), { along: sample.along, deadEnd: index });
+        let heading = direction;
+        let turned = false;
+        const depth = random.integer(reach[0], reach[1]);
+        for (let room = 1; room < depth; room++) {
+            if (!turned && random.chance(turnChance)) {
+                const side = random.chance(0.5) ? 1 : -1;
+                heading = [-heading[1] * side, heading[0] * side];
+                turned = true;
+            }
+            const next = step(chunks[chunks.length - 1], heading);
+            if (!free(next, index)) break;
+            claim(next);
+        }
+        if (random.chance(chamberChance)) {
+            const last = chunks[chunks.length - 1];
+            const side = random.chance(0.5) ? 1 : -1;
+            const across: Vec2 = [-heading[1] * side, heading[0] * side];
+            const chamber = [step(last, across), step(last, heading), step(step(last, heading), across)];
+            if (chamber.every((chunk) => free(chunk, index))) for (const chunk of chamber) claim(chunk);
+        }
+        const terminus = chunks[chunks.length - 1];
+        places.set(chunkKey(terminus), { along: sample.along, deadEnd: index, terminus: true });
+        deadEnds.push({
+            chunks,
+            entrance: edgeKey(
+                behind,
+                sides.find((side) => {
+                    const beyond = neighborOf(behind, side);
+                    return beyond.x === first.x && beyond.z === first.z;
+                }) ?? 'n',
+            ),
+            from: behind,
+            terminus,
+            glimpse: random.chance(glimpseChance),
+        });
+    }
+    return deadEnds;
+};
+
+const layJourney = (seed: number): JourneyPlan => {
+    const [shortest, longest] = journeyConfig.length;
+    const length = shortest + hashUnit(seed, 'journey', 'length') * (longest - shortest);
+    const spine = laySpine(seed, length);
+    const reach = journeyConfig.halfWidth.base + journeyConfig.halfWidth.swing + journeyConfig.deadEnds.reach[1] + 4;
+    const xs = spine.map(({ x }) => x);
+    const zs = spine.map(({ z }) => z);
+    const places = new Map<string, Place>();
+    const origin: Vec2 = [bedroomConfig.chunk.x + 0.5, bedroomConfig.chunk.z + 0.5];
+    for (let x = Math.floor(Math.min(...xs) - reach); x <= Math.ceil(Math.max(...xs) + reach); x++) {
+        for (let z = Math.floor(Math.min(...zs) - reach); z <= Math.ceil(Math.max(...zs) + reach); z++) {
+            const [cx, cz] = [x + 0.5, z + 0.5];
+            const nearest = nearestSample(spine, cx, cz);
+            const inside =
+                Math.hypot(nearest.x - cx, nearest.z - cz) <= halfWidthAt(seed, nearest.along) ||
+                Math.hypot(origin[0] - cx, origin[1] - cz) <= journeyConfig.startRadius;
+            if (inside) places.set(chunkKey({ x, z }), { along: nearest.along });
+        }
+    }
+    const deadEnds = growDeadEnds(seed, length, spine, places);
+    return {
+        length,
+        families: chooseFamilies(seed),
+        spine,
+        places,
+        deadEnds,
+        entrances: new Set(deadEnds.map(({ entrance }) => entrance)),
+    };
+};
+
+const plans = new Map<number, JourneyPlan>();
+
+/** The shape of a world's journey: pure, from the seed alone. */
+export const journeyPlan = (seed: number): JourneyPlan => {
+    let plan = plans.get(seed);
+    if (!plan) {
+        if (plans.size > 16) plans.clear();
+        plan = layJourney(seed);
+        plans.set(seed, plan);
+    }
+    return plan;
+};
+
+/** The chunk's place in the world, or undefined outside it. */
+export const placeOf = (plan: JourneyPlan, coordinates: ChunkCoordinates): Place | undefined =>
+    plan.places.get(chunkKey(coordinates));
+
+/** Whether an edge is the door of a dead end. */
+export const isDeadEndEntrance = (seed: number, key: string): boolean => journeyPlan(seed).entrances.has(key);
+
+/** How far along the band a point lies, in chunks from the bedroom, by the nearest point of its middle line. */
+export const alongAt = (seed: number, point: { x: number; z: number }): number =>
+    nearestSample(journeyPlan(seed).spine, point.x, point.z).along;
+
+/**
+ * How much the edge between two neighbouring chunks runs across the band's way on, from 0 (along the way,
+ * between rooms side by side) to 1 (across it, between one room and the next on the way).
+ */
+export const forwardness = (seed: number, a: ChunkCoordinates, b: ChunkCoordinates): number => {
+    const { tangent } = nearestSample(journeyPlan(seed).spine, (a.x + b.x) / 2 + 0.5, (a.z + b.z) / 2 + 0.5);
+    return Math.abs(tangent[0] * (b.x - a.x) + tangent[1] * (b.z - a.z));
+};
+
+/** Where a point lies between two families of themes: `from` alone where `t` is 0, `to` alone at 1. */
+export type FamilyMix = { from: FamilyId; to: FamilyId; t: number };
+
+/**
+ * The families of themes at a point, in chunk units: the band's families follow one another along it, each
+ * giving way to the next over `blend` chunks either side of a border that wanders.
+ */
+export const familyMixAt = (seed: number, point: { x: number; z: number }): FamilyMix => {
+    const plan = journeyPlan(seed);
+    const { blend, borderWander } = journeyConfig;
+    const wander =
+        valueNoise(
+            point.x / borderWander.wavelength,
+            point.z / borderWander.wavelength,
+            hash(seed, 'journey', 'border'),
+        ) * borderWander.amount;
+    const along = alongAt(seed, point) + wander;
+    const { families } = plan;
+    const segment = plan.length / families.length;
+    const index = clamp(Math.floor(along / segment), 0, families.length - 1);
+    const local = along - index * segment;
+    if (index > 0 && local < blend)
+        return { from: families[index - 1], to: families[index], t: smoothstep(-blend, blend, local) };
+    if (index < families.length - 1 && segment - local < blend)
+        return { from: families[index], to: families[index + 1], t: smoothstep(-blend, blend, local - segment) };
+    return { from: families[index], to: families[index], t: 0 };
+};
+
+const normalized = (odds: ZoneOdds): ZoneOdds => {
+    const total = Object.values(odds).reduce((sum: number, weight) => sum + (weight ?? 0), 0) || 1;
+    return Object.fromEntries(typedEntries(odds).map(([zone, weight]) => [zone, (weight ?? 0) / total]));
+};
+
+/**
+ * A theme drawn for a district between two families: each family's own odds, weighed by how far the mix
+ * has gone, so themes both share come up most where one gives way to the other. Its family is the one that
+ * gave it the most.
+ */
+export const drawTheme = (mix: FamilyMix, random: SeededRandom): { family: FamilyId; zone: ZoneId } => {
+    const from = normalized(regionConfig.families[mix.from].zones);
+    const to = normalized(regionConfig.families[mix.to].zones);
+    const odds: ZoneOdds = {};
+    for (const zone of new Set([...Object.keys(from), ...Object.keys(to)] as ZoneId[]))
+        odds[zone] = (1 - mix.t) * (from[zone] ?? 0) + mix.t * (to[zone] ?? 0);
+    const zone = random.weighted(odds);
+    const family = (1 - mix.t) * (from[zone] ?? 0) >= mix.t * (to[zone] ?? 0) ? mix.from : mix.to;
+    return { family, zone };
+};
+
+const isOpenAir = (zone: ZoneId) => zones[zone].enclosure === 'outdoor';
+const isGround = (zone: ZoneId) => zones[zone].terrain !== undefined;
+
+/**
+ * The theme of a chunk where a dead end may hold a glimpse of what lies ahead: at its last room, now and
+ * then, a theme of the family after the one its door opens from (past the last family, the dream that
+ * leaks in anywhere), as open or as closed as the room's own theme, so the way to it holds. Elsewhere,
+ * the chunk's own theme.
+ */
+export const glimpseZone = (seed: number, coordinates: ChunkCoordinates, own: ZoneId): ZoneId => {
+    const plan = journeyPlan(seed);
+    const place = placeOf(plan, coordinates);
+    if (!place?.terminus || place.deadEnd === undefined || !plan.deadEnds[place.deadEnd].glimpse) return own;
+
+    const { from } = plan.deadEnds[place.deadEnd];
+    const here = familyMixAt(seed, { x: from.x + 0.5, z: from.z + 0.5 }).to;
+    const next = plan.families[plan.families.indexOf(here) + 1];
+    const candidates: ZoneOdds = {};
+    if (next) {
+        const { zones: districts, pockets } = regionConfig.families[next];
+        for (const [zone, weight] of [...typedEntries(districts), ...typedEntries(pockets)])
+            candidates[zone] = (candidates[zone] ?? 0) + (weight ?? 0);
+    }
+    for (const zone of journeyConfig.leaksAnywhere) candidates[zone] = (candidates[zone] ?? 0) + (next ? 0.3 : 1);
+    const fitting = Object.fromEntries(
+        typedEntries(candidates).filter(
+            ([zone]) =>
+                zone !== own &&
+                !transitionConfig.connective.includes(zone) &&
+                isOpenAir(zone) === isOpenAir(own) &&
+                isGround(zone) === isGround(own),
+        ),
+    ) as ZoneOdds;
+    if (!Object.keys(fitting).length) return own;
+    return new SeededRandom(hash(seed, 'journey', 'glimpse', coordinates.x, coordinates.z)).weighted(fitting);
+};

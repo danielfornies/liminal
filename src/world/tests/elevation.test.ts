@@ -1,6 +1,7 @@
 import { ChunkContext } from '../../construction/ChunkContext';
 import { type ArchetypeId, archetypes, climbsIn } from '../../design/archetypes';
 import { elevationConfig, isLand } from '../../design/elevation';
+import { journeyPlan } from '../../design/journey';
 import { worldConfig } from '../../design/worldConfig';
 import type { ChunkEdge } from '../../types/chunk';
 import type { ChunkCoordinates } from '../../types/world';
@@ -56,9 +57,14 @@ describe('levels', () => {
     }, 30_000);
 
     test('some rooms descend through a shaft to a room storeys below', () => {
+        // Along the whole journey: round the bedroom, every way leads through the baths, which have none.
         const descending = seeds.flatMap((seed) => {
             const layout = new WorldLayout(seed, emptySave());
-            return area.filter((chunk) => {
+            const band = [...journeyPlan(seed).places.keys()].map((key) => {
+                const [x, z] = key.split(',').map(Number);
+                return { x, z };
+            });
+            return band.filter((chunk) => {
                 const side = layout.descentSide(chunk);
                 return side !== undefined && layout.edgesOf(chunk)[side].shape.kind === 'door';
             });

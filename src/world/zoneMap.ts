@@ -1,8 +1,8 @@
+import { drawTheme, familyMixAt } from '../design/journey';
 import { chunkStrangeness } from '../design/strangeness';
 import { kinship, transitionConfig, yieldsTo } from '../design/transitions';
 import { type FamilyId, regionConfig } from '../design/worldConfig';
 import { zones } from '../design/zones';
-import { typedKeys } from '../shared/objects';
 import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 
@@ -79,14 +79,30 @@ const warped = (seed: number, { x, z }: ChunkCoordinates): Point => {
     return { x: x + 0.5 + bend('x'), z: z + 0.5 + bend('z') };
 };
 
-/** The family of themes of the very large region around a point. */
-export const familyAt = (seed: number, point: Point): FamilyId => {
-    const region = nearestCell(point.x, point.z, regionConfig.regions.cellSize, hash(seed, 'region'));
-    const random = new SeededRandom(hash(seed, 'region', region.x, region.z));
-    const families = regionConfig.families;
-    const weights: Partial<Record<FamilyId, number>> = {};
-    for (const id of typedKeys(families)) weights[id] = families[id].weight;
-    return random.weighted(weights);
+/** Themes already drawn for districts, by seed and district cell; the rules are pure, so they never go stale. */
+const districtThemes = new Map<string, { family: FamilyId; zone: ZoneId }>();
+
+/**
+ * The theme of a district, drawn at its point by the families of themes the journey holds there (see
+ * {@link familyMixAt}), so a whole district shares one theme, and districts where one family gives way
+ * to the next take either, or a theme both share.
+ */
+const districtTheme = (seed: number, cell: Cell, point: Point): { family: FamilyId; zone: ZoneId } => {
+    const key = `${seed},${cell.x},${cell.z}`;
+    let theme = districtThemes.get(key);
+    if (!theme) {
+        if (districtThemes.size > 50_000) districtThemes.clear();
+        theme = drawTheme(familyMixAt(seed, point), new SeededRandom(hash(seed, 'district', cell.x, cell.z)));
+        districtThemes.set(key, theme);
+    }
+    return theme;
+};
+
+/** The district around a point: its cell, its theme, and how far inside it the point lies. */
+const districtAt = (seed: number, point: Point) => {
+    const { districts } = regionConfig;
+    const district = voronoiCell(point.x, point.z, districts.cellSize, hash(seed, 'district'));
+    return { ...districtTheme(seed, district.cell, district.point), depth: district.depth };
 };
 
 /** A pocket of a related theme, if the small cell around the point holds one. */
@@ -105,23 +121,18 @@ export type District = { family: FamilyId; zone: ZoneId; depth: number };
 /**
  * The district a chunk lies in, ignoring pockets and the back-of-house between unrelated places: the
  * theme of the district, and how deep inside it the chunk is, in chunks to the nearest border of its
- * district or region. The spa round the origin is a district of its own, the service band a seam.
+ * district. The spa round the origin is a district of its own, the service band a seam.
  */
 export const districtOf = (seed: number, coordinates: ChunkCoordinates): District => {
-    const { spaRadius, serviceBandWidth, regions, districts } = regionConfig;
+    const { spaRadius, serviceBandWidth } = regionConfig;
     const point = warped(seed, coordinates);
     const distance = Math.hypot(point.x - 0.5, point.z - 0.5);
     if (distance < spaRadius) return { family: 'baths', zone: 'spa', depth: spaRadius - distance };
     const outside = distance - spaRadius - serviceBandWidth;
     if (outside < 0) return { family: 'work', zone: 'service', depth: 0 };
 
-    const family = familyAt(seed, point);
-    const region = voronoiCell(point.x, point.z, regions.cellSize, hash(seed, 'region'));
-    const district = voronoiCell(point.x, point.z, districts.cellSize, hash(seed, 'district'));
-    const zone = new SeededRandom(hash(seed, 'district', district.cell.x, district.cell.z, family)).weighted(
-        regionConfig.families[family].zones,
-    );
-    return { family, zone, depth: Math.min(region.depth, district.depth, outside) };
+    const { family, zone, depth } = districtAt(seed, point);
+    return { family, zone, depth: Math.min(depth, outside) };
 };
 
 /** Raw zones already worked out, by seed and chunk; the rules are pure, so they never go stale. */
@@ -141,17 +152,13 @@ const rawZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => {
 };
 
 const computeRawZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => {
-    const { spaRadius, serviceBandWidth, districts } = regionConfig;
+    const { spaRadius, serviceBandWidth } = regionConfig;
     const point = warped(seed, coordinates);
     const distance = Math.hypot(point.x - 0.5, point.z - 0.5);
     if (distance < spaRadius) return 'spa';
     if (distance < spaRadius + serviceBandWidth) return 'service';
 
-    const family = familyAt(seed, point);
-    const district = nearestCell(point.x, point.z, districts.cellSize, hash(seed, 'district'));
-    const zone = new SeededRandom(hash(seed, 'district', district.x, district.z, family)).weighted(
-        regionConfig.families[family].zones,
-    );
+    const { family, zone } = districtAt(seed, point);
     const pocket = pocketAt(seed, point, family);
     return pocket && pocket !== zone && distance > spaRadius + serviceBandWidth + 2 ? pocket : zone;
 };
@@ -194,12 +201,22 @@ const isBuffer = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId): bo
 
 /**
  * Which zone a chunk belongs to by the rules alone: the spa around the origin inside a band of service
- * corridors, then very large regions of one family of related themes, split into large districts of one
- * theme each, with now and then a pocket of a relative. A chunk left alone, its theme shared by none of
+ * corridors, then districts of one theme each, drawn from the families of themes that follow one another
+ * along the journey (see `design/journey.ts`), with now and then a pocket of a relative. A chunk left alone, its theme shared by none of
  * its four neighbours, joins the theme most of them share. Where two unrelated indoor themes meet, one
  * side's border chunks become service corridors, so you pass through the back-of-house between them.
  */
 export const proceduralZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => {
-    const zone = settledZone(seed, coordinates);
-    return isBuffer(seed, coordinates, zone) ? transitionConfig.buffer : zone;
+    const key = `${seed},${coordinates.x},${coordinates.z}`;
+    let zone = finalZones.get(key);
+    if (!zone) {
+        if (finalZones.size >= rawZoneCacheLimit) finalZones.clear();
+        const settled = settledZone(seed, coordinates);
+        zone = isBuffer(seed, coordinates, settled) ? transitionConfig.buffer : settled;
+        finalZones.set(key, zone);
+    }
+    return zone;
 };
+
+/** Zones already worked out, back-of-house and all, by seed and chunk. */
+const finalZones = new Map<string, ZoneId>();

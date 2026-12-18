@@ -1,6 +1,7 @@
-import { bedroomConfig, worldConfig } from '../../design/worldConfig';
-import { sides } from '../../types/world';
-import { neighborOf } from '../chunkKeys';
+import { journeyConfig, journeyPlan, placeOf } from '../../design/journey';
+import { bedroomConfig } from '../../design/worldConfig';
+import { type ChunkCoordinates, sides } from '../../types/world';
+import { chunkKey, neighborOf } from '../chunkKeys';
 import { WorldLayout } from '../WorldLayout';
 import { emptySave } from '../worldSave';
 
@@ -112,27 +113,57 @@ describe('WorldLayout', () => {
 describe('the exit', () => {
     const seeds = Array.from({ length: 40 }, (_, index) => index * 7919 + 1);
 
-    test('each world has one, the same for the same seed, within reach of the start', () => {
-        const [nearest, farthest] = worldConfig.exit.distanceChunks;
+    test('each world has one, the same for the same seed, most often at the far end of its journey', () => {
+        let atFarEnd = 0;
         for (const seed of seeds) {
             const exit = new WorldLayout(seed, emptySave()).exit;
             expect(exit).toEqual(new WorldLayout(seed, emptySave()).exit);
             if (!exit) throw new Error('no exit');
-            const distance = Math.hypot(exit.x, exit.z);
-            expect(distance).toBeGreaterThan(nearest - 1);
-            expect(distance).toBeLessThan(farthest + 1);
+            const plan = journeyPlan(seed);
+            const along = placeOf(plan, exit)?.along ?? 0;
+            expect(along).toBeGreaterThanOrEqual(journeyConfig.exit.elsewhereFrom * plan.length - 1);
+            if (along >= plan.length - journeyConfig.exit.tipDepth - 1) atFarEnd++;
         }
+        expect(atFarEnd / seeds.length).toBeGreaterThan(0.65);
     });
 
-    test('stands in its own room, never walled in', () => {
+    test('stands in its own room, open to every room of the journey beside it', () => {
         for (const seed of seeds) {
             const layout = new WorldLayout(seed, emptySave());
             const exit = layout.exit;
             if (!exit) throw new Error('no exit');
             expect(layout.chunk(exit).archetype).toBe('exitDoor');
-            for (const side of sides) expect(layout.edgesOf(exit)[side].shape.kind).not.toBe('wall');
+            const plan = journeyPlan(seed);
+            for (const side of sides) {
+                const beyond = placeOf(plan, neighborOf(exit, side));
+                const kind = layout.edgesOf(exit)[side].shape.kind;
+                if (beyond && beyond.deadEnd === undefined) expect(kind).not.toBe('wall');
+                if (!beyond) expect(kind).toBe('wall');
+            }
         }
     });
+
+    test('is walked to from the bedroom, inside a world walled off from what lies beyond', () => {
+        for (const seed of seeds.slice(0, 12)) {
+            const layout = new WorldLayout(seed, emptySave());
+            const exit = layout.exit;
+            if (!exit) throw new Error('no exit');
+            const plan = journeyPlan(seed);
+            const reached = new Set([chunkKey(bedroomConfig.chunk)]);
+            const queue = [bedroomConfig.chunk];
+            while (queue.length) {
+                const chunk = queue.pop() as ChunkCoordinates;
+                for (const side of sides) {
+                    const neighbor = neighborOf(chunk, side);
+                    if (reached.has(chunkKey(neighbor)) || layout.edgesOf(chunk)[side].shape.kind === 'wall') continue;
+                    expect(placeOf(plan, neighbor), `seed ${seed}: ${chunkKey(neighbor)} lies outside`).toBeDefined();
+                    reached.add(chunkKey(neighbor));
+                    queue.push(neighbor);
+                }
+            }
+            expect(reached.has(chunkKey(exit)), `seed ${seed}`).toBe(true);
+        }
+    }, 60_000);
 
     test('never lands on a place already visited, and stays where the save put it', () => {
         const save = emptySave();

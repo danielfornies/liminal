@@ -2,6 +2,7 @@ import { hash, SeededRandom } from '../shared/random';
 import type { DoorMotion, DoorStyle } from '../types/doors';
 import type { ZoneId } from '../types/world';
 import { chunksOfEdge } from '../world/chunkKeys';
+import { isDeadEndEntrance } from './journey';
 import { chunkStrangeness } from './strangeness';
 import { kinship, transitionConfig } from './transitions';
 import { zones } from './zones';
@@ -125,6 +126,13 @@ export const planDoor = (seed: number, edgeKey: string, a: ZoneId, b: ZoneId): D
         return { owner: home === 0 ? 0 : 1, style: 'panel', motion: 'swing', initial: 0, hingeAtStart: false };
 
     const random = new SeededRandom(hash(seed, edgeKey, 'door'));
+    // A dead end hides behind a plain door, always there and always shut: a gate in the open, steel indoors.
+    if (isDeadEndEntrance(seed, edgeKey)) {
+        const outdoor = [a, b].map((zone) => zones[zone].enclosure === 'outdoor');
+        const owner: 0 | 1 = outdoor[0] !== outdoor[1] ? (outdoor[0] ? 1 : 0) : random.chance(0.5) ? 0 : 1;
+        const style: DoorStyle = outdoor[0] && outdoor[1] ? doorConfig.styles[owner === 0 ? a : b] : 'metal';
+        return { owner, style, motion: 'swing', initial: 0, hingeAtStart: random.chance(0.5) };
+    }
     const relation = kinship(a, b);
     const odds = relation === 'same' ? doorConfig.leafOdds[a] : doorConfig.betweenOdds[relation];
     if (!random.chance(odds)) return undefined;

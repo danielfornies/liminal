@@ -18,11 +18,6 @@ export const worldConfig = {
     bodyHeight: 1.75,
     /** Unit vector towards the sun (or moon); skylight beams slant along it. */
     sunDirection: [0.27, 0.883, 0.384] satisfies Vec3,
-    /**
-     * Every world has one way out, this many chunks from the bedroom where a game starts. It lands on
-     * ground nobody has visited yet, so it never appears inside a place already seen.
-     */
-    exit: { distanceChunks: [5, 8] satisfies [number, number] },
 } as const;
 
 /** Relative odds of zones within a region. */
@@ -35,12 +30,13 @@ export type ZoneOdds = Partial<Record<ZoneId, number>>;
 export type ZoneFamily = { weight: number; zones: ZoneOdds; pockets: ZoneOdds };
 
 /**
- * Where each zone lies. The spa sits at the origin inside a band of service corridors. Beyond them, very
- * large regions each belong to one family of related themes (baths, offices, grand interiors, raw
- * concrete, the city at night, open land and woods, the megastructure, a retail park, a fairground), and
- * large districts inside a region each take one theme of its family, so a theme lasts for a long walk and
- * gives way to a relative. Rarely, a pocket of a related theme sits inside a district, and anywhere at
- * all the tiled dream may leak through: a few white-tiled rooms of clear water in an office block, a
+ * Where each zone lies. The spa sits at the origin inside a band of service corridors. Beyond them, the
+ * journey (`journey.ts`) lays families of related themes (baths, offices, grand interiors, raw concrete,
+ * the city at night, open land and woods, the megastructure, a retail park, a fairground) one after the
+ * other along the way to the exit, and districts each take one theme of the family, or families, where
+ * they lie, so a theme lasts for a stretch of the walk and gives way to a relative. `weight` sets how often
+ * a family comes up on a journey. Rarely, a pocket of a related theme sits inside a district, and anywhere
+ * at all the tiled dream may leak through: a few white-tiled rooms of clear water in an office block, a
  * hotel, or out in the desert. Distances are in chunks.
  */
 export const regionConfig = {
@@ -48,8 +44,7 @@ export const regionConfig = {
     serviceBandWidth: 1.4,
     /** Slow noise bending every border, so regions are organic rather than polygonal. */
     warp: { amount: 3.2, frequency: 0.07 },
-    regions: { cellSize: 26 },
-    districts: { cellSize: 12 },
+    districts: { cellSize: 8 },
     pockets: { cellSize: 4, chance: 0.07 },
     families: {
         baths: {

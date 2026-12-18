@@ -9,6 +9,7 @@ import {
 } from '../design/archetypes';
 import type { Archetype } from '../design/archetypes/archetype';
 import { elevationConfig, isLand, landHeight, proceduralElevation } from '../design/elevation';
+import { forwardness, glimpseZone, type JourneyPlan, journeyConfig, journeyPlan, placeOf } from '../design/journey';
 import { chunkStrangeness } from '../design/strangeness';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
 import {
@@ -81,15 +82,28 @@ export type Crossing = { level: number; raised: boolean; sunk?: boolean };
 /** Previews: every chunk built from rules that know only this zone, or only this archetype. */
 export type LayoutOverrides = { zone?: ZoneId; archetype?: ArchetypeId };
 
+/** The odds of a room, turned about: the rarer a room is among its zone's, the likelier it comes up. */
+const rarestFirst = <K extends string>(odds: Partial<Record<K, number>>): Partial<Record<K, number>> =>
+    Object.fromEntries(typedEntries(odds).map(([id, weight]) => [id, weight ? 1 / weight : 0])) as Partial<
+        Record<K, number>
+    >;
+
 /**
  * The world's plan: which zone and archetype each chunk has and what each edge between chunks is,
  * without building anything. Every answer comes from, in order: the save, the fixed chunks, the seeded rules.
  * Building a chunk commits its answers to the save, so later rule changes never alter visited places.
+ *
+ * The rules shape the world as a journey (see `design/journey.ts`): a band of places from the bedroom to a
+ * far end, with dead ends off its sides behind a single door, and walls wherever it meets the world
+ * beyond. Worlds first played before there were journeys have no such bounds.
  */
 export class WorldLayout {
     /** True when the save changed since it was last stored. */
     dirty = false;
     private readonly discovered: Set<string>;
+    /** Set while the journey is planned: the exit is not chosen yet, and rules worked out once are kept. */
+    private planning = false;
+    private memo?: { chunks: Map<string, ChunkRecord>; elevations: Map<string, number> };
 
     constructor(
         readonly seed: number,
@@ -101,15 +115,47 @@ export class WorldLayout {
 
     /**
      * The chunk holding this world's way out: chosen the first time it is asked for, on ground not yet
-     * visited, then kept in the save. Worlds previewing a zone or archetype have none.
+     * visited and within reach of the bedroom, most often at the far end of the journey, then kept in the
+     * save. Worlds previewing a zone or archetype have none.
      */
     get exit(): ChunkCoordinates | undefined {
-        if (this.overrides.zone || this.overrides.archetype) return undefined;
+        if (this.overrides.zone || this.overrides.archetype || this.planning) return undefined;
         if (!this.save.exit) {
-            this.save.exit = this.chooseExit();
+            this.planning = true;
+            this.memo = { chunks: new Map(), elevations: new Map() };
+            try {
+                this.save.exit = this.planJourney(journeyPlan(this.seed));
+                this.save.journey = 1;
+            } finally {
+                this.planning = false;
+                this.memo = undefined;
+            }
             this.dirty = true;
         }
         return this.save.exit;
+    }
+
+    /**
+     * The shape of this world's journey, or undefined where the world has no bounds: previews, and worlds
+     * whose exit was chosen before there were journeys.
+     */
+    private get journey(): JourneyPlan | undefined {
+        if (this.overrides.zone || this.overrides.archetype) return undefined;
+        if (this.save.exit && !this.save.journey) return undefined;
+        return journeyPlan(this.seed);
+    }
+
+    /**
+     * Whether the journey walls an edge off: between the world and what lies beyond it, between a dead end
+     * and anything but the room its door opens from, and between two dead ends.
+     */
+    private sealed(key: string): boolean {
+        const plan = this.journey;
+        if (!plan) return false;
+        const [a, b] = chunksOfEdge(key).map((chunk) => placeOf(plan, chunk));
+        if (!a && !b) return false;
+        if (!a || !b) return true;
+        return a.deadEnd !== b.deadEnd && !plan.entrances.has(key);
     }
 
     isExit(coordinates: ChunkCoordinates): boolean {
@@ -210,7 +256,20 @@ export class WorldLayout {
         if (this.overrides.archetype) return archetypes[this.overrides.archetype].zone;
         if (this.overrides.zone) return this.overrides.zone;
 
-        return fixedChunks[chunkKey(coordinates)]?.zone ?? proceduralZone(this.seed, coordinates);
+        return fixedChunks[chunkKey(coordinates)]?.zone ?? this.ruledZone(coordinates);
+    }
+
+    /**
+     * The zone the rules give a chunk: its district's. A dead end is one wing of the theme of the room
+     * behind its door, so it is walked on one floor, or on the open ground, to its end; and its last room
+     * may be a glimpse of a theme ahead.
+     */
+    private ruledZone(coordinates: ChunkCoordinates): ZoneId {
+        const plan = this.journey;
+        const index = plan && placeOf(plan, coordinates)?.deadEnd;
+        if (!plan || index === undefined) return proceduralZone(this.seed, coordinates);
+        const zone = proceduralZone(this.seed, plan.deadEnds[index].chunks[0]);
+        return glimpseZone(this.seed, coordinates, zone);
     }
 
     /**
@@ -270,7 +329,7 @@ export class WorldLayout {
     private sideDropping(coordinates: ChunkCoordinates, elevation: number, [least, most]: [number, number]) {
         return sides.find((side) => {
             const neighbor = neighborOf(coordinates, side);
-            if (isLand(this.zoneOf(neighbor))) return false;
+            if (this.sealed(edgeKey(coordinates, side)) || isLand(this.zoneOf(neighbor))) return false;
             const drop = elevation - this.elevation(neighbor);
             return drop > least - 0.05 && drop < most + 0.05;
         });
@@ -404,33 +463,150 @@ export class WorldLayout {
     }
 
     /**
-     * A chunk `distanceChunks` from the origin in a seeded direction, moving further out while the chunk, or
-     * any edge around it, is already decided: the exit must not turn up somewhere already seen or edited.
+     * Plans the journey for a new world and returns its exit. Finds every room of the band within reach of
+     * the bedroom by the rules; where they leave the far end out of reach, opens, one at a time, the wall
+     * nearest it that two rooms on the band could cross, until it is in reach. Those openings are saved.
+     * Then picks the exit among the rooms in reach: most often at the far end, otherwise anywhere in the
+     * later part of the band, never where anything is already decided, and level with its neighbours
+     * where it can be.
      */
-    private chooseExit(): ChunkCoordinates {
-        const random = new SeededRandom(hash(this.seed, 'exit'));
-        const [nearest, farthest] = worldConfig.exit.distanceChunks;
-        let distance = random.range(nearest, farthest);
-        for (let attempt = 0; ; attempt++) {
-            // Anywhere within its range first, where the levels vary enough to leave few places level all round.
-            if (attempt < 96) distance = random.range(nearest, farthest);
-            const angle = random.range(0, Math.PI * 2);
-            const candidate = { x: Math.round(Math.cos(angle) * distance), z: Math.round(Math.sin(angle) * distance) };
-            const decided =
-                this.isCommitted(candidate) ||
-                chunkKey(candidate) in fixedChunks ||
-                sides.some((side) => edgeKey(candidate, side) in this.save.edges);
-            if ((!decided && this.levelNeighbors(candidate) === sides.length) || attempt > 300) return candidate;
-            if (attempt >= 96 && attempt % 8 === 7) distance += 1;
+    private planJourney(plan: JourneyPlan): ChunkCoordinates {
+        const reached = new Map<string, ChunkCoordinates>();
+        const flood = (from: ChunkCoordinates) => {
+            const queue = [from];
+            reached.set(chunkKey(from), from);
+            while (queue.length) {
+                const chunk = queue.pop() as ChunkCoordinates;
+                for (const side of sides) {
+                    const neighbor = neighborOf(chunk, side);
+                    const key = chunkKey(neighbor);
+                    if (reached.has(key) || !placeOf(plan, neighbor)) continue;
+                    if (this.edge(edgeKey(chunk, side)).kind === 'wall') continue;
+                    reached.set(key, neighbor);
+                    queue.push(neighbor);
+                }
+            }
+        };
+        flood(bedroomConfig.chunk);
+
+        const { tipDepth, farEndOdds, elsewhereFrom } = journeyConfig.exit;
+        const onBand = (chunk: ChunkCoordinates) => {
+            const place = placeOf(plan, chunk);
+            return place && place.deadEnd === undefined ? place : undefined;
+        };
+        const furthest = Math.max(
+            ...[...plan.places.values()].filter((place) => place.deadEnd === undefined).map(({ along }) => along),
+        );
+        const reachedFurthest = () => Math.max(0, ...[...reached.values()].map((chunk) => onBand(chunk)?.along ?? 0));
+        for (let guard = 0; guard < 400 && reachedFurthest() < furthest - tipDepth; guard++) {
+            let best: { key: string; to: ChunkCoordinates; along: number } | undefined;
+            for (const chunk of reached.values()) {
+                for (const side of sides) {
+                    const to = neighborOf(chunk, side);
+                    const place = onBand(to);
+                    if (!place || reached.has(chunkKey(to)) || (best && place.along <= best.along)) continue;
+                    const key = edgeKey(chunk, side);
+                    if (this.sealed(key) || !this.crossing(chunk, to)) continue;
+                    best = { key, to, along: place.along };
+                }
+            }
+            if (!best) best = this.bridgeCliff(reached, onBand);
+            if (!best) break;
+            this.save.edges[best.key] = this.openedEdge(best.key);
+            flood(best.to);
         }
+
+        const random = new SeededRandom(hash(this.seed, 'exit'));
+        const origin = bedroomConfig.chunk;
+        const decided = (chunk: ChunkCoordinates) =>
+            this.isCommitted(chunk) ||
+            chunkKey(chunk) in fixedChunks ||
+            sides.some((side) => edgeKey(chunk, side) in this.save.edges);
+        const band = [...reached.values()].filter(
+            (chunk) => onBand(chunk) && !decided(chunk) && (chunk.x !== origin.x || chunk.z !== origin.z),
+        );
+        const along = (chunk: ChunkCoordinates) => onBand(chunk)?.along ?? 0;
+        const tip = Math.max(...band.map(along));
+        const farEnd = band.filter((chunk) => along(chunk) >= tip - tipDepth);
+        const elsewhere = band.filter(
+            (chunk) => along(chunk) >= elsewhereFrom * plan.length && along(chunk) < tip - tipDepth,
+        );
+        const pool = random.chance(farEndOdds) || !elsewhere.length ? farEnd : elsewhere;
+        const levelness = new Map(pool.map((chunk) => [chunkKey(chunk), this.levelNeighbors(chunk)]));
+        const candidates = random
+            .shuffle([...pool])
+            .sort((a, b) => (levelness.get(chunkKey(b)) ?? 0) - (levelness.get(chunkKey(a)) ?? 0));
+        // Once a room is the exit, it must still open onto a room in reach.
+        for (const candidate of candidates) {
+            this.save.exit = candidate;
+            this.memo = { chunks: new Map(), elevations: new Map() };
+            const opens = sides.some(
+                (side) =>
+                    reached.has(chunkKey(neighborOf(candidate, side))) &&
+                    this.edge(edgeKey(candidate, side)).kind !== 'wall',
+            );
+            if (opens) return candidate;
+        }
+        delete this.save.exit;
+        return candidates[0] ?? neighborOf(origin, bedroomConfig.door.side);
     }
 
-    /** How many of a chunk's neighbours stand at its own level, or are ground that meets it. */
+    /**
+     * Where no wall on the way on can be opened, the floors meeting at none of them, the built room in
+     * reach of the band's furthest reached rooms is set at a level that meets them, and saved so: the same
+     * floor as its neighbour, or the storey nearest the ground beside it. Returns the edge to open to it.
+     */
+    private bridgeCliff(
+        reached: Map<string, ChunkCoordinates>,
+        onBand: (chunk: ChunkCoordinates) => { along: number } | undefined,
+    ): { key: string; to: ChunkCoordinates; along: number } | undefined {
+        let best: { key: string; from: ChunkCoordinates; to: ChunkCoordinates; along: number } | undefined;
+        for (const chunk of reached.values()) {
+            for (const side of sides) {
+                const to = neighborOf(chunk, side);
+                const place = onBand(to);
+                if (!place || reached.has(chunkKey(to)) || (best && place.along <= best.along)) continue;
+                const key = edgeKey(chunk, side);
+                if (this.sealed(key) || this.isCommitted(to) || isLand(this.zoneOf(to))) continue;
+                best = { key, from: chunk, to, along: place.along };
+            }
+        }
+        if (!best) return undefined;
+
+        const { from, to } = best;
+        const { storey } = elevationConfig;
+        const [start, end] = edgeSegment(from, to);
+        const level = isLand(this.zoneOf(from))
+            ? Math.round(landHeight(this.seed, [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2]) / storey) * storey
+            : this.elevation(from);
+        const zone = this.zoneOf(to);
+        const random = new SeededRandom(hash(this.seed, to.x, to.z, 'archetype'));
+        this.save.chunks[chunkKey(to)] = {
+            zone,
+            archetype: random.weighted(this.archetypeOdds(to, zone, level)),
+            variant: 0,
+            elevation: level,
+        };
+        this.memo = { chunks: new Map(), elevations: new Map() };
+        return best;
+    }
+
+    /** An opening for an edge the rules would wall: any kind they allow but a wall, or else a door. */
+    private openedEdge(key: string): EdgeShape {
+        const [a, b] = chunksOfEdge(key);
+        const odds: EdgeOdds = { ...this.edgeOdds(this.zoneOf(a), this.zoneOf(b), [a, b]), wall: 0 };
+        const random = new SeededRandom(hash(this.seed, key, 'opened'));
+        const opens = typedEntries(odds).some(([, weight]) => (weight ?? 0) > 0);
+        return this.shapeEdge(opens ? random.weighted(odds) : 'door', random);
+    }
+
+    /** How many of a chunk's neighbours stand at its own level, or are ground that meets it, or lie beyond a wall the journey keeps. */
     private levelNeighbors(coordinates: ChunkCoordinates): number {
         const zone = this.zoneOf(coordinates);
         const elevation = this.proceduralElevation(coordinates, zone);
         return sides.filter((side) => {
             const neighbor = neighborOf(coordinates, side);
+            if (this.sealed(edgeKey(coordinates, side))) return true;
             if (isLand(zone) && isLand(this.zoneOf(neighbor))) return true;
             if (isLand(this.zoneOf(neighbor)) || isLand(zone)) {
                 const [from, to] = edgeSegment(coordinates, neighbor);
@@ -443,6 +619,18 @@ export class WorldLayout {
     }
 
     private proceduralChunk(coordinates: ChunkCoordinates): ChunkRecord {
+        const known = this.memo?.chunks.get(chunkKey(coordinates));
+        if (known) return known;
+        const record = this.ruledChunk(coordinates);
+        this.memo?.chunks.set(chunkKey(coordinates), record);
+        return record;
+    }
+
+    /**
+     * A chunk by the rules. The last room of a dead end leans to its zone's rarest rooms, and is marked as
+     * one, so it is built stranger than any other.
+     */
+    private ruledChunk(coordinates: ChunkCoordinates): ChunkRecord {
         const { overrides } = this;
         if (overrides.archetype) {
             const zone = archetypes[overrides.archetype].zone;
@@ -452,16 +640,20 @@ export class WorldLayout {
         const fixed = overrides.zone ? undefined : fixedChunks[chunkKey(coordinates)];
         if (fixed) return { ...fixed, elevation: fixed.elevation ?? this.proceduralElevation(coordinates, fixed.zone) };
 
-        const zone = overrides.zone ?? proceduralZone(this.seed, coordinates);
+        const zone = overrides.zone ?? this.ruledZone(coordinates);
         const elevation = this.proceduralElevation(coordinates, zone);
         if (this.isExit(coordinates)) return { zone, archetype: 'exitDoor', variant: 0, elevation };
 
         const random = new SeededRandom(hash(this.seed, coordinates.x, coordinates.z, 'archetype'));
+        const plan = this.journey;
+        const deadEnd = !!plan && placeOf(plan, coordinates)?.terminus === true;
+        const odds = this.archetypeOdds(coordinates, zone, elevation);
         return {
             zone,
-            archetype: random.weighted(this.archetypeOdds(coordinates, zone, elevation)),
+            archetype: random.weighted(deadEnd ? rarestFirst(odds) : odds),
             variant: 0,
             elevation,
+            ...(deadEnd ? { deadEnd: true as const } : {}),
         };
     }
 
@@ -492,11 +684,65 @@ export class WorldLayout {
 
     /** A chunk's level by the rules; previews of one archetype stay on one floor, or on the lie of the land. */
     private proceduralElevation(coordinates: ChunkCoordinates, zone: ZoneId): number {
+        const key = `${chunkKey(coordinates)},${zone}`;
+        const known = this.memo?.elevations.get(key);
+        if (known !== undefined) return known;
+        const level = this.ruledElevation(coordinates, zone);
+        this.memo?.elevations.set(key, level);
+        return level;
+    }
+
+    private ruledElevation(coordinates: ChunkCoordinates, zone: ZoneId): number {
         if (this.overrides.archetype && !isLand(zone)) return 0;
         if (chunkKey(coordinates) in fixedChunks && fixedChunks[chunkKey(coordinates)].elevation !== undefined)
             return fixedChunks[chunkKey(coordinates)].elevation ?? 0;
-        const level = proceduralElevation(this.seed, coordinates, zone);
-        return isLand(zone) ? level : (this.committedLevel(coordinates, level) ?? level);
+        if (isLand(zone)) return proceduralElevation(this.seed, coordinates, zone);
+        const level =
+            this.deadEndLevel(coordinates) ??
+            this.withinReachOfLand(coordinates, proceduralElevation(this.seed, coordinates, zone));
+        return this.committedLevel(coordinates, level) ?? level;
+    }
+
+    /**
+     * On the band, a built room beside open ground keeps its floor where it meets that ground: no more than
+     * a step above it, nor further below than a room can climb, at the storey nearest its own level. So the
+     * journey never runs into a cliff where buildings give way to the land.
+     */
+    private withinReachOfLand(coordinates: ChunkCoordinates, level: number): number {
+        const plan = this.journey;
+        const place = plan && placeOf(plan, coordinates);
+        if (!place || place.deadEnd !== undefined) return level;
+
+        const { maximumRise, groundReach, storey } = elevationConfig;
+        let [lowest, highest] = [Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY];
+        for (const side of sides) {
+            const neighbor = neighborOf(coordinates, side);
+            if (this.sealed(edgeKey(coordinates, side)) || !isLand(this.zoneOf(neighbor))) continue;
+            const [from, to] = edgeSegment(coordinates, neighbor);
+            const ground = landHeight(this.seed, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]);
+            lowest = Math.max(lowest, ground - maximumRise + 1);
+            highest = Math.min(highest, ground + groundReach - 0.5);
+        }
+        if (lowest > highest) return level;
+        if (level > highest) return Math.floor(highest / storey) * storey;
+        if (level < lowest) return Math.ceil(lowest / storey) * storey;
+        return level;
+    }
+
+    /**
+     * The level of a built room in a dead end: all on one floor with the room its door opens from, or the
+     * storey nearest the ground at its door, so nothing in it climbs or falls and it is walked to its end.
+     */
+    private deadEndLevel(coordinates: ChunkCoordinates): number | undefined {
+        const plan = this.journey;
+        const index = plan && placeOf(plan, coordinates)?.deadEnd;
+        if (!plan || index === undefined) return undefined;
+
+        const { from, entrance } = plan.deadEnds[index];
+        if (!isLand(this.zoneOf(from))) return this.elevation(from);
+        const [start, end] = edgeSegment(...chunksOfEdge(entrance));
+        const ground = landHeight(this.seed, [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2]);
+        return Math.round(ground / elevationConfig.storey) * elevationConfig.storey;
     }
 
     /**
@@ -540,6 +786,7 @@ export class WorldLayout {
         const { maximumRise, groundReach } = elevationConfig;
         return sides.some((side) => {
             const neighbor = neighborOf(coordinates, side);
+            if (this.sealed(edgeKey(coordinates, side))) return false;
             if (isLand(this.zoneOf(neighbor))) {
                 const [from, to] = edgeSegment(coordinates, neighbor);
                 const rise = landHeight(this.seed, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]) - elevation;
@@ -554,17 +801,36 @@ export class WorldLayout {
         const bedroom = this.bedroomEdge(key);
         if (bedroom) return bedroom;
 
+        if (this.sealed(key)) return { kind: 'wall' };
         const [a, b] = chunksOfEdge(key);
         const crossing = this.crossing(a, b);
         if (!crossing) return { kind: 'wall' };
 
         if (crossing.sunk) return sunkDoor();
-        const odds = this.edgeOdds(this.chunk(a).zone, this.chunk(b).zone, [a, b]);
-        // A room that climbs to its neighbour never turns its back on it, where the zones meet at all: its
-        // stair leads somewhere.
-        const opens = typedEntries(odds).some(([kind, weight]) => kind !== 'wall' && (weight ?? 0) > 0);
-        const rules = crossing.raised && opens ? { ...odds, wall: 0 } : odds;
         const random = new SeededRandom(hash(this.seed, key, 'edge'));
+        const plan = this.journey;
+        // A dead end's door is as narrow as doors come: easy to pass by.
+        if (plan?.entrances.has(key)) return this.shapeEdge('door', random, openingConfig.door.widthRange[0]);
+
+        const odds = this.edgeOdds(this.chunk(a).zone, this.chunk(b).zone, [a, b]);
+        const [placeA, placeB] = plan ? [placeOf(plan, a), placeOf(plan, b)] : [];
+        const inDeadEnd = placeA?.deadEnd !== undefined && placeA.deadEnd === placeB?.deadEnd;
+        const onTheWay =
+            !!placeA &&
+            !!placeB &&
+            placeA.deadEnd === undefined &&
+            placeB.deadEnd === undefined &&
+            forwardness(this.seed, a, b) > 0.7;
+        // A room that climbs to its neighbour never turns its back on it, where the zones meet at all: its
+        // stair leads somewhere. Nor does a dead end wall itself off halfway; and on the band, walls across
+        // the way on are rarer, so there are many ways forward.
+        const opens = typedEntries(odds).some(([kind, weight]) => kind !== 'wall' && (weight ?? 0) > 0);
+        const rules =
+            (crossing.raised || inDeadEnd) && opens
+                ? { ...odds, wall: 0 }
+                : onTheWay
+                  ? { ...odds, wall: (odds.wall ?? 0) * journeyConfig.forwardWalls }
+                  : odds;
         const kind = random.weighted(rules);
         const neverWalled = [a, b].some((chunk) => (chunk.x === 0 && chunk.z === 0) || this.isExit(chunk));
         return this.shapeEdge(neverWalled && kind === 'wall' ? 'wide' : kind, random);
@@ -603,12 +869,12 @@ export class WorldLayout {
         return (surreal ? transitionConfig.surrealEdges : transitionConfig.foreignEdges)[enclosures];
     }
 
-    private shapeEdge(kind: EdgeKind, random: SeededRandom): EdgeShape {
+    private shapeEdge(kind: EdgeKind, random: SeededRandom, fixedWidth?: number): EdgeShape {
         if (kind === 'wall' || kind === 'open') return { kind };
 
         const size = worldConfig.chunkSize;
         const { widthRange, sideMargin } = openingConfig[kind];
-        const width = random.range(widthRange[0], widthRange[1]);
+        const width = fixedWidth ?? random.range(widthRange[0], widthRange[1]);
         const thirds = [size * 0.25, size * 0.5, size * 0.75];
         const middle =
             kind === 'wide' || !random.chance(0.6)

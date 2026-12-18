@@ -47,7 +47,11 @@ export type ChunkCoordinates = { x: number; z: number };
  * `elevation` is the world height of its floor plane, in metres; chunks saved before levels existed
  * have none, and stand at 0.
  */
-export type ChunkRecord = { zone: ZoneId; archetype: ArchetypeId; variant: number; elevation?: number };
+/**
+ * What a chunk is: its zone, its room and that room's variant, and the height of its floor. `deadEnd`
+ * marks the last room of a dead end, built stranger than any other.
+ */
+export type ChunkRecord = { zone: ZoneId; archetype: ArchetypeId; variant: number; elevation?: number; deadEnd?: true };
 
 export const footstepSurfaces = [
     'tile',

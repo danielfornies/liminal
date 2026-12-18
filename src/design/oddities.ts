@@ -88,6 +88,8 @@ export const oddityConfig = {
     another: 0.3,
     /** Rooms of the tiled dream are strange more often still. */
     dreamBonus: 0.25,
+    /** The last room of a dead end always holds this many: whoever walks that far finds something. */
+    deadEnd: 2,
 } as const;
 
 /** Where things belong. An object is strange anywhere but its home; the only house is the bedroom. */
@@ -972,13 +974,16 @@ export const addOddities = (context: ChunkContext, options: OddityOptions = {}):
     const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'oddity'));
     const dream = homeOf(context) === 'dream' ? oddityConfig.dreamBonus : 0;
     const chance = lerp(oddityConfig.chance[0], oddityConfig.chance[1], strangenessAt(context)) + dream;
-    if (!options.always && !random.chance(chance)) return [];
+    const deadEnd = record.deadEnd === true;
+    if (!options.always && !deadEnd && !random.chance(chance)) return [];
 
     const weights: Partial<Record<OddityId, number>> = {};
     for (const id of oddityIds) weights[id] = options.only && options.only !== id ? 0 : oddities[id].weight(context);
-    const count = random.chance(oddityConfig.another) ? 2 : 1;
+    const count = deadEnd ? oddityConfig.deadEnd : random.chance(oddityConfig.another) ? 2 : 1;
     const placed: OddityId[] = [];
-    for (let attempt = 0; placed.length < count && attempt < 4; attempt++) {
+    // The last room of a dead end tries every oddity there is before it gives up.
+    const attempts = deadEnd ? oddityIds.length : 4;
+    for (let attempt = 0; placed.length < count && attempt < attempts; attempt++) {
         if (!Object.values(weights).some((weight) => (weight ?? 0) > 0)) break;
 
         const id = random.weighted(weights);

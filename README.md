@@ -1,6 +1,6 @@
 # Wake Up
 
-A walking simulator through endless empty places: thermal baths and saunas, offices, a grand hotel and a mirror palace, night streets, back alleys, an arcade, a car park, concrete halls, an endless megastructure, a furniture store after closing, empty lots, dark forest paths, an abandoned fairground at dusk, a desert and a white-tiled dream of pools, each leaking into the next. Every game starts with you waking up in your bedroom; open its door and you are out in the world, and somewhere in it there is a way out. The exit leads home to your real bedroom: go to sleep there, and wake up for real. Built with three.js and TypeScript.
+A walking simulator through endless empty places: thermal baths and saunas, offices, a grand hotel and a mirror palace, night streets, back alleys, an arcade, a car park, concrete halls, an endless megastructure, a furniture store after closing, empty lots, dark forest paths, an abandoned fairground at dusk, a desert and a white-tiled dream of pools, each leaking into the next. Every game starts with you waking up in your bedroom; open its door and you are out in the world, and far off, at the other end of it, there is a way out. The exit leads home to your real bedroom: go to sleep there, and wake up for real. Built with three.js and TypeScript.
 
 ```sh
 pnpm install
@@ -56,7 +56,8 @@ When a chunk is built, its answers are committed to the save, its floor height w
 
 Everything you would tune lives in `src/design/`:
 
-- `worldConfig.ts`: chunk size, zone regions, door and opening sizes, how likely each kind of edge is between two zones, and hand-placed chunks.
+- `journey.ts`: the shape of each world as one long walk (see The journey).
+- `worldConfig.ts`: chunk size, families of themes and districts, door and opening sizes, how likely each kind of edge is between two zones, and hand-placed chunks.
 - `elevation.ts`: how the world rises and falls (see Levels and land).
 - `zones/*.ts`: each zone's height, enclosure (indoor or outdoor), materials, form (rounded corners, coves, arches), edge odds, footsteps, soundscape and atmosphere (fog, sky, light, exposure, reflections, grade), grouped by family.
 - `archetypes/*.ts`: room recipes. An archetype is `{ zone, label, weight, build(context) }`. `build` places elements and props through the `ChunkContext`, using the `SeededRandom` it is given, so the same variant always builds the same room. Shared layout helpers are in `archetypes/recipes.ts`. To add an archetype, export it from its file and spread it into `archetypes/index.ts`; `weight` sets its odds among its zone's archetypes, and `connector` marks a room built to climb to openings above its floor, `takesStairs: false` one with no room for a stair, and `descender` one that falls through a shaft to a room below (see Levels and land).
@@ -71,6 +72,17 @@ Some places at the edges of the map:
 - **Megastructure** (`archetypes/megastructure.ts`, its own family, kin to the concrete halls): a void crossed by grated bridges, with a stair winding down its walls; a stair canyon climbing to a door that opens onto nothing; a pipe gallery; and a colonnade of pillars too big for any building. Every solid wall is honeycombed with dark cells.
 - **Furniture store** (`archetypes/furnitureStore.ts`, family `retail`, with the car park and the arcade): a showroom path with arrows on the floor between staged room sets, a self-serve warehouse of pallet racking, a bed department, and the checkouts.
 - **Abandoned fair** (`archetypes/fair.ts`, family `fairground`, which runs into the empty lots and the forest): a midway of stalls under festoons, a carousel, a big wheel and the dodgems, almost every bulb dead.
+
+## The journey
+
+Every world is one long walk (`design/journey.ts`). From the bedroom door a band of places, several rooms wide, winds out for 36 to 46 chunks to a far end, and the exit waits there:
+
+- **The band.** It sets off roughly the way the bedroom door faces, winds from side to side and swells and narrows as it goes, and opens round the bedroom as a disc holding the spa and its back-of-house. Every edge where it meets the world beyond is walled, so the world goes on past its walls (outdoors you see it over them) but is never walked into. It is wide enough for many ways through, and walls across the way on (between one room and the next) are rarer than walls between rooms side by side (`forwardWalls`).
+- **Themes along the way.** Each world draws a few families of themes (`regionConfig.families`) and lays them one after the other along the band: the baths round the bedroom first, then each a relative of the one before, sharing a theme with it, so the walk drifts from the baths through, say, the hotel and the palace, an arcade, the night streets, out to fields and the fairground. Where one family gives way to the next, over `blend` chunks either side of a border that wanders, districts draw from both, and themes both share come up most. `weight` sets how often a family comes up.
+- **Dead ends.** Off the band's sides hang blind ways, a few rooms deep, sometimes turning once and sometimes ending in a chamber of four rooms. Each opens onto the band by one narrow door, always hung and always shut: a plain steel door indoors, a gate in the open, easy to pass by on the way on. A dead end is one wing of the theme behind its door, on one floor or on the open ground, with no wall inside it, so whoever opens the door walks to its end. Its last room is built from its zone's rarer rooms (the rarer, the likelier), always holds two oddities, and half the time is a glimpse of a theme from further on, or past the last family, the white-tiled dream.
+- **The exit.** When a world is first played, the layout finds every room of the band within reach of the bedroom by the rules. Where they leave the far end out of reach, it opens the walls nearest the far end that two rooms could cross, or failing that, sets the next built room at a level that meets the last one reached, and saves what it changed. It then sets the exit, four times in five, at the furthest rooms in reach, and otherwise anywhere past the middle of the band, preferring rooms level with their neighbours. On the band, a built room beside open ground keeps its floor within reach of that ground, so the way never runs into a cliff where buildings give way to the land.
+
+Worlds whose exit was chosen before there were journeys (no `journey` in the save) keep no bounds, though their unvisited places take the new themes.
 
 ## Between places
 
@@ -143,7 +155,7 @@ Archetypes built on plans: the office wing and archive basement (offices), the s
 
 ## Dreams and oddities
 
-Now and then the world forgets what a place is for. After a room is built and before its shell goes up, `design/oddities.ts` may slip something strange into it:
+Now and then the world forgets what a place is for. After a room is built and before its shell goes up, `design/oddities.ts` may slip something strange into it, and always two things into the last room of a dead end:
 
 - a stray object from another zone
 - a set of furniture hanging from the ceiling
@@ -229,7 +241,7 @@ A new game opens with the eyes shut. Once you enter, `player/sleep.ts` moves the
 
 ## The exit
 
-One chunk, 5 to 8 chunks from the bedroom (`worldConfig.exit`), holds a glowing door marked EXIT; where it is depends on the seed and is kept in the save. Walking through it takes you home: the view whites out and clears on you standing just inside your bedroom door, the real bedroom this time, in daylight with the lamp off, the alarm clock ticking and birds singing outside the window, its door locked on the dream behind you. Look at the bed and press **E** to sleep: you lie down, your eyes close, and you wake again, in the real world. Then the card shows how long it took and how many places you dreamed through; keep wandering, and the door opens on the dream again. Where you are in this ending is kept in the save (`escaped`, `awake`).
+One chunk, most often at the far end of the journey (see The journey), holds a glowing door marked EXIT; where it is depends on the seed and is kept in the save. Walking through it takes you home: the view whites out and clears on you standing just inside your bedroom door, the real bedroom this time, in daylight with the lamp off, the alarm clock ticking and birds singing outside the window, its door locked on the dream behind you. Look at the bed and press **E** to sleep: you lie down, your eyes close, and you wake again, in the real world. Then the card shows how long it took and how many places you dreamed through; keep wandering, and the door opens on the dream again. Where you are in this ending is kept in the save (`escaped`, `awake`).
 
 ## Detail and budgets
 
