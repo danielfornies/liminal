@@ -3,6 +3,7 @@ import type { DoorStyle } from '../types/doors';
 import type { FootstepSurface, ZoneId } from '../types/world';
 import { type SoundBed, soundBeds } from '../types/zones';
 import { type DoorPlacement, doorSound } from './doorSounds';
+import { MusicDirector } from './MusicDirector';
 import { bedVoices, type NoiseBank, noiseBuffer } from './soundBeds';
 import { crackle, distantEvents, noiseBurst, type Output, rainTick, type Voice } from './soundEvents';
 import { drip, lap, runoff, splash, WadingSound, type WadingState, wadeStep } from './water';
@@ -105,11 +106,14 @@ const impulseResponse = (context: AudioContext, seconds: number): AudioBuffer =>
  * Procedural sound. Each zone mixes its own soundscape from nine looping beds (water, hum, buzz, rain,
  * wind, steam, drone, city, fire) with the accents that come with them (drips, rain ticks, crackles),
  * distant unexplained events, room tone and footsteps, all through one reverb whose wetness follows the zone.
+ * Over it, now and then, a stretch of the recorded music suited to the place (`MusicDirector`).
  */
 export class AudioEngine {
     private context?: AudioContext;
     private master?: GainNode;
     private wading?: WadingSound;
+    private music?: MusicDirector;
+    private musicOn = true;
     private reverbSend?: GainNode;
     private beds?: Map<SoundBed, GainNode>;
     private noise?: NoiseBank;
@@ -147,7 +151,18 @@ export class AudioEngine {
             node.connect(panner).connect(context.destination);
         };
         this.wading = new WadingSound(context, noise, this.output, muffle, throughWater);
+        this.music = new MusicDirector(context, this.master, this.musicOn);
         if (this.zone) this.mix(this.zone);
+    }
+
+    /** Whether pieces of the recorded music play now and then over the ambience. */
+    get musicEnabled(): boolean {
+        return this.musicOn;
+    }
+
+    set musicEnabled(on: boolean) {
+        this.musicOn = on;
+        if (this.music) this.music.enabled = on;
     }
 
     /** Fades the beds and the reverb towards `zone`'s soundscape. */
@@ -218,6 +233,7 @@ export class AudioEngine {
         const { context } = this;
         if (!context) return;
 
+        this.music?.stop();
         const now = context.currentTime;
         [196, 293.66, 392, 587.33].forEach((frequency, index) => {
             const oscillator = context.createOscillator();
@@ -235,11 +251,15 @@ export class AudioEngine {
         });
     }
 
-    /** Plays the accents of the zone's beds and its distant events as their time comes. */
-    update(zone: ZoneId): void {
+    /**
+     * Plays the accents of the zone's beds and its distant events as their time comes, and lets the music
+     * follow the place; `strangeness` (0 to 1) is how much the world frays here.
+     */
+    update(zone: ZoneId, strangeness = 0): void {
         const { context, noise } = this;
         if (!context || !noise) return;
 
+        this.music?.update(zone, strangeness);
         if (zone !== this.mixedZone) this.setZone(zone);
         const { beds, eventsPerMinute } = zones[zone].soundscape;
         const streams = [

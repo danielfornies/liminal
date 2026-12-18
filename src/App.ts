@@ -64,6 +64,7 @@ export type AppOptions = {
 const qualityStorageKey = 'liminal.quality';
 /** The player's radius, as doors see it when they swing towards them. */
 const playerRadius = 0.3;
+const musicStorageKey = 'liminal.music';
 const saveIntervalSeconds = 5;
 
 /** Builds every system, wires them together and runs the frame loop. */
@@ -109,6 +110,7 @@ export class App {
         private readonly options: AppOptions,
     ) {
         this.quality = options.quality;
+        this.audio.musicEnabled = localStorage.getItem(musicStorageKey) !== 'off';
         const preset = qualityPresets[this.quality];
         this.configureRenderer();
         this.camera.layers.enable(reflectiveLayer);
@@ -258,6 +260,7 @@ export class App {
             if (event.code === 'KeyM') this.minimap.visible = !this.minimap.visible;
             if (event.code === 'KeyG') this.cycleQuality();
             if (event.code === 'KeyE' && !event.repeat) this.useDoor();
+            if (event.code === 'KeyN') this.toggleMusic();
         });
         window.addEventListener('beforeunload', () => this.save());
     }
@@ -276,6 +279,12 @@ export class App {
         this.camera.updateProjectionMatrix();
         this.post.setSize(width, height, pixelRatio);
         this.reflection.setSize(width * pixelRatio, height * pixelRatio, qualityPresets[this.quality].reflectionScale);
+    }
+
+    private toggleMusic(): void {
+        this.audio.musicEnabled = !this.audio.musicEnabled;
+        localStorage.setItem(musicStorageKey, this.audio.musicEnabled ? 'on' : 'off');
+        this.toast.show(`Music ${this.audio.musicEnabled ? 'on' : 'off'}.`);
     }
 
     private cycleQuality(): void {

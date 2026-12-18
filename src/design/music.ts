@@ -1,0 +1,82 @@
+import type { MusicMood } from '../types/music';
+import type { ZoneId } from '../types/world';
+
+/**
+ * When and how the music plays. The world is mostly left to its own ambience: a piece comes in now and
+ * then, plays a stretch of one recording, and fades into silence again. Times are in seconds.
+ */
+export const musicConfig = {
+    /** Overall level of the music against the ambience. */
+    volume: 0.55,
+    /** Each passage is brought towards this level in dBFS, by `levelling` of the difference (1 = fully). */
+    targetLoudness: -20,
+    levelling: 0.6,
+    /** Silence after starting before the first piece. */
+    firstEntry: [35, 70] as [number, number],
+    /** How long a piece plays before it fades, unless its passage ends first or carries on into the next. */
+    piece: [100, 220] as [number, number],
+    /** Silence between pieces. Strange wings shorten it by up to `strangeRest` of itself. */
+    rest: [50, 140] as [number, number],
+    strangeRest: 0.6,
+    fadeIn: 7,
+    fadeOut: 10,
+    /** Fade when the music gives way to music that suits a new place better. */
+    crossfade: 9,
+    /** Seconds in a new place before the music considers changing, so passing through a doorway changes nothing. */
+    settle: 18,
+    /** How much better, in score, another passage must suit the place for the music to change mid-piece. */
+    changeMargin: 0.15,
+    /** How far the playback slows (and its pitch sinks) in the strangest wings, like a tape running slow. */
+    strangeSlowdown: 0.06,
+    /** Minutes over which a session's music opens out from quiet towards the full range of intensity. */
+    openingMinutes: 10,
+    /** Intensity taken off every place's mood at the start of a session, fading over `openingMinutes`. */
+    openingCalm: 0.2,
+} as const;
+
+/** What music suits each zone. See `MusicMood` for the axes; 0.5 is the middle of the library. */
+export const zoneMoods: Record<ZoneId, MusicMood> = {
+    spa: { brightness: 0.5, depth: 0.55, motion: 0.3, intensity: 0.45, texture: 0.3 },
+    service: { brightness: 0.3, depth: 0.7, motion: 0.65, intensity: 0.4, texture: 0.2 },
+    nightPools: { brightness: 0.15, depth: 0.9, motion: 0.2, intensity: 0.7, texture: 0.6 },
+    sauna: { brightness: 0.3, depth: 0.85, motion: 0.3, intensity: 0.8, texture: 0.4 },
+    poolrooms: { brightness: 0.9, depth: 0.1, motion: 0.5, intensity: 0.25, texture: 0.4 },
+    office: { brightness: 0.6, depth: 0.4, motion: 0.75, intensity: 0.3, texture: 0.1 },
+    hotel: { brightness: 0.7, depth: 0.35, motion: 0.4, intensity: 0.5, texture: 0.4 },
+    palace: { brightness: 0.85, depth: 0.2, motion: 0.6, intensity: 0.6, texture: 0.85 },
+    brutalist: { brightness: 0.1, depth: 0.9, motion: 0.3, intensity: 0.85, texture: 0.65 },
+    parking: { brightness: 0.25, depth: 0.8, motion: 0.8, intensity: 0.4, texture: 0.15 },
+    arcade: { brightness: 0.4, depth: 0.65, motion: 0.65, intensity: 0.7, texture: 0.9 },
+    street: { brightness: 0.35, depth: 0.65, motion: 0.5, intensity: 0.6, texture: 0.7 },
+    alley: { brightness: 0.2, depth: 0.8, motion: 0.45, intensity: 0.5, texture: 0.7 },
+    field: { brightness: 0.75, depth: 0.35, motion: 0.3, intensity: 0.4, texture: 0.5 },
+    desert: { brightness: 0.8, depth: 0.3, motion: 0.15, intensity: 0.4, texture: 0.4 },
+};
+
+/**
+ * What the recordings' names suggest, on top of what they sound like: zones a track belongs in, and tracks
+ * that belong where the world frays (`dream`). Keyed by track id (the file name, lower-case and dashed).
+ */
+export const trackHints: Record<string, { zones?: readonly ZoneId[]; dream?: boolean }> = {
+    'artemis-i': { zones: ['nightPools', 'street', 'field'] },
+    'artemis-ii': { zones: ['nightPools', 'street', 'field'] },
+    'artemis-iii': { zones: ['nightPools', 'street', 'field'] },
+    atbassphere1: { zones: ['parking', 'service', 'office'] },
+    atbassphere2: { zones: ['parking', 'service', 'brutalist'] },
+    atbassphere3: { zones: ['parking', 'service', 'office'] },
+    atbassphere4: { zones: ['parking', 'service', 'brutalist'] },
+    atbassphere5: { zones: ['parking', 'service', 'office'] },
+    'cave-of-poetry': { zones: ['sauna', 'service', 'spa'] },
+    h: { zones: ['poolrooms', 'spa'], dream: true },
+    'red-sun': { zones: ['desert', 'field'] },
+    'terra-synthwave': { zones: ['arcade', 'street', 'alley'] },
+    'the-breeze-above-the-horizon': { zones: ['field', 'desert'] },
+    'the-end-of-summer': { zones: ['field', 'desert', 'hotel'] },
+    'the-void': { zones: ['brutalist', 'nightPools'], dream: true },
+    'the-stolen-child': { zones: ['poolrooms', 'palace'], dream: true },
+    'third-encounter': { zones: ['brutalist', 'palace', 'nightPools'], dream: true },
+    us: { zones: ['hotel', 'palace', 'poolrooms'] },
+};
+
+/** How much a title hint is worth in a passage's score, against a mood distance that runs from 0 to about 1. */
+export const hintWeights = { zone: 0.12, dream: 0.18 } as const;

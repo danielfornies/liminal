@@ -19,6 +19,7 @@ pnpm build
 | E | open or close the door you look at |
 | M | map |
 | G | graphics quality (high → medium → low) |
+| N | music on / off |
 | Tab | architect mode |
 | Esc | pause |
 
@@ -166,6 +167,19 @@ az staticwebapp users invite -n liminal -g liminal-rg --authentication-provider 
   --domain "$(az staticwebapp show -n liminal -g liminal-rg --query defaultHostname -o tsv)"
 ```
 
+## Music
+
+Over the procedural ambience, now and then, comes a stretch of recorded music chosen for the place. The recordings are not in the repository; make them from a folder of AIFF files (macOS, as it encodes with `afconvert`):
+
+```sh
+node scripts/music/import.ts ~/Documents      # analyse, write the library, encode to public/music/
+node scripts/music/import.ts --no-encode      # only re-analyse
+```
+
+The import measures every second of every track (level, brightness, low end, noisiness, pulse, change), splits each track into **passages** where its character shifts, and ranks every passage on five mood axes against the rest of the library: `brightness`, `depth`, `motion`, `intensity` and `texture` (`types/music.ts`). It writes them to `design/musicLibrary.ts` and leaves out recordings heard elsewhere in the folder: of two versions of one recording it keeps the higher sample rate, and a long track that only strings others together is dropped.
+
+`audio/MusicDirector.ts` plays them. After a silence it picks the passage that best suits the place, fades it in, and plays a piece of a few minutes, carrying on into the track's next passage while that still suits, then fades out and rests. Settle somewhere the piece does not suit and it crossfades to one that does; heard tracks are passed over for a while. A session starts quieter and opens out over its first minutes. Strangeness, given to `AudioEngine.update`, shortens the rests, favours the dreamier recordings and slows the tape slightly. Everything to tune is in `design/music.ts`: each zone's mood, hints from the tracks' titles, and the timing. Without the files the game is silent of music and says so once in the console.
+
 ## The exit
 
 Each world starts in the origin hall. One chunk, 5 to 8 chunks away (`worldConfig.exit`), holds a glowing door marked EXIT; where it is depends on the seed and is kept in the save. Walking through it ends the game and shows how long it took and how many places you passed through.
@@ -186,7 +200,7 @@ src/
   materials/      catalog, procedural textures, GLSL patches, water
   rendering/      atmosphere, planar reflection, fixture lights, post-processing
   player/         input and controller
-  audio/          procedural ambience and footsteps
+  audio/          procedural ambience, footsteps and the music director
   ui/             title, HUD, minimap, architect tools
   App.ts          composition root
 ```

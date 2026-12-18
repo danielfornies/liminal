@@ -9,6 +9,7 @@ const controls = [
     ['M', 'map'],
     ['Tab', 'architect mode'],
     ['G', 'graphics quality'],
+    ['N', 'music on / off'],
     ['Esc', 'pause'],
 ] as const;
 
