@@ -8,6 +8,8 @@ import type {
     EdgeShape,
     FloorRegion,
     LightFixture,
+    Rail,
+    Seat,
     Side,
     Spawn,
 } from './world';
@@ -44,6 +46,10 @@ export type ChunkContents = {
     exit?: ExitPortal;
     /** The hinged doors this chunk hangs: their leaves swing into it, and stop whoever they meet. */
     doors: Door[];
+    /** Chairs, benches and loungers nobody sits on, where the player may. */
+    seats: Seat[];
+    /** Level guards along edges, such as a balcony's railing, that the player may lean on. */
+    rails: Rail[];
 };
 
 export type ExitPortal = { position: Vec2; radius: number };

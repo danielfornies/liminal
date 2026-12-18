@@ -1,0 +1,71 @@
+import { worldConfig } from '../../design/worldConfig';
+import type { Rest } from '../../world/restingPlaces';
+import { Repose } from '../Repose';
+
+const standing = { position: [0, worldConfig.eyeHeight, 1] as [number, number, number], yaw: 0.4, pitch: -0.3 };
+
+const rest: Rest = {
+    kind: 'sit',
+    eye: [0, 1.2, 0],
+    yaw: Math.PI,
+    turn: 1.5,
+    pitch: -0.1,
+    pitchRange: [-1, 1],
+    standing: [0, 0, 0.8],
+};
+
+/** The difference between two angles, the short way round. */
+const turnBetween = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+const settle = (repose: Repose) => {
+    for (let step = 0; step < 600 && !repose.settled; step++) repose.advance(1 / 60);
+};
+
+describe('Repose', () => {
+    test('settles into the rest from where the eye stood', () => {
+        const repose = new Repose(standing, rest);
+        expect(repose.pose.position).toEqual(standing.position);
+        expect(repose.settled).toBe(false);
+        settle(repose);
+        expect(repose.settled).toBe(true);
+        const { position, yaw, pitch } = repose.pose;
+        expect(
+            Math.hypot(position[0] - rest.eye[0], position[1] - rest.eye[1], position[2] - rest.eye[2]),
+        ).toBeLessThan(0.01);
+        expect(Math.cos(yaw - rest.yaw)).toBeCloseTo(1);
+        expect(pitch).toBeCloseTo(rest.pitch);
+    });
+
+    test('lets the head turn and tilt only as far as the body allows', () => {
+        const repose = new Repose(standing, rest);
+        settle(repose);
+        repose.look(10, 10);
+        expect(turnBetween(repose.pose.yaw, rest.yaw + rest.turn)).toBeCloseTo(0);
+        expect(repose.pose.pitch).toBeCloseTo(rest.pitchRange[1]);
+        repose.look(-20, -20);
+        expect(turnBetween(repose.pose.yaw, rest.yaw - rest.turn)).toBeCloseTo(0);
+        expect(repose.pose.pitch).toBeCloseTo(rest.pitchRange[0]);
+    });
+
+    test('gets up onto the standing spot, keeping the way the head was turned, smoothly', () => {
+        const repose = new Repose(standing, rest);
+        settle(repose);
+        repose.look(0.5, 0);
+        repose.rise();
+        expect(repose.rising).toBe(true);
+        let last = repose.pose;
+        while (!repose.done) {
+            repose.advance(1 / 60);
+            const { position } = repose.pose;
+            expect(Math.hypot(...position.map((value, axis) => value - last.position[axis]))).toBeLessThan(0.05);
+            last = repose.pose;
+        }
+        const [x, y, z] = repose.pose.position;
+        expect([x, y, z].map((value) => Math.round(value * 1000) / 1000)).toEqual([
+            rest.standing[0],
+            worldConfig.eyeHeight,
+            rest.standing[2],
+        ]);
+        expect(turnBetween(repose.standing.yaw, rest.yaw + 0.5)).toBeCloseTo(0);
+    });
+});

@@ -3,7 +3,7 @@ import { addOddities, type OddityId, oddityIds } from '../../design/oddities';
 import { typedKeys } from '../../shared/objects';
 import type { ChunkInfo } from '../../types/chunk';
 import type { Vec2 } from '../../types/geometry';
-import { type Collider, sides, zoneIds } from '../../types/world';
+import { type Collider, type Seat, sides, zoneIds } from '../../types/world';
 import { WorldLayout } from '../../world/WorldLayout';
 import { blocksBodyAt, chooseFloorRegion, pushOut, regionContains, regionHeight } from '../../world/WorldPhysics';
 import { emptySave } from '../../world/worldSave';
@@ -270,6 +270,55 @@ const checkRooms = (id: string, buildRooms: () => Built[]): void => {
                 ).toBe(true);
             }
         }
+    });
+
+    test('offers seats and rails at heights a body fits, and lets the player walk up to the seats', () => {
+        let grounded = 0;
+        const stranded: string[] = [];
+        for (const { info, context } of built) {
+            const where = `${id} seed ${info.worldSeed} at ${info.coordinates.x},${info.coordinates.z}`;
+            const contents = context.contents();
+            for (const seat of contents.seats) {
+                expect(seat.hips[1] - seat.floor, where).toBeGreaterThan(0.25);
+                expect(seat.hips[1] - seat.floor, where).toBeLessThan(1);
+            }
+            for (const rail of contents.rails) {
+                expect(rail.top - rail.floor, where).toBeGreaterThan(0.75);
+                expect(rail.top - rail.floor, where).toBeLessThan(1.3);
+            }
+
+            const graph = walkGraph(context);
+            const [ox, oz] = context.origin;
+            const cellOf = ([x, z]: Vec2) =>
+                Math.floor((z - oz) / cellMeters) * graph.count + Math.floor((x - ox) / cellMeters);
+            const starts = openingCells(context, graph.count).flatMap((opening) => opening.cells);
+            if (contents.spawn) starts.push(cellOf(contents.spawn.position));
+            const reached = flood(graph, starts);
+            const canStandBy = (seat: Seat) => {
+                for (let index = 0; index < graph.count * graph.count; index++) {
+                    const x = ((index % graph.count) + 0.5) * cellMeters + ox;
+                    const z = (Math.floor(index / graph.count) + 0.5) * cellMeters + oz;
+                    if (Math.hypot(x - seat.hips[0], z - seat.hips[2]) > 1.25 + seat.span) continue;
+                    const standing = graph.surfaces[index].some(
+                        (surface) =>
+                            reached.has(surface) && !surface.water && Math.abs(surface.height - seat.floor) < 0.3,
+                    );
+                    if (standing) return true;
+                }
+                return false;
+            };
+            // Seats adrift in a pool or floating in the air are sights, not somewhere to sit; the rest stand on a floor.
+            for (const seat of contents.seats) {
+                const floors = graph.surfaces[cellOf([seat.hips[0], seat.hips[2]])] ?? [];
+                if (!floors.some((surface) => Math.abs(surface.height - seat.floor) < 0.15)) continue;
+                grounded++;
+                if (!canStandBy(seat)) stranded.push(`${where} [${seat.hips.map((v) => v.toFixed(1)).join(',')}]`);
+            }
+        }
+        // A row of chairs packed in, or hemmed in by an oddity, may leave a few out of reach, but no more.
+        expect(stranded.length, `seats out of reach: ${stranded.join(' | ')}`).toBeLessThanOrEqual(
+            Math.max(3, grounded * 0.1),
+        );
     });
 
     test('connects every opening to every other on foot', () => {

@@ -151,6 +151,16 @@ export class WorldPhysics {
         return resolved;
     }
 
+    /** Whether any of `points` lies inside something that stops a body with feet at `feet`, such as a wall or a shut door. */
+    isAnyBlocked(points: readonly Vec2[], feet: number): boolean {
+        if (!points.length) return false;
+        const colliders = [
+            ...this.chunks.around(points[0]).flatMap((chunk) => chunk.colliders),
+            ...(this.chunks.moving?.(points[0]) ?? []),
+        ].filter((collider) => blocksBodyAt(collider, feet));
+        return points.some((point) => colliders.some((collider) => pushOut(point, 0.02, collider) !== null));
+    }
+
     /** The floor under a point for a body with feet at `feet` (see {@link chooseFloorRegion}), or the open ground. */
     floorAt(position: Vec2, feet?: number): FloorSample {
         const chunk = this.chunks.chunkAt(position);

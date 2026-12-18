@@ -20,6 +20,7 @@ import { addBench, addPlant } from '../../construction/props/spaProps';
 import { rectAround, rectCenter } from '../../shared/rect';
 import type { Axis, Rect, Vec2 } from '../../types/geometry';
 import { addArtwork, pickPiece } from '../artworks';
+import { placeSeat } from '../seating';
 import type { Archetype } from './archetype';
 import { axisFrame, gridCenters, preferredAxis, quarterTurns, randomTurns, solidSides } from './recipes';
 
@@ -59,6 +60,7 @@ const monument = (context: ChunkContext, chance: number): void => {
 const planter = (context: ChunkContext, center: Vec2): void => {
     if (!context.placement.claim(rectAround(center, 0.7))) return;
 
+    context.addSight(center, 0.7);
     context.mesh.box('boardConcrete', [center[0] - 0.6, 0, center[1] - 0.6], [center[0] + 0.6, 0.55, center[1] + 0.6]);
     context.addBoxCollider(rectAround(center, 0.6));
     addPlant(context, { position: center, turns: 0, elevation: 0.1 }, 1.7);
@@ -103,13 +105,15 @@ const terraceAtrium: Archetype = {
             });
         }
         beamsAndSlots(context, random.chance(0.5) ? 'x' : 'z');
-        for (let attempt = 0; attempt < 10; attempt++) {
-            const center: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
-            if (random.chance(0.5)) planter(context, center);
-            else if (context.placement.claim(rectAround(center, 1.1, 0.4)))
-                addBench(context, { position: center, turns: 0 }, 2);
-        }
         monument(context, 0.3);
+        for (let attempt = 0; attempt < 5; attempt++)
+            if (random.chance(0.5)) planter(context, [random.range(2, size - 2), random.range(2, size - 2)]);
+        // Benches facing the monument or a planter, or set back against a wall looking out over the hall.
+        const benches = random.integer(1, 3);
+        for (let bench = 0; bench < benches; bench++) {
+            const placement = placeSeat(context, random, [2, 0.5], 0.8);
+            if (placement) addBench(context, placement, 2);
+        }
     },
 };
 

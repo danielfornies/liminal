@@ -24,6 +24,9 @@ const movement = {
     footReach: 0.22,
 } as const;
 
+/** Radians the view turns for each pixel the mouse moves. */
+export const lookRadiansPerPixel = movement.lookRadiansPerPixel;
+
 /** A footfall: where the foot came down, how hard, and how deep in water, 0 on dry floors. */
 export type FootstepEvent = { surface: FootstepSurface; intensity: number; position: Vec2; waterDepth: number };
 

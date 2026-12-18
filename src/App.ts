@@ -19,8 +19,9 @@ import { bedroomConfig, worldConfig } from './design/worldConfig';
 import { zones } from './design/zones';
 import { MaterialLibrary } from './materials/MaterialLibrary';
 import { createSharedUniforms } from './materials/sharedUniforms';
-import { PlayerController } from './player/PlayerController';
+import { lookRadiansPerPixel, PlayerController } from './player/PlayerController';
 import { PlayerInput } from './player/PlayerInput';
+import { Repose } from './player/Repose';
 import { type EyePose, type EyeSequence, fallingAsleep, wakingUp } from './player/sleep';
 import { AtmosphereRig } from './rendering/AtmosphereRig';
 import { FixtureLights } from './rendering/FixtureLights';
@@ -30,6 +31,7 @@ import { PostProcessing } from './rendering/PostProcessing';
 import { nextQualityLevel, type QualityLevel, qualityPresets } from './rendering/quality';
 import { WaterRipples } from './rendering/WaterRipples';
 import { randomSeed, seedFromText } from './shared/random';
+import type { Door } from './types/doors';
 import type { Vec2, Vec3 } from './types/geometry';
 import type { Bed, FootstepSurface, Spawn, Stance, ZoneId } from './types/world';
 import { ArchitectTools } from './ui/ArchitectTools';
@@ -43,6 +45,16 @@ import { Toast } from './ui/Toast';
 import { ChunkStreamer } from './world/ChunkStreamer';
 import { chunkAt, edgeKey } from './world/chunkKeys';
 import { type DoorEvent, DoorSystem, doorSeconds } from './world/DoorSystem';
+import {
+    type AimedSeat,
+    aimedSeat,
+    approachTo,
+    leaningOn,
+    type RailAhead,
+    type Rest,
+    railAhead,
+    sittingOn,
+} from './world/restingPlaces';
 import { type LayoutOverrides, WorldLayout } from './world/WorldLayout';
 import { WorldPhysics } from './world/WorldPhysics';
 import { emptySave, loadSave, storeSave, type WorldExport } from './world/worldSave';
@@ -76,8 +88,18 @@ const bedroomWindow: Vec2 = (() => {
 })();
 /** The player's radius, as doors see it when they swing towards them. */
 const playerRadius = 0.3;
+/** Seconds settled in a rest before the hint to get up fades, leaving the view to itself. */
+const restHintSeconds = 3;
 const musicStorageKey = 'liminal.music';
 const saveIntervalSeconds = 5;
+
+/** What pressing E would do: lie down in the bed, work a door, sit down, lean on a rail, or get up. */
+type Action =
+    | { kind: 'bed'; home: Spawn & { bed: Bed } }
+    | { kind: 'door'; door: Door }
+    | { kind: 'seat'; aimed: AimedSeat }
+    | { kind: 'rail'; ahead: RailAhead }
+    | { kind: 'rise' };
 
 /** Builds every system, wires them together and runs the frame loop. */
 export class App {
@@ -93,6 +115,12 @@ export class App {
     private readonly library: MaterialLibrary;
     private readonly streamer: ChunkStreamer;
     private readonly input: PlayerInput;
+    /** The floors and colliders of the loaded chunks, and the doors as they stand. */
+    private readonly physics = new WorldPhysics({
+        around: (position, radius) => this.streamer.around(position, radius),
+        chunkAt: (position) => this.streamer.chunkAt(position),
+        moving: (position) => this.doors.colliders(this.streamer.around(position).flatMap((chunk) => chunk.doors)),
+    });
     private readonly player: PlayerController;
     private readonly atmosphere: AtmosphereRig;
     private readonly fixtureLights: FixtureLights;
@@ -124,6 +152,10 @@ export class App {
      * `then` runs once it is done, with the pose it ended in.
      */
     private bedScene?: { eye: EyeSequence; then: (last: EyePose) => void };
+    /** Sitting, lying back or leaning on a rail, until the player is back on their feet. */
+    private repose?: Repose;
+    /** Whether the movement keys have been let go since sitting down, so that pressing one again gets up. */
+    private movementReleased = false;
 
     private constructor(
         private readonly root: HTMLElement,
@@ -194,12 +226,7 @@ export class App {
 
     /** The player, walking the floors and colliders of the loaded chunks. */
     private createPlayer(): PlayerController {
-        const physics = new WorldPhysics({
-            around: (position, radius) => this.streamer.around(position, radius),
-            chunkAt: (position) => this.streamer.chunkAt(position),
-            moving: (position) => this.doors.colliders(this.streamer.around(position).flatMap((chunk) => chunk.doors)),
-        });
-        return new PlayerController(this.camera, this.input, physics, (position, feet) =>
+        return new PlayerController(this.camera, this.input, this.physics, (position, feet) =>
             this.surfaceUnderfoot(position, feet),
         );
     }
@@ -358,6 +385,7 @@ export class App {
         this.shared.u_time.value = this.seconds;
         if (this.input.locked) {
             if (this.bedScene) this.advanceScene(deltaSeconds);
+            else if (this.repose) this.rest(deltaSeconds);
             else this.player.update(deltaSeconds);
             this.layout.save.playSeconds = (this.layout.save.playSeconds ?? 0) + deltaSeconds;
         }
@@ -461,25 +489,162 @@ export class App {
         return distance < 2.6 && facingIt > 0.85 ? { ...spawn, bed: spawn.bed } : undefined;
     }
 
-    /** Lies down in the bed in front of the player, or opens or closes the door; in architect mode, E edits edges. */
-    private use(): void {
+    /**
+     * What E would do now: get up, when resting; otherwise lie down in the bed, work the door looked at, sit
+     * on the seat looked at, or lean on the rail stood at, in that order. Nothing in architect mode, where E
+     * edits edges.
+     */
+    private action(): Action | undefined {
+        if (!this.canUse) return undefined;
+        if (this.repose) return this.repose.rising ? undefined : { kind: 'rise' };
+
         const home = this.aimedBed();
-        if (home) {
-            this.goToSleep(home);
-            return;
-        }
+        if (home) return { kind: 'bed', home };
         const door = this.aimedDoor();
-        if (door) this.doors.toggle(door);
+        if (door) return { kind: 'door', door };
+        return this.player.inWater ? undefined : this.aimedRest();
     }
 
-    /** Shows what E would do to the bed or the door in view. */
+    /** The seat looked at that the player can walk up to, or else the rail in front of them with room to lean. */
+    private aimedRest(): Action | undefined {
+        const camera = this.camera.position;
+        const eye: Vec3 = [camera.x, camera.y, camera.z];
+        const look = this.camera.getWorldDirection(this.lookDirection);
+        const body: Vec2 = [this.player.position.x, this.player.position.z];
+        const feet = this.player.position.y;
+        const nearby = this.streamer.around(body);
+        const aimed = aimedSeat(
+            eye,
+            [look.x, look.y, look.z],
+            feet,
+            nearby.flatMap((chunk) => chunk.seats),
+        );
+        if (aimed && !this.physics.isAnyBlocked(approachTo(aimed.seat, body), feet)) return { kind: 'seat', aimed };
+
+        const ahead = railAhead(
+            body,
+            feet,
+            this.player.yaw,
+            nearby.flatMap((chunk) => chunk.rails),
+        );
+        if (ahead && this.hasRoomToLean(leaningOn(ahead, body, this.player.yaw), ahead)) return { kind: 'rail', ahead };
+        return undefined;
+    }
+
+    /** Does what E would do: lies down in the bed, opens or closes a door, sits, leans, or gets up. */
+    private use(): void {
+        const action = this.action();
+        if (!action) return;
+
+        const body: Vec2 = [this.player.position.x, this.player.position.z];
+        switch (action.kind) {
+            case 'bed':
+                this.goToSleep(action.home);
+                return;
+            case 'door':
+                this.doors.toggle(action.door);
+                return;
+            case 'seat': {
+                const rest = sittingOn(action.aimed, body);
+                this.settle({ ...rest, standing: this.standable(rest.standing) });
+                return;
+            }
+            case 'rail':
+                this.settle(leaningOn(action.ahead, body, this.player.yaw));
+                return;
+            case 'rise':
+                this.getUp();
+                return;
+        }
+    }
+
+    /** Shows what E would do; once settled in a rest for a while, nothing, to leave the view alone. */
     private updatePrompt(): void {
-        if (this.aimedBed()) {
-            this.prompt.show('sleep');
+        const action = this.action();
+        const labels = {
+            bed: () => 'sleep',
+            door: () => (action?.kind === 'door' && this.doors.isOpening(action.door) ? 'close' : 'open'),
+            seat: () => (action?.kind === 'seat' && action.aimed.seat.posture === 'reclined' ? 'lie back' : 'sit'),
+            rail: () => 'lean',
+            rise: () => ((this.repose?.restedSeconds ?? 0) > restHintSeconds ? undefined : 'get up'),
+        };
+        this.prompt.show(action && labels[action.kind]());
+    }
+
+    /** Begins easing into `rest` from where the eye is now. */
+    private settle(rest: Rest): void {
+        const { position } = this.camera;
+        this.repose = new Repose(
+            { position: [position.x, position.y, position.z], yaw: this.player.yaw, pitch: this.player.pitch },
+            rest,
+        );
+        this.movementReleased = false;
+        this.player.teleport(
+            [this.player.position.x, this.player.position.y, this.player.position.z],
+            this.player.yaw,
+            this.player.pitch,
+        );
+        this.hearBody(0.35);
+    }
+
+    /** Looks about from the rest, and gets up when the player moves or asks to; then hands them their feet. */
+    private rest(deltaSeconds: number): void {
+        const { repose } = this;
+        if (!repose) return;
+
+        const [dx, dy] = this.input.consumeLook();
+        repose.look(-dx * lookRadiansPerPixel, -dy * lookRadiansPerPixel);
+        const { forward, strafe } = this.input.movement();
+        const moving = forward !== 0 || strafe !== 0;
+        if (!moving) this.movementReleased = true;
+        else if (this.movementReleased && repose.settled) this.getUp();
+        repose.advance(deltaSeconds);
+        if (!repose.done) {
+            this.showEye(repose.pose);
             return;
         }
-        const door = this.aimedDoor();
-        this.prompt.show(door ? (this.doors.isOpening(door) ? 'close' : 'open') : undefined);
+        const { yaw, pitch } = repose.standing;
+        this.player.teleport(repose.rest.standing, yaw, pitch);
+        this.repose = undefined;
+    }
+
+    private getUp(): void {
+        if (!this.repose || this.repose.rising) return;
+
+        this.repose.rise();
+        this.hearBody(0.45);
+    }
+
+    /** The soft sound of the body shifting its weight, sitting or standing: a quiet step on the floor beneath. */
+    private hearBody(intensity: number): void {
+        const { x, y, z } = this.player.position;
+        this.audio.footstep(this.surfaceUnderfoot([x, z], y), intensity, 0);
+    }
+
+    /**
+     * Whether leaning as `rest` asks leaves the head room: nothing at its height just beyond the rail, such
+     * as a wall the railing runs along.
+     */
+    private hasRoomToLean(rest: Rest, { outward }: RailAhead): boolean {
+        const [x, y, z] = rest.eye;
+        const probe: Vec2 = [x + outward[0] * 0.15, z + outward[1] * 0.15];
+        const [px, pz] = this.physics.resolveCircle(probe, 0.15, y - 0.6);
+        return Math.hypot(px - probe[0], pz - probe[1]) < 0.01;
+    }
+
+    /**
+     * Feet at `spot`, if a body can stand there, on a floor at its height out of the water; otherwise where
+     * the player stands now, which they reached on foot.
+     */
+    private standable(spot: Vec3): Vec3 {
+        const here: Vec3 = [this.player.position.x, this.player.position.y, this.player.position.z];
+        const [x, feet, z] = spot;
+        const [rx, rz] = this.physics.resolveCircle([x, z], playerRadius, feet);
+        if (Math.hypot(rx - x, rz - z) > 0.02) return here;
+
+        const floor = this.physics.floorAt([x, z], feet);
+        if (floor.water || Math.abs(floor.height - feet) > 0.1) return here;
+        return [x, floor.height, z];
     }
 
     /**

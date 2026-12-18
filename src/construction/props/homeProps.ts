@@ -45,6 +45,7 @@ export const addSofa = (
             mesh.ellipsoid(cover, [x, 0.63, 0.06], [0.12, 0.05, 0.39], [0, 1, 0], 0, 8);
         }
         context.addBoxCollider({ x0: -half, z0: -0.46, x1: half, z1: 0.46 });
+        context.addSeat([0, 0.5, 0.08], { span: Math.max(0, half - 0.5) });
     });
 
 /** A standing lamp: a weighted foot, a brass pole and a pleated shade glowing over it, if `lit`. */
@@ -311,6 +312,7 @@ export const addRockingChair = (context: ChunkContext, placement: PropPlacement,
             0,
         );
         context.addCircleCollider([0, 0], 0.4);
+        context.addSeat([0, 0.47, 0.02]);
     });
 
 /** A dressmaker's form: a headless padded torso on a turned pole and three feet. */

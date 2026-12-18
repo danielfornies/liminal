@@ -1,7 +1,7 @@
 import { Color } from 'three';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialKey } from '../materials/materialCatalog';
-import { boundsOf, colliderBounds } from '../shared/geometry';
+import { boundsOf, colliderBounds, distanceToSegment } from '../shared/geometry';
 import { smoothstep } from '../shared/math';
 import { hash, SeededRandom, valueNoise } from '../shared/random';
 import { offsetRect, rectArea, rectCenter, rectsOverlap } from '../shared/rect';
@@ -14,6 +14,9 @@ import {
     type ColliderSpan,
     type FloorRegion,
     type LightFixture,
+    type Rail,
+    type Seat,
+    type SeatPosture,
     type Spawn,
     sides,
 } from '../types/world';
@@ -36,6 +39,32 @@ const offsetCollider = (collider: Collider, origin: Vec2): Collider => {
         case 'polygon':
             return { ...collider, points: collider.points.map((point) => offsetPoint(point, origin)) };
     }
+};
+
+/** Something in a room worth sitting down to look at, such as a statue or a painting, in chunk coordinates. */
+export type Sight = { position: Vec2; radius: number };
+
+export type SeatOptions = {
+    /** How far along the seat, either side of its middle, one can sit: half a bench's length. */
+    span?: number;
+    posture?: SeatPosture;
+    /** Sat on facing either way, as a bench without a back. */
+    backless?: boolean;
+};
+
+/** How near a seat a figure sat on it must be for the seat to be taken. */
+const takenReach = 0.35;
+
+/** Whether a figure sat at `point` takes `seat`: it sits on the seat's length, at its height. */
+const takes = (point: Vec3, seat: Seat): boolean => {
+    if (Math.abs(point[1] - seat.hips[1]) > 0.5) return false;
+
+    const across: Vec2 = [Math.cos(seat.yaw) * seat.span, -Math.sin(seat.yaw) * seat.span];
+    const [x, , z] = seat.hips;
+    return (
+        distanceToSegment([point[0], point[2]], [x - across[0], z - across[1]], [x + across[0], z + across[1]]) <
+        takenReach
+    );
 };
 
 const offsetDoor = (door: Door, origin: Vec2): Door => ({
@@ -84,8 +113,16 @@ export class ChunkContext {
     private readonly floorRegions: FloorRegion[] = [];
     private readonly fixtures: LightFixture[] = [];
     private readonly doors: Door[] = [];
+    private readonly seats: Seat[] = [];
+    private readonly rails: Rail[] = [];
+    /** Where figures sit, so the seats under them are not offered. */
+    private readonly taken: Vec3[] = [];
+    private seatsWithheld = 0;
     /** Beams of light through the air, in chunk coordinates. */
     readonly beams: Beam[] = [];
+    /** What the room holds worth looking at, for seats to face. */
+    readonly sights: Sight[] = [];
+
     private readonly flatAreas: Rect[] = [];
     private spawn?: Spawn;
     private exit?: ExitPortal;
@@ -254,6 +291,65 @@ export class ChunkContext {
         this.floorRegions.push({ ...bounds, height, water, polygon: outline, ...(plane ? { plane } : {}) });
     }
 
+    /**
+     * Offers the seat whose middle is at `hips` in the current frame, facing the frame's front (+z). A seat
+     * knocked over, hung upside down or grown to a giant's size is not offered, nor one inside
+     * {@link withoutSeats}.
+     */
+    addSeat(hips: Vec3, options: SeatOptions = {}): void {
+        if (this.seatsWithheld) return;
+        const scale = this.mesh.frameScale;
+        if (Math.abs(scale - 1) > 0.15) return;
+
+        const center = this.mesh.toChunk(hips);
+        const above = this.mesh.toChunk([hips[0], hips[1] + 1, hips[2]]);
+        if ((above[1] - center[1]) / scale < 0.95) return;
+
+        const ahead = this.mesh.toChunk([hips[0], hips[1], hips[2] + 1]);
+        this.seats.push({
+            hips: center,
+            yaw: Math.atan2(center[0] - ahead[0], center[2] - ahead[2]),
+            span: (options.span ?? 0) * scale,
+            posture: options.posture ?? 'upright',
+            backless: options.backless ?? false,
+            floor: this.mesh.toChunk([hips[0], 0, hips[2]])[1],
+        });
+    }
+
+    /** Marks the seat under the current frame's origin as taken, by a figure cast sitting on it. */
+    occupySeat(): void {
+        this.taken.push(this.mesh.toChunk([0, 0.45, 0]));
+    }
+
+    /** Builds without offering any seat inside, as for chairs stacked into a tower. */
+    withoutSeats(draw: () => void): void {
+        this.seatsWithheld++;
+        try {
+            draw();
+        } finally {
+            this.seatsWithheld--;
+        }
+    }
+
+    /** Offers a level guard along `from`–`to` in the current frame, `height` above the floor at `floor`, to lean on. */
+    addRail(from: Vec2, to: Vec2, floor: number, height: number): void {
+        const a = this.mesh.toChunk([from[0], floor, from[1]]);
+        const b = this.mesh.toChunk([to[0], floor, to[1]]);
+        if (Math.abs(a[1] - b[1]) > 0.02 || Math.hypot(b[0] - a[0], b[2] - a[2]) < 0.6) return;
+
+        this.rails.push({
+            from: [a[0], a[2]],
+            to: [b[0], b[2]],
+            floor: a[1],
+            top: a[1] + height * this.mesh.frameScale,
+        });
+    }
+
+    /** Marks something worth looking at, `radius` across, at `position` in the current frame. */
+    addSight(position: Vec2, radius: number): void {
+        this.sights.push({ position: this.toChunkPoint(position), radius: radius * this.mesh.frameScale });
+    }
+
     addLight(position: Vec3, light: Omit<LightFixture, 'position'>): void {
         this.fixtures.push({ ...light, position: this.mesh.toChunk(position) });
     }
@@ -382,6 +478,14 @@ export class ChunkContext {
                 radius: this.exit.radius,
             },
             doors: this.doors.map((door) => offsetDoor(door, origin)),
+            seats: this.seats
+                .filter((seat) => !this.taken.some((point) => takes(point, seat)))
+                .map((seat) => ({ ...seat, hips: [seat.hips[0] + ox, seat.hips[1], seat.hips[2] + oz] })),
+            rails: this.rails.map((rail) => ({
+                ...rail,
+                from: offsetPoint(rail.from, origin),
+                to: offsetPoint(rail.to, origin),
+            })),
         };
     }
 }

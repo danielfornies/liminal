@@ -56,6 +56,7 @@ export const addOfficeChair = (context: ChunkContext, placement: PropPlacement):
             mesh.box('metalDark', [tip[0] - 0.012, 0.05, tip[1] - 0.012], [tip[0] + 0.012, 0.09, tip[1] + 0.012]);
         }
         context.addCircleCollider([0, 0], 0.3);
+        context.addSeat([0, 0.52, 0.02]);
     });
 
 /** A beige CRT and keyboard on a desk top, screen facing +z. */

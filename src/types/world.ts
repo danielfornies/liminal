@@ -98,3 +98,27 @@ export type Stance = { position: Vec2; yaw: number };
  * `homecoming` is where someone coming home through the exit finds themselves: just inside the door.
  */
 export type Spawn = Stance & { bed?: Bed; homecoming?: Stance };
+
+/**
+ * How a seat holds whoever takes it: sitting up, as on a chair or a bench, or lying back, as on a lounger
+ * with the eyes low and looking along the body.
+ */
+export type SeatPosture = 'upright' | 'reclined';
+
+/**
+ * Somewhere to sit. `hips` is the middle of where one sits, on the seat; a bench or a sofa lets one sit
+ * anywhere up to `span` metres either side of it, across the way it faces. `yaw` is the way the sitter
+ * looks (0 looks down -z); a `backless` seat, such as a bench, may be sat on facing either way. `floor` is
+ * the height of the floor it stands on, where one sits down from.
+ */
+export type Seat = {
+    hips: Vec3;
+    yaw: number;
+    span: number;
+    posture: SeatPosture;
+    backless: boolean;
+    floor: number;
+};
+
+/** A guard to lean on: the line `from`–`to` along its top at `top`, over a floor at `floor`. */
+export type Rail = { from: Vec2; to: Vec2; floor: number; top: number };
