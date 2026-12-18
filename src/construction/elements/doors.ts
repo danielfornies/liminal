@@ -727,7 +727,8 @@ export const leftDoor = (
  * A real door in a doorway of a wall inside the room, as one between chunks: one leaf, hinged at the
  * start of the opening or its end, swinging into the room as far as the room lets it, with stops round
  * the opening behind it. Hung once the room is furnished, so it knows what stands in its way; returns
- * whether it went up, which it does not where it could not open far enough.
+ * whether it went up, which it does not where it could not open far enough. Hung inside a frame, the
+ * frame may lift it, as onto a basement's floor, but not move or turn it.
  */
 export const hangRoomDoor = (context: ChunkContext, doorway: RoomDoorway, options: RoomDoorLook): boolean => {
     const { axis, at, height, half, into } = doorway;
@@ -750,14 +751,17 @@ export const hangRoomDoor = (context: ChunkContext, doorway: RoomDoorway, option
         travel: 0,
     };
     const { x, z } = context.info.coordinates;
+    // Inside a frame that only lifts, as a basement's: the door stands on that frame's floor.
+    const lift = context.mesh.toChunk([0, 0, 0])[1];
+    const storey = lift === 0 ? '' : `:${lift.toFixed(2)}`;
     const door: Door = {
-        key: `${x},${z}:room:${axis}:${at.toFixed(2)}:${start.toFixed(2)}`,
+        key: `${x},${z}:room:${axis}:${at.toFixed(2)}:${start.toFixed(2)}${storey}`,
         style,
         motion: 'swing',
         leaves: [leaf],
         height: height - underGap - overGap,
         thickness,
-        bottom: underGap,
+        bottom: lift + underGap,
         center: point((start + end) / 2, at),
         normal,
         halfWidth: (end - start) / 2,

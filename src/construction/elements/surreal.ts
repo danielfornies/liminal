@@ -92,9 +92,23 @@ const doorCasing = 0.1;
  */
 export const addDoorToNowhere = (context: ChunkContext, placement: PropPlacement, options: NowhereDoorOptions): void =>
     context.withFrame(placement, () => {
-        const size: Vec3 = [(options.width ?? 0.9) / 2, options.height ?? 2.1, 0.12];
-        const material = options.material ?? 'doorFrame';
+        const { random } = context;
+        const size: Vec3 = [
+            (options.width ?? random.pick([0.8, 0.9, 0.9, 1, 1.2])) / 2,
+            options.height ?? random.pick([2, 2.1, 2.1, 2.3, 2.6]),
+            0.12,
+        ];
+        const material = options.material ?? random.pick(['doorFrame', 'doorFrame', 'woodPanel', 'teak'] as const);
         addCasing(context, material, size);
+        // A worn mat laid before it, as if someone still came and went.
+        if (random.chance(0.25))
+            context.mesh.orientedBox(
+                random.pick(['fabricDark', 'velvet'] as const),
+                [random.range(-0.05, 0.05), 0.008, 0.45],
+                [size[0] * 1.6, 0.016, 0.5],
+                [0, random.range(-0.15, 0.15), 0],
+                0.006,
+            );
         if (options.fill !== 'empty') addDoorwayFill(context, options.fill, [size[0], size[1]]);
         if (options.leaf ?? true) addOpenLeaf(context, material, size);
     });
@@ -103,8 +117,14 @@ export const addDoorToNowhere = (context: ChunkContext, placement: PropPlacement
  * A little door no taller than a child, set in the wall at `side`, `along` metres down it. Light leaks
  * round its edge and under it, as if someone had left a lamp on on the other side.
  */
-export const addTinyDoor = (context: ChunkContext, side: Side, along: number, width = 0.5, height = 0.85): void => {
-    const { mesh } = context;
+export const addTinyDoor = (
+    context: ChunkContext,
+    side: Side,
+    along: number,
+    width = context.random.pick([0.4, 0.5, 0.5, 0.62]),
+    height = context.random.pick([0.7, 0.85, 0.85, 1.05]),
+): void => {
+    const { mesh, random } = context;
     const point = (a: number, y: number, depth: number) => wallFacePoint(side, a, y, depth);
     const [a0, a1] = [along - width / 2, along + width / 2];
     const casing = 0.06;
@@ -133,7 +153,18 @@ export const addTinyDoor = (context: ChunkContext, side: Side, along: number, wi
     glowStrip([a0, a0 + gap], [0, height]);
     glowStrip([a0, a1], [0, 0.018]);
     mesh.sphere('brass', point(a0 + gap + 0.07, height * 0.48, 0.06), 0.022, 8);
-    context.addLight(point(along, 0.12, 0.4), { color: 0xfff1da, candela: 1.4, behavior: steadyLight });
+    // A step in front of it, or a letterbox, or a row of tiny hooks.
+    const extra = random.weighted({ none: 3, step: 1, hooks: 1, plate: 1 });
+    if (extra === 'step') mesh.box('doorFrame', point(a0 - 0.05, 0, 0), point(a1 + 0.05, 0.04, 0.18));
+    else if (extra === 'plate')
+        mesh.box('brass', point(along - 0.05, height * 0.72, 0.04), point(along + 0.05, height * 0.72 + 0.03, 0.05));
+    else if (extra === 'hooks')
+        for (const hook of [-0.18, 0, 0.18]) mesh.sphere('brass', point(along + hook, height + 0.13, 0.04), 0.014, 6);
+    context.addLight(point(along, 0.12, 0.4), {
+        color: random.pick([0xfff1da, 0xfff1da, 0xffe0b0, 0xe8f0ff]),
+        candela: 1.4,
+        behavior: steadyLight,
+    });
 };
 
 /**
@@ -163,13 +194,13 @@ export const addSkyWindow = (context: ChunkContext, side: Side, span: Vec2, heig
     piece([a1, a1 + 0.1], [y0 - 0.1, y1 + 0.1], 0.1);
     piece([a0, a1], [y1, y1 + 0.1], 0.1);
     piece([a0 - 0.16, a1 + 0.16], [y0 - 0.1, y0], 0.2);
-    const panes = Math.max(2, Math.round((a1 - a0) / 0.8));
+    const panes = Math.max(2, Math.round((a1 - a0) / context.random.pick([0.6, 0.8, 0.8, 1.1])));
     for (let pane = 1; pane < panes; pane++) {
         const along = a0 + ((a1 - a0) * pane) / panes;
         piece([along - bar / 2, along + bar / 2], [y0, y1], 0.05);
     }
-    const transom = y0 + (y1 - y0) * 0.62;
-    piece([a0, a1], [transom - bar / 2, transom + bar / 2], 0.05);
+    const rail = y0 + (y1 - y0) * context.random.range(0.5, 0.72);
+    piece([a0, a1], [rail - bar / 2, rail + bar / 2], 0.05);
     const area = (a1 - a0) * (y1 - y0);
     context.addLight(point((a0 + a1) / 2, (y0 + y1) / 2, 1.2), {
         color: 0xd6e6ff,
@@ -232,6 +263,24 @@ export const addFloatingRock = (
     }
     geometry.computeVertexNormals();
     context.mesh.geometry(material, geometry, new Matrix4().makeTranslation(...center), 'planar');
+    // Now and then a few small stones hang near it, drawn along with it.
+    if (context.random.chance(0.4))
+        for (let stone = context.random.integer(1, 3); stone > 0; stone--) {
+            const away = context.random.range(0, Math.PI * 2);
+            const reach = radius * context.random.range(1.2, 1.9);
+            context.mesh.ellipsoid(
+                material,
+                [
+                    center[0] + Math.cos(away) * reach,
+                    center[1] + context.random.range(-0.6, 0.4) * radius,
+                    center[2] + Math.sin(away) * reach,
+                ],
+                [radius * 0.14, radius * 0.1, radius * 0.12],
+                [0, 1, 0],
+                away,
+                7,
+            );
+        }
 };
 
 /**
@@ -247,11 +296,12 @@ export const addCurtain = (
 ): void => {
     const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
     const [dx, dz] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
-    const folds = Math.max(4, Math.round(length / 0.3));
+    const folds = Math.max(4, Math.round(length / context.random.range(0.24, 0.4)));
+    const depth = context.random.range(0.05, 0.11);
     const steps = folds * 6;
     const path = Array.from({ length: steps + 1 }, (_, step): Vec2 => {
         const t = step / steps;
-        const wave = Math.sin(t * folds * Math.PI * 2) * 0.07;
+        const wave = Math.sin(t * folds * Math.PI * 2) * depth;
         return [from[0] + dx * length * t - dz * wave, from[1] + dz * length * t + dx * wave];
     });
     context.mesh.wall(material, path, heights, 1, { smooth: true });
@@ -323,7 +373,8 @@ const drawPlainChair = (context: ChunkContext, material: MaterialKey): void => {
     if (random.chance(0.8)) mesh.box(material, [-0.17, rung, 0.17], [0.17, rung + 0.03, 0.19]);
     if (random.chance(0.15)) mesh.box(material, [-0.19, rung + 0.05, -0.17], [-0.17, rung + 0.08, 0.17]);
     const seat = random.range(0.035, 0.05);
-    mesh.roundedBox(material, [-0.23, 0.47 - seat, -0.23], [0.23, 0.47, 0.23], 0.012, 1);
+    if (random.chance(0.2)) mesh.cylinder(material, [0, 0], 0.26, [0.47 - seat, 0.47], { segments: 10 });
+    else mesh.roundedBox(material, [-0.23, 0.47 - seat, -0.23], [0.23, 0.47, 0.23], 0.012, 1);
     let top = 0.47;
     if (random.chance(0.22)) {
         top = 0.5;
@@ -331,7 +382,14 @@ const drawPlainChair = (context: ChunkContext, material: MaterialKey): void => {
     }
     for (const x of [-0.19, 0.19]) mesh.box(material, [x - 0.02, 0.47, -0.23], [x + 0.02, postTop, -0.19]);
     drawChairBack(context, material, back, postTop);
+    // A carver now and then, with arms.
+    if (random.chance(0.12))
+        for (const x of [-0.21, 0.21]) {
+            mesh.box(material, [x - 0.02, 0.62, -0.19], [x + 0.02, 0.65, 0.17]);
+            mesh.box(material, [x - 0.015, 0.47, 0.15], [x + 0.015, 0.62, 0.18]);
+        }
     context.addSeat([0, top, 0.02]);
+    context.addSurface({ x0: -0.18, z0: -0.15, x1: 0.18, z1: 0.19 }, top, 'seat');
 };
 
 /** A plain wooden kitchen chair, facing +z, each one a little different from the last. */
@@ -445,7 +503,7 @@ export const addWallFlat = (context: ChunkContext, placement: PropPlacement, opt
         mesh.box(options.back ?? 'plaster', [-half, -0.3, -thickness], [half, height, thickness]);
         const front = thickness + 0.003;
         mesh.quad(
-            options.face ?? 'wallpaper',
+            options.face ?? context.random.pick(['wallpaper', 'wallpaper', 'damask', 'plasterWall'] as const),
             [
                 [-half, 0.12, front],
                 [half, 0.12, front],
@@ -455,6 +513,19 @@ export const addWallFlat = (context: ChunkContext, placement: PropPlacement, opt
             [0, 0, 1],
         );
         mesh.box('doorFrame', [-half, -0.3, thickness], [half, 0.13, thickness + 0.02]);
+        // A picture rail, a light switch, a socket with its flex dangling: the small marks of a lived-in wall.
+        const { random } = context;
+        if (random.chance(0.4))
+            mesh.box('doorFrame', [-half, height - 0.25, thickness], [half, height - 0.22, thickness + 0.02]);
+        if (random.chance(0.45)) {
+            const x = random.range(-half + 0.4, half - 0.4);
+            mesh.box('plasterWall', [x - 0.04, 1.15, front], [x + 0.04, 1.27, front + 0.012]);
+        }
+        if (random.chance(0.3)) {
+            const x = random.range(-half + 0.4, half - 0.4);
+            mesh.box('metalDark', [x - 0.04, 0.3, front], [x + 0.04, 0.38, front + 0.015]);
+            mesh.tube('rubber', [x, 0.3, front + 0.01], [x + random.range(-0.2, 0.2), 0.02, front + 0.04], 0.006, 3);
+        }
         context.addBoxCollider({ x0: -half, z0: -thickness, x1: half, z1: thickness + 0.02 });
         if (options.window) addFlatWindow(context, front, height);
     });

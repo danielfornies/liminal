@@ -171,69 +171,123 @@ export const addChandelier = (context: ChunkContext, [x, z]: Vec2, bottom: numbe
 };
 
 /** What a sitter left in an armchair: a throw over an arm, a cushion slid to the floor, a book on the seat. */
-const leaveInArmchair = (context: ChunkContext, cover: MaterialKey): void => {
+const leaveInArmchair = (context: ChunkContext, cover: MaterialKey, armed: boolean): void => {
     const { mesh } = context;
     const { random } = context;
     const extra = random.next();
-    if (extra < 0.1) mesh.orientedBox('fabricDark', [0.36, 0.64, 0.05], [0.16, 0.05, 0.5], [0.1, 0.05, 0.25], 0.02);
-    else if (extra < 0.2)
+    if (extra < 0.1 && armed)
+        mesh.orientedBox('fabricDark', [0.36, 0.64, 0.05], [0.16, 0.05, 0.5], [0.1, 0.05, 0.25], 0.02);
+    else if (extra >= 0.1 && extra < 0.2)
         mesh.orientedBox(cover, [0.15, 0.04, 0.68], [0.36, 0.08, 0.34], [0, random.range(-1, 1), 0], 0.03);
-    else if (extra < 0.28)
+    else if (extra < 0.24)
         mesh.orientedBox('cardboard', [0.05, 0.495, 0.1], [0.2, 0.03, 0.14], [0, random.range(-0.8, 0.8), 0]);
 };
 
-/** A velvet wing armchair on turned gilt legs, facing +z: buttoned back, rolled arms, a plump cushion. */
-export const addArmchair = (context: ChunkContext, placement: PropPlacement, cover: MaterialKey = 'velvet'): void =>
+/** What an armchair or a bench is covered in: velvet mostly, damask, wool, a faded linen. */
+const upholsteries = ['velvet', 'velvet', 'damask', 'fabricDark', 'fabric', 'linen'] as const;
+
+/** The wood or metal of a piece's legs and trim: gilt mostly, brass, dark wood. */
+const trims = ['gold', 'gold', 'brass', 'woodPanel', 'teak', 'bronze'] as const;
+
+/** The armchair's frames: a wing chair, a low club chair, a tub that wraps round the sitter. */
+const armchairStyles = { wing: 3, club: 1.6, tub: 1.2 };
+
+/** The back and arms of a wing armchair: buttoned back, rolled arms. */
+const drawWingChair = ({ mesh }: ChunkContext, cover: MaterialKey): void => {
+    mesh.roundedBox(cover, [-0.31, 0.37, -0.25], [0.31, 0.48, 0.39], 0.05, 2);
+    mesh.extrudeSide(
+        cover,
+        [
+            [-0.4, 0.38],
+            [-0.24, 0.38],
+            [-0.22, 0.7],
+            [-0.26, 0.95],
+            [-0.32, 1.05],
+            [-0.4, 1.05],
+        ],
+        [-0.36, 0.36],
+        0.04,
+    );
+    for (let button = 0; button < 6; button++) {
+        const bx = -0.18 + (button % 3) * 0.18;
+        const by = 0.65 + Math.floor(button / 3) * 0.18;
+        mesh.sphere(cover, [bx, by, -0.225 - (by - 0.6) * 0.15], 0.018, 5);
+    }
+    for (const side of [-1, 1]) {
+        const x = side * 0.35;
+        mesh.roundedBox(cover, [x - 0.06, 0.38, -0.3], [x + 0.06, 0.6, 0.38], 0.04);
+        mesh.tube(cover, [x - 0.075, 0.6, 0.38], [x + 0.075, 0.6, 0.38], 0.05, 10, true);
+        mesh.extrudeSide(
+            cover,
+            [
+                [-0.4, 0.6],
+                [-0.24, 0.6],
+                [-0.26, 0.85],
+                [-0.35, 0.95],
+                [-0.4, 0.95],
+            ],
+            side > 0 ? [0.3, 0.4] : [-0.4, -0.3],
+            0.02,
+        );
+    }
+};
+
+/** A low square club chair: a slab back, blocky padded arms, a loose cushion. */
+const drawClubChair = ({ mesh, random }: ChunkContext, cover: MaterialKey): void => {
+    mesh.roundedBox(cover, [-0.31, 0.37, -0.22], [0.31, 0.48, 0.38], 0.05, 2);
+    const lean = random.range(0.0, 0.08);
+    mesh.roundedBox(cover, [-0.4, 0.38, -0.42], [0.4, 0.9 + lean, -0.2], 0.05, 1);
+    for (const side of [-1, 1]) {
+        const x = side * 0.34;
+        mesh.roundedBox(cover, [x - 0.07, 0.38, -0.4], [x + 0.07, 0.64, 0.4], 0.04, 1);
+    }
+    if (random.chance(0.4)) mesh.roundedBox(cover, [-0.2, 0.55, -0.2], [0.2, 0.8, -0.16], 0.07, 1);
+};
+
+/** A tub chair: a back that curves round the sitter, built from upright staves, and a deep cushion. */
+const drawTubChair = ({ mesh }: ChunkContext, cover: MaterialKey): void => {
+    mesh.roundedBox(cover, [-0.31, 0.37, -0.28], [0.31, 0.48, 0.36], 0.05, 2);
+    for (let stave = 0; stave < 7; stave++) {
+        const angle = -1.1 + stave * (2.2 / 6);
+        const reach = 0.37;
+        const rim = 0.62 + 0.18 * Math.cos(angle * 1.4);
+        mesh.orientedBox(
+            cover,
+            [Math.sin(angle) * reach, 0.38 + rim / 2 - 0.19, -0.02 - Math.cos(angle) * reach],
+            [0.17, rim - 0.19, 0.07],
+            [0, -angle, 0],
+            0.025,
+        );
+    }
+    mesh.tube(cover, [-0.37, 0.88, -0.22], [0.37, 0.88, -0.22], 0.03, 6);
+};
+
+/** An armchair on turned legs, facing +z: wing, club or tub, in velvet, damask or wool, on gilt or dark wood. */
+export const addArmchair = (context: ChunkContext, placement: PropPlacement, cover?: MaterialKey): void =>
     context.withFrame(placement, () => {
-        const { mesh } = context;
+        const { mesh, random } = context;
+        const upholstery = cover ?? random.pick(upholsteries);
+        const trim = random.pick(trims);
+        const style = random.weighted<keyof typeof armchairStyles>(armchairStyles);
+        const legHeight = style === 'club' ? 0.12 : 0.18;
         for (const leg of [
             [-0.33, -0.33],
             [0.33, -0.33],
             [-0.33, 0.33],
             [0.33, 0.33],
         ] as Vec2[])
-            addTurnedLeg(mesh, 'gold', leg, 0.18, 0.028);
-        mesh.roundedBox(cover, [-0.4, 0.18, -0.4], [0.4, 0.38, 0.4], 0.04);
-        mesh.box('gold', [-0.41, 0.18, 0.395], [0.41, 0.21, 0.41], ['n']);
-        mesh.roundedBox(cover, [-0.31, 0.37, -0.25], [0.31, 0.48, 0.39], 0.05, 2);
-        mesh.extrudeSide(
-            cover,
-            [
-                [-0.4, 0.38],
-                [-0.24, 0.38],
-                [-0.22, 0.7],
-                [-0.26, 0.95],
-                [-0.32, 1.05],
-                [-0.4, 1.05],
-            ],
-            [-0.36, 0.36],
-            0.04,
-        );
-        for (let button = 0; button < 6; button++) {
-            const bx = -0.18 + (button % 3) * 0.18;
-            const by = 0.65 + Math.floor(button / 3) * 0.18;
-            mesh.sphere(cover, [bx, by, -0.225 - (by - 0.6) * 0.15], 0.018, 5);
-        }
-        for (const side of [-1, 1]) {
-            const x = side * 0.35;
-            mesh.roundedBox(cover, [x - 0.06, 0.38, -0.3], [x + 0.06, 0.6, 0.38], 0.04);
-            mesh.tube(cover, [x - 0.075, 0.6, 0.38], [x + 0.075, 0.6, 0.38], 0.05, 10, true);
-            mesh.extrudeSide(
-                cover,
-                [
-                    [-0.4, 0.6],
-                    [-0.24, 0.6],
-                    [-0.26, 0.85],
-                    [-0.35, 0.95],
-                    [-0.4, 0.95],
-                ],
-                side > 0 ? [0.3, 0.4] : [-0.4, -0.3],
-                0.02,
-            );
-        }
-        leaveInArmchair(context, cover);
+            if (style === 'club')
+                mesh.box(trim, [leg[0] - 0.03, 0, leg[1] - 0.03], [leg[0] + 0.03, 0.14, leg[1] + 0.03]);
+            else addTurnedLeg(mesh, trim, leg, legHeight, 0.028);
+        mesh.roundedBox(upholstery, [-0.4, legHeight, -0.4], [0.4, 0.38, 0.4], 0.04);
+        if (style === 'wing') mesh.box(trim, [-0.41, 0.18, 0.395], [0.41, 0.21, 0.41], ['n']);
+        if (style === 'wing') drawWingChair(context, upholstery);
+        else if (style === 'club') drawClubChair(context, upholstery);
+        else drawTubChair(context, upholstery);
+        leaveInArmchair(context, upholstery, style !== 'tub');
         context.addBoxCollider({ x0: -0.45, z0: -0.42, x1: 0.45, z1: 0.42 });
         context.addSeat([0, 0.48, 0.05]);
+        context.addSurface({ x0: -0.25, z0: -0.12, x1: 0.25, z1: 0.32 }, 0.48, 'seat');
     });
 
 /** `[radius, height]` profiles of a lamp table and its lamp, bottom to top. */
@@ -277,16 +331,44 @@ const lampTableProfiles = {
     ],
 } satisfies Record<string, Vec2[]>;
 
-/** A small round table on a turned pedestal, with a shaded lamp on it when `lamp` is set, glowing unless not `lit`. */
+/** The wood or stone of a side table. */
+const tableTops = ['teak', 'teak', 'woodPanel', 'marbleBlack', 'marbleWhite', 'gold'] as const;
+
+/** The table under a lamp: a turned pedestal, a square stand on four legs with a drawer, or a drum. */
+const drawLampTableBase = ({ mesh, random }: ChunkContext, style: 'pedestal' | 'square' | 'drum'): void => {
+    const wood = random.pick(tableTops);
+    if (style === 'pedestal') {
+        mesh.lathe(wood === 'gold' ? 'gold' : 'teak', [0, 0, 0], lampTableProfiles.table, 20);
+        return;
+    }
+    if (style === 'square') {
+        for (const x of [-0.24, 0.24])
+            for (const z of [-0.24, 0.24]) addTurnedLeg(mesh, 'woodPanel', [x, z], 0.58, 0.022);
+        mesh.roundedBox(wood, [-0.29, 0.58, -0.29], [0.29, 0.645, 0.29], 0.012, 1);
+        mesh.box('woodPanel', [-0.26, 0.5, -0.26], [0.26, 0.58, 0.26]);
+        if (random.chance(0.4)) mesh.box('brass', [-0.05, 0.53, 0.26], [0.05, 0.545, 0.275]);
+        return;
+    }
+    mesh.cylinder('woodPanel', [0, 0], 0.22, [0, 0.6], { segments: 14 });
+    mesh.cylinder('gold', [0, 0], 0.225, [0.3, 0.315], { segments: 14, capped: false });
+    mesh.cylinder(wood, [0, 0], 0.29, [0.6, 0.645], { segments: 14 });
+};
+
+/**
+ * A small side table, with a shaded lamp on it when `lamp` is set, glowing unless not `lit`. It comes as a
+ * turned pedestal, a square stand or a drum; one with no lamp offers its top to what is left on it.
+ */
 export const addLampTable = (context: ChunkContext, placement: PropPlacement, lamp = true, lit = true): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
-        mesh.lathe('teak', [0, 0, 0], lampTableProfiles.table, 20);
+        drawLampTableBase(context, random.weighted({ pedestal: 3, square: 2, drum: 1.4 }));
         if (lamp) {
             // The lamp stands a little off the middle, not always the same way round.
             const [dx, dz] = [random.range(-0.07, 0.07), random.range(-0.05, 0.05)];
+            const base = random.pick(['brass', 'brass', 'porcelain', 'celadon', 'bronze'] as const);
+            const shade = random.pick(['plasticBeige', 'plasticBeige', 'plasticWhite', 'linen'] as const);
             context.withFrame({ position: [dx, dz], turns: 0 }, () => {
-                mesh.lathe('brass', [0, 0.645, 0], lampTableProfiles.lampBase, 12);
+                mesh.lathe(base, [0, 0.645, 0], lampTableProfiles.lampBase, 12);
                 const bulb = (slot: SlotInput) => mesh.sphere(slot, [0, 1.02, 0], 0.045, 8);
                 if (lit)
                     addGlow(
@@ -296,52 +378,75 @@ export const addLampTable = (context: ChunkContext, placement: PropPlacement, la
                         bulb,
                     );
                 else bulb('plasticWhite');
-                mesh.lathe('plasticBeige', [0, 0.93, 0], lampTableProfiles.shadeOutside, 16);
-                mesh.lathe('plasticBeige', [0, 0.93, 0], lampTableProfiles.shadeInside, 16);
+                mesh.lathe(shade, [0, 0.93, 0], lampTableProfiles.shadeOutside, 16);
+                mesh.lathe(shade, [0, 0.93, 0], lampTableProfiles.shadeInside, 16);
                 mesh.sphere('brass', [0, 1.23, 0], 0.015, 6);
             });
-        }
-        // Left on the top: a book, a glass, an ashtray, or nothing.
-        const top = random.next();
-        const spot: Vec3 = [random.range(0.1, 0.18) * (random.chance(0.5) ? 1 : -1), 0.645, random.range(-0.16, 0.16)];
-        if (top < 0.25)
-            mesh.orientedBox(
-                random.pick(['velvet', 'cardboard', 'fabricDark'] as const),
-                [spot[0], 0.665, spot[2]],
-                [0.15, 0.04, 0.11],
-                [0, random.range(-1, 1), 0],
-            );
-        else if (top < 0.4)
-            mesh.cylinder('glass', [spot[0], spot[2]], 0.03, [0.645, 0.73], { segments: 7, capped: false });
-        else if (top < 0.5) mesh.cylinder('brass', [spot[0], spot[2]], 0.05, [0.645, 0.665], { segments: 8 });
+            // Left on the top: a book, a glass, an ashtray, a folded paper, or nothing.
+            const top = random.next();
+            const spot: Vec3 = [
+                random.range(0.1, 0.18) * (random.chance(0.5) ? 1 : -1),
+                0.645,
+                random.range(-0.16, 0.16),
+            ];
+            if (top < 0.25)
+                mesh.orientedBox(
+                    random.pick(['velvet', 'cardboard', 'fabricDark'] as const),
+                    [spot[0], 0.665, spot[2]],
+                    [0.15, 0.04, 0.11],
+                    [0, random.range(-1, 1), 0],
+                );
+            else if (top < 0.4)
+                mesh.cylinder('glass', [spot[0], spot[2]], 0.03, [0.645, 0.73], { segments: 7, capped: false });
+            else if (top < 0.5) mesh.cylinder('brass', [spot[0], spot[2]], 0.05, [0.645, 0.665], { segments: 8 });
+            else if (top < 0.58)
+                mesh.orientedBox(
+                    'plasticWhite',
+                    [spot[0], 0.65, spot[2]],
+                    [0.2, 0.008, 0.14],
+                    [0, random.range(-1, 1), 0],
+                );
+        } else context.addSurface({ x0: -0.2, z0: -0.2, x1: 0.2, z1: 0.2 }, 0.645, 'table');
         context.addCircleCollider([0, 0], 0.34);
     });
+
+/** The wood a reception desk is panelled in. */
+const deskWoods = ['woodPanel', 'woodPanel', 'teak', 'woodPanel'] as const;
+
+/** A reception counter's marble top, or something humbler. */
+const deskTops = ['marbleWhite', 'marbleWhite', 'marbleBlack', 'marbleChecker', 'teak'] as const;
 
 /** A panelled reception counter `length` long along x, its guests' side at +z, with a bell and a ledger. */
 export const addReceptionDesk = (context: ChunkContext, placement: PropPlacement, length: number): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         const half = length / 2;
-        mesh.box('woodPanel', [-half, 0.1, -0.35], [half, 1.04, 0.33], ['bottom']);
-        mesh.roundedBox('woodPanel', [-half - 0.02, 0, -0.37], [half + 0.02, 0.12, 0.37], 0.02, 1);
-        mesh.roundedBox('woodPanel', [-half - 0.02, 1.02, -0.37], [half + 0.02, 1.08, 0.37], 0.015, 1);
+        const wood = random.pick(deskWoods);
+        const inlay = random.pick(['brass', 'brass', 'gold', 'bronze'] as const);
+        const top = random.pick(deskTops);
+        const flat = random.chance(0.25);
+        mesh.box(wood, [-half, 0.1, -0.35], [half, 1.04, 0.33], ['bottom']);
+        mesh.roundedBox(wood, [-half - 0.02, 0, -0.37], [half + 0.02, 0.12, 0.37], 0.02, 1);
+        mesh.roundedBox(wood, [-half - 0.02, 1.02, -0.37], [half + 0.02, 1.08, 0.37], 0.015, 1);
         const panels = Math.max(1, Math.round(length / 0.8));
         const panelWidth = length / panels;
         for (let panel = 0; panel < panels; panel++) {
             const x0 = -half + panel * panelWidth;
-            mesh.box('brass', [x0 - 0.01, 0.12, 0.33], [x0 + 0.01, 1.02, 0.36]);
-            mesh.roundedBox('woodPanel', [x0 + 0.08, 0.22, 0.33], [x0 + panelWidth - 0.08, 0.92, 0.36], 0.02, 1);
+            mesh.box(inlay, [x0 - 0.01, 0.12, 0.33], [x0 + 0.01, 1.02, 0.36]);
+            // Plain boards on some, raised panels on most.
+            if (!flat) mesh.roundedBox(wood, [x0 + 0.08, 0.22, 0.33], [x0 + panelWidth - 0.08, 0.92, 0.36], 0.02, 1);
+            else mesh.box(wood, [x0 + 0.05, 0.3, 0.33], [x0 + panelWidth - 0.05, 0.34, 0.345]);
         }
-        mesh.box('brass', [half - 0.01, 0.12, 0.33], [half + 0.01, 1.02, 0.36]);
-        mesh.roundedBox('marbleWhite', [-half - 0.05, 1.08, -0.41], [half + 0.05, 1.13, 0.41], 0.015, 1);
-        mesh.box('brass', [-half, 0.06, 0.37], [half, 0.1, 0.39]);
-        const bellX = half * random.range(0.2, 0.7);
+        mesh.box(inlay, [half - 0.01, 0.12, 0.33], [half + 0.01, 1.02, 0.36]);
+        mesh.roundedBox(top, [-half - 0.05, 1.08, -0.41], [half + 0.05, 1.13, 0.41], 0.015, 1);
+        mesh.box(inlay, [-half, 0.06, 0.37], [half, 0.1, 0.39]);
+        const bellX = half * random.range(0.2, 0.7) * (random.chance(0.2) ? -1 : 1);
         const bellZ = random.range(0.0, 0.2);
         const bell = random.chance(0.85);
-        if (bell) mesh.cylinder('woodPanel', [bellX, bellZ], 0.06, [1.13, 1.15], { segments: 12 });
+        if (bell) mesh.cylinder(wood, [bellX, bellZ], 0.06, [1.13, 1.15], { segments: 12 });
         if (bell)
             mesh.lathe(
-                'brass',
+                inlay,
                 [bellX, 1.15, bellZ],
                 [
                     [0.05, 0],
@@ -355,15 +460,41 @@ export const addReceptionDesk = (context: ChunkContext, placement: PropPlacement
                 ],
                 12,
             );
-        const bookX = random.range(-half * 0.6, -half * 0.1);
+        const bookX = bellX > 0 ? random.range(-half * 0.6, -half * 0.1) : random.range(half * 0.1, half * 0.6);
         const bookYaw = random.range(-0.25, 0.25);
-        if (random.chance(0.75)) {
+        const ledger = random.chance(0.75);
+        if (ledger) {
             mesh.orientedBox('velvet', [bookX, 1.15, 0.1], [0.4, 0.04, 0.3], [0, bookYaw, 0], 0.008);
             mesh.orientedBox('plasticWhite', [bookX, 1.1485, 0.1], [0.38, 0.03, 0.28], [0, bookYaw, 0]);
             mesh.tube('gold', [bookX + 0.25, 1.135, 0.1], [bookX + 0.38, 1.135, 0.18], 0.005, 5);
         } else mesh.orientedBox('plasticBeige', [bookX, 1.135, 0.1], [0.22, 0.01, 0.3], [0, bookYaw, 0]);
+        // Behind the bell: a banker's lamp, a vase of something, a brass pen stand, or bare marble.
+        const dressing = random.next();
+        const dressingX = bellX > 0 ? half - 0.25 : -half + 0.25;
+        if (dressing < 0.18) {
+            mesh.cylinder('brass', [dressingX, -0.2], 0.07, [1.13, 1.15], { segments: 8 });
+            mesh.tube('brass', [dressingX, 1.15, -0.2], [dressingX, 1.36, -0.2], 0.01, 5);
+            mesh.box('celadon', [dressingX - 0.12, 1.34, -0.26], [dressingX + 0.12, 1.4, -0.14]);
+        } else if (dressing < 0.36) {
+            mesh.cylinder('porcelain', [dressingX, -0.15], 0.07, [1.13, 1.32], { segments: 8 });
+            for (let stem = 0; stem < 3; stem++)
+                mesh.tube(
+                    'leaf',
+                    [dressingX, 1.32, -0.15],
+                    [dressingX + random.range(-0.12, 0.12), 1.55, -0.15 + random.range(-0.1, 0.1)],
+                    0.005,
+                    4,
+                );
+        } else if (dressing < 0.46) mesh.cylinder('brass', [dressingX, -0.1], 0.03, [1.13, 1.2], { segments: 6 });
+        // Between the book and the bell the marble is bare: leave it to whatever is left there.
+        const [lo, hi] = [Math.min(bellX, bookX), Math.max(bellX, bookX)];
+        const gap: [number, number] = [lo + (lo === bookX ? 0.42 : 0.12), hi - (hi === bookX ? 0.3 : 0.12)];
+        if (gap[1] - gap[0] >= 0.4) context.addSurface({ x0: gap[0], z0: -0.3, x1: gap[1], z1: 0.3 }, 1.13, 'counter');
+        const outer: [number, number] = bellX > 0 ? [bellX + 0.12, dressingX - 0.2] : [dressingX + 0.2, bellX - 0.12];
+        if (outer[1] - outer[0] >= 0.4)
+            context.addSurface({ x0: outer[0], z0: 0.0, x1: outer[1], z1: 0.35 }, 1.13, 'counter');
         if (random.chance(0.5)) {
-            const keyX = random.range(0.05, half * 0.8);
+            const keyX = gap[1] - gap[0] >= 0.4 ? (gap[0] + gap[1]) / 2 : bellX;
             mesh.orientedBox(
                 'brass',
                 [keyX, 1.135, random.range(-0.1, 0.2)],
@@ -374,59 +505,102 @@ export const addReceptionDesk = (context: ChunkContext, placement: PropPlacement
         context.addBoxCollider({ x0: -half - 0.05, z0: -0.41, x1: half + 0.05, z1: 0.41 });
     });
 
-/** Left about a bed: an open suitcase, a towel, a pillow on the floor, a tray. */
-const leaveOnBed = (context: ChunkContext): void => {
+/** Left about a bed: an open suitcase, a towel, a pillow on the floor, a tray. True if the bed's top is taken. */
+const leaveOnBed = (context: ChunkContext, hw: number): boolean => {
     const { mesh, random } = context;
     const left = random.next();
-    if (left < 0.1) {
+    const span = hw / 0.8;
+    if (left < 0.06) {
         const yaw = random.range(-0.3, 0.3);
-        mesh.orientedBox('woodPanel', [0.1, 0.62, 0.5], [0.6, 0.1, 0.42], [0, yaw, 0], 0.03);
+        mesh.orientedBox('woodPanel', [0.1 * span, 0.62, 0.5], [0.6 * span, 0.1, 0.42], [0, yaw, 0], 0.03);
         mesh.orientedBox(
             'velvet',
-            [0.1 + Math.sin(yaw) * 0.2, 0.8, 0.5 - 0.22],
-            [0.58, 0.4, 0.04],
+            [0.1 * span + Math.sin(yaw) * 0.2, 0.8, 0.5 - 0.22],
+            [0.58 * span, 0.4, 0.04],
             [-0.5, yaw, 0],
             0.02,
         );
-    } else if (left < 0.2)
+        return true;
+    }
+    if (left < 0.12) {
         mesh.orientedBox(
             'plasticWhite',
-            [random.range(-0.3, 0.3), 0.585, 0.75],
+            [random.range(-0.3, 0.3) * span, 0.585, 0.75],
             [0.4, 0.05, 0.3],
             [0, random.range(-0.5, 0.5), 0],
             0.02,
         );
-    else if (left < 0.3)
+        return true;
+    }
+    if (left < 0.2)
         mesh.orientedBox(
             'plasticWhite',
-            [random.pick([-1, 1]) * 0.78, 0.09, random.range(-0.5, 0.2)],
+            [random.pick([-1, 1]) * (hw - 0.02), 0.09, random.range(-0.5, 0.2)],
             [0.62, 0.14, 0.4],
             [0.1, random.range(-1.2, 1.2), 0.1],
             0.06,
         );
-    else if (left < 0.37) {
-        mesh.orientedBox('chrome', [-0.2, 0.575, 0.6], [0.4, 0.015, 0.28], [0, random.range(-0.3, 0.3), 0]);
-        mesh.cylinder('glass', [-0.1, 0.6], 0.03, [0.59, 0.67], { segments: 6, capped: false });
+    else if (left < 0.26) {
+        mesh.orientedBox('chrome', [-0.2 * span, 0.575, 0.6], [0.4, 0.015, 0.28], [0, random.range(-0.3, 0.3), 0]);
+        mesh.cylinder('glass', [-0.1 * span, 0.6], 0.03, [0.59, 0.67], { segments: 6, capped: false });
+        return true;
     }
+    return false;
 };
 
-/** A made double bed, headboard at -z: an arched headboard, mattress, a folded-back cover, pillows. */
-export const addBed = (context: ChunkContext, placement: PropPlacement, cover: MaterialKey = 'damask'): void =>
+/** A bed's headboard at -z, `hw` the half width of the mattress: arched, panelled, railed or a low board. */
+const drawHeadboard = (context: ChunkContext, style: 'arched' | 'panel' | 'rails' | 'low', hw: number): void => {
+    const { mesh, random } = context;
+    const [wood, upholstery] = [random.pick(['woodPanel', 'teak'] as const), random.pick(upholsteries)];
+    if (style === 'arched') {
+        const arch = Array.from({ length: 9 }, (_, step): Vec2 => {
+            const t = step / 8;
+            const xx = -(hw + 0.05) + t * (2 * hw + 0.1);
+            return [xx, 1.15 + Math.sin(t * Math.PI) * 0.18];
+        });
+        mesh.withFrame({ position: [0, 0], turns: 1 }, () => {
+            mesh.extrudeSide(wood, [[-(hw + 0.05), 0], [hw + 0.05, 0], ...arch.reverse()], [1.05, 1.12], 0.015);
+            mesh.roundedBox(upholstery, [1.03, 0.6, -hw * 0.85], [1.055, 1.12, hw * 0.85], 0.02, 1);
+        });
+    } else if (style === 'panel') {
+        mesh.roundedBox(wood, [-(hw + 0.05), 0.1, -1.12], [hw + 0.05, 1.3, -1.06], 0.02, 1);
+        const quilted = random.chance(0.6);
+        if (quilted) mesh.roundedBox(upholstery, [-hw * 0.9, 0.6, -1.06], [hw * 0.9, 1.15, -1.0], 0.025, 1);
+    } else if (style === 'rails') {
+        const bars = Math.round(hw * 9);
+        for (let bar = 0; bar <= bars; bar++) {
+            const x = -hw + (bar / bars) * hw * 2;
+            mesh.tube('brass', [x, 0.3, -1.08], [x, 1.05 + (bar % 2) * 0.05, -1.08], 0.01, 5);
+        }
+        for (const y of [0.55, 1.05]) mesh.tube('brass', [-hw, y, -1.08], [hw, y, -1.08], 0.015, 6);
+        for (const x of [-hw, hw]) mesh.sphere('brass', [x, 1.1, -1.08], 0.028, 6);
+    } else mesh.roundedBox(wood, [-(hw + 0.03), 0.1, -1.1], [hw + 0.03, 0.8, -1.05], 0.02, 1);
+};
+
+/**
+ * A bed, headboard at -z, double or single: an arched, panelled, railed or low headboard, a mattress, a
+ * folded-back cover, pillows; made, or slept in. Its mattress offers its top to what is left on it.
+ */
+export const addBed = (context: ChunkContext, placement: PropPlacement, cover?: MaterialKey): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
-        mesh.roundedBox('woodPanel', [-0.8, 0.08, -1.05], [0.8, 0.3, 1.05], 0.02, 1);
+        const spread = cover ?? random.pick(['damask', 'velvet', 'hotelCarpet', 'fabric', 'linen'] as const);
+        const hw = random.pick([0.8, 0.8, 0.8, 0.66]);
+        const frame = random.pick(['woodPanel', 'woodPanel', 'teak'] as const);
+        mesh.roundedBox(frame, [-hw, 0.08, -1.05], [hw, 0.3, 1.05], 0.02, 1);
         for (const leg of [
-            [-0.74, -0.99],
-            [0.74, -0.99],
-            [-0.74, 0.99],
-            [0.74, 0.99],
+            [-(hw - 0.06), -0.99],
+            [hw - 0.06, -0.99],
+            [-(hw - 0.06), 0.99],
+            [hw - 0.06, 0.99],
         ] as Vec2[])
-            addTurnedLeg(mesh, 'woodPanel', leg, 0.1, 0.035);
-        mesh.roundedBox('plasticWhite', [-0.78, 0.3, -1.03], [0.78, 0.5, 1.03], 0.05);
+            addTurnedLeg(mesh, frame, leg, 0.1, 0.035);
+        mesh.roundedBox('plasticWhite', [-(hw - 0.02), 0.3, -1.03], [hw - 0.02, 0.5, 1.03], 0.05);
         const unmade = random.chance(0.3);
-        mesh.roundedBox(cover, [-0.81, 0.36, unmade ? 0.1 : -0.35], [0.81, 0.56, 1.07], 0.04);
-        mesh.roundedBox('plasticWhite', [-0.8, 0.5, -0.47], [0.8, 0.575, -0.3], 0.035);
-        for (const x of [-0.38, 0.38]) {
+        mesh.roundedBox(spread, [-(hw + 0.01), 0.36, unmade ? 0.1 : -0.35], [hw + 0.01, 0.56, 1.07], 0.04);
+        mesh.roundedBox('plasticWhite', [-hw, 0.5, -0.47], [hw, 0.575, -0.3], 0.035);
+        const pillows = hw > 0.7 ? [-0.38, 0.38] : [0];
+        for (const x of pillows) {
             if (unmade) {
                 // Turned back and slept in: pillows squashed and slid, the sheet in a heap.
                 mesh.orientedBox(
@@ -442,22 +616,15 @@ export const addBed = (context: ChunkContext, placement: PropPlacement, cover: M
             mesh.orientedBox(
                 'plasticWhite',
                 [random.range(-0.3, 0.3), 0.6, -0.1],
-                [0.9, 0.12, 0.5],
+                [Math.min(0.9, hw * 1.1), 0.12, 0.5],
                 [0.05, random.range(-0.5, 0.5), 0.08],
                 0.05,
             );
-        mesh.roundedBox(cover, [-0.79, 0.3, 1.0], [0.79, 0.45, 1.075], 0.03);
-        const arch = Array.from({ length: 9 }, (_, step): Vec2 => {
-            const t = step / 8;
-            const xx = -0.85 + t * 1.7;
-            return [xx, 1.15 + Math.sin(t * Math.PI) * 0.18];
-        });
-        mesh.withFrame({ position: [0, 0], turns: 1 }, () => {
-            mesh.extrudeSide('woodPanel', [[-0.85, 0], [0.85, 0], ...arch.reverse()], [1.05, 1.12], 0.015);
-            mesh.roundedBox('velvet', [1.03, 0.6, -0.68], [1.055, 1.12, 0.68], 0.02, 1);
-        });
-        leaveOnBed(context);
-        context.addBoxCollider({ x0: -0.85, z0: -1.12, x1: 0.85, z1: 1.07 });
+        mesh.roundedBox(spread, [-(hw - 0.01), 0.3, 1.0], [hw - 0.01, 0.45, 1.075], 0.03);
+        drawHeadboard(context, random.weighted({ arched: 3, panel: 2, rails: 1.4, low: 1 }), hw);
+        if (!leaveOnBed(context, hw))
+            context.addSurface({ x0: -(hw - 0.2), z0: unmade ? 0.3 : 0.1, x1: hw - 0.2, z1: 0.8 }, 0.56, 'bed');
+        context.addBoxCollider({ x0: -(hw + 0.05), z0: -1.12, x1: hw + 0.05, z1: 1.07 });
     });
 
 /** A frosted dish flush with the ceiling, in a brass rim with a finial at its middle. At 0 candela it is off. */
@@ -506,30 +673,49 @@ export const addFlushLight = (context: ChunkContext, [x, z]: Vec2, candela = 7):
     );
 };
 
-/** A long tufted velvet bench on turned gilt legs, its length along x. */
+/**
+ * A long bench on turned legs, its length along x: tufted velvet, plain padded leather and wool, or a slatted
+ * gilt-framed seat. Now and then a cushion or a folded rug is left on it; otherwise its seat takes small things.
+ */
 export const addBanquette = (context: ChunkContext, placement: PropPlacement, length = 2): void =>
     context.withFrame(placement, () => {
-        const { mesh } = context;
+        const { mesh, random } = context;
         const half = length / 2;
+        const style = random.weighted({ tufted: 3, plain: 1.6, slatted: 1.2 });
+        const upholstery = random.pick(upholsteries);
+        const trim = random.pick(trims);
+        const legHeight = random.range(0.18, 0.22);
         for (const x of [-half + 0.08, half - 0.08])
-            for (const z of [-0.2, 0.2]) addTurnedLeg(mesh, 'gold', [x, z], 0.2, 0.025);
-        mesh.box('gold', [-half + 0.02, 0.17, -0.235], [half - 0.02, 0.21, 0.235]);
-        mesh.roundedBox('velvet', [-half, 0.2, -0.25], [half, 0.44, 0.25], 0.06, 2);
-        const tufts = Math.max(2, Math.round(length / 0.25));
-        for (let tuft = 0; tuft < tufts; tuft++) {
-            const x = -half + 0.12 + tuft * ((length - 0.24) / (tufts - 1));
-            for (const z of [-0.1, 0.1]) mesh.sphere('velvet', [x + (z > 0 ? 0.06 : 0), 0.437, z], 0.016, 5);
+            for (const z of [-0.2, 0.2]) addTurnedLeg(mesh, trim, [x, z], legHeight, 0.025);
+        mesh.box(trim, [-half + 0.02, legHeight - 0.03, -0.235], [half - 0.02, legHeight + 0.01, 0.235]);
+        if (style === 'slatted') {
+            const slats = 6;
+            for (let slat = 0; slat < slats; slat++) {
+                const z = -0.225 + (slat / (slats - 1)) * 0.45;
+                mesh.roundedBox(trim, [-half, 0.4, z - 0.035], [half, 0.44, z + 0.035], 0.008, 1);
+            }
+            for (const x of [-half + 0.03, half - 0.03])
+                mesh.box(trim, [x - 0.025, 0.2, -0.25], [x + 0.025, 0.4, 0.25]);
+        } else {
+            mesh.roundedBox(upholstery, [-half, 0.2, -0.25], [half, 0.44, 0.25], 0.06, 2);
+            if (style === 'tufted') {
+                const tufts = Math.max(2, Math.round(length / 0.25));
+                for (let tuft = 0; tuft < tufts; tuft++) {
+                    const x = -half + 0.12 + tuft * ((length - 0.24) / (tufts - 1));
+                    for (const z of [-0.1, 0.1]) mesh.sphere(upholstery, [x + (z > 0 ? 0.06 : 0), 0.437, z], 0.016, 5);
+                }
+            } else mesh.box('gold', [-half, 0.2, 0.25], [half, 0.215, 0.255]);
         }
-        const { random } = context;
-        if (random.chance(0.25))
+        const extra = random.next();
+        if (extra < 0.18)
             mesh.orientedBox(
-                'velvet',
+                upholstery,
                 [random.range(-half + 0.3, half - 0.3), 0.5, 0],
                 [0.3, 0.1, 0.22],
                 [0.1, random.range(-0.7, 0.7), 0.15],
                 0.04,
             );
-        else if (random.chance(0.12))
+        else if (extra < 0.26)
             mesh.orientedBox(
                 'fabricDark',
                 [random.range(-half + 0.4, half - 0.4), 0.46, 0],
@@ -537,52 +723,89 @@ export const addBanquette = (context: ChunkContext, placement: PropPlacement, le
                 [0, random.range(-0.5, 0.5), 0],
                 0.02,
             );
+        else context.addSurface({ x0: -half + 0.15, z0: -0.17, x1: half - 0.15, z1: 0.17 }, 0.44, 'seat');
         context.addBoxCollider({ x0: -half, z0: -0.27, x1: half, z1: 0.27 });
         context.addSeat([0, 0.44, 0], { span: Math.max(0, half - 0.3), backless: true });
     });
 
-/** A brass luggage trolley with an arched handle, left wherever its last guest let go, perhaps still loaded. */
+/** A brass (or chrome, or bronze) luggage trolley with an arched handle, left wherever its last guest let go, perhaps still loaded. */
 export const addLuggageCart = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
-        mesh.roundedBox('velvet', [-0.5, 0.16, -0.3], [0.5, 0.22, 0.3], 0.02, 1);
-        mesh.roundedBox('brass', [-0.52, 0.14, -0.32], [0.52, 0.17, 0.32], 0.012, 1);
+        const metal = random.pick(['brass', 'brass', 'chrome', 'bronze', 'gold'] as const);
+        const deck = random.pick(['velvet', 'velvet', 'fabricDark', 'woodPanel', 'hotelCarpet'] as const);
+        mesh.roundedBox(deck, [-0.5, 0.16, -0.3], [0.5, 0.22, 0.3], 0.02, 1);
+        mesh.roundedBox(metal, [-0.52, 0.14, -0.32], [0.52, 0.17, 0.32], 0.012, 1);
         for (const x of [-0.45, 0.45]) {
-            mesh.tube('brass', [x, 0.22, 0], [x, 1.45, 0], 0.02, 8);
+            mesh.tube(metal, [x, 0.22, 0], [x, 1.45, 0], 0.02, 8);
             for (const z of [-0.25, 0.25]) {
-                mesh.box('brass', [x - 0.019, 0.09, z - 0.02], [x + 0.019, 0.14, z + 0.02]);
+                mesh.box(metal, [x - 0.019, 0.09, z - 0.02], [x + 0.019, 0.14, z + 0.02]);
                 mesh.tube('rubber', [x - 0.02, 0.06, z], [x + 0.02, 0.06, z], 0.06, 10, true);
             }
-            mesh.sphere('brass', [x, 0.22, 0], 0.035, 8);
+            mesh.sphere(metal, [x, 0.22, 0], 0.035, 8);
         }
-        mesh.torus('brass', [0, 1.45, 0], 0.45, 0.02, { axis: 'z', arc: Math.PI });
-        mesh.sphere('brass', [0, 1.9, 0], 0.04, 8);
-        mesh.tube('brass', [-0.45, 1.25, 0], [0.45, 1.25, 0], 0.015, 8);
+        mesh.torus(metal, [0, 1.45, 0], 0.45, 0.02, { axis: 'z', arc: Math.PI });
+        mesh.sphere(metal, [0, 1.9, 0], 0.04, 8);
+        mesh.tube(metal, [-0.45, 1.25, 0], [0.45, 1.25, 0], 0.015, 8);
+        // Some carts have lost a rail, or a wheel, or never had the second bar.
+        if (random.chance(0.35)) mesh.tube(metal, [-0.45, 0.7, 0], [0.45, 0.7, 0], 0.012, 6);
+        const load = random.next();
         const hangers = random.integer(0, 3);
         for (let hanger = 0; hanger < hangers; hanger++) {
             const hx = random.range(-0.35, 0.35);
             mesh.torus('chrome', [hx, 1.27, 0], 0.02, 0.003, { axis: 'z', arc: Math.PI });
             mesh.orientedBox('chrome', [hx, 1.18, 0], [0.36, 0.008, 0.008], [0, 0, 0]);
+            if (load >= 0.5 && random.chance(0.4))
+                mesh.orientedBox(
+                    random.pick(['fabricDark', 'linen', 'damask'] as const),
+                    [hx, 0.9, 0.012],
+                    [0.34, 0.5, 0.02],
+                    [0, 0, 0],
+                    0.01,
+                );
         }
-        if (random.chance(0.6)) {
+        if (load < 0.5) {
             const cases = random.integer(1, 3);
             let y = 0.22;
             for (let suitcase = 0; suitcase < cases; suitcase++) {
                 const [width, height] = [random.range(0.45, 0.75), random.range(0.18, 0.3)];
                 const dx = random.range(-0.1, 0.1);
                 const yaw = random.range(-0.12, 0.12);
-                const leather = random.pick(['woodPanel', 'velvet', 'fabricDark', 'cardboard'] as const);
+                const leather = random.pick([
+                    'woodPanel',
+                    'velvet',
+                    'fabricDark',
+                    'cardboard',
+                    'teak',
+                    'plasticRed',
+                ] as const);
                 if (suitcase === cases - 1 && random.chance(0.3)) {
                     mesh.cylinder(leather, [dx, 0], 0.2, [y, y + 0.2], { segments: 10 });
-                    mesh.cylinder('brass', [dx, 0], 0.205, [y + 0.1, y + 0.115], { segments: 10, capped: false });
+                    mesh.cylinder(metal, [dx, 0], 0.205, [y + 0.1, y + 0.115], { segments: 10, capped: false });
                     break;
                 }
                 mesh.orientedBox(leather, [dx, y + height / 2, 0], [width, height, 0.4], [0, yaw, 0], 0.03);
-                mesh.orientedBox('brass', [dx, y + height * 0.5, 0], [width + 0.006, height * 0.1, 0.406], [0, yaw, 0]);
+                mesh.orientedBox(metal, [dx, y + height * 0.5, 0], [width + 0.006, height * 0.1, 0.406], [0, yaw, 0]);
                 mesh.torus('rubber', [dx, y + height + 0.005, 0], 0.05, 0.01, { axis: 'z', arc: Math.PI });
                 y += height;
             }
-        } else if (random.chance(0.25))
+        } else if (load < 0.62) {
+            // A steamer trunk on end, its lid strapped, and a hatbox on top.
+            const yaw = random.range(-0.15, 0.15);
+            mesh.orientedBox('woodPanel', [0, 0.52, 0], [0.7, 0.6, 0.42], [0, yaw, 0], 0.02);
+            for (const x of [-0.2, 0.2]) mesh.orientedBox(metal, [x, 0.52, 0], [0.04, 0.62, 0.43], [0, yaw, 0]);
+            mesh.cylinder('cardboard', [0.05, 0], 0.17, [0.82, 1.0], { segments: 8 });
+        } else if (load < 0.74) {
+            // A heap of parcels and boxes, tied.
+            for (let box = 0; box < random.integer(2, 4); box++)
+                mesh.orientedBox(
+                    random.pick(['cardboard', 'cardboard', 'plasticBeige'] as const),
+                    [random.range(-0.25, 0.25), 0.22 + 0.08 + box * 0.12, random.range(-0.08, 0.08)],
+                    [random.range(0.25, 0.4), 0.14, random.range(0.2, 0.3)],
+                    [0, random.range(-0.5, 0.5), 0],
+                    0.01,
+                );
+        } else if (load < 0.8)
             mesh.orientedBox(
                 'plasticRed',
                 [random.range(-0.2, 0.2), 0.26, 0],
@@ -590,11 +813,13 @@ export const addLuggageCart = (context: ChunkContext, placement: PropPlacement):
                 [0, random.range(-0.6, 0.6), 0],
                 0.03,
             );
+        // Bare, its deck is a shelf for whatever the last guest dropped.
+        else context.addSurface({ x0: -0.4, z0: -0.22, x1: 0.4, z1: 0.22 }, 0.22, 'table');
         context.addBoxCollider({ x0: -0.52, z0: -0.32, x1: 0.52, z1: 0.32 });
     });
 
 /** An amphora's `[radius, height]` profile, bottom to top, for a vessel 0.97 m tall. */
-const urnProfile: Vec2[] = [
+const amphoraProfile: Vec2[] = [
     [0, 0],
     [0.16, 0],
     [0.16, 0.03],
@@ -613,33 +838,83 @@ const urnProfile: Vec2[] = [
     [0, 0.93],
 ];
 
-/** A marble urn with gilt handles on a moulded square plinth. */
+/** A round-bellied vase with a short neck, 0.97 m tall. */
+const bellyVaseProfile: Vec2[] = [
+    [0, 0],
+    [0.14, 0],
+    [0.14, 0.04],
+    [0.2, 0.2],
+    [0.3, 0.45],
+    [0.26, 0.7],
+    [0.14, 0.82],
+    [0.12, 0.9],
+    [0.18, 0.97],
+    [0.15, 0.97],
+    [0, 0.92],
+];
+
+/** A wide shallow urn on a stem, a campana, 0.97 m tall. */
+const campanaProfile: Vec2[] = [
+    [0, 0],
+    [0.14, 0],
+    [0.1, 0.1],
+    [0.06, 0.2],
+    [0.07, 0.35],
+    [0.2, 0.5],
+    [0.3, 0.75],
+    [0.34, 0.97],
+    [0.31, 0.97],
+    [0, 0.85],
+];
+
+/** The stone or glaze a vessel is made of. */
+const vesselMaterials = [
+    'marbleWhite',
+    'marbleWhite',
+    'alabaster',
+    'marbleBlack',
+    'porcelain',
+    'celadon',
+    'verdigris',
+] as const;
+
+/** An urn or vase of marble, alabaster or glaze, handled in gilt or not, on a moulded square plinth. */
 export const addUrn = (context: ChunkContext, placement: PropPlacement, height = 1.6): void =>
     context.withFrame(placement, () => {
-        const { mesh } = context;
+        const { mesh, random } = context;
         const plinth = height * 0.55;
+        const stone = random.pick(vesselMaterials);
+        const shape = random.weighted({ amphora: 3, belly: 1.5, campana: 1.2 });
+        const profile = { amphora: amphoraProfile, belly: bellyVaseProfile, campana: campanaProfile }[shape];
         mesh.roundedBox('marbleWhite', [-0.36, 0, -0.36], [0.36, 0.1, 0.36], 0.015, 1);
         mesh.box('marbleWhite', [-0.3, 0.1, -0.3], [0.3, plinth - 0.1, 0.3]);
         mesh.box('gold', [-0.305, plinth - 0.2, -0.305], [0.305, plinth - 0.18, 0.305]);
         mesh.roundedBox('marbleWhite', [-0.35, plinth - 0.1, -0.35], [0.35, plinth, 0.35], 0.015, 1);
         const scale = (height - plinth) / 0.97;
         mesh.lathe(
-            'marbleWhite',
+            stone,
             [0, plinth, 0],
-            urnProfile.map(([r, y]): Vec2 => [r * scale, y * scale]),
+            profile.map(([r, y]): Vec2 => [r * scale, y * scale]),
             22,
         );
-        const band: Vec2 = [plinth + 0.42 * scale, plinth + 0.46 * scale];
-        mesh.cylinder('gold', [0, 0], 0.272 * scale, band, { segments: 22, capped: false });
-        for (const side of [-1, 1]) {
-            const turn = side > 0 ? -Math.PI / 2 : Math.PI / 2;
-            const center: Vec3 = [side * 0.2 * scale, plinth + 0.66 * scale, 0];
-            mesh.torus('gold', center, 0.09 * scale, 0.014, { axis: 'z', arc: Math.PI, turn });
+        if (shape === 'amphora') {
+            const band: Vec2 = [plinth + 0.42 * scale, plinth + 0.46 * scale];
+            mesh.cylinder('gold', [0, 0], 0.272 * scale, band, { segments: 22, capped: false });
+            if (random.chance(0.85))
+                for (const side of [-1, 1]) {
+                    const turn = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+                    const center: Vec3 = [side * 0.2 * scale, plinth + 0.66 * scale, 0];
+                    mesh.torus('gold', center, 0.09 * scale, 0.014, { axis: 'z', arc: Math.PI, turn });
+                }
+        } else if (shape === 'belly') {
+            mesh.cylinder('gold', [0, 0], 0.145 * scale, [plinth + 0.82 * scale, plinth + 0.85 * scale], {
+                segments: 14,
+                capped: false,
+            });
         }
         // Cut flowers gone to straw, a few green stems, or nothing in it at all.
-        const { random } = context;
         const filling = random.next();
-        if (filling < 0.45) {
+        if (filling < 0.45 && shape !== 'campana') {
             const dry = filling < 0.22;
             const mouth = plinth + 0.94 * scale;
             for (let stem = 0; stem < random.integer(3, 5); stem++) {
@@ -654,55 +929,133 @@ export const addUrn = (context: ChunkContext, placement: PropPlacement, height =
         context.addBoxCollider({ x0: -0.36, z0: -0.36, x1: 0.36, z1: 0.36 });
     });
 
-/** A two-tier room-service trolley under a white cloth, a silver dome, a bottle and glasses, left where it stopped. */
+/** A two-tier room-service trolley under a cloth, left where it stopped: a dome, a bottle, glasses, a vase, or bare. */
 export const addServiceTrolley = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
+        const metal = random.pick(['chrome', 'chrome', 'brass', 'gold'] as const);
+        const cloth = random.pick(['plasticWhite', 'plasticWhite', 'linen', 'damask', 'plasticBeige'] as const);
         for (const x of [-0.4, 0.4]) {
-            for (const z of [-0.22, 0.22]) mesh.tube('chrome', [x, 0.07, z], [x, 0.85, z], 0.015, 5);
+            for (const z of [-0.22, 0.22]) mesh.tube(metal, [x, 0.07, z], [x, 0.85, z], 0.015, 5);
             mesh.tube('rubber', [x - 0.02, 0.05, -0.22], [x + 0.02, 0.05, -0.22], 0.05, 8, true);
             mesh.tube('rubber', [x - 0.02, 0.05, 0.22], [x + 0.02, 0.05, 0.22], 0.05, 8, true);
         }
-        mesh.roundedBox('chrome', [-0.45, 0.2, -0.27], [0.45, 0.23, 0.27], 0.01, 1);
-        mesh.roundedBox('plasticWhite', [-0.46, 0.85, -0.28], [0.46, 0.89, 0.28], 0.01, 1);
-        mesh.tube('chrome', [-0.42, 0.89, -0.3], [0.42, 0.89, -0.3], 0.012, 5);
-        const dome = random.chance(0.6);
-        if (dome) {
-            const at = random.range(-0.2, 0.15);
+        mesh.roundedBox(metal, [-0.45, 0.2, -0.27], [0.45, 0.23, 0.27], 0.01, 1);
+        mesh.roundedBox(cloth, [-0.46, 0.85, -0.28], [0.46, 0.89, 0.28], 0.01, 1);
+        // Some have a cloth hanging to the shelf on one side, like a skirt.
+        if (random.chance(0.25)) mesh.box(cloth, [-0.46, 0.5, 0.275], [0.46, 0.85, 0.285]);
+        mesh.tube(metal, [-0.42, 0.89, -0.3], [0.42, 0.89, -0.3], 0.012, 5);
+        // The left of the top, the right of it, and the shelf below: each holds something or is bare.
+        const left = random.weighted({ dome: 3, plate: 1.2, vase: 1, bare: 2 });
+        if (left === 'dome') {
+            const at = random.range(-0.3, -0.2);
             mesh.cylinder('plasticWhite', [at, 0], 0.15, [0.89, 0.9], { segments: 10 });
-            mesh.sphere('chrome', [at, 0.9, 0], 0.13, 8);
-        } else
+            mesh.sphere(metal, [at, 0.9, 0], 0.13, 8);
+        } else if (left === 'plate')
             mesh.orientedBox(
                 'plasticWhite',
-                [random.range(-0.2, 0.2), 0.9, 0],
+                [random.range(-0.3, -0.2), 0.9, 0],
                 [0.26, 0.01, 0.26],
                 [0, random.range(-1, 1), 0],
             );
-        if (random.chance(0.6))
-            mesh.cylinder('glass', [0.3, random.range(-0.1, 0.1)], 0.04, [0.89, 1.1], { segments: 6 });
+        else if (left === 'vase') {
+            mesh.cylinder('porcelain', [-0.25, 0], 0.04, [0.89, 1.05], { segments: 6 });
+            for (let stem = 0; stem < 3; stem++)
+                mesh.tube(
+                    'leaf',
+                    [-0.25, 1.05, 0],
+                    [-0.25 + random.range(-0.08, 0.08), 1.25, random.range(-0.06, 0.06)],
+                    0.004,
+                    4,
+                );
+        }
+        const right = random.weighted({ glasses: 3, bottle: 1.5, bare: 2.5 });
+        if (right === 'glasses') {
+            if (random.chance(0.6))
+                mesh.cylinder('glass', [0.3, random.range(-0.1, 0.1)], 0.04, [0.89, 1.1], { segments: 6 });
+            if (random.chance(0.6))
+                mesh.cylinder('glass', [0.22, 0.12], 0.025, [0.89, 0.97], { segments: 6, capped: false });
+        } else if (right === 'bottle') {
+            // In a bucket of what was ice.
+            mesh.cylinder('chrome', [0.28, 0], 0.07, [0.89, 1.0], { segments: 8, capped: false });
+            mesh.cylinder('bottle', [0.28, 0], 0.03, [0.95, 1.18], { segments: 6 });
+        }
+        if (left === 'bare' || left === 'vase')
+            context.addSurface({ x0: -0.4, z0: -0.2, x1: -0.1, z1: 0.2 }, 0.89, 'table');
+        if (right === 'bare') context.addSurface({ x0: 0.1, z0: -0.2, x1: 0.4, z1: 0.2 }, 0.89, 'table');
         if (random.chance(0.5))
-            mesh.cylinder('glass', [0.22, 0.12], 0.025, [0.89, 0.97], { segments: 6, capped: false });
-        if (random.chance(0.5))
-            mesh.orientedBox('chrome', [-0.2, 0.235, 0.0], [0.34, 0.02, 0.24], [0, random.range(-0.4, 0.4), 0]);
+            mesh.orientedBox(metal, [-0.2, 0.235, 0.0], [0.34, 0.02, 0.24], [0, random.range(-0.4, 0.4), 0]);
+        else context.addSurface({ x0: -0.4, z0: -0.2, x1: 0.4, z1: 0.2 }, 0.23, 'shelf');
         context.addBoxCollider({ x0: -0.48, z0: -0.3, x1: 0.48, z1: 0.3 });
     });
 
-/** A tray of an eaten supper left on the floor by a door: plate, cloche, a glass, a folded napkin. */
+/** A tray of an eaten supper left on the floor by a door: a plate or cloche, a glass, a pot, a folded napkin. */
 export const addRoomTray = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
-        mesh.roundedBox('chrome', [-0.25, 0, -0.17], [0.25, 0.025, 0.17], 0.008, 1);
+        mesh.roundedBox(
+            random.pick(['chrome', 'chrome', 'brass', 'woodPanel'] as const),
+            [-0.25, 0, -0.17],
+            [0.25, 0.025, 0.17],
+            0.008,
+            1,
+        );
         const plate = random.range(-0.08, 0.08);
-        mesh.cylinder('plasticWhite', [plate, 0], 0.1, [0.025, 0.035], { segments: 10 });
-        if (random.chance(0.5)) mesh.sphere('chrome', [plate, 0.035, 0], 0.09, 7);
-        mesh.cylinder('glass', [0.17, -0.08], 0.03, [0.025, 0.1], { segments: 6, capped: false });
-        if (random.chance(0.6))
+        const food = random.weighted({ plate: 2, cloche: 2, crumbs: 1.2, bowl: 1 });
+        if (food === 'bowl') mesh.cylinder('porcelain', [plate, 0], 0.08, [0.025, 0.06], { segments: 8 });
+        else mesh.cylinder('plasticWhite', [plate, 0], 0.1, [0.025, 0.035], { segments: 10 });
+        if (food === 'cloche') mesh.sphere('chrome', [plate, 0.035, 0], 0.09, 7);
+        else if (food === 'crumbs')
+            mesh.orientedBox('cardboard', [plate + 0.02, 0.04, 0.01], [0.06, 0.012, 0.05], [0, random.range(-1, 1), 0]);
+        if (random.chance(0.8))
+            mesh.cylinder('glass', [0.17, -0.08], 0.03, [0.025, 0.1], { segments: 6, capped: false });
+        if (random.chance(0.35)) {
+            // A pot of tea gone cold, its cup beside it.
+            mesh.cylinder('porcelain', [-0.17, -0.07], 0.045, [0.025, 0.1], { segments: 7 });
+            mesh.cylinder('porcelain', [-0.1, -0.1], 0.03, [0.025, 0.055], { segments: 6, capped: false });
+        } else if (random.chance(0.6))
             mesh.orientedBox('plasticWhite', [-0.17, 0.035, 0.07], [0.1, 0.02, 0.08], [0, random.range(-1, 1), 0]);
+        if (random.chance(0.25)) mesh.tube('chrome', [0.04, 0.03, 0.12], [0.2, 0.03, 0.1], 0.006, 4);
         context.addBoxCollider({ x0: -0.27, z0: -0.19, x1: 0.27, z1: 0.19 });
     });
 
-/** A gilt ballroom chair with a velvet seat, facing +z; `fallen` it lies on its side, offering no seat. */
+/** A ballroom chair's back: a padded panel, an oval medallion, a ladder of rails or a lyre of slim bars. */
+const drawChairBack = (
+    { mesh, random }: ChunkContext,
+    style: 'panel' | 'medallion' | 'ladder' | 'lyre',
+    trim: MaterialKey,
+    cover: MaterialKey,
+): void => {
+    for (const x of [-0.2, 0.2]) mesh.box(trim, [x - 0.015, 0.48, -0.235], [x + 0.015, 0.95, -0.205]);
+    if (style === 'panel') {
+        mesh.roundedBox(trim, [-0.22, 0.88, -0.24], [0.22, 0.97, -0.2], 0.015, 1);
+        mesh.roundedBox(cover, [-0.17, 0.58, -0.225], [0.17, 0.84, -0.2], 0.02, 1);
+    } else if (style === 'medallion') {
+        mesh.roundedBox(trim, [-0.22, 0.9, -0.24], [0.22, 0.97, -0.2], 0.015, 1);
+        mesh.torus(trim, [0, 0.72, -0.22], 0.15, 0.015, { axis: 'z' });
+        mesh.cylinder(cover, [0, -0.22], 0.14, [0.71, 0.73], { segments: 10 });
+    } else if (style === 'ladder') {
+        for (const y of [0.6, 0.72, 0.84]) mesh.box(trim, [-0.2, y, -0.235], [0.2, y + 0.04, -0.205]);
+        mesh.roundedBox(trim, [-0.22, 0.92, -0.24], [0.22, 0.97, -0.2], 0.015, 1);
+    } else {
+        for (let bar = 0; bar < 5; bar++) {
+            const x = -0.14 + bar * 0.07;
+            mesh.box(trim, [x - 0.006, 0.52, -0.228], [x + 0.006, 0.9 - (bar % 2) * 0.05, -0.212]);
+        }
+        mesh.roundedBox(trim, [-0.22, 0.9, -0.24], [0.22, 0.97, -0.2], 0.015, 1);
+        if (random.chance(0.5)) mesh.sphere(trim, [0, 0.98, -0.22], 0.025, 6);
+    }
+};
+
+/**
+ * A ballroom chair with a padded seat, facing +z: its back a panel, a medallion, a ladder or a lyre, its
+ * frame gilt, brass or dark wood, its seat velvet or damask. `fallen` it lies on its side, offering no seat.
+ */
 export const addGiltChair = (context: ChunkContext, placement: PropPlacement, fallen = false): void => {
+    const { random } = context;
+    const trim = random.pick(trims);
+    const cover = random.pick(upholsteries);
+    const back = random.weighted({ panel: 3, medallion: 1.5, ladder: 1.2, lyre: 1 });
     const draw = () => {
         const { mesh } = context;
         for (const [x, z] of [
@@ -711,18 +1064,17 @@ export const addGiltChair = (context: ChunkContext, placement: PropPlacement, fa
             [-0.2, 0.2],
             [0.2, 0.2],
         ] as Vec2[])
-            addTurnedLeg(mesh, 'gold', [x, z], 0.42, 0.02);
-        mesh.roundedBox('velvet', [-0.23, 0.42, -0.23], [0.23, 0.48, 0.23], 0.02, 1);
-        mesh.box('gold', [-0.23, 0.4, -0.23], [0.23, 0.42, 0.23]);
-        for (const x of [-0.2, 0.2]) mesh.box('gold', [x - 0.015, 0.48, -0.235], [x + 0.015, 0.95, -0.205]);
-        mesh.roundedBox('gold', [-0.22, 0.88, -0.24], [0.22, 0.97, -0.2], 0.015, 1);
-        mesh.roundedBox('velvet', [-0.17, 0.58, -0.225], [0.17, 0.84, -0.2], 0.02, 1);
+            addTurnedLeg(mesh, trim, [x, z], 0.42, 0.02);
+        mesh.roundedBox(cover, [-0.23, 0.42, -0.23], [0.23, 0.48, 0.23], 0.02, 1);
+        mesh.box(trim, [-0.23, 0.4, -0.23], [0.23, 0.42, 0.23]);
+        drawChairBack(context, back, trim, cover);
     };
     if (!fallen) {
         context.withFrame(placement, () => {
             draw();
             context.addBoxCollider({ x0: -0.25, z0: -0.25, x1: 0.25, z1: 0.25 });
             context.addSeat([0, 0.48, 0.02]);
+            context.addSurface({ x0: -0.17, z0: -0.15, x1: 0.17, z1: 0.18 }, 0.48, 'seat');
         });
         return;
     }

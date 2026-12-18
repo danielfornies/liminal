@@ -5,7 +5,14 @@ import { addSpiralStair } from '../../construction/elements/stairs';
 import { addSkylight } from '../../construction/elements/structure';
 import { addDoorToNowhere, addPaintedSky, addPlainChair } from '../../construction/elements/surreal';
 import { addBed, addLampTable } from '../../construction/props/grandProps';
-import { addBench, addLounger, addPlant } from '../../construction/props/spaProps';
+import {
+    addBench,
+    addLounger,
+    addPlant,
+    addPoolsideTable,
+    addSpaStool,
+    addTowelStand,
+} from '../../construction/props/spaProps';
 import { buildInteriorWall } from '../../construction/walls';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
@@ -42,10 +49,13 @@ const leaveOnDryWalk = (context: ChunkContext): void => {
         [size - 1.2, size - 1.2],
     ] as Vec2[]) {
         const roll = random.next();
-        if (roll > 0.55 || !context.placement.claim(rectAround([x, z], 1.1))) continue;
+        if (roll > 0.6 || !context.placement.claim(rectAround([x, z], 1.1))) continue;
 
-        if (roll < 0.2) addPlant(context, { position: [x, z], turns: 0 }, random.range(0.8, 1.6));
-        else if (roll < 0.35) addBench(context, anyWay(random, [x, z]));
+        if (roll < 0.15) addPlant(context, { position: [x, z], turns: 0 }, random.range(0.8, 1.6));
+        else if (roll < 0.27) addBench(context, anyWay(random, [x, z]), random.range(1.4, 2));
+        else if (roll < 0.34) addSpaStool(context, anyWay(random, [x, z]));
+        else if (roll < 0.41) addTowelStand(context, anyWay(random, [x, z]));
+        else if (roll < 0.47) addPoolsideTable(context, anyWay(random, [x, z]));
         else addLounger(context, anyWay(random, [x, z]));
     }
 };
@@ -124,8 +134,13 @@ const skyBasin: Archetype = {
         // Loungers in the corners, looking out over the pool and the door standing in it.
         for (const [position] of corners) {
             const facing = facingAlong([center[0] - position[0], center[1] - position[1]]);
-            if (random.chance(0.45) && context.placement.claim(rectAround(position, 1.1)))
-                addLounger(context, nudged(random, { position, ...facing }, 0.35, 0.2));
+            if (!random.chance(0.55) || !context.placement.claim(rectAround(position, 1.1))) continue;
+
+            if (random.chance(0.7)) addLounger(context, nudged(random, { position, ...facing }, 0.35, 0.2));
+            else addBench(context, nudged(random, { position, ...facing }, 0.35, 0.2), random.range(1.4, 2));
+            const beside: Vec2 = [position[0] + (position[0] < center[0] ? 1 : -1) * 1.1, position[1]];
+            if (random.chance(0.3) && context.placement.claim(rectAround(beside, 0.3)))
+                addPoolsideTable(context, { position: beside, turns: randomTurns(random) });
         }
     },
 };
@@ -259,6 +274,21 @@ const vignettes: Vignette[] = [
     },
     (context, _bay, center) =>
         addPool(context, rectAround(center, 1.9), { depth: 0.4, copingWidth: 0.2, finish: dreamFinish }),
+    (context, _bay, center) => {
+        if (!context.placement.claim(rectAround(center, 1.2, 0.9))) return;
+        addLounger(context, anyWay(context.random, [center[0] - 0.5, center[1]]));
+        addPoolsideTable(context, anyWay(context.random, [center[0] + 0.5, center[1]]));
+    },
+    (context, _bay, center) => {
+        if (!context.placement.claim(rectAround(center, 1, 0.8))) return;
+        addBench(context, anyWay(context.random, center), 1.6);
+        addTowelStand(context, anyWay(context.random, [center[0], center[1] - 1.2]));
+    },
+    (context, _bay, center) => {
+        if (!context.placement.claim(rectAround(center, 0.9))) return;
+        addSpaStool(context, anyWay(context.random, center));
+        addPlant(context, anyWay(context.random, [center[0] + 0.9, center[1]]), 1.2);
+    },
 ];
 
 /**

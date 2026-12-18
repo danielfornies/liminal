@@ -11,9 +11,11 @@ import {
 } from '../../construction/floorPlan';
 import { addFlushLight } from '../../construction/props/grandProps';
 import { addBucket, addSaunaStove, addTieredBenches } from '../../construction/props/saunaProps';
+import { addBench, addPoolsideTable, addSpaStool, addTowelStand } from '../../construction/props/spaProps';
 import { expandRect, rectAround, rectCenter } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side, sides } from '../../types/world';
+
 import type { Archetype } from './archetype';
 import { backWallOf, doorSidesOf, roomShape } from './planRecipes';
 import {
@@ -39,6 +41,30 @@ const stoveSpot = (room: Rect, back: Side, random: ChunkContext['random']): Prop
     return { position: [x + ux * 0.6 - nx * inset, z + uz * 0.6 - nz * inset], turns: turnsToward([nx, nz]) };
 };
 
+/** What else a sauna room holds beside its benches and stove: a bucket or two, a stool, a towel stand. */
+const addSaunaExtras = (context: ChunkContext, room: Rect, buckets: number): void => {
+    const { random } = context;
+    const [cx, cz] = rectCenter(room);
+    for (let bucket = 0; bucket < buckets; bucket++) {
+        const at: Vec2 = [cx + random.range(-0.5, 0.5), cz + random.range(-0.5, 0.5)];
+        if (context.placement.claim(rectAround(at, 0.25)))
+            addBucket(context, { position: at, turns: randomTurns(random), pose: { yaw: random.range(-3, 3) } });
+    }
+    const roll = random.next();
+    const order: Side[] = random.shuffle([...sides]);
+    for (const side of order) {
+        if (roll > 0.5) break;
+
+        const spot = claimAgainstRoomWall(context, room, side, [0.8, 0.5], 0.3, random.range(-0.5, 0.5));
+        if (!spot) continue;
+
+        if (roll < 0.2) addSpaStool(context, nudged(random, spot, 0.5));
+        else if (roll < 0.35) addTowelStand(context, spot);
+        else addPoolsideTable(context, nudged(random, spot, 0.3));
+        break;
+    }
+};
+
 const saunaCabins: Archetype = {
     zone: 'sauna',
     label: 'Sauna cabins',
@@ -56,16 +82,7 @@ const saunaCabins: Archetype = {
             const stove = stoveSpot(room.rect, back, random);
             if (context.placement.claim(footprintOf(stove, [1.3, 1.3])))
                 addSaunaStove(context, nudged(random, stove, 0.08));
-            if (random.chance(0.45)) {
-                const [cx, cz] = rectCenter(room.rect);
-                const bucket: Vec2 = [cx + random.range(-0.4, 0.4), cz + random.range(-0.4, 0.4)];
-                if (context.placement.claim(rectAround(bucket, 0.25)))
-                    addBucket(context, {
-                        position: bucket,
-                        turns: randomTurns(random),
-                        pose: { yaw: random.range(-3, 3) },
-                    });
-            }
+            addSaunaExtras(context, room.rect, random.pick([0, 0, 0, 1, 1, 1, 1, 2]));
             if (random.chance(0.85)) addFlushLight(context, rectCenter(room.rect), 4);
         }
         for (const along of gridCenters(size, 4)) {
@@ -113,9 +130,7 @@ const fitSauna = (context: ChunkContext, room: PlanRoom): void => {
         }
     }
     const [cx, cz] = roomCentre(room);
-    const bucket: Vec2 = [cx + random.range(-0.4, 0.4), cz + random.range(-0.4, 0.4)];
-    if (random.chance(0.5) && context.placement.claim(rectAround(bucket, 0.25)))
-        addBucket(context, { position: bucket, turns: randomTurns(random), pose: { yaw: random.range(-3, 3) } });
+    addSaunaExtras(context, room.rect, random.pick([0, 0, 0, 1, 1, 1, 1, 2, 2]));
     if (random.chance(0.85)) addFlushLight(context, [cx, cz], 4);
 };
 
@@ -150,6 +165,22 @@ const steamHall: Archetype = {
         const room = expandRect(pool, 0.9);
         if (half >= 0.9 && context.placement.isFree(room) && context.clearOfStairs(room) && context.isClear(room))
             addPool(context, pool, { depth: 1.3, copingWidth: 0.3, stepsFrom: frame.startSide });
+        // At either end of the cold pool, a bench or a stool to sit on while the heat leaves.
+        if (half >= 0.9) {
+            for (const end of [-1, 1]) {
+                const at = centre + end * (half + 1.3);
+                const position = frame.point(at, middle);
+                if (
+                    !random.chance(0.45) ||
+                    !context.placement.claim(frame.rect([at - 0.5, at + 0.5], [middle - 0.9, middle + 0.9]))
+                )
+                    continue;
+
+                const turns = frame.facingAlong(-end as 1 | -1);
+                if (random.chance(0.6)) addBench(context, nudged(random, { position, turns }, 0.06), 1.5);
+                else addSpaStool(context, nudged(random, { position, turns }, 0.5));
+            }
+        }
         for (const at of gridCenters(along[1] - along[0], 4)) {
             if (random.chance(0.75)) addFlushLight(context, frame.point(along[0] + at, middle), 5);
         }

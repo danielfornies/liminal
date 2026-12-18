@@ -5,6 +5,8 @@ import {
     addDrum,
     addFenceRun,
     addLotChair,
+    addParkBench,
+    addPicnicTable,
     addSlabPile,
     addSwingSet,
     addTrolley,
@@ -56,6 +58,18 @@ const litter = (context: ChunkContext, count: number): void => {
         tyres: { radius: 0.55, draw: addTyres },
         trolley: { radius: 0.8, draw: addTrolley },
         chair: { radius: 0.5, draw: addLotChair },
+        chairs: {
+            radius: 0.5,
+            draw: (c: ChunkContext, at: PropPlacement) => {
+                addLotChair(c, at);
+                // A second, a little way off, as if someone had sat across from the first.
+                const [x, z] = at.position;
+                const other: Vec2 = [x + random.range(-0.9, 0.9), z + random.range(-0.9, 0.9)];
+                if (c.placement.claim(rectAround(other, 0.5))) addLotChair(c, anyWay(random, other));
+            },
+        },
+        bench: { radius: 1.1, draw: (c: ChunkContext, at: PropPlacement) => addParkBench(c, at, random.range(1.4, 2)) },
+        picnic: { radius: 1.5, draw: addPicnicTable },
         drum: { radius: 0.6, draw: addDrum },
         sign: { radius: 0.3, draw: addBentSign },
         fence: {
@@ -110,12 +124,15 @@ const emptyLot: Archetype = {
             { state: fixtureState(random, { flickering: 0.25, dead: 0.25 }), height: 5 },
         );
         const bench = frame.point(lampAlong + 1.6, pathAcross + lampSide * 1.3);
-        if (random.chance(0.6) && context.placement.claim(rectAround(bench, 1, 0.4)))
-            addBench(
-                context,
-                { position: bench, turns: frame.facingAcross(lampSide > 0 ? -1 : 1), pose: askew(random, 0.1) },
-                1.8,
-            );
+        if (random.chance(0.7) && context.placement.claim(rectAround(bench, 1, 0.4))) {
+            const at: PropPlacement = {
+                position: bench,
+                turns: frame.facingAcross(lampSide > 0 ? -1 : 1),
+                pose: askew(random, 0.1),
+            };
+            if (random.chance(0.55)) addParkBench(context, at, random.range(1.5, 2));
+            else addBench(context, at, random.range(1.4, 2));
+        }
         const poleAcross = pathAcross > 8 ? pathAcross - 3.6 : pathAcross + 3.6;
         const poles = [3, 13].map((along) => frame.point(along, poleAcross));
         if (poles.every((position) => context.placement.claim(rectAround(position, 0.25)))) {
@@ -140,8 +157,8 @@ const emptyLot: Archetype = {
                 });
             }
         }
-        scatterSlabs(context, random.integer(0, 3));
-        litter(context, random.integer(2, 5));
+        scatterSlabs(context, random.integer(0, 4));
+        litter(context, random.integer(3, 8));
         panelFacades(context);
     },
 };
@@ -196,8 +213,8 @@ const panelRuins: Archetype = {
                 );
             }
         });
-        scatterSlabs(context, random.integer(1, 3));
-        litter(context, random.integer(1, 4));
+        scatterSlabs(context, random.integer(1, 4));
+        litter(context, random.integer(2, 6));
         if (random.chance(0.5)) {
             const position = frame.point(random.pick([2, size - 2]), random.pick([2.5, size - 2.5]));
             if (context.placement.claim(rectAround(position, 0.3)))
@@ -252,8 +269,16 @@ const monument: Archetype = {
                 { position: lamp, turns: frame.facingAcross(pathSide > 0 ? 1 : -1), pose: askew(random, 0.05, 0.04) },
                 { state: fixtureState(random, { flickering: 0.3, dead: 0.4 }), height: 5 },
             );
-        scatterSlabs(context, random.integer(0, 2));
-        litter(context, random.integer(1, 3));
+        // A bench by the path, set to look up at it.
+        const seat = frame.point(random.range(3, 13), pathAcross - pathSide * 1.4);
+        if (random.chance(0.6) && context.placement.claim(rectAround(seat, 1, 0.4)))
+            addParkBench(
+                context,
+                { position: seat, turns: frame.facingAcross(pathSide > 0 ? -1 : 1), pose: askew(random, 0.1) },
+                random.range(1.5, 2),
+            );
+        scatterSlabs(context, random.integer(0, 3));
+        litter(context, random.integer(2, 5));
         panelFacades(context);
     },
 };

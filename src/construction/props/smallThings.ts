@@ -1,0 +1,1416 @@
+import type { MaterialKey } from '../../materials/materialCatalog';
+import type { SeededRandom } from '../../shared/random';
+import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import type { ChunkContext } from '../ChunkContext';
+import type { MeshBatcher } from '../MeshBatcher';
+
+/**
+ * The small things people leave on tops: cups and bottles, books and papers, bags and coats, towels,
+ * tools, toys. Each is drawn standing on the origin of its frame, a few centimetres to a few decimetres
+ * across, in one of several makes and colours, so no two tables hold quite the same.
+ */
+export const smallThings = [
+    'mug',
+    'cupAndSaucer',
+    'takeawayCup',
+    'tumbler',
+    'bottle',
+    'can',
+    'plate',
+    'bowl',
+    'apple',
+    'book',
+    'bookStack',
+    'openBook',
+    'magazine',
+    'newspaper',
+    'papers',
+    'folder',
+    'clipboard',
+    'notebook',
+    'penCup',
+    'stapler',
+    'calculator',
+    'laptop',
+    'phone',
+    'keys',
+    'glasses',
+    'sunglasses',
+    'remote',
+    'wallet',
+    'handbag',
+    'tote',
+    'backpack',
+    'shoppingBag',
+    'jacket',
+    'scarf',
+    'cap',
+    'hat',
+    'gloves',
+    'umbrella',
+    'towelFolded',
+    'towelRolled',
+    'robe',
+    'flipFlops',
+    'lotion',
+    'cushion',
+    'blanket',
+    'vase',
+    'candle',
+    'ashtray',
+    'pottedPlant',
+    'radio',
+    'clock',
+    'tray',
+    'toolbox',
+    'hardHat',
+    'rag',
+    'paintTin',
+    'tapeRoll',
+    'parcel',
+    'lunchbox',
+    'thermos',
+    'popcorn',
+    'plush',
+    'cards',
+    'tokens',
+    'leaves',
+    'pebbles',
+    'keycard',
+] as const;
+export type SmallThing = (typeof smallThings)[number];
+
+/** How far each thing reaches from its middle, on the floor plan: the room it needs on a top. */
+export const smallThingReach: Record<SmallThing, number> = {
+    mug: 0.06,
+    cupAndSaucer: 0.08,
+    takeawayCup: 0.05,
+    tumbler: 0.04,
+    bottle: 0.17,
+    can: 0.06,
+    plate: 0.13,
+    bowl: 0.11,
+    apple: 0.04,
+    book: 0.14,
+    bookStack: 0.16,
+    openBook: 0.2,
+    magazine: 0.16,
+    newspaper: 0.2,
+    papers: 0.17,
+    folder: 0.17,
+    clipboard: 0.18,
+    notebook: 0.12,
+    penCup: 0.05,
+    stapler: 0.09,
+    calculator: 0.09,
+    laptop: 0.2,
+    phone: 0.08,
+    keys: 0.05,
+    glasses: 0.07,
+    sunglasses: 0.07,
+    remote: 0.1,
+    wallet: 0.06,
+    handbag: 0.16,
+    tote: 0.2,
+    backpack: 0.19,
+    shoppingBag: 0.17,
+    jacket: 0.33,
+    scarf: 0.28,
+    cap: 0.12,
+    hat: 0.17,
+    gloves: 0.1,
+    umbrella: 0.4,
+    towelFolded: 0.2,
+    towelRolled: 0.2,
+    robe: 0.25,
+    flipFlops: 0.15,
+    lotion: 0.04,
+    cushion: 0.23,
+    blanket: 0.28,
+    vase: 0.17,
+    candle: 0.05,
+    ashtray: 0.07,
+    pottedPlant: 0.1,
+    radio: 0.14,
+    clock: 0.07,
+    tray: 0.24,
+    toolbox: 0.29,
+    hardHat: 0.15,
+    rag: 0.13,
+    paintTin: 0.13,
+    tapeRoll: 0.06,
+    parcel: 0.2,
+    lunchbox: 0.12,
+    thermos: 0.15,
+    popcorn: 0.1,
+    plush: 0.11,
+    cards: 0.1,
+    tokens: 0.05,
+    leaves: 0.2,
+    pebbles: 0.1,
+    keycard: 0.08,
+};
+
+/** Rounds a drawn size to the centimetre, so the shapes it is cut from can be shared. */
+const cm = (value: number) => Math.round(value * 100) / 100;
+
+const pick = <T>(random: SeededRandom, items: readonly T[]): T => random.pick(items) as T;
+
+const papers: readonly MaterialKey[] = ['plasticWhite', 'plasticWhite', 'plasticBeige', 'linen'];
+const ceramics: readonly MaterialKey[] = [
+    'porcelain',
+    'plasticWhite',
+    'celadon',
+    'plasticRed',
+    'fairTeal',
+    'fairYellow',
+    'roomSetNavy',
+    'roomSetMustard',
+    'roomSetSage',
+    'terracotta',
+];
+const covers: readonly MaterialKey[] = [
+    'velvet',
+    'quilt',
+    'roomSetSage',
+    'roomSetClay',
+    'roomSetNavy',
+    'roomSetMustard',
+    'carOxblood',
+    'leaf',
+    'fairRed',
+    'fairBlue',
+    'darkPaint',
+    'teak',
+    'fairCream',
+];
+const cloths: readonly MaterialKey[] = [
+    'fabric',
+    'fabricDark',
+    'linen',
+    'roomSetNavy',
+    'roomSetClay',
+    'roomSetSage',
+    'roomSetMustard',
+    'sofaGrey',
+    'sofaOat',
+    'velvet',
+    'quilt',
+    'carOxblood',
+];
+const plastics: readonly MaterialKey[] = [
+    'plasticRed',
+    'plasticYellow',
+    'plasticWhite',
+    'fairBlue',
+    'fairTeal',
+    'fairRed',
+    'leaf',
+    'signOrange',
+    'rubber',
+];
+const leathers: readonly MaterialKey[] = [
+    'carOxblood',
+    'carBrown',
+    'rubber',
+    'carMustard',
+    'carCream',
+    'velvet',
+    'carBlack',
+];
+const towels: readonly MaterialKey[] = [
+    'plasticWhite',
+    'linen',
+    'fairTeal',
+    'roomSetSage',
+    'fairYellow',
+    'fairBlue',
+    'plasticRed',
+    'roomSetClay',
+];
+const glassy: readonly MaterialKey[] = ['bottle', 'glass', 'carBrown', 'leaf', 'carBlack'];
+
+type Draw = (mesh: MeshBatcher, random: SeededRandom) => void;
+
+/** A flat slab, `size` across x, high and deep, lying turned by `yaw`, its underside at `y`. */
+const slab = (mesh: MeshBatcher, material: MaterialKey, at: Vec3, size: Vec3, yaw = 0, roll = 0): void =>
+    mesh.orientedBox(
+        material,
+        [at[0], at[1] + size[1] / 2, at[2]],
+        [cm(size[0]), cm(size[1]), cm(size[2])],
+        [0, yaw, roll],
+    );
+
+const quarter: readonly Vec2[] = [
+    [1, 0],
+    [0.92, 0.38],
+    [0.71, 0.71],
+    [0.38, 0.92],
+    [0, 1],
+];
+
+/** Half an ellipsoid, its flat face on `base`, `radii` across, up (or down, `flipped`) and deep. */
+const dome = (mesh: MeshBatcher, material: MaterialKey, base: Vec3, radii: Vec3, flipped = false): void =>
+    mesh.shapedLathe(material, base, quarter, { scale: radii, rotation: [flipped ? Math.PI : 0, 0, 0], segments: 10 });
+
+/** A flat round of `radius` lying at `height`, as the top of a drink or a lid: a thin eight-sided cylinder. */
+const round = (mesh: MeshBatcher, material: MaterialKey, center: Vec2, radius: number, height: number): void =>
+    mesh.cylinder(material, center, cm(radius), [height - 0.002, height], { segments: 8 });
+
+/** A cup's body with its handle. */
+const cup = (
+    mesh: MeshBatcher,
+    material: MaterialKey,
+    base: number,
+    radius: number,
+    height: number,
+    coffee: boolean,
+) => {
+    mesh.cylinder(material, [0, 0], cm(radius * 0.8), [base, base + height], { segments: 8, topRadius: cm(radius) });
+    mesh.torus(material, [radius + 0.012, base + height * 0.55, 0], cm(height * 0.28), 0.007, { axis: 'z' });
+    if (coffee) round(mesh, 'metalDark', [0, 0], radius * 0.92, base + height * 0.88);
+};
+
+/** A bound book lying flat, `size` its cover, the page block inset at its fore edge. */
+const lyingBook = (mesh: MeshBatcher, cover: MaterialKey, at: Vec3, size: Vec3, yaw: number) => {
+    const [w, h, d] = size;
+    slab(mesh, cover, at, [w, h, d], yaw);
+    const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
+    // The pages show at the three edges away from the spine.
+    const page: Vec3 = [at[0] + c * 0.006, at[1] + 0.003, at[2] - s * 0.006];
+    slab(mesh, 'plasticBeige', page, [w - 0.006, h - 0.006, d + 0.002], yaw);
+};
+
+const draws: Record<SmallThing, Draw> = {
+    mug: (mesh, random) => {
+        const material = pick(random, ceramics);
+        if (random.chance(0.12)) {
+            // Knocked over, the last of it dried on the table.
+            mesh.orientedBox(material, [0, 0.04, 0], [0.095, 0.08, 0.08], [0, 0, 0], 0.03);
+            round(mesh, 'metalDark', [0.08, 0], 0.05, 0.003);
+            return;
+        }
+        cup(mesh, material, 0, 0.042, cm(random.range(0.08, 0.105)), random.chance(0.5));
+    },
+    cupAndSaucer: (mesh, random) => {
+        const material = pick(random, ['porcelain', 'porcelain', 'celadon', 'plasticWhite'] as const);
+        mesh.cylinder(material, [0, 0], 0.07, [0, 0.012], { segments: 10, topRadius: 0.075 });
+        cup(mesh, material, 0.012, 0.042, 0.055, random.chance(0.6));
+        if (random.chance(0.5)) mesh.orientedBox('chrome', [0.045, 0.015, 0.03], [0.09, 0.004, 0.012], [0, 0.6, 0]);
+    },
+    takeawayCup: (mesh, random) => {
+        const body = pick(random, ['plasticWhite', 'cardboard', 'fairCream', 'carTeal', 'fairRed'] as const);
+        if (random.chance(0.2)) {
+            mesh.orientedBox(body, [0, 0.038, 0], [0.14, 0.075, 0.075], [0, 0, 0], 0.03);
+            return;
+        }
+        const height = cm(random.range(0.11, 0.17));
+        mesh.cylinder(body, [0, 0], 0.03, [0, height], { segments: 8, topRadius: 0.043 });
+        if (random.chance(0.75))
+            mesh.cylinder(pick(random, ['plasticWhite', 'rubber'] as const), [0, 0], 0.045, [height, height + 0.014], {
+                segments: 8,
+                topRadius: 0.038,
+            });
+        if (random.chance(0.35))
+            mesh.cylinder('cardboard', [0, 0], 0.04, [height * 0.4, height * 0.65], { segments: 8 });
+        if (random.chance(0.3)) mesh.tube(pick(random, plastics), [0, height, 0], [0.02, height + 0.1, 0.01], 0.003, 4);
+    },
+    tumbler: (mesh, random) => {
+        const height = cm(random.range(0.08, 0.14));
+        mesh.cylinder('glass', [0, 0], 0.032, [0, height], { segments: 8, topRadius: 0.037 });
+        if (random.chance(0.4))
+            round(
+                mesh,
+                pick(random, ['bottle', 'carBrown', 'signOrange'] as const),
+                [0, 0],
+                0.031,
+                height * random.range(0.2, 0.6),
+            );
+        if (random.chance(0.15))
+            mesh.cylinder('fairYellow', [0.012, 0], 0.012, [height * 0.5, height + 0.01], { segments: 6 });
+    },
+    bottle: (mesh, random) => {
+        const material = pick(random, glassy);
+        const kind = random.weighted({ wine: 2, beer: 2, water: 1.5, spirit: 1 });
+        const [height, radius, neck] =
+            kind === 'wine'
+                ? [0.3, 0.038, 0.1]
+                : kind === 'beer'
+                  ? [0.22, 0.03, 0.07]
+                  : kind === 'water'
+                    ? [0.26, 0.036, 0.05]
+                    : [0.24, 0.045, 0.06];
+        const body = (kind === 'water' ? 'bottle' : material) as MaterialKey;
+        if (random.chance(0.2)) {
+            mesh.tube(body, [-height / 2, radius, 0], [height / 2 - neck, radius, 0], radius, 8, true);
+            mesh.tube(body, [height / 2 - neck, radius, 0], [height / 2, radius, 0], radius * 0.4, 6, true);
+            return;
+        }
+        mesh.lathe(
+            body,
+            [0, 0, 0],
+            [
+                [0, 0],
+                [radius, 0],
+                [radius, height - neck - 0.03],
+                [radius * 0.38, height - neck],
+                [radius * 0.35, height],
+                [0, height],
+            ],
+            8,
+        );
+        if (random.chance(0.6))
+            mesh.cylinder(
+                pick(random, ['plasticWhite', 'fairCream', 'fairRed', 'roomSetNavy', 'gold'] as const),
+                [0, 0],
+                cm(radius + 0.002),
+                [height * 0.25, height * 0.5],
+                { segments: 8 },
+            );
+        mesh.cylinder(
+            pick(random, ['gold', 'chrome', 'plasticRed', 'rubber', 'teak'] as const),
+            [0, 0],
+            cm(radius * 0.4),
+            [height, height + 0.015],
+            { segments: 6 },
+        );
+    },
+    can: (mesh, random) => {
+        const material = pick(random, [
+            'fairRed',
+            'fairBlue',
+            'carSilver',
+            'plasticYellow',
+            'leaf',
+            'carBlack',
+            'signOrange',
+            'fairTeal',
+        ] as const);
+        const pose = random.weighted({ upright: 3, lying: 2, crushed: 1.5 });
+        if (pose === 'upright') {
+            mesh.cylinder(material, [0, 0], 0.033, [0, 0.122], { segments: 8 });
+            round(mesh, 'carSilver', [0, 0], 0.031, 0.123);
+        } else if (pose === 'lying') mesh.tube(material, [-0.061, 0.033, 0], [0.061, 0.033, 0], 0.033, 8, true);
+        else mesh.orientedBox(material, [0, 0.033, 0], [0.11, 0.04, 0.07], [0.15, random.range(-1, 1), 0.2], 0.012);
+    },
+    plate: (mesh, random) => {
+        const material = pick(random, ['porcelain', 'porcelain', 'plasticWhite', 'celadon', 'fairCream'] as const);
+        const radius = cm(random.range(0.1, 0.13));
+        mesh.cylinder(material, [0, 0], radius * 0.7, [0, 0.018], { segments: 12, topRadius: radius });
+        const left = random.weighted({ clean: 2, crumbs: 2, meal: 1.5, cutlery: 1.5 });
+        if (left === 'meal') {
+            mesh.ellipsoid(
+                pick(random, ['terracotta', 'cardboard', 'leaf', 'fairYellow'] as const),
+                [0.02, 0.025, 0],
+                [0.05, 0.02, 0.04],
+                [0, 1, 0],
+                0,
+                6,
+            );
+            mesh.ellipsoid('carBrown', [-0.04, 0.024, 0.03], [0.03, 0.012, 0.025], [0, 1, 0], 0, 6);
+        } else if (left === 'crumbs') {
+            for (let crumb = 0; crumb < 4; crumb++)
+                mesh.box(
+                    'cardboard',
+                    [random.range(-0.06, 0.05), 0.018, random.range(-0.06, 0.05)],
+                    [random.range(0.06, 0.07), 0.024, random.range(0.06, 0.07)],
+                );
+        }
+        if (left === 'cutlery' || random.chance(0.3))
+            for (const z of [-0.02, 0.02])
+                mesh.orientedBox('chrome', [0.02, 0.022, z], [0.18, 0.004, 0.014], [0, 0.5 + z * 3, 0]);
+    },
+    bowl: (mesh, random) => {
+        const material = pick(random, [...ceramics, 'teak', 'glass'] as const);
+        const radius = cm(random.range(0.08, 0.12));
+        mesh.lathe(
+            material,
+            [0, 0, 0],
+            [
+                [0, 0],
+                [radius * 0.5, 0],
+                [radius, radius * 0.6],
+                [radius * 0.94, radius * 0.62],
+                [radius * 0.45, 0.01],
+                [0, 0.01],
+            ],
+            10,
+        );
+        if (random.chance(0.6)) {
+            const fruit = pick(random, ['plasticRed', 'plasticYellow', 'leaf', 'signOrange', 'carOxblood'] as const);
+            for (let piece = 0; piece < random.integer(2, 5); piece++) {
+                const angle = piece * 2.1;
+                mesh.sphere(
+                    piece % 2 ? fruit : pick(random, ['plasticYellow', 'leaf', 'signOrange'] as const),
+                    [
+                        Math.cos(angle) * radius * 0.4,
+                        radius * 0.5 + (piece > 2 ? 0.04 : 0),
+                        Math.sin(angle) * radius * 0.4,
+                    ],
+                    0.035,
+                    6,
+                );
+            }
+        }
+    },
+    apple: (mesh, random) => {
+        const material = pick(random, ['plasticRed', 'leaf', 'plasticYellow', 'signOrange', 'carOxblood'] as const);
+        if (random.chance(0.25)) {
+            // Eaten down to its core.
+            mesh.cylinder('plasticBeige', [0, 0], 0.012, [0.01, 0.06], { segments: 6 });
+            mesh.ellipsoid(material, [0, 0.012, 0], [0.025, 0.012, 0.025], [0, 1, 0], 0, 6);
+            mesh.ellipsoid(material, [0, 0.062, 0], [0.025, 0.012, 0.025], [0, 1, 0], 0, 6);
+            return;
+        }
+        mesh.ellipsoid(material, [0, 0.037, 0], [0.038, 0.035, 0.038], [0, 1, 0], 0, 8);
+        mesh.tube('carBrown', [0, 0.068, 0], [0.004, 0.085, 0], 0.003, 4);
+    },
+    book: (mesh, random) => {
+        const size: Vec3 = [random.range(0.14, 0.22), random.range(0.02, 0.05), random.range(0.2, 0.28)];
+        lyingBook(mesh, pick(random, covers), [0, 0, 0], size, random.range(-0.3, 0.3));
+        if (random.chance(0.3))
+            slab(
+                mesh,
+                pick(random, ['plasticRed', 'fairYellow', 'plasticWhite'] as const),
+                [0.03, size[1] * 0.4, -size[2] / 2 - 0.01],
+                [0.015, 0.002, 0.05],
+            );
+    },
+    bookStack: (mesh, random) => {
+        let y = 0;
+        for (let book = 0; book < random.integer(2, 6); book++) {
+            const size: Vec3 = [random.range(0.15, 0.24), random.range(0.02, 0.055), random.range(0.21, 0.3)];
+            lyingBook(
+                mesh,
+                pick(random, covers),
+                [random.range(-0.015, 0.015), y, random.range(-0.015, 0.015)],
+                size,
+                random.range(-0.25, 0.25),
+            );
+            y += size[1];
+        }
+        if (random.chance(0.25)) cup(mesh, pick(random, ceramics), y, 0.04, 0.09, false);
+    },
+    openBook: (mesh, random) => {
+        const cover = pick(random, covers);
+        const [w, d] = [random.range(0.13, 0.18), random.range(0.2, 0.26)];
+        for (const side of [-1, 1]) {
+            mesh.orientedBox(cover, [side * w * 0.5, 0.006, 0], [cm(w), 0.004, cm(d)], [0, 0, side * -0.05]);
+            mesh.orientedBox(
+                'plasticWhite',
+                [side * w * 0.5, 0.016, 0],
+                [cm(w - 0.01), 0.014, cm(d - 0.012)],
+                [0, 0, side * -0.08],
+            );
+        }
+        if (random.chance(0.3)) mesh.orientedBox('fairRed', [0, 0.024, d * 0.4], [0.006, 0.002, 0.08], [0, 0, 0]);
+    },
+    magazine: (mesh, random) => {
+        for (let copy = 0; copy < random.integer(1, 3); copy++)
+            slab(
+                mesh,
+                pick(random, [...covers, 'plasticWhite', 'signOrange', 'carTeal'] as const),
+                [copy * 0.04, copy * 0.004, copy * 0.03],
+                [0.21, 0.004, 0.28],
+                random.range(-0.6, 0.6),
+            );
+    },
+    newspaper: (mesh, random) => {
+        const paper = pick(random, ['plasticBeige', 'linen', 'fairCream'] as const);
+        if (random.chance(0.35)) {
+            // Opened out and left, its pages fanned.
+            for (let sheet = 0; sheet < 3; sheet++)
+                slab(
+                    mesh,
+                    paper,
+                    [sheet * 0.03 - 0.03, sheet * 0.003, sheet * 0.02],
+                    [0.38, 0.003, 0.29],
+                    random.range(-0.3, 0.3),
+                );
+            return;
+        }
+        slab(mesh, paper, [0, 0, 0], [0.3, 0.012, 0.2], 0);
+        slab(mesh, 'darkPaint', [0, 0.012, -0.06], [0.26, 0.001, 0.04], 0);
+        slab(mesh, 'sofaGrey', [-0.05, 0.012, 0.03], [0.14, 0.001, 0.08], 0);
+    },
+    papers: (mesh, random) => {
+        const sheets = random.integer(2, 6);
+        for (let sheet = 0; sheet < sheets; sheet++)
+            slab(
+                mesh,
+                pick(random, papers),
+                [random.range(-0.03, 0.03), sheet * 0.0025, random.range(-0.03, 0.03)],
+                [0.21, 0.002, 0.297],
+                random.range(-0.4, 0.4),
+            );
+        if (random.chance(0.4))
+            mesh.tube(
+                pick(random, ['plasticRed', 'fairBlue', 'rubber'] as const),
+                [-0.05, sheets * 0.0025 + 0.005, 0.04],
+                [0.08, sheets * 0.0025 + 0.005, -0.02],
+                0.004,
+                5,
+                true,
+            );
+    },
+    folder: (mesh, random) => {
+        const material = pick(random, [
+            'fairBlue',
+            'fairRed',
+            'plasticYellow',
+            'leaf',
+            'rubber',
+            'cardboard',
+            'roomSetNavy',
+        ] as const);
+        const thick = cm(random.range(0.012, 0.07));
+        slab(mesh, material, [0, 0, 0], [0.25, thick, 0.32], 0);
+        slab(mesh, 'plasticWhite', [0.008, 0.002, 0], [0.24, thick - 0.004, 0.3], 0);
+        if (thick > 0.04) mesh.torus('chrome', [-0.1, thick + 0.002, 0], 0.012, 0.003, { axis: 'y' });
+    },
+    clipboard: (mesh, random) => {
+        slab(
+            mesh,
+            pick(random, ['cardboard', 'laminate', 'teak', 'rubber'] as const),
+            [0, 0, 0],
+            [0.23, 0.006, 0.32],
+            0,
+        );
+        for (let sheet = 0; sheet < random.integer(1, 4); sheet++)
+            slab(
+                mesh,
+                pick(random, papers),
+                [0, 0.006 + sheet * 0.002, 0.012],
+                [0.21, 0.002, 0.29],
+                random.range(-0.03, 0.03),
+            );
+        mesh.box('chrome', [-0.05, 0.007, -0.16], [0.05, 0.022, -0.135]);
+    },
+    notebook: (mesh, random) => {
+        const cover = pick(random, [
+            'rubber',
+            'roomSetNavy',
+            'carOxblood',
+            'plasticYellow',
+            'fairRed',
+            'leaf',
+        ] as const);
+        slab(mesh, cover, [0, 0, 0], [0.15, 0.012, 0.21], 0);
+        if (random.chance(0.5))
+            for (let ring = 0; ring < 8; ring++)
+                mesh.box('chrome', [-0.08, 0.001, -0.093 + ring * 0.026], [-0.068, 0.014, -0.087 + ring * 0.026]);
+        if (random.chance(0.65))
+            mesh.tube(
+                pick(random, ['fairBlue', 'rubber', 'plasticRed', 'gold'] as const),
+                [0.02, 0.018, -0.06],
+                [0.06, 0.018, 0.08],
+                0.004,
+                5,
+                true,
+            );
+    },
+    penCup: (mesh, random) => {
+        mesh.cylinder(pick(random, ['metalDark', 'rubber', ...ceramics] as const), [0, 0], 0.035, [0, 0.1], {
+            segments: 8,
+        });
+        for (let pen = 0; pen < random.integer(2, 6); pen++) {
+            const angle = pen * 1.9;
+            mesh.tube(
+                pick(random, ['fairBlue', 'rubber', 'plasticRed', 'plasticYellow', 'chrome'] as const),
+                [Math.cos(angle) * 0.015, 0.02, Math.sin(angle) * 0.015],
+                [Math.cos(angle) * 0.04, 0.16, Math.sin(angle) * 0.04],
+                0.004,
+                4,
+            );
+        }
+    },
+    stapler: (mesh, random) => {
+        const body = pick(random, ['rubber', 'plasticRed', 'carSilver', 'fairBlue', 'metalDark'] as const);
+        slab(mesh, body, [0, 0, 0], [0.16, 0.015, 0.045], 0);
+        mesh.orientedBox(
+            body,
+            [0.005, 0.035, 0],
+            [0.155, 0.022, 0.04],
+            [0, 0, random.chance(0.2) ? 0.35 : 0.04],
+            0.008,
+        );
+    },
+    calculator: (mesh, random) => {
+        slab(
+            mesh,
+            pick(random, ['rubber', 'plasticBeige', 'carBlack', 'sofaGrey'] as const),
+            [0, 0, 0],
+            [0.09, 0.018, 0.15],
+            0,
+        );
+        mesh.box('screen', [-0.035, 0.018, -0.065], [0.035, 0.021, -0.035]);
+        for (let row = 0; row < 4; row++)
+            mesh.box('plasticWhite', [-0.035, 0.018, -0.02 + row * 0.022], [0.035, 0.021, -0.008 + row * 0.022]);
+    },
+    laptop: (mesh, random) => {
+        const shell = pick(random, ['carSilver', 'rubber', 'carBlack', 'plasticWhite', 'metalDark'] as const);
+        slab(mesh, shell, [0, 0, 0], [0.33, 0.018, 0.23], 0);
+        if (random.chance(0.4)) return;
+        slab(mesh, 'rubber', [0, 0.018, 0.02], [0.29, 0.002, 0.11], 0);
+        const angle = random.range(1.6, 2.0);
+        const [dy, dz] = [Math.sin(angle) * 0.115, -Math.cos(angle) * 0.115];
+        mesh.orientedBox(shell, [0, 0.018 + dy, -0.115 + dz], [0.33, 0.23, 0.008], [Math.PI / 2 - angle, 0, 0]);
+        mesh.orientedBox(
+            'screen',
+            [0, 0.018 + dy - Math.sin(angle) * 0.003, -0.115 + dz + 0.005],
+            [0.3, 0.2, 0.002],
+            [Math.PI / 2 - angle, 0, 0],
+        );
+    },
+    phone: (mesh, random) => {
+        const kind = random.weighted({ smart: 3, flip: 1 });
+        const body = pick(random, [
+            'rubber',
+            'carBlack',
+            'carSilver',
+            'plasticWhite',
+            'fairTeal',
+            'plasticRed',
+        ] as const);
+        if (kind === 'smart') {
+            mesh.roundedBox(body, [-0.036, 0, -0.075], [0.036, 0.009, 0.075], 0.006);
+            if (random.chance(0.5)) mesh.box('screen', [-0.032, 0.009, -0.07], [0.032, 0.0095, 0.07]);
+        } else {
+            mesh.roundedBox(body, [-0.026, 0, -0.05], [0.026, 0.02, 0.05], 0.006);
+            mesh.box('plasticWhite', [-0.02, 0.02, -0.02], [0.02, 0.021, 0.035]);
+        }
+    },
+    keys: (mesh, random) => {
+        const ring = pick(random, ['chrome', 'brass'] as const);
+        mesh.torus(ring, [0, 0.003, 0], 0.014, 0.0025, { axis: 'y' });
+        for (let key = 0; key < random.integer(2, 4); key++) {
+            const angle = key * 0.9 + random.range(-0.2, 0.2);
+            mesh.orientedBox(
+                pick(random, ['chrome', 'brass', 'carSilver'] as const),
+                [Math.cos(angle) * 0.04, 0.002, Math.sin(angle) * 0.04],
+                [0.055, 0.003, 0.014],
+                [0, -angle, 0],
+            );
+        }
+        if (random.chance(0.5))
+            mesh.roundedBox(pick(random, plastics), [-0.05, 0, -0.012], [-0.02, 0.01, 0.012], 0.004);
+    },
+    glasses: (mesh, random) => {
+        const frame = pick(random, ['rubber', 'gold', 'carBrown', 'chrome', 'carOxblood'] as const);
+        for (const x of [-0.03, 0.03]) {
+            mesh.torus(frame, [x, 0.02, 0], 0.022, 0.0025, { axis: 'z' });
+            mesh.tube(frame, [x * 2.1, 0.02, 0], [x * 2.1, 0.004, 0.11], 0.0025, 4);
+        }
+        mesh.tube(frame, [-0.01, 0.025, 0], [0.01, 0.025, 0], 0.002, 4);
+    },
+    sunglasses: (mesh, random) => {
+        const frame = pick(random, ['rubber', 'gold', 'plasticWhite', 'plasticRed', 'carBrown'] as const);
+        for (const x of [-0.033, 0.033]) {
+            mesh.ellipsoid('screen', [x, 0.02, 0], [0.026, 0.02, 0.004], [0, 1, 0], 0, 8);
+            mesh.tube(frame, [x * 2, 0.025, 0], [x * 2, 0.006, 0.12], 0.003, 4);
+        }
+        mesh.tube(frame, [-0.06, 0.035, 0], [0.06, 0.035, 0], 0.003, 4);
+    },
+    remote: (mesh, random) => {
+        slab(
+            mesh,
+            pick(random, ['rubber', 'carBlack', 'sofaGrey', 'plasticBeige'] as const),
+            [0, 0, 0],
+            [0.05, 0.02, 0.19],
+            0,
+        );
+        mesh.box('plasticRed', [-0.008, 0.02, -0.08], [0.008, 0.024, -0.066]);
+        for (let row = 0; row < 3; row++)
+            mesh.box('sofaGrey', [-0.017, 0.02, -0.03 + row * 0.03], [0.017, 0.023, -0.012 + row * 0.03]);
+    },
+    wallet: (mesh, random) => {
+        const leather = pick(random, leathers);
+        mesh.roundedBox(leather, [-0.05, 0, -0.04], [0.05, 0.016, 0.04], 0.006);
+        if (random.chance(0.4))
+            slab(
+                mesh,
+                pick(random, ['leaf', 'plasticBeige', 'fairTeal'] as const),
+                [0.03, 0.006, 0.005],
+                [0.07, 0.002, 0.065],
+                0.2,
+            );
+    },
+    handbag: (mesh, random) => {
+        const leather = pick(random, leathers);
+        const [w, h, d] = [random.range(0.22, 0.32), random.range(0.14, 0.24), random.range(0.08, 0.13)];
+        if (random.chance(0.3)) {
+            // Fallen on its side.
+            mesh.roundedBox(leather, [-w / 2, 0, -h / 2], [w / 2, d, h / 2], 0.025);
+            return;
+        }
+        mesh.roundedBox(leather, [-w / 2, 0, -d / 2], [w / 2, h, d / 2], 0.025);
+        mesh.box(pick(random, ['gold', 'chrome'] as const), [-0.015, h * 0.7, d / 2], [0.015, h * 0.82, d / 2 + 0.005]);
+        mesh.torus(leather, [0, h, 0], cm(w * 0.28), 0.008, { axis: 'z', arc: Math.PI });
+    },
+    tote: (mesh, random) => {
+        const cloth = pick(random, [...cloths, 'cardboard', 'plasticWhite'] as const);
+        if (random.chance(0.5)) {
+            // Slumped flat on the seat, handles spread.
+            mesh.orientedBox(cloth, [0, 0.03, 0], [0.36, 0.06, 0.34], [0, 0, 0], 0.02);
+            mesh.torus(cloth, [0, 0.06, 0.2], 0.1, 0.008, { axis: 'y', arc: Math.PI, turn: 0 });
+            return;
+        }
+        mesh.box(cloth, [-0.18, 0, -0.06], [0.18, 0.34, 0.06]);
+        mesh.torus(cloth, [0, 0.34, 0], 0.08, 0.008, { axis: 'z', arc: Math.PI });
+        if (random.chance(0.5))
+            mesh.box(
+                pick(random, ['leaf', 'plasticBeige', 'fairYellow'] as const),
+                [-0.1, 0.3, -0.03],
+                [-0.02, 0.4, 0.03],
+            );
+    },
+    backpack: (mesh, random) => {
+        const shell = pick(random, [
+            'plasticRed',
+            'fairBlue',
+            'rubber',
+            'leaf',
+            'roomSetNavy',
+            'carMustard',
+            'fabricDark',
+            'fairTeal',
+        ] as const);
+        if (random.chance(0.45)) {
+            mesh.roundedBox(shell, [-0.15, 0, -0.21], [0.15, 0.14, 0.21], 0.05);
+            mesh.roundedBox(shell, [-0.11, 0.1, -0.05], [0.11, 0.19, 0.15], 0.03);
+            return;
+        }
+        mesh.roundedBox(shell, [-0.15, 0, -0.08], [0.15, 0.42, 0.08], 0.05);
+        mesh.roundedBox(shell, [-0.11, 0.05, 0.06], [0.11, 0.22, 0.14], 0.03);
+        mesh.torus(shell, [0, 0.42, 0], 0.03, 0.008, { axis: 'z', arc: Math.PI });
+        for (const x of [-0.08, 0.08]) mesh.tube('rubber', [x, 0.38, -0.09], [x * 1.2, 0.06, -0.12], 0.012, 4);
+    },
+    shoppingBag: (mesh, random) => {
+        const paper = pick(random, [
+            'cardboard',
+            'plasticWhite',
+            'fairRed',
+            'roomSetMustard',
+            'carCream',
+            'darkPaint',
+        ] as const);
+        const [w, h, d] = [random.range(0.26, 0.36), random.range(0.25, 0.38), random.range(0.11, 0.16)];
+        if (random.chance(0.3)) {
+            mesh.box(paper, [-w / 2, 0, -h / 2], [w / 2, d * 0.7, h / 2]);
+            mesh.box(
+                pick(random, [...ceramics, ...covers] as const),
+                [w / 2 - 0.02, 0, -0.05],
+                [w / 2 + 0.12, 0.07, 0.06],
+            );
+            return;
+        }
+        mesh.box(paper, [-w / 2, 0, -d / 2], [w / 2, h, d / 2]);
+        for (const z of [-d / 2, d / 2])
+            mesh.torus(pick(random, ['rubber', 'plasticWhite', 'gold'] as const), [0, h, z], 0.05, 0.004, {
+                axis: 'z',
+                arc: Math.PI,
+            });
+        if (random.chance(0.5))
+            mesh.box(
+                pick(random, cloths),
+                [-w / 2 + 0.02, h * 0.8, -d / 2 + 0.01],
+                [w / 2 - 0.02, h + 0.04, d / 2 - 0.01],
+            );
+    },
+    jacket: (mesh, random) => {
+        const cloth = pick(random, [
+            'fabricDark',
+            'roomSetNavy',
+            'carBrown',
+            'sofaGrey',
+            'carOxblood',
+            'leaf',
+            'rubber',
+            'sofaOat',
+        ] as const);
+        if (random.chance(0.5)) {
+            // Folded in a heap.
+            mesh.orientedBox(cloth, [0, 0.035, 0], [0.4, 0.07, 0.3], [0, 0, 0.03], 0.03);
+            mesh.orientedBox(cloth, [0.02, 0.08, -0.03], [0.34, 0.035, 0.24], [0.05, 0.1, 0], 0.015);
+            mesh.orientedBox(cloth, [-0.16, 0.08, 0.05], [0.07, 0.03, 0.2], [0, 0.4, 0], 0.012);
+            return;
+        }
+        // Flung down flat, the sleeves out where they fell.
+        mesh.orientedBox(cloth, [0, 0.02, 0], [0.48, 0.04, 0.62], [0, 0, 0], 0.02);
+        mesh.orientedBox(cloth, [0, 0.035, -0.29], [0.2, 0.035, 0.08], [0, 0, 0], 0.012);
+        for (const side of [-1, 1])
+            mesh.orientedBox(
+                cloth,
+                [side * 0.32, 0.018, random.range(-0.1, 0.2)],
+                [0.36, 0.035, 0.11],
+                [0, side * random.range(0.2, 1.2), 0],
+                0.015,
+            );
+    },
+    scarf: (mesh, random) => {
+        const cloth = pick(random, [
+            'velvet',
+            'plasticRed',
+            'fairYellow',
+            'roomSetClay',
+            'quilt',
+            'damask',
+            'leaf',
+            'fairCream',
+        ] as const);
+        let [x, z, heading] = [-0.2, 0, random.range(-0.4, 0.4)];
+        for (let fold = 0; fold < 4; fold++) {
+            const [nx, nz] = [x + Math.cos(heading) * 0.14, z + Math.sin(heading) * 0.14];
+            mesh.orientedBox(
+                cloth,
+                [(x + nx) / 2, 0.012 + (fold % 2) * 0.006, (z + nz) / 2],
+                [0.15, 0.018, 0.14],
+                [0, -heading, 0],
+                0.008,
+            );
+            [x, z] = [nx, nz];
+            heading += random.range(-0.9, 0.9);
+        }
+    },
+    cap: (mesh, random) => {
+        const cloth = pick(random, [
+            'fairRed',
+            'fairBlue',
+            'rubber',
+            'plasticWhite',
+            'leaf',
+            'carMustard',
+            'roomSetNavy',
+        ] as const);
+        dome(mesh, cloth, [0, 0, 0], [0.09, 0.08, 0.1]);
+        mesh.orientedBox(cloth, [0, 0.008, 0.13], [0.15, 0.008, 0.09], [0.1, 0, 0], 0.004);
+    },
+    hat: (mesh, random) => {
+        const kind = random.weighted({ trilby: 2, straw: 2, bowler: 1 });
+        const material =
+            kind === 'straw'
+                ? pick(random, ['fairCream', 'cardboard'] as const)
+                : pick(random, ['rubber', 'carBrown', 'sofaGrey', 'roomSetNavy'] as const);
+        const brim = kind === 'straw' ? 0.18 : 0.14;
+        mesh.cylinder(material, [0, 0], brim, [0, 0.008], { segments: 12 });
+        if (kind === 'bowler') dome(mesh, material, [0, 0.008, 0], [0.085, 0.09, 0.095]);
+        else
+            mesh.cylinder(material, [0, 0], 0.09, [0.008, kind === 'straw' ? 0.09 : 0.11], {
+                segments: 10,
+                topRadius: 0.08,
+            });
+        if (kind !== 'bowler' && random.chance(0.7))
+            mesh.cylinder(
+                pick(random, ['rubber', 'plasticRed', 'roomSetNavy', 'velvet'] as const),
+                [0, 0],
+                0.092,
+                [0.008, 0.03],
+                { segments: 10 },
+            );
+    },
+    gloves: (mesh, random) => {
+        const material = pick(random, [
+            'rubber',
+            'carBrown',
+            'fabricDark',
+            'plasticYellow',
+            'roomSetClay',
+            'quilt',
+        ] as const);
+        for (const side of [-1, 1]) {
+            const yaw = side * random.range(0.1, 0.6);
+            mesh.orientedBox(material, [side * 0.05, 0.012, 0], [0.09, 0.024, 0.13], [0, yaw, 0], 0.01);
+            mesh.orientedBox(
+                material,
+                [side * 0.05 + Math.sin(yaw) * 0.09, 0.008, Math.cos(yaw) * 0.09],
+                [0.07, 0.014, 0.08],
+                [0, yaw, 0],
+                0.006,
+            );
+        }
+    },
+    umbrella: (mesh, random) => {
+        const canopy = pick(random, [
+            'rubber',
+            'roomSetNavy',
+            'fairRed',
+            'plasticYellow',
+            'carOxblood',
+            'leaf',
+            'damask',
+        ] as const);
+        mesh.taperedTube(canopy, [-0.3, 0.035, 0], [0.18, 0.02, 0], [0.04, 0.015], 8);
+        mesh.tube('chrome', [0.18, 0.02, 0], [0.32, 0.02, 0], 0.005, 4);
+        mesh.tube('chrome', [-0.38, 0.02, 0], [-0.3, 0.02, 0], 0.006, 4);
+        mesh.torus(pick(random, ['teak', 'rubber', 'carBrown'] as const), [-0.38, 0.02, 0.035], 0.035, 0.01, {
+            axis: 'y',
+            arc: Math.PI,
+            turn: Math.PI / 2,
+        });
+    },
+    towelFolded: (mesh, random) => {
+        let y = 0;
+        for (let towel = 0; towel < random.integer(1, 4); towel++) {
+            const thick = cm(random.range(0.04, 0.07));
+            mesh.orientedBox(
+                pick(random, towels),
+                [random.range(-0.01, 0.01), y + thick / 2, 0],
+                [cm(random.range(0.3, 0.38)), thick, cm(random.range(0.22, 0.3))],
+                [0, random.range(-0.15, 0.15), 0],
+                0.018,
+            );
+            y += thick;
+        }
+    },
+    towelRolled: (mesh, random) => {
+        for (let towel = 0; towel < random.integer(1, 3); towel++) {
+            const material = pick(random, towels);
+            const z = towel * 0.11 - 0.1;
+            mesh.tube(material, [-0.18, 0.05, z], [0.18, 0.05, z], 0.05, 8, true);
+        }
+    },
+    robe: (mesh, random) => {
+        const cloth = pick(random, ['plasticWhite', 'linen', 'fairTeal', 'roomSetSage', 'velvet'] as const);
+        mesh.orientedBox(cloth, [0, 0.04, 0], [0.42, 0.08, 0.34], [0, 0, 0], 0.03);
+        mesh.tube(cloth, [-0.22, 0.085, 0.04], [0.24, 0.07, -0.02], 0.014, 5);
+        if (random.chance(0.4)) mesh.tube(cloth, [0.24, 0.07, -0.02], [0.3, 0.016, -0.1], 0.014, 5);
+    },
+    flipFlops: (mesh, random) => {
+        const sole = pick(random, [
+            'rubber',
+            'fairBlue',
+            'plasticRed',
+            'plasticYellow',
+            'fairTeal',
+            'plasticWhite',
+        ] as const);
+        const strap = pick(random, ['rubber', 'plasticWhite', 'fairYellow', 'leaf'] as const);
+        for (const side of [-1, 1]) {
+            const yaw = side * random.range(0, 0.5) + (random.chance(0.2) ? 1.6 : 0);
+            const [x, z] = [side * 0.055, random.range(-0.04, 0.04)];
+            mesh.orientedBox(sole, [x, 0.008, z], [0.09, 0.016, 0.25], [0, yaw, 0], 0.02);
+            mesh.torus(strap, [x + Math.sin(yaw) * 0.02, 0.016, z + Math.cos(yaw) * 0.02], 0.035, 0.005, {
+                axis: 'z',
+                arc: Math.PI,
+                turn: 0,
+            });
+        }
+    },
+    lotion: (mesh, random) => {
+        const material = pick(random, ['plasticWhite', 'fairYellow', 'signOrange', 'fairTeal', 'plasticRed'] as const);
+        if (random.chance(0.3)) {
+            mesh.tube(material, [-0.07, 0.025, 0], [0.07, 0.025, 0], 0.025, 8, true);
+            return;
+        }
+        mesh.cylinder(material, [0, 0], 0.028, [0, 0.15], { segments: 8 });
+        mesh.cylinder(pick(random, ['plasticWhite', 'rubber', 'gold'] as const), [0, 0], 0.016, [0.15, 0.175], {
+            segments: 6,
+        });
+    },
+    cushion: (mesh, random) => {
+        const cloth = pick(random, [
+            'velvet',
+            'damask',
+            'quilt',
+            'roomSetSage',
+            'roomSetClay',
+            'roomSetNavy',
+            'roomSetMustard',
+            'sofaOat',
+            'fairYellow',
+            'linen',
+            'bedroomRug',
+        ] as const);
+        const [w, d] = [random.range(0.36, 0.48), random.range(0.36, 0.48)];
+        mesh.orientedBox(
+            cloth,
+            [0, 0.075, 0],
+            [cm(w), 0.12, cm(d)],
+            [random.range(-0.06, 0.06), 0, random.range(-0.06, 0.06)],
+            0.055,
+        );
+    },
+    blanket: (mesh, random) => {
+        const cloth = pick(random, [
+            'quilt',
+            'bedroomRug',
+            'velvet',
+            'roomSetClay',
+            'fabric',
+            'damask',
+            'fairRed',
+            'roomSetMustard',
+        ] as const);
+        if (random.chance(0.5)) {
+            mesh.orientedBox(cloth, [0, 0.05, 0], [0.48, 0.1, 0.36], [0, 0, 0], 0.035);
+            return;
+        }
+        for (let lump = 0; lump < 4; lump++)
+            mesh.ellipsoid(
+                cloth,
+                [random.range(-0.15, 0.15), 0.045, random.range(-0.15, 0.15)],
+                [cm(random.range(0.12, 0.2)), 0.044, cm(random.range(0.12, 0.22))],
+                [0, 1, 0],
+                random.range(0, 3),
+                6,
+            );
+    },
+    vase: (mesh, random) => {
+        const material = pick(random, [
+            'celadon',
+            'porcelain',
+            'terracotta',
+            'glass',
+            'bottle',
+            'gold',
+            'marbleBlack',
+            'roomSetNavy',
+        ] as const);
+        const height = cm(random.range(0.16, 0.34));
+        const belly = cm(random.range(0.05, 0.08));
+        mesh.lathe(
+            material,
+            [0, 0, 0],
+            [
+                [0, 0],
+                [belly * 0.6, 0],
+                [belly, height * 0.35],
+                [belly * 0.45, height * 0.85],
+                [belly * 0.6, height],
+                [0, height],
+            ],
+            10,
+        );
+        const flowers = random.weighted({ none: 1.5, fresh: 2, dead: 1.5 });
+        if (flowers === 'none') return;
+        const bloom =
+            flowers === 'dead'
+                ? pick(random, ['cardboard', 'carBrown', 'terracotta'] as const)
+                : pick(random, [
+                      'plasticRed',
+                      'plasticWhite',
+                      'plasticYellow',
+                      'velvet',
+                      'signOrange',
+                      'fairCream',
+                  ] as const);
+        for (let stem = 0; stem < random.integer(3, 7); stem++) {
+            const angle = stem * 2.3;
+            const lean = flowers === 'dead' ? 0.2 : 0.1;
+            const tip: Vec3 = [
+                Math.cos(angle) * lean,
+                height + random.range(0.12, 0.25) - (flowers === 'dead' ? 0.05 : 0),
+                Math.sin(angle) * lean,
+            ];
+            mesh.tube(flowers === 'dead' ? 'carBrown' : 'leaf', [0, height - 0.02, 0], tip, 0.003, 3);
+            mesh.sphere(
+                bloom,
+                flowers === 'dead' ? [tip[0] * 1.2, tip[1] - 0.03, tip[2] * 1.2] : tip,
+                flowers === 'dead' ? 0.016 : 0.025,
+                6,
+            );
+        }
+    },
+    candle: (mesh, random) => {
+        const wax = pick(random, ['plasticWhite', 'fairCream', 'velvet', 'plasticBeige'] as const);
+        const holder = pick(random, ['brass', 'gold', 'chrome', 'glass', 'porcelain'] as const);
+        mesh.cylinder(holder, [0, 0], 0.045, [0, 0.012], { segments: 8 });
+        mesh.cylinder(holder, [0, 0], 0.018, [0.012, 0.04], { segments: 6 });
+        const length = cm(random.range(0.03, 0.22));
+        mesh.cylinder(wax, [0, 0], 0.012, [0.04, 0.04 + length], { segments: 6 });
+        mesh.tube('rubber', [0, 0.04 + length, 0], [0.002, 0.05 + length, 0], 0.0015, 3);
+        if (random.chance(0.4))
+            mesh.ellipsoid(wax, [0.016, 0.045 + length * 0.6, 0], [0.006, 0.02, 0.006], [0, 1, 0], 0, 4);
+    },
+    ashtray: (mesh, random) => {
+        const material = pick(random, ['glass', 'metalDark', 'porcelain', 'carSilver', 'terracotta'] as const);
+        mesh.cylinder(material, [0, 0], 0.06, [0, 0.025], { segments: 10, topRadius: 0.065 });
+        round(mesh, 'metalDark', [0, 0], 0.05, 0.012);
+        for (let butt = 0; butt < random.integer(0, 5); butt++) {
+            const angle = butt * 1.7 + random.range(0, 0.6);
+            mesh.tube(
+                butt % 2 ? 'plasticWhite' : 'signOrange',
+                [Math.cos(angle) * 0.02, 0.016, Math.sin(angle) * 0.02],
+                [Math.cos(angle) * 0.06, 0.03, Math.sin(angle) * 0.06],
+                0.004,
+                4,
+            );
+        }
+    },
+    pottedPlant: (mesh, random) => {
+        const pot = pick(random, [
+            'terracotta',
+            'porcelain',
+            'celadon',
+            'plasticWhite',
+            'rubber',
+            'roomSetClay',
+        ] as const);
+        mesh.cylinder(pot, [0, 0], 0.05, [0, 0.1], { segments: 8, topRadius: 0.065 });
+        round(mesh, 'forestFloor', [0, 0], 0.06, 0.09);
+        const kind = random.weighted({ leafy: 2, cactus: 1, dead: 1.2 });
+        if (kind === 'cactus') {
+            mesh.ellipsoid('leaf', [0, 0.16, 0], [0.035, 0.08, 0.035], [0, 1, 0], 0, 8);
+            if (random.chance(0.5)) mesh.ellipsoid('leaf', [0.035, 0.15, 0], [0.018, 0.035, 0.018], [1, 1, 0], 0, 6);
+            return;
+        }
+        const leaf =
+            kind === 'dead'
+                ? pick(random, ['cardboard', 'carBrown'] as const)
+                : pick(random, ['leaf', 'fern', 'foliageOlive'] as const);
+        for (let blade = 0; blade < random.integer(4, 7); blade++) {
+            const angle = blade * 1.3;
+            const droop = kind === 'dead' ? 0.4 : 0;
+            mesh.ellipsoid(
+                leaf,
+                [Math.cos(angle) * 0.05, 0.15 - droop * 0.08, Math.sin(angle) * 0.05],
+                [0.018, 0.07, 0.008],
+                [Math.cos(angle) * (0.4 + droop), 1, Math.sin(angle) * (0.4 + droop)],
+                angle,
+                5,
+            );
+        }
+    },
+    radio: (mesh, random) => {
+        const body = pick(random, ['carCream', 'teak', 'rubber', 'plasticRed', 'carTeal', 'carSilver'] as const);
+        mesh.roundedBox(body, [-0.14, 0, -0.05], [0.14, 0.15, 0.05], 0.015);
+        mesh.box('fabricDark', [-0.12, 0.03, 0.05], [0.02, 0.12, 0.052]);
+        mesh.cylinder('chrome', [0.07, 0.05], 0.018, [0.06, 0.1], { segments: 6 });
+        if (random.chance(0.6)) mesh.tube('chrome', [0.1, 0.15, -0.03], [0.17, 0.4, -0.06], 0.003, 4);
+    },
+    clock: (mesh, random) => {
+        const body = pick(random, ['plasticRed', 'carSilver', 'brass', 'plasticWhite', 'fairTeal', 'rubber'] as const);
+        mesh.tube(body, [0, 0.07, -0.02], [0, 0.07, 0.025], 0.055, 10, true);
+        mesh.box('plasticWhite', [-0.042, 0.028, 0.026], [0.042, 0.112, 0.027]);
+        for (const [x, y] of [
+            [0, 0.1],
+            [0.02, 0.07],
+        ] as Vec2[])
+            mesh.box('rubber', [-0.002, 0.07, 0.027], [x + 0.002, y, 0.029]);
+        for (const x of [-0.035, 0.035]) mesh.tube(body, [x, 0.02, 0], [x * 1.3, 0, 0], 0.005, 4);
+    },
+    tray: (mesh, random) => {
+        const material = pick(random, ['carSilver', 'teak', 'rubber', 'plasticWhite', 'brass'] as const);
+        mesh.box(material, [-0.22, 0, -0.15], [0.22, 0.012, 0.15]);
+        for (const [a, b] of [
+            [
+                [-0.22, -0.15],
+                [0.22, -0.14],
+            ],
+            [
+                [-0.22, 0.14],
+                [0.22, 0.15],
+            ],
+        ] as [Vec2, Vec2][])
+            mesh.box(material, [a[0], 0, a[1]], [b[0], 0.03, b[1]]);
+        cup(mesh, pick(random, ceramics), 0.012, 0.036, 0.07, random.chance(0.5));
+        if (random.chance(0.6)) mesh.cylinder('porcelain', [0.11, 0.03], 0.08, [0.012, 0.024], { segments: 10 });
+    },
+    toolbox: (mesh, random) => {
+        const body = pick(random, [
+            'plasticRed',
+            'fairBlue',
+            'carSilver',
+            'plasticYellow',
+            'metalDark',
+            'leaf',
+        ] as const);
+        mesh.box(body, [-0.22, 0, -0.1], [0.22, 0.17, 0.1]);
+        mesh.box('metalDark', [-0.22, 0.12, -0.101], [0.22, 0.125, 0.101]);
+        mesh.torus('rubber', [0, 0.17, 0], 0.07, 0.01, { axis: 'z', arc: Math.PI });
+        if (random.chance(0.4)) mesh.tube('chrome', [0.2, 0.18, 0.05], [0.45, 0.02, 0.15], 0.009, 5, true);
+    },
+    hardHat: (mesh, random) => {
+        const material = pick(random, [
+            'plasticYellow',
+            'plasticWhite',
+            'signOrange',
+            'fairBlue',
+            'plasticRed',
+        ] as const);
+        const upside = random.chance(0.3);
+        dome(mesh, material, [0, upside ? 0.12 : 0, 0], [0.12, 0.12, 0.14], upside);
+        mesh.cylinder(material, [0, 0], 0.15, upside ? [0.1, 0.11] : [0, 0.012], { segments: 10, topRadius: 0.14 });
+    },
+    rag: (mesh, random) => {
+        const cloth = pick(random, ['fabric', 'linen', 'plasticRed', 'fairBlue', 'sofaGrey', 'cardboard'] as const);
+        for (let lump = 0; lump < 3; lump++)
+            mesh.ellipsoid(
+                cloth,
+                [random.range(-0.06, 0.06), 0.02, random.range(-0.06, 0.06)],
+                [cm(random.range(0.06, 0.1)), 0.022, cm(random.range(0.05, 0.09))],
+                [0, 1, 0],
+                random.range(0, 3),
+                6,
+            );
+    },
+    paintTin: (mesh, random) => {
+        mesh.cylinder('carSilver', [0, 0], 0.085, [0, 0.19], { segments: 10 });
+        const paint = pick(random, [
+            'plasticWhite',
+            'roomSetSage',
+            'plasticRed',
+            'fairBlue',
+            'paintGreen',
+            'plasticYellow',
+        ] as const);
+        mesh.cylinder(paint, [0, 0], 0.086, [0.06, 0.15], { segments: 10 });
+        if (random.chance(0.5)) round(mesh, paint, [0, 0], 0.08, 0.191);
+        else mesh.cylinder('carSilver', [0.1, 0.06], 0.09, [0, 0.01], { segments: 10 });
+        if (random.chance(0.5)) mesh.tube(paint, [0.07, 0.19, 0], [0.087, 0.08, 0.02], 0.008, 4);
+    },
+    tapeRoll: (mesh, random) => {
+        const material = pick(random, ['cardboard', 'plasticYellow', 'sofaGrey', 'plasticRed', 'carSilver'] as const);
+        mesh.torus(material, [0, 0.025, 0], 0.045, 0.02, { axis: 'y' });
+    },
+    parcel: (mesh, random) => {
+        const [w, h, d] = [random.range(0.18, 0.4), random.range(0.08, 0.25), random.range(0.14, 0.3)];
+        mesh.box('cardboard', [-w / 2, 0, -d / 2], [w / 2, h, d / 2]);
+        mesh.box(
+            pick(random, ['plasticBeige', 'cardboard', 'carSilver'] as const),
+            [-w / 2 - 0.001, h - 0.001, -0.025],
+            [w / 2 + 0.001, h + 0.002, 0.025],
+        );
+        if (random.chance(0.35)) slab(mesh, 'plasticWhite', [w * 0.15, h, d * 0.15], [0.1, 0.001, 0.07], 0.1);
+        if (random.chance(0.3))
+            mesh.orientedBox('cardboard', [w / 2 + 0.03, h - 0.04, 0], [0.004, 0.09, d * 0.9], [0, 0, 0.6]);
+    },
+    lunchbox: (mesh, random) => {
+        const shell = pick(random, [
+            'plasticRed',
+            'fairBlue',
+            'plasticYellow',
+            'carSilver',
+            'fairTeal',
+            'leaf',
+        ] as const);
+        mesh.roundedBox(shell, [-0.1, 0, -0.07], [0.1, 0.07, 0.07], 0.012);
+        if (random.chance(0.5))
+            mesh.roundedBox(
+                pick(random, ['plasticWhite', 'rubber'] as const),
+                [-0.1, 0.07, -0.07],
+                [0.1, 0.085, 0.07],
+                0.006,
+            );
+        else mesh.ellipsoid('cardboard', [0, 0.06, 0], [0.07, 0.02, 0.04], [0, 1, 0], 0, 6);
+    },
+    thermos: (mesh, random) => {
+        const shell = pick(random, ['carTeal', 'carOxblood', 'carSilver', 'leaf', 'carCream', 'plasticRed'] as const);
+        if (random.chance(0.3)) {
+            mesh.tube(shell, [-0.14, 0.04, 0], [0.14, 0.04, 0], 0.04, 8, true);
+            return;
+        }
+        mesh.cylinder(shell, [0, 0], 0.04, [0, 0.27], { segments: 8 });
+        mesh.cylinder('rubber', [0, 0], 0.043, [0.27, 0.33], { segments: 8 });
+    },
+    popcorn: (mesh, random) => {
+        const box = pick(random, ['fairRed', 'fairBlue', 'plasticWhite', 'fairYellow'] as const);
+        mesh.cylinder(box, [0, 0], 0.045, [0, 0.16], { segments: 6, topRadius: 0.06 });
+        mesh.cylinder('plasticWhite', [0, 0], 0.047, [0.05, 0.1], { segments: 6, topRadius: 0.051 });
+        for (let kernel = 0; kernel < 4; kernel++)
+            mesh.sphere('fairCream', [random.range(-0.03, 0.03), 0.165, random.range(-0.03, 0.03)], 0.022, 5);
+        if (random.chance(0.4))
+            for (let spill = 0; spill < 3; spill++)
+                mesh.sphere('fairCream', [random.range(0.07, 0.15), 0.01, random.range(-0.08, 0.08)], 0.012, 4);
+    },
+    plush: (mesh, random) => {
+        const fur = pick(random, [
+            'cardboard',
+            'fairCream',
+            'plasticRed',
+            'fairTeal',
+            'plasticYellow',
+            'carBrown',
+            'roomSetSage',
+            'plasticWhite',
+        ] as const);
+        const kind = random.weighted({ bear: 3, rabbit: 1.5 });
+        const lying = random.chance(0.35);
+        if (lying) {
+            mesh.ellipsoid(fur, [0, 0.05, 0], [0.06, 0.05, 0.08], [0, 1, 0], 0, 8);
+            mesh.sphere(fur, [0, 0.05, 0.12], 0.05, 8);
+            return;
+        }
+        mesh.ellipsoid(fur, [0, 0.07, 0], [0.065, 0.07, 0.055], [0, 1, 0], 0, 8);
+        mesh.sphere(fur, [0, 0.17, 0.01], 0.05, 8);
+        for (const side of [-1, 1]) {
+            if (kind === 'bear') mesh.sphere(fur, [side * 0.035, 0.21, 0.005], 0.017, 5);
+            else mesh.ellipsoid(fur, [side * 0.02, 0.25, 0], [0.012, 0.05, 0.008], [side * 0.2, 1, 0], 0, 5);
+            mesh.ellipsoid(fur, [side * 0.04, 0.02, 0.05], [0.025, 0.02, 0.035], [0, 1, 0], 0, 5);
+        }
+        mesh.sphere('rubber', [0, 0.165, 0.058], 0.008, 4);
+    },
+    cards: (mesh, random) => {
+        const back = pick(random, ['fairRed', 'fairBlue', 'leaf', 'rubber'] as const);
+        slab(mesh, back, [0, 0, 0], [0.063, 0.015, 0.088], 0);
+        for (let card = 0; card < random.integer(2, 7); card++)
+            slab(
+                mesh,
+                card % 3 ? 'plasticWhite' : back,
+                [random.range(-0.12, 0.12), 0.001 * card, random.range(-0.1, 0.1)],
+                [0.063, 0.001, 0.088],
+                random.range(0, Math.PI),
+            );
+    },
+    tokens: (mesh, random) => {
+        mesh.cylinder(pick(random, ['plasticWhite', 'fairRed', 'cardboard'] as const), [0, 0], 0.035, [0, 0.09], {
+            segments: 8,
+            topRadius: 0.045,
+        });
+        for (let token = 0; token < random.integer(2, 8); token++)
+            mesh.cylinder(
+                pick(random, ['brass', 'gold', 'carSilver'] as const),
+                [random.range(-0.03, 0.03), random.range(-0.03, 0.03)],
+                0.012,
+                token < 3 ? [0.09, 0.093] : [0.002 * token, 0.002 * token + 0.003],
+                { segments: 6 },
+            );
+    },
+    leaves: (mesh, random) => {
+        for (let leaf = 0; leaf < random.integer(3, 8); leaf++)
+            mesh.orientedBox(
+                pick(random, ['cardboard', 'carBrown', 'terracotta', 'carMustard', 'foliageOlive'] as const),
+                [random.range(-0.15, 0.15), 0.008 + leaf * 0.002, random.range(-0.15, 0.15)],
+                [0.05, 0.003, 0.07],
+                [random.range(-0.08, 0.08), random.range(0, 3), 0],
+            );
+    },
+    pebbles: (mesh, random) => {
+        for (let stone = 0; stone < random.integer(2, 6); stone++) {
+            const size = cm(random.range(0.015, 0.035));
+            mesh.ellipsoid(
+                pick(random, ['mossStone', 'sandstone', 'basalt', 'marbleWhite'] as const),
+                [random.range(-0.07, 0.07), size * 0.6, random.range(-0.07, 0.07)],
+                [size, size * 0.6, size * 0.8],
+                [0, 1, 0],
+                random.range(0, 3),
+                5,
+            );
+        }
+    },
+    keycard: (mesh, random) => {
+        slab(
+            mesh,
+            pick(random, ['plasticWhite', 'gold', 'rubber', 'velvet', 'fairBlue'] as const),
+            [0, 0, 0],
+            [0.054, 0.002, 0.086],
+            0,
+        );
+        if (random.chance(0.6))
+            slab(
+                mesh,
+                pick(random, ['cardboard', 'damask', 'plasticWhite'] as const),
+                [0.05, 0, 0.02],
+                [0.1, 0.002, 0.12],
+                0.3,
+            );
+    },
+};
+
+/** Leaves `thing` at `placement`, in a make and colour of `random`'s choosing. No collider: it is too small to stop anyone. */
+export const addSmallThing = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    thing: SmallThing,
+    random: SeededRandom,
+): void => context.withFrame(placement, () => draws[thing](context.mesh, random));

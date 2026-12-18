@@ -9,6 +9,11 @@ import {
     addColumnStump,
     addDrum,
     addLoneDoorframe,
+    addLotChair,
+    addParkBench,
+    addPicnicTable,
+    addSlabPile,
+    addSwingSet,
     addTrolley,
     addTyres,
     addWallFragment,
@@ -62,12 +67,51 @@ const relics = {
             pose: askew(context.random, 0.4, 0.06),
         });
     },
-    chair: (context: ChunkContext, position: Vec2) =>
+    lounger: (context: ChunkContext, position: Vec2) =>
         addLounger(context, {
             position,
             turns: randomTurns(context.random),
             elevation: context.groundHeight(position) - context.random.range(0.08, 0.25),
             pose: askew(context.random, Math.PI, 0.12),
+        }),
+    chair: (context: ChunkContext, position: Vec2) =>
+        addLotChair(context, {
+            position,
+            turns: randomTurns(context.random),
+            elevation: context.groundHeight(position) - context.random.range(0.05, 0.2),
+            pose: askew(context.random, Math.PI, 0.08),
+        }),
+    bench: (context: ChunkContext, position: Vec2) =>
+        addParkBench(
+            context,
+            {
+                position,
+                turns: randomTurns(context.random),
+                elevation: context.groundHeight(position) - context.random.range(0.05, 0.25),
+                pose: askew(context.random, 0.4, 0.08),
+            },
+            context.random.range(1.4, 2),
+        ),
+    picnic: (context: ChunkContext, position: Vec2) =>
+        addPicnicTable(context, {
+            position,
+            turns: randomTurns(context.random),
+            elevation: context.groundHeight(position) - context.random.range(0.05, 0.3),
+            pose: askew(context.random, 0.4, 0.08),
+        }),
+    slabs: (context: ChunkContext, position: Vec2) =>
+        addSlabPile(context, {
+            position,
+            turns: randomTurns(context.random),
+            elevation: context.groundHeight(position) - context.random.range(0.1, 0.4),
+            pose: askew(context.random, 0.3, 0.06),
+        }),
+    swings: (context: ChunkContext, position: Vec2) =>
+        addSwingSet(context, {
+            position,
+            turns: randomTurns(context.random),
+            elevation: context.groundHeight(position) - context.random.range(0.1, 0.4),
+            pose: askew(context.random, 0.3, 0.05),
         }),
     tyres: (context: ChunkContext, position: Vec2) =>
         addTyres(context, {
@@ -106,7 +150,12 @@ const relicRoom: Record<Relic, number> = {
     column: 0.9,
     lamp: 0.9,
     doorframe: 0.9,
-    chair: 1.1,
+    lounger: 1.1,
+    chair: 0.7,
+    bench: 1.2,
+    picnic: 1.7,
+    slabs: 1.8,
+    swings: 2,
     tyres: 0.6,
     drum: 0.6,
     sign: 0.5,
@@ -128,12 +177,17 @@ const dunes: Archetype = {
     weight: 4,
     build: (context) => {
         const { random } = context;
-        scatterRelics(context, random.integer(0, 3), [
+        scatterRelics(context, random.integer(0, 4), [
             'column',
             'column',
             'lamp',
             'doorframe',
+            'lounger',
             'chair',
+            'bench',
+            'picnic',
+            'slabs',
+            'swings',
             'tyres',
             'drum',
             'sign',
@@ -179,7 +233,7 @@ const drainedPool: Archetype = {
         }
         for (const along of [middle - 3, middle, middle + 3]) {
             const position = frame.point(along, middle - 4.2);
-            if (random.chance(0.6) && context.placement.claim(rectAround(position, 1.3)))
+            if (random.chance(0.65) && context.placement.claim(rectAround(position, 1.3)))
                 addLounger(context, {
                     position: [position[0] + random.range(-0.3, 0.3), position[1] + random.range(-0.3, 0.3)],
                     turns: frame.facingAcross(1),
@@ -187,6 +241,22 @@ const drainedPool: Archetype = {
                     pose: askew(random, 0.3),
                 });
         }
+        // A bench or chairs on the far deck, facing the pit, drifted over with sand.
+        const far = frame.point(random.range(middle - 3, middle + 3), middle + 4.3);
+        if (random.chance(0.6) && context.placement.claim(rectAround(far, 1.2, 0.8)))
+            addParkBench(
+                context,
+                { position: far, turns: frame.facingAcross(-1), elevation: 0, pose: askew(random, 0.1) },
+                random.range(1.5, 2),
+            );
+        const chair = frame.point(random.range(middle - 4, middle + 4), middle - random.range(3.4, 3.8));
+        if (random.chance(0.4) && context.placement.claim(rectAround(chair, 0.5)))
+            addLotChair(context, {
+                position: chair,
+                turns: randomTurns(random),
+                elevation: 0,
+                pose: askew(random, 0.6),
+            });
         // Whatever was left in the deep end when the water went.
         const deep = frame.point(middle + random.range(1.5, 3.4), middle + random.range(-1.2, 1.2));
         if (random.chance(0.6) && context.placement.claim(rectAround(deep, 0.6)))
@@ -233,7 +303,17 @@ const sandRuins: Archetype = {
         context.placement.reserve(
             frame.rect([fragmentStart, fragmentStart + 4], [fragmentAcross - 0.5, fragmentAcross + 0.5]),
         );
-        scatterRelics(context, random.integer(1, 3), ['column', 'column', 'column', 'sign', 'tyres', 'drum']);
+        scatterRelics(context, random.integer(1, 4), [
+            'column',
+            'column',
+            'column',
+            'sign',
+            'tyres',
+            'drum',
+            'bench',
+            'slabs',
+            'chair',
+        ]);
     },
 };
 
@@ -344,7 +424,7 @@ const stepwell: Archetype = {
             [1, 1],
             [-1, 1],
         ]) {
-            if (random.chance(0.7)) {
+            if (random.chance(0.6)) {
                 const position: Vec2 = [center[0] + dx * 7.2, center[1] + dz * 7.2];
                 addColumnStump(
                     context,

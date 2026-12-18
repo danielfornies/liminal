@@ -553,10 +553,59 @@ const drawOpenDoor = (
     });
 };
 
-/** Something left on a car in its own frame: a ticket on the windscreen, a box on the roof, leaflets under a wiper. */
-const drawExtra = (mesh: MeshBatcher, extra: 'ticket' | 'roofBox' | 'leaflets'): void => {
+/** What may be left on or fixed to a parked car, in its own frame. */
+export type CarExtra = 'ticket' | 'roofBox' | 'leaflets' | 'roofRack' | 'taxiSign' | 'bonnetCone' | 'wipers';
+
+/** Extras that fill the roof, leaving no flat of it to leave things on. */
+const crowdsRoof: readonly CarExtra[] = ['roofBox', 'roofRack', 'taxiSign'];
+
+/** Something left on a car in its own frame: a ticket under the wiper, a box, a rack or a cab sign on the roof, a cone on the bonnet. */
+const drawExtra = (mesh: MeshBatcher, extra: CarExtra, random: SeededRandom): void => {
     if (extra === 'roofBox') {
         mesh.box('metalDark', [-0.4, 1.42, -0.8], [0.4, 1.55, 0.0]);
+        return;
+    }
+    if (extra === 'roofRack') {
+        for (const z of [-0.75, -0.05]) mesh.box('metalDark', [-0.55, 1.42, z - 0.02], [0.55, 1.455, z + 0.02]);
+        for (const x of [-0.5, 0.5]) mesh.box('metalDark', [x - 0.015, 1.455, -0.78], [x + 0.015, 1.47, -0.02]);
+        const load = random.pick(['plank', 'pipe', 'crate', 'bare'] as const);
+        if (load === 'plank')
+            mesh.orientedBox(
+                'teak',
+                [random.range(-0.2, 0.2), 1.5, -0.4],
+                [0.2, 0.04, 2.4],
+                [0, random.range(-0.1, 0.1), 0],
+            );
+        else if (load === 'pipe') mesh.tube('metalRust', [0.2, 1.5, -1.5], [0.2, 1.5, 0.6], 0.05, 8);
+        else if (load === 'crate') mesh.box('cardboard', [-0.35, 1.47, -0.7], [0.3, 1.8, -0.1]);
+        return;
+    }
+    if (extra === 'taxiSign') {
+        mesh.roundedBox('plasticWhite', [-0.25, 1.42, -0.42], [0.25, 1.54, -0.24], 0.03, 1);
+        mesh.box('plasticYellow', [-0.2, 1.46, -0.241], [0.2, 1.51, -0.239], ['n']);
+        return;
+    }
+    if (extra === 'bonnetCone') {
+        // Someone put it there for a reason; no one remembers what.
+        mesh.lathe(
+            'signOrange',
+            [random.range(-0.2, 0.2), 0.94, random.range(1.3, 1.7)],
+            [
+                [0, 0],
+                [0.1, 0],
+                [0.1, 0.02],
+                [0.05, 0.03],
+                [0.015, 0.3],
+                [0, 0.31],
+            ],
+            8,
+        );
+        return;
+    }
+    if (extra === 'wipers') {
+        // Both wipers stood up off the glass, as if someone meant to clear it and never did.
+        for (const x of [-0.35, 0.3])
+            mesh.orientedBox('metalDark', [x, 1.12, 0.78], [0.012, 0.012, 0.45], [0.53, 0, x > 0 ? -0.5 : 0.5]);
         return;
     }
     // The windscreen falls from the roof at z 0.2 to the bonnet at z 0.95.
@@ -567,6 +616,24 @@ const drawExtra = (mesh: MeshBatcher, extra: 'ticket' | 'roofBox' | 'leaflets'):
         [wide, 0.008, 0.11],
         [0.53, 0, 0.1],
     );
+};
+
+/** The small wear of a car that has been left: an aerial, rust at the sills, mud flaps, a loose exhaust. */
+const drawWear = (mesh: MeshBatcher, random: SeededRandom, roofFree: boolean): void => {
+    if (roofFree && random.chance(0.25))
+        mesh.tube('metalDark', [0.5, 1.4, -0.3], [0.52 + random.range(-0.05, 0.05), 2.1, -0.35], 0.006, 4);
+    for (const side of [-1, 1])
+        if (random.chance(0.25)) {
+            const z = random.range(-1.9, 1.9);
+            mesh.box(
+                'metalRust',
+                [side * (halfWidth + 0.004) - 0.012, 0.36, z - random.range(0.08, 0.3)],
+                [side * (halfWidth + 0.004) + 0.012, random.range(0.45, 0.6), z + random.range(0.08, 0.3)],
+            );
+        }
+    if (random.chance(0.2))
+        for (const x of [-0.74, 0.74]) mesh.box('rubber', [x - 0.12, 0.1, -1.83], [x + 0.12, 0.36, -1.815]);
+    if (random.chance(0.4)) mesh.tube('chrome', [random.pick([-0.5, 0.5]), 0.26, -2.0], [-0.5, 0.26, -2.38], 0.035, 6);
 };
 
 /** A car, its bonnet towards +z, in `paint`: lofted body, glass, bumpers, lamps, mirrors and wheels. */
@@ -581,7 +648,9 @@ export const addCar = (
         stretch?: number;
         end?: number;
         /** A small thing left on a parked car: a ticket under the wiper, or a box strapped to the roof. */
-        extra?: 'ticket' | 'roofBox' | 'leaflets';
+        extra?: CarExtra;
+        /** Whether to wear the small marks of age: an aerial, rust, mud flaps. */
+        worn?: boolean;
         /** Doors left standing open, on a parked car that is whole. */
         open?: OpenDoors;
     } = {},
@@ -604,7 +673,24 @@ export const addCar = (
             return;
         }
         drawCar(context.mesh, spec);
-        if (options.extra && spec.state === 'parked' && form === 'whole') drawExtra(context.mesh, options.extra);
+        const plain = spec.state === 'parked' && form === 'whole';
+        if (options.extra && plain) drawExtra(context.mesh, options.extra, context.random);
+        const roofFree = !options.extra || !crowdsRoof.includes(options.extra);
+        if (options.worn && plain && spec.model !== 'twin') drawWear(context.mesh, context.random, roofFree);
+        // A parked car's roof and bonnet are flat enough to leave things on.
+        if (spec.state === 'parked' && (form === 'whole' || form === 'twoFaced')) {
+            if (roofFree && spec.model !== 'twin') {
+                const tail = spec.model === 'estate' ? -1.85 : -0.7;
+                context.addSurface({ x0: -0.4, z0: tail, x1: 0.4, z1: 0.05 }, 1.415, 'table');
+            }
+            if (options.extra !== 'bonnetCone')
+                for (const end of spec.model === 'twin' ? [-1, 1] : [1])
+                    context.addSurface(
+                        { x0: -0.4, z0: Math.min(end * 1.35, end * 1.7), x1: 0.4, z1: Math.max(end * 1.35, end * 1.7) },
+                        0.935,
+                        'table',
+                    );
+        }
         const { open } = options;
         if (open && spec.state === 'parked' && form === 'whole' && spec.model !== 'twin')
             for (const door of open.doors) {
@@ -632,15 +718,34 @@ export const addParkedCar = (
     const flat = random.chance(0.1) ? random.pick([-1, 1]) * 0.03 : 0;
     const pose = { ...placement.pose, yaw: (placement.pose?.yaw ?? 0) + random.range(-0.05, 0.05), roll: flat };
     const askewPlacement: PropPlacement = { ...placement, pose };
-    const extra = random.weighted({ none: 8, ticket: 1, roofBox: 0.6, leaflets: 0.6 });
+    const extra = random.weighted<CarExtra | 'none'>({
+        none: 8,
+        ticket: 1,
+        roofBox: 0.6,
+        leaflets: 0.6,
+        roofRack: 0.7,
+        taxiSign: 0,
+        bonnetCone: 0.25,
+        wipers: 0.5,
+    });
     const model: CarModel = random.chance(0.3) ? 'estate' : 'saloon';
     const state: CarState = form !== 'melted' && random.chance(coverOdds) ? 'covered' : 'parked';
     const open =
         form === 'whole' && state === 'parked' && random.chance(0.12)
             ? openDoorsOf(context, askewPlacement, model, random)
             : undefined;
-    addCar(context, askewPlacement, random.pick(carPaints), {
-        extra: extra === 'none' ? undefined : extra,
+    // Mostly the faded paints, now and then a cab in yellow, bare primer, a rusted shell or a green one.
+    const livery = random.weighted<MaterialKey | 'carPaint'>({
+        carPaint: 8,
+        paintYellow: 0.5,
+        metalPaint: 0.4,
+        metalRust: 0.3,
+        paintGreen: 0.4,
+    });
+    const taxi = livery === 'paintYellow' && form === 'whole' && state === 'parked';
+    addCar(context, askewPlacement, livery === 'carPaint' ? random.pick(carPaints) : livery, {
+        extra: taxi ? 'taxiSign' : extra === 'none' ? undefined : extra,
+        worn: random.chance(0.5),
         model,
         state,
         form,

@@ -15,7 +15,14 @@ import {
     spaces,
 } from '../../construction/floorPlan';
 import { addShowerStall } from '../../construction/props/serviceProps';
-import { addBench, addLounger, addPlant } from '../../construction/props/spaProps';
+import {
+    addBench,
+    addLounger,
+    addPlant,
+    addPoolsideTable,
+    addSpaStool,
+    addTowelStand,
+} from '../../construction/props/spaProps';
 import { muralMaterials } from '../../materials/materialCatalog';
 import { expandRect, rectAround, rectCenter } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
@@ -118,7 +125,10 @@ const steamRoom = (context: ChunkContext, room: PlanRoom): void => {
             side,
             2,
             [1.8, 0.6],
-            (placement) => addBench(context, nudged(random, placement, 0.03)),
+            (placement) => {
+                if (random.chance(0.2)) addSpaStool(context, nudged(random, placement, 0.6));
+                else addBench(context, nudged(random, placement, 0.03), random.range(1.4, 1.8));
+            },
             0.35,
         );
     }
@@ -150,6 +160,21 @@ const restRoom = (context: ChunkContext, room: PlanRoom): void => {
         1.05,
     );
     cornerPlant(context, room);
+    const [corner, ...rest] = random.shuffle([...roomSides(room).long]);
+    const kit = claimAgainstRoomWall(
+        context,
+        room.rect,
+        rest[0] ?? corner,
+        [0.9, 0.5],
+        0.3,
+        random.pick([-1, 1]) * 0.8,
+    );
+    if (!kit) return;
+
+    const roll = random.next();
+    if (roll < 0.4) addTowelStand(context, kit);
+    else if (roll < 0.7) addPoolsideTable(context, nudged(random, kit, 0.4));
+    else addSpaStool(context, nudged(random, kit, 0.6));
 };
 
 /** Furnishes a small room off the baths as one of the things a bath house needs, or leaves it bare. */
@@ -214,10 +239,14 @@ const hallMural = (context: ChunkContext, frame: AxisFrame, along: Vec2, across:
 /** Loungers in a row down the hall, beside the pool, wherever the floor is free. */
 const loungersAlong = (context: ChunkContext, frame: AxisFrame, across: number, along: Vec2): void => {
     const turns = frame.facingAlong(1);
-    for (let at = along[0] + 1.2; at <= along[1] - 1.2; at += 2.3) {
+    for (let at = along[0] + 1.2; at <= along[1] - 1.2; at += context.random.range(2.1, 2.8)) {
         const footprint = frame.rect([at - 1, at + 1], [across - 0.45, across + 0.45]);
-        if (context.random.chance(0.75) && context.placement.claim(footprint))
-            addLounger(context, nudged(context.random, { position: frame.point(at, across), turns }, 0.12, 0.1));
+        if (!context.random.chance(0.75) || !context.placement.claim(footprint)) continue;
+
+        addLounger(context, nudged(context.random, { position: frame.point(at, across), turns }, 0.12, 0.1));
+        const table = frame.point(at + 1.1, across);
+        if (context.random.chance(0.25) && context.placement.claim(rectAround(table, 0.3)))
+            addPoolsideTable(context, { position: table, turns: randomTurns(context.random) });
     }
 };
 
@@ -452,7 +481,10 @@ const benchesRound = (context: ChunkContext, room: PlanRoom): void => {
     const { random } = context;
     for (const side of random.shuffle([...sides]).slice(0, 2)) {
         const placement = claimAgainstRoomWall(context, room.rect, side, [1.9, 0.6], 0.35);
-        if (placement && random.chance(0.7)) addBench(context, nudged(random, placement, 0.04));
+        if (!placement || !random.chance(0.7)) continue;
+
+        if (random.chance(0.2)) addTowelStand(context, nudged(random, placement, 0.04));
+        else addBench(context, nudged(random, placement, 0.04), random.range(1.5, 1.9));
     }
 };
 

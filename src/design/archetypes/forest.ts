@@ -14,7 +14,7 @@ import {
     type TreeKind,
 } from '../../construction/props/forestProps';
 import { addDiningTable } from '../../construction/props/homeProps';
-import { addLoneDoorframe } from '../../construction/props/outdoorProps';
+import { addLoneDoorframe, addParkBench, addPicnicTable } from '../../construction/props/outdoorProps';
 import { addCairn, addStandingRing } from '../../construction/props/sculptureProps';
 import { addBench } from '../../construction/props/spaProps';
 import { expandRect, rectAround } from '../../shared/rect';
@@ -24,12 +24,19 @@ import { anyWay, askew, axisFrame, layTrails, preferredAxis, randomTurns, type T
 
 type Planting = { attempts: number; kinds: Partial<Record<TreeKind, number>>; height: Vec2; spacing: number };
 
-const girthOf = (kind: TreeKind, context: ChunkContext): number =>
-    kind === 'broadleaf'
-        ? context.random.range(0.2, 0.42)
-        : kind === 'conifer'
-          ? context.random.range(0.14, 0.26)
-          : context.random.range(0.16, 0.3);
+const girthOf = (kind: TreeKind, context: ChunkContext): number => {
+    const { random } = context;
+    switch (kind) {
+        case 'broadleaf':
+            return random.range(0.2, 0.42);
+        case 'conifer':
+            return random.range(0.14, 0.26);
+        case 'birch':
+            return random.range(0.09, 0.17);
+        default:
+            return random.range(0.16, 0.3);
+    }
+};
 
 /** Plants a tree at `position` if there is room for its trunk and `spacing` round it. */
 const plantAt = (context: ChunkContext, position: Vec2, kind: TreeKind, height: number, spacing: number): boolean => {
@@ -37,7 +44,7 @@ const plantAt = (context: ChunkContext, position: Vec2, kind: TreeKind, height: 
     if (!context.placement.claim(rectAround(position, girth + spacing), { borderMargin: 0.3 })) return false;
 
     // Trunks lean, the dead ones most, and none stands quite as straight as its neighbour.
-    const tilt = kind === 'dead' ? 0.1 : kind === 'conifer' ? 0.03 : 0.06;
+    const tilt = kind === 'dead' ? 0.1 : kind === 'conifer' ? 0.03 : kind === 'birch' ? 0.08 : 0.06;
     addTree(context, { position, turns: 0, pose: askew(context.random, Math.PI, tilt) }, { kind, girth, height });
     return true;
 };
@@ -55,7 +62,7 @@ const scatterTrees = (context: ChunkContext, { attempts, kinds, height, spacing 
 const undergrowth = (context: ChunkContext, amount: { ferns: number; deadwood: number }): void => {
     const { random, size, placement } = context;
     const spot = (): Vec2 => [random.range(1, size - 1), random.range(1, size - 1)];
-    for (let log = random.integer(0, amount.deadwood); log > 0; log--) {
+    for (let log = random.integer(0, amount.deadwood + 1); log > 0; log--) {
         const [position, length] = [spot(), random.range(2, 4.6)];
         const placed = anyWay(random, position);
         const yaw = placed.pose?.yaw ?? 0;
@@ -67,12 +74,12 @@ const undergrowth = (context: ChunkContext, amount: { ferns: number; deadwood: n
         const footprint = placed.turns % 2 ? rectAround(position, hz, hx) : rectAround(position, hx, hz);
         if (placement.claim(footprint)) addFallenLog(context, placed, length, random.range(0.16, 0.38));
     }
-    for (let stump = random.integer(0, amount.deadwood + 1); stump > 0; stump--) {
+    for (let stump = random.integer(0, amount.deadwood + 2); stump > 0; stump--) {
         const position = spot();
         if (placement.claim(rectAround(position, 0.5)))
             addStump(context, { position, turns: 0, pose: askew(random, Math.PI, 0.05) }, random.range(0.22, 0.45));
     }
-    for (let boulder = random.integer(0, 2); boulder > 0; boulder--) {
+    for (let boulder = random.integer(0, 3); boulder > 0; boulder--) {
         const [position, radius] = [spot(), random.range(0.3, 1)];
         if (placement.claim(rectAround(position, radius + 0.1))) addBoulder(context, position, radius);
     }
@@ -81,7 +88,7 @@ const undergrowth = (context: ChunkContext, amount: { ferns: number; deadwood: n
         if (placement.isFree(rectAround(position, 0.3)))
             addFern(context, { position, turns: 0, pose: askew(random, Math.PI, 0.1) }, random.range(0.35, 1));
     }
-    for (let stones = random.integer(0, 3); stones > 0; stones--) {
+    for (let stones = random.integer(0, 4); stones > 0; stones--) {
         const position = spot();
         if (placement.isFree(rectAround(position, 0.45)))
             addStones(context, { position, turns: 0, pose: askew(random, Math.PI) });
@@ -91,7 +98,7 @@ const undergrowth = (context: ChunkContext, amount: { ferns: number; deadwood: n
         if (placement.isFree(rectAround(position, 0.8)))
             addBoughs(context, { position, turns: 0, pose: askew(random, Math.PI) });
     }
-    for (let clump = random.integer(1, 4); clump > 0; clump--) {
+    for (let clump = random.integer(1, 6); clump > 0; clump--) {
         const position = spot();
         if (placement.isFree(rectAround(position, 0.3)))
             addToadstools(context, { position, turns: 0, pose: askew(random, Math.PI) });
@@ -143,6 +150,27 @@ const lanternPost = (context: ChunkContext, trails: Trail[]): void => {
     addHangingLantern(context, hook, random.chance(0.6));
 };
 
+/** Somewhere to stop beside a trail: a park bench facing it, or a picnic table, with a lantern post by it now and then. */
+const restStop = (context: ChunkContext, trails: Trail[]): void => {
+    const { random, placement } = context;
+    const trail = trails.length ? random.pick(trails) : undefined;
+    if (!trail || trail.points.length < 14) return;
+
+    const index = random.integer(7, trail.points.length - 5);
+    const side = random.chance(0.5) ? 1 : -1;
+    const offset = random.chance(0.5) ? 1.7 : 2.3;
+    const position = besideTrail(trail, index, side * offset);
+    const toward = trail.points[index];
+    if (!position) return;
+
+    const turns = turnsToward([toward[0] - position[0], toward[1] - position[1]]);
+    if (random.chance(0.35)) {
+        if (placement.claim(rectAround(position, 1.5), { borderMargin: 0.4 }))
+            addPicnicTable(context, { position, turns, pose: askew(random, 0.1) });
+    } else if (placement.claim(rectAround(position, 1.1), { borderMargin: 0.4 }))
+        addParkBench(context, { position, turns, pose: askew(random, 0.1) }, random.range(1.4, 2));
+};
+
 /**
  * A path through a dark wood: trunks close on either side, crowns meeting overhead so the day comes
  * through only in scraps, ferns and fallen trees between them, and now and then a marked post or a
@@ -159,13 +187,14 @@ const forestPath: Archetype = {
         context.placement.reserve(rectAround(hub, 1.2));
         scatterTrees(context, {
             attempts: 150,
-            kinds: { broadleaf: 3, conifer: 1.6, dead: 0.6 },
+            kinds: { broadleaf: 3, conifer: 1.6, dead: 0.6, birch: 1.2 },
             height: [7, 12],
             spacing: 0.5,
         });
-        undergrowth(context, { ferns: random.integer(14, 26), deadwood: 2 });
+        undergrowth(context, { ferns: random.integer(10, 28), deadwood: random.integer(1, 3) });
         markTrails(context, trails);
         if (random.chance(0.35)) lanternPost(context, trails);
+        if (random.chance(0.4)) restStop(context, trails);
     },
 };
 
@@ -230,10 +259,40 @@ const centrepieces = {
             { position: center, turns: randomTurns(context.random), pose: askew(context.random, 0.15) },
             { seats: 6, chairs: true },
         ),
+    picnic: (context: ChunkContext, center: Vec2) =>
+        addPicnicTable(context, {
+            position: center,
+            turns: randomTurns(context.random),
+            pose: askew(context.random, 0.2),
+        }),
+    stumps: (context: ChunkContext, center: Vec2) => {
+        // Stumps in a ring round a place where a fire was, each sat on and left.
+        const { random } = context;
+        const count = random.integer(4, 7);
+        const start = random.range(0, Math.PI * 2);
+        const ring = random.range(1.1, 1.5);
+        for (let stump = 0; stump < count; stump++) {
+            const angle = start + (stump / count) * Math.PI * 2 + random.range(-0.2, 0.2);
+            const position: Vec2 = [center[0] + Math.cos(angle) * ring, center[1] + Math.sin(angle) * ring];
+            addStump(context, { position, turns: 0, pose: askew(random, Math.PI, 0.04) }, random.range(0.2, 0.3));
+        }
+        context.mesh.cylinder('darkPaint', center, 0.5, [0, 0.015], { segments: 10 });
+        for (let ember = random.integer(2, 4); ember > 0; ember--)
+            context.mesh.tube(
+                'deadwood',
+                [center[0] + random.range(-0.3, 0.3), 0.03, center[1] + random.range(-0.3, 0.3)],
+                [center[0] + random.range(-0.3, 0.3), 0.08, center[1] + random.range(-0.3, 0.3)],
+                0.025,
+                4,
+            );
+    },
     bench: (context: ChunkContext, center: Vec2) => {
         const { random, mesh } = context;
         // Along the lantern's post, so the post stands at its end, not in front of it.
-        addBench(context, { position: center, turns: random.pick([0, 2] as const) }, 1.8);
+        const length = random.range(1.5, 2);
+        const at = { position: center, turns: random.pick([0, 2] as const) };
+        if (random.chance(0.5)) addParkBench(context, at, length);
+        else addBench(context, at, 1.8);
         const [x, z] = center;
         const ground = context.groundHeight(center);
         mesh.box('deadwood', [x + 1.25, ground - 0.3, z - 0.05], [x + 1.35, ground + 2.1, z + 0.05]);
@@ -258,18 +317,25 @@ const clearing: Archetype = {
         context.flatten(rectAround(center, radius - 0.6));
         const trails = layTrails(context, center, 0.8);
         context.placement.reserve(rectAround(center, radius));
-        centrepieces[random.weighted({ stones: 2, cairn: 1, ring: 1, doorframe: 1, supper: 1, bench: 1.5 })](
-            context,
-            center,
-            radius,
-        );
+        centrepieces[
+            random.weighted({
+                stones: 2,
+                cairn: 1,
+                ring: 1,
+                doorframe: 1,
+                supper: 1,
+                bench: 1.5,
+                picnic: 1,
+                stumps: 1.2,
+            })
+        ](context, center, radius);
         scatterTrees(context, {
             attempts: 140,
-            kinds: { broadleaf: 3, conifer: 1, dead: 1 },
+            kinds: { broadleaf: 3, conifer: 1, dead: 1, birch: 1.4 },
             height: [8, 13],
             spacing: 0.45,
         });
-        undergrowth(context, { ferns: random.integer(10, 18), deadwood: 1 });
+        undergrowth(context, { ferns: random.integer(6, 20), deadwood: random.integer(1, 2) });
         markTrails(context, trails);
     },
 };
@@ -310,11 +376,15 @@ const pinewood: Archetype = {
                 if (random.chance(0.08)) continue;
 
                 const position = frame.point(along + random.range(-0.15, 0.15), across + random.range(-0.15, 0.15));
-                const kind: TreeKind = random.chance(0.1) ? 'dead' : random.chance(0.05) ? 'broadleaf' : 'conifer';
+                const kind: TreeKind = random.chance(0.1)
+                    ? 'dead'
+                    : random.chance(0.06)
+                      ? random.pick(['broadleaf', 'birch'] as const)
+                      : 'conifer';
                 plantAt(context, position, kind, random.range(10, 15), 0.25);
             }
         }
-        undergrowth(context, { ferns: random.integer(3, 8), deadwood: 2 });
+        undergrowth(context, { ferns: random.integer(2, 9), deadwood: random.integer(1, 3) });
     },
 };
 

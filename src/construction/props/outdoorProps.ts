@@ -72,17 +72,21 @@ export const addUtilityPole = (context: ChunkContext, placement: PropPlacement, 
     const anchors: WireAnchors = [];
     context.withFrame(placement, () => {
         const { mesh, random } = context;
-        mesh.cylinder('concrete', [0, 0], 0.17, [0, height], { topRadius: 0.1, segments: 12 });
-        mesh.lathe('concrete', [0, height, 0], poleCap, 12);
-        const arm = height - 0.55;
-        mesh.roundedBox('metalDark', [-1, arm - 0.06, -0.05], [1, arm + 0.06, 0.07], 0.01, 1);
-        for (const side of [-1, 1]) mesh.tube('metalDark', [side * 0.6, arm - 0.04, 0], [0, arm - 0.6, 0], 0.018, 6);
+        // Concrete, old timber or a steel mast; a long arm or a short one.
+        const material: MaterialKey = random.pick(['concrete', 'concrete', 'deadwood', 'metalDark'] as const);
+        const reach = random.range(0.9, 1.25);
+        mesh.cylinder(material, [0, 0], 0.17, [0, height], { topRadius: 0.1, segments: 12 });
+        mesh.lathe(material, [0, height, 0], poleCap, 12);
+        const arm = height - random.range(0.45, 0.7);
+        mesh.roundedBox('metalDark', [-reach, arm - 0.06, -0.05], [reach, arm + 0.06, 0.07], 0.01, 1);
+        for (const side of [-1, 1])
+            mesh.tube('metalDark', [side * reach * 0.6, arm - 0.04, 0], [0, arm - 0.6, 0], 0.018, 6);
         mesh.box('metalDark', [-0.13, arm - 0.1, -0.13], [0.13, arm + 0.1, -0.1]);
         mesh.box('metalDark', [-0.04, height - 0.1, -0.02], [0.04, height + 0.05, 0.12]);
         for (const [x, y, z] of [
-            [-0.85, arm + 0.06, 0],
+            [-(reach - 0.15), arm + 0.06, 0],
             [0, height + 0.05, 0.05],
-            [0.85, arm + 0.06, 0],
+            [reach - 0.15, arm + 0.06, 0],
         ] as Vec3[]) {
             addInsulator(mesh, [x, y, z]);
             anchors.push(mesh.toChunk([x, y + 0.14, z]));
@@ -95,12 +99,24 @@ export const addUtilityPole = (context: ChunkContext, placement: PropPlacement, 
         }
         if (random.chance(0.3)) {
             // A cut wire left hanging from the crossarm's end.
-            const [x, drop] = [random.pick([-0.85, 0.85]), random.range(0.8, 2.2)];
+            const [x, drop] = [random.pick([-1, 1]) * (reach - 0.15), random.range(0.8, 2.2)];
             mesh.tube('rubber', [x, arm + 0.1, 0], [x + random.range(-0.1, 0.1), arm + 0.1 - drop, 0.05], 0.012, 4);
+        }
+        if (random.chance(0.25)) {
+            // A grey junction box bolted low on the -z side, its door ajar.
+            const y = random.range(1.2, 1.8);
+            mesh.box('metalPaint', [-0.18, y, -0.3], [0.18, y + 0.45, -0.14]);
+            if (random.chance(0.5))
+                mesh.orientedBox(
+                    'metalPaint',
+                    [0.28, y + 0.22, -0.42],
+                    [0.02, 0.42, 0.3],
+                    [0, random.range(0.7, 1.4), 0],
+                );
         }
         const notice = random.range(2.3, 3.1);
         mesh.box(
-            random.pick(['plasticYellow', 'plasticWhite', 'plasticRed'] as const),
+            random.pick(['plasticYellow', 'plasticWhite', 'plasticRed', 'signOrange'] as const),
             [-0.06, notice, 0.14],
             [0.06, notice + 0.25, 0.16],
             ['n'],
@@ -126,29 +142,65 @@ export const addWires = (context: ChunkContext, from: WireAnchors, to: WireAncho
     }
 };
 
-/** Precast panels lying where they were dropped, one on another on timber bearers, rebar showing. */
-export const addSlabPile = (context: ChunkContext, placement: PropPlacement, material: MaterialKey = 'panelConcrete') =>
+/** Panels stood on edge in a steel rack, leaning together the way they were left to cure. */
+const drawPanelRack = (context: ChunkContext, material: MaterialKey, length: number): void => {
+    const { mesh, random } = context;
+    const panels = random.integer(3, 6);
+    const lean = random.range(0.06, 0.14);
+    const gap = 0.2;
+    const span = panels * gap;
+    for (let panel = 0; panel < panels; panel++) {
+        const x = -span / 2 + panel * gap + gap / 2;
+        mesh.orientedBox(material, [x + lean * 0.4, 0.75, 0], [0.12, 1.5, length], [0, 0, -lean], 0.015);
+    }
+    for (const z of [-length * 0.4, length * 0.4]) {
+        mesh.box('metalRust', [-span / 2 - 0.12, 0, z - 0.03], [span / 2 + 0.12, 0.05, z + 0.03]);
+        for (const x of [-span / 2 - 0.1, span / 2 + 0.1])
+            mesh.box('metalRust', [x - 0.03, 0, z - 0.03], [x + 0.03, 1.2, z + 0.03]);
+    }
+    context.addBoxCollider({ x0: -span / 2 - 0.25, z0: -length / 2 - 0.1, x1: span / 2 + 0.25, z1: length / 2 + 0.1 });
+};
+
+/**
+ * Precast panels lying where they were dropped, one on another on bearers, rebar showing, or, now and then,
+ * stood on edge in a rack. The top panel of a pile is a flat top to leave things on.
+ */
+export const addSlabPile = (context: ChunkContext, placement: PropPlacement, material?: MaterialKey) =>
     context.withFrame(placement, () => {
         const { random, mesh } = context;
-        const count = random.integer(1, 3);
-        const [width, depth] = [random.range(2.2, 3.2), random.range(0.9, 1.4)];
+        const stone: MaterialKey =
+            material ?? random.pick(['panelConcrete', 'panelConcrete', 'concrete', 'sandstone'] as const);
+        if (!material && random.chance(0.12)) {
+            drawPanelRack(context, stone, random.range(1.4, 2.2));
+            return;
+        }
+        const bearer: MaterialKey = random.pick(['teak', 'deadwood', 'deadwood', 'metalRust'] as const);
+        const count = random.integer(1, 4);
+        const [width, depth] = [random.range(1.8, 3.4), random.range(0.8, 1.5)];
         let y = -0.1;
+        let top = { dx: 0, dz: 0, w: width };
         for (let level = 0; level < count; level++) {
             const [dx, dz] = [random.range(-0.25, 0.25), random.range(-0.15, 0.15)];
-            const thickness = level ? random.range(0.14, 0.2) : random.range(0.24, 0.3);
+            const thickness = level ? random.range(0.12, 0.22) : random.range(0.22, 0.32);
             // Each panel sits a little turned on the one below, and now and then a corner has snapped off.
             mesh.withFrame({ position: [dx, dz], turns: 0, pose: { yaw: level ? random.range(-0.2, 0.2) : 0 } }, () => {
-                const w = width * (level ? random.range(0.8, 1) : 1);
-                mesh.roundedBox(material, [-w / 2, y, -depth / 2], [w / 2, y + thickness, depth / 2], 0.025, 1);
+                const w = width * (level ? random.range(0.7, 1) : 1);
+                top = { dx, dz, w };
+                mesh.roundedBox(stone, [-w / 2, y, -depth / 2], [w / 2, y + thickness, depth / 2], 0.025, 1);
                 if (random.chance(0.35)) {
                     const [sx, sz] = [random.pick([-1, 1]), random.pick([-1, 1])];
                     mesh.orientedBox(
-                        material,
+                        stone,
                         [sx * (w / 2 + 0.12), 0.02, sz * (depth / 2 - 0.1)],
                         [0.3, 0.12, 0.22],
                         [random.range(-0.3, 0.3), random.range(0, Math.PI), random.range(-0.3, 0.3)],
                         0.02,
                     );
+                }
+                // Lifting loops cast into the edge, and the rebar sticking out of the ends.
+                if (random.chance(0.3)) {
+                    const sx = random.pick([-1, 1]);
+                    mesh.torus('metalRust', [sx * (w / 2 - 0.02), y + thickness * 0.5, 0], 0.06, 0.01, { axis: 'x' });
                 }
                 for (let bar = 0; bar < 4; bar++) {
                     if (random.chance(0.15)) continue;
@@ -168,20 +220,34 @@ export const addSlabPile = (context: ChunkContext, placement: PropPlacement, mat
             });
             y += thickness;
             if (level < count - 1) {
-                for (const x of [-width * 0.3, width * 0.3])
+                const bearers = random.chance(0.3) ? 3 : 2;
+                for (let index = 0; index < bearers; index++) {
+                    const x = (index / (bearers - 1) - 0.5) * width * 0.6;
                     mesh.box(
-                        'teak',
+                        bearer,
                         [dx + x - 0.05, y, dz - depth / 2 + 0.05],
                         [dx + x + 0.05, y + 0.08, dz + depth / 2 - 0.05],
                     );
+                }
                 y += 0.08;
             }
         }
+        // The top panel, less its snapped corners and the yaw it settled with.
+        context.addSurface(
+            {
+                x0: top.dx - top.w * 0.36,
+                z0: top.dz - depth * 0.3,
+                x1: top.dx + top.w * 0.36,
+                z1: top.dz + depth * 0.3,
+            },
+            y,
+            'table',
+        );
         if (random.chance(0.3)) {
             // A panel dropped against the pile's long side, leaning on its edge.
             const lean = random.range(0.2, 0.4);
             mesh.orientedBox(
-                material,
+                stone,
                 [0, 0.5, depth / 2 + 0.3],
                 [width * 0.6, 0.9, 0.14],
                 [-lean, random.range(-0.1, 0.1), 0],
@@ -219,8 +285,18 @@ export const addColumnStump = (
         const { mesh, random } = context;
         const radius = options.radius ?? 0.4;
         const material = options.material ?? 'sandstone';
-        mesh.roundedBox(material, [-radius - 0.15, -0.4, -radius - 0.15], [radius + 0.15, 0.2, radius + 0.15], 0.03, 1);
-        mesh.torus(material, [0, 0.27, 0], radius + 0.02, 0.07, { axis: 'y' });
+        // A square plinth or a round one, a moulded ring or none, flutes deep, shallow or worn away.
+        const flutes = random.pick([0, 8, 12, 16, 16] as const);
+        if (random.chance(0.7))
+            mesh.roundedBox(
+                material,
+                [-radius - 0.15, -0.4, -radius - 0.15],
+                [radius + 0.15, 0.2, radius + 0.15],
+                0.03,
+                1,
+            );
+        else mesh.cylinder(material, [0, 0], radius + 0.2, [-0.4, 0.2], { segments: 12 });
+        if (random.chance(0.8)) mesh.torus(material, [0, 0.27, 0], radius + 0.02, 0.07, { axis: 'y' });
         const top = options.height;
         const drums = Math.max(1, Math.round((top - 0.3) / 0.9));
         for (let drum = 0; drum < drums; drum++) {
@@ -229,9 +305,9 @@ export const addColumnStump = (
                 segments: 24,
                 capped: drum === drums - 1,
             });
-            addFlutes(mesh, material, radius - 0.005, [y0 + 0.02, y1 - 0.02], 16);
+            if (flutes) addFlutes(mesh, material, radius - 0.005, [y0 + 0.02, y1 - 0.02], flutes);
         }
-        for (let chip = 0; chip < 3; chip++) {
+        for (let chip = random.integer(1, 5); chip > 0; chip--) {
             const angle = random.range(0, Math.PI * 2);
             const r = random.range(0, radius * 0.6);
             mesh.orientedBox(
@@ -274,25 +350,22 @@ export const addColumnStump = (
 export const addSwingSet = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
-        const half = 1.6;
-        const top = 2.3;
+        const half = random.range(1.35, 1.8);
+        const top = random.range(2.1, 2.5);
+        const frame: MaterialKey = random.pick(['metalRust', 'metalRust', 'metalPaint', 'metalDark'] as const);
         for (const x of [-half, half]) {
             for (const z of [-0.8, 0.8]) {
-                mesh.tube('metalRust', [x, 0, z], [x, top, 0], 0.035, 8);
+                mesh.tube(frame, [x, 0, z], [x, top, 0], 0.035, 8);
                 mesh.cylinder('concrete', [x, z], 0.08, [-0.05, 0.04], { segments: 8 });
             }
-            mesh.tube('metalRust', [x, 0.9, -0.48], [x, 0.9, 0.48], 0.022, 6);
-            mesh.sphere('metalRust', [x, top, 0], 0.06, 8);
+            mesh.tube(frame, [x, 0.9, -0.48], [x, 0.9, 0.48], 0.022, 6);
+            mesh.sphere(frame, [x, top, 0], 0.06, 8);
             context.addCircleCollider([x, -0.8], 0.1);
             context.addCircleCollider([x, 0.8], 0.1);
         }
-        mesh.tube('metalRust', [-half, top, 0], [half, top, 0], 0.045, 10);
-        for (const x of random.pick([
-            [-0.7, 0.7],
-            [-0.7, 0.7],
-            [-1, 0, 1],
-            [-0.9, 0.3],
-        ])) {
+        mesh.tube(frame, [-half, top, 0], [half, top, 0], 0.045, 10);
+        const stations = random.pick([[-0.7, 0.7], [-0.7, 0.7], [-1, 0, 1], [-0.9, 0.3], [0], [-0.5, 0.5, 1.1]]);
+        for (const x of stations) {
             const swing = random.range(-0.2, 0.2);
             const seat = random.chance(0.2) ? 1.6 : random.range(0.4, 0.6);
             if (random.chance(0.15)) {
@@ -300,7 +373,9 @@ export const addSwingSet = (context: ChunkContext, placement: PropPlacement): vo
                 mesh.tube('metalDark', [x, top - 0.06, 0], [x + swing * 0.3, top - 1.1, swing], 0.006, 4);
                 continue;
             }
-            for (const dx of [-0.2, 0.2]) {
+            const kind = random.weighted({ sling: 3, plank: 1.5, tyre: 1, cradle: 0.7 });
+            const apart = kind === 'tyre' ? 0.04 : 0.2;
+            for (const dx of kind === 'tyre' ? [0] : [-apart, apart]) {
                 mesh.torus('metalDark', [x + dx, top - 0.06, 0], 0.035, 0.008, { axis: 'z' });
                 const links = Math.round((top - seat) / 0.06);
                 for (let link = 0; link < links; link += 2) {
@@ -309,18 +384,32 @@ export const addSwingSet = (context: ChunkContext, placement: PropPlacement): vo
                     mesh.tube('metalDark', point, [x + dx, point[1] - 0.06, swing * (t + 1 / links)], 0.006, 4);
                 }
             }
-            mesh.extrudeSide(
-                'rubber',
-                [
-                    [swing - 0.1, seat - 0.02],
-                    [swing + 0.1, seat - 0.02],
-                    [swing + 0.11, seat + 0.03],
-                    [swing, seat + 0.0],
-                    [swing - 0.11, seat + 0.03],
-                ],
-                [x - 0.24, x + 0.24],
-                0.01,
-            );
+            if (kind === 'tyre') {
+                mesh.torus('rubber', [x, seat + 0.1, swing], 0.24, 0.07, { axis: 'z' });
+                continue;
+            }
+            if (kind === 'plank') {
+                mesh.orientedBox('teak', [x, seat, swing], [0.5, 0.035, 0.2], [0, 0, 0], 0.008);
+                continue;
+            }
+            const shape: Vec2[] =
+                kind === 'cradle'
+                    ? [
+                          [swing - 0.12, seat + 0.12],
+                          [swing - 0.1, seat - 0.02],
+                          [swing + 0.1, seat - 0.02],
+                          [swing + 0.12, seat + 0.12],
+                          [swing + 0.1, seat + 0.14],
+                          [swing - 0.1, seat + 0.14],
+                      ]
+                    : [
+                          [swing - 0.1, seat - 0.02],
+                          [swing + 0.1, seat - 0.02],
+                          [swing + 0.11, seat + 0.03],
+                          [swing, seat + 0.0],
+                          [swing - 0.11, seat + 0.03],
+                      ];
+            mesh.extrudeSide('rubber', shape, [x - 0.24, x + 0.24], 0.01);
         }
     });
 
@@ -393,24 +482,24 @@ export const addWallFragment = (
 };
 
 /** A moulded architrave on both faces of a free-standing door frame `half` wide and `height` tall. */
-const addArchitraves = (mesh: MeshBatcher, half: number, height: number): void => {
+const addArchitraves = (mesh: MeshBatcher, material: MaterialKey, half: number, height: number): void => {
     for (const [z0, z1] of [
         [0.08, 0.1],
         [-0.1, -0.08],
     ]) {
-        mesh.roundedBox('doorFrame', [-half - 0.15, -0.05, z0], [-half, height + 0.15, z1], 0.008, 1);
-        mesh.roundedBox('doorFrame', [half, -0.05, z0], [half + 0.15, height + 0.15, z1], 0.008, 1);
-        mesh.roundedBox('doorFrame', [-half - 0.15, height, z0], [half + 0.15, height + 0.15, z1], 0.008, 1);
+        mesh.roundedBox(material, [-half - 0.15, -0.05, z0], [-half, height + 0.15, z1], 0.008, 1);
+        mesh.roundedBox(material, [half, -0.05, z0], [half + 0.15, height + 0.15, z1], 0.008, 1);
+        mesh.roundedBox(material, [-half - 0.15, height, z0], [half + 0.15, height + 0.15, z1], 0.008, 1);
         const cornice: [Vec3, Vec3] = [
             [-half - 0.2, height + 0.15, z0 - 0.01],
             [half + 0.2, height + 0.2, z1 + 0.01],
         ];
-        mesh.roundedBox('doorFrame', ...cornice, 0.01, 1);
+        mesh.roundedBox(material, ...cornice, 0.01, 1);
     }
 };
 
 /** A door hanging open by `swing` radians from its hinge at the frame's -x jamb, with colliders along it. */
-const addHangingDoor = (context: ChunkContext, half: number, height: number): void => {
+const addHangingDoor = (context: ChunkContext, material: MaterialKey, half: number, height: number): void => {
     const { mesh, random } = context;
     const swing = random.range(0.6, 1.8);
     const lean = random.range(-0.06, 0.06);
@@ -421,7 +510,16 @@ const addHangingDoor = (context: ChunkContext, half: number, height: number): vo
         height / 2 - 0.08,
         hinge[1] + Math.sin(swing) * (width / 2),
     ];
-    mesh.orientedBox('doorFrame', center, [width, height - 0.2, 0.04], [lean, -swing, 0], 0.01);
+    mesh.orientedBox(material, center, [width, height - 0.2, 0.04], [lean, -swing, 0], 0.01);
+    // Panels pressed into a wooden door, or a glazed light in a painted one.
+    if (material === 'teak' || random.chance(0.4)) {
+        const inset: Vec3 = [
+            hinge[0] + Math.cos(swing) * (width / 2) - Math.sin(swing) * 0.025,
+            height * 0.68,
+            hinge[1] + Math.sin(swing) * (width / 2) + Math.cos(swing) * 0.025,
+        ];
+        mesh.orientedBox('glass', inset, [width * 0.55, height * 0.28, 0.01], [lean, -swing, 0]);
+    }
     for (const y of [0.3, height - 0.4]) mesh.box('metalDark', [-half - 0.01, y, 0], [-half + 0.02, y + 0.1, 0.06]);
     for (const t of [0.35, 0.65, 0.95]) {
         const reach = t * width;
@@ -436,51 +534,109 @@ const addHangingDoor = (context: ChunkContext, half: number, height: number): vo
 export const addLoneDoorframe = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
-        const [half, height] = [0.5, 2.15];
-        for (const x of [-half - 0.1, half])
-            mesh.roundedBox('doorFrame', [x, -0.3, -0.08], [x + 0.1, height, 0.08], 0.01, 1);
-        mesh.roundedBox('doorFrame', [-half - 0.1, height, -0.08], [half + 0.1, height + 0.12, 0.08], 0.01, 1);
-        addArchitraves(mesh, half, height);
-        mesh.roundedBox('doorFrame', [-half, -0.02, -0.1], [half, 0.02, 0.1], 0.01, 1);
-        if (random.chance(0.4)) addHangingDoor(context, half, height);
+        const [half, height] = [random.range(0.44, 0.56), random.range(2.0, 2.3)];
+        const wood: MaterialKey = random.pick([
+            'doorFrame',
+            'doorFrame',
+            'teak',
+            'metalPaint',
+            'plasticWhite',
+        ] as const);
+        for (const x of [-half - 0.1, half]) mesh.roundedBox(wood, [x, -0.3, -0.08], [x + 0.1, height, 0.08], 0.01, 1);
+        mesh.roundedBox(wood, [-half - 0.1, height, -0.08], [half + 0.1, height + 0.12, 0.08], 0.01, 1);
+        if (random.chance(0.8)) addArchitraves(mesh, wood, half, height);
+        const sill: MaterialKey = random.pick(['doorFrame', 'concrete', 'metalDark'] as const);
+        mesh.roundedBox(sill, [-half, -0.02, -0.1], [half, 0.02, 0.1], 0.01, 1);
+        // A fanlight over the head, a number plate, a pair of hinges with nothing hung on them.
+        if (random.chance(0.25)) mesh.box('glass', [-half, height + 0.02, -0.01], [half, height + 0.1, 0.01]);
+        if (random.chance(0.3)) mesh.box('brass', [half + 0.12, 1.45, 0.1], [half + 0.2, 1.52, 0.105]);
+        if (random.chance(0.4)) addHangingDoor(context, wood === 'plasticWhite' ? 'doorFrame' : wood, half, height);
         context.addBoxCollider({ x0: -half - 0.1, z0: -0.08, x1: -half, z1: 0.08 });
         context.addBoxCollider({ x0: half, z0: -0.08, x1: half + 0.1, z1: 0.08 });
     });
 
-/** A tyre, or a short stack of them, lying flat or stood on its edge. */
+/** A tyre, or a short stack of them, lying flat, stood on its edge, filled with earth, or hung from a rope. */
 export const addTyres = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
-        if (random.chance(0.35)) {
+        if (random.chance(0.3)) {
             const radius = random.range(0.28, 0.36);
             mesh.torus('rubber', [0, radius + 0.02, 0], radius, 0.1, { axis: 'z' });
+            if (random.chance(0.4))
+                mesh.cylinder('metalRust', [0, 0], radius * 0.45, [radius - 0.04, radius + 0.08], { segments: 8 });
             context.addCircleCollider([0, 0], radius + 0.1);
             return;
         }
-        const count = random.integer(1, 4);
+        const count = random.integer(1, 5);
         for (let tyre = 0; tyre < count; tyre++) {
-            const [dx, dz] = tyre ? [random.range(-0.05, 0.05), random.range(-0.05, 0.05)] : [0, 0];
-            mesh.torus('rubber', [dx, 0.09 + tyre * 0.17, dz], random.range(0.27, 0.34), 0.09, { axis: 'y' });
+            const [dx, dz] = tyre ? [random.range(-0.06, 0.06), random.range(-0.06, 0.06)] : [0, 0];
+            mesh.torus('rubber', [dx, 0.09 + tyre * 0.17, dz], random.range(0.26, 0.35), 0.09, { axis: 'y' });
+        }
+        const filled = random.chance(0.3);
+        if (filled) {
+            // A planter: earth in the hole and something green that took.
+            const top = 0.09 + (count - 1) * 0.17;
+            mesh.cylinder('forestFloor', [0, 0], 0.17, [top - 0.04, top + 0.05], { segments: 8 });
+            if (random.chance(0.6)) mesh.ellipsoid('fern', [0, top + 0.14, 0], [0.12, 0.1, 0.12], [0, 1, 0], 0, 6);
         }
         context.addCircleCollider([0, 0], 0.42);
     });
+
+/** What was in a trolley when it was let go, if anything. */
+const fillTrolley = (context: ChunkContext): void => {
+    const { mesh, random } = context;
+    switch (random.weighted({ none: 3, box: 1.2, bag: 1.2, coat: 0.6 })) {
+        case 'box':
+            mesh.orientedBox('cardboard', [0, 0.45, -0.05], [0.4, 0.2, 0.34], [0, random.range(-0.3, 0.3), 0], 0.01);
+            break;
+        case 'bag':
+            mesh.ellipsoid(
+                random.pick(['plasticWhite', 'plasticRed', 'fabricDark'] as const),
+                [0.02, 0.5, -0.08],
+                [0.17, 0.2, 0.15],
+                [0, 1, 0],
+                0,
+                6,
+            );
+            break;
+        case 'coat':
+            mesh.orientedBox(
+                'fabricDark',
+                [0, 0.5, -0.05],
+                [0.5, 0.12, 0.4],
+                [0.1, random.range(-0.4, 0.4), 0.15],
+                0.04,
+            );
+            break;
+        default:
+            break;
+    }
+};
 
 /** A supermarket trolley lying on its side in the grass, or standing where it was abandoned. */
 export const addTrolley = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
-        const onSide = random.chance(0.5);
+        const onSide = random.chance(0.45);
+        const frame: MaterialKey = random.pick(['chrome', 'chrome', 'metalRust', 'metalPaint'] as const);
+        const handle: MaterialKey = random.pick(['metalDark', 'plasticRed', 'plasticYellow'] as const);
+        const wires = random.integer(2, 4);
         const draw = (): void => {
-            for (const y of [0.35, 0.55, 0.75]) mesh.tube('chrome', [-0.28, y, -0.45], [-0.28, y, 0.35], 0.008, 4);
-            for (const y of [0.35, 0.55, 0.75]) mesh.tube('chrome', [0.28, y, -0.45], [0.28, y, 0.35], 0.008, 4);
-            for (const z of [-0.45, -0.15, 0.35]) {
-                mesh.tube('chrome', [-0.28, 0.3, z], [-0.28, 0.78, z], 0.008, 4);
-                mesh.tube('chrome', [0.28, 0.3, z], [0.28, 0.78, z], 0.008, 4);
+            for (let rail = 0; rail < wires; rail++) {
+                const y = 0.35 + rail * (0.4 / (wires - 1));
+                mesh.tube(frame, [-0.28, y, -0.45], [-0.28, y, 0.35], 0.008, 4);
+                mesh.tube(frame, [0.28, y, -0.45], [0.28, y, 0.35], 0.008, 4);
             }
-            mesh.box('chrome', [-0.28, 0.28, -0.45], [0.28, 0.3, 0.35], ['n']);
-            mesh.tube('chrome', [-0.28, 0.78, -0.45], [-0.28, 0.9, -0.62], 0.012, 4);
-            mesh.tube('chrome', [0.28, 0.78, -0.45], [0.28, 0.9, -0.62], 0.012, 4);
-            mesh.tube('metalDark', [-0.28, 0.9, -0.62], [0.28, 0.9, -0.62], 0.014, 4);
+            for (const z of [-0.45, -0.15, 0.35]) {
+                mesh.tube(frame, [-0.28, 0.3, z], [-0.28, 0.78, z], 0.008, 4);
+                mesh.tube(frame, [0.28, 0.3, z], [0.28, 0.78, z], 0.008, 4);
+            }
+            mesh.box(frame, [-0.28, 0.28, -0.45], [0.28, 0.3, 0.35], ['n']);
+            mesh.tube(frame, [-0.28, 0.78, -0.45], [-0.28, 0.9, -0.62], 0.012, 4);
+            mesh.tube(frame, [0.28, 0.78, -0.45], [0.28, 0.9, -0.62], 0.012, 4);
+            mesh.tube(handle, [-0.28, 0.9, -0.62], [0.28, 0.9, -0.62], 0.014, 4);
+            // The flap of a child seat folded up behind the handle, or a bent wheel.
+            if (random.chance(0.3)) mesh.tube(frame, [-0.2, 0.55, -0.45], [0.2, 0.55, -0.45], 0.008, 4);
             for (const [x, z] of [
                 [-0.25, -0.4],
                 [0.25, -0.4],
@@ -488,6 +644,7 @@ export const addTrolley = (context: ChunkContext, placement: PropPlacement): voi
                 [0.25, 0.3],
             ])
                 mesh.cylinder('rubber', [x, z], 0.04, [0.02, 0.1], { segments: 6 });
+            fillTrolley(context);
         };
         if (onSide) {
             mesh.withFrame(
@@ -501,87 +658,365 @@ export const addTrolley = (context: ChunkContext, placement: PropPlacement): voi
         }
     });
 
-/** A plastic or steel chair left out in the lot, upright, tipped on its back or turned to nothing. No seat to take. */
+/** The ways a chair left out can be made, each with the paints it came in. */
+const lotChairStyles = {
+    shell: { seat: ['plasticWhite', 'plasticRed', 'plasticYellow', 'plasticBeige'], legs: 'metalDark' },
+    slat: { seat: ['teak', 'deadwood', 'plasticWhite'], legs: 'metalPaint' },
+    tube: { seat: ['fairBlue', 'fabricDark', 'plasticRed', 'fairTeal'], legs: 'chrome' },
+    folding: { seat: ['metalPaint', 'metalRust', 'fairBlue'], legs: 'metalDark' },
+} as const satisfies Record<string, { seat: readonly MaterialKey[]; legs: MaterialKey }>;
+
+/** One lot chair, nothing to sit on it: the seat's top is at 0.46, the back rising from its rear edge. */
+const drawLotChair = (context: ChunkContext, style: keyof typeof lotChairStyles): void => {
+    const { mesh, random } = context;
+    const { seat: seats, legs } = lotChairStyles[style];
+    const material: MaterialKey = random.pick(seats);
+    const [width, depth] = [random.range(0.38, 0.46), random.range(0.38, 0.46)];
+    const [hx, hz] = [width / 2, depth / 2];
+    const back = random.range(0.42, 0.55);
+    if (style === 'slat') {
+        for (let slat = 0; slat < 4; slat++) {
+            const z = -hz + slat * (depth / 4);
+            mesh.box(material, [-hx, 0.43, z], [hx, 0.46, z + depth / 4 - 0.015]);
+        }
+        for (const y of [0.64, 0.78, 0.9]) mesh.box(material, [-hx, y, hz - 0.03], [hx, y + 0.07, hz]);
+    } else if (style === 'shell') {
+        mesh.roundedBox(material, [-hx, 0.43, -hz], [hx, 0.46, hz], 0.012, 1);
+        mesh.roundedBox(material, [-hx, 0.46, hz - 0.03], [hx, 0.46 + back, hz], 0.02, 1);
+    } else if (style === 'tube') {
+        mesh.box(material, [-hx, 0.43, -hz], [hx, 0.46, hz]);
+        mesh.tube(legs, [-hx + 0.02, 0.46, hz], [-hx + 0.02, 0.46 + back, hz], 0.012, 4);
+        mesh.tube(legs, [hx - 0.02, 0.46, hz], [hx - 0.02, 0.46 + back, hz], 0.012, 4);
+        mesh.tube(legs, [-hx + 0.02, 0.46 + back, hz], [hx - 0.02, 0.46 + back, hz], 0.012, 4);
+        mesh.box(material, [-hx, 0.46 + back * 0.4, hz - 0.015], [hx, 0.46 + back * 0.85, hz]);
+    } else {
+        mesh.box(material, [-hx, 0.43, -hz], [hx, 0.455, hz]);
+        mesh.box(material, [-hx, 0.455, hz - 0.02], [hx, 0.455 + back * 0.8, hz]);
+    }
+    const legPoints: Vec2[] = [
+        [-hx + 0.02, -hz + 0.02],
+        [hx - 0.02, -hz + 0.02],
+        [-hx + 0.02, hz - 0.02],
+        [hx - 0.02, hz - 0.02],
+    ];
+    for (const [x, z] of legPoints) mesh.tube(legs, [x, 0, z], [x, 0.43, z], 0.012, 4);
+    if (random.chance(0.4)) mesh.tube(legs, [-hx + 0.02, 0.2, 0], [hx - 0.02, 0.2, 0], 0.008, 4);
+    context.addSurface(
+        { x0: -hx + 0.03, z0: -hz + 0.03, x1: hx - 0.03, z1: hz - 0.1 },
+        style === 'folding' ? 0.455 : 0.46,
+        'seat',
+    );
+};
+
+/** A plastic, steel or wooden chair left out in the lot, upright, tipped on its back or turned to nothing. No seat to take. */
 export const addLotChair = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
-        const material: MaterialKey = random.pick(['plasticWhite', 'plasticRed', 'metalPaint', 'fairBlue'] as const);
-        const fallen = random.chance(0.35);
-        context.withoutSeats(() => {
-            const draw = (): void => {
-                mesh.box(material, [-0.22, 0.43, -0.22], [0.22, 0.46, 0.22]);
-                mesh.box(material, [-0.22, 0.46, 0.2], [0.22, 0.9, 0.23]);
-                for (const [x, z] of [
-                    [-0.2, -0.2],
-                    [0.2, -0.2],
-                    [-0.2, 0.2],
-                    [0.2, 0.2],
-                ])
-                    mesh.tube('metalDark', [x, 0, z], [x, 0.43, z], 0.012, 4);
-            };
-            if (fallen) mesh.withFrame({ position: [0, 0.23], turns: 0, pose: { pitch: -Math.PI / 2 } }, draw);
-            else draw();
-        });
+        const style = random.pick(Object.keys(lotChairStyles) as (keyof typeof lotChairStyles)[]);
+        const fallen = random.chance(0.3);
+        if (fallen) {
+            context.withoutSeats(() =>
+                mesh.withFrame(
+                    {
+                        position: [0, 0.23],
+                        turns: 0,
+                        pose: random.chance(0.6) ? { pitch: -Math.PI / 2 } : { roll: Math.PI / 2 },
+                    },
+                    () => drawLotChair(context, style),
+                ),
+            );
+        } else {
+            drawLotChair(context, style);
+            // Now and then a second, stacked on it, a little off.
+            if (random.chance(0.2))
+                mesh.withFrame({ position: [0, 0], turns: 0, pose: { yaw: random.range(-0.3, 0.3) } }, () =>
+                    mesh.box('plasticWhite', [-0.2, 0.47, -0.2], [0.2, 0.5, 0.15]),
+                );
+        }
         context.addCircleCollider([0, 0], fallen ? 0.45 : 0.3);
     });
 
-/** An oil drum, upright with its lid off, or rolled onto its side. */
+/** An oil drum: upright with its lid on or off, a burnt-out fire in it, rolled on its side, or a short barrel. */
 export const addDrum = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
-        const material: MaterialKey = random.pick(['metalRust', 'metalPaint', 'metalDark', 'fairBlue'] as const);
-        if (random.chance(0.35)) {
+        const material: MaterialKey = random.pick([
+            'metalRust',
+            'metalPaint',
+            'metalDark',
+            'fairBlue',
+            'plasticRed',
+            'signOrange',
+        ] as const);
+        const height = random.chance(0.25) ? random.range(0.55, 0.7) : random.range(0.85, 0.95);
+        if (random.chance(0.3)) {
             mesh.withFrame({ position: [0, 0.29], turns: 0, pose: { roll: Math.PI / 2 } }, () =>
-                mesh.cylinder(material, [0, 0], 0.29, [-0.45, 0.45], { segments: 12 }),
+                mesh.cylinder(material, [0, 0], 0.29, [-height / 2, height / 2], { segments: 12 }),
             );
-            context.addBoxCollider({ x0: -0.5, z0: -0.3, x1: 0.5, z1: 0.3 });
+            context.addBoxCollider({ x0: -height / 2 - 0.05, z0: -0.3, x1: height / 2 + 0.05, z1: 0.3 });
             return;
         }
-        mesh.cylinder(material, [0, 0], 0.29, [0, 0.88], { segments: 12 });
-        for (const y of [0.25, 0.62]) mesh.torus('metalDark', [0, y, 0], 0.295, 0.012, { axis: 'y' });
+        mesh.cylinder(material, [0, 0], 0.29, [0, height], { segments: 12 });
+        for (const y of [0.25 * height, 0.7 * height]) mesh.torus('metalDark', [0, y, 0], 0.295, 0.012, { axis: 'y' });
+        const state = random.weighted({ open: 2, lid: 1.4, ash: 1 });
+        if (state === 'lid') {
+            // The lid is on: a flat top to leave things on, its bung off-centre.
+            mesh.cylinder('metalDark', [0, 0], 0.285, [height, height + 0.012], { segments: 12 });
+            mesh.cylinder('metalPaint', [0.18, 0], 0.025, [height + 0.01, height + 0.03], { segments: 6 });
+            context.addSurface({ x0: -0.19, z0: -0.19, x1: 0.1, z1: 0.19 }, height + 0.012, 'table');
+        } else if (state === 'ash') {
+            mesh.cylinder('darkPaint', [0, 0], 0.27, [height - 0.12, height - 0.1], { segments: 12 });
+            for (let stick = random.integer(1, 3); stick > 0; stick--)
+                mesh.tube(
+                    'deadwood',
+                    [random.range(-0.15, 0.15), height - 0.1, 0],
+                    [random.range(-0.15, 0.15), height - 0.05, random.range(-0.15, 0.15)],
+                    0.015,
+                    4,
+                );
+        } else if (random.chance(0.4))
+            mesh.orientedBox('metalDark', [0.2, height + 0.02, 0.1], [0.3, 0.012, 0.3], [0.3, random.range(0, 3), 0.3]);
         context.addCircleCollider([0, 0], 0.3);
     });
 
 /**
- * A run of post-and-rail fence along x, `length` long: posts leaning this way and that, a rail gone from
- * one bay, another hanging off a post. A wire-thin barrier more than a wall.
+ * A run of fence along x, `length` long: post-and-rail, pickets or wire, the posts leaning this way and that, a
+ * rail gone from one bay, another hanging off a post. A wire-thin barrier more than a wall.
  */
 export const addFenceRun = (context: ChunkContext, placement: PropPlacement, length = 4): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
+        const style = random.weighted({ rails: 3, pickets: 2, wire: 2 });
         const bays = Math.max(2, Math.round(length / 1.6));
         const step = length / bays;
-        for (let post = 0; post <= bays; post++) {
-            const [x, lean, height] = [-length / 2 + post * step, random.range(-0.12, 0.12), random.range(1, 1.2)];
-            mesh.taperedTube('deadwood', [x, -0.3, 0], [x + lean * height, height, 0], [0.06, 0.05], 5);
+        const post: MaterialKey = style === 'wire' ? random.pick(['metalDark', 'metalRust'] as const) : 'deadwood';
+        const leans: number[] = [];
+        for (let index = 0; index <= bays; index++) {
+            const [x, lean, height] = [
+                -length / 2 + index * step,
+                random.range(-0.12, 0.12),
+                random.range(1, style === 'wire' ? 1.5 : 1.2),
+            ];
+            leans.push(lean);
+            mesh.taperedTube(post, [x, -0.3, 0], [x + lean * height, height, 0], [0.06, 0.05], 5);
         }
         for (let bay = 0; bay < bays; bay++) {
             const x = -length / 2 + bay * step;
-            for (const y of [0.45, 0.85]) {
-                if (random.chance(0.18)) continue;
+            if (style === 'rails') {
+                for (const y of [0.45, 0.85]) {
+                    if (random.chance(0.18)) continue;
 
-                const hang = random.chance(0.15) ? random.range(0.2, 0.45) : 0;
-                mesh.tube('deadwood', [x, y, 0.06], [x + step, y - hang, 0.06], 0.025, 4);
+                    const hang = random.chance(0.15) ? random.range(0.2, 0.45) : 0;
+                    mesh.tube('deadwood', [x, y, 0.06], [x + step, y - hang, 0.06], 0.025, 4);
+                }
+            } else if (style === 'pickets') {
+                mesh.tube('deadwood', [x, 0.3, 0.05], [x + step, 0.3, 0.05], 0.018, 4);
+                mesh.tube('deadwood', [x, 0.75, 0.05], [x + step, 0.75, 0.05], 0.018, 4);
+                for (let picket = 0; picket < 6; picket++) {
+                    if (random.chance(0.22)) continue;
+
+                    const px = x + 0.12 + picket * ((step - 0.24) / 5);
+                    const tall = random.range(0.8, 1);
+                    mesh.box('plasticWhite', [px - 0.03, 0.05, 0.065], [px + 0.03, tall, 0.085]);
+                }
+            } else if (random.chance(0.85)) {
+                // Wire strung tight, or sagging where a post has gone over.
+                for (const y of [0.35, 0.7, 1.05]) {
+                    const sag = random.chance(0.15) ? random.range(0.1, 0.4) : 0.02;
+                    const pieces = 3;
+                    for (let piece = 0; piece < pieces; piece++) {
+                        const [t0, t1] = [piece / pieces, (piece + 1) / pieces];
+                        const drop = (t: number): number => sag * 4 * t * (1 - t);
+                        mesh.tube(
+                            'metalDark',
+                            [x + step * t0, y - drop(t0), 0.05],
+                            [x + step * t1, y - drop(t1), 0.05],
+                            0.005,
+                            3,
+                        );
+                    }
+                }
             }
         }
         context.addSegmentCollider([-length / 2, 0], [length / 2, 0], 0.1);
     });
 
-/** A road sign on a post, bent over, rusted, its face to nobody. */
+/** A road sign on a post, bent over, rusted, its face to nobody: square, round, a diamond, or an arrow board. */
 export const addBentSign = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
-        const face: MaterialKey = random.pick(['plasticYellow', 'plasticRed', 'metalRust', 'plasticWhite'] as const);
-        const height = random.range(1.9, 2.4);
+        const face: MaterialKey = random.pick([
+            'plasticYellow',
+            'plasticRed',
+            'metalRust',
+            'plasticWhite',
+            'fairBlue',
+            'signOrange',
+        ] as const);
+        const post: MaterialKey = random.pick(['metalRust', 'metalRust', 'metalDark', 'deadwood'] as const);
+        const height = random.range(1.7, 2.5);
         const bend = random.range(0.1, 0.5);
-        mesh.tube('metalRust', [0, -0.2, 0], [0, height * 0.6, 0], 0.025, 5);
-        mesh.tube('metalRust', [0, height * 0.6, 0], [0, height, bend], 0.025, 5);
-        mesh.orientedBox(
-            face,
-            [0, height - 0.1, bend + 0.04],
-            [0.55, 0.55, 0.015],
-            [-bend, 0, random.range(-0.3, 0.3)],
-            0.01,
-        );
+        mesh.tube(post, [0, -0.2, 0], [0, height * 0.6, 0], 0.025, 5);
+        mesh.tube(post, [0, height * 0.6, 0], [0, height, bend], 0.025, 5);
+        const center: Vec3 = [0, height - 0.1, bend + 0.04];
+        const shape = random.weighted({ square: 2, round: 1.5, diamond: 1, arrow: 1 });
+        if (shape === 'round') {
+            mesh.ellipsoid(face, center, [0.3, 0.3, 0.01], [0, bend * 0.4, 1], 0, 10);
+        } else if (shape === 'arrow') {
+            mesh.orientedBox(face, center, [0.8, 0.28, 0.015], [-bend, 0, random.range(-0.3, 0.3)], 0.01);
+        } else {
+            const roll = shape === 'diamond' ? Math.PI / 4 + random.range(-0.2, 0.2) : random.range(-0.3, 0.3);
+            mesh.orientedBox(face, center, [0.55, 0.55, 0.015], [-bend, 0, roll], 0.01);
+        }
+        // A second small plate under the first, and a bullet hole's worth of rust.
+        if (random.chance(0.3))
+            mesh.orientedBox('plasticWhite', [0, height - 0.5, bend + 0.04], [0.4, 0.14, 0.012], [-bend, 0, 0]);
         context.addCircleCollider([0, 0], 0.08);
+    });
+
+/** A park bench of planks on iron or concrete ends, one cast in a single slab, or one of wire mesh. */
+export type ParkBenchStyle = 'planks' | 'slab' | 'mesh';
+
+/**
+ * A bench `length` along x, facing +z, backed or backless: planks, a concrete slab, or a wire mesh seat.
+ * Seats two or three, and offers its seat to leave things on.
+ */
+export const addParkBench = (context: ChunkContext, placement: PropPlacement, length = 1.8): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const half = length / 2;
+        const style = random.weighted<ParkBenchStyle>({ planks: 4, slab: 1.5, mesh: 1.5 });
+        const backed = style !== 'slab' && random.chance(0.6);
+        const seat = random.range(0.42, 0.47);
+        const wood: MaterialKey = random.pick(['teak', 'teak', 'deadwood', 'plasticWhite', 'fairBlue'] as const);
+        const iron: MaterialKey = random.pick(['metalDark', 'metalPaint', 'metalRust'] as const);
+        if (style === 'slab') {
+            mesh.roundedBox('concrete', [-half, seat - 0.09, -0.2], [half, seat, 0.2], 0.02, 1);
+            for (const x of [-half + 0.25, half - 0.25])
+                mesh.roundedBox('concrete', [x - 0.1, 0, -0.17], [x + 0.1, seat - 0.09, 0.17], 0.02, 1);
+        } else {
+            for (const x of [-half + 0.2, half - 0.2]) {
+                mesh.box(iron, [x - 0.025, 0, -0.2], [x + 0.025, seat, -0.15]);
+                mesh.box(iron, [x - 0.025, 0, 0.15], [x + 0.025, seat, 0.2]);
+                mesh.box(iron, [x - 0.025, seat - 0.04, -0.2], [x + 0.025, seat, 0.2]);
+                if (backed) mesh.tube(iron, [x, seat, -0.2], [x, seat + 0.45, -0.27], 0.014, 4);
+            }
+            const missing = random.chance(0.15) ? random.integer(0, 3) : -1;
+            for (let board = 0; board < 4; board++) {
+                if (board === missing) continue;
+
+                const z = -0.2 + board * 0.1;
+                if (style === 'planks')
+                    mesh.roundedBox(wood, [-half, seat, z], [half, seat + 0.04, z + 0.085], 0.01, 1);
+                else mesh.box('metalPaint', [-half, seat, z], [half, seat + 0.012, z + 0.03]);
+            }
+            if (backed)
+                for (const y of [0.18, 0.3, 0.42]) {
+                    if (style === 'mesh' && y === 0.3) continue;
+                    mesh.box(
+                        style === 'planks' ? wood : 'metalPaint',
+                        [-half, seat + y, -0.27],
+                        [half, seat + y + 0.07, -0.25],
+                    );
+                }
+        }
+        const top = seat + (style === 'planks' ? 0.04 : style === 'slab' ? 0 : 0.012);
+        context.addSurface({ x0: -half + 0.15, z0: -0.1, x1: half - 0.15, z1: 0.17 }, top, 'seat');
+        context.addBoxCollider({ x0: -half, z0: -0.27, x1: half, z1: 0.22 });
+        context.addSeat([0, top, 0], { span: Math.max(0, half - 0.3), backless: !backed });
+    });
+
+/** A picnic table: a trestle with benches bolted to it, a round table with stools, or a square one with chairs. */
+export const addPicnicTable = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const style = random.weighted({ trestle: 4, round: 1.5, square: 1.5 });
+        const wood: MaterialKey = random.pick(['teak', 'deadwood', 'plasticWhite', 'fairBlue', 'plasticRed'] as const);
+        if (style === 'trestle') {
+            const [half, depth] = [random.range(0.85, 1.1), random.range(0.38, 0.45)];
+            const bench = depth + 0.3;
+            // Two A-frame trestles under a top and a bench either side.
+            for (const x of [-half + 0.25, half - 0.25]) {
+                for (const side of [-1, 1])
+                    mesh.tube('deadwood', [x, 0, side * (bench + 0.2)], [x, 0.74, side * 0.1], 0.03, 5);
+                mesh.box('deadwood', [x - 0.03, 0.4, -bench - 0.2], [x + 0.03, 0.46, bench + 0.2]);
+            }
+            const missing = random.chance(0.2) ? random.pick([-1, 1]) : 0;
+            mesh.roundedBox(wood, [-half, 0.74, -depth], [half, 0.78, depth], 0.01, 1);
+            for (const side of [-1, 1]) {
+                if (side === missing) continue;
+
+                const [z0, z1] = side < 0 ? [-bench - 0.2, -bench + 0.1] : [bench - 0.1, bench + 0.2];
+                mesh.roundedBox(wood, [-half, 0.43, z0], [half, 0.46, z1], 0.01, 1);
+                context.withFrame({ position: [0, 0], turns: side < 0 ? 0 : 2 }, () =>
+                    context.addSeat([0, 0.46, -bench + 0.03], { span: Math.max(0, half - 0.35), backless: true }),
+                );
+                context.addSurface({ x0: -half + 0.15, z0, x1: half - 0.15, z1 }, 0.46, 'seat');
+            }
+            context.addSurface({ x0: -half + 0.1, z0: -depth + 0.05, x1: half - 0.1, z1: depth - 0.05 }, 0.78, 'table');
+            context.addBoxCollider({ x0: -half, z0: -bench - 0.2, x1: half, z1: bench + 0.2 });
+            return;
+        }
+        const top = style === 'round' ? random.range(0.4, 0.55) : random.range(0.38, 0.48);
+        const [radius, topY] = [top, 0.74];
+        if (style === 'round') {
+            mesh.cylinder('metalPaint', [0, 0], 0.04, [0, topY], { segments: 6 });
+            mesh.cylinder('metalPaint', [0, 0], 0.22, [0, 0.02], { segments: 8 });
+            mesh.cylinder(wood, [0, 0], radius, [topY, topY + 0.03], { segments: 16 });
+            context.addSurface(
+                { x0: -radius * 0.65, z0: -radius * 0.65, x1: radius * 0.65, z1: radius * 0.65 },
+                topY + 0.03,
+                'table',
+            );
+        } else {
+            for (const [x, z] of [
+                [-1, -1],
+                [1, -1],
+                [-1, 1],
+                [1, 1],
+            ] as Vec2[])
+                mesh.tube(
+                    'metalPaint',
+                    [x * (radius - 0.05), 0, z * (radius - 0.05)],
+                    [x * (radius - 0.05), topY, z * (radius - 0.05)],
+                    0.02,
+                    5,
+                );
+            mesh.roundedBox(wood, [-radius, topY, -radius], [radius, topY + 0.03, radius], 0.008, 1);
+            context.addSurface(
+                { x0: -radius + 0.08, z0: -radius + 0.08, x1: radius - 0.08, z1: radius - 0.08 },
+                topY + 0.03,
+                'table',
+            );
+        }
+        const seats = style === 'round' ? random.integer(2, 4) : random.integer(2, 4);
+        const start = random.range(0, Math.PI * 2);
+        for (let index = 0; index < seats; index++) {
+            if (random.chance(0.2)) continue;
+
+            const angle = start + (index / seats) * Math.PI * 2 + random.range(-0.25, 0.25);
+            const reach = radius + 0.35 + random.range(0, 0.25);
+            const [x, z] = [Math.cos(angle) * reach, Math.sin(angle) * reach];
+            context.withFrame({ position: [x, z], turns: 0, pose: { yaw: Math.PI / 2 - angle + Math.PI } }, () => {
+                if (style === 'round') {
+                    mesh.cylinder('metalPaint', [0, 0], 0.03, [0, 0.42], { segments: 6 });
+                    mesh.cylinder(wood, [0, 0], 0.17, [0.42, 0.45], { segments: 8 });
+                    context.addSurface({ x0: -0.1, z0: -0.1, x1: 0.1, z1: 0.1 }, 0.45, 'seat');
+                    context.addSeat([0, 0.45, 0], { backless: true });
+                } else {
+                    for (const [lx, lz] of [
+                        [-1, -1],
+                        [1, -1],
+                        [-1, 1],
+                        [1, 1],
+                    ] as Vec2[])
+                        mesh.tube('metalDark', [lx * 0.18, 0, lz * 0.18], [lx * 0.18, 0.44, lz * 0.18], 0.012, 4);
+                    mesh.box(wood, [-0.2, 0.44, -0.2], [0.2, 0.47, 0.2]);
+                    mesh.box(wood, [-0.2, 0.47, -0.2], [0.2, 0.9, -0.17]);
+                    context.addSurface({ x0: -0.15, z0: -0.12, x1: 0.15, z1: 0.17 }, 0.47, 'seat');
+                    context.addSeat([0, 0.47, 0]);
+                }
+            });
+        }
+        context.addCircleCollider([0, 0], radius + 0.35);
     });

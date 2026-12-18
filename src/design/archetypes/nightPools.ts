@@ -4,11 +4,18 @@ import { addPool, type PoolFinish } from '../../construction/elements/pool';
 import { addFlight } from '../../construction/elements/stairs';
 import { addSkylight } from '../../construction/elements/structure';
 import { addArcade, addBarrelVault, addDropCeiling } from '../../construction/elements/vaults';
-import { addBench, addLounger, addPlant } from '../../construction/props/spaProps';
+import {
+    addBench,
+    addLounger,
+    addPlant,
+    addPoolsideTable,
+    addSpaStool,
+    addTowelStand,
+} from '../../construction/props/spaProps';
 import { rectAround, rectCenter } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
-import { type AxisFrame, axisFrame, gridCenters, nudged, preferredAxis, randomTurns } from './recipes';
+import { type AxisFrame, anyWay, axisFrame, gridCenters, nudged, preferredAxis, randomTurns } from './recipes';
 
 const darkFinish: Partial<PoolFinish> = {
     coping: 'nightTile',
@@ -39,8 +46,16 @@ const loungersAlong = (context: ChunkContext, frame: AxisFrame, across: number, 
         if (!context.random.chance(0.45)) continue;
 
         const footprint = frame.rect([along - 0.4, along + 0.4], [across - 1, across + 1]);
-        if (context.placement.claim(footprint))
-            addLounger(context, nudged(context.random, { position: frame.point(along, across), turns }, 0.3, 0.15));
+        if (!context.placement.claim(footprint)) continue;
+
+        addLounger(context, nudged(context.random, { position: frame.point(along, across), turns }, 0.3, 0.15));
+        // Now and then a little table at its head, or a stool drawn up beside it.
+        const roll = context.random.next();
+        const beside = frame.point(along + 0.75, across + context.random.range(-0.3, 0.3));
+        if (roll < 0.25 && context.placement.claim(rectAround(beside, 0.3)))
+            addPoolsideTable(context, { position: beside, turns: randomTurns(context.random) });
+        else if (roll < 0.4 && context.placement.claim(rectAround(beside, 0.3)))
+            addSpaStool(context, { position: beside, turns: randomTurns(context.random) });
     }
 };
 
@@ -53,9 +68,13 @@ const cornerLitter = (context: ChunkContext): void => {
         [1.2, size - 1.2],
         [size - 1.2, size - 1.2],
     ] as Vec2[]) {
-        if (!random.chance(0.3) || !context.placement.claim(rectAround([x, z], 1))) continue;
+        if (!random.chance(0.45) || !context.placement.claim(rectAround([x, z], 1))) continue;
 
-        if (random.chance(0.5)) addPlant(context, { position: [x, z], turns: 0 }, random.range(0.8, 1.7));
+        const kind = random.weighted({ plant: 3, bench: 2.5, stool: 1, stand: 1.5, table: 1 });
+        if (kind === 'plant') addPlant(context, { position: [x, z], turns: 0 }, random.range(0.8, 1.7));
+        else if (kind === 'stool') addSpaStool(context, { position: [x, z], turns: randomTurns(random) });
+        else if (kind === 'stand') addTowelStand(context, anyWay(random, [x, z]));
+        else if (kind === 'table') addPoolsideTable(context, { position: [x, z], turns: randomTurns(random) });
         else
             addBench(context, { position: [x, z], turns: randomTurns(random), pose: { yaw: random.range(-0.4, 0.4) } });
     }
@@ -131,6 +150,22 @@ const vaultedBaths: Archetype = {
             finish: darkFinish,
         });
         glowFromBelow(context, pool, 2);
+        // Benches in the aisles between the arches, facing the water, and a stool or a stand left by one.
+        for (const [index, aisle] of aisles.entries()) {
+            const across = (aisle[0] + aisle[1]) / 2;
+            const turns = frame.facingAcross(index === 0 ? 1 : -1);
+            for (const along of gridCenters(size, 4)) {
+                if (!random.chance(0.4)) continue;
+
+                const position = frame.point(along + random.range(-0.5, 0.5), across);
+                if (!context.placement.claim(rectAround(position, 1, 0.5))) continue;
+
+                if (random.chance(0.75))
+                    addBench(context, nudged(random, { position, turns }, 0.1), random.range(1.4, 2));
+                else if (random.chance(0.5)) addTowelStand(context, { position, turns });
+                else addSpaStool(context, { position, turns });
+            }
+        }
     },
 };
 

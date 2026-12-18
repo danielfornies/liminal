@@ -10,7 +10,17 @@ import {
     roomCentre,
 } from '../../construction/floorPlan';
 import { addShelving } from '../../construction/props/basementProps';
-import { addArcadeCabinet, addVendingMachine, neonColors } from '../../construction/props/cityProps';
+import {
+    addArcadeCabinet,
+    addArcadeStool,
+    addCafeChair,
+    addCrateStack,
+    addNewspaperBox,
+    addStreetBin,
+    addTrashBags,
+    addVendingMachine,
+    neonColors,
+} from '../../construction/props/cityProps';
 import { addDiningTable, addSofa, addTelevision } from '../../construction/props/homeProps';
 import { addBoxStack } from '../../construction/props/officeProps';
 import { addChangingCabin, addLockerBank, addWashstand } from '../../construction/props/serviceProps';
@@ -66,6 +76,8 @@ const cabinetRow = (
     [from, to]: Vec2 = [2.2, context.size - 2.2],
 ): void => {
     const { random } = context;
+    // Some rows are packed tight and some have been picked over, a cabinet or two gone from every few.
+    const missing = random.range(0.04, 0.22);
     for (let along = from; along < to; along += 0.8) {
         for (const sign of [-1, 1] as const) {
             const center = across + sign * 0.45;
@@ -73,7 +85,7 @@ const cabinetRow = (
                 [along - 0.38, along + 0.38],
                 sign > 0 ? [center - 0.42, center + 0.56] : [center - 0.56, center + 0.42],
             );
-            if (random.chance(0.12) || !context.placement.claim(footprint)) continue;
+            if (random.chance(missing) || !context.placement.claim(footprint)) continue;
 
             // Back to back they have been shoved about: a few degrees off, one a little out of the row.
             const placement = nudged(
@@ -86,19 +98,22 @@ const cabinetRow = (
                 isOn: random.chance(0.85),
                 castsLight: random.chance(0.25),
             });
-            if (random.chance(0.12)) stool(context, frame, along, center + sign * random.range(0.9, 1.3));
+            if (random.chance(0.15)) stool(context, frame, along, center + sign * random.range(0.9, 1.3));
         }
     }
 };
 
-/** A round stool left at a cabinet, pushed back from it and turned a little. */
+/** A stool left at a cabinet, pushed back from it and turned a little. */
 const stool = (context: ChunkContext, frame: AxisFrame, along: number, across: number): void => {
-    const position = frame.point(along + context.random.range(-0.2, 0.2), across);
+    const { random } = context;
+    const position = frame.point(along + random.range(-0.2, 0.2), across);
     if (!context.placement.claim(rectAround(position, 0.22))) return;
 
-    context.mesh.cylinder('metalDark', position, 0.025, [0, 0.58], { segments: 5 });
-    context.mesh.cylinder('plasticRed', position, 0.17, [0.58, 0.64], { segments: 8 });
-    context.addCircleCollider(position, 0.2);
+    addArcadeStool(context, {
+        position,
+        turns: random.pick([0, 1, 2, 3] as const),
+        pose: { yaw: random.range(-0.5, 0.5) },
+    });
 };
 
 const gameHall: Archetype = {
@@ -114,12 +129,17 @@ const gameHall: Archetype = {
         }
         for (const side of solidSides(context)) {
             alongWall(context, side, 3.2, [0.9, 0.8], (position, turns) => {
-                if (random.chance(0.4))
+                const placement = nudged(random, { position, turns }, 0.06, 0.05);
+                const kind = random.weighted({ vending: 4, news: 0.6, streetBin: 0.8, crates: 0.5, none: 4 });
+                if (kind === 'vending')
                     addVendingMachine(
                         context,
-                        nudged(random, { position, turns }, 0.06, 0.05),
-                        random.pick(['plasticRed', 'metalPaint', 'plasticYellow'] as const),
+                        placement,
+                        random.pick(['plasticRed', 'metalPaint', 'plasticYellow', 'paintGreen'] as const),
                     );
+                else if (kind === 'news') addNewspaperBox(context, placement);
+                else if (kind === 'streetBin') addStreetBin(context, placement);
+                else if (kind === 'crates') addCrateStack(context, placement);
             });
         }
         if (random.chance(0.5)) context.mesh.level('fabricDark', frame.rect([1.5, size - 1.5], [2.8, 13.2]), 0.005);
@@ -186,18 +206,23 @@ const signOutlines = (
     };
 };
 
-/** What a shop still holds: a drinks machine, a pair of cabinets against its back wall, or nothing. */
+/** What a shop still holds: a drinks machine, a pair of cabinets against its back wall, a stool, or nothing. */
 const stockShop = (context: ChunkContext, room: Rect, back: Side): void => {
     const { random } = context;
-    const contents = random.integer(0, 3);
+    const contents = random.integer(0, 4);
     if (contents === 0) {
         const spot = claimAgainstRoomWall(context, room, back, [0.9, 0.8], 0.45);
-        if (spot) addVendingMachine(context, spot, random.pick(['plasticRed', 'metalPaint'] as const));
+        if (spot) addVendingMachine(context, spot, random.pick(['plasticRed', 'metalPaint', 'plasticYellow'] as const));
     } else if (contents < 3) {
         for (const offset of [-0.45, 0.45]) {
             const spot = claimAgainstRoomWall(context, room, back, [0.76, 1], 0.45, offset);
             if (spot) addArcadeCabinet(context, spot, random.pick(neonColors), { castsLight: offset > 0 });
         }
+        const seat = claimAgainstRoomWall(context, room, back, [0.4, 0.4], 1.4, random.range(-0.6, 0.6));
+        if (seat && random.chance(0.4)) addArcadeStool(context, nudged(random, seat, 0.5));
+    } else if (contents === 3) {
+        const spot = claimAgainstRoomWall(context, room, back, [1, 0.8], 0.45, random.range(-0.5, 0.5));
+        if (spot) addCrateStack(context, nudged(random, spot, 0.1, 0.05));
     }
 };
 
@@ -242,8 +267,13 @@ const boothPlan: PlanStyle = {
     connecting: 0.1,
 };
 
-/** Shelves of prizes against the back wall, a counter before them with a way round either end. */
+/**
+ * Shelves of prizes against the back wall, a counter before them with a way round either end: a laminate
+ * one with a till at one end, a glass case of the best prizes, or a bare slab. Its free top is somewhere to
+ * leave things; a stool or two stand behind.
+ */
 const prizeCounter = (context: ChunkContext, room: PlanRoom): void => {
+    const { random } = context;
     const back = backWallOf(room);
     const width =
         back === 'n' || back === 's' ? room.interior.x1 - room.interior.x0 : room.interior.z1 - room.interior.z0;
@@ -252,11 +282,55 @@ const prizeCounter = (context: ChunkContext, room: PlanRoom): void => {
     const length = width - 2.6;
     const counter = length >= 1.2 && claimAgainstRoomWall(context, room.rect, back, [length, 0.6], 1.7);
     if (!counter) return;
+
+    const front = random.pick(['laminate', 'laminate', 'teak', 'metalPaint', 'darkPaint'] as const);
+    const style = random.weighted({ till: 3, case: 1.5, bare: 1.5 });
+    const end = random.pick([-1, 1]);
     context.withFrame(counter, () => {
-        context.mesh.box('laminate', [-length / 2, 0, -0.3], [length / 2, 1, 0.3], ['bottom']);
-        context.mesh.box('plasticWhite', [-length / 2 - 0.02, 1, -0.32], [length / 2 + 0.02, 1.04, 0.32]);
+        const { mesh } = context;
+        mesh.box(front, [-length / 2, 0, -0.3], [length / 2, 1, 0.3], ['bottom']);
+        mesh.box('plasticWhite', [-length / 2 - 0.02, 1, -0.32], [length / 2 + 0.02, 1.04, 0.32]);
+        if (style === 'till') {
+            mesh.roundedBox(
+                'metalDark',
+                [end * (length / 2 - 0.35) - 0.2, 1.04, -0.2],
+                [end * (length / 2 - 0.35) + 0.2, 1.2, 0.15],
+                0.02,
+                1,
+            );
+            mesh.box(
+                'screen',
+                [end * (length / 2 - 0.35) - 0.1, 1.2, -0.08],
+                [end * (length / 2 - 0.35) + 0.1, 1.3, -0.06],
+            );
+            context.addSurface(
+                {
+                    x0: end > 0 ? -length / 2 + 0.1 : -length / 2 + 0.8,
+                    z0: -0.28,
+                    x1: end > 0 ? length / 2 - 0.8 : length / 2 - 0.1,
+                    z1: 0.28,
+                },
+                1.04,
+                'counter',
+            );
+        } else if (style === 'case') {
+            mesh.box('glass', [-length / 2 + 0.1, 1.04, -0.25], [length / 2 - 0.1, 1.3, 0.25]);
+            mesh.box('metalDark', [-length / 2 + 0.1, 1.3, -0.25], [length / 2 - 0.1, 1.32, 0.25]);
+            for (let prize = 0; prize < 4; prize++)
+                mesh.sphere(
+                    random.pick(['plasticRed', 'plasticYellow', 'neonPink', 'plasticWhite'] as const),
+                    [-length / 2 + 0.4 + prize * ((length - 0.8) / 3), 1.12, 0],
+                    0.08,
+                    6,
+                );
+        } else
+            context.addSurface({ x0: -length / 2 + 0.1, z0: -0.28, x1: length / 2 - 0.1, z1: 0.28 }, 1.04, 'counter');
         context.addBoxCollider({ x0: -length / 2, z0: -0.3, x1: length / 2, z1: 0.3 });
     });
+    if (random.chance(0.5)) {
+        const behind = claimAgainstRoomWall(context, room.rect, back, [0.4, 0.4], 0.95, random.range(-0.6, 0.6));
+        if (behind) addArcadeStool(context, nudged(random, behind, 0.6));
+    }
 };
 
 /** A sofa against the back wall, a television facing it, the song never chosen. */
@@ -265,6 +339,24 @@ const karaokeBooth = (context: ChunkContext, room: PlanRoom): void => {
     const back = backWallOf(room);
     const sofa = claimAgainstRoomWall(context, room.rect, back, [2, 0.9], 0.45, random.range(-0.3, 0.3));
     if (sofa) addSofa(context, nudged(random, sofa, 0.05, 0.04), random.pick(['velvet', 'fabricDark'] as const), 2);
+    const centre = roomCentre(room);
+    if (
+        random.chance(0.55) &&
+        freeInRoom(room, centre, [0.6, 0.6]) &&
+        context.placement.claim(rectAround(centre, 0.45))
+    )
+        context.withFrame(nudged(random, { position: centre, turns: 0 }, 0.4), () => {
+            context.mesh.roundedBox('laminate', [-0.35, 0.36, -0.3], [0.35, 0.4, 0.3], 0.01, 1);
+            for (const [x, z] of [
+                [-0.3, -0.25],
+                [0.3, -0.25],
+                [-0.3, 0.25],
+                [0.3, 0.25],
+            ])
+                context.mesh.cylinder('metalDark', [x, z], 0.02, [0, 0.36], { segments: 5 });
+            context.addBoxCollider({ x0: -0.35, z0: -0.3, x1: 0.35, z1: 0.3 });
+            context.addSurface({ x0: -0.3, z0: -0.25, x1: 0.3, z1: 0.25 }, 0.4, 'table');
+        });
     for (const side of [oppositeSide[back], ...roomSides(room).long.filter((each) => each !== back)]) {
         const screen = claimAgainstRoomWall(context, room.rect, side, [0.8, 0.5], 0.3, random.range(-0.5, 0.5));
         if (!screen) continue;
@@ -296,8 +388,8 @@ const staffRoom = (context: ChunkContext, room: PlanRoom): void => {
     const alongX = roomShape(room).axis === 'x';
     if (freeInRoom(room, centre, alongX ? [1, 0.9] : [0.9, 1]) && context.placement.claim(rectAround(centre, 0.9)))
         addDiningTable(context, nudged(random, { position: centre, turns: alongX ? 0 : 1 }, 0.15), {
-            seats: 2,
-            material: 'laminate',
+            seats: random.integer(1, 3),
+            material: random.pick(['laminate', 'laminate', 'teak', 'metalPaint'] as const),
         });
 };
 
@@ -312,6 +404,20 @@ const arcadeStore = (context: ChunkContext, room: PlanRoom): void => {
         ];
         if (freeInRoom(room, at, [0.75, 0.75]) && context.placement.claim(rectAround(at, 0.35)))
             addBoxStack(context, anyWay(random, at));
+    }
+    const extras = random.integer(0, 3);
+    for (let attempt = 0, placed = 0; attempt < 5 && placed < extras; attempt++) {
+        const at: Vec2 = [
+            random.range(interior.x0 + 0.9, interior.x1 - 0.9),
+            random.range(interior.z0 + 0.9, interior.z1 - 0.9),
+        ];
+        if (!freeInRoom(room, at, [0.9, 0.9]) || !context.placement.claim(rectAround(at, 0.55))) continue;
+        const kind = random.pick(['crates', 'bags', 'chair', 'stool'] as const);
+        if (kind === 'crates') addCrateStack(context, anyWay(random, at));
+        else if (kind === 'bags') addTrashBags(context, anyWay(random, at));
+        else if (kind === 'chair') addCafeChair(context, anyWay(random, at));
+        else addArcadeStool(context, anyWay(random, at));
+        placed++;
     }
 };
 

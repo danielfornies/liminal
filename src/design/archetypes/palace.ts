@@ -19,6 +19,8 @@ import {
     addChandelier,
     addFlushLight,
     addGiltChair,
+    addLampTable,
+    addServiceTrolley,
     addUrn,
 } from '../../construction/props/grandProps';
 import { addBookcase, addGramophone, addStandingMirror, addUprightPiano } from '../../construction/props/homeProps';
@@ -46,6 +48,7 @@ import {
 } from './planRecipes';
 import {
     type AxisFrame,
+    anyWay,
     askew,
     axisFrame,
     claimAgainstRoomWall,
@@ -129,6 +132,15 @@ const mirrorGallery: Archetype = {
         banquettes(context, frame);
         // A cheval glass someone leant against the light, giving the hall back once more.
         const glass = claimFreeSpot(context, context.random, [0.5, 0.5], { clearance: 0.5, margin: 1.5 });
+        // Gilt chairs set in a row along the mirrors, and one the dancers knocked over.
+        if (context.random.chance(0.4)) {
+            const spot = claimFreeSpot(context, context.random, [0.5, 0.5], { clearance: 0.5, margin: 1.5 });
+            if (spot) addGiltChair(context, anyWay(context.random, spot), context.random.chance(0.25));
+        }
+        if (context.random.chance(0.2)) {
+            const spot = claimFreeSpot(context, context.random, [0.6, 0.9], { clearance: 0.5, margin: 1.5 });
+            if (spot) addServiceTrolley(context, anyWay(context.random, spot));
+        }
         if (glass && context.random.chance(0.5))
             addStandingMirror(
                 context,
@@ -272,6 +284,11 @@ const enfilade: Archetype = {
                 if (chair)
                     addArmchair(context, { position: chair, turns: randomTurns(random), pose: askew(random, 0.6) });
             }
+            if (random.chance(0.3)) {
+                // A small table with a lamp, left standing in the middle of the floor.
+                const table = claimFreeSpot(context, random, [0.7, 0.7], { clearance: 0.5, margin: 1.5 });
+                if (table) addLampTable(context, { position: table, turns: 0 }, random.chance(0.6), random.chance(0.5));
+            }
         }
         for (const side of frame.acrossSides) {
             for (let room = 0; room < rooms.length - 1; room++) {
@@ -338,15 +355,22 @@ const stateApartments: Archetype = {
                 );
             }
             const bench = claimBench(context, room.rect, back);
-            if (bench) addBanquette(context, nudged(random, bench, 0.1, 0.1), random.pick([1.6, 2, 2.4]));
+            if (bench) addBanquette(context, nudged(random, bench, 0.1, 0.1), random.pick([1.4, 1.6, 2, 2.4]));
             if (random.chance(0.5)) {
                 const urn = claimUrn(context, room.rect, back);
                 if (urn) addUrn(context, urn, random.range(1.3, 1.7));
             }
             if (random.chance(0.35)) {
                 const chair = claimFreeSpot(context, random, [0.5, 0.5], { clearance: 0.5, margin: 1.5 });
-                if (chair)
-                    addArmchair(context, { position: chair, turns: randomTurns(random), pose: askew(random, 0.6) });
+                if (chair) {
+                    if (random.chance(0.75))
+                        addArmchair(context, { position: chair, turns: randomTurns(random), pose: askew(random, 0.6) });
+                    else addGiltChair(context, anyWay(random, chair), random.chance(0.15));
+                }
+            }
+            if (random.chance(0.3)) {
+                const table = claimFreeSpot(context, random, [0.7, 0.7], { clearance: 0.5, margin: 1.5 });
+                if (table) addLampTable(context, { position: table, turns: 0 }, random.chance(0.5), random.chance(0.5));
             }
             if (random.chance(0.4))
                 furnishAgainstWall(context, random, room.rect, oppositeSide[back], 'palace', random.range(-1.5, 1.5));
@@ -389,8 +413,14 @@ const paintingCabinet = (context: ChunkContext, room: PlanRoom, ceiling: number)
         addBanquette(
             context,
             nudged(random, { position: centre, turns: axis === 'x' ? 0 : 1 }, 0.12, 0.1),
-            random.pick([1.6, 1.8]),
+            random.pick([1.4, 1.6, 1.8]),
         );
+    else if (
+        random.chance(0.5) &&
+        freeInRoom(room, centre, [0.5, 0.5]) &&
+        context.placement.claim(rectAround(centre, 0.5))
+    )
+        addGiltChair(context, { position: centre, turns: randomTurns(random), pose: askew(random, 0.3) });
 };
 
 /** A piano against the back wall and rows of gilt chairs set out before it, some gone astray. */
@@ -446,6 +476,11 @@ const libraryCabinet = (context: ChunkContext, room: PlanRoom): void => {
     const centre = roomCentre(room);
     if (freeInRoom(room, centre, [0.5, 0.5]) && context.placement.claim(rectAround(centre, 0.5)))
         addArmchair(context, { position: centre, turns: randomTurns(random), pose: askew(random, 0.3) });
+    if (random.chance(0.5)) {
+        const table = claimFreeSpot(context, random, [0.7, 0.7], { clearance: 0.4, margin: 0.8 });
+        if (table && freeInRoom(room, table, [0.4, 0.4]))
+            addLampTable(context, { position: table, turns: 0 }, random.chance(0.7), random.chance(0.5));
+    }
 };
 
 /** A dressing room: a cheval glass, chairs, a dress form, whatever a palace keeps against its walls. */
@@ -530,7 +565,11 @@ const salon: Archetype = {
             const centre = frame.point(at, middle + random.range(-0.3, 0.3));
             const footprint = frame.rect([at - 1.1, at + 1.1], [middle - 0.6, middle + 0.6]);
             if (!random.chance(0.7) || !context.placement.claim(footprint)) continue;
-            addBanquette(context, nudged(random, { position: centre, turns: frame.facingAcross(1) }, 0.1, 0.1), 2);
+            addBanquette(
+                context,
+                nudged(random, { position: centre, turns: frame.facingAcross(random.chance(0.8) ? 1 : -1) }, 0.1, 0.1),
+                random.pick([1.6, 2, 2, 2.2]),
+            );
         }
         // Chandeliers in two of the cabinets at most; the rest have an opal globe under the ceiling.
         random.shuffle([...rooms]).forEach((room, index) => furnishCabinet(context, room, ceiling, index < 2));

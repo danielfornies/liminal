@@ -32,8 +32,13 @@ import {
     addConferenceTable,
     addDesk,
     addFilingCabinet,
+    addMailTrolley,
     addOfficeChair,
     addPaperSpill,
+    addPhotocopier,
+    addReceptionCounter,
+    addRoundTable,
+    addWaitingBench,
     addWasteBin,
     addWaterCooler,
     addWorkstation,
@@ -45,8 +50,8 @@ import { paintingMaterials } from '../../materials/catalog/artMaterials';
 import { paintingAspect } from '../../materials/textures/paintingTexture';
 import type { SeededRandom } from '../../shared/random';
 import { expandRect, rectAround, rectCenter, rectsOverlap, unionRect } from '../../shared/rect';
-import type { PropPlacement, Vec2 } from '../../types/geometry';
-import { oppositeSide } from '../../types/world';
+import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
+import { oppositeSide, type Side } from '../../types/world';
 import { addArtwork, paintingSubjects } from '../artworks';
 import { furnishAgainstWall } from '../furnishings';
 import type { Archetype } from './archetype';
@@ -88,13 +93,13 @@ const troffers = (context: ChunkContext, odds = { flickering: 0.06, dead: 0.08 }
 const swivelled = (random: SeededRandom, chair: PropPlacement): PropPlacement =>
     nudged(random, chair, random.chance(0.3) ? 1.2 : 0.4, 0.12);
 
-/** What gets left behind on an office floor, and how often. */
+/** What gets left behind on an office floor, how often, and how far each reaches from its middle (0.45 if unsaid). */
 const leftovers = {
     waterCooler: [addWaterCooler, 3],
     filingCabinet: [addFilingCabinet, 3],
     boxes: [addBoxStack, 3],
     plant: [(context, placement) => addPlant(context, placement), 3],
-    chair: [addOfficeChair, 3],
+    chair: [(context, placement) => addOfficeChair(context, placement), 3],
     coatStand: [addCoatStand, 1.2],
     telephone: [addTelephoneTable, 0.8],
     floorLamp: [(context, placement) => addFloorLamp(context, placement, false), 0.6],
@@ -104,7 +109,20 @@ const leftovers = {
     mannequin: [(context, placement) => addMannequin(context, placement), 0.25],
     wasteBin: [addWasteBin, 1.5],
     paperSpill: [addPaperSpill, 1],
-} satisfies Record<string, [(context: ChunkContext, placement: PropPlacement) => void, number]>;
+    photocopier: [addPhotocopier, 1.2, 0.65],
+    mailTrolley: [addMailTrolley, 1.2, 0.55],
+    waitingBench: [
+        (context, placement) => addWaitingBench(context, placement, context.random.integer(2, 4)),
+        0.8,
+        1.15,
+    ],
+    roundTable: [
+        (context, placement) => addRoundTable(context, placement, context.random.range(0.5, 0.65), 3),
+        0.6,
+        1.5,
+    ],
+    desk: [(context, placement) => addDesk(context, placement, context.random.range(1.2, 1.8)), 1.2, 1.1],
+} satisfies Record<string, [(context: ChunkContext, placement: PropPlacement) => void, number, number?]>;
 
 /** A few things left behind wherever there is room: coolers, cabinets, boxes, plants, a lone chair, stranger things. */
 const scatterLeftovers = (context: ChunkContext, count: number): void => {
@@ -113,11 +131,15 @@ const scatterLeftovers = (context: ChunkContext, count: number): void => {
     let placed = 0;
     for (let attempt = 0; attempt < count * 4 && placed < count; attempt++) {
         const position: Vec2 = [random.range(1, size - 1), random.range(1, size - 1)];
+        const [place, , reach = 0.45] = leftovers[random.weighted(weights) as keyof typeof leftovers] as [
+            (context: ChunkContext, placement: PropPlacement) => void,
+            number,
+            number?,
+        ];
         // Well clear of walls, so nothing left behind plugs a doorway or a narrow passage.
-        if (!context.isClear(rectAround(position, 1.2))) continue;
-        if (!context.placement.claim(rectAround(position, 0.45))) continue;
+        if (!context.isClear(rectAround(position, reach + 0.75))) continue;
+        if (!context.placement.claim(rectAround(position, reach))) continue;
 
-        const [place] = leftovers[random.weighted(weights) as keyof typeof leftovers];
         // Left any way at all: no one squared it to the room afterwards.
         place(context, {
             position,
@@ -145,12 +167,13 @@ const openPlan: Archetype = {
                     [along - cell / 2, along + cell / 2],
                     [across - cell / 2, across + cell / 2],
                 );
-                if (context.placement.claim(footprint))
+                // Now and then a cubicle is gone, taken away with its partitions.
+                if (!context.random.chance(0.06) && context.placement.claim(footprint))
                     addWorkstation(context, { position: frame.point(along, across), turns }, cell);
             }
         });
         ceilingLightGrid(context, troffers(context));
-        scatterLeftovers(context, 3);
+        scatterLeftovers(context, context.random.integer(2, 5));
     },
 };
 
@@ -229,7 +252,7 @@ const backrooms: Archetype = {
                 );
             }
         }
-        scatterLeftovers(context, random.integer(0, 2));
+        scatterLeftovers(context, random.integer(0, 3));
     },
 };
 
@@ -239,6 +262,33 @@ const backrooms: Archetype = {
  */
 const officeDoor = (random: SeededRandom, glass = 0) =>
     leftDoor(random, random.chance(glass) ? 'glass' : 'flush', { shut: 3.5, ajar: 2.5, open: 4 });
+
+type Extra = [Vec2, number, (context: ChunkContext, placement: PropPlacement) => void];
+
+/** One thing more in an office cell, against its back wall or the wall facing it: a copier, a trolley, a bench, a bin. */
+const cellExtra = (context: ChunkContext, room: Rect, back: Side): void => {
+    const { random } = context;
+    const extras: Record<string, Extra> = {
+        copier: [[0.9, 0.9], 0.45, addPhotocopier],
+        trolley: [[0.8, 0.55], 0.3, addMailTrolley],
+        bench: [[1.6, 0.45], 0.3, (inner, spot) => addWaitingBench(inner, spot, 3)],
+        bin: [[0.35, 0.35], 0.2, addWasteBin],
+        cooler: [[0.45, 0.45], 0.25, addWaterCooler],
+    };
+    const kind = random.weighted({ none: 4, copier: 1, trolley: 1, bench: 0.8, bin: 1, cooler: 0.7 });
+    if (kind === 'none') return;
+
+    const [size, depth, draw] = extras[kind];
+    const spot = claimAgainstRoomWall(
+        context,
+        room,
+        random.pick([back, oppositeSide[back]]),
+        size,
+        depth,
+        random.range(-1, 1),
+    );
+    if (spot) draw(context, spot);
+};
 
 const cellular: Archetype = {
     zone: 'office',
@@ -256,7 +306,7 @@ const cellular: Archetype = {
             const desk =
                 context.random.chance(0.75) && claimAgainstRoomWall(context, room.rect, back, [1.5, 0.75], 1.2);
             if (desk) {
-                addDesk(context, desk);
+                addDesk(context, desk, context.random.pick([1.3, 1.5, 1.5, 1.7]));
                 const chair = claimAgainstRoomWall(context, room.rect, back, [0.6, 0.6], 1.9);
                 if (chair) addOfficeChair(context, swivelled(context.random, chair));
             }
@@ -264,6 +314,7 @@ const cellular: Archetype = {
                 context.random.chance(0.5) &&
                 claimAgainstRoomWall(context, room.rect, room.doorSide, [0.46, 0.63], 0.4, 1.2);
             if (cabinet) addFilingCabinet(context, cabinet);
+            cellExtra(context, room.rect, back);
             if (context.random.chance(0.35)) {
                 const sideWall = context.random.pick(
                     back === 'n' || back === 's' ? (['w', 'e'] as const) : (['n', 's'] as const),
@@ -295,7 +346,7 @@ const voidOffice: Archetype = {
         // A floor emptied of everything but the piece the lobby was once proud of.
         if (context.random.chance(0.35))
             addArtwork(context, context.random, context.random.chance(0.3) ? 'large' : 'small');
-        scatterLeftovers(context, context.random.integer(0, 3));
+        scatterLeftovers(context, context.random.integer(1, 5));
     },
 };
 
@@ -325,7 +376,7 @@ const conference: Archetype = {
         context.placement.reserve(room);
         addConferenceTable(context, { position: rectCenter(room), turns: frame.axis === 'x' ? 0 : 1 }, 5.4);
         ceilingLightGrid(context, troffers(context));
-        for (let attempt = 0; attempt < 10; attempt++) {
+        for (let attempt = 0; attempt < random.integer(5, 12); attempt++) {
             const position: Vec2 = [random.range(1.5, size - 1.5), random.range(1.5, size - 1.5)];
             if (context.placement.claim(rectAround(position, 1.3)))
                 addWorkstation(context, {
@@ -334,7 +385,7 @@ const conference: Archetype = {
                     pose: { yaw: random.range(-0.12, 0.12) },
                 });
         }
-        scatterLeftovers(context, 2);
+        scatterLeftovers(context, random.integer(1, 4));
     },
 };
 
@@ -391,7 +442,7 @@ const stairwellVoid: Archetype = {
                 cableTop: context.ceilingHeight + shaftHeight,
             });
         }
-        scatterLeftovers(context, 3);
+        scatterLeftovers(context, random.integer(2, 5));
     },
 };
 
@@ -408,45 +459,118 @@ const officePlan: PlanStyle = {
     core: { sealed: 2, lightwell: 1, rooms: 1 },
 };
 
-/** A desk with its chair, a cabinet, some boxes; a meeting table in a big room; now and then nothing at all. */
-const furnishOffice = (context: ChunkContext, room: PlanRoom): void => {
+/** A desk or two against the back wall, a chair at each, and, more often than not, a cabinet. */
+const deskAndCabinet = (context: ChunkContext, room: PlanRoom, desks: number): void => {
     const { random } = context;
-    const { interior } = room;
-    const [wide, deep] = [interior.x1 - interior.x0, interior.z1 - interior.z0];
-    const length = Math.min(Math.max(wide, deep) - 2.6, 5.4);
-    if (wide * deep > 24 && length >= 2.4 && random.chance(0.6)) {
-        const alongX = wide >= deep;
-        const half: Vec2 = alongX ? [length / 2 + 0.7, 1.3] : [1.3, length / 2 + 0.7];
-        const centre = roomCentre(room);
-        if (freeInRoom(room, centre, half) && context.placement.claim(rectAround(centre, half[0], half[1])))
-            addConferenceTable(context, { position: centre, turns: alongX ? 0 : 1 }, length);
-        return;
-    }
-    if (random.chance(0.15)) return;
-
     const back = backWallOf(room);
-    const desk = claimAgainstRoomWall(context, room.rect, back, [1.5, 0.75], 1.2, random.range(-0.6, 0.6));
-    if (desk) {
-        addDesk(context, desk);
-        const chair = claimAgainstRoomWall(context, room.rect, back, [0.6, 0.6], 1.9, 0);
+    const wall =
+        back === 'n' || back === 's' ? room.interior.x1 - room.interior.x0 : room.interior.z1 - room.interior.z0;
+    const pair = desks > 1 && wall >= 3.6;
+    const shift = random.range(-0.6, 0.6);
+    for (let desk = 0; desk < (pair ? 2 : 1); desk++) {
+        const offset = pair ? (desk ? 0.85 : -0.85) : shift;
+        const length = random.pick([1.3, 1.5, 1.5, 1.7]);
+        const placed = claimAgainstRoomWall(context, room.rect, back, [length, 0.75], 1.2, offset);
+        if (!placed) continue;
+        addDesk(context, placed, length);
+        const chair = claimAgainstRoomWall(context, room.rect, back, [0.6, 0.6], 1.9, offset);
         if (chair && random.chance(0.8)) addOfficeChair(context, swivelled(random, chair));
     }
     const side = random.pick([back, oppositeSide[back]]);
     const cabinet = claimAgainstRoomWall(context, room.rect, side, [0.46, 0.63], 0.32, random.range(-1.2, 1.2));
     if (cabinet && random.chance(0.6)) addFilingCabinet(context, cabinet);
-    if (random.chance(0.22)) {
-        const subject = random.pick(paintingSubjects);
-        const width = random.range(0.6, 1);
-        addRoomWallPanel(
-            context,
-            room,
-            oppositeSide[back],
-            width,
-            [1.35, 1.35 + width / paintingAspect[subject]],
-            paintingMaterials[subject],
-            'metalDark',
-        );
+    const second = claimAgainstRoomWall(context, room.rect, side, [0.46, 0.63], 0.32, random.range(-1.2, 1.2));
+    if (second && random.chance(0.3)) addFilingCabinet(context, second);
+};
+
+/** A round table with its chairs where a small room has space for one: the room people were told to meet in. */
+const roundMeeting = (context: ChunkContext, room: PlanRoom): boolean => {
+    const { random } = context;
+    const radius = random.range(0.5, 0.7);
+    const reach = radius + 0.95;
+    const centre = roomCentre(room);
+    if (!freeInRoom(room, centre, [reach, reach]) || !context.placement.claim(rectAround(centre, reach))) return false;
+    addRoundTable(context, nudged(random, { position: centre, turns: 0 }, 0.5), radius, random.integer(3, 5));
+    return true;
+};
+
+/** A counter against the back wall, a bench of seats along a side one, a plant, a trolley: where visitors were kept waiting. */
+const waitingRoom = (context: ChunkContext, room: PlanRoom): boolean => {
+    const { random } = context;
+    const back = backWallOf(room);
+    const length = random.range(2, 2.8);
+    const counter = claimAgainstRoomWall(context, room.rect, back, [length, 1.12], 0.62, random.range(-0.3, 0.3));
+    if (!counter) return false;
+
+    addReceptionCounter(context, counter, length);
+    const side = random.pick(roomSides(room).long.filter((each) => each !== back));
+    const bench = side && claimAgainstRoomWall(context, room.rect, side, [1.6, 0.45], 0.3, random.range(-0.4, 0.8));
+    if (bench) addWaitingBench(context, bench, random.integer(2, 4));
+    const corner = claimAgainstRoomWall(
+        context,
+        room.rect,
+        oppositeSide[back],
+        [0.6, 0.6],
+        0.4,
+        random.range(-1.2, 1.2),
+    );
+    if (corner) random.pick([addPlant, addWasteBin, addMailTrolley, addWaterCooler] as const)(context, corner);
+    return true;
+};
+
+/** Where the copying was done: a copier against the wall, cabinets, boxes of paper, a bin, a trolley. */
+const copyRoom = (context: ChunkContext, room: PlanRoom): void => {
+    const { random } = context;
+    const back = backWallOf(room);
+    const copier = claimAgainstRoomWall(context, room.rect, back, [0.9, 0.9], 0.45, random.range(-0.8, 0.8));
+    if (copier) addPhotocopier(context, nudged(random, copier, 0.05));
+    for (const side of random.shuffle([...roomSides(room).long]).slice(0, 2)) {
+        const cabinet = claimAgainstRoomWall(context, room.rect, side, [0.46, 0.63], 0.32, random.range(-1.2, 1.2));
+        if (cabinet && random.chance(0.7)) addFilingCabinet(context, cabinet);
     }
+    const { interior } = room;
+    for (let attempt = 0; attempt < 4; attempt++) {
+        const position: Vec2 = [
+            random.range(interior.x0 + 0.6, interior.x1 - 0.6),
+            random.range(interior.z0 + 0.6, interior.z1 - 0.6),
+        ];
+        if (
+            !random.chance(0.5) ||
+            !freeInRoom(room, position, [0.5, 0.5]) ||
+            !context.placement.claim(rectAround(position, 0.5))
+        )
+            continue;
+        random.pick([
+            (inner: ChunkContext, spot: PropPlacement) => addBoxStack(inner, spot, false),
+            addMailTrolley,
+            addWasteBin,
+            addPaperSpill,
+        ] as const)(context, anyWay(random, position));
+    }
+};
+
+/** A framed picture on the wall opposite the desk, now and then. */
+const hangPicture = (context: ChunkContext, room: PlanRoom): void => {
+    const { random } = context;
+    if (!random.chance(0.22)) return;
+
+    const subject = random.pick(paintingSubjects);
+    const width = random.range(0.6, 1);
+    addRoomWallPanel(
+        context,
+        room,
+        oppositeSide[backWallOf(room)],
+        width,
+        [1.35, 1.35 + width / paintingAspect[subject]],
+        paintingMaterials[subject],
+        'metalDark',
+    );
+};
+
+/** A few more things in a room: boxes, a cooler, a plant, a bin, a spill of paper. */
+const strayThings = (context: ChunkContext, room: PlanRoom): void => {
+    const { random } = context;
+    const { interior } = room;
     for (let attempt = 0; attempt < 3; attempt++) {
         const position: Vec2 = [
             random.range(interior.x0 + 0.4, interior.x1 - 0.4),
@@ -463,12 +587,47 @@ const furnishOffice = (context: ChunkContext, room: PlanRoom): void => {
                 addPlant,
                 addWasteBin,
                 addPaperSpill,
+                addMailTrolley,
             ] as const)(context, {
                 position,
                 turns: randomTurns(random),
                 pose: { yaw: random.range(-Math.PI / 2, Math.PI / 2) },
             });
     }
+};
+
+/**
+ * What an office behind its door held: a desk or two with chairs and cabinets, a table to meet at, a counter
+ * and a bench for waiting, a copier and boxes of paper; a long table in a big room; now and then nothing at all.
+ */
+const furnishOffice = (context: ChunkContext, room: PlanRoom): void => {
+    const { random } = context;
+    const { interior } = room;
+    const [wide, deep] = [interior.x1 - interior.x0, interior.z1 - interior.z0];
+    const { short, long } = roomShape(room);
+    const length = Math.min(Math.max(wide, deep) - 2.6, 5.4);
+    if (wide * deep > 24 && length >= 2.4 && random.chance(0.6)) {
+        const alongX = wide >= deep;
+        const half: Vec2 = alongX ? [length / 2 + 0.7, 1.3] : [1.3, length / 2 + 0.7];
+        const centre = roomCentre(room);
+        if (freeInRoom(room, centre, half) && context.placement.claim(rectAround(centre, half[0], half[1])))
+            addConferenceTable(context, { position: centre, turns: alongX ? 0 : 1 }, length);
+        return;
+    }
+    const kind = random.weighted({
+        desk: 5,
+        shared: short >= 3.6 ? 1.6 : 0,
+        round: short >= 3.4 && long >= 3.8 ? 1.2 : 0,
+        waiting: short >= 2.8 && long >= 4 ? 1 : 0,
+        copy: short >= 2.4 ? 1 : 0,
+        bare: 0.8,
+    });
+    if (kind === 'round' && !roundMeeting(context, room)) deskAndCabinet(context, room, 1);
+    else if (kind === 'waiting' && !waitingRoom(context, room)) deskAndCabinet(context, room, 1);
+    else if (kind === 'copy') copyRoom(context, room);
+    else if (kind === 'desk' || kind === 'shared') deskAndCabinet(context, room, kind === 'shared' ? 2 : 1);
+    hangPicture(context, room);
+    strayThings(context, room);
 };
 
 const lightOfficePlan = (context: ChunkContext, plan: FloorPlan, budget: number, kind: 'troffer' | 'tube') => {
@@ -608,13 +767,19 @@ const furnishSideRoom = (context: ChunkContext, room: PlanRoom): void => {
     const { short, long } = roomShape(room);
     const kind = context.random.weighted({
         meeting: long >= 4.2 && short >= 3 ? 2.5 : 0,
+        round: long >= 3.8 && short >= 3.4 ? 1.2 : 0,
         office: 3,
         kitchen: short >= 2.6 && long >= 3 ? 1.2 : 0,
         files: 1.2,
+        copy: short >= 2.4 ? 0.9 : 0,
+        reception: long >= 4 && short >= 2.8 ? 0.8 : 0,
     });
     if (kind === 'meeting' && meetingRoom(context, room)) return;
+    if (kind === 'round' && roundMeeting(context, room)) return;
+    if (kind === 'reception' && waitingRoom(context, room)) return;
     if (kind === 'kitchen') kitchenette(context, room);
     else if (kind === 'files') fileRoom(context, room);
+    else if (kind === 'copy') copyRoom(context, room);
     else furnishOffice(context, room);
 };
 
@@ -635,7 +800,7 @@ const openOffice: Archetype = {
         lightOfficePlan(context, plan, 10, 'troffer');
         for (const room of openRooms(plan)) furnishSideRoom(context, room);
         hangPlanDoors(context, plan, () => officeDoor(context.random, 0.3));
-        scatterLeftovers(context, 2);
+        scatterLeftovers(context, context.random.integer(1, 4));
     },
 };
 
@@ -679,7 +844,7 @@ const fillArchive = (context: ChunkContext, basement: Basement): void => {
         finish: { lower: 'concrete', upper: 'plaster', wainscotHeight: 1.1 },
         caps: true,
         leaf: 'metalPaint',
-        leafOpen: 0.8,
+        leafOpen: 0,
         fireDoors: 8,
     });
     dressCore(context, plan, 'metalPaint');
@@ -708,7 +873,12 @@ const fillArchive = (context: ChunkContext, basement: Basement): void => {
                   ];
         addCeilingPipe(context, ends[0], ends[1], { drop: 0.25, radius: 0.09, material: 'metalRust' });
     }
-    for (const room of openRooms(plan)) shelveRoom(context, room);
+    for (const room of openRooms(plan)) {
+        shelveRoom(context, room);
+        if (context.random.chance(0.6)) strayThings(context, room);
+    }
+    // Steel doors on the rooms of shelving, kept shut more often than the offices' upstairs.
+    hangPlanDoors(context, plan, () => leftDoor(context.random, 'metal', { shut: 5, ajar: 2, open: 3 }));
 };
 
 /**

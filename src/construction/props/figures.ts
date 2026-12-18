@@ -251,6 +251,11 @@ const unit = (v: Vec3): Vec3 => {
  */
 export type FigureStyle = 'classical' | 'elongated' | 'hollow' | 'melting' | 'manyArmed' | 'eggHead';
 
+/** How a body is built: a slight frame, an ordinary one, a broad one. */
+export type FigureBuild = 'slight' | 'average' | 'broad';
+
+const buildGirth: Record<FigureBuild, number> = { slight: 0.86, average: 1, broad: 1.14 };
+
 /** How much taller than life each style stands. */
 const styleStretch: Record<FigureStyle, number> = {
     classical: 1,
@@ -329,10 +334,10 @@ const limbSolid = ([root, joint, end]: Limb, radii: Vec3, isLeg: boolean): Solid
  * The body of a figure in `pose` and `style`, life size, as a distance field: torso, neck and head, arms
  * and legs melted into one surface the way a carving is all one stone.
  */
-const figureSolid = (pose: FigurePose, style: FigureStyle): Solid => {
+const figureSolid = (pose: FigurePose, style: FigureStyle, build: FigureBuild = 'average'): Solid => {
     const stretch = styleStretch[style];
     const body = stretched(skeletons[pose], stretch);
-    const thin = style === 'elongated' ? 0.74 : 1;
+    const thin = (style === 'elongated' ? 0.74 : 1) * buildGirth[build];
     const spine = unit(minus(body.neck, body.pelvis));
     const torso = smoothUnion(
         0.07,
@@ -393,10 +398,12 @@ export const drawFigure = (
     material: MaterialKey,
     style: FigureStyle = 'classical',
     decay?: Decay,
+    build: FigureBuild = 'average',
 ): void => {
     const scale = mesh.frameScale;
     const cell = figureCells[scale > 3.5 ? 3 : scale > 2.2 ? 2 : scale > 1.3 ? 1 : 0];
-    drawDecayed(mesh, material, `figure:${pose}:${style}`, cell, () => figureSolid(pose, style), decay);
+    const name = build === 'average' ? `figure:${pose}:${style}` : `figure:${pose}:${style}:${build}`;
+    drawDecayed(mesh, material, name, cell, () => figureSolid(pose, style, build), decay);
 };
 
 /**
@@ -416,14 +423,164 @@ export const figureDecay = (random: SeededRandom, pose: FigurePose, style: Figur
 /** The circles a figure in `pose` stands on, in its frame. */
 export const figureFootprint = (pose: FigurePose): readonly [number, number, number][] => footprints[pose];
 
+/** The poses that stand on their feet, where a coat or a skirt hangs straight. */
+const onFeet: ReadonlySet<FigurePose> = new Set([
+    'standing',
+    'walking',
+    'reaching',
+    'armsOpen',
+    'mourning',
+    'coveringEyes',
+]);
+
+export type FigureHat = 'brim' | 'cap' | 'tall';
+export type FigureGarment = 'skirt' | 'coat' | 'apron';
+export type FigureHeld =
+    'bag' | 'suitcase' | 'umbrella' | 'cane' | 'bucket' | 'book' | 'bundle' | 'bowl' | 'lantern' | 'flower';
+
+/** What a cast person wears and carries, cast in the same plaster as the body. */
+export type FigureOutfit = {
+    hat?: FigureHat;
+    garment?: FigureGarment;
+    scarf?: boolean;
+    held?: FigureHeld;
+    /** Which hand holds it: 0 the left (-x), 1 the right. */
+    hand?: 0 | 1;
+};
+
+const heldBy: Partial<Record<FigurePose, readonly FigureHeld[]>> = {
+    standing: ['bag', 'suitcase', 'umbrella', 'cane', 'bucket', 'book', 'bag'],
+    walking: ['bag', 'suitcase', 'umbrella', 'cane', 'bucket'],
+    seated: ['book', 'bundle'],
+    kneeling: ['bowl', 'bundle'],
+    reaching: ['lantern', 'flower'],
+};
+
+/** A hat, a coat or a scarf, and something carried, each now and then, picked from `random` for `pose`. */
+export const figureOutfit = (random: SeededRandom, pose: FigurePose, dressed = 0.6): FigureOutfit => {
+    if (!random.chance(dressed)) return {};
+    const outfit: FigureOutfit = { hand: random.chance(0.7) ? 1 : 0 };
+    if (random.chance(0.45)) outfit.hat = random.pick(['brim', 'cap', 'tall'] as const);
+    if (onFeet.has(pose) && random.chance(0.6))
+        outfit.garment = random.pick(['skirt', 'coat', 'coat', 'apron'] as const);
+    if (random.chance(0.25)) outfit.scarf = true;
+    const held = heldBy[pose];
+    if (held && random.chance(0.5)) outfit.held = random.pick(held);
+    return outfit;
+};
+
+/** Draws `outfit` on a figure in `pose`, in its frame. */
+export const drawOutfit = (mesh: MeshBatcher, material: MaterialKey, pose: FigurePose, outfit: FigureOutfit): void => {
+    const body = skeletons[pose];
+    const crown = unit(body.crown);
+    const [hx, hy, hz] = body.head;
+    const along = (distance: number): Vec3 => [
+        hx + crown[0] * distance,
+        hy + crown[1] * distance,
+        hz + crown[2] * distance,
+    ];
+    if (outfit.hat === 'brim') {
+        mesh.tube(material, along(0.06), along(0.08), 0.2, 12, true);
+        mesh.tube(material, along(0.06), along(0.17), 0.105, 10, true);
+    } else if (outfit.hat === 'cap') {
+        mesh.ellipsoid(material, along(0.06), [0.118, 0.075, 0.128], crown, 0, 10);
+        mesh.box(material, [hx - 0.07, hy + 0.05, hz + 0.1], [hx + 0.07, hy + 0.065, hz + 0.19]);
+    } else if (outfit.hat === 'tall') {
+        mesh.tube(material, along(0.06), along(0.075), 0.15, 10, true);
+        mesh.tube(material, along(0.06), along(0.3), 0.098, 10, true);
+    }
+    if (outfit.scarf) {
+        mesh.torus(material, [0, body.neck[1] - 0.005, body.neck[2]], 0.082, 0.032, { axis: 'y' });
+        if (onFeet.has(pose))
+            mesh.box(material, [0.02, body.neck[1] - 0.45, 0.085], [0.09, body.neck[1] - 0.02, 0.115]);
+    }
+    if (outfit.garment === 'skirt') {
+        const flare = pose === 'walking' ? 0.36 : 0.3;
+        mesh.taperedTube(material, [0, 0.3, 0.02], [0, 1.02, 0], [flare, 0.17], 12);
+    } else if (outfit.garment === 'coat') {
+        mesh.taperedTube(material, [0, 0.42, 0.01], [0, 1.44, 0], [0.28, 0.185], 12);
+        mesh.box(material, [-0.012, 0.5, 0.2], [0.012, 1.3, 0.26], ['top', 'bottom']);
+    } else if (outfit.garment === 'apron') {
+        mesh.box(material, [-0.15, 0.5, 0.1], [0.15, 1.14, 0.125]);
+    }
+    if (!outfit.held) return;
+
+    const [, , wrist] = body.arms[outfit.hand ?? 1];
+    const [x, y, z] = [wrist[0], wrist[1] - 0.06, wrist[2] + 0.02];
+    switch (outfit.held) {
+        case 'bag':
+            mesh.box(material, [x - 0.1, y - 0.36, z - 0.06], [x + 0.1, y - 0.1, z + 0.06]);
+            mesh.tube(material, [x, y, z], [x - 0.05, y - 0.1, z], 0.01, 4);
+            mesh.tube(material, [x, y, z], [x + 0.05, y - 0.1, z], 0.01, 4);
+            break;
+        case 'suitcase':
+            mesh.roundedBox(material, [x - 0.04, y - 0.5, z - 0.22], [x + 0.06, y - 0.08, z + 0.22], 0.02, 1);
+            mesh.tube(material, [x, y, z - 0.07], [x, y - 0.08, z - 0.07], 0.01, 4);
+            mesh.tube(material, [x, y, z + 0.07], [x, y - 0.08, z + 0.07], 0.01, 4);
+            break;
+        case 'umbrella':
+            mesh.tube(material, [x, y + 0.08, z], [x + 0.03, 0, z + 0.1], 0.011, 5, true);
+            mesh.taperedTube(material, [x + 0.04, 0.12, z + 0.1], [x + 0.01, 0.62, z + 0.05], [0.015, 0.05], 6);
+            break;
+        case 'cane':
+            mesh.tube(material, [x, y + 0.1, z], [x + 0.02, 0, z + 0.14], 0.012, 5, true);
+            mesh.tube(material, [x - 0.04, y + 0.1, z], [x + 0.02, y + 0.1, z], 0.014, 5, true);
+            break;
+        case 'bucket':
+            mesh.cylinder(material, [x, z], 0.085, [y - 0.38, y - 0.14], { segments: 8, topRadius: 0.11 });
+            mesh.tube(material, [x, y - 0.14, z - 0.1], [x, y, z], 0.008, 4);
+            mesh.tube(material, [x, y - 0.14, z + 0.1], [x, y, z], 0.008, 4);
+            break;
+        case 'book':
+            mesh.orientedBox(material, [x, y + 0.02, z + 0.04], [0.05, 0.2, 0.15], [0, 0, 0], 0.006);
+            break;
+        case 'bundle':
+            mesh.ellipsoid(material, [x, y + 0.03, z + 0.08], [0.13, 0.09, 0.15], [0, 1, 0], 0, 8);
+            break;
+        case 'bowl':
+            mesh.cylinder(material, [x, z + 0.06], 0.06, [y - 0.04, y + 0.06], { segments: 8, topRadius: 0.13 });
+            break;
+        case 'lantern':
+            mesh.box(material, [x - 0.05, y - 0.14, z - 0.05], [x + 0.05, y + 0.02, z + 0.05]);
+            mesh.tube(material, [x, y + 0.02, z], [x, y + 0.1, z], 0.008, 4);
+            break;
+        case 'flower':
+            mesh.tube(material, [x, y - 0.1, z], [x, y + 0.18, z + 0.04], 0.008, 4);
+            mesh.ellipsoid(material, [x, y + 0.2, z + 0.04], [0.05, 0.035, 0.05], [0, 1, 0], 0, 7);
+            break;
+    }
+};
+
+/** How the figure's frame is scaled by its build, for colliders and the casual eye. */
+const buildHeight: Record<FigureBuild, number> = { slight: 1.03, average: 1, broad: 0.98 };
+
 /** A statue of a person in `pose`, life size unless its placement scales it, with colliders round its feet. */
 export const addFigure = (
     context: ChunkContext,
     placement: PropPlacement,
-    options: { pose: FigurePose; material: MaterialKey; style?: FigureStyle; decay?: Decay },
+    options: {
+        pose: FigurePose;
+        material: MaterialKey;
+        style?: FigureStyle;
+        decay?: Decay;
+        build?: FigureBuild;
+        outfit?: FigureOutfit;
+    },
 ): void =>
     context.withFrame(placement, () => {
-        drawFigure(context.mesh, options.pose, options.material, options.style, options.decay);
+        const { random } = context;
+        const style = options.style ?? 'classical';
+        const build = options.build ?? random.weighted({ slight: 1, average: 3, broad: 1.2 });
+        const outfit = options.outfit ?? (style === 'classical' ? figureOutfit(random, options.pose) : {});
+        const height = buildHeight[build];
+        context.mesh.withFrame(
+            { position: [0, 0], turns: 0, pose: { scale: height } },
+            () => {
+                drawFigure(context.mesh, options.pose, options.material, style, options.decay, build);
+                drawOutfit(context.mesh, options.material, options.pose, outfit);
+            },
+            0,
+        );
         for (const [x, z, radius] of footprints[options.pose]) context.addCircleCollider([x, z], radius);
     });
 
@@ -463,8 +620,15 @@ export const addVeiledFigure = (
 ): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
-        const pose = random.pick(['standing', 'mourning', 'coveringEyes'] as const);
-        const folds = random.pick([5, 7, 9]);
-        mesh.sculpture(material, `veiled:${pose}:${folds}`, 0.058, () => veiledSolid(pose, folds));
+        const pose = random.pick(['standing', 'mourning', 'coveringEyes', 'reaching', 'armsOpen'] as const);
+        const folds = random.pick([4, 5, 6, 7, 9, 11]);
+        // Dust sheets are not all the same cloth; one has slipped and the figure leans a little in it.
+        const cloth = random.pick<MaterialKey>([material, material, 'linen', 'fabric', 'plasterCast']);
+        const lean = random.chance(0.3) ? { pitch: random.range(-0.05, 0.05), roll: random.range(-0.05, 0.05) } : {};
+        mesh.withFrame(
+            { position: [0, 0], turns: 0, pose: lean },
+            () => mesh.sculpture(cloth, `veiled:${pose}:${folds}`, 0.058, () => veiledSolid(pose, folds)),
+            0,
+        );
         context.addCircleCollider([0, 0], 0.34);
     });

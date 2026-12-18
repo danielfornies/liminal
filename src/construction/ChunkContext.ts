@@ -95,6 +95,15 @@ export type SeatOptions = {
 /** How near a seat a figure sat on it must be for the seat to be taken. */
 const takenReach = 0.35;
 
+/** What a flat top is, for what is left on it: a seat, a table or desk, a counter, a shelf, a bed. */
+export type SurfaceKind = 'seat' | 'table' | 'desk' | 'counter' | 'shelf' | 'bed';
+
+/**
+ * A level top that things could be left on, in chunk coordinates: `center` is the middle of its top
+ * face, `half` its half extents along its own x and z, turned by `yaw` about +y as a frame's pose turns.
+ */
+export type Surface = { center: Vec3; half: Vec2; yaw: number; kind: SurfaceKind };
+
 /** Whether a figure sat at `point` takes `seat`: it sits on the seat's length, at its height. */
 const takes = (point: Vec3, seat: Seat): boolean => {
     if (Math.abs(point[1] - seat.hips[1]) > 0.5) return false;
@@ -183,6 +192,8 @@ export class ChunkContext {
     readonly beams: Beam[] = [];
     /** Light thrown onto surfaces in shapes, in chunk coordinates. */
     private readonly spots: Spot[] = [];
+    /** Level tops things could be left on, in chunk coordinates (see {@link addSurface}). */
+    readonly surfaces: Surface[] = [];
     /** What the room holds worth looking at, for seats to face. */
     readonly sights: Sight[] = [];
 
@@ -415,6 +426,34 @@ export class ChunkContext {
             backless: options.backless ?? false,
             floor: this.mesh.toChunk([hips[0], 0, hips[2]])[1],
         });
+    }
+
+    /**
+     * Offers the top of a prop as somewhere to leave things: `rect` of the current frame, `height` above its
+     * floor. A top tipped, upside down, scaled or inside {@link withoutSeats} (a seat) is not offered.
+     */
+    addSurface(rect: Rect, height: number, kind: SurfaceKind): void {
+        if (kind === 'seat' && this.seatsWithheld) return;
+        const scale = this.mesh.frameScale;
+        if (Math.abs(scale - 1) > 0.05) return;
+        const [cx, cz] = [(rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2];
+        const center = this.mesh.toChunk([cx, height, cz]);
+        const above = this.mesh.toChunk([cx, height + 1, cz]);
+        if (above[1] - center[1] < 0.995) return;
+        const ahead = this.mesh.toChunk([cx + 1, height, cz]);
+        this.surfaces.push({
+            center,
+            half: [Math.abs(rect.x1 - rect.x0) / 2, Math.abs(rect.z1 - rect.z0) / 2],
+            yaw: Math.atan2(-(ahead[2] - center[2]), ahead[0] - center[0]),
+            kind,
+        });
+    }
+
+    /** Whether a figure cast sitting takes the seat whose middle is near `point`, in chunk coordinates. */
+    isSeatTaken(point: Vec3): boolean {
+        return this.taken.some(
+            (sat) => Math.abs(sat[1] - point[1]) < 0.5 && Math.hypot(sat[0] - point[0], sat[2] - point[2]) < 0.8,
+        );
     }
 
     /** Marks the seat under the current frame's origin as taken, by a figure cast sitting on it. */

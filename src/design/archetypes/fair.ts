@@ -12,12 +12,14 @@ import {
     fairStripes,
     type StallKind,
 } from '../../construction/props/fairProps';
+import { addDrum, addLotChair, addParkBench, addPicnicTable } from '../../construction/props/outdoorProps';
 import { addBench } from '../../construction/props/spaProps';
 import { expandRect, rectAround, rectsOverlap } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import {
     type AxisFrame,
+    anyWay,
     axisFrame,
     footprintOf,
     layTrails,
@@ -54,27 +56,59 @@ const stringFestoons = (context: ChunkContext, poles: (Vec3 | undefined)[]): voi
         addFestoon(context, standing[index], standing[index + 1], random.range(0.4, 0.9), random.chance(0.12));
 };
 
-/** Litter of a fair long over: bags of rubbish, a bench with no one on it. */
+/**
+ * Somewhere to sit that someone dragged out: a bench, a park bench, a picnic table, a lot chair, an oil drum.
+ * `position` is claimed here; nothing is placed when the ground is taken.
+ */
+const seating = (context: ChunkContext, position: Vec2): void => {
+    const { random, placement } = context;
+    const kind = random.weighted({ spa: 2, park: 2.5, picnic: 1.5, chair: 1.2, drum: 0.6 });
+    const turns = random.pick([0, 1, 2, 3] as const);
+    if (kind === 'picnic') {
+        if (placement.claim(rectAround(position, 1.4, 1.1)))
+            addPicnicTable(context, nudged(random, { position, turns }, 0.12));
+    } else if (kind === 'chair') {
+        if (placement.claim(rectAround(position, 0.5))) addLotChair(context, anyWay(random, position));
+    } else if (kind === 'drum') {
+        if (placement.claim(rectAround(position, 0.5))) addDrum(context, anyWay(random, position));
+    } else if (placement.claim(footprintOf({ position, turns }, [kind === 'park' ? 2 : 1.9, 0.7]))) {
+        const at = nudged(random, { position, turns }, 0.12);
+        if (kind === 'park') addParkBench(context, at, random.range(1.5, 2));
+        else addBench(context, at, random.range(1.4, 2));
+    }
+};
+
+/** Litter of a fair long over: bags of rubbish, something to sit on with no one on it, a dropped cup, a stray balloon. */
 const litter = (context: ChunkContext, count: number): void => {
     const { random, size } = context;
     for (let item = 0; item < count; item++) {
         const position: Vec2 = [random.range(1.5, size - 1.5), random.range(1.5, size - 1.5)];
-        const kind = random.weighted({ bags: 3, bench: 2, cup: 1.5, balloon: 1 });
+        const kind = random.weighted({ bags: 3, bench: 3, cup: 1.5, balloon: 1, sack: 0.8 });
         if (kind === 'bags') {
             if (context.placement.claim(rectAround(position, 0.5)))
                 addTrashBags(context, { position, turns: randomTurns(random) });
-        } else if (kind === 'bench') {
-            if (context.placement.claim(rectAround(position, 1, 0.55)))
-                addBench(context, nudged(random, { position, turns: random.pick([0, 2] as const) }, 0.15), 1.6);
-        } else if (kind === 'cup') {
+        } else if (kind === 'bench') seating(context, position);
+        else if (kind === 'cup') {
             const { mesh } = context;
             const [x, z] = position;
             const ground = context.groundHeight(position);
             mesh.orientedBox(
-                random.pick(['plasticWhite', 'fairRed', 'fairCream'] as const),
+                random.pick(['plasticWhite', 'fairRed', 'fairCream', 'fairBlue', 'cardboard'] as const),
                 [x, ground + 0.04, z],
                 [0.08, 0.1, 0.08],
                 [random.range(1.2, 1.6), random.range(0, 3), 0],
+            );
+        } else if (kind === 'sack') {
+            // A sawdust sack slumped against nothing, its mouth open.
+            const [x, z] = position;
+            const ground = context.groundHeight(position);
+            context.mesh.ellipsoid(
+                random.pick(['linen', 'plasticBeige', 'cardboard'] as const),
+                [x, ground + 0.2, z],
+                [0.28, 0.22, 0.2],
+                [0, 1, 0],
+                random.range(0, 3),
+                6,
             );
         } else {
             // A balloon on its string, caught on a stake in the ground.
@@ -83,7 +117,7 @@ const litter = (context: ChunkContext, count: number): void => {
             const top = ground + random.range(0.6, 1.2);
             context.mesh.tube('rubber', [x, ground, z], [x + 0.03, top, z], 0.004, 3);
             context.mesh.ellipsoid(
-                random.pick(['fairRed', 'fairBlue', 'fairYellow'] as const),
+                random.pick(['fairRed', 'fairBlue', 'fairYellow', 'fairTeal', 'fairCream'] as const),
                 [x + 0.03, top + 0.16, z],
                 [0.12, 0.16, 0.12],
                 [0, 1, 0],
@@ -98,19 +132,19 @@ const litter = (context: ChunkContext, count: number): void => {
 const stallRow = (context: ChunkContext, frame: AxisFrame, across: number, facing: 1 | -1): void => {
     const { random, size } = context;
     for (let along = 0.6; along < size - 2.6; ) {
-        const width = random.range(2.2, 3.2);
+        const width = random.range(2, 3.6);
         const placement: PropPlacement = {
             position: frame.point(along + width / 2, across),
             turns: frame.facingAcross(facing),
         };
-        if (random.chance(0.85) && context.placement.claim(footprintOf(placement, [width + 0.1, 2.6]))) {
-            const kind = random.weighted<StallKind>({ prizes: 2, darts: 1.3, food: 1 });
+        if (random.chance(0.8) && context.placement.claim(footprintOf(placement, [width + 0.1, 2.6]))) {
+            const kind = random.weighted<StallKind>({ prizes: 2, darts: 1.3, food: 1, cans: 0.9, fortune: 0.6 });
             addStall(context, nudged(random, placement, 0.06), width, {
                 stripe: random.pick(fairStripes),
                 kind,
             });
         }
-        along += width + random.range(0.4, 1.4);
+        along += width + random.range(0.3, 1.8);
     }
 };
 
@@ -137,14 +171,19 @@ const midway: Archetype = {
             poles.push(festoonPole(context, frame.point(along, lane + (poles.length % 2 ? 1.8 : -1.8)), 4.2, paint));
         stringFestoons(context, poles);
         for (const sign of [-1, 1] as const) stallRow(context, frame, lane + sign * 3.35, sign > 0 ? -1 : 1);
-        const booth = frame.point(random.pick([2, size - 2]), lane + random.pick([-3.2, 3.2]));
-        if (context.placement.claim(rectAround(booth, 0.95)))
-            addTicketBooth(
-                context,
-                { position: booth, turns: turnsToward([hub[0] - booth[0], hub[1] - booth[1]]) },
-                random.pick(fairStripes),
-            );
-        litter(context, random.integer(1, 4));
+        for (let each = random.integer(0, 2); each >= 0; each--) {
+            const booth = frame.point(random.pick([2, size - 2, size / 2]), lane + random.pick([-3.2, 3.2]));
+            if (context.placement.claim(rectAround(booth, 0.95)))
+                addTicketBooth(
+                    context,
+                    { position: booth, turns: turnsToward([hub[0] - booth[0], hub[1] - booth[1]]) },
+                    random.pick(fairStripes),
+                );
+        }
+        // A few places to sit down between the stalls, pulled out into whatever is free.
+        for (let each = random.integer(0, 3); each > 0; each--)
+            seating(context, [random.range(2, size - 2), random.range(2, size - 2)]);
+        litter(context, random.integer(1, 5));
     },
 };
 
@@ -187,7 +226,27 @@ const carouselSquare: Archetype = {
             );
             if (top) addFestoon(context, canopyTop, top, random.range(0.5, 1), random.chance(0.1));
         }
-        litter(context, random.integer(2, 4));
+        // Benches for the parents to wait on, a little way out from the horses, facing in.
+        const waiting = random.integer(1, 4);
+        const first = random.range(0, Math.PI * 2);
+        for (let bench = 0; bench < waiting; bench++) {
+            const angle = first + (bench / waiting) * Math.PI * 2 + random.range(-0.3, 0.3);
+            const reach = radius + random.range(2.3, 3.3);
+            const position: Vec2 = [center[0] + Math.cos(angle) * reach, center[1] + Math.sin(angle) * reach];
+            if (position[0] < 1.5 || position[1] < 1.5 || position[0] > size - 1.5 || position[1] > size - 1.5)
+                continue;
+
+            const placement: PropPlacement = {
+                position,
+                turns: turnsToward([center[0] - position[0], center[1] - position[1]]),
+            };
+            if (!context.placement.claim(footprintOf(placement, [2, 0.7]))) continue;
+
+            const at = nudged(random, placement, 0.12);
+            if (random.chance(0.6)) addParkBench(context, at, random.range(1.5, 2));
+            else addBench(context, at, random.range(1.5, 2));
+        }
+        litter(context, random.integer(2, 5));
         if (random.chance(0.5)) {
             const position: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
             if (context.placement.claim(rectAround(position, 0.95)))
@@ -250,7 +309,10 @@ const bigWheel: Archetype = {
         const booth = frame.point(size / 2 + random.pick([-4.2, 4.2]), front + facing * 2.2);
         if (context.placement.claim(rectAround(booth, 0.95)))
             addTicketBooth(context, { position: booth, turns: frame.facingAcross(facing) }, random.pick(fairStripes));
-        litter(context, random.integer(1, 3));
+        // Chairs set out for the ones waiting their turn, and a table someone brought a flask to.
+        for (let each = random.integer(0, 3); each > 0; each--)
+            seating(context, frame.point(random.range(2, size - 2), front + facing * random.range(5, 6.5)));
+        litter(context, random.integer(1, 4));
     },
 };
 
@@ -293,7 +355,7 @@ const addRink = (context: ChunkContext, rink: Rect, [floor, roof]: Vec2, [post, 
 const scatterDodgems = (context: ChunkContext, rink: Rect, [floor, roof]: Vec2): void => {
     const { random } = context;
     const taken: Rect[] = [];
-    for (let attempt = 0, cars = random.integer(4, 8); attempt < 30 && cars > 0; attempt++) {
+    for (let attempt = 0, cars = random.integer(3, 9); attempt < 30 && cars > 0; attempt++) {
         const position: Vec2 = [random.range(rink.x0 + 1, rink.x1 - 1), random.range(rink.z0 + 1, rink.z1 - 1)];
         const footprint = rectAround(position, 1);
         if (taken.some((other) => rectsOverlap(other, footprint))) continue;
@@ -306,13 +368,31 @@ const scatterDodgems = (context: ChunkContext, rink: Rect, [floor, roof]: Vec2):
             pose: { yaw: random.chance(0.5) ? random.range(-0.4, 0.4) : random.range(-1.1, 1.1) },
             elevation: floor + context.groundHeight(position),
         };
-        const paint = random.pick(['fairRed', 'fairBlue', 'fairYellow', 'fairTeal', 'carSilver'] as const);
+        const paint = random.pick([
+            'fairRed',
+            'fairBlue',
+            'fairYellow',
+            'fairTeal',
+            'carSilver',
+            'carOxblood',
+            'carMustard',
+            'carTeal',
+        ] as const);
         addDodgem(context, placement, paint, roof - floor);
         // Sometimes a second car has been nosed into this one's flank, square to it, its bumper against the side.
         if (random.chance(0.25) && cars > 0) {
             const side = random.pick([-1, 1] as const);
             const bump: Vec2 = [side * 1.56, random.range(-0.5, 0.5)];
-            const second = random.pick(['fairRed', 'fairBlue', 'fairYellow', 'fairTeal', 'carSilver'] as const);
+            const second = random.pick([
+                'fairRed',
+                'fairBlue',
+                'fairYellow',
+                'fairTeal',
+                'carSilver',
+                'carOxblood',
+                'carMustard',
+                'carTeal',
+            ] as const);
             context.withFrame(placement, () => {
                 const [x, , z] = context.mesh.toChunk([bump[0], 0, bump[1]]);
                 const bumped = rectAround([x, z], 1);
@@ -362,9 +442,18 @@ const dodgems: Archetype = {
             middle + random.pick([-1, 1]) * (halfAlong + 2.9),
             middle + random.pick([-1, 1]) * (halfAcross + 2.9),
         );
-        if (context.placement.claim(rectAround(booth, 0.95), { borderMargin: 0.4 }))
+        if (random.chance(0.85) && context.placement.claim(rectAround(booth, 0.95), { borderMargin: 0.4 }))
             addTicketBooth(context, { position: booth, turns: randomTurns(random) }, random.pick(fairStripes));
-        litter(context, random.integer(1, 3));
+        // Seats for the ones waiting for a car, outside the rubber.
+        for (let each = random.integer(0, 3); each > 0; each--)
+            seating(
+                context,
+                frame.point(
+                    middle + random.range(-halfAlong, halfAlong),
+                    middle + random.pick([-1, 1]) * (halfAcross + random.range(1.6, 2.4)),
+                ),
+            );
+        litter(context, random.integer(1, 4));
     },
 };
 
