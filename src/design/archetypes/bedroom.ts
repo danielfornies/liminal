@@ -78,7 +78,8 @@ const bedroom: Archetype = {
             },
         );
         const real = context.info.record.zone === 'realBedroom';
-        addSkyWindow(context, 'w', [1.4, 2.9], [0.95, 2.1]);
+        const { window } = bedroomConfig;
+        addSkyWindow(context, window.side, [...window.span], [...window.heights]);
         if (real) {
             context.addLight([0.9, 1.6, 2.15], { color: 0xfff1dc, candela: 12, behavior: steadyLight });
             context.addDaylight(rectOf(0.3, 0.3, room.x1 - 0.2, room.z1 - 0.2), ceilingHeight);

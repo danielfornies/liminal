@@ -179,7 +179,7 @@ The **Tiled Dream** zone (`zones/baths.ts`, `archetypes/poolrooms.ts`) is a fami
 
 ## Sound
 
-`audio/` is fully procedural. Each zone's `soundscape` mixes nine looping beds (`water`, `hum`, `buzz`, `rain`, `wind`, `steam`, `drone`, `city`, `fire`; `audio/soundBeds.ts`) at its own levels, and crossfades as you walk between zones. Beds bring their accents with them: drips with water, ticks with rain, crackles with fire. Distant unexplained thuds, creaks, knocks and clanks (`audio/soundEvents.ts`) come at the zone's `eventsPerMinute`, and everything passes through a reverb as wet as the zone's `reverb`.
+`audio/` is fully procedural. Each zone's `soundscape` mixes ten looping beds (`water`, `hum`, `buzz`, `rain`, `wind`, `steam`, `drone`, `city`, `fire`, `birds`; `audio/soundBeds.ts`) at its own levels, and crossfades as you walk between zones. Beds bring their accents with them: drips with water, ticks with rain, crackles with fire, and with birds, songs of a few kinds (`audio/birdsong.ts`), heard from the window as you turn. Distant unexplained thuds, creaks, knocks and clanks (`audio/soundEvents.ts`) come at the zone's `eventsPerMinute`, and everything passes through a reverb as wet as the zone's `reverb`.
 
 ## Hosting
 
@@ -233,7 +233,7 @@ A new game opens with the eyes shut. Once you enter, `player/sleep.ts` moves the
 
 ## The exit
 
-One chunk, 5 to 8 chunks from the bedroom (`worldConfig.exit`), holds a glowing door marked EXIT; where it is depends on the seed and is kept in the save. Walking through it takes you home: the view whites out and clears on you standing just inside your bedroom door, the real bedroom this time, its door locked on the dream behind you. Look at the bed and press **E** to sleep: you lie down, your eyes close, and you wake again, in the real world. Then the card shows how long it took and how many places you dreamed through; keep wandering, and the door opens on the dream again. Where you are in this ending is kept in the save (`escaped`, `awake`).
+One chunk, 5 to 8 chunks from the bedroom (`worldConfig.exit`), holds a glowing door marked EXIT; where it is depends on the seed and is kept in the save. Walking through it takes you home: the view whites out and clears on you standing just inside your bedroom door, the real bedroom this time, in daylight with the lamp off and birds singing outside the window, its door locked on the dream behind you. Look at the bed and press **E** to sleep: you lie down, your eyes close, and you wake again, in the real world. Then the card shows how long it took and how many places you dreamed through; keep wandering, and the door opens on the dream again. Where you are in this ending is kept in the save (`escaped`, `awake`).
 
 ## Detail and budgets
 
