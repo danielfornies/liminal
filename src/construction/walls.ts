@@ -186,12 +186,12 @@ export const buildWallRun = (context: ChunkContext, run: WallRun): void => {
             );
         if (segment.isHeader) continue;
 
-        context.addBoxCollider(
+        const rect =
             run.axis === 'x'
                 ? { x0: segment.start, z0: t0, x1: segment.end, z1: t1 }
-                : { x0: t0, z0: segment.start, x1: t1, z1: segment.end },
-            segment.isSill ? { top: top - 0.02 } : {},
-        );
+                : { x0: t0, z0: segment.start, x1: t1, z1: segment.end };
+        if (segment.isSill) context.addBoxCollider(rect, { top: top - 0.02 });
+        else context.addWallCollider(rect);
     }
 };
 

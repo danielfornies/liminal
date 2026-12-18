@@ -68,14 +68,17 @@ export type FootstepSurface = (typeof footstepSurfaces)[number];
  */
 export type ColliderSpan = { bottom?: number; top?: number };
 
-/** Something the player cannot walk through: a box, a post, a thick line (a wall or railing) or an outline. */
+/**
+ * Something the player cannot walk through: a box, a post, a thick line (a wall or railing) or an outline.
+ * A `wall` is part of a room's walls, standing floor to ceiling: lamps do not shine through it.
+ */
 export type Collider = (
     | ({ shape: 'box' } & Rect)
     | { shape: 'circle'; center: Vec2; radius: number }
     | { shape: 'segment'; from: Vec2; to: Vec2; radius: number }
     | { shape: 'polygon'; points: Vec2[] }
 ) &
-    ColliderSpan;
+    ColliderSpan & { wall?: true };
 
 /**
  * A patch of floor at a height other than 0, such as a pool basin, one of its steps or a bridge. The rect

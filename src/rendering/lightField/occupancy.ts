@@ -51,28 +51,42 @@ export const colliderDistance = (collider: Collider, point: Vec2): number => {
     }
 };
 
-/** Rasterises the light-blocking colliders over `size` metres from `origin`. */
+/**
+ * Whether a collider stops a lamp's light reaching the surfaces beyond it, for the spots and point lights
+ * (see `occlusionConfig`): a room's walls, and solids known to stand from the floor to above head height.
+ * Furniture, whose height is not known, lets it pass. Heights are from `floor`, as for {@link castsLightShadow}.
+ */
+export const stopsLampLight = (collider: Collider, floor = 0): boolean =>
+    (collider.bottom ?? Number.NEGATIVE_INFINITY) <= floor + 0.6 &&
+    (collider.wall === true || (collider.top !== undefined && collider.top >= floor + 2));
+
+/**
+ * Rasterises the light-blocking colliders over `size` metres from `origin`, those that `blocks`. A cell is
+ * blocked where a solid comes within `radius` of its centre: just over half a cell, so no wall slips between cells.
+ */
 export const buildOccupancy = (
     colliders: Iterable<Collider>,
     origin: Vec2,
     size: Vec2,
     cell = 0.5,
     floor = 0,
+    radius = blockRadius,
+    blocks: (collider: Collider, floor: number) => boolean = castsLightShadow,
 ): Occupancy => {
     const columns = Math.ceil(size[0] / cell);
     const rows = Math.ceil(size[1] / cell);
     const blocked = new Uint8Array(columns * rows);
     for (const collider of colliders) {
-        if (!castsLightShadow(collider, floor)) continue;
+        if (!blocks(collider, floor)) continue;
 
         const { x0, z0, x1, z1 } = colliderBounds(collider);
-        const first = (value: number, start: number) => Math.max(0, Math.floor((value - blockRadius - start) / cell));
+        const first = (value: number, start: number) => Math.max(0, Math.floor((value - radius - start) / cell));
         const last = (value: number, start: number, count: number) =>
-            Math.min(count - 1, Math.floor((value + blockRadius - start) / cell));
+            Math.min(count - 1, Math.floor((value + radius - start) / cell));
         for (let row = first(z0, origin[1]); row <= last(z1, origin[1], rows); row++) {
             for (let column = first(x0, origin[0]); column <= last(x1, origin[0], columns); column++) {
                 const center: Vec2 = [origin[0] + (column + 0.5) * cell, origin[1] + (row + 0.5) * cell];
-                if (colliderDistance(collider, center) < blockRadius) blocked[row * columns + column] = 1;
+                if (colliderDistance(collider, center) < radius) blocked[row * columns + column] = 1;
             }
         }
     }

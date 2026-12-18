@@ -23,7 +23,9 @@ export const homeZones = {
         materials: bedroomMaterials,
         edges: { wall: 1 },
         footsteps: 'wood',
-        soundscape: { beds: { hum: 0.05, wind: 0.08 }, reverb: 0.04, eventsPerMinute: 0.4 },
+        // Hushed: no hum, no wind, nothing stirring in the distance, only the player's own steps in a small room.
+        // The world's sounds start beyond its door.
+        soundscape: { beds: {}, reverb: 0.03, eventsPerMinute: 0 },
         atmosphere: {
             fog: { color: '#2b2a2c', densityPerMeter: 0.01 },
             sky: { zenithColor: '#3a3a44', stars: 0, clouds: 0 },

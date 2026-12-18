@@ -2,6 +2,7 @@ import {
     Color,
     type Data3DTexture,
     type DataArrayTexture,
+    type DataTexture,
     type IUniform,
     Matrix4,
     type Texture,
@@ -48,6 +49,8 @@ export type SharedUniforms = {
      * cells are baked from its own floor up, so a sunken wing and a raised one each get the whole range.
      */
     u_lightFieldLevels: IUniform<Vector4[]>;
+    /** Top-down map of the walls around the player, wrapping like the light field: see `occlusionConfig`. */
+    u_lightOcclusion: IUniform<DataTexture | null>;
     /** The spots nearest the player, four vectors each: see `SpotLights`. */
     u_spots: IUniform<Vector4[]>;
     /** The air around the player, layer by layer: see `AtmosphereMap`. */
@@ -75,6 +78,7 @@ export const createSharedUniforms = (): SharedUniforms => ({
     u_lightFieldSpan: { value: new Vector4(160, -12, 36, 4) },
     u_lightFieldStrength: { value: 1 },
     u_lightFieldLevels: { value: Array.from({ length: lightFieldLevelVectors }, () => new Vector4()) },
+    u_lightOcclusion: { value: null },
     u_spots: { value: Array.from({ length: spotCount * 4 }, () => new Vector4(0, 0, 0, -1)) },
     u_atmosphere: { value: null },
     u_skyAir: { value: null },

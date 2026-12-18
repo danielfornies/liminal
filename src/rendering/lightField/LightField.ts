@@ -1,10 +1,13 @@
 import {
     ClampToEdgeWrapping,
     Data3DTexture,
+    DataTexture,
     LinearFilter,
+    RedFormat,
     RepeatWrapping,
     RGBAFormat,
     UnsignedByteType,
+    Vector2,
     Vector3,
     type Vector4,
     type WebGLRenderer,
@@ -25,7 +28,7 @@ import {
     lightFieldConfig,
     toFieldFixture,
 } from './bake';
-import { buildOccupancy } from './occupancy';
+import { buildOccupancy, stopsLampLight } from './occupancy';
 
 /**
  * What the field reads of the world: the loaded chunks, whether a chunk is open to the sky and how dark
@@ -49,6 +52,14 @@ type Job = {
     row: number;
     data: Uint8Array;
 };
+
+/**
+ * The walls spots are shaded by (see `spots.pars.glsl`): a top-down map of what stops light, finer than
+ * the field's own so a lamp's pool or the shimmer off a pool stops at the wall of its room. It wraps over
+ * the same slots as the field, `cellsPerMetre` texels a metre, each blocked where a wall comes within
+ * `radius` of its centre (see `stopsLampLight`).
+ */
+export const occlusionConfig = { cellsPerMetre: 4, radius: 0.15 } as const;
 
 const offsets = [-1, 0, 1].flatMap((dz) => [-1, 0, 1].map((dx) => [dx, dz] as const));
 
@@ -75,6 +86,10 @@ export class LightField {
     private readonly neutral = new Uint8Array(blockLength());
     private job?: Job;
     private readonly levels: Vector4[];
+    private readonly occlusion: DataTexture;
+    /** Holds one chunk's walls for upload, like `block`. */
+    private readonly occlusionBlock: DataTexture;
+    private readonly openOcclusion: Uint8Array;
 
     constructor(
         private readonly renderer: WebGLRenderer,
@@ -106,6 +121,32 @@ export class LightField {
         shared.u_lightField.value = this.texture;
         this.levels = shared.u_lightFieldLevels.value;
         shared.u_lightFieldSpan.value.set(width, bottom, layers, lightRange);
+
+        const occlusionSide = worldConfig.chunkSize * occlusionConfig.cellsPerMetre;
+        this.openOcclusion = new Uint8Array(occlusionSide * occlusionSide);
+        const occlusionWidth = occlusionSide * slots;
+        this.occlusion = new DataTexture(
+            new Uint8Array(occlusionWidth * occlusionWidth),
+            occlusionWidth,
+            occlusionWidth,
+        );
+        Object.assign(this.occlusion, {
+            format: RedFormat,
+            type: UnsignedByteType,
+            minFilter: LinearFilter,
+            magFilter: LinearFilter,
+            wrapS: RepeatWrapping,
+            wrapT: RepeatWrapping,
+            generateMipmaps: false,
+            unpackAlignment: 1,
+            needsUpdate: true,
+        });
+        this.occlusionBlock = new DataTexture(this.openOcclusion, occlusionSide, occlusionSide);
+        this.occlusionBlock.format = RedFormat;
+        this.occlusionBlock.type = UnsignedByteType;
+        this.occlusionBlock.unpackAlignment = 1;
+        renderer.initTexture(this.occlusion);
+        shared.u_lightOcclusion.value = this.occlusion;
     }
 
     /** Claims texture slots for new chunks, then bakes the most urgent chunk for up to `budgetMilliseconds`. */
@@ -126,6 +167,7 @@ export class LightField {
             job.row++;
             if (job.row === lightFieldConfig.cellsPerChunk) {
                 this.upload(job.chunk.coordinates, job.data);
+                this.uploadOcclusion(job.chunk, job.neighbors);
                 this.baked.set(job.chunk, job.neighbors);
                 this.job = undefined;
             }
@@ -142,6 +184,7 @@ export class LightField {
             this.slotOwners.set(slot, chunk);
             this.levels[Math.floor(slot / 4)].setComponent(slot % 4, chunk.elevation);
             this.upload(chunk.coordinates, this.neutral);
+            this.uploadOcclusionBlock(chunk.coordinates, this.openOcclusion);
         }
     }
 
@@ -206,6 +249,33 @@ export class LightField {
             darkness: this.world.darkness(chunk.coordinates) ?? defaultDarkness(outdoor),
             seed: this.seed,
         };
+    }
+
+    /** Rasterises the walls standing in a chunk, its neighbours' too where they reach into it, into the occlusion map. */
+    private uploadOcclusion(chunk: LoadedChunk, neighbors: Neighborhood): void {
+        const size = worldConfig.chunkSize;
+        const colliders = neighbors.flatMap((neighbor) => neighbor?.colliders ?? []);
+        const occupancy = buildOccupancy(
+            colliders,
+            [chunk.coordinates.x * size, chunk.coordinates.z * size],
+            [size, size],
+            1 / occlusionConfig.cellsPerMetre,
+            chunk.elevation,
+            occlusionConfig.radius,
+            stopsLampLight,
+        );
+        const data = occupancy.blocked;
+        for (let index = 0; index < data.length; index++) data[index] *= 255;
+        this.uploadOcclusionBlock(chunk.coordinates, data);
+    }
+
+    private uploadOcclusionBlock(coordinates: ChunkCoordinates, data: Uint8Array): void {
+        const { slots } = lightFieldConfig;
+        const side = worldConfig.chunkSize * occlusionConfig.cellsPerMetre;
+        const slot = slotOf(coordinates);
+        this.occlusionBlock.image.data = data;
+        const position = new Vector2((slot % slots) * side, Math.floor(slot / slots) * side);
+        this.renderer.copyTextureToTexture(this.occlusionBlock, this.occlusion, null, position);
     }
 
     private upload(coordinates: ChunkCoordinates, data: Uint8Array): void {

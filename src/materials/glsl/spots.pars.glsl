@@ -2,6 +2,36 @@
 // its colour times its strength, and its kind in w (0 shaft, 1 cone, 2 pool, 3 fan, below 0 off).
 #define SPOT_COUNT 16
 uniform vec4 u_spots[SPOT_COUNT * 4];
+uniform sampler2D u_lightOcclusion;
+
+// How much of a spot's light, leaving `from`, reaches the surface at `position` (facing `normal`) past the
+// walls between them: 1 in the open, 0 behind a wall, read top-down from the map of walls around the
+// player (see `occlusionConfig`). Its walls stand on the floor under the surface, so light that passes
+// above them, on an upper storey, is not stopped. The first `margin` metres from the light and the last
+// 0.3 m to the surface are not read, so lamps against a wall still shine and a wall lit face on is lit.
+// At most `maxSteps` (up to 40) reads along the way, a little over every 0.18 m.
+float spotReach(vec3 from, vec3 position, vec3 normal, float margin, float maxSteps) {
+    vec3 to = position + normal * 0.2;
+    float level = lightFieldLevel(to.xz);
+    float low = 1.0 - smoothstep(level + 2.2, level + 3.4, min(from.y, to.y));
+    if (low <= 0.0) return 1.0;
+
+    vec2 delta = to.xz - from.xz;
+    float range = length(delta);
+    float span = range - margin - 0.3;
+    if (span <= 0.0) return 1.0;
+
+    vec2 direction = delta / range;
+    vec2 start = from.xz + direction * margin;
+    float steps = clamp(ceil(span / 0.18), 1.0, min(maxSteps, 40.0));
+    vec2 stride = direction * (span / steps);
+    float blocked = 0.0;
+    for (int index = 0; index <= 40; index++) {
+        if (float(index) > steps || blocked > 0.6) break;
+        blocked = max(blocked, textureLod(u_lightOcclusion, (start + stride * float(index)) / u_lightFieldSpan.x, 0.0).r);
+    }
+    return 1.0 - low * smoothstep(0.2, 0.6, blocked);
+}
 
 // How much of the light around a fan's blades take away where they cross its beam: in a lit room the
 // rest of the light still turns with them, so their shadows read there too, not only in the dark.
@@ -31,10 +61,11 @@ float spotFan(vec4 center, vec4 axis, vec4 extra, vec3 position, vec3 normal, in
     float open = mix(fanOpening(radius, angle), 0.45, 0.35 * smoothstep(3.0, extra.x * 1.2, beyond));
     float facing = max(dot(normal, -offset * inversesqrt(rangeSquared)), 0.0);
     float window = 1.0 - rangeSquared / (reach * reach);
+    float reached = spotReach(center.xyz + axis.xyz * 0.25, position, normal, 0.1, 40.0);
 
     float edge = 1.0 - smoothstep(0.86, 1.0, radius);
-    shade *= 1.0 - FAN_SHADOW * (1.0 - open) * edge * smoothstep(0.0, 0.2, facing) * window;
-    return open * facing * window * window / (rangeSquared + 0.5);
+    shade *= 1.0 - FAN_SHADOW * (1.0 - open) * edge * smoothstep(0.0, 0.2, facing) * window * reached;
+    return open * facing * window * window / (rangeSquared + 0.5) * reached;
 }
 
 // Daylight through an opening `rect` (x0, z0, x1, z1) at height `heights.x`, falling to `heights.y` and
@@ -64,7 +95,10 @@ float spotShaft(vec4 rect, vec4 heights, vec4 glazing, vec3 position, vec3 norma
     float barBlur = 0.01 + 0.01 * max(glazing.z - position.y, 0.0);
     vec2 clear = smoothstep(vec2(0.035 - barBlur), vec2(0.035 + barBlur), offBar);
     clear = mix(vec2(1.0), clear, step(vec2(1.5), glazing.xy));
-    return lit * clear.x * clear.y * facing;
+    float shaded = lit * clear.x * clear.y * facing;
+    if (shaded <= 0.0) return 0.0;
+
+    return shaded * spotReach(vec3(through.x, top, through.y), position, normal, 0.35, 40.0);
 }
 
 // A hooded lamp at `apex.xyz` shining down to `apex.w`: full inside the cone whose slope is `shape.y`,
@@ -82,7 +116,10 @@ float spotCone(vec4 apex, vec4 shape, vec3 position, vec3 normal) {
     float cone = 1.0 - smoothstep(shape.y, shape.x, slope);
     float facing = max(dot(normal, -offset * inversesqrt(rangeSquared)), 0.0);
     float window = 1.0 - rangeSquared / reachSquared;
-    return cone * facing * window * window / (rangeSquared + 0.3);
+    float lit = cone * facing * window * window / (rangeSquared + 0.3);
+    if (lit <= 0.0) return 0.0;
+
+    return lit * spotReach(apex.xyz, position, normal, 0.2, 40.0);
 }
 
 // The lamps along one wall of a pool, one every 3 m from `start` along `along`, shining towards `inward`.
@@ -129,6 +166,10 @@ vec3 spotPool(vec4 rect, vec4 heights, vec3 lamps, vec3 position, vec3 normal) {
     if (range > 14.0) return vec3(0.0);
 
     float facing = max(dot(normal, toWater / range), 0.0);
+    if (facing <= 0.0) return vec3(0.0);
+
+    // The water throws its light only into its own room, never through a wall.
+    facing *= spotReach(vec3(nearest.x, water, nearest.y), position, normal, 0.2, 40.0);
     if (facing <= 0.0) return vec3(0.0);
 
     float lampCount = 2.0 * (floor(size.x / 3.0) + floor(size.y / 3.0));

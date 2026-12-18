@@ -27,16 +27,22 @@ const replaceOnce = (source: string, search: string, replacement: string): strin
 
 /**
  * three.js's lighting with the air of the surface's own place: the sun (the one directional light)
- * takes its colour and strength from the atmosphere map.
+ * takes its colour and strength from the atmosphere map. Every fixture's point light is stopped
+ * by the walls between it and the surface (see `spotReach`), so a lamp lights its own room, not the next.
  */
 const lightsFragmentBegin = replaceOnce(
     replaceOnce(
-        ShaderChunk.lights_fragment_begin,
-        'vec3 geometryNormal = normal;',
-        `vec3 geometryNormal = normal;\n${atmosphereLightsFragment}`,
+        replaceOnce(
+            ShaderChunk.lights_fragment_begin,
+            'vec3 geometryNormal = normal;',
+            `vec3 geometryNormal = normal;\n${atmosphereLightsFragment}`,
+        ),
+        'getDirectionalLightInfo( directionalLight, directLight );',
+        'getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= airSun;',
     ),
-    'getDirectionalLightInfo( directionalLight, directLight );',
-    'getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= airSun;',
+    'getPointLightInfo( pointLight, geometryPosition, directLight );',
+    `getPointLightInfo( pointLight, geometryPosition, directLight );
+		if ( directLight.visible ) directLight.color *= spotReach( ( vec4( pointLight.position - viewMatrix[ 3 ].xyz, 0.0 ) * viewMatrix ).xyz, v_worldPosition, inverseTransformDirection( geometryNormal, viewMatrix ), 0.4, 24.0 );`,
 );
 
 /**

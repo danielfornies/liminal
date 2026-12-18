@@ -319,6 +319,11 @@ export class ChunkContext {
         this.colliders.push({ shape: 'box', ...this.mesh.toChunkRect(rect), ...this.liftSpan(span) });
     }
 
+    /** A stretch of a room's wall, floor to ceiling: it stops the player and the light of lamps behind it. */
+    addWallCollider(rect: Rect): void {
+        this.colliders.push({ shape: 'box', ...this.mesh.toChunkRect(rect), ...this.liftSpan({}), wall: true });
+    }
+
     addCircleCollider(center: Vec2, radius: number, span: ColliderSpan = {}): void {
         const scaled = radius * this.mesh.frameScale;
         this.colliders.push({

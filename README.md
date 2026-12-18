@@ -223,7 +223,7 @@ The import measures every second of every track (level, brightness, low end, noi
 
 ## The bedroom
 
-Every game starts in the player's bedroom (`archetypes/bedroom.ts`, zone `bedroom` in `zones/home.ts`), held at the origin by `worldConfig.bedroomConfig`. It is the same room in every world: the archetype is `sameInEveryWorld`, so its random stream leaves out the seed, and the layout gives it fixed edges, walls on three sides and one shut panelled door (`planDoor`) on the fourth. The room fills the chunk's north-west corner; the rest of the chunk lies sealed behind its walls. No oddity or dressing ever reaches it.
+Every game starts in the player's bedroom (`archetypes/bedroom.ts`, zone `bedroom` in `zones/home.ts`), held at the origin by `worldConfig.bedroomConfig`. It is the same room in every world: the archetype is `sameInEveryWorld`, so its random stream leaves out the seed, and the layout gives it fixed edges, walls on three sides and one shut panelled door (`planDoor`) on the fourth. The room fills the chunk's north-west corner; the rest of the chunk lies sealed behind its walls. No oddity or dressing ever reaches it. It is hushed: no hum, no wind and nothing stirring in the distance, only your own steps, until its door opens on the world's sounds.
 
 A new game opens with the eyes shut. Once you enter, `player/sleep.ts` moves the eye from the pillow: the eyes open and blink (`ui/Eyes.ts`), you sit up, swing round onto the edge of the bed and stand facing the door, and the controls are yours. Open the door and the world lies beyond it. A world first played before there was a bedroom keeps the hall it started in.
 
@@ -266,3 +266,5 @@ Some light falls in shapes no point light can make. `SpotLights` hands the surfa
 - **Cones**: a hooded lamp (a street lamp, a bulb over a back door) throws a pool of light with a soft rim.
 - **Pools**: the lamps under the water light the basin, the water swallowing red first, and the water throws a rippling net of light up onto the ceiling and the walls near it, from its own lamps and from the room's light falling on it.
 - **Fans**: a ventilation fan with a lamp behind it (`construction/elements/fans.ts`, placed by `design/dressing.ts` in the back-of-house, the car park, the megastructure, the concrete halls, the alleys and a few others) glows between its turning blades, and their shadows sweep slowly round the floor, walls and ceiling in front, dimming the room's own light too, so they read even in a lit room.
+
+Lamps light only their own rooms. A top-down map of the walls around the player (`occlusionConfig` in `rendering/lightField/LightField.ts`, filled as each chunk's light is baked) stops every fixture's point light and every spot at the walls between it and the surface it would light, so the pool in the hall next door never ripples on the bedroom ceiling. Walls (`Collider.wall`) and solids known to stand above head height stop the light; furniture lets it past.
