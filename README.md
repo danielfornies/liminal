@@ -186,7 +186,7 @@ The **Tiled Dream** zone (`zones/baths.ts`, `archetypes/poolrooms.ts`) is a fami
 
 ## Hosting
 
-The game is a static build on an Azure Static Web App (Free plan, $0), and only invited players can open it. `staticwebapp.config.json` lets in only signed-in users with the `player` role, and sends everyone else to sign in with GitHub.
+The game is a static build on an Azure Static Web App (Free plan, $0). Anyone with the link can play it, with no sign-in, but it is kept out of search engines: `staticwebapp.config.json` sends `X-Robots-Tag: noindex, nofollow, noarchive` with every file, and `index.html` carries the same `robots` meta tag. There is deliberately no `robots.txt` blocking crawlers, since a crawler that may not fetch a page never sees its `noindex`, and can still list the bare address.
 
 ```sh
 az group create -n liminal-rg -l eastus2                      # once
@@ -196,7 +196,7 @@ pnpm run deploy                                               # build this worki
 
 Every push to `main` deploys it (`.github/workflows/deploy.yml`), once the tests pass. It builds the pushed commit, with the deployment token from the `AZURE_STATIC_WEB_APPS_TOKEN` secret.
 
-The music is not in the repository. It lives in a private blob container, `music`, in the storage account `main.bicep` creates beside the site; nothing in it can be read anonymously. `infra/upload-music.sh` mirrors `public/music/` into it (sending only what changed) and puts a read-only key, valid two years, in the `MUSIC_CONTAINER_URL` secret; the workflow's `infra/fetch-music.sh` downloads the music with it before building, and fails the deploy rather than ship the game silent. Run `infra/upload-music.sh` after every import, and again within two years to renew the key. The key hangs on the container's stored access policy `deploy-read`, so deleting the policy revokes it at once:
+The music is not in the repository. It lives in a private blob container, `music`, in the storage account `main.bicep` creates beside the site; nothing in it can be read anonymously. `infra/upload-music.sh` mirrors `public/music/` into it (sending only what changed) and puts a read-only key, valid two years, in the `MUSIC_CONTAINER_URL` secret; the workflow's `infra/fetch-music.sh` downloads the music with it before building, and fails the deploy rather than ship the game silent. Built into the site, the music is as public as the game. Run `infra/upload-music.sh` after every import, and again within two years to renew the key. The key hangs on the container's stored access policy `deploy-read`, so deleting the policy revokes it at once:
 
 ```sh
 az storage container policy delete -c music -n deploy-read \
@@ -205,13 +205,6 @@ az storage container policy delete -c music -n deploy-read \
 
 To deploy by hand, `pnpm run deploy` (`infra/deploy.sh`) needs `az login` and Docker, which runs the uploader: it has no build for Apple Silicon. It builds the working tree, uncommitted changes included. Pass it a `dist` folder built elsewhere to deploy that instead. It takes the music from `public/music/`. The Free plan holds 250 MB, and an upload of about 150 MB or more can outlast the two minutes its signature is valid on a slow connection; the clips come to about 70 MB.
 
-To let someone in, invite them with their GitHub username, then send them the link it prints. You need an invitation yourself too.
-
-```sh
-az staticwebapp users invite -n liminal -g liminal-rg --authentication-provider GitHub \
-  --user-details <github-username> --roles player --invitation-expiration-in-hours 168 \
-  --domain "$(az staticwebapp show -n liminal -g liminal-rg --query defaultHostname -o tsv)"
-```
 
 ## Music
 

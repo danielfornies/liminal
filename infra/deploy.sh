@@ -5,8 +5,8 @@
 #   infra/deploy.sh path/dist   # deploy a build made elsewhere, such as a clean checkout of main
 #
 # Needs `az login`, or the token in SWA_CLI_DEPLOYMENT_TOKEN as the GitHub workflow gives it, and
-# on a Mac, Docker running. The upload always carries staticwebapp.config.json, the rule that only
-# invited players get in: without it, anyone with the address could play.
+# on a Mac, Docker running. The upload always carries staticwebapp.config.json, which keeps the
+# public site out of search engines.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

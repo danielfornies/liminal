@@ -5,11 +5,10 @@
 // The music lives apart from the code, in a private blob container (`music`) in a storage account
 // of its own, since the recordings are not in the repository. Nothing in it can be read anonymously:
 // the deploy workflow downloads it with a read-only key (README → Hosting) and builds it into the site,
-// where it sits behind the same invitation as the game. It holds ~150 MB, cents a month.
+// where it is as public as the game. It holds ~150 MB, cents a month.
 //
-// It is invite-only, not public. `staticwebapp.config.json` at the repository root lets in only
-// signed-in users holding the `player` role, and that role is given out by invitation
-// (README → Hosting). `infra/deploy.sh` refuses to upload without that file.
+// Anyone with the link can play, but `staticwebapp.config.json` at the repository root marks every
+// file `noindex`, keeping the site out of search engines (README → Hosting).
 //
 //   az group create -n liminal-rg -l eastus2
 //   az deployment group create -g liminal-rg -f infra/main.bicep
@@ -38,7 +37,7 @@ resource site 'Microsoft.Web/staticSites@2023-12-01' = {
     provider: 'Custom'
     // No preview environments: each would be another copy of the site on a hostname of its own.
     stagingEnvironmentPolicy: 'Disabled'
-    // Needed for the uploaded `staticwebapp.config.json`, which holds the invite-only rule.
+    // Needed for the uploaded `staticwebapp.config.json`, which holds the noindex header.
     allowConfigFileUpdates: true
     enterpriseGradeCdnStatus: 'Disabled'
   }
@@ -76,7 +75,7 @@ resource musicContainer 'Microsoft.Storage/storageAccounts/blobServices/containe
   properties: { publicAccess: 'None' }
 }
 
-@description('The site`s address, without a scheme. Also the `--domain` for invitations.')
+@description('The site`s address, without a scheme.')
 output defaultHostName string = site.properties.defaultHostname
 
 output name string = site.name
