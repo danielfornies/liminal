@@ -25,6 +25,15 @@ import { addPlainChair, addToppledChair } from '../../construction/elements/surr
 import { addCeilingBeams } from '../../construction/elements/vaults';
 import { addWallPanel } from '../../construction/elements/wallDecor';
 import {
+    buildFloorPlan,
+    layFloorPlan,
+    openRooms,
+    type PlanRoom,
+    type PlanStyle,
+    roomCentre,
+} from '../../construction/floorPlan';
+import { addConferenceTable, addDesk } from '../../construction/props/officeProps';
+import {
     addCableDrum,
     addCrateStack,
     addEmptyPlinth,
@@ -44,16 +53,29 @@ import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { buildStairHall, climbTo, planGalleryClimb, raisedCeiling, raisedOpeningWithin } from './levels';
 import {
+    alongRoomWall,
+    backWallOf,
+    freeInRoom,
+    halfMetres,
+    lowerRoomCeiling,
+    placeHall,
+    roomShape,
+    roomSides,
+} from './planRecipes';
+import {
     anyWay,
     askew,
     axisFrame,
+    claimAgainstRoomWall,
     claimFreeSpot,
+    fixtureState,
     gridCenters,
     nudged,
     preferredAxis,
     quarterTurns,
     randomTurns,
     solidSides,
+    turnedAround,
     turnsToSide,
 } from './recipes';
 
@@ -279,7 +301,7 @@ const sunkenForum: Archetype = {
 const pillarHall: Archetype = {
     zone: 'brutalist',
     label: 'Pillar hall',
-    weight: 2,
+    weight: 1.5,
     build: (context) => {
         const { size, random } = context;
         const spacing = size / 3;
@@ -682,6 +704,161 @@ const galleryAtrium: Archetype = {
     },
 };
 
+/** Rooms off a concourse: seminar rooms, cells and a lecture room, each with a door of its own onto it. */
+const concourseRooms: PlanStyle = {
+    layouts: { hall: 1 },
+    corridorWidth: [2.2, 2.8],
+    roomWidth: [3.4, 6.5],
+    roomDepth: 5.5,
+    hall: 0.05,
+    door: { width: 1.2, height: 2.5 },
+    locked: 0.25,
+    connecting: 0.15,
+};
+
+/** A long table and nobody round it. */
+const seminarRoom = (context: ChunkContext, room: PlanRoom): boolean => {
+    const { long, axis } = roomShape(room);
+    const length = Math.min(long - 2.6, 4.8);
+    if (length < 1.8) return false;
+    const half: Vec2 = axis === 'x' ? [length / 2 + 0.7, 1.3] : [1.3, length / 2 + 0.7];
+    const centre = roomCentre(room);
+    if (!freeInRoom(room, centre, half) || !context.placement.claim(rectAround(centre, half[0], half[1]))) return false;
+    addConferenceTable(context, { position: centre, turns: axis === 'x' ? 0 : 1 }, length);
+    return true;
+};
+
+/** Desks down the long walls facing them, a chair at each, for reading with your back to the room. */
+const carrels = (context: ChunkContext, room: PlanRoom): void => {
+    const { random } = context;
+    for (const side of roomSides(room).long) {
+        alongRoomWall(
+            context,
+            room,
+            side,
+            1.5,
+            [1.3, 1.5],
+            (placement) => {
+                if (!random.chance(0.85)) return;
+                const desk = turnedAround(placement);
+                context.withFrame(desk, () => {
+                    addDesk(context, { position: [0, -0.37], turns: 0 }, 1.2, 0.7);
+                    if (random.chance(0.8))
+                        addPlainChair(context, nudged(random, { position: [0, 0.3], turns: 2 }, 0.1, 0.06), 'teak');
+                });
+            },
+            0.75,
+        );
+    }
+};
+
+/** Concrete benches in rows facing the back wall, an aisle up the middle. */
+const lectureRoom = (context: ChunkContext, room: PlanRoom): void => {
+    const { random } = context;
+    const back = backWallOf(room);
+    const width =
+        back === 'n' || back === 's' ? room.interior.x1 - room.interior.x0 : room.interior.z1 - room.interior.z0;
+    const length = Math.min(2.4, (width - 1.4) / 2 - 0.2);
+    if (length < 1.2) return;
+    const depth =
+        (back === 'n' || back === 's' ? room.interior.z1 - room.interior.z0 : room.interior.x1 - room.interior.x0) -
+        1.4;
+    for (let row = 1.9; row < depth; row += 1.35)
+        for (const sign of [-1, 1]) {
+            const bench = claimAgainstRoomWall(context, room.rect, back, [length, 0.5], row, sign * (length / 2 + 0.6));
+            if (bench && random.chance(0.9)) addBench(context, turnedAround(bench), length);
+        }
+};
+
+/** Whatever was carried into a cell and left there: crates, a cable drum, a mattress, rubble. */
+const storeCell = (context: ChunkContext, room: PlanRoom): void => {
+    const { random } = context;
+    const { interior } = room;
+    for (let attempt = 0, placed = 0; attempt < 8 && placed < 3; attempt++) {
+        const kind = random.weighted({ crates: 3, drum: 1.5, mattress: 1, rubble: 1.5 });
+        // How far each reaches from its middle, turned any way.
+        const reach = { crates: 0.7, drum: 0.8, mattress: 1.3, rubble: 1 }[kind];
+        const at: Vec2 = [
+            random.range(interior.x0 + reach, interior.x1 - reach),
+            random.range(interior.z0 + reach, interior.z1 - reach),
+        ];
+        if (!freeInRoom(room, at, [reach, reach]) || !context.placement.claim(rectAround(at, reach))) continue;
+        const placement = anyWay(random, at);
+        if (kind === 'crates') addCrateStack(context, placement);
+        else if (kind === 'drum') addCableDrum(context, placement, random.range(0.4, 0.55));
+        else if (kind === 'mattress') addMattress(context, placement);
+        else addRubble(context, placement);
+        placed++;
+    }
+};
+
+type CellKind = 'seminar' | 'carrels' | 'lecture' | 'store' | 'bare';
+
+/** One room off the concourse, lit by a bare bulb if it is lit at all. */
+const furnishConcourseRoom = (context: ChunkContext, room: PlanRoom, ceiling: number): void => {
+    const { random } = context;
+    const { short, long } = roomShape(room);
+    const kind = random.weighted<CellKind>({
+        seminar: long >= 4.4 && short >= 2.8 ? 2.5 : 0,
+        carrels: short >= 3.2 ? 2 : 0,
+        lecture: short >= 3.8 && long >= 4.5 ? 1.5 : 0,
+        store: 1.5,
+        bare: 1,
+    });
+    if (kind === 'seminar' && !seminarRoom(context, room)) storeCell(context, room);
+    else if (kind === 'carrels') carrels(context, room);
+    else if (kind === 'lecture') lectureRoom(context, room);
+    else if (kind === 'store') storeCell(context, room);
+    if (!random.chance(0.8)) return;
+    const [x, z] = roomCentre(room);
+    const state = fixtureState(random, { flickering: 0.15, dead: 0.2 }, context.blackoutAt([x, z]));
+    addBareBulb(context, [x, ceiling - random.range(0.6, 0.9), z], { state, cableTop: ceiling });
+};
+
+/**
+ * A concourse eight metres high under a strip of sky, square piers down it, benches cast in the floor;
+ * off it, under ceilings half as high, seminar rooms, rows of carrels, a lecture room, cells of junk.
+ */
+const concourse: Archetype = {
+    zone: 'brutalist',
+    label: 'Concourse with seminar rooms',
+    weight: 2.5,
+    build: (context) => {
+        const { random } = context;
+        const { frame, along, across, rect } = placeHall(context, [7.5, 10.5]);
+        const plan = layFloorPlan(context, concourseRooms, { halls: [rect] });
+        buildFloorPlan(context, plan, { leaf: 'metalPaint', casing: 'boardConcrete', leafOpen: 0.85 });
+        const ceiling = halfMetres(context, [3.5, 4.5]);
+        const rooms = openRooms(plan);
+        for (const room of rooms) lowerRoomCeiling(context, room, ceiling, 'boardConcrete');
+        const [a0, a1] = along;
+        const [c0, c1] = across;
+        const middle = (c0 + c1) / 2;
+        addSkylight(context, frame.rect([a0 + 1, a1 - 1], [middle - 0.9, middle + 0.9]), { mullionSpacing: 2.5 });
+        // Piers down both sides of a wide concourse, clear of the doors.
+        if (c1 - c0 >= 9)
+            for (let at = a0 + 2.5; at < a1 - 2; at += 4)
+                for (const by of [c0 + 1.6, c1 - 1.6]) {
+                    const centre = frame.point(at, by);
+                    if (context.placement.claim(rectAround(centre, 0.9)))
+                        addColumn(context, centre, { style: 'square', radius: 0.45, material: 'boardConcrete' });
+                }
+        for (let at = a0 + 3; at < a1 - 2.5; at += 4.5) {
+            const by = middle + random.pick([-1.6, 1.6]);
+            const footprint = frame.rect([at - 1.1, at + 1.1], [by - 0.5, by + 0.5]);
+            if (random.chance(0.65) && context.placement.claim(footprint))
+                addBench(
+                    context,
+                    { position: frame.point(at, by), turns: frame.facingAcross(by < middle ? 1 : -1) },
+                    2.2,
+                );
+        }
+        monument(context, 0.3);
+        leftBehind(context, random.integer(0, 2));
+        for (const room of rooms) furnishConcourseRoom(context, room, ceiling);
+    },
+};
+
 export const brutalistArchetypes = {
     terraceAtrium,
     sunkenForum,
@@ -690,4 +867,5 @@ export const brutalistArchetypes = {
     monolithStair,
     curvedGallery,
     galleryAtrium,
+    concourse,
 } satisfies Record<string, Archetype>;

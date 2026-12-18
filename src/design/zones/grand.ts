@@ -72,7 +72,9 @@ export const grandZones = {
             wallLower: 'boardConcrete',
             wallUpper: 'boardConcrete',
         },
-        edges: { open: 0.35, wide: 0.35, door: 0.15, wall: 0.15 },
+        // Halls meet through wide gaps and doorways more often than they stand open into each other, so a
+        // concourse and its rooms read as a building, not one endless floor.
+        edges: { open: 0.25, wide: 0.38, door: 0.22, wall: 0.15 },
         footsteps: 'concrete',
         soundscape: { beds: { wind: 0.25, drone: 0.4 }, reverb: 0.9, eventsPerMinute: 1.2 },
         atmosphere: {

@@ -372,6 +372,11 @@ export const nudged = (random: SeededRandom, placement: PropPlacement, yaw = 0.1
     };
 };
 
+/** `placement` turned to face the other way, as a chair set facing the wall it was claimed against. */
+export const turnedAround = (placement: PropPlacement): PropPlacement => ({
+    ...placement,
+    turns: ((placement.turns + 2) % 4) as QuarterTurns,
+});
 /** A placement facing any way at all: random quarter turns and a free turn between them. */
 export const anyWay = (random: SeededRandom, position: Vec2, elevation?: number): PropPlacement => ({
     position,

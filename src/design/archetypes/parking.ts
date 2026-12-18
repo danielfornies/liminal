@@ -5,8 +5,24 @@ import { addEdgeGuard, addPathGuard, addSlab, arcPath, polar } from '../../const
 import { addHelixRamp } from '../../construction/elements/ramps';
 import { circlePoints } from '../../construction/elements/rotunda';
 import { addColumn } from '../../construction/elements/structure';
+import {
+    buildFloorPlan,
+    layFloorPlan,
+    openRooms,
+    type PlanRoom,
+    type PlanStyle,
+    roomCentre,
+} from '../../construction/floorPlan';
+import { addCeilingPipe, addShelving, addTank } from '../../construction/props/basementProps';
 import { addParkedCar } from '../../construction/props/car';
-import { addBollard, addTrafficCones } from '../../construction/props/cityProps';
+import {
+    addBollard,
+    addDumpster,
+    addTrafficCones,
+    addTrashBags,
+    addWheelieBin,
+} from '../../construction/props/cityProps';
+import { addBoxStack } from '../../construction/props/officeProps';
 import { buildInteriorWall } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround } from '../../shared/rect';
@@ -14,10 +30,13 @@ import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { Side } from '../../types/world';
 import type { Archetype } from './archetype';
+import { alongRoomWall, backWallOf, freeInRoom, halfMetres, roomShape, roomSides } from './planRecipes';
 import {
     type AxisFrame,
+    anyWay,
     axisFrame,
     ceilingLightGrid,
+    claimAgainstRoomWall,
     fixtureState,
     gridCenters,
     nudged,
@@ -337,4 +356,143 @@ const helixRamp: Archetype = {
     },
 };
 
-export const parkingArchetypes = { parkingDeck, liftLobby, helixRamp } satisfies Record<string, Archetype>;
+/** Rooms along a car park's back wall: plant, bins, storage cages, behind steel doors off the lane. */
+const plantRooms: PlanStyle = {
+    layouts: { hall: 1 },
+    corridorWidth: [1.6, 2],
+    roomWidth: [2.8, 5.5],
+    roomDepth: 5,
+    hall: 0.04,
+    door: { width: 1.2, height: 2.1 },
+    locked: 0.3,
+    connecting: 0.1,
+};
+
+/** Tanks on legs and pipes along the ceiling: a plant room humming to itself. */
+const plantRoom = (context: ChunkContext, room: PlanRoom): void => {
+    const { random } = context;
+    const { interior } = room;
+    for (let attempt = 0, tanks = 0; attempt < 6 && tanks < 2; attempt++) {
+        const radius = random.range(0.45, 0.7);
+        const at: Vec2 = [
+            random.range(interior.x0 + radius + 0.2, interior.x1 - radius - 0.2),
+            random.range(interior.z0 + radius + 0.2, interior.z1 - radius - 0.2),
+        ];
+        if (!freeInRoom(room, at, [radius + 0.1, radius + 0.1])) continue;
+        if (!context.placement.claim(rectAround(at, radius + 0.1))) continue;
+        addTank(context, at, radius, Math.min(context.ceilingHeight - 0.5, random.range(1.4, 2)));
+        tanks++;
+    }
+    const { axis } = roomShape(room);
+    const across = axis === 'x' ? interior.z0 + 0.3 : interior.x0 + 0.3;
+    const [from, to]: [Vec2, Vec2] =
+        axis === 'x'
+            ? [
+                  [interior.x0, across],
+                  [interior.x1, across],
+              ]
+            : [
+                  [across, interior.z0],
+                  [across, interior.z1],
+              ];
+    addCeilingPipe(context, from, to, { drop: 0.2, radius: 0.08, material: 'metalPaint' });
+};
+
+/** Wheelie bins in a row down a wall, a skip at the back, bags dumped round them. */
+const binStore = (context: ChunkContext, room: PlanRoom): void => {
+    const { random } = context;
+    const back = backWallOf(room);
+    const skip = claimAgainstRoomWall(context, room.rect, back, [2, 1.3], 0.65, random.range(-0.4, 0.4));
+    if (skip) addDumpster(context, nudged(random, skip, 0.05, 0.05));
+    for (const side of roomSides(room).long.filter((each) => each !== back))
+        alongRoomWall(
+            context,
+            room,
+            side,
+            0.85,
+            [0.7, 0.8],
+            (placement) => {
+                if (random.chance(0.75)) addWheelieBin(context, nudged(random, placement, 0.1, 0.02));
+            },
+            0.4,
+        );
+    const { interior } = room;
+    for (let attempt = 0, heaps = 0; attempt < 4 && heaps < 2; attempt++) {
+        const at: Vec2 = [
+            random.range(interior.x0 + 1, interior.x1 - 1),
+            random.range(interior.z0 + 1, interior.z1 - 1),
+        ];
+        if (!freeInRoom(room, at, [0.9, 0.9]) || !context.placement.claim(rectAround(at, 0.8))) continue;
+        addTrashBags(context, anyWay(random, at));
+        heaps++;
+    }
+};
+
+/** Steel shelving down the walls of a storage cage, boxes on the floor between. */
+const storageCage = (context: ChunkContext, room: PlanRoom): void => {
+    const { random } = context;
+    for (const side of roomSides(room).long)
+        alongRoomWall(context, room, side, 2.1, [2, 0.6], (placement) => addShelving(context, placement, 2, 2.1), 0.3);
+    const { interior } = room;
+    for (let attempt = 0; attempt < 4; attempt++) {
+        const at: Vec2 = [
+            random.range(interior.x0 + 0.8, interior.x1 - 0.8),
+            random.range(interior.z0 + 0.8, interior.z1 - 0.8),
+        ];
+        if (freeInRoom(room, at, [0.75, 0.75]) && context.placement.claim(rectAround(at, 0.35)))
+            addBoxStack(context, anyWay(random, at));
+    }
+};
+
+/**
+ * A deck with one row of bays along a wall, the lane before them, and across the lane a band of rooms
+ * behind steel doors: plant rooms, bin stores, storage cages, under the same low ceiling.
+ */
+const serviceDeck: Archetype = {
+    zone: 'parking',
+    label: 'Bays and plant rooms',
+    weight: 2,
+    build: (context) => {
+        const { size, random } = context;
+        const frame = axisFrame(preferredAxis(context));
+        // The bays and the lane take eleven metres or so against one side; the rooms take the rest.
+        const deck = halfMetres(context, [10.5, 11.5]);
+        const atStart = random.chance(0.5);
+        const across: Vec2 = atStart ? [0, deck] : [size - deck, size];
+        const rect = frame.rect([0, size], across);
+        const plan = layFloorPlan(context, plantRooms, { halls: [rect] });
+        buildFloorPlan(context, plan, {
+            finish: { lower: 'garageConcrete', upper: 'garageConcrete', wainscotHeight: 1.2 },
+            leaf: 'metalPaint',
+            casing: 'metalDark',
+            leafOpen: 0.7,
+        });
+        const row: BayRow = atStart ? { across: [0.3, 5.3], nose: -1 } : { across: [size - 5.3, size - 0.3], nose: 1 };
+        bayRow(context, frame, row, (size - bayWidth * 6) / 2, 0.45);
+        const lane = atStart ? deck - 3 : size - deck + 3;
+        for (let along = 1; along < size - 1; along += 3)
+            paint(context, frame.rect([along, along + 1.5], [lane - 0.06, lane + 0.06]));
+        laneArrow(context, frame, size * 0.3, lane + (atStart ? 1.5 : -1.5));
+        laneArrow(context, frame, size * 0.7, lane + (atStart ? 1.5 : -1.5));
+        ceilingLightGrid(
+            context,
+            { kind: 'tube', spacing: 4, axis: frame.axis, odds: { flickering: 0.2, dead: 0.25 } },
+            rect,
+        );
+        for (const room of openRooms(plan)) {
+            const kind = random.weighted({ plant: 2, bins: 1.5, cage: 1.5, bare: 0.6 });
+            if (kind === 'plant') plantRoom(context, room);
+            else if (kind === 'bins') binStore(context, room);
+            else if (kind === 'cage') storageCage(context, room);
+            if (random.chance(0.8))
+                addTubeLight(
+                    context,
+                    roomCentre(room),
+                    roomShape(room).axis,
+                    fixtureState(random, { flickering: 0.3, dead: 0.25 }, context.blackoutAt(roomCentre(room))),
+                );
+        }
+    },
+};
+
+export const parkingArchetypes = { parkingDeck, liftLobby, helixRamp, serviceDeck } satisfies Record<string, Archetype>;

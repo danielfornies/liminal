@@ -58,7 +58,8 @@ export const cityZones = {
         wainscotHeight: 1.2,
         form: { cornerRadius: 1, ceilingCove: 0.45, arches: true },
         materials: { floor: 'grimeTile', ceiling: 'darkPaint', wallLower: 'grimeTileWall', wallUpper: 'darkPaint' },
-        edges: { open: 0.3, wide: 0.35, door: 0.25, wall: 0.1 },
+        // Game floors open into one another now and then, but more often through a door or a gap in a wall.
+        edges: { open: 0.2, wide: 0.35, door: 0.33, wall: 0.12 },
         footsteps: 'tile',
         soundscape: { beds: { buzz: 0.6, drone: 0.3, city: 0.2 }, reverb: 0.35, eventsPerMinute: 1.5 },
         atmosphere: {
