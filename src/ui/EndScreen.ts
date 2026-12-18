@@ -24,7 +24,6 @@ export class EndScreen {
         this.root = dreamOverlay('end-screen hidden', seed, [
             element('div', { className: 'card' }, [
                 element('h1', { text: 'AWAKE', attributes: { 'data-text': 'AWAKE' } }),
-                element('p', { className: 'subtitle', text: 'You found the way out, and woke up.' }),
                 this.summary,
                 element('div', { className: 'buttons' }, [newWorldButton, wanderButton]),
             ]),
