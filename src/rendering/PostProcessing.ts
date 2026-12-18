@@ -222,18 +222,20 @@ class AmbientOcclusionPass extends GTAOPass {
 }
 
 /**
- * The look laid over every frame: a soft lens, warm halation round bright things, a faded print with
- * lifted blacks, coarse film grain, and colour posterised through an ordered dither, so the world reads
- * as a half-remembered photograph rather than a clean render.
+ * The look laid over every frame: a soft lens with faint colour fringes, warm halation round bright
+ * things, a faded print with lifted blacks, light film grain, colour a little softer than brightness as
+ * on tape, and colour posterised to 15 bits through an ordered dither, so the world reads as a
+ * half-remembered photograph rather than a clean render.
  */
 const dream = {
     u_softness: { value: 0.4 },
     u_glow: { value: 0.18 },
     u_fade: { value: 0.55 },
-    u_levels: { value: 64 },
+    u_levels: { value: 32 },
+    u_chromaBleed: { value: 0.6 },
 };
 
-/** HDR scene → ambient occlusion → bloom → tone mapping → film grade (soft focus, glow, fade, grain, dither). */
+/** HDR scene → ambient occlusion → bloom → tone mapping → film grade (soft focus, fringes, glow, fade, grain, dither). */
 export class PostProcessing {
     private readonly composer: EffectComposer;
     private readonly ambientOcclusion: AmbientOcclusionPass;
@@ -283,9 +285,9 @@ export class PostProcessing {
                 u_time: { value: 0 },
                 u_resolution: { value: new Vector2(size.x, size.y) },
                 u_tint: { value: new Vector3(1, 1, 1) },
-                u_grainIntensity: { value: 0.038 },
+                u_grainIntensity: { value: 0.02 },
                 u_vignetteIntensity: { value: 0.55 },
-                u_aberrationIntensity: { value: 0.012 },
+                u_aberrationIntensity: { value: 0.01 },
                 u_underwaterIntensity: { value: 0 },
                 ...dream,
             },

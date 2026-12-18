@@ -10,6 +10,7 @@ uniform float u_softness;
 uniform float u_glow;
 uniform float u_fade;
 uniform float u_levels;
+uniform float u_chromaBleed;
 varying vec2 v_uv;
 
 float hash(vec2 position) {
@@ -44,7 +45,8 @@ void main() {
     uv += vec2(sin(uv.y * 22.0 + u_time * 2.0), cos(uv.x * 18.0 + u_time * 1.7)) * 0.004 * u_underwaterIntensity;
     vec2 fromCenter = uv - 0.5;
     float radiusSquared = dot(fromCenter, fromCenter);
-    vec2 aberration = fromCenter * radiusSquared * u_aberrationIntensity;
+    // Colour fringes, faint near the middle and growing towards the edges, as from a cheap lens.
+    vec2 aberration = fromCenter * (0.3 + radiusSquared) * u_aberrationIntensity;
     vec3 sharp = sampleAberrated(uv, aberration);
 
     // Soft focus: a ring of taps around the pixel, wider towards the edges of the picture, as through an
@@ -62,6 +64,12 @@ void main() {
     float edge = smoothstep(0.03, 0.3, radiusSquared);
     vec3 color = mix(sharp, blur, u_softness * (0.12 + 0.88 * edge));
 
+    // Colour carried a little softer than brightness, as on tape: the blur's chroma under the sharp luma.
+    const vec3 lumaWeights = vec3(0.299, 0.587, 0.114);
+    vec3 softChroma = blur - dot(blur, lumaWeights);
+    vec3 sharpChroma = color - dot(color, lumaWeights);
+    color += (softChroma - sharpChroma) * u_chromaBleed;
+
     // Glow: the light parts of the blur screened over the picture, so bright things bleed into the air
     // around them in a warm halo.
     vec3 bright = max(blur - 0.45, 0.0) / 0.55;
@@ -75,7 +83,7 @@ void main() {
 
     // A faded print: blacks lifted to a soft violet-grey, highlights rolled off short of white, and the
     // colour drained a little.
-    float luma = dot(color, vec3(0.299, 0.587, 0.114));
+    float luma = dot(color, lumaWeights);
     color = mix(vec3(luma), color, 1.0 - 0.12 * u_fade);
     color = mix(vec3(0.06, 0.052, 0.07) * u_fade, vec3(1.0 - 0.06 * u_fade, 0.975 - 0.04 * u_fade, 0.93 - 0.03 * u_fade), color);
 
@@ -83,7 +91,7 @@ void main() {
     vec2 grainCell = floor(gl_FragCoord.xy / texel);
     float frame = floor(u_time * 12.0);
     float grain = hash(grainCell + frame * vec2(37.0, 17.0)) + hash(grainCell * 1.7 + frame * vec2(11.0, 53.0)) - 1.0;
-    color += grain * u_grainIntensity * (0.45 + 2.2 * luma * (1.0 - luma));
+    color += grain * u_grainIntensity * (0.3 + 2.2 * luma * (1.0 - luma));
 
     // Posterised to a few levels a channel through an ordered dither, so gradients break into a fine
     // cross-hatch instead of bands.
