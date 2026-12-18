@@ -1,4 +1,7 @@
+import { chunkStrangeness } from '../design/strangeness';
+import { kinship, transitionConfig, yieldsTo } from '../design/transitions';
 import { type FamilyId, regionConfig } from '../design/worldConfig';
+import { zones } from '../design/zones';
 import { typedKeys } from '../shared/objects';
 import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
@@ -90,13 +93,8 @@ const computeRawZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => 
     return pocket && pocket !== zone && distance > spaRadius + serviceBandWidth + 2 ? pocket : zone;
 };
 
-/**
- * Which zone a chunk belongs to by the rules alone: the spa around the origin inside a band of service
- * corridors, then very large regions of one family of related themes, split into large districts of one
- * theme each, with now and then a pocket of a relative. A chunk left alone, its theme shared by none of
- * its four neighbours, joins the theme most of them share.
- */
-export const proceduralZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => {
+/** The zone after stray single chunks are smoothed away: a chunk alone joins the theme most neighbours share. */
+const settledZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => {
     const zone = rawZone(seed, coordinates);
     const { x, z } = coordinates;
     const around = [
@@ -109,4 +107,36 @@ export const proceduralZone = (seed: number, coordinates: ChunkCoordinates): Zon
 
     const count = (candidate: ZoneId) => around.filter((other) => other === candidate).length;
     return around.reduce((best, candidate) => (count(candidate) > count(best) ? candidate : best));
+};
+
+const ringOffsets = [-1, 0, 1]
+    .flatMap((dz) => [-1, 0, 1].map((dx) => [dx, dz] as const))
+    .filter(([dx, dz]) => dx || dz);
+
+/**
+ * Whether a chunk gives way to the back-of-house: an indoor chunk touching, even at a corner, an unrelated
+ * indoor zone that outranks its own. Corners count so the band never breaks into a chequerboard along a
+ * diagonal border. Where the world frays the band is left out and the two places meet head on.
+ */
+const isBuffer = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId): boolean => {
+    const { buffer, surrealFrom } = transitionConfig;
+    if (zone === buffer || zones[zone].enclosure !== 'indoor') return false;
+    if (chunkStrangeness(seed, coordinates) >= surrealFrom) return false;
+
+    return ringOffsets.some(([dx, dz]) => {
+        const other = settledZone(seed, { x: coordinates.x + dx, z: coordinates.z + dz });
+        return zones[other].enclosure === 'indoor' && kinship(zone, other) === 'foreign' && yieldsTo(seed, zone, other);
+    });
+};
+
+/**
+ * Which zone a chunk belongs to by the rules alone: the spa around the origin inside a band of service
+ * corridors, then very large regions of one family of related themes, split into large districts of one
+ * theme each, with now and then a pocket of a relative. A chunk left alone, its theme shared by none of
+ * its four neighbours, joins the theme most of them share. Where two unrelated indoor themes meet, one
+ * side's border chunks become service corridors, so you pass through the back-of-house between them.
+ */
+export const proceduralZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => {
+    const zone = settledZone(seed, coordinates);
+    return isBuffer(seed, coordinates, zone) ? transitionConfig.buffer : zone;
 };

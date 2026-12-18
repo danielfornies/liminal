@@ -7,6 +7,7 @@ import { lightColor, lightLevel } from '../shared/lightBehavior';
 import type { Vec2 } from '../types/geometry';
 import { type ChunkCoordinates, sides } from '../types/world';
 import { chunkAt, chunkKey, neighborOf } from './chunkKeys';
+import type { HungDoor } from './DoorSystem';
 import type { WorldLayout } from './WorldLayout';
 
 export type LoadedChunk = BuiltChunk & { coordinates: ChunkCoordinates };
@@ -87,6 +88,13 @@ export class ChunkStreamer {
             }
         }
         return found;
+    }
+
+    /** Every door in the loaded chunks, with the leaves that turn. */
+    *hungDoors(): Generator<HungDoor> {
+        for (const chunk of this.loaded.values()) {
+            for (const [index, door] of chunk.doors.entries()) yield { door, leaves: chunk.doorLeaves[index] ?? [] };
+        }
     }
 
     /** Rebuilds a chunk after an edit, with its neighbours, whose shared edges may have changed. */

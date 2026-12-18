@@ -5,6 +5,7 @@ import {
     PMREMGenerator,
     Scene,
     SRGBColorSpace,
+    Vector3,
     WebGLRenderer,
 } from 'three';
 
@@ -32,10 +33,12 @@ import { ArchitectTools } from './ui/ArchitectTools';
 import { EndScreen } from './ui/EndScreen';
 import { Hud } from './ui/Hud';
 import { Minimap } from './ui/Minimap';
+import { Prompt } from './ui/Prompt';
 import { TitleScreen } from './ui/TitleScreen';
 import { Toast } from './ui/Toast';
 import { ChunkStreamer } from './world/ChunkStreamer';
 import { edgeKey } from './world/chunkKeys';
+import { type DoorEvent, DoorSystem, doorMotion } from './world/DoorSystem';
 import { type LayoutOverrides, WorldLayout } from './world/WorldLayout';
 import { WorldPhysics } from './world/WorldPhysics';
 import { emptySave, loadSave, storeSave, type WorldExport } from './world/worldSave';
@@ -59,6 +62,8 @@ export type AppOptions = {
 };
 
 const qualityStorageKey = 'liminal.quality';
+/** The player's radius, as doors see it when they swing towards them. */
+const playerRadius = 0.3;
 const saveIntervalSeconds = 5;
 
 /** Builds every system, wires them together and runs the frame loop. */
@@ -68,6 +73,7 @@ export class App {
     private readonly camera = new PerspectiveCamera(72, 1, 0.05, 140);
     private readonly shared = createSharedUniforms();
     private readonly ripples = new WaterRipples(this.shared);
+    private readonly lookDirection = new Vector3();
     /** The deepest the player has waded since stepping in, for how much water runs off them coming out. */
     private deepestWade = 0;
     private readonly layout: WorldLayout;
@@ -87,6 +93,8 @@ export class App {
     private readonly title: TitleScreen;
     private readonly ending: EndScreen;
     private readonly architect: ArchitectTools;
+    private readonly doors: DoorSystem;
+    private readonly prompt: Prompt;
     private quality: QualityLevel;
     private seconds = 0;
     private lastFrameMilliseconds = performance.now();
@@ -111,6 +119,9 @@ export class App {
             previewing ? emptySave() : loadSave(options.seed),
             options.overrides,
         );
+        this.layout.save.doors ??= {};
+        this.doors = new DoorSystem(this.layout.save.doors);
+        this.doors.onEvent = (event) => this.hearDoor(event);
         this.library = new MaterialLibrary(this.shared, this.renderer.capabilities.getMaxAnisotropy());
         this.streamer = new ChunkStreamer(this.scene, this.layout, this.library, preset.geometryDetail, options.oddity);
         this.input = new PlayerInput(this.renderer.domElement);
@@ -126,6 +137,7 @@ export class App {
         this.reflection = new PlanarReflection(this.renderer, this.shared, preset.reflectionScale, 0, airLayer);
         this.post = new PostProcessing(this.renderer, this.scene, this.camera, preset, airLayer);
         this.toast = new Toast(root);
+        this.prompt = new Prompt(root);
         this.hud = new Hud(root);
         this.minimap = new Minimap(root, this.layout);
         this.title = new TitleScreen(root, options.seed, {
@@ -158,6 +170,7 @@ export class App {
         const physics = new WorldPhysics({
             around: (position, radius) => this.streamer.around(position, radius),
             chunkAt: (position) => this.streamer.chunkAt(position),
+            moving: (position) => this.doors.colliders(this.streamer.around(position).flatMap((chunk) => chunk.doors)),
         });
         return new PlayerController(this.camera, this.input, physics, (position, feet) =>
             this.surfaceUnderfoot(position, feet),
@@ -244,6 +257,7 @@ export class App {
         window.addEventListener('keydown', (event) => {
             if (event.code === 'KeyM') this.minimap.visible = !this.minimap.visible;
             if (event.code === 'KeyG') this.cycleQuality();
+            if (event.code === 'KeyE' && !event.repeat) this.useDoor();
         });
         window.addEventListener('beforeunload', () => this.save());
     }
@@ -282,6 +296,7 @@ export class App {
             this.layout.save.playSeconds = (this.layout.save.playSeconds ?? 0) + deltaSeconds;
         }
         this.simulate(deltaSeconds);
+        this.updatePrompt();
         this.draw();
         this.updateOverlays();
         requestAnimationFrame(this.frame);
@@ -300,6 +315,11 @@ export class App {
         }
         this.audio.update(zone);
         this.wade(deltaSeconds);
+        this.doors.update(deltaSeconds, this.streamer.hungDoors(), {
+            position: focus,
+            radius: playerRadius,
+            feet: this.player.position.y,
+        });
         this.atmosphere.update(deltaSeconds, this.camera, this.options.debugView ? Number.POSITIVE_INFINITY : 3);
         const fixtures = this.streamer
             .around(focus)
@@ -337,6 +357,38 @@ export class App {
             architect: this.architect.isActive,
         });
         this.minimap.draw({ position, yaw: this.player.yaw, targetEdge: this.architect.targetEdge() });
+    }
+
+    /** The door the player looks at within reach, when they can use one. */
+    private aimedDoor() {
+        if (!this.input.locked || this.architect.isActive) return undefined;
+
+        const eye = this.camera.position;
+        const direction = this.camera.getWorldDirection(this.lookDirection);
+        const nearby = this.streamer.around([eye.x, eye.z]).flatMap((chunk) => chunk.doors);
+        return this.doors.aimed([eye.x, eye.y, eye.z], [direction.x, direction.y, direction.z], nearby);
+    }
+
+    /** Opens or closes the door in front of the player; in architect mode, E edits edges instead. */
+    private useDoor(): void {
+        const door = this.aimedDoor();
+        if (door) this.doors.toggle(door);
+    }
+
+    /** Shows what E would do to the door in view. */
+    private updatePrompt(): void {
+        const door = this.aimedDoor();
+        this.prompt.show(door ? (this.doors.isOpening(door) ? 'close' : 'open') : undefined);
+    }
+
+    /** Plays a door's sound from where it stands relative to the player. */
+    private hearDoor({ door, kind }: DoorEvent): void {
+        const [dx, dz] = [door.center[0] - this.player.position.x, door.center[1] - this.player.position.z];
+        const distance = Math.hypot(dx, dz);
+        const right = [Math.cos(this.player.yaw), -Math.sin(this.player.yaw)];
+        const pan = distance > 0.01 ? ((dx * right[0] + dz * right[1]) / distance) * 0.8 : 0;
+        const level = 1 / (1 + distance * 0.3);
+        this.audio.door(door.style, kind, { pan, level }, doorMotion.swingSeconds[door.style]);
     }
 
     /** Ends the game when the player walks into the exit's light. */

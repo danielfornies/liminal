@@ -16,6 +16,7 @@ pnpm build
 | Key | Action |
 | --- | --- |
 | WASD / Shift | walk / run |
+| E | open or close the door you look at |
 | M | map |
 | G | graphics quality (high → medium → low) |
 | Tab | architect mode |
@@ -28,7 +29,7 @@ In **architect mode**, these edits apply to the chunk you stand in or the edge y
 | Z / Shift+Z | cycle zone |
 | [ / ] | cycle archetype |
 | R | reroll the variant |
-| E / Shift+E | cycle the faced edge (wall, door, wide, open) |
+| E / Shift+E | cycle the faced edge (wall, door, wide, open); doors don't open in this mode |
 | Backspace | hand this chunk back to the seeded rules |
 | X / I | export / import the world as JSON |
 
@@ -59,6 +60,24 @@ Everything you would tune lives in `src/design/`:
 - `archetypes/*.ts`: room recipes. An archetype is `{ zone, label, weight, build(context) }`. `build` places elements and props through the `ChunkContext`, using the `SeededRandom` it is given, so the same variant always builds the same room. Shared layout helpers are in `archetypes/recipes.ts`. To add an archetype, export it from its file and spread it into `archetypes/index.ts`; `weight` sets its odds among its zone's archetypes.
 
 Materials are recipes in `materials/catalog/*.ts`, with textures generated procedurally at load time.
+
+## Between places
+
+Themes belong to families (`regionConfig.families`), and `design/transitions.ts` says how two zones meet:
+
+- **Kin** zones (the spa and the sauna, the hotel and the palace) meet through doors and wide openings as their enclosures allow.
+- **Unrelated** indoor zones (an office and a sauna) never touch. One side of their border becomes a one-chunk band of service corridors, so you pass through the back-of-house (locker rooms, showers, back passages) between them, as in a real building. Where unrelated places do touch, such as an office opening onto a street, they mostly meet through a door, with no wide gap.
+- **Where the world frays** (the same `strangenessAt` noise that brings oddities, above `transitionConfig.surrealFrom`), all of that falls away. There, the office door opens straight onto the desert, and a hotel corridor opens wide onto a bath hall.
+
+Every doorway has a sill through the depth of the wall, and wherever a wide opening joins two different floors, a thin metal strip marks where one floor ends.
+
+## Doors
+
+Doorways hang real doors (`design/doors.ts`): almost always between different places, and inside a theme as it is used to (every hotel room has one, a spa hall rarely does). Each zone has its own kind: panelled wood in the hotel, gilded double doors in the palace, veneered office doors with a glass slit, glass doors in the baths, steel fire doors in the back-of-house and the car park, pine and glass at the sauna, and gates between open-air places. Openings wider than 1.5 m hang a pair of leaves.
+
+A door swings into one of the two rooms it joins (into the building, where one side is outdoors). It swings as far as that room lets it, and a doorway whose leaf cannot open far stays empty. Doors start shut, ajar or open. Press **E** while looking at a door, or through its doorway, to open or close it. A leaf stops for anyone standing in its way, and you cannot walk through a shut one. Every door you move is kept in the save. The leaves are their own meshes, pivoting on their hinges (`construction/elements/doors.ts`). `world/DoorSystem.ts` swings them, aims at them and adds their colliders to the physics, and `audio/doorSounds.ts` gives each kind its latch, hinges and thud.
+
+One oddity uses them: a real door hung on a solid wall that opens onto bricks, a painted sky or nothing at all.
 
 ## Architecture beyond the box
 
@@ -93,6 +112,7 @@ Now and then the world forgets what a place is for. After a room is built and be
 - a familiar object at the wrong scale
 - a chandelier in the open air
 - a cable that hangs out of the dark
+- a door in a solid wall that opens onto bricks, a painted sky or nothing
 
 How strange a place gets follows a slow `strangenessAt` noise over the world, so whole wings stay ordinary while others drift into the uncanny; the odds and wing size are in `oddityConfig`. Oddities draw on their own random stream, so they never disturb the rooms they visit. Props can now be tilted and scaled (`PropPlacement.pose`), and their colliders scale with them.
 

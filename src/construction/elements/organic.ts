@@ -1,9 +1,9 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { expandRect } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
-import type { Quad } from '../quads';
 import type { ChunkContext } from '../ChunkContext';
 import { signedArea } from '../MeshBatcher';
+import type { Quad } from '../quads';
 
 /**
  * Building blocks for architecture that is not a box: walls of any plan, floors of any outline and at

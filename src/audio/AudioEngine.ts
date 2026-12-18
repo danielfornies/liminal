@@ -1,6 +1,8 @@
 import { zones } from '../design/zones';
+import type { DoorStyle } from '../types/doors';
 import type { FootstepSurface, ZoneId } from '../types/world';
 import { type SoundBed, soundBeds } from '../types/zones';
+import { type DoorPlacement, doorSound } from './doorSounds';
 import { bedVoices, type NoiseBank, noiseBuffer } from './soundBeds';
 import { crackle, distantEvents, noiseBurst, type Output, rainTick, type Voice } from './soundEvents';
 import { drip, lap, runoff, splash, WadingSound, type WadingState, wadeStep } from './water';
@@ -201,6 +203,14 @@ export class AudioEngine {
     /** Follows the player through the water each frame: legs swishing, water stirring, the head going under. */
     wade(state: WadingState): void {
         this.wading?.update(state);
+    }
+
+    /** A door at `at` beginning to open or close, or coming to rest shut. */
+    door(style: DoorStyle, kind: 'open' | 'close' | 'shut', at: DoorPlacement, swingSeconds: number): void {
+        const { context, noise } = this;
+        if (!context || !noise) return;
+
+        doorSound(context, this.output, noise, style, kind, at, swingSeconds);
     }
 
     /** A slow, open chord swelling and fading through the reverb: the way out. */

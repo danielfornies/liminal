@@ -6,6 +6,7 @@ import type { Axis, Vec2, Vec3 } from '../types/geometry';
 import type { Side } from '../types/world';
 import type { ChunkContext } from './ChunkContext';
 import { openSpanOf, wallFacePoint } from './edgeFrame';
+import { addThreshold } from './elements/doors';
 import type { BoxFace } from './MeshBatcher';
 
 /**
@@ -270,6 +271,7 @@ export const buildEdgeWall = (context: ChunkContext, side: Side): void => {
         finish: zoneFinish(context),
     });
     if (span && context.info.edges[side].shape.kind === 'door') buildDoorFrame(context, side, span, height);
+    addThreshold(context, side);
 };
 
 /** A door's casing inside the opening, and its moulded architrave, plinth blocks and head on the wall face. */

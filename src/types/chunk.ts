@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../materials/materialCatalog';
+import type { Door } from './doors';
 import type { Rect, Vec2 } from './geometry';
 import type {
     ChunkCoordinates,
@@ -39,6 +40,8 @@ export type ChunkContents = {
     spawn?: Spawn;
     /** The way out of the world, if this chunk holds it: reaching within `radius` of `position` ends the game. */
     exit?: ExitPortal;
+    /** The hinged doors this chunk hangs: their leaves swing into it, and stop whoever they meet. */
+    doors: Door[];
 };
 
 export type ExitPortal = { position: Vec2; radius: number };

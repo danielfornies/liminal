@@ -5,6 +5,7 @@ import { smoothstep } from '../shared/math';
 import { hash, SeededRandom, valueNoise } from '../shared/random';
 import { offsetRect, rectsOverlap } from '../shared/rect';
 import type { Beam, ChunkContents, ChunkInfo, ExitPortal } from '../types/chunk';
+import type { Door } from '../types/doors';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
 import { steadyLight } from '../types/lights';
 import {
@@ -15,6 +16,7 @@ import {
     type Spawn,
     sides,
 } from '../types/world';
+import { pushOut, regionContains, regionHeight } from '../world/WorldPhysics';
 import { MeshBatcher } from './MeshBatcher';
 import { Placement } from './Placement';
 import { cornerReservations } from './softening';
@@ -67,6 +69,12 @@ const colliderBounds = (collider: Collider): Rect => {
     }
 };
 
+const offsetDoor = (door: Door, origin: Vec2): Door => ({
+    ...door,
+    center: offsetPoint(door.center, origin),
+    leaves: door.leaves.map((leaf) => ({ ...leaf, hinge: offsetPoint(leaf.hinge, origin) })),
+});
+
 const offsetRegion = (region: FloorRegion, origin: Vec2): FloorRegion => {
     const [ox, oz] = origin;
     const moved: FloorRegion = { ...region, ...offsetRect(region, origin) };
@@ -106,6 +114,7 @@ export class ChunkContext {
     private readonly colliders: Collider[] = [];
     private readonly floorRegions: FloorRegion[] = [];
     private readonly fixtures: LightFixture[] = [];
+    private readonly doors: Door[] = [];
     /** Beams of light through the air, in chunk coordinates. */
     readonly beams: Beam[] = [];
     private readonly flatAreas: Rect[] = [];
@@ -173,6 +182,34 @@ export class ChunkContext {
         if (this.floorHoles.some(overlaps) || this.ceilingHoles.some(overlaps)) return false;
         if (this.floorRegions.some(overlaps)) return false;
         return !this.colliders.some((collider) => overlaps(colliderBounds(collider)));
+    }
+
+    /**
+     * Whether a circle of `radius` at `point` stands on plain floor, clear of everything built so far
+     * that reaches into the heights `span`: no collider, no floor above or below the floor plane, no rise
+     * in the ground, and inside the chunk. Doors check their swing with it. Chunk coordinates.
+     */
+    isFloorClear(point: Vec2, radius: number, span: { bottom: number; top: number }): boolean {
+        const [x, z] = point;
+        if (x < radius || z < radius || x > this.size - radius || z > this.size - radius) return false;
+        if (this.groundHeight(point) > 0.04) return false;
+        const raised = (region: FloorRegion) =>
+            regionContains(region, point) && Math.abs(regionHeight(region, point)) > 0.04;
+        if (this.floorRegions.some(raised)) return false;
+        const reaches = (collider: Collider) =>
+            (collider.bottom ?? Number.NEGATIVE_INFINITY) < span.top &&
+            (collider.top ?? Number.POSITIVE_INFINITY) > span.bottom;
+        return !this.colliders.some((collider) => reaches(collider) && pushOut(point, radius, collider) !== null);
+    }
+
+    /** The doors hung so far, in chunk coordinates. */
+    get hungDoors(): readonly Door[] {
+        return this.doors;
+    }
+
+    /** Hangs a door, in chunk coordinates. Its leaves are built apart from the chunk's mesh, so they can turn. */
+    addDoor(door: Door): void {
+        this.doors.push(door);
     }
 
     /** Height of the open ground at a chunk-local point; 0 unless the zone has rolling terrain. */
@@ -362,6 +399,7 @@ export class ChunkContext {
                 position: [this.exit.position[0] + ox, this.exit.position[1] + oz],
                 radius: this.exit.radius,
             },
+            doors: this.doors.map((door) => offsetDoor(door, origin)),
         };
     }
 }

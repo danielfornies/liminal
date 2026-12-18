@@ -5,6 +5,7 @@ export type TitleScreenActions = { enter: () => void; newWorld: (seedText: strin
 const controls = [
     ['WASD', 'walk'],
     ['Shift', 'run'],
+    ['E', 'open / close a door'],
     ['M', 'map'],
     ['Tab', 'architect mode'],
     ['G', 'graphics quality'],

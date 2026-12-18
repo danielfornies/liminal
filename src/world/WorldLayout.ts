@@ -1,4 +1,6 @@
 import { type ArchetypeId, archetypes, archetypeWeights, isArchetypeId } from '../design/archetypes';
+import { chunkStrangeness } from '../design/strangeness';
+import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
 import {
     type EdgeOdds,
     edgeOverrides,
@@ -209,21 +211,29 @@ export class WorldLayout {
 
     private proceduralEdge(key: string): EdgeShape {
         const [a, b] = chunksOfEdge(key);
-        const rules = this.edgeOdds(this.chunk(a).zone, this.chunk(b).zone);
+        const rules = this.edgeOdds(this.chunk(a).zone, this.chunk(b).zone, [a, b]);
         const random = new SeededRandom(hash(this.seed, key, 'edge'));
         const kind = random.weighted(rules);
         const neverWalled = [a, b].some((chunk) => (chunk.x === 0 && chunk.z === 0) || this.isExit(chunk));
         return this.shapeEdge(neverWalled && kind === 'wall' ? 'wide' : kind, random);
     }
 
-    private edgeOdds(a: ZoneId, b: ZoneId): EdgeOdds {
+    /**
+     * Same-zone edges follow the zone, hand-designed pairs their design. Related zones meet as their
+     * enclosures allow; unrelated ones through a door or not at all, unless the world frays there.
+     */
+    private edgeOdds(a: ZoneId, b: ZoneId, chunks: [ChunkCoordinates, ChunkCoordinates]): EdgeOdds {
         if (a === b) return zones[a].edges;
 
         const override = edgeOverrides[zonePairKey(a, b)];
         if (override) return override;
 
-        const outdoors = [a, b].filter((zone) => zones[zone].enclosure === 'outdoor').length;
-        return enclosureEdgeRules[outdoors === 0 ? 'indoor' : outdoors === 2 ? 'outdoor' : 'mixed'];
+        const enclosures = enclosuresOf(a, b);
+        if (kinship(a, b) !== 'foreign') return enclosureEdgeRules[enclosures];
+
+        const strangeness = Math.max(...chunks.map((chunk) => chunkStrangeness(this.seed, chunk)));
+        const surreal = strangeness >= transitionConfig.surrealFrom;
+        return (surreal ? transitionConfig.surrealEdges : transitionConfig.foreignEdges)[enclosures];
     }
 
     private shapeEdge(kind: EdgeKind, random: SeededRandom): EdgeShape {

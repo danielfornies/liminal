@@ -1,0 +1,97 @@
+import { hash, SeededRandom } from '../shared/random';
+import type { DoorStyle } from '../types/doors';
+import type { ZoneId } from '../types/world';
+import { kinship, transitionConfig } from './transitions';
+import { zones } from './zones';
+
+/**
+ * Which doorways hang a door, what kind, and how it stands when you first find it. Doors between unrelated
+ * places are nearly always there and nearly always shut, so the next theme waits behind one; inside a
+ * theme they follow its habits: every hotel room has its door, a spa hall rarely does.
+ */
+export const doorConfig = {
+    /** Odds that a doorway between two chunks of this zone hangs a door. */
+    leafOdds: {
+        spa: 0.4,
+        service: 0.85,
+        nightPools: 0.4,
+        sauna: 1,
+        poolrooms: 0.3,
+        office: 0.65,
+        parking: 0.85,
+        hotel: 0.95,
+        palace: 0.75,
+        brutalist: 0.6,
+        arcade: 0.55,
+        street: 0.8,
+        alley: 0.85,
+        field: 0.6,
+        desert: 0.5,
+    } satisfies Record<ZoneId, number>,
+    /** Odds between two different zones: kin, and unrelated. */
+    betweenOdds: { kin: 0.85, foreign: 0.97 },
+    /** The door a zone hangs in its doorways. */
+    styles: {
+        spa: 'glass',
+        service: 'metal',
+        nightPools: 'glass',
+        sauna: 'sauna',
+        poolrooms: 'dream',
+        office: 'flush',
+        parking: 'metal',
+        hotel: 'panel',
+        palace: 'grand',
+        brutalist: 'metal',
+        arcade: 'glass',
+        street: 'gate',
+        alley: 'metal',
+        field: 'gate',
+        desert: 'gate',
+    } satisfies Record<ZoneId, DoorStyle>,
+    /** How doors stand when first found: shut, ajar, or wide open. */
+    initial: {
+        same: { shut: 0.55, ajar: 0.2, open: 0.25 },
+        kin: { shut: 0.7, ajar: 0.15, open: 0.15 },
+        foreign: { shut: 0.88, ajar: 0.1, open: 0.02 },
+    },
+    /** Openings wider than this hang a pair of leaves. */
+    pairFrom: 1.5,
+    /** The furthest a leaf swings, in radians, where nothing stops it sooner. */
+    widestSwing: 1.66,
+    /** A leaf that cannot swing at least this far is left off: the doorway stays empty. */
+    narrowestSwing: 1.35,
+} as const;
+
+/**
+ * A door decided for an edge: which of its two chunks it swings into, its style, how open it starts and,
+ * for a single leaf, whether it hangs from the jamb at the start of the opening or at its end.
+ */
+export type DoorPlan = { owner: 0 | 1; style: DoorStyle; initial: number; hingeAtStart: boolean };
+
+/**
+ * The door in the doorway between chunks of zones `a` and `b` (in the edge's order, see `chunksOfEdge`),
+ * or none. Pure: both chunks work it out alike, and only the owner builds it.
+ */
+export const planDoor = (seed: number, edgeKey: string, a: ZoneId, b: ZoneId): DoorPlan | undefined => {
+    const random = new SeededRandom(hash(seed, edgeKey, 'door'));
+    const relation = kinship(a, b);
+    const odds = relation === 'same' ? doorConfig.leafOdds[a] : doorConfig.betweenOdds[relation];
+    if (!random.chance(odds)) return undefined;
+
+    const outdoor = [a, b].map((zone) => zones[zone].enclosure === 'outdoor');
+    // A door swings into a building, never out over rolling ground.
+    const owner: 0 | 1 = outdoor[0] !== outdoor[1] ? (outdoor[0] ? 1 : 0) : random.chance(0.5) ? 0 : 1;
+    const ownerZone = owner === 0 ? a : b;
+    const serviceSide = a !== b && [a, b].includes(transitionConfig.buffer);
+    const style: DoorStyle =
+        outdoor[0] && outdoor[1] ? doorConfig.styles[ownerZone] : serviceSide ? 'metal' : indoorStyle(ownerZone);
+    const stance = random.weighted(doorConfig.initial[relation]);
+    const initial = stance === 'shut' ? 0 : stance === 'ajar' ? random.range(0.1, 0.25) : random.range(0.75, 1);
+    return { owner, style, initial, hingeAtStart: random.chance(0.5) };
+};
+
+/** A gate belongs in a fence; a building's own doors are what it hangs indoors. */
+export const indoorStyle = (zone: ZoneId): DoorStyle => {
+    const style = doorConfig.styles[zone];
+    return style === 'gate' ? 'metal' : style;
+};

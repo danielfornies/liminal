@@ -9,6 +9,8 @@ import type { Collider, FloorRegion } from '../types/world';
 export type ChunkSource = {
     around: (position: Vec2, radius?: number) => ChunkContents[];
     chunkAt: (position: Vec2) => ChunkContents | undefined;
+    /** What moves near a position, such as door leaves, as it stands this moment. */
+    moving?: (position: Vec2) => Collider[];
 };
 
 export type FloorSample = { height: number; water: boolean };
@@ -152,10 +154,10 @@ export class WorldPhysics {
     /** Moves a circle out of everything it overlaps at the height of `feet`, in a few relaxation passes. */
     resolveCircle(position: Vec2, radius: number, feet?: number): Vec2 {
         const resolved: Vec2 = [...position];
-        const colliders = this.chunks
-            .around(position)
-            .flatMap((chunk) => chunk.colliders)
-            .filter((collider) => blocksBodyAt(collider, feet));
+        const colliders = [
+            ...this.chunks.around(position).flatMap((chunk) => chunk.colliders),
+            ...(this.chunks.moving?.(position) ?? []),
+        ].filter((collider) => blocksBodyAt(collider, feet));
         for (let pass = 0; pass < 3; pass++) {
             for (const collider of colliders) {
                 const push = pushOut(resolved, radius, collider);

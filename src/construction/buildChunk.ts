@@ -1,13 +1,17 @@
-import { BufferGeometry, Float32BufferAttribute, Group, type Material, Mesh } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Group, type Material, Mesh, type Object3D } from 'three';
 import { archetypes } from '../design/archetypes';
 import { addOddities, type OddityOptions } from '../design/oddities';
 import { worldConfig } from '../design/worldConfig';
 import type { AnimatedMaterial, MaterialLibrary } from '../materials/MaterialLibrary';
+import { easeSwing, leafYaw } from '../shared/doorMath';
 import { hash } from '../shared/random';
 import type { Beam, ChunkContents, ChunkInfo } from '../types/chunk';
+import type { Door } from '../types/doors';
 import type { Vec2 } from '../types/geometry';
 import { FootingIndex } from '../world/FootingIndex';
 import { ChunkContext } from './ChunkContext';
+import { drawLeaf } from './elements/doors';
+import { type BatchedGeometry, MeshBatcher } from './MeshBatcher';
 import { buildShell } from './shell';
 
 /** A chunk ready for the scene. Flickering lights and flickering panels share `flickerSeed`. */
@@ -19,6 +23,8 @@ export type BuiltChunk = ChunkContents & {
     flickerSeed: number;
     /** What the ground is made of underfoot, in chunk-local coordinates. */
     footing: FootingIndex;
+    /** The turning part of each leaf of each door, in the order of `doors` and their leaves. */
+    doorLeaves: Object3D[][];
 };
 
 /** The box a beam fills, slanted: its top rect and its bottom rect slid along the sun. */
@@ -68,6 +74,61 @@ export const reflectiveLayer = 1;
  */
 export const airLayer = 2;
 
+/** Turns batched geometry into meshes on `group`, with the materials and layers their roles ask for. */
+const addBatches = (
+    group: Group,
+    batches: BatchedGeometry[],
+    library: MaterialLibrary,
+    flickerSeed: number,
+): AnimatedMaterial[] => {
+    const animatedMaterials: AnimatedMaterial[] = [];
+    for (const batch of batches) {
+        const geometry = new BufferGeometry();
+        geometry.setAttribute('position', new Float32BufferAttribute(batch.positions, 3));
+        geometry.setAttribute('normal', new Float32BufferAttribute(batch.normals, 3));
+        geometry.setAttribute('uv', new Float32BufferAttribute(batch.uvs, 2));
+        geometry.computeBoundingSphere();
+        const { material, animated } = library.instantiate(batch.slot, flickerSeed);
+        if (animated) animatedMaterials.push(animated);
+        const role = library.roleOf(batch.slot.material);
+        const mesh = new Mesh(geometry, material);
+        mesh.castShadow = role.castShadow;
+        mesh.receiveShadow = true;
+        if (role.reflective) mesh.layers.set(reflectiveLayer);
+        if (role.air) mesh.layers.set(airLayer);
+        mesh.matrixAutoUpdate = false;
+        group.add(mesh);
+    }
+    return animatedMaterials;
+};
+
+/**
+ * The leaves of the chunk's doors, each its own group pivoting on its hinge, so they can turn while the
+ * rest of the chunk stays one batch per material. Doors are in chunk coordinates.
+ */
+const addDoorLeaves = (
+    group: Group,
+    doors: readonly Door[],
+    library: MaterialLibrary,
+    detail: number,
+    flickerSeed: number,
+): { leaves: Object3D[][]; animated: AnimatedMaterial[] } => {
+    const animated: AnimatedMaterial[] = [];
+    const leaves = doors.map((door) =>
+        door.leaves.map((leaf) => {
+            const mesh = new MeshBatcher([0, 0], detail);
+            drawLeaf(mesh, door, leaf);
+            const pivot = new Group();
+            pivot.position.set(leaf.hinge[0], door.bottom, leaf.hinge[1]);
+            pivot.rotation.y = leafYaw(leaf, leaf.maxAngle * easeSwing(door.initial));
+            animated.push(...addBatches(pivot, mesh.entries(), library, flickerSeed));
+            group.add(pivot);
+            return pivot;
+        }),
+    );
+    return { leaves, animated };
+};
+
 /**
  * Runs the chunk's archetype, lets in whatever oddity the chunk holds, wraps it in its shell and turns the
  * batches into meshes.
@@ -97,29 +158,22 @@ export const buildChunk = (
     const flickerSeed = hash(info.worldSeed, info.coordinates.x, info.coordinates.z, 'flicker');
     const group = new Group();
     group.position.set(context.origin[0], 0, context.origin[1]);
-    const animatedMaterials: AnimatedMaterial[] = [];
     const batches = context.mesh.entries();
-    for (const batch of batches) {
-        const geometry = new BufferGeometry();
-        geometry.setAttribute('position', new Float32BufferAttribute(batch.positions, 3));
-        geometry.setAttribute('normal', new Float32BufferAttribute(batch.normals, 3));
-        geometry.setAttribute('uv', new Float32BufferAttribute(batch.uvs, 2));
-        geometry.computeBoundingSphere();
-        const { material, animated } = library.instantiate(batch.slot, flickerSeed);
-        if (animated) animatedMaterials.push(animated);
-        const role = library.roleOf(batch.slot.material);
-        const mesh = new Mesh(geometry, material);
-        mesh.castShadow = role.castShadow;
-        mesh.receiveShadow = true;
-        if (role.reflective) mesh.layers.set(reflectiveLayer);
-        if (role.air) mesh.layers.set(airLayer);
-        mesh.matrixAutoUpdate = false;
-        group.add(mesh);
-    }
+    const animatedMaterials = addBatches(group, batches, library, flickerSeed);
+    const doors = addDoorLeaves(group, context.hungDoors, library, detail, flickerSeed);
+    animatedMaterials.push(...doors.animated);
     const ownedMaterials = addBeams(group, context.beams, library, context.origin);
     group.updateMatrixWorld(true);
     const footing = new FootingIndex(batches, worldConfig.chunkSize);
-    return { group, animatedMaterials, ownedMaterials, flickerSeed, footing, ...context.contents() };
+    return {
+        group,
+        animatedMaterials,
+        ownedMaterials,
+        flickerSeed,
+        footing,
+        doorLeaves: doors.leaves,
+        ...context.contents(),
+    };
 };
 
 export const disposeChunk = (chunk: BuiltChunk): void => {

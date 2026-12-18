@@ -210,3 +210,32 @@ dd {
 .toast.visible {
     opacity: 1;
 }
+
+.prompt {
+    position: fixed;
+    left: 50%;
+    top: calc(50% + 34px);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.75);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+    opacity: 0;
+    transform: translateX(-50%);
+    transition: opacity 0.2s;
+    pointer-events: none;
+}
+
+.prompt.visible {
+    opacity: 1;
+}
+
+.prompt kbd {
+    padding: 1px 6px;
+    font: 11px ui-monospace, monospace;
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    border-radius: 3px;
+}

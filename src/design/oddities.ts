@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../construction/ChunkContext';
+import { addFalseDoor } from '../construction/elements/doors';
 import { addBareBulb } from '../construction/elements/lighting';
 import { addPool } from '../construction/elements/pool';
 import { addFlight } from '../construction/elements/stairs';
@@ -32,14 +33,16 @@ import {
 import { addSwingSet } from '../construction/props/outdoorProps';
 import { addBucket, addSaunaStove } from '../construction/props/saunaProps';
 import { addBench, addLounger, addPlant } from '../construction/props/spaProps';
-import { lerp, smoothstep } from '../shared/math';
+import { lerp } from '../shared/math';
 import { typedKeys } from '../shared/objects';
-import { hash, SeededRandom, valueNoise } from '../shared/random';
-import { expandRect, rectAround, rectsOverlap } from '../shared/rect';
+import { hash, SeededRandom } from '../shared/random';
+import { expandRect, rectAround, rectOf, rectsOverlap } from '../shared/rect';
 import type { PropPlacement, PropPose, QuarterTurns, Rect, Vec2 } from '../types/geometry';
 import { type FloorRegion, type Side, sides, type ZoneId } from '../types/world';
 import { regionContains } from '../world/WorldPhysics';
 import { claimFreeSpot } from './archetypes/recipes';
+import { indoorStyle } from './doors';
+import { chunkStrangeness } from './strangeness';
 import { worldConfig } from './worldConfig';
 
 /**
@@ -51,8 +54,6 @@ export const oddityConfig = {
     chance: [0.1, 0.55] as Vec2,
     /** Odds of a second oddity in a room that has one. */
     another: 0.3,
-    /** Metres across a wing of strangeness. */
-    wingMeters: 72,
     /** Rooms of the tiled dream are strange more often still. */
     dreamBonus: 0.25,
 } as const;
@@ -483,6 +484,35 @@ const impossibleSky = (context: ChunkContext, random: SeededRandom): boolean => 
     return false;
 };
 
+/**
+ * A real door in a solid wall, like every other door in the place: it opens, and behind it there are only
+ * bricks, a painted sky, or nothing at all.
+ */
+const falseDoor = (context: ChunkContext, random: SeededRandom): boolean => {
+    const walls = sides.filter((side) => context.info.edges[side].shape.kind === 'wall');
+    if (!walls.length || context.isOutdoor) return false;
+
+    const side: Side = random.pick(walls);
+    for (let attempt = 0; attempt < 10; attempt++) {
+        const along = random.range(2.5, context.size - 2.5);
+        const sweep = {
+            n: rectOf(along - 0.75, 0, along + 0.75, 1.3),
+            s: rectOf(along - 0.75, context.size - 1.3, along + 0.75, context.size),
+            w: rectOf(0, along - 0.75, 1.3, along + 0.75),
+            e: rectOf(context.size - 1.3, along - 0.75, context.size, along + 0.75),
+        }[side];
+        if (!context.isClear(sweep) || !context.placement.isFree(sweep, { borderMargin: 0 })) continue;
+
+        context.placement.reserve(sweep);
+        addFalseDoor(context, side, along, {
+            style: indoorStyle(context.info.record.zone),
+            behind: random.weighted({ brick: 0.55, sky: 0.25, dark: 0.2 }),
+        });
+        return true;
+    }
+    return false;
+};
+
 /** A door no higher than a child, low in a bare wall, light leaking round it. */
 const tinyDoor = (context: ChunkContext, random: SeededRandom): boolean => {
     const walls = sides.filter((side) => context.info.edges[side].shape.kind === 'wall');
@@ -705,6 +735,7 @@ const oddities = {
         weight: (context) => (bareWalledZones.includes(context.info.record.zone) ? 1.4 : 0),
         place: tinyDoor,
     },
+    falseDoor: { weight: (context) => (isIndoor(context) ? 1.4 : 0), place: falseDoor },
     audience: { weight: () => 1.2, place: audience },
     curtain: { weight: (context) => (context.ceilingHeight > 3 || context.isOutdoor ? 1.2 : 0), place: curtain },
     drift: { weight: (context) => (context.waterFloors.length ? 3.5 : 0), place: drift },
@@ -725,12 +756,8 @@ export type OddityId = keyof typeof oddities;
 export const oddityIds = typedKeys(oddities);
 
 /** How strange the wing around a chunk is, from 0 (plausible) to 1 (fraying), by slow noise over the world. */
-export const strangenessAt = (context: ChunkContext): number => {
-    const { coordinates, worldSeed } = context.info;
-    const [x, z] = [(coordinates.x + 0.5) * context.size, (coordinates.z + 0.5) * context.size];
-    const noise = valueNoise(x / oddityConfig.wingMeters, z / oddityConfig.wingMeters, hash(worldSeed, 'strangeness'));
-    return smoothstep(-0.45, 0.55, noise);
-};
+export const strangenessAt = (context: ChunkContext): number =>
+    chunkStrangeness(context.info.worldSeed, context.info.coordinates);
 
 export type OddityOptions = {
     /** Every room gets one, for tests and screenshots. */

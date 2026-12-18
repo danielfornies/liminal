@@ -1,11 +1,13 @@
+import { recordOf } from '../shared/objects';
 import { rectsOverlap, subtractRects } from '../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import { sides } from '../types/world';
 import type { ChunkContext } from './ChunkContext';
+import { addEdgeDoors } from './elements/doors';
 import type { Quad } from './quads';
 import { planCorners, softenRoom } from './softening';
 import { groundHeight, isFlat, type TerrainShape } from './terrain';
-import { buildEdgeWall } from './walls';
+import { buildEdgeWall, edgeOpeningHeight } from './walls';
 
 const terrainCellMeters = 0.5;
 const normalStepMeters = 0.25;
@@ -102,4 +104,8 @@ export const buildShell = (context: ChunkContext): void => {
     const corners = planCorners(context);
     for (const side of sides) buildEdgeWall(context, side);
     softenRoom(context, corners);
+    addEdgeDoors(
+        context,
+        recordOf(sides, (side) => edgeOpeningHeight(context, side)),
+    );
 };

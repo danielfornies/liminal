@@ -20,6 +20,8 @@ export type WorldSave = {
     playSeconds?: number;
     /** When the exit was first reached: after how long, and how many places had been walked through. */
     escaped?: { seconds: number; places: number };
+    /** Doors someone moved, by key: how open each was left, from 0 (shut) to 1 (open). */
+    doors?: Record<string, number>;
 };
 
 /** A world as exported to a file: its seed and its save. */
@@ -71,6 +73,8 @@ const parseCoordinates = (value: unknown): ChunkCoordinates | undefined => {
         : undefined;
 };
 
+const isOpenness = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= 1;
+
 const parseEscape = (value: unknown): WorldSave['escaped'] => {
     if (!isRecord(value)) return undefined;
 
@@ -89,6 +93,7 @@ export const parseSave = (value: unknown): WorldSave => {
         exit: parseCoordinates(value.exit),
         playSeconds: finiteOrUndefined(value.playSeconds),
         escaped: parseEscape(value.escaped),
+        doors: validEntries(value.doors, isOpenness),
     };
 };
 
