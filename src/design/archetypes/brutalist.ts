@@ -357,6 +357,19 @@ const fromWall = (side: Side, [x, z]: Vec2): { depth: number; along: number } =>
     return { depth, along: side === 'n' || side === 's' ? x : z };
 };
 
+/** The part of the outline `points` where `distance` is at least 0, as one plane cuts a convex polygon. */
+const clipToDepth = (points: readonly Vec2[], distance: (point: Vec2) => number): Vec2[] =>
+    points.flatMap((point, index) => {
+        const next = points[(index + 1) % points.length];
+        const [here, there] = [distance(point), distance(next)];
+        const kept: Vec2[] = here >= 0 ? [point] : [];
+        if (here >= 0 !== there >= 0) {
+            const t = here / (here - there);
+            kept.push([point[0] + (next[0] - point[0]) * t, point[1] + (next[1] - point[1]) * t]);
+        }
+        return kept;
+    });
+
 /**
  * From the head of a stair at `end`, facing `heading`, a slab running on until it stands on a balcony
  * along the wall of `opening`, at its level and across it: the stair's way on.
@@ -375,7 +388,13 @@ const bridgeToOpening = (
     let length = 0.6;
     while (length < 12 && farthest(length) > reach) length += 0.1;
     const outline = slab(length);
-    addSlab(context, outline, level, { thickness: 0.5, material: 'boardConcrete', guard: false });
+    // The slab stops at the balcony's front, so its top never lies in the balcony floor's plane.
+    const clipped = clipToDepth(outline, (point) => fromWall(side, point).depth - balconyStyle.depth);
+    addSlab(context, clipped, level, {
+        thickness: 0.5,
+        material: 'boardConcrete',
+        guard: false,
+    });
     // Its sides are guarded up to the balcony's front, where they cross it; the front stays open between.
     const crossings = [
         [outline[0], outline[1]],

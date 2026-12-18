@@ -41,7 +41,10 @@ const tubeLights = (axis: AxisFrame['axis']): CeilingLightOptions => ({
     odds: { flickering: 0.12, dead: 0.1 },
 });
 
-/** A pair of locker banks back to back down the room, split by a walkway, with benches either side. */
+/**
+ * A pair of locker banks back to back down the room, split by a walkway, with benches either side; each
+ * half only where nothing stands yet, such as a stair.
+ */
 const lockerIsland = (context: ChunkContext, frame: AxisFrame, across: number): void => {
     const { size } = context;
     for (const [start, end] of [
@@ -50,7 +53,9 @@ const lockerIsland = (context: ChunkContext, frame: AxisFrame, across: number): 
     ]) {
         const along = (start + end) / 2;
         const length = end - start;
-        context.placement.reserve(frame.rect([start, end], [across - 0.5, across + 0.5]));
+        const island = frame.rect([start, end], [across - 0.5, across + 0.5]);
+        if (!context.placement.isFree(island, { ignoreDoorways: true })) continue;
+        context.placement.reserve(island);
         addLockerBank(context, { position: frame.point(along, across + 0.5), turns: frame.facingAcross(1) }, length);
         addLockerBank(context, { position: frame.point(along, across - 0.5), turns: frame.facingAcross(-1) }, length);
         for (const sign of [-1, 1]) {

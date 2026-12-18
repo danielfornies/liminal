@@ -1,5 +1,6 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { SeededRandom } from '../../shared/random';
+import { expandRect } from '../../shared/rect';
 import type { Axis, Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -245,7 +246,8 @@ export const layFloorPlan = (context: ChunkContext, style: PlanStyle, options: P
     const entrances = options.entrances === false ? [] : entrancesOf(context, random, width);
     const layout = random.weighted(style.layouts);
     // On the chunk's own floor, the stairs to its raised openings stand in corridor, never cut off by a room.
-    const stairwells = options.entrances === false ? [] : context.stairwells;
+    // A margin round each keeps the plan's walls clear of the stair, never flush with a landing's end.
+    const stairwells = options.entrances === false ? [] : context.stairwells.map((rect) => expandRect(rect, 0.25));
     const anchors = [...(options.anchors ?? []), ...stairwells].map(toCells);
     let core: FloorPlan['core'];
     if (layout === 'spine') carveSpine(carver, entrances);
