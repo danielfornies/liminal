@@ -418,6 +418,7 @@ export class App {
 
     private simulate(deltaSeconds: number): void {
         const focus: Vec2 = [this.player.position.x, this.player.position.z];
+        this.layout.discover(chunkAt(focus[0], focus[1], worldConfig.chunkSize));
         this.streamer.update(focus, this.options.debugView ? Number.POSITIVE_INFINITY : 6);
         this.streamer.animate(this.seconds);
         if (!this.options.flatLight)
@@ -499,7 +500,12 @@ export class App {
             seed: this.layout.seed,
             architect: this.architecting,
         });
-        this.minimap.draw({ position, yaw: this.player.yaw, targetEdge: this.architect?.targetEdge() });
+        this.minimap.draw({
+            position,
+            yaw: this.player.yaw,
+            targetEdge: this.architect?.targetEdge(),
+            revealAll: this.architecting,
+        });
     }
 
     /** Whether the world is being edited in architect mode. */
@@ -774,7 +780,7 @@ export class App {
 
         this.exitArmed = false;
         const { save } = this.layout;
-        save.escaped ??= { seconds: save.playSeconds ?? 0, places: Object.keys(save.chunks).length };
+        save.escaped ??= { seconds: save.playSeconds ?? 0, places: this.layout.discoveredCount };
         this.audio.exitReached();
         if (this.layout.wakeBedroom()) this.streamer.rebuild(bedroomConfig.chunk);
         const homecoming = this.streamer.ensure(bedroomConfig.chunk).spawn?.homecoming;

@@ -89,12 +89,15 @@ export type LayoutOverrides = { zone?: ZoneId; archetype?: ArchetypeId };
 export class WorldLayout {
     /** True when the save changed since it was last stored. */
     dirty = false;
+    private readonly discovered: Set<string>;
 
     constructor(
         readonly seed: number,
         readonly save: WorldSave,
         private readonly overrides: LayoutOverrides = {},
-    ) {}
+    ) {
+        this.discovered = new Set(save.discovered);
+    }
 
     /**
      * The chunk holding this world's way out: chosen the first time it is asked for, on ground not yet
@@ -120,6 +123,26 @@ export class WorldLayout {
 
     isCommitted(coordinates: ChunkCoordinates): boolean {
         return chunkKey(coordinates) in this.save.chunks;
+    }
+
+    /** Whether the player has stood in this chunk. */
+    isDiscovered(coordinates: ChunkCoordinates): boolean {
+        return this.discovered.has(chunkKey(coordinates));
+    }
+
+    /** How many chunks the player has stood in. */
+    get discoveredCount(): number {
+        return this.discovered.size;
+    }
+
+    /** Remembers that the player has stood in this chunk, so the map shows it from now on. */
+    discover(coordinates: ChunkCoordinates): void {
+        const key = chunkKey(coordinates);
+        if (this.discovered.has(key)) return;
+
+        this.discovered.add(key);
+        (this.save.discovered ??= []).push(key);
+        this.dirty = true;
     }
 
     /**

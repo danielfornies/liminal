@@ -4,11 +4,17 @@ import { worldConfig } from '../design/worldConfig';
 import { zones } from '../design/zones';
 import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates, Side } from '../types/world';
-import { chunkAt } from '../world/chunkKeys';
+import { chunkAt, neighborOf } from '../world/chunkKeys';
 import type { WorldLayout } from '../world/WorldLayout';
 import { element } from './dom';
 
-export type MinimapView = { position: Vec2; yaw: number; targetEdge?: { chunk: ChunkCoordinates; side: Side } };
+export type MinimapView = {
+    position: Vec2;
+    yaw: number;
+    targetEdge?: { chunk: ChunkCoordinates; side: Side };
+    /** Shows every chunk, discovered or not, as the architect sees the world. */
+    revealAll?: boolean;
+};
 
 const radiusInChunks = 5;
 const cellPixels = 30;
@@ -17,8 +23,9 @@ const paper = '#efe7d6';
 const labelFont = "9px 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace";
 
 /**
- * A top-down plan of the chunks around the player: zones, archetypes and every edge's opening, faded like
- * a remembered map and dissolving into the dark at its edges.
+ * A top-down plan of the chunks around the player that they have stood in: zones, archetypes and the openings of their
+ * edges, faded like a remembered map and dissolving into the dark at its edges. Ground not yet walked stays
+ * dark, except to the architect.
  */
 export class Minimap {
     private readonly canvas = element('canvas');
@@ -67,25 +74,32 @@ export class Minimap {
         for (let dx = -radiusInChunks; dx <= radiusInChunks; dx++) {
             for (let dz = -radiusInChunks; dz <= radiusInChunks; dz++) {
                 const coordinates = { x: center.x + dx, z: center.z + dz };
-                this.drawChunk(coordinates, origin(coordinates), dx === 0 && dz === 0);
+                this.drawChunk(coordinates, origin(coordinates), dx === 0 && dz === 0, view.revealAll ?? false);
             }
         }
         if (view.targetEdge) this.drawEdge(view.targetEdge.side, origin(view.targetEdge.chunk), '#ff5a3c', 3);
         this.drawPlayer(view, center);
     }
 
-    private drawChunk(coordinates: ChunkCoordinates, [x, y]: Vec2, isCurrent: boolean): void {
+    private drawChunk(coordinates: ChunkCoordinates, [x, y]: Vec2, isCurrent: boolean, revealAll: boolean): void {
         const { context } = this;
-        const record = this.layout.chunk(coordinates);
-        context.globalAlpha = this.layout.isCommitted(coordinates) ? 0.9 : 0.35;
-        context.fillStyle = zones[record.zone].mapColor;
-        context.fillRect(x, y, cellPixels, cellPixels);
-        context.globalAlpha = 1;
-        context.fillStyle = 'rgba(24, 19, 14, 0.5)';
-        context.font = labelFont;
-        context.fillText(archetypes[record.archetype].label.slice(0, 4), x + 3, y + 11);
+        const known = (chunk: ChunkCoordinates) => revealAll || this.layout.isDiscovered(chunk);
+        if (known(coordinates)) {
+            const record = this.layout.chunk(coordinates);
+            context.globalAlpha = !revealAll || this.layout.isCommitted(coordinates) ? 0.9 : 0.35;
+            context.fillStyle = zones[record.zone].mapColor;
+            context.fillRect(x, y, cellPixels, cellPixels);
+            context.globalAlpha = 1;
+            context.fillStyle = 'rgba(24, 19, 14, 0.5)';
+            context.font = labelFont;
+            context.fillText(archetypes[record.archetype].label.slice(0, 4), x + 3, y + 11);
+        }
+        // Each chunk draws its north and west edges; an edge shows once either chunk beside it is known.
         const edges = this.layout.edgesOf(coordinates);
-        for (const side of ['n', 'w'] as const) this.drawEdge(side, [x, y], ink, 1.5, openSpanOf(edges[side].shape));
+        for (const side of ['n', 'w'] as const) {
+            if (known(coordinates) || known(neighborOf(coordinates, side)))
+                this.drawEdge(side, [x, y], ink, 1.5, openSpanOf(edges[side].shape));
+        }
         if (isCurrent) {
             context.strokeStyle = paper;
             context.lineWidth = 1;

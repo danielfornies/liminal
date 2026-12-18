@@ -27,6 +27,8 @@ export type WorldSave = {
     awake?: boolean;
     /** Doors someone moved, by key: how open each was left, from 0 (shut) to 1 (open). */
     doors?: Record<string, number>;
+    /** The chunks the player has stood in, by key: all the map shows. */
+    discovered?: string[];
 };
 
 /** A world as exported to a file: its seed and its save. */
@@ -100,6 +102,9 @@ export const parseSave = (value: unknown): WorldSave => {
         escaped: parseEscape(value.escaped),
         awake: value.awake === true ? true : value.awake === false ? false : undefined,
         doors: validEntries(value.doors, isOpenness),
+        discovered: Array.isArray(value.discovered)
+            ? value.discovered.filter((key): key is string => typeof key === 'string')
+            : undefined,
     };
 };
 
