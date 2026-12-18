@@ -8,6 +8,7 @@ const controls = [
     ['E', 'open / close a door'],
     ['M', 'map'],
     ['G', 'graphics quality'],
+    ['R', 'resolution'],
     ['N', 'music on / off'],
     ['Esc', 'pause'],
 ] as const;

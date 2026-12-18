@@ -1,8 +1,8 @@
 import './ui/styles.css';
-import { App, type DebugView, storedQuality } from './App';
+import { App, type DebugView, storedQuality, storedResolution } from './App';
 import { isArchetypeId } from './design/archetypes';
 import { oddityIds } from './design/oddities';
-import { isQualityLevel } from './rendering/quality';
+import { defaultResolution, isQualityLevel, isResolutionLevel } from './rendering/quality';
 import { randomSeed, seedFromText } from './shared/random';
 import { type ZoneId, zoneIds } from './types/world';
 import { lastPlayedSeed } from './world/worldSave';
@@ -36,11 +36,13 @@ const archetypeParameter = parameters.get('archetype') ?? '';
 const seedParameter = parameters.get('seed');
 const oddityParameter = parameters.get('oddity');
 const qualityParameter = parameters.get('quality') ?? storedQuality();
+const resolutionParameter = parameters.get('resolution') ?? storedResolution();
 const root = document.getElementById('app');
 if (root) {
     App.create(root, {
         seed: seedParameter ? seedFromText(seedParameter) : (lastPlayedSeed() ?? randomSeed()),
         quality: isQualityLevel(qualityParameter) ? qualityParameter : 'high',
+        resolution: isResolutionLevel(resolutionParameter) ? resolutionParameter : defaultResolution,
         debugView: parseView(parameters.get('view')),
         overrides: {
             zone: isZoneId(zoneParameter) ? zoneParameter : undefined,

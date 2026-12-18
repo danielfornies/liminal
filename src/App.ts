@@ -30,7 +30,14 @@ import { FixtureLights } from './rendering/FixtureLights';
 import { LightField } from './rendering/lightField/LightField';
 import { PlanarReflection } from './rendering/PlanarReflection';
 import { PostProcessing } from './rendering/PostProcessing';
-import { nextQualityLevel, type QualityLevel, qualityPresets, renderPixelRatio } from './rendering/quality';
+import {
+    nextQualityLevel,
+    nextResolutionLevel,
+    type QualityLevel,
+    qualityPresets,
+    type ResolutionLevel,
+    renderPixelRatio,
+} from './rendering/quality';
 import { SpotLights } from './rendering/SpotLights';
 import { WaterRipples } from './rendering/WaterRipples';
 import type { SteamingPool } from './rendering/weather/PoolMist';
@@ -76,6 +83,8 @@ export type DebugView = { position: Vec2; height: number; yaw: number; pitch: nu
 export type AppOptions = {
     seed: number;
     quality: QualityLevel;
+    /** The most pixels drawn a frame, apart from quality. */
+    resolution: ResolutionLevel;
     debugView?: DebugView;
     overrides?: LayoutOverrides;
     oddity?: OddityId;
@@ -84,6 +93,7 @@ export type AppOptions = {
 };
 
 const qualityStorageKey = 'liminal.quality';
+const resolutionStorageKey = 'liminal.resolution';
 /** The bedroom's door onto the world, locked once the player is home. */
 const bedroomDoorKey = edgeKey(bedroomConfig.chunk, bedroomConfig.door.side);
 /** A point of the bedroom's chunk, `[x, z]` there, in the world. */
@@ -162,6 +172,7 @@ export class App {
     private readonly doors: DoorSystem;
     private readonly prompt: Prompt;
     private quality: QualityLevel;
+    private resolution: ResolutionLevel;
     private seconds = 0;
     private lastFrameMilliseconds = performance.now();
     private lastSaveSeconds = 0;
@@ -190,6 +201,7 @@ export class App {
         private readonly options: AppOptions,
     ) {
         this.quality = options.quality;
+        this.resolution = options.resolution;
         this.audio.musicEnabled = localStorage.getItem(musicStorageKey) !== 'off';
         const preset = qualityPresets[this.quality];
         this.configureRenderer();
@@ -381,6 +393,7 @@ export class App {
         window.addEventListener('keydown', (event) => {
             if (event.code === 'KeyM') this.minimap.visible = !this.minimap.visible;
             if (event.code === 'KeyG') this.cycleQuality();
+            if (event.code === 'KeyR') this.cycleResolution();
             if (event.code === 'KeyE' && !event.repeat) this.use();
             if (event.code === 'KeyN') this.toggleMusic();
         });
@@ -395,7 +408,13 @@ export class App {
 
     private resize(): void {
         const [width, height] = [window.innerWidth, window.innerHeight];
-        const pixelRatio = renderPixelRatio(qualityPresets[this.quality], devicePixelRatio, width, height);
+        const pixelRatio = renderPixelRatio(
+            qualityPresets[this.quality],
+            this.resolution,
+            devicePixelRatio,
+            width,
+            height,
+        );
         this.renderer.setPixelRatio(pixelRatio);
         this.renderer.setSize(width, height);
         this.camera.aspect = width / height;
@@ -416,6 +435,13 @@ export class App {
         this.post.ambientOcclusionVisible = qualityPresets[this.quality].ambientOcclusion;
         this.resize();
         this.toast.show(`Graphics: ${this.quality}. Shadows and lights follow on reload.`);
+    }
+
+    private cycleResolution(): void {
+        this.resolution = nextResolutionLevel(this.resolution);
+        localStorage.setItem(resolutionStorageKey, this.resolution);
+        this.resize();
+        this.toast.show(`Resolution: ${this.resolution}.`);
     }
 
     private readonly frame = (milliseconds: number): void => {
@@ -978,3 +1004,5 @@ export class App {
 }
 
 export const storedQuality = (): string | null => localStorage.getItem(qualityStorageKey);
+
+export const storedResolution = (): string | null => localStorage.getItem(resolutionStorageKey);

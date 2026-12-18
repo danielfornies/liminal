@@ -1,10 +1,7 @@
 /** Render settings traded against frame rate. */
 export type QualityPreset = {
     pixelRatioMax: number;
-    /**
-     * The most pixels drawn a frame, whatever the window's size: a big or dense screen renders a little softer
-     * rather than paying for every one of its pixels, since the cost of a frame follows their number.
-     */
+    /** The most pixels the preset draws a frame, whatever the resolution chosen (see {@link resolutionBudgets}). */
     maxPixels: number;
     shadowMapSize: number;
     ambientOcclusion: boolean;
@@ -22,7 +19,7 @@ export type QualityPreset = {
 export const qualityPresets = {
     high: {
         pixelRatioMax: 1.5,
-        maxPixels: 2560 * 1440,
+        maxPixels: Number.POSITIVE_INFINITY,
         shadowMapSize: 4096,
         ambientOcclusion: true,
         msaaSamples: 4,
@@ -65,16 +62,44 @@ export const isQualityLevel = (value: string | null): value is QualityLevel =>
 export const nextQualityLevel = (level: QualityLevel): QualityLevel =>
     qualityLevels[(qualityLevels.indexOf(level) + 1) % qualityLevels.length];
 
+/**
+ * The most pixels drawn a frame at each resolution, whatever the window's size. A frame's cost follows the
+ * number of its pixels, so a big or dense screen renders a little softer and the browser scales it up; the
+ * film grade's soft lens and dither hide most of the difference. `full` leaves it to the quality's own limits.
+ */
+export const resolutionBudgets = {
+    '1080p': 1920 * 1080,
+    '1440p': 2560 * 1440,
+    full: Number.POSITIVE_INFINITY,
+} as const satisfies Record<string, number>;
+
+export type ResolutionLevel = keyof typeof resolutionBudgets;
+
+export const defaultResolution: ResolutionLevel = '1080p';
+
+const resolutionLevels = ['1080p', '1440p', 'full'] as const satisfies readonly ResolutionLevel[];
+
+export const isResolutionLevel = (value: string | null): value is ResolutionLevel =>
+    resolutionLevels.some((level) => level === value);
+
+export const nextResolutionLevel = (level: ResolutionLevel): ResolutionLevel =>
+    resolutionLevels[(resolutionLevels.indexOf(level) + 1) % resolutionLevels.length];
+
 /** No coarser than this, however big the window: below it the picture breaks into blocks. */
 const minimumPixelRatio = 0.5;
 
-/** The pixel ratio to draw a `width` × `height` window at (CSS pixels): the screen's, within the preset's limits. */
+/**
+ * The pixel ratio to draw a `width` × `height` window at (CSS pixels): the screen's, within the preset's
+ * limits and the resolution's budget.
+ */
 export const renderPixelRatio = (
     preset: QualityPreset,
+    resolution: ResolutionLevel,
     devicePixelRatio: number,
     width: number,
     height: number,
 ): number => {
-    const withinBudget = Math.sqrt(preset.maxPixels / Math.max(1, width * height));
+    const budget = Math.min(preset.maxPixels, resolutionBudgets[resolution]);
+    const withinBudget = Math.sqrt(budget / Math.max(1, width * height));
     return Math.max(minimumPixelRatio, Math.min(devicePixelRatio, preset.pixelRatioMax, withinBudget));
 };
