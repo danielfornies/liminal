@@ -6,8 +6,17 @@ export type Output = (node: AudioNode, reverb: number, pan?: number) => void;
 /** Where a sound comes from, heard by the player: `pan` from -1 (left) to 1 (right), `level` falling off with distance. */
 export type Placement = { pan: number; level: number };
 
-/** A one-shot sound; those coming from a particular place outside, like birds, sound from `outdoors`. */
-export type Voice = (context: AudioContext, output: Output, noise: NoiseBank, outdoors: Placement) => void;
+/** Particular places in a room that sounds come from: the window onto the outdoors, the ticking clock. */
+export const soundPlaces = ['outdoors', 'clock'] as const;
+export type SoundPlace = (typeof soundPlaces)[number];
+
+/** A one-shot sound; those coming from a particular place, like birds outside the window, sound from `places`. */
+export type Voice = (
+    context: AudioContext,
+    output: Output,
+    noise: NoiseBank,
+    places: Readonly<Record<SoundPlace, Placement>>,
+) => void;
 
 const randomPan = () => Math.random() * 1.6 - 0.8;
 

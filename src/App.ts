@@ -13,6 +13,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { AudioEngine } from './audio/AudioEngine';
 import { airLayer, reflectiveLayer } from './construction/buildChunk';
 import { wallFacePoint } from './construction/edgeFrame';
+import { alarmClock } from './design/archetypes/bedroom';
 import type { OddityId } from './design/oddities';
 import { strangenessAt } from './design/strangeness';
 import { bedroomConfig, worldConfig } from './design/worldConfig';
@@ -81,12 +82,19 @@ export type AppOptions = {
 const qualityStorageKey = 'liminal.quality';
 /** The bedroom's door onto the world, locked once the player is home. */
 const bedroomDoorKey = edgeKey(bedroomConfig.chunk, bedroomConfig.door.side);
+/** A point of the bedroom's chunk, `[x, z]` there, in the world. */
+const inBedroom = ([x, z]: Vec2): Vec2 => [
+    bedroomConfig.chunk.x * worldConfig.chunkSize + x,
+    bedroomConfig.chunk.z * worldConfig.chunkSize + z,
+];
 /** The middle of the bedroom window, in the world: where the birds sing in the real bedroom. */
 const bedroomWindow: Vec2 = (() => {
-    const { chunk, window } = bedroomConfig;
+    const { window } = bedroomConfig;
     const [x, , z] = wallFacePoint(window.side, (window.span[0] + window.span[1]) / 2, 0);
-    return [chunk.x * worldConfig.chunkSize + x, chunk.z * worldConfig.chunkSize + z];
+    return inBedroom([x, z]);
 })();
+/** The alarm clock on the nightstand, ticking in the real bedroom. */
+const bedroomClock = inBedroom(alarmClock);
 /** The player's radius, as doors see it when they swing towards them. */
 const playerRadius = 0.3;
 /** Seconds settled in a rest before the hint to get up fades, leaving the view to itself. */
@@ -411,7 +419,10 @@ export class App {
             this.zone = zone;
             this.audio.setZone(zone);
         }
-        if (zone === 'realBedroom') this.audio.hearOutdoorsFrom(this.placeSound(bedroomWindow));
+        if (zone === 'realBedroom') {
+            this.audio.hearFrom('outdoors', this.placeSound(bedroomWindow));
+            this.audio.hearFrom('clock', this.placeSound(bedroomClock));
+        }
         this.audio.update(zone, strangenessAt(this.layout.seed, focus));
         this.wade(deltaSeconds);
         const doorsTurned = this.doors.update(deltaSeconds, this.streamer.hungDoors(), {

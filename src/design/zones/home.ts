@@ -45,7 +45,7 @@ export const homeZones = {
         materials: bedroomMaterials,
         edges: { wall: 1 },
         footsteps: 'wood',
-        soundscape: { beds: { wind: 0.05, birds: 1 }, reverb: 0.04, eventsPerMinute: 0 },
+        soundscape: { beds: { wind: 0.05, birds: 1, clock: 1 }, reverb: 0.04, eventsPerMinute: 0 },
         atmosphere: {
             fog: { color: '#d9d2c6', densityPerMeter: 0.004 },
             sky: { zenithColor: '#cfe0f0', stars: 0, clouds: 0 },

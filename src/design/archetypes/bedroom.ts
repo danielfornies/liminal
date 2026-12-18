@@ -22,6 +22,10 @@ const wallThickness = 0.16;
 const bed = { center: [2.6, 3.6] as Vec2, pillow: [2.98, 0.78, 4.25] as const };
 /** Where the player stands once out of bed, beside it on the side nearer the door. */
 const standing: Vec2 = [3.95, 3];
+/** The bedside table on the sleeper's side, with the lamp and the alarm clock. */
+const nightstand: Vec2 = [bed.center[0] + 1.3, room.z1 - 0.42];
+/** Where the alarm clock stands on it, in chunk coordinates: its ticking comes from here in the real bedroom. */
+export const alarmClock: Vec2 = [nightstand[0] - 0.2, nightstand[1] - 0.04];
 
 /** A plain wooden writing desk against a wall, its knee-hole at +z, with a few books and a mug on it. */
 const addWritingDesk = (context: ChunkContext, position: Vec2): void =>
@@ -52,7 +56,7 @@ const addWritingDesk = (context: ChunkContext, position: Vec2): void =>
  * Out through that door lies the world; the way out of it is the way to wake.
  *
  * Built in the `realBedroom` zone, it is the same room as it really is, found on coming home through the
- * exit: broad daylight through the window, and the lamp switched off.
+ * exit: broad daylight through the window, the lamp switched off, and the clock ticking.
  */
 const bedroom: Archetype = {
     zone: 'bedroom',
@@ -88,10 +92,9 @@ const bedroom: Archetype = {
 
         addBed(context, { position: bed.center, turns: 2 }, 'quilt');
         addLampTable(context, { position: [bed.center[0] - 1.3, room.z1 - 0.42], turns: 0 }, false);
-        const nightstand: Vec2 = [bed.center[0] + 1.3, room.z1 - 0.42];
         addLampTable(context, { position: nightstand, turns: 0 }, true, !real);
         // The alarm clock, its red figures turned towards the pillow.
-        const [clockX, clockZ] = [nightstand[0] - 0.2, nightstand[1] - 0.04];
+        const [clockX, clockZ] = alarmClock;
         mesh.roundedBox(
             'darkPaint',
             [clockX - 0.04, 0.645, clockZ - 0.07],

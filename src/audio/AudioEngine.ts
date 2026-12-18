@@ -5,8 +5,18 @@ import { type SoundBed, soundBeds } from '../types/zones';
 import { birdsong } from './birdsong';
 import { type DoorPlacement, doorSound } from './doorSounds';
 import { MusicDirector } from './MusicDirector';
-import { bedVoices, type NoiseBank, noiseBuffer } from './soundBeds';
-import { crackle, distantEvents, noiseBurst, type Output, type Placement, rainTick, type Voice } from './soundEvents';
+import { bedVoices, gain, type NoiseBank, noiseBuffer } from './soundBeds';
+import {
+    crackle,
+    distantEvents,
+    noiseBurst,
+    type Output,
+    type Placement,
+    rainTick,
+    type SoundPlace,
+    soundPlaces,
+    type Voice,
+} from './soundEvents';
 import { drip, lap, runoff, splash, WadingSound, type WadingState, wadeStep } from './water';
 
 /** One band of noise in a step: `delay` seconds after the foot lands. */
@@ -84,12 +94,16 @@ const bedAccents: readonly { bed: SoundBed; voice: Voice; perSecond: number }[] 
     { bed: 'water', voice: lap, perSecond: 0.45 },
     { bed: 'rain', voice: rainTick, perSecond: 5 },
     { bed: 'fire', voice: crackle, perSecond: 7 },
-    { bed: 'birds', voice: (context, output, _noise, outdoors) => birdsong(context, output, outdoors), perSecond: 0.3 },
+    {
+        bed: 'birds',
+        voice: (context, output, _noise, places) => birdsong(context, output, places.outdoors),
+        perSecond: 0.3,
+    },
 ];
 
 /** A distant event, picked afresh each time. */
-const anyDistantEvent: Voice = (context, output, noise, outdoors) =>
-    distantEvents[Math.floor(Math.random() * distantEvents.length)](context, output, noise, outdoors);
+const anyDistantEvent: Voice = (context, output, noise, places) =>
+    distantEvents[Math.floor(Math.random() * distantEvents.length)](context, output, noise, places);
 
 /** Seconds until the next of a random stream of events happening `perSecond` times a second on average. */
 const nextInterval = (perSecond: number): number => -Math.log(1 - Math.random()) / perSecond;
@@ -105,8 +119,8 @@ const impulseResponse = (context: AudioContext, seconds: number): AudioBuffer =>
 };
 
 /**
- * Procedural sound. Each zone mixes its own soundscape from ten looping beds (water, hum, buzz, rain,
- * wind, steam, drone, city, fire, birds) with the accents that come with them (drips, rain ticks, crackles,
+ * Procedural sound. Each zone mixes its own soundscape from eleven looping beds (water, hum, buzz,
+ * rain, wind, steam, drone, city, fire, birds, clock) with the accents that come with them (drips, rain ticks, crackles,
  * birdsong),
  * distant unexplained events, room tone and footsteps, all through one reverb whose wetness follows the zone.
  * Over it, now and then, a stretch of the recorded music suited to the place (`MusicDirector`).
@@ -123,7 +137,12 @@ export class AudioEngine {
     private zone?: ZoneId;
     private mixedZone?: ZoneId;
     private readonly nextAccent = new Map<string, number>();
-    private outdoors: Placement = { pan: 0, level: 1 };
+    private readonly places = Object.fromEntries(soundPlaces.map((place) => [place, { pan: 0, level: 1 }])) as Record<
+        SoundPlace,
+        Placement
+    >;
+    /** The pan and the fall-off with distance of the beds heard from each place. */
+    private readonly placedBeds: { place: SoundPlace; panner: StereoPannerNode; near: GainNode }[] = [];
 
     /** Starts audio; browsers only allow it inside a user gesture. */
     start(): void {
@@ -175,9 +194,19 @@ export class AudioEngine {
         this.mix(zone);
     }
 
-    /** Where the outdoors is heard from, as the player stands and turns: a window's birds sing from there. */
-    hearOutdoorsFrom(at: Placement): void {
-        this.outdoors = at;
+    /**
+     * Where `place` is heard from, as the player stands and turns: the outdoors from a window, where the
+     * birds sing, or the clock from its nightstand.
+     */
+    hearFrom(place: SoundPlace, at: Placement): void {
+        this.places[place] = at;
+        if (!this.context) return;
+        const now = this.context.currentTime;
+        for (const placed of this.placedBeds) {
+            if (placed.place !== place) continue;
+            placed.panner.pan.setTargetAtTime(at.pan, now, 0.05);
+            placed.near.gain.setTargetAtTime(at.level, now, 0.05);
+        }
     }
 
     /** A step on `surface`; in water, `waterDepth` is how deep, 0 for a film of water over the floor. */
@@ -293,7 +322,7 @@ export class AudioEngine {
             } else if (next === undefined) {
                 this.nextAccent.set(key, now + nextInterval(perSecond));
             } else if (now >= next) {
-                voice(context, this.output, noise, this.outdoors);
+                voice(context, this.output, noise, this.places);
                 this.nextAccent.set(key, now + nextInterval(perSecond));
             }
         }
@@ -310,10 +339,21 @@ export class AudioEngine {
     }
 
     private makeBed(context: AudioContext, noise: NoiseBank, bed: SoundBed): GainNode {
+        const voice: { make: (typeof bedVoices)[SoundBed]['make']; reverb: number; from?: SoundPlace } = bedVoices[bed];
         const level = context.createGain();
         level.gain.value = 0;
-        bedVoices[bed].make(context, noise).connect(level);
-        this.output(level, bedVoices[bed].reverb);
+        voice.make(context, noise).connect(level);
+        if (!voice.from) {
+            this.output(level, voice.reverb);
+            return level;
+        }
+        const at = this.places[voice.from];
+        const near = gain(context, at.level);
+        const panner = context.createStereoPanner();
+        panner.pan.value = at.pan;
+        level.connect(near).connect(panner);
+        this.placedBeds.push({ place: voice.from, panner, near });
+        this.output(panner, voice.reverb);
         return level;
     }
 

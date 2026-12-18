@@ -1,4 +1,5 @@
 import type { SoundBed } from '../types/zones';
+import type { SoundPlace } from './soundEvents';
 
 /** Looping noise every bed draws on, made once. */
 export type NoiseBank = { white: AudioBuffer; brown: AudioBuffer };
@@ -195,7 +196,49 @@ const birds = (context: BaseAudioContext, noise: NoiseBank): AudioNode => {
     return out;
 };
 
-/** How each bed is made, and how much of it reaches the reverb. */
+/** Seconds from one tick to the next. */
+const tickSeconds = 1;
+
+/**
+ * Two seconds of a quartz alarm clock: a tick on the second and a slightly lower, softer tock on the
+ * next, each a click of the movement ringing briefly in the plastic case, then silence.
+ */
+export const clockTicks = (sampleRate: number): Float32Array<ArrayBuffer> => {
+    const samples = new Float32Array(Math.round(sampleRate * tickSeconds * 2));
+    const clickLength = Math.round(sampleRate * 0.04);
+    for (const [beat, pitch, level] of [
+        [0, 1, 1],
+        [1, 0.9, 0.85],
+    ]) {
+        const offset = Math.round(beat * tickSeconds * sampleRate);
+        for (let i = 0; i < clickLength; i++) {
+            const t = i / sampleRate;
+            const ring = (hertz: number, decay: number, amount: number) =>
+                amount * Math.sin(2 * Math.PI * hertz * pitch * t) * Math.exp(-t / decay);
+            samples[offset + i] =
+                level *
+                (ring(3200, 0.0025, 0.45) +
+                    ring(1750, 0.008, 0.25) +
+                    ring(5600, 0.0012, 0.15) +
+                    (Math.random() * 2 - 1) * 0.15 * Math.exp(-t / 0.0008));
+        }
+    }
+    return samples;
+};
+
+/** The alarm clock on the nightstand, ticking. */
+const clock = (context: BaseAudioContext): AudioNode => {
+    const buffer = context.createBuffer(1, Math.round(context.sampleRate * tickSeconds * 2), context.sampleRate);
+    buffer.copyToChannel(clockTicks(context.sampleRate), 0);
+    const out = gain(context, 0.05);
+    loop(context, buffer).connect(out);
+    return out;
+};
+
+/**
+ * How each bed is made, how much of it reaches the reverb, and the place it is heard from, if it has
+ * one; without, it fills the air all around.
+ */
 export const bedVoices = {
     water: { make: water, reverb: 0.6 },
     hum: { make: hum, reverb: 0.2 },
@@ -206,8 +249,9 @@ export const bedVoices = {
     drone: { make: drone, reverb: 0.8 },
     city: { make: city, reverb: 0.4 },
     fire: { make: fire, reverb: 0.2 },
-    birds: { make: birds, reverb: 0.1 },
+    birds: { make: birds, reverb: 0.1, from: 'outdoors' },
+    clock: { make: clock, reverb: 0.05, from: 'clock' },
 } as const satisfies Record<
     SoundBed,
-    { make: (context: BaseAudioContext, noise: NoiseBank) => AudioNode; reverb: number }
+    { make: (context: BaseAudioContext, noise: NoiseBank) => AudioNode; reverb: number; from?: SoundPlace }
 >;
