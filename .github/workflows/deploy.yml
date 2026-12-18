@@ -1,9 +1,11 @@
 # Deploy main to the Static Web App on every push (README → Hosting).
 #
 # It builds the pushed commit, not anyone's working tree, so nothing uncommitted reaches the site.
-# The music is not in the repository, so the deployed game has none.
+# The music is not in the repository: it comes from its private blob container, with the read-only
+# key infra/upload-music.sh puts in the MUSIC_CONTAINER_URL secret. Without it the deploy fails
+# rather than ship the game silent.
 #
-# The only credential is the app's deployment token, in the AZURE_STATIC_WEB_APPS_TOKEN secret:
+# The other credential is the app's deployment token, in the AZURE_STATIC_WEB_APPS_TOKEN secret:
 #
 #   az staticwebapp secrets list -n liminal -g liminal-rg --query properties.apiKey -o tsv |
 #     gh secret set AZURE_STATIC_WEB_APPS_TOKEN
@@ -37,6 +39,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+      - run: infra/fetch-music.sh
+        env:
+          MUSIC_CONTAINER_URL: ${{ secrets.MUSIC_CONTAINER_URL }}
       # Builds (type-check included), adds staticwebapp.config.json and uploads.
       - run: pnpm run deploy
         env:

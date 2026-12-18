@@ -54,8 +54,9 @@ export const zoneMoods: Record<ZoneId, MusicMood> = {
 };
 
 /**
- * What the recordings' names suggest, on top of what they sound like: zones a track belongs in, and tracks
- * that belong where the world frays (`dream`). Keyed by track id (the file name, lower-case and dashed).
+ * What the recordings' names suggest, on top of what they sound like: zones a recording belongs in, and
+ * recordings that belong where the world frays (`dream`). Keyed by recording (the file name, lower-case and
+ * dashed). Hints for recordings with nothing still enough to keep are unused until the import keeps some.
  */
 export const trackHints: Record<string, { zones?: readonly ZoneId[]; dream?: boolean }> = {
     'artemis-i': { zones: ['nightPools', 'street', 'field'] },

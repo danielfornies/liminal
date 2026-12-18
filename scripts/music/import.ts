@@ -1,18 +1,20 @@
 /**
  * Turns a folder of AIFF recordings into the game's music library:
  *
- *   node scripts/music/import.ts [folder=~/Documents] [--no-encode]
+ *   node scripts/music/import.ts [folder=~/Documents] [--no-encode] [--all]
  *
- * Every track is measured second by second, split into passages where its character shifts, and each
- * passage is given a mood relative to the rest of the library. The result is written to
- * `src/design/musicLibrary.ts`, and each track is encoded to AAC in `public/music/` with macOS's
- * `afconvert`. Measurements are cached, so re-running after adding a track only analyses the new one.
+ * Every track is measured second by second and split into passages where its character shifts. Only
+ * the stillest passages are kept (`stillest`; `--all` keeps every one): each unbroken run of them is
+ * cut out of its recording as a clip, given moods relative to the rest of the library, written to
+ * `src/design/musicLibrary.ts` and encoded to AAC in `public/music/` with macOS's `afconvert`.
+ * Encodings the library no longer plays are removed. Measurements are cached, so re-running after
+ * adding a track only analyses the new one.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, extname, join, resolve } from 'node:path';
-import { analyseAiff, readAiffInfo, type SecondFeatures } from './features.ts';
+import { analyseAiff, readAiffInfo, type SecondFeatures, writeAiffSlice } from './features.ts';
 
 const root = resolve(import.meta.dirname, '../..');
 const cacheFolder = join(root, 'node_modules/.cache/liminal-music');
@@ -206,26 +208,82 @@ const ranks = (values: number[]): number[] => {
 
 const round = (value: number, places = 2): number => Number(value.toFixed(places));
 
-const encode = (track: Measured): void => {
-    const target = join(audioFolder, `${track.id}.m4a`);
-    if (existsSync(target) && statSync(target).mtimeMs >= statSync(track.source).mtimeMs) return;
-    process.stdout.write(`  encoding ${track.title}…\n`);
-    mkdirSync(audioFolder, { recursive: true });
-    execFileSync('afconvert', ['-f', 'm4af', '-d', 'aac', '-b', String(encodeBitRate), track.source, target]);
+/**
+ * The share of the library kept, by how still it is: only passages whose motion (pulse and change) ranks
+ * among the stillest this fraction of all passages make it into the game, so what plays is the drones and
+ * the atmosphere, never the busier stretches. `--all` keeps everything.
+ */
+const stillest = 0.5;
+
+/** An unbroken run of kept passages from one recording, cut out and served as a file of its own. */
+type Clip = { id: string; track: Measured; start: number; end: number; passages: Passage[] };
+
+const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+/** Keeps the stillest passages and joins each run of neighbouring ones into a clip. */
+const clipsOf = (entries: { track: Measured; passages: Passage[] }[], share: number): Clip[] => {
+    const motion = ranks(entries.flatMap(({ passages }) => passages.map((p) => p.raw[2])));
+    let index = 0;
+    const clips: Clip[] = [];
+    for (const { track, passages } of entries) {
+        let run: Passage[] = [];
+        const close = () => {
+            if (run.length === 0) return;
+            const [start, end] = [run[0].start, run[run.length - 1].end];
+            clips.push({ id: `${track.id}-${start}-${end}`, track, start, end, passages: run });
+            run = [];
+        };
+        for (const passage of passages) {
+            const kept = motion[index++] <= share;
+            if (kept && run.length > 0 && run[run.length - 1].end !== passage.start) close();
+            if (kept) run.push(passage);
+            else close();
+        }
+        close();
+    }
+    return clips;
 };
 
-const writeLibrary = (entries: { track: Measured; passages: Passage[] }[]): void => {
-    const all = entries.flatMap(({ passages }) => passages);
+/** Cuts a clip from its recording and encodes it, unless an encoding newer than the recording exists. */
+const encode = (clip: Clip): void => {
+    const target = join(audioFolder, `${clip.id}.m4a`);
+    if (existsSync(target) && statSync(target).mtimeMs >= statSync(clip.track.source).mtimeMs) return;
+    process.stdout.write(`  encoding ${clip.track.title} ${clock(clip.start)}–${clock(clip.end)}…\n`);
+    mkdirSync(audioFolder, { recursive: true });
+    mkdirSync(cacheFolder, { recursive: true });
+    const slice = join(cacheFolder, `${clip.id}.aif`);
+    writeAiffSlice(clip.track.source, clip.start, clip.end, slice);
+    try {
+        execFileSync('afconvert', ['-f', 'm4af', '-d', 'aac', '-b', String(encodeBitRate), slice, target]);
+    } finally {
+        rmSync(slice, { force: true });
+    }
+};
+
+/** Removes encodings the library no longer plays. */
+const removeStale = (clips: Clip[]): void => {
+    if (!existsSync(audioFolder)) return;
+    const wanted = new Set(clips.map((clip) => `${clip.id}.m4a`));
+    for (const name of readdirSync(audioFolder))
+        if (name.endsWith('.m4a') && !wanted.has(name)) {
+            console.log(`  removing ${name}`);
+            rmSync(join(audioFolder, name));
+        }
+};
+
+const writeLibrary = (clips: Clip[]): void => {
+    const all = clips.flatMap(({ passages }) => passages);
     const axisRanks = moodAxes.map((_, axis) => ranks(all.map((p) => p.raw[axis])));
     let index = 0;
-    const tracks = entries.map(({ track, passages }) => ({
-        id: track.id,
-        title: track.title,
-        duration: round(track.duration, 1),
-        passages: passages.map((p) => {
+    const tracks = clips.map((clip) => ({
+        id: clip.id,
+        recording: clip.track.id,
+        title: `${clip.track.title} ${clock(clip.start)}–${clock(clip.end)}`,
+        duration: clip.end - clip.start,
+        passages: clip.passages.map((p) => {
             const mood = Object.fromEntries(moodAxes.map((axis, k) => [axis, round(axisRanks[k][index])]));
             index++;
-            return { start: p.start, end: p.end, loudness: round(p.loudness, 1), mood };
+            return { start: p.start - clip.start, end: p.end - clip.start, loudness: round(p.loudness, 1), mood };
         }),
     }));
     const body = JSON.stringify(tracks, null, 4)
@@ -239,9 +297,10 @@ const writeLibrary = (entries: { track: Measured; passages: Passage[] }[]): void
 import type { MusicTrack } from '../types/music';
 
 /**
- * Every track, split into passages where its character shifts. Times are in seconds into the track;
- * \`loudness\` is the passage's average level in dBFS; each mood axis is the passage's rank in the
- * library, from 0 to 1 (see \`MusicMood\`).
+ * The still, atmospheric stretches of every recording, each cut out as a clip and split into passages
+ * where its character shifts. Times are in seconds into the clip; \`loudness\` is the passage's average
+ * level in dBFS; each mood axis is the passage's rank among the library's passages, from 0 to 1
+ * (see \`MusicMood\`).
  */
 export const musicLibrary: readonly MusicTrack[] = ${body};
 `,
@@ -262,12 +321,21 @@ const main = (): void => {
     // A seam is where the change is among the largest anywhere in the library.
     const threshold = 1.1;
     const entries = tracks.map((track) => ({ track, passages: passagesOf(track, standardise, threshold) }));
-    writeLibrary(entries);
-    for (const { track, passages } of entries)
-        console.log(`${track.title.padEnd(32)} ${passages.map((p) => `${p.start}–${p.end}`).join('  ')}`);
+    const clips = clipsOf(entries, process.argv.includes('--all') ? 1 : stillest);
+    writeLibrary(clips);
+    const total = (seconds: number[]) => Math.round(seconds.reduce((a, b) => a + b, 0) / 60);
+    for (const track of tracks) {
+        const kept = clips.filter((clip) => clip.track === track);
+        const spans = kept.map((clip) => `${clock(clip.start)}–${clock(clip.end)}`).join('  ');
+        console.log(`${track.title.padEnd(32)} ${spans || '(nothing still enough)'}`);
+    }
+    console.log(
+        `Kept ${total(clips.map((c) => c.end - c.start))} of ${total(tracks.map((t) => t.duration))} minutes in ${clips.length} clips`,
+    );
     if (!process.argv.includes('--no-encode')) {
         console.log('Encoding');
-        tracks.forEach(encode);
+        clips.forEach(encode);
+        removeStale(clips);
     }
     console.log(`Wrote ${libraryFile}`);
 };

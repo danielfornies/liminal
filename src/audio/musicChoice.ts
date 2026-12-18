@@ -27,28 +27,28 @@ export const moodDistance = (a: MusicMood, b: MusicMood): number =>
 
 /** How well a passage suits the situation: higher is better, around 0 to 1. */
 export const suitability = (ref: PassageRef, situation: MusicSituation): number => {
-    const hint = trackHints[ref.track.id];
+    const hint = trackHints[ref.track.recording];
     const zoneBonus = hint?.zones?.includes(situation.zone) ? hintWeights.zone : 0;
     const dreamBonus = hint?.dream ? hintWeights.dream * situation.strangeness : 0;
     return 1 - moodDistance(passageOf(ref).mood, targetMood(situation)) + zoneBonus + dreamBonus;
 };
 
 export type ChoiceOptions = {
-    /** Ids of tracks played lately, most recent first: they are passed over while others remain. */
+    /** Recordings played lately, most recent first: they are passed over while others remain. */
     recent: readonly string[];
     /** Ids of tracks that cannot be played (their file is missing). */
     unavailable: ReadonlySet<string>;
     random: () => number;
 };
 
-/** Penalty for a track heard lately, by how lately. */
-const recentPenalty = (id: string, recent: readonly string[]): number => {
-    const at = recent.indexOf(id);
+/** Penalty for a recording heard lately, by how lately. */
+const recentPenalty = (recording: string, recent: readonly string[]): number => {
+    const at = recent.indexOf(recording);
     return at < 0 ? 0 : 0.35 / (at + 1);
 };
 
 /**
- * The passage to play next: the best suited one, passing over tracks heard lately, with a little chance
+ * The passage to play next: the best suited one, passing over recordings heard lately, with a little chance
  * so the same place does not always bring the same music.
  */
 export const choosePassage = (
@@ -63,7 +63,7 @@ export const choosePassage = (
             if (passage.end - passage.start < shortestStart) return;
             const ref = { track, index };
             const score = suitability(ref, situation);
-            const ranking = score - recentPenalty(track.id, recent) + random() * 0.08;
+            const ranking = score - recentPenalty(track.recording, recent) + random() * 0.08;
             if (!best || ranking > best.ranking) best = { ref, score, ranking };
         });
     }

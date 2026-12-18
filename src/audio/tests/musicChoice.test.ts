@@ -7,7 +7,8 @@ import { choosePassage, moodDistance, startWithin, suitability, targetMood } fro
 const mood = (value: number) => ({ brightness: value, depth: value, motion: value, intensity: value, texture: value });
 
 const track = (id: string, moods: number[]): MusicTrack => ({
-    id,
+    id: `${id}-0-${moods.length * 60}`,
+    recording: id,
     title: id,
     duration: moods.length * 60,
     passages: moods.map((value, index) => ({
@@ -26,15 +27,15 @@ describe('music choice', () => {
         const target = targetMood(situation);
         const library = [track('far', [0, 1]), track('near', [0.1, (target.brightness + target.depth) / 2])];
         const choice = choosePassage(library, situation, { recent: [], unavailable: new Set(), random: steady });
-        expect(choice?.ref.track.id).toBe('near');
+        expect(choice?.ref.track.recording).toBe('near');
         expect(choice?.ref.index).toBe(1);
     });
 
-    test('passes over tracks heard lately and tracks that will not play', () => {
+    test('passes over recordings heard lately and clips that will not play', () => {
         const library = [track('a', [0.5]), track('b', [0.45])];
         const options = { recent: ['a'], unavailable: new Set<string>(), random: steady };
-        expect(choosePassage(library, situation, options)?.ref.track.id).toBe('b');
-        const without = { recent: [], unavailable: new Set(['a', 'b']), random: steady };
+        expect(choosePassage(library, situation, options)?.ref.track.recording).toBe('b');
+        const without = { recent: [], unavailable: new Set(library.map(({ id }) => id)), random: steady };
         expect(choosePassage(library, situation, without)).toBeUndefined();
     });
 
@@ -46,8 +47,7 @@ describe('music choice', () => {
     });
 
     test('leans to dreamy recordings where the world frays', () => {
-        const dreamId = Object.keys(trackHints).find((id) => trackHints[id].dream);
-        const dream = musicLibrary.find(({ id }) => id === dreamId);
+        const dream = musicLibrary.find(({ recording }) => trackHints[recording]?.dream);
         if (!dream) throw new Error('no dream track in the library');
         const ref = { track: dream, index: 0 };
         expect(suitability(ref, { ...situation, strangeness: 1 })).toBeGreaterThan(suitability(ref, situation));
@@ -78,18 +78,19 @@ describe('music library and zone moods', () => {
         expect(Math.max(...values)).toBeLessThanOrEqual(1);
     });
 
-    test('passages run in order inside their track', () => {
-        for (const { passages, duration } of musicLibrary)
+    test('a clip is its passages back to back, from its start to its end', () => {
+        for (const { passages, duration } of musicLibrary) {
+            expect(passages[0].start).toBe(0);
+            expect(passages[passages.length - 1].end).toBe(duration);
             passages.forEach((passage, index) => {
                 expect(passage.end).toBeGreaterThan(passage.start);
-                expect(passage.end).toBeLessThanOrEqual(Math.ceil(duration));
-                if (index > 0) expect(passage.start).toBeGreaterThanOrEqual(passages[index - 1].end);
+                if (index > 0) expect(passage.start).toBe(passages[index - 1].end);
             });
+        }
     });
 
-    test('hints name only tracks in the library', () => {
-        const ids = new Set(musicLibrary.map(({ id }) => id));
-        for (const id of Object.keys(trackHints)) expect(ids.has(id)).toBe(true);
+    test('every recording in the library has title hints', () => {
+        for (const { recording } of musicLibrary) expect(trackHints[recording]).toBeDefined();
     });
 
     test('every zone finds some music', () => {

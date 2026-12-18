@@ -15,5 +15,14 @@ export type MusicMood = Record<(typeof moodAxes)[number], number>;
 /** A stretch of a track with one character, in seconds into the track; `loudness` is its level in dBFS. */
 export type MusicPassage = { start: number; end: number; loudness: number; mood: MusicMood };
 
-/** A recording, served as `music/<id>.m4a`. */
-export type MusicTrack = { id: string; title: string; duration: number; passages: readonly MusicPassage[] };
+/**
+ * A clip cut from a recording, served as `music/<id>.m4a`. `recording` names the recording it was cut
+ * from (its file name, lower-case and dashed): several clips can share one.
+ */
+export type MusicTrack = {
+    id: string;
+    recording: string;
+    title: string;
+    duration: number;
+    passages: readonly MusicPassage[];
+};

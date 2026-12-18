@@ -1,4 +1,4 @@
-import { closeSync, openSync, readSync } from 'node:fs';
+import { closeSync, openSync, readSync, writeFileSync } from 'node:fs';
 
 /** What one second of a track sounds like, measured on its mono mix. */
 export type SecondFeatures = {
@@ -186,4 +186,43 @@ export const analyseAiff = (path: string): { seconds: SecondFeatures[]; duration
         closeSync(file);
     }
     return { seconds, duration: info.frames / info.sampleRate };
+};
+
+/** `rate` as an IEEE 754 80-bit extended float, as AIFF stores its sample rate. Whole rates only. */
+const toExtended = (rate: number): Buffer => {
+    const bytes = Buffer.alloc(10);
+    const power = Math.floor(Math.log2(rate));
+    bytes.writeUInt16BE(16383 + power, 0);
+    bytes.writeBigUInt64BE(BigInt(rate) << BigInt(63 - power), 2);
+    return bytes;
+};
+
+/** Copies the whole seconds from `from` to `to` of an uncompressed AIFF into a new AIFF at `target`. */
+export const writeAiffSlice = (path: string, from: number, to: number, target: string): void => {
+    const info = readAiffInfo(path);
+    const frameBytes = (info.bits / 8) * info.channels;
+    const first = Math.max(0, Math.round(from * info.sampleRate));
+    const frames = Math.min(info.frames, Math.round(to * info.sampleRate)) - first;
+    const samples = Buffer.alloc(frames * frameBytes);
+    const source = openSync(path, 'r');
+    try {
+        readSync(source, samples, 0, samples.length, info.dataOffset + first * frameBytes);
+    } finally {
+        closeSync(source);
+    }
+    const common = Buffer.alloc(26);
+    common.write('COMM', 0, 'ascii');
+    common.writeUInt32BE(18, 4);
+    common.writeUInt16BE(info.channels, 8);
+    common.writeUInt32BE(frames, 10);
+    common.writeUInt16BE(info.bits, 14);
+    toExtended(info.sampleRate).copy(common, 16);
+    const sound = Buffer.alloc(16);
+    sound.write('SSND', 0, 'ascii');
+    sound.writeUInt32BE(8 + samples.length, 4);
+    const form = Buffer.alloc(12);
+    form.write('FORM', 0, 'ascii');
+    form.writeUInt32BE(4 + common.length + sound.length + samples.length, 4);
+    form.write('AIFF', 8, 'ascii');
+    writeFileSync(target, Buffer.concat([form, common, sound, samples]));
 };

@@ -46,7 +46,7 @@ const once = (element: HTMLAudioElement, event: 'loadedmetadata'): Promise<void>
     });
 
 /**
- * Plays stretches of the recordings in `musicLibrary`, chosen for where the player is. Most of the time the
+ * Plays stretches of the clips in `musicLibrary`, chosen for where the player is. Most of the time the
  * world keeps its own ambience; now and then a piece fades in, plays one or more passages of a track that suit
  * the place, and fades out again. Settling somewhere the piece does not suit crossfades to one that does.
  * In strange wings pieces come more often, lean to the dreamier recordings and run slightly slow.
@@ -135,7 +135,7 @@ export class MusicDirector {
         if (
             best &&
             other?.free &&
-            best.ref.track !== piece.ref.track &&
+            best.ref.track.recording !== piece.ref.track.recording &&
             best.score - current > musicConfig.changeMargin
         ) {
             this.fadeOut(piece, musicConfig.crossfade);
@@ -170,7 +170,7 @@ export class MusicDirector {
         piece.weighedIn = situation.zone;
         deck.free = false;
         this.piece = piece;
-        this.recent.unshift(ref.track.id);
+        this.recent.unshift(ref.track.recording);
         this.recent.length = Math.min(this.recent.length, 6);
         const rate = 1 - musicConfig.strangeSlowdown * situation.strangeness ** 2;
         this.cue(deck, ref.track, from, rate)

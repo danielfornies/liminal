@@ -165,7 +165,14 @@ pnpm run deploy                                               # build this worki
 
 Every push to `main` deploys it (`.github/workflows/deploy.yml`), once the tests pass. It builds the pushed commit, with the deployment token from the `AZURE_STATIC_WEB_APPS_TOKEN` secret.
 
-To deploy by hand, `pnpm run deploy` (`infra/deploy.sh`) needs `az login` and Docker, which runs the uploader: it has no build for Apple Silicon. It builds the working tree, uncommitted changes included. Pass it a `dist` folder built elsewhere to deploy that instead. The music in `public/music/` is not in the repository, so a build from a clean checkout has none. The Free plan holds 250 MB, and an upload of about 150 MB or more can outlast the two minutes its signature is valid on a slow connection.
+The music is not in the repository. It lives in a private blob container, `music`, in the storage account `main.bicep` creates beside the site; nothing in it can be read anonymously. `infra/upload-music.sh` mirrors `public/music/` into it (sending only what changed) and puts a read-only key, valid two years, in the `MUSIC_CONTAINER_URL` secret; the workflow's `infra/fetch-music.sh` downloads the music with it before building, and fails the deploy rather than ship the game silent. Run `infra/upload-music.sh` after every import, and again within two years to renew the key. The key hangs on the container's stored access policy `deploy-read`, so deleting the policy revokes it at once:
+
+```sh
+az storage container policy delete -c music -n deploy-read \
+  --account-name "$(az storage account list -g liminal-rg --query "[?tags.purpose=='liminal-music'].name | [0]" -o tsv)"
+```
+
+To deploy by hand, `pnpm run deploy` (`infra/deploy.sh`) needs `az login` and Docker, which runs the uploader: it has no build for Apple Silicon. It builds the working tree, uncommitted changes included. Pass it a `dist` folder built elsewhere to deploy that instead. It takes the music from `public/music/`. The Free plan holds 250 MB, and an upload of about 150 MB or more can outlast the two minutes its signature is valid on a slow connection; the clips come to about 70 MB.
 
 To let someone in, invite them with their GitHub username, then send them the link it prints. You need an invitation yourself too.
 
@@ -177,16 +184,18 @@ az staticwebapp users invite -n liminal -g liminal-rg --authentication-provider 
 
 ## Music
 
-Over the procedural ambience, now and then, comes a stretch of recorded music chosen for the place. The recordings are not in the repository; make them from a folder of AIFF files (macOS, as it encodes with `afconvert`):
+Over the procedural ambience, now and then, comes a stretch of recorded music chosen for the place: only the drones and atmosphere of the recordings, never their busier stretches. The recordings are not in the repository; make the clips from a folder of AIFF files (macOS, as it encodes with `afconvert`), then upload them for the deploys (Hosting, below):
 
 ```sh
-node scripts/music/import.ts ~/Documents      # analyse, write the library, encode to public/music/
+node scripts/music/import.ts ~/Documents      # analyse, write the library, cut and encode to public/music/
 node scripts/music/import.ts --no-encode      # only re-analyse
+node scripts/music/import.ts --all            # keep every passage, not only the still ones
+infra/upload-music.sh                         # mirror public/music/ to the private music container
 ```
 
-The import measures every second of every track (level, brightness, low end, noisiness, pulse, change), splits each track into **passages** where its character shifts, and ranks every passage on five mood axes against the rest of the library: `brightness`, `depth`, `motion`, `intensity` and `texture` (`types/music.ts`). It writes them to `design/musicLibrary.ts` and leaves out recordings heard elsewhere in the folder: of two versions of one recording it keeps the higher sample rate, and a long track that only strings others together is dropped.
+The import measures every second of every track (level, brightness, low end, noisiness, pulse, change) and splits each track into **passages** where its character shifts. It keeps only the stillest half of them by pulse and change (`stillest` in the script), cuts each unbroken run of kept passages out of its recording as a **clip**, and ranks every kept passage on five mood axes against the rest: `brightness`, `depth`, `motion`, `intensity` and `texture` (`types/music.ts`). It writes them to `design/musicLibrary.ts`, encodes the clips and removes encodings no longer used. It leaves out recordings heard elsewhere in the folder: of two versions of one recording it keeps the higher sample rate, and a long track that only strings others together is dropped.
 
-`audio/MusicDirector.ts` plays them. After a silence it picks the passage that best suits the place, fades it in, and plays a piece of a few minutes, carrying on into the track's next passage while that still suits, then fades out and rests. Settle somewhere the piece does not suit and it crossfades to one that does; heard tracks are passed over for a while. A session starts quieter and opens out over its first minutes. In strange wings (`design/strangeness.ts`, the same noise the oddities follow) the rests shorten, the dreamier recordings are favoured and the tape runs slightly slow. Everything to tune is in `design/music.ts`: each zone's mood, hints from the tracks' titles, and the timing. Without the files the game is silent of music and says so once in the console.
+`audio/MusicDirector.ts` plays them. After a silence it picks the passage that best suits the place, fades it in, and plays a piece of a few minutes, carrying on into the clip's next passage while that still suits, then fades out and rests. Settle somewhere the piece does not suit and it crossfades to one that does; recordings heard lately are passed over for a while. A session starts quieter and opens out over its first minutes. In strange wings (`design/strangeness.ts`, the same noise the oddities follow) the rests shorten, the dreamier recordings are favoured and the tape runs slightly slow. Everything to tune is in `design/music.ts`: each zone's mood, hints from the tracks' titles, and the timing. Without the files the game is silent of music and says so once in the console.
 
 ## The exit
 
