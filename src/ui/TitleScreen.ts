@@ -7,7 +7,7 @@ const controls = [
     ['Shift', 'run'],
     ['E', 'open / close a door'],
     ['M', 'map'],
-    ['Tab', 'architect mode'],
+    ...(import.meta.env.DEV ? ([['Tab', 'architect mode']] as const) : []),
     ['G', 'graphics quality'],
     ['N', 'music on / off'],
     ['Esc', 'pause'],

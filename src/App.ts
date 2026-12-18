@@ -145,7 +145,8 @@ export class App {
     private readonly minimap: Minimap;
     private readonly title: TitleScreen;
     private readonly ending: EndScreen;
-    private readonly architect: ArchitectTools;
+    /** Architect mode, only in local development: the deployed game has no way to reshape the world. */
+    private readonly architect?: ArchitectTools;
     private readonly doors: DoorSystem;
     private readonly prompt: Prompt;
     private quality: QualityLevel;
@@ -219,7 +220,13 @@ export class App {
                 this.enter();
             },
         });
-        this.architect = new ArchitectTools(root, {
+        this.architect = import.meta.env.DEV ? this.createArchitect(root) : undefined;
+        this.bindEvents();
+    }
+
+    /** The architect's tools, editing this world's plan and saving every change. */
+    private createArchitect(root: HTMLElement): ArchitectTools {
+        return new ArchitectTools(root, {
             layout: this.layout,
             streamer: this.streamer,
             toast: this.toast,
@@ -230,7 +237,6 @@ export class App {
             },
             openWorld: (world) => this.openWorld(world),
         });
-        this.bindEvents();
     }
 
     /** Whether this world previews one zone or archetype everywhere: such a world is never saved. */
@@ -491,14 +497,19 @@ export class App {
             coordinates,
             record,
             seed: this.layout.seed,
-            architect: this.architect.isActive,
+            architect: this.architecting,
         });
-        this.minimap.draw({ position, yaw: this.player.yaw, targetEdge: this.architect.targetEdge() });
+        this.minimap.draw({ position, yaw: this.player.yaw, targetEdge: this.architect?.targetEdge() });
+    }
+
+    /** Whether the world is being edited in architect mode. */
+    private get architecting(): boolean {
+        return this.architect?.isActive ?? false;
     }
 
     /** Whether the player can act on what they look at: not in a scene, nor editing the world. */
     private get canUse(): boolean {
-        return this.input.locked && !this.architect.isActive && !this.bedScene;
+        return this.input.locked && !this.architecting && !this.bedScene;
     }
 
     /** The door the player looks at within reach, when they can use one. The bedroom's, home, is locked. */
