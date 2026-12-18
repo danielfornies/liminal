@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { addDeckBlock, deckBlockPassage, deckBlockSides } from '../../construction/elements/decks';
 import type { FixtureState } from '../../construction/elements/lighting';
 import { addBareBulb, addGlow } from '../../construction/elements/lighting';
 import { addEdgeGuard, addSlab } from '../../construction/elements/organic';
@@ -6,7 +7,7 @@ import { addPlatform } from '../../construction/elements/platforms';
 import { addFlight } from '../../construction/elements/stairs';
 import { addCar, addStreetLamp, addTrafficSignal, addTrashBags, carPaints } from '../../construction/props/cityProps';
 import { addBench } from '../../construction/props/spaProps';
-import { rectOf } from '../../shared/rect';
+import { rectAround, rectOf } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { Archetype } from './archetype';
@@ -277,4 +278,57 @@ const overpass: Archetype = {
     },
 };
 
-export const streetArchetypes = { boulevard, crossroads, overpass } satisfies Record<string, Archetype>;
+/**
+ * A deck-access block along the street: flats stacked over shuttered shops, every floor reached along an
+ * open walkway with a concrete parapet, the first up an outside stair; the walkways above it reached by
+ * nothing at all. A passage cuts through the ground floor where the street goes on behind it.
+ */
+const deckAccess: Archetype = {
+    zone: 'street',
+    label: 'Deck-access block',
+    weight: 2,
+    build: (context) => {
+        const { size, random } = context;
+        const [depth, deck] = [3.2, 1.9];
+        const [side] = deckBlockSides(context, depth);
+        if (!side) {
+            boulevard.build(context);
+            return;
+        }
+        const storey = 3.1;
+        const levels = Math.max(1, Math.floor((context.ceilingHeight - 1) / storey) - 1);
+        addDeckBlock(context, {
+            side,
+            passage: deckBlockPassage(context, side),
+            storey,
+            levels,
+            depth,
+            deck,
+            materials: {
+                wall: 'brickDark',
+                deck: 'concrete',
+                soffit: 'concrete',
+                door: 'darkPaint',
+                frame: 'concrete',
+            },
+        });
+        const frame = axisFrame(side === 'n' || side === 's' ? 'x' : 'z');
+        const far = (offset: number) => (side === 'n' || side === 'w' ? size - offset : offset);
+        for (const along of [3.5, 12.5]) {
+            const position = frame.point(along, far(1.2));
+            if (context.placement.claim(rectAround(position, 0.4)))
+                addStreetLamp(
+                    context,
+                    { position, turns: frame.facingAcross(side === 'n' || side === 'w' ? -1 : 1) },
+                    { state: lampState(context) },
+                );
+        }
+        if (random.chance(0.6)) parkedCar(context, frame, random.range(4, 12), far(3.4));
+        if (random.chance(0.5)) {
+            const position = frame.point(random.range(2, 14), far(1));
+            if (context.placement.claim(rectAround(position, 0.5))) addTrashBags(context, { position, turns: 0 });
+        }
+    },
+};
+
+export const streetArchetypes = { boulevard, crossroads, overpass, deckAccess } satisfies Record<string, Archetype>;

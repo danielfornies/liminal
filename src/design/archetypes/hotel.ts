@@ -1,7 +1,19 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { addGallery as addGalleryRound, gallerySides } from '../../construction/elements/galleries';
 import { addEdgeGuard, addSlab, orientedRect, polar } from '../../construction/elements/organic';
 import { addSpiralStair } from '../../construction/elements/stairs';
 import { addColumn } from '../../construction/elements/structure';
+import { addWallPanel } from '../../construction/elements/wallDecor';
+import {
+    buildFloorPlan,
+    type FloorPlan,
+    layFloorPlan,
+    openRooms,
+    type PlanRoom,
+    type PlanStyle,
+    roomCentre,
+} from '../../construction/floorPlan';
+import { addVendingMachine } from '../../construction/props/cityProps';
 import {
     addArmchair,
     addBed,
@@ -13,9 +25,10 @@ import {
 } from '../../construction/props/grandProps';
 import { addPlant } from '../../construction/props/spaProps';
 import { expandRect, rectAround, rectCenter } from '../../shared/rect';
-import type { Vec2 } from '../../types/geometry';
-import { oppositeSide } from '../../types/world';
+import type { Rect, Vec2 } from '../../types/geometry';
+import { oppositeSide, type Side } from '../../types/world';
 import type { Archetype } from './archetype';
+import { backWallOf, dressCore, lightPlan } from './planRecipes';
 import {
     axisFrame,
     cellularPlan,
@@ -51,7 +64,7 @@ const seatingGroup = (context: ChunkContext, center: Vec2): boolean => {
 const hotelCorridor: Archetype = {
     zone: 'hotel',
     label: 'Guest corridor',
-    weight: 3,
+    weight: 1.5,
     build: (context) => {
         const { random, size } = context;
         const { rooms, frame } = cellularPlan(context, { corridorWidth: 2, roomLength: [3.4, 4.6] });
@@ -189,4 +202,170 @@ const spiralGallery: Archetype = {
     },
 };
 
-export const hotelArchetypes = { hotelCorridor, lobby, spiralGallery } satisfies Record<string, Archetype>;
+/** Guest floors: corridors that turn and jog to meet the stairs, rooms in rows, nearly every door shut. */
+const guestPlan: PlanStyle = {
+    layouts: { spine: 4, ring: 1 },
+    corridorWidth: [1.6, 2.1],
+    roomWidth: [3.4, 4.6],
+    roomDepth: 5.5,
+    hall: 0.04,
+    door: { width: 0.95, height: 2.15 },
+    locked: 0.6,
+    connecting: 0.05,
+    core: { sealed: 3, rooms: 1 },
+};
+
+/** A runner down every corridor, a little in from its walls. */
+const layRunners = (context: ChunkContext, plan: FloorPlan): void => {
+    for (const { rect, axis } of plan.corridors) {
+        const inset = Math.max(0.35, (axis === 'x' ? rect.z1 - rect.z0 : rect.x1 - rect.x0) / 2 - 0.55);
+        const runner: Rect =
+            axis === 'x'
+                ? { x0: rect.x0 + 0.1, x1: rect.x1 - 0.1, z0: rect.z0 + inset, z1: rect.z1 - inset }
+                : { x0: rect.x0 + inset, x1: rect.x1 - inset, z0: rect.z0 + 0.1, z1: rect.z1 - 0.1 };
+        if (runner.x1 - runner.x0 > 0.4 && runner.z1 - runner.z0 > 0.4) context.mesh.level('velvet', runner, 0.006);
+    }
+};
+
+/** The bed against the back wall with a lamp by it, sometimes a trolley left behind. Returns the lights it gave. */
+const furnishGuestRoom = (context: ChunkContext, room: PlanRoom, lampsLeft: number): number => {
+    const { random } = context;
+    const back = backWallOf(room);
+    const bed = claimAgainstRoomWall(context, room.rect, back, [1.7, 2.2], 1.15, random.range(-0.4, 0.4));
+    if (!bed) return 0;
+    addBed(context, bed, random.pick(['damask', 'velvet', 'hotelCarpet'] as const));
+    const stand = claimAgainstRoomWall(context, room.rect, back, [0.6, 0.6], 0.35, random.pick([-1.4, 1.4]));
+    const lit = lampsLeft > 0 && random.chance(0.6);
+    if (stand) addLampTable(context, stand, lit);
+    if (random.chance(0.12)) {
+        const cart = claimAgainstRoomWall(context, room.rect, oppositeSide[back], [1.1, 0.7], 0.5, random.range(-1, 1));
+        if (cart) addLuggageCart(context, cart);
+    }
+    return stand && lit ? 1 : 0;
+};
+
+/** An ice machine humming in an alcove off the corridor. */
+const fillAlcoves = (context: ChunkContext, plan: FloorPlan): number => {
+    let lights = 0;
+    for (const alcove of plan.alcoves) {
+        const [wide, deep] = [alcove.x1 - alcove.x0, alcove.z1 - alcove.z0];
+        if (Math.min(wide, deep) < 0.9 || lights > 1 || !context.random.chance(0.5)) continue;
+        const centre: Vec2 = [(alcove.x0 + alcove.x1) / 2, (alcove.z0 + alcove.z1) / 2];
+        const facing = wide >= deep ? (alcove.z0 < 0.5 ? 0 : 2) : alcove.x0 < 0.5 ? 1 : 3;
+        addVendingMachine(context, { position: centre, turns: facing }, 'plasticWhite');
+        lights++;
+    }
+    return lights;
+};
+
+/**
+ * A guest floor as built: the corridor turning to meet each stair and lift, a runner down it, brass lights,
+ * rows of numbered rooms behind doors that are almost all shut, a bed and a lamp in the few that are not.
+ */
+const hotelWing: Archetype = {
+    zone: 'hotel',
+    label: 'Guest wing',
+    weight: 3,
+    build: (context) => {
+        const plan = layFloorPlan(context, guestPlan);
+        buildFloorPlan(context, plan, { leaf: 'woodPanel', casing: 'doorFrame', leafOpen: 0.85, fireDoors: 10 });
+        dressCore(context, plan, 'brass');
+        layRunners(context, plan);
+        const used = lightPlan(context, plan, {
+            spacing: 4,
+            odds: { flickering: 0.04, dead: 0.1 },
+            budget: 14,
+            corridor: (point, _axis, state) => {
+                if (state !== 'dead') addFlushLight(context, point, state === 'flickering' ? 4 : 6);
+            },
+            room: (room, state) => {
+                if (state !== 'dead') addFlushLight(context, roomCentre(room), 5);
+            },
+            roomOdds: 0.5,
+        });
+        let lampsLeft = 22 - used - fillAlcoves(context, plan);
+        for (const room of openRooms(plan)) lampsLeft -= furnishGuestRoom(context, room, lampsLeft);
+    },
+};
+
+/** Doors to rooms off the gallery, shut, along the walls it runs past. */
+const galleryDoors = (context: ChunkContext, side: Side, height: number): void => {
+    for (let along = 2.2; along < context.size - 2; along += context.random.range(3, 4.2)) {
+        addWallPanel(context, side, [along - 0.5, along + 0.5], [height, height + 2.15], 'woodPanel', 'doorFrame');
+    }
+};
+
+/**
+ * A ballroom two storeys high, a gallery round three or four of its walls on piers, a stair doubling back
+ * up to it, doors all along the gallery that open on nothing, and chandeliers over the empty floor.
+ */
+const ballroomGallery: Archetype = {
+    zone: 'hotel',
+    label: 'Ballroom gallery',
+    weight: 1.5,
+    build: (context) => {
+        const { random, size } = context;
+        context.raiseCeiling(7.6);
+        const [height, thickness] = [3.9, 0.45];
+        const candidates = random.shuffle(gallerySides(context, height, thickness));
+        const chosen = candidates.slice(0, Math.max(Math.min(2, candidates.length), random.integer(2, 4)));
+        const gallery =
+            chosen.length >= 2 &&
+            addGalleryRound(context, {
+                sides: chosen,
+                height,
+                depth: random.range(2.4, 3),
+                thickness,
+                floor: 'hotelCarpet',
+                fascia: 'woodPanel',
+                underside: 'hotelCeiling',
+                guard: { style: 'glass', material: 'brass' },
+                stair: { width: 1.3, material: 'woodPanel', guard: { style: 'railing', material: 'brass' } },
+                piers: { material: 'marbleWhite', half: 0.22, spacing: 3.6 },
+            });
+        if (!gallery) {
+            lobby.build(context);
+            return;
+        }
+        for (const side of chosen) galleryDoors(context, side, height);
+        const under = height - thickness - context.ceilingHeight;
+        let lights = 0;
+        for (const { side, rect } of gallery.strips) {
+            const alongX = side === 'n' || side === 's';
+            const [a0, a1] = alongX ? [rect.x0, rect.x1] : [rect.z0, rect.z1];
+            const across = alongX ? (rect.z0 + rect.z1) / 2 : (rect.x0 + rect.x1) / 2;
+            for (let along = a0 + 2; along < a1 - 1.5 && lights < 12; along += 4) {
+                const point: Vec2 = alongX ? [along, across] : [across, along];
+                context.withFrame({ position: [0, 0], turns: 0, elevation: under }, () =>
+                    addFlushLight(context, point, 5),
+                );
+                lights++;
+            }
+        }
+        const { well } = gallery;
+        const middle = rectCenter(well);
+        addChandelier(context, middle, context.ceilingHeight - 2.2, 1.2);
+        const alongX = well.x1 - well.x0 >= well.z1 - well.z0;
+        for (const sign of [-1, 1]) {
+            const offset = (alongX ? well.x1 - well.x0 : well.z1 - well.z0) / 4;
+            addChandelier(
+                context,
+                alongX ? [middle[0] + sign * offset, middle[1]] : [middle[0], middle[1] + sign * offset],
+                context.ceilingHeight - 1.8,
+                0.7,
+            );
+        }
+        let groups = 0;
+        for (let attempt = 0; attempt < 14 && groups < 2; attempt++) {
+            if (seatingGroup(context, [random.range(3, size - 3), random.range(3, size - 3)])) groups++;
+        }
+    },
+};
+
+export const hotelArchetypes = {
+    hotelCorridor,
+    lobby,
+    spiralGallery,
+    hotelWing,
+    ballroomGallery,
+} satisfies Record<string, Archetype>;

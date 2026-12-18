@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { addGallery, gallerySides } from '../../construction/elements/galleries';
 import { addBareBulb } from '../../construction/elements/lighting';
 import {
     addEdgeGuard,
@@ -13,6 +14,7 @@ import { addPlatform, addSunkenFloor } from '../../construction/elements/platfor
 import { addSwitchback, addWellStair } from '../../construction/elements/stairs';
 import { addColumn, addSkylight } from '../../construction/elements/structure';
 import { addCeilingBeams } from '../../construction/elements/vaults';
+import { addWallPanel } from '../../construction/elements/wallDecor';
 import { addBench, addPlant } from '../../construction/props/spaProps';
 import { rectAround, rectCenter } from '../../shared/rect';
 import type { Axis, Rect, Vec2 } from '../../types/geometry';
@@ -359,6 +361,75 @@ const curvedGallery: Archetype = {
     },
 };
 
+/**
+ * A civic atrium three storeys high: a deep concrete gallery round it on square piers, its parapet the
+ * only rail, a stair doubling back up to it; steel doors along the gallery, slots of sky above the well.
+ */
+const galleryAtrium: Archetype = {
+    zone: 'brutalist',
+    label: 'Gallery atrium',
+    weight: 1.5,
+    build: (context) => {
+        const { random } = context;
+        context.raiseCeiling(10);
+        const [height, thickness] = [4.6, 0.55];
+        const candidates = random.shuffle(gallerySides(context, height, thickness));
+        const chosen = candidates.slice(0, Math.max(Math.min(2, candidates.length), random.integer(2, 4)));
+        const parapet = { style: 'parapet', material: 'boardConcrete' } as const;
+        const gallery =
+            chosen.length >= 2 &&
+            addGallery(context, {
+                sides: chosen,
+                height,
+                depth: random.range(2.8, 3.4),
+                thickness,
+                floor: 'polishedConcrete',
+                fascia: 'boardConcrete',
+                underside: 'boardConcrete',
+                guard: parapet,
+                stair: { width: 1.4, material: 'boardConcrete', guard: parapet },
+                piers: { material: 'boardConcrete', half: 0.32, spacing: 4.2 },
+            });
+        if (!gallery) {
+            pillarHall.build(context);
+            return;
+        }
+        for (const side of chosen) {
+            for (let along = 2.4; along < context.size - 2; along += random.range(3.4, 5)) {
+                addWallPanel(
+                    context,
+                    side,
+                    [along - 0.55, along + 0.55],
+                    [height, height + 2.2],
+                    'metalPaint',
+                    'concrete',
+                );
+            }
+        }
+        const { well } = gallery;
+        const alongX = well.x1 - well.x0 >= well.z1 - well.z0;
+        const frame = axisFrame(alongX ? 'z' : 'x');
+        const [c0, c1] = alongX ? [well.x0, well.x1] : [well.z0, well.z1];
+        const [a0, a1] = alongX ? [well.z0, well.z1] : [well.x0, well.x1];
+        for (let across = c0 + 2; across < c1 - 1.4; across += 3.2)
+            addSkylight(context, frame.rect([a0 + 0.8, a1 - 0.8], [across - 0.55, across + 0.55]), {
+                mullionSpacing: 3,
+                shaftHeight: 2.6,
+            });
+        for (const { rect } of gallery.strips) {
+            const centre = rectCenter(rect);
+            if (random.chance(0.7))
+                addBareBulb(context, [centre[0], height - thickness - 0.6, centre[1]], {
+                    state: random.chance(0.3) ? 'flickering' : 'lit',
+                    cableTop: height - thickness,
+                });
+        }
+        for (let attempt = 0; attempt < 6; attempt++) {
+            planter(context, [random.range(well.x0 + 1.5, well.x1 - 1.5), random.range(well.z0 + 1.5, well.z1 - 1.5)]);
+        }
+    },
+};
+
 export const brutalistArchetypes = {
     terraceAtrium,
     sunkenForum,
@@ -366,4 +437,5 @@ export const brutalistArchetypes = {
     abyss,
     monolithStair,
     curvedGallery,
+    galleryAtrium,
 } satisfies Record<string, Archetype>;

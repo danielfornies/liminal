@@ -1,0 +1,206 @@
+import type { ChunkContext } from '../../construction/ChunkContext';
+import type { FixtureState } from '../../construction/elements/lighting';
+import { addSkylight } from '../../construction/elements/structure';
+import { addWallPanel } from '../../construction/elements/wallDecor';
+import {
+    corridorLightPoints,
+    type FloorPlan,
+    openRooms,
+    type PlanRoom,
+    planWallHalf,
+    roomCentre,
+} from '../../construction/floorPlan';
+import { addPlant } from '../../construction/props/spaProps';
+import type { MaterialKey } from '../../materials/materialCatalog';
+import { expandRect, rectAround, rectsOverlap } from '../../shared/rect';
+import type { Axis, Rect, Vec2, Vec3 } from '../../types/geometry';
+import { oppositeSide, type Side } from '../../types/world';
+import { fixtureState } from './recipes';
+
+/** Recipes for rooms laid out on a floor plan: lighting it within a budget, and dressing its walls. */
+
+/** The sides of a room its doors are in. */
+export const doorSidesOf = (room: PlanRoom): Side[] =>
+    room.doors.map((door) => {
+        if (door.axis === 'x') return Math.abs(door.at - room.rect.z0) < 1e-6 ? 'n' : 's';
+        return Math.abs(door.at - room.rect.x0) < 1e-6 ? 'w' : 'e';
+    });
+
+/** The wall facing the room's main door: where a desk or a bed goes. */
+export const backWallOf = (room: PlanRoom): Side => {
+    const [first] = doorSidesOf(room);
+    return oppositeSide[first ?? room.front ?? 'n'];
+};
+
+/** The floor in front of each of a room's doors, to keep clear. */
+export const doorApproaches = (room: PlanRoom): Rect[] =>
+    room.doors.map((door) => {
+        const [a, b] = [door.span[0] - 0.15, door.span[1] + 0.15];
+        return door.axis === 'x'
+            ? { x0: a, x1: b, z0: door.at - 1.1, z1: door.at + 1.1 }
+            : { x0: door.at - 1.1, x1: door.at + 1.1, z0: a, z1: b };
+    });
+
+export type PlanLighting = {
+    /** Metres between corridor fixtures. */
+    spacing: number;
+    odds: { flickering: number; dead: number };
+    /** The most lights the plan may give; dead fixtures do not count. */
+    budget: number;
+    corridor: (point: Vec2, axis: Axis, state: FixtureState) => void;
+    room?: (room: PlanRoom, state: FixtureState) => void;
+    /** Odds that a room has a fixture at all. */
+    roomOdds?: number;
+};
+
+/**
+ * Lights the corridors, then the rooms, until the budget runs out. Each fixture is lit, flickering or
+ * dead as the power holds out where it hangs. Returns how many lights it gave.
+ */
+export const lightPlan = (context: ChunkContext, plan: FloorPlan, lighting: PlanLighting): number => {
+    const { random } = context;
+    let used = 0;
+    const state = (point: Vec2): FixtureState => {
+        const chosen = fixtureState(random, lighting.odds, context.blackoutAt(point));
+        return used >= lighting.budget ? 'dead' : chosen;
+    };
+    for (const { point, axis } of corridorLightPoints(plan, lighting.spacing)) {
+        const chosen = state(point);
+        lighting.corridor(point, axis, chosen);
+        if (chosen !== 'dead') used++;
+    }
+    if (!lighting.room) return used;
+    for (const room of random.shuffle(openRooms(plan))) {
+        if (!random.chance(lighting.roomOdds ?? 0.85)) continue;
+        const chosen = state(roomCentre(room));
+        lighting.room(room, chosen);
+        if (chosen !== 'dead') used++;
+    }
+    return used;
+};
+
+/** A wall of the plan, standing on a grid line, and which of its faces looks out. */
+export type PlanWallFace = { axis: Axis; at: number; facing: 1 | -1 };
+
+/** A framed panel on a face of a plan wall: a mirror, a lift door, a notice board. */
+export const addFacePanel = (
+    context: ChunkContext,
+    wall: PlanWallFace,
+    [start, end]: Vec2,
+    [bottom, top]: Vec2,
+    material: MaterialKey,
+    frame?: MaterialKey,
+): void => {
+    const face = wall.at + wall.facing * (planWallHalf + 0.006);
+    const point = (along: number, height: number, out = 0): Vec3 =>
+        wall.axis === 'x' ? [along, height, face + wall.facing * out] : [face + wall.facing * out, height, along];
+    const normal: Vec3 = wall.axis === 'x' ? [0, 0, wall.facing] : [wall.facing, 0, 0];
+    context.mesh.quad(
+        material,
+        [point(start, bottom), point(end, bottom), point(end, top), point(start, top)],
+        normal,
+        [
+            [0, 0],
+            [1, 0],
+            [1, 1],
+            [0, 1],
+        ],
+    );
+    if (!frame) return;
+    const trim = 0.06;
+    const piece = (along: Vec2, heights: Vec2) =>
+        context.mesh.box(frame, point(along[0], heights[0], -0.006), point(along[1], heights[1], 0.04));
+    piece([start - trim, start], [bottom - trim, top + trim]);
+    piece([end, end + trim], [bottom - trim, top + trim]);
+    piece([start, end], [top, top + trim]);
+    piece([start, end], [bottom - trim, bottom]);
+};
+
+/** The faces a ring's core shows to the corridor round it. */
+const coreFaces = (core: Rect): { wall: PlanWallFace; span: Vec2 }[] => [
+    { wall: { axis: 'x', at: core.z0, facing: -1 }, span: [core.x0, core.x1] },
+    { wall: { axis: 'x', at: core.z1, facing: 1 }, span: [core.x0, core.x1] },
+    { wall: { axis: 'z', at: core.x0, facing: -1 }, span: [core.z0, core.z1] },
+    { wall: { axis: 'z', at: core.x1, facing: 1 }, span: [core.z0, core.z1] },
+];
+
+/**
+ * Dresses a ring's core: a sealed core gets lift doors that never open, a court of light its skylight,
+ * gravel and a tree nobody can reach. Returns how many lights it gave.
+ */
+export const dressCore = (context: ChunkContext, plan: FloorPlan, door: MaterialKey = 'chrome'): number => {
+    const { core } = plan;
+    if (!core || core.kind === 'rooms') return 0;
+    if (core.kind === 'sealed') {
+        for (const { wall, span } of coreFaces(core.rect)) {
+            const middle = (span[0] + span[1]) / 2;
+            const pairs = span[1] - span[0] > 4.4 ? [middle - 1.2, middle + 1.2] : [middle];
+            for (const centre of pairs) {
+                addFacePanel(context, wall, [centre - 0.55, centre + 0.55], [0, 2.15], door, 'metalDark');
+                addFacePanel(context, wall, [centre + 0.75, centre + 0.85], [1.05, 1.25], 'signalAmber', 'metalDark');
+            }
+        }
+        return 0;
+    }
+    const court = expandRect(core.rect, -0.04);
+    context.mesh.level('gravel', court, 0.01);
+    addSkylight(context, court, { shaftHeight: 3, mullionSpacing: 1.6 });
+    addPlant(context, { position: [(court.x0 + court.x1) / 2, (court.z0 + court.z1) / 2], turns: 0 }, 2.8);
+    const [wide, deep] = [court.x1 - court.x0, court.z1 - court.z0];
+    return Math.max(1, Math.round(wide / 2.5)) * Math.max(1, Math.round(deep / 2.5));
+};
+
+/** The spots of the room's floor left after keeping its door approaches clear, for a prop of `half` each way. */
+export const freeInRoom = (room: PlanRoom, at: Vec2, half: Vec2): boolean => {
+    const footprint = rectAround(at, half[0], half[1]);
+    const { interior } = room;
+    if (footprint.x0 < interior.x0 || footprint.z0 < interior.z0) return false;
+    if (footprint.x1 > interior.x1 || footprint.z1 > interior.z1) return false;
+    return !doorApproaches(room).some((approach) => rectsOverlap(approach, footprint));
+};
+
+/** The wall of `room` on `side`, as a plan wall's face; undefined where it is the chunk's own edge wall. */
+const roomWallFace = (context: ChunkContext, room: PlanRoom, side: Side): PlanWallFace | undefined => {
+    const { rect } = room;
+    const { size } = context;
+    const atBorder = { n: rect.z0 <= 0.01, s: rect.z1 >= size - 0.01, w: rect.x0 <= 0.01, e: rect.x1 >= size - 0.01 }[
+        side
+    ];
+    if (atBorder && context.info.edges[side].shape.kind !== 'open') return undefined;
+    const inset = atBorder ? planWallHalf : 0;
+    return {
+        n: { axis: 'x', at: rect.z0 + inset, facing: 1 },
+        s: { axis: 'x', at: rect.z1 - inset, facing: -1 },
+        w: { axis: 'z', at: rect.x0 + inset, facing: 1 },
+        e: { axis: 'z', at: rect.x1 - inset, facing: -1 },
+    }[side] as PlanWallFace;
+};
+
+/**
+ * A framed panel centred on the inside of `room`'s wall on `side`, `width` wide: a mirror, a painting, a
+ * notice board. Nothing where a doorway is in the way. Returns whether it went up.
+ */
+export const addRoomWallPanel = (
+    context: ChunkContext,
+    room: PlanRoom,
+    side: Side,
+    width: number,
+    heights: Vec2,
+    material: MaterialKey,
+    frame: MaterialKey,
+): boolean => {
+    const alongX = side === 'n' || side === 's';
+    const middle = alongX ? (room.interior.x0 + room.interior.x1) / 2 : (room.interior.z0 + room.interior.z1) / 2;
+    const span: Vec2 = [middle - width / 2, middle + width / 2];
+    const sideDoors = room.doors.filter((_, index) => doorSidesOf(room)[index] === side);
+    if (sideDoors.some((door) => door.span[0] < span[1] + 0.3 && door.span[1] > span[0] - 0.3)) return false;
+    const face = roomWallFace(context, room, side);
+    if (face) {
+        addFacePanel(context, face, span, heights, material, frame);
+        return true;
+    }
+    const edge = context.info.edges[side].shape;
+    if (edge.kind !== 'wall' && 'start' in edge && edge.start < span[1] + 0.3 && edge.end > span[0] - 0.3) return false;
+    addWallPanel(context, side, span, heights, material, frame);
+    return true;
+};

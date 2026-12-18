@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { addDeckBlock, deckBlockPassage, deckBlockSides } from '../../construction/elements/decks';
 import { wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { addNeonTube, addRailing } from '../../construction/elements/fittings';
 import { addBareBulb, addGlow } from '../../construction/elements/lighting';
@@ -387,4 +388,49 @@ const subwayStairs: Archetype = {
     },
 };
 
-export const alleyArchetypes = { backAlley, neonCourt, subwayStairs } satisfies Record<string, Archetype>;
+/**
+ * The back of a tenement: walkways along every floor, washing lines and bins below, one stair up to the
+ * first walkway and doors all the way along, a lamp over some of them.
+ */
+const tenementDecks: Archetype = {
+    zone: 'alley',
+    label: 'Tenement walkways',
+    weight: 1.5,
+    build: (context) => {
+        const { random } = context;
+        const [depth, deck] = [3, 1.8];
+        const [side] = deckBlockSides(context, depth);
+        if (!side) {
+            backAlley.build(context);
+            return;
+        }
+        const storey = 3;
+        const levels = Math.max(1, Math.floor((context.ceilingHeight - 1) / storey) - 1);
+        addDeckBlock(context, {
+            side,
+            passage: deckBlockPassage(context, side),
+            storey,
+            levels,
+            depth,
+            deck,
+            materials: {
+                wall: 'brickRed',
+                deck: 'grimeConcrete',
+                soffit: 'grimeConcrete',
+                door: 'metalPaint',
+                frame: 'grimeConcrete',
+            },
+        });
+        for (let attempt = 0; attempt < 6; attempt++) {
+            const position: Vec2 = [random.range(1.5, context.size - 1.5), random.range(1.5, context.size - 1.5)];
+            if (!context.placement.claim(rectAround(position, 1.1))) continue;
+            if (random.chance(0.5)) addDumpster(context, { position, turns: random.pick([0, 1, 2, 3] as const) });
+            else addTrashBags(context, { position, turns: 0 });
+        }
+    },
+};
+
+export const alleyArchetypes = { backAlley, neonCourt, subwayStairs, tenementDecks } satisfies Record<
+    string,
+    Archetype
+>;

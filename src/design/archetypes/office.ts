@@ -1,8 +1,19 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { addBareBulb, addTroffer } from '../../construction/elements/lighting';
+import { addBasement, type Basement } from '../../construction/elements/basement';
+import { addBareBulb, addTroffer, addTubeLight } from '../../construction/elements/lighting';
 import { addPathGuard, addShaft } from '../../construction/elements/organic';
 import { addWellStair } from '../../construction/elements/stairs';
 import { addColumn, addSkylight } from '../../construction/elements/structure';
+import {
+    buildFloorPlan,
+    type FloorPlan,
+    layFloorPlan,
+    openRooms,
+    type PlanRoom,
+    type PlanStyle,
+    roomCentre,
+} from '../../construction/floorPlan';
+import { addCeilingPipe, addShelving } from '../../construction/props/basementProps';
 import {
     addBoxStack,
     addConferenceTable,
@@ -15,10 +26,11 @@ import {
 import { addPlant } from '../../construction/props/spaProps';
 import { buildInteriorWall, type WallOpening } from '../../construction/walls';
 import type { SeededRandom } from '../../shared/random';
-import { expandRect, rectAround, rectCenter } from '../../shared/rect';
-import type { Vec2 } from '../../types/geometry';
+import { expandRect, rectAround, rectCenter, rectsOverlap } from '../../shared/rect';
+import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide } from '../../types/world';
 import type { Archetype } from './archetype';
+import { backWallOf, dressCore, freeInRoom, lightPlan } from './planRecipes';
 import {
     axisFrame,
     type CeilingLightOptions,
@@ -287,6 +299,208 @@ const stairwellVoid: Archetype = {
     },
 };
 
+/** How office floors are planned: corridors of offices, a lift core or a court of light, and fire doors. */
+const officePlan: PlanStyle = {
+    layouts: { spine: 3, ring: 2, warren: 1 },
+    corridorWidth: [1.8, 2.4],
+    roomWidth: [3, 5],
+    roomDepth: 5.5,
+    hall: 0.15,
+    door: { width: 0.95, height: 2.1 },
+    locked: 0.3,
+    connecting: 0.12,
+    core: { sealed: 2, lightwell: 1, rooms: 1 },
+};
+
+/** A desk with its chair, a cabinet, some boxes; a meeting table in a big room; now and then nothing at all. */
+const furnishOffice = (context: ChunkContext, room: PlanRoom): void => {
+    const { random } = context;
+    const { interior } = room;
+    const [wide, deep] = [interior.x1 - interior.x0, interior.z1 - interior.z0];
+    const length = Math.min(Math.max(wide, deep) - 2.6, 5.4);
+    if (wide * deep > 24 && length >= 2.4 && random.chance(0.6)) {
+        const alongX = wide >= deep;
+        const half: Vec2 = alongX ? [length / 2 + 0.7, 1.3] : [1.3, length / 2 + 0.7];
+        const centre = roomCentre(room);
+        if (freeInRoom(room, centre, half) && context.placement.claim(rectAround(centre, half[0], half[1])))
+            addConferenceTable(context, { position: centre, turns: alongX ? 0 : 1 }, length);
+        return;
+    }
+    if (random.chance(0.15)) return;
+
+    const back = backWallOf(room);
+    const desk = claimAgainstRoomWall(context, room.rect, back, [1.5, 0.75], 1.2, random.range(-0.6, 0.6));
+    if (desk) {
+        addDesk(context, desk);
+        const chair = claimAgainstRoomWall(context, room.rect, back, [0.6, 0.6], 1.9, 0);
+        if (chair && random.chance(0.8)) addOfficeChair(context, chair);
+    }
+    const side = random.pick([back, oppositeSide[back]]);
+    const cabinet = claimAgainstRoomWall(context, room.rect, side, [0.46, 0.63], 0.32, random.range(-1.2, 1.2));
+    if (cabinet && random.chance(0.6)) addFilingCabinet(context, cabinet);
+    for (let attempt = 0; attempt < 3; attempt++) {
+        const position: Vec2 = [
+            random.range(interior.x0 + 0.4, interior.x1 - 0.4),
+            random.range(interior.z0 + 0.4, interior.z1 - 0.4),
+        ];
+        if (
+            random.chance(0.4) &&
+            freeInRoom(room, position, [0.3, 0.3]) &&
+            context.placement.claim(rectAround(position, 0.32))
+        )
+            random.pick([addBoxStack, addWaterCooler, addPlant] as const)(context, {
+                position,
+                turns: randomTurns(random),
+            });
+    }
+};
+
+const lightOfficePlan = (context: ChunkContext, plan: FloorPlan, budget: number, kind: 'troffer' | 'tube') => {
+    const fixture = kind === 'troffer' ? addTroffer : addTubeLight;
+    lightPlan(context, plan, {
+        spacing: 3.6,
+        odds: { flickering: 0.08, dead: 0.12 },
+        budget,
+        corridor: (point, axis, state) => fixture(context, point, axis, state),
+        room: (room, state) => {
+            const { interior } = room;
+            const axis = interior.x1 - interior.x0 >= interior.z1 - interior.z0 ? 'x' : 'z';
+            fixture(context, roomCentre(room), axis, state);
+        },
+    });
+};
+
+/**
+ * A floor of an office building as its architect drew it: corridors joining the doorways round a lift core,
+ * a court of light or down a spine, offices off them behind doors, half of them shut, fire doors across
+ * the long runs. The same plan in every wing, as though the drawing had been copied too many times.
+ */
+const officeWing: Archetype = {
+    zone: 'office',
+    label: 'Office wing',
+    weight: 3,
+    build: (context) => {
+        const plan = layFloorPlan(context, officePlan);
+        buildFloorPlan(context, plan, { leaf: 'teak', casing: 'doorFrame', leafOpen: 0.75, fireDoors: 9 });
+        const courtLights = dressCore(context, plan);
+        lightOfficePlan(context, plan, 20 - courtLights, 'troffer');
+        for (const room of openRooms(plan)) furnishOffice(context, room);
+    },
+};
+
+/** How the storeys under an office are planned: narrow passages between rooms of shelving. */
+const archivePlan: PlanStyle = {
+    layouts: { warren: 2, spine: 2, ring: 1 },
+    corridorWidth: [1.3, 1.8],
+    roomWidth: [3.5, 6],
+    roomDepth: 6,
+    hall: 0.25,
+    door: { width: 0.95, height: 2.05 },
+    locked: 0.25,
+    connecting: 0.2,
+    core: { rooms: 2, sealed: 1 },
+};
+
+/** Rows of shelving across an archive room, aisles between them, a gangway kept by its doors. */
+const shelveRoom = (context: ChunkContext, room: PlanRoom): void => {
+    const { interior } = room;
+    const alongX = interior.x1 - interior.x0 >= interior.z1 - interior.z0;
+    const [a0, a1] = alongX ? [interior.x0, interior.x1] : [interior.z0, interior.z1];
+    const [c0, c1] = alongX ? [interior.z0, interior.z1] : [interior.x0, interior.x1];
+    const length = a1 - a0 - 2.2;
+    if (length < 1) return;
+    for (let across = c0 + 0.4; across < c1 - 0.3; across += 1.45) {
+        const along = a0 + 1.1 + length / 2;
+        const position: Vec2 = alongX ? [along, across] : [across, along];
+        const half: Vec2 = alongX ? [length / 2, 0.28] : [0.28, length / 2];
+        if (!freeInRoom(room, position, half)) continue;
+        addShelving(context, { position, turns: alongX ? 0 : 1 }, length, Math.min(2.3, context.ceilingHeight - 0.5));
+    }
+};
+
+/** The archive below: its plan, lit by flickering tubes, pipes along the passages, shelving in the rooms. */
+const fillArchive = (context: ChunkContext, basement: Basement): void => {
+    const anchor: Rect = {
+        x0: Math.min(basement.well.x0, basement.foot.x0),
+        z0: Math.min(basement.well.z0, basement.foot.z0),
+        x1: Math.max(basement.well.x1, basement.foot.x1),
+        z1: Math.max(basement.well.z1, basement.foot.z1),
+    };
+    const plan = layFloorPlan(context, archivePlan, { entrances: false, anchors: [anchor] });
+    buildFloorPlan(context, plan, {
+        finish: { lower: 'concrete', upper: 'plaster', wainscotHeight: 1.1 },
+        caps: true,
+        leaf: 'metalPaint',
+        leafOpen: 0.8,
+        fireDoors: 8,
+    });
+    dressCore(context, plan, 'metalPaint');
+    lightPlan(context, plan, {
+        spacing: 4,
+        odds: { flickering: 0.25, dead: 0.25 },
+        budget: 9,
+        corridor: (point, axis, state) => addTubeLight(context, point, axis, state),
+        room: (room, state) => addTubeLight(context, roomCentre(room), 'x', state),
+        roomOdds: 0.6,
+    });
+    for (const { rect, axis } of plan.corridors) {
+        const length = axis === 'x' ? rect.x1 - rect.x0 : rect.z1 - rect.z0;
+        if (length < 5 || rectsOverlap(rect, anchor) || !context.random.chance(0.6)) continue;
+        const across = axis === 'x' ? rect.z0 + 0.35 : rect.x0 + 0.35;
+        const ends: [Vec2, Vec2] =
+            axis === 'x'
+                ? [
+                      [rect.x0, across],
+                      [rect.x1, across],
+                  ]
+                : [
+                      [across, rect.z0],
+                      [across, rect.z1],
+                  ];
+        addCeilingPipe(context, ends[0], ends[1], { drop: 0.25, radius: 0.09, material: 'metalRust' });
+    }
+    for (const room of openRooms(plan)) shelveRoom(context, room);
+};
+
+/**
+ * An office floor with a stairwell railed off in the carpet, its flight going down a storey into the
+ * archive beneath: passages under the whole floor, lined with doors, rooms of shelving behind them.
+ */
+const archiveBasement: Archetype = {
+    zone: 'office',
+    label: 'Archive basement',
+    weight: 1.5,
+    build: (context) => {
+        const depth = context.ceilingHeight + 0.3;
+        const basement = addBasement(context, {
+            depth,
+            wall: 'plaster',
+            floor: 'concrete',
+            ceiling: 'ceilingTile',
+            stair: { width: 1.3, material: 'concrete', guard: { style: 'railing', material: 'metalPaint' } },
+        });
+        if (!basement) {
+            voidOffice.build(context);
+            return;
+        }
+        const clear = expandRect(basement.well, 0.7);
+        let lights = 0;
+        for (const x of gridCenters(context.size, 4)) {
+            for (const z of gridCenters(context.size, 4)) {
+                if (rectsOverlap(clear, rectAround([x, z], 0.6))) continue;
+                const state =
+                    lights >= 10
+                        ? 'dead'
+                        : fixtureState(context.random, { flickering: 0.08, dead: 0.2 }, context.blackoutAt([x, z]));
+                addTroffer(context, [x, z], 'x', state);
+                if (state !== 'dead') lights++;
+            }
+        }
+        scatterLeftovers(context, context.random.integer(2, 5));
+        basement.below(() => fillArchive(context, basement));
+    },
+};
+
 export const officeArchetypes = {
     openPlan,
     backrooms,
@@ -294,4 +508,6 @@ export const officeArchetypes = {
     voidOffice,
     conference,
     stairwellVoid,
+    officeWing,
+    archiveBasement,
 } satisfies Record<string, Archetype>;

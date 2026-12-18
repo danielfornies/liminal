@@ -4,15 +4,40 @@ import { addPlatform } from '../../construction/elements/platforms';
 import { addColumn } from '../../construction/elements/structure';
 import { addCeilingBeams } from '../../construction/elements/vaults';
 import { addWallPanel } from '../../construction/elements/wallDecor';
-import { addBanquette, addChandelier, addUrn } from '../../construction/props/grandProps';
+import {
+    buildFloorPlan,
+    corridorLightPoints,
+    layFloorPlan,
+    openRooms,
+    type PlanStyle,
+    roomCentre,
+} from '../../construction/floorPlan';
+import { addBanquette, addChandelier, addFlushLight, addUrn } from '../../construction/props/grandProps';
 import { buildInteriorWall } from '../../construction/walls';
 import { rectAround } from '../../shared/rect';
-import type { Vec2 } from '../../types/geometry';
+import type { Rect, Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { Archetype } from './archetype';
-import { type AxisFrame, axisFrame, gridCenters, isSolidAt, preferredAxis, turnsToward } from './recipes';
+import { addRoomWallPanel, backWallOf } from './planRecipes';
+import {
+    type AxisFrame,
+    axisFrame,
+    claimAgainstRoomWall,
+    gridCenters,
+    isSolidAt,
+    preferredAxis,
+    turnsToward,
+} from './recipes';
 
 const fullChunk = (size: number) => ({ x0: 0, z0: 0, x1: size, z1: size });
+
+/** A banquette out in front of a room's back wall, facing into the room. */
+const claimBench = (context: ChunkContext, room: Rect, back: Side) =>
+    claimAgainstRoomWall(context, room, back, [2.1, 0.7], 1.6, context.random.range(-0.4, 0.4));
+
+/** An urn by the back wall, off to one side. */
+const claimUrn = (context: ChunkContext, room: Rect, back: Side) =>
+    claimAgainstRoomWall(context, room, back, [0.7, 0.7], 0.5, context.random.pick([-1.8, 1.8]));
 
 /** Tall gilt-framed mirrors down a solid wall, with marble pilasters between them. */
 const mirrorWall = (context: ChunkContext, side: Side, top: number): void => {
@@ -160,4 +185,57 @@ const enfilade: Archetype = {
     },
 };
 
-export const palaceArchetypes = { mirrorGallery, grandStair, enfilade } satisfies Record<string, Archetype>;
+/** State apartments: a galerie down the wing, suites off it whose doors line up from room to room. */
+const apartmentsPlan: PlanStyle = {
+    layouts: { spine: 1 },
+    corridorWidth: [3, 3.8],
+    roomWidth: [4.5, 6.5],
+    roomDepth: 7,
+    hall: 0.2,
+    door: { width: 1.8, height: 3.9 },
+    locked: 0.1,
+    connecting: 1,
+    alignConnecting: true,
+};
+
+/**
+ * A wing of state apartments: a galerie hung with chandeliers, and off it suites of rooms nine metres
+ * high, every doorway on one axis so the eye runs through room after room after room, a mirror at the end
+ * of each, giving the rooms back again.
+ */
+const stateApartments: Archetype = {
+    zone: 'palace',
+    label: 'State apartments',
+    weight: 2,
+    build: (context) => {
+        const { ceilingHeight, random } = context;
+        const plan = layFloorPlan(context, apartmentsPlan);
+        buildFloorPlan(context, plan, { casing: 'gold' });
+        let chandeliers = 0;
+        for (const { point } of corridorLightPoints(plan, 6.5)) {
+            if (chandeliers >= 3) break;
+            addChandelier(context, point, ceilingHeight - 3.2, 0.6);
+            chandeliers++;
+        }
+        for (const room of random.shuffle(openRooms(plan))) {
+            if (chandeliers < 7) addChandelier(context, roomCentre(room), ceilingHeight - 3.6, 0.7);
+            else addFlushLight(context, roomCentre(room), 8);
+            chandeliers++;
+            const back = backWallOf(room);
+            addRoomWallPanel(context, room, back, 1.8, [0.9, ceilingHeight - 3], 'chrome', 'gold');
+            const bench = claimBench(context, room.rect, back);
+            if (bench) addBanquette(context, bench, 2);
+            if (random.chance(0.5)) {
+                const urn = claimUrn(context, room.rect, back);
+                if (urn) addUrn(context, urn, 1.5);
+            }
+        }
+    },
+};
+
+export const palaceArchetypes = {
+    mirrorGallery,
+    grandStair,
+    enfilade,
+    stateApartments,
+} satisfies Record<string, Archetype>;

@@ -89,10 +89,25 @@ Rooms are not limited to walls along the grid. `construction/elements/` has the 
 - `stairs.ts`: straight flights in any direction (floating or solid, optionally wading into water), switchbacks, spiral stairs round a post or a well, and stairs winding down the walls of a shaft.
 - `ramps.ts`: helical ramps whose turns pass over one another.
 - `rotunda.ts`: round rooms with gaps facing the chunk's openings, and domes with an oculus.
+- `basement.ts`: digs a storey under the whole chunk, with the slab above, a railed stairwell and a flight down; the archetype then builds the room below in a lowered frame.
+- `galleries.ts`: a balcony along chosen walls of a tall room, guarded along the well's edge, on piers, reached by a switchback.
+- `decks.ts`: a deck-access block: a building mass against one side, with open walkways stacked along its front, an optional passage through the ground floor, and an outside stair to the first walkway.
 
 Physics is layered, so floors can stack. A floor region can be any polygon, flat or sloped, and a collider can carry a `{ bottom, top }` span: it stops only bodies at its height, so you walk under a bridge and over the pit beneath it. A body stands on the highest floor within a step (`worldConfig.maximumStep`) of its feet, or on the bare ground beneath a gallery.
 
 Rooms built this way include the abyss, the monolith stair and the curved gallery (concrete halls), the rotunda (thermal halls), the drowned stair (night pools), the stairwell void (offices), the spiral gallery (hotel), the helix ramp (car park), subway stairs (back alleys), the overpass (night streets) and the stepwell (desert).
+
+## Floor plans
+
+Most rooms are not one box. `construction/floorPlan/` lays a chunk out as a real architect would draw it, on a 0.5 m grid, and builds it:
+
+1. **Corridors** come first, in one of three layouts: a *spine* (one corridor across, sometimes crossed by a second), a *ring* round a core (sealed, as for lifts and risers, or open to the sky as a lightwell), or a *warren* of narrow service passages. Every opening of the chunk gets a short vestibule joined to the nearest corridor, and stray corridor pieces are joined up.
+2. **Rooms** fill the blocks left between corridors, in rows facing the corridor; a deep block gets a second row, reached through the first (inner rooms) or from a back corridor. Slivers become alcoves or sealed space.
+3. **Doors**: each room gets a door off the corridor; some rooms are locked (a shut leaf, nothing inside), and neighbours may be joined by connecting doors, lined up into an enfilade where the style asks.
+
+`PlanStyle` sets the layouts allowed, the corridor width, room sizes, door size and the odds of locked and connecting rooms; `PlanFinish` sets the wall finish, door leaves and casings, and fire screens across long corridors. The archetype then furnishes `plan.rooms` and lights `plan.corridors`; shared helpers for that are in `archetypes/planRecipes.ts`.
+
+Archetypes built on plans: the office wing and archive basement (offices), the service warren and plant basement (service), the hotel wing (hotel) and the state apartments (palace). The ballroom gallery (hotel) and gallery atrium (concrete halls) ring tall halls with balconies; deck access (night streets) and tenement decks (back alleys) stack walkways along a block.
 
 ## Dreams and oddities
 
