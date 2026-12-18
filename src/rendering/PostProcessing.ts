@@ -1,6 +1,7 @@
 import {
     DepthTexture,
     HalfFloatType,
+    NearestFilter,
     NoBlending,
     type PerspectiveCamera,
     type Scene,
@@ -25,18 +26,6 @@ import type { QualityPreset } from './quality';
 
 /** `heat`, from 0 to 1, is how strongly the air shimmers over hot ground far off. */
 export type GradeSettings = { seconds: number; tint: Vec3; underwaterIntensity: number; heat: number };
-
-/** Runs a change of renderer or camera state between passes, rendering nothing itself. */
-class StatePass extends Pass {
-    constructor(private readonly apply: () => void) {
-        super();
-        this.needsSwap = false;
-    }
-
-    override render(): void {
-        this.apply();
-    }
-}
 
 /**
  * Whether every channel is a number, read from the bits so no compiler can assume it away. One NaN pixel
@@ -113,7 +102,7 @@ const occlusionSize = (pixels: number) => Math.max(1, Math.ceil(pixels / 2));
 /**
  * Brings half-resolution occlusion up to full resolution, following edges: each pixel blends the four
  * nearest occlusion samples by how close they sit, as plain bilinear filtering would, but only as far as
- * each was worked out at the pixel's own depth. Occlusion of a wall behind a column so never darkens the
+ * each was worked out at the pixel's own depth: the depth the occlusion read, at the middle of its texel. Occlusion of a wall behind a column so never darkens the
  * column's edge. Where no sample is at the pixel's depth, as along a thin rail, the nearest in depth
  * stands in. Occlusion that is not a number leaves the pixel alone.
  */
@@ -122,7 +111,6 @@ const upsampleFragment = `
 uniform float intensity;
 uniform sampler2D tDiffuse;
 uniform sampler2D tDepth;
-uniform sampler2D tOcclusionDepth;
 uniform vec2 occlusionSize;
 uniform float cameraNear;
 uniform float cameraFar;
@@ -148,7 +136,8 @@ void main() {
             ivec2 texel = clamp(ivec2(base) + ivec2(i, j), ivec2(0), last);
             vec4 occlusion = texelFetch(tDiffuse, texel, 0);
             // How far apart in depth, as a share of the distance: 2% already counts as another surface.
-            float gap = abs(viewDistance(texelFetch(tOcclusionDepth, texel, 0).r) - here) / max(here, 1e-3);
+            float sampled = textureLod(tDepth, (vec2(texel) + 0.5) / occlusionSize, 0.0).r;
+            float gap = abs(viewDistance(sampled) - here) / max(here, 1e-3);
             float bilinear = (i == 0 ? 1.0 - fraction.x : fraction.x) * (j == 0 ? 1.0 - fraction.y : fraction.y);
             float weight = bilinear * exp(-gap * gap * 2500.0);
             sum += occlusion * weight;
@@ -165,13 +154,68 @@ void main() {
 }`;
 
 /**
+ * A view-space normal for each occlusion texel, found from the scene's full-resolution depth as three.js's
+ * occlusion shader finds it, taking along each axis the neighbour that lies on the same surface. Worked out
+ * once here, it is read back with a single fetch by the occlusion and by every tap of its denoise, which
+ * would otherwise each work it out again.
+ */
+const normalFragment = `
+#include <packing>
+uniform sampler2D tDepth;
+uniform mat4 cameraProjectionMatrixInverse;
+varying vec2 vUv;
+
+vec3 viewPosition(vec2 uv, float depth) {
+    vec4 view = cameraProjectionMatrixInverse * vec4(vec3(uv, depth) * 2.0 - 1.0, 1.0);
+    return view.xyz / view.w;
+}
+
+float depthAt(ivec2 texel, ivec2 last) {
+    return texelFetch(tDepth, clamp(texel, ivec2(0), last), 0).r;
+}
+
+void main() {
+    vec2 size = vec2(textureSize(tDepth, 0));
+    ivec2 last = ivec2(size) - 1;
+    ivec2 p = ivec2(vUv * size);
+    float c0 = depthAt(p, last);
+    float l2 = depthAt(p - ivec2(2, 0), last);
+    float l1 = depthAt(p - ivec2(1, 0), last);
+    float r1 = depthAt(p + ivec2(1, 0), last);
+    float r2 = depthAt(p + ivec2(2, 0), last);
+    float b2 = depthAt(p - ivec2(0, 2), last);
+    float b1 = depthAt(p - ivec2(0, 1), last);
+    float t1 = depthAt(p + ivec2(0, 1), last);
+    float t2 = depthAt(p + ivec2(0, 2), last);
+    vec2 step = 1.0 / size;
+    vec3 centre = viewPosition(vUv, c0);
+    vec3 dx = abs(2.0 * l1 - l2 - c0) < abs(2.0 * r1 - r2 - c0)
+        ? centre - viewPosition(vUv - vec2(step.x, 0.0), l1)
+        : viewPosition(vUv + vec2(step.x, 0.0), r1) - centre;
+    vec3 dy = abs(2.0 * b1 - b2 - c0) < abs(2.0 * t1 - t2 - c0)
+        ? centre - viewPosition(vUv - vec2(0.0, step.y), b1)
+        : viewPosition(vUv + vec2(0.0, step.y), t1) - centre;
+    vec3 normal = normalize(cross(dx, dy));
+    gl_FragColor = vec4(packNormalToRGB(all(equal(normal, normal)) ? normal : vec3(0.0, 0.0, 1.0)), 1.0);
+}`;
+
+/**
  * Ground-truth ambient occlusion at half resolution, darkening the image in place through an edge-aware
  * upsample (see {@link upsampleFragment}). three.js's pass copies the whole image to the other buffer
  * before darkening that copy; multiplying the occlusion straight into the image gives the same picture
- * without the copy.
+ * without the copy. It reads the scene's own depth, finding normals from it, rather than drawing the whole
+ * scene over again for depth and normals of its own (see {@link normalFragment}). Glowing air and water write no depth, so it sees
+ * through them as it should.
  */
 class AmbientOcclusionPass extends GTAOPass {
     private readonly blend = new FullScreenQuad(this.blendMaterial);
+    private readonly normals = new WebGLRenderTarget(1, 1, {
+        type: HalfFloatType,
+        minFilter: NearestFilter,
+        magFilter: NearestFilter,
+        depthBuffer: false,
+    });
+    private readonly findNormals: FullScreenQuad;
 
     /** @param sceneDepth The full-resolution depth of the image being darkened. */
     constructor(
@@ -181,12 +225,26 @@ class AmbientOcclusionPass extends GTAOPass {
         height: number,
         sceneDepth: DepthTexture,
     ) {
-        super(scene, view, occlusionSize(width), occlusionSize(height));
+        super(scene, view, occlusionSize(width), occlusionSize(height), { depthTexture: sceneDepth });
         this.output = GTAOPass.OUTPUT.Off;
         this.needsSwap = false;
+        this.normals.setSize(occlusionSize(width), occlusionSize(height));
+        this.setGBuffer(sceneDepth, this.normals.texture);
+        this.findNormals = new FullScreenQuad(
+            new ShaderMaterial({
+                uniforms: {
+                    tDepth: { value: sceneDepth },
+                    cameraProjectionMatrixInverse: { value: view.projectionMatrixInverse },
+                },
+                vertexShader: CopyShader.vertexShader,
+                fragmentShader: normalFragment,
+                blending: NoBlending,
+                depthTest: false,
+                depthWrite: false,
+            }),
+        );
         Object.assign(this.blendMaterial.uniforms, {
             tDepth: { value: sceneDepth },
-            tOcclusionDepth: { value: null },
             occlusionSize: { value: new Vector2() },
             cameraNear: { value: view.near },
             cameraFar: { value: view.far },
@@ -197,6 +255,7 @@ class AmbientOcclusionPass extends GTAOPass {
 
     override setSize(width: number, height: number): void {
         super.setSize(occlusionSize(width), occlusionSize(height));
+        this.normals.setSize(occlusionSize(width), occlusionSize(height));
     }
 
     override render(
@@ -206,11 +265,12 @@ class AmbientOcclusionPass extends GTAOPass {
         deltaTime: number,
         maskActive: boolean,
     ): void {
+        renderer.setRenderTarget(this.normals);
+        this.findNormals.render(renderer);
         super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
         const { uniforms } = this.blendMaterial;
         uniforms.intensity.value = this.blendIntensity;
         uniforms.tDiffuse.value = this.pdRenderTarget.texture;
-        uniforms.tOcclusionDepth.value = this.depthTexture;
         uniforms.occlusionSize.value.set(this.pdRenderTarget.width, this.pdRenderTarget.height);
         uniforms.cameraNear.value = this.view.near;
         uniforms.cameraFar.value = this.view.far;
@@ -245,21 +305,11 @@ export class PostProcessing {
     private readonly ambientOcclusion: AmbientOcclusionPass;
     private readonly grade: ShaderPass;
 
-    /** `airLayers` hold glowing air and what hangs in it, which ambient occlusion leaves out. */
-    constructor(
-        renderer: WebGLRenderer,
-        scene: Scene,
-        camera: PerspectiveCamera,
-        quality: QualityPreset,
-        airLayers: number[],
-    ) {
+    constructor(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, quality: QualityPreset) {
         const size = renderer.getDrawingBufferSize(new Vector2());
         this.composer = new EffectComposer(renderer, new WebGLRenderTarget(size.x, size.y, { type: HalfFloatType }));
         const scenePass = new ScenePass(scene, camera, size, quality.msaaSamples);
         this.composer.addPass(scenePass);
-        // Every render call redraws the shadow maps; the scene above has drawn this frame's, so the
-        // ambient occlusion pass, which renders the scene again, reuses them.
-        this.composer.addPass(new StatePass(() => (renderer.shadowMap.autoUpdate = false)));
         this.ambientOcclusion = new AmbientOcclusionPass(scene, camera, size.x, size.y, scenePass.depth);
         this.ambientOcclusion.updateGtaoMaterial({
             radius: 0.7,
@@ -277,10 +327,7 @@ export class PostProcessing {
             samples: 16,
         });
         this.ambientOcclusion.enabled = quality.ambientOcclusion;
-        this.composer.addPass(new StatePass(() => airLayers.forEach((layer) => camera.layers.disable(layer))));
         this.composer.addPass(this.ambientOcclusion);
-        this.composer.addPass(new StatePass(() => airLayers.forEach((layer) => camera.layers.enable(layer))));
-        this.composer.addPass(new StatePass(() => (renderer.shadowMap.autoUpdate = true)));
         this.composer.addPass(new EyeAdaptationPass());
         this.composer.addPass(new GlareBloomPass(new Vector2(size.x / 2, size.y / 2), 0.6, 0.6, 1.4, 0.6));
         this.composer.addPass(new OutputPass());

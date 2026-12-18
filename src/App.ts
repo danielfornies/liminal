@@ -220,7 +220,7 @@ export class App {
             darkness: (coordinates) => zones[this.layout.chunk(coordinates).zone].atmosphere.darkness,
         });
         this.reflection = new PlanarReflection(this.renderer, this.shared, preset.reflectionScale, 0, airLayer);
-        this.post = new PostProcessing(this.renderer, this.scene, this.camera, preset, [airLayer, weatherLayer]);
+        this.post = new PostProcessing(this.renderer, this.scene, this.camera, preset);
         this.eyes = new Eyes(root);
         this.toast = new Toast(root);
         this.prompt = new Prompt(root);
