@@ -1,14 +1,19 @@
 import { element } from './dom';
 
 /**
- * The player's eyes, over the view: two lids, shut while they sleep and parting as they wake, and a
- * dazzle of white that floods the view all at once and clears slowly, as stepping through the exit does.
+ * The player's eyes, over the view: two lids, shut while they sleep and parting as they wake, the view
+ * between them coming into focus as they open; and a dazzle of overexposed light that floods the view all
+ * at once and clears slowly, as stepping through the exit does.
  */
 export class Eyes {
     private readonly upper = element('div', { className: 'eyelid upper' });
     private readonly lower = element('div', { className: 'eyelid lower' });
-    private readonly lids = element('div', { className: 'eyelids hidden' }, [this.upper, this.lower]);
-    private readonly whiteout = element('div', { className: 'whiteout' });
+    private readonly lids = element('div', { className: 'eyelids hidden' }, [
+        this.upper,
+        this.lower,
+        element('div', { className: 'grain' }),
+    ]);
+    private readonly whiteout = element('div', { className: 'whiteout' }, [element('div', { className: 'grain' })]);
 
     constructor(parent: HTMLElement) {
         parent.append(this.lids, this.whiteout);
@@ -18,7 +23,9 @@ export class Eyes {
     set openness(value: number) {
         this.lids.classList.toggle('hidden', value >= 1);
         this.lids.classList.toggle('shut', value <= 0);
-        const parted = Math.min(1, Math.max(0, value)) * 100;
+        const open = Math.min(1, Math.max(0, value));
+        this.lids.style.setProperty('--openness', String(open));
+        const parted = open * 100;
         this.upper.style.transform = `translateY(${-parted}%)`;
         this.lower.style.transform = `translateY(${parted}%)`;
     }
