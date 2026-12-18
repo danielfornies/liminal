@@ -424,7 +424,7 @@ export const addLuggageCart = (context: ChunkContext, placement: PropPlacement):
         for (const x of [-0.45, 0.45]) {
             mesh.tube('brass', [x, 0.22, 0], [x, 1.45, 0], 0.02, 8);
             for (const z of [-0.25, 0.25]) {
-                mesh.box('brass', [x - 0.02, 0.09, z - 0.02], [x + 0.02, 0.14, z + 0.02]);
+                mesh.box('brass', [x - 0.019, 0.09, z - 0.02], [x + 0.019, 0.14, z + 0.02]);
                 mesh.tube('rubber', [x - 0.02, 0.06, z], [x + 0.02, 0.06, z], 0.06, 10, true);
             }
             mesh.sphere('brass', [x, 0.22, 0], 0.035, 8);
@@ -448,8 +448,8 @@ export const addLuggageCart = (context: ChunkContext, placement: PropPlacement):
                 mesh.roundedBox(leather, [dx - width / 2, y, -0.2], [dx + width / 2, y + height, 0.2], 0.03);
                 mesh.box(
                     'brass',
-                    [dx - width / 2 - 0.003, y + height * 0.45, -0.2],
-                    [dx + width / 2 + 0.003, y + height * 0.55, 0.2],
+                    [dx - width / 2 - 0.003, y + height * 0.45, -0.203],
+                    [dx + width / 2 + 0.003, y + height * 0.55, 0.203],
                 );
                 mesh.torus('rubber', [dx, y + height + 0.005, 0], 0.05, 0.01, { axis: 'z', arc: Math.PI });
                 y += height;

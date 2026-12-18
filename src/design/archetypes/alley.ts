@@ -354,6 +354,8 @@ const subwayTrench = (context: ChunkContext, frame: AxisFrame): void => {
         [roof.x1, roof.z1],
         [roof.x0, roof.z1],
     ];
+    // The roof is the street's surface over the tunnel: none of the street under its lips, to flicker through.
+    context.floorHoles.push(roof);
     addSlab(context, outline, 0, { thickness: 0.5, material: 'grimeConcrete', guard: false });
     const railing = { style: 'railing', material: 'metalRust' } as const;
     for (const across of [middle - half, middle + half]) {

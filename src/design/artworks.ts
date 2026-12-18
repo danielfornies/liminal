@@ -781,6 +781,7 @@ export const hangPainting = (
     const [x1, , z1] = wallFacePoint(side, along + options.width / 2 + 0.1, 0, 0.5);
     const strip = { x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1) };
     if (!context.isClear(strip) || !context.placement.isFree(strip, { borderMargin: 0 })) return false;
+    context.placement.reserve(strip);
 
     const [x, , z] = wallFacePoint(side, along, 0, options.turned ? 0.07 : 0.004);
     const turns = turnsToward(options.turned ? [-nx, -nz] : [nx, nz]);

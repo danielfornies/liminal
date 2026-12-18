@@ -75,7 +75,7 @@ const hotelCorridor: Archetype = {
     build: (context) => {
         const { random, size } = context;
         const { rooms, frame } = cellularPlan(context, { corridorWidth: 2, roomLength: [3.4, 4.6] });
-        context.mesh.level('velvet', frame.rect([0, size], [size / 2 - 0.6, size / 2 + 0.6]), 0.006);
+        context.mesh.level('velvet', frame.rect([0, size], [size / 2 - 0.6, size / 2 + 0.6]), 0.004);
         for (const along of gridCenters(size, 4)) addFlushLight(context, frame.point(along, size / 2), 6);
         for (const room of rooms) {
             const back = oppositeSide[room.doorSide];

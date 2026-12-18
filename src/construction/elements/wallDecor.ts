@@ -43,7 +43,8 @@ export const addWallPanel = (
     piece([start - frame, start], [bottom - frame, top + frame], 0.08);
     piece([end, end + frame], [bottom - frame, top + frame], 0.08);
     piece([start, end], [top, top + frame], 0.08);
-    piece([start - frame * 2, end + frame * 2], [bottom - frame, bottom], 0.18);
+    // A hair above the foot, so a panel standing on a floor never lays its sill's top in the floor.
+    piece([start - frame * 2, end + frame * 2], [bottom - frame, bottom + 0.002], 0.18);
 };
 
 /** A glowing window with a light inside the room, so it seems to let daylight in. */
