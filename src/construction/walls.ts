@@ -5,7 +5,7 @@ import { clamp } from '../shared/math';
 import type { Axis, Vec2, Vec3 } from '../types/geometry';
 import type { Side } from '../types/world';
 import type { ChunkContext } from './ChunkContext';
-import { openSpanOf, wallFacePoint } from './edgeFrame';
+import { openSpanOf, wallFaceNormal, wallFacePoint } from './edgeFrame';
 import { addThreshold } from './elements/doors';
 import type { BoxFace } from './MeshBatcher';
 
@@ -29,8 +29,6 @@ export type WallRun = {
     /** Where the wall's foot is, below the floor plane where open ground falls away; 0 by default. */
     bottom?: number;
     finish: WallFinish;
-    /** Faces nobody can see, such as the back of an edge wall. */
-    hiddenFaces?: BoxFace[];
 };
 
 /**
@@ -104,15 +102,13 @@ export const archCurve = ({ start, end, springing, crown }: ArchHead, segments: 
 };
 
 /**
- * The arched part of a header: both faces between the curve and the crown, unless hidden, and the curved
- * soffit under it.
+ * The arched part of a header: both faces between the curve and the crown, and the curved soffit under it.
  */
-const buildArch = (context: ChunkContext, run: WallRun, arch: ArchHead, material: MaterialKey, hidden: BoxFace[]) => {
+const buildArch = (context: ChunkContext, run: WallRun, arch: ArchHead, material: MaterialKey) => {
     const [t0, t1] = run.across;
     const toChunk = (along: number, height: number, across: number): Vec3 =>
         run.axis === 'x' ? [along, height, across] : [across, height, along];
     const acrossNormal = (sign: number): Vec3 => (run.axis === 'x' ? [0, 0, sign] : [sign, 0, 0]);
-    const faces = run.axis === 'x' ? (['n', 's'] as const) : (['w', 'e'] as const);
     const curve = archCurve(arch, context.mesh.segments(14, 6));
     const halfChord = (arch.end - arch.start) / 2;
     const rise = arch.crown - arch.springing;
@@ -126,7 +122,6 @@ const buildArch = (context: ChunkContext, run: WallRun, arch: ArchHead, material
     for (let i = 0; i < curve.length - 1; i++) {
         const [a, b] = [curve[i], curve[i + 1]];
         for (const [index, across] of [t0, t1].entries()) {
-            if (hidden.includes(faces[index])) continue;
             context.mesh.quad(
                 material,
                 [
@@ -176,7 +171,6 @@ export const buildWallRun = (context: ChunkContext, run: WallRun): void => {
         const top = (segment.top ?? run.height) + lift;
         const hidden: BoxFace[] = [
             ...(sillShows ? [] : ['top' as const]),
-            ...(run.hiddenFaces ?? []),
             ...(segment.isHeader ? [] : ['bottom' as const]),
         ];
         if (segment.bottom < wainscotHeight) {
@@ -188,14 +182,7 @@ export const buildWallRun = (context: ChunkContext, run: WallRun): void => {
         } else {
             box(upper, segment, segment.bottom, top, hidden);
         }
-        if (segment.arch)
-            buildArch(
-                context,
-                run,
-                segment.arch,
-                segment.arch.crown > wainscotHeight ? upper : lower,
-                run.hiddenFaces ?? [],
-            );
+        if (segment.arch) buildArch(context, run, segment.arch, segment.arch.crown > wainscotHeight ? upper : lower);
         if (segment.isHeader) continue;
 
         const rect =
@@ -240,19 +227,15 @@ export const buildInteriorWall = (
     });
 };
 
-const edgeRunGeometry: Record<Side, Pick<WallRun, 'axis' | 'across' | 'hiddenFaces'>> = {
-    n: { axis: 'x', across: [0, worldConfig.wallHalfThickness], hiddenFaces: ['n'] },
-    s: {
-        axis: 'x',
-        across: [worldConfig.chunkSize - worldConfig.wallHalfThickness, worldConfig.chunkSize],
-        hiddenFaces: ['s'],
-    },
-    w: { axis: 'z', across: [0, worldConfig.wallHalfThickness], hiddenFaces: ['w'] },
-    e: {
-        axis: 'z',
-        across: [worldConfig.chunkSize - worldConfig.wallHalfThickness, worldConfig.chunkSize],
-        hiddenFaces: ['e'],
-    },
+/**
+ * Each chunk builds its half of an edge wall, the back face included: where the two rooms stand at
+ * different levels, the neighbour's half covers only its own storeys, and the back shows from outdoors.
+ */
+const edgeRunGeometry: Record<Side, Pick<WallRun, 'axis' | 'across'>> = {
+    n: { axis: 'x', across: [0, worldConfig.wallHalfThickness] },
+    s: { axis: 'x', across: [worldConfig.chunkSize - worldConfig.wallHalfThickness, worldConfig.chunkSize] },
+    w: { axis: 'z', across: [0, worldConfig.wallHalfThickness] },
+    e: { axis: 'z', across: [worldConfig.chunkSize - worldConfig.wallHalfThickness, worldConfig.chunkSize] },
 };
 
 /** The floor of the opening at `side`, above this chunk's floor plane: 0 unless it climbs to a higher one. */
@@ -327,6 +310,35 @@ export const edgeWallFoot = (context: ChunkContext, side: Side): number => {
         lowest = Math.min(lowest, context.groundHeight([clamp(x, 0, context.size), clamp(z, 0, context.size)]));
     }
     return lowest < -0.01 ? lowest - 0.6 : 0;
+};
+
+/**
+ * Where the neighbour's half of the wall on `side` stops, from this chunk's floor plane: at its ceiling for
+ * an indoor room, unbounded for open air, whose façade always rises past this chunk's.
+ */
+const neighborWallTop = (context: ChunkContext, side: Side): number => {
+    const { neighbor, rise } = context.info.edges[side];
+    const beyond = zones[neighbor.zone];
+    return beyond.enclosure === 'outdoor' ? Number.POSITIVE_INFINITY : rise + beyond.ceilingHeight;
+};
+
+/**
+ * The back of the wall on `side`, from its foot down to the ceiling of an indoor neighbour storeys below,
+ * so that from outdoors the gap between that room's roof and this one's floor reads as solid, never as the
+ * underside of this room's floor. Only its back: in front of it lies this room's underground.
+ */
+const buildWallBelowFloor = (context: ChunkContext, side: Side, foot: number): void => {
+    const bottom = neighborWallTop(context, side);
+    if (bottom > foot - 0.005) return;
+
+    const point = (along: number, height: number) => wallFacePoint(side, along, height, -worldConfig.wallHalfThickness);
+    const outward = wallFaceNormal(side).map((value) => -value) as Vec3;
+    const { size } = context;
+    context.mesh.quad(
+        zoneFinish(context).lower,
+        [point(0, bottom), point(size, bottom), point(size, foot), point(0, foot)],
+        outward,
+    );
 };
 
 const archConfig = {
@@ -407,6 +419,7 @@ export const buildEdgeWall = (context: ChunkContext, side: Side): void => {
         bottom: foot,
         finish: zoneFinish(context),
     });
+    buildWallBelowFloor(context, side, foot);
     if (span && Math.abs(level) > 0.05) {
         // The floor through the depth of a raised or sunk opening, between the neighbour's floor and the stair.
         const [a, b] = [

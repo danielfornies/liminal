@@ -85,8 +85,8 @@ const buildTerrain = (context: ChunkContext): void => {
 };
 
 /**
- * Floor (or ground) and ceiling, minus the holes elements cut into them, and the chunk's four edge walls,
- * their corners rounded and their joints coved as the zone's form asks.
+ * Floor (or ground) and ceiling, minus the holes elements cut into them, a roof over it all indoors, and the
+ * chunk's four edge walls, their corners rounded and their joints coved as the zone's form asks.
  */
 export const buildShell = (context: ChunkContext): void => {
     const { size, ceilingHeight, mesh } = context;
@@ -99,6 +99,9 @@ export const buildShell = (context: ChunkContext): void => {
     }
     if (!context.isOutdoor) {
         for (const rect of subtractRects(area, context.ceilingHoles)) mesh.level(ceiling, rect, ceilingHeight, 'down');
+        // A roof over the whole room, domes and skylights included, for anyone looking down on it from
+        // outdoors. Facing up, it never shows from inside, even up a shaft through the ceiling.
+        mesh.level(context.info.zone.materials.wallUpper, area, ceilingHeight);
     }
     const corners = planCorners(context);
     for (const side of sides) buildEdgeWall(context, side);
