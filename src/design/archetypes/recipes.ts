@@ -87,10 +87,20 @@ export const skylightGrid = (context: ChunkContext, spacing: number, halfSize: n
     }
 };
 
-export const fixtureState = (random: SeededRandom, odds: { flickering: number; dead: number }): FixtureState => {
+/**
+ * Whether a fixture is lit, flickering or dead. In a `blackout`, from 0 to 1, where the power is failing
+ * across a whole wing, most fixtures are dead and the rest flicker.
+ */
+export const fixtureState = (
+    random: SeededRandom,
+    odds: { flickering: number; dead: number },
+    blackout = 0,
+): FixtureState => {
+    const dead = odds.dead + (1 - odds.dead) * blackout * 0.92;
+    const flickering = Math.min(1 - dead, odds.flickering * (1 + blackout * 3));
     const roll = random.next();
-    if (roll < odds.dead) return 'dead';
-    return roll < odds.dead + odds.flickering ? 'flickering' : 'lit';
+    if (roll < dead) return 'dead';
+    return roll < dead + flickering ? 'flickering' : 'lit';
 };
 
 export type CeilingLightOptions = {
@@ -106,7 +116,13 @@ export const ceilingLightGrid = (context: ChunkContext, options: CeilingLightOpt
     for (const x of gridCenters(context.size, options.spacing)) {
         for (const z of gridCenters(context.size, options.spacing)) {
             const inside = !region || (x > region.x0 && x < region.x1 && z > region.z0 && z < region.z1);
-            if (inside) add(context, [x, z], options.axis, fixtureState(context.random, options.odds));
+            if (inside)
+                add(
+                    context,
+                    [x, z],
+                    options.axis,
+                    fixtureState(context.random, options.odds, context.blackoutAt([x, z])),
+                );
         }
     }
 };
@@ -166,7 +182,7 @@ export const cellularPlan = (context: ChunkContext, options: CellularOptions): C
         const addFixture = ceilingFixture(lights.kind);
         const corridorLights = gridCenters(size, 4).map((along) => frame.point(along, size / 2));
         for (const center of [...corridorLights, ...rooms.map((room) => rectCenter(room.rect))]) {
-            addFixture(context, center, frame.axis, fixtureState(random, lights.odds));
+            addFixture(context, center, frame.axis, fixtureState(random, lights.odds, context.blackoutAt(center)));
         }
     }
     context.placement.reserve(frame.rect([0, size], corridor));

@@ -1,4 +1,4 @@
-import { Color, type IUniform, Matrix4, type Texture, Vector3, Vector4 } from 'three';
+import { Color, type Data3DTexture, type IUniform, Matrix4, type Texture, Vector3, Vector4 } from 'three';
 
 /** How many ripples the water remembers at once. Matches `RIPPLE_COUNT` in the water shader. */
 export const rippleCount = 12;
@@ -18,6 +18,12 @@ export type SharedUniforms = {
     u_sunColor: IUniform<Color>;
     /** Rings spreading on water: `x`, `z` in world metres, start time in seconds, strength. */
     u_ripples: IUniform<Vector4[]>;
+    /** How the fixtures' light spreads around the player: see `LightField`. */
+    u_lightField: IUniform<Data3DTexture | null>;
+    /** The light field's wrapping width in metres, its bottom, its layer count and its light range. */
+    u_lightFieldSpan: IUniform<Vector4>;
+    /** Scales the fixtures' fill light from the light field. */
+    u_lightFieldStrength: IUniform<number>;
 };
 
 export const createSharedUniforms = (): SharedUniforms => ({
@@ -29,4 +35,7 @@ export const createSharedUniforms = (): SharedUniforms => ({
     u_sunDirection: { value: new Vector3(0, 1, 0) },
     u_sunColor: { value: new Color(1, 1, 1) },
     u_ripples: { value: Array.from({ length: rippleCount }, () => new Vector4(0, 0, -100, 0)) },
+    u_lightField: { value: null },
+    u_lightFieldSpan: { value: new Vector4(160, -12, 36, 4) },
+    u_lightFieldStrength: { value: 1 },
 });

@@ -9,7 +9,7 @@ import {
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { AudioEngine } from './audio/AudioEngine';
-import { reflectiveLayer } from './construction/buildChunk';
+import { airLayer, reflectiveLayer } from './construction/buildChunk';
 import { worldConfig } from './design/worldConfig';
 import { zones } from './design/zones';
 import { MaterialLibrary } from './materials/MaterialLibrary';
@@ -18,6 +18,7 @@ import { PlayerController } from './player/PlayerController';
 import { PlayerInput } from './player/PlayerInput';
 import { AtmosphereRig } from './rendering/AtmosphereRig';
 import { FixtureLights } from './rendering/FixtureLights';
+import { LightField } from './rendering/lightField/LightField';
 import { PlanarReflection } from './rendering/PlanarReflection';
 import { PostProcessing } from './rendering/PostProcessing';
 import { nextQualityLevel, type QualityLevel, qualityPresets } from './rendering/quality';
@@ -47,6 +48,8 @@ export type AppOptions = {
     quality: QualityLevel;
     debugView?: DebugView;
     overrides?: LayoutOverrides;
+    /** Leaves the light field unbaked, for comparing with flat ambient light. */
+    flatLight?: boolean;
 };
 
 const qualityStorageKey = 'liminal.quality';
@@ -65,6 +68,7 @@ export class App {
     private readonly player: PlayerController;
     private readonly atmosphere: AtmosphereRig;
     private readonly fixtureLights: FixtureLights;
+    private readonly lightField: LightField;
     private readonly reflection: PlanarReflection;
     private readonly post: PostProcessing;
     private readonly audio = new AudioEngine();
@@ -91,6 +95,7 @@ export class App {
         const preset = qualityPresets[this.quality];
         this.configureRenderer();
         this.camera.layers.enable(reflectiveLayer);
+        this.camera.layers.enable(airLayer);
         const previewing = !!(options.overrides?.zone || options.overrides?.archetype);
         this.layout = new WorldLayout(
             options.seed,
@@ -99,22 +104,18 @@ export class App {
         );
         this.library = new MaterialLibrary(this.shared, this.renderer.capabilities.getMaxAnisotropy());
         this.streamer = new ChunkStreamer(this.scene, this.layout, this.library, preset.geometryDetail);
-        const physics = new WorldPhysics({
-            around: (position, radius) => this.streamer.around(position, radius),
-            chunkAt: (position) => this.streamer.chunkAt(position),
-        });
         this.input = new PlayerInput(this.renderer.domElement);
-        this.player = new PlayerController(
-            this.camera,
-            this.input,
-            physics,
-            (position) => zones[this.zoneAt(position)].footsteps,
-        );
+        this.player = this.createPlayer();
         this.player.onFootstep = ({ surface, intensity }) => this.audio.footstep(surface, intensity);
         this.atmosphere = new AtmosphereRig(this.scene, this.renderer, preset.shadowMapSize, zones.spa.atmosphere);
         this.fixtureLights = new FixtureLights(this.scene, preset.pointLights);
+        this.lightField = new LightField(this.renderer, this.shared, options.seed, {
+            chunks: () => this.streamer.chunks,
+            chunk: (coordinates) => this.streamer.chunk(coordinates),
+            isOutdoor: (coordinates) => zones[this.layout.chunk(coordinates).zone].enclosure === 'outdoor',
+        });
         this.reflection = new PlanarReflection(this.renderer, this.shared, preset.reflectionScale);
-        this.post = new PostProcessing(this.renderer, this.scene, this.camera, preset);
+        this.post = new PostProcessing(this.renderer, this.scene, this.camera, preset, airLayer);
         this.toast = new Toast(root);
         this.hud = new Hud(root);
         this.minimap = new Minimap(root, this.layout);
@@ -138,6 +139,20 @@ export class App {
             openWorld: (world) => this.openWorld(world),
         });
         this.bindEvents();
+    }
+
+    /** The player, walking the floors and colliders of the loaded chunks. */
+    private createPlayer(): PlayerController {
+        const physics = new WorldPhysics({
+            around: (position, radius) => this.streamer.around(position, radius),
+            chunkAt: (position) => this.streamer.chunkAt(position),
+        });
+        return new PlayerController(
+            this.camera,
+            this.input,
+            physics,
+            (position) => zones[this.zoneAt(position)].footsteps,
+        );
     }
 
     static async create(root: HTMLElement, options: AppOptions): Promise<App> {
@@ -164,6 +179,9 @@ export class App {
         void this.layout.exit;
         const resumed = this.placePlayer();
         this.streamer.update([this.player.position.x, this.player.position.z], Number.POSITIVE_INFINITY);
+        this.title.showProgress(0.95, 'Spreading the light…');
+        if (!this.options.flatLight)
+            this.lightField.update([this.player.position.x, this.player.position.z], Number.POSITIVE_INFINITY);
         this.renderer.compile(this.scene, this.camera);
         this.title.showReady(resumed, !!this.layout.save.escaped);
         if (this.options.debugView) this.title.visible = false;
@@ -248,6 +266,8 @@ export class App {
         const focus: Vec2 = [this.player.position.x, this.player.position.z];
         this.streamer.update(focus, this.options.debugView ? Number.POSITIVE_INFINITY : 6);
         this.streamer.animate(this.seconds);
+        if (!this.options.flatLight)
+            this.lightField.update(focus, this.options.debugView ? Number.POSITIVE_INFINITY : 2.5);
         const zone = this.zoneAt(focus);
         if (zone !== this.zone) {
             this.zone = zone;

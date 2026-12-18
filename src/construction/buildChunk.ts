@@ -1,8 +1,9 @@
-import { BufferGeometry, Float32BufferAttribute, Group, Mesh } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Group, type Material, Mesh } from 'three';
 import { archetypes } from '../design/archetypes';
 import type { AnimatedMaterial, MaterialLibrary } from '../materials/MaterialLibrary';
 import { hash } from '../shared/random';
-import type { ChunkContents, ChunkInfo } from '../types/chunk';
+import type { Beam, ChunkContents, ChunkInfo } from '../types/chunk';
+import type { Vec2 } from '../types/geometry';
 import { ChunkContext } from './ChunkContext';
 import { buildShell } from './shell';
 
@@ -10,11 +11,57 @@ import { buildShell } from './shell';
 export type BuiltChunk = ChunkContents & {
     group: Group;
     animatedMaterials: AnimatedMaterial[];
+    /** Materials made for this chunk alone, such as each beam's, disposed of with it. */
+    ownedMaterials: Material[];
     flickerSeed: number;
 };
 
+/** The box a beam fills, slanted: its top rect and its bottom rect slid along the sun. */
+const beamGeometry = ({ rect, top, bottom, shear }: Beam): BufferGeometry => {
+    const fall = top - bottom;
+    const corners: Vec2[] = [
+        [rect.x0, rect.z0],
+        [rect.x1, rect.z0],
+        [rect.x1, rect.z1],
+        [rect.x0, rect.z1],
+    ];
+    const positions = [
+        ...corners.flatMap(([x, z]) => [x + shear[0] * fall, bottom, z + shear[1] * fall]),
+        ...corners.flatMap(([x, z]) => [x, top, z]),
+    ];
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+    const faces = [
+        [0, 1, 2, 3],
+        [4, 7, 6, 5],
+        [0, 4, 5, 1],
+        [1, 5, 6, 2],
+        [2, 6, 7, 3],
+        [3, 7, 4, 0],
+    ];
+    geometry.setIndex(faces.flatMap(([a, b, c, d]) => [a, b, c, a, c, d]));
+    geometry.computeBoundingSphere();
+    return geometry;
+};
+
+const addBeams = (group: Group, beams: Beam[], library: MaterialLibrary, origin: Vec2): Material[] =>
+    beams.map((beam) => {
+        const material = library.createBeam(beam, origin);
+        const mesh = new Mesh(beamGeometry(beam), material);
+        mesh.layers.set(airLayer);
+        mesh.matrixAutoUpdate = false;
+        group.add(mesh);
+        return material;
+    });
+
 /** Mesh layer of reflective surfaces: the main camera sees them, the reflection camera does not. */
 export const reflectiveLayer = 1;
+
+/**
+ * Mesh layer of glowing air, such as beams and lamp cones: the main camera sees it, but ambient occlusion
+ * must not take it for solid surfaces.
+ */
+export const airLayer = 2;
 
 /** Runs the chunk's archetype, wraps it in its shell and turns the batches into meshes. */
 export const buildChunk = (info: ChunkInfo, library: MaterialLibrary, detail = 1): BuiltChunk => {
@@ -46,11 +93,13 @@ export const buildChunk = (info: ChunkInfo, library: MaterialLibrary, detail = 1
         mesh.castShadow = role.castShadow;
         mesh.receiveShadow = true;
         if (role.reflective) mesh.layers.set(reflectiveLayer);
+        if (role.air) mesh.layers.set(airLayer);
         mesh.matrixAutoUpdate = false;
         group.add(mesh);
     }
+    const ownedMaterials = addBeams(group, context.beams, library, context.origin);
     group.updateMatrixWorld(true);
-    return { group, animatedMaterials, flickerSeed, ...context.contents() };
+    return { group, animatedMaterials, ownedMaterials, flickerSeed, ...context.contents() };
 };
 
 export const disposeChunk = (chunk: BuiltChunk): void => {
@@ -58,4 +107,5 @@ export const disposeChunk = (chunk: BuiltChunk): void => {
         if (object instanceof Mesh) object.geometry.dispose();
     });
     for (const { material } of chunk.animatedMaterials) material.dispose();
+    for (const material of chunk.ownedMaterials) material.dispose();
 };

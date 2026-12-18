@@ -1,4 +1,6 @@
-import { zoneIds } from '../../types/world';
+import { regionConfig } from '../../design/worldConfig';
+import { typedKeys } from '../../shared/objects';
+import { type ZoneId, zoneIds } from '../../types/world';
 import { nearestCell, proceduralZone } from '../zoneMap';
 
 describe('proceduralZone', () => {
@@ -17,6 +19,43 @@ describe('proceduralZone', () => {
         }
         expect(seen.size).toBeGreaterThanOrEqual(10);
         for (const zone of seen) expect(zoneIds).toContain(zone);
+    });
+});
+
+describe('theme areas', () => {
+    const zoneAt = (x: number, z: number) => proceduralZone(4242, { x, z });
+
+    test('a theme lasts: on average a zone runs for more than six chunks in a line', () => {
+        let edges = 0;
+        let changes = 0;
+        for (let x = -40; x < 40; x++) {
+            for (let z = -40; z < 40; z++) {
+                edges += 2;
+                if (zoneAt(x, z) !== zoneAt(x + 1, z)) changes++;
+                if (zoneAt(x, z) !== zoneAt(x, z + 1)) changes++;
+            }
+        }
+        expect(changes / edges).toBeLessThan(0.15);
+    });
+
+    test('a district is never a lone chunk of its theme', () => {
+        let lonely = 0;
+        for (let x = -30; x < 30; x++) {
+            for (let z = -30; z < 30; z++) {
+                const zone = zoneAt(x, z);
+                const around = [zoneAt(x + 1, z), zoneAt(x - 1, z), zoneAt(x, z + 1), zoneAt(x, z - 1)];
+                if (around.every((other) => other !== zone)) lonely++;
+            }
+        }
+        expect(lonely).toBeLessThan(4);
+    });
+
+    test('every family is reachable and names real zones', () => {
+        for (const id of typedKeys(regionConfig.families)) {
+            const family = regionConfig.families[id];
+            for (const zone of [...Object.keys(family.zones), ...Object.keys(family.pockets)])
+                expect(zoneIds).toContain(zone as ZoneId);
+        }
     });
 });
 

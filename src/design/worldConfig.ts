@@ -25,28 +25,41 @@ export const worldConfig = {
     exit: { distanceChunks: [5, 8] satisfies [number, number] },
 } as const;
 
+/** Relative odds of zones within a region. */
+export type ZoneOdds = Partial<Record<ZoneId, number>>;
+
 /**
- * Where each zone lies. The spa sits at the origin inside a band of service corridors; beyond them, large
- * jittered cells each take a theme, and small cells sprinkle pockets (a sauna, a dark pool) into them.
- * Distances are in chunks.
+ * A family of themes that belong together: its districts take its `zones`, and the small rooms it
+ * sometimes slips in take its `pockets`.
+ */
+export type ZoneFamily = { weight: number; zones: ZoneOdds; pockets: ZoneOdds };
+
+/**
+ * Where each zone lies. The spa sits at the origin inside a band of service corridors. Beyond them, very
+ * large regions each belong to one family of related themes (baths, offices, grand interiors, raw
+ * concrete, the city at night, open land), and large districts inside a region each take one theme of
+ * its family, so a theme lasts for a long walk and gives way to a relative. Rarely, a pocket of a related
+ * theme sits inside a district. Distances are in chunks.
  */
 export const regionConfig = {
-    spaRadius: 3.2,
-    serviceBandWidth: 1.1,
-    warp: { amount: 1.6, frequency: 0.33 },
-    /** Large cells: one theme each, chosen indoors or outdoors by a slow noise. */
-    districts: { cellSize: 5.5, outdoorFrequency: 0.06, outdoorThreshold: 0.15 },
-    /** Small cells that may override an indoor district with a pocket zone. */
-    pockets: { cellSize: 2.2, chance: 0.18 },
-    indoorZones: { office: 5, hotel: 3, brutalist: 2.5, palace: 1.5, parking: 2, arcade: 2, spa: 2, nightPools: 1.5 },
-    outdoorZones: { street: 3, alley: 2.5, field: 2, desert: 1.5 },
-    pocketZones: { sauna: 3, nightPools: 2, service: 2, spa: 1, arcade: 1 },
-} as const satisfies {
-    indoorZones: Partial<Record<ZoneId, number>>;
-    outdoorZones: Partial<Record<ZoneId, number>>;
-    pocketZones: Partial<Record<ZoneId, number>>;
-    [key: string]: unknown;
-};
+    spaRadius: 4.2,
+    serviceBandWidth: 1.4,
+    /** Slow noise bending every border, so regions are organic rather than polygonal. */
+    warp: { amount: 3.2, frequency: 0.07 },
+    regions: { cellSize: 26 },
+    districts: { cellSize: 12 },
+    pockets: { cellSize: 4, chance: 0.07 },
+    families: {
+        baths: { weight: 2, zones: { spa: 3, nightPools: 2, sauna: 1 }, pockets: { sauna: 2, nightPools: 1 } },
+        work: { weight: 3, zones: { office: 4, parking: 2, service: 1 }, pockets: { service: 2, office: 1 } },
+        grand: { weight: 2.5, zones: { hotel: 3, palace: 2, arcade: 1.2 }, pockets: { palace: 1, spa: 1 } },
+        raw: { weight: 1.6, zones: { brutalist: 3, parking: 1.5, service: 0.8 }, pockets: { nightPools: 1 } },
+        city: { weight: 2.2, zones: { street: 3, alley: 2.5 }, pockets: { arcade: 1 } },
+        land: { weight: 1.5, zones: { field: 2, desert: 1.6 }, pockets: {} },
+    },
+} as const satisfies { families: Record<string, ZoneFamily>; [key: string]: unknown };
+
+export type FamilyId = keyof typeof regionConfig.families;
 
 /** Key of an unordered zone pair: the two ids sorted and joined by `|`. */
 export type ZonePairKey = `${ZoneId}|${ZoneId}`;

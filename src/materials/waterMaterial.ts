@@ -1,4 +1,6 @@
 import { Color, DoubleSide, ShaderMaterial, UniformsLib, UniformsUtils } from 'three';
+import fieldFogFragment from './glsl/fieldFog.frag.glsl?raw';
+import lightFieldParameters from './glsl/lightField.pars.glsl?raw';
 import waterFragment from './glsl/water.frag.glsl?raw';
 import waterVertex from './glsl/water.vert.glsl?raw';
 import type { WaterSpec } from './materialSpec';
@@ -16,7 +18,9 @@ export const createWaterMaterial = (spec: WaterSpec, shared: SharedUniforms): Sh
             u_fallbackSkyColor: { value: new Color(0.8, 0.9, 0.92) },
         },
         vertexShader: waterVertex,
-        fragmentShader: waterFragment,
+        fragmentShader: waterFragment
+            .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${lightFieldParameters}`)
+            .replace('#include <fog_fragment>', fieldFogFragment),
         transparent: true,
         depthWrite: false,
         side: DoubleSide,

@@ -275,6 +275,7 @@ const rotunda: Archetype = {
         addDomeRibs(context, center, inner, dome, oculus);
         context.mesh.disc('sky', center, [0, oculus], collarTop, 'down');
         addSunShaft(context, rectAround(center, oculus * 0.7), collarTop);
+        context.addDaylight(rectAround(center, oculus), collarTop - 1);
         addRoundPool(context, center, random.range(2.6, 3.2), { depth: random.range(1.2, 1.6) });
         addTholos(context, center, 5.2, 8);
         const clear = (angle: number, margin: number) => !gaps.some((gap) => inGap(angle, gap, margin));

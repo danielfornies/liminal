@@ -147,7 +147,7 @@ const backrooms: Archetype = {
                     context,
                     [x, z],
                     random.chance(0.5) ? 'x' : 'z',
-                    fixtureState(random, { flickering: 0.15, dead: 0.2 }),
+                    fixtureState(random, { flickering: 0.15, dead: 0.2 }, context.blackoutAt([x, z])),
                 );
             }
         }

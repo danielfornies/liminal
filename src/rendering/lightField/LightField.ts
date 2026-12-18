@@ -1,0 +1,180 @@
+import {
+    ClampToEdgeWrapping,
+    Data3DTexture,
+    LinearFilter,
+    RepeatWrapping,
+    RGBAFormat,
+    UnsignedByteType,
+    Vector3,
+    type WebGLRenderer,
+} from 'three';
+import { worldConfig } from '../../design/worldConfig';
+import type { SharedUniforms } from '../../materials/sharedUniforms';
+import type { Vec2 } from '../../types/geometry';
+import type { ChunkCoordinates } from '../../types/world';
+import type { LoadedChunk } from '../../world/ChunkStreamer';
+import { type BakeSource, bakeRow, blockLength, fillNeutral, lightFieldConfig, toFieldFixture } from './bake';
+import { buildOccupancy } from './occupancy';
+
+/** What the field reads of the world: the loaded chunks, and whether a chunk is open to the sky. */
+export type LightFieldWorld = {
+    chunks: () => Iterable<LoadedChunk>;
+    chunk: (coordinates: ChunkCoordinates) => LoadedChunk | undefined;
+    isOutdoor: (coordinates: ChunkCoordinates) => boolean;
+};
+
+type Neighborhood = (LoadedChunk | undefined)[];
+
+type Job = { chunk: LoadedChunk; neighbors: Neighborhood; source: BakeSource; row: number; data: Uint8Array };
+
+const offsets = [-1, 0, 1].flatMap((dz) => [-1, 0, 1].map((dx) => [dx, dz] as const));
+
+const slotOf = (coordinates: ChunkCoordinates): number => {
+    const { slots } = lightFieldConfig;
+    const wrap = (value: number) => ((value % slots) + slots) % slots;
+    return wrap(coordinates.x) + slots * wrap(coordinates.z);
+};
+
+const sameNeighbors = (a: Neighborhood, b: Neighborhood): boolean => a.every((chunk, index) => chunk === b[index]);
+
+/**
+ * Bakes, chunk by chunk, how the light of every fixture spreads through the rooms around it, walls
+ * casting their shadows, into a texture all lit surfaces sample. It makes rooms with working lights
+ * bright, rooms without them dark, and lets light spill through doorways. A chunk is baked once its
+ * neighbours are loaded, or at once when the player is near, and again when a neighbour changes.
+ */
+export class LightField {
+    private readonly texture: Data3DTexture;
+    /** Holds one chunk's cells on the CPU for upload; never itself sent to the GPU. */
+    private readonly block: Data3DTexture;
+    private readonly slotOwners = new Map<number, LoadedChunk>();
+    private readonly baked = new Map<LoadedChunk, Neighborhood>();
+    private readonly neutral = new Uint8Array(blockLength());
+    private job?: Job;
+
+    constructor(
+        private readonly renderer: WebGLRenderer,
+        shared: SharedUniforms,
+        private readonly seed: number,
+        private readonly world: LightFieldWorld,
+    ) {
+        const { slots, cellsPerChunk, layers, lightRange, bottom } = lightFieldConfig;
+        const width = slots * cellsPerChunk;
+        const data = new Uint8Array(width * width * layers * 4);
+        fillNeutral(data);
+        fillNeutral(this.neutral);
+        this.texture = new Data3DTexture(data, width, layers, width);
+        Object.assign(this.texture, {
+            format: RGBAFormat,
+            type: UnsignedByteType,
+            minFilter: LinearFilter,
+            magFilter: LinearFilter,
+            wrapS: RepeatWrapping,
+            wrapT: ClampToEdgeWrapping,
+            wrapR: RepeatWrapping,
+            unpackAlignment: 1,
+            needsUpdate: true,
+        });
+        this.block = new Data3DTexture(this.neutral, cellsPerChunk, layers, cellsPerChunk);
+        this.block.format = RGBAFormat;
+        this.block.type = UnsignedByteType;
+        renderer.initTexture(this.texture);
+        shared.u_lightField.value = this.texture;
+        shared.u_lightFieldSpan.value.set(width, bottom, layers, lightRange);
+    }
+
+    /** Claims texture slots for new chunks, then bakes the most urgent chunk for up to `budgetMilliseconds`. */
+    update(focus: Vec2, budgetMilliseconds: number): void {
+        this.claimSlots();
+        const deadline = performance.now() + budgetMilliseconds;
+        while (performance.now() < deadline) {
+            if (!this.job || !this.isCurrent(this.job)) this.job = this.nextJob(focus);
+            const job = this.job;
+            if (!job) return;
+
+            bakeRow(job.source, job.row, job.data);
+            job.row++;
+            if (job.row === lightFieldConfig.cellsPerChunk) {
+                this.upload(job.chunk.coordinates, job.data);
+                this.baked.set(job.chunk, job.neighbors);
+                this.job = undefined;
+            }
+        }
+    }
+
+    private claimSlots(): void {
+        for (const chunk of this.world.chunks()) {
+            const slot = slotOf(chunk.coordinates);
+            if (this.slotOwners.get(slot) === chunk) continue;
+
+            const previous = this.slotOwners.get(slot);
+            if (previous) this.baked.delete(previous);
+            this.slotOwners.set(slot, chunk);
+            this.upload(chunk.coordinates, this.neutral);
+        }
+    }
+
+    private isCurrent(job: Job): boolean {
+        return this.slotOwners.get(slotOf(job.chunk.coordinates)) === job.chunk;
+    }
+
+    private neighborsOf({ x, z }: ChunkCoordinates): Neighborhood {
+        return offsets.map(([dx, dz]) => this.world.chunk({ x: x + dx, z: z + dz }));
+    }
+
+    /** The nearest chunk whose bake is missing or stale and whose surroundings are known well enough. */
+    private nextJob(focus: Vec2): Job | undefined {
+        const size = worldConfig.chunkSize;
+        const center = { x: Math.floor(focus[0] / size), z: Math.floor(focus[1] / size) };
+        let best: { chunk: LoadedChunk; neighbors: Neighborhood; distance: number } | undefined;
+        for (const chunk of this.world.chunks()) {
+            if (this.slotOwners.get(slotOf(chunk.coordinates)) !== chunk) continue;
+
+            const neighbors = this.neighborsOf(chunk.coordinates);
+            const done = this.baked.get(chunk);
+            if (done && sameNeighbors(done, neighbors)) continue;
+
+            const distance = Math.max(
+                Math.abs(chunk.coordinates.x - center.x),
+                Math.abs(chunk.coordinates.z - center.z),
+            );
+            if (distance > 1 && neighbors.some((neighbor) => !neighbor)) continue;
+            if (!best || distance < best.distance) best = { chunk, neighbors, distance };
+        }
+        if (!best) return undefined;
+
+        const { chunk, neighbors } = best;
+        return {
+            chunk,
+            neighbors,
+            source: this.sourceOf(chunk, neighbors),
+            row: 0,
+            data: new Uint8Array(blockLength()),
+        };
+    }
+
+    private sourceOf(chunk: LoadedChunk, neighbors: Neighborhood): BakeSource {
+        const size = worldConfig.chunkSize;
+        const origin: Vec2 = [chunk.coordinates.x * size, chunk.coordinates.z * size];
+        const present = neighbors.filter((neighbor): neighbor is LoadedChunk => !!neighbor);
+        return {
+            origin,
+            fixtures: present.flatMap((neighbor) => neighbor.fixtures.map(toFieldFixture)),
+            occupancy: buildOccupancy(
+                present.flatMap((neighbor) => neighbor.colliders),
+                [origin[0] - size, origin[1] - size],
+                [size * 3, size * 3],
+            ),
+            outdoor: this.world.isOutdoor(chunk.coordinates),
+            seed: this.seed,
+        };
+    }
+
+    private upload(coordinates: ChunkCoordinates, data: Uint8Array): void {
+        const { slots, cellsPerChunk } = lightFieldConfig;
+        const slot = slotOf(coordinates);
+        this.block.image.data = data;
+        const position = new Vector3((slot % slots) * cellsPerChunk, 0, Math.floor(slot / slots) * cellsPerChunk);
+        this.renderer.copyTextureToTexture(this.block, this.texture, null, position);
+    }
+}

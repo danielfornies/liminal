@@ -104,6 +104,7 @@ export const addSkylight = (context: ChunkContext, rect: Rect, options: Skylight
     const spacing = options.mullionSpacing ?? 1;
     const { mesh } = context;
     context.ceilingHoles.push(rect);
+    context.addDaylight(rect, bottom);
     const min: Vec3 = [x0, bottom, z0];
     const max: Vec3 = [x1, top, z1];
     const shaftWalls: [Quad, Vec3][] = [

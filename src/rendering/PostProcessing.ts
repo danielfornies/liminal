@@ -10,6 +10,7 @@ import {
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -20,13 +21,37 @@ import type { QualityPreset } from './quality';
 
 export type GradeSettings = { seconds: number; tint: Vec3; underwaterIntensity: number };
 
+/** Shows or hides one camera layer between passes, rendering nothing itself. */
+class LayerPass extends Pass {
+    constructor(
+        private readonly camera: PerspectiveCamera,
+        private readonly layer: number,
+        private readonly visible: boolean,
+    ) {
+        super();
+        this.needsSwap = false;
+    }
+
+    override render(): void {
+        if (this.visible) this.camera.layers.enable(this.layer);
+        else this.camera.layers.disable(this.layer);
+    }
+}
+
 /** HDR scene → ambient occlusion → bloom → tone mapping → film grade (aberration, vignette, grain). */
 export class PostProcessing {
     private readonly composer: EffectComposer;
     private readonly ambientOcclusion: GTAOPass;
     private readonly grade: ShaderPass;
 
-    constructor(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, quality: QualityPreset) {
+    /** `airLayer` holds glowing air, which ambient occlusion leaves out. */
+    constructor(
+        renderer: WebGLRenderer,
+        scene: Scene,
+        camera: PerspectiveCamera,
+        quality: QualityPreset,
+        airLayer: number,
+    ) {
         const size = renderer.getDrawingBufferSize(new Vector2());
         const target = new WebGLRenderTarget(size.x, size.y, { type: HalfFloatType, samples: quality.msaaSamples });
         this.composer = new EffectComposer(renderer, target);
@@ -48,7 +73,9 @@ export class PostProcessing {
             samples: 16,
         });
         this.ambientOcclusion.enabled = quality.ambientOcclusion;
+        this.composer.addPass(new LayerPass(camera, airLayer, false));
         this.composer.addPass(this.ambientOcclusion);
+        this.composer.addPass(new LayerPass(camera, airLayer, true));
         this.composer.addPass(new UnrealBloomPass(new Vector2(size.x / 2, size.y / 2), 0.55, 0.7, 1.05));
         this.composer.addPass(new OutputPass());
         this.grade = new ShaderPass({

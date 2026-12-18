@@ -17,7 +17,7 @@ export const grandZones = {
         atmosphere: {
             fog: { color: '#3b2a1c', densityPerMeter: 0.035 },
             sky: enclosedSky('#2a1a10'),
-            hemisphere: { skyColor: '#ffd9a8', groundColor: '#4a2a18', intensity: 0.55 },
+            hemisphere: { skyColor: '#ffd9a8', groundColor: '#4a2a18', intensity: 0.4 },
             sun: { intensity: 0, color: '#fff1dc' },
             environment: { intensity: 0.1 },
             exposure: 1.15,
@@ -44,7 +44,7 @@ export const grandZones = {
         atmosphere: {
             fog: { color: '#e8d9c4', densityPerMeter: 0.012 },
             sky: enclosedSky('#f3e6d0'),
-            hemisphere: { skyColor: '#fff4e0', groundColor: '#a08a6a', intensity: 1.15 },
+            hemisphere: { skyColor: '#fff4e0', groundColor: '#a08a6a', intensity: 0.7 },
             sun: { intensity: 5, color: '#fff1d8' },
             environment: { intensity: 0.5 },
             exposure: 0.9,
@@ -71,7 +71,7 @@ export const grandZones = {
         atmosphere: {
             fog: { color: '#8d8f8e', densityPerMeter: 0.016 },
             sky: enclosedSky('#c3c8ca'),
-            hemisphere: { skyColor: '#d6dcdf', groundColor: '#55585a', intensity: 0.7 },
+            hemisphere: { skyColor: '#d6dcdf', groundColor: '#55585a', intensity: 0.5 },
             sun: { intensity: 7, color: '#fff4e4' },
             environment: { intensity: 0.2 },
             exposure: 0.95,

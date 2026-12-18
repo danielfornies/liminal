@@ -31,7 +31,7 @@ void main() {
     vec3 toCamera = cameraPosition - v_worldPosition;
     float distanceToCamera = length(toCamera);
     float facing = abs(dot(normalize(v_worldNormal), toCamera / distanceToCamera));
-    float silhouette = pow(facing, 1.6);
+    float silhouette = pow(facing, 2.2);
     float edges = smoothstep(0.0, 0.18, v_uv.x) * smoothstep(1.0, 0.82, v_uv.x);
     float height = smoothstep(0.0, 0.3, v_uv.y) * mix(0.5, 1.0, v_uv.y);
     float dust = 0.7 + 0.3 * noise3(v_worldPosition * 1.7 + vec3(0.0, u_time * 0.08, u_time * 0.05));

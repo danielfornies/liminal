@@ -2,9 +2,12 @@ import { Color, DoubleSide, type Material, MeshBasicMaterial, MeshStandardMateri
 import type { BatchSlot } from '../construction/MeshBatcher';
 import { isAnimated } from '../shared/lightBehavior';
 import { typedKeys } from '../shared/objects';
+import type { Beam } from '../types/chunk';
+import type { Vec2 } from '../types/geometry';
 import type { LightBehavior } from '../types/lights';
 import { type MaterialKey, materialCatalog } from './materialCatalog';
 import type { EmissiveSpec, GlassSpec, MaterialSpec, StandardSpec } from './materialSpec';
+import { createBeamMaterial } from './beamMaterial';
 import type { SharedUniforms } from './sharedUniforms';
 import { patchSurface } from './surfaceShader';
 import { type GpuTextures, toGpuTextures } from './textures/gpuTextures';
@@ -25,8 +28,8 @@ export type AnimatedMaterial = {
     apply: (level: number, color: number) => void;
 };
 
-/** How a material's meshes take part in rendering. */
-export type MaterialRole = { castShadow: boolean; reflective: boolean };
+/** How a material's meshes take part in rendering. `air` is glowing air, not a surface. */
+export type MaterialRole = { castShadow: boolean; reflective: boolean; air: boolean };
 
 type DaylightMaterial = { material: MeshBasicMaterial; base: Color };
 
@@ -71,11 +74,11 @@ export class MaterialLibrary {
         const spec: MaterialSpec = materialCatalog[key];
         switch (spec.kind) {
             case 'standard':
-                return { castShadow: spec.castShadow ?? true, reflective: !!spec.reflection };
+                return { castShadow: spec.castShadow ?? true, reflective: !!spec.reflection, air: false };
             case 'water':
-                return { castShadow: false, reflective: true };
+                return { castShadow: false, reflective: true, air: false };
             default:
-                return { castShadow: false, reflective: false };
+                return { castShadow: false, reflective: false, air: spec.kind === 'volume' };
         }
     }
 
@@ -104,6 +107,13 @@ export class MaterialLibrary {
             return { material, animated: { material, behavior, seed, color: new Color(spec.color).getHex(), apply } };
         }
         return { material: this.get(slot.material) };
+    }
+
+    /** A material for one beam of light, which knows the box it fills. `origin` is its chunk's world corner. */
+    createBeam(beam: Beam, origin: Vec2): Material {
+        const spec: MaterialSpec = materialCatalog[beam.material];
+        if (spec.kind !== 'volume') throw new Error(`Beam material ${beam.material} is not a volume`);
+        return createBeamMaterial(spec, this.shared, beam, origin);
     }
 
     private create(key: MaterialKey): Material {

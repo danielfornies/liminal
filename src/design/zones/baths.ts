@@ -17,7 +17,7 @@ export const bathZones = {
         atmosphere: {
             fog: { color: '#9fb8b6', densityPerMeter: 0.013 },
             sky: enclosedSky('#cfe3e6'),
-            hemisphere: { skyColor: '#e2f1f1', groundColor: '#7f918c', intensity: 1.1 },
+            hemisphere: { skyColor: '#e2f1f1', groundColor: '#7f918c', intensity: 0.7 },
             sun: { intensity: 6, color: '#fff1dc' },
             environment: { intensity: 0.3 },
             exposure: 0.8,
@@ -39,7 +39,7 @@ export const bathZones = {
         atmosphere: {
             fog: { color: '#9fae9c', densityPerMeter: 0.03 },
             sky: enclosedSky('#b9c8b6'),
-            hemisphere: { skyColor: '#e4efe0', groundColor: '#6f7a6a', intensity: 1.05 },
+            hemisphere: { skyColor: '#e4efe0', groundColor: '#6f7a6a', intensity: 0.65 },
             sun: { intensity: 0, color: '#fff1dc' },
             environment: { intensity: 0.3 },
             exposure: 1.0,

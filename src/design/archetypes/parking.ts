@@ -217,6 +217,18 @@ const liftLobby: Archetype = {
  * A round pit in the deck where a ramp spirals down round a concrete core, two turns and more, to a
  * level the rest of the car park does not have.
  */
+/** Tube lights on a 4 m grid over the deck, except within `clearance` of `center`. */
+const addTubesAround = (context: ChunkContext, center: Vec2, clearance: number): void => {
+    for (const x of gridCenters(context.size, 4)) {
+        for (const z of gridCenters(context.size, 4)) {
+            if (Math.hypot(x - center[0], z - center[1]) <= clearance) continue;
+
+            const state = fixtureState(context.random, { flickering: 0.2, dead: 0.2 }, context.blackoutAt([x, z]));
+            addTubeLight(context, [x, z], 'x', state);
+        }
+    }
+};
+
 const helixRamp: Archetype = {
     zone: 'parking',
     label: 'Helix ramp',
@@ -270,12 +282,7 @@ const helixRamp: Archetype = {
             const [x, z] = polar(center, angle, core + 0.12);
             addBareBulb(context, [x, -depth * level + 1.9, z], { material: 'sodium', candela: 6 });
         }
-        for (const x of gridCenters(size, 4)) {
-            for (const z of gridCenters(size, 4)) {
-                if (Math.hypot(x - center[0], z - center[1]) > radius + 0.6)
-                    addTubeLight(context, [x, z], 'x', fixtureState(random, { flickering: 0.2, dead: 0.2 }));
-            }
-        }
+        addTubesAround(context, center, radius + 0.6);
     },
 };
 

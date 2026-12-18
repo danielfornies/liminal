@@ -9,7 +9,8 @@ import { lastPlayedSeed } from './world/worldSave';
 /**
  * `?view=x,z,yawDegrees,pitchDegrees[,height]` pins the camera, for screenshots; `height` stands it on a
  * floor above or below the ground, such as a bridge or the bottom of a shaft. `?zone=desert` or
- * `?archetype=grandPool` previews one zone or room everywhere, without touching the save.
+ * `?archetype=grandPool` previews one zone or room everywhere, without touching the save. `?light=flat`
+ * leaves out the light the fixtures spread, for comparison.
  */
 const parseView = (text: string | null): DebugView | undefined => {
     const values = text?.split(',').map(Number) ?? [];
@@ -42,5 +43,6 @@ if (root) {
             zone: isZoneId(zoneParameter) ? zoneParameter : undefined,
             archetype: isArchetypeId(archetypeParameter) ? archetypeParameter : undefined,
         },
+        flatLight: parameters.get('light') === 'flat',
     }).catch((error: unknown) => showFatal(root, error));
 }

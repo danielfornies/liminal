@@ -1,4 +1,5 @@
-import type { Vec2 } from './geometry';
+import type { MaterialKey } from '../materials/materialCatalog';
+import type { Rect, Vec2 } from './geometry';
 import type {
     ChunkCoordinates,
     ChunkRecord,
@@ -41,3 +42,9 @@ export type ChunkContents = {
 };
 
 export type ExitPortal = { position: Vec2; radius: number };
+
+/**
+ * A beam of light slanting down through the air: the chunk-local `rect` at height `top`, sliding by
+ * `shear` metres for every metre it falls, down to `bottom`.
+ */
+export type Beam = { rect: Rect; top: number; bottom: number; shear: Vec2; material: MaterialKey };

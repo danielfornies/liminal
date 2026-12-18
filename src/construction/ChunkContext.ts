@@ -1,8 +1,12 @@
+import { Color } from 'three';
 import { worldConfig } from '../design/worldConfig';
-import { hash, SeededRandom } from '../shared/random';
+import { smoothstep } from '../shared/math';
+import { hash, SeededRandom, valueNoise } from '../shared/random';
 import { offsetRect } from '../shared/rect';
-import type { ChunkContents, ChunkInfo, ExitPortal } from '../types/chunk';
+import type { MaterialKey } from '../materials/materialCatalog';
+import type { Beam, ChunkContents, ChunkInfo, ExitPortal } from '../types/chunk';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
+import { steadyLight } from '../types/lights';
 import {
     type Collider,
     type ColliderSpan,
@@ -69,6 +73,8 @@ export class ChunkContext {
     private readonly colliders: Collider[] = [];
     private readonly floorRegions: FloorRegion[] = [];
     private readonly fixtures: LightFixture[] = [];
+    /** Beams of light through the air, in chunk coordinates. */
+    readonly beams: Beam[] = [];
     private readonly flatAreas: Rect[] = [];
     private spawn?: Spawn;
     private exit?: ExitPortal;
@@ -178,6 +184,67 @@ export class ChunkContext {
 
     addLight(position: Vec3, light: Omit<LightFixture, 'position'>): void {
         this.fixtures.push({ ...light, position: this.mesh.toChunk(position) });
+    }
+
+    /**
+     * A beam of sunlight (or moonlight) falling from `rect` at height `top` to the floor of the current
+     * frame, slanting along the sun's direction.
+     */
+    addBeam(rect: Rect, top: number, material: MaterialKey): void {
+        const [sx, sy, sz] = worldConfig.sunDirection;
+        const bottom = this.lift;
+        const shear: Vec2 = [-sx / sy, -sz / sy];
+        this.beams.push({ rect: this.mesh.toChunkRect(rect), top: top + bottom, bottom, shear, material });
+        // Where the beam lands, the lit floor glows back into the room; kept inside the chunk.
+        const area = (rect.x1 - rect.x0) * (rect.z1 - rect.z0);
+        const landing = this.toChunkPoint([(rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2]);
+        const inside = (value: number) => Math.min(this.size - 0.3, Math.max(0.3, value));
+        this.fixtures.push({
+            ...this.daylight,
+            candela: area * 0.5 * this.daylightStrength,
+            position: [inside(landing[0] + shear[0] * top), bottom + 0.5, inside(landing[1] + shear[1] * top)],
+        });
+    }
+
+    /**
+     * Daylight pouring in through an opening in the ceiling over `rect` at `height`: soft fill around it,
+     * stronger the brighter the zone's sun, with no point light of its own.
+     */
+    addDaylight(rect: Rect, height: number): void {
+        const columns = Math.max(1, Math.round((rect.x1 - rect.x0) / 2.5));
+        const rows = Math.max(1, Math.round((rect.z1 - rect.z0) / 2.5));
+        const area = (rect.x1 - rect.x0) * (rect.z1 - rect.z0);
+        const candela = (area / (columns * rows)) * 0.7 * this.daylightStrength;
+        for (let column = 0; column < columns; column++) {
+            for (let row = 0; row < rows; row++) {
+                const x = rect.x0 + ((column + 0.5) / columns) * (rect.x1 - rect.x0);
+                const z = rect.z0 + ((row + 0.5) / rows) * (rect.z1 - rect.z0);
+                this.addLight([x, height - 0.4, z], { ...this.daylight, candela });
+            }
+        }
+    }
+
+    /**
+     * How badly the power is failing at a point, from 0 (fine) to 1 (nearly every light dead). Slow noise
+     * over the world, so whole wings go dark together, across chunk borders.
+     */
+    blackoutAt(point: Vec2): number {
+        const [x, , z] = this.mesh.toChunk([point[0], 0, point[1]]);
+        const [wx, wz] = [x + this.origin[0], z + this.origin[1]];
+        const seed = this.info.worldSeed;
+        const noise =
+            0.7 * valueNoise(wx / 42, wz / 42, hash(seed, 'blackout')) +
+            0.3 * valueNoise(wx / 13, wz / 13, hash(seed, 'blackout', 'detail'));
+        return smoothstep(0.12, 0.5, noise);
+    }
+
+    /** How strongly daylight fills this zone's rooms: faint at night, full under a bright sun. */
+    private get daylightStrength(): number {
+        return Math.min(1.4, Math.max(0.15, this.info.zone.atmosphere.sun.intensity / 6));
+    }
+
+    private get daylight(): Omit<LightFixture, 'position' | 'candela'> {
+        return { color: new Color(this.info.zone.atmosphere.sun.color).getHex(), behavior: steadyLight, fill: true };
     }
 
     setSpawn(position: Vec2, yaw: number): void {

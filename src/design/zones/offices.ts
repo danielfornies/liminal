@@ -15,7 +15,7 @@ export const officeZones = {
         atmosphere: {
             fog: { color: '#a89c74', densityPerMeter: 0.028 },
             sky: { zenithColor: '#a89c74', stars: 0, clouds: 0 },
-            hemisphere: { skyColor: '#fff1c8', groundColor: '#7d7254', intensity: 1.25 },
+            hemisphere: { skyColor: '#fff1c8', groundColor: '#7d7254', intensity: 0.7 },
             sun: { intensity: 0, color: '#fff1dc' },
             environment: { intensity: 0.25 },
             exposure: 1.1,

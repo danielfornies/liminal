@@ -1,4 +1,5 @@
-import { regionConfig } from '../design/worldConfig';
+import { type FamilyId, regionConfig } from '../design/worldConfig';
+import { typedKeys } from '../shared/objects';
 import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 
@@ -25,32 +26,87 @@ export const nearestCell = (x: number, z: number, cellSize: number, seed: number
     return best;
 };
 
-/**
- * Which zone a chunk belongs to by the rules alone: the spa around the origin, a band of service corridors,
- * then districts of one theme each, indoor or outdoor, sprinkled with pocket zones.
- */
-export const proceduralZone = (seed: number, { x, z }: ChunkCoordinates): ZoneId => {
-    const { warp, spaRadius, serviceBandWidth, districts, pockets } = regionConfig;
-    const warpX = valueNoise(x * warp.frequency, z * warp.frequency, hash(seed, 'warp'));
-    const distance = Math.hypot(x, z) + warpX * warp.amount;
+type Point = { x: number; z: number };
+
+/** A chunk's centre, bent by slow noise so every border wanders instead of running straight. */
+const warped = (seed: number, { x, z }: ChunkCoordinates): Point => {
+    const { amount, frequency } = regionConfig.warp;
+    const fine = frequency * 3.1;
+    const bend = (axis: string) =>
+        valueNoise(x * frequency, z * frequency, hash(seed, 'warp', axis)) * amount +
+        valueNoise(x * fine, z * fine, hash(seed, 'warp', 'fine', axis)) * amount * 0.25;
+    return { x: x + 0.5 + bend('x'), z: z + 0.5 + bend('z') };
+};
+
+/** The family of themes of the very large region around a point. */
+export const familyAt = (seed: number, point: Point): FamilyId => {
+    const region = nearestCell(point.x, point.z, regionConfig.regions.cellSize, hash(seed, 'region'));
+    const random = new SeededRandom(hash(seed, 'region', region.x, region.z));
+    const families = regionConfig.families;
+    const weights: Partial<Record<FamilyId, number>> = {};
+    for (const id of typedKeys(families)) weights[id] = families[id].weight;
+    return random.weighted(weights);
+};
+
+/** A pocket of a related theme, if the small cell around the point holds one. */
+const pocketAt = (seed: number, point: Point, family: FamilyId): ZoneId | undefined => {
+    const odds = regionConfig.families[family].pockets;
+    if (Object.keys(odds).length === 0) return undefined;
+
+    const pocket = nearestCell(point.x, point.z, regionConfig.pockets.cellSize, hash(seed, 'pocket'));
+    const random = new SeededRandom(hash(seed, 'pocket', pocket.x, pocket.z));
+    return random.chance(regionConfig.pockets.chance) ? random.weighted(odds) : undefined;
+};
+
+/** Raw zones already worked out, by seed and chunk; the rules are pure, so they never go stale. */
+const rawZones = new Map<string, ZoneId>();
+const rawZoneCacheLimit = 200_000;
+
+/** The zone the rules give a chunk before stray single chunks are smoothed away. */
+const rawZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => {
+    const key = `${seed},${coordinates.x},${coordinates.z}`;
+    let zone = rawZones.get(key);
+    if (!zone) {
+        if (rawZones.size >= rawZoneCacheLimit) rawZones.clear();
+        zone = computeRawZone(seed, coordinates);
+        rawZones.set(key, zone);
+    }
+    return zone;
+};
+
+const computeRawZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => {
+    const { spaRadius, serviceBandWidth, districts } = regionConfig;
+    const point = warped(seed, coordinates);
+    const distance = Math.hypot(point.x - 0.5, point.z - 0.5);
     if (distance < spaRadius) return 'spa';
     if (distance < spaRadius + serviceBandWidth) return 'service';
 
-    const warpZ = valueNoise(x * warp.frequency, z * warp.frequency, hash(seed, 'warp', 'z'));
-    const centerX = x + 0.5 + warpX * 1.2;
-    const centerZ = z + 0.5 + warpZ * 1.2;
-    const district = nearestCell(centerX, centerZ, districts.cellSize, hash(seed, 'district'));
-    const outdoorness = valueNoise(
-        district.x * districts.cellSize * districts.outdoorFrequency,
-        district.z * districts.cellSize * districts.outdoorFrequency,
-        hash(seed, 'outdoor'),
+    const family = familyAt(seed, point);
+    const district = nearestCell(point.x, point.z, districts.cellSize, hash(seed, 'district'));
+    const zone = new SeededRandom(hash(seed, 'district', district.x, district.z, family)).weighted(
+        regionConfig.families[family].zones,
     );
-    const districtRandom = new SeededRandom(hash(seed, 'district', district.x, district.z));
-    if (outdoorness > districts.outdoorThreshold) return districtRandom.weighted(regionConfig.outdoorZones);
+    const pocket = pocketAt(seed, point, family);
+    return pocket && pocket !== zone && distance > spaRadius + serviceBandWidth + 2 ? pocket : zone;
+};
 
-    const pocket = nearestCell(centerX, centerZ, pockets.cellSize, hash(seed, 'pocket'));
-    const pocketRandom = new SeededRandom(hash(seed, 'pocket', pocket.x, pocket.z));
-    if (pocketRandom.chance(pockets.chance)) return pocketRandom.weighted(regionConfig.pocketZones);
+/**
+ * Which zone a chunk belongs to by the rules alone: the spa around the origin inside a band of service
+ * corridors, then very large regions of one family of related themes, split into large districts of one
+ * theme each, with now and then a pocket of a relative. A chunk left alone, its theme shared by none of
+ * its four neighbours, joins the theme most of them share.
+ */
+export const proceduralZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => {
+    const zone = rawZone(seed, coordinates);
+    const { x, z } = coordinates;
+    const around = [
+        rawZone(seed, { x: x + 1, z }),
+        rawZone(seed, { x: x - 1, z }),
+        rawZone(seed, { x, z: z + 1 }),
+        rawZone(seed, { x, z: z - 1 }),
+    ];
+    if (around.includes(zone)) return zone;
 
-    return districtRandom.weighted(regionConfig.indoorZones);
+    const count = (candidate: ZoneId) => around.filter((other) => other === candidate).length;
+    return around.reduce((best, candidate) => (count(candidate) > count(best) ? candidate : best));
 };

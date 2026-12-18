@@ -63,7 +63,11 @@ export type Collider = (
  */
 export type FloorRegion = Rect & { height: number; water: boolean; polygon?: Vec2[]; plane?: Vec3 };
 
-/** A point light source. `candela` is its three.js intensity; its reach grows with it. */
-export type LightFixture = { position: Vec3; color: number; candela: number; behavior: LightBehavior };
+/**
+ * A point light source. `candela` is its three.js intensity; its reach grows with it. A `fill` light only
+ * spreads soft light through the light field, as daylight pouring through an opening does; no point light
+ * follows it.
+ */
+export type LightFixture = { position: Vec3; color: number; candela: number; behavior: LightBehavior; fill?: boolean };
 
 export type Spawn = { position: Vec2; yaw: number };

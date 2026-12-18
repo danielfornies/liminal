@@ -64,6 +64,11 @@ export class ChunkStreamer {
         return this.loaded.get(chunkKey(coordinates)) ?? this.load(coordinates);
     }
 
+    /** The loaded chunk at chunk coordinates, if any. */
+    chunk(coordinates: ChunkCoordinates): LoadedChunk | undefined {
+        return this.loaded.get(chunkKey(coordinates));
+    }
+
     chunkAt(position: Vec2): LoadedChunk | undefined {
         return this.loaded.get(chunkKey(chunkAt(position[0], position[1], worldConfig.chunkSize)));
     }

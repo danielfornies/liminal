@@ -27,6 +27,7 @@ export class FixtureLights {
 
     update(focus: Vector3, fixtures: SeededFixture[], seconds: number): void {
         const ranked = fixtures
+            .filter((entry) => !entry.fixture.fill)
             .map((entry) => {
                 const [x, y, z] = entry.fixture.position;
                 const distance = Math.hypot(x - focus.x, y - focus.y, z - focus.z);

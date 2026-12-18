@@ -172,16 +172,20 @@ export class MeshBatcher {
         this.appendChunkSpace(slot, [pa, pb, pc, pa, pc, pd], [n, n, n, n, n, n], [ua, ub, uc, ua, uc, ud]);
     }
 
-    /** A quad with a normal per corner, for smooth curved surfaces such as terrain. Winding follows the first. */
-    smoothQuad(input: SlotInput, corners: Quad, normals: Quad): void {
+    /**
+     * A quad with a normal per corner, for smooth curved surfaces such as terrain. Winding follows the
+     * first. UVs default to planar from above.
+     */
+    smoothQuad(input: SlotInput, corners: Quad, normals: Quad, cornerUvs?: [Vec2, Vec2, Vec2, Vec2]): void {
         const slot = slotOf(input);
         let [a, b, c, d] = corners;
         let [na, nb, nc, nd] = normals;
+        let uvs = cornerUvs ?? [a, b, c, d].map((corner) => this.planarUvOf(slot, corner, [0, 1, 0]));
         if (isClockwiseAgainst(a, b, c, na)) {
             [b, d] = [d, b];
             [nb, nd] = [nd, nb];
+            uvs = [uvs[0], uvs[3], uvs[2], uvs[1]];
         }
-        const uvs = [a, b, c, d].map((corner) => this.planarUvOf(slot, corner, [0, 1, 0]));
         const [pa, pb, pc, pd] = [a, b, c, d].map((corner) => this.toChunk(corner));
         const [ma, mb, mc, md] = [na, nb, nc, nd].map((normal) => this.toChunkDirection(normal));
         this.appendChunkSpace(
