@@ -1,0 +1,77 @@
+import { zones } from '../../../design/zones';
+import type { ChunkCoordinates, EdgeShape, Side, ZoneId } from '../../../types/world';
+import { edgeKey } from '../../../world/chunkKeys';
+import { AtmosphereGrid, type AtmosphereWorld, atmosphereVector, channels, vectorLength } from '../atmosphereBlend';
+
+/** Chunks west of x = 0 are `west`, the rest `east`; every edge is `shape`, the one at x = 0 `border`. */
+const world = (
+    west: ZoneId,
+    east: ZoneId,
+    border: EdgeShape,
+    shape: EdgeShape = { kind: 'open' },
+): AtmosphereWorld => ({
+    zoneOf: ({ x }: ChunkCoordinates) => (x < 0 ? west : east),
+    edgeOf: (coordinates: ChunkCoordinates, side: Side) =>
+        edgeKey(coordinates, side) === edgeKey({ x: 0, z: 0 }, 'w') ||
+        edgeKey(coordinates, side) === edgeKey({ x: 0, z: 1 }, 'w') ||
+        edgeKey(coordinates, side) === edgeKey({ x: 0, z: -1 }, 'w')
+            ? border
+            : shape,
+});
+
+const sample = (grid: AtmosphereGrid, x: number, z: number): Float32Array => {
+    const out = new Float32Array(vectorLength);
+    grid.blendAt(x, z, out);
+    return out;
+};
+
+const fogDensity = (vector: Float32Array) => vector[channels.fogDensity];
+const densityOf = (zone: ZoneId) => zones[zone].atmosphere.fog.densityPerMeter;
+
+describe('atmosphere blend', () => {
+    test('beyond the reach of other places the air is all its own zone', () => {
+        const grid = new AtmosphereGrid(world('desert', 'street', { kind: 'open' }), { x: 0, z: 0 }, 2);
+        const own = atmosphereVector(zones.street.atmosphere);
+        sample(grid, 40, 8).forEach((value, index) => expect(value).toBeCloseTo(own[index], 6));
+    });
+
+    test('two open-air places melt into one another without a jump at the border', () => {
+        const grid = new AtmosphereGrid(world('desert', 'street', { kind: 'open' }), { x: 0, z: 0 }, 2);
+        const west = fogDensity(sample(grid, -0.01, 8));
+        const east = fogDensity(sample(grid, 0.01, 8));
+        expect(east).toBeCloseTo(west, 3);
+        expect(east).toBeCloseTo((densityOf('desert') + densityOf('street')) / 2, 3);
+        // A few metres in, the street's own air already dominates, but still carries some desert.
+        const inside = fogDensity(sample(grid, 6, 8));
+        expect(Math.abs(inside - densityOf('street'))).toBeLessThan(Math.abs(inside - densityOf('desert')));
+        expect(inside).not.toBeCloseTo(densityOf('street'), 4);
+    });
+
+    test('a wall between rooms keeps each side to itself', () => {
+        const grid = new AtmosphereGrid(
+            world('office', 'nightPools', { kind: 'wall' }, { kind: 'wall' }),
+            { x: 0, z: 0 },
+            2,
+        );
+        expect(fogDensity(sample(grid, 0.3, 8))).toBeCloseTo(densityOf('nightPools'), 6);
+        expect(fogDensity(sample(grid, -0.3, 8))).toBeCloseTo(densityOf('office'), 6);
+    });
+
+    test('a doorway lets a little air through, only around the door', () => {
+        const door: EdgeShape = { kind: 'door', start: 7, end: 9 };
+        const grid = new AtmosphereGrid(world('office', 'nightPools', door, { kind: 'wall' }), { x: 0, z: 0 }, 2);
+        const threshold = [sample(grid, -0.01, 8), sample(grid, 0.01, 8)].map(fogDensity);
+        expect(threshold[0]).toBeCloseTo(threshold[1], 3);
+        expect(fogDensity(sample(grid, 0.5, 13))).toBeCloseTo(densityOf('nightPools'), 6);
+        expect(fogDensity(sample(grid, 5, 8))).toBeCloseTo(densityOf('nightPools'), 6);
+    });
+
+    test('the sun counts as nearby only where some place has one', () => {
+        expect(new AtmosphereGrid(world('desert', 'office', { kind: 'wall' }), { x: 3, z: 0 }, 4).hasSunWithin(2)).toBe(
+            false,
+        );
+        expect(new AtmosphereGrid(world('desert', 'office', { kind: 'wall' }), { x: 1, z: 0 }, 4).hasSunWithin(2)).toBe(
+            true,
+        );
+    });
+});

@@ -54,12 +54,14 @@ When a chunk is built, its answers are committed to the save. Places you have vi
 Everything you would tune lives in `src/design/`:
 
 - `worldConfig.ts`: chunk size, zone regions, door and opening sizes, how likely each kind of edge is between two zones, and hand-placed chunks.
-- `zones/*.ts`: each zone's height, enclosure (indoor or outdoor), materials, edge odds, footsteps, soundscape and atmosphere (fog, light, exposure, reflections, grade), grouped by family.
+- `zones/*.ts`: each zone's height, enclosure (indoor or outdoor), materials, form (rounded corners, coves, arches), edge odds, footsteps, soundscape and atmosphere (fog, sky, light, exposure, reflections, grade), grouped by family.
 - `archetypes/*.ts`: room recipes. An archetype is `{ zone, label, weight, build(context) }`. `build` places elements and props through the `ChunkContext`, using the `SeededRandom` it is given, so the same variant always builds the same room. Shared layout helpers are in `archetypes/recipes.ts`. To add an archetype, export it from its file and spread it into `archetypes/index.ts`; `weight` sets its odds among its zone's archetypes.
 
 Materials are recipes in `materials/catalog/*.ts`, with textures generated procedurally at load time.
 
 ## Architecture beyond the box
+
+Every room's shell is softened as its zone's `form` asks (`construction/softening.ts`): where two solid walls meet, the corner rounds off into a curved wall, tighter where columns or stairs stand close; coves curve the walls into the ceiling and, in the baths, into the floor, running round the corners and stopping cleanly at tall openings; and wide openings to or from an arching zone get an arched head, worked out alike by both chunks so the two halves of the wall meet.
 
 Rooms are not limited to walls along the grid. `construction/elements/` has the pieces for curves, diagonals and many levels:
 
@@ -100,5 +102,9 @@ src/
   ui/             title, HUD, minimap, architect tools
   App.ts          composition root
 ```
+
+## Light and air
+
+Nothing about the light switches when you cross into another zone. An atmosphere map around the player (`rendering/atmosphere/`) blends every zone's sky and ground fill, sun, fog and zenith across chunk borders: open-air places melt into one another over a long stretch, rooms take in a little of the air beyond their doorways, and walls keep each side to itself. Every surface is lit by the air of its own place, the haze is marched along each view ray through every place it crosses, and the sky dome shows each place's own zenith, with stars over the night. Only what belongs to the eye follows the player: exposure and grade adapt, gradually, to the places in view.
 
 Each chunk merges into one mesh per material, so draw calls stay low however cluttered a room gets. Floors share one planar reflection, and only the nearest ceiling fixtures get real point lights.

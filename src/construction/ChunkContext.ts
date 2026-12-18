@@ -1,9 +1,9 @@
 import { Color } from 'three';
 import { worldConfig } from '../design/worldConfig';
+import type { MaterialKey } from '../materials/materialCatalog';
 import { smoothstep } from '../shared/math';
 import { hash, SeededRandom, valueNoise } from '../shared/random';
-import { offsetRect } from '../shared/rect';
-import type { MaterialKey } from '../materials/materialCatalog';
+import { offsetRect, rectsOverlap } from '../shared/rect';
 import type { Beam, ChunkContents, ChunkInfo, ExitPortal } from '../types/chunk';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
 import { steadyLight } from '../types/lights';
@@ -17,6 +17,7 @@ import {
 } from '../types/world';
 import { MeshBatcher } from './MeshBatcher';
 import { Placement } from './Placement';
+import { cornerReservations } from './softening';
 import { groundHeight, type TerrainShape } from './terrain';
 
 const offsetPoint = ([x, z]: Vec2, [ox, oz]: Vec2): Vec2 => [x + ox, z + oz];
@@ -31,6 +32,38 @@ const offsetCollider = (collider: Collider, origin: Vec2): Collider => {
             return { ...collider, from: offsetPoint(collider.from, origin), to: offsetPoint(collider.to, origin) };
         case 'polygon':
             return { ...collider, points: collider.points.map((point) => offsetPoint(point, origin)) };
+    }
+};
+
+/** The floor a collider covers, as a rect. */
+const colliderBounds = (collider: Collider): Rect => {
+    switch (collider.shape) {
+        case 'box':
+            return collider;
+        case 'circle': {
+            const [x, z] = collider.center;
+            return {
+                x0: x - collider.radius,
+                z0: z - collider.radius,
+                x1: x + collider.radius,
+                z1: z + collider.radius,
+            };
+        }
+        case 'segment': {
+            const [[ax, az], [bx, bz]] = [collider.from, collider.to];
+            const r = collider.radius;
+            return {
+                x0: Math.min(ax, bx) - r,
+                z0: Math.min(az, bz) - r,
+                x1: Math.max(ax, bx) + r,
+                z1: Math.max(az, bz) + r,
+            };
+        }
+        case 'polygon': {
+            const xs = collider.points.map(([x]) => x);
+            const zs = collider.points.map(([, z]) => z);
+            return { x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs) };
+        }
     }
 };
 
@@ -89,6 +122,7 @@ export class ChunkContext {
         this.mesh = new MeshBatcher(this.origin, detail);
         this.random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.archetype, record.variant));
         this.placement = new Placement(info.edges);
+        for (const corner of cornerReservations(info)) this.placement.reserve(corner);
         this.terrain = {
             corners: info.terrainCorners,
             closedSides: sides.filter((side) => info.edges[side].shape.kind !== 'open'),
@@ -120,6 +154,27 @@ export class ChunkContext {
         return this.info.zone.enclosure === 'outdoor';
     }
 
+    /** Floors above or below the floor plane so far, such as basins, steps and galleries. Chunk coordinates. */
+    get raisedFloors(): readonly Rect[] {
+        return this.floorRegions;
+    }
+
+    /** Floors under water so far, such as pool basins and their steps, with their heights. Chunk coordinates. */
+    get waterFloors(): readonly FloorRegion[] {
+        return this.floorRegions.filter((region) => region.water);
+    }
+
+    /**
+     * Whether no structure built so far stands on `rect` or cuts into it: no collider, no floor above or
+     * below the plane, no hole in floor or ceiling. Chunk coordinates.
+     */
+    isClear(rect: Rect): boolean {
+        const overlaps = (other: Rect) => rectsOverlap(other, rect);
+        if (this.floorHoles.some(overlaps) || this.ceilingHoles.some(overlaps)) return false;
+        if (this.floorRegions.some(overlaps)) return false;
+        return !this.colliders.some((collider) => overlaps(colliderBounds(collider)));
+    }
+
     /** Height of the open ground at a chunk-local point; 0 unless the zone has rolling terrain. */
     groundHeight(point: Vec2): number {
         return groundHeight(this.terrain, point);
@@ -145,13 +200,15 @@ export class ChunkContext {
     }
 
     addCircleCollider(center: Vec2, radius: number, span: ColliderSpan = {}): void {
-        this.colliders.push({ shape: 'circle', center: this.toChunkPoint(center), radius, ...this.liftSpan(span) });
+        const scaled = radius * this.mesh.frameScale;
+        this.colliders.push({ shape: 'circle', center: this.toChunkPoint(center), radius: scaled, ...this.liftSpan(span) });
     }
 
     /** A thick line, such as a thin wall, a railing or a piece of a curved wall. */
     addSegmentCollider(from: Vec2, to: Vec2, radius: number, span: ColliderSpan = {}): void {
         const [a, b] = [from, to].map((point) => this.toChunkPoint(point));
-        this.colliders.push({ shape: 'segment', from: a, to: b, radius, ...this.liftSpan(span) });
+        const scaled = radius * this.mesh.frameScale;
+        this.colliders.push({ shape: 'segment', from: a, to: b, radius: scaled, ...this.liftSpan(span) });
     }
 
     /** A solid outline, such as a turned stair or a slanted block. */

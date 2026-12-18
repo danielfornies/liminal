@@ -8,6 +8,7 @@ export const officeZones = {
         enclosure: 'indoor',
         ceilingHeight: 2.85,
         wainscotHeight: 0.12,
+        form: { cornerRadius: 0.6 },
         materials: { floor: 'carpet', ceiling: 'ceilingTile', wallLower: 'baseboard', wallUpper: 'wallpaper' },
         edges: { open: 0.38, wide: 0.17, door: 0.33, wall: 0.12 },
         footsteps: 'carpet',

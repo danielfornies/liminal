@@ -1,10 +1,10 @@
 import { Color, DoubleSide, ShaderMaterial, UniformsLib, UniformsUtils } from 'three';
 import fieldFogFragment from './glsl/fieldFog.frag.glsl?raw';
-import lightFieldParameters from './glsl/lightField.pars.glsl?raw';
 import waterFragment from './glsl/water.frag.glsl?raw';
 import waterVertex from './glsl/water.vert.glsl?raw';
 import type { WaterSpec } from './materialSpec';
 import type { SharedUniforms } from './sharedUniforms';
+import { airParameters } from './surfaceShader';
 
 /** Pool water: layered wave normals, ripples where it is disturbed, the shared planar reflection, Snell's window. */
 export const createWaterMaterial = (spec: WaterSpec, shared: SharedUniforms): ShaderMaterial =>
@@ -19,7 +19,7 @@ export const createWaterMaterial = (spec: WaterSpec, shared: SharedUniforms): Sh
         },
         vertexShader: waterVertex,
         fragmentShader: waterFragment
-            .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${lightFieldParameters}`)
+            .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${airParameters}`)
             .replace('#include <fog_fragment>', fieldFogFragment),
         transparent: true,
         depthWrite: false,

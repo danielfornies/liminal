@@ -1,4 +1,13 @@
-import { Color, type Data3DTexture, type IUniform, Matrix4, type Texture, Vector3, Vector4 } from 'three';
+import {
+    Color,
+    type Data3DTexture,
+    type DataArrayTexture,
+    type IUniform,
+    Matrix4,
+    type Texture,
+    Vector3,
+    Vector4,
+} from 'three';
 
 /** How many ripples the water remembers at once. Matches `RIPPLE_COUNT` in the water shader. */
 export const rippleCount = 12;
@@ -24,6 +33,10 @@ export type SharedUniforms = {
     u_lightFieldSpan: IUniform<Vector4>;
     /** Scales the fixtures' fill light from the light field. */
     u_lightFieldStrength: IUniform<number>;
+    /** The air around the player, layer by layer: see `AtmosphereMap`. */
+    u_atmosphere: IUniform<DataArrayTexture | null>;
+    /** The atmosphere map's world corner `x`, `z`, its width in metres, and how fast haze thins with height. */
+    u_atmosphereWindow: IUniform<Vector4>;
 };
 
 export const createSharedUniforms = (): SharedUniforms => ({
@@ -38,4 +51,6 @@ export const createSharedUniforms = (): SharedUniforms => ({
     u_lightField: { value: null },
     u_lightFieldSpan: { value: new Vector4(160, -12, 36, 4) },
     u_lightFieldStrength: { value: 1 },
+    u_atmosphere: { value: null },
+    u_atmosphereWindow: { value: new Vector4(0, 0, 1, 0) },
 });

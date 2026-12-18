@@ -3,6 +3,7 @@ import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import { sides } from '../types/world';
 import type { ChunkContext } from './ChunkContext';
 import type { Quad } from './quads';
+import { planCorners, softenRoom } from './softening';
 import { groundHeight, isFlat, type TerrainShape } from './terrain';
 import { buildEdgeWall } from './walls';
 
@@ -82,7 +83,10 @@ const buildTerrain = (context: ChunkContext): void => {
     buildSkirts(context, count);
 };
 
-/** Floor (or ground) and ceiling, minus the holes elements cut into them, and the chunk's four edge walls. */
+/**
+ * Floor (or ground) and ceiling, minus the holes elements cut into them, and the chunk's four edge walls,
+ * their corners rounded and their joints coved as the zone's form asks.
+ */
 export const buildShell = (context: ChunkContext): void => {
     const { size, ceilingHeight, mesh } = context;
     const { floor, ceiling } = context.info.zone.materials;
@@ -95,5 +99,7 @@ export const buildShell = (context: ChunkContext): void => {
     if (!context.isOutdoor) {
         for (const rect of subtractRects(area, context.ceilingHoles)) mesh.level(ceiling, rect, ceilingHeight, 'down');
     }
+    const corners = planCorners(context);
     for (const side of sides) buildEdgeWall(context, side);
+    softenRoom(context, corners);
 };

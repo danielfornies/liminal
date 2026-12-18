@@ -1,73 +1,56 @@
-import { Color, DirectionalLight, FogExp2, HemisphereLight, type Scene, Vector3, type WebGLRenderer } from 'three';
-import { dampFactor, lerp } from '../shared/math';
+import { type Camera, DirectionalLight, FogExp2, type Scene, Vector3, type WebGLRenderer } from 'three';
+import type { SharedUniforms } from '../materials/sharedUniforms';
+import { dampFactor } from '../shared/math';
 import type { Vec3 } from '../types/geometry';
-import type { Atmosphere } from '../types/zones';
-
-/** An atmosphere flattened into blendable values. */
-type AtmosphereState = {
-    fogColor: Color;
-    fogDensity: number;
-    skyColor: Color;
-    groundColor: Color;
-    hemisphereIntensity: number;
-    sunIntensity: number;
-    environmentIntensity: number;
-    exposure: number;
-    reflectionIntensity: number;
-    tint: Vector3;
-};
-
-const stateOf = (atmosphere: Atmosphere): AtmosphereState => ({
-    fogColor: new Color(atmosphere.fog.color),
-    fogDensity: atmosphere.fog.densityPerMeter,
-    skyColor: new Color(atmosphere.hemisphere.skyColor),
-    groundColor: new Color(atmosphere.hemisphere.groundColor),
-    hemisphereIntensity: atmosphere.hemisphere.intensity,
-    sunIntensity: atmosphere.sun.intensity,
-    environmentIntensity: atmosphere.environment.intensity,
-    exposure: atmosphere.exposure,
-    reflectionIntensity: atmosphere.reflection.intensity,
-    tint: new Vector3(...atmosphere.grade.tint),
-});
-
-const blendState = (current: AtmosphereState, target: AtmosphereState, t: number): void => {
-    current.fogColor.lerp(target.fogColor, t);
-    current.skyColor.lerp(target.skyColor, t);
-    current.groundColor.lerp(target.groundColor, t);
-    current.tint.lerp(target.tint, t);
-    current.fogDensity = lerp(current.fogDensity, target.fogDensity, t);
-    current.hemisphereIntensity = lerp(current.hemisphereIntensity, target.hemisphereIntensity, t);
-    current.sunIntensity = lerp(current.sunIntensity, target.sunIntensity, t);
-    current.environmentIntensity = lerp(current.environmentIntensity, target.environmentIntensity, t);
-    current.exposure = lerp(current.exposure, target.exposure, t);
-    current.reflectionIntensity = lerp(current.reflectionIntensity, target.reflectionIntensity, t);
-};
+import { AtmosphereMap } from './atmosphere/AtmosphereMap';
+import { type AtmosphereWorld, channels, vectorLength } from './atmosphere/atmosphereBlend';
+import { SkyDome } from './SkyDome';
 
 const sunDirection = new Vector3().setFromSphericalCoords(1, (28 * Math.PI) / 180, (35 * Math.PI) / 180);
 const shadowHalfExtent = 26;
-const blendRatePerSecond = 1.2;
+/** How quickly the eye adapts to a brighter or darker view, per second. */
+const adaptationRate = 0.9;
 
 /**
- * Fog, sky fill, the sun through the skylights and exposure. Drifts towards the atmosphere of the zone
- * the player stands in, so crossing from spa to office changes the light gradually.
+ * Where the eye looks, for adapting to the light: where it stands, and points ahead along the view,
+ * each with its share.
+ */
+const lookSamples = [
+    { distance: 0, weight: 0.4 },
+    { distance: 5, weight: 0.25 },
+    { distance: 12, weight: 0.2 },
+    { distance: 24, weight: 0.15 },
+] as const;
+
+/**
+ * The light and air of the world. Every surface is lit by the sky, ground and sun of its own place and
+ * fogged by the haze of every place between it and the eye (see {@link AtmosphereMap}); the sky shows
+ * each place's zenith. Only what belongs to the eye follows the player: exposure and grade adapt to the
+ * places in view, gradually, as eyes do.
  */
 export class AtmosphereRig {
-    private readonly state: AtmosphereState;
-    private readonly targets = new Map<Atmosphere, AtmosphereState>();
-    private readonly hemisphere = new HemisphereLight();
-    private readonly sun = new DirectionalLight(0xfff1dc, 0);
-    private readonly fog: FogExp2;
+    private readonly map: AtmosphereMap;
+    private readonly sun = new DirectionalLight(0xffffff, 1);
+    private readonly fog = new FogExp2(0x000000, 0.02);
+    private readonly adapted = new Float32Array(vectorLength);
+    private readonly target = new Float32Array(vectorLength);
+    private readonly sample = new Float32Array(vectorLength);
+    private readonly forward = new Vector3();
+    private adaptedOnce = false;
 
     constructor(
         private readonly scene: Scene,
         private readonly renderer: WebGLRenderer,
+        shared: SharedUniforms,
         shadowMapSize: number,
-        initial: Atmosphere,
+        world: AtmosphereWorld,
+        skyLayer: number,
     ) {
-        this.state = stateOf(initial);
-        this.fog = new FogExp2(this.state.fogColor.getHex(), this.state.fogDensity);
+        this.map = new AtmosphereMap(shared, world);
+        new SkyDome(scene, shared, skyLayer);
         scene.fog = this.fog;
-        scene.background = this.state.fogColor;
+        scene.background = null;
+        scene.environmentIntensity = 1;
         this.sun.castShadow = true;
         const shadow = this.sun.shadow;
         shadow.mapSize.set(shadowMapSize, shadowMapSize);
@@ -83,39 +66,54 @@ export class AtmosphereRig {
         shadow.bias = -0.0004;
         shadow.normalBias = 0.04;
         shadow.radius = 3;
-        scene.add(this.hemisphere, this.sun, this.sun.target);
+        scene.add(this.sun, this.sun.target);
     }
 
     get reflectionIntensity(): number {
-        return this.state.reflectionIntensity;
+        return this.adapted[channels.reflection];
     }
 
     get tint(): Vec3 {
-        return [this.state.tint.x, this.state.tint.y, this.state.tint.z];
+        const at = channels.tint;
+        return [this.adapted[at], this.adapted[at + 1], this.adapted[at + 2]];
     }
 
-    update(deltaSeconds: number, target: Atmosphere, focus: Vector3): void {
-        let targetState = this.targets.get(target);
-        if (!targetState) {
-            targetState = stateOf(target);
-            this.targets.set(target, targetState);
+    /** The plan changed under the player: rebuild the map of the air. */
+    invalidate(): void {
+        this.map.invalidate();
+    }
+
+    /** Keeps the map around `camera`, and adapts the eye to what it looks at. */
+    update(deltaSeconds: number, camera: Camera, budgetMilliseconds: number): void {
+        const { position } = camera;
+        this.map.update([position.x, position.z], budgetMilliseconds);
+        this.look(camera);
+        const t = this.adaptedOnce ? dampFactor(adaptationRate, deltaSeconds) : 1;
+        for (let index = 0; index < vectorLength; index++)
+            this.adapted[index] += (this.target[index] - this.adapted[index]) * t;
+        this.adaptedOnce = true;
+        this.renderer.toneMappingExposure = this.adapted[channels.exposure];
+        // Glowing air fades by the haze where the eye is; solid surfaces march their own.
+        this.fog.density = this.adapted[channels.fogDensity];
+        this.sun.shadow.autoUpdate = this.map.sunNearby;
+        this.followFocus(position);
+    }
+
+    /** What the eye adapts to: the air where it stands and along where it looks. */
+    private look(camera: Camera): void {
+        camera.getWorldDirection(this.forward);
+        this.forward.y = 0;
+        if (this.forward.lengthSq() < 1e-6) this.forward.set(0, 0, -1);
+        this.forward.normalize();
+        this.target.fill(0);
+        for (const { distance, weight } of lookSamples) {
+            this.map.sampleAt(
+                camera.position.x + this.forward.x * distance,
+                camera.position.z + this.forward.z * distance,
+                this.sample,
+            );
+            for (let index = 0; index < vectorLength; index++) this.target[index] += this.sample[index] * weight;
         }
-        blendState(this.state, targetState, dampFactor(blendRatePerSecond, deltaSeconds));
-        this.apply();
-        this.followFocus(focus);
-    }
-
-    private apply(): void {
-        const { state } = this;
-        this.fog.color.copy(state.fogColor);
-        this.fog.density = state.fogDensity;
-        this.hemisphere.color.copy(state.skyColor);
-        this.hemisphere.groundColor.copy(state.groundColor);
-        this.hemisphere.intensity = state.hemisphereIntensity;
-        this.sun.intensity = state.sunIntensity;
-        this.sun.shadow.autoUpdate = state.sunIntensity > 0.05;
-        this.scene.environmentIntensity = state.environmentIntensity;
-        this.renderer.toneMappingExposure = state.exposure;
     }
 
     /** Keeps the sun's shadow box around the player, snapped to whole shadow texels against shimmer. */

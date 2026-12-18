@@ -13,11 +13,3 @@ vec4 sampleLightField(vec3 position) {
     return vec4(texel.rgb * texel.rgb * u_lightFieldSpan.w * u_lightFieldStrength, texel.a * 2.0);
 }
 
-// How brightly the haze between the eye and `position` is lit, as a factor on the fog colour: haze in a
-// dark wing is dark, haze under working lights glows.
-float hazeLight(vec3 position) {
-    vec4 near = sampleLightField(mix(cameraPosition, position, 0.3));
-    vec4 far = sampleLightField(mix(cameraPosition, position, 0.75));
-    float glow = dot(near.rgb + far.rgb, vec3(0.2126, 0.7152, 0.0722)) * 0.06;
-    return clamp(0.5 * (near.a + far.a) + glow, 0.22, 1.05);
-}

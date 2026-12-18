@@ -5,11 +5,11 @@ import { typedKeys } from '../shared/objects';
 import type { Beam } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
 import type { LightBehavior } from '../types/lights';
+import { createBeamMaterial } from './beamMaterial';
 import { type MaterialKey, materialCatalog } from './materialCatalog';
 import type { EmissiveSpec, GlassSpec, MaterialSpec, StandardSpec } from './materialSpec';
-import { createBeamMaterial } from './beamMaterial';
 import type { SharedUniforms } from './sharedUniforms';
-import { patchSurface } from './surfaceShader';
+import { patchSurface, patchUnlitFog } from './surfaceShader';
 import { type GpuTextures, toGpuTextures } from './textures/gpuTextures';
 import { TextureBaker } from './textures/TextureBaker';
 import { createVolumeMaterial } from './volumeMaterial';
@@ -123,8 +123,11 @@ export class MaterialLibrary {
                 return this.createStandard(spec);
             case 'emissive':
                 return this.registerDaylight(spec, this.createEmissive(spec));
-            case 'glass':
-                return createGlass(spec);
+            case 'glass': {
+                const glass = createGlass(spec);
+                patchSurface(glass, { kind: 'standard' }, this.shared);
+                return glass;
+            }
             case 'water':
                 return createWaterMaterial(spec, this.shared);
             case 'volume':
@@ -158,7 +161,9 @@ export class MaterialLibrary {
 
     private createEmissive(spec: EmissiveSpec): MeshBasicMaterial {
         const map = this.texturesOf(spec)?.map ?? null;
-        return new MeshBasicMaterial({ color: new Color(spec.color).multiplyScalar(spec.luminance), map });
+        const material = new MeshBasicMaterial({ color: new Color(spec.color).multiplyScalar(spec.luminance), map });
+        patchUnlitFog(material, this.shared);
+        return material;
     }
 
     private registerDaylight(spec: EmissiveSpec, material: MeshBasicMaterial): MeshBasicMaterial {

@@ -40,8 +40,11 @@ export class PlanarReflection {
         private readonly shared: SharedUniforms,
         private scale: number,
         private readonly height = 0,
+        /** A layer the mirror shows besides the default, such as the sky and glowing air. */
+        extraLayer?: number,
     ) {
         shared.u_reflectionMap.value = this.target.texture;
+        if (extraLayer !== undefined) this.mirrorCamera.layers.enable(extraLayer);
     }
 
     setSize(width: number, height: number, scale = this.scale): void {

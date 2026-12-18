@@ -40,6 +40,14 @@ export type Soundscape = {
     eventsPerMinute: number;
 };
 
+/**
+ * How a zone softens the box of its rooms. Where two solid walls meet, the corner rounds off over
+ * `cornerRadius` metres. Indoors, `ceilingCove` curves the walls into the ceiling and `floorCove` into
+ * the floor, each over that many metres. With `arches`, wide openings to or from the zone get an arched
+ * head. Left out, edges stay sharp.
+ */
+export type ZoneForm = { cornerRadius?: number; ceilingCove?: number; floorCove?: number; arches?: boolean };
+
 export type ZoneDefinition = {
     label: string;
     /** Fill on the minimap. */
@@ -50,6 +58,7 @@ export type ZoneDefinition = {
     /** Where wall tiles (or a skirting board) give way to the upper finish. */
     wainscotHeight: number;
     materials: { floor: MaterialKey; ceiling: MaterialKey; wallLower: MaterialKey; wallUpper: MaterialKey };
+    form?: ZoneForm;
     /** Rolling ground: the highest a dune or hill rises, in metres. Flat when left out. */
     terrain?: { amplitude: number };
     /** Relative odds of each opening kind on an edge between two chunks of this zone. */

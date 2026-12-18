@@ -1,0 +1,253 @@
+import { Color } from 'three';
+import { worldConfig } from '../../design/worldConfig';
+import { zones } from '../../design/zones';
+import { smoothstep } from '../../shared/math';
+import type { Vec2 } from '../../types/geometry';
+import type { ChunkCoordinates, EdgeShape, Side, ZoneId } from '../../types/world';
+import type { Atmosphere } from '../../types/zones';
+
+/**
+ * Where each quantity sits in an atmosphere vector. Colours are linear and already scaled by their
+ * intensity. The first {@link textureLayers} groups of four go to the GPU, one texture layer each.
+ */
+export const channels = {
+    /** Hemisphere fill from above; `environment` scales image-based light. Layer 0. */
+    sky: 0,
+    environment: 3,
+    /** Hemisphere fill from below; `reflection` is how much floors mirror. Layer 1. */
+    ground: 4,
+    reflection: 7,
+    /** Sunlight, or moonlight. Layer 2. */
+    sun: 8,
+    exposure: 11,
+    /** Haze colour and its density per metre. Layer 3. */
+    fog: 12,
+    fogDensity: 15,
+    /** The sky straight up, and how many stars show in it. Layer 4. */
+    zenith: 16,
+    stars: 19,
+    /** The final grade's multiplier, CPU only. */
+    tint: 20,
+} as const;
+
+export const vectorLength = 24;
+export const textureLayers = 5;
+
+const linear = (hex: string, scale = 1): [number, number, number] => {
+    const color = new Color(hex);
+    return [color.r * scale, color.g * scale, color.b * scale];
+};
+
+/** An atmosphere flattened into numbers that blend linearly. */
+export const atmosphereVector = (atmosphere: Atmosphere): Float32Array => {
+    const vector = new Float32Array(vectorLength);
+    const { hemisphere } = atmosphere;
+    vector.set(linear(hemisphere.skyColor, hemisphere.intensity), channels.sky);
+    vector[channels.environment] = atmosphere.environment.intensity;
+    vector.set(linear(hemisphere.groundColor, hemisphere.intensity), channels.ground);
+    vector[channels.reflection] = atmosphere.reflection.intensity;
+    vector.set(linear(atmosphere.sun.color, atmosphere.sun.intensity), channels.sun);
+    vector[channels.exposure] = atmosphere.exposure;
+    vector.set(linear(atmosphere.fog.color), channels.fog);
+    vector[channels.fogDensity] = atmosphere.fog.densityPerMeter;
+    vector.set(linear(atmosphere.sky.zenithColor), channels.zenith);
+    vector[channels.stars] = atmosphere.sky.stars;
+    vector.set(atmosphere.grade.tint, channels.tint);
+    return vector;
+};
+
+const zoneVectors = new Map<ZoneId, Float32Array>();
+
+const vectorOf = (zone: ZoneId): Float32Array => {
+    let vector = zoneVectors.get(zone);
+    if (!vector) {
+        vector = atmosphereVector(zones[zone].atmosphere);
+        zoneVectors.set(zone, vector);
+    }
+    return vector;
+};
+
+/** What the blend reads of the world plan. */
+export type AtmosphereWorld = {
+    zoneOf: (coordinates: ChunkCoordinates) => ZoneId;
+    edgeOf: (coordinates: ChunkCoordinates, side: Side) => EdgeShape;
+};
+
+/**
+ * How far one place's air reaches into the next, in metres: through a wide-open edge indoors, and
+ * between two open-air places, whose sky is one. Narrower passages carry it a fraction of that.
+ */
+export const blendConfig = {
+    indoorReach: 6,
+    outdoorReach: 14,
+    passage: { wall: 0, door: 0.4, wide: 0.75, open: 1 },
+    /** Between two open-air chunks even a façade lets the sky through, over its top. */
+    outdoorPassage: 0.6,
+} as const;
+
+/**
+ * How a neighbour's air reaches into a chunk: its atmosphere, how far it carries, and for a side
+ * neighbour joined by a door or a wide opening, the span along the edge it comes in through.
+ */
+type Link = { vector: Float32Array; dx: number; dz: number; reach: number; span?: Vec2 };
+
+type Cell = {
+    vector: Float32Array;
+    outdoor: boolean;
+    edges?: Record<Side, EdgeShape>;
+    links?: Link[];
+    /** How far from its border any neighbour's air still counts: deeper in, the chunk's air is its own. */
+    maxReach?: number;
+};
+
+/** How far chunk-local `(u, v)` lies from where a neighbour's air comes in. */
+const linkDistance = ({ dx, dz, span }: Link, u: number, v: number): number => {
+    const size = worldConfig.chunkSize;
+    const gapX = dx < 0 ? u : dx > 0 ? size - u : 0;
+    const gapZ = dz < 0 ? v : dz > 0 ? size - v : 0;
+    if (dx !== 0 && dz !== 0) return Math.hypot(gapX, gapZ);
+    if (!span) return gapX + gapZ;
+
+    const along = dz !== 0 ? u : v;
+    const spanGap = Math.max(0, span[0] - along, along - span[1]);
+    return spanGap > 0 ? Math.hypot(gapX + gapZ, spanGap) : gapX + gapZ;
+};
+
+const sideToward = (dx: number, dz: number): Side => (dx < 0 ? 'w' : dx > 0 ? 'e' : dz < 0 ? 'n' : 's');
+
+const neighbourOffsets = [-1, 0, 1]
+    .flatMap((dz) => [-1, 0, 1].map((dx) => [dx, dz] as const))
+    .filter(([dx, dz]) => dx !== 0 || dz !== 0);
+
+/**
+ * The atmospheres of a square of chunks, blended across their borders: open-air places melt into one
+ * another over a long stretch, rooms take in a little of the air beyond their doorways, and walls keep
+ * each side to itself.
+ *
+ * A neighbour's air counts against 1 for the chunk's own. It comes in through the opening between them,
+ * fading over a reach that narrower passages shorten, and right at the opening it counts as much as the
+ * chunk's own, so the light never jumps at a threshold.
+ */
+export class AtmosphereGrid {
+    private readonly cells: Cell[];
+    private readonly width: number;
+    private readonly first: ChunkCoordinates;
+
+    /** Covers the chunks within `radius` of `center`, plus a ring of their neighbours. */
+    constructor(
+        private readonly world: AtmosphereWorld,
+        readonly center: ChunkCoordinates,
+        readonly radius: number,
+    ) {
+        this.width = radius * 2 + 3;
+        this.first = { x: center.x - radius - 1, z: center.z - radius - 1 };
+        this.cells = Array.from({ length: this.width * this.width }, (_, index) => {
+            const zone = world.zoneOf({
+                x: this.first.x + (index % this.width),
+                z: this.first.z + Math.floor(index / this.width),
+            });
+            return { vector: vectorOf(zone), outdoor: zones[zone].enclosure === 'outdoor' };
+        });
+    }
+
+    /** Whether any chunk within `radius` of the centre has a sun (or moon) worth casting shadows. */
+    hasSunWithin(radius: number): boolean {
+        for (let dz = -radius; dz <= radius; dz++) {
+            for (let dx = -radius; dx <= radius; dx++) {
+                const { vector } = this.cell(this.center.x + dx, this.center.z + dz);
+                if (vector[channels.sun] + vector[channels.sun + 1] + vector[channels.sun + 2] > 0.05) return true;
+            }
+        }
+        return false;
+    }
+
+    /** The blended atmosphere at world point `(x, z)`, written into `out`. */
+    blendAt(x: number, z: number, out: Float32Array): void {
+        const size = worldConfig.chunkSize;
+        const cx = Math.floor(x / size);
+        const cz = Math.floor(z / size);
+        const u = x - cx * size;
+        const v = z - cz * size;
+        const own = this.cell(cx, cz);
+        out.set(own.vector);
+        const links = this.linksOf(own, cx, cz);
+        if (Math.min(u, v, size - u, size - v) >= (own.maxReach ?? 0)) return;
+
+        let total = 1;
+        for (const link of links) {
+            const distance = linkDistance(link, u, v);
+            if (distance >= link.reach) continue;
+
+            const weight = smoothstep(link.reach, 0, distance);
+            total += weight;
+            for (let index = 0; index < vectorLength; index++) out[index] += link.vector[index] * weight;
+        }
+        if (total === 1) return;
+
+        for (let index = 0; index < vectorLength; index++) out[index] /= total;
+    }
+
+    /** The neighbours whose air reaches into chunk `(cx, cz)`, worked out once per chunk. */
+    private linksOf(own: Cell, cx: number, cz: number): Link[] {
+        if (own.links) return own.links;
+
+        const links = neighbourOffsets.flatMap(([dx, dz]) => {
+            const link = this.linkTo(own, cx, cz, dx, dz);
+            return link ? [link] : [];
+        });
+        own.links = links;
+        own.maxReach = Math.max(0, ...links.map((link) => link.reach));
+        return links;
+    }
+
+    private linkTo(own: Cell, cx: number, cz: number, dx: number, dz: number): Link | undefined {
+        const neighbour = this.cell(cx + dx, cz + dz);
+        const outdoors = own.outdoor && neighbour.outdoor;
+        let passage: number;
+        let span: Vec2 | undefined;
+        if (dx === 0 || dz === 0) {
+            const edge = this.edgesOf(cx, cz)[sideToward(dx, dz)];
+            passage = this.passageOf(edge, outdoors);
+            if (!outdoors && 'start' in edge) span = [edge.start, edge.end];
+        } else {
+            // Round the corner either way: through the side neighbour across x, or the one across z.
+            const [sideX, sideZ] = [sideToward(dx, 0), sideToward(0, dz)];
+            const [besideX, besideZ] = [this.cell(cx + dx, cz), this.cell(cx, cz + dz)];
+            const viaX =
+                this.passageOf(this.edgesOf(cx, cz)[sideX], own.outdoor && besideX.outdoor) *
+                this.passageOf(this.edgesOf(cx + dx, cz)[sideZ], outdoors);
+            const viaZ =
+                this.passageOf(this.edgesOf(cx, cz)[sideZ], own.outdoor && besideZ.outdoor) *
+                this.passageOf(this.edgesOf(cx, cz + dz)[sideX], outdoors);
+            passage = 0.5 * (viaX + viaZ);
+        }
+        const reach = (outdoors ? blendConfig.outdoorReach : blendConfig.indoorReach) * passage;
+        if (reach < 0.05) return undefined;
+        return { vector: neighbour.vector, dx, dz, reach, ...(span ? { span } : {}) };
+    }
+
+    private passageOf(edge: EdgeShape, outdoors: boolean): number {
+        const passage = blendConfig.passage[edge.kind];
+        return outdoors ? Math.max(passage, blendConfig.outdoorPassage) : passage;
+    }
+
+    private cell(x: number, z: number): Cell {
+        const column = Math.min(this.width - 1, Math.max(0, x - this.first.x));
+        const row = Math.min(this.width - 1, Math.max(0, z - this.first.z));
+        return this.cells[column + row * this.width];
+    }
+
+    private edgesOf(x: number, z: number): Record<Side, EdgeShape> {
+        const cell = this.cell(x, z);
+        if (!cell.edges) {
+            const coordinates = { x, z };
+            cell.edges = {
+                n: this.world.edgeOf(coordinates, 'n'),
+                e: this.world.edgeOf(coordinates, 'e'),
+                s: this.world.edgeOf(coordinates, 's'),
+                w: this.world.edgeOf(coordinates, 'w'),
+            };
+        }
+        return cell.edges;
+    }
+}
