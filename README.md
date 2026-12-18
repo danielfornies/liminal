@@ -135,6 +135,12 @@ Now and then the world forgets what a place is for. After a room is built and be
 - a chandelier in the open air
 - a cable that hangs out of the dark
 - a door in a solid wall that opens onto bricks, a painted sky or nothing
+- a sculpture: a figure, a veiled bust, a cast of someone mourning, sometimes sunk into the floor or turned away
+- a colossus: a giant head, a hand rising from the ground, a toppled or buried figure, scaled to the room's headroom
+- a tableau: figures frozen around a supper table, a family, a congregation, a sleeper, a vigil, an embrace
+- paintings on an easel or the walls, of faceless portraits, corridors, shores, windows and houses at night, some turned to face the wall
+
+Every room is also dressed after it is built (`design/dressing.ts`): each zone has its own odds of art (`design/artworks.ts`), furniture from a wide catalogue (`design/furnishings.ts`) and tableaux, on a random stream of its own. The home furniture lives in `construction/props/homeProps.ts`; statues, figures and colossi are in `construction/props/sculptureProps.ts` and `figures.ts`.
 
 How strange a place gets follows a slow `strangenessAt` noise over the world, so whole wings stay ordinary while others drift into the uncanny; the odds and wing size are in `oddityConfig`. Oddities draw on their own random stream, so they never disturb the rooms they visit. Props can now be tilted and scaled (`PropPlacement.pose`), and their colliders scale with them.
 

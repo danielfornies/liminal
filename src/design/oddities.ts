@@ -23,6 +23,27 @@ import {
     addUrn,
 } from '../construction/props/grandProps';
 import {
+    addBirdcage,
+    addBookcase,
+    addCoatStand,
+    addDiningTable,
+    addDressForm,
+    addFloorLamp,
+    addGramophone,
+    addGrandfatherClock,
+    addIronBed,
+    addMannequin,
+    addRockingChair,
+    addSofa,
+    addStandingMirror,
+    addSuitcases,
+    addTelephoneTable,
+    addTelevision,
+    addUprightPiano,
+    addWardrobe,
+    addWheelchair,
+} from '../construction/props/homeProps';
+import {
     addConferenceTable,
     addCrtMonitor,
     addDesk,
@@ -32,6 +53,7 @@ import {
 } from '../construction/props/officeProps';
 import { addSwingSet } from '../construction/props/outdoorProps';
 import { addBucket, addSaunaStove } from '../construction/props/saunaProps';
+import { addDollhouse, addEasel, addPram, addRockingHorse, addTricycle } from '../construction/props/sculptureProps';
 import { addBench, addLounger, addPlant } from '../construction/props/spaProps';
 import { lerp } from '../shared/math';
 import { typedKeys } from '../shared/objects';
@@ -41,6 +63,15 @@ import type { PropPlacement, PropPose, QuarterTurns, Rect, Vec2 } from '../types
 import { type FloorRegion, type Side, sides, type ZoneId } from '../types/world';
 import { regionContains } from '../world/WorldPhysics';
 import { claimFreeSpot } from './archetypes/recipes';
+import {
+    addArtwork,
+    addTableau,
+    artHeadroom,
+    hangPaintings,
+    paintingSubjects,
+    pickPiece,
+    placePiece,
+} from './artworks';
 import { indoorStyle } from './doors';
 import { chunkStrangeness } from './strangeness';
 import { worldConfig } from './worldConfig';
@@ -58,8 +89,8 @@ export const oddityConfig = {
     dreamBonus: 0.25,
 } as const;
 
-/** Where things belong. An object is strange anywhere but its home. */
-type Home = 'bath' | 'office' | 'grand' | 'street' | 'land' | 'dream';
+/** Where things belong. An object is strange anywhere but its home; nowhere here is a house. */
+type Home = 'bath' | 'office' | 'grand' | 'street' | 'land' | 'dream' | 'house';
 
 const homes: Record<ZoneId, Home> = {
     spa: 'bath',
@@ -154,11 +185,64 @@ const strays: Stray[] = [
         height: 0.95,
         draw: (context, placement) => addPlainChair(context, placement),
     },
+    {
+        home: 'house',
+        size: [2, 0.95],
+        height: 0.95,
+        draw: (context, placement) =>
+            addSofa(context, placement, context.random.pick(['fabric', 'velvet', 'damask'] as const)),
+    },
+    {
+        home: 'house',
+        size: [0.5, 0.5],
+        height: 1.75,
+        draw: (context, placement) => addFloorLamp(context, placement, context.random.chance(0.7)),
+    },
+    {
+        home: 'house',
+        size: [0.6, 0.45],
+        height: 2.35,
+        draw: (context, placement) => addGrandfatherClock(context, placement),
+    },
+    {
+        home: 'house',
+        size: [1.6, 1.25],
+        height: 1.3,
+        draw: (context, placement) => addUprightPiano(context, placement),
+    },
+    { home: 'house', size: [1.2, 0.65], height: 2.1, draw: (context, placement) => addWardrobe(context, placement) },
+    {
+        home: 'house',
+        size: [0.8, 0.55],
+        height: 1.75,
+        draw: (context, placement) => addStandingMirror(context, placement),
+    },
+    {
+        home: 'house',
+        size: [0.75, 0.5],
+        height: 1.25,
+        draw: (context, placement) => addTelevision(context, placement, context.random.chance(0.5)),
+    },
+    { home: 'house', size: [0.5, 0.4], height: 0.8, draw: addTelephoneTable },
+    { home: 'house', size: [0.75, 0.45], height: 1.9, draw: addBirdcage },
+    { home: 'house', size: [0.6, 0.8], height: 1.2, draw: (context, placement) => addRockingChair(context, placement) },
+    { home: 'house', size: [0.6, 0.6], height: 1.6, draw: (context, placement) => addDressForm(context, placement) },
+    { home: 'house', size: [0.6, 0.6], height: 1.9, draw: addCoatStand },
+    { home: 'house', size: [0.5, 0.5], height: 1.3, draw: addGramophone },
+    { home: 'house', size: [1, 2.1], height: 1.05, draw: (context, placement) => addIronBed(context, placement) },
+    { home: 'house', size: [1.2, 0.35], height: 2.1, draw: (context, placement) => addBookcase(context, placement) },
+    { home: 'house', size: [0.7, 0.9], height: 1, draw: addWheelchair },
+    { home: 'house', size: [0.6, 0.6], height: 1.8, draw: (context, placement) => addMannequin(context, placement) },
+    { home: 'house', size: [0.85, 0.55], height: 0.7, draw: addSuitcases },
+    { home: 'house', size: [0.5, 1.2], height: 1, draw: (context, placement) => addRockingHorse(context, placement) },
+    { home: 'house', size: [0.65, 1.15], height: 1.05, draw: (context, placement) => addPram(context, placement) },
+    { home: 'house', size: [0.6, 0.65], height: 0.65, draw: (context, placement) => addTricycle(context, placement) },
+    { home: 'house', size: [1.15, 0.85], height: 1.6, draw: (context, placement) => addDollhouse(context, placement) },
 ];
 
 /** Everyday things to blow up to a giant's size or shrink to a doll's. */
 const resizable: Stray[] = [
-    ...strays.filter((stray) => stray.size[0] < 1 && stray.size[1] < 1),
+    ...strays.filter((stray) => stray.size[0] < 1.25 && stray.size[1] < 1.25),
     { home: 'bath', size: [0.4, 0.4], height: 0.4, draw: addBucket },
 ];
 
@@ -263,6 +347,25 @@ const furnitureSets: FurnitureSet[] = [
                 for (const side of [-1, 1] as const)
                     addOfficeChair(context, { position: [x, side * 0.85], turns: side > 0 ? 2 : 0 });
         },
+    },
+    {
+        size: [2.6, 1.8],
+        height: 1.75,
+        draw: (context) => {
+            addSofa(context, { position: [0, -0.3], turns: 0 }, 'fabric');
+            addFloorLamp(context, { position: [1.1, -0.5], turns: 0 });
+            addTelevision(context, { position: [0, 0.65], turns: 2 }, true);
+        },
+    },
+    {
+        size: [2.2, 2.2],
+        height: 1.05,
+        draw: (context) => addDiningTable(context, { position: [0, 0], turns: 0 }, { seats: 4 }),
+    },
+    {
+        size: [1.8, 1.5],
+        height: 1.3,
+        draw: (context) => addUprightPiano(context, { position: [0, -0.2], turns: 0 }),
     },
     {
         size: [2.4, 2],
@@ -711,6 +814,66 @@ const endlessCable = (context: ChunkContext, random: SeededRandom): boolean => {
     return true;
 };
 
+/**
+ * A statue or a sculpture in a room that never asked for one: a figure on a plinth, a bust, a veiled
+ * shape, someone cast in plaster in a chair, a head the size of a car. Now and then it has its back turned,
+ * or it lists into the floor as if the floor were water.
+ */
+const sculpture = (context: ChunkContext, random: SeededRandom): boolean => {
+    const piece = pickPiece(context, random, random.chance(0.3) ? 'large' : 'small');
+    if (!piece) return false;
+    if (random.chance(0.2)) {
+        const sunk = piece.height * random.range(0.15, 0.35);
+        const tilted = {
+            ...piece,
+            draw: (placement: PropPlacement) =>
+                piece.draw({
+                    ...placement,
+                    pose: { pitch: random.range(-0.2, 0.2), roll: random.range(-0.15, 0.15) },
+                    elevation: context.groundHeight(placement.position) - sunk,
+                }),
+        };
+        return placePiece(context, random, tilted);
+    }
+    return placePiece(context, random, piece, { averted: random.chance(0.35) });
+};
+
+/**
+ * Something too big for the place: a giant kneeling under the ceiling, a head that fills the room, a hand
+ * reaching out of the floor, a colossus fallen on its back across a street or buried to the chest in sand.
+ */
+const colossus = (context: ChunkContext, random: SeededRandom): boolean =>
+    addArtwork(context, random, artHeadroom(context) > 5 || random.chance(0.4) ? 'colossal' : 'large', {
+        averted: random.chance(0.4),
+        clearance: 1.1,
+    });
+
+/** People cast where they were at one moment of their lives: at dinner, asleep, waiting, holding each other. */
+const tableau = (context: ChunkContext, random: SeededRandom): boolean => addTableau(context, random);
+
+/**
+ * Pictures where nobody hangs pictures: portraits without faces, a corridor like this one, a figure at a
+ * window, a lit house far off; some turned to face the wall, or one standing on an easel in the middle of things.
+ */
+const paintings = (context: ChunkContext, random: SeededRandom): boolean => {
+    if (random.chance(0.25)) {
+        const subject = random.pick(paintingSubjects);
+        const piece = {
+            half: [0.5, 0.6] as Vec2,
+            height: 1.9,
+            draw: (placement: PropPlacement) => addEasel(context, placement, subject),
+        };
+        if (placePiece(context, random, piece)) return true;
+    }
+    return (
+        hangPaintings(context, random, {
+            count: random.integer(1, 4),
+            turnedOdds: 0.3,
+            frame: random.pick(['gold', 'teak', 'metalDark', 'woodPanel'] as const),
+        }) > 0
+    );
+};
+
 type Oddity = {
     /** Relative odds in a given room; 0 when it cannot happen there. */
     weight: (context: ChunkContext) => number;
@@ -749,6 +912,13 @@ const oddities = {
         place: strayChandelier,
     },
     endlessCable: { weight: (context) => (headroom(context) > 3.6 ? 0.9 : 0), place: endlessCable },
+    sculpture: { weight: (context) => (headroom(context) > 2 ? 3.4 : 0), place: sculpture },
+    colossus: {
+        weight: (context) => (context.isOutdoor ? 2.8 : headroom(context) > 5 ? 2 : headroom(context) > 2.4 ? 1.1 : 0),
+        place: colossus,
+    },
+    tableau: { weight: (context) => (headroom(context) > 2.2 ? (context.isOutdoor ? 1.2 : 2.2) : 0), place: tableau },
+    paintings: { weight: (context) => (context.isOutdoor ? 0.7 : 1.8), place: paintings },
 } satisfies Record<string, Oddity>;
 
 export type OddityId = keyof typeof oddities;

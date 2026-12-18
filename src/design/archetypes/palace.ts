@@ -13,10 +13,15 @@ import {
     roomCentre,
 } from '../../construction/floorPlan';
 import { addBanquette, addChandelier, addFlushLight, addUrn } from '../../construction/props/grandProps';
+import { addStatue } from '../../construction/props/sculptureProps';
 import { buildInteriorWall } from '../../construction/walls';
+import { paintingMaterials } from '../../materials/catalog/artMaterials';
+import { paintingAspect } from '../../materials/textures/paintingTexture';
 import { rectAround } from '../../shared/rect';
-import type { Rect, Vec2 } from '../../types/geometry';
-import type { Side } from '../../types/world';
+import type { Rect } from '../../types/geometry';
+import { oppositeSide, type Side } from '../../types/world';
+import { addArtwork, linePlinths, paintingSubjects, pieceOf } from '../artworks';
+import { furnishAgainstWall } from '../furnishings';
 import type { Archetype } from './archetype';
 import { addRoomWallPanel, backWallOf } from './planRecipes';
 import {
@@ -87,6 +92,7 @@ const mirrorGallery: Archetype = {
         for (const along of gridCenters(size, 5.33))
             addChandelier(context, frame.point(along, size / 2), ceilingHeight - 4, 1.3);
         banquettes(context, frame);
+        if (context.random.chance(0.45)) linePlinths(context, context.random, context.random.integer(1, 2));
     },
 };
 
@@ -115,11 +121,27 @@ const grandStair: Archetype = {
             frame.rect([middle - 2.4, middle + 2.4], [middle - 1.4, middle + 1.4]),
             height + 0.006,
         );
+        const statues = random.chance(0.5);
+        const pose = random.pick(['standing', 'mourning', 'reaching', 'coveringEyes', 'praying'] as const);
+        const stone = random.pick(['marbleWhite', 'bronze', 'plasterCast'] as const);
         for (const along of [middle - 1.6, middle + 1.6]) {
             for (const across of [middle - 2.1, middle + 2.1]) {
-                addUrn(context, { position: frame.point(along, across), turns: 0, elevation: height }, 1.4);
+                const position = frame.point(along, across);
+                if (statues)
+                    addStatue(
+                        context,
+                        { position, turns: frame.facingAlong(along < middle ? -1 : 1), elevation: height },
+                        {
+                            pose,
+                            material: stone,
+                            plinth: 'marbleChecker',
+                            plinthHeight: 0.6,
+                        },
+                    );
+                else addUrn(context, { position, turns: 0, elevation: height }, 1.4);
             }
         }
+        if (random.chance(0.35)) addArtwork(context, random, 'large');
         addChandelier(context, [middle, middle], ceilingHeight - 4.2, 1.6);
         for (const along of [1.6, size - 1.6]) {
             for (const across of [middle - 4.6, middle + 4.6]) {
@@ -139,6 +161,23 @@ const grandStair: Archetype = {
     },
 };
 
+/**
+ * An urn either side of a doorway, `offset` across from the middle of the room at `along`; or, now and then,
+ * a pair of busts looking into the room on side `sign`.
+ */
+const flankDoorway = (context: ChunkContext, frame: AxisFrame, along: number, offset: number, sign: 1 | -1): void => {
+    const { random } = context;
+    const middle = context.size / 2;
+    const busts = random.chance(0.4);
+    for (const across of [middle + offset, middle - offset]) {
+        const spot = frame.point(along, across);
+        if (!context.placement.claim(rectAround(spot, 0.36))) continue;
+        const bust = busts && pieceOf(context, random, 'bust');
+        if (bust) bust.draw({ position: spot, turns: frame.facingAlong(sign) });
+        else addUrn(context, { position: spot, turns: turnsToward([0, 1]) }, 1.5);
+    }
+};
+
 const enfilade: Archetype = {
     zone: 'palace',
     label: 'Enfilade',
@@ -154,14 +193,8 @@ const enfilade: Archetype = {
                 thickness: 0.4,
                 openings: [{ start: middle - doorway / 2, end: middle + doorway / 2, height: 5 }],
             });
-            for (const sign of [-1, 1]) {
-                const position: Vec2 = frame.point(along + sign * 0.6, middle + (doorway / 2 + 0.5));
-                const mirrored: Vec2 = frame.point(along + sign * 0.6, middle - (doorway / 2 + 0.5));
-                for (const spot of [position, mirrored]) {
-                    if (context.placement.claim(rectAround(spot, 0.36)))
-                        addUrn(context, { position: spot, turns: turnsToward([0, 1]) }, 1.5);
-                }
-            }
+            for (const sign of [-1, 1] as const)
+                flankDoorway(context, frame, along + sign * 0.6, doorway / 2 + 0.5, sign);
         }
         for (let room = 0; room < 3; room++) {
             const along = (rooms[room] + rooms[room + 1]) / 2;
@@ -217,18 +250,36 @@ const stateApartments: Archetype = {
             addChandelier(context, point, ceilingHeight - 3.2, 0.6);
             chandeliers++;
         }
+        if (random.chance(0.6)) linePlinths(context, random, random.integer(1, 2));
         for (const room of random.shuffle(openRooms(plan))) {
             if (chandeliers < 7) addChandelier(context, roomCentre(room), ceilingHeight - 3.6, 0.7);
             else addFlushLight(context, roomCentre(room), 8);
             chandeliers++;
             const back = backWallOf(room);
-            addRoomWallPanel(context, room, back, 1.8, [0.9, ceilingHeight - 3], 'chrome', 'gold');
+            if (random.chance(0.6))
+                addRoomWallPanel(context, room, back, 1.8, [0.9, ceilingHeight - 3], 'chrome', 'gold');
+            else {
+                const subject = random.pick(paintingSubjects);
+                const width = random.range(1.6, 2.6);
+                const bottom = random.range(1.6, 2.4);
+                addRoomWallPanel(
+                    context,
+                    room,
+                    back,
+                    width,
+                    [bottom, bottom + width / paintingAspect[subject]],
+                    paintingMaterials[subject],
+                    'gold',
+                );
+            }
             const bench = claimBench(context, room.rect, back);
             if (bench) addBanquette(context, bench, 2);
             if (random.chance(0.5)) {
                 const urn = claimUrn(context, room.rect, back);
                 if (urn) addUrn(context, urn, 1.5);
             }
+            if (random.chance(0.4))
+                furnishAgainstWall(context, random, room.rect, oppositeSide[back], 'palace', random.range(-1.5, 1.5));
         }
     },
 };

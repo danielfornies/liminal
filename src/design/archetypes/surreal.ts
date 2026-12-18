@@ -8,11 +8,20 @@ import { addDoorToNowhere, addPaintedSky, addWallFlat } from '../../construction
 import { addWallPanel, addWindowRow } from '../../construction/elements/wallDecor';
 import { addStreetLamp } from '../../construction/props/cityProps';
 import { addArmchair, addBanquette, addBed, addLampTable } from '../../construction/props/grandProps';
+import {
+    addFloorLamp,
+    addGrandfatherClock,
+    addRockingChair,
+    addSofa,
+    addTelevision,
+} from '../../construction/props/homeProps';
 import { addCrtMonitor, addDesk, addOfficeChair } from '../../construction/props/officeProps';
+import { drawPainting } from '../../construction/props/sculptureProps';
 import { addLounger } from '../../construction/props/spaProps';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { Axis, QuarterTurns, Vec2 } from '../../types/geometry';
 import type { ZoneId } from '../../types/world';
+import { paintingSubjects } from '../artworks';
 import type { Archetype } from './archetype';
 import {
     axisFrame,
@@ -307,17 +316,26 @@ const addLivingRoom = (context: ChunkContext, center: Vec2, turns: QuarterTurns)
     context.flatten(rectAround(center, 3.8));
     context.withFrame({ position: center, turns }, () => {
         context.mesh.roundedBox('hotelCarpet', [-1.8, -0.02, -1.4], [1.8, 0.025, 1.4], 0.01, 1);
-        addWallFlat(
-            context,
-            { position: [0, -2.2], turns: 0 },
-            { length: 4.8, height: 2.7, window: random.chance(0.7) },
-        );
-        addBanquette(context, { position: [0, -1.25], turns: 0 }, 2);
-        addArmchair(context, { position: [-1.55, 0.2], turns: 1, pose: { yaw: -0.3 } });
-        addLampTable(context, { position: [1.5, -1.25], turns: 0 });
-        context.mesh.roundedBox('teak', [-0.5, 0, 1.45], [0.5, 0.5, 1.95], 0.02, 1);
-        context.addBoxCollider({ x0: -0.5, z0: 1.45, x1: 0.5, z1: 1.95 });
-        addCrtMonitor(context, { position: [0, 1.75], turns: 2, elevation: 0.5 - 0.755 }, true);
+        const window = random.chance(0.7);
+        addWallFlat(context, { position: [0, -2.2], turns: 0 }, { length: 4.8, height: 2.7, window });
+        if (random.chance(0.6))
+            addSofa(context, { position: [0, -1.2], turns: 0 }, random.pick(['fabric', 'velvet', 'damask'] as const));
+        else addBanquette(context, { position: [0, -1.25], turns: 0 }, 2);
+        if (random.chance(0.7)) addArmchair(context, { position: [-1.55, 0.2], turns: 1, pose: { yaw: -0.3 } });
+        else addRockingChair(context, { position: [-1.5, 0.2], turns: 1, pose: { yaw: -0.3 } });
+        if (random.chance(0.5)) addLampTable(context, { position: [1.5, -1.25], turns: 0 });
+        else addFloorLamp(context, { position: [1.45, -1.4], turns: 0 });
+        if (random.chance(0.5)) {
+            context.mesh.roundedBox('teak', [-0.5, 0, 1.45], [0.5, 0.5, 1.95], 0.02, 1);
+            context.addBoxCollider({ x0: -0.5, z0: 1.45, x1: 0.5, z1: 1.95 });
+            addCrtMonitor(context, { position: [0, 1.75], turns: 2, elevation: 0.5 - 0.755 }, true);
+        } else addTelevision(context, { position: [0, 1.7], turns: 2 }, true);
+        const wallFlat = random.weighted({ painting: window ? 0 : 2, clock: 1, nothing: 1.5 });
+        if (wallFlat === 'painting')
+            context.withFrame({ position: [random.range(-0.6, 0.6), -2.14], turns: 0, elevation: 0 }, () =>
+                drawPainting(context.mesh, random.pick(paintingSubjects), random.range(0.7, 1.1), 1.3, 'gold'),
+            );
+        else if (wallFlat === 'clock') addGrandfatherClock(context, { position: [-1.9, -1.8], turns: 0 });
         addBareBulb(context, [0, 2.5, 0], { cableTop: 80, candela: 5 });
         if (random.chance(0.6))
             addDoorToNowhere(

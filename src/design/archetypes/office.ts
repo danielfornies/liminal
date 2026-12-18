@@ -15,6 +15,15 @@ import {
 } from '../../construction/floorPlan';
 import { addCeilingPipe, addShelving } from '../../construction/props/basementProps';
 import {
+    addCoatStand,
+    addDressForm,
+    addFloorLamp,
+    addMannequin,
+    addSuitcases,
+    addTelephoneTable,
+    addTelevision,
+} from '../../construction/props/homeProps';
+import {
     addBoxStack,
     addConferenceTable,
     addDesk,
@@ -25,12 +34,16 @@ import {
 } from '../../construction/props/officeProps';
 import { addPlant } from '../../construction/props/spaProps';
 import { buildInteriorWall, type WallOpening } from '../../construction/walls';
+import { paintingMaterials } from '../../materials/catalog/artMaterials';
+import { paintingAspect } from '../../materials/textures/paintingTexture';
 import type { SeededRandom } from '../../shared/random';
 import { expandRect, rectAround, rectCenter, rectsOverlap } from '../../shared/rect';
-import type { Rect, Vec2 } from '../../types/geometry';
+import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide } from '../../types/world';
+import { addArtwork, paintingSubjects } from '../artworks';
+import { furnishAgainstWall } from '../furnishings';
 import type { Archetype } from './archetype';
-import { backWallOf, dressCore, freeInRoom, lightPlan } from './planRecipes';
+import { addRoomWallPanel, backWallOf, dressCore, freeInRoom, lightPlan } from './planRecipes';
 import {
     axisFrame,
     type CeilingLightOptions,
@@ -50,16 +63,35 @@ const troffers = (context: ChunkContext, odds = { flickering: 0.06, dead: 0.08 }
     odds,
 });
 
-/** A few things left behind wherever there is room: coolers, cabinets, boxes, plants, a lone chair. */
+/** What gets left behind on an office floor, and how often. */
+const leftovers = {
+    waterCooler: [addWaterCooler, 3],
+    filingCabinet: [addFilingCabinet, 3],
+    boxes: [addBoxStack, 3],
+    plant: [(context, placement) => addPlant(context, placement), 3],
+    chair: [addOfficeChair, 3],
+    coatStand: [addCoatStand, 1.2],
+    telephone: [addTelephoneTable, 0.8],
+    floorLamp: [(context, placement) => addFloorLamp(context, placement, false), 0.6],
+    television: [(context, placement) => addTelevision(context, placement, context.random.chance(0.4)), 0.6],
+    suitcases: [addSuitcases, 0.5],
+    dressForm: [(context, placement) => addDressForm(context, placement), 0.25],
+    mannequin: [(context, placement) => addMannequin(context, placement), 0.25],
+} satisfies Record<string, [(context: ChunkContext, placement: PropPlacement) => void, number]>;
+
+/** A few things left behind wherever there is room: coolers, cabinets, boxes, plants, a lone chair, stranger things. */
 const scatterLeftovers = (context: ChunkContext, count: number): void => {
     const { random, size } = context;
-    const leftovers = [addWaterCooler, addFilingCabinet, addBoxStack, addPlant, addOfficeChair] as const;
+    const weights = Object.fromEntries(Object.entries(leftovers).map(([id, [, weight]]) => [id, weight]));
     let placed = 0;
     for (let attempt = 0; attempt < count * 4 && placed < count; attempt++) {
         const position: Vec2 = [random.range(1, size - 1), random.range(1, size - 1)];
+        // Well clear of walls, so nothing left behind plugs a doorway or a narrow passage.
+        if (!context.isClear(rectAround(position, 1.2))) continue;
         if (!context.placement.claim(rectAround(position, 0.45))) continue;
 
-        random.pick(leftovers)(context, { position, turns: randomTurns(random) });
+        const [place] = leftovers[random.weighted(weights) as keyof typeof leftovers];
+        place(context, { position, turns: randomTurns(random) });
         placed++;
     }
 };
@@ -189,6 +221,19 @@ const cellular: Archetype = {
                 context.random.chance(0.5) &&
                 claimAgainstRoomWall(context, room.rect, room.doorSide, [0.46, 0.63], 0.4, 1.2);
             if (cabinet) addFilingCabinet(context, cabinet);
+            if (context.random.chance(0.35)) {
+                const sideWall = context.random.pick(
+                    back === 'n' || back === 's' ? (['w', 'e'] as const) : (['n', 's'] as const),
+                );
+                furnishAgainstWall(
+                    context,
+                    context.random,
+                    room.rect,
+                    sideWall,
+                    'office',
+                    context.random.range(-0.5, 0.5),
+                );
+            }
         }
     },
 };
@@ -203,6 +248,9 @@ const voidOffice: Archetype = {
                 addColumn(context, [x, z], { style: 'square', radius: 0.3, material: 'wallpaper' });
         }
         ceilingLightGrid(context, troffers(context, { flickering: 0.12, dead: 0.25 }));
+        // A floor emptied of everything but the piece the lobby was once proud of.
+        if (context.random.chance(0.35))
+            addArtwork(context, context.random, context.random.chance(0.3) ? 'large' : 'small');
         scatterLeftovers(context, context.random.integer(0, 3));
     },
 };
@@ -338,6 +386,19 @@ const furnishOffice = (context: ChunkContext, room: PlanRoom): void => {
     const side = random.pick([back, oppositeSide[back]]);
     const cabinet = claimAgainstRoomWall(context, room.rect, side, [0.46, 0.63], 0.32, random.range(-1.2, 1.2));
     if (cabinet && random.chance(0.6)) addFilingCabinet(context, cabinet);
+    if (random.chance(0.22)) {
+        const subject = random.pick(paintingSubjects);
+        const width = random.range(0.6, 1);
+        addRoomWallPanel(
+            context,
+            room,
+            oppositeSide[back],
+            width,
+            [1.35, 1.35 + width / paintingAspect[subject]],
+            paintingMaterials[subject],
+            'metalDark',
+        );
+    }
     for (let attempt = 0; attempt < 3; attempt++) {
         const position: Vec2 = [
             random.range(interior.x0 + 0.4, interior.x1 - 0.4),

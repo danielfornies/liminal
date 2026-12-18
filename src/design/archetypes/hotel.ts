@@ -24,11 +24,15 @@ import {
     addReceptionDesk,
 } from '../../construction/props/grandProps';
 import { addPlant } from '../../construction/props/spaProps';
+import { paintingMaterials } from '../../materials/catalog/artMaterials';
+import { paintingAspect } from '../../materials/textures/paintingTexture';
 import { expandRect, rectAround, rectCenter } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side } from '../../types/world';
+import { addArtwork, hangPaintings, linePlinths, paintingSubjects } from '../artworks';
+import { furnishAgainstWall, furnishFreely } from '../furnishings';
 import type { Archetype } from './archetype';
-import { backWallOf, dressCore, lightPlan } from './planRecipes';
+import { addRoomWallPanel, backWallOf, dressCore, lightPlan } from './planRecipes';
 import {
     axisFrame,
     cellularPlan,
@@ -61,6 +65,9 @@ const seatingGroup = (context: ChunkContext, center: Vec2): boolean => {
     return true;
 };
 
+/** The two walls of a room either side of the line from its door to its back wall. */
+const sideWallsOf = (back: Side): [Side, Side] => (back === 'n' || back === 's' ? ['w', 'e'] : ['n', 's']);
+
 const hotelCorridor: Archetype = {
     zone: 'hotel',
     label: 'Guest corridor',
@@ -83,6 +90,15 @@ const hotelCorridor: Archetype = {
                 const cart = claimAgainstRoomWall(context, room.rect, room.doorSide, [1.1, 0.7], 1.3, -1);
                 if (cart) addLuggageCart(context, cart);
             }
+            if (random.chance(0.65))
+                furnishAgainstWall(
+                    context,
+                    random,
+                    room.rect,
+                    random.pick(sideWallsOf(back)),
+                    'guestRoom',
+                    random.range(-0.6, 0.6),
+                );
         }
     },
 };
@@ -124,6 +140,9 @@ const lobby: Archetype = {
             if (random.chance(0.75)) addPlant(context, { position, turns: 0 }, 1.6);
             else addLuggageCart(context, { position, turns: randomTurns(random) });
         }
+        furnishFreely(context, random, 'lobby', random.integer(1, 3));
+        if (random.chance(0.45)) addArtwork(context, random, 'small');
+        hangPaintings(context, random, { count: random.integer(0, 3), frame: 'gold', width: [0.8, 1.6] });
     },
 };
 
@@ -199,6 +218,8 @@ const spiralGallery: Archetype = {
         for (let attempt = 0; attempt < 16 && groups < 2; attempt++) {
             if (seatingGroup(context, [random.range(2.5, size - 2.5), random.range(2.5, size - 2.5)])) groups++;
         }
+        if (random.chance(0.5)) addArtwork(context, random, random.chance(0.3) ? 'large' : 'small');
+        if (random.chance(0.4)) furnishFreely(context, random, 'lobby', 1);
     },
 };
 
@@ -240,6 +261,28 @@ const furnishGuestRoom = (context: ChunkContext, room: PlanRoom, lampsLeft: numb
     if (random.chance(0.12)) {
         const cart = claimAgainstRoomWall(context, room.rect, oppositeSide[back], [1.1, 0.7], 0.5, random.range(-1, 1));
         if (cart) addLuggageCart(context, cart);
+    }
+    if (random.chance(0.7))
+        furnishAgainstWall(
+            context,
+            random,
+            room.rect,
+            random.pick(sideWallsOf(back)),
+            'guestRoom',
+            random.range(-0.8, 0.8),
+        );
+    if (random.chance(0.45)) {
+        const subject = random.pick(paintingSubjects);
+        const width = random.range(0.7, 1.1);
+        addRoomWallPanel(
+            context,
+            room,
+            back,
+            width,
+            [1.5, 1.5 + width / paintingAspect[subject]],
+            paintingMaterials[subject],
+            'gold',
+        );
     }
     return stand && lit ? 1 : 0;
 };
@@ -288,6 +331,17 @@ const hotelWing: Archetype = {
     },
 };
 
+/** Seating groups out on a ballroom's floor, statues standing round it, now and then a piano or a clock. */
+const furnishBallroom = (context: ChunkContext): void => {
+    const { random, size } = context;
+    let groups = 0;
+    for (let attempt = 0; attempt < 14 && groups < 2; attempt++) {
+        if (seatingGroup(context, [random.range(3, size - 3), random.range(3, size - 3)])) groups++;
+    }
+    linePlinths(context, random, random.integer(0, 3));
+    if (random.chance(0.35)) furnishFreely(context, random, 'lobby', 1);
+};
+
 /** Doors to rooms off the gallery, shut, along the walls it runs past. */
 const galleryDoors = (context: ChunkContext, side: Side, height: number): void => {
     for (let along = 2.2; along < context.size - 2; along += context.random.range(3, 4.2)) {
@@ -304,7 +358,7 @@ const ballroomGallery: Archetype = {
     label: 'Ballroom gallery',
     weight: 1.5,
     build: (context) => {
-        const { random, size } = context;
+        const { random } = context;
         context.raiseCeiling(7.6);
         const [height, thickness] = [3.9, 0.45];
         const candidates = random.shuffle(gallerySides(context, height, thickness));
@@ -355,10 +409,7 @@ const ballroomGallery: Archetype = {
                 0.7,
             );
         }
-        let groups = 0;
-        for (let attempt = 0; attempt < 14 && groups < 2; attempt++) {
-            if (seatingGroup(context, [random.range(3, size - 3), random.range(3, size - 3)])) groups++;
-        }
+        furnishBallroom(context);
     },
 };
 

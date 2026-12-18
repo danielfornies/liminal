@@ -298,6 +298,68 @@ export class MeshBatcher {
         this.appendShape(input, shape, matrix);
     }
 
+    /**
+     * A round bar from `from` to `to` whose radius runs from `radii[0]` to `radii[1]`, capped: limbs, horns,
+     * tapering struts.
+     */
+    taperedTube(input: SlotInput, from: Vec3, to: Vec3, radii: Vec2, segments = 10): void {
+        const start = new Vector3(...from);
+        const direction = new Vector3(...to).sub(start);
+        const length = direction.length();
+        if (length < 1e-6) return;
+
+        const rotation = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), direction.normalize());
+        const middle = start.addScaledVector(direction, length / 2);
+        const matrix = scratchShapeMatrix.compose(middle, rotation, unitScale);
+        const around = this.segments(segments, 4);
+        const [bottom, top] = radii.map((radius) => Math.round(radius * 1e4) / 1e4);
+        const shape = cachedShape(
+            `taper:${bottom}:${top}:${length.toFixed(4)}:${around}`,
+            () => new CylinderGeometry(top, bottom, length, around, 1, false),
+        );
+        this.appendShape(input, shape, matrix, 'planar');
+    }
+
+    /**
+     * A sphere stretched to `radii` along its own x, y and z, its y axis turned to point along `up` and then
+     * spun `spin` radians about it: heads, torsos, pebbles, eggs, cushions.
+     */
+    ellipsoid(input: SlotInput, center: Vec3, radii: Vec3, up: Vec3 = [0, 1, 0], spin = 0, segments = 12): void {
+        const direction = new Vector3(...up).normalize();
+        const rotation = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), direction);
+        if (spin) rotation.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), spin));
+        const matrix = scratchShapeMatrix.compose(new Vector3(...center), rotation, new Vector3(...radii));
+        const around = this.segments(segments, 5);
+        const shape = cachedShape(
+            `unitSphere:${around}`,
+            () => new SphereGeometry(1, around, Math.max(4, Math.ceil(around * 0.6))),
+        );
+        this.appendShape(input, shape, matrix, 'planar');
+    }
+
+    /**
+     * A lathed solid (see {@link lathe}) squashed by `scale` along its own axes and turned by `rotation`
+     * (Euler angles, XYZ) about `base`: a flattened torso, a drape, a tilted bowl.
+     */
+    shapedLathe(
+        input: SlotInput,
+        base: Vec3,
+        profile: readonly Vec2[],
+        options: { scale?: Vec3; rotation?: Vec3; segments?: number } = {},
+    ): void {
+        const around = this.segments(options.segments ?? 20, 5);
+        const shape = cachedShape(`lathe:${profile.join(';')}:${around}`, () => {
+            const points = profile.map(([radius, height]) => new Vector2(Math.max(radius, 0), height));
+            return new LatheGeometry(points, around);
+        });
+        const matrix = scratchShapeMatrix.compose(
+            new Vector3(...base),
+            new Quaternion().setFromEuler(new Euler(...(options.rotation ?? [0, 0, 0]))),
+            new Vector3(...(options.scale ?? [1, 1, 1])),
+        );
+        this.appendShape(input, shape, matrix, 'planar');
+    }
+
     sphere(input: SlotInput, center: Vec3, radius: number, segments = 16): void {
         const matrix = scratchShapeMatrix.makeTranslation(...center);
         const around = this.segments(segments, 4);

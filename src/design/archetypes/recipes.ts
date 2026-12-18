@@ -171,6 +171,9 @@ export const cellularPlan = (context: ChunkContext, options: CellularOptions): C
             return { start: door, end: door + 1, height: 2.1 };
         });
         buildInteriorWall(context, frame.point(0, row.wallAt), frame.point(size, row.wallAt), { openings });
+        // Keep the floor either side of each door clear, so nothing put against a wall can shut a room off.
+        for (const { start, end } of openings)
+            context.placement.reserve(frame.rect([start - 0.15, end + 0.15], [row.wallAt - 1.1, row.wallAt + 1.1]));
         for (const [start, end] of spans) {
             if (end < size - 0.01)
                 buildInteriorWall(context, frame.point(end, row.across[0]), frame.point(end, row.across[1]));

@@ -18,6 +18,7 @@ import { addWallPanel } from '../../construction/elements/wallDecor';
 import { addBench, addPlant } from '../../construction/props/spaProps';
 import { rectAround, rectCenter } from '../../shared/rect';
 import type { Axis, Rect, Vec2 } from '../../types/geometry';
+import { addArtwork, pickPiece } from '../artworks';
 import type { Archetype } from './archetype';
 import { axisFrame, gridCenters, preferredAxis, quarterTurns, solidSides } from './recipes';
 
@@ -40,6 +41,19 @@ const beamsAndSlots = (context: ChunkContext, beamAxis: Axis, spacing = 4): void
                 shaftHeight: 2,
             });
     }
+};
+
+/**
+ * Now and then, with odds `chance`, a monument in the hall: a heroic figure, a head or a hand too big for
+ * any statue, a giant kneeling under the beams.
+ */
+const monument = (context: ChunkContext, chance: number): void => {
+    const { random } = context;
+    if (random.chance(chance))
+        addArtwork(context, random, random.chance(0.45) ? 'colossal' : 'large', {
+            clearance: 1.1,
+            averted: random.chance(0.3),
+        });
 };
 
 /** A concrete planter with a plant in it. */
@@ -96,6 +110,7 @@ const terraceAtrium: Archetype = {
             else if (context.placement.claim(rectAround(center, 1.1, 0.4)))
                 addBench(context, { position: center, turns: 0 }, 2);
         }
+        monument(context, 0.3);
     },
 };
 
@@ -143,6 +158,12 @@ const sunkenForum: Archetype = {
                 addColumn(context, [x, z], { style: 'square', radius: 0.5, material: 'boardConcrete' });
             }
         }
+        // A piece set in the middle of the pit under its skylight, as the forum was built for.
+        const piece = random.chance(0.45)
+            ? pickPiece(context, random, 'large', context.ceilingHeight + depth - 0.4)
+            : undefined;
+        if (piece && Math.max(...piece.half) < 1.6)
+            piece.draw({ position: [middle, middle], turns: random.pick([0, 1, 2, 3] as const), elevation: -depth });
     },
 };
 
@@ -170,6 +191,7 @@ const pillarHall: Archetype = {
             if (random.chance(0.75))
                 addSkylight(context, frame.rect([along - 0.5, along + 0.5], [0.8, size - 0.8]), { mullionSpacing: 4 });
         }
+        monument(context, 0.35);
     },
 };
 
@@ -424,6 +446,7 @@ const galleryAtrium: Archetype = {
                     cableTop: height - thickness,
                 });
         }
+        monument(context, 0.4);
         for (let attempt = 0; attempt < 6; attempt++) {
             planter(context, [random.range(well.x0 + 1.5, well.x1 - 1.5), random.range(well.z0 + 1.5, well.z1 - 1.5)]);
         }

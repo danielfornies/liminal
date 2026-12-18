@@ -1,0 +1,130 @@
+import type { ChunkContext } from '../construction/ChunkContext';
+import { hash, SeededRandom } from '../shared/random';
+import type { Vec2 } from '../types/geometry';
+import type { FloorRegion, ZoneId } from '../types/world';
+import { regionContains } from '../world/WorldPhysics';
+import { type ArtScale, addArtwork, addTableau, type PieceKind, pieceOf } from './artworks';
+import { type FurnishingPool, furnishFreely } from './furnishings';
+
+/**
+ * The last touches to a finished room, after its archetype and before anything strange: a statue in the
+ * baths, a sofa put out on the street, a piano left in a field, a giant's head half sunk in the sand.
+ * Zones that dress their own rooms (the hotel, the palace, the concrete halls, the offices) take nothing here.
+ */
+
+type Dressing = {
+    /** Odds of a piece of art, and how big. */
+    art?: { chance: number; scales: Partial<Record<ArtScale, number>> };
+    /** Odds of a statue standing in the room's pool, up to its knees in the water. */
+    inWater?: { chance: number; kinds: Partial<Record<PieceKind, number>> };
+    /** Odds of furniture from a pool, and how many pieces at most. */
+    furniture?: { chance: number; pool: FurnishingPool; most: number; neglected?: boolean };
+    /** Odds of a frozen moment: people cast at dinner, asleep, waiting. */
+    tableau?: number;
+};
+
+const dressings: Partial<Record<ZoneId, Dressing>> = {
+    spa: {
+        art: { chance: 0.35, scales: { small: 3, large: 1 } },
+        inWater: { chance: 0.15, kinds: { statue: 2, veiled: 1 } },
+        furniture: { chance: 0.15, pool: 'baths', most: 1 },
+    },
+    nightPools: {
+        art: { chance: 0.15, scales: { small: 2, large: 1 } },
+        inWater: { chance: 0.35, kinds: { statue: 3, veiled: 1.4, heroicStatue: 1 } },
+    },
+    poolrooms: {
+        art: { chance: 0.2, scales: { small: 3, large: 1 } },
+        inWater: { chance: 0.2, kinds: { statue: 1, veiled: 1.5, castPerson: 1 } },
+        tableau: 0.08,
+    },
+    sauna: { art: { chance: 0.06, scales: { small: 1 } } },
+    service: { furniture: { chance: 0.14, pool: 'baths', most: 2, neglected: true } },
+    arcade: { art: { chance: 0.08, scales: { small: 1 } }, furniture: { chance: 0.08, pool: 'dumped', most: 1 } },
+    parking: {
+        art: { chance: 0.07, scales: { small: 1, large: 1 } },
+        furniture: { chance: 0.1, pool: 'dumped', most: 2, neglected: true },
+    },
+    street: {
+        art: { chance: 0.22, scales: { small: 2, large: 2.5, colossal: 0.5 } },
+        furniture: { chance: 0.14, pool: 'dumped', most: 2, neglected: true },
+    },
+    alley: {
+        art: { chance: 0.07, scales: { small: 2, large: 1 } },
+        furniture: { chance: 0.32, pool: 'dumped', most: 3, neglected: true },
+    },
+    field: {
+        art: { chance: 0.24, scales: { large: 1, colossal: 2.5 } },
+        furniture: { chance: 0.35, pool: 'dumped', most: 2, neglected: true },
+        tableau: 0.07,
+    },
+    desert: {
+        art: { chance: 0.38, scales: { large: 1, colossal: 3 } },
+        furniture: { chance: 0.15, pool: 'dumped', most: 1, neglected: true },
+        tableau: 0.04,
+    },
+};
+
+/** A point inside the water floor `region` with `half` to spare all round, or none. */
+const pointInWater = (region: FloorRegion, random: SeededRandom, half: number): Vec2 | undefined => {
+    for (let attempt = 0; attempt < 12; attempt++) {
+        const point: Vec2 = [
+            random.range(region.x0 + half, region.x1 - half),
+            random.range(region.z0 + half, region.z1 - half),
+        ];
+        const corners: Vec2[] = [
+            [point[0] - half, point[1] - half],
+            [point[0] + half, point[1] + half],
+            [point[0] - half, point[1] + half],
+            [point[0] + half, point[1] - half],
+        ];
+        if (corners.every((corner) => regionContains(region, corner))) return point;
+    }
+    return undefined;
+};
+
+/** A piece of `kind` standing on the floor of the room's widest pool. */
+const placeInWater = (
+    context: ChunkContext,
+    random: SeededRandom,
+    kinds: Partial<Record<PieceKind, number>>,
+): boolean => {
+    const [water] = [...context.waterFloors].sort(
+        (a, b) => (b.x1 - b.x0) * (b.z1 - b.z0) - (a.x1 - a.x0) * (a.z1 - a.z0),
+    );
+    if (!water || water.x1 - water.x0 < 2 || water.z1 - water.z0 < 2) return false;
+
+    const room = context.ceilingHeight - water.height - 0.2;
+    const piece = pieceOf(context, random, random.weighted(kinds), room);
+    if (!piece) return false;
+    const position = pointInWater(water, random, Math.max(...piece.half) + 0.2);
+    if (!position) return false;
+
+    piece.draw({ position, turns: random.pick([0, 1, 2, 3] as const), elevation: water.height });
+    return true;
+};
+
+/** Dresses a finished room as its zone asks. Draws from its own random stream, so the room itself is untouched. */
+export const dressRoom = (context: ChunkContext): void => {
+    const { coordinates, worldSeed, record } = context.info;
+    const dressing = dressings[record.zone];
+    if (!dressing || (coordinates.x === 0 && coordinates.z === 0)) return;
+
+    const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'dressing'));
+    if (dressing.inWater && context.waterFloors.length && random.chance(dressing.inWater.chance))
+        placeInWater(context, random, dressing.inWater.kinds);
+    if (dressing.art && random.chance(dressing.art.chance)) {
+        const scale = random.weighted(dressing.art.scales);
+        const placed = addArtwork(context, random, scale, {
+            averted: random.chance(0.3),
+            clearance: scale === 'small' ? 0.8 : 1.1,
+        });
+        if (!placed && scale !== 'small') addArtwork(context, random, 'small');
+    }
+    if (dressing.furniture && random.chance(dressing.furniture.chance))
+        furnishFreely(context, random, dressing.furniture.pool, random.integer(1, dressing.furniture.most), {
+            neglected: dressing.furniture.neglected,
+            clearance: 0.7,
+        });
+    if (dressing.tableau && random.chance(dressing.tableau)) addTableau(context, random);
+};

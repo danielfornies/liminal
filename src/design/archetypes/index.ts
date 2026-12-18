@@ -1,5 +1,7 @@
+import type { ChunkContext } from '../../construction/ChunkContext';
 import { typedKeys } from '../../shared/objects';
 import type { ZoneId } from '../../types/world';
+import { dressRoom } from '../dressing';
 import { alleyArchetypes } from './alley';
 import { arcadeArchetypes } from './arcade';
 import type { Archetype } from './archetype';
@@ -19,8 +21,23 @@ import { spaArchetypes } from './spa';
 import { streetArchetypes } from './street';
 import { surrealArchetypes } from './surreal';
 
+/** An archetype that, once its room is built, lets its zone dress it (see {@link dressRoom}). */
+const dressed = <T extends Record<string, Archetype>>(recipes: T): T =>
+    Object.fromEntries(
+        Object.entries(recipes).map(([id, archetype]) => [
+            id,
+            {
+                ...archetype,
+                build: (context: ChunkContext) => {
+                    archetype.build(context);
+                    dressRoom(context);
+                },
+            },
+        ]),
+    ) as T;
+
 /** Every room recipe, by id. Each names its zone and its odds there; the exit weighs 0, placed only by the layout. */
-export const archetypes = {
+export const archetypes = dressed({
     ...spaArchetypes,
     ...serviceArchetypes,
     ...nightPoolArchetypes,
@@ -38,7 +55,7 @@ export const archetypes = {
     ...poolroomArchetypes,
     ...surrealArchetypes,
     ...exitArchetypes,
-} satisfies Record<string, Archetype>;
+} satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;
 
