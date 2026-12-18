@@ -1,7 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { wallFacePoint } from '../../construction/edgeFrame';
 import { addDescendingShaft } from '../../construction/elements/descent';
-import { addBareBulb, type FixtureState } from '../../construction/elements/lighting';
 import { addEdgeGuard, addPathGuard, addSlab } from '../../construction/elements/organic';
 import { addFlight, addWellStair, wellStairEntry } from '../../construction/elements/stairs';
 import { addColumn } from '../../construction/elements/structure';
@@ -24,17 +22,9 @@ import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { leftBehind } from './brutalist';
 import { buildStairHall, climbToTheRest, raisedCeiling, raisedOpeningWithin } from './levels';
-import {
-    type AxisFrame,
-    alongHeading,
-    anyWay,
-    askew,
-    axisFrame,
-    axisFrameTowards,
-    fixtureState,
-    preferredAxis,
-    solidSides,
-} from './recipes';
+import { cellWalls, coldBulb, cornersOf, guard, hangingCables, railing, slungCable } from './megastructureParts';
+import { megastructureSpaces } from './megastructureSpaces';
+import { type AxisFrame, alongHeading, anyWay, askew, axisFrame, axisFrameTowards, preferredAxis } from './recipes';
 
 /**
  * A builders' trestle: a plank or two on a pair of sawhorses left in the structure, a hard hat, a flask or a
@@ -126,79 +116,6 @@ const dropSmallThings = (
         addSmallThing(context, anyWay(random, position, elevation), thing, random);
     }
 };
-
-const guard = { style: 'parapet', material: 'megaConcrete', height: 1 } as const;
-const railing = { style: 'railing', material: 'metalDark', height: 1.05 } as const;
-
-/** A cold bulb somewhere in the structure, more likely dead or failing than not. */
-const coldBulb = (context: ChunkContext, position: Vec3, cableTop?: number): void => {
-    const state: FixtureState = fixtureState(context.random, { flickering: 0.25, dead: 0.3 });
-    addBareBulb(context, position, { material: 'coldLight', candela: 7, state, cableTop });
-};
-
-/**
- * The face of a solid wall above head height, honeycombed with dark cells like dwellings cut into a cliff,
- * each with a lip of a ledge, one in a great many still lit.
- */
-const cellWall = (context: ChunkContext, side: Side, [bottom, top]: Vec2): void => {
-    const { random, mesh, size } = context;
-    const [width, height] = [random.range(0.9, 1.4), random.range(1.4, 2)];
-    const [columnGap, rowGap] = [random.range(0.5, 1.2), random.range(0.7, 1.4)];
-    for (let y = bottom; y + height < top; y += height + rowGap) {
-        const shift = random.range(0, columnGap);
-        for (let along = 0.6 + shift; along + width < size - 0.6; along += width + columnGap) {
-            if (random.chance(0.18)) continue;
-
-            const lit = random.chance(0.025);
-            mesh.box(
-                lit ? 'litWindow' : 'darkPaint',
-                wallFacePoint(side, along, y, -0.01),
-                wallFacePoint(side, along + width, y + height, 0.02),
-            );
-            mesh.box(
-                'megaConcrete',
-                wallFacePoint(side, along - 0.08, y - 0.12, 0),
-                wallFacePoint(side, along + width + 0.08, y, 0.3),
-            );
-        }
-    }
-};
-
-/** Cells on every solid wall of the chunk, from `bottom` up to near the ceiling. */
-const cellWalls = (context: ChunkContext, bottom = 4.4): void => {
-    for (const side of solidSides(context)) cellWall(context, side, [bottom, context.ceilingHeight - 1]);
-};
-
-/** Cables hanging from the dark overhead, down to `lowest` or a little above it, slightly askew. */
-const hangingCables = (context: ChunkContext, area: Rect, count: number, lowest: number): void => {
-    const { random, mesh, ceilingHeight } = context;
-    for (let cable = 0; cable < count; cable++) {
-        const [x, z] = [random.range(area.x0, area.x1), random.range(area.z0, area.z1)];
-        const bottom = lowest + random.range(0, 5);
-        const drift: Vec2 = [random.range(-0.6, 0.6), random.range(-0.6, 0.6)];
-        mesh.tube('cable', [x, ceilingHeight, z], [x + drift[0], bottom, z + drift[1]], random.range(0.03, 0.11), 5);
-    }
-};
-
-/** Cables slung between two points, sagging into a catenary `sag` metres deep. */
-const slungCable = (context: ChunkContext, from: Vec3, to: Vec3, sag: number, radius: number): void => {
-    const pieces = context.mesh.segments(10, 5);
-    const at = (t: number): Vec3 => [
-        from[0] + (to[0] - from[0]) * t,
-        from[1] + (to[1] - from[1]) * t - sag * 4 * t * (1 - t),
-        from[2] + (to[2] - from[2]) * t,
-    ];
-    for (let piece = 0; piece < pieces; piece++)
-        context.mesh.tube('cable', at(piece / pieces), at((piece + 1) / pieces), radius, 5);
-};
-
-/** A rectangle's corners, in order round it. */
-const cornersOf = (rect: Rect): Vec2[] => [
-    [rect.x0, rect.z0],
-    [rect.x1, rect.z0],
-    [rect.x1, rect.z1],
-    [rect.x0, rect.z1],
-];
 
 /**
  * Two grated bridges `half * 2` wide crossing over the middle of `pit` from rim to rim, railed along both
@@ -607,7 +524,7 @@ const pipeGallery: Archetype = {
 const colonnade: Archetype = {
     zone: 'megastructure',
     label: 'Colossal colonnade',
-    weight: 1.5,
+    weight: 1.3,
     build: (context) => {
         const { size, random } = context;
         context.raiseCeiling(random.pick([16, 20]));
@@ -662,4 +579,5 @@ export const megastructureArchetypes = {
     stairCanyon,
     pipeGallery,
     colonnade,
+    ...megastructureSpaces,
 } satisfies Record<string, Archetype>;

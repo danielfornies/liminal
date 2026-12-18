@@ -108,9 +108,14 @@ const homes: Record<ZoneId, Home> = {
     arcade: 'street',
     street: 'street',
     alley: 'street',
+    megablock: 'street',
+    sewer: 'street',
+    amberHalls: 'grand',
     field: 'land',
     desert: 'land',
     forest: 'land',
+    canyon: 'land',
+    cave: 'land',
     megastructure: 'grand',
     // Everything in a furniture store belongs in a house; it is strange only that no one lives there.
     furnitureStore: 'house',
@@ -138,6 +143,7 @@ const flatCeilingZones: readonly ZoneId[] = [
     'poolrooms',
     'megastructure',
     'furnitureStore',
+    'amberHalls',
 ];
 
 /** Something that can turn up where it does not belong: its home, footprint (x by z) and height. */
@@ -362,10 +368,14 @@ const furnitureSets: FurnitureSet[] = [
         },
     },
     {
-        size: [3.2, 3],
+        size: [3.2, 2.4],
         height: 1.05,
-        // The table brings its own chairs.
-        draw: (context) => addConferenceTable(context, { position: [0, 0], turns: 0 }, 2.2),
+        draw: (context) => {
+            addConferenceTable(context, { position: [0, 0], turns: 0 }, 2.2);
+            for (const x of [-0.6, 0.6])
+                for (const side of [-1, 1] as const)
+                    addOfficeChair(context, { position: [x, side * 0.85], turns: side > 0 ? 2 : 0 });
+        },
     },
     {
         size: [2.6, 1.8],

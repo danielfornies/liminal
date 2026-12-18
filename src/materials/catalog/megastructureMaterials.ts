@@ -43,4 +43,16 @@ export const megastructureMaterials = {
     cable: plain('#151617', 0.7),
     /** The cold white of a light no one maintains, deep in the structure. */
     coldLight: glow('#d8ecff', 6),
+    /** Dressed stone paler than the cast concrete, for the rings of great arches. */
+    megaStone: plain('#7f8282', 0.8),
+    /** A window cell that someone, somewhere, still lights. */
+    paleWindow: glow('#dce8ee', 1.5),
+    /** The pale glow at the bottom of a chasm, haze lit from below by something unseen. */
+    chasmGlow: glow('#cfe2ea', 3.4),
+    /** A strip of daylight at the end of a tunnel that has no other reason to be lit. */
+    stripLight: glow('#e8f3f8', 6),
+    /** Cold light falling the whole height of a hall onto a patch of floor. */
+    wellPatch: glow('#e4f0f5', 1.3),
+    /** The column of pale air under an opening in a far roof. */
+    wellShaft: { kind: 'volume', color: '#d9e9f1', intensity: 0.34 },
 } as const satisfies Record<string, MaterialSpec>;

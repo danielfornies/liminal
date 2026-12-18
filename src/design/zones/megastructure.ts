@@ -17,7 +17,7 @@ export const megastructureZones = {
         footsteps: 'concrete',
         soundscape: { beds: { hum: 0.3, wind: 0.4, drone: 0.65 }, reverb: 1, eventsPerMinute: 1.5 },
         atmosphere: {
-            fog: { color: '#353a3e', densityPerMeter: 0.024 },
+            fog: { color: '#444c51', densityPerMeter: 0.022 },
             sky: { zenithColor: '#4b5054', stars: 0, clouds: 0 },
             hemisphere: { skyColor: '#87939b', groundColor: '#25282a', intensity: 0.3 },
             sun: { intensity: 3.2, color: '#e4eef4' },

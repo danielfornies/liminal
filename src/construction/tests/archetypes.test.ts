@@ -1,6 +1,6 @@
 import { type ArchetypeId, archetypes, climbsIn } from '../../design/archetypes';
 import { addOddities, type OddityId, oddityIds } from '../../design/oddities';
-import { bedroomConfig } from '../../design/worldConfig';
+import { bedroomConfig, worldConfig } from '../../design/worldConfig';
 import { zones } from '../../design/zones';
 import { typedKeys } from '../../shared/objects';
 import { hash, SeededRandom } from '../../shared/random';
@@ -128,7 +128,9 @@ const buildWalkGraph = (context: ChunkContext) => {
             for (let j = cell(z0 - oz); j <= cell(z1 - oz); j++) {
                 const index = j * count + i;
                 if (!pushOut(world(index), playerRadius, collider)) continue;
-                for (const surface of surfaces[index]) if (blocksBodyAt(collider, surface.height)) surface.free = false;
+                // The player can crouch, so a ceiling counts only where it stops a crouching body.
+                for (const surface of surfaces[index])
+                    if (blocksBodyAt(collider, surface.height, worldConfig.crouch.bodyHeight)) surface.free = false;
             }
         }
     }

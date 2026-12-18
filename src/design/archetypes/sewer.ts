@@ -1,0 +1,582 @@
+import type { ChunkContext } from '../../construction/ChunkContext';
+import { openSpanOf, wallFacePoint } from '../../construction/edgeFrame';
+import { addDescendingShaft } from '../../construction/elements/descent';
+import { addRailing } from '../../construction/elements/fittings';
+import { addBareBulb, behaviorOf, type FixtureState } from '../../construction/elements/lighting';
+import { addLightCone } from '../../construction/elements/lightVolumes';
+import { addPathGuard } from '../../construction/elements/organic';
+import { addPool, type PoolFinish } from '../../construction/elements/pool';
+import { addWellStair, wellStairEntry } from '../../construction/elements/stairs';
+import { addCrateStack, addTrashBags, addWheelieBin } from '../../construction/props/cityProps';
+import { addGrating, addPipeRiser, addSteamVent, addWorkLamp } from '../../construction/props/sprawlProps';
+import { expandRect, rectAround, rectOf } from '../../shared/rect';
+import type { Rect, Vec2, Vec3 } from '../../types/geometry';
+import { type Side, sides } from '../../types/world';
+import type { Archetype } from './archetype';
+import { type AxisFrame, axisFrame, fixtureState, isSolidAt, preferredAxis, randomTurns } from './recipes';
+
+const finish: Partial<PoolFinish> = { coping: 'sewerConcrete', tile: 'sewerSlime', water: 'sewerWater' };
+
+/** The stretches of the edge wall at `side` left solid by its doorway, from `margin` either side of it. */
+const solidSpans = (context: ChunkContext, side: Side, margin: number): Vec2[] => {
+    const { size } = context;
+    const span = openSpanOf(context.info.edges[side].shape);
+    if (!span) return [[0.3, size - 0.3]];
+
+    return (
+        [
+            [0.3, span[0] - margin],
+            [span[1] + margin, size - 0.3],
+        ] as Vec2[]
+    ).filter(([from, to]) => to - from > 0.8);
+};
+
+/** Pipes running along the walls at `heights`, bracketed to the brick, broken where a doorway interrupts them. */
+const wallPipes = (context: ChunkContext, wallSides: readonly Side[], heights: Vec2): void => {
+    const { mesh, random } = context;
+    for (const side of wallSides) {
+        for (const [from, to] of solidSpans(context, side, 0.8)) {
+            for (const [index, height] of heights.entries()) {
+                if (random.chance(0.25)) continue;
+
+                const radius = index === 0 ? 0.13 : 0.07;
+                const a = wallFacePoint(side, from, height, radius + 0.06);
+                const b = wallFacePoint(side, to, height, radius + 0.06);
+                mesh.tube('metalRust', a, b, radius, 8);
+                for (let bracket = from + 0.8; bracket < to; bracket += 2.6) {
+                    const [foot, hand] = [
+                        wallFacePoint(side, bracket, height, 0),
+                        wallFacePoint(side, bracket, height, radius + 0.06),
+                    ];
+                    mesh.tube('metalDark', foot, hand, 0.025, 4);
+                }
+                mesh.sphere('metalRust', a, radius * 1.1, 8);
+                mesh.sphere('metalRust', b, radius * 1.1, 8);
+            }
+        }
+    }
+};
+
+/** A sparse string of work lamps on the walls, a few of them dead, the live ones hazing the air beneath. */
+const workLamps = (context: ChunkContext, wallSides: readonly Side[], alongs: number[], height: number): void => {
+    const { random } = context;
+    for (const along of alongs) {
+        const side = random.pick(wallSides);
+        const at = Math.min(15, Math.max(1, along + random.range(-1, 1)));
+        if (!isSolidAt(context, side, at, 1)) continue;
+
+        const state: FixtureState = fixtureState(random, { flickering: 0.2, dead: 0.3 });
+        addWorkLamp(context, side, at, height, state);
+        if (state === 'dead') continue;
+
+        const [x, , z] = wallFacePoint(side, at, height, 0.35);
+        addLightCone(context, [x, height - 0.1, z], 1.3, {
+            material: 'lampCone',
+            behavior: behaviorOf(state),
+            candela: 3,
+        });
+    }
+};
+
+/** A street grating in the roof: a pale square of the city's glow with iron bars across it. */
+const addRoofGrate = (context: ChunkContext, rect: Rect): void => {
+    const { mesh, ceilingHeight } = context;
+    const top = ceilingHeight - 0.03;
+    mesh.level('streetGlow', rect, top, 'down');
+    const columns = Math.max(2, Math.round((rect.x1 - rect.x0) / 0.3));
+    for (let bar = 0; bar <= columns; bar++) {
+        const x = rect.x0 + ((rect.x1 - rect.x0) * bar) / columns;
+        mesh.box('metalDark', [x - 0.015, top - 0.06, rect.z0], [x + 0.015, top, rect.z1], ['top']);
+    }
+    for (const z of [rect.z0, (rect.z0 + rect.z1) / 2, rect.z1])
+        mesh.box('metalDark', [rect.x0, top - 0.08, z - 0.025], [rect.x1, top, z + 0.025], ['top']);
+};
+
+/**
+ * Light from the street above falling through a roof grating on to `landing`: a slanted pale beam, since the
+ * sun leans one way, from a grate set back by as much as it leans.
+ */
+const addStreetLeak = (
+    context: ChunkContext,
+    landing: Vec2,
+    half: Vec2,
+    material: 'streetBeam' | 'cisternBeam',
+): void => {
+    const { ceilingHeight } = context;
+    const lean: Vec2 = [0.306 * ceilingHeight, 0.435 * ceilingHeight];
+    const center: Vec2 = [landing[0] + lean[0], landing[1] + lean[1]];
+    const rect = rectAround(center, half[0], half[1]);
+    if (rect.x1 > context.size - 0.4 || rect.z1 > context.size - 0.4 || rect.x0 < 0.4 || rect.z0 < 0.4) return;
+
+    addRoofGrate(context, rect);
+    context.addBeam(rect, ceilingHeight, material, { spacing: 0.5, barHeight: ceilingHeight });
+};
+
+/** A thread of water falling from a pipe mouth at `mouth` to the surface below. */
+const addFall = (context: ChunkContext, mouth: Vec3, width: number, bottom = -0.1): void => {
+    const [x, y, z] = mouth;
+    const uvs: [Vec2, Vec2, Vec2, Vec2] = [
+        [0.5, 0],
+        [0.5, 0],
+        [0.5, 1],
+        [0.5, 1],
+    ];
+    context.mesh.quad(
+        'sewerFall',
+        [
+            [x - width, bottom, z],
+            [x + width, bottom, z],
+            [x + width, y, z],
+            [x - width, y, z],
+        ],
+        [0, 0, 1],
+        uvs,
+    );
+    context.mesh.quad(
+        'sewerFall',
+        [
+            [x, bottom, z - width],
+            [x, bottom, z + width],
+            [x, y, z + width],
+            [x, y, z - width],
+        ],
+        [1, 0, 0],
+        uvs,
+    );
+};
+
+/** An outflow pipe stub coming out of the roof, its mouth over the water, a sheet of sewage falling from it. */
+const addOutfall = (context: ChunkContext, position: Vec2, mouthHeight: number): void => {
+    const { mesh, ceilingHeight } = context;
+    const [x, z] = position;
+    mesh.cylinder('metalRust', [x, z], 0.3, [mouthHeight, ceilingHeight], { segments: 12 });
+    mesh.cylinder('sewerSlime', [x, z], 0.33, [mouthHeight - 0.08, mouthHeight + 0.05], { segments: 12 });
+    mesh.cylinder('concrete', [x, z], 0.45, [ceilingHeight - 0.16, ceilingHeight], { segments: 12 });
+    addFall(context, [x, mouthHeight, z], 0.22);
+};
+
+/** A grated footbridge across a channel along `frame`, `across` the water, with a rail down each side. */
+const addFootbridge = (context: ChunkContext, frame: AxisFrame, along: number, across: Vec2): void => {
+    const deck = frame.rect([along - 0.8, along + 0.8], across);
+    context.addFloorRegion(deck, 0);
+    addGrating(context, deck, 0, 0.1);
+    for (const side of [along - 0.72, along + 0.72])
+        context.mesh.box(
+            'metalDark',
+            ...(frame.axis === 'x'
+                ? ([
+                      [side - 0.05, -0.4, across[0]],
+                      [side + 0.05, -0.1, across[1]],
+                  ] as [Vec3, Vec3])
+                : ([
+                      [across[0], -0.4, side - 0.05],
+                      [across[1], -0.1, side + 0.05],
+                  ] as [Vec3, Vec3])),
+        );
+    for (const side of [along - 0.8, along + 0.8])
+        addRailing(context, frame.point(side, across[0]), frame.point(side, across[1]), 0, {
+            material: 'metalRust',
+            height: 1,
+            postSpacing: 1.4,
+        });
+    context.placement.reserve(deck);
+};
+
+/** The along-positions where bridges must cross a channel: opposite each doorway in the sides it runs between. */
+const bridgeSpots = (context: ChunkContext, frame: AxisFrame, reach: Vec2): number[] => {
+    const { random } = context;
+    const spots: number[] = [];
+    for (const side of frame.acrossSides) {
+        const span = openSpanOf(context.info.edges[side].shape);
+        if (!span) continue;
+
+        const middle = Math.min(reach[1] - 1.2, Math.max(reach[0] + 1.2, (span[0] + span[1]) / 2));
+        if (spots.every((spot) => Math.abs(spot - middle) > 2.2)) spots.push(middle);
+    }
+    if (!spots.length) spots.push(random.range(reach[0] + 1.5, reach[1] - 1.5));
+    return spots;
+};
+
+/** Junk on the walkways: bags, crates and bins washed down from the streets and left at the wall. */
+const walkwayLitter = (context: ChunkContext, frame: AxisFrame, across: Vec2[]): void => {
+    const { random, size } = context;
+    for (let item = 0; item < random.integer(1, 4); item++) {
+        const [near, far] = random.pick(across);
+        const position = frame.point(random.range(1.5, size - 1.5), random.range(near, far));
+        if (!context.placement.claim(rectAround(position, 0.9))) continue;
+
+        const placement = { position, turns: randomTurns(random), pose: { yaw: random.range(-0.5, 0.5) } };
+        const kind = random.weighted({ bags: 3, crates: 2, bin: 1 });
+        if (kind === 'bags') addTrashBags(context, placement);
+        else if (kind === 'crates') addCrateStack(context, placement);
+        else addWheelieBin(context, placement);
+    }
+};
+
+/**
+ * The old brick tunnel under the streets: a channel of murky water down its middle between two walkways,
+ * grated footbridges across it, pipes riding the walls above, a sparse string of amber work lamps (a few
+ * dead), outfall pipes spilling from the roof, steam rising from the gratings, and now and then a leak of pale
+ * street light through a grate in the roof.
+ */
+const sewerChannel: Archetype = {
+    zone: 'sewer',
+    label: 'Channel tunnel',
+    weight: 5,
+    takesStairs: false,
+    build: (context) => {
+        const { random, size } = context;
+        const frame = axisFrame(preferredAxis(context));
+        const middle = size / 2 + random.range(-1.2, 1.2);
+        const half = random.range(1.5, 1.9);
+        const across: Vec2 = [middle - half, middle + half];
+        // Water runs on to the end walls, but stops short of a doorway there so no one steps off into it.
+        const [startSide, endSide] = [frame.startSide, frame.endSide];
+        const ends = [startSide, endSide].map((side) => {
+            const span = openSpanOf(context.info.edges[side].shape);
+            return span && span[0] < across[1] + 0.6 && span[1] > across[0] - 0.6 ? 2.8 : 0.6;
+        });
+        const reach: Vec2 = [ends[0], size - ends[1]];
+        addPool(context, frame.rect(reach, across), { depth: 1.4, copingWidth: 0.3, finish, underwaterLights: false });
+        const lanes: Vec2[] = [
+            [0.5, across[0] - 0.6],
+            [across[1] + 0.6, size - 0.5],
+        ];
+        for (const spot of bridgeSpots(context, frame, reach))
+            addFootbridge(context, frame, spot, [across[0] - 0.45, across[1] + 0.45]);
+        wallPipes(context, frame.acrossSides, [2.3, 3.1]);
+        workLamps(context, frame.acrossSides, [2.5, 8, 13.5], 2.7);
+        for (let outfall = 0; outfall < random.integer(1, 2); outfall++)
+            addOutfall(
+                context,
+                frame.point(
+                    random.range(reach[0] + 1.5, reach[1] - 1.5),
+                    random.range(across[0] + 0.7, across[1] - 0.7),
+                ),
+                random.range(2.8, 3.5),
+            );
+        for (let vent = 0; vent < random.integer(0, 2); vent++) {
+            const [from, to] = random.pick(lanes);
+            const position = frame.point(random.range(1.5, size - 1.5), random.range(from + 0.5, to - 0.5));
+            if (context.placement.claim(rectAround(position, 0.8))) addSteamVent(context, position);
+        }
+        if (random.chance(0.6)) {
+            const [from, to] = random.pick(lanes);
+            addStreetLeak(context, frame.point(random.range(4, 12), (from + to) / 2), [0.55, 0.55], 'streetBeam');
+        }
+        walkwayLitter(context, frame, lanes);
+    },
+};
+
+/** A rail round `rect`, `margin` out from it, running unbroken. */
+const railAround = (context: ChunkContext, rect: Rect): void => {
+    const corners: Vec2[] = [
+        [rect.x0, rect.z0],
+        [rect.x1, rect.z0],
+        [rect.x1, rect.z1],
+        [rect.x0, rect.z1],
+    ];
+    for (let corner = 0; corner < 4; corner++)
+        addRailing(context, corners[corner], corners[(corner + 1) % 4], 0, {
+            material: 'metalRust',
+            height: 1,
+            postSpacing: 1.5,
+        });
+};
+
+/** A culvert mouth in the wall at `side` and the trough that carries its flow out over the walkway into the sump. */
+const addCulvert = (context: ChunkContext, side: Side, along: number, height: number, reach: number): void => {
+    const { mesh } = context;
+    const [width, rise] = [1.8, 0.35];
+    const at = (offset: number, y: number, depth: number) => wallFacePoint(side, along + offset, y, depth);
+    mesh.box('darkPaint', at(-width / 2, height, 0), at(width / 2, height + 2.2, 0.06), [side]);
+    mesh.box('concrete', at(-width / 2 - 0.25, height + 2.2, 0), at(width / 2 + 0.25, height + 2.5, 0.3));
+    for (const offset of [-width / 2 - 0.25, width / 2 + 0.05])
+        mesh.box('concrete', at(offset, height - 0.1, 0), at(offset + 0.2, height + 2.2, 0.3));
+    mesh.box('sewerConcrete', at(-width / 2, height - rise, 0), at(width / 2, height, reach), [side]);
+    for (const offset of [-width / 2 + 0.1, width / 2 - 0.1])
+        mesh.tube('metalDark', at(offset, 2.2, 0.1), at(offset, height - rise, reach - 0.4), 0.04, 5);
+    const [x, , z] = at(0, height, reach + 0.2);
+    addFall(context, [x, height - rise, z], width / 2 - 0.1);
+};
+
+/** A ladder of iron rungs up a wall to a manhole in the roof. */
+const addWallLadder = (context: ChunkContext, side: Side, along: number): void => {
+    const { mesh, ceilingHeight } = context;
+    const top = ceilingHeight - 0.4;
+    for (const offset of [-0.22, 0.22])
+        mesh.tube(
+            'metalDark',
+            wallFacePoint(side, along + offset, 0, 0.16),
+            wallFacePoint(side, along + offset, top, 0.16),
+            0.025,
+            6,
+        );
+    for (let rung = 0.4; rung < top; rung += 0.32)
+        mesh.tube(
+            'metalDark',
+            wallFacePoint(side, along - 0.22, rung, 0.16),
+            wallFacePoint(side, along + 0.22, rung, 0.16),
+            0.016,
+            5,
+        );
+    for (let hoop = 2.4; hoop < top; hoop += 1.2) {
+        for (const offset of [-0.35, 0.35])
+            mesh.tube(
+                'metalDark',
+                wallFacePoint(side, along + offset, hoop, 0.12),
+                wallFacePoint(side, along + offset, hoop, 0.62),
+                0.012,
+                4,
+            );
+        mesh.tube(
+            'metalDark',
+            wallFacePoint(side, along - 0.35, hoop, 0.62),
+            wallFacePoint(side, along + 0.35, hoop, 0.62),
+            0.012,
+            4,
+        );
+    }
+};
+
+/**
+ * A chamber where the tunnels meet, as tall as a chapel: culvert mouths high in its walls pouring into a
+ * deep sump that fills most of the floor, a railed walkway round it, and a ladder up the wall to a manhole
+ * in the roof, whose beam of pale street light falls slanting through the dark on to the black water.
+ */
+const sewerJunction: Archetype = {
+    zone: 'sewer',
+    label: 'Junction chamber',
+    weight: 2,
+    takesStairs: false,
+    build: (context) => {
+        const { random, size } = context;
+        context.raiseCeiling(random.pick([9, 10.5, 12]));
+        const inset = 2.7;
+        const sump = rectOf(inset, inset, size - inset, size - inset);
+        addPool(context, sump, { depth: 3.2, copingWidth: 0.35, finish, underwaterLights: false });
+        railAround(context, expandRect(sump, 0.5));
+        const mouthSides = sides.filter((side) => random.chance(0.75));
+        for (const side of mouthSides) {
+            const along = random.range(5, size - 5);
+            if (isSolidAt(context, side, along, 2.4)) addCulvert(context, side, along, random.range(4, 5.4), 2.9);
+        }
+        const ladderSide = random.pick(['s', 'e'] as const);
+        const ladderAt = random.range(4, 12);
+        if (isSolidAt(context, ladderSide, ladderAt, 1.2)) {
+            addWallLadder(context, ladderSide, ladderAt);
+            const manhole = context.ceilingHeight;
+            const reach: Vec2 = [0.306 * manhole, 0.435 * manhole];
+            const hatch: Vec2 = ladderSide === 's' ? [ladderAt, size - 1.1] : [size - 1.1, ladderAt];
+            const landing: Vec2 = [hatch[0] - reach[0], hatch[1] - reach[1]];
+            if (landing[0] > 0.8 && landing[1] > 0.8) {
+                const rect = rectAround(hatch, 0.55);
+                addRoofGrate(context, rect);
+                context.addBeam(rect, manhole, 'streetBeam', { spacing: 0.5, barHeight: manhole });
+            }
+        }
+        wallPipes(context, sides, [3, 6.8]);
+        workLamps(context, sides, [3, 8, 13], 3);
+        for (const side of sides) {
+            const along = random.range(2, size - 3);
+            if (random.chance(0.5) && isSolidAt(context, side, along, 1.4))
+                addPipeRiser(context, { side, depth: 0 }, along, context.ceilingHeight);
+        }
+    },
+};
+
+/** A pillar of the cistern: a massive square shaft of concrete wet to head height, with a capital under the beams. */
+const addCisternPillar = (context: ChunkContext, center: Vec2, half: number): void => {
+    const { mesh, ceilingHeight } = context;
+    const rect = rectAround(center, half);
+    mesh.box('sewerSlime', [rect.x0, -0.5, rect.z0], [rect.x1, 1, rect.z1], ['top', 'bottom']);
+    mesh.box(
+        'sewerConcrete',
+        [rect.x0 + 0.02, 1, rect.z0 + 0.02],
+        [rect.x1 - 0.02, ceilingHeight - 1.4, rect.z1 - 0.02],
+        ['bottom', 'top'],
+    );
+    mesh.box(
+        'sewerConcrete',
+        [rect.x0 - 0.3, ceilingHeight - 1.4, rect.z0 - 0.3],
+        [rect.x1 + 0.3, ceilingHeight, rect.z1 + 0.3],
+        ['top'],
+    );
+    context.addBoxCollider(rect);
+};
+
+/**
+ * A flood cistern, a cathedral of wet concrete: rows of massive square pillars standing in a skin of water
+ * under beams lost in the dark overhead, raised causeways threading between them from wall to wall, a lamp
+ * on a pillar here and there, cold light falling through a few high grilles, outfalls spilling from the roof.
+ */
+const stormCistern: Archetype = {
+    zone: 'sewer',
+    label: 'Storm cistern',
+    weight: 1.5,
+    takesStairs: false,
+    build: (context) => {
+        const { random, size, mesh } = context;
+        context.raiseCeiling(random.pick([12, 14, 16]));
+        const frame = axisFrame(random.pick(['x', 'z'] as const));
+        const pool = rectOf(2.3, 2.3, size - 2.3, size - 2.3);
+        addPool(context, pool, { depth: 0.5, copingWidth: 0.3, finish, underwaterLights: false });
+        const gaps = [6.3, 9.7];
+        const centers = [4.6, 8, 11.4];
+        for (const x of centers) for (const z of centers) addCisternPillar(context, [x, z], 0.75);
+        const reach: Vec2 = [2, size - 2];
+        for (const deck of [
+            frame.rect(reach, [gaps[0] - 0.75, gaps[0] + 0.75]),
+            frame.rect([gaps[1] - 0.75, gaps[1] + 0.75], reach),
+        ]) {
+            mesh.box('sewerConcrete', [deck.x0, -0.5, deck.z0], [deck.x1, 0, deck.z1], ['bottom']);
+            context.addFloorRegion(deck, 0);
+        }
+        // Beams run both ways over the pillars, hanging under the roof.
+        const top = context.ceilingHeight;
+        for (const center of centers) {
+            mesh.box('sewerConcrete', [0.2, top - 1.3, center - 0.5], [size - 0.2, top - 0.1, center + 0.5], ['top']);
+            mesh.box('sewerConcrete', [center - 0.5, top - 1.5, 0.2], [center + 0.5, top - 0.3, size - 0.2], ['top']);
+        }
+        addOutfall(context, frame.point(gaps[0], gaps[1]), top - 3.4);
+        const lit = random.integer(3, 5);
+        for (let lamp = 0; lamp < lit; lamp++) {
+            const [cx, cz] = [random.pick(centers), random.pick(centers)];
+            const side = random.pick([-1, 1]);
+            const state = fixtureState(random, { flickering: 0.25, dead: 0.25 });
+            const position: Vec3 = [cx + side * 1.05, random.range(2.8, 3.6), cz];
+            mesh.tube(
+                'metalDark',
+                [cx + side * 0.75, position[1] + 0.1, cz],
+                [position[0], position[1] + 0.12, cz],
+                0.025,
+                5,
+            );
+            addBareBulb(context, position, { material: 'sewerLamp', candela: 9, state });
+        }
+        for (let leak = 0; leak < random.integer(2, 3); leak++)
+            addStreetLeak(context, [random.range(3.4, 10.2), random.range(3, 9)], [1.1, 0.8], 'cisternBeam');
+    },
+};
+
+/** The stepped tower of an overflow: tiers widening down the shaft, each spilling over its edge to the next. */
+const addWeirTower = (context: ChunkContext, center: Vec2, depth: number): void => {
+    const { mesh, ceilingHeight } = context;
+    const halves = [1.1, 1.85, 2.6, 3.2];
+    const tiers = halves.map((half, index) => ({
+        half,
+        top: -0.7 - (index * (depth - 0.7)) / halves.length,
+    }));
+    const uvs: [Vec2, Vec2, Vec2, Vec2] = [
+        [0.5, 0],
+        [0.5, 0],
+        [0.5, 1],
+        [0.5, 1],
+    ];
+    tiers.forEach(({ half, top }, index) => {
+        const rect = rectAround(center, half);
+        mesh.box('sewerConcrete', [rect.x0, -depth, rect.z0], [rect.x1, top, rect.z1], ['bottom']);
+        context.addBoxCollider(rect, { bottom: -depth, top });
+        mesh.level('sewerWater', expandRect(rect, -0.15), top - 0.06);
+        const next = tiers[index + 1];
+        const bottom = next ? next.top - 0.04 : -depth + 0.1;
+        const lip = half + 0.04;
+        for (const [a, b, normal] of [
+            [
+                [-half, -lip],
+                [half, -lip],
+                [0, 0, -1],
+            ],
+            [
+                [-half, lip],
+                [half, lip],
+                [0, 0, 1],
+            ],
+        ] as const)
+            mesh.quad(
+                'sewerFall',
+                [
+                    [center[0] + a[0], bottom, center[1] + a[1]],
+                    [center[0] + b[0], bottom, center[1] + b[1]],
+                    [center[0] + b[0], top, center[1] + b[1]],
+                    [center[0] + a[0], top, center[1] + a[1]],
+                ],
+                [...normal],
+                uvs,
+            );
+        for (const x of [-lip, lip])
+            mesh.quad(
+                'sewerFall',
+                [
+                    [center[0] + x, bottom, center[1] - half],
+                    [center[0] + x, bottom, center[1] + half],
+                    [center[0] + x, top, center[1] + half],
+                    [center[0] + x, top, center[1] - half],
+                ],
+                [Math.sign(x), 0, 0],
+                uvs,
+            );
+    });
+    addOutfall(context, center, ceilingHeight - 1.3);
+};
+
+/**
+ * An overflow shaft: a pipe in the roof pouring over a tower of stepped weirs that widen all the way down,
+ * sheets of water falling tier to tier into a dark below, a stair winding down the shaft's walls beside it,
+ * its rim railed in rust.
+ */
+const sewerCascade: Archetype = {
+    zone: 'sewer',
+    label: 'Overflow cascade',
+    weight: 0,
+    takesStairs: false,
+    descender: { weight: 2, drops: [4.5, 13.5] },
+    build: (context) => {
+        const { random, size } = context;
+        const inset = 2.6;
+        const pit = rectOf(inset, inset, size - inset, size - inset);
+        const stair = {
+            width: 1.5,
+            material: 'sewerConcrete',
+            guard: { style: 'railing', material: 'metalRust', height: 1.05 },
+        } as const;
+        const { depth, firstWall } = addDescendingShaft(context, pit, {
+            fallback: random.pick([6, 9]),
+            wall: 'sewerBrick',
+            floor: 'sewerConcrete',
+            stair,
+        });
+        addWellStair(context, pit, { ...stair, from: 0, to: -depth, firstWall });
+        const corners: Vec2[] = [
+            [pit.x0, pit.z0],
+            [pit.x1, pit.z0],
+            [pit.x1, pit.z1],
+            [pit.x0, pit.z1],
+        ];
+        addPathGuard(context, corners, 0, {
+            closed: true,
+            ...stair.guard,
+            gaps: [wellStairEntry(pit, firstWall, stair.width)],
+        });
+        addWeirTower(context, [size / 2, size / 2], depth);
+        for (let level = 1; level * 4.5 < depth; level++) {
+            const [x, z] = corners[level % 4];
+            addBareBulb(
+                context,
+                [x + (x < size / 2 ? 0.5 : -0.5), -level * 4.5 + 2.2, z + (z < size / 2 ? 0.5 : -0.5)],
+                {
+                    material: 'sewerLamp',
+                    candela: 7,
+                    state: fixtureState(random, { flickering: 0.25, dead: 0.3 }),
+                },
+            );
+        }
+        wallPipes(context, sides, [2.4, 3.2]);
+        workLamps(context, sides, [3, 13], 2.8);
+    },
+};
+
+export const sewerArchetypes = { sewerChannel, sewerJunction, stormCistern, sewerCascade } satisfies Record<
+    string,
+    Archetype
+>;

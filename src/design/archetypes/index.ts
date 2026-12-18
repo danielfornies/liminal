@@ -5,10 +5,14 @@ import { dressRoom } from '../dressing';
 import { leaveThingsBehind } from '../leftBehind';
 import { zones } from '../zones';
 import { alleyArchetypes } from './alley';
+import { amberHallArchetypes } from './amberHalls';
 import { arcadeArchetypes } from './arcade';
 import type { Archetype } from './archetype';
 import { bedroomArchetypes } from './bedroom';
 import { brutalistArchetypes } from './brutalist';
+import { burrowArchetypes } from './burrows';
+import { canyonArchetypes } from './canyon';
+import { caveArchetypes } from './cave';
 import { desertArchetypes } from './desert';
 import { exitArchetypes } from './exit';
 import { fairArchetypes } from './fair';
@@ -18,6 +22,7 @@ import { furnitureStoreArchetypes } from './furnitureStore';
 import { hotelArchetypes } from './hotel';
 import { houseArchetypes } from './house';
 import { climbToRaisedOpenings, levelArchetypes } from './levels';
+import { megablockArchetypes } from './megablock';
 import { megastructureArchetypes } from './megastructure';
 import { nightPoolArchetypes } from './nightPools';
 import { officeArchetypes } from './office';
@@ -26,6 +31,7 @@ import { parkingArchetypes } from './parking';
 import { poolroomArchetypes } from './poolrooms';
 import { saunaArchetypes } from './sauna';
 import { serviceArchetypes } from './service';
+import { sewerArchetypes } from './sewer';
 import { spaArchetypes } from './spa';
 import { spaSuiteArchetypes } from './spaSuites';
 import { streetArchetypes } from './street';
@@ -72,13 +78,19 @@ export const archetypes = dressed({
     ...arcadeArchetypes,
     ...streetArchetypes,
     ...alleyArchetypes,
+    ...megablockArchetypes,
+    ...sewerArchetypes,
+    ...amberHallArchetypes,
     ...fieldArchetypes,
     ...desertArchetypes,
     ...forestArchetypes,
+    ...canyonArchetypes,
+    ...caveArchetypes,
     ...furnitureStoreArchetypes,
     ...fairArchetypes,
     ...poolroomArchetypes,
     ...surrealArchetypes,
+    ...burrowArchetypes,
     ...levelArchetypes,
     ...exitArchetypes,
     ...bedroomArchetypes,

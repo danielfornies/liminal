@@ -178,6 +178,12 @@ export class ChunkContext {
      */
     readonly stairwells: Rect[] = [];
     readonly ceilingHoles: Rect[] = [];
+    /**
+     * Floor that must stay walkable whatever is placed later, even what is set down by checking the floor
+     * rather than claiming it, such as furniture adrift in a pool: the way through a narrow passage.
+     * Chunk coordinates.
+     */
+    readonly keptClear: Rect[] = [];
     readonly terrain: TerrainShape;
     private readonly colliders: Collider[] = [];
     private readonly floorRegions: FloorRegion[] = [];
@@ -306,6 +312,7 @@ export class ChunkContext {
     isFloorClear(point: Vec2, radius: number, span: Required<ColliderSpan>, floor = 0): boolean {
         const [x, z] = point;
         if (x < radius || z < radius || x > this.size - radius || z > this.size - radius) return false;
+        if (this.isKeptClear(point, radius)) return false;
         const heights = this.floorRegions
             .filter((region) => regionContains(region, point))
             .map((region) => regionHeight(region, point));
@@ -319,6 +326,13 @@ export class ChunkContext {
             (collider.bottom ?? Number.NEGATIVE_INFINITY) < span.top &&
             (collider.top ?? Number.POSITIVE_INFINITY) > span.bottom;
         return !this.colliders.some((collider) => reaches(collider) && pushOut(point, radius, collider) !== null);
+    }
+
+    /** Whether a circle of `radius` at `point` reaches into floor kept clear (see {@link keptClear}). */
+    isKeptClear([x, z]: Vec2, radius: number): boolean {
+        return this.keptClear.some(
+            (rect) => Math.hypot(Math.max(rect.x0 - x, 0, x - rect.x1), Math.max(rect.z0 - z, 0, z - rect.z1)) < radius,
+        );
     }
 
     /** The doors hung so far, in chunk coordinates. */

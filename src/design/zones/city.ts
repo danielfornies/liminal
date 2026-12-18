@@ -1,6 +1,9 @@
 import type { ZoneDefinition } from '../../types/zones';
 
-/** The city at night: rain-slick streets, neon alleys, an arcade and the car park beneath it all. */
+/**
+ * The city at night: rain-slick streets, neon alleys, an arcade and the car park beneath it all; past it,
+ * the megablocks of a city that never stopped growing, and the old brick sewers running under everything.
+ */
 export const cityZones = {
     street: {
         label: 'Night Streets',
@@ -20,7 +23,7 @@ export const cityZones = {
             sun: { intensity: 0.25, color: '#9fb4ff' },
             environment: { intensity: 0.05 },
             exposure: 1.15,
-            darkness: 0.75,
+            darkness: 0.8,
             reflection: { intensity: 1 },
             grade: { tint: [0.95, 0.98, 1.08], saturation: 1.1, contrast: 1.12, vignette: 0.65 },
             particles: { rain: 2.2 },
@@ -46,7 +49,7 @@ export const cityZones = {
             sun: { intensity: 0.15, color: '#9fb4ff' },
             environment: { intensity: 0.04 },
             exposure: 1.15,
-            darkness: 0.85,
+            darkness: 0.9,
             reflection: { intensity: 1 },
             grade: { tint: [1.04, 0.94, 1.05], saturation: 1.15, contrast: 1.15, vignette: 0.75 },
             particles: { rain: 2.8, steam: 0.15 },
@@ -105,6 +108,64 @@ export const cityZones = {
             reflection: { intensity: 0.4 },
             grade: { tint: [1.08, 1, 0.82], saturation: 0.85, contrast: 1.1, vignette: 0.7 },
             particles: { dust: 0.15 },
+        },
+    },
+    megablock: {
+        label: 'Rain Megablocks',
+        mapColor: '#2b6273',
+        enclosure: 'outdoor',
+        // Blocks too tall to see the top of: the façades go up into the rain and the dark.
+        ceilingHeight: 38,
+        wainscotHeight: 4.6,
+        form: { cornerRadius: 0.6 },
+        materials: { floor: 'blockPaving', ceiling: 'plaster', wallLower: 'blockPanel', wallUpper: 'blockConcrete' },
+        edges: { open: 0.5, wide: 0.32, door: 0.06, wall: 0.12 },
+        footsteps: 'concrete',
+        soundscape: {
+            beds: { rain: 1, city: 0.75, buzz: 0.35, drone: 0.3, hum: 0.15 },
+            reverb: 0.45,
+            eventsPerMinute: 1.6,
+        },
+        atmosphere: {
+            fog: { color: '#0f2129', densityPerMeter: 0.03 },
+            sky: { zenithColor: '#020509', stars: 0, clouds: 1 },
+            hemisphere: { skyColor: '#1d4656', groundColor: '#0a0a10', intensity: 0.35 },
+            sun: { intensity: 0.15, color: '#8fb4ff' },
+            environment: { intensity: 0.05 },
+            exposure: 1.2,
+            darkness: 0.85,
+            reflection: { intensity: 1 },
+            grade: { tint: [0.93, 1, 1.08], saturation: 1.2, contrast: 1.16, vignette: 0.7 },
+            particles: { rain: 3, steam: 0.12 },
+            // The blocks stand too close for the wind to reach the street, but it gusts down now and then.
+            weather: { wind: 0.25 },
+        },
+    },
+    sewer: {
+        label: 'Sewers',
+        mapColor: '#55603d',
+        enclosure: 'indoor',
+        ceilingHeight: 4.6,
+        wainscotHeight: 1.1,
+        // Brick vaulted over the tunnels: the walls curve into the roof.
+        form: { cornerRadius: 0.8, ceilingCove: 1.6, arches: true },
+        materials: { floor: 'sewerConcrete', ceiling: 'sewerBrick', wallLower: 'sewerSlime', wallUpper: 'sewerBrick' },
+        // Tunnels run on into the next, or meet at a narrower arch or a grated door.
+        edges: { open: 0.15, wide: 0.45, door: 0.28, wall: 0.12 },
+        footsteps: 'concrete',
+        soundscape: { beds: { water: 0.85, drone: 0.4, hum: 0.1, rain: 0.12 }, reverb: 0.95, eventsPerMinute: 1.8 },
+        atmosphere: {
+            fog: { color: '#1b2117', densityPerMeter: 0.05 },
+            sky: { zenithColor: '#0e120d', stars: 0, clouds: 0 },
+            hemisphere: { skyColor: '#5a6a48', groundColor: '#0e1008', intensity: 0.28 },
+            sun: { intensity: 0.6, color: '#bcd0ff' },
+            environment: { intensity: 0.05 },
+            exposure: 1.2,
+            darkness: 0.9,
+            reflection: { intensity: 0.6 },
+            grade: { tint: [0.98, 1.03, 0.9], saturation: 0.75, contrast: 1.12, vignette: 0.78 },
+            particles: { dust: 0.05, steam: 0.22 },
+            weather: { mist: 0.3 },
         },
     },
 } as const satisfies Record<string, ZoneDefinition>;

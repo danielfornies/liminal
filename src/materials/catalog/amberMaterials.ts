@@ -1,0 +1,61 @@
+import { type MaterialSpec, recipe } from '../materialSpec';
+import { plankTexture } from '../textures/patternTextures';
+import { boardFormedConcreteTexture } from '../textures/stoneTextures';
+import { glow, grout, hex, plain, swatches, tiles } from './helpers';
+
+const textures = {
+    amberStone: tiles({
+        seed: 151,
+        size: 512,
+        columns: 1,
+        rows: 2,
+        swatches: swatches(['#7a6a58', 4], ['#716250', 3], ['#836f5b', 2]),
+        groutWidth: 0.008,
+        bevelWidth: 0.004,
+        grout: grout('#3a3128', 0.6),
+        roughnessRange: [0.35, 0.55],
+        brightnessJitter: 0.06,
+        grime: 0.1,
+    }),
+    amberFloor: tiles({
+        seed: 152,
+        size: 512,
+        columns: 2,
+        rows: 2,
+        swatches: swatches(['#2a2420', 4], ['#26201c', 3], ['#2f2823', 2]),
+        groutWidth: 0.006,
+        bevelWidth: 0.003,
+        grout: grout('#120e0b', 0.4),
+        roughnessRange: [0.08, 0.2],
+        brightnessJitter: 0.05,
+        grime: 0.05,
+    }),
+    amberCeiling: recipe(() => boardFormedConcreteTexture({ seed: 153, color: hex('#3e352c'), boards: 2 })),
+    amberWood: recipe(() => plankTexture({ seed: 154, color: hex('#7a5330'), boards: 4, gap: 0.02, contrast: 0.16 })),
+};
+
+/**
+ * Monumental interiors in a light like late afternoon that never ends: smooth warm stone in blocks the
+ * height of a man, dark polished floors that mirror it, low wooden decks, and still water throwing its
+ * ripples up the walls.
+ */
+export const amberMaterials = {
+    amberStone: { kind: 'standard', textures: textures.amberStone, repeatMeters: [3.6, 2.4] },
+    amberFloor: {
+        kind: 'standard',
+        textures: textures.amberFloor,
+        repeatMeters: [3, 3],
+        reflection: { intensity: 0.85 },
+    },
+    amberCeiling: { kind: 'standard', textures: textures.amberCeiling, repeatMeters: [4, 3] },
+    amberWood: { kind: 'standard', textures: textures.amberWood, repeatMeters: [2.4, 1.2] },
+    /** Still water over a dark floor, the colour of tea. */
+    amberWater: { kind: 'water', color: '#4a3412', clarity: 0.55 },
+    /** The gold light under the water and along the joints of the stone. */
+    amberGlow: glow('#ffaa44', 6),
+    amberGlowDim: glow('#ff9a30', 2.4),
+    /** Sunlight the colour of honey, slanting through a slot in the stone. */
+    amberShaft: { kind: 'volume', color: '#ffb35a', intensity: 0.26, daylight: true },
+    /** Dark bronze for rails, plinths and the edges of things. */
+    amberBronze: plain('#3a2a1a', 0.35, 0.85),
+} as const satisfies Record<string, MaterialSpec>;

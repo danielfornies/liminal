@@ -96,6 +96,24 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
         tableau: 0.05,
     },
     megastructure: { art: { chance: 0.12, scales: { large: 1, colossal: 3 } } },
+    megablock: {
+        art: { chance: 0.1, scales: { large: 1, colossal: 1 } },
+        furniture: { chance: 0.18, pool: 'dumped', most: 2, neglected: true },
+    },
+    sewer: { furniture: { chance: 0.08, pool: 'dumped', most: 1, neglected: true } },
+    // One piece in a hall built round it, as a collector shows the one thing worth owning.
+    amberHalls: {
+        art: { chance: 0.4, scales: { large: 2, colossal: 1.5 } },
+        inWater: { chance: 0.3, kinds: { statue: 2, veiled: 1, heroicStatue: 1 } },
+    },
+    canyon: {
+        art: { chance: 0.12, scales: { large: 1, colossal: 1.5 } },
+        furniture: { chance: 0.06, pool: 'dumped', most: 1, neglected: true },
+    },
+    cave: {
+        art: { chance: 0.08, scales: { small: 1, large: 1 } },
+        inWater: { chance: 0.15, kinds: { veiled: 1, statue: 1 } },
+    },
     furnitureStore: { tableau: 0.07 },
     fair: {
         art: { chance: 0.1, scales: { large: 2, colossal: 1 } },
@@ -111,6 +129,7 @@ const fanDressings: Partial<Record<ZoneId, FanDressing>> = {
     service: { chance: 0.4, tone: 'warm', candela: 64 },
     parking: { chance: 0.3, tone: 'cold', candela: 72 },
     megastructure: { chance: 0.4, tone: 'warm', candela: 88 },
+    sewer: { chance: 0.25, tone: 'warm', candela: 56 },
     brutalist: { chance: 0.22, tone: 'cold', candela: 80 },
     alley: { chance: 0.3, tone: 'warm', candela: 56 },
     sauna: { chance: 0.12, tone: 'warm', candela: 40 },
@@ -152,6 +171,7 @@ const placeFan = (context: ChunkContext, random: SeededRandom, dressing: FanDres
 
 /** A point inside the water floor `region` with `half` to spare all round and clear of the `raised` floors, or none. */
 const pointInWater = (
+    context: ChunkContext,
     region: FloorRegion,
     raised: readonly FloorRegion[],
     random: SeededRandom,
@@ -169,7 +189,8 @@ const pointInWater = (
             [point[0] + half, point[1] - half],
         ];
         const onSteps = raised.some((step) => rectsOverlap(step, rectAround(point, half)));
-        if (!onSteps && corners.every((corner) => regionContains(region, corner))) return point;
+        if (onSteps || context.isKeptClear(point, half * Math.SQRT2)) continue;
+        if (corners.every((corner) => regionContains(region, corner))) return point;
     }
     return undefined;
 };
@@ -189,7 +210,7 @@ const placeInWater = (
     const piece = pieceOf(context, random, random.weighted(kinds), room, worldConfig.waterLevel - water.height);
     if (!piece) return false;
     const raised = context.waterFloors.filter((floor) => floor.height > water.height);
-    const position = pointInWater(water, raised, random, Math.max(...piece.half) + 0.2);
+    const position = pointInWater(context, water, raised, random, Math.max(...piece.half) + 0.2);
     if (!position) return false;
 
     piece.draw({ position, turns: randomTurns(random), elevation: water.height });
@@ -218,7 +239,7 @@ const placeToys = (context: ChunkContext, random: SeededRandom, toys: NonNullabl
     for (let index = 0; index < count; index++) {
         const toy = random.weighted(toys.kinds);
         const reach = poolToyReach[toy];
-        const position = pointInWater(random.pick(waters), raised, random, reach + 0.1);
+        const position = pointInWater(context, random.pick(waters), raised, random, reach + 0.1);
         if (!position) continue;
         if (
             context.sights.some(

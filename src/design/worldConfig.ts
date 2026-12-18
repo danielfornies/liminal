@@ -16,6 +16,11 @@ export const worldConfig = {
     maximumStep: 0.45,
     /** How tall the player's body is, for colliders and floors at other heights. */
     bodyHeight: 1.75,
+    /**
+     * Crouching: how tall the body stands and where the eyes are. A ceiling lower than `bodyHeight` but
+     * above this, such as a crawlway's, is passed crouched.
+     */
+    crouch: { bodyHeight: 1.12, eyeHeight: 0.98 },
     /** Unit vector towards the sun (or moon); skylight beams slant along it. */
     sunDirection: [0.27, 0.883, 0.384] satisfies Vec3,
 } as const;
@@ -32,7 +37,8 @@ export type ZoneFamily = { weight: number; zones: ZoneOdds; pockets: ZoneOdds };
 /**
  * Where each zone lies. The spa sits at the origin inside a band of service corridors. Beyond them, the
  * journey (`journey.ts`) lays families of related themes (baths, offices, grand interiors, raw concrete,
- * the city at night, open land and woods, the megastructure, a retail park, a fairground) one after the
+ * the city at night, the megacity in the rain, open land and woods, canyons and the caves under them, the
+ * megastructure, a retail park, a fairground) one after the
  * other along the way to the exit, and districts each take one theme of the family, or families, where
  * they lie, so a theme lasts for a stretch of the walk and gives way to a relative. `weight` sets how often
  * a family comes up on a journey. Rarely, a pocket of a related theme sits inside a district, and anywhere
@@ -59,19 +65,29 @@ export const regionConfig = {
         },
         grand: {
             weight: 2.5,
-            zones: { hotel: 3, palace: 2, arcade: 1.2 },
-            pockets: { palace: 1, spa: 1, poolrooms: 0.5 },
+            zones: { hotel: 3, palace: 2, arcade: 1.2, amberHalls: 1.8 },
+            pockets: { palace: 1, spa: 1, amberHalls: 0.8, poolrooms: 0.5 },
         },
         raw: {
             weight: 1.6,
             zones: { brutalist: 3, parking: 1.5, service: 0.8 },
-            pockets: { nightPools: 1, poolrooms: 0.8, megastructure: 0.8 },
+            pockets: { nightPools: 1, poolrooms: 0.8, megastructure: 0.8, amberHalls: 0.6 },
         },
-        city: { weight: 2.2, zones: { street: 3, alley: 2.5 }, pockets: { arcade: 1, poolrooms: 0.4 } },
+        city: {
+            weight: 2.2,
+            zones: { street: 3, alley: 2.5 },
+            pockets: { arcade: 1, sewer: 0.8, megablock: 0.6, poolrooms: 0.4 },
+        },
+        /** The city grown past all reason: blocks without end in the rain, and the sewers under them. */
+        sprawl: {
+            weight: 1.8,
+            zones: { megablock: 4, sewer: 1.8, alley: 1 },
+            pockets: { arcade: 1.2, sewer: 1, parking: 0.5, poolrooms: 0.3 },
+        },
         land: {
             weight: 1.9,
-            zones: { field: 2, desert: 1.6, forest: 2.2 },
-            pockets: { poolrooms: 1, fair: 0.6 },
+            zones: { field: 2, desert: 1.6, forest: 2.2, canyon: 1.2 },
+            pockets: { poolrooms: 1, fair: 0.6, cave: 0.5 },
         },
         megastructure: {
             weight: 1.6,
@@ -87,6 +103,12 @@ export const regionConfig = {
             weight: 1.1,
             zones: { fair: 3, field: 1.2, forest: 1 },
             pockets: { arcade: 1, poolrooms: 0.4 },
+        },
+        /** Slot canyons through the rock, and the caves that open off them and go down into the dark. */
+        depths: {
+            weight: 1.5,
+            zones: { canyon: 3, cave: 3.2, desert: 0.6 },
+            pockets: { cave: 1.2, nightPools: 0.5, poolrooms: 0.5 },
         },
     },
 } as const satisfies { families: Record<string, ZoneFamily>; [key: string]: unknown };
@@ -125,6 +147,19 @@ export const edgeOverrides: Partial<Record<ZonePairKey, EdgeOdds>> = {
     'fair|forest': { open: 0.6, wide: 0.3, wall: 0.1 },
     'brutalist|megastructure': { wide: 0.5, open: 0.2, door: 0.25, wall: 0.05 },
     'furnitureStore|parking': { door: 0.5, wide: 0.3, wall: 0.2 },
+    'megablock|street': { open: 0.45, wide: 0.35, wall: 0.2 },
+    'alley|megablock': { open: 0.3, wide: 0.45, door: 0.1, wall: 0.15 },
+    'megablock|sewer': { door: 0.7, wall: 0.3 },
+    'sewer|street': { door: 0.65, wall: 0.35 },
+    'alley|sewer': { door: 0.7, wall: 0.3 },
+    'amberHalls|palace': { wide: 0.45, door: 0.4, wall: 0.15 },
+    'amberHalls|brutalist': { wide: 0.5, door: 0.35, wall: 0.15 },
+    'amberHalls|hotel': { door: 0.75, wall: 0.25 },
+    'canyon|desert': { wide: 0.55, open: 0.25, wall: 0.2 },
+    'canyon|field': { wide: 0.5, open: 0.2, wall: 0.3 },
+    'canyon|forest': { wide: 0.45, open: 0.15, wall: 0.4 },
+    'canyon|cave': { wide: 0.55, door: 0.25, wall: 0.2 },
+    'cave|nightPools': { wide: 0.45, door: 0.35, wall: 0.2 },
 };
 
 /** Sizes of the openings that have a span. Heights are capped below the lower ceiling of the two chunks. */

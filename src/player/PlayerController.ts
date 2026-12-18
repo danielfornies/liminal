@@ -4,7 +4,7 @@ import { clamp, dampFactor } from '../shared/math';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { FootstepSurface } from '../types/world';
 import type { WorldPhysics } from '../world/WorldPhysics';
-import type { PlayerInput } from './PlayerInput';
+import type { MovementIntent, PlayerInput } from './PlayerInput';
 
 const movement = {
     walkSpeed: 1.55,
@@ -22,7 +22,15 @@ const movement = {
     /** How far each foot lands from the middle of the body, sideways and ahead. */
     footSpread: 0.13,
     footReach: 0.22,
+    /** Crouched: the speed factor, how fast the body ducks or rises (per second), and how much softer a step lands. */
+    crouchFactor: 0.48,
+    duckPerSecond: 7,
+    crouchSoftening: 0.5,
+    /** How far ahead a ceiling too low to walk under upright is noticed. */
+    lowAhead: 0.55,
 } as const;
+
+const { crouch } = worldConfig;
 
 /** Radians the view turns for each pixel the mouse moves. */
 export const lookRadiansPerPixel = movement.lookRadiansPerPixel;
@@ -45,6 +53,12 @@ export class PlayerController {
     private fallSpeed = 0;
     private stridePhase = 0;
     private standingInWater = false;
+    /** How far down the body is, from 0 (upright) to 1 (crouched). */
+    private duck = 0;
+    /** Whether a ceiling just ahead stops the body upright but not crouched. */
+    private lowCeilingAhead = false;
+    /** Whether something overhead keeps the body crouched though the player has asked to stand. */
+    private heldDown = false;
     /** World height of the surface of the water underfoot, or of the pools of the floor stood on. */
     private waterSurface: number = worldConfig.waterLevel;
 
@@ -68,6 +82,26 @@ export class PlayerController {
     /** How far the feet are below the water's surface, 0 out of the water. */
     get waterDepth(): number {
         return this.standingInWater ? Math.max(0, this.waterSurface - this.position.y) : 0;
+    }
+
+    /** How far down the body is, from 0 (upright) to 1 (crouched). */
+    get crouching(): number {
+        return this.duck;
+    }
+
+    /** Whether the player walks upright towards a ceiling they could pass only crouched. */
+    get facesLowCeiling(): boolean {
+        return this.lowCeilingAhead;
+    }
+
+    /** Whether something overhead keeps the player crouched though they have asked to stand. */
+    get keptDown(): boolean {
+        return this.heldDown;
+    }
+
+    /** How tall the body stands now, between upright and crouched. */
+    private get bodyHeight(): number {
+        return worldConfig.bodyHeight + (crouch.bodyHeight - worldConfig.bodyHeight) * this.duck;
     }
 
     /** Horizontal velocity in metres a second along `x` and `z`. */
@@ -105,11 +139,46 @@ export class PlayerController {
         this.pitch = clamp(this.pitch - dy * movement.lookRadiansPerPixel, -movement.pitchLimit, movement.pitchLimit);
     }
 
+    /**
+     * Ducks or rises towards what the player asks; breaking into a run stands them up. Under a ceiling too
+     * low to stand they stay down until there is room.
+     */
+    private crouchTowards(intent: MovementIntent, deltaSeconds: number): void {
+        const moving = intent.forward !== 0 || intent.strafe !== 0;
+        if (intent.running && moving && intent.crouching) this.input.standUp();
+        const wanted = intent.crouching && !(intent.running && moving);
+        const position: Vec2 = [this.position.x, this.position.z];
+        this.heldDown =
+            !wanted && this.duck > 0 && !this.physics.hasHeadroom(position, movement.radius, this.position.y);
+        const target = wanted || this.heldDown ? 1 : 0;
+        const step = movement.duckPerSecond * deltaSeconds * (target > this.duck ? 1 : 0.7);
+        this.duck = clamp(
+            this.duck + Math.sign(target - this.duck) * Math.min(step, Math.abs(target - this.duck)),
+            0,
+            1,
+        );
+    }
+
+    /** Whether, upright, the body walks into a ceiling just ahead that it could pass crouched. */
+    private noticeLowCeiling(intent: MovementIntent): void {
+        const { x, y, z } = this.position;
+        if (this.duck > 0.5 || intent.forward <= 0) {
+            this.lowCeilingAhead = false;
+            return;
+        }
+        const ahead: Vec2 = [x - Math.sin(this.yaw) * movement.lowAhead, z - Math.cos(this.yaw) * movement.lowAhead];
+        this.lowCeilingAhead =
+            this.physics.isAnyBlocked([ahead], y, worldConfig.bodyHeight, movement.radius) &&
+            !this.physics.isAnyBlocked([ahead], y, crouch.bodyHeight, movement.radius);
+    }
+
     private walk(deltaSeconds: number): void {
         const intent = this.input.movement();
+        this.crouchTowards(intent, deltaSeconds);
+        this.noticeLowCeiling(intent);
+        const upright = intent.running && this.duck < 0.5 ? movement.runSpeed : movement.walkSpeed;
         const speed =
-            (intent.running ? movement.runSpeed : movement.walkSpeed) *
-            (this.standingInWater ? movement.waterFactor : 1);
+            upright * (1 + (movement.crouchFactor - 1) * this.duck) * (this.standingInWater ? movement.waterFactor : 1);
         const sin = Math.sin(this.yaw);
         const cos = Math.cos(this.yaw);
         const wish = new Vector2(
@@ -123,7 +192,7 @@ export class PlayerController {
         const substeps = Math.max(1, Math.ceil(step.length() / 0.15));
         for (let i = 0; i < substeps; i++) {
             const next: Vec2 = [this.position.x + step.x / substeps, this.position.z + step.y / substeps];
-            const [x, z] = this.physics.resolveCircle(next, movement.radius, this.position.y);
+            const [x, z] = this.physics.resolveCircle(next, movement.radius, this.position.y, this.bodyHeight);
             this.position.x = x;
             this.position.z = z;
         }
@@ -163,11 +232,18 @@ export class PlayerController {
         // Wading, the water holds the body up and drags at the legs: less bounce, more roll from side to side.
         const wading = clamp(this.waterDepth / 0.9, 0, 1);
         const bob = clamp(speed / movement.walkSpeed, 0, 1.4);
-        const vertical = (Math.abs(Math.sin(this.stridePhase)) - 0.5) * movement.bobHeight * bob * (1 - 0.5 * wading);
-        const sway = Math.cos(this.stridePhase) * movement.bobSway * bob * (1 + 0.7 * wading);
+        // Crouched, the steps are short and the head low and steady, rolling a little from side to side.
+        const vertical =
+            (Math.abs(Math.sin(this.stridePhase)) - 0.5) *
+            movement.bobHeight *
+            bob *
+            (1 - 0.5 * wading) *
+            (1 - 0.4 * this.duck);
+        const sway = Math.cos(this.stridePhase) * movement.bobSway * bob * (1 + 0.7 * wading) * (1 + 0.5 * this.duck);
+        const eye = worldConfig.eyeHeight + (crouch.eyeHeight - worldConfig.eyeHeight) * this.duck;
         this.camera.position.set(
             this.position.x + Math.cos(this.yaw) * sway,
-            this.position.y + worldConfig.eyeHeight + vertical,
+            this.position.y + eye + vertical,
             this.position.z - Math.sin(this.yaw) * sway,
         );
         this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
@@ -187,7 +263,7 @@ export class PlayerController {
             : this.surfaceAt([this.position.x, this.position.z], this.position.y);
         this.onFootstep?.({
             surface,
-            intensity: clamp(speed / movement.runSpeed, 0.3, 1),
+            intensity: clamp(speed / movement.runSpeed, 0.3, 1) * (1 - movement.crouchSoftening * this.duck),
             position,
             waterDepth: this.waterDepth,
         });

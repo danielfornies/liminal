@@ -2,7 +2,10 @@ import type { ZoneDefinition } from '../../types/zones';
 
 const enclosedSky = (color: string) => ({ zenithColor: color, stars: 0, clouds: 0 });
 
-/** Grand interiors: an empty luxury hotel, a gilded palace and raw concrete halls. */
+/**
+ * Grand interiors: an empty luxury hotel, a gilded palace, raw concrete halls, and the amber halls of
+ * someone who builds on the scale of a god: smooth stone, still water and light the colour of honey.
+ */
 export const grandZones = {
     hotel: {
         label: 'Grand Hotel',
@@ -87,6 +90,31 @@ export const grandZones = {
             reflection: { intensity: 0.6 },
             grade: { tint: [0.98, 1, 1.02], saturation: 0.7, contrast: 1.12, vignette: 0.6 },
             particles: { dust: 0.3 },
+        },
+    },
+    amberHalls: {
+        label: 'Amber Halls',
+        mapColor: '#c7852f',
+        enclosure: 'indoor',
+        ceilingHeight: 14,
+        wainscotHeight: 0,
+        // Nothing here is rounded off: every edge is cut clean, as if from one block.
+        materials: { floor: 'amberFloor', ceiling: 'amberCeiling', wallLower: 'amberStone', wallUpper: 'amberStone' },
+        edges: { wide: 0.45, open: 0.15, door: 0.25, wall: 0.15 },
+        footsteps: 'tile',
+        soundscape: { beds: { water: 0.3, drone: 0.45, hum: 0.08 }, reverb: 1, eventsPerMinute: 0.6 },
+        atmosphere: {
+            fog: { color: '#3d2612', densityPerMeter: 0.02 },
+            sky: enclosedSky('#4a2c10'),
+            hemisphere: { skyColor: '#ffb35a', groundColor: '#2a1508', intensity: 0.32 },
+            sun: { intensity: 6, color: '#ffb050' },
+            environment: { intensity: 0.12 },
+            exposure: 0.95,
+            darkness: 0.85,
+            reflection: { intensity: 0.9 },
+            grade: { tint: [1.12, 0.98, 0.78], saturation: 1.05, contrast: 1.2, vignette: 0.62 },
+            particles: { dust: 0.28 },
+            weather: { mist: 0.08 },
         },
     },
 } as const satisfies Record<string, ZoneDefinition>;

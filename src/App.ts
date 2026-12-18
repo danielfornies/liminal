@@ -718,7 +718,9 @@ export class App {
             rail: () => 'lean',
             rise: () => ((this.repose?.restedSeconds ?? 0) > restHintSeconds ? undefined : 'get up'),
         };
-        this.prompt.show(action && labels[action.kind]());
+        const label = action && labels[action.kind]();
+        if (!label && this.canUse && !this.repose && this.player.facesLowCeiling) this.prompt.show('crouch', 'C');
+        else this.prompt.show(label);
     }
 
     /** Begins easing into `rest` from where the eye is now. */

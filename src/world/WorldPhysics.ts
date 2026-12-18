@@ -80,12 +80,13 @@ export const pushOut = (point: Vec2, radius: number, collider: Collider): Vec2 |
 };
 
 /**
- * Whether a collider stops a body whose feet are at `feet`: its span must overlap the body above the
- * height the body steps over. Without a height every collider counts.
+ * Whether a collider stops a body `height` tall whose feet are at `feet`: its span must overlap the body
+ * above the height the body steps over. Without feet every collider counts. A crouching body is shorter,
+ * and passes under what stops it standing.
  */
-export const blocksBodyAt = (collider: Collider, feet?: number): boolean =>
+export const blocksBodyAt = (collider: Collider, feet?: number, height: number = worldConfig.bodyHeight): boolean =>
     feet === undefined ||
-    ((collider.bottom ?? Number.NEGATIVE_INFINITY) < feet + worldConfig.bodyHeight &&
+    ((collider.bottom ?? Number.NEGATIVE_INFINITY) < feet + height &&
         (collider.top ?? Number.POSITIVE_INFINITY) > feet + worldConfig.maximumStep);
 
 export const regionContains = (region: FloorRegion, point: Vec2): boolean =>
@@ -133,13 +134,16 @@ export const chooseFloorRegion = (
 export class WorldPhysics {
     constructor(private readonly chunks: ChunkSource) {}
 
-    /** Moves a circle out of everything it overlaps at the height of `feet`, in a few relaxation passes. */
-    resolveCircle(position: Vec2, radius: number, feet?: number): Vec2 {
+    /**
+     * Moves a circle out of everything it overlaps at the height of `feet`, for a body `height` tall, in a
+     * few relaxation passes.
+     */
+    resolveCircle(position: Vec2, radius: number, feet?: number, height?: number): Vec2 {
         const resolved: Vec2 = [...position];
         const colliders = [
             ...this.chunks.around(position).flatMap((chunk) => chunk.colliders),
             ...(this.chunks.moving?.(position) ?? []),
-        ].filter((collider) => blocksBodyAt(collider, feet));
+        ].filter((collider) => blocksBodyAt(collider, feet, height));
         for (let pass = 0; pass < 3; pass++) {
             for (const collider of colliders) {
                 const push = pushOut(resolved, radius, collider);
@@ -152,14 +156,25 @@ export class WorldPhysics {
         return resolved;
     }
 
-    /** Whether any of `points` lies inside something that stops a body with feet at `feet`, such as a wall or a shut door. */
-    isAnyBlocked(points: readonly Vec2[], feet: number): boolean {
+    /**
+     * Whether any of `points` lies within `radius` of something that stops a body `height` tall with feet at
+     * `feet`, such as a wall or a shut door.
+     */
+    isAnyBlocked(points: readonly Vec2[], feet: number, height?: number, radius = 0.02): boolean {
         if (!points.length) return false;
         const colliders = [
             ...this.chunks.around(points[0]).flatMap((chunk) => chunk.colliders),
             ...(this.chunks.moving?.(points[0]) ?? []),
-        ].filter((collider) => blocksBodyAt(collider, feet));
-        return points.some((point) => colliders.some((collider) => pushOut(point, 0.02, collider) !== null));
+        ].filter((collider) => blocksBodyAt(collider, feet, height));
+        return points.some((point) => colliders.some((collider) => pushOut(point, radius, collider) !== null));
+    }
+
+    /**
+     * Whether a body of `radius` at `position`, feet at `feet`, has room to stand up: nothing overhead stops
+     * a standing body there that does not stop it crouched.
+     */
+    hasHeadroom(position: Vec2, radius: number, feet: number): boolean {
+        return !this.isAnyBlocked([position], feet, worldConfig.bodyHeight, radius - 0.02);
     }
 
     /** The floor under a point for a body with feet at `feet` (see {@link chooseFloorRegion}), or the open ground. */

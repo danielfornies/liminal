@@ -1,8 +1,10 @@
 import type { ZoneDefinition } from '../../types/zones';
 
 /**
- * Places past the edge of town: forest paths under a canopy that never lets the day in, and a fairground
- * left to the weather at dusk, its rides stopped and its bulbs dead.
+ * Places past the edge of town: forest paths under a canopy that never lets the day in, a fairground
+ * left to the weather at dusk, its rides stopped and its bulbs dead, slot canyons cut so deep and narrow
+ * that the sky is a seam of light overhead, and the caves beneath them, going down further than anyone
+ * has followed them.
  */
 export const wildZones = {
     forest: {
@@ -24,7 +26,7 @@ export const wildZones = {
             sun: { intensity: 0.45, color: '#c7d4ad' },
             environment: { intensity: 0.05 },
             exposure: 1.2,
-            darkness: 0.2,
+            darkness: 0.85,
             reflection: { intensity: 0 },
             grade: { tint: [0.93, 1.02, 0.94], saturation: 0.68, contrast: 1.12, vignette: 0.8 },
             // Leaves let go by the canopy, and a few fireflies in the dark under it.
@@ -57,6 +59,62 @@ export const wildZones = {
             grade: { tint: [1.05, 0.97, 0.97], saturation: 0.78, contrast: 1.06, vignette: 0.6 },
             particles: { dust: 0.08, leaves: 0.035 },
             weather: { wind: 0.75 },
+        },
+    },
+    canyon: {
+        label: 'Narrow Canyons',
+        mapColor: '#b4643a',
+        enclosure: 'outdoor',
+        // Walls of rock so tall the sun reaches the floor only for a moment at midday.
+        ceilingHeight: 28,
+        wainscotHeight: 0,
+        form: { cornerRadius: 2.6 },
+        materials: { floor: 'canyonSand', ceiling: 'plaster', wallLower: 'canyonRock', wallUpper: 'canyonRock' },
+        terrain: { amplitude: 0.5 },
+        // The canyon runs on through slots in the rock, and only rarely opens out.
+        edges: { wide: 0.62, door: 0.2, open: 0.08, wall: 0.1 },
+        footsteps: 'sand',
+        soundscape: { beds: { wind: 0.75, drone: 0.15 }, reverb: 0.6, eventsPerMinute: 0.9 },
+        atmosphere: {
+            fog: { color: '#c08a60', densityPerMeter: 0.011 },
+            sky: { zenithColor: '#3f74b4', stars: 0, clouds: 0.12 },
+            hemisphere: { skyColor: '#f2c494', groundColor: '#7a3e20', intensity: 0.6 },
+            sun: { intensity: 6, color: '#ffe0b4' },
+            environment: { intensity: 0.25 },
+            exposure: 0.9,
+            darkness: 0.35,
+            reflection: { intensity: 0 },
+            grade: { tint: [1.07, 0.98, 0.9], saturation: 1, contrast: 1.12, vignette: 0.55 },
+            particles: { dust: 0.22, sand: 0.1 },
+            // Funnelled between the walls, the wind blows hard down the slot.
+            weather: { wind: 0.65, heat: 0.15 },
+        },
+    },
+    cave: {
+        label: 'Caves',
+        mapColor: '#40382f',
+        enclosure: 'indoor',
+        ceilingHeight: 9,
+        wainscotHeight: 0,
+        // Rock curves into rock: no corner, no edge where a wall meets the roof or the floor.
+        form: { cornerRadius: 3.2, ceilingCove: 2.6, floorCove: 0.8 },
+        materials: { floor: 'caveFloor', ceiling: 'caveRock', wallLower: 'caveRockWet', wallUpper: 'caveRock' },
+        // Caverns give onto one another through gaps in the rock, or squeeze down to a crawl.
+        edges: { wide: 0.5, door: 0.2, open: 0.15, wall: 0.15 },
+        footsteps: 'gravel',
+        soundscape: { beds: { water: 0.3, drone: 0.55, wind: 0.12 }, reverb: 1, eventsPerMinute: 1.4 },
+        atmosphere: {
+            fog: { color: '#0f0e0c', densityPerMeter: 0.05 },
+            sky: { zenithColor: '#0a0908', stars: 0, clouds: 0 },
+            hemisphere: { skyColor: '#5a5048', groundColor: '#0a0807', intensity: 0.16 },
+            // Only where the roof has fallen in does the day reach down.
+            sun: { intensity: 1.6, color: '#dce8ff' },
+            environment: { intensity: 0.03 },
+            exposure: 1.25,
+            darkness: 0.95,
+            reflection: { intensity: 0.35 },
+            grade: { tint: [1, 0.98, 0.95], saturation: 0.72, contrast: 1.15, vignette: 0.85 },
+            particles: { dust: 0.12 },
         },
     },
 } as const satisfies Record<string, ZoneDefinition>;

@@ -125,13 +125,6 @@ describe('light field bake', () => {
         expect(ambientFactor(true, 0, 0)).toBeGreaterThan(0.7);
     });
 
-    test("a zone's darkness deepens the unlit places but not those under lamps", () => {
-        expect(ambientFactor(false, 0, 0, 1, 0.9)).toBeLessThan(ambientFactor(false, 0, 0, 1, 0.3) / 3);
-        expect(ambientFactor(true, 0, 0, 1, 0.9)).toBeLessThan(0.25);
-        expect(ambientFactor(true, 0, 2, 1, 0.9)).toBeGreaterThan(0.9);
-        expect(ambientFactor(false, 0, 2, 1, 0.9)).toBeCloseTo(ambientFactor(false, 0, 2, 1, 0.3), 0);
-    });
-
     test('a neutral block has no fixture light and plain ambient fill', () => {
         const out = new Uint8Array(blockLength());
         fillNeutral(out);

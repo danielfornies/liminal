@@ -1,4 +1,5 @@
 import type { Vec2 } from '../types/geometry';
+import { amberMaterials } from './catalog/amberMaterials';
 import { artMaterials } from './catalog/artMaterials';
 import { bathMaterials } from './catalog/bathMaterials';
 import { cityMaterials } from './catalog/cityMaterials';
@@ -10,6 +11,8 @@ import { homeMaterials } from './catalog/homeMaterials';
 import { megastructureMaterials } from './catalog/megastructureMaterials';
 import { officeMaterials } from './catalog/officeMaterials';
 import { outdoorMaterials } from './catalog/outdoorMaterials';
+import { rockMaterials } from './catalog/rockMaterials';
+import { sprawlMaterials } from './catalog/sprawlMaterials';
 import { storeMaterials } from './catalog/storeMaterials';
 import type { MaterialSpec } from './materialSpec';
 
@@ -27,6 +30,9 @@ export const materialCatalog = {
     ...megastructureMaterials,
     ...storeMaterials,
     ...fairMaterials,
+    ...sprawlMaterials,
+    ...amberMaterials,
+    ...rockMaterials,
 } as const satisfies Record<string, MaterialSpec>;
 
 export type MaterialKey = keyof typeof materialCatalog;

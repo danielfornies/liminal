@@ -71,6 +71,29 @@ const levelStyles: Partial<Record<ZoneId, Partial<LevelStyle>>> = {
     },
     parking: { guard: { style: 'parapet', material: 'garageConcrete' }, stair: { width: 1.2, material: 'concrete' } },
     poolrooms: { guard: { style: 'parapet', material: 'dreamWall' }, stair: { width: 1.4, material: 'dreamFloor' } },
+    sewer: {
+        floor: 'sewerConcrete',
+        fascia: 'sewerBrick',
+        guard: { style: 'railing', material: 'metalRust' },
+        stair: { width: 1.2, material: 'sewerConcrete' },
+    },
+    // Ledges of the rock itself, a waist-high lip of it at their edge, steps worn into it.
+    cave: {
+        floor: 'caveFloor',
+        fascia: 'caveRock',
+        underside: 'caveRock',
+        guard: { style: 'parapet', material: 'caveRock', height: 0.85 },
+        stair: { width: 1.5, material: 'caveRock' },
+        thickness: 0.7,
+    },
+    canyon: {
+        floor: 'canyonSand',
+        fascia: 'canyonRock',
+        underside: 'canyonRock',
+        guard: { style: 'parapet', material: 'canyonRock', height: 0.85 },
+        stair: { width: 1.5, material: 'canyonRock' },
+        thickness: 0.7,
+    },
 };
 
 const levelStyleFor = (context: ChunkContext): LevelStyle => {

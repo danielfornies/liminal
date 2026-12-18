@@ -1,7 +1,7 @@
 import type { Vec2 } from '../types/geometry';
 
 /** What the player is asking for this frame; axes run from -1 to 1. */
-export type MovementIntent = { forward: number; strafe: number; running: boolean };
+export type MovementIntent = { forward: number; strafe: number; running: boolean; crouching: boolean };
 
 const movementKeys = {
     forward: ['KeyW', 'ArrowUp'],
@@ -11,15 +11,27 @@ const movementKeys = {
     run: ['ShiftLeft', 'ShiftRight'],
 } as const;
 
+/** Pressed once to crouch, and again to stand. */
+const crouchKey = 'KeyC';
+
 /** Keyboard movement and pointer-locked mouse look on one element. */
 export class PlayerInput {
     private readonly pressed = new Set<string>();
     private lookDelta: Vec2 = [0, 0];
     private readonly abort = new AbortController();
+    /** Whether the player has asked to crouch, until they ask to stand. */
+    private crouchWanted = false;
 
     constructor(private readonly element: HTMLElement) {
         const { signal } = this.abort;
-        window.addEventListener('keydown', (event) => this.pressed.add(event.code), { signal });
+        window.addEventListener(
+            'keydown',
+            (event) => {
+                this.pressed.add(event.code);
+                if (event.code === crouchKey && !event.repeat && this.locked) this.crouchWanted = !this.crouchWanted;
+            },
+            { signal },
+        );
         window.addEventListener('keyup', (event) => this.pressed.delete(event.code), { signal });
         window.addEventListener('blur', () => this.pressed.clear(), { signal });
         document.addEventListener('mousemove', (event) => this.onMouseMove(event), { signal });
@@ -39,7 +51,13 @@ export class PlayerInput {
             forward: held(movementKeys.forward) - held(movementKeys.back),
             strafe: held(movementKeys.right) - held(movementKeys.left),
             running: held(movementKeys.run) === 1,
+            crouching: this.crouchWanted,
         };
+    }
+
+    /** Lets go of the wish to crouch, as breaking into a run does. */
+    standUp(): void {
+        this.crouchWanted = false;
     }
 
     /** Mouse movement since the last call, in pixels. */

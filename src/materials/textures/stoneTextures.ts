@@ -97,3 +97,43 @@ export const terrazzoTexture = ({
         })
         .toTextureSet(0.5);
 };
+
+export type StrataOptions = {
+    seed: number;
+    color: Rgb;
+    /** The tone the beds shift towards, layer by layer: iron red in sandstone, soot in a cave. */
+    band: Rgb;
+    /** Beds per repeat, top to bottom. */
+    beds?: number;
+    /** How wet the rock is, from 0 (dry and dusty) to 1 (running with water): darker and glossier. */
+    wetness?: number;
+    size?: number;
+};
+
+/**
+ * Bedded rock: layers of sediment laid one on another, each its own tone, wavering as they run and
+ * crossed by cracks, so a cliff or a cave wall reads as stone that was laid down over ages, not cast.
+ */
+export const strataTexture = ({ seed, color, band, beds = 7, wetness = 0, size = 512 }: StrataOptions): TextureSet => {
+    const noise = new PeriodicNoise(seed);
+    return new TexelCanvas(size)
+        .paint((texel, { u, v, x, y }) => {
+            const waver = (noise.fractal(u, v, 2, 3) - 0.5) * 0.35 + (noise.sample(u, v, 6, 3) - 0.5) * 0.06;
+            const depth = (v + waver / beds) * beds;
+            const bed = Math.floor(depth);
+            const local = depth - bed;
+            const tone = hashUnit(seed, ((bed % beds) + beds) % beds);
+            const seam = smoothstep(0.08, 0, Math.min(local, 1 - local));
+            const crackField = Math.abs(noise.fractal(u, v, 5, 3, 3) - 0.5);
+            const crack = smoothstep(0.014, 0.003, crackField);
+            const grain = noise.sample(u, v, 160);
+            const weather = noise.fractal(u, v, 3, 4);
+            const damp = smoothstep(0.45, 0.75, noise.fractal(u, v, 2, 3, 1)) * wetness;
+            const base = mixRgb(color, band, tone * 0.7 + (weather - 0.5) * 0.3);
+            const shade = (0.82 + grain * 0.12 + weather * 0.14 - seam * 0.22 - crack * 0.4) * (1 - damp * 0.35);
+            writeRgb(texel.color, base, shade + (hashUnit(seed, x, y) - 0.5) * 0.04);
+            texel.relief = 0.55 + (local - 0.5) * 0.25 - seam * 0.35 - crack * 0.45 + grain * 0.15;
+            texel.roughness = Math.max(0.25, 0.9 - wetness * 0.35 - damp * 0.3);
+        })
+        .toTextureSet(2.2);
+};

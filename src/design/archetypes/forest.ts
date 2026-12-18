@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { addLump } from '../../construction/elements/nature';
 import {
     addBoughs,
     addBoulder,
@@ -226,7 +227,16 @@ const centrepieces = {
                         pitch: random.range(-0.08, 0.08),
                     },
                 },
-                () => context.mesh.box('mossStone', [-width, -0.3, -depth], [width, height, depth]),
+                () =>
+                    addLump(context, 'mossStone', [0, height / 2 - 0.15, 0], {
+                        radii: [width, height / 2 + 0.15, depth],
+                        roughness: 0.14,
+                        facets: random.integer(3, 5),
+                        cut: 0.16,
+                        // Weathered thinner at the top than where it stands.
+                        sag: 0.25,
+                        spin: random.range(-0.2, 0.2),
+                    }),
             );
             context.addCircleCollider(position, width * 0.8);
         }

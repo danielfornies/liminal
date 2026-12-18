@@ -59,6 +59,8 @@ export const elevationConfig = {
         megastructure: 0.2,
         retail: 0.4,
         fairground: 1,
+        sprawl: 0.85,
+        depths: 0.9,
     } satisfies Record<FamilyId, number>,
     profiles: {
         spa: { perChunk: 0, limit: 0, jitter: 0.6 },
@@ -73,6 +75,11 @@ export const elevationConfig = {
         arcade: { perChunk: 0, limit: 0, jitter: 0.5 },
         street: { perChunk: 0, limit: 0, jitter: 0.15 },
         alley: { perChunk: -0.5, limit: -4.5, jitter: 0.25 },
+        /** Megablocks stand at the street's level, their walkways and plazas a storey off now and then. */
+        megablock: { perChunk: 0, limit: 0, jitter: 0.3 },
+        /** The sewers run under the city, deeper the further in. */
+        sewer: { perChunk: -2.25, limit: -13.5, jitter: 0.3 },
+        amberHalls: { perChunk: 1.5, limit: 9, jitter: 0.3 },
         field: { perChunk: 0, limit: 0, jitter: 0 },
         desert: { perChunk: 0, limit: 0, jitter: 0 },
         poolrooms: { perChunk: -2.5, limit: -22.5, jitter: 0.35 },
@@ -80,6 +87,9 @@ export const elevationConfig = {
         megastructure: { perChunk: 4.5, limit: 36, jitter: 0.6 },
         furnitureStore: { perChunk: 0, limit: 0, jitter: 0.2 },
         forest: { perChunk: 0, limit: 0, jitter: 0 },
+        canyon: { perChunk: 0, limit: 0, jitter: 0 },
+        /** Caves go down and keep going: two storeys for every chunk in, and their wings stagger. */
+        cave: { perChunk: -9, limit: -81, jitter: 0.5 },
         fair: { perChunk: 0, limit: 0, jitter: 0 },
         bedroom: { perChunk: 0, limit: 0, jitter: 0 },
         realBedroom: { perChunk: 0, limit: 0, jitter: 0 },
