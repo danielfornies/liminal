@@ -1,10 +1,12 @@
 import { BufferGeometry, Float32BufferAttribute, Group, type Material, Mesh } from 'three';
 import { archetypes } from '../design/archetypes';
 import { addOddities, type OddityOptions } from '../design/oddities';
+import { worldConfig } from '../design/worldConfig';
 import type { AnimatedMaterial, MaterialLibrary } from '../materials/MaterialLibrary';
 import { hash } from '../shared/random';
 import type { Beam, ChunkContents, ChunkInfo } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
+import { FootingIndex } from '../world/FootingIndex';
 import { ChunkContext } from './ChunkContext';
 import { buildShell } from './shell';
 
@@ -15,6 +17,8 @@ export type BuiltChunk = ChunkContents & {
     /** Materials made for this chunk alone, such as each beam's, disposed of with it. */
     ownedMaterials: Material[];
     flickerSeed: number;
+    /** What the ground is made of underfoot, in chunk-local coordinates. */
+    footing: FootingIndex;
 };
 
 /** The box a beam fills, slanted: its top rect and its bottom rect slid along the sun. */
@@ -94,7 +98,8 @@ export const buildChunk = (
     const group = new Group();
     group.position.set(context.origin[0], 0, context.origin[1]);
     const animatedMaterials: AnimatedMaterial[] = [];
-    for (const batch of context.mesh.entries()) {
+    const batches = context.mesh.entries();
+    for (const batch of batches) {
         const geometry = new BufferGeometry();
         geometry.setAttribute('position', new Float32BufferAttribute(batch.positions, 3));
         geometry.setAttribute('normal', new Float32BufferAttribute(batch.normals, 3));
@@ -113,7 +118,8 @@ export const buildChunk = (
     }
     const ownedMaterials = addBeams(group, context.beams, library, context.origin);
     group.updateMatrixWorld(true);
-    return { group, animatedMaterials, ownedMaterials, flickerSeed, ...context.contents() };
+    const footing = new FootingIndex(batches, worldConfig.chunkSize);
+    return { group, animatedMaterials, ownedMaterials, flickerSeed, footing, ...context.contents() };
 };
 
 export const disposeChunk = (chunk: BuiltChunk): void => {

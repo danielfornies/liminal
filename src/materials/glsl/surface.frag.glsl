@@ -6,6 +6,10 @@
     float second = causticPattern(causticsPosition + vec2(0.37, 0.11), u_time * 0.6 + 1.3);
     vec3 caustics = vec3(first * 0.9, (first + second) * 0.5, second * 1.1);
     outgoingLight += diffuseColor.rgb * caustics * u_causticsIntensity * submerged;
+    // Ripples and churn overhead sweep bands of focused light and shadow across the floor, stronger the deeper it lies.
+    float depthBelow = clamp((u_causticsWaterLevel - v_worldPosition.y) * 1.2, 0.0, 1.5);
+    float focus = waterDisturbance(v_worldPosition.xz).z * depthBelow * submerged;
+    outgoingLight *= 1.0 + clamp(focus * u_causticsIntensity * 0.9, -0.45, 1.2);
 }
 #endif
 #ifdef USE_PLANAR_REFLECTION

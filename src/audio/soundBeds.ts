@@ -16,7 +16,7 @@ export const noiseBuffer = (context: BaseAudioContext, seconds: number, color: '
 };
 
 /** A noise loop starting at a random point, so beds sharing a buffer never line up. */
-const loop = (context: BaseAudioContext, buffer: AudioBuffer): AudioBufferSourceNode => {
+export const loop = (context: BaseAudioContext, buffer: AudioBuffer): AudioBufferSourceNode => {
     const source = context.createBufferSource();
     source.buffer = buffer;
     source.loop = true;
@@ -24,7 +24,12 @@ const loop = (context: BaseAudioContext, buffer: AudioBuffer): AudioBufferSource
     return source;
 };
 
-const filter = (context: BaseAudioContext, type: BiquadFilterType, frequency: number, q = 0.7): BiquadFilterNode => {
+export const filter = (
+    context: BaseAudioContext,
+    type: BiquadFilterType,
+    frequency: number,
+    q = 0.7,
+): BiquadFilterNode => {
     const node = context.createBiquadFilter();
     node.type = type;
     node.frequency.value = frequency;
@@ -32,14 +37,14 @@ const filter = (context: BaseAudioContext, type: BiquadFilterType, frequency: nu
     return node;
 };
 
-const gain = (context: BaseAudioContext, level: number): GainNode => {
+export const gain = (context: BaseAudioContext, level: number): GainNode => {
     const node = context.createGain();
     node.gain.value = level;
     return node;
 };
 
 /** Sways `param` around its value by `depth`, `hertz` times a second. */
-const sway = (context: BaseAudioContext, param: AudioParam, hertz: number, depth: number): void => {
+export const sway = (context: BaseAudioContext, param: AudioParam, hertz: number, depth: number): void => {
     const lfo = context.createOscillator();
     lfo.frequency.value = hertz * (0.85 + Math.random() * 0.3);
     const amount = gain(context, depth);

@@ -8,6 +8,7 @@ import surfaceFragment from './glsl/surface.frag.glsl?raw';
 import surfaceFragmentParameters from './glsl/surface.pars.frag.glsl?raw';
 import surfaceVertexParameters from './glsl/surface.pars.vert.glsl?raw';
 import surfaceVertex from './glsl/surface.vert.glsl?raw';
+import waterDisturbance from './glsl/waterDisturbance.glsl?raw';
 import type { StandardSpec } from './materialSpec';
 import type { SharedUniforms } from './sharedUniforms';
 
@@ -57,7 +58,10 @@ export const patchSurface = (material: MeshStandardMaterial, spec: StandardSpec,
             .replace('#include <common>', `#include <common>\n${surfaceVertexParameters}`)
             .replace('#include <project_vertex>', `#include <project_vertex>\n${surfaceVertex}`);
         shader.fragmentShader = shader.fragmentShader
-            .replace('#include <common>', `#include <common>\n${surfaceFragmentParameters}\n${airParameters}`)
+            .replace(
+                '#include <common>',
+                `#include <common>\n${surfaceFragmentParameters}\n${caustics ? waterDisturbance : ''}\n${airParameters}`,
+            )
             .replace('#include <lights_fragment_begin>', lightsFragmentBegin)
             .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${lightFieldFragment}`)
             .replace('#include <opaque_fragment>', `${surfaceFragment}\n#include <opaque_fragment>`)

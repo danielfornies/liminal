@@ -39,7 +39,17 @@ export type ChunkCoordinates = { x: number; z: number };
 /** Every decision that defines a chunk. Frozen into the save the first time the chunk is built. */
 export type ChunkRecord = { zone: ZoneId; archetype: ArchetypeId; variant: number };
 
-export const footstepSurfaces = ['tile', 'carpet', 'water', 'wood', 'concrete', 'metal', 'sand', 'grass'] as const;
+export const footstepSurfaces = [
+    'tile',
+    'carpet',
+    'water',
+    'wood',
+    'concrete',
+    'metal',
+    'sand',
+    'gravel',
+    'grass',
+] as const;
 export type FootstepSurface = (typeof footstepSurfaces)[number];
 
 /**

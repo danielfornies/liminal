@@ -7,6 +7,7 @@ import {
     SRGBColorSpace,
     WebGLRenderer,
 } from 'three';
+
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { AudioEngine } from './audio/AudioEngine';
 import { airLayer, reflectiveLayer } from './construction/buildChunk';
@@ -23,9 +24,10 @@ import { LightField } from './rendering/lightField/LightField';
 import { PlanarReflection } from './rendering/PlanarReflection';
 import { PostProcessing } from './rendering/PostProcessing';
 import { nextQualityLevel, type QualityLevel, qualityPresets } from './rendering/quality';
+import { WaterRipples } from './rendering/WaterRipples';
 import { randomSeed, seedFromText } from './shared/random';
 import type { Vec2 } from './types/geometry';
-import type { ZoneId } from './types/world';
+import type { FootstepSurface, ZoneId } from './types/world';
 import { ArchitectTools } from './ui/ArchitectTools';
 import { EndScreen } from './ui/EndScreen';
 import { Hud } from './ui/Hud';
@@ -65,6 +67,9 @@ export class App {
     private readonly scene = new Scene();
     private readonly camera = new PerspectiveCamera(72, 1, 0.05, 140);
     private readonly shared = createSharedUniforms();
+    private readonly ripples = new WaterRipples(this.shared);
+    /** The deepest the player has waded since stepping in, for how much water runs off them coming out. */
+    private deepestWade = 0;
     private readonly layout: WorldLayout;
     private readonly library: MaterialLibrary;
     private readonly streamer: ChunkStreamer;
@@ -110,7 +115,7 @@ export class App {
         this.streamer = new ChunkStreamer(this.scene, this.layout, this.library, preset.geometryDetail, options.oddity);
         this.input = new PlayerInput(this.renderer.domElement);
         this.player = this.createPlayer();
-        this.player.onFootstep = ({ surface, intensity }) => this.audio.footstep(surface, intensity);
+        this.listenToFeet();
         this.atmosphere = this.createAtmosphere(preset.shadowMapSize);
         this.fixtureLights = new FixtureLights(this.scene, preset.pointLights);
         this.lightField = new LightField(this.renderer, this.shared, options.seed, {
@@ -154,11 +159,8 @@ export class App {
             around: (position, radius) => this.streamer.around(position, radius),
             chunkAt: (position) => this.streamer.chunkAt(position),
         });
-        return new PlayerController(
-            this.camera,
-            this.input,
-            physics,
-            (position) => zones[this.zoneAt(position)].footsteps,
+        return new PlayerController(this.camera, this.input, physics, (position, feet) =>
+            this.surfaceUnderfoot(position, feet),
         );
     }
 
@@ -297,6 +299,7 @@ export class App {
             this.audio.setZone(zone);
         }
         this.audio.update(zone);
+        this.wade(deltaSeconds);
         this.atmosphere.update(deltaSeconds, this.camera, this.options.debugView ? Number.POSITIVE_INFINITY : 3);
         const fixtures = this.streamer
             .around(focus)
@@ -353,6 +356,47 @@ export class App {
         this.ending.show(save.escaped);
         document.exitPointerLock();
         this.audio.exitReached();
+    }
+
+    /** Footfalls and splashes: heard, and rippling the water where the feet break it. */
+    private listenToFeet(): void {
+        this.player.onFootstep = ({ surface, intensity, position, waterDepth }) => {
+            this.audio.footstep(surface, intensity, waterDepth);
+            if (waterDepth > 0) this.ripples.add(position, this.seconds, 0.5 + 0.6 * intensity);
+        };
+        this.player.onWaterCrossing = ({ entering, strength, position }) => {
+            this.audio.waterCrossing(entering, strength, this.deepestWade);
+            if (entering) this.ripples.add(position, this.seconds, strength);
+            this.deepestWade = 0;
+        };
+    }
+
+    /** Lets the water and the sound follow the player through pools. */
+    private wade(deltaSeconds: number): void {
+        const depth = this.player.waterDepth;
+        this.deepestWade = Math.max(this.deepestWade, depth);
+        this.ripples.update(
+            { position: [this.player.position.x, this.player.position.z], velocity: this.player.planarVelocity, depth },
+            this.seconds,
+            deltaSeconds,
+        );
+        this.audio.wade({
+            depth,
+            speed: this.player.speed,
+            stride: this.player.stride,
+            underwater: this.player.isUnderwater,
+        });
+    }
+
+    /** What the player steps on: the material of the ground there, or the zone's usual floor. */
+    private surfaceUnderfoot(position: Vec2, feet: number): FootstepSurface {
+        const chunk = this.streamer.chunkAt(position);
+        const { chunkSize } = worldConfig;
+        const local: Vec2 | undefined = chunk && [
+            position[0] - chunk.coordinates.x * chunkSize,
+            position[1] - chunk.coordinates.z * chunkSize,
+        ];
+        return (local && chunk?.footing.surfaceAt(local, feet)) ?? zones[this.zoneAt(position)].footsteps;
     }
 
     private zoneAt(position: Vec2): ZoneId {

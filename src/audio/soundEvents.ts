@@ -12,9 +12,18 @@ export const noiseBurst = (
     context: AudioContext,
     output: Output,
     noise: NoiseBank,
-    sound: { frequency: number; q: number; seconds: number; level: number; reverb?: number; pan?: number },
+    sound: {
+        frequency: number;
+        q: number;
+        seconds: number;
+        level: number;
+        reverb?: number;
+        pan?: number;
+        /** Seconds from now until it sounds. */
+        delay?: number;
+    },
 ): void => {
-    const now = context.currentTime;
+    const now = context.currentTime + (sound.delay ?? 0);
     const source = context.createBufferSource();
     source.buffer = noise.white;
     const band = context.createBiquadFilter();
@@ -28,22 +37,6 @@ export const noiseBurst = (
     source.connect(band).connect(envelope);
     output(envelope, sound.reverb ?? 1, sound.pan);
     source.start(now, Math.random() * (noise.white.duration - sound.seconds - 0.1), sound.seconds + 0.05);
-};
-
-/** A pitched blip falling in pitch: a drop of water landing in a pool. */
-export const drip: Voice = (context, output) => {
-    const now = context.currentTime;
-    const oscillator = context.createOscillator();
-    oscillator.frequency.setValueAtTime(1400 + Math.random() * 600, now);
-    oscillator.frequency.exponentialRampToValueAtTime(500, now + 0.08);
-    const envelope = context.createGain();
-    envelope.gain.setValueAtTime(0.0001, now);
-    envelope.gain.exponentialRampToValueAtTime(0.1 + Math.random() * 0.05, now + 0.005);
-    envelope.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
-    oscillator.connect(envelope);
-    output(envelope, 2.5, randomPan());
-    oscillator.start(now);
-    oscillator.stop(now + 0.15);
 };
 
 /** A single heavy drop on a sill or a car roof. */
