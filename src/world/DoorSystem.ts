@@ -45,11 +45,18 @@ export type HungDoor = { door: Door; leaves: readonly LeafParts[] };
  */
 export type DoorEvent = { door: Door; kind: 'open' | 'close' | 'shut' };
 
-/** Turns and slides a leaf's parts to stand `openness` of the way open. */
-export const poseLeaf = (parts: LeafParts, door: Door, leaf: DoorLeaf, openness: number): void => {
+/** Turns and slides a leaf's parts to stand `openness` of the way open. Returns whether they moved. */
+export const poseLeaf = (parts: LeafParts, door: Door, leaf: DoorLeaf, openness: number): boolean => {
     const { angle, shift } = leafPose(door, leaf, openness);
-    parts.turn.rotation.y = leafYaw(leaf, angle);
-    parts.slide.position.set(...shift);
+    const yaw = leafYaw(leaf, angle);
+    const { rotation } = parts.turn;
+    const { position } = parts.slide;
+    if (rotation.y === yaw && position.x === shift[0] && position.y === shift[1] && position.z === shift[2])
+        return false;
+
+    rotation.y = yaw;
+    position.set(...shift);
+    return true;
 };
 
 /** Who might stand in a door's way: where on the floor, how wide, and the height of their feet. */
@@ -161,16 +168,21 @@ export class DoorSystem {
         return nearest;
     }
 
-    /** Swings every moving door on by `deltaSeconds` and turns the leaves to match. */
-    update(deltaSeconds: number, doors: Iterable<HungDoor>, body?: DoorBody): void {
+    /**
+     * Swings every moving door on by `deltaSeconds` and moves the leaves to match. Returns whether any leaf
+     * moved, as the shadows it casts then need drawing again.
+     */
+    update(deltaSeconds: number, doors: Iterable<HungDoor>, body?: DoorBody): boolean {
+        let moved = false;
         for (const { door, leaves } of doors) {
             const state = this.stateOf(door);
             if (state.openness !== state.target) this.swing(door, state, deltaSeconds, body);
             door.leaves.forEach((leaf, index) => {
                 const parts = leaves[index];
-                if (parts) poseLeaf(parts, door, leaf, state.openness);
+                if (parts && poseLeaf(parts, door, leaf, state.openness)) moved = true;
             });
         }
+        return moved;
     }
 
     /** What stops a body at each leaf of these doors, as they stand now. */

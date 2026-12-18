@@ -103,6 +103,8 @@ export class App {
     private lastSaveSeconds = 0;
     private lastOverlaySeconds = 0;
     private zone: ZoneId = 'spa';
+    /** The streamer's version when the sun's shadows last heard of it. */
+    private castersVersion = -1;
     /** Off while the player stands in the exit's light, so stepping back out and in again is needed. */
     private exitArmed = false;
 
@@ -325,12 +327,15 @@ export class App {
         }
         this.audio.update(zone, strangenessAt(this.layout.seed, focus));
         this.wade(deltaSeconds);
-        this.doors.update(deltaSeconds, this.streamer.hungDoors(), {
+        const doorsTurned = this.doors.update(deltaSeconds, this.streamer.hungDoors(), {
             position: focus,
             radius: playerRadius,
             feet: this.player.position.y,
         });
-        this.atmosphere.update(deltaSeconds, this.camera, this.options.debugView ? Number.POSITIVE_INFINITY : 3);
+        const castersMoved = doorsTurned || this.streamer.version !== this.castersVersion;
+        this.castersVersion = this.streamer.version;
+        const atmosphereBudget = this.options.debugView ? Number.POSITIVE_INFINITY : 3;
+        this.atmosphere.update(deltaSeconds, this.camera, atmosphereBudget, castersMoved);
         const fixtures = this.streamer
             .around(focus)
             .flatMap((chunk) => chunk.fixtures.map((fixture) => ({ fixture, seed: chunk.flickerSeed })));

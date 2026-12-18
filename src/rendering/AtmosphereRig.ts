@@ -8,6 +8,8 @@ import { SkyDome } from './SkyDome';
 
 const sunDirection = new Vector3().setFromSphericalCoords(1, (28 * Math.PI) / 180, (35 * Math.PI) / 180);
 const shadowHalfExtent = 26;
+/** How far, roughly, the player walks before the sun's shadow box follows (see `followFocus`). */
+const shadowStepMetres = 1;
 /** How quickly the eye adapts to a brighter or darker view, per second. */
 const adaptationRate = 0.9;
 
@@ -37,6 +39,8 @@ export class AtmosphereRig {
     private readonly sample = new Float32Array(vectorLength);
     private readonly forward = new Vector3();
     private adaptedOnce = false;
+    /** Whether the shadow box or what casts into it has moved since the sun's shadows were last drawn. */
+    private shadowStale = true;
 
     constructor(
         private readonly scene: Scene,
@@ -54,6 +58,8 @@ export class AtmosphereRig {
         scene.environmentIntensity = 1;
         this.sun.castShadow = true;
         const shadow = this.sun.shadow;
+        // Drawn on demand: see `update`.
+        shadow.autoUpdate = false;
         shadow.mapSize.set(shadowMapSize, shadowMapSize);
         Object.assign(shadow.camera, {
             left: -shadowHalfExtent,
@@ -84,8 +90,11 @@ export class AtmosphereRig {
         this.map.invalidate();
     }
 
-    /** Keeps the map around `camera`, and adapts the eye to what it looks at. */
-    update(deltaSeconds: number, camera: Camera, budgetMilliseconds: number): void {
+    /**
+     * Keeps the map around `camera`, and adapts the eye to what it looks at. `castersMoved` says that
+     * something casting shadows was built, taken down or moved, so the sun's shadows need drawing again.
+     */
+    update(deltaSeconds: number, camera: Camera, budgetMilliseconds: number, castersMoved = false): void {
         const { position } = camera;
         this.map.update([position.x, position.z], budgetMilliseconds);
         this.look(camera);
@@ -96,8 +105,11 @@ export class AtmosphereRig {
         this.renderer.toneMappingExposure = this.adapted[channels.exposure];
         // Glowing air fades by the haze where the eye is; solid surfaces march their own.
         this.fog.density = this.adapted[channels.fogDensity];
-        this.sun.shadow.autoUpdate = this.map.sunNearby;
-        this.followFocus(position);
+        this.shadowStale = this.followFocus(position) || castersMoved || this.shadowStale;
+        if (this.shadowStale && this.map.sunNearby) {
+            this.sun.shadow.needsUpdate = true;
+            this.shadowStale = false;
+        }
     }
 
     /** What the eye adapts to: the air where it stands and along where it looks. */
@@ -117,13 +129,21 @@ export class AtmosphereRig {
         }
     }
 
-    /** Keeps the sun's shadow box around the player, snapped to whole shadow texels against shimmer. */
-    private followFocus(focus: Vector3): void {
+    /**
+     * Keeps the sun's shadow box around the player. It moves in steps of whole shadow texels, against
+     * shimmer, and about a metre long, so its shadows are redrawn only now and then as the player walks.
+     * Returns whether it moved.
+     */
+    private followFocus(focus: Vector3): boolean {
         const texel = (shadowHalfExtent * 2) / this.sun.shadow.mapSize.x;
-        const x = Math.round(focus.x / texel) * texel;
-        const z = Math.round(focus.z / texel) * texel;
+        const step = Math.max(1, Math.round(shadowStepMetres / texel)) * texel;
+        const x = Math.round(focus.x / step) * step;
+        const z = Math.round(focus.z / step) * step;
+        if (x === this.sun.target.position.x && z === this.sun.target.position.z) return false;
+
         this.sun.target.position.set(x, 0, z);
         this.sun.position.set(x, 0, z).addScaledVector(sunDirection, 80);
         this.sun.target.updateMatrixWorld();
+        return true;
     }
 }

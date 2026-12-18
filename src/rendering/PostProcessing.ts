@@ -1,7 +1,10 @@
 import {
     HalfFloatType,
+    NoBlending,
     type PerspectiveCamera,
     type Scene,
+    ShaderMaterial,
+    UniformsUtils,
     Vector2,
     Vector3,
     type WebGLRenderer,
@@ -10,10 +13,11 @@ import {
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { Pass } from 'three/addons/postprocessing/Pass.js';
+import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import type { Vec3 } from '../types/geometry';
 import fullscreenVertex from './glsl/fullscreen.vert.glsl?raw';
 import gradeFragment from './glsl/grade.frag.glsl?raw';
@@ -21,27 +25,97 @@ import type { QualityPreset } from './quality';
 
 export type GradeSettings = { seconds: number; tint: Vec3; underwaterIntensity: number };
 
-/** Shows or hides one camera layer between passes, rendering nothing itself. */
-class LayerPass extends Pass {
-    constructor(
-        private readonly camera: PerspectiveCamera,
-        private readonly layer: number,
-        private readonly visible: boolean,
-    ) {
+/** Runs a change of renderer or camera state between passes, rendering nothing itself. */
+class StatePass extends Pass {
+    constructor(private readonly apply: () => void) {
         super();
         this.needsSwap = false;
     }
 
     override render(): void {
-        if (this.visible) this.camera.layers.enable(this.layer);
-        else this.camera.layers.disable(this.layer);
+        this.apply();
+    }
+}
+
+/**
+ * Renders the scene with multisampling into a target of its own, then copies the resolved image into the
+ * composer's buffer. Only the scene has edges to smooth, so the full-screen passes after it work on plain
+ * targets and skip a multisample resolve each.
+ */
+class MultisampleRenderPass extends Pass {
+    private readonly target: WebGLRenderTarget;
+    private readonly copy = new FullScreenQuad(
+        new ShaderMaterial({
+            uniforms: UniformsUtils.clone(CopyShader.uniforms),
+            vertexShader: CopyShader.vertexShader,
+            fragmentShader: CopyShader.fragmentShader,
+            blending: NoBlending,
+            depthTest: false,
+            depthWrite: false,
+        }),
+    );
+
+    constructor(
+        private readonly scene: Scene,
+        private readonly camera: PerspectiveCamera,
+        size: Vector2,
+        samples: number,
+    ) {
+        super();
+        this.needsSwap = false;
+        this.target = new WebGLRenderTarget(size.x, size.y, { type: HalfFloatType, samples });
+        (this.copy.material as ShaderMaterial).uniforms.tDiffuse.value = this.target.texture;
+    }
+
+    override setSize(width: number, height: number): void {
+        this.target.setSize(width, height);
+    }
+
+    override render(renderer: WebGLRenderer, _writeBuffer: WebGLRenderTarget, readBuffer: WebGLRenderTarget): void {
+        renderer.setRenderTarget(this.target);
+        renderer.clear();
+        renderer.render(this.scene, this.camera);
+        renderer.setRenderTarget(readBuffer);
+        this.copy.render(renderer);
+    }
+}
+
+/**
+ * Ground-truth ambient occlusion, darkening the image in place. three.js's pass copies the whole image to
+ * the other buffer before darkening that copy; multiplying the occlusion straight into the image gives
+ * the same picture without the copy.
+ */
+class AmbientOcclusionPass extends GTAOPass {
+    private readonly blend = new FullScreenQuad(this.blendMaterial);
+
+    constructor(scene: Scene, camera: PerspectiveCamera, width: number, height: number) {
+        super(scene, camera, width, height);
+        this.output = GTAOPass.OUTPUT.Off;
+        this.needsSwap = false;
+    }
+
+    override render(
+        renderer: WebGLRenderer,
+        writeBuffer: WebGLRenderTarget,
+        readBuffer: WebGLRenderTarget,
+        deltaTime: number,
+        maskActive: boolean,
+    ): void {
+        super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+        this.blendMaterial.uniforms.intensity.value = this.blendIntensity;
+        this.blendMaterial.uniforms.tDiffuse.value = this.pdRenderTarget.texture;
+        const autoClear = renderer.autoClear;
+        renderer.autoClear = false;
+        renderer.setRenderTarget(readBuffer);
+        this.blend.render(renderer);
+        renderer.autoClear = autoClear;
     }
 }
 
 /** HDR scene → ambient occlusion → bloom → tone mapping → film grade (aberration, vignette, grain). */
 export class PostProcessing {
     private readonly composer: EffectComposer;
-    private readonly ambientOcclusion: GTAOPass;
+    private readonly ambientOcclusion: AmbientOcclusionPass;
     private readonly grade: ShaderPass;
 
     /** `airLayer` holds glowing air, which ambient occlusion leaves out. */
@@ -53,10 +127,16 @@ export class PostProcessing {
         airLayer: number,
     ) {
         const size = renderer.getDrawingBufferSize(new Vector2());
-        const target = new WebGLRenderTarget(size.x, size.y, { type: HalfFloatType, samples: quality.msaaSamples });
-        this.composer = new EffectComposer(renderer, target);
-        this.composer.addPass(new RenderPass(scene, camera));
-        this.ambientOcclusion = new GTAOPass(scene, camera, size.x, size.y);
+        this.composer = new EffectComposer(renderer, new WebGLRenderTarget(size.x, size.y, { type: HalfFloatType }));
+        this.composer.addPass(
+            quality.msaaSamples > 0
+                ? new MultisampleRenderPass(scene, camera, size, quality.msaaSamples)
+                : new RenderPass(scene, camera),
+        );
+        // Every render call redraws the shadow maps; the scene above has drawn this frame's, so the
+        // ambient occlusion pass, which renders the scene again, reuses them.
+        this.composer.addPass(new StatePass(() => (renderer.shadowMap.autoUpdate = false)));
+        this.ambientOcclusion = new AmbientOcclusionPass(scene, camera, size.x, size.y);
         this.ambientOcclusion.updateGtaoMaterial({
             radius: 0.7,
             distanceExponent: 1.6,
@@ -73,9 +153,10 @@ export class PostProcessing {
             samples: 16,
         });
         this.ambientOcclusion.enabled = quality.ambientOcclusion;
-        this.composer.addPass(new LayerPass(camera, airLayer, false));
+        this.composer.addPass(new StatePass(() => camera.layers.disable(airLayer)));
         this.composer.addPass(this.ambientOcclusion);
-        this.composer.addPass(new LayerPass(camera, airLayer, true));
+        this.composer.addPass(new StatePass(() => camera.layers.enable(airLayer)));
+        this.composer.addPass(new StatePass(() => (renderer.shadowMap.autoUpdate = true)));
         this.composer.addPass(new UnrealBloomPass(new Vector2(size.x / 2, size.y / 2), 0.55, 0.7, 1.05));
         this.composer.addPass(new OutputPass());
         this.grade = new ShaderPass({

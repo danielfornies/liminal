@@ -16,6 +16,8 @@ export type LoadedChunk = BuiltChunk & { coordinates: ChunkCoordinates };
 export class ChunkStreamer {
     private readonly loaded = new Map<string, LoadedChunk>();
     private pending: ChunkCoordinates[] = [];
+    /** Counts every chunk built or taken down, so others can tell when the scene changed. */
+    private builds = 0;
 
     constructor(
         private readonly scene: Scene,
@@ -29,6 +31,10 @@ export class ChunkStreamer {
 
     get pendingCount(): number {
         return this.pending.length;
+    }
+
+    get version(): number {
+        return this.builds;
     }
 
     get chunks(): IterableIterator<LoadedChunk> {
@@ -131,6 +137,7 @@ export class ChunkStreamer {
         };
         this.loaded.set(chunkKey(coordinates), chunk);
         this.scene.add(chunk.group);
+        this.builds++;
         return chunk;
     }
 
@@ -141,5 +148,6 @@ export class ChunkStreamer {
         this.scene.remove(chunk.group);
         disposeChunk(chunk);
         this.loaded.delete(key);
+        this.builds++;
     }
 }
