@@ -49,8 +49,9 @@ from another.
   - a wash where the slot opens into a sandy room with a water-worn chute and a pool of old rain;
   - a natural arch of rock far overhead.
 
-  Sunbeams fall from the rim wherever the sun reaches the sand along the way, and nowhere it does not, so
-  the deep slots under their overhangs mostly stay in shade.
+  Sunbeams fall from the rim wherever the sun reaches the sand along the way, and nowhere it does not. In
+  the narrow slots (the slot, the ladder slot, the pictograph wall and the arch) the wall is notched down
+  towards the sun in a place or two, so the sun gets in under the overhangs there (`sunGap`).
 - **Caves** (`cave.ts`, family `depths`). Each is hollowed out of solid rock
   (`construction/elements/caveHollow.ts`): domed chambers and round passages under a low roof that drips,
   with natural mouths where one cave runs into the next and a rock face where the cave gives way to the

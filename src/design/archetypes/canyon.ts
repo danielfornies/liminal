@@ -35,7 +35,7 @@ import {
 import { addCairn } from '../../construction/props/sculptureProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { boundsOf, pointInPolygon } from '../../shared/geometry';
+import { boundsOf, distanceBetween, pointInPolygon } from '../../shared/geometry';
 import { clamp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
@@ -99,15 +99,84 @@ const wallTiers = (context: ChunkContext, minimum: number): RockTier[] => {
     return tiers;
 };
 
+/** The way the sun climbs over the floor, and how many metres it rises for every metre it goes that way. */
+const sunClimb = (): { heading: Vec2; rise: number } => {
+    const [sx, sy, sz] = worldConfig.sunDirection;
+    const across = Math.hypot(sx, sz);
+    return { heading: [sx / across, sz / across], rise: sy / across };
+};
+
 /**
- * Cliff over the whole chunk but for what the keepouts leave clear: the slot's walls, `minimum` high at
- * least. The sky's fill falls off down them, from their tops to the sand.
+ * Notches cut down through a slot's wall towards the sun, so it reaches in under the overhangs. From
+ * `floor` metres over the slot each climbs with the sun through the masses centred up to `width` off its
+ * line, a mass reaching about `girth` towards it. At most `count`, `apart` metres apart, each over a part
+ * of the slot with `reach` metres of the chunk towards the sun, so the notch is not stopped at the edge.
  */
-const cutSlot = (context: ChunkContext, keepouts: readonly Keepout[], minimum = 16, undercut = 0.5): RockFoot[] => {
+const sunGap = { floor: 6, width: 2.8, girth: 2.2, count: 2, apart: 6, reach: 10 };
+
+/** Where along the trails the slot's wall is notched for the sun: see {@link sunGap}. */
+const gapsAlong = (context: ChunkContext, trails: readonly Trail[]): Vec2[] => {
+    const { size } = context;
+    const { heading } = sunClimb();
+    const toEdge = (value: number, step: number): number => {
+        if (step === 0) return Number.POSITIVE_INFINITY;
+
+        return (step > 0 ? size - value : -value) / step;
+    };
+    const room = ([x, z]: Vec2): number => Math.min(toEdge(x, heading[0]), toEdge(z, heading[1]));
+    const candidates = pointsOf(trails)
+        .filter((point) => Math.min(...point, size - point[0], size - point[1]) > 2 && room(point) >= sunGap.reach)
+        .sort((a, b) => room(b) - room(a));
+    const gaps: Vec2[] = [];
+    for (const point of candidates) {
+        if (gaps.length >= sunGap.count) break;
+        if (gaps.some((other) => distanceBetween(other, point) < sunGap.apart)) continue;
+
+        gaps.push(point);
+    }
+    return gaps;
+};
+
+/**
+ * The tiers of the wall mass centred at `center`, cut down where a notch passes, low enough for the sun to
+ * clear, and standing back from the slot there rather than overhanging it.
+ */
+const notched = (tiers: RockTier[], center: Vec2, gaps: readonly Vec2[]): RockTier[] => {
+    const { heading, rise } = sunClimb();
+    const caps = gaps.map((gap) => {
+        const [dx, dz] = [center[0] - gap[0], center[1] - gap[1]];
+        const along = dx * heading[0] + dz * heading[1];
+        const off = Math.abs(dx * heading[1] - dz * heading[0]);
+        if (along < 0 || off > sunGap.width) return Number.POSITIVE_INFINITY;
+
+        return sunGap.floor + rise * Math.max(0, along - sunGap.girth);
+    });
+    const cap = Math.min(...caps);
+    const [foot, ...stages] = tiers;
+    if (cap >= tiers[tiers.length - 1].top) return tiers;
+
+    const below = stages.filter((tier) => tier.top < cap);
+    const last = below.at(-1)?.top ?? foot.top;
+    const lowered = cap - last > 1.5 ? [...below, { ...stages[below.length], top: cap }] : below;
+    return [foot, ...lowered.map((tier) => ({ ...tier, give: Math.max(tier.give ?? 1, 1.05) }))];
+};
+
+/** How a slot is cut: its walls `minimum` high at least, their feet undercut by `undercut`, notched at `gaps`. */
+type SlotCut = { minimum?: number; undercut?: number; gaps?: readonly Vec2[] };
+
+/**
+ * Cliff over the whole chunk but for what the keepouts leave clear: the slot's walls. The sky's fill falls
+ * off down them, from their tops to the sand.
+ */
+const cutSlot = (
+    context: ChunkContext,
+    keepouts: readonly Keepout[],
+    { minimum = 16, undercut = 0.5, gaps = [] }: SlotCut = {},
+): RockFoot[] => {
     const feet = fillWithRock(context, {
         keepouts,
         cell: 2.1,
-        plan: () => wallTiers(context, minimum),
+        plan: (center) => notched(wallTiers(context, minimum), center, gaps),
         materials: strataOf(context),
         undercut: undercut || undefined,
         sides: 20,
@@ -302,7 +371,7 @@ const sunInto = (context: ChunkContext, feet: readonly RockFoot[], points: reado
  * A slot canyon: a crack in the sandstone no wider than a corridor and fifty times as deep, the sand
  * underfoot winding between walls that lean together overhead until the sky is a seam of light. A
  * boulder is wedged high between the walls, sand has drifted against their feet, a branch bleached white
- * leans where some flood left it, and here and there a bar of sun reaches the floor.
+ * leans where some flood left it, and where the wall is notched the sun slants down through it to the sand.
  */
 const slot: Archetype = {
     zone: 'canyon',
@@ -314,7 +383,9 @@ const slot: Archetype = {
         const reach = half + 0.45;
         const hub: Vec2 = [size / 2 + random.range(-2.5, 2.5), size / 2 + random.range(-2.5, 2.5)];
         const trails = layTrails(context, hub, half);
-        const feet = cutSlot(context, [...trailKeepouts(trails, reach), discKeepout(hub, reach, true)]);
+        const feet = cutSlot(context, [...trailKeepouts(trails, reach), discKeepout(hub, reach, true)], {
+            gaps: gapsAlong(context, trails),
+        });
         if (random.chance(0.65)) wedgeChockstone(context, trails, hub, reach);
         driftSand(context, trails, reach, random.integer(3, 6));
         if (random.chance(0.5)) leanBranch(context, trails, reach);
@@ -400,7 +471,9 @@ const wash: Archetype = {
             ragged(context, poolCenter, [random.range(1.35, 1.6), random.range(1.05, 1.3)], { turn: angle }),
             { depth: 0.4, rim: strataOf(context).at(-1) ?? 'canyonRockPale', water: 'canyonWater', bed: 'canyonSand' },
         );
-        const feet = cutSlot(context, [...trailKeepouts(trails, half + 0.45), discKeepout(hub, radius)], 15);
+        const feet = cutSlot(context, [...trailKeepouts(trails, half + 0.45), discKeepout(hub, radius)], {
+            minimum: 15,
+        });
         wornChute(context, hub, radius, angle);
         placement.reserve(rectAround(hub, 1.7));
         for (let boulder = random.integer(4, 9); boulder > 0; boulder--) {
@@ -430,11 +503,10 @@ const arch: Archetype = {
         const trails = layTrails(context, hub, half);
         const height = random.range(9.5, 14);
         const rise = random.range(1.6, 3);
-        const feet = cutSlot(
-            context,
-            [...trailKeepouts(trails, reach), discKeepout(hub, reach, true)],
-            height + rise + 4,
-        );
+        const feet = cutSlot(context, [...trailKeepouts(trails, reach), discKeepout(hub, reach, true)], {
+            minimum: height + rise + 4,
+            gaps: gapsAlong(context, trails),
+        });
         const trail = longest(trails);
         const middle = trail && Math.floor(trail.points.length / 2);
         if (
@@ -482,7 +554,9 @@ const ladderSlot: Archetype = {
         const reach = half + 0.45;
         const hub: Vec2 = [size / 2 + random.range(-2.5, 2.5), size / 2 + random.range(-2.5, 2.5)];
         const trails = layTrails(context, hub, half);
-        const feet = cutSlot(context, [...trailKeepouts(trails, reach), discKeepout(hub, reach, true)]);
+        const feet = cutSlot(context, [...trailKeepouts(trails, reach), discKeepout(hub, reach, true)], {
+            gaps: gapsAlong(context, trails),
+        });
         const dreamy = random.chance(0.25);
         for (let ladder = random.integer(2, 4); ladder > 0 && trails.length; ladder--) {
             const trail = random.pick(trails);
@@ -541,7 +615,9 @@ const hangingGarden: Archetype = {
             ragged(context, poolCenter, [random.range(1.2, 1.5), random.range(0.9, 1.2)], { turn: angle }),
             { depth: 0.35, rim: strataOf(context).at(-1) ?? 'canyonRockPale', water: 'canyonWater', bed: 'canyonSand' },
         );
-        const feet = cutSlot(context, [...trailKeepouts(trails, 1.1), discKeepout(hub, radius)], 15);
+        const feet = cutSlot(context, [...trailKeepouts(trails, 1.1), discKeepout(hub, radius)], {
+            minimum: 15,
+        });
         placement.reserve(rectAround(hub, 1.7));
         for (const { point, normal } of pickWallSpots(context, feet, random.integer(6, 10), 0.8))
             addSeepGarden(
@@ -582,7 +658,10 @@ const pictographWall: Archetype = {
         const reach = half + 0.45;
         const hub: Vec2 = [size / 2 + random.range(-2.5, 2.5), size / 2 + random.range(-2.5, 2.5)];
         const trails = layTrails(context, hub, half);
-        const feet = cutSlot(context, [...trailKeepouts(trails, reach), discKeepout(hub, reach, true)], 16, 0);
+        const feet = cutSlot(context, [...trailKeepouts(trails, reach), discKeepout(hub, reach, true)], {
+            undercut: 0,
+            gaps: gapsAlong(context, trails),
+        });
         const taken: Vec2[] = [];
         for (const { point, normal } of pickWallSpots(context, feet, random.integer(10, 16), 1.2)) {
             if (taken.some(([x, z]) => Math.hypot(x - point[0], z - point[1]) < 1.8)) continue;
@@ -632,7 +711,9 @@ const dryFall: Archetype = {
         const { hub, trails } = openCourt(context, radius);
         const angle = clearestAngle(context, hub, trails);
         const second = clearestAngle(context, hub, trails, [angle]);
-        const feet = cutSlot(context, [...trailKeepouts(trails, 1.1), discKeepout(hub, radius)], 17);
+        const feet = cutSlot(context, [...trailKeepouts(trails, 1.1), discKeepout(hub, radius)], {
+            minimum: 17,
+        });
         wornChute(context, hub, radius, angle, 1.2);
         wornChute(context, hub, radius, second, 0.6);
         placement.reserve(rectAround(hub, 1.7));
@@ -687,17 +768,13 @@ const ropeGorge: Archetype = {
         });
         const [from, to] = [frame.point(bridgeAt, across - 1.2), frame.point(bridgeAt, across + width + 1.2)];
         addPlankBridge(context, from, to, 1.2, 'rope');
-        const feet = cutSlot(
-            context,
-            [
-                ...trailKeepouts(trails, 1.25),
-                ...chasmLips(frame, size, across, width, !place),
-                discKeepout(from, 1.7),
-                discKeepout(to, 1.7),
-                rectKeepout(boundsOf(outline), 0.3, true),
-            ],
-            16,
-        );
+        const feet = cutSlot(context, [
+            ...trailKeepouts(trails, 1.25),
+            ...chasmLips(frame, size, across, width, !place),
+            discKeepout(from, 1.7),
+            discKeepout(to, 1.7),
+            rectKeepout(boundsOf(outline), 0.3, true),
+        ]);
         sunInto(context, feet, pointsOf(trails), 3);
     },
 };
@@ -715,7 +792,9 @@ const hoodooGarden: Archetype = {
         const radius = random.range(5.2, 6.2);
         const { hub, trails } = openCourt(context, radius);
         const strata = strataOf(context);
-        const feet = cutSlot(context, [...trailKeepouts(trails, 1.1), discKeepout(hub, radius)], 15);
+        const feet = cutSlot(context, [...trailKeepouts(trails, 1.1), discKeepout(hub, radius)], {
+            minimum: 15,
+        });
         placement.reserve(rectAround(hub, 1.5));
         const dreamy = random.chance(0.3);
         for (let attempt = 0, placed = 0, wanted = random.integer(5, 9); attempt < 40 && placed < wanted; attempt++) {
