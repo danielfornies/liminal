@@ -41,7 +41,7 @@ export const grandZones = {
         enclosure: 'indoor',
         ceilingHeight: 9,
         wainscotHeight: 1.2,
-        form: { cornerRadius: 1.4, ceilingCove: 1.3, arches: true, edgeRadius: 0.03 },
+        form: { cornerRadius: 1.4, ceilingCove: 1.3, arches: true, edgeRadius: 0.03, propEdgeRadius: 0.015 },
         materials: {
             floor: 'marbleChecker',
             ceiling: 'palaceCeiling',
