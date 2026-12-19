@@ -46,6 +46,7 @@ commit to the live site. Never push to `main` unless the user asked for it.
 | `src/App.ts`, `src/main.ts` | Composition root; URL parameters | |
 | `infra/`, `.github/workflows/` | Hosting, the music store, deploys | [`infra/AGENTS.md`](infra/AGENTS.md) |
 | `scripts/music/` | The music import (README → Music) | |
+| `scripts/sounds/` | The import of the player's recorded steps and breathing | [`src/audio/AGENTS.md`](src/audio/AGENTS.md) |
 | `scripts/curated/` | The curated world's map, freeze and patch | [`src/design/AGENTS.md`](src/design/AGENTS.md) |
 
 ## Rules that hold everywhere

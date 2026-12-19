@@ -1,20 +1,21 @@
 # src/audio: sound and music
 
 Most sound is procedural, made with the Web Audio API at runtime. Each zone's `soundscape` (`types/zones.ts`)
-says what its place sounds like. Two kinds are recorded. The music's mood per zone and its timing are tuned
+says what its place sounds like. Three kinds are recorded. The music's mood per zone and its timing are tuned
 in `design/music.ts`. The recorded sounds, such as whispers, crowds, old songs and distant birds, are tuned
-in `design/samples.ts`.
+in `design/samples.ts`. The player's own steps and breathing are recorded too (§ The player's body).
 
 | File | What it plays |
 | --- | --- |
 | `AudioEngine.ts` | The mix: beds crossfading between zones, reverb, footsteps, weather |
 | `thunder.ts` | Thunder after lightning, from recordings in `public/sounds/thunder/` |
-| `footsteps.ts` | Each surface's step, varied every time, and how a wet foot or a puddle changes it |
+| `footsteps.ts` | Each surface's recorded step, varied every time, and how a wet foot or a puddle changes it |
+| `playerSounds.ts` | The recorded steps and breaths, loaded and split into takes |
 | `soundBeds.ts`, `water.ts`, `birdsong.ts` | The looping beds and their accents |
 | `soundEvents.ts` | Distant unexplained thuds, creaks, knocks and clanks |
 | `doorSounds.ts` | Each kind of door's latch, hinges, rollers and thud |
 | `dread.ts` | The sounds of the uneasy moments (`design/AGENTS.md` § Unease) |
-| `breathless.ts` | The gasp after running too long |
+| `breathing.ts` | The player's breathing as a run begins to tell, gasping when winded |
 | `MusicDirector.ts`, `musicMoments.ts`, `musicChoice.ts` | When to play recorded music, and which passage |
 | `RecordedSounds.ts` | Sets left playing, statues murmuring, whispers close by, birds far off |
 
@@ -42,6 +43,33 @@ Thunder follows each strike of lightning as long after the flash as sound takes 
 fell, and muffled under a roof. The peals are recordings, CC0 from Freesound, credited in
 `public/sounds/thunder/CREDITS.md`. Until they have loaded, or if they cannot, a rumble of filtered noise
 stands in.
+
+## The player's body
+
+Each step is a recorded step on that kind of floor (`footsteps.ts`), a different take from the last:
+
+- a harder step is louder, brighter and a little quicker, and a creeping one soft and dull (`stepTouch`);
+- a wet foot dulls it, and adds its slaps, squelches and drips (`wetStep` in `water.ts`);
+- someone else's echoing step plays lower and further off, more of it heard through the hall.
+
+The breathing follows how out of breath the body is (`breathlessness` in `player/Stamina.ts`). It builds
+over a run, is full the moment the body is winded and eases while it catches its breath, sitting or walking:
+
+- it is heard only once a run begins to tell, as slow deep breaths;
+- it quickens into panting as the run goes on, gasping when winded;
+- it is held with the head under water.
+
+How loud each floor is and how much reaches the hall is in `footstepVoices`, and the breathing's levels,
+pace and brightness in `breathingVoice`. The recordings are CC0 from Freesound, credited in
+`public/sounds/player/CREDITS.md`. `scripts/sounds/import.ts` cuts them:
+
+1. It downloads each source once and finds each step or breath in the stretch used.
+2. It keeps the clearest takes of a typical level, evens their loudness and trims the room behind them.
+3. It lays each set's takes `slotSeconds` apart (`playerRecordings`) in one AAC file per set.
+
+The game splits each file back into its takes, each from just before it sounds to where it dies away.
+Until a set has loaded, its steps or breaths are silent. A new set needs its entry in `playerRecordings`, its
+sources in the script and the file the script makes, or `audio/tests/playerSounds.test.ts` fails.
 
 ## Recorded sounds
 

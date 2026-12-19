@@ -4,11 +4,12 @@ import type { Mood } from '../types/moods';
 import type { FootstepSurface, ZoneId } from '../types/world';
 import { type SoundBed, soundBeds } from '../types/zones';
 import { birdsong } from './birdsong';
-import { gasping } from './breathless';
+import { Breathing } from './breathing';
 import { type DoorPlacement, doorSound } from './doorSounds';
 import { breath, knockBeside, ringing, runner, slam, swell, whisper } from './dread';
 import { playFootstep, type StepEcho } from './footsteps';
 import { MusicDirector } from './MusicDirector';
+import { PlayerSounds } from './playerSounds';
 import { type HeardEmitter, RecordedSounds } from './RecordedSounds';
 import { bedVoices, filter, gain, makeBed, type NoiseBank, noiseBuffer, stereoLoop } from './soundBeds';
 import {
@@ -131,6 +132,9 @@ export class AudioEngine {
     private context?: AudioContext;
     private master?: GainNode;
     private wading?: WadingSound;
+    /** The player's own steps and breathing, recorded. */
+    private playerSounds?: PlayerSounds;
+    private breathing?: Breathing;
     private music?: MusicDirector;
     private recorded?: RecordedSounds;
     private musicOn = true;
@@ -191,6 +195,8 @@ export class AudioEngine {
             node.connect(panner).connect(context.destination);
         };
         this.wading = new WadingSound(context, noise, this.output, muffle, throughWater);
+        this.playerSounds = new PlayerSounds(context);
+        this.breathing = new Breathing(context, this.output, this.playerSounds);
         const musicHush = gain(context, 1);
         musicHush.connect(this.master);
         this.hushes.push(musicHush);
@@ -275,10 +281,11 @@ export class AudioEngine {
         intensity: number,
         { waterDepth = 0, wetness = 0, echo }: { waterDepth?: number; wetness?: number; echo?: StepEcho } = {},
     ): void {
-        const { context, noise } = this;
-        if (!context || !noise) return;
+        const { context, noise, playerSounds } = this;
+        if (!context || !noise || !playerSounds) return;
         if (!echo) this.foot = this.foot === 1 ? -1 : 1;
-        playFootstep(context, this.output, noise, { surface, intensity, waterDepth, wetness, foot: this.foot, echo });
+        const step = { surface, intensity, waterDepth, wetness, foot: this.foot, echo };
+        playFootstep(context, this.output, noise, playerSounds, step);
     }
 
     /** The feet breaking the water's surface: a splash going in, water running off coming out. */
@@ -319,11 +326,12 @@ export class AudioEngine {
         for (const node of this.hushes) node.gain.setTargetAtTime(level, context.currentTime, seconds / 3);
     }
 
-    /** The player gasping for breath after running too long, settling over about `seconds`. */
-    gasp(seconds: number): void {
-        const { context, noise } = this;
-        if (!context || !noise) return;
-        gasping(context, this.output, noise, seconds);
+    /**
+     * The player's breathing, following how out of breath they are from 0 to 1 (`Stamina`): heard only once a
+     * run begins to tell. Called every frame.
+     */
+    breathe(breathlessness: number): void {
+        this.breathing?.update(breathlessness);
     }
 
     /** Plays a sound of an uneasy moment. */

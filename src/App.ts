@@ -573,6 +573,9 @@ export class App {
         this.audio.emitters(this.heardEmitters(focus));
         this.feelUneasy(deltaSeconds, here, record, strangeness);
         this.wade(deltaSeconds);
+        // Paused, nothing is breathed; with the head under water the breath is held.
+        const breathing = this.input.locked && !this.player.isUnderwater;
+        this.audio.breathe(breathing ? this.player.stamina.breathlessness : 0);
         const doorsTurned = this.doors.update(deltaSeconds, this.streamer.hungDoors(), {
             position: focus,
             radius: playerRadius,
@@ -864,6 +867,8 @@ export class App {
         if (!moving) this.movementReleased = true;
         else if (this.movementReleased && repose.settled) this.getUp();
         repose.advance(deltaSeconds);
+        // Sitting or lying back, the body gets its breath back.
+        this.player.stamina.update(false, deltaSeconds);
         if (!repose.done) {
             this.showEye(repose.pose);
             return;
@@ -1082,7 +1087,6 @@ export class App {
             this.unease.heardStep(surface, intensity);
             if (waterDepth > 0) this.ripples.add(position, this.seconds, 0.5 + 0.6 * intensity);
         };
-        this.player.stamina.onWinded = (seconds) => this.audio.gasp(seconds);
         this.player.onWaterCrossing = ({ entering, strength, position }) => {
             this.audio.waterCrossing(entering, strength, this.deepestWade);
             if (entering) this.ripples.splash(position, this.seconds, strength);
