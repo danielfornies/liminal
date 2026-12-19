@@ -1,12 +1,12 @@
 import type { ChunkContext } from '../construction/ChunkContext';
 import type { GuardOptions } from '../construction/elements/organic';
-import type { StairFinish } from '../construction/elements/stairs';
+import type { StairFinish, StairTurn } from '../construction/elements/stairs';
 import type { MaterialKey } from '../materials/materialCatalog';
 import { hash, SeededRandom } from '../shared/random';
 import type { ZoneId } from '../types/world';
 
 /**
- * How the stairs of a room look: what they are made of, their form and their guard. Every zone has a
+ * How the stairs of a room look: what they are made of, their form, how they turn and their guard. Every zone has a
  * handful of looks a builder of its kind might have chosen, so no two stair halls need match: a palace
  * stair in white marble with brass nosings in one room, red-carpeted black marble behind iron balusters in
  * the next. A room keeps one look for all its stairs, drawn from its own seed so picking it disturbs
@@ -63,6 +63,17 @@ const generic: Weighted[] = [
         finish: { form: 'nosed', trim: 'teak', soffit: 'raked' },
         guard: railing('metalDark'),
     },
+    {
+        material: 'concrete',
+        finish: { form: 'boxed', trim: 'metalDark', soffit: 'raked' },
+        guard: railing('metalPaint'),
+    },
+    {
+        material: 'teak',
+        sideMaterial: 'metalDark',
+        finish: { form: 'sawtooth', trim: 'metalDark' },
+        guard: glass('metalDark'),
+    },
 ];
 
 const looks: Partial<Record<ZoneId, Weighted[]>> = {
@@ -87,6 +98,25 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             sideMaterial: 'marbleWhite',
             finish: { form: 'nosed', trim: 'marbleWhite' },
             guard: balusters('verdigris'),
+        },
+        { material: 'alabaster', finish: { form: 'block', soffit: 'raked' }, guard: balusters('brass') },
+        {
+            material: 'basalt',
+            sideMaterial: 'marbleWhite',
+            finish: { form: 'nosed', trim: 'brass', soffit: 'raked' },
+            guard: glass('brass'),
+        },
+        {
+            material: 'teak',
+            sideMaterial: 'brass',
+            finish: { form: 'sawtooth', trim: 'brass' },
+            guard: railing('brass'),
+        },
+        {
+            material: 'spaFloor',
+            sideMaterial: 'marbleWhite',
+            finish: { form: 'boxed', trim: 'marbleWhite', soffit: 'raked' },
+            guard: balusters('marbleWhite'),
         },
     ],
     service: [
@@ -115,6 +145,13 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             guard: railing('paintGreen'),
         },
         { material: 'serviceFloor', sideMaterial: 'concrete', finish: { form: 'block' }, guard: bars('metalRust') },
+        { material: 'concrete', finish: { form: 'boxed', trim: 'paintYellow' }, guard: railing('paintYellow') },
+        {
+            material: 'grating',
+            sideMaterial: 'metalPaint',
+            finish: { form: 'sawtooth', trim: 'metalPaint' },
+            guard: bars('metalPaint'),
+        },
     ],
     nightPools: [
         { material: 'nightDeck', finish: { form: 'block', soffit: 'raked' }, guard: glass('metalDark'), weight: 2 },
@@ -130,6 +167,18 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             sideMaterial: 'metalDark',
             finish: { form: 'spine', trim: 'metalDark' },
             guard: bars('metalDark'),
+        },
+        {
+            material: 'nightDeck',
+            sideMaterial: 'metalDark',
+            finish: { form: 'sawtooth', trim: 'metalDark' },
+            guard: glass('metalDark'),
+        },
+        {
+            material: 'basalt',
+            sideMaterial: 'nightTile',
+            finish: { form: 'boxed', trim: 'nightTile', soffit: 'raked' },
+            guard: glass('chrome'),
         },
     ],
     office: [
@@ -170,6 +219,18 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             finish: { form: 'nosed', trim: 'metalDark' },
             guard: balusters('metalDark'),
         },
+        {
+            material: 'birch',
+            sideMaterial: 'metalDark',
+            finish: { form: 'sawtooth', trim: 'metalDark' },
+            guard: glass('chrome'),
+        },
+        {
+            material: 'carpet',
+            sideMaterial: 'plaster',
+            finish: { form: 'boxed', trim: 'metalPaint', soffit: 'raked' },
+            guard: railing('metalPaint'),
+        },
     ],
     hotel: [
         {
@@ -202,6 +263,18 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             finish: { form: 'runner', trim: 'hotelCarpet' },
             guard: balusters('metalDark'),
         },
+        {
+            material: 'hotelCarpet',
+            sideMaterial: 'woodPanel',
+            finish: { form: 'boxed', trim: 'woodPanel', soffit: 'raked' },
+            guard: balusters('woodPanel'),
+        },
+        {
+            material: 'marbleChecker',
+            sideMaterial: 'woodPanel',
+            finish: { form: 'boxed', trim: 'woodPanel' },
+            guard: balusters('brass'),
+        },
     ],
     palace: [
         {
@@ -229,6 +302,18 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             finish: { form: 'nosed', trim: 'marbleBlack' },
             guard: railing('brass'),
         },
+        { material: 'alabaster', finish: { form: 'block', soffit: 'raked' }, guard: balusters('alabaster') },
+        {
+            material: 'marbleWhite',
+            finish: { form: 'boxed', trim: 'marbleBlack', soffit: 'raked' },
+            guard: balusters('gold'),
+        },
+        {
+            material: 'porcelain',
+            sideMaterial: 'marbleWhite',
+            finish: { form: 'nosed', trim: 'gold', soffit: 'raked' },
+            guard: railing('gold'),
+        },
     ],
     brutalist: [
         {
@@ -249,6 +334,18 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             finish: { form: 'nosed', trim: 'metalDark', soffit: 'raked' },
             guard: bars('metalDark'),
         },
+        {
+            material: 'polishedConcrete',
+            sideMaterial: 'boardConcrete',
+            finish: { form: 'boxed', trim: 'boardConcrete', soffit: 'raked' },
+            guard: railing('metalDark'),
+        },
+        {
+            material: 'polishedConcrete',
+            sideMaterial: 'boardConcrete',
+            finish: { form: 'spine', trim: 'boardConcrete' },
+            guard: railing('metalDark'),
+        },
     ],
     parking: [
         {
@@ -265,6 +362,7 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             guard: bars('metalRust'),
         },
         { material: 'concrete', finish: { form: 'nosed', trim: 'metalDark' }, guard: railing('metalPaint') },
+        { material: 'concrete', finish: { form: 'boxed', trim: 'paintYellow' }, guard: railing('paintYellow') },
     ],
     poolrooms: [
         { material: 'dreamFloor', finish: { form: 'block' }, guard: parapet('dreamWall'), weight: 2 },
@@ -285,6 +383,12 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             sideMaterial: 'dreamWall',
             finish: { form: 'nosed', trim: 'dreamPoolTile' },
             guard: parapet('dreamWall'),
+        },
+        {
+            material: 'dreamPoolTile',
+            sideMaterial: 'dreamWall',
+            finish: { form: 'boxed', trim: 'dreamWall', soffit: 'raked' },
+            guard: railing('chrome'),
         },
     ],
     sewer: [
@@ -307,9 +411,16 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             finish: { form: 'nosed', trim: 'metalRust', soffit: 'raked' },
             guard: parapet('sewerBrick', 0.9),
         },
+        { material: 'sewerConcrete', finish: { form: 'hewn' }, guard: railing('metalRust') },
+        {
+            material: 'sewerBrick',
+            sideMaterial: 'sewerBrick',
+            finish: { form: 'boxed', trim: 'sewerConcrete' },
+            guard: railing('metalRust'),
+        },
     ],
     cave: [
-        { material: 'caveRock', finish: { form: 'block' }, guard: parapet('caveRock', 0.85), weight: 3 },
+        { material: 'caveRock', finish: { form: 'block' }, guard: parapet('caveRock', 0.85) },
         {
             material: 'caveFloor',
             sideMaterial: 'caveRock',
@@ -334,9 +445,17 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             finish: { form: 'cantilever' },
             guard: parapet('caveRock', 0.85),
         },
+        { material: 'caveRock', finish: { form: 'hewn' }, guard: parapet('caveRock', 0.85), weight: 4 },
+        { material: 'mossStone', sideMaterial: 'caveRock', finish: { form: 'hewn' }, guard: parapet('caveRock', 0.85) },
+        {
+            material: 'plankOld',
+            sideMaterial: 'caveRock',
+            finish: { form: 'sawtooth', trim: 'plankOld' },
+            guard: railing('plankOld'),
+        },
     ],
     canyon: [
-        { material: 'canyonRock', finish: { form: 'block' }, guard: parapet('canyonRock', 0.85), weight: 3 },
+        { material: 'canyonRock', finish: { form: 'block' }, guard: parapet('canyonRock', 0.85) },
         {
             material: 'canyonRockPale',
             sideMaterial: 'canyonRock',
@@ -354,6 +473,19 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             sideMaterial: 'canyonRock',
             finish: { form: 'cantilever' },
             guard: parapet('canyonRock', 0.85),
+        },
+        { material: 'canyonRock', finish: { form: 'hewn' }, guard: parapet('canyonRock', 0.85), weight: 4 },
+        {
+            material: 'sandstone',
+            sideMaterial: 'canyonRock',
+            finish: { form: 'hewn' },
+            guard: parapet('canyonRock', 0.85),
+        },
+        {
+            material: 'bleachedWood',
+            sideMaterial: 'canyonRock',
+            finish: { form: 'sawtooth', trim: 'bleachedWood' },
+            guard: railing('bleachedWood'),
         },
     ],
     megastructure: [
@@ -382,6 +514,17 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             finish: { form: 'spine', trim: 'megaPanel' },
             guard: railing('metalPaint'),
         },
+        {
+            material: 'megaConcrete',
+            finish: { form: 'boxed', trim: 'megaPanel', soffit: 'raked' },
+            guard: railing('metalDark'),
+        },
+        {
+            material: 'grating',
+            sideMaterial: 'megaPanel',
+            finish: { form: 'sawtooth', trim: 'metalDark' },
+            guard: bars('metalDark'),
+        },
     ],
     amberHalls: [
         {
@@ -408,6 +551,13 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             finish: { form: 'open', trim: 'amberBronze' },
             guard: railing('amberBronze'),
         },
+        {
+            material: 'amberWood',
+            sideMaterial: 'amberStone',
+            finish: { form: 'boxed', trim: 'amberWood', soffit: 'raked' },
+            guard: balusters('amberBronze'),
+        },
+        { material: 'amberStone', finish: { form: 'hewn' }, guard: parapet('amberStone', 0.95) },
     ],
     sauna: [
         { material: 'saunaWood', finish: { form: 'block' }, guard: railing('saunaWood'), weight: 2 },
@@ -422,6 +572,13 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             sideMaterial: 'saunaWood',
             finish: { form: 'nosed', trim: 'saunaBench' },
             guard: bars('saunaWood'),
+        },
+        { material: 'saunaWood', finish: { form: 'boxed', trim: 'saunaBench' }, guard: railing('saunaWood') },
+        {
+            material: 'saunaBench',
+            sideMaterial: 'saunaWood',
+            finish: { form: 'sawtooth', trim: 'saunaWood' },
+            guard: railing('saunaWood'),
         },
     ],
     furnitureStore: [
@@ -450,6 +607,18 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             finish: { form: 'open', trim: 'paintYellow' },
             guard: railing('paintYellow'),
         },
+        {
+            material: 'birch',
+            sideMaterial: 'plasticWhite',
+            finish: { form: 'sawtooth', trim: 'plasticWhite' },
+            guard: glass('chrome'),
+        },
+        {
+            material: 'birch',
+            sideMaterial: 'showroomWall',
+            finish: { form: 'boxed', trim: 'birch', soffit: 'raked' },
+            guard: balusters('plasticWhite'),
+        },
     ],
     arcade: [
         {
@@ -471,6 +640,13 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             sideMaterial: 'darkPaint',
             finish: { form: 'nosed', trim: 'neonAmber', soffit: 'raked' },
             guard: railing('metalDark'),
+        },
+        { material: 'darkPaint', finish: { form: 'boxed', trim: 'neonViolet' }, guard: railing('chrome') },
+        {
+            material: 'grating',
+            sideMaterial: 'darkPaint',
+            finish: { form: 'sawtooth', trim: 'neonCyan' },
+            guard: bars('metalDark'),
         },
     ],
     house: [
@@ -499,6 +675,18 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             finish: { form: 'nosed', trim: 'floorboards', soffit: 'raked' },
             guard: railing('woodPanel'),
         },
+        {
+            material: 'floorboards',
+            sideMaterial: 'plaster',
+            finish: { form: 'boxed', trim: 'woodPanel', soffit: 'raked' },
+            guard: balusters('woodPanel'),
+        },
+        {
+            material: 'birch',
+            sideMaterial: 'metalDark',
+            finish: { form: 'sawtooth', trim: 'metalDark' },
+            guard: glass('metalDark'),
+        },
     ],
     street: [
         {
@@ -518,6 +706,17 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             sideMaterial: 'concrete',
             finish: { form: 'nosed', trim: 'metalDark', soffit: 'raked' },
             guard: railing('metalDark', 1.1),
+        },
+        {
+            material: 'concrete',
+            finish: { form: 'boxed', trim: 'concrete', soffit: 'raked' },
+            guard: railing('metalPaint', 1.1),
+        },
+        {
+            material: 'grating',
+            sideMaterial: 'metalPaint',
+            finish: { form: 'sawtooth', trim: 'metalPaint' },
+            guard: railing('metalPaint', 1.1),
         },
     ],
     megablock: [
@@ -539,6 +738,11 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             finish: { form: 'nosed', trim: 'paintYellow' },
             guard: railing('paintYellow'),
         },
+        {
+            material: 'blockConcrete',
+            finish: { form: 'boxed', trim: 'blockPanel', soffit: 'raked' },
+            guard: railing('metalPaint'),
+        },
     ],
     alley: [
         { material: 'concrete', finish: { form: 'block' }, guard: railing('metalRust'), weight: 2 },
@@ -549,9 +753,16 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             finish: { form: 'nosed', trim: 'concrete' },
             guard: bars('metalRust'),
         },
+        { material: 'grimeConcrete', finish: { form: 'hewn' }, guard: railing('metalRust') },
+        {
+            material: 'grating',
+            sideMaterial: 'metalRust',
+            finish: { form: 'sawtooth', trim: 'metalRust' },
+            guard: bars('metalRust'),
+        },
     ],
     desert: [
-        { material: 'sandstone', finish: { form: 'block' }, guard: parapet('sandstone', 0.85), weight: 2 },
+        { material: 'sandstone', finish: { form: 'block' }, guard: parapet('sandstone', 0.85) },
         {
             material: 'canyonRockPale',
             sideMaterial: 'sandstone',
@@ -564,7 +775,30 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             finish: { form: 'nosed', trim: 'sandstone' },
             guard: parapet('sandstone', 0.85),
         },
+        { material: 'sandstone', finish: { form: 'hewn' }, guard: parapet('sandstone', 0.85), weight: 3 },
+        {
+            material: 'canyonRock',
+            sideMaterial: 'sandstone',
+            finish: { form: 'hewn' },
+            guard: parapet('sandstone', 0.85),
+        },
     ],
+};
+
+/** How often a room's stairs turn on a landing, on winders, or on a landing rounded at its end. */
+const turns: readonly [StairTurn, number][] = [
+    ['landing', 0.45],
+    ['winders', 0.35],
+    ['rounded', 0.2],
+];
+
+const pickTurn = (random: SeededRandom): StairTurn => {
+    let remaining = random.next();
+    for (const [turn, share] of turns) {
+        remaining -= share;
+        if (remaining <= 0) return turn;
+    }
+    return 'landing';
 };
 
 const pickLook = (random: SeededRandom, palette: readonly Weighted[]): StairLook => {
@@ -600,11 +834,17 @@ export const stairLookFor = (
     const palette = stairLooksOf(info.record.zone).filter(
         (look) => !options.allowed || options.allowed.includes(look.finish.form ?? 'block'),
     );
-    return pickLook(new SeededRandom(seed), palette.length ? palette : stairLooksOf(info.record.zone));
+    const random = new SeededRandom(seed);
+    const look = pickLook(random, palette.length ? palette : stairLooksOf(info.record.zone));
+    // Drawn after the look, so a room's stairs turn their own way whatever they are made of.
+    const turn = look.finish.turn ?? pickTurn(random);
+    return { ...look, finish: { ...look.finish, turn } };
 };
 
 /** Forms that keep a solid mass under their steps, for stairs sunk in wells or wading into water. */
-export const solidForms = ['block', 'nosed', 'runner'] as const satisfies readonly NonNullable<StairFinish['form']>[];
+export const solidForms = ['block', 'nosed', 'runner', 'boxed', 'hewn'] as const satisfies readonly NonNullable<
+    StairFinish['form']
+>[];
 
 /** A look as the material, sides and finish a stair builder takes. */
 export const stairOf = (look: StairLook) => ({

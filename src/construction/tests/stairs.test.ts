@@ -2,9 +2,10 @@ import { archetypes } from '../../design/archetypes';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { ChunkContext } from '../ChunkContext';
-import { addFlight, type StairForm } from '../elements/stairs';
+import { addFlight, addSwitchback, addWellStair, type StairForm, type StairTurn } from '../elements/stairs';
 
-const forms: StairForm[] = ['block', 'nosed', 'runner', 'open', 'spine', 'cantilever'];
+const forms: StairForm[] = ['block', 'nosed', 'runner', 'boxed', 'hewn', 'open', 'sawtooth', 'spine', 'cantilever'];
+const turns: StairTurn[] = ['landing', 'winders', 'rounded'];
 
 const emptyRoom = () => {
     const layout = new WorldLayout(5, emptySave(), { zone: archetypes.pillarHall.zone, archetype: 'pillarHall' });
@@ -58,6 +59,57 @@ describe('stair forms', () => {
         expect(high[2]).toBeLessThan(Math.max(...corners.map(([, z]) => z)) + margin);
         // Floating flights hang no further below their lowest step than their slab is thick.
         expect(low[1]).toBeGreaterThan(-0.6);
-        expect(high[1]).toBeLessThan(3.1);
+        // Closed strings stand a hand above the nosings, up to the head.
+        expect(high[1]).toBeLessThan(form === 'boxed' ? 3.25 : 3.1);
+    });
+});
+
+describe('stair turns', () => {
+    const switchback = (turn: StairTurn, form: StairForm) => {
+        const context = emptyRoom();
+        const result = addSwitchback(context, {
+            start: [4, 4],
+            heading: Math.PI / 2,
+            width: 1.2,
+            heights: [0, 2.25, 4.5],
+            gap: 0.3,
+            finish: { form, trim: 'brass', turn },
+        });
+        return { context, result };
+    };
+
+    test.each(turns.flatMap((turn) => forms.map((form) => [turn, form])))(
+        'a switchback turning on %s in %s form arrives where a landing would bring it',
+        (turn, form) => {
+            const { context, result } = switchback(turn as StairTurn, form as StairForm);
+            const plain = switchback('landing', 'block').result;
+            expect(result.end[0]).toBeCloseTo(plain.end[0], 6);
+            expect(result.end[1]).toBeCloseTo(plain.end[1], 6);
+            const { low, high } = boundsOf(context);
+            for (const value of [...low, ...high]) expect(Number.isFinite(value)).toBe(true);
+            // Within the ground a square landing would take: the turn never reaches further on.
+            expect(high[2]).toBeLessThan(4 + Math.ceil(2.25 / 0.18) * 0.3 + 1.6 + 0.15);
+        },
+    );
+
+    test('winders climb from the first flight to the second a step at a time', () => {
+        const { context } = switchback('winders', 'block');
+        const heights = [...new Set(context.raisedFloors.map((floor) => Math.round(floor.height * 1000)))].sort(
+            (a, b) => a - b,
+        );
+        const rises = heights.slice(1).map((height, index) => height - heights[index]);
+        expect(Math.max(...rises)).toBeLessThanOrEqual(180);
+        expect(heights[heights.length - 1]).toBe(4500);
+    });
+
+    test.each(turns)('a well stair turning on %s reaches the foot of its well', (turn) => {
+        const context = emptyRoom();
+        addWellStair(
+            context,
+            { x0: 3, z0: 3, x1: 13, z1: 13 },
+            { width: 1.3, from: 0, to: -9, finish: { form: 'nosed', trim: 'brass', turn } },
+        );
+        const lowest = Math.min(...context.raisedFloors.map((floor) => floor.height));
+        expect(lowest).toBeCloseTo(-9, 6);
     });
 });

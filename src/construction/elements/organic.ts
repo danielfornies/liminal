@@ -168,7 +168,8 @@ const addSlopedParapet = (
         mesh.strip(material, edge(sign, 0.45, 0), edge(sign, 0, height), [nx * sign, 0, nz * sign]);
     mesh.strip(material, edge(1, 0, height), edge(-1, 0, height), [0, 1, 0]);
     mesh.strip(material, edge(1, 0.45, 0), edge(-1, 0.45, 0), [0, -1, 0]);
-    const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
+    const span = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
+    const [dx, dz] = [(to[0] - from[0]) / span, (to[1] - from[1]) / span];
     for (const [end, direction] of [
         [0, -1],
         [1, 1],

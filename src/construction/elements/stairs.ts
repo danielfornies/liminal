@@ -1,6 +1,7 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { boundsOf } from '../../shared/geometry';
+import { hash, SeededRandom } from '../../shared/random';
 import { expandRect } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
@@ -11,12 +12,21 @@ const maximumRise = 0.18;
 
 /**
  * How a stair is made, beyond its outline: `block` steps of solid mass; `nosed` the same with a strip of
- * `trim` along each nosing; `runner` with a carpet of `trim` down the middle of treads and risers; `open`
- * thin treads between two stringers of `trim`, the risers left open; `spine` thin treads on one beam of
- * `trim` down the middle; `cantilever` thick slabs with nothing under them, as if held by the wall. The
- * forms with open risers float above the floor whatever their support, and the space under them shows.
+ * `trim` along each nosing; `runner` with a carpet of `trim` down the middle of treads and risers; `boxed`
+ * solid steps held between two closed strings of `trim` standing proud of the nosings; `hewn` solid steps
+ * cut by hand, their nosings never quite square or in line; `open` thin treads between two stringers of
+ * `trim`, the risers left open; `sawtooth` thin treads laid on two stringers of `trim` cut to the steps'
+ * profile; `spine` thin treads on one beam of `trim` down the middle; `cantilever` thick slabs with
+ * nothing under them, as if held by the wall. The forms with open risers float above the floor whatever
+ * their support, and the space under them shows.
  */
-export type StairForm = 'block' | 'nosed' | 'runner' | 'open' | 'spine' | 'cantilever';
+export type StairForm = 'block' | 'nosed' | 'runner' | 'boxed' | 'hewn' | 'open' | 'sawtooth' | 'spine' | 'cantilever';
+
+/**
+ * How a stair that doubles back or rounds a corner turns: on a flat `landing`, on a fan of `winders`
+ * round a newel post, or (where it turns in the open) on a landing `rounded` at its far end.
+ */
+export type StairTurn = 'landing' | 'winders' | 'rounded';
 
 export type StairFinish = {
     form?: StairForm;
@@ -26,10 +36,19 @@ export type StairFinish = {
     trim?: MaterialKey;
     /** Under a floating block stair: following each step (`stepped`, the default), or one smooth slope. */
     soffit?: 'stepped' | 'raked';
+    turn?: StairTurn;
 };
 
 /** Whether a form's risers are open, so it is drawn as treads in the air rather than as mass. */
-const isSkeletal = (form: StairForm): boolean => form === 'open' || form === 'spine' || form === 'cantilever';
+const isSkeletal = (form: StairForm): boolean =>
+    form === 'open' || form === 'sawtooth' || form === 'spine' || form === 'cantilever';
+
+/** The thickness of a skeletal form's treads. */
+const slabOf = (form: StairForm): number => (form === 'cantilever' ? 0.09 : 0.055);
+
+/** How a finish turns, given the form it turns in: a runner is not carpeted round winders, so it lands. */
+const turnOf = (finish: StairFinish | undefined): StairTurn =>
+    finish?.turn === 'winders' && finish.form === 'runner' ? 'landing' : (finish?.turn ?? 'landing');
 
 /** Keeps the part of a polygon in the (along, height) plane between heights `low` and `high`. */
 const clipHeights = (polygon: readonly Vec2[], low: number, high: number): Vec2[] => {
@@ -91,9 +110,155 @@ const stepOutline = (options: FlightOptions, near: number, far: number): Vec2[] 
 };
 
 /**
+ * A flight's lines and sizes in its own frame, where z runs up the flight from its start and x to its
+ * left. Lines along it run through its nosings (`c` 1 climbing, 0 descending) or its throats (the other
+ * way round), as `from + rise * (along / tread + c)`.
+ */
+const flightFrame = (options: FlightOptions, tread: number, steps: number, rise: number) => {
+    const { from, to } = options;
+    const climbs = to > from;
+    const length = steps * tread;
+    const [low, high] = [Math.min(from, to), Math.max(from, to)];
+    const line = (along: number, c: number) => from + rise * (along / tread + c);
+    const material = options.material ?? 'concrete';
+    return {
+        tread,
+        steps,
+        rise,
+        climbs,
+        length,
+        low,
+        high,
+        half: options.width / 2,
+        material,
+        trim: options.finish?.trim ?? options.sideMaterial ?? material,
+        nosing: (along: number) => line(along, climbs ? 1 : 0),
+        throat: (along: number) => line(along, climbs ? 0 : 1),
+        /** A band below `upper` and above `lower`, the whole flight long, clipped to the floors at its ends. */
+        band: (upper: (along: number) => number, lower: (along: number) => number, top: number): Vec2[] =>
+            clipHeights(
+                [
+                    [0, lower(0)],
+                    [0, upper(0)],
+                    [length, upper(length)],
+                    [length, lower(length)],
+                ],
+                low,
+                top,
+            ),
+    };
+};
+
+type FlightFrame = ReturnType<typeof flightFrame>;
+
+/** One step's piece of runner: down the middle of its tread and, unless it is the floor, its riser. */
+const addRunnerStep = (
+    context: ChunkContext,
+    frame: FlightFrame,
+    { top, near, edge, marked }: { top: number; near: number; edge: number; marked: boolean },
+): void => {
+    const { half, trim, tread, rise, climbs } = frame;
+    const runner = Math.min(half - 0.12, Math.max(0.4, half * 0.7));
+    context.mesh.box(trim, [-runner, top - 0.01, near], [runner, top + 0.008, near + tread], ['bottom']);
+    if (Math.abs(rise) < 1e-6 || !marked) return;
+    const [riserLow, riserHigh] = climbs ? [top - rise, top] : [top + rise, top];
+    const z = edge - (climbs ? 1 : -1) * 0.008;
+    context.mesh.box(trim, [-runner, riserLow, Math.min(z, edge)], [runner, riserHigh, Math.max(z, edge)]);
+};
+
+/** What each step carries: a nosing, its piece of runner, or its saddle on the spine. */
+const addStepDetail = (context: ChunkContext, options: FlightOptions, frame: FlightFrame, form: StairForm): void => {
+    const { half, trim, tread, steps, rise, climbs } = frame;
+    for (let step = 1; step <= steps; step++) {
+        const top = options.from + step * rise;
+        const near = (step - 1) * tread;
+        // The edge the step drops from: its near edge climbing, its far edge going down.
+        const edge = climbs ? near : near + tread;
+        // Going down, the last tread is the floor it lands on, with no edge to mark.
+        const marked = climbs || step < steps;
+        if (form === 'nosed' && marked) {
+            const [z0, z1] = climbs ? [edge - 0.01, edge + 0.05] : [edge - 0.05, edge + 0.01];
+            context.mesh.box(trim, [-half + 0.02, top - 0.035, z0], [half - 0.02, top + 0.006, z1], ['bottom']);
+        } else if (form === 'runner') {
+            addRunnerStep(context, frame, { top, near, edge, marked });
+        } else if (form === 'spine') {
+            const under = top - slabOf(form);
+            context.mesh.box(trim, [-0.13, under - 0.08, near + 0.05], [0.13, under, near + tread - 0.05], ['top']);
+        }
+    }
+};
+
+/** A pair of stringers with the side outline `outline`, one `across` from the middle each way. */
+const addStringers = (context: ChunkContext, trim: MaterialKey, outline: readonly Vec2[], [a, b]: Vec2): void => {
+    context.mesh.extrudeSide(trim, outline, [a, b]);
+    context.mesh.extrudeSide(trim, outline, [-b, -a]);
+};
+
+/** Twice the signed area of an outline. */
+const doubledArea = (outline: readonly Vec2[]): number =>
+    outline.reduce((sum, [x, y], index) => {
+        const [nx, ny] = outline[(index + 1) % outline.length];
+        return sum + x * ny - nx * y;
+    }, 0);
+
+/**
+ * Stringers cut to the steps: a straight band under the throats, and on it a tooth under each tread
+ * reaching up to its underside, so each stringer's top follows the steps.
+ */
+const addSawtoothStringers = (context: ChunkContext, options: FlightOptions, frame: FlightFrame): void => {
+    const { steps, tread, rise, low, high, half, throat, band, climbs } = frame;
+    const slab = slabOf('sawtooth');
+    const range: Vec2 = [half - 0.22, half - 0.12];
+    addStringers(
+        context,
+        frame.trim,
+        band(
+            (along) => throat(along) - slab,
+            (along) => throat(along) - slab - 0.22,
+            high,
+        ),
+        range,
+    );
+    for (let step = 1; step <= steps; step++) {
+        const top = options.from + step * rise - slab;
+        const [near, far] = [(step - 1) * tread, step * tread];
+        // The tooth's third corner is where the band's top meets the riser below the tread.
+        const corner: Vec2 = climbs ? [near, top - rise] : [far, top + rise];
+        const tooth = clipHeights([[near, top], [far, top], corner], low, high);
+        if (tooth.length >= 3 && Math.abs(doubledArea(tooth)) > 1e-5) addStringers(context, frame.trim, tooth, range);
+    }
+};
+
+/** Under a floating flight of mass: a raked soffit, if it has one, and closed strings, if it is boxed. */
+const addSoffitAndStrings = (
+    context: ChunkContext,
+    options: FlightOptions,
+    frame: FlightFrame,
+    { form, raked }: { form: StairForm; raked: boolean },
+): void => {
+    const { half, high, low, nosing, throat, band } = frame;
+    const support = options.support;
+    const thickness = support?.kind === 'floating' ? (support.thickness ?? 0.32) : 0.32;
+    const waist = Math.max(0.16, thickness - Math.abs(frame.rise) / 2);
+    if (raked) {
+        const outline = band(throat, (along) => throat(along) - waist, high);
+        context.mesh.extrudeSide(options.sideMaterial ?? frame.material, outline, [-half, half]);
+    }
+    if (form !== 'boxed') return;
+    // Closed strings standing a hand above the nosings and hiding the soffit's edge below.
+    const below = raked ? waist : thickness;
+    const floating = support?.kind === 'floating';
+    const outline = band(
+        (along) => nosing(along) + 0.2,
+        (along) => (floating ? throat(along) - below - 0.05 : low - 1),
+        high + 0.2,
+    );
+    addStringers(context, frame.trim, outline, [half - 0.05, half + 0.03]);
+};
+
+/**
  * What a flight carries beyond its steps, drawn along it: nosings, a runner, stringers, a spine, a raked
- * soffit. Lines along the flight run through its nosings (`c` 1 climbing, 0 descending) or its throats
- * (the other way round), as `from + rise * (along / tread + c)`.
+ * soffit.
  */
 const addFlightDetail = (
     context: ChunkContext,
@@ -106,144 +271,108 @@ const addFlightDetail = (
         raked,
     }: { tread: number; steps: number; rise: number; form: StairForm; raked: boolean },
 ): void => {
-    const { width, from, to } = options;
-    const finish = options.finish ?? {};
-    const material = options.material ?? 'concrete';
-    const trim = finish.trim ?? options.sideMaterial ?? material;
-    const climbs = to > from;
-    const length = steps * tread;
-    const [low, high] = [Math.min(from, to), Math.max(from, to)];
-    const line = (along: number, c: number) => from + rise * (along / tread + c);
-    const nosing = (along: number) => line(along, climbs ? 1 : 0);
-    const throat = (along: number) => line(along, climbs ? 0 : 1);
-    /** A band below `upper` and above `lower`, the whole flight long, clipped to the floors at its ends. */
-    const band = (upper: (along: number) => number, lower: (along: number) => number, top: number): Vec2[] =>
-        clipHeights(
-            [
-                [0, lower(0)],
-                [0, upper(0)],
-                [length, upper(length)],
-                [length, lower(length)],
-            ],
-            low,
-            top,
-        );
-    // Local frame: z runs up the flight from its start, x to its left.
+    const frame = flightFrame(options, tread, steps, rise);
+    const { half, trim, high, nosing, throat, band } = frame;
     const placement = { position: options.start, turns: 0 as const, pose: { yaw: Math.PI / 2 - options.heading } };
     context.mesh.withFrame(placement, () => {
-        const { mesh } = context;
-        const half = width / 2;
-        for (let step = 1; step <= steps; step++) {
-            const top = from + step * rise;
-            const near = (step - 1) * tread;
-            // The edge the step drops from: its near edge climbing, its far edge going down.
-            const edge = climbs ? near : near + tread;
-            const toward = climbs ? 1 : -1;
-            // Going down, the last tread is the floor it lands on, with no edge to mark.
-            if (form === 'nosed' && (climbs || step < steps)) {
-                const [z0, z1] = climbs ? [edge - 0.01, edge + 0.05] : [edge - 0.05, edge + 0.01];
-                mesh.box(trim, [-half + 0.02, top - 0.035, z0], [half - 0.02, top + 0.006, z1], ['bottom']);
-            } else if (form === 'runner') {
-                const runner = Math.min(half - 0.12, Math.max(0.4, half * 0.7));
-                mesh.box(trim, [-runner, top - 0.01, near], [runner, top + 0.008, near + tread], ['bottom']);
-                if (Math.abs(rise) > 1e-6 && (climbs || step < steps)) {
-                    const [riserLow, riserHigh] = climbs ? [top - rise, top] : [top + rise, top];
-                    const z = edge - toward * 0.008;
-                    mesh.box(trim, [-runner, riserLow, Math.min(z, edge)], [runner, riserHigh, Math.max(z, edge)]);
-                }
-            } else if (form === 'spine') {
-                const under = top - 0.055;
-                mesh.box(trim, [-0.13, under - 0.08, near + 0.05], [0.13, under, near + tread - 0.05], ['top']);
-            }
-        }
+        addStepDetail(context, options, frame, form);
         if (form === 'open') {
             const outline = band(
                 (along) => nosing(along) + 0.05,
                 (along) => throat(along) - 0.12,
                 high + 0.05,
             );
-            for (const range of [
-                [half - 0.06, half],
-                [-half, -half + 0.06],
-            ] satisfies Vec2[])
-                mesh.extrudeSide(trim, outline, range);
+            addStringers(context, trim, outline, [half - 0.06, half]);
         } else if (form === 'spine') {
             const outline = band(
                 (along) => throat(along) - 0.055,
                 (along) => throat(along) - 0.33,
                 high - 0.055,
             );
-            mesh.extrudeSide(trim, outline, [-0.1, 0.1]);
-        } else if (raked) {
-            const support = options.support;
-            const thickness = support?.kind === 'floating' ? (support.thickness ?? 0.32) : 0.32;
-            const waist = Math.max(0.16, thickness - Math.abs(rise) / 2);
-            const outline = band(
-                (along) => throat(along),
-                (along) => throat(along) - waist,
-                high,
-            );
-            mesh.extrudeSide(options.sideMaterial ?? material, outline, [-half, half]);
+            context.mesh.extrudeSide(trim, outline, [-0.1, 0.1]);
+        } else if (form === 'sawtooth') {
+            addSawtoothStringers(context, options, frame);
+        } else {
+            addSoffitAndStrings(context, options, frame, { form, raked });
         }
     });
 };
 
 /**
- * A straight flight of steps in any direction, climbing or descending from `from` to `to`. Each step is
- * walkable and solid to those beside or below it. Returns where it ends, to put a landing.
+ * The outline a hewn step is drawn with: its nosing skewed a little out of square and out of line with
+ * the others, and its back reaching under the next step so no gap opens between them. Walking and
+ * collision keep to the true outline.
  */
-export const addFlight = (context: ChunkContext, options: FlightOptions): Flight => {
-    const tread = options.tread ?? 0.3;
-    const steps = Math.max(1, Math.ceil(Math.abs(options.to - options.from) / maximumRise));
-    const rise = (options.to - options.from) / steps;
+const hewnOutline = (options: FlightOptions, step: number, steps: number, tread: number): Vec2[] => {
+    const random = new SeededRandom(
+        hash(
+            Math.round(options.start[0] * 100),
+            Math.round(options.start[1] * 100),
+            Math.round(options.heading * 1000),
+            Math.round(options.from * 100),
+            step,
+            'hewn',
+        ),
+    );
+    const skew = () => random.range(-0.07, 0.07);
+    const [near, far] = [(step - 1) * tread, step * tread];
+    // The edge it drops from; the other reaches under its neighbour, unless that is the landing it meets.
+    const climbs = options.to > options.from;
+    const tuck = (last: boolean) => (last ? 0 : 0.09);
+    const [nearLeft, nearRight] = climbs ? [skew(), skew()] : [-tuck(step === 1), -tuck(step === 1)];
+    const [farLeft, farRight] = climbs ? [tuck(step === steps), tuck(step === steps)] : [skew(), skew()];
+    const left = options.heading - Math.PI / 2;
+    const half = options.width / 2;
+    const at = (along: number, side: number) => polar(polar(options.start, options.heading, along), left, side);
+    return [at(near + nearLeft, half), at(far + farLeft, half), at(far + farRight, -half), at(near + nearRight, -half)];
+};
+
+type StepDrawing = {
+    form: StairForm;
+    raked: boolean;
+    tread: number;
+    rise: number;
+    steps: number;
+    support: NonNullable<FlightOptions['support']>;
+};
+
+/** The mass or tread of step `step` of a flight, and its floor and collider. */
+const addStep = (context: ChunkContext, options: FlightOptions, step: number, drawing: StepDrawing): void => {
+    const { form, raked, tread, rise, steps, support } = drawing;
     const material = options.material ?? 'concrete';
     const body = options.sideMaterial ?? material;
-    const support = options.support ?? { kind: 'solid', base: Math.min(options.from, options.to) };
-    const descends = options.to < options.from;
-    const finish = options.finish ?? {};
-    const form = finish.form ?? 'block';
+    const treadTop = options.finish?.tread ?? material;
     const skeletal = isSkeletal(form);
-    const treadTop = finish.tread ?? material;
-    const raked = !skeletal && support.kind === 'floating' && finish.soffit === 'raked';
-    for (let step = 1; step <= steps; step++) {
-        const top = options.from + step * rise;
-        const outline = stepOutline(options, (step - 1) * tread, step * tread);
-        const thickness = support.kind === 'floating' ? (support.thickness ?? 0.32) : 0.32;
-        const bottom = support.kind === 'solid' && !skeletal ? support.base : top - thickness;
-        // Going down, the last step is drawn a hair above the floor it lands on, rather than in its plane;
-        // a solid one with no height is that floor, and is not drawn at all.
-        const drawnTop = top + (descends && step === steps ? 0.002 : 0);
-        if (skeletal) {
-            const slab = form === 'cantilever' ? 0.09 : 0.055;
-            const inset = form === 'open' ? 0.06 : 0;
-            const narrowed = inset ? { ...options, width: options.width - inset * 2 } : options;
-            context.mesh.prism(treadTop, stepOutline(narrowed, (step - 1) * tread, step * tread), [
-                drawnTop - slab,
-                drawnTop,
-            ]);
-        } else if (raked) {
-            context.mesh.prism(treadTop, outline, [top - Math.abs(rise), drawnTop], {
-                sides: body,
-                hidden: ['bottom'],
-            });
-        } else {
-            if (top - bottom > 1e-6)
-                context.mesh.prism(treadTop, outline, [bottom, drawnTop], { sides: body, hidden: ['bottom'] });
-            if (support.kind === 'floating') context.mesh.polygon(body, outline, bottom, 'down');
-        }
-        const wet = options.wet === true && top < worldConfig.waterLevel;
-        context.addFloorPolygon(
-            outline.map(([x, z]): Vec3 => [x, top, z]),
-            wet,
-        );
-        context.addPolygonCollider(outline, { bottom, top: top - 0.02 });
+    const top = options.from + step * rise;
+    const outline = stepOutline(options, (step - 1) * tread, step * tread);
+    const thickness = support.kind === 'floating' ? (support.thickness ?? 0.32) : 0.32;
+    const bottom = support.kind === 'solid' && !skeletal ? support.base : top - thickness;
+    // Going down, the last step is drawn a hair above the floor it lands on, rather than in its plane;
+    // a solid one with no height is that floor, and is not drawn at all.
+    const drawnTop = top + (options.to < options.from && step === steps ? 0.002 : 0);
+    const drawn = form === 'hewn' ? hewnOutline(options, step, steps, tread) : outline;
+    if (skeletal) {
+        const inset = form === 'open' ? 0.06 : 0;
+        const narrowed = inset ? { ...options, width: options.width - inset * 2 } : options;
+        const slab = stepOutline(narrowed, (step - 1) * tread, step * tread);
+        context.mesh.prism(treadTop, slab, [drawnTop - slabOf(form), drawnTop]);
+    } else if (raked) {
+        context.mesh.prism(treadTop, drawn, [top - Math.abs(rise), drawnTop], { sides: body, hidden: ['bottom'] });
+    } else {
+        if (top - bottom > 1e-6)
+            context.mesh.prism(treadTop, drawn, [bottom, drawnTop], { sides: body, hidden: ['bottom'] });
+        if (support.kind === 'floating') context.mesh.polygon(body, drawn, bottom, 'down');
     }
-    if (form !== 'block' || raked) addFlightDetail(context, options, { tread, steps, rise, form, raked });
-    const length = steps * tread;
-    const lowest = Math.min(options.from, options.to);
-    if (lowest + 0.1 < 2.3 || support.kind === 'solid')
-        context.placement.reserve(expandRect(boundsOf(stepOutline(options, -0.6, length + 0.6)), 0.2));
-    const [low, high] = [options.from + rise, options.to];
+    const wet = options.wet === true && top < worldConfig.waterLevel;
+    context.addFloorPolygon(
+        outline.map(([x, z]): Vec3 => [x, top, z]),
+        wet,
+    );
+    context.addPolygonCollider(outline, { bottom, top: top - 0.02 });
+};
+
+/** The guards along a flight's sides, from its first step to its head. */
+const addFlightGuards = (context: ChunkContext, options: FlightOptions, length: number, rise: number): void => {
     const sides: [GuardOptions | false | undefined, number][] = [
         [options.left, 1],
         [options.right, -1],
@@ -256,8 +385,29 @@ export const addFlight = (context: ChunkContext, options: FlightOptions): Flight
                 options.heading - (sign * Math.PI) / 2,
                 options.width / 2 - 0.05,
             );
-        addEdgeGuard(context, edge(0), edge(length), [low, high], guard ?? {});
+        addEdgeGuard(context, edge(0), edge(length), [options.from + rise, options.to], guard ?? {});
     }
+};
+
+/**
+ * A straight flight of steps in any direction, climbing or descending from `from` to `to`. Each step is
+ * walkable and solid to those beside or below it. Returns where it ends, to put a landing.
+ */
+export const addFlight = (context: ChunkContext, options: FlightOptions): Flight => {
+    const tread = options.tread ?? 0.3;
+    const steps = Math.max(1, Math.ceil(Math.abs(options.to - options.from) / maximumRise));
+    const rise = (options.to - options.from) / steps;
+    const support = options.support ?? { kind: 'solid', base: Math.min(options.from, options.to) };
+    const form = options.finish?.form ?? 'block';
+    const raked = !isSkeletal(form) && support.kind === 'floating' && options.finish?.soffit === 'raked';
+    for (let step = 1; step <= steps; step++)
+        addStep(context, options, step, { form, raked, tread, rise, steps, support });
+    if (form !== 'block' || raked) addFlightDetail(context, options, { tread, steps, rise, form, raked });
+    const length = steps * tread;
+    const lowest = Math.min(options.from, options.to);
+    if (lowest + 0.1 < 2.3 || support.kind === 'solid')
+        context.placement.reserve(expandRect(boundsOf(stepOutline(options, -0.6, length + 0.6)), 0.2));
+    addFlightGuards(context, options, length, rise);
     return { end: polar(options.start, options.heading, length), length, steps };
 };
 
@@ -286,6 +436,133 @@ const wedge = (center: Vec2, [inner, outer]: Vec2, [a0, a1]: Vec2): Vec2[] => {
         polar(center, a0 + ((a1 - a0) * index) / outerSteps, outer),
     );
     return [polar(center, a0, inner), ...arc, polar(center, a1, inner)];
+};
+
+/** Points spaced evenly along the open path `path`, `count` + 1 of them from its start to its end, with
+ * the path's own corners between them: each run of points from one spaced point to the next. */
+const splitPath = (path: readonly Vec2[], count: number): Vec2[][] => {
+    const lengths = path
+        .slice(1)
+        .map((point, index) => Math.hypot(point[0] - path[index][0], point[1] - path[index][1]));
+    const total = lengths.reduce((sum, length) => sum + length, 0);
+    const pointAt = (distance: number): { point: Vec2; segment: number } => {
+        let left = distance;
+        for (let segment = 0; segment < lengths.length; segment++) {
+            if (left <= lengths[segment] + 1e-9 || segment === lengths.length - 1) {
+                const t = lengths[segment] > 0 ? Math.min(1, left / lengths[segment]) : 0;
+                const [a, b] = [path[segment], path[segment + 1]];
+                return { point: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], segment };
+            }
+            left -= lengths[segment];
+        }
+        return { point: path[path.length - 1], segment: lengths.length - 1 };
+    };
+    return Array.from({ length: count }, (_, index) => {
+        const start = pointAt((total * index) / count);
+        const end = pointAt((total * (index + 1)) / count);
+        const corners = path.slice(start.segment + 1, end.segment + 1);
+        return [start.point, ...corners, end.point];
+    });
+};
+
+type WinderOptions = {
+    /** The newel the winders fan round. */
+    pivot: Vec2;
+    /** Their outer edge, from where the flight before them meets it to where the flight after leaves. */
+    outer: readonly Vec2[];
+    /** Each winder's floor height, in the order they are climbed or descended from the flight before. */
+    tops: readonly number[];
+    /** The rise of each, signed: positive where they climb. */
+    rise: number;
+    material?: MaterialKey;
+    sideMaterial?: MaterialKey;
+    finish?: StairFinish;
+    support: { kind: 'solid'; base: number } | { kind: 'floating'; thickness: number };
+    /** Guards along the outer edge, or `false` where it is against a wall. */
+    guard: GuardOptions | false;
+    newel: { radius: number; material?: MaterialKey };
+};
+
+/** A strip of `trim` along the radial edge of a winder from its newel out to `ray`, on the side of `other`. */
+const addWinderNosing = (
+    context: ChunkContext,
+    options: WinderOptions,
+    { ray, other, top }: { ray: Vec2; other: Vec2; top: number },
+): void => {
+    const { pivot } = options;
+    const length = Math.hypot(ray[0] - pivot[0], ray[1] - pivot[1]);
+    const direction = Math.atan2(ray[1] - pivot[1], ray[0] - pivot[0]);
+    const normal = direction + Math.PI / 2;
+    const facing = Math.sign(Math.cos(normal) * (other[0] - pivot[0]) + Math.sin(normal) * (other[1] - pivot[1]));
+    const from = options.newel.radius + 0.02;
+    const at = (distance: number, across: number) => polar(polar(pivot, direction, distance), normal, across * facing);
+    const strip = [at(from, -0.01), at(length - 0.02, -0.01), at(length - 0.02, 0.05), at(from, 0.05)];
+    const trim = options.finish?.trim ?? options.material ?? 'concrete';
+    context.mesh.prism(trim, strip, [top - 0.035, top + 0.006], { hidden: ['bottom'] });
+};
+
+/** The guard along a winder's outer edge, a little in from it, rising across it as far as the winder does. */
+const addWinderGuard = (
+    context: ChunkContext,
+    { pivot, rise }: WinderOptions,
+    edge: readonly Vec2[],
+    top: number,
+    guard: GuardOptions,
+): void => {
+    const lengths = edge.slice(1).map((point, i) => Math.hypot(point[0] - edge[i][0], point[1] - edge[i][1]));
+    const total = lengths.reduce((sum, length) => sum + length, 0) || 1;
+    const inset = (point: Vec2): Vec2 =>
+        polar(
+            point,
+            Math.atan2(pivot[1] - point[1], pivot[0] - point[0]),
+            Math.min(0.04, Math.hypot(point[0] - pivot[0], point[1] - pivot[1])),
+        );
+    let walked = 0;
+    for (let i = 0; i < lengths.length; i++) {
+        const heights: Vec2 = [top + (rise * walked) / total, top + (rise * (walked + lengths[i])) / total];
+        if (lengths[i] >= 0.02) addEdgeGuard(context, inset(edge[i]), inset(edge[i + 1]), heights, guard);
+        walked += lengths[i];
+    }
+};
+
+/** One winder: the wedge from the newel to `edge`, at `top`. */
+const addWinder = (context: ChunkContext, options: WinderOptions, edge: readonly Vec2[], top: number): void => {
+    const { pivot, support } = options;
+    const material = options.material ?? 'concrete';
+    const form = options.finish?.form ?? 'block';
+    const skeletal = isSkeletal(form);
+    const treadTop = options.finish?.tread ?? material;
+    const body = skeletal ? treadTop : (options.sideMaterial ?? material);
+    const outline = [pivot, ...edge];
+    const solidBase = support.kind === 'solid' ? support.base : top - support.thickness;
+    const bottom = skeletal ? top - slabOf(form) : solidBase;
+    if (top - bottom > 1e-6) context.mesh.prism(treadTop, outline, [bottom, top], { sides: body, hidden: ['bottom'] });
+    context.mesh.polygon(body, outline, bottom, 'down');
+    if (form === 'nosed') {
+        // Along the edge it is stepped onto climbing, or dropped from going down.
+        const [first, last] = [edge[0], edge[edge.length - 1]];
+        const [ray, other] = options.rise > 0 ? [first, last] : [last, first];
+        addWinderNosing(context, options, { ray, other, top });
+    }
+    context.addFloorPolygon(outline.map(([x, z]): Vec3 => [x, top, z]));
+    context.addPolygonCollider(outline, { bottom, top: top - 0.02 });
+    if (options.guard !== false) addWinderGuard(context, options, edge, top, options.guard);
+};
+
+/**
+ * Winders: a turn taken in wedge-shaped steps fanning round a newel, rather than on a landing. Each is
+ * walkable and solid like a flight's steps, in the flight's form as far as a wedge can take it.
+ */
+const addWinders = (context: ChunkContext, options: WinderOptions): void => {
+    const { pivot, tops, support, newel } = options;
+    splitPath(options.outer, tops.length).forEach((edge, index) => {
+        addWinder(context, options, edge, tops[index]);
+    });
+    const base = support.kind === 'solid' ? support.base : Math.min(...tops) - support.thickness;
+    const head = Math.max(...tops) + 1.05;
+    const material = newel.material ?? options.sideMaterial ?? options.material ?? 'concrete';
+    context.mesh.cylinder(material, pivot, newel.radius, [base, head], { segments: 12 });
+    context.addCircleCollider(pivot, newel.radius, { bottom: base, top: head });
 };
 
 /**
@@ -367,19 +644,23 @@ const wallFrame = (rect: Rect, side: number) => {
     return { point, length: lengths[side % 2], heading: (side * Math.PI) / 2 };
 };
 
-/** The landing in the corner where a well stair's flight along `wall` turns, guarded on its open side. */
+/**
+ * The landing in the corner where a well stair's flight along `wall` turns, guarded on its open side:
+ * from where the flight arrives to the wall's end, or to `until` where winders take the corner itself.
+ */
 const addCornerLanding = (
     context: ChunkContext,
     wall: ReturnType<typeof wallFrame>,
     arrived: number,
     height: number,
     options: WellStairOptions,
+    until = wall.length,
 ): void => {
     const { width } = options;
     const landing = [
         wall.point(arrived, 0),
-        wall.point(wall.length, 0),
-        wall.point(wall.length, width),
+        wall.point(until, 0),
+        wall.point(until, width),
         wall.point(arrived, width),
     ];
     addSlab(context, landing, height, {
@@ -397,12 +678,22 @@ const addCornerLanding = (
         );
 };
 
-type WellFlight = { wall: number; startAlong: number; from: number; to: number; last: boolean };
+type WellFlight = {
+    wall: number;
+    startAlong: number;
+    from: number;
+    to: number;
+    last: boolean;
+    /** The winders in the corner after it, each rising `rise` (signed); none where it turns on a landing. */
+    winders: number;
+    rise: number;
+};
 
 /** The flights of a well stair, as {@link addWellStair} builds them, each on the wall it runs along. */
 const planWellStair = (rect: Rect, options: WellStairOptions): WellFlight[] => {
     const { width } = options;
     const direction = Math.sign(options.to - options.from);
+    const winding = turnOf(options.finish) === 'winders';
     const flights: WellFlight[] = [];
     let height = options.from;
     for (let turn = 0; Math.abs(options.to - height) > 1e-6 && turn < 12; turn++) {
@@ -412,8 +703,14 @@ const planWellStair = (rect: Rect, options: WellStairOptions): WellFlight[] => {
         const needed = Math.ceil(Math.abs(options.to - height) / maximumRise);
         const last = Math.min(room, needed) >= needed;
         const next = last ? options.to : height + direction * Math.min(room, needed) * maximumRise * 0.95;
-        flights.push({ wall, startAlong, from: height, to: next, last });
-        height = next;
+        // Winders climb on as the flight did, leaving at least a step for the flight after them.
+        const steps = Math.max(1, Math.ceil(Math.abs(next - height) / maximumRise));
+        const rise = (next - height) / steps;
+        const after = Math.ceil(Math.abs(options.to - next) / maximumRise);
+        const fit = Math.min(3, after - 1);
+        const winders = winding && !last && Math.abs(rise) > 0.1 && fit >= 2 ? fit : 0;
+        flights.push({ wall, startAlong, from: height, to: next, last, winders, rise });
+        height = next + winders * rise;
     }
     return flights;
 };
@@ -447,7 +744,7 @@ export const wellStairEntry = (rect: Rect, firstWall: number, width: number): Ve
 export const addWellStair = (context: ChunkContext, rect: Rect, options: WellStairOptions): Vec2 => {
     const { width } = options;
     let end: Vec2 = [rect.x0, rect.z0];
-    for (const { wall: side, startAlong, from, to, last } of planWellStair(rect, options)) {
+    for (const { wall: side, startAlong, from, to, last, winders, rise } of planWellStair(rect, options)) {
         const wall = wallFrame(rect, side);
         const flight = addFlight(context, {
             start: wall.point(startAlong, width / 2),
@@ -466,7 +763,30 @@ export const addWellStair = (context: ChunkContext, rect: Rect, options: WellSta
             finish: options.finish,
         });
         end = flight.end;
-        if (!last) addCornerLanding(context, wall, startAlong + flight.length, to, options);
+        if (last) continue;
+        const arrived = startAlong + flight.length;
+        if (!winders) {
+            addCornerLanding(context, wall, arrived, to, options);
+            continue;
+        }
+        // Whatever the flight leaves short of the corner is landing; the corner itself winds.
+        const corner = wall.length - width;
+        if (arrived < corner - 0.05) addCornerLanding(context, wall, arrived, to, options, corner);
+        addWinders(context, {
+            pivot: wall.point(corner, width),
+            outer: [wall.point(corner, 0), wall.point(wall.length, 0), wall.point(wall.length, width)],
+            tops: Array.from({ length: winders }, (_, index) => to + rise * (index + 1)),
+            rise,
+            material: options.material,
+            sideMaterial: options.sideMaterial,
+            finish: options.finish,
+            support:
+                options.floating === false
+                    ? { kind: 'solid', base: Math.min(options.from, options.to) }
+                    : { kind: 'floating', thickness: 0.32 },
+            guard: false,
+            newel: { radius: 0.09, material: options.finish?.trim ?? options.guard?.material },
+        });
     }
     return end;
 };
@@ -486,6 +806,84 @@ export type SwitchbackOptions = {
     sideMaterial?: MaterialKey;
     guard?: GuardOptions;
     finish?: StairFinish;
+};
+
+/**
+ * Where a switchback turns: the middle of the well between its flights where the first one ends, and
+ * the ground beyond it that the turn may take, `reach` on along the first flight's heading and `across`
+ * to either side.
+ */
+type SwitchbackTurn = { pivot: Vec2; heading: number; side: number; reach: number; across: number };
+
+/** A point `beyond` the end of the first flight and `aside` towards the second (negative: the first). */
+const turnPoint = ({ pivot, heading, side }: SwitchbackTurn, beyond: number, aside: number): Vec2 =>
+    polar(polar(pivot, heading, beyond), side, aside);
+
+/** A half landing whose far end is rounded off, its open edge (towards the flights) last. */
+const roundedLanding = (turn: SwitchbackTurn): Vec2[] => {
+    const { reach, across } = turn;
+    const radius = Math.min(reach, across);
+    const arc = ([beyond, aside]: Vec2, from: number) =>
+        Array.from({ length: 7 }, (_, index) => {
+            const angle = from + (index / 6) * (Math.PI / 2);
+            return turnPoint(turn, beyond + Math.cos(angle) * radius, aside + Math.sin(angle) * radius);
+        });
+    const points = [
+        turnPoint(turn, 0, -across),
+        ...arc([reach - radius, -across + radius], -Math.PI / 2),
+        ...arc([reach - radius, across - radius], 0),
+        turnPoint(turn, 0, across),
+    ];
+    return points.filter(
+        (point, index) =>
+            index === 0 || Math.hypot(point[0] - points[index - 1][0], point[1] - points[index - 1][1]) > 0.01,
+    );
+};
+
+/**
+ * A switchback's turn at `half`: winders at `tops` where it has any, else a half landing, square or
+ * rounded at its far end, guarded across the well between the flights.
+ */
+const addSwitchbackTurn = (
+    context: ChunkContext,
+    options: SwitchbackOptions & { guard: GuardOptions; gap: number },
+    turn: SwitchbackTurn,
+    { half, tops, rise }: { half: number; tops: readonly number[]; rise: number },
+): void => {
+    const { finish, guard, gap } = options;
+    const common = { material: options.material, sideMaterial: options.sideMaterial, guard };
+    if (tops.length) {
+        const { reach, across } = turn;
+        addWinders(context, {
+            ...common,
+            pivot: turn.pivot,
+            outer: [
+                turnPoint(turn, 0, -across),
+                turnPoint(turn, reach, -across),
+                turnPoint(turn, reach, across),
+                turnPoint(turn, 0, across),
+            ],
+            tops,
+            rise,
+            finish,
+            support: { kind: 'floating', thickness: 0.4 },
+            newel: { radius: Math.max(0.1, gap / 2 + 0.02), material: finish?.trim ?? guard.material },
+        });
+        return;
+    }
+    const outline =
+        turnOf(finish) === 'rounded'
+            ? roundedLanding(turn)
+            : orientedRect(turn.pivot, turn.heading, turn.reach, turn.across * 2);
+    addSlab(context, outline, half, {
+        ...common,
+        thickness: 0.4,
+        material: finish?.tread ?? options.material,
+        openEdges: [outline.length - 1],
+    });
+    // Across the end of the well between the flights.
+    const [a, b] = [turnPoint(turn, 0, -gap / 2), turnPoint(turn, 0, gap / 2)];
+    addEdgeGuard(context, a, b, half, guard);
 };
 
 /**
@@ -515,16 +913,35 @@ export const addSwitchback = (context: ChunkContext, options: SwitchbackOptions)
             right: guard,
             finish,
         });
-    const first = flight(options.start, heading, foot, half);
-    const landing = orientedRect(polar(first.end, side, (width + gap) / 2), heading, width + 0.4, width * 2 + gap);
-    addSlab(context, landing, half, {
-        thickness: 0.4,
-        material: options.finish?.tread ?? options.material,
-        sideMaterial: options.sideMaterial,
-        guard,
-        openEdges: [3],
-    });
-    addEdgeGuard(context, polar(first.end, side, width / 2), polar(first.end, side, width / 2 + gap), half, guard);
-    const second = flight(polar(first.end, side, width + gap), heading + Math.PI, half, head);
+    // Winders take some steps from the end of each flight and wind them round the turn instead, in the
+    // ground the landing would have had and the flights have given up; the head stays where it was.
+    const [below, above] = [half - foot, head - half].map((climb) =>
+        Math.max(1, Math.ceil(Math.abs(climb) / maximumRise)),
+    );
+    const fewest = Math.min(below, above);
+    const taken = turnOf(finish) !== 'winders' ? 0 : fewest >= 6 ? 3 : fewest >= 4 ? 2 : 0;
+    const [riseBelow, riseAbove] = [(half - foot) / below, (head - half) / above];
+    const [arrive, leave] = [half - taken * riseBelow, half + taken * riseAbove];
+    const first = flight(options.start, heading, foot, arrive);
+    addSwitchbackTurn(
+        context,
+        { ...options, finish, guard, gap },
+        {
+            pivot: polar(first.end, side, (width + gap) / 2),
+            heading,
+            side,
+            reach: width + 0.4 + taken * 0.3,
+            across: width + gap / 2,
+        },
+        {
+            half,
+            tops: [
+                ...Array.from({ length: taken }, (_, index) => arrive + riseBelow * (index + 1)),
+                ...Array.from({ length: taken }, (_, index) => half + riseAbove * (index + 1)),
+            ],
+            rise: riseBelow,
+        },
+    );
+    const second = flight(polar(first.end, side, width + gap), heading + Math.PI, leave, head);
     return { end: second.end, heading: heading + Math.PI };
 };
