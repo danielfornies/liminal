@@ -156,7 +156,7 @@ export const addMossPatch = (context: ChunkContext, point: Vec3, normal: Vec3, s
         'glowMoss',
         {
             lightPosition: [point[0] + normal[0] * 0.6, point[1] + normal[1] * 0.6, point[2] + normal[2] * 0.6],
-            candela: 1.3,
+            candela: 0.5,
         },
         (slot) => {
             for (let disc = random.integer(3, 5); disc > 0; disc--) {
