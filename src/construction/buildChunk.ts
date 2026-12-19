@@ -3,6 +3,7 @@ import { archetypes } from '../design/archetypes';
 import { addOddities, type OddityOptions } from '../design/oddities';
 import { worldConfig } from '../design/worldConfig';
 import type { AnimatedMaterial, MaterialLibrary } from '../materials/MaterialLibrary';
+import type { MaterialKey } from '../materials/materialCatalog';
 import { hash } from '../shared/random';
 import type { Beam, ChunkContents, ChunkInfo } from '../types/chunk';
 import type { Door } from '../types/doors';
@@ -13,6 +14,17 @@ import { ChunkContext } from './ChunkContext';
 import { drawLeaf } from './elements/doors';
 import { type BatchedGeometry, MeshBatcher } from './MeshBatcher';
 import { buildShell } from './shell';
+
+/**
+ * A chunk laid out and drawn, short of meshes: its batches, and each leaf of each of its doors drawn in its own
+ * frame, in the order of the context's hung doors and their leaves.
+ */
+export type DrawnChunk = {
+    info: ChunkInfo;
+    context: ChunkContext;
+    batches: BatchedGeometry[];
+    leaves: BatchedGeometry[][][];
+};
 
 /** A chunk ready for the scene. Flickering lights and flickering panels share `flickerSeed`. */
 export type BuiltChunk = ChunkContents & {
@@ -119,21 +131,19 @@ const addBatches = (
 const addDoorLeaves = (
     group: Group,
     doors: readonly Door[],
+    leafBatches: BatchedGeometry[][][],
     library: MaterialLibrary,
-    detail: number,
     flickerSeed: number,
 ): { leaves: LeafParts[][]; animated: AnimatedMaterial[] } => {
     const animated: AnimatedMaterial[] = [];
-    const leaves = doors.map((door) =>
-        door.leaves.map((leaf) => {
-            const mesh = new MeshBatcher([0, 0], detail);
-            drawLeaf(mesh, door, leaf);
+    const leaves = doors.map((door, doorIndex) =>
+        door.leaves.map((leaf, leafIndex) => {
             const slide = new Group();
             const parts: LeafParts = { turn: new Group(), slide };
             parts.turn.position.set(leaf.hinge[0], door.bottom, leaf.hinge[1]);
             parts.turn.add(slide);
             poseLeaf(parts, door, leaf, door.initial);
-            animated.push(...addBatches(slide, mesh.entries(), library, flickerSeed));
+            animated.push(...addBatches(slide, leafBatches[doorIndex][leafIndex], library, flickerSeed));
             group.add(parts.turn);
             return parts;
         }),
@@ -164,20 +174,33 @@ export const assembleChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptio
     return context;
 };
 
-/** Lays out the chunk (see {@link assembleChunk}) and turns its batches into meshes. */
-export const buildChunk = (
-    info: ChunkInfo,
-    library: MaterialLibrary,
-    detail = 1,
-    oddities: OddityOptions = {},
-): BuiltChunk => {
+/** Lays out the chunk (see {@link assembleChunk}) and draws it, ready for {@link buildChunk}. */
+export const drawChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptions = {}): DrawnChunk => {
     const context = assembleChunk(info, detail, oddities);
+    const leaves = context.hungDoors.map((door) =>
+        door.leaves.map((leaf) => {
+            const mesh = new MeshBatcher([0, 0], detail);
+            drawLeaf(mesh, door, leaf);
+            return mesh.entries();
+        }),
+    );
+    return { info, context, batches: context.mesh.entries(), leaves };
+};
+
+/** Every material a drawn chunk shows. */
+export const materialsOf = ({ context, batches, leaves }: DrawnChunk): Set<MaterialKey> =>
+    new Set([
+        ...[...batches, ...leaves.flat(2)].map((batch) => batch.slot.material),
+        ...context.beams.map((beam) => beam.material),
+    ]);
+
+/** Turns a drawn chunk's batches into meshes. */
+export const buildChunk = ({ info, context, batches, leaves }: DrawnChunk, library: MaterialLibrary): BuiltChunk => {
     const flickerSeed = hash(info.worldSeed, info.coordinates.x, info.coordinates.z, 'flicker');
     const group = new Group();
     group.position.set(context.origin[0], info.elevation, context.origin[1]);
-    const batches = context.mesh.entries();
     const animatedMaterials = addBatches(group, batches, library, flickerSeed);
-    const doors = addDoorLeaves(group, context.hungDoors, library, detail, flickerSeed);
+    const doors = addDoorLeaves(group, context.hungDoors, leaves, library, flickerSeed);
     animatedMaterials.push(...doors.animated);
     const ownedMaterials = addBeams(group, context.beams, library, context.origin, info.elevation);
     group.updateMatrixWorld(true);

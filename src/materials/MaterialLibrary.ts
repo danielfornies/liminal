@@ -7,11 +7,9 @@ import {
     MeshPhysicalMaterial,
     MeshStandardMaterial,
     SRGBColorSpace,
-    Vector2,
 } from 'three';
 import type { BatchSlot } from '../construction/MeshBatcher';
 import { isAnimated } from '../shared/lightBehavior';
-import { typedKeys } from '../shared/objects';
 import type { Beam } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
 import type { LightBehavior } from '../types/lights';
@@ -63,12 +61,19 @@ const meanColor = ({ pixels, isColor }: PixelImage): Color => {
     return new Color(sum[0] / count, sum[1] / count, sum[2] / count);
 };
 
-/** Builds every catalogue material once and hands them out by key. */
+/**
+ * Makes each catalogue material on first use and hands it out by key. A material's textures are baked on
+ * first use too, on worker threads; one made before they are baked is drawn plain until they arrive.
+ */
 export class MaterialLibrary {
     private readonly materials = new Map<MaterialKey, Material>();
-    private readonly textures = new Map<unknown, GpuTextures>();
+    /** Each texture recipe baked so far, keyed by the recipe, holding nothing where it made no textures. */
+    private readonly textures = new Map<unknown, GpuTextures | undefined>();
     /** Each texture's mean colour, by the same keys as `textures`. */
     private readonly textureMeans = new Map<unknown, Color>();
+    /** The bakes under way, by recipe, and what waits on each: materials made before it was done. */
+    private readonly baking = new Map<unknown, { done: Promise<void>; waiting: ((textures: GpuTextures) => void)[] }>();
+    private readonly baker = new TextureBaker();
     private readonly distantColors = new Map<MaterialKey, Color>();
     private readonly daylightMaterials: DaylightMaterial[] = [];
 
@@ -77,42 +82,45 @@ export class MaterialLibrary {
         private readonly anisotropy: number,
     ) {}
 
-    /** Generates every texture on worker threads, then every material, reporting progress from 0 to 1. */
-    async build(onProgress: (fraction: number) => void): Promise<void> {
-        const keys = typedKeys(materialCatalog);
-        const textureKeys = TextureBaker.distinctTextureKeys(keys);
-        const baker = new TextureBaker();
-        let done = 0;
-        try {
-            await Promise.all(
-                textureKeys.map(async (key) => {
-                    const set = await baker.bake(key);
-                    if (set) {
-                        this.textures.set(TextureBaker.recipeOf(key), toGpuTextures(set, this.anisotropy));
-                        this.textureMeans.set(TextureBaker.recipeOf(key), meanColor(set.map));
-                    }
-                    onProgress(++done / textureKeys.length);
-                }),
-            );
-        } finally {
-            baker.dispose();
+    /** Starts baking whatever textures these materials need, and says whether all of them are baked. */
+    prepare(keys: Iterable<MaterialKey>): boolean {
+        let ready = true;
+        for (const key of keys) {
+            const recipe = TextureBaker.recipeOf(key);
+            if (!recipe || this.textures.has(recipe)) continue;
+
+            ready = false;
+            this.bake(key, recipe);
         }
-        for (const key of keys) this.materials.set(key, this.create(key));
+        return ready;
+    }
+
+    /** Waits for every bake under way, and any begun meanwhile, reporting the share done from 0 to 1. */
+    async settle(onProgress: (fraction: number) => void): Promise<void> {
+        while (this.baking.size) {
+            const bakes = [...this.baking.values()];
+            let done = 0;
+            await Promise.all(bakes.map((bake) => bake.done.then(() => onProgress(++done / bakes.length))));
+        }
     }
 
     get(key: MaterialKey): Material {
-        const material = this.materials.get(key);
-        if (!material) throw new Error(`Material ${key} is not built yet`);
+        let material = this.materials.get(key);
+        if (!material) {
+            material = this.create(key);
+            this.materials.set(key, material);
+        }
         return material;
     }
 
     /** How a material reads from far off: its colour over the mean of its texture, linear. */
     distantColor(key: MaterialKey): Color {
-        let color = this.distantColors.get(key);
-        if (!color) {
-            color = this.distantColorOf(materialCatalog[key]);
-            this.distantColors.set(key, color);
-        }
+        const cached = this.distantColors.get(key);
+        if (cached) return cached;
+
+        const color = this.distantColorOf(materialCatalog[key]);
+        const recipe = TextureBaker.recipeOf(key);
+        if (!recipe || this.textures.has(recipe)) this.distantColors.set(key, color);
         return color;
     }
 
@@ -140,7 +148,7 @@ export class MaterialLibrary {
         if (!behavior || !isAnimated(behavior)) return { material: this.get(slot.material) };
 
         if (spec.kind === 'emissive') {
-            const material = this.createEmissive(spec);
+            const material = this.createEmissive(slot.material, spec);
             const brightness = spec.luminance;
             const apply = (level: number, color: number) =>
                 material.color.setHex(color).multiplyScalar(brightness * level);
@@ -166,9 +174,9 @@ export class MaterialLibrary {
         const spec: MaterialSpec = materialCatalog[key];
         switch (spec.kind) {
             case 'standard':
-                return this.createStandard(spec);
+                return this.createStandard(key, spec);
             case 'emissive':
-                return this.registerDaylight(spec, this.createEmissive(spec));
+                return this.registerDaylight(spec, this.createEmissive(key, spec));
             case 'glass': {
                 const glass = createGlass(spec);
                 patchSurface(glass, { kind: 'standard' }, this.shared);
@@ -195,19 +203,48 @@ export class MaterialLibrary {
         }
     }
 
-    private texturesOf(spec: StandardSpec | EmissiveSpec): GpuTextures | undefined {
-        return spec.textures && this.textures.get(spec.textures);
+    /** Bakes a texture recipe on the worker pool, then hands its textures to whatever waits on them. */
+    private bake(key: MaterialKey, recipe: unknown): void {
+        if (this.baking.has(recipe)) return;
+
+        const waiting: ((textures: GpuTextures) => void)[] = [];
+        const done = this.baker
+            .bake(key)
+            .then(
+                (set) => {
+                    const textures = set && toGpuTextures(set, this.anisotropy);
+                    if (set) this.textureMeans.set(recipe, meanColor(set.map));
+                    this.textures.set(recipe, textures);
+                    if (textures) for (const give of waiting) give(textures);
+                },
+                (error: unknown) => {
+                    console.error(`The textures of ${key} failed to bake`, error);
+                    this.textures.set(recipe, undefined);
+                },
+            )
+            .finally(() => this.baking.delete(recipe));
+        this.baking.set(recipe, { done, waiting });
     }
 
-    private createStandard(spec: StandardSpec): MeshStandardMaterial {
-        const textures = this.texturesOf(spec);
+    /** Hands a material's textures to `give`: now if they are baked, otherwise once they are. */
+    private paint(key: MaterialKey, spec: StandardSpec | EmissiveSpec, give: (textures: GpuTextures) => void): void {
+        const recipe = spec.textures;
+        if (!recipe) return;
+
+        if (this.textures.has(recipe)) {
+            const textures = this.textures.get(recipe);
+            if (textures) give(textures);
+            return;
+        }
+        this.bake(key, recipe);
+        this.baking.get(recipe)?.waiting.push(give);
+    }
+
+    private createStandard(key: MaterialKey, spec: StandardSpec): MeshStandardMaterial {
         const parameters = {
             color: spec.color ?? 0xffffff,
             roughness: spec.roughness ?? 1,
             metalness: spec.metalness ?? 0,
-            map: textures?.map ?? null,
-            normalMap: textures?.normalMap ?? null,
-            roughnessMap: textures?.roughnessMap ?? null,
         };
         const material = spec.clearcoat
             ? new MeshPhysicalMaterial({
@@ -216,20 +253,29 @@ export class MaterialLibrary {
                   clearcoatRoughness: spec.clearcoat.roughness,
               })
             : new MeshStandardMaterial(parameters);
-        if (textures?.normalMap) material.normalScale = new Vector2(spec.normalScale ?? 1, spec.normalScale ?? 1);
         if (spec.cutout) {
             material.alphaTest = 0.5;
             material.side = DoubleSide;
             material.alphaToCoverage = true;
         }
         patchSurface(material, spec, this.shared);
+        this.paint(key, spec, ({ map, normalMap, roughnessMap }) => {
+            material.map = map;
+            material.normalMap = normalMap ?? null;
+            material.roughnessMap = roughnessMap ?? null;
+            material.normalScale.setScalar(spec.normalScale ?? 1);
+            material.needsUpdate = true;
+        });
         return material;
     }
 
-    private createEmissive(spec: EmissiveSpec): MeshBasicMaterial {
-        const map = this.texturesOf(spec)?.map ?? null;
-        const material = new MeshBasicMaterial({ color: new Color(spec.color).multiplyScalar(spec.luminance), map });
+    private createEmissive(key: MaterialKey, spec: EmissiveSpec): MeshBasicMaterial {
+        const material = new MeshBasicMaterial({ color: new Color(spec.color).multiplyScalar(spec.luminance) });
         patchUnlitFog(material, this.shared, spec.fan);
+        this.paint(key, spec, ({ map }) => {
+            material.map = map;
+            material.needsUpdate = true;
+        });
         return material;
     }
 

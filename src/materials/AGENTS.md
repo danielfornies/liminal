@@ -2,7 +2,15 @@
 
 Every surface in the world is a recipe in `catalog/*.ts`, spread into one table, `materialCatalog`. Builders,
 props and zones name a material only by its `MaterialKey`, so `tsc` catches a key that does not exist.
-Textures are generated procedurally at load time, so the repository holds no image files.
+Textures are generated procedurally, so the repository holds no image files.
+
+Only what the dream shows is ever baked. A material and its texture are made the first time a chunk or a
+stand-in asks for them (`MaterialLibrary.prepare`), on a pool of workers that lasts as long as the page:
+
+- the streamer holds a drawn chunk back, its stand-in showing, until its textures are baked; only the
+  chunks round the player's own are built at once, drawn plain until their textures arrive;
+- a stand-in waits too, since its colours are its textures' means;
+- loading waits for the textures of the first chunks in reach (`settle`), and for nothing else.
 
 | Path | What it holds |
 | --- | --- |
@@ -10,7 +18,7 @@ Textures are generated procedurally at load time, so the repository holds no ima
 | `materialSpec.ts` | What a recipe can say: `standard`, `emissive`, `glass`, `water` and `volume`, with their options |
 | `materialCatalog.ts` | The table, `MaterialKey`, and `muralMaterials` |
 | `textures/` | The procedural generators (tiles, plaster, wood, stone, panels, patterns, murals, paintings) and the worker that bakes them; a place's own surfaces, such as zellige or granite setts, in a file per kind of place beside its catalog file |
-| `MaterialLibrary.ts` | Makes the three.js materials from the recipes, and shares them |
+| `MaterialLibrary.ts` | Makes the three.js materials from the recipes on first use, bakes their textures, and shares them |
 | `surfaceShader.ts`, `glsl/` | The patches every standard surface's shader gets |
 | `waterMaterial.ts`, `volumeMaterial.ts`, `beamMaterial.ts` | Water, light volumes and beams |
 | `footstepSurfaces.ts` | How a step sounds on each material one can stand on |

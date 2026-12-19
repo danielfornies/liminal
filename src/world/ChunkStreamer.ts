@@ -1,5 +1,12 @@
 import type { Scene } from 'three';
-import { type BuiltChunk, buildChunk, disposeChunk } from '../construction/buildChunk';
+import {
+    type BuiltChunk,
+    buildChunk,
+    type DrawnChunk,
+    disposeChunk,
+    drawChunk,
+    materialsOf,
+} from '../construction/buildChunk';
 import type { OddityId } from '../design/oddities';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
@@ -12,9 +19,18 @@ import type { WorldLayout } from './WorldLayout';
 
 export type LoadedChunk = BuiltChunk & { coordinates: ChunkCoordinates };
 
-/** Keeps the chunks around the player built, nearest first, within a per-frame time budget. */
+/** Chunks within this many chunks of the player's are built at once, before their textures are baked. */
+const urgentRadius = 1.5;
+
+/**
+ * Keeps the chunks around the player built, nearest first, within a per-frame time budget. A chunk whose
+ * textures are still baking is drawn and held back until they are, its stand-in showing meanwhile, unless
+ * it lies so near that the player may step into it.
+ */
 export class ChunkStreamer {
     private readonly loaded = new Map<string, LoadedChunk>();
+    /** Chunks drawn and waiting on their textures, by chunk key. */
+    private readonly held = new Map<string, DrawnChunk>();
     private pending: ChunkCoordinates[] = [];
     /** Counts every chunk built or taken down, so others can tell when the scene changed. */
     private builds = 0;
@@ -64,14 +80,19 @@ export class ChunkStreamer {
         for (const coordinates of this.pending) {
             if (performance.now() > deadline) break;
 
-            this.load(coordinates);
+            const drawn = this.drawnAt(coordinates);
+            const urgent = Math.hypot(coordinates.x - center.x, coordinates.z - center.z) <= urgentRadius;
+            if (urgent || this.library.prepare(materialsOf(drawn))) this.load(coordinates, drawn);
+            else this.held.set(chunkKey(coordinates), drawn);
         }
         this.pending = this.pending.filter((coordinates) => !this.loaded.has(chunkKey(coordinates)));
+        const wanted = new Set(this.pending.map(chunkKey));
+        for (const key of this.held.keys()) if (!wanted.has(key)) this.held.delete(key);
     }
 
     /** The loaded chunk, building it now if needed. */
     ensure(coordinates: ChunkCoordinates): LoadedChunk {
-        return this.loaded.get(chunkKey(coordinates)) ?? this.load(coordinates);
+        return this.loaded.get(chunkKey(coordinates)) ?? this.load(coordinates, this.drawnAt(coordinates));
     }
 
     /** The loaded chunk at chunk coordinates, if any. */
@@ -107,14 +128,16 @@ export class ChunkStreamer {
     rebuild(coordinates: ChunkCoordinates): void {
         for (const target of [coordinates, ...sides.map((side) => neighborOf(coordinates, side))]) {
             const key = chunkKey(target);
+            this.held.delete(key);
             if (!this.loaded.has(key)) continue;
 
             this.unload(key);
-            this.load(target);
+            this.load(target, this.drawnAt(target));
         }
     }
 
     rebuildAll(): void {
+        this.held.clear();
         for (const key of [...this.loaded.keys()]) this.unload(key);
     }
 
@@ -127,15 +150,19 @@ export class ChunkStreamer {
         }
     }
 
-    private load(coordinates: ChunkCoordinates): LoadedChunk {
-        const chunk = {
-            ...buildChunk(this.layout.commitInfo(coordinates), this.library, this.detail, {
-                always: !!this.oddity,
-                only: this.oddity,
-            }),
-            coordinates,
-        };
-        this.loaded.set(chunkKey(coordinates), chunk);
+    /** The chunk drawn, as it was held back or drawn now. */
+    private drawnAt(coordinates: ChunkCoordinates): DrawnChunk {
+        return (
+            this.held.get(chunkKey(coordinates)) ??
+            drawChunk(this.layout.commitInfo(coordinates), this.detail, { always: !!this.oddity, only: this.oddity })
+        );
+    }
+
+    private load(coordinates: ChunkCoordinates, drawn: DrawnChunk): LoadedChunk {
+        const key = chunkKey(coordinates);
+        this.held.delete(key);
+        const chunk = { ...buildChunk(drawn, this.library), coordinates };
+        this.loaded.set(key, chunk);
         this.scene.add(chunk.group);
         this.builds++;
         return chunk;

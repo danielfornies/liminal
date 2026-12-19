@@ -12,7 +12,8 @@ const recipeOf = (key: MaterialKey) => {
 
 /**
  * Generates procedural textures on a pool of workers, so the page stays responsive and cores work in
- * parallel. Without workers (tests, old browsers) it generates them in place.
+ * parallel. The pool lasts as long as the page. Without workers (tests, old browsers) it generates them in
+ * place.
  */
 export class TextureBaker {
     private readonly workers: Worker[] = [];
@@ -32,18 +33,6 @@ export class TextureBaker {
         }
     }
 
-    /** Material keys whose texture recipes differ, one per recipe, so shared textures are made once. */
-    static distinctTextureKeys(keys: readonly MaterialKey[]): MaterialKey[] {
-        const seen = new Set<unknown>();
-        return keys.filter((key) => {
-            const texture = recipeOf(key);
-            if (!texture || seen.has(texture)) return false;
-
-            seen.add(texture);
-            return true;
-        });
-    }
-
     /** The texture recipe a material uses, to share results between materials naming the same one. */
     static recipeOf(key: MaterialKey): unknown {
         return recipeOf(key);
@@ -56,10 +45,6 @@ export class TextureBaker {
             this.queue.push({ key, resolve, reject });
             this.dispatch();
         });
-    }
-
-    dispose(): void {
-        for (const worker of this.workers) worker.terminate();
     }
 
     private dispatch(): void {

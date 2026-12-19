@@ -380,13 +380,18 @@ export class App {
 
     private async load(): Promise<void> {
         this.resize();
-        await this.library.build((fraction) => this.title.showProgress(fraction * 0.8, 'Generating surfaces…'));
-        this.title.showProgress(0.85, 'Laying out the halls…');
+        this.title.showProgress(0.05, 'Laying out the halls…');
         void this.layout.exit;
         this.settleHome();
         this.placePlayer();
-        this.streamer.update([this.player.position.x, this.player.position.z], Number.POSITIVE_INFINITY);
-        this.standIns.update([this.player.position.x, this.player.position.z], 0, Number.POSITIVE_INFINITY);
+        // The first pass draws the chunks in reach and asks for their textures; the second builds them, baked.
+        const surround = () => {
+            this.streamer.update([this.player.position.x, this.player.position.z], Number.POSITIVE_INFINITY);
+            this.standIns.update([this.player.position.x, this.player.position.z], 0, Number.POSITIVE_INFINITY);
+        };
+        surround();
+        await this.library.settle((fraction) => this.title.showProgress(0.1 + fraction * 0.8, 'Generating surfaces…'));
+        surround();
         this.title.showProgress(0.95, 'Spreading the light…');
         if (!this.options.flatLight)
             this.lightField.update([this.player.position.x, this.player.position.z], Number.POSITIVE_INFINITY);

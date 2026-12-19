@@ -1,5 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute, Mesh, type Scene, type ShaderMaterial } from 'three';
-import { MeshBatcher } from '../construction/MeshBatcher';
+import { type BatchedGeometry, MeshBatcher } from '../construction/MeshBatcher';
 import { drawStandIn } from '../construction/standIn';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
@@ -33,13 +33,19 @@ export type StandInWorld = {
     isBuilt: (coordinates: ChunkCoordinates) => boolean;
 };
 
+/** A stand-in drawn and waiting on the textures it takes its colours from. */
+type HeldStandIn = { info: ChunkInfo; batches: BatchedGeometry[] };
+
 /**
  * Keeps a stand-in (`construction/standIn.ts`) for every chunk within `radius` chunks of the player that is
  * not built, so the world goes on past the built chunks into the haze. It reads the plan without
- * committing anything, so a place seen from afar is still decided only when it is built.
+ * committing anything, so a place seen from afar is still decided only when it is built. A stand-in whose
+ * materials' textures are still baking is held back until they are, since its colours come from them.
  */
 export class StandInRing {
     private readonly standIns = new Map<string, StandIn>();
+    /** Stand-ins drawn and waiting on their textures, by chunk key. */
+    private readonly held = new Map<string, HeldStandIn>();
     private readonly material: ShaderMaterial;
 
     constructor(
@@ -88,15 +94,26 @@ export class StandInRing {
             const presence = instant || distance(coordinates) <= worldConfig.loadRadius + 2 ? 1 : 0;
             this.add(coordinates, presence);
         }
+        this.release(missing);
+    }
+
+    /** Lets go of held stand-ins whose chunks are no longer missing. */
+    private release(missing: readonly ChunkCoordinates[]): void {
+        const wanted = new Set(missing.map(chunkKey));
+        for (const key of this.held.keys()) if (!wanted.has(key)) this.held.delete(key);
     }
 
     private add(coordinates: ChunkCoordinates, presence: number): void {
-        const info = this.world.plannedInfo(coordinates);
+        const key = chunkKey(coordinates);
         const size = worldConfig.chunkSize;
         const origin: Vec2 = [coordinates.x * size, coordinates.z * size];
-        const batcher = new MeshBatcher(origin);
-        drawStandIn(info, batcher);
-        const mesh = new Mesh(standInGeometry(info, batcher, this.library), this.material);
+        const { info, batches } = this.held.get(key) ?? this.draw(coordinates, origin);
+        if (!this.library.prepare(batches.map((batch) => batch.slot.material))) {
+            this.held.set(key, { info, batches });
+            return;
+        }
+        this.held.delete(key);
+        const mesh = new Mesh(standInGeometry(info, batches, this.library), this.material);
         mesh.position.set(origin[0], info.elevation - standInRingConfig.sink, origin[1]);
         mesh.matrixAutoUpdate = false;
         mesh.updateMatrix();
@@ -110,7 +127,14 @@ export class StandInRing {
             this.material.uniformsNeedUpdate = true;
         };
         this.scene.add(mesh);
-        this.standIns.set(chunkKey(coordinates), standIn);
+        this.standIns.set(key, standIn);
+    }
+
+    private draw(coordinates: ChunkCoordinates, origin: Vec2): HeldStandIn {
+        const info = this.world.plannedInfo(coordinates);
+        const batcher = new MeshBatcher(origin);
+        drawStandIn(info, batcher);
+        return { info, batches: batcher.entries() };
     }
 
     private remove(key: string): void {
@@ -128,7 +152,7 @@ export class StandInRing {
  * its place's fill that reaches it (dimmed by the zone's darkness, as the light field dims it between
  * lamps), and whether the sun reaches it: everywhere in the open air, only on the roof indoors.
  */
-const standInGeometry = (info: ChunkInfo, batcher: MeshBatcher, library: MaterialLibrary): BufferGeometry => {
+const standInGeometry = (info: ChunkInfo, batches: BatchedGeometry[], library: MaterialLibrary): BufferGeometry => {
     const { zone } = info;
     const outdoor = zone.enclosure === 'outdoor';
     const darkness = zone.atmosphere.darkness ?? defaultDarkness(outdoor);
@@ -137,7 +161,7 @@ const standInGeometry = (info: ChunkInfo, batcher: MeshBatcher, library: Materia
     const normals: number[] = [];
     const albedos: number[] = [];
     const lights: number[] = [];
-    for (const entry of batcher.entries()) {
+    for (const entry of batches) {
         const color = library.distantColor(entry.slot.material);
         positions.push(...entry.positions);
         normals.push(...entry.normals);
