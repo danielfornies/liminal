@@ -2,6 +2,7 @@ import type { MaterialKey } from '../materials/materialCatalog';
 import type { Door } from './doors';
 import type { Rect, Vec2 } from './geometry';
 import type { Spot } from './lights';
+import type { SoundEmitter } from './samples';
 import type {
     ChunkCoordinates,
     ChunkRecord,
@@ -85,6 +86,8 @@ export type ChunkContents = {
     seats: Seat[];
     /** Level guards along edges, such as a balcony's railing, that the player may lean on. */
     rails: Rail[];
+    /** What may sound in the chunk: sets left playing, statues standing together (`design/samples.ts`). */
+    emitters: SoundEmitter[];
     /**
      * For a place sunk between walls, such as a slot canyon, the height above its floor where the sky opens:
      * the sky's fill reaches the floor only faintly and grows towards it.

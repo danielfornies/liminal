@@ -1,5 +1,6 @@
 import { Color } from 'three';
 import { type MoodTraits, moodConfig } from '../design/moods';
+import { sampleConfig } from '../design/samples';
 import { chunkStrangeness } from '../design/strangeness';
 import { worldConfig } from '../design/worldConfig';
 import { type MaterialKey, materialCatalog } from '../materials/materialCatalog';
@@ -12,6 +13,7 @@ import type { Beam, ChunkContents, ChunkInfo, ExitPortal } from '../types/chunk'
 import type { Door } from '../types/doors';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
 import { type LightBehavior, type Spot, steadyLight } from '../types/lights';
+import type { EmitterKind, SoundEmitter } from '../types/samples';
 import {
     type Collider,
     type ColliderSpan,
@@ -174,6 +176,39 @@ const planeThrough = (points: readonly Vec3[]): Vec3 | undefined => {
     return [p[1] - b * p[0] - c * p[2], b, c];
 };
 
+/** A statue set down in the chunk: it sounds only among others. */
+type LoneStatue = { kind: 'statue'; position: Vec3 };
+
+/**
+ * The emitters, with the statues that stand together turned into one murmuring group at their middle and
+ * the rest left silent: at least `least` statues on one floor, each within `reach` of another.
+ */
+const groupStatues = (placed: readonly (SoundEmitter | LoneStatue)[]): SoundEmitter[] => {
+    const emitters = placed.filter((each): each is SoundEmitter => each.kind !== 'statue');
+    const statues = placed.filter((each): each is LoneStatue => each.kind === 'statue').map((each) => each.position);
+    const { least, reach } = sampleConfig.statueGroup;
+    const grouped = new Set<number>();
+    for (let first = 0; first < statues.length; first++) {
+        if (grouped.has(first)) continue;
+
+        const group = [first];
+        grouped.add(first);
+        for (let k = 0; k < group.length; k++) {
+            const [x, y, z] = statues[group[k]];
+            statues.forEach(([ox, oy, oz], other) => {
+                if (grouped.has(other) || Math.abs(oy - y) > 2 || Math.hypot(ox - x, oz - z) > reach) return;
+                grouped.add(other);
+                group.push(other);
+            });
+        }
+        if (group.length < least) continue;
+
+        const middle = (axis: number) => group.reduce((sum, index) => sum + statues[index][axis], 0) / group.length;
+        emitters.push({ kind: 'statues', position: [middle(0), middle(1), middle(2)] });
+    }
+    return emitters;
+};
+
 /**
  * What an archetype builds with: geometry ({@link mesh}), seeded randomness, free-floor bookkeeping
  * and the gameplay data the chunk reports. All coordinates are chunk-local metres in `[0, size]`.
@@ -203,6 +238,8 @@ export class ChunkContext {
     private readonly doors: Door[] = [];
     private readonly seats: Seat[] = [];
     private readonly rails: Rail[] = [];
+    /** What may sound, in chunk coordinates; statues one by one, until `contents` groups them. */
+    private readonly emitters: (SoundEmitter | LoneStatue)[] = [];
     /** Where figures sit, so the seats under them are not offered. */
     private readonly taken: Vec3[] = [];
     private seatsWithheld = 0;
@@ -607,6 +644,14 @@ export class ChunkContext {
         });
     }
 
+    /**
+     * Marks something at `position` in the current frame that may sound: a set that may be left playing, or
+     * a statue, which murmurs only among others (see {@link groupStatues}).
+     */
+    addEmitter(kind: EmitterKind | 'statue', position: Vec3): void {
+        this.emitters.push({ kind, position: this.mesh.toChunk(position) });
+    }
+
     /** Marks something worth looking at, `radius` across, at `position` in the current frame. */
     addSight(position: Vec2, radius: number): void {
         this.sights.push({ position: this.toChunkPoint(position), radius: radius * this.mesh.frameScale });
@@ -943,6 +988,10 @@ export class ChunkContext {
                 to: offsetPoint(rail.to, origin),
                 floor: rail.floor + elevation,
                 top: rail.top + elevation,
+            })),
+            emitters: groupStatues(this.emitters).map((emitter) => ({
+                ...emitter,
+                position: [emitter.position[0] + ox, emitter.position[1] + elevation, emitter.position[2] + oz],
             })),
             skyRim: this.skyRim,
         };

@@ -676,7 +676,10 @@ export const drawOutfit = (mesh: MeshBatcher, material: MaterialKey, pose: Figur
 /** How the figure's frame is scaled by its build, for colliders and the casual eye. */
 const buildHeight: Record<FigureBuild, number> = { slight: 1.03, average: 1, broad: 0.98 };
 
-/** A statue of a person in `pose`, life size unless its placement scales it, with colliders round its feet. */
+/**
+ * A statue of a person in `pose`, life size unless its placement scales it, with colliders round its feet.
+ * Statues standing together may murmur like a crowd far off (`design/samples.ts`).
+ */
 export const addFigure = (
     context: ChunkContext,
     placement: PropPlacement,
@@ -704,6 +707,7 @@ export const addFigure = (
             0,
         );
         for (const [x, z, radius] of footprints[options.pose]) context.addCircleCollider([x, z], radius);
+        context.addEmitter('statue', [0, 1.2, 0]);
     });
 
 /**

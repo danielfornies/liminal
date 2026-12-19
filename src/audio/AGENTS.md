@@ -1,8 +1,9 @@
 # src/audio: sound and music
 
-All sound but the music is procedural, made with the Web Audio API at runtime. Each zone's `soundscape`
-(`types/zones.ts`) says what its place sounds like. The music's mood per zone and its timing are tuned in
-`design/music.ts`.
+Most sound is procedural, made with the Web Audio API at runtime. Each zone's `soundscape` (`types/zones.ts`)
+says what its place sounds like. Two kinds are recorded. The music's mood per zone and its timing are tuned
+in `design/music.ts`. The recorded sounds, such as whispers, crowds, old songs and distant birds, are tuned
+in `design/samples.ts`.
 
 | File | What it plays |
 | --- | --- |
@@ -15,6 +16,7 @@ All sound but the music is procedural, made with the Web Audio API at runtime. E
 | `dread.ts` | The sounds of the uneasy moments (`design/AGENTS.md` § Unease) |
 | `breathless.ts` | The gasp after running too long |
 | `MusicDirector.ts`, `musicChoice.ts` | When to play recorded music, and which passage |
+| `RecordedSounds.ts` | Sets left playing, statues murmuring, whispers close by, birds far off |
 
 ## Sound
 
@@ -40,6 +42,39 @@ Thunder follows each strike of lightning as long after the flash as sound takes 
 fell, and muffled under a roof. The peals are recordings, CC0 from Freesound, credited in
 `public/sounds/thunder/CREDITS.md`. Until they have loaded, or if they cannot, a rumble of filtered noise
 stands in.
+
+## Recorded sounds
+
+Where the mood lets them, places hold sounds that were recorded rather than made:
+
+- **Sets left playing.** A gramophone, a radio or a television that is on may be playing an old song from
+  a worn 78, or a crowd as if from a broadcast. A gramophone's needle crackles in the groove and a radio
+  hisses with static. When the song ends, the record runs on in silence a moment and starts again.
+- **Statues murmuring.** Statues standing together murmur like a crowd far off, dulled and echoing.
+- **Whispers.** In eerie and creepy places, voices whisper for a few seconds from somewhere close by.
+- **Birds far off.** Out in the open, and faintly through walls in some places indoors, birds sing in
+  the distance. Crows take over where the mood darkens.
+
+The darker the mood, the more of it is worn. It plays slowed and wavering, and a set may whisper instead of
+playing.
+
+Everything to tune is in `design/samples.ts`:
+
+- **Each mood** (`sampleConfig.moods`): whispers a minute, how often a set plays and a statue group
+  murmurs, how often what sounds whispers instead (`haunted`), how loud the birds are, and how worn it all
+  sounds (`warp`).
+- **Each thing that sounds** (`emitters`): what it plays, how loud, how far it is heard, its band and its
+  hiss.
+- **Each zone's birds** (`birds.zones`), and how statues group (`statueGroup`).
+
+Whether a set plays, and what, is settled by a hash of where it stands, so it is the same when the player
+comes back. A recording that carries moods in `design/sampleLibrary.ts` plays only in those moods, and the
+rest play anywhere.
+
+The recordings are at the top of `public/sounds/`, committed with the game, 23 files and about 6 MB. Each is in the
+public domain or under CC0, and `sampleLibrary.ts` says where each came from. They were cut by hand to mono
+22.05 kHz AAC: songs are 80 s with a silent run-out, beds loop seamlessly, and whispers are 30 s at most.
+A new one needs its entry in the library, or `design/tests/samples.test.ts` fails.
 
 ## Music
 

@@ -20,6 +20,9 @@ export type Voice = (
 
 const randomPan = () => Math.random() * 1.6 - 0.8;
 
+/** Seconds until the next of a random stream of events happening `perSecond` times a second on average. */
+export const nextInterval = (perSecond: number): number => -Math.log(1 - Math.random()) / perSecond;
+
 /** A filtered burst of noise with a sharp attack: footsteps, ticks and crackles. */
 export const noiseBurst = (
     context: AudioContext,

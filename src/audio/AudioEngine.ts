@@ -9,10 +9,12 @@ import { type DoorPlacement, doorSound } from './doorSounds';
 import { breath, knockBeside, ringing, runner, slam, swell, whisper } from './dread';
 import { playFootstep, type StepEcho } from './footsteps';
 import { MusicDirector } from './MusicDirector';
+import { type HeardEmitter, RecordedSounds } from './RecordedSounds';
 import { bedVoices, filter, gain, makeBed, type NoiseBank, noiseBuffer, stereoLoop } from './soundBeds';
 import {
     crackle,
     distantEvents,
+    nextInterval,
     type Output,
     type Placement,
     rainTick,
@@ -77,9 +79,6 @@ export type { StepEcho } from './footsteps';
 const anyDistantEvent: Voice = (context, output, noise, places) =>
     distantEvents[Math.floor(Math.random() * distantEvents.length)](context, output, noise, places);
 
-/** Seconds until the next of a random stream of events happening `perSecond` times a second on average. */
-const nextInterval = (perSecond: number): number => -Math.log(1 - Math.random()) / perSecond;
-
 /**
  * A decaying noise tail, standing in for a large tiled hall's impulse response: different in each ear, and
  * swelling in over its first moments so the early reflections are heard before it.
@@ -124,13 +123,16 @@ const earlyReflections = (context: AudioContext, input: AudioNode, output: Audio
  * rain, wind, steam, drone, city, fire, birds, clock) with the accents that come with them (drips, rain ticks, crackles,
  * birdsong),
  * distant unexplained events, room tone and footsteps, all through one reverb whose wetness follows the zone.
- * Over it, now and then, a stretch of the recorded music suited to the place (`MusicDirector`).
+ * Over it, now and then, a stretch of the recorded music suited to the place (`MusicDirector`), and the
+ * recorded sounds the place's mood lets be heard: sets left playing, statues murmuring, whispers, distant
+ * birds (`RecordedSounds`).
  */
 export class AudioEngine {
     private context?: AudioContext;
     private master?: GainNode;
     private wading?: WadingSound;
     private music?: MusicDirector;
+    private recorded?: RecordedSounds;
     private musicOn = true;
     private reverbSend?: GainNode;
     private beds?: Map<SoundBed, GainNode>;
@@ -193,6 +195,8 @@ export class AudioEngine {
         musicHush.connect(this.master);
         this.hushes.push(musicHush);
         this.music = new MusicDirector(context, musicHush, this.musicOn);
+        this.recorded = new RecordedSounds(context, noise, this.output);
+        this.hushes.push(...this.recorded.buses);
         if (this.zone) this.mix(this.zone);
     }
 
@@ -254,6 +258,11 @@ export class AudioEngine {
             placed.panner.pan.setTargetAtTime(at.pan, now, 0.05);
             placed.near.gain.setTargetAtTime(at.level, now, 0.05);
         }
+    }
+
+    /** Plays the gramophones, radios, televisions and statues sounding within earshot (see `RecordedSounds`). */
+    emitters(heard: readonly HeardEmitter[]): void {
+        this.recorded?.hear(heard);
     }
 
     /**
@@ -373,6 +382,7 @@ export class AudioEngine {
         if (!context || !noise) return;
 
         this.music?.update({ zone, strangeness, mood });
+        this.recorded?.update(zone, mood);
         if (zone !== this.mixedZone) this.setZone(zone);
         const { beds, eventsPerMinute } = zones[zone].soundscape;
         const streams = [

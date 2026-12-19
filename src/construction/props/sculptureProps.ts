@@ -76,7 +76,10 @@ export const drawPlinth = (
     return height;
 };
 
-/** A plinth with a statue of a person on it, `scale` times life size. */
+/**
+ * A plinth with a statue of a person on it, `scale` times life size. Statues standing together may murmur
+ * like a crowd far off (`design/samples.ts`).
+ */
 export const addStatue = (
     context: ChunkContext,
     placement: PropPlacement,
@@ -122,6 +125,7 @@ export const addStatue = (
             0,
         );
         context.addBoxCollider({ x0: -half - 0.05, z0: -half - 0.05, x1: half + 0.05, z1: half + 0.05 });
+        context.addEmitter('statue', [0, (options.plinth ? (options.plinthHeight ?? 0.9) : 0) + 1.2 * scale, 0]);
     });
 
 /** What a plinth keeps of what stood on it. */

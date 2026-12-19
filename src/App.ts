@@ -11,6 +11,7 @@ import {
 
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { AudioEngine } from './audio/AudioEngine';
+import type { HeardEmitter } from './audio/RecordedSounds';
 import { airLayer, reflectiveLayer, weatherLayer } from './construction/buildChunk';
 import { wallFacePoint } from './construction/edgeFrame';
 import { alarmClock } from './design/archetypes/bedroom';
@@ -18,6 +19,7 @@ import { houseWindows } from './design/archetypes/house';
 import { moodOf } from './design/moods';
 import type { OddityId } from './design/oddities';
 import { type Dream, defaultPreset, stepId } from './design/presets';
+import { type Programme, programmeOf, sampleConfig } from './design/samples';
 import { strangenessAt } from './design/strangeness';
 import { isHaunted, pressureOf, type UneaseKind } from './design/unease';
 import { bedroomConfig, worldConfig } from './design/worldConfig';
@@ -53,6 +55,7 @@ import { dampFactor } from './shared/math';
 import { hash, randomSeed, SeededRandom, seedFromText } from './shared/random';
 import type { Door } from './types/doors';
 import type { Vec2, Vec3 } from './types/geometry';
+import type { SoundEmitter } from './types/samples';
 import type { WeatherState } from './types/weather';
 import type { Bed, ChunkCoordinates, ChunkRecord, FootstepSurface, Spawn, Stance, ZoneId } from './types/world';
 import { ArchitectTools } from './ui/ArchitectTools';
@@ -182,6 +185,8 @@ export class App {
     private readonly reflection: PlanarReflection;
     private readonly post: PostProcessing;
     private readonly audio = new AudioEngine();
+    /** What each emitter of the loaded chunks plays, settled the first time it is within earshot; `null` if silent. */
+    private readonly programmes = new WeakMap<SoundEmitter, Programme | null>();
     private readonly eyes: Eyes;
     private readonly toast: Toast;
     private readonly hud: Hud;
@@ -557,6 +562,7 @@ export class App {
         this.audio.update(zone, strangeness, mood);
         const sky = this.weatherSpells.update(deltaSeconds, { zone: record.zone, archetype: record.archetype, mood });
         this.weatherState = sky.state;
+        this.audio.emitters(this.heardEmitters(focus));
         this.feelUneasy(deltaSeconds, here, record, strangeness);
         this.wade(deltaSeconds);
         const doorsTurned = this.doors.update(deltaSeconds, this.streamer.hungDoors(), {
@@ -993,6 +999,34 @@ export class App {
     /** Plays a door's sound from where it stands relative to the player. */
     private hearDoor({ door, kind }: DoorEvent): void {
         this.audio.door(door.style, door.motion, kind, this.placeSound(door.center), doorSeconds(door));
+    }
+
+    /**
+     * The nearest of the gramophones, radios, televisions and statue groups sounding within earshot, each
+     * playing what its room's mood has it play.
+     */
+    private heardEmitters(focus: Vec2): HeardEmitter[] {
+        const heard: HeardEmitter[] = [];
+        const eye = this.camera.position;
+        for (const chunk of this.streamer.around(focus)) {
+            for (const emitter of chunk.emitters) {
+                const [x, y, z] = emitter.position;
+                const distance = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
+                if (distance > sampleConfig.emitters[emitter.kind].reach) continue;
+
+                let programme = this.programmes.get(emitter);
+                if (programme === undefined) {
+                    const mood = moodOf(this.layout.chunk(chunk.coordinates));
+                    programme = programmeOf(this.layout.seed, emitter, mood) ?? null;
+                    this.programmes.set(emitter, programme);
+                }
+                if (!programme) continue;
+
+                const key = `${emitter.kind} ${x} ${y} ${z}`;
+                heard.push({ key, kind: emitter.kind, programme, at: this.placeSound([x, z]), distance });
+            }
+        }
+        return heard.sort((a, b) => a.distance - b.distance).slice(0, sampleConfig.voices);
     }
 
     /** How a sound at `at` reaches the player: panned to the side it is on, quieter the further it is. */

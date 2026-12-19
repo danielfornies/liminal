@@ -7,7 +7,7 @@ directory holds the pieces it is made from.
 
 | Path | What it holds |
 | --- | --- |
-| `ChunkContext.ts` | Everything a recipe builds through: `mesh`, `random`, `placement`, colliders, floors, holes, stairwells, lights, doors, seats, surfaces |
+| `ChunkContext.ts` | Everything a recipe builds through: `mesh`, `random`, `placement`, colliders, floors, holes, stairwells, lights, doors, seats, surfaces, emitters |
 | `MeshBatcher.ts` | The geometry primitives: boxes (eased inside softened props), bevelled and rounded boxes, rounded pillars, lathes, tubes, tori, extrusions, polygons, walls |
 | `Placement.ts` | Claimed floor, so nothing is placed on top of something else |
 | `shell.ts`, `walls.ts`, `edgeFrame.ts`, `softening.ts` | The room's shell, its openings and its softened corners and coves |
@@ -31,6 +31,10 @@ directory holds the pieces it is made from.
 - **Colliders go with what stops a body.** `addWallCollider` is for walls, which also stop the light of lamps
   behind them. `addBoxCollider` is for furniture. A collider may carry a span `{ bottom, top }`, so it stops
   only bodies at its height.
+- **Mark what may sound.** A prop that may be heard calls `context.addEmitter`: a gramophone, a radio, a
+  television that is on, or a statue. Statues sound only in groups, which `contents()` forms. Whether
+  anything plays is decided at runtime (`audio/AGENTS.md` § Recorded sounds), so marking one draws nothing
+  from `random`.
 - **Stay in budget.** `tests/budget.test.ts` keeps every archetype within a per-chunk triangle and light
   budget, with an oddity in every room. `tests/archetypeChecks.ts` checks that every room keeps its openings
   reachable from one another on foot, and its deepest and highest floors within reach.

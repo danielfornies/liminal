@@ -23,6 +23,7 @@ the save, physics, doors and unease.
 | `weather.ts` | What weather each open place can have, what each weather does, and how it turns |
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
 | `music.ts`, `musicLibrary.ts` | What music suits each zone, each recording's zones and moods, and the timing; the library is written by the import script |
+| `samples.ts`, `sampleLibrary.ts` | What each mood lets be heard of the recorded sounds (sets left playing, statues murmuring, whispers, distant birds), and where each recording came from |
 
 **Adding a zone touches many tables here.** Most are `satisfies Record<ZoneId, …>`, so `pnpm type-check`
 lists them. The `add-zone` skill walks through the rest.
@@ -276,7 +277,8 @@ of offices is lonely and the next eerie. The mood and the place shape each other
 - **Mood to place.** A wing's mood makes the rooms that suit it (`suits`) `favour` times likelier. Its
   `traits` dim or brighten the lamps and lean them warm or cold, let in more oddities and decay or fewer,
   say which music suits the place and how readily it comes (`audio/AGENTS.md` § Music), and how hard the
-  place presses towards an uneasy moment.
+  place presses towards an uneasy moment. Its row in `sampleConfig.moods` says which recorded sounds
+  are heard there (`audio/AGENTS.md` § Recorded sounds).
 
 The mood is chosen when a chunk is first committed and kept in its record (`mood`), so a visited room keeps
 it. Chunks placed by hand, or saved before there were moods, have none: their lamps and oddities are as

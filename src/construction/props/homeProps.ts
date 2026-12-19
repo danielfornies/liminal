@@ -455,7 +455,10 @@ export const addStandingMirror = (context: ChunkContext, placement: PropPlacemen
         context.addBoxCollider({ x0: -0.4, z0: -0.26, x1: 0.4, z1: 0.26 });
     });
 
-/** A television in a wooden or plastic case, on splayed legs or a cabinet, showing a blue screen or nothing at all. */
+/**
+ * A television in a wooden or plastic case, on splayed legs or a cabinet, showing a blue screen or nothing at
+ * all. One left on may be playing (`design/samples.ts`).
+ */
 export const addTelevision = (context: ChunkContext, placement: PropPlacement, isOn: boolean): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
@@ -475,14 +478,15 @@ export const addTelevision = (context: ChunkContext, placement: PropPlacement, i
         const lift = console ? 0.5 : 0.42;
         mesh.roundedBox(case_, [-0.34, lift, -0.24], [0.34, top, 0.2], 0.04, 2);
         mesh.roundedBox('plasticBeige', [-0.3, lift + 0.04, 0.15], [0.17, top - 0.04, 0.205], 0.03, 1);
-        if (isOn)
+        if (isOn) {
             addGlow(
                 context,
                 'screenGlow',
                 { behavior: steadyLight, lightPosition: [0, (lift + top) / 2, 0.6], candela: 1.5 },
                 (slot) => mesh.roundedBox(slot, [-0.27, lift + 0.07, 0.19], [0.14, top - 0.07, 0.215], 0.04, 1),
             );
-        else mesh.roundedBox('screen', [-0.27, lift + 0.07, 0.19], [0.14, top - 0.07, 0.215], 0.04, 1);
+            context.addEmitter('television', [0, (lift + top) / 2, 0.2]);
+        } else mesh.roundedBox('screen', [-0.27, lift + 0.07, 0.19], [0.14, top - 0.07, 0.215], 0.04, 1);
         for (const y of [top - 0.16, top - 0.28])
             mesh.cylinder('metalDark', [0.24, 0.2], 0.025, [y, y + 0.02], { segments: 8 });
         if (aerial) {
@@ -835,10 +839,14 @@ export const addDiningTable = (
         context.addBoxCollider({ x0: -half, z0: -0.46, x1: half, z1: 0.46 });
     });
 
-/** A gramophone on a little cabinet, its horn flaring towards +z, a record on the turntable or a lid shut over it. */
+/**
+ * A gramophone on a little cabinet, its horn flaring towards +z, a record on the turntable or a lid shut over
+ * it. It may be playing (`design/samples.ts`).
+ */
 export const addGramophone = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
+        context.addEmitter('gramophone', [0, 0.9, 0.15]);
         const case_ = random.pick(['woodPanel', 'woodPanel', 'teak', 'birch'] as const);
         const horn: Vec2[] = [
             [0.02, 0],

@@ -1420,4 +1420,5 @@ export const addSmallThing = (
     context.withFrame(placement, () => {
         if ((curios as readonly string[]).includes(thing)) drawCurio(context.mesh, thing as Curio, random);
         else draws[thing as Exclude<SmallThing, Curio>](context.mesh, random);
+        if (thing === 'radio') context.addEmitter('radio', [0, 0.08, 0]);
     });
