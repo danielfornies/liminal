@@ -1,5 +1,5 @@
 import './ui/styles.css';
-import { App, type DebugView, storedQuality, storedResolution } from './App';
+import { App, type DebugView, storedQuality } from './App';
 import { isArchetypeId } from './design/archetypes';
 import { oddityIds } from './design/oddities';
 import { defaultPreset, isPresetId } from './design/presets';
@@ -40,7 +40,8 @@ const seedParameter = parameters.get('seed');
 const oddityParameter = parameters.get('oddity');
 const presetParameter = parameters.get('preset');
 const qualityParameter = parameters.get('quality') ?? storedQuality();
-const resolutionParameter = parameters.get('resolution') ?? storedResolution();
+/** Every visit starts at the default resolution; R changes it only until the page is left. */
+const resolutionParameter = parameters.get('resolution');
 const lastWorld = seedParameter ? undefined : lastPlayedWorld();
 const root = document.getElementById('app');
 if (root) {

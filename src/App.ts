@@ -101,7 +101,6 @@ export type AppOptions = {
 };
 
 const qualityStorageKey = 'liminal.quality';
-const resolutionStorageKey = 'liminal.resolution';
 /** The bedroom's door onto the world, locked once the player is home. */
 const bedroomDoorKey = edgeKey(bedroomConfig.chunk, bedroomConfig.door.side);
 /** A point of the bedroom's chunk, `[x, z]` there, in the world. */
@@ -469,7 +468,6 @@ export class App {
 
     private cycleResolution(): void {
         this.resolution = nextResolutionLevel(this.resolution);
-        localStorage.setItem(resolutionStorageKey, this.resolution);
         this.resize();
         this.toast.show(`Resolution: ${this.resolution}.`);
     }
@@ -1133,5 +1131,3 @@ export class App {
 }
 
 export const storedQuality = (): string | null => localStorage.getItem(qualityStorageKey);
-
-export const storedResolution = (): string | null => localStorage.getItem(resolutionStorageKey);
