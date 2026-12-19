@@ -17,6 +17,8 @@ pnpm vitest run src/construction/tests -t <id> # one archetype's or oddity's che
 pnpm type-check
 pnpm lint:fix                                  # Biome: format, organise imports, lint
 pnpm build                                     # type-check, then vite build
+pnpm curated:map                               # the curated world as a map, and what is left to the rules
+pnpm curated:freeze                            # pin all the curated world leaves to the rules
 ```
 
 There are no git hooks. **The `preflight` skill is the gate before a commit**, and CI runs only
@@ -43,6 +45,7 @@ commit to the live site. Never push to `main` unless the user asked for it.
 | `src/App.ts`, `src/main.ts` | Composition root; URL parameters | |
 | `infra/`, `.github/workflows/` | Hosting, the music store, deploys | [`infra/AGENTS.md`](infra/AGENTS.md) |
 | `scripts/music/` | The music import (README → Music) | |
+| `scripts/curated/` | The curated world's map and freeze | [`src/design/AGENTS.md`](src/design/AGENTS.md) |
 
 ## Rules that hold everywhere
 

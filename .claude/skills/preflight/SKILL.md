@@ -42,6 +42,8 @@ pnpm test                      # a minute or two; CI runs the same, in four shar
   (50 lines), `noExcessiveCognitiveComplexity` (25), `noNonNullAssertion`, `noExplicitAny`.
 - A failing archetype or oddity check names its id. Rerun just it while fixing:
   `pnpm vitest run src/construction/tests -t <id>`.
+- If `src/design/tests/curated.test.ts` says the curated world is not pinned in full, run
+  `pnpm curated:freeze` and commit what it writes.
 - A failing snapshot in `src/design/tests/curated.test.ts` means a room of the curated world is built
   differently. If the change meant that, accept it with `-u` and say which rooms changed. If not, fix the code.
 - If a test encodes intended behaviour, fix the code. If the change means to alter that behaviour, update the

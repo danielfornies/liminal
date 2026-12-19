@@ -11,6 +11,8 @@
     "deploy": "infra/deploy.sh",
     "type-check": "tsc --noEmit",
     "test": "vitest run",
+    "curated:map": "node scripts/curated/curated.ts map",
+    "curated:freeze": "node scripts/curated/curated.ts freeze",
     "format": "biome format .",
     "format:fix": "biome format . --write",
     "lint": "biome lint .",

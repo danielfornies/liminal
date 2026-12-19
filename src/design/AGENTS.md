@@ -59,14 +59,35 @@ plan is a `WorldPlan` (`types/world.ts`):
 - **The plan names the exit.** No journey is planned.
 
 **In the curated world, the plan wins over the save.** The save keeps the edition of the plan it was laid by
-(`curatedVersion`, a hash of the plan). When the plan changes, the save's places are laid again from the
+(`planVersion`, a hash of the plan). When the plan changes, the save's places are laid again from the
 plan and the rules. Progress stays: the time walked, the map, the doors moved and the ending. Someone
 standing in a room the change touched, or by one of its edges, wakes in the bedroom.
 
-`design/tests/curated.test.ts` checks that the exit can be reached on foot from the bedroom, that the plan's
-pins hold and that the world is walled in. It also keeps a snapshot of every room as built, so a change to
-any recipe, oddity or dressing a curated room draws on fails it. Look at the rooms that changed, then accept
-the change with `pnpm vitest run src/design/tests/curated.test.ts -u`.
+### Working on it
+
+Draft a change by hand in `curated.ts`, pinning as little as you like, then look at it and pin it:
+
+- **`pnpm curated:map`** prints the world north up, a box to each chunk, with walls as lines and openings as
+  gaps to scale along each edge. A room marked `*` leaves something to the rules, and one marked `!` is not
+  reached on foot from the bedroom. Below the map, a line to each room says what it is and what the rules
+  still decide of it (`world/curatedMap.ts`).
+- **`pnpm curated:freeze`** pins everything the plan leaves to the rules, as the rules answer it: each room's
+  archetype, variant, finish and mood, and the exact opening of each edge. The world it lays stays the same
+  to the last room, and later changes to the rules never redesign it (`frozenPlan`, `world/curatedPlan.ts`).
+- **The freeze writes `curated.ts` again**, so the file holds data alone. Notes and comments in it are lost.
+
+Both run the game's modules through Vite (`scripts/curated/curated.ts`).
+
+`design/tests/curated.test.ts` checks the shipped plan:
+
+- the exit can be reached on foot from the bedroom;
+- the plan's pins hold;
+- the world is walled in;
+- it is pinned in full, so run the freeze before a commit.
+
+It also keeps a snapshot of every room as built, so a change to any recipe, oddity or dressing a curated room
+draws on fails it. Look at the rooms that changed, then accept the change with
+`pnpm vitest run src/design/tests/curated.test.ts -u`.
 
 Places too far off to build are still seen, as rough stand-ins (`construction/standIn.ts`). They read the
 plan through `plannedInfo`, which commits nothing, so a place glimpsed from afar is decided only when it is

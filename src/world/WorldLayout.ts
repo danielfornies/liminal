@@ -8,7 +8,7 @@ import {
     isArchetypeId,
 } from '../design/archetypes';
 import type { Archetype } from '../design/archetypes/archetype';
-import { curatedVersion, curatedWorld } from '../design/curated';
+import { curatedWorld } from '../design/curated';
 import { elevationConfig, isLand, landHeight, proceduralElevation } from '../design/elevation';
 import { finishedZone, finishOf } from '../design/finishes';
 import {
@@ -58,7 +58,7 @@ import {
     zoneIds,
 } from '../types/world';
 import { chunkAt, chunkKey, chunksOfEdge, edgeKey, neighborOf } from './chunkKeys';
-import { savedDream, type WorldSave } from './worldSave';
+import { planVersion, savedDream, type WorldSave } from './worldSave';
 import { askedArchetype, proceduralZone } from './zoneMap';
 
 /** The edge between two neighbouring chunks as a line in world metres, from its lower end. */
@@ -153,10 +153,12 @@ export class WorldLayout {
     /** The curated world's plan, when this is that world and not a preview. */
     private readonly plan?: WorldPlan;
 
+    /** @param plan The plan the curated world is laid by: the game's own, or another in tests. */
     constructor(
         readonly seed: number,
         readonly save: WorldSave,
         private readonly overrides: LayoutOverrides = {},
+        plan: WorldPlan = curatedWorld,
     ) {
         this.journeyEdition = save.journey ?? (save.exit ? 1 : latestJourney);
         useJourneyEdition(seed, this.journeyEdition);
@@ -164,8 +166,8 @@ export class WorldLayout {
         // Beyond the curated world's walls, the rules lay the world as they lay any other.
         useDream(seed, dream.kind === 'curated' ? defaultDream : dream);
         if (dream.kind === 'curated' && !overrides.zone && !overrides.archetype) {
-            this.plan = curatedWorld;
-            this.adoptPlan();
+            this.plan = plan;
+            this.adoptPlan(planVersion(plan));
         }
         this.discovered = new Set(save.discovered);
     }
@@ -586,9 +588,9 @@ export class WorldLayout {
      * everything the layout decided comes from the plan and the rules again, and the player keeps their
      * progress. One standing where the plan changed what they stand in, or its edges, wakes in the bedroom.
      */
-    private adoptPlan(): void {
+    private adoptPlan(version: number): void {
         const { save } = this;
-        if (save.curated === curatedVersion) return;
+        if (save.curated === version) return;
 
         const position = save.player?.position;
         const standing = position && chunkAt(position[0], position[2], worldConfig.chunkSize);
@@ -599,7 +601,7 @@ export class WorldLayout {
         save.edges = {};
         this.landOnBand.clear();
         if (surroundings() !== before) delete save.player;
-        save.curated = curatedVersion;
+        save.curated = version;
         this.dirty = true;
     }
 

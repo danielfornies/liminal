@@ -3,6 +3,12 @@ import type { ChunkCoordinates, Side } from '../types/world';
 /** `"x,z"`, the key chunks are saved and looked up by. */
 export const chunkKey = ({ x, z }: ChunkCoordinates) => `${x},${z}`;
 
+/** The chunk a key names: the inverse of {@link chunkKey}. */
+export const chunkOfKey = (key: string): ChunkCoordinates => {
+    const [x, z] = key.split(',').map(Number);
+    return { x, z };
+};
+
 export const neighborOf = ({ x, z }: ChunkCoordinates, side: Side): ChunkCoordinates => {
     switch (side) {
         case 'n':

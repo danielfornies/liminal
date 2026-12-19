@@ -1,5 +1,5 @@
 import { isArchetypeId } from '../design/archetypes';
-import { curatedVersion } from '../design/curated';
+import { curatedWorld } from '../design/curated';
 import { parseSteps, readStep } from '../design/dreamSteps';
 import { isJourneyEdition, type JourneyEdition } from '../design/journey';
 import {
@@ -14,6 +14,7 @@ import {
     presetDream,
 } from '../design/presets';
 import { type UneaseKind, uneaseKinds } from '../design/unease';
+import { hash } from '../shared/random';
 import type { Vec3 } from '../types/geometry';
 import { isMood } from '../types/moods';
 import {
@@ -21,6 +22,7 @@ import {
     type ChunkRecord,
     type EdgeShape,
     edgeKinds,
+    type WorldPlan,
     type ZoneId,
     zoneIds,
 } from '../types/world';
@@ -42,7 +44,7 @@ export type WorldSave = {
     preset?: PresetId;
     /** The places of a custom dream, in order, which the world is laid by in place of any preset. */
     steps?: DreamStep[];
-    /** The edition of the curated world's plan the world was laid by (`curatedVersion`): only in the curated world. */
+    /** The edition of the curated world's plan the world was laid by (`planVersion`): only in the curated world. */
     curated?: number;
     /** Time spent walking this world, in seconds. */
     playSeconds?: number;
@@ -62,6 +64,12 @@ export type WorldSave = {
     /** How many times each kind of uneasy moment has played in this world, for those that may only play so often. */
     unease?: Partial<Record<UneaseKind, number>>;
 };
+
+/**
+ * Which edition of a hand-made world's plan a save was laid by. Any change to the plan makes a new one, and a
+ * save of an older edition takes the plan's answers again (see `WorldLayout`).
+ */
+export const planVersion = (plan: WorldPlan): number => hash(JSON.stringify(plan));
 
 /** A world as exported to a file: its seed and its save. */
 export type WorldExport = WorldSave & { seed: number };
@@ -190,7 +198,7 @@ export const loadSave = (seed: number, dream: Dream = defaultDream): WorldSave =
         ...save,
         preset: dream.kind === 'preset' && dream.preset !== defaultPreset ? dream.preset : undefined,
         steps: dream.kind === 'custom' ? dream.steps : undefined,
-        curated: dream.kind === 'curated' ? (save.curated ?? curatedVersion) : undefined,
+        curated: dream.kind === 'curated' ? (save.curated ?? planVersion(curatedWorld)) : undefined,
     });
     try {
         const stored = localStorage.getItem(storageKey(seed, dream));
