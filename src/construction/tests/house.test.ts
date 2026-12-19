@@ -1,0 +1,94 @@
+import { bedroomConfig } from '../../design/worldConfig';
+import { WorldLayout } from '../../world/WorldLayout';
+import { emptySave } from '../../world/worldSave';
+import type { ChunkContext } from '../ChunkContext';
+import { build, cellMeters, checkRooms, flood, openingCells, walkGraph } from './archetypeChecks';
+
+/** The house, where it stands once the player is home for real: beyond the bedroom door, the dream walked first. */
+const houses = () =>
+    [3, 41, 977].map((seed) => {
+        const layout = new WorldLayout(seed, emptySave());
+        layout.commitInfo(bedroomConfig.house);
+        layout.wakeHome();
+        const info = layout.commitInfo(bedroomConfig.house);
+        return { info, context: build(info) };
+    });
+
+describe('the house', () => {
+    checkRooms('house', houses);
+
+    // Its edge walls reach down to whatever the dream's neighbours stood at; the house within is the same.
+    test('is the same house in every world', () => {
+        const [first, ...others] = houses();
+        for (const other of others) {
+            expect(other.context.contents().colliders).toEqual(first.context.contents().colliders);
+            expect(other.context.hungDoors).toEqual(first.context.hungDoors);
+        }
+    });
+
+    test('lets the player walk from the bedroom door to the front door and up to every door in it', () => {
+        for (const { context } of houses()) {
+            const graph = walkGraph(context);
+            const [bedroomDoor, ...others] = openingCells(context, graph);
+            expect(others).toHaveLength(0);
+            const reached = flood(graph, bedroomDoor.cells);
+            const doors = context.hungDoors;
+            expect(doors.filter((door) => door.leadsOut)).toHaveLength(1);
+            for (const door of doors) {
+                // A step into the room the door opens into, in front of the middle of its doorway.
+                const [x, z] = [door.center[0] + door.normal[0] * 0.6, door.center[1] + door.normal[1] * 0.6];
+                const index = Math.floor(z / cellMeters) * graph.count + Math.floor(x / cellMeters);
+                expect(
+                    graph.surfaces[index]?.some((surface) => reached.has(surface)),
+                    door.key,
+                ).toBe(true);
+            }
+        }
+    });
+});
+
+describe('the bedroom', () => {
+    const bedrooms = () =>
+        [3, 41, 977].map((seed) => build(new WorldLayout(seed, emptySave()).commitInfo({ x: 0, z: 0 })));
+
+    test('is the same room in every world', () => {
+        const [first, ...others] = bedrooms();
+        for (const other of others) {
+            expect(other.mesh.entries()).toEqual(first.mesh.entries());
+            expect(other.contents()).toMatchObject({
+                spawn: first.contents().spawn,
+                colliders: first.contents().colliders,
+            });
+        }
+    });
+
+    test('is the same room for real, by day with the lamp off', () => {
+        const [dream] = bedrooms();
+        const layout = new WorldLayout(3, emptySave());
+        layout.wakeHome();
+        const real = build(layout.commitInfo({ x: 0, z: 0 }));
+        expect(real.contents().colliders).toEqual(dream.contents().colliders);
+        const warmLamps = (context: ChunkContext) =>
+            context.contents().fixtures.filter((fixture) => fixture.position[1] > 1 && fixture.position[1] < 1.1);
+        expect(warmLamps(dream)).toHaveLength(1);
+        expect(warmLamps(real)).toHaveLength(0);
+        const light = (context: ChunkContext) =>
+            context.contents().fixtures.reduce((sum, fixture) => sum + fixture.candela, 0);
+        expect(light(real)).toBeGreaterThan(light(dream) * 2);
+    });
+
+    test('wakes the player in bed, and lets them walk between the door, the bedside and the way in', () => {
+        for (const context of bedrooms()) {
+            const { spawn } = context.contents();
+            expect(spawn?.bed).toBeDefined();
+            const graph = walkGraph(context);
+            const [door, ...others] = openingCells(context, graph);
+            expect(others).toHaveLength(0);
+            const reached = flood(graph, door.cells);
+            for (const spot of [spawn?.position, spawn?.homecoming?.position]) {
+                const [i, j] = (spot ?? [-1, -1]).map((value) => Math.floor(value / cellMeters));
+                expect(graph.surfaces[j * graph.count + i]?.some((surface) => reached.has(surface))).toBe(true);
+            }
+        }
+    });
+});

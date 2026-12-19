@@ -31,8 +31,11 @@ directory holds the pieces it is made from.
   behind them. `addBoxCollider` is for furniture. A collider may carry a span `{ bottom, top }`, so it stops
   only bodies at its height.
 - **Stay in budget.** `tests/budget.test.ts` keeps every archetype within a per-chunk triangle and light
-  budget, with an oddity in every room. `tests/archetypes.test.ts` checks that every room keeps its openings
+  budget, with an oddity in every room. `tests/archetypeChecks.ts` checks that every room keeps its openings
   reachable from one another on foot, and its deepest and highest floors within reach.
+- **The room checks are dealt out between files.** The runner gives each test file a core of its own, so
+  `tests/archetypes.N.test.ts` each build every Nth group of rooms side by side. Add a file to split them
+  further; `house.test.ts` checks the house and the bedroom.
 
 ## Architecture beyond the box
 

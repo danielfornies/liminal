@@ -12,7 +12,7 @@ summarises it, so every fact lives in one place.
 ```sh
 pnpm install
 pnpm develop                                   # http://localhost:5173
-pnpm test                                      # every Vitest suite, several minutes
+pnpm test                                      # every Vitest suite, a minute or two
 pnpm vitest run src/construction/tests -t <id> # one archetype's or oddity's checks, a few seconds
 pnpm type-check
 pnpm lint:fix                                  # Biome: format, organise imports, lint
@@ -54,7 +54,7 @@ commit to the live site. Never push to `main` unless the user asked for it.
 - **Visited places never change.** A built chunk commits its answers to the save, so a rule change reaches
   only unvisited places. Never change what an existing save already holds, or how it is read.
 - **Every room stays walkable.** Every opening must reach every other on foot, and the deepest and highest
-  floors must be in reach. `src/construction/tests/archetypes.test.ts` checks this for every archetype and
+  floors must be in reach. `src/construction/tests/archetypeChecks.ts` checks this for every archetype and
   oddity.
 - **Every chunk stays in budget.** `src/construction/tests/budget.test.ts` caps triangles and lights per
   chunk.

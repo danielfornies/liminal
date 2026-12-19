@@ -115,7 +115,7 @@ below restates those. Everything here is a judgement Biome and `tsc` cannot make
 - **Tests go in a `tests/` subdirectory beside the source they cover**:
   `src/<area>/tests/<Name>.test.ts`, never a sibling `<Name>.test.ts`.
 - **A new archetype or oddity is tested by the suites that iterate over all of them**
-  (`construction/tests/archetypes.test.ts`, `budget.test.ts`). Make it pass those, don't skip it.
+  (`construction/tests/archetypeChecks.ts`, `budget.test.ts`). Make it pass those, don't skip it.
 - **Assert, don't log.** A test whose body prints instead of expecting something is not a test.
 
 ## 9. Writing

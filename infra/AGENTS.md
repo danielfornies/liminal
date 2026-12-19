@@ -10,7 +10,7 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
 | `deploy.sh` | Builds the game, or takes a built `dist`, and uploads it with the deployment token (`pnpm run deploy`) |
 | `upload-music.sh` | Mirrors `public/music/` into the private container and refreshes the deploy's read key |
 | `fetch-music.sh` | Downloads the music in CI before the build, and fails rather than ship the game silent |
-| `../.github/workflows/deploy.yml` | On every push to `main`: tests, fetch the music, build, upload |
+| `../.github/workflows/deploy.yml` | On every push to `main`: the tests in three shards side by side, then fetch the music, build, upload |
 | `../staticwebapp.config.json` | The `noindex` header on every file |
 
 ## Rules

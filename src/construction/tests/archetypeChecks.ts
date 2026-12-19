@@ -1,6 +1,10 @@
+/**
+ * The checks every built room must pass, shared by the files that run them: `archetypes.N.test.ts` deal out
+ * every archetype, climbing and descending room and oddity, and `house.test.ts` checks the house and bedroom.
+ */
 import { type ArchetypeId, archetypes, climbsIn } from '../../design/archetypes';
 import { addOddities, type OddityId, oddityIds } from '../../design/oddities';
-import { bedroomConfig, worldConfig } from '../../design/worldConfig';
+import { worldConfig } from '../../design/worldConfig';
 import { zones } from '../../design/zones';
 import { typedKeys } from '../../shared/objects';
 import { hash, SeededRandom } from '../../shared/random';
@@ -16,7 +20,7 @@ import { maximumStepMeters } from '../elements/platforms';
 import { buildShell } from '../shell';
 
 const playerRadius = 0.3;
-const cellMeters = 0.2;
+export const cellMeters = 0.2;
 const seeds = [3, 41, 977];
 const chunksPerSeed = 8;
 
@@ -33,7 +37,7 @@ const samples = (id: ArchetypeId): ChunkInfo[] =>
  * Builds a chunk as the game does, but with an oddity in every room (only `oddity`, when given), so none
  * of them ever blocks the way.
  */
-const build = (info: ChunkInfo, oddity?: OddityId) => {
+export const build = (info: ChunkInfo, oddity?: OddityId) => {
     const context = new ChunkContext(info);
     archetypes[info.record.archetype].build(context);
     const oddities = addOddities(context, { always: true, only: oddity });
@@ -80,7 +84,7 @@ const graphs = new WeakMap<ChunkContext, ReturnType<typeof buildWalkGraph>>();
 const placedOddities = new WeakMap<ChunkContext, OddityId[]>();
 
 /** The walk graph of a built chunk, made once and shared by every test that walks it. */
-const walkGraph = (context: ChunkContext) => {
+export const walkGraph = (context: ChunkContext) => {
     const cached = graphs.get(context);
     if (cached) return cached;
     const graph = buildWalkGraph(context);
@@ -146,7 +150,7 @@ const buildWalkGraph = (context: ChunkContext) => {
 };
 
 /** Surfaces reachable from the cells `starts`, each entered with the feet at its given height. */
-const flood = (graph: ReturnType<typeof buildWalkGraph>, starts: [number, number][]): Set<Surface> => {
+export const flood = (graph: ReturnType<typeof buildWalkGraph>, starts: [number, number][]): Set<Surface> => {
     const { count, landing } = graph;
     const seen = new Set<Surface>();
     const queue: [number, Surface][] = [];
@@ -183,7 +187,7 @@ const flood = (graph: ReturnType<typeof buildWalkGraph>, starts: [number, number
  * Cells just inside each opening of the chunk, by side, each with the height the feet arrive at: the
  * opening's floor, or on open land, the ground there.
  */
-const openingCells = (context: ChunkContext, graph: ReturnType<typeof buildWalkGraph>) =>
+export const openingCells = (context: ChunkContext, graph: ReturnType<typeof buildWalkGraph>) =>
     sides.flatMap((side) => {
         const edge = context.info.edges[side];
         const span = openSpanOf(edge.shape);
@@ -204,11 +208,13 @@ const openingCells = (context: ChunkContext, graph: ReturnType<typeof buildWalkG
 
 type Built = { info: ChunkInfo; context: ChunkContext };
 
+const buildEach = (infos: ChunkInfo[]): Built[] => infos.map((info) => ({ info, context: build(info) }));
+
 /**
  * The checks every built room must pass, named `id` in failures. Rooms are built when the group starts
  * and dropped when it ends, so only one group's geometry is held at a time.
  */
-const checkRooms = (id: string, buildRooms: () => Built[]): void => {
+export const checkRooms = (id: string, buildRooms: () => Built[]): void => {
     let built: Built[] = [];
     beforeAll(() => {
         built = buildRooms();
@@ -379,11 +385,6 @@ const checkRooms = (id: string, buildRooms: () => Built[]): void => {
     });
 };
 
-// The house stands only beyond the bedroom door, walled in but for it: it is checked there, below.
-describe.each(typedKeys(archetypes).filter((id) => id !== 'house'))('archetype %s', (id) => {
-    checkRooms(id, () => samples(id).map((info) => ({ info, context: build(info) })));
-});
-
 /**
  * Rooms that climb, as the layout hands them out below a higher neighbour: those built for it in several
  * zones, the rest in their own, with one or two of their openings raised a storey or more, the rest at
@@ -421,10 +422,6 @@ const climbingSamples = (id: ArchetypeId): ChunkInfo[] => {
     );
 };
 
-describe.each(typedKeys(archetypes).filter((id) => climbsIn(id, archetypes[id].zone)))('climbing %s', (id) => {
-    checkRooms(`climbing ${id}`, () => climbingSamples(id).map((info) => ({ info, context: build(info) })));
-});
-
 /**
  * Rooms that descend, as the layout hands them out above a lower neighbour: one opening a door at the
  * neighbour's floor, storeys down, at each drop they take; the rest at the floor.
@@ -451,10 +448,6 @@ const descendingSamples = (id: ArchetypeId): ChunkInfo[] => {
     });
 };
 
-describe.each(typedKeys(archetypes).filter((id) => archetypes[id].descender))('descending %s', (id) => {
-    checkRooms(`descending ${id}`, () => descendingSamples(id).map((info) => ({ info, context: build(info) })));
-});
-
 /** A few rooms of every zone, each built as that zone's most common archetype, with only `oddity` let in. */
 // No oddity finds its way into the house, the one place no longer a dream.
 const oddityRooms = (oddity: OddityId): Built[] =>
@@ -473,7 +466,7 @@ const oddityRooms = (oddity: OddityId): Built[] =>
             });
         });
 
-describe.each(oddityIds)('oddity %s', (oddity) => {
+const checkOddity = (oddity: OddityId): void => {
     let rooms: Built[] = [];
     checkRooms(oddity, () => {
         rooms = oddityRooms(oddity);
@@ -488,93 +481,42 @@ describe.each(oddityIds)('oddity %s', (oddity) => {
         const placed = rooms.filter(({ context }) => placedOddities.get(context)?.includes(oddity));
         expect(placed.length, `${oddity} placed in ${placed.length} of ${rooms.length} rooms`).toBeGreaterThan(2);
     });
-});
+};
 
-/** The house, where it stands once the player is home for real: beyond the bedroom door, the dream walked first. */
-const houses = () =>
-    [3, 41, 977].map((seed) => {
-        const layout = new WorldLayout(seed, emptySave());
-        layout.commitInfo(bedroomConfig.house);
-        layout.wakeHome();
-        const info = layout.commitInfo(bedroomConfig.house);
-        return { info, context: build(info) };
+/** Every group of rooms checked, each named as its failures are. */
+const roomGroups: { title: string; check: () => void }[] = [
+    // The house stands only beyond the bedroom door, walled in but for it: house.test.ts checks it there.
+    ...typedKeys(archetypes)
+        .filter((id) => id !== 'house')
+        .map((id) => ({ title: `archetype ${id}`, check: () => checkRooms(id, () => buildEach(samples(id))) })),
+    ...typedKeys(archetypes)
+        .filter((id) => climbsIn(id, archetypes[id].zone))
+        .map((id) => ({
+            title: `climbing ${id}`,
+            check: () => checkRooms(`climbing ${id}`, () => buildEach(climbingSamples(id))),
+        })),
+    ...typedKeys(archetypes)
+        .filter((id) => archetypes[id].descender)
+        .map((id) => ({
+            title: `descending ${id}`,
+            check: () => checkRooms(`descending ${id}`, () => buildEach(descendingSamples(id))),
+        })),
+    ...oddityIds.map((oddity) => ({ title: `oddity ${oddity}`, check: () => checkOddity(oddity) })),
+];
+
+/**
+ * The files that check the rooms, `archetypes.1.test.ts` onwards. The runner spreads files over its workers,
+ * not tests, so the rooms are dealt out between files to be built side by side. Add a file for more.
+ */
+const shareFiles = Object.keys(import.meta.glob('./archetypes.*.test.ts'));
+
+/** Checks the rooms dealt to the file at `fileUrl`: every nth group, n being the number of files. */
+export const checkRoomShare = (fileUrl: string): void => {
+    const share = Number(/archetypes\.(\d+)\.test\.ts$/.exec(fileUrl)?.[1]);
+    const shares = shareFiles.length;
+    if (!(share >= 1 && share <= shares)) throw new Error(`${fileUrl}: number the room files 1 to ${shares}`);
+
+    roomGroups.forEach((group, index) => {
+        if (index % shares === share - 1) describe(group.title, group.check);
     });
-
-describe('the house', () => {
-    checkRooms('house', houses);
-
-    // Its edge walls reach down to whatever the dream's neighbours stood at; the house within is the same.
-    test('is the same house in every world', () => {
-        const [first, ...others] = houses();
-        for (const other of others) {
-            expect(other.context.contents().colliders).toEqual(first.context.contents().colliders);
-            expect(other.context.hungDoors).toEqual(first.context.hungDoors);
-        }
-    });
-
-    test('lets the player walk from the bedroom door to the front door and up to every door in it', () => {
-        for (const { context } of houses()) {
-            const graph = walkGraph(context);
-            const [bedroomDoor, ...others] = openingCells(context, graph);
-            expect(others).toHaveLength(0);
-            const reached = flood(graph, bedroomDoor.cells);
-            const doors = context.hungDoors;
-            expect(doors.filter((door) => door.leadsOut)).toHaveLength(1);
-            for (const door of doors) {
-                // A step into the room the door opens into, in front of the middle of its doorway.
-                const [x, z] = [door.center[0] + door.normal[0] * 0.6, door.center[1] + door.normal[1] * 0.6];
-                const index = Math.floor(z / cellMeters) * graph.count + Math.floor(x / cellMeters);
-                expect(
-                    graph.surfaces[index]?.some((surface) => reached.has(surface)),
-                    door.key,
-                ).toBe(true);
-            }
-        }
-    });
-});
-
-describe('the bedroom', () => {
-    const bedrooms = () =>
-        [3, 41, 977].map((seed) => build(new WorldLayout(seed, emptySave()).commitInfo({ x: 0, z: 0 })));
-
-    test('is the same room in every world', () => {
-        const [first, ...others] = bedrooms();
-        for (const other of others) {
-            expect(other.mesh.entries()).toEqual(first.mesh.entries());
-            expect(other.contents()).toMatchObject({
-                spawn: first.contents().spawn,
-                colliders: first.contents().colliders,
-            });
-        }
-    });
-
-    test('is the same room for real, by day with the lamp off', () => {
-        const [dream] = bedrooms();
-        const layout = new WorldLayout(3, emptySave());
-        layout.wakeHome();
-        const real = build(layout.commitInfo({ x: 0, z: 0 }));
-        expect(real.contents().colliders).toEqual(dream.contents().colliders);
-        const warmLamps = (context: ChunkContext) =>
-            context.contents().fixtures.filter((fixture) => fixture.position[1] > 1 && fixture.position[1] < 1.1);
-        expect(warmLamps(dream)).toHaveLength(1);
-        expect(warmLamps(real)).toHaveLength(0);
-        const light = (context: ChunkContext) =>
-            context.contents().fixtures.reduce((sum, fixture) => sum + fixture.candela, 0);
-        expect(light(real)).toBeGreaterThan(light(dream) * 2);
-    });
-
-    test('wakes the player in bed, and lets them walk between the door, the bedside and the way in', () => {
-        for (const context of bedrooms()) {
-            const { spawn } = context.contents();
-            expect(spawn?.bed).toBeDefined();
-            const graph = walkGraph(context);
-            const [door, ...others] = openingCells(context, graph);
-            expect(others).toHaveLength(0);
-            const reached = flood(graph, door.cells);
-            for (const spot of [spawn?.position, spawn?.homecoming?.position]) {
-                const [i, j] = (spot ?? [-1, -1]).map((value) => Math.floor(value / cellMeters));
-                expect(graph.surfaces[j * graph.count + i]?.some((surface) => reached.has(surface))).toBe(true);
-            }
-        }
-    });
-});
+};
