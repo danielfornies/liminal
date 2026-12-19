@@ -5,10 +5,12 @@ import { paintingAspect } from '../../materials/textures/paintingTexture';
 import type { SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
+import { addFloorBreach } from '../elements/breach';
 import type { MeshBatcher } from '../MeshBatcher';
 import { type Decay, decayed, decayKinds, drawDecayed } from '../sculpt/degenerate';
 import {
     capsule,
+    clipped,
     cylinder,
     displace,
     ellipsoid,
@@ -18,6 +20,7 @@ import {
     type Solid,
     shell,
     smoothUnion,
+    sphere,
     subtract,
     torus,
     valueNoise,
@@ -308,13 +311,13 @@ export type HeadAttitude = 'upright' | 'onSide' | 'faceUp' | 'sunken';
 
 /**
  * A head `height` metres tall from a statue too large for any room, upright on its broken neck, fallen on
- * its side, lying face up, or sunk to the lips in the floor.
+ * its side, lying face up, or sunk to the lips in the floor, the floor heaved up round it as it rises.
  */
 export const addColossalHead = (
     context: ChunkContext,
     placement: PropPlacement,
     options: { height: number; material: MaterialKey; attitude: HeadAttitude; form?: HeadForm; decay?: Decay },
-): void =>
+): void => {
     context.withFrame(placement, () => {
         const { mesh } = context;
         const s = options.height;
@@ -342,6 +345,53 @@ export const addColossalHead = (
                 break;
         }
         context.addCircleCollider([0, 0], 0.5 * s);
+    });
+    if (options.attitude !== 'sunken') return;
+
+    const s = options.height;
+    addFloorBreach(context, placement, {
+        radii: [0.36 * s, 0.42 * s],
+        reach: [0.55 * s + 0.8, 0.55 * s + 0.8],
+        sense: 'bursting',
+    });
+};
+
+/**
+ * A colossal head `height` tall caught in a wall, its frame's z running out of the wall's face and its foot
+ * at the frame's floor: its face pushing out through the wall, or driven face first into it so that only the
+ * back of the skull shows. `cut` is where the wall's face crosses it, in its own size, from its middle
+ * towards whatever shows.
+ */
+export const addHeadInWall = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    options: { height: number; material: MaterialKey; facing: 'out' | 'in'; cut: number },
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        const s = options.height;
+        // Cut a little behind the wall's face, inside its thickness, so no seam shows and nothing comes through.
+        const behind = options.cut - 0.05 / s;
+        mesh.withFrame({ position: [0, -options.cut * s], turns: 0, pose: { scale: s } }, () =>
+            mesh.sculpture(
+                options.material,
+                `head:wall:${options.facing}:${behind.toFixed(3)}`,
+                s > 3 ? 0.034 : 0.044,
+                () => {
+                    const head = formedHead('whole');
+                    if (options.facing === 'out') return clipped(head, behind);
+                    const [[x0, y0, z0], [x1, y1, z1]] = head.bounds;
+                    const turned: Solid = {
+                        field: (x, y, z) => head.field(x, y, -z),
+                        bounds: [
+                            [x0, y0, -z1],
+                            [x1, y1, -z0],
+                        ],
+                    };
+                    return clipped(turned, behind);
+                },
+            ),
+        );
     });
 
 /** What a giant hand does. */
@@ -439,7 +489,7 @@ export const addGiantHand = (
     context: ChunkContext,
     placement: PropPlacement,
     options: { height: number; material: MaterialKey; gesture: HandGesture; holding?: 'chair' | 'sphere' | 'house' },
-): void =>
+): void => {
     context.withFrame(placement, () => {
         const { mesh } = context;
         const s = options.height / 1.3;
@@ -462,6 +512,65 @@ export const addGiantHand = (
             );
         });
         context.addCircleCollider([0, 0], 0.2 * s);
+    });
+    const s = options.height / 1.3;
+    addFloorBreach(context, placement, {
+        radii: [0.16 * s, 0.16 * s],
+        reach: [0.42 * s + 0.8, 0.42 * s + 0.8],
+        sense: 'bursting',
+    });
+};
+
+/**
+ * A hand `height` long reaching out of a wall, palm down, the forearm going back into it: its frame's z runs
+ * out of the wall's face, and the forearm's middle meets the wall at the frame's floor. `cut` is how far up
+ * the forearm, in the hand's own size, the wall's face crosses it.
+ */
+export const addHandFromWall = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    options: { height: number; material: MaterialKey; gesture: HandGesture; cut: number },
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        const s = options.height / 1.3;
+        const behind = options.cut - 0.05 / s;
+        mesh.withFrame({ position: [0, -options.cut * s], turns: 0, pose: { scale: s } }, () =>
+            mesh.sculpture(
+                options.material,
+                `hand:wall:${options.gesture}:${behind.toFixed(3)}`,
+                s > 2.5 ? 0.026 : 0.032,
+                () => {
+                    const hand = giantHandSolid(options.gesture, 0);
+                    const [[x0, y0, z0], [x1, y1, z1]] = hand.bounds;
+                    // Laid out flat: its length runs out of the wall along z, its palm turned to the floor.
+                    const reaching = warp(hand, ([x, y, z]) => [x, z, -y], [
+                        [x0, -z1, y0],
+                        [x1, -z0, y1],
+                    ]);
+                    return clipped(reaching, behind);
+                },
+            ),
+        );
+    });
+
+/**
+ * A great ball `radius` across driven into a wall, `depth` of it buried: its frame's z runs out of the wall's
+ * face, and its middle is at the frame's floor.
+ */
+export const addBallInWall = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    options: { radius: number; depth: number; material: MaterialKey },
+): void =>
+    context.withFrame(placement, () => {
+        const { radius, depth } = options;
+        context.mesh.sculpture(
+            options.material,
+            `ball:wall:${radius.toFixed(2)}:${depth.toFixed(2)}`,
+            Math.max(0.02, radius / 16),
+            () => clipped(sphere([0, 0, radius - depth], radius), -0.05),
+        );
     });
 
 /** What an offered hand holds: an ordinary chair, a ball, a little house, at their own size whatever the hand's. */
@@ -776,7 +885,8 @@ export const addAbstractForm = (
             case 'hollowCube':
             case 'linkedRings': {
                 const seed = random.integer(0, 2);
-                const unit = kind === 'twistedColumn' ? 0.012 : 0.01;
+                // The cube's broad flat faces need no fine mesh; the thin rings and column do.
+                const unit = { twistedColumn: 0.012, hollowCube: 0.028, linkedRings: 0.01 }[kind];
                 mesh.withFrame(
                     { position: [0, 0], turns: 0, pose: { scale: height } },
                     () => mesh.sculpture(material, `abstract:${kind}:${seed}`, unit, () => abstractSolid(kind, seed)),

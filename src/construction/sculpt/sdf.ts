@@ -227,6 +227,12 @@ export const intersect = (a: Solid, b: Solid): Solid => ({
     bounds: a.bounds,
 });
 
+/** The part of a solid in front of the plane z = `front`, cut off flat behind it: as much of a thing as stands out of a wall. */
+export const clipped = (solid: Solid, front: number): Solid => ({
+    field: (x, y, z) => Math.max(solid.field(x, y, z), front - z),
+    bounds: [[solid.bounds[0][0], solid.bounds[0][1], Math.max(solid.bounds[0][2], front)], solid.bounds[1]],
+});
+
 /** A solid's skin `thickness` thick, hollow inside: a mask, a shell. */
 export const shell = (solid: Solid, thickness: number): Solid => ({
     field: (x, y, z) => Math.abs(solid.field(x, y, z)) - thickness / 2,

@@ -2,10 +2,12 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
+import { addFloorBreach } from '../elements/breach';
 import type { MeshBatcher } from '../MeshBatcher';
 import { type Decay, decayKinds, drawDecayed } from '../sculpt/degenerate';
 import {
     capsule,
+    clipped,
     displace,
     ellipsoid,
     roundCone,
@@ -1455,7 +1457,10 @@ const baseCell = (species: AnimalSpecies, pose: AnimalPose, style: AnimalStyle):
     return Math.max(0.011, Math.max(...size) / 32);
 };
 
-/** The body of an animal, without colliders. A big frame gets a finer mesh, to stay smooth up close. */
+/**
+ * The body of an animal, without colliders. A big frame gets a finer mesh, to stay smooth up close. With a
+ * `cut`, everything behind z = `cut` is gone, as where it comes out of a wall.
+ */
 export const drawAnimal = (
     mesh: MeshBatcher,
     species: AnimalSpecies,
@@ -1463,18 +1468,20 @@ export const drawAnimal = (
     material: MaterialKey,
     style: AnimalStyle = 'natural',
     decay?: Decay,
+    cut?: number,
 ): void => {
     const scale = mesh.frameScale;
     // Small copies in crowds and mobiles are meshed more coarsely: no one comes close enough to see.
     const small = scale < 0.5 ? 1.8 : scale < 0.8 ? 1.3 : 1;
     const cell =
         baseCell(species, pose, style) * small * animalCells[scale > 3.5 ? 3 : scale > 2.2 ? 2 : scale > 1.3 ? 1 : 0];
+    const solid = () => anatomyOf(species, pose, style).solid;
     drawDecayed(
         mesh,
         material,
-        `animal:${species}:${pose}:${style}`,
+        `animal:${species}:${pose}:${style}${cut === undefined ? '' : `:cut${cut.toFixed(3)}`}`,
         cell,
-        () => anatomyOf(species, pose, style).solid,
+        cut === undefined ? solid : () => clipped(solid(), cut),
         decay,
     );
 };
@@ -1558,74 +1565,86 @@ export const addAnimal = (
         plinth?: MaterialKey;
         plinthHeight?: number;
         scale?: number;
-        /** How far the creature sinks into the ground, as a share of its height (a buried colossus). */
+        /** How far the creature sinks into the ground, as a share of its height (a buried colossus), the floor heaved round it. */
         sunk?: number;
+        /**
+         * Where the face of a wall crosses it, along its length at life size: all of it behind is cut away,
+         * as a beast bursting out of the wall. Its collider stops at the cut.
+         */
+        cut?: number;
         /** A human head in place of its own: a sphinx, a winged bull, a ram-bodied man. */
         humanHead?: boolean;
     },
-): void =>
+): void => {
+    const scale = options.scale ?? 1;
+    const style = options.humanHead ? 'headless' : (options.style ?? 'natural');
+    const { half, zRange, height } = animalExtent(options.species, options.pose, style);
+    const middle = (zRange[0] + zRange[1]) / 2;
     // A big carving is already a great many triangles: the dream does not take it apart a second time.
-    context.withFrame(
-        { ...placement, decay: placement.decay ?? ((options.scale ?? 1) > 1.6 ? 'whole' : undefined) },
-        () => {
-            const { mesh, random } = context;
-            const scale = options.scale ?? 1;
-            const style = options.humanHead ? 'headless' : (options.style ?? 'natural');
-            const { half, zRange, height } = animalExtent(options.species, options.pose, style);
-            const middle = (zRange[0] + zRange[1]) / 2;
-            const slab: [number, number] = [(half[0] + 0.07) * scale, ((zRange[1] - zRange[0]) / 2 + 0.07) * scale];
-            let top = 0;
-            const plinthHeight = options.plinthHeight ?? 0;
-            if (options.plinth && plinthHeight > 0) {
-                const material = options.plinth;
-                const [px, pz] = slab;
-                const centre = middle * scale;
-                mesh.roundedBox(
-                    material,
-                    [-px - 0.05, 0, centre - pz - 0.05],
-                    [px + 0.05, 0.12, centre + pz + 0.05],
-                    0.02,
-                    1,
-                );
-                mesh.box(material, [-px, 0.12, centre - pz], [px, plinthHeight - 0.1, centre + pz], ['bottom', 'top']);
-                mesh.roundedBox(
-                    material,
-                    [-px - 0.04, plinthHeight - 0.1, centre - pz - 0.04],
-                    [px + 0.04, plinthHeight, centre + pz + 0.04],
-                    0.02,
-                    1,
-                );
-                top = plinthHeight;
-            }
-            // Now and then the plinth has settled, and the piece stands a hair out of true.
-            const settled = options.plinth && random.chance(0.3) ? 0.03 : 0;
-            const pose = { pitch: random.range(-settled, settled), roll: random.range(-settled, settled) };
-            mesh.withFrame(
-                { position: [0, 0], turns: 0, pose: { scale, ...pose } },
-                () => {
-                    drawAnimal(mesh, options.species, options.pose, options.material, style, options.decay);
-                    if (!options.humanHead) return;
-                    const { head } = anatomyOf(options.species, options.pose, style);
-                    const size =
-                        (options.species in quadSpecs
-                            ? quadSpecs[options.species as keyof typeof quadSpecs].head.size
-                            : 0.07) * 1.15;
-                    mesh.withFrame(
-                        { position: [head[0], head[2]], turns: 0, pose: { scale: size / 0.09 } },
-                        () => drawHumanHead(mesh, options.material),
-                        head[1],
-                    );
-                },
-                top - (options.sunk ?? 0) * height * scale,
+    context.withFrame({ ...placement, decay: placement.decay ?? (scale > 1.6 ? 'whole' : undefined) }, () => {
+        const { mesh, random } = context;
+        const slab: [number, number] = [(half[0] + 0.07) * scale, ((zRange[1] - zRange[0]) / 2 + 0.07) * scale];
+        let top = 0;
+        const plinthHeight = options.plinthHeight ?? 0;
+        if (options.plinth && plinthHeight > 0) {
+            const material = options.plinth;
+            const [px, pz] = slab;
+            const centre = middle * scale;
+            mesh.roundedBox(
+                material,
+                [-px - 0.05, 0, centre - pz - 0.05],
+                [px + 0.05, 0.12, centre + pz + 0.05],
+                0.02,
+                1,
             );
-            context.addBoxCollider({
-                x0: -slab[0] * 0.95,
-                z0: (middle - (zRange[1] - zRange[0]) / 2) * scale - 0.05,
-                x1: slab[0] * 0.95,
-                z1: (middle + (zRange[1] - zRange[0]) / 2) * scale + 0.05,
-            });
-        },
-    );
+            mesh.box(material, [-px, 0.12, centre - pz], [px, plinthHeight - 0.1, centre + pz], ['bottom', 'top']);
+            mesh.roundedBox(
+                material,
+                [-px - 0.04, plinthHeight - 0.1, centre - pz - 0.04],
+                [px + 0.04, plinthHeight, centre + pz + 0.04],
+                0.02,
+                1,
+            );
+            top = plinthHeight;
+        }
+        // Now and then the plinth has settled, and the piece stands a hair out of true.
+        const settled = options.plinth && random.chance(0.3) ? 0.03 : 0;
+        const pose = { pitch: random.range(-settled, settled), roll: random.range(-settled, settled) };
+        mesh.withFrame(
+            { position: [0, 0], turns: 0, pose: { scale, ...pose } },
+            () => {
+                drawAnimal(mesh, options.species, options.pose, options.material, style, options.decay, options.cut);
+                if (!options.humanHead) return;
+                const { head } = anatomyOf(options.species, options.pose, style);
+                const size =
+                    (options.species in quadSpecs
+                        ? quadSpecs[options.species as keyof typeof quadSpecs].head.size
+                        : 0.07) * 1.15;
+                mesh.withFrame(
+                    { position: [head[0], head[2]], turns: 0, pose: { scale: size / 0.09 } },
+                    () => drawHumanHead(mesh, options.material),
+                    head[1],
+                );
+            },
+            top - (options.sunk ?? 0) * height * scale,
+        );
+        context.addBoxCollider({
+            x0: -slab[0] * 0.95,
+            z0: options.cut === undefined ? zRange[0] * scale - 0.05 : options.cut * scale,
+            x1: slab[0] * 0.95,
+            z1: zRange[1] * scale + 0.05,
+        });
+    });
+    if (!options.sunk) return;
+
+    const length = (zRange[1] - zRange[0]) / 2;
+    addFloorBreach(context, placement, {
+        center: [0, middle * scale],
+        radii: [half[0] * scale * 0.85, length * scale * 0.8],
+        reach: [(half[0] + 0.1) * scale + 0.8, (length + 0.1) * scale + 0.8],
+        sense: 'bursting',
+    });
+};
 
 /** A free-standing group helper for oddities: the room an animal takes, for claiming floor. */
 export const animalFootprint = (

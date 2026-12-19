@@ -193,7 +193,21 @@ Now and then the world forgets what a place is for. After a room is built and be
     backs, someone kneeling by a dog lying down;
 - empty plinths, a hall of statues, a statue facing a mirror, a sculptor's form with no subject;
 - paintings on an easel or the walls, of faceless portraits, corridors, shores, windows and houses at night,
-  some turned to face the wall, or a row of easels all turned to the same wall.
+  some turned to face the wall, or a row of easels all turned to the same wall;
+- something gone through a solid wall: a beast's forequarters, a giant face or a hand bursting out of it, or
+  a great ball or a colossal head driven into it face first.
+
+Whatever has gone through a floor or a wall did so by force, and the surface broke round it as it would
+(`construction/elements/breach.ts`):
+
+- Driven in from the room, as a sinking stray or a sunk statue is, the surface dishes into a crater. Slabs
+  break in a ring, pressed down at the thing and standing proud at the lip, and cracks run on beyond.
+- Bursting out, as a buried giant, a rising hand or a beast in the floor does, the slabs heave up round it.
+  Raw concrete and bent rods of reinforcing show, and rubble is thrown wide.
+- Hard floors and walls break into slabs that keep their tiles lined up. Turf tears into sods over dark
+  earth, and sand only heaps and slides. What breaks off a wall lies at its foot.
+
+The breakage is seeded by where it stands, so it never shifts a room's own stream.
 
 How strange a place gets follows a slow `strangenessAt` noise over the world, so whole wings stay ordinary
 while others drift into the uncanny. A room's mood lets in more or fewer (§ Moods). The odds and wing size

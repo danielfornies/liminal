@@ -108,6 +108,8 @@ levels:
 - `decks.ts`: a deck-access block. It has a building mass against one side, with open walkways stacked along
   its front, an optional passage through the ground floor, and an outside stair to the first walkway.
 - `descent.ts`: the passage from the foot of a shaft to the neighbour below.
+- `breach.ts`: a floor or an edge wall broken round something gone through it by force, dished in or heaved
+  out (`addFloorBreach`, `addWallBreach`). See `design/AGENTS.md` § Dreams and oddities.
 - `backlit.ts`: glass the sun shines through from somewhere unseen, on edge walls (`addBacklitWindow`,
   `letDaylightIn`), on any wall line (`addBacklitPanel`) and overhead (`addBacklitCeiling`). Each pane lights
   the room in front of it with daylight fill and marks it daylit.

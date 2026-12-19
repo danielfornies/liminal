@@ -1,4 +1,6 @@
 import type { ChunkContext } from '../construction/ChunkContext';
+import { wallFaceNormal, wallFacePoint } from '../construction/edgeFrame';
+import { addFloorBreach, addWallBreach, type BreachSense } from '../construction/elements/breach';
 import { addFalseDoor } from '../construction/elements/doors';
 import { addBareBulb } from '../construction/elements/lighting';
 import { addPool } from '../construction/elements/pool';
@@ -68,12 +70,16 @@ import {
 import { addSwingSet } from '../construction/props/outdoorProps';
 import { addBucket, addSaunaStove } from '../construction/props/saunaProps';
 import {
+    addBallInWall,
     addDollhouse,
     addEasel,
     addEmptyPlinth,
+    addHandFromWall,
+    addHeadInWall,
     addPram,
     addRockingHorse,
     addTricycle,
+    type HandGesture,
     type PlinthRemains,
 } from '../construction/props/sculptureProps';
 import { addBench, addLounger, addPlant } from '../construction/props/spaProps';
@@ -153,6 +159,9 @@ const homes: Record<ZoneId, Home> = {
 
 /** Rooms whose solid walls stay bare, so a window or a door can appear in them without meeting a mural. */
 const bareWalledZones: readonly ZoneId[] = ['office', 'parking', 'nightPools', 'sauna', 'poolrooms'];
+
+/** Rooms walled in living rock, curving into the floor and the roof, with no flat wall for anything to go through. */
+const rockWalledZones: readonly ZoneId[] = ['cave'];
 
 /** Rooms whose ceiling is a plain plane at their ceiling height, so things can hang from it. */
 const flatCeilingZones: readonly ZoneId[] = [
@@ -356,10 +365,24 @@ const strayObject = (context: ChunkContext, random: SeededRandom): boolean => {
 
     const stray = random.pick(candidates);
     const { turns, pose, elevation } = strangePose(context, random, stray.height);
-    const position = claimFreeSpot(context, random, halfOf(stray.size, turns, true));
+    const half = halfOf(stray.size, turns, true);
+    const position = claimFreeSpot(context, random, half);
     if (!position) return false;
 
+    // Sunk into the floor, it went in by force, and the floor broke round it.
+    const sinking = elevation !== undefined && elevation < 0;
+    if (sinking && context.isOutdoor) context.flatten(expandRect(rectAround(position, half[0], half[1]), 0.4));
     stray.draw(context, { position, turns, pose, elevation: grounded(context, position, elevation) });
+    if (sinking)
+        addFloorBreach(
+            context,
+            { position, turns, pose },
+            {
+                radii: [stray.size[0] * 0.42, stray.size[1] * 0.42],
+                reach: [half[0] + 0.7, half[1] + 0.7],
+                sense: 'driven',
+            },
+        );
     return true;
 };
 
@@ -889,7 +912,7 @@ const endlessCable = (context: ChunkContext, random: SeededRandom): boolean => {
 /**
  * A statue or a sculpture in a room that never asked for one: a figure on a plinth, a bust, a veiled
  * shape, someone cast in plaster in a chair, a head the size of a car. Now and then it has its back turned,
- * or it lists into the floor as if the floor were water.
+ * or it has been driven into the floor at a list, the floor broken round it.
  */
 const sculpture = (context: ChunkContext, random: SeededRandom): boolean => {
     const piece = pickPiece(context, random, random.chance(0.3) ? 'large' : 'small');
@@ -898,12 +921,18 @@ const sculpture = (context: ChunkContext, random: SeededRandom): boolean => {
         const sunk = piece.height * random.range(0.15, 0.35);
         const tilted = {
             ...piece,
-            draw: (placement: PropPlacement) =>
+            draw: (placement: PropPlacement) => {
                 piece.draw({
                     ...placement,
                     pose: { pitch: random.range(-0.2, 0.2), roll: random.range(-0.15, 0.15) },
                     elevation: context.groundHeight(placement.position) - sunk,
-                }),
+                });
+                addFloorBreach(context, placement, {
+                    radii: [piece.half[0] * 0.75, piece.half[1] * 0.75],
+                    reach: [piece.half[0] + 0.7, piece.half[1] + 0.7],
+                    sense: 'driven',
+                });
+            },
         };
         return placePiece(context, random, tilted);
     }
@@ -1137,6 +1166,183 @@ const beastInFloor = (context: ChunkContext, random: SeededRandom): boolean => {
     const room = headroom(context);
     const piece = pieceOf(context, random, 'buriedBeast', room);
     return piece ? placePiece(context, random, piece, { clearance: 1 }) : false;
+};
+
+/**
+ * Something caught in a wall: how far it reaches along the wall either side of its middle, how far out into
+ * the room, and between which heights; where the wall breaks round it and which way it went through; and
+ * how to draw it, given the wall's face at its middle and the way out into the room.
+ */
+type WallPiece = {
+    half: number;
+    out: number;
+    span: Vec2;
+    breach: { height: number; radii: Vec2; sense: BreachSense };
+    /** It stops a body with a collider of its own. */
+    solid?: boolean;
+    draw: (face: PropPlacement, outward: Vec2) => void;
+};
+
+/** What a face, a skull or a hand in a wall is carved in. */
+const wallStone = ['marbleStatuary', 'plasterCast', 'basalt', 'limestone', 'bronze'] as const;
+
+/** A beast's forequarters bursting out of the wall, its body behind cut off where the wall's face crosses it. */
+const beastInWall = (context: ChunkContext, random: SeededRandom, room: number): WallPiece | undefined => {
+    const species = random.pick(bigBeasts);
+    const poses = (['standing', 'rearing', 'calling'] as const).filter((pose) => animalPoses[species].includes(pose));
+    const pose: AnimalPose = poses.length ? random.pick(poses) : 'standing';
+    const { half, height, zRange, length } = animalExtent(species, pose);
+    const scale = Math.min(random.range(1, 1.6), (room - 0.3) / height);
+    if (scale < 0.8) return undefined;
+
+    const cut = zRange[0] + length * random.range(0.4, 0.58);
+    const material = random.pick(beastMaterials);
+    return {
+        half: (half[0] + 0.1) * scale,
+        out: (zRange[1] - cut) * scale,
+        span: [0, height * scale],
+        breach: { height: height * scale * 0.55, radii: [half[0] * scale, height * scale * 0.4], sense: 'bursting' },
+        solid: true,
+        // Its body stands back inside the wall, so that the wall's face crosses it at the cut.
+        draw: ({ position: [x, z], turns }, [nx, nz]) =>
+            addAnimal(
+                context,
+                { position: [x - nx * cut * scale, z - nz * cut * scale], turns, decay: 'whole' },
+                { species, pose, material, scale, cut },
+            ),
+    };
+};
+
+/** A colossal face pushing out through the wall, or a head driven into it face first, the back of the skull showing. */
+const headInWall =
+    (facing: 'out' | 'in') =>
+    (context: ChunkContext, random: SeededRandom, room: number): WallPiece | undefined => {
+        const height = Math.min(random.range(1.6, 3.2), (room - 0.4) / 1.15);
+        if (height < 1.3) return undefined;
+
+        const outward = facing === 'out';
+        const cut = outward ? random.range(0.05, 0.2) : random.range(-0.15, 0.1);
+        const rise = random.range(0.1, Math.max(0.1, room - 1.15 * height - 0.1));
+        const material = random.pick(wallStone);
+        return {
+            half: 0.45 * height,
+            out: ((outward ? 0.55 : 0.45) - cut) * height,
+            span: [rise, rise + 1.12 * height],
+            breach: {
+                height: rise + 0.5 * height,
+                radii: [0.4 * height, 0.5 * height],
+                sense: outward ? 'bursting' : 'driven',
+            },
+            draw: (face) => addHeadInWall(context, { ...face, elevation: rise }, { height, material, facing, cut }),
+        };
+    };
+
+/** A giant hand reaching out of the wall, palm down, above the heads of anyone passing. */
+const handInWall = (context: ChunkContext, random: SeededRandom, room: number): WallPiece | undefined => {
+    const height = random.range(1.2, 2.4);
+    const s = height / 1.3;
+    const cut = random.range(0.05, 0.3);
+    const [lowest, highest] = [0.45 * s + 0.1, Math.min(2.3, room - 0.25 * s)];
+    if (highest < lowest) return undefined;
+
+    const wrist = random.range(lowest, highest);
+    const gesture = random.weighted<HandGesture>({ reaching: 2, grasping: 1.6, pointing: 1 });
+    const material = random.pick(wallStone);
+    return {
+        half: 0.32 * s,
+        out: (1.3 - cut) * s,
+        span: [wrist - 0.45 * s, wrist + 0.25 * s],
+        breach: { height: wrist, radii: [0.16 * s, 0.16 * s], sense: 'bursting' },
+        draw: (face) => addHandFromWall(context, { ...face, elevation: wrist }, { height, material, gesture, cut }),
+    };
+};
+
+/** A great ball driven into the wall: come to rest on the floor against it, or lodged high where it struck. */
+const ballInWall = (context: ChunkContext, random: SeededRandom, room: number): WallPiece | undefined => {
+    const radius = Math.min(random.range(0.45, 1.25), (room - 0.2) / 2);
+    if (radius < 0.4) return undefined;
+
+    const depth = radius * random.range(0.35, 0.8);
+    const lodged = room - radius - 0.1 > radius + 0.4 && random.chance(0.45);
+    const middle = lodged ? random.range(radius + 0.4, room - radius - 0.1) : radius;
+    const across = Math.sqrt(radius * radius - (radius - depth) ** 2);
+    const material = random.pick(['basalt', 'bronze', 'chrome', 'marbleWhite', 'concrete', 'obsidian'] as const);
+    return {
+        half: radius,
+        out: 2 * radius - depth,
+        span: [middle - radius, middle + radius],
+        breach: { height: middle, radii: [across, across], sense: 'driven' },
+        draw: (face) => addBallInWall(context, { ...face, elevation: middle }, { radius, depth, material }),
+    };
+};
+
+/** The things that can be caught in a wall. */
+const wallPieces = {
+    beast: beastInWall,
+    face: headInWall('out'),
+    hand: handInWall,
+    ball: ballInWall,
+    skull: headInWall('in'),
+} satisfies Record<string, (context: ChunkContext, random: SeededRandom, room: number) => WallPiece | undefined>;
+
+/** How often each thing is the one caught in a wall. */
+const wallPieceOdds = { beast: 2.2, face: 1.6, hand: 1.4, ball: 1.2, skull: 0.9 } satisfies Record<
+    keyof typeof wallPieces,
+    number
+>;
+
+/**
+ * Something gone through a solid wall by force, the wall broken round it as it would break: a beast's
+ * forequarters bursting out of it, a giant face pushing through, a hand reaching out; or a great ball, or a
+ * colossal head face first, driven into it from the room.
+ */
+const throughTheWall = (context: ChunkContext, random: SeededRandom): boolean => {
+    const walls = sides.filter((side) => context.info.edges[side].shape.kind === 'wall');
+    if (!walls.length || context.isOutdoor) return false;
+
+    const room = headroom(context) - (context.info.zone.form?.ceilingCove ?? 0);
+    const piece = wallPieces[random.weighted(wallPieceOdds)](context, random, room);
+    if (!piece) return false;
+
+    const side: Side = random.pick(walls);
+    const [nx, , nz] = wallFaceNormal(side);
+    const { half, out, span, breach } = piece;
+    // Room along the wall for the breakage, and floor in front of it for the thing and what fell from the wall.
+    const spread = Math.max(half, breach.radii[0]) + 0.6;
+    const depth = Math.max(out, 0.6) + 0.5;
+    if (spread * 2 + 2 > context.size) return false;
+
+    for (let attempt = 0; attempt < 10; attempt++) {
+        const along = random.range(spread + 1, context.size - spread - 1);
+        const [x0, , z0] = wallFacePoint(side, along - spread, 0);
+        const [x1, , z1] = wallFacePoint(side, along + spread, 0, depth);
+        const front = rectOf(x0, z0, x1, z1);
+        if (!context.isClear(front) || !context.placement.isFree(front, { borderMargin: 0 })) continue;
+        if (context.raisedFloors.some((floor) => rectsOverlap(floor, front))) continue;
+
+        const heights: Vec2 = [Math.min(span[0], breach.height - breach.radii[1]) - 0.4, span[1] + 0.4];
+        if (!context.mountOnWall(side, [along - spread, along + spread], heights)) continue;
+
+        context.placement.reserve(front);
+        const [x, , z] = wallFacePoint(side, along, 0);
+        const face: PropPlacement = { position: [x, z], turns: turnsToward([nx, nz]), elevation: 0, decay: 'whole' };
+        piece.draw(face, [nx, nz]);
+        addWallBreach(context, side, along, breach.height, {
+            radii: breach.radii,
+            sense: breach.sense,
+            reach: [spread, breach.radii[1] + 0.8],
+        });
+        if (!piece.solid)
+            context.withFrame(face, () =>
+                context.addBoxCollider(
+                    { x0: -half, z0: 0, x1: half, z1: out },
+                    span[0] > 0.3 ? { bottom: span[0], top: span[1] } : {},
+                ),
+            );
+        context.addSight([x + nx * out * 0.5, z + nz * out * 0.5], half);
+        return true;
+    }
+    return false;
 };
 
 /** Water animals, cast, drifting where the pool is: a heron wading, a carp turned on its side, a swan, a whale far too small. */
@@ -1428,6 +1634,13 @@ const oddities = {
     beastInFloor: {
         weight: (context) => (context.isOutdoor ? 1.6 : headroom(context) > 2.4 ? 1 : 0),
         place: beastInFloor,
+    },
+    throughTheWall: {
+        weight: (context) =>
+            isIndoor(context) && !rockWalledZones.includes(context.info.record.zone) && headroom(context) > 2.4
+                ? 1.6
+                : 0,
+        place: throughTheWall,
     },
     drownedAnimals: { weight: (context) => (context.waterFloors.length ? 3 : 0), place: drownedAnimals },
     emptyPlinths: { weight: (context) => (headroom(context) > 1.6 ? 1.2 : 0), place: emptyPlinths },

@@ -175,7 +175,7 @@ const sculptureCacheLimit = 160;
 const identity = new Matrix4();
 
 /** Texture coordinates from the plane a face lies in, so textures keep their real-world size. */
-const planarUv = ([x, y, z]: Vec3, [nx, ny, nz]: Vec3, [repeatU, repeatV]: Vec2): Vec2 => {
+export const planarUv = ([x, y, z]: Vec3, [nx, ny, nz]: Vec3, [repeatU, repeatV]: Vec2): Vec2 => {
     const ax = Math.abs(nx);
     const ay = Math.abs(ny);
     const az = Math.abs(nz);
@@ -410,6 +410,29 @@ export class MeshBatcher {
         const n = this.toChunkDirection(normal);
         const [pa, pb, pc, pd] = [a, b, c, d].map((corner) => this.toChunk(corner));
         this.appendChunkSpace(slot, [pa, pb, pc, pa, pc, pd], [n, n, n, n, n, n], [ua, ub, uc, ua, uc, ud]);
+    }
+
+    /** A flat triangle. Corner order does not matter: winding follows `normal`. UVs default to planar. */
+    triangle(
+        input: SlotInput,
+        corners: readonly [Vec3, Vec3, Vec3],
+        normal: Vec3,
+        uvs?: readonly [Vec2, Vec2, Vec2],
+    ): void {
+        const slot = slotOf(input);
+        let [a, b, c] = corners;
+        let [ua, ub, uc] = uvs ?? corners.map((corner) => this.planarUvOf(slot, corner, normal));
+        if (isClockwiseAgainst(a, b, c, normal)) {
+            [b, c] = [c, b];
+            [ub, uc] = [uc, ub];
+        }
+        const n = this.toChunkDirection(normal);
+        this.appendChunkSpace(
+            slot,
+            [a, b, c].map((corner) => this.toChunk(corner)),
+            [n, n, n],
+            [ua, ub, uc],
+        );
     }
 
     /**

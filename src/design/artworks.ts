@@ -1,5 +1,6 @@
 import type { ChunkContext } from '../construction/ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../construction/edgeFrame';
+import { addFloorBreach } from '../construction/elements/breach';
 import { addPlainChair } from '../construction/elements/surreal';
 import {
     type AnimalPose,
@@ -586,7 +587,7 @@ const toppledColossus: PieceMaker = (context, random, room, style) => {
     };
 };
 
-/** A giant buried to the chest: shoulders, a bowed head, an arm reaching out of the floor. */
+/** A giant buried to the chest: shoulders, a bowed head, an arm reaching out of the floor, heaved and broken round it. */
 const buriedColossus =
     (sizes: Vec2, smallest: number): PieceMaker =>
     (context, random, room, style) => {
@@ -598,7 +599,7 @@ const buriedColossus =
         return {
             half: [0.4 * scale, 0.4 * scale],
             height: 0.9 * scale,
-            draw: (placement) =>
+            draw: (placement) => {
                 context.withFrame(placement, () => {
                     context.withFrame(
                         {
@@ -610,7 +611,13 @@ const buriedColossus =
                         () => drawFigure(context.mesh, pose, material, 'classical', decay),
                     );
                     context.addCircleCollider([0, 0.03 * scale], 0.24 * scale);
-                }),
+                });
+                addFloorBreach(context, placement, {
+                    radii: [0.3 * scale, 0.2 * scale],
+                    reach: [0.4 * scale + 0.8, 0.4 * scale + 0.8],
+                    sense: 'bursting',
+                });
+            },
         };
     };
 
