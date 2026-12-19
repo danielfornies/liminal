@@ -71,6 +71,51 @@ const voices: Record<DoorStyle, DoorVoice> = {
         swish: 0.05,
         thump: { frequency: 60, level: 0.1 },
     },
+    blast: {
+        latch: 900,
+        creak: { pitch: [0, 0], band: 0, odds: 0 },
+        swish: 0.01,
+        thump: { frequency: 45, level: 0.32 },
+        ring: { frequency: 600, q: 6, seconds: 1.2, level: 0.08 },
+    },
+    boarded: {
+        latch: 2000,
+        creak: { pitch: [100, 160], band: 600, odds: 0.25 },
+        swish: 0.03,
+        thump: { frequency: 65, level: 0.25 },
+    },
+    bronze: {
+        latch: 1600,
+        creak: { pitch: [90, 140], band: 600, odds: 0.5 },
+        swish: 0.03,
+        thump: { frequency: 65, level: 0.28 },
+        ring: { frequency: 900, q: 12, seconds: 1.4, level: 0.06 },
+    },
+    plank: {
+        latch: 1400,
+        creak: { pitch: [130, 220], band: 1000, odds: 0.8 },
+        swish: 0.02,
+        thump: { frequency: 90, level: 0.2 },
+    },
+    paling: {
+        latch: 1300,
+        creak: { pitch: [200, 320], band: 1200, odds: 0.6 },
+        swish: 0,
+        thump: { frequency: 110, level: 0.1 },
+    },
+    security: {
+        latch: 2000,
+        creak: { pitch: [0, 0], band: 0, odds: 0 },
+        swish: 0.02,
+        thump: { frequency: 70, level: 0.26 },
+        ring: { frequency: 1100, q: 9, seconds: 0.5, level: 0.06 },
+    },
+    porthole: {
+        latch: 3000,
+        creak: { pitch: [0, 0], band: 0, odds: 0 },
+        swish: 0.035,
+        thump: { frequency: 120, level: 0.14 },
+    },
 };
 
 /** The latch giving, or catching: two clicks close together. */

@@ -25,6 +25,13 @@ const thicknesses: Record<DoorStyle, number> = {
     sauna: 0.045,
     gate: 0.04,
     dream: 0.045,
+    blast: 0.07,
+    boarded: 0.05,
+    bronze: 0.06,
+    plank: 0.05,
+    paling: 0.04,
+    security: 0.055,
+    porthole: 0.045,
 };
 
 const doorLayout = {
@@ -539,6 +546,29 @@ const pushBar = (mesh: MeshBatcher, material: MaterialKey, face: Face, [x0, x1]:
         proud(mesh, material, face, [x - 0.02, x + 0.02], [y - 0.03, y + 0.03], 0.065);
 };
 
+/** A bar pull standing off the face, upright from `ys[0]` to `ys[1]`. */
+const uprightPull = (mesh: MeshBatcher, material: MaterialKey, face: Face, x: number, [y0, y1]: Vec2): void => {
+    const reach = face.z + face.out * 0.055;
+    mesh.tube(material, [x, y0, reach], [x, y1, reach], 0.014, mesh.segments(10, 6), true);
+    for (const y of [y0 + 0.04, y1 - 0.04])
+        proud(mesh, material, face, [x - 0.012, x + 0.012], [y - 0.012, y + 0.012], 0.055);
+};
+
+/** A ring hanging from a boss, to pull the door by. */
+const ringPull = (mesh: MeshBatcher, material: MaterialKey, face: Face, x: number, y: number): void => {
+    proud(mesh, material, face, [x - 0.025, x + 0.025], [y + 0.05, y + 0.1], 0.03);
+    mesh.torus(material, [x, y, face.z + face.out * 0.035], 0.07, 0.012, { axis: 'z' });
+};
+
+/** The dark joints between boards, about `spacing` apart, run from foot to head. */
+const boardJoints = (mesh: MeshBatcher, leaf: LeafFrame, face: Face, spacing: number): void => {
+    const boards = Math.max(2, Math.round(leaf.width / spacing));
+    for (let board = 1; board < boards; board++) {
+        const x = (leaf.width * board) / boards;
+        proud(mesh, 'darkPaint', face, [x - 0.004, x + 0.004], [0.02, leaf.height - 0.02], 0.002);
+    }
+};
+
 /** Raised fields in two rows, two abreast on a wide enough leaf, as on a panelled door. */
 const fields = (leaf: LeafFrame): [Vec2, Vec2][] => {
     const { width, height } = leaf;
@@ -649,6 +679,104 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
         }
         for (const face of facesOf(leaf)) proud(mesh, 'metalRust', face, [width - 0.1, width], [1.0, 1.08], 0.03);
         hinges(mesh, leaf, 'metalDark');
+    },
+    /** A slab of cast panel under heavy ribs, a seam of cold light down its latch edge and a grip let in. */
+    blast: (mesh, leaf) => {
+        const { width, height } = leaf;
+        slab(mesh, 'megaPanel', [0, width], [0, height], [leaf.z0, leaf.z1]);
+        for (const face of facesOf(leaf)) {
+            for (let y = 0.35; y < height - 0.25; y += 0.42)
+                proud(mesh, 'metalDark', face, [0.06, width - 0.12], [y, y + 0.08], 0.018);
+            proud(mesh, 'lightSeam', face, [width - 0.07, width - 0.045], [0.08, height - 0.08], 0.006);
+            flushPull(mesh, 'metalDark', face, width - 0.2, 1.02);
+        }
+        hinges(mesh, leaf, 'metalDark');
+    },
+    /** Teak boards from foot to head, a long bar pull standing off them. */
+    boarded: (mesh, leaf) => {
+        slab(mesh, 'teak', [0, leaf.width], [0, leaf.height], [leaf.z0, leaf.z1]);
+        for (const face of facesOf(leaf)) {
+            boardJoints(mesh, leaf, face, 0.15);
+            if (leaf.flush) flushPull(mesh, 'metalDark', face, leaf.width - 0.08, 1.02);
+            else uprightPull(mesh, 'metalDark', face, leaf.width - 0.12, [0.45, 1.75]);
+        }
+        hinges(mesh, leaf, 'metalDark');
+    },
+    /** Cast bronze studded with square bosses in rows, a ring to pull it by. */
+    bronze: (mesh, leaf) => {
+        const { width, height } = leaf;
+        slab(mesh, 'amberBronze', [0, width], [0, height], [leaf.z0, leaf.z1]);
+        const [columns, rows] = [Math.max(2, Math.round(width / 0.3)), Math.max(4, Math.round(height / 0.36))];
+        for (const face of facesOf(leaf)) {
+            for (let column = 0; column < columns; column++)
+                for (let row = 0; row < rows; row++) {
+                    const [x, y] = [(width * (column + 0.5)) / columns, (height * (row + 0.5)) / rows];
+                    proud(mesh, 'amberBronze', face, [x - 0.035, x + 0.035], [y - 0.035, y + 0.035], 0.02);
+                }
+            handle(leaf, ringPull)(mesh, 'amberBronze', face, width - 0.12, 1);
+        }
+        hinges(mesh, leaf, 'amberBronze');
+    },
+    /** Old planks on three ledges, strap hinges of rusted iron across them, a ring to lift the latch. */
+    plank: (mesh, leaf) => {
+        const { width, height } = leaf;
+        slab(mesh, 'plankOld', [0, width], [0, height], [leaf.z0, leaf.z1]);
+        for (const face of facesOf(leaf)) {
+            boardJoints(mesh, leaf, face, 0.18);
+            for (const y of [0.25, height / 2, height - 0.3])
+                proud(mesh, 'plankOld', face, [0.04, width - 0.04], [y - 0.07, y + 0.07], 0.025);
+            if (!leaf.flush)
+                for (const y of [0.25, height - 0.3])
+                    proud(mesh, 'metalRust', face, [0, width * 0.62], [y - 0.025, y + 0.025], 0.03);
+            handle(leaf, ringPull)(mesh, 'metalRust', face, width - 0.1, 0.95);
+        }
+        hinges(mesh, leaf, 'metalRust');
+    },
+    /** A gate of weathered pales between two rails, the light coming through between them. */
+    paling: (mesh, leaf) => {
+        const { width, height, z0, z1 } = leaf;
+        const depth: Vec2 = [z0, z1];
+        slab(mesh, 'plankOld', [0, 0.07], [0, height], depth);
+        slab(mesh, 'plankOld', [width - 0.07, width], [0, height], depth);
+        for (const y of [0.3, height - 0.35])
+            slab(mesh, 'plankOld', [0.07, width - 0.07], [y - 0.045, y + 0.045], depth);
+        const pales = Math.max(2, Math.round((width - 0.14) / 0.12));
+        for (let pale = 0; pale < pales; pale++) {
+            const x = 0.07 + ((width - 0.14) * (pale + 0.5)) / pales;
+            slab(mesh, 'plankOld', [x - 0.036, x + 0.036], [0.06, height - 0.04], depth);
+        }
+        for (const face of facesOf(leaf)) proud(mesh, 'metalRust', face, [width - 0.1, width], [1.0, 1.08], 0.03);
+        hinges(mesh, leaf, 'metalRust');
+    },
+    /** Dark steel pressed in ribs, a barred hatch at eye height, a keypad glowing by the lever. */
+    security: (mesh, leaf) => {
+        const { width } = leaf;
+        const middle = width * 0.45;
+        const hatch: Vec2 = [middle - 0.13, middle + 0.13];
+        glazedBody(mesh, leaf, 'metalDark', hatch, [1.45, 1.65]);
+        for (const face of facesOf(leaf)) {
+            for (const y of [0.3, 0.55, 0.8])
+                proud(mesh, 'metalPaint', face, [0.08, width - 0.08], [y, y + 0.05], 0.006);
+            for (let bar = 1; bar < 4; bar++) {
+                const x = hatch[0] + ((hatch[1] - hatch[0]) * bar) / 4;
+                proud(mesh, 'metalPaint', face, [x - 0.008, x + 0.008], [1.45, 1.65], 0.012);
+            }
+            proud(mesh, 'neonCyan', face, [width - 0.1, width - 0.04], [1.22, 1.32], 0.012);
+            handle(leaf, lever)(mesh, 'chrome', face, width - 0.08, 1);
+        }
+        hinges(mesh, leaf, 'metalDark');
+    },
+    /** Teak with a round window ringed in chrome, a chrome bar pull. */
+    porthole: (mesh, leaf) => {
+        const [x, y, half] = [leaf.width / 2, 1.5, 0.15];
+        glazedBody(mesh, leaf, 'teak', [x - half, x + half], [y - half, y + half]);
+        for (const face of facesOf(leaf)) {
+            // The ring covers the corners of the square cut behind it.
+            mesh.torus('chrome', [x, y, face.z + face.out * 0.012], 0.19, 0.03, { axis: 'z' });
+            if (leaf.flush) flushPull(mesh, 'chrome', face, leaf.width - 0.08, 1.02);
+            else uprightPull(mesh, 'chrome', face, leaf.width - 0.09, [0.8, 1.25]);
+        }
+        hinges(mesh, leaf, 'chrome');
     },
     /** A door tiled like the walls round it, with a small brass knob. */
     dream: (mesh, leaf) => {

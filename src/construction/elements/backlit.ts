@@ -1,11 +1,13 @@
+import { type OpeningStyle, openingsOf } from '../../design/openingLooks';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SeededRandom } from '../../shared/random';
 import { rectOf } from '../../shared/rect';
-import type { Rect, Vec2 } from '../../types/geometry';
+import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { edgeAxis, openSpanOf, wallFaceNormal, wallFacePoint } from '../edgeFrame';
+import type { MeshBatcher } from '../MeshBatcher';
 import { glowColorOf } from './lighting';
 
 /**
@@ -70,15 +72,13 @@ export const drawBacklitPane = (
         ].map(([u, v]) => [u / scaleOf(options.glass)[0], v / scaleOf(options.glass)[1]]) as [Vec2, Vec2, Vec2, Vec2],
     );
     if (options.frame) {
-        const rim = 0.06;
-        const depth = 0.06;
-        mesh.box(options.frame, [-rim, bottom - rim, 0], [length + rim, bottom, depth]);
-        mesh.box(options.frame, [-rim, top, 0], [length + rim, top + rim, depth]);
-        mesh.box(options.frame, [-rim, bottom, 0], [0, top, depth]);
-        mesh.box(options.frame, [length, bottom, 0], [length + rim, top, depth]);
-    }
-    if (options.sill && bottom > 0.3)
-        mesh.box(options.frame ?? 'concrete', [-0.1, bottom - 0.08, 0], [length + 0.1, bottom - 0.02, options.sill]);
+        const style = openingsOf(context.info.record.zone).style;
+        const pane: FramedPane = { length, bottom, top, frame: options.frame, ceiling: context.ceilingHeight };
+        windowSurrounds[style](mesh, pane);
+        if (options.sill && bottom > 0.3 && !deepSurrounds.has(style))
+            mesh.box(options.frame, [-0.1, bottom - 0.08, 0], [length + 0.1, bottom - 0.02, options.sill]);
+    } else if (options.sill && bottom > 0.3)
+        mesh.box('concrete', [-0.1, bottom - 0.08, 0], [length + 0.1, bottom - 0.02, options.sill]);
     // The day it lets in: soft fill along it, and the room in front marked daylit.
     const area = length * (top - bottom);
     const count = Math.max(1, Math.round(length / 2.2));
@@ -94,6 +94,85 @@ export const drawBacklitPane = (
         });
     context.addNaturalLight(rectOf(0, 0, length, 2.5), 3 + Math.min(4, length * 0.4) + (top - bottom) * 0.4);
 };
+
+/** A framed pane in its own frame, as `drawBacklitPane` draws it, under a ceiling at `ceiling`. */
+type FramedPane = { length: number; bottom: number; top: number; frame: MaterialKey; ceiling: number };
+
+/**
+ * A frame `width` wide round the pane, `gap` out from its glass, standing `depth` out of the wall, its edges
+ * rounded by `rounding`.
+ */
+const rimOf = (mesh: MeshBatcher, pane: FramedPane, [width, depth, gap = 0]: number[], rounding = 0): void => {
+    const { length, bottom, top, frame } = pane;
+    const piece = (min: Vec3, max: Vec3) =>
+        rounding > 0 ? mesh.roundedBox(frame, min, max, rounding) : mesh.box(frame, min, max);
+    const [left, right, low, high] = [-gap, length + gap, bottom - gap, top + gap];
+    piece([left - width, low - width, 0], [right + width, low, depth]);
+    piece([left - width, high, 0], [right + width, high + width, depth]);
+    piece([left - width, low, 0], [left, high, depth]);
+    piece([right, low, 0], [right + width, high, depth]);
+};
+
+/** Glazing bars across the glass: upright ones about `across` apart, dividing it into `rows` one above another. */
+const barsOf = (mesh: MeshBatcher, pane: FramedPane, across: number, rows: number, [width, depth]: Vec2): void => {
+    const { length, bottom, top, frame } = pane;
+    const columns = Math.max(1, Math.round(length / across));
+    for (let column = 1; column < columns; column++) {
+        const x = (length * column) / columns;
+        mesh.box(frame, [x - width / 2, bottom, 0], [x + width / 2, top, depth]);
+    }
+    for (let row = 1; row < rows; row++) {
+        const y = bottom + ((top - bottom) * row) / rows;
+        mesh.box(frame, [0, y - width / 2, 0], [length, y + width / 2, depth]);
+    }
+};
+
+/** Two rows, split by a transom, on a pane taller than `from`; otherwise one. */
+const transomOver = (pane: FramedPane, from: number): number => (pane.top - pane.bottom > from ? 2 : 1);
+
+/** A block over the window running `overhang` past it each side, `rise` tall, clear of the ceiling. */
+const headOf = (mesh: MeshBatcher, pane: FramedPane, [overhang, rise, depth]: Vec3): void => {
+    const { length, top, frame, ceiling } = pane;
+    const high = Math.min(top + rise, ceiling - 0.02);
+    if (high > top + 0.02) mesh.box(frame, [-overhang, top, 0], [length + overhang, high, depth]);
+};
+
+/** The surrounds that stand deep out of the wall, with a sill of their own. */
+const deepSurrounds: ReadonlySet<OpeningStyle> = new Set(['reveal', 'lintel', 'stone', 'seam']);
+
+const windowSurrounds = {
+    architrave: (mesh, pane) => {
+        rimOf(mesh, pane, [0.06, 0.06]);
+        rimOf(mesh, pane, [0.1, 0.035, 0.06]);
+        barsOf(mesh, pane, 0.5, Math.max(1, Math.round((pane.top - pane.bottom) / 0.62)), [0.025, 0.045]);
+    },
+    steel: (mesh, pane) => {
+        rimOf(mesh, pane, [0.05, 0.06]);
+        barsOf(mesh, pane, 1.4, transomOver(pane, 1.6), [0.045, 0.07]);
+    },
+    reveal: (mesh, pane) => rimOf(mesh, pane, [0.16, 0.32]),
+    lintel: (mesh, pane) => {
+        rimOf(mesh, pane, [0.12, 0.2]);
+        headOf(mesh, pane, [0.5, 0.34, 0.26]);
+    },
+    stone: (mesh, pane) => {
+        rimOf(mesh, pane, [0.2, 0.05]);
+        headOf(mesh, pane, [0.28, 0.26, 0.09]);
+        if (pane.bottom > 0.2)
+            mesh.box(pane.frame, [-0.28, pane.bottom - 0.12, 0], [pane.length + 0.28, pane.bottom, 0.15]);
+    },
+    tiled: (mesh, pane) => rimOf(mesh, pane, [0.12, 0.035], 0.02),
+    timber: (mesh, pane) => {
+        rimOf(mesh, pane, [0.08, 0.05]);
+        barsOf(mesh, pane, 1.6, transomOver(pane, 1.2), [0.06, 0.05]);
+    },
+    seam: (mesh, pane) => {
+        const { length, bottom, top } = pane;
+        rimOf(mesh, pane, [0.14, 0.26]);
+        mesh.box('lightSeam', [0, top - 0.014, 0.17], [length, top, 0.21]);
+        mesh.box('lightSeam', [0, bottom, 0.17], [length, bottom + 0.014, 0.21]);
+    },
+} as const satisfies Record<OpeningStyle, (mesh: MeshBatcher, pane: FramedPane) => void>;
 
 /** How many metres one repeat of a glass's texture covers along and up it. */
 const scaleOf = (glass: BacklitGlass): Vec2 =>
@@ -263,7 +342,7 @@ export const letDaylightIn = (
     const layout =
         options.layout ??
         random.weighted(options.layouts ?? { ribbon: 2, tall: 3, clerestory: 2, wall: 1, squares: 1.2 });
-    const frame = options.frame ?? random.pick(['metalPaint', 'metalDark', 'concrete', 'plaster'] as const);
+    const frame = options.frame ?? random.pick(openingsOf(context.info.record.zone).frames);
     const style = { glass, frame, strength: options.strength };
     const notOpen = (side: Side) => context.info.edges[side].shape.kind !== 'open';
     const solid = options.sides

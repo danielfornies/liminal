@@ -17,6 +17,13 @@ export const doorMotion = {
         sauna: 1,
         gate: 1.35,
         dream: 1.6,
+        blast: 2.2,
+        boarded: 1.4,
+        bronze: 1.6,
+        plank: 1.3,
+        paling: 1.2,
+        security: 1.2,
+        porthole: 1,
     } satisfies Record<DoorStyle, number>,
     /**
      * How a door's motion stretches that: a slide runs on rollers a little quicker than a swing, and a

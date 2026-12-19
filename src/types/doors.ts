@@ -1,6 +1,22 @@
 import type { Vec2 } from './geometry';
 
-export const doorStyles = ['panel', 'grand', 'flush', 'glass', 'metal', 'sauna', 'gate', 'dream'] as const;
+export const doorStyles = [
+    'panel',
+    'grand',
+    'flush',
+    'glass',
+    'metal',
+    'sauna',
+    'gate',
+    'dream',
+    'blast',
+    'boarded',
+    'bronze',
+    'plank',
+    'paling',
+    'security',
+    'porthole',
+] as const;
 /** What a door is made of and how it is hung: it sets its leaf, its handles and its sounds. */
 export type DoorStyle = (typeof doorStyles)[number];
 

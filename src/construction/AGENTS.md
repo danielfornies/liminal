@@ -70,7 +70,7 @@ What the zone builds has its arrises rounded as `form.edgeRadius` asks, so a hal
 stone or eased concrete rather than cut card:
 
 - the jambs of bare openings, edge walls' wide ones and those in `buildInteriorWall`, round into their reveal
-  from sill to head (`JambRounding` in `walls.ts`); a door's casing covers its jambs, so those stay square;
+  from sill to head (`JambRounding` in `walls.ts`); a door's jambs stay square, cased or bare;
 - square columns, gallery and deck piers and the baths' tiled pillars are drawn with
   `MeshBatcher.roundedPillar`, an upright box whose four vertical edges round off.
 
@@ -150,8 +150,23 @@ Each zone's stair looks are in `design/stairLooks.ts`, and its pendant and bulb 
 room keeps one stair look, and every guard it leaves to the builder, naming neither a style nor a material,
 takes that look's guard: its balconies, bridges and pool edges are railed as its stairs are (`guardFor`).
 
-A new zone gets looks of its own in both files. Where none of these suits it, give it a form, guard, column or
-fitting of its own here rather than reusing another place's signature.
+Doorways and windows follow the same rule. Each zone hangs its own kind of door (`design/doors.ts`, the
+leaves in `elements/doors.ts`). Each frames its doorways and windows alike, in one of the styles of
+`design/openingLooks.ts`:
+
+| Style | Doorway casing (`elements/casings.ts`) | Window surround (`backlit.ts`) | Where |
+| --- | --- | --- | --- |
+| `architrave` | moulded, on plinth blocks under a corniced head | a moulded surround round small panes | hotel, palace, home |
+| `steel` | a pressed-steel frame | slim mullions and a transom | offices, shops, the city |
+| `tiled` | a band of tile rounded over at its edges | the same band | the baths and the Tiled Dream |
+| `timber` | plain boards under a head board | a timber cross | the sauna, the land, the fair, the caves |
+| `stone` | a broad flat surround under a lintel | the same, over a projecting sill | amber halls, desert |
+| `lintel` | a bare reveal under a heavy cast lintel | a deep box under the same lintel | concrete halls |
+| `seam` | a bare reveal lined with cold light, a lit line above | a deep box lit along its head and sill | megastructure |
+| `reveal` | nothing but the bare reveal | a deep box | sewers, canyons |
+
+A new zone gets looks of its own in all three files. Where none of these suits it, give it a form, guard,
+column, fitting, leaf or style of its own here rather than reusing another place's signature.
 
 Natural things are never boxes or plain uprights. `elements/nature.ts` builds these kinds of form:
 

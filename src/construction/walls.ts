@@ -6,6 +6,7 @@ import type { Axis, Vec2, Vec3 } from '../types/geometry';
 import type { Side } from '../types/world';
 import type { ChunkContext } from './ChunkContext';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from './edgeFrame';
+import { addDoorCasing } from './elements/casings';
 import { addThreshold } from './elements/doors';
 import type { BoxFace } from './MeshBatcher';
 import type { Quad } from './quads';
@@ -649,32 +650,7 @@ export const buildEdgeWall = (context: ChunkContext, side: Side): void => {
             level,
         );
     }
-    if (span && context.info.edges[side].shape.kind === 'door') buildDoorFrame(context, side, span, [level, height]);
+    if (span && context.info.edges[side].shape.kind === 'door')
+        addDoorCasing(context, { side, span, level, height, top: edgeWallHeight(context, side) });
     addThreshold(context, side);
-};
-
-/** A door's casing inside the opening, and its moulded architrave, plinth blocks and head on the wall face. */
-const buildDoorFrame = (context: ChunkContext, side: Side, [start, end]: Vec2, [level, height]: Vec2) => {
-    const width = 0.07;
-    const piece = (along: Vec2, vertical: Vec2, depth: Vec2, rounding = 0) => {
-        const min = wallFacePoint(side, along[0], vertical[0], depth[0]);
-        const max = wallFacePoint(side, along[1], vertical[1], depth[1]);
-        if (rounding > 0) context.mesh.roundedBox('doorFrame', min, max, rounding);
-        else context.mesh.box('doorFrame', min, max);
-    };
-    const casing: Vec2 = [-worldConfig.wallHalfThickness, 0.012];
-    // A hair into the opening, so the casing's faces never share a plane with the wall's reveal and flicker.
-    const proud = 0.002;
-    piece([start - width, start + proud], [level, height + width], casing);
-    piece([end - proud, end + width], [level, height + width], casing);
-    piece([start - width, end + width], [height - proud, height + width], casing);
-    for (const [a, b] of [
-        [start - 0.16, start - 0.02],
-        [end + 0.02, end + 0.16],
-    ] as Vec2[]) {
-        piece([a, b], [level + 0.2, height + 0.14], [0, 0.04], 0.012);
-        piece([a - 0.01, b + 0.01], [level, level + 0.22], [0, 0.055], 0.01);
-    }
-    piece([start - 0.16, end + 0.16], [height + 0.02, height + 0.16], [0, 0.04], 0.012);
-    piece([start - 0.2, end + 0.2], [height + 0.16, height + 0.2], [0, 0.065], 0.01);
 };

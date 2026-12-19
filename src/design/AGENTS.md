@@ -23,6 +23,7 @@ the save, physics, doors and unease.
 | `groundCover.ts` | The grass and moss open land grows, and the young trees and ferns a wood sends out into the land beside it |
 | `stairLooks.ts` | Each zone's kinds of stair, in form and finish, and the guard of every rail its rooms leave to the builder |
 | `lampLooks.ts` | Each zone's pendant and bulb: a lantern in the palace, an enamel shade in the back-of-house, a ring of light in the megastructure |
+| `openingLooks.ts` | How each zone cases its doorways and frames its windows |
 | `weather.ts` | What weather each open place can have, what each weather does, and how it turns |
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
 | `music.ts`, `musicLibrary.ts` | What music suits each zone, each recording's zones and moods, kindred moods, the timing and how the music gives way to recorded sounds; the library is written by the import script |
@@ -189,12 +190,20 @@ climb and descend is in [`archetypes/AGENTS.md`](archetypes/AGENTS.md) § Rooms 
 Doorways hang real doors (`doors.ts`). They hang almost always between different places, and inside a theme
 as often as it is used to: every hotel room has one, a spa hall rarely does. Each zone has its own kind:
 
-- panelled wood in the hotel, gilded double doors in the palace, and grand double doors in the amber halls;
+- panelled wood in the hotel, and gilded double doors in the palace;
+- bronze studded with bosses in the amber halls, and boarded teak in the concrete halls;
 - veneered office doors with a glass slit;
-- glass doors in the baths and the furniture store, pine and glass at the sauna;
-- steel fire doors in the back-of-house, the car park and the megastructure, and steel doors in the
-  megablocks and the caves;
-- iron gates in the sewers and the canyons, and gates between open-air places.
+- teak doors with a porthole in the baths, glass doors in the arcade and the furniture store, and pine and
+  glass at the sauna;
+- steel fire doors in the back-of-house, the car park and the alleys;
+- steel security doors with a barred hatch and a glowing keypad in the megablocks;
+- blast doors with a seam of cold light in the megastructure;
+- ledged plank doors on strap hinges in the caves;
+- iron gates in the streets, the sewers, the canyons, the desert and the fair, and paling gates in the
+  fields and the forest.
+
+Its doorways are cased, and its windows framed, in its own style (`openingLooks.ts`, see
+`construction/AGENTS.md` § Each place builds in its own idiom).
 
 Openings wider than 1.5 m hang a pair of leaves.
 
