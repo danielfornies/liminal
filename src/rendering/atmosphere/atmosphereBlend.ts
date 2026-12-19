@@ -42,9 +42,11 @@ export const channels = {
     heat: afterParticles + 5,
     /** How dark the place goes where no lamp reaches (`Atmosphere.darkness`). CPU only: the light field bakes it. */
     darkness: afterParticles + 6,
+    /** The colour the final grade gives the shadows and middle tones (`Atmosphere.grade.shade`), CPU only. */
+    shade: afterParticles + 7,
 } as const;
 
-export const vectorLength = channels.darkness + 1;
+export const vectorLength = channels.shade + 3;
 /** Enough layers for every particle kind: the particle shaders read their density on the GPU. */
 export const textureLayers = Math.ceil(afterParticles / 4);
 
@@ -85,6 +87,7 @@ export const atmosphereVector = (zone: ZoneId): Float32Array => {
     vector[channels.stars] = atmosphere.sky.stars;
     vector[channels.clouds] = atmosphere.sky.clouds;
     vector.set(atmosphere.grade.tint, channels.tint);
+    vector.set(atmosphere.grade.shade ?? [1, 1, 1], channels.shade);
     for (const kind of particleKinds) vector[particleChannels[kind]] = atmosphere.particles[kind] ?? 0;
     vector[channels.wind] = atmosphere.weather?.wind ?? 0;
     vector[channels.heat] = atmosphere.weather?.heat ?? 0;

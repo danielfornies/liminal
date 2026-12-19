@@ -107,7 +107,15 @@ export class AtmosphereRig {
     }
 
     get tint(): Vec3 {
-        const at = channels.tint;
+        return this.colorAt(channels.tint);
+    }
+
+    /** The colour of the shadows in the places in view (`Atmosphere.grade.shade`). */
+    get shade(): Vec3 {
+        return this.colorAt(channels.shade);
+    }
+
+    private colorAt(at: number): Vec3 {
         return [this.adapted[at], this.adapted[at + 1], this.adapted[at + 2]];
     }
 

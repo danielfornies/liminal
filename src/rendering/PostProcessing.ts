@@ -27,7 +27,15 @@ import type { QualityPreset } from './quality';
 
 /** `heat`, from 0 to 1, is how strongly the air shimmers over hot ground far off. */
 /** `dread`, from 0 to 1, closes the dark in from the edges of the view and drains its colour. */
-export type GradeSettings = { seconds: number; tint: Vec3; underwaterIntensity: number; heat: number; dread?: number };
+/** `shade` is the colour of the shadows in the places in view (`Atmosphere.grade.shade`). */
+export type GradeSettings = {
+    seconds: number;
+    tint: Vec3;
+    shade: Vec3;
+    underwaterIntensity: number;
+    heat: number;
+    dread?: number;
+};
 
 /**
  * Whether every channel is a number, read from the bits so no compiler can assume it away. One NaN pixel
@@ -341,6 +349,7 @@ export class PostProcessing {
                 u_time: { value: 0 },
                 u_resolution: { value: new Vector2(size.x, size.y) },
                 u_tint: { value: new Vector3(1, 1, 1) },
+                u_shade: { value: new Vector3(1, 1, 1) },
                 u_grainIntensity: { value: 0.02 },
                 u_vignetteIntensity: { value: 0.55 },
                 u_aberrationIntensity: { value: 0.01 },
@@ -379,6 +388,7 @@ export class PostProcessing {
         const { uniforms } = this.grade;
         uniforms.u_time.value = settings.seconds;
         uniforms.u_tint.value.set(...settings.tint);
+        uniforms.u_shade.value.set(...settings.shade);
         uniforms.u_underwaterIntensity.value = settings.underwaterIntensity;
         uniforms.u_heat.value = settings.heat;
         uniforms.u_dread.value = settings.dread ?? 0;

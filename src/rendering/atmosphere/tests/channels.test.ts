@@ -17,6 +17,7 @@ describe('atmosphere channels', () => {
             zenith: 3,
             particles: particleKinds.length,
             tint: 3,
+            shade: 3,
         };
         const taken = new Set<number>();
         for (const [name, start] of Object.entries(channels) as [keyof typeof channels, number][]) {

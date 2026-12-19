@@ -39,6 +39,9 @@ Every surface is lit by the air of its own place. The haze is marched along each
 place it crosses. The sky dome shows each place's own zenith, with stars over the night. Only what belongs to
 the eye follows the player: exposure and grade adapt, gradually, to the places in view.
 
+A place can give its shadows a colour of their own while its lights stay white (`grade.shade` in
+`types/zones.ts`). The pool halls sink into olive-green in their corners, and the night pools into olive murk.
+
 The eye also copes with glare. It meters the view itself, centre-weighted. Where a place is brighter than
 comfortable even at its own exposure, as a white-tiled pool hall under a skylight is, it stops down part of
 the way, quickly, and opens again slowly (`eyeConfig` in `EyeAdaptation.ts`). It never opens beyond a

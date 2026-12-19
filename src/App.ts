@@ -627,6 +627,7 @@ export class App {
         this.post.render({
             seconds: this.seconds,
             tint: [r * dimmed, g * dimmed, b * dimmed],
+            shade: this.atmosphere.shade,
             underwaterIntensity: this.player.isUnderwater ? 1 : 0,
             heat: this.atmosphere.heat,
             dread: this.uneaseEffects.dread,

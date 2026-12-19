@@ -58,9 +58,11 @@ export type Atmosphere = {
     reflection: { intensity: number };
     /**
      * The final image: `tint` multiplies each channel, `saturation` and `contrast` are factors around 1,
-     * `vignette` darkens the borders from 0 to 1.
+     * `vignette` darkens the borders from 0 to 1. `shade` multiplies only the shadows and middle tones,
+     * fading out towards white, so dark corners take a colour of their own while the lights stay clean.
+     * Left out, the shadows keep the colour of the light.
      */
-    grade: { tint: Vec3; saturation: number; contrast: number; vignette: number };
+    grade: { tint: Vec3; shade?: Vec3; saturation: number; contrast: number; vignette: number };
     /**
      * How thick each kind of particle hangs in the air, by kind; rain comes and goes in showers. Each kind
      * shows all its motes at the density `particleLooks` gives it (`rendering/weather/particleLooks.ts`).

@@ -2,6 +2,8 @@ uniform sampler2D tDiffuse;
 uniform float u_time;
 uniform vec2 u_resolution;
 uniform vec3 u_tint;
+// The place's colour for its shadows and middle tones, fading out towards white.
+uniform vec3 u_shade;
 uniform float u_grainIntensity;
 uniform float u_vignetteIntensity;
 // From 0 to 1: the dark closing in from the edges and the colour draining, in an uneasy moment.
@@ -114,6 +116,7 @@ void main() {
     color = 1.0 - (1.0 - color) * (1.0 - halo);
 
     color *= u_tint;
+    color *= mix(u_shade, vec3(1.0), smoothstep(0.1, 0.9, dot(color, lumaWeights)));
     color = mix(color, color * vec3(0.35, 0.75, 0.85) + vec3(0.0, 0.05, 0.07), u_underwaterIntensity);
     float vignette = smoothstep(0.9 - 0.3 * u_dread, 0.25 - 0.15 * u_dread, length(fromCenter * vec2(1.0, 0.85)));
     color *= mix(1.0, vignette, min(1.0, u_vignetteIntensity + 0.4 * u_dread));
