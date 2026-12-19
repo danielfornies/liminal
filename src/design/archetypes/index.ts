@@ -37,6 +37,7 @@ import { spaArchetypes } from './spa';
 import { spaSuiteArchetypes } from './spaSuites';
 import { streetArchetypes } from './street';
 import { surrealArchetypes } from './surreal';
+import { sweepArchetypes } from './sweeps';
 
 /**
  * An archetype that first climbs to any raised opening it is not built to reach itself (see
@@ -94,6 +95,7 @@ export const archetypes = dressed({
     ...poolroomArchetypes,
     ...surrealArchetypes,
     ...burrowArchetypes,
+    ...sweepArchetypes,
     ...levelArchetypes,
     ...exitArchetypes,
     ...bedroomArchetypes,

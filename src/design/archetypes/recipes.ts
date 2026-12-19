@@ -524,7 +524,7 @@ export const claimFreeSpot = (
 export type Trail = { side: Side; points: Vec2[] };
 
 /**
- * A winding trail from every opening of the chunk to `hub`, `halfWidth` either side of it kept clear of
+ * A trail winding in a smooth curve from every opening of the chunk to `hub`, `halfWidth` either side of it kept clear of
  * anything placed later, so trees, stalls or rubble never cut one opening off from another. A trail enters
  * a doorway at its middle and an open side anywhere along it.
  */
@@ -541,16 +541,25 @@ export const layTrails = (context: ChunkContext, hub: Vec2, halfWidth: number, s
         const [nx, , nz] = wallFaceNormal(side);
         const entry: Vec2 = { n: [along, 0], s: [along, size], w: [0, along], e: [size, along] }[side] as Vec2;
         const inside: Vec2 = [entry[0] + nx * 2.4, entry[1] + nz * 2.4];
-        const wander = random.range(-2, 2);
+        const wander = random.range(-3, 3);
         const middle: Vec2 = [(inside[0] + hub[0]) / 2 + nz * wander, (inside[1] + hub[1]) / 2 + nx * wander];
         const points: Vec2[] = [];
+        // A smooth curve through the corners, so the trail swings rather than turning on a point.
         const corners = [entry, inside, middle, hub];
         for (let leg = 0; leg < corners.length - 1; leg++) {
-            const [from, to] = [corners[leg], corners[leg + 1]];
+            const [before, from, to, after] = [-1, 0, 1, 2].map(
+                (offset) => corners[Math.min(corners.length - 1, Math.max(0, leg + offset))],
+            );
             const steps = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / step));
             for (let index = 0; index < steps; index++) {
                 const t = index / steps;
-                points.push([from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t]);
+                const along = (axis: 0 | 1) =>
+                    0.5 *
+                    (2 * from[axis] +
+                        (to[axis] - before[axis]) * t +
+                        (2 * before[axis] - 5 * from[axis] + 4 * to[axis] - after[axis]) * t * t +
+                        (3 * from[axis] - before[axis] - 3 * to[axis] + after[axis]) * t * t * t);
+                points.push([along(0), along(1)]);
             }
         }
         points.push(hub);

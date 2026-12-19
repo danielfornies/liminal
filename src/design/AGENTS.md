@@ -13,6 +13,7 @@ the save, physics, doors and unease.
 | `transitions.ts` | How two zones meet |
 | `elevation.ts` | How the world rises and falls |
 | `finishes.ts` | Which of its zone's finishes a wing is done out in |
+| `winding.ts` | Stretches of the world where the ways curve and slant, several rooms in a row |
 | `moods.ts` | What each place feels like, and what that does to its rooms, lamps, oddities, music and unease |
 | `zones/*.ts` | Each zone's height, enclosure, materials, form, edge odds, footsteps, soundscape and atmosphere, grouped by family |
 | `doors.ts` | Which doorways hang doors, and each zone's kind of door |
@@ -241,6 +242,17 @@ dead end (`ChunkContext.withFrame`), and the room's mood raises or lowers them. 
 shifts, and never reach home. Only a thing standing on its own comes apart: nothing walked on, no door,
 nothing the size of a room. A room may ask for it outright with `PropPlacement.decay`, or keep a prop whole
 with `decay: 'whole'`.
+
+## Winding stretches
+
+The world is not all square halls. In about a third of it (`windingConfig.share`), in stretches some four
+chunks across, the rooms that sweep a way through solid mass are ten times likelier (`winds`, see
+`archetypes/AGENTS.md` § Ways that bend). There several come in a row, so a corridor curves on through them,
+a street bends between its blocks or slants across, before the halls square up again (`winding.ts`).
+
+Where such a room meets an open edge, the way crosses it at a point and width the edge itself decides,
+hashed from the seed and the edge (`mouthsOf` in `archetypes/sweeps.ts`). Two of them side by side then meet
+in one street, and a street beyond sees a frontage either side of the way.
 
 ## Finishes
 

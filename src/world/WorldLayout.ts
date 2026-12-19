@@ -25,6 +25,7 @@ import { moodConfig, moodedOdds, roomMood, wingMood } from '../design/moods';
 import { type Dream, useDream } from '../design/presets';
 import { chunkStrangeness } from '../design/strangeness';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
+import { windingOdds } from '../design/winding';
 import {
     bedroomConfig,
     type EdgeOdds,
@@ -822,7 +823,7 @@ export class WorldLayout {
                 hashUnit(this.seed, coordinates.x, coordinates.z, 'descent') < elevationConfig.descentChance;
             if (descending.length && descends)
                 return Object.fromEntries(descending.map(({ id, weight }) => [id, weight]));
-            return archetypeWeights(zone);
+            return windingOdds(this.seed, coordinates, archetypeWeights(zone));
         }
         if (hashUnit(this.seed, coordinates.x, coordinates.z, 'connector') < elevationConfig.connectorChance)
             return connectorWeights(zone);

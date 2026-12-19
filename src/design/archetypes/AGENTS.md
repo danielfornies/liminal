@@ -28,6 +28,7 @@ has things left on its furniture and, on open land, grows its grass and moss. A 
 | `connector` | It is built to climb to openings above its floor; its odds among its zone's climbing rooms. |
 | `takesStairs: false` | No room for a stair tower, so the layout keeps it off the low side of a level change. |
 | `descender` | It falls through a shaft to a neighbour storeys below: `{ weight, drops }`. |
+| `winds` | Its way curves or slants through solid mass; a winding stretch of the world favours it (`design/winding.ts`). |
 | `sameInEveryWorld` | Its random stream leaves out the seed, as for the bedroom and the house. |
 
 Shared layout helpers are in `recipes.ts`: axis frames, grids, partitions, cellular plans, claiming spots,
@@ -161,6 +162,28 @@ The halls and the way across the chamber are kept clear of anything placed later
 That includes what is set down by checking the floor rather than claiming it, such as furniture adrift in the
 water. None of them climb (`takesStairs: false`). They are rare, so dead ends, which favour a zone's rarer
 rooms, find them more often.
+
+## Ways that bend
+
+Most zones that are built rather than grown have a room that breaks the grid (`sweeps.ts`). The chunk is
+solid but for one way swept through it, walled in the zone's own finish, and the way takes one of three forms:
+
+- **curved**: a single sweep, a bow or an S between two openings, swelling and pinching as it goes; to three
+  or four openings, ways that curl into a round hall from the same hand, like the arms of a pinwheel, and
+  wind round a pier in its middle if it is wide;
+- **angled**: straight in from each opening, then on the slant, mitred at every bend; facing openings zigzag,
+  perhaps through a hall set askew, and three or four meet in a hall of five, six or eight sides turned off
+  the grid;
+- **round**: a ring of corridor round a great drum, or a rotunda round a pier.
+
+Each zone weighs the forms as suits it: the offices, service corridors, concrete halls, megastructure and
+megablocks slant; the baths, hotel, palace, store and sewers curve. Out of doors the mass is blocks of
+buildings with rows of windows, so the night streets bend, the alleys go crooked and the megablocks' canyon
+streets slant, lit by street lamps or bulbs on the walls; the desert's lanes wind under the open sky.
+
+`construction/elements/sweep.ts` traces the walls from the way's distance field (see
+`construction/AGENTS.md`). A strip along the middle of every way is kept clear, so whatever dresses the room
+never cuts one opening off from another. None of them climb (`takesStairs: false`).
 
 ## Rooms on more than one level
 

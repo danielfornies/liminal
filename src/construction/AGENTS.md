@@ -11,7 +11,7 @@ directory holds the pieces it is made from.
 | `MeshBatcher.ts` | The geometry primitives: boxes (eased inside softened props), bevelled and rounded boxes, rounded pillars, lathes, tubes, tori, extrusions, polygons, walls |
 | `Placement.ts` | Claimed floor, so nothing is placed on top of something else |
 | `shell.ts`, `walls.ts`, `edgeFrame.ts`, `softening.ts` | The room's shell, its openings and its softened corners and coves |
-| `elements/` | Building pieces: stairs, ramps, galleries, levels, pools, lighting, fittings, doors, nature, rock, caves, burrows |
+| `elements/` | Building pieces: stairs, ramps, galleries, levels, pools, lighting, fittings, doors, nature, rock, caves, burrows, sweeps |
 | `props/` | Furniture and objects, one file per kind of place |
 | `floorPlan/` | Corridors, rooms and doors laid out on a 0.5 m grid |
 | `sculpt/` | Signed distance fields meshed by surface nets, for figures, sculptures and caves; decays for sculptures and for any prop |
@@ -138,6 +138,11 @@ column of its own here rather than reusing another place's signature.
 - `descent.ts`: the passage from the foot of a shaft to the neighbour below.
 - `breach.ts`: a floor or an edge wall broken round something gone through it by force, dished in or heaved
   out (`addFloorBreach`, `addWallBreach`). See `design/AGENTS.md` § Dreams and oddities.
+- `sweep.ts`: a chunk of solid mass with a way swept through it, curving or slanting between its openings
+  (`buildSweep`). The way is a distance field over the floor. Its walls are traced along the field's zero
+  line on a 20 cm grid, shaded smooth along curves and broken sharp at corners, so any curve or angle comes
+  out clean. Out of doors the mass is roofed and windowed as blocks of buildings (`windowsAlong`), and where
+  an edge stands open it shows the neighbour a face of its own.
 - `backlit.ts`: glass the sun shines through from somewhere unseen, on edge walls (`addBacklitWindow`,
   `letDaylightIn`), on any wall line (`addBacklitPanel`) and overhead (`addBacklitCeiling`). Each pane lights
   the room in front of it with daylight fill and marks it daylit.

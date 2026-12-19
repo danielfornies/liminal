@@ -31,6 +31,11 @@ export type Archetype = {
      * `context.info.edges[side].level` gives it below the floor.
      */
     descender?: { weight: number; drops: [number, number] };
+    /**
+     * Set for rooms whose way curves or slants through solid mass between the openings: in a winding stretch
+     * of the world their odds rise, so several come in a row (see `design/winding.ts`).
+     */
+    winds?: true;
     /** Built the same in every world: its random stream leaves out the world's seed. */
     sameInEveryWorld?: boolean;
     build: (context: ChunkContext) => void;
