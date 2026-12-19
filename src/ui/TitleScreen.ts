@@ -1,4 +1,5 @@
 import { type PresetId, presetIds, worldPreset } from '../design/presets';
+import { clamp } from '../shared/math';
 import { element } from './dom';
 
 export type TitleScreenActions = { enter: () => void; newWorld: (seedText: string, preset: PresetId) => void };
@@ -15,15 +16,6 @@ const controls = [
     ['Esc', 'pause'],
 ] as const;
 
-/** How many cells the loading bar is drawn with. */
-const progressCells = 24;
-
-/** Loading progress as a row of characters, like an old terminal. */
-const progressBar = (fraction: number): string => {
-    const filled = Math.round(Math.min(1, Math.max(0, fraction)) * progressCells);
-    return '▓'.repeat(filled) + '░'.repeat(progressCells - filled);
-};
-
 /**
  * The orange date a film camera burns into the corner of a print: today's month and day, in a year of the
  * nineties that belongs to this world, so every world was photographed in its own year.
@@ -35,7 +27,7 @@ export const dateStamp = (seed: number, today = new Date()): string => {
 
 /**
  * The dreamer's overlay, shared by the title and end screens: the world behind it faded and out of focus,
- * grain, a light leak, and the camera's date in the corner.
+ * haze, grain, a light leak, and the camera's date in the corner.
  */
 export const dreamOverlay = (className: string, seed: number, children: (Node | string)[]): HTMLDivElement =>
     element('div', { className: `title-screen ${className}` }, [
@@ -67,11 +59,7 @@ export const murmur = (line: HTMLElement, text: string): void => {
  */
 export class TitleScreen {
     private readonly root: HTMLDivElement;
-    private readonly progress = element('div', {
-        className: 'progress',
-        text: progressBar(0),
-        attributes: { 'aria-hidden': 'true' },
-    });
+    private readonly progress = element('div', { className: 'progress', attributes: { 'aria-hidden': 'true' } });
     private readonly status = element('p', {
         className: 'status',
         text: 'Generating surfaces…',
@@ -130,7 +118,7 @@ export class TitleScreen {
     }
 
     showProgress(fraction: number, message: string): void {
-        this.progress.textContent = progressBar(fraction);
+        this.progress.style.setProperty('--progress', String(clamp(fraction, 0, 1)));
         murmur(this.status, message);
     }
 

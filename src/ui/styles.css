@@ -34,8 +34,9 @@ body {
 }
 
 /*
- * The title and end screens: the paused world behind them as a faded, out-of-focus print, with grain,
- * scanlines, a slow tracking band, a light leak, and the date a film camera burns into the corner.
+ * The title and end screens: the paused world behind them as a faded, out-of-focus print, half remembered:
+ * soft light swimming across it, edges that dim and brighten like breath, fine grain, a light leak, and the
+ * date a film camera burns into the corner.
  */
 .title-screen {
     position: fixed;
@@ -55,32 +56,27 @@ body {
     transition-duration: 0.7s;
 }
 
-/* Scanlines. */
+/* Haze: pools of soft light swimming slowly over the picture, as behind closed eyes in a sunlit room. */
 .title-screen::before {
     content: '';
     position: absolute;
-    inset: 0;
-    background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px);
+    inset: -25%;
+    background:
+        radial-gradient(circle at 32% 38%, rgba(255, 198, 156, 0.13), transparent 34%),
+        radial-gradient(circle at 68% 58%, rgba(178, 164, 232, 0.1), transparent 38%),
+        radial-gradient(circle at 46% 78%, rgba(150, 214, 204, 0.07), transparent 36%);
+    mix-blend-mode: screen;
+    animation: drift 41s ease-in-out infinite alternate;
     pointer-events: none;
 }
 
-/* A tracking band rolling down the picture, as on a worn tape. */
+/* The edges of sight dimming and clearing like slow breath, so only the middle is ever quite there. */
 .title-screen::after {
     content: '';
     position: absolute;
-    left: 0;
-    right: 0;
-    top: -24vh;
-    height: 20vh;
-    background: linear-gradient(
-        to bottom,
-        transparent,
-        rgba(255, 248, 235, 0.025) 40%,
-        rgba(255, 248, 235, 0.06) 50%,
-        rgba(255, 248, 235, 0.025) 60%,
-        transparent
-    );
-    animation: tracking 13s linear infinite;
+    inset: 0;
+    background: radial-gradient(ellipse 72% 68% at 50% 48%, transparent 42%, rgba(12, 8, 16, 0.6) 100%);
+    animation: dim 11s ease-in-out infinite alternate;
     pointer-events: none;
 }
 
@@ -94,6 +90,12 @@ body {
     opacity: 0.11;
     animation: grain 0.9s steps(1) infinite;
     pointer-events: none;
+}
+
+/* The title screens' grain is finer and quieter: film, not a set between channels. */
+.title-screen .grain {
+    opacity: 0.07;
+    animation-duration: 1.4s;
 }
 
 .title-screen .light-leak {
@@ -124,16 +126,15 @@ body {
         sans-serif;
     letter-spacing: 0.36em;
     white-space: nowrap;
-    color: rgba(236, 229, 214, 0.86);
+    color: rgba(240, 232, 220, 0.84);
     text-shadow:
-        -1.5px 0 rgba(255, 70, 70, 0.32),
-        1.5px 0 rgba(80, 220, 230, 0.28),
-        0 0 18px rgba(255, 236, 210, 0.32),
-        0 0 64px rgba(255, 220, 180, 0.14);
+        0 0 6px rgba(255, 238, 215, 0.42),
+        0 0 26px rgba(255, 214, 180, 0.28),
+        0 0 84px rgba(255, 186, 160, 0.16);
     filter: blur(0.8px);
     animation:
         breathe 12s ease-in-out infinite alternate,
-        flicker 10s linear infinite;
+        focus 9s ease-in-out infinite;
 }
 
 /* The title seen twice, as by eyes that will not quite focus. */
@@ -157,17 +158,27 @@ body {
     text-shadow: 0 0 10px rgba(255, 230, 200, 0.18);
 }
 
+/* Loading progress: a hairline of light drawn slowly across, its end glowing. */
 .title-screen .progress {
-    margin-top: 10px;
-    font: 11px / 1 var(--mono);
-    color: var(--paper-faint);
-    white-space: nowrap;
+    position: relative;
+    width: min(240px, 60%);
+    height: 1px;
+    margin-top: 16px;
+    background: rgba(232, 225, 211, 0.1);
+}
+
+.title-screen .progress::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: calc(var(--progress, 0) * 100%);
+    background: linear-gradient(to right, transparent, rgba(255, 236, 210, 0.75));
+    box-shadow: 0 0 8px rgba(255, 220, 180, 0.55);
+    transition: width 0.9s ease-out;
 }
 
 .title-screen.loading .progress::after {
-    content: '_';
-    margin-left: 4px;
-    animation: blink 1.1s steps(1) infinite;
+    animation: glimmer 2.6s ease-in-out infinite;
 }
 
 .title-screen:not(.loading) .progress,
@@ -215,7 +226,7 @@ body {
 
 .title-screen button:not(:disabled):is(:hover, :focus-visible)::before {
     opacity: 1;
-    animation: blink 1.1s steps(1) infinite;
+    animation: glimmer 2.6s ease-in-out infinite;
 }
 
 /* The first choice is the one the cursor rests on until another is pointed at. */
@@ -373,6 +384,7 @@ body {
     .title-screen *,
     .title-screen *::before,
     .title-screen *::after,
+    .title-screen::before,
     .title-screen::after,
     .minimap,
     .minimap *,
@@ -395,38 +407,15 @@ body {
     }
 }
 
-@keyframes flicker {
+@keyframes focus {
     0%,
     100% {
-        opacity: 1;
-        transform: none;
+        opacity: 0.96;
+        filter: blur(0.6px);
     }
-    41% {
-        opacity: 1;
-    }
-    41.4% {
-        opacity: 0.45;
-    }
-    41.8% {
-        opacity: 0.95;
-    }
-    42.3% {
-        opacity: 0.6;
-    }
-    43% {
-        opacity: 1;
-    }
-    86% {
-        transform: none;
-    }
-    86.3% {
-        transform: translateX(-4px) skewX(7deg);
-    }
-    86.6% {
-        transform: translateX(3px) skewX(-3deg);
-    }
-    87% {
-        transform: none;
+    50% {
+        opacity: 0.8;
+        filter: blur(2.2px);
     }
 }
 
@@ -473,12 +462,27 @@ body {
     }
 }
 
-@keyframes tracking {
+@keyframes drift {
     from {
-        transform: translateY(0);
+        transform: translate(-4%, 2%) rotate(0deg) scale(1);
     }
     to {
-        transform: translateY(150vh);
+        transform: translate(5%, -3%) rotate(9deg) scale(1.12);
+    }
+}
+
+@keyframes dim {
+    from {
+        opacity: 0.75;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes glimmer {
+    50% {
+        opacity: 0.35;
     }
 }
 
@@ -518,7 +522,7 @@ body {
     color: rgba(232, 225, 211, 0.9);
 }
 
-/* The map: a faded plan, grained and scanlined like the title screen, dissolving into the dark. */
+/* The map: a faded plan, grained and faintly lined like old paper, dissolving into the dark. */
 .minimap {
     position: fixed;
     top: 18px;
@@ -537,14 +541,16 @@ body {
 
 .minimap canvas {
     display: block;
-    filter: saturate(0.6) sepia(0.28) brightness(0.92) blur(0.3px);
+    filter: saturate(0.6) sepia(0.28) brightness(0.92) blur(0.5px);
 }
 
 .minimap::after {
     content: '';
     position: absolute;
     inset: 0;
-    background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px);
+    background:
+        repeating-linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.06) 2px, transparent 4px),
+        radial-gradient(closest-side, rgba(255, 214, 180, 0.06), transparent);
 }
 
 .minimap .grain {
