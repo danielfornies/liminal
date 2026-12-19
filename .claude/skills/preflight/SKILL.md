@@ -34,7 +34,7 @@ line, never by a `grep` over its output.
 ```sh
 pnpm lint:fix                  # Biome: format, organise imports, lint
 pnpm type-check
-pnpm test                      # a minute or two; CI runs the same, in three shards, before deploying
+pnpm test                      # a minute or two; CI runs the same, in four shards, before deploying
 ```
 
 - `pnpm lint:fix` does not remove an unused import, which is an error. Remove it by hand.

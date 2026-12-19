@@ -26,12 +26,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The tests are dealt out over three machines, each running its share on every core it has.
+  # The tests are dealt out over four machines. A private repository's runner has two cores, and Vitest
+  # would leave one idle, so each shard asks for a worker per core.
   test:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -42,7 +43,7 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test --shard=${{ matrix.shard }}/3
+      - run: pnpm test --shard=${{ matrix.shard }}/4 --maxWorkers=$(nproc)
 
   deploy:
     needs: test
