@@ -293,7 +293,8 @@ const floodTarget = (cave: Cave, walls: RockSpot[], head: Vec3, heading: number)
 /**
  * Work floodlights aimed up at the rock across the chamber at `hub`, so that a patch of wall or vault stands
  * out of the dark and shows how far the chamber goes. Each stands on a tripod where the floor near the hub
- * is free, and is otherwise bolted high on the rock.
+ * is free with a metre clear all round, so it never narrows a way past the rock or a drop, and is otherwise
+ * bolted high on the rock.
  */
 const floodsAcross = (context: ChunkContext, cave: Cave, hub: Vec2, count: number): void => {
     const { random, placement } = context;
@@ -305,7 +306,7 @@ const floodsAcross = (context: ChunkContext, cave: Cave, hub: Vec2, count: numbe
             const heading = random.range(0, Math.PI * 2);
             const away = random.range(1, 5);
             const foot: Vec2 = [hub[0] + Math.cos(heading) * away, hub[1] + Math.sin(heading) * away];
-            if (!placement.isFree(rectAround(foot, 0.45))) continue;
+            if (!placement.isFree(rectAround(foot, 0.45)) || !context.isClear(rectAround(foot, 1))) continue;
 
             const target = floodTarget(cave, walls, [foot[0], floodHeight, foot[1]], heading);
             if (!target || !placement.claim(rectAround(foot, 0.45))) continue;
