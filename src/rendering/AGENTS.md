@@ -172,7 +172,8 @@ and showers come and go with it:
   wind its place is (`sway`).
 - **Clouds** ride the wind's heading, idling in a calm and racing in a gale, a little faster over exposed
   places, and swelling slowly with the gusts. They reshape as they go: billows part and merge, and whole
-  banks build and thin away (`cloudConfig` in `weather/WeatherRig.ts`).
+  banks build and thin away. The mist banks along the horizon ride the same wind (`cloudConfig` in
+  `weather/WeatherRig.ts`).
 - **Heat**: over the desert the far distance shimmers, rising ripples displacing only what is far from the
   eye (`heat` in the grade pass).
 

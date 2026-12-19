@@ -40,20 +40,7 @@ float valueNoise(vec2 p) {
     return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
-// Billowing noise from 0 to 1; each octave turned so no grid shows through.
-float fbm(vec2 p) {
-    const mat2 turn = mat2(0.8, -0.6, 0.6, 0.8);
-    float sum = 0.0;
-    float amplitude = 0.5;
-    for (int i = 0; i < 5; i++) {
-        sum += amplitude * valueNoise(p);
-        p = turn * p * 2.03 + 17.1;
-        amplitude *= 0.5;
-    }
-    return sum / 0.96875;
-}
-
-// Billowing cloud that reshapes as `churn` grows: every octave above the first slides its own way by
+// Billowing noise from 0 to 1 that reshapes as `churn` grows: every octave above the first slides its own way by
 // `churn`, so the billows part, merge and reform rather than only sliding past.
 float cloudNoise(vec2 p, float churn) {
     const mat2 turn = mat2(0.8, -0.6, 0.6, 0.8);
@@ -159,9 +146,10 @@ void main() {
     }
     sky = sky * transmittance + scattered + lightning * 0.25 * (1.0 - transmittance);
 
-    // Mist lying along the horizon, drifting in slow banks, thicker where the air is thick.
+    // Mist lying along the horizon in banks, thicker where the air is thick. The banks ride the wind with
+    // the clouds: they slide round the horizon across it, and reshape as they go.
     vec2 around = direction.xz / max(length(direction.xz), 0.2);
-    float banks = fbm(around * 2.4 + vec2(up * 9.0, 0.0) + vec2(u_time * 0.01, -u_time * 0.004));
+    float banks = cloudNoise(around * 2.4 + vec2(up * 9.0, 0.0) - u_cloudDrift.xy * 1.5, churn);
     float mistDepth = clamp(haze.a * 22.0, 0.25, 1.0);
     float mist = (1.0 - smoothstep(-0.05, 0.28 + 0.12 * mistDepth, up)) * mix(0.35, 0.9, banks) * mistDepth;
     vec3 mistColor = haze.rgb * (1.0 + 0.15 * sunStrength * pow(toSun, 2.0));
