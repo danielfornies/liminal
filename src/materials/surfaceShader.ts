@@ -37,7 +37,8 @@ const replaceOnce = (source: string, search: string, replacement: string): strin
 /**
  * three.js's lighting with the air of the surface's own place: the sun (the one directional light)
  * takes its colour and strength from the atmosphere map. Every fixture's point light is stopped
- * by the walls between it and the surface (see `pointReach`), so a lamp lights its own room, not the next.
+ * by the walls between it and the surface (see `pointReach`), so a lamp lights its own room, not the next,
+ * and counts as not reaching the surface at all where the walls shut it out.
  */
 const lightsFragmentBegin = replaceOnce(
     replaceOnce(
@@ -51,15 +52,28 @@ const lightsFragmentBegin = replaceOnce(
     ),
     'getPointLightInfo( pointLight, geometryPosition, directLight );',
     `getPointLightInfo( pointLight, geometryPosition, directLight );
-		if ( directLight.visible ) directLight.color *= pointReach( UNROLLED_LOOP_INDEX, ( vec4( pointLight.position - viewMatrix[ 3 ].xyz, 0.0 ) * viewMatrix ).xyz, v_worldPosition, inverseTransformDirection( geometryNormal, viewMatrix ) );`,
+		if ( directLight.visible ) {
+			directLight.color *= pointReach( UNROLLED_LOOP_INDEX, ( vec4( pointLight.position - viewMatrix[ 3 ].xyz, 0.0 ) * viewMatrix ).xyz, v_worldPosition, inverseTransformDirection( geometryNormal, viewMatrix ) );
+			directLight.visible = directLight.color != vec3( 0.0 );
+		}`,
 );
 
 /**
- * three.js's direct light with some of it wrapped round past the shadow line and tinted, as light soaks
- * through marble or porcelain and comes out on the far side of a form.
+ * three.js's direct light, skipped where the light does not reach: three.js would shade every point light at
+ * every pixel, though most lamps reach only a part of the view.
+ */
+const directLights = replaceOnce(
+    ShaderChunk.lights_physical_pars_fragment,
+    'vec3 irradiance = dotNL * directLight.color;',
+    'if ( ! directLight.visible ) return;\n\tvec3 irradiance = dotNL * directLight.color;',
+);
+
+/**
+ * Direct light with some of it wrapped round past the shadow line and tinted, as light soaks through marble
+ * or porcelain and comes out on the far side of a form.
  */
 const translucentLights = replaceOnce(
-    ShaderChunk.lights_physical_pars_fragment,
+    directLights,
     'vec3 irradiance = dotNL * directLight.color;',
     `vec3 irradiance = dotNL * directLight.color;
 	#ifdef USE_TRANSLUCENCY
@@ -153,10 +167,7 @@ export const patchSurface = (material: MeshStandardMaterial, spec: StandardSpec,
             .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${wetnessFragment}`)
             .replace('#include <map_fragment>', solidColorFragment)
             .replace('#include <metalnessmap_fragment>', solidFinishFragment)
-            .replace(
-                '#include <lights_physical_pars_fragment>',
-                translucency ? translucentLights : '#include <lights_physical_pars_fragment>',
-            )
+            .replace('#include <lights_physical_pars_fragment>', translucency ? translucentLights : directLights)
             .replace('#include <lights_fragment_begin>', lightsFragmentBegin)
             .replace(
                 '#include <lights_fragment_maps>',

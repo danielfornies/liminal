@@ -120,6 +120,9 @@ each lamp (`wallsBetween` in `materials/glsl/walls.glsl`) into a tile as wide as
 surface looks its light up there. The tiles follow the order the point lights were added to the scene, which
 is the order three.js lights them in, so a new point light must not cast shadows or come before them.
 
+A pixel a lamp does not reach, out of its range or behind a wall, skips that lamp's shading altogether
+(`directLights` in `materials/surfaceShader.ts`), where three.js would shade every lamp at every pixel.
+
 ## Weather
 
 The air has weather of its own (`weather/`). Two zone fields set it, and both blend across borders with the
