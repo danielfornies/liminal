@@ -48,11 +48,17 @@ from another.
     wedged high between them;
   - a wash where the slot opens into a sandy room with a water-worn chute and a pool of old rain;
   - a natural arch of rock far overhead.
-- **Caves** (`cave.ts`, family `depths`):
+- **Caves** (`cave.ts`, family `depths`). Each is hollowed out of solid rock
+  (`construction/elements/caveHollow.ts`): domed chambers and round passages under a low roof that drips,
+  with natural mouths where one cave runs into the next and a rock face where the cave gives way to the
+  canyon.
   - a cavern of stalagmites, stalactites and a black pool under a lamp left on its pole;
   - a crawlway a body's width or two wide, lit by a cable of work lamps, most of them dead;
   - a chasm crossed by a plank bridge;
-  - a fallen roof letting a column of day onto a heap of stone and ferns;
+  - a fallen roof letting a column of day down a chimney onto a heap of stone and ferns;
+  - a roof pierced by chimneys, each letting down a shaft of day;
+  - a mine gallery shored with timber, its carts left in bays cut into the rock;
+  - a lake under a roof that comes down close to the water;
   - a sinkhole whose stair winds down to the level below;
   - a rockfall heaped into a stair up to a ledge where the cave goes on.
 - **Rain megablocks** (`megablock.ts`, family `sprawl`, with the sewers and the back alleys). The signs

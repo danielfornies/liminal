@@ -1,13 +1,7 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
 import { gravelTexture, sandTexture } from '../textures/groundTextures';
 import { plankTexture } from '../textures/patternTextures';
-import {
-    basaltTexture,
-    flowstoneTexture,
-    guanoTexture,
-    limestoneTexture,
-    pictographTexture,
-} from '../textures/rockTextures';
+import { caveRockTexture, flowstoneTexture, guanoTexture, pictographTexture } from '../textures/rockTextures';
 import { strataTexture } from '../textures/stoneTextures';
 import { glow, hex, plain } from './helpers';
 
@@ -16,16 +10,20 @@ const textures = {
     canyonRockPale: recipe(() => strataTexture({ seed: 162, color: hex('#c99a6c'), band: hex('#a0603a'), beds: 6 })),
     canyonSand: recipe(() => sandTexture({ seed: 163, color: hex('#b98058') })),
     caveRock: recipe(() =>
-        strataTexture({ seed: 164, color: hex('#4a443d'), band: hex('#2c2824'), beds: 5, wetness: 0.4 }),
+        caveRockTexture({ seed: 164, color: hex('#55504a'), stain: hex('#3a2f26'), wetness: 0.35, pits: 0.2 }),
     ),
     caveRockWet: recipe(() =>
-        strataTexture({ seed: 165, color: hex('#3d3a34'), band: hex('#242a26'), beds: 4, wetness: 0.9 }),
+        caveRockTexture({ seed: 165, color: hex('#3f3d38'), stain: hex('#263028'), wetness: 0.9, pits: 0.1 }),
     ),
     caveFloor: recipe(() => gravelTexture({ seed: 166, color: hex('#4a4540') })),
     canyonRockViolet: recipe(() => strataTexture({ seed: 751, color: hex('#8a5a62'), band: hex('#4c2e3e'), beds: 8 })),
     canyonRockBuff: recipe(() => strataTexture({ seed: 752, color: hex('#d2b078'), band: hex('#9a7a4a'), beds: 11 })),
-    caveLimestone: recipe(() => limestoneTexture({ seed: 753, color: hex('#b8b09c'), shadow: hex('#6a6454') })),
-    caveBasalt: recipe(() => basaltTexture({ seed: 754, color: hex('#34353a') })),
+    caveLimestone: recipe(() =>
+        caveRockTexture({ seed: 753, color: hex('#b4ab96'), stain: hex('#8a6a46'), wetness: 0.5, pits: 0.05 }),
+    ),
+    caveBasalt: recipe(() =>
+        caveRockTexture({ seed: 754, color: hex('#36373c'), stain: hex('#4a3a30'), wetness: 0.4, pits: 0.8 }),
+    ),
     flowstone: recipe(() => flowstoneTexture({ seed: 755, color: hex('#cbbfa6') })),
     pictograph: recipe(() => pictographTexture({ seed: 756, color: hex('#cfa070') })),
     guano: recipe(() => guanoTexture({ seed: 757, color: hex('#2a2622') })),

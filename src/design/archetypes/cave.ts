@@ -1,22 +1,17 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf } from '../../construction/edgeFrame';
+import { type Cave, type CaveSpace, carveCave } from '../../construction/elements/caveHollow';
 import { addDescendingShaft } from '../../construction/elements/descent';
 import { addBareBulb } from '../../construction/elements/lighting';
 import { addSunShaft } from '../../construction/elements/lightVolumes';
 import { addPathGuard, addSlab } from '../../construction/elements/organic';
 import {
     addFissure,
-    addRockMass,
     addRockPool,
     discKeepout,
-    fillWithRock,
     type Keepout,
-    pickWallSpots,
-    type RockFoot,
-    type RockTier,
     ragged,
     rectKeepout,
-    trailKeepouts,
 } from '../../construction/elements/rock';
 import { addFlight, addWellStair, wellStairEntry } from '../../construction/elements/stairs';
 import { addFern } from '../../construction/props/forestProps';
@@ -51,7 +46,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { boundsOf } from '../../shared/geometry';
 import { expandRect, rectAround, rectsOverlap } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
-import type { Side } from '../../types/world';
+import type { ChunkRecord, Side } from '../../types/world';
 import { pieceOf, placePiece } from '../artworks';
 import { stairLookFor, stairOf } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
@@ -87,57 +82,103 @@ const floorOf = (context: ChunkContext): MaterialKey => context.info.zone.materi
 const lampState = (context: ChunkContext, at: Vec2) =>
     fixtureState(context.random, { flickering: 0.22, dead: 0.35 }, context.blackoutAt(at));
 
-/** The stairs and balconies built to climb to raised openings, as places the rock keeps clear of. */
-const stairwellKeepouts = (context: ChunkContext): Keepout[] =>
-    context.stairwells.map((rect) => rectKeepout(rect, 1.3));
+/** Whether the room beyond an edge is a cave hollowed out as these are, so a passage runs on into it. */
+const hollowedAlike = (record: ChunkRecord): boolean => record.zone === 'cave' && record.archetype in caveArchetypes;
+
+/** Hollows the chunk out of the zone's rock round `spaces`. */
+const hollow = (context: ChunkContext, spaces: readonly CaveSpace[]): Cave =>
+    carveCave(context, { spaces, materials: stoneOf(context), joins: hollowedAlike });
+
+/** A passage along each trail, `half` either side of it at the floor and `roof` high. */
+const passagesAlong = (trails: readonly Trail[], half: number, roof: number): CaveSpace[] =>
+    trails.map((trail) => ({ kind: 'passage', points: trail.points, half, roof }));
+
+/** Room kept clear up to `roof` round each keepout. */
+const clearings = (keepouts: readonly Keepout[], roof: number): CaveSpace[] =>
+    keepouts.map((keepout) => ({ kind: 'clearing', keepout, roof }));
 
 /**
- * The tiers of one mass of cave wall: a foot a man's height or so, a belly that bulges out over it, and a
- * shoulder that draws back and runs into the roof.
+ * A chamber round `center` as wide as the chunk leaves room for, its floor standing back `inset` from the
+ * edges, a little askew and never quite round.
  */
-const caveTiers = (context: ChunkContext, foot: [number, number] = [2.2, 4.5]): RockTier[] => {
-    const { random, ceilingHeight } = context;
-    return [
-        { top: random.range(foot[0], foot[1]) },
-        {
-            top: ceilingHeight * random.range(0.45, 0.62),
-            give: random.range(0.55, 0.8),
-            scale: random.range(1, 1.08),
-            sheer: random.chance(0.5),
-            shift: [random.range(-0.3, 0.3), random.range(-0.3, 0.3)],
-        },
-        {
-            top: ceilingHeight + 0.6,
-            give: random.range(0.9, 1.2),
-            scale: random.range(0.85, 1),
-            back: random.range(0.2, 0.8),
-            sheer: random.chance(0.6),
-            shift: [random.range(-0.3, 0.3), random.range(-0.3, 0.3)],
-        },
-    ];
+const chamberAt = (context: ChunkContext, center: Vec2, roof: number, inset = 2.4): CaveSpace => {
+    const { random, size } = context;
+    const room = (along: number) => Math.max(1.6, Math.min(along, size - along) - inset);
+    return {
+        kind: 'chamber',
+        center,
+        radii: [room(center[0]) * random.range(0.85, 1), room(center[1]) * random.range(0.85, 1)],
+        turn: random.range(-0.3, 0.3),
+        roof,
+    };
 };
 
-/** Patches of glow moss on the walls of the masses, between `heights` up: the only light that grows here. */
-const mossOn = (context: ChunkContext, feet: readonly RockFoot[], count: number, [low, high]: Vec2): void => {
-    for (const { point, normal } of pickWallSpots(context, feet, count))
+/**
+ * A chamber round `hub` with passages running in to it along the trails: `roof` high over its middle, the
+ * passages `half` wide either side and `passageRoof` high.
+ */
+const chamberWithPassages = (
+    context: ChunkContext,
+    {
+        hub,
+        trails,
+        roof,
+        half = 1.3,
+        passageRoof = 3.6,
+        inset,
+    }: { hub: Vec2; trails: readonly Trail[]; roof: number; half?: number; passageRoof?: number; inset?: number },
+): CaveSpace[] => [chamberAt(context, hub, roof, inset), ...passagesAlong(trails, half, passageRoof)];
+
+/** Rock left standing in a chamber as pillars, up to `count`, where the floor round them is free. */
+const pillars = (context: ChunkContext, count: number): CaveSpace[] => {
+    const { random, size, placement } = context;
+    const standing: CaveSpace[] = [];
+    for (let attempt = 0; attempt < count * 4 && standing.length < count; attempt++) {
+        const center: Vec2 = [random.range(5, size - 5), random.range(5, size - 5)];
+        const radius = random.range(0.6, 1.1);
+        if (!placement.claim(rectAround(center, radius * 2 + 0.9))) continue;
+
+        standing.push({ kind: 'pillar', center, radius });
+    }
+    return standing;
+};
+
+/** Patches of glow moss on the rock, between `heights` up: the only light that grows here. */
+const mossOn = (context: ChunkContext, cave: Cave, count: number, heights: Vec2): void => {
+    for (const { position, normal } of cave.wallSpots(count, heights))
         addMossPatch(
             context,
-            [point[0] + normal[0] * 0.03, context.random.range(low, high), point[1] + normal[1] * 0.03],
-            [normal[0], 0, normal[1]],
+            [position[0] + normal[0] * 0.03, position[1] + normal[1] * 0.03, position[2] + normal[2] * 0.03],
+            normal,
             context.random.range(0.5, 1.1),
         );
 };
 
-/** Dripstone on a cave floor and roof: stalagmites in the free floor, stalactites over everything. */
+/**
+ * A stalactite hung from the roof over `at`, `length` long at most, its tip kept above the head of anyone
+ * walking beneath; none where the point is in the rock.
+ */
+const stalactiteAt = (context: ChunkContext, cave: Cave, at: Vec2, length: number, radius: number): void => {
+    const roof = cave.roofAt(at);
+    if (roof === undefined) return;
+
+    const longest = Math.min(length, roof - 2.3);
+    if (longest > 0.15) addStalactite(context, at, roof + 0.2, longest, radius);
+};
+
+/** Dripstone on a cave floor and roof: stalagmites in the free floor, stalactites overhead, columns where they met. */
 const dripstone = (
     context: ChunkContext,
+    cave: Cave,
     { floor, roof, columns }: { floor: number; roof: number; columns: number },
 ): void => {
-    const { random, size, placement, ceilingHeight } = context;
+    const { random, size, placement } = context;
     for (let column = 0; column < columns; column++) {
         const at: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
         const radius = random.range(0.3, 0.5);
-        if (placement.claim(rectAround(at, radius * 1.8 + 0.4))) addDripstoneColumn(context, at, ceilingHeight, radius);
+        const top = cave.roofAt(at);
+        if (top !== undefined && placement.claim(rectAround(at, radius * 1.8 + 0.4)))
+            addDripstoneColumn(context, at, top + 0.3, radius);
     }
     for (let spike = 0; spike < floor; spike++) {
         const at: Vec2 = [random.range(1.5, size - 1.5), random.range(1.5, size - 1.5)];
@@ -146,16 +187,16 @@ const dripstone = (
             addStalagmite(context, at, random.range(0.4, 1) + radius * random.range(3, 7), radius);
     }
     for (let spike = 0; spike < roof; spike++)
-        addStalactite(
+        stalactiteAt(
             context,
+            cave,
             [random.range(1, size - 1), random.range(1, size - 1)],
-            ceilingHeight,
-            random.range(0.8, 4.5),
+            random.range(0.6, 3.5),
             random.range(0.1, 0.4),
         );
 };
 
-/** A black pool in a free patch of floor, if there is one: its rect as a keepout for the rock. */
+/** A black pool in a free patch of floor, if there is one: its rect as a keepout. */
 const blackPool = (context: ChunkContext, radii: Vec2): Keepout[] => {
     const { random, size, placement } = context;
     for (let attempt = 0; attempt < 8; attempt++) {
@@ -181,124 +222,72 @@ const lampBeside = (context: ChunkContext, trails: readonly Trail[]): void => {
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     const side = random.chance(0.5) ? 1 : -1;
     const at: Vec2 = [
-        trail.points[index][0] - ((b[1] - a[1]) / length) * 1.15 * side,
-        trail.points[index][1] + ((b[0] - a[0]) / length) * 1.15 * side,
+        trail.points[index][0] - ((b[1] - a[1]) / length) * 0.75 * side,
+        trail.points[index][1] + ((b[0] - a[0]) / length) * 0.75 * side,
     ];
     if (placement.claim(rectAround(at, 0.3))) addLampPost(context, at, lampState(context, at));
 };
 
+/** A hub for a chamber's trails, off the middle of the chunk by up to `shift`. */
+const hubOf = (context: ChunkContext, shift = 2.5): Vec2 => [
+    context.size / 2 + context.random.range(-shift, shift),
+    context.size / 2 + context.random.range(-shift, shift),
+];
+
+/** The trail with the most points, if any. */
+const longestTrail = (trails: readonly Trail[]): Trail | undefined =>
+    trails.reduce<Trail | undefined>(
+        (best, trail) => (!best || trail.points.length > best.points.length ? trail : best),
+        undefined,
+    );
+
 /**
- * A cavern: one great chamber under a roof lost in the dark, its walls bellying out in rock the glow of
- * moss barely reaches, stalagmites rising to meet the stalactites hung over them and here and there
- * joined into pillars, a pool of black water that does not stir, and a lamp left on its pole.
+ * A cavern: one great chamber under a low-slung vault the glow of moss barely reaches, rock pillars left
+ * standing in it, stalagmites rising to meet the stalactites hung over them and here and there joined into
+ * columns, a pool of black water that does not stir, and a lamp left on its pole.
  */
 const cavern: Archetype = {
     zone: 'cave',
     label: 'Cavern',
     weight: 4,
     build: (context) => {
-        const { random, size, placement } = context;
-        context.raiseCeiling(random.range(14, 20));
-        const hub: Vec2 = [size / 2 + random.range(-2.5, 2.5), size / 2 + random.range(-2.5, 2.5)];
+        const { random } = context;
+        const roof = random.range(8, 11);
+        context.raiseCeiling(roof + 1.2);
+        const hub = hubOf(context, 1.5);
         const trails = layTrails(context, hub, 0.9);
-        const keepouts = [
-            ...trailKeepouts(trails, 1.35),
-            discKeepout(hub, 1.35, true),
-            ...stairwellKeepouts(context),
-            ...blackPool(context, [random.range(1.8, 3), random.range(1.3, 2.2)]),
-        ];
-        const band = random.range(3.2, 4.6);
-        const feet = fillWithRock(context, {
-            keepouts,
-            cell: 2,
-            sides: 16,
-            undercut: 0.3,
-            where: ([x, z]) => Math.min(x, z, size - x, size - z) < band + random.range(-0.7, 0.7),
-            plan: () => caveTiers(context),
-            materials: stoneOf(context),
-            roofed: true,
-        });
-        for (let pillar = random.integer(1, 3); pillar > 0; pillar--) {
-            const center: Vec2 = [random.range(5, size - 5), random.range(5, size - 5)];
-            if (!placement.isFree(rectAround(center, 2.6))) continue;
-
-            feet.push(
-                addRockMass(context, {
-                    center,
-                    radius: random.range(1.1, 1.7),
-                    base: -1,
-                    tiers: caveTiers(context, [3, 5]),
-                    keepouts,
-                    materials: stoneOf(context),
-                    roofed: true,
-                }),
-            );
-        }
-        dripstone(context, {
+        const pool = blackPool(context, [random.range(1.8, 3), random.range(1.3, 2.2)]);
+        const cave = hollow(context, [
+            ...chamberWithPassages(context, { hub, trails, roof }),
+            ...clearings(pool, 4),
+            ...pillars(context, random.integer(0, 2)),
+        ]);
+        dripstone(context, cave, {
             floor: random.integer(6, 11),
-            roof: random.integer(10, 18),
+            roof: random.integer(12, 20),
             columns: random.integer(1, 2),
         });
-        mossOn(context, feet, random.integer(3, 5), [0.4, 2]);
+        mossOn(context, cave, random.integer(4, 7), [0.4, 2.4]);
         for (let lamp = random.integer(1, 2); lamp > 0; lamp--) lampBeside(context, trails);
     },
 };
 
-/** The height of a crawlway's roof over `at`: low, and never quite level. */
-const roofAt = (context: ChunkContext, [x, z]: Vec2): number => {
-    const wave = Math.sin(x * 0.9 + context.info.worldSeed) * Math.cos(z * 0.7 + x * 0.3);
-    return 2.55 + wave * 0.25;
-};
-
-/**
- * Rock over the whole chunk at roof height, pocked and uneven: the weight that the crawlway's walls hold up.
- */
-const lowRoof = (context: ChunkContext): void => {
-    const { random, size, ceilingHeight } = context;
-    const none: Keepout[] = [];
-    const count = Math.ceil(size / 2.4);
-    const step = size / count;
-    context.mesh.level(dryOf(context), { x0: 0, z0: 0, x1: size, z1: size }, 3.1, 'down');
-    for (let i = 0; i < count; i++) {
-        for (let j = 0; j < count; j++) {
-            const center: Vec2 = [
-                (i + 0.5) * step + random.range(-0.3, 0.3),
-                (j + 0.5) * step + random.range(-0.3, 0.3),
-            ];
-            addRockMass(context, {
-                center,
-                radius: step * 0.85,
-                base: roofAt(context, center),
-                tiers: [{ top: ceilingHeight + 0.6 }],
-                keepouts: none,
-                materials: stoneOf(context),
-                roofed: true,
-                solid: false,
-                reserve: false,
-                showBottom: true,
-            });
-        }
-    }
-};
-
 /** A cable along a trail under the roof with lamps hung on it, `spacing` points apart, most dead. */
-const lampString = (context: ChunkContext, trail: Trail, spacing: number): void => {
-    const { random, mesh } = context;
-    const points = trail.points.filter((_, index) => index % 3 === 0);
-    const height = (point: Vec2) => roofAt(context, point) - 0.28;
-    for (let index = 0; index + 1 < points.length; index++) {
-        const [a, b] = [points[index], points[index + 1]];
-        mesh.tube('cable', [a[0], height(a), a[1]], [b[0], height(b) - 0.04, b[1]], 0.018, 4);
+const lampString = (context: ChunkContext, cave: Cave, trail: Trail, spacing: number): void => {
+    const { mesh } = context;
+    const hung = trail.points
+        .filter((_, index) => index % 3 === 0)
+        .flatMap((point): Vec3[] => {
+            const roof = cave.roofAt(point);
+            return roof === undefined ? [] : [[point[0], roof - 0.15, point[1]]];
+        });
+    for (let index = 0; index + 1 < hung.length; index++) {
+        const [a, b] = [hung[index], hung[index + 1]];
+        if (Math.hypot(b[0] - a[0], b[2] - a[2]) < 2) mesh.tube('cable', a, [b[0], b[1] - 0.04, b[2]], 0.018, 4);
     }
-    for (let index = 2; index < points.length - 1; index += spacing) {
-        const [a, b] = [points[index - 1], points[index + 1]];
-        const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-        const side = random.chance(0.5) ? 0.35 : -0.35;
-        const at: Vec2 = [
-            points[index][0] - ((b[1] - a[1]) / length) * side,
-            points[index][1] + ((b[0] - a[0]) / length) * side,
-        ];
-        addHungLamp(context, [at[0], height(at) - 0.3, at[1]], lampState(context, at));
+    for (let index = 2; index < hung.length - 1; index += spacing) {
+        const [x, y, z] = hung[index];
+        if (y > 2.4) addHungLamp(context, [x, y - 0.3, z], lampState(context, [x, z]));
     }
 };
 
@@ -314,52 +303,26 @@ const crawlway: Archetype = {
     takesStairs: false,
     build: (context) => {
         const { random, size } = context;
-        const half = random.range(0.5, 0.95);
-        const reach = half + 0.5;
+        const half = random.range(0.85, 1.05);
+        const roof = random.range(2.35, 2.75);
         const hub: Vec2 = [size / 2 + random.range(-3, 3), size / 2 + random.range(-3, 3)];
         const trails = layTrails(context, hub, half);
-        const feet = fillWithRock(context, {
-            keepouts: [...trailKeepouts(trails, reach), discKeepout(hub, reach, true)],
-            cell: 2,
-            sides: 16,
-            undercut: 0.3,
-            plan: () => [
-                { top: random.range(1.1, 1.9) },
-                { top: 3.6, give: random.range(0.7, 0.9), scale: random.range(1, 1.06) },
-            ],
-            materials: stoneOf(context),
-        });
-        lowRoof(context);
-        const long = trails.reduce<Trail | undefined>(
-            (best, trail) => (!best || trail.points.length > best.points.length ? trail : best),
-            undefined,
-        );
-        if (long) lampString(context, long, random.integer(7, 10));
-        for (let spike = random.integer(5, 9); spike > 0; spike--) {
-            const at: Vec2 = [random.range(1, size - 1), random.range(1, size - 1)];
-            addStalactite(context, at, roofAt(context, at) + 0.1, random.range(0.2, 0.5), random.range(0.05, 0.12));
-        }
-        mossOn(context, feet, random.integer(2, 4), [0.3, 1.2]);
+        const cave = hollow(context, [
+            ...passagesAlong(trails, half, roof),
+            { kind: 'chamber', center: hub, radii: [1.7, 1.5], turn: random.range(0, Math.PI), roof: roof + 0.4 },
+        ]);
+        const long = longestTrail(trails);
+        if (long) lampString(context, cave, long, random.integer(7, 10));
+        for (let spike = random.integer(5, 9); spike > 0; spike--)
+            stalactiteAt(
+                context,
+                cave,
+                [random.range(1, size - 1), random.range(1, size - 1)],
+                random.range(0.2, 0.4),
+                random.range(0.05, 0.12),
+            );
+        mossOn(context, cave, random.integer(3, 5), [0.3, 1.4]);
     },
-};
-
-/** Where the openings of the chunk meet the floor: points in from each, for rock to keep clear. */
-const gateways = (context: ChunkContext, depth: number): Vec2[][] => {
-    const { size } = context;
-    const sides: Side[] = ['n', 's', 'w', 'e'];
-    return sides.flatMap((side) => {
-        const span = openSpanOf(context.info.edges[side].shape);
-        if (!span) return [];
-
-        const along = side === 'n' || side === 's' ? (span[0] + span[1]) / 2 : (span[0] + span[1]) / 2;
-        const inward = side === 'n' || side === 'w' ? 1 : -1;
-        const points: Vec2[] = [];
-        for (let step = 0; step <= depth; step += 0.8) {
-            const edge = side === 'n' || side === 'w' ? 0 : size;
-            points.push(side === 'n' || side === 's' ? [along, edge + inward * step] : [edge + inward * step, along]);
-        }
-        return [points];
-    });
 };
 
 /** The edges of a rect, going round from its north-west corner, as a closed outline. */
@@ -389,8 +352,9 @@ const shaftLamps = (context: ChunkContext, pit: Rect, depth: number): void => {
 };
 
 /**
- * A sinkhole: the floor gives way to a pit that falls to the level below, its walls dark with wet,
- * a stair cut round them going down past old work lamps; with no level beneath it, to a floor of its own.
+ * A sinkhole: the floor of a domed chamber gives way to a pit that falls to the level below, its walls
+ * dark with wet, a stair cut round them going down past old work lamps; with no level beneath it, to a
+ * floor of its own.
  */
 const sinkhole: Archetype = {
     zone: 'cave',
@@ -400,11 +364,11 @@ const sinkhole: Archetype = {
     descender: { weight: 3, drops: [4.5, 27] },
     build: (context) => {
         const { random, size } = context;
-        context.raiseCeiling(random.pick([14, 18]));
+        const roof = random.range(8.5, 11);
+        context.raiseCeiling(roof + 1.2);
         const inset = random.range(3.3, 3.8);
         const pit: Rect = { x0: inset, z0: inset, x1: size - inset, z1: size - inset };
-        const ring: Vec2 = [size / 2, inset / 2];
-        const trails = layTrails(context, ring, 0.9);
+        const trails = layTrails(context, [size / 2, inset - 0.8], 0.9);
         const stairWidth = 1.4;
         const stair = {
             width: stairWidth,
@@ -426,29 +390,20 @@ const sinkhole: Archetype = {
             gaps: [wellStairEntry(pit, firstWall, stairWidth)],
         });
         shaftLamps(context, pit, depth);
-        const feet = fillWithRock(context, {
-            keepouts: [
-                ...trailKeepouts(trails, 1.35),
-                ...gateways(context, 3.4).flatMap((path) => path.map((at) => discKeepout(at, 1.35, true))),
-                rectKeepout(pit, 1.3, true),
-                ...stairwellKeepouts(context),
-            ],
-            cell: 2,
-            sides: 16,
-            undercut: 0.3,
-            plan: () => caveTiers(context),
-            materials: stoneOf(context),
-            roofed: true,
-        });
-        for (let spike = random.integer(6, 10); spike > 0; spike--)
-            addStalactite(
+        const cave = hollow(context, [
+            { kind: 'chamber', center: [size / 2, size / 2], radii: [size / 2 - 2, size / 2 - 2], turn: 0, roof },
+            ...clearings([rectKeepout(pit, 1.6)], 4.5),
+            ...passagesAlong(trails, 1.2, 3.4),
+        ]);
+        for (let spike = random.integer(8, 12); spike > 0; spike--)
+            stalactiteAt(
                 context,
+                cave,
                 [random.range(inset + 0.5, size - inset - 0.5), random.range(inset + 0.5, size - inset - 0.5)],
-                context.ceilingHeight,
                 random.range(1.5, 5),
                 random.range(0.15, 0.45),
             );
-        mossOn(context, feet, random.integer(2, 4), [0.4, 2]);
+        mossOn(context, cave, random.integer(3, 5), [0.4, 2.4]);
         for (let moss = random.integer(1, 3); moss > 0; moss--) {
             const along = random.range(pit.x0 + 1, pit.x1 - 1);
             addMossPatch(context, [along, -random.range(1.5, Math.min(depth - 1, 10)), pit.z0 + 0.03], [0, 0, 1], 0.8);
@@ -472,9 +427,11 @@ const rockfall: Archetype = {
     build: (context) => {
         const { random, size, placement } = context;
         const target = raisedOpeningWithin(context, [3.6, 5.4]);
-        context.raiseCeiling(Math.max(random.range(13, 17), raisedCeiling(context, 4)));
-        const keepouts: Keepout[] = [];
+        const roof = Math.max(random.range(8, 10.5), (target?.level ?? 0) + 4.4);
+        context.raiseCeiling(Math.max(roof + 1.2, raisedCeiling(context, 4)));
+        const spaces: CaveSpace[] = [];
         let hub: Vec2 = [size / 2 + random.range(-2.5, 2.5), size / 2 + random.range(-2.5, 2.5)];
+        let lamp: Vec3 | undefined;
         if (target) {
             const frame = axisFrameTowards(target.side);
             const [width, height] = [random.range(2.6, 3.4), target.level];
@@ -511,37 +468,30 @@ const rockfall: Archetype = {
                 guard: false,
                 openEdges: [edgeFacing[frame.startSide], edgeFacing[frame.endSide]],
             });
-            keepouts.push(rectKeepout(zone, 0.15));
+            spaces.push(...clearings([rectKeepout(zone, 0.3)], height + 3.2));
             const [lx, lz] = frame.point(size - 2.2, middle);
-            addBareBulb(context, [lx, height + 2.6, lz], {
-                material: 'workLamp',
-                candela: 9,
-                state: lampState(context, [lx, lz]),
-                cableTop: context.ceilingHeight,
-            });
+            lamp = [lx, height + 2.6, lz];
             hub = frame.point(start - 0.2, middle);
         } else {
             climbToTheRest(context, []);
         }
         const trails = layTrails(context, hub, 0.9);
-        keepouts.push(...trailKeepouts(trails, 1.35), ...stairwellKeepouts(context));
-        const feet = fillWithRock(context, {
-            keepouts,
-            cell: 2,
-            sides: 16,
-            undercut: 0.3,
-            plan: () => caveTiers(context, [2.8, 5.5]),
-            materials: stoneOf(context),
-            roofed: true,
-        });
+        const cave = hollow(context, [...spaces, ...chamberWithPassages(context, { hub, trails, roof })]);
+        if (lamp)
+            addBareBulb(context, lamp, {
+                material: 'workLamp',
+                candela: 9,
+                state: lampState(context, [lamp[0], lamp[2]]),
+                cableTop: cave.roofAt([lamp[0], lamp[2]]) ?? context.ceilingHeight,
+            });
         for (let boulder = random.integer(3, 6); boulder > 0; boulder--) {
             const at: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
             const radius = random.range(0.4, 1.1);
             if (placement.claim(rectAround(at, radius + 0.4)))
                 addBoulder(context, at, radius, random.pick(stoneOf(context)));
         }
-        dripstone(context, { floor: random.integer(2, 5), roof: random.integer(6, 12), columns: 0 });
-        mossOn(context, feet, random.integer(2, 4), [0.4, 2]);
+        dripstone(context, cave, { floor: random.integer(2, 5), roof: random.integer(6, 12), columns: 0 });
+        mossOn(context, cave, random.integer(2, 4), [0.4, 2.4]);
         if (!target) lampBeside(context, trails);
     },
 };
@@ -607,8 +557,9 @@ export const chasmLips = (frame: AxisFrame, size: number, across: number, width:
         : [];
 
 /**
- * A chasm: a fissure running the whole width of the chamber, so deep that no light finds its bottom, a
- * bridge of old planks and rope laid across it with a lamp at either end, and rock leaning out over the void.
+ * A chasm: a fissure running the length of a long, low chamber, so deep that no light finds its bottom, a
+ * bridge of old planks and rope laid across it with a lamp at either end, and the roof over the void hung
+ * with dripstone.
  */
 const chasm: Archetype = {
     zone: 'cave',
@@ -616,7 +567,8 @@ const chasm: Archetype = {
     weight: 1.4,
     build: (context) => {
         const { random, size, placement } = context;
-        context.raiseCeiling(random.range(12, 16));
+        const roof = random.range(7.5, 10);
+        context.raiseCeiling(roof + 1.2);
         const width = random.range(3.2, 4.4);
         const place = crackPlace(context, width);
         // Where no crack can run wall to wall without cutting an opening, it stops short and is walked round.
@@ -632,39 +584,35 @@ const chasm: Archetype = {
             bed: dryOf(context),
             water: 'caveWater',
         });
-        const lips = chasmLips(frame, size, across, width, !place);
         const [from, to] = [frame.point(bridgeAt, across - 1.2), frame.point(bridgeAt, across + width + 1.2)];
         addPlankBridge(context, from, to, 1.3);
-        const feet = fillWithRock(context, {
-            keepouts: [
-                ...trailKeepouts(trails, 1.35),
-                ...lips,
-                discKeepout(from, 1.7),
-                discKeepout(to, 1.7),
-                rectKeepout(boundsOf(outline), 0.3, true),
-                ...stairwellKeepouts(context),
-            ],
-            cell: 2,
-            sides: 16,
-            undercut: 0.3,
-            plan: () => caveTiers(context),
-            materials: stoneOf(context),
-            roofed: true,
-        });
+        const [long, wide] = [size / 2 - 2, width / 2 + 2.8];
+        const cave = hollow(context, [
+            {
+                kind: 'chamber',
+                center: frame.point(size / 2, across + width / 2),
+                radii: frame.axis === 'x' ? [long, wide] : [wide, long],
+                turn: 0,
+                roof,
+            },
+            ...clearings([rectKeepout(boundsOf(outline), 1.2), discKeepout(from, 1.7), discKeepout(to, 1.7)], 4.5),
+            ...clearings(chasmLips(frame, size, across, width, !place), 3.2),
+            ...passagesAlong(trails, 1.2, 3.4),
+        ]);
         for (const end of [from, to]) {
             const beside = frame.point(bridgeAt + 1.15, end === from ? across - 1.0 : across + width + 1.0);
             if (placement.claim(rectAround(beside, 0.3))) addLampPost(context, beside, lampState(context, beside));
         }
         const rim = boundsOf(outline);
-        for (let spike = random.integer(6, 10); spike > 0; spike--)
-            addStalactite(
+        for (let spike = random.integer(8, 12); spike > 0; spike--)
+            stalactiteAt(
                 context,
+                cave,
                 [random.range(rim.x0, rim.x1), random.range(rim.z0, rim.z1)],
-                context.ceilingHeight,
                 random.range(2, 6),
                 random.range(0.15, 0.4),
             );
-        mossOn(context, feet, random.integer(2, 4), [0.4, 2]);
+        mossOn(context, cave, random.integer(3, 5), [0.4, 2.4]);
     },
 };
 
@@ -690,10 +638,42 @@ const fernsAround = (context: ChunkContext, center: Vec2, [inner, outer]: Vec2, 
     }
 };
 
+/** How far the sun's slant carries a hole in the ceiling sideways by the time its light reaches the floor. */
+const sunSlant = (context: ChunkContext): Vec2 => {
+    const [sx, sy, sz] = worldConfig.sunDirection;
+    return [(sx / sy) * context.ceilingHeight, (sz / sy) * context.ceilingHeight];
+};
+
 /**
- * A fallen roof: the cave's ceiling broken through, a column of day coming down through the hole onto the
- * heap of stone it brought with it, ferns that found the light growing round the foot of it, the only
- * green for a hundred metres of rock.
+ * A chimney through the rock from `landing` on the floor up along the sun's slant to a hole in the ceiling
+ * `half` across, so the day falls down it onto the landing. The hole is kept in the ceiling.
+ */
+const chimneyTo = (context: ChunkContext, landing: Vec2, half: number): { space: CaveSpace; opening: Rect } => {
+    const { size } = context;
+    const ceiling = context.ceilingHeight;
+    const [sx, sy, sz] = worldConfig.sunDirection;
+    const [slantX, slantZ] = sunSlant(context);
+    const hole: Vec2 = [
+        Math.min(size - half - 0.6, landing[0] + slantX),
+        Math.min(size - half - 0.6, landing[1] + slantZ),
+    ];
+    const opening = rectAround(hole, half);
+    context.ceilingHoles.push(opening);
+    return {
+        space: {
+            kind: 'chimney',
+            from: [landing[0], 0, landing[1]],
+            to: [hole[0] + (sx / sy) * 2, ceiling + 2, hole[1] + (sz / sy) * 2],
+            radius: half,
+        },
+        opening,
+    };
+};
+
+/**
+ * A fallen roof: the vault of a chamber broken through, a chimney of raw rock climbing to the day, a column
+ * of light coming down it onto the heap of stone it brought with it, ferns that found the light growing round
+ * the foot of it, the only green for a hundred metres of rock.
  */
 const fallenRoof: Archetype = {
     zone: 'cave',
@@ -701,14 +681,12 @@ const fallenRoof: Archetype = {
     weight: 0.8,
     build: (context) => {
         const { random, size, placement } = context;
-        context.raiseCeiling(random.range(13, 16));
-        const ceiling = context.ceilingHeight;
-        const [sx, sy, sz] = worldConfig.sunDirection;
-        const half = random.range(2, 2.6);
-        // The day lands where the sun's slant carries it from the hole; the heap is built there.
-        const [slantX, slantZ] = [(sx / sy) * ceiling, (sz / sy) * ceiling];
+        const roof = random.range(7, 9.5);
+        context.raiseCeiling(roof + random.range(3, 5));
+        const [slantX, slantZ] = sunSlant(context);
+        const half = random.range(1.6, 2.2);
         const heap = random.range(2, 2.7);
-        const hub: Vec2 = [size / 2 + random.range(-2, 2), size / 2 + random.range(-2, 2)];
+        const hub = hubOf(context, 2);
         const trails = layTrails(context, hub, 0.9);
         const candidate = (): Vec2 => [
             random.range(3.5, Math.max(3.6, size - 3.5 - slantX)),
@@ -722,31 +700,15 @@ const fallenRoof: Archetype = {
             roomForHeap = placement.isFree(room) && context.clearOfStairs(room);
             if (!roomForHeap) landing = candidate();
         }
-        const hole: Vec2 = [
-            Math.min(size - half - 0.6, landing[0] + slantX),
-            Math.min(size - half - 0.6, landing[1] + slantZ),
-        ];
-        const opening = rectAround(hole, half);
-        context.ceilingHoles.push(opening);
-        addSunShaft(context, rectAround(hole, half - 0.3), ceiling);
+        const { space: chimney, opening } = chimneyTo(context, landing, half);
+        addSunShaft(context, expandRect(opening, -0.3), context.ceilingHeight);
         context.addDaylight(rectAround(landing, 2), 3);
         if (roomForHeap) placement.reserve(rectAround(landing, heap));
-        const feet = fillWithRock(context, {
-            keepouts: [
-                ...trailKeepouts(trails, 1.35),
-                discKeepout(hub, 1.35, true),
-                ...(roomForHeap ? [discKeepout(landing, heap + 0.6)] : []),
-                rectKeepout(opening, 1.2),
-                ...stairwellKeepouts(context),
-            ],
-            cell: 2,
-            sides: 16,
-            undercut: 0.3,
-            where: ([x, z]) => Math.min(x, z, size - x, size - z) < random.range(3, 5),
-            plan: () => caveTiers(context),
-            materials: stoneOf(context),
-            roofed: true,
-        });
+        const cave = hollow(context, [
+            ...chamberWithPassages(context, { hub, trails, roof }),
+            ...clearings([discKeepout(landing, heap + 0.6)], 4),
+            chimney,
+        ]);
         for (let rock = roomForHeap ? random.integer(7, 11) : 0; rock > 0; rock--) {
             const angle = random.range(0, Math.PI * 2);
             const reach = Math.sqrt(random.range(0, 1)) * heap * 0.8;
@@ -761,47 +723,9 @@ const fallenRoof: Archetype = {
             context.addCircleCollider(at, radius * 0.8);
         }
         fernsAround(context, landing, roomForHeap ? [heap + 0.2, heap + 2.6] : [0.3, 2.6], random.integer(8, 13));
-        for (let lump = 0; lump < 10; lump++) {
-            const [along, depth] = [random.range(-half, half), random.range(0.5, 1)];
-            const edge = lump % 4;
-            const at: Vec3 = [
-                hole[0] + (edge < 2 ? along : (edge === 2 ? -1 : 1) * half),
-                ceiling - 0.2,
-                hole[1] + (edge < 2 ? (edge === 0 ? -1 : 1) * half : along),
-            ];
-            addRockBlob(context, at, [depth, depth * 0.7, depth], wetOf(context));
-        }
-        mossOn(context, feet, random.integer(1, 3), [0.4, 1.6]);
+        dripstone(context, cave, { floor: 0, roof: random.integer(6, 10), columns: 0 });
+        mossOn(context, cave, random.integer(2, 4), [0.4, 2]);
     },
-};
-
-/** The rock walling a chamber: masses on a loose grid out to `band` from the chunk's edges, clear of the ways. */
-const wallChamber = (
-    context: ChunkContext,
-    {
-        hub,
-        trails,
-        band = [3.2, 4.6],
-        extra = [],
-    }: { hub: Vec2; trails: readonly Trail[]; band?: Vec2; extra?: Keepout[] },
-): RockFoot[] => {
-    const { random, size } = context;
-    const reach = random.range(band[0], band[1]);
-    return fillWithRock(context, {
-        keepouts: [
-            ...trailKeepouts(trails, 1.35),
-            discKeepout(hub, 1.35, true),
-            ...stairwellKeepouts(context),
-            ...extra,
-        ],
-        cell: 2,
-        sides: 16,
-        undercut: 0.3,
-        where: ([x, z]) => Math.min(x, z, size - x, size - z) < reach + random.range(-0.7, 0.7),
-        plan: () => caveTiers(context),
-        materials: stoneOf(context),
-        roofed: true,
-    });
 };
 
 /** Now and then, with these odds, a sculpted beast stands where the place left room for it. */
@@ -812,19 +736,6 @@ export const beastAmong = (context: ChunkContext, odds: number): void => {
     const piece = pieceOf(context, random, 'animal');
     if (piece) placePiece(context, random, piece, { clearance: 0.8, margin: 0.5 });
 };
-
-/** A hub for a chamber's trails, off the middle of the chunk by up to `shift`. */
-const hubOf = (context: ChunkContext, shift = 2.5): Vec2 => [
-    context.size / 2 + context.random.range(-shift, shift),
-    context.size / 2 + context.random.range(-shift, shift),
-];
-
-/** The trail with the most points, if any. */
-const longestTrail = (trails: readonly Trail[]): Trail | undefined =>
-    trails.reduce<Trail | undefined>(
-        (best, trail) => (!best || trail.points.length > best.points.length ? trail : best),
-        undefined,
-    );
 
 /**
  * A crystal grotto: a chamber whose walls and floor have sprouted crystals, blue-white, violet or clear
@@ -837,11 +748,12 @@ const crystalGrotto: Archetype = {
     weight: 1.6,
     build: (context) => {
         const { random, size, placement } = context;
-        context.raiseCeiling(random.range(10, 14));
+        const roof = random.range(6, 8.5);
+        context.raiseCeiling(roof + 1.2);
         const hub = hubOf(context);
         const trails = layTrails(context, hub, 0.9);
         const pool = random.chance(0.35) ? blackPool(context, [random.range(1.4, 2.2), random.range(1, 1.6)]) : [];
-        const feet = wallChamber(context, { hub, trails, extra: pool });
+        const cave = hollow(context, [...chamberWithPassages(context, { hub, trails, roof }), ...clearings(pool, 3.5)]);
         const palette = random.pick<CrystalKind[]>([
             ['ice'],
             ['violet'],
@@ -882,17 +794,51 @@ const crystalGrotto: Archetype = {
             grow(at, scale);
             placed++;
         }
-        dripstone(context, { floor: random.integer(2, 5), roof: random.integer(6, 12), columns: random.integer(0, 1) });
-        mossOn(context, feet, random.integer(1, 3), [0.4, 2]);
+        dripstone(context, cave, {
+            floor: random.integer(2, 5),
+            roof: random.integer(6, 12),
+            columns: random.integer(0, 1),
+        });
+        mossOn(context, cave, random.integer(1, 3), [0.4, 2]);
         if (random.chance(0.3)) lampBeside(context, trails);
         beastAmong(context, 0.25);
     },
 };
 
+/** Which way a path runs at its point `index`, as a unit vector. */
+const headingAt = (points: readonly Vec2[], index: number): Vec2 => {
+    const [a, b] = [points[Math.max(0, index - 1)], points[Math.min(points.length - 1, index + 1)]];
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
+};
+
+/**
+ * Where along the main line of a mine its timbers and carts may stand: on straight track, away from the
+ * edges, the hub and the other trails.
+ */
+const mineStations = (context: ChunkContext, hub: Vec2, trails: readonly Trail[], long: Trail) => {
+    const { size } = context;
+    const { points } = long;
+    const straight = (index: number): boolean => {
+        const [a, b] = [headingAt(points, index - 4), headingAt(points, index + 4)];
+        return a[0] * b[0] + a[1] * b[1] > 0.995;
+    };
+    const alone = (point: Vec2): boolean =>
+        Math.min(point[0], point[1], size - point[0], size - point[1]) > 3.4 &&
+        Math.hypot(point[0] - hub[0], point[1] - hub[1]) > 4.5 &&
+        trails.every(
+            (trail) =>
+                trail === long ||
+                trail.points.every((other) => Math.hypot(point[0] - other[0], point[1] - other[1]) > 3.4),
+        );
+    return (index: number): boolean => straight(index) && alone(points[index]);
+};
+
 /**
  * A mine gallery: a tunnel as wide as a cart, its roof held up by timbers, one pair snapped and one leaning,
- * rails running down it past a cart with ore still in it, tools propped against the wall and a string of
- * work lamps along the roof. In the dream the cart comes apart.
+ * rails running down it past a cart with ore still in it, standing in a bay cut wider so a body can pass,
+ * tools propped against the wall and a string of work lamps along the roof. In the dream the cart comes
+ * apart.
  */
 const mineGallery: Archetype = {
     zone: 'cave',
@@ -901,74 +847,56 @@ const mineGallery: Archetype = {
     takesStairs: false,
     build: (context) => {
         const { random, size } = context;
-        const half = random.range(1.1, 1.5);
-        const reach = half + 0.5;
+        const half = random.range(1.25, 1.5);
         const hub = hubOf(context, 3);
         const trails = layTrails(context, hub, half);
-        const feet = fillWithRock(context, {
-            keepouts: [...trailKeepouts(trails, reach), discKeepout(hub, reach, true)],
-            cell: 2,
-            sides: 16,
-            undercut: 0.3,
-            plan: () => [
-                { top: random.range(1.1, 1.9) },
-                { top: 3.6, give: random.range(0.7, 0.9), scale: random.range(1, 1.06) },
-            ],
-            materials: stoneOf(context),
-        });
-        lowRoof(context);
         const long = longestTrail(trails);
+        const points = long?.points ?? [];
+        const station = long ? mineStations(context, hub, trails, long) : () => false;
+        const carts: number[] = [];
+        for (let cart = random.integer(1, 2); cart > 0 && points.length > 16; cart--) {
+            const index = random.integer(7, points.length - 8);
+            if (station(index) && carts.every((other) => Math.abs(other - index) > 6)) carts.push(index);
+        }
+        const cave = hollow(context, [
+            ...passagesAlong(trails, half, random.range(2.75, 3)),
+            { kind: 'chamber', center: hub, radii: [2.2, 2], turn: random.range(0, Math.PI), roof: 3.2 },
+            ...carts.map((index): CaveSpace => {
+                const [ux, uz] = headingAt(points, index);
+                return {
+                    kind: 'chamber',
+                    center: points[index],
+                    radii: [2.2, half + 1.1],
+                    turn: -Math.atan2(uz, ux),
+                    roof: 3.1,
+                };
+            }),
+        ]);
         if (!long) return;
 
-        const points = long.points;
         addMineRails(
             context,
             points.filter((_, index) => index % 2 === 0 || index === points.length - 1),
         );
-        const heading = (index: number): Vec2 => {
-            const [a, b] = [points[Math.max(0, index - 1)], points[Math.min(points.length - 1, index + 1)]];
-            const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-            return [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
-        };
-        const straight = (index: number): boolean => {
-            const [a, b] = [heading(index - 4), heading(index + 4)];
-            return a[0] * b[0] + a[1] * b[1] > 0.995;
-        };
-        const alone = (point: Vec2): boolean =>
-            Math.min(point[0], point[1], size - point[0], size - point[1]) > 3.4 &&
-            Math.hypot(point[0] - hub[0], point[1] - hub[1]) > 4.5 &&
-            trails.every(
-                (trail) =>
-                    trail === long ||
-                    trail.points.every((other) => Math.hypot(point[0] - other[0], point[1] - other[1]) > 3.4),
-            );
+        const span = half - 0.4;
         for (let index = random.integer(5, 8); index < points.length - 4; index += random.integer(8, 12)) {
-            const [ux, uz] = heading(index);
+            const [ux, uz] = headingAt(points, index);
             const posts = [-1, 1].map(
-                (side): Vec3 => [points[index][0] - uz * side * half, 0, points[index][1] + ux * side * half],
+                (side): Vec3 => [points[index][0] - uz * side * span, 0, points[index][1] + ux * side * span],
             );
-            if (!alone(points[index]) || !straight(index) || posts.some((post) => context.isSolidNear(post, 1)))
-                continue;
+            if (!station(index) || posts.some((post) => context.isSolidNear(post, 0.1))) continue;
 
             addMineTimber(
                 context,
                 { position: points[index], turns: 0, pose: { yaw: Math.atan2(-ux, -uz) } },
-                half * 2,
+                span * 2,
                 2.2,
                 random.weighted<TimberState>({ sound: 3, leaning: 1, broken: 1 }),
             );
         }
         const dreamy = random.chance(0.2);
-        for (let cart = random.integer(1, 2); cart > 0 && points.length > 16; cart--) {
-            const index = random.integer(7, points.length - 8);
-            const [ux, uz] = heading(index);
-            if (
-                !alone(points[index]) ||
-                !straight(index) ||
-                context.isSolidNear([points[index][0], 0, points[index][1]], 1.3)
-            )
-                continue;
-
+        for (const index of carts) {
+            const [ux, uz] = headingAt(points, index);
             addMineCart(
                 context,
                 {
@@ -982,24 +910,28 @@ const mineGallery: Archetype = {
         }
         for (let tool = random.integer(1, 2); tool > 0; tool--) {
             const index = random.integer(4, points.length - 5);
-            const [ux, uz] = heading(index);
+            const [ux, uz] = headingAt(points, index);
             const side = random.chance(0.5) ? 1 : -1;
-            const at: Vec2 = [points[index][0] - uz * side * (half - 0.2), points[index][1] + ux * side * (half - 0.2)];
+            const at: Vec2 = [points[index][0] - uz * side * (half - 0.5), points[index][1] + ux * side * (half - 0.5)];
             if (context.placement.claim(rectAround(at, 0.4)))
                 addLeaningTools(context, { position: at, turns: 0, pose: { yaw: Math.atan2(-uz * side, ux * side) } });
         }
-        lampString(context, long, random.integer(6, 9));
-        for (let spike = random.integer(3, 6); spike > 0; spike--) {
-            const at: Vec2 = [random.range(1, size - 1), random.range(1, size - 1)];
-            addStalactite(context, at, roofAt(context, at) + 0.1, random.range(0.2, 0.5), random.range(0.05, 0.12));
-        }
-        mossOn(context, feet, random.integer(1, 3), [0.3, 1.2]);
+        lampString(context, cave, long, random.integer(6, 9));
+        for (let spike = random.integer(3, 6); spike > 0; spike--)
+            stalactiteAt(
+                context,
+                cave,
+                [random.range(1, size - 1), random.range(1, size - 1)],
+                random.range(0.2, 0.4),
+                random.range(0.05, 0.12),
+            );
+        mossOn(context, cave, random.integer(1, 3), [0.3, 1.2]);
     },
 };
 
 /**
- * A lake shore: a still black lake across half the chamber, pale sand along its edge, a line of flat stones
- * to step across it, and a rowing boat drawn up on the sand with no one to row it.
+ * A lake shore: a still black lake under a low roof, pale sand along its edge, a line of flat stones to step
+ * across it, and a rowing boat drawn up on the sand with no one to row it.
  */
 const lakeShore: Archetype = {
     zone: 'cave',
@@ -1007,11 +939,12 @@ const lakeShore: Archetype = {
     weight: 1.6,
     build: (context) => {
         const { random, size, placement } = context;
-        context.raiseCeiling(random.range(12, 16));
+        const roof = random.range(5.5, 7.5);
+        context.raiseCeiling(roof + 1.2);
         const hub = hubOf(context, 2);
         const trails = layTrails(context, hub, 0.9);
         const radii: Vec2 = [random.range(3.6, 4.6), random.range(2.4, 3.2)];
-        const extra: Keepout[] = [];
+        const kept: Keepout[] = [];
         const turn = random.range(0, Math.PI);
         let center: Vec2 | undefined;
         for (let attempt = 0; attempt < 16 && !center; attempt++) {
@@ -1023,7 +956,7 @@ const lakeShore: Archetype = {
             const shore = ragged(context, center, [radii[0] * 1.4, radii[1] * 1.5], { turn, rough: 0.08 });
             addRockPool(context, outline, { depth: 0.4, rim: wetOf(context), water: 'caveWater', bed: 'caveSand' });
             context.mesh.polygon('caveSand', shore, 0.014, 'up', [outline]);
-            extra.push(rectKeepout(boundsOf(shore), 0.4));
+            kept.push(rectKeepout(boundsOf(outline), 0.2));
             const [ux, uz] = [Math.cos(turn), Math.sin(turn)];
             for (let step = -3; step <= 3; step++)
                 addSteppingSlab(
@@ -1037,23 +970,24 @@ const lakeShore: Archetype = {
                 addRowBoat(context, { position: at, turns: 0, pose: { yaw: Math.atan2(-uz * side, ux * side) } });
             }
         }
-        const feet = wallChamber(context, { hub, trails, extra });
-        for (let straws = random.integer(2, 4); straws > 0; straws--)
-            addSodaStraws(
+        const cave = hollow(context, [
+            ...chamberWithPassages(context, { hub: center ?? hub, trails, roof, inset: 2 }),
+            ...clearings(kept, 3),
+        ]);
+        for (let straws = random.integer(2, 4); straws > 0; straws--) {
+            const at: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
+            const top = cave.roofAt(at);
+            if (top !== undefined) addSodaStraws(context, at, top + 0.1, random.integer(6, 12));
+        }
+        for (let spike = random.integer(6, 10); spike > 0; spike--)
+            stalactiteAt(
                 context,
-                [random.range(2, size - 2), random.range(2, size - 2)],
-                context.ceilingHeight,
-                random.integer(6, 12),
-            );
-        for (let spike = random.integer(5, 9); spike > 0; spike--)
-            addStalactite(
-                context,
+                cave,
                 [random.range(1, size - 1), random.range(1, size - 1)],
-                context.ceilingHeight,
-                random.range(1.5, 5),
-                random.range(0.12, 0.4),
+                random.range(1, 3),
+                random.range(0.12, 0.35),
             );
-        mossOn(context, feet, random.integer(2, 4), [0.4, 2]);
+        mossOn(context, cave, random.integer(3, 5), [0.3, 1.8]);
         lampBeside(context, trails);
         beastAmong(context, 0.3);
     },
@@ -1069,29 +1003,29 @@ const batDome: Archetype = {
     weight: 1.2,
     build: (context) => {
         const { random, size, placement } = context;
-        const ceiling = random.range(12, 15);
-        context.raiseCeiling(ceiling);
-        const hub = hubOf(context, 2);
+        const roof = random.range(10, 13);
+        context.raiseCeiling(roof + 1.2);
+        const hub = hubOf(context, 1.5);
         const trails = layTrails(context, hub, 0.9);
-        const feet = wallChamber(context, { hub, trails, band: [2.4, 3.4] });
+        const cave = hollow(context, chamberWithPassages(context, { hub, trails, roof, inset: 2 }));
         for (let attempt = 0, roosts = 0, wanted = random.integer(4, 7); attempt < 40 && roosts < wanted; attempt++) {
             const at: Vec2 = [random.range(2.5, size - 2.5), random.range(2.5, size - 2.5)];
-            if (!placement.claim(rectAround(at, 1.1))) continue;
+            const top = cave.roofAt(at);
+            if (top === undefined || top < 6 || !placement.claim(rectAround(at, 1.1))) continue;
 
-            const length = random.range(3, 6);
-            addStalactite(context, at, ceiling, length, random.range(0.25, 0.5));
-            addBatRoost(context, [at[0], ceiling - length + 0.7, at[1]], random.integer(10, 22));
+            const length = random.range(2, Math.min(5, top - 3));
+            addStalactite(context, at, top + 0.2, length, random.range(0.25, 0.5));
+            addBatRoost(context, [at[0], top - length + 0.7, at[1]], random.integer(10, 22));
             addGuanoMound(context, { position: at, turns: 0, pose: askew(random, Math.PI) }, random.range(0.8, 1.5));
             roosts++;
         }
-        for (let patch = random.integer(1, 3); patch > 0; patch--)
-            addBatRoost(
-                context,
-                [random.range(2, size - 2), ceiling - 0.15, random.range(2, size - 2)],
-                random.integer(12, 24),
-            );
-        dripstone(context, { floor: random.integer(2, 4), roof: random.integer(4, 8), columns: 0 });
-        mossOn(context, feet, random.integer(1, 2), [0.4, 2]);
+        for (let patch = random.integer(1, 3); patch > 0; patch--) {
+            const at: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
+            const top = cave.roofAt(at);
+            if (top !== undefined) addBatRoost(context, [at[0], top - 0.15, at[1]], random.integer(12, 24));
+        }
+        dripstone(context, cave, { floor: random.integer(2, 4), roof: random.integer(4, 8), columns: 0 });
+        mossOn(context, cave, random.integer(1, 2), [0.4, 2]);
         if (random.chance(0.3)) lampBeside(context, trails);
     },
 };
@@ -1106,10 +1040,10 @@ const flowstoneTerraces: Archetype = {
     weight: 1.4,
     build: (context) => {
         const { random, size, placement } = context;
-        context.raiseCeiling(random.range(10, 14));
+        const roof = random.range(6.5, 9);
+        context.raiseCeiling(roof + 1.2);
         const hub = hubOf(context);
         const trails = layTrails(context, hub, 0.9);
-        const feet = wallChamber(context, { hub, trails });
         const frame = axisFrame(preferredAxis(context));
         const ranks = random.integer(3, 5);
         for (let rank = 0; rank < ranks; rank++) {
@@ -1122,30 +1056,35 @@ const flowstoneTerraces: Archetype = {
                     addRimstonePool(context, at, radii, rim, random.range(0, Math.PI));
             }
         }
-        for (const { point, normal } of pickWallSpots(context, feet, random.integer(4, 7), 0.8))
+        const cave = hollow(context, chamberWithPassages(context, { hub, trails, roof, inset: 2 }));
+        for (const { position, normal } of cave.wallSpots(random.integer(4, 7), [2.2, 3.6])) {
+            const across = Math.hypot(normal[0], normal[2]) || 1;
             addFlowstoneDrape(
                 context,
-                [point[0] + normal[0] * 0.05, random.range(2.4, 3.8), point[1] + normal[1] * 0.05],
-                [normal[0], 0, normal[1]],
+                [position[0] + normal[0] * 0.05, position[1], position[2] + normal[2] * 0.05],
+                [normal[0] / across, 0, normal[2] / across],
                 random.range(0.5, 1),
             );
-        dripstone(context, { floor: random.integer(2, 4), roof: random.integer(8, 14), columns: random.integer(0, 2) });
-        for (let straws = random.integer(1, 3); straws > 0; straws--)
-            addSodaStraws(
-                context,
-                [random.range(2, size - 2), random.range(2, size - 2)],
-                context.ceilingHeight,
-                random.integer(6, 12),
-            );
-        mossOn(context, feet, random.integer(1, 3), [0.4, 2]);
+        }
+        dripstone(context, cave, {
+            floor: random.integer(2, 4),
+            roof: random.integer(8, 14),
+            columns: random.integer(0, 2),
+        });
+        for (let straws = random.integer(1, 3); straws > 0; straws--) {
+            const at: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
+            const top = cave.roofAt(at);
+            if (top !== undefined) addSodaStraws(context, at, top + 0.1, random.integer(6, 12));
+        }
+        mossOn(context, cave, random.integer(1, 3), [0.4, 2]);
         if (random.chance(0.4)) lampBeside(context, trails);
     },
 };
 
 /**
- * A pierced roof: the ceiling of a high hall holed like a colander, a handful of narrow shafts of day coming
- * down through it onto floor of ferns and moss, the rest of the chamber dark. Where the day reaches, no lamp
- * is needed.
+ * A pierced roof: the vault of a chamber holed like a colander, a handful of narrow chimneys bringing shafts
+ * of day down onto floor of ferns and moss, the rest of the chamber dark. Where the day reaches, no lamp is
+ * needed.
  */
 const piercedRoof: Archetype = {
     zone: 'cave',
@@ -1153,53 +1092,51 @@ const piercedRoof: Archetype = {
     weight: 0.9,
     build: (context) => {
         const { random, size, placement } = context;
-        context.raiseCeiling(random.range(11, 14));
+        const roof = random.range(7, 9);
+        context.raiseCeiling(roof + random.range(2.5, 4));
         const ceiling = context.ceilingHeight;
-        const [sx, sy, sz] = worldConfig.sunDirection;
-        const [slantX, slantZ] = [(sx / sy) * ceiling, (sz / sy) * ceiling];
+        const [slantX, slantZ] = sunSlant(context);
         const hub = hubOf(context, 2);
         const trails = layTrails(context, hub, 0.9);
         const openings: Rect[] = [];
         const landings: Vec2[] = [];
+        const chimneys: CaveSpace[] = [];
         for (let attempt = 0; attempt < 30 && openings.length < random.integer(3, 5); attempt++) {
-            const half = random.range(0.7, 1.2);
+            const half = random.range(0.7, 1.1);
             const landing: Vec2 = [
                 random.range(3.5, Math.max(3.6, size - 3.5 - slantX)),
                 random.range(3.5, Math.max(3.6, size - 3.5 - slantZ)),
             ];
-            const hole: Vec2 = [
-                Math.min(size - half - 0.7, landing[0] + slantX),
-                Math.min(size - half - 0.7, landing[1] + slantZ),
-            ];
-            const opening = rectAround(hole, half);
+            const hole = rectAround([landing[0] + slantX, landing[1] + slantZ], half);
             const room = rectAround(landing, 1.6);
-            if (openings.some((other) => rectsOverlap(expandRect(other, 1.5), opening))) continue;
+            if (openings.some((other) => rectsOverlap(expandRect(other, 1.5), hole))) continue;
             if (!placement.isFree(room) || !context.clearOfStairs(room)) continue;
 
             placement.reserve(rectAround(landing, 1.3));
-            context.ceilingHoles.push(opening);
-            addSunShaft(context, rectAround(hole, half - 0.2), ceiling);
+            const { space, opening } = chimneyTo(context, landing, half);
+            addSunShaft(context, expandRect(opening, -0.2), ceiling);
             context.addDaylight(rectAround(landing, 1.5), 3);
             openings.push(opening);
             landings.push(landing);
+            chimneys.push(space);
         }
-        const feet = wallChamber(context, {
-            hub,
-            trails,
-            extra: [
-                ...openings.map((opening) => rectKeepout(opening, 1.1)),
-                ...landings.map((at) => discKeepout(at, 1.6)),
-            ],
-        });
+        const cave = hollow(context, [
+            ...chamberWithPassages(context, { hub, trails, roof }),
+            ...clearings(
+                landings.map((at) => discKeepout(at, 1.6)),
+                3.5,
+            ),
+            ...chimneys,
+        ]);
         for (const landing of landings) fernsAround(context, landing, [0.4, 2], random.integer(4, 7));
-        dripstone(context, { floor: random.integer(2, 5), roof: 0, columns: 0 });
+        dripstone(context, cave, { floor: random.integer(2, 5), roof: 0, columns: 0 });
         for (let spike = random.integer(5, 9); spike > 0; spike--) {
             const at: Vec2 = [random.range(1, size - 1), random.range(1, size - 1)];
-            if (openings.some((opening) => rectsOverlap(expandRect(opening, 0.6), rectAround(at, 0.1)))) continue;
+            if (landings.some((landing) => Math.hypot(at[0] - landing[0], at[1] - landing[1]) < 2)) continue;
 
-            addStalactite(context, at, ceiling, random.range(0.8, 4), random.range(0.1, 0.4));
+            stalactiteAt(context, cave, at, random.range(0.8, 3), random.range(0.1, 0.4));
         }
-        mossOn(context, feet, random.integer(1, 3), [0.4, 1.6]);
+        mossOn(context, cave, random.integer(2, 4), [0.4, 1.6]);
     },
 };
 

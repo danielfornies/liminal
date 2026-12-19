@@ -343,8 +343,16 @@ export class MeshBatcher {
         );
     }
 
-    /** A triangle with a normal per corner, wound to face the way they point. UVs are planar from above. */
-    smoothTriangle(input: SlotInput, corners: readonly [Vec3, Vec3, Vec3], normals: readonly [Vec3, Vec3, Vec3]): void {
+    /**
+     * A triangle with a normal per corner, wound to face the way they point. UVs are planar, projected
+     * along whichever axis `projection` most faces: from above unless told otherwise.
+     */
+    smoothTriangle(
+        input: SlotInput,
+        corners: readonly [Vec3, Vec3, Vec3],
+        normals: readonly [Vec3, Vec3, Vec3],
+        projection: Vec3 = [0, 1, 0],
+    ): void {
         const slot = slotOf(input);
         let [a, b, c] = corners;
         let [na, nb, nc] = normals;
@@ -353,7 +361,7 @@ export class MeshBatcher {
             [b, c] = [c, b];
             [nb, nc] = [nc, nb];
         }
-        const uvs = [a, b, c].map((corner) => this.planarUvOf(slot, corner, [0, 1, 0]));
+        const uvs = [a, b, c].map((corner) => this.planarUvOf(slot, corner, projection));
         this.appendChunkSpace(
             slot,
             [a, b, c].map((corner) => this.toChunk(corner)),

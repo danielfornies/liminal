@@ -11,10 +11,10 @@ directory holds the pieces it is made from.
 | `MeshBatcher.ts` | The geometry primitives: boxes, bevelled and rounded boxes, lathes, tubes, tori, extrusions, polygons, walls |
 | `Placement.ts` | Claimed floor, so nothing is placed on top of something else |
 | `shell.ts`, `walls.ts`, `edgeFrame.ts`, `softening.ts` | The room's shell, its openings and its softened corners and coves |
-| `elements/` | Building pieces: stairs, ramps, galleries, levels, pools, lighting, fittings, doors, nature, rock, burrows |
+| `elements/` | Building pieces: stairs, ramps, galleries, levels, pools, lighting, fittings, doors, nature, rock, caves, burrows |
 | `props/` | Furniture and objects, one file per kind of place |
 | `floorPlan/` | Corridors, rooms and doors laid out on a 0.5 m grid |
-| `sculpt/` | Signed distance fields meshed by surface nets, for figures and sculptures; decays for sculptures and for any prop |
+| `sculpt/` | Signed distance fields meshed by surface nets, for figures, sculptures and caves; decays for sculptures and for any prop |
 | `terrain.ts` | Open ground, the pads levelled into it, and which ground it is where two kinds run into each other (`soilAt`) |
 | `standIn.ts` | The rough likeness of a chunk too far off to build: its ground or floor, ceiling and edge walls |
 
@@ -93,9 +93,16 @@ Natural things are never boxes or plain uprights. `elements/nature.ts` builds th
 - drooping, ragged tiers of spruce boughs (`addSkirt`).
 
 Trees, logs, stumps and stones in the forest are made of them. Grass grows in tufts of crossed cards with air
-between the blades (`grassTuft`, a `cutout` material), and moss in low mounds (`props/groundCover.ts`). Canyon and cave walls are lofted through
+between the blades (`grassTuft`, a `cutout` material), and moss in low mounds (`props/groundCover.ts`). Canyon walls are lofted through
 wavering, noise-displaced rings, undercut at the foot and overhanging or stepping back as they rise
 (`addRockMass`, `elements/rock.ts`).
+
+Caves are hollowed out instead (`carveCave`, `elements/caveHollow.ts`):
+
+- The air of a cave is one distance field of chambers, passages, clearings over stairs and chimneys,
+  roughened by noise laid out in world space.
+- The rock is meshed from it on a lattice aligned to the world (`meshField`, `sculpt/surfaceNets.ts`). Two
+  caves side by side shape their shared mouth from the edge alone, so their rock meets at the border.
 
 ## Daylight and lamps
 

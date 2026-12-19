@@ -34,6 +34,18 @@ const edges = [
 /** A grid of field samples: `n` points each way from `origin`, `cell` apart. */
 type Grid = { values: Float32Array; origin: readonly number[]; n: readonly number[]; cell: number };
 
+/** The lattice a field is meshed on: `counts` points each way from `origin`, `cell` apart. */
+export type Lattice = {
+    origin: readonly [number, number, number];
+    counts: readonly [number, number, number];
+    cell: number;
+    /**
+     * Whether to keep the faces across the grid edge from `start` one cell along `axis` (0 x, 1 y, 2 z):
+     * meshes that meet on a shared lattice each keep their own half of the faces along the seam.
+     */
+    keeps?: (start: readonly [number, number, number], axis: number) => boolean;
+};
+
 /**
  * Meshes a solid by surface nets: samples its field on a grid of `cell`-sized cubes, puts one vertex in
  * each cube the surface crosses, and joins those vertices across every grid edge the surface cuts. Normals
@@ -41,13 +53,18 @@ type Grid = { values: Float32Array; origin: readonly number[]; n: readonly numbe
  */
 export const meshSolid = (solid: Solid, cell: number): SculptedMesh => {
     const [min, max] = padded(solid, cell * 2);
-    const n = [0, 1, 2].map((axis) => Math.max(2, Math.ceil((max[axis] - min[axis]) / cell) + 1));
-    const grid: Grid = { values: sampleGrid(solid.field, min, n, cell), origin: min, n, cell };
+    const counts = [0, 1, 2].map((axis) => Math.max(2, Math.ceil((max[axis] - min[axis]) / cell) + 1));
+    return meshField(solid.field, { origin: min, counts: [counts[0], counts[1], counts[2]], cell });
+};
+
+/** Meshes the surface of `field` on `lattice`, as {@link meshSolid} does on a lattice round a solid. */
+export const meshField = (field: Field, { origin, counts, cell, keeps }: Lattice): SculptedMesh => {
+    const grid: Grid = { values: sampleGrid(field, origin, counts, cell), origin, n: counts, cell };
     const { vertices, vertexOf } = placeVertices(grid);
-    const normals = gradientNormals(solid.field, vertices, cell * 0.5);
+    const normals = gradientNormals(field, vertices, cell * 0.5);
     const positions: number[] = [];
     const vertexNormals: number[] = [];
-    for (const triangle of joinedQuads(grid, vertexOf).flatMap(splitQuad(vertices)))
+    for (const triangle of joinedQuads(grid, vertexOf, keeps).flatMap(splitQuad(vertices)))
         appendTriangle(triangle, vertices, normals, positions, vertexNormals);
     return { positions: new Float32Array(positions), normals: new Float32Array(vertexNormals) };
 };
@@ -141,14 +158,16 @@ const crossedEdges = [
     },
 ];
 
-const joinedQuads = (grid: Grid, vertexOf: Int32Array): number[][] =>
-    crossedEdges.flatMap((edge) => quadsAlong(grid, vertexOf, edge.along, edge.around));
+const joinedQuads = (grid: Grid, vertexOf: Int32Array, keeps: Lattice['keeps']): number[][] =>
+    crossedEdges.flatMap((edge, axis) => quadsAlong(grid, vertexOf, edge.along, edge.around, axis, keeps));
 
 const quadsAlong = (
-    { values, n }: Grid,
+    { values, n, origin, cell }: Grid,
     vertexOf: Int32Array,
     [ai, aj, ak]: number[],
     around: number[][],
+    axis: number,
+    keeps: Lattice['keeps'],
 ): number[][] => {
     const [nx, ny, nz] = n;
     const quads: number[][] = [];
@@ -157,6 +176,9 @@ const quadsAlong = (
             for (let i = 1 - ai; i < nx - 1; i++) {
                 const here = values[i + nx * (j + ny * k)] < 0;
                 if (here === values[i + ai + nx * (j + aj + ny * (k + ak))] < 0) continue;
+
+                if (keeps && !keeps([origin[0] + i * cell, origin[1] + j * cell, origin[2] + k * cell], axis)) continue;
+
                 const quad = around.map(([di, dj, dk]) => vertexOf[i + di + (nx - 1) * (j + dj + (ny - 1) * (k + dk))]);
                 if (quad.every((vertex) => vertex >= 0)) quads.push(quad);
             }

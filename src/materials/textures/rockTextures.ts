@@ -6,56 +6,40 @@ import { TexelCanvas } from './TexelCanvas';
 
 type RockOptions = { seed: number; color: Rgb; size?: number };
 
-/**
- * Pale limestone laid in thin beds, wet where water has run down it: cream and grey bands, a dark seam
- * between beds and streaks of damp from the top of the tile to its foot.
- */
-export const limestoneTexture = ({ seed, color, size = 512, shadow }: RockOptions & { shadow: Rgb }) => {
-    const noise = new PeriodicNoise(seed);
-    return new TexelCanvas(size)
-        .paint((texel, { u, v, x, y }) => {
-            const waver = (noise.fractal(u, v, 2, 3) - 0.5) * 0.3;
-            const depth = (v + waver / 12) * 12;
-            const bed = Math.floor(depth);
-            const local = depth - bed;
-            const seam = smoothstep(0.1, 0, Math.min(local, 1 - local));
-            const tone = hashUnit(seed, ((bed % 12) + 12) % 12);
-            const streak = smoothstep(0.55, 0.8, noise.fractal(u, v, 14, 3, 1));
-            const pit = smoothstep(0.62, 0.78, noise.sample(u, v, 64));
-            const base = mixRgb(color, shadow, tone * 0.45 + seam * 0.5 + streak * 0.3);
-            writeRgb(
-                texel.color,
-                base,
-                0.88 + noise.fractal(u, v, 4, 3) * 0.2 - pit * 0.2 + (hashUnit(seed, x, y) - 0.5) * 0.04,
-            );
-            texel.relief = 0.6 - seam * 0.4 - pit * 0.25 + noise.sample(u, v, 120) * 0.15;
-            texel.roughness = 0.82 - streak * 0.35;
-        })
-        .toTextureSet(2.2);
+/** The rock of a cave: its colour, the stain water leaves running down it, and how it is pitted and wet. */
+type CaveRockOptions = RockOptions & {
+    stain: Rgb;
+    /** How much of it water runs over and darkens, from 0 to 1. */
+    wetness: number;
+    /** How deeply it is pocked with small holes, as a gas-blown basalt is, from 0 to 1. */
+    pits: number;
 };
 
 /**
- * Dark volcanic rock cracked into upright columns, six-sided in the main: a lighter dust on the faces, a
- * black joint between each column and the next.
+ * The rock of a cave wall as water leaves it: knobbly and dished at every scale, mottled rather than
+ * bedded, with streaks of wet and mineral stain running straight down it and a glisten where they run.
  */
-export const basaltTexture = ({ seed, color, size = 512, columns = 6 }: RockOptions & { columns?: number }) => {
+export const caveRockTexture = ({ seed, color, size = 512, stain, wetness, pits }: CaveRockOptions) => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
         .paint((texel, { u, v, x, y }) => {
-            const [cu, cv] = [u * columns, v * columns * 0.5];
-            const row = Math.floor(cv);
-            const shifted = cu + (row % 2 ? 0.5 : 0);
-            const [fu, fv] = [shifted - Math.floor(shifted), cv - row];
-            const edge = Math.min(fu, 1 - fu, fv, 1 - fv);
-            const joint = smoothstep(0.1, 0.02, edge + (noise.sample(u, v, 40) - 0.5) * 0.05);
-            const column = hashUnit(seed, Math.floor(shifted) % columns, row % 3);
-            const dust = smoothstep(0.5, 0.8, noise.fractal(u, v, 5, 3));
-            const base = mixRgb(color, [0.05, 0.05, 0.055], joint * 0.9);
-            writeRgb(texel.color, base, 0.7 + column * 0.35 + dust * 0.2 + (hashUnit(seed, x, y) - 0.5) * 0.06);
-            texel.relief = 0.7 - joint * 0.5 + noise.sample(u, v, 100) * 0.15;
-            texel.roughness = 0.82 - dust * 0.1;
+            const knobs = noise.fractal(u, v, 3, 4);
+            const dish = smoothstep(0.35, 0.7, noise.fractal(u + 0.31, v + 0.17, 6, 3));
+            const run = noise.fractal(u, v, 22, 2, 2);
+            const streak = smoothstep(0.58, 0.78, run) * (0.4 + 0.6 * noise.sample(u, v, 4, 1));
+            const blotch = smoothstep(0.6, 0.82, noise.fractal(u + 0.5, v, 2, 3));
+            const pit = smoothstep(0.72, 0.84, noise.sample(u, v, 70)) * pits;
+            const wet = Math.min(1, streak * wetness * 1.4 + wetness * 0.2);
+            const tint = mixRgb(color, stain, Math.max(blotch * 0.55, streak * 0.7));
+            writeRgb(
+                texel.color,
+                tint,
+                0.72 + knobs * 0.42 - dish * 0.12 - wet * 0.22 - pit * 0.35 + (hashUnit(seed, x, y) - 0.5) * 0.05,
+            );
+            texel.relief = knobs * 0.7 + (1 - dish) * 0.2 - pit * 0.4 + noise.sample(u, v, 96) * 0.12;
+            texel.roughness = 0.86 - wet * 0.5;
         })
-        .toTextureSet(2.4);
+        .toTextureSet(2.6);
 };
 
 /**
