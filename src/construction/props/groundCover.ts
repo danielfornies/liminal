@@ -15,8 +15,15 @@ const moundProfile: Vec2[] = [
 ];
 
 /**
- * A tuft of grass at `position` on the ground, `height` tall: three cards of blades crossed at its middle,
- * each showing its own stretch of the tuft's texture. Nothing stops a body walking through it.
+ * How a tuft spreads: `cards` of blades crossed at its middle, `width` across in metres. A low, wide tuft
+ * of two cards is a stretch of sward, its blades as close as a lawn's.
+ */
+type TuftSpread = { cards?: number; width?: number };
+
+/**
+ * A tuft of grass at `position` on the ground, `height` tall: cards of blades crossed at its middle,
+ * three unless its spread says otherwise, each showing its own stretch of the tuft's texture. Nothing stops
+ * a body walking through it.
  */
 export const addGrassTuft = (
     context: ChunkContext,
@@ -24,13 +31,13 @@ export const addGrassTuft = (
     position: Vec2,
     height: number,
     material: Extract<MaterialKey, 'grassTuft' | 'dryTuft'>,
+    { cards = 3, width = height * random.range(0.9, 1.4) }: TuftSpread = {},
 ): void => {
     const [x, z] = position;
     const ground = context.groundHeight(position) - rootDepth;
-    const width = height * random.range(0.9, 1.4);
     const start = random.range(0, Math.PI);
-    for (let card = 0; card < 3; card++) {
-        const angle = start + (card * Math.PI) / 3 + random.range(-0.2, 0.2);
+    for (let card = 0; card < cards; card++) {
+        const angle = start + (card * Math.PI) / cards + random.range(-0.2, 0.2);
         const [dx, dz] = [(Math.cos(angle) * width) / 2, (Math.sin(angle) * width) / 2];
         // Splayed: the tops lean out a little from the middle of the tuft.
         const [lx, lz] = [Math.sin(angle) * height * 0.12, -Math.cos(angle) * height * 0.12];

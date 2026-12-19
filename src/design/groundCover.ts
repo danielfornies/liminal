@@ -13,14 +13,16 @@ import { askew, standsBare } from './archetypes/recipes';
 /**
  * What grows out of one kind of open ground, as odds per spot (spots stand about `coverConfig.spacing`
  * apart): tufts of grass, more of them where this ground meets another (`edgeGrass`, where the light gets
- * in at the edge of a wood), and cushions of moss. `stray` is what it carries with it where it reaches
- * into a place of another kind: ferns and young trees run out from the wood into the sand.
+ * in at the edge of a wood), and cushions of moss. `sward` is how many short tufts crowd each spot in the
+ * thick of a drift. `stray` is what it carries with it where it reaches into a place of another kind:
+ * ferns and young trees run out from the wood into the sand.
  */
 type Growth = {
     grass: number;
     edgeGrass: number;
     tuft: Extract<MaterialKey, 'grassTuft' | 'dryTuft'>;
     height: Vec2;
+    sward: number;
     moss: number;
     stray?: { fern: number; tree: number; kinds: Partial<Record<TreeKind, number>> };
 };
@@ -31,13 +33,14 @@ const growths: Partial<Record<MaterialKey, Growth>> = {
         edgeGrass: 0.5,
         tuft: 'grassTuft',
         height: [0.25, 0.55],
+        sward: 0,
         moss: 0.14,
         stray: { fern: 0.12, tree: 0.04, kinds: { birch: 3, conifer: 2, aspen: 1, dead: 1 } },
     },
-    grass: { grass: 0.35, edgeGrass: 0.45, tuft: 'grassTuft', height: [0.2, 0.45], moss: 0 },
-    fairGround: { grass: 0.04, edgeGrass: 0.2, tuft: 'grassTuft', height: [0.2, 0.4], moss: 0 },
-    sand: { grass: 0.008, edgeGrass: 0.1, tuft: 'dryTuft', height: [0.2, 0.45], moss: 0 },
-    canyonSand: { grass: 0.006, edgeGrass: 0.05, tuft: 'dryTuft', height: [0.2, 0.4], moss: 0 },
+    grass: { grass: 0.35, edgeGrass: 0.45, tuft: 'grassTuft', height: [0.2, 0.45], sward: 7, moss: 0 },
+    fairGround: { grass: 0.04, edgeGrass: 0.2, tuft: 'grassTuft', height: [0.2, 0.4], sward: 1, moss: 0 },
+    sand: { grass: 0.008, edgeGrass: 0.1, tuft: 'dryTuft', height: [0.2, 0.45], sward: 0, moss: 0 },
+    canyonSand: { grass: 0.006, edgeGrass: 0.05, tuft: 'dryTuft', height: [0.2, 0.4], sward: 0, moss: 0 },
 };
 
 const coverConfig = {
@@ -45,10 +48,16 @@ const coverConfig = {
     spacing: 0.8,
     /** How far round a spot other ground counts towards its edge, in metres. */
     edgeReach: 3,
-    /** Keeps cover off a walled side, so no tuft pokes through the wall. */
-    wallMargin: 0.45,
+    /** Keeps cover off a walled side, beyond its own reach, so no blade pokes through the wall. */
+    wallMargin: 0.3,
     /** Metres across a drift of grass and the bare patch beside it. */
     driftMeters: 7,
+    /** How tall a sward grows, as a share of the tufts of its ground. */
+    swardHeight: 0.6,
+    /** How wide a tuft of sward spreads, as a multiple of its height. */
+    swardBreadth: [1.8, 2.8],
+    /** The share of a drift's sward that stands as stubble between drifts. */
+    stubble: 0.25,
 } as const;
 
 /**
@@ -59,7 +68,7 @@ const driftAt = (context: ChunkContext, point: Vec2): number => {
     const { coordinates, worldSeed } = context.info;
     const [x, z] = [coordinates.x * context.size + point[0], coordinates.z * context.size + point[1]];
     const { driftMeters } = coverConfig;
-    return smoothstep(-0.35, 0.45, valueNoise(x / driftMeters, z / driftMeters, hash(worldSeed, 'drifts')));
+    return smoothstep(-0.5, 0.35, valueNoise(x / driftMeters, z / driftMeters, hash(worldSeed, 'drifts')));
 };
 
 /** The eight ways round a spot that its edge is looked for in. */
@@ -77,11 +86,15 @@ const edgeAt = (context: ChunkContext, point: Vec2, soil: MaterialKey): number =
     return other.length / around.length;
 };
 
-/** Whether something may grow at `point`: on the ground, off the trails, clear of every solid thing. */
+/**
+ * Whether something reaching `radius` round `point` may grow there: on the ground, off the trails, clear
+ * of every solid thing and every walled side. Across an open side it runs on into the next place.
+ */
 const isOpenGround = (context: ChunkContext, point: Vec2, radius: number): boolean => {
     const rect = rectAround(point, radius);
     const { size, placement } = context;
-    const margin = (side: Side) => (context.info.edges[side].shape.kind === 'open' ? 0 : coverConfig.wallMargin);
+    const margin = (side: Side) =>
+        context.info.edges[side].shape.kind === 'open' ? 0 : coverConfig.wallMargin + radius;
     if (
         point[0] < margin('w') ||
         point[1] < margin('n') ||
@@ -95,6 +108,39 @@ const isOpenGround = (context: ChunkContext, point: Vec2, radius: number): boole
         context.isClear(rect) &&
         !context.isKeptClear(point, radius)
     );
+};
+
+/**
+ * A tussock at `point`: a tuft of grass, and as often as the drift is thick, a few shorter tufts crowding
+ * round it where the ground is open.
+ */
+const addTussock = (context: ChunkContext, random: SeededRandom, point: Vec2, growth: Growth, drift: number): void => {
+    const height = random.range(growth.height[0], growth.height[1]);
+    addGrassTuft(context, random, point, height, growth.tuft);
+    const crowd = random.chance(drift) ? random.integer(2, 4) : 0;
+    for (let tuft = 0; tuft < crowd; tuft++) {
+        const angle = random.range(0, Math.PI * 2);
+        const reach = random.range(0.12, 0.3);
+        const at: Vec2 = [point[0] + Math.cos(angle) * reach, point[1] + Math.sin(angle) * reach];
+        if (isOpenGround(context, at, 0.1))
+            addGrassTuft(context, random, at, height * random.range(0.55, 0.85), growth.tuft);
+    }
+};
+
+/**
+ * Sward round `point`, as thick as the drift and a stubble between drifts: short, spreading tufts of two
+ * cards each, scattered over the spot wherever the ground is open.
+ */
+const addSward = (context: ChunkContext, random: SeededRandom, point: Vec2, growth: Growth, drift: number): void => {
+    const { spacing, swardHeight, swardBreadth, stubble } = coverConfig;
+    const thickness = stubble + (1 - stubble) * drift;
+    for (let tuft = Math.round(growth.sward * thickness * random.range(0.6, 1.4)); tuft > 0; tuft--) {
+        const at: Vec2 = [point[0] + random.range(-0.5, 0.5) * spacing, point[1] + random.range(-0.5, 0.5) * spacing];
+        const height = random.range(growth.height[0], growth.height[1]) * swardHeight;
+        const width = height * random.range(swardBreadth[0], swardBreadth[1]);
+        if (isOpenGround(context, at, width / 2))
+            addGrassTuft(context, random, at, height, growth.tuft, { cards: 2, width });
+    }
 };
 
 /** A young tree or a fern, carried out of its own place by the ground it grows in. */
@@ -119,9 +165,10 @@ const addStray = (context: ChunkContext, random: SeededRandom, point: Vec2, stra
 };
 
 /**
- * Lets the open ground grow what it grows, once the room on it is built and dressed: grass in tufts, moss
- * in cushions, and where one ground runs into a place of another kind, the young trees and ferns it
- * carries with it. Draws from its own random stream, so the room itself is untouched.
+ * Lets the open ground grow what it grows, once the room on it is built and dressed: grass in tussocks
+ * over a low sward where it drifts, moss in cushions, and where one ground runs into a place of another
+ * kind, the young trees and ferns it carries with it. Draws from its own random stream, so the room itself
+ * is untouched.
  */
 export const coverGround = (context: ChunkContext): void => {
     const { coordinates, worldSeed, record } = context.info;
@@ -140,13 +187,13 @@ export const coverGround = (context: ChunkContext): void => {
             if (!growth || !isOpenGround(context, point, 0.15)) continue;
 
             const edge = edgeAt(context, point, soil);
+            const drift = driftAt(context, point);
             const moss = growth.moss * (1 - edge);
-            const grass =
-                (growth.grass + (growth.edgeGrass - growth.grass) * edge) * (0.2 + 1.8 * driftAt(context, point));
+            const grass = (growth.grass + (growth.edgeGrass - growth.grass) * edge) * (0.2 + 1.8 * drift);
             if (roll < moss) addMossCushion(context, random, point, random.range(0.45, 1.1));
-            else if (roll < moss + grass)
-                addGrassTuft(context, random, point, random.range(growth.height[0], growth.height[1]), growth.tuft);
+            else if (roll < moss + grass) addTussock(context, random, point, growth, drift);
             else if (soil !== own) addStray(context, random, point, growth.stray);
+            addSward(context, random, point, growth, drift);
         }
     }
 };

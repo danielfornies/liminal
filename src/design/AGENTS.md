@@ -173,9 +173,10 @@ The world is not one floor. `elevation.ts` gives every chunk the world height of
   between them wanders a few metres either side of the chunk border, in tongues and islands, and the two
   chunks agree on it (`soilAt` in `construction/terrain.ts`). A wall between them keeps each to its own.
   Then the ground grows what it grows (`groundCover.ts`):
-  - tufts of grass in drifts a few metres across with bare patches between, laid out over the whole
-    world so they run on across chunk borders (`driftAt`), and thick at the edge of a wood where the light
-    gets in;
+  - grass in drifts a few metres across, laid out over the whole world so they run on across chunk
+    borders (`driftAt`), and thick at the edge of a wood where the light gets in. In a drift, tussocks of
+    tall tufts crowd together over a low sward of short ones (`sward` in each ground's growth), and between
+    drifts the sward thins to a stubble;
   - cushions of moss under the trees;
   - dry tufts on the sand;
   - young trees and ferns where the wood's ground reaches out into the land beside it.
