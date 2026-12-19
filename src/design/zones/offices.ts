@@ -10,6 +10,28 @@ export const officeZones = {
         wainscotHeight: 0.12,
         form: { cornerRadius: 0.6 },
         materials: { floor: 'carpet', ceiling: 'ceilingTile', wallLower: 'baseboard', wallUpper: 'wallpaper' },
+        // Other buildings of the same offices: green lino under painted block, carpet tiles under fabric
+        // panels, parquet under panelling.
+        finishes: [
+            {
+                floor: 'officeLino',
+                ceiling: 'officePlasterCeiling',
+                wallLower: 'officeSkirtGrey',
+                wallUpper: 'officeBlockGreen',
+            },
+            {
+                floor: 'officeCarpetTiles',
+                ceiling: 'ceilingTile',
+                wallLower: 'officeSkirtGrey',
+                wallUpper: 'officeFabricPanel',
+            },
+            {
+                floor: 'officeParquet',
+                ceiling: 'officeSlatCeiling',
+                wallLower: 'officeSkirtOak',
+                wallUpper: 'officePanelling',
+            },
+        ],
         // Open floors run on into the next now and then, but most wings meet through a door or a gap in a
         // partition, so a floor is a run of places rather than one plain of carpet.
         edges: { open: 0.2, wide: 0.25, door: 0.42, wall: 0.13 },

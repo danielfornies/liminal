@@ -2,6 +2,16 @@ import { type MaterialSpec, recipe } from '../materialSpec';
 import { grassTexture, gravelTexture, leafLitterTexture, sandTexture } from '../textures/groundTextures';
 import { boardFormedConcreteTexture } from '../textures/stoneTextures';
 import { barkTexture, plasterTexture } from '../textures/surfaceTextures';
+import {
+    adobeTexture,
+    birchBarkTexture,
+    furrowTexture,
+    pebbledashTexture,
+    rootBankTexture,
+    saltCrustTexture,
+    strawTexture,
+    thicketTexture,
+} from '../textures/wildTextures';
 import { grout, hex, plain, swatches, tiles } from './helpers';
 
 const textures = {
@@ -27,6 +37,30 @@ const textures = {
         grime: 0.85,
     }),
     forestThicket: recipe(() => plasterTexture({ seed: 79, color: hex('#2a3322'), stain: 0.6 })),
+    fieldRender: recipe(() => pebbledashTexture({ seed: 8201, color: hex('#b3ab98') })),
+    fieldBrick: tiles({
+        seed: 8202,
+        size: 512,
+        columns: 6,
+        rows: 14,
+        staggered: true,
+        swatches: swatches(['#8a5a43', 4], ['#7a4c38', 3], ['#9a6a4e', 2], ['#5f3b2e', 1]),
+        groutWidth: 0.07,
+        bevelWidth: 0.06,
+        grout: grout('#8d877b', 0.95),
+        roughnessRange: [0.8, 0.96],
+        brightnessJitter: 0.18,
+        grime: 0.6,
+    }),
+    adobe: recipe(() => adobeTexture({ seed: 8203, color: hex('#b98d62') })),
+    adobeWhite: recipe(() => adobeTexture({ seed: 8204, color: hex('#d9cdb4') })),
+    saltCrust: recipe(() => saltCrustTexture({ seed: 8205, color: hex('#e6e1d6') })),
+    birchWall: recipe(() => birchBarkTexture({ seed: 8206, color: hex('#cfc8b8') })),
+    rootBank: recipe(() => rootBankTexture({ seed: 8207, color: hex('#2e2318') })),
+    thicketAutumn: recipe(() => thicketTexture({ seed: 8208, color: hex('#6d4a1c'), tint: hex('#a8561e') })),
+    thicketFern: recipe(() => thicketTexture({ seed: 8209, color: hex('#22351b'), tint: hex('#4a6a2a') })),
+    hay: recipe(() => strawTexture({ seed: 8210, color: hex('#c9a95a') })),
+    plotSoil: recipe(() => furrowTexture({ seed: 8211, color: hex('#4a3626') })),
 };
 
 /** Sand, grass, gravel and leaf litter under an open sky, the walls that rise out of them, and the woods. */
@@ -49,4 +83,37 @@ export const outdoorMaterials = {
     deadwood: plain('#4a4238', 0.95),
     /** A pale toadstool cap, the only bright thing on the forest floor. */
     toadstool: plain('#c9bfa6', 0.55),
+    /** Pebbledash and brick for the lots' walls, in the finishes of a wing. */
+    fieldRender: { kind: 'standard', textures: textures.fieldRender, repeatMeters: [3, 3] },
+    fieldBrick: { kind: 'standard', textures: textures.fieldBrick, repeatMeters: [2.4, 2.4] },
+    /** Mud walls, brown and whitewashed, and the white crust of a dried salt lake. */
+    adobe: { kind: 'standard', textures: textures.adobe, repeatMeters: [3, 3] },
+    adobeWhite: { kind: 'standard', textures: textures.adobeWhite, repeatMeters: [3, 3] },
+    saltCrust: { kind: 'standard', textures: textures.saltCrust, repeatMeters: [2.6, 2.6], footstep: 'gravel' },
+    /** A wall of white birch trunks, a bank of earth and roots, and leaves gone to autumn or to fern. */
+    birchWall: { kind: 'standard', textures: textures.birchWall, repeatMeters: [1.4, 2.8] },
+    rootBank: { kind: 'standard', textures: textures.rootBank, repeatMeters: [2.4, 2.4] },
+    thicketAutumn: { kind: 'standard', textures: textures.thicketAutumn, repeatMeters: [3.5, 3.5] },
+    thicketFern: { kind: 'standard', textures: textures.thicketFern, repeatMeters: [3.5, 3.5] },
+    /** Straw, for bales, ricks and scarecrows. */
+    hay: { kind: 'standard', textures: textures.hay, repeatMeters: [0.8, 0.8] },
+    /** Ploughed ground of an allotment or an orchard's rows. */
+    plotSoil: { kind: 'standard', textures: textures.plotSoil, repeatMeters: [2, 2], footstep: 'grass' },
+    cropGreen: { ...plain('#4c7a2e', 0.8), sway: 0.1 },
+    cropGold: { ...plain('#b8962f', 0.85), sway: 0.1 },
+    fruitRed: plain('#a3281f', 0.45),
+    fruitYellow: plain('#c9a62c', 0.5),
+    pumpkin: plain('#c4621a', 0.6),
+    palmFrond: { ...plain('#3f6a2a', 0.65), sway: 0.14 },
+    birchLeaf: { ...plain('#b5a53a', 0.8), sway: 0.14 },
+    autumnLeaf: { ...plain('#a4521e', 0.85), sway: 0.12 },
+    mushroomRed: plain('#a3302a', 0.5),
+    peat: { ...plain('#2b2218', 0.97), footstep: 'grass' },
+    /** Spring water in an oasis, and the brown water of a bog. */
+    oasisWater: { kind: 'water', color: '#2c7a70', clarity: 0.7 },
+    bogWater: { kind: 'water', color: '#2a2a18', clarity: 0.3 },
+    streamWater: { kind: 'water', color: '#35564f', clarity: 0.75 },
+    rustedTank: plain('#7a4a2e', 0.8, 0.3),
+    signEnamel: plain('#2f5a7a', 0.45),
+    greenhouseFrame: plain('#cfd2cf', 0.5),
 } as const satisfies Record<string, MaterialSpec>;

@@ -2,6 +2,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
+import { addBacklitPanel, type BacklitGlass } from '../elements/backlit';
 import { addGlow } from '../elements/lighting';
 import type { MeshBatcher, SlotInput } from '../MeshBatcher';
 
@@ -156,7 +157,12 @@ const bulbFringe = (
 };
 
 /** A carousel's striped cone of a canopy, `radius` wide with its rim at `height`, and its scalloped valance. */
-const drawCanopy = (mesh: MeshBatcher, radius: number, height: number, [paint, trim]: FairStripe): void => {
+const drawCanopy = (
+    mesh: MeshBatcher,
+    radius: number,
+    height: number,
+    [paint, trim]: readonly [MaterialKey, MaterialKey],
+): void => {
     const segments = 16;
     const apex: Vec3 = [0, height + radius * 0.35, 0];
     const [up, down]: Vec3[] = [
@@ -368,7 +374,7 @@ export const addFerrisWheel = (
     });
 
 /** What a stall still holds: soft toys for prizes, balloons for darts, a food counter, a pyramid of cans, or a fortune-teller's curtain. */
-export type StallKind = 'prizes' | 'darts' | 'food' | 'cans' | 'fortune';
+export type StallKind = 'prizes' | 'darts' | 'food' | 'cans' | 'fortune' | 'coconuts' | 'hoopla' | 'shooting';
 
 /** A stall's awning, striped, sloping from `back` at 2.6 m out past `front`, with pennants along its edge. */
 const drawAwning = (
@@ -403,6 +409,54 @@ const drawAwning = (
             ],
             [0, 0, 1],
         );
+    }
+};
+
+/** Coconuts on cups along a rail, a sheet of canvas behind to catch the misses. */
+const stockCoconuts = (context: ChunkContext, half: number, back: number): void => {
+    const { mesh, random } = context;
+    mesh.box('fairCanvasBlue', [-half + 0.1, 0.5, back + 0.02], [half - 0.1, 2.2, back + 0.05]);
+    for (const [y, inset] of [
+        [1.1, 0.3],
+        [1.45, 0.5],
+    ] as Vec2[]) {
+        mesh.box('woodPanel', [-half + inset, y, back + 0.1], [half - inset, y + 0.04, back + 0.5]);
+        for (let x = -half + inset + 0.15; x < half - inset - 0.1; x += 0.3) {
+            mesh.cylinder('metalDark', [x, back + 0.3], 0.045, [y + 0.04, y + 0.12], { topRadius: 0.06, segments: 6 });
+            if (random.chance(0.25)) continue;
+
+            mesh.sphere('bark', [x, y + 0.2, back + 0.3], 0.09, 6);
+        }
+    }
+};
+
+/** Pegs on a board with a few wooden rings left hanging on them, and a basket of the rest. */
+const stockHoopla = (context: ChunkContext, half: number, back: number): void => {
+    const { mesh, random } = context;
+    mesh.box('woodPanel', [-half + 0.2, 0.9, back + 0.1], [half - 0.2, 1, back + 0.9]);
+    for (let x = -half + 0.4; x < half - 0.3; x += 0.34)
+        for (let z = back + 0.25; z < back + 0.8; z += 0.28) {
+            const prize = random.pick(['fairRed', 'fairBlue', 'fairYellow', 'fairCream', 'fairTeal'] as const);
+            mesh.box(prize, [x - 0.07, 1, z - 0.07], [x + 0.07, 1.14, z + 0.07]);
+            mesh.tube('metalDark', [x, 1.14, z], [x, 1.3, z], 0.006, 3);
+            if (random.chance(0.12)) mesh.torus('woodPanel', [x, 1.16, z], 0.07, 0.012, { axis: 'y' });
+        }
+    mesh.box('fairCream', [-half + 0.2, 1.7, back + 0.01], [half - 0.2, 2.2, back + 0.03]);
+};
+
+/** A row of tin ducks sliding along a rail, painted in turn, a few knocked flat. */
+const stockShooting = (context: ChunkContext, half: number, back: number): void => {
+    const { mesh, random } = context;
+    mesh.box('fairSoot', [-half + 0.1, 0.8, back + 0.02], [half - 0.1, 2.15, back + 0.06]);
+    for (const y of [1.15, 1.55, 1.9]) {
+        mesh.box('metalDark', [-half + 0.2, y - 0.02, back + 0.12], [half - 0.2, y, back + 0.2]);
+        for (let x = -half + 0.35; x < half - 0.3; x += random.range(0.3, 0.4)) {
+            if (random.chance(0.15)) continue;
+
+            const paint = random.pick(['fairYellow', 'fairRed', 'fairCream', 'fairTeal'] as const);
+            mesh.ellipsoid(paint, [x, y + 0.08, back + 0.16], [0.08, 0.07, 0.025], [0, 1, 0], 0, 6);
+            mesh.sphere(paint, [x + 0.07, y + 0.17, back + 0.16], 0.04, 5);
+        }
     }
 };
 
@@ -488,6 +542,9 @@ const stallStock: Record<StallKind, (context: ChunkContext, half: number, back: 
             [half - 0.3, 2.0, back + 0.05],
         );
     },
+    coconuts: stockCoconuts,
+    hoopla: stockHoopla,
+    shooting: stockShooting,
     fortune: (context, half, back) => {
         // Curtains drawn across the back, a little round table and a ball under a cloth.
         const { mesh, random } = context;
@@ -575,13 +632,23 @@ export const addTicketBooth = (context: ChunkContext, placement: PropPlacement, 
             mesh.orientedBox('plasticWhite', [0.3, 1.5, 0.705], [0.2, 0.26, 0.004], [0, 0, random.range(-0.3, 0.3)]);
         if (random.chance(0.3)) mesh.box('darkPaint', [-0.5, 1.25, 0.69], [-0.1, 1.9, 0.71]);
         mesh.box('darkPaint', [-0.2, 1.05, 0.69], [0.2, 1.15, 0.71]);
-        const roof = random.weighted({ spire: 3, flat: 1.5, dome: 1.2 });
+        const roof = random.weighted({ spire: 3, flat: 1.5, dome: 1.2, pagoda: 1.2, clock: 0.8 });
         if (roof === 'spire') {
             mesh.cylinder(paint, [0, 0], 1.08, [2.2, 3], { topRadius: 0.02, segments: 4 });
             mesh.sphere('gold', [0, 3.05, 0], 0.07, 8);
         } else if (roof === 'flat') {
             mesh.roundedBox(paint, [-0.85, 2.2, -0.85], [0.85, 2.32, 0.9], 0.02, 1);
             mesh.box(trim, [-0.85, 2.32, 0.86], [0.85, 2.4, 0.9]);
+        } else if (roof === 'pagoda') {
+            // Two tiers of upturned eaves, the way a booth is dressed to look far from here.
+            mesh.cylinder(paint, [0, 0], 1.1, [2.2, 2.5], { topRadius: 0.6, segments: 4 });
+            mesh.cylinder(trim, [0, 0], 0.7, [2.5, 3.1], { topRadius: 0.02, segments: 4 });
+            mesh.sphere('gold', [0, 3.14, 0], 0.06, 8);
+        } else if (roof === 'clock') {
+            // A face with no hands, over a flat roof.
+            mesh.roundedBox(paint, [-0.85, 2.2, -0.85], [0.85, 2.32, 0.9], 0.02, 1);
+            mesh.ellipsoid('fairBone', [0, 2.7, 0.88], [0.32, 0.32, 0.03], [0, 1, 0], 0, 10);
+            mesh.torus('gold', [0, 2.7, 0.88], 0.32, 0.025, { axis: 'z' });
         } else mesh.ellipsoid(paint, [0, 2.2, 0], [0.85, 0.5, 0.85], [0, 1, 0], 0, 10);
         // A ledge at the window to pass tickets across, with a tray of change on it.
         const ledge = random.chance(0.6);
@@ -622,4 +689,567 @@ export const addDodgem = (context: ChunkContext, placement: PropPlacement, paint
         else mesh.box('chrome', [-0.3, 0.32, 0.8], [0.3, 0.38, 0.9]);
         context.addSurface({ x0: -0.38, z0: -0.5, x1: 0.38, z1: -0.06 }, cushion ? 0.66 : 0.62, 'seat');
         context.addBoxCollider({ x0: -0.62, z0: -0.9, x1: 0.62, z1: 0.9 });
+    });
+
+/**
+ * A row of abstract glyphs on a board front, `width` wide, centred at `at`: rings, bars, a triangle, a
+ * zigzag, an eye. They spell nothing. Dead ones are painted bone; with `lit` they glow and flicker.
+ */
+export const addGlyphRow = (context: ChunkContext, at: Vec3, [width, height]: Vec2, lit: boolean): void => {
+    const { mesh, random } = context;
+    const [x, y, z] = at;
+    const cells = Math.max(2, Math.round(width / (height * 1.1)));
+    const kinds = Array.from({ length: cells }, () => random.integer(0, 4));
+    const paint = random.pick(['fairSignAmber', 'fairSignRed', 'fairSignCold'] as const);
+    const radius = height * 0.4;
+    const draw = (slot: SlotInput) => {
+        kinds.forEach((kind, index) => {
+            const cx = x - width / 2 + ((index + 0.5) * width) / cells;
+            if (kind === 0) mesh.torus(slot, [cx, y, z], radius, 0.03, { axis: 'z' });
+            else if (kind === 1)
+                for (const bar of [-1, 0, 1])
+                    mesh.box(
+                        slot,
+                        [cx + bar * radius * 0.5 - 0.025, y - radius, z - 0.02],
+                        [cx + bar * radius * 0.5 + 0.025, y + radius, z + 0.02],
+                    );
+            else if (kind === 2) {
+                const corners: Vec3[] = [
+                    [cx - radius, y - radius, z],
+                    [cx + radius, y - radius, z],
+                    [cx, y + radius, z],
+                ];
+                tubeLoop(mesh, slot as MaterialKey, corners, 0.025);
+            } else if (kind === 3) {
+                for (let step = 0; step < 4; step++) {
+                    const [a, b] = [-radius + (step * radius) / 2, -radius + ((step + 1) * radius) / 2];
+                    mesh.tube(
+                        slot,
+                        [cx + a, y + (step % 2 ? radius : -radius) * 0.8, z],
+                        [cx + b, y + (step % 2 ? -radius : radius) * 0.8, z],
+                        0.025,
+                        4,
+                    );
+                }
+            } else mesh.ellipsoid(slot, [cx, y, z], [radius, radius * 0.55, 0.03], [0, 1, 0], 0, 8);
+        });
+    };
+    if (lit)
+        addGlow(context, paint, { behavior: { kind: 'flicker' }, lightPosition: [x, y, z + 0.9], candela: 3 }, draw);
+    else draw('fairBone');
+};
+
+/** A sign on two posts, its face of glyphs towards +z, a board painted dark behind them. */
+export const addGlyphSign = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    options: { width: number; lit: boolean },
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const [width, top] = [options.width, random.range(2.4, 3.4)];
+        for (const x of [-width / 2 + 0.1, width / 2 - 0.1])
+            mesh.box('metalRust', [x - 0.05, 0, -0.05], [x + 0.05, top, 0.05]);
+        mesh.box(
+            random.pick(['fairSoot', 'fairPlum', 'fairBlue'] as const),
+            [-width / 2, top - 1, 0.05],
+            [width / 2, top, 0.12],
+        );
+        addGlyphRow(context, [0, top - 0.5, 0.14], [width - 0.3, 0.7], options.lit);
+        context.addBoxCollider({ x0: -width / 2, z0: -0.1, x1: width / 2, z1: 0.14 });
+    });
+
+/** A carousel horse alone on its brass pole and plinth, where a ride once turned. */
+export const addPoleHorse = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    options: { coat: MaterialKey; saddle: MaterialKey },
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const top = random.range(2.8, 3.4);
+        const seat = random.range(0.9, 1.5);
+        mesh.cylinder('woodPanel', [0, 0], 0.5, [0, 0.22], { segments: 12 });
+        mesh.tube('brass', [0, 0.2, 0], [0, top, 0], 0.03, 6);
+        mesh.sphere('gold', [0, top + 0.03, 0], 0.07, 8);
+        drawHorse(mesh, seat, options.coat, options.saddle, random.chance(0.15), random.range(-1, 1));
+        context.addCircleCollider([0, 0], 0.42);
+    });
+
+/** A chair of a swing ride, hung by two chains from a point `reach` out on the crown at height `top`, swung out `swing`. */
+const drawSwingChair = (
+    context: ChunkContext,
+    angle: number,
+    reach: number,
+    top: number,
+    swing: number,
+    paint: MaterialKey,
+): void => {
+    const { mesh, random } = context;
+    const seat = random.range(0.6, 1.1);
+    const out = reach + Math.sin(swing) * (top - seat);
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    const tie = (side: number): Vec3 => [cos * reach - sin * side, top, sin * reach + cos * side];
+    const foot = (side: number): Vec3 => [cos * out - sin * side, seat + 0.1, sin * out + cos * side];
+    for (const side of [-0.22, 0.22]) mesh.tube('metalDark', tie(side), foot(side), 0.008, 3);
+    mesh.withFrame({ position: [cos * out, sin * out], turns: 0, pose: { yaw: -angle - Math.PI / 2 } }, () => {
+        mesh.roundedBox(paint, [-0.25, seat - 0.03, -0.22], [0.25, seat + 0.03, 0.22], 0.015, 1);
+        mesh.roundedBox(paint, [-0.25, seat + 0.03, -0.24], [0.25, seat + 0.5, -0.19], 0.015, 1);
+        mesh.tube('chrome', [-0.28, seat + 0.2, 0.2], [0.28, seat + 0.2, 0.2], 0.01, 4);
+    });
+    context.addCircleCollider([cos * out, sin * out], 0.3, { bottom: seat - 0.5, top: seat + 0.9 });
+};
+
+/**
+ * A chair-o-plane of `radius` metres: a mast and a wide striped crown, its chairs on chains hanging from the
+ * rim, swung out by a spin that stopped. The way between the chairs and the mast is clear.
+ */
+export const addChairSwing = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    radius: number,
+    options: { stripe: FairStripe; lit: boolean },
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const [paint, trim] = options.stripe;
+        const top = random.range(4.2, 5);
+        mesh.cylinder('concrete', [0, 0], 0.9, [0, 0.12], { segments: 14 });
+        mesh.cylinder(paint, [0, 0], 0.16, [0.12, top], { topRadius: 0.1, segments: 10 });
+        mesh.cylinder(trim, [0, 0], radius + 0.1, [top - 0.2, top], { segments: 20 });
+        drawCanopy(mesh, radius + 0.1, top, options.stripe);
+        context.addCircleCollider([0, 0], 0.5);
+        const chairs = Math.max(6, Math.round(radius * random.range(2.4, 3.2)));
+        const swing = random.range(0, 0.45);
+        const colours: readonly MaterialKey[] = random.pick([
+            [paint, trim],
+            ['fairRed', 'fairBlue', 'fairYellow'],
+            ['fairTeal', 'fairCream'],
+        ] as const);
+        for (let chair = 0; chair < chairs; chair++) {
+            if (random.chance(0.08)) continue;
+
+            const angle = (chair / chairs) * Math.PI * 2;
+            drawSwingChair(
+                context,
+                angle,
+                radius * 0.88,
+                top - 0.2,
+                swing + random.range(-0.08, 0.08),
+                colours[chair % colours.length],
+            );
+        }
+        const rim = Array.from({ length: 14 }, (_, index) =>
+            onCircle((index / 14) * Math.PI * 2, radius + 0.1, top - 0.3),
+        );
+        bulbFringe(context, rim, 0.04, options.lit, [0, top - 0.8, radius * 0.6]);
+    });
+
+/** A round, gently tilted tea cup on its own turntable, handle out, `turn` spun about the vertical. */
+const drawTeaCup = (context: ChunkContext, [x, z]: Vec2, deck: number, paint: MaterialKey, turn: number): void => {
+    const { mesh, random } = context;
+    mesh.cylinder('metalDark', [x, z], 0.8, [deck, deck + 0.05], { segments: 14 });
+    mesh.withFrame({ position: [x, z], turns: 0, pose: { yaw: turn, pitch: random.range(-0.04, 0.04) } }, () => {
+        mesh.lathe(
+            paint,
+            [0, deck + 0.05, 0],
+            [
+                [0, 0],
+                [0.4, 0],
+                [0.6, 0.16],
+                [0.66, 0.5],
+                [0.62, 0.53],
+                [0.58, 0.5],
+                [0.54, 0.2],
+                [0.36, 0.1],
+                [0, 0.1],
+            ],
+            14,
+        );
+        mesh.torus('metalPaint', [0.66, deck + 0.35, 0], 0.13, 0.025, { axis: 'z' });
+        mesh.cylinder('chrome', [0, 0], 0.05, [deck + 0.1, deck + 0.4], { segments: 6 });
+    });
+    context.addCircleCollider([x, z], 0.68, { bottom: deck - 0.4 });
+};
+
+/**
+ * Tea cups of `radius` metres: a round deck one step up, a striped pagoda in the middle and cups on
+ * turntables round it, each left spun to a different way.
+ */
+export const addTeaCups = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    radius: number,
+    options: { stripe: FairStripe },
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const [paint, trim] = options.stripe;
+        const deck = 0.25;
+        mesh.cylinder('woodPanel', [0, 0], radius, [-0.2, deck], { segments: 24 });
+        mesh.ring(paint, [0, 0], radius + 0.01, [0.05, deck - 0.04], 'outward');
+        context.addFloorPolygon(
+            Array.from({ length: 24 }, (_, index) => onCircle((index / 24) * Math.PI * 2, radius, deck)),
+        );
+        mesh.cylinder(trim, [0, 0], 0.9, [deck, 1.4], { segments: 10 });
+        mesh.cylinder(paint, [0, 0], 1.2, [1.4, 1.8], { topRadius: 0.5, segments: 10 });
+        mesh.cylinder(trim, [0, 0], 0.5, [1.8, 2.8], { topRadius: 0.02, segments: 10 });
+        mesh.sphere('gold', [0, 2.85, 0], 0.07, 8);
+        context.addCircleCollider([0, 0], 1.25, { bottom: deck - 0.4 });
+        const cups = random.integer(3, 6);
+        const first = random.range(0, Math.PI * 2);
+        const colours: readonly MaterialKey[] = random.pick([
+            ['fairRed', 'fairCream', 'fairTeal'],
+            ['fairBlue', 'fairYellow'],
+            ['fairPlum', 'fairBone', 'fairGreen'],
+        ] as const);
+        for (let cup = 0; cup < cups; cup++) {
+            const angle = first + (cup / cups) * Math.PI * 2;
+            const reach = radius - 1.05;
+            drawTeaCup(
+                context,
+                [Math.cos(angle) * reach, Math.sin(angle) * reach],
+                deck,
+                colours[cup % colours.length],
+                random.range(0, Math.PI * 2),
+            );
+        }
+    });
+
+/**
+ * The face of a ghost train: a black front `width` wide with a doorway at its middle, a skull of two
+ * rings above it, fangs under the lintel and a glyph board along the top, two white ghosts on plinths either
+ * side. Rails run out of the doors to a car left on them. Faces +z.
+ */
+export const addGhostTrain = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    options: { width: number; reach: number; lit: boolean; stripe: FairStripe; panes?: BacklitGlass },
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const { width } = options;
+        const [half, height] = [width / 2, random.range(4.2, 5)];
+        const door = 1.15;
+        mesh.box('fairSoot', [-half, 0, -1.4], [half, height, -1.2]);
+        for (const [a, b] of [
+            [-half, -door],
+            [door, half],
+        ])
+            mesh.box('fairLacquer', [a, 0, -1.4], [b, height, 0.08], ['bottom']);
+        mesh.box('fairLacquer', [-door, 2.5, -1.4], [door, height, 0.08], ['bottom']);
+        // The doors, two black leaves stood open at the wrong angles.
+        for (const side of [-1, 1])
+            mesh.orientedBox(
+                'fairPlum',
+                [side * (door - 0.35), 1.2, -0.1],
+                [0.08, 2.3, 1.1],
+                [0, side * random.range(0.6, 1.1), 0],
+            );
+        mesh.box(options.stripe[1], [-half - 0.1, height, -1.5], [half + 0.1, height + 0.2, 0.2]);
+        for (let fang = -2; fang <= 2; fang++)
+            mesh.quad(
+                'fairBone',
+                [
+                    [fang * 0.45 - 0.18, 2.5, 0.09],
+                    [fang * 0.45 + 0.18, 2.5, 0.09],
+                    [fang * 0.45, 2.1 - random.range(0, 0.25), 0.09],
+                    [fang * 0.45, 2.1, 0.09],
+                ],
+                [0, 0, 1],
+            );
+        for (const side of [-1, 1]) {
+            mesh.torus('fairBone', [side * 0.8, 3.4, 0.1], 0.4, 0.07, { axis: 'z' });
+            mesh.ellipsoid('fairSoot', [side * 0.8, 3.4, 0.09], [0.34, 0.34, 0.03], [0, 1, 0], 0, 8);
+        }
+        addGlyphRow(context, [0, height - 0.45, 0.1], [width - 0.8, 0.5], options.lit);
+        if (options.panes)
+            for (const side of [-1, 1])
+                addBacklitPanel(context, [side * (half - 0.5), 0.085], [side * (door + 0.5), 0.085], [0.9, 2.2], {
+                    glass: options.panes,
+                    frame: 'metalDark',
+                });
+        for (const side of [-1, 1] as const) {
+            const x = side * (half - 0.9);
+            mesh.cylinder('woodPanel', [x, 0.9], 0.38, [0, 0.35], { segments: 8 });
+            mesh.lathe(
+                'fairBone',
+                [x, 0.35, 0.9],
+                [
+                    [0, 0],
+                    [0.34, 0],
+                    [0.3, 0.7],
+                    [0.2, 1.2],
+                    [0.24, 1.5],
+                    [0.12, 1.7],
+                    [0, 1.72],
+                ],
+                10,
+            );
+            mesh.sphere('fairSoot', [x - 0.07, 1.8, 1.22], 0.04, 4);
+            mesh.sphere('fairSoot', [x + 0.07, 1.8, 1.22], 0.04, 4);
+            context.addCircleCollider([x, 0.9], 0.38);
+        }
+        const { reach } = options;
+        for (const x of [-0.42, 0.42]) mesh.box('metalRust', [x - 0.025, 0.04, -1.1], [x + 0.025, 0.1, reach]);
+        for (let z = -1; z < reach; z += 0.5) mesh.box('woodPanel', [-0.62, 0, z], [0.62, 0.05, z + 0.12]);
+        const car = random.range(1.4, reach - 0.9);
+        mesh.roundedBox(options.stripe[0], [-0.5, 0.15, car - 0.9], [0.5, 0.55, car + 0.9], 0.08, 1);
+        mesh.roundedBox('fairSoot', [-0.44, 0.55, car - 0.8], [0.44, 0.9, car + 0.1], 0.05, 1);
+        mesh.box('fairPlum', [-0.4, 0.55, car + 0.1], [0.4, 0.6, car + 0.8]);
+        mesh.box('fairBone', [-0.12, 0.55, car + 0.88], [0.12, 0.7, car + 0.92]);
+        context.addSurface({ x0: -0.38, z0: car + 0.12, x1: 0.38, z1: car + 0.78 }, 0.6, 'seat');
+        context.addBoxCollider({ x0: -0.5, z0: car - 0.9, x1: 0.5, z1: car + 0.9 });
+        context.addBoxCollider({ x0: -half, z0: -1.4, x1: half, z1: 0.1 });
+    });
+
+/** A mirror in a frame, `width` by `height`, bent as it was cut: flat, bulging, or in vertical waves. */
+export const addMirrorScreen = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    options: { width: number; height: number; kind: 'flat' | 'bulge' | 'waves' | 'pinch' },
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const { width, height, kind } = options;
+        const frame: MaterialKey = random.pick(['gold', 'fairBone', 'metalDark', 'fairRed'] as const);
+        mesh.box('woodPanel', [-width / 2 - 0.1, 0, -0.18], [width / 2 + 0.1, 0.2, 0.18]);
+        mesh.box(frame, [-width / 2 - 0.1, height + 0.2, -0.12], [width / 2 + 0.1, height + 0.34, 0.12]);
+        for (const x of [-width / 2 - 0.1, width / 2]) mesh.box(frame, [x, 0.2, -0.1], [x + 0.1, height + 0.2, 0.1]);
+        const [cy, half] = [0.2 + height / 2, height / 2];
+        if (kind === 'flat') mesh.box('fairMirror', [-width / 2, 0.2, -0.03], [width / 2, height + 0.2, 0.03]);
+        else if (kind === 'bulge') mesh.ellipsoid('fairMirror', [0, cy, 0], [width / 2, half, 0.11], [0, 1, 0], 0, 10);
+        else if (kind === 'pinch') {
+            mesh.ellipsoid('fairMirror', [0, cy + half * 0.5, 0], [width / 2, half * 0.5, 0.06], [0, 1, 0], 0, 8);
+            mesh.ellipsoid('fairMirror', [0, cy - half * 0.5, 0], [width / 2, half * 0.5, 0.09], [0, 1, 0], 0, 8);
+        } else {
+            const strips = Math.max(3, Math.round(width / 0.28));
+            for (let strip = 0; strip < strips; strip++)
+                mesh.ellipsoid(
+                    'fairMirror',
+                    [-width / 2 + ((strip + 0.5) * width) / strips, cy, 0],
+                    [width / strips / 2, half, 0.05 + (strip % 2) * 0.04],
+                    [0, 1, 0],
+                    0,
+                    6,
+                );
+        }
+        context.addBoxCollider({ x0: -width / 2 - 0.1, z0: -0.18, x1: width / 2 + 0.1, z1: 0.18 });
+    });
+
+/**
+ * A haunted house's front, `width` wide with a gabled roof and a turret at one corner: crooked windows
+ * dark but for the odd one lit, a door ajar in black, boards nailed across a window. Faces +z.
+ */
+export const addHauntedHouse = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    options: { width: number; lit: boolean; panes?: BacklitGlass },
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const { width } = options;
+        const [half, depth, wall] = [width / 2, 2.6, random.range(3.4, 4.2)];
+        const body: MaterialKey = random.pick(['fairBoards', 'fairBoardsTeal', 'fairTin'] as const);
+        mesh.box(body, [-half, 0, -depth], [half, wall, 0], ['bottom']);
+        const ridge = wall + random.range(1.4, 2.2);
+        mesh.extrudeSide(
+            'fairSoot',
+            [
+                [-depth - 0.2, wall],
+                [0.2, wall],
+                [-depth / 2, ridge],
+            ],
+            [-half - 0.2, half + 0.2],
+        );
+        mesh.cylinder(body, [-half + 0.3, -0.4], 1, [0, wall + 1.4], { segments: 10 });
+        mesh.cylinder('fairSoot', [-half + 0.3, -0.4], 1.25, [wall + 1.4, wall + 1.7], { segments: 10 });
+        mesh.cylinder('fairSoot', [-half + 0.3, -0.4], 1.1, [wall + 1.7, wall + 3.5], {
+            topRadius: 0.02,
+            segments: 10,
+        });
+        mesh.box('fairLacquer', [-0.55, 0, 0.01], [0.55, 2.3, 0.1]);
+        mesh.orientedBox('fairPlum', [0.45, 1.15, 0.5], [0.05, 2.2, 0.9], [0, 1.1, 0]);
+        for (let step = 0; step < 2; step++)
+            mesh.box('concrete', [-0.9, 0, 0.05 + step * 0.35], [0.9, 0.16 + (1 - step) * 0.15, 0.4 + step * 0.35]);
+        const windows = [random.range(-half + 2.2, -1.3), random.range(1.3, half - 0.8)];
+        windows.forEach((x, index) => {
+            for (const y of [1.6, wall - 1.1]) {
+                if (y < 1.5 && index) continue;
+
+                const slant = random.range(-0.08, 0.08);
+                mesh.orientedBox('fairBone', [x, y, 0.03], [0.9, 1.1, 0.06], [0, 0, slant]);
+                const lit = options.lit && random.chance(0.35);
+                if (lit)
+                    addGlow(
+                        context,
+                        'bulbWarm',
+                        { behavior: { kind: 'flicker' }, lightPosition: [x, y, 1.1], candela: 2.2 },
+                        (slot) => mesh.orientedBox(slot, [x, y, 0.07], [0.7, 0.9, 0.02], [0, 0, slant]),
+                    );
+                else if (options.panes && random.chance(0.6))
+                    addBacklitPanel(context, [x + 0.35, 0.09], [x - 0.35, 0.09], [y - 0.45, y + 0.45], {
+                        glass: options.panes,
+                        frame: 'metalDark',
+                    });
+                else mesh.orientedBox('fairSoot', [x, y, 0.07], [0.7, 0.9, 0.02], [0, 0, slant]);
+                if (random.chance(0.3))
+                    for (const tilt of [-0.4, 0.5])
+                        mesh.orientedBox('woodPanel', [x, y, 0.1], [1, 0.12, 0.03], [0, 0, tilt]);
+            }
+        });
+        for (let post = 0; post < 5; post++)
+            mesh.tube(
+                'metalRust',
+                [-half + post * (width / 4), wall + 0.2, 0],
+                [-half + post * (width / 4), wall + 0.9, 0],
+                0.012,
+                3,
+            );
+        context.addBoxCollider({ x0: -half - 0.1, z0: -depth, x1: half + 0.1, z1: 0.1 });
+        context.addCircleCollider([-half + 0.3, -0.4], 1.1);
+    });
+
+/** A round tent of canvas `radius` metres across, its door a dark mouth with two flaps, a pennant on the pole. */
+export const addCircusTent = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    radius: number,
+    options: { canvas: readonly [MaterialKey, MaterialKey] },
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const [paint, trim] = options.canvas;
+        const wall = random.range(1.9, 2.4);
+        mesh.cylinder(paint, [0, 0], radius, [0, wall], { segments: 14 });
+        for (let band = 0; band < 14; band += 2)
+            mesh.orientedBox(
+                trim,
+                [
+                    Math.cos((band / 14) * Math.PI * 2) * radius,
+                    wall * 0.5,
+                    Math.sin((band / 14) * Math.PI * 2) * radius,
+                ],
+                [0.02, wall, ((radius * Math.PI * 2) / 14) * 0.98],
+                [0, -(band / 14) * Math.PI * 2, 0],
+            );
+        drawCanopy(mesh, radius + 0.2, wall, [paint, trim]);
+        mesh.tube('woodPanel', [0, wall + radius * 0.35, 0], [0, wall + radius * 0.35 + 0.9, 0], 0.025, 4);
+        mesh.quad(
+            random.pick(['fairRed', 'fairYellow', 'fairTeal'] as const),
+            [
+                [0, wall + radius * 0.35 + 0.9, 0],
+                [0.5, wall + radius * 0.35 + 0.78, 0],
+                [0, wall + radius * 0.35 + 0.66, 0],
+                [0, wall + radius * 0.35 + 0.66, 0],
+            ],
+            [0, 0, 1],
+        );
+        mesh.box('fairSoot', [-0.5, 0, radius - 0.06], [0.5, 1.9, radius + 0.02]);
+        for (const side of [-1, 1])
+            mesh.orientedBox(
+                trim,
+                [side * 0.62, 1, radius + 0.1],
+                [0.04, 2, 0.5],
+                [0, side * random.range(0.5, 0.9), 0],
+            );
+        context.addCircleCollider([0, 0], radius);
+    });
+
+/** A helter-skelter: a striped lighthouse tower of `height` with a mat spiral winding down its outside to a mat at the foot. */
+export const addHelterSkelter = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    options: { height: number; stripe: FairStripe },
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const { height } = options;
+        const [paint, trim] = options.stripe;
+        const bands = 5;
+        for (let band = 0; band < bands; band++) {
+            const [y0, y1] = [(band / bands) * height, ((band + 1) / bands) * height];
+            const radius = (y: number) => 1.1 - 0.5 * (y / height);
+            mesh.cylinder(band % 2 ? trim : paint, [0, 0], radius(y0), [y0, y1], {
+                topRadius: radius(y1),
+                segments: 14,
+            });
+        }
+        mesh.cylinder('fairSoot', [0, 0], 0.8, [height, height + 0.5], { topRadius: 0.85, segments: 14 });
+        mesh.cylinder(paint, [0, 0], 0.95, [height + 0.5, height + 0.8], { topRadius: 0.1, segments: 14 });
+        const turns = 2.4;
+        const steps = Math.round(turns * 16);
+        for (let step = 0; step < steps; step++) {
+            const [a, b] = [step / steps, (step + 1) / steps];
+            const point = (t: number): Vec3 => {
+                const y = height - t * (height - 0.3);
+                const reach = 1.22 - 0.5 * (y / height);
+                return [Math.cos(t * turns * Math.PI * 2) * reach, y, Math.sin(t * turns * Math.PI * 2) * reach];
+            };
+            mesh.tube('fairBone', point(a), point(b), 0.16, 4);
+        }
+        mesh.orientedBox(
+            random.pick(['fairRed', 'fairTeal', 'fairBlue'] as const),
+            [1.5, 0.05, 0],
+            [1.2, 0.05, 0.9],
+            [0, 0, 0],
+        );
+        context.addCircleCollider([0, 0], 1.05);
+    });
+
+/** A popcorn cart on two spoked wheels: a glass case under a little striped roof, a handle to push it by. */
+export const addPopcornCart = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    options: { stripe: FairStripe; lit: boolean },
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const [paint, trim] = options.stripe;
+        mesh.roundedBox(paint, [-0.6, 0.45, -0.35], [0.6, 1.0, 0.35], 0.03, 1);
+        mesh.box('glass', [-0.55, 1.0, -0.3], [0.55, 1.6, 0.3]);
+        for (const x of [-0.55, 0.55])
+            for (const z of [-0.3, 0.3]) mesh.tube('metalDark', [x, 1, z], [x, 1.6, z], 0.012, 3);
+        if (random.chance(0.6)) mesh.box('fairCream', [-0.5, 1, -0.25], [0.5, 1.15 + random.range(0, 0.2), 0.25]);
+        for (let tile = 0; tile < 6; tile++) {
+            const x = -0.5 + tile * 0.2;
+            mesh.box(tile % 2 ? trim : paint, [x, 1.6, -0.4], [x + 0.2, 1.65, 0.4]);
+        }
+        mesh.cylinder(trim, [0, 0], 0.75, [1.65, 1.95], { topRadius: 0.05, segments: 4 });
+        for (const x of [-0.62, 0.62]) {
+            mesh.torus('metalDark', [x, 0.28, 0.0], 0.28, 0.025, { axis: 'x' });
+            mesh.tube('metalDark', [x, 0.28, -0.28], [x, 0.28, 0.28], 0.01, 3);
+            mesh.tube('metalDark', [x, 0, -0.01], [x, 0.56, 0.01], 0.01, 3);
+        }
+        mesh.tube('metalDark', [0, 0.5, 0.35], [0, 0.95, 0.9], 0.02, 4);
+        mesh.tube('metalDark', [-0.3, 0.95, 0.9], [0.3, 0.95, 0.9], 0.02, 4);
+        if (options.lit)
+            context.addLight([0, 1.4, 0.2], {
+                color: 0xffd59a,
+                candela: 3,
+                behavior: { kind: 'flicker' },
+                fill: false,
+            });
+        context.addBoxCollider({ x0: -0.7, z0: -0.4, x1: 0.7, z1: 0.9 });
+    });
+
+/** A high striker: a tall tower of scale marks with a bell at the top and a mallet leant against the pad. */
+export const addStrongman = (context: ChunkContext, placement: PropPlacement, options: { stripe: FairStripe }): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const [paint, trim] = options.stripe;
+        const top = random.range(4.2, 5.2);
+        mesh.box(paint, [-0.4, 0, -0.2], [0.4, top, -0.1]);
+        mesh.box('fairCream', [-0.1, 0.9, -0.1], [0.1, top - 0.4, -0.06]);
+        for (let tick = 0; tick < 18; tick++) {
+            const y = 0.9 + (tick / 17) * (top - 1.3);
+            mesh.box(trim, [-0.18, y, -0.06], [tick % 3 ? -0.1 : 0.18, y + 0.03, -0.04]);
+        }
+        mesh.sphere('brass', [0, top + 0.15, -0.16], 0.22, 10);
+        mesh.cylinder('brass', [0, -0.16], 0.12, [top - 0.1, top + 0.05], { segments: 8 });
+        mesh.box('metalDark', [-0.6, 0, -0.1], [0.6, 0.35, 0.8]);
+        mesh.box('woodPanel', [-0.3, 0.35, 0.1], [0.3, 0.4, 0.6]);
+        mesh.tube('woodPanel', [0.9, 0.05, 0.5], [0.55, 0.9, 0.3], 0.03, 5);
+        mesh.box('woodPanel', [0.34, 0.85, 0.2], [0.76, 1.05, 0.4]);
+        context.addBoxCollider({ x0: -0.6, z0: -0.2, x1: 0.6, z1: 0.8 });
     });

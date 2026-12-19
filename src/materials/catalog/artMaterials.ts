@@ -8,6 +8,12 @@ const textures = {
     paintingShore: recipe(() => paintingTexture('shore', 83)),
     paintingWindow: recipe(() => paintingTexture('window', 84)),
     paintingHouse: recipe(() => paintingTexture('house', 85)),
+    paintingHorse: recipe(() => paintingTexture('horse', 86)),
+    paintingStairs: recipe(() => paintingTexture('stairs', 87)),
+    paintingTable: recipe(() => paintingTexture('table', 88)),
+    paintingMoon: recipe(() => paintingTexture('moon', 89)),
+    paintingPool: recipe(() => paintingTexture('pool', 90)),
+    paintingCrowd: recipe(() => paintingTexture('crowd', 91)),
 } satisfies Record<string, TextureRecipe>;
 
 const painting = (texture: TextureRecipe): StandardSpec => ({ kind: 'standard', textures: texture, roughness: 0.55 });
@@ -48,6 +54,24 @@ export const artMaterials = {
         solid: { pattern: 'crackle', color: '#5f7466', scale: 7, amount: 0.5 },
         translucency: { color: '#d8f2de', wrap: 0.35 },
     },
+    /** Fired clay, unglazed, patchy where the kiln was hot. */
+    terracotta: { ...plain('#b5694a', 0.85), solid: { pattern: 'patina', color: '#7d3f2b', scale: 2.2, amount: 0.5 } },
+    /** Pale limestone full of the shells it was made from. */
+    limestone: { ...plain('#d9d3c2', 0.8), solid: { pattern: 'crackle', color: '#a8a190', scale: 5, amount: 0.3 } },
+    /** Grey-green jade, deep and waxy, light staying in it. */
+    jade: {
+        ...plain('#6f9c84', 0.28),
+        solid: { pattern: 'veins', color: '#cfe4d4', scale: 1.8, amount: 0.5 },
+        translucency: { color: '#b8f0cc', wrap: 0.7 },
+    },
+    /** Dull grey pewter, soft under the thumb, a little tarnished. */
+    pewter: { ...plain('#8b8d90', 0.45, 0.85), solid: { pattern: 'patina', color: '#4a4c50', scale: 2, amount: 0.5 } },
+    /** Bone-white ivory, faintly yellowed, with a fine grain. */
+    ivory: {
+        ...plain('#efe6cf', 0.38),
+        solid: { pattern: 'crackle', color: '#c8b68c', scale: 12, amount: 0.25 },
+        translucency: { color: '#ffe2b0', wrap: 0.5 },
+    },
     basalt: plain('#2b2a2b', 0.72),
     obsidian: plain('#0b0b0e', 0.06, 0.3),
     linen: plain('#d8d2c4', 0.95),
@@ -56,6 +80,12 @@ export const artMaterials = {
     paintingShore: painting(textures.paintingShore),
     paintingWindow: painting(textures.paintingWindow),
     paintingHouse: painting(textures.paintingHouse),
+    paintingHorse: painting(textures.paintingHorse),
+    paintingStairs: painting(textures.paintingStairs),
+    paintingTable: painting(textures.paintingTable),
+    paintingMoon: painting(textures.paintingMoon),
+    paintingPool: painting(textures.paintingPool),
+    paintingCrowd: painting(textures.paintingCrowd),
 } as const satisfies Record<string, MaterialSpec>;
 
 /** Each painted canvas, by what it shows. */
@@ -65,4 +95,10 @@ export const paintingMaterials = {
     shore: 'paintingShore',
     window: 'paintingWindow',
     house: 'paintingHouse',
+    horse: 'paintingHorse',
+    stairs: 'paintingStairs',
+    table: 'paintingTable',
+    moon: 'paintingMoon',
+    pool: 'paintingPool',
+    crowd: 'paintingCrowd',
 } as const satisfies Record<PaintingSubject, keyof typeof artMaterials>;

@@ -184,10 +184,31 @@ const leaveInArmchair = (context: ChunkContext, cover: MaterialKey, armed: boole
 };
 
 /** What an armchair or a bench is covered in: velvet mostly, damask, wool, a faded linen. */
-const upholsteries = ['velvet', 'velvet', 'damask', 'fabricDark', 'fabric', 'linen'] as const;
+const upholsteries = [
+    'velvet',
+    'velvet',
+    'damask',
+    'fabricDark',
+    'fabric',
+    'linen',
+    'grandVelvetGreen',
+    'grandVelvetBlue',
+    'grandLeather',
+    'grandSilkRose',
+] as const;
 
 /** The wood or metal of a piece's legs and trim: gilt mostly, brass, dark wood. */
-const trims = ['gold', 'gold', 'brass', 'woodPanel', 'teak', 'bronze'] as const;
+const trims = [
+    'gold',
+    'gold',
+    'brass',
+    'woodPanel',
+    'teak',
+    'bronze',
+    'grandEbony',
+    'grandLacquer',
+    'grandOak',
+] as const;
 
 /** The armchair's frames: a wing chair, a low club chair, a tub that wraps round the sitter. */
 const armchairStyles = { wing: 3, club: 1.6, tub: 1.2 };
@@ -332,7 +353,17 @@ const lampTableProfiles = {
 } satisfies Record<string, Vec2[]>;
 
 /** The wood or stone of a side table. */
-const tableTops = ['teak', 'teak', 'woodPanel', 'marbleBlack', 'marbleWhite', 'gold'] as const;
+const tableTops = [
+    'teak',
+    'teak',
+    'woodPanel',
+    'marbleBlack',
+    'marbleWhite',
+    'gold',
+    'grandRoseMarble',
+    'grandGreenMarble',
+    'grandEbony',
+] as const;
 
 /** The table under a lamp: a turned pedestal, a square stand on four legs with a drawer, or a drum. */
 const drawLampTableBase = ({ mesh, random }: ChunkContext, style: 'pedestal' | 'square' | 'drum'): void => {
@@ -411,10 +442,19 @@ export const addLampTable = (context: ChunkContext, placement: PropPlacement, la
     });
 
 /** The wood a reception desk is panelled in. */
-const deskWoods = ['woodPanel', 'woodPanel', 'teak', 'woodPanel'] as const;
+const deskWoods = ['woodPanel', 'woodPanel', 'teak', 'woodPanel', 'grandOak', 'grandEbony', 'grandLacquer'] as const;
 
 /** A reception counter's marble top, or something humbler. */
-const deskTops = ['marbleWhite', 'marbleWhite', 'marbleBlack', 'marbleChecker', 'teak'] as const;
+const deskTops = [
+    'marbleWhite',
+    'marbleWhite',
+    'marbleBlack',
+    'marbleChecker',
+    'teak',
+    'grandGreenMarble',
+    'grandRoseMarble',
+    'grandLeatherBlack',
+] as const;
 
 /** A panelled reception counter `length` long along x, its guests' side at +z, with a bell and a ledger. */
 export const addReceptionDesk = (context: ChunkContext, placement: PropPlacement, length: number): void =>

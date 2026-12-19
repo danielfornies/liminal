@@ -1,13 +1,15 @@
 import type { ChunkContext } from '../construction/ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../construction/edgeFrame';
 import { addFan, type FanOptions } from '../construction/elements/fans';
+import { addWallDecor, type WallDecor } from '../construction/elements/wallDecor';
+import { addRug } from '../construction/props/homeFurniture';
 import { addPoolToy, type PoolToy, poolToyReach } from '../construction/props/spaProps';
 import { hash, SeededRandom } from '../shared/random';
 import { rectAround, rectOf, rectsOverlap } from '../shared/rect';
 import type { Vec2 } from '../types/geometry';
 import { type FloorRegion, sides, type ZoneId } from '../types/world';
 import { regionContains } from '../world/WorldPhysics';
-import { isSolidAt, randomTurns } from './archetypes/recipes';
+import { claimFreeSpot, isSolidAt, randomTurns } from './archetypes/recipes';
 import { type ArtScale, addArtwork, addTableau, type PieceKind, pieceOf } from './artworks';
 import { type FurnishingPool, furnishFreely } from './furnishings';
 import { worldConfig } from './worldConfig';
@@ -30,6 +32,12 @@ type Dressing = {
     tableau?: number;
     /** Odds of toys left floating in the pool, and how many at most. */
     toys?: { chance: number; most: number; kinds: Partial<Record<PoolToy, number>> };
+    /** Odds of things hung on the room's solid walls, how many at most, and which. */
+    wall?: { chance: number; most: number; kinds: Partial<Record<WallDecor, number>> };
+    /** More furniture, each from a pool of its own, drawn from a stream of its own. */
+    pools?: { chance: number; pool: FurnishingPool; most: number; neglected?: boolean }[];
+    /** Odds of a rug laid on the floor. */
+    rug?: number;
 };
 
 /** The size a piece of art falls back to when one of `scale` finds no room. */
@@ -119,6 +127,306 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
         art: { chance: 0.1, scales: { large: 2, colossal: 1 } },
         furniture: { chance: 0.15, pool: 'dumped', most: 2, neglected: true },
         tableau: 0.04,
+    },
+};
+
+/** Hangings for the walls of kinds of place. */
+const hangings = {
+    bath: {
+        mirror: 1,
+        wallClock: 1,
+        shelf: 1.5,
+        poster: 0.8,
+        plateRack: 0.3,
+        coatHooks: 1.5,
+        certificate: 0.4,
+        blackboard: 0.3,
+        sconce: 1,
+        mountedFish: 0.2,
+        shadowBox: 0.3,
+        map: 0.2,
+        antlers: 0.03,
+    },
+    sauna: {
+        wallClock: 1,
+        shelf: 1,
+        coatHooks: 2,
+        mountedFish: 0.3,
+        antlers: 0.3,
+        calendar: 0.5,
+        sconce: 1,
+        blackboard: 0.2,
+        plateRack: 0.3,
+    },
+    office: {
+        noticeBoard: 3,
+        wallClock: 2,
+        certificate: 2,
+        extinguisher: 1.5,
+        fuseBox: 0.6,
+        calendar: 1,
+        poster: 1,
+        clockWall: 0.3,
+        map: 0.5,
+        mirror: 0.3,
+        shelf: 0.5,
+        coatHooks: 1,
+        pegboard: 0.1,
+        wallPhone: 0.4,
+        antlers: 0.05,
+    },
+    works: {
+        extinguisher: 3,
+        fuseBox: 2,
+        pegboard: 1.5,
+        noticeBoard: 2,
+        wallClock: 1,
+        calendar: 1,
+        poster: 1,
+        map: 0.3,
+        coatHooks: 1,
+        shelf: 1,
+        blackboard: 0.6,
+        wallPhone: 1,
+        sconce: 0.2,
+    },
+    hall: {
+        poster: 3,
+        wallClock: 1,
+        extinguisher: 1.5,
+        noticeBoard: 1.5,
+        calendar: 0.5,
+        wallPhone: 1,
+        bunting: 1.2,
+        blackboard: 0.4,
+        fuseBox: 0.8,
+        map: 0.4,
+        mountedFish: 0.1,
+    },
+    grand: {
+        mirror: 3,
+        salonHang: 3,
+        sconce: 3,
+        antlers: 1,
+        mountedFish: 0.4,
+        map: 1,
+        clockWall: 0.8,
+        plateRack: 1,
+        wallClock: 0.6,
+        shadowBox: 0.8,
+        certificate: 0.6,
+        shelf: 0.8,
+    },
+    home: {
+        mirror: 2,
+        salonHang: 2,
+        wallClock: 1.2,
+        sconce: 2,
+        map: 0.4,
+        shelf: 0.9,
+        certificate: 0.5,
+        antlers: 0.3,
+        mountedFish: 0.2,
+        plateRack: 0.5,
+        clockWall: 0.3,
+        poster: 0.5,
+        coatHooks: 0.8,
+        wallPhone: 0.3,
+        calendar: 0.4,
+        shadowBox: 0.4,
+    },
+    store: {
+        poster: 2,
+        mirror: 2,
+        wallClock: 1.5,
+        salonHang: 2,
+        shelf: 2,
+        plateRack: 1,
+        certificate: 0.5,
+        calendar: 0.5,
+        map: 0.6,
+        clockWall: 1,
+        antlers: 0.4,
+        mountedFish: 0.3,
+        shadowBox: 1,
+        sconce: 1.5,
+        noticeBoard: 0.3,
+        blackboard: 1,
+    },
+    deep: {
+        pegboard: 0.6,
+        extinguisher: 1,
+        fuseBox: 1.5,
+        noticeBoard: 0.5,
+        wallPhone: 0.5,
+        poster: 0.3,
+        wallClock: 0.4,
+        sconce: 0.6,
+        mountedFish: 0.2,
+    },
+} satisfies Record<string, Partial<Record<WallDecor, number>>>;
+
+/**
+ * What more each zone gets: art where it had none, things hung on the walls, furniture of kinds the rooms did
+ * not choose, a rug, and now and then something the dream has got at. Folded into {@link dressings}.
+ */
+const additions: Partial<Record<ZoneId, Dressing>> = {
+    spa: {
+        wall: { chance: 0.3, most: 2, kinds: hangings.bath },
+        pools: [
+            { chance: 0.22, pool: 'greenery', most: 2 },
+            { chance: 0.08, pool: 'dreamlike', most: 1 },
+        ],
+    },
+    nightPools: {
+        wall: { chance: 0.2, most: 2, kinds: hangings.bath },
+        pools: [{ chance: 0.08, pool: 'dreamlike', most: 1 }],
+    },
+    poolrooms: {
+        wall: { chance: 0.28, most: 2, kinds: hangings.bath },
+        pools: [
+            { chance: 0.2, pool: 'greenery', most: 2 },
+            { chance: 0.1, pool: 'dreamlike', most: 1 },
+        ],
+    },
+    sauna: {
+        wall: { chance: 0.35, most: 2, kinds: hangings.sauna },
+        pools: [{ chance: 0.12, pool: 'greenery', most: 1 }],
+        rug: 0.1,
+    },
+    service: {
+        wall: { chance: 0.55, most: 3, kinds: hangings.works },
+        pools: [
+            { chance: 0.5, pool: 'workshop', most: 3 },
+            { chance: 0.06, pool: 'dreamlike', most: 1 },
+        ],
+    },
+    arcade: {
+        wall: { chance: 0.3, most: 2, kinds: hangings.hall },
+        pools: [{ chance: 0.25, pool: 'hallway', most: 2 }],
+    },
+    parking: {
+        wall: { chance: 0.35, most: 2, kinds: hangings.works },
+        pools: [
+            { chance: 0.2, pool: 'hallway', most: 2 },
+            { chance: 0.1, pool: 'workshop', most: 1 },
+        ],
+    },
+    street: { pools: [{ chance: 0.06, pool: 'dreamlike', most: 1, neglected: true }] },
+    alley: { pools: [{ chance: 0.07, pool: 'dreamlike', most: 1, neglected: true }] },
+    field: { pools: [{ chance: 0.09, pool: 'dreamlike', most: 1, neglected: true }] },
+    desert: { pools: [{ chance: 0.07, pool: 'dreamlike', most: 1, neglected: true }] },
+    forest: { pools: [{ chance: 0.06, pool: 'dreamlike', most: 1, neglected: true }] },
+    canyon: { pools: [{ chance: 0.05, pool: 'dreamlike', most: 1, neglected: true }] },
+    megablock: {
+        pools: [
+            { chance: 0.1, pool: 'hallway', most: 1, neglected: true },
+            { chance: 0.05, pool: 'dreamlike', most: 1 },
+        ],
+    },
+    sewer: {
+        art: { chance: 0.05, scales: { small: 1 } },
+        wall: { chance: 0.4, most: 2, kinds: hangings.deep },
+        pools: [
+            { chance: 0.15, pool: 'workshop', most: 1, neglected: true },
+            { chance: 0.08, pool: 'dreamlike', most: 1, neglected: true },
+        ],
+    },
+    cave: {
+        pools: [
+            { chance: 0.06, pool: 'dreamlike', most: 1, neglected: true },
+            { chance: 0.05, pool: 'workshop', most: 1, neglected: true },
+        ],
+    },
+    megastructure: {
+        wall: { chance: 0.5, most: 3, kinds: hangings.works },
+        pools: [
+            { chance: 0.4, pool: 'workshop', most: 3 },
+            { chance: 0.2, pool: 'hallway', most: 2 },
+            { chance: 0.07, pool: 'dreamlike', most: 1 },
+        ],
+    },
+    furnitureStore: {
+        art: { chance: 0.2, scales: { small: 3, large: 1 } },
+        wall: { chance: 0.55, most: 3, kinds: hangings.store },
+        pools: [
+            { chance: 0.5, pool: 'showroom', most: 2 },
+            { chance: 0.25, pool: 'parlour', most: 2 },
+            { chance: 0.2, pool: 'bedchamber', most: 2 },
+            { chance: 0.15, pool: 'study', most: 1 },
+            { chance: 0.1, pool: 'dreamlike', most: 1 },
+        ],
+        rug: 0.5,
+    },
+    office: {
+        art: { chance: 0.12, scales: { small: 3, large: 1 } },
+        wall: { chance: 0.5, most: 3, kinds: hangings.office },
+        pools: [
+            { chance: 0.3, pool: 'office', most: 2 },
+            { chance: 0.25, pool: 'greenery', most: 2 },
+            { chance: 0.12, pool: 'cloakroom', most: 1 },
+            { chance: 0.1, pool: 'stacked', most: 1 },
+            { chance: 0.05, pool: 'dreamlike', most: 1 },
+        ],
+        rug: 0.15,
+    },
+    hotel: {
+        art: { chance: 0.3, scales: { small: 3, large: 1 } },
+        wall: { chance: 0.5, most: 3, kinds: hangings.home },
+        pools: [
+            { chance: 0.3, pool: 'parlour', most: 2 },
+            { chance: 0.15, pool: 'bedchamber', most: 1 },
+            { chance: 0.15, pool: 'cloakroom', most: 1 },
+            { chance: 0.2, pool: 'greenery', most: 2 },
+            { chance: 0.08, pool: 'dreamlike', most: 1 },
+        ],
+        rug: 0.4,
+    },
+    palace: {
+        art: { chance: 0.35, scales: { large: 2, small: 1, colossal: 0.4 } },
+        wall: { chance: 0.5, most: 3, kinds: hangings.grand },
+        pools: [
+            { chance: 0.4, pool: 'parlour', most: 2 },
+            { chance: 0.2, pool: 'study', most: 1 },
+            { chance: 0.15, pool: 'greenery', most: 2 },
+            { chance: 0.12, pool: 'dreamlike', most: 1 },
+        ],
+        rug: 0.5,
+    },
+    amberHalls: {
+        wall: {
+            chance: 0.3,
+            most: 2,
+            kinds: { sconce: 3, mirror: 2, map: 1, antlers: 0.6, salonHang: 1, wallClock: 0.5 },
+        },
+        pools: [
+            { chance: 0.2, pool: 'parlour', most: 1 },
+            { chance: 0.1, pool: 'dreamlike', most: 1 },
+        ],
+        rug: 0.3,
+    },
+    brutalist: {
+        art: { chance: 0.15, scales: { small: 2, large: 1, colossal: 0.3 } },
+        wall: {
+            chance: 0.4,
+            most: 2,
+            kinds: {
+                poster: 2,
+                noticeBoard: 1.5,
+                extinguisher: 1.5,
+                wallClock: 1,
+                fuseBox: 1,
+                map: 0.5,
+                blackboard: 0.6,
+                shadowBox: 0.3,
+                mountedFish: 0.1,
+            },
+        },
+        pools: [
+            { chance: 0.35, pool: 'hallway', most: 2 },
+            { chance: 0.15, pool: 'study', most: 1 },
+            { chance: 0.1, pool: 'dreamlike', most: 1 },
+        ],
     },
 };
 
@@ -267,6 +575,71 @@ const placeToys = (context: ChunkContext, random: SeededRandom, toys: NonNullabl
     }
 };
 
+/** The wall of `context` the next hanging goes on: a solid stretch of an edge wall, or none. */
+const hangOnWalls = (context: ChunkContext, random: SeededRandom, wall: NonNullable<Dressing['wall']>): void => {
+    if (context.isOutdoor) return;
+    const count = random.integer(1, wall.most);
+    for (let hung = 0; hung < count; hung++) {
+        const kind = random.weighted(wall.kinds);
+        for (let attempt = 0; attempt < 6; attempt++) {
+            const side = random.pick(sides);
+            const along = random.range(1.4, context.size - 1.4);
+            if (context.info.edges[side].shape.kind !== 'wall' && !isSolidAt(context, side, along, 1.1)) continue;
+            if (addWallDecor(context, random, side, along, kind)) break;
+        }
+    }
+};
+
+/** A rug on the floor somewhere clear, turned to the room. */
+const layRug = (context: ChunkContext, random: SeededRandom): void => {
+    if (context.isOutdoor || context.waterFloors.length) return;
+    const size: Vec2 = [random.range(1.5, 3.2), random.range(1, 2.2)];
+    const turns = randomTurns(random);
+    const half: Vec2 = turns % 2 ? [size[1] / 2, size[0] / 2] : [size[0] / 2, size[1] / 2];
+    const position = claimFreeSpot(context, random, half, { clearance: 0.1, margin: 0.8 });
+    if (!position) return;
+    addRug(context, { position, turns, elevation: 0 }, size);
+};
+
+/**
+ * What a zone gets beyond its older dressing (see {@link additions}). Every kind draws from a stream named for
+ * it, so nothing here shifts the dressing above, nor the room itself.
+ */
+const [busyRoom, heavyRoom] = [16_000, 26_000];
+
+const dressFurther = (context: ChunkContext): void => {
+    const { coordinates, worldSeed, record } = context.info;
+    const more = additions[record.zone];
+    if (!more) return;
+
+    // A room already near its triangle budget takes less, or nothing.
+    const triangles = context.mesh.entries().reduce((sum, entry) => sum + entry.positions.length / 9, 0);
+    if (triangles > heavyRoom) return;
+    const crowded = triangles > busyRoom;
+
+    const stream = (name: string) =>
+        new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, name));
+    const artRandom = stream('art+');
+    if (!crowded && more.art && artRandom.chance(more.art.chance)) {
+        let scale: ArtScale | undefined = artRandom.weighted(more.art.scales);
+        const options = { averted: artRandom.chance(0.3), clearance: scale === 'small' ? 0.8 : 1.1 };
+        while (scale && !addArtwork(context, artRandom, scale, options)) scale = smaller[scale];
+    }
+    const wallRandom = stream('walls+');
+    if (more.wall && wallRandom.chance(more.wall.chance)) hangOnWalls(context, wallRandom, more.wall);
+    if (crowded) return;
+    more.pools?.forEach((entry, index) => {
+        const random = stream(`pool+${index}+${entry.pool}`);
+        if (random.chance(entry.chance))
+            furnishFreely(context, random, entry.pool, random.integer(1, entry.most), {
+                neglected: entry.neglected,
+                clearance: 0.7,
+            });
+    });
+    const rugRandom = stream('rug+');
+    if (more.rug && rugRandom.chance(more.rug)) layRug(context, rugRandom);
+};
+
 /** Dresses a finished room as its zone asks. Draws from its own random stream, so the room itself is untouched. */
 export const dressRoom = (context: ChunkContext): void => {
     const { coordinates, worldSeed, record } = context.info;
@@ -276,7 +649,10 @@ export const dressRoom = (context: ChunkContext): void => {
     const fanRandom = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'fans'));
     if (fans && fanRandom.chance(fans.chance)) placeFan(context, fanRandom, fans);
     const dressing = dressings[record.zone];
-    if (!dressing) return;
+    if (!dressing) {
+        dressFurther(context);
+        return;
+    }
 
     const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'dressing'));
     if (dressing.inWater && context.waterFloors.length && random.chance(dressing.inWater.chance))
@@ -296,4 +672,5 @@ export const dressRoom = (context: ChunkContext): void => {
     // From a stream of their own, so the rest of the dressing stays as it was.
     const toyRandom = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'toys'));
     if (dressing.toys && toyRandom.chance(dressing.toys.chance)) placeToys(context, toyRandom, dressing.toys);
+    dressFurther(context);
 };

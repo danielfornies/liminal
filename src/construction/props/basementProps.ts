@@ -287,3 +287,63 @@ export const addCeilingPipe = (
         }
     }
 };
+
+/** A card catalogue: a wall of small wooden drawers with brass pulls and name cards, a few left pulled out. */
+export const addCardCatalogue = (context: ChunkContext, placement: PropPlacement, columns = 6, rows = 8): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const [cw, ch] = [0.16, 0.12];
+        const half = (columns * cw) / 2;
+        const tall = rows * ch + 0.15;
+        const wood = random.pick(['teak', 'woodPanel', 'birch'] as const);
+        mesh.box(wood, [-half - 0.03, 0, -0.2], [half + 0.03, tall, 0.2], ['bottom']);
+        for (let row = 0; row < rows; row++)
+            for (let column = 0; column < columns; column++) {
+                const out = random.chance(0.06) ? random.range(0.08, 0.2) : 0;
+                const [x, y] = [-half + column * cw + cw / 2, 0.1 + row * ch + ch / 2];
+                mesh.box(
+                    wood,
+                    [x - cw / 2 + 0.008, y - ch / 2 + 0.008, 0.2],
+                    [x + cw / 2 - 0.008, y + ch / 2 - 0.008, 0.215 + out],
+                );
+                mesh.box('brass', [x - 0.02, y - 0.012, 0.215 + out], [x + 0.02, y + 0.012, 0.225 + out]);
+                mesh.box('plasticWhite', [x - 0.03, y + 0.02, 0.215 + out], [x + 0.03, y + 0.04, 0.217 + out]);
+            }
+        context.addBoxCollider({ x0: -half - 0.03, z0: -0.2, x1: half + 0.03, z1: 0.24 });
+    });
+
+/** A wire storage cage, mesh sides and a padlocked gate, full of boxes and one chair that was never taken out. */
+export const addStorageCage = (context: ChunkContext, placement: PropPlacement, size: Vec2 = [2, 1.6]): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const [hw, hd] = [size[0] / 2, size[1] / 2];
+        const high = 2.1;
+        for (const [x, z] of [
+            [-hw, -hd],
+            [hw, -hd],
+            [-hw, hd],
+            [hw, hd],
+        ] as const)
+            mesh.box('metalPaint', [x - 0.02, 0, z - 0.02], [x + 0.02, high, z + 0.02]);
+        for (const y of [0.3, 1.0, 1.7, high]) {
+            mesh.tube('metalPaint', [-hw, y, -hd], [hw, y, -hd], 0.008, 3);
+            mesh.tube('metalPaint', [-hw, y, hd], [hw, y, hd], 0.008, 3);
+            mesh.tube('metalPaint', [-hw, y, -hd], [-hw, y, hd], 0.008, 3);
+            mesh.tube('metalPaint', [hw, y, -hd], [hw, y, hd], 0.008, 3);
+        }
+        for (let x = -hw + 0.2; x < hw; x += 0.2) mesh.tube('metalPaint', [x, 0.3, -hd], [x, high, -hd], 0.004, 3);
+        mesh.box('metalDark', [-0.1, 0.9, hd - 0.03], [0.1, 1.0, hd + 0.03]);
+        for (let box = random.integer(3, 9); box > 0; box--) {
+            const [w, h, d] = [random.range(0.3, 0.55), random.range(0.25, 0.45), random.range(0.3, 0.5)];
+            const x = random.range(-hw + 0.5, hw - 0.5);
+            const z = random.range(-hd + 0.4, -hd + 0.9);
+            mesh.orientedBox(
+                'cardboard',
+                [x, h / 2 + (random.chance(0.3) ? 0.4 : 0), z],
+                [w, h, d],
+                [0, random.range(-0.4, 0.4), 0],
+                0.008,
+            );
+        }
+        context.addBoxCollider({ x0: -hw, z0: -hd, x1: hw, z1: hd });
+    });

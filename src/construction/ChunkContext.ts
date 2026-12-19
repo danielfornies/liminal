@@ -1,4 +1,5 @@
 import { Color } from 'three';
+import { chunkStrangeness } from '../design/strangeness';
 import { worldConfig } from '../design/worldConfig';
 import { type MaterialKey, materialCatalog } from '../materials/materialCatalog';
 import type { MaterialSpec } from '../materials/materialSpec';
@@ -24,6 +25,7 @@ import {
 import { pushOut, regionContains, regionHeight } from '../world/WorldPhysics';
 import { MeshBatcher } from './MeshBatcher';
 import { Placement } from './Placement';
+import { type PropDecay, randomPropDecay } from './sculpt/propDecay';
 import { cornerReservations } from './softening';
 import { groundHeight, type TerrainShape } from './terrain';
 
@@ -82,6 +84,9 @@ const offsetCollider = (collider: Collider, origin: Vec2): Collider => {
 };
 
 /** Something in a room worth sitting down to look at, such as a statue or a painting, in chunk coordinates. */
+/** Zones the dream never reaches into: the bedroom and the house you wake in. */
+const homeZones: ReadonlySet<string> = new Set(['bedroom', 'realBedroom', 'house']);
+
 export type Sight = { position: Vec2; radius: number };
 
 export type SeatOptions = {
@@ -204,6 +209,11 @@ export class ChunkContext {
     readonly sights: Sight[] = [];
 
     private readonly flatAreas: Rect[] = [];
+    /**
+     * Where daylight comes into the room so far, in chunk coordinates, and how far round it the room is lit
+     * by it: skylights, sunbeams, glazing lit from behind (see {@link addNaturalLight}).
+     */
+    private readonly naturalLights: { rect: Rect; reach: number }[] = [];
     /** What hangs on the edge walls so far: windows, panels, paintings, false doors. */
     private readonly wallMounts: { side: Side; along: Vec2; heights: Vec2 }[] = [];
     private spawn?: Spawn;
@@ -361,7 +371,73 @@ export class ChunkContext {
      */
     withFrame(placement: PropPlacement, draw: () => void): void {
         const elevation = placement.elevation ?? (this.mesh.isInFrame ? 0 : this.groundHeight(placement.position));
-        this.mesh.withFrame(placement, draw, elevation);
+        const decay = this.mesh.isInFrame ? undefined : this.decayOf(placement, elevation);
+        if (!decay) {
+            this.mesh.withFrame(placement, draw, elevation);
+            return;
+        }
+        const before = {
+            floors: this.floorRegions.length,
+            doors: this.doors.length,
+            surfaces: this.surfaces.length,
+            seats: this.seats.length,
+        };
+        const forced = placement.decay !== undefined;
+        this.mesh.withFrame(
+            placement,
+            () =>
+                this.mesh.withDecay(decay, draw, ([width, height, depth]) => {
+                    // Only a thing standing on its own: nothing walked on, no door, nothing the size of a room.
+                    const prop =
+                        this.floorRegions.length === before.floors &&
+                        this.doors.length === before.doors &&
+                        Math.max(width, depth) < (forced ? 9 : 5) &&
+                        height < (forced ? 14 : 6) &&
+                        Math.max(width, height, depth) > 0.2;
+                    if (!prop) return false;
+                    // What has come apart is no place to sit or to leave anything.
+                    if (decay.kind !== 'doubled' && decay.kind !== 'growth') {
+                        this.surfaces.length = before.surfaces;
+                        if (decay.kind !== 'twisted') this.seats.length = before.seats;
+                    }
+                    return true;
+                }),
+            elevation,
+        );
+    }
+
+    /**
+     * How the dream has got at a prop set down at `placement`: as the placement says, or, where the world
+     * frays (see `design/strangeness.ts`), now and then any way it likes, more often at the end of a dead
+     * end. Seeded by where the prop stands, so the room's own random stream is left alone. Never at home.
+     */
+    private decayOf(placement: PropPlacement, elevation: number): PropDecay | undefined {
+        if (placement.decay === 'whole') return undefined;
+        const ceiling = this.isOutdoor ? 18 : this.ceilingHeight - elevation + this.lift - 0.08;
+        if (placement.decay) return { ...placement.decay, ceiling: placement.decay.ceiling ?? ceiling };
+        if (this.info.sameInEveryWorld || homeZones.has(this.info.record.zone)) return undefined;
+        const odds = this.dreamOdds;
+        if (odds <= 0) return undefined;
+        const { coordinates, worldSeed } = this.info;
+        const [x, , z] = this.mesh.toChunk([placement.position[0], 0, placement.position[1]]);
+        const roll = hashUnit(hash(worldSeed, coordinates.x, coordinates.z, 'decay'), x * 31, z * 17);
+        if (roll >= odds) return undefined;
+        return randomPropDecay(
+            new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, x * 977, z * 131)),
+            ceiling,
+        );
+    }
+
+    private dreamOddsMemo?: number;
+
+    /** The odds that any one prop here has come apart: none in a plausible wing, some where it frays. */
+    private get dreamOdds(): number {
+        if (this.dreamOddsMemo === undefined) {
+            const strangeness = chunkStrangeness(this.info.worldSeed, this.info.coordinates);
+            const fraying = Math.max(0, (strangeness - 0.5) / 0.5);
+            this.dreamOddsMemo = this.info.record.deadEnd ? 0.06 + fraying * 0.14 : fraying * fraying * 0.12;
+        }
+        return this.dreamOddsMemo;
     }
 
     /** Colliders may stop only bodies within a `span` of heights (see {@link ColliderSpan}). */
@@ -559,6 +635,44 @@ export class ChunkContext {
     }
 
     /**
+     * Marks `rect` (in the current frame) as a way daylight comes into the room, lighting the floor for
+     * `reach` metres round it, so lamps near it can stay off (see {@link lampsOffAt}). Skylights, sunbeams
+     * and backlit glazing mark themselves.
+     */
+    addNaturalLight(rect: Rect, reach: number): void {
+        this.naturalLights.push({ rect: this.mesh.toChunkRect(rect), reach });
+    }
+
+    /**
+     * How fully daylight lights the floor at `point` (in the current frame), from 0 (none reaches it) to 1
+     * (it stands in the light): what the room's lamps are for there.
+     */
+    daylitAt(point: Vec2): number {
+        const [x, , z] = this.mesh.toChunk([point[0], 0, point[1]]);
+        let most = 0;
+        for (const { rect, reach } of this.naturalLights) {
+            const dx = Math.max(rect.x0 - x, 0, x - rect.x1);
+            const dz = Math.max(rect.z0 - z, 0, z - rect.z1);
+            most = Math.max(most, 1 - smoothstep(reach * 0.45, reach, Math.hypot(dx, dz)));
+        }
+        return most;
+    }
+
+    /**
+     * Whether a lamp at `point` (in the current frame) is left off because the day lights the room well
+     * enough there: most are, where the daylight is full, and some still burn, as somebody always leaves
+     * one on. Seeded by where the lamp hangs, so the room's own random stream is left alone.
+     */
+    lampsOffAt(point: Vec2): boolean {
+        const daylit = this.daylitAt(point);
+        if (daylit <= 0) return false;
+        const [x, , z] = this.mesh.toChunk([point[0], 0, point[1]]);
+        const { coordinates, worldSeed } = this.info;
+        const roll = hashUnit(hash(worldSeed, coordinates.x, coordinates.z, 'daylit'), x * 13, z * 29);
+        return roll < daylit * 0.85;
+    }
+
+    /**
      * A beam of sunlight (or moonlight) falling from `rect` at height `top` to the floor of the current
      * frame, slanting along the sun's direction.
      */
@@ -567,6 +681,9 @@ export class ChunkContext {
         const bottom = this.lift;
         const shear: Vec2 = [-sx / sy, -sz / sy];
         const chunkRect = this.mesh.toChunkRect(rect);
+        const daylit: MaterialSpec = materialCatalog[material];
+        if (daylit.kind === 'volume' && daylit.daylight)
+            this.naturalLights.push({ rect: chunkRect, reach: 2.5 + Math.sqrt(rectArea(chunkRect)) });
         this.beams.push({ rect: chunkRect, top: top + bottom, bottom, shear, material });
         // The patch where it lands, sharp-edged and barred by the glazing, brighter the brighter the beam.
         const spec: MaterialSpec = materialCatalog[material];
@@ -642,6 +759,7 @@ export class ChunkContext {
      * stronger the brighter the zone's sun, with no point light of its own.
      */
     addDaylight(rect: Rect, height: number): void {
+        this.addNaturalLight(rect, 3 + Math.sqrt(rectArea(rect)) * 1.2);
         const columns = Math.max(1, Math.round((rect.x1 - rect.x0) / 2.5));
         const rows = Math.max(1, Math.round((rect.z1 - rect.z0) / 2.5));
         const area = rectArea(rect);

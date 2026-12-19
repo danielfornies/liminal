@@ -40,6 +40,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { PropPlacement, QuarterTurns, Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
+import { furnitureStoreHallArchetypes } from './furnitureStoreHalls';
 import {
     type AxisFrame,
     askew,
@@ -773,6 +774,7 @@ const checkouts: Archetype = {
 };
 
 export const furnitureStoreArchetypes = {
+    ...furnitureStoreHallArchetypes,
     showroomPath,
     warehouse,
     bedDepartment,

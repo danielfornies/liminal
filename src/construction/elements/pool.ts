@@ -37,6 +37,14 @@ const spaFinish: PoolFinish = {
     light: 'poolLight',
 };
 
+/** The other ways a bath is tiled and filled, as options for `addPool` and `addRoundPool`. */
+export const bathPoolFinishes = {
+    hammam: { tile: 'zelligePool', coping: 'marbleWhite', water: 'tealWater' },
+    roman: { tile: 'hexPool', coping: 'hexFloor', water: 'tealWater' },
+    onsen: { tile: 'pebblePool', coping: 'stonePath', water: 'onsenWater', light: 'poolLightDim' },
+    cold: { tile: 'poolLane', water: 'coldWater' },
+} as const satisfies Record<string, Partial<PoolFinish>>;
+
 const copingTop = 0.03;
 
 /** A point `inward` metres into the pool from its wall at `side`, `along` that wall's axis. */

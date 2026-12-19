@@ -48,7 +48,11 @@ export type FigurePose =
     | 'kneeling'
     | 'praying'
     | 'seated'
-    | 'huddled';
+    | 'huddled'
+    | 'running'
+    | 'bowing'
+    | 'throwing'
+    | 'crouching';
 
 const mirrored = ([x, y, z]: Vec3): Vec3 => [-x, y, z];
 
@@ -159,6 +163,76 @@ const skeletons: Record<FigurePose, Skeleton> = {
             [0.12, 0.08, -0.4],
         ]),
     },
+    running: {
+        pelvis: [0, 0.95, 0],
+        neck: [0, 1.45, 0.14],
+        head: [0, 1.59, 0.2],
+        crown: [0, 1, 0.25],
+        arms: [
+            [mirrored(shoulders), [-0.2, 1.2, 0.2], [-0.2, 1.3, 0.42]],
+            [shoulders, [0.2, 1.15, -0.18], [0.2, 1.3, -0.3]],
+        ],
+        legs: [
+            [
+                [-0.1, 0.93, 0],
+                [-0.11, 0.62, 0.3],
+                [-0.12, 0.3, 0.12],
+            ],
+            [
+                [0.1, 0.93, 0],
+                [0.11, 0.5, -0.22],
+                [0.12, 0.08, -0.5],
+            ],
+        ],
+    },
+    bowing: {
+        pelvis: [0, 0.98, -0.06],
+        neck: [0, 1.28, 0.3],
+        head: [0, 1.28, 0.46],
+        crown: [0, 0.3, 1],
+        arms: pair([
+            [0.19, 1.24, 0.28],
+            [0.2, 0.98, 0.3],
+            [0.1, 0.78, 0.28],
+        ]),
+        legs: legsStanding,
+    },
+    throwing: {
+        ...upright,
+        crown: [0, 1, -0.2],
+        arms: [
+            [mirrored(shoulders), [-0.25, 1.42, 0.22], [-0.2, 1.5, 0.5]],
+            [shoulders, [0.3, 1.62, -0.12], [0.26, 1.88, -0.28]],
+        ],
+        legs: [
+            [
+                [-0.1, 0.95, 0],
+                [-0.12, 0.52, 0.2],
+                [-0.13, 0.08, 0.32],
+            ],
+            [
+                [0.1, 0.95, 0],
+                [0.11, 0.5, -0.1],
+                [0.12, 0.08, -0.34],
+            ],
+        ],
+    },
+    crouching: {
+        pelvis: [0, 0.4, -0.12],
+        neck: [0, 0.86, 0.08],
+        head: [0, 0.99, 0.14],
+        crown: [0, 1, 0.4],
+        arms: pair([
+            [0.19, 0.82, 0.08],
+            [0.24, 0.55, 0.3],
+            [0.2, 0.3, 0.4],
+        ]),
+        legs: pair([
+            [0.1, 0.4, -0.12],
+            [0.13, 0.42, 0.3],
+            [0.12, 0.07, 0.18],
+        ]),
+    },
     seated: {
         pelvis: [0, 0.52, -0.06],
         neck: [0, 1.0, -0.08],
@@ -205,6 +279,10 @@ const footprints: Record<FigurePose, [number, number, number][]> = {
     praying: [[0, -0.12, 0.34]],
     seated: [[0, 0.12, 0.34]],
     huddled: [[0, 0.06, 0.34]],
+    running: [[0, 0, 0.4]],
+    bowing: [[0, 0.1, 0.34]],
+    throwing: [[0, 0, 0.38]],
+    crouching: [[0, 0.05, 0.36]],
 };
 
 /** How tall each pose stands, for fitting under a ceiling. */
@@ -219,27 +297,31 @@ export const figureHeight: Record<FigurePose, number> = {
     praying: 1.35,
     seated: 1.27,
     huddled: 0.78,
+    running: 1.7,
+    bowing: 1.5,
+    throwing: 1.95,
+    crouching: 1.05,
 };
 
-const lerp3 = (a: Vec3, b: Vec3, t: number): Vec3 => [
+export const lerp3 = (a: Vec3, b: Vec3, t: number): Vec3 => [
     a[0] + (b[0] - a[0]) * t,
     a[1] + (b[1] - a[1]) * t,
     a[2] + (b[2] - a[2]) * t,
 ];
 
-const minus = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+export const minus = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 
-const plus = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+export const plus = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 
-const times = (a: Vec3, factor: number): Vec3 => [a[0] * factor, a[1] * factor, a[2] * factor];
+export const times = (a: Vec3, factor: number): Vec3 => [a[0] * factor, a[1] * factor, a[2] * factor];
 
-const cross = (a: Vec3, b: Vec3): Vec3 => [
+export const cross = (a: Vec3, b: Vec3): Vec3 => [
     a[1] * b[2] - a[2] * b[1],
     a[2] * b[0] - a[0] * b[2],
     a[0] * b[1] - a[1] * b[0],
 ];
 
-const unit = (v: Vec3): Vec3 => {
+export const unit = (v: Vec3): Vec3 => {
     const length = Math.hypot(...v) || 1;
     return [v[0] / length, v[1] / length, v[2] / length];
 };
@@ -249,7 +331,16 @@ const unit = (v: Vec3): Vec3 => {
  * thin and tall, bored through with holes, melting into a pool, with arms fanned out like a goddess's, or
  * a smooth egg where the head should be.
  */
-export type FigureStyle = 'classical' | 'elongated' | 'hollow' | 'melting' | 'manyArmed' | 'eggHead';
+export type FigureStyle =
+    | 'classical'
+    | 'elongated'
+    | 'hollow'
+    | 'melting'
+    | 'manyArmed'
+    | 'eggHead'
+    | 'giantHands'
+    | 'headless'
+    | 'stackedHeads';
 
 /** How a body is built: a slight frame, an ordinary one, a broad one. */
 export type FigureBuild = 'slight' | 'average' | 'broad';
@@ -264,11 +355,14 @@ const styleStretch: Record<FigureStyle, number> = {
     melting: 1,
     manyArmed: 1,
     eggHead: 1.06,
+    giantHands: 1,
+    headless: 1,
+    stackedHeads: 1,
 };
 
 /** How tall a figure in `pose` stands in `style`, for fitting under a ceiling. */
 export const figureHeightOf = (pose: FigurePose, style: FigureStyle = 'classical'): number =>
-    figureHeight[pose] * styleStretch[style];
+    figureHeight[pose] * styleStretch[style] + (style === 'stackedHeads' ? 0.5 : 0);
 
 /** The skeleton drawn out to `stretch` times its height, the feet staying on the floor. */
 const stretched = (body: Skeleton, stretch: number): Skeleton => {
@@ -312,8 +406,18 @@ const headSolid = (center: Vec3, crown: Vec3, size: number, egg: boolean): Solid
     );
 };
 
+/** A smooth human head with its neck, at the origin, about 0.2 m across, facing +z: to set on something else's shoulders. */
+export const drawHumanHead = (mesh: MeshBatcher, material: MaterialKey): void =>
+    mesh.sculpture(material, 'figure:head', 0.009, () =>
+        smoothUnion(
+            0.03,
+            headSolid([0, 0, 0], [0, 1, 0], 1, false),
+            roundCone([0, -0.06, -0.01], [0, -0.2, -0.02], 0.052, 0.07),
+        ),
+    );
+
 /** One limb: a tapering upper part, a tapering lower part, and a hand or a foot, melted together. */
-const limbSolid = ([root, joint, end]: Limb, radii: Vec3, isLeg: boolean): Solid => {
+const limbSolid = ([root, joint, end]: Limb, radii: Vec3, isLeg: boolean, handSize = 1): Solid => {
     const [upper, middle, lower] = radii;
     const parts = [roundCone(root, joint, upper, middle), roundCone(joint, end, middle * 0.98, lower)];
     const along = unit(minus(end, joint));
@@ -325,7 +429,13 @@ const limbSolid = ([root, joint, end]: Limb, radii: Vec3, isLeg: boolean): Solid
         // The swell of the calf, behind the shin.
         parts.push(ellipsoid(plus(lerp3(joint, end, 0.3), [0, 0, -0.012]), [middle * 0.95, 0.11, middle], along));
     } else {
-        parts.push(ellipsoid(plus(end, times(along, 0.07)), [0.036, 0.085, 0.05], along));
+        parts.push(
+            ellipsoid(
+                plus(end, times(along, 0.07 * handSize)),
+                [0.036 * handSize, 0.085 * handSize, 0.05 * handSize],
+                along,
+            ),
+        );
     }
     return smoothUnion(0.035, ...parts);
 };
@@ -359,10 +469,22 @@ const figureSolid = (pose: FigurePose, style: FigureStyle, build: FigureBuild = 
             return [arm, swung(arm, outward * 0.55, 0.15), swung(arm, outward * 1.1, 0.3)];
         });
     const limbs = [
-        ...arms.map((arm) => limbSolid(arm, [0.058 * thin, 0.046 * thin, 0.034 * thin], false)),
+        ...arms.map((arm) =>
+            limbSolid(arm, [0.058 * thin, 0.046 * thin, 0.034 * thin], false, style === 'giantHands' ? 2.6 : 1),
+        ),
         ...body.legs.map((leg) => limbSolid(leg, [0.096 * thin, 0.062 * thin, 0.04 * thin], true)),
     ];
-    let solid = smoothUnion(0.04, torso, roundCone(body.neck, chin, 0.062 * thin, 0.052 * headSize), head, ...limbs);
+    const neckAndHead: Solid[] =
+        style === 'headless'
+            ? [roundCone(body.neck, plus(body.neck, [0, 0.04, 0]), 0.062 * thin, 0.05 * thin)]
+            : [roundCone(body.neck, chin, 0.062 * thin, 0.052 * headSize), head];
+    if (style === 'stackedHeads')
+        for (const [step, size] of [
+            [1, 0.8],
+            [2, 0.6],
+        ] as const)
+            neckAndHead.push(headSolid(plus(body.head, [0, 0.2 * step, 0.005 * step]), crown, headSize * size, false));
+    let solid = smoothUnion(0.04, torso, ...neckAndHead, ...limbs);
     if (style === 'hollow') {
         // Bored through, front to back, as a carver opens a figure to the air.
         const middle = lerp3(body.pelvis, body.neck, 0.48);

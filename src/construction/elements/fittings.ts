@@ -1,7 +1,9 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
+import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
+import { wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import { addGlow } from './lighting';
 
 export type RailingOptions = { height?: number; material?: MaterialKey; postSpacing?: number; collides?: boolean };
@@ -74,4 +76,79 @@ export const addNeonTube = (
             for (const point of path) context.mesh.sphere(slot, point, radius, 6);
         },
     );
+};
+
+export type CurtainOptions = { material?: MaterialKey; rail?: MaterialKey; drawn?: number };
+
+/**
+ * A pair of curtains hung from a rail either side of a window or a pane on the edge wall at `side`, drawn back
+ * to `drawn` (0 closed, 1 wide open) of the way. None where the wall is already hung there. Returns whether they
+ * went up.
+ */
+export const addCurtains = (
+    context: ChunkContext,
+    side: Side,
+    along: Vec2,
+    heights: Vec2,
+    options: CurtainOptions = {},
+): boolean => {
+    const [start, end] = along;
+    const [bottom, top] = heights;
+    const hung = [top + 0.12, Math.max(0.05, bottom - 0.5)] as const;
+    if (!context.mountOnWall(side, [start - 0.4, end + 0.4], [hung[1], hung[0]])) return false;
+
+    const { mesh } = context;
+    const cloth = options.material ?? 'velvet';
+    const rail = options.rail ?? 'brass';
+    const drawn = options.drawn ?? 0.75;
+    const point = (position: number, height: number, depth: number) => wallFacePoint(side, position, height, depth);
+    mesh.tube(rail, point(start - 0.3, top + 0.1, 0.1), point(end + 0.3, top + 0.1, 0.1), 0.012, 6);
+    for (const position of [start - 0.3, end + 0.3]) mesh.sphere(rail, point(position, top + 0.1, 0.1), 0.025, 6);
+    const length = end - start;
+    const folds = Math.max(3, Math.round(length * 2.5));
+    for (const [from, to] of [
+        [start - 0.3, start - 0.3 + (length / 2 + 0.3) * (1 - drawn) + 0.25],
+        [end + 0.3 - (length / 2 + 0.3) * (1 - drawn) - 0.25, end + 0.3],
+    ] as Vec2[]) {
+        const pleats = Math.max(2, Math.round(((to - from) / (length + 0.6)) * folds * 2));
+        for (let pleat = 0; pleat < pleats; pleat++) {
+            const a = from + ((to - from) * pleat) / pleats;
+            const b = from + ((to - from) * (pleat + 1)) / pleats;
+            const out = pleat % 2 ? 0.1 : 0.17;
+            mesh.quad(
+                cloth,
+                [
+                    point(a, bottom - 0.4, out),
+                    point(b, bottom - 0.4, 0.13),
+                    point(b, top + 0.08, 0.13),
+                    point(a, top + 0.08, out),
+                ],
+                wallFaceNormal(side),
+            );
+        }
+    }
+    return true;
+};
+
+/** A horizontal run of pipes along the edge wall at `side`, held off it on brackets, from `from` to `to`. */
+export const addPipeRun = (
+    context: ChunkContext,
+    side: Side,
+    along: Vec2,
+    height: number,
+    options: { pipes?: number; material?: MaterialKey; radius?: number } = {},
+): boolean => {
+    const pipes = options.pipes ?? 2;
+    const radius = options.radius ?? 0.04;
+    const material = options.material ?? 'metalPaint';
+    if (!context.mountOnWall(side, along, [height - 0.05, height + pipes * radius * 2.6])) return false;
+
+    const point = (position: number, up: number) => wallFacePoint(side, position, up, radius + 0.02);
+    for (let pipe = 0; pipe < pipes; pipe++) {
+        const up = height + pipe * radius * 2.4;
+        context.mesh.tube(material, point(along[0], up), point(along[1], up), radius, 7, true);
+        for (let bracket = along[0] + 0.5; bracket < along[1]; bracket += 1.2)
+            context.mesh.tube('metalDark', wallFacePoint(side, bracket, up, 0), point(bracket, up), 0.008, 4);
+    }
+    return true;
 };

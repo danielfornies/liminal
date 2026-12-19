@@ -2,18 +2,27 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf, wallFacePoint } from '../../construction/edgeFrame';
 import { addDescendingShaft } from '../../construction/elements/descent';
 import { addRailing } from '../../construction/elements/fittings';
-import { addBareBulb, behaviorOf, type FixtureState } from '../../construction/elements/lighting';
+import { addBareBulb, addGlow, behaviorOf, type FixtureState } from '../../construction/elements/lighting';
 import { addLightCone } from '../../construction/elements/lightVolumes';
 import { addPathGuard } from '../../construction/elements/organic';
 import { addPool, type PoolFinish } from '../../construction/elements/pool';
 import { addWellStair, wellStairEntry } from '../../construction/elements/stairs';
 import { addCrateStack, addTrashBags, addWheelieBin } from '../../construction/props/cityProps';
-import { addGrating, addPipeRiser, addSteamVent, addWorkLamp } from '../../construction/props/sprawlProps';
+import {
+    addGrating,
+    addPipeRiser,
+    addPumpUnit,
+    addSteamVent,
+    addValveWheel,
+    addWorkLamp,
+} from '../../construction/props/sprawlProps';
+import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
+import { pointOnSide } from './cityRecipes';
 import { type AxisFrame, axisFrame, fixtureState, isSolidAt, preferredAxis, randomTurns } from './recipes';
 
 const finish: Partial<PoolFinish> = { coping: 'sewerConcrete', tile: 'sewerSlime', water: 'sewerWater' };
@@ -214,6 +223,33 @@ const walkwayLitter = (context: ChunkContext, frame: AxisFrame, across: Vec2[]):
     }
 };
 
+/** The water down the middle of a channel room and the footbridges over it: its axis, banks and reach. */
+type Channel = { frame: AxisFrame; across: Vec2; reach: Vec2; lanes: Vec2[] };
+
+/** Lays a channel of sewage down the room's long axis between two walkways, bridged where doorways face. */
+const layChannel = (context: ChunkContext, depth = 1.4): Channel => {
+    const { random, size } = context;
+    const frame = axisFrame(preferredAxis(context));
+    const middle = size / 2 + random.range(-1.2, 1.2);
+    const half = random.range(1.5, 1.9);
+    const across: Vec2 = [middle - half, middle + half];
+    // Water runs on to the end walls, but stops short of a doorway there so no one steps off into it.
+    const [startSide, endSide] = [frame.startSide, frame.endSide];
+    const ends = [startSide, endSide].map((side) => {
+        const span = openSpanOf(context.info.edges[side].shape);
+        return span && span[0] < across[1] + 0.6 && span[1] > across[0] - 0.6 ? 2.8 : 0.6;
+    });
+    const reach: Vec2 = [ends[0], size - ends[1]];
+    addPool(context, frame.rect(reach, across), { depth, copingWidth: 0.3, finish, underwaterLights: false });
+    const lanes: Vec2[] = [
+        [0.5, across[0] - 0.6],
+        [across[1] + 0.6, size - 0.5],
+    ];
+    for (const spot of bridgeSpots(context, frame, reach))
+        addFootbridge(context, frame, spot, [across[0] - 0.45, across[1] + 0.45]);
+    return { frame, across, reach, lanes };
+};
+
 /**
  * The old brick tunnel under the streets: a channel of murky water down its middle between two walkways,
  * grated footbridges across it, pipes riding the walls above, a sparse string of amber work lamps (a few
@@ -227,24 +263,7 @@ const sewerChannel: Archetype = {
     takesStairs: false,
     build: (context) => {
         const { random, size } = context;
-        const frame = axisFrame(preferredAxis(context));
-        const middle = size / 2 + random.range(-1.2, 1.2);
-        const half = random.range(1.5, 1.9);
-        const across: Vec2 = [middle - half, middle + half];
-        // Water runs on to the end walls, but stops short of a doorway there so no one steps off into it.
-        const [startSide, endSide] = [frame.startSide, frame.endSide];
-        const ends = [startSide, endSide].map((side) => {
-            const span = openSpanOf(context.info.edges[side].shape);
-            return span && span[0] < across[1] + 0.6 && span[1] > across[0] - 0.6 ? 2.8 : 0.6;
-        });
-        const reach: Vec2 = [ends[0], size - ends[1]];
-        addPool(context, frame.rect(reach, across), { depth: 1.4, copingWidth: 0.3, finish, underwaterLights: false });
-        const lanes: Vec2[] = [
-            [0.5, across[0] - 0.6],
-            [across[1] + 0.6, size - 0.5],
-        ];
-        for (const spot of bridgeSpots(context, frame, reach))
-            addFootbridge(context, frame, spot, [across[0] - 0.45, across[1] + 0.45]);
+        const { frame, across, reach, lanes } = layChannel(context);
         wallPipes(context, frame.acrossSides, [2.3, 3.1]);
         workLamps(context, frame.acrossSides, [2.5, 8, 13.5], 2.7);
         for (let outfall = 0; outfall < random.integer(1, 2); outfall++)
@@ -577,7 +596,263 @@ const sewerCascade: Archetype = {
     },
 };
 
-export const sewerArchetypes = { sewerChannel, sewerJunction, stormCistern, sewerCascade } satisfies Record<
-    string,
-    Archetype
->;
+/**
+ * An outfall: the channel runs to an end wall where a great iron grille opens on the city, pale glow
+ * leaking through its bars on to the water, three pipes of different sizes spilling in beside it.
+ */
+const outfallGrille: Archetype = {
+    zone: 'sewer',
+    label: 'Outfall grille',
+    weight: 1.6,
+    takesStairs: false,
+    build: (context) => {
+        const { random, size } = context;
+        const { frame, across, reach, lanes } = layChannel(context, 1.6);
+        const end = frame.endSide;
+        if (isSolidAt(context, end, size / 2, 2)) {
+            const mid = (across[0] + across[1]) / 2;
+            const at = (offset: number, y: number, depth: number) => wallFacePoint(end, mid + offset, y, depth);
+            const [a, b] = [at(-1.7, 0.4, 0.04), at(1.7, 3.6, 0.06)];
+            addGlow(
+                context,
+                'streetGlow',
+                { lightPosition: at(0, 2, 1.4), candela: 18, behavior: { kind: 'steady' } },
+                (slot) =>
+                    context.mesh.box(
+                        slot,
+                        [Math.min(a[0], b[0]), a[1], Math.min(a[2], b[2])],
+                        [Math.max(a[0], b[0]), b[1], Math.max(a[2], b[2])],
+                    ),
+            );
+            for (let bar = -6; bar <= 6; bar++)
+                context.mesh.tube('metalDark', at(bar * 0.28, 0.3, 0.12), at(bar * 0.28, 3.7, 0.12), 0.03, 5);
+            for (const y of [0.9, 1.9, 2.9])
+                context.mesh.tube('metalDark', at(-1.8, y, 0.12), at(1.8, y, 0.12), 0.035, 5);
+        }
+        wallPipes(context, frame.acrossSides, [2.5, 3.4]);
+        workLamps(context, frame.acrossSides, [3, 9], 2.8);
+        addOutfall(context, frame.point(reach[0] + 1.6, (across[0] + across[1]) / 2), random.range(3, 3.6));
+        walkwayLitter(context, frame, lanes);
+        addStreetLeak(context, frame.point(8, (lanes[0][0] + lanes[0][1]) / 2), [0.6, 0.6], 'cisternBeam');
+    },
+};
+
+/** Concrete weirs across a channel along `frame` at `alongs`, each with a notch that the water falls through. */
+const addWeirs = (context: ChunkContext, frame: AxisFrame, alongs: number[], across: Vec2): void => {
+    const { mesh, random } = context;
+    for (const [index, along] of alongs.entries()) {
+        const notch = (across[0] + across[1]) / 2 + random.range(-0.5, 0.5);
+        const crest = 0.35 - index * 0.12;
+        const [x0, z0] = frame.point(along - 0.2, across[0]);
+        const [x1, z1] = frame.point(along + 0.2, notch - 0.5);
+        const [x2, z2] = frame.point(along - 0.2, notch + 0.5);
+        const [x3, z3] = frame.point(along + 0.2, across[1]);
+        const box = (a: Vec2, b: Vec2, bottom: number, top: number) =>
+            mesh.box(
+                'sewerConcrete',
+                [Math.min(a[0], b[0]), bottom, Math.min(a[1], b[1])],
+                [Math.max(a[0], b[0]), top, Math.max(a[1], b[1])],
+            );
+        box([x0, z0], [x1, z1], -1.4, crest);
+        box([x2, z2], [x3, z3], -1.4, crest);
+        box(frame.point(along - 0.2, notch - 0.5), frame.point(along + 0.2, notch + 0.5), -1.4, -0.35);
+        const [fx, fz] = frame.point(along + 0.3, notch);
+        addFall(context, [fx, -0.35, fz], 0.45, -0.9);
+    }
+};
+
+/**
+ * A weir gallery: the channel stepped down in three drops, a concrete weir across it at each with a notch the
+ * dark water pours through, the roar of it filling the vault, and lamps along a walkway on both banks.
+ */
+const weirGallery: Archetype = {
+    zone: 'sewer',
+    label: 'Weir gallery',
+    weight: 1.8,
+    takesStairs: false,
+    build: (context) => {
+        const { random, size } = context;
+        const { frame, across, reach, lanes } = layChannel(context, 1.8);
+        const count = 3;
+        const alongs = Array.from(
+            { length: count },
+            (_, index) => reach[0] + ((reach[1] - reach[0]) * (index + 0.5)) / count + random.range(-0.3, 0.3),
+        );
+        addWeirs(context, frame, alongs, across);
+        wallPipes(context, frame.acrossSides, [2.2, 3.2]);
+        workLamps(context, frame.acrossSides, [2, 6, 10, 14], 2.7);
+        if (random.chance(0.5))
+            addSteamVent(context, frame.point(random.range(2, size - 2), (lanes[1][0] + lanes[1][1]) / 2));
+        walkwayLitter(context, frame, lanes);
+    },
+};
+
+/**
+ * A siphon chamber: a round-cornered sump with a great inverted pipe arching over it from wall to wall, valve
+ * wheels at its feet, a rail round the water and a slow drip from the crown of the pipe.
+ */
+const siphonChamber: Archetype = {
+    zone: 'sewer',
+    label: 'Siphon chamber',
+    weight: 1.6,
+    takesStairs: false,
+    build: (context) => {
+        const { random, size } = context;
+        context.raiseCeiling(random.pick([6.5, 7.5, 8.5]));
+        const inset = 3;
+        const sump = rectOf(inset, inset, size - inset, size - inset);
+        addPool(context, sump, { depth: 2.6, copingWidth: 0.35, finish, underwaterLights: false });
+        railAround(context, expandRect(sump, 0.5));
+        const radius = (size - inset * 2) / 2 - 0.4;
+        const alongX = random.chance(0.5);
+        const centre: Vec3 = [size / 2, 0.8, size / 2];
+        context.mesh.torus('metalRust', centre, radius, 0.42, { axis: alongX ? 'z' : 'x', arc: Math.PI });
+        for (const sign of [-1, 1]) {
+            const [x, z] = alongX ? [centre[0] + sign * radius, centre[2]] : [centre[0], centre[2] + sign * radius];
+            context.mesh.tube('metalRust', [x, centre[1], z], [x, -1.2, z], 0.42, 12);
+        }
+        for (const bracket of [-0.7, 0, 0.7]) {
+            const angle = Math.PI / 2 + bracket;
+            const [bx, by] = [Math.cos(angle) * radius, Math.sin(angle) * radius + centre[1]];
+            context.mesh.tube(
+                'metalDark',
+                alongX ? [centre[0] + bx, by, centre[2]] : [centre[0], by, centre[2] + bx],
+                [
+                    alongX ? centre[0] + bx : centre[0],
+                    Math.min(context.ceilingHeight, by + 2),
+                    alongX ? centre[2] : centre[2] + bx,
+                ],
+                0.03,
+                4,
+            );
+        }
+        for (const side of sides) {
+            const along = random.range(3.5, size - 3.5);
+            if (isSolidAt(context, side, along, 1.4)) addValveWheel(context, side, along, random.range(1.2, 1.6));
+        }
+        wallPipes(context, sides, [2.4, 3.8]);
+        workLamps(context, sides, [3, 8, 13], 2.9);
+    },
+};
+
+/**
+ * A pumping station: a dry hall of concrete with two or three pump sets bolted in a row, pipes climbing from them
+ * into a manifold along the wall, valve wheels, a cabinet of dials, and cables across the floor.
+ */
+const pumpingStation: Archetype = {
+    zone: 'sewer',
+    label: 'Pumping station',
+    weight: 1.8,
+    takesStairs: false,
+    build: (context) => {
+        const { random, size } = context;
+        const frame = axisFrame(preferredAxis(context));
+        const pumps = random.integer(2, 3);
+        const across = random.pick([4.6, size - 4.6]);
+        const decay = random.chance(0.2) ? randomPropDecay(random) : undefined;
+        for (let pump = 0; pump < pumps; pump++) {
+            const along = 3 + ((size - 6) / pumps) * (pump + 0.5);
+            const footprint = frame.rect([along - 1.1, along + 1.1], [across - 0.6, across + 0.6]);
+            if (context.placement.claim(footprint, { borderMargin: 0.3 }))
+                addPumpUnit(context, {
+                    position: frame.point(along, across),
+                    turns: frame.facingAlong(1),
+                    ...(decay ? { decay } : {}),
+                });
+        }
+        const [from, to] = [frame.point(1.2, across), frame.point(size - 1.2, across)];
+        context.mesh.tube('metalRust', [from[0], 2.4, from[1]], [to[0], 2.4, to[1]], 0.14, 8);
+        for (const side of sides) {
+            const along = random.range(3, size - 3);
+            if (isSolidAt(context, side, along, 1.4)) {
+                if (random.chance(0.6)) addValveWheel(context, side, along, random.range(1.1, 1.5));
+                else addPipeRiser(context, { side, depth: 0 }, along, context.ceilingHeight);
+            }
+        }
+        const cabinet = pointOnSide(context, random.pick(sides), size / 2, 0.5);
+        if (context.placement.claim(rectAround(cabinet, 0.6))) addCabinet(context, cabinet);
+        wallPipes(context, sides, [2.6, 3.6]);
+        workLamps(context, sides, [3, 8, 13], 3);
+        walkwayLitter(context, frame, [[0.8, 3.2]]);
+        if (random.chance(0.4)) addSteamVent(context, frame.point(random.range(3, 13), size - across));
+    },
+};
+
+/** A steel cabinet of dials and breakers against a wall, an amber lamp lit on its face. */
+const addCabinet = (context: ChunkContext, [x, z]: Vec2): void => {
+    const { mesh, random } = context;
+    mesh.box('metalPaint', [x - 0.5, 0, z - 0.3], [x + 0.5, 1.9, z + 0.3]);
+    for (let dial = 0; dial < 6; dial++)
+        mesh.cylinder(
+            'plasticWhite',
+            [x - 0.35 + (dial % 3) * 0.35, z + 0.31],
+            0.08,
+            [1.4 + Math.floor(dial / 3) * 0.3 - 0.08, 1.4 + Math.floor(dial / 3) * 0.3 + 0.08],
+            { segments: 6, capped: false },
+        );
+    addGlow(
+        context,
+        'signalAmber',
+        { behavior: random.chance(0.5) ? { kind: 'flicker' } : { kind: 'steady' } },
+        (slot) => mesh.sphere(slot, [x, 1.7, z + 0.32], 0.05, 6),
+    );
+    context.addBoxCollider(rectAround([x, z], 0.5, 0.3));
+};
+
+/**
+ * A brick egg-section junction: great ribs of brick arching over the chamber at intervals, narrow culvert
+ * mouths in its walls, a shallow channel down the middle on a stepped floor and rusted rungs up to a manhole.
+ */
+const eggJunction: Archetype = {
+    zone: 'sewer',
+    label: 'Brick egg junction',
+    weight: 1.8,
+    takesStairs: false,
+    build: (context) => {
+        const { random, size } = context;
+        const { frame, lanes } = layChannel(context, 1.2);
+        const ribs = random.integer(3, 4);
+        for (let rib = 0; rib < ribs; rib++) {
+            const along = 1.8 + ((size - 3.6) / (ribs - 1)) * rib;
+            const [cx, cz] = frame.point(along, size / 2);
+            context.mesh.torus('sewerBrick', [cx, 0.3, cz], size / 2 - 0.5, 0.22, {
+                axis: frame.axis === 'x' ? 'x' : 'z',
+                arc: Math.PI,
+            });
+        }
+        for (const side of frame.acrossSides) {
+            const alongs = [4.5, 11.5];
+            for (const along of alongs) if (isSolidAt(context, side, along, 1.4)) addCulvertMouth(context, side, along);
+        }
+        wallPipes(context, frame.acrossSides, [2.1, 3.0]);
+        workLamps(context, frame.acrossSides, [3, 8, 13], 2.5);
+        walkwayLitter(context, frame, lanes);
+    },
+};
+
+/** A small arched culvert mouth on a wall, black inside, with a rusted grille across it and a drip stain below. */
+const addCulvertMouth = (context: ChunkContext, side: Side, along: number): void => {
+    const { mesh } = context;
+    const at = (offset: number, y: number, depth: number) => wallFacePoint(side, along + offset, y, depth);
+    const [a, b] = [at(-0.6, 0.3, 0.03), at(0.6, 1.7, 0.05)];
+    mesh.box(
+        'darkPaint',
+        [Math.min(a[0], b[0]), a[1], Math.min(a[2], b[2])],
+        [Math.max(a[0], b[0]), b[1], Math.max(a[2], b[2])],
+    );
+    for (let bar = -3; bar <= 3; bar++)
+        mesh.tube('metalRust', at(bar * 0.17, 0.3, 0.1), at(bar * 0.17, 1.7, 0.1), 0.02, 4);
+    mesh.tube('metalRust', at(-0.6, 1.0, 0.1), at(0.6, 1.0, 0.1), 0.02, 4);
+};
+
+export const sewerArchetypes = {
+    sewerChannel,
+    sewerJunction,
+    stormCistern,
+    sewerCascade,
+    outfallGrille,
+    weirGallery,
+    siphonChamber,
+    pumpingStation,
+    eggJunction,
+} satisfies Record<string, Archetype>;

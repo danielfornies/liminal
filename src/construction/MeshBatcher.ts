@@ -22,6 +22,7 @@ import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
 import type { LightBehavior } from '../types/lights';
 import type { Side } from '../types/world';
 import { axisQuad, levelQuad, type Quad } from './quads';
+import { decaySoups, extentOf, type PropDecay, type Soup } from './sculpt/propDecay';
 import type { Solid } from './sculpt/sdf';
 import { meshSolid } from './sculpt/surfaceNets';
 
@@ -120,6 +121,47 @@ const isClockwiseAgainst = (a: Vec3, b: Vec3, c: Vec3, normal: Vec3) => {
  * UVs world-space, so textures flow across chunk borders. A prop frame (see {@link withFrame}) moves
  * and turns everything drawn inside it.
  */
+/**
+ * A bucket's triangles, fit to draw: a vertex whose normal came out undefined or of no length, as where a
+ * shape was cut to a sliver, takes its triangle's facing, and a triangle of no size at all is left out.
+ */
+const soundTriangles = ({ positions, normals, uvs }: Bucket) => {
+    const sound = (i: number) => {
+        const length = Math.hypot(normals[i], normals[i + 1], normals[i + 2]);
+        return length > 0.5 && Number.isFinite(length);
+    };
+    let broken = false;
+    for (let i = 0; i < normals.length && !broken; i += 3) broken = !sound(i);
+    if (!broken)
+        return {
+            positions: new Float32Array(positions),
+            normals: new Float32Array(normals),
+            uvs: new Float32Array(uvs),
+        };
+
+    const kept = { positions: [] as number[], normals: [] as number[], uvs: [] as number[] };
+    for (let t = 0; t < positions.length; t += 9) {
+        const [ax, ay, az, bx, by, bz, cx, cy, cz] = positions.slice(t, t + 9);
+        const [ux, uy, uz, vx, vy, vz] = [bx - ax, by - ay, bz - az, cx - ax, cy - ay, cz - az];
+        const face = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+        const area = Math.hypot(face[0], face[1], face[2]);
+        const whole = [t, t + 3, t + 6].every(sound);
+        if (!whole && !(area > 1e-12)) continue;
+        for (let k = 0; k < 9; k += 3) {
+            kept.positions.push(positions[t + k], positions[t + k + 1], positions[t + k + 2]);
+            if (sound(t + k)) kept.normals.push(normals[t + k], normals[t + k + 1], normals[t + k + 2]);
+            else kept.normals.push(face[0] / area, face[1] / area, face[2] / area);
+        }
+        const uv = (t / 3) * 2;
+        kept.uvs.push(...uvs.slice(uv, uv + 6));
+    }
+    return {
+        positions: new Float32Array(kept.positions),
+        normals: new Float32Array(kept.normals),
+        uvs: new Float32Array(kept.uvs),
+    };
+};
+
 export class MeshBatcher {
     private readonly buckets = new Map<string, Bucket>();
     private frame: Matrix4 | null = null;
@@ -136,6 +178,13 @@ export class MeshBatcher {
     /** How many segments a curve that wants `wanted` at full detail gets. */
     segments(wanted: number, minimum = 3): number {
         return Math.max(minimum, Math.round(wanted * this.detail));
+    }
+
+    /** How many triangles have been drawn so far, in every material. */
+    get triangleCount(): number {
+        let count = 0;
+        for (const bucket of this.buckets.values()) count += bucket.positions.length / 9;
+        return count;
     }
 
     /** Whether drawing happens inside a prop frame. */
@@ -163,6 +212,59 @@ export class MeshBatcher {
         } finally {
             this.frame = previous;
         }
+    }
+
+    /**
+     * Draws `draw` and then works `decay` into everything it drew (see `sculpt/propDecay.ts`), in the current
+     * frame's own coordinates, so the prop comes apart along its own axes. `accept` is asked first, with the
+     * size of what was drawn along each axis of the frame; it may refuse, and the drawing stays whole.
+     */
+    withDecay(decay: PropDecay, draw: () => void, accept: (extent: Vec3) => boolean = () => true): void {
+        const starts = new Map<Bucket, number>();
+        for (const bucket of this.buckets.values()) starts.set(bucket, bucket.positions.length);
+        draw();
+        const drawn = [...this.buckets.values()]
+            .map((bucket) => ({ bucket, start: (starts.get(bucket) ?? 0) / 3 }))
+            .filter(({ bucket, start }) => bucket.positions.length / 3 > start);
+        if (!drawn.length) return;
+
+        const toLocal = this.frame ? new Matrix4().copy(this.frame).invert() : new Matrix4();
+        const toChunk = this.frame ? this.frame.clone() : new Matrix4();
+        const localNormals = new Matrix3().getNormalMatrix(toLocal);
+        const chunkNormals = new Matrix3().getNormalMatrix(toChunk);
+        const point = new Vector3();
+        const soups: Soup[] = drawn.map(({ bucket, start }) => {
+            const soup: Soup = { positions: [], normals: [], uvs: bucket.uvs.slice(start * 2) };
+            for (let i = start; i < bucket.positions.length / 3; i++) {
+                point.fromArray(bucket.positions, i * 3).applyMatrix4(toLocal);
+                soup.positions.push(point.x, point.y, point.z);
+                point
+                    .fromArray(bucket.normals, i * 3)
+                    .applyMatrix3(localNormals)
+                    .normalize();
+                soup.normals.push(point.x, point.y, point.z);
+            }
+            return soup;
+        });
+        if (!accept(extentOf(soups))) return;
+
+        const decayed = decaySoups(soups, decay);
+        drawn.forEach(({ bucket, start }, index) => {
+            const soup = decayed[index];
+            bucket.positions.length = start * 3;
+            bucket.normals.length = start * 3;
+            bucket.uvs.length = start * 2;
+            for (let i = 0; i < soup.positions.length / 3; i++) {
+                point.fromArray(soup.positions, i * 3).applyMatrix4(toChunk);
+                bucket.positions.push(point.x, point.y, point.z);
+                point
+                    .fromArray(soup.normals, i * 3)
+                    .applyMatrix3(chunkNormals)
+                    .normalize();
+                bucket.normals.push(point.x, point.y, point.z);
+            }
+            for (const uv of soup.uvs) bucket.uvs.push(uv);
+        });
     }
 
     /** A point of the current frame, in chunk coordinates. */
@@ -552,7 +654,13 @@ export class MeshBatcher {
      * A flat outline extruded across x from `xRange[0]` to `xRange[1]`: `outline` lists `[z, y]` points, as
      * the shape seen from the side. With `bevel`, its edges are rounded off. Car bodies, chair sides, signs.
      */
-    extrudeSide(input: SlotInput, outline: readonly Vec2[], xRange: Vec2, bevel = 0): void {
+    extrudeSide(input: SlotInput, given: readonly Vec2[], xRange: Vec2, bevel = 0): void {
+        // A point repeated (as clipping an outline leaves) would make a side of no size, and no facing.
+        const outline = given.filter((point, index) => {
+            const next = given[(index + 1) % given.length];
+            return Math.hypot(point[0] - next[0], point[1] - next[1]) > 1e-5;
+        });
+        if (outline.length < 3) return;
         const width = xRange[1] - xRange[0] - bevel * 2;
         const [bevelSegments, curveSegments] = [this.segments(2, 1), this.segments(8, 2)];
         const geometry = cachedShape(`extrude:${outline.join(';')}:${width}:${bevel}:${bevelSegments}`, () => {
@@ -690,13 +798,8 @@ export class MeshBatcher {
 
     entries(): BatchedGeometry[] {
         return [...this.buckets.values()]
-            .filter((bucket) => bucket.positions.length)
-            .map((bucket) => ({
-                slot: bucket.slot,
-                positions: new Float32Array(bucket.positions),
-                normals: new Float32Array(bucket.normals),
-                uvs: new Float32Array(bucket.uvs),
-            }));
+            .map((bucket) => ({ slot: bucket.slot, ...soundTriangles(bucket) }))
+            .filter((entry) => entry.positions.length);
     }
 
     private planarUvOf(slot: BatchSlot, point: Vec3, normal: Vec3): Vec2 {

@@ -1,0 +1,150 @@
+import { smoothstep } from '../../shared/math';
+import { hashUnit } from '../../shared/random';
+import { mixRgb, type Rgb, writeRgb } from './colors';
+import { PeriodicNoise } from './PeriodicNoise';
+import { TexelCanvas } from './TexelCanvas';
+
+type Options = { seed: number; color: Rgb; size?: number };
+
+/** Pebbledash: a render thrown with small stones, stained under every sill and flaking off in patches. */
+export const pebbledashTexture = ({ seed, color, size = 512 }: Options) => {
+    const noise = new PeriodicNoise(seed);
+    const bare: Rgb = [0.5, 0.46, 0.4];
+    return new TexelCanvas(size)
+        .paint((texel, { u, v, x, y }) => {
+            const stone = hashUnit(seed, x >> 1, y >> 1);
+            const flake = smoothstep(0.66, 0.74, noise.fractal(u, v, 3, 4));
+            const stain = smoothstep(0.45, 0.8, noise.fractal(u, v, 2, 3, 6));
+            const pebble = stone > 0.72 ? 1.18 : stone < 0.2 ? 0.78 : 1;
+            writeRgb(texel.color, mixRgb(mixRgb(color, bare, flake), [0.2, 0.2, 0.18], stain * 0.35), pebble);
+            texel.relief = flake > 0.5 ? 0.2 : 0.5 + (stone > 0.72 ? 0.4 : 0) + (stone < 0.2 ? -0.2 : 0);
+            texel.roughness = 0.94;
+        })
+        .toTextureSet(1.8);
+};
+
+/** Mud plaster over straw: smoothed by hand, cracked in the sun, a few stalks left showing. */
+export const adobeTexture = ({ seed, color, size = 512 }: Options) => {
+    const noise = new PeriodicNoise(seed);
+    return new TexelCanvas(size)
+        .paint((texel, { u, v, x, y }) => {
+            const swell = noise.fractal(u, v, 3, 4);
+            const crackField = Math.abs(noise.fractal(u, v, 5, 3, 5) - 0.5);
+            const crack = smoothstep(0.015, 0.004, crackField);
+            const straw = hashUnit(seed, x >> 2, y) > 0.985 ? 1 : 0;
+            writeRgb(texel.color, color, 0.82 + swell * 0.3 - crack * 0.35 + straw * 0.25);
+            texel.relief = 0.5 + swell * 0.3 - crack * 0.5 + straw * 0.2;
+            texel.roughness = 0.93;
+        })
+        .toTextureSet(1.6);
+};
+
+/** Dried salt: white crust broken into plates, grey-pink earth in the seams, a faint glitter. */
+export const saltCrustTexture = ({ seed, color, size = 512 }: Options) => {
+    const noise = new PeriodicNoise(seed);
+    const earth: Rgb = [0.55, 0.47, 0.42];
+    return new TexelCanvas(size)
+        .paint((texel, { u, v, x, y }) => {
+            const cell = noise.sample(u, v, 7, 7);
+            const edge = smoothstep(0.02, 0, Math.abs(((cell * 5) % 1) - 0.5) - 0.46);
+            const ridge = Math.abs(noise.fractal(u, v, 6, 3) - 0.5);
+            const seam = smoothstep(0.03, 0.006, ridge);
+            const glint = hashUnit(seed, x, y) > 0.97 ? 0.14 : 0;
+            writeRgb(
+                texel.color,
+                mixRgb(color, earth, seam * 0.8 + edge * 0.15),
+                0.9 + noise.fractal(u, v, 4, 3) * 0.2 + glint,
+            );
+            texel.relief = 0.6 - seam * 0.5 + noise.sample(u, v, 40) * 0.25;
+            texel.roughness = 0.8 - glint * 2;
+        })
+        .toTextureSet(2);
+};
+
+/** Birch bark: chalk-white with dark horizontal lenticels, peeling in thin curls. */
+export const birchBarkTexture = ({ seed, color, size = 512 }: Options) => {
+    const noise = new PeriodicNoise(seed);
+    const dark: Rgb = [0.06, 0.055, 0.05];
+    return new TexelCanvas(size)
+        .paint((texel, { u, v }) => {
+            const band = noise.sample(u, v, 3, 24);
+            const mark = smoothstep(0.62, 0.74, band) * smoothstep(0.3, 0.6, noise.sample(u, v, 9, 5));
+            const peel = smoothstep(0.58, 0.66, noise.fractal(u, v, 2, 4, 5));
+            writeRgb(
+                texel.color,
+                mixRgb(mixRgb(color, [0.78, 0.74, 0.66], peel * 0.6), dark, mark),
+                0.9 + noise.sample(u, v, 60) * 0.15,
+            );
+            texel.relief = 0.5 - mark * 0.4 + peel * 0.25;
+            texel.roughness = 0.82;
+        })
+        .toTextureSet(1.8);
+};
+
+/** A bank of earth with roots in it: pale tangled strands over dark soil, small stones. */
+export const rootBankTexture = ({ seed, color, size = 512 }: Options) => {
+    const noise = new PeriodicNoise(seed);
+    const root: Rgb = [0.36, 0.28, 0.2];
+    return new TexelCanvas(size)
+        .paint((texel, { u, v, x, y }) => {
+            const warp = noise.fractal(u, v, 3, 3) * 0.5;
+            const strand = Math.abs(Math.sin((u * 7 + warp * 3 + v * 2.5) * Math.PI));
+            const tangle =
+                smoothstep(0.1, 0.02, Math.abs(noise.fractal(u, v + warp * 0.2, 4, 3) - 0.5)) +
+                smoothstep(0.08, 0.01, strand * 0.2);
+            const stone = hashUnit(seed, x >> 3, y >> 3) > 0.93 ? 1 : 0;
+            writeRgb(
+                texel.color,
+                mixRgb(color, root, Math.min(1, tangle)),
+                0.75 + noise.fractal(u, v, 5, 3) * 0.4 + stone * 0.25,
+            );
+            texel.relief = 0.35 + Math.min(1, tangle) * 0.5 + stone * 0.15;
+            texel.roughness = 0.95;
+        })
+        .toTextureSet(2.2);
+};
+
+/** Dense foliage: overlapping leaves in a few tones of `color` shifting to `tint`, dark gaps between. */
+export const thicketTexture = ({ seed, color, tint, size = 512 }: Options & { tint: Rgb }) => {
+    const noise = new PeriodicNoise(seed);
+    return new TexelCanvas(size)
+        .paint((texel, { u, v }) => {
+            const leaves = noise.sample(u, v, 36);
+            const fine = noise.sample(u, v, 90);
+            const leaf = smoothstep(0.38, 0.55, leaves);
+            const tone = hashUnit(seed, Math.floor(leaves * 20), Math.floor(fine * 4));
+            const shift = smoothstep(0.4, 0.7, noise.fractal(u, v, 2, 3));
+            writeRgb(texel.color, mixRgb(color, tint, shift * 0.6 + tone * 0.3), 0.25 + leaf * (0.65 + tone * 0.5));
+            texel.relief = leaf * 0.7 + fine * 0.2;
+            texel.roughness = 0.88;
+        })
+        .toTextureSet(1.8);
+};
+
+/** Straw: bundled stalks lying one way, bright and dull strands, a darker weathered patch. */
+export const strawTexture = ({ seed, color, size = 256 }: Options) => {
+    const noise = new PeriodicNoise(seed);
+    return new TexelCanvas(size)
+        .paint((texel, { u, v, x }) => {
+            const strand = hashUnit(seed, x, Math.floor(noise.sample(u, v, 2, 8) * 4));
+            const grey = smoothstep(0.5, 0.8, noise.fractal(u, v, 2, 3));
+            writeRgb(texel.color, mixRgb(color, [0.45, 0.4, 0.28], grey * 0.6), 0.7 + strand * 0.5);
+            texel.relief = strand * 0.7;
+            texel.roughness = 0.95;
+        })
+        .toTextureSet(2);
+};
+
+/** Ploughed soil: furrows running across it, clods on the crests, a damp dark line in each trough. */
+export const furrowTexture = ({ seed, color, size = 512 }: Options) => {
+    const noise = new PeriodicNoise(seed);
+    return new TexelCanvas(size)
+        .paint((texel, { u, v, x, y }) => {
+            const wave = 0.5 + 0.5 * Math.sin((v * 8 + noise.fractal(u, v, 3, 3) * 0.4) * Math.PI * 2);
+            const clod = hashUnit(seed, x >> 2, y >> 2) * noise.sample(u, v, 50);
+            writeRgb(texel.color, color, 0.55 + wave * 0.5 + clod * 0.3);
+            texel.relief = wave * 0.7 + clod * 0.3;
+            texel.roughness = 0.97;
+        })
+        .toTextureSet(2.2);
+};

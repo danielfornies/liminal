@@ -1,6 +1,7 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
-import { patternCarpetTexture, plankTexture } from '../textures/patternTextures';
-import { plasterTexture, wallpaperTexture } from '../textures/surfaceTextures';
+import { corkTexture, kilimTexture, tartanTexture, tickingTexture } from '../textures/homeTextures';
+import { damaskTexture, patternCarpetTexture, plankTexture } from '../textures/patternTextures';
+import { fabricTexture, plasterTexture, wallpaperTexture, woodTexture } from '../textures/surfaceTextures';
 import { hex, plain } from './helpers';
 
 const textures = {
@@ -10,9 +11,34 @@ const textures = {
     bedroomRug: recipe(() =>
         patternCarpetTexture({ seed: 104, ground: hex('#6e3d34'), inks: [hex('#d1b27a'), hex('#33485c')] }),
     ),
+    mahogany: recipe(() => woodTexture({ seed: 211, color: hex('#6a2f1f'), contrast: 0.28 })),
+    walnut: recipe(() => woodTexture({ seed: 212, color: hex('#4d3626'), contrast: 0.22 })),
+    pineWood: recipe(() => woodTexture({ seed: 213, color: hex('#c99f66'), contrast: 0.2 })),
+    oakBleached: recipe(() => woodTexture({ seed: 214, color: hex('#b9a888'), contrast: 0.14 })),
+    tartan: recipe(() => tartanTexture({ seed: 215, ground: hex('#3c5b3e'), bands: [hex('#8c2b2b'), hex('#e0d6a8')] })),
+    tartanBlue: recipe(() =>
+        tartanTexture({ seed: 216, ground: hex('#2c3d5c'), bands: [hex('#9a8a3a'), hex('#c9c3b4')] }),
+    ),
+    ticking: recipe(() => tickingTexture({ seed: 217, ground: hex('#e4dccb'), stripe: hex('#3d5878') })),
+    tickingRed: recipe(() => tickingTexture({ seed: 218, ground: hex('#e8e0d0'), stripe: hex('#9b3a34') })),
+    feltGreen: recipe(() => fabricTexture({ seed: 219, color: hex('#2f5a3c') })),
+    feltRed: recipe(() => fabricTexture({ seed: 220, color: hex('#7a2a2a') })),
+    persianRug: recipe(() =>
+        patternCarpetTexture({ seed: 221, ground: hex('#7a2e2a'), inks: [hex('#d8c28a'), hex('#1f3a52')] }),
+    ),
+    greenRug: recipe(() =>
+        patternCarpetTexture({ seed: 222, ground: hex('#2d4a3a'), inks: [hex('#c8b070'), hex('#7a3b30')] }),
+    ),
+    kilim: recipe(() => kilimTexture({ seed: 223, ground: hex('#d6c3a0'), inks: [hex('#a14a32'), hex('#2f4a63')] })),
+    kilimTeal: recipe(() =>
+        kilimTexture({ seed: 224, ground: hex('#c9b98f'), inks: [hex('#2f6a68'), hex('#8a3b2e')] }),
+    ),
+    chintz: recipe(() => damaskTexture({ seed: 225, ground: hex('#c9aaa2'), ink: hex('#7f8c63') })),
+    chintzBlue: recipe(() => damaskTexture({ seed: 226, ground: hex('#b8c1c9'), ink: hex('#445a78') })),
+    cork: recipe(() => corkTexture({ seed: 227, color: hex('#b98d5b') })),
 };
 
-/** The bedroom every game starts in: worn floorboards, faded wallpaper, a rug and a quilt. */
+/** The bedroom every game starts in: worn floorboards, faded wallpaper, a rug and a quilt; and what other houses hold. */
 export const homeMaterials = {
     floorboards: {
         kind: 'standard',
@@ -24,4 +50,42 @@ export const homeMaterials = {
     bedroomCeiling: { kind: 'standard', textures: textures.bedroomCeiling, repeatMeters: [3, 3] },
     bedroomRug: { kind: 'standard', textures: textures.bedroomRug, repeatMeters: [1.4, 1.4] },
     quilt: plain('#6f8197', 0.92),
+    // Woods and lacquers for the furniture of other rooms.
+    mahogany: {
+        kind: 'standard',
+        textures: textures.mahogany,
+        repeatMeters: [1.3, 1.3],
+        clearcoat: { amount: 0.3, roughness: 0.4 },
+    },
+    walnut: { kind: 'standard', textures: textures.walnut, repeatMeters: [1.3, 1.3] },
+    pineWood: { kind: 'standard', textures: textures.pineWood, repeatMeters: [1.2, 1.2] },
+    oakBleached: { kind: 'standard', textures: textures.oakBleached, repeatMeters: [1.2, 1.2] },
+    ebony: { kind: 'standard', color: '#16120f', roughness: 0.3, clearcoat: { amount: 0.9, roughness: 0.12 } },
+    lacquerRed: { kind: 'standard', color: '#8a1f1a', roughness: 0.28, clearcoat: { amount: 0.9, roughness: 0.1 } },
+    enamelGreen: { kind: 'standard', color: '#2e5b46', roughness: 0.45 },
+    enamelCream: { kind: 'standard', color: '#d9d0b4', roughness: 0.45 },
+    bakelite: { kind: 'standard', color: '#2a1a14', roughness: 0.35, clearcoat: { amount: 0.5, roughness: 0.2 } },
+    bronzeBright: { kind: 'standard', color: '#7a5a2e', roughness: 0.42, metalness: 0.8 },
+    copper: { kind: 'standard', color: '#b4693f', roughness: 0.38, metalness: 0.85 },
+    pewter: { kind: 'standard', color: '#8d8f8c', roughness: 0.5, metalness: 0.7 },
+    parchment: plain('#e6dcc0', 0.96),
+    chalkboard: plain('#1f2a24', 0.92),
+    mirrorSilver: plain('#b9c2c6', 0.04, 1),
+    inkBlack: plain('#14161a', 0.6),
+    // Cloths: checks, ticking, baize, velvet, rugs, chintz.
+    tartan: { kind: 'standard', textures: textures.tartan, repeatMeters: [0.5, 0.5] },
+    tartanBlue: { kind: 'standard', textures: textures.tartanBlue, repeatMeters: [0.5, 0.5] },
+    ticking: { kind: 'standard', textures: textures.ticking, repeatMeters: [0.6, 0.6] },
+    tickingRed: { kind: 'standard', textures: textures.tickingRed, repeatMeters: [0.6, 0.6] },
+    feltGreen: { kind: 'standard', textures: textures.feltGreen, repeatMeters: [0.6, 0.6] },
+    feltRed: { kind: 'standard', textures: textures.feltRed, repeatMeters: [0.6, 0.6] },
+    plumVelvet: plain('#4a2038', 0.95),
+    tealVelvet: plain('#1f4a4c', 0.95),
+    persianRug: { kind: 'standard', textures: textures.persianRug, repeatMeters: [1.6, 1.6] },
+    greenRug: { kind: 'standard', textures: textures.greenRug, repeatMeters: [1.6, 1.6] },
+    kilim: { kind: 'standard', textures: textures.kilim, repeatMeters: [1.8, 1.8] },
+    kilimTeal: { kind: 'standard', textures: textures.kilimTeal, repeatMeters: [1.8, 1.8] },
+    chintz: { kind: 'standard', textures: textures.chintz, repeatMeters: [0.9, 1.2] },
+    chintzBlue: { kind: 'standard', textures: textures.chintzBlue, repeatMeters: [0.9, 1.2] },
+    cork: { kind: 'standard', textures: textures.cork, repeatMeters: [0.6, 0.6] },
 } as const satisfies Record<string, MaterialSpec>;

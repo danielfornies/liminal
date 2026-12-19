@@ -1,4 +1,5 @@
 import type { Vec2 } from '../types/geometry';
+import type { FootstepSurface } from '../types/world';
 import type { TextureSet } from './textures/TexelCanvas';
 
 /** Creates a texture set on first use and shares it between every material that names it. */
@@ -54,6 +55,11 @@ export type StandardSpec = Common & {
     /** Holes where the texture's alpha is low, seen from both sides: fences, leaves, grilles. */
     cutout?: boolean;
     castShadow?: boolean;
+    /**
+     * How a step on it sounds, for floors not listed in `footstepSurfaces.ts`; left out, and not listed
+     * there, it is never taken for the ground.
+     */
+    footstep?: FootstepSurface;
 };
 
 /**

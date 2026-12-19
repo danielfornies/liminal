@@ -13,6 +13,17 @@ export const megastructureZones = {
         ceilingHeight: 12,
         wainscotHeight: 3.6,
         materials: { floor: 'megaFloor', ceiling: 'megaConcrete', wallLower: 'megaPanel', wallUpper: 'megaConcrete' },
+        finishes: [
+            // A works of riveted plate and tread steel, rusting where the water gets in.
+            { floor: 'megaPlate', ceiling: 'megaStained', wallLower: 'megaRivetedPlate', wallUpper: 'megaFluted' },
+            // A pale sanatorium of the structure: tile and bleached slab, no one's idea of a place to live.
+            {
+                floor: 'megaPaleFloor',
+                ceiling: 'megaPaleConcrete',
+                wallLower: 'megaGreenTile',
+                wallUpper: 'megaPaleConcrete',
+            },
+        ],
         edges: { open: 0.3, wide: 0.45, door: 0.15, wall: 0.1 },
         footsteps: 'concrete',
         soundscape: { beds: { hum: 0.3, wind: 0.4, drone: 0.65 }, reverb: 1, eventsPerMinute: 1.5 },

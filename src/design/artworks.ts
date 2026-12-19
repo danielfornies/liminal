@@ -2,6 +2,17 @@ import type { ChunkContext } from '../construction/ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../construction/edgeFrame';
 import { addPlainChair } from '../construction/elements/surreal';
 import {
+    type AnimalPose,
+    type AnimalSpecies,
+    addAnimal,
+    animalExtent,
+    animalPoses,
+    animalSpecies,
+    animalVisionOf,
+    drawAnimal,
+    waterAnimals,
+} from '../construction/props/animals';
+import {
     addFigure,
     addVeiledFigure,
     drawFigure,
@@ -13,6 +24,8 @@ import {
 } from '../construction/props/figures';
 import { addDiningTable, addIronBed } from '../construction/props/homeProps';
 import {
+    type AbstractKind,
+    addAbstractForm,
     addCairn,
     addChairTower,
     addColossalHead,
@@ -60,22 +73,31 @@ type ArtStyle = { stone: readonly MaterialKey[]; metal: readonly MaterialKey[]; 
 
 const styles = {
     classical: {
-        stone: ['marbleStatuary', 'marbleStatuary', 'alabaster', 'plasterCast', 'porcelain', 'marbleBlack'],
-        metal: ['bronze', 'gold'],
+        stone: [
+            'marbleStatuary',
+            'marbleStatuary',
+            'alabaster',
+            'plasterCast',
+            'porcelain',
+            'marbleBlack',
+            'ivory',
+            'jade',
+        ],
+        metal: ['bronze', 'gold', 'pewter'],
         plinth: ['marbleWhite', 'marbleChecker', 'basalt'],
     },
     civic: {
-        stone: ['concrete', 'plasterCast', 'basalt', 'marbleStatuary'],
-        metal: ['bronze', 'verdigris', 'chrome'],
+        stone: ['concrete', 'plasterCast', 'basalt', 'marbleStatuary', 'limestone'],
+        metal: ['bronze', 'verdigris', 'chrome', 'pewter'],
         plinth: ['concrete', 'basalt', 'boardConcrete'],
     },
     weathered: {
-        stone: ['sandstone', 'basalt', 'concrete', 'alabaster'],
+        stone: ['sandstone', 'basalt', 'concrete', 'alabaster', 'terracotta', 'limestone'],
         metal: ['verdigris', 'bronze', 'metalRust'],
         plinth: ['sandstone', 'concrete', 'basalt'],
     },
     dream: {
-        stone: ['porcelain', 'celadon', 'plasterCast', 'marbleStatuary'],
+        stone: ['porcelain', 'celadon', 'plasterCast', 'marbleStatuary', 'jade', 'terracotta'],
         metal: ['chrome', 'porcelain'],
         plinth: ['dreamWall', 'plasterCast', 'marbleWhite'],
     },
@@ -139,6 +161,10 @@ const statuePoses: readonly FigurePose[] = [
     'kneeling',
     'praying',
     'walking',
+    'running',
+    'bowing',
+    'throwing',
+    'crouching',
 ];
 
 /** How a sculptor saw a figure: as it is, as a dream of it, or coming apart partway into something else. */
@@ -153,7 +179,16 @@ const visionOf = (random: SeededRandom, pose: FigurePose, strangeness: number): 
     if (!random.chance(strangeness)) return { style: 'classical', height: figureHeight[pose] };
     if (random.chance(0.55))
         return { style: 'classical', decay: figureDecay(random, pose), height: figureHeight[pose] * 1.2 };
-    const style = random.weighted<FigureStyle>({ elongated: 1.4, hollow: 1.2, melting: 1, manyArmed: 0.8, eggHead: 1 });
+    const style = random.weighted<FigureStyle>({
+        elongated: 1.4,
+        hollow: 1.2,
+        melting: 1,
+        manyArmed: 0.8,
+        eggHead: 1,
+        giantHands: 0.8,
+        headless: 0.8,
+        stackedHeads: 0.7,
+    });
     return { style, height: figureHeightOf(pose, style) };
 };
 
@@ -315,6 +350,13 @@ const abstractForm: PieceMaker = (context, random, room, style) => {
         ring: 1,
         reclining: 1,
         chairs: room > 2.6 ? 1 : 0,
+        twistedColumn: 1,
+        pearls: 0.9,
+        hollowCube: 0.9,
+        linkedRings: 0.8,
+        spire: 0.9,
+        gate: room > 2.4 ? 0.8 : 0,
+        leaningSlab: 0.7,
     });
     const material = random.pick([...style.metal, ...style.stone]);
     switch (kind) {
@@ -354,6 +396,32 @@ const abstractForm: PieceMaker = (context, random, room, style) => {
                 half: [length / 2 + 0.1, length * 0.22],
                 height: length * 0.5,
                 draw: (p) => addRecliningForm(context, p, length, material),
+            };
+        }
+        case 'twistedColumn':
+        case 'hollowCube':
+        case 'linkedRings':
+        case 'pearls':
+        case 'spire':
+        case 'gate':
+        case 'leaningSlab': {
+            const height = Math.min(random.range(1.4, 3), room - 0.25);
+            if (height < 1.2) return undefined;
+            const reach = {
+                twistedColumn: 0.2,
+                hollowCube: 0.55,
+                linkedRings: 0.6,
+                pearls: 0.65,
+                spire: 0.2,
+                gate: 0.5,
+                leaningSlab: 0.95,
+            }[kind];
+            const wide = height * reach + 0.1;
+            const stone = random.pick([...style.metal, ...style.stone]);
+            return {
+                half: [wide, kind === 'gate' ? 0.35 : kind === 'leaningSlab' ? height * 0.35 + 0.1 : wide],
+                height,
+                draw: (p) => addAbstractForm(context, p, kind as AbstractKind, height, stone),
             };
         }
         case 'chairs': {
@@ -546,6 +614,197 @@ const buriedColossus =
         };
     };
 
+// ---------------------------------------------------------------------------------------------------------
+// Animals
+
+/** What a sculptor means to carve: which animals, in which poses, how big, on what, how strangely. */
+type AnimalPlan = {
+    species: readonly AnimalSpecies[];
+    poses?: readonly AnimalPose[];
+    /** How many times the real animal's size. */
+    sizes: Vec2;
+    smallest: number;
+    /** How high its plinth is: none to stand on the floor, or a range. */
+    plinth: Vec2 | 0;
+    strangeness: number;
+    /** The widest it may reach each way, so a colossus still fits a chunk. */
+    reach?: number;
+};
+
+const smallBeasts: readonly AnimalSpecies[] = [
+    'cat',
+    'owl',
+    'hare',
+    'tortoise',
+    'snake',
+    'swan',
+    'carp',
+    'dog',
+    'ram',
+    'heron',
+    'wolf',
+];
+const bigBeasts: readonly AnimalSpecies[] = ['horse', 'stag', 'lion', 'bull', 'bear', 'wolf', 'ram', 'elephant', 'dog'];
+const giants: readonly AnimalSpecies[] = [
+    'dog',
+    'whale',
+    'elephant',
+    'horse',
+    'bear',
+    'lion',
+    'cat',
+    'tortoise',
+    'hare',
+    'stag',
+    'snake',
+];
+
+/** One animal of `plan`, fit to the room and, in water, one that can stand in it. */
+const animalOf = (random: SeededRandom, plan: AnimalPlan, room: number, surface?: number) => {
+    const species = surface !== undefined ? random.pick(waterAnimals) : random.pick(plan.species);
+    const wanted = plan.poses?.filter((pose) => animalPoses[species].includes(pose));
+    const pose = random.pick(wanted?.length ? wanted : animalPoses[species]);
+    const vision = animalVisionOf(random, species, pose, plan.strangeness);
+    const drawn = plan.plinth ? random.range(...plan.plinth) : 0;
+    // A plinth whose top met the water's surface would flicker through it: it stays a little under.
+    const plinth = surface !== undefined && Math.abs(drawn - surface) < 0.03 ? surface - 0.03 : drawn;
+    const { half } = animalExtent(species, pose, vision.style);
+    const widest = Math.max(...half) + 0.12;
+    const scale = Math.min(
+        random.range(...plan.sizes),
+        (room - plinth - 0.15) / vision.height,
+        (plan.reach ?? 3.2) / widest,
+    );
+    return {
+        species,
+        pose,
+        vision,
+        plinth,
+        scale,
+        half: [half[0] + 0.12, half[1] + 0.12] as Vec2,
+        valid: scale >= plan.smallest,
+    };
+};
+
+/** An animal from `plan` standing on a plinth, or on the floor: a statue of a beast. */
+const animalPiece =
+    (plan: AnimalPlan): PieceMaker =>
+    (context, random, room, style, surface) => {
+        const animal = animalOf(random, plan, room, surface);
+        if (!animal.valid) return undefined;
+        const { species, pose, vision, plinth, scale } = animal;
+        const material = random.chance(0.6) ? random.pick(style.stone) : random.pick(style.metal);
+        return {
+            half: [animal.half[0] * scale, animal.half[1] * scale],
+            height: plinth + vision.height * scale,
+            draw: (placement) =>
+                addAnimal(context, placement, {
+                    species,
+                    pose,
+                    material,
+                    style: vision.style,
+                    decay: vision.decay,
+                    plinth: plinth > 0 ? random.pick(style.plinth) : undefined,
+                    plinthHeight: plinth,
+                    scale,
+                }),
+        };
+    };
+
+/** Two of one animal side by side on the floor or a low plinth, facing the same way, as at a gate. */
+const animalPair: PieceMaker = (context, random, room, style) => {
+    const species = random.pick<AnimalSpecies>(['lion', 'lion', 'dog', 'stag', 'horse', 'ram', 'wolf', 'bull']);
+    const pose = random.pick<AnimalPose>(
+        ['standing', 'sitting', 'lying'].filter((p) => animalPoses[species].includes(p as AnimalPose)) as AnimalPose[],
+    );
+    const { half, height } = animalExtent(species, pose);
+    const plinth = random.range(0.3, 0.7);
+    const scale = Math.min(random.range(1.1, 1.7), (room - plinth - 0.15) / height);
+    if (scale < 0.9) return undefined;
+    const material = random.chance(0.5) ? random.pick(style.stone) : random.pick(style.metal);
+    const base = random.pick(style.plinth);
+    const gap = (half[0] + 0.35) * scale;
+    return {
+        half: [gap + half[0] * scale + 0.2, half[1] * scale + 0.2],
+        height: plinth + height * scale,
+        draw: (placement) =>
+            context.withFrame(placement, () => {
+                for (const side of [-1, 1])
+                    addAnimal(
+                        context,
+                        { position: [side * gap, 0], turns: 0 },
+                        { species, pose, material, plinth: base, plinthHeight: plinth, scale },
+                    );
+            }),
+    };
+};
+
+/** Animals buried to the back in the ground, the arch of a spine and a head breaking the floor. */
+const buriedAnimal =
+    (sizes: Vec2, smallest: number): PieceMaker =>
+    (context, random, room, style) => {
+        const species = random.pick(giants);
+        const pose = random.pick<AnimalPose>(
+            ['lying', 'standing', 'curled', 'sitting'].filter((p) =>
+                animalPoses[species].includes(p as AnimalPose),
+            ) as AnimalPose[],
+        );
+        const { half, height } = animalExtent(species, pose);
+        const sunk = random.range(0.45, 0.6);
+        const scale = Math.min(
+            random.range(...sizes),
+            (room - 0.2) / (height * (1 - sunk)),
+            6.8 / (Math.max(...half) + 0.1),
+        );
+        if (scale < smallest) return undefined;
+        const material = random.pick([...style.stone, ...style.metal]);
+        return {
+            half: [(half[0] + 0.1) * scale, (half[1] + 0.1) * scale],
+            height: height * scale * (1 - sunk),
+            draw: (placement) => addAnimal(context, placement, { species, pose, material, scale, sunk }),
+        };
+    };
+
+const animalSmall = animalPiece({
+    species: smallBeasts,
+    sizes: [0.9, 1.5],
+    smallest: 0.8,
+    plinth: [0.4, 1],
+    strangeness: 0.3,
+});
+const animalLarge = animalPiece({
+    species: bigBeasts,
+    sizes: [1.2, 2],
+    smallest: 1,
+    plinth: [0.5, 1.2],
+    strangeness: 0.4,
+});
+const animalAny = animalPiece({
+    species: animalSpecies,
+    sizes: [0.8, 1.4],
+    smallest: 0.55,
+    plinth: [0.3, 0.9],
+    strangeness: 0.3,
+});
+const animalColossal = animalPiece({
+    species: giants,
+    poses: ['lying', 'curled', 'sitting', 'standing', 'rearing'],
+    sizes: [3.5, 7],
+    smallest: 2.2,
+    plinth: 0,
+    strangeness: 0.5,
+    reach: 6.8,
+});
+const animalMonumental = animalPiece({
+    species: ['horse', 'whale', 'elephant', 'stag', 'bear', 'lion', 'bull'],
+    poses: ['rearing', 'standing', 'calling', 'curled'],
+    sizes: [6, 12],
+    smallest: 4.5,
+    plinth: 0,
+    strangeness: 0.6,
+    reach: 6.8,
+});
+
 /** The makers of each size of piece, and their odds. */
 const makers: Record<ArtScale, [PieceMaker, number][]> = {
     small: [
@@ -556,12 +815,15 @@ const makers: Record<ArtScale, [PieceMaker, number][]> = {
         [castMemory, 1.8],
         [easel, 1.2],
         [abstractForm, 2.4],
+        [animalSmall, 5],
     ],
     large: [
         [heroicStatue, 3],
         [giantHead(1.4, 2.4), 2.4],
         [giantHand(1.8, 3), 2],
         [abstractForm, 1.4],
+        [animalLarge, 3.4],
+        [animalPair, 1.8],
     ],
     colossal: [
         [colossalFigure([3, 7], 2.4, 0.5), 3],
@@ -569,6 +831,8 @@ const makers: Record<ArtScale, [PieceMaker, number][]> = {
         [giantHand(3.2, 8), 2],
         [toppledColossus, 1.8],
         [buriedColossus([3, 6], 2.2), 1.8],
+        [animalColossal, 3.4],
+        [buriedAnimal([3, 6], 2.2), 1.6],
     ],
     // As big as a building, for the open air: seen from three streets away through the haze.
     monumental: [
@@ -576,6 +840,8 @@ const makers: Record<ArtScale, [PieceMaker, number][]> = {
         [giantHead(7, 12), 2],
         [giantHand(9, 16), 1.6],
         [buriedColossus([8, 14], 6), 2],
+        [animalMonumental, 3],
+        [buriedAnimal([8, 14], 5.5), 2],
     ],
 };
 
@@ -589,6 +855,9 @@ const namedMakers = {
     easel,
     abstractForm,
     heroicStatue,
+    animal: animalAny,
+    animalPair,
+    buriedBeast: buriedAnimal([1.2, 3], 0.9),
 } satisfies Record<string, PieceMaker>;
 
 export type PieceKind = keyof typeof namedMakers;
@@ -676,8 +945,12 @@ export const linePlinths = (
     scale: ArtScale = 'small',
 ): number => {
     let placed = 0;
+    // Now and then a hall of beasts, not of ancestors.
+    const beasts = random.chance(0.25);
     for (let attempt = 0; attempt < count * 3 && placed < count; attempt++) {
-        const piece = pickPiece(context, random, scale);
+        // A gallery stops short of filling the room past what a chunk may draw.
+        if (context.mesh.triangleCount > 32_000) break;
+        const piece = (beasts ? pieceOf(context, random, 'animal') : undefined) ?? pickPiece(context, random, scale);
         if (piece && placePiece(context, random, piece, { clearance: 0.6, margin: 0.4 })) placed++;
     }
     return placed;
@@ -769,18 +1042,124 @@ const congregation: Tableau = (context, random, material) => {
     return true;
 };
 
+/** A narrow bed with someone asleep in it under a sheet, bed and sleeper and sheet one cast, at the origin. */
+const drawSleeper = (context: ChunkContext, material: MaterialKey): void => {
+    addIronBed(context, { position: [0, 0], turns: 0 }, material);
+    const { mesh } = context;
+    mesh.ellipsoid(material, [0, 0.6, 0.15], [0.24, 0.1, 0.78], [0, 1, 0], 0, 12);
+    mesh.ellipsoid(material, [0, 0.66, -0.72], [0.09, 0.1, 0.11], [0, 1, 0], 0, 10);
+    for (const x of [-0.08, 0.08]) mesh.ellipsoid(material, [x, 0.66, 0.85], [0.05, 0.07, 0.05], [0, 1, 0], 0, 6);
+};
+
 /** Someone asleep in a narrow bed under a sheet, bed and sleeper and sheet one cast. */
 const sleeper: Tableau = (context, random, material) => {
     const turns = randomTurns(random);
     const center = claimFreeSpot(context, random, turns % 2 ? [1.1, 0.6] : [0.6, 1.1], { clearance: 0.6 });
     if (!center) return false;
 
+    context.withFrame({ position: center, turns }, () => drawSleeper(context, material));
+    return true;
+};
+
+/** Someone asleep in a narrow bed, and a dog curled on the floor beside it, or a cat on the sheet. */
+const sleeperAndPet: Tableau = (context, random, material) => {
+    const turns = randomTurns(random);
+    const center = claimFreeSpot(context, random, turns % 2 ? [1.5, 0.75] : [0.75, 1.5], { clearance: 0.6 });
+    if (!center) return false;
+
     context.withFrame({ position: center, turns }, () => {
-        addIronBed(context, { position: [0, 0], turns: 0 }, material);
-        const { mesh } = context;
-        mesh.ellipsoid(material, [0, 0.6, 0.15], [0.24, 0.1, 0.78], [0, 1, 0], 0, 12);
-        mesh.ellipsoid(material, [0, 0.66, -0.72], [0.09, 0.1, 0.11], [0, 1, 0], 0, 10);
-        for (const x of [-0.08, 0.08]) mesh.ellipsoid(material, [x, 0.66, 0.85], [0.05, 0.07, 0.05], [0, 1, 0], 0, 6);
+        drawSleeper(context, material);
+        const dog = random.chance(0.6);
+        addAnimal(
+            context,
+            dog
+                ? { position: [0.55, 0.2], turns: 0, pose: { yaw: random.range(-0.5, 0.5) } }
+                : { position: [-0.55, -0.5], turns: 0 },
+            {
+                species: dog ? 'dog' : 'cat',
+                pose: dog ? random.pick(['curled', 'lying'] as const) : 'curled',
+                material,
+            },
+        );
+    });
+    return true;
+};
+
+/** Two grown-ups and a child, and the family's dog or cat sat at their feet, looking at the wall. */
+const familyPet: Tableau = (context, random, material) => {
+    const center = claimFreeSpot(context, random, [1.5, 1.1], { clearance: 0.7 });
+    if (!center) return false;
+
+    const middle = context.size / 2;
+    const away = turnsToward([center[0] - middle, center[1] - middle]);
+    context.withFrame({ position: center, turns: away }, () => {
+        addFigure(context, { position: [-0.75, 0], turns: 0, pose: { yaw: 0.05 } }, { pose: 'standing', material });
+        addFigure(context, { position: [-0.2, 0.05], turns: 0, pose: { scale: 0.6 } }, { pose: 'standing', material });
+        addFigure(
+            context,
+            { position: [0.35, 0], turns: 0, pose: { scale: 0.96, yaw: -0.05 } },
+            { pose: 'standing', material },
+        );
+        const dog = random.chance(0.5);
+        addAnimal(
+            context,
+            { position: [1.0, 0.1], turns: 0 },
+            { species: dog ? 'dog' : 'cat', pose: 'sitting', material },
+        );
+    });
+    return true;
+};
+
+/** A shepherd with a crook and a flock of rams grazing round them, all one plaster. */
+const flock: Tableau = (context, random, material) => {
+    const count = random.integer(3, 5);
+    const center = claimFreeSpot(context, random, [1.7, 1.5], { clearance: 0.7 });
+    if (!center) return false;
+
+    context.withFrame({ position: center, turns: 0 }, () => {
+        addFigure(
+            context,
+            { position: [0, 0], turns: 0 },
+            { pose: 'standing', material, outfit: { held: 'cane', hat: 'brim', hand: 1 } },
+        );
+        for (let animal = 0; animal < count; animal++) {
+            const angle = (animal / count) * Math.PI * 2 + random.range(-0.3, 0.3);
+            const radius = random.range(0.95, 1.2);
+            addAnimal(
+                context,
+                { position: [Math.cos(angle) * radius * 1.1, Math.sin(angle) * radius], turns: randomTurns(random) },
+                { species: 'ram', pose: random.pick(['grazing', 'grazing', 'standing', 'lying'] as const), material },
+            );
+        }
+    });
+    return true;
+};
+
+/** Pairs of animals walking two by two along a low dais, all facing one way, toward a corner of the room. */
+const ark: Tableau = (context, random, material) => {
+    const kinds = random.integer(2, 3);
+    const species = Array.from({ length: kinds }, () =>
+        random.pick<AnimalSpecies>(['dog', 'cat', 'hare', 'ram', 'wolf', 'owl', 'swan', 'tortoise']),
+    );
+    const length = kinds * 2 * 0.6 + 0.5;
+    const turns = randomTurns(random);
+    const center = claimFreeSpot(context, random, turns % 2 ? [0.9, length / 2 + 0.2] : [length / 2 + 0.2, 0.9], {
+        clearance: 0.7,
+    });
+    if (!center) return false;
+
+    context.withFrame({ position: center, turns }, () => {
+        context.mesh.roundedBox('basalt', [-length / 2, 0, -0.55], [length / 2, 0.12, 0.55], 0.03, 1);
+        context.addBoxCollider({ x0: -length / 2, z0: -0.55, x1: length / 2, z1: 0.55 });
+        species.forEach((kind, index) => {
+            for (const side of [-1, 1]) {
+                const x = -length / 2 + 0.55 + (index * 2 + (side + 1) / 2) * 0.6;
+                const pose = animalPoses[kind].includes('standing') ? 'standing' : 'sitting';
+                context.withFrame({ position: [x, 0], turns: 1, elevation: 0.12, pose: { scale: 0.62 } }, () =>
+                    drawAnimal(context.mesh, kind, pose, material),
+                );
+            }
+        });
     });
     return true;
 };
@@ -844,6 +1223,10 @@ const tableaux: Record<string, [Tableau, number]> = {
     sleeper: [sleeper, 1],
     vigil: [vigil, 1],
     embrace: [embrace, 0.9],
+    sleeperAndPet: [sleeperAndPet, 1.1],
+    familyPet: [familyPet, 1.2],
+    flock: [flock, 0.9],
+    ark: [ark, 0.8],
 };
 
 /**
@@ -865,7 +1248,19 @@ export const addTableau = (context: ChunkContext, random: SeededRandom): boolean
 // ---------------------------------------------------------------------------------------------------------
 // Paintings
 
-export const paintingSubjects: readonly PaintingSubject[] = ['portrait', 'corridor', 'shore', 'window', 'house'];
+export const paintingSubjects: readonly PaintingSubject[] = [
+    'portrait',
+    'corridor',
+    'shore',
+    'window',
+    'house',
+    'horse',
+    'stairs',
+    'table',
+    'moon',
+    'pool',
+    'crowd',
+];
 
 /**
  * A framed painting on the edge wall at `side`, `along` metres along it, its middle at eye height;

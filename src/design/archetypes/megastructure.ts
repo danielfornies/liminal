@@ -23,6 +23,7 @@ import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { leftBehind } from './brutalist';
 import { buildStairHall, climbToTheRest, raisedCeiling, raisedOpeningWithin } from './levels';
+import { megastructureHalls } from './megastructureHalls';
 import { cellWalls, coldBulb, cornersOf, guard, hangingCables, railing, slungCable } from './megastructureParts';
 import { megastructureSpaces } from './megastructureSpaces';
 import { type AxisFrame, alongHeading, anyWay, askew, axisFrame, axisFrameTowards, preferredAxis } from './recipes';
@@ -581,4 +582,5 @@ export const megastructureArchetypes = {
     pipeGallery,
     colonnade,
     ...megastructureSpaces,
+    ...megastructureHalls,
 } satisfies Record<string, Archetype>;

@@ -70,7 +70,7 @@ export const lightPlan = (context: ChunkContext, plan: FloorPlan, lighting: Plan
     let used = 0;
     const state = (point: Vec2): FixtureState => {
         const chosen = fixtureState(random, lighting.odds, context.blackoutAt(point));
-        return used >= lighting.budget ? 'dead' : chosen;
+        return used >= lighting.budget || context.lampsOffAt(point) ? 'dead' : chosen;
     };
     for (const { point, axis } of corridorLightPoints(plan, lighting.spacing, lighting.reach)) {
         const chosen = state(point);

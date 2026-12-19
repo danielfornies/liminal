@@ -81,6 +81,14 @@ export type Soundscape = {
  */
 export type ZoneForm = { cornerRadius?: number; ceilingCove?: number; floorCove?: number; arches?: boolean };
 
+/** What a zone's shell is made of: its floor, its ceiling, and its walls below and above the wainscot. */
+export type ZoneMaterials = {
+    floor: MaterialKey;
+    ceiling: MaterialKey;
+    wallLower: MaterialKey;
+    wallUpper: MaterialKey;
+};
+
 export type ZoneDefinition = {
     label: string;
     /** Fill on the minimap. */
@@ -90,7 +98,13 @@ export type ZoneDefinition = {
     ceilingHeight: number;
     /** Where wall tiles (or a skirting board) give way to the upper finish. */
     wainscotHeight: number;
-    materials: { floor: MaterialKey; ceiling: MaterialKey; wallLower: MaterialKey; wallUpper: MaterialKey };
+    materials: ZoneMaterials;
+    /**
+     * Other ways the same place is finished: a wing of it may be done out in one of these instead of
+     * `materials` (see `design/finishes.ts`), so the offices are carpet here and linoleum there. Open land
+     * keeps its own ground under every finish, so its fields never change at a line.
+     */
+    finishes?: readonly ZoneMaterials[];
     form?: ZoneForm;
     /** Rolling ground: the highest a dune or hill rises, in metres. Flat when left out. */
     terrain?: { amplitude: number };

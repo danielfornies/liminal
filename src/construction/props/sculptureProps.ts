@@ -6,9 +6,10 @@ import type { SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { MeshBatcher } from '../MeshBatcher';
-import { type Decay, decayKinds, drawDecayed } from '../sculpt/degenerate';
+import { type Decay, decayed, decayKinds, drawDecayed } from '../sculpt/degenerate';
 import {
     capsule,
+    cylinder,
     displace,
     ellipsoid,
     intersect,
@@ -18,6 +19,7 @@ import {
     shell,
     smoothUnion,
     subtract,
+    torus,
     valueNoise,
     warp,
 } from '../sculpt/sdf';
@@ -732,6 +734,138 @@ export const addRecliningForm = (
             base === 'slab' ? 0.05 * s : base === 'low' ? 0.02 * s : -0.02 * s,
         );
         context.addBoxCollider({ x0: -1.3 * s, z0: -0.5 * s, x1: 1.3 * s, z1: 0.5 * s });
+    });
+
+/** The shapes a sculptor makes when no one is meant to be in them. */
+export type AbstractKind = 'twistedColumn' | 'pearls' | 'hollowCube' | 'linkedRings' | 'spire' | 'gate' | 'leaningSlab';
+
+/** A pillar wrung about its own axis, or a cube bored through three ways, or two rings linked: one unit tall. */
+const abstractSolid = (kind: 'twistedColumn' | 'hollowCube' | 'linkedRings', seed: number): Solid => {
+    if (kind === 'twistedColumn') {
+        const pillar = roundBox([0, 0.5, 0], [0.09, 0.5, 0.09 + seed * 0.02], 0.015);
+        return decayed(pillar, { kind: 'twisted', seed, from: 0.05, to: 1, axis: [0, 1, 0] });
+    }
+    if (kind === 'hollowCube') {
+        const block = roundBox([0, 0.5, 0], [0.5, 0.5, 0.5], 0.03);
+        const bore = (a: [number, number, number], b: [number, number, number]) => cylinder(a, b, 0.27);
+        return subtract(
+            subtract(subtract(block, bore([-1, 0.5, 0], [1, 0.5, 0]), 0.03), bore([0, -1, 0], [0, 2, 0]), 0.03),
+            bore([0, 0.5, -1], [0, 0.5, 1]),
+            0.03,
+        );
+    }
+    return smoothUnion(0.02, torus([-0.15, 0.5, 0], 0.3, 0.07, [0, 0, 1]), torus([0.15, 0.5, 0], 0.3, 0.07, [1, 0, 0]));
+};
+
+/**
+ * An abstract form `height` tall: a column wrung like a rag, a heap of stone pearls, a cube bored through
+ * three ways, two rings linked, a spire of discs each a little askew, a gate that leads nowhere, a slab
+ * propped against a block.
+ */
+export const addAbstractForm = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    kind: AbstractKind,
+    height: number,
+    material: MaterialKey,
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        switch (kind) {
+            case 'twistedColumn':
+            case 'hollowCube':
+            case 'linkedRings': {
+                const seed = random.integer(0, 2);
+                const unit = kind === 'twistedColumn' ? 0.012 : 0.01;
+                mesh.withFrame(
+                    { position: [0, 0], turns: 0, pose: { scale: height } },
+                    () => mesh.sculpture(material, `abstract:${kind}:${seed}`, unit, () => abstractSolid(kind, seed)),
+                    0,
+                );
+                context.addCircleCollider([0, 0], kind === 'twistedColumn' ? height * 0.14 : height * 0.5);
+                break;
+            }
+            case 'pearls': {
+                const radius = height * 0.3;
+                const pearls: [number, number, number, number][] = [];
+                for (let ring = 0; ring < 6; ring++) {
+                    const angle = (ring / 6) * Math.PI * 2 + random.range(-0.2, 0.2);
+                    const r = radius * random.range(0.55, 0.85);
+                    pearls.push([Math.cos(angle) * radius * 1.1, r, Math.sin(angle) * radius * 1.1, r]);
+                }
+                for (let ring = 0; ring < 3; ring++) {
+                    const angle = (ring / 3) * Math.PI * 2 + random.range(0, 1);
+                    const r = radius * random.range(0.5, 0.7);
+                    pearls.push([
+                        Math.cos(angle) * radius * 0.5,
+                        radius * 1.1 + r * 0.6,
+                        Math.sin(angle) * radius * 0.5,
+                        r,
+                    ]);
+                }
+                pearls.push([0, radius * 1.9, 0, radius * 0.6]);
+                for (const [x, y, z, r] of pearls) mesh.ellipsoid(material, [x, y, z], [r, r, r], [0, 1, 0], 0, 14);
+                context.addCircleCollider([0, 0], radius * 1.9);
+                break;
+            }
+            case 'spire': {
+                let y = 0;
+                let r = height * 0.16;
+                while (y < height * 0.95 && r > 0.04) {
+                    const thick = Math.max(0.05, r * random.range(0.35, 0.6));
+                    mesh.withFrame(
+                        {
+                            position: [random.range(-0.05, 0.05) * r, random.range(-0.05, 0.05) * r],
+                            turns: 0,
+                            pose: { yaw: random.range(-0.6, 0.6), pitch: random.range(-0.05, 0.05) },
+                        },
+                        () => mesh.cylinder(material, [0, 0], r, [0, thick], { segments: 14 }),
+                        y,
+                    );
+                    y += thick;
+                    r *= 0.9;
+                }
+                context.addCircleCollider([0, 0], height * 0.17);
+                break;
+            }
+            case 'gate': {
+                const pillar = height * 0.09;
+                const gap = height * 0.32;
+                mesh.box(material, [-gap - pillar, 0, -pillar], [-gap + pillar, height * 0.85, pillar]);
+                mesh.box(material, [gap - pillar, 0, -pillar], [gap + pillar, height * 0.85, pillar]);
+                mesh.withFrame(
+                    { position: [0, 0], turns: 0, pose: { roll: random.range(-0.06, 0.06) } },
+                    () =>
+                        mesh.box(
+                            material,
+                            [-gap - pillar * 1.6, 0, -pillar * 1.2],
+                            [gap + pillar * 1.6, pillar * 1.4, pillar * 1.2],
+                        ),
+                    height * 0.85,
+                );
+                context.addBoxCollider({ x0: -gap - pillar, z0: -pillar, x1: -gap + pillar, z1: pillar });
+                context.addBoxCollider({ x0: gap - pillar, z0: -pillar, x1: gap + pillar, z1: pillar });
+                break;
+            }
+            case 'leaningSlab': {
+                const block = height * 0.3;
+                mesh.roundedBox('basalt', [-block, 0, -block], [block, block * 1.2, block], 0.03, 1);
+                mesh.withFrame(
+                    { position: [block * 0.9, 0], turns: 0, pose: { roll: -0.38 } },
+                    () =>
+                        mesh.roundedBox(
+                            material,
+                            [-height * 0.35, 0, -height * 0.06],
+                            [height * 0.35, height * 0.95, height * 0.06],
+                            0.02,
+                            1,
+                        ),
+                    block * 0.3,
+                );
+                context.addBoxCollider({ x0: -block, z0: -block, x1: height * 0.85, z1: block });
+                break;
+            }
+        }
     });
 
 /** A rocking horse on curved rockers, its head at +z. */

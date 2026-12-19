@@ -3,7 +3,8 @@ import { writeRgb } from './colors';
 import { TexelCanvas, type TextureSet } from './TexelCanvas';
 
 /** The scenes a painting may hold. Each is dim, a little too quiet, and has someone, or no one, in it. */
-export type PaintingSubject = 'portrait' | 'corridor' | 'shore' | 'window' | 'house';
+export type PaintingSubject =
+    'portrait' | 'corridor' | 'shore' | 'window' | 'house' | 'horse' | 'stairs' | 'table' | 'moon' | 'pool' | 'crowd';
 
 type Canvas2D = OffscreenCanvasRenderingContext2D;
 
@@ -214,12 +215,236 @@ const paintHouse = (context: Canvas2D, random: SeededRandom, width: number, heig
     context.fill();
 };
 
+/** A pale horse standing alone in a dusk field, its head down, a fence going off into the dark. */
+const paintHorse = (context: Canvas2D, random: SeededRandom, width: number, height: number) => {
+    context.fillStyle = vertical(context, height, [
+        [0, '#5a4f63'],
+        [0.55, '#c9a78a'],
+        [0.56, '#3a3b2a'],
+        [1, '#15170f'],
+    ]);
+    context.fillRect(0, 0, width, height);
+    const ground = height * 0.64;
+    const [x, scale] = [width * random.range(0.4, 0.6), height * 0.3];
+    context.fillStyle = '#e4ddd0';
+    context.beginPath();
+    context.ellipse(x, ground - scale * 0.55, scale * 0.55, scale * 0.22, 0, 0, Math.PI * 2);
+    context.fill();
+    for (const leg of [-0.4, -0.28, 0.28, 0.4])
+        context.fillRect(x + leg * scale - 3, ground - scale * 0.5, 6, scale * 0.5);
+    fillPolygon(
+        context,
+        [
+            [x + scale * 0.4, ground - scale * 0.65],
+            [x + scale * 0.7, ground - scale * 0.2],
+            [x + scale * 0.8, ground - scale * 0.15],
+            [x + scale * 0.62, ground - scale * 0.12],
+            [x + scale * 0.35, ground - scale * 0.5],
+        ],
+        '#e4ddd0',
+    );
+    context.fillStyle = '#2c2a22';
+    for (let post = 0; post < 7; post++) {
+        const t = post / 7;
+        context.fillRect(width * (0.05 + t * 0.35), ground - height * (0.1 - t * 0.04), 5, height * (0.1 - t * 0.04));
+    }
+};
+
+/** A flight of stairs climbing in the dark to a door with light round its edges. */
+const paintStairs = (context: Canvas2D, random: SeededRandom, width: number, height: number) => {
+    context.fillStyle = '#120f0d';
+    context.fillRect(0, 0, width, height);
+    const steps = random.integer(9, 14);
+    for (let step = 0; step < steps; step++) {
+        const t = step / steps;
+        const w = width * (0.7 - t * 0.4);
+        const y = height * (0.95 - t * 0.55);
+        context.fillStyle = `rgb(${Math.round(60 - t * 20)}, ${Math.round(52 - t * 20)}, ${Math.round(44 - t * 10)})`;
+        context.fillRect((width - w) / 2, y, w, height * 0.05);
+    }
+    const door = { x: width * 0.44, y: height * 0.28, w: width * 0.12, h: height * 0.18 };
+    const glow = context.createRadialGradient(width / 2, door.y + door.h, 0, width / 2, door.y + door.h, width * 0.5);
+    glow.addColorStop(0, 'rgba(255, 226, 160, 0.6)');
+    glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    context.fillStyle = glow;
+    context.fillRect(0, 0, width, height);
+    context.fillStyle = '#fff2cc';
+    context.fillRect(door.x, door.y, door.w, door.h);
+};
+
+/** A table laid for a meal, one chair pulled out, the plates cold, a window gone dark behind. */
+const paintTable = (context: Canvas2D, random: SeededRandom, width: number, height: number) => {
+    context.fillStyle = '#231a14';
+    context.fillRect(0, 0, width, height);
+    context.fillStyle = '#0f1520';
+    context.fillRect(width * 0.62, height * 0.12, width * 0.26, height * 0.38);
+    context.fillStyle = '#5c4533';
+    context.fillRect(width * 0.08, height * 0.58, width * 0.84, height * 0.06);
+    context.fillRect(width * 0.14, height * 0.64, 8, height * 0.3);
+    context.fillRect(width * 0.84, height * 0.64, 8, height * 0.3);
+    const plates = random.integer(3, 5);
+    for (let plate = 0; plate < plates; plate++) {
+        context.fillStyle = '#d8d0bf';
+        context.beginPath();
+        context.ellipse(
+            width * (0.2 + (plate / plates) * 0.62),
+            height * 0.585,
+            width * 0.04,
+            height * 0.012,
+            0,
+            0,
+            Math.PI * 2,
+        );
+        context.fill();
+    }
+    context.fillStyle = '#3d2e22';
+    const chair = width * random.range(0.3, 0.6);
+    context.fillRect(chair, height * 0.68, width * 0.1, 6);
+    context.fillRect(chair, height * 0.52, 6, height * 0.16);
+    context.fillRect(chair, height * 0.68, 5, height * 0.24);
+    context.fillRect(chair + width * 0.1, height * 0.68, 5, height * 0.24);
+    context.fillStyle = 'rgba(255, 190, 110, 0.25)';
+    context.beginPath();
+    context.arc(width * 0.5, height * 0.45, width * 0.18, 0, Math.PI * 2);
+    context.fill();
+};
+
+/** One bare tree on a bare hill under a moon too large and too near. */
+const paintMoon = (context: Canvas2D, random: SeededRandom, width: number, height: number) => {
+    context.fillStyle = vertical(context, height, [
+        [0, '#0a0d1c'],
+        [1, '#232a40'],
+    ]);
+    context.fillRect(0, 0, width, height);
+    const moon = { x: width * random.range(0.4, 0.6), y: height * 0.38, r: width * 0.3 };
+    const halo = context.createRadialGradient(moon.x, moon.y, moon.r * 0.9, moon.x, moon.y, moon.r * 1.8);
+    halo.addColorStop(0, 'rgba(230, 230, 210, 0.3)');
+    halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    context.fillStyle = halo;
+    context.fillRect(0, 0, width, height);
+    context.fillStyle = '#e8e4d2';
+    context.beginPath();
+    context.arc(moon.x, moon.y, moon.r, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = 'rgba(150, 146, 130, 0.35)';
+    for (let crater = 0; crater < 9; crater++) {
+        context.beginPath();
+        context.arc(
+            moon.x + random.range(-0.7, 0.7) * moon.r,
+            moon.y + random.range(-0.7, 0.7) * moon.r,
+            random.range(4, 16),
+            0,
+            Math.PI * 2,
+        );
+        context.fill();
+    }
+    context.fillStyle = '#07080c';
+    context.beginPath();
+    context.ellipse(width * 0.5, height * 1.02, width * 0.7, height * 0.2, 0, Math.PI, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = '#07080c';
+    context.lineWidth = 7;
+    const [tx, ty] = [width * random.range(0.25, 0.75), height * 0.84];
+    context.beginPath();
+    context.moveTo(tx, ty);
+    context.lineTo(tx, ty - height * 0.22);
+    context.stroke();
+    context.lineWidth = 3;
+    for (let branch = 0; branch < 7; branch++) {
+        const y = ty - height * (0.06 + branch * 0.03);
+        const side = branch % 2 ? 1 : -1;
+        context.beginPath();
+        context.moveTo(tx, y);
+        context.lineTo(tx + side * width * random.range(0.04, 0.1), y - height * random.range(0.03, 0.07));
+        context.stroke();
+    }
+};
+
+/** A still blue pool from above, a ladder going down into it, nobody swimming. */
+const paintPool = (context: Canvas2D, random: SeededRandom, width: number, height: number) => {
+    context.fillStyle = '#d6d2c4';
+    context.fillRect(0, 0, width, height);
+    const edge = { x: width * 0.1, y: height * 0.12, w: width * 0.8, h: height * 0.76 };
+    const water = vertical(context, height, [
+        [0, '#5cc2cf'],
+        [1, '#2a7f98'],
+    ]);
+    context.fillStyle = water;
+    context.fillRect(edge.x, edge.y, edge.w, edge.h);
+    context.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+    context.lineWidth = 2;
+    for (let line = 0; line < 14; line++) {
+        const y = edge.y + random.range(0, edge.h);
+        context.beginPath();
+        context.moveTo(edge.x + random.range(0, edge.w * 0.5), y);
+        context.quadraticCurveTo(
+            edge.x + edge.w * 0.5,
+            y + random.range(-8, 8),
+            edge.x + edge.w * random.range(0.6, 1),
+            y,
+        );
+        context.stroke();
+    }
+    context.strokeStyle = '#aab0b4';
+    context.lineWidth = 5;
+    const lx = edge.x + edge.w * random.range(0.2, 0.8);
+    for (const dx of [-8, 8]) {
+        context.beginPath();
+        context.moveTo(lx + dx, edge.y - 10);
+        context.lineTo(lx + dx, edge.y + edge.h * 0.3);
+        context.stroke();
+    }
+    for (let rung = 0; rung < 4; rung++) {
+        context.beginPath();
+        context.moveTo(lx - 8, edge.y + rung * 22);
+        context.lineTo(lx + 8, edge.y + rung * 22);
+        context.stroke();
+    }
+};
+
+/** Rows of people in dark coats from behind, all looking at something beyond the frame, and one looking out. */
+const paintCrowd = (context: Canvas2D, random: SeededRandom, width: number, height: number) => {
+    context.fillStyle = vertical(context, height, [
+        [0, '#b8a98c'],
+        [1, '#6d604d'],
+    ]);
+    context.fillRect(0, 0, width, height);
+    const odd = random.integer(0, 11);
+    for (let row = 0; row < 3; row++)
+        for (let column = 0; column < 4; column++) {
+            const index = row * 4 + column;
+            const x = width * (0.14 + column * 0.24) + random.range(-8, 8) + (row % 2) * 14;
+            const size = height * (0.34 + row * 0.1);
+            silhouette(context, x, height * (0.5 + row * 0.22), size, random.pick(['#141211', '#1f1a1a', '#16181c']));
+            if (index === odd) {
+                context.fillStyle = '#e4d6bd';
+                context.beginPath();
+                context.ellipse(
+                    x,
+                    height * (0.5 + row * 0.22) - size * 0.925,
+                    size * 0.065,
+                    size * 0.075,
+                    0,
+                    0,
+                    Math.PI * 2,
+                );
+                context.fill();
+            }
+        }
+};
+
 const painters = {
     portrait: paintPortrait,
     corridor: paintCorridor,
     shore: paintShore,
     window: paintWindow,
     house: paintHouse,
+    horse: paintHorse,
+    stairs: paintStairs,
+    table: paintTable,
+    moon: paintMoon,
+    pool: paintPool,
+    crowd: paintCrowd,
 };
 
 /** Proportions of each subject's canvas, width over height. */
@@ -229,6 +454,12 @@ export const paintingAspect: Record<PaintingSubject, number> = {
     shore: 1.5,
     window: 0.75,
     house: 1.4,
+    horse: 1.4,
+    stairs: 0.8,
+    table: 1.3,
+    moon: 0.9,
+    pool: 1.2,
+    crowd: 1.35,
 };
 
 /**

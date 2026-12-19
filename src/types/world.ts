@@ -55,9 +55,17 @@ export type ChunkCoordinates = { x: number; z: number };
  */
 /**
  * What a chunk is: its zone, its room and that room's variant, and the height of its floor. `deadEnd`
- * marks the last room of a dead end, built stranger than any other.
+ * marks the last room of a dead end, built stranger than any other. `finish` picks which of its zone's
+ * finishes it is done out in (0, or left out, for the zone's own materials; see `design/finishes.ts`).
  */
-export type ChunkRecord = { zone: ZoneId; archetype: ArchetypeId; variant: number; elevation?: number; deadEnd?: true };
+export type ChunkRecord = {
+    zone: ZoneId;
+    archetype: ArchetypeId;
+    variant: number;
+    elevation?: number;
+    deadEnd?: true;
+    finish?: number;
+};
 
 export const footstepSurfaces = [
     'tile',

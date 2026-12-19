@@ -34,6 +34,7 @@ import { oppositeSide, type Side } from '../../types/world';
 import { addArtwork, linePlinths, paintingSubjects, pieceOf } from '../artworks';
 import { furnishAgainstWall } from '../furnishings';
 import type { Archetype } from './archetype';
+import { palaceRoomArchetypes } from './palaceRooms';
 import {
     addCeilingGlobe,
     addRoomWallPanel,
@@ -583,4 +584,5 @@ export const palaceArchetypes = {
     enfilade,
     stateApartments,
     salon,
+    ...palaceRoomArchetypes,
 } satisfies Record<string, Archetype>;

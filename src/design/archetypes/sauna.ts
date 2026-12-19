@@ -29,6 +29,7 @@ import {
     randomTurns,
     turnsToward,
 } from './recipes';
+import { saunaPlaceArchetypes } from './saunaPlaces';
 
 /** Against one side wall of `room`, a little nearer its door than its back: where the stove goes. */
 const stoveSpot = (room: Rect, back: Side, random: ChunkContext['random']): PropPlacement => {
@@ -188,4 +189,4 @@ const steamHall: Archetype = {
     },
 };
 
-export const saunaArchetypes = { saunaCabins, steamHall } satisfies Record<string, Archetype>;
+export const saunaArchetypes = { saunaCabins, steamHall, ...saunaPlaceArchetypes } satisfies Record<string, Archetype>;

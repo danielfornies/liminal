@@ -15,6 +15,10 @@ export const grandZones = {
         wainscotHeight: 1,
         form: { cornerRadius: 0.5, ceilingCove: 0.3, arches: true },
         materials: { floor: 'hotelCarpet', ceiling: 'hotelCeiling', wallLower: 'woodPanel', wallUpper: 'damask' },
+        finishes: [
+            { floor: 'grandTartan', ceiling: 'hotelCeiling', wallLower: 'grandOak', wallUpper: 'grandStripe' },
+            { floor: 'grandParquet', ceiling: 'hotelCeiling', wallLower: 'grandLacquer', wallUpper: 'grandBlueDamask' },
+        ],
         edges: { door: 0.55, wide: 0.2, open: 0.1, wall: 0.15 },
         footsteps: 'carpet',
         soundscape: { beds: { hum: 0.25, drone: 0.35 }, reverb: 0.2, eventsPerMinute: 1.5 },
@@ -44,6 +48,20 @@ export const grandZones = {
             wallLower: 'marbleWhite',
             wallUpper: 'palaceWall',
         },
+        finishes: [
+            {
+                floor: 'grandGreenMarble',
+                ceiling: 'grandCeilingBlue',
+                wallLower: 'grandRoseMarble',
+                wallUpper: 'grandStripeRose',
+            },
+            {
+                floor: 'grandBlackMarbleFloor',
+                ceiling: 'palaceCeiling',
+                wallLower: 'grandEbony',
+                wallUpper: 'grandSilkRose',
+            },
+        ],
         // A palace is a run of rooms one through the next: doorways and arches, now and then a gallery open
         // into the room beyond.
         edges: { open: 0.15, wide: 0.42, door: 0.35, wall: 0.08 },
@@ -75,6 +93,10 @@ export const grandZones = {
             wallLower: 'boardConcrete',
             wallUpper: 'boardConcrete',
         },
+        finishes: [
+            { floor: 'hallAggregate', ceiling: 'hallRibbed', wallLower: 'hallBush', wallUpper: 'hallRibbed' },
+            { floor: 'hallTerrazzo', ceiling: 'hallBushDark', wallLower: 'hallBushDark', wallUpper: 'hallBush' },
+        ],
         // Halls meet through wide gaps and doorways more often than they stand open into each other, so a
         // concourse and its rooms read as a building, not one endless floor.
         edges: { open: 0.25, wide: 0.38, door: 0.22, wall: 0.15 },
@@ -100,6 +122,15 @@ export const grandZones = {
         wainscotHeight: 0,
         // Nothing here is rounded off: every edge is cut clean, as if from one block.
         materials: { floor: 'amberFloor', ceiling: 'amberCeiling', wallLower: 'amberStone', wallUpper: 'amberStone' },
+        finishes: [
+            { floor: 'amberSandFloor', ceiling: 'amberCeiling', wallLower: 'amberSand', wallUpper: 'amberSand' },
+            {
+                floor: 'amberBasaltFloor',
+                ceiling: 'amberCeiling',
+                wallLower: 'amberDarkStone',
+                wallUpper: 'amberDarkStone',
+            },
+        ],
         edges: { wide: 0.45, open: 0.15, door: 0.25, wall: 0.15 },
         footsteps: 'tile',
         soundscape: { beds: { water: 0.3, drone: 0.45, hum: 0.08 }, reverb: 1, eventsPerMinute: 0.6 },

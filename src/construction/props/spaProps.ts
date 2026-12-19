@@ -1,4 +1,4 @@
-import type { PropPlacement, Vec3 } from '../../types/geometry';
+import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { MeshBatcher } from '../MeshBatcher';
 
@@ -638,4 +638,469 @@ export const addPoolToy = (context: ChunkContext, placement: PropPlacement, toy:
                 return;
             }
         }
+    });
+
+/**
+ * A tiled foot-bath trough `length` long along x, knee-high, a pillar tap at one end, water in it to a
+ * finger below the rim. Some are lined, some are bare stone, some have run dry and been left with a towel.
+ */
+export const addFootBath = (context: ChunkContext, placement: PropPlacement, length = 2): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const half = length / 2;
+        const shell = random.pick(['poolTile', 'columnTile', 'zelligeWall', 'stonePath', 'marbleWhite'] as const);
+        const height = random.range(0.3, 0.42);
+        const [near, far] = [-0.24, 0.24];
+        mesh.box(shell, [-half, 0, near - 0.06], [half, height, near], ['bottom']);
+        mesh.box(shell, [-half, 0, far], [half, height, far + 0.06], ['bottom']);
+        mesh.box(shell, [-half - 0.06, 0, near - 0.06], [-half, height, far + 0.06], ['bottom']);
+        mesh.box(shell, [half, 0, near - 0.06], [half + 0.06, height, far + 0.06], ['bottom']);
+        mesh.box(shell, [-half, 0, near], [half, 0.08, far], ['bottom']);
+        if (random.chance(0.8)) mesh.level('water', { x0: -half, z0: near, x1: half, z1: far }, height - 0.06);
+        const tap = random.pick(['brass', 'chrome'] as const);
+        mesh.cylinder(tap, [half + 0.02, 0], 0.03, [0, 0.62], { segments: 8 });
+        mesh.tube(tap, [half + 0.02, 0.62, 0], [half - 0.12, 0.58, 0], 0.014, 6);
+        if (random.chance(0.4))
+            mesh.orientedBox(
+                random.pick(padColours),
+                [random.range(-half, half) * 0.6, height + 0.01, far + 0.14],
+                [0.4, 0.02, 0.3],
+                [0, random.range(-0.5, 0.5), 0],
+            );
+        context.addBoxCollider({ x0: -half - 0.06, z0: near - 0.06, x1: half + 0.06, z1: far + 0.06 });
+    });
+
+/** A free-standing shower post: a tiled plinth, a chrome stem, a rose high up and a push button, no walls. */
+export const addShowerColumn = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const pipe = random.pick(['chrome', 'brass', 'metalDark'] as const);
+        mesh.cylinder(random.pick(['columnTile', 'coping', 'zelligeWall'] as const), [0, 0], 0.32, [0, 0.04], {
+            segments: 14,
+        });
+        mesh.cylinder(pipe, [0, 0], 0.03, [0.04, 2.3], { segments: 8 });
+        mesh.tube(pipe, [0, 2.3, 0], [0, 2.3, 0.28], 0.025, 8);
+        mesh.cylinder(pipe, [0, 0.28], 0.12, [2.26, 2.3], { segments: 12 });
+        mesh.disc('metalDark', [0, 0.28], [0, 0.11], 2.259, 'down');
+        mesh.cylinder('chrome', [0.04, 0.0], 0.03, [1.1, 1.14], { segments: 8 });
+        if (random.chance(0.5)) mesh.level('water', { x0: -0.2, z0: -0.2, x1: 0.2, z1: 0.2 }, 0.045);
+        context.addCircleCollider([0, 0], 0.1);
+    });
+
+/**
+ * A lane rope across the water, along x, its origin on the surface: a string of plastic floats in two or
+ * three colours, a little slack, riding the swell.
+ */
+export const addLaneRope = (context: ChunkContext, placement: PropPlacement, length: number): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const colours = random.pick([
+            ['toyRed', 'toyWhite'],
+            ['toyBlue', 'toyWhite'],
+            ['toyTeal', 'toyYellow', 'toyTeal'],
+            ['toyBrick', 'toyWhite', 'toyBlue'],
+        ] as const);
+        const floats = Math.round(length / 0.22);
+        for (let float = 0; float < floats; float++) {
+            const x = -length / 2 + (float + 0.5) * (length / floats);
+            const sag = Math.sin((float / floats) * Math.PI) * 0.03 * random.range(0.5, 1.2);
+            mesh.cylinder(colours[Math.floor(float / 4) % colours.length], [x, sag * 3], 0.045, [0, 0.07], {
+                segments: 8,
+            });
+        }
+        mesh.tube('toyWhite', [-length / 2, 0.03, 0], [length / 2, 0.03, 0], 0.01, 4);
+    });
+
+/** A starting block at the pool's edge: a tilted top on a plinth, a grip bar, and the lane's number on the front. */
+export const addStartingBlock = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const body = random.pick(['plasticWhite', 'metalPaint', 'concrete'] as const);
+        mesh.box(body, [-0.3, 0, -0.35], [0.3, 0.38, 0.3]);
+        mesh.orientedBox(
+            random.pick(['plasticYellow', 'plasticWhite', 'plasticRed'] as const),
+            [0, 0.55, -0.05],
+            [0.58, 0.04, 0.7],
+            [0.12, 0, 0],
+        );
+        mesh.tube('chrome', [-0.24, 0.38, -0.25], [-0.24, 0.6, -0.3], 0.012, 6);
+        mesh.tube('chrome', [0.24, 0.38, -0.25], [0.24, 0.6, -0.3], 0.012, 6);
+        mesh.tube('chrome', [-0.24, 0.6, -0.3], [0.24, 0.6, -0.3], 0.012, 6);
+        mesh.box('metalDark', [-0.08, 0.1, 0.301], [0.08, 0.3, 0.305]);
+        context.addBoxCollider({ x0: -0.32, z0: -0.37, x1: 0.32, z1: 0.32 });
+    });
+
+/** A diving board reaching out over the water at +z from a pedestal, springy and a little worn. */
+export const addDivingBoard = (context: ChunkContext, placement: PropPlacement, reach = 1.8): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const height = random.pick([0.5, 0.9, 1.1]);
+        mesh.box('concrete', [-0.35, 0, -0.5], [0.35, height - 0.1, 0.4]);
+        mesh.box('metalPaint', [-0.35, height - 0.1, -0.5], [0.35, height - 0.06, 0.5]);
+        mesh.orientedBox('plasticWhite', [0, height, reach / 2 - 0.4], [0.5, 0.055, reach + 0.8], [-0.03, 0, 0], 0.01);
+        mesh.box('rubber', [-0.25, height + 0.028, -0.4], [0.25, height + 0.034, 0.3]);
+        mesh.tube('chrome', [-0.3, height - 0.06, -0.45], [-0.3, height + 0.7, -0.45], 0.015, 6);
+        mesh.tube('chrome', [0.3, height - 0.06, -0.45], [0.3, height + 0.7, -0.45], 0.015, 6);
+        context.addBoxCollider({ x0: -0.37, z0: -0.52, x1: 0.37, z1: 0.42 });
+    });
+
+/** A tall white lifeguard chair on four braced legs with a ladder up the back, nobody in it. */
+export const addLifeguardChair = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const frame = random.pick(['plasticWhite', 'metalPaint', 'chrome'] as const);
+        const seat = random.range(1.5, 1.9);
+        for (const x of [-0.3, 0.3]) {
+            mesh.tube(frame, [x, 0, -0.55], [x, seat, -0.3], 0.03, 8);
+            mesh.tube(frame, [x, 0, 0.45], [x, seat, 0.25], 0.03, 8);
+        }
+        for (const y of [0.5, 1.0]) mesh.tube(frame, [-0.3, y, -0.45], [0.3, y, -0.45], 0.016, 6);
+        mesh.box('plasticYellow', [-0.36, seat, -0.32], [0.36, seat + 0.05, 0.3]);
+        mesh.box('plasticYellow', [-0.36, seat + 0.05, -0.32], [0.36, seat + 0.7, -0.28]);
+        for (let rung = 1; rung < 5; rung++)
+            mesh.tube(
+                'chrome',
+                [-0.22, rung * (seat / 5), -0.62 + rung * 0.06],
+                [0.22, rung * (seat / 5), -0.62 + rung * 0.06],
+                0.014,
+                6,
+            );
+        mesh.orientedBox('plasticRed', [0, seat + 1.9, -0.1], [1.3, 0.04, 1.3], [0.08, 0, 0]);
+        for (const x of [-0.6, 0.6]) mesh.tube(frame, [x, seat + 0.05, -0.28], [x, seat + 1.88, -0.1], 0.015, 6);
+        context.addBoxCollider({ x0: -0.4, z0: -0.7, x1: 0.4, z1: 0.5 });
+    });
+
+/** A wall rack at -z with kickboards slotted in it, in the colours the pool bought them in, one on the floor. */
+export const addKickboardRack = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        mesh.box('metalDark', [-0.55, 0.2, -0.02], [0.55, 1.1, 0.02]);
+        mesh.box('metalDark', [-0.55, 0.2, -0.02], [0.55, 0.24, 0.3]);
+        const colours = ['toyRed', 'toyYellow', 'toyTeal', 'toyBlue', 'toyWhite'] as const;
+        for (let slot = 0; slot < 6; slot++)
+            if (random.chance(0.8))
+                mesh.roundedBox(
+                    random.pick(colours),
+                    [-0.5 + slot * 0.17, 0.24, 0.02],
+                    [-0.5 + slot * 0.17 + 0.04, 0.95, 0.26],
+                    0.012,
+                    1,
+                );
+        if (random.chance(0.4))
+            mesh.orientedBox(
+                random.pick(colours),
+                [0.3, 0.02, 0.5],
+                [0.4, 0.035, 0.5],
+                [0, random.range(0, 3), 0],
+                0.02,
+            );
+        context.addBoxCollider({ x0: -0.55, z0: -0.04, x1: 0.55, z1: 0.32 });
+    });
+
+/** A padded massage table with a face hole, a folded sheet and a towel roll, on a steel base. */
+export const addMassageTable = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const pad = random.pick(['plasticBeige', 'fairTeal', 'plasticWhite', 'linen'] as const);
+        mesh.box('metalDark', [-0.3, 0, -0.9], [0.3, 0.05, 0.9], ['bottom']);
+        mesh.box('chrome', [-0.05, 0.05, -0.1], [0.05, 0.62, 0.1]);
+        mesh.roundedBox(pad, [-0.35, 0.62, -1], [0.35, 0.72, 1], 0.04, 1);
+        mesh.roundedBox(pad, [-0.15, 0.72, -1.12], [0.15, 0.76, -0.95], 0.02, 1);
+        mesh.roundedBox('linen', [-0.34, 0.725, 0.1], [0.34, 0.74, 0.95], 0.006, 1);
+        mesh.cylinder('linen', [0, 0.6], 0.07, [0.74, 0.8], { segments: 8 });
+        context.addBoxCollider({ x0: -0.38, z0: -1.12, x1: 0.38, z1: 1.02 });
+        context.addSurface({ x0: -0.3, z0: -0.9, x1: 0.3, z1: 0.9 }, 0.72, 'table');
+    });
+
+/**
+ * A water spout on a wall at -z: a lion's head, a dolphin, or a plain shell, in brass or stone, a thin
+ * stream falling into a small basin below. The stream is a taut pale thread, not a pour.
+ */
+export const addWallSpout = (context: ChunkContext, placement: PropPlacement, height = 1.25): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const kind = random.pick(['lion', 'dolphin', 'shell', 'lion'] as const);
+        const metal = random.pick(['brass', 'brass', 'marbleWhite', 'metalRust'] as const);
+        mesh.box('marbleWhite', [-0.25, height - 0.25, -0.02], [0.25, height + 0.3, 0.02], ['n']);
+        if (kind === 'lion') {
+            mesh.sphere(metal, [0, height, 0.08], 0.17, 12);
+            mesh.ellipsoid(metal, [0, height - 0.08, 0.2], [0.09, 0.08, 0.1], [0, 1, 0], 0, 8);
+            mesh.cylinder('metalDark', [0, 0.28], 0.03, [height - 0.12, height - 0.06], { segments: 8 });
+            for (const x of [-0.14, 0.14]) mesh.sphere(metal, [x, height + 0.13, 0.08], 0.06, 6);
+            mesh.torus(metal, [0, height, 0.06], 0.2, 0.025, { axis: 'z' });
+        } else if (kind === 'dolphin') {
+            for (let piece = 0; piece < 6; piece++) {
+                const t = piece / 5;
+                const y = height + 0.25 - Math.sin(t * Math.PI * 0.9) * 0.25 - t * 0.15;
+                mesh.sphere(metal, [0, y, 0.05 + t * 0.2], 0.09 * (1 - t * 0.5), 8);
+            }
+            mesh.tube(metal, [0, height + 0.2, 0.04], [0, height + 0.38, 0.0], 0.03, 6);
+        } else {
+            mesh.ellipsoid(metal, [0, height, 0.1], [0.18, 0.14, 0.1], [0, 0, 1], 0, 10);
+            mesh.cylinder('metalDark', [0, 0.2], 0.025, [height - 0.12, height - 0.04], { segments: 8 });
+        }
+        mesh.tube('water', [0, height - 0.1, 0.3], [0, 0.46, 0.3], 0.008, 4);
+        mesh.lathe(
+            random.pick(['marbleWhite', 'poolTile', 'zelligeWall'] as const),
+            [0, 0, 0.3],
+            [
+                [0, 0.38],
+                [0.22, 0.4],
+                [0.26, 0.5],
+                [0.22, 0.49],
+                [0.2, 0.43],
+                [0, 0.43],
+            ],
+            14,
+        );
+        mesh.level('water', { x0: -0.18, z0: 0.12, x1: 0.18, z1: 0.48 }, 0.47);
+        mesh.cylinder('marbleWhite', [0, 0.3], 0.07, [0, 0.4], { segments: 10 });
+        context.addBoxCollider({ x0: -0.28, z0: -0.04, x1: 0.28, z1: 0.58 });
+    });
+
+/** The hot marble slab at the heart of a hammam: a raised eight-sided platform, warm to lie on, worn in the middle. */
+export const addMarbleSlab = (context: ChunkContext, placement: PropPlacement, radius = 1.6): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const stone = random.pick(['marbleWhite', 'marbleWhite', 'porcelain', 'hammamFloor'] as const);
+        const outline: Vec2[] = Array.from({ length: 8 }, (_, step) => {
+            const angle = (step / 8) * Math.PI * 2 + Math.PI / 8;
+            return [Math.cos(angle) * radius, Math.sin(angle) * radius];
+        });
+        mesh.prism(stone, outline, [0, 0.52]);
+        mesh.prism(
+            'coping',
+            outline.map(([x, z]): Vec2 => [x * 1.02, z * 1.02]),
+            [0.5, 0.54],
+        );
+        for (let step = 0; step < 8; step++) {
+            const angle = (step / 8) * Math.PI * 2;
+            if (random.chance(0.4))
+                mesh.orientedBox(
+                    random.pick(padColours),
+                    [Math.cos(angle) * radius * 0.5, 0.545, Math.sin(angle) * radius * 0.5],
+                    [0.5, 0.012, 0.3],
+                    [0, -angle + random.range(-0.4, 0.4), 0],
+                );
+        }
+        context.addPolygonCollider(outline);
+        context.addSurface({ x0: -radius * 0.8, z0: -radius * 0.8, x1: radius * 0.8, z1: radius * 0.8 }, 0.54, 'seat');
+        context.addSeat([radius * 0.5, 0.54, 0], { backless: true, span: 0.4 });
+        context.addSeat([-radius * 0.5, 0.54, 0], { backless: true, span: 0.4 });
+    });
+
+/** A kurna: a marble basin set in a wall at -z with a pair of brass taps over it, and a copper-coloured bowl. */
+export const addKurna = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        mesh.box('marbleWhite', [-0.45, 0.3, 0], [0.45, 0.82, 0.5], ['n']);
+        mesh.box('coping', [-0.47, 0.82, -0.02], [0.47, 0.86, 0.52]);
+        mesh.level('water', { x0: -0.35, z0: 0.08, x1: 0.35, z1: 0.42 }, 0.8);
+        mesh.box('zelligeWall', [-0.45, 0, 0.02], [0.45, 0.3, 0.46], ['bottom']);
+        for (const x of [-0.14, 0.14]) {
+            mesh.cylinder('brass', [x, 0.06], 0.02, [0.86, 1.0], { segments: 8 });
+            mesh.tube('brass', [x, 1.0, 0.06], [x, 0.95, 0.2], 0.014, 6);
+        }
+        if (random.chance(0.7))
+            mesh.lathe(
+                'metalRust',
+                [random.range(-0.2, 0.2), 0.86, 0.3],
+                [
+                    [0, 0],
+                    [0.1, 0],
+                    [0.14, 0.05],
+                    [0.15, 0.08],
+                    [0.13, 0.08],
+                    [0.1, 0.03],
+                    [0, 0.02],
+                ],
+                12,
+            );
+        context.addBoxCollider({ x0: -0.47, z0: -0.02, x1: 0.47, z1: 0.52 });
+    });
+
+/** A medallion of mosaic let into the floor: rings of tile in turn, flat to the ground, nothing to trip on. */
+export const addMosaicMedallion = (context: ChunkContext, placement: PropPlacement, radius = 1.4): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const palette = random.pick([
+            ['poolTile', 'coping', 'poolLane'],
+            ['zelligeWall', 'hexFloor', 'zelligePool'],
+            ['columnTile', 'marbleWhite', 'nightTile'],
+        ] as const);
+        const rings = random.integer(3, 5);
+        for (let ring = 0; ring < rings; ring++) {
+            const [outer, inner] = [radius * (1 - ring / rings), radius * (1 - (ring + 1) / rings)];
+            mesh.disc(palette[ring % palette.length], [0, 0], [inner, outer], 0.004 + ring * 0.0006);
+        }
+        if (random.chance(0.5)) {
+            const points = random.pick([6, 8, 12]);
+            for (let point = 0; point < points; point++) {
+                const angle = (point / points) * Math.PI * 2;
+                mesh.orientedBox(
+                    palette[2],
+                    [Math.cos(angle) * radius * 0.5, 0.0085, Math.sin(angle) * radius * 0.5],
+                    [0.08, 0.002, radius * 0.5],
+                    [0, -angle + Math.PI / 2, 0],
+                );
+            }
+        }
+    });
+
+/** A rack of rubber slippers in pairs, a plank on two trestles, one pair kicked off to the side. */
+export const addSlipperRack = (context: ChunkContext, placement: PropPlacement, length = 1.4): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const half = length / 2;
+        for (const x of [-half + 0.05, half - 0.05]) mesh.box('metalDark', [x - 0.02, 0, -0.2], [x + 0.02, 0.5, 0.2]);
+        for (const y of [0.15, 0.3, 0.45]) mesh.box('woodPanel', [-half, y, -0.2], [half, y + 0.025, 0.2]);
+        const colours = ['plasticWhite', 'fairTeal', 'plasticRed', 'fairBlue', 'plasticBeige'] as const;
+        for (const y of [0.175, 0.325, 0.475])
+            for (let pair = 0; pair < Math.floor(length / 0.3); pair++)
+                if (random.chance(0.6))
+                    mesh.roundedBox(
+                        random.pick(colours),
+                        [-half + 0.1 + pair * 0.3, y, -0.14],
+                        [-half + 0.1 + pair * 0.3 + 0.22, y + 0.03, 0.12],
+                        0.01,
+                        1,
+                    );
+        context.addBoxCollider({ x0: -half, z0: -0.22, x1: half, z1: 0.22 });
+    });
+
+/** A dolphin leaping in marble from a round basin, nose up, tail curled, its spout dry or running. */
+export const addDolphinStatue = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const stone = random.pick(['marbleWhite', 'concrete', 'porcelain'] as const);
+        mesh.cylinder('coping', [0, 0], 0.75, [0, 0.4], { segments: 18 });
+        mesh.level('water', { x0: -0.6, z0: -0.6, x1: 0.6, z1: 0.6 }, 0.34);
+        mesh.cylinder(stone, [0, 0], 0.14, [0.4, 0.9], { topRadius: 0.1, segments: 10 });
+        const points: Vec3[] = Array.from({ length: 9 }, (_, step) => {
+            const t = step / 8;
+            return [0, 0.95 + Math.sin(t * Math.PI * 0.8) * 0.9 + t * 0.2, -0.55 + t * 1.1];
+        });
+        points.forEach((point, step) => {
+            const t = step / 8;
+            mesh.sphere(
+                stone,
+                point,
+                0.17 * Math.sin(Math.min(1, t * 2.5 + 0.25) * Math.PI * 0.5) * (1.1 - t * 0.7) + 0.04,
+                8,
+            );
+            if (step)
+                mesh.taperedTube(
+                    stone,
+                    points[step - 1],
+                    point,
+                    [0.15 * (1.1 - ((step - 1) / 8) * 0.7), 0.15 * (1.1 - t * 0.7)],
+                    8,
+                );
+        });
+        mesh.ellipsoid(stone, [0, points[8][1] + 0.05, points[8][2] + 0.1], [0.18, 0.02, 0.07], [0, 1, 0], 0.3, 6);
+        mesh.tube(stone, points[0], [0, points[0][1] + 0.1, points[0][2] - 0.3], 0.03, 6);
+        context.addCircleCollider([0, 0], 0.8);
+    });
+
+/** A boulder of dark wet rock, or a pile of three: for the edge of a rock pool. */
+export const addRockPile = (context: ChunkContext, placement: PropPlacement, size = 1): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const rock = random.pick(['caveRockWet', 'caveRock', 'canyonRockPale'] as const);
+        const count = random.integer(1, 3);
+        for (let stone = 0; stone < count; stone++) {
+            const [x, z] = stone ? [random.range(-0.5, 0.5) * size, random.range(-0.5, 0.5) * size] : [0, 0];
+            const r = random.range(0.3, 0.5) * size;
+            mesh.ellipsoid(
+                rock,
+                [x, r * 0.55, z],
+                [r, r * 0.65, r * random.range(0.7, 1.1)],
+                [0, 1, 0],
+                random.range(0, 3),
+                8,
+            );
+        }
+        context.addCircleCollider([0, 0], 0.45 * size + (count > 1 ? 0.35 : 0));
+    });
+
+/** A stone lantern: a square plinth, a post, a lit box with a cap, all weathered; its candle never goes out. */
+export const addStoneLantern = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        mesh.box('stonePath', [-0.2, 0, -0.2], [0.2, 0.08, 0.2]);
+        mesh.cylinder('stonePath', [0, 0], 0.07, [0.08, 0.8], { segments: 8 });
+        mesh.box('stonePath', [-0.2, 0.8, -0.2], [0.2, 0.86, 0.2]);
+        mesh.box('lanternGlow', [-0.11, 0.86, -0.11], [0.11, 1.08, 0.11]);
+        for (const [x, z] of [
+            [-0.12, -0.12],
+            [0.12, -0.12],
+            [-0.12, 0.12],
+            [0.12, 0.12],
+        ])
+            mesh.box('stonePath', [x - 0.015, 0.86, z - 0.015], [x + 0.015, 1.08, z + 0.015]);
+        mesh.prism(
+            'stonePath',
+            [
+                [-0.3, -0.3],
+                [0.3, -0.3],
+                [0.3, 0.3],
+                [-0.3, 0.3],
+            ],
+            [1.08, 1.12],
+        );
+        mesh.ellipsoid('stonePath', [0, 1.16, 0], [0.22, 0.1, 0.22], [0, 1, 0], 0, 8);
+        if (random.chance(0.8))
+            context.addLight([0, 0.95, 0.2], { color: 0xffc47a, candela: 2, behavior: { kind: 'flicker' } });
+        context.addBoxCollider({ x0: -0.3, z0: -0.3, x1: 0.3, z1: 0.3 });
+    });
+
+/** A turnstile of three steel arms in a short barrier, the arms never quite at rest. */
+export const addTurnstile = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        for (const x of [-0.5, 0.5])
+            mesh.roundedBox('metalPaint', [x - 0.08, 0, -0.25], [x + 0.08, 1.0, 0.25], 0.02, 1);
+        mesh.cylinder('chrome', [0, 0], 0.06, [0, 1], { segments: 10 });
+        const turn = random.range(0, 2);
+        for (let arm = 0; arm < 3; arm++) {
+            const angle = turn + (arm / 3) * Math.PI * 2;
+            mesh.tube(
+                'chrome',
+                [0, 0.95, 0],
+                [Math.cos(angle) * 0.45, 0.95 - Math.abs(Math.sin(angle)) * 0.0, Math.sin(angle) * 0.45],
+                0.018,
+                6,
+            );
+        }
+        mesh.box('signalGreen', [-0.55, 1.0, -0.05], [-0.45, 1.02, 0.05]);
+        context.addBoxCollider({ x0: -0.6, z0: -0.27, x1: -0.4, z1: 0.27 });
+        context.addBoxCollider({ x0: 0.4, z0: -0.27, x1: 0.6, z1: 0.27 });
+    });
+
+/** A reception desk of laminate and teak with rows of coloured wristbands on pegs and a bell, `length` along x. */
+export const addTicketDesk = (context: ChunkContext, placement: PropPlacement, length = 2.4): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const half = length / 2;
+        mesh.box(
+            random.pick(['laminate', 'teak', 'woodPanel'] as const),
+            [-half, 0, -0.35],
+            [half, 1.05, 0.25],
+            ['bottom'],
+        );
+        mesh.box('teak', [-half - 0.03, 1.05, -0.4], [half + 0.03, 1.09, 0.32]);
+        mesh.box('metalDark', [-half + 0.1, 0.0, 0.25], [half - 0.1, 0.1, 0.27]);
+        for (let peg = 0; peg < Math.floor(length / 0.18); peg++) {
+            const x = -half + 0.2 + peg * 0.18;
+            mesh.cylinder(
+                random.pick(['plasticRed', 'fairTeal', 'plasticYellow', 'fairBlue'] as const),
+                [x, -0.2],
+                0.03,
+                [1.09, 1.14],
+                { segments: 8 },
+            );
+        }
+        mesh.sphere('brass', [half - 0.3, 1.12, 0.1], 0.05, 8);
+        context.addBoxCollider({ x0: -half - 0.03, z0: -0.4, x1: half + 0.03, z1: 0.3 });
+        context.addSurface({ x0: -half, z0: -0.35, x1: half, z1: 0.25 }, 1.09, 'table');
     });

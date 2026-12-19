@@ -256,3 +256,178 @@ export const addSaunaLamp = (context: ChunkContext, placement: PropPlacement, he
                 mesh.box('metalDark', [-0.12, height + y - 0.006, 0.13], [0.12, height + y + 0.006, 0.15]);
         }
     });
+
+/** A bundle of birch twigs, leaves still on, bound at the handle: hung from a hook on the wall at -z, or laid down. */
+export const addVihta = (context: ChunkContext, placement: PropPlacement, hung = true): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const dry = random.chance(0.3);
+        const y = hung ? 1.5 : 0.02;
+        mesh.cylinder('brass', [0, -0.02], 0.01, [y + 0.2, y + 0.24], { segments: 6 });
+        for (let twig = 0; twig < 9; twig++) {
+            const spread = (twig / 9) * Math.PI * 2;
+            const lean = random.range(0.03, 0.12);
+            const end: Vec3 = [Math.cos(spread) * lean, y - 0.38, 0.03 + Math.sin(spread) * lean];
+            mesh.tube('birchWood', [0, y + 0.18, 0.02], end, 0.006, 4);
+            mesh.ellipsoid(
+                dry ? 'cardboard' : 'leaf',
+                [end[0], end[1] + 0.12, end[2]],
+                [0.06, 0.16, 0.025],
+                [0, 1, 0],
+                spread,
+                5,
+            );
+        }
+        mesh.cylinder('rope', [0, 0.02], 0.022, [y + 0.12, y + 0.2], { segments: 6 });
+    });
+
+/** An hourglass in a wooden frame on a shelf at -z, the sand a third gone, a few minutes' sitting. */
+export const addHourglass = (context: ChunkContext, placement: PropPlacement, height = 1.4): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const wood = random.pick(['saunaWood', 'birchWood', 'teak'] as const);
+        mesh.box(wood, [-0.1, height, 0], [0.1, height + 0.02, 0.12]);
+        mesh.box(wood, [-0.1, height + 0.2, 0], [0.1, height + 0.22, 0.12]);
+        for (const x of [-0.08, 0.08]) mesh.tube(wood, [x, height, 0.06], [x, height + 0.22, 0.06], 0.01, 5);
+        mesh.taperedTube('glass', [0, height + 0.02, 0.06], [0, height + 0.11, 0.06], [0.06, 0.008], 8);
+        mesh.taperedTube('glass', [0, height + 0.11, 0.06], [0, height + 0.2, 0.06], [0.008, 0.06], 8);
+        const top = random.range(0.2, 0.8);
+        mesh.taperedTube(
+            'plasticBeige',
+            [0, height + 0.11, 0.06],
+            [0, height + 0.11 + 0.08 * top, 0.06],
+            [0.01, 0.05 * top],
+            8,
+        );
+        mesh.cylinder('plasticBeige', [0, 0.06], 0.045, [height + 0.02, height + 0.04], { segments: 8 });
+    });
+
+/** A round thermometer on a board at -z, its needle high, and under it a smaller dial for the damp. */
+export const addSaunaThermometer = (context: ChunkContext, placement: PropPlacement, height = 1.7): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        mesh.box(
+            random.pick(['saunaWood', 'birchWood'] as const),
+            [-0.1, height - 0.28, 0],
+            [0.1, height + 0.12, 0.02],
+            ['n'],
+        );
+        mesh.cylinder('brass', [0, 0.03], 0.075, [height - 0.02, height + 0.02], { segments: 14 });
+        mesh.cylinder('porcelain', [0, 0.03], 0.062, [height + 0.02, height + 0.022], { segments: 14 });
+        mesh.cylinder('brass', [0, 0.03], 0.045, [height - 0.22, height - 0.19], { segments: 12 });
+        const angle = random.range(-2, 2);
+        mesh.box('metalDark', [-0.003, height + 0.022, 0.03], [0.003, height + 0.024, 0.03 + Math.cos(angle) * 0.05]);
+    });
+
+/** A wall of salt blocks at -z, lit from within: rose and white bricks on a frame, a warm glow through the stone. */
+export const addSaltWall = (context: ChunkContext, placement: PropPlacement, length: number, height = 1.9): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const half = length / 2;
+        mesh.box('saltBrick', [-half, 0, -0.04], [half, height, 0.2], ['bottom']);
+        const panes = Math.max(1, Math.round(length / 0.8));
+        for (let pane = 0; pane < panes; pane++) {
+            const x = -half + ((pane + 0.5) * length) / panes;
+            if (random.chance(0.8)) mesh.box('saltGlow', [x - 0.25, 0.45, 0.2], [x + 0.25, 1.45, 0.205], ['n']);
+        }
+        context.addLight([0, 1, 0.5], { color: 0xffb68a, candela: 3, behavior: { kind: 'steady' } });
+        context.addBoxCollider({ x0: -half, z0: -0.05, x1: half, z1: 0.22 });
+    });
+
+/** A lump of rock salt hollowed into a lamp on the floor, glowing orange from a bulb inside it. */
+export const addSaltLamp = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const size = random.range(0.14, 0.24);
+        mesh.ellipsoid(
+            'saltBrick',
+            [0, size * 0.9, 0],
+            [size, size * 1.1, size * 0.85],
+            [0, 1, 0],
+            random.range(0, 3),
+            8,
+        );
+        mesh.ellipsoid('saltGlow', [0, size * 0.9, 0], [size * 0.7, size * 0.8, size * 0.6], [0, 1, 0], 0, 6);
+        context.addLight([0, size * 1.4, 0.1], { color: 0xffa070, candela: 1.4, behavior: { kind: 'steady' } });
+        context.addCircleCollider([0, 0], size);
+    });
+
+/**
+ * The smoke sauna's kiln: a mound of river stones in a brick drum, a bed of embers under it glowing through
+ * a gap, soot above, the smoke gone out of a hole in the roof long ago.
+ */
+export const addStoneKiln = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        mesh.cylinder('concreteBlock', [0, 0], 0.7, [0, 0.55], { segments: 14 });
+        mesh.disc('metalDark', [0, 0], [0, 0.68], 0.552);
+        for (let ring = 0; ring < 4; ring++) {
+            const count = 12 - ring * 2;
+            for (let stone = 0; stone < count; stone++) {
+                const angle = (stone / count) * Math.PI * 2 + ring;
+                const r = 0.55 - ring * 0.12;
+                mesh.sphere(
+                    random.pick(['stoveStone', 'stoveStone', 'metalRust', 'concrete'] as const),
+                    [Math.cos(angle) * r, 0.62 + ring * 0.12, Math.sin(angle) * r],
+                    random.range(0.09, 0.14),
+                    5,
+                );
+            }
+        }
+        addGlow(context, 'ember', { behavior: { kind: 'fire' }, lightPosition: [0, 0.35, 0.9], candela: 8 }, (slot) =>
+            mesh.box(slot, [-0.2, 0.12, 0.69], [0.2, 0.32, 0.695], ['n']),
+        );
+        mesh.box('metalDark', [-0.3, 0.05, 0.66], [0.3, 0.4, 0.69], ['n']);
+        context.addCircleCollider([0, 0], 0.78);
+    });
+
+/** A wooden hot tub of staves and hoops, steps up to it and a ladle on the rim, water to a hand under the lip. */
+export const addWoodenTub = (context: ChunkContext, placement: PropPlacement, radius = 0.8): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const wood = random.pick(['pineWood', 'saunaWood', 'birchWood'] as const);
+        const height = 0.85;
+        const staves = 20;
+        for (let stave = 0; stave < staves; stave++) {
+            const angle = (stave / staves) * Math.PI * 2;
+            const width = ((Math.PI * 2 * radius) / staves) * 0.97;
+            mesh.orientedBox(
+                wood,
+                [Math.cos(angle) * radius, height / 2, Math.sin(angle) * radius],
+                [0.04, height, width],
+                [0, -angle, 0],
+            );
+        }
+        for (const y of [0.15, 0.45, 0.78]) mesh.torus('metalDark', [0, y, 0], radius + 0.03, 0.012, { axis: 'y' });
+        mesh.disc(wood, [0, 0], [0, radius], 0.04);
+        mesh.disc(random.pick(['water', 'onsenWater', 'tealWater'] as const), [0, 0], [0, radius - 0.02], height - 0.1);
+        mesh.box(wood, [-0.3, 0, radius + 0.1], [0.3, 0.3, radius + 0.45]);
+        mesh.box(wood, [-0.3, 0.3, radius + 0.1], [0.3, 0.34, radius + 0.45]);
+        mesh.tube('saunaWood', [0.3, height + 0.01, radius - 0.1], [0.35, height + 0.01, radius + 0.25], 0.012, 5);
+        context.addCircleCollider([0, 0], radius + 0.05);
+        context.addBoxCollider({ x0: -0.3, z0: radius + 0.1, x1: 0.3, z1: radius + 0.45 });
+    });
+
+/** A stack of split logs for the stove, each end showing its rings, a few spilled at the foot. */
+export const addLogStack = (context: ChunkContext, placement: PropPlacement, length = 1.2): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const half = length / 2;
+        const rows = random.integer(3, 5);
+        for (const x of [-half - 0.04, half + 0.04])
+            mesh.box('metalDark', [x - 0.02, 0, -0.02], [x + 0.02, 0.5 + rows * 0.1, 0.4]);
+        for (let row = 0; row < rows; row++)
+            for (let log = 0; log < Math.round(length / 0.11); log++) {
+                if (random.chance(0.06)) continue;
+                const radius = random.range(0.045, 0.06);
+                mesh.tube(
+                    random.pick(['birchWood', 'pineWood', 'saunaBench'] as const),
+                    [-half + log * 0.11 + (row % 2) * 0.05, 0.06 + row * 0.1, 0.06 + random.range(-0.02, 0.02)],
+                    [-half + log * 0.11 + (row % 2) * 0.05, 0.06 + row * 0.1, 0.36],
+                    radius,
+                    6,
+                    true,
+                );
+            }
+        context.addBoxCollider({ x0: -half - 0.06, z0: -0.04, x1: half + 0.06, z1: 0.42 });
+    });

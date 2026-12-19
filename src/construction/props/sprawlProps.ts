@@ -400,3 +400,228 @@ export const addWorkLamp = (
 export const addGrating = (context: ChunkContext, rect: Rect, height: number, thickness = 0.08): void => {
     context.mesh.box('grating', [rect.x0, height - thickness, rect.z0], [rect.x1, height, rect.z1]);
 };
+
+/**
+ * A noodle bar, counter to -z and its customers on +z: an indigo or crimson curtain across the front, a
+ * steaming pot, a paper lantern, and stools to sit on. Its sign is a glyph and spells nothing.
+ */
+export const addNoodleBar = (context: ChunkContext, placement: PropPlacement, stools = 3): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const curtain = random.pick(['norenIndigo', 'norenCrimson'] as const);
+        const half = stools * 0.45 + 0.3;
+        mesh.box('teak', [-half, 0, -0.45], [half, 0.95, 0.15], ['bottom']);
+        mesh.box('metalDark', [-half - 0.05, 0.95, -0.5], [half + 0.05, 1.0, 0.2]);
+        for (const x of [-half, half]) mesh.box('metalDark', [x - 0.04, 0, -0.55], [x + 0.04, 2.5, -0.47]);
+        mesh.box('metalDark', [-half - 0.04, 2.45, -0.55], [half + 0.04, 2.55, -0.47]);
+        for (let strip = 0; strip < Math.floor((half * 2) / 0.45); strip++) {
+            const x = -half + 0.05 + strip * 0.45;
+            mesh.box(curtain, [x, 1.65, 0.0], [x + 0.4, 2.4, 0.015]);
+        }
+        mesh.cylinder('chrome', [-half * 0.4, -0.15], 0.22, [1.0, 1.3], { segments: 12 });
+        addGlow(
+            context,
+            'paperLantern',
+            { behavior: { kind: 'flicker' }, lightPosition: [half - 0.3, 2.0, 0.3], candela: 6 },
+            (slot) => {
+                mesh.ellipsoid(slot, [half - 0.3, 2.1, 0.25], [0.18, 0.24, 0.18]);
+                mesh.ellipsoid(slot, [-half + 0.3, 2.1, 0.25], [0.18, 0.24, 0.18]);
+            },
+        );
+        addGlow(
+            context,
+            random.pick(neonColors),
+            { behavior: { kind: 'buzz' }, lightPosition: [0, 2.7, 0.3], candela: 8 },
+            (slot) => {
+                mesh.box(slot, [-0.35, 2.6, -0.5], [0.35, 2.66, -0.47]);
+                mesh.box(slot, [-0.05, 2.6, -0.5], [0.05, 3.0, -0.47]);
+            },
+        );
+        for (let stool = 0; stool < stools; stool++) {
+            const x = (stool - (stools - 1) / 2) * 0.9;
+            mesh.cylinder('plasticRed', [x, 0.65], 0.17, [0.5, 0.55], { segments: 10 });
+            mesh.cylinder('metalDark', [x, 0.65], 0.025, [0, 0.5], { segments: 5 });
+            context.addCircleCollider([x, 0.65], 0.2, { top: 0.6 });
+            context.addSeat([x, 0.55, 0.65]);
+        }
+        context.addBoxCollider({ x0: -half, z0: -0.55, x1: half, z1: 0.2 });
+    });
+
+/** A launderette's washing machine, front to +z: a white drum with a round window and a coin box, some left open. */
+export const addLaundryMachine = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const shell = random.pick(['machineWhite', 'machineWhite', 'machineBlue', 'metalPaint'] as const);
+        mesh.roundedBox(shell, [-0.32, 0, -0.32], [0.32, 0.9, 0.32], 0.03);
+        mesh.torus('chrome', [0, 0.45, 0.325], 0.2, 0.025, { axis: 'z' });
+        if (random.chance(0.25)) {
+            mesh.cylinder('darkPaint', [0, 0.45], 0.19, [0.45, 0.46], { segments: 12, capped: false });
+            mesh.orientedBox('glass', [0.28, 0.45, 0.5], [0.02, 0.38, 0.38], [0, 1.1, 0]);
+        } else mesh.cylinder('glass', [0, 0.45], 0.18, [0.449, 0.45], { segments: 12 });
+        mesh.box('metalDark', [-0.2, 0.78, 0.32], [0.2, 0.86, 0.335]);
+        mesh.box('brass', [0.12, 0.7, 0.32], [0.18, 0.75, 0.34]);
+        context.addBoxCollider({ x0: -0.33, z0: -0.33, x1: 0.33, z1: 0.33 });
+    });
+
+/** A tower of sleeping capsules against the wall at +z-back, `rows` high and `columns` wide, each a lit hatch. */
+export const addCapsuleStack = (context: ChunkContext, placement: PropPlacement, columns = 3, rows = 3): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const shell = random.pick(['machineWhite', 'plasticBeige', 'metalPaint'] as const);
+        for (let row = 0; row < rows; row++)
+            for (let column = 0; column < columns; column++) {
+                const x = (column - (columns - 1) / 2) * 1.05;
+                const y = 0.15 + row * 0.95;
+                mesh.roundedBox(shell, [x - 0.5, y, -1.0], [x + 0.5, y + 0.9, 0.0], 0.1);
+                const state = random.weighted({ lit: 2, dark: 3, curtain: 1.5 });
+                if (state === 'lit')
+                    addGlow(
+                        context,
+                        'paperLantern',
+                        { behavior: { kind: 'buzz' }, lightPosition: [x, y + 0.45, 0.4], candela: 2.5 },
+                        (slot) => mesh.box(slot, [x - 0.38, y + 0.15, 0], [x + 0.38, y + 0.75, 0.01]),
+                    );
+                else if (state === 'dark') mesh.box('glass', [x - 0.38, y + 0.15, 0], [x + 0.38, y + 0.75, 0.01]);
+                else mesh.box('norenIndigo', [x - 0.38, y + 0.1, 0], [x + 0.38, y + 0.8, 0.01]);
+            }
+        for (let step = 0; step < rows; step++)
+            mesh.box(
+                'metalDark',
+                [-columns * 0.53 - 0.1, 0.15 + step * 0.95, -0.5],
+                [-columns * 0.53, 0.2 + step * 0.95, 0.15],
+            );
+        mesh.box('metalDark', [-columns * 0.53 - 0.1, 0, -0.5], [-columns * 0.53, 0.2, 0.15]);
+        context.addBoxCollider({ x0: -columns * 0.53, z0: -1, x1: columns * 0.53, z1: 0.02 });
+    });
+
+/** An antenna mast of lattice steel on a footing, with dishes and whips, and a red beacon blinking at the top. */
+export const addAntennaMast = (context: ChunkContext, placement: PropPlacement, height = 9): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        mesh.box('concrete', [-0.5, 0, -0.5], [0.5, 0.3, 0.5]);
+        const corners = [
+            [-0.2, -0.2],
+            [0.2, -0.2],
+            [0.2, 0.2],
+            [-0.2, 0.2],
+        ] as const;
+        for (const [x, z] of corners) mesh.tube('metalRust', [x, 0.3, z], [x * 0.3, height, z * 0.3], 0.035, 5);
+        for (let stage = 0; stage < Math.floor(height / 0.8); stage++) {
+            const y = 0.6 + stage * 0.8;
+            const scale = 1 - (y / height) * 0.7;
+            mesh.tube('metalRust', [-0.2 * scale, y, -0.2 * scale], [0.2 * scale, y + 0.4, -0.2 * scale], 0.012, 3);
+            mesh.tube('metalRust', [0.2 * scale, y, 0.2 * scale], [-0.2 * scale, y + 0.4, 0.2 * scale], 0.012, 3);
+        }
+        for (let dish = 0; dish < random.integer(1, 3); dish++) {
+            const y = random.range(height * 0.4, height * 0.85);
+            const angle = random.range(0, Math.PI * 2);
+            mesh.orientedBox(
+                'plasticWhite',
+                [Math.cos(angle) * 0.5, y, Math.sin(angle) * 0.5],
+                [0.5, 0.5, 0.05],
+                [0, -angle + Math.PI / 2, 0],
+                0.02,
+            );
+        }
+        mesh.tube('chrome', [0, height, 0], [0, height + 1.2, 0], 0.01, 4);
+        addGlow(
+            context,
+            'signalRed',
+            { behavior: { kind: 'flicker' }, lightPosition: [0, height + 1.3, 0], candela: 4 },
+            (slot) => mesh.sphere(slot, [0, height + 1.25, 0], 0.07, 6),
+        );
+        context.addCircleCollider([0, 0], 0.5, { top: 3 });
+    });
+
+/** A rack of growing trays, face to +z, tiers of leaves under purple lamps, a gutter of nutrient at its foot. */
+export const addHydroponicRack = (context: ChunkContext, placement: PropPlacement, width = 2.4): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const half = width / 2;
+        for (const x of [-half, half]) mesh.box('metalDark', [x - 0.03, 0, -0.35], [x + 0.03, 2.4, 0.35]);
+        for (const y of [0.3, 0.95, 1.6]) {
+            mesh.box('machineWhite', [-half, y, -0.35], [half, y + 0.06, 0.35]);
+            for (let plant = 0; plant < Math.floor(width * 3); plant++)
+                mesh.ellipsoid(
+                    'hydroponicLeaf',
+                    [-half + 0.15 + plant * 0.33, y + 0.2, random.range(-0.2, 0.2)],
+                    [0.13, random.range(0.1, 0.22), 0.13],
+                );
+            addGlow(
+                context,
+                'hydroponicLight',
+                { behavior: { kind: 'buzz' }, lightPosition: [0, y + 0.55, 0], candela: 3 },
+                (slot) => mesh.box(slot, [-half + 0.05, y + 0.58, -0.1], [half - 0.05, y + 0.62, 0.1]),
+            );
+        }
+        context.addBoxCollider({ x0: -half, z0: -0.35, x1: half, z1: 0.35 });
+    });
+
+/** A valve wheel on a short run of pipe off the wall at `side`: a gate valve with a spoked hand wheel. */
+export const addValveWheel = (context: ChunkContext, side: Side, along: number, height: number): void => {
+    const { mesh, random } = context;
+    const paint = random.pick(['metalRust', 'signalRed', 'paintYellow', 'metalDark'] as const);
+    const at = (offset: number, y: number, depth: number) => wallFacePoint(side, along + offset, y, depth);
+    mesh.tube('metalRust', at(-0.7, height, 0.3), at(0.7, height, 0.3), 0.1, 8);
+    mesh.box('metalDark', at(-0.15, height, 0.2), at(0.15, height + 0.4, 0.4));
+    mesh.tube('metalDark', at(0, height + 0.4, 0.3), at(0, height + 0.7, 0.3), 0.02, 5);
+    const [wx, wy, wz] = at(0, height + 0.7, 0.3);
+    mesh.torus(paint, [wx, wy, wz], 0.16, 0.014, { axis: 'y' });
+    for (const angle of [0, Math.PI / 2])
+        mesh.tube(
+            paint,
+            [wx + Math.cos(angle) * 0.16, wy, wz + Math.sin(angle) * 0.16],
+            [wx - Math.cos(angle) * 0.16, wy, wz - Math.sin(angle) * 0.16],
+            0.01,
+            4,
+        );
+};
+
+/** A pump set, motor along x: a green drum motor coupled to a volute casing with pipes rising from its two ports. */
+export const addPumpUnit = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const paint = random.pick(['paintGreen', 'paintBlue', 'metalPaint', 'paintYellow'] as const);
+        mesh.box('concrete', [-1.0, 0, -0.45], [1.0, 0.2, 0.45]);
+        mesh.tube(paint, [-0.9, 0.55, 0], [0.0, 0.55, 0], 0.32, 14, true);
+        mesh.sphere('metalRust', [0.5, 0.5, 0], 0.4, 12);
+        mesh.tube('metalRust', [0.5, 0.8, 0], [0.5, 2.2, 0], 0.1, 8);
+        mesh.tube('metalRust', [0.7, 0.5, 0.3], [1.4, 1.2, 0.5], 0.08, 8);
+        for (const x of [0.5, 1.4])
+            mesh.cylinder(
+                'metalDark',
+                [x, x === 0.5 ? 0 : 0.5],
+                0.14,
+                [x === 0.5 ? 2.15 : 1.2, x === 0.5 ? 2.25 : 1.3],
+                { segments: 10 },
+            );
+        for (const rib of [-0.7, -0.5, -0.3, -0.1])
+            mesh.cylinder('metalDark', [rib, 0], 0.335, [0.2, 0.9], { segments: 12, capped: false });
+        context.addBoxCollider({ x0: -1.0, z0: -0.45, x1: 1.0, z1: 0.45 });
+    });
+
+/** A sluice gate across a channel along x, `width` wide: iron frame and slab, with a threaded stem and wheel above it. */
+export const addSluiceGate = (context: ChunkContext, placement: PropPlacement, width = 3.2): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const half = width / 2;
+        const raised = random.range(0, 0.6);
+        for (const x of [-half, half]) mesh.box('metalRust', [x - 0.12, 0, -0.2], [x + 0.12, 3.2, 0.2]);
+        mesh.box('metalRust', [-half, 3.0, -0.2], [half, 3.3, 0.2]);
+        mesh.box('metalDark', [-half + 0.12, raised * 1.5 + 0.1, -0.06], [half - 0.12, raised * 1.5 + 2.2, 0.06]);
+        mesh.tube('chrome', [0, 2.3 + raised * 1.5, 0], [0, 3.6, 0], 0.03, 6);
+        mesh.torus('metalRust', [0, 3.6, 0], 0.28, 0.025, { axis: 'y' });
+        mesh.tube('metalRust', [-0.28, 3.6, 0], [0.28, 3.6, 0], 0.015, 4);
+        mesh.tube('metalRust', [0, 3.6, -0.28], [0, 3.6, 0.28], 0.015, 4);
+    });
+
+/** A roof ventilator on its curb: a squat chimney with a spinning cowl, rust bleeding down its side. */
+export const addRoofVent = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const paint = random.pick(['metalPaint', 'metalRust', 'machineWhite'] as const);
+        mesh.box('concrete', [-0.5, 0, -0.5], [0.5, 0.3, 0.5]);
+        mesh.cylinder(paint, [0, 0], 0.3, [0.3, 1.1], { segments: 12 });
+        mesh.cylinder(paint, [0, 0], 0.5, [1.1, 1.3], { topRadius: 0.06, segments: 12 });
+        context.addCircleCollider([0, 0], 0.5, { top: 1.3 });
+    });

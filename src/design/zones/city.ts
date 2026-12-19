@@ -13,6 +13,15 @@ export const cityZones = {
         wainscotHeight: 3.6,
         form: { cornerRadius: 1.8, arches: true },
         materials: { floor: 'wetAsphalt', ceiling: 'plaster', wallLower: 'grimeConcrete', wallUpper: 'brickDark' },
+        finishes: [
+            { floor: 'cobbleStreet', ceiling: 'plaster', wallLower: 'streakedConcrete', wallUpper: 'yellowBrick' },
+            {
+                floor: 'herringboneGrey',
+                ceiling: 'plaster',
+                wallLower: 'corrugatedGreen',
+                wallUpper: 'paintedBlockBlue',
+            },
+        ],
         edges: { open: 0.8, wide: 0.15, wall: 0.05 },
         footsteps: 'concrete',
         soundscape: { beds: { rain: 0.8, city: 0.6, buzz: 0.15 }, reverb: 0.3, eventsPerMinute: 1 },
@@ -39,6 +48,10 @@ export const cityZones = {
         wainscotHeight: 2.2,
         form: { cornerRadius: 0.9, arches: true },
         materials: { floor: 'alleyAsphalt', ceiling: 'plaster', wallLower: 'grimeConcrete', wallUpper: 'brickRed' },
+        finishes: [
+            { floor: 'cobbleAlley', ceiling: 'plaster', wallLower: 'whitewash', wallUpper: 'yellowBrick' },
+            { floor: 'herringboneRed', ceiling: 'plaster', wallLower: 'corrugatedRust', wallUpper: 'brickDark' },
+        ],
         edges: { open: 0.45, wide: 0.35, door: 0.1, wall: 0.1 },
         footsteps: 'concrete',
         soundscape: { beds: { rain: 0.9, buzz: 0.35, city: 0.3, drone: 0.2 }, reverb: 0.45, eventsPerMinute: 1.5 },
@@ -64,6 +77,10 @@ export const cityZones = {
         wainscotHeight: 1.2,
         form: { cornerRadius: 1, ceilingCove: 0.45, arches: true },
         materials: { floor: 'grimeTile', ceiling: 'darkPaint', wallLower: 'grimeTileWall', wallUpper: 'darkPaint' },
+        finishes: [
+            { floor: 'arcadeLino', ceiling: 'darkPaint', wallLower: 'pinkTile', wallUpper: 'darkPaint' },
+            { floor: 'arcadeTerrazzo', ceiling: 'darkPaint', wallLower: 'tealTile', wallUpper: 'darkPaint' },
+        ],
         // Game floors open into one another now and then, but more often through a door or a gap in a wall.
         edges: { open: 0.2, wide: 0.35, door: 0.33, wall: 0.12 },
         footsteps: 'tile',
@@ -94,6 +111,20 @@ export const cityZones = {
             wallLower: 'concreteBlock',
             wallUpper: 'garageConcrete',
         },
+        finishes: [
+            {
+                floor: 'parkingTerrazzo',
+                ceiling: 'garageConcrete',
+                wallLower: 'paintedBlockBlue',
+                wallUpper: 'streakedConcrete',
+            },
+            {
+                floor: 'parkingLino',
+                ceiling: 'garageConcrete',
+                wallLower: 'garageTileGreen',
+                wallUpper: 'streakedConcrete',
+            },
+        ],
         edges: { open: 0.5, wide: 0.3, door: 0.1, wall: 0.1 },
         footsteps: 'concrete',
         soundscape: { beds: { hum: 0.4, drone: 0.5, city: 0.2 }, reverb: 0.85, eventsPerMinute: 1.5 },
@@ -119,6 +150,10 @@ export const cityZones = {
         wainscotHeight: 4.6,
         form: { cornerRadius: 0.6 },
         materials: { floor: 'blockPaving', ceiling: 'plaster', wallLower: 'blockPanel', wallUpper: 'blockConcrete' },
+        finishes: [
+            { floor: 'blockHerringbone', ceiling: 'plaster', wallLower: 'blockCorrugated', wallUpper: 'blockStreaked' },
+            { floor: 'blockTerrazzo', ceiling: 'plaster', wallLower: 'blockPanelBlue', wallUpper: 'blockConcrete' },
+        ],
         edges: { open: 0.5, wide: 0.32, door: 0.06, wall: 0.12 },
         footsteps: 'concrete',
         soundscape: {
@@ -150,6 +185,15 @@ export const cityZones = {
         // Brick vaulted over the tunnels: the walls curve into the roof.
         form: { cornerRadius: 0.8, ceilingCove: 1.6, arches: true },
         materials: { floor: 'sewerConcrete', ceiling: 'sewerBrick', wallLower: 'sewerSlime', wallUpper: 'sewerBrick' },
+        finishes: [
+            {
+                floor: 'sewerCobble',
+                ceiling: 'sewerBrickPale',
+                wallLower: 'sewerWhiteTile',
+                wallUpper: 'sewerBrickPale',
+            },
+            { floor: 'sewerSlab', ceiling: 'sewerBrick', wallLower: 'sewerGreenTile', wallUpper: 'sewerCorrugated' },
+        ],
         // Tunnels run on into the next, or meet at a narrower arch or a grated door.
         edges: { open: 0.15, wide: 0.45, door: 0.28, wall: 0.12 },
         footsteps: 'concrete',

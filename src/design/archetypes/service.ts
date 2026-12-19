@@ -31,6 +31,7 @@ import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side } from '../../types/world';
 import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
+import { maybeDaylight } from './bathRecipes';
 import {
     addRoomWallPanel,
     alongRoomWall,
@@ -44,6 +45,7 @@ import {
     roomSides,
 } from './planRecipes';
 import { anyWay, askew, axisFrame, cellularPlan, claimAgainstRoomWall, nudged } from './recipes';
+import { servicePlaceArchetypes } from './servicePlaces';
 
 /** A bench to sit on to change: the spa's teak-slatted one, or one of the changing room's own. */
 const addBenchHere = (context: ChunkContext, placement: PropPlacement, length: number): void => {
@@ -247,6 +249,7 @@ const changingSuite = (
     odds: Record<ChangingKind, number>,
     halls?: Rect[],
 ): void => {
+    maybeDaylight(context, 0.35, { layout: 'clerestory', glass: 'backlitGlassBlock', walls: 1 });
     const plan = layFloorPlan(context, changingPlan, { halls });
     buildFloorPlan(context, plan, { leaf: 'metalPaint', casing: 'metalDark', leafOpen: 0.7 });
     dressCore(context, plan, 'metalPaint');
@@ -297,6 +300,7 @@ const serviceCorridor: Archetype = {
     takesStairs: false,
     weight: 2,
     build: (context) => {
+        maybeDaylight(context, 0.4, { layout: 'ribbon', walls: 1 });
         const { rooms } = cellularPlan(context, {
             corridorWidth: 2.4,
             roomLength: [3, 5.3],
@@ -598,4 +602,5 @@ export const serviceArchetypes = {
     serviceCorridor,
     serviceWarren,
     plantBasement,
+    ...servicePlaceArchetypes,
 } satisfies Record<string, Archetype>;

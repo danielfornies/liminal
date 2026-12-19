@@ -3,6 +3,7 @@ import type { SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { MeshBatcher } from '../MeshBatcher';
+import { type Curio, curioReach, curios, drawCurio } from './curios';
 
 /**
  * The small things people leave on tops: cups and bottles, books and papers, bags and coats, towels,
@@ -77,11 +78,13 @@ export const smallThings = [
     'leaves',
     'pebbles',
     'keycard',
+    ...curios,
 ] as const;
 export type SmallThing = (typeof smallThings)[number];
 
 /** How far each thing reaches from its middle, on the floor plan: the room it needs on a top. */
 export const smallThingReach: Record<SmallThing, number> = {
+    ...curioReach,
     mug: 0.06,
     cupAndSaucer: 0.08,
     takeawayCup: 0.05,
@@ -281,7 +284,7 @@ const lyingBook = (mesh: MeshBatcher, cover: MaterialKey, at: Vec3, size: Vec3, 
     slab(mesh, 'plasticBeige', page, [w - 0.006, h - 0.006, d + 0.002], yaw);
 };
 
-const draws: Record<SmallThing, Draw> = {
+const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
     mug: (mesh, random) => {
         const material = pick(random, ceramics);
         if (random.chance(0.12)) {
@@ -1413,4 +1416,8 @@ export const addSmallThing = (
     placement: PropPlacement,
     thing: SmallThing,
     random: SeededRandom,
-): void => context.withFrame(placement, () => draws[thing](context.mesh, random));
+): void =>
+    context.withFrame(placement, () => {
+        if ((curios as readonly string[]).includes(thing)) drawCurio(context.mesh, thing as Curio, random);
+        else draws[thing as Exclude<SmallThing, Curio>](context.mesh, random);
+    });

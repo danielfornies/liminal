@@ -5,8 +5,10 @@ import { addNeonTube, addRailing } from '../../construction/elements/fittings';
 import { addBareBulb, addGlow } from '../../construction/elements/lighting';
 import { addLightCone } from '../../construction/elements/lightVolumes';
 import { addEdgeGuard, addShaft, addSlab } from '../../construction/elements/organic';
+import { addPlatform } from '../../construction/elements/platforms';
 import { addFlight } from '../../construction/elements/stairs';
 import { addWallPanel } from '../../construction/elements/wallDecor';
+import { addParkedCar } from '../../construction/props/car';
 import {
     addCafeChair,
     addCafeTable,
@@ -22,13 +24,25 @@ import {
     addWheelieBin,
     neonColors,
 } from '../../construction/props/cityProps';
+import { addBoxStack } from '../../construction/props/officeProps';
 import { addWires } from '../../construction/props/outdoorProps';
-import { rectAround } from '../../shared/rect';
+import { addSteamVent } from '../../construction/props/sprawlProps';
+import {
+    addBicycle,
+    addBikeRack,
+    addDrum,
+    addRollerDoor,
+    addScooter,
+    addWashingLine,
+} from '../../construction/props/streetProps';
+import { randomPropDecay } from '../../construction/sculpt/propDecay';
+import { rectAround, rectOf } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
-import type { Side } from '../../types/world';
+import { type Side, sides } from '../../types/world';
 import { facingAlong } from '../seating';
 import { solidForms, stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
+import { facingInto, innerRect, pointOnSide, randomSolidSide, scatterIn, sideStrip } from './cityRecipes';
 import {
     type AxisFrame,
     alongWall,
@@ -241,6 +255,9 @@ const backAlley: Archetype = {
                     news: 0.6,
                     bench: 0.7,
                     chair: 0.6,
+                    drum: 1.2,
+                    bicycle: 1,
+                    scooter: 0.5,
                     none: 1.8,
                 });
                 if (kind === 'dumpster') addDumpster(context, nudged(random, { position, turns }, 0.04));
@@ -253,6 +270,9 @@ const backAlley: Archetype = {
                 else if (kind === 'news') addNewspaperBox(context, placement);
                 else if (kind === 'bench') addStreetBench(context, placement, random.range(1.4, 1.9));
                 else if (kind === 'chair') addCafeChair(context, nudged(random, { position, turns }, 0.5, 0.3));
+                else if (kind === 'drum') addDrum(context, placement);
+                else if (kind === 'bicycle') addBicycle(context, nudged(random, { position, turns }, 0.4, 0.1));
+                else if (kind === 'scooter') addScooter(context, nudged(random, { position, turns }, 0.4, 0.1));
             });
         }
         if (random.chance(0.6)) {
@@ -530,7 +550,355 @@ const tenementDecks: Archetype = {
     },
 };
 
-export const alleyArchetypes = { backAlley, neonCourt, subwayStairs, tenementDecks } satisfies Record<
-    string,
-    Archetype
->;
+/** What the back of a block has up its walls where it is solid: windows, a drainpipe, a unit or two, a sign. */
+const backFacades = (context: ChunkContext, sides: readonly Side[]): void => {
+    const { random, size } = context;
+    for (const side of sides) {
+        if (context.info.edges[side].shape.kind !== 'wall') continue;
+
+        facadeWindows(context, side, { firstFloor: 3.6, lit: 0.1 });
+        if (random.chance(0.6)) pipes(context, side, random.range(1.5, size - 1.5));
+        if (random.chance(0.6)) airConditioners(context, side);
+        const signAt = random.range(2, size - 2);
+        if (random.chance(0.4) && isSolidAt(context, side, signAt)) bladeSign(context, side, signAt);
+    }
+};
+
+/** A washing line strung between two poles across the courtyard at `along`, hung with whatever is dry. */
+const washingLines = (context: ChunkContext, frame: AxisFrame, alongs: number[]): void => {
+    const { random, size } = context;
+    for (const along of alongs) {
+        const [from, to] = [frame.point(along, 1.4), frame.point(along, size - 1.4)];
+        for (const position of [from, to]) {
+            if (!context.placement.claim(rectAround(position, 0.25))) continue;
+
+            context.mesh.tube('metalRust', [position[0], 0, position[1]], [position[0], 4.2, position[1]], 0.04, 6);
+            context.addCircleCollider(position, 0.08);
+        }
+        addWashingLine(context, from, to, random.range(3.6, 4.2));
+    }
+};
+
+/**
+ * A courtyard between four walls of flats, washing lines strung across it from pole to pole, tubs and a
+ * mangle under them, a fire escape down one wall and a bulb on a wire. Everything hung is dry and no one comes.
+ */
+const washingCourt: Archetype = {
+    zone: 'alley',
+    label: 'Washing courtyard',
+    weight: 2.2,
+    build: (context) => {
+        const { random, size } = context;
+        const frame = axisFrame(preferredAxis(context));
+        washingLines(
+            context,
+            frame,
+            [random.range(3, 5.5), random.range(7, 9), random.range(10.5, 13)].slice(0, random.integer(2, 3)),
+        );
+        scatterIn(context, innerRect(context, 2), random.integer(5, 9), 0.7, (position) => {
+            const kind = random.weighted({
+                drum: 1.5,
+                bin: 2,
+                crates: 1.5,
+                chair: 1.5,
+                bicycle: 1,
+                bags: 1.2,
+                cafe: 0.8,
+            });
+            const placement = { position, turns: randomTurns(random), pose: { yaw: random.range(-0.6, 0.6) } };
+            if (kind === 'drum') addDrum(context, placement);
+            else if (kind === 'bin') addWheelieBin(context, placement);
+            else if (kind === 'crates') addCrateStack(context, placement);
+            else if (kind === 'chair') addCafeChair(context, placement);
+            else if (kind === 'bicycle') addBicycle(context, placement);
+            else if (kind === 'bags') addTrashBags(context, placement);
+            else addCafeTable(context, { ...placement, pose: undefined });
+        });
+        for (const side of frame.acrossSides) {
+            if (context.info.edges[side].shape.kind === 'wall' && random.chance(0.6))
+                fireEscape(context, side, random.range(1.5, size - 5.5));
+        }
+        const bulb: Vec3 = [size / 2 + random.range(-1, 1), 4.8, size / 2 + random.range(-1, 1)];
+        addBareBulb(context, bulb, {
+            material: 'bulbWarm',
+            candela: 14,
+            state: random.chance(0.3) ? 'flickering' : 'lit',
+            cableTop: 7,
+        });
+        backFacades(context, sides);
+    },
+};
+
+/**
+ * A loading bay: a raised dock down one wall with roller doors in it and a stair at its end, pallets and
+ * cardboard stacked on it, and a bay of cobbles in front where a lorry would back in, a dumpster left there.
+ */
+const loadingBay: Archetype = {
+    zone: 'alley',
+    label: 'Loading bay',
+    weight: 1.8,
+    build: (context) => {
+        const { random, size } = context;
+        const side = randomSolidSide(context);
+        if (!side) {
+            washingCourt.build(context);
+            return;
+        }
+        const depth = random.range(2.6, 3.4);
+        const dock = sideStrip(context, side, depth, [1.6, size - 5.4], 0.1);
+        const stairSide: Side = side === 'n' || side === 's' ? 'e' : 's';
+        addPlatform(context, dock, {
+            height: 1.0,
+            material: 'concrete',
+            sideMaterial: 'grimeConcrete',
+            stairs: [{ side: stairSide, width: 1.8 }],
+        });
+        const doors = random.integer(2, 3);
+        for (let door = 0; door < doors; door++) {
+            const along = 1.6 + ((size - 7) / doors) * (door + 0.5);
+            addRollerDoor(context, side, along, 2.2, 2.8);
+        }
+        scatterIn(context, dock, 8, 0.5, (position) => {
+            const kind = random.weighted({ crates: 3, boxes: 2, bags: 1, drum: 1 });
+            const placement = { position, turns: randomTurns(random), elevation: 1.0 };
+            if (kind === 'crates') addCrateStack(context, placement);
+            else if (kind === 'boxes') addBoxStack(context, placement);
+            else if (kind === 'bags') addTrashBags(context, placement);
+            else addDrum(context, placement);
+        });
+        scatterIn(context, innerRect(context, 2), 3, 1.3, (position) =>
+            addDumpster(context, { position, turns: randomTurns(random) }),
+        );
+        for (let light = 0; light < 2; light++) {
+            const [x, z] = pointOnSide(context, side, 3 + light * 6, 0.4);
+            addBareBulb(context, [x, 3.4, z], {
+                material: 'bulbWarm',
+                candela: 9,
+                state: random.chance(0.3) ? 'flickering' : 'lit',
+            });
+        }
+        backFacades(
+            context,
+            sides.filter((other) => other !== side),
+        );
+    },
+};
+
+/**
+ * A row of lock-up garages along a wall: roller doors shut or run half up on darkness, an oil-stained
+ * apron, a car left nosed against one door, a bike against another and a bulb over each.
+ */
+const garageRow: Archetype = {
+    zone: 'alley',
+    label: 'Garage row',
+    weight: 2,
+    build: (context) => {
+        const { random, size } = context;
+        const side = randomSolidSide(context);
+        if (!side) {
+            washingCourt.build(context);
+            return;
+        }
+        const towards = facingInto(side);
+        const bays = 4;
+        const block = sideStrip(context, side, 0.5);
+        context.placement.reserve(block);
+        for (let bay = 0; bay < bays; bay++) {
+            const along = 2 + ((size - 4) / bays) * (bay + 0.5);
+            const height = random.chance(0.35) ? random.range(1.0, 1.7) : 2.4;
+            addRollerDoor(context, side, along, 2.6, height);
+            if (height < 2.4) {
+                const [x0, z0] = pointOnSide(context, side, along - 1.3, 0.12);
+                const [x1, z1] = pointOnSide(context, side, along + 1.3, 0.14);
+                context.mesh.box(
+                    'darkPaint',
+                    [Math.min(x0, x1), height, Math.min(z0, z1)],
+                    [Math.max(x0, x1), 2.4, Math.max(z0, z1)],
+                );
+            }
+            const [lx, lz] = pointOnSide(context, side, along, 0.3);
+            addBareBulb(context, [lx, 2.9, lz], {
+                material: 'bulbWarm',
+                candela: 7,
+                state: random.chance(0.35) ? 'dead' : 'lit',
+            });
+            const stain = pointOnSide(context, side, along, 2.2);
+            context.mesh.disc('darkPaint', stain, [0.2, random.range(0.6, 1.2)], 0.004);
+        }
+        const car = pointOnSide(context, side, random.pick([4, 8, 12]), 3.4);
+        if (context.placement.claim(rectAround(car, 2.4, 1.2)))
+            addParkedCar(context, { position: car, turns: towards }, random);
+        scatterIn(context, innerRect(context, 3), 4, 0.6, (position) => {
+            const kind = random.weighted({ bike: 2, scooter: 1, bin: 2, drum: 1.5, cones: 1 });
+            const placement = { position, turns: randomTurns(random) };
+            if (kind === 'bike') addBicycle(context, placement);
+            else if (kind === 'scooter') addScooter(context, placement);
+            else if (kind === 'bin') addWheelieBin(context, placement);
+            else if (kind === 'drum') addDrum(context, placement);
+            else addTrafficCones(context, placement);
+        });
+        backFacades(
+            context,
+            sides.filter((other) => other !== side),
+        );
+    },
+};
+
+/**
+ * The back of a restaurant: a kitchen door with a step and a bulb over it, an extractor breathing out
+ * steam, grease drums and bins crowding the wall, a crate of bottles and the chair where the cook smokes.
+ */
+const restaurantBack: Archetype = {
+    zone: 'alley',
+    label: 'Back of a restaurant',
+    weight: 2,
+    build: (context) => {
+        const { random, size } = context;
+        const side = randomSolidSide(context);
+        if (!side) {
+            neonCourt.build(context);
+            return;
+        }
+        const door = size / 2 + random.range(-3, 3);
+        backDoor(context, side, door);
+        const vent = door + random.pick([-3, 3]);
+        const [vx, , vz] = offWall(side, vent, 2.8, 0.25);
+        addGlow(context, 'fanFaceWarm', { lightPosition: [vx, 2.4, vz], candela: 3 }, (slot) =>
+            context.mesh.cylinder(slot, [vx, vz], 0.35, [2.45, 3.15], { segments: 12 }),
+        );
+        context.mesh.cylinder('metalPaint', [vx, vz], 0.38, [2.4, 3.2], { segments: 12, capped: false });
+        const steam = pointOnSide(context, side, vent, 1.6);
+        if (context.placement.claim(rectAround(steam, 0.6))) addSteamVent(context, steam);
+        for (const offset of [-1.5, -0.7, 0.7, 1.5, 2.4, -2.4]) {
+            const position = pointOnSide(context, side, door + offset, 0.8);
+            if (!context.placement.claim(rectAround(position, 0.5))) continue;
+
+            const turns = facingInto(side);
+            const kind = random.weighted({ drum: 2, bin: 2.5, crates: 2, bags: 1.5, skip: 0.6 });
+            if (kind === 'drum') addDrum(context, { position, turns });
+            else if (kind === 'bin') addWheelieBin(context, nudged(random, { position, turns }, 0.4, 0.1));
+            else if (kind === 'crates') addCrateStack(context, nudged(random, { position, turns }, 0.1, 0.05));
+            else if (kind === 'bags') addTrashBags(context, { position, turns });
+            else addDumpster(context, { position, turns });
+        }
+        const chair = pointOnSide(context, side, door + random.range(3.2, 4.4), 1.0);
+        if (context.placement.claim(rectAround(chair, 0.5)))
+            addCafeChair(context, { position: chair, turns: facingInto(side), pose: { yaw: random.range(-0.5, 0.5) } });
+        scatterIn(context, innerRect(context, 3), 3, 0.6, (position) => addCafeTable(context, { position, turns: 0 }));
+        backFacades(
+            context,
+            sides.filter((other) => other !== side),
+        );
+    },
+};
+
+/** A bike shed: a corrugated roof on posts over racks of bicycles, a padlocked cage, a pile of tyres. */
+const bikeShed: Archetype = {
+    zone: 'alley',
+    label: 'Bike shed',
+    weight: 1.4,
+    build: (context) => {
+        const { random } = context;
+        const roofHeight = 2.4;
+        const [x0, z0] = [random.range(2.4, 5), random.range(2.4, 5)];
+        const shed = rectOf(x0, z0, x0 + 7, z0 + 4.2);
+        context.mesh.box(
+            'corrugatedGreen',
+            [shed.x0 - 0.3, roofHeight, shed.z0 - 0.3],
+            [shed.x1 + 0.3, roofHeight + 0.08, shed.z1 + 0.3],
+        );
+        for (const [x, z] of [
+            [shed.x0, shed.z0],
+            [shed.x1, shed.z0],
+            [shed.x0, shed.z1],
+            [shed.x1, shed.z1],
+            [(shed.x0 + shed.x1) / 2, shed.z0],
+        ] as const) {
+            context.mesh.tube('metalDark', [x, 0, z], [x, roofHeight, z], 0.05, 6);
+            context.addCircleCollider([x, z], 0.07);
+        }
+        context.placement.reserve(shed);
+        for (let row = 0; row < 2; row++) {
+            const z = shed.z0 + 1.1 + row * 2;
+            addBikeRack(context, { position: [shed.x0 + 2.4, z], turns: 0 }, 4);
+            addBikeRack(context, { position: [shed.x0 + 5.1, z], turns: 0 }, 2);
+            for (let slot = 0; slot < 5; slot++)
+                if (random.chance(0.6))
+                    addBicycle(context, {
+                        position: [shed.x0 + 0.9 + slot * 1.1, z + 0.3],
+                        turns: 1,
+                        pose: { yaw: random.range(-0.1, 0.1) },
+                    });
+        }
+        scatterIn(context, innerRect(context, 2), 5, 0.6, (position) => {
+            const kind = random.weighted({ bin: 1, bicycle: 2, bags: 1, drum: 1, scooter: 1 });
+            const placement = { position, turns: randomTurns(random) };
+            if (kind === 'bin') addWheelieBin(context, placement);
+            else if (kind === 'bicycle') addBicycle(context, placement);
+            else if (kind === 'bags') addTrashBags(context, placement);
+            else if (kind === 'drum') addDrum(context, placement);
+            else addScooter(context, placement);
+        });
+        addBareBulb(context, [shed.x0 + 3.5, roofHeight - 0.1, shed.z0 + 2], {
+            material: 'bulbWarm',
+            candela: 8,
+            cableTop: roofHeight,
+        });
+        backFacades(context, sides);
+        if (random.chance(0.4)) facadeWindows(context, 'n', { lit: 0.2 });
+    },
+};
+
+/**
+ * A narrow well between blocks climbing out of sight, every wall hung with fire escapes, washing and
+ * pipework, one bulb on a long cable and a ladder dangling short of the ground. Now and then the escapes
+ * have melted into one another.
+ */
+const escapeWell: Archetype = {
+    zone: 'alley',
+    label: 'Fire escape well',
+    weight: 1.4,
+    build: (context) => {
+        const { random, size } = context;
+        for (const side of sides) {
+            if (context.info.edges[side].shape.kind !== 'wall') continue;
+
+            fireEscape(context, side, random.range(1.2, size - 5));
+            if (random.chance(0.7)) pipes(context, side, random.range(1.5, size - 1.5));
+            facadeWindows(context, side, { firstFloor: 3.6, lit: 0.12 });
+        }
+        const frame = axisFrame(preferredAxis(context));
+        washingLines(context, frame, [random.range(5, 11)]);
+        const top = Math.min(context.ceilingHeight, 12);
+        addBareBulb(context, [size / 2, 3.2, size / 2], {
+            material: 'bulbWarm',
+            candela: 16,
+            cableTop: top,
+            state: random.chance(0.3) ? 'flickering' : 'lit',
+        });
+        addLightCone(context, [size / 2, 3.1, size / 2], 3, { behavior: { kind: 'steady' }, candela: 10 });
+        const decay = random.chance(0.3) ? randomPropDecay(random) : undefined;
+        scatterIn(context, innerRect(context, 2.4), 6, 0.7, (position) => {
+            const kind = random.weighted({ bin: 2, crates: 1.5, bags: 1.5, drum: 1.2, chair: 1 });
+            const placement = { position, turns: randomTurns(random), ...(decay ? { decay } : {}) };
+            if (kind === 'bin') addWheelieBin(context, placement);
+            else if (kind === 'crates') addCrateStack(context, placement);
+            else if (kind === 'bags') addTrashBags(context, placement);
+            else if (kind === 'drum') addDrum(context, placement);
+            else addCafeChair(context, placement);
+        });
+    },
+};
+
+export const alleyArchetypes = {
+    backAlley,
+    neonCourt,
+    subwayStairs,
+    tenementDecks,
+    washingCourt,
+    loadingBay,
+    garageRow,
+    restaurantBack,
+    bikeShed,
+    escapeWell,
+} satisfies Record<string, Archetype>;

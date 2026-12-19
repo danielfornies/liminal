@@ -1,0 +1,195 @@
+import { smoothstep } from '../../shared/math';
+import { hash, hashUnit } from '../../shared/random';
+import { mixRgb, type Rgb, writeRgb } from './colors';
+import { PeriodicNoise } from './PeriodicNoise';
+import { TexelCanvas, type TextureSet } from './TexelCanvas';
+
+/** Concrete cast in vertical flutes, a shadow in every groove, and water stains running down from the top. */
+export const flutedConcreteTexture = ({
+    seed,
+    color,
+    flutes = 12,
+    size = 512,
+}: {
+    seed: number;
+    color: Rgb;
+    flutes?: number;
+    size?: number;
+}): TextureSet => {
+    const noise = new PeriodicNoise(seed);
+    return new TexelCanvas(size)
+        .paint((texel, { u, v }) => {
+            const across = (u * flutes) % 1;
+            const groove = smoothstep(0.34, 0.5, Math.abs(across - 0.5));
+            const streak = smoothstep(0.5, 0.9, noise.fractal(u, v, 24, 3, 3)) * (0.4 + v * 0.6);
+            const grain = noise.sample(u, v, 128);
+            writeRgb(texel.color, color, 0.95 - groove * 0.28 - streak * 0.2 + grain * 0.06);
+            texel.relief = 0.7 - groove * 0.6 + grain * 0.1;
+            texel.roughness = 0.88;
+        })
+        .toTextureSet(2.4);
+};
+
+/** Concrete gone dark where water has run over it for years: long vertical stains, green at the foot. */
+export const waterStainedConcreteTexture = ({
+    seed,
+    color,
+    stain,
+    size = 512,
+}: {
+    seed: number;
+    color: Rgb;
+    stain: Rgb;
+    size?: number;
+}): TextureSet => {
+    const noise = new PeriodicNoise(seed);
+    return new TexelCanvas(size)
+        .paint((texel, { u, v }) => {
+            const run = noise.fractal(u, v, 40, 3, 2);
+            const wet = smoothstep(0.5, 0.78, run) * (0.5 + v * 0.5);
+            const pits = smoothstep(0.7, 0.9, noise.sample(u, v, 160));
+            writeRgb(texel.color, mixRgb(color, stain, wet), 0.92 + noise.sample(u, v, 64) * 0.1 - pits * 0.12);
+            texel.relief = 0.6 - pits * 0.4 + noise.sample(u, v, 96) * 0.1;
+            texel.roughness = 0.9 - wet * 0.25;
+        })
+        .toTextureSet(1.6);
+};
+
+/** Steel tread plate: raised diamonds in a staggered grid, worn bright on their tops. */
+export const diamondPlateTexture = ({
+    seed,
+    color,
+    diamonds = 8,
+    size = 512,
+}: {
+    seed: number;
+    color: Rgb;
+    diamonds?: number;
+    size?: number;
+}): TextureSet => {
+    const noise = new PeriodicNoise(seed);
+    return new TexelCanvas(size)
+        .paint((texel, { u, v }) => {
+            const row = Math.floor(v * diamonds);
+            const x = (u * diamonds + (row % 2) * 0.5) % 1;
+            const y = (v * diamonds) % 1;
+            // A lozenge long in one direction in even rows, in the other in odd.
+            const [a, b] = row % 2 ? [0.5 - Math.abs(x - 0.5) * 0.7, y] : [x, 0.5 - Math.abs(y - 0.5) * 0.7];
+            const lozenge = smoothstep(0.38, 0.3, Math.abs(a - 0.5) * 1.8 + Math.abs(b - 0.5) * 0.9);
+            const wear = noise.fractal(u, v, 12, 3);
+            writeRgb(texel.color, color, 0.78 + lozenge * 0.24 + wear * 0.1 - smoothstep(0.7, 0.95, wear) * 0.15);
+            texel.relief = lozenge * 0.9;
+            texel.roughness = 0.45 + (1 - lozenge) * 0.3;
+        })
+        .toTextureSet(2.8);
+};
+
+/** Riveted steel plates, each a little off in tone, rust blooming from the seams. */
+export const rivetedPlateTexture = ({
+    seed,
+    color,
+    rust,
+    plates = 2,
+    size = 512,
+}: {
+    seed: number;
+    color: Rgb;
+    rust: Rgb;
+    plates?: number;
+    size?: number;
+}): TextureSet => {
+    const noise = new PeriodicNoise(seed);
+    return new TexelCanvas(size)
+        .paint((texel, { u, v }) => {
+            const [cu, cv] = [(u * plates) % 1, (v * plates * 1.5) % 1];
+            const plate = hash(seed, Math.floor(u * plates), Math.floor(v * plates * 1.5));
+            const seam = smoothstep(0.035, 0.005, Math.min(cu, 1 - cu, cv, 1 - cv));
+            const edge = Math.min(cu, 1 - cu, cv, 1 - cv);
+            const rivetU = (cu * 8) % 1;
+            const rivetV = (cv * 8) % 1;
+            const rivet = edge < 0.1 && Math.hypot(rivetU - 0.5, rivetV - 0.5) < 0.2 ? 1 : 0;
+            const bloom = smoothstep(0.45, 0.8, noise.fractal(u, v, 10, 4) + smoothstep(0.2, 0, edge) * 0.35);
+            const tone = 0.82 + hashUnit(plate, 1) * 0.2;
+            writeRgb(texel.color, mixRgb(color, rust, bloom), tone - seam * 0.4 + rivet * 0.1);
+            texel.relief = 0.6 - seam * 0.5 + rivet * 0.25;
+            texel.roughness = 0.55 + bloom * 0.35;
+        })
+        .toTextureSet(2.2);
+};
+
+/** Black and yellow bars slanting across a floor, scuffed by years of boots. */
+export const hazardStripeTexture = ({
+    seed,
+    base,
+    stripe,
+    bars = 6,
+    size = 512,
+}: {
+    seed: number;
+    base: Rgb;
+    stripe: Rgb;
+    bars?: number;
+    size?: number;
+}): TextureSet => {
+    const noise = new PeriodicNoise(seed);
+    return new TexelCanvas(size)
+        .paint((texel, { u, v }) => {
+            const band = (u * bars + v * bars) % 1 < 0.5;
+            const scuff = smoothstep(0.55, 0.9, noise.fractal(u, v, 16, 4));
+            writeRgb(texel.color, mixRgb(band ? stripe : base, base, scuff * 0.7), 0.9 + noise.sample(u, v, 128) * 0.1);
+            texel.relief = 0.5 + noise.sample(u, v, 64) * 0.1;
+            texel.roughness = 0.7 + scuff * 0.2;
+        })
+        .toTextureSet(0.6);
+};
+
+/** A conveyor belt: dark rubber ribbed across its run, a worn bright track down the middle. */
+export const conveyorBeltTexture = ({
+    seed,
+    color,
+    ribs = 24,
+    size = 512,
+}: {
+    seed: number;
+    color: Rgb;
+    ribs?: number;
+    size?: number;
+}): TextureSet => {
+    const noise = new PeriodicNoise(seed);
+    return new TexelCanvas(size)
+        .paint((texel, { u, v }) => {
+            const rib = smoothstep(0.1, 0.5, Math.abs(((v * ribs) % 1) - 0.5));
+            const track = smoothstep(0.35, 0, Math.abs(u - 0.5));
+            writeRgb(texel.color, color, 0.7 + rib * 0.2 + track * 0.15 + noise.sample(u, v, 96) * 0.08);
+            texel.relief = rib * 0.8;
+            texel.roughness = 0.8 - track * 0.25;
+        })
+        .toTextureSet(1.8);
+};
+
+/** Slats of old timber, laid close, grey where they have been walked on and dark where they have not. */
+export const slatFloorTexture = ({
+    seed,
+    color,
+    slats = 10,
+    size = 512,
+}: {
+    seed: number;
+    color: Rgb;
+    slats?: number;
+    size?: number;
+}): TextureSet => {
+    const noise = new PeriodicNoise(seed);
+    return new TexelCanvas(size)
+        .paint((texel, { u, v }) => {
+            const slat = Math.floor(u * slats);
+            const local = (u * slats) % 1;
+            const gap = smoothstep(0.06, 0.01, Math.min(local, 1 - local));
+            const tone = 0.72 + hashUnit(seed, slat) * 0.35;
+            const grain = noise.fractal(u, v, slats * 2, 3, 3) * 0.2;
+            writeRgb(texel.color, color, (tone + grain) * (1 - gap * 0.7));
+            texel.relief = 0.6 - gap * 0.55 + grain * 0.3;
+            texel.roughness = 0.82;
+        })
+        .toTextureSet(2);
+};

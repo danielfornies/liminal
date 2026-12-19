@@ -13,6 +13,22 @@ export const storeZones = {
         wainscotHeight: 0.1,
         form: { cornerRadius: 0.4 },
         materials: { floor: 'showroomFloor', ceiling: 'darkPaint', wallLower: 'baseboard', wallUpper: 'showroomWall' },
+        // Done out in oak boards and whitewashed brick, in terrazzo and kitchen tile, in grey boards and plaster.
+        finishes: [
+            { floor: 'storeOakFloor', ceiling: 'darkPaint', wallLower: 'storeSkirtOak', wallUpper: 'storeWhiteBrick' },
+            {
+                floor: 'storeTerrazzo',
+                ceiling: 'storeCeilingBoard',
+                wallLower: 'storeSkirtGrey',
+                wallUpper: 'storeSageTile',
+            },
+            {
+                floor: 'storeGreyFloor',
+                ceiling: 'storeCeilingBoard',
+                wallLower: 'storeSkirtGrey',
+                wallUpper: 'storeMustardTile',
+            },
+        ],
         edges: { open: 0.4, wide: 0.4, door: 0.1, wall: 0.1 },
         footsteps: 'tile',
         soundscape: { beds: { hum: 0.7, drone: 0.12 }, reverb: 0.35, eventsPerMinute: 0.8 },

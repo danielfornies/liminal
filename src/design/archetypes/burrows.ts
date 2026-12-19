@@ -1,5 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf } from '../../construction/edgeFrame';
+import { addBacklitCeiling } from '../../construction/elements/backlit';
 import {
     type Burrow,
     type BurrowFinish,
@@ -12,7 +13,10 @@ import {
 } from '../../construction/elements/burrows';
 import { addBareBulb } from '../../construction/elements/lighting';
 import { addTank } from '../../construction/props/basementProps';
+import { addCableDrum, addCrateStack, addMattress } from '../../construction/props/sculptureProps';
 import { addMopBucket, addServiceDrum } from '../../construction/props/serviceProps';
+import { addSmallThing } from '../../construction/props/smallThings';
+import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { edgeOpeningTop } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround, rectCenter } from '../../shared/rect';
@@ -20,7 +24,7 @@ import type { Axis, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type LightBehavior, steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
-import { fixtureState, randomTurns } from './recipes';
+import { anyWay, fixtureState, randomTurns } from './recipes';
 
 /**
  * Rooms that are mostly solid: a hall inside each opening, a chamber somewhere in the middle, and between
@@ -406,6 +410,7 @@ const crawlDucts: Archetype = {
         (context, layout) => {
             const { random } = context;
             soffitPipes(context, layout, 'metalPaint');
+            dressChamber(context, layout, { kinds: { drum: 2 } });
             wallBulbs(context, layout, 3.2, 5);
             hallBulb(context, layout, layout.chamber, { flickering: 0.25, dead: 0.2 });
             const [tank, bucket] = random.shuffle(chamberCorners(layout));
@@ -435,6 +440,7 @@ const culverts: Archetype = {
         (context) =>
             zoneFinish(context, { passage: 'boardConcrete', roof: 'boardConcrete', basin: 'polishedConcrete' }),
         (context, layout) => {
+            dressChamber(context, layout, { daylit: 0.4, kinds: { empty: 4 } });
             hallBulb(context, layout, layout.chamber, { flickering: 0.3, dead: 0.3 });
         },
     ),
@@ -451,6 +457,7 @@ const crawlway: Archetype = {
         (context) => zoneFinish(context, { passage: 'megaPanel', roof: 'grating', basin: 'megaFloor' }),
         (context, layout) => {
             soffitPipes(context, layout, 'cable');
+            dressChamber(context, layout, { daylit: 0.2 });
             wallBulbs(context, layout, 4, 4);
             hallBulb(context, layout, layout.chamber, { flickering: 0.3, dead: 0.35 });
         },
@@ -470,6 +477,7 @@ const servantsPassages: Archetype = {
         () => ({ width: [0.96, 1.04], roof: 'flat', spring: [2.05, 2.2], hallHeight: 2.6 }),
         (context) => zoneFinish(context, { passage: 'plasterWall', roof: 'plaster', basin: 'woodPanel' }),
         (context, layout) => {
+            dressChamber(context, layout, { daylit: 0.25, kinds: { cot: 2 } });
             wallBulbs(context, layout, 3.5, 4);
             hallBulb(context, layout, layout.chamber, { flickering: 0.25, dead: 0.35 });
         },
@@ -486,6 +494,7 @@ const wallPassages: Archetype = {
         () => ({ width: [0.96, 1.14], roof: 'vault', spring: [1.6, 1.75], hallHeight: 3.6 }),
         (context) => zoneFinish(context, { passage: 'plasterWall', roof: 'plaster', basin: 'marbleWhite' }),
         (context, layout) => {
+            dressChamber(context, layout, { kinds: { cot: 2 } });
             wallBulbs(context, layout, 4, 3);
             hallBulb(context, layout, layout.chamber, { flickering: 0.3, dead: 0.4 }, 'bulbWarm');
         },
@@ -510,6 +519,283 @@ const ginnels: Archetype = {
     ),
 };
 
+/** What a burrow's chamber holds besides its light: nothing, a cache of crates, a cot, a drum, or a dropped thing. */
+type ChamberKind = 'empty' | 'cache' | 'cot' | 'drum' | 'dropped';
+
+/**
+ * Dresses one corner of the chamber with a kind of leavings, now and then with the dream got at the thing, and
+ * lets a pane of day in through the roof over it with odds `daylit`.
+ */
+const dressChamber = (
+    context: ChunkContext,
+    layout: BurrowLayout,
+    options: { kinds?: Partial<Record<ChamberKind, number>>; daylit?: number } = {},
+): void => {
+    const { random } = context;
+    if (options.daylit && random.chance(options.daylit))
+        addBacklitCeiling(context, rectAround(rectCenter(layout.chamber), 0.9), layout.shape.hallHeight, {
+            glass: random.pick(['backlitMilk', 'backlitPaper', 'backlitReeded'] as const),
+            frame: 'metalDark',
+            strength: 0.5,
+        });
+    const kind = random.weighted<ChamberKind>({
+        empty: 2,
+        cache: 2,
+        cot: 1.2,
+        drum: 1.4,
+        dropped: 1.6,
+        ...options.kinds,
+    });
+    if (kind === 'empty') return;
+
+    const corner = random.pick(chamberCorners(layout));
+    if (!context.placement.claim(rectAround(corner, 0.5))) return;
+
+    const placement = {
+        ...anyWay(random, corner),
+        ...(random.chance(0.25) ? { decay: randomPropDecay(random) } : {}),
+    };
+    if (kind === 'cache') addCrateStack(context, placement);
+    else if (kind === 'cot') addMattress(context, placement);
+    else if (kind === 'drum' && random.chance(0.5)) addServiceDrum(context, placement);
+    else if (kind === 'drum') addCableDrum(context, placement, random.range(0.22, 0.32));
+    else
+        addSmallThing(
+            context,
+            placement,
+            random.pick(['hardHat', 'thermos', 'gloves', 'lunchbox', 'rag'] as const),
+            random,
+        );
+};
+
+/** Cables bundled along the soffit of a duct, a hand below it, one over another. */
+const cableRuns = (context: ChunkContext, layout: BurrowLayout): void => {
+    for (let run = context.random.integer(1, 2); run > 0; run--) soffitPipes(context, layout, 'cable');
+};
+
+/**
+ * The cable crawl behind the office walls: a duct under a tiled soffit a stooped back wide, bundles of cable
+ * along it, and a stop at a chamber with a cot and a flask where someone once waited out a shift.
+ */
+const officeCableCrawl: Archetype = {
+    zone: 'office',
+    label: 'Cable crawl',
+    weight: 0.8,
+    takesStairs: false,
+    build: burrowRoom(
+        () => ({ width: [0.96, 1.1], roof: 'flat', spring: [1.25, 1.35], hallHeight: 2.7 }),
+        (context) =>
+            zoneFinish(context, {
+                passage: context.random.pick(['darkPaint', 'plasterWall'] as const),
+                roof: 'ceilingTile',
+                basin: 'carpet',
+            }),
+        (context, layout) => {
+            dressChamber(context, layout, { daylit: 0.35, kinds: { cot: 2.4 } });
+            cableRuns(context, layout);
+            wallBulbs(context, layout, 3.6, 4);
+            hallBulb(context, layout, layout.chamber, { flickering: 0.3, dead: 0.3 });
+        },
+    ),
+};
+
+/** Stock tunnels behind the showrooms: cardboard-walled lanes between towers of flat-packed boxes, lit by almost nothing. */
+const stockTunnels: Archetype = {
+    zone: 'furnitureStore',
+    label: 'Stock tunnels',
+    weight: 0.8,
+    takesStairs: false,
+    build: burrowRoom(
+        () => ({ width: [1.2, 1.5], roof: 'flat', spring: [1.55, 1.7], hallHeight: 3.2 }),
+        (context) =>
+            zoneFinish(context, {
+                passage: context.random.pick(['cardboard', 'woodPanel'] as const),
+                roof: 'darkPaint',
+                basin: 'showroomFloor',
+            }),
+        (context, layout) => {
+            dressChamber(context, layout, { daylit: 0.3, kinds: { cache: 4 } });
+            wallBulbs(context, layout, 4.4, 4);
+            hallBulb(context, layout, layout.chamber, { flickering: 0.2, dead: 0.3 });
+        },
+    ),
+};
+
+/**
+ * Priest holes in the palace walls: a hand wider than a shoulder, vaulted, to a cell hardly bigger than a bed
+ * where something was hidden once and a lamp is left to burn.
+ */
+const priestHoles: Archetype = {
+    zone: 'palace',
+    label: 'Priest holes',
+    weight: 0.7,
+    takesStairs: false,
+    build: burrowRoom(
+        () => ({ width: [0.96, 1.04], roof: 'vault', spring: [0.8, 0.95], hallHeight: 2.9 }),
+        (context) => zoneFinish(context, { passage: 'plaster', roof: 'plaster', basin: 'woodPanel' }),
+        (context, layout) => {
+            dressChamber(context, layout, { kinds: { cot: 3, dropped: 2.4 } });
+            wallBulbs(context, layout, 5, 2.5);
+            hallBulb(context, layout, layout.chamber, { flickering: 0.4, dead: 0.2 }, 'bulbWarm');
+        },
+    ),
+};
+
+/** The duct warren under a megablock: pipe-lined crawls of painted concrete, tight enough to scrape both shoulders. */
+const ductWarren: Archetype = {
+    zone: 'megablock',
+    label: 'Duct warren',
+    weight: 0.8,
+    takesStairs: false,
+    build: burrowRoom(
+        () => ({ width: [0.96, 1.05], roof: 'flat', spring: [1.25, 1.35], hallHeight: 3 }),
+        (context) =>
+            zoneFinish(context, {
+                passage: context.random.pick(['blockPanel', 'grimeConcrete'] as const),
+                roof: 'metalPaint',
+                basin: 'blockPaving',
+            }),
+        (context, layout) => {
+            soffitPipes(context, layout, 'metalRust');
+            cableRuns(context, layout);
+            dressChamber(context, layout, { kinds: { drum: 3 } });
+            wallBulbs(context, layout, 3, 5);
+            hallBulb(context, layout, layout.chamber, { flickering: 0.4, dead: 0.35 });
+        },
+    ),
+};
+
+/** A squeeze through the rock, a vault so low that you go on in a stoop, to a pocket with a lamp left in it. */
+const caveSqueeze: Archetype = {
+    zone: 'cave',
+    label: 'Cave squeeze',
+    weight: 0.9,
+    takesStairs: false,
+    build: burrowRoom(
+        () => ({ width: [0.96, 1.2], roof: 'vault', spring: [0.75, 0.9], hallHeight: 3.4 }),
+        (context) =>
+            zoneFinish(context, {
+                passage: context.random.pick(['caveRock', 'caveRockWet'] as const),
+                roof: 'caveRock',
+                basin: 'caveFloor',
+            }),
+        (context, layout) => {
+            dressChamber(context, layout, { kinds: { dropped: 3, empty: 3 } });
+            hallBulb(context, layout, layout.chamber, { flickering: 0.45, dead: 0.35 });
+        },
+    ),
+};
+
+/** Brick storm pipes gone dry, a vault a stoop high, the walls furred with slime, to a sump where the water stood. */
+const stormPipes: Archetype = {
+    zone: 'sewer',
+    label: 'Storm pipes',
+    weight: 0.8,
+    takesStairs: false,
+    build: burrowRoom(
+        () => ({ width: [1.2, 1.4], roof: 'vault', spring: [0.75, 0.9], hallHeight: 3.6 }),
+        (context) =>
+            zoneFinish(context, {
+                passage: 'sewerBrick',
+                roof: 'sewerBrick',
+                basin: 'sewerConcrete',
+            }),
+        (context, layout) => {
+            wallBulbs(context, layout, 4.5, 4);
+            hallBulb(context, layout, layout.chamber, { flickering: 0.4, dead: 0.5 });
+        },
+    ),
+};
+
+/** Drain runs in the back-of-house: flat concrete ducts a hand deep in standing water, to a chamber where a pump gave out. */
+const drainRuns: Archetype = {
+    zone: 'service',
+    label: 'Drain runs',
+    weight: 0.7,
+    takesStairs: false,
+    build: burrowRoom(
+        () => ({ width: [1.3, 1.5], roof: 'flat', spring: [1.15, 1.3], flooded: 0.8, hallHeight: 3 }),
+        (context) => zoneFinish(context, { passage: 'concrete', roof: 'concrete', basin: 'serviceFloor' }),
+        (context, layout) => {
+            soffitPipes(context, layout, 'metalPaint');
+            lampsUnderWater(context, layout, flicker, 1.2);
+            wallBulbs(context, layout, 4, 4);
+        },
+    ),
+};
+
+/** Luggage lifts' old chases in the hotel: boarded passages hardly wider than a trunk, a stoop high. */
+const trunkPassages: Archetype = {
+    zone: 'hotel',
+    label: 'Trunk passages',
+    weight: 0.7,
+    takesStairs: false,
+    build: burrowRoom(
+        () => ({ width: [0.96, 1.04], roof: 'flat', spring: [1.25, 1.4], hallHeight: 2.6 }),
+        (context) => zoneFinish(context, { passage: 'woodPanel', roof: 'plaster', basin: 'woodPanel' }),
+        (context, layout) => {
+            dressChamber(context, layout, { daylit: 0.25, kinds: { dropped: 2.6 } });
+            wallBulbs(context, layout, 3.8, 3);
+            hallBulb(context, layout, layout.chamber, { flickering: 0.3, dead: 0.3 });
+        },
+    ),
+};
+
+/** A rat run between the houses: brick passages under a slab, hardly two hands wider than a body, dripping. */
+const ratRuns: Archetype = {
+    zone: 'alley',
+    label: 'Rat runs',
+    weight: 0.7,
+    takesStairs: false,
+    build: burrowRoom(
+        () => ({ width: [0.96, 1.06], roof: 'vault', spring: [0.85, 1], hallHeight: 2.8 }),
+        (context) => zoneFinish(context, { passage: 'brickDark', roof: 'brickDark', basin: 'alleyAsphalt' }),
+        (context, layout) => {
+            dressChamber(context, layout, { kinds: { dropped: 2.4, cot: 1.6 } });
+            wallBulbs(context, layout, 6, 3);
+        },
+    ),
+};
+
+/** A cistern culvert of the concrete halls: shuttered concrete a stoop high, with a slit of day over its chamber. */
+const cisternCulverts: Archetype = {
+    zone: 'brutalist',
+    label: 'Cistern culverts',
+    weight: 0.7,
+    takesStairs: false,
+    build: burrowRoom(
+        () => ({ width: [1.2, 1.5], roof: 'flat', spring: [1.25, 1.4], hallHeight: 5 }),
+        (context) =>
+            zoneFinish(context, { passage: 'boardConcrete', roof: 'boardConcrete', basin: 'polishedConcrete' }),
+        (context, layout) => {
+            dressChamber(context, layout, { daylit: 0.6, kinds: { empty: 4 } });
+            wallBulbs(context, layout, 5, 3);
+        },
+    ),
+};
+
+/** A cable duct of the megastructure: wide enough for two, vaulted in steel, its walls lined with cable on cable. */
+const cableDucts: Archetype = {
+    zone: 'megastructure',
+    label: 'Cable ducts',
+    weight: 0.8,
+    takesStairs: false,
+    build: burrowRoom(
+        () => ({ width: [1.4, 1.8], roof: 'vault', spring: [1.2, 1.4], hallHeight: 6 }),
+        (context) =>
+            zoneFinish(context, {
+                passage: context.random.pick(['megaRivetedPlate', 'megaFluted'] as const),
+                roof: 'megaPlate',
+                basin: 'megaFloor',
+            }),
+        (context, layout) => {
+            cableRuns(context, layout);
+            dressChamber(context, layout, { daylit: 0.3, kinds: { drum: 3 } });
+            wallBulbs(context, layout, 4.6, 4);
+        },
+    ),
+};
+
 export const burrowArchetypes = {
     floodedCulverts,
     drownedPassage,
@@ -519,4 +805,15 @@ export const burrowArchetypes = {
     servantsPassages,
     wallPassages,
     ginnels,
+    officeCableCrawl,
+    stockTunnels,
+    priestHoles,
+    ductWarren,
+    caveSqueeze,
+    stormPipes,
+    drainRuns,
+    trunkPassages,
+    ratRuns,
+    cisternCulverts,
+    cableDucts,
 } satisfies Record<string, Archetype>;

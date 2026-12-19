@@ -53,6 +53,7 @@ import { placeSeat } from '../seating';
 import { stairLookFor, stairOf } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
+import { brutalistHallArchetypes } from './brutalistHalls';
 import { buildStairHall, climbTo, planGalleryClimb, raisedCeiling, raisedOpeningWithin } from './levels';
 import {
     alongRoomWall,
@@ -958,4 +959,5 @@ export const brutalistArchetypes = {
     curvedGallery,
     galleryAtrium,
     concourse,
+    ...brutalistHallArchetypes,
 } satisfies Record<string, Archetype>;

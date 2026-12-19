@@ -1,3 +1,4 @@
+import type { PropDecay } from '../construction/sculpt/propDecay';
 /** `[x, y]`. */
 export type Vec2 = [number, number];
 
@@ -22,6 +23,16 @@ export type PropPose = { yaw?: number; pitch?: number; roll?: number; scale?: nu
  * Where a prop stands: its origin on the floor and which way its front (+z) faces. `elevation` lifts it,
  * onto a platform say; without it a prop stands on the ground beneath it. A `pose` sets it askew.
  */
-export type PropPlacement = { position: Vec2; turns: QuarterTurns; elevation?: number; pose?: PropPose };
+export type PropPlacement = {
+    position: Vec2;
+    turns: QuarterTurns;
+    elevation?: number;
+    pose?: PropPose;
+    /**
+     * How the dream has got at the prop (see `construction/sculpt/propDecay.ts`), or `'whole'` to keep it
+     * whole; left out, strange places decide for themselves (see `ChunkContext.withFrame`).
+     */
+    decay?: PropDecay | 'whole';
+};
 
 export type Axis = 'x' | 'z';

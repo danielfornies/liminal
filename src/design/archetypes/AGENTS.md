@@ -86,6 +86,33 @@ from another.
 - **Abandoned fair** (`fair.ts`, family `fairground`, which runs into the empty lots and the forest): a
   midway of stalls under festoons, a carousel, a big wheel and the dodgems, almost every bulb dead.
 
+## Rooms of every place
+
+Each zone has many more rooms than the few above. The larger sets live in files of their own:
+
+| Zone | File | Some of its rooms |
+| --- | --- | --- |
+| Offices | `officeHalls.ts` | a call centre, a typing pool, a cubicle maze, a server room, an atrium, a floor half moved out, an office of one desk |
+| Furniture store | `furnitureStoreHalls.ts` | a kitchen showroom, the lighting department, the canteen, returns, a mattress hall, a showroom of the unsold |
+| Hotel | `hotelRooms.ts` | a bar lounge, the breakfast room, a linen store, a conservatory, a reception of echoes |
+| Palace | `palaceRooms.ts` | an orangery, a throne hall, a chapel, a library, a portrait gallery, a state bedroom |
+| Amber halls | `amberRooms.ts` | a scriptorium, a cistern, a sun chapel, a granary, a hall of the stopped sun |
+| Concrete halls | `brutalistHalls.ts` | a lecture theatre, a council chamber, a waffle hall, a light well, a field of monoliths |
+| Megastructure | `megastructureHalls.ts` | a stair lattice, a cooling tower, a conveyor hall, a cable forest, a room in the wall |
+| Spa, sauna, service | `spaPlaces.ts`, `saunaPlaces.ts`, `servicePlaces.ts` | a hammam, a caldarium, a swim hall; a banya, a smoke sauna; a boiler room, a laundry |
+| Night pools, Tiled Dream | `nightPlaces.ts`, `dreamPlaces.ts` | a pier hall, a moon cistern, lap lanes; pool corridors, terraced basins, a dive hall |
+
+The city's new rooms are in each zone's own file, built from `cityRecipes.ts`: a roundabout and a market
+square, a bowling alley and a food court, a car wash bay and a rooftop deck, a noodle-bar row and a capsule
+wall, a washing courtyard and a fire escape well, an outfall grille and a pumping station. The land's are too,
+with `openLand.ts`: an orchard and a glasshouse, an oasis and a motel, a birch grove and a bog, a ghost train
+and a hall of mirrors, a rope bridge and a pictograph wall, a crystal grotto and a lake shore. Pieces the
+grand rooms share are in `grandKit.ts`, and those of the baths in `bathRecipes.ts`, `nightRecipes.ts` and
+`dreamRecipes.ts`.
+
+Many rooms let the day in through glass lit from behind (`letDaylightIn`, `construction/elements/backlit.ts`),
+and put fewer lamps up where it falls.
+
 ## Burrows
 
 Every zone's range of sizes runs from its great halls down to burrows (`burrows.ts`). A burrow is a chunk
@@ -108,6 +135,10 @@ upright but not crouched (`worldConfig.crouch`). The burrows so far:
 - **Servants' passages** (hotel) and **passages in the walls** (palace): a metre wide, between hidden halls.
 - **Ginnels** (back alleys): covered passages a body wide through a block of houses, between yards walled to
   the sky.
+- One more for most other zones: cable crawls (offices), stock tunnels (furniture store), priest holes
+  (palace), trunk passages (hotel), a duct warren (megablocks), a cave squeeze (caves), storm pipes (sewers),
+  drain runs (back-of-house), rat runs (back alleys), cistern culverts (concrete halls) and cable ducts
+  (megastructure).
 
 The halls and the way across the chamber are kept clear of anything placed later (`ChunkContext.keptClear`).
 That includes what is set down by checking the floor rather than claiming it, such as furniture adrift in the
@@ -161,6 +192,11 @@ Some rooms are surreal by design (`surreal.ts`):
 - a colonnade hanging over the spa;
 - a hotel dormitory;
 - a living room left out in the field, on the street or in the desert.
+
+More are in `surrealDreams.ts`: a room of doors, a forest of stairs going nowhere, an office sliding to one
+side, a beach indoors, a heap of furniture come apart, walls closing to a point, a floor overhead with its
+furniture hanging, a bedroom that is an office and a kitchen at once, and a salon where everything stands
+twice.
 
 The **Tiled Dream** zone (`zones/baths.ts`, `poolrooms.ts`) is a family of white-tiled pool halls under even,
 sourceless light. It has wading halls, a sky basin with a door standing in the water, a slide hall with a

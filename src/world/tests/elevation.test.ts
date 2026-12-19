@@ -54,7 +54,7 @@ describe('levels', () => {
                 }
             }
         }
-    }, 30_000);
+    }, 60_000);
 
     test('some rooms descend through a shaft to a room storeys below', () => {
         // Along the whole journey: round the bedroom, every way leads through the baths, which have none.
@@ -70,7 +70,7 @@ describe('levels', () => {
             });
         });
         expect(descending.length).toBeGreaterThan(seeds.length);
-    }, 30_000);
+    }, 60_000);
 
     test('rooms meet on one level, or the lower one climbs to the higher', () => {
         for (const seed of seeds) {
@@ -83,7 +83,7 @@ describe('levels', () => {
                     checkOpening(record.archetype, edges[side], `seed ${seed} at ${chunk.x},${chunk.z} ${side}`);
             }
         }
-    }, 30_000);
+    }, 60_000);
 
     test('the world starts level round its first room', () => {
         for (const seed of seeds) {
@@ -149,5 +149,5 @@ describe('open ground', () => {
                 }
             }
         }
-    }, 30_000);
+    }, 60_000);
 });

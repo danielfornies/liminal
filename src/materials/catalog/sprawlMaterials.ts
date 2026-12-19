@@ -1,4 +1,11 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
+import {
+    cobbleTexture,
+    corrugatedTexture,
+    herringboneTexture,
+    streakedConcreteTexture,
+    terrazzoTexture,
+} from '../textures/cityTextures';
 import { asphaltTexture } from '../textures/groundTextures';
 import { boardFormedConcreteTexture } from '../textures/stoneTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
@@ -47,6 +54,81 @@ const textures = {
         grime: 1,
     }),
     sewerConcrete: recipe(() => plasterTexture({ seed: 146, color: hex('#4d4f45'), stain: 0.7 })),
+    blockHerringbone: recipe(() =>
+        herringboneTexture({
+            seed: 7131,
+            colors: [hex('#3c3e44'), hex('#34363c'), hex('#444850')],
+            joint: hex('#0c0d10'),
+            pavers: 9,
+        }),
+    ),
+    blockTerrazzo: recipe(() =>
+        terrazzoTexture({
+            seed: 7132,
+            base: hex('#2a2d33'),
+            chips: [hex('#5a8a96'), hex('#8aa0a8'), hex('#a06a8a'), hex('#d0c8a8')],
+            density: 0.4,
+        }),
+    ),
+    blockCorrugated: recipe(() => corrugatedTexture({ seed: 7133, color: hex('#4a5258'), rust: 0.5, ridges: 14 })),
+    blockStreaked: recipe(() =>
+        streakedConcreteTexture({ seed: 7134, color: hex('#4a4d52'), stain: hex('#07080a'), amount: 1, joints: 2 }),
+    ),
+    sewerCobble: recipe(() =>
+        cobbleTexture({ seed: 7135, color: hex('#3c3d36'), stones: 10, wetness: 0.9, moss: 0.9 }),
+    ),
+    sewerSlab: recipe(() =>
+        streakedConcreteTexture({ seed: 7136, color: hex('#5a5c52'), stain: hex('#1a1d12'), amount: 0.9, joints: 4 }),
+    ),
+    sewerCorrugated: recipe(() => corrugatedTexture({ seed: 7137, color: hex('#3c4a3c'), rust: 0.8, ridges: 10 })),
+    sewerWhiteTile: tiles({
+        seed: 7138,
+        columns: 8,
+        rows: 12,
+        swatches: swatches(['#a4a89a', 5], ['#989c8c', 4], ['#b0b4a6', 2]),
+        groutWidth: 0.06,
+        bevelWidth: 0.07,
+        grout: grout('#2a2c22', 0.85),
+        roughnessRange: [0.08, 0.35],
+        grime: 0.95,
+    }),
+    sewerGreenTile: tiles({
+        seed: 7139,
+        columns: 10,
+        rows: 10,
+        swatches: swatches(['#3a5a42', 4], ['#33503a', 3], ['#456a4e', 2]),
+        groutWidth: 0.06,
+        bevelWidth: 0.08,
+        grout: grout('#161b15', 0.8),
+        roughnessRange: [0.08, 0.3],
+        grime: 0.9,
+    }),
+    sewerBrickPale: tiles({
+        seed: 7140,
+        size: 512,
+        columns: 4,
+        rows: 16,
+        staggered: true,
+        swatches: swatches(['#6a5a44', 5], ['#5e4f3a', 4], ['#76664c', 2], ['#4a4030', 2]),
+        groutWidth: 0.1,
+        bevelWidth: 0.05,
+        grout: grout('#2e2c22', 0.9),
+        roughnessRange: [0.4, 0.85],
+        grime: 0.9,
+    }),
+    blockPanelBlue: tiles({
+        seed: 7141,
+        size: 512,
+        columns: 2,
+        rows: 4,
+        swatches: swatches(['#2a3a4a', 4], ['#243444', 3], ['#324454', 2]),
+        groutWidth: 0.02,
+        bevelWidth: 0.012,
+        grout: grout('#0c1014', 0.95),
+        roughnessRange: [0.4, 0.8],
+        brightnessJitter: 0.12,
+        grime: 0.9,
+    }),
 };
 
 /**
@@ -80,6 +162,63 @@ export const sprawlMaterials = {
         repeatMeters: [2.5, 2.5],
         reflection: { intensity: 0.45 },
     },
+    blockHerringbone: {
+        kind: 'standard',
+        textures: textures.blockHerringbone,
+        repeatMeters: [3, 3],
+        reflection: { intensity: 1 },
+        normalScale: 0.9,
+        rainRings: true,
+        footstep: 'concrete',
+    },
+    blockTerrazzo: {
+        kind: 'standard',
+        textures: textures.blockTerrazzo,
+        repeatMeters: [2.5, 2.5],
+        reflection: { intensity: 1 },
+        rainRings: true,
+        footstep: 'tile',
+    },
+    blockCorrugated: { kind: 'standard', textures: textures.blockCorrugated, repeatMeters: [2, 2], metalness: 0.4 },
+    blockStreaked: { kind: 'standard', textures: textures.blockStreaked, repeatMeters: [3.5, 4.5] },
+    blockPanelBlue: { kind: 'standard', textures: textures.blockPanelBlue, repeatMeters: [3, 6] },
+    sewerCobble: {
+        kind: 'standard',
+        textures: textures.sewerCobble,
+        repeatMeters: [2.5, 2.5],
+        reflection: { intensity: 0.7 },
+        normalScale: 1.3,
+        footstep: 'gravel',
+    },
+    sewerSlab: {
+        kind: 'standard',
+        textures: textures.sewerSlab,
+        repeatMeters: [3, 3],
+        reflection: { intensity: 0.5 },
+        footstep: 'concrete',
+    },
+    sewerCorrugated: { kind: 'standard', textures: textures.sewerCorrugated, repeatMeters: [1.6, 1.6], metalness: 0.4 },
+    sewerWhiteTile: {
+        kind: 'standard',
+        textures: textures.sewerWhiteTile,
+        repeatMeters: [0.8, 1.2],
+        condensation: 0.4,
+    },
+    sewerGreenTile: {
+        kind: 'standard',
+        textures: textures.sewerGreenTile,
+        repeatMeters: [0.8, 0.8],
+        condensation: 0.5,
+    },
+    sewerBrickPale: { kind: 'standard', textures: textures.sewerBrickPale, repeatMeters: [1, 1.2], normalScale: 1.2 },
+    /** Noodle-bar curtains, lamps and enamel signs in the colours of the lanes under the blocks. */
+    norenIndigo: { ...plain('#1e2c4a', 0.85), translucency: { color: '#6a8aff', wrap: 0.4 } },
+    norenCrimson: { ...plain('#6a1c28', 0.85), translucency: { color: '#ff6a6a', wrap: 0.4 } },
+    paperLantern: glow('#ff9a4a', 2.4),
+    hydroponicLight: glow('#d070ff', 2.6),
+    hydroponicLeaf: { ...plain('#2f6a34', 0.7), translucency: { color: '#b0ff70', wrap: 0.5 } },
+    machineWhite: plain('#c4c8c8', 0.35, 0.1),
+    machineBlue: plain('#2a4a7a', 0.4, 0.1),
     /** A dead tree's bark, black with rain. */
     deadWood: plain('#241c16', 0.9),
     /** Sewage: murky, brown-green, the bottom never seen. */

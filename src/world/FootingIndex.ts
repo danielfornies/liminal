@@ -1,5 +1,5 @@
 import type { BatchedGeometry } from '../construction/MeshBatcher';
-import { footstepSurfaceOf } from '../materials/footstepSurfaces';
+import { footstepOf } from '../materials/footstepSurfaces';
 import type { Vec2 } from '../types/geometry';
 import type { FootstepSurface } from '../types/world';
 
@@ -73,7 +73,7 @@ export class FootingIndex {
 
         const cells: Footing[][] = Array.from({ length: this.perSide ** 2 }, () => []);
         for (const { slot, positions, normals } of this.batches) {
-            const surface = footstepSurfaceOf[slot.material];
+            const surface = footstepOf(slot.material);
             if (!surface) continue;
 
             for (let i = 0; i < positions.length; i += 9) {

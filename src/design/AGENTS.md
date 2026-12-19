@@ -12,6 +12,7 @@ the save, physics, doors and unease.
 | `presets.ts` | The kinds of dream a world can be, chosen on the title card (`?preset=`) |
 | `transitions.ts` | How two zones meet |
 | `elevation.ts` | How the world rises and falls |
+| `finishes.ts` | Which of its zone's finishes a wing is done out in |
 | `zones/*.ts` | Each zone's height, enclosure, materials, form, edge odds, footsteps, soundscape and atmosphere, grouped by family |
 | `doors.ts` | Which doorways hang doors, and each zone's kind of door |
 | `oddities.ts`, `strangeness.ts` | Strange things in rooms, and the noise that says how strange a wing is |
@@ -169,8 +170,16 @@ Now and then the world forgets what a place is for. After a room is built and be
     the room's headroom;
   - a tableau of figures frozen around a supper table, a family, a congregation, a sleeper, a vigil or an
     embrace;
+- animals cast in stone, bronze or plaster:
+  - a beast life size where no beast belongs, such as a horse in an office or a bull in a pool hall;
+  - a procession nose to tail, a herd, or an audience of animals turned to a painting;
+  - a small animal as big as a car, or a whole ark of them the size of mice;
+  - a sphinx or a winged bull, a beast buried to its back in the floor, or one under a dust sheet;
+  - water animals adrift in a pool, birds hung turning from the ceiling, animals stacked on one another's
+    backs, someone kneeling by a dog lying down;
+- empty plinths, a hall of statues, a statue facing a mirror, a sculptor's form with no subject;
 - paintings on an easel or the walls, of faceless portraits, corridors, shores, windows and houses at night,
-  some turned to face the wall.
+  some turned to face the wall, or a row of easels all turned to the same wall.
 
 How strange a place gets follows a slow `strangenessAt` noise over the world, so whole wings stay ordinary
 while others drift into the uncanny. The odds and wing size are in `oddityConfig`. Oddities draw on their own
@@ -179,9 +188,29 @@ where it cannot happen, and a `place(context, random)` that returns false when i
 
 Every room is also dressed after it is built (`dressing.ts`), on a random stream of its own. Each zone has
 its own odds of art (`artworks.ts`), furniture from a wide catalogue (`furnishings.ts`) and tableaux. Things
-are left on furniture tops by `leftBehind.ts`. The home furniture lives in `construction/props/homeProps.ts`.
-Statues, figures and colossi are in `construction/props/sculptureProps.ts` and `figures.ts`. Props can be
+are left on furniture tops by `leftBehind.ts`. The home furniture lives in `construction/props/homeProps.ts`
+and `homeFurniture.ts`, and the small things left about in `smallThings.ts` and `curios.ts`.
+Statues, figures and colossi are in `construction/props/sculptureProps.ts` and `figures.ts`. Animals are in
+`animals.ts`: eighteen species, from a horse to a snake, each in its own poses and sometimes dreamt strange,
+drawn out thin, bored through, melting, many-legged, two-headed or headless. Props can be
 tilted and scaled (`PropPlacement.pose`), and their colliders scale with them.
+
+Where the world frays, ordinary things come apart too, the ways its statues do. Any prop drawn in its own
+frame may be melted into a puddle of itself, twisted, sliced into sliding slabs, pixelated into drifting
+blocks, swollen with growths, stretched too tall, bored through or doubled
+(`construction/sculpt/propDecay.ts`). The odds rise with the strangeness of the wing, and more at the end of a
+dead end (`ChunkContext.withFrame`). They are seeded by where the prop stands, so no room's own stream
+shifts, and never reach home. Only a thing standing on its own comes apart: nothing walked on, no door,
+nothing the size of a room. A room may ask for it outright with `PropPlacement.decay`, or keep a prop whole
+with `decay: 'whole'`.
+
+## Finishes
+
+A zone may list `finishes`, other sets of floor, ceiling and wall materials, besides its own `materials`. Each
+wing of the world (the same wings that take one level, `elevation.ts`) is done out in one of them, so the
+offices are carpet in one building and something else in the next (`finishes.ts`). The choice is made when a
+chunk is first committed and kept in its record (`finish`), so a visited room keeps its finish; older saves
+read as the zone's own materials. Open land keeps its own ground under every finish.
 
 ## Unease
 

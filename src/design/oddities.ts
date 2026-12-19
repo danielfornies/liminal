@@ -13,8 +13,21 @@ import {
     addTinyDoor,
     type DoorwayFill,
 } from '../construction/elements/surreal';
+import {
+    type AnimalPose,
+    type AnimalSpecies,
+    addAnimal,
+    animalExtent,
+    animalPoses,
+    animalSeat,
+    animalVisionOf,
+    drawAnimal,
+    pickAnimal,
+    waterAnimals,
+} from '../construction/props/animals';
 import { addStrayCar, addStretchedCar, stretchedCarLength } from '../construction/props/car';
 import { addArcadeCabinet, addVendingMachine } from '../construction/props/cityProps';
+import { addFigure } from '../construction/props/figures';
 import {
     addArmchair,
     addBed,
@@ -54,7 +67,15 @@ import {
 } from '../construction/props/officeProps';
 import { addSwingSet } from '../construction/props/outdoorProps';
 import { addBucket, addSaunaStove } from '../construction/props/saunaProps';
-import { addDollhouse, addEasel, addPram, addRockingHorse, addTricycle } from '../construction/props/sculptureProps';
+import {
+    addDollhouse,
+    addEasel,
+    addEmptyPlinth,
+    addPram,
+    addRockingHorse,
+    addTricycle,
+    type PlinthRemains,
+} from '../construction/props/sculptureProps';
 import { addBench, addLounger, addPlant } from '../construction/props/spaProps';
 import { lerp } from '../shared/math';
 import { typedKeys } from '../shared/objects';
@@ -69,8 +90,10 @@ import {
     addTableau,
     artHeadroom,
     hangPaintings,
+    linePlinths,
     paintingSubjects,
     pickPiece,
+    pieceOf,
     placePiece,
 } from './artworks';
 import { indoorStyle } from './doors';
@@ -455,8 +478,16 @@ const doorFill = (random: SeededRandom): DoorwayFill => random.weighted({ light:
 const widestWater = (context: ChunkContext): FloorRegion | undefined =>
     [...context.waterFloors].sort((a, b) => rectArea(b) - rectArea(a))[0];
 
-/** A point inside the water floor `region` with `half` to spare all round, or none. */
-const pointInWater = (region: FloorRegion, random: SeededRandom, half: number): Vec2 | undefined => {
+/**
+ * A point inside the water floor `region` with `half` to spare all round, off the ways the room keeps clear
+ * (a flooded passage is water from wall to wall), or none.
+ */
+const pointInWater = (
+    context: ChunkContext,
+    region: FloorRegion,
+    random: SeededRandom,
+    half: number,
+): Vec2 | undefined => {
     if (region.x1 - region.x0 < half * 2 + 0.4 || region.z1 - region.z0 < half * 2 + 0.4) return undefined;
 
     for (let attempt = 0; attempt < 12; attempt++) {
@@ -470,6 +501,7 @@ const pointInWater = (region: FloorRegion, random: SeededRandom, half: number): 
             [point[0] - half, point[1] + half],
             [point[0] + half, point[1] + half],
         ];
+        if (context.isKeptClear(point, half * Math.SQRT2)) continue;
         if (corners.every((corner) => regionContains(region, corner))) return point;
     }
     return undefined;
@@ -482,7 +514,7 @@ const pointInWater = (region: FloorRegion, random: SeededRandom, half: number): 
 const doorToNowhere = (context: ChunkContext, random: SeededRandom): boolean => {
     const water = widestWater(context);
     if (water && random.chance(0.6)) {
-        const position = pointInWater(water, random, 0.9);
+        const position = pointInWater(context, water, random, 0.9);
         if (position) {
             const turns = randomTurns(random);
             addDoorToNowhere(
@@ -752,7 +784,7 @@ const drift = (context: ChunkContext, random: SeededRandom): boolean => {
     let placed = 0;
     for (let item = 0; item < count; item++) {
         const stray = random.pick(floaters);
-        const position = pointInWater(water, random, Math.max(...stray.size) / 2 + 0.2);
+        const position = pointInWater(context, water, random, Math.max(...stray.size) / 2 + 0.2);
         // Each piece drifts clear of the pool's steps, of anything standing in it and of the pieces before it.
         const reach = { bottom: water.height, top: worldConfig.waterLevel + 1 };
         // Drifted any way round, a piece reaches as far as its corners.
@@ -914,12 +946,437 @@ const paintings = (context: ChunkContext, random: SeededRandom): boolean => {
     );
 };
 
+// ---------------------------------------------------------------------------------------------------------
+// Animals in stone
+
+/** What an animal that should not be here is cast in. */
+const beastMaterials = [
+    'plasterCast',
+    'plasterCast',
+    'bronze',
+    'marbleStatuary',
+    'basalt',
+    'terracotta',
+    'limestone',
+] as const;
+
+const bigBeasts: readonly AnimalSpecies[] = ['horse', 'bull', 'stag', 'lion', 'bear', 'elephant', 'dog', 'wolf', 'ram'];
+const smallBeasts: readonly AnimalSpecies[] = ['cat', 'hare', 'owl', 'dog', 'tortoise', 'ram', 'heron', 'swan'];
+
+/** A beast, life size, where no beast belongs: a horse in an office, a bull in a pool hall; now and then dreamt strange. */
+const strayAnimal = (context: ChunkContext, random: SeededRandom): boolean => {
+    const room = headroom(context);
+    for (let attempt = 0; attempt < 4; attempt++) {
+        const { species, pose } = pickAnimal(random, random.chance(0.6) ? bigBeasts : smallBeasts);
+        const vision = animalVisionOf(random, species, pose, 0.3);
+        if (vision.height > room - 0.1) continue;
+
+        const { half } = animalExtent(species, pose, vision.style);
+        const { turns, pose: tilt, elevation } = strangePose(context, random, vision.height);
+        const position = claimFreeSpot(context, random, halfOf([half[0] * 2 + 0.2, half[1] * 2 + 0.2], turns, true));
+        if (!position) return false;
+
+        addAnimal(
+            context,
+            { position, turns, pose: tilt, elevation: grounded(context, position, elevation) },
+            { species, pose, material: random.pick(beastMaterials), style: vision.style, decay: vision.decay },
+        );
+        return true;
+    }
+    return false;
+};
+
+/** A procession of animal statues crossing a room, nose to tail, all bound the same way. */
+const herd = (context: ChunkContext, random: SeededRandom): boolean => {
+    const count = random.integer(3, 5);
+    const mixed = random.chance(0.4);
+    const first = pickAnimal(random, bigBeasts);
+    const scale = random.range(0.6, 0.85);
+    const beasts = Array.from({ length: count }, () => {
+        const beast = mixed ? pickAnimal(random, bigBeasts) : first;
+        const pose: AnimalPose = animalPoses[beast.species].includes('standing') ? 'standing' : beast.pose;
+        return { species: beast.species, pose, extent: animalExtent(beast.species, pose) };
+    });
+    if (Math.max(...beasts.map(({ extent }) => extent.height * scale)) > headroom(context) - 0.1) return false;
+
+    const gap = 0.25;
+    const lengths = beasts.map(({ extent }) => extent.length * scale + gap);
+    const total = lengths.reduce((sum, length) => sum + length, 0);
+    const width = Math.max(...beasts.map(({ extent }) => extent.half[0])) * scale + 0.15;
+    const turns = randomTurns(random);
+    const center = claimFreeSpot(context, random, halfOf([total, width * 2], turns, false), { clearance: 0.7 });
+    if (!center) return false;
+
+    const material = random.pick(beastMaterials);
+    context.withFrame({ position: center, turns }, () => {
+        let x = -total / 2;
+        for (const [index, { species, pose }] of beasts.entries()) {
+            x += lengths[index] / 2;
+            addAnimal(
+                context,
+                { position: [x, random.range(-0.06, 0.06)], turns: 1, pose: { scale, yaw: random.range(-0.05, 0.05) } },
+                { species, pose, material, scale },
+            );
+            x += lengths[index] / 2;
+        }
+    });
+    return true;
+};
+
+/** A sphinx, a winged bull, a ram with a man's face: an animal carved with a human head. */
+const chimera = (context: ChunkContext, random: SeededRandom): boolean => {
+    const species = random.pick<AnimalSpecies>(['lion', 'lion', 'bull', 'horse', 'ram', 'dog', 'stag']);
+    const pose: AnimalPose = species === 'lion' || random.chance(0.15) ? 'lying' : 'standing';
+    const { half, height } = animalExtent(species, pose, 'headless');
+    const scale = Math.min(random.range(0.9, 1.5), (headroom(context) - 0.5) / (height + 0.3));
+    if (scale < 0.8) return false;
+
+    const turns = randomTurns(random);
+    const position = claimFreeSpot(
+        context,
+        random,
+        halfOf([half[0] * 2 * scale + 0.4, half[1] * 2 * scale + 0.4], turns, false),
+        {
+            clearance: 0.8,
+        },
+    );
+    if (!position) return false;
+
+    const plinth = random.chance(0.5);
+    addAnimal(
+        context,
+        { position, turns, elevation: grounded(context, position, 0) },
+        {
+            species,
+            pose,
+            material: random.pick(beastMaterials),
+            humanHead: true,
+            scale,
+            plinth: plinth ? 'basalt' : undefined,
+            plinthHeight: plinth ? 0.3 : 0,
+        },
+    );
+    return true;
+};
+
+/** A small animal as big as a car, or a whole ark of them each the size of a mouse, scattered over the floor. */
+const wrongScaleAnimal = (context: ChunkContext, random: SeededRandom): boolean => {
+    if (random.chance(0.45)) {
+        const count = random.integer(4, 6);
+        const center = claimFreeSpot(context, random, [1, 1], { clearance: 0.3 });
+        if (!center) return false;
+
+        const material = random.pick(beastMaterials);
+        context.withFrame({ position: center, turns: 0 }, () => {
+            for (let beast = 0; beast < count; beast++) {
+                const { species, pose } = pickAnimal(random, [...bigBeasts, ...smallBeasts]);
+                const angle = random.range(0, Math.PI * 2);
+                const reach = random.range(0.1, 0.8);
+                const scale = random.range(0.08, 0.14);
+                context.withFrame(
+                    {
+                        position: [Math.cos(angle) * reach, Math.sin(angle) * reach],
+                        turns: 0,
+                        pose: { scale, yaw: random.range(-3, 3) },
+                    },
+                    () => drawAnimal(context.mesh, species, pose, material),
+                );
+            }
+        });
+        return true;
+    }
+    const { species, pose } = pickAnimal(random, ['cat', 'hare', 'tortoise', 'owl', 'dog', 'swan', 'carp']);
+    const { half, height } = animalExtent(species, pose);
+    const scale = Math.min(random.range(3, 6), (headroom(context) - 0.3) / height, 3.4 / Math.max(...half));
+    if (scale < 2.2) return false;
+
+    const turns = randomTurns(random);
+    const position = claimFreeSpot(context, random, halfOf([half[0] * 2 * scale, half[1] * 2 * scale], turns, true));
+    if (!position) return false;
+
+    addAnimal(
+        context,
+        { position, turns, pose: { yaw: random.range(-0.4, 0.4) } },
+        { species, pose, material: random.pick(beastMaterials), scale },
+    );
+    return true;
+};
+
+/** Rows of animals sitting, or standing, all turned to a painting on an easel, as an audience. */
+const animalAudience = (context: ChunkContext, random: SeededRandom): boolean => {
+    const [columns, rows] = [random.integer(2, 3), random.integer(2, 2)];
+    const species = random.pick<AnimalSpecies>(['dog', 'cat', 'hare', 'ram', 'owl']);
+    const pose: AnimalPose = animalPoses[species].includes('sitting') ? 'sitting' : 'standing';
+    const spacing = species === 'ram' ? 0.95 : 0.7;
+    const turns = randomTurns(random);
+    const [width, depth] = [columns * spacing, rows * spacing + 2.2];
+    const center = claimFreeSpot(context, random, halfOf([width, depth], turns, false), { clearance: 0.7 });
+    if (!center) return false;
+
+    const material = random.pick(beastMaterials);
+    context.withFrame({ position: center, turns }, () => {
+        addEasel(context, { position: [0, depth / 2 - 0.6], turns: 2 }, random.pick(paintingSubjects));
+        for (let row = 0; row < rows; row++)
+            for (let column = 0; column < columns; column++)
+                addAnimal(
+                    context,
+                    {
+                        position: [(column - (columns - 1) / 2) * spacing, -depth / 2 + 0.4 + row * spacing],
+                        turns: 0,
+                        pose: { yaw: random.range(-0.1, 0.1) },
+                    },
+                    { species, pose, material, scale: 0.8 },
+                );
+    });
+    return true;
+};
+
+/** A beast buried to the back in the floor, the ridge of its spine and its head breaking the ground. */
+const beastInFloor = (context: ChunkContext, random: SeededRandom): boolean => {
+    const room = headroom(context);
+    const piece = pieceOf(context, random, 'buriedBeast', room);
+    return piece ? placePiece(context, random, piece, { clearance: 1 }) : false;
+};
+
+/** Water animals, cast, drifting where the pool is: a heron wading, a carp turned on its side, a swan, a whale far too small. */
+const drownedAnimals = (context: ChunkContext, random: SeededRandom): boolean => {
+    const water = widestWater(context);
+    if (!water) return false;
+
+    let placed = 0;
+    for (let item = 0; item < random.integer(1, 3); item++) {
+        const { species, pose } = pickAnimal(random, waterAnimals);
+        const scale = species === 'whale' ? random.range(0.25, 0.4) : random.range(0.8, 1.1);
+        const { half, height } = animalExtent(species, pose);
+        const radius = Math.max(...half) * scale + 0.2;
+        const position = pointInWater(context, water, random, radius);
+        const reach = { bottom: water.height, top: worldConfig.waterLevel + 1 };
+        if (!position || !context.isFloorClear(position, radius * 1.2, reach, water.height)) continue;
+
+        addAnimal(
+            context,
+            {
+                position,
+                turns: randomTurns(random),
+                elevation: worldConfig.waterLevel - height * scale * random.range(0.25, 0.5),
+                pose: { yaw: random.range(-1, 1), pitch: random.range(-0.15, 0.15), roll: random.range(-0.3, 0.3) },
+            },
+            { species, pose, material: random.pick(beastMaterials), scale },
+        );
+        placed++;
+    }
+    return placed > 0;
+};
+
+/** Plinths in a row with nothing on them but what was left: a pair of feet, rubble, a cloth, a wreath. */
+const emptyPlinths = (context: ChunkContext, random: SeededRandom): boolean => {
+    const count = random.integer(2, 4);
+    const turns = randomTurns(random);
+    const spacing = 1.2;
+    const center = claimFreeSpot(context, random, halfOf([count * spacing, 0.9], turns, false), { clearance: 0.7 });
+    if (!center) return false;
+
+    const material = random.pick(['marbleWhite', 'basalt', 'concrete', 'sandstone'] as const);
+    context.withFrame({ position: center, turns }, () => {
+        for (let plinth = 0; plinth < count; plinth++)
+            addEmptyPlinth(
+                context,
+                { position: [(plinth - (count - 1) / 2) * spacing, 0], turns: 0 },
+                {
+                    material,
+                    remains: random.pick<PlinthRemains>(['none', 'feet', 'rubble', 'cloth', 'wreath', 'urn', 'sandal']),
+                },
+            );
+    });
+    return true;
+};
+
+/** A twisted column, a cube bored three ways, two rings linked: a sculptor's form with no subject. */
+const strangeForm = (context: ChunkContext, random: SeededRandom): boolean => {
+    const piece = pieceOf(context, random, 'abstractForm');
+    return piece ? placePiece(context, random, piece, { averted: random.chance(0.3) }) : false;
+};
+
+/** A hall of statues set along the walls where there should be none. */
+const hallOfStatues = (context: ChunkContext, random: SeededRandom): boolean =>
+    linePlinths(context, random, random.integer(2, 3), random.chance(0.15) ? 'large' : 'small') > 1;
+
+/** A statue and a standing mirror set to face each other, a step apart. */
+const mirrorStatue = (context: ChunkContext, random: SeededRandom): boolean => {
+    const piece = pieceOf(context, random, random.chance(0.5) ? 'statue' : 'animal');
+    if (!piece || piece.half[0] > 0.9 || piece.half[1] > 0.9) return false;
+
+    const turns = randomTurns(random);
+    const gap = piece.half[1] + 0.55;
+    const center = claimFreeSpot(context, random, halfOf([1.6, gap * 2 + 0.6], turns, false), { clearance: 0.7 });
+    if (!center) return false;
+
+    context.withFrame({ position: center, turns }, () => {
+        piece.draw({ position: [0, -gap / 2 + 0.1], turns: 0 });
+        addStandingMirror(context, { position: [0, gap / 2 + 0.3], turns: 2 });
+    });
+    return true;
+};
+
+/** Easels in a row, every canvas a different picture, all turned to the same wall. */
+const easels = (context: ChunkContext, random: SeededRandom): boolean => {
+    const count = random.integer(2, 4);
+    const turns = randomTurns(random);
+    const center = claimFreeSpot(context, random, halfOf([count * 1.1, 1.2], turns, false), { clearance: 0.7 });
+    if (!center) return false;
+
+    context.withFrame({ position: center, turns }, () => {
+        for (let easel = 0; easel < count; easel++)
+            addEasel(
+                context,
+                { position: [(easel - (count - 1) / 2) * 1.1, 0], turns: 0, pose: { yaw: random.range(-0.12, 0.12) } },
+                random.pick(paintingSubjects),
+            );
+    });
+    return true;
+};
+
+/** Birds cast in metal hung at different heights from fine cables out of the ceiling, turning slowly if the air moves. */
+const birdMobile = (context: ChunkContext, random: SeededRandom): boolean => {
+    if (!flatCeilingZones.includes(context.info.record.zone) || context.ceilingHeight < 2.8) return false;
+
+    const center = claimFreeSpot(context, random, [0.95, 0.95], { clearance: 0.2 });
+    if (!center || !ceilingClear(context, rectAround(center, 1.1, 1.1))) return false;
+
+    const count = random.integer(4, 6);
+    const material = random.pick(['bronze', 'chrome', 'plasterCast', 'porcelain', 'pewter'] as const);
+    const top = context.ceilingHeight;
+    context.withFrame({ position: center, turns: 0 }, () => {
+        for (let bird = 0; bird < count; bird++) {
+            const species = random.pick<AnimalSpecies>(['owl', 'swan', 'heron', 'owl', 'hare', 'carp']);
+            const { height } = animalExtent(species, 'standing');
+            const scale = random.range(0.28, 0.45);
+            const angle = (bird / count) * Math.PI * 2 + random.range(-0.3, 0.3);
+            const reach = random.range(0.2, 0.8);
+            const [x, z] = [Math.cos(angle) * reach, Math.sin(angle) * reach];
+            const y = random.range(1.9, top - 0.6 - height * scale);
+            context.withFrame(
+                {
+                    position: [x, z],
+                    turns: 0,
+                    elevation: y,
+                    pose: { scale, yaw: random.range(-3, 3), roll: random.range(-0.2, 0.2) },
+                },
+                () =>
+                    drawAnimal(
+                        context.mesh,
+                        species,
+                        animalPoses[species].includes('standing') ? 'standing' : 'sitting',
+                        material,
+                    ),
+            );
+            context.mesh.tube('metalDark', [x, y + height * scale * 0.9, z], [x, top, z], 0.004, 4);
+        }
+    });
+    return true;
+};
+
+/** Animals standing on one another's backs, as the town musicians do: a horse, a dog, a cat, an owl. */
+const stackedAnimals = (context: ChunkContext, random: SeededRandom): boolean => {
+    const base = random.pick<AnimalSpecies>(['horse', 'bull', 'bear', 'elephant', 'stag']);
+    const tiers = random.pick<AnimalSpecies[]>([
+        ['dog', 'cat', 'owl'],
+        ['ram', 'hare'],
+        ['dog', 'owl'],
+        ['cat', 'owl', 'hare'],
+    ]);
+    const baseScale = random.range(0.75, 1);
+    const stack: { species: AnimalSpecies; pose: AnimalPose; scale: number; y: number; z: number }[] = [];
+    let [y, z, scale] = [0, 0, baseScale];
+    for (const species of [base, ...tiers]) {
+        const pose: AnimalPose = animalPoses[species].includes('standing') ? 'standing' : 'sitting';
+        stack.push({ species, pose, scale, y, z });
+        const [, seatY, seatZ] = animalSeat(species, pose);
+        y += seatY * scale - 0.03;
+        z += seatZ * scale;
+        scale *= 0.62;
+    }
+    const top = stack[stack.length - 1];
+    if (y + animalExtent(top.species, top.pose).height * top.scale > headroom(context) - 0.1) return false;
+
+    const { half } = animalExtent(base, 'standing');
+    const turns = randomTurns(random);
+    const center = claimFreeSpot(
+        context,
+        random,
+        halfOf([half[0] * 2 * baseScale + 0.3, half[1] * 2 * baseScale + 0.3], turns, false),
+        {
+            clearance: 0.8,
+        },
+    );
+    if (!center) return false;
+
+    const material = random.pick(beastMaterials);
+    context.withFrame({ position: center, turns }, () => {
+        addAnimal(
+            context,
+            { position: [0, 0], turns: 0 },
+            { species: base, pose: 'standing', material, scale: baseScale },
+        );
+        for (const tier of stack.slice(1))
+            context.withFrame({ position: [0, tier.z], turns: 0, elevation: tier.y, pose: { scale: tier.scale } }, () =>
+                drawAnimal(context.mesh, tier.species, tier.pose, material),
+            );
+    });
+    return true;
+};
+
+/** A beast under a dust sheet: only the shape of a back, a neck and a head in folds of cloth. */
+const veiledBeast = (context: ChunkContext, random: SeededRandom): boolean => {
+    const { species, pose } = pickAnimal(random, bigBeasts);
+    const { half, height } = animalExtent(species, pose, 'melting');
+    if (height > headroom(context) - 0.1) return false;
+
+    const turns = randomTurns(random);
+    const position = claimFreeSpot(context, random, halfOf([half[0] * 2 + 0.3, half[1] * 2 + 0.3], turns, false));
+    if (!position) return false;
+
+    addAnimal(context, { position, turns }, { species, pose, material: 'linen', style: 'melting' });
+    return true;
+};
+
+/** Someone kneeling by a dog or a horse lying down, a hand on its side, both cast in the same plaster. */
+const mourningPet = (context: ChunkContext, random: SeededRandom): boolean => {
+    const species = random.pick<AnimalSpecies>(['dog', 'dog', 'horse', 'cat', 'wolf']);
+    const { half } = animalExtent(species, 'lying');
+    const turns = randomTurns(random);
+    const center = claimFreeSpot(context, random, halfOf([half[0] * 2 + 1.3, half[1] * 2 + 0.4], turns, false), {
+        clearance: 0.7,
+    });
+    if (!center) return false;
+
+    const material = random.pick(['plasterCast', 'plasterCast', 'marbleStatuary', 'bronze'] as const);
+    context.withFrame({ position: center, turns }, () => {
+        addAnimal(context, { position: [-0.3, 0], turns: 0 }, { species, pose: 'lying', material });
+        addFigure(
+            context,
+            { position: [half[0] + 0.45, 0.05], turns: 3 },
+            { pose: random.pick(['kneeling', 'huddled', 'mourning'] as const), material },
+        );
+    });
+    return true;
+};
+
 type Oddity = {
     /** Relative odds in a given room; 0 when it cannot happen there. */
     weight: (context: ChunkContext) => number;
     /** Puts it in the room, drawing from `random`; false when it found no place. */
     place: (context: ChunkContext, random: SeededRandom) => boolean;
 };
+
+/**
+ * Odds that fall to nothing in a room already near its triangle budget: for oddities that set down several
+ * sculptures at once, each as heavy as a room's furniture.
+ */
+const unlessCrowded =
+    (weight: (context: ChunkContext) => number) =>
+    (context: ChunkContext): number =>
+        context.mesh.triangleCount > 26_000 ? 0 : weight(context);
 
 const oddities = {
     strayObject: { weight: () => 5, place: strayObject },
@@ -957,8 +1414,33 @@ const oddities = {
         weight: (context) => (context.isOutdoor ? 2.8 : headroom(context) > 5 ? 2 : headroom(context) > 2.4 ? 1.1 : 0),
         place: colossus,
     },
-    tableau: { weight: (context) => (headroom(context) > 2.2 ? (context.isOutdoor ? 1.2 : 2.2) : 0), place: tableau },
+    tableau: {
+        weight: unlessCrowded((context) => (headroom(context) > 2.2 ? (context.isOutdoor ? 1.2 : 2.2) : 0)),
+        place: tableau,
+    },
     paintings: { weight: (context) => (context.isOutdoor ? 0.7 : 1.8), place: paintings },
+    strayAnimal: { weight: (context) => (headroom(context) > 1.4 ? 3 : 0), place: strayAnimal },
+    herd: { weight: unlessCrowded((context) => (headroom(context) > 1.8 ? 1.2 : 0)), place: herd },
+    chimera: { weight: (context) => (headroom(context) > 2 ? 1.4 : 0), place: chimera },
+    wrongScaleAnimal: { weight: () => 1.1, place: wrongScaleAnimal },
+    animalAudience: { weight: unlessCrowded((context) => (headroom(context) > 1.6 ? 1 : 0)), place: animalAudience },
+    beastInFloor: {
+        weight: (context) => (context.isOutdoor ? 1.6 : headroom(context) > 2.4 ? 1 : 0),
+        place: beastInFloor,
+    },
+    drownedAnimals: { weight: (context) => (context.waterFloors.length ? 3 : 0), place: drownedAnimals },
+    emptyPlinths: { weight: (context) => (headroom(context) > 1.6 ? 1.2 : 0), place: emptyPlinths },
+    strangeForm: { weight: (context) => (headroom(context) > 2 ? 1.6 : 0), place: strangeForm },
+    hallOfStatues: { weight: unlessCrowded((context) => (headroom(context) > 2.3 ? 1.2 : 0)), place: hallOfStatues },
+    mirrorStatue: { weight: (context) => (headroom(context) > 2.2 ? 1 : 0), place: mirrorStatue },
+    easels: { weight: () => 0.9, place: easels },
+    birdMobile: {
+        weight: (context) => (isIndoor(context) && flatCeilingZones.includes(context.info.record.zone) ? 1.1 : 0),
+        place: birdMobile,
+    },
+    stackedAnimals: { weight: unlessCrowded((context) => (headroom(context) > 2.8 ? 0.9 : 0)), place: stackedAnimals },
+    veiledBeast: { weight: (context) => (headroom(context) > 1.6 ? 1 : 0), place: veiledBeast },
+    mourningPet: { weight: () => 0.9, place: mourningPet },
 } satisfies Record<string, Oddity>;
 
 export type OddityId = keyof typeof oddities;

@@ -33,8 +33,16 @@ import {
     addServiceTrolley,
     addUrn,
 } from '../../construction/props/grandProps';
-import { addCoatStand, addDiningTable, addSuitcases } from '../../construction/props/homeProps';
+import {
+    addBookcase,
+    addCoatStand,
+    addDiningTable,
+    addSofa,
+    addSuitcases,
+    addWardrobe,
+} from '../../construction/props/homeProps';
 import { addDesk } from '../../construction/props/officeProps';
+import { addBunkBed } from '../../construction/props/salonProps';
 import { addWashstand } from '../../construction/props/serviceProps';
 import { addPlant } from '../../construction/props/spaProps';
 import { paintingMaterials } from '../../materials/catalog/artMaterials';
@@ -49,6 +57,8 @@ import { againstAWall } from '../seating';
 import { spiralOf, stairLookFor, stairOf } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
+import { maybeDaylight } from './grandKit';
+import { hotelRoomArchetypes } from './hotelRooms';
 import {
     buildStairHall,
     climbTo,
@@ -409,6 +419,12 @@ const diningRoom: Archetype = {
         const { frame, along, across, rect } = placeHall(context, [8, 11], 0.4);
         const plan = layFloorPlan(context, publicRooms, { halls: [rect] });
         buildFloorPlan(context, plan, { leaf: 'woodPanel', casing: 'doorFrame', leafOpen: 0.8 });
+        const daylit = maybeDaylight(context, 0.45, {
+            walls: 1,
+            glass: ['backlitPanesWarm', 'backlitLeaded', 'backlitMilk'],
+            layout: 'tall',
+            frame: 'brass',
+        });
         const [a0, a1] = along;
         const [c0, c1] = across;
         // One hall, one kind of table: dark panelled wood, teak, or the pale laminate of a dining car.
@@ -429,7 +445,7 @@ const diningRoom: Archetype = {
             }
         }
         for (const at of [a0 + (a1 - a0) / 4, (a0 + a1) / 2, a0 + ((a1 - a0) * 3) / 4])
-            if (random.chance(0.85))
+            if (random.chance(daylit ? 0.3 : 0.85))
                 addChandelier(context, frame.point(at, (c0 + c1) / 2), context.ceilingHeight - 0.9, 0.6);
         // Chairs pushed back from the tables, one on its side, a trolley left in the aisle.
         for (let chair = 0; chair < random.integer(0, 4); chair++) {
@@ -597,10 +613,51 @@ const layRunners = (context: ChunkContext, plan: FloorPlan): void => {
     }
 };
 
+/**
+ * A guest room that is not the ordinary one: a bunk room for a family, a suite with a sofa and a wardrobe, a
+ * study with a desk and shelves where no one slept. Returns whether it furnished the room.
+ */
+const furnishOtherGuestRoom = (context: ChunkContext, room: PlanRoom, back: Side): boolean => {
+    const { random } = context;
+    const kind = random.weighted({ bunk: 1, suite: 1.4, study: 0.9, twin: 1.2 });
+    const [left, right] = sideWallsOf(back);
+    if (kind === 'bunk') {
+        const bunk = claimAgainstRoomWall(context, room.rect, left, [1.2, 2.2], 1.1, random.range(-0.5, 0.5));
+        const other = claimAgainstRoomWall(context, room.rect, right, [1.2, 2.2], 1.1, random.range(-0.5, 0.5));
+        if (bunk) addBunkBed(context, bunk);
+        if (other && random.chance(0.6)) addBunkBed(context, other);
+        return Boolean(bunk);
+    }
+    if (kind === 'twin') {
+        const first = claimAgainstRoomWall(context, room.rect, back, [1.7, 2.2], 1.15, -0.9);
+        const second = claimAgainstRoomWall(context, room.rect, back, [1.7, 2.2], 1.15, 0.9);
+        if (first) addBed(context, first, 'quilt');
+        if (second) addBed(context, second, 'quilt');
+        return Boolean(first || second);
+    }
+    if (kind === 'suite') {
+        const bed = claimAgainstRoomWall(context, room.rect, back, [1.7, 2.2], 1.15, random.range(-0.3, 0.3));
+        if (bed) addBed(context, bed);
+        const sofa = claimAgainstRoomWall(context, room.rect, left, [1.8, 0.9], 0.5, random.range(-0.4, 0.4));
+        if (sofa) addSofa(context, sofa, random.pick(['velvet', 'grandVelvetGreen', 'damask'] as const), 1.8);
+        const wardrobe = claimAgainstRoomWall(context, room.rect, right, [1.2, 0.7], 0.4, random.range(-0.4, 0.4));
+        if (wardrobe) addWardrobe(context, wardrobe, 'grandOak');
+        return Boolean(bed || sofa || wardrobe);
+    }
+    const desk = claimAgainstRoomWall(context, room.rect, back, [1.5, 0.75], 1.2, random.range(-0.4, 0.4));
+    if (desk) addDesk(context, desk);
+    const shelves = claimAgainstRoomWall(context, room.rect, left, [1.2, 0.5], 0.3, random.range(-0.4, 0.4));
+    if (shelves) addBookcase(context, shelves, 1.2, 'grandOak');
+    const chair = claimAgainstRoomWall(context, room.rect, right, [0.9, 0.9], 0.5, random.range(-0.4, 0.4));
+    if (chair) addArmchair(context, nudged(random, chair, 0.4, 0.05));
+    return Boolean(desk || shelves);
+};
+
 /** The bed against the back wall with a lamp by it, sometimes a trolley left behind. Returns the lights it gave. */
 const furnishGuestRoom = (context: ChunkContext, room: PlanRoom, lampsLeft: number): number => {
     const { random } = context;
     const back = backWallOf(room);
+    if (random.chance(0.3) && furnishOtherGuestRoom(context, room, back)) return 0;
     const shift = random.range(-0.4, 0.4);
     const bed = claimAgainstRoomWall(context, room.rect, back, [1.7, 2.2], 1.15, shift);
     if (!bed) return 0;
@@ -862,4 +919,5 @@ export const hotelArchetypes = {
     hotelWing,
     ballroomGallery,
     diningRoom,
+    ...hotelRoomArchetypes,
 } satisfies Record<string, Archetype>;

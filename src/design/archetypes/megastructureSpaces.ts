@@ -34,7 +34,7 @@ const deckTop = 0.03;
  * A grated bridge over a void: `deck` the rect it covers, railed along `rails` (segments over the void, so
  * that it is stepped onto freely from either end).
  */
-const addBridge = (context: ChunkContext, deck: Rect, rails: [Vec2, Vec2][]): void => {
+export const addBridge = (context: ChunkContext, deck: Rect, rails: [Vec2, Vec2][]): void => {
     addSlab(context, cornersOf(deck), deckTop, {
         thickness: 0.5,
         material: 'grating',
@@ -96,7 +96,12 @@ const dropCables = (context: ChunkContext, area: Rect, lowest: number): void => 
  * guard along its rim (but over `gaps`, where bridges cross it) and nothing to land on that anyone
  * could reach.
  */
-const addChasm = (context: ChunkContext, rect: Rect, depth: number, gaps: Partial<Record<Side, Vec2[]>>): void => {
+export const addChasm = (
+    context: ChunkContext,
+    rect: Rect,
+    depth: number,
+    gaps: Partial<Record<Side, Vec2[]>>,
+): void => {
     const { mesh } = context;
     context.floorHoles.push(rect);
     context.placement.reserve(expandRect(rect, 0.4));

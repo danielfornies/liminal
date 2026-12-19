@@ -45,6 +45,7 @@ import {
     solidSides,
     turnsToward,
 } from './recipes';
+import { surrealDreams } from './surrealDreams';
 
 /** A fluorescent panel set into the floor, shining up: the ceiling's lights, fallen. */
 const addFloorTroffer = (context: ChunkContext, [x, z]: Vec2, axis: Axis): void => {
@@ -616,4 +617,5 @@ export const surrealArchetypes = {
     fieldLivingRoom,
     streetLivingRoom,
     desertLivingRoom,
+    ...surrealDreams,
 } satisfies Record<string, Archetype>;

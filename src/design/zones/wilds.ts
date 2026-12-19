@@ -15,6 +15,11 @@ export const wildZones = {
         wainscotHeight: 1.4,
         form: { cornerRadius: 3.2 },
         materials: { floor: 'forestFloor', ceiling: 'plaster', wallLower: 'mossStone', wallUpper: 'forestThicket' },
+        // Birch trunks packed shoulder to shoulder, or a bank of roots under autumn leaf, or fern.
+        finishes: [
+            { floor: 'forestFloor', ceiling: 'plaster', wallLower: 'birchWall', wallUpper: 'thicketAutumn' },
+            { floor: 'forestFloor', ceiling: 'plaster', wallLower: 'rootBank', wallUpper: 'thicketFern' },
+        ],
         terrain: { amplitude: 1.1 },
         edges: { open: 0.9, wide: 0.1 },
         footsteps: 'grass',
@@ -43,6 +48,11 @@ export const wildZones = {
         wainscotHeight: 0,
         form: { cornerRadius: 1.4 },
         materials: { floor: 'fairGround', ceiling: 'plaster', wallLower: 'fairFence', wallUpper: 'fairFence' },
+        // Hoardings in chalky paint or in teal, or rusted tin.
+        finishes: [
+            { floor: 'fairGround', ceiling: 'plaster', wallLower: 'fairBoards', wallUpper: 'fairBoards' },
+            { floor: 'fairGround', ceiling: 'plaster', wallLower: 'fairTin', wallUpper: 'fairBoardsTeal' },
+        ],
         terrain: { amplitude: 0.25 },
         edges: { open: 0.75, wide: 0.2, wall: 0.05 },
         footsteps: 'gravel',
@@ -70,6 +80,11 @@ export const wildZones = {
         wainscotHeight: 0,
         form: { cornerRadius: 2.6 },
         materials: { floor: 'canyonSand', ceiling: 'plaster', wallLower: 'canyonRock', wallUpper: 'canyonRock' },
+        // The same cliffs in violet and buff sandstone.
+        finishes: [
+            { floor: 'canyonSand', ceiling: 'plaster', wallLower: 'canyonRockViolet', wallUpper: 'canyonRockBuff' },
+            { floor: 'canyonSand', ceiling: 'plaster', wallLower: 'canyonRockBuff', wallUpper: 'canyonRockViolet' },
+        ],
         terrain: { amplitude: 0.5 },
         // The canyon runs on through slots in the rock, and only rarely opens out.
         edges: { wide: 0.62, door: 0.2, open: 0.08, wall: 0.1 },
@@ -99,6 +114,11 @@ export const wildZones = {
         // Rock curves into rock: no corner, no edge where a wall meets the roof or the floor.
         form: { cornerRadius: 3.2, ceilingCove: 2.6, floorCove: 0.8 },
         materials: { floor: 'caveFloor', ceiling: 'caveRock', wallLower: 'caveRockWet', wallUpper: 'caveRock' },
+        // Banded limestone, or dark blocky basalt.
+        finishes: [
+            { floor: 'caveFloor', ceiling: 'caveLimestone', wallLower: 'caveLimestone', wallUpper: 'caveLimestone' },
+            { floor: 'caveFloor', ceiling: 'caveBasalt', wallLower: 'caveBasalt', wallUpper: 'caveBasalt' },
+        ],
         // Caverns give onto one another through gaps in the rock, or squeeze down to a crawl.
         edges: { wide: 0.5, door: 0.2, open: 0.15, wall: 0.15 },
         footsteps: 'gravel',

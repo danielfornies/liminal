@@ -464,3 +464,36 @@ export const addFissure = (context: ChunkContext, outline: readonly Vec2[], opti
         }),
     );
 };
+
+/** A spot on the face of a mass of rock: a point at its foot and the unit normal pointing out into the room. */
+export type WallSpot = { point: Vec2; normal: Vec2 };
+
+/**
+ * Up to `count` spots on the walls of the masses at `feet`, each on one straight stretch of a foot's outline
+ * at least `minimum` long and at least 0.6 m from the chunk's own edges, facing away from the mass.
+ */
+export const pickWallSpots = (
+    context: ChunkContext,
+    feet: readonly RockFoot[],
+    count: number,
+    minimum = 0.5,
+): WallSpot[] => {
+    const { random, size } = context;
+    const spots: WallSpot[] = [];
+    for (let attempt = 0; attempt < count * 4 && spots.length < count && feet.length; attempt++) {
+        const foot = random.pick(feet);
+        if (foot.outline.length < 3) continue;
+
+        const index = random.integer(0, foot.outline.length - 1);
+        const [a, b] = [foot.outline[index], foot.outline[(index + 1) % foot.outline.length]];
+        const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const mid: Vec2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        if (length < minimum || Math.min(mid[0], mid[1], size - mid[0], size - mid[1]) < 0.6) continue;
+
+        let normal: Vec2 = [-(b[1] - a[1]) / length, (b[0] - a[0]) / length];
+        if (normal[0] * (mid[0] - foot.center[0]) + normal[1] * (mid[1] - foot.center[1]) < 0)
+            normal = [-normal[0], -normal[1]];
+        spots.push({ point: mid, normal });
+    }
+    return spots;
+};

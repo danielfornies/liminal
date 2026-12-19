@@ -133,19 +133,18 @@ export type CeilingLightOptions = {
     odds: { flickering: number; dead: number };
 };
 
-/** A regular grid of ceiling fixtures, some flickering or dead. */
+/**
+ * A regular grid of ceiling fixtures, some flickering or dead, and most left off where daylight already
+ * lights the room (see {@link ChunkContext.lampsOffAt}): put the daylight in first.
+ */
 export const ceilingLightGrid = (context: ChunkContext, options: CeilingLightOptions, region?: Rect): void => {
     const add = ceilingFixture(options.kind);
     for (const x of gridCenters(context.size, options.spacing)) {
         for (const z of gridCenters(context.size, options.spacing)) {
             const inside = !region || (x > region.x0 && x < region.x1 && z > region.z0 && z < region.z1);
-            if (inside)
-                add(
-                    context,
-                    [x, z],
-                    options.axis,
-                    fixtureState(context.random, options.odds, context.blackoutAt([x, z])),
-                );
+            if (!inside) continue;
+            const state = fixtureState(context.random, options.odds, context.blackoutAt([x, z]));
+            add(context, [x, z], options.axis, context.lampsOffAt([x, z]) ? 'dead' : state);
         }
     }
 };

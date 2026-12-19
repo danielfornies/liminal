@@ -1,6 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { addBacklitCeiling } from '../../construction/elements/backlit';
 import { polar } from '../../construction/elements/organic';
-import { addPool, addRoundPool, type PoolFinish } from '../../construction/elements/pool';
+import { addPool, addRoundPool } from '../../construction/elements/pool';
 import { addSpiralStair } from '../../construction/elements/stairs';
 import { addSkylight } from '../../construction/elements/structure';
 import { addDoorToNowhere, addPaintedSky, addPlainChair } from '../../construction/elements/surreal';
@@ -16,29 +17,14 @@ import {
 import { buildInteriorWall } from '../../construction/walls';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
-import { steadyLight } from '../../types/lights';
 import { sides } from '../../types/world';
 import { facingAlong, turnsToMiddle } from '../seating';
 import { spiralOf, stairLookFor } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
+import { dreamPlaceArchetypes } from './dreamPlaces';
+import { addLightPanel, addPillar, dreamFinishOf } from './dreamRecipes';
 import { anyWay, axisFrame, nudged, preferredAxis, randomTurns } from './recipes';
-
-/** Pale tile under water clearer than water. */
-const dreamFinish: Partial<PoolFinish> = { tile: 'dreamPoolTile', water: 'dreamWater', coping: 'dreamFloor' };
-
-/** A square of soft light set flush in the ceiling, as bright as an overcast sky. */
-const addLightPanel = (context: ChunkContext, [x, z]: Vec2, half: number): void => {
-    const top = context.ceilingHeight - 0.006;
-    context.mesh.level('troffer', rectAround([x, z], half), top, 'down');
-    context.addLight([x, top - 0.5, z], { color: 0xfff6ea, candela: half * half * 14, behavior: steadyLight });
-};
-
-/** A square tiled pillar from `bottom` up to `top`, stopping anyone between those heights. */
-const addPillar = (context: ChunkContext, [x, z]: Vec2, half: number, [bottom, top]: Vec2): void => {
-    context.mesh.box('dreamWall', [x - half, bottom, z - half], [x + half, top, z + half]);
-    context.addBoxCollider(rectAround([x, z], half), { bottom, top });
-};
 
 /** On the dry walk: a lounger left at an angle, a bench, a plant that has outlived everyone. */
 const leaveOnDryWalk = (context: ChunkContext): void => {
@@ -78,7 +64,7 @@ const wadingHall: Archetype = {
             depth,
             copingWidth: 0.3,
             stepsFrom: random.pick(sides),
-            finish: dreamFinish,
+            finish: dreamFinishOf(context),
         });
         const spacing = random.pick([3.6, 4]);
         const lines = [size / 2 - spacing, size / 2, size / 2 + spacing];
@@ -92,15 +78,20 @@ const wadingHall: Archetype = {
             }
         }
         const bays = [size / 2 - spacing / 2, size / 2 + spacing / 2];
-        const skylights = random.chance(0.5);
+        const lighting = random.weighted({ skylights: 2, panels: 2, laylight: 2.4 });
+        if (lighting === 'laylight')
+            addBacklitCeiling(context, rectOf(1.5, 1.5, size - 1.5, size - 1.5), ceilingHeight, {
+                glass: random.pick(['backlitLaylight', 'backlitMilk'] as const),
+            });
         for (const x of bays) {
             for (const z of bays) {
-                if (skylights) addSkylight(context, rectAround([x, z], 1), { mullionSpacing: 1 });
-                else addLightPanel(context, [x, z], 0.8);
+                if (lighting === 'skylights') addSkylight(context, rectAround([x, z], 1), { mullionSpacing: 1 });
+                else if (lighting === 'panels') addLightPanel(context, [x, z], 0.8);
             }
         }
         for (const x of [1.2, size - 1.2]) {
-            for (const z of [1.2, size - 1.2]) if (random.chance(0.5)) addLightPanel(context, [x, z], 0.45);
+            for (const z of [1.2, size - 1.2])
+                if (lighting !== 'laylight' && random.chance(0.5)) addLightPanel(context, [x, z], 0.45);
         }
         leaveOnDryWalk(context);
     },
@@ -119,7 +110,7 @@ const skyBasin: Archetype = {
         const center: Vec2 = [size / 2, size / 2];
         const radius = random.range(4, 4.8);
         const depth = random.range(1.3, 1.6);
-        addRoundPool(context, center, radius, { depth, steps: 3, finish: dreamFinish });
+        addRoundPool(context, center, radius, { depth, steps: 3, finish: dreamFinishOf(context) });
         addPaintedSky(context, rectOf(1.6, 1.6, size - 1.6, size - 1.6));
         addDoorToNowhere(
             context,
@@ -225,7 +216,7 @@ const slideHall: Archetype = {
             depth: 1.8,
             copingWidth: 0.4,
             ladders: [{ side: frame.endSide, along: middle }],
-            finish: dreamFinish,
+            finish: dreamFinishOf(context),
         });
         const hub = frame.point(7.6, middle);
         addSlide(
@@ -252,7 +243,7 @@ const vignettes: Vignette[] = [
             depth: 1.2,
             copingWidth: 0.25,
             stepsFrom: context.random.pick(sides),
-            finish: dreamFinish,
+            finish: dreamFinishOf(context),
         }),
     (context, _bay, center) =>
         addDoorToNowhere(context, { position: center, turns: randomTurns(context.random) }, { fill: 'light' }),
@@ -273,7 +264,7 @@ const vignettes: Vignette[] = [
             );
     },
     (context, _bay, center) =>
-        addPool(context, rectAround(center, 1.9), { depth: 0.4, copingWidth: 0.2, finish: dreamFinish }),
+        addPool(context, rectAround(center, 1.9), { depth: 0.4, copingWidth: 0.2, finish: dreamFinishOf(context) }),
     (context, _bay, center) => {
         if (!context.placement.claim(rectAround(center, 1.2, 0.9))) return;
         addLounger(context, anyWay(context.random, [center[0] - 0.5, center[1]]));
@@ -331,7 +322,10 @@ const tiledQuarters: Archetype = {
     },
 };
 
-export const poolroomArchetypes = { wadingHall, skyBasin, slideHall, tiledQuarters } satisfies Record<
-    string,
-    Archetype
->;
+export const poolroomArchetypes = {
+    wadingHall,
+    skyBasin,
+    slideHall,
+    tiledQuarters,
+    ...dreamPlaceArchetypes,
+} satisfies Record<string, Archetype>;

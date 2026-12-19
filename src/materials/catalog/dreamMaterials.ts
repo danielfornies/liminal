@@ -1,5 +1,6 @@
 import { worldConfig } from '../../design/worldConfig';
 import { type MaterialSpec, recipe } from '../materialSpec';
+import { terrazzoTexture } from '../textures/bathTextures';
 import { paintedSkyTexture } from '../textures/dreamTextures';
 import { glow, grout, hex, swatches, tiles } from './helpers';
 
@@ -33,6 +34,61 @@ const textures = {
         grout: grout('#eef6f4', 0.7),
         roughnessRange: [0.05, 0.15],
     }),
+    dreamButterFloor: tiles({
+        seed: 6201,
+        columns: 10,
+        swatches: swatches(['#f6efc9', 20], ['#f0e8bc', 6], ['#f7f3dc', 2]),
+        groutWidth: 0.07,
+        bevelWidth: 0.1,
+        grout: grout('#d3cca8'),
+        roughnessRange: [0.04, 0.12],
+        brightnessJitter: 0.015,
+    }),
+    dreamButterWall: tiles({
+        seed: 6202,
+        columns: 8,
+        swatches: swatches(['#f8f2d0', 20], ['#f1ebc6', 5]),
+        groutWidth: 0.06,
+        bevelWidth: 0.12,
+        grout: grout('#d6d0ae'),
+        roughnessRange: [0.03, 0.1],
+        brightnessJitter: 0.012,
+    }),
+    dreamButterPool: tiles({
+        seed: 6203,
+        columns: 12,
+        swatches: swatches(['#f2e8b0', 12], ['#ece0a2', 4], ['#f9f1c8', 3]),
+        groutWidth: 0.08,
+        bevelWidth: 0.14,
+        grout: grout('#f6f2dc', 0.7),
+        roughnessRange: [0.05, 0.15],
+    }),
+    dreamMintFloor: recipe(() =>
+        terrazzoTexture({
+            seed: 6204,
+            base: hex('#e2efe8'),
+            chips: [hex('#f7faf6'), hex('#b7d6c8'), hex('#9fc2b6'), hex('#d4e4dc')],
+        }),
+    ),
+    dreamMintWall: tiles({
+        seed: 6205,
+        columns: 8,
+        swatches: swatches(['#dcefe6', 20], ['#d2e8de', 6]),
+        groutWidth: 0.06,
+        bevelWidth: 0.12,
+        grout: grout('#bfd4ca'),
+        roughnessRange: [0.03, 0.1],
+        brightnessJitter: 0.012,
+    }),
+    dreamMintPool: tiles({
+        seed: 6206,
+        columns: 12,
+        swatches: swatches(['#c4e8dc', 12], ['#b4e0d2', 4], ['#d8f2ea', 3]),
+        groutWidth: 0.08,
+        bevelWidth: 0.14,
+        grout: grout('#eaf6f1', 0.7),
+        roughnessRange: [0.05, 0.15],
+    }),
     paintedSky: recipe(() =>
         paintedSkyTexture({
             seed: 94,
@@ -52,6 +108,39 @@ const textures = {
 export const dreamMaterials = {
     dreamFloor: { kind: 'standard', textures: textures.dreamFloor, reflection: { intensity: 1 }, normalScale: 0.5 },
     dreamWall: { kind: 'standard', textures: textures.dreamWall, repeatMeters: [1.2, 1.2], normalScale: 0.5 },
+    dreamButterFloor: {
+        kind: 'standard',
+        textures: textures.dreamButterFloor,
+        reflection: { intensity: 1 },
+        normalScale: 0.5,
+        footstep: 'tile',
+    },
+    dreamButterWall: {
+        kind: 'standard',
+        textures: textures.dreamButterWall,
+        repeatMeters: [1.2, 1.2],
+        normalScale: 0.5,
+    },
+    dreamButterPool: {
+        kind: 'standard',
+        textures: textures.dreamButterPool,
+        normalScale: 0.5,
+        caustics: { waterLevel: worldConfig.waterLevel, intensity: 1.2 },
+    },
+    dreamMintFloor: {
+        kind: 'standard',
+        textures: textures.dreamMintFloor,
+        repeatMeters: [2.4, 2.4],
+        reflection: { intensity: 1 },
+        footstep: 'tile',
+    },
+    dreamMintWall: { kind: 'standard', textures: textures.dreamMintWall, repeatMeters: [1.2, 1.2], normalScale: 0.5 },
+    dreamMintPool: {
+        kind: 'standard',
+        textures: textures.dreamMintPool,
+        normalScale: 0.5,
+        caustics: { waterLevel: worldConfig.waterLevel, intensity: 1.2 },
+    },
     dreamPoolTile: {
         kind: 'standard',
         textures: textures.dreamPool,

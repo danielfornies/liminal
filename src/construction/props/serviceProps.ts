@@ -687,3 +687,237 @@ export const addWetFloorSign = (context: ChunkContext, placement: PropPlacement)
         }
         context.addCircleCollider([0, 0], 0.22);
     });
+
+/**
+ * A boiler standing on a plinth: a fat insulated cylinder under a steel jacket, a gauge, a sight glass, a
+ * burner hatch at +z and a flue to the ceiling. Some are lagged in cloth, some in paint, a few leak.
+ */
+export const addBoiler = (context: ChunkContext, placement: PropPlacement, radius = 0.6): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const jacket = random.pick(['metalPaint', 'metalPaint', 'metalRust', 'chrome', 'serviceWall'] as const);
+        const height = random.range(1.5, 1.9);
+        mesh.cylinder('concrete', [0, 0], radius + 0.1, [0, 0.15], { segments: 16 });
+        mesh.cylinder(jacket, [0, 0], radius, [0.15, height], { segments: 18 });
+        mesh.disc(jacket, [0, 0], [0, radius], height + 0.001);
+        for (const y of [0.4, 0.9, 1.3]) mesh.torus('metalDark', [0, y, 0], radius + 0.01, 0.015, { axis: 'y' });
+        mesh.box('metalDark', [-0.22, 0.3, radius - 0.02], [0.22, 0.75, radius + 0.04], ['n']);
+        mesh.box('metalRust', [-0.16, 0.38, radius + 0.04], [0.16, 0.68, radius + 0.05], ['n']);
+        mesh.cylinder('brass', [0.35, radius - 0.06], 0.07, [1.0, 1.04], { segments: 12 });
+        mesh.disc('porcelain', [0.35, radius - 0.02], [0, 0.06], 1.041);
+        mesh.tube('glass', [-0.4, 0.6, radius - 0.03], [-0.4, 1.2, radius - 0.03], 0.012, 6);
+        const flue = random.range(0.08, 0.12);
+        mesh.cylinder('metalDark', [0, 0], flue, [height, context.ceilingHeight], { segments: 10 });
+        for (const side of [-1, 1])
+            mesh.tube(
+                'metalDark',
+                [side * radius * 0.7, 0.5, -radius * 0.5],
+                [side * radius * 0.7, 0.5, -radius - 0.45],
+                0.05,
+                8,
+            );
+        if (random.chance(0.25)) mesh.level('darkWater', { x0: -0.3, z0: radius, x1: 0.2, z1: radius + 0.5 }, 0.004);
+        context.addCircleCollider([0, 0], radius + 0.12);
+    });
+
+/** A pump on a steel skid: a motor and a snail-shell housing joined, pipes in and out, a pressure dial on top. */
+export const addPumpUnit = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const paint = random.pick(['plasticRed', 'signalGreen', 'fairBlue', 'metalPaint'] as const);
+        mesh.box('metalDark', [-0.6, 0, -0.3], [0.6, 0.12, 0.3]);
+        mesh.cylinder(paint, [-0.25, 0], 0.2, [0.12, 0.52], { segments: 14 });
+        mesh.roundedBox(paint, [-0.5, 0.12, -0.2], [-0.05, 0.45, 0.2], 0.04, 1);
+        mesh.sphere('metalPaint', [0.25, 0.32, 0], 0.22, 14);
+        mesh.tube('metalPaint', [-0.05, 0.3, 0], [0.25, 0.32, 0], 0.1, 10);
+        mesh.tube('metalDark', [0.25, 0.32, 0], [0.25, 1.5, 0], 0.06, 10);
+        mesh.tube('metalDark', [0.25, 0.32, 0], [0.7, 0.32, 0], 0.06, 10);
+        for (const x of [0.25, 0.7])
+            mesh.torus('metalDark', [x, x > 0.5 ? 0.32 : 1.0, 0], 0.075, 0.012, { axis: x > 0.5 ? 'x' : 'y' });
+        mesh.cylinder('brass', [0.25, 0.1], 0.05, [0.52, 0.56], { segments: 10 });
+        mesh.disc('porcelain', [0.25, 0.1], [0, 0.04], 0.561);
+        if (random.chance(0.2)) mesh.level('darkWater', { x0: -0.4, z0: 0.3, x1: 0.5, z1: 0.7 }, 0.004);
+        context.addBoxCollider({ x0: -0.62, z0: -0.32, x1: 0.78, z1: 0.32 });
+    });
+
+/** A row of industrial washing machines side by side, `length` along x, round doors at +z, each cycle somewhere different. */
+export const addLaundryMachines = (context: ChunkContext, placement: PropPlacement, length: number): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const count = Math.max(1, Math.round(length / 0.85));
+        const width = length / count;
+        const body = random.pick(['metalPaint', 'laminate', 'chrome', 'plasticWhite'] as const);
+        for (let machine = 0; machine < count; machine++) {
+            const x = -length / 2 + (machine + 0.5) * width;
+            mesh.roundedBox(body, [x - width / 2 + 0.02, 0, -0.35], [x + width / 2 - 0.02, 1.1, 0.35], 0.02, 1);
+            mesh.torus('chrome', [x, 0.55, 0.36], 0.22, 0.03, { axis: 'z' });
+            const open = random.chance(0.2);
+            mesh.cylinder(open ? 'metalDark' : 'glass', [x, 0.36], 0.19, [0.36, 0.37], { segments: 14 });
+            mesh.box('screen', [x - 0.15, 0.95, 0.35], [x + 0.15, 1.05, 0.355], ['n']);
+            mesh.box('signalAmber', [x + 0.1, 0.9, 0.35], [x + 0.13, 0.93, 0.355]);
+        }
+        context.addBoxCollider({ x0: -length / 2, z0: -0.35, x1: length / 2, z1: 0.38 });
+    });
+
+/** Open shelving at -z of folded towels in stacks by colour, a ladder-stool by it, some stacks fallen. */
+export const addTowelShelf = (context: ChunkContext, placement: PropPlacement, length: number, height = 2.1): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const half = length / 2;
+        for (const x of [-half, half]) mesh.box('metalPaint', [x - 0.02, 0, -0.02], [x + 0.02, height, 0.5]);
+        const colours = ['linen', 'fabric', 'plasticBeige', 'fairTeal', 'fairBlue', 'fairCream'] as const;
+        const levels = Math.round(height / 0.45);
+        for (let level = 0; level < levels; level++) {
+            const y = 0.12 + level * ((height - 0.2) / levels);
+            mesh.box('woodPanel', [-half, y, 0], [half, y + 0.025, 0.5], ['bottom']);
+            const colour = random.pick(colours);
+            for (let stack = 0; stack < Math.floor(length / 0.38); stack++) {
+                if (random.chance(0.15)) continue;
+                const x = -half + 0.2 + stack * 0.38;
+                const folds = random.integer(2, 5);
+                for (let fold = 0; fold < folds; fold++)
+                    mesh.box(
+                        random.chance(0.85) ? colour : random.pick(colours),
+                        [x - 0.16, y + 0.025 + fold * 0.06, 0.08],
+                        [x + 0.16 + random.range(-0.01, 0.01), y + 0.085 + fold * 0.06, 0.44],
+                    );
+            }
+        }
+        if (random.chance(0.35))
+            mesh.orientedBox(
+                random.pick(colours),
+                [random.range(-half, half) * 0.5, 0.02, 0.8],
+                [0.5, 0.03, 0.35],
+                [0, random.range(0, 3), 0],
+                0.012,
+            );
+        context.addBoxCollider({ x0: -half, z0: -0.02, x1: half, z1: 0.52 });
+        context.addSurface({ x0: -half, z0: 0, x1: half, z1: 0.5 }, 0.145, 'shelf');
+    });
+
+/** A wall-mounted hair dryer at -z on a coiled hose, with a push plate and a mirror above, the nozzle hanging. */
+export const addHairDryer = (context: ChunkContext, placement: PropPlacement, height = 1.3): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        mesh.box('metalPaint', [-0.07, height - 0.1, 0], [0.07, height + 0.1, 0.07], ['n']);
+        mesh.box('metalDark', [-0.04, height + 0.12, 0], [0.04, height + 0.17, 0.05]);
+        mesh.roundedBox('chrome', [-0.16, height - 0.18, 0.1], [0.12, height - 0.06, 0.2], 0.03, 1);
+        mesh.tube('chrome', [0.1, height - 0.12, 0.15], [0.2, height - 0.12 - random.range(0, 0.1), 0.18], 0.035, 8);
+        for (let coil = 0; coil < 6; coil++)
+            mesh.torus('metalDark', [0.0, height - 0.2 - coil * 0.04, 0.09], 0.03, 0.006, { axis: 'y' });
+        mesh.box('chrome', [-0.3, height + 0.25, 0], [0.3, height + 0.95, 0.012], ['s']);
+    });
+
+/** A bathroom scale, or a tall medical one with a sliding weight and a height rod, left on the tiles. */
+export const addScales = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        if (random.chance(0.5)) {
+            mesh.roundedBox(
+                random.pick(['plasticWhite', 'chrome', 'metalDark'] as const),
+                [-0.15, 0, -0.15],
+                [0.15, 0.04, 0.15],
+                0.01,
+                1,
+            );
+            mesh.box('screen', [-0.05, 0.041, 0.07], [0.05, 0.044, 0.12]);
+            context.addBoxCollider({ x0: -0.17, z0: -0.17, x1: 0.17, z1: 0.17 });
+            return;
+        }
+        mesh.box('metalPaint', [-0.25, 0, -0.25], [0.25, 0.1, 0.25]);
+        mesh.box('metalPaint', [-0.04, 0.1, -0.2], [0.04, 1.8, -0.12]);
+        mesh.box('metalDark', [-0.02, 1.2, -0.12], [0.02, 1.24, 0.1]);
+        mesh.box('chrome', [-0.2, 1.5, -0.14], [0.2, 1.54, -0.1]);
+        mesh.cylinder('porcelain', [0, -0.16], 0.06, [1.78, 1.8], { segments: 10 });
+        context.addBoxCollider({ x0: -0.27, z0: -0.27, x1: 0.27, z1: 0.27 });
+    });
+
+/** Pipework up a wall at -z with a row of wheel valves, a header, a gauge, tags hanging, one wheel gone. */
+export const addValveManifold = (context: ChunkContext, placement: PropPlacement, length = 2): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const half = length / 2;
+        const pipe = random.pick(['metalRust', 'metalPaint', 'metalDark', 'signalGreen'] as const);
+        mesh.tube(pipe, [-half, 1.0, 0.12], [half, 1.0, 0.12], 0.06, 10);
+        mesh.tube(pipe, [-half, 1.9, 0.12], [half, 1.9, 0.12], 0.045, 10);
+        const valves = Math.max(2, Math.floor(length / 0.45));
+        for (let valve = 0; valve < valves; valve++) {
+            const x = -half + 0.25 + (valve * (length - 0.5)) / (valves - 1);
+            mesh.tube(pipe, [x, 1.0, 0.12], [x, 1.9, 0.12], 0.035, 8);
+            mesh.cylinder('metalDark', [x, 0.12], 0.045, [1.35, 1.5], { segments: 8 });
+            if (random.chance(0.85)) {
+                mesh.torus(
+                    random.pick(['plasticRed', 'signalAmber', 'metalRust'] as const),
+                    [x, 1.52, 0.12],
+                    0.1,
+                    0.012,
+                    { axis: 'y' },
+                );
+                mesh.tube('metalDark', [x - 0.1, 1.52, 0.12], [x + 0.1, 1.52, 0.12], 0.008, 4);
+            }
+            if (random.chance(0.4)) mesh.box('brass', [x - 0.03, 1.15, 0.2], [x + 0.03, 1.25, 0.205], ['n']);
+        }
+        mesh.cylinder('brass', [half - 0.1, 0.12], 0.08, [1.52, 1.6], { segments: 12 });
+        mesh.disc('porcelain', [half - 0.1, 0.12], [0, 0.07], 1.601);
+        context.addBoxCollider({ x0: -half, z0: 0, x1: half, z1: 0.3 });
+    });
+
+/** A grey electrical cabinet at -z, its door ajar on a hinge, breakers in rows, a hazard plate and a padlock on a hasp. */
+export const addFuseCabinet = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const body = random.pick(['metalPaint', 'metalDark', 'greyPaint'] as const);
+        mesh.box(body, [-0.4, 0.9, 0], [0.4, 2.1, 0.22], ['n']);
+        mesh.box('metalDark', [-0.34, 0.96, 0.22], [0.34, 2.04, 0.225], ['n']);
+        for (let row = 0; row < 4; row++)
+            for (let breaker = 0; breaker < 8; breaker++)
+                mesh.box(
+                    random.chance(0.15) ? 'signalRed' : 'plasticWhite',
+                    [-0.3 + breaker * 0.075, 1.1 + row * 0.2, 0.225],
+                    [-0.24 + breaker * 0.075, 1.25 + row * 0.2, 0.25],
+                );
+        const swing = random.range(0.1, 1.3);
+        mesh.withFrame({ position: [0.4, 0.22], turns: 0 }, () =>
+            mesh.orientedBox(
+                body,
+                [-Math.cos(swing) * 0.4, 1.5, Math.sin(swing) * 0.4],
+                [0.78, 1.18, 0.02],
+                [0, swing, 0],
+            ),
+        );
+        mesh.box('signalAmber', [-0.06, 2.12, 0], [0.06, 2.22, 0.01], ['n']);
+        context.addBoxCollider({ x0: -0.4, z0: 0, x1: 0.4, z1: 0.24 }, { bottom: 0, top: 2.2 });
+    });
+
+/** A wall of pigeonholes for shoes and keys at -z, a number over each, some holding a pair, a few a single sandal. */
+export const addShoeCubbies = (context: ChunkContext, placement: PropPlacement, length = 1.6): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const half = length / 2;
+        const wood = random.pick(['woodPanel', 'laminate', 'metalPaint'] as const);
+        mesh.box(wood, [-half, 0.1, -0.02], [half, 1.7, 0.02], ['n']);
+        const columns = Math.round(length / 0.3);
+        const rows = 5;
+        for (let column = 0; column <= columns; column++)
+            mesh.box(
+                wood,
+                [-half + (column * length) / columns - 0.01, 0.1, 0],
+                [-half + (column * length) / columns + 0.01, 1.7, 0.32],
+            );
+        for (let row = 0; row <= rows; row++)
+            mesh.box(wood, [-half, 0.1 + row * 0.32, 0], [half, 0.12 + row * 0.32, 0.32]);
+        for (let row = 0; row < rows; row++)
+            for (let column = 0; column < columns; column++)
+                if (random.chance(0.45)) {
+                    const x = -half + ((column + 0.5) * length) / columns;
+                    mesh.roundedBox(
+                        random.pick(['plasticWhite', 'fairTeal', 'plasticRed', 'rubber', 'fabricDark'] as const),
+                        [x - 0.1, 0.125 + row * 0.32, 0.05],
+                        [x + 0.1, 0.19 + row * 0.32, 0.3],
+                        0.02,
+                        1,
+                    );
+                }
+        mesh.box('woodPanel', [-half, 0, 0], [half, 0.1, 0.32], ['bottom']);
+        context.addBoxCollider({ x0: -half, z0: -0.02, x1: half, z1: 0.34 });
+    });

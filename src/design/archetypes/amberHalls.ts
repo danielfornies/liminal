@@ -10,6 +10,7 @@ import type { Rect, Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
 import { pickPiece } from '../artworks';
+import { amberRoomArchetypes } from './amberRooms';
 import type { Archetype } from './archetype';
 import { type AxisFrame, alongWall, axisFrame, preferredAxis } from './recipes';
 
@@ -161,8 +162,11 @@ const steppedWalls = (context: ChunkContext, slot: Rect, tiers: number): void =>
 const showOnPlinth = (context: ChunkContext, position: Vec2): void => {
     const { random } = context;
     const height = addGreatPlinth(context, position, 1.3, random.range(0.9, 1.3));
-    const piece = pickPiece(context, random, random.chance(0.6) ? 'large' : 'colossal');
-    if (!piece) return;
+    // Only what fits the floor kept round the plinth, so nothing great spills across the way through.
+    let piece = pickPiece(context, random, random.chance(0.6) ? 'large' : 'colossal');
+    for (let attempt = 0; attempt < 4 && piece && Math.max(...piece.half) > 2.1; attempt++)
+        piece = pickPiece(context, random, 'large');
+    if (!piece || Math.max(...piece.half) > 2.1) return;
 
     piece.draw({ position, turns: 0, elevation: height });
     context.addSight(position, Math.max(...piece.half));
@@ -341,7 +345,10 @@ const archive: Archetype = {
     },
 };
 
-export const amberHallArchetypes = { waterHall, steppedAtrium, slitGallery, archive } satisfies Record<
-    string,
-    Archetype
->;
+export const amberHallArchetypes = {
+    waterHall,
+    steppedAtrium,
+    slitGallery,
+    archive,
+    ...amberRoomArchetypes,
+} satisfies Record<string, Archetype>;

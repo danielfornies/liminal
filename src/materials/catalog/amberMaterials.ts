@@ -1,4 +1,5 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
+import { courseStoneTexture, wovenTextileTexture } from '../textures/grandTextures';
 import { plankTexture } from '../textures/patternTextures';
 import { boardFormedConcreteTexture } from '../textures/stoneTextures';
 import { glow, grout, hex, plain, swatches, tiles } from './helpers';
@@ -32,6 +33,41 @@ const textures = {
     }),
     amberCeiling: recipe(() => boardFormedConcreteTexture({ seed: 153, color: hex('#3e352c'), boards: 2 })),
     amberWood: recipe(() => plankTexture({ seed: 154, color: hex('#7a5330'), boards: 4, gap: 0.02, contrast: 0.16 })),
+    amberSand: recipe(() => courseStoneTexture({ seed: 8040, color: hex('#b58f5e') })),
+    amberSandFloor: tiles({
+        seed: 8041,
+        size: 512,
+        columns: 3,
+        rows: 3,
+        swatches: swatches(['#a67c4c', 4], ['#9a7244', 3], ['#b48a58', 2]),
+        groutWidth: 0.01,
+        bevelWidth: 0.005,
+        grout: grout('#5a4228', 0.7),
+        roughnessRange: [0.4, 0.6],
+        brightnessJitter: 0.07,
+        grime: 0.12,
+    }),
+    amberDarkStone: recipe(() => courseStoneTexture({ seed: 8042, color: hex('#4a3a2e'), courses: 4 })),
+    amberBasaltFloor: tiles({
+        seed: 8043,
+        size: 512,
+        columns: 1,
+        rows: 1,
+        swatches: swatches(['#1c1a1a', 4], ['#242020', 3]),
+        groutWidth: 0.004,
+        bevelWidth: 0.003,
+        grout: grout('#0a0808', 0.4),
+        roughnessRange: [0.05, 0.15],
+        brightnessJitter: 0.04,
+        grime: 0.03,
+    }),
+    amberCloth: recipe(() =>
+        wovenTextileTexture({ seed: 8044, warp: hex('#8a4a2a'), weft: hex('#c08a40'), pattern: hex('#2a1a10') }),
+    ),
+    amberClothIndigo: recipe(() =>
+        wovenTextileTexture({ seed: 8045, warp: hex('#2a3250'), weft: hex('#b09a70'), pattern: hex('#d8b060') }),
+    ),
+    amberPlaster: recipe(() => plankTexture({ seed: 8046, color: hex('#d8b88a'), boards: 1, gap: 0.0, contrast: 0.1 })),
 };
 
 /**
@@ -48,7 +84,32 @@ export const amberMaterials = {
         reflection: { intensity: 0.85 },
     },
     amberCeiling: { kind: 'standard', textures: textures.amberCeiling, repeatMeters: [4, 3] },
-    amberWood: { kind: 'standard', textures: textures.amberWood, repeatMeters: [2.4, 1.2] },
+    amberWood: { kind: 'standard', textures: textures.amberWood, repeatMeters: [2.4, 1.2], footstep: 'wood' },
+    amberSand: { kind: 'standard', textures: textures.amberSand, repeatMeters: [3.6, 2.4] },
+    amberSandFloor: {
+        kind: 'standard',
+        textures: textures.amberSandFloor,
+        repeatMeters: [3, 3],
+        footstep: 'tile',
+        reflection: { intensity: 0.35 },
+    },
+    amberDarkStone: { kind: 'standard', textures: textures.amberDarkStone, repeatMeters: [3.6, 2.4] },
+    amberBasaltFloor: {
+        kind: 'standard',
+        textures: textures.amberBasaltFloor,
+        repeatMeters: [3, 3],
+        footstep: 'tile',
+        reflection: { intensity: 0.95 },
+    },
+    amberCloth: { kind: 'standard', textures: textures.amberCloth, repeatMeters: [2, 3] },
+    amberClothIndigo: { kind: 'standard', textures: textures.amberClothIndigo, repeatMeters: [2, 3] },
+    amberPlaster: { kind: 'standard', textures: textures.amberPlaster, repeatMeters: [3, 3] },
+    /** Fired clay, for jars, basins and lamps. */
+    amberClay: plain('#9a5a34', 0.7),
+    amberClayPale: plain('#c8a070', 0.8),
+    /** Raw grain and flax: sacks and threads. */
+    amberSack: plain('#b09866', 0.97),
+    amberParchment: plain('#d8c490', 0.9),
     /** Still water over a dark floor, the colour of tea. */
     amberWater: { kind: 'water', color: '#4a3412', clarity: 0.55 },
     /** The gold light under the water and along the joints of the stone. */

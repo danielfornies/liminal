@@ -14,7 +14,7 @@ directory holds the pieces it is made from.
 | `elements/` | Building pieces: stairs, ramps, galleries, levels, pools, lighting, fittings, doors, nature, rock, burrows |
 | `props/` | Furniture and objects, one file per kind of place |
 | `floorPlan/` | Corridors, rooms and doors laid out on a 0.5 m grid |
-| `sculpt/` | Signed distance fields meshed by surface nets, for figures and sculptures |
+| `sculpt/` | Signed distance fields meshed by surface nets, for figures and sculptures; decays for sculptures and for any prop |
 | `terrain.ts` | Open ground, and the pads levelled into it |
 
 ## Rules for building
@@ -68,6 +68,9 @@ levels:
 - `decks.ts`: a deck-access block. It has a building mass against one side, with open walkways stacked along
   its front, an optional passage through the ground floor, and an outside stair to the first walkway.
 - `descent.ts`: the passage from the foot of a shaft to the neighbour below.
+- `backlit.ts`: glass the sun shines through from somewhere unseen, on edge walls (`addBacklitWindow`,
+  `letDaylightIn`), on any wall line (`addBacklitPanel`) and overhead (`addBacklitCeiling`). Each pane lights
+  the room in front of it with daylight fill and marks it daylit.
 
 Natural things are never boxes or plain uprights. `elements/nature.ts` builds three kinds of form:
 
@@ -78,6 +81,20 @@ Natural things are never boxes or plain uprights. `elements/nature.ts` builds th
 Trees, logs, stumps and stones in the forest are made of them. Canyon and cave walls are lofted through
 wavering, noise-displaced rings, undercut at the foot and overhanging or stepping back as they rise
 (`addRockMass`, `elements/rock.ts`).
+
+## Daylight and lamps
+
+Skylights, sunbeams and backlit glass mark where the day comes in (`ChunkContext.addNaturalLight`). Lamps put
+up after them mostly stay off where the day already lights the floor (`lampsOffAt`, seeded by where the lamp
+hangs): `ceilingLightGrid` and `lightPlan` do this themselves, and hand-placed lamps ask `lampsOffAt`. So a
+room lets its daylight in first and puts its lamps up after.
+
+## Things coming apart
+
+`sculpt/propDecay.ts` works a dream's decay into whatever a prop was drawn with, in the prop's own frame:
+melted, twisted, sliced, pixelated, grown over, stretched, bored through or doubled, partway along one of its
+axes. `MeshBatcher.withDecay` applies it to everything drawn inside it, and `ChunkContext.withFrame` decides,
+for an outermost frame, whether the dream has got at the prop (see `design/AGENTS.md`).
 
 ## Layered physics
 

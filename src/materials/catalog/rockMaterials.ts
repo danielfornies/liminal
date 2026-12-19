@@ -1,6 +1,13 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
 import { gravelTexture, sandTexture } from '../textures/groundTextures';
 import { plankTexture } from '../textures/patternTextures';
+import {
+    basaltTexture,
+    flowstoneTexture,
+    guanoTexture,
+    limestoneTexture,
+    pictographTexture,
+} from '../textures/rockTextures';
 import { strataTexture } from '../textures/stoneTextures';
 import { glow, hex, plain } from './helpers';
 
@@ -15,6 +22,15 @@ const textures = {
         strataTexture({ seed: 165, color: hex('#3d3a34'), band: hex('#242a26'), beds: 4, wetness: 0.9 }),
     ),
     caveFloor: recipe(() => gravelTexture({ seed: 166, color: hex('#4a4540') })),
+    canyonRockViolet: recipe(() => strataTexture({ seed: 751, color: hex('#8a5a62'), band: hex('#4c2e3e'), beds: 8 })),
+    canyonRockBuff: recipe(() => strataTexture({ seed: 752, color: hex('#d2b078'), band: hex('#9a7a4a'), beds: 11 })),
+    caveLimestone: recipe(() => limestoneTexture({ seed: 753, color: hex('#b8b09c'), shadow: hex('#6a6454') })),
+    caveBasalt: recipe(() => basaltTexture({ seed: 754, color: hex('#34353a') })),
+    flowstone: recipe(() => flowstoneTexture({ seed: 755, color: hex('#cbbfa6') })),
+    pictograph: recipe(() => pictographTexture({ seed: 756, color: hex('#cfa070') })),
+    guano: recipe(() => guanoTexture({ seed: 757, color: hex('#2a2622') })),
+    caveSand: recipe(() => sandTexture({ seed: 758, color: hex('#5e564a') })),
+    minePlank: recipe(() => plankTexture({ seed: 759, color: hex('#5a4a34'), boards: 1, gap: 0.04, contrast: 0.4 })),
     plankOld: recipe(() => plankTexture({ seed: 167, color: hex('#6e6048'), boards: 1, gap: 0.03, contrast: 0.3 })),
 };
 
@@ -37,6 +53,50 @@ export const rockMaterials = {
         repeatMeters: [2.2, 2.2],
         reflection: { intensity: 0.3 },
     },
+    canyonRockViolet: {
+        kind: 'standard',
+        textures: textures.canyonRockViolet,
+        repeatMeters: [6, 4.5],
+        normalScale: 1.4,
+    },
+    canyonRockBuff: { kind: 'standard', textures: textures.canyonRockBuff, repeatMeters: [5, 3.8], normalScale: 1.3 },
+    caveLimestone: {
+        kind: 'standard',
+        textures: textures.caveLimestone,
+        repeatMeters: [4, 3],
+        normalScale: 1.4,
+        condensation: 0.5,
+    },
+    caveBasalt: { kind: 'standard', textures: textures.caveBasalt, repeatMeters: [3.2, 3.2], normalScale: 1.6 },
+    /** Calcite poured smooth over stone, rippled, cream and rose. */
+    flowstone: {
+        kind: 'standard',
+        textures: textures.flowstone,
+        repeatMeters: [2.5, 2.5],
+        normalScale: 1.2,
+        footstep: 'gravel',
+        translucency: { color: '#e8d4b8', wrap: 0.25 },
+    },
+    /** Stone painted with ochre and chalk marks. */
+    pictograph: { kind: 'standard', textures: textures.pictograph, repeatMeters: [4, 4] },
+    /** Dark droppings and dust under a roost. */
+    guano: { kind: 'standard', textures: textures.guano, repeatMeters: [2, 2], footstep: 'gravel' },
+    /** Fine pale sand on the shore of a dark lake. */
+    caveSand: { kind: 'standard', textures: textures.caveSand, repeatMeters: [2.4, 2.4], footstep: 'sand' },
+    /** Timber of a mine: dark with damp, split along the grain. */
+    minePlank: { kind: 'standard', textures: textures.minePlank, repeatMeters: [0.3, 1.4] },
+    /** Rails, bolts and a cart's body, brown with rust. */
+    railIron: { ...plain('#4a3426', 0.8, 0.6) },
+    /** A crystal that lights from within, cold and blue-white. */
+    crystalGlow: glow('#9ad8ff', 2.2),
+    /** A crystal that lights from within, violet. */
+    crystalViolet: glow('#c39aff', 2),
+    /** Quartz: clear, pale, throwing back what light there is. */
+    crystalClear: { kind: 'glass', color: '#dfeaf2', opacity: 0.55 },
+    /** Dried ochre and chalk for painted marks. */
+    ochre: plain('#8a3a22', 0.95),
+    /** Hanging garden moss: wet green. */
+    seepMoss: { ...plain('#3f6a2a', 0.8), sway: 0.04 },
     /** Rainwater left standing in a rock basin, tea-dark and still. */
     canyonWater: { kind: 'water', color: '#2f4640', clarity: 0.5 },
     /** Planks of a bridge no one has mended: grey, split and dry. */

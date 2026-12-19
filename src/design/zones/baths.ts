@@ -15,6 +15,10 @@ export const bathZones = {
         wainscotHeight: 2.2,
         form: { cornerRadius: 1.6, ceilingCove: 0.8, floorCove: 0.16, arches: true },
         materials: { floor: 'spaFloor', ceiling: 'plaster', wallLower: 'spaWall', wallUpper: 'plasterWall' },
+        finishes: [
+            { floor: 'hammamFloor', ceiling: 'hammamPlaster', wallLower: 'zelligeWall', wallUpper: 'hammamPlaster' },
+            { floor: 'scaleFloor', ceiling: 'seaPlaster', wallLower: 'mintTile', wallUpper: 'seaPlaster' },
+        ],
         // Halls meet mostly through arches and doors, so the baths read as a run of rooms, not one endless floor;
         // now and then two halls stand open to each other as one.
         edges: { open: 0.12, wide: 0.4, door: 0.36, wall: 0.12 },
@@ -43,6 +47,10 @@ export const bathZones = {
         wainscotHeight: 1.8,
         form: { cornerRadius: 0.45, ceilingCove: 0.25, floorCove: 0.1 },
         materials: { floor: 'serviceFloor', ceiling: 'plaster', wallLower: 'serviceWall', wallUpper: 'paintGreen' },
+        finishes: [
+            { floor: 'checkerFloor', ceiling: 'plaster', wallLower: 'whiteSubway', wallUpper: 'creamPaint' },
+            { floor: 'rubberFloor', ceiling: 'plaster', wallLower: 'blueSubway', wallUpper: 'greyPaint' },
+        ],
         edges: { open: 0.15, wide: 0.2, door: 0.5, wall: 0.15 },
         footsteps: 'tile',
         soundscape: { beds: { hum: 0.7, water: 0.15, drone: 0.2 }, reverb: 0.5, eventsPerMinute: 1.5 },
@@ -66,6 +74,15 @@ export const bathZones = {
         wainscotHeight: 3,
         form: { cornerRadius: 2, ceilingCove: 1, floorCove: 0.16, arches: true },
         materials: { floor: 'nightDeck', ceiling: 'darkPlaster', wallLower: 'nightTile', wallUpper: 'darkPlaster' },
+        finishes: [
+            { floor: 'obsidianFloor', ceiling: 'inkPlaster', wallLower: 'inkScale', wallUpper: 'inkPlaster' },
+            {
+                floor: 'nightTerrazzo',
+                ceiling: 'emeraldPlaster',
+                wallLower: 'emeraldTile',
+                wallUpper: 'emeraldPlaster',
+            },
+        ],
         edges: { open: 0.18, wide: 0.42, door: 0.25, wall: 0.15 },
         footsteps: 'tile',
         soundscape: { beds: { water: 1, drone: 0.6 }, reverb: 1, eventsPerMinute: 2.5 },
@@ -91,6 +108,10 @@ export const bathZones = {
         wainscotHeight: 0,
         form: { cornerRadius: 0.6, ceilingCove: 0.3 },
         materials: { floor: 'saunaFloor', ceiling: 'saunaWood', wallLower: 'saunaWood', wallUpper: 'saunaWood' },
+        finishes: [
+            { floor: 'saltFloor', ceiling: 'saltBrick', wallLower: 'saltBrick', wallUpper: 'saltBrick' },
+            { floor: 'charFloor', ceiling: 'charWood', wallLower: 'charWood', wallUpper: 'charWood' },
+        ],
         edges: { door: 0.7, wall: 0.3 },
         footsteps: 'wood',
         soundscape: { beds: { steam: 0.6, fire: 0.5, drone: 0.3 }, reverb: 0.12, eventsPerMinute: 2 },
@@ -115,6 +136,20 @@ export const bathZones = {
         wainscotHeight: 4.6,
         form: { cornerRadius: 1.4, ceilingCove: 0.7, floorCove: 0.2, arches: true },
         materials: { floor: 'dreamFloor', ceiling: 'dreamWall', wallLower: 'dreamWall', wallUpper: 'dreamWall' },
+        finishes: [
+            {
+                floor: 'dreamButterFloor',
+                ceiling: 'dreamButterWall',
+                wallLower: 'dreamButterWall',
+                wallUpper: 'dreamButterWall',
+            },
+            {
+                floor: 'dreamMintFloor',
+                ceiling: 'dreamMintWall',
+                wallLower: 'dreamMintWall',
+                wallUpper: 'dreamMintWall',
+            },
+        ],
         edges: { open: 0.3, wide: 0.4, door: 0.25, wall: 0.05 },
         footsteps: 'tile',
         soundscape: { beds: { water: 0.9, hum: 0.12, drone: 0.12 }, reverb: 0.95, eventsPerMinute: 0.5 },

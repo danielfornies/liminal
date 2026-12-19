@@ -9,6 +9,7 @@ import {
 } from '../design/archetypes';
 import type { Archetype } from '../design/archetypes/archetype';
 import { elevationConfig, isLand, landHeight, proceduralElevation } from '../design/elevation';
+import { finishedZone, finishOf } from '../design/finishes';
 import {
     forwardness,
     glimpseZone,
@@ -277,7 +278,7 @@ export class WorldLayout {
         return {
             coordinates,
             record,
-            zone: zones[record.zone],
+            zone: finishedZone(zones[record.zone], record.finish),
             edges: this.edgesOf(coordinates),
             elevation: this.elevation(coordinates),
             ...(isLand(record.zone) ? { ground: this.groundInfo(coordinates) } : {}),
@@ -723,12 +724,14 @@ export class WorldLayout {
         const plan = this.journey;
         const deadEnd = !!plan && placeOf(plan, coordinates)?.terminus === true;
         const odds = this.archetypeOdds(coordinates, zone, elevation);
+        const finish = finishOf(this.seed, coordinates, zone);
         return {
             zone,
             archetype: random.weighted(deadEnd ? rarestFirst(odds) : odds),
             variant: 0,
             elevation,
             ...(deadEnd ? { deadEnd: true as const } : {}),
+            ...(finish ? { finish } : {}),
         };
     }
 

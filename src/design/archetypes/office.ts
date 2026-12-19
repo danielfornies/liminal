@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { letDaylightIn } from '../../construction/elements/backlit';
 import { addBasement, type Basement } from '../../construction/elements/basement';
 import { addDescendingShaft } from '../../construction/elements/descent';
 import { hangRoomDoor, leftDoor } from '../../construction/elements/doors';
@@ -56,6 +57,7 @@ import { addArtwork, paintingSubjects } from '../artworks';
 import { furnishAgainstWall } from '../furnishings';
 import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
+import { officeHallArchetypes } from './officeHalls';
 import {
     addRoomWallPanel,
     alongRoomWall,
@@ -83,6 +85,16 @@ import {
     randomTurns,
     turnedAround,
 } from './recipes';
+
+/** Lets the day in through frosted glass on `odds`, before any lamp goes up, so the lamps near it stay off. */
+const daylight = (context: ChunkContext, odds: number): void => {
+    const { random } = context;
+    if (random.chance(odds))
+        letDaylightIn(context, random, {
+            glass: random.pick(['backlitPanes', 'backlitMilk', 'backlitReeded', 'backlitGlassBlock'] as const),
+            walls: random.integer(1, 2),
+        });
+};
 
 const troffers = (context: ChunkContext, odds = { flickering: 0.06, dead: 0.08 }): CeilingLightOptions => ({
     kind: 'troffer',
@@ -175,6 +187,7 @@ const openPlan: Archetype = {
                     addWorkstation(context, { position: frame.point(along, across), turns }, cell);
             }
         });
+        daylight(context, 0.35);
         ceilingLightGrid(context, troffers(context));
         scatterLeftovers(context, context.random.integer(2, 5));
     },
@@ -345,6 +358,7 @@ const voidOffice: Archetype = {
             for (const z of gridCenters(context.size, context.size / 3))
                 addColumn(context, [x, z], { style: 'square', radius: 0.3, material: 'wallpaper' });
         }
+        daylight(context, 0.5);
         ceilingLightGrid(context, troffers(context, { flickering: 0.12, dead: 0.25 }));
         // A floor emptied of everything but the piece the lobby was once proud of.
         if (context.random.chance(0.35))
@@ -378,6 +392,7 @@ const conference: Archetype = {
         });
         context.placement.reserve(room);
         addConferenceTable(context, { position: rectCenter(room), turns: frame.axis === 'x' ? 0 : 1 }, 5.4);
+        daylight(context, 0.4);
         ceilingLightGrid(context, troffers(context));
         // Workstations round the meeting room in rows on a grid with aisles between, all facing one way.
         const facing = randomTurns(random);
@@ -800,6 +815,7 @@ const openOffice: Archetype = {
         const plan = layFloorPlan(context, sideRoomPlan, { halls: [rect] });
         buildFloorPlan(context, plan, { leaf: 'teak', casing: 'doorFrame', leafOpen: 0 });
         deskRows(context, frame, along, across);
+        daylight(context, 0.4);
         ceilingLightGrid(context, troffers(context), rect);
         lightOfficePlan(context, plan, 10, 'troffer');
         for (const room of openRooms(plan)) furnishSideRoom(context, room);
@@ -925,6 +941,7 @@ const archiveBasement: Archetype = {
 };
 
 export const officeArchetypes = {
+    ...officeHallArchetypes,
     openPlan,
     backrooms,
     cellular,

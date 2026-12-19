@@ -1,7 +1,8 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { addNeonTube } from '../../construction/elements/fittings';
-import { behaviorOf } from '../../construction/elements/lighting';
+import { addGlow, behaviorOf } from '../../construction/elements/lighting';
+import { addPlatform } from '../../construction/elements/platforms';
 import {
     addCrateStack,
     addDumpster,
@@ -10,16 +11,23 @@ import {
     addVendingMachine,
     addWheelieBin,
 } from '../../construction/props/cityProps';
+import { addWires } from '../../construction/props/outdoorProps';
 import { addBench } from '../../construction/props/spaProps';
 import {
     addAdvert,
     addAirConditioner,
+    addAntennaMast,
     addBladeSign,
+    addCapsuleStack,
     addFoodStall,
+    addHydroponicRack,
+    addLaundryMachine,
     addLightColumn,
+    addNoodleBar,
     addOverheadCables,
     addPipeRiser,
     addPuddle,
+    addRoofVent,
     addSkyBridge,
     addSteamVent,
     addWindowRows,
@@ -27,11 +35,21 @@ import {
     faceBox,
     type HoloColor,
 } from '../../construction/props/sprawlProps';
+import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
+import {
+    claimAlongSide,
+    facingInto,
+    innerRect,
+    pointOnSide,
+    randomSolidSide,
+    scatterIn,
+    sideStrip,
+} from './cityRecipes';
 import { type AxisFrame, axisFrame, fixtureState, isSolidAt, preferredAxis, randomTurns, turnsToward } from './recipes';
 
 const wall = worldConfig.wallHalfThickness;
@@ -249,6 +267,23 @@ const overhead = (context: ChunkContext, frame: AxisFrame, bridges: number): voi
     addOverheadCables(context, across, random.integer(4, 7), [9, 30]);
 };
 
+/** The façades round a street along `frame`: the blocks on both sides, and the walls at its ends. */
+const canyonElevations = (context: ChunkContext, frame: AxisFrame): Elevation[] => {
+    const { random, size } = context;
+    const elevations: Elevation[] = [];
+    for (const side of frame.acrossSides) {
+        if (context.info.edges[side].shape.kind === 'wall') elevations.push(...wallElevations(context, side));
+        else elevations.push(...addBlockRow(context, side, random.range(3.6, 4.6)));
+    }
+    for (const side of frame.startSide === 'w' ? (['w', 'e'] as const) : (['n', 's'] as const))
+        elevations.push(...wallElevations(context, side));
+    if (!elevations.length) {
+        const side = random.pick(sides);
+        elevations.push({ face: { side, depth: 0 }, along: [0.4, size - 0.4], height: context.ceilingHeight });
+    }
+    return elevations;
+};
+
 /**
  * A street between blocks that go up out of sight: façades close on both sides, every one hung with vertical
  * neon at all heights and one or two enormous adverts, a food stall under its awning with stools to sit on,
@@ -259,19 +294,9 @@ const neonCanyon: Archetype = {
     label: 'Neon canyon',
     weight: 5,
     build: (context) => {
-        const { random, size } = context;
+        const { random } = context;
         const frame = axisFrame(preferredAxis(context));
-        const elevations: Elevation[] = [];
-        for (const side of frame.acrossSides) {
-            if (context.info.edges[side].shape.kind === 'wall') elevations.push(...wallElevations(context, side));
-            else elevations.push(...addBlockRow(context, side, random.range(3.6, 4.6)));
-        }
-        for (const side of frame.startSide === 'w' ? (['w', 'e'] as const) : (['n', 's'] as const))
-            elevations.push(...wallElevations(context, side));
-        if (!elevations.length) {
-            const side = random.pick(sides);
-            elevations.push({ face: { side, depth: 0 }, along: [0.4, size - 0.4], height: context.ceilingHeight });
-        }
+        const elevations = canyonElevations(context, frame);
         bladeSigns(context, elevations, random.integer(7, 11));
         adverts(context, elevations, random.integer(1, 3));
         services(context, elevations);
@@ -655,4 +680,235 @@ const blockUnderpass: Archetype = {
     },
 };
 
-export const megablockArchetypes = { neonCanyon, blockPlaza, blockUnderpass } satisfies Record<string, Archetype>;
+/** Hanging lanterns of paper light in a row from `from` to `to`, at `height`, a few dying. */
+const lanternRow = (context: ChunkContext, from: Vec2, to: Vec2, height: number, count: number): void => {
+    const { random, mesh } = context;
+    mesh.tube('metalDark', [from[0], height, from[1]], [to[0], height, to[1]], 0.015, 4);
+    for (let lantern = 0; lantern < count; lantern++) {
+        const t = (lantern + 0.5) / count;
+        const [x, z] = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+        const state = fixtureState(random, { flickering: 0.25, dead: 0.15 });
+        if (state === 'dead') mesh.ellipsoid('screen', [x, height - 0.3, z], [0.17, 0.22, 0.17]);
+        else
+            addGlow(
+                context,
+                'paperLantern',
+                {
+                    behavior: behaviorOf(state),
+                    lightPosition: lantern % 2 ? [x, height - 0.4, z] : undefined,
+                    candela: lantern % 2 ? 9 : undefined,
+                },
+                (slot) => mesh.ellipsoid(slot, [x, height - 0.3, z], [0.17, 0.22, 0.17]),
+            );
+    }
+};
+
+/**
+ * Noodle bars under a bridge: a low run of counters with indigo curtains side by side against the block, each
+ * with its stools, paper lanterns strung over them and steam from every pot, and a walkway above that keeps
+ * the rain off. The signs are glyphs and spell nothing.
+ */
+const noodleRow: Archetype = {
+    zone: 'megablock',
+    label: 'Noodle-bar row',
+    weight: 2.4,
+    build: (context) => {
+        const { random, size } = context;
+        const frame = axisFrame(preferredAxis(context));
+        const elevations = canyonElevations(context, frame);
+        const side = frame.acrossSides[random.integer(0, 1)];
+        const bars = random.integer(3, 4);
+        for (let bar = 0; bar < bars; bar++) {
+            const along = 2.6 + ((size - 5.2) / bars) * (bar + 0.5);
+            const placement = claimAlongSide(context, side, along, 3.2, 2.2, 0.75);
+            if (!placement || !isSolidAt(context, side, along, 1.6)) continue;
+
+            addNoodleBar(context, placement, random.integer(2, 3));
+            const [sx, sz] = pointOnSide(context, side, along, 0.4);
+            if (random.chance(0.7)) addSteamVent(context, [sx, sz]);
+        }
+        const [a, b] = [pointOnSide(context, side, 1.2, 2.4), pointOnSide(context, side, size - 1.2, 2.4)];
+        lanternRow(context, a, b, 3.1, 7);
+        addSkyBridge(context, frame.axis === 'x' ? 'z' : 'x', random.range(5, size - 5), random.range(5.5, 7));
+        bladeSigns(context, elevations, random.integer(5, 8));
+        adverts(context, elevations, 1);
+        services(context, elevations);
+        wetStreet(context, 1, random.integer(4, 7));
+    },
+};
+
+/**
+ * A laundromat lane: a lit shopfront cut into the block, its machines in a row down the wall with their
+ * round doors open or shut, benches facing them, a change machine, and white light that makes the rest of
+ * the street darker. Someone's washing is still going round.
+ */
+const laundromatLane: Archetype = {
+    zone: 'megablock',
+    label: 'Laundromat lane',
+    weight: 2,
+    build: (context) => {
+        const { random, size } = context;
+        const frame = axisFrame(preferredAxis(context));
+        const elevations = canyonElevations(context, frame);
+        const side = frame.acrossSides[random.integer(0, 1)];
+        const lit = fixtureState(random, { flickering: 0.3, dead: 0.1 });
+        for (let slot = 0; slot < 7; slot++) {
+            const along = 2.2 + slot * 1.7;
+            const placement = claimAlongSide(context, side, along, 1.1, 0.9, 0.45);
+            if (!placement || !isSolidAt(context, side, along, 1.0)) continue;
+
+            addLaundryMachine(context, placement);
+            if (slot % 3 !== 0 || lit === 'dead') continue;
+
+            const [lx, lz] = pointOnSide(context, side, along, 1.6);
+            addGlow(
+                context,
+                'neonWhite',
+                { behavior: behaviorOf(lit), lightPosition: [lx, 2.4, lz], candela: 12 },
+                (slot) => context.mesh.box(slot, [lx - 0.5, 2.9, lz - 0.06], [lx + 0.5, 2.96, lz + 0.06]),
+            );
+        }
+        for (const along of [4, 8, 12]) {
+            const placement = claimAlongSide(context, side, along, 1.8, 2.0, 1.8);
+            if (placement && isSolidAt(context, side, along, 1.4))
+                addBench(context, { ...placement, turns: turnsToward(facingVector(side)) }, 1.6);
+        }
+        const change = claimAlongSide(context, side, size - 3, 1, 1, 0.5);
+        if (change) addVendingMachine(context, change, 'plasticYellow');
+        bladeSigns(context, elevations, random.integer(5, 8));
+        services(context, elevations);
+        foodStall(context, elevations);
+        wetStreet(context, 1, random.integer(4, 8));
+        overhead(context, frame, 1);
+    },
+};
+
+/** The direction a thing standing against `side` looks, away from the wall. */
+const facingVector = (side: Side): Vec2 =>
+    ({ n: [0, 1] as Vec2, s: [0, -1] as Vec2, w: [1, 0] as Vec2, e: [-1, 0] as Vec2 })[side];
+
+/**
+ * A capsule wall: stacks of sleeping pods three high against a block, each a lit or dark hatch, a ladder up the
+ * side of each stack, a vending machine and the buzz of a hundred people asleep. In the dream the pods
+ * have swollen and slid down the wall into one another.
+ */
+const capsuleWall: Archetype = {
+    zone: 'megablock',
+    label: 'Capsule wall',
+    weight: 2,
+    build: (context) => {
+        const { random, size } = context;
+        const frame = axisFrame(preferredAxis(context));
+        const elevations = canyonElevations(context, frame);
+        const side = frame.acrossSides[random.integer(0, 1)];
+        const decay = random.chance(0.16) ? randomPropDecay(random) : undefined;
+        const stacks = random.integer(2, 3);
+        for (let stack = 0; stack < stacks; stack++) {
+            const columns = random.integer(2, 3);
+            const width = columns * 1.05 + 0.5;
+            const along = 2.2 + ((size - 4.4) / stacks) * (stack + 0.5);
+            const placement = claimAlongSide(context, side, along, width + 0.2, 1.4, 1.0);
+            if (!placement || !isSolidAt(context, side, along, width / 2 + 0.4)) continue;
+
+            addCapsuleStack(context, { ...placement, ...(decay ? { decay } : {}) }, columns, random.integer(2, 3));
+        }
+        const vend = claimAlongSide(context, side, size / 2 + random.range(-3, 3), 1, 1, 0.5);
+        if (vend) addVendingMachine(context, vend, random.pick(['plasticRed', 'metalPaint', 'plasticYellow'] as const));
+        bladeSigns(context, elevations, random.integer(5, 9));
+        adverts(context, elevations, 1);
+        services(context, elevations);
+        wetStreet(context, 1, random.integer(3, 6));
+        overhead(context, frame, 1);
+    },
+};
+
+/**
+ * The roof of a block, an antenna forest on it: lattice masts leaning at every height, dishes turned to nothing,
+ * ventilators on curbs, cables running between, a red beacon blinking on each tip, and a parapet at the edge.
+ * Now and then the masts have grown crooked, or doubled.
+ */
+const antennaRoof: Archetype = {
+    zone: 'megablock',
+    label: 'Antenna roof',
+    weight: 1.6,
+    build: (context) => {
+        const { random, size } = context;
+        const decay = random.chance(0.25) ? randomPropDecay(random) : undefined;
+        const masts: Vec3[] = [];
+        scatterIn(context, innerRect(context, 2.4), random.integer(3, 5), 0.8, (position) => {
+            const height = random.range(6, 11);
+            addAntennaMast(context, { position, turns: randomTurns(random), ...(decay ? { decay } : {}) }, height);
+            masts.push([position[0], height + 1.2, position[1]]);
+        });
+        for (let index = 1; index < masts.length; index++) addWires(context, [masts[index - 1]], [masts[index]], 0.7);
+        scatterIn(context, innerRect(context, 2), random.integer(3, 6), 0.7, (position) =>
+            addRoofVent(context, { position, turns: 0 }),
+        );
+        scatterIn(context, innerRect(context, 2), 2, 0.7, (position) => addAirConditionerUnit(context, position));
+        for (const side of sides) {
+            if (context.info.edges[side].shape.kind !== 'wall') continue;
+
+            const rect = sideStrip(context, side, 0.3, [0.4, size - 0.4], 0.05);
+            context.mesh.box('concrete', [rect.x0, 0, rect.z0], [rect.x1, 1.1, rect.z1]);
+        }
+        wetStreet(context, 1, random.integer(4, 7));
+    },
+};
+
+/** A big rooftop cooling unit: a grey box on feet with a fan grille on its top. */
+const addAirConditionerUnit = (context: ChunkContext, [x, z]: Vec2): void => {
+    const { mesh } = context;
+    mesh.box('metalPaint', [x - 0.9, 0.2, z - 0.6], [x + 0.9, 1.5, z + 0.6]);
+    mesh.box('concrete', [x - 0.95, 0, z - 0.65], [x + 0.95, 0.2, z + 0.65]);
+    mesh.cylinder('grating', [x, z], 0.45, [1.5, 1.52], { segments: 12 });
+    context.addBoxCollider(rectAround([x, z], 0.95, 0.65), { top: 1.6 });
+};
+
+/**
+ * A grow terrace: a raised concrete tier up a short stair from the street, racks of trays under purple lamps
+ * along its length, a pipe of nutrient climbing the block, leaves glowing green in the wrong light.
+ */
+const hydroponicStair: Archetype = {
+    zone: 'megablock',
+    label: 'Hydroponic stair',
+    weight: 1.5,
+    build: (context) => {
+        const { random, size } = context;
+        const side = randomSolidSide(context);
+        const frame = axisFrame(preferredAxis(context));
+        if (side) {
+            const terrace = sideStrip(context, side, 4.6, [2.4, size - 6.4], 0.1);
+            const stairSide: Side = side === 'n' || side === 's' ? 'e' : 's';
+            addPlatform(context, terrace, {
+                height: 1.2,
+                material: 'concrete',
+                sideMaterial: 'blockPanel',
+                stairs: [{ side: stairSide, width: 1.8 }],
+            });
+            const racks = random.integer(1, 2);
+            for (let rack = 0; rack < racks; rack++) {
+                const along = 4.2 + 3.6 * rack;
+                const [x, z] = pointOnSide(context, side, along, 1.0);
+                addHydroponicRack(context, { position: [x, z], turns: facingInto(side), elevation: 1.2 }, 2.4);
+            }
+            const lamp = pointOnSide(context, side, size / 2, 6.6);
+            addLightColumn(context, lamp, 'holoMagenta', 3);
+        }
+        const elevations = canyonElevations(context, frame);
+        bladeSigns(context, elevations, random.integer(4, 7));
+        services(context, elevations);
+        wetStreet(context, 1, random.integer(3, 6));
+        overhead(context, frame, 1);
+    },
+};
+
+export const megablockArchetypes = {
+    neonCanyon,
+    blockPlaza,
+    blockUnderpass,
+    noodleRow,
+    laundromatLane,
+    capsuleWall,
+    antennaRoof,
+    hydroponicStair,
+} satisfies Record<string, Archetype>;

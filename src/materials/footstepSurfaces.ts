@@ -1,5 +1,6 @@
 import type { FootstepSurface } from '../types/world';
-import type { MaterialKey } from './materialCatalog';
+import { type MaterialKey, materialCatalog } from './materialCatalog';
+import type { MaterialSpec } from './materialSpec';
 
 /**
  * How a step sounds on each material one can stand on. Materials left out (glass, lights, walls, cloth
@@ -119,4 +120,12 @@ export const footstepSurfaceOf: Partial<Record<MaterialKey, FootstepSurface>> = 
     caveWater: 'water',
     canyonWater: 'water',
     puddle: 'water',
+};
+
+/** How a step on `material` sounds: as listed above, or as the material itself says; none for what is never stood on. */
+export const footstepOf = (material: MaterialKey): FootstepSurface | undefined => {
+    const listed = footstepSurfaceOf[material];
+    if (listed) return listed;
+    const spec: MaterialSpec = materialCatalog[material];
+    return spec.kind === 'standard' ? spec.footstep : undefined;
 };

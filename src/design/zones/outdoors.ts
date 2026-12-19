@@ -10,6 +10,11 @@ export const outdoorZones = {
         wainscotHeight: 0,
         form: { cornerRadius: 2.4 },
         materials: { floor: 'grass', ceiling: 'plaster', wallLower: 'panelConcrete', wallUpper: 'panelConcrete' },
+        // The blocks that wall the lots in: pebbledash, or old brick.
+        finishes: [
+            { floor: 'grass', ceiling: 'plaster', wallLower: 'fieldRender', wallUpper: 'fieldRender' },
+            { floor: 'grass', ceiling: 'plaster', wallLower: 'fieldBrick', wallUpper: 'fieldBrick' },
+        ],
         terrain: { amplitude: 0.7 },
         edges: { open: 0.9, wide: 0.1 },
         footsteps: 'grass',
@@ -37,6 +42,11 @@ export const outdoorZones = {
         wainscotHeight: 0,
         form: { cornerRadius: 3, arches: true },
         materials: { floor: 'sand', ceiling: 'plaster', wallLower: 'sandstone', wallUpper: 'sandstone' },
+        // Mud walls, whitewashed or brown, or the crust of a salt flat.
+        finishes: [
+            { floor: 'sand', ceiling: 'plaster', wallLower: 'adobe', wallUpper: 'adobeWhite' },
+            { floor: 'sand', ceiling: 'plaster', wallLower: 'saltCrust', wallUpper: 'saltCrust' },
+        ],
         terrain: { amplitude: 2.2 },
         edges: { open: 1 },
         footsteps: 'sand',
