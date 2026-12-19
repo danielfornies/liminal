@@ -13,20 +13,29 @@ export const storeZones = {
         wainscotHeight: 0.1,
         form: { cornerRadius: 0.4 },
         materials: { floor: 'showroomFloor', ceiling: 'darkPaint', wallLower: 'baseboard', wallUpper: 'showroomWall' },
-        // Done out in oak boards and whitewashed brick, in terrazzo and kitchen tile, in grey boards and plaster.
+        // Done out in oak boards and whitewashed brick under warm linen, in terrazzo and sage tile under sage,
+        // in grey boards and mustard tile under the mustard of an old kitchen.
         finishes: [
-            { floor: 'storeOakFloor', ceiling: 'darkPaint', wallLower: 'storeSkirtOak', wallUpper: 'storeWhiteBrick' },
+            {
+                floor: 'storeOakFloor',
+                ceiling: 'darkPaint',
+                wallLower: 'storeSkirtOak',
+                wallUpper: 'storeWhiteBrick',
+                grade: { tint: [1.03, 1, 0.94], shade: [1, 0.95, 0.85] },
+            },
             {
                 floor: 'storeTerrazzo',
                 ceiling: 'storeCeilingBoard',
                 wallLower: 'storeSkirtGrey',
                 wallUpper: 'storeSageTile',
+                grade: { tint: [0.99, 1.02, 0.97], shade: [0.88, 1, 0.88] },
             },
             {
                 floor: 'storeGreyFloor',
                 ceiling: 'storeCeilingBoard',
                 wallLower: 'storeSkirtGrey',
                 wallUpper: 'storeMustardTile',
+                grade: { tint: [1.04, 1.01, 0.9], shade: [1, 0.92, 0.7] },
             },
         ],
         edges: { open: 0.4, wide: 0.4, door: 0.1, wall: 0.1 },
@@ -40,7 +49,14 @@ export const storeZones = {
             environment: { intensity: 0.3 },
             exposure: 1.05,
             reflection: { intensity: 0.35 },
-            grade: { tint: [1.01, 1, 0.97], saturation: 0.85, contrast: 1, vignette: 0.45 },
+            // The showroom's shadows go the mint-grey of fluorescent tubes left on overnight.
+            grade: {
+                tint: [0.99, 1.02, 0.98],
+                shade: [0.84, 0.97, 0.9],
+                saturation: 0.85,
+                contrast: 1,
+                vignette: 0.45,
+            },
             particles: { dust: 0.08 },
         },
     },
