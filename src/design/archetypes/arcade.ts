@@ -562,8 +562,8 @@ const bowlingAlley: Archetype = {
 
 /**
  * A pachinko hall: long islands of machines back to back under a roar no one is making, a stool at every
- * one, an aisle of checkered carpet between. In the dream the machines have gone soft, or stretched, or been
- * cut into slabs, all alike.
+ * one, an aisle of checkered carpet between. In the dream most of the machines have gone soft, or stretched,
+ * or been cut into slabs, all alike, with a few still whole among them.
  */
 const pachinkoHall: Archetype = {
     zone: 'arcade',
@@ -588,12 +588,14 @@ const pachinkoHall: Archetype = {
 
                     const lights = lit < 5 && random.chance(0.15);
                     if (lights) lit++;
+                    // The dream gets at most of the row, not every machine in it.
+                    const decayed = decay && random.chance(0.75);
                     addPachinkoMachine(
                         context,
                         {
                             position: frame.point(along, center),
                             turns: frame.facingAcross(-sign as 1 | -1),
-                            ...(decay ? { decay } : {}),
+                            ...(decayed ? { decay } : {}),
                         },
                         lights,
                     );

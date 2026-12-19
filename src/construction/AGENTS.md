@@ -79,12 +79,12 @@ Where a place's furniture is moulded rather than cut, `form.propEdgeRadius` ease
 - the baths' tiles and timber;
 - the offices' laminate desks and cabinets;
 - the hotel's polished wood and upholstery, and the palace's gilt and marble;
-- the furniture store's showroom pieces, and the home's own furniture.
+- the furniture store's showroom pieces, and the home's own furniture;
+- the arcade's moulded cabinets, booths and counters.
 
 Every box a prop draws inside its frame, with all its faces showing and none thinner than 4 cm, is cut back at
 its edges, and light rolls over the cut as over a rounded edge (`MeshBatcher.box`). That costs 44 triangles
-instead of 12, so only those zones use it, and a chair's slender legs and slats stay sharp. The arcade is left
-sharp because its pachinko halls are already near the budget.
+instead of 12, so only those zones use it, and a chair's slender legs and slats stay sharp.
 
 Outdoors, a zone's `form.facade` dresses its edge walls as the fronts of buildings (`elements/facades.ts`).
 The straight run of each wall is cut into houses a few metres wide, and one house stands over the opening,

@@ -108,7 +108,7 @@ export const cityZones = {
         enclosure: 'indoor',
         ceilingHeight: 4.2,
         wainscotHeight: 1.2,
-        form: { cornerRadius: 1, ceilingCove: 0.45, arches: true, edgeRadius: 0.05 },
+        form: { cornerRadius: 1, ceilingCove: 0.45, arches: true, edgeRadius: 0.05, propEdgeRadius: 0.012 },
         materials: { floor: 'grimeTile', ceiling: 'darkPaint', wallLower: 'grimeTileWall', wallUpper: 'darkPaint' },
         // Pink tile sinks into magenta, teal tile into cyan.
         finishes: [
