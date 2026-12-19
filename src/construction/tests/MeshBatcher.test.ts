@@ -94,8 +94,9 @@ describe('MeshBatcher shapes', () => {
         batcher.withFrame({ position: [3, 4], turns: 0 }, () => {
             batcher.box('concrete', [0, 0, 0], [1, 1, 1], ['bottom']);
             batcher.box('concrete', [0, 0, 0], [1, 0.01, 1]);
+            batcher.box('concrete', [0, 0, 0], [0.035, 0.45, 0.035]);
         });
-        expect(batcher.triangleCount).toBe(12 + 10 + 12);
+        expect(batcher.triangleCount).toBe(12 + 10 + 12 + 12);
     });
 
     test('extrudeSide spans exactly its x range', () => {

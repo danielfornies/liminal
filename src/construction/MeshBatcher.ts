@@ -74,8 +74,11 @@ const cachedShape = (key: string, create: () => BufferGeometry): BufferGeometry 
     return shape;
 };
 
-/** The boxes a prop's eased edges reach: none thinner than a shelf, none larger than a counter. */
-const easedBoxLimits = { thinnest: 0.03, largest: 3 } as const;
+/**
+ * The boxes a prop's eased edges reach: none larger than a counter, and none thinner than a chair's leg,
+ * whose arris is too slight to catch the eye and would only cost its triangles in rooms full of chairs.
+ */
+const easedBoxLimits = { thinnest: 0.04, largest: 3 } as const;
 
 /** Triangles gathered for a shape, each wound to face away from the origin. */
 type OutwardSoup = { positions: number[]; normals: number[] };
