@@ -11,9 +11,17 @@ export const guard = { style: 'parapet', material: 'megaConcrete', height: 1 } a
 export const railing = { style: 'railing', material: 'metalDark', height: 1.05 } as const;
 
 /** A cold bulb somewhere in the structure, more likely dead or failing than not. */
-export const coldBulb = (context: ChunkContext, position: Vec3, cableTop?: number): void => {
-    const state: FixtureState = fixtureState(context.random, { flickering: 0.25, dead: 0.3 });
-    addBareBulb(context, position, { material: 'coldLight', candela: 7, state, cableTop });
+export const coldBulb = (
+    context: ChunkContext,
+    position: Vec3,
+    cableTop?: number,
+    options: { candela?: number; neverDead?: boolean } = {},
+): void => {
+    const state: FixtureState = fixtureState(context.random, {
+        flickering: 0.25,
+        dead: options.neverDead ? 0 : 0.3,
+    });
+    addBareBulb(context, position, { material: 'coldLight', candela: options.candela ?? 7, state, cableTop });
 };
 
 /**

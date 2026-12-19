@@ -1,5 +1,5 @@
 import { worldConfig } from '../../design/worldConfig';
-import type { MaterialKey } from '../../materials/materialCatalog';
+import { type MaterialKey, repeatMetersOf } from '../../materials/materialCatalog';
 import type { Axis, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -147,9 +147,13 @@ export const addBarrelVault = (context: ChunkContext, rect: Rect, axis: Axis, op
     const segments = options.segments ?? 18;
     const { springHeight } = options;
     const arc = (angle: number): Vec2 => [center - Math.cos(angle) * radius, springHeight + Math.sin(angle) * radius];
+    // The texture runs round the curve by arc length, so it lies evenly from the springing to the crown.
+    const [repeatAlong, repeatRound] = repeatMetersOf(material);
     for (let segment = 0; segment < segments; segment++) {
         const angles = [segment, segment + 1].map((step) => (step / segments) * Math.PI);
         const [[c0, h0], [c1, h1]] = angles.map(arc);
+        const [v0, v1] = angles.map((angle) => (angle * radius) / repeatRound);
+        const [u0, u1] = [alongStart / repeatAlong, alongEnd / repeatAlong];
         const middle = (angles[0] + angles[1]) / 2;
         const quad: Quad = [
             point(alongStart, h0, c0),
@@ -157,7 +161,12 @@ export const addBarrelVault = (context: ChunkContext, rect: Rect, axis: Axis, op
             point(alongEnd, h1, c1),
             point(alongEnd, h0, c0),
         ];
-        context.mesh.quad(material, quad, frameNormal(axis, 0, -Math.sin(middle), Math.cos(middle)));
+        context.mesh.quad(material, quad, frameNormal(axis, 0, -Math.sin(middle), Math.cos(middle)), [
+            [u0, v0],
+            [u0, v1],
+            [u1, v1],
+            [u1, v0],
+        ]);
         if (!options.capEnds) continue;
 
         const top = context.ceilingHeight;

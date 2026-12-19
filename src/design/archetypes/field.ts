@@ -442,9 +442,11 @@ const glasshouse: Archetype = {
         const houses = random.integer(1, 2);
         const glass = random.pick(glasshouseGlass);
         for (let each = 0; each < houses; each++) {
-            const length = random.range(3.6, 6.2);
-            for (let attempt = 0; attempt < 8; attempt++) {
-                const position: Vec2 = [random.range(5, size - 5), random.range(5, size - 5)];
+            // The trails cross the middle, so a glasshouse looks the whole lot over, a little shorter each try.
+            let length = random.range(3.6, 6.2);
+            for (let attempt = 0; attempt < 30; attempt++, length = Math.max(3, length * 0.97)) {
+                const reach = (length + 0.6) / 2 + 1;
+                const position: Vec2 = [random.range(reach, size - reach), random.range(reach, size - reach)];
                 const placement: PropPlacement = { position, turns: randomTurns(random) };
                 const footprint = footprintOf(placement, [length + 0.6, 3.4]);
                 if (!context.placement.claim(footprint, { borderMargin: 0.5 })) continue;

@@ -175,7 +175,8 @@ export const addBacklitPanel = (
     if (length < 0.2) return;
     // The room lies to the left of the way from `from` to `to`, seen from above with +z towards the viewer.
     const normal: Vec2 = [dz / length, -dx / length];
-    inPaneFrame(context, from, yawOf(normal), () => drawBacklitPane(context, length, heights, options));
+    // Turned to face `normal`, the pane's +x runs from `to` back towards `from`, so it starts at `to`.
+    inPaneFrame(context, to, yawOf(normal), () => drawBacklitPane(context, length, heights, options));
 };
 
 /**
@@ -250,6 +251,8 @@ export const letDaylightIn = (
         frame?: MaterialKey;
         /** Odds of each layout, when none is given. */
         layouts?: Partial<Record<DaylightLayout, number>>;
+        /** The walls to glaze, when a room needs its light from one side; open sides are skipped. */
+        sides?: readonly Side[];
         top?: number;
         strength?: number;
     } = {},
@@ -262,9 +265,10 @@ export const letDaylightIn = (
         random.weighted(options.layouts ?? { ribbon: 2, tall: 3, clerestory: 2, wall: 1, squares: 1.2 });
     const frame = options.frame ?? random.pick(['metalPaint', 'metalDark', 'concrete', 'plaster'] as const);
     const style = { glass, frame, strength: options.strength };
-    const solid = random.shuffle(
-        (['n', 'e', 's', 'w'] as const).filter((side) => context.info.edges[side].shape.kind !== 'open'),
-    );
+    const notOpen = (side: Side) => context.info.edges[side].shape.kind !== 'open';
+    const solid = options.sides
+        ? options.sides.filter(notOpen)
+        : random.shuffle((['n', 'e', 's', 'w'] as const).filter(notOpen));
     let panes = 0;
     for (const side of solid.slice(0, options.walls ?? random.integer(1, 2))) {
         const put = (along: Vec2, heights: Vec2, sill?: number) => {

@@ -709,9 +709,35 @@ const glowScreen = (
 };
 
 /**
+ * Striped canvas hung from posts in a ring `radius` round `hub`, open to the sky. A panel stands only where
+ * the ground is free, so the paths in keep their gaps.
+ */
+const canvasRing = (context: ChunkContext, hub: Vec2, radius: number): void => {
+    const { random, mesh, size } = context;
+    const [paint, trim] = random.pick([
+        ['fairCanvasRed', 'fairCanvas'],
+        ['fairCanvasBlue', 'fairCanvas'],
+    ] as const);
+    const height = random.range(2.4, 2.9);
+    const panels = Math.round((radius * Math.PI * 2) / 1.3);
+    const width = ((radius * Math.PI * 2) / panels) * 1.02;
+    for (let panel = 0; panel < panels; panel++) {
+        const angle = (panel / panels) * Math.PI * 2;
+        const [x, z] = [hub[0] + Math.cos(angle) * radius, hub[1] + Math.sin(angle) * radius];
+        if (x < 0.8 || z < 0.8 || x > size - 0.8 || z > size - 0.8) continue;
+        if (!context.placement.claim(rectAround([x, z], 0.4))) continue;
+
+        mesh.orientedBox(panel % 2 ? trim : paint, [x, height / 2, z], [0.04, height, width], [0, -angle, 0]);
+        mesh.tube('woodPanel', [x, 0, z], [x, height + 0.25, z], 0.03, 4);
+        for (const along of [-0.35, 0, 0.35])
+            context.addCircleCollider([x - Math.sin(angle) * along * width, z + Math.cos(angle) * along * width], 0.2);
+    }
+};
+
+/**
  * A hall of mirrors: a ring of tall mirrors, each bent a different way, turned to the middle, with a
- * screen or two of milk glass glowing between them, so whoever walks in meets themselves too wide, too thin,
- * twice, or cut in two.
+ * screen or two of milk glass glowing between them, inside a ring of striped canvas open to the sky, so
+ * whoever walks in meets themselves too wide, too thin, twice, or cut in two.
  */
 const mirrorHall: Archetype = {
     zone: 'fair',
@@ -761,6 +787,7 @@ const mirrorHall: Archetype = {
                 { position: hub, turns: randomTurns(random) },
                 { width: 1.5, height: 2.4, kind: random.pick(['bulge', 'pinch', 'waves'] as const) },
             );
+        canvasRing(context, hub, radius + 2.1);
         glyphBoard(context, hub, 0.5);
         litter(context, random.integer(1, 3));
     },

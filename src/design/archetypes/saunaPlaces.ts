@@ -15,9 +15,9 @@ import {
 } from '../../construction/props/saunaProps';
 import { addBench, addLounger, addPlant, addSpaStool, addTowelStand } from '../../construction/props/spaProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
-import { rectAround, rectOf } from '../../shared/rect';
+import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
-import { sides } from '../../types/world';
+import { oppositeSide, type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { againstWall, maybeDaylight } from './bathRecipes';
 import { anyWay, claimFreeSpot, gridCenters, nudged, randomTurns } from './recipes';
@@ -28,9 +28,7 @@ const fitBenches = (context: Parameters<Archetype['build']>[0], back: (typeof si
     againstWall(context, back, [length, 1.22], (placement) => addTieredBenches(context, placement, length), {
         stand: 0.62,
     });
-    const stoveSide = random.pick(
-        sides.filter((side) => side !== back && side !== { n: 's', s: 'n', e: 'w', w: 'e' }[back]),
-    );
+    const stoveSide = random.pick(sides.filter((side) => side !== back && side !== oppositeSide[back]));
     againstWall(
         context,
         stoveSide,
@@ -152,8 +150,9 @@ const smokeSauna: Archetype = {
 };
 
 /**
- * A lakeside sauna: one wall of frosted glass with the white of a lake behind it, benches turned to face it,
- * a cold plunge pool let into the floor at the window's foot and a stove at the back.
+ * A lakeside sauna: one wall of frosted glass with the white of a lake behind it, tiered benches against the
+ * wall across from it so that everyone sits facing the lake, a cold plunge pool let into the floor at the
+ * window's foot, a stove to one side and warm lamps over the benches.
  */
 const lakeSauna: Archetype = {
     zone: 'sauna',
@@ -162,19 +161,37 @@ const lakeSauna: Archetype = {
     weight: 1.6,
     build: (context) => {
         const { random, size } = context;
+        const walled = sides.filter((side) => context.info.edges[side].shape.kind !== 'open');
+        const lake: Side = random.pick(walled.length ? walled : sides);
+        /** A point `along` the lake wall and `depth` in from it. */
+        const fromLake = (along: number, depth: number): Vec2 => {
+            const points: Record<Side, Vec2> = {
+                n: [along, depth],
+                s: [along, size - depth],
+                w: [depth, along],
+                e: [size - depth, along],
+            };
+            return points[lake];
+        };
+        const across = lake === 'n' || lake === 's';
         const panes = maybeDaylight(context, 1, {
             glass: random.pick(['backlitMilk', 'backlitDappled', 'backlitPanes'] as const),
             layout: 'wall',
-            walls: 2,
+            sides: [lake],
+            walls: 1,
             top: 2.4,
         });
-        fitBenches(context, random.pick(sides), 5.5);
-        const pool = rectOf(size / 2 - 2, size / 2 - 1, size / 2 + 2, size / 2 + 1);
-        if (panes && context.placement.isFree(pool) && context.clearOfStairs(pool) && context.isClear(pool))
+        fitBenches(context, oppositeSide[lake], 5.5);
+        const centers: Vec2[] = [fromLake(size / 2, 2.8), [size / 2, size / 2]];
+        const pools = centers.map((center) => (across ? rectAround(center, 2, 1) : rectAround(center, 1, 2)));
+        const pool = pools.find(
+            (rect) => context.placement.isFree(rect) && context.clearOfStairs(rect) && context.isClear(rect),
+        );
+        if (panes && pool)
             addPool(context, pool, {
                 depth: 1.2,
                 copingWidth: 0.3,
-                stepsFrom: random.pick(sides),
+                stepsFrom: oppositeSide[lake],
                 finish: bathPoolFinishes.cold,
             });
         const bench: Vec2 = [random.range(3, size - 3), random.range(3, size - 3)];
@@ -184,7 +201,8 @@ const lakeSauna: Archetype = {
             stand: 0.3,
             offset: random.range(-3, 3),
         });
-        for (const x of [size * 0.3, size * 0.7]) if (random.chance(0.6)) addFlushLight(context, [x, size / 2], 3);
+        for (const along of [size * 0.3, size * 0.7])
+            if (random.chance(0.85)) addFlushLight(context, fromLake(along, size * 0.68), 4);
     },
 };
 

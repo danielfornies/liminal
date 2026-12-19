@@ -456,15 +456,16 @@ const shaftField: Archetype = {
 
 /**
  * A hall hung with cables so thick that the floor under them is a forest of black stems, ropes slung wall to
- * wall, a few drums to coil them on and one bare bulb somewhere in the thick of it.
+ * wall high overhead, a few drums to coil them on, and bare bulbs hung low in the thick of it, one that always
+ * burns and others that may not.
  */
 const cableForest: Archetype = {
     zone: 'megastructure',
     label: 'Cable forest',
     weight: 1.4,
     build: (context) => {
+        context.raiseCeiling(context.random.pick([12, 16]));
         const { size, random, mesh, ceilingHeight } = context;
-        context.raiseCeiling(random.pick([12, 16]));
         const keep = [rectOf(0, size / 2 - 1.2, size, size / 2 + 1.2), rectOf(size / 2 - 1.2, 0, size / 2 + 1.2, size)];
         for (const rect of keep) context.placement.reserve(rect);
         for (let cable = random.integer(24, 40); cable > 0; cable--) {
@@ -491,8 +492,14 @@ const cableForest: Archetype = {
             );
         }
         siteLitter(context, random.integer(1, 3));
-        if (random.chance(0.4)) highSlits(context, 0.7);
-        else coldBulb(context, [size / 2 + 0.5, 3.4, size / 2 + 0.5], ceilingHeight);
+        if (random.chance(0.6)) highSlits(context, 0.9);
+        const quarter = (): number => random.pick([0.25, 0.75]) * size + random.range(-1.5, 1.5);
+        coldBulb(context, [quarter(), random.range(2.8, 3.4), quarter()], ceilingHeight, {
+            candela: 11,
+            neverDead: true,
+        });
+        for (let bulb = random.integer(1, 2); bulb > 0; bulb--)
+            coldBulb(context, [quarter(), random.range(3, 6), quarter()], ceilingHeight);
         cellWalls(context, 5);
     },
 };
