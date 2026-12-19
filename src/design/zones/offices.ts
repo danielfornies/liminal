@@ -10,26 +10,30 @@ export const officeZones = {
         wainscotHeight: 0.12,
         form: { cornerRadius: 0.6 },
         materials: { floor: 'carpet', ceiling: 'ceilingTile', wallLower: 'baseboard', wallUpper: 'wallpaper' },
-        // Other buildings of the same offices: green lino under painted block, carpet tiles under fabric
-        // panels, parquet under panelling.
+        // Other buildings of the same offices, each under a yellow of its own: green lino under painted block
+        // in a sickly yellow-green, carpet tiles under fabric panels in a paler cream, parquet under panelling
+        // in honey.
         finishes: [
             {
                 floor: 'officeLino',
                 ceiling: 'officePlasterCeiling',
                 wallLower: 'officeSkirtGrey',
                 wallUpper: 'officeBlockGreen',
+                grade: { tint: [1.05, 1.03, 0.84], shade: [0.97, 1, 0.62] },
             },
             {
                 floor: 'officeCarpetTiles',
                 ceiling: 'ceilingTile',
                 wallLower: 'officeSkirtGrey',
                 wallUpper: 'officeFabricPanel',
+                grade: { tint: [1.03, 1.01, 0.9], shade: [0.98, 0.96, 0.8] },
             },
             {
                 floor: 'officeParquet',
                 ceiling: 'officeSlatCeiling',
                 wallLower: 'officeSkirtOak',
                 wallUpper: 'officePanelling',
+                grade: { tint: [1.08, 0.99, 0.82], shade: [1, 0.86, 0.6] },
             },
         ],
         // Open floors run on into the next now and then, but most wings meet through a door or a gap in a
@@ -45,7 +49,8 @@ export const officeZones = {
             environment: { intensity: 0.25 },
             exposure: 1.1,
             reflection: { intensity: 0 },
-            grade: { tint: [1.04, 1, 0.92], saturation: 0.9, contrast: 1.02, vignette: 0.5 },
+            // The wallpapered wings sink into mustard in their corners while the ceiling panels stay white.
+            grade: { tint: [1.07, 1.03, 0.8], shade: [1, 0.93, 0.56], saturation: 0.9, contrast: 1.02, vignette: 0.5 },
             particles: { dust: 0.12 },
         },
     },

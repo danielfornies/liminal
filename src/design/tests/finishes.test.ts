@@ -7,7 +7,13 @@ const office: ZoneDefinition = {
     ...zones.office,
     finishes: [
         { floor: 'concrete', ceiling: 'plaster', wallLower: 'concrete', wallUpper: 'plaster' },
-        { floor: 'laminate', ceiling: 'plaster', wallLower: 'baseboard', wallUpper: 'plaster' },
+        {
+            floor: 'laminate',
+            ceiling: 'plaster',
+            wallLower: 'baseboard',
+            wallUpper: 'plaster',
+            grade: { tint: [1, 1, 0.8] },
+        },
     ],
 };
 
@@ -16,6 +22,12 @@ describe('finishes', () => {
         expect(finishedZone(office, 0).materials).toBe(office.materials);
         expect(finishedZone(office, 2).materials.floor).toBe('laminate');
         expect(finishedZone(office, 2)).toBe(finishedZone(office, 2));
+    });
+
+    it("lights a wing under its own finish's colour, or else the zone's", () => {
+        expect(finishedZone(office, 1).atmosphere).toBe(office.atmosphere);
+        expect(finishedZone(office, 2).atmosphere.grade).toEqual({ ...office.atmosphere.grade, tint: [1, 1, 0.8] });
+        expect(finishedZone(office, 2).materials).not.toHaveProperty('grade');
     });
 
     it('falls back to the zone itself for a finish it does not have', () => {

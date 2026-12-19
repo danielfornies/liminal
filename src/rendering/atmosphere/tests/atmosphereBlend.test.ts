@@ -6,18 +6,22 @@ import {
     type AtmosphereWorld,
     atmosphereVector,
     channels,
+    type Place,
     particleChannels,
     vectorLength,
 } from '../atmosphereBlend';
 
 /** Chunks west of x = 0 are `west`, the rest `east`; every edge is `shape`, the one at x = 0 `border`. */
 const world = (
-    west: ZoneId,
-    east: ZoneId,
+    west: ZoneId | Place,
+    east: ZoneId | Place,
     border: EdgeShape,
     shape: EdgeShape = { kind: 'open' },
 ): AtmosphereWorld => ({
-    zoneOf: ({ x }: ChunkCoordinates) => (x < 0 ? west : east),
+    placeOf: ({ x }: ChunkCoordinates) => {
+        const place = x < 0 ? west : east;
+        return typeof place === 'string' ? { zone: place } : place;
+    },
     edgeOf: (coordinates: ChunkCoordinates, side: Side) =>
         edgeKey(coordinates, side) === edgeKey({ x: 0, z: 0 }, 'w') ||
         edgeKey(coordinates, side) === edgeKey({ x: 0, z: 1 }, 'w') ||
@@ -62,6 +66,22 @@ describe('atmosphere blend', () => {
         );
         expect(fogDensity(sample(grid, 0.3, 8))).toBeCloseTo(densityOf('nightPools'), 6);
         expect(fogDensity(sample(grid, -0.3, 8))).toBeCloseTo(densityOf('office'), 6);
+    });
+
+    test('two wings of one zone each keep the colour of their own finish', () => {
+        const grid = new AtmosphereGrid(
+            world({ zone: 'office', finish: 3 }, 'office', { kind: 'wall' }, { kind: 'wall' }),
+            { x: 0, z: 0 },
+            2,
+        );
+        const shade = (vector: Float32Array) => [...vector.slice(channels.shade, channels.shade + 3)];
+        expect(shade(sample(grid, -8, 8))).toEqual([
+            ...atmosphereVector('office', 3).slice(channels.shade, channels.shade + 3),
+        ]);
+        expect(shade(sample(grid, 8, 8))).toEqual([
+            ...atmosphereVector('office').slice(channels.shade, channels.shade + 3),
+        ]);
+        expect(shade(sample(grid, -8, 8))).not.toEqual(shade(sample(grid, 8, 8)));
     });
 
     test('a doorway lets a little air through, only around the door', () => {

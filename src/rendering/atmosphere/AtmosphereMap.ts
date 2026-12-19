@@ -2,8 +2,15 @@ import { ClampToEdgeWrapping, DataArrayTexture, DataUtils, HalfFloatType, Linear
 import { worldConfig } from '../../design/worldConfig';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import type { Vec2 } from '../../types/geometry';
-import type { ChunkCoordinates, EdgeShape, ZoneId } from '../../types/world';
-import { AtmosphereGrid, type AtmosphereWorld, channels, textureLayers, vectorLength } from './atmosphereBlend';
+import type { ChunkCoordinates, EdgeShape } from '../../types/world';
+import {
+    AtmosphereGrid,
+    type AtmosphereWorld,
+    channels,
+    type Place,
+    textureLayers,
+    vectorLength,
+} from './atmosphereBlend';
 
 export const atmosphereMapConfig = {
     /** One texel per metre, so walls between unlike places stay sharp. */
@@ -58,7 +65,7 @@ export class AtmosphereMap {
     private stale = false;
     private readonly scratch = new Float32Array(vectorLength);
     /** The plan as last read: it only changes through architect edits, which {@link invalidate}. */
-    private readonly zoneMemo = new Map<string, ZoneId>();
+    private readonly placeMemo = new Map<string, Place>();
     private readonly edgeMemo = new Map<string, EdgeShape>();
     private readonly world: AtmosphereWorld;
 
@@ -67,8 +74,8 @@ export class AtmosphereMap {
         plan: AtmosphereWorld,
     ) {
         this.world = {
-            zoneOf: (coordinates) =>
-                memo(this.zoneMemo, `${coordinates.x},${coordinates.z}`, () => plan.zoneOf(coordinates)),
+            placeOf: (coordinates) =>
+                memo(this.placeMemo, `${coordinates.x},${coordinates.z}`, () => plan.placeOf(coordinates)),
             edgeOf: (coordinates, side) =>
                 memo(this.edgeMemo, `${coordinates.x},${coordinates.z},${side}`, () => plan.edgeOf(coordinates, side)),
         };
@@ -94,7 +101,7 @@ export class AtmosphereMap {
     /** The plan changed, as in architect mode: the map is rebuilt around the same spot. */
     invalidate(): void {
         this.stale = true;
-        this.zoneMemo.clear();
+        this.placeMemo.clear();
         this.edgeMemo.clear();
     }
 
@@ -105,8 +112,8 @@ export class AtmosphereMap {
         const target = this.job?.grid ?? this.shown;
         if (this.stale || !target || !sameChunk(target.center, center)) {
             this.stale = false;
-            if (this.zoneMemo.size > memoLimit) {
-                this.zoneMemo.clear();
+            if (this.placeMemo.size > memoLimit) {
+                this.placeMemo.clear();
                 this.edgeMemo.clear();
             }
             this.job = {

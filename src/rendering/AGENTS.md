@@ -41,6 +41,8 @@ the eye follows the player: exposure and grade adapt, gradually, to the places i
 
 A place can give its shadows a colour of their own while its lights stay white (`grade.shade` in
 `types/zones.ts`). The pool halls sink into olive-green in their corners, and the night pools into olive murk.
+A wing done out in another finish may carry its own grade, and the air blends it through the doorways like any
+other place's, so the offices turn from one yellow to another from building to building.
 
 The eye also copes with glare. It meters the view itself, centre-weighted. Where a place is brighter than
 comfortable even at its own exposure, as a white-tiled pool hall under a skylight is, it stops down part of

@@ -331,10 +331,10 @@ export class App {
         );
     }
 
-    /** The plan as the air reads it: each chunk's zone and the edges between them. */
+    /** The plan as the air reads it: each chunk's zone and finish, and the edges between them. */
     private plan(): AtmosphereWorld {
         return {
-            zoneOf: (coordinates) => this.layout.chunk(coordinates).zone,
+            placeOf: (coordinates) => this.layout.chunk(coordinates),
             edgeOf: (coordinates, side) => this.layout.edge(edgeKey(coordinates, side)),
         };
     }

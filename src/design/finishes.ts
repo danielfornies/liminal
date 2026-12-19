@@ -21,9 +21,9 @@ export const finishOf = (seed: number, { x, z }: ChunkCoordinates, zone: ZoneId)
 const finished = new Map<ZoneDefinition, ZoneDefinition[]>();
 
 /**
- * `zone` done out in its `finish` (see {@link finishOf}): the same place with other materials. Open land keeps
- * its ground under every finish. Finishes out of range (a save from a build with more of them) fall back to
- * the zone's own. The same finish always gives the same object.
+ * `zone` done out in its `finish` (see {@link finishOf}): the same place with other materials, and perhaps
+ * under another light. Open land keeps its ground under every finish. Finishes out of range (a save from a
+ * build with more of them) fall back to the zone's own. The same finish always gives the same object.
  */
 export const finishedZone = (zone: ZoneDefinition, finish = 0): ZoneDefinition => {
     const alternatives = zone.finishes ?? [];
@@ -36,10 +36,11 @@ export const finishedZone = (zone: ZoneDefinition, finish = 0): ZoneDefinition =
     }
     const known = made[finish];
     if (known) return known;
-    const materials = alternatives[finish - 1];
+    const { grade, ...materials } = alternatives[finish - 1];
     const zoneOf: ZoneDefinition = {
         ...zone,
         materials: zone.terrain ? { ...materials, floor: zone.materials.floor } : materials,
+        atmosphere: grade ? { ...zone.atmosphere, grade: { ...zone.atmosphere.grade, ...grade } } : zone.atmosphere,
     };
     made[finish] = zoneOf;
     return zoneOf;

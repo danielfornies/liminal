@@ -117,6 +117,12 @@ export type ZoneMaterials = {
     wallUpper: MaterialKey;
 };
 
+/**
+ * Another way a zone is finished: its materials, and where the wing sits under a light of its own, the
+ * colour of that light (`Atmosphere.grade`). Left out, it keeps the zone's.
+ */
+export type ZoneFinish = ZoneMaterials & { grade?: Pick<Atmosphere['grade'], 'tint' | 'shade'> };
+
 export type ZoneDefinition = {
     label: string;
     /** Fill on the minimap. */
@@ -132,7 +138,7 @@ export type ZoneDefinition = {
      * `materials` (see `design/finishes.ts`), so the offices are carpet here and linoleum there. Open land
      * keeps its own ground under every finish, so its fields never change at a line.
      */
-    finishes?: readonly ZoneMaterials[];
+    finishes?: readonly ZoneFinish[];
     form?: ZoneForm;
     /** Rolling ground: the highest a dune or hill rises, in metres. Flat when left out. */
     terrain?: { amplitude: number };

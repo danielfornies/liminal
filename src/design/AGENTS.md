@@ -225,6 +225,10 @@ offices are carpet in one building and something else in the next (`finishes.ts`
 chunk is first committed and kept in its record (`finish`), so a visited room keeps its finish; older saves
 read as the zone's own materials. Open land keeps its own ground under every finish.
 
+A finish may also give its wing a light of its own (`grade` on `ZoneFinish`, see `rendering/AGENTS.md`). The
+offices are yellow throughout, but mustard among the wallpaper, a sickly yellow-green over the lino, a paler
+cream among the fabric panels and honey along the panelling.
+
 ## Unease
 
 Now and then, something is wrong (`unease.ts`, played out by `world/Unease.ts`):

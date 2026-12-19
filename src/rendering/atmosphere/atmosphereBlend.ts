@@ -1,10 +1,11 @@
 import { Color } from 'three';
+import { finishedZone } from '../../design/finishes';
 import { worldConfig } from '../../design/worldConfig';
 import { zones } from '../../design/zones';
 import { smoothstep } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
-import type { ChunkCoordinates, EdgeShape, Side, ZoneId } from '../../types/world';
-import { type ParticleKind, particleKinds } from '../../types/zones';
+import type { ChunkCoordinates, ChunkRecord, EdgeShape, Side, ZoneId } from '../../types/world';
+import { type ParticleKind, particleKinds, type ZoneDefinition } from '../../types/zones';
 import { defaultDarkness } from '../lightField/bake';
 
 /** The first channel after the particles' densities, which run on from 20, one for each kind. */
@@ -70,10 +71,10 @@ const linear = (hex: string, scale = 1): [number, number, number] => {
     return [color.r * scale, color.g * scale, color.b * scale];
 };
 
-/** A zone's atmosphere flattened into numbers that blend linearly. */
-export const atmosphereVector = (zone: ZoneId): Float32Array => {
+/** A zone's atmosphere, in the wing done out in `finish`, flattened into numbers that blend linearly. */
+export const atmosphereVector = (zone: ZoneId, finish = 0): Float32Array => {
     const vector = new Float32Array(vectorLength);
-    const { atmosphere, enclosure } = zones[zone];
+    const { atmosphere, enclosure } = finishedZone(zones[zone], finish);
     const { hemisphere } = atmosphere;
     vector.set(linear(hemisphere.skyColor, hemisphere.intensity), channels.sky);
     vector[channels.environment] = atmosphere.environment.intensity;
@@ -95,20 +96,24 @@ export const atmosphereVector = (zone: ZoneId): Float32Array => {
     return vector;
 };
 
-const zoneVectors = new Map<ZoneId, Float32Array>();
+/** Whose air a chunk holds: its zone, and the finish its wing is done out in. */
+export type Place = Pick<ChunkRecord, 'zone' | 'finish'>;
 
-const vectorOf = (zone: ZoneId): Float32Array => {
-    let vector = zoneVectors.get(zone);
+const placeVectors = new Map<ZoneDefinition, Float32Array>();
+
+const vectorOf = ({ zone, finish = 0 }: Place): Float32Array => {
+    const definition = finishedZone(zones[zone], finish);
+    let vector = placeVectors.get(definition);
     if (!vector) {
-        vector = atmosphereVector(zone);
-        zoneVectors.set(zone, vector);
+        vector = atmosphereVector(zone, finish);
+        placeVectors.set(definition, vector);
     }
     return vector;
 };
 
 /** What the blend reads of the world plan. */
 export type AtmosphereWorld = {
-    zoneOf: (coordinates: ChunkCoordinates) => ZoneId;
+    placeOf: (coordinates: ChunkCoordinates) => Place;
     edgeOf: (coordinates: ChunkCoordinates, side: Side) => EdgeShape;
 };
 
@@ -181,11 +186,11 @@ export class AtmosphereGrid {
         this.width = radius * 2 + 3;
         this.first = { x: center.x - radius - 1, z: center.z - radius - 1 };
         this.cells = Array.from({ length: this.width * this.width }, (_, index) => {
-            const zone = world.zoneOf({
+            const place = world.placeOf({
                 x: this.first.x + (index % this.width),
                 z: this.first.z + Math.floor(index / this.width),
             });
-            return { vector: vectorOf(zone), outdoor: zones[zone].enclosure === 'outdoor' };
+            return { vector: vectorOf(place), outdoor: zones[place.zone].enclosure === 'outdoor' };
         });
     }
 
