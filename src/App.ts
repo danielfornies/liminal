@@ -46,12 +46,14 @@ import {
 } from './rendering/quality';
 import { SpotLights } from './rendering/SpotLights';
 import { WaterRipples } from './rendering/WaterRipples';
+import type { Strike } from './rendering/weather/Lightning';
 import type { SteamingPool } from './rendering/weather/PoolMist';
 import { WeatherRig } from './rendering/weather/WeatherRig';
 import { dampFactor } from './shared/math';
-import { randomSeed, seedFromText } from './shared/random';
+import { hash, randomSeed, SeededRandom, seedFromText } from './shared/random';
 import type { Door } from './types/doors';
 import type { Vec2, Vec3 } from './types/geometry';
+import type { WeatherState } from './types/weather';
 import type { Bed, ChunkCoordinates, ChunkRecord, FootstepSurface, Spawn, Stance, ZoneId } from './types/world';
 import { ArchitectTools } from './ui/ArchitectTools';
 import { EndScreen } from './ui/EndScreen';
@@ -76,6 +78,7 @@ import {
 } from './world/restingPlaces';
 import { StandInRing } from './world/StandInRing';
 import { Unease, type UneaseEffects } from './world/Unease';
+import { type WeatherNow, WeatherSpells } from './world/WeatherSpells';
 import { type LayoutOverrides, WorldLayout } from './world/WorldLayout';
 import { WorldPhysics } from './world/WorldPhysics';
 import { emptySave, loadSave, savedDream, storeSave, type WorldExport } from './world/worldSave';
@@ -102,6 +105,8 @@ export type AppOptions = {
     flatLight?: boolean;
     /** Plays this uneasy moment soon after entering and every half minute after, to try it. */
     unease?: UneaseKind;
+    /** Holds this weather over the open air always, to look at it. */
+    weather?: WeatherState;
 };
 
 const qualityStorageKey = 'liminal.quality';
@@ -169,6 +174,9 @@ export class App {
     private readonly spotLights: SpotLights;
     /** The wind, the showers, and what hangs in the air around the player. */
     private readonly weather: WeatherRig;
+    /** Which weather is over the open air, and how it turns as the player walks. */
+    private readonly weatherSpells: WeatherSpells;
+    private weatherState: WeatherState = 'clear';
     private readonly lightField: LightField;
     private readonly pointReach: PointReach;
     private readonly reflection: PlanarReflection;
@@ -244,6 +252,7 @@ export class App {
         this.fixtureLights = new FixtureLights(this.scene, preset.pointLights);
         this.spotLights = new SpotLights(this.shared);
         this.weather = new WeatherRig(this.scene, this.shared, weatherLayer, preset.particles, [0, reflectiveLayer]);
+        this.weatherSpells = new WeatherSpells(new SeededRandom(hash(options.seed, 'weather')), options.weather);
         this.lightField = new LightField(this.renderer, this.shared, options.seed, {
             chunks: () => this.streamer.chunks,
             chunk: (coordinates) => this.streamer.chunk(coordinates),
@@ -544,7 +553,10 @@ export class App {
         }
         const strangeness = strangenessAt(this.layout.seed, focus);
         const record = this.layout.chunk(here);
-        this.audio.update(zone, strangeness, moodOf(record));
+        const mood = moodOf(record);
+        this.audio.update(zone, strangeness, mood);
+        const sky = this.weatherSpells.update(deltaSeconds, { zone: record.zone, archetype: record.archetype, mood });
+        this.weatherState = sky.state;
         this.feelUneasy(deltaSeconds, here, record, strangeness);
         this.wade(deltaSeconds);
         const doorsTurned = this.doors.update(deltaSeconds, this.streamer.hungDoors(), {
@@ -555,14 +567,23 @@ export class App {
         const castersMoved = doorsTurned || this.streamer.version !== this.castersVersion;
         this.castersVersion = this.streamer.version;
         const atmosphereBudget = this.options.debugView ? Number.POSITIVE_INFINITY : 3;
-        this.atmosphere.update(deltaSeconds, this.camera, atmosphereBudget, castersMoved);
+        this.atmosphere.update(deltaSeconds, this.camera, atmosphereBudget, castersMoved, sky.traits);
         this.lightLamps(focus);
+        this.stirWeather(deltaSeconds, sky, focus);
+        this.checkExit(focus);
+        this.followLevel(deltaSeconds);
+        if (this.seconds - this.lastSaveSeconds > saveIntervalSeconds) this.save();
+    }
+
+    /** The wind, rain and lightning over the player under `sky`, seen and heard. */
+    private stirWeather(deltaSeconds: number, sky: WeatherNow, focus: Vec2): void {
         const heard = this.weather.update({
             seconds: this.seconds,
             deltaSeconds,
             camera: this.camera,
             pixelHeight: this.renderer.domElement.height,
             windHere: this.atmosphere.wind,
+            sky,
             densityNear: (kind) => this.atmosphere.densityNear(kind),
             pools: () => this.steamingPools(focus),
             renderer: this.renderer,
@@ -570,9 +591,14 @@ export class App {
             coversVersion: this.streamer.version,
         });
         this.audio.weather({ ...heard, leaves: this.atmosphere.densityNear('leaves') });
-        this.checkExit(focus);
-        this.followLevel(deltaSeconds);
-        if (this.seconds - this.lastSaveSeconds > saveIntervalSeconds) this.save();
+        if (heard.strike) this.hearThunder(heard.strike);
+    }
+
+    /** The thunder of `strike`, from the side it fell on as the player faces, muffled under a roof. */
+    private hearThunder({ meters, toward }: Strike): void {
+        const { x, z } = this.player.position;
+        const { pan } = this.placeSound([x + toward[0] * meters, z + toward[1] * meters]);
+        this.audio.peal({ meters, pan, open: this.atmosphere.open });
     }
 
     /** Lights the lamps and the shapes they throw near `focus`, dimmed where an uneasy moment cuts the power. */
@@ -656,6 +682,7 @@ export class App {
             record,
             seed: this.layout.seed,
             dream: this.layout.dream,
+            weather: this.weatherState,
             architect: this.architecting,
         });
         this.minimap.draw({

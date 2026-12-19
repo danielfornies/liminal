@@ -3,6 +3,7 @@ import { typedEntries } from '../shared/objects';
 import { hash, SeededRandom } from '../shared/random';
 import type { Mood } from '../types/moods';
 import { type MusicMood, moodAxes } from '../types/music';
+import type { WeatherState } from '../types/weather';
 import type { ChunkCoordinates, ChunkRecord, ZoneId } from '../types/world';
 import { voronoiCell } from '../world/zoneMap';
 import type { ArchetypeId } from './archetypes';
@@ -20,6 +21,8 @@ import { homeZones } from './zones/home';
  * - `lamps`: how bright the lamps burn. `warmth` leans their colour warm (up to 1) or cold (down to -1).
  * - `music`: the chance a piece comes when its time comes, from 0 (never, and a piece playing fades) to 1.
  *   `sound` shifts what music suits the place, axis by axis (see `MusicMood`).
+ * - `weather`: how much likelier each weather is over the open air (see `weather.ts`). `weatherPace`: how
+ *   quickly it turns, 1 as usual.
  */
 export type MoodTraits = {
     unease: number;
@@ -28,6 +31,8 @@ export type MoodTraits = {
     warmth: number;
     music: number;
     sound: Partial<MusicMood>;
+    weather: Partial<Record<WeatherState, number>>;
+    weatherPace: number;
 };
 
 /**
@@ -314,6 +319,8 @@ export const moodConfig = {
             warmth: 0.3,
             music: 1,
             sound: { motion: -0.1, intensity: -0.1 },
+            weather: { clear: 2, overcast: 0.7, distantStorm: 0.5, storm: 0.2 },
+            weatherPace: 0.7,
         },
         dreamy: {
             unease: 0,
@@ -322,8 +329,19 @@ export const moodConfig = {
             warmth: 0.1,
             music: 1,
             sound: { brightness: 0.1, motion: -0.1, texture: 0.1 },
+            weather: { fog: 2.5, clear: 1.2, drizzle: 1.2, storm: 0.3 },
+            weatherPace: 0.8,
         },
-        curious: { unease: 0, strangeness: 1.3, lamps: 1, warmth: 0, music: 0.9, sound: { motion: 0.1 } },
+        curious: {
+            unease: 0,
+            strangeness: 1.3,
+            lamps: 1,
+            warmth: 0,
+            music: 0.9,
+            sound: { motion: 0.1 },
+            weather: { gale: 1.3, distantStorm: 1.3 },
+            weatherPace: 1.1,
+        },
         hopeful: {
             unease: 0,
             strangeness: 0.6,
@@ -331,8 +349,19 @@ export const moodConfig = {
             warmth: 0.4,
             music: 1,
             sound: { brightness: 0.2, depth: -0.1 },
+            weather: { clear: 2.5, overcast: 0.6, rain: 0.5, storm: 0.2 },
+            weatherPace: 1,
         },
-        solitary: { unease: 0, strangeness: 0.8, lamps: 0.95, warmth: 0, music: 0.8, sound: { intensity: -0.15 } },
+        solitary: {
+            unease: 0,
+            strangeness: 0.8,
+            lamps: 0.95,
+            warmth: 0,
+            music: 0.8,
+            sound: { intensity: -0.15 },
+            weather: { gale: 2, clear: 1.3, fog: 1.2, dustStorm: 1.3 },
+            weatherPace: 0.8,
+        },
         lonely: {
             unease: 0,
             strangeness: 1,
@@ -340,6 +369,8 @@ export const moodConfig = {
             warmth: -0.2,
             music: 0.7,
             sound: { brightness: -0.1, intensity: -0.1 },
+            weather: { overcast: 2, drizzle: 2, rain: 1.4, fog: 1.3, clear: 0.6 },
+            weatherPace: 0.9,
         },
         melancholy: {
             unease: 0,
@@ -348,6 +379,8 @@ export const moodConfig = {
             warmth: 0.2,
             music: 1,
             sound: { brightness: -0.1, texture: 0.15 },
+            weather: { drizzle: 2.5, rain: 2, overcast: 2, clear: 0.5 },
+            weatherPace: 0.8,
         },
         eerie: {
             unease: 1,
@@ -356,6 +389,8 @@ export const moodConfig = {
             warmth: -0.35,
             music: 0.6,
             sound: { brightness: -0.15, motion: -0.1, texture: 0.1 },
+            weather: { fog: 3, distantStorm: 1.8, overcast: 1.2, clear: 0.6 },
+            weatherPace: 1,
         },
         creepy: {
             unease: 1.4,
@@ -364,6 +399,8 @@ export const moodConfig = {
             warmth: -0.2,
             music: 0.3,
             sound: { brightness: -0.25, depth: 0.15 },
+            weather: { fog: 2.5, drizzle: 1.5, distantStorm: 1.5, clear: 0.5 },
+            weatherPace: 1.1,
         },
         menacing: {
             unease: 1.1,
@@ -372,6 +409,8 @@ export const moodConfig = {
             warmth: -0.1,
             music: 0.4,
             sound: { brightness: -0.2, depth: 0.2, intensity: 0.15 },
+            weather: { storm: 3, distantStorm: 2.5, gale: 1.8, dustStorm: 2, clear: 0.4 },
+            weatherPace: 1.5,
         },
     } satisfies Record<Mood, MoodTraits>,
 } as const;

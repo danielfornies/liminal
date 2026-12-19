@@ -8,6 +8,7 @@ import { uneaseKinds } from './design/unease';
 import { defaultResolution, isQualityLevel, isResolutionLevel } from './rendering/quality';
 import { randomSeed, seedFromText } from './shared/random';
 import { moods } from './types/moods';
+import { weatherStates } from './types/weather';
 import { type ZoneId, zoneIds } from './types/world';
 import { lastPlayedWorld } from './world/worldSave';
 
@@ -69,5 +70,6 @@ if (root) {
         oddity: oddityIds.find((id) => id === oddityParameter),
         flatLight: parameters.get('light') === 'flat',
         unease: uneaseKinds.find((kind) => kind === parameters.get('unease')),
+        weather: weatherStates.find((state) => state === parameters.get('weather')),
     }).catch((error: unknown) => showFatal(root, error));
 }

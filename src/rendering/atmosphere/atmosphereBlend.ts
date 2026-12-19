@@ -33,23 +33,28 @@ export const channels = {
     stars: 19,
     /** How thick each kind of particle hangs in the air (see {@link particleChannels}). Layer 5 onwards. */
     particles: 20,
-    /** How much of the wind reaches the place, from 0 to 1. Read only on the CPU. */
+    /** How much of the wind reaches the place, from 0 to 1. On the GPU too, for the leaves that sway in it. */
     wind: afterParticles,
+    /**
+     * How open the place is to the sky, from 0 under a roof to 1 under the sky: how much of the weather
+     * (`world/WeatherSpells.ts`) it takes. On the GPU, where every read of the air weathers it.
+     */
+    open: afterParticles + 1,
     /** The final grade's multiplier, CPU only. */
-    tint: afterParticles + 1,
+    tint: afterParticles + 2,
     /** How much of the sky cloud hides, from 0 to 1. Only in the sky's own map (see `AtmosphereMap`). */
-    clouds: afterParticles + 4,
+    clouds: afterParticles + 5,
     /** How strongly the air shimmers over hot ground, from 0 to 1. CPU only: the eye sees it. */
-    heat: afterParticles + 5,
+    heat: afterParticles + 6,
     /** How dark the place goes where no lamp reaches (`Atmosphere.darkness`). CPU only: the light field bakes it. */
-    darkness: afterParticles + 6,
+    darkness: afterParticles + 7,
     /** The colour the final grade gives the shadows and middle tones (`Atmosphere.grade.shade`), CPU only. */
-    shade: afterParticles + 7,
+    shade: afterParticles + 8,
 } as const;
 
 export const vectorLength = channels.shade + 3;
-/** Enough layers for every particle kind: the particle shaders read their density on the GPU. */
-export const textureLayers = Math.ceil(afterParticles / 4);
+/** Enough layers for every particle kind, the wind and the open sky, which the shaders read on the GPU. */
+export const textureLayers = Math.ceil((channels.open + 1) / 4);
 
 /** Where each kind of particle's density sits in an atmosphere vector. */
 export const particleChannels = Object.fromEntries(
@@ -60,6 +65,14 @@ export const particleChannels = Object.fromEntries(
 export const glslChannel = (channel: number) => ({ layer: `${Math.floor(channel / 4)}.0`, component: channel % 4 });
 
 const rainOnGpu = glslChannel(particleChannels.rain);
+const windOnGpu = glslChannel(channels.wind);
+const openOnGpu = glslChannel(channels.open);
+
+/** GLSL: where the wind's reach and the open sky sit in the air's layers, for `atmosphere.pars.glsl` and the sway. */
+export const airChannelsGlsl = `#define AIR_WIND_LAYER ${windOnGpu.layer}
+#define AIR_WIND_COMPONENT ${windOnGpu.component}
+#define AIR_OPEN_LAYER ${openOnGpu.layer}
+#define AIR_OPEN_COMPONENT ${openOnGpu.component}`;
 
 /** GLSL: how thick the rain hangs at a world point, for the drops that ring puddles and pools. */
 export const rainGlsl = `float rainAt(vec2 position) {
@@ -91,6 +104,7 @@ export const atmosphereVector = (zone: ZoneId, finish = 0): Float32Array => {
     vector.set(atmosphere.grade.shade ?? [1, 1, 1], channels.shade);
     for (const kind of particleKinds) vector[particleChannels[kind]] = atmosphere.particles[kind] ?? 0;
     vector[channels.wind] = atmosphere.weather?.wind ?? 0;
+    vector[channels.open] = enclosure === 'outdoor' ? 1 : 0;
     vector[channels.heat] = atmosphere.weather?.heat ?? 0;
     vector[channels.darkness] = atmosphere.darkness ?? defaultDarkness(enclosure === 'outdoor');
     return vector;

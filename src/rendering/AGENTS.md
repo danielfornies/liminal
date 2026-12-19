@@ -13,7 +13,7 @@ patches that read all of it are in [`../materials/AGENTS.md`](../materials/AGENT
 | `FixtureLights.ts`, `SpotLights.ts` | Real point lights for the nearest fixtures, and light in shapes: shafts, cones, pools and fans |
 | `PointReach.ts` | How far each point light gets past the walls, drawn once a frame into a tile around the lamp |
 | `PlanarReflection.ts`, `WaterRipples.ts` | The floor's one shared reflection, and the water's ripples, splashes and the wake of a wader |
-| `weather/` | Wind, particles, the cover map, pool mist |
+| `weather/` | Wind, the weather laid over the air, lightning, particles, the cover map, pool mist |
 | `Glimpse.ts` | The figure at the edge of sight |
 | `quality.ts` | The quality presets: `geometryDetail`, `particles` and the rest |
 
@@ -119,8 +119,29 @@ rest of the atmosphere, so rain stays outside the walls and only a little comes 
   vapour, drips or veils of dust;
 - `weather` says how windy (`wind`), how hot (`heat`) and how steamy over its pools (`mist`) it is.
 
-Wind blows from one slowly veering heading in gust fronts that travel across the world (`weather/wind.ts`).
-The same function runs on the CPU, in the shaders and in the sound, and showers come and go with it:
+Over that lies the weather of the moment (`design/AGENTS.md` § Weather), one for all the air around the
+player. Every place takes as much of it as it is open to the sky (`channels.open`): all of it outside, some at
+a doorway, none under a roof. Every read of the air, `atmosphereLayer` in the shaders, lays it over the
+place's own (`weather/weatherAir.ts`), and the sky dome reads it too:
+
+- overcast and storms dim the fill and the sun, darken the haze and the zenith and close the clouds in;
+- fog and dust storms thicken the haze to a floor of their own, and tint it grey or brown. Mist out in the
+  weather is lit by the sky as well as the lamps (`hazeGlow`), so fog in a dark wood is a pale green wall
+  rather than a black one;
+- the eye opens a little as the weather takes the open air's light (`weatherExposure`), as it would under
+  any grey sky, though a storm stays darker than a clear day;
+- the haze lies in banks that drift on the wind, patchy in fog and dust storms, even in clear air;
+- rain falls only as hard as the weather rains: a zone's `particles.rain` is how thick it falls in a
+  downpour, and blown sand and veils of dust, and torn leaves, thicken with the weather (`follows` on a look);
+- each weather blows harder or softer (`wind`) and swings wider or narrower between lull and gust
+  (`gustiness`), and each spell turns the wind's heading;
+- in a storm, lightning (`weather/Lightning.ts`) flickers a few times a strike. Overhead it lights everything
+  open round the player and the whole cloud deck. Far off it shows only as a glow low in the sky towards
+  it, and the thunder comes long after (`audio/AGENTS.md`).
+
+Wind blows from one slowly veering heading, turned by the weather's spell, in gust fronts that travel
+across the world (`weather/wind.ts`). The same function runs on the CPU, in the shaders and in the sound,
+and showers come and go with it:
 
 - **Particles** are one instanced quad mesh per kind, a box of them wrapped round the eye and carried by the
   wind. They are drawn only where the atmosphere map says their kind is in the air, lit by the light field

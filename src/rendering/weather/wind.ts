@@ -1,6 +1,7 @@
 /**
  * The weather over time, the same everywhere: which way the wind blows, how it gusts, and how hard it
- * rains. Places take what reaches them of it (`Weather` in `types/zones.ts`). Gusts sweep across the
+ * rains. Places take what reaches them of it (`Weather` in `types/zones.ts`). Each spell of weather
+ * (`world/WeatherSpells.ts`) turns the heading by its `veer` and makes the gusts swing by its `gustiness`. Gusts sweep across the
  * ground as fronts, so a gust is seen stirring the trees ahead before it arrives, and is heard as it
  * reaches the player. The shaders and the sound read the same curves: {@link gustGlsl} is written from
  * the numbers below.
@@ -51,17 +52,22 @@ const smooth = (value: number): number => {
     return x * x * (3 - 2 * x);
 };
 
-/** How hard the wind gusts at `seconds`, from 0 in a lull to 1 at a peak. */
-export const gustAt = (seconds: number): number => smooth(gustBase + waves(gustWaves, seconds));
+/**
+ * How hard the wind gusts at `seconds`, from 0 in a lull to 1 at a peak, swinging between them as widely as
+ * `gustiness` says, 1 as usual.
+ */
+export const gustAt = (seconds: number, gustiness = 1): number =>
+    smooth(gustBase + gustiness * waves(gustWaves, seconds));
 
 /** How hard it rains at `seconds`, from the lightest drizzle to 1 in a downpour. */
 export const showerAt = (seconds: number): number =>
     drizzle + (1 - drizzle) * smooth(showerBase + waves(showerWaves, seconds));
 
-/** The unit vector, `[x, z]`, the wind blows towards at `seconds`. */
-export const windDirectionAt = (seconds: number): [number, number] => {
+/** The unit vector, `[x, z]`, the wind blows towards at `seconds`, its heading turned by `veer` radians. */
+export const windDirectionAt = (seconds: number, veer = 0): [number, number] => {
     const heading =
         windConfig.heading +
+        veer +
         windConfig.veer.reduce(
             (sum, { hertz, amplitude, phase }) => sum + amplitude * Math.sin(2 * Math.PI * hertz * seconds + phase),
             0,
@@ -73,14 +79,14 @@ export const windDirectionAt = (seconds: number): [number, number] => {
  * How hard the wind gusts at world point `[x, z]` at `seconds`, as a front sweeping along the wind has
  * brought it there: {@link gustGlsl}'s `windGustAt`.
  */
-export const gustAtPoint = (seconds: number, [x, z]: [number, number]): number => {
-    const [dx, dz] = windDirectionAt(seconds);
-    return gustAt(seconds - (x * dx + z * dz) / windConfig.gustSpeed);
+export const gustAtPoint = (seconds: number, [x, z]: [number, number], veer = 0, gustiness = 1): number => {
+    const [dx, dz] = windDirectionAt(seconds, veer);
+    return gustAt(seconds - (x * dx + z * dz) / windConfig.gustSpeed, gustiness);
 };
 
-/** The wind's speed at `seconds` where all of it reaches, in metres a second. */
-export const windSpeedAt = (seconds: number): number =>
-    windConfig.calm + (windConfig.gusting - windConfig.calm) * gustAt(seconds);
+/** The wind's speed at `seconds` where all of it reaches, in metres a second, before the weather's `wind`. */
+export const windSpeedAt = (seconds: number, gustiness = 1): number =>
+    windConfig.calm + (windConfig.gusting - windConfig.calm) * gustAt(seconds, gustiness);
 
 const glslNumber = (value: number): string => (Number.isInteger(value) ? value.toFixed(1) : String(value));
 
@@ -89,11 +95,12 @@ const glslWaves = (terms: Waves): string =>
 
 /**
  * GLSL: `windGust(t)`, {@link gustAt} in a shader, and `windGustAt(position)`, the gust where a front
- * sweeping along `u_weather.xy` has got to at `position` (world x, z) now. Needs `u_time` and `u_weather`.
+ * sweeping along `u_weather.xy` has got to at `position` (world x, z) now. Needs `u_time`, `u_weather` and
+ * `u_weatherWind`, whose `x` is the gustiness.
  */
 export const gustGlsl = `
 float windGust(float t) {
-    float x = clamp(${glslNumber(gustBase)} + ${glslWaves(gustWaves)}, 0.0, 1.0);
+    float x = clamp(${glslNumber(gustBase)} + u_weatherWind.x * (${glslWaves(gustWaves)}), 0.0, 1.0);
     return x * x * (3.0 - 2.0 * x);
 }
 

@@ -7,6 +7,7 @@ All sound but the music is procedural, made with the Web Audio API at runtime. E
 | File | What it plays |
 | --- | --- |
 | `AudioEngine.ts` | The mix: beds crossfading between zones, reverb, footsteps, weather |
+| `thunder.ts` | Thunder after lightning, from recordings in `public/sounds/thunder/` |
 | `footsteps.ts` | Each surface's step, varied every time, and how a wet foot or a puddle changes it |
 | `soundBeds.ts`, `water.ts`, `birdsong.ts` | The looping beds and their accents |
 | `soundEvents.ts` | Distant unexplained thuds, creaks, knocks and clanks |
@@ -29,9 +30,16 @@ Distant unexplained thuds, creaks, knocks and clanks (`soundEvents.ts`) come at 
 `eventsPerMinute`. Everything passes through a reverb as wet as the zone's `reverb`. Outdoors the wind and
 rain beds follow the weather (`weather` in `AudioEngine.ts`):
 
-- they swell as each gust front passes and the showers come and go;
+- they swell as each gust front passes, and louder as hard as the weather blows;
+- the rain is heard only as hard as the weather rains: a zone's `rain` bed is its level in a downpour;
 - a gust rushes past as a sweep of filtered noise;
 - where leaves blow, it rustles them.
+
+Thunder follows each strike of lightning as long after the flash as sound takes to come that far
+(`thunder.ts`). A near strike cracks and rolls, a far one only rumbles, duller and quieter the further it
+fell, and muffled under a roof. The peals are recordings, CC0 from Freesound, credited in
+`public/sounds/thunder/CREDITS.md`. Until they have loaded, or if they cannot, a rumble of filtered noise
+stands in.
 
 ## Music
 

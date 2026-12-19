@@ -28,7 +28,8 @@ walking through. Read [`src/design/AGENTS.md`](../../../src/design/AGENTS.md) fi
    (`unease.ts`). Fill each from the nearest relative, then adjust.
 4. The optional tables are not caught by `tsc`, so walk them by hand: the room dressing and fans
    (`dressing.ts`), the stair and balcony look (`archetypes/levels.ts`), and the presets that should include
-   it (`presets.ts`).
+   it (`presets.ts`). An open-air zone also needs its odds of each weather (`weatherConfig.zones` in
+   `weather.ts`, which a test checks), and a `rain` particle density and `rain` bed for any rain it can have.
 
 ## 3. Place it in the world
 

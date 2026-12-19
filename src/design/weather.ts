@@ -1,0 +1,258 @@
+import { typedEntries } from '../shared/objects';
+import type { Mood } from '../types/moods';
+import type { WeatherState, WeatherTraits } from '../types/weather';
+import type { ZoneId } from '../types/world';
+import type { ArchetypeId } from './archetypes';
+import { moodConfig } from './moods';
+
+type WeatherOdds = Partial<Record<WeatherState, number>>;
+
+/** Where the player stands, as the weather reads it. */
+export type WeatherPlace = { zone: ZoneId; archetype: ArchetypeId; mood: Mood };
+
+/**
+ * The weather over the open air. One weather holds over the player for a spell, then turns slowly into
+ * another that the place can have, as its zone, its room and its mood allow (`world/WeatherSpells.ts`).
+ */
+export const weatherConfig = {
+    /** What each weather does to a place open to the sky. */
+    states: {
+        clear: {
+            fill: 1.05,
+            sun: 1.1,
+            haze: 0.75,
+            hazeFloor: 0,
+            hazeTint: [1, 1, 1],
+            hazeGlow: 0,
+            clouds: -0.35,
+            wind: 0.7,
+            gustiness: 0.8,
+            banks: 0.15,
+            dust: 0.7,
+            rain: 0,
+            strikesPerMinute: 0,
+            strikeMeters: [0, 0],
+        },
+        overcast: {
+            fill: 0.8,
+            sun: 0.3,
+            haze: 1.15,
+            hazeFloor: 0.012,
+            hazeTint: [0.94, 0.96, 1],
+            hazeGlow: 0.1,
+            clouds: 0.55,
+            wind: 1,
+            gustiness: 0.9,
+            banks: 0.25,
+            dust: 1,
+            rain: 0,
+            strikesPerMinute: 0,
+            strikeMeters: [0, 0],
+        },
+        fog: {
+            fill: 0.95,
+            sun: 0.6,
+            haze: 1.05,
+            hazeFloor: 0.06,
+            hazeTint: [1.06, 1.07, 1.08],
+            hazeGlow: 0.7,
+            clouds: 0.4,
+            wind: 0.35,
+            gustiness: 0.5,
+            banks: 0.7,
+            dust: 0.4,
+            rain: 0,
+            strikesPerMinute: 0,
+            strikeMeters: [0, 0],
+        },
+        gale: {
+            fill: 1,
+            sun: 0.85,
+            haze: 1,
+            hazeFloor: 0,
+            hazeTint: [1, 1, 1],
+            hazeGlow: 0,
+            clouds: 0.15,
+            wind: 2.2,
+            gustiness: 1.5,
+            banks: 0.3,
+            dust: 2,
+            rain: 0,
+            strikesPerMinute: 0,
+            strikeMeters: [0, 0],
+        },
+        drizzle: {
+            fill: 0.78,
+            sun: 0.25,
+            haze: 1.25,
+            hazeFloor: 0.025,
+            hazeTint: [0.9, 0.93, 0.98],
+            hazeGlow: 0.25,
+            clouds: 0.6,
+            wind: 0.9,
+            gustiness: 0.8,
+            banks: 0.35,
+            dust: 0.4,
+            rain: 0.35,
+            strikesPerMinute: 0,
+            strikeMeters: [0, 0],
+        },
+        rain: {
+            fill: 0.68,
+            sun: 0.18,
+            haze: 1.4,
+            hazeFloor: 0.035,
+            hazeTint: [0.82, 0.87, 0.95],
+            hazeGlow: 0.2,
+            clouds: 0.8,
+            wind: 1.3,
+            gustiness: 1.1,
+            banks: 0.35,
+            dust: 0.2,
+            rain: 0.85,
+            strikesPerMinute: 0,
+            strikeMeters: [0, 0],
+        },
+        dustStorm: {
+            fill: 0.7,
+            sun: 0.35,
+            haze: 1.5,
+            hazeFloor: 0.08,
+            hazeTint: [1.15, 0.98, 0.75],
+            hazeGlow: 0.35,
+            clouds: 0.25,
+            wind: 2.6,
+            gustiness: 1.4,
+            banks: 0.75,
+            dust: 3,
+            rain: 0,
+            strikesPerMinute: 0,
+            strikeMeters: [0, 0],
+        },
+        // Flickers in the cloud far off, and the thunder long after them, low and rolling.
+        distantStorm: {
+            fill: 0.75,
+            sun: 0.45,
+            haze: 1.1,
+            hazeFloor: 0.015,
+            hazeTint: [0.85, 0.88, 0.96],
+            hazeGlow: 0.1,
+            clouds: 0.6,
+            wind: 1.4,
+            gustiness: 1.3,
+            banks: 0.3,
+            dust: 1.2,
+            rain: 0,
+            strikesPerMinute: 3,
+            strikeMeters: [4000, 12_000],
+        },
+        storm: {
+            fill: 0.5,
+            sun: 0.1,
+            haze: 1.5,
+            hazeFloor: 0.04,
+            hazeTint: [0.62, 0.67, 0.78],
+            hazeGlow: 0.1,
+            clouds: 1,
+            wind: 2.2,
+            gustiness: 1.6,
+            banks: 0.4,
+            dust: 0.3,
+            rain: 1,
+            strikesPerMinute: 6,
+            strikeMeters: [250, 2500],
+        },
+    } satisfies Record<WeatherState, WeatherTraits> as Record<WeatherState, WeatherTraits>,
+    /**
+     * What each weather can turn into when its spell ends, besides staying as it is: a storm comes on
+     * through a distant one or out of the rain, and clears through rain or into the distance again.
+     */
+    turns: {
+        clear: ['overcast', 'fog', 'gale', 'distantStorm'],
+        overcast: ['clear', 'fog', 'drizzle', 'gale', 'distantStorm'],
+        fog: ['clear', 'overcast', 'drizzle'],
+        gale: ['clear', 'overcast', 'dustStorm', 'distantStorm'],
+        drizzle: ['overcast', 'fog', 'rain'],
+        rain: ['drizzle', 'overcast', 'storm'],
+        dustStorm: ['gale', 'clear'],
+        distantStorm: ['clear', 'overcast', 'gale', 'rain', 'storm'],
+        storm: ['rain', 'distantStorm'],
+    } satisfies Record<WeatherState, readonly WeatherState[]> as Record<WeatherState, readonly WeatherState[]>,
+    /**
+     * The odds of each weather over each open-air zone. A zone left out is under a roof: there the weather of
+     * the last open place goes on unseen, heard only in its rain and thunder.
+     */
+    zones: {
+        field: {
+            clear: 3,
+            overcast: 3,
+            fog: 1.5,
+            gale: 2,
+            drizzle: 1.5,
+            rain: 1.5,
+            distantStorm: 1,
+            storm: 0.6,
+        },
+        desert: { clear: 5, gale: 2, dustStorm: 2, overcast: 0.5, distantStorm: 0.8, storm: 0.2 },
+        forest: { overcast: 2, fog: 3, drizzle: 2, rain: 1.5, clear: 1, distantStorm: 0.8, storm: 0.5 },
+        fair: { overcast: 3, gale: 2, drizzle: 1.5, rain: 1, fog: 1, clear: 1, distantStorm: 1.5, storm: 0.8 },
+        canyon: { clear: 4, gale: 2.5, overcast: 1, distantStorm: 1, drizzle: 0.3, storm: 0.3 },
+        street: { rain: 4, drizzle: 3, overcast: 1.5, fog: 1, distantStorm: 1, storm: 1 },
+        alley: { rain: 4, drizzle: 3, fog: 1.2, overcast: 0.8, storm: 1 },
+        // It always rains on the megablocks; only how hard changes.
+        megablock: { rain: 5, drizzle: 2, storm: 1.5 },
+    } satisfies Partial<Record<ZoneId, WeatherOdds>> as Partial<Record<ZoneId, WeatherOdds>>,
+    /** Rooms that lean the weather over them: each weather's odds there are multiplied by these. */
+    rooms: {
+        hayField: { clear: 1.5, gale: 1.5 },
+        orchard: { drizzle: 1.5, fog: 1.3 },
+        monument: { gale: 1.5, overcast: 1.3 },
+        pylonLine: { gale: 1.5, distantStorm: 2.5, storm: 1.5 },
+        scarecrowField: { fog: 2, overcast: 1.5 },
+        dunes: { gale: 1.5, dustStorm: 2 },
+        saltPan: { clear: 2, distantStorm: 2 },
+        oasis: { clear: 2, dustStorm: 0.5 },
+        motel: { distantStorm: 2 },
+        bog: { fog: 3 },
+        streamCrossing: { fog: 1.5, drizzle: 1.5 },
+        clearing: { clear: 2 },
+        ancientGrove: { fog: 2 },
+        pinewood: { drizzle: 1.5 },
+        ghostTrain: { fog: 2 },
+        hauntedHouse: { distantStorm: 2, storm: 2 },
+        bigWheel: { gale: 2 },
+        slot: { gale: 1.5 },
+        wash: { distantStorm: 2, storm: 1.5 },
+        dryFall: { storm: 2 },
+        hangingGarden: { drizzle: 2, fog: 1.5 },
+        overpass: { gale: 2 },
+        antennaRoof: { gale: 2, storm: 2.5 },
+        neonCanyon: { storm: 1.5 },
+    } satisfies Partial<Record<ArchetypeId, WeatherOdds>> as Partial<Record<ArchetypeId, WeatherOdds>>,
+    /** Seconds a spell of weather holds, at the least and the most, before the mood's pace. */
+    spellSeconds: [100, 260],
+    /** Seconds one weather takes to turn into the next, before the mood's pace. */
+    turnSeconds: 40,
+    /** Seconds before a weather the place cannot have begins to give way, once the player walks into it. */
+    outOfPlaceSeconds: 10,
+    /** The most, in radians, a new spell turns the wind's heading either way. */
+    veer: 0.9,
+} as const;
+
+/**
+ * The odds of each weather over `place`: its zone's, leaned by its room and its mood. Under a roof there are
+ * none.
+ */
+export const weatherOdds = ({ zone, archetype, mood }: WeatherPlace): WeatherOdds | undefined => {
+    const odds = weatherConfig.zones[zone];
+    if (!odds) return undefined;
+
+    const room = weatherConfig.rooms[archetype] ?? {};
+    const leaning: WeatherOdds = moodConfig.traits[mood].weather;
+    return Object.fromEntries(
+        typedEntries(odds).map(([state, weight = 0]) => [state, weight * (room[state] ?? 1) * (leaning[state] ?? 1)]),
+    );
+};
+
+/** How quickly the weather turns in a place of `mood`, 1 as usual. */
+export const weatherPace = (mood: Mood): number => moodConfig.traits[mood].weatherPace;

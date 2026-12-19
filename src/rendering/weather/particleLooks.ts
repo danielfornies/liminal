@@ -43,6 +43,11 @@ export type ParticleLook = {
     gusting?: number;
     /** Only in the open air, as rain and blown sand: none under a roof, an awning or a ceiling (see `CoverMap`). */
     fromSky?: boolean;
+    /**
+     * What of the weather thickens it (see `WeatherTraits`): `rain` falls only as hard as it rains, `dust`
+     * blows as thick as the weather lifts it, and `wind` is torn loose as hard as it blows.
+     */
+    follows?: 'rain' | 'dust' | 'wind';
 };
 
 export const particleLooks: Record<ParticleKind, ParticleLook> = {
@@ -65,6 +70,7 @@ export const particleLooks: Record<ParticleKind, ParticleLook> = {
         opacity: 0.3,
         near: [1.4, 3.2],
         fromSky: true,
+        follows: 'rain',
     },
     sand: {
         // Fine grains in streams, as a haze along the ground more than as strokes.
@@ -85,6 +91,7 @@ export const particleLooks: Record<ParticleKind, ParticleLook> = {
         gusting: 1.6,
         near: [1, 2.4],
         fromSky: true,
+        follows: 'dust',
     },
     dust: {
         count: 500,
@@ -153,6 +160,7 @@ export const particleLooks: Record<ParticleKind, ParticleLook> = {
         color: '#6b5432',
         opacity: 0.95,
         near: [0.9, 1.8],
+        follows: 'wind',
     },
     fireflies: {
         count: 40,
@@ -247,5 +255,6 @@ export const particleLooks: Record<ParticleKind, ParticleLook> = {
         opacity: 0.08,
         gusting: 2,
         near: [2.5, 5],
+        follows: 'dust',
     },
 };

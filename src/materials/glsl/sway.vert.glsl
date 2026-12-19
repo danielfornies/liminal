@@ -1,13 +1,14 @@
 // Runs after `begin_vertex`: leaves and fronds lean and stir with the wind where it reaches them, more
-// the higher they stand above their floor, leaning further as each gust front sweeps through them.
+// the higher they stand above their floor, leaning further as each gust front sweeps through them and as
+// hard as the weather blows (`u_weather.w`).
 #ifdef USE_SWAY
 {
     vec3 swayAt = (modelMatrix * vec4(transformed, 1.0)).xyz;
     vec2 swayAir = (swayAt.xz - u_atmosphereWindow.xy) / u_atmosphereWindow.z;
-    float exposure = textureLod(u_atmosphere, vec3(swayAir, 6.0), 0.0).w;
+    float exposure = textureLod(u_atmosphere, vec3(swayAir, AIR_WIND_LAYER), 0.0)[AIR_WIND_COMPONENT];
     if (exposure > 0.01) {
         float height = max(swayAt.y - modelMatrix[3].y, 0.0);
-        float reach = u_sway * exposure * clamp(height / 6.0, 0.12, 1.0);
+        float reach = u_sway * exposure * clamp(height / 6.0, 0.12, 1.0) * clamp(u_weather.w, 0.3, 2.5);
         float gust = windGustAt(swayAt.xz);
         // Each tree and frond answers at its own phase, so the canopy ripples rather than moving as one.
         float stir = dot(swayAt, vec3(0.73, 0.31, 0.57));

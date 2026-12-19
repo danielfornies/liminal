@@ -1,0 +1,81 @@
+import { type WeatherPlace, weatherConfig } from '../../design/weather';
+import { SeededRandom } from '../../shared/random';
+import type { Mood } from '../../types/moods';
+import type { WeatherState } from '../../types/weather';
+import { WeatherSpells } from '../WeatherSpells';
+
+const desert: WeatherPlace = { zone: 'desert', archetype: 'dunes', mood: 'hopeful' };
+const megablock: WeatherPlace = { zone: 'megablock', archetype: 'neonCanyon', mood: 'hopeful' };
+const office: WeatherPlace = { zone: 'office', archetype: 'openPlan', mood: 'hopeful' };
+const field = (mood: Mood): WeatherPlace => ({ zone: 'field', archetype: 'emptyLot', mood });
+
+/** The weather each second for `seconds`, standing in `place`. */
+const walk = (spells: WeatherSpells, place: WeatherPlace, seconds: number) =>
+    Array.from({ length: seconds }, () => spells.update(1, place));
+
+const canHave = (place: WeatherPlace, state: WeatherState) => (weatherConfig.zones[place.zone]?.[state] ?? 0) > 0;
+
+describe('weather spells', () => {
+    test('the first open place already has a weather of its own, settled', () => {
+        for (let seed = 0; seed < 20; seed++) {
+            const now = new WeatherSpells(new SeededRandom(seed)).update(0.1, megablock);
+            expect(canHave(megablock, now.state)).toBe(true);
+            expect(now.traits).toEqual(weatherConfig.states[now.state]);
+        }
+    });
+
+    test('a spell holds for a while, then turns slowly rather than at once', () => {
+        const spells = new WeatherSpells(new SeededRandom(7));
+        const first = spells.update(1, field('hopeful')).state;
+        const early = walk(spells, field('hopeful'), weatherConfig.spellSeconds[0] - 5);
+        expect(early.every((now) => now.state === first)).toBe(true);
+        const later = walk(spells, field('hopeful'), 3600);
+        const changed = later.findIndex((now) => now.state !== first);
+        expect(changed).toBeGreaterThan(-1);
+        // Halfway through a turn, the sky is neither the one weather nor the other.
+        const turning = later.slice(Math.max(0, changed - 3), changed + 3).map((now) => now.traits.fill);
+        expect(new Set(turning).size).toBeGreaterThan(2);
+    });
+
+    test('a weather the place cannot have gives way soon after the player walks into it', () => {
+        let seed = 0;
+        let spells = new WeatherSpells(new SeededRandom(seed));
+        while (canHave(desert, spells.update(0.1, megablock).state))
+            spells = new WeatherSpells(new SeededRandom(++seed));
+        const soon = weatherConfig.outOfPlaceSeconds + weatherConfig.turnSeconds + 2;
+        expect(canHave(desert, walk(spells, desert, soon).at(-1)?.state ?? 'rain')).toBe(true);
+    });
+
+    test('under a roof the weather goes on as the last open place had it', () => {
+        const spells = new WeatherSpells(new SeededRandom(3));
+        expect(spells.update(1, office).state).toBe('clear');
+        spells.update(1, megablock);
+        for (const now of walk(spells, office, 3600)) expect(canHave(megablock, now.state)).toBe(true);
+    });
+
+    test('a restless mood turns the weather more often than a calm one', () => {
+        const turns = (mood: Mood) => {
+            const states = walk(new WeatherSpells(new SeededRandom(11)), field(mood), 4 * 3600).map((now) => now.state);
+            return states.filter((state, index) => index > 0 && state !== states[index - 1]).length;
+        };
+        expect(turns('menacing')).toBeGreaterThan(turns('serene'));
+    });
+
+    test('a menacing place brings storms more often than a hopeful one', () => {
+        const stormy = (mood: Mood) =>
+            walk(new WeatherSpells(new SeededRandom(5)), field(mood), 6 * 3600).filter((now) =>
+                ['storm', 'distantStorm'].includes(now.state),
+            ).length;
+        expect(stormy('menacing')).toBeGreaterThan(stormy('hopeful'));
+    });
+
+    test('a forced weather holds everywhere, always', () => {
+        const spells = new WeatherSpells(new SeededRandom(1), 'storm');
+        for (const now of [...walk(spells, office, 60), ...walk(spells, desert, 3600)]) expect(now.state).toBe('storm');
+    });
+
+    test('the same seed walked the same way brings the same weather', () => {
+        const run = () => walk(new WeatherSpells(new SeededRandom(42)), field('lonely'), 3600).map((now) => now.state);
+        expect(run()).toEqual(run());
+    });
+});

@@ -24,6 +24,7 @@ Combine the parameters (README → URL parameters):
 | `?zone=<id>` | Every chunk is that zone, with its rooms in their usual odds |
 | `?oddity=<id>` | That oddity in every chunk where it fits |
 | `?mood=<mood>` | Every chunk in that mood: its rooms, lamps, oddities and music. Uneasy moments come only in `eerie`, `creepy` and `menacing` |
+| `?weather=<weather>` | That weather over the open air always, such as `storm`, `fog` or `dustStorm` |
 | `?unease=<kind>` | That uneasy moment a few seconds in, and every half minute after |
 | `?seed=<anything>` | Another world. Try two or three, since one seed shows one variant. |
 | `?view=x,z,yaw,pitch[,height]` | Pins the camera in world metres and degrees, and skips the title screen |

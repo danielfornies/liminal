@@ -1,6 +1,7 @@
 import { Color, type MeshBasicMaterial, type MeshStandardMaterial, ShaderChunk } from 'three';
-import { rainGlsl } from '../rendering/atmosphere/atmosphereBlend';
+import { airChannelsGlsl, rainGlsl } from '../rendering/atmosphere/atmosphereBlend';
 import { coverGlsl } from '../rendering/weather/CoverMap';
+import { weatherAirGlsl } from '../rendering/weather/weatherAir';
 import { gustGlsl } from '../rendering/weather/wind';
 import afloatVertex from './glsl/afloat.vert.glsl?raw';
 import atmosphereParameters from './glsl/atmosphere.pars.glsl?raw';
@@ -25,7 +26,7 @@ import { type StandardSpec, solidPatterns } from './materialSpec';
 import type { SharedUniforms } from './sharedUniforms';
 
 /** The light field and the air around the player, as one block of fragment declarations. */
-export const airParameters = `${lightFieldParameters}\n${atmosphereParameters}\n${rainGlsl}`;
+export const airParameters = `${lightFieldParameters}\n${airChannelsGlsl}\n${weatherAirGlsl}\n${atmosphereParameters}\n${rainGlsl}`;
 
 /** Replaces `search` in `source`, failing loudly if three.js no longer has it. */
 const replaceOnce = (source: string, search: string, replacement: string): string => {
@@ -103,9 +104,11 @@ vec3 swellMotion(vec2 position, vec2 direction, float frequency, float amplitude
 #endif
 #ifdef USE_SWAY
 uniform vec4 u_weather;
+uniform vec4 u_weatherWind;
 uniform float u_sway;
 uniform highp sampler2DArray u_atmosphere;
 uniform vec4 u_atmosphereWindow;
+${airChannelsGlsl}
 ${gustGlsl}
 #endif`;
 

@@ -110,6 +110,22 @@ describe('atmosphere blend', () => {
         expect(rain(sample(open, 4, 8))).toBe(0);
     });
 
+    test('the weather reaches all of the street, a little way in at its door, and nowhere past a wall', () => {
+        const sky = (vector: Float32Array) => vector[channels.open];
+        const walled = new AtmosphereGrid(
+            world('street', 'arcade', { kind: 'wall' }, { kind: 'wall' }),
+            { x: 0, z: 0 },
+            2,
+        );
+        expect(sky(sample(walled, -0.3, 8))).toBe(1);
+        expect(sky(sample(walled, 0.3, 8))).toBe(0);
+        const door: EdgeShape = { kind: 'door', start: 7, end: 9 };
+        const open = new AtmosphereGrid(world('street', 'arcade', door, { kind: 'wall' }), { x: 0, z: 0 }, 2);
+        expect(sky(sample(open, 0.3, 8))).toBeGreaterThan(0);
+        expect(sky(sample(open, 0.3, 8))).toBeLessThan(1);
+        expect(sky(sample(open, 4, 8))).toBe(0);
+    });
+
     test('the sun counts as nearby only where some place has one', () => {
         expect(new AtmosphereGrid(world('desert', 'office', { kind: 'wall' }), { x: 3, z: 0 }, 4).hasSunWithin(2)).toBe(
             false,

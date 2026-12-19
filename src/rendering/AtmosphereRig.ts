@@ -2,10 +2,12 @@ import { type Camera, DirectionalLight, FogExp2, type Scene, Vector3, type WebGL
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { dampFactor } from '../shared/math';
 import type { Vec3 } from '../types/geometry';
+import type { WeatherTraits } from '../types/weather';
 import { type ParticleKind, particleKinds } from '../types/zones';
 import { AtmosphereMap } from './atmosphere/AtmosphereMap';
 import { type AtmosphereWorld, channels, particleChannels, vectorLength } from './atmosphere/atmosphereBlend';
 import { SkyDome } from './SkyDome';
+import { weatherExposure, weatheredHazeDensity } from './weather/weatherAir';
 
 const sunDirection = new Vector3().setFromSphericalCoords(1, (28 * Math.PI) / 180, (35 * Math.PI) / 180);
 const shadowHalfExtent = 26;
@@ -96,6 +98,11 @@ export class AtmosphereRig {
         return this.adapted[channels.wind];
     }
 
+    /** How open to the sky the places in view are, from 0 under a roof to 1 out in the weather. */
+    get open(): number {
+        return this.adapted[channels.open];
+    }
+
     /** How strongly the air shimmers with heat in the places in view, from 0 to 1. */
     get heat(): number {
         return this.adapted[channels.heat];
@@ -127,8 +134,15 @@ export class AtmosphereRig {
     /**
      * Keeps the map around `camera`, and adapts the eye to what it looks at. `castersMoved` says that
      * something casting shadows was built, taken down or moved, so the sun's shadows need drawing again.
+     * Under `weather` the haze of the open air thickens or thins.
      */
-    update(deltaSeconds: number, camera: Camera, budgetMilliseconds: number, castersMoved = false): void {
+    update(
+        deltaSeconds: number,
+        camera: Camera,
+        budgetMilliseconds: number,
+        castersMoved = false,
+        weather?: WeatherTraits,
+    ): void {
         const { position } = camera;
         this.map.update([position.x, position.z], budgetMilliseconds);
         this.look(camera);
@@ -138,9 +152,12 @@ export class AtmosphereRig {
         for (let index = 0; index < vectorLength; index++)
             this.adapted[index] += (this.target[index] - this.adapted[index]) * t;
         this.adaptedOnce = true;
-        this.renderer.toneMappingExposure = this.adapted[channels.exposure];
+        const open = this.adapted[channels.open];
+        this.renderer.toneMappingExposure =
+            this.adapted[channels.exposure] * (weather ? weatherExposure(open, weather) : 1);
         // Glowing air fades by the haze where the eye is; solid surfaces march their own.
-        this.fog.density = this.adapted[channels.fogDensity];
+        const haze = this.adapted[channels.fogDensity];
+        this.fog.density = weather ? weatheredHazeDensity(haze, open, weather) : haze;
         this.shadowStale = this.followFocus(position) || castersMoved || this.shadowStale;
         if (this.shadowStale && this.map.sunNearby) {
             this.sun.shadow.needsUpdate = true;

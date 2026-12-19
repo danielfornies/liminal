@@ -64,8 +64,9 @@ export type Atmosphere = {
      */
     grade: { tint: Vec3; shade?: Vec3; saturation: number; contrast: number; vignette: number };
     /**
-     * How thick each kind of particle hangs in the air, by kind; rain comes and goes in showers. Each kind
-     * shows all its motes at the density `particleLooks` gives it (`rendering/weather/particleLooks.ts`).
+     * How thick each kind of particle hangs in the air, by kind. Each kind shows all its motes at the density
+     * `particleLooks` gives it (`rendering/weather/particleLooks.ts`). Rain is how thick it falls in a
+     * downpour: it falls only as hard as the weather rains (`design/weather.ts`), coming and going in showers.
      */
     particles: Partial<Record<ParticleKind, number>>;
     /** The weather felt in the place. Left out, it is still and mild. */
@@ -80,7 +81,10 @@ export type Atmosphere = {
  */
 export type Weather = { wind?: number; heat?: number; mist?: number };
 
-/** What a zone sounds like: ambience levels from 0 to 1, reverb wetness, and how often something stirs. */
+/**
+ * What a zone sounds like: ambience levels from 0 to 1, reverb wetness, and how often something stirs. The
+ * `rain` bed is its level in a downpour, heard only as hard as the weather rains.
+ */
 export type Soundscape = {
     beds: Partial<Record<SoundBed, number>>;
     reverb: number;

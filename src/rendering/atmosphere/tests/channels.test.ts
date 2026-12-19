@@ -8,6 +8,11 @@ describe('atmosphere channels', () => {
         for (const channel of used) expect(channel).toBeLessThan(textureLayers * 4);
     });
 
+    test('the wind and the open sky reach the GPU, for the swaying leaves and the weather', () => {
+        expect(channels.wind).toBeLessThan(textureLayers * 4);
+        expect(channels.open).toBeLessThan(textureLayers * 4);
+    });
+
     test('no two quantities share a channel, and all fit in the vector', () => {
         const widths: Partial<Record<keyof typeof channels, number>> = {
             sky: 3,

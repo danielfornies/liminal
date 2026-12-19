@@ -2,12 +2,23 @@ uniform highp sampler2DArray u_atmosphere;
 uniform vec4 u_atmosphereWindow;
 uniform float u_hazeBase;
 
+// How open to the sky a world point is, from 0 under a roof to 1 out in the weather.
+float openAt(vec2 position) {
+    vec2 coordinates = (position - u_atmosphereWindow.xy) / u_atmosphereWindow.z;
+    return texture(u_atmosphere, vec3(coordinates, AIR_OPEN_LAYER))[AIR_OPEN_COMPONENT];
+}
+
 // One layer of the air at a world point (see `channels` in atmosphereBlend.ts): 0 sky fill and
 // environment, 1 ground fill and reflection, 2 sun and exposure, 3 fog colour and density, 4 zenith and stars,
-// 5 onwards how thick each kind of particle hangs (`particleChannels`).
+// 5 onwards how thick each kind of particle hangs (`particleChannels`). The first four take the weather, as
+// far as the place is open to the sky (`weatherAir.ts`).
 vec4 atmosphereLayer(vec2 position, float layer) {
     vec2 coordinates = (position - u_atmosphereWindow.xy) / u_atmosphereWindow.z;
-    return texture(u_atmosphere, vec3(coordinates, layer));
+    vec4 air = texture(u_atmosphere, vec3(coordinates, layer));
+    if (layer > 3.5) return air;
+    float open = openAt(position);
+    vec3 fill = layer == 3.0 && open > 0.0 ? texture(u_atmosphere, vec3(coordinates, 0.0)).rgb : vec3(0.0);
+    return weatheredAir(air, layer, open, position, fill);
 }
 
 // How brightly the haze at `position` is lit, as a factor on its colour: dark in an unlit wing, glowing
@@ -22,7 +33,8 @@ float hazeLight(vec3 position, float distanceFromEye) {
 
 // The haze between the eye and `position`, marched through every place the ray crosses: each stretch
 // dims what lies behind it and adds its own lit haze, so looking from a dark street into a sandstorm
-// shows the street's night first and the desert's glow beyond.
+// shows the street's night first and the desert's glow beyond. Mist out in the weather is lit by the sky
+// as well as the lamps (`u_weatherGlow`), so fog in a dark wood is a pale wall rather than a black one.
 vec3 applyAtmosphericFog(vec3 color, vec3 position) {
     vec3 ray = position - cameraPosition;
     float rayLength = length(ray);
@@ -38,7 +50,8 @@ vec3 applyAtmosphericFog(vec3 color, vec3 position) {
         opticalDepth += fog.a * thinning * stepLength;
         // Squared depth, as exponential-squared fog: clear near the eye, closing in quickly beyond.
         float remaining = exp(-opticalDepth * opticalDepth);
-        scattered += (transmittance - remaining) * fog.rgb * hazeLight(point, rayLength * along);
+        float lit = mix(hazeLight(point, rayLength * along), 1.0, u_weatherGlow * openAt(point.xz));
+        scattered += (transmittance - remaining) * fog.rgb * lit;
         transmittance = remaining;
     }
     return color * transmittance + scattered;

@@ -31,7 +31,7 @@ export const outdoorZones = {
         terrain: { amplitude: 0.7 },
         edges: { open: 0.9, wide: 0.1 },
         footsteps: 'grass',
-        soundscape: { beds: { wind: 0.7, city: 0.25, drone: 0.2 }, reverb: 0.05, eventsPerMinute: 0.8 },
+        soundscape: { beds: { rain: 0.7, wind: 0.7, city: 0.25, drone: 0.2 }, reverb: 0.05, eventsPerMinute: 0.8 },
         atmosphere: {
             fog: { color: '#8f9496', densityPerMeter: 0.03 },
             sky: { zenithColor: '#59646e', stars: 0, clouds: 0.8 },
@@ -43,7 +43,7 @@ export const outdoorZones = {
             reflection: { intensity: 0 },
             grade: { tint: [1, 0.99, 0.97], shade: [0.9, 0.97, 0.9], saturation: 0.75, contrast: 1, vignette: 0.5 },
             // Dead leaves and litter tumbling across the lots in the gusts.
-            particles: { dust: 0.05, leaves: 0.025, seeds: 0.05, veils: 0.08 },
+            particles: { rain: 1.8, dust: 0.05, leaves: 0.025, seeds: 0.05, veils: 0.08 },
             weather: { wind: 1 },
         },
     },
@@ -76,7 +76,7 @@ export const outdoorZones = {
         terrain: { amplitude: 2.2 },
         edges: { open: 1 },
         footsteps: 'sand',
-        soundscape: { beds: { wind: 0.9, drone: 0.1 }, reverb: 0.02, eventsPerMinute: 0.5 },
+        soundscape: { beds: { rain: 0.5, wind: 0.9, drone: 0.1 }, reverb: 0.02, eventsPerMinute: 0.5 },
         atmosphere: {
             fog: { color: '#e3c9a0', densityPerMeter: 0.017 },
             sky: { zenithColor: '#3f78c4', stars: 0, clouds: 0.3 },
@@ -86,7 +86,7 @@ export const outdoorZones = {
             exposure: 0.72,
             reflection: { intensity: 0 },
             grade: { tint: [1.04, 1, 0.94], shade: [1, 0.9, 0.76], saturation: 1, contrast: 1.06, vignette: 0.4 },
-            particles: { sand: 0.4, veils: 0.3, dust: 0.12 },
+            particles: { rain: 1.2, sand: 0.4, veils: 0.3, dust: 0.12 },
             weather: { wind: 1, heat: 1 },
         },
     },

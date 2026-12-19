@@ -20,6 +20,7 @@ the save, physics, doors and unease.
 | `dressing.ts`, `artworks.ts`, `furnishings.ts`, `leftBehind.ts`, `seating.ts` | What every room is dressed with after it is built |
 | `groundCover.ts` | The grass and moss open land grows, and the young trees and ferns a wood sends out into the land beside it |
 | `stairLooks.ts` | Each zone's kinds of stair, in form and finish |
+| `weather.ts` | What weather each open place can have, what each weather does, and how it turns |
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
 | `music.ts`, `musicLibrary.ts` | What music suits each zone, each recording's zones and moods, and the timing; the library is written by the import script |
 
@@ -279,6 +280,26 @@ The mood is chosen when a chunk is first committed and kept in its record (`mood
 it. Chunks placed by hand, or saved before there were moods, have none: their lamps and oddities are as
 their zone's, and the music and unease read them as the zone's commonest mood (`moodOf`). `?mood=<mood>`
 gives every new chunk that mood, to look at it.
+
+## Weather
+
+The open air has weather, and it changes as you walk (`weather.ts`, words in `types/weather.ts`): `clear`,
+`overcast`, `fog`, `gale`, `drizzle`, `rain`, `dustStorm`, `distantStorm` or `storm`.
+
+- **What a place can have.** Each open-air zone has its odds of each weather (`weatherConfig.zones`). The
+  fields see everything, the desert is mostly clear with gales and dust storms (only there), and it always
+  rains on the megablocks. Some rooms lean it (`rooms`): fog over the bog, storms at the pylon line. The mood
+  leans it too (`weather` in `MoodTraits`): fog where it is eerie, storms where it is menacing.
+- **How it turns.** One weather holds over the player for a spell of a few minutes (`spellSeconds`), then
+  stays, or turns over `turnSeconds` into one it can become (`turns`). So a storm comes on through a distant
+  one or out of the rain. The mood sets the pace (`weatherPace`): menacing places turn quickly, serene ones
+  slowly. Walk into a place that cannot have the weather, out of the desert in a dust storm, and it gives way
+  after `outOfPlaceSeconds`. Each spell turns the wind's heading a little (`veer`).
+- **Under a roof** the weather of the last open place goes on, unseen, but heard in the rain and the thunder.
+
+`world/WeatherSpells.ts` runs it. It is a passing thing: nothing of it is saved, though it draws on the seed,
+so one walk brings the same weather. What each weather does to the air (`WeatherTraits`) is drawn as
+`rendering/AGENTS.md` § Weather says. `?weather=<weather>` holds one weather always, to look at it.
 
 ## Unease
 

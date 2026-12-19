@@ -20,6 +20,7 @@ import {
     soundPlaces,
     type Voice,
 } from './soundEvents';
+import { type Peal, Thunder } from './thunder';
 import { drip, lap, runoff, splash, WadingSound, type WadingState } from './water';
 
 /** Accents that come with a bed, so many a second when the bed plays at full level. */
@@ -37,17 +38,19 @@ const bedAccents: readonly { bed: SoundBed; voice: Voice; perSecond: number }[] 
 
 /**
  * The weather as heard: `gust` how hard the wind gusts where the player is and `windHere` how much of it
- * reaches them (both 0 to 1), `shower` how hard it rains as a share of a downpour, and `leaves` how thick
- * leaves are in the air near them, which rustle as the wind gusts.
+ * reaches them (both 0 to 1), `wind` how hard the weather blows (1 as usual), `rain` how hard it rains as a
+ * share of a downpour, and `leaves` how thick leaves are in the air near them, which rustle as the wind gusts.
  */
-export type HeardWeather = { gust: number; windHere: number; shower: number; leaves: number };
+export type HeardWeather = { gust: number; windHere: number; wind: number; rain: number; leaves: number };
 
 /** How the weather moves the sound. */
 const weatherVoice = {
-    /** The wind bed's level, scaled between a lull and the height of a gust. */
+    /** The wind bed's level, scaled between a lull and the height of a gust, then by how hard the weather blows. */
     windBed: [0.5, 1.5],
-    /** The rain bed's level, scaled between the lightest drizzle and a downpour. */
-    rainBed: [0.35, 1.1],
+    /** The loudest the weather makes the wind, against its usual. */
+    gale: 1.8,
+    /** The rain bed's level in a downpour; it falls silent as the rain stops. */
+    rainBed: 1.1,
     /** A gust rushing past: its loudest, and the band of noise it rises through as it builds. */
     rush: { level: 0.09, hertz: [240, 820] },
     /** Leaves rustling as a gust shakes them, at their thickest. */
@@ -137,7 +140,8 @@ export class AudioEngine {
     private readonly bedScales = new Map<SoundBed, GainNode>();
     /** The gusts rushing past, and the leaves they shake. */
     private gustVoice?: GustVoice;
-    private shower = 1;
+    private thunder?: Thunder;
+    private rain = 0;
     private lastWeather = Number.NEGATIVE_INFINITY;
     private noise?: NoiseBank;
     private zone?: ZoneId;
@@ -178,6 +182,7 @@ export class AudioEngine {
         this.beds = new Map(soundBeds.map((bed) => [bed, this.makeBed(context, noise, bed)]));
         this.roomTone(context, noise);
         this.gustVoice = this.makeGusts(context, noise);
+        this.thunder = new Thunder(context, this.output, noise);
         const throughWater: Output = (node, _reverb, pan) => {
             const panner = context.createStereoPanner();
             panner.pan.value = pan ?? 0;
@@ -202,27 +207,32 @@ export class AudioEngine {
     }
 
     /**
-     * Lets the wind rise and fall with the gusts the player sees in the trees, and the rain with the
-     * showers. Called every frame; the sound follows a few times a second.
+     * Lets the wind rise and fall with the gusts the player sees in the trees and as hard as the weather
+     * blows, and the rain with the showers. Called every frame; the sound follows a few times a second.
      */
-    weather({ gust, windHere, shower, leaves }: HeardWeather): void {
+    weather({ gust, windHere, wind, rain, leaves }: HeardWeather): void {
         const { context, gustVoice } = this;
-        this.shower = shower;
+        this.rain = rain;
         if (!context || !gustVoice) return;
         const now = context.currentTime;
         if (now - this.lastWeather < 0.1) return;
 
         this.lastWeather = now;
-        const { windBed, rainBed, rush, rustle, follow } = weatherVoice;
-        const showerShare = (shower - 0.3) / 0.7;
-        this.bedScales.get('wind')?.gain.setTargetAtTime(windBed[0] + (windBed[1] - windBed[0]) * gust, now, follow);
+        const { windBed, gale, rainBed, rush, rustle, follow } = weatherVoice;
+        const blowing = Math.min(gale, Math.sqrt(wind));
         this.bedScales
-            .get('rain')
-            ?.gain.setTargetAtTime(rainBed[0] + (rainBed[1] - rainBed[0]) * showerShare, now, follow * 3);
-        gustVoice.level.gain.setTargetAtTime(rush.level * windHere * gust * gust, now, follow);
+            .get('wind')
+            ?.gain.setTargetAtTime((windBed[0] + (windBed[1] - windBed[0]) * gust) * blowing, now, follow);
+        this.bedScales.get('rain')?.gain.setTargetAtTime(rainBed * rain, now, follow * 3);
+        gustVoice.level.gain.setTargetAtTime(rush.level * windHere * gust * gust * blowing, now, follow);
         gustVoice.band.frequency.setTargetAtTime(rush.hertz[0] + (rush.hertz[1] - rush.hertz[0]) * gust, now, follow);
         const leafy = Math.min(1, leaves / rustle.fullLeaves);
         gustVoice.rustle.gain.setTargetAtTime(rustle.level * leafy * windHere * gust * gust * gust, now, follow);
+    }
+
+    /** The thunder of a strike of lightning, coming as long after the flash as the sound takes. */
+    peal(peal: Peal): void {
+        this.thunder?.peal(peal);
     }
 
     /** Fades the beds and the reverb towards `zone`'s soundscape. */
@@ -370,7 +380,7 @@ export class AudioEngine {
             ...bedAccents.map(({ bed, voice, perSecond }) => ({
                 key: bed,
                 voice,
-                perSecond: perSecond * (beds[bed] ?? 0) * (bed === 'rain' ? this.shower : 1),
+                perSecond: perSecond * (beds[bed] ?? 0) * (bed === 'rain' ? this.rain : 1),
             })),
         ];
         const now = context.currentTime;

@@ -1,4 +1,9 @@
-import { typedKeys } from '../../shared/objects';
+import { typedEntries, typedKeys } from '../../shared/objects';
+import { moods } from '../../types/moods';
+import { weatherStates } from '../../types/weather';
+import { archetypes } from '../archetypes';
+import { moodConfig } from '../moods';
+import { weatherConfig, weatherOdds } from '../weather';
 import { zones } from '../zones';
 
 const zoneIds = typedKeys(zones);
@@ -40,5 +45,69 @@ describe('weather by zone', () => {
                 expect(value).toBeLessThanOrEqual(1);
             }
         }
+    });
+
+    test('rain can fall wherever the weather can bring it, and is heard there', () => {
+        for (const zone of outdoors) {
+            const rainy = typedEntries(weatherConfig.zones[zone] ?? {}).some(
+                ([state, odds]) => (odds ?? 0) > 0 && weatherConfig.states[state].rain > 0,
+            );
+            if (!rainy) continue;
+            expect({ zone, rain: (zones[zone].atmosphere.particles.rain ?? 0) > 0 }).toEqual({ zone, rain: true });
+            expect({ zone, heard: (zones[zone].soundscape.beds.rain ?? 0) > 0 }).toEqual({ zone, heard: true });
+        }
+    });
+});
+
+describe('weather over the open air', () => {
+    test('every open-air zone has weather of its own, and no place under a roof has any', () => {
+        for (const zone of outdoors) expect({ zone, odds: !!weatherConfig.zones[zone] }).toEqual({ zone, odds: true });
+        for (const zone of indoors) expect(weatherConfig.zones[zone]).toBeUndefined();
+    });
+
+    test('dust storms blow only over the desert', () => {
+        for (const zone of zoneIds) {
+            if (zone === 'desert') continue;
+            expect({ zone, dust: weatherConfig.zones[zone]?.dustStorm ?? 0 }).toEqual({ zone, dust: 0 });
+        }
+        expect(weatherConfig.zones.desert?.dustStorm).toBeGreaterThan(0);
+    });
+
+    test('a storm comes on only through a distant one or out of the rain', () => {
+        for (const from of weatherStates)
+            if (weatherConfig.turns[from].includes('storm')) expect(['distantStorm', 'rain']).toContain(from);
+    });
+
+    test('every weather can turn into another, and none into itself', () => {
+        for (const state of weatherStates) {
+            expect(weatherConfig.turns[state].length).toBeGreaterThan(0);
+            expect(weatherConfig.turns[state]).not.toContain(state);
+        }
+    });
+
+    test('only storms bring lightning, and lightning near enough to see falls in the storm overhead', () => {
+        for (const state of weatherStates) {
+            const { strikesPerMinute } = weatherConfig.states[state];
+            expect({ state, lightning: strikesPerMinute > 0 }).toEqual({
+                state,
+                lightning: state === 'storm' || state === 'distantStorm',
+            });
+        }
+        const near = weatherConfig.states.storm.strikeMeters;
+        const far = weatherConfig.states.distantStorm.strikeMeters;
+        expect(near[1]).toBeLessThan(far[0]);
+    });
+
+    test('rooms lean the weather only out in the open, and rooms and moods only lean it, never rule it out', () => {
+        for (const [archetype, leaning = {}] of typedEntries(weatherConfig.rooms)) {
+            expect({ archetype, open: zones[archetypes[archetype].zone].enclosure }).toEqual({
+                archetype,
+                open: 'outdoor',
+            });
+            for (const factor of Object.values(leaning)) expect(factor).toBeGreaterThan(0);
+        }
+        for (const mood of moods)
+            for (const factor of Object.values(moodConfig.traits[mood].weather)) expect(factor).toBeGreaterThan(0);
+        expect(weatherOdds({ zone: 'office', archetype: 'openPlan', mood: 'lonely' })).toBeUndefined();
     });
 });

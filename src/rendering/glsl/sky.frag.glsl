@@ -8,10 +8,10 @@ varying vec3 v_direction;
 #define SKY_HAZE_STEPS 6
 
 // The sky's soft copy of the air (see `skyChannels` in AtmosphereMap.ts): 0 haze colour and density,
-// 1 zenith and stars, 2 sun (or moon) and cloud cover.
+// 1 zenith and stars, 2 sun (or moon) and cloud cover, each under the weather (`weatherAir.ts`).
 vec4 skyAir(vec2 position, float layer) {
     vec2 coordinates = (position - u_atmosphereWindow.xy) / u_atmosphereWindow.z;
-    return textureLod(u_skyAir, vec3(coordinates, layer), 0.0);
+    return weatheredSky(textureLod(u_skyAir, vec3(coordinates, layer), 0.0), layer, position);
 }
 
 float skyHash(vec2 p) {
@@ -109,9 +109,10 @@ void main() {
     cloud = mix(cloud, 1.0, cover * cover * cover * 0.35);
     cloud *= smoothstep(-0.02, 0.12, up) * smoothstep(0.0, 0.15, cover);
 
-    // Cloud is lit by the sky around it, the haze below (a city's glow at night) and the sun behind it:
-    // pale where it is thin, darker in its thick bellies, silver at its edges towards the sun.
-    vec3 ambient = zenith.rgb * 0.55 + haze.rgb * 0.75;
+    // Cloud is lit by the sky around it, the haze below (a city's glow at night), the sun behind it and the
+    // lightning in it: pale where it is thin, darker in its thick bellies, silver at its edges towards the sun.
+    vec3 lightning = lightningInSky(direction);
+    vec3 ambient = zenith.rgb * 0.55 + haze.rgb * 0.75 + lightning * 0.8;
     float thickness = smoothstep(0.35, 1.0, billow);
     vec3 lit = ambient + sunTint * sunStrength * (0.25 + 0.45 * pow(toSun, 3.0));
     vec3 cloudColor = mix(lit * 1.25, ambient * 0.45, thickness * 0.85);
@@ -134,7 +135,7 @@ void main() {
         scattered += (transmittance - remaining) * fog.rgb;
         transmittance = remaining;
     }
-    sky = sky * transmittance + scattered;
+    sky = sky * transmittance + scattered + lightning * 0.25 * (1.0 - transmittance);
 
     // Mist lying along the horizon, drifting in slow banks, thicker where the air is thick.
     vec2 around = direction.xz / max(length(direction.xz), 0.2);

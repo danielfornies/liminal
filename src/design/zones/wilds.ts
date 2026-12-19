@@ -36,7 +36,7 @@ export const wildZones = {
         terrain: { amplitude: 1.1 },
         edges: { open: 0.9, wide: 0.1 },
         footsteps: 'grass',
-        soundscape: { beds: { wind: 0.55, drone: 0.3 }, reverb: 0.12, eventsPerMinute: 1.6 },
+        soundscape: { beds: { rain: 0.75, wind: 0.55, drone: 0.3 }, reverb: 0.12, eventsPerMinute: 1.6 },
         atmosphere: {
             fog: { color: '#192017', densityPerMeter: 0.065 },
             sky: { zenithColor: '#10150f', stars: 0, clouds: 1 },
@@ -48,7 +48,7 @@ export const wildZones = {
             reflection: { intensity: 0 },
             grade: { tint: [0.93, 1.02, 0.94], shade: [0.82, 1, 0.8], saturation: 0.68, contrast: 1.12, vignette: 0.8 },
             // Leaves let go by the canopy, and a few fireflies in the dark under it.
-            particles: { dust: 0.18, leaves: 0.05, fireflies: 0.06, seeds: 0.07 },
+            particles: { rain: 1.4, dust: 0.18, leaves: 0.05, fireflies: 0.06, seeds: 0.07 },
             // The canopy breaks the wind: it moves the tops of the trees more than the air on the path.
             weather: { wind: 0.45 },
         },
@@ -82,7 +82,7 @@ export const wildZones = {
         terrain: { amplitude: 0.25 },
         edges: { open: 0.75, wide: 0.2, wall: 0.05 },
         footsteps: 'gravel',
-        soundscape: { beds: { wind: 0.65, drone: 0.2, buzz: 0.06 }, reverb: 0.08, eventsPerMinute: 1.1 },
+        soundscape: { beds: { rain: 0.7, wind: 0.65, drone: 0.2, buzz: 0.06 }, reverb: 0.08, eventsPerMinute: 1.1 },
         atmosphere: {
             fog: { color: '#6a5a62', densityPerMeter: 0.03 },
             sky: { zenithColor: '#2f2a45', stars: 0.1, clouds: 0.7 },
@@ -99,7 +99,7 @@ export const wildZones = {
                 contrast: 1.06,
                 vignette: 0.6,
             },
-            particles: { dust: 0.08, leaves: 0.035, seeds: 0.03 },
+            particles: { rain: 2, dust: 0.08, leaves: 0.035, seeds: 0.03 },
             weather: { wind: 0.75 },
         },
     },
@@ -134,7 +134,7 @@ export const wildZones = {
         // The canyon runs on through slots in the rock, and only rarely opens out.
         edges: { wide: 0.62, door: 0.2, open: 0.08, wall: 0.1 },
         footsteps: 'sand',
-        soundscape: { beds: { wind: 0.75, drone: 0.15 }, reverb: 0.6, eventsPerMinute: 0.9 },
+        soundscape: { beds: { rain: 0.55, wind: 0.75, drone: 0.15 }, reverb: 0.6, eventsPerMinute: 0.9 },
         atmosphere: {
             fog: { color: '#c08a60', densityPerMeter: 0.011 },
             sky: { zenithColor: '#3f74b4', stars: 0, clouds: 0.12 },
@@ -147,7 +147,7 @@ export const wildZones = {
             darkness: 0.35,
             reflection: { intensity: 0 },
             grade: { tint: [1.07, 0.98, 0.9], shade: [1, 0.9, 0.8], saturation: 1, contrast: 1.12, vignette: 0.55 },
-            particles: { dust: 0.22, sand: 0.1, veils: 0.12 },
+            particles: { rain: 1.2, dust: 0.22, sand: 0.1, veils: 0.12 },
             // Funnelled between the walls, the wind blows hard down the slot.
             weather: { wind: 0.65, heat: 0.15 },
         },

@@ -82,9 +82,19 @@ export type SharedUniforms = {
     u_hazeBase: IUniform<number>;
     /**
      * The weather now (see `rendering/weather/wind.ts`): the unit vector the wind blows towards in `x`, `y`
-     * (world x, z), and how hard it rains, as a share of a downpour, in `z`.
+     * (world x, z), how hard it rains, as a share of a downpour, in `z`, and how hard it blows in `w`, 1 as usual.
      */
     u_weather: IUniform<Vector4>;
+    /** What the weather does to the open air (see `WeatherTraits`): `fill`, `sun`, `haze` and `hazeFloor`. */
+    u_weatherAir: IUniform<Vector4>;
+    /** The weather's `hazeTint`, and the cloud cover it adds. */
+    u_weatherHaze: IUniform<Vector4>;
+    /** The weather's `gustiness`, how much the haze swells and thins in banks, and how far the air has drifted, `x`, `z`. */
+    u_weatherWind: IUniform<Vector4>;
+    /** Lightning: the unit vector `x`, `z` towards the strike, how near it is from 0 to 1, and how bright it flashes now. */
+    u_weatherFlash: IUniform<Vector4>;
+    /** How far the haze of the open air is lit as mist by the sky's fill, from 0 to 1 (`hazeGlow`). */
+    u_weatherGlow: IUniform<number>;
     /** The height of the highest thing over each patch of ground around the player (see `CoverMap`). */
     u_cover: IUniform<Texture | null>;
     /** Where that map lies: its least world x and z, one over its size, and the height it looks down from. */
@@ -117,7 +127,12 @@ export const createSharedUniforms = (): SharedUniforms => ({
     u_skyAir: { value: null },
     u_atmosphereWindow: { value: new Vector4(0, 0, 1, 0) },
     u_hazeBase: { value: 0 },
-    u_weather: { value: new Vector4(1, 0, 1, 0) },
+    u_weather: { value: new Vector4(1, 0, 1, 1) },
+    u_weatherAir: { value: new Vector4(1, 1, 1, 0) },
+    u_weatherHaze: { value: new Vector4(1, 1, 1, 0) },
+    u_weatherWind: { value: new Vector4(1, 0, 0, 0) },
+    u_weatherFlash: { value: new Vector4(1, 0, 0, 0) },
+    u_weatherGlow: { value: 0 },
     u_cover: { value: null },
     u_coverWindow: { value: new Vector4(1e9, 1e9, 1, 0) },
 });

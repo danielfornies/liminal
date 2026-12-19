@@ -15,8 +15,8 @@ export type AirState = {
     windDirection: [number, number];
     /** How much of the wind reaches the eye, from 0 to 1. */
     windHere: number;
-    /** How hard it rains now, as a share of a downpour. */
-    shower: number;
+    /** How thick the weather makes what follows it (see `ParticleLook.follows`): rain, blown dust, torn leaves. */
+    weather: Record<NonNullable<ParticleLook['follows']>, number>;
     /** How hard the wind gusts at the eye now, from 0 to 1. */
     gust: number;
     /** Radians of view one pixel spans. */
@@ -72,7 +72,8 @@ export class AirParticles {
         const [windX, windZ] = state.windDirection;
         for (const cloud of this.clouds) {
             const { look, material, mesh, travel } = cloud;
-            mesh.visible = state.densityNear(cloud.kind) > 0.001;
+            const weathered = look.follows ? state.weather[look.follows] : 1;
+            mesh.visible = state.densityNear(cloud.kind) * weathered > 0.001;
             if (!mesh.visible) continue;
 
             const carried = state.windSpeed * state.windHere * look.carried;
@@ -93,7 +94,7 @@ export class AirParticles {
             uniforms.u_motion.value.set(...motion);
             uniforms.u_pixelAngle.value = state.pixelAngle;
             const lifted = look.gusting === undefined ? 1 : (1 + look.gusting * state.gust) / (1 + look.gusting * 0.5);
-            uniforms.u_densityScale.value = (cloud.kind === 'rain' ? state.shower : 1) * lifted;
+            uniforms.u_densityScale.value = weathered * lifted;
         }
     }
 }
