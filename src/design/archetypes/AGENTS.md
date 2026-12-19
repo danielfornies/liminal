@@ -1,0 +1,167 @@
+# src/design/archetypes: room recipes
+
+An archetype is a room recipe: `{ zone, label, weight, build(context) }` (`archetype.ts`). `build` lays out
+one chunk's interior through the `ChunkContext`. The shell (floor, ceiling and edge walls with their
+openings) goes up afterwards around whatever holes the recipe cut. The building pieces it calls are in
+[`../../construction/AGENTS.md`](../../construction/AGENTS.md). To add one, follow the `add-archetype` skill.
+
+## The contract
+
+- **Draw randomness only from `context.random`**, so the same variant always builds the same room.
+- **Build on a floor at 0, in chunk coordinates** from 0 to `context.size`. The chunk is lifted to its
+  elevation afterwards.
+- **Claim floor before you use it**: `context.placement.claim(rect)`, `claimAgainstRoomWall`,
+  `claimFreeSpot`. Keep off stairwells (`context.clearOfStairs`) and the ways kept clear (`context.isClear`).
+- **Keep every opening reachable from every other on foot.** Read the openings from
+  `context.info.edges[side]`, and use `clearOfEdgeDoors` and `meetsEdgeDoor` to keep doorways free.
+- **Stay within budget**: about 40,000 triangles on average and 32 lights in a chunk
+  (`construction/tests/budget.test.ts`).
+
+The registry (`index.ts`) spreads each file's `…Archetypes` object into `archetypes`. It wraps every
+recipe so that, around its own `build`, the room first climbs to raised openings, and is afterwards dressed
+and has things left on its furniture. A recipe never calls `dressRoom` or `leaveThingsBehind` itself.
+
+| Field | Meaning |
+| --- | --- |
+| `weight` | Its odds among its zone's archetypes. 0 means the layout places it only by hand, as for the exit. |
+| `connector` | It is built to climb to openings above its floor; its odds among its zone's climbing rooms. |
+| `takesStairs: false` | No room for a stair tower, so the layout keeps it off the low side of a level change. |
+| `descender` | It falls through a shaft to a neighbour storeys below: `{ weight, drops }`. |
+| `sameInEveryWorld` | Its random stream leaves out the seed, as for the bedroom and the house. |
+
+Shared layout helpers are in `recipes.ts`: axis frames, grids, partitions, cellular plans, claiming spots,
+turning to face things and `layTrails`. Helpers for furnishing floor plans are in `planRecipes.ts`.
+
+Rooms on open ground that fill up with obstacles, such as the forest and the fair, first wind a trail from
+every opening to a hub with `layTrails`. The trail is kept clear, so no tree or stall can cut one way in off
+from another.
+
+## Some places at the edges of the map
+
+- **Forest paths** (`forest.ts`, family `land`): a dark wood whose canopy shuts out the sky, with marked
+  trails, fallen logs and ferns, and now and then a lantern still lit on a crook.
+  - A clearing has a ring of stones, a cairn, a doorframe or a table laid for supper in the middle.
+  - A spruce plantation stands in straight rows, with a hunter's high seat looking down a ride.
+- **Canyons** (`canyon.ts`, family `depths`, which also reaches into the `land` family):
+  - a slot canyon a corridor wide and fifty times as deep, its walls leaning together overhead and a boulder
+    wedged high between them;
+  - a wash where the slot opens into a sandy room with a water-worn chute and a pool of old rain;
+  - a natural arch of rock far overhead.
+- **Caves** (`cave.ts`, family `depths`):
+  - a cavern of stalagmites, stalactites and a black pool under a lamp left on its pole;
+  - a crawlway a body's width or two wide, lit by a cable of work lamps, most of them dead;
+  - a chasm crossed by a plank bridge;
+  - a fallen roof letting a column of day onto a heap of stone and ferns;
+  - a sinkhole whose stair winds down to the level below;
+  - a rockfall heaped into a stair up to a ledge where the cave goes on.
+- **Rain megablocks** (`megablock.ts`, family `sprawl`, with the sewers and the back alleys). The signs
+  spell nothing: abstract glyphs of light, no words or names.
+  - night streets between blocks that rise out of sight, hung with neon at every height and huge adverts,
+    with food stalls, steam and puddles;
+  - a plaza at the foot of the blocks round a drained fountain;
+  - an underpass beneath a block raised on pillars as wide as rooms.
+- **Sewers** (`sewer.ts`, family `sprawl`). None of them climbs (`takesStairs: false`).
+  - a brick channel tunnel between walkways;
+  - a junction chamber round a deep sump under a manhole's beam;
+  - a storm cistern of massive pillars standing in water;
+  - an overflow cascade, a shaft of stepped weirs with a stair winding down beside it.
+- **Amber halls** (`amberHalls.ts`, family `grand`): bare stone interiors in warm, low sun.
+  - a hall of still water crossed by timber causeways to an island;
+  - a stepped atrium three storeys high with a beam of light on one plinth;
+  - a gallery of stone fins with bars of sun across the floor;
+  - an archive of bronze drawer stacks round a single lamp-lit table.
+- **Megastructure** (`megastructure.ts`, its own family, kin to the concrete halls). Every solid wall is
+  honeycombed with dark cells.
+  - a void crossed by grated bridges, with a stair winding down its walls;
+  - a stair canyon climbing to a door that opens onto nothing;
+  - a pipe gallery;
+  - a colonnade of pillars too big for any building.
+  - Its other spaces vary the scale (`megastructureSpaces.ts`): a chasm spanned by arches at three heights;
+    a sea of rooftops seen from above, crossed on narrow bridges; a street of monoliths with alleys between
+    them; a light well where one column of pale light falls the whole height of the dark; and a low passage
+    cut through solid mass.
+- **Furniture store** (`furnitureStore.ts`, family `retail`, with the car park and the arcade): a showroom
+  path with arrows on the floor between staged room sets, a self-serve warehouse of pallet racking, a bed
+  department, and the checkouts.
+- **Abandoned fair** (`fair.ts`, family `fairground`, which runs into the empty lots and the forest): a
+  midway of stalls under festoons, a carousel, a big wheel and the dodgems, almost every bulb dead.
+
+## Burrows
+
+Every zone's range of sizes runs from its great halls down to burrows (`burrows.ts`). A burrow is a chunk
+that is solid mass but for a hall inside each opening, a chamber somewhere in the middle, and straight
+passages between them. A passage is one of three kinds:
+
+- too low to walk upright, so you pass it crouched (C; the prompt says so when a low ceiling is ahead);
+- too narrow for two;
+- flooded, so you wade through it with the vault a hand over your head.
+
+`construction/elements/burrows.ts` hollows the mass out on a 10 cm grid: walls, barrel vaults or flat
+soffits, and sunk floors with steps down into the water. Over each passage goes a collider that stops a body
+upright but not crouched (`worldConfig.crouch`). The burrows so far:
+
+- **Flooded culverts** (spa): tiled vaults springing just above thigh-deep water, to a cistern. The only
+  light comes up through the water.
+- **Drowned passage** (night pools): black tile, the water to the chest, the vault just clearing your head.
+- **Crawl ducts** (back-of-house), **culverts** (concrete halls) and **maintenance crawlways**
+  (megastructure): dry ducts about 1.3 m high, piped and cabled, with a caged bulb here and there.
+- **Servants' passages** (hotel) and **passages in the walls** (palace): a metre wide, between hidden halls.
+- **Ginnels** (back alleys): covered passages a body wide through a block of houses, between yards walled to
+  the sky.
+
+The halls and the way across the chamber are kept clear of anything placed later (`ChunkContext.keptClear`).
+That includes what is set down by checking the floor rather than claiming it, such as furniture adrift in the
+water. None of them climb (`takesStairs: false`). They are rare, so dead ends, which favour a zone's rarer
+rooms, find them more often.
+
+## Rooms on more than one level
+
+- **Climbing.** The lower room climbs where the rise is at most `maximumRise`. The opening sits high in its
+  wall, at the upper floor, with a sill beneath it.
+  - **Every indoor room climbs in place**, before it is built (`climbToRaisedOpenings` in `levels.ts`). A
+    balcony goes up under the opening, with a stair tower against the wall (`addWallTower`), and the room
+    builds round them (`context.stairwells` keeps columns and walls off it).
+  - **Rooms built to climb** (`connector`) turn up there now and then (`connectorChance`). Each one's stair
+    leads to a real doorway, never to a blind balcony. They are:
+    - a **stair hall** in the zone's own finish;
+    - the brutalist **monolith stair** and **gallery atrium**;
+    - the hotel's **spiral** and **ballroom galleries**;
+    - the megastructure's **stair canyon** and the spa's **balcony baths**;
+    - the caves' **rockfall**;
+    - outdoors, **terraces** against a retaining wall.
+- **Descending.** A room above a neighbour storeys below may be a shaft that falls to it (`descender`, with
+  the drops it takes; `descentChance`). The rooms that do are:
+  - the brutalist **abyss** and the megastructure **void crossing**;
+  - the office **stairwell void** and the car park **helix ramp**;
+  - the sewers' **overflow cascade** and the caves' **sinkhole**.
+
+  The edge opens as a door at the neighbour's floor (`sunk`). A short passage runs from the foot of the shaft
+  to it (`construction/elements/descent.ts`). The well stair starts on the wall that ends its last flight
+  beside the passage.
+
+## Rooms built on plans and many levels
+
+- **Built on floor plans** (`construction/floorPlan/`): the office wing and archive basement (offices), the
+  service warren and plant basement (service), the hotel wing (hotel) and the state apartments (palace). The
+  archetype furnishes `plan.rooms` and lights `plan.corridors`.
+- **Galleries and decks**: the ballroom gallery (hotel) and gallery atrium (concrete halls) ring tall halls
+  with balconies. Deck access (night streets) and tenement decks (back alleys) stack walkways along a block.
+- **Beyond the box**: the abyss, the monolith stair and the curved gallery (concrete halls), the rotunda
+  (thermal halls), the drowned stair (night pools), the stairwell void (offices), the spiral gallery (hotel),
+  the helix ramp (car park), subway stairs (back alleys), the overpass (night streets), the stepwell (desert),
+  and the void crossing and stair canyon (megastructure).
+
+## Surreal rooms and the Tiled Dream
+
+Some rooms are surreal by design (`surreal.ts`):
+
+- an inverted office;
+- a room built inside a palace hall;
+- stairs to nowhere in the concrete halls;
+- a colonnade hanging over the spa;
+- a hotel dormitory;
+- a living room left out in the field, on the street or in the desert.
+
+The **Tiled Dream** zone (`zones/baths.ts`, `poolrooms.ts`) is a family of white-tiled pool halls under even,
+sourceless light. It has wading halls, a sky basin with a door standing in the water, a slide hall with a
+spiral stair, and tiled quarters. The pieces these rooms share are in `construction/elements/surreal.ts`.

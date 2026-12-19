@@ -1,0 +1,66 @@
+---
+name: add-archetype
+description: Add a room recipe (an archetype) to a zone of Wake Up, or change one, from the idea of the room to a recipe that builds, stays walkable and within budget, and is documented. Use when asked for a new room, hall, space or variant in any place, a room that climbs or descends, or a burrow.
+---
+
+Read first, since this skill does not restate them:
+
+- [`src/design/archetypes/AGENTS.md`](../../../src/design/archetypes/AGENTS.md): the contract, the fields,
+  and the rooms that already exist;
+- [`src/construction/AGENTS.md`](../../../src/construction/AGENTS.md): the building pieces and the budget.
+
+## 1. Find its nearest relative
+
+Read the zone's archetype file, and one room that already does something like the new one. A room with
+corridors and doors off them starts from a floor plan (`sauna.ts` `steamHall`, `office.ts`). A room on open
+ground full of things starts from `layTrails` (`forest.ts`, `fair.ts`). A tall room with balconies starts
+from `construction/elements/galleries.ts`. Reuse its helpers rather than writing new ones.
+
+## 2. Write the recipe
+
+In the zone's file (`src/design/archetypes/<zone>.ts`):
+
+```ts
+/** What the player finds there, in a sentence or two, in the voice of the other JSDoc. */
+const coldStore: Archetype = {
+    zone: 'service',
+    label: 'Cold store',
+    weight: 1,
+    build: (context) => {
+        const { random, size } = context;
+        // Claim floor before using it, draw only from `random`, build on a floor at 0.
+    },
+};
+
+export const serviceArchetypes = { …, coldStore } satisfies Record<string, Archetype>;
+```
+
+- `weight` is relative to the zone's other rooms, so read theirs before choosing. The last room of a dead end
+  favours a zone's rarer rooms, so a low weight still gets found.
+- Set `takesStairs: false` if there is no wall to spare for a stair tower. Set `connector` or
+  `descender` only if the room itself climbs or falls to its neighbour, and then it must reach every raised or
+  sunk opening on foot.
+- Props come from `src/construction/props/<place>Props.ts`. A new prop goes there, drawn inside
+  `context.withFrame(placement, …)`, with a collider if a body should not walk through it. A new material
+  follows `src/materials/AGENTS.md` § Adding a material.
+- Light it with the zone's fixtures (`construction/elements/lighting.ts`, `recipes.ts` `ceilingLightGrid`),
+  and with spots or shafts where light falls in shapes.
+
+A new zone file's `…Archetypes` object is spread into `archetypes` in `index.ts`. An existing file needs
+nothing more there.
+
+## 3. Check it
+
+```sh
+pnpm vitest run src/construction/tests -t <archetypeId>   # walkable, in budget, every oddity fits
+pnpm type-check
+```
+
+Then see it with the `view-in-game` skill (`?archetype=<archetypeId>`), from more than one seed. Look at its
+openings on every side and at the light. A room that is walkable in the test but reads wrong in the game is
+not done.
+
+## 4. Document it
+
+Add it to the place's entry in `src/design/archetypes/AGENTS.md`, in the voice of the rest. If it climbs,
+descends or is a burrow, add it to that section's list as well. Then run the `preflight` skill.

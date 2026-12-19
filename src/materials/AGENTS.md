@@ -1,0 +1,58 @@
+# src/materials: surfaces and shaders
+
+Every surface in the world is a recipe in `catalog/*.ts`, spread into one table, `materialCatalog`. Builders,
+props and zones name a material only by its `MaterialKey`, so `tsc` catches a key that does not exist.
+Textures are generated procedurally at load time, so the repository holds no image files.
+
+| Path | What it holds |
+| --- | --- |
+| `catalog/*.ts` | Material recipes, one file per kind of place; `helpers.ts` has `plain`, `glow`, `tiles`, `grout`, `swatches`, `hex` |
+| `materialSpec.ts` | What a recipe can say: `standard`, `emissive`, `glass`, `water` and `volume`, with their options |
+| `materialCatalog.ts` | The table, `MaterialKey`, and `muralMaterials` |
+| `textures/` | The procedural generators (tiles, plaster, wood, stone, panels, patterns, murals, paintings) and the worker that bakes them |
+| `MaterialLibrary.ts` | Makes the three.js materials from the recipes, and shares them |
+| `surfaceShader.ts`, `glsl/` | The patches every standard surface's shader gets |
+| `waterMaterial.ts`, `volumeMaterial.ts`, `beamMaterial.ts` | Water, light volumes and beams |
+| `footstepSurfaces.ts` | How a step sounds on each material one can stand on |
+
+## Adding a material
+
+1. Add it to the catalog file of its place, `as const satisfies Record<string, MaterialSpec>`. A flat colour
+   is `plain('#rrggbb', roughness)`, and a light is `glow(…)`.
+2. A textured one wraps its generator in `recipe(() => …)`, so it is baked once, on first use, in the worker
+   (`textures/textureWorker.ts`). Give it a `seed` no other texture in the catalog uses, and set
+   `repeatMeters` to the metres one repeat covers.
+3. If one can stand on it, add it to `footstepSurfaceOf`. If you leave it out, the floor below it is heard.
+4. A material the zone's shell uses is named in the zone's `materials`; anything else, by the prop or
+   element that draws it.
+
+Options on a standard material switch on parts of the surface shader. Switch on only what the surface
+needs, since each one costs on every pixel it covers:
+
+| Option | What it does |
+| --- | --- |
+| `reflection` | Takes part in the floor's planar reflection |
+| `caustics` | Shows the ripple of light under or near water |
+| `condensation` | Beads with drops that glint and, on walls, run |
+| `rainRings` | Rings with drops in the rain |
+| `sway` | Leans and flutters with the wind |
+| `afloat` | Rides a pool's swell and ripples (`glsl/afloat.vert.glsl`) |
+| `solid` | A pattern running through it in three dimensions, such as marble veins, an old glaze's crackle or patina |
+| `translucency` | Light soaking through, as in marble, alabaster and porcelain |
+| `clearcoat` | A thin clear layer: a glaze, a lacquer, car paint |
+| `cutout` | Holes where the texture's alpha is low: fences, leaves, grilles |
+
+## Shader patches
+
+`surfaceShader.ts` patches three.js's standard material in `onBeforeCompile`. It inserts the files from
+`glsl/` (imported with `?raw`) at named `#include` chunks:
+
+- the light field and the atmosphere of the surface's own place;
+- spots, fans and caustics;
+- weather: wetness, condensation and rain rings;
+- sway and afloat in the vertex shader.
+
+- **Patch with `replaceOnce`**, which throws when three.js no longer has the target. A three.js upgrade that
+  renames a chunk then fails loudly at load instead of drawing a plain surface.
+- **Uniforms every surface reads live in `sharedUniforms.ts`**, one set shared by all materials.
+- How the light and the air themselves work is in [`../rendering/AGENTS.md`](../rendering/AGENTS.md).

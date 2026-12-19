@@ -1,0 +1,243 @@
+# src/design: the rules of the world
+
+Everything you would tune lives here: what each chunk is, how places meet, the walk to the exit, what
+strange things happen and how each zone looks and sounds. Room recipes are in
+[`archetypes/AGENTS.md`](archetypes/AGENTS.md). `src/world/` carries these rules out at runtime: the layout,
+the save, physics, doors and unease.
+
+| File | What it decides |
+| --- | --- |
+| `worldConfig.ts` | Chunk size, families of themes (`regionConfig.families`), edge odds between zones (`enclosureEdgeRules`, `edgeOverrides`), opening sizes, hand-placed chunks, the bedroom |
+| `journey.ts` | The shape of each world as one long walk |
+| `presets.ts` | The kinds of dream a world can be, chosen on the title card (`?preset=`) |
+| `transitions.ts` | How two zones meet |
+| `elevation.ts` | How the world rises and falls |
+| `zones/*.ts` | Each zone's height, enclosure, materials, form, edge odds, footsteps, soundscape and atmosphere, grouped by family |
+| `doors.ts` | Which doorways hang doors, and each zone's kind of door |
+| `oddities.ts`, `strangeness.ts` | Strange things in rooms, and the noise that says how strange a wing is |
+| `dressing.ts`, `artworks.ts`, `furnishings.ts`, `leftBehind.ts`, `seating.ts` | What every room is dressed with after it is built |
+| `stairLooks.ts` | Each zone's kinds of stair, in form and finish |
+| `unease.ts` | Uneasy moments, their odds and each zone's `pressure` |
+| `music.ts`, `musicLibrary.ts` | Each zone's musical mood and the timing; the library is written by the import script |
+
+**Adding a zone touches many tables here.** Most are `satisfies Record<ZoneId, …>`, so `pnpm type-check`
+lists them. The `add-zone` skill walks through the rest.
+
+## How the world stays stable
+
+The world is a grid of 16 m chunks. `WorldLayout` answers two questions. What is each chunk: its zone,
+archetype, variant and the height of its floor? And what is each shared edge between two chunks: wall,
+door, wide opening or open? It checks three sources in order:
+
+1. **The save** (`localStorage`, per seed).
+2. **Fixed chunks** in `worldConfig.ts`.
+3. **Seeded rules**: zone noise, archetype weights, edge rules per zone pair.
+
+When a chunk is built, its answers are committed to the save, its floor height with them (chunks saved before
+levels existed stand at 0). Places you have visited never change, even if you edit the rules later. Only
+unvisited places pick up new rules. Architect edits write straight to the save.
+
+## The journey
+
+Every world is one long walk (`journey.ts`). From the bedroom door a band of places, several rooms wide,
+winds out for 36 to 46 chunks to a far end, and the exit waits there:
+
+- **The band.** It sets off roughly the way the bedroom door faces, winds from side to side and swells and
+  narrows as it goes. Round the bedroom it opens as a disc. In a dream that starts in the baths the disc
+  holds the spa and its back-of-house. In any other, the bedroom door opens straight into the dream's own
+  first places. Every edge
+  where it meets the world beyond is walled, so the world goes on past its walls (outdoors you see it over
+  them) but is never walked into. It is wide enough for many ways through. Walls across the way on are
+  rarer than walls between rooms side by side (`forwardWalls`).
+- **Themes along the way.** Each world draws a few families of themes (`regionConfig.families`) and lays them
+  one after the other along the band, each family a relative of the one before, sharing a theme with it.
+  So the walk drifts from the baths through, say, the hotel and the palace, an arcade, the night streets,
+  out to fields and the fairground. Where one family gives way to
+  the next, over `blend` chunks either side of a border that wanders, districts draw from both, and themes
+  both share come up most. `weight` sets how often a family comes up. A preset (`presets.ts`) can narrow the
+  families, scale single themes, let unrelated families follow one another and shorten the blend.
+- **Dead ends.** Off the band's sides hang blind ways, a few rooms deep. They sometimes turn once and
+  sometimes end in a chamber of four rooms. Each opens onto the band by one narrow door, always hung and
+  always shut: a plain steel door indoors, a gate in the open, easy to pass by on the way on. A dead end is
+  one wing of the theme behind its door, on one floor or on the open ground, with no wall inside it. Its last
+  room is built from its zone's rarer rooms (the rarer, the likelier) and always holds two oddities. Half the
+  time it is a glimpse of a theme from further on, or, past the last family, the white-tiled dream.
+- **The exit.** When a world is first played, the layout finds every room of the band within reach of the
+  bedroom by the rules. Where they leave the far end out of reach, it opens the walls nearest the far end
+  that two rooms could cross. Failing that, it sets the next built room at a level that meets the last one
+  reached, and saves what it changed. It then sets the exit: four times in five at the furthest rooms in
+  reach, otherwise anywhere past the middle of the band, preferring rooms level with their neighbours. On
+  the band, a built room beside open ground keeps its floor within reach of that ground, so the way never
+  runs into a cliff where buildings give way to the land.
+
+Worlds whose exit was chosen before there were journeys (no `journey` in the save) keep no bounds, though
+their unvisited places take the new themes.
+
+## Between places
+
+Themes belong to families (`regionConfig.families`), and `transitions.ts` says how two zones meet:
+
+- **Kin** zones (the spa and the sauna, the hotel and the palace) meet through doors and wide openings as
+  their enclosures allow.
+- **Unrelated** indoor zones (an office and a sauna) never touch. One side of their border becomes a
+  one-chunk band of service corridors, so you pass through the back-of-house between them, as in a real
+  building. Where unrelated places do touch, such as an office opening onto a street, they mostly meet
+  through a door, with no wide gap.
+- **Where the world frays** (the same `strangenessAt` noise that brings oddities, above
+  `transitionConfig.surrealFrom`), all of that falls away. There, the office door opens straight onto the
+  desert, and a hotel corridor opens wide onto a bath hall.
+
+Every doorway has a sill through the depth of the wall. Wherever a wide opening joins two different floors, a
+thin metal strip marks where one floor ends.
+
+## Levels and land
+
+The world is not one floor. `elevation.ts` gives every chunk the world height of its floor:
+
+- **Built places stand on whole storeys** (4.5 m). The world is split into wings a few chunks across, and
+  each wing takes one level. It follows the lie of the land, closely in the city and loosely indoors. Some
+  districts go deeper the further in you walk (`profiles`): the concrete halls sink up to eight storeys, the
+  poolrooms and night pools five, the car park four, while offices and hotels climb. A slow swell rides under
+  every built place (`drift`), so no one level is the ground floor, and a wing often sits a storey or two off
+  its neighbours (`jitter`). The wings round the first room stay at 0. Caves sink deeper the further you go
+  into them, so a cave district can go down many storeys.
+- **Open land rolls** (`land`): a long tilt, broad hills and winding valleys, one surface over the whole
+  world, so neighbouring chunks of field or desert meet wherever they touch. Near a built place the ground
+  bends to meet its doorways, over a longer slope the further it has to come. An archetype's pads (pools,
+  ruins, swing sets) are levelled into the hill.
+
+Where two levels meet, the edge between them is walled, unless one room reaches the other on foot. How rooms
+climb and descend is in [`archetypes/AGENTS.md`](archetypes/AGENTS.md) § Rooms on more than one level.
+
+## Doors
+
+Doorways hang real doors (`doors.ts`). They hang almost always between different places, and inside a theme
+as often as it is used to: every hotel room has one, a spa hall rarely does. Each zone has its own kind:
+
+- panelled wood in the hotel, gilded double doors in the palace, and grand double doors in the amber halls;
+- veneered office doors with a glass slit;
+- glass doors in the baths and the furniture store, pine and glass at the sauna;
+- steel fire doors in the back-of-house, the car park and the megastructure, and steel doors in the
+  megablocks and the caves;
+- iron gates in the sewers and the canyons, and gates between open-air places.
+
+Openings wider than 1.5 m hang a pair of leaves.
+
+A door belongs to one of the two rooms it joins (to the building, where one side is outdoors), and opens in
+one of three ways:
+
+- **Swinging** into that room, as far as the room lets it.
+- **Sliding** into a pocket in the wall beside the opening: one leaf, or a pair parting from the middle.
+  Some places prefer these (`doorConfig.slideOdds`): glass doors in the spa and the arcade, back-of-house
+  doors and an old palace's parlour doors. Wherever a room is too tight for a leaf to swing, the door slides
+  instead, so narrow corridors and cramped cells keep their doors. A doorway stays empty only if neither
+  fits.
+- **Sinking** into the floor through a slot in the sill, only where the world frays
+  (`doorConfig.sinkOdds`), and never over a basement or a pit that would show it.
+
+Sliding and sinking leaves have flush pulls, and they roll or grind instead of creaking. Doors start shut, ajar
+or open. A leaf stops for anyone standing in its way, and you cannot walk through a shut one. Every door you
+move is kept in the save. The code behind each part:
+
+- `construction/elements/doors.ts` builds the leaves as their own meshes, pivoting on their hinges or
+  sliding along their own line.
+- `shared/doorMath.ts` works out where a leaf stands at any point in its motion.
+- `world/DoorSystem.ts` moves the leaves, aims at them and adds their colliders to the physics.
+- `audio/doorSounds.ts` gives each kind its latch, hinges, rollers and thud.
+
+## Dreams and oddities
+
+Now and then the world forgets what a place is for. After a room is built and before its shell goes up,
+`oddities.ts` may slip something strange into it, and always two things into the last room of a dead end:
+
+- a stray object from another zone, or a familiar object at the wrong scale;
+- a set of furniture hanging from the ceiling;
+- doors that don't work:
+  - a lit door frame standing on its own, glowing from the front and empty from behind;
+  - a door too small to use;
+  - a door in a solid wall that opens onto bricks, a painted sky or nothing;
+- a stair that climbs to nothing, or a cable that hangs out of the dark;
+- floating rocks and spheres;
+- a painted sky in place of a ceiling or wall;
+- rows of empty chairs facing a wall, or a curtain hung across the room;
+- water out of place: a lamp afloat in a pool, or a pool where no pool should be;
+- a chandelier in the open air;
+- figures:
+  - a sculpture, such as a figure, a veiled bust or a cast of someone mourning, sometimes sunk into the floor
+    or turned away;
+  - a colossus, such as a giant head, a hand rising from the ground or a toppled or buried figure, scaled to
+    the room's headroom;
+  - a tableau of figures frozen around a supper table, a family, a congregation, a sleeper, a vigil or an
+    embrace;
+- paintings on an easel or the walls, of faceless portraits, corridors, shores, windows and houses at night,
+  some turned to face the wall.
+
+How strange a place gets follows a slow `strangenessAt` noise over the world, so whole wings stay ordinary
+while others drift into the uncanny. The odds and wing size are in `oddityConfig`. Oddities draw on their own
+random stream, so they never disturb the rooms they visit. Each oddity has a `weight(context)`, which is 0
+where it cannot happen, and a `place(context, random)` that returns false when it found no room.
+
+Every room is also dressed after it is built (`dressing.ts`), on a random stream of its own. Each zone has
+its own odds of art (`artworks.ts`), furniture from a wide catalogue (`furnishings.ts`) and tableaux. Things
+are left on furniture tops by `leftBehind.ts`. The home furniture lives in `construction/props/homeProps.ts`.
+Statues, figures and colossi are in `construction/props/sculptureProps.ts` and `figures.ts`. Props can be
+tilted and scaled (`PropPlacement.pose`), and their colliders scale with them.
+
+## Unease
+
+Now and then, something is wrong (`unease.ts`, played out by `world/Unease.ts`):
+
+- steps keep pace a beat behind yours, and stop when you turn round;
+- the lamps around you stutter and die, the hum with them, and in the dark comes a breath or a knock;
+- the sound of the place drains away to a ringing in the ears, until a door slams;
+- a breath, or a whisper, comes close at one shoulder;
+- someone runs far off;
+- three knocks sound on the wall beside you;
+- a door you passed swings shut behind you;
+- a low drone swells with a quickening heartbeat as the dark closes in from the edges of the view, and cuts
+  off dead;
+- a dark figure stands at the edge of sight, gone when you look (`rendering/Glimpse.ts`).
+
+Nothing ever happens.
+
+None comes in the first minutes of play, and after each the world lets things be for a while
+(`settleSeconds`, `cooldown`). Their odds follow each zone's `pressure`: high in the sewers, the caves, the
+car park and the forest, low in the open fields, none at home. Burrows press three times as hard, dead ends
+harder, and so does the world where it frays. The sounds are in `audio/dread.ts`. The dark closing in is the
+grade's `u_dread`. Failing lamps dim the fixture and spot lights near the player, and the room's light with
+them. Unease is the one part of the world that rolls `Math.random`: it leaves nothing behind.
+
+## The bedroom
+
+Every game starts in the player's bedroom (`archetypes/bedroom.ts`, zone `bedroom` in `zones/home.ts`), held
+at the origin by `worldConfig.bedroomConfig`. It is the same room in every world. The archetype is
+`sameInEveryWorld`, so its random stream leaves out the seed. The layout gives it fixed edges: walls on three
+sides and one shut panelled door (`planDoor`) on the fourth. The room fills the chunk's north-west corner,
+and the rest of the chunk lies sealed behind its walls. No oddity or dressing ever reaches it. It is hushed:
+no hum, no wind and nothing stirring in the distance, only your own steps, until its door opens on the
+world's sounds.
+
+A new game opens with the eyes shut. Once you enter, `player/sleep.ts` moves the eye from the pillow. The
+eyes open and blink (`ui/Eyes.ts`), you sit up, swing round onto the edge of the bed and stand facing the
+door, and the controls are yours. A world first played before there was a bedroom keeps the hall it started
+in.
+
+## The exit and the house
+
+One chunk, most often at the far end of the journey, holds a glowing door marked EXIT (`archetypes/exit.ts`).
+Where it is depends on the seed and is kept in the save. Walking through it takes you home. The view whites
+out and clears on you standing just inside your bedroom door. This time it is the real bedroom, in daylight
+with the lamp off, the alarm clock ticking and birds singing outside the window, its door locked on the dream
+behind you. Look at the bed and press **E** to sleep: you lie down, your eyes close, and you wake again, in
+the real world. Then the card shows how long it took and how many places you dreamed through.
+
+Keep wandering, and the bedroom door opens on your house (`archetypes/house.ts`, zone `house`), not on the
+dream. It has a hall, a tiled bathroom, a kitchen with the table laid, and a living room in the same
+daylight, birds outside every window. It is built on reaching the exit (`WorldLayout.wakeHome`), in the
+chunk beyond the bedroom door (`bedroomConfig.house`), in place of whatever of the dream stood there, and
+walled off from the dream on every side. A world whose exit was reached before the house existed finds it
+there on loading. Like the bedroom, it is the same in every world and no oddity reaches it.
+
+Its front door, at the end of the entrance hall, is the end of the game. When you open it, the morning rises
+to fill the view, then the last card shows, with only a new world to follow. Reloading that world shows the
+card again. Where you are in this ending is kept in the save (`escaped`, `awake`, `wentOut`).

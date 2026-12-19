@@ -1,0 +1,122 @@
+# src/rendering: light and air
+
+How the world is lit and what hangs in its air. Each zone's `atmosphere` (`types/zones.ts`) says what its
+place looks like. This directory blends those looks across borders and draws them. The surface shader
+patches that read all of it are in [`../materials/AGENTS.md`](../materials/AGENTS.md).
+
+| Path | What it holds |
+| --- | --- |
+| `atmosphere/`, `AtmosphereRig.ts`, `SkyDome.ts` | The atmosphere map that blends every zone's sky, fill, sun, fog and zenith round the player |
+| `EyeAdaptation.ts`, `PostProcessing.ts` | Exposure, glare, bloom, grade, heat shimmer and the dark of dread |
+| `lightField/` | Baked spread of every fixture's light through the rooms, with one bounce, and the wall map that stops it |
+| `FixtureLights.ts`, `SpotLights.ts` | Real point lights for the nearest fixtures, and light in shapes: shafts, cones, pools and fans |
+| `PlanarReflection.ts`, `WaterRipples.ts` | The floor's one shared reflection, and the water's ripples |
+| `weather/` | Wind, particles, the cover map, pool mist |
+| `Glimpse.ts` | The figure at the edge of sight |
+| `quality.ts` | The quality presets: `geometryDetail`, `particles` and the rest |
+
+## Rules for rendering
+
+- **Nothing switches at a zone border.** Anything that differs by zone goes through the atmosphere map and
+  blends, rather than being read from the zone the player stands in.
+- **Lamps light only their own rooms.** A new kind of light is stopped by the occlusion map
+  (`occlusionConfig` in `lightField/LightField.ts`), as every point light and spot is.
+- **Keep it cheap on slow machines.** New detail scales with a `quality.ts` setting, and skips its work in
+  the distance where it would not show.
+
+## Light and air
+
+Nothing about the light switches when you cross into another zone. An atmosphere map around the player
+(`atmosphere/`) blends every zone's sky and ground fill, sun, fog and zenith across chunk borders:
+
+- open-air places melt into one another over a long stretch;
+- rooms take in a little of the air beyond their doorways;
+- walls keep each side to itself.
+
+Every surface is lit by the air of its own place. The haze is marched along each view ray through every
+place it crosses. The sky dome shows each place's own zenith, with stars over the night. Only what belongs to
+the eye follows the player: exposure and grade adapt, gradually, to the places in view.
+
+The eye also copes with glare. It meters the view itself, centre-weighted. Where a place is brighter than
+comfortable even at its own exposure, as a white-tiled pool hall under a skylight is, it stops down part of
+the way, quickly, and opens again slowly (`eyeConfig` in `EyeAdaptation.ts`). It never opens beyond a
+place's exposure, so dark places stay dark.
+
+Two more rules keep bright surfaces from blinding:
+
+- bloom spreads only the light above its threshold, so a lamp or a glint halos but a bright floor does not
+  veil the view;
+- the light a pool throws up onto its ceiling and walls is its lamps' light spread over the water, seen
+  through the water's view factor, so a big pool is no brighter overhead than a small one.
+
+Floors share one planar reflection, and only the nearest ceiling fixtures get real point lights.
+
+The light field (`lightField/`) bakes how every fixture's light spreads through the rooms around it, walls
+casting their shadows. It then lets the light bounce once off the floors: a lit floor sends a share of its
+light on. So light turns corners and spills through doorways into the darker hall beside a lit one, tinted by
+the lamps that lit it. No two lamps are alike: each drifts a little warmer or greener, brighter or dimmer.
+A slow mood over the world makes the dark between lamps run deeper in some wings than others. How dark a
+place goes where no lamp reaches is each zone's `darkness` (`types/zones.ts`). The night streets, the hotel,
+the night pools and the car park sink nearly black between their lamps, while daylit halls keep most of
+their fill.
+
+Some light falls in shapes no point light can make. `SpotLights` hands the surface shader the nearest of
+these spots each frame (`types/lights.ts`, `materials/glsl/spots.pars.glsl`):
+
+- **Shafts**: sunlight or moonlight through a skylight lands in a sharp patch, barred by the glazing,
+  blurring the further it falls, down into a pool's basin.
+- **Cones**: a hooded lamp (a street lamp, a bulb over a back door) throws a pool of light with a soft rim.
+- **Pools**: the lamps under the water light the basin, the water swallowing red first. The water throws a
+  rippling net of light up onto the ceiling and the walls near it, from its own lamps and from the room's
+  light falling on it.
+- **Fans**: a ventilation fan with a lamp behind it glows between its turning blades
+  (`construction/elements/fans.ts`, placed by `design/dressing.ts`). Their shadows sweep slowly round the
+  floor, walls and ceiling in front, dimming the room's own light too, so they read even in a lit room. They
+  turn up in the back-of-house, the car park, the megastructure, the concrete halls, the alleys and a few
+  others.
+
+Lamps light only their own rooms. A top-down map of the walls around the player (`occlusionConfig` in
+`lightField/LightField.ts`, filled as each chunk's light is baked) stops every fixture's point light and
+every spot at the walls between it and the surface it would light. So the pool in the hall next door never
+ripples on the bedroom ceiling. Walls (`Collider.wall`) and solids known to stand above head height, such as
+columns, stop the light, in the light field's bake as well (`castsLightShadow`). Furniture lets it past, so a
+bed or a desk never casts a room-sized shadow.
+
+## Weather
+
+The air has weather of its own (`weather/`). Two zone fields set it, and both blend across borders with the
+rest of the atmosphere, so rain stays outside the walls and only a little comes in at a door:
+
+- `particles` says what drifts through the air: rain, steam, sand, dust, ash, leaves or fireflies;
+- `weather` says how windy (`wind`), how hot (`heat`) and how steamy over its pools (`mist`) it is.
+
+Wind blows from one slowly veering heading in gust fronts that travel across the world (`weather/wind.ts`).
+The same function runs on the CPU, in the shaders and in the sound, and showers come and go with it:
+
+- **Particles** are one instanced quad mesh per kind, a box of them wrapped round the eye and carried by the
+  wind. They are drawn only where the atmosphere map says their kind is in the air, lit by the light field
+  and the spots, and faded into the haze.
+  - Rain falls in fine, faint drops that show mostly in the lamplight.
+  - Sand blows low over the desert in gusts, and leaves tumble across the fields and the fair.
+  - Fireflies blink in the forest.
+  - Nothing is drawn close enough to the eye to smear across it.
+- **Cover**: rain and blown sand keep to the open air. A map of the highest thing over each patch of ground
+  around the player (`CoverMap`) stops them under roofs, awnings, walkways and ceilings. It also keeps the
+  rings of the drops off the ground beneath. It is drawn from straight above as a depth-only pass of the
+  chunks, and drawn again only where it rains, once the player has moved some way or the chunks around
+  have changed.
+- **Mist** curls off the steaming pools of the baths in low, wide wisps, lit from beneath by the pools' own
+  lamps (`PoolMist`).
+- **Wet surfaces**: tiled walls and floors in the steam bead with condensation that glints and, on walls,
+  runs (`condensation` on a material). In the rain the streets and the pools' water ring with drops
+  (`rainRings`; `materials/glsl/wetness.glsl`).
+- **Sway**: foliage leans and flutters with each gust, more the higher it stands and the more exposed to the
+  wind its place is (`sway`).
+- **Heat**: over the desert the far distance shimmers, rising ripples displacing only what is far from the
+  eye (`heat` in the grade pass).
+
+All of it is cheap:
+
+- the particles live on their own layer, so the floor reflection and the ambient occlusion never draw them;
+- the wet surfaces skip their bead work in the distance;
+- the quality preset's `particles` share thins the motes on slower machines.

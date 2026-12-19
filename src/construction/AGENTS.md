@@ -1,0 +1,111 @@
+# src/construction: building a chunk
+
+`buildChunk.ts` builds one chunk. Its archetype lays out the room through a `ChunkContext`, then
+oddities slip in, then `shell.ts` puts up the floor, ceiling and edge walls around whatever holes the room cut.
+What a room is made of is decided in [`../design/archetypes/AGENTS.md`](../design/archetypes/AGENTS.md); this
+directory holds the pieces it is made from.
+
+| Path | What it holds |
+| --- | --- |
+| `ChunkContext.ts` | Everything a recipe builds through: `mesh`, `random`, `placement`, colliders, floors, holes, stairwells, lights, doors, seats, surfaces |
+| `MeshBatcher.ts` | The geometry primitives: boxes, bevelled and rounded boxes, lathes, tubes, tori, extrusions, polygons, walls |
+| `Placement.ts` | Claimed floor, so nothing is placed on top of something else |
+| `shell.ts`, `walls.ts`, `edgeFrame.ts`, `softening.ts` | The room's shell, its openings and its softened corners and coves |
+| `elements/` | Building pieces: stairs, ramps, galleries, levels, pools, lighting, fittings, doors, nature, rock, burrows |
+| `props/` | Furniture and objects, one file per kind of place |
+| `floorPlan/` | Corridors, rooms and doors laid out on a 0.5 m grid |
+| `sculpt/` | Signed distance fields meshed by surface nets, for figures and sculptures |
+| `terrain.ts` | Open ground, and the pads levelled into it |
+
+## Rules for building
+
+- **Draw a prop inside its own frame.** `context.withFrame(placement, draw)` turns and lifts everything drawn
+  inside `draw`, so a prop is written once, facing one way, with its origin on the floor. A prop builder's
+  signature is `(context, placement: PropPlacement, …options)`.
+- **Name materials by `MaterialKey`.** Each chunk merges into one mesh per material, so draw calls stay low
+  however cluttered a room gets.
+- **Scale curves with the quality.** `MeshBatcher` scales its curve segments by the quality preset's
+  `geometryDetail`, and caches prepared shapes, since rooms repeat the same chair or cabinet dozens of times.
+  Use its primitives instead of building `BufferGeometry` by hand.
+- **Colliders go with what stops a body.** `addWallCollider` is for walls, which also stop the light of lamps
+  behind them. `addBoxCollider` is for furniture. A collider may carry a span `{ bottom, top }`, so it stops
+  only bodies at its height.
+- **Stay in budget.** `tests/budget.test.ts` keeps every archetype within a per-chunk triangle and light
+  budget, with an oddity in every room. `tests/archetypes.test.ts` checks that every room keeps its openings
+  reachable from one another on foot, and its deepest and highest floors within reach.
+
+## Architecture beyond the box
+
+Every room's shell is softened as its zone's `form` asks (`softening.ts`):
+
+- where two solid walls meet, the corner rounds off into a curved wall, tighter where columns or stairs stand
+  close;
+- coves curve the walls into the ceiling and, in the baths, into the floor, running round the corners and
+  stopping cleanly at tall openings;
+- wide openings to or from an arching zone get an arched head, worked out alike by both chunks so the two
+  halves of the wall meet.
+
+Rooms are not limited to walls along the grid. `elements/` has the pieces for curves, diagonals and many
+levels:
+
+- `organic.ts`: walls along any path (curved, sinuous, slanted), slabs of any outline at any height (bridges,
+  galleries, landings), shafts dropping out of sight, and guards (railing, parapet, glass) along any edge,
+  sloping with stairs.
+- `stairs.ts`: straight flights in any direction (floating or solid, optionally wading into water),
+  switchbacks, spiral stairs round a post or a well, and stairs winding down the walls of a shaft. Each
+  zone's kinds of stair are chosen in `design/stairLooks.ts`.
+- `ramps.ts`: helical ramps whose turns pass over one another.
+- `rotunda.ts`: round rooms with gaps facing the chunk's openings, and domes with an oculus.
+- `basement.ts`: digs a storey under the whole chunk, with the slab above, a railed stairwell and a flight
+  down. The archetype then builds the room below in a lowered frame.
+- `levels.ts`: balconies under raised openings, stair towers of stacked switchbacks, galleries tier over
+  tier, and outdoor terraces with their retaining walls.
+- `galleries.ts`: a balcony along chosen walls of a tall room, guarded along the well's edge, on piers,
+  reached by a switchback.
+- `decks.ts`: a deck-access block. It has a building mass against one side, with open walkways stacked along
+  its front, an optional passage through the ground floor, and an outside stair to the first walkway.
+- `descent.ts`: the passage from the foot of a shaft to the neighbour below.
+
+Natural things are never boxes or plain uprights. `elements/nature.ts` builds three kinds of form:
+
+- limbs that bend, taper and wander out of round (`addLimb`, `wanderingPath`);
+- lumps of rock or leaves that bulge, dent and break off flat (`addLump`);
+- drooping, ragged tiers of spruce boughs (`addSkirt`).
+
+Trees, logs, stumps and stones in the forest are made of them. Canyon and cave walls are lofted through
+wavering, noise-displaced rings, undercut at the foot and overhanging or stepping back as they rise
+(`addRockMass`, `elements/rock.ts`).
+
+## Layered physics
+
+Floors can stack. A floor region can be any polygon, flat or sloped. A collider can carry a
+`{ bottom, top }` span, so it stops only bodies at its height: you walk under a bridge and over the pit
+beneath it. A body stands on the highest floor within a step (`worldConfig.maximumStep`) of its feet, or on
+the bare ground beneath a gallery.
+
+Each chunk is built in its own frame and lifted to its height, so archetypes keep building on a floor at 0.
+Physics, doors, footsteps, the light field, the planar reflection, caustics and the haze all work from the
+chunk's own floor.
+
+## Floor plans
+
+Most rooms are not one box. `floorPlan/` lays a chunk out as a real architect would draw it, on a 0.5 m grid,
+and builds it:
+
+1. **Corridors** come first, in one of three layouts:
+   - a *spine*: one corridor across, sometimes crossed by a second;
+   - a *ring* round a core, sealed as for lifts and risers, or open to the sky as a lightwell;
+   - a *warren* of narrow service passages.
+
+   Every opening of the chunk gets a short vestibule joined to the nearest corridor, and stray corridor
+   pieces are joined up.
+2. **Rooms** fill the blocks left between corridors, in rows facing the corridor. A deep block gets a second
+   row, reached through the first (inner rooms) or from a back corridor. Slivers become alcoves or sealed
+   space.
+3. **Doors**: each room gets a door off the corridor. Some rooms are locked (a shut leaf, nothing inside).
+   Neighbours may be joined by connecting doors, lined up into an enfilade where the style asks.
+
+`PlanStyle` sets the layouts allowed, the corridor width, room sizes, door size and the odds of locked and
+connecting rooms. `PlanFinish` sets the wall finish, door leaves and casings, and fire screens across long
+corridors. The archetype calls `layFloorPlan` and `buildFloorPlan`, then furnishes `openRooms(plan)` and
+lights the corridors, with helpers from `design/archetypes/planRecipes.ts`.
