@@ -277,11 +277,11 @@ export const cityZones = {
         atmosphere: {
             fog: { color: '#1b2117', densityPerMeter: 0.05 },
             sky: { zenithColor: '#0e120d', stars: 0, clouds: 0 },
-            hemisphere: { skyColor: '#5a6a48', groundColor: '#0e1008', intensity: 0.28 },
+            hemisphere: { skyColor: '#5a6a48', groundColor: '#0e1008', intensity: 0.12 },
             sun: { intensity: 0.6, color: '#bcd0ff' },
-            environment: { intensity: 0.05 },
-            exposure: 1.2,
-            darkness: 0.9,
+            environment: { intensity: 0.02 },
+            exposure: 0.95,
+            darkness: 0.95,
             reflection: { intensity: 0.6 },
             // Algae-green in the corners; pale brick and white tile go a dirty cream, green tile deeper slime.
             grade: { tint: [0.98, 1.03, 0.9], shade: [0.9, 1, 0.76], saturation: 0.75, contrast: 1.12, vignette: 0.78 },

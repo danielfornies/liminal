@@ -472,7 +472,7 @@ const stormCistern: Archetype = {
                 0.025,
                 5,
             );
-            addBareBulb(context, position, { material: 'sewerLamp', candela: 9, state });
+            addBareBulb(context, position, { material: 'sewerLamp', candela: 6, state });
         }
         for (let leak = 0; leak < random.integer(2, 3); leak++)
             addStreetLeak(context, [random.range(3.4, 10.2), random.range(3, 9)], [1.1, 0.8], 'cisternBeam');
