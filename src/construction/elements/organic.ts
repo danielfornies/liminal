@@ -132,8 +132,11 @@ export const addPathWall = (context: ChunkContext, path: readonly Vec2[], option
 };
 
 export type GuardOptions = {
-    /** A railing of posts and rails, a solid parapet, a glass balustrade, or only the invisible stop. */
-    style?: 'railing' | 'parapet' | 'glass' | 'none';
+    /**
+     * A railing of posts and rails, a solid parapet, a glass balustrade, a balustrade of close spindles,
+     * a railing of several horizontal bars, or only the invisible stop.
+     */
+    style?: 'railing' | 'parapet' | 'glass' | 'balusters' | 'bars' | 'none';
     material?: MaterialKey;
     height?: number;
 };
@@ -218,6 +221,19 @@ const guardVisual = (context: ChunkContext, from: Vec2, to: Vec2, floor: Vec2, o
             context.mesh.quad('glass', quad, [normal[0], 0, normal[1]]);
             context.mesh.quad('glass', quad, [-normal[0], 0, -normal[1]]);
         }
+    } else if (style === 'balusters') {
+        rail(0.08, 0.02, material);
+        for (let i = 0; i < posts.length - 1; i++) {
+            const [a, b] = [posts[i], posts[i + 1]];
+            const count = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.13));
+            for (let k = 1; k < count; k++) {
+                const t = k / count;
+                const [x, y, z] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+                context.mesh.tube(material, [x, y + 0.08, z], [x, y + height, z], 0.013, 5);
+            }
+        }
+    } else if (style === 'bars') {
+        for (const share of [0.22, 0.44, 0.66, 0.86]) rail(height * share, 0.012, material);
     } else {
         rail(height * 0.5, 0.015, material);
     }

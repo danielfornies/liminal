@@ -26,6 +26,8 @@ import { addWires } from '../../construction/props/outdoorProps';
 import { rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
+import { facingAlong } from '../seating';
+import { solidForms, stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
 import {
     type AxisFrame,
@@ -36,7 +38,6 @@ import {
     nudged,
     preferredAxis,
     randomTurns,
-    turnsToward,
 } from './recipes';
 
 /** A point `depth` metres off the façade at `side`, `along` it, `height` up, in chunk space. */
@@ -293,10 +294,11 @@ const cafeTable = (context: ChunkContext, center: Vec2): void => {
         const reach = alone ? 0 : random.range(0.6, 1);
         const at: Vec2 = [center[0] + Math.cos(angle) * reach, center[1] + Math.sin(angle) * reach];
         // Each chair faces the table only roughly, as it was last pushed back.
+        const facing = facingAlong([-Math.cos(angle), -Math.sin(angle)]);
         addCafeChair(context, {
             position: at,
-            turns: turnsToward([-Math.cos(angle), -Math.sin(angle)]),
-            pose: { yaw: random.range(-0.5, 0.5) },
+            turns: facing.turns,
+            pose: { yaw: (facing.pose?.yaw ?? 0) + random.range(-0.25, 0.25) },
         });
     }
 };
@@ -391,7 +393,7 @@ const subwayTrench = (context: ChunkContext, frame: AxisFrame): void => {
             width: half * 2,
             from: 0,
             to: -depth,
-            material: 'concrete',
+            ...stairOf(stairLookFor(context, { salt: 'underpass', allowed: solidForms })),
             left: false,
             right: false,
         });
@@ -447,16 +449,20 @@ const subwayStairs: Archetype = {
                 addTrashBags(context, { position, turns: randomTurns(random) });
         }
         for (let attempt = 0; attempt < 4; attempt++) {
-            const position = frame.point(random.range(1, size - 1), random.pick([1.1, size - 1.1]));
+            const across = random.pick([1.1, size - 1.1]);
+            const position = frame.point(random.range(1, size - 1), across);
             if (!random.chance(0.45) || !context.placement.claim(rectAround(position, 1))) continue;
 
             const placement = { position, turns: randomTurns(random), pose: { yaw: random.range(-0.5, 0.5) } };
             const kind = random.weighted({ bin: 3, streetBin: 2, news: 1.5, bench: 1.5, hydrant: 1 });
+            // A bench has its back to the wall it stands by, looking out over the alley.
+            const awayFromWall = frame.facingAcross(across < size / 2 ? 1 : -1);
             if (kind === 'bin') addWheelieBin(context, placement);
             else if (kind === 'streetBin') addStreetBin(context, placement);
             else if (kind === 'news') addNewspaperBox(context, placement);
             else if (kind === 'hydrant') addHydrant(context, placement);
-            else addStreetBench(context, { ...placement, pose: { yaw: random.range(-0.1, 0.1) } }, 1.5);
+            else
+                addStreetBench(context, { position, turns: awayFromWall, pose: { yaw: random.range(-0.1, 0.1) } }, 1.5);
         }
     },
 };
@@ -479,9 +485,11 @@ const tenementDecks: Archetype = {
         }
         const storey = 3;
         const levels = Math.max(1, Math.floor((context.ceilingHeight - 1) / storey) - 1);
+        const look = stairLookFor(context);
         addDeckBlock(context, {
             side,
             passage: deckBlockPassage(context, side),
+            stair: { ...stairOf(look), guard: look.guard },
             storey,
             levels,
             depth,

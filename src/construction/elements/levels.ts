@@ -7,7 +7,7 @@ import type { ChunkContext } from '../ChunkContext';
 import { edgeAxis, openSpanOf, wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import { addEdgeGuard, addSlab, type GuardOptions } from './organic';
 import { addStairs } from './platforms';
-import { addFlight, addSwitchback } from './stairs';
+import { addFlight, addSwitchback, type StairFinish } from './stairs';
 
 /**
  * Rooms that climb between levels. Where a chunk stands below a neighbour, the layout opens the edge
@@ -35,7 +35,8 @@ export type LevelStyle = {
     fascia: MaterialKey;
     underside: MaterialKey;
     guard: GuardOptions;
-    stair: { width: number; material: MaterialKey };
+    /** The stairs' treads and mass, their sides where they differ from the fascia, and their form. */
+    stair: { width: number; material: MaterialKey; sideMaterial?: MaterialKey; finish?: StairFinish };
     /** How far balconies reach out from their wall. */
     depth: number;
     thickness: number;
@@ -210,8 +211,9 @@ export const addStairTower = (context: ChunkContext, options: StairTowerOptions)
             gap: laneGap,
             hand: turn,
             material: style.stair.material,
-            sideMaterial: style.fascia,
+            sideMaterial: style.stair.sideMaterial ?? style.fascia,
             guard: style.guard,
+            finish: style.stair.finish,
         });
     }
     const [low, high] = [Math.min(lanes.leaving[0], lanes.arriving[0]), Math.max(lanes.leaving[1], lanes.arriving[1])];
@@ -224,8 +226,8 @@ export const addStairTower = (context: ChunkContext, options: StairTowerOptions)
         const outline = frame.outline([low, high], [depth - width, depth]);
         addSlab(context, outline, heights[index], {
             thickness: 0.4,
-            material: style.stair.material,
-            sideMaterial: style.fascia,
+            material: style.stair.finish?.tread ?? style.stair.material,
+            sideMaterial: style.stair.sideMaterial ?? style.fascia,
             guard: style.guard,
             openEdges: [2],
         });
@@ -325,8 +327,8 @@ const towerLanding = (
     // Edge 0 lies against the wall; the edge at `openAt` meets the flights.
     addSlab(context, outline, height, {
         thickness: 0.4,
-        material: style.stair.material,
-        sideMaterial: style.fascia,
+        material: style.stair.finish?.tread ?? style.stair.material,
+        sideMaterial: style.stair.sideMaterial ?? style.fascia,
         guard: style.guard,
         openEdges: [0, Math.abs(openAt - u1) < 1e-6 ? 1 : 3],
     });
@@ -358,8 +360,9 @@ export const addWallTower = (context: ChunkContext, options: WallTowerOptions): 
             from,
             to,
             material: style.stair.material,
-            sideMaterial: style.fascia,
+            sideMaterial: style.stair.sideMaterial ?? style.fascia,
             support: { kind: 'floating', thickness: 0.4 },
+            finish: style.stair.finish,
             ...towerGuards(frame, style.guard, heading, wallSide),
         });
     for (let index = 0; index < heights.length - 1; index++) {

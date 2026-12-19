@@ -41,6 +41,7 @@ import {
     roomSides,
 } from './planRecipes';
 import { type AxisFrame, claimAgainstRoomWall, fixtureState, gridCenters, nudged, randomTurns } from './recipes';
+import { loungerRow } from './spa';
 
 /**
  * The thermal halls at a smaller scale: rooms off the great halls, as a real bath house has them. Steam
@@ -236,14 +237,14 @@ const hallMural = (context: ChunkContext, frame: AxisFrame, along: Vec2, across:
     );
 };
 
-/** Loungers in a row down the hall, beside the pool, wherever the floor is free. */
+/** Loungers lengthwise down the hall, beside the pool, where the deck is too narrow to set them across. */
 const loungersAlong = (context: ChunkContext, frame: AxisFrame, across: number, along: Vec2): void => {
     const turns = frame.facingAlong(1);
     for (let at = along[0] + 1.2; at <= along[1] - 1.2; at += context.random.range(2.1, 2.8)) {
         const footprint = frame.rect([at - 1, at + 1], [across - 0.45, across + 0.45]);
         if (!context.random.chance(0.75) || !context.placement.claim(footprint)) continue;
 
-        addLounger(context, nudged(context.random, { position: frame.point(at, across), turns }, 0.12, 0.1));
+        addLounger(context, nudged(context.random, { position: frame.point(at, across), turns }, 0.05, 0.06));
         const table = frame.point(at + 1.1, across);
         if (context.random.chance(0.25) && context.placement.claim(rectAround(table, 0.3)))
             addPoolsideTable(context, { position: table, turns: randomTurns(context.random) });
@@ -283,10 +284,21 @@ const fillPoolHall = (context: ChunkContext, frame: AxisFrame, along: Vec2, acro
         });
         addSkylight(context, expandRect(pool, 0.3), { mullionSpacing: 1.2 });
         const besides = [middle[1] - poolWidth / 2 - 1.25, middle[1] + poolWidth / 2 + 1.25];
-        // Loungers only where a walk of 1.3 m stays clear behind them, along the doors of the rooms.
-        const roomy = besides.filter((at) => Math.min(at - across[0], across[1] - at) >= 0.45 + 1.3);
-        for (const at of random.chance(0.5) ? roomy : roomy.slice(0, 1))
-            loungersAlong(context, frame, at, [middle[0] - poolLength / 2, middle[0] + poolLength / 2]);
+        const alongPool: Vec2 = [middle[0] - poolLength / 2, middle[0] + poolLength / 2];
+        // Loungers only where a walk of 1.3 m stays clear behind them, along the doors of the rooms: set
+        // across, feet to the water, past a walk along its edge, where the deck is deep enough; else lengthwise.
+        const sidesOfPool = ([-1, 1] as const).filter((sign, index) => {
+            const at = besides[index];
+            return Math.min(at - across[0], across[1] - at) >= 0.45 + 1.3;
+        });
+        for (const sign of random.chance(0.5) ? sidesOfPool : sidesOfPool.slice(0, 1)) {
+            const edge = middle[1] + (sign * poolWidth) / 2;
+            const wall = sign < 0 ? across[0] : across[1];
+            const crosswise = edge + sign * 1.75;
+            if (Math.abs(wall - crosswise) >= 1 + 1.3)
+                loungerRow(context, frame, crosswise, sign < 0 ? 1 : -1, alongPool);
+            else loungersAlong(context, frame, besides[sign < 0 ? 0 : 1], alongPool);
+        }
         for (const at of gridCenters(length, 4)) {
             for (const side of besides) {
                 if (random.chance(0.55))

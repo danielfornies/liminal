@@ -59,15 +59,48 @@ export const slotAbove = (context: ChunkContext, target: Vec2, half: Vec2, sunwa
     return rectAround(centre, half[0], half[1]);
 };
 
-/** A block of stone to sit on, `length` along its front, with seats in it. Faces +z in its frame. */
+/**
+ * Somewhere to sit of stone, `length` along its front, facing +z in its frame, of one of several makes: a
+ * block under a bronze rim; a slab on two stone ends with the floor showing under it; a seat of planks on
+ * stone ends; a block with a low back of stone; a block with pads of velvet laid on it.
+ */
 export const addStoneBench = (context: ChunkContext, placement: PropPlacement, length = 2.4): void =>
     context.withFrame(placement, () => {
+        const { mesh, random } = context;
         const half = length / 2;
-        context.mesh.box('amberStone', [-half, 0, -0.3], [half, 0.46, 0.3]);
-        context.mesh.box('amberBronze', [-half - 0.02, 0.46, -0.32], [half + 0.02, 0.5, 0.32], ['bottom']);
+        const make = random.weighted({ block: 2, slab: 2, planks: 1.5, backed: 1.2, cushioned: 1 });
+        const seat = 0.46;
+        if (make === 'slab' || make === 'planks') {
+            const end = random.range(0.16, 0.26);
+            for (const sign of [-1, 1]) {
+                const x = sign * (half - 0.12 - end / 2);
+                mesh.box('amberStone', [x - end / 2, 0, -0.26], [x + end / 2, seat - 0.1, 0.26]);
+            }
+            if (make === 'slab') mesh.box('amberStone', [-half, seat - 0.1, -0.3], [half, seat, 0.3]);
+            else
+                for (let plank = 0; plank < 4; plank++) {
+                    const z = -0.3 + plank * 0.152;
+                    mesh.box('amberWood', [-half, seat - 0.06, z + 0.01], [half, seat, z + 0.142]);
+                }
+        } else {
+            mesh.box('amberStone', [-half, 0, -0.3], [half, seat, 0.3]);
+            if (make === 'block')
+                mesh.box('amberBronze', [-half - 0.02, seat, -0.32], [half + 0.02, seat + 0.04, 0.32], ['bottom']);
+            if (make === 'backed') mesh.box('amberStone', [-half, seat, -0.3], [half, seat + 0.38, -0.14], ['bottom']);
+            if (make === 'cushioned')
+                for (const sign of [-1, 1])
+                    mesh.roundedBox(
+                        'velvet',
+                        [sign > 0 ? 0.04 : -half + 0.06, seat, -0.26],
+                        [sign > 0 ? half - 0.06 : -0.04, seat + 0.07, 0.26],
+                        0.03,
+                    );
+        }
+        const top = make === 'block' ? seat + 0.04 : make === 'cushioned' ? seat + 0.07 : seat;
+        const back = make === 'backed';
         context.addBoxCollider({ x0: -half, z0: -0.3, x1: half, z1: 0.3 });
-        context.addSeat([-half / 2, 0.5, 0], { span: half / 2 - 0.3, backless: true });
-        context.addSeat([half / 2, 0.5, 0], { span: half / 2 - 0.3, backless: true });
+        context.addSeat([-half / 2, top, back ? 0.05 : 0], { span: half / 2 - 0.3, backless: !back });
+        context.addSeat([half / 2, top, back ? 0.05 : 0], { span: half / 2 - 0.3, backless: !back });
     });
 
 /**

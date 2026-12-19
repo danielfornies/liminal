@@ -21,6 +21,7 @@ import {
 import { addLounger } from '../../construction/props/spaProps';
 import { expandRect, rectAround, subtractRects } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
+import { solidForms, stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { askew, axisFrame, preferredAxis, randomTurns } from './recipes';
 
@@ -413,7 +414,7 @@ const stepwell: Archetype = {
                 width: 1.4,
                 from: level === 0 ? Math.max(top, sand) : top,
                 to: floor,
-                material: 'sandstone',
+                ...stairOf(stairLookFor(context, { allowed: solidForms })),
                 left: false,
                 right: false,
             });

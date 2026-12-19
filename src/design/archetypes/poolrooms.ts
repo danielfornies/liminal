@@ -19,6 +19,7 @@ import type { QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import { sides } from '../../types/world';
 import { facingAlong, turnsToMiddle } from '../seating';
+import { spiralOf, stairLookFor } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { anyWay, axisFrame, nudged, preferredAxis, randomTurns } from './recipes';
@@ -215,9 +216,8 @@ const slideHall: Archetype = {
             sweep,
             from: 0,
             to: top,
-            material: 'dreamFloor',
+            ...spiralOf(stairLookFor(context)),
             post: 'dreamWall',
-            guard: { style: 'parapet', material: 'dreamWall' },
         });
         context.placement.reserve(rectAround(tower, 2));
         const pool = frame.rect([9.6, 14.2], [3.6, 12.4]);

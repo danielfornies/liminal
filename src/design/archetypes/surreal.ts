@@ -29,6 +29,7 @@ import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { Axis, QuarterTurns, Vec2 } from '../../types/geometry';
 import type { ZoneId } from '../../types/world';
 import { paintingSubjects } from '../artworks';
+import { stairLookFor } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { leftBehind } from './brutalist';
 import {
@@ -293,6 +294,7 @@ const stairsToNowhere: Archetype = {
                 to: rise,
                 material: treads,
                 sideMaterial: 'boardConcrete',
+                finish: stairLookFor(context, { salt: `nowhere${placed}` }).finish,
                 support: { kind: 'solid', base: 0 },
                 left: false,
                 right: false,
@@ -373,11 +375,11 @@ const hangingColonnade: Archetype = {
         }
         for (const along of gridCenters(size, 4).slice(1, -1)) {
             for (const across of [middle - 5.4, middle + 5.4]) {
-                const footprint = frame.rect([along - 1, along + 1], [across - 0.4, across + 0.4]);
+                const footprint = frame.rect([along - 0.4, along + 0.4], [across - 1, across + 1]);
                 if (random.chance(0.5) && context.placement.claim(footprint))
                     addLounger(context, {
-                        position: frame.point(along + random.range(-0.3, 0.3), across + random.range(-0.15, 0.15)),
-                        turns: frame.facingAlong(random.chance(0.8) ? 1 : -1),
+                        position: frame.point(along + random.range(-0.15, 0.15), across + random.range(-0.3, 0.3)),
+                        turns: frame.facingAcross(across < middle ? 1 : -1),
                         pose: askew(random, 0.14),
                     });
             }

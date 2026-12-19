@@ -281,13 +281,22 @@ const liftLobby: Archetype = {
                 if (context.placement.claim(rectAround(position, 0.15))) addBollard(context, { position, turns: 0 });
             }
         }
+        // A row of painted bays behind the core, noses to the outer wall; in front, past the hatching, a car or
+        // two left lengthwise along the lane.
         const taken = random.range(0.3, 0.65);
-        for (let attempt = 0; attempt < 10; attempt++) {
-            const position: Vec2 = [random.range(2.5, size - 2.5), random.range(2.5, size - 2.5)];
-            const alongX = random.chance(0.5);
-            const footprint = alongX ? rectAround(position, 2.3, 1.05) : rectAround(position, 1.05, 2.3);
-            if (random.chance(taken) && context.placement.claim(footprint))
-                addParkedCar(context, nudged(random, { position, turns: alongX ? 1 : 0 }, 0.05, 0.1), random, 0.3);
+        const behind: Vec2 = facing > 0 ? [0.3, back - 0.4] : [back + 0.4, size - 0.3];
+        bayRow(context, frame, { across: behind, nose: facing > 0 ? -1 : 1 }, (size - bayWidth * 6) / 2, taken);
+        const lane = facing > 0 ? (front + 2.4 + size) / 2 : front - 2.4 - (front - 2.4) / 2;
+        for (const along of [3.2, size - 3.2]) {
+            const position = frame.point(along + random.range(-0.6, 0.6), lane);
+            const footprint = frame.rect([along - 2.35, along + 2.35], [lane - 1.05, lane + 1.05]);
+            if (random.chance(taken * 0.6) && context.placement.claim(footprint))
+                addParkedCar(
+                    context,
+                    nudged(random, { position, turns: frame.facingAlong(random.chance(0.5) ? 1 : -1) }, 0.04, 0.1),
+                    random,
+                    0.3,
+                );
         }
         deckLitter(context, 0.3);
         ceilingLightGrid(context, {

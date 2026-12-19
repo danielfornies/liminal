@@ -12,6 +12,7 @@ import { addGrating, addPipeRiser, addSteamVent, addWorkLamp } from '../../const
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
+import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { type AxisFrame, axisFrame, fixtureState, isSolidAt, preferredAxis, randomTurns } from './recipes';
 
@@ -537,7 +538,7 @@ const sewerCascade: Archetype = {
         const pit = rectOf(inset, inset, size - inset, size - inset);
         const stair = {
             width: 1.5,
-            material: 'sewerConcrete',
+            ...stairOf(stairLookFor(context)),
             guard: { style: 'railing', material: 'metalRust', height: 1.05 },
         } as const;
         const { depth, firstWall } = addDescendingShaft(context, pit, {

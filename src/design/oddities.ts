@@ -63,7 +63,7 @@ import { expandRect, rectArea, rectAround, rectContains, rectOf, rectsOverlap } 
 import type { PropPlacement, PropPose, QuarterTurns, Rect, Vec2 } from '../types/geometry';
 import { type FloorRegion, type Side, sides, type ZoneId } from '../types/world';
 import { regionContains } from '../world/WorldPhysics';
-import { claimFreeSpot, randomTurns } from './archetypes/recipes';
+import { claimFreeSpot, randomTurns, turnsToward } from './archetypes/recipes';
 import {
     addArtwork,
     addTableau,
@@ -74,6 +74,7 @@ import {
     placePiece,
 } from './artworks';
 import { indoorStyle } from './doors';
+import { stairLookFor } from './stairLooks';
 import { chunkStrangeness } from './strangeness';
 import { worldConfig } from './worldConfig';
 
@@ -548,6 +549,7 @@ const stairToNowhere = (context: ChunkContext, random: SeededRandom): boolean =>
         to: rise,
         material: random.pick(['concrete', 'marbleWhite', 'dreamFloor', context.info.zone.materials.floor] as const),
         sideMaterial: random.pick(['concrete', 'plaster', 'marbleWhite'] as const),
+        finish: stairLookFor(context, { salt: 'oddity' }).finish,
         support: { kind: 'solid', base: -0.4 },
         left: false,
         right: false,
@@ -789,8 +791,10 @@ const misplacedPool = (context: ChunkContext, random: SeededRandom): boolean => 
                 ? [center[0] + side * (half[0] + 1.3), center[1]]
                 : [center[0], center[1] + side * (half[1] + 1.3)];
         const footprint = rectAround(position, 1.1);
+        // Feet to the water, as if the pool had always been there.
+        const towards: Vec2 = turns % 2 ? [-side, 0] : [0, -side];
         if (context.isClear(footprint) && context.placement.claim(footprint))
-            addLounger(context, { position, turns: turns % 2 ? 0 : 1 });
+            addLounger(context, { position, turns: turnsToward(towards) });
     }
     return true;
 };

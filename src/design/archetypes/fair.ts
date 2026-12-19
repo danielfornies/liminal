@@ -63,7 +63,9 @@ const stringFestoons = (context: ChunkContext, poles: (Vec3 | undefined)[]): voi
 const seating = (context: ChunkContext, position: Vec2): void => {
     const { random, placement } = context;
     const kind = random.weighted({ spa: 2, park: 2.5, picnic: 1.5, chair: 1.2, drum: 0.6 });
-    const turns = random.pick([0, 1, 2, 3] as const);
+    // Turned in towards the middle of the ground, where the rides and the stalls stood.
+    const middle = context.size / 2;
+    const turns = turnsToward([middle - position[0], middle - position[1]]);
     if (kind === 'picnic') {
         if (placement.claim(rectAround(position, 1.4, 1.1)))
             addPicnicTable(context, nudged(random, { position, turns }, 0.12));

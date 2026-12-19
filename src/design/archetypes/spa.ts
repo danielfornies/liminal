@@ -19,6 +19,7 @@ import { muralMaterials } from '../../materials/materialCatalog';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { sides } from '../../types/world';
+import { facingAlong } from '../seating';
 import type { Archetype } from './archetype';
 import {
     type AxisFrame,
@@ -86,19 +87,36 @@ export const furnishWalls = (context: ChunkContext): void => {
     }
 };
 
-/** Loungers in a row parallel to the frame's axis, at one across position, a little table between some. */
-const loungerRow = (context: ChunkContext, frame: AxisFrame, across: number, alongRange: Vec2): void => {
+/**
+ * Loungers set across the frame's axis at one across position, feet towards the water on the side
+ * `towards` (1 or -1 across), in pairs with now and then a little table between the two, as pool staff lay
+ * them out: side by side down the pool's length, a walk left along the edge at their feet.
+ */
+export const loungerRow = (
+    context: ChunkContext,
+    frame: AxisFrame,
+    across: number,
+    towards: 1 | -1,
+    alongRange: Vec2,
+): void => {
     const { random } = context;
-    const turns = frame.facingAlong(1);
-    for (let along = alongRange[0]; along <= alongRange[1]; along += random.range(2.1, 2.7)) {
-        const [x, z] = frame.point(along, across);
-        const footprint = frame.rect([along - 1, along + 1], [across - 0.4, across + 0.4]);
-        if (random.chance(0.7) && context.placement.claim(footprint)) {
-            addLounger(context, nudged(random, { position: [x, z], turns }, 0.14, 0.12));
-            const [tx, tz] = frame.point(along + 1.25, across + random.range(-0.1, 0.1));
-            if (random.chance(0.3) && context.placement.claim(rectAround([tx, tz], 0.3)))
+    const turns = frame.facingAcross(towards);
+    const footprint = (along: number) => frame.rect([along - 0.4, along + 0.4], [across - 1, across + 1]);
+    for (let along = alongRange[0]; along <= alongRange[1] - 0.4; ) {
+        const pair = random.chance(0.75);
+        const table = pair && random.chance(0.45);
+        const second = along + (table ? 1.45 : 0.95);
+        const spots = pair && second <= alongRange[1] ? [along, second] : [along];
+        for (const spot of spots) {
+            if (random.chance(0.85) && context.placement.claim(footprint(spot)))
+                addLounger(context, nudged(random, { position: frame.point(spot, across), turns }, 0.04, 0.05));
+        }
+        if (table && spots.length === 2) {
+            const [tx, tz] = frame.point((along + second) / 2, across - towards * 0.45);
+            if (context.placement.claim(rectAround([tx, tz], 0.25)))
                 addPoolsideTable(context, { position: [tx, tz], turns: randomTurns(random) });
         }
+        along = spots[spots.length - 1] + random.range(1.5, 2.4);
     }
 };
 
@@ -124,8 +142,9 @@ const grandPool: Archetype = {
         });
         addSkylight(context, expandRect(pool, 0.3), { mullionSpacing: 1.2 });
         columnGrid(context, { spacing: 4, style: 'round', avoid: [pool] });
-        loungerRow(context, frame, middle - width / 2 - 1.4, [3, size - 3]);
-        if (random.chance(0.85)) loungerRow(context, frame, middle + width / 2 + 1.4, [3, size - 3]);
+        // A metre of walk along the edge, then the loungers, their feet to it.
+        loungerRow(context, frame, middle - width / 2 - 2.1, 1, [2.4, size - 2.4]);
+        if (random.chance(0.85)) loungerRow(context, frame, middle + width / 2 + 2.1, -1, [2.4, size - 2.4]);
         // By the steps: a towel stand, and a stool for whoever sat to dry their feet.
         const steps = frame.point(middle - length / 2 - 0.9, middle + random.pick([-1, 1]) * (width / 2 + 0.1));
         if (random.chance(0.6) && context.placement.claim(rectAround(steps, 0.5)))
@@ -162,7 +181,7 @@ const colonnade: Archetype = {
             }
         }
         for (const side of random.shuffle([-1, 1]).slice(0, random.integer(0, 2)))
-            loungerRow(context, frame, middle + side * 5.6, [3, size - 3]);
+            loungerRow(context, frame, middle + side * 5.6, side > 0 ? -1 : 1, [2.6, size - 2.6]);
         decorateWalls(context);
         furnishWalls(context);
     },
@@ -341,9 +360,10 @@ const rotunda: Archetype = {
             if (!clear(angle, 0.35) || !random.chance(0.75) || !context.placement.claim(rectAround(position, 1)))
                 continue;
 
-            const turns = turnsToward([-Math.cos(angle), -Math.sin(angle)]);
-            if (random.chance(0.7)) addBench(context, nudged(random, { position, turns }, 0.1), random.range(1.4, 2));
-            else addLounger(context, nudged(random, { position, turns }, 0.25, 0.1));
+            // Squarely at the pool from where they stand on the diagonals, not a quarter turn's rounding off it.
+            const facing = { position, ...facingAlong([-Math.cos(angle), -Math.sin(angle)]) };
+            if (random.chance(0.7)) addBench(context, nudged(random, facing, 0.05), random.range(1.4, 2));
+            else addLounger(context, nudged(random, facing, 0.08, 0.1));
         }
     },
 };

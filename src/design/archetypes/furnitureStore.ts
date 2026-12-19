@@ -168,13 +168,16 @@ const roomSets = {
                 (p) => addFootstool(context, p),
                 0.3,
             );
-        const side = random.chance(0.5) ? 1 : -1;
+        const side: 1 | -1 = random.chance(0.5) ? 1 : -1;
+        // Turned in towards the sofa, whichever way the bay runs and faces.
+        const inward = ((bay.frame.facingAlong(side > 0 ? -1 : 1) - bay.frame.facingAcross(bay.facing) + 4) %
+            4) as QuarterTurns;
         placeInBay(
             context,
             bay,
             [side * 1.45, 2.2],
             [0.9, 0.9],
-            side > 0 ? 3 : 1,
+            inward,
             (p) => (random.chance(0.25) ? addRockingChair(context, p) : addArmchair(context, p, random.pick(covers))),
             0.14,
         );
@@ -243,12 +246,12 @@ const roomSets = {
             bay,
             [0, 2],
             [1.4, 0.75],
-            2,
+            0,
             (p) => addDesk(context, p, random.pick([1.2, 1.4, 1.6])),
             0.06,
         );
         placeInBay(context, bay, [0.1, 2.75], [0.65, 0.65], 2, (p) =>
-            addOfficeChair(context, { ...p, pose: { yaw: random.range(-0.9, 0.9) } }),
+            addOfficeChair(context, { ...p, pose: { yaw: random.range(-0.35, 0.35) } }),
         );
         cornerPiece(context, bay, -(bayWidth(bay) / 2 - 0.35), 2.2);
         if (random.chance(0.4))
@@ -709,7 +712,7 @@ const addCafeTable = (context: ChunkContext, center: Vec2, frame: AxisFrame): vo
         addPlainChair(context, {
             position: [center[0] + offset[0] - base[0], center[1] + offset[1] - base[1]],
             turns: frame.facingAcross(sign > 0 ? -1 : 1),
-            pose: { yaw: random.range(-0.8, 0.8) },
+            pose: { yaw: random.range(-0.2, 0.2) },
         });
     }
 };

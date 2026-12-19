@@ -50,6 +50,7 @@ import type { Axis, PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { addArtwork, pickPiece } from '../artworks';
 import { placeSeat } from '../seating';
+import { stairLookFor, stairOf } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { buildStairHall, climbTo, planGalleryClimb, raisedCeiling, raisedOpeningWithin } from './levels';
@@ -375,7 +376,7 @@ const abyss: Archetype = {
         const pit: Rect = { x0: inset, z0: inset, x1: size - inset, z1: size - inset };
         const stair = {
             width: 1.5,
-            material: 'boardConcrete',
+            ...stairOf(stairLookFor(context)),
             guard: { style: 'parapet', material: 'boardConcrete', height: 0.95 },
         } as const;
         const { depth, firstWall } = addDescendingShaft(context, pit, {
@@ -597,7 +598,7 @@ const monolithStair: Archetype = {
             heading,
             width,
             heights: [0, head * 0.654, head],
-            material: 'boardConcrete',
+            ...stairOf(stairLookFor(context)),
             guard: monolithGuard,
         });
         bridgeToOpening(context, target, [top.end, top.heading], width);
@@ -699,7 +700,7 @@ const galleryAtrium: Archetype = {
                 fascia: 'boardConcrete',
                 underside: 'boardConcrete',
                 guard: parapet,
-                stair: { width: 1.4, material: 'boardConcrete', guard: parapet },
+                stair: { width: 1.4, ...stairOf(stairLookFor(context)), guard: parapet },
                 piers: { material: 'boardConcrete', half: 0.32, spacing: 4.2 },
             });
         if (!gallery) {

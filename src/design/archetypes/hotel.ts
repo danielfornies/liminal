@@ -45,6 +45,8 @@ import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side } from '../../types/world';
 import { addArtwork, hangPaintings, linePlinths, paintingSubjects } from '../artworks';
 import { furnishAgainstWall, furnishFreely } from '../furnishings';
+import { againstAWall } from '../seating';
+import { spiralOf, stairLookFor, stairOf } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import {
@@ -506,9 +508,8 @@ const spiralGallery: Archetype = {
             sweep,
             from: 0,
             to: top,
-            material: 'woodPanel',
+            ...spiralOf(stairLookFor(context)),
             post: 'brass',
-            guard: { style: 'railing', material: 'brass' },
         });
         context.placement.reserve(rectAround(center, outer + 0.5));
         const bridgeStart = polar(center, end, (inner + outer) / 2);
@@ -600,17 +601,20 @@ const layRunners = (context: ChunkContext, plan: FloorPlan): void => {
 const furnishGuestRoom = (context: ChunkContext, room: PlanRoom, lampsLeft: number): number => {
     const { random } = context;
     const back = backWallOf(room);
-    const bed = claimAgainstRoomWall(context, room.rect, back, [1.7, 2.2], 1.15, random.range(-0.4, 0.4));
+    const shift = random.range(-0.4, 0.4);
+    const bed = claimAgainstRoomWall(context, room.rect, back, [1.7, 2.2], 1.15, shift);
     if (!bed) return 0;
     addBed(context, bed);
-    const side = random.pick([-1.4, 1.4]);
-    const stand = claimAgainstRoomWall(context, room.rect, back, [0.6, 0.6], 0.35, side);
+    // The stands go either side of the bed wherever it was shifted, close in by its edge, square to the wall.
+    const side = random.pick([-1, 1]);
+    const besideBed = (sign: number) => shift + sign * 1.17;
+    const stand = claimAgainstRoomWall(context, room.rect, back, [0.6, 0.6], 0.35, besideBed(side));
     const lit = lampsLeft > 0 && random.chance(0.6);
-    if (stand) addLampTable(context, nudged(random, stand, 0.6), lit);
+    if (stand) addLampTable(context, nudged(random, stand, 0.1), lit);
     // A second stand across the bed, or a chair set where a guest would sit to take their shoes off.
     if (random.chance(0.35)) {
-        const other = claimAgainstRoomWall(context, room.rect, back, [0.6, 0.6], 0.35, -side);
-        if (other) addLampTable(context, nudged(random, other, 0.6), false);
+        const other = claimAgainstRoomWall(context, room.rect, back, [0.6, 0.6], 0.35, besideBed(-side));
+        if (other) addLampTable(context, nudged(random, other, 0.1), false);
     }
     if (random.chance(0.28)) {
         const seat = claimAgainstRoomWall(
@@ -724,17 +728,30 @@ const furnishBallroom = (context: ChunkContext): void => {
     for (let attempt = 0; attempt < 14 && groups < wanted; attempt++) {
         if (seatingGroup(context, [random.range(3, size - 3), random.range(3, size - 3)])) groups++;
     }
-    // A bench or two where the wallflowers sat, a trolley of glasses left standing.
+    // A bench or two against the walls where the wallflowers sat, a trolley of glasses left standing.
     for (let bench = 0; bench < random.integer(0, 2); bench++) {
-        const position = claimFreeSpot(context, random, [2.1, 0.6], { clearance: 0.5, margin: 1.5 });
-        if (position) addBanquette(context, anyWay(random, position), random.pick([1.6, 2, 2.4]));
+        const length = random.pick([1.6, 2, 2.4]);
+        const placement = againstAWall(context, random, [length + 0.1, 0.65], 0.5);
+        if (placement) addBanquette(context, nudged(random, placement, 0.03), length);
     }
     if (random.chance(0.35)) {
         const position = claimFreeSpot(context, random, [1, 0.7], { clearance: 0.4, margin: 1.5 });
         if (position) addServiceTrolley(context, anyWay(random, position));
     }
-    // Gilt chairs left where the last dance ended: some pushed back, one now and then on its side.
-    for (let chair = 0; chair < random.integer(3, 11); chair++) {
+    // Gilt chairs in a row along a wall, facing the floor, a few gone from it; and two or three left where
+    // the last dance ended, one now and then on its side.
+    const row = random.integer(4, 9);
+    const along = againstAWall(context, random, [row * 0.6, 0.55], 0.4);
+    if (along) {
+        const step = rotated([0.6, 0], along.turns);
+        for (let chair = 0; chair < row; chair++) {
+            if (!random.chance(0.8)) continue;
+            const offset = chair - (row - 1) / 2;
+            const position: Vec2 = [along.position[0] + step[0] * offset, along.position[1] + step[1] * offset];
+            addGiltChair(context, nudged(random, { ...along, position }, 0.08, 0.04));
+        }
+    }
+    for (let chair = 0; chair < random.integer(1, 3); chair++) {
         const position = claimFreeSpot(context, random, [0.5, 0.5], { clearance: 0.4, margin: 1.5 });
         if (!position) break;
 
@@ -742,6 +759,12 @@ const furnishBallroom = (context: ChunkContext): void => {
     }
     linePlinths(context, random, random.integer(0, 3));
     if (random.chance(0.35)) furnishFreely(context, random, 'lobby', 1);
+};
+
+/** A prop's own `[x, z]` offset as it lies in the chunk once the prop is turned `turns` quarter turns. */
+const rotated = ([x, z]: Vec2, turns: number): Vec2 => {
+    const angle = (turns * Math.PI) / 2;
+    return [x * Math.cos(angle) + z * Math.sin(angle), -x * Math.sin(angle) + z * Math.cos(angle)];
 };
 
 /** Doors to rooms off the gallery, shut, along the walls it runs past, clear of a real doorway onto it. */
@@ -818,7 +841,7 @@ const ballroomGallery: Archetype = {
                 fascia: 'woodPanel',
                 underside: 'hotelCeiling',
                 guard: { style: 'glass', material: 'brass' },
-                stair: { width: 1.3, material: 'woodPanel', guard: { style: 'railing', material: 'brass' } },
+                stair: { width: 1.3, ...stairOf(stairLookFor(context)), guard: stairLookFor(context).guard },
                 piers: { material: 'marbleWhite', half: 0.22, spacing: 3.6 },
             });
         if (!gallery) {

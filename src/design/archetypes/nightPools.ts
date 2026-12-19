@@ -14,6 +14,7 @@ import {
 } from '../../construction/props/spaProps';
 import { rectAround, rectCenter } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
+import { facingAlong } from '../seating';
 import type { Archetype } from './archetype';
 import { type AxisFrame, anyWay, axisFrame, gridCenters, nudged, preferredAxis, randomTurns } from './recipes';
 
@@ -48,7 +49,7 @@ const loungersAlong = (context: ChunkContext, frame: AxisFrame, across: number, 
         const footprint = frame.rect([along - 0.4, along + 0.4], [across - 1, across + 1]);
         if (!context.placement.claim(footprint)) continue;
 
-        addLounger(context, nudged(context.random, { position: frame.point(along, across), turns }, 0.3, 0.15));
+        addLounger(context, nudged(context.random, { position: frame.point(along, across), turns }, 0.1, 0.1));
         // Now and then a little table at its head, or a stool drawn up beside it.
         const roll = context.random.next();
         const beside = frame.point(along + 0.75, across + context.random.range(-0.3, 0.3));
@@ -75,8 +76,11 @@ const cornerLitter = (context: ChunkContext): void => {
         else if (kind === 'stool') addSpaStool(context, { position: [x, z], turns: randomTurns(random) });
         else if (kind === 'stand') addTowelStand(context, anyWay(random, [x, z]));
         else if (kind === 'table') addPoolsideTable(context, { position: [x, z], turns: randomTurns(random) });
-        else
-            addBench(context, { position: [x, z], turns: randomTurns(random), pose: { yaw: random.range(-0.4, 0.4) } });
+        else {
+            // Across the corner, looking out into the hall.
+            const facing = facingAlong([size / 2 - x, size / 2 - z]);
+            addBench(context, nudged(random, { position: [x, z], ...facing }, 0.15));
+        }
     }
 };
 
@@ -157,8 +161,9 @@ const vaultedBaths: Archetype = {
             for (const along of gridCenters(size, 4)) {
                 if (!random.chance(0.4)) continue;
 
-                const position = frame.point(along + random.range(-0.5, 0.5), across);
-                if (!context.placement.claim(rectAround(position, 1, 0.5))) continue;
+                const at = along + random.range(-0.5, 0.5);
+                const position = frame.point(at, across);
+                if (!context.placement.claim(frame.rect([at - 1, at + 1], [across - 0.5, across + 0.5]))) continue;
 
                 if (random.chance(0.75))
                     addBench(context, nudged(random, { position, turns }, 0.1), random.range(1.4, 2));

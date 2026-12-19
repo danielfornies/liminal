@@ -25,6 +25,8 @@ import {
 import { rectAround, rectOf } from '../../shared/rect';
 import type { QuarterTurns, Rect, Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
+import { facingAlong } from '../seating';
+import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
 import {
     type AxisFrame,
@@ -74,8 +76,15 @@ const parkedCar = (context: ChunkContext, frame: AxisFrame, along: number, acros
 /**
  * Something left on the pavement at `position`: a bin, bags, crates, cones or a skip, a bench, a hydrant, a
  * newspaper box, a street bin or a cafe table with a chair or two, any way round (a bench faces `facing`).
+ * Out in the `roadway` only what could be dumped or left there: bags, crates, cones, a skip.
  */
-const pavementLitter = (context: ChunkContext, position: Vec2, elevation = 0, facing?: QuarterTurns): void => {
+const pavementLitter = (
+    context: ChunkContext,
+    position: Vec2,
+    elevation = 0,
+    facing?: QuarterTurns,
+    roadway = false,
+): void => {
     const { random } = context;
     if (!context.placement.claim(rectAround(position, 1.0))) return;
 
@@ -91,11 +100,7 @@ const pavementLitter = (context: ChunkContext, position: Vec2, elevation = 0, fa
         crates: 2,
         cones: 2,
         skip: 1,
-        bench: 2.5,
-        hydrant: 1.2,
-        news: 1.2,
-        streetBin: 1.8,
-        cafe: 1,
+        ...(roadway ? {} : { bench: 2.5, hydrant: 1.2, news: 1.2, streetBin: 1.8, cafe: 1 }),
     });
     const square = {
         position,
@@ -117,10 +122,11 @@ const pavementLitter = (context: ChunkContext, position: Vec2, elevation = 0, fa
             const angle = random.range(0, Math.PI * 2);
             const reach = random.range(0.6, 0.85);
             const at: Vec2 = [position[0] + Math.cos(angle) * reach, position[1] + Math.sin(angle) * reach];
+            const facing = facingAlong([-Math.cos(angle), -Math.sin(angle)]);
             addCafeChair(context, {
                 position: at,
-                turns: turnsToward([-Math.cos(angle), -Math.sin(angle)]),
-                pose: { yaw: random.range(-0.5, 0.5) },
+                turns: facing.turns,
+                pose: { yaw: (facing.pose?.yaw ?? 0) + random.range(-0.2, 0.2) },
                 ...(elevation ? { elevation } : {}),
             });
         }
@@ -179,15 +185,21 @@ const crossroads: Archetype = {
             [0, far],
             [far, far],
         ])
-            if (random.chance(0.5))
-                pavementLitter(
-                    context,
-                    [x + random.range(1.2, block - 1), z + random.range(1.2, block - 1)],
-                    curbHeight,
-                );
+            if (random.chance(0.5)) {
+                const at: Vec2 = [x + random.range(1.2, block - 1), z + random.range(1.2, block - 1)];
+                // A bench on a corner looks out over the crossing.
+                const facing = turnsToward([size / 2 - at[0], size / 2 - at[1]]);
+                pavementLitter(context, at, curbHeight, facing);
+            }
         for (let attempt = 0; attempt < 2; attempt++)
             if (random.chance(0.35))
-                pavementLitter(context, [random.range(5.5, size - 5.5), random.range(5.5, size - 5.5)]);
+                pavementLitter(
+                    context,
+                    [random.range(5.5, size - 5.5), random.range(5.5, size - 5.5)],
+                    0,
+                    undefined,
+                    true,
+                );
         if (random.chance(0.3))
             parkedCar(context, axisFrame(preferredAxis(context)), random.pick([2.3, size - 2.3]), size - block - 1.2);
         facades(context);
@@ -361,14 +373,15 @@ const footbridge = (context: ChunkContext, frame: AxisFrame): void => {
     const [deck0, deck1] = [10.9, 13.3];
     const lanes: Vec2 = [2.6, size - 2.6];
     const width = 1.8;
-    const railing = { style: 'railing', material: 'metalPaint', height: 1.1 } as const;
+    const look = stairLookFor(context);
+    const railing = { ...look.guard, height: 1.1 };
     addFlight(context, {
         start: frame.point(deck0 - 8.4, lanes[0]),
         heading,
         width,
         from: curbHeight,
         to: deckHeight,
-        material: 'concrete',
+        ...stairOf(look),
         support: { kind: 'floating', thickness: 0.45 },
         left: railing,
         right: railing,
@@ -379,7 +392,7 @@ const footbridge = (context: ChunkContext, frame: AxisFrame): void => {
         width,
         from: deckHeight,
         to: curbHeight,
-        material: 'concrete',
+        ...stairOf(look),
         support: { kind: 'floating', thickness: 0.45 },
         left: railing,
         right: railing,
@@ -463,9 +476,11 @@ const deckAccess: Archetype = {
         }
         const storey = 3.1;
         const levels = Math.max(1, Math.floor((context.ceilingHeight - 1) / storey) - 1);
+        const look = stairLookFor(context);
         addDeckBlock(context, {
             side,
             passage: deckBlockPassage(context, side),
+            stair: { ...stairOf(look), guard: look.guard },
             storey,
             levels,
             depth,

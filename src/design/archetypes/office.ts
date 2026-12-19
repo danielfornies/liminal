@@ -54,6 +54,7 @@ import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side } from '../../types/world';
 import { addArtwork, paintingSubjects } from '../artworks';
 import { furnishAgainstWall } from '../furnishings';
+import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
 import {
     addRoomWallPanel,
@@ -80,6 +81,7 @@ import {
     nudged,
     preferredAxis,
     randomTurns,
+    turnedAround,
 } from './recipes';
 
 const troffers = (context: ChunkContext, odds = { flickering: 0.06, dead: 0.08 }): CeilingLightOptions => ({
@@ -124,6 +126,8 @@ const leftovers = {
     desk: [(context, placement) => addDesk(context, placement, context.random.range(1.2, 1.8)), 1.2, 1.1],
 } satisfies Record<string, [(context: ChunkContext, placement: PropPlacement) => void, number, number?]>;
 
+const heavyLeftovers = new Set<string>(['desk', 'photocopier', 'waitingBench', 'cabinet']);
+
 /** A few things left behind wherever there is room: coolers, cabinets, boxes, plants, a lone chair, stranger things. */
 const scatterLeftovers = (context: ChunkContext, count: number): void => {
     const { random, size } = context;
@@ -131,7 +135,8 @@ const scatterLeftovers = (context: ChunkContext, count: number): void => {
     let placed = 0;
     for (let attempt = 0; attempt < count * 4 && placed < count; attempt++) {
         const position: Vec2 = [random.range(1, size - 1), random.range(1, size - 1)];
-        const [place, , reach = 0.45] = leftovers[random.weighted(weights) as keyof typeof leftovers] as [
+        const kind = random.weighted(weights) as keyof typeof leftovers;
+        const [place, , reach = 0.45] = leftovers[kind] as [
             (context: ChunkContext, placement: PropPlacement) => void,
             number,
             number?,
@@ -140,12 +145,10 @@ const scatterLeftovers = (context: ChunkContext, count: number): void => {
         if (!context.isClear(rectAround(position, reach + 0.75))) continue;
         if (!context.placement.claim(rectAround(position, reach))) continue;
 
-        // Left any way at all: no one squared it to the room afterwards.
-        place(context, {
-            position,
-            turns: randomTurns(random),
-            pose: { yaw: random.range(-Math.PI / 2, Math.PI / 2) },
-        });
+        // Left any way round: no one squared it to the room afterwards. What is heavy to shift, a desk, a
+        // copier, a bench bolted to its beam, was only ever dragged, and still lies near square.
+        const skew = heavyLeftovers.has(kind) ? 0.2 : Math.PI / 2;
+        place(context, { position, turns: randomTurns(random), pose: { yaw: random.range(-skew, skew) } });
         placed++;
     }
 };
@@ -308,7 +311,7 @@ const cellular: Archetype = {
             if (desk) {
                 addDesk(context, desk, context.random.pick([1.3, 1.5, 1.5, 1.7]));
                 const chair = claimAgainstRoomWall(context, room.rect, back, [0.6, 0.6], 1.9);
-                if (chair) addOfficeChair(context, swivelled(context.random, chair));
+                if (chair) addOfficeChair(context, swivelled(context.random, turnedAround(chair)));
             }
             const cabinet =
                 context.random.chance(0.5) &&
@@ -376,14 +379,15 @@ const conference: Archetype = {
         context.placement.reserve(room);
         addConferenceTable(context, { position: rectCenter(room), turns: frame.axis === 'x' ? 0 : 1 }, 5.4);
         ceilingLightGrid(context, troffers(context));
-        for (let attempt = 0; attempt < random.integer(5, 12); attempt++) {
-            const position: Vec2 = [random.range(1.5, size - 1.5), random.range(1.5, size - 1.5)];
-            if (context.placement.claim(rectAround(position, 1.3)))
-                addWorkstation(context, {
-                    position,
-                    turns: randomTurns(random),
-                    pose: { yaw: random.range(-0.12, 0.12) },
-                });
+        // Workstations round the meeting room in rows on a grid with aisles between, all facing one way.
+        const facing = randomTurns(random);
+        const spots = gridCenters(size, 3.8).flatMap((x) => gridCenters(size, 3.8).map((z): Vec2 => [x, z]));
+        let workstations = random.integer(5, 12);
+        for (const position of random.shuffle(spots)) {
+            if (workstations <= 0) break;
+            if (!context.placement.claim(rectAround(position, 1.3))) continue;
+            addWorkstation(context, { position, turns: facing, pose: { yaw: random.range(-0.04, 0.04) } });
+            workstations--;
         }
         scatterLeftovers(context, random.integer(1, 4));
     },
@@ -405,7 +409,7 @@ const stairwellVoid: Archetype = {
         const well = rectAround([size / 2, size / 2], half);
         const width = 1.3;
         const railing = { style: 'railing', material: 'metalPaint' } as const;
-        const stair = { width, material: 'carpet', sideMaterial: 'plaster', guard: railing } as const;
+        const stair = { width, ...stairOf(stairLookFor(context)), guard: railing } as const;
         const { depth, firstWall } = addDescendingShaft(context, well, {
             fallback: random.pick([8.64, 11.52]),
             wall: 'wallpaper',
@@ -474,7 +478,7 @@ const deskAndCabinet = (context: ChunkContext, room: PlanRoom, desks: number): v
         if (!placed) continue;
         addDesk(context, placed, length);
         const chair = claimAgainstRoomWall(context, room.rect, back, [0.6, 0.6], 1.9, offset);
-        if (chair && random.chance(0.8)) addOfficeChair(context, swivelled(random, chair));
+        if (chair && random.chance(0.8)) addOfficeChair(context, swivelled(random, turnedAround(chair)));
     }
     const side = random.pick([back, oppositeSide[back]]);
     const cabinet = claimAgainstRoomWall(context, room.rect, side, [0.46, 0.63], 0.32, random.range(-1.2, 1.2));
@@ -896,7 +900,7 @@ const archiveBasement: Archetype = {
             wall: 'plaster',
             floor: 'concrete',
             ceiling: 'ceilingTile',
-            stair: { width: 1.3, material: 'concrete', guard: { style: 'railing', material: 'metalPaint' } },
+            stair: { width: 1.3, ...stairOf(stairLookFor(context)), guard: stairLookFor(context).guard },
         });
         if (!basement) {
             voidOffice.build(context);

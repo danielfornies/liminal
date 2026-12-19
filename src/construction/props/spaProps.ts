@@ -123,15 +123,19 @@ const changingBench = (context: ChunkContext, half: number): BenchBuilt => {
     return { depth, backless: false };
 };
 
+/** Zones whose benches may be changing benches, hooks and all: the baths and their back rooms. */
+const changingZones = new Set(['spa', 'sauna', 'service', 'poolrooms', 'nightPools']);
+
 /**
  * A poolside bench, its length along x, its seat 0.43 m up and its back (where it has one) at -z: teak
- * slats, a stone slab, a wire mesh or a changing bench with a rail of hooks over a shoe shelf. Now and then
- * a slat is gone or a leg stands crooked.
+ * slats, a stone slab, a wire mesh or, in the baths, a changing bench with a rail of hooks over a shoe
+ * shelf. Now and then a slat is gone or a leg stands crooked.
  */
 export const addBench = (context: ChunkContext, placement: PropPlacement, length = 1.8): void =>
     context.withFrame(placement, () => {
         const { random } = context;
-        const build = random.weighted({ slats: 4, slab: 1.5, mesh: 1.5, changing: 1.5 });
+        const changing = changingZones.has(context.info.record.zone) ? 1.5 : 0;
+        const build = random.weighted({ slats: 4, slab: 1.5, mesh: 1.5, changing });
         const half = (length * random.range(0.85, 1)) / 2;
         const make = { slats: slatBench, slab: slabBench, mesh: meshBench, changing: changingBench }[build];
         const { depth, backless } = make(context, half);

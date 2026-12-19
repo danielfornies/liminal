@@ -18,6 +18,7 @@ import { edgeOpeningLevel, edgeOpeningTop } from '../../construction/walls';
 import { expandRect, rectAround, rectsOverlap } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides, type ZoneId } from '../../types/world';
+import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { fixtureState, gridCenters } from './recipes';
 
@@ -98,7 +99,7 @@ const levelStyles: Partial<Record<ZoneId, Partial<LevelStyle>>> = {
 
 const levelStyleFor = (context: ChunkContext): LevelStyle => {
     const { materials } = context.info.zone;
-    return {
+    const base: LevelStyle = {
         floor: materials.floor,
         fascia: materials.wallUpper,
         underside: materials.ceiling,
@@ -108,6 +109,9 @@ const levelStyleFor = (context: ChunkContext): LevelStyle => {
         thickness: 0.45,
         ...levelStyles[context.info.record.zone],
     };
+    // Each room's stairs take one of its zone's looks, and its balconies the same guard.
+    const look = stairLookFor(context);
+    return { ...base, guard: look.guard, stair: { ...base.stair, ...stairOf(look) } };
 };
 
 /**

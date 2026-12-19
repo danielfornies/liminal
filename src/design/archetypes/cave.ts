@@ -34,6 +34,7 @@ import { boundsOf } from '../../shared/geometry';
 import { rectAround } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
+import { stairLookFor, stairOf } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { climbToTheRest, raisedCeiling, raisedOpeningWithin } from './levels';
@@ -391,7 +392,7 @@ const sinkhole: Archetype = {
         const stairWidth = 1.4;
         const stair = {
             width: stairWidth,
-            material: 'caveRock',
+            ...stairOf(stairLookFor(context)),
             guard: { style: 'railing', material: 'rope', height: 0.95 },
         } as const;
         const { depth, firstWall } = addDescendingShaft(context, pit, {
@@ -479,8 +480,8 @@ const rockfall: Archetype = {
                 width,
                 from: 0,
                 to: height,
-                material: 'caveRock',
                 sideMaterial: 'caveRockWet',
+                ...stairOf(stairLookFor(context)),
                 support: { kind: 'solid', base: 0 },
                 left: false,
                 right: false,

@@ -847,7 +847,7 @@ export const addConferenceTable = (context: ChunkContext, placement: PropPlaceme
         if (random.chance(0.35))
             addOfficeChair(
                 context,
-                { position: [half + 0.5, 0], turns: 1, pose: turned(random, 0.5) },
+                { position: [half + 0.5, 0], turns: 3, pose: turned(random, 0.5) },
                 random.pick(['executive', 'task'] as const),
             );
     });

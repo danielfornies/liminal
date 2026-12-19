@@ -9,6 +9,47 @@ import { addEdgeGuard, addSlab, type GuardOptions, orientedRect, polar } from '.
 /** The steepest rise of one step, in metres: every flight splits its climb into steps no taller. */
 const maximumRise = 0.18;
 
+/**
+ * How a stair is made, beyond its outline: `block` steps of solid mass; `nosed` the same with a strip of
+ * `trim` along each nosing; `runner` with a carpet of `trim` down the middle of treads and risers; `open`
+ * thin treads between two stringers of `trim`, the risers left open; `spine` thin treads on one beam of
+ * `trim` down the middle; `cantilever` thick slabs with nothing under them, as if held by the wall. The
+ * forms with open risers float above the floor whatever their support, and the space under them shows.
+ */
+export type StairForm = 'block' | 'nosed' | 'runner' | 'open' | 'spine' | 'cantilever';
+
+export type StairFinish = {
+    form?: StairForm;
+    /** The treads' walking surface, when it differs from the stair's material. */
+    tread?: MaterialKey;
+    /** Nosings, the runner, stringers or the spine. */
+    trim?: MaterialKey;
+    /** Under a floating block stair: following each step (`stepped`, the default), or one smooth slope. */
+    soffit?: 'stepped' | 'raked';
+};
+
+/** Whether a form's risers are open, so it is drawn as treads in the air rather than as mass. */
+const isSkeletal = (form: StairForm): boolean => form === 'open' || form === 'spine' || form === 'cantilever';
+
+/** Keeps the part of a polygon in the (along, height) plane between heights `low` and `high`. */
+const clipHeights = (polygon: readonly Vec2[], low: number, high: number): Vec2[] => {
+    const clip = (points: readonly Vec2[], keep: (y: number) => boolean, bound: number): Vec2[] =>
+        points.flatMap((point, index) => {
+            const next = points[(index + 1) % points.length];
+            const out: Vec2[] = keep(point[1]) ? [point] : [];
+            if (keep(point[1]) !== keep(next[1])) {
+                const t = (bound - point[1]) / (next[1] - point[1]);
+                out.push([point[0] + (next[0] - point[0]) * t, bound]);
+            }
+            return out;
+        });
+    return clip(
+        clip(polygon, (y) => y >= low, low),
+        (y) => y <= high,
+        high,
+    );
+};
+
 export type FlightOptions = {
     /** The middle of the flight's first edge, on the floor it leaves. */
     start: Vec2;
@@ -31,6 +72,7 @@ export type FlightOptions = {
     right?: GuardOptions | false;
     /** Steps under the water level are wading or swimming depth, not dry floor. */
     wet?: boolean;
+    finish?: StairFinish;
 };
 
 export type Flight = { end: Vec2; length: number; steps: number };
@@ -49,6 +91,104 @@ const stepOutline = (options: FlightOptions, near: number, far: number): Vec2[] 
 };
 
 /**
+ * What a flight carries beyond its steps, drawn along it: nosings, a runner, stringers, a spine, a raked
+ * soffit. Lines along the flight run through its nosings (`c` 1 climbing, 0 descending) or its throats
+ * (the other way round), as `from + rise * (along / tread + c)`.
+ */
+const addFlightDetail = (
+    context: ChunkContext,
+    options: FlightOptions,
+    {
+        tread,
+        steps,
+        rise,
+        form,
+        raked,
+    }: { tread: number; steps: number; rise: number; form: StairForm; raked: boolean },
+): void => {
+    const { width, from, to } = options;
+    const finish = options.finish ?? {};
+    const material = options.material ?? 'concrete';
+    const trim = finish.trim ?? options.sideMaterial ?? material;
+    const climbs = to > from;
+    const length = steps * tread;
+    const [low, high] = [Math.min(from, to), Math.max(from, to)];
+    const line = (along: number, c: number) => from + rise * (along / tread + c);
+    const nosing = (along: number) => line(along, climbs ? 1 : 0);
+    const throat = (along: number) => line(along, climbs ? 0 : 1);
+    /** A band below `upper` and above `lower`, the whole flight long, clipped to the floors at its ends. */
+    const band = (upper: (along: number) => number, lower: (along: number) => number, top: number): Vec2[] =>
+        clipHeights(
+            [
+                [0, lower(0)],
+                [0, upper(0)],
+                [length, upper(length)],
+                [length, lower(length)],
+            ],
+            low,
+            top,
+        );
+    // Local frame: z runs up the flight from its start, x to its left.
+    const placement = { position: options.start, turns: 0 as const, pose: { yaw: Math.PI / 2 - options.heading } };
+    context.mesh.withFrame(placement, () => {
+        const { mesh } = context;
+        const half = width / 2;
+        for (let step = 1; step <= steps; step++) {
+            const top = from + step * rise;
+            const near = (step - 1) * tread;
+            // The edge the step drops from: its near edge climbing, its far edge going down.
+            const edge = climbs ? near : near + tread;
+            const toward = climbs ? 1 : -1;
+            // Going down, the last tread is the floor it lands on, with no edge to mark.
+            if (form === 'nosed' && (climbs || step < steps)) {
+                const [z0, z1] = climbs ? [edge - 0.01, edge + 0.05] : [edge - 0.05, edge + 0.01];
+                mesh.box(trim, [-half + 0.02, top - 0.035, z0], [half - 0.02, top + 0.006, z1], ['bottom']);
+            } else if (form === 'runner') {
+                const runner = Math.min(half - 0.12, Math.max(0.4, half * 0.7));
+                mesh.box(trim, [-runner, top - 0.01, near], [runner, top + 0.008, near + tread], ['bottom']);
+                if (Math.abs(rise) > 1e-6 && (climbs || step < steps)) {
+                    const [riserLow, riserHigh] = climbs ? [top - rise, top] : [top + rise, top];
+                    const z = edge - toward * 0.008;
+                    mesh.box(trim, [-runner, riserLow, Math.min(z, edge)], [runner, riserHigh, Math.max(z, edge)]);
+                }
+            } else if (form === 'spine') {
+                const under = top - 0.055;
+                mesh.box(trim, [-0.13, under - 0.08, near + 0.05], [0.13, under, near + tread - 0.05], ['top']);
+            }
+        }
+        if (form === 'open') {
+            const outline = band(
+                (along) => nosing(along) + 0.05,
+                (along) => throat(along) - 0.12,
+                high + 0.05,
+            );
+            for (const range of [
+                [half - 0.06, half],
+                [-half, -half + 0.06],
+            ] satisfies Vec2[])
+                mesh.extrudeSide(trim, outline, range);
+        } else if (form === 'spine') {
+            const outline = band(
+                (along) => throat(along) - 0.055,
+                (along) => throat(along) - 0.33,
+                high - 0.055,
+            );
+            mesh.extrudeSide(trim, outline, [-0.1, 0.1]);
+        } else if (raked) {
+            const support = options.support;
+            const thickness = support?.kind === 'floating' ? (support.thickness ?? 0.32) : 0.32;
+            const waist = Math.max(0.16, thickness - Math.abs(rise) / 2);
+            const outline = band(
+                (along) => throat(along),
+                (along) => throat(along) - waist,
+                high,
+            );
+            mesh.extrudeSide(options.sideMaterial ?? material, outline, [-half, half]);
+        }
+    });
+};
+
+/**
  * A straight flight of steps in any direction, climbing or descending from `from` to `to`. Each step is
  * walkable and solid to those beside or below it. Returns where it ends, to put a landing.
  */
@@ -57,22 +197,40 @@ export const addFlight = (context: ChunkContext, options: FlightOptions): Flight
     const steps = Math.max(1, Math.ceil(Math.abs(options.to - options.from) / maximumRise));
     const rise = (options.to - options.from) / steps;
     const material = options.material ?? 'concrete';
+    const body = options.sideMaterial ?? material;
     const support = options.support ?? { kind: 'solid', base: Math.min(options.from, options.to) };
     const descends = options.to < options.from;
+    const finish = options.finish ?? {};
+    const form = finish.form ?? 'block';
+    const skeletal = isSkeletal(form);
+    const treadTop = finish.tread ?? material;
+    const raked = !skeletal && support.kind === 'floating' && finish.soffit === 'raked';
     for (let step = 1; step <= steps; step++) {
         const top = options.from + step * rise;
         const outline = stepOutline(options, (step - 1) * tread, step * tread);
-        const bottom = support.kind === 'solid' ? support.base : top - (support.thickness ?? 0.32);
+        const thickness = support.kind === 'floating' ? (support.thickness ?? 0.32) : 0.32;
+        const bottom = support.kind === 'solid' && !skeletal ? support.base : top - thickness;
         // Going down, the last step is drawn a hair above the floor it lands on, rather than in its plane;
         // a solid one with no height is that floor, and is not drawn at all.
         const drawnTop = top + (descends && step === steps ? 0.002 : 0);
-        if (top - bottom > 1e-6)
-            context.mesh.prism(material, outline, [bottom, drawnTop], {
-                sides: options.sideMaterial ?? material,
+        if (skeletal) {
+            const slab = form === 'cantilever' ? 0.09 : 0.055;
+            const inset = form === 'open' ? 0.06 : 0;
+            const narrowed = inset ? { ...options, width: options.width - inset * 2 } : options;
+            context.mesh.prism(treadTop, stepOutline(narrowed, (step - 1) * tread, step * tread), [
+                drawnTop - slab,
+                drawnTop,
+            ]);
+        } else if (raked) {
+            context.mesh.prism(treadTop, outline, [top - Math.abs(rise), drawnTop], {
+                sides: body,
                 hidden: ['bottom'],
             });
-        if (support.kind === 'floating')
-            context.mesh.polygon(options.sideMaterial ?? material, outline, bottom, 'down');
+        } else {
+            if (top - bottom > 1e-6)
+                context.mesh.prism(treadTop, outline, [bottom, drawnTop], { sides: body, hidden: ['bottom'] });
+            if (support.kind === 'floating') context.mesh.polygon(body, outline, bottom, 'down');
+        }
         const wet = options.wet === true && top < worldConfig.waterLevel;
         context.addFloorPolygon(
             outline.map(([x, z]): Vec3 => [x, top, z]),
@@ -80,6 +238,7 @@ export const addFlight = (context: ChunkContext, options: FlightOptions): Flight
         );
         context.addPolygonCollider(outline, { bottom, top: top - 0.02 });
     }
+    if (form !== 'block' || raked) addFlightDetail(context, options, { tread, steps, rise, form, raked });
     const length = steps * tread;
     const lowest = Math.min(options.from, options.to);
     if (lowest + 0.1 < 2.3 || support.kind === 'solid')
@@ -117,6 +276,8 @@ export type SpiralOptions = {
     /** A post filling the middle, of this material; without it the middle is an open well, guarded. */
     post?: MaterialKey;
     guard?: GuardOptions;
+    /** Thin treads for the open forms, a nosing strip for `nosed`; other forms are drawn as blocks. */
+    finish?: StairFinish;
 };
 
 const wedge = (center: Vec2, [inner, outer]: Vec2, [a0, a1]: Vec2): Vec2[] => {
@@ -140,14 +301,26 @@ export const addSpiralStair = (context: ChunkContext, options: SpiralOptions): n
     const turn = sweep / steps;
     const rise = (options.to - options.from) / steps;
     const material = options.material ?? 'concrete';
-    const thickness = options.thickness ?? 0.28;
+    const finish = options.finish ?? {};
+    const form = finish.form ?? 'block';
+    const skeletal = isSkeletal(form);
+    const thickness = options.thickness ?? (skeletal ? (form === 'cantilever' ? 0.1 : 0.06) : 0.28);
+    const climbs = options.to > options.from;
     for (let step = 1; step <= steps; step++) {
         const top = options.from + step * rise;
         // Each step reaches a little under the next; the last stops where the stair does, at its landing.
         const overlap = step < steps ? turn * 0.04 : 0;
         const angles: Vec2 = [startAngle + (step - 1) * turn, startAngle + step * turn + overlap];
         const outline = wedge(center, [inner, outer], angles);
-        context.mesh.prism(material, outline, [top - thickness, top]);
+        context.mesh.prism(finish.tread ?? material, outline, [top - thickness, top], { sides: material });
+        if (form === 'nosed') {
+            const edge = climbs ? angles[0] : startAngle + step * turn;
+            const strip = (Math.sign(turn) * (climbs ? 1 : -1) * 0.05) / middle;
+            const outlineOfNosing = wedge(center, [inner + 0.02, outer - 0.02], [edge, edge + strip]);
+            context.mesh.prism(finish.trim ?? material, outlineOfNosing, [top - 0.035, top + 0.006], {
+                hidden: ['bottom'],
+            });
+        }
         context.addFloorPolygon(outline.map(([x, z]): Vec3 => [x, top, z]));
         context.addPolygonCollider(outline, { bottom: top - thickness, top: top - 0.02 });
         const [a, b] = [polar(center, angles[0], outer - 0.04), polar(center, angles[0] + turn, outer - 0.04)];
@@ -178,6 +351,7 @@ export type WellStairOptions = {
     floating?: boolean;
     /** The wall the first flight runs along: 0 north (the default), 1 east, 2 south, 3 west. */
     firstWall?: number;
+    finish?: StairFinish;
 };
 
 /** Distance along each wall of `rect` and inward from it, as a point, going round north, east, south, west. */
@@ -208,7 +382,11 @@ const addCornerLanding = (
         wall.point(wall.length, width),
         wall.point(arrived, width),
     ];
-    addSlab(context, landing, height, { material: options.material, sideMaterial: options.sideMaterial, guard: false });
+    addSlab(context, landing, height, {
+        material: options.finish?.tread ?? options.material,
+        sideMaterial: options.sideMaterial,
+        guard: false,
+    });
     if (arrived < wall.length - width - 0.05)
         addEdgeGuard(
             context,
@@ -285,6 +463,7 @@ export const addWellStair = (context: ChunkContext, rect: Rect, options: WellSta
                     : { kind: 'floating' },
             left: false,
             right: options.guard ?? {},
+            finish: options.finish,
         });
         end = flight.end;
         if (!last) addCornerLanding(context, wall, startAlong + flight.length, to, options);
@@ -306,6 +485,7 @@ export type SwitchbackOptions = {
     material?: MaterialKey;
     sideMaterial?: MaterialKey;
     guard?: GuardOptions;
+    finish?: StairFinish;
 };
 
 /**
@@ -318,6 +498,9 @@ export const addSwitchback = (context: ChunkContext, options: SwitchbackOptions)
     const side = heading + (options.hand ?? 1) * (Math.PI / 2);
     const [foot, half, head] = options.heights;
     const guard = options.guard ?? {};
+    // Free-standing, its flights have no wall to hang cantilevered treads from: they sit on a spine instead.
+    const finish: StairFinish | undefined =
+        options.finish?.form === 'cantilever' ? { ...options.finish, form: 'spine' } : options.finish;
     const flight = (start: Vec2, towards: number, from: number, to: number) =>
         addFlight(context, {
             start,
@@ -330,12 +513,13 @@ export const addSwitchback = (context: ChunkContext, options: SwitchbackOptions)
             support: { kind: 'floating', thickness: 0.4 },
             left: guard,
             right: guard,
+            finish,
         });
     const first = flight(options.start, heading, foot, half);
     const landing = orientedRect(polar(first.end, side, (width + gap) / 2), heading, width + 0.4, width * 2 + gap);
     addSlab(context, landing, half, {
         thickness: 0.4,
-        material: options.material,
+        material: options.finish?.tread ?? options.material,
         sideMaterial: options.sideMaterial,
         guard,
         openEdges: [3],

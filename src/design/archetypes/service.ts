@@ -29,6 +29,7 @@ import { addBench, addPlant } from '../../construction/props/spaProps';
 import { expandRect, rectAround, rectsOverlap, unionRect } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side } from '../../types/world';
+import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
 import {
     addRoomWallPanel,
@@ -572,7 +573,7 @@ const plantBasement: Archetype = {
             wall: 'concrete',
             floor: 'garageConcrete',
             ceiling: 'concrete',
-            stair: { width: 1.2, material: 'concrete', guard: { style: 'railing', material: 'paintYellow' } },
+            stair: { width: 1.2, ...stairOf(stairLookFor(context)), guard: stairLookFor(context).guard },
         });
         if (!basement) {
             lockerRoom.build(context);

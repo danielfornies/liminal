@@ -6,7 +6,7 @@ import type { ChunkContext } from '../ChunkContext';
 import { planCell, planCells } from '../floorPlan';
 import type { Quad } from '../quads';
 import { addPathGuard, type GuardOptions } from './organic';
-import { addFlight } from './stairs';
+import { addFlight, type StairFinish } from './stairs';
 
 export type BasementOptions = {
     /** How far down its floor is: as tall as the rooms above plus the floor between, so fittings line up. */
@@ -16,7 +16,13 @@ export type BasementOptions = {
     floor: MaterialKey;
     /** The underside of the floor above. */
     ceiling: MaterialKey;
-    stair: { width: number; material: MaterialKey; guard: GuardOptions };
+    stair: {
+        width: number;
+        material: MaterialKey;
+        guard: GuardOptions;
+        sideMaterial?: MaterialKey;
+        finish?: StairFinish;
+    };
 };
 
 export type Basement = {
@@ -199,7 +205,8 @@ export const addBasement = (context: ChunkContext, options: BasementOptions): Ba
         from: 0,
         to: -depth,
         material: options.stair.material,
-        sideMaterial: options.wall,
+        sideMaterial: options.stair.sideMaterial ?? options.wall,
+        finish: options.stair.finish,
         support: { kind: 'solid', base: -depth },
         left: options.stair.guard,
         right: options.stair.guard,

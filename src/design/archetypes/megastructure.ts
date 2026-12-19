@@ -18,6 +18,7 @@ import { clamp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
+import { stairLookFor, stairOf } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { leftBehind } from './brutalist';
@@ -234,7 +235,7 @@ const voidCrossing: Archetype = {
         const inset = 2.6;
         const pit: Rect = { x0: inset, z0: inset, x1: size - inset, z1: size - inset };
         const stairWidth = 1.5;
-        const stair = { width: stairWidth, material: 'megaConcrete', guard } as const;
+        const stair = { width: stairWidth, ...stairOf(stairLookFor(context)), guard } as const;
         const { depth, firstWall } = addDescendingShaft(context, pit, {
             fallback: random.pick([18, 22]),
             wall: 'megaPanel',
@@ -389,7 +390,7 @@ const stairCanyon: Archetype = {
             width,
             from: 0,
             to: height,
-            material: 'megaConcrete',
+            ...stairOf(stairLookFor(context)),
             support: { kind: 'solid', base: 0 },
             left: guard,
             right: guard,

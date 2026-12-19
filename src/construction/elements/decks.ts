@@ -5,8 +5,8 @@ import { steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { openSpanOf, wallFaceNormal } from '../edgeFrame';
-import { addSlab } from './organic';
-import { addSwitchback } from './stairs';
+import { addSlab, type GuardOptions } from './organic';
+import { addSwitchback, type StairFinish } from './stairs';
 
 /**
  * A deck-access block: a long slab of flats standing against one side of an open-air chunk, every floor
@@ -24,6 +24,8 @@ export type DeckBlockOptions = {
     depth: number;
     deck: number;
     materials: { wall: MaterialKey; deck: MaterialKey; soffit: MaterialKey; door: MaterialKey; frame: MaterialKey };
+    /** The outside stair, where it is not of the deck's own concrete behind a painted railing. */
+    stair?: { material: MaterialKey; sideMaterial?: MaterialKey; finish?: StairFinish; guard?: GuardOptions };
 };
 
 /** Positions measured along the side and in from it. */
@@ -249,8 +251,10 @@ const addFirstDeck = (context: ChunkContext, frame: SideFrame, options: DeckBloc
         heights: [0, storey / 2, storey],
         gap: stair.gap,
         hand: stair.hand,
-        material: materials.deck,
-        guard: { style: 'railing', material: 'metalPaint' },
+        material: options.stair?.material ?? materials.deck,
+        sideMaterial: options.stair?.sideMaterial ?? materials.deck,
+        finish: options.stair?.finish,
+        guard: options.stair?.guard ?? { style: 'railing', material: 'metalPaint' },
     });
     context.placement.reserve(stair.footprint);
     return true;

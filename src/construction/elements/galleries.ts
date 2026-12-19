@@ -6,7 +6,7 @@ import { type Side, sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { edgeOpeningTop } from '../walls';
 import { addEdgeGuard, type GuardOptions } from './organic';
-import { addSwitchback } from './stairs';
+import { addSwitchback, type StairFinish } from './stairs';
 
 export type GalleryOptions = {
     /** The walls the gallery runs along. */
@@ -21,7 +21,13 @@ export type GalleryOptions = {
     fascia: MaterialKey;
     underside: MaterialKey;
     guard: GuardOptions;
-    stair: { width: number; material: MaterialKey; guard: GuardOptions };
+    stair: {
+        width: number;
+        material: MaterialKey;
+        guard: GuardOptions;
+        sideMaterial?: MaterialKey;
+        finish?: StairFinish;
+    };
     /** Square piers carrying the gallery's edge. */
     piers?: { material: MaterialKey; half: number; spacing: number };
 };
@@ -126,8 +132,9 @@ const placeStair = (
             gap,
             hand,
             material: options.stair.material,
-            sideMaterial: options.fascia,
+            sideMaterial: options.stair.sideMaterial ?? options.fascia,
             guard: options.stair.guard,
+            finish: options.stair.finish,
         });
         context.placement.reserve(footprint);
         return { arrival: end, footprint };
