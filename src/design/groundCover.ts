@@ -39,7 +39,7 @@ const growths: Partial<Record<MaterialKey, Growth>> = {
     },
     grass: { grass: 0.35, edgeGrass: 0.45, tuft: 'grassTuft', height: [0.2, 0.45], sward: 7, moss: 0 },
     fairGround: { grass: 0.04, edgeGrass: 0.2, tuft: 'grassTuft', height: [0.2, 0.4], sward: 1, moss: 0 },
-    sand: { grass: 0.008, edgeGrass: 0.1, tuft: 'dryTuft', height: [0.2, 0.45], sward: 0, moss: 0 },
+    sand: { grass: 0.06, edgeGrass: 0.2, tuft: 'dryTuft', height: [0.2, 0.45], sward: 2, moss: 0 },
     canyonSand: { grass: 0.006, edgeGrass: 0.05, tuft: 'dryTuft', height: [0.2, 0.4], sward: 0, moss: 0 },
 };
 
