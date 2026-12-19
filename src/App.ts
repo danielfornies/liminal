@@ -17,7 +17,7 @@ import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
 import { moodOf } from './design/moods';
 import type { OddityId } from './design/oddities';
-import { defaultPreset, type PresetId } from './design/presets';
+import { type Dream, defaultPreset, stepId } from './design/presets';
 import { strangenessAt } from './design/strangeness';
 import { isHaunted, pressureOf, type UneaseKind } from './design/unease';
 import { bedroomConfig, worldConfig } from './design/worldConfig';
@@ -78,7 +78,7 @@ import { StandInRing } from './world/StandInRing';
 import { Unease, type UneaseEffects } from './world/Unease';
 import { type LayoutOverrides, WorldLayout } from './world/WorldLayout';
 import { WorldPhysics } from './world/WorldPhysics';
-import { emptySave, loadSave, storeSave, type WorldExport } from './world/worldSave';
+import { emptySave, loadSave, savedDream, storeSave, type WorldExport } from './world/worldSave';
 
 /** A fixed camera for screenshots and tests, skipping the title screen. Angles in radians. */
 /** A pinned camera: where the player stands, on a floor `height` above the ground there, and where they look. */
@@ -91,7 +91,7 @@ export type DebugView = { position: Vec2; height: number; yaw: number; pitch: nu
 export type AppOptions = {
     seed: number;
     /** The kind of dream the world is, when it is made; a world already played keeps its own. */
-    preset: PresetId;
+    dream: Dream;
     quality: QualityLevel;
     /** The most pixels drawn a frame, apart from quality. */
     resolution: ResolutionLevel;
@@ -228,7 +228,7 @@ export class App {
         this.camera.layers.enable(weatherLayer);
         this.layout = new WorldLayout(
             options.seed,
-            this.previewing ? emptySave() : loadSave(options.seed, options.preset),
+            this.previewing ? emptySave() : loadSave(options.seed, options.dream),
             options.overrides,
         );
         this.layout.save.doors ??= {};
@@ -258,13 +258,13 @@ export class App {
         this.prompt = new Prompt(root);
         this.hud = new Hud(root);
         this.minimap = new Minimap(root, this.layout);
-        this.title = new TitleScreen(root, options.seed, this.layout.preset, {
+        this.title = new TitleScreen(root, options.seed, this.layout.dream, {
             enter: () => this.enter(),
-            newWorld: (text, preset) =>
-                this.openSeed(text.trim() === String(options.seed) ? randomSeed() : seedFromText(text), preset),
+            newWorld: (text, dream) =>
+                this.openSeed(text.trim() === String(options.seed) ? randomSeed() : seedFromText(text), dream),
         });
         this.ending = new EndScreen(root, options.seed, {
-            newWorld: () => this.openSeed(randomSeed(), this.layout.preset),
+            newWorld: () => this.openSeed(randomSeed(), this.layout.dream),
             keepWandering: () => {
                 this.ending.hide();
                 this.enter();
@@ -444,6 +444,9 @@ export class App {
             if (!this.options.debugView) this.title.visible = !this.input.locked && !this.ending.visible;
         });
         window.addEventListener('keydown', (event) => {
+            // Letters typed into the title card's seed or places are words, not keys.
+            if (event.target instanceof HTMLInputElement) return;
+
             if (event.code === 'KeyM') this.minimap.visible = !this.minimap.visible;
             if (event.code === 'KeyG') this.cycleQuality();
             if (event.code === 'KeyR') this.cycleResolution();
@@ -652,7 +655,7 @@ export class App {
             coordinates,
             record,
             seed: this.layout.seed,
-            preset: this.layout.preset,
+            dream: this.layout.dream,
             architect: this.architecting,
         });
         this.minimap.draw({
@@ -1150,19 +1153,21 @@ export class App {
         this.layout.dirty = false;
     }
 
-    /** Opens the world of this seed and preset: a new one, or where it was left if it was played before. */
-    private openSeed(seed: number, preset: PresetId): void {
+    /** Opens the world of this seed and dream: a new one, or where it was left if it was played before. */
+    private openSeed(seed: number, dream: Dream): void {
         const url = new URL(location.href);
         url.searchParams.set('seed', String(seed));
-        if (preset === defaultPreset) url.searchParams.delete('preset');
-        else url.searchParams.set('preset', preset);
+        url.searchParams.delete('preset');
+        url.searchParams.delete('dream');
+        if (dream.kind === 'custom') url.searchParams.set('dream', dream.steps.map(stepId).join(','));
+        else if (dream.preset !== defaultPreset) url.searchParams.set('preset', dream.preset);
         location.assign(url);
     }
 
     private openWorld(world: WorldExport): void {
         const { seed, ...save } = world;
         storeSave(seed, save);
-        this.openSeed(seed, save.preset ?? defaultPreset);
+        this.openSeed(seed, savedDream(save));
     }
 }
 

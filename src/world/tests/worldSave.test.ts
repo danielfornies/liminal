@@ -37,4 +37,17 @@ describe('worldSave', () => {
         expect(parseSave({ ...emptySave(), unease }).unease).toEqual({ runner: 1, glimpse: 2 });
         expect(parseSave(emptySave()).unease).toBeUndefined();
     });
+
+    test('keeps the places of a custom dream, in place of any preset, and drops those the game no longer has', () => {
+        const steps = [
+            { zone: 'spa', archetype: 'grandPool' },
+            { zone: 'nowhere' },
+            { zone: 'desert' },
+            { zone: 'office', archetype: 'grandPool' },
+        ];
+        const save = parseSave({ ...emptySave(), preset: 'greyHours', steps });
+        expect(save.steps).toEqual([{ zone: 'spa', archetype: 'grandPool' }, { zone: 'desert' }]);
+        expect(save.preset).toBeUndefined();
+        expect(parseSave({ ...emptySave(), steps: [{ zone: 'nowhere' }] }).steps).toBeUndefined();
+    });
 });

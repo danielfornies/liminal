@@ -9,7 +9,7 @@ the save, physics, doors and unease.
 | --- | --- |
 | `worldConfig.ts` | Chunk size, families of themes (`regionConfig.families`), edge odds between zones (`enclosureEdgeRules`, `edgeOverrides`), opening sizes, hand-placed chunks, the bedroom |
 | `journey.ts` | The shape of each world as one long walk |
-| `presets.ts` | The kinds of dream a world can be, chosen on the title card (`?preset=`) |
+| `presets.ts`, `dreamSteps.ts` | The kinds of dream a world can be, chosen on the title card (`?preset=`), and the places of a custom dream (`?dream=`) |
 | `transitions.ts` | How two zones meet |
 | `elevation.ts` | How the world rises and falls |
 | `finishes.ts` | Which of its zone's finishes a wing is done out in |
@@ -63,6 +63,13 @@ winds out for 36 to 46 chunks to a far end, and the exit waits there:
   the next, over `blend` chunks either side of a border that wanders, districts draw from both, and themes
   both share come up most. `weight` sets how often a family comes up. A preset (`presets.ts`) can narrow the
   families, scale single themes, let unrelated families follow one another and shorten the blend.
+- **A custom dream.** In place of a preset's families, the dreamer names the places themselves, in order:
+  - Each step is a zone, and holds `stepLength` chunks of the band (12) to itself, with no pockets.
+  - A step may name an archetype instead, and every room of its zone there is built from it, unless the room
+    must climb to a higher neighbour and that archetype cannot (`askedArchetype` in `world/zoneMap.ts`).
+  - Each chunk takes its step at its own place on the band, not at its district's centre, so no step is
+    passed by. Steps give way over a short `stepBlend`.
+  - The back-of-house still runs between unrelated indoor places.
 - **Dead ends.** Off the band's sides hang blind ways, a few rooms deep. They sometimes turn once and
   sometimes end in a chamber of four rooms. Each opens onto the band by one narrow door, always hung and
   always shut: a plain steel door indoors, a gate in the open, easy to pass by on the way on. A dead end is

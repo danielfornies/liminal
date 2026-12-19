@@ -1,8 +1,9 @@
-import { drawTheme, familyMixAt, worldKey } from '../design/journey';
-import { presetOf, worldPreset } from '../design/presets';
+import type { ArchetypeId } from '../design/archetypes';
+import { drawTheme, type Stretch, stretchMixAt, worldKey } from '../design/journey';
+import { dreamOf, type WorldPreset, worldPreset } from '../design/presets';
 import { chunkStrangeness } from '../design/strangeness';
 import { kinship, transitionConfig, yieldsTo } from '../design/transitions';
-import { type FamilyId, regionConfig } from '../design/worldConfig';
+import { type FamilyId, regionConfig, type ZoneOdds } from '../design/worldConfig';
 import { zones } from '../design/zones';
 import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
@@ -80,55 +81,76 @@ const warped = (seed: number, { x, z }: ChunkCoordinates): Point => {
     return { x: x + 0.5 + bend('x'), z: z + 0.5 + bend('z') };
 };
 
+/** The preset a world is laid by, or undefined for a custom dream. */
+const presetOf = (seed: number): WorldPreset | undefined => {
+    const dream = dreamOf(seed);
+    return dream.kind === 'preset' ? worldPreset(dream.preset) : undefined;
+};
+
+type Theme = { stretch: Stretch; zone: ZoneId };
+
 /** Themes already drawn for districts, by world and district cell; the rules are pure, so they never go stale. */
-const districtThemes = new Map<string, { family: FamilyId; zone: ZoneId }>();
+const districtThemes = new Map<string, Theme>();
 
 /**
- * The theme of a district, drawn at its point by the families of themes the journey holds there (see
- * {@link familyMixAt}), so a whole district shares one theme, and districts where one family gives way
+ * The theme of a district, drawn at its point by the stretches the journey holds there (see
+ * {@link stretchMixAt}), so a whole district shares one theme, and districts where one stretch gives way
  * to the next take either, or a theme both share.
  */
-const districtTheme = (seed: number, cell: Cell, point: Point): { family: FamilyId; zone: ZoneId } => {
+const districtTheme = (seed: number, cell: Cell, point: Point): Theme => {
     const key = `${worldKey(seed)},${cell.x},${cell.z}`;
     let theme = districtThemes.get(key);
     if (!theme) {
         if (districtThemes.size > 50_000) districtThemes.clear();
         theme = drawTheme(
-            familyMixAt(seed, point),
+            stretchMixAt(seed, point),
             new SeededRandom(hash(seed, 'district', cell.x, cell.z)),
-            worldPreset(presetOf(seed)).themes,
+            presetOf(seed)?.themes,
         );
         districtThemes.set(key, theme);
     }
     return theme;
 };
 
-/** The district around a point: its cell, its theme, and how far inside it the point lies. */
-const districtAt = (seed: number, point: Point) => {
+/**
+ * The district around a point: its cell, its theme, and how far inside it the point lies. In a custom
+ * dream the theme is drawn at the point itself, on its district's stream, so every step holds its own
+ * stretch of the way even where no district's centre falls inside it.
+ */
+const districtAt = (seed: number, point: Point): Theme & { depth: number } => {
     const { districts } = regionConfig;
     const district = voronoiCell(point.x, point.z, districts.cellSize, hash(seed, 'district'));
-    return { ...districtTheme(seed, district.cell, district.point), depth: district.depth };
+    const theme =
+        dreamOf(seed).kind === 'custom'
+            ? drawTheme(
+                  stretchMixAt(seed, point),
+                  new SeededRandom(hash(seed, 'district', district.cell.x, district.cell.z)),
+              )
+            : districtTheme(seed, district.cell, district.point);
+    return { ...theme, depth: district.depth };
 };
 
 /** A pocket of a related theme, if the small cell around the point holds one: as often as the world's preset says. */
-const pocketAt = (seed: number, point: Point, family: FamilyId): ZoneId | undefined => {
-    const odds = regionConfig.families[family].pockets;
+const pocketAt = (seed: number, point: Point, odds: ZoneOdds): ZoneId | undefined => {
     if (Object.keys(odds).length === 0) return undefined;
 
     const pocket = nearestCell(point.x, point.z, regionConfig.pockets.cellSize, hash(seed, 'pocket'));
     const random = new SeededRandom(hash(seed, 'pocket', pocket.x, pocket.z));
-    const chance = worldPreset(presetOf(seed)).pockets ?? regionConfig.pockets.chance;
+    const chance = presetOf(seed)?.pockets ?? regionConfig.pockets.chance;
     return random.chance(chance) ? random.weighted(odds) : undefined;
 };
 
-/** The district around a chunk: its family and theme, and how many chunks in from its nearest border it lies. */
-export type District = { family: FamilyId; zone: ZoneId; depth: number };
+/**
+ * The district around a chunk: its family and theme, how many chunks in from its nearest border it lies,
+ * and the archetype a custom dream asks of every room of that theme there.
+ */
+export type District = { family: FamilyId; zone: ZoneId; depth: number; archetype?: ArchetypeId };
 
 /**
  * Whether the bedroom opens into the spa, inside its ring of service corridors: only in a dream that starts
  * in the baths. Any other dream's own places reach right up to the bedroom door.
  */
-const opensIntoSpa = (seed: number): boolean => worldPreset(presetOf(seed)).start === 'baths';
+const opensIntoSpa = (seed: number): boolean => presetOf(seed)?.start === 'baths';
 
 /** How far from the bedroom a pocket may first stand: past the spa and its ring, or as far out where there are none. */
 const pocketsFrom = regionConfig.spaRadius + regionConfig.serviceBandWidth + 2;
@@ -140,7 +162,16 @@ const pocketsFrom = regionConfig.spaRadius + regionConfig.serviceBandWidth + 2;
  */
 export const districtOf = (seed: number, coordinates: ChunkCoordinates): District => {
     const point = warped(seed, coordinates);
-    if (!opensIntoSpa(seed)) return districtAt(seed, point);
+    const district = (outside = Number.POSITIVE_INFINITY): District => {
+        const { stretch, zone, depth } = districtAt(seed, point);
+        return {
+            family: stretch.family,
+            zone,
+            depth: Math.min(depth, outside),
+            ...(stretch.archetype ? { archetype: stretch.archetype } : {}),
+        };
+    };
+    if (!opensIntoSpa(seed)) return district();
 
     const { spaRadius, serviceBandWidth } = regionConfig;
     const distance = Math.hypot(point.x - 0.5, point.z - 0.5);
@@ -148,8 +179,19 @@ export const districtOf = (seed: number, coordinates: ChunkCoordinates): Distric
     const outside = distance - spaRadius - serviceBandWidth;
     if (outside < 0) return { family: 'work', zone: 'service', depth: 0 };
 
-    const { family, zone, depth } = districtAt(seed, point);
-    return { family, zone, depth: Math.min(depth, outside) };
+    return district(outside);
+};
+
+/**
+ * The archetype a custom dream asks of a chunk: its step's, where the step names one and the chunk kept
+ * the step's zone, rather than becoming back-of-house or a neighbour's theme.
+ */
+export const askedArchetype = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId): ArchetypeId | undefined => {
+    const dream = dreamOf(seed);
+    if (dream.kind !== 'custom' || !dream.steps.some(({ archetype }) => archetype)) return undefined;
+
+    const district = districtOf(seed, coordinates);
+    return district.zone === zone ? district.archetype : undefined;
 };
 
 /** Raw zones already worked out, by world and chunk; the rules are pure, so they never go stale. */
@@ -177,8 +219,8 @@ const computeRawZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => 
         if (distance < spaRadius + serviceBandWidth) return 'service';
     }
 
-    const { family, zone } = districtAt(seed, point);
-    const pocket = pocketAt(seed, point, family);
+    const { stretch, zone } = districtAt(seed, point);
+    const pocket = pocketAt(seed, point, stretch.pockets);
     return pocket && pocket !== zone && distance > pocketsFrom ? pocket : zone;
 };
 

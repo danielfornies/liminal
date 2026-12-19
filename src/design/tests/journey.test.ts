@@ -6,13 +6,16 @@ import { emptySave, parseSave } from '../../world/worldSave';
 import { districtOf, proceduralZone } from '../../world/zoneMap';
 import { archetypes } from '../archetypes';
 import { planDoor } from '../doors';
-import { journeyConfig, journeyEditions, journeyPlan, latestJourney, placeOf } from '../journey';
+import { type JourneyPlan, journeyConfig, journeyEditions, journeyPlan, latestJourney, placeOf } from '../journey';
 import { addOddities } from '../oddities';
-import { defaultPreset, presetIds, usePreset, worldPreset } from '../presets';
+import { type DreamStep, defaultDream, defaultPreset, presetDream, presetIds, useDream, worldPreset } from '../presets';
 import { transitionConfig } from '../transitions';
 import { regionConfig } from '../worldConfig';
 
 const seeds = [1, 7920, 15839, 23758, 31677, 39596, 47515, 55434];
+
+/** The families of a plan's stretches, in order. */
+const familiesOf = (plan: JourneyPlan) => plan.stretches.map(({ family }) => family);
 
 const coordinatesOf = (key: string): ChunkCoordinates => {
     const [x, z] = key.split(',').map(Number);
@@ -27,8 +30,8 @@ describe('the journey', () => {
             expect(plan.edition).toBe(latestJourney);
             expect(plan.length).toBeGreaterThanOrEqual(length[0]);
             expect(plan.length).toBeLessThanOrEqual(length[1]);
-            expect(plan.families.length).toBeGreaterThanOrEqual(families[0]);
-            expect(plan.families.length).toBeLessThanOrEqual(families[1]);
+            expect(plan.stretches.length).toBeGreaterThanOrEqual(families[0]);
+            expect(plan.stretches.length).toBeLessThanOrEqual(families[1]);
             // The bedroom door faces north, towards -z.
             const end = plan.spine[plan.spine.length - 1];
             expect(end.z).toBeLessThan(-plan.length * 0.6);
@@ -50,7 +53,7 @@ describe('the journey', () => {
             return new Set([...Object.keys(zones), ...Object.keys(pockets)].filter((zone) => !ignored.has(zone)));
         };
         for (const seed of seeds) {
-            const { families } = journeyPlan(seed);
+            const families = familiesOf(journeyPlan(seed));
             expect(families[0]).toBe('baths');
             expect(new Set(families).size).toBe(families.length);
             for (let index = 1; index < families.length; index++) {
@@ -66,7 +69,7 @@ describe('the journey', () => {
             const quarters = [0, 0, 0, 0].map(() => ({ sum: 0, count: 0 }));
             for (const [key, place] of plan.places) {
                 if (place.deadEnd !== undefined || place.along < 6) continue;
-                const index = plan.families.indexOf(districtOf(seed, coordinatesOf(key)).family);
+                const index = familiesOf(plan).indexOf(districtOf(seed, coordinatesOf(key)).family);
                 if (index < 0) continue;
                 const quarter = quarters[Math.min(3, Math.floor((place.along / plan.length) * 4))];
                 quarter.sum += index;
@@ -154,7 +157,7 @@ describe('worlds planned by an earlier edition of the journey', () => {
         const exit = earlier.exit;
         const short = journeyPlan(seed);
         expect(short.edition).toBe(1);
-        expect(short.families).toHaveLength(4);
+        expect(short.stretches).toHaveLength(4);
         expect(short.length).toBeLessThanOrEqual(journeyEditions[1].length[1]);
         expect(placeOf(short, exit as ChunkCoordinates)?.along).toBeGreaterThan(short.length * 0.5);
 
@@ -200,22 +203,22 @@ describe('worlds of a preset', () => {
             const { start, families } = worldPreset(preset);
             const own = new Set(Object.keys(families));
             for (const seed of seeds) {
-                usePreset(seed, preset);
+                useDream(seed, presetDream(preset));
                 try {
                     const plan = journeyPlan(seed);
-                    expect(plan.families[0]).toBe(start);
-                    expect(new Set(plan.families).size).toBe(plan.families.length);
-                    expect(plan.families.every((family) => own.has(family))).toBe(true);
+                    const families = familiesOf(plan);
+                    expect(families[0]).toBe(start);
+                    expect(new Set(families).size).toBe(families.length);
+                    expect(families.every((family) => own.has(family))).toBe(true);
                     // A preset of few families walks through all of them.
-                    if (own.size <= journeyEditions[latestJourney].families[0])
-                        expect(plan.families).toHaveLength(own.size);
+                    if (own.size <= journeyEditions[latestJourney].families[0]) expect(families).toHaveLength(own.size);
                     for (const [key, place] of plan.places) {
                         if (place.along < 8) continue;
                         const { family } = districtOf(seed, coordinatesOf(key));
                         expect(own.has(family), `${preset} ${seed} ${key} ${family}`).toBe(true);
                     }
                 } finally {
-                    usePreset(seed, defaultPreset);
+                    useDream(seed, defaultDream);
                 }
             }
         }
@@ -223,13 +226,13 @@ describe('worlds of a preset', () => {
 
     test('leave out the themes their preset turns off', () => {
         for (const seed of seeds.slice(0, 4)) {
-            usePreset(seed, 'stillWater');
+            useDream(seed, presetDream('stillWater'));
             try {
                 const plan = journeyPlan(seed);
                 for (const [key, place] of plan.places)
                     if (place.along >= 8) expect(districtOf(seed, coordinatesOf(key)).zone).not.toBe('desert');
             } finally {
-                usePreset(seed, defaultPreset);
+                useDream(seed, defaultDream);
             }
         }
     }, 60_000);
@@ -239,10 +242,63 @@ describe('worlds of a preset', () => {
         const save = emptySave();
         save.preset = 'farWeather';
         const layout = new WorldLayout(seed, parseSave(JSON.parse(JSON.stringify(save))));
-        expect(layout.preset).toBe('farWeather');
-        expect(journeyPlan(seed).families[0]).toBe('land');
+        expect(layout.dream).toEqual(presetDream('farWeather'));
+        expect(familiesOf(journeyPlan(seed))[0]).toBe('land');
 
-        expect(new WorldLayout(seed, emptySave()).preset).toBe(defaultPreset);
-        expect(journeyPlan(seed).families[0]).toBe('baths');
+        expect(new WorldLayout(seed, emptySave()).dream).toEqual(defaultDream);
+        expect(familiesOf(journeyPlan(seed))[0]).toBe('baths');
     });
+});
+
+describe('custom dreams', () => {
+    const steps: DreamStep[] = [
+        { zone: 'office' },
+        { zone: 'spa', archetype: 'grandPool' },
+        { zone: 'desert' },
+        { zone: 'forest' },
+    ];
+    const customSave = () => {
+        const save = emptySave();
+        save.steps = steps;
+        return parseSave(JSON.parse(JSON.stringify(save)));
+    };
+
+    test('walk through their places in order, each holding a stretch of the way', () => {
+        for (const seed of seeds.slice(0, 4)) {
+            const layout = new WorldLayout(seed, customSave());
+            try {
+                expect(layout.dream).toEqual({ kind: 'custom', steps });
+                const plan = journeyPlan(seed);
+                const { stepLength } = journeyEditions[latestJourney];
+                expect(plan.length).toBe(steps.length * stepLength);
+                const counts = steps.map(() => ({ own: 0, all: 0 }));
+                for (const [key, place] of plan.places) {
+                    if (place.deadEnd !== undefined) continue;
+                    const index = Math.min(steps.length - 1, Math.floor(place.along / stepLength));
+                    counts[index].all++;
+                    if (districtOf(seed, coordinatesOf(key)).zone === steps[index].zone) counts[index].own++;
+                }
+                for (const [index, { own, all }] of counts.entries())
+                    expect(own / all, `seed ${seed} step ${index}`).toBeGreaterThan(0.6);
+            } finally {
+                useDream(seed, defaultDream);
+            }
+        }
+    }, 60_000);
+
+    test('build the rooms of a step that names an archetype from it, but where they must climb', () => {
+        const seed = seeds[1];
+        const layout = new WorldLayout(seed, customSave());
+        try {
+            const plan = journeyPlan(seed);
+            const rooms = [...plan.places.keys()]
+                .map((key) => layout.chunk(coordinatesOf(key)))
+                .filter(({ zone }) => zone === 'spa');
+            const asked = rooms.filter(({ archetype }) => archetype === 'grandPool');
+            expect(rooms.length).toBeGreaterThan(20);
+            expect(asked.length / rooms.length).toBeGreaterThan(0.6);
+        } finally {
+            useDream(seed, defaultDream);
+        }
+    }, 60_000);
 });

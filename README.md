@@ -38,6 +38,7 @@ pnpm build
 
 - `?seed=anything`: the world seed. The same seed always gives the same world.
 - `?preset=<id>`: the kind of dream a new world is (`drift`, `greyHours`, `farWeather`, `gildedSleep`, `lastTrain`, `stillWater`, `fever`; `design/presets.ts`). The same seed under another preset is another world.
+- `?dream=spa,hotel,grandPool,desert`: a custom dream that walks through these places in this order, about twelve rooms' walk each, to the exit at the end of the last. A step names a zone, or an archetype to build every room of its stretch from. The title card sets the same thing: step the dream dial to *Custom* and type the places. The same seed with other places is another world.
 - `?quality=high|medium|low`
 - `?view=x,z,yawDegrees,pitchDegrees[,height]`: pins the camera and skips the title screen. Use it for screenshots; `height` stands the camera on a floor above or below the ground, such as a bridge or the bottom of a shaft.
 - `?zone=<id>` / `?archetype=<id>`: builds every chunk as that zone or room recipe, for checking one in isolation.

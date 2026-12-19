@@ -275,7 +275,7 @@ body {
     letter-spacing: 0.2em;
 }
 
-.title-screen .seed input {
+.title-screen :is(.seed, .steps) input {
     width: 16ch;
     padding: 2px 0;
     font: 12px var(--mono);
@@ -292,9 +292,40 @@ body {
         border-color 0.4s;
 }
 
-.title-screen .seed input:focus {
+.title-screen :is(.seed, .steps) input:focus {
     color: var(--paper);
     border-bottom-color: rgba(232, 225, 211, 0.55);
+}
+
+.title-screen .steps[hidden] {
+    display: none;
+}
+
+.title-screen .steps .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+/* The places of a custom dream: a line of zones and rooms, typed like the seed. */
+.title-screen .steps input {
+    width: 36ch;
+    letter-spacing: 0.06em;
+}
+
+.title-screen .steps input::placeholder {
+    color: rgba(232, 225, 211, 0.2);
+}
+
+.title-screen .steps .note {
+    min-height: 1.2em;
+    font-size: 9.5px;
+    letter-spacing: 0.2em;
+    text-transform: none;
+}
+
+.title-screen .steps .note.unknown {
+    color: var(--stamp);
 }
 
 .title-screen .controls {

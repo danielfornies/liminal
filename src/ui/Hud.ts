@@ -1,5 +1,5 @@
 import { archetypes } from '../design/archetypes';
-import { type PresetId, worldPreset } from '../design/presets';
+import { type Dream, dreamName } from '../design/presets';
 import type { ChunkCoordinates, ChunkRecord } from '../types/world';
 import type { ZoneDefinition } from '../types/zones';
 import { element } from './dom';
@@ -9,7 +9,7 @@ export type HudState = {
     coordinates: ChunkCoordinates;
     record: ChunkRecord;
     seed: number;
-    preset: PresetId;
+    dream: Dream;
     architect: boolean;
 };
 
@@ -25,12 +25,12 @@ export class Hud {
         parent.append(this.root);
     }
 
-    update({ zone, coordinates, record, seed, preset, architect }: HudState): void {
+    update({ zone, coordinates, record, seed, dream, architect }: HudState): void {
         const lines = architect
             ? [
                   zone.label,
                   `chunk ${coordinates.x}, ${coordinates.z} · ${archetypes[record.archetype].label} · variant ${record.variant}`,
-                  `${worldPreset(preset).name} · seed ${seed}`,
+                  `${dreamName(dream)} · seed ${seed}`,
               ]
             : [];
         const text = lines.join('\n');

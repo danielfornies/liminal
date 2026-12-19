@@ -1,4 +1,4 @@
-import { defaultPreset, presetIds, usePreset, worldPreset } from '../../design/presets';
+import { defaultDream, presetDream, presetIds, useDream, worldPreset } from '../../design/presets';
 import { regionConfig } from '../../design/worldConfig';
 import { typedKeys } from '../../shared/objects';
 import { type ZoneId, zoneIds } from '../../types/world';
@@ -13,7 +13,7 @@ describe('proceduralZone', () => {
         for (const preset of presetIds.filter((id) => worldPreset(id).start !== 'baths')) {
             const { start } = worldPreset(preset);
             for (const seed of [1, 2, 3, 99]) {
-                usePreset(seed, preset);
+                useDream(seed, presetDream(preset));
                 try {
                     for (let x = -3; x <= 3; x++) {
                         for (let z = -3; z <= 3; z++) {
@@ -22,7 +22,7 @@ describe('proceduralZone', () => {
                         }
                     }
                 } finally {
-                    usePreset(seed, defaultPreset);
+                    useDream(seed, defaultDream);
                 }
             }
         }

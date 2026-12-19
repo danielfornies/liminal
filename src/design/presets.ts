@@ -1,5 +1,6 @@
 import { typedKeys } from '../shared/objects';
 import type { ZoneId } from '../types/world';
+import type { ArchetypeId } from './archetypes';
 import type { FamilyId } from './worldConfig';
 
 /**
@@ -106,14 +107,38 @@ export const isPresetId = (value: unknown): value is PresetId => presetIds.some(
 export const worldPreset = (id: PresetId): WorldPreset => worldPresets[id];
 
 /**
- * The preset each world is laid by, by seed, as its layout said when it was opened; any other seed is laid
- * by the default. One world is walked at a time, so the seed alone says which.
+ * A stretch of a custom dream: one zone all the way, or, where it names an archetype, every room that
+ * recipe, in its own zone.
  */
-const presets = new Map<number, PresetId>();
+export type DreamStep = { zone: ZoneId; archetype?: ArchetypeId };
 
-export const usePreset = (seed: number, preset: PresetId): void => {
-    if (preset === defaultPreset) presets.delete(seed);
-    else presets.set(seed, preset);
+/** What kind of dream a world is: one of the presets, or the places the dreamer named, one after another. */
+export type Dream = { kind: 'preset'; preset: PresetId } | { kind: 'custom'; steps: DreamStep[] };
+
+export const presetDream = (preset: PresetId): Dream => ({ kind: 'preset', preset });
+
+export const defaultDream = presetDream(defaultPreset);
+
+/** How a step is written, in a URL, on the title card and in a world's key: its archetype, or its zone. */
+export const stepId = ({ zone, archetype }: DreamStep): string => archetype ?? zone;
+
+/** A dream as one word: the preset's id, or `custom:` and its steps, so worlds of one seed and another dream never meet. */
+export const dreamKey = (dream: Dream): string =>
+    dream.kind === 'preset' ? dream.preset : `custom:${dream.steps.map(stepId).join(',')}`;
+
+/** What the title card and the architect's notes call a dream. */
+export const dreamName = (dream: Dream): string =>
+    dream.kind === 'preset' ? worldPreset(dream.preset).name : 'Custom';
+
+/**
+ * The dream each world is laid by, by seed, as its layout said when it was opened; any other seed is laid
+ * by the default preset. One world is walked at a time, so the seed alone says which.
+ */
+const dreams = new Map<number, Dream>();
+
+export const useDream = (seed: number, dream: Dream): void => {
+    if (dream.kind === 'preset' && dream.preset === defaultPreset) dreams.delete(seed);
+    else dreams.set(seed, dream);
 };
 
-export const presetOf = (seed: number): PresetId => presets.get(seed) ?? defaultPreset;
+export const dreamOf = (seed: number): Dream => dreams.get(seed) ?? defaultDream;

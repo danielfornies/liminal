@@ -22,7 +22,7 @@ import {
     useJourneyEdition,
 } from '../design/journey';
 import { moodConfig, moodedOdds, roomMood, wingMood } from '../design/moods';
-import { defaultPreset, type PresetId, usePreset } from '../design/presets';
+import { type Dream, useDream } from '../design/presets';
 import { chunkStrangeness } from '../design/strangeness';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
 import {
@@ -54,8 +54,8 @@ import {
     zoneIds,
 } from '../types/world';
 import { chunkKey, chunksOfEdge, edgeKey, neighborOf } from './chunkKeys';
-import type { WorldSave } from './worldSave';
-import { proceduralZone } from './zoneMap';
+import { savedDream, type WorldSave } from './worldSave';
+import { askedArchetype, proceduralZone } from './zoneMap';
 
 /** The edge between two neighbouring chunks as a line in world metres, from its lower end. */
 const edgeSegment = (a: ChunkCoordinates, b: ChunkCoordinates): [Vec2, Vec2] => {
@@ -153,12 +153,12 @@ export class WorldLayout {
         this.discovered = new Set(save.discovered);
         this.journeyEdition = save.journey ?? (save.exit ? 1 : latestJourney);
         useJourneyEdition(seed, this.journeyEdition);
-        usePreset(seed, this.preset);
+        useDream(seed, this.dream);
     }
 
     /** The kind of dream this world is, as its save names it. */
-    get preset(): PresetId {
-        return this.save.preset ?? defaultPreset;
+    get dream(): Dream {
+        return savedDream(this.save);
     }
 
     /**
@@ -805,12 +805,16 @@ export class WorldLayout {
     }
 
     /**
-     * The odds of each room for a new chunk. Below a higher neighbour, only rooms that climb to it: now and
+     * The odds of each room for a new chunk. Where a custom dream asks for one archetype, that one, unless
+     * it cannot climb to a higher neighbour. Below a higher neighbour, only rooms that climb to it: now and
      * then one built for it, otherwise any of the zone's rooms with space for a stair, or where there are
      * none, one built for it after all.
      */
     private archetypeOdds(coordinates: ChunkCoordinates, zone: ZoneId, elevation: number) {
-        if (!this.liesBelowNeighbor(coordinates, elevation)) {
+        const below = this.liesBelowNeighbor(coordinates, elevation);
+        const asked = askedArchetype(this.seed, coordinates, zone);
+        if (asked && (!below || climbsIn(asked, zone))) return { [asked]: 1 };
+        if (!below) {
             const descending = isLand(zone)
                 ? []
                 : descenderWeights(zone).filter(({ drops }) => this.sideDropping(coordinates, elevation, drops));

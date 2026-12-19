@@ -4,7 +4,8 @@ import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
 import type { Vec2 } from '../types/geometry';
 import { type ChunkCoordinates, type Side, sides, type ZoneId } from '../types/world';
 import { chunkKey, edgeKey, neighborOf } from '../world/chunkKeys';
-import { presetOf, worldPreset } from './presets';
+import type { ArchetypeId } from './archetypes';
+import { type DreamStep, dreamKey, dreamOf, type WorldPreset, worldPreset } from './presets';
 import { transitionConfig } from './transitions';
 import { bedroomConfig, type FamilyId, regionConfig, type ZoneOdds } from './worldConfig';
 import { zones } from './zones';
@@ -29,6 +30,8 @@ export const journeyConfig = {
     startRadius: 6,
     /** Half the stretch over which one family gives way to the next. */
     blend: 4,
+    /** The same, between the steps of a custom dream: short, so each step holds most of its own stretch. */
+    stepBlend: 1.5,
     /** Family borders wander this far either way, so they run in fingers rather than straight across. */
     borderWander: { amount: 3, wavelength: 7 },
     /** Zones that leak in anywhere: they say nothing about which families belong together. */
@@ -62,14 +65,15 @@ export const journeyConfig = {
  * How long the walk is, by the edition of the rules a world was planned by: a world keeps its edition in
  * its save, so changing how long journeys are never moves the far end of a world already walked. `families`
  * is how many families of themes the band runs through: the least on the shortest band, the most on the
- * longest. Add an edition, rather than change one, to make journeys of a new shape.
+ * longest. A custom dream's walk is `stepLength` for each of its steps instead. Add an edition, rather
+ * than change one, to make journeys of a new shape.
  */
 export const journeyEditions = {
     /** The first journeys: a short walk through four families. */
-    1: { length: [36, 46], families: [4, 4] },
+    1: { length: [36, 46], families: [4, 4], stepLength: 12 },
     /** A long walk, each family lasting a good stretch of it. */
-    2: { length: [120, 160], families: [5, 6] },
-} as const satisfies Record<number, { length: [number, number]; families: [number, number] }>;
+    2: { length: [120, 160], families: [5, 6], stepLength: 12 },
+} as const satisfies Record<number, { length: [number, number]; families: [number, number]; stepLength: number }>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
 
@@ -94,9 +98,9 @@ export const journeyEditionOf = (seed: number): JourneyEdition => editions.get(s
 
 /**
  * A key for caches of anything worked out from a world's seed and its journey: the seed, with the edition
- * of its journey and its preset, so worlds of one seed laid by different rules never share what they work out.
+ * of its journey and its dream, so worlds of one seed laid by different rules never share what they work out.
  */
-export const worldKey = (seed: number): string => `${seed}/${journeyEditionOf(seed)}/${presetOf(seed)}`;
+export const worldKey = (seed: number): string => `${seed}/${journeyEditionOf(seed)}/${dreamKey(dreamOf(seed))}`;
 
 /** A point along the band's middle line, `along` chunks from the bedroom, and the way it runs there. */
 type SpineSample = { x: number; z: number; along: number; tangent: Vec2 };
@@ -116,10 +120,17 @@ export type DeadEnd = {
     glimpse: boolean;
 };
 
+/**
+ * One stretch of the band, in order from the bedroom: the themes its districts take and the pockets they
+ * slip in, and the family it counts as. A preset's stretches are whole families. A custom dream's are one
+ * zone each, counted as the family that holds it most, and may ask every room of the zone for one archetype.
+ */
+export type Stretch = { family: FamilyId; zones: ZoneOdds; pockets: ZoneOdds; archetype?: ArchetypeId };
+
 export type JourneyPlan = {
     edition: JourneyEdition;
     length: number;
-    families: FamilyId[];
+    stretches: Stretch[];
     spine: SpineSample[];
     /** Every chunk of the world, by key: the band and its dead ends. Any other chunk lies outside. */
     places: Map<string, Place>;
@@ -152,9 +163,8 @@ const affinity = (a: FamilyId, b: FamilyId): number => {
  * has as many on its journey as it holds, each lasting longer; a preset of strangers draws every family
  * after the first by its weight alone.
  */
-const chooseFamilies = (seed: number, count: number): FamilyId[] => {
+const chooseFamilies = (seed: number, preset: WorldPreset, count: number): FamilyId[] => {
     const random = new SeededRandom(hash(seed, 'journey', 'families'));
-    const preset = worldPreset(presetOf(seed));
     const all = typedKeys(regionConfig.families).filter((id) => (preset.families[id] ?? 0) > 0);
     const weightOf = (id: FamilyId) => regionConfig.families[id].weight * (preset.families[id] ?? 0);
     const wanted = Math.min(count, all.length);
@@ -185,6 +195,29 @@ const chooseFamilies = (seed: number, count: number): FamilyId[] => {
     }
     return order;
 };
+
+const familyStretch = (id: FamilyId): Stretch => {
+    const { zones: districts, pockets } = regionConfig.families[id];
+    return { family: id, zones: districts, pockets };
+};
+
+/** The family whose districts hold a zone most, by its share of them. */
+const homeFamily = (zone: ZoneId): FamilyId => {
+    const share = (id: FamilyId) => {
+        const districts: ZoneOdds = regionConfig.families[id].zones;
+        const total = Object.values(districts).reduce((sum: number, weight) => sum + (weight ?? 0), 0);
+        return (districts[zone] ?? 0) / total;
+    };
+    return typedKeys(regionConfig.families).reduce((best, id) => (share(id) > share(best) ? id : best));
+};
+
+/** A custom dream's step: that zone alone, and no pockets of anything else. */
+const stepStretch = ({ zone, archetype }: DreamStep): Stretch => ({
+    family: homeFamily(zone),
+    zones: { [zone]: 1 },
+    pockets: {},
+    ...(archetype ? { archetype } : {}),
+});
 
 const laySpine = (seed: number, length: number): SpineSample[] => {
     const { headingSpread, meander } = journeyConfig;
@@ -315,10 +348,11 @@ const growDeadEnds = (seed: number, length: number, spine: SpineSample[], places
 };
 
 const layJourney = (seed: number, edition: JourneyEdition): JourneyPlan => {
-    const { length: span, families } = journeyEditions[edition];
+    const { length: span, families, stepLength } = journeyEditions[edition];
     const [shortest, longest] = span;
-    const stretch = hashUnit(seed, 'journey', 'length');
-    const length = shortest + stretch * (longest - shortest);
+    const dream = dreamOf(seed);
+    const roll = hashUnit(seed, 'journey', 'length');
+    const length = dream.kind === 'custom' ? dream.steps.length * stepLength : shortest + roll * (longest - shortest);
     const spine = laySpine(seed, length);
     const reach = journeyConfig.halfWidth.base + journeyConfig.halfWidth.swing + journeyConfig.deadEnds.reach[1] + 4;
     const xs = spine.map(({ x }) => x);
@@ -336,10 +370,14 @@ const layJourney = (seed: number, edition: JourneyEdition): JourneyPlan => {
         }
     }
     const deadEnds = growDeadEnds(seed, length, spine, places);
+    const familyCount = Math.round(families[0] + roll * (families[1] - families[0]));
     return {
         edition,
         length,
-        families: chooseFamilies(seed, Math.round(families[0] + stretch * (families[1] - families[0]))),
+        stretches:
+            dream.kind === 'custom'
+                ? dream.steps.map(stepStretch)
+                : chooseFamilies(seed, worldPreset(dream.preset), familyCount).map(familyStretch),
         spine,
         places,
         deadEnds,
@@ -381,17 +419,23 @@ export const forwardness = (seed: number, a: ChunkCoordinates, b: ChunkCoordinat
     return Math.abs(tangent[0] * (b.x - a.x) + tangent[1] * (b.z - a.z));
 };
 
-/** Where a point lies between two families of themes: `from` alone where `t` is 0, `to` alone at 1. */
-export type FamilyMix = { from: FamilyId; to: FamilyId; t: number };
+/** Where a point lies between two stretches of the band: `from` alone where `t` is 0, `to` alone at 1. */
+export type StretchMix = { from: Stretch; to: Stretch; t: number };
+
+/** Half the stretch over which one stretch of a world's band gives way to the next. */
+const blendOf = (seed: number): number => {
+    const dream = dreamOf(seed);
+    return dream.kind === 'custom' ? journeyConfig.stepBlend : (worldPreset(dream.preset).blend ?? journeyConfig.blend);
+};
 
 /**
- * The families of themes at a point, in chunk units: the band's families follow one another along it, each
- * giving way to the next over `blend` chunks either side of a border that wanders.
+ * The stretches of the band at a point, in chunk units: they follow one another along it, each giving way
+ * to the next over `blend` chunks either side of a border that wanders.
  */
-export const familyMixAt = (seed: number, point: { x: number; z: number }): FamilyMix => {
+export const stretchMixAt = (seed: number, point: { x: number; z: number }): StretchMix => {
     const plan = journeyPlan(seed);
     const { borderWander } = journeyConfig;
-    const blend = worldPreset(presetOf(seed)).blend ?? journeyConfig.blend;
+    const blend = blendOf(seed);
     const wander =
         valueNoise(
             point.x / borderWander.wavelength,
@@ -399,15 +443,15 @@ export const familyMixAt = (seed: number, point: { x: number; z: number }): Fami
             hash(seed, 'journey', 'border'),
         ) * borderWander.amount;
     const along = alongAt(seed, point) + wander;
-    const { families } = plan;
-    const segment = plan.length / families.length;
-    const index = clamp(Math.floor(along / segment), 0, families.length - 1);
+    const { stretches } = plan;
+    const segment = plan.length / stretches.length;
+    const index = clamp(Math.floor(along / segment), 0, stretches.length - 1);
     const local = along - index * segment;
     if (index > 0 && local < blend)
-        return { from: families[index - 1], to: families[index], t: smoothstep(-blend, blend, local) };
-    if (index < families.length - 1 && segment - local < blend)
-        return { from: families[index], to: families[index + 1], t: smoothstep(-blend, blend, local - segment) };
-    return { from: families[index], to: families[index], t: 0 };
+        return { from: stretches[index - 1], to: stretches[index], t: smoothstep(-blend, blend, local) };
+    if (index < stretches.length - 1 && segment - local < blend)
+        return { from: stretches[index], to: stretches[index + 1], t: smoothstep(-blend, blend, local - segment) };
+    return { from: stretches[index], to: stretches[index], t: 0 };
 };
 
 const normalized = (odds: ZoneOdds): ZoneOdds => {
@@ -416,25 +460,25 @@ const normalized = (odds: ZoneOdds): ZoneOdds => {
 };
 
 /**
- * A theme drawn for a district between two families: each family's own odds, weighed by how far the mix
- * has gone, so themes both share come up most where one gives way to the other. Its family is the one that
- * gave it the most. `themes` scales the odds of single themes before either family's are weighed.
+ * A theme drawn for a district between two stretches: each stretch's own odds, weighed by how far the mix
+ * has gone, so themes both share come up most where one gives way to the other. Its stretch is the one
+ * that gave it the most. `themes` scales the odds of single themes before either stretch's are weighed.
  */
 export const drawTheme = (
-    mix: FamilyMix,
+    mix: StretchMix,
     random: SeededRandom,
     themes: Partial<Record<ZoneId, number>> = {},
-): { family: FamilyId; zone: ZoneId } => {
+): { stretch: Stretch; zone: ZoneId } => {
     const scaled = (odds: ZoneOdds): ZoneOdds =>
         Object.fromEntries(typedEntries(odds).map(([zone, weight]) => [zone, (weight ?? 0) * (themes[zone] ?? 1)]));
-    const from = normalized(scaled(regionConfig.families[mix.from].zones));
-    const to = normalized(scaled(regionConfig.families[mix.to].zones));
+    const from = normalized(scaled(mix.from.zones));
+    const to = normalized(scaled(mix.to.zones));
     const odds: ZoneOdds = {};
     for (const zone of new Set([...Object.keys(from), ...Object.keys(to)] as ZoneId[]))
         odds[zone] = (1 - mix.t) * (from[zone] ?? 0) + mix.t * (to[zone] ?? 0);
     const zone = random.weighted(odds);
-    const family = (1 - mix.t) * (from[zone] ?? 0) >= mix.t * (to[zone] ?? 0) ? mix.from : mix.to;
-    return { family, zone };
+    const stretch = (1 - mix.t) * (from[zone] ?? 0) >= mix.t * (to[zone] ?? 0) ? mix.from : mix.to;
+    return { stretch, zone };
 };
 
 const isOpenAir = (zone: ZoneId) => zones[zone].enclosure === 'outdoor';
@@ -442,9 +486,9 @@ const isGround = (zone: ZoneId) => zones[zone].terrain !== undefined;
 
 /**
  * The theme of a chunk where a dead end may hold a glimpse of what lies ahead: at its last room, now and
- * then, a theme of the family after the one its door opens from (past the last family, the dream that
- * leaks in anywhere), as open or as closed as the room's own theme, so the way to it holds. Elsewhere,
- * the chunk's own theme.
+ * then, a theme of the stretch after the one its door opens from (past the last, the dream that leaks in
+ * anywhere), as open or as closed as the room's own theme, so the way to it holds. Elsewhere, the chunk's
+ * own theme.
  */
 export const glimpseZone = (seed: number, coordinates: ChunkCoordinates, own: ZoneId): ZoneId => {
     const plan = journeyPlan(seed);
@@ -452,12 +496,11 @@ export const glimpseZone = (seed: number, coordinates: ChunkCoordinates, own: Zo
     if (!place?.terminus || place.deadEnd === undefined || !plan.deadEnds[place.deadEnd].glimpse) return own;
 
     const { from } = plan.deadEnds[place.deadEnd];
-    const here = familyMixAt(seed, { x: from.x + 0.5, z: from.z + 0.5 }).to;
-    const next = plan.families[plan.families.indexOf(here) + 1];
+    const here = stretchMixAt(seed, { x: from.x + 0.5, z: from.z + 0.5 }).to;
+    const next = plan.stretches[plan.stretches.indexOf(here) + 1];
     const candidates: ZoneOdds = {};
     if (next) {
-        const { zones: districts, pockets } = regionConfig.families[next];
-        for (const [zone, weight] of [...typedEntries(districts), ...typedEntries(pockets)])
+        for (const [zone, weight] of [...typedEntries(next.zones), ...typedEntries(next.pockets)])
             candidates[zone] = (candidates[zone] ?? 0) + (weight ?? 0);
     }
     for (const zone of journeyConfig.leaksAnywhere) candidates[zone] = (candidates[zone] ?? 0) + (next ? 0.3 : 1);

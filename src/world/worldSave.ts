@@ -1,6 +1,16 @@
 import { isArchetypeId } from '../design/archetypes';
+import { parseSteps, readStep } from '../design/dreamSteps';
 import { isJourneyEdition, type JourneyEdition } from '../design/journey';
-import { defaultPreset, isPresetId, type PresetId } from '../design/presets';
+import {
+    type Dream,
+    type DreamStep,
+    defaultDream,
+    defaultPreset,
+    dreamKey,
+    isPresetId,
+    type PresetId,
+    presetDream,
+} from '../design/presets';
 import { type UneaseKind, uneaseKinds } from '../design/unease';
 import type { Vec3 } from '../types/geometry';
 import { isMood } from '../types/moods';
@@ -28,6 +38,8 @@ export type WorldSave = {
     journey?: JourneyEdition;
     /** The kind of dream the world is (see `presets.ts`), chosen when it was made; worlds without one drift. */
     preset?: PresetId;
+    /** The places of a custom dream, in order, which the world is laid by in place of any preset. */
+    steps?: DreamStep[];
     /** Time spent walking this world, in seconds. */
     playSeconds?: number;
     /** When the exit was first reached: after how long, and how many places had been walked through. */
@@ -53,10 +65,24 @@ export type WorldExport = WorldSave & { seed: number };
 export const emptySave = (): WorldSave => ({ chunks: {}, edges: {} });
 
 /** Where a world is kept. Worlds that drift keep the key they had before there were presets. */
-const storageKey = (seed: number, preset: PresetId = defaultPreset) =>
-    preset === defaultPreset ? `liminal.world.${seed}` : `liminal.world.${seed}.${preset}`;
+const storageKey = (seed: number, dream: Dream = defaultDream) =>
+    dream.kind === 'preset' && dream.preset === defaultPreset
+        ? `liminal.world.${seed}`
+        : `liminal.world.${seed}.${dreamKey(dream)}`;
 const lastSeedKey = 'liminal.lastSeed';
+/** The dream of the world played last, as its key: a preset's id, or `custom:` and its steps. */
 const lastPresetKey = 'liminal.lastPreset';
+
+/** The dream a world is laid by, as its save names it: its steps, or else its preset. */
+export const savedDream = ({ preset, steps }: WorldSave): Dream =>
+    steps ? { kind: 'custom', steps } : presetDream(preset ?? defaultPreset);
+
+/** The dream a key names, or the default where it names none this game knows. */
+const dreamOfKey = (key: string | null): Dream => {
+    if (isPresetId(key)) return presetDream(key);
+    const { steps } = parseSteps(key?.startsWith('custom:') ? key.slice('custom:'.length) : '');
+    return steps.length ? { kind: 'custom', steps } : defaultDream;
+};
 
 const isZoneId = (value: unknown): value is ZoneId => zoneIds.some((zone) => zone === value);
 
@@ -124,6 +150,7 @@ const parseEscape = (value: unknown): WorldSave['escaped'] => {
 export const parseSave = (value: unknown): WorldSave => {
     if (!isRecord(value)) return emptySave();
 
+    const steps = Array.isArray(value.steps) ? value.steps.flatMap((step) => readStep(step) ?? []) : [];
     return {
         chunks: Object.fromEntries(
             Object.entries(validEntries(value.chunks, isChunkRecord)).map(([key, record]) => [key, knownMood(record)]),
@@ -132,7 +159,8 @@ export const parseSave = (value: unknown): WorldSave => {
         player: parsePlayer(value.player),
         exit: parseCoordinates(value.exit),
         journey: isJourneyEdition(value.journey) ? value.journey : undefined,
-        preset: isPresetId(value.preset) && value.preset !== defaultPreset ? value.preset : undefined,
+        preset: isPresetId(value.preset) && value.preset !== defaultPreset && !steps.length ? value.preset : undefined,
+        steps: steps.length ? steps : undefined,
         playSeconds: finiteOrUndefined(value.playSeconds),
         escaped: parseEscape(value.escaped),
         awake: value.awake === true ? true : value.awake === false ? false : undefined,
@@ -145,14 +173,15 @@ export const parseSave = (value: unknown): WorldSave => {
     };
 };
 
-/** The save of the world of this seed and preset, or a new one, naming its preset, if it was never played. */
-export const loadSave = (seed: number, preset: PresetId = defaultPreset): WorldSave => {
+/** The save of the world of this seed and dream, or a new one, naming its dream, if it was never played. */
+export const loadSave = (seed: number, dream: Dream = defaultDream): WorldSave => {
     const named = (save: WorldSave): WorldSave => ({
         ...save,
-        preset: preset === defaultPreset ? undefined : preset,
+        preset: dream.kind === 'preset' && dream.preset !== defaultPreset ? dream.preset : undefined,
+        steps: dream.kind === 'custom' ? dream.steps : undefined,
     });
     try {
-        const stored = localStorage.getItem(storageKey(seed, preset));
+        const stored = localStorage.getItem(storageKey(seed, dream));
         return named(stored ? parseSave(JSON.parse(stored)) : emptySave());
     } catch {
         return named(emptySave());
@@ -161,25 +190,25 @@ export const loadSave = (seed: number, preset: PresetId = defaultPreset): WorldS
 
 export const storeSave = (seed: number, save: WorldSave): void => {
     try {
-        localStorage.setItem(storageKey(seed, save.preset), JSON.stringify(save));
+        const dream = savedDream(save);
+        localStorage.setItem(storageKey(seed, dream), JSON.stringify(save));
         localStorage.setItem(lastSeedKey, String(seed));
-        localStorage.setItem(lastPresetKey, save.preset ?? defaultPreset);
+        localStorage.setItem(lastPresetKey, dreamKey(dream));
     } catch (error) {
         console.warn('The world could not be saved', error);
     }
 };
 
-/** The world played last, if any: its seed and its preset. */
-export const lastPlayedWorld = (): { seed: number; preset: PresetId } | undefined => {
+/** The world played last, if any: its seed and its dream. */
+export const lastPlayedWorld = (): { seed: number; dream: Dream } | undefined => {
     const stored = localStorage.getItem(lastSeedKey);
     if (stored === null) return undefined;
 
-    const preset = localStorage.getItem(lastPresetKey);
-    return { seed: Number(stored) >>> 0, preset: isPresetId(preset) ? preset : defaultPreset };
+    return { seed: Number(stored) >>> 0, dream: dreamOfKey(localStorage.getItem(lastPresetKey)) };
 };
 
-export const forgetSave = (seed: number, preset: PresetId = defaultPreset): void =>
-    localStorage.removeItem(storageKey(seed, preset));
+export const forgetSave = (seed: number, dream: Dream = defaultDream): void =>
+    localStorage.removeItem(storageKey(seed, dream));
 
 export const parseExport = (text: string): WorldExport | undefined => {
     try {
