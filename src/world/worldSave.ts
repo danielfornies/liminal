@@ -57,6 +57,12 @@ export type WorldSave = {
     awake?: boolean;
     /** Set once the player, awake, has gone out through the front door of their home: the game is over for good. */
     wentOut?: true;
+    /**
+     * The chunks and edges reshaped in architect mode, by key, apart from those the rules decided as the
+     * world was walked: what a plan patch of the curated world carries (`planPatch` in `curatedPlan.ts`).
+     * They are forgotten when the plan changes, since the plan then lays the world again.
+     */
+    edits?: { chunks: string[]; edges: string[] };
     /** Doors someone moved, by key: how open each was left, from 0 (shut) to 1 (open). */
     doors?: Record<string, number>;
     /** The chunks the player has stood in, by key: all the map shows. */
@@ -152,6 +158,12 @@ const parseCoordinates = (value: unknown): ChunkCoordinates | undefined => {
         : undefined;
 };
 
+const strings = (value: unknown): string[] | undefined =>
+    Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : undefined;
+
+const parseEdits = (value: unknown): WorldSave['edits'] =>
+    isRecord(value) ? { chunks: strings(value.chunks) ?? [], edges: strings(value.edges) ?? [] } : undefined;
+
 const isOpenness = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= 1;
 
 const parseEscape = (value: unknown): WorldSave['escaped'] => {
@@ -181,10 +193,9 @@ export const parseSave = (value: unknown): WorldSave => {
         escaped: parseEscape(value.escaped),
         awake: value.awake === true ? true : value.awake === false ? false : undefined,
         wentOut: value.wentOut === true ? true : undefined,
+        edits: parseEdits(value.edits),
         doors: validEntries(value.doors, isOpenness),
-        discovered: Array.isArray(value.discovered)
-            ? value.discovered.filter((key): key is string => typeof key === 'string')
-            : undefined,
+        discovered: strings(value.discovered),
         unease: isRecord(value.unease) ? parseUneaseCounts(value.unease) : undefined,
     };
 };

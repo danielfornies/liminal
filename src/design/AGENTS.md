@@ -83,8 +83,13 @@ as you like, then look at it and pin it:
   to the last room, and later changes to the rules never redesign it (`frozenPlan`, `world/curatedPlan.ts`).
 - **The freeze writes each act's file again**, so the file holds data alone. Comments in it are lost, so
   intent goes in the act's `note`. An edge pinned anew goes to the later act of its two rooms.
+- **`pnpm curated:patch <file>`** lays into the plan what was reshaped in architect mode, then freezes it.
+  The save keeps which chunks and edges the architect changed (`edits`), apart from what the rules decided on
+  the walk, and P in architect mode saves them as a plan patch (`planPatch`). A reshaped room keeps its act,
+  and a new one beyond the walls joins the latest act beside it (`patchedPlan`). The patch also pins each
+  edge between a reshaped room and the rest of the world, so the plan lays it as the architect saw it.
 
-Both run the game's modules through Vite (`scripts/curated/curated.ts`).
+All three run the game's modules through Vite (`scripts/curated/curated.ts`).
 
 `design/tests/curated.test.ts` checks the shipped plan:
 

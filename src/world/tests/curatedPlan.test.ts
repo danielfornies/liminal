@@ -1,7 +1,17 @@
 import { curatedWorld } from '../../design/curated';
 import { type Act, sides, type WorldPlan } from '../../types/world';
-import { chunkOfKey, edgeKey } from '../chunkKeys';
-import { actSource, chunksOf, curatedLayout, frozenPlan, ruledParts } from '../curatedPlan';
+import { chunkKey, chunkOfKey, chunksOfEdge, edgeKey, neighborOf } from '../chunkKeys';
+import {
+    actSource,
+    chunksOf,
+    curatedLayout,
+    frozenPlan,
+    parsePlanPatch,
+    patchedPlan,
+    planPatch,
+    ruledParts,
+} from '../curatedPlan';
+import { WorldLayout } from '../WorldLayout';
 
 /** The door between the hotel and the palace, where one act gives way to the next. */
 const betweenActs = edgeKey({ x: 0, z: -3 }, 'n');
@@ -30,12 +40,16 @@ const sketch: WorldPlan = {
     ),
 };
 
-/** Everything the layout of a plan answers about its world: each chunk, and each of its edges. */
-const answers = (plan: WorldPlan) => {
-    const layout = curatedLayout(plan);
-    return [...chunksOf(plan)].map((key) => {
+/**
+ * Everything a layout answers about a plan's world: each chunk, and each edge to another chunk of it. Edges
+ * reaching beyond it are walls, as the curated world's own tests check.
+ */
+const answers = (plan: WorldPlan, layout: WorldLayout = curatedLayout(plan)) => {
+    const world = chunksOf(plan);
+    return [...world].map((key) => {
         const chunk = chunkOfKey(key);
-        return { chunk: layout.chunk(chunk), edges: sides.map((side) => layout.edge(edgeKey(chunk, side))) };
+        const inside = sides.filter((side) => world.has(chunkKey(neighborOf(chunk, side))));
+        return { chunk: layout.chunk(chunk), edges: inside.map((side) => layout.edge(edgeKey(chunk, side))) };
     });
 };
 
@@ -79,5 +93,82 @@ describe('freezing a plan', () => {
         const acts = [...Object.values(sketch.acts), ...Object.values(frozenPlan(sketch).acts)];
         for (const act of [...acts, { ...acts[0], note: "The dreamer's walk, back\\slashed" }])
             expect(readBack(actSource('act', act))).toEqual(act);
+    });
+});
+
+describe('a plan patch', () => {
+    const lobby = { x: 0, z: -2 };
+    /** A room beyond the curated world's walls, beside the lobby and the breakfast room. */
+    const beyond = { x: -1, z: -2 };
+    const intoBeyond = edgeKey({ x: 0, z: -2 }, 'w');
+
+    /** The curated world reshaped in architect mode: the lobby rolled again, and a room added beyond its walls. */
+    const reshaped = () => {
+        const layout = curatedLayout();
+        layout.commitInfo({ x: 0, z: -1 });
+        layout.reroll(lobby);
+        layout.cycleZone(beyond, 1);
+        layout.cycleEdge(intoBeyond, 1);
+        return layout;
+    };
+
+    test('carries the rooms and edges the architect reshaped, and none the rules decided on the walk', () => {
+        const layout = reshaped();
+        const patch = planPatch(layout);
+        expect(Object.keys(patch.chunks)).toEqual([chunkKey(lobby), chunkKey(beyond)]);
+        expect(patch.chunks[chunkKey(lobby)]).toEqual(layout.chunk(lobby));
+        expect(patch.edges[intoBeyond]).toEqual(layout.edge(intoBeyond));
+        expect(patch.edges[intoBeyond].kind).not.toBe('wall');
+        const world = new Set([...chunksOf(curatedWorld), chunkKey(beyond)]);
+        for (const key of Object.keys(patch.edges))
+            expect(chunksOfEdge(key).every((chunk) => world.has(chunkKey(chunk)))).toBe(true);
+        expect(Object.keys(patch.edges)).toHaveLength(5);
+    });
+
+    test('lets go of a room put back to the rules', () => {
+        const layout = reshaped();
+        layout.reset(beyond);
+        const patch = planPatch(layout);
+        expect(Object.keys(patch.chunks)).toEqual([chunkKey(lobby)]);
+        expect(patch.edges[intoBeyond]).toBeUndefined();
+    });
+
+    test('is forgotten when the plan changes', () => {
+        const { save } = reshaped();
+        const layout = new WorldLayout(curatedWorld.seed, { ...save, curated: 1 });
+        expect(layout.save.edits).toBeUndefined();
+    });
+
+    test('reads back from its file, and a world exported whole is not one', () => {
+        const patch = planPatch(reshaped());
+        expect(parsePlanPatch(JSON.stringify(patch))).toEqual(patch);
+        const { plan, ...world } = patch;
+        expect(parsePlanPatch(JSON.stringify({ seed: curatedWorld.seed, ...world }))).toBeUndefined();
+        expect(parsePlanPatch('not a patch')).toBeUndefined();
+    });
+
+    test('lays the world into the plan as the architect saw it', () => {
+        const layout = reshaped();
+        const patched = frozenPlan(patchedPlan(curatedWorld, planPatch(layout)));
+        expect(answers(patched)).toEqual(answers(patched, layout));
+        expect(ruledParts(patched)).toEqual({ rooms: {}, edges: [] });
+    });
+
+    test('keeps each room in its act, and gives a new one to the latest act beside it', () => {
+        const patch = planPatch(reshaped());
+        const patched = patchedPlan(curatedWorld, patch);
+        expect(patched.acts.arrival.chunks[chunkKey(lobby)]).toEqual(patch.chunks[chunkKey(lobby)]);
+        expect(patched.acts.arrival.chunks[chunkKey(beyond)]).toEqual(patch.chunks[chunkKey(beyond)]);
+        expect(patched.acts.arrival.edges[intoBeyond]).toEqual(patch.edges[intoBeyond]);
+
+        const room = patch.chunks[chunkKey(beyond)];
+        const [betweenTheActs, alone] = ['-1,-4', '5,5'];
+        const apart = patchedPlan(curatedWorld, {
+            plan: 0,
+            chunks: { [betweenTheActs]: room, [alone]: room },
+            edges: {},
+        });
+        expect(apart.acts.gildedRooms.chunks[betweenTheActs]).toEqual(room);
+        expect(apart.acts.gildedRooms.chunks[alone]).toEqual(room);
     });
 });

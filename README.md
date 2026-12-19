@@ -33,6 +33,7 @@ pnpm build
 | E / Shift+E | cycle the faced edge (wall, door, wide, open); doors don't open in this mode |
 | Backspace | hand this chunk back to the seeded rules |
 | X / I | export / import the world as JSON |
+| P | in the curated world, save what you reshaped as a plan patch, `curated-patch.json`, for `pnpm curated:patch` to lay into its plan |
 
 ## URL parameters
 

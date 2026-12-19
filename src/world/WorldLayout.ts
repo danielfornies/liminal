@@ -535,6 +535,7 @@ export class WorldLayout {
         const wing = wingMood(this.seed, coordinates, zone, false);
         const archetype = random.weighted(moodedOdds(archetypeWeights(zone), wing));
         this.update(coordinates, { zone, archetype, variant: 0, mood: roomMood(archetype, wing) });
+        this.edited('chunks', chunkKey(coordinates));
     }
 
     /** Steps through the zone's own archetypes first, then every other one: any archetype runs in any zone. */
@@ -544,16 +545,25 @@ export class WorldLayout {
         const all = Object.keys(archetypes).filter(isArchetypeId);
         const ordered = [...all.filter((id) => own.includes(id)), ...all.filter((id) => !own.includes(id))];
         this.update(coordinates, { archetype: cycle(ordered, record.archetype, step) });
+        this.edited('chunks', chunkKey(coordinates));
     }
 
     reroll(coordinates: ChunkCoordinates): void {
         this.update(coordinates, { variant: this.chunk(coordinates).variant + 1 });
+        this.edited('chunks', chunkKey(coordinates));
     }
 
     cycleEdge(key: string, step: 1 | -1): void {
         const kind = cycle(edgeKinds, this.edge(key).kind, step);
         this.save.edges[key] = this.shapeEdge(kind, new SeededRandom(hash(this.seed, key, kind, 'edit')));
+        this.edited('edges', key);
         this.dirty = true;
+    }
+
+    /** Marks a chunk or edge, by key, as reshaped by the architect. */
+    private edited(part: 'chunks' | 'edges', key: string): void {
+        const edits = (this.save.edits ??= { chunks: [], edges: [] });
+        if (!edits[part].includes(key)) edits[part].push(key);
     }
 
     /**
@@ -603,17 +613,25 @@ export class WorldLayout {
         const before = surroundings();
         save.chunks = {};
         save.edges = {};
+        delete save.edits;
         this.landOnBand.clear();
         if (surroundings() !== before) delete save.player;
         save.curated = version;
         this.dirty = true;
     }
 
-    /** Forgets a chunk and its edges: they come from the rules again. */
+    /** Forgets a chunk and its edges, and any edit of them: they come from the plan and the rules again. */
     reset(coordinates: ChunkCoordinates): void {
         this.landOnBand.clear();
-        delete this.save.chunks[chunkKey(coordinates)];
-        for (const side of sides) delete this.save.edges[edgeKey(coordinates, side)];
+        const chunk = chunkKey(coordinates);
+        const edges = sides.map((side) => edgeKey(coordinates, side));
+        delete this.save.chunks[chunk];
+        for (const key of edges) delete this.save.edges[key];
+        const { edits } = this.save;
+        if (edits) {
+            edits.chunks = edits.chunks.filter((key) => key !== chunk);
+            edits.edges = edits.edges.filter((key) => !edges.includes(key));
+        }
         this.dirty = true;
     }
 

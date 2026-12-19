@@ -5,6 +5,7 @@ import type { Vec2 } from '../types/geometry';
 import type { ChunkCoordinates, Side } from '../types/world';
 import type { ChunkStreamer } from '../world/ChunkStreamer';
 import { chunkAt, edgeKey } from '../world/chunkKeys';
+import { planPatch } from '../world/curatedPlan';
 import type { WorldLayout } from '../world/WorldLayout';
 import { parseExport, type WorldExport } from '../world/worldSave';
 import { download, element, pickTextFile } from './dom';
@@ -35,6 +36,7 @@ const bindings: Binding[] = [
     { keys: 'E / Shift+E', action: 'edge you face' },
     { keys: 'Backspace', action: 'back to the rules' },
     { keys: 'X / I', action: 'export / import world' },
+    { keys: 'P', action: 'export plan patch (curated world)' },
 ];
 
 /**
@@ -131,7 +133,25 @@ export class ArchitectTools {
             download(`liminal-${layout.seed}.json`, JSON.stringify({ seed: layout.seed, ...layout.save }));
         } else if (event.code === 'KeyI') {
             void this.importWorld();
+        } else if (event.code === 'KeyP') {
+            this.exportPatch();
         }
+    }
+
+    /** Offers the edits made to the curated world as a plan patch, for `pnpm curated:patch` to lay into its plan. */
+    private exportPatch(): void {
+        const { layout, toast } = this.host;
+        if (layout.dream.kind !== 'curated') {
+            toast.show('Only the curated world has a plan to patch');
+            return;
+        }
+        const patch = planPatch(layout);
+        if (!Object.keys(patch.chunks).length && !Object.keys(patch.edges).length) {
+            toast.show('Nothing reshaped yet');
+            return;
+        }
+        download('curated-patch.json', JSON.stringify(patch, undefined, 2));
+        toast.show('Plan patch saved: lay it in with pnpm curated:patch');
     }
 
     private async importWorld(): Promise<void> {

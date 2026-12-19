@@ -32,6 +32,16 @@ describe('worldSave', () => {
         expect(parsed.chunks['2,0'].mood).toBeUndefined();
     });
 
+    test('keeps what the architect reshaped, less anything but keys', () => {
+        const edits = { chunks: ['1,-3', 4], edges: ['v:1:-3'] };
+        expect(parseSave({ ...emptySave(), edits }).edits).toEqual({ chunks: ['1,-3'], edges: ['v:1:-3'] });
+        expect(parseSave({ ...emptySave(), edits: { chunks: ['1,-3'] } }).edits).toEqual({
+            chunks: ['1,-3'],
+            edges: [],
+        });
+        expect(parseSave(emptySave()).edits).toBeUndefined();
+    });
+
     test('keeps how often each uneasy moment has played, less what it does not know', () => {
         const unease = { runner: 1, glimpse: 2, roar: 3, swell: -1 };
         expect(parseSave({ ...emptySave(), unease }).unease).toEqual({ runner: 1, glimpse: 2 });

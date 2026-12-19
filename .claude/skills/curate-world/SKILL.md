@@ -1,6 +1,6 @@
 ---
 name: curate-world
-description: Shape the curated world of Wake Up, the one long walk made by hand, from a description of what should be in it to rooms pinned in its plan, walkable and checked. Use when asked to add, change, move, extend or remove a stretch, act, room, doorway or the exit of the curated world, or to show what it holds.
+description: Shape the curated world of Wake Up, the one long walk made by hand, from a description of what should be in it to rooms pinned in its plan, walkable and checked. Use when asked to add, change, move, extend or remove a stretch, act, room, doorway or the exit of the curated world, to lay in a plan patch saved in architect mode, or to show what it holds.
 ---
 
 Read first, since this skill does not restate them:
@@ -51,6 +51,19 @@ Read the acts the request touches. Say back, in a sentence or two, where the cha
   in walk order.
 - Move `exit` in `index.ts` when the walk grows past it. The exit's room pins only its zone and level.
 - **Keep notes in `note`, not in comments.** The freeze writes each act's file again.
+
+### Or reshape it in the game
+
+Where the user reshaped the curated world themselves in architect mode (README → Controls) and saved a plan
+patch with P, lay it in instead of writing rooms by hand:
+
+```sh
+pnpm curated:patch ~/Downloads/curated-patch.json   # lays the rooms and edges in, then freezes
+```
+
+A new room joins the act beside it. Say what the patch added, and bring that act's `note` up to date. If
+the command warns that the patch was made on another edition of the plan, check on the map that it puts no
+newer room back as it was.
 
 ## 4. Check it, then pin it
 

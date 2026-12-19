@@ -12,7 +12,7 @@ import {
 } from '../types/world';
 import { chunkKey, chunkOfKey, chunksOfEdge, edgeKey, neighborOf } from './chunkKeys';
 import { WorldLayout } from './WorldLayout';
-import { emptySave, planVersion } from './worldSave';
+import { emptySave, parseSave, planVersion, type WorldSave } from './worldSave';
 
 /** The layout of a hand-made world as its plan lays it, untouched by any player's save. */
 export const curatedLayout = (plan: WorldPlan = curatedWorld): WorldLayout =>
@@ -92,6 +92,78 @@ export const frozenPlan = (plan: WorldPlan): WorldPlan => {
         ]),
     );
     return { ...plan, acts };
+};
+
+/**
+ * Edits made to a hand-made world in architect mode, to be laid into its plan with `pnpm curated:patch`: the
+ * rooms and edges as the game laid them, and the edition of the plan they were made on (`planVersion`).
+ */
+export type PlanPatch = { plan: number } & Pick<WorldSave, 'chunks' | 'edges'>;
+
+/** The four edges of a chunk, by its key. */
+const edgesAround = (key: string): string[] => sides.map((side) => edgeKey(chunkOfKey(key), side));
+
+/**
+ * The architect's edits of a hand-made world as a plan patch: each room they reshaped, in the plan or beyond
+ * its walls, each edge they changed, and every edge between a reshaped room and another room of the world, so
+ * the plan lays it all as the architect saw it. The bedroom, fixed, and edges reaching beyond the world are
+ * left out.
+ */
+export const planPatch = (layout: WorldLayout, plan: WorldPlan = curatedWorld): PlanPatch => {
+    const edits = layout.save.edits ?? { chunks: [], edges: [] };
+    const rooms = edits.chunks.filter((key) => !(key in fixedChunks));
+    const world = new Set([...chunksOf(plan), ...rooms]);
+    const edges = [...new Set([...edits.edges, ...rooms.flatMap(edgesAround)])].filter((key) =>
+        chunksOfEdge(key).every((chunk) => world.has(chunkKey(chunk))),
+    );
+    return {
+        plan: planVersion(plan),
+        chunks: Object.fromEntries(rooms.map((key) => [key, layout.chunk(chunkOfKey(key))])),
+        edges: Object.fromEntries(edges.map((key) => [key, layout.edge(key)])),
+    };
+};
+
+/** A plan patch read from the text of its file, or `undefined` where the text is not one. */
+export const parsePlanPatch = (text: string): PlanPatch | undefined => {
+    try {
+        const value: unknown = JSON.parse(text);
+        if (typeof value !== 'object' || value === null || !('plan' in value) || !Number.isInteger(value.plan)) {
+            return undefined;
+        }
+        const { chunks, edges } = parseSave(value);
+        return { plan: Number(value.plan), chunks, edges };
+    } catch {
+        return undefined;
+    }
+};
+
+/**
+ * A hand-made world with a plan patch laid into it. A room of the plan is pinned as the patch has it, in its
+ * act; a new room joins the latest act of the rooms beside it, or the last act where none is. An edge goes to
+ * the act that pins it, or else the later act of its two rooms. The bedroom, and edges reaching beyond the
+ * world, are left out.
+ */
+export const patchedPlan = (plan: WorldPlan, patch: PlanPatch): WorldPlan => {
+    const acts = structuredClone(plan.acts);
+    const ids = Object.keys(acts);
+    const actOfRoom = (key: string) => ids.findIndex((id) => key in acts[id].chunks);
+    const latestBeside = (key: string) =>
+        Math.max(...sides.map((side) => actOfRoom(chunkKey(neighborOf(chunkOfKey(key), side)))));
+    let waiting = Object.keys(patch.chunks).filter((key) => !(key in fixedChunks));
+    while (waiting.length) {
+        const key = waiting.find((room) => actOfRoom(room) >= 0 || latestBeside(room) >= 0) ?? waiting[0];
+        const act = [actOfRoom(key), latestBeside(key)].find((index) => index >= 0) ?? ids.length - 1;
+        acts[ids[act]].chunks[key] = patch.chunks[key];
+        waiting = waiting.filter((room) => room !== key);
+    }
+    const patched = { ...plan, acts };
+    const world = chunksOf(patched);
+    for (const [key, shape] of Object.entries(patch.edges)) {
+        if (chunksOfEdge(key).every((chunk) => world.has(chunkKey(chunk)))) {
+            acts[actOfEdge(patched, key)].edges[key] = pinnedEdge(shape);
+        }
+    }
+    return patched;
 };
 
 /** The order a room's fields are written in; any field not named here follows them. */
