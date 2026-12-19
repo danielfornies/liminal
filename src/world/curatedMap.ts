@@ -1,6 +1,6 @@
 import { archetypes } from '../design/archetypes';
 import { curatedWorld } from '../design/curated';
-import { worldConfig } from '../design/worldConfig';
+import { fixedChunks, worldConfig } from '../design/worldConfig';
 import type { ChunkCoordinates, EdgeShape, WorldPlan } from '../types/world';
 import { chunkKey, chunkOfKey, edgeKey } from './chunkKeys';
 import { chunksOf, curatedLayout, reachedOnFoot, ruledParts } from './curatedPlan';
@@ -88,9 +88,12 @@ const drawing = (survey: Survey): string[] => {
     return canvas.map((row) => row.join('').trimEnd());
 };
 
-/** A line to each chunk: its key, zone, room and the room's name, level, mood, and what the rules decide of it. */
-const listing = ({ layout, chunks, ruled }: Survey): string[] =>
-    chunks.map((chunk) => {
+/**
+ * A line to each chunk, the bedroom first, then act after act under the act's name and note: its key, zone,
+ * room and the room's name, level, mood, and what the rules decide of it.
+ */
+const listing = ({ plan, layout, ruled }: Survey): string[] => {
+    const line = (chunk: ChunkCoordinates) => {
         const record = layout.chunk(chunk);
         const ruledFields = ruled.rooms[chunkKey(chunk)];
         return [
@@ -104,7 +107,16 @@ const listing = ({ layout, chunks, ruled }: Survey): string[] =>
         ]
             .join(' ')
             .trimEnd();
-    });
+    };
+    return [
+        ...Object.keys(fixedChunks).map(chunkOfKey).map(line),
+        ...Object.values(plan.acts).flatMap((act) => [
+            '',
+            `${act.name}: ${act.note}`,
+            ...Object.keys(act.chunks).map(chunkOfKey).map(line),
+        ]),
+    ];
+};
 
 /** Whether the exit is reached on foot, which rooms are not, and what is left to the rules. */
 const summary = ({ plan, chunks, reached, ruled }: Survey): string[] => {
@@ -112,7 +124,7 @@ const summary = ({ plan, chunks, reached, ruled }: Survey): string[] => {
     const unreached = chunks.map(chunkKey).filter((key) => !reached.has(key));
     const [rooms, edges] = [Object.keys(ruled.rooms).length, ruled.edges.length];
     return [
-        `${plan.name}: ${chunks.length} chunks. The exit, at ${exit}, is ${reached.has(exit) ? '' : 'not '}reached on foot.`,
+        `${plan.name}: ${Object.keys(plan.acts).length} acts, ${chunks.length} chunks. The exit, at ${exit}, is ${reached.has(exit) ? '' : 'not '}reached on foot.`,
         unreached.length ? `Not reached on foot: ${unreached.join(' ')}.` : 'Every room is reached on foot.',
         rooms + edges
             ? `Left to the rules: ${rooms} rooms and ${edges} edges. \`pnpm curated:freeze\` pins them.`

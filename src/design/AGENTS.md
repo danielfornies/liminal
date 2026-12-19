@@ -9,7 +9,7 @@ the save, physics, doors and unease.
 | --- | --- |
 | `worldConfig.ts` | Chunk size, families of themes (`regionConfig.families`), edge odds between zones (`enclosureEdgeRules`, `edgeOverrides`), opening sizes, hand-placed chunks, the bedroom |
 | `journey.ts` | The shape of each world as one long walk |
-| `curated.ts` | The curated world, made by hand: its rooms, the edges between them and its exit (`?world=curated`) |
+| `curated/` | The curated world, made by hand: its acts, their rooms and the edges between them, and its exit (`?world=curated`) |
 | `presets.ts`, `dreamSteps.ts` | The kinds of dream a world can be, chosen on the title card (`?preset=`), and the places of a custom dream (`?dream=`) |
 | `transitions.ts` | How two zones meet |
 | `elevation.ts` | How the world rises and falls |
@@ -40,7 +40,7 @@ door, wide opening or open? It checks these sources in order:
 
 1. **The save** (`localStorage`, per seed).
 2. **Fixed chunks** in `worldConfig.ts`.
-3. **The curated world's plan** (`curated.ts`), in that world alone.
+3. **The curated world's plan** (`curated/`), in that world alone.
 4. **Seeded rules**: zone noise, archetype weights, edge rules per zone pair.
 
 When a chunk is built, its answers are committed to the save, its floor height with them (chunks saved before
@@ -49,15 +49,19 @@ unvisited places pick up new rules. Architect edits write straight to the save.
 
 ## The curated world
 
-Besides the worlds drawn from a seed, there is one world made by hand (`curated.ts`, `?world=curated`). Its
-plan is a `WorldPlan` (`types/world.ts`):
+Besides the worlds drawn from a seed, there is one world made by hand (`curated/`, `?world=curated`): one
+long walk from the bedroom to the exit. Its plan is a `WorldPlan` (`types/world.ts`):
 
-- **Its rooms** (`chunks`) are all the world there is, with the bedroom. Every edge from them to anything
-  beyond is walled, as the journey walls its band, and the world beyond is laid by the rules, as in Drift.
+- **Acts** are its stretches, in the order they are walked: `curated/index.ts` lists them, with the world's
+  name, seed and exit. Each act is a file of its own, named by its id, and has a `name` and a `note` of what
+  it is meant to be.
+- **The acts' rooms** (`chunks`) are all the world there is, with the bedroom. Every edge from them to
+  anything beyond is walled, as the journey walls its band, and the world beyond is laid by the rules, as in
+  Drift.
 - **A room pins its zone**, and as much else of its record as the plan says: archetype, variant, level,
   finish, mood. The rules fill in the rest from the plan's `seed`.
 - **An edge between two rooms** (`edges`, by edge key) pins a kind, whose opening the rules place, or a whole
-  shape. Floors that cannot meet still wall it.
+  shape. It belongs to the act of the later of its two rooms. Floors that cannot meet still wall it.
 - **The plan names the exit.** No journey is planned.
 
 **In the curated world, the plan wins over the save.** The save keeps the edition of the plan it was laid by
@@ -67,16 +71,18 @@ standing in a room the change touched, or by one of its edges, wakes in the bedr
 
 ### Working on it
 
-Draft a change by hand in `curated.ts`, pinning as little as you like, then look at it and pin it:
+The `curate-world` skill turns a description into acts and rooms. Draft a change by hand, pinning as little
+as you like, then look at it and pin it:
 
 - **`pnpm curated:map`** prints the world north up, a box to each chunk, with walls as lines and openings as
   gaps to scale along each edge. A room marked `*` leaves something to the rules, and one marked `!` is not
-  reached on foot from the bedroom. Below the map, a line to each room says what it is and what the rules
-  still decide of it (`world/curatedMap.ts`).
+  reached on foot from the bedroom. Below the map, under each act's name and note, a line to each room says
+  what it is and what the rules still decide of it (`world/curatedMap.ts`).
 - **`pnpm curated:freeze`** pins everything the plan leaves to the rules, as the rules answer it: each room's
   archetype, variant, finish and mood, and the exact opening of each edge. The world it lays stays the same
   to the last room, and later changes to the rules never redesign it (`frozenPlan`, `world/curatedPlan.ts`).
-- **The freeze writes `curated.ts` again**, so the file holds data alone. Notes and comments in it are lost.
+- **The freeze writes each act's file again**, so the file holds data alone. Comments in it are lost, so
+  intent goes in the act's `note`. An edge pinned anew goes to the later act of its two rooms.
 
 Both run the game's modules through Vite (`scripts/curated/curated.ts`).
 

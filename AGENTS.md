@@ -89,5 +89,6 @@ can follow:
 | `add-archetype` | Add a room recipe to a zone |
 | `add-zone` | Add a new kind of place |
 | `add-oddity` | Add something strange that slips into rooms |
+| `curate-world` | Shape the curated world, the one long walk made by hand |
 | `view-in-game` | See a room, oddity or uneasy moment in the running game |
 | `deploy` | Publish the game or the music |

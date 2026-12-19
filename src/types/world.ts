@@ -75,17 +75,27 @@ export type ChunkRecord = {
 export type PlannedChunk = Pick<ChunkRecord, 'zone'> & Partial<Omit<ChunkRecord, 'zone'>>;
 
 /**
- * A world made by hand. Its `chunks`, by `"x,z"`, are all the world there is, together with the bedroom:
- * every edge from them to anything beyond is walled. `edges`, by edge key, pin what stands between two of
- * them, as a kind whose opening the rules place, or as a whole shape. The rules fill in whatever the plan
- * leaves out, from `seed`.
+ * A stretch of a hand-made world's walk, named, with a `note` of what it is meant to be. Its `chunks`, by
+ * `"x,z"`, are its rooms. Its `edges`, by edge key, pin what stands between two rooms of the world, as a kind
+ * whose opening the rules place, or as a whole shape.
+ */
+export type Act = {
+    name: string;
+    note: string;
+    chunks: Record<string, PlannedChunk>;
+    edges: Record<string, EdgeKind | EdgeShape>;
+};
+
+/**
+ * A world made by hand: its `acts`, by id, in the order they are walked. Their rooms are all the world there
+ * is, together with the bedroom, and every edge from them to anything beyond is walled. The rules fill in
+ * whatever the plan leaves out, from `seed`.
  */
 export type WorldPlan = {
     name: string;
     seed: number;
-    chunks: Record<string, PlannedChunk>;
-    edges: Record<string, EdgeKind | EdgeShape>;
     exit: ChunkCoordinates;
+    acts: Record<string, Act>;
 };
 
 export const footstepSurfaces = [

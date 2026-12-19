@@ -1,5 +1,6 @@
 import { assembleChunk } from '../../construction/buildChunk';
 import { chunkFingerprint } from '../../construction/tests/fingerprint';
+import { plannedEdgesOf, roomsOf } from '../../shared/plans';
 import { type ChunkCoordinates, sides } from '../../types/world';
 import { chunkKey, chunkOfKey, chunksOfEdge, edgeKey, neighborOf } from '../../world/chunkKeys';
 import { chunksOf, curatedLayout, frozenPlan, reachedOnFoot } from '../../world/curatedPlan';
@@ -20,7 +21,11 @@ const layoutOf = (save: WorldSave) => new WorldLayout(curatedWorld.seed, save);
 
 const world = chunksOf(curatedWorld);
 
-const rooms = Object.keys(curatedWorld.chunks).map(chunkOfKey);
+const planned = roomsOf(curatedWorld);
+
+const pinnedEdges = plannedEdgesOf(curatedWorld);
+
+const rooms = Object.keys(planned).map(chunkOfKey);
 
 /** Standing in the middle of a chunk, on its floor. */
 const standingIn = ({ x, z }: ChunkCoordinates): WorldSave['player'] => ({
@@ -31,19 +36,31 @@ const standingIn = ({ x, z }: ChunkCoordinates): WorldSave['player'] => ({
 describe('the curated world', () => {
     test('has its exit in one of its rooms, and pins only edges between two of them', () => {
         expect(world.has(chunkKey(curatedWorld.exit))).toBe(true);
-        for (const key of Object.keys(curatedWorld.edges))
+        for (const key of Object.keys(pinnedEdges))
             expect(chunksOfEdge(key).every((chunk) => world.has(chunkKey(chunk)))).toBe(true);
+    });
+
+    test('keeps each act in the file named by its id, where the freeze writes it', () => {
+        const files = import.meta.glob<Record<string, unknown>>('../curated/*.ts', { eager: true });
+        for (const [id, act] of Object.entries(curatedWorld.acts)) expect(files[`../curated/${id}.ts`]?.[id]).toBe(act);
+    });
+
+    test('holds each room and each edge in one act alone', () => {
+        const acts = Object.values(curatedWorld.acts);
+        const count = (keys: string[][]) => keys.flat().length;
+        expect(count(acts.map(({ chunks }) => Object.keys(chunks)))).toBe(rooms.length);
+        expect(count(acts.map(({ edges }) => Object.keys(edges)))).toBe(Object.keys(pinnedEdges).length);
     });
 
     test('stands as its plan pins it', () => {
         const layout = curatedLayout();
         for (const room of rooms) {
-            const { archetype, ...pinned } = curatedWorld.chunks[chunkKey(room)];
+            const { archetype, ...pinned } = planned[chunkKey(room)];
             expect(layout.chunk(room)).toMatchObject(pinned);
             if (archetype) expect(layout.chunk(room).archetype).toBe(archetype);
         }
         expect(layout.chunk(curatedWorld.exit).archetype).toBe('exitDoor');
-        for (const [key, pinned] of Object.entries(curatedWorld.edges))
+        for (const [key, pinned] of Object.entries(pinnedEdges))
             expect(layout.edge(key).kind).toBe(typeof pinned === 'string' ? pinned : pinned.kind);
     });
 

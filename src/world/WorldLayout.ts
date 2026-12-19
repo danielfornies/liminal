@@ -40,6 +40,7 @@ import {
 import { zones } from '../design/zones';
 import { clamp, toCentimetres } from '../shared/math';
 import { recordOf, typedEntries } from '../shared/objects';
+import { plannedEdgesOf, roomsOf } from '../shared/plans';
 import { hash, hashUnit, SeededRandom } from '../shared/random';
 import type { ChunkEdge, ChunkInfo, CornerAmplitudes, GroundAnchor, GroundInfo, Soils } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
@@ -150,8 +151,11 @@ export class WorldLayout {
      * from before there were journeys, whose themes it has laid ever since; the latest for a new world.
      */
     private readonly journeyEdition: JourneyEdition;
-    /** The curated world's plan, when this is that world and not a preview. */
-    private readonly plan?: WorldPlan;
+    /** The curated world's plan, its acts' rooms and edges taken together, when this is that world and not a preview. */
+    private readonly plan?: Pick<WorldPlan, 'exit'> & {
+        chunks: Record<string, PlannedChunk>;
+        edges: Record<string, EdgeKind | EdgeShape>;
+    };
 
     /** @param plan The plan the curated world is laid by: the game's own, or another in tests. */
     constructor(
@@ -166,7 +170,7 @@ export class WorldLayout {
         // Beyond the curated world's walls, the rules lay the world as they lay any other.
         useDream(seed, dream.kind === 'curated' ? defaultDream : dream);
         if (dream.kind === 'curated' && !overrides.zone && !overrides.archetype) {
-            this.plan = plan;
+            this.plan = { exit: plan.exit, chunks: roomsOf(plan), edges: plannedEdgesOf(plan) };
             this.adoptPlan(planVersion(plan));
         }
         this.discovered = new Set(save.discovered);

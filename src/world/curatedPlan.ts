@@ -1,7 +1,16 @@
 import { curatedWorld } from '../design/curated';
 import { bedroomConfig, fixedChunks } from '../design/worldConfig';
-import { type EdgeKind, type EdgeShape, type PlannedChunk, sides, type WorldPlan } from '../types/world';
-import { chunkKey, chunkOfKey, edgeKey, neighborOf } from './chunkKeys';
+import { plannedEdgesOf, roomsOf } from '../shared/plans';
+import {
+    type Act,
+    type ChunkCoordinates,
+    type EdgeKind,
+    type EdgeShape,
+    type PlannedChunk,
+    sides,
+    type WorldPlan,
+} from '../types/world';
+import { chunkKey, chunkOfKey, chunksOfEdge, edgeKey, neighborOf } from './chunkKeys';
 import { WorldLayout } from './WorldLayout';
 import { emptySave, planVersion } from './worldSave';
 
@@ -11,7 +20,7 @@ export const curatedLayout = (plan: WorldPlan = curatedWorld): WorldLayout =>
 
 /** Every chunk of a hand-made world, by key: the fixed chunks, such as the bedroom, then the plan's rooms. */
 export const chunksOf = (plan: WorldPlan): Set<string> =>
-    new Set([...Object.keys(fixedChunks), ...Object.keys(plan.chunks)]);
+    new Set([...Object.keys(fixedChunks), ...Object.keys(roomsOf(plan))]);
 
 /** The chunks of a hand-made world walked to from the bedroom through its openings, by key. */
 export const reachedOnFoot = (layout: WorldLayout, plan: WorldPlan): Set<string> => {
@@ -30,14 +39,24 @@ export const reachedOnFoot = (layout: WorldLayout, plan: WorldPlan): Set<string>
     return reached;
 };
 
-/** Every edge between two of the plan's rooms, by key, once each, in the order of the rooms. */
-const edgesBetweenRooms = (plan: WorldPlan): string[] => {
-    const keys = Object.keys(plan.chunks).flatMap((key) =>
+/** Every edge between two rooms, by key, once each, in the order of the rooms. */
+const edgesBetween = (rooms: Record<string, PlannedChunk>): string[] => {
+    const keys = Object.keys(rooms).flatMap((key) =>
         sides
-            .filter((side) => chunkKey(neighborOf(chunkOfKey(key), side)) in plan.chunks)
+            .filter((side) => chunkKey(neighborOf(chunkOfKey(key), side)) in rooms)
             .map((side) => edgeKey(chunkOfKey(key), side)),
     );
     return [...new Set(keys)];
+};
+
+/** The act an edge between two rooms belongs to: the act that pins it, or else the later act of its two rooms. */
+const actOfEdge = (plan: WorldPlan, key: string): string => {
+    const ids = Object.keys(plan.acts);
+    const pinning = ids.find((id) => key in plan.acts[id].edges);
+    if (pinning) return pinning;
+
+    const actOfRoom = (chunk: ChunkCoordinates) => ids.findIndex((id) => chunkKey(chunk) in plan.acts[id].chunks);
+    return ids[Math.max(...chunksOfEdge(key).map(actOfRoom))];
 };
 
 /** An edge as a plan pins it: a wall or open ground by its kind alone, an opening by its whole shape. */
@@ -46,20 +65,33 @@ const pinnedEdge = (shape: EdgeShape): EdgeKind | EdgeShape =>
 
 /**
  * A hand-made world with everything its plan leaves to the rules pinned as the rules answer it, so later
- * changes to the rules never redesign it. Laid by it, the world is the same to the last room. The exit's room
- * keeps its zone and level alone, since the plan's `exit` says what it is.
+ * changes to the rules never redesign it. Laid by it, the world is the same to the last room. Each room and
+ * edge stays in its act, and an edge pinned anew goes to the later act of the two rooms it joins. The exit's
+ * room keeps its zone and level alone, since the plan's `exit` says what it is.
  */
 export const frozenPlan = (plan: WorldPlan): WorldPlan => {
     const layout = curatedLayout(plan);
-    const chunks = Object.fromEntries(
-        Object.keys(plan.chunks).map((key): [string, PlannedChunk] => {
-            const coordinates = chunkOfKey(key);
-            const { archetype, variant, ...rest } = layout.chunk(coordinates);
-            return [key, layout.isExit(coordinates) ? rest : { ...rest, archetype, variant }];
-        }),
+    const room = (key: string): PlannedChunk => {
+        const coordinates = chunkOfKey(key);
+        const { archetype, variant, ...rest } = layout.chunk(coordinates);
+        return layout.isExit(coordinates) ? rest : { ...rest, archetype, variant };
+    };
+    const edges = edgesBetween(roomsOf(plan));
+    const acts = Object.fromEntries(
+        Object.entries(plan.acts).map(([id, act]): [string, Act] => [
+            id,
+            {
+                ...act,
+                chunks: Object.fromEntries(Object.keys(act.chunks).map((key) => [key, room(key)])),
+                edges: Object.fromEntries(
+                    edges
+                        .filter((key) => actOfEdge(plan, key) === id)
+                        .map((key) => [key, pinnedEdge(layout.edge(key))]),
+                ),
+            },
+        ]),
     );
-    const edges = Object.fromEntries(edgesBetweenRooms(plan).map((key) => [key, pinnedEdge(layout.edge(key))]));
-    return { ...plan, chunks, edges };
+    return { ...plan, acts };
 };
 
 /** The order a room's fields are written in; any field not named here follows them. */
@@ -74,20 +106,21 @@ const inOrder = (room: PlannedChunk): [string, unknown][] => {
 /** What a plan leaves to the rules: each room's fields, by key, and the edges between its rooms. */
 export const ruledParts = (plan: WorldPlan): { rooms: Record<string, string[]>; edges: string[] } => {
     const frozen = frozenPlan(plan);
-    const rooms = Object.fromEntries(
-        Object.entries(frozen.chunks)
+    const [rooms, edges] = [roomsOf(plan), plannedEdgesOf(plan)];
+    const ruledRooms = Object.fromEntries(
+        Object.entries(roomsOf(frozen))
             .map(([key, room]): [string, string[]] => [
                 key,
                 inOrder(room)
                     .map(([field]) => field)
-                    .filter((field) => !(field in plan.chunks[key])),
+                    .filter((field) => !(field in rooms[key])),
             ])
             .filter(([, fields]) => fields.length),
     );
-    const edges = Object.entries(frozen.edges)
-        .filter(([key, shape]) => plan.edges[key] === undefined || typeof plan.edges[key] !== typeof shape)
+    const ruledEdges = Object.entries(plannedEdgesOf(frozen))
+        .filter(([key, shape]) => edges[key] === undefined || typeof edges[key] !== typeof shape)
         .map(([key]) => key);
-    return { rooms, edges };
+    return { rooms: ruledRooms, edges: ruledEdges };
 };
 
 const propertyName = (name: string): string => (/^[A-Za-z_$][\w$]*$/.test(name) ? name : `'${name}'`);
@@ -103,31 +136,30 @@ const literal = (value: unknown): string => {
 };
 
 /**
- * `design/curated.ts` as it holds a plan: the plan's rooms one to a line, then its edges, ready for Biome to
+ * The file of an act, `design/curated/<id>.ts`: its rooms one to a line, then its edges, ready for Biome to
  * format. The file is data alone, so writing it again loses nothing.
  */
-export const planSource = (plan: WorldPlan): string => {
-    const rooms = Object.entries(plan.chunks).map(
+export const actSource = (id: string, act: Act): string => {
+    const rooms = Object.entries(act.chunks).map(
         ([key, room]) => `        ${literal(key)}: ${literal(Object.fromEntries(inOrder(room)))},`,
     );
-    const edges = Object.entries(plan.edges).map(([key, shape]) => `        ${literal(key)}: ${literal(shape)},`);
+    const edges = Object.entries(act.edges).map(([key, shape]) => `        ${literal(key)}: ${literal(shape)},`);
     return [
-        "import type { WorldPlan } from '../types/world';",
+        "import type { Act } from '../../types/world';",
         '',
         '/**',
-        ' * The curated world: one long walk from the bedroom to the exit, made by hand (`design/AGENTS.md` § The',
-        ' * curated world). `pnpm curated:freeze` writes this file again, so it holds data alone: no comments.',
+        ' * An act of the curated world (`design/AGENTS.md` § The curated world). `pnpm curated:freeze` writes this',
+        ' * file again, so it holds data alone: what it is meant to be goes in its `note`.',
         ' */',
-        'export const curatedWorld: WorldPlan = {',
-        `    name: ${literal(plan.name)},`,
-        `    seed: ${plan.seed},`,
+        `export const ${id}: Act = {`,
+        `    name: ${literal(act.name)},`,
+        `    note: ${literal(act.note)},`,
         '    chunks: {',
         ...rooms,
         '    },',
         '    edges: {',
         ...edges,
         '    },',
-        `    exit: ${literal(plan.exit)},`,
         '};',
         '',
     ].join('\n');
