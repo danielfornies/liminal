@@ -38,7 +38,7 @@ commit to the live site. Never push to `main` unless the user asked for it.
 | `src/materials/` | Material catalog, procedural textures, GLSL patches, water | [`src/materials/AGENTS.md`](src/materials/AGENTS.md) |
 | `src/rendering/` | Atmosphere, light field, spots, reflection, weather, post-processing | [`src/rendering/AGENTS.md`](src/rendering/AGENTS.md) |
 | `src/audio/` | Procedural ambience, footsteps, doors, dread, the music director | [`src/audio/AGENTS.md`](src/audio/AGENTS.md) |
-| `src/player/` | Input, controller, stamina, sitting, waking up | |
+| `src/player/` | Input, controller, stamina, wet feet, sitting, waking up | |
 | `src/ui/` | Title, eyelids, HUD, minimap, prompts, architect tools | |
 | `src/App.ts`, `src/main.ts` | Composition root; URL parameters | |
 | `infra/`, `.github/workflows/` | Hosting, the music store, deploys | [`infra/AGENTS.md`](infra/AGENTS.md) |

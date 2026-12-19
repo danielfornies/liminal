@@ -6,116 +6,20 @@ import { birdsong } from './birdsong';
 import { gasping } from './breathless';
 import { type DoorPlacement, doorSound } from './doorSounds';
 import { breath, knockBeside, ringing, runner, slam, swell, whisper } from './dread';
+import { playFootstep, type StepEcho } from './footsteps';
 import { MusicDirector } from './MusicDirector';
 import { bedVoices, filter, gain, makeBed, type NoiseBank, noiseBuffer, stereoLoop } from './soundBeds';
 import {
     crackle,
     distantEvents,
-    noiseBurst,
     type Output,
     type Placement,
     rainTick,
     type SoundPlace,
     soundPlaces,
-    thump,
     type Voice,
 } from './soundEvents';
-import { drip, lap, runoff, splash, WadingSound, type WadingState, wadeStep } from './water';
-
-/**
- * One part of a step, `delay` seconds after the foot lands: a band of noise rising to `gain` in `attack`
- * seconds, or with `thump`, a low tone dropping in pitch, the weight of the body arriving.
- */
-type StepLayer = {
-    frequency: number;
-    q: number;
-    seconds: number;
-    gain: number;
-    delay?: number;
-    attack?: number;
-    thump?: true;
-};
-
-/**
- * How a step sounds on each surface. On hard ground it is a sharp click where the heel strikes, the floor's
- * own knock or ring and a dull thump of weight, then the same again, lighter and a little higher, as the toe
- * comes down `toe.delay` seconds later; on loose ground, a scatter of tiny grains crunching under the sole.
- * `reverb` is how much of the step reaches the hall: soft ground swallows it. Steps in water are the wading
- * voices' own.
- */
-type StepVoice = {
-    layers: StepLayer[];
-    toe?: { delay: number; level: number };
-    grains?: { count: number; spread: number; frequency: number; q: number; gain: number };
-    reverb: number;
-};
-
-const footstepVoices = {
-    tile: {
-        layers: [
-            { frequency: 3200, q: 1.8, seconds: 0.025, gain: 0.275, attack: 0.001 },
-            { frequency: 1700, q: 10, seconds: 0.07, gain: 0.15, attack: 0.001 },
-            { frequency: 4300, q: 12, seconds: 0.05, gain: 0.1, attack: 0.001 },
-            { frequency: 120, q: 1, seconds: 0.05, gain: 0.04, thump: true },
-        ],
-        toe: { delay: 0.07, level: 0.45 },
-        reverb: 1.2,
-    },
-    concrete: {
-        layers: [
-            { frequency: 1900, q: 1.4, seconds: 0.03, gain: 0.25, attack: 0.001 },
-            { frequency: 650, q: 2, seconds: 0.04, gain: 0.15, attack: 0.001 },
-            { frequency: 95, q: 1, seconds: 0.06, gain: 0.05, thump: true },
-        ],
-        toe: { delay: 0.08, level: 0.5 },
-        reverb: 1,
-    },
-    wood: {
-        layers: [
-            { frequency: 2400, q: 2, seconds: 0.015, gain: 0.15, attack: 0.001 },
-            { frequency: 520, q: 5, seconds: 0.08, gain: 0.225, attack: 0.001 },
-            { frequency: 190, q: 6, seconds: 0.14, gain: 0.15, attack: 0.002 },
-            { frequency: 110, q: 1, seconds: 0.07, gain: 0.04, thump: true },
-        ],
-        toe: { delay: 0.07, level: 0.55 },
-        reverb: 0.8,
-    },
-    carpet: {
-        layers: [
-            { frequency: 320, q: 0.7, seconds: 0.12, gain: 0.3 },
-            { frequency: 1800, q: 0.5, seconds: 0.08, gain: 0.04, delay: 0.02 },
-            { frequency: 80, q: 1, seconds: 0.07, gain: 0.03, thump: true },
-        ],
-        toe: { delay: 0.08, level: 0.25 },
-        reverb: 0.25,
-    },
-    metal: {
-        layers: [
-            { frequency: 4200, q: 2.5, seconds: 0.015, gain: 0.225, attack: 0.001 },
-            { frequency: 3100, q: 14, seconds: 0.35, gain: 0.15, attack: 0.001 },
-            { frequency: 880, q: 12, seconds: 0.4, gain: 0.125, attack: 0.001 },
-            { frequency: 1460, q: 16, seconds: 0.3, gain: 0.1, attack: 0.001 },
-            { frequency: 110, q: 1, seconds: 0.06, gain: 0.04, thump: true },
-        ],
-        toe: { delay: 0.07, level: 0.5 },
-        reverb: 1.2,
-    },
-    sand: {
-        layers: [{ frequency: 450, q: 0.5, seconds: 0.14, gain: 0.14 }],
-        grains: { count: 9, spread: 0.13, frequency: 1700, q: 0.6, gain: 0.1 },
-        reverb: 0.15,
-    },
-    gravel: {
-        layers: [{ frequency: 220, q: 0.8, seconds: 0.08, gain: 0.2 }],
-        grains: { count: 10, spread: 0.12, frequency: 2400, q: 1.3, gain: 0.2 },
-        reverb: 0.4,
-    },
-    grass: {
-        layers: [{ frequency: 650, q: 0.5, seconds: 0.1, gain: 0.1 }],
-        grains: { count: 11, spread: 0.14, frequency: 3600, q: 0.6, gain: 0.07 },
-        reverb: 0.15,
-    },
-} as const satisfies Record<Exclude<FootstepSurface, 'water'>, StepVoice>;
+import { drip, lap, runoff, splash, WadingSound, type WadingState } from './water';
 
 /** Accents that come with a bed, so many a second when the bed plays at full level. */
 const bedAccents: readonly { bed: SoundBed; voice: Voice; perSecond: number }[] = [
@@ -163,8 +67,7 @@ export type UneasySound =
     | { kind: 'slam'; pan: number; near: number }
     | { kind: 'swell' | 'ringing'; seconds: number };
 
-/** A step heard again a moment after the player's own, as if someone else's: when, from where, and how loud. */
-export type StepEcho = { delay: number; pan: number; level: number };
+export type { StepEcho } from './footsteps';
 
 /** A distant event, picked afresh each time. */
 const anyDistantEvent: Voice = (context, output, noise, places) =>
@@ -343,60 +246,19 @@ export class AudioEngine {
     }
 
     /**
-     * A step on `surface`; in water, `waterDepth` is how deep, 0 for a film of water over the floor. With
-     * `echo`, it is someone else's step on the same floor, heard after the player's, further off.
+     * A step on `surface`, by a foot `wetness` wet (0 dry, 1 just out of the water); in water, `waterDepth` is how
+     * deep, 0 for a puddle on the floor. With `echo`, it is someone else's step on the same floor, heard after the
+     * player's, further off.
      */
-    footstep(surface: FootstepSurface, intensity: number, waterDepth = 0, echo?: StepEcho): void {
+    footstep(
+        surface: FootstepSurface,
+        intensity: number,
+        { waterDepth = 0, wetness = 0, echo }: { waterDepth?: number; wetness?: number; echo?: StepEcho } = {},
+    ): void {
         const { context, noise } = this;
         if (!context || !noise) return;
-        if (surface === 'water') {
-            if (!echo) wadeStep(context, this.output, noise, { intensity, depth: waterDepth });
-            return;
-        }
-
-        const voice: StepVoice = footstepVoices[surface];
-        // Each foot lands a little to its own side.
         if (!echo) this.foot = this.foot === 1 ? -1 : 1;
-        const pan = echo ? echo.pan : this.foot * (0.1 + Math.random() * 0.06);
-        // Someone heavier, further off: a little lower, and more of them heard through the hall.
-        const pitch = (0.9 + Math.random() * 0.2) * (echo ? 0.86 : 1);
-        const weight = intensity * (0.85 + Math.random() * 0.3) * (echo?.level ?? 1);
-        const reverb = voice.reverb * (echo ? 2.2 : 1);
-        const start = echo?.delay ?? 0;
-        const strikes = [{ delay: start, level: 1, pitch }];
-        if (voice.toe)
-            strikes.push({
-                delay: start + voice.toe.delay * (0.85 + Math.random() * 0.3),
-                level: voice.toe.level,
-                pitch: pitch * 1.12,
-            });
-        for (const strike of strikes) {
-            for (const layer of voice.layers) {
-                const sound = {
-                    frequency: layer.frequency * strike.pitch,
-                    seconds: layer.seconds,
-                    level: layer.gain * weight * strike.level,
-                    reverb,
-                    pan,
-                    delay: strike.delay + (layer.delay ?? 0),
-                };
-                if (layer.thump) thump(context, this.output, sound);
-                else noiseBurst(context, this.output, noise, { ...sound, q: layer.q, attack: layer.attack });
-            }
-        }
-        const { grains } = voice;
-        if (!grains) return;
-        for (let i = 0; i < grains.count; i++) {
-            noiseBurst(context, this.output, noise, {
-                frequency: grains.frequency * (0.6 + Math.random() * 0.8),
-                q: grains.q,
-                seconds: 0.012 + Math.random() * 0.02,
-                level: grains.gain * intensity * (echo?.level ?? 1) * (0.4 + Math.random() * 0.6),
-                reverb,
-                pan: pan + (Math.random() - 0.5) * 0.3,
-                delay: start + Math.random() ** 1.5 * grains.spread,
-            });
-        }
+        playFootstep(context, this.output, noise, { surface, intensity, waterDepth, wetness, foot: this.foot, echo });
     }
 
     /** The feet breaking the water's surface: a splash going in, water running off coming out. */

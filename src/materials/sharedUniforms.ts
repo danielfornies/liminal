@@ -17,7 +17,7 @@ export const lightFieldLevelVectors = 25;
 export const spotCount = 16;
 
 /** How many ripples the water remembers at once. Matches `RIPPLE_COUNT` in the water shader. */
-export const rippleCount = 24;
+export const rippleCount = 32;
 
 /** Uniforms every patched material shares by reference, so one update reaches them all. */
 export type SharedUniforms = {
@@ -38,6 +38,11 @@ export type SharedUniforms = {
     u_ripples: IUniform<Vector4[]>;
     /** Someone wading: `x`, `z` in world metres and how hard the water churns around their legs, 0 when nobody wades. */
     u_wader: IUniform<Vector4>;
+    /**
+     * The water the wader drives before them: its momentum along `x` and `z` in metres a second, which lags their
+     * own, and how much of their body is in it, from 0.3 at the ankles to 1.2 at the waist.
+     */
+    u_waderFlow: IUniform<Vector4>;
     /** How the fixtures' light spreads around the player: see `LightField`. */
     u_lightField: IUniform<Data3DTexture | null>;
     /** The light field's wrapping width in metres, its bottom, its layer count and its light range. */
@@ -83,6 +88,7 @@ export const createSharedUniforms = (): SharedUniforms => ({
     u_sunColor: { value: new Color(1, 1, 1) },
     u_ripples: { value: Array.from({ length: rippleCount }, () => new Vector4(0, 0, -100, 0)) },
     u_wader: { value: new Vector4(0, 0, 0, 0) },
+    u_waderFlow: { value: new Vector4(0, 0, 0, 0) },
     u_lightField: { value: null },
     u_lightFieldSpan: { value: new Vector4(160, -12, 36, 4) },
     u_lightFieldStrength: { value: 1 },

@@ -10,7 +10,7 @@ patches that read all of it are in [`../materials/AGENTS.md`](../materials/AGENT
 | `EyeAdaptation.ts`, `PostProcessing.ts` | Exposure, glare, bloom, grade, heat shimmer and the dark of dread |
 | `lightField/` | Baked spread of every fixture's light through the rooms, with one bounce, and the wall map that stops it |
 | `FixtureLights.ts`, `SpotLights.ts` | Real point lights for the nearest fixtures, and light in shapes: shafts, cones, pools and fans |
-| `PlanarReflection.ts`, `WaterRipples.ts` | The floor's one shared reflection, and the water's ripples |
+| `PlanarReflection.ts`, `WaterRipples.ts` | The floor's one shared reflection, and the water's ripples, splashes and the wake of a wader |
 | `weather/` | Wind, particles, the cover map, pool mist |
 | `Glimpse.ts` | The figure at the edge of sight |
 | `quality.ts` | The quality presets: `geometryDetail`, `particles` and the rest |

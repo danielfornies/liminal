@@ -289,7 +289,8 @@ export class App {
             {
                 sound: (sound) => this.audio.uneasy(sound),
                 hush: (level, seconds) => this.audio.hush(level, seconds),
-                step: (surface, intensity, echo) => this.audio.footstep(surface, intensity, 0, echo),
+                step: (surface, intensity, echo) =>
+                    this.audio.footstep(surface, intensity, { echo, wetness: this.player.feetWetness }),
                 shutDoorBehind: () => this.shutDoorBehind(),
                 glimpse: () => this.placeGlimpse(),
             },
@@ -810,7 +811,7 @@ export class App {
     /** The soft sound of the body shifting its weight, sitting or standing: a quiet step on the floor beneath. */
     private hearBody(intensity: number): void {
         const { x, y, z } = this.player.position;
-        this.audio.footstep(this.surfaceUnderfoot([x, z], y), intensity, 0);
+        this.audio.footstep(this.surfaceUnderfoot([x, z], y), intensity, { wetness: this.player.feetWetness });
     }
 
     /**
@@ -976,15 +977,16 @@ export class App {
 
     /** Footfalls and splashes: heard, and rippling the water where the feet break it. */
     private listenToFeet(): void {
-        this.player.onFootstep = ({ surface, intensity, position, waterDepth }) => {
-            this.audio.footstep(surface, intensity, waterDepth);
+        this.player.onFootstep = ({ surface, intensity, position, waterDepth, wetness }) => {
+            this.audio.footstep(surface, intensity, { waterDepth, wetness });
             this.unease.heardStep(surface, intensity);
             if (waterDepth > 0) this.ripples.add(position, this.seconds, 0.5 + 0.6 * intensity);
         };
         this.player.stamina.onWinded = (seconds) => this.audio.gasp(seconds);
         this.player.onWaterCrossing = ({ entering, strength, position }) => {
             this.audio.waterCrossing(entering, strength, this.deepestWade);
-            if (entering) this.ripples.add(position, this.seconds, strength);
+            if (entering) this.ripples.splash(position, this.seconds, strength);
+            else this.ripples.drip(position, this.seconds, this.deepestWade);
             this.deepestWade = 0;
         };
     }

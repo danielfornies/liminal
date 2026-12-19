@@ -7,6 +7,7 @@ All sound but the music is procedural, made with the Web Audio API at runtime. E
 | File | What it plays |
 | --- | --- |
 | `AudioEngine.ts` | The mix: beds crossfading between zones, reverb, footsteps, weather |
+| `footsteps.ts` | Each surface's step, varied every time, and how a wet foot or a puddle changes it |
 | `soundBeds.ts`, `water.ts`, `birdsong.ts` | The looping beds and their accents |
 | `soundEvents.ts` | Distant unexplained thuds, creaks, knocks and clanks |
 | `doorSounds.ts` | Each kind of door's latch, hinges, rollers and thud |

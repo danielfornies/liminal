@@ -6,6 +6,7 @@ import type { FootstepSurface } from '../types/world';
 import type { WorldPhysics } from '../world/WorldPhysics';
 import type { MovementIntent, PlayerInput } from './PlayerInput';
 import { Stamina } from './Stamina';
+import { WetFeet } from './WetFeet';
 
 const movement = {
     walkSpeed: 1.55,
@@ -36,8 +37,17 @@ const { crouch } = worldConfig;
 /** Radians the view turns for each pixel the mouse moves. */
 export const lookRadiansPerPixel = movement.lookRadiansPerPixel;
 
-/** A footfall: where the foot came down, how hard, and how deep in water, 0 on dry floors. */
-export type FootstepEvent = { surface: FootstepSurface; intensity: number; position: Vec2; waterDepth: number };
+/**
+ * A footfall: where the foot came down, how hard, how deep in water (0 on dry floors), and how wet the foot is,
+ * from 0 (dry) to about 1 (just out of the water).
+ */
+export type FootstepEvent = {
+    surface: FootstepSurface;
+    intensity: number;
+    position: Vec2;
+    waterDepth: number;
+    wetness: number;
+};
 
 /** The feet breaking the water's surface: going in, with how hard they hit it, or climbing out. */
 export type WaterCrossing = { entering: boolean; strength: number; position: Vec2 };
@@ -56,6 +66,7 @@ export class PlayerController {
     private fallSpeed = 0;
     private stridePhase = 0;
     private standingInWater = false;
+    private readonly wetFeet = new WetFeet();
     /** How far down the body is, from 0 (upright) to 1 (crouched). */
     private duck = 0;
     /** Whether a ceiling just ahead stops the body upright but not crouched. */
@@ -85,6 +96,11 @@ export class PlayerController {
     /** How far the feet are below the water's surface, 0 out of the water. */
     get waterDepth(): number {
         return this.standingInWater ? Math.max(0, this.waterSurface - this.position.y) : 0;
+    }
+
+    /** How wet the feet are, from 0 (dry) to about 1 just out of the water: steps sound wet until they dry. */
+    get feetWetness(): number {
+        return this.wetFeet.wetness;
     }
 
     /** How far down the body is, from 0 (upright) to 1 (crouched). */
@@ -222,6 +238,7 @@ export class PlayerController {
             this.position.y += (floor.height - this.position.y) * dampFactor(10, deltaSeconds);
         }
         const isWet = this.waterDepth > 0;
+        this.wetFeet.update(this.waterDepth, deltaSeconds);
         if (isWet !== wasWet) {
             this.onWaterCrossing?.({
                 entering: isWet,
@@ -274,6 +291,7 @@ export class PlayerController {
             intensity: clamp(speed / movement.runSpeed, 0.3, 1) * (1 - movement.crouchSoftening * this.duck),
             position,
             waterDepth: this.waterDepth,
+            wetness: this.standingInWater ? this.wetFeet.wetness : this.wetFeet.step(surface === 'water'),
         });
     }
 }

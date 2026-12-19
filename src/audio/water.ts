@@ -1,6 +1,6 @@
 import { clamp } from '../shared/math';
 import { filter, gain, loop, type NoiseBank, stereoLoop, sway } from './soundBeds';
-import type { Output, Voice } from './soundEvents';
+import { noiseBurst, type Output, type Voice } from './soundEvents';
 
 /**
  * The sound of water around someone wading. Real water is mostly two things: bubbles, each ringing at a pitch
@@ -77,7 +77,8 @@ const rush = (
 
 /**
  * A step through water `depth` metres deep. In the shallows the foot slaps down and throws spray and droplets;
- * deeper, the leg mostly shoves water aside, a slower, lower slosh with less splashing.
+ * deeper, the leg mostly shoves water aside, a slower, lower slosh with less splashing. Unless the water is
+ * over the knees, the foot rising for the next step brings water pouring off it.
  */
 export const wadeStep = (
     context: BaseAudioContext,
@@ -89,6 +90,15 @@ export const wadeStep = (
     const deep = clamp(depth / 0.9, 0, 1);
     const shallow = 1 - deep;
     const pan = between(-0.15, 0.15);
+    // The sole smacking the surface, sharpest where the water is shallowest.
+    if (shallow > 0.3)
+        rush(
+            context,
+            output,
+            noise,
+            { at: now, seconds: 0.05, attack: 0.002, from: 2400, to: 800, q: 0.7, level: 0.22 * intensity * shallow },
+            { reverb: 0.7, pan },
+        );
     const sloshSeconds = 0.3 + 0.35 * deep;
     rush(
         context,
@@ -126,6 +136,132 @@ export const wadeStep = (
             reverb: 1.3,
         });
     }
+    if (deep < 0.65)
+        pourOff(context, output, noise, { at: now + between(0.22, 0.32), amount: intensity * (1 - deep), pan });
+};
+
+/** Water streaming off a foot lifted clear of the surface, and the drops it sheds plinking back in. */
+const pourOff = (
+    context: BaseAudioContext,
+    output: Output,
+    noise: NoiseBank,
+    { at, amount, pan }: { at: number; amount: number; pan: number },
+): void => {
+    const seconds = 0.18 + 0.12 * amount;
+    rush(
+        context,
+        output,
+        noise,
+        { at, seconds, attack: 0.03, from: 1700, to: 1100, q: 0.6, level: 0.09 * amount },
+        { reverb: 0.9, pan },
+    );
+    const drops = Math.round(2 + 3 * amount);
+    for (let i = 0; i < drops; i++) {
+        bubble(context, output, at + 0.05 + Math.random() * seconds * 1.3, {
+            frequency: between(1100, 2800),
+            level: between(0.012, 0.035) * amount,
+            pan: pan + between(-0.2, 0.2),
+            reverb: 1.3,
+        });
+    }
+};
+
+/** A step by a wet foot, `delay` seconds from now, the foot lifting again `lift` seconds after it lands. */
+export type WetStep = {
+    ground: 'hard' | 'soft' | 'loose';
+    /** How wet the foot is, from 0 to 1. */
+    wetness: number;
+    intensity: number;
+    /** How much water lies on the floor itself, from 0 to 1, as in a puddle. */
+    puddle: number;
+    level: number;
+    pan: number;
+    delay: number;
+    lift: number;
+    reverb: number;
+};
+
+/**
+ * The wet sole meeting the ground. On a hard floor it slaps down, squeezing out the film of water under it, and
+ * mostly comes away with a sticky peel; on carpet water squelches out of the pile and bubbles up through it; on
+ * loose ground it packs down with a soft squelch.
+ */
+const wetSole = (context: AudioContext, output: Output, noise: NoiseBank, step: WetStep, at: number) => {
+    const { wetness, intensity, pan, reverb } = step;
+    const amount = wetness * step.level;
+    const strength = amount * (0.4 + 0.7 * intensity);
+    if (step.ground === 'hard') {
+        const slap = { at, seconds: 0.045 + 0.035 * intensity, attack: 0.0015, from: 2800, to: 850, q: 0.7 };
+        rush(context, output, noise, { ...slap, level: 0.17 * strength }, { reverb, pan });
+        if (Math.random() > 0.4 + 0.5 * wetness) return;
+        const peel = { at: at + step.lift, seconds: 0.035, attack: 0.004, from: 900, to: 3200, q: 1.5 };
+        rush(context, output, noise, { ...peel, level: 0.07 * amount }, { reverb: reverb * 0.6, pan });
+        return;
+    }
+    const soft = step.ground === 'soft';
+    const squelch = soft
+        ? { at: at + 0.01, seconds: 0.18, attack: 0.02, from: 560, to: 230, q: 0.9, level: 0.2 * strength }
+        : { at: at + 0.01, seconds: 0.1, attack: 0.008, from: 900, to: 350, q: 0.9, level: 0.12 * strength };
+    rush(context, output, noise, squelch, { reverb, pan });
+    if (!soft) return;
+    for (let i = 0; i < 1 + Math.round(3 * wetness); i++) {
+        bubble(context, output, at + between(0.02, 0.15), {
+            frequency: between(350, 800),
+            level: between(0.008, 0.02) * amount,
+            pan: pan + between(-0.1, 0.1),
+            reverb: reverb * 0.6,
+        });
+    }
+};
+
+/** Water lying on the floor thrown aside by the foot: a splat, spray, and droplets falling back into it. */
+const puddleSplash = (context: AudioContext, output: Output, noise: NoiseBank, step: WetStep, at: number) => {
+    const { intensity, pan } = step;
+    const splat = step.puddle * step.level * (0.4 + 0.8 * intensity);
+    rush(
+        context,
+        output,
+        noise,
+        { at, seconds: 0.12 + 0.08 * intensity, attack: 0.003, from: 2000, to: 500, q: 0.6, level: 0.18 * splat },
+        { reverb: 0.8, pan },
+    );
+    const spraySeconds = 0.08 + 0.1 * intensity;
+    const spray = filter(context, 'highpass', 2600);
+    const level = envelope(context, at + 0.006, 0.005, spraySeconds, 0.1 * splat);
+    noiseAt(context, noise.white, at + 0.006, spraySeconds)
+        .connect(spray)
+        .connect(gurgle(context, at + 0.006, spraySeconds, 60))
+        .connect(level);
+    output(level, 0.6, pan);
+    for (let i = 0; i < Math.round(2 + 3 * intensity); i++) {
+        bubble(context, output, at + 0.04 + Math.random() ** 1.5 * 0.3, {
+            frequency: between(1200, 3200),
+            level: between(0.01, 0.03) * splat,
+            pan: pan + between(-0.3, 0.3),
+            reverb: 1.1,
+        });
+    }
+};
+
+/**
+ * What a wet foot adds to a step: the wet sole meeting the ground (see `wetSole`), drops shed by the foot
+ * ticking on the floor around it as it lifts, and in a puddle the water there splashing aside.
+ */
+export const wetStep = (context: AudioContext, output: Output, noise: NoiseBank, step: WetStep): void => {
+    const at = context.currentTime + step.delay;
+    wetSole(context, output, noise, step, at);
+    for (let i = 0; i < Math.round(Math.random() * 3 * step.wetness); i++) {
+        noiseBurst(context, output, noise, {
+            frequency: between(3000, 6500),
+            q: 3,
+            seconds: 0.008 + Math.random() * 0.01,
+            level: between(0.008, 0.025) * step.wetness * step.level,
+            reverb: step.reverb * 1.2,
+            pan: step.pan + between(-0.25, 0.25),
+            delay: step.delay + step.lift + Math.random() * 0.35,
+        });
+    }
+    if (step.puddle > 0) puddleSplash(context, output, noise, step, at);
 };
 
 /** Something breaking into the water with `strength` from about 0.3 to 1.5: a crash, a deep gulp, spray falling back. */
