@@ -11,7 +11,7 @@ export const storeZones = {
         enclosure: 'indoor',
         ceilingHeight: 4.6,
         wainscotHeight: 0.1,
-        form: { cornerRadius: 0.4, edgeRadius: 0.03 },
+        form: { cornerRadius: 0.4, edgeRadius: 0.03, propEdgeRadius: 0.015 },
         materials: { floor: 'showroomFloor', ceiling: 'darkPaint', wallLower: 'baseboard', wallUpper: 'showroomWall' },
         // Done out in oak boards and whitewashed brick under warm linen, in terrazzo and sage tile under sage,
         // in grey boards and mustard tile under the mustard of an old kitchen.

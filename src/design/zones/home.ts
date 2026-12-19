@@ -7,6 +7,8 @@ const bedroomMaterials = {
     wallUpper: 'bedroomWallpaper',
 } as const;
 
+const homeForm = { propEdgeRadius: 0.015 } as const;
+
 /**
  * The bedroom every game starts in: a low, quiet room before dawn, the only place in the world that is
  * somebody's home. It never grows anywhere else; the world holds it at the origin. `realBedroom` is the
@@ -22,6 +24,7 @@ export const homeZones = {
         enclosure: 'indoor',
         ceilingHeight: 2.6,
         wainscotHeight: 0.12,
+        form: homeForm,
         materials: bedroomMaterials,
         edges: { wall: 1 },
         footsteps: 'wood',
@@ -53,6 +56,7 @@ export const homeZones = {
         enclosure: 'indoor',
         ceilingHeight: 2.6,
         wainscotHeight: 0.12,
+        form: homeForm,
         materials: bedroomMaterials,
         edges: { wall: 1 },
         footsteps: 'wood',
@@ -76,6 +80,7 @@ export const homeZones = {
         enclosure: 'indoor',
         ceilingHeight: 2.6,
         wainscotHeight: 0.12,
+        form: homeForm,
         materials: bedroomMaterials,
         edges: { wall: 1 },
         footsteps: 'wood',
