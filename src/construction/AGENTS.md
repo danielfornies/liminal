@@ -16,6 +16,7 @@ directory holds the pieces it is made from.
 | `floorPlan/` | Corridors, rooms and doors laid out on a 0.5 m grid |
 | `sculpt/` | Signed distance fields meshed by surface nets, for figures and sculptures; decays for sculptures and for any prop |
 | `terrain.ts` | Open ground, and the pads levelled into it |
+| `standIn.ts` | The rough likeness of a chunk too far off to build: its ground or floor, ceiling and edge walls |
 
 ## Rules for building
 
@@ -36,6 +37,19 @@ directory holds the pieces it is made from.
 - **The room checks are dealt out between files.** The runner gives each test file a core of its own, so
   `tests/archetypes.N.test.ts` each build every Nth group of rooms side by side. Add a file to split them
   further; `house.test.ts` checks the house and the bedroom.
+
+## Stand-ins in the distance
+
+Past the built chunks, the world goes on in rough stand-ins out to the quality preset's `standInRadius`
+(`world/StandInRing.ts`). Each one is drawn from the chunk's plan alone, by the same rules as its real shell:
+
+- its rolling ground on coarser cells, or its floor;
+- its ceiling and roof indoors;
+- its edge walls round their openings.
+
+It has no room, no props and no lamps: a few hundred triangles at most (`tests/standIn.test.ts`). Its one
+material lights it with its place's air alone and dims it by the zone's `darkness`, as the light field
+would (`materials/standInMaterial.ts`). When the real chunk is built, the stand-in dissolves away.
 
 ## Architecture beyond the box
 

@@ -19,6 +19,7 @@ import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import type { Vec3 } from '../types/geometry';
+import { DistanceBlurPass, distanceBlurConfig } from './DistanceBlur';
 import { EyeAdaptationPass, GlareBloomPass } from './EyeAdaptation';
 import fullscreenVertex from './glsl/fullscreen.vert.glsl?raw';
 import gradeFragment from './glsl/grade.frag.glsl?raw';
@@ -298,8 +299,8 @@ const dream = {
 };
 
 /**
- * HDR scene → ambient occlusion → the eye stopping down against glare → bloom → tone mapping → film grade
- * (soft focus, fringes, glow, fade, grain, dither).
+ * HDR scene → ambient occlusion → the eye stopping down against glare → bloom → tone mapping → the
+ * distance blurred → film grade (soft focus, fringes, distance haze, glow, fade, grain, dither).
  */
 export class PostProcessing {
     private readonly composer: EffectComposer;
@@ -332,6 +333,8 @@ export class PostProcessing {
         this.composer.addPass(new EyeAdaptationPass());
         this.composer.addPass(new GlareBloomPass(new Vector2(size.x / 2, size.y / 2), 0.6, 0.6, 1.4, 0.6));
         this.composer.addPass(new OutputPass());
+        const distanceBlur = new DistanceBlurPass(camera, scenePass.depth);
+        this.composer.addPass(distanceBlur);
         this.grade = new ShaderPass({
             uniforms: {
                 tDiffuse: { value: null },
@@ -347,6 +350,10 @@ export class PostProcessing {
                 tDepth: { value: null },
                 u_cameraNear: { value: camera.near },
                 u_cameraFar: { value: camera.far },
+                tDistance: { value: null },
+                u_distanceStart: { value: distanceBlurConfig.start },
+                u_distanceEnd: { value: distanceBlurConfig.end },
+                u_distanceStrength: { value: distanceBlurConfig.strength },
                 ...dream,
             },
             vertexShader: fullscreenVertex,
@@ -354,6 +361,7 @@ export class PostProcessing {
         });
         // Set after the pass clones its uniforms: a render target's texture cannot be cloned.
         this.grade.uniforms.tDepth.value = scenePass.depth;
+        this.grade.uniforms.tDistance.value = distanceBlur.texture;
         this.composer.addPass(this.grade);
     }
 

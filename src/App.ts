@@ -72,6 +72,7 @@ import {
     railAhead,
     sittingOn,
 } from './world/restingPlaces';
+import { StandInRing } from './world/StandInRing';
 import { Unease, type UneaseEffects } from './world/Unease';
 import { type LayoutOverrides, WorldLayout } from './world/WorldLayout';
 import { WorldPhysics } from './world/WorldPhysics';
@@ -152,6 +153,7 @@ export class App {
     private readonly layout: WorldLayout;
     private readonly library: MaterialLibrary;
     private readonly streamer: ChunkStreamer;
+    private readonly standIns: StandInRing;
     private readonly input: PlayerInput;
     /** The floors and colliders of the loaded chunks, and the doors as they stand. */
     private readonly physics = new WorldPhysics({
@@ -232,6 +234,7 @@ export class App {
         this.doors.onEvent = (event) => this.hearDoor(event);
         this.library = new MaterialLibrary(this.shared, this.renderer.capabilities.getMaxAnisotropy());
         this.streamer = new ChunkStreamer(this.scene, this.layout, this.library, preset.geometryDetail, options.oddity);
+        this.standIns = this.createStandIns(preset.standInRadius);
         this.input = new PlayerInput(this.renderer.domElement);
         this.player = this.createPlayer();
         this.listenToFeet();
@@ -269,6 +272,20 @@ export class App {
         this.glimpse = new Glimpse(this.scene);
         this.unease = this.createUnease(options.unease);
         this.bindEvents();
+    }
+
+    /** Rough stand-ins carrying the world on, `radius` chunks out, past the chunks built round the player. */
+    private createStandIns(radius: number): StandInRing {
+        return new StandInRing(
+            this.scene,
+            {
+                plannedInfo: (coordinates) => this.layout.plannedInfo(coordinates),
+                isBuilt: (coordinates) => !!this.streamer.chunk(coordinates),
+            },
+            this.library,
+            this.shared,
+            radius,
+        );
     }
 
     /** The architect's tools, editing this world's plan and saving every change. */
@@ -353,6 +370,7 @@ export class App {
         this.settleHome();
         this.placePlayer();
         this.streamer.update([this.player.position.x, this.player.position.z], Number.POSITIVE_INFINITY);
+        this.standIns.update([this.player.position.x, this.player.position.z], 0, Number.POSITIVE_INFINITY);
         this.title.showProgress(0.95, 'Spreading the light…');
         if (!this.options.flatLight)
             this.lightField.update([this.player.position.x, this.player.position.z], Number.POSITIVE_INFINITY);
@@ -500,6 +518,7 @@ export class App {
         const focus: Vec2 = [this.player.position.x, this.player.position.z];
         this.layout.discover(chunkAt(focus[0], focus[1], worldConfig.chunkSize));
         this.streamer.update(focus, this.options.debugView ? Number.POSITIVE_INFINITY : 6);
+        this.standIns.update(focus, deltaSeconds, this.options.debugView ? Number.POSITIVE_INFINITY : 1.5);
         this.streamer.animate(this.seconds);
         if (!this.options.flatLight)
             this.lightField.update(focus, this.options.debugView ? Number.POSITIVE_INFINITY : 2.5);

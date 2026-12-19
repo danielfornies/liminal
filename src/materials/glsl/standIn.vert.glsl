@@ -1,0 +1,17 @@
+// What the stand-in's surface is and how it is lit: its colour from far off, the share of its place's sky
+// and ground fill that reaches it, and whether the sun does.
+attribute vec3 a_albedo;
+attribute vec2 a_light;
+varying vec3 v_albedo;
+varying vec2 v_light;
+varying vec3 v_worldPosition;
+varying vec3 v_worldNormal;
+
+void main() {
+    vec4 world = modelMatrix * vec4(position, 1.0);
+    v_worldPosition = world.xyz;
+    v_worldNormal = normalize(mat3(modelMatrix) * normal);
+    v_albedo = a_albedo;
+    v_light = a_light;
+    gl_Position = projectionMatrix * viewMatrix * world;
+}

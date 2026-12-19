@@ -1,10 +1,12 @@
 import {
     Color,
     DoubleSide,
+    LinearSRGBColorSpace,
     type Material,
     MeshBasicMaterial,
     MeshPhysicalMaterial,
     MeshStandardMaterial,
+    SRGBColorSpace,
     Vector2,
 } from 'three';
 import type { BatchSlot } from '../construction/MeshBatcher';
@@ -19,6 +21,7 @@ import type { EmissiveSpec, GlassSpec, MaterialSpec, StandardSpec } from './mate
 import type { SharedUniforms } from './sharedUniforms';
 import { patchSurface, patchUnlitFog } from './surfaceShader';
 import { type GpuTextures, toGpuTextures } from './textures/gpuTextures';
+import type { PixelImage } from './textures/TexelCanvas';
 import { TextureBaker } from './textures/TextureBaker';
 import { createVolumeMaterial } from './volumeMaterial';
 import { createWaterMaterial } from './waterMaterial';
@@ -41,10 +44,32 @@ export type MaterialRole = { castShadow: boolean; reflective: boolean; air: bool
 
 type DaylightMaterial = { material: MeshBasicMaterial; base: Color };
 
+/** Every this many texels are read to find an image's mean colour. */
+const meanStride = 7;
+
+/** An image's mean colour, linear. */
+const meanColor = ({ pixels, isColor }: PixelImage): Color => {
+    const sum = [0, 0, 0];
+    let count = 0;
+    const linear = new Color();
+    const space = isColor ? SRGBColorSpace : LinearSRGBColorSpace;
+    for (let index = 0; index < pixels.length; index += 4 * meanStride) {
+        linear.setRGB(pixels[index] / 255, pixels[index + 1] / 255, pixels[index + 2] / 255, space);
+        sum[0] += linear.r;
+        sum[1] += linear.g;
+        sum[2] += linear.b;
+        count++;
+    }
+    return new Color(sum[0] / count, sum[1] / count, sum[2] / count);
+};
+
 /** Builds every catalogue material once and hands them out by key. */
 export class MaterialLibrary {
     private readonly materials = new Map<MaterialKey, Material>();
     private readonly textures = new Map<unknown, GpuTextures>();
+    /** Each texture's mean colour, by the same keys as `textures`. */
+    private readonly textureMeans = new Map<unknown, Color>();
+    private readonly distantColors = new Map<MaterialKey, Color>();
     private readonly daylightMaterials: DaylightMaterial[] = [];
 
     constructor(
@@ -62,7 +87,10 @@ export class MaterialLibrary {
             await Promise.all(
                 textureKeys.map(async (key) => {
                     const set = await baker.bake(key);
-                    if (set) this.textures.set(TextureBaker.recipeOf(key), toGpuTextures(set, this.anisotropy));
+                    if (set) {
+                        this.textures.set(TextureBaker.recipeOf(key), toGpuTextures(set, this.anisotropy));
+                        this.textureMeans.set(TextureBaker.recipeOf(key), meanColor(set.map));
+                    }
                     onProgress(++done / textureKeys.length);
                 }),
             );
@@ -76,6 +104,16 @@ export class MaterialLibrary {
         const material = this.materials.get(key);
         if (!material) throw new Error(`Material ${key} is not built yet`);
         return material;
+    }
+
+    /** How a material reads from far off: its colour over the mean of its texture, linear. */
+    distantColor(key: MaterialKey): Color {
+        let color = this.distantColors.get(key);
+        if (!color) {
+            color = this.distantColorOf(materialCatalog[key]);
+            this.distantColors.set(key, color);
+        }
+        return color;
     }
 
     roleOf(key: MaterialKey): MaterialRole {
@@ -140,6 +178,20 @@ export class MaterialLibrary {
                 return createWaterMaterial(spec, this.shared);
             case 'volume':
                 return createVolumeMaterial(spec, this.shared);
+        }
+    }
+
+    private distantColorOf(spec: MaterialSpec): Color {
+        switch (spec.kind) {
+            case 'standard': {
+                const color = new Color(spec.color ?? 0xffffff);
+                const mean = spec.textures && this.textureMeans.get(spec.textures);
+                return mean ? color.multiply(mean) : color;
+            }
+            case 'emissive':
+                return new Color(spec.color).multiplyScalar(spec.luminance);
+            default:
+                return new Color(spec.color);
         }
     }
 

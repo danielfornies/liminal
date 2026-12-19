@@ -8,6 +8,7 @@ patches that read all of it are in [`../materials/AGENTS.md`](../materials/AGENT
 | --- | --- |
 | `atmosphere/`, `AtmosphereRig.ts`, `SkyDome.ts` | The atmosphere map that blends every zone's sky, fill, sun, fog and zenith round the player |
 | `EyeAdaptation.ts`, `PostProcessing.ts` | Exposure, glare, bloom, grade, heat shimmer and the dark of dread |
+| `DistanceBlur.ts` | The far distance melting into a soft blur |
 | `lightField/` | Baked spread of every fixture's light through the rooms, with one bounce, and the wall map that stops it |
 | `FixtureLights.ts`, `SpotLights.ts` | Real point lights for the nearest fixtures, and light in shapes: shafts, cones, pools and fans |
 | `PointReach.ts` | How far each point light gets past the walls, drawn once a frame into a tile around the lamp |
@@ -51,6 +52,12 @@ Two more rules keep bright surfaces from blinding:
   through the water's view factor, so a big pool is no brighter overhead than a small one.
 
 Floors share one planar reflection, and only the nearest ceiling fixtures get real point lights.
+
+The distance melts into a soft blur, the further the more (`distanceBlurConfig` in `DistanceBlur.ts`). A
+quarter-size copy of the far part of the view is blurred, each pixel weighted by its distance, so nothing
+near ever smears into the far. The film grade then mixes it in by depth. The sky stays sharp, so stars keep
+their points. Past the built chunks, rough stand-ins carry the world on into the haze (see
+[`../construction/AGENTS.md`](../construction/AGENTS.md)).
 
 The light field (`lightField/`) bakes how every fixture's light spreads through the rooms around it, walls
 casting their shadows. It then lets the light bounce once off the floors: a lit floor sends a share of its

@@ -14,6 +14,11 @@ export type QualityPreset = {
     geometryDetail: number;
     /** The share of each kind of particle's motes drawn: rain, dust, steam. Applies after a reload. */
     particles: number;
+    /**
+     * How far, in chunks, rough stand-ins carry the world on past the built chunks into the haze. Applies
+     * after a reload.
+     */
+    standInRadius: number;
 };
 
 export const qualityPresets = {
@@ -27,6 +32,7 @@ export const qualityPresets = {
         pointLights: 8,
         geometryDetail: 1,
         particles: 1,
+        standInRadius: 7,
     },
     medium: {
         pixelRatioMax: 1.25,
@@ -38,6 +44,7 @@ export const qualityPresets = {
         pointLights: 6,
         geometryDetail: 0.75,
         particles: 0.75,
+        standInRadius: 6,
     },
     low: {
         pixelRatioMax: 1,
@@ -49,6 +56,7 @@ export const qualityPresets = {
         pointLights: 4,
         geometryDetail: 0.5,
         particles: 0.5,
+        standInRadius: 5,
     },
 } as const satisfies Record<string, QualityPreset>;
 

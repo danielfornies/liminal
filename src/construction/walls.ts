@@ -48,6 +48,12 @@ export type WallSegment = {
 /** The arched head of an opening, spanning the whole opening from `start` to `end`. */
 export type ArchHead = { start: number; end: number; springing: number; crown: number };
 
+/**
+ * What the rules for a chunk's edge walls read: the chunk's plan, its ceiling and ground. A chunk being
+ * built is one, and so is the stand-in drawn for a chunk too far off to build.
+ */
+export type EdgeOwner = Pick<ChunkContext, 'info' | 'isOutdoor' | 'ceilingHeight' | 'size' | 'groundHeight'>;
+
 /** Splits a wall into full-height pieces between openings, header pieces above them and sills below. */
 export const wallSegments = (
     [from, to]: Vec2,
@@ -239,7 +245,7 @@ const edgeRunGeometry: Record<Side, Pick<WallRun, 'axis' | 'across'>> = {
 };
 
 /** The floor of the opening at `side`, above this chunk's floor plane: 0 unless it climbs to a higher one. */
-export const edgeOpeningLevel = (context: ChunkContext, side: Side): number =>
+export const edgeOpeningLevel = (context: EdgeOwner, side: Side): number =>
     context.info.edges[side].shape.kind === 'wall' ? 0 : context.info.edges[side].level;
 
 /**
@@ -256,7 +262,7 @@ const isLevelEdge = (context: ChunkContext, side: Side): boolean => {
  * joins. A room that climbs to a raised opening lifts its own ceiling to clear it, so only the other
  * room's ceiling counts there.
  */
-export const edgeOpeningHeight = (context: ChunkContext, side: Side): number => {
+export const edgeOpeningHeight = (context: EdgeOwner, side: Side): number => {
     const { shape, neighbor, level, rise } = context.info.edges[side];
     const neighborZone = zones[neighbor.zone];
     const neighborLevel = level - rise;
@@ -281,7 +287,7 @@ export const edgeOpeningHeight = (context: ChunkContext, side: Side): number => 
  * façade at least a little above the neighbour's ceiling, or above the top of a neighbouring façade that
  * stands higher, so no roof or hidden wall back ever shows over it. It always clears its opening.
  */
-export const edgeWallHeight = (context: ChunkContext, side: Side): number => {
+export const edgeWallHeight = (context: EdgeOwner, side: Side): number => {
     const { neighbor, rise, level, shape } = context.info.edges[side];
     const openingTop =
         shape.kind === 'wall' || shape.kind === 'open' ? 0 : level + edgeOpeningHeight(context, side) + 0.3;
@@ -301,7 +307,7 @@ export const edgeWallHeight = (context: ChunkContext, side: Side): number => {
  * Where this chunk's half of the wall on `side` stands from: below the lowest open ground along it, so
  * none of the ground's slope shows under the wall, or the floor plane.
  */
-export const edgeWallFoot = (context: ChunkContext, side: Side): number => {
+export const edgeWallFoot = (context: EdgeOwner, side: Side): number => {
     if (!context.info.ground) return 0;
 
     let lowest = 0;
@@ -310,6 +316,12 @@ export const edgeWallFoot = (context: ChunkContext, side: Side): number => {
         lowest = Math.min(lowest, context.groundHeight([clamp(x, 0, context.size), clamp(z, 0, context.size)]));
     }
     return lowest < -0.01 ? lowest - 0.6 : 0;
+};
+
+/** Where the edge wall on `side` stands from: its foot, or lower under an opening sunk below the floor. */
+export const edgeWallBottom = (context: EdgeOwner, side: Side): number => {
+    const level = edgeOpeningLevel(context, side);
+    return Math.min(edgeWallFoot(context, side), level - 0.3 < 0 ? level - 0.3 : 0);
 };
 
 /**
@@ -397,7 +409,7 @@ export const buildEdgeWall = (context: ChunkContext, side: Side): void => {
     const arch = edgeArch(context, side);
     const level = edgeOpeningLevel(context, side);
     const height = arch?.springing ?? level + edgeOpeningHeight(context, side);
-    const foot = Math.min(edgeWallFoot(context, side), level - 0.3 < 0 ? level - 0.3 : 0);
+    const foot = edgeWallBottom(context, side);
     buildWallRun(context, {
         ...edgeRunGeometry[side],
         along: [0, worldConfig.chunkSize],

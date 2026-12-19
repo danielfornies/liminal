@@ -1,9 +1,12 @@
+import { worldConfig } from '../design/worldConfig';
+import type { MaterialKey } from '../materials/materialCatalog';
 import { recordOf } from '../shared/objects';
 import { rectsOverlap, subtractRects } from '../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import { sides } from '../types/world';
 import type { ChunkContext } from './ChunkContext';
 import { addEdgeDoors } from './elements/doors';
+import type { MeshBatcher } from './MeshBatcher';
 import type { Quad } from './quads';
 import { planCorners, softenRoom } from './softening';
 import { groundHeight, isFlat, type TerrainShape } from './terrain';
@@ -21,9 +24,8 @@ const groundNormal = (terrain: TerrainShape, [x, z]: Vec2): Vec3 => {
 };
 
 /** Vertical strips along the chunk border, down from the ground, so seams with a neighbour never gape. */
-const buildSkirts = (context: ChunkContext, count: number): void => {
-    const { size, mesh, terrain } = context;
-    const { floor } = context.info.zone.materials;
+const buildSkirts = (mesh: MeshBatcher, terrain: TerrainShape, floor: MaterialKey, count: number): void => {
+    const size = worldConfig.chunkSize;
     const step = size / count;
     const skirt = (from: Vec2, to: Vec2, normal: Vec3) => {
         const [h0, h1] = [groundHeight(terrain, from), groundHeight(terrain, to)];
@@ -48,11 +50,19 @@ const buildSkirts = (context: ChunkContext, count: number): void => {
     }
 };
 
-/** Rolling ground as a smooth grid, with level pieces where holes cut it. */
-const buildTerrain = (context: ChunkContext): void => {
-    const { size, mesh, terrain } = context;
-    const { floor } = context.info.zone.materials;
-    const count = Math.round(size / terrainCellMeters);
+/**
+ * Rolling ground as a smooth grid of cells about `cellMeters` across, with level pieces where holes cut
+ * it, and skirts round its border.
+ */
+export const buildGround = (
+    mesh: MeshBatcher,
+    terrain: TerrainShape,
+    floor: MaterialKey,
+    cellMeters: number,
+    holes: readonly Rect[] = [],
+): void => {
+    const size = worldConfig.chunkSize;
+    const count = Math.round(size / cellMeters);
     const step = size / count;
     const heights = Array.from({ length: (count + 1) ** 2 }, (_, index) =>
         groundHeight(terrain, [(index % (count + 1)) * step, Math.floor(index / (count + 1)) * step]),
@@ -61,8 +71,8 @@ const buildTerrain = (context: ChunkContext): void => {
     for (let j = 0; j < count; j++) {
         for (let i = 0; i < count; i++) {
             const cell: Rect = { x0: i * step, z0: j * step, x1: (i + 1) * step, z1: (j + 1) * step };
-            if (context.floorHoles.some((hole) => rectsOverlap(hole, cell))) {
-                for (const piece of subtractRects(cell, context.floorHoles)) mesh.level(floor, piece, 0);
+            if (holes.some((hole) => rectsOverlap(hole, cell))) {
+                for (const piece of subtractRects(cell, holes)) mesh.level(floor, piece, 0);
                 continue;
             }
             const points: Vec2[] = [
@@ -81,7 +91,7 @@ const buildTerrain = (context: ChunkContext): void => {
             mesh.smoothQuad(floor, corners, [na, nb, nc, nd]);
         }
     }
-    buildSkirts(context, count);
+    buildSkirts(mesh, terrain, floor, count);
 };
 
 /**
@@ -95,7 +105,7 @@ export const buildShell = (context: ChunkContext): void => {
     if (isFlat(context.terrain)) {
         for (const rect of subtractRects(area, context.floorHoles)) mesh.level(floor, rect, 0);
     } else {
-        buildTerrain(context);
+        buildGround(mesh, context.terrain, floor, terrainCellMeters, context.floorHoles);
     }
     if (!context.isOutdoor) {
         for (const rect of subtractRects(area, context.ceilingHoles)) mesh.level(ceiling, rect, ceilingHeight, 'down');

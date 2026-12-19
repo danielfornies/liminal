@@ -273,6 +273,33 @@ export class WorldLayout {
     /** What a builder needs for this chunk. Commits the chunk, so it stays as built. */
     commitInfo(coordinates: ChunkCoordinates): ChunkInfo {
         this.commit(coordinates);
+        return this.plannedInfo(coordinates);
+    }
+
+    /**
+     * What a builder would get for this chunk as the plan stands, without committing it, for a glimpse of a
+     * place not yet built. Until it is committed, the rules may still answer otherwise.
+     */
+    plannedInfo(coordinates: ChunkCoordinates): ChunkInfo {
+        return this.memoised(() => this.infoOf(coordinates));
+    }
+
+    /**
+     * Runs `read` with the rules' answers remembered, as reading one chunk's plan asks the same of its
+     * neighbours many times over. `read` must not change the save, or what is remembered would go stale.
+     */
+    private memoised<T>(read: () => T): T {
+        if (this.memo) return read();
+
+        this.memo = { chunks: new Map(), elevations: new Map() };
+        try {
+            return read();
+        } finally {
+            this.memo = undefined;
+        }
+    }
+
+    private infoOf(coordinates: ChunkCoordinates): ChunkInfo {
         const record = this.chunk(coordinates);
         const archetype: Archetype = archetypes[record.archetype];
         return {

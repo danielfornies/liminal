@@ -38,6 +38,10 @@ When a chunk is built, its answers are committed to the save, its floor height w
 levels existed stand at 0). Places you have visited never change, even if you edit the rules later. Only
 unvisited places pick up new rules. Architect edits write straight to the save.
 
+Places too far off to build are still seen, as rough stand-ins (`construction/standIn.ts`). They read the
+plan through `plannedInfo`, which commits nothing, so a place glimpsed from afar is decided only when it is
+built.
+
 ## The journey
 
 Every world is one long walk (`journey.ts`). From the bedroom door a band of places, several rooms wide,

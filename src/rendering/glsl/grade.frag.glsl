@@ -12,6 +12,11 @@ uniform float u_heat;
 uniform sampler2D tDepth;
 uniform float u_cameraNear;
 uniform float u_cameraFar;
+// The far part of the view, blurred: see `DistanceBlurPass`.
+uniform sampler2D tDistance;
+uniform float u_distanceStart;
+uniform float u_distanceEnd;
+uniform float u_distanceStrength;
 uniform float u_softness;
 uniform float u_glow;
 uniform float u_fade;
@@ -35,6 +40,12 @@ float bayer(vec2 cell) {
     return bayer2(cell * 0.5) * 0.25 + bayer2(cell);
 }
 
+// Metres from the eye to what the view shows at `uv`.
+float viewDistanceAt(vec2 uv) {
+    float depth = texture2D(tDepth, uv).r;
+    return u_cameraNear * u_cameraFar / (u_cameraFar - depth * (u_cameraFar - u_cameraNear));
+}
+
 vec3 sampleAberrated(vec2 uv, vec2 aberration) {
     return vec3(
         texture2D(tDiffuse, uv - aberration).r,
@@ -52,9 +63,7 @@ void main() {
     // Heat rising off hot ground: far things, and the sky low over them, waver in fine ripples running
     // upwards, while what is near the eye stays still.
     if (u_heat > 0.001) {
-        float depth = texture2D(tDepth, v_uv).r;
-        float viewDistance = u_cameraNear * u_cameraFar / (u_cameraFar - depth * (u_cameraFar - u_cameraNear));
-        float far = smoothstep(7.0, 38.0, viewDistance);
+        float far = smoothstep(7.0, 38.0, viewDistanceAt(v_uv));
         vec2 ripple = vec2(uv.x * u_resolution.x / u_resolution.y, uv.y) * vec2(31.0, 47.0);
         float rising = ripple.y - u_time * 4.1;
         vec2 waver = vec2(
@@ -89,6 +98,14 @@ void main() {
     vec3 softChroma = blur - dot(blur, lumaWeights);
     vec3 sharpChroma = color - dot(color, lumaWeights);
     color += (softChroma - sharpChroma) * u_chromaBleed;
+
+    // The distance melts into a soft haze: far things blur, the further the more, into the far things
+    // round them. The sky stays sharp.
+    vec4 distant = texture2D(tDistance, uv);
+    if (texture2D(tDepth, uv).r < 1.0 && distant.a > 1e-3) {
+        float melt = smoothstep(u_distanceStart, u_distanceEnd, viewDistanceAt(uv)) * u_distanceStrength;
+        color = mix(color, distant.rgb / distant.a, melt);
+    }
 
     // Glow: the light parts of the blur screened over the picture, so bright things bleed into the air
     // around them in a warm halo.
