@@ -231,7 +231,9 @@ A finish may also give its wing a light of its own (`grade` on `ZoneFinish`, see
 offices are yellow throughout, but mustard among the wallpaper, a sickly yellow-green over the lino, a paler
 cream among the fabric panels and honey along the panelling. The store's and the city's wings have colours of
 their own too: mustard tile in the store sinks into old-kitchen mustard, yellow brick on the streets into
-sodium orange, and rusted alleys into a red like old blood.
+sodium orange, and rusted alleys into a red like old blood. Out in the open, autumn birch turns the forest's
+moss to amber, violet cliffs give the canyon a lavender shade, and the salt flats a cold blue in the desert's
+ochre.
 
 ## Moods
 

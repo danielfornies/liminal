@@ -10,10 +10,23 @@ export const outdoorZones = {
         wainscotHeight: 0,
         form: { cornerRadius: 2.4, edgeRadius: 0.02 },
         materials: { floor: 'grass', ceiling: 'plaster', wallLower: 'panelConcrete', wallUpper: 'panelConcrete' },
-        // The blocks that wall the lots in: pebbledash, or old brick.
+        // The blocks that wall the lots in: pebbledash under a cold grey-blue, or old brick under a warm brown.
+        // The panel blocks' own lots sink into an overcast grey-green.
         finishes: [
-            { floor: 'grass', ceiling: 'plaster', wallLower: 'fieldRender', wallUpper: 'fieldRender' },
-            { floor: 'grass', ceiling: 'plaster', wallLower: 'fieldBrick', wallUpper: 'fieldBrick' },
+            {
+                floor: 'grass',
+                ceiling: 'plaster',
+                wallLower: 'fieldRender',
+                wallUpper: 'fieldRender',
+                grade: { tint: [0.98, 0.99, 1.01], shade: [0.88, 0.93, 1] },
+            },
+            {
+                floor: 'grass',
+                ceiling: 'plaster',
+                wallLower: 'fieldBrick',
+                wallUpper: 'fieldBrick',
+                grade: { tint: [1.02, 0.99, 0.95], shade: [1, 0.9, 0.82] },
+            },
         ],
         terrain: { amplitude: 0.7 },
         edges: { open: 0.9, wide: 0.1 },
@@ -28,7 +41,7 @@ export const outdoorZones = {
             exposure: 1,
             darkness: 0.15,
             reflection: { intensity: 0 },
-            grade: { tint: [1, 0.99, 0.97], saturation: 0.75, contrast: 1, vignette: 0.5 },
+            grade: { tint: [1, 0.99, 0.97], shade: [0.9, 0.97, 0.9], saturation: 0.75, contrast: 1, vignette: 0.5 },
             // Dead leaves and litter tumbling across the lots in the gusts.
             particles: { dust: 0.05, leaves: 0.025, seeds: 0.05, veils: 0.08 },
             weather: { wind: 1 },
@@ -42,10 +55,23 @@ export const outdoorZones = {
         wainscotHeight: 0,
         form: { cornerRadius: 3, arches: true, facade: 'souk', edgeRadius: 0.11 },
         materials: { floor: 'sand', ceiling: 'plaster', wallLower: 'sandstone', wallUpper: 'sandstone' },
-        // Mud walls, whitewashed or brown, or the crust of a salt flat.
+        // Mud walls, whitewashed or brown, their shade gone rust, or the crust of a salt flat, its shade gone
+        // a cold blue. The dunes' own shade is ochre.
         finishes: [
-            { floor: 'sand', ceiling: 'plaster', wallLower: 'adobe', wallUpper: 'adobeWhite' },
-            { floor: 'sand', ceiling: 'plaster', wallLower: 'saltCrust', wallUpper: 'saltCrust' },
+            {
+                floor: 'sand',
+                ceiling: 'plaster',
+                wallLower: 'adobe',
+                wallUpper: 'adobeWhite',
+                grade: { tint: [1.05, 0.99, 0.92], shade: [1.02, 0.84, 0.74] },
+            },
+            {
+                floor: 'sand',
+                ceiling: 'plaster',
+                wallLower: 'saltCrust',
+                wallUpper: 'saltCrust',
+                grade: { tint: [1, 1, 1.02], shade: [0.86, 0.94, 1.05] },
+            },
         ],
         terrain: { amplitude: 2.2 },
         edges: { open: 1 },
@@ -59,7 +85,7 @@ export const outdoorZones = {
             environment: { intensity: 0.35 },
             exposure: 0.72,
             reflection: { intensity: 0 },
-            grade: { tint: [1.04, 1, 0.94], saturation: 1, contrast: 1.06, vignette: 0.4 },
+            grade: { tint: [1.04, 1, 0.94], shade: [1, 0.9, 0.76], saturation: 1, contrast: 1.06, vignette: 0.4 },
             particles: { sand: 0.4, veils: 0.3, dust: 0.12 },
             weather: { wind: 1, heat: 1 },
         },

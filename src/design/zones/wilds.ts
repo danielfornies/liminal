@@ -15,10 +15,23 @@ export const wildZones = {
         wainscotHeight: 1.4,
         form: { cornerRadius: 3.2, edgeRadius: 0.08 },
         materials: { floor: 'forestFloor', ceiling: 'plaster', wallLower: 'mossStone', wallUpper: 'forestThicket' },
-        // Birch trunks packed shoulder to shoulder, or a bank of roots under autumn leaf, or fern.
+        // Birch trunks packed shoulder to shoulder under autumn leaf, sinking into amber and rust, or a bank
+        // of roots under fern, into a deep blue-green. The forest's own shadows are moss.
         finishes: [
-            { floor: 'forestFloor', ceiling: 'plaster', wallLower: 'birchWall', wallUpper: 'thicketAutumn' },
-            { floor: 'forestFloor', ceiling: 'plaster', wallLower: 'rootBank', wallUpper: 'thicketFern' },
+            {
+                floor: 'forestFloor',
+                ceiling: 'plaster',
+                wallLower: 'birchWall',
+                wallUpper: 'thicketAutumn',
+                grade: { tint: [1.03, 0.99, 0.92], shade: [1.02, 0.88, 0.72] },
+            },
+            {
+                floor: 'forestFloor',
+                ceiling: 'plaster',
+                wallLower: 'rootBank',
+                wallUpper: 'thicketFern',
+                grade: { tint: [0.92, 1.02, 0.97], shade: [0.76, 1, 0.9] },
+            },
         ],
         terrain: { amplitude: 1.1 },
         edges: { open: 0.9, wide: 0.1 },
@@ -33,7 +46,7 @@ export const wildZones = {
             exposure: 1.2,
             darkness: 0.85,
             reflection: { intensity: 0 },
-            grade: { tint: [0.93, 1.02, 0.94], saturation: 0.68, contrast: 1.12, vignette: 0.8 },
+            grade: { tint: [0.93, 1.02, 0.94], shade: [0.82, 1, 0.8], saturation: 0.68, contrast: 1.12, vignette: 0.8 },
             // Leaves let go by the canopy, and a few fireflies in the dark under it.
             particles: { dust: 0.18, leaves: 0.05, fireflies: 0.06, seeds: 0.07 },
             // The canopy breaks the wind: it moves the tops of the trees more than the air on the path.
@@ -48,10 +61,23 @@ export const wildZones = {
         wainscotHeight: 0,
         form: { cornerRadius: 1.4, facade: 'town' },
         materials: { floor: 'fairGround', ceiling: 'plaster', wallLower: 'fairFence', wallUpper: 'fairFence' },
-        // Hoardings in chalky paint or in teal, or rusted tin.
+        // Hoardings in chalky paint, gone a faded rose in the dusk, or in teal and rusted tin, gone teal. The
+        // fair's own shadows are lilac.
         finishes: [
-            { floor: 'fairGround', ceiling: 'plaster', wallLower: 'fairBoards', wallUpper: 'fairBoards' },
-            { floor: 'fairGround', ceiling: 'plaster', wallLower: 'fairTin', wallUpper: 'fairBoardsTeal' },
+            {
+                floor: 'fairGround',
+                ceiling: 'plaster',
+                wallLower: 'fairBoards',
+                wallUpper: 'fairBoards',
+                grade: { tint: [1.05, 0.97, 0.97], shade: [1, 0.86, 0.88] },
+            },
+            {
+                floor: 'fairGround',
+                ceiling: 'plaster',
+                wallLower: 'fairTin',
+                wallUpper: 'fairBoardsTeal',
+                grade: { tint: [0.99, 0.99, 1.02], shade: [0.8, 0.95, 1] },
+            },
         ],
         terrain: { amplitude: 0.25 },
         edges: { open: 0.75, wide: 0.2, wall: 0.05 },
@@ -66,7 +92,13 @@ export const wildZones = {
             exposure: 1.05,
             darkness: 0.55,
             reflection: { intensity: 0 },
-            grade: { tint: [1.05, 0.97, 0.97], saturation: 0.78, contrast: 1.06, vignette: 0.6 },
+            grade: {
+                tint: [1.05, 0.97, 0.97],
+                shade: [0.96, 0.84, 1],
+                saturation: 0.78,
+                contrast: 1.06,
+                vignette: 0.6,
+            },
             particles: { dust: 0.08, leaves: 0.035, seeds: 0.03 },
             weather: { wind: 0.75 },
         },
@@ -80,10 +112,23 @@ export const wildZones = {
         wainscotHeight: 0,
         form: { cornerRadius: 2.6, edgeRadius: 0.11 },
         materials: { floor: 'canyonSand', ceiling: 'plaster', wallLower: 'canyonRock', wallUpper: 'canyonRock' },
-        // The same cliffs in violet and buff sandstone.
+        // The same cliffs in violet and buff sandstone, their shade lavender or a dusty rose. The red rock's own
+        // shade is rust.
         finishes: [
-            { floor: 'canyonSand', ceiling: 'plaster', wallLower: 'canyonRockViolet', wallUpper: 'canyonRockBuff' },
-            { floor: 'canyonSand', ceiling: 'plaster', wallLower: 'canyonRockBuff', wallUpper: 'canyonRockViolet' },
+            {
+                floor: 'canyonSand',
+                ceiling: 'plaster',
+                wallLower: 'canyonRockViolet',
+                wallUpper: 'canyonRockBuff',
+                grade: { tint: [1.04, 0.98, 0.95], shade: [0.94, 0.86, 1] },
+            },
+            {
+                floor: 'canyonSand',
+                ceiling: 'plaster',
+                wallLower: 'canyonRockBuff',
+                wallUpper: 'canyonRockViolet',
+                grade: { tint: [1.06, 0.97, 0.93], shade: [1, 0.86, 0.88] },
+            },
         ],
         terrain: { amplitude: 0.5 },
         // The canyon runs on through slots in the rock, and only rarely opens out.
@@ -101,7 +146,7 @@ export const wildZones = {
             exposure: 1,
             darkness: 0.35,
             reflection: { intensity: 0 },
-            grade: { tint: [1.07, 0.98, 0.9], saturation: 1, contrast: 1.12, vignette: 0.55 },
+            grade: { tint: [1.07, 0.98, 0.9], shade: [1, 0.9, 0.8], saturation: 1, contrast: 1.12, vignette: 0.55 },
             particles: { dust: 0.22, sand: 0.1, veils: 0.12 },
             // Funnelled between the walls, the wind blows hard down the slot.
             weather: { wind: 0.65, heat: 0.15 },
@@ -116,10 +161,23 @@ export const wildZones = {
         // Rock curves into rock: no corner, no edge where a wall meets the roof or the floor.
         form: { cornerRadius: 3.2, ceilingCove: 2.6, floorCove: 0.8, edgeRadius: 0.11 },
         materials: { floor: 'caveFloor', ceiling: 'caveRock', wallLower: 'caveRockWet', wallUpper: 'caveRock' },
-        // Banded limestone, or dark blocky basalt.
+        // Banded limestone, going a cold grey-blue in the dark, or dark blocky basalt, blue-black. The caves'
+        // own rock sinks into earth brown.
         finishes: [
-            { floor: 'caveFloor', ceiling: 'caveLimestone', wallLower: 'caveLimestone', wallUpper: 'caveLimestone' },
-            { floor: 'caveFloor', ceiling: 'caveBasalt', wallLower: 'caveBasalt', wallUpper: 'caveBasalt' },
+            {
+                floor: 'caveFloor',
+                ceiling: 'caveLimestone',
+                wallLower: 'caveLimestone',
+                wallUpper: 'caveLimestone',
+                grade: { tint: [0.99, 1, 1.01], shade: [0.88, 0.94, 1] },
+            },
+            {
+                floor: 'caveFloor',
+                ceiling: 'caveBasalt',
+                wallLower: 'caveBasalt',
+                wallUpper: 'caveBasalt',
+                grade: { tint: [0.97, 0.99, 1.03], shade: [0.82, 0.88, 1] },
+            },
         ],
         // Caverns give onto one another through gaps in the rock, or squeeze down to a crawl.
         edges: { wide: 0.5, door: 0.2, open: 0.15, wall: 0.15 },
@@ -135,7 +193,7 @@ export const wildZones = {
             exposure: 1.25,
             darkness: 0.95,
             reflection: { intensity: 0.35 },
-            grade: { tint: [1, 0.98, 0.95], saturation: 0.72, contrast: 1.15, vignette: 0.85 },
+            grade: { tint: [1, 0.98, 0.95], shade: [1, 0.92, 0.82], saturation: 0.72, contrast: 1.15, vignette: 0.85 },
             particles: { dust: 0.12, drips: 0.5 },
         },
     },
