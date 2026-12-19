@@ -66,6 +66,19 @@ const textures = {
     grassTuft: recipe(() => grassTuftTexture({ seed: 8212, color: hex('#26381a'), tip: hex('#6f8a3c') })),
     dryTuft: recipe(() => grassTuftTexture({ seed: 8213, color: hex('#6b5a36'), tip: hex('#c9b27a') })),
     moss: recipe(() => mossTexture({ seed: 8214, color: hex('#1f3316'), tint: hex('#5d7a2a') })),
+    zellige: tiles({
+        seed: 8303,
+        size: 512,
+        columns: 8,
+        rows: 8,
+        swatches: swatches(['#2f6b62', 4], ['#d9cfb8', 3], ['#2b4f78', 2], ['#7a8f5a', 1], ['#a8552f', 1]),
+        groutWidth: 0.08,
+        bevelWidth: 0.1,
+        grout: grout('#bfae8e', 0.95),
+        roughnessRange: [0.25, 0.5],
+        brightnessJitter: 0.15,
+        grime: 0.55,
+    }),
 };
 
 /** Sand, grass, gravel and leaf litter under an open sky, the walls that rise out of them, and the woods. */
@@ -86,6 +99,11 @@ export const outdoorMaterials = {
     foliageOlive: { ...plain('#2f3a1f', 0.85), sway: 0.12 },
     fern: { ...plain('#2c4223', 0.7), sway: 0.06 },
     deadwood: plain('#4a4238', 0.95),
+    /** Glazed tilework round a doorway or over a dome, its colours dulled by sand. */
+    zellige: { kind: 'standard', textures: textures.zellige, repeatMeters: [0.8, 0.8] },
+    /** Painted doors and shutters of the desert quarter, the paint gone chalky. */
+    doorBlue: plain('#2e5872', 0.75),
+    doorGreen: plain('#3a5f4d', 0.75),
     /** A pale toadstool cap, the only bright thing on the forest floor. */
     toadstool: plain('#c9bfa6', 0.55),
     /** Pebbledash and brick for the lots' walls, in the finishes of a wing. */

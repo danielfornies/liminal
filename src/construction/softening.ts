@@ -116,13 +116,30 @@ const cornerShape = (context: ChunkContext, corner: Corner): CornerShape => {
     return radius === undefined ? { kind: 'sharp' } : { kind: 'round', radius };
 };
 
+/** How each corner of a room is finished. */
+export type CornerPlan = Record<Corner, CornerShape>;
+
 /** Decides every corner before the edge walls go up, so their colliders do not count as clutter. */
-export const planCorners = (context: ChunkContext): Record<Corner, CornerShape> => ({
+export const planCorners = (context: ChunkContext): CornerPlan => ({
     ne: cornerShape(context, 'ne'),
     se: cornerShape(context, 'se'),
     sw: cornerShape(context, 'sw'),
     nw: cornerShape(context, 'nw'),
 });
+
+/**
+ * Where the wall at `side` runs straight, in metres along it from its lower coordinate: between the
+ * rounded corners at its ends, or the faces of the walls it meets.
+ */
+export const straightSpan = (plan: CornerPlan, side: Side): Vec2 => {
+    const { from, to, increasing } = sideLayout[side];
+    const reach = (corner: Corner): number => {
+        const shape = plan[corner];
+        return shape.kind === 'round' ? half + shape.radius : shape.kind === 'sharp' ? half : 0;
+    };
+    const [low, high] = increasing ? [from, to] : [to, from];
+    return [reach(low), size - reach(high)];
+};
 
 const arcCenter = (corner: Corner, radius: number): Vec2 => {
     const { point, diagonal } = cornerLayout[corner];
@@ -224,7 +241,7 @@ const sideEnd = (shape: CornerShape, nearStart: boolean): number => {
  */
 const perimeter = (
     context: ChunkContext,
-    shapes: Record<Corner, CornerShape>,
+    shapes: CornerPlan,
     blocked: Record<Side, Vec2[]>,
 ): { stations: Station[]; covered: boolean[] } => {
     const stations: Station[] = [];
@@ -414,7 +431,7 @@ const blockedBy = (
 };
 
 /** Coves under the ceiling and along the floor, where the zone asks for them. Indoors only. */
-const buildCoves = (context: ChunkContext, shapes: Record<Corner, CornerShape>): void => {
+const buildCoves = (context: ChunkContext, shapes: CornerPlan): void => {
     if (context.isOutdoor) return;
 
     const { form, materials } = context.info.zone;
@@ -452,7 +469,7 @@ const buildCoves = (context: ChunkContext, shapes: Record<Corner, CornerShape>):
 };
 
 /** Rounds the planned corners and runs the coves. Call after the edge walls are up. */
-export const softenRoom = (context: ChunkContext, shapes: Record<Corner, CornerShape>): void => {
+export const softenRoom = (context: ChunkContext, shapes: CornerPlan): void => {
     for (const corner of corners) {
         const shape = shapes[corner];
         if (shape.kind === 'round') buildRoundedCorner(context, corner, shape.radius);

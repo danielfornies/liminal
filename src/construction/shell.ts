@@ -6,6 +6,7 @@ import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import { sides } from '../types/world';
 import type { ChunkContext } from './ChunkContext';
 import { addEdgeDoors } from './elements/doors';
+import { buildFacade } from './elements/facades';
 import type { MeshBatcher } from './MeshBatcher';
 import { planCorners, softenRoom } from './softening';
 import { groundHeight, isFlat, soilAt, type TerrainShape } from './terrain';
@@ -180,7 +181,8 @@ export const buildGround = (
 
 /**
  * Floor (or ground) and ceiling, minus the holes elements cut into them, a roof over it all indoors, and the
- * chunk's four edge walls, their corners rounded and their joints coved as the zone's form asks.
+ * chunk's four edge walls, their corners rounded and their joints coved as the zone's form asks, and
+ * outdoors dressed as the fronts of buildings.
  */
 export const buildShell = (context: ChunkContext): void => {
     const { size, ceilingHeight, mesh } = context;
@@ -208,4 +210,5 @@ export const buildShell = (context: ChunkContext): void => {
             wall: edgeWallHeight(context, side),
         })),
     );
+    for (const side of sides) buildFacade(context, side, corners);
 };

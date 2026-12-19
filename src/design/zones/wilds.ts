@@ -46,7 +46,7 @@ export const wildZones = {
         enclosure: 'outdoor',
         ceilingHeight: 6,
         wainscotHeight: 0,
-        form: { cornerRadius: 1.4 },
+        form: { cornerRadius: 1.4, facade: 'town' },
         materials: { floor: 'fairGround', ceiling: 'plaster', wallLower: 'fairFence', wallUpper: 'fairFence' },
         // Hoardings in chalky paint or in teal, or rusted tin.
         finishes: [

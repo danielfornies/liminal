@@ -91,7 +91,8 @@ from another.
   path with arrows on the floor between staged room sets, a self-serve warehouse of pallet racking, a bed
   department, and the checkouts.
 - **Abandoned fair** (`fair.ts`, family `fairground`, which runs into the empty lots and the forest): a
-  midway of stalls under festoons, a carousel, a big wheel and the dodgems, almost every bulb dead.
+  midway of stalls under festoons, a carousel, a big wheel and the dodgems, almost every bulb dead. The
+  carousel's canopy may hang torn and the wheel's gondolas stick askew, with one fallen behind it.
 
 ## Rooms of every place
 

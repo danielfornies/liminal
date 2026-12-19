@@ -86,13 +86,26 @@ export type Soundscape = {
     eventsPerMinute: number;
 };
 
+export const facadeStyles = ['souk', 'town'] as const;
+/**
+ * The buildings an outdoor zone's walls are dressed as, house by house: an old quarter of plastered
+ * houses, arched doors and towers in the desert, or the shopfronts and gabled houses of a small town.
+ */
+export type FacadeStyle = (typeof facadeStyles)[number];
+
 /**
  * How a zone softens the box of its rooms. Where two solid walls meet, the corner rounds off over
  * `cornerRadius` metres. Indoors, `ceilingCove` curves the walls into the ceiling and `floorCove` into
  * the floor, each over that many metres. With `arches`, wide openings to or from the zone get an arched
- * head. Left out, edges stay sharp.
+ * head. Outdoors, `facade` dresses the walls as fronts of buildings. Left out, edges stay sharp and walls plain.
  */
-export type ZoneForm = { cornerRadius?: number; ceilingCove?: number; floorCove?: number; arches?: boolean };
+export type ZoneForm = {
+    cornerRadius?: number;
+    ceilingCove?: number;
+    floorCove?: number;
+    arches?: boolean;
+    facade?: FacadeStyle;
+};
 
 /** What a zone's shell is made of: its floor, its ceiling, and its walls below and above the wainscot. */
 export type ZoneMaterials = {

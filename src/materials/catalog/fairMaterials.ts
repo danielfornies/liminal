@@ -2,7 +2,8 @@ import { type MaterialSpec, recipe } from '../materialSpec';
 import { blackLacquerTexture, canvasTexture, corrugatedTinTexture, hoardingTexture } from '../textures/fairTextures';
 import { gravelTexture } from '../textures/groundTextures';
 import { plankTexture } from '../textures/patternTextures';
-import { glow, hex, plain } from './helpers';
+import { plasterTexture } from '../textures/surfaceTextures';
+import { glow, grout, hex, plain, swatches, tiles } from './helpers';
 
 const textures = {
     fairGround: recipe(() => gravelTexture({ seed: 131, color: hex('#6b5f4e') })),
@@ -14,12 +15,42 @@ const textures = {
     fairCanvasRed: recipe(() => canvasTexture({ seed: 8105, color: hex('#8a352e') })),
     fairCanvasBlue: recipe(() => canvasTexture({ seed: 8106, color: hex('#2f4468') })),
     fairLacquer: recipe(() => blackLacquerTexture({ seed: 8107, color: hex('#1a1517') })),
+    renderRose: recipe(() => plasterTexture({ seed: 8304, color: hex('#ad8276'), stain: 0.45 })),
+    renderOchre: recipe(() => plasterTexture({ seed: 8305, color: hex('#b38f55'), stain: 0.45 })),
+    renderSage: recipe(() => plasterTexture({ seed: 8306, color: hex('#87927a'), stain: 0.45 })),
+    weatherboard: recipe(() =>
+        plankTexture({ seed: 8307, color: hex('#7f8c88'), boards: 6, gap: 0.04, contrast: 0.32 }),
+    ),
+    slate: tiles({
+        seed: 8308,
+        size: 512,
+        columns: 6,
+        rows: 12,
+        staggered: true,
+        swatches: swatches(['#3a3d42', 5], ['#33363a', 3], ['#45484c', 2], ['#3c3a36', 1]),
+        groutWidth: 0.06,
+        bevelWidth: 0.2,
+        grout: grout('#1c1d1f', 0.95),
+        roughnessRange: [0.6, 0.85],
+        brightnessJitter: 0.12,
+        grime: 0.8,
+    }),
 };
 
-/** An abandoned fairground: trampled earth, board hoardings, canvas, tin, and paint gone chalky in the weather. */
+/**
+ * An abandoned fairground and the little town round it: trampled earth, board hoardings, canvas, tin,
+ * rendered and boarded house fronts, slate roofs, and paint gone chalky in the weather.
+ */
 export const fairMaterials = {
     fairGround: { kind: 'standard', textures: textures.fairGround, repeatMeters: [2.4, 2.4] },
     fairFence: { kind: 'standard', textures: textures.fairFence, repeatMeters: [2.4, 2.4] },
+    renderRose: { kind: 'standard', textures: textures.renderRose, repeatMeters: [3, 3] },
+    renderOchre: { kind: 'standard', textures: textures.renderOchre, repeatMeters: [3, 3] },
+    renderSage: { kind: 'standard', textures: textures.renderSage, repeatMeters: [3, 3] },
+    weatherboard: { kind: 'standard', textures: textures.weatherboard, repeatMeters: [2.4, 2.4] },
+    slate: { kind: 'standard', textures: textures.slate, repeatMeters: [1.2, 1.2] },
+    /** The dark oak of a timber-framed house front. */
+    oakBeam: plain('#3b2d22', 0.85),
     fairRed: plain('#8a2c26', 0.75),
     fairCream: plain('#d6cbb0', 0.8),
     fairTeal: plain('#2e625e', 0.7),

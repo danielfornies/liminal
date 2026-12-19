@@ -1,0 +1,328 @@
+import { worldConfig } from '../../design/worldConfig';
+import { zones } from '../../design/zones';
+import type { MaterialKey } from '../../materials/materialCatalog';
+import { hash, SeededRandom } from '../../shared/random';
+import { rectOf, rectsOverlap, subtractRects } from '../../shared/rect';
+import type { QuarterTurns, Rect, Vec2 } from '../../types/geometry';
+import type { Side } from '../../types/world';
+import type { ChunkContext } from '../ChunkContext';
+import { openSpanOf, wallFacePoint } from '../edgeFrame';
+import type { MeshBatcher } from '../MeshBatcher';
+import { type CornerPlan, straightSpan } from '../softening';
+import { edgeOpeningLevel, edgeOpeningTop, edgeWallHeight } from '../walls';
+
+const { chunkSize: size, wallHalfThickness } = worldConfig;
+
+/**
+ * Each side's frame: its quarter turns, so that the frame's +z points into the room, and whether its x runs
+ * against the edge's own coordinate.
+ */
+const sideFrames: Record<Side, { turns: QuarterTurns; mirrored: boolean }> = {
+    n: { turns: 0, mirrored: false },
+    e: { turns: 3, mirrored: false },
+    s: { turns: 2, mirrored: true },
+    w: { turns: 1, mirrored: true },
+};
+
+/** What a façade keeps clear round an opening, along the wall and above its head. */
+const openingMargin = { side: 0.35, head: 0.4 } as const;
+
+/** A piece of the façade's plane: `span` along it, `heights` up it. */
+export type FacadePatch = { span: Vec2; heights: Vec2 };
+
+/**
+ * One building along the façade, `span` metres along it. `street` is the highest ground in front of it,
+ * where its door sills sit, and `base` the lowest, which its plinth reaches down past. A bay over the
+ * wall's opening carries `passage`: the way through, which it builds round and over.
+ */
+export type Bay = { span: Vec2; street: number; base: number; passage?: FacadePatch };
+
+/**
+ * The inner face of one outdoor edge wall, as a façade is drawn on it: x runs along the wall, y up from the
+ * floor plane and z out of the wall's face into the room. Everything is drawn in that frame.
+ */
+export class FacadeSite {
+    readonly random: SeededRandom;
+    readonly mesh: MeshBatcher;
+    /** Where the wall runs straight, along x: the façade's extent. */
+    readonly span: Vec2;
+    /** The top of the wall, above the floor plane. */
+    readonly top: number;
+    /**
+     * How far behind the wall's face whatever rises above its top may reach: a dome or a tower stands back
+     * into the wall only over a roof lower than the wall, never over open ground beyond.
+     */
+    readonly backRoom: number;
+    /** The wall's opening, if it has one: along x, and from the wall's foot to its head. */
+    readonly opening: FacadePatch | null;
+
+    constructor(
+        readonly context: ChunkContext,
+        readonly side: Side,
+        corners: CornerPlan,
+    ) {
+        const { info } = context;
+        this.random = new SeededRandom(hash(info.worldSeed, info.coordinates.x, info.coordinates.z, 'facade', side));
+        this.mesh = context.mesh;
+        const [from, to] = straightSpan(corners, side);
+        this.span = this.toFacadeSpan([from + 0.05, to - 0.05]);
+        this.top = edgeWallHeight(context, side);
+        const { neighbor, rise } = info.edges[side];
+        const beyond = zones[neighbor.zone];
+        this.backRoom =
+            beyond.enclosure === 'indoor' && rise + beyond.ceilingHeight < this.top - 0.3 ? 3.2 : wallHalfThickness;
+        const open = openSpanOf(info.edges[side].shape);
+        this.opening = open
+            ? {
+                  span: this.toFacadeSpan(open),
+                  heights: [edgeOpeningLevel(context, side), edgeOpeningTop(context, side)],
+              }
+            : null;
+    }
+
+    /** Draws `drawing` in the façade's frame. */
+    draw(drawing: () => void): void {
+        const along = sideFrames[this.side].mirrored ? size : 0;
+        const [x, , z] = wallFacePoint(this.side, along, 0);
+        this.mesh.withFrame({ position: [x, z], turns: sideFrames[this.side].turns }, drawing);
+    }
+
+    /** Metres along the edge, from its lower coordinate, of `x` along the façade. */
+    private alongEdge(x: number): number {
+        return sideFrames[this.side].mirrored ? size - x : x;
+    }
+
+    private toFacadeSpan([a, b]: Vec2): Vec2 {
+        const [x0, x1] = [this.alongEdge(a), this.alongEdge(b)];
+        return [Math.min(x0, x1), Math.max(x0, x1)];
+    }
+
+    /** The floor in front of `span`, out to `depth` from the face, in chunk coordinates. */
+    private floorRect([x0, x1]: Vec2, depth: number): Rect {
+        const [ax, , az] = wallFacePoint(this.side, this.alongEdge(x0), 0, 0.02);
+        const [bx, , bz] = wallFacePoint(this.side, this.alongEdge(x1), 0, depth);
+        return rectOf(ax, az, bx, bz);
+    }
+
+    /** The ground just in front of the face at `x`. */
+    private groundAt(x: number): number {
+        const [px, , pz] = wallFacePoint(this.side, this.alongEdge(x), 0, 0.3);
+        return this.context.groundHeight([px, pz]);
+    }
+
+    /** The lowest and highest ground in front of `span`. */
+    groundRange([x0, x1]: Vec2): Vec2 {
+        const steps = Math.max(1, Math.ceil((x1 - x0) / 0.25));
+        const heights = Array.from({ length: steps + 1 }, (_, step) => this.groundAt(x0 + ((x1 - x0) * step) / steps));
+        return [Math.min(...heights), Math.max(...heights)];
+    }
+
+    /**
+     * Whether nothing stands in front of `span`, out to `depth` from the face: no furniture, structure, stair,
+     * floor above or below, or way kept clear. Whatever juts that far out goes only where this holds.
+     */
+    isFreeInFront(span: Vec2, depth: number): boolean {
+        const rect = this.floorRect(span, depth);
+        return (
+            this.context.isClear(rect) && this.context.placement.isFree(rect, { borderMargin: 0, ignoreDoorways: true })
+        );
+    }
+
+    /** Whether the patch keeps clear of the opening and its margin. */
+    isClearOfOpening(patch: FacadePatch): boolean {
+        const parts = this.parts(patch);
+        return parts.length === 1 && parts[0] === patch;
+    }
+
+    /** The pieces of `patch` left clear of the opening and its margin. */
+    private parts(patch: FacadePatch): FacadePatch[] {
+        const rect: Rect = { x0: patch.span[0], z0: patch.heights[0], x1: patch.span[1], z1: patch.heights[1] };
+        if (!this.opening) return [patch];
+
+        const { span, heights } = this.opening;
+        const keepOut: Rect = {
+            x0: span[0] - openingMargin.side,
+            z0: Number.NEGATIVE_INFINITY,
+            x1: span[1] + openingMargin.side,
+            z1: heights[1] + openingMargin.head,
+        };
+        if (!rectsOverlap(rect, keepOut)) return [patch];
+
+        return subtractRects(rect, [keepOut]).map((piece) => ({
+            span: [piece.x0, piece.x1],
+            heights: [piece.z0, piece.z1],
+        }));
+    }
+
+    /** Takes the patch of wall for something that juts out, unless something else is fixed there already. */
+    mount({ span, heights }: FacadePatch): boolean {
+        return this.context.mountOnWall(this.side, this.toFacadeSpan(span), heights);
+    }
+
+    /** A box over `patch`, from `depth[0]` to `depth[1]` out of the face, cut round the opening. */
+    slab(material: MaterialKey, patch: FacadePatch, [front, back]: Vec2 = [0, 0.03]): void {
+        for (const { span, heights } of this.parts(patch)) {
+            if (span[1] - span[0] < 0.02 || heights[1] - heights[0] < 0.02) continue;
+
+            this.mesh.box(material, [span[0], heights[0], front], [span[1], heights[1], back]);
+        }
+    }
+
+    /**
+     * A flat outline in the façade's plane (`[x, y]` points) given depth from `depth[0]` to `depth[1]` out of
+     * the face: an arch, a gable, a door's head.
+     */
+    shape(material: MaterialKey, outline: readonly Vec2[], depth: Vec2): void {
+        const left = Math.min(...outline.map(([x]) => x));
+        const bottom = Math.min(...outline.map(([, y]) => y));
+        // Drawn relative to its own corner, rounded to the centimetre, so equal shapes share one mesh.
+        const local = outline.map(
+            ([x, y]): Vec2 => [-Math.round((x - left) * 100) / 100, Math.round((y - bottom) * 100) / 100],
+        );
+        this.mesh.withFrame(
+            { position: [left, 0], turns: 3 },
+            () => this.mesh.extrudeSide(material, local, depth),
+            bottom,
+        );
+    }
+}
+
+/**
+ * How a style dresses a wall: the widths its buildings come in, and how it draws each, returning how far
+ * its front stands out of the wall. Between two neighbours at `x`, whatever runs down the joint stands on
+ * `face`, the further out of their two fronts.
+ */
+export type FacadeBuilder = {
+    bayWidths: Vec2;
+    drawBay: (site: FacadeSite, bay: Bay) => number;
+    drawJoint?: (site: FacadeSite, x: number, bays: readonly [Bay, Bay], face: number) => void;
+};
+
+/** The kinds of arch over a door or a window. */
+export type ArchKind = 'round' | 'pointed' | 'horseshoe' | 'flat';
+
+/**
+ * Points along an arch's head over `span`, springing at `springing`, from its left foot to its right: a
+ * half circle, two arcs meeting in a point, a horseshoe whose curve runs on past the half circle, or a
+ * flat lintel.
+ */
+export const archHead = (kind: ArchKind, [x0, x1]: Vec2, springing: number, segments: number): Vec2[] => {
+    const half = (x1 - x0) / 2;
+    const middle = (x0 + x1) / 2;
+    switch (kind) {
+        case 'flat':
+            return [
+                [x0, springing],
+                [x1, springing],
+            ];
+        case 'round':
+            return Array.from({ length: segments + 1 }, (_, index): Vec2 => {
+                const angle = Math.PI - (index / segments) * Math.PI;
+                return [middle + Math.cos(angle) * half, springing + Math.sin(angle) * half];
+            });
+        case 'horseshoe': {
+            // The circle runs a sixth of a turn past each springing, pinching in at the foot.
+            const over = Math.PI / 6;
+            const radius = half / Math.cos(over);
+            const center = springing + Math.sin(over) * radius;
+            return Array.from({ length: segments + 1 }, (_, index): Vec2 => {
+                const angle = Math.PI + over - (index / segments) * (Math.PI + 2 * over);
+                return [middle + Math.cos(angle) * radius, center + Math.sin(angle) * radius];
+            });
+        }
+        case 'pointed': {
+            // Two arcs, each centred on the far springing's side, meeting over the middle.
+            const radius = half * 1.6;
+            const rise = Math.sqrt(radius * radius - (radius - half) ** 2);
+            const steps = Math.max(2, Math.ceil(segments / 2));
+            const leftArc = Array.from({ length: steps + 1 }, (_, index): Vec2 => {
+                const along = (index / steps) * half;
+                const fromCenter = x0 + radius - (x0 + along);
+                return [x0 + along, springing + Math.sqrt(Math.max(0, radius * radius - fromCenter * fromCenter))];
+            });
+            leftArc[steps] = [middle, springing + rise];
+            const rightArc = leftArc
+                .slice(0, steps)
+                .reverse()
+                .map(([x, y]): Vec2 => [2 * middle - x, y]);
+            return [...leftArc, ...rightArc];
+        }
+    }
+};
+
+/**
+ * The opening under an arch: its jambs up from `bottom` to the springing, then the head, as one outline,
+ * in the façade's plane.
+ */
+export const archOpening = (kind: ArchKind, span: Vec2, [bottom, springing]: Vec2, segments: number): Vec2[] => [
+    [span[0], bottom],
+    ...archHead(kind, span, springing, segments),
+    [span[1], bottom],
+];
+
+/**
+ * A ring of voussoirs round the head of an arch, `ring` metres deep and standing `depth` out of the face,
+ * the stones alternating between `materials`.
+ */
+export const voussoirs = (
+    site: FacadeSite,
+    head: readonly Vec2[],
+    ring: number,
+    depth: Vec2,
+    materials: readonly MaterialKey[],
+): void => {
+    const middle = (head[0][0] + head[head.length - 1][0]) / 2;
+    const lowest = Math.min(...head.map(([, y]) => y));
+    for (let index = 0; index + 1 < head.length; index++) {
+        const [a, b] = [head[index], head[index + 1]];
+        const angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        // Outwards from the opening: away from the middle and up.
+        let [nx, ny] = [-Math.sin(angle), Math.cos(angle)];
+        const toward = [(a[0] + b[0]) / 2 - middle, (a[1] + b[1]) / 2 - lowest];
+        if (nx * toward[0] + ny * toward[1] < 0) [nx, ny] = [-nx, -ny];
+        site.mesh.orientedBox(
+            materials[index % materials.length],
+            [(a[0] + b[0]) / 2 + (nx * ring) / 2, (a[1] + b[1]) / 2 + (ny * ring) / 2, (depth[0] + depth[1]) / 2],
+            [length + 0.015, ring, depth[1] - depth[0]],
+            [0, 0, angle],
+        );
+    }
+};
+
+/**
+ * A pair of board shutters either side of a window over `span`, between `heights`, on a face `face` out
+ * from the wall: each shut, folded back against the wall, hanging from one hinge, or gone. Their boards are
+ * picked out with battens.
+ */
+export const shutters = (site: FacadeSite, paint: MaterialKey, span: Vec2, [bottom, top]: Vec2, face: number): void => {
+    const { mesh, random } = site;
+    const leaf = (span[1] - span[0]) / 2 + 0.02;
+    const height = top - bottom - 0.04;
+    for (const [index, edge] of [span[0], span[1]].entries()) {
+        const outward = index === 0 ? -1 : 1;
+        const state = random.weighted({ shut: 3, open: 3, hanging: 1, gone: 1 });
+        if (state === 'gone') continue;
+
+        const middle = (bottom + top) / 2;
+        if (state === 'hanging') {
+            mesh.orientedBox(
+                paint,
+                [edge - outward * leaf * 0.4, middle - 0.15, face + 0.06],
+                [leaf, height, 0.03],
+                [0, outward * 0.5, outward * random.range(0.2, 0.45)],
+            );
+            continue;
+        }
+        const [a, b] =
+            state === 'shut'
+                ? [Math.min(edge, edge - outward * leaf), Math.max(edge, edge - outward * leaf)]
+                : outward < 0
+                  ? [edge - leaf - 0.06, edge - 0.06]
+                  : [edge + 0.06, edge + leaf + 0.06];
+        const depth = state === 'shut' ? face + 0.02 : face;
+        mesh.box(paint, [a, bottom + 0.02, depth], [b, top - 0.02, depth + 0.03]);
+        for (const y of [bottom + 0.25, top - 0.25])
+            mesh.box(paint, [a + 0.03, y - 0.04, depth + 0.03], [b - 0.03, y + 0.04, depth + 0.045]);
+    }
+};

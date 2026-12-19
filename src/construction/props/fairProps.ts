@@ -1,5 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SeededRandom } from '../../shared/random';
+import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addBacklitPanel, type BacklitGlass } from '../elements/backlit';
@@ -156,31 +157,147 @@ const bulbFringe = (
     else draw('deadBulb');
 };
 
-/** A carousel's striped cone of a canopy, `radius` wide with its rim at `height`, and its scalloped valance. */
-const drawCanopy = (
+/** The cupola on top of a carousel's canopy, its crown at `peak`, and the gilt finial over it. */
+const drawCupola = (
     mesh: MeshBatcher,
     radius: number,
-    height: number,
+    peak: number,
     [paint, trim]: readonly [MaterialKey, MaterialKey],
 ): void => {
-    const segments = 16;
-    const apex: Vec3 = [0, height + radius * 0.35, 0];
-    const [up, down]: Vec3[] = [
-        [0, 1, 0],
-        [0, -1, 0],
-    ];
+    mesh.cylinder(trim, [0, 0], radius * 0.14, [peak - 0.1, peak + 0.35], { segments: 12 });
+    mesh.lathe(
+        paint,
+        [0, peak + 0.35, 0],
+        [
+            [radius * 0.17, 0],
+            [radius * 0.15, 0.12],
+            [radius * 0.07, 0.3],
+            [0.03, 0.45],
+            [0, 0.5],
+        ],
+        12,
+    );
+    mesh.tube('gold', [0, peak + 0.8, 0], [0, peak + 1.25, 0], 0.02, 5);
+    mesh.sphere('gold', [0, peak + 1.05, 0], 0.07, 8);
+};
+
+/** A cone's normal at `angle`, for a surface falling `slope` metres outwards for every metre up; `sign` -1 for its underside. */
+const coneNormal = (angle: number, slope: number, sign: 1 | -1): Vec3 => {
+    const length = Math.hypot(slope, 1) * sign;
+    return [(Math.cos(angle) * slope) / length, 1 / length, (Math.sin(angle) * slope) / length];
+};
+
+/**
+ * The canopy's cloth between `rings` (`[radius, height]`, from the rim inwards), in `stripes` alternating
+ * panels, both faces drawn, leaving out the panel `torn`.
+ */
+const canopyCloth = (
+    mesh: MeshBatcher,
+    rings: readonly Vec2[],
+    [paint, trim]: readonly [MaterialKey, MaterialKey],
+    stripes: number,
+    torn: number,
+): void => {
+    const slices = Math.max(1, Math.round(mesh.segments(48, 16) / stripes));
+    const segments = stripes * slices;
     for (let index = 0; index < segments; index++) {
-        const [a, b] = [index, index + 1].map((step) => onCircle((step / segments) * Math.PI * 2, radius, height));
-        const material = index % 2 ? trim : paint;
-        mesh.smoothTriangle(material, [apex, b, a], [up, up, up]);
-        mesh.smoothTriangle(material, [apex, a, b], [down, down, down]);
-        const angle = ((index + 0.5) / segments) * Math.PI * 2;
+        const stripe = Math.floor(index / slices);
+        if (stripe === torn) continue;
+
+        const material = stripe % 2 ? trim : paint;
+        const [a, b] = [index, index + 1].map((step) => (step / segments) * Math.PI * 2);
+        for (let ring = 0; ring + 1 < rings.length; ring++) {
+            const [[r0, y0], [r1, y1]] = [rings[ring], rings[ring + 1]];
+            const slope = (y1 - y0) / (r0 - r1);
+            const [outerA, outerB, innerB, innerA] = [
+                onCircle(a, r0, y0),
+                onCircle(b, r0, y0),
+                onCircle(b, r1, y1),
+                onCircle(a, r1, y1),
+            ];
+            const [upA, upB] = [coneNormal(a, slope, 1), coneNormal(b, slope, 1)];
+            const [downA, downB] = [coneNormal(a, slope, -1), coneNormal(b, slope, -1)];
+            mesh.smoothQuad(material, [outerA, innerA, innerB, outerB], [upA, upA, upB, upB]);
+            mesh.smoothQuad(material, [outerA, outerB, innerB, innerA], [downA, downB, downB, downA]);
+        }
+    }
+};
+
+/**
+ * A carousel's striped canopy, `radius` wide with its rim at `height`: a tent sagging a little between its
+ * ribs up to a cupola and finial, its scalloped valance, and one panel torn loose and hanging when `torn`.
+ */
+const drawCanopy = (
+    context: ChunkContext,
+    radius: number,
+    height: number,
+    stripe: readonly [MaterialKey, MaterialKey],
+    torn = false,
+): void => {
+    const { mesh, random } = context;
+    const [paint, trim] = stripe;
+    const stripes = 16;
+    const peak = height + radius * 0.38;
+    const tornStripe = torn ? random.integer(0, stripes - 1) : -1;
+    // Three rings from the rim in to the cupola, the middle one sagging below the straight line.
+    canopyCloth(
+        mesh,
+        [
+            [radius, height],
+            [radius * 0.55, height + radius * 0.38 * 0.38],
+            [radius * 0.12, peak],
+        ],
+        stripe,
+        stripes,
+        tornStripe,
+    );
+    for (let index = 0; index < stripes; index++) {
+        const angle = ((index + 0.5) / stripes) * Math.PI * 2;
         const middle = onCircle(angle, radius, height);
-        mesh.orientedBox(
-            index % 2 ? paint : trim,
-            [middle[0], height - 0.18, middle[2]],
-            [(radius * Math.PI * 2) / segments, 0.36, 0.02],
-            [0, Math.PI / 2 - angle, 0],
+        const width = (radius * Math.PI * 2) / stripes;
+        if (index === tornStripe)
+            // The torn panel hangs from the rim by a corner.
+            mesh.orientedBox(
+                index % 2 ? trim : paint,
+                [middle[0], height - 0.9, middle[2]],
+                [width, 1.6, 0.012],
+                [0.15, Math.PI / 2 - angle, 0.35],
+            );
+        else
+            mesh.orientedBox(
+                index % 2 ? paint : trim,
+                [middle[0], height - 0.18, middle[2]],
+                [width, 0.36, 0.02],
+                [0, Math.PI / 2 - angle, 0],
+            );
+    }
+    drawCupola(mesh, radius, peak, stripe);
+};
+
+/**
+ * The rounding boards: a band of carved panels round the canopy's rim, a mirror in each, the gilding gone
+ * dull and a board or two fallen out.
+ */
+const drawRoundingBoards = (context: ChunkContext, radius: number, height: number, [paint, trim]: FairStripe): void => {
+    const { mesh, random } = context;
+    const boards = 16;
+    for (let board = 0; board < boards; board++) {
+        if (random.chance(0.08)) continue;
+
+        const angle = ((board + 0.5) / boards) * Math.PI * 2;
+        const [x, , z] = onCircle(angle, radius, 0);
+        const width = (radius * Math.PI * 2) / boards;
+        const yaw = Math.PI / 2 - angle;
+        mesh.orientedBox(board % 2 ? paint : trim, [x, height - 0.65, z], [width + 0.01, 0.55, 0.04], [0, yaw, 0]);
+        mesh.orientedBox('gold', [x, height - 0.36, z], [width + 0.02, 0.05, 0.06], [0, yaw, 0]);
+        const [mx, , mz] = onCircle(angle, radius + 0.025, 0);
+        mesh.ellipsoid(
+            random.chance(0.15) ? 'darkWindow' : 'chrome',
+            [mx, height - 0.65, mz],
+            [0.16, 0.19, 0.012],
+            [0, 1, 0],
+            -yaw,
+            8,
         );
     }
 };
@@ -263,11 +380,12 @@ export const addCarousel = (
             [0, 0],
             drum,
             [deck, canopy - 0.01],
-            { segments: 12 },
+            { segments: 24 },
         );
         mesh.cylinder(paint, [0, 0], drum + 0.05, [canopy - 0.5, canopy], { segments: 12 });
         context.addCircleCollider([0, 0], drum + 0.05, { bottom: deck - 0.5 });
-        drawCanopy(mesh, radius + 0.15, canopy, options.stripe);
+        drawCanopy(context, radius + 0.15, canopy, options.stripe, random.chance(0.4));
+        drawRoundingBoards(context, radius + 0.05, canopy, options.stripe);
         const rim = Array.from({ length: 16 }, (_, index) =>
             onCircle((index / 16) * Math.PI * 2, radius + 0.15, canopy - 0.38),
         );
@@ -275,64 +393,256 @@ export const addCarousel = (
         drawHorses(context, radius - 0.55, [deck, canopy], [paint, trim, 'gold', 'velvet']);
     });
 
+/** How a gondola hangs: still, stuck askew on a seized pivot, or gone, with only its yoke and a broken chain left. */
+type GondolaState = 'hanging' | 'askew' | 'gone';
+
 /**
- * A gondola hanging from the rim at `[x, y]` (in the wheel's plane), the wheel's axle running along z.
- * The low ones stop whoever walks into them, and offer their floor or bench to leave things on.
+ * A gondola hanging from its pivot at the origin, the wheel's axle along z: a rounded tub with benches
+ * facing each other under a scalloped canopy, slung from a yoke.
  */
-const drawGondola = (context: ChunkContext, [x, y]: Vec2, material: MaterialKey): void => {
+const drawGondola = (
+    context: ChunkContext,
+    [paint, trim]: readonly [MaterialKey, MaterialKey],
+    state: GondolaState,
+): void => {
     const { mesh, random } = context;
-    const top = y - 0.15;
-    const bottom = top - 1.5;
-    const floor = bottom + 0.55;
-    mesh.tube('metalDark', [x, y, -0.7], [x, y, 0.7], 0.03, 4);
-    for (const z of [-0.55, 0.55]) mesh.tube('metalDark', [x, y, z], [x, top - 0.35, z], 0.015, 3);
-    mesh.roundedBox(material, [x - 0.5, bottom, -0.6], [x + 0.5, floor, 0.6], 0.04, 1);
-    const roof = random.weighted({ flat: 3, dome: 1.5, none: 0.6 });
-    if (roof === 'dome') mesh.ellipsoid(material, [x, top - 0.34, 0], [0.62, 0.14, 0.72], [0, 1, 0], 0, 8);
-    else if (roof === 'flat')
-        mesh.roundedBox(material, [x - 0.55, top - 0.4, -0.65], [x + 0.55, top - 0.32, 0.65], 0.03, 1);
-    for (const cx of [-0.46, 0.46])
-        for (const cz of [-0.56, 0.56]) {
-            if (random.chance(0.08)) continue;
-
-            mesh.tube('metalDark', [x + cx, floor, cz], [x + cx, top - 0.4, cz], 0.012, 3);
-        }
-    // A bench across the back, or the bare floor, a gate bar across the front now and then.
-    const bench = random.chance(0.55);
-    if (bench) {
-        mesh.box('fabricDark', [x - 0.42, floor, -0.5], [x - 0.12, floor + 0.34, 0.5]);
-        mesh.box('fabricDark', [x - 0.46, floor + 0.34, -0.5], [x - 0.4, floor + 0.8, 0.5]);
+    const roof = -0.45;
+    const rim = -1.25;
+    const floor = -1.75;
+    const steel: MaterialKey = random.chance(0.3) ? 'metalRust' : 'metalDark';
+    // The yoke: two arms down from the pivot to the canopy's crown, braced across.
+    for (const z of [-0.42, 0.42]) mesh.tube(steel, [0, 0, z * 0.6], [0, roof + 0.05, z], 0.022, 5);
+    mesh.tube(steel, [0, roof + 0.2, -0.42], [0, roof + 0.2, 0.42], 0.018, 4);
+    if (state === 'gone') {
+        // A length of chain hanging from where the car was.
+        mesh.tube(steel, [0, roof + 0.05, 0.4], [0.05, roof - random.range(0.4, 0.9), 0.38], 0.012, 3);
+        return;
     }
-    if (random.chance(0.5))
-        mesh.tube('chrome', [x + 0.46, floor + 0.55, -0.5], [x + 0.46, floor + 0.55, 0.5], 0.014, 4);
-    if (floor < 1.6)
-        context.addSurface(
-            bench
-                ? { x0: x - 0.38, z0: -0.42, x1: x - 0.16, z1: 0.42 }
-                : { x0: x - 0.38, z0: -0.45, x1: x + 0.38, z1: 0.45 },
-            bench ? floor + 0.34 : floor,
-            bench ? 'seat' : 'table',
+    mesh.lathe(
+        paint,
+        [0, roof - 0.12, 0],
+        [
+            [0.72, 0],
+            [0.66, 0.08],
+            [0.42, 0.2],
+            [0.08, 0.27],
+            [0, 0.28],
+        ],
+        mesh.segments(14, 6),
+    );
+    const scallops = mesh.segments(12, 6);
+    for (let index = 0; index < scallops; index++) {
+        if (random.chance(0.1)) continue;
+
+        const angle = (index / scallops) * Math.PI * 2;
+        mesh.orientedBox(
+            index % 2 ? trim : paint,
+            [Math.cos(angle) * 0.7, roof - 0.2, Math.sin(angle) * 0.7],
+            [0.36, 0.16, 0.015],
+            [0, Math.PI / 2 - angle, 0],
         );
-    if (bottom < 1.9)
-        context.addBoxCollider({ x0: x - 0.5, z0: -0.6, x1: x + 0.5, z1: 0.6 }, { bottom: bottom - 0.5, top });
+    }
+    mesh.sphere('gold', [0, roof + 0.2, 0], 0.05, 6);
+    // Four posts from the tub's rim up to the canopy.
+    for (const x of [-0.5, 0.5])
+        for (const z of [-0.42, 0.42]) {
+            if (random.chance(0.06)) continue;
+
+            mesh.tube(trim, [x, rim, z], [x * 0.9, roof - 0.18, z * 0.9], 0.018, 4);
+        }
+    mesh.roundedBox(paint, [-0.6, floor, -0.5], [0.6, rim, 0.5], 0.14, 2);
+    mesh.roundedBox(trim, [-0.63, rim - 0.06, -0.53], [0.63, rim + 0.02, 0.53], 0.04, 1);
+    for (const x of [-0.42, 0.42]) {
+        mesh.box('fabricDark', [x - 0.12, floor + 0.08, -0.42], [x + 0.12, rim - 0.12, 0.42]);
+        mesh.box(trim, [x * 1.25 - 0.03, rim - 0.12, -0.42], [x * 1.25 + 0.03, rim + 0.3, 0.42]);
+    }
+    // The gate across the open side, swung loose on some.
+    mesh.tube('chrome', [0.58, rim + 0.25, -0.42], [0.58, rim + 0.25, random.chance(0.25) ? 0.1 : 0.42], 0.015, 4);
 };
 
-/** The wheel's splayed legs either side of its axle at `hub`, braced across, for a wheel of `radius`. */
-const drawWheelLegs = (context: ChunkContext, radius: number, hub: number): void => {
-    const { mesh } = context;
-    for (const z of [-1, 1]) {
-        for (const x of [-1, 1]) {
-            mesh.taperedTube('metalPaint', [x * radius * 0.55, 0, z * 1.7], [0, hub, z * 1.05], [0.16, 0.1], 6);
-            context.addCircleCollider([x * radius * 0.55, z * 1.7], 0.2);
+/**
+ * One A-frame of the wheel at `z`: two legs splayed from concrete footings to the bearing at `hub`, ties
+ * and crossed braces between them, a ladder up one, the paint gone to rust in places and creepers up the
+ * feet.
+ */
+const drawWheelFrame = (context: ChunkContext, radius: number, hub: number, z: number): void => {
+    const { mesh, random } = context;
+    const spread = radius * 0.55;
+    const sign = Math.sign(z);
+    const leg = (side: number, height: number): Vec3 => {
+        const t = height / hub;
+        return [side * spread * (1 - t), height, z * (1 - t) + sign * 1.05 * t];
+    };
+    for (const side of [-1, 1]) {
+        mesh.taperedTube(
+            random.chance(0.25) ? 'metalRust' : 'metalPaint',
+            leg(side, -0.1),
+            leg(side, hub - 0.15),
+            [0.17, 0.11],
+            8,
+        );
+        mesh.box('concrete', [side * spread - 0.35, -0.3, z - 0.35], [side * spread + 0.35, 0.15, z + 0.35]);
+        context.addCircleCollider([side * spread, z], 0.38);
+    }
+    const ties = [0.32, 0.5, 0.68].map((fraction) => fraction * hub);
+    for (const [index, height] of ties.entries()) {
+        mesh.tube('metalPaint', leg(-1, height), leg(1, height), 0.05, 6);
+        const next = ties[index + 1] ?? hub * 0.84;
+        mesh.tube(random.chance(0.3) ? 'metalRust' : 'metalPaint', leg(-1, height), leg(1, next), 0.03, 4);
+        mesh.tube('metalPaint', leg(1, height), leg(-1, next), 0.03, 4);
+    }
+    mesh.box('metalDark', [-0.3, hub - 0.35, sign * 1.05 - 0.25], [0.3, hub + 0.25, sign * 1.05 + 0.25]);
+    // A ladder up the near leg, its rungs a hand's breadth off it.
+    const ladder = (height: number, offset: number): Vec3 => {
+        const [x, y, depth] = leg(-1, height);
+        return [x + 0.25, y, depth + offset];
+    };
+    for (const offset of [-0.18, 0.18])
+        mesh.tube('metalDark', ladder(0.2, offset), ladder(hub * 0.8, offset), 0.015, 4);
+    for (let height = 0.45; height < hub * 0.8; height += 0.32) {
+        if (random.chance(0.06)) continue;
+
+        mesh.tube('metalDark', ladder(height, -0.18), ladder(height, 0.18), 0.012, 3);
+    }
+    // Creepers up a foot or two of the legs.
+    for (const side of [-1, 1]) {
+        if (!random.chance(0.6)) continue;
+
+        const reach = random.range(0.8, 2.6);
+        for (let height = 0.1; height < reach; height += random.range(0.18, 0.3)) {
+            const [x, y, depth] = leg(side, height);
+            const size = 0.24 * (1 - height / reach) + 0.08;
+            mesh.ellipsoid(
+                'foliageDark',
+                [x + random.range(-0.1, 0.1), y, depth + random.range(-0.1, 0.1)],
+                [size, size * 0.8, size],
+                [0, 1, 0],
+                random.range(0, 3),
+                5,
+            );
         }
-        const brace = hub * 0.32;
-        mesh.tube('metalPaint', [-radius * 0.38, brace, z * 1.48], [radius * 0.38, brace, z * 1.48], 0.06, 5);
     }
 };
 
 /**
- * A big wheel `radius` metres across standing in the plane of local x, on splayed legs either side, its
- * gondolas hanging still from the rim, the lowest at its boarding step.
+ * A gondola that came down and lies where it fell behind the wheel, tipped on its side, the canopy
+ * crumpled under it. It stops whoever walks into it.
+ */
+const fallenGondola = (context: ChunkContext, colours: readonly [MaterialKey, MaterialKey], at: Vec2): void => {
+    const chunkRect = context.mesh.toChunkRect(rectAround(at, 1.4, 1.1));
+    if (!context.isClear(chunkRect) || !context.placement.claim(chunkRect)) return;
+
+    const { mesh, random } = context;
+    const tilt = random.range(1.1, 1.5);
+    mesh.withFrame(
+        { position: at, turns: 0, pose: { yaw: random.range(-0.6, 0.6), roll: tilt } },
+        () => mesh.withFrame({ position: [0, 0], turns: 0 }, () => drawGondola(context, colours, 'hanging'), 1.2),
+        0.55,
+    );
+    context.addBoxCollider(rectAround(at, 1, 0.7), { top: 1.4 });
+};
+
+/** A big wheel's layout: its rim's radius, its axle's height, its spokes and how far round it stopped. */
+type WheelShape = { radius: number; hub: number; spokes: number; turn: number };
+
+/** A point `distance` from the axle at `angle`, `z` along it. */
+const wheelPoint = ({ hub }: WheelShape, angle: number, distance: number, z: number): Vec3 => [
+    Math.cos(angle) * distance,
+    hub + Math.sin(angle) * distance,
+    z,
+];
+
+const spokeAngle = ({ spokes, turn }: WheelShape, index: number): number => turn + (index / spokes) * Math.PI * 2;
+
+/**
+ * The wheel itself in `frame` paint: twin rims either side, each an outer and an inner ring trussed
+ * together, spokes from flanged hubs with tension rods crossing them, and ties between the rims.
+ */
+const drawWheel = (context: ChunkContext, wheel: WheelShape, frame: MaterialKey, trim: MaterialKey): void => {
+    const { mesh } = context;
+    const { radius, hub, spokes, turn } = wheel;
+    const around = Math.max(spokes * 2, mesh.segments(48, 24));
+    const inner = radius * 0.86;
+    const point = (angle: number, distance: number, z: number) => wheelPoint(wheel, angle, distance, z);
+    for (const z of [-0.7, 0.7]) {
+        for (const distance of [radius, inner])
+            tubeLoop(
+                mesh,
+                frame,
+                Array.from({ length: around }, (_, index) => point(turn + (index / around) * Math.PI * 2, distance, z)),
+                distance === radius ? 0.07 : 0.05,
+            );
+        const panels = spokes * 3;
+        for (let panel = 0; panel < panels; panel++) {
+            const [a, b] = [panel, panel + 1].map((step) => turn + (step / panels) * Math.PI * 2);
+            mesh.tube(
+                frame,
+                point(a, panel % 2 ? inner : radius, z),
+                point(b, panel % 2 ? radius : inner, z),
+                0.025,
+                4,
+            );
+        }
+        for (let spoke = 0; spoke < spokes; spoke++) {
+            const angle = spokeAngle(wheel, spoke);
+            mesh.tube(frame, point(angle, 0.4, z * 0.65), point(angle, inner, z), 0.04, 5);
+            mesh.tube(
+                'metalDark',
+                point(angle + Math.PI / spokes, 0.4, z * 0.65),
+                point(angle - Math.PI / spokes, inner, z),
+                0.012,
+                3,
+            );
+        }
+        mesh.torus(trim, [0, hub, z * 0.65], 0.42, 0.06, { axis: 'z' });
+    }
+    // Ties between the rims at every spoke, which the gondolas' pivots run through.
+    for (let spoke = 0; spoke < spokes; spoke++)
+        for (const distance of [radius, inner])
+            mesh.tube(
+                frame,
+                point(spokeAngle(wheel, spoke), distance, -0.7),
+                point(spokeAngle(wheel, spoke), distance, 0.7),
+                0.03,
+                4,
+            );
+    mesh.tube(trim, [0, hub, -1.15], [0, hub, 1.15], 0.2, 12, true);
+    mesh.tube('metalDark', [0, hub, -1.35], [0, hub, 1.35], 0.08, 8, true);
+};
+
+/**
+ * A gondola at every spoke, hanging still, stuck askew or gone, in the colours `colours` gives. The low
+ * ones stop whoever walks into them, and the still ones offer their floor to leave things on.
+ */
+const hangGondolas = (
+    context: ChunkContext,
+    wheel: WheelShape,
+    gone: number,
+    colours: (index: number) => readonly [MaterialKey, MaterialKey],
+): void => {
+    const { mesh, random } = context;
+    for (let index = 0; index < wheel.spokes; index++) {
+        const [x, y] = wheelPoint(wheel, spokeAngle(wheel, index), wheel.radius, 0);
+        const state: GondolaState =
+            index === gone && random.chance(0.6) ? 'gone' : random.chance(0.18) ? 'askew' : 'hanging';
+        const swing = state === 'askew' ? random.range(0.25, 0.6) * random.pick([-1, 1]) : random.range(-0.03, 0.03);
+        mesh.withFrame(
+            { position: [x, 0], turns: 0, pose: { roll: swing } },
+            () => drawGondola(context, colours(index), state),
+            y,
+        );
+        if (state === 'gone' || y - 1.75 > 1.6) continue;
+
+        if (state === 'hanging')
+            context.addSurface({ x0: x - 0.3, z0: -0.38, x1: x + 0.3, z1: 0.38 }, y - 1.67, 'table');
+        context.addBoxCollider({ x0: x - 0.62, z0: -0.52, x1: x + 0.62, z1: 0.52 }, { bottom: y - 2.3, top: y - 0.4 });
+    }
+};
+
+/**
+ * A big wheel `radius` metres across standing in the plane of local x, on braced A-frames either side: its
+ * twin rims trussed together and hung with bulbs, crossed spokes on a flanged hub, and gondolas hanging
+ * still, a few stuck askew, one gone and one lying fallen behind it. The lowest is at its boarding deck.
  */
 export const addFerrisWheel = (
     context: ChunkContext,
@@ -343,34 +653,39 @@ export const addFerrisWheel = (
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         const [paint, trim] = options.stripe;
-        const hub = radius + 2.1;
-        const spokes = random.pick([8, 10, 12, 12, 16]);
-        const turn = random.range(0, Math.PI * 2);
-        const rimPoint = (index: number, z: number): Vec3 => {
-            const angle = turn + (index / spokes) * Math.PI * 2;
-            return [Math.cos(angle) * radius, hub + Math.sin(angle) * radius, z];
+        const wheel: WheelShape = {
+            radius,
+            hub: radius + 2.1,
+            spokes: random.pick([8, 10, 12, 12, 14]),
+            turn: random.range(0, Math.PI * 2),
         };
-        for (const z of [-0.7, 0.7]) {
-            tubeLoop(
-                mesh,
-                'metalPaint',
-                Array.from({ length: spokes * 2 }, (_, index) => rimPoint(index / 2, z)),
-                0.07,
-            );
-            for (let spoke = 0; spoke < spokes; spoke++)
-                mesh.tube('metalPaint', [0, hub, z * 0.5], rimPoint(spoke, z), 0.035, 4);
+        drawWheel(
+            context,
+            wheel,
+            random.pick(['metalPaint', 'metalPaint', 'plasticWhite', 'fairCream'] as const),
+            trim,
+        );
+        for (const z of [-1.7, 1.7]) drawWheelFrame(context, radius, wheel.hub, z);
+        const gone = random.integer(0, wheel.spokes - 1);
+        const colours = (index: number): readonly [MaterialKey, MaterialKey] =>
+            random.chance(0.15) ? ['metalPaint', trim] : index % 2 ? [paint, trim] : [trim, paint];
+        hangGondolas(context, wheel, gone, colours);
+        // The bulbs round the rim, the ones knocked out of their sockets missing.
+        const bulbs = Array.from({ length: wheel.spokes * 4 }, (_, index) =>
+            wheelPoint(wheel, wheel.turn + (index / (wheel.spokes * 4)) * Math.PI * 2, radius + 0.1, 0.82),
+        ).filter(() => !random.chance(0.12));
+        bulbFringe(context, bulbs, 0.05, options.lit, [0, wheel.hub, 1.6]);
+        // The boarding deck, one step up, with a rail at either end.
+        mesh.box('woodPanel', [-1.5, 0, 1.05], [1.5, 0.18, 2], ['bottom']);
+        mesh.box('metalDark', [-1.55, -0.1, 1.02], [1.55, 0.16, 1.07]);
+        for (const x of [-1.5, 1.5]) {
+            mesh.tube('metalPaint', [x, 0.18, 1.1], [x, 1.1, 1.1], 0.025, 5);
+            mesh.tube('metalPaint', [x, 0.18, 1.95], [x, 1.1, 1.95], 0.025, 5);
+            mesh.tube('metalPaint', [x, 1.1, 1.1], [x, 1.1, 1.95], 0.025, 5);
         }
-        mesh.tube(trim, [0, hub, -1.1], [0, hub, 1.1], 0.18, 10, true);
-        drawWheelLegs(context, radius, hub);
-        for (let index = 0; index < spokes; index++) {
-            const [x, y] = rimPoint(index, 0);
-            if (!random.chance(0.08))
-                drawGondola(context, [x, y], random.chance(0.15) ? 'metalPaint' : index % 2 ? paint : trim);
-        }
-        const bulbs = Array.from({ length: spokes * 2 }, (_, index) => rimPoint(index / 2, 0.82));
-        bulbFringe(context, bulbs, 0.05, options.lit, [0, hub, 1.6]);
-        mesh.box('woodPanel', [-1.4, 0, 1.1], [1.4, 0.18, 1.5], ['bottom']);
-        context.addFloorRegion({ x0: -1.4, z0: 1.1, x1: 1.4, z1: 1.5 }, 0.18);
+        context.addFloorRegion({ x0: -1.5, z0: 1.05, x1: 1.5, z1: 2 }, 0.18);
+        if (random.chance(0.6))
+            fallenGondola(context, colours(gone), [random.range(-radius * 0.5, radius * 0.5), -random.range(2.9, 3.6)]);
     });
 
 /** What a stall still holds: soft toys for prizes, balloons for darts, a food counter, a pyramid of cans, or a fortune-teller's curtain. */
@@ -817,7 +1132,7 @@ export const addChairSwing = (
         mesh.cylinder('concrete', [0, 0], 0.9, [0, 0.12], { segments: 14 });
         mesh.cylinder(paint, [0, 0], 0.16, [0.12, top], { topRadius: 0.1, segments: 10 });
         mesh.cylinder(trim, [0, 0], radius + 0.1, [top - 0.2, top], { segments: 20 });
-        drawCanopy(mesh, radius + 0.1, top, options.stripe);
+        drawCanopy(context, radius + 0.1, top, options.stripe);
         context.addCircleCollider([0, 0], 0.5);
         const chairs = Math.max(6, Math.round(radius * random.range(2.4, 3.2)));
         const swing = random.range(0, 0.45);
@@ -1133,7 +1448,7 @@ export const addCircusTent = (
                 [0.02, wall, ((radius * Math.PI * 2) / 14) * 0.98],
                 [0, -(band / 14) * Math.PI * 2, 0],
             );
-        drawCanopy(mesh, radius + 0.2, wall, [paint, trim]);
+        drawCanopy(context, radius + 0.2, wall, [paint, trim]);
         mesh.tube('woodPanel', [0, wall + radius * 0.35, 0], [0, wall + radius * 0.35 + 0.9, 0], 0.025, 4);
         mesh.quad(
             random.pick(['fairRed', 'fairYellow', 'fairTeal'] as const),

@@ -40,7 +40,7 @@ export const outdoorZones = {
         enclosure: 'outdoor',
         ceilingHeight: 7,
         wainscotHeight: 0,
-        form: { cornerRadius: 3, arches: true },
+        form: { cornerRadius: 3, arches: true, facade: 'souk' },
         materials: { floor: 'sand', ceiling: 'plaster', wallLower: 'sandstone', wallUpper: 'sandstone' },
         // Mud walls, whitewashed or brown, or the crust of a salt flat.
         finishes: [

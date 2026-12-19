@@ -62,6 +62,19 @@ Every room's shell is softened as its zone's `form` asks (`softening.ts`):
 - wide openings to or from an arching zone get an arched head, worked out alike by both chunks so the two
   halves of the wall meet.
 
+Outdoors, a zone's `form.facade` dresses its edge walls as the fronts of buildings (`elements/facades.ts`).
+The straight run of each wall is cut into houses a few metres wide, and one house stands over the opening,
+its way through under it. Each style draws its houses in the wall's own frame (`facadeSite.ts`):
+
+- `souk` (desert): whitewashed and mud-rendered houses, arched doors in rings of alternating stone, shutters,
+  grilles and mashrabiyas, crenellated or beamed parapets, and domes or towers where a roof lies beyond.
+- `town` (fair): shopfronts with blank signs and torn awnings, sash windows, timber frames, gables and slate
+  eaves, chimneys, drainpipes and ivy.
+
+The houses are long abandoned: render flakes off, windows are boarded, shutters hang from one hinge. A
+façade draws from a stream of its own, after the room is furnished. Anything jutting out goes only where
+the floor in front is free and the wall is not taken (`mountOnWall`). Nothing it adds collides.
+
 Rooms are not limited to walls along the grid. `elements/` has the pieces for curves, diagonals and many
 levels:
 
