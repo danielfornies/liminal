@@ -47,13 +47,27 @@ body {
         radial-gradient(ellipse 115% 85% at 55% 42%, rgba(24, 20, 16, 0.1), rgba(5, 5, 5, 0.9) 80%),
         rgba(16, 14, 12, 0.32);
     backdrop-filter: blur(9px) saturate(0.5) sepia(0.28) brightness(0.78);
-    transition: opacity 1.8s ease;
+    transition:
+        opacity 1.8s ease,
+        display 1.8s allow-discrete;
 }
 
+/*
+ * Out of the page once faded, or its blur, blends and grain would still be composited over every frame of
+ * the world behind it.
+ */
 .title-screen.hidden {
+    display: none;
     opacity: 0;
     pointer-events: none;
     transition-duration: 0.7s;
+}
+
+/* Coming back, it fades in from nothing; the first card, while the world loads, is there at once. */
+@starting-style {
+    .title-screen:not(.loading) {
+        opacity: 0;
+    }
 }
 
 /* Haze: pools of soft light swimming slowly over the picture, as behind closed eyes in a sunlit room. */
@@ -784,6 +798,11 @@ body {
     background: radial-gradient(ellipse 85% 80% at 50% 50%, #fffaf1 35%, #ffe6c2 72%, #ffb784);
     opacity: 0;
     pointer-events: none;
+}
+
+/* Out of the page between flashes, so its grain does not keep the view repainting. */
+.whiteout:not(.flash, .day) {
+    display: none;
 }
 
 .whiteout.flash {

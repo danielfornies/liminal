@@ -18,6 +18,9 @@ export class Eyes {
 
     constructor(parent: HTMLElement) {
         parent.append(this.lids, this.whiteout);
+        this.whiteout.addEventListener('animationend', (event) => {
+            if (event.animationName === 'wake-flash') this.whiteout.classList.remove('flash');
+        });
     }
 
     /** How far open the eyes are, from 0 (shut) to 1 (wide open, the lids out of the way). */
