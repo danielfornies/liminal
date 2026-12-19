@@ -7,7 +7,7 @@ import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { fixtureState, solidSides } from './recipes';
 
-export const guard = { style: 'parapet', material: 'megaConcrete', height: 1 } as const;
+export const guard = { style: 'seamed', material: 'megaConcrete' } as const;
 export const railing = { style: 'railing', material: 'metalDark', height: 1.05 } as const;
 
 /** A cold bulb somewhere in the structure, more likely dead or failing than not. */
@@ -52,9 +52,46 @@ export const cellWall = (context: ChunkContext, side: Side, [bottom, top]: Vec2)
     }
 };
 
-/** Cells on every solid wall of the chunk, from `bottom` up to near the ceiling. */
+/** How far up a wall its cells climb before the bare structure takes over. */
+const cellBand = 14;
+
+/**
+ * The bare structure of a wall above its cells, up into the haze: colossal ribs standing out of it, and
+ * ledges across them every few storeys, each with a seam of cold light under its lip, some of them dead.
+ */
+const structureFace = (context: ChunkContext, side: Side, [bottom, top]: Vec2): void => {
+    const { random, mesh, size } = context;
+    const ribs = random.integer(2, 4);
+    for (let rib = 1; rib <= ribs; rib++) {
+        const along = (size * rib) / (ribs + 1);
+        mesh.box(
+            'megaConcrete',
+            wallFacePoint(side, along - 0.45, bottom, 0),
+            wallFacePoint(side, along + 0.45, top, 0.6),
+            ['top', 'bottom'],
+        );
+    }
+    for (let y = bottom + random.range(1, 3); y < top - 1.5; y += random.range(5.5, 8.5)) {
+        mesh.box('megaConcrete', wallFacePoint(side, 0.3, y, 0), wallFacePoint(side, size - 0.3, y + 0.6, 0.9));
+        if (random.chance(0.3)) continue;
+
+        mesh.box('lightSeam', wallFacePoint(side, 0.6, y - 0.05, 0.7), wallFacePoint(side, size - 0.6, y, 0.78));
+    }
+};
+
+/**
+ * A solid wall's face from `bottom` up to `top`: cells for the first storeys, then the bare structure
+ * above them, so the tallest walls read as the faces of something built at no human scale.
+ */
+const towerFace = (context: ChunkContext, side: Side, [bottom, top]: Vec2): void => {
+    const cellsEnd = Math.min(top, bottom + cellBand);
+    cellWall(context, side, [bottom, cellsEnd]);
+    if (top - cellsEnd > 4) structureFace(context, side, [cellsEnd, top]);
+};
+
+/** Cells on every solid wall of the chunk, from `bottom` up, and the structure above them to near the ceiling. */
 export const cellWalls = (context: ChunkContext, bottom = 4.4): void => {
-    for (const side of solidSides(context)) cellWall(context, side, [bottom, context.ceilingHeight - 1]);
+    for (const side of solidSides(context)) towerFace(context, side, [bottom, context.ceilingHeight - 1]);
 };
 
 /** Cables hanging from the dark overhead, down to `lowest` or a little above it, slightly askew. */
@@ -89,14 +126,14 @@ export const cornersOf = (rect: Rect): Vec2[] => [
 ];
 
 /**
- * Cells above every opening in every wall of the chunk, up to near the ceiling: the monolithic faces of a
- * tall hall, wherever the room opens onto its neighbours below them.
+ * Cells above every opening in every wall of the chunk, and the structure above them to near the ceiling:
+ * the monolithic faces of a tall hall, wherever the room opens onto its neighbours below them.
  */
 export const highCells = (context: ChunkContext, minimum = 4.4): void => {
     const top = context.ceilingHeight - 1;
     for (const side of sides) {
         const bottom = Math.max(minimum, edgeOpeningTop(context, side) + 0.7);
-        if (top - bottom > 2) cellWall(context, side, [bottom, top]);
+        if (top - bottom > 2) towerFace(context, side, [bottom, top]);
     }
 };
 

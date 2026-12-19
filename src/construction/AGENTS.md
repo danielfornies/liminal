@@ -108,6 +108,23 @@ levels:
 - `stairs.ts`: straight flights in any direction (floating or solid, optionally wading into water),
   switchbacks, spiral stairs round a post or a well, and stairs winding down the walls of a shaft. Each
   zone's kinds of stair are chosen in `design/stairLooks.ts`.
+
+### Each place builds in its own idiom
+
+A spa stair and a megastructure stair must not be the same object in two materials. Besides the plain
+forms any builder uses, stairs, guards and columns have pieces that belong to one kind of place, and each
+zone's looks in `design/stairLooks.ts` lean on its own:
+
+| Place | Stairs (`stairs.ts`) | Guards (`organic.ts`) | Columns (`structure.ts`) |
+| --- | --- | --- | --- |
+| Megastructure | `monolith`: solid steps between massive cheeks, a seam of light along each cheek and under every riser | `seamed`: a thick parapet with a line of cold light along both faces | `pylon`: a stepped footing, a seam of light up each face, a haunch spreading into the slab |
+| Baths | `bullnose`: nosings that round over like a pool's edge | `tube`: one thick polished tube on far-spaced posts | |
+| Sauna | `slatted`: treads of spaced slats like a bench | `timber`: square posts, a broad handrail and a middle rail | |
+| Palace, hotel, amber halls | `curtail`: nosed steps on a bottom step swept out round both ends | `balustrade`: turned balusters between a plinth and a broad handrail | `round` and `square`, under a plaster capital |
+| Concrete halls | | | `bare`: a cast shaft from floor to slab, no base, no capital |
+
+A new zone gets looks of its own in `stairLooks.ts`. Where none of these suits it, give it a form, guard or
+column of its own here rather than reusing another place's signature.
 - `ramps.ts`: helical ramps whose turns pass over one another.
 - `rotunda.ts`: round rooms with gaps facing the chunk's openings, and domes with an oculus.
 - `basement.ts`: digs a storey under the whole chunk, with the slab above, a railed stairwell and a flight

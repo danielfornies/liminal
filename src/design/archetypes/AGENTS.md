@@ -65,7 +65,7 @@ from another.
   - a lake under a roof that comes down close to the water;
   - a sinkhole whose stair winds down to the level below;
   - a rockfall heaped into a stair up to a ledge where the cave goes on.
-- **Rain megablocks** (`megablock.ts`, family `sprawl`, with the sewers and the back alleys). The signs
+- **Neon Rain** (the megablocks, `megablock.ts`, family `sprawl`, with the sewers and the back alleys). The signs
   spell nothing: abstract glyphs of light, no words or names.
   - night streets between blocks that rise out of sight, hung with neon at every height and huge adverts,
     with food stalls, steam and puddles;
@@ -81,8 +81,13 @@ from another.
   - a stepped atrium three storeys high with a beam of light on one plinth;
   - a gallery of stone fins with bars of sun across the floor;
   - an archive of bronze drawer stacks round a single lamp-lit table.
-- **Megastructure** (`megastructure.ts`, its own family, kin to the concrete halls). Every solid wall is
-  honeycombed with dark cells.
+- **Megastructure** (`megastructure.ts`, its own family, kin to the concrete halls). Brutalism at a scale
+  no one was meant for, with something of the far future in it. Its halls rise 30 m and often 40 to 60 m to
+  a ceiling lost in the haze, and its chunks mostly open wide into one another. Every solid wall is
+  honeycombed with dark cells for its first storeys. Above them colossal ribs stand out of the wall, crossed
+  every few storeys by ledges underlit by seams of cold light (`cellWalls`, `highCells` in
+  `megastructureParts.ts`). Its parapets, stairs and pylons carry the same seams (`construction/AGENTS.md`
+  § Each place builds in its own idiom).
   - a void crossed by grated bridges, with a stair winding down its walls;
   - a stair canyon climbing to a door that opens onto nothing;
   - a pipe gallery;

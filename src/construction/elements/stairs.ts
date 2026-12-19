@@ -19,8 +19,28 @@ const maximumRise = 0.18;
  * profile; `spine` thin treads on one beam of `trim` down the middle; `cantilever` thick slabs with
  * nothing under them, as if held by the wall. The forms with open risers float above the floor whatever
  * their support, and the space under them shows.
+ *
+ * Some forms belong to one kind of place:
+ * - `monolith`: solid steps sunk between massive cheeks, a seam of `trim` light along each cheek and at
+ *   the foot of every riser (the megastructure);
+ * - `bullnose`: solid steps whose nosings round over like a pool's edge, in `trim` (the baths);
+ * - `slatted`: treads of spaced slats like a sauna bench, between stringers of `trim` (the sauna, timber);
+ * - `curtail`: nosed steps on a bottom step that sweeps out round both ends (the grand halls).
  */
-export type StairForm = 'block' | 'nosed' | 'runner' | 'boxed' | 'hewn' | 'open' | 'sawtooth' | 'spine' | 'cantilever';
+export type StairForm =
+    | 'block'
+    | 'nosed'
+    | 'runner'
+    | 'boxed'
+    | 'hewn'
+    | 'open'
+    | 'sawtooth'
+    | 'spine'
+    | 'cantilever'
+    | 'monolith'
+    | 'bullnose'
+    | 'slatted'
+    | 'curtail';
 
 /**
  * How a stair that doubles back or rounds a corner turns: on a flat `landing`, on a fan of `winders`
@@ -41,10 +61,13 @@ export type StairFinish = {
 
 /** Whether a form's risers are open, so it is drawn as treads in the air rather than as mass. */
 const isSkeletal = (form: StairForm): boolean =>
-    form === 'open' || form === 'sawtooth' || form === 'spine' || form === 'cantilever';
+    form === 'open' || form === 'sawtooth' || form === 'spine' || form === 'cantilever' || form === 'slatted';
+
+/** Whether a form marks each nosing with a strip of its trim. */
+const isNosed = (form: StairForm): boolean => form === 'nosed' || form === 'curtail';
 
 /** The thickness of a skeletal form's treads. */
-const slabOf = (form: StairForm): number => (form === 'cantilever' ? 0.09 : 0.055);
+const slabOf = (form: StairForm): number => (form === 'cantilever' ? 0.09 : form === 'slatted' ? 0.045 : 0.055);
 
 /** How a finish turns, given the form it turns in: a runner is not carpeted round winders, so it lands. */
 const turnOf = (finish: StairFinish | undefined): StairTurn =>
@@ -176,9 +199,21 @@ const addStepDetail = (context: ChunkContext, options: FlightOptions, frame: Fli
         const edge = climbs ? near : near + tread;
         // Going down, the last tread is the floor it lands on, with no edge to mark.
         const marked = climbs || step < steps;
-        if (form === 'nosed' && marked) {
+        // The way off the edge, out over the step below.
+        const out = climbs ? -1 : 1;
+        if (isNosed(form) && marked) {
             const [z0, z1] = climbs ? [edge - 0.01, edge + 0.05] : [edge - 0.05, edge + 0.01];
             context.mesh.box(trim, [-half + 0.02, top - 0.035, z0], [half - 0.02, top + 0.006, z1], ['bottom']);
+        } else if (form === 'bullnose' && marked) {
+            // A round lip standing a little proud of the riser, its crown flush with the tread.
+            const radius = 0.035;
+            const z = edge + out * (0.025 - radius);
+            context.mesh.tube(trim, [-half, top - radius + 0.003, z], [half, top - radius + 0.003, z], radius, 8, true);
+        } else if (form === 'monolith' && marked) {
+            // A line of light where the riser meets the tread below, as if the step hovered over it.
+            const foot = top - Math.abs(rise);
+            const [z0, z1] = [edge, edge + out * 0.012].sort((a, b) => a - b);
+            context.mesh.box(trim, [-half + 0.08, foot, z0], [half - 0.08, foot + 0.022, z1], ['bottom']);
         } else if (form === 'runner') {
             addRunnerStep(context, frame, { top, near, edge, marked });
         } else if (form === 'spine') {
@@ -229,7 +264,10 @@ const addSawtoothStringers = (context: ChunkContext, options: FlightOptions, fra
     }
 };
 
-/** Under a floating flight of mass: a raked soffit, if it has one, and closed strings, if it is boxed. */
+/**
+ * Under a floating flight of mass: a raked soffit, if it has one, and closed strings, if it is boxed, or
+ * massive cheeks with a seam of light, if it is a monolith.
+ */
 const addSoffitAndStrings = (
     context: ChunkContext,
     options: FlightOptions,
@@ -244,16 +282,29 @@ const addSoffitAndStrings = (
         const outline = band(throat, (along) => throat(along) - waist, high);
         context.mesh.extrudeSide(options.sideMaterial ?? frame.material, outline, [-half, half]);
     }
-    if (form !== 'boxed') return;
-    // Closed strings standing a hand above the nosings and hiding the soffit's edge below.
+    if (form !== 'boxed' && form !== 'monolith') return;
     const below = raked ? waist : thickness;
     const floating = support?.kind === 'floating';
-    const outline = band(
-        (along) => nosing(along) + 0.2,
-        (along) => (floating ? throat(along) - below - 0.05 : low - 1),
-        high + 0.2,
+    const underside = (along: number) => (floating ? throat(along) - below - 0.05 : low - 1);
+    if (form === 'boxed') {
+        // Closed strings standing a hand above the nosings and hiding the soffit's edge below.
+        const outline = band((along) => nosing(along) + 0.2, underside, high + 0.2);
+        addStringers(context, frame.trim, outline, [half - 0.05, half + 0.03]);
+        return;
+    }
+    // Cheeks of cast mass a knee above the nosings and deep below the soffit, outside the way up.
+    const cheek = band(
+        (along) => nosing(along) + 0.32,
+        (along) => (floating ? throat(along) - below - 0.4 : low - 1),
+        high + 0.32,
     );
-    addStringers(context, frame.trim, outline, [half - 0.05, half + 0.03]);
+    addStringers(context, options.sideMaterial ?? frame.material, cheek, [half - 0.03, half + 0.3]);
+    const seam = band(
+        (along) => nosing(along) + 0.12,
+        (along) => nosing(along) + 0.09,
+        high + 0.12,
+    );
+    addStringers(context, frame.trim, seam, [half - 0.04, half - 0.03]);
 };
 
 /**
@@ -276,7 +327,7 @@ const addFlightDetail = (
     const placement = { position: options.start, turns: 0 as const, pose: { yaw: Math.PI / 2 - options.heading } };
     context.mesh.withFrame(placement, () => {
         addStepDetail(context, options, frame, form);
-        if (form === 'open') {
+        if (form === 'open' || form === 'slatted') {
             const outline = band(
                 (along) => nosing(along) + 0.05,
                 (along) => throat(along) - 0.12,
@@ -327,6 +378,34 @@ const hewnOutline = (options: FlightOptions, step: number, steps: number, tread:
     return [at(near + nearLeft, half), at(far + farLeft, half), at(far + farRight, -half), at(near + nearRight, -half)];
 };
 
+/** The tread of a step with open risers, `near` metres up the flight: one thin slab, or spaced slats. */
+const addOpenTread = (
+    context: ChunkContext,
+    options: FlightOptions,
+    {
+        form,
+        near,
+        tread,
+        top,
+        material,
+    }: { form: StairForm; near: number; tread: number; top: number; material: MaterialKey },
+): void => {
+    const inset = form === 'open' || form === 'slatted' ? 0.06 : 0;
+    const narrowed = inset ? { ...options, width: options.width - inset * 2 } : options;
+    const heights: Vec2 = [top - slabOf(form), top];
+    if (form !== 'slatted') {
+        context.mesh.prism(material, stepOutline(narrowed, near, near + tread), heights);
+        return;
+    }
+    // Slats across the tread with a finger's gap between them, as on a sauna bench.
+    const slats = 4;
+    const pitch = tread / slats;
+    for (let slat = 0; slat < slats; slat++) {
+        const from = near + slat * pitch;
+        context.mesh.prism(material, stepOutline(narrowed, from + 0.008, from + pitch - 0.008), heights);
+    }
+};
+
 type StepDrawing = {
     form: StairForm;
     raked: boolean;
@@ -352,10 +431,7 @@ const addStep = (context: ChunkContext, options: FlightOptions, step: number, dr
     const drawnTop = top + (options.to < options.from && step === steps ? 0.002 : 0);
     const drawn = form === 'hewn' ? hewnOutline(options, step, steps, tread) : outline;
     if (skeletal) {
-        const inset = form === 'open' ? 0.06 : 0;
-        const narrowed = inset ? { ...options, width: options.width - inset * 2 } : options;
-        const slab = stepOutline(narrowed, (step - 1) * tread, step * tread);
-        context.mesh.prism(treadTop, slab, [drawnTop - slabOf(form), drawnTop]);
+        addOpenTread(context, options, { form, near: (step - 1) * tread, tread, top: drawnTop, material: treadTop });
     } else if (raked) {
         context.mesh.prism(treadTop, drawn, [top - Math.abs(rise), drawnTop], { sides: body, hidden: ['bottom'] });
     } else {
@@ -407,8 +483,44 @@ export const addFlight = (context: ChunkContext, options: FlightOptions): Flight
     const lowest = Math.min(options.from, options.to);
     if (lowest + 0.1 < 2.3 || support.kind === 'solid')
         context.placement.reserve(expandRect(boundsOf(stepOutline(options, -0.6, length + 0.6)), 0.2));
+    if (form === 'curtail' && support.kind === 'solid') addCurtail(context, options, { tread, steps, rise, support });
     addFlightGuards(context, options, length, rise);
     return { end: polar(options.start, options.heading, length), length, steps };
+};
+
+/**
+ * The ears of a curtail step: the lowest step of a grand stair swept out past the flight on both sides in
+ * half an ellipse, walkable like the step itself.
+ */
+const addCurtail = (
+    context: ChunkContext,
+    options: FlightOptions,
+    { tread, steps, rise, support }: { tread: number; steps: number; rise: number; support: { base: number } },
+): void => {
+    const climbs = options.to > options.from;
+    if (!climbs && steps < 2) return;
+
+    // The lowest step standing off the floor: the first climbing, the last but one going down.
+    const near = climbs ? 0 : (steps - 2) * tread;
+    const top = climbs ? options.from + rise : options.to - rise;
+    const left = options.heading - Math.PI / 2;
+    const half = options.width / 2;
+    const reach = Math.min(0.4, half * 0.4);
+    const at = (along: number, side: number) => polar(polar(options.start, options.heading, along), left, side);
+    const points = 7;
+    for (const sign of [1, -1]) {
+        const outline = Array.from({ length: points + 1 }, (_, index): Vec2 => {
+            const angle = (index / points) * Math.PI;
+            return at(near + tread / 2 - (Math.cos(angle) * tread) / 2, sign * (half + Math.sin(angle) * reach));
+        });
+        const material = options.material ?? 'concrete';
+        context.mesh.prism(options.finish?.tread ?? material, outline, [support.base, top], {
+            sides: options.sideMaterial ?? material,
+            hidden: ['bottom'],
+        });
+        context.addFloorPolygon(outline.map(([x, z]): Vec3 => [x, top, z]));
+        context.addPolygonCollider(outline, { bottom: support.base, top: top - 0.02 });
+    }
 };
 
 export type SpiralOptions = {
@@ -538,7 +650,7 @@ const addWinder = (context: ChunkContext, options: WinderOptions, edge: readonly
     const bottom = skeletal ? top - slabOf(form) : solidBase;
     if (top - bottom > 1e-6) context.mesh.prism(treadTop, outline, [bottom, top], { sides: body, hidden: ['bottom'] });
     context.mesh.polygon(body, outline, bottom, 'down');
-    if (form === 'nosed') {
+    if (isNosed(form)) {
         // Along the edge it is stepped onto climbing, or dropped from going down.
         const [first, last] = [edge[0], edge[edge.length - 1]];
         const [ray, other] = options.rise > 0 ? [first, last] : [last, first];
@@ -590,7 +702,7 @@ export const addSpiralStair = (context: ChunkContext, options: SpiralOptions): n
         const angles: Vec2 = [startAngle + (step - 1) * turn, startAngle + step * turn + overlap];
         const outline = wedge(center, [inner, outer], angles);
         context.mesh.prism(finish.tread ?? material, outline, [top - thickness, top], { sides: material });
-        if (form === 'nosed') {
+        if (isNosed(form)) {
             const edge = climbs ? angles[0] : startAngle + step * turn;
             const strip = (Math.sign(turn) * (climbs ? 1 : -1) * 0.05) / middle;
             const outlineOfNosing = wedge(center, [inner + 0.02, outer - 0.02], [edge, edge + strip]);

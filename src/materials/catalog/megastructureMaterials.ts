@@ -113,6 +113,11 @@ export const megastructureMaterials = {
     paleWindow: glow('#dce8ee', 1.5),
     /** The pale glow at the bottom of a chasm, haze lit from below by something unseen. */
     chasmGlow: glow('#cfe2ea', 3.4),
+    /**
+     * A seam of cold light cut into the concrete, along a parapet, a stair's cheek or up a pylon, by
+     * builders who no longer need to see.
+     */
+    lightSeam: glow('#b9e2ff', 5),
     /** A strip of daylight at the end of a tunnel that has no other reason to be lit. */
     stripLight: glow('#e8f3f8', 6),
     /** Cold light falling the whole height of a hall onto a patch of floor. */

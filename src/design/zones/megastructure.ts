@@ -2,15 +2,17 @@ import type { ZoneDefinition } from '../../types/zones';
 
 /**
  * The megastructure: built by no one, for no one, and still being built. Concrete and steel go on in every
- * direction, floors stacked over voids too deep to see the bottom of, cables hanging through all of it,
- * and the only light is the cold one left burning in its depths. Its shadows are the blue of cold steel.
+ * direction at a scale no person was meant for: halls thirty metres and more to a ceiling lost in the haze,
+ * floors stacked over voids too deep to see the bottom of, chunk after chunk open into one another, cables
+ * hanging through all of it. Seams of cold light are cut into its parapets, pylons and stairs, and the only
+ * other light is the bulbs left burning in its depths. Its shadows are the blue of cold steel.
  */
 export const megastructureZones = {
     megastructure: {
         label: 'Megastructure',
         mapColor: '#4d5559',
         enclosure: 'indoor',
-        ceilingHeight: 12,
+        ceilingHeight: 30,
         wainscotHeight: 3.6,
         materials: { floor: 'megaFloor', ceiling: 'megaConcrete', wallLower: 'megaPanel', wallUpper: 'megaConcrete' },
         finishes: [
@@ -32,11 +34,11 @@ export const megastructureZones = {
                 grade: { tint: [0.98, 1.02, 1], shade: [0.88, 1, 0.92] },
             },
         ],
-        edges: { open: 0.3, wide: 0.45, door: 0.15, wall: 0.1 },
+        edges: { open: 0.55, wide: 0.33, door: 0.07, wall: 0.05 },
         footsteps: 'concrete',
         soundscape: { beds: { hum: 0.3, wind: 0.4, drone: 0.65 }, reverb: 1, eventsPerMinute: 1.5 },
         atmosphere: {
-            fog: { color: '#444c51', densityPerMeter: 0.022 },
+            fog: { color: '#3f474c', densityPerMeter: 0.017 },
             sky: { zenithColor: '#4b5054', stars: 0, clouds: 0 },
             hemisphere: { skyColor: '#87939b', groundColor: '#25282a', intensity: 0.3 },
             sun: { intensity: 3.2, color: '#e4eef4' },

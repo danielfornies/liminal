@@ -308,7 +308,7 @@ const sunkenForum: Archetype = {
         addSkylight(context, rectAround([middle, middle], half - 0.6), { mullionSpacing: 1.5, shaftHeight: 2.4 });
         for (const x of [middle - half - 1.6, middle + half + 1.6]) {
             for (const z of [middle - half - 1.6, middle + half + 1.6]) {
-                addColumn(context, [x, z], { style: 'square', radius: 0.5, material: 'boardConcrete' });
+                addColumn(context, [x, z], { style: 'bare', radius: 0.5, material: 'boardConcrete' });
             }
         }
         // A piece set in the middle of the pit under its skylight, as the forum was built for.
@@ -339,7 +339,7 @@ const pillarHall: Archetype = {
         const spacing = size / 3;
         for (const x of gridCenters(size, spacing)) {
             for (const z of gridCenters(size, spacing)) {
-                addColumn(context, [x, z], { style: 'square', radius: 0.62, material: 'boardConcrete' });
+                addColumn(context, [x, z], { style: 'bare', radius: 0.62, material: 'boardConcrete' });
             }
         }
         const beamAxis = random.chance(0.5) ? 'x' : 'z';
@@ -932,7 +932,7 @@ const concourse: Archetype = {
                 for (const by of [c0 + 1.6, c1 - 1.6]) {
                     const centre = frame.point(at, by);
                     if (context.placement.claim(rectAround(centre, 0.9)))
-                        addColumn(context, centre, { style: 'square', radius: 0.45, material: 'boardConcrete' });
+                        addColumn(context, centre, { style: 'bare', radius: 0.45, material: 'boardConcrete' });
                 }
         for (let at = a0 + 3; at < a1 - 2.5; at += 4.5) {
             const by = middle + random.pick([-1.6, 1.6]);

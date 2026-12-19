@@ -6,7 +6,13 @@ import type { ChunkContext } from '../ChunkContext';
 import { axisQuad, type Quad } from '../quads';
 import { addSunShaft } from './lightVolumes';
 
-export type ColumnOptions = { style: 'round' | 'square'; radius?: number; material?: MaterialKey };
+/**
+ * A column's style: `round` and `square` stand on a moulded base under a plaster capital and abacus, as
+ * built by people who dressed their halls; `bare` is a cast shaft straight from floor to slab, as the
+ * concrete halls pour them; `pylon` is a colossal shaft on a stepped footing, slit with seams of cold light
+ * and widening into the ceiling, as the megastructure raises them.
+ */
+export type ColumnOptions = { style: 'round' | 'square' | 'bare' | 'pylon'; radius?: number; material?: MaterialKey };
 
 /** A turned base and flared capital for a round column at `center`, between `bottom` and `top`. */
 const addRoundColumn = (context: ChunkContext, center: Vec2, radius: number, material: MaterialKey): void => {
@@ -84,8 +90,101 @@ const addSquareColumn = (context: ChunkContext, center: Vec2, radius: number, ma
     context.addBoxCollider(rectAround(center, radius + 0.06), { top });
 };
 
+/** A cast shaft from floor to slab, its foot set in a dark shadow gap. */
+const addBareColumn = (context: ChunkContext, center: Vec2, radius: number, material: MaterialKey): void => {
+    const top = context.ceilingHeight;
+    context.mesh.box(
+        'darkPaint',
+        [center[0] - radius + 0.03, 0, center[1] - radius + 0.03],
+        [center[0] + radius - 0.03, 0.05, center[1] + radius - 0.03],
+    );
+    context.mesh.roundedPillar(
+        material,
+        rectAround(center, radius),
+        [0.05, top],
+        Math.min(context.edgeRadius, radius * 0.4),
+        ['top', 'bottom'],
+    );
+    context.addBoxCollider(rectAround(center, radius), { top });
+};
+
 /**
- * A full-height column with plinth and capital. Columns may stand in doorways, so they skip placement,
+ * A haunch spreading a square shaft of `radius` out to `spread` against the ceiling: a frustum from `from`
+ * up to a broad cap under the slab.
+ */
+const addHaunch = (
+    context: ChunkContext,
+    [x, z]: Vec2,
+    { radius, spread, from, material }: { radius: number; spread: number; from: number; material: MaterialKey },
+): void => {
+    const top = context.ceilingHeight;
+    const ring = (half: number): Vec2[] => [
+        [x - half, z - half],
+        [x + half, z - half],
+        [x + half, z + half],
+        [x - half, z + half],
+    ];
+    const [low, high] = [ring(radius), ring(spread)];
+    for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        context.mesh.strip(
+            material,
+            [
+                [low[i][0], from, low[i][1]],
+                [low[j][0], from, low[j][1]],
+            ],
+            [
+                [high[i][0], top - 0.4, high[i][1]],
+                [high[j][0], top - 0.4, high[j][1]],
+            ],
+            [(low[i][0] + low[j][0]) / 2 - x, 0, (low[i][1] + low[j][1]) / 2 - z],
+        );
+    }
+    context.mesh.box(material, [x - spread, top - 0.4, z - spread], [x + spread, top, z + spread], ['top']);
+};
+
+/**
+ * A pylon of the megastructure: a stepped footing, a shaft slit on every face by a seam of cold light, and a
+ * haunch spreading into the slab overhead.
+ */
+const addPylon = (context: ChunkContext, center: Vec2, radius: number, material: MaterialKey): void => {
+    const { mesh } = context;
+    const top = context.ceilingHeight;
+    const [x, z] = center;
+    const block = (half: number, [bottom, height]: Vec2) =>
+        mesh.box(material, [x - half, bottom, z - half], [x + half, height, z + half], ['bottom']);
+    block(radius + 0.35, [0, 0.3]);
+    block(radius + 0.16, [0.3, 0.9]);
+    const haunch = Math.min(3, top * 0.12);
+    mesh.roundedPillar(
+        material,
+        rectAround(center, radius),
+        [0.9, top - haunch],
+        Math.min(context.edgeRadius, radius * 0.4),
+        ['top', 'bottom'],
+    );
+    addHaunch(context, center, { radius, spread: radius + Math.min(1.2, haunch * 0.5), from: top - haunch, material });
+    // A seam of light up the middle of each face, from above head height to the haunch.
+    const seam = 0.035;
+    for (const [dx, dz] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+    ]) {
+        const [fx, fz] = [x + dx * (radius + 0.005), z + dz * (radius + 0.005)];
+        const [ax, az] = [Math.abs(dz) * seam, Math.abs(dx) * seam];
+        mesh.box(
+            'lightSeam',
+            [fx - ax - Math.abs(dx) * 0.01, 2.2, fz - az - Math.abs(dz) * 0.01],
+            [fx + ax + Math.abs(dx) * 0.01, top - haunch - 0.6, fz + az + Math.abs(dz) * 0.01],
+        );
+    }
+    context.addBoxCollider(rectAround(center, radius + 0.35), { top });
+};
+
+/**
+ * A full-height column in its style. Columns may stand in doorways, so they skip placement,
  * but never in a stairwell.
  */
 export const addColumn = (context: ChunkContext, center: Vec2, options: ColumnOptions): void => {
@@ -94,6 +193,11 @@ export const addColumn = (context: ChunkContext, center: Vec2, options: ColumnOp
     if (!context.clearOfStairs(rectAround(center, radius + 0.35))) return;
     const material = options.material ?? 'columnTile';
     const top = context.ceilingHeight;
+    if (options.style === 'bare' || options.style === 'pylon') {
+        (options.style === 'bare' ? addBareColumn : addPylon)(context, center, radius, material);
+        context.placement.reserve(rectAround(center, radius + (options.style === 'pylon' ? 0.65 : 0.3)));
+        return;
+    }
     if (options.style === 'round') addRoundColumn(context, center, radius, material);
     else addSquareColumn(context, center, radius, material);
     const abacus = radius + 0.4;

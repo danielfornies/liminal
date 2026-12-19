@@ -1,5 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBacklitCeiling, addBacklitPanel, letDaylightIn } from '../../construction/elements/backlit';
+import { wallFrame } from '../../construction/elements/levels';
 import { addSlab } from '../../construction/elements/organic';
 import { addFlight } from '../../construction/elements/stairs';
 import { addCeilingBeams } from '../../construction/elements/vaults';
@@ -82,7 +83,7 @@ const stairLattice: Archetype = {
     weight: 1.6,
     build: (context) => {
         const { size, random } = context;
-        context.raiseCeiling(random.pick([22, 26]));
+        context.raiseCeiling(random.pick([34, 40]));
         const flights = random.integer(3, 5);
         const treads = random.pick(['megaFloor', 'megaPlate', 'concrete'] as const);
         for (let attempt = 0, placed = 0; attempt < 16 && placed < flights; attempt++) {
@@ -167,7 +168,7 @@ const coolingTower: Archetype = {
     weight: 1.3,
     build: (context) => {
         const { size, random, mesh } = context;
-        const top = random.pick([26, 30]);
+        const top = random.pick([40, 46]);
         context.raiseCeiling(top);
         const middle = size / 2;
         const foot = random.range(6, 6.6);
@@ -308,7 +309,7 @@ const slabGallery: Archetype = {
     weight: 1.6,
     build: (context) => {
         const { size, random, mesh } = context;
-        const top = random.pick([14, 18]);
+        const top = random.pick([30, 34]);
         context.raiseCeiling(top);
         const frame = axisFrame(preferredAxis(context));
         const layers = random.integer(2, 4);
@@ -515,7 +516,7 @@ const catwalkGrid: Archetype = {
     weight: 1.4,
     build: (context) => {
         const { size, random } = context;
-        context.raiseCeiling(random.pick([18, 22]));
+        context.raiseCeiling(random.pick([30, 36]));
         const inset = 2.6;
         const pit = rectOf(inset, inset, size - inset, size - inset);
         const half = 0.7;
@@ -590,13 +591,16 @@ const roomInTheWall: Archetype = {
     weight: 1.1,
     build: (context) => {
         const { size, random, mesh } = context;
-        const solid = random.shuffle(solidSides(context));
-        const side = solid[0];
+        const depth = 5.6;
+        // The mass is poured along a solid wall where no stair already climbs to a raised opening.
+        const side = random
+            .shuffle(solidSides(context))
+            .find((each) => context.clearOfStairs(wallFrame(each).rect([3.2, size - 3.2], [0, depth + 0.4])));
         if (!side) {
             stairLattice.build(context);
             return;
         }
-        const top = random.pick([20, 24]);
+        const top = random.pick([30, 36]);
         context.raiseCeiling(top);
         const point = (along: number, across: number): Vec2 =>
             ({ n: [along, across], s: [along, size - across], w: [across, along], e: [size - across, along] })[
@@ -607,7 +611,6 @@ const roomInTheWall: Archetype = {
             return rectOf(Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1]));
         };
         const outward = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1, 0] }[side] as Vec2;
-        const depth = 5.6;
         const recess = 2.8;
         const at = random.range(5, size - 5);
         const room = 3.6;

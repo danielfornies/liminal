@@ -134,34 +134,53 @@ export const addPathWall = (context: ChunkContext, path: readonly Vec2[], option
 export type GuardOptions = {
     /**
      * A railing of posts and rails, a solid parapet, a glass balustrade, a balustrade of close spindles,
-     * a railing of several horizontal bars, or only the invisible stop.
+     * a railing of several horizontal bars, or only the invisible stop. Some belong to one kind of place:
+     * a massive parapet with a seam of cold light along both faces (`seamed`, the megastructure), a pool
+     * rail of one thick tube on far-spaced posts (`tube`, the baths), a stone balustrade of turned
+     * balusters between a plinth and a broad handrail (`balustrade`, the grand halls), and square timber
+     * posts carrying a handrail and a middle rail (`timber`, the sauna and the woods).
      */
-    style?: 'railing' | 'parapet' | 'glass' | 'balusters' | 'bars' | 'none';
+    style?:
+        | 'railing'
+        | 'parapet'
+        | 'glass'
+        | 'balusters'
+        | 'bars'
+        | 'seamed'
+        | 'tube'
+        | 'balustrade'
+        | 'timber'
+        | 'none';
     material?: MaterialKey;
     height?: number;
 };
 
-const railingPieces = (from: Vec2, to: Vec2, floor: Vec2) => {
+/** Points along a guard from `from` to `to`, at its floor, about `spacing` apart: its posts. */
+const railingPieces = (from: Vec2, to: Vec2, floor: Vec2, spacing = 1.1) => {
     const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    const count = Math.max(1, Math.round(length / 1.1));
+    const count = Math.max(1, Math.round(length / spacing));
     return Array.from({ length: count + 1 }, (_, index): Vec3 => {
         const t = index / count;
         return [from[0] + (to[0] - from[0]) * t, floor[0] + (floor[1] - floor[0]) * t, from[1] + (to[1] - from[1]) * t];
     });
 };
 
-/** A parapet following a slope, such as a stair's string wall: a band from below the nosings to `height` above. */
+/**
+ * A parapet following a slope, such as a stair's string wall: a band `thickness` thick from below the
+ * nosings to `height` above.
+ */
 const addSlopedParapet = (
     context: ChunkContext,
     from: Vec2,
     to: Vec2,
     [low, high]: Vec2,
-    { material, height }: { material: MaterialKey; height: number },
+    { material, height, thickness }: { material: MaterialKey; height: number; thickness: number },
 ): void => {
     const [nx, nz] = leftNormal(from, to);
+    const half = thickness / 2;
     const edge = (sign: number, drop: number, lift: number): Vec3[] => [
-        [from[0] + nx * 0.09 * sign, low - drop + lift, from[1] + nz * 0.09 * sign],
-        [to[0] + nx * 0.09 * sign, high - drop + lift, to[1] + nz * 0.09 * sign],
+        [from[0] + nx * half * sign, low - drop + lift, from[1] + nz * half * sign],
+        [to[0] + nx * half * sign, high - drop + lift, to[1] + nz * half * sign],
     ];
     const { mesh } = context;
     for (const sign of [1, -1])
@@ -181,26 +200,115 @@ const addSlopedParapet = (
     }
 };
 
-const guardVisual = (context: ChunkContext, from: Vec2, to: Vec2, floor: Vec2, options: GuardOptions) => {
-    const style = options.style ?? 'railing';
-    const height = options.height ?? (style === 'parapet' ? 1.05 : 1);
-    const material = options.material ?? (style === 'parapet' ? 'concrete' : 'metalDark');
-    if (style === 'none') return;
-    if (style === 'parapet') {
-        if (Math.abs(floor[1] - floor[0]) > 0.01) {
-            addSlopedParapet(context, from, to, floor, { material, height });
-            return;
-        }
-        const outline = orientedRect(
-            from,
-            Math.atan2(to[1] - from[1], to[0] - from[0]),
-            Math.hypot(to[0] - from[0], to[1] - from[1]),
-            0.18,
-        );
+/** The height a guard of `style` stands to, unless it says otherwise. */
+const guardHeightOf = (style: NonNullable<GuardOptions['style']>): number =>
+    style === 'seamed' ? 1.1 : style === 'parapet' || style === 'balustrade' ? 1.05 : 1;
+
+/** A beam of `size` (width, depth) from `a` to `b`, along any slope: a handrail, a plinth, a timber rail. */
+const addBeam = (context: ChunkContext, material: MaterialKey, a: Vec3, b: Vec3, [width, depth]: Vec2): void => {
+    const [dx, dy, dz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const run = Math.hypot(dx, dz);
+    const length = Math.hypot(run, dy);
+    if (length < 1e-4) return;
+
+    const center: Vec3 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+    context.mesh.orientedBox(material, center, [length, depth, width], [0, Math.atan2(-dz, dx), Math.atan2(dy, run)]);
+};
+
+/** A solid parapet, level or sloping; `seamed`, it is thicker and carries a line of light along each face. */
+const addParapet = (
+    context: ChunkContext,
+    from: Vec2,
+    to: Vec2,
+    floor: Vec2,
+    { material, height, seamed }: { material: MaterialKey; height: number; seamed: boolean },
+): void => {
+    const thickness = seamed ? 0.34 : 0.18;
+    if (Math.abs(floor[1] - floor[0]) > 0.01) {
+        addSlopedParapet(context, from, to, floor, { material, height, thickness });
+    } else {
+        const angle = Math.atan2(to[1] - from[1], to[0] - from[0]);
+        const outline = orientedRect(from, angle, Math.hypot(to[0] - from[0], to[1] - from[1]), thickness);
         context.mesh.prism(material, outline, [floor[0] - 0.02, floor[0] + height]);
-        return;
     }
-    const posts = railingPieces(from, to, floor);
+    if (!seamed) return;
+
+    const [nx, nz] = leftNormal(from, to);
+    const out = thickness / 2 + 0.004;
+    for (const sign of [1, -1]) {
+        const line = (lift: number): Vec3[] => [
+            [from[0] + nx * out * sign, floor[0] + lift, from[1] + nz * out * sign],
+            [to[0] + nx * out * sign, floor[1] + lift, to[1] + nz * out * sign],
+        ];
+        context.mesh.strip('lightSeam', line(height * 0.78), line(height * 0.78 + 0.025), [nx * sign, 0, nz * sign]);
+    }
+};
+
+/** Turned balusters between a plinth and a broad handrail, as a palace stair or terrace has. */
+const addBalustrade = (context: ChunkContext, posts: readonly Vec3[], height: number, material: MaterialKey) => {
+    const lift = (point: Vec3, by: number): Vec3 => [point[0], point[1] + by, point[2]];
+    const baluster: Vec2[] = [
+        [0.045, 0],
+        [0.045, 0.06],
+        [0.03, 0.1],
+        [0.055, 0.32],
+        [0.03, 0.52],
+        [0.025, 0.62],
+        [0.045, 0.68],
+        [0, 0.68],
+    ];
+    const scale = (height - 0.2) / 0.68;
+    const profile = baluster.map(([radius, y]): Vec2 => [radius, y * scale]);
+    for (let i = 0; i < posts.length - 1; i++) {
+        const [a, b] = [posts[i], posts[i + 1]];
+        addBeam(context, material, lift(a, 0.06), lift(b, 0.06), [0.16, 0.12]);
+        addBeam(context, material, lift(a, height - 0.04), lift(b, height - 0.04), [0.18, 0.08]);
+        const count = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.3));
+        for (let k = 0; k < count; k++) {
+            const t = (k + 0.5) / count;
+            const at: Vec3 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + 0.12, a[2] + (b[2] - a[2]) * t];
+            context.mesh.lathe(material, at, profile, 6);
+        }
+    }
+    for (const post of [posts[0], posts[posts.length - 1]])
+        context.mesh.box(
+            material,
+            [post[0] - 0.1, post[1], post[2] - 0.1],
+            [post[0] + 0.1, post[1] + height, post[2] + 0.1],
+        );
+};
+
+/** Square timber posts carrying a broad handrail and a middle rail. */
+const addTimberRail = (context: ChunkContext, posts: readonly Vec3[], height: number, material: MaterialKey) => {
+    const lift = (point: Vec3, by: number): Vec3 => [point[0], point[1] + by, point[2]];
+    for (const [x, y, z] of posts)
+        context.mesh.box(material, [x - 0.05, y, z - 0.05], [x + 0.05, y + height + 0.03, z + 0.05]);
+    for (let i = 0; i < posts.length - 1; i++) {
+        const [a, b] = [posts[i], posts[i + 1]];
+        addBeam(context, material, lift(a, height), lift(b, height), [0.11, 0.05]);
+        addBeam(context, material, lift(a, height * 0.5), lift(b, height * 0.5), [0.04, 0.09]);
+    }
+};
+
+/** A pool rail: one thick polished tube on posts set far apart. */
+const addTubeRail = (context: ChunkContext, posts: readonly Vec3[], height: number, material: MaterialKey) => {
+    for (const [x, y, z] of posts) context.mesh.tube(material, [x, y, z], [x, y + height, z], 0.026, 8, true);
+    for (let i = 0; i < posts.length - 1; i++) {
+        const [a, b] = [posts[i], posts[i + 1]];
+        context.mesh.tube(material, [a[0], a[1] + height, a[2]], [b[0], b[1] + height, b[2]], 0.036, 10, true);
+    }
+};
+
+/** Thin posts under a top rail, filled with glass, close spindles, horizontal bars or one middle rail. */
+const addPostRailing = (
+    context: ChunkContext,
+    posts: readonly Vec3[],
+    {
+        style,
+        height,
+        material,
+    }: { style: 'railing' | 'glass' | 'balusters' | 'bars'; height: number; material: MaterialKey },
+) => {
     const rail = (lift: number, radius: number, slot: MaterialKey) => {
         for (let i = 0; i < posts.length - 1; i++) {
             const [a, b] = [posts[i], posts[i + 1]];
@@ -240,6 +348,28 @@ const guardVisual = (context: ChunkContext, from: Vec2, to: Vec2, floor: Vec2, o
     }
 };
 
+const guardVisual = (context: ChunkContext, from: Vec2, to: Vec2, floor: Vec2, options: GuardOptions) => {
+    const style = options.style ?? 'railing';
+    const height = options.height ?? guardHeightOf(style);
+    const solid = style === 'parapet' || style === 'seamed' || style === 'balustrade';
+    const material = options.material ?? (solid ? 'concrete' : 'metalDark');
+    switch (style) {
+        case 'none':
+            return;
+        case 'parapet':
+        case 'seamed':
+            return addParapet(context, from, to, floor, { material, height, seamed: style === 'seamed' });
+        case 'balustrade':
+            return addBalustrade(context, railingPieces(from, to, floor, 2.4), height, material);
+        case 'timber':
+            return addTimberRail(context, railingPieces(from, to, floor), height, material);
+        case 'tube':
+            return addTubeRail(context, railingPieces(from, to, floor, 1.6), height, material);
+        default:
+            return addPostRailing(context, railingPieces(from, to, floor), { style, height, material });
+    }
+};
+
 /**
  * Stops anyone walking on a floor at `floor` (or sloping from `floor[0]` to `floor[1]`) from stepping off
  * the edge `from`–`to`, while bodies well below or above pass. Shown as a railing, parapet or glass.
@@ -263,7 +393,7 @@ export const addEdgeGuard = (
     guardVisual(context, from, to, heights, options);
     const style = options.style ?? 'railing';
     if (style !== 'none' && heights[0] === heights[1])
-        context.addRail(from, to, heights[0], options.height ?? (style === 'parapet' ? 1.05 : 1));
+        context.addRail(from, to, heights[0], options.height ?? guardHeightOf(style));
 };
 
 export type SlabOptions = {

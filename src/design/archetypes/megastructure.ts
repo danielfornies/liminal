@@ -1,5 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addDescendingShaft } from '../../construction/elements/descent';
+import { raisedOpenings } from '../../construction/elements/levels';
 import { addEdgeGuard, addPathGuard, addSlab } from '../../construction/elements/organic';
 import { addFlight, addWellStair, wellStairEntry } from '../../construction/elements/stairs';
 import { addColumn } from '../../construction/elements/structure';
@@ -232,7 +233,7 @@ const voidCrossing: Archetype = {
     descender: { weight: 2.5, drops: [9, 22.5] },
     build: (context) => {
         const { size, random } = context;
-        context.raiseCeiling(random.pick([24, 28]));
+        context.raiseCeiling(random.pick([38, 44]));
         const inset = 2.6;
         const pit: Rect = { x0: inset, z0: inset, x1: size - inset, z1: size - inset };
         const stairWidth = 1.5;
@@ -310,8 +311,8 @@ const addLanding = (
         addEdgeGuard(context, frame.point(along[0], from), frame.point(along[0], to), height, guard);
     for (const offset of [across[0] + 0.4, across[1] - 0.4]) {
         const pier = frame.point(along[1] - 2.2, offset);
-        if (context.placement.claim(rectAround(pier, 0.7), { ignoreDoorways: true }))
-            addColumn(context, pier, { style: 'square', radius: 0.5, material: 'megaConcrete' });
+        if (context.placement.claim(rectAround(pier, 0.9), { ignoreDoorways: true }))
+            addColumn(context, pier, { style: 'pylon', radius: 0.5, material: 'megaConcrete' });
     }
 };
 
@@ -354,9 +355,19 @@ const landingLitter = (
 };
 
 /**
+ * Whether a raised opening stands on a wall alongside a canyon climbing to `toward`: the canyon runs the
+ * length of the room, so no stair could reach it.
+ */
+const opensAlongside = (context: ChunkContext, toward: Side): boolean => {
+    const northSouth = (side: Side) => side === 'n' || side === 's';
+    return raisedOpenings(context).some((opening) => northSouth(opening.side) !== northSouth(toward));
+};
+
+/**
  * A stair built for something larger than people: a broad flight climbing between parapets to a landing
  * high over the floor, and at the head of it, in the wall, the doorway to the next level of the structure.
- * It stands only below a level a storey up, which it climbs to; any other it reaches by stairs on the walls.
+ * It stands only below a level a storey up, which it climbs to; any other it reaches by stairs on the walls
+ * at either end of the canyon, and where one opens on a wall alongside it, the room is a stair hall instead.
  */
 const stairCanyon: Archetype = {
     zone: 'megastructure',
@@ -366,11 +377,11 @@ const stairCanyon: Archetype = {
     build: (context) => {
         const { size, random } = context;
         const target = raisedOpeningWithin(context, [3.6, 5.4]);
-        if (!target) {
+        if (!target || opensAlongside(context, target.side)) {
             buildStairHall(context);
             return;
         }
-        context.raiseCeiling(Math.max(random.pick([18, 22]), raisedCeiling(context, 4)));
+        context.raiseCeiling(Math.max(random.pick([30, 36]), raisedCeiling(context, 4)));
         const frame = axisFrameTowards(target.side);
         const [width, height] = [random.range(3.2, 4.4), target.level];
         const middle = Math.min(
@@ -383,8 +394,9 @@ const stairCanyon: Archetype = {
         ];
         const start = 2.4;
         // Its own flight and landing come first; stairs to any other raised opening go round them.
-        context.placement.reserve(frame.rect([start - 1.2, size], across));
-        climbToTheRest(context, [target]);
+        const canyon = frame.rect([start - 1.2, size], across);
+        context.placement.reserve(canyon);
+        climbToTheRest(context, [target], [canyon]);
         const flight = addFlight(context, {
             start: frame.point(start, middle),
             heading: alongHeading(frame),
@@ -529,16 +541,15 @@ const colonnade: Archetype = {
     weight: 1.3,
     build: (context) => {
         const { size, random } = context;
-        context.raiseCeiling(random.pick([16, 20]));
+        context.raiseCeiling(random.pick([30, 36]));
         const radius = random.range(1.1, 1.5);
         const standing: Vec2[] = [];
-        const style = random.chance(0.35) ? 'round' : 'square';
         for (const x of [size / 4, (size * 3) / 4]) {
             for (const z of [size / 4, (size * 3) / 4]) {
                 const center: Vec2 = [x, z];
-                if (!context.placement.claim(rectAround(center, radius + 0.2))) continue;
+                if (!context.placement.claim(rectAround(center, radius + 0.4))) continue;
 
-                addColumn(context, center, { style, radius, material: 'megaPanel' });
+                addColumn(context, center, { style: 'pylon', radius, material: 'megaConcrete' });
                 standing.push(center);
             }
         }

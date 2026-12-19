@@ -198,7 +198,7 @@ export const cityZones = {
         },
     },
     megablock: {
-        label: 'Rain Megablocks',
+        label: 'Neon Rain',
         mapColor: '#2b6273',
         enclosure: 'outdoor',
         // Blocks too tall to see the top of: the façades go up into the rain and the dark.

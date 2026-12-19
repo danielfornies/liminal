@@ -199,7 +199,7 @@ const archChasm: Archetype = {
     weight: 1.8,
     build: (context) => {
         const { size, random } = context;
-        context.raiseCeiling(random.pick([28, 30, 34]));
+        context.raiseCeiling(random.pick([40, 46, 52]));
         const frame = axisFrame(preferredAxis(context));
         const width = random.range(4, 5.2);
         const middle = size / 2 + random.range(-0.8, 0.8);
@@ -344,7 +344,7 @@ const rooftopSea: Archetype = {
     weight: 1.6,
     build: (context) => {
         const { size, random, mesh } = context;
-        context.raiseCeiling(random.pick([24, 27, 30]));
+        context.raiseCeiling(random.pick([36, 42, 48]));
         const inset = random.range(2.2, 2.8);
         const { span, place, rectUv, guardAround, bridge } = seaFrame(context, inset, random.integer(0, 7));
         const hole = rectOf(inset, inset, size - inset, size - inset);
@@ -460,7 +460,7 @@ const lightWell: Archetype = {
     weight: 1.4,
     build: (context) => {
         const { size, random, mesh, placement } = context;
-        context.raiseCeiling(random.pick([36, 38, 40]));
+        context.raiseCeiling(random.pick([54, 60, 64]));
         const [cx, cz] = [size / 2 + random.range(-1.2, 1.2), size / 2 + random.range(-1.2, 1.2)];
         const half = random.range(1.7, 2.1);
         addSkylight(context, rectAround([cx, cz], half), {
@@ -567,7 +567,7 @@ const monolithStreet: Archetype = {
     weight: 1.6,
     build: (context) => {
         const { size, random } = context;
-        context.raiseCeiling(random.pick([28, 30, 32]));
+        context.raiseCeiling(random.pick([40, 46, 52]));
         const ring = random.range(2.4, 2.8);
         const wide = random.range(2, 3);
         const [west, east] = divide(random, [ring, size - ring], [wide], 3.2);
