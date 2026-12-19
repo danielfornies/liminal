@@ -163,12 +163,7 @@ const addPiers = (context: ChunkContext, options: GalleryOptions, well: Rect, si
         if (!context.placement.isFree(footprint, { borderMargin: 0 })) continue;
 
         const top = options.height - thickness;
-        context.mesh.box(
-            piers.material,
-            [footprint.x0, 0, footprint.z0],
-            [footprint.x1, top, footprint.z1],
-            ['top', 'bottom'],
-        );
+        context.mesh.roundedPillar(piers.material, footprint, [0, top], context.edgeRadius, ['top', 'bottom']);
         context.addBoxCollider(footprint, { top: top - 0.02 });
         context.placement.reserve(rectAround(point, piers.half + 0.3));
     }

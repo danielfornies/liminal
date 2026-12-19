@@ -100,6 +100,10 @@ export type FacadeStyle = (typeof facadeStyles)[number];
  * `cornerRadius` metres. Indoors, `ceilingCove` curves the walls into the ceiling and `floorCove` into
  * the floor, each over that many metres. With `arches`, wide openings to or from the zone get an arched
  * head. Outdoors, `facade` dresses the walls as fronts of buildings. Left out, edges stay sharp and walls plain.
+ *
+ * `edgeRadius` rounds the arris of what the zone builds, in metres: the jambs of bare openings, square
+ * columns and piers, as bullnosed plaster, worn stone or eased concrete. `propEdgeRadius` eases the edges
+ * of the furniture and fittings in its rooms too, where the place is soft all through.
  */
 export type ZoneForm = {
     cornerRadius?: number;
@@ -107,6 +111,8 @@ export type ZoneForm = {
     floorCove?: number;
     arches?: boolean;
     facade?: FacadeStyle;
+    edgeRadius?: number;
+    propEdgeRadius?: number;
 };
 
 /** What a zone's shell is made of: its floor, its ceiling, and its walls below and above the wainscot. */

@@ -74,6 +74,97 @@ const cachedShape = (key: string, create: () => BufferGeometry): BufferGeometry 
     return shape;
 };
 
+/** The boxes a prop's eased edges reach: none thinner than a shelf, none larger than a counter. */
+const easedBoxLimits = { thinnest: 0.03, largest: 3 } as const;
+
+/** Triangles gathered for a shape, each wound to face away from the origin. */
+type OutwardSoup = { positions: number[]; normals: number[] };
+
+/** Adds a triangle of a solid round the origin, wound to face outward, with a normal at each corner. */
+const addOutward = (soup: OutwardSoup, corners: readonly Vec3[], cornerNormals: readonly Vec3[]) => {
+    const [a, b, c] = corners;
+    const cross = [
+        (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]),
+        (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]),
+        (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]),
+    ];
+    const outward = [0, 1, 2].map((axis) => a[axis] + b[axis] + c[axis]);
+    const inward = cross[0] * outward[0] + cross[1] * outward[1] + cross[2] * outward[2] < 0;
+    for (const index of inward ? [0, 2, 1] : [0, 1, 2]) {
+        soup.positions.push(...corners[index]);
+        soup.normals.push(...cornerNormals[index]);
+    }
+};
+
+const addOutwardQuad = (soup: OutwardSoup, corners: readonly Vec3[], cornerNormals: readonly Vec3[]) => {
+    addOutward(soup, [corners[0], corners[1], corners[2]], [cornerNormals[0], cornerNormals[1], cornerNormals[2]]);
+    addOutward(soup, [corners[0], corners[2], corners[3]], [cornerNormals[0], cornerNormals[2], cornerNormals[3]]);
+};
+
+/** Signs picking a corner of a box: `sign` along `axis`, and `first` and `second` along the next two axes. */
+const signsOf = (axis: number, sign: number, first: number, second: number): Vec3 => {
+    const signs: Vec3 = [0, 0, 0];
+    signs[axis] = sign;
+    signs[(axis + 1) % 3] = first;
+    signs[(axis + 2) % 3] = second;
+    return signs;
+};
+
+const faceNormal = (axis: number, sign: number): Vec3 => signsOf(axis, sign, 0, 0);
+
+/**
+ * A box `size` big round the origin with its edges cut back by `radius` and its corners clipped. Each
+ * vertex keeps the normal of the face it belongs to, so light rolls across the cut as over a rounded edge,
+ * for 44 triangles where a rounded box takes over a hundred.
+ */
+const easedBoxGeometry = (size: Vec3, radius: number): BufferGeometry => {
+    const outer = size.map((length) => length / 2);
+    const inner = outer.map((half) => half - radius);
+    const soup: OutwardSoup = { positions: [], normals: [] };
+    /** The point on the face facing `axis` at the corner `signs` of the inner box. */
+    const onFace = (axis: number, signs: Vec3): Vec3 => {
+        const at = (other: number) => signs[other] * (other === axis ? outer[other] : inner[other]);
+        return [at(0), at(1), at(2)];
+    };
+    const around: Vec2[] = [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+    ];
+    for (const axis of [0, 1, 2]) {
+        const next = (axis + 1) % 3;
+        for (const sign of [-1, 1]) {
+            const normal = faceNormal(axis, sign);
+            const face = around.map(([first, second]) => onFace(axis, signsOf(axis, sign, first, second)));
+            addOutwardQuad(soup, face, [normal, normal, normal, normal]);
+            // The cut between this face and each face of the next axis round, so every edge is cut once.
+            for (const edgeSign of [-1, 1]) {
+                const ends = [-1, 1].map((along) => signsOf(axis, sign, edgeSign, along));
+                const beside = faceNormal(next, edgeSign);
+                addOutwardQuad(
+                    soup,
+                    [onFace(axis, ends[0]), onFace(axis, ends[1]), onFace(next, ends[1]), onFace(next, ends[0])],
+                    [normal, normal, beside, beside],
+                );
+            }
+        }
+    }
+    for (const [first, second] of around)
+        for (const sign of [-1, 1]) {
+            const signs = signsOf(0, sign, first, second);
+            addOutward(
+                soup,
+                [0, 1, 2].map((axis) => onFace(axis, signs)),
+                [0, 1, 2].map((axis) => faceNormal(axis, signs[axis])),
+            );
+        }
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(new Float32Array(soup.positions), 3));
+    geometry.setAttribute('normal', new BufferAttribute(new Float32Array(soup.normals), 3));
+    return geometry;
+};
+
 /**
  * Meshed sculptures by name and fineness. Meshing a solid is far slower than building a lathe, and the same
  * figure in the same pose turns up in room after room.
@@ -169,10 +260,12 @@ export class MeshBatcher {
     /**
      * @param origin The chunk's corner in world metres.
      * @param detail Scales the segments of every curved surface: 1 at full quality, less to save triangles.
+     * @param propEdgeRadius Eases the edges of boxes drawn inside a prop's frame (see {@link box}).
      */
     constructor(
         private readonly origin: Vec2,
         readonly detail = 1,
+        private readonly propEdgeRadius = 0,
     ) {}
 
     /** How many segments a curve that wants `wanted` at full detail gets. */
@@ -375,12 +468,17 @@ export class MeshBatcher {
         this.quad(input, levelQuad(rect, height), [0, facing === 'up' ? 1 : -1, 0]);
     }
 
-    /** An axis-aligned box between any two opposite corners. */
+    /**
+     * An axis-aligned box between any two opposite corners. Inside a prop's frame, with every face showing,
+     * a box the size of a piece of furniture has its edges eased by the batcher's `propEdgeRadius`.
+     */
     box(input: SlotInput, cornerA: Vec3, cornerB: Vec3, hidden: readonly BoxFace[] = []): void {
         const [x0, y0, z0] = cornerA.map((value, axis) => Math.min(value, cornerB[axis]));
         const [x1, y1, z1] = cornerA.map((value, axis) => Math.max(value, cornerB[axis]));
         const min: Vec3 = [x0, y0, z0];
         const max: Vec3 = [x1, y1, z1];
+        if (this.frame && !hidden.length && this.easedBox(input, min, max)) return;
+
         const faces: [BoxFace, Quad, Vec3][] = [
             ['top', axisQuad('y', y1, min, max), [0, 1, 0]],
             ['bottom', axisQuad('y', y0, min, max), [0, -1, 0]],
@@ -603,6 +701,71 @@ export class MeshBatcher {
         this.appendShape(input, shape, scratchShapeMatrix.makeTranslation(center[0], center[1], center[2]), 'planar');
     }
 
+    /**
+     * An upright box on `rect` from `heights[0]` to `heights[1]`, its four vertical edges rounded over
+     * `radius`: a bullnosed pier or column shaft. Textures run round it.
+     */
+    roundedPillar(
+        input: SlotInput,
+        rect: Rect,
+        heights: Vec2,
+        radius: number,
+        hidden: readonly ('top' | 'bottom')[] = [],
+    ): void {
+        const rounding = Math.min(radius, (rect.x1 - rect.x0) / 2 - 0.001, (rect.z1 - rect.z0) / 2 - 0.001);
+        if (rounding < 0.005) {
+            this.box(input, [rect.x0, heights[0], rect.z0], [rect.x1, heights[1], rect.z1], hidden);
+            return;
+        }
+        const count = this.segments(Math.max(2, Math.round(rounding * 40)), 2);
+        const centers: Vec2[] = [
+            [rect.x1 - rounding, rect.z1 - rounding],
+            [rect.x0 + rounding, rect.z1 - rounding],
+            [rect.x0 + rounding, rect.z0 + rounding],
+            [rect.x1 - rounding, rect.z0 + rounding],
+        ];
+        // Round each corner from where one side leaves it to where the next begins, so a side's two ends
+        // share its facing and it shades flat.
+        const outline = centers.flatMap(([x, z], corner) =>
+            Array.from({ length: count + 1 }, (_, step) => {
+                const angle = (corner + step / count) * (Math.PI / 2);
+                const normal: Vec3 = [Math.cos(angle), 0, Math.sin(angle)];
+                const point: Vec2 = [x + normal[0] * rounding, z + normal[2] * rounding];
+                return { point, normal };
+            }),
+        );
+        const [repeatU, repeatV] = repeatMetersOf(slotOf(input).material);
+        const [y0, y1] = heights;
+        let distance = 0;
+        outline.forEach((from, index) => {
+            const to = outline[(index + 1) % outline.length];
+            const length = Math.hypot(to.point[0] - from.point[0], to.point[1] - from.point[1]);
+            if (length < 1e-6) return;
+
+            const [u0, u1] = [distance / repeatU, (distance + length) / repeatU];
+            distance += length;
+            this.smoothQuad(
+                input,
+                [
+                    [from.point[0], y0, from.point[1]],
+                    [to.point[0], y0, to.point[1]],
+                    [to.point[0], y1, to.point[1]],
+                    [from.point[0], y1, from.point[1]],
+                ],
+                [from.normal, to.normal, to.normal, from.normal],
+                [
+                    [u0, y0 / repeatV],
+                    [u1, y0 / repeatV],
+                    [u1, y1 / repeatV],
+                    [u0, y1 / repeatV],
+                ],
+            );
+        });
+        const points = outline.map(({ point }) => point);
+        if (!hidden.includes('top')) this.polygon(input, points, y1, 'up');
+        if (!hidden.includes('bottom')) this.polygon(input, points, y0, 'down');
+    }
+
     /** A box `size` big around `center`, turned by `rotation` (Euler angles in radians, XYZ order). */
     orientedBox(input: SlotInput, center: Vec3, size: Vec3, rotation: Vec3, radius = 0): void {
         const matrix = scratchShapeMatrix.compose(
@@ -810,7 +973,29 @@ export class MeshBatcher {
             .filter((entry) => entry.positions.length);
     }
 
-    private planarUvOf(slot: BatchSlot, point: Vec3, normal: Vec3): Vec2 {
+    /**
+     * Draws a box with its edges eased, if it is big enough to show it and small enough to be furniture
+     * rather than a wall or a floor; says whether it did.
+     */
+    private easedBox(input: SlotInput, min: Vec3, max: Vec3): boolean {
+        const size: Vec3 = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
+        const [smallest, largest] = [Math.min(...size), Math.max(...size)];
+        if (this.propEdgeRadius <= 0 || smallest < easedBoxLimits.thinnest || largest > easedBoxLimits.largest)
+            return false;
+
+        const radius = Math.min(this.propEdgeRadius, smallest * 0.3);
+        const shape = cachedShape(`easedBox:${size.join(':')}:${radius}`, () => easedBoxGeometry(size, radius));
+        const center = min.map((value, axis) => (value + max[axis]) / 2);
+        this.appendShape(input, shape, scratchShapeMatrix.makeTranslation(center[0], center[1], center[2]), 'planar');
+        return true;
+    }
+
+    /**
+     * The texture coordinates a flat face facing `normal` gives `point` (in the current frame), so a curved
+     * surface drawn by hand can run on from it without a seam.
+     */
+    planarUvOf(input: SlotInput, point: Vec3, normal: Vec3): Vec2 {
+        const slot = slotOf(input);
         const local = !!this.frame;
         const world: Vec3 = local ? point : [point[0] + this.origin[0], point[1], point[2] + this.origin[1]];
         return planarUv(world, normal, repeatMetersOf(slot.material));

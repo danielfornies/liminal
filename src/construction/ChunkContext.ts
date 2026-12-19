@@ -235,7 +235,7 @@ export class ChunkContext {
         detail = 1,
     ) {
         const { coordinates, record, worldSeed } = info;
-        this.mesh = new MeshBatcher(this.origin, detail);
+        this.mesh = new MeshBatcher(this.origin, detail, info.zone.form?.propEdgeRadius ?? 0);
         const roomSeed = info.sameInEveryWorld ? 0 : worldSeed;
         this.random = new SeededRandom(hash(roomSeed, coordinates.x, coordinates.z, record.archetype, record.variant));
         this.placement = new Placement(info.edges);
@@ -269,6 +269,11 @@ export class ChunkContext {
 
     get isOutdoor(): boolean {
         return this.info.zone.enclosure === 'outdoor';
+    }
+
+    /** How far the arrises of what the zone builds round off: its jambs, columns and piers (`ZoneForm`). */
+    get edgeRadius(): number {
+        return this.info.zone.form?.edgeRadius ?? 0;
     }
 
     /** Floors above or below the floor plane so far, such as basins, steps and galleries. Chunk coordinates. */

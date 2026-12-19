@@ -60,6 +60,7 @@ describe('MeshBatcher shapes', () => {
         ],
         ['cylinder', (b) => b.cylinder('concrete', [0, 0], 0.3, [0, 1])],
         ['sphere', (b) => b.sphere('concrete', [0, 1, 0], 0.4)],
+        ['roundedPillar', (b) => b.roundedPillar('concrete', { x0: 0, z0: 0, x1: 0.6, z1: 0.4 }, [0, 2], 0.1)],
     ];
 
     test.each(cases)('%s faces outwards, also inside a turned frame', (_, draw) => {
@@ -69,6 +70,32 @@ describe('MeshBatcher shapes', () => {
         const framed = new MeshBatcher([0, 0]);
         framed.withFrame({ position: [3, 4], turns: 3 }, () => draw(framed));
         expect(outwardFraction(framed)).toBeGreaterThan(0.99);
+    });
+
+    test("a prop's boxes have their edges eased within their own bounds, facing outwards", () => {
+        const batcher = new MeshBatcher([0, 0], 1, 0.02);
+        batcher.withFrame({ position: [3, 4], turns: 1 }, () =>
+            batcher.box('concrete', [-0.4, 0, -0.3], [0.4, 0.7, 0.3]),
+        );
+        const [entry] = batcher.entries();
+        expect(entry.positions.length / 9).toBe(44);
+        expect(outwardFraction(batcher)).toBeGreaterThan(0.99);
+        const along = (axis: number) => [...entry.positions].filter((_, index) => index % 3 === axis);
+        expect([Math.min(...along(0)), Math.max(...along(0))]).toEqual([
+            expect.closeTo(2.7, 5),
+            expect.closeTo(3.3, 5),
+        ]);
+        expect([Math.min(...along(1)), Math.max(...along(1))]).toEqual([expect.closeTo(0, 5), expect.closeTo(0.7, 5)]);
+    });
+
+    test('boxes outside a frame, with a face hidden, or too thin keep their sharp edges', () => {
+        const batcher = new MeshBatcher([0, 0], 1, 0.02);
+        batcher.box('concrete', [0, 0, 0], [1, 1, 1]);
+        batcher.withFrame({ position: [3, 4], turns: 0 }, () => {
+            batcher.box('concrete', [0, 0, 0], [1, 1, 1], ['bottom']);
+            batcher.box('concrete', [0, 0, 0], [1, 0.01, 1]);
+        });
+        expect(batcher.triangleCount).toBe(12 + 10 + 12);
     });
 
     test('extrudeSide spans exactly its x range', () => {

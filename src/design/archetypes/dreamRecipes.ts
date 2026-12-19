@@ -25,8 +25,12 @@ export const addLightPanel = (context: ChunkContext, [x, z]: Vec2, half: number)
     context.addLight([x, top - 0.5, z], { color: 0xfff6ea, candela: half * half * 14, behavior: steadyLight });
 };
 
-/** A square tiled pillar from `bottom` up to `top`, stopping anyone between those heights. */
+/**
+ * A square tiled pillar from `bottom` up to `top`, its edges rounded as the zone's are, stopping anyone
+ * between those heights.
+ */
 export const addPillar = (context: ChunkContext, [x, z]: Vec2, half: number, [bottom, top]: Vec2): void => {
-    context.mesh.box(context.info.zone.materials.wallLower, [x - half, bottom, z - half], [x + half, top, z + half]);
-    context.addBoxCollider(rectAround([x, z], half), { bottom, top });
+    const footprint = rectAround([x, z], half);
+    context.mesh.roundedPillar(context.info.zone.materials.wallLower, footprint, [bottom, top], context.edgeRadius);
+    context.addBoxCollider(footprint, { bottom, top });
 };

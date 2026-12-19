@@ -6,7 +6,7 @@ import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import type { Side } from '../types/world';
 import type { ChunkContext } from './ChunkContext';
 import { openSpanOf } from './edgeFrame';
-import { edgeOpeningTop, edgeWallHeight } from './walls';
+import { edgeJambRadius, edgeOpeningTop, edgeWallHeight } from './walls';
 
 /**
  * Takes the box out of a room: rounds the corners where two solid walls meet, and runs coves where walls
@@ -430,6 +430,12 @@ const blockedBy = (
     return { n: forSide('n'), e: forSide('e'), s: forSide('s'), w: forSide('w') };
 };
 
+/** An opening's span widened by `pad`, and by its jambs' rounding, so a cove stops before the jamb turns. */
+const padded = (context: ChunkContext, side: Side, [start, end]: Vec2, pad: number): Vec2 => {
+    const reach = pad + edgeJambRadius(context, side);
+    return [start - reach, end + reach];
+};
+
 /** Coves under the ceiling and along the floor, where the zone asks for them. Indoors only. */
 const buildCoves = (context: ChunkContext, shapes: CornerPlan): void => {
     if (context.isOutdoor) return;
@@ -443,7 +449,7 @@ const buildCoves = (context: ChunkContext, shapes: CornerPlan): void => {
             context,
             (side, span) =>
                 edgeOpeningTop(context, side) > height - ceilingCove - 0.02
-                    ? [span[0] - 0.02, span[1] + 0.02]
+                    ? padded(context, side, span, 0.02)
                     : undefined,
             context.ceilingHoles,
             ceilingCove + 0.25,
@@ -455,10 +461,7 @@ const buildCoves = (context: ChunkContext, shapes: CornerPlan): void => {
     if (floorCove > 0) {
         const blocked = blockedBy(
             context,
-            (side, span) => {
-                const pad = context.info.edges[side].shape.kind === 'door' ? 0.25 : 0.02;
-                return [span[0] - pad, span[1] + pad];
-            },
+            (side, span) => padded(context, side, span, context.info.edges[side].shape.kind === 'door' ? 0.25 : 0.02),
             [...context.floorHoles, ...context.raisedFloors],
             floorCove + 0.2,
         );

@@ -13,7 +13,14 @@ export const bathZones = {
         enclosure: 'indoor',
         ceilingHeight: 6.4,
         wainscotHeight: 2.2,
-        form: { cornerRadius: 1.6, ceilingCove: 0.8, floorCove: 0.16, arches: true },
+        form: {
+            cornerRadius: 1.6,
+            ceilingCove: 0.8,
+            floorCove: 0.16,
+            arches: true,
+            edgeRadius: 0.1,
+            propEdgeRadius: 0.018,
+        },
         materials: { floor: 'spaFloor', ceiling: 'plaster', wallLower: 'spaWall', wallUpper: 'plasterWall' },
         finishes: [
             { floor: 'hammamFloor', ceiling: 'hammamPlaster', wallLower: 'zelligeWall', wallUpper: 'hammamPlaster' },
@@ -51,7 +58,7 @@ export const bathZones = {
         enclosure: 'indoor',
         ceilingHeight: 3.2,
         wainscotHeight: 1.8,
-        form: { cornerRadius: 0.45, ceilingCove: 0.25, floorCove: 0.1 },
+        form: { cornerRadius: 0.45, ceilingCove: 0.25, floorCove: 0.1, edgeRadius: 0.04 },
         materials: { floor: 'serviceFloor', ceiling: 'plaster', wallLower: 'serviceWall', wallUpper: 'paintGreen' },
         finishes: [
             { floor: 'checkerFloor', ceiling: 'plaster', wallLower: 'whiteSubway', wallUpper: 'creamPaint' },
@@ -78,7 +85,14 @@ export const bathZones = {
         enclosure: 'indoor',
         ceilingHeight: 7.5,
         wainscotHeight: 3,
-        form: { cornerRadius: 2, ceilingCove: 1, floorCove: 0.16, arches: true },
+        form: {
+            cornerRadius: 2,
+            ceilingCove: 1,
+            floorCove: 0.16,
+            arches: true,
+            edgeRadius: 0.1,
+            propEdgeRadius: 0.018,
+        },
         materials: { floor: 'nightDeck', ceiling: 'darkPlaster', wallLower: 'nightTile', wallUpper: 'darkPlaster' },
         finishes: [
             { floor: 'obsidianFloor', ceiling: 'inkPlaster', wallLower: 'inkScale', wallUpper: 'inkPlaster' },
@@ -112,7 +126,7 @@ export const bathZones = {
         enclosure: 'indoor',
         ceilingHeight: 2.6,
         wainscotHeight: 0,
-        form: { cornerRadius: 0.6, ceilingCove: 0.3 },
+        form: { cornerRadius: 0.6, ceilingCove: 0.3, edgeRadius: 0.03, propEdgeRadius: 0.012 },
         materials: { floor: 'saunaFloor', ceiling: 'saunaWood', wallLower: 'saunaWood', wallUpper: 'saunaWood' },
         finishes: [
             { floor: 'saltFloor', ceiling: 'saltBrick', wallLower: 'saltBrick', wallUpper: 'saltBrick' },
@@ -140,7 +154,14 @@ export const bathZones = {
         enclosure: 'indoor',
         ceilingHeight: 4.6,
         wainscotHeight: 4.6,
-        form: { cornerRadius: 1.4, ceilingCove: 0.7, floorCove: 0.2, arches: true },
+        form: {
+            cornerRadius: 1.4,
+            ceilingCove: 0.7,
+            floorCove: 0.2,
+            arches: true,
+            edgeRadius: 0.11,
+            propEdgeRadius: 0.025,
+        },
         materials: { floor: 'dreamFloor', ceiling: 'dreamWall', wallLower: 'dreamWall', wallUpper: 'dreamWall' },
         finishes: [
             {

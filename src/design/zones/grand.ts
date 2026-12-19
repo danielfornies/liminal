@@ -13,7 +13,7 @@ export const grandZones = {
         enclosure: 'indoor',
         ceilingHeight: 3.1,
         wainscotHeight: 1,
-        form: { cornerRadius: 0.5, ceilingCove: 0.3, arches: true },
+        form: { cornerRadius: 0.5, ceilingCove: 0.3, arches: true, edgeRadius: 0.02 },
         materials: { floor: 'hotelCarpet', ceiling: 'hotelCeiling', wallLower: 'woodPanel', wallUpper: 'damask' },
         finishes: [
             { floor: 'grandTartan', ceiling: 'hotelCeiling', wallLower: 'grandOak', wallUpper: 'grandStripe' },
@@ -41,7 +41,7 @@ export const grandZones = {
         enclosure: 'indoor',
         ceilingHeight: 9,
         wainscotHeight: 1.2,
-        form: { cornerRadius: 1.4, ceilingCove: 1.3, arches: true },
+        form: { cornerRadius: 1.4, ceilingCove: 1.3, arches: true, edgeRadius: 0.03 },
         materials: {
             floor: 'marbleChecker',
             ceiling: 'palaceCeiling',
@@ -86,7 +86,7 @@ export const grandZones = {
         enclosure: 'indoor',
         ceilingHeight: 8,
         wainscotHeight: 0,
-        form: { cornerRadius: 2.6, ceilingCove: 1.2 },
+        form: { cornerRadius: 2.6, ceilingCove: 1.2, edgeRadius: 0.03 },
         materials: {
             floor: 'polishedConcrete',
             ceiling: 'boardConcrete',

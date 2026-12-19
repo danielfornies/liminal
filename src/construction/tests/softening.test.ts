@@ -71,6 +71,28 @@ describe('softened rooms', () => {
         expect(fromSpa?.springing).toBeGreaterThanOrEqual(2.2);
     });
 
+    test('a wide opening rounds its jambs into the room where the zone rounds its edges, square elsewhere', () => {
+        /** Corners of the wall's own faces in its jamb at x = 5 whose normals turn between the wall and the reveal. */
+        const turnedNormals = (zone: ZoneId, shape: EdgeShape) => {
+            const context = new ChunkContext(chunkInfo(zone, { n: shape }));
+            buildShell(context);
+            const { wallLower, wallUpper } = zones[zone].materials;
+            const walls = context.mesh.entries().filter(({ slot }) => [wallLower, wallUpper].includes(slot.material));
+            return walls.flatMap(({ positions, normals }) =>
+                Array.from({ length: positions.length / 3 }, (_, i) => i).filter((i) => {
+                    const [x, z] = [positions[i * 3], positions[i * 3 + 2]];
+                    const [nx, ny, nz] = [normals[i * 3], normals[i * 3 + 1], normals[i * 3 + 2]];
+                    const inJamb = x > 4.85 && x <= 5 && z < 0.2;
+                    return inJamb && Math.abs(ny) < 0.1 && Math.abs(nx) > 0.3 && Math.abs(nz) > 0.3;
+                }),
+            );
+        };
+        const wide: EdgeShape = { kind: 'wide', start: 5, end: 11 };
+        expect(turnedNormals('spa', wide).length).toBeGreaterThan(0);
+        expect(turnedNormals('megastructure', wide)).toEqual([]);
+        expect(turnedNormals('spa', { kind: 'door', start: 5, end: 6 })).toEqual([]);
+    });
+
     test('zones without arches keep square heads', () => {
         const wide: EdgeShape = { kind: 'wide', start: 4, end: 10 };
         expect(edgeArch(new ChunkContext(chunkInfo('office', { e: wide })), 'e')).toBeUndefined();

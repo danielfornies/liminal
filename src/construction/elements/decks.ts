@@ -268,7 +268,7 @@ const addPiers = (context: ChunkContext, frame: SideFrame, options: DeckBlockOpt
         if (passage && along > passage[0] - 1 && along < passage[1] + 1) continue;
         const rect = frame.rect([along - 0.16, along + 0.16], [depth + deck - 0.32, depth + deck]);
         if (!context.placement.isFree(rect, { borderMargin: 0, ignoreDoorways: true })) continue;
-        context.mesh.box(materials.deck, [rect.x0, 0, rect.z0], [rect.x1, top, rect.z1], ['bottom']);
+        context.mesh.roundedPillar(materials.deck, rect, [0, top], context.edgeRadius, ['bottom']);
         context.addBoxCollider(rect);
     }
 };

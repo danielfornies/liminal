@@ -54,7 +54,10 @@ const addRoundColumn = (context: ChunkContext, center: Vec2, radius: number, mat
     context.addCircleCollider(center, radius + 0.08, { top });
 };
 
-/** A square column with a stepped plinth, a moulded base and a corniced capital. */
+/**
+ * A square column with a stepped plinth, a moulded base and a corniced capital, its shaft's arrises
+ * rounded as the zone's are.
+ */
 const addSquareColumn = (context: ChunkContext, center: Vec2, radius: number, material: MaterialKey): void => {
     const { mesh } = context;
     const top = context.ceilingHeight;
@@ -67,7 +70,13 @@ const addSquareColumn = (context: ChunkContext, center: Vec2, radius: number, ma
     box(radius + 0.06, 0, 0.12, 'coping', 0.015);
     box(radius + 0.04, 0.12, 0.18, 'coping', 0.012);
     box(radius + 0.02, 0.18, 0.22, 'coping', 0.012);
-    box(radius, 0.22, top - 0.42, material);
+    mesh.roundedPillar(
+        material,
+        rectAround(center, radius),
+        [0.22, top - 0.42],
+        Math.min(context.edgeRadius, radius * 0.4),
+        ['top', 'bottom'],
+    );
     box(radius + 0.025, top - 0.42, top - 0.38, 'plaster', 0.012);
     box(radius + 0.01, top - 0.38, top - 0.3, 'plaster');
     box(radius + 0.06, top - 0.3, top - 0.24, 'plaster', 0.015);

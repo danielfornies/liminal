@@ -8,7 +8,7 @@ directory holds the pieces it is made from.
 | Path | What it holds |
 | --- | --- |
 | `ChunkContext.ts` | Everything a recipe builds through: `mesh`, `random`, `placement`, colliders, floors, holes, stairwells, lights, doors, seats, surfaces |
-| `MeshBatcher.ts` | The geometry primitives: boxes, bevelled and rounded boxes, lathes, tubes, tori, extrusions, polygons, walls |
+| `MeshBatcher.ts` | The geometry primitives: boxes (eased inside softened props), bevelled and rounded boxes, rounded pillars, lathes, tubes, tori, extrusions, polygons, walls |
 | `Placement.ts` | Claimed floor, so nothing is placed on top of something else |
 | `shell.ts`, `walls.ts`, `edgeFrame.ts`, `softening.ts` | The room's shell, its openings and its softened corners and coves |
 | `elements/` | Building pieces: stairs, ramps, galleries, levels, pools, lighting, fittings, doors, nature, rock, caves, burrows |
@@ -61,6 +61,19 @@ Every room's shell is softened as its zone's `form` asks (`softening.ts`):
   stopping cleanly at tall openings;
 - wide openings to or from an arching zone get an arched head, worked out alike by both chunks so the two
   halves of the wall meet.
+
+What the zone builds has its arrises rounded as `form.edgeRadius` asks, so a hall reads as soft plaster, worn
+stone or eased concrete rather than cut card:
+
+- the jambs of bare openings, edge walls' wide ones and those in `buildInteriorWall`, round into their reveal
+  from sill to head (`JambRounding` in `walls.ts`); a door's casing covers its jambs, so those stay square;
+- square columns, gallery and deck piers and the baths' tiled pillars are drawn with
+  `MeshBatcher.roundedPillar`, an upright box whose four vertical edges round off.
+
+Where a place is soft all through, as in the baths, `form.propEdgeRadius` eases the edges of furniture too.
+Every box a prop draws inside its frame, with all its faces showing, is cut back at its edges, and light rolls
+over the cut as over a rounded edge (`MeshBatcher.box`). That costs 44 triangles instead of 12, so only the
+softest zones use it.
 
 Outdoors, a zone's `form.facade` dresses its edge walls as the fronts of buildings (`elements/facades.ts`).
 The straight run of each wall is cut into houses a few metres wide, and one house stands over the opening,

@@ -8,7 +8,7 @@ export const outdoorZones = {
         enclosure: 'outdoor',
         ceilingHeight: 9,
         wainscotHeight: 0,
-        form: { cornerRadius: 2.4 },
+        form: { cornerRadius: 2.4, edgeRadius: 0.02 },
         materials: { floor: 'grass', ceiling: 'plaster', wallLower: 'panelConcrete', wallUpper: 'panelConcrete' },
         // The blocks that wall the lots in: pebbledash, or old brick.
         finishes: [
@@ -40,7 +40,7 @@ export const outdoorZones = {
         enclosure: 'outdoor',
         ceilingHeight: 7,
         wainscotHeight: 0,
-        form: { cornerRadius: 3, arches: true, facade: 'souk' },
+        form: { cornerRadius: 3, arches: true, facade: 'souk', edgeRadius: 0.11 },
         materials: { floor: 'sand', ceiling: 'plaster', wallLower: 'sandstone', wallUpper: 'sandstone' },
         // Mud walls, whitewashed or brown, or the crust of a salt flat.
         finishes: [

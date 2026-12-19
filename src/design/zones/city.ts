@@ -11,7 +11,7 @@ export const cityZones = {
         enclosure: 'outdoor',
         ceilingHeight: 14,
         wainscotHeight: 3.6,
-        form: { cornerRadius: 1.8, arches: true },
+        form: { cornerRadius: 1.8, arches: true, edgeRadius: 0.03 },
         materials: { floor: 'wetAsphalt', ceiling: 'plaster', wallLower: 'grimeConcrete', wallUpper: 'brickDark' },
         // Yellow brick sinks into the orange of sodium lamps, painted block into teal.
         finishes: [
@@ -60,7 +60,7 @@ export const cityZones = {
         enclosure: 'outdoor',
         ceilingHeight: 12,
         wainscotHeight: 2.2,
-        form: { cornerRadius: 0.9, arches: true },
+        form: { cornerRadius: 0.9, arches: true, edgeRadius: 0.04 },
         materials: { floor: 'alleyAsphalt', ceiling: 'plaster', wallLower: 'grimeConcrete', wallUpper: 'brickRed' },
         // Whitewash and yellow brick sink into sodium amber, rusted iron into a red like old blood.
         finishes: [
@@ -108,7 +108,7 @@ export const cityZones = {
         enclosure: 'indoor',
         ceilingHeight: 4.2,
         wainscotHeight: 1.2,
-        form: { cornerRadius: 1, ceilingCove: 0.45, arches: true },
+        form: { cornerRadius: 1, ceilingCove: 0.45, arches: true, edgeRadius: 0.05 },
         materials: { floor: 'grimeTile', ceiling: 'darkPaint', wallLower: 'grimeTileWall', wallUpper: 'darkPaint' },
         // Pink tile sinks into magenta, teal tile into cyan.
         finishes: [
@@ -156,7 +156,7 @@ export const cityZones = {
         enclosure: 'indoor',
         ceilingHeight: 2.7,
         wainscotHeight: 1.2,
-        form: { cornerRadius: 0.9, ceilingCove: 0.2 },
+        form: { cornerRadius: 0.9, ceilingCove: 0.2, edgeRadius: 0.05 },
         materials: {
             floor: 'garageFloor',
             ceiling: 'garageConcrete',
@@ -204,7 +204,7 @@ export const cityZones = {
         // Blocks too tall to see the top of: the façades go up into the rain and the dark.
         ceilingHeight: 38,
         wainscotHeight: 4.6,
-        form: { cornerRadius: 0.6 },
+        form: { cornerRadius: 0.6, edgeRadius: 0.03 },
         materials: { floor: 'blockPaving', ceiling: 'plaster', wallLower: 'blockPanel', wallUpper: 'blockConcrete' },
         // Corrugated iron sinks into cyan-green, blue panels into deep blue.
         finishes: [
@@ -252,7 +252,7 @@ export const cityZones = {
         ceilingHeight: 4.6,
         wainscotHeight: 1.1,
         // Brick vaulted over the tunnels: the walls curve into the roof.
-        form: { cornerRadius: 0.8, ceilingCove: 1.6, arches: true },
+        form: { cornerRadius: 0.8, ceilingCove: 1.6, arches: true, edgeRadius: 0.08 },
         materials: { floor: 'sewerConcrete', ceiling: 'sewerBrick', wallLower: 'sewerSlime', wallUpper: 'sewerBrick' },
         finishes: [
             {

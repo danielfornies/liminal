@@ -1,6 +1,6 @@
 import { openingConfig, worldConfig } from '../design/worldConfig';
 import { zones } from '../design/zones';
-import type { MaterialKey } from '../materials/materialCatalog';
+import { type MaterialKey, repeatMetersOf } from '../materials/materialCatalog';
 import { clamp } from '../shared/math';
 import type { Axis, Vec2, Vec3 } from '../types/geometry';
 import type { Side } from '../types/world';
@@ -8,6 +8,7 @@ import type { ChunkContext } from './ChunkContext';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from './edgeFrame';
 import { addThreshold } from './elements/doors';
 import type { BoxFace } from './MeshBatcher';
+import type { Quad } from './quads';
 
 /**
  * A gap in a wall, `start` to `end` metres along it, open from `bottom` (the floor, by default) up to
@@ -17,6 +18,12 @@ import type { BoxFace } from './MeshBatcher';
 export type WallOpening = { start: number; end: number; height: number; bottom?: number; arch?: { crown: number } };
 
 export type WallFinish = { lower: MaterialKey; upper: MaterialKey; wainscotHeight: number };
+
+/**
+ * How a run's bare jambs round off: the arris where each of its `faces` (0 for `across[0]`, 1 for
+ * `across[1]`) turns into an opening's reveal rounds over `radius`, from the sill up to the head.
+ */
+export type JambRounding = { radius: number; faces: readonly (0 | 1)[] };
 
 export type WallRun = {
     axis: Axis;
@@ -29,6 +36,8 @@ export type WallRun = {
     /** Where the wall's foot is, below the floor plane where open ground falls away; 0 by default. */
     bottom?: number;
     finish: WallFinish;
+    /** Square jambs when left out. */
+    jambs?: JambRounding;
 };
 
 /**
@@ -160,15 +169,206 @@ const meetsGround = (context: ChunkContext, run: WallRun, segment: WallSegment):
     return false;
 };
 
-export const buildWallRun = (context: ChunkContext, run: WallRun): void => {
+/**
+ * A full-height piece's end beside an opening: where it stands along the run, whether the opening lies
+ * towards growing (1) or shrinking (-1) distance along it, and the heights its jamb rounds over.
+ */
+type JambEnd = { edge: number; toward: 1 | -1; heights: Vec2 };
+
+/** The ends of `segment` that stand beside one of the run's openings, with the opening's sill and head. */
+const jambEndsOf = (run: WallRun, segment: WallSegment, top: number): JambEnd[] => {
+    if (!run.jambs || segment.isHeader || segment.isSill) return [];
+
+    return run.openings.flatMap((opening): JambEnd[] => {
+        const toward =
+            Math.abs(opening.start - segment.end) < 1e-3 ? 1 : Math.abs(opening.end - segment.start) < 1e-3 ? -1 : 0;
+        if (toward === 0) return [];
+
+        const sill = opening.bottom ?? 0;
+        const heights: Vec2 = [sill > segment.bottom + 0.005 ? sill : segment.bottom, Math.min(opening.height, top)];
+        if (heights[1] - heights[0] < 0.05) return [];
+        return [{ edge: toward === 1 ? segment.end : segment.start, toward, heights }];
+    });
+};
+
+/** The faces of a wall box along a run, at the start and the end of its length. */
+const endFaces: Record<Axis, Record<'start' | 'end', BoxFace>> = {
+    x: { start: 'w', end: 'e' },
+    z: { start: 'n', end: 's' },
+};
+
+/** A point of a run's wall, `along` and `across` it at `height`, in chunk coordinates. */
+const runPoint = (run: WallRun, along: number, across: number, height: number): Vec3 =>
+    run.axis === 'x' ? [along, height, across] : [across, height, along];
+
+/** A level direction, `along` and `across` a run, in chunk coordinates. */
+const runDirection = (run: WallRun, along: number, across: number): Vec3 =>
+    run.axis === 'x' ? [along, 0, across] : [across, 0, along];
+
+/**
+ * The quarter round where the run's face `face` turns into the reveal at a jamb, from `bottom` to `top`.
+ * Its texture runs on round from the wall face.
+ */
+const buildQuarterRound = (
+    context: ChunkContext,
+    run: WallRun,
+    { edge, toward }: JambEnd,
+    radius: number,
+    face: 0 | 1,
+    material: MaterialKey,
+    [bottom, top]: Vec2,
+) => {
+    const { mesh } = context;
+    const outward = face === 0 ? -1 : 1;
+    const inner = edge - toward * radius;
+    const center = run.across[face] - outward * radius;
+    const [repeatU, repeatV] = repeatMetersOf(material);
+    const [u0] = mesh.planarUvOf(material, runPoint(run, inner, run.across[face], 0), runDirection(run, 0, outward));
+    const at = (angle: number) => ({
+        along: inner + toward * radius * Math.sin(angle),
+        across: center + outward * radius * Math.cos(angle),
+        normal: runDirection(run, toward * Math.sin(angle), outward * Math.cos(angle)),
+        u: u0 + (toward * radius * angle) / repeatU,
+    });
+    const count = mesh.segments(4, 2);
+    for (let k = 0; k < count; k++) {
+        const [a, b] = [at((Math.PI / 2) * (k / count)), at((Math.PI / 2) * ((k + 1) / count))];
+        mesh.smoothQuad(
+            material,
+            [
+                runPoint(run, a.along, a.across, bottom),
+                runPoint(run, b.along, b.across, bottom),
+                runPoint(run, b.along, b.across, top),
+                runPoint(run, a.along, a.across, top),
+            ],
+            [a.normal, b.normal, b.normal, a.normal],
+            [
+                [a.u, bottom / repeatV],
+                [b.u, bottom / repeatV],
+                [b.u, top / repeatV],
+                [a.u, top / repeatV],
+            ],
+        );
+    }
+};
+
+/**
+ * The rounded part of a jamb from `bottom` to `top`: a quarter round on each rounded face, the reveal
+ * flat between them, and the face flat where it stays square.
+ */
+const buildRoundedJamb = (
+    context: ChunkContext,
+    run: WallRun,
+    jamb: JambEnd,
+    { radius, faces }: JambRounding,
+    material: MaterialKey,
+    [bottom, top]: Vec2,
+) => {
+    const { edge, toward } = jamb;
+    const inner = edge - toward * radius;
+    const reveal: [number, number] = [run.across[0], run.across[1]];
+    for (const face of [0, 1] as const) {
+        const across = run.across[face];
+        const outward = face === 0 ? -1 : 1;
+        if (faces.includes(face)) {
+            buildQuarterRound(context, run, jamb, radius, face, material, [bottom, top]);
+            reveal[face] = across - outward * radius;
+            continue;
+        }
+        const corners: Quad = [
+            runPoint(run, inner, across, bottom),
+            runPoint(run, edge, across, bottom),
+            runPoint(run, edge, across, top),
+            runPoint(run, inner, across, top),
+        ];
+        context.mesh.quad(material, corners, runDirection(run, 0, outward));
+    }
+    if (reveal[1] - reveal[0] < 1e-4) return;
+
+    const corners: Quad = [
+        runPoint(run, edge, reveal[0], bottom),
+        runPoint(run, edge, reveal[1], bottom),
+        runPoint(run, edge, reveal[1], top),
+        runPoint(run, edge, reveal[0], top),
+    ];
+    context.mesh.quad(material, corners, runDirection(run, toward, 0));
+};
+
+/** Draws a solid stretch `along` a run, in its lower finish below the wainscot and its upper above. */
+type FinishedSolid = (along: Vec2, bottom: number, top: number, hidden: BoxFace[]) => void;
+
+const finishedSolid = (context: ChunkContext, run: WallRun): FinishedSolid => {
     const [t0, t1] = run.across;
-    const box = (material: MaterialKey, segment: WallSegment, bottom: number, top: number, hidden: BoxFace[]) => {
+    const { lower, upper, wainscotHeight } = run.finish;
+    const box = (material: MaterialKey, [start, end]: Vec2, bottom: number, top: number, hidden: BoxFace[]) => {
         if (top - bottom < 0.005) return;
 
-        if (run.axis === 'x') context.mesh.box(material, [segment.start, bottom, t0], [segment.end, top, t1], hidden);
-        else context.mesh.box(material, [t0, bottom, segment.start], [t1, top, segment.end], hidden);
+        context.mesh.box(material, runPoint(run, start, t0, bottom), runPoint(run, end, t1, top), hidden);
     };
+    return (along, bottom, top, hidden) => {
+        if (bottom < wainscotHeight) {
+            box(lower, along, bottom, Math.min(wainscotHeight, top), [
+                ...hidden,
+                ...(top > wainscotHeight ? ['top' as const] : []),
+            ]);
+            box(upper, along, wainscotHeight, top, [...hidden, 'bottom']);
+        } else {
+            box(upper, along, bottom, top, hidden);
+        }
+    };
+};
+
+/**
+ * A full-height or sill piece of a run up to `top`. Where it stands beside an opening and the run rounds
+ * its jambs, it stops short by the radius, and the jamb rounds between the opening's sill and head.
+ */
+const buildSolidSegment = (
+    context: ChunkContext,
+    run: WallRun,
+    segment: WallSegment,
+    top: number,
+    hidden: BoxFace[],
+    finished: FinishedSolid,
+) => {
+    const jambs = jambEndsOf(run, segment, top);
+    const rounding = run.jambs;
+    const radius = rounding
+        ? Math.min(
+              rounding.radius,
+              (run.across[1] - run.across[0]) / rounding.faces.length - 0.005,
+              (segment.end - segment.start) / Math.max(1, jambs.length),
+          )
+        : 0;
+    if (!rounding || radius < 0.01 || !jambs.length) {
+        finished([segment.start, segment.end], segment.bottom, top, hidden);
+        return;
+    }
+    const has = (toward: 1 | -1) => jambs.some((jamb) => jamb.toward === toward);
+    const faces = endFaces[run.axis];
+    finished([segment.start + (has(-1) ? radius : 0), segment.end - (has(1) ? radius : 0)], segment.bottom, top, [
+        ...hidden,
+        ...(has(-1) ? [faces.start] : []),
+        ...(has(1) ? [faces.end] : []),
+    ]);
     const { lower, upper, wainscotHeight } = run.finish;
+    const shape = { radius, faces: rounding.faces };
+    for (const jamb of jambs) {
+        const strip: Vec2 = jamb.toward === 1 ? [jamb.edge - radius, jamb.edge] : [jamb.edge, jamb.edge + radius];
+        const towardCore = jamb.toward === 1 ? faces.start : faces.end;
+        const [low, high] = jamb.heights;
+        finished(strip, segment.bottom, low, [...hidden.filter((face) => face !== 'top'), towardCore]);
+        finished(strip, high, top, [...hidden.filter((face) => face !== 'bottom'), towardCore]);
+        if (low < wainscotHeight)
+            buildRoundedJamb(context, run, jamb, shape, lower, [low, Math.min(high, wainscotHeight)]);
+        if (high > wainscotHeight)
+            buildRoundedJamb(context, run, jamb, shape, upper, [Math.max(low, wainscotHeight), high]);
+    }
+};
+
+export const buildWallRun = (context: ChunkContext, run: WallRun): void => {
+    const [t0, t1] = run.across;
+    const { lower, upper, wainscotHeight } = run.finish;
+    const finished = finishedSolid(context, run);
     for (const segment of wallSegments(run.along, run.openings, run.height, run.bottom)) {
         // A sill shows its top, unless that lies in the floor's plane, as under an opening at floor level; where
         // the ground meets it, it stands a hair proud of the ground so that the two never flicker.
@@ -179,15 +379,7 @@ export const buildWallRun = (context: ChunkContext, run: WallRun): void => {
             ...(sillShows ? [] : ['top' as const]),
             ...(segment.isHeader ? [] : ['bottom' as const]),
         ];
-        if (segment.bottom < wainscotHeight) {
-            box(lower, segment, segment.bottom, Math.min(wainscotHeight, top), [
-                ...hidden,
-                ...(top > wainscotHeight ? ['top' as const] : []),
-            ]);
-            box(upper, segment, wainscotHeight, top, [...hidden, 'bottom']);
-        } else {
-            box(upper, segment, segment.bottom, top, hidden);
-        }
+        buildSolidSegment(context, run, segment, top, hidden, finished);
         if (segment.arch) buildArch(context, run, segment.arch, segment.arch.crown > wainscotHeight ? upper : lower);
         if (segment.isHeader) continue;
 
@@ -220,6 +412,8 @@ export const buildInteriorWall = (
     } = {},
 ): void => {
     const half = (options.thickness ?? 0.14) / 2;
+    // Only the zone's own walls take its rounding: glass and panelled partitions keep a crisp edge.
+    const radius = options.finish ? 0 : context.edgeRadius;
     const axis: Axis = Math.abs(to[0] - from[0]) >= Math.abs(to[1] - from[1]) ? 'x' : 'z';
     const [alongIndex, acrossIndex] = axis === 'x' ? [0, 1] : [1, 0];
     buildWallRun(context, {
@@ -230,6 +424,7 @@ export const buildInteriorWall = (
         height: options.height ?? context.ceilingHeight,
         finish: options.finish ?? zoneFinish(context),
         ...(options.bottom !== undefined ? { bottom: options.bottom } : {}),
+        ...(radius > 0 ? { jambs: { radius, faces: [0, 1] } } : {}),
     });
 };
 
@@ -243,6 +438,18 @@ const edgeRunGeometry: Record<Side, Pick<WallRun, 'axis' | 'across'>> = {
     w: { axis: 'z', across: [0, worldConfig.wallHalfThickness] },
     e: { axis: 'z', across: [worldConfig.chunkSize - worldConfig.wallHalfThickness, worldConfig.chunkSize] },
 };
+
+/** Which face of this chunk's half of the wall on `side` faces into the room: see {@link JambRounding}. */
+const edgeRoomFace: Record<Side, 0 | 1> = { n: 1, s: 0, w: 1, e: 0 };
+
+/**
+ * How far the jambs of the opening at `side` round over, on this chunk's half of the wall. Only a wide
+ * opening shows its bare jambs: a door's casing covers them.
+ */
+export const edgeJambRadius = (context: ChunkContext, side: Side): number =>
+    context.info.edges[side].shape.kind === 'wide'
+        ? Math.min(context.edgeRadius, worldConfig.wallHalfThickness - 0.01)
+        : 0;
 
 /** The floor of the opening at `side`, above this chunk's floor plane: 0 unless it climbs to a higher one. */
 export const edgeOpeningLevel = (context: EdgeOwner, side: Side): number =>
@@ -410,6 +617,7 @@ export const buildEdgeWall = (context: ChunkContext, side: Side): void => {
     const level = edgeOpeningLevel(context, side);
     const height = arch?.springing ?? level + edgeOpeningHeight(context, side);
     const foot = edgeWallBottom(context, side);
+    const jambRadius = edgeJambRadius(context, side);
     buildWallRun(context, {
         ...edgeRunGeometry[side],
         along: [0, worldConfig.chunkSize],
@@ -427,6 +635,7 @@ export const buildEdgeWall = (context: ChunkContext, side: Side): void => {
         height: edgeWallHeight(context, side),
         bottom: foot,
         finish: zoneFinish(context),
+        ...(jambRadius > 0 ? { jambs: { radius: jambRadius, faces: [edgeRoomFace[side]] } } : {}),
     });
     buildWallBelowFloor(context, side, foot);
     if (span && Math.abs(level) > 0.05) {

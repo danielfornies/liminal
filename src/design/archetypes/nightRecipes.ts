@@ -81,12 +81,15 @@ export const cornerLitter = (context: ChunkContext): void => {
     }
 };
 
-/** Square tiled piers standing in the water, from the pool floor at `bottom` up into the dark. */
+/**
+ * Square tiled piers standing in the water, from the pool floor at `bottom` up into the dark, their edges
+ * rounded as the zone's are.
+ */
 export const addPiers = (context: ChunkContext, centers: readonly Vec2[], bottom: number): void => {
     const top = context.ceilingHeight;
     for (const [x, z] of centers) {
-        context.mesh.box('nightTile', [x - 0.32, bottom, z - 0.32], [x + 0.32, top, z + 0.32], ['top']);
-        context.mesh.box('nightTile', [x - 0.4, top - 0.5, z - 0.4], [x + 0.4, top, z + 0.4], ['top']);
+        context.mesh.roundedPillar('nightTile', rectAround([x, z], 0.32), [bottom, top], context.edgeRadius, ['top']);
+        context.mesh.roundedPillar('nightTile', rectAround([x, z], 0.4), [top - 0.5, top], context.edgeRadius, ['top']);
         context.addCircleCollider([x, z], 0.38, { bottom, top });
     }
 };

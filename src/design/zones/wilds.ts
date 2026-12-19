@@ -13,7 +13,7 @@ export const wildZones = {
         enclosure: 'outdoor',
         ceilingHeight: 7,
         wainscotHeight: 1.4,
-        form: { cornerRadius: 3.2 },
+        form: { cornerRadius: 3.2, edgeRadius: 0.08 },
         materials: { floor: 'forestFloor', ceiling: 'plaster', wallLower: 'mossStone', wallUpper: 'forestThicket' },
         // Birch trunks packed shoulder to shoulder, or a bank of roots under autumn leaf, or fern.
         finishes: [
@@ -78,7 +78,7 @@ export const wildZones = {
         // Walls of rock so tall the sun reaches the floor only for a moment at midday.
         ceilingHeight: 28,
         wainscotHeight: 0,
-        form: { cornerRadius: 2.6 },
+        form: { cornerRadius: 2.6, edgeRadius: 0.11 },
         materials: { floor: 'canyonSand', ceiling: 'plaster', wallLower: 'canyonRock', wallUpper: 'canyonRock' },
         // The same cliffs in violet and buff sandstone.
         finishes: [
@@ -114,7 +114,7 @@ export const wildZones = {
         ceilingHeight: 9,
         wainscotHeight: 0,
         // Rock curves into rock: no corner, no edge where a wall meets the roof or the floor.
-        form: { cornerRadius: 3.2, ceilingCove: 2.6, floorCove: 0.8 },
+        form: { cornerRadius: 3.2, ceilingCove: 2.6, floorCove: 0.8, edgeRadius: 0.11 },
         materials: { floor: 'caveFloor', ceiling: 'caveRock', wallLower: 'caveRockWet', wallUpper: 'caveRock' },
         // Banded limestone, or dark blocky basalt.
         finishes: [
