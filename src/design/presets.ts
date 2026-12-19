@@ -4,14 +4,14 @@ import type { FamilyId } from './worldConfig';
 
 /**
  * What kind of dream a world is, chosen when it is made: which families of themes its journey may hold and
- * how strongly each is drawn, and which comes first after the spa. Every world still wakes in the bedroom
- * and walks out through the baths; the preset shapes everything after. A world keeps its preset in its
- * save, and the same seed under another preset is another world.
+ * how strongly each is drawn, and which comes first. Every world still wakes in the bedroom; where the
+ * dream starts in the baths its door opens into the spa, and otherwise straight into the dream's own first
+ * places. A world keeps its preset in its save, and the same seed under another preset is another world.
  */
 export type WorldPreset = {
     /** Shown on the title screen. */
     name: string;
-    /** The family first along the band, after the spa round the bedroom. */
+    /** The family first along the band, right outside the bedroom door: the spa round it only where this is the baths. */
     start: FamilyId;
     /**
      * The families the journey may hold, each with a multiplier on its own weight. A family left out never

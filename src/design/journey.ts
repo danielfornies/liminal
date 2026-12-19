@@ -25,7 +25,7 @@ export const journeyConfig = {
     meander: { amplitude: 6, wavelength: 26, straightFor: 8 },
     /** Half the band's width: swelling and narrowing along it, never below `least`. */
     halfWidth: { base: 4.2, swing: 1.8, wavelength: 13, least: 2.6 },
-    /** The band opens round the bedroom as a disc this wide: the spa and its back-of-house. */
+    /** The band opens round the bedroom as a disc this wide: the spa and its back-of-house, in a dream that starts in the baths. */
     startRadius: 6,
     /** Half the stretch over which one family gives way to the next. */
     blend: 4,

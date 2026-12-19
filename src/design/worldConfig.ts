@@ -35,7 +35,8 @@ export type ZoneOdds = Partial<Record<ZoneId, number>>;
 export type ZoneFamily = { weight: number; zones: ZoneOdds; pockets: ZoneOdds };
 
 /**
- * Where each zone lies. The spa sits at the origin inside a band of service corridors. Beyond them, the
+ * Where each zone lies. In a dream that starts in the baths, the spa sits at the origin inside a band of
+ * service corridors; in any other, the dream's own places reach the bedroom door. Beyond them, the
  * journey (`journey.ts`) lays families of related themes (baths, offices, grand interiors, raw concrete,
  * the city at night, the megacity in the rain, open land and woods, canyons and the caves under them, the
  * megastructure, a retail park, a fairground) one after the

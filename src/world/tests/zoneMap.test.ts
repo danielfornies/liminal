@@ -1,11 +1,31 @@
+import { defaultPreset, presetIds, usePreset, worldPreset } from '../../design/presets';
 import { regionConfig } from '../../design/worldConfig';
 import { typedKeys } from '../../shared/objects';
 import { type ZoneId, zoneIds } from '../../types/world';
-import { nearestCell, proceduralZone } from '../zoneMap';
+import { districtOf, nearestCell, proceduralZone } from '../zoneMap';
 
 describe('proceduralZone', () => {
-    test('the origin is always spa', () => {
+    test('the origin is always spa, in a dream that starts in the baths', () => {
         for (const seed of [1, 2, 3, 99]) expect(proceduralZone(seed, { x: 0, z: 0 })).toBe('spa');
+    });
+
+    test('in any other dream, its own first places reach the bedroom door', () => {
+        for (const preset of presetIds.filter((id) => worldPreset(id).start !== 'baths')) {
+            const { start } = worldPreset(preset);
+            for (const seed of [1, 2, 3, 99]) {
+                usePreset(seed, preset);
+                try {
+                    for (let x = -3; x <= 3; x++) {
+                        for (let z = -3; z <= 3; z++) {
+                            expect(proceduralZone(seed, { x, z }), `${preset} ${seed} ${x},${z}`).not.toBe('spa');
+                            expect(districtOf(seed, { x, z }).family, `${preset} ${seed} ${x},${z}`).toBe(start);
+                        }
+                    }
+                } finally {
+                    usePreset(seed, defaultPreset);
+                }
+            }
+        }
     });
 
     test('the same seed and chunk always give the same zone', () => {

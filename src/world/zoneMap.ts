@@ -125,13 +125,24 @@ const pocketAt = (seed: number, point: Point, family: FamilyId): ZoneId | undefi
 export type District = { family: FamilyId; zone: ZoneId; depth: number };
 
 /**
+ * Whether the bedroom opens into the spa, inside its ring of service corridors: only in a dream that starts
+ * in the baths. Any other dream's own places reach right up to the bedroom door.
+ */
+const opensIntoSpa = (seed: number): boolean => worldPreset(presetOf(seed)).start === 'baths';
+
+/** How far from the bedroom a pocket may first stand: past the spa and its ring, or as far out where there are none. */
+const pocketsFrom = regionConfig.spaRadius + regionConfig.serviceBandWidth + 2;
+
+/**
  * The district a chunk lies in, ignoring pockets and the back-of-house between unrelated places: the
  * theme of the district, and how deep inside it the chunk is, in chunks to the nearest border of its
- * district. The spa round the origin is a district of its own, the service band a seam.
+ * district. The spa round the origin, where there is one, is a district of its own, the service band a seam.
  */
 export const districtOf = (seed: number, coordinates: ChunkCoordinates): District => {
-    const { spaRadius, serviceBandWidth } = regionConfig;
     const point = warped(seed, coordinates);
+    if (!opensIntoSpa(seed)) return districtAt(seed, point);
+
+    const { spaRadius, serviceBandWidth } = regionConfig;
     const distance = Math.hypot(point.x - 0.5, point.z - 0.5);
     if (distance < spaRadius) return { family: 'baths', zone: 'spa', depth: spaRadius - distance };
     const outside = distance - spaRadius - serviceBandWidth;
@@ -161,12 +172,14 @@ const computeRawZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => 
     const { spaRadius, serviceBandWidth } = regionConfig;
     const point = warped(seed, coordinates);
     const distance = Math.hypot(point.x - 0.5, point.z - 0.5);
-    if (distance < spaRadius) return 'spa';
-    if (distance < spaRadius + serviceBandWidth) return 'service';
+    if (opensIntoSpa(seed)) {
+        if (distance < spaRadius) return 'spa';
+        if (distance < spaRadius + serviceBandWidth) return 'service';
+    }
 
     const { family, zone } = districtAt(seed, point);
     const pocket = pocketAt(seed, point, family);
-    return pocket && pocket !== zone && distance > spaRadius + serviceBandWidth + 2 ? pocket : zone;
+    return pocket && pocket !== zone && distance > pocketsFrom ? pocket : zone;
 };
 
 /** The zone after stray single chunks are smoothed away: a chunk alone joins the theme most neighbours share. */
@@ -206,8 +219,8 @@ const isBuffer = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId): bo
 };
 
 /**
- * Which zone a chunk belongs to by the rules alone: the spa around the origin inside a band of service
- * corridors, then districts of one theme each, drawn from the families of themes that follow one another
+ * Which zone a chunk belongs to by the rules alone: in a dream that starts in the baths, the spa around
+ * the origin inside a band of service corridors; then districts of one theme each, drawn from the families of themes that follow one another
  * along the journey (see `design/journey.ts`), with now and then a pocket of a relative. A chunk left alone, its theme shared by none of
  * its four neighbours, joins the theme most of them share. Where two unrelated indoor themes meet, one
  * side's border chunks become service corridors, so you pass through the back-of-house between them.
