@@ -1,5 +1,5 @@
 import { moodedMusic } from '../design/moods';
-import { hintWeights, musicConfig, trackHints, zoneMusic } from '../design/music';
+import { hintWeights, kindredMoods, musicConfig, trackHints, zoneMusic } from '../design/music';
 import { clamp } from '../shared/math';
 import type { Mood } from '../types/moods';
 import { type MusicMood, type MusicPassage, type MusicTrack, moodAxes } from '../types/music';
@@ -30,13 +30,22 @@ export const targetMood = ({ zone, mood: placeMood, minutes }: MusicSituation): 
 export const moodDistance = (a: MusicMood, b: MusicMood): number =>
     Math.sqrt(moodAxes.reduce((sum, axis) => sum + (a[axis] - b[axis]) ** 2, 0) / moodAxes.length);
 
+/** What a recording carrying `carried` gains in a place of `mood`, or loses where it clashes. */
+const moodFit = (carried: readonly Mood[] | undefined, mood: Mood): number => {
+    if (!carried?.length) return 0;
+
+    if (carried.includes(mood)) return hintWeights.mood;
+
+    return carried.some((each) => kindredMoods[mood].includes(each)) ? hintWeights.kindred : -hintWeights.clash;
+};
+
 /** How well a passage suits the situation: higher is better, around 0 to 1. */
 export const suitability = (ref: PassageRef, situation: MusicSituation): number => {
     const hint = trackHints[ref.track.recording];
     const zoneBonus = hint?.zones?.includes(situation.zone) ? hintWeights.zone : 0;
-    const moodBonus = hint?.moods?.includes(situation.mood) ? hintWeights.mood : 0;
     const dreamBonus = hint?.moods?.includes('dreamy') ? hintWeights.dream * situation.strangeness : 0;
-    return 1 - moodDistance(passageOf(ref).mood, targetMood(situation)) + zoneBonus + moodBonus + dreamBonus;
+    const distance = moodDistance(passageOf(ref).mood, targetMood(situation));
+    return 1 - distance + zoneBonus + moodFit(hint?.moods, situation.mood) + dreamBonus;
 };
 
 export type ChoiceOptions = {

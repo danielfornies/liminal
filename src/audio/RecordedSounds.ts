@@ -1,5 +1,5 @@
 import type { SampleId } from '../design/sampleLibrary';
-import { type Programme, sampleConfig, samplesFor } from '../design/samples';
+import { type Programme, presenceOf, sampleConfig, samplesFor } from '../design/samples';
 import { zones } from '../design/zones';
 import { clamp, lerp } from '../shared/math';
 import type { Mood } from '../types/moods';
@@ -69,6 +69,10 @@ export class RecordedSounds {
     /** The birds to crossfade to once their recording has loaded. */
     private birdsWanted?: SampleId;
     private nextWhisper?: number;
+    /** When the whisper now heard falls silent, in the context's seconds. */
+    private whisperEnds = 0;
+    /** How much the music gives way to the nearest thing playing, as `hear` last found it. */
+    private playing = 0;
 
     constructor(
         private readonly context: AudioContext,
@@ -80,6 +84,15 @@ export class RecordedSounds {
         output(this.room, 0.8);
         output(this.open, 0.15);
         this.buses = [this.room, this.open];
+    }
+
+    /**
+     * How much the music should give way to what is heard here now, from 0 to 1: a whisper, or something
+     * playing near enough to listen to. The birds are a bed, and never count.
+     */
+    get presence(): number {
+        const whispering = this.context.currentTime < this.whisperEnds ? sampleConfig.whisper.presence : 0;
+        return Math.max(whispering, this.playing);
     }
 
     /** Lets whispers come and the birds sing as the place's mood and zone have them. */
@@ -103,6 +116,7 @@ export class RecordedSounds {
         const now = this.context.currentTime;
         const { fade } = sampleConfig;
         const keys = new Set(heard.map((each) => each.key));
+        this.playing = 0;
         for (const [key, voice] of this.voices) {
             if (keys.has(key)) continue;
 
@@ -114,6 +128,7 @@ export class RecordedSounds {
             const voice = this.voices.get(each.key) ?? this.startEmitter(each);
             if (!voice) continue;
 
+            this.playing = Math.max(this.playing, presenceOf(each.kind, each.distance));
             const { level, reach, band } = sampleConfig.emitters[each.kind];
             voice.near.gain.setTargetAtTime(level * each.at.level, now, 0.08);
             voice.panner.pan.setTargetAtTime(each.at.pan, now, 0.08);
@@ -228,6 +243,7 @@ export class RecordedSounds {
             .connect(panner)
             .connect(this.room);
         source.start(now, between(primingSeconds, buffer.duration - length - primingSeconds), length + 0.5);
+        this.whisperEnds = Math.max(this.whisperEnds, now + length);
     }
 
     /**

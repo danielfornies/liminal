@@ -125,7 +125,7 @@ const earlyReflections = (context: AudioContext, input: AudioNode, output: Audio
  * distant unexplained events, room tone and footsteps, all through one reverb whose wetness follows the zone.
  * Over it, now and then, a stretch of the recorded music suited to the place (`MusicDirector`), and the
  * recorded sounds the place's mood lets be heard: sets left playing, statues murmuring, whispers, distant
- * birds (`RecordedSounds`).
+ * birds (`RecordedSounds`). The music gives way to those heard close by.
  */
 export class AudioEngine {
     private context?: AudioContext;
@@ -381,8 +381,8 @@ export class AudioEngine {
         const { context, noise } = this;
         if (!context || !noise) return;
 
-        this.music?.update({ zone, strangeness, mood });
         this.recorded?.update(zone, mood);
+        this.music?.update({ zone, strangeness, mood }, this.recorded?.presence ?? 0);
         if (zone !== this.mixedZone) this.setZone(zone);
         const { beds, eventsPerMinute } = zones[zone].soundscape;
         const streams = [

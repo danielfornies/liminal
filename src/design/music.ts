@@ -35,6 +35,13 @@ export const musicConfig = {
     openingCalm: 0.2,
     /** Silence after a piece's time came and the place's mood let none come, before it is asked again. */
     hesitation: 60,
+    /**
+     * How the music gives way to the recorded sounds close by (`design/samples.ts`): a whisper, a set left
+     * playing, statues murmuring. It sinks towards `floor` of its level as far as they are present, over about
+     * `seconds`. While their presence is above `threshold`, no piece begins: it is asked again `wait` seconds
+     * later. A piece that has given way for `patience` seconds fades out.
+     */
+    giveWay: { floor: 0.1, seconds: 1, threshold: 0.3, wait: 15, patience: 12 },
 } as const;
 
 /**
@@ -125,7 +132,26 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
 };
 
 /**
- * How much a hint is worth in a passage's score, against a mood distance that runs from 0 to about 1: a
- * recording of the place's zone, one carrying the place's mood, and a dreamy one where the world frays fully.
+ * Moods near enough to each other that a recording of one sits well in a place of the other, both ways
+ * round. A recording that carries neither the place's mood nor one of these clashes with it.
  */
-export const hintWeights = { zone: 0.12, mood: 0.2, dream: 0.18 } as const;
+export const kindredMoods = {
+    serene: ['dreamy', 'hopeful', 'solitary'],
+    dreamy: ['serene', 'curious', 'melancholy', 'eerie'],
+    curious: ['dreamy', 'hopeful', 'solitary', 'eerie'],
+    hopeful: ['serene', 'curious', 'solitary'],
+    solitary: ['serene', 'curious', 'hopeful', 'lonely', 'melancholy'],
+    lonely: ['solitary', 'melancholy', 'eerie'],
+    melancholy: ['lonely', 'solitary', 'dreamy'],
+    eerie: ['creepy', 'menacing', 'dreamy', 'curious', 'lonely'],
+    creepy: ['eerie', 'menacing'],
+    menacing: ['creepy', 'eerie'],
+} satisfies Record<Mood, readonly Mood[]> as Record<Mood, readonly Mood[]>;
+
+/**
+ * How much a hint is worth in a passage's score, against a mood distance that runs from 0 to about 1: a
+ * recording of the place's zone, and a dreamy one where the world frays fully. A recording carrying the
+ * place's mood gains `mood`, one carrying only a kindred mood gains `kindred`, and one that clashes loses
+ * `clash`, so the music keeps to the mood of the place before anything else.
+ */
+export const hintWeights = { zone: 0.12, mood: 0.3, kindred: 0.1, clash: 0.35, dream: 0.18 } as const;

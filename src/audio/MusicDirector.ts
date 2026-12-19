@@ -54,10 +54,13 @@ const once = (element: HTMLAudioElement, event: 'loadedmetadata'): Promise<void>
  * world keeps its own ambience; now and then a piece fades in, plays one or more passages of a track that suit
  * the place, and fades out again. Settling somewhere the piece does not suit crossfades to one that does.
  * In strange wings pieces come more often, lean to the dreamier recordings and run slightly slow. A place's
- * mood leans to the recordings that carry it, and says how readily a piece comes there at all.
+ * mood leans to the recordings that carry it, and says how readily a piece comes there at all. Whispers and
+ * sets left playing nearby come first: the music sinks under them, and waits or ends while they go on.
  */
 export class MusicDirector {
     private readonly bus: GainNode;
+    /** Sinks the music under the recorded sounds heard close by. */
+    private readonly yielding: GainNode;
     private readonly decks: Deck[];
     private readonly recent: string[] = [];
     private readonly unavailable = new Set<string>();
@@ -66,6 +69,8 @@ export class MusicDirector {
     private place?: string;
     private placeSince = 0;
     private lastCheck = 0;
+    /** Since when something close by has had the music give way, if it has. */
+    private crowdedSince?: number;
     private on: boolean;
 
     constructor(
@@ -77,6 +82,8 @@ export class MusicDirector {
         this.bus = context.createGain();
         this.bus.gain.value = enabled ? musicConfig.volume : 0;
         this.bus.connect(destination);
+        this.yielding = context.createGain();
+        this.yielding.connect(this.bus);
         this.decks = [this.makeDeck(), this.makeDeck()];
         this.nextEntry = context.currentTime + within(musicConfig.firstEntry, Math.random);
     }
@@ -93,8 +100,11 @@ export class MusicDirector {
         if (on && !this.piece) this.nextEntry = Math.min(this.nextEntry, now + 2);
     }
 
-    /** Starts, continues, changes or ends pieces as time passes and the player moves. */
-    update(place: MusicPlace): void {
+    /**
+     * Starts, continues, changes or ends pieces as time passes and the player moves. `presence`, from 0 to 1,
+     * is how much the recorded sounds heard close by ask the music to give way.
+     */
+    update(place: MusicPlace, presence: number): void {
         const now = this.context.currentTime;
         const key = placeKey(place);
         if (key !== this.place) {
@@ -104,17 +114,33 @@ export class MusicDirector {
         if (now - this.lastCheck < 0.25) return;
         this.lastCheck = now;
 
+        const crowdedFor = this.giveWay(presence, now);
         const situation: MusicSituation = { ...place, minutes: now / 60 };
         const { piece } = this;
         if (!piece) {
             if (!this.on || now < this.nextEntry) return;
 
-            // The mood may let no piece come now: it is asked again a while later.
-            if (Math.random() < moodConfig.traits[place.mood].music) this.begin(situation, musicConfig.fadeIn);
+            // Something close by, or the mood, may let no piece come now: it is asked again a while later.
+            if (crowdedFor !== undefined) this.nextEntry = now + musicConfig.giveWay.wait;
+            else if (Math.random() < moodConfig.traits[place.mood].music) this.begin(situation, musicConfig.fadeIn);
             else this.nextEntry = now + musicConfig.hesitation;
         } else if (!piece.loading && !piece.fading) {
-            this.follow(piece, situation, now);
+            if (crowdedFor !== undefined && crowdedFor >= musicConfig.giveWay.patience)
+                this.fadeOut(piece, musicConfig.fadeOut, situation.strangeness);
+            else this.follow(piece, situation, now);
         }
+    }
+
+    /**
+     * Sinks the music as far as `presence` asks, and says for how many seconds something close by has had it
+     * give way, if anything has.
+     */
+    private giveWay(presence: number, now: number): number | undefined {
+        const { floor, seconds, threshold } = musicConfig.giveWay;
+        this.yielding.gain.setTargetAtTime(1 - (1 - floor) * clamp(presence, 0, 1), now, seconds / 3);
+        if (presence < threshold) this.crowdedSince = undefined;
+        else this.crowdedSince ??= now;
+        return this.crowdedSince === undefined ? undefined : now - this.crowdedSince;
     }
 
     /** Fades out for good: the way out has been found. */
@@ -261,7 +287,7 @@ export class MusicDirector {
         element.preload = 'auto';
         const level = this.context.createGain();
         level.gain.value = 0;
-        this.context.createMediaElementSource(element).connect(level).connect(this.bus);
+        this.context.createMediaElementSource(element).connect(level).connect(this.yielding);
         return { element, level, free: true };
     }
 }

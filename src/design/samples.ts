@@ -1,3 +1,4 @@
+import { clamp } from '../shared/math';
 import { hash, SeededRandom } from '../shared/random';
 import type { Mood } from '../types/moods';
 import type { EmitterKind, SampleKind, SoundEmitter } from '../types/samples';
@@ -26,7 +27,8 @@ export type MoodSamples = {
 /**
  * How something that sounds is heard: the odds of what it plays, its `level` beside it, the `reach` in metres
  * it is heard over, the band in hertz its little speaker or the distance leaves, and how loud the `hiss` of
- * its needle or its static is, against its programme.
+ * its needle or its static is, against its programme. The music gives way to it as far as its `presence`,
+ * from 0 to 1 (see `musicConfig.giveWay`).
  */
 export type EmitterVoice = {
     plays: Partial<Record<SampleKind, number>>;
@@ -34,6 +36,7 @@ export type EmitterVoice = {
     reach: number;
     band: readonly [number, number];
     hiss: number;
+    presence: number;
 };
 
 /** The recorded sounds: what each mood lets be heard, how each thing sounds, and where the birds are. */
@@ -51,10 +54,17 @@ export const sampleConfig = {
         menacing: { whispers: 0.5, broadcasts: 0.4, crowds: 0.5, haunted: 0.3, birds: 0.15, warp: 0.7 },
     } satisfies Record<Mood, MoodSamples>,
     emitters: {
-        gramophone: { plays: { song: 1 }, level: 0.5, reach: 14, band: [180, 4200], hiss: 0.5 },
-        radio: { plays: { song: 3, crowd: 1 }, level: 0.4, reach: 12, band: [380, 3000], hiss: 0.8 },
-        television: { plays: { song: 2, crowd: 2 }, level: 0.35, reach: 12, band: [280, 3600], hiss: 1 },
-        statues: { plays: { crowd: 1 }, level: 0.32, reach: 18, band: [120, 1500], hiss: 0 },
+        gramophone: { plays: { song: 1 }, level: 0.5, reach: 14, band: [180, 4200], hiss: 0.5, presence: 1 },
+        radio: { plays: { song: 3, crowd: 1 }, level: 0.4, reach: 12, band: [380, 3000], hiss: 0.8, presence: 1 },
+        television: {
+            plays: { song: 2, crowd: 2 },
+            level: 0.35,
+            reach: 12,
+            band: [280, 3600],
+            hiss: 1,
+            presence: 1,
+        },
+        statues: { plays: { crowd: 1 }, level: 0.32, reach: 18, band: [120, 1500], hiss: 0, presence: 0.6 },
     } satisfies Record<EmitterKind, EmitterVoice>,
     /** Statues that stand together murmur as one: at least `least` of them, each within `reach` metres of another. */
     statueGroup: { least: 2, reach: 5 },
@@ -99,8 +109,11 @@ export const sampleConfig = {
             house: 0,
         } satisfies Record<ZoneId, number>,
     },
-    /** One whisper: its loudest, how long it lasts in seconds, and how far off it is in metres. */
-    whisper: { level: 0.16, seconds: [2.5, 6] as const, distance: [0.8, 5] as const },
+    /**
+     * One whisper: its loudest, how long it lasts in seconds, how far off it is in metres, and how far the
+     * music gives way to it while it lasts.
+     */
+    whisper: { level: 0.16, seconds: [2.5, 6] as const, distance: [0.8, 5] as const, presence: 1 },
     /** At full `warp`: how far the playback slows, and how much its speed wavers, as shares of its speed. */
     warp: { slowest: 0.09, waver: 0.012 },
 } as const;
@@ -116,6 +129,15 @@ export const samplesFor = (kind: SampleKind, mood: Mood): SampleId[] => {
     const carrying = ofKind.filter((sample) => moodsOf(sample)?.includes(mood));
     const general = ofKind.filter((sample) => !moodsOf(sample));
     return (carrying.length > 0 ? carrying : general.length > 0 ? general : ofKind).map((sample) => sample.id);
+};
+
+/**
+ * How much the music gives way to something of `kind` playing `distance` metres off: its full `presence`
+ * within half its reach, falling to nothing at the edge of it.
+ */
+export const presenceOf = (kind: EmitterKind, distance: number): number => {
+    const { presence, reach } = sampleConfig.emitters[kind];
+    return presence * clamp(2 * (1 - distance / reach), 0, 1);
 };
 
 /** What something plays: a sample of a kind, and how worn it sounds (see {@link MoodSamples}). */

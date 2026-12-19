@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { moods } from '../../types/moods';
 import { emitterKinds, type SoundEmitter, sampleKinds } from '../../types/samples';
 import { sampleLibrary } from '../sampleLibrary';
-import { programmeOf, sampleConfig, samplesFor } from '../samples';
+import { presenceOf, programmeOf, sampleConfig, samplesFor } from '../samples';
 
 /** The recordings in `public/sounds/`, by file name. */
 const soundFiles = Object.keys(import.meta.glob('../../../public/sounds/*.m4a')).map((path) => path.split('/').at(-1));
@@ -55,5 +55,13 @@ describe('recorded sounds', () => {
                 if (programme?.kind === 'song') expect(songs).toContain(programme.sample);
             }
         }
+    });
+
+    test('the music gives way fully to a set close by, less to statues, and not at all out of reach', () => {
+        const { reach } = sampleConfig.emitters.gramophone;
+        expect(presenceOf('gramophone', 1)).toBe(1);
+        expect(presenceOf('gramophone', reach * 0.75)).toBeCloseTo(0.5);
+        expect(presenceOf('gramophone', reach)).toBe(0);
+        expect(presenceOf('statues', 1)).toBeLessThan(presenceOf('radio', 1));
     });
 });

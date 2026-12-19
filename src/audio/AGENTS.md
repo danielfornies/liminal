@@ -63,8 +63,8 @@ Everything to tune is in `design/samples.ts`:
 - **Each mood** (`sampleConfig.moods`): whispers a minute, how often a set plays and a statue group
   murmurs, how often what sounds whispers instead (`haunted`), how loud the birds are, and how worn it all
   sounds (`warp`).
-- **Each thing that sounds** (`emitters`): what it plays, how loud, how far it is heard, its band and its
-  hiss.
+- **Each thing that sounds** (`emitters`): what it plays, how loud, how far it is heard, its band, its
+  hiss, and how far the music gives way to it (`presence`, as does `whisper`).
 - **Each zone's birds** (`birds.zones`), and how statues group (`statueGroup`).
 
 Whether a set plays, and what, is settled by a hash of where it stands, so it is the same when the player
@@ -109,10 +109,17 @@ others together. **Never edit `design/musicLibrary.ts` by hand**: the import wri
 - **Strange wings.** Where the world is strange (`design/strangeness.ts`, the same noise the oddities
   follow), the rests shorten, the dreamier recordings are favoured and the tape runs slightly slow.
 - **Moods.** Each recording carries the moods it suits (`trackHints`, the same words as places in
-  `types/moods.ts`). A place's mood (`design/AGENTS.md` § Moods) favours the recordings that carry it and
-  shifts what the place calls for: darker where it is creepy, brighter where it is hopeful. It also says how
-  readily a piece comes at all (the mood's `music` trait): when a piece's time comes in a creepy place, most
-  often none does, and the silence is asked again a minute later.
+  `types/moods.ts`). The place's mood (`design/AGENTS.md` § Moods) comes before anything else:
+  - a recording carrying the place's mood is favoured, and one carrying a kindred mood (`kindredMoods`) a
+    little;
+  - one that clashes is passed over, and a piece that clashes with a new place's mood crossfades away;
+  - the mood shifts what the place calls for: darker where it is creepy, brighter where it is hopeful;
+  - it says how readily a piece comes at all (the mood's `music` trait). When a piece's time comes in a
+    creepy place, most often none does, and the silence is asked again a minute later.
+- **Giving way.** The music does not play over the recorded sounds close by. Under a whisper it sinks
+  almost to nothing and comes back after. While a set plays nearby no piece begins, and a piece that has to
+  give way for long fades out. How far each sound counts is its `presence` in `design/samples.ts`.
 
 Everything to tune is in `design/music.ts`: what each zone calls for (`zoneMusic`), each recording's zones and
-moods, and the timing. What each mood does to the music is in `design/moods.ts`.
+moods, how much they count (`hintWeights`), the timing and the giving way (`giveWay`). What each mood does to
+the music is in `design/moods.ts`.

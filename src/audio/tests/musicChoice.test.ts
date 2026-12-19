@@ -1,8 +1,8 @@
 import { moodConfig, moodedMusic } from '../../design/moods';
-import { musicConfig, trackHints, zoneMusic } from '../../design/music';
+import { kindredMoods, musicConfig, trackHints, zoneMusic } from '../../design/music';
 import { musicLibrary } from '../../design/musicLibrary';
 import { typedEntries } from '../../shared/objects';
-import { moods } from '../../types/moods';
+import { type Mood, moods } from '../../types/moods';
 import { type MusicTrack, moodAxes } from '../../types/music';
 import { zoneIds } from '../../types/world';
 import { choosePassage, moodDistance, startWithin, suitability, targetMood } from '../musicChoice';
@@ -63,6 +63,16 @@ describe('music choice', () => {
         expect(suitability(carrying, serene)).toBeGreaterThan(suitability(plain, serene));
     });
 
+    test('keeps to the mood of the place: its own first, a kindred one next, a clashing one last', () => {
+        const passage = (recording: string) => ({ track: track(recording, [0.5]), index: 0 });
+        const serene = { ...situation, mood: 'serene' as const };
+        const own = suitability(passage('equilibrium-1-1'), serene);
+        const kindred = suitability(passage('solar1'), serene);
+        const clashing = suitability(passage('first-drone'), serene);
+        expect(own).toBeGreaterThan(kindred);
+        expect(kindred).toBeGreaterThan(clashing + musicConfig.changeMargin);
+    });
+
     test('leans to dreamy recordings where the world frays', () => {
         const dream = musicLibrary.find(({ recording }) => trackHints[recording]?.moods?.includes('dreamy'));
         if (!dream) throw new Error('no dream track in the library');
@@ -120,6 +130,24 @@ describe('music library and zone moods', () => {
                 );
                 expect(choice?.score).toBeGreaterThan(0.75);
             }
+    });
+
+    test('no place picks a recording whose moods clash with its own', () => {
+        for (const zone of zoneIds)
+            for (const [mood] of typedEntries(moodConfig.zones[zone])) {
+                const choice = choosePassage(
+                    musicLibrary,
+                    { zone, strangeness: 0, mood, minutes: 30 },
+                    { recent: [], unavailable: new Set(), random: steady },
+                );
+                const carried = trackHints[choice?.ref.track.recording ?? '']?.moods ?? [];
+                const suited: readonly Mood[] = [mood, ...kindredMoods[mood]];
+                expect(carried.some((each) => suited.includes(each))).toBe(true);
+            }
+    });
+
+    test('kindred moods are kindred both ways round', () => {
+        for (const mood of moods) for (const other of kindredMoods[mood]) expect(kindredMoods[other]).toContain(mood);
     });
 
     test('every mood is carried by some recording in the library', () => {
