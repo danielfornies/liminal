@@ -47,6 +47,8 @@ export type StandardSpec = Common & {
     rainRings?: boolean;
     /** Leaves and fronds: how far, in metres, its highest parts sway where the wind reaches them. */
     sway?: number;
+    /** Afloat on the pool, riding its swell and ripples (see `afloat.vert.glsl`). */
+    afloat?: boolean;
     /** A thin clear layer over the surface: a glaze, a lacquer, car paint. */
     clearcoat?: { amount: number; roughness: number };
     /** Holes where the texture's alpha is low, seen from both sides: fences, leaves, grilles. */

@@ -539,7 +539,7 @@ export const addPlant = (context: ChunkContext, placement: PropPlacement, height
 export type PoolToy = 'ring' | 'noodle' | 'kickboard' | 'ball' | 'lilo' | 'duck';
 
 /** The bright plastics a pool toy comes in, faded by the water. */
-const toyColours = ['plasticRed', 'plasticYellow', 'fairTeal', 'fairBlue', 'plasticWhite', 'fairRed'] as const;
+const toyColours = ['toyRed', 'toyYellow', 'toyTeal', 'toyBlue', 'toyWhite', 'toyBrick'] as const;
 
 /** Half the width of each toy on the water, for finding it room. */
 export const poolToyReach: Record<PoolToy, number> = {
@@ -553,8 +553,8 @@ export const poolToyReach: Record<PoolToy, number> = {
 
 /**
  * A pool toy afloat, its origin on the water's surface: a swim ring, a noodle, a kickboard, a beach ball,
- * an airbed going soft at one end, or a rubber duck. Each sits a little low in the water and tipped by the
- * last ripple, nobody near it.
+ * an airbed going soft at one end, or a rubber duck. Each sits a little low in the water, tipped by the
+ * last ripple, nobody near it; its plastics ride the swell and drift (see `afloat.vert.glsl`).
  */
 export const addPoolToy = (context: ChunkContext, placement: PropPlacement, toy: PoolToy): void =>
     context.withFrame(placement, () => {
@@ -626,11 +626,11 @@ export const addPoolToy = (context: ChunkContext, placement: PropPlacement, toy:
                 return;
             }
             case 'duck': {
-                const body = random.pick(['plasticYellow', 'plasticYellow', 'plasticWhite', 'plasticRed'] as const);
+                const body = random.pick(['toyYellow', 'toyYellow', 'toyWhite', 'toyRed'] as const);
                 const flip = random.chance(0.15);
                 mesh.ellipsoid(body, [0, 0.03, 0], [0.06, 0.045, 0.08], [0, flip ? -1 : 1, 0], 0, 10);
                 mesh.sphere(body, [0, flip ? -0.02 : 0.1, 0.05], 0.035, 8);
-                mesh.box('plasticRed', [-0.012, flip ? -0.03 : 0.09, 0.08], [0.012, flip ? -0.02 : 0.1, 0.11]);
+                mesh.box('toyRed', [-0.012, flip ? -0.03 : 0.09, 0.08], [0.012, flip ? -0.02 : 0.1, 0.11]);
                 return;
             }
         }

@@ -31,6 +31,27 @@ vec3 rippleDisturbance(vec2 position) {
     return disturbance;
 }
 
+// How far those same rings lift the water at `position`, in metres: the height whose slope `rippleDisturbance`
+// gives, cos(phase) / k of it, which is size * scaled * exp(-scaled^2) and so stays small where k does.
+float rippleHeight(vec2 position) {
+    const float gravity = 9.81;
+    const float size = 0.045;
+    float height = 0.0;
+    for (int i = 0; i < RIPPLE_COUNT; i++) {
+        vec4 ripple = u_ripples[i];
+        float age = u_time - ripple.z;
+        if (age <= 0.0 || age > 4.0 || ripple.w <= 0.0) continue;
+
+        vec2 offset = position - ripple.xy;
+        float distanceToCenter = length(offset) + 0.02;
+        float wavenumber = gravity * age * age / (4.0 * distanceToCenter * distanceToCenter);
+        float scaled = wavenumber * size;
+        float fade = ripple.w * exp(-age * 0.55) / sqrt(1.0 + distanceToCenter * 5.0);
+        height += cos(wavenumber * distanceToCenter) * size * scaled * exp(-scaled * scaled) * fade * 0.42;
+    }
+    return height;
+}
+
 // Water churned by legs pushing through it: choppy, crossing wavelets and a swell heaped against the body.
 vec3 waderDisturbance(vec2 position) {
     float agitation = u_wader.z;

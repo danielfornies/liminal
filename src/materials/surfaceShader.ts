@@ -1,6 +1,7 @@
 import { Color, type MeshBasicMaterial, type MeshStandardMaterial, ShaderChunk } from 'three';
 import { coverGlsl } from '../rendering/weather/CoverMap';
 import { gustGlsl } from '../rendering/weather/wind';
+import afloatVertex from './glsl/afloat.vert.glsl?raw';
 import atmosphereParameters from './glsl/atmosphere.pars.glsl?raw';
 import atmosphereLightsFragment from './glsl/atmosphereLights.frag.glsl?raw';
 import fan from './glsl/fan.glsl?raw';
@@ -82,9 +83,23 @@ const solidFinishFragment = `#include <metalnessmap_fragment>
  * (see `SpotLights`), fogs it with the haze
  * along the view ray, and adds planar reflection and caustics as its spec asks.
  */
-/** What leaves need to sway with the wind (see `sway.vert.glsl`), declared only for those that do. */
-const swayParameters = `#ifdef USE_SWAY
+/**
+ * What leaves need to sway with the wind (see `sway.vert.glsl`) and toys to ride the water (see `afloat.vert.glsl`),
+ * declared only for those that do.
+ */
+const motionParameters = `#if defined(USE_SWAY) || defined(USE_AFLOAT)
 uniform float u_time;
+#endif
+#ifdef USE_AFLOAT
+${waterDisturbance}
+// How a wave of the pool's swell (see \`waveSlope\` in \`water.frag.glsl\`) moves the water at its surface: \`y\` up and
+// down by its height, \`xz\` to and fro along its heading a quarter turn behind, as each bit of water circles under it.
+vec3 swellMotion(vec2 position, vec2 direction, float frequency, float amplitude) {
+    float phase = dot(position, direction) * frequency + u_time * 0.5 * sqrt(9.81 * frequency);
+    return vec3(direction.x * cos(phase), sin(phase), direction.y * cos(phase)) * amplitude;
+}
+#endif
+#ifdef USE_SWAY
 uniform vec4 u_weather;
 uniform float u_sway;
 uniform highp sampler2DArray u_atmosphere;
@@ -93,7 +108,7 @@ ${gustGlsl}
 #endif`;
 
 export const patchSurface = (material: MeshStandardMaterial, spec: StandardSpec, shared: SharedUniforms): void => {
-    const { reflection, caustics, solid, translucency, condensation, rainRings, sway } = spec;
+    const { reflection, caustics, solid, translucency, condensation, rainRings, sway, afloat } = spec;
     material.defines = {
         ...material.defines,
         USE_LIGHT_FIELD: '',
@@ -104,10 +119,11 @@ export const patchSurface = (material: MeshStandardMaterial, spec: StandardSpec,
         ...(condensation ? { USE_CONDENSATION: '' } : {}),
         ...(rainRings ? { USE_RAIN_RINGS: '' } : {}),
         ...(sway ? { USE_SWAY: '' } : {}),
+        ...(afloat ? { USE_AFLOAT: '' } : {}),
     };
     const wet = !!condensation || !!rainRings;
     material.customProgramCacheKey = () =>
-        `surface:${!!reflection}:${!!caustics}:${solid?.pattern ?? ''}:${!!translucency}:${!!condensation}:${!!rainRings}:${!!sway}:air`;
+        `surface:${!!reflection}:${!!caustics}:${solid?.pattern ?? ''}:${!!translucency}:${!!condensation}:${!!rainRings}:${!!sway}:${!!afloat}:air`;
     material.onBeforeCompile = (shader) => {
         Object.assign(shader.uniforms, shared, {
             u_surfaceReflection: { value: reflection?.intensity ?? 0 },
@@ -122,8 +138,8 @@ export const patchSurface = (material: MeshStandardMaterial, spec: StandardSpec,
             u_sway: { value: sway ?? 0 },
         });
         shader.vertexShader = shader.vertexShader
-            .replace('#include <common>', `#include <common>\n${surfaceVertexParameters}\n${swayParameters}`)
-            .replace('#include <begin_vertex>', `#include <begin_vertex>\n${swayVertex}`)
+            .replace('#include <common>', `#include <common>\n${surfaceVertexParameters}\n${motionParameters}`)
+            .replace('#include <begin_vertex>', `#include <begin_vertex>\n${swayVertex}\n${afloatVertex}`)
             .replace('#include <project_vertex>', `#include <project_vertex>\n${surfaceVertex}`);
         shader.fragmentShader = shader.fragmentShader
             .replace(

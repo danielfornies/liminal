@@ -4,7 +4,7 @@ import { muralTexture } from '../textures/muralTexture';
 import { lockerTexture } from '../textures/panelTextures';
 import { plankTexture } from '../textures/patternTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
-import { glow, grout, hex, swatches, tiles } from './helpers';
+import { glow, grout, hex, plain, swatches, tiles } from './helpers';
 
 const textures = {
     spaFloor: tiles({
@@ -192,6 +192,13 @@ export const bathMaterials = {
     muralSunrise: mural(textures.muralSunrise),
     muralTide: mural(textures.muralTide),
     muralSwimmers: mural(textures.muralSwimmers),
+    /** The bright plastics of pool toys, faded by the water, each riding the pool it is left on. */
+    toyRed: { ...plain('#a3221d', 0.4), afloat: true },
+    toyYellow: { ...plain('#d8a521', 0.4), afloat: true },
+    toyTeal: { ...plain('#2e625e', 0.7), afloat: true },
+    toyBlue: { ...plain('#2b4168', 0.7), afloat: true },
+    toyWhite: { ...plain('#e9e8e2', 0.35), afloat: true },
+    toyBrick: { ...plain('#8a2c26', 0.75), afloat: true },
     water: { kind: 'water', color: '#3fa7a6', clarity: 0.75 },
     darkWater: { kind: 'water', color: '#0d3a48', clarity: 0.45 },
 } as const satisfies Record<string, MaterialSpec>;
