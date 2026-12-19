@@ -3,8 +3,9 @@ import type { MusicMood } from '../types/music';
 import type { ZoneId } from '../types/world';
 
 /**
- * When and how the music plays. The world is mostly left to its own ambience: a piece comes in now and
- * then, plays a stretch of one recording, and fades into silence again. Times are in seconds.
+ * When and how the music plays. The world is mostly left to its own ambience. Only at a moment that asks
+ * for it (`musicMoments`) does a piece come in, play a stretch of one recording, and fade into silence
+ * again; a long rest follows before any moment can bring another. Times are in seconds.
  */
 export const musicConfig = {
     /** Overall level of the music against the ambience. */
@@ -12,20 +13,18 @@ export const musicConfig = {
     /** Each passage is brought towards this level in dBFS, by `levelling` of the difference (1 = fully). */
     targetLoudness: -20,
     levelling: 0.6,
-    /** Silence after starting before the first piece. */
-    firstEntry: [70, 150] as [number, number],
+    /** Silence at the start of a session before any moment can bring a piece. */
+    firstPiece: 240,
     /** How long a piece plays before it fades, unless its passage ends first or carries on into the next. */
     piece: [80, 160] as [number, number],
-    /** Silence between pieces. Strange wings shorten it by up to `strangeRest` of itself. */
-    rest: [180, 420] as [number, number],
+    /** Silence after a piece before any moment brings another. Strange wings shorten it by up to `strangeRest`. */
+    rest: [480, 900] as [number, number],
     strangeRest: 0.4,
-    fadeIn: 7,
-    fadeOut: 10,
-    /** Fade when the music gives way to music that suits a new place better. */
-    crossfade: 9,
-    /** Seconds in a new place before the music considers changing, so passing through a doorway changes nothing. */
+    fadeIn: 10,
+    fadeOut: 12,
+    /** Seconds in a new place before it counts as reached, so passing through a doorway changes nothing. */
     settle: 18,
-    /** How much better, in score, another passage must suit the place for the music to change mid-piece. */
+    /** How much better, in score, another passage must suit the place for the piece playing to fade out. */
     changeMargin: 0.15,
     /** How far the playback slows (and its pitch sinks) in the strangest wings, like a tape running slow. */
     strangeSlowdown: 0.06,
@@ -33,16 +32,32 @@ export const musicConfig = {
     openingMinutes: 10,
     /** Intensity taken off every place's mood at the start of a session, fading over `openingMinutes`. */
     openingCalm: 0.2,
-    /** Silence after a piece's time came and the place's mood let none come, before it is asked again. */
-    hesitation: 60,
     /**
      * How the music gives way to the recorded sounds close by (`design/samples.ts`): a whisper, a set left
      * playing, statues murmuring. It sinks towards `floor` of its level as far as they are present, over about
-     * `seconds`. While their presence is above `threshold`, no piece begins: it is asked again `wait` seconds
-     * later. A piece that has given way for `patience` seconds fades out.
+     * `seconds`. While their presence is above `threshold`, no moment brings a piece. A piece that has given
+     * way for `patience` seconds fades out.
      */
-    giveWay: { floor: 0.1, seconds: 1, threshold: 0.3, wait: 15, patience: 12 },
+    giveWay: { floor: 0.1, seconds: 1, threshold: 0.3, patience: 12 },
 } as const;
+
+/**
+ * The moments that may bring a piece, each at its `chance` times the place's mood's `music` trait, and only
+ * once the rest after the last piece is over:
+ *
+ * - `resting`: sitting, lying back or leaning on a rail for `after` seconds;
+ * - `newZone`: reaching a zone not reached before this session;
+ * - `moodShift`: a zone turning to a mood whose music lies at least `least` away (`moodDistance`);
+ * - `lingering`: wandering one zone for `after` seconds with no music.
+ */
+export const musicMoments = {
+    resting: { chance: 0.75, after: 20 },
+    newZone: { chance: 0.55 },
+    moodShift: { chance: 0.45, least: 0.1 },
+    lingering: { chance: 0.6, after: 360 },
+} as const;
+
+export type MusicMoment = keyof typeof musicMoments;
 
 /**
  * What music suits each zone. See `MusicMood` for the axes; 0.5 is the middle of the library. A place's mood
@@ -110,7 +125,20 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['creepy', 'menacing'],
     },
     atbassphere5: { zones: ['parking', 'service', 'office'], moods: ['lonely', 'solitary'] },
+    cathedral: { zones: ['palace', 'amberHalls', 'hotel', 'poolrooms'], moods: ['serene', 'hopeful', 'dreamy'] },
+    'cathedral-ii': {
+        zones: ['palace', 'amberHalls', 'canyon', 'poolrooms'],
+        moods: ['dreamy', 'melancholy', 'solitary'],
+    },
     'cave-of-poetry': { zones: ['sauna', 'service', 'spa'], moods: ['serene', 'curious'] },
+    'elsewhere-part-i': {
+        zones: ['poolrooms', 'furnitureStore', 'office', 'field'],
+        moods: ['dreamy', 'curious', 'lonely'],
+    },
+    'my-road-leads-into-the-desert': {
+        zones: ['desert', 'canyon', 'field'],
+        moods: ['solitary', 'hopeful', 'melancholy'],
+    },
     h: { zones: ['poolrooms', 'spa'], moods: ['dreamy', 'serene'] },
     'red-sun': { zones: ['desert', 'field', 'canyon'], moods: ['solitary', 'melancholy'] },
     'terra-synthwave': {

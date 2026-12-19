@@ -567,7 +567,7 @@ export class App {
         const strangeness = strangenessAt(this.layout.seed, focus);
         const record = this.layout.chunk(here);
         const mood = moodOf(record);
-        this.audio.update(zone, strangeness, mood);
+        this.audio.update(zone, strangeness, mood, this.repose !== undefined);
         const sky = this.weatherSpells.update(deltaSeconds, { zone: record.zone, archetype: record.archetype, mood });
         this.weatherState = sky.state;
         this.audio.emitters(this.heardEmitters(focus));

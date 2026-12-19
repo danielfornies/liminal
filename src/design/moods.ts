@@ -19,7 +19,7 @@ import { homeZones } from './zones/home';
  *   moment ever comes there.
  * - `strangeness`: how much likelier oddities and props coming apart are.
  * - `lamps`: how bright the lamps burn. `warmth` leans their colour warm (up to 1) or cold (down to -1).
- * - `music`: the chance a piece comes when its time comes, from 0 (never, and a piece playing fades) to 1.
+ * - `music`: scales the chance a moment brings a piece, from 0 (never, and a piece playing fades) to 1.
  *   `sound` shifts what music suits the place, axis by axis (see `MusicMood`).
  * - `weather`: how much likelier each weather is over the open air (see `weather.ts`). `weatherPace`: how
  *   quickly it turns, 1 as usual.

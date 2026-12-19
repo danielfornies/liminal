@@ -1,5 +1,5 @@
 import { moodConfig } from '../design/moods';
-import { musicConfig } from '../design/music';
+import { musicConfig, musicMoments } from '../design/music';
 import { musicLibrary } from '../design/musicLibrary';
 import { clamp } from '../shared/math';
 import type { MusicTrack } from '../types/music';
@@ -13,8 +13,9 @@ import {
     suitability,
     within,
 } from './musicChoice';
+import { MusicMoments } from './musicMoments';
 
-/** One of two players, so one piece can fade out while the next fades in. */
+/** One of two players, so a piece can still be fading out when music is switched back on. */
 type Deck = { element: HTMLAudioElement; level: GainNode; free: boolean };
 
 /** What is playing: a passage on a deck, until `ends` seconds into the track at the latest. */
@@ -51,11 +52,12 @@ const once = (element: HTMLAudioElement, event: 'loadedmetadata'): Promise<void>
 
 /**
  * Plays stretches of the clips in `musicLibrary`, chosen for where the player is. Most of the time the
- * world keeps its own ambience; now and then a piece fades in, plays one or more passages of a track that suit
- * the place, and fades out again. Settling somewhere the piece does not suit crossfades to one that does.
- * In strange wings pieces come more often, lean to the dreamier recordings and run slightly slow. A place's
- * mood leans to the recordings that carry it, and says how readily a piece comes there at all. Whispers and
- * sets left playing nearby come first: the music sinks under them, and waits or ends while they go on.
+ * world keeps its own ambience. Only at a moment that asks for it (`MusicMoments`), and long after the last,
+ * a piece fades in, plays one or more passages of a track that suit the place, and fades to silence again,
+ * sooner if the player settles somewhere it does not suit. In strange wings the rests are shorter, and
+ * pieces lean to the dreamier recordings and run slightly slow. A place's mood leans to the recordings that
+ * carry it, and says how readily a piece comes there at all. Whispers and sets left playing nearby come
+ * first: the music sinks under them, lets their moments pass, and ends if they go on.
  */
 export class MusicDirector {
     private readonly bus: GainNode;
@@ -64,8 +66,10 @@ export class MusicDirector {
     private readonly decks: Deck[];
     private readonly recent: string[] = [];
     private readonly unavailable = new Set<string>();
+    private readonly moments = new MusicMoments();
     private piece?: Piece;
-    private nextEntry: number;
+    /** No moment brings a piece before this time. */
+    private quietUntil: number;
     private place?: string;
     private placeSince = 0;
     private lastCheck = 0;
@@ -85,7 +89,7 @@ export class MusicDirector {
         this.yielding = context.createGain();
         this.yielding.connect(this.bus);
         this.decks = [this.makeDeck(), this.makeDeck()];
-        this.nextEntry = context.currentTime + within(musicConfig.firstEntry, Math.random);
+        this.quietUntil = context.currentTime + musicConfig.firstPiece;
     }
 
     get enabled(): boolean {
@@ -97,14 +101,14 @@ export class MusicDirector {
         const now = this.context.currentTime;
         this.bus.gain.setTargetAtTime(on ? musicConfig.volume : 0, now, 0.6);
         if (!on && this.piece) this.fadeOut(this.piece, 1.5);
-        if (on && !this.piece) this.nextEntry = Math.min(this.nextEntry, now + 2);
+        if (on && !this.piece) this.quietUntil = Math.min(this.quietUntil, now);
     }
 
     /**
-     * Starts, continues, changes or ends pieces as time passes and the player moves. `presence`, from 0 to 1,
-     * is how much the recorded sounds heard close by ask the music to give way.
+     * Starts, continues or ends pieces as time passes and the player moves, rests or gets up. `presence`,
+     * from 0 to 1, is how much the recorded sounds heard close by ask the music to give way.
      */
-    update(place: MusicPlace, presence: number): void {
+    update(place: MusicPlace, presence: number, resting: boolean): void {
         const now = this.context.currentTime;
         const key = placeKey(place);
         if (key !== this.place) {
@@ -116,14 +120,13 @@ export class MusicDirector {
 
         const crowdedFor = this.giveWay(presence, now);
         const situation: MusicSituation = { ...place, minutes: now / 60 };
+        const moment = this.moments.observe(place, resting, now);
         const { piece } = this;
         if (!piece) {
-            if (!this.on || now < this.nextEntry) return;
+            if (!moment || !this.on || now < this.quietUntil) return;
 
-            // Something close by, or the mood, may let no piece come now: it is asked again a while later.
-            if (crowdedFor !== undefined) this.nextEntry = now + musicConfig.giveWay.wait;
-            else if (Math.random() < moodConfig.traits[place.mood].music) this.begin(situation, musicConfig.fadeIn);
-            else this.nextEntry = now + musicConfig.hesitation;
+            const chance = musicMoments[moment].chance * moodConfig.traits[place.mood].music;
+            if (crowdedFor === undefined && Math.random() < chance) this.begin(situation);
         } else if (!piece.loading && !piece.fading) {
             if (crowdedFor !== undefined && crowdedFor >= musicConfig.giveWay.patience)
                 this.fadeOut(piece, musicConfig.fadeOut, situation.strangeness);
@@ -145,7 +148,7 @@ export class MusicDirector {
 
     /** Fades out for good: the way out has been found. */
     stop(): void {
-        this.nextEntry = Number.POSITIVE_INFINITY;
+        this.quietUntil = Number.POSITIVE_INFINITY;
         if (this.piece) this.fadeOut(this.piece, 3);
     }
 
@@ -167,22 +170,8 @@ export class MusicDirector {
         if (now - this.placeSince < musicConfig.settle || piece.weighedIn === key) return;
 
         piece.weighedIn = key;
-        if (moodConfig.traits[situation.mood].music <= 0) {
+        if (moodConfig.traits[situation.mood].music <= 0 || !this.stillSuits(piece.ref, situation))
             this.fadeOut(piece, musicConfig.fadeOut, situation.strangeness);
-            return;
-        }
-        const best = this.choose(situation);
-        const current = suitability(piece.ref, situation);
-        const other = this.decks.find((deck) => deck !== piece.deck);
-        if (
-            best &&
-            other?.free &&
-            best.ref.track.recording !== piece.ref.track.recording &&
-            best.score - current > musicConfig.changeMargin
-        ) {
-            this.fadeOut(piece, musicConfig.crossfade);
-            this.begin(situation, musicConfig.crossfade, best.ref);
-        }
     }
 
     /** Whether a passage still suits the place about as well as anything else would. */
@@ -199,13 +188,12 @@ export class MusicDirector {
         });
     }
 
-    private begin(situation: MusicSituation, fadeSeconds: number, chosen?: PassageRef): void {
-        const ref = chosen ?? this.choose(situation)?.ref;
+    private begin(situation: MusicSituation): void {
+        const ref = this.choose(situation)?.ref;
         const deck = this.decks.find((candidate) => candidate.free);
-        if (!ref || !deck) {
-            this.nextEntry = this.context.currentTime + (ref ? 5 : 60);
-            return;
-        }
+        if (!ref || !deck) return;
+
+        this.moments.heard(this.context.currentTime);
         const pieceSeconds = within(musicConfig.piece, Math.random);
         const from = startWithin(passageOf(ref), pieceSeconds, Math.random);
         const piece: Piece = { deck, ref, ends: from + pieceSeconds, loading: true, fading: false };
@@ -219,9 +207,9 @@ export class MusicDirector {
             .then(() => {
                 piece.loading = false;
                 if (piece.fading) deck.element.pause();
-                else this.rampTo(deck, this.levelOf(ref), fadeSeconds);
+                else this.rampTo(deck, this.levelOf(ref), musicConfig.fadeIn);
             })
-            .catch(() => this.missing(piece));
+            .catch(() => this.missing(piece, situation));
     }
 
     private async cue(deck: Deck, track: MusicTrack, from: number, rate: number): Promise<void> {
@@ -237,20 +225,20 @@ export class MusicDirector {
         await element.play();
     }
 
-    /** A track whose file will not play is passed over from now on. */
-    private missing(piece: Piece): void {
+    /** A track whose file will not play is passed over from now on, and another is tried in its place. */
+    private missing(piece: Piece, situation: MusicSituation): void {
         this.unavailable.add(piece.ref.track.id);
         piece.deck.free = true;
         if (this.piece === piece) this.piece = undefined;
         if (this.unavailable.size === musicLibrary.length) {
             console.info('No music files found in public/music: run `node scripts/music/import.ts` to make them.');
-            this.nextEntry = Number.POSITIVE_INFINITY;
-        } else {
-            this.nextEntry = this.context.currentTime + 1;
+            this.quietUntil = Number.POSITIVE_INFINITY;
+        } else if (this.on) {
+            this.begin(situation);
         }
     }
 
-    /** Fades `piece` out over `seconds`, frees its deck, and, if nothing replaced it, rests before the next. */
+    /** Fades `piece` out over `seconds`, frees its deck, and rests before any moment can bring the next. */
     private fadeOut(piece: Piece, seconds: number, strangeness = 0): void {
         piece.fading = true;
         this.rampTo(piece.deck, 0, seconds);
@@ -265,7 +253,7 @@ export class MusicDirector {
         if (this.piece !== piece) return;
         this.piece = undefined;
         const rest = within(musicConfig.rest, Math.random) * (1 - musicConfig.strangeRest * strangeness);
-        this.nextEntry = Math.max(this.nextEntry, this.context.currentTime + seconds + rest);
+        this.quietUntil = Math.max(this.quietUntil, this.context.currentTime + seconds + rest);
     }
 
     private rampTo(deck: Deck, target: number, seconds: number): void {

@@ -15,7 +15,7 @@ in `design/samples.ts`.
 | `doorSounds.ts` | Each kind of door's latch, hinges, rollers and thud |
 | `dread.ts` | The sounds of the uneasy moments (`design/AGENTS.md` § Unease) |
 | `breathless.ts` | The gasp after running too long |
-| `MusicDirector.ts`, `musicChoice.ts` | When to play recorded music, and which passage |
+| `MusicDirector.ts`, `musicMoments.ts`, `musicChoice.ts` | When to play recorded music, and which passage |
 | `RecordedSounds.ts` | Sets left playing, statues murmuring, whispers close by, birds far off |
 
 ## Sound
@@ -86,9 +86,11 @@ private store (`infra/AGENTS.md`).
 The import measures every second of every track: level, brightness, low end, noisiness, pulse and change. It
 then cuts the recordings down in three steps:
 
-1. **Passages.** It splits each track into passages where its character shifts.
+1. **Passages.** It splits each track into passages where its character shifts. A passage longer than three
+   minutes, where a recording drifts on with no clear seam, is judged in equal parts (`longestPassage`).
 2. **The stillest.** It keeps only the stillest half of the passages by pulse and change (`stillest` in the
-   script), and at most eight minutes of any one recording (`longestPerRecording`).
+   script), and at most eight minutes of any one recording (`longestPerRecording`). A recording with nothing
+   in that half still gives its stillest passage, if it ranks among the stillest two thirds (`stillestOfEach`).
 3. **Clips.** It cuts each unbroken run of kept passages out of its recording as a clip.
 
 It ranks every kept passage on five mood axes against the rest: `brightness`, `depth`, `motion`,
@@ -99,27 +101,34 @@ others together. **Never edit `design/musicLibrary.ts` by hand**: the import wri
 
 `MusicDirector.ts` plays them:
 
-- **A piece.** After a silence it picks the passage that best suits the place and fades it in. It plays a
+- **A moment.** Music comes only when something asks for it (`musicMoments.ts`), and only by chance:
+  - sitting, lying back or leaning on a rail for a while;
+  - reaching a zone not reached before this session;
+  - a zone turning to a mood whose music is clearly different;
+  - wandering one zone for six minutes with no music.
+- **A piece.** At such a moment it picks the passage that best suits the place and fades it in. It plays a
   piece of a minute or two, carrying on into the clip's next passage while that still suits.
-- **A rest.** It then fades out and rests for several minutes, so most of the time there is only the
-  ambience.
-- **A change of place.** Settle somewhere the piece does not suit and it crossfades to one that does.
-  Recordings heard lately are passed over for a while.
-- **The session.** A session starts quieter and opens out over its first minutes.
+- **A rest.** It then fades to silence, never into another track. No moment brings music for the next
+  eight to fifteen minutes, so most of the time there is only the ambience.
+- **A change of place.** Settle somewhere the piece does not suit and it fades out early. Recordings heard
+  lately are passed over for a while.
+- **The session.** No music comes in the first four minutes. A session starts quieter and opens out over its
+  first ten.
 - **Strange wings.** Where the world is strange (`design/strangeness.ts`, the same noise the oddities
   follow), the rests shorten, the dreamier recordings are favoured and the tape runs slightly slow.
 - **Moods.** Each recording carries the moods it suits (`trackHints`, the same words as places in
   `types/moods.ts`). The place's mood (`design/AGENTS.md` § Moods) comes before anything else:
   - a recording carrying the place's mood is favoured, and one carrying a kindred mood (`kindredMoods`) a
     little;
-  - one that clashes is passed over, and a piece that clashes with a new place's mood crossfades away;
+  - one that clashes is passed over, and a piece that clashes with a new place's mood fades away;
   - the mood shifts what the place calls for: darker where it is creepy, brighter where it is hopeful;
-  - it says how readily a piece comes at all (the mood's `music` trait). When a piece's time comes in a
-    creepy place, most often none does, and the silence is asked again a minute later.
+  - it says how readily a piece comes at all (the mood's `music` trait): at a moment in a creepy place,
+    most often none does.
 - **Giving way.** The music does not play over the recorded sounds close by. Under a whisper it sinks
-  almost to nothing and comes back after. While a set plays nearby no piece begins, and a piece that has to
-  give way for long fades out. How far each sound counts is its `presence` in `design/samples.ts`.
+  almost to nothing and comes back after. While a set plays nearby no moment brings a piece, and a piece
+  that has to give way for long fades out. How far each sound counts is its `presence` in
+  `design/samples.ts`.
 
-Everything to tune is in `design/music.ts`: what each zone calls for (`zoneMusic`), each recording's zones and
-moods, how much they count (`hintWeights`), the timing and the giving way (`giveWay`). What each mood does to
-the music is in `design/moods.ts`.
+Everything to tune is in `design/music.ts`: what each zone calls for (`zoneMusic`), each recording's zones
+and moods, how much they count (`hintWeights`), the timing (`musicConfig`), the giving way (`giveWay`), and
+the moments and their odds (`musicMoments`). What each mood does to the music is in `design/moods.ts`.

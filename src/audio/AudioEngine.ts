@@ -375,14 +375,15 @@ export class AudioEngine {
 
     /**
      * Plays the accents of the zone's beds and its distant events as their time comes, and lets the music
-     * follow the place; `strangeness` (0 to 1) is how much the world frays here, `mood` how it feels.
+     * follow the place; `strangeness` (0 to 1) is how much the world frays here, `mood` how it feels, and
+     * `resting` whether the player is sitting, lying back or leaning on a rail.
      */
-    update(zone: ZoneId, strangeness: number, mood: Mood): void {
+    update(zone: ZoneId, strangeness: number, mood: Mood, resting: boolean): void {
         const { context, noise } = this;
         if (!context || !noise) return;
 
         this.recorded?.update(zone, mood);
-        this.music?.update({ zone, strangeness, mood }, this.recorded?.presence ?? 0);
+        this.music?.update({ zone, strangeness, mood }, this.recorded?.presence ?? 0, resting);
         if (zone !== this.mixedZone) this.setZone(zone);
         const { beds, eventsPerMinute } = zones[zone].soundscape;
         const streams = [

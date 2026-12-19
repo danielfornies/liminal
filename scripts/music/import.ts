@@ -26,6 +26,11 @@ const libraryFile = join(root, 'src/design/musicLibrary.ts');
 const noveltyWindow = 20;
 /** The shortest passage worth playing, and the shortest gap between two boundaries. */
 const shortestPassage = 40;
+/**
+ * The longest passage judged as one: a longer one, where a recording drifts on with no clear seam, is
+ * judged in equal parts no longer than this, so its stillest minutes can be kept without its busiest.
+ */
+const longestPassage = 180;
 /** A track's lead-in and tail count as silence below its loud moments by this many dB. */
 const silenceBelowPeak = 28;
 /** AAC at this rate, with the encoder's best quality, sounds about as good as MP3 at 192 kbps. */
@@ -137,7 +142,17 @@ const passagesOf = (track: Measured, standardise: (v: number[]) => number[], thr
     const passages: Passage[] = [];
     for (let i = 0; i + 1 < seams.length; i++) {
         const [start, end] = [seams[i], seams[i + 1]];
-        if (end - start >= shortestPassage * 0.75) passages.push(passageOf(track, start, end));
+        if (end - start < shortestPassage * 0.75) continue;
+
+        const parts = Math.ceil((end - start) / longestPassage);
+        for (let part = 0; part < parts; part++)
+            passages.push(
+                passageOf(
+                    track,
+                    start + Math.round(((end - start) * part) / parts),
+                    start + Math.round(((end - start) * (part + 1)) / parts),
+                ),
+            );
     }
     return passages;
 };
@@ -225,6 +240,11 @@ const round = (value: number, places = 2): number => Number(value.toFixed(places
  * the atmosphere, never the busier stretches. `--all` keeps everything.
  */
 const stillest = 0.5;
+/**
+ * A recording with nothing in the stillest share still gives its stillest passage, if that passage ranks
+ * among the stillest this fraction: a drone that drifts a little more than the rest is still heard.
+ */
+const stillestOfEach = 2 / 3;
 
 /** An unbroken run of kept passages from one recording, cut out and served as a file of its own. */
 type Clip = { id: string; track: Measured; start: number; end: number; passages: Passage[] };
@@ -269,9 +289,16 @@ const clipsOf = (entries: { track: Measured; passages: Passage[] }[], share: num
     let index = 0;
     const clips: Clip[] = [];
     for (const { track, passages: all } of entries) {
+        const ranked = all.map((passage) => ({ passage, motion: motion[index++] }));
+        const still = ranked.filter((each) => each.motion <= share);
+        const stillestHere = ranked.reduce<(typeof ranked)[number] | undefined>(
+            (best, each) => (best && best.motion <= each.motion ? best : each),
+            undefined,
+        );
+        if (still.length === 0 && stillestHere && stillestHere.motion <= stillestOfEach) still.push(stillestHere);
         const passages = capped(
             track,
-            all.filter(() => motion[index++] <= share),
+            still.map((each) => each.passage),
         );
         let run: Passage[] = [];
         const close = () => {
