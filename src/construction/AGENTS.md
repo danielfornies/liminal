@@ -70,10 +70,10 @@ stone or eased concrete rather than cut card:
 - square columns, gallery and deck piers and the baths' tiled pillars are drawn with
   `MeshBatcher.roundedPillar`, an upright box whose four vertical edges round off.
 
-Where a place is soft all through, as in the baths, `form.propEdgeRadius` eases the edges of furniture too.
-Every box a prop draws inside its frame, with all its faces showing, is cut back at its edges, and light rolls
-over the cut as over a rounded edge (`MeshBatcher.box`). That costs 44 triangles instead of 12, so only the
-softest zones use it.
+Where a place's furniture is moulded rather than cut, `form.propEdgeRadius` eases its edges too: the baths'
+tiles and timber, the offices' laminate desks and cabinets. Every box a prop draws inside its frame, with all
+its faces showing, is cut back at its edges, and light rolls over the cut as over a rounded edge
+(`MeshBatcher.box`). That costs 44 triangles instead of 12, so only those zones use it.
 
 Outdoors, a zone's `form.facade` dresses its edge walls as the fronts of buildings (`elements/facades.ts`).
 The straight run of each wall is cut into houses a few metres wide, and one house stands over the opening,
