@@ -1,9 +1,11 @@
+import { furnitureOf } from '../../design/furnitureLooks';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { MeshBatcher } from '../MeshBatcher';
+import { addParkBench } from './outdoorProps';
 
-/** The woods a bench top, slat or lounger rail is cut from, as they weather by the water. */
-const benchWoods = ['teak', 'teak', 'saunaWood', 'saunaBench', 'woodPanel', 'plasticWhite'] as const;
+/** The woods the room's zone cuts a bench top or slat from. */
+const benchWoodOf = (context: ChunkContext) => context.random.pick(furnitureOf(context.info.record.zone).woods);
 
 /** The bright, faded fabrics of poolside pads, towels and slings. */
 const padColours = [
@@ -48,7 +50,7 @@ const slatBench = (context: ChunkContext, half: number): BenchBuilt => {
     const { mesh, random } = context;
     const depth = 0.2;
     benchLegs(context, half, depth);
-    const wood = random.pick(benchWoods);
+    const wood = benchWoodOf(context);
     const count = random.integer(3, 5);
     const pitch = (depth * 2 + 0.02) / count;
     const missing = random.chance(0.12) ? random.integer(0, count - 1) : -1;
@@ -102,7 +104,7 @@ const changingBench = (context: ChunkContext, half: number): BenchBuilt => {
     const { mesh, random } = context;
     const depth = 0.2;
     benchLegs(context, half, depth);
-    const wood = random.pick(benchWoods);
+    const wood = benchWoodOf(context);
     for (let slat = 0; slat < 4; slat++) {
         const z = -depth + slat * 0.105;
         mesh.box(wood, [-half, 0.385, z], [half, 0.43, z + 0.09]);
@@ -123,22 +125,57 @@ const changingBench = (context: ChunkContext, half: number): BenchBuilt => {
     return { depth, backless: false };
 };
 
-/** Zones whose benches may be changing benches, hooks and all: the baths and their back rooms. */
-const changingZones = new Set(['spa', 'sauna', 'service', 'poolrooms', 'nightPools']);
+/** A block of cast concrete on a plinth set back under it, a seam of cold light along the shadow. */
+const monolithBench = (context: ChunkContext, half: number): BenchBuilt => {
+    const { mesh } = context;
+    const depth = 0.26;
+    mesh.box('megaConcrete', [-half, 0.07, -depth], [half, 0.43, depth]);
+    mesh.box('megaConcrete', [-half + 0.1, 0, -depth + 0.07], [half - 0.1, 0.07, depth - 0.07]);
+    for (const z of [-depth + 0.065, depth - 0.075])
+        mesh.box('lightSeam', [-half + 0.1, 0.025, z], [half - 0.1, 0.04, z + 0.01]);
+    return { depth, backless: true };
+};
+
+/** A thick split plank on two sawn stumps. */
+const logBench = (context: ChunkContext, half: number): BenchBuilt => {
+    const { mesh, random } = context;
+    const depth = 0.17;
+    for (const x of [-half + 0.25, half - 0.25])
+        mesh.cylinder('bark', [x + random.range(-0.03, 0.03), 0], random.range(0.12, 0.15), [0, 0.31], { segments: 8 });
+    mesh.roundedBox(benchWoodOf(context), [-half, 0.31, -depth], [half, 0.43, depth], 0.035, 1);
+    return { depth, backless: true };
+};
+
+/** The kinds of bench, each a builder of its own. */
+const benches = {
+    slats: slatBench,
+    slab: slabBench,
+    mesh: meshBench,
+    changing: changingBench,
+    monolith: monolithBench,
+    log: logBench,
+} satisfies Record<string, (context: ChunkContext, half: number) => BenchBuilt>;
 
 /**
- * A poolside bench, its length along x, its seat 0.43 m up and its back (where it has one) at -z: teak
- * slats, a stone slab, a wire mesh or, in the baths, a changing bench with a rail of hooks over a shoe
- * shelf. Now and then a slat is gone or a leg stands crooked.
+ * A kind of bench, or a `park` bench of the open air (`addParkBench`): which a zone sets out is in
+ * `design/furnitureLooks.ts`.
  */
-export const addBench = (context: ChunkContext, placement: PropPlacement, length = 1.8): void =>
+export type BenchKind = keyof typeof benches | 'park';
+
+/**
+ * A bench of the zone's own kind, its length along x, its seat 0.43 m up and its back (where it has one) at
+ * -z: teak slats or a changing bench in the baths, a slab in the concrete halls, a split plank on stumps in
+ * the woods, a park bench at the fair, a cast block lit along its foot in the megastructure. Now and then a
+ * slat is gone or a leg stands crooked.
+ */
+export const addBench = (context: ChunkContext, placement: PropPlacement, length = 1.8): void => {
+    const build = context.random.weighted(furnitureOf(context.info.record.zone).bench);
+    if (build === 'park') return addParkBench(context, placement, length);
+
     context.withFrame(placement, () => {
         const { random } = context;
-        const changing = changingZones.has(context.info.record.zone) ? 1.5 : 0;
-        const build = random.weighted({ slats: 4, slab: 1.5, mesh: 1.5, changing });
         const half = (length * random.range(0.85, 1)) / 2;
-        const make = { slats: slatBench, slab: slabBench, mesh: meshBench, changing: changingBench }[build];
-        const { depth, backless } = make(context, half);
+        const { depth, backless } = benches[build](context, half);
         context.addBoxCollider({
             x0: -half,
             z0: -Math.max(0.24, depth + 0.02),
@@ -148,6 +185,7 @@ export const addBench = (context: ChunkContext, placement: PropPlacement, length
         context.addSurface({ x0: -half + 0.04, z0: -depth + 0.02, x1: half - 0.04, z1: depth - 0.02 }, 0.43, 'seat');
         context.addSeat([0, 0.43, 0], { span: Math.max(0, half - 0.3), backless });
     });
+};
 
 /** A round stool of moulded plastic, teak or tile, on three or four splayed legs: somewhere to sit by a bath. */
 export const addSpaStool = (context: ChunkContext, placement: PropPlacement): void =>
@@ -186,7 +224,7 @@ export const addPoolsideTable = (context: ChunkContext, placement: PropPlacement
             mesh.cylinder('plasticWhite', [0, 0], 0.025, [0, height - 0.03], { segments: 6 });
             mesh.cylinder('plasticWhite', [0, 0], half * 0.7, [0, 0.03], { segments: 10 });
         } else if (style === 'square') {
-            const wood = random.pick(benchWoods);
+            const wood = benchWoodOf(context);
             mesh.box(wood, [-half, height - 0.04, -half], [half, height, half]);
             for (const x of [-half + 0.03, half - 0.03])
                 for (const z of [-half + 0.03, half - 0.03])

@@ -1,3 +1,4 @@
+import { furnitureOf } from '../../design/furnitureLooks';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SeededRandom } from '../../shared/random';
 import type { PropPlacement, PropPose, Vec2 } from '../../types/geometry';
@@ -13,6 +14,10 @@ const sheet = (context: ChunkContext, [x, z]: Vec2, top: number, yaw: number, ma
 
 /** What a desk top is made of: mostly laminate, now and then veneer, panelling, white plastic or painted steel. */
 const deskTops = { laminate: 4, teak: 2, woodPanel: 1.2, plasticWhite: 1, metalPaint: 1 } as const;
+
+/** A desk's top: teak on a teacher's desk, cast panel on a console, otherwise the `drawn` one. */
+const deskTopOf = (style: DeskStyle, drawn: MaterialKey): MaterialKey =>
+    style === 'teacher' ? 'teak' : style === 'console' ? 'megaPanel' : drawn;
 
 /** Small things a person leaves lying about on a desk, for the desks that have no screen on them. */
 const deskThings: readonly SmallThing[] = [
@@ -144,8 +149,11 @@ const drawerPedestal = (context: ChunkContext, [x0, x1]: Vec2, hd: number, open:
     }
 };
 
-/** How a desk is built: with a pedestal or two, on panel ends, on turned legs, on tubular legs. */
-type DeskStyle = 'pedestal' | 'twin' | 'panel' | 'teacher' | 'tube';
+/**
+ * How a desk is built: with a pedestal or two, on panel ends, on turned legs, on tubular legs, or as a cast
+ * console lit along its front. Which a zone uses is in `design/furnitureLooks.ts`.
+ */
+export type DeskStyle = 'pedestal' | 'twin' | 'panel' | 'teacher' | 'tube' | 'console';
 
 /** What a desk stands with beside it: whether a screen sits on its top, which sets how much of the top is free. */
 export type DeskOptions = { screen?: boolean };
@@ -166,13 +174,13 @@ export const addDesk = (
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         const [hw, hd] = [width / 2, depth / 2];
-        const style = random.weighted<DeskStyle>({ pedestal: 5, twin: 1.4, panel: 2, teacher: 1.4, tube: 1.6 });
+        const style = random.weighted(furnitureOf(context.info.record.zone).desk);
         // The drawers stand at the right or, now and then, the left; one is sometimes left pulled out.
         const side = random.chance(0.8) ? 1 : -1;
         const open = random.chance(0.3) ? random.integer(0, 2) : -1;
         const body = random.pick(['metalPaint', 'metalPaint', 'metalDark', 'plasticBeige'] as const);
         const topMaterial = random.weighted(deskTops);
-        mesh.roundedBox(style === 'teacher' ? 'teak' : topMaterial, [-hw, 0.72, -hd], [hw, 0.755, hd], 0.012, 1);
+        mesh.roundedBox(deskTopOf(style, topMaterial), [-hw, 0.72, -hd], [hw, 0.755, hd], 0.012, 1);
         if (random.chance(0.35))
             mesh.box('chrome', [-hw, 0.72, hd - 0.004], [hw, 0.754, hd + 0.002], ['n', 'top', 'bottom']);
 
@@ -208,6 +216,10 @@ export const addDesk = (
                 mesh.box('metalDark', [-0.28, 0.635, hd - 0.14], [-0.27, 0.71, hd - 0.1 + slide]);
                 mesh.box('metalDark', [0.27, 0.635, hd - 0.14], [0.28, 0.71, hd - 0.1 + slide]);
             }
+        } else if (style === 'console') {
+            mesh.box('megaConcrete', [-hw + 0.04, 0, -hd + 0.06], [-hw + 0.5, 0.72, hd - 0.06]);
+            mesh.box('megaConcrete', [hw - 0.1, 0, -hd + 0.06], [hw - 0.04, 0.72, hd - 0.06]);
+            mesh.box('lightSeam', [-hw + 0.02, 0.706, hd - 0.03], [hw - 0.02, 0.72, hd - 0.015]);
         } else {
             for (const x of [-hw + 0.06, hw - 0.06])
                 for (const z of [-hd + 0.06, hd - 0.06]) mesh.tube('chrome', [x, 0, z], [x, 0.72, z], 0.019, 6);

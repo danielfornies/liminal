@@ -1,3 +1,4 @@
+import { furnitureOf } from '../../design/furnitureLooks';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectOf } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
@@ -757,6 +758,43 @@ const layPlace = (
         mesh.box('linen', [x - 0.07, base + 0.015, side * 0.24], [x + 0.07, base + 0.025, side * 0.36]);
 };
 
+/** The legs of a dining table `half` long each way along x, under its top at 0.76 m. */
+const tableLegs = {
+    square: (context, material, half) => {
+        for (const [x, z] of corners(half - 0.06, 0.4))
+            context.mesh.box(material, [x - 0.03, 0, z - 0.03], [x + 0.03, 0.72, z + 0.03]);
+    },
+    turned: (context, material, half) => {
+        for (const [x, z] of corners(half - 0.06, 0.4))
+            context.mesh.cylinder(material, [x, z], 0.025, [0, 0.72], { segments: 6, topRadius: 0.04 });
+    },
+    trestle: (context, material, half) => {
+        for (const x of [-half + 0.2, half - 0.2]) {
+            context.mesh.box(material, [x - 0.03, 0, -0.34], [x + 0.03, 0.04, 0.34]);
+            context.mesh.box(material, [x - 0.025, 0.04, -0.03], [x + 0.025, 0.72, 0.03]);
+        }
+    },
+    panel: (context, material, half) => {
+        for (const x of [-half + 0.12, half - 0.12])
+            context.mesh.box(material, [x - 0.02, 0, -0.4], [x + 0.02, 0.72, 0.4]);
+    },
+    /** Steel tube legs, a rail between each pair. */
+    tube: (context, _material, half) => {
+        const { mesh } = context;
+        for (const [x, z] of corners(half - 0.06, 0.4)) mesh.tube('chrome', [x, 0, z], [x, 0.72, z], 0.018, 6);
+        for (const z of [-0.34, 0.34]) mesh.tube('chrome', [-half + 0.06, 0.66, z], [half - 0.06, 0.66, z], 0.012, 6);
+    },
+    /** A cast plinth down the middle, the top floating on a seam of cold light. */
+    plinth: (context, _material, half) => {
+        const { mesh } = context;
+        mesh.box('megaConcrete', [-half + 0.3, 0, -0.24], [half - 0.3, 0.7, 0.24]);
+        mesh.box('lightSeam', [-half + 0.32, 0.7, -0.22], [half - 0.32, 0.712, 0.22]);
+    },
+} satisfies Record<string, (context: ChunkContext, material: MaterialKey, half: number) => void>;
+
+/** How a table stands: which a zone uses is in `design/furnitureLooks.ts`. */
+export type TableLegs = keyof typeof tableLegs;
+
 /** A table laid for `seats`, plates and glasses set out and the chairs drawn up; its length along x. */
 export const addDiningTable = (
     context: ChunkContext,
@@ -768,21 +806,10 @@ export const addDiningTable = (
         const material = options.material ?? 'teak';
         const perSide = Math.max(1, Math.ceil(options.seats / 2));
         const half = Math.max(0.5, perSide * 0.32);
-        const legs = random.pick(['square', 'square', 'turned', 'trestle', 'panel'] as const);
+        const legs = random.weighted(furnitureOf(context.info.record.zone).table);
         const thick = random.range(0.03, 0.06);
         const cloth = random.chance(0.3) ? random.pick(['linen', 'damask', 'fabric', 'fairCream'] as const) : undefined;
-        if (legs === 'trestle')
-            for (const x of [-half + 0.2, half - 0.2]) {
-                mesh.box(material, [x - 0.03, 0, -0.34], [x + 0.03, 0.04, 0.34]);
-                mesh.box(material, [x - 0.025, 0.04, -0.03], [x + 0.025, 0.72, 0.03]);
-            }
-        else if (legs === 'panel')
-            for (const x of [-half + 0.12, half - 0.12]) mesh.box(material, [x - 0.02, 0, -0.4], [x + 0.02, 0.72, 0.4]);
-        else
-            for (const [x, z] of corners(half - 0.06, 0.4))
-                if (legs === 'turned')
-                    mesh.cylinder(material, [x, z], 0.025, [0, 0.72], { segments: 6, topRadius: 0.04 });
-                else mesh.box(material, [x - 0.03, 0, z - 0.03], [x + 0.03, 0.72, z + 0.03]);
+        tableLegs[legs](context, material, half);
         mesh.roundedBox(material, [-half, 0.76 - thick, -0.46], [half, 0.76, 0.46], 0.012, 1);
         if (cloth) mesh.box(cloth, [-half - 0.03, 0.76, -0.49], [half + 0.03, 0.766, 0.49]);
         const base = cloth ? 0.766 : 0.76;

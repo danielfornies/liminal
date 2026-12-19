@@ -50,7 +50,7 @@ import { buildInteriorWall, type WallOpening } from '../../construction/walls';
 import { paintingMaterials } from '../../materials/catalog/artMaterials';
 import { paintingAspect } from '../../materials/textures/paintingTexture';
 import type { SeededRandom } from '../../shared/random';
-import { expandRect, rectAround, rectCenter, rectsOverlap, unionRect } from '../../shared/rect';
+import { expandRect, rectAround, rectCenter, rectOf, rectsOverlap, unionRect } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side } from '../../types/world';
 import { addArtwork, paintingSubjects } from '../artworks';
@@ -391,6 +391,8 @@ const conference: Archetype = {
             buildInteriorWall(context, corner, next, { openings, thickness: 0.05, height: 2.4, finish: glass });
         });
         context.placement.reserve(room);
+        // The way up to the door, on the north wall, kept free of the workstations round the room.
+        context.placement.reserve(rectOf(room.x0 + 0.3, room.z0 - 1.6, room.x0 + 1.9, room.z0));
         addConferenceTable(context, { position: rectCenter(room), turns: frame.axis === 'x' ? 0 : 1 }, 5.4);
         daylight(context, 0.4);
         ceilingLightGrid(context, troffers(context));

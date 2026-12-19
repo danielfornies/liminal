@@ -24,6 +24,7 @@ the save, physics, doors and unease.
 | `stairLooks.ts` | Each zone's kinds of stair, in form and finish, and the guard of every rail its rooms leave to the builder |
 | `lampLooks.ts` | Each zone's pendant and bulb: a lantern in the palace, an enamel shade in the back-of-house, a ring of light in the megastructure |
 | `openingLooks.ts` | How each zone cases its doorways and frames its windows |
+| `furnitureLooks.ts` | Each zone's kinds of bench, chair, table and desk: gilt chairs in the palace, split-plank benches in the woods, cast blocks in the megastructure |
 | `weather.ts` | What weather each open place can have, what each weather does, and how it turns |
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
 | `music.ts`, `musicLibrary.ts` | What music suits each zone, each recording's zones and moods, kindred moods, the timing and how the music gives way to recorded sounds; the library is written by the import script |

@@ -165,8 +165,18 @@ leaves in `elements/doors.ts`). Each frames its doorways and windows alike, in o
 | `seam` | a bare reveal lined with cold light, a lit line above | a deep box lit along its head and sill | megastructure |
 | `reveal` | nothing but the bare reveal | a deep box | sewers, canyons |
 
-A new zone gets looks of its own in all three files. Where none of these suits it, give it a form, guard,
-column, fitting, leaf or style of its own here rather than reusing another place's signature.
+So does the furniture every place shares. Each zone has its own odds of each kind of bench, chair, table
+and desk, and its own woods for bench seats (`design/furnitureLooks.ts`):
+
+| Piece | Kinds | Their own places |
+| --- | --- | --- |
+| Bench (`props/spaProps.ts`) | `slats`, `slab`, `mesh`, `changing`, `monolith`, `log`, `park` | changing benches in the baths; a split plank on stumps (`log`) in the woods; iron-ended `park` benches at the fair and in the streets; a cast block lit along its foot (`monolith`) in the megastructure |
+| Chair (`elements/surreal.ts`) | `joinery`, `rustic`, `gilt`, `stacking`, `cantilever`, `block` | `gilt` and velvet in the palace; steel-framed shells (`stacking`) in offices, shops and the city; tubular `cantilever`s in the concrete halls; a cast `block` in the megastructure; a ladder back (`rustic`) out of doors |
+| Table legs (`props/homeProps.ts`) | `square`, `turned`, `trestle`, `panel`, `tube`, `plinth` | `turned` in the grand halls; `trestle`s out of doors; steel `tube` in offices and shops; a cast `plinth` on a seam of light in the megastructure |
+| Desk (`props/officeProps.ts`) | `pedestal`, `twin`, `panel`, `teacher`, `tube`, `console` | a wooden `teacher`'s desk in the grand halls; a cast `console` lit along its front in the megastructure |
+
+A new zone gets looks of its own in all four files. Where none of these suits it, give it a form, guard,
+column, fitting, leaf, style or piece of its own here rather than reusing another place's signature.
 
 Natural things are never boxes or plain uprights. `elements/nature.ts` builds these kinds of form:
 

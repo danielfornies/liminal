@@ -1,4 +1,5 @@
 import { IcosahedronGeometry, Matrix4 } from 'three';
+import { furnitureOf } from '../../design/furnitureLooks';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { hashUnit } from '../../shared/random';
 import { rectArea } from '../../shared/rect';
@@ -347,15 +348,25 @@ const drawChairBack = (
     }
 };
 
+/** The seat of a chair at `top`, offered to sit on and to leave things on. */
+const offerChairSeat = (context: ChunkContext, top: number): void => {
+    context.addSeat([0, top, 0.02]);
+    context.addSurface({ x0: -0.18, z0: -0.15, x1: 0.18, z1: 0.19 }, top, 'seat');
+};
+
 /**
- * The wood of one plain chair, facing +z, differing from the next in its legs (square, turned, splayed), its
- * back (a board, slats, rails), how much of it is left (a missing rung, a slat gone), its height and whether
- * a cushion was ever tied to its seat. Offers the seat; leaves the collider to the caller.
+ * The wood of one joiner's chair, facing +z, differing from the next in its legs (square, turned, splayed),
+ * its back (a board, slats, rails), how much of it is left (a missing rung, a slat gone), its height and
+ * whether a cushion was ever tied to its seat, unless `shape` settles its legs and back.
  */
-const drawPlainChair = (context: ChunkContext, material: MaterialKey): void => {
+const drawJoineryChair = (
+    context: ChunkContext,
+    material: MaterialKey,
+    shape?: { legs: 'square' | 'round' | 'splayed'; back: 'board' | 'slats' | 'ladder' | 'spindles' },
+): void => {
     const { mesh, random } = context;
-    const legs = random.pick(['square', 'square', 'round', 'splayed'] as const);
-    const back = random.pick(['board', 'board', 'slats', 'ladder', 'spindles'] as const);
+    const legs = shape?.legs ?? random.pick(['square', 'square', 'round', 'splayed'] as const);
+    const back = shape?.back ?? random.pick(['board', 'board', 'slats', 'ladder', 'spindles'] as const);
     const postTop = random.range(0.88, 1.0);
     const rung = random.pick([0.16, 0.16, 0.24]);
     for (const [x, z] of [
@@ -388,11 +399,84 @@ const drawPlainChair = (context: ChunkContext, material: MaterialKey): void => {
             mesh.box(material, [x - 0.02, 0.62, -0.19], [x + 0.02, 0.65, 0.17]);
             mesh.box(material, [x - 0.015, 0.47, 0.15], [x + 0.015, 0.62, 0.18]);
         }
-    context.addSeat([0, top, 0.02]);
-    context.addSurface({ x0: -0.18, z0: -0.15, x1: 0.18, z1: 0.19 }, top, 'seat');
+    offerChairSeat(context, top);
 };
 
-/** A plain wooden kitchen chair, facing +z, each one a little different from the last. */
+/** The four corners of a chair's seat, `reach` out from its middle. */
+const chairCorners = (reach: number): Vec2[] => [
+    [-reach, -reach],
+    [reach, -reach],
+    [-reach, reach],
+    [reach, reach],
+];
+
+/** Gilt legs splayed out under a velvet seat, an upholstered back under a gilt crest. */
+const drawGiltChair = (context: ChunkContext): void => {
+    const { mesh } = context;
+    for (const [x, z] of chairCorners(0.19))
+        mesh.taperedTube('gold', [x * 1.2, 0, z * 1.2], [x, 0.44, z], [0.014, 0.026], 6);
+    mesh.roundedBox('gold', [-0.23, 0.42, -0.23], [0.23, 0.45, 0.23], 0.01, 1);
+    mesh.roundedBox('velvet', [-0.21, 0.45, -0.21], [0.21, 0.5, 0.21], 0.02, 1);
+    for (const x of [-0.19, 0.19]) mesh.box('gold', [x - 0.018, 0.45, -0.23], [x + 0.018, 0.98, -0.195]);
+    mesh.roundedBox('velvet', [-0.16, 0.6, -0.225], [0.16, 0.92, -0.2], 0.03, 1);
+    mesh.roundedBox('gold', [-0.21, 0.95, -0.235], [0.21, 1, -0.19], 0.012, 1);
+    offerChairSeat(context, 0.5);
+};
+
+/** A moulded shell seat and back on a frame of steel tube, the kind that stacks. */
+const drawStackingChair = (context: ChunkContext): void => {
+    const { mesh, random } = context;
+    const frame = random.pick(['chrome', 'metalDark'] as const);
+    const shell = random.pick(['plasticWhite', 'plasticBeige', 'plasticRed', 'fairTeal'] as const);
+    for (const [x, z] of chairCorners(0.19)) mesh.tube(frame, [x * 1.06, 0, z * 1.1], [x, 0.43, z], 0.011, 5);
+    mesh.roundedBox(shell, [-0.22, 0.43, -0.21], [0.22, 0.47, 0.22], 0.02, 1);
+    for (const x of [-0.18, 0.18]) mesh.tube(frame, [x, 0.43, -0.2], [x, 0.85, -0.24], 0.011, 5);
+    mesh.orientedBox(shell, [0, 0.74, -0.235], [0.42, 0.2, 0.03], [-0.12, 0, 0], 0.015);
+    offerChairSeat(context, 0.47);
+};
+
+/** A chair hung out over its own runners on one bent steel tube, its seat and back of dark cloth. */
+const drawCantileverChair = (context: ChunkContext): void => {
+    const { mesh } = context;
+    const tube = (from: Vec3, to: Vec3) => mesh.tube('chrome', from, to, 0.013, 6);
+    for (const x of [-0.2, 0.2]) {
+        tube([x, 0.013, -0.2], [x, 0.013, 0.22]);
+        tube([x, 0.013, 0.22], [x, 0.43, 0.22]);
+        tube([x, 0.43, 0.22], [x, 0.43, -0.2]);
+        tube([x, 0.43, -0.2], [x, 0.85, -0.24]);
+    }
+    tube([-0.2, 0.013, -0.2], [0.2, 0.013, -0.2]);
+    mesh.roundedBox('fabricDark', [-0.21, 0.43, -0.2], [0.21, 0.47, 0.22], 0.015, 1);
+    mesh.orientedBox('fabricDark', [0, 0.7, -0.225], [0.4, 0.24, 0.03], [-0.1, 0, 0], 0.012);
+    offerChairSeat(context, 0.47);
+};
+
+/** A block of cast concrete to sit on, a slab of panel standing behind it for a back. */
+const drawBlockChair = (context: ChunkContext): void => {
+    const { mesh } = context;
+    mesh.box('megaConcrete', [-0.22, 0, -0.22], [0.22, 0.46, 0.22]);
+    mesh.box('megaPanel', [-0.22, 0.46, -0.24], [0.22, 0.9, -0.18]);
+    offerChairSeat(context, 0.46);
+};
+
+/** The kinds of chair, each drawn facing +z, its wood `material` where it is made of wood. */
+const chairs = {
+    joinery: (context, material) => drawJoineryChair(context, material),
+    rustic: (context, material) => drawJoineryChair(context, material, { legs: 'round', back: 'ladder' }),
+    gilt: drawGiltChair,
+    stacking: drawStackingChair,
+    cantilever: drawCantileverChair,
+    block: drawBlockChair,
+} satisfies Record<string, (context: ChunkContext, material: MaterialKey) => void>;
+
+/** A kind of chair: which a zone sets round its tables is in `design/furnitureLooks.ts`. */
+export type ChairKind = keyof typeof chairs;
+
+/** One chair of the zone's own kind, facing +z. Offers the seat; leaves the collider to the caller. */
+const drawPlainChair = (context: ChunkContext, material: MaterialKey): void =>
+    chairs[context.random.weighted(furnitureOf(context.info.record.zone).chair)](context, material);
+
+/** A plain chair of the zone's own kind, facing +z, each one a little different from the last. */
 export const addPlainChair = (context: ChunkContext, placement: PropPlacement, material: MaterialKey = 'teak'): void =>
     context.withFrame(placement, () => {
         drawPlainChair(context, material);
