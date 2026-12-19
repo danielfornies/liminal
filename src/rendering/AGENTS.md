@@ -10,6 +10,7 @@ patches that read all of it are in [`../materials/AGENTS.md`](../materials/AGENT
 | `EyeAdaptation.ts`, `PostProcessing.ts` | Exposure, glare, bloom, grade, heat shimmer and the dark of dread |
 | `lightField/` | Baked spread of every fixture's light through the rooms, with one bounce, and the wall map that stops it |
 | `FixtureLights.ts`, `SpotLights.ts` | Real point lights for the nearest fixtures, and light in shapes: shafts, cones, pools and fans |
+| `PointReach.ts` | How far each point light gets past the walls, drawn once a frame into a tile around the lamp |
 | `PlanarReflection.ts`, `WaterRipples.ts` | The floor's one shared reflection, and the water's ripples, splashes and the wake of a wader |
 | `weather/` | Wind, particles, the cover map, pool mist |
 | `Glimpse.ts` | The figure at the edge of sight |
@@ -81,6 +82,11 @@ every spot at the walls between it and the surface it would light. So the pool i
 ripples on the bedroom ceiling. Walls (`Collider.wall`) and solids known to stand above head height, such as
 columns, stop the light, in the light field's bake as well (`castsLightShadow`). Furniture lets it past, so a
 bed or a desk never casts a room-sized shadow.
+
+Point lights read that map once a texel, not once a pixel. Each frame `PointReach.ts` marches it outward from
+each lamp (`wallsBetween` in `materials/glsl/walls.glsl`) into a tile as wide as the lamp reaches, and every
+surface looks its light up there. The tiles follow the order the point lights were added to the scene, which
+is the order three.js lights them in, so a new point light must not cast shadows or come before them.
 
 ## Weather
 

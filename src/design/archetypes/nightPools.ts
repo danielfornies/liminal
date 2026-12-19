@@ -178,7 +178,7 @@ const vaultedBaths: Archetype = {
 const addPiers = (context: ChunkContext, centers: readonly Vec2[], bottom: number): void => {
     const top = context.ceilingHeight;
     for (const [x, z] of centers) {
-        context.mesh.box('nightTile', [x - 0.32, bottom, z - 0.32], [x + 0.32, top, z + 0.32]);
+        context.mesh.box('nightTile', [x - 0.32, bottom, z - 0.32], [x + 0.32, top, z + 0.32], ['top']);
         context.mesh.box('nightTile', [x - 0.4, top - 0.5, z - 0.4], [x + 0.4, top, z + 0.4], ['top']);
         context.addCircleCollider([x, z], 0.38, { bottom, top });
     }

@@ -16,6 +16,9 @@ export const lightFieldLevelVectors = 25;
 /** Spots lit at once around the player, four vectors each. Matches `SPOT_COUNT` in the spots shader. */
 export const spotCount = 16;
 
+/** Point lights whose reach past walls is drawn ahead of the frame. Matches `POINT_REACH_COUNT` in the spots shader. */
+export const pointReachCount = 8;
+
 /** How many ripples the water remembers at once. Matches `RIPPLE_COUNT` in the water shader. */
 export const rippleCount = 32;
 
@@ -56,6 +59,10 @@ export type SharedUniforms = {
     u_lightFieldLevels: IUniform<Vector4[]>;
     /** Top-down map of the walls around the player, wrapping like the light field: see `occlusionConfig`. */
     u_lightOcclusion: IUniform<DataTexture | null>;
+    /** How far each point light reaches past the walls around it, a tile a light: see `PointReach`. */
+    u_pointReach: IUniform<Texture | null>;
+    /** Each point light's tile: its world `x`, `z`, the half width it covers in metres, and 1 once drawn. */
+    u_pointReachTiles: IUniform<Vector4[]>;
     /** The spots nearest the player, four vectors each: see `SpotLights`. */
     u_spots: IUniform<Vector4[]>;
     /** The air around the player, layer by layer: see `AtmosphereMap`. */
@@ -94,6 +101,8 @@ export const createSharedUniforms = (): SharedUniforms => ({
     u_lightFieldStrength: { value: 1 },
     u_lightFieldLevels: { value: Array.from({ length: lightFieldLevelVectors }, () => new Vector4()) },
     u_lightOcclusion: { value: null },
+    u_pointReach: { value: null },
+    u_pointReachTiles: { value: Array.from({ length: pointReachCount }, () => new Vector4()) },
     u_spots: { value: Array.from({ length: spotCount * 4 }, () => new Vector4(0, 0, 0, -1)) },
     u_atmosphere: { value: null },
     u_skyAir: { value: null },

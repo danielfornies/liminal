@@ -2,35 +2,37 @@
 // its colour times its strength, and its kind in w (0 shaft, 1 cone, 2 pool, 3 fan, below 0 off).
 #define SPOT_COUNT 16
 uniform vec4 u_spots[SPOT_COUNT * 4];
-uniform sampler2D u_lightOcclusion;
 
 // How much of a spot's light, leaving `from`, reaches the surface at `position` (facing `normal`) past the
-// walls between them: 1 in the open, 0 behind a wall, read top-down from the map of walls around the
-// player (see `occlusionConfig`). Its walls stand on the floor under the surface, so light that passes
-// above them, on an upper storey, is not stopped. The first `margin` metres from the light and the last
-// 0.3 m to the surface are not read, so lamps against a wall still shine and a wall lit face on is lit.
-// At most `maxSteps` (up to 40) reads along the way, a little over every 0.18 m.
+// walls between them (see `wallsBetween`): 1 in the open, 0 behind a wall. Its walls stand on the floor
+// under the surface, so light that passes above them, on an upper storey, is not stopped.
 float spotReach(vec3 from, vec3 position, vec3 normal, float margin, float maxSteps) {
     vec3 to = position + normal * 0.2;
     float level = lightFieldLevel(to.xz);
     float low = 1.0 - smoothstep(level + 2.2, level + 3.4, min(from.y, to.y));
     if (low <= 0.0) return 1.0;
+    return 1.0 - low * wallsBetween(from.xz, to.xz, margin, maxSteps);
+}
 
-    vec2 delta = to.xz - from.xz;
-    float range = length(delta);
-    float span = range - margin - 0.3;
-    if (span <= 0.0) return 1.0;
+// Matches `pointReachCount` and `pointReachTile` in PointReach.ts.
+#define POINT_REACH_COUNT 8
+#define POINT_REACH_TILE 256.0
+uniform sampler2D u_pointReach;
+uniform vec4 u_pointReachTiles[POINT_REACH_COUNT];
 
-    vec2 direction = delta / range;
-    vec2 start = from.xz + direction * margin;
-    float steps = clamp(ceil(span / 0.18), 1.0, min(maxSteps, 40.0));
-    vec2 stride = direction * (span / steps);
-    float blocked = 0.0;
-    for (int index = 0; index <= 40; index++) {
-        if (float(index) > steps || blocked > 0.6) break;
-        blocked = max(blocked, textureLod(u_lightOcclusion, (start + stride * float(index)) / u_lightFieldSpan.x, 0.0).r);
-    }
-    return 1.0 - low * smoothstep(0.2, 0.6, blocked);
+// `spotReach` for point light `index` at `from`, looked up in that light's tile of `u_pointReach`, where
+// the walls around it were marched once a texel, instead of marched again for every pixel it lights.
+float pointReach(int index, vec3 from, vec3 position, vec3 normal) {
+    vec3 to = position + normal * 0.2;
+    float level = lightFieldLevel(to.xz);
+    float low = 1.0 - smoothstep(level + 2.2, level + 3.4, min(from.y, to.y));
+    if (low <= 0.0) return 1.0;
+    vec4 tile = u_pointReachTiles[index];
+    if (tile.w <= 0.0) return 1.0 - low * wallsBetween(from.xz, to.xz, 0.4, 24.0);
+    vec2 inset = vec2(0.5 / POINT_REACH_TILE);
+    vec2 local = clamp((to.xz - tile.xy) / (2.0 * tile.z) + 0.5, inset, 1.0 - inset);
+    vec2 corner = vec2(float(index % 4), float(index / 4));
+    return 1.0 - low * textureLod(u_pointReach, (corner + local) / vec2(4.0, 2.0), 0.0).r;
 }
 
 // How much of the light around a fan's blades take away where they cross its beam: in a lit room the

@@ -16,7 +16,8 @@ export const reachOf = (fixture: LightFixture): number => clamp(Math.sqrt(fixtur
  * out before they are swapped. Each follows its fixture's behaviour: flicker, buzz, pulse, colour cycles.
  */
 export class FixtureLights {
-    private readonly lights: PointLight[];
+    /** In the order they were added to the scene, which is the order three.js lights them in. */
+    readonly lights: readonly PointLight[];
 
     constructor(scene: Scene, count: number) {
         this.lights = Array.from({ length: count }, () => {

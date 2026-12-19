@@ -16,6 +16,7 @@ import surfaceFragmentParameters from './glsl/surface.pars.frag.glsl?raw';
 import surfaceVertexParameters from './glsl/surface.pars.vert.glsl?raw';
 import surfaceVertex from './glsl/surface.vert.glsl?raw';
 import swayVertex from './glsl/sway.vert.glsl?raw';
+import walls from './glsl/walls.glsl?raw';
 import waterDisturbance from './glsl/waterDisturbance.glsl?raw';
 import wetnessFragment from './glsl/wetness.frag.glsl?raw';
 import wetness from './glsl/wetness.glsl?raw';
@@ -34,7 +35,7 @@ const replaceOnce = (source: string, search: string, replacement: string): strin
 /**
  * three.js's lighting with the air of the surface's own place: the sun (the one directional light)
  * takes its colour and strength from the atmosphere map. Every fixture's point light is stopped
- * by the walls between it and the surface (see `spotReach`), so a lamp lights its own room, not the next.
+ * by the walls between it and the surface (see `pointReach`), so a lamp lights its own room, not the next.
  */
 const lightsFragmentBegin = replaceOnce(
     replaceOnce(
@@ -48,7 +49,7 @@ const lightsFragmentBegin = replaceOnce(
     ),
     'getPointLightInfo( pointLight, geometryPosition, directLight );',
     `getPointLightInfo( pointLight, geometryPosition, directLight );
-		if ( directLight.visible ) directLight.color *= spotReach( ( vec4( pointLight.position - viewMatrix[ 3 ].xyz, 0.0 ) * viewMatrix ).xyz, v_worldPosition, inverseTransformDirection( geometryNormal, viewMatrix ), 0.4, 24.0 );`,
+		if ( directLight.visible ) directLight.color *= pointReach( UNROLLED_LOOP_INDEX, ( vec4( pointLight.position - viewMatrix[ 3 ].xyz, 0.0 ) * viewMatrix ).xyz, v_worldPosition, inverseTransformDirection( geometryNormal, viewMatrix ) );`,
 );
 
 /**
@@ -144,7 +145,7 @@ export const patchSurface = (material: MeshStandardMaterial, spec: StandardSpec,
         shader.fragmentShader = shader.fragmentShader
             .replace(
                 '#include <common>',
-                `#include <common>\n${surfaceFragmentParameters}\n${caustics ? waterDisturbance : ''}\n${airParameters}\n${fan}\n${spotsParameters}\n${solidPattern}\nuniform vec3 u_translucencyColor;\nuniform float u_translucencyWrap;\nuniform vec4 u_weather;\nuniform float u_condensation;\n${wet ? `${coverGlsl}\n${wetness}` : ''}`,
+                `#include <common>\n${surfaceFragmentParameters}\n${caustics ? waterDisturbance : ''}\n${airParameters}\n${fan}\n${walls}\n${spotsParameters}\n${solidPattern}\nuniform vec3 u_translucencyColor;\nuniform float u_translucencyWrap;\nuniform vec4 u_weather;\nuniform float u_condensation;\n${wet ? `${coverGlsl}\n${wetness}` : ''}`,
             )
             .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${wetnessFragment}`)
             .replace('#include <map_fragment>', solidColorFragment)

@@ -1144,7 +1144,7 @@ export const addTrunk = (context: ChunkContext, placement: PropPlacement): void 
         const open = random.chance(0.25);
         mesh.roundedBox(hide, [-wide, 0.04, -deep], [wide, high, deep], 0.02, 1);
         for (const x of [-wide + 0.08, wide - 0.08])
-            mesh.box('brass', [x - 0.02, 0.04, -deep - 0.005], [x + 0.02, high, deep + 0.005]);
+            mesh.box('brass', [x - 0.02, 0.04, -deep - 0.005], [x + 0.02, high + 0.003, deep + 0.005]);
         for (const [x, z] of corners(wide, deep))
             mesh.box('brass', [x - 0.03, 0, z - 0.03], [x + 0.03, 0.06, z + 0.03]);
         if (open) {

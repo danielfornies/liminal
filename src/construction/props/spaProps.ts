@@ -195,7 +195,7 @@ export const addPoolsideTable = (context: ChunkContext, placement: PropPlacement
             mesh.cylinder(random.pick(['metalPaint', 'metalRust', 'plasticRed'] as const), [0, 0], half, [0, height], {
                 segments: 12,
             });
-            mesh.cylinder('metalDark', [0, 0], half + 0.005, [height - 0.02, height], { segments: 12 });
+            mesh.cylinder('metalDark', [0, 0], half + 0.005, [height - 0.02, height + 0.003], { segments: 12 });
         } else {
             mesh.box('cardboard', [-half, 0, -half], [half, height, half]);
             mesh.box(
@@ -220,6 +220,7 @@ export const addTowelStand = (context: ChunkContext, placement: PropPlacement): 
             mesh.tube(frame, [x, 0, 0.14], [x, 1.1, 0], 0.016, 6);
         }
         const rails = random.integer(1, 2);
+        let hung = 0;
         for (let rail = 0; rail < rails; rail++) {
             const y = 1.1 - rail * 0.22;
             mesh.tube(frame, [-half, y, 0], [half, y, 0], 0.014, 6);
@@ -228,13 +229,16 @@ export const addTowelStand = (context: ChunkContext, placement: PropPlacement): 
                 const x = random.range(-half + 0.2, half - 0.2);
                 const drop = random.range(0.4, 0.7);
                 const colour = random.pick(padColours);
+                // Each towel hangs over the ones before it, a little further out and lower on the rail.
+                const [out, sag] = [hung * 0.005, hung * 0.004];
+                hung++;
                 mesh.orientedBox(
                     colour,
-                    [x, y - drop / 2, 0.018],
+                    [x, y - sag - drop / 2, 0.018 + out],
                     [0.3, drop, 0.012],
                     [0, 0, random.range(-0.04, 0.04)],
                 );
-                mesh.orientedBox(colour, [x, y - drop * 0.4, -0.018], [0.3, drop * 0.8, 0.012], [0, 0, 0]);
+                mesh.orientedBox(colour, [x, y - sag - drop * 0.4, -0.018 - out], [0.3, drop * 0.8, 0.012], [0, 0, 0]);
             }
         }
         context.addBoxCollider({ x0: -half - 0.05, z0: -0.17, x1: half + 0.05, z1: 0.17 });

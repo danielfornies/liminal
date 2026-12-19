@@ -48,7 +48,7 @@ needs, since each one costs on every pixel it covers:
 `glsl/` (imported with `?raw`) at named `#include` chunks:
 
 - the light field and the atmosphere of the surface's own place;
-- spots, fans and caustics;
+- spots, fans and caustics, and the reach of point lights past the walls (`walls.glsl`, `pointReach`);
 - weather: wetness, condensation and rain rings;
 - sway and afloat in the vertex shader.
 

@@ -32,6 +32,7 @@ import { FixtureLights } from './rendering/FixtureLights';
 import { Glimpse } from './rendering/Glimpse';
 import { LightField } from './rendering/lightField/LightField';
 import { PlanarReflection } from './rendering/PlanarReflection';
+import { PointReach } from './rendering/PointReach';
 import { PostProcessing } from './rendering/PostProcessing';
 import {
     nextQualityLevel,
@@ -165,6 +166,7 @@ export class App {
     /** The wind, the showers, and what hangs in the air around the player. */
     private readonly weather: WeatherRig;
     private readonly lightField: LightField;
+    private readonly pointReach: PointReach;
     private readonly reflection: PlanarReflection;
     private readonly post: PostProcessing;
     private readonly audio = new AudioEngine();
@@ -243,6 +245,7 @@ export class App {
             isOutdoor: (coordinates) => zones[this.layout.chunk(coordinates).zone].enclosure === 'outdoor',
             darkness: (coordinates) => zones[this.layout.chunk(coordinates).zone].atmosphere.darkness,
         });
+        this.pointReach = new PointReach(this.renderer, this.shared);
         this.reflection = new PlanarReflection(this.renderer, this.shared, preset.reflectionScale, 0, airLayer);
         this.post = new PostProcessing(this.renderer, this.scene, this.camera, preset);
         this.eyes = new Eyes(root);
@@ -598,6 +601,7 @@ export class App {
     }
 
     private draw(): void {
+        this.pointReach.update(this.fixtureLights.lights);
         this.reflection.update(this.scene, this.camera, this.atmosphere.reflectionIntensity);
         // When the lamps fail, the light they spread in the room goes with them.
         const dimmed = 0.45 + 0.55 * this.uneaseEffects.power;

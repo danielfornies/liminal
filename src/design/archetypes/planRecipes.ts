@@ -263,7 +263,7 @@ export const lowerRoomCeiling = (context: ChunkContext, room: PlanRoom, height: 
 
 /** An opal globe close under a ceiling at `ceiling`, as under a lowered one. Dead, it is a dull white ball. */
 export const addCeilingGlobe = (context: ChunkContext, [x, z]: Vec2, ceiling: number, state: FixtureState): void => {
-    context.mesh.cylinder('metalDark', [x, z], 0.09, [ceiling - 0.05, ceiling], { segments: 12 });
+    context.mesh.cylinder('metalDark', [x, z], 0.09, [ceiling - 0.05, ceiling - 0.003], { segments: 12 });
     const draw = (slot: Parameters<ChunkContext['mesh']['sphere']>[0]) =>
         context.mesh.sphere(slot, [x, ceiling - 0.22, z], 0.19, 16);
     if (state === 'dead') {

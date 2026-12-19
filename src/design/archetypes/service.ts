@@ -170,7 +170,7 @@ const fitShowers = (context: ChunkContext, room: PlanRoom): void => {
     const { short, long, axis } = roomShape(room);
     const { long: longSides } = roomSides(room);
     const stalls = (side: Side) =>
-        alongRoomWall(context, room, side, 1.25, [1.2, 1.4], (placement) => addShowerStall(context, placement), 0.1);
+        alongRoomWall(context, room, side, 1.3, [1.2, 1.4], (placement) => addShowerStall(context, placement), 0.1);
     // Both long walls where the room is wide enough; otherwise whichever takes them, the other if one cannot.
     const [first, second] = context.random.shuffle([...longSides]);
     if (stalls(first) === 0 || short >= 3.4) stalls(second);

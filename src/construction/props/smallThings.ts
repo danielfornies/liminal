@@ -153,6 +153,7 @@ export const smallThingReach: Record<SmallThing, number> = {
 
 /** Rounds a drawn size to the centimetre, so the shapes it is cut from can be shared. */
 const cm = (value: number) => Math.round(value * 100) / 100;
+const mm = (value: number) => Math.round(value * 1000) / 1000;
 
 const pick = <T>(random: SeededRandom, items: readonly T[]): T => random.pick(items) as T;
 
@@ -233,13 +234,12 @@ const glassy: readonly MaterialKey[] = ['bottle', 'glass', 'carBrown', 'leaf', '
 type Draw = (mesh: MeshBatcher, random: SeededRandom) => void;
 
 /** A flat slab, `size` across x, high and deep, lying turned by `yaw`, its underside at `y`. */
-const slab = (mesh: MeshBatcher, material: MaterialKey, at: Vec3, size: Vec3, yaw = 0, roll = 0): void =>
-    mesh.orientedBox(
-        material,
-        [at[0], at[1] + size[1] / 2, at[2]],
-        [cm(size[0]), cm(size[1]), cm(size[2])],
-        [0, yaw, roll],
-    );
+const slab = (mesh: MeshBatcher, material: MaterialKey, at: Vec3, size: Vec3, yaw = 0, roll = 0): void => {
+    // Sized to the millimetre, so its shape is shared, and set down by that size: a book's pages stay inside
+    // its covers and nothing hovers over or sinks into what it lies on.
+    const [w, h, d] = size.map(mm);
+    mesh.orientedBox(material, [at[0], at[1] + h / 2, at[2]], [w, h, d], [0, yaw, roll]);
+};
 
 const quarter: readonly Vec2[] = [
     [1, 0],

@@ -678,7 +678,13 @@ export const addWaterCooler = (context: ChunkContext, placement: PropPlacement):
                 ['n'],
             );
         if (mains) {
-            mesh.roundedBox('chrome', [-0.1, 0.96, -0.1], [0.1, height, 0.1], 0.015, 1);
+            mesh.roundedBox(
+                'chrome',
+                [-0.1, Math.min(0.96, height - 0.03), -0.1],
+                [0.1, height + 0.004, 0.1],
+                0.015,
+                1,
+            );
             mesh.cylinder('chrome', [0, 0.04], 0.015, [height, height + 0.1], { segments: 6 });
             context.addBoxCollider({ x0: -0.18, z0: -0.18, x1: 0.18, z1: 0.18 });
             return;

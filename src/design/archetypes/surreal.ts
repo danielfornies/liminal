@@ -362,7 +362,11 @@ const hangingColonnade: Archetype = {
                 const center = frame.point(along, across);
                 const bottom = random.range(1.9, 3);
                 const girth = random.range(0.32, 0.46);
-                context.mesh.cylinder('columnTile', center, girth, [bottom, ceilingHeight], { segments: 24 });
+                // Uncapped: the coping closes its foot and the ceiling its head, where a cap would lie in the roof.
+                context.mesh.cylinder('columnTile', center, girth, [bottom, ceilingHeight], {
+                    segments: 24,
+                    capped: false,
+                });
                 context.mesh.cylinder('coping', center, 0.5, [bottom - 0.14, bottom], { segments: 24 });
                 context.addCircleCollider(center, 0.5, { bottom: bottom - 0.14, top: ceilingHeight });
                 if (!context.placement.claim(rectAround(center, 0.55))) continue;
