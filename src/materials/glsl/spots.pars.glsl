@@ -147,8 +147,9 @@ vec3 poolWallLamps(vec3 start, vec3 along, float wallLength, vec3 inward, vec3 p
 
 // A pool `rect` under water at `heights.x` with lamps at `heights.y`, faded to `heights.z` far off. Under the water: the lamps' light on
 // the basin. Above it: the light the water throws up onto ceilings and walls, the lamps' and the room's,
-// rippling as the surface moves, sharp close to the water and blurring further off.
-vec3 spotPool(vec4 rect, vec4 heights, vec3 lamps, vec3 position, vec3 normal) {
+// rippling as the surface moves, sharp close to the water and blurring further off. `surfaceNormal` is the
+// surface's own, without the bumps of its tiles, so the ripples lie smoothly across a tiled wall.
+vec3 spotPool(vec4 rect, vec4 heights, vec3 lamps, vec3 position, vec3 normal, vec3 surfaceNormal) {
     float water = heights.x;
     vec2 size = rect.zw - rect.xy;
     vec2 nearest = clamp(position.xz, rect.xy, rect.zw);
@@ -182,8 +183,11 @@ vec3 spotPool(vec4 rect, vec4 heights, vec3 lamps, vec3 position, vec3 normal) {
     float view = area / (area + 3.1416 * range * range);
     vec3 roomLight = sampleLightField(vec3(nearest.x, water + 0.5, nearest.y)).rgb;
     vec3 incoming = (lamps * lampCount * 8.0 / area + roomLight * 0.3 * heights.z) * view;
-    // On a wall the network stretches with height, as it does where light strikes it at a slant.
-    vec2 at = (position.xz + vec2(0.0, position.y * 0.6) * (1.0 - abs(normal.y))) * 0.3;
+    // On a wall the network lies along the wall and up it, stretching with height as it does where light
+    // strikes at a slant. Overhead it lies on the floor plane.
+    vec2 facingOut = surfaceNormal.xz / max(length(surfaceNormal.xz), 1e-4);
+    vec2 onWall = vec2(dot(position.xz, vec2(-facingOut.y, facingOut.x)), position.y * 0.6);
+    vec2 at = mix(onWall, position.xz, smoothstep(0.55, 0.8, abs(surfaceNormal.y))) * 0.3;
     float caustic = causticPattern(at, u_time * 0.35) + causticPattern(at * 0.7 + 0.31, u_time * 0.28 + 2.0);
     float sharpness = 1.0 - smoothstep(4.0, 18.0, range);
     // The network carries on average as much light as the blur far off; its brightest threads about twice that.
