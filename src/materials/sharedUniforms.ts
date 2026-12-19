@@ -91,6 +91,8 @@ export type SharedUniforms = {
     u_weatherHaze: IUniform<Vector4>;
     /** The weather's `gustiness`, how much the haze swells and thins in banks, and how far the air has drifted, `x`, `z`. */
     u_weatherWind: IUniform<Vector4>;
+    /** How far the clouds have drifted on the wind, `x`, `z`, and how far they have reshaped: see `cloudConfig`. */
+    u_cloudDrift: IUniform<Vector3>;
     /** Lightning: the unit vector `x`, `z` towards the strike, how near it is from 0 to 1, and how bright it flashes now. */
     u_weatherFlash: IUniform<Vector4>;
     /** How far the haze of the open air is lit as mist by the sky's fill, from 0 to 1 (`hazeGlow`). */
@@ -131,6 +133,7 @@ export const createSharedUniforms = (): SharedUniforms => ({
     u_weatherAir: { value: new Vector4(1, 1, 1, 0) },
     u_weatherHaze: { value: new Vector4(1, 1, 1, 0) },
     u_weatherWind: { value: new Vector4(1, 0, 0, 0) },
+    u_cloudDrift: { value: new Vector3() },
     u_weatherFlash: { value: new Vector4(1, 0, 0, 0) },
     u_weatherGlow: { value: 0 },
     u_cover: { value: null },

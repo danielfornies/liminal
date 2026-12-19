@@ -1,6 +1,8 @@
 uniform float u_skyDistance;
 uniform highp sampler2DArray u_skyAir;
 uniform vec3 u_sunDirection;
+// How far the clouds have drifted along x and z, and how far they have churned: see `cloudConfig`.
+uniform vec3 u_cloudDrift;
 varying vec3 v_direction;
 
 // Height of the cloud deck in metres: where a ray upward meets the sky of the place beneath it.
@@ -26,14 +28,15 @@ float skyHash3(vec3 p) {
     return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
 }
 
+// Cells repeat every 256, so the hash stays exact however far the clouds have drifted.
 float valueNoise(vec2 p) {
-    vec2 cell = floor(p);
+    vec2 cell = mod(floor(p), 256.0);
     vec2 f = fract(p);
     vec2 u = f * f * (3.0 - 2.0 * f);
     float a = skyHash(cell);
-    float b = skyHash(cell + vec2(1.0, 0.0));
-    float c = skyHash(cell + vec2(0.0, 1.0));
-    float d = skyHash(cell + vec2(1.0, 1.0));
+    float b = skyHash(mod(cell + vec2(1.0, 0.0), 256.0));
+    float c = skyHash(mod(cell + vec2(0.0, 1.0), 256.0));
+    float d = skyHash(mod(cell + vec2(1.0, 1.0), 256.0));
     return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
@@ -45,6 +48,23 @@ float fbm(vec2 p) {
     for (int i = 0; i < 5; i++) {
         sum += amplitude * valueNoise(p);
         p = turn * p * 2.03 + 17.1;
+        amplitude *= 0.5;
+    }
+    return sum / 0.96875;
+}
+
+// Billowing cloud that reshapes as `churn` grows: every octave above the first slides its own way by
+// `churn`, so the billows part, merge and reform rather than only sliding past.
+float cloudNoise(vec2 p, float churn) {
+    const mat2 turn = mat2(0.8, -0.6, 0.6, 0.8);
+    const mat2 veer = mat2(-0.5, 0.866, -0.866, -0.5);
+    float sum = 0.5 * valueNoise(p);
+    float amplitude = 0.25;
+    vec2 slide = vec2(churn, 0.0);
+    for (int i = 1; i < 5; i++) {
+        p = turn * p * 2.03 + 17.1;
+        slide = veer * slide * 2.03;
+        sum += amplitude * valueNoise(p + slide);
         amplitude *= 0.5;
     }
     return sum / 0.96875;
@@ -97,12 +117,14 @@ void main() {
     sky += vec3(0.9, 0.93, 1.0) * starField(direction) * zenith.a * 1.6 * smoothstep(0.06, 0.35, up);
     sky += sunTint * sunStrength * 5.0 * smoothstep(0.99955, 0.99985, toSun);
 
-    // Clouds on a deck overhead, drifting with the wind and shifting a little as the eye moves beneath.
-    vec2 deck = direction.xz / (height + 0.1) * 1.6 + cameraPosition.xz * 0.004;
-    vec2 wind = vec2(u_time * 0.006, u_time * 0.0025);
-    float shape = fbm(deck + wind);
-    float detail = fbm(deck * 2.7 - wind * 1.7 + 4.3);
-    float billow = shape * 0.75 + detail * 0.25;
+    // Clouds on a deck overhead, carried along by the wind and shifting a little as the eye moves beneath.
+    // Their wisps run a little ahead of their bodies, and whole banks slowly swell and thin away.
+    vec2 deck = direction.xz / (height + 0.1) * 1.6 + cameraPosition.xz * 0.004 - u_cloudDrift.xy;
+    float churn = u_cloudDrift.z;
+    float shape = cloudNoise(deck, churn);
+    float detail = cloudNoise((deck - u_cloudDrift.xy * 0.15) * 2.7 + 4.3, churn * 3.0);
+    float swell = valueNoise(deck * 0.35 + vec2(churn * 0.3, -churn * 0.2) + 31.7);
+    float billow = shape * 0.75 + detail * 0.25 + (swell - 0.5) * 0.2;
     float threshold = mix(0.78, 0.18, cover);
     float cloud = smoothstep(threshold, threshold + 0.32, billow);
     // A heavy sky is overcast between its billows too, though its billows still show.

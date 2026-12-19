@@ -1,5 +1,6 @@
 import type { Object3D, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
+import { dampFactor } from '../../shared/math';
 import { type ParticleKind, particleKinds } from '../../types/zones';
 import type { WeatherNow } from '../../world/WeatherSpells';
 import { AirParticles } from './AirParticles';
@@ -44,6 +45,24 @@ const openAirKinds = particleKinds.filter((kind) => particleLooks[kind].fromSky)
 const poolSeconds = 0.5;
 
 /**
+ * How the clouds move overhead. Speeds are in units of the cloud deck's noise a second, where one unit is
+ * roughly a cloud's width overhead.
+ */
+const cloudConfig = {
+    /** The drift of the air aloft, even when no wind blows below. */
+    calmDrift: 0.01,
+    /** The drift added for each metre a second the wind blows. */
+    driftPerWind: 0.009,
+    /** How much of that a sheltered place still sees: the wind aloft blows over walls. */
+    sheltered: 0.4,
+    /** How fast the clouds reshape, at rest and as a share of their drift. */
+    calmChurn: 0.004,
+    churnPerDrift: 0.25,
+    /** How quickly the drift follows the wind, per second: the air aloft swells with the gusts, slowly. */
+    followRate: 0.15,
+} as const;
+
+/**
  * The weather: the wind's heading, gusts and showers over time, and what the weather over the player does
  * to the open air, handed to every shader that sways, ripples or reads the air (`u_weather` and the rest),
  * the lightning, and what hangs in the air around the player.
@@ -56,6 +75,7 @@ export class WeatherRig {
     /** How far the air has drifted on the wind, in metres, wrapped where the haze's banks repeat. */
     private readonly drift: [number, number] = [0, 0];
     private lastPools = Number.NEGATIVE_INFINITY;
+    private cloudRate: number = cloudConfig.calmDrift;
 
     /**
      * `particleShare` of each kind's motes are drawn, as the quality allows; on `layer`. `coverLayers` hold
@@ -84,6 +104,7 @@ export class WeatherRig {
             const moved = this.drift[axis] + windDirection[axis] * windSpeed * deltaSeconds;
             this.drift[axis] = ((moved % hazeBankPeriod) + hazeBankPeriod) % hazeBankPeriod;
         }
+        this.driftClouds(deltaSeconds, windDirection, windSpeed, world.windHere);
         const strike = this.lightning.update(seconds, deltaSeconds, traits);
         showWeatherAir(this.shared, { traits, drift: this.drift, flash: this.lightning.flashAt(seconds) });
         const pixelAngle = (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, world.pixelHeight);
@@ -112,5 +133,20 @@ export class WeatherRig {
             this.mist.show(world.pools());
         }
         return { gust, windHere: world.windHere, wind: traits.wind, rain, ...(strike ? { strike } : {}) };
+    }
+
+    /**
+     * Carries the clouds along the wind, faster the harder it blows and the more of it reaches the places in
+     * view (`windHere`), and lets them reshape the faster the more they drift.
+     */
+    private driftClouds(deltaSeconds: number, [x, z]: [number, number], windSpeed: number, windHere: number): void {
+        const { calmDrift, driftPerWind, sheltered, calmChurn, churnPerDrift, followRate } = cloudConfig;
+        const exposed = sheltered + (1 - sheltered) * windHere;
+        const target = calmDrift + driftPerWind * windSpeed * exposed;
+        this.cloudRate += (target - this.cloudRate) * dampFactor(followRate, deltaSeconds);
+        const drift = this.shared.u_cloudDrift.value;
+        drift.x += x * this.cloudRate * deltaSeconds;
+        drift.y += z * this.cloudRate * deltaSeconds;
+        drift.z += (calmChurn + churnPerDrift * this.cloudRate) * deltaSeconds;
     }
 }
