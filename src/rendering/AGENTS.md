@@ -58,13 +58,18 @@ Two more rules keep bright surfaces from blinding:
 - the light a pool throws up onto its ceiling and walls is its lamps' light spread over the water, seen
   through the water's view factor, so a big pool is no brighter overhead than a small one.
 
-Floors share one planar reflection, and only the nearest ceiling fixtures get real point lights.
+Floors share one planar reflection, and only the nearest ceiling fixtures get real point lights. The mirror
+shows the next room or two and nothing too small for its distance, with the hazed sky beyond, but every lamp
+(`reflectionCut` in `PlanarReflection.ts`). So it costs a fraction of the view rather than a second one.
 
 The distance melts into a soft blur, the further the more (`distanceBlurConfig` in `DistanceBlur.ts`). A
 quarter-size copy of the far part of the view is blurred, each pixel weighted by its distance, so nothing
 near ever smears into the far. The film grade then mixes it in by depth. The sky stays sharp, so stars keep
-their points. Past the built chunks, rough stand-ins carry the world on into the haze (see
-[`../construction/AGENTS.md`](../construction/AGENTS.md)).
+their points.
+
+The blur is nearly full by the rim of the built chunks, so a room built there, and the stand-in giving way
+to it, come in already soft rather than all at once. Past the built chunks, rough stand-ins carry the world
+on into the haze (see [`../construction/AGENTS.md`](../construction/AGENTS.md)).
 
 The light field (`lightField/`) bakes how every fixture's light spreads through the rooms around it, walls
 casting their shadows. It then lets the light bounce once off the floors: a lit floor sends a share of its

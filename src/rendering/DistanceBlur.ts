@@ -11,20 +11,29 @@ import {
     WebGLRenderTarget,
 } from 'three';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
+import { worldConfig } from '../design/worldConfig';
 import fullscreenVertex from './glsl/fullscreen.vert.glsl?raw';
 
 /**
  * How the distance softens. Nearer than `start` metres the view stays sharp. From there it blurs more and
  * more until `end`, where it shows `strength` of the blurred view. The sky stays sharp, so the stars keep
  * their points. `spreadTexels` is how far apart the blur's taps sit, in texels of the quarter-size copy.
+ *
+ * `end` lies just past the rim of the built chunks, so a room built there, and the stand-in giving way to
+ * it, come in already soft rather than all at once.
  */
-export const distanceBlurConfig = { start: 14, end: 90, strength: 0.85, spreadTexels: 1.5 } as const;
+export const distanceBlurConfig = {
+    start: 10,
+    end: (worldConfig.loadRadius + 0.75) * worldConfig.chunkSize,
+    strength: 0.92,
+    spreadTexels: 2.5,
+} as const;
 
 /** The blurred copy is drawn at this fraction of the screen's width and height. */
 const reduction = 4;
 
 /** Rounds of the separable blur, each one across and then down. */
-const rounds = 2;
+const rounds = 3;
 
 /**
  * A quarter-size copy of the view, each pixel weighted by how far off it is, and the weights in alpha.

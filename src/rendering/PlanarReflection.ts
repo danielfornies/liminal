@@ -1,11 +1,16 @@
 import {
     HalfFloatType,
+    InstancedMesh,
     LinearFilter,
     LinearMipmapLinearFilter,
     Matrix4,
+    Mesh,
+    MeshStandardMaterial,
+    type Object3D,
     PerspectiveCamera,
     Plane,
     type Scene,
+    Sphere,
     Vector3,
     Vector4,
     type WebGLRenderer,
@@ -15,6 +20,18 @@ import type { SharedUniforms } from '../materials/sharedUniforms';
 
 const textureBias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 const clipBias = 0.003;
+
+/**
+ * What the floor's mirror leaves out, so it costs a fraction of the view. It drops whatever lies past the
+ * next room or two (`reachMeters` to its nearest point), and lit things too small for their distance to show
+ * in a floor that blurs them (a radius under `smallestShare` of it). The hazed sky shows in their place,
+ * much as they would have, and lamps keep their reflections however small.
+ */
+const reflectionCut = { reachMeters: 32, smallestShare: 0.025 } as const;
+
+/** Whether a mesh too small for its distance may go: an opaque lit surface, rather than a lamp or glass. */
+const mayGoWhenSmall = ({ material }: Mesh): boolean =>
+    material instanceof MeshStandardMaterial && !material.transparent;
 
 /**
  * One mirror image of the scene across the horizontal plane at `height`, shared by every floor and
@@ -34,6 +51,9 @@ export class PlanarReflection {
     private readonly clipPlane = new Plane();
     private readonly clipVector = new Vector4();
     private readonly corner = new Vector4();
+    private readonly bounds = new Sphere();
+    /** What the mirror's pass leaves out (see {@link reflectionCut}), to show again once it is drawn. */
+    private readonly leftOut: Object3D[] = [];
 
     constructor(
         private readonly renderer: WebGLRenderer,
@@ -117,8 +137,33 @@ export class PlanarReflection {
         renderer.shadowMap.autoUpdate = false;
         renderer.setRenderTarget(this.target);
         renderer.clear();
+        this.leaveOutDistant(scene);
         renderer.render(scene, this.mirrorCamera);
+        for (const object of this.leftOut) object.visible = true;
+        this.leftOut.length = 0;
         renderer.setRenderTarget(previousTarget);
         renderer.shadowMap.autoUpdate = previousShadowUpdate;
+    }
+
+    /**
+     * Hides what {@link reflectionCut} leaves out of the mirror. The sky, which is never culled, and instanced
+     * meshes, whose bounds cover one instance only, always stay.
+     */
+    private leaveOutDistant(scene: Scene): void {
+        const eye = this.mirrorCamera.position;
+        scene.traverseVisible((object) => {
+            if (!(object instanceof Mesh) || !object.frustumCulled || object instanceof InstancedMesh) return;
+
+            const sphere = object.geometry.boundingSphere;
+            if (!sphere) return;
+
+            this.bounds.copy(sphere).applyMatrix4(object.matrixWorld);
+            const distance = Math.max(0, this.bounds.center.distanceTo(eye) - this.bounds.radius);
+            const tooSmall = this.bounds.radius < distance * reflectionCut.smallestShare && mayGoWhenSmall(object);
+            if (distance <= reflectionCut.reachMeters && !tooSmall) return;
+
+            object.visible = false;
+            this.leftOut.push(object);
+        });
     }
 }
