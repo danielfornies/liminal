@@ -29,11 +29,11 @@ type Growth = {
 
 const growths: Partial<Record<MaterialKey, Growth>> = {
     forestFloor: {
-        grass: 0.1,
+        grass: 0.25,
         edgeGrass: 0.5,
         tuft: 'grassTuft',
         height: [0.25, 0.55],
-        sward: 0,
+        sward: 6,
         moss: 0.14,
         stray: { fern: 0.12, tree: 0.04, kinds: { birch: 3, conifer: 2, aspen: 1, dead: 1 } },
     },
