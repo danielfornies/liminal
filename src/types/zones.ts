@@ -2,10 +2,23 @@ import type { MaterialKey } from '../materials/materialCatalog';
 import type { Vec3 } from './geometry';
 import type { EdgeKind, FootstepSurface } from './world';
 
-export const particleKinds = ['dust', 'rain', 'steam', 'sand', 'ash', 'leaves', 'fireflies'] as const;
+export const particleKinds = [
+    'dust',
+    'rain',
+    'steam',
+    'sand',
+    'ash',
+    'leaves',
+    'fireflies',
+    'seeds',
+    'vapour',
+    'drips',
+    'veils',
+] as const;
 /**
- * Motes drifting around the player: dust in sunbeams, rain, steam, blown sand, falling ash, leaves
- * carried on the wind, or fireflies.
+ * What drifts in the air around the player: dust in sunbeams, rain, steam, blown sand, falling ash, leaves
+ * carried on the wind, fireflies, thistledown and grass seed, a humid vapour hanging in warm halls, drops
+ * falling from a damp ceiling, or veils of fine dust dragged along open ground.
  */
 export type ParticleKind = (typeof particleKinds)[number];
 

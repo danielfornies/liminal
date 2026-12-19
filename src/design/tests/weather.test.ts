@@ -6,11 +6,18 @@ const outdoors = zoneIds.filter((zone) => zones[zone].enclosure === 'outdoor');
 const indoors = zoneIds.filter((zone) => zones[zone].enclosure === 'indoor');
 
 describe('weather by zone', () => {
-    test('rain, leaves, sand and fireflies come only under the open sky', () => {
+    test('rain, leaves, sand, fireflies, seeds and veils of dust come only under the open sky', () => {
         for (const zone of indoors) {
             const { particles } = zones[zone].atmosphere;
-            for (const kind of ['rain', 'leaves', 'sand', 'fireflies'] as const)
+            for (const kind of ['rain', 'leaves', 'sand', 'fireflies', 'seeds', 'veils'] as const)
                 expect({ zone, kind, density: particles[kind] ?? 0 }).toEqual({ zone, kind, density: 0 });
+        }
+    });
+
+    test('drops fall only from a ceiling', () => {
+        for (const zone of outdoors) {
+            const drips = zones[zone].atmosphere.particles.drips ?? 0;
+            expect({ zone, drips }).toEqual({ zone, drips: 0 });
         }
     });
 

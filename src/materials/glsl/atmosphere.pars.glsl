@@ -4,7 +4,7 @@ uniform float u_hazeBase;
 
 // One layer of the air at a world point (see `channels` in atmosphereBlend.ts): 0 sky fill and
 // environment, 1 ground fill and reflection, 2 sun and exposure, 3 fog colour and density, 4 zenith and stars,
-// 5 rain, steam, sand and dust, 6 ash, leaves, fireflies and how much wind reaches the place.
+// 5 onwards how thick each kind of particle hangs (`particleChannels`).
 vec4 atmosphereLayer(vec2 position, float layer) {
     vec2 coordinates = (position - u_atmosphereWindow.xy) / u_atmosphereWindow.z;
     return texture(u_atmosphere, vec3(coordinates, layer));

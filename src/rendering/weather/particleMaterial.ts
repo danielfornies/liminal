@@ -13,6 +13,7 @@ import {
 } from 'three';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { airParameters } from '../../materials/surfaceShader';
+import { glslChannel } from '../atmosphere/atmosphereBlend';
 import { coverGlsl } from './CoverMap';
 import particleLight from './glsl/particleLight.glsl?raw';
 import particleFragment from './glsl/particles.frag.glsl?raw';
@@ -39,8 +40,9 @@ export const createParticleMaterial = (
     const defines: Record<string, string | number> = { [shapeDefines[look.shape]]: '' };
     if (channel === undefined) defines.MIST = '';
     else {
-        defines.DENSITY_LAYER = `${Math.floor(channel / 4)}.0`;
-        defines.DENSITY_COMPONENT = channel % 4;
+        const { layer, component } = glslChannel(channel);
+        defines.DENSITY_LAYER = layer;
+        defines.DENSITY_COMPONENT = component;
     }
     if (look.fromSky) defines.FROM_SKY = '';
     return new ShaderMaterial({

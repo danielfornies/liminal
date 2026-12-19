@@ -95,7 +95,7 @@ export const cityZones = {
             darkness: 0.85,
             reflection: { intensity: 1 },
             grade: { tint: [1.02, 0.95, 1.08], saturation: 1.2, contrast: 1.12, vignette: 0.7 },
-            particles: { dust: 0.1, steam: 0.05 },
+            particles: { dust: 0.1, steam: 0.05, vapour: 0.3 },
         },
     },
     parking: {
@@ -138,7 +138,7 @@ export const cityZones = {
             darkness: 0.8,
             reflection: { intensity: 0.4 },
             grade: { tint: [1.08, 1, 0.82], saturation: 0.85, contrast: 1.1, vignette: 0.7 },
-            particles: { dust: 0.15 },
+            particles: { dust: 0.15, drips: 0.2 },
         },
     },
     megablock: {
@@ -208,7 +208,7 @@ export const cityZones = {
             darkness: 0.9,
             reflection: { intensity: 0.6 },
             grade: { tint: [0.98, 1.03, 0.9], saturation: 0.75, contrast: 1.12, vignette: 0.78 },
-            particles: { dust: 0.05, steam: 0.22 },
+            particles: { dust: 0.05, steam: 0.22, drips: 0.6, vapour: 0.25 },
             weather: { mist: 0.3 },
         },
     },

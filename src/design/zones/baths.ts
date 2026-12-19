@@ -34,7 +34,7 @@ export const bathZones = {
             darkness: 0.45,
             reflection: { intensity: 1 },
             grade: { tint: [0.97, 1.01, 1.03], saturation: 0.85, contrast: 1.05, vignette: 0.55 },
-            particles: { dust: 0.25, steam: 0.06 },
+            particles: { dust: 0.25, steam: 0.06, vapour: 0.35, drips: 0.25 },
             // The pools are warm: steam lifts off them and hangs low over the water.
             weather: { mist: 0.8 },
         },
@@ -63,7 +63,7 @@ export const bathZones = {
             exposure: 1.0,
             reflection: { intensity: 1 },
             grade: { tint: [0.98, 1.03, 0.98], saturation: 0.85, contrast: 1.05, vignette: 0.6 },
-            particles: { dust: 0.1 },
+            particles: { dust: 0.1, drips: 0.2 },
         },
     },
     nightPools: {
@@ -96,7 +96,7 @@ export const bathZones = {
             darkness: 0.85,
             reflection: { intensity: 1 },
             grade: { tint: [0.9, 1.02, 1.08], saturation: 0.8, contrast: 1.1, vignette: 0.75 },
-            particles: { dust: 0.08 },
+            particles: { dust: 0.08, vapour: 0.25, drips: 0.2 },
             weather: { mist: 0.4 },
         },
     },
@@ -163,7 +163,7 @@ export const bathZones = {
             darkness: 0.4,
             reflection: { intensity: 1 },
             grade: { tint: [0.99, 1.02, 1.03], saturation: 0.8, contrast: 0.98, vignette: 0.35 },
-            particles: { dust: 0.06 },
+            particles: { dust: 0.06, vapour: 0.15 },
         },
     },
 } as const satisfies Record<string, ZoneDefinition>;

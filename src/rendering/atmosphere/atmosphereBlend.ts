@@ -6,6 +6,9 @@ import type { Vec2 } from '../../types/geometry';
 import type { ChunkCoordinates, EdgeShape, Side, ZoneId } from '../../types/world';
 import { type Atmosphere, type ParticleKind, particleKinds } from '../../types/zones';
 
+/** The first channel after the particles' densities, which run on from 20, one for each kind. */
+const afterParticles = 20 + particleKinds.length;
+
 /**
  * Where each quantity sits in an atmosphere vector. Colours are linear and already scaled by their
  * intensity. The first {@link textureLayers} groups of four go to the GPU, one texture layer each.
@@ -26,25 +29,36 @@ export const channels = {
     /** The sky straight up, and how many stars show in it. Layer 4. */
     zenith: 16,
     stars: 19,
-    /** How thick each kind of particle hangs in the air (see {@link particleChannels}). Layers 5 and 6. */
+    /** How thick each kind of particle hangs in the air (see {@link particleChannels}). Layer 5 onwards. */
     particles: 20,
-    /** How much of the wind reaches the place, from 0 to 1. Layer 6, after the particles. */
-    wind: 27,
+    /** How much of the wind reaches the place, from 0 to 1. Read only on the CPU. */
+    wind: afterParticles,
     /** The final grade's multiplier, CPU only. */
-    tint: 28,
+    tint: afterParticles + 1,
     /** How much of the sky cloud hides, from 0 to 1. Only in the sky's own map (see `AtmosphereMap`). */
-    clouds: 31,
+    clouds: afterParticles + 4,
     /** How strongly the air shimmers over hot ground, from 0 to 1. CPU only: the eye sees it. */
-    heat: 32,
+    heat: afterParticles + 5,
 } as const;
 
-export const vectorLength = 33;
-export const textureLayers = 7;
+export const vectorLength = channels.heat + 1;
+/** Enough layers for every particle kind: the particle shaders read their density on the GPU. */
+export const textureLayers = Math.ceil(afterParticles / 4);
 
 /** Where each kind of particle's density sits in an atmosphere vector. */
 export const particleChannels = Object.fromEntries(
     particleKinds.map((kind, index) => [kind, channels.particles + index]),
 ) as Record<ParticleKind, number>;
+
+/** Where a channel sits on the GPU: the texture layer, as a GLSL float, and the component within it. */
+export const glslChannel = (channel: number) => ({ layer: `${Math.floor(channel / 4)}.0`, component: channel % 4 });
+
+const rainOnGpu = glslChannel(particleChannels.rain);
+
+/** GLSL: how thick the rain hangs at a world point, for the drops that ring puddles and pools. */
+export const rainGlsl = `float rainAt(vec2 position) {
+    return atmosphereLayer(position, ${rainOnGpu.layer})[${rainOnGpu.component}];
+}`;
 
 const linear = (hex: string, scale = 1): [number, number, number] => {
     const color = new Color(hex);

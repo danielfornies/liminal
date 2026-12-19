@@ -30,7 +30,7 @@ export const outdoorZones = {
             reflection: { intensity: 0 },
             grade: { tint: [1, 0.99, 0.97], saturation: 0.75, contrast: 1, vignette: 0.5 },
             // Dead leaves and litter tumbling across the lots in the gusts.
-            particles: { dust: 0.05, leaves: 0.025 },
+            particles: { dust: 0.05, leaves: 0.025, seeds: 0.05, veils: 0.08 },
             weather: { wind: 1 },
         },
     },
@@ -60,7 +60,7 @@ export const outdoorZones = {
             exposure: 0.72,
             reflection: { intensity: 0 },
             grade: { tint: [1.04, 1, 0.94], saturation: 1, contrast: 1.06, vignette: 0.4 },
-            particles: { sand: 0.4 },
+            particles: { sand: 0.4, veils: 0.3, dust: 0.12 },
             weather: { wind: 1, heat: 1 },
         },
     },

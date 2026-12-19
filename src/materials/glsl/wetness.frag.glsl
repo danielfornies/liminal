@@ -35,7 +35,7 @@
 #endif
 #ifdef USE_RAIN_RINGS
     if (level) {
-        float rain = atmosphereLayer(v_worldPosition.xz, 5.0).x / 3.0 * u_weather.z;
+        float rain = rainAt(v_worldPosition.xz) / 3.0 * u_weather.z;
         // Nothing lands under cover.
         if (v_worldPosition.y < coverAt(v_worldPosition.xz) - 0.15) rain = 0.0;
         if (rain > 0.02) {

@@ -41,7 +41,7 @@ vec3 waterNormal(vec2 position, vec2 disturbance) {
 void main() {
     vec3 disturbance = waterDisturbance(v_worldPosition.xz);
     // Rain falling on open water rings it as it does the puddles.
-    float rain = atmosphereLayer(v_worldPosition.xz, 5.0).x / 3.0 * u_weather.z;
+    float rain = rainAt(v_worldPosition.xz) / 3.0 * u_weather.z;
     if (v_worldPosition.y < coverAt(v_worldPosition.xz) - 0.15) rain = 0.0;
     if (rain > 0.02) disturbance.xy += rainRings(v_worldPosition.xz, rain) * 0.05;
     vec3 normal = waterNormal(v_worldPosition.xz, disturbance.xy);

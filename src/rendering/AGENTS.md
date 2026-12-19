@@ -93,7 +93,8 @@ is the order three.js lights them in, so a new point light must not cast shadows
 The air has weather of its own (`weather/`). Two zone fields set it, and both blend across borders with the
 rest of the atmosphere, so rain stays outside the walls and only a little comes in at a door:
 
-- `particles` says what drifts through the air: rain, steam, sand, dust, ash, leaves or fireflies;
+- `particles` says what drifts through the air: rain, steam, sand, dust, ash, leaves, fireflies, seeds,
+  vapour, drips or veils of dust;
 - `weather` says how windy (`wind`), how hot (`heat`) and how steamy over its pools (`mist`) it is.
 
 Wind blows from one slowly veering heading in gust fronts that travel across the world (`weather/wind.ts`).
@@ -103,8 +104,11 @@ The same function runs on the CPU, in the shaders and in the sound, and showers 
   wind. They are drawn only where the atmosphere map says their kind is in the air, lit by the light field
   and the spots, and faded into the haze.
   - Rain falls in fine, faint drops that show mostly in the lamplight.
-  - Sand blows low over the desert in gusts, and leaves tumble across the fields and the fair.
-  - Fireflies blink in the forest.
+  - Sand blows low over the desert in gusts, with veils of fine dust dragged along the ground behind it, and
+    leaves tumble across the fields and the fair.
+  - Thistledown and grass seed hang over the forest, the fields and the fair. Fireflies blink in the forest.
+  - Warm vapour hangs in the baths, the sewers and the smoky arcade, and drops fall from the damp ceilings
+    of the caves, the sewers, the baths and the car park.
   - Nothing is drawn close enough to the eye to smear across it.
 - **Cover**: rain and blown sand keep to the open air. A map of the highest thing over each patch of ground
   around the player (`CoverMap`) stops them under roofs, awnings, walkways and ceilings. It also keeps the
@@ -125,4 +129,11 @@ All of it is cheap:
 
 - the particles live on their own layer, so the floor reflection and the ambient occlusion never draw them;
 - the wet surfaces skip their bead work in the distance;
-- the quality preset's `particles` share thins the motes on slower machines.
+- the quality preset's `particles` share thins the motes on slower machines;
+- each kind is one draw, made only where some of it is near the eye, so a place pays only for its own;
+- the big soft kinds (steam, vapour, veils) fade out well before the eye, so their quads never fill the
+  screen.
+
+A new kind takes a channel of the atmosphere vector, which grows its GPU layers as needed
+(`particleChannels` in `atmosphere/atmosphereBlend.ts`). The shaders read rain through `rainAt`, never a
+fixed layer.

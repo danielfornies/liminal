@@ -35,7 +35,7 @@ export const wildZones = {
             reflection: { intensity: 0 },
             grade: { tint: [0.93, 1.02, 0.94], saturation: 0.68, contrast: 1.12, vignette: 0.8 },
             // Leaves let go by the canopy, and a few fireflies in the dark under it.
-            particles: { dust: 0.18, leaves: 0.05, fireflies: 0.06 },
+            particles: { dust: 0.18, leaves: 0.05, fireflies: 0.06, seeds: 0.07 },
             // The canopy breaks the wind: it moves the tops of the trees more than the air on the path.
             weather: { wind: 0.45 },
         },
@@ -67,7 +67,7 @@ export const wildZones = {
             darkness: 0.55,
             reflection: { intensity: 0 },
             grade: { tint: [1.05, 0.97, 0.97], saturation: 0.78, contrast: 1.06, vignette: 0.6 },
-            particles: { dust: 0.08, leaves: 0.035 },
+            particles: { dust: 0.08, leaves: 0.035, seeds: 0.03 },
             weather: { wind: 0.75 },
         },
     },
@@ -100,7 +100,7 @@ export const wildZones = {
             darkness: 0.35,
             reflection: { intensity: 0 },
             grade: { tint: [1.07, 0.98, 0.9], saturation: 1, contrast: 1.12, vignette: 0.55 },
-            particles: { dust: 0.22, sand: 0.1 },
+            particles: { dust: 0.22, sand: 0.1, veils: 0.12 },
             // Funnelled between the walls, the wind blows hard down the slot.
             weather: { wind: 0.65, heat: 0.15 },
         },
@@ -134,7 +134,7 @@ export const wildZones = {
             darkness: 0.95,
             reflection: { intensity: 0.35 },
             grade: { tint: [1, 0.98, 0.95], saturation: 0.72, contrast: 1.15, vignette: 0.85 },
-            particles: { dust: 0.12 },
+            particles: { dust: 0.12, drips: 0.5 },
         },
     },
 } as const satisfies Record<string, ZoneDefinition>;
