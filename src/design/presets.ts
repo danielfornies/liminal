@@ -11,8 +11,6 @@ import type { FamilyId } from './worldConfig';
 export type WorldPreset = {
     /** Shown on the title screen. */
     name: string;
-    /** One line in the dreamer's voice, under the name. */
-    blurb: string;
     /** The family first along the band, after the spa round the bedroom. */
     start: FamilyId;
     /**
@@ -51,42 +49,36 @@ export const worldPresets = {
     /** The dream as it always was: anything at all, one relative after another. */
     drift: {
         name: 'Drift',
-        blurb: 'wherever it wanders',
         start: 'baths',
         families: everyFamily,
     },
     /** Raw concrete and the rain: brutalist halls and car parks, the megastructure, the endless blocks and the sewers. */
     greyHours: {
         name: 'Grey Hours',
-        blurb: 'concrete, rain, rooms too big for anyone',
         start: 'raw',
         families: { raw: 1, megastructure: 1.5, sprawl: 1.2 },
     },
     /** Out under the sky almost all the way: fields and woods, desert, the canyons, a fair at dusk. */
     farWeather: {
         name: 'Far Weather',
-        blurb: 'open sky, long grass, wind somewhere ahead',
         start: 'land',
         families: { land: 1, depths: 1, fairground: 1 },
     },
     /** Hotels, palaces and amber halls, then down into the baths: plush, gilt and very quiet. */
     gildedSleep: {
         name: 'Gilded Sleep',
-        blurb: 'carpet, brass, a hotel at four in the morning',
         start: 'grand',
         families: { grand: 1, baths: 1 },
     },
     /** The city after the last train: streets and alleys, then the megablocks in the rain and the sewers under them. */
     lastTrain: {
         name: 'Last Train',
-        blurb: 'wet streets, shutters down, lights left on for no one',
         start: 'city',
         families: { city: 1, sprawl: 1 },
     },
     /** Water all the way: the baths and the tiled dream, then the caves and their dark pools, with pools slipped in everywhere. */
     stillWater: {
         name: 'Still Water',
-        blurb: 'tile, warm water, the echo of your own steps',
         start: 'baths',
         families: { baths: 1, depths: 1 },
         themes: { canyon: 0.3, desert: 0 },
@@ -95,7 +87,6 @@ export const worldPresets = {
     /** Anything after anything, each place giving way abruptly, and rooms of other places everywhere. */
     fever: {
         name: 'Fever',
-        blurb: 'anything, after anything',
         start: 'baths',
         families: everyFamily,
         pockets: 0.18,

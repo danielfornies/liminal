@@ -82,7 +82,6 @@ export class TitleScreen {
     });
     private readonly enterButton = element('button', { text: 'Enter', attributes: { disabled: '' } });
     private readonly presetButton = element('button', { className: 'preset' });
-    private readonly presetBlurb = element('span', { className: 'blurb' });
     private preset: PresetId;
 
     constructor(parent: HTMLElement, seed: number, preset: PresetId, actions: TitleScreenActions) {
@@ -105,10 +104,7 @@ export class TitleScreen {
                 this.status,
                 this.progress,
                 element('div', { className: 'buttons' }, [this.enterButton, newWorldButton]),
-                element('div', { className: 'setting dream' }, [
-                    element('span', { text: 'dream' }),
-                    element('div', { className: 'choice' }, [this.presetButton, this.presetBlurb]),
-                ]),
+                element('div', { className: 'setting dream' }, [element('span', { text: 'dream' }), this.presetButton]),
                 element('label', { className: 'setting seed' }, [element('span', { text: 'seed' }), this.seedInput]),
             ]),
             element(
@@ -128,10 +124,9 @@ export class TitleScreen {
     }
 
     private showPreset(): void {
-        const { name, blurb } = worldPreset(this.preset);
+        const { name } = worldPreset(this.preset);
         this.presetButton.textContent = `‹ ${name} ›`;
         this.presetButton.setAttribute('aria-label', `Dream of a new world: ${name}. Press to change.`);
-        this.presetBlurb.textContent = blurb;
     }
 
     showProgress(fraction: number, message: string): void {

@@ -248,12 +248,6 @@ body {
     margin-top: 22px;
 }
 
-.title-screen .dream .choice {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-}
-
 /* The kind of dream: one choice, stepped through like a dial rather than picked from a list. */
 .title-screen .dream button {
     padding: 2px 0;
@@ -268,13 +262,6 @@ body {
 
 .title-screen .dream button:is(:hover, :focus-visible) {
     letter-spacing: 0.2em;
-}
-
-.title-screen .dream .blurb {
-    font: italic 13px / 1.4 var(--serif);
-    letter-spacing: 0.02em;
-    text-transform: none;
-    color: var(--paper-faint);
 }
 
 .title-screen .seed input {
