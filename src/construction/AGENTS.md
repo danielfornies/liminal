@@ -55,6 +55,10 @@ It has no room, no props and no lamps: a few hundred triangles at most (`tests/s
 material lights it with its place's air alone and dims it by the zone's `darkness`, as the light field
 would (`materials/standInMaterial.ts`). When the real chunk is built, the stand-in dissolves away.
 
+The ring merges the stand-ins of each square four chunks a side into one mesh (`sectorChunks`), so the whole ring
+costs a handful of draws rather than one for each. Only the main camera draws them (`standInLayer`), since
+the floor's mirror reaches no farther than the next room or two.
+
 ## Architecture beyond the box
 
 Every room's shell is softened as its zone's `form` asks (`softening.ts`):

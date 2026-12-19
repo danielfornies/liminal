@@ -96,6 +96,12 @@ export const airLayer = 2;
  */
 export const weatherLayer = 3;
 
+/**
+ * Mesh layer of the stand-ins past the built chunks: only the main camera draws them, since the floor's
+ * mirror reaches no farther than the next room or two (`rendering/PlanarReflection.ts`).
+ */
+export const standInLayer = 4;
+
 /** Turns batched geometry into meshes on `group`, with the materials and layers their roles ask for. */
 const addBatches = (
     group: Group,

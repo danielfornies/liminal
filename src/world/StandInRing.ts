@@ -1,4 +1,13 @@
-import { BufferGeometry, Float32BufferAttribute, Mesh, type Scene, type ShaderMaterial } from 'three';
+import {
+    BufferAttribute,
+    BufferGeometry,
+    DynamicDrawUsage,
+    type InterleavedBufferAttribute,
+    Mesh,
+    type Scene,
+    type ShaderMaterial,
+} from 'three';
+import { standInLayer } from '../construction/buildChunk';
 import { type BatchedGeometry, MeshBatcher } from '../construction/MeshBatcher';
 import { drawStandIn } from '../construction/standIn';
 import { worldConfig } from '../design/worldConfig';
@@ -7,7 +16,7 @@ import type { SharedUniforms } from '../materials/sharedUniforms';
 import { createStandInMaterial } from '../materials/standInMaterial';
 import { ambientFactor, defaultDarkness } from '../rendering/lightField/bake';
 import type { ChunkInfo } from '../types/chunk';
-import type { Vec2 } from '../types/geometry';
+import type { Vec2, Vec3 } from '../types/geometry';
 import type { ChunkCoordinates } from '../types/world';
 import { chunkAt, chunkKey } from './chunkKeys';
 
@@ -20,11 +29,35 @@ import { chunkAt, chunkKey } from './chunkKeys';
  */
 export const standInRingConfig = { dissolveSeconds: 1.2, lamplight: 0.5, sink: 0.08 } as const;
 
+/** Stand-ins are drawn together, one draw for each square of this many chunks a side. */
+const sectorChunks = 4;
+
+/** A stand-in's surfaces, placed in its sector and ready to merge with the others there. */
+type StandInSurfaces = {
+    positions: Float32Array;
+    normals: Float32Array;
+    albedos: Float32Array;
+    lights: Float32Array;
+};
+
 type StandIn = {
     coordinates: ChunkCoordinates;
-    mesh: Mesh<BufferGeometry, ShaderMaterial>;
+    sector: Sector;
+    surfaces: StandInSurfaces;
     presence: number;
     leaving: boolean;
+};
+
+/** The stand-ins in one square of the world, drawn as one mesh. */
+type Sector = {
+    key: string;
+    origin: Vec2;
+    members: Set<StandIn>;
+    mesh?: Mesh<BufferGeometry, ShaderMaterial>;
+    /** Whether a stand-in came or went, so the mesh is merged again. */
+    changed: boolean;
+    /** Whether a stand-in dissolved a little, so the presence of its vertices is written again. */
+    dissolving: boolean;
 };
 
 /** What the ring needs of the world: each chunk's plan, and whether it is built for real. */
@@ -41,9 +74,12 @@ type HeldStandIn = { info: ChunkInfo; batches: BatchedGeometry[] };
  * not built, so the world goes on past the built chunks into the haze. It reads the plan without
  * committing anything, so a place seen from afar is still decided only when it is built. A stand-in whose
  * materials' textures are still baking is held back until they are, since its colours come from them.
+ * The stand-ins of each square of `sectorChunks` chunks are merged into one mesh, so the whole ring costs a
+ * handful of draws rather than one for each.
  */
 export class StandInRing {
     private readonly standIns = new Map<string, StandIn>();
+    private readonly sectors = new Map<string, Sector>();
     /** Stand-ins drawn and waiting on their textures, by chunk key. */
     private readonly held = new Map<string, HeldStandIn>();
     private readonly material: ShaderMaterial;
@@ -79,12 +115,7 @@ export class StandInRing {
             }
         }
         const distance = ({ x, z }: ChunkCoordinates) => Math.hypot(x - center.x, z - center.z);
-        const step = deltaSeconds / standInRingConfig.dissolveSeconds;
-        for (const [key, standIn] of this.standIns) {
-            standIn.presence = Math.min(1, Math.max(0, standIn.presence + (standIn.leaving ? -step : step)));
-            const gone = standIn.leaving && standIn.presence <= 0;
-            if (gone || distance(standIn.coordinates) > radius + 1.5) this.remove(key);
-        }
+        this.dissolve(deltaSeconds, (coordinates) => distance(coordinates) > radius + 1.5);
         missing.sort((a, b) => distance(a) - distance(b));
         const instant = !Number.isFinite(budgetMilliseconds);
         const deadline = performance.now() + budgetMilliseconds;
@@ -95,6 +126,19 @@ export class StandInRing {
             this.add(coordinates, presence);
         }
         this.release(missing);
+        for (const sector of this.sectors.values()) this.redraw(sector);
+    }
+
+    /** Dissolves each stand-in a step in or out, and drops those gone or `beyondReach`. */
+    private dissolve(deltaSeconds: number, beyondReach: (coordinates: ChunkCoordinates) => boolean): void {
+        const step = deltaSeconds / standInRingConfig.dissolveSeconds;
+        for (const [key, standIn] of this.standIns) {
+            const presence = Math.min(1, Math.max(0, standIn.presence + (standIn.leaving ? -step : step)));
+            if (presence !== standIn.presence) standIn.sector.dissolving = true;
+            standIn.presence = presence;
+            const gone = standIn.leaving && standIn.presence <= 0;
+            if (gone || beyondReach(standIn.coordinates)) this.remove(key);
+        }
     }
 
     /** Lets go of held stand-ins whose chunks are no longer missing. */
@@ -113,20 +157,16 @@ export class StandInRing {
             return;
         }
         this.held.delete(key);
-        const mesh = new Mesh(standInGeometry(info, batches, this.library), this.material);
-        mesh.position.set(origin[0], info.elevation - standInRingConfig.sink, origin[1]);
-        mesh.matrixAutoUpdate = false;
-        mesh.updateMatrix();
-        const standIn: StandIn = { coordinates, mesh, presence, leaving: false };
-        // One material serves every stand-in, so each sets its own presence before it is drawn.
-        mesh.onBeforeRender = () => {
-            const uniform = this.material.uniforms.u_presence;
-            if (uniform.value === standIn.presence) return;
-
-            uniform.value = standIn.presence;
-            this.material.uniformsNeedUpdate = true;
-        };
-        this.scene.add(mesh);
+        const sector = this.sectorOf(coordinates);
+        const offset: Vec3 = [
+            origin[0] - sector.origin[0],
+            info.elevation - standInRingConfig.sink,
+            origin[1] - sector.origin[1],
+        ];
+        const surfaces = standInSurfaces(info, batches, this.library, offset);
+        const standIn: StandIn = { coordinates, sector, surfaces, presence, leaving: false };
+        sector.members.add(standIn);
+        sector.changed = true;
         this.standIns.set(key, standIn);
     }
 
@@ -141,40 +181,141 @@ export class StandInRing {
         const standIn = this.standIns.get(key);
         if (!standIn) return;
 
-        this.scene.remove(standIn.mesh);
-        standIn.mesh.geometry.dispose();
+        standIn.sector.members.delete(standIn);
+        standIn.sector.changed = true;
         this.standIns.delete(key);
+    }
+
+    /** The sector a chunk's stand-in belongs to, made the first time one is needed there. */
+    private sectorOf({ x, z }: ChunkCoordinates): Sector {
+        const corner = { x: Math.floor(x / sectorChunks), z: Math.floor(z / sectorChunks) };
+        const key = chunkKey(corner);
+        const existing = this.sectors.get(key);
+        if (existing) return existing;
+
+        const reach = sectorChunks * worldConfig.chunkSize;
+        const sector: Sector = {
+            key,
+            origin: [corner.x * reach, corner.z * reach],
+            members: new Set(),
+            changed: false,
+            dissolving: false,
+        };
+        this.sectors.set(key, sector);
+        return sector;
+    }
+
+    /** Merges a sector's stand-ins again if one came or went, or writes their presence if one dissolved. */
+    private redraw(sector: Sector): void {
+        if (sector.changed) {
+            this.merge(sector);
+        } else if (sector.dissolving && sector.mesh) {
+            writePresence(sector, sector.mesh.geometry.getAttribute('a_presence'));
+        }
+        sector.changed = false;
+        sector.dissolving = false;
+    }
+
+    private merge(sector: Sector): void {
+        if (sector.mesh) {
+            this.scene.remove(sector.mesh);
+            sector.mesh.geometry.dispose();
+            sector.mesh = undefined;
+        }
+        if (!sector.members.size) {
+            this.sectors.delete(sector.key);
+            return;
+        }
+        const mesh = new Mesh(mergedGeometry(sector), this.material);
+        mesh.position.set(sector.origin[0], 0, sector.origin[1]);
+        mesh.matrixAutoUpdate = false;
+        mesh.updateMatrix();
+        mesh.layers.set(standInLayer);
+        this.scene.add(mesh);
+        sector.mesh = mesh;
     }
 }
 
 /**
- * The drawn stand-in as one geometry: each vertex carries its material's colour from far off, the share of
- * its place's fill that reaches it (dimmed by the zone's darkness, as the light field dims it between
- * lamps), and whether the sun reaches it: everywhere in the open air, only on the roof indoors.
+ * A drawn stand-in's surfaces, `offset` from its sector's corner: each vertex carries its material's colour
+ * from far off, the share of its place's fill that reaches it (dimmed by the zone's darkness, as the light
+ * field dims it between lamps), and whether the sun reaches it: everywhere in the open air, only on the
+ * roof indoors.
  */
-const standInGeometry = (info: ChunkInfo, batches: BatchedGeometry[], library: MaterialLibrary): BufferGeometry => {
+const standInSurfaces = (
+    info: ChunkInfo,
+    batches: BatchedGeometry[],
+    library: MaterialLibrary,
+    offset: Vec3,
+): StandInSurfaces => {
     const { zone } = info;
     const outdoor = zone.enclosure === 'outdoor';
     const darkness = zone.atmosphere.darkness ?? defaultDarkness(outdoor);
     const fill = ambientFactor(outdoor, 0, standInRingConfig.lamplight, 1, darkness);
-    const positions: number[] = [];
-    const normals: number[] = [];
-    const albedos: number[] = [];
-    const lights: number[] = [];
+    const count = batches.reduce((sum, entry) => sum + entry.positions.length / 3, 0);
+    const surfaces: StandInSurfaces = {
+        positions: new Float32Array(count * 3),
+        normals: new Float32Array(count * 3),
+        albedos: new Float32Array(count * 3),
+        lights: new Float32Array(count * 2),
+    };
+    const { positions, normals, albedos, lights } = surfaces;
+    let vertex = 0;
     for (const entry of batches) {
         const color = library.distantColor(entry.slot.material);
-        positions.push(...entry.positions);
-        normals.push(...entry.normals);
-        for (let index = 1; index < entry.positions.length; index += 3) {
-            albedos.push(color.r, color.g, color.b);
-            lights.push(fill, outdoor || entry.positions[index] >= zone.ceilingHeight - 0.01 ? 1 : 0);
+        normals.set(entry.normals, vertex * 3);
+        for (let index = 0; index < entry.positions.length; index += 3, vertex++) {
+            const height = entry.positions[index + 1];
+            for (let axis = 0; axis < 3; axis++)
+                positions[vertex * 3 + axis] = entry.positions[index + axis] + offset[axis];
+            albedos[vertex * 3] = color.r;
+            albedos[vertex * 3 + 1] = color.g;
+            albedos[vertex * 3 + 2] = color.b;
+            lights[vertex * 2] = fill;
+            lights[vertex * 2 + 1] = outdoor || height >= zone.ceilingHeight - 0.01 ? 1 : 0;
         }
     }
+    return surfaces;
+};
+
+/** Every stand-in of a sector as one geometry, each vertex carrying its stand-in's presence. */
+const mergedGeometry = (sector: Sector): BufferGeometry => {
+    const members = [...sector.members];
+    const count = members.reduce((sum, { surfaces }) => sum + surfaces.positions.length / 3, 0);
+    const positions = new Float32Array(count * 3);
+    const normals = new Float32Array(count * 3);
+    const albedos = new Float32Array(count * 3);
+    const lights = new Float32Array(count * 2);
+    let vertex = 0;
+    for (const { surfaces } of members) {
+        positions.set(surfaces.positions, vertex * 3);
+        normals.set(surfaces.normals, vertex * 3);
+        albedos.set(surfaces.albedos, vertex * 3);
+        lights.set(surfaces.lights, vertex * 2);
+        vertex += surfaces.positions.length / 3;
+    }
     const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-    geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
-    geometry.setAttribute('a_albedo', new Float32BufferAttribute(albedos, 3));
-    geometry.setAttribute('a_light', new Float32BufferAttribute(lights, 2));
+    geometry.setAttribute('position', new BufferAttribute(positions, 3));
+    geometry.setAttribute('normal', new BufferAttribute(normals, 3));
+    geometry.setAttribute('a_albedo', new BufferAttribute(albedos, 3));
+    geometry.setAttribute('a_light', new BufferAttribute(lights, 2));
+    const presence = new BufferAttribute(new Float32Array(count), 1).setUsage(DynamicDrawUsage);
+    geometry.setAttribute('a_presence', presence);
+    writePresence(sector, presence);
     geometry.computeBoundingSphere();
     return geometry;
+};
+
+/** Writes each stand-in's presence into its vertices, in the order the sector merged them. */
+const writePresence = (sector: Sector, attribute: BufferAttribute | InterleavedBufferAttribute): void => {
+    if (!(attribute instanceof BufferAttribute)) return;
+
+    const values = attribute.array;
+    let vertex = 0;
+    for (const { surfaces, presence } of sector.members) {
+        const count = surfaces.positions.length / 3;
+        values.fill(presence, vertex, vertex + count);
+        vertex += count;
+    }
+    attribute.needsUpdate = true;
 };

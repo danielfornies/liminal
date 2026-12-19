@@ -1,10 +1,9 @@
 uniform vec3 u_sunDirection;
 // The stand-in's own fill from the room environment, as a factor on its place's environment intensity.
 uniform float u_environmentFill;
-// From 0 to 1: how much of the stand-in is there, while it dissolves in or out.
-uniform float u_presence;
 varying vec3 v_albedo;
 varying vec2 v_light;
+varying float v_presence;
 varying vec3 v_worldPosition;
 varying vec3 v_worldNormal;
 
@@ -19,7 +18,7 @@ float bayer(vec2 cell) {
 }
 
 void main() {
-    if (u_presence < 1.0 && bayer(gl_FragCoord.xy) >= u_presence) discard;
+    if (v_presence < 1.0 && bayer(gl_FragCoord.xy) >= v_presence) discard;
 
     vec3 normal = normalize(v_worldNormal);
     // The air of the place this surface faces, as the surface shader reads it.

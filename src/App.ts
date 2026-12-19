@@ -12,7 +12,7 @@ import {
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { AudioEngine } from './audio/AudioEngine';
 import type { HeardEmitter } from './audio/RecordedSounds';
-import { airLayer, reflectiveLayer, weatherLayer } from './construction/buildChunk';
+import { airLayer, reflectiveLayer, standInLayer, weatherLayer } from './construction/buildChunk';
 import { wallFacePoint } from './construction/edgeFrame';
 import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
@@ -236,9 +236,7 @@ export class App {
         this.audio.musicEnabled = localStorage.getItem(musicStorageKey) !== 'off';
         const preset = qualityPresets[this.quality];
         this.configureRenderer();
-        this.camera.layers.enable(reflectiveLayer);
-        this.camera.layers.enable(airLayer);
-        this.camera.layers.enable(weatherLayer);
+        for (const layer of [reflectiveLayer, airLayer, weatherLayer, standInLayer]) this.camera.layers.enable(layer);
         this.layout = new WorldLayout(
             options.seed,
             this.previewing ? emptySave() : loadSave(options.seed, options.dream),
