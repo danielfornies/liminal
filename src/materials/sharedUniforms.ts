@@ -97,6 +97,11 @@ export type SharedUniforms = {
     u_weatherFlash: IUniform<Vector4>;
     /** How far the haze of the open air is lit as mist by the sky's fill, from 0 to 1 (`hazeGlow`). */
     u_weatherGlow: IUniform<number>;
+    /**
+     * How soaked whatever lies in the rain near the player is, from 0 to 1: it soaks up as the rain falls and
+     * dries slowly once it stops. 0 where no rain falls near, so surfaces skip all their rain work there.
+     */
+    u_rainSoak: IUniform<number>;
     /** The height of the highest thing over each patch of ground around the player (see `CoverMap`). */
     u_cover: IUniform<Texture | null>;
     /** Where that map lies: its least world x and z, one over its size, and the height it looks down from. */
@@ -136,6 +141,7 @@ export const createSharedUniforms = (): SharedUniforms => ({
     u_cloudDrift: { value: new Vector3() },
     u_weatherFlash: { value: new Vector4(1, 0, 0, 0) },
     u_weatherGlow: { value: 0 },
+    u_rainSoak: { value: 0 },
     u_cover: { value: null },
     u_coverWindow: { value: new Vector4(1e9, 1e9, 1, 0) },
 });

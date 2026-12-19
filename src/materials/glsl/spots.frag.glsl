@@ -13,8 +13,15 @@
         vec4 second = u_spots[index * 4 + 1];
         if (light.w < 0.5)
             irradiance += light.rgb * spotShaft(first, second, u_spots[index * 4 + 3], v_worldPosition, spotNormal);
-        else if (light.w < 1.5)
-            irradiance += light.rgb * spotCone(first, second, v_worldPosition, spotNormal);
+        else if (light.w < 1.5) {
+            float lit = spotCone(first, second, v_worldPosition, spotNormal);
+            irradiance += light.rgb * lit;
+            // Wet with rain, the surface mirrors the lamp: a glint, drawn out into a shimmer by the rings.
+            if (rainGloss > 0.0 && lit > 0.0) {
+                vec3 toLamp = normalize((viewMatrix * vec4(first.xyz - v_worldPosition, 0.0)).xyz);
+                reflectedLight.directSpecular += rainGloss * light.rgb * lit * BRDF_GGX(toLamp, geometryViewDir, normal, material);
+            }
+        }
         else if (light.w < 2.5)
             irradiance += spotPool(first, second, light.rgb, v_worldPosition, spotNormal, surfaceNormal);
         else if (light.w < 3.5)

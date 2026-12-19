@@ -24,10 +24,14 @@ export const coverConfig = {
     depth: 140,
 } as const;
 
+/** The metres one texel of the map spans. */
+export const coverTexelMeters = coverConfig.size / coverConfig.texels;
+
 /**
  * GLSL: `coverAt(xz)`, the height of the highest thing standing over a point (a roof, an awning, a
  * ceiling, or else the ground itself), or far below everything where the map has nothing or does not reach.
- * Rain falls only above it.
+ * Rain falls only above it. `openSkyAt(position)` is how much of the rain reaches a point, from 0 to 1,
+ * blended over the four texels round it so the edge of what stays dry is soft rather than stepped.
  */
 export const coverGlsl = `uniform highp sampler2D u_cover;
 uniform vec4 u_coverWindow;
@@ -35,6 +39,17 @@ float coverAt(vec2 xz) {
     vec2 uv = (xz - u_coverWindow.xy) * u_coverWindow.z;
     if (uv.x <= 0.0 || uv.y <= 0.0 || uv.x >= 1.0 || uv.y >= 1.0) return -1e5;
     return u_coverWindow.w - texture2D(u_cover, vec2(uv.x, 1.0 - uv.y)).r * ${coverConfig.depth.toFixed(1)};
+}
+float openSkyAt(vec3 position) {
+    const float texel = ${coverTexelMeters.toFixed(4)};
+    vec2 grid = position.xz / texel - 0.5;
+    vec2 corner = (floor(grid) + 0.5) * texel;
+    vec2 blend = fract(grid);
+    float open00 = step(coverAt(corner) - 0.15, position.y);
+    float open10 = step(coverAt(corner + vec2(texel, 0.0)) - 0.15, position.y);
+    float open01 = step(coverAt(corner + vec2(0.0, texel)) - 0.15, position.y);
+    float open11 = step(coverAt(corner + vec2(texel)) - 0.15, position.y);
+    return mix(mix(open00, open10, blend.x), mix(open01, open11, blend.x), blend.y);
 }`;
 
 /**

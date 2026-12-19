@@ -1,4 +1,5 @@
-// Water on surfaces: rings where raindrops land, and beads of condensation on warm, wet tile.
+// Water on surfaces: rain soaking what it reaches, puddles, rings where raindrops land, water running
+// down what stands upright, and beads of condensation on warm, wet tile.
 
 vec3 wetHash(vec2 cell) {
     vec3 p = fract(vec3(cell.xyx) * vec3(0.1031, 0.1030, 0.0973));
@@ -28,13 +29,25 @@ vec2 rainRings(vec2 position, float rain) {
 
         vec2 offset = fract(p) - 0.5 - (h.xy - 0.5) * 0.3;
         float distanceFromDrop = length(offset);
+        vec2 outward = offset / max(distanceFromDrop, 1e-3);
         // A drop every second or so, at its own moment, its ring spreading and flattening as it goes.
         float age = fract(u_time / (0.8 + 0.5 * h.x) + h.y * 7.3);
         float front = distanceFromDrop - age * 0.33;
         float fade = (1.0 - age) * (1.0 - age) * smoothstep(0.07, 0.0, abs(front));
-        slope += offset / max(distanceFromDrop, 1e-3) * cos(front * 70.0) * fade;
+        slope += outward * cos(front * 70.0) * fade;
+        // The moment it lands, the drop dents the water and throws up a bead that falls back into it.
+        float landing = 1.0 - smoothstep(0.0, 0.07, age);
+        slope += outward * sin(distanceFromDrop * 90.0) * exp(-distanceFromDrop * distanceFromDrop * 900.0) * landing * 2.5;
     }
     return slope;
+}
+
+// Where water stands in the hollows of the ground at `position` (world x, z) as it rains, in x from 0 to 1,
+// and the damp margin round it in y. `soak` from 0 to 1 is how long it has rained: the puddles spread with it.
+vec2 puddleAt(vec2 position, float soak) {
+    float hollow = 0.62 * wetNoise(position * 0.43 + 3.7) + 0.38 * wetNoise(position * 1.37 + 11.3);
+    float brim = 0.74 - 0.18 * soak;
+    return vec2(smoothstep(brim, brim + 0.035, hollow), smoothstep(brim - 0.09, brim, hollow));
 }
 
 // Beads of condensation on a surface, `plane` metres across it: the slope they give it in xy, and how
@@ -54,14 +67,15 @@ vec3 condensationBeads(vec2 plane, float cellSize, float amount) {
 }
 
 // A drop now and then running down a wall, leaving a wet trail: `plane.x` along the wall and `plane.y`
-// height above the floor, in metres. The slope it gives the wall in xy, and how much it wets in z.
-vec3 runningDrop(vec2 plane) {
+// height above the floor, in metres. `share` of the lanes carry one, falling `pace` metres a second or so.
+// The slope it gives the wall in xy, and how much it wets in z.
+vec3 runningDrop(vec2 plane, float share, float pace) {
     float lane = 0.07;
     vec3 h = wetHash(vec2(floor(plane.x / lane), 91.0));
-    if (h.z > 0.16) return vec3(0.0);
+    if (h.z > share) return vec3(0.0);
 
     float span = 2.6 + 2.2 * h.y;
-    float head = span - mod(u_time * (0.03 + 0.05 * h.x) + h.y * 11.0, span);
+    float head = span - mod(u_time * pace * (0.6 + 1.0 * h.x) + h.y * 11.0, span);
     float across = (fract(plane.x / lane) - 0.5) * lane - 0.008 * sin(plane.y * 8.0 + h.x * 20.0);
     float above = plane.y - head;
     vec2 drop = vec2(across / 0.004, above / 0.006);

@@ -216,7 +216,7 @@ export const cityMaterials = {
         repeatMeters: [4, 4],
         reflection: { intensity: 1 },
         normalScale: 0.6,
-        rainRings: true,
+        puddles: true,
     },
     alleyAsphalt: {
         kind: 'standard',
@@ -224,7 +224,7 @@ export const cityMaterials = {
         repeatMeters: [3, 3],
         reflection: { intensity: 1 },
         normalScale: 0.6,
-        rainRings: true,
+        puddles: true,
     },
     garageFloor: {
         kind: 'standard',
@@ -239,7 +239,7 @@ export const cityMaterials = {
     concreteBlock: { kind: 'standard', textures: textures.concreteBlock, repeatMeters: [0.8, 0.8] },
     garageConcrete: { kind: 'standard', textures: textures.garageConcrete, repeatMeters: [3, 3] },
     grimeConcrete: { kind: 'standard', textures: textures.grimeConcrete, repeatMeters: [2.5, 2.5] },
-    roadPaint: { ...plain('#d9d6cc', 0.55), rainRings: true },
+    roadPaint: { ...plain('#d9d6cc', 0.55), puddles: true },
     darkWindow: plain('#14171c', 0.08, 0.3),
     litWindow: glow('#ffc98a', 1.6),
     paintYellow: plain('#d1a326', 0.6),
@@ -251,7 +251,7 @@ export const cityMaterials = {
         repeatMeters: [3, 3],
         reflection: { intensity: 0.9 },
         normalScale: 1.2,
-        rainRings: true,
+        puddles: true,
         footstep: 'gravel',
     },
     cobbleAlley: {
@@ -260,7 +260,7 @@ export const cityMaterials = {
         repeatMeters: [3, 3],
         reflection: { intensity: 1 },
         normalScale: 1.3,
-        rainRings: true,
+        puddles: true,
         footstep: 'gravel',
     },
     herringboneRed: {
@@ -269,7 +269,7 @@ export const cityMaterials = {
         repeatMeters: [2.4, 2.4],
         reflection: { intensity: 0.8 },
         normalScale: 1,
-        rainRings: true,
+        puddles: true,
         footstep: 'concrete',
     },
     herringboneGrey: {
@@ -278,7 +278,7 @@ export const cityMaterials = {
         repeatMeters: [3, 3],
         reflection: { intensity: 0.9 },
         normalScale: 1,
-        rainRings: true,
+        puddles: true,
         footstep: 'concrete',
     },
     streakedConcrete: { kind: 'standard', textures: textures.streakedConcrete, repeatMeters: [3, 3] },

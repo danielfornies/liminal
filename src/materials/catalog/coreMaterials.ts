@@ -19,7 +19,7 @@ const textures = {
 export const coreMaterials = {
     plasterWall: { kind: 'standard', textures: textures.plaster, repeatMeters: [2.5, 2.5] },
     plaster: { kind: 'standard', textures: textures.plaster, repeatMeters: [3, 3] },
-    concrete: { kind: 'standard', textures: textures.concrete, repeatMeters: [2, 2], rainRings: true },
+    concrete: { kind: 'standard', textures: textures.concrete, repeatMeters: [2, 2], puddles: true },
     darkPaint: { kind: 'standard', textures: textures.darkPaint, repeatMeters: [2.5, 2.5] },
     doorFrame: plain('#d9d3c2', 0.5),
     teak: { kind: 'standard', textures: textures.teak, repeatMeters: [1.5, 1.5] },

@@ -48,7 +48,7 @@ needs, since each one costs on every pixel it covers:
 | `reflection` | Takes part in the floor's planar reflection |
 | `caustics` | Shows the ripple of light under or near water |
 | `condensation` | Beads with drops that glint and, on walls, run |
-| `rainRings` | Rings with drops in the rain |
+| `puddles` | Gathers puddles in its hollows in the rain, spreading as the shower builds |
 | `sway` | Leans and flutters with the wind |
 | `afloat` | Rides a pool's swell and ripples (`glsl/afloat.vert.glsl`) |
 | `solid` | A pattern running through it in three dimensions, such as marble veins, an old glaze's crackle or patina |
@@ -63,7 +63,8 @@ needs, since each one costs on every pixel it covers:
 
 - the light field and the atmosphere of the surface's own place;
 - spots, fans and caustics, and the reach of point lights past the walls (`walls.glsl`, `pointReach`);
-- weather: wetness, condensation and rain rings;
+- weather: condensation, and the rain on whatever it reaches (soaking, puddles, rings, rivulets and the
+  street lamps' glint in the wet);
 - sway and afloat in the vertex shader.
 
 - **Patch with `replaceOnce`**, which throws when three.js no longer has the target. A three.js upgrade that

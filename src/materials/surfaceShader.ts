@@ -113,7 +113,7 @@ ${gustGlsl}
 #endif`;
 
 export const patchSurface = (material: MeshStandardMaterial, spec: StandardSpec, shared: SharedUniforms): void => {
-    const { reflection, caustics, solid, translucency, condensation, rainRings, sway, afloat } = spec;
+    const { reflection, caustics, solid, translucency, condensation, puddles, sway, afloat } = spec;
     material.defines = {
         ...material.defines,
         USE_LIGHT_FIELD: '',
@@ -122,13 +122,12 @@ export const patchSurface = (material: MeshStandardMaterial, spec: StandardSpec,
         ...(solid ? { USE_SOLID_PATTERN: '', SOLID_PATTERN: solidPatterns.indexOf(solid.pattern) } : {}),
         ...(translucency ? { USE_TRANSLUCENCY: '' } : {}),
         ...(condensation ? { USE_CONDENSATION: '' } : {}),
-        ...(rainRings ? { USE_RAIN_RINGS: '' } : {}),
+        ...(puddles ? { USE_PUDDLES: '' } : {}),
         ...(sway ? { USE_SWAY: '' } : {}),
         ...(afloat ? { USE_AFLOAT: '' } : {}),
     };
-    const wet = !!condensation || !!rainRings;
     material.customProgramCacheKey = () =>
-        `surface:${!!reflection}:${!!caustics}:${solid?.pattern ?? ''}:${!!translucency}:${!!condensation}:${!!rainRings}:${!!sway}:${!!afloat}:air`;
+        `surface:${!!reflection}:${!!caustics}:${solid?.pattern ?? ''}:${!!translucency}:${!!condensation}:${!!puddles}:${!!sway}:${!!afloat}:air`;
     material.onBeforeCompile = (shader) => {
         Object.assign(shader.uniforms, shared, {
             u_surfaceReflection: { value: reflection?.intensity ?? 0 },
@@ -149,7 +148,7 @@ export const patchSurface = (material: MeshStandardMaterial, spec: StandardSpec,
         shader.fragmentShader = shader.fragmentShader
             .replace(
                 '#include <common>',
-                `#include <common>\n${surfaceFragmentParameters}\n${caustics ? waterDisturbance : ''}\n${airParameters}\n${fan}\n${walls}\n${spotsParameters}\n${solidPattern}\nuniform vec3 u_translucencyColor;\nuniform float u_translucencyWrap;\nuniform vec4 u_weather;\nuniform float u_condensation;\n${wet ? `${coverGlsl}\n${wetness}` : ''}`,
+                `#include <common>\n${surfaceFragmentParameters}\n${caustics ? waterDisturbance : ''}\n${airParameters}\n${fan}\n${walls}\n${spotsParameters}\n${solidPattern}\nuniform vec3 u_translucencyColor;\nuniform float u_translucencyWrap;\nuniform vec4 u_weather;\nuniform float u_rainSoak;\nuniform float u_condensation;\n${coverGlsl}\n${wetness}`,
             )
             .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${wetnessFragment}`)
             .replace('#include <map_fragment>', solidColorFragment)

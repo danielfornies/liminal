@@ -13,7 +13,7 @@ patches that read all of it are in [`../materials/AGENTS.md`](../materials/AGENT
 | `FixtureLights.ts`, `SpotLights.ts` | Real point lights for the nearest fixtures, and light in shapes: shafts, cones, pools and fans |
 | `PointReach.ts` | How far each point light gets past the walls, drawn once a frame into a tile around the lamp |
 | `PlanarReflection.ts`, `WaterRipples.ts` | The floor's one shared reflection, and the water's ripples, splashes and the wake of a wader |
-| `weather/` | Wind, the weather laid over the air, lightning, particles, the cover map, pool mist |
+| `weather/` | Wind, the weather laid over the air, lightning, particles, the cover map, rain splashes, pool mist |
 | `Glimpse.ts` | The figure at the edge of sight |
 | `quality.ts` | The quality presets: `geometryDetail`, `particles` and the rest |
 
@@ -166,14 +166,24 @@ and showers come and go with it:
   - Nothing is drawn close enough to the eye to smear across it.
 - **Cover**: rain and blown sand keep to the open air. A map of the highest thing over each patch of ground
   around the player (`CoverMap`) stops them under roofs, awnings, walkways and ceilings. It also keeps the
-  rings of the drops off the ground beneath. It is drawn from straight above as a depth-only pass of the
-  chunks, and drawn again only where it rains, once the player has moved some way or the chunks around
-  have changed.
+  ground beneath dry, and stands the splashes on whatever is highest. It is drawn from straight above as a
+  depth-only pass of the chunks, and drawn again only where it rains, once the player has moved some way
+  or the chunks around have changed.
 - **Mist** curls off the steaming pools of the baths in low, wide wisps, lit from beneath by the pools' own
   lamps (`PoolMist`).
 - **Wet surfaces**: tiled walls and floors in the steam bead with condensation that glints and, on walls,
-  runs (`condensation` on a material). In the rain the streets and the pools' water ring with drops
-  (`rainRings`; `materials/glsl/wetness.glsl`).
+  runs (`condensation` on a material).
+- **Rain on the ground and on things** (`materials/glsl/wetness.frag.glsl`). Every surface the cover map
+  leaves open to the sky gets wet as the rain falls, whatever its material, and dries slowly once it stops:
+  - porous surfaces darken and everything takes a film of water, the street lamps glinting in it;
+  - the ground's hollows fill with puddles that spread the longer it rains (`puddles` on a material);
+  - while it falls, whatever lies level, and the pools' water, rings with the drops landing on it;
+  - drops run down walls, windows and the sides of things, more on the side the wind drives the rain at;
+  - drops burst in tiny crowns where they land, on the ground and on cars, benches and walls alike
+    (`RainSplashes`).
+
+  How soaked it all is follows the rain near the player (`u_rainSoak`, `soakConfig` in
+  `weather/WeatherRig.ts`). It is 0 where no rain falls near, and then surfaces skip all of this.
 - **Sway**: foliage leans and flutters with each gust, more the higher it stands and the more exposed to the
   wind its place is (`sway`).
 - **Clouds** ride the wind's heading, idling in a calm and racing in a gale, a little faster over exposed

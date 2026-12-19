@@ -8,6 +8,7 @@ import { CoverMap } from './CoverMap';
 import { Lightning, type Strike } from './Lightning';
 import { PoolMist, type SteamingPool } from './PoolMist';
 import { particleLooks } from './particleLooks';
+import { RainSplashes } from './RainSplashes';
 import { hazeBankPeriod, showWeatherAir } from './weatherAir';
 import { gustAtPoint, showerAt, windDirectionAt, windSpeedOf } from './wind';
 
@@ -41,6 +42,12 @@ export type WeatherHeard = { gust: number; windHere: number; wind: number; rain:
 /** The kinds only in the open air, which need to know what stands overhead. */
 const openAirKinds = particleKinds.filter((kind) => particleLooks[kind].fromSky);
 
+/**
+ * How fast, a second, what lies in the rain soaks it up while it falls, dries once it stops, and is
+ * forgotten once the player is away from any rain.
+ */
+const soakConfig = { soakRate: 0.4, dryRate: 0.02, awayRate: 1.5 } as const;
+
 /** Seconds between looks at which pools near the player steam. */
 const poolSeconds = 0.5;
 
@@ -72,6 +79,7 @@ export class WeatherRig {
     private readonly mist: PoolMist;
     private readonly cover: CoverMap;
     private readonly lightning = new Lightning();
+    private readonly splashes: RainSplashes;
     /** How far the air has drifted on the wind, in metres, wrapped where the haze's banks repeat. */
     private readonly drift: [number, number] = [0, 0];
     private lastPools = Number.NEGATIVE_INFINITY;
@@ -91,6 +99,7 @@ export class WeatherRig {
         this.air = new AirParticles(scene, shared, layer, particleShare);
         this.mist = new PoolMist(scene, shared, layer);
         this.cover = new CoverMap(shared, coverLayers);
+        this.splashes = new RainSplashes(scene, shared, layer, particleShare);
     }
 
     update(world: WeatherWorld): WeatherHeard {
@@ -118,6 +127,9 @@ export class WeatherRig {
         };
         const openAir = openAirKinds.some((kind) => densityNear(kind) > 0.001);
         this.cover.update(world.renderer, this.scene, camera.position, openAir, world.covers(), world.coversVersion);
+        const rainNear = world.densityNear('rain') > 0.001;
+        this.soak(deltaSeconds, rainNear, rain);
+        this.splashes.update(camera.position, rainNear && rain > 0.001, pixelAngle);
         this.air.update({
             eye: camera.position,
             deltaSeconds,
@@ -134,6 +146,19 @@ export class WeatherRig {
             this.mist.show(world.pools());
         }
         return { gust, windHere: world.windHere, wind: traits.wind, rain, ...(strike ? { strike } : {}) };
+    }
+
+    /**
+     * Soaks what lies in the rain near the player while `rain` falls, and dries it slowly once it stops:
+     * `u_rainSoak`. Away from any rain (`rainNear` false) it is let go quickly, since nothing there shows it.
+     */
+    private soak(deltaSeconds: number, rainNear: boolean, rain: number): void {
+        const { soakRate, dryRate, awayRate } = soakConfig;
+        const uniform = this.shared.u_rainSoak;
+        const target = rainNear ? Math.min(1, rain * 2) : 0;
+        const rate = !rainNear ? awayRate : target > uniform.value ? soakRate : dryRate;
+        uniform.value += (target - uniform.value) * dampFactor(rate, deltaSeconds);
+        if (uniform.value < 0.002) uniform.value = 0;
     }
 
     /**

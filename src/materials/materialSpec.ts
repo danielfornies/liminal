@@ -44,8 +44,11 @@ export type StandardSpec = Common & {
      * eye moves; further off they only leave the surface glossier. Down walls a drop now and then runs.
      */
     condensation?: number;
-    /** Rain landing on it in spreading rings, as hard as it rains where it lies, clearest in its puddles. */
-    rainRings?: boolean;
+    /**
+     * Ground that gathers puddles in its hollows in the rain, spreading as the shower builds. Rain soaks
+     * every surface it reaches and rings whatever lies level; this adds the standing water.
+     */
+    puddles?: boolean;
     /** Leaves and fronds: how far, in metres, its highest parts sway where the wind reaches them. */
     sway?: number;
     /** Afloat on the pool, riding its swell and ripples (see `afloat.vert.glsl`). */
