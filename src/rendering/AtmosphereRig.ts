@@ -56,7 +56,7 @@ export class AtmosphereRig {
     constructor(
         private readonly scene: Scene,
         private readonly renderer: WebGLRenderer,
-        shared: SharedUniforms,
+        private readonly shared: SharedUniforms,
         shadowMapSize: number,
         world: AtmosphereWorld,
         skyLayer: number,
@@ -146,6 +146,14 @@ export class AtmosphereRig {
             this.sun.shadow.needsUpdate = true;
             this.shadowStale = false;
         }
+        this.shareShadow();
+    }
+
+    /** Hands the sun's shadows to what reads them, such as beams the rock cuts, once they are first drawn. */
+    private shareShadow(): void {
+        const depth = this.sun.shadow.map?.depthTexture ?? null;
+        this.shared.u_sunShadow.value = depth;
+        if (depth) this.shared.u_sunShadowMatrix.value = this.sun.shadow.matrix;
     }
 
     /** What the eye adapts to: the air where it stands and along where it looks. */

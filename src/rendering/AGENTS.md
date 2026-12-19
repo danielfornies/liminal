@@ -72,6 +72,14 @@ the night pools and the car park sink nearly black between their lamps, while da
 their fill. The darkness blends across borders with the rest of the air (`channels.darkness`), so a dark
 wood thins into the bright land beside it rather than ending at the chunk's edge.
 
+A place sunk between walls, such as a slot canyon, gets little of the sky down to its floor: its fill
+grows from faint on the sand to full at the rim (`skyRim` on a chunk, `sunkenFill` in `bake.ts`).
+
+Sunbeams down into the canyons are cut by the sun itself. A shadowed beam (`addShadowedSunShaft`) leans
+along the sun from the canyon's rim and is ray-marched through the sun's own shadow map (`SUN_SHADOWED` in
+`materials/glsl/beam.frag.glsl`), so the rock it passes shapes it and it lights only what the sun reaches.
+It throws no spot or fill of its own, and is not drawn at all beyond 32 m.
+
 Some light falls in shapes no point light can make. `SpotLights` hands the surface shader the nearest of
 these spots each frame (`types/lights.ts`, `materials/glsl/spots.pars.glsl`):
 

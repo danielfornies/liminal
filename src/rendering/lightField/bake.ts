@@ -25,6 +25,11 @@ export const lightFieldConfig = {
     gain: 0.28,
     /** Ends of a ray to a fixture that walls do not block, so lights on walls and cells inside walls still count. */
     margin: 0.7,
+    /**
+     * Share of the open sky's fill in a place sunk between walls (see `ChunkContents.skyRim`): on its floor,
+     * and at its rim, where the sun glancing off the walls adds to it.
+     */
+    sunkenFill: { floor: 0.45, rim: 1.25 },
 } as const;
 
 /**
@@ -59,6 +64,8 @@ export type BakeSource = {
     bounce: FieldFixture[];
     occupancy: Occupancy;
     outdoor: boolean;
+    /** The height above the floor where the sky opens, for a place sunk between walls: see {@link skyShare}. */
+    skyRim?: number;
     /**
      * How dark the place goes where no fixture reaches, at a world point: its zone's `darkness`, blended
      * across open borders like the rest of the air, so a dark wood thins into the open land beside it.
@@ -138,6 +145,18 @@ export const ambientFactor = (
           (lerp(0.8, 0.1, darkness) * lerp(0.85 + 0.15 * mood, mood, darkness) + lerp(0.3, 0.9, darkness) * lit)
         : (0.95 + 0.6 * shade) * (lerp(0.36, 0.03, darkness) * mood + 0.95 * lit);
     return clamp(factor, 0.025, lightFieldConfig.ambientRange);
+};
+
+/**
+ * The share of the sky's fill at `height` metres above the floor of a place sunk between walls that open
+ * to the sky at `rim`: faint on the floor, growing up the walls to more than the open sky gives at the
+ * rim, where the sun glancing off the rock adds its glow. A place open to the sky gets all of it everywhere.
+ */
+export const skyShare = (rim: number | undefined, height: number): number => {
+    if (rim === undefined) return 1;
+
+    const { floor, rim: atRim } = lightFieldConfig.sunkenFill;
+    return lerp(floor, atRim, clamp(height / rim, 0, 1));
 };
 
 /** Index of a cell's first byte in a chunk's block, `x` fastest, then the layer, then `z`. */
@@ -230,14 +249,9 @@ const bakeColumn = (source: BakeSource, column: number, row: number, visible: Fi
         const y = source.floor + lightFieldConfig.bottom + layer + 0.5;
         const [r, g, b] = lightAt(visible, x, y, z);
         const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-        writeCell(
-            out,
-            blockIndex(column, layer, row),
-            r,
-            g,
-            b,
-            ambientFactor(source.outdoor, shade, luminance, mood, darkness),
-        );
+        const ambient = ambientFactor(source.outdoor, shade, luminance, mood, darkness);
+        const sky = skyShare(source.skyRim, y - source.floor);
+        writeCell(out, blockIndex(column, layer, row), r, g, b, ambient * sky);
     }
 };
 

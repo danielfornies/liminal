@@ -38,6 +38,12 @@ const coldDrift = new Color(0xd8ffe6);
 /** A shaft's irradiance where it lands, per unit of its beam material's intensity. */
 const shaftGain = 30;
 
+/** How far a sunbeam slides away from the sun for every metre it falls. */
+const sunShear = (): Vec2 => {
+    const [sx, sy, sz] = worldConfig.sunDirection;
+    return [-sx / sy, -sz / sy];
+};
+
 /** A spot moved to world coordinates and lifted to the chunk's elevation. */
 const liftSpot = (spot: Spot, origin: Vec2, elevation: number): Spot => {
     switch (spot.kind) {
@@ -214,6 +220,8 @@ export class ChunkContext {
      * by it: skylights, sunbeams, glazing lit from behind (see {@link addNaturalLight}).
      */
     private readonly naturalLights: { rect: Rect; reach: number }[] = [];
+    /** See {@link ChunkContents.skyRim}. */
+    private skyRim?: number;
     /** What hangs on the edge walls so far: windows, panels, paintings, false doors. */
     private readonly wallMounts: { side: Side; along: Vec2; heights: Vec2 }[] = [];
     private spawn?: Spawn;
@@ -677,14 +685,13 @@ export class ChunkContext {
      * frame, slanting along the sun's direction.
      */
     addBeam(rect: Rect, top: number, material: MaterialKey, glazing?: { spacing: number; barHeight: number }): void {
-        const [sx, sy, sz] = worldConfig.sunDirection;
         const bottom = this.lift;
-        const shear: Vec2 = [-sx / sy, -sz / sy];
+        const shear = sunShear();
         const chunkRect = this.mesh.toChunkRect(rect);
         const daylit: MaterialSpec = materialCatalog[material];
         if (daylit.kind === 'volume' && daylit.daylight)
             this.naturalLights.push({ rect: chunkRect, reach: 2.5 + Math.sqrt(rectArea(chunkRect)) });
-        this.beams.push({ rect: chunkRect, top: top + bottom, bottom, shear, material });
+        this.beams.push({ rect: chunkRect, top: top + bottom, bottom, shear, material, shadowed: false });
         // The patch where it lands, sharp-edged and barred by the glazing, brighter the brighter the beam.
         const spec: MaterialSpec = materialCatalog[material];
         if (spec.kind === 'volume') {
@@ -711,6 +718,22 @@ export class ChunkContext {
             candela: area * 0.5 * this.daylightStrength,
             position: [inside(landing[0] + shear[0] * top), bottom + 0.5, inside(landing[1] + shear[1] * top)],
         });
+    }
+
+    /**
+     * Sunlight slanting through the air from `rect` at height `top` down to `bottom`, showing only where the
+     * sun's own shadows let it through. Whatever stands in its way cuts it, and the sun itself lights the
+     * ground where it lands, so it throws no patch or fill of its own.
+     */
+    addShadowedBeam(rect: Rect, top: number, bottom: number, material: MaterialKey): void {
+        const chunkRect = this.mesh.toChunkRect(rect);
+        const [high, low] = [top + this.lift, bottom + this.lift];
+        this.beams.push({ rect: chunkRect, top: high, bottom: low, shear: sunShear(), material, shadowed: true });
+    }
+
+    /** Sinks the room between walls that open to the sky `rim` metres above its floor: see {@link ChunkContents.skyRim}. */
+    openToSkyAt(rim: number): void {
+        this.skyRim = rim;
     }
 
     /** A hooded lamp at `apex` throwing a pool of light straight down, `radius` wide where it meets `bottom`. */
@@ -881,6 +904,7 @@ export class ChunkContext {
                 floor: rail.floor + elevation,
                 top: rail.top + elevation,
             })),
+            skyRim: this.skyRim,
         };
     }
 }

@@ -93,10 +93,12 @@ export const wildZones = {
         atmosphere: {
             fog: { color: '#c08a60', densityPerMeter: 0.011 },
             sky: { zenithColor: '#3f74b4', stars: 0, clouds: 0.12 },
-            hemisphere: { skyColor: '#f2c494', groundColor: '#7a3e20', intensity: 0.6 },
+            // The shade between the walls is lit by sun glancing off the sandstone above, warm and growing
+            // fainter towards the sand (`skyRim` in the canyon's rooms).
+            hemisphere: { skyColor: '#f6b47c', groundColor: '#7a3e20', intensity: 0.6 },
             sun: { intensity: 6, color: '#ffe0b4' },
             environment: { intensity: 0.25 },
-            exposure: 0.9,
+            exposure: 1,
             darkness: 0.35,
             reflection: { intensity: 0 },
             grade: { tint: [1.07, 0.98, 0.9], saturation: 1, contrast: 1.12, vignette: 0.55 },

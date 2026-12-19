@@ -10,6 +10,7 @@ import {
     fillNeutral,
     gatherBounceRow,
     lightFieldConfig,
+    skyShare,
     toFieldFixture,
 } from '../bake';
 import { buildOccupancy, castsLightShadow, colliderDistance, isBlocked } from '../occupancy';
@@ -123,6 +124,13 @@ describe('light field bake', () => {
         expect(ambientFactor(false, 0, 0)).toBeLessThan(0.4);
         expect(ambientFactor(false, 0, 2)).toBeGreaterThan(1);
         expect(ambientFactor(true, 0, 0)).toBeGreaterThan(0.7);
+    });
+
+    test('between walls the sky fills the floor faintly, more as the walls fall away above', () => {
+        expect(skyShare(undefined, 0)).toBe(1);
+        expect(skyShare(20, 0)).toBeLessThan(0.5);
+        expect(skyShare(20, 10)).toBeGreaterThan(skyShare(20, 0));
+        expect(skyShare(20, 30)).toBeGreaterThan(1);
     });
 
     test('a neutral block has no fixture light and plain ambient fill', () => {

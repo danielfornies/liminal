@@ -167,8 +167,14 @@ export type RockMassOptions = {
     undercut?: number;
 };
 
-/** The foot of a mass: where it stands, for things stuck on its walls. */
-export type RockFoot = { center: Vec2; outline: Vec2[] };
+/** One outline a mass rises through, at height `y` above the floor plane. */
+export type RockRing = { y: number; outline: Vec2[] };
+
+/**
+ * The foot of a mass: where it stands, for things stuck on its walls, how high it rises, and the outlines
+ * it rises through, from the foot up, for what needs its shape higher up.
+ */
+export type RockFoot = { center: Vec2; outline: Vec2[]; top: number; rings: RockRing[] };
 
 type Ring = { y: number; give: number; scale: number; shift: Vec2; back: number; tier: number };
 
@@ -323,7 +329,12 @@ export const addRockMass = (context: ChunkContext, options: RockMassOptions): Ro
     const solid = foot.length >= 3 && Math.abs(signedArea(foot)) > 0.2;
     if (solid && options.solid !== false) context.addPolygonCollider(foot);
     if (solid && options.reserve !== false) context.placement.reserve(boundsOf(foot));
-    return { center, outline: solid ? foot : [] };
+    return {
+        center,
+        outline: solid ? foot : [],
+        top: rings[rings.length - 1].y,
+        rings: grid.map((ring, index) => ({ y: rings[index].y, outline: ring.map(([x, , z]): Vec2 => [x, z]) })),
+    };
 };
 
 export type RockFill = {

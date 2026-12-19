@@ -37,6 +37,8 @@ export const rockMaterials = {
     canyonRock: { kind: 'standard', textures: textures.canyonRock, repeatMeters: [6, 4.5], normalScale: 1.4 },
     canyonRockPale: { kind: 'standard', textures: textures.canyonRockPale, repeatMeters: [5, 3.5], normalScale: 1.3 },
     canyonSand: { kind: 'standard', textures: textures.canyonSand, repeatMeters: [3, 3] },
+    /** Sun falling into a slot canyon, gold with the dust and the sandstone it glances off. */
+    canyonSunShaft: { kind: 'volume', color: '#ffd29a', intensity: 0.16, daylight: true },
     caveRock: { kind: 'standard', textures: textures.caveRock, repeatMeters: [4, 3], normalScale: 1.5 },
     caveRockWet: {
         kind: 'standard',

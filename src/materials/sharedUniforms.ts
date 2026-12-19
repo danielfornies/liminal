@@ -37,6 +37,13 @@ export type SharedUniforms = {
     /** Unit vector towards the sun. */
     u_sunDirection: IUniform<Vector3>;
     u_sunColor: IUniform<Color>;
+    /** The depth the sun sees from above, for what stands in its light: see `AtmosphereRig`. */
+    u_sunShadow: IUniform<Texture | null>;
+    /**
+     * World position to the sun's shadow map coordinates and depth. All zeros until the sun's shadows are
+     * first drawn, so whatever reads them stays dark until then.
+     */
+    u_sunShadowMatrix: IUniform<Matrix4>;
     /** Rings spreading on water: `x`, `z` in world metres, start time in seconds, strength. */
     u_ripples: IUniform<Vector4[]>;
     /** Someone wading: `x`, `z` in world metres and how hard the water churns around their legs, 0 when nobody wades. */
@@ -93,6 +100,8 @@ export const createSharedUniforms = (): SharedUniforms => ({
     u_daylight: { value: 1 },
     u_sunDirection: { value: new Vector3(0, 1, 0) },
     u_sunColor: { value: new Color(1, 1, 1) },
+    u_sunShadow: { value: null },
+    u_sunShadowMatrix: { value: new Matrix4().makeScale(0, 0, 0) },
     u_ripples: { value: Array.from({ length: rippleCount }, () => new Vector4(0, 0, -100, 0)) },
     u_wader: { value: new Vector4(0, 0, 0, 0) },
     u_waderFlow: { value: new Vector4(0, 0, 0, 0) },

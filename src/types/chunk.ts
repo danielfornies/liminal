@@ -85,12 +85,18 @@ export type ChunkContents = {
     seats: Seat[];
     /** Level guards along edges, such as a balcony's railing, that the player may lean on. */
     rails: Rail[];
+    /**
+     * For a place sunk between walls, such as a slot canyon, the height above its floor where the sky opens:
+     * the sky's fill reaches the floor only faintly and grows towards it.
+     */
+    skyRim?: number;
 };
 
 export type ExitPortal = { position: Vec2; radius: number };
 
 /**
  * A beam of light slanting down through the air: the chunk-local `rect` at height `top`, sliding by
- * `shear` metres for every metre it falls, down to `bottom`.
+ * `shear` metres for every metre it falls, down to `bottom`. A `shadowed` beam shows only where the sun's
+ * own shadows let it through, so the rock or the roof it falls past cuts its shape.
  */
-export type Beam = { rect: Rect; top: number; bottom: number; shear: Vec2; material: MaterialKey };
+export type Beam = { rect: Rect; top: number; bottom: number; shear: Vec2; material: MaterialKey; shadowed: boolean };

@@ -258,6 +258,7 @@ export class LightField {
             outdoor,
             darkness: darknessAround(this.world.plan, chunk.coordinates),
             seed: this.seed,
+            skyRim: chunk.skyRim,
         };
     }
 

@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { addSunShaft } from '../../construction/elements/lightVolumes';
+import { addShadowedSunShaft } from '../../construction/elements/lightVolumes';
 import { arcPath, polar } from '../../construction/elements/organic';
 import {
     addFissure,
@@ -35,7 +35,8 @@ import {
 import { addCairn } from '../../construction/props/sculptureProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { boundsOf } from '../../shared/geometry';
+import { boundsOf, pointInPolygon } from '../../shared/geometry';
+import { clamp } from '../../shared/math';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { worldConfig } from '../worldConfig';
@@ -66,13 +67,16 @@ const unitBetween = (from: Vec2, to: Vec2): Vec2 => {
     return length < 1e-6 ? [1, 0] : [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
 };
 
+/** The most the canyon's walls rise above its floor, in metres. */
+const highestRim = 28;
+
 /**
  * The tiers of one mass of canyon wall: a straight foot 5.5 to 8.5 m high that stops the player, then
  * stages that overhang the slot and stand back from it in turn, up to the top of the cliff.
  */
 const wallTiers = (context: ChunkContext, minimum: number): RockTier[] => {
     const { random } = context;
-    const goal = random.range(Math.max(minimum, 16), 28);
+    const goal = random.range(Math.max(minimum, 16), highestRim);
     const tiers: RockTier[] = [{ top: random.range(5.5, 8.5) }];
     let overhangs = random.chance(0.65);
     while (tiers[tiers.length - 1].top < goal - 1) {
@@ -95,9 +99,12 @@ const wallTiers = (context: ChunkContext, minimum: number): RockTier[] => {
     return tiers;
 };
 
-/** Cliff over the whole chunk but for what the keepouts leave clear: the slot's walls, `minimum` high at least. */
-const cutSlot = (context: ChunkContext, keepouts: readonly Keepout[], minimum = 16, undercut = 0.5): RockFoot[] =>
-    fillWithRock(context, {
+/**
+ * Cliff over the whole chunk but for what the keepouts leave clear: the slot's walls, `minimum` high at
+ * least. The sky's fill falls off down them, from their tops to the sand.
+ */
+const cutSlot = (context: ChunkContext, keepouts: readonly Keepout[], minimum = 16, undercut = 0.5): RockFoot[] => {
+    const feet = fillWithRock(context, {
         keepouts,
         cell: 2.1,
         plan: () => wallTiers(context, minimum),
@@ -105,6 +112,80 @@ const cutSlot = (context: ChunkContext, keepouts: readonly Keepout[], minimum = 
         undercut: undercut || undefined,
         sides: 20,
     });
+    if (feet.length) context.openToSkyAt(meanTop(feet));
+    return feet;
+};
+
+/** How high the walls stand on average. */
+const meanTop = (feet: readonly RockFoot[]): number =>
+    feet.length ? feet.reduce((sum, foot) => sum + foot.top, 0) / feet.length : highestRim;
+
+/** The grid the rock is judged on for the sun: cells across the chunk and layers up it, in metres. */
+const rockGrid = { cell: 0.5, layer: 2 };
+
+/**
+ * Where the rock stands in the chunk, roughly: a grid of `rockGrid.cell` cells, each with a flag for every
+ * `rockGrid.layer` metres up to the highest rim, set where some mass fills it at that height. Each mass
+ * fills a layer with the outline it rises through nearest that height, so overhangs stand where they are.
+ */
+const rockSpace = (context: ChunkContext, feet: readonly RockFoot[]): { cells: number; filled: Uint8Array } => {
+    const { cell, layer } = rockGrid;
+    const cells = Math.round(context.size / cell);
+    const layers = Math.ceil(highestRim / layer);
+    const filled = new Uint8Array(cells * cells * layers);
+    const span = (low: number, high: number): Vec2 => [
+        Math.max(0, Math.floor(low / cell)),
+        Math.min(cells, Math.ceil(high / cell)),
+    ];
+    for (const { rings, top } of feet) {
+        for (let level = 0; level < layers && (level + 0.5) * layer < top; level++) {
+            const height = (level + 0.5) * layer;
+            const { outline } = rings.reduce((best, ring) =>
+                Math.abs(ring.y - height) < Math.abs(best.y - height) ? ring : best,
+            );
+            const { x0, z0, x1, z1 } = boundsOf(outline);
+            const [[i0, i1], [j0, j1]] = [span(x0, x1), span(z0, z1)];
+            for (let i = i0; i < i1; i++)
+                for (let j = j0; j < j1; j++)
+                    if (pointInPolygon([(i + 0.5) * cell, (j + 0.5) * cell], outline))
+                        filled[i + cells * (j + cells * level)] = 1;
+        }
+    }
+    return { cells, filled };
+};
+
+/**
+ * The way the sun comes down to `point`, judged roughly by the rock: the lowest height over it, by the
+ * metre, that the sun reaches with no rock in its way, and the height it comes into the canyon at, where
+ * the last rock it passes stops. Past the chunk's edges the canyon is taken to run on as it meets them.
+ * The sun's own shadows settle what this misses.
+ */
+const sunPath = (space: { cells: number; filled: Uint8Array }, point: Vec2): { lowest: number; lip: number } => {
+    const { cell, layer } = rockGrid;
+    const { cells, filled } = space;
+    const layers = filled.length / (cells * cells);
+    const [sx, sy, sz] = worldConfig.sunDirection;
+    const index = (value: number) => clamp(value, 0, cells - 1);
+    // The height a ray rising from `start` comes clear of the last rock beside it, or none if rock stops it.
+    const climb = (start: number): number | undefined => {
+        let clear = start;
+        for (let rise = 0; start + rise < layers * layer; rise += cell / 2) {
+            const level = Math.floor((start + rise) / layer);
+            const i = Math.floor((point[0] + (sx / sy) * rise) / cell);
+            const j = Math.floor((point[1] + (sz / sy) * rise) / cell);
+            const rock = (di: number, dj: number) => filled[index(i + di) + cells * (index(j + dj) + cells * level)];
+            if (rock(0, 0)) return undefined;
+
+            if (rock(-1, 0) || rock(1, 0) || rock(0, -1) || rock(0, 1)) clear = start + rise;
+        }
+        return clear;
+    };
+    for (let start = 0; start < highestRim - 4; start += 1) {
+        const lip = climb(start);
+        if (lip !== undefined) return { lowest: start, lip: Math.max(lip + 1, start + 4) };
+    }
+    return { lowest: highestRim, lip: highestRim };
+};
 
 /** The trail with the most points, if any trail was laid. */
 const longest = (trails: readonly Trail[]): Trail | undefined =>
@@ -180,22 +261,40 @@ const wedgeChockstone = (context: ChunkContext, trails: readonly Trail[], hub: V
     }
 };
 
-/** Bars of sun slanting down through the seam of sky onto the trails, one of them at most each. */
-const sunBars = (context: ChunkContext, trails: readonly Trail[], count: number): void => {
-    const { random } = context;
-    const [sx, sy, sz] = worldConfig.sunDirection;
-    for (let bar = 0; bar < count && trails.length; bar++) {
-        const trail = random.pick(trails);
-        const landing = trail.points[random.integer(Math.min(8, trail.points.length - 1), trail.points.length - 1)];
-        const top = [14, 11, 8].find((height) => {
-            const x = landing[0] + (sx / sy) * height;
-            const z = landing[1] + (sz / sy) * height;
-            return x > 1 && x < context.size - 1 && z > 1 && z < context.size - 1;
-        });
-        if (top === undefined) continue;
+/** Every point along the trails, for the sun to light. */
+const pointsOf = (trails: readonly Trail[]): Vec2[] => trails.flatMap((trail) => trail.points);
 
-        const center: Vec2 = [landing[0] + (sx / sy) * top, landing[1] + (sz / sy) * top];
-        addSunShaft(context, rectAround(center, random.range(0.45, 0.7), random.range(0.7, 1.2)), top);
+/** Points over a court of sand `radius` across round `hub`, a metre and a half apart. */
+const courtPoints = (hub: Vec2, radius: number): Vec2[] => {
+    const points: Vec2[] = [];
+    for (let dx = -radius; dx <= radius; dx += 1.5)
+        for (let dz = -radius; dz <= radius; dz += 1.5)
+            if (Math.hypot(dx, dz) < radius - 0.8) points.push([hub[0] + dx, hub[1] + dz]);
+    return points;
+};
+
+/**
+ * Sunlight falling into the canyon in up to `count` beams, over those of `points` it reaches deepest,
+ * five metres apart at least. Each comes over the lip of the walls along the sun and slants down until
+ * the rock stops it, or the sand does where the canyon runs open along the sun.
+ */
+const sunInto = (context: ChunkContext, feet: readonly RockFoot[], points: readonly Vec2[], count: number): void => {
+    const space = rockSpace(context, feet);
+    const rim = meanTop(feet);
+    const paths = points
+        .map((point) => ({ point, ...sunPath(space, point) }))
+        .filter(({ lowest, lip }) => lip - lowest > 4)
+        .sort((a, b) => a.lowest - b.lowest);
+    const chosen: Vec2[] = [];
+    for (const { point, lowest, lip } of paths) {
+        if (chosen.length >= count) break;
+        if (chosen.some((other) => Math.hypot(other[0] - point[0], other[1] - point[1]) < 5)) continue;
+
+        chosen.push(point);
+        // From no lower than the walls' rim, and a little past where the sun seems to stop, for what the
+        // rough grid misses.
+        const span = { top: Math.max(lip, rim), bottom: Math.max(0, lowest - 2) };
+        addShadowedSunShaft(context, [point[0], lowest, point[1]], span, 1.3, 'canyonSunShaft');
     }
 };
 
@@ -215,11 +314,11 @@ const slot: Archetype = {
         const reach = half + 0.45;
         const hub: Vec2 = [size / 2 + random.range(-2.5, 2.5), size / 2 + random.range(-2.5, 2.5)];
         const trails = layTrails(context, hub, half);
-        cutSlot(context, [...trailKeepouts(trails, reach), discKeepout(hub, reach, true)]);
+        const feet = cutSlot(context, [...trailKeepouts(trails, reach), discKeepout(hub, reach, true)]);
         if (random.chance(0.65)) wedgeChockstone(context, trails, hub, reach);
         driftSand(context, trails, reach, random.integer(3, 6));
         if (random.chance(0.5)) leanBranch(context, trails, reach);
-        sunBars(context, trails, random.integer(1, 2));
+        sunInto(context, feet, pointsOf(trails), 3);
     },
 };
 
@@ -301,7 +400,7 @@ const wash: Archetype = {
             ragged(context, poolCenter, [random.range(1.35, 1.6), random.range(1.05, 1.3)], { turn: angle }),
             { depth: 0.4, rim: strataOf(context).at(-1) ?? 'canyonRockPale', water: 'canyonWater', bed: 'canyonSand' },
         );
-        cutSlot(context, [...trailKeepouts(trails, half + 0.45), discKeepout(hub, radius)], 15);
+        const feet = cutSlot(context, [...trailKeepouts(trails, half + 0.45), discKeepout(hub, radius)], 15);
         wornChute(context, hub, radius, angle);
         placement.reserve(rectAround(hub, 1.7));
         for (let boulder = random.integer(4, 9); boulder > 0; boulder--) {
@@ -311,17 +410,7 @@ const wash: Archetype = {
                 addBoulder(context, at, girth, random.pick(strataOf(context)));
         }
         driftSand(context, trails, half + 0.45, random.integer(1, 3));
-        const [sx, sy, sz] = worldConfig.sunDirection;
-        const top = [12, 10, 8].find((height) => {
-            const [x, z] = [poolCenter[0] + (sx / sy) * height, poolCenter[1] + (sz / sy) * height];
-            return x > 1 && x < context.size - 1 && z > 1 && z < context.size - 1;
-        });
-        if (top !== undefined)
-            addSunShaft(
-                context,
-                rectAround([poolCenter[0] + (sx / sy) * top, poolCenter[1] + (sz / sy) * top], 1.1),
-                top,
-            );
+        sunInto(context, feet, [...courtPoints(hub, radius), ...pointsOf(trails)], 3);
     },
 };
 
@@ -341,7 +430,11 @@ const arch: Archetype = {
         const trails = layTrails(context, hub, half);
         const height = random.range(9.5, 14);
         const rise = random.range(1.6, 3);
-        cutSlot(context, [...trailKeepouts(trails, reach), discKeepout(hub, reach, true)], height + rise + 4);
+        const feet = cutSlot(
+            context,
+            [...trailKeepouts(trails, reach), discKeepout(hub, reach, true)],
+            height + rise + 4,
+        );
         const trail = longest(trails);
         const middle = trail && Math.floor(trail.points.length / 2);
         if (
@@ -363,7 +456,7 @@ const arch: Archetype = {
         }
         driftSand(context, trails, reach, random.integer(2, 5));
         if (random.chance(0.35)) leanBranch(context, trails, reach);
-        sunBars(context, trails, random.integer(1, 2));
+        sunInto(context, feet, pointsOf(trails), 3);
     },
 };
 
@@ -373,17 +466,6 @@ const openCourt = (context: ChunkContext, radius: number): { hub: Vec2; trails: 
     const hub: Vec2 = [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)];
     context.flatten(rectAround(hub, radius + 0.6));
     return { hub, trails: layTrails(context, hub, 0.65) };
-};
-
-/** A bar of sun slanting down to land at `landing`, if the slant from some height still falls inside the chunk. */
-const sunOn = (context: ChunkContext, landing: Vec2, radius: number): void => {
-    const [sx, sy, sz] = worldConfig.sunDirection;
-    const top = [12, 10, 8].find((height) => {
-        const [x, z] = [landing[0] + (sx / sy) * height, landing[1] + (sz / sy) * height];
-        return x > 1 && x < context.size - 1 && z > 1 && z < context.size - 1;
-    });
-    if (top !== undefined)
-        addSunShaft(context, rectAround([landing[0] + (sx / sy) * top, landing[1] + (sz / sy) * top], radius), top);
 };
 
 /**
@@ -400,7 +482,7 @@ const ladderSlot: Archetype = {
         const reach = half + 0.45;
         const hub: Vec2 = [size / 2 + random.range(-2.5, 2.5), size / 2 + random.range(-2.5, 2.5)];
         const trails = layTrails(context, hub, half);
-        cutSlot(context, [...trailKeepouts(trails, reach), discKeepout(hub, reach, true)]);
+        const feet = cutSlot(context, [...trailKeepouts(trails, reach), discKeepout(hub, reach, true)]);
         const dreamy = random.chance(0.25);
         for (let ladder = random.integer(2, 4); ladder > 0 && trails.length; ladder--) {
             const trail = random.pick(trails);
@@ -436,7 +518,7 @@ const ladderSlot: Archetype = {
         }
         driftSand(context, trails, reach, random.integer(2, 4));
         if (random.chance(0.4)) leanBranch(context, trails, reach);
-        sunBars(context, trails, random.integer(1, 2));
+        sunInto(context, feet, pointsOf(trails), 3);
     },
 };
 
@@ -479,7 +561,7 @@ const hangingGarden: Archetype = {
             if (placement.claim(rectAround(at, girth + 0.4)))
                 addBoulder(context, at, girth, random.pick(strataOf(context)));
         }
-        sunOn(context, poolCenter, 1.2);
+        sunInto(context, feet, [...courtPoints(hub, radius), ...pointsOf(trails)], 3);
     },
 };
 
@@ -532,7 +614,7 @@ const pictographWall: Archetype = {
                 addAnimalSkull(context, { position: point, turns: randomTurns(random), pose: askew(random, 0.6) });
         }
         driftSand(context, trails, reach, random.integer(2, 4));
-        sunBars(context, trails, random.integer(1, 2));
+        sunInto(context, feet, pointsOf(trails), 3);
     },
 };
 
@@ -550,7 +632,7 @@ const dryFall: Archetype = {
         const { hub, trails } = openCourt(context, radius);
         const angle = clearestAngle(context, hub, trails);
         const second = clearestAngle(context, hub, trails, [angle]);
-        cutSlot(context, [...trailKeepouts(trails, 1.1), discKeepout(hub, radius)], 17);
+        const feet = cutSlot(context, [...trailKeepouts(trails, 1.1), discKeepout(hub, radius)], 17);
         wornChute(context, hub, radius, angle, 1.2);
         wornChute(context, hub, radius, second, 0.6);
         placement.reserve(rectAround(hub, 1.7));
@@ -573,7 +655,7 @@ const dryFall: Archetype = {
             else addBoulder(context, at, random.range(0.3, 0.7), random.pick(strataOf(context)));
         }
         driftSand(context, trails, 1.1, random.integer(1, 3));
-        sunOn(context, basin, 1.3);
+        sunInto(context, feet, [...courtPoints(hub, radius), ...pointsOf(trails)], 3);
         beastAmong(context, 0.25);
     },
 };
@@ -605,7 +687,7 @@ const ropeGorge: Archetype = {
         });
         const [from, to] = [frame.point(bridgeAt, across - 1.2), frame.point(bridgeAt, across + width + 1.2)];
         addPlankBridge(context, from, to, 1.2, 'rope');
-        cutSlot(
+        const feet = cutSlot(
             context,
             [
                 ...trailKeepouts(trails, 1.25),
@@ -616,7 +698,7 @@ const ropeGorge: Archetype = {
             ],
             16,
         );
-        sunBars(context, trails, random.integer(1, 2));
+        sunInto(context, feet, pointsOf(trails), 3);
     },
 };
 
@@ -633,7 +715,7 @@ const hoodooGarden: Archetype = {
         const radius = random.range(5.2, 6.2);
         const { hub, trails } = openCourt(context, radius);
         const strata = strataOf(context);
-        cutSlot(context, [...trailKeepouts(trails, 1.1), discKeepout(hub, radius)], 15);
+        const feet = cutSlot(context, [...trailKeepouts(trails, 1.1), discKeepout(hub, radius)], 15);
         placement.reserve(rectAround(hub, 1.5));
         const dreamy = random.chance(0.3);
         for (let attempt = 0, placed = 0, wanted = random.integer(5, 9); attempt < 40 && placed < wanted; attempt++) {
@@ -660,7 +742,7 @@ const hoodooGarden: Archetype = {
             if (placement.isFree(rectAround(at, 0.4)))
                 addAnimalSkull(context, { position: at, turns: randomTurns(random), pose: askew(random, 0.6) });
         }
-        sunOn(context, hub, 1.2);
+        sunInto(context, feet, [...courtPoints(hub, radius), ...pointsOf(trails)], 3);
         beastAmong(context, 0.45);
     },
 };

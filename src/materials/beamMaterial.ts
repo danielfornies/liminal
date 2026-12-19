@@ -17,8 +17,9 @@ import type { SharedUniforms } from './sharedUniforms';
 
 /**
  * A slanting beam of light through dusty air, drawn as the box it fills: each pixel adds up the glow
- * along its view ray through the box, so the beam has no faces or edges, only soft sides.
- * `origin` is the world corner of the beam's chunk.
+ * along its view ray through the box, so the beam has no faces or edges, only soft sides. A shadowed
+ * beam glows only where the sun's shadow map says the sun reaches. `origin` is the world corner of the
+ * beam's chunk.
  */
 export const createBeamMaterial = (spec: VolumeSpec, shared: SharedUniforms, beam: Beam, origin: Vec2) =>
     new ShaderMaterial({
@@ -32,7 +33,10 @@ export const createBeamMaterial = (spec: VolumeSpec, shared: SharedUniforms, bea
             u_boxMin: { value: new Vector3(beam.rect.x0 + origin[0], beam.bottom, beam.rect.z0 + origin[1]) },
             u_boxMax: { value: new Vector3(beam.rect.x1 + origin[0], beam.top, beam.rect.z1 + origin[1]) },
             u_shear: { value: new Vector2(...beam.shear) },
+            u_sunShadow: shared.u_sunShadow,
+            u_sunShadowMatrix: shared.u_sunShadowMatrix,
         },
+        defines: beam.shadowed ? { SUN_SHADOWED: '' } : {},
         vertexShader: beamVertex,
         fragmentShader: beamFragment,
         transparent: true,

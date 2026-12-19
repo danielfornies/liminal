@@ -1,4 +1,6 @@
+import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { rectAround } from '../../shared/rect';
 import type { Rect, Vec3 } from '../../types/geometry';
 import { type LightBehavior, steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
@@ -18,6 +20,24 @@ export const addSunShaft = (
     material: MaterialKey = 'sunShaft',
     glazing?: { spacing: number; barHeight: number },
 ): void => context.addBeam(rect, top, material, glazing);
+
+/**
+ * Sunlight slanting down along the sun through the point `through`, from `top` to `bottom`, `half` metres
+ * either side. It glows only where the sun's own shadows let it through, so rock, roofs and overhangs cut
+ * it to their shape, and the sun itself lights the ground where it lands.
+ */
+export const addShadowedSunShaft = (
+    context: ChunkContext,
+    through: Vec3,
+    { top, bottom }: { top: number; bottom: number },
+    half: number,
+    material: MaterialKey = 'sunShaft',
+): void => {
+    const [sx, sy, sz] = worldConfig.sunDirection;
+    const [x, y, z] = through;
+    const rise = top - y;
+    context.addShadowedBeam(rectAround([x + (sx / sy) * rise, z + (sz / sy) * rise], half), top, bottom, material);
+};
 
 /**
  * A cone of glowing air under a lamp: from `apex` down to the ground, `radius` wide at the bottom, and
