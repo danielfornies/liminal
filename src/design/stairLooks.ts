@@ -697,6 +697,32 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             guard: bars('metalRust'),
         },
     ],
+    forest: [
+        {
+            material: 'plankOld',
+            finish: { form: 'slatted', trim: 'plankOld' },
+            guard: timber('plankOld'),
+            weight: 2,
+        },
+        { material: 'mossStone', finish: { form: 'hewn' }, guard: timber('plankOld') },
+    ],
+    field: [
+        { material: 'concrete', finish: { form: 'block' }, guard: timber('bleachedWood') },
+        {
+            material: 'bleachedWood',
+            finish: { form: 'open', trim: 'bleachedWood' },
+            guard: timber('bleachedWood'),
+        },
+    ],
+    fair: [
+        { material: 'plankOld', finish: { form: 'slatted', trim: 'metalRust' }, guard: timber('plankOld'), weight: 2 },
+        {
+            material: 'grating',
+            sideMaterial: 'metalRust',
+            finish: { form: 'open', trim: 'metalRust' },
+            guard: bars('metalRust'),
+        },
+    ],
     desert: [
         { material: 'sandstone', finish: { form: 'block' }, guard: parapet('sandstone', 0.85) },
         {

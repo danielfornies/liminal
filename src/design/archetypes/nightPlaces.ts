@@ -1,4 +1,4 @@
-import { addBareBulb } from '../../construction/elements/lighting';
+import { addBulb } from '../../construction/elements/lighting';
 import { polar } from '../../construction/elements/organic';
 import { addPool, addRoundPool } from '../../construction/elements/pool';
 import { addSkylight } from '../../construction/elements/structure';
@@ -175,7 +175,7 @@ const sunkenCabins: Archetype = {
         context.withoutSeats(() =>
             addSpaStool(context, { position: [size / 2 + 3, size / 2], turns: randomTurns(random), elevation: -depth }),
         );
-        addBareBulb(context, [size / 2, ceilingHeight - 2.6, size / 2], {
+        addBulb(context, [size / 2, ceilingHeight - 2.6, size / 2], {
             material: 'poolLightDim',
             candela: 5,
             cableTop: ceilingHeight,

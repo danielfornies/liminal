@@ -2,7 +2,7 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { addDeckBlock, deckBlockPassage, deckBlockSides } from '../../construction/elements/decks';
 import { addNeonTube, addRailing } from '../../construction/elements/fittings';
-import { addBareBulb, addGlow } from '../../construction/elements/lighting';
+import { addBulb, addGlow } from '../../construction/elements/lighting';
 import { addLightCone } from '../../construction/elements/lightVolumes';
 import { addEdgeGuard, addShaft, addSlab } from '../../construction/elements/organic';
 import { addPlatform } from '../../construction/elements/platforms';
@@ -438,7 +438,7 @@ const subwayTrench = (context: ChunkContext, frame: AxisFrame): void => {
     }
     for (const along of [roof0 + 1.2, roof1 - 1.2]) {
         const [x, z] = frame.point(along, middle);
-        addBareBulb(context, [x, -0.68, z], {
+        addBulb(context, [x, -0.68, z], {
             material: 'tube',
             candela: 5,
             state: random.chance(0.3) ? 'flickering' : 'lit',
@@ -619,7 +619,7 @@ const washingCourt: Archetype = {
                 fireEscape(context, side, random.range(1.5, size - 5.5));
         }
         const bulb: Vec3 = [size / 2 + random.range(-1, 1), 4.8, size / 2 + random.range(-1, 1)];
-        addBareBulb(context, bulb, {
+        addBulb(context, bulb, {
             material: 'bulbWarm',
             candela: 14,
             state: random.chance(0.3) ? 'flickering' : 'lit',
@@ -671,7 +671,7 @@ const loadingBay: Archetype = {
         );
         for (let light = 0; light < 2; light++) {
             const [x, z] = pointOnSide(context, side, 3 + light * 6, 0.4);
-            addBareBulb(context, [x, 3.4, z], {
+            addBulb(context, [x, 3.4, z], {
                 material: 'bulbWarm',
                 candela: 9,
                 state: random.chance(0.3) ? 'flickering' : 'lit',
@@ -717,7 +717,7 @@ const garageRow: Archetype = {
                 );
             }
             const [lx, lz] = pointOnSide(context, side, along, 0.3);
-            addBareBulb(context, [lx, 2.9, lz], {
+            addBulb(context, [lx, 2.9, lz], {
                 material: 'bulbWarm',
                 candela: 7,
                 state: random.chance(0.35) ? 'dead' : 'lit',
@@ -839,7 +839,7 @@ const bikeShed: Archetype = {
             else if (kind === 'drum') addDrum(context, placement);
             else addScooter(context, placement);
         });
-        addBareBulb(context, [shed.x0 + 3.5, roofHeight - 0.1, shed.z0 + 2], {
+        addBulb(context, [shed.x0 + 3.5, roofHeight - 0.1, shed.z0 + 2], {
             material: 'bulbWarm',
             candela: 8,
             cableTop: roofHeight,
@@ -870,7 +870,7 @@ const escapeWell: Archetype = {
         const frame = axisFrame(preferredAxis(context));
         washingLines(context, frame, [random.range(5, 11)]);
         const top = Math.min(context.ceilingHeight, 12);
-        addBareBulb(context, [size / 2, 3.2, size / 2], {
+        addBulb(context, [size / 2, 3.2, size / 2], {
             material: 'bulbWarm',
             candela: 16,
             cableTop: top,

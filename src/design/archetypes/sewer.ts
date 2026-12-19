@@ -2,7 +2,7 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf, wallFacePoint } from '../../construction/edgeFrame';
 import { addDescendingShaft } from '../../construction/elements/descent';
 import { addRailing } from '../../construction/elements/fittings';
-import { addBareBulb, addGlow, behaviorOf, type FixtureState } from '../../construction/elements/lighting';
+import { addBulb, addGlow, behaviorOf, type FixtureState } from '../../construction/elements/lighting';
 import { addLightCone } from '../../construction/elements/lightVolumes';
 import { addPathGuard } from '../../construction/elements/organic';
 import { addPool, type PoolFinish } from '../../construction/elements/pool';
@@ -472,7 +472,7 @@ const stormCistern: Archetype = {
                 0.025,
                 5,
             );
-            addBareBulb(context, position, { material: 'sewerLamp', candela: 6, state });
+            addBulb(context, position, { material: 'sewerLamp', candela: 6, state });
         }
         for (let leak = 0; leak < random.integer(2, 3); leak++)
             addStreetLeak(context, [random.range(3.4, 10.2), random.range(3, 9)], [1.1, 0.8], 'cisternBeam');
@@ -581,15 +581,11 @@ const sewerCascade: Archetype = {
         addWeirTower(context, [size / 2, size / 2], depth);
         for (let level = 1; level * 4.5 < depth; level++) {
             const [x, z] = corners[level % 4];
-            addBareBulb(
-                context,
-                [x + (x < size / 2 ? 0.5 : -0.5), -level * 4.5 + 2.2, z + (z < size / 2 ? 0.5 : -0.5)],
-                {
-                    material: 'sewerLamp',
-                    candela: 7,
-                    state: fixtureState(random, { flickering: 0.25, dead: 0.3 }),
-                },
-            );
+            addBulb(context, [x + (x < size / 2 ? 0.5 : -0.5), -level * 4.5 + 2.2, z + (z < size / 2 ? 0.5 : -0.5)], {
+                material: 'sewerLamp',
+                candela: 7,
+                state: fixtureState(random, { flickering: 0.25, dead: 0.3 }),
+            });
         }
         wallPipes(context, sides, [2.4, 3.2]);
         workLamps(context, sides, [3, 13], 2.8);

@@ -779,7 +779,7 @@ const cageStore: Archetype = {
             }
         for (let col = 0; col < 2; col++)
             addColumn(context, [size / 2 + (col ? 3 : -3), size / 2], {
-                style: 'square',
+                style: 'bare',
                 radius: 0.25,
                 material: 'concrete',
             });

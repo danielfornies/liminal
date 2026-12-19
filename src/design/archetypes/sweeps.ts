@@ -1,6 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf } from '../../construction/edgeFrame';
-import { addBareBulb, addPendant, ceilingFixture, type FixtureState } from '../../construction/elements/lighting';
+import { addBulb, addPendant, ceilingFixture, type FixtureState } from '../../construction/elements/lighting';
 import { buildSweep, type Swept, type WayField, wallNormal, windowsAlong } from '../../construction/elements/sweep';
 import { addStreetLamp } from '../../construction/props/cityProps';
 import { addFlushLight } from '../../construction/props/grandProps';
@@ -443,8 +443,7 @@ const lightWay = (context: ChunkContext, style: SweepStyle, plan: Plan, swept: S
             const [nx, nz] = perpendicular(heading);
             if (lamp === 'street')
                 addStreetLamp(context, { position: at, turns: 0, pose: { yaw: Math.atan2(nx, nz) } }, { state });
-            else
-                addBareBulb(context, [at[0], Math.min(3, ceilingHeight - 0.5), at[1]], { state, material: style.bulb });
+            else addBulb(context, [at[0], Math.min(3, ceilingHeight - 0.5), at[1]], { state, material: style.bulb });
         }
         return;
     }
@@ -461,7 +460,7 @@ const lightWay = (context: ChunkContext, style: SweepStyle, plan: Plan, swept: S
             if (state !== 'dead') addPendant(context, at, Math.min(ceilingHeight - 1, 3.4));
         } else {
             const height = Math.min(ceilingHeight - 0.6, 3.2);
-            addBareBulb(context, [at[0], height, at[1]], { state, cableTop: ceilingHeight, material: style.bulb });
+            addBulb(context, [at[0], height, at[1]], { state, cableTop: ceilingHeight, material: style.bulb });
         }
     }
 };

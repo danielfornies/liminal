@@ -2,7 +2,7 @@ import type { ChunkContext } from '../construction/ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../construction/edgeFrame';
 import { addFloorBreach, addWallBreach, type BreachSense } from '../construction/elements/breach';
 import { addFalseDoor } from '../construction/elements/doors';
-import { addBareBulb } from '../construction/elements/lighting';
+import { addBulb } from '../construction/elements/lighting';
 import { addPool } from '../construction/elements/pool';
 import { addFlight } from '../construction/elements/stairs';
 import {
@@ -612,7 +612,7 @@ const stairToNowhere = (context: ChunkContext, random: SeededRandom): boolean =>
     });
     if (random.chance(0.45)) {
         const [x, z] = [start[0] + dx * (length - 0.4), start[1] + dz * (length - 0.4)];
-        addBareBulb(context, [x, rise + 2.3, z], { cableTop: context.isOutdoor ? 60 : context.ceilingHeight });
+        addBulb(context, [x, rise + 2.3, z], { cableTop: context.isOutdoor ? 60 : context.ceilingHeight });
     }
     return true;
 };
@@ -895,13 +895,13 @@ const strayChandelier = (context: ChunkContext, random: SeededRandom): boolean =
     return true;
 };
 
-/** A bare bulb at head height on a cable that rises out of sight. */
+/** A lamp at head height on a cable that rises out of sight. */
 const endlessCable = (context: ChunkContext, random: SeededRandom): boolean => {
     const position = claimFreeSpot(context, random, [0.3, 0.3], { clearance: 0.3 });
     if (!position) return false;
 
     const ground = context.groundHeight(position);
-    addBareBulb(context, [position[0], ground + random.range(1.95, 2.4), position[1]], {
+    addBulb(context, [position[0], ground + random.range(1.95, 2.4), position[1]], {
         cableTop: context.isOutdoor ? 80 : context.ceilingHeight,
         state: random.chance(0.3) ? 'flickering' : 'lit',
         candela: random.range(4, 7),

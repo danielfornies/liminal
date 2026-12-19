@@ -10,7 +10,7 @@ import {
     type TerraceStyle,
     wallFrame,
 } from '../../construction/elements/levels';
-import { addBareBulb, addPendant } from '../../construction/elements/lighting';
+import { addBulb, addPendant } from '../../construction/elements/lighting';
 import { addPool } from '../../construction/elements/pool';
 import { addSkylight } from '../../construction/elements/structure';
 import { addStreetLamp } from '../../construction/props/cityProps';
@@ -32,50 +32,43 @@ import { fixtureState, gridCenters } from './recipes';
 const storey = 4.5;
 
 /** Balconies and stairs in a zone's own finish; zones without one take their floor, walls and ceiling. */
-const levelStyles: Partial<Record<ZoneId, Partial<LevelStyle>>> = {
+const levelStyles: Partial<Record<ZoneId, Partial<Omit<LevelStyle, 'guard'>>>> = {
     spa: {
         floor: 'spaFloor',
         fascia: 'marbleWhite',
         underside: 'plaster',
-        guard: { style: 'railing', material: 'brass' },
         stair: { width: 1.4, material: 'marbleWhite' },
     },
     service: {
         floor: 'concrete',
         fascia: 'concrete',
-        guard: { style: 'railing', material: 'paintYellow' },
         stair: { width: 1.2, material: 'concrete' },
         depth: 1.8,
     },
-    nightPools: { guard: { style: 'glass', material: 'metalDark' }, stair: { width: 1.4, material: 'nightDeck' } },
+    nightPools: { stair: { width: 1.4, material: 'nightDeck' } },
     office: {
         fascia: 'plaster',
-        guard: { style: 'glass', material: 'metalPaint' },
         stair: { width: 1.3, material: 'concrete' },
     },
     hotel: {
         fascia: 'woodPanel',
-        guard: { style: 'glass', material: 'brass' },
         stair: { width: 1.3, material: 'woodPanel' },
     },
     palace: {
         fascia: 'marbleWhite',
-        guard: { style: 'railing', material: 'brass' },
         stair: { width: 1.6, material: 'marbleWhite' },
         depth: 2.8,
     },
     brutalist: {
-        guard: { style: 'parapet', material: 'boardConcrete', height: 0.95 },
         stair: { width: 1.5, material: 'boardConcrete' },
         depth: 2.8,
         thickness: 0.6,
     },
-    parking: { guard: { style: 'parapet', material: 'garageConcrete' }, stair: { width: 1.2, material: 'concrete' } },
-    poolrooms: { guard: { style: 'parapet', material: 'dreamWall' }, stair: { width: 1.4, material: 'dreamFloor' } },
+    parking: { stair: { width: 1.2, material: 'concrete' } },
+    poolrooms: { stair: { width: 1.4, material: 'dreamFloor' } },
     sewer: {
         floor: 'sewerConcrete',
         fascia: 'sewerBrick',
-        guard: { style: 'railing', material: 'metalRust' },
         stair: { width: 1.2, material: 'sewerConcrete' },
     },
     // Ledges of the rock itself, a waist-high lip of it at their edge, steps worn into it.
@@ -83,7 +76,6 @@ const levelStyles: Partial<Record<ZoneId, Partial<LevelStyle>>> = {
         floor: 'caveFloor',
         fascia: 'caveRock',
         underside: 'caveRock',
-        guard: { style: 'parapet', material: 'caveRock', height: 0.85 },
         stair: { width: 1.5, material: 'caveRock' },
         thickness: 0.7,
     },
@@ -91,7 +83,6 @@ const levelStyles: Partial<Record<ZoneId, Partial<LevelStyle>>> = {
         floor: 'canyonSand',
         fascia: 'canyonRock',
         underside: 'canyonRock',
-        guard: { style: 'parapet', material: 'canyonRock', height: 0.85 },
         stair: { width: 1.5, material: 'canyonRock' },
         thickness: 0.7,
     },
@@ -99,19 +90,19 @@ const levelStyles: Partial<Record<ZoneId, Partial<LevelStyle>>> = {
 
 const levelStyleFor = (context: ChunkContext): LevelStyle => {
     const { materials } = context.info.zone;
+    const look = stairLookFor(context);
     const base: LevelStyle = {
         floor: materials.floor,
         fascia: materials.wallUpper,
         underside: materials.ceiling,
-        guard: { style: 'railing', material: 'metalDark' },
+        // Each room's stairs take one of its zone's looks, and its balconies the same guard.
+        guard: look.guard,
         stair: { width: 1.3, material: materials.floor },
         depth: 2.2,
         thickness: 0.45,
         ...levelStyles[context.info.record.zone],
     };
-    // Each room's stairs take one of its zone's looks, and its balconies the same guard.
-    const look = stairLookFor(context);
-    return { ...base, guard: look.guard, stair: { ...base.stair, ...stairOf(look) } };
+    return { ...base, stair: { ...base.stair, ...stairOf(look) } };
 };
 
 /**
@@ -139,12 +130,12 @@ const hangPendants = (context: ChunkContext, heights: Vec2, count: number): void
     }
 };
 
-/** A bare bulb over each balcony, near the wall, so every floor of the hall has its own light. */
+/** A lamp in the zone's fitting over each balcony, near the wall, so every floor of the hall has its own light. */
 const lightBalconies = (context: ChunkContext, openings: readonly RaisedOpening[], style: LevelStyle): void => {
     for (const { side, level, span } of openings.slice(0, 4)) {
         const [x, z] = wallFrame(side).point((span[0] + span[1]) / 2, style.depth * 0.5);
         const state = fixtureState(context.random, { flickering: 0.15, dead: 0.1 }, context.blackoutAt([x, z]));
-        addBareBulb(context, [x, level + 2.6, z], { state, cableTop: level + 3.2 });
+        addBulb(context, [x, level + 2.6, z], { state, cableTop: level + 3.2 });
     }
 };
 
@@ -352,7 +343,7 @@ const terraceStyleFor = (context: ChunkContext): TerraceStyle => {
     return {
         top: context.info.record.zone === 'street' ? 'concrete' : materials.floor,
         wall: materials.wallLower,
-        guard: { style: 'railing', material: 'metalDark' },
+        guard: stairLookFor(context).guard,
         depth: 2.6,
         stairWidth: 2.2,
     };

@@ -1,7 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { edgeAxis } from '../../construction/edgeFrame';
 import { addDeckBlock, deckBlockPassage, deckBlockSides } from '../../construction/elements/decks';
-import { addBareBulb, addGlow, behaviorOf, type FixtureState } from '../../construction/elements/lighting';
+import { addBulb, addGlow, behaviorOf, type FixtureState } from '../../construction/elements/lighting';
 import { addEdgeGuard, addSlab } from '../../construction/elements/organic';
 import { addPlatform } from '../../construction/elements/platforms';
 import { addFlight } from '../../construction/elements/stairs';
@@ -398,7 +398,7 @@ const underDeck = (context: ChunkContext, frame: AxisFrame, along: number, lanes
     }
     for (const across of [6.5, 9.5]) {
         const [x, z] = frame.point(along, across);
-        addBareBulb(context, [x, deckHeight - 0.75, z], {
+        addBulb(context, [x, deckHeight - 0.75, z], {
             material: 'sodium',
             candela: 9,
             state: lampState(context),

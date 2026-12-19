@@ -2,7 +2,7 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { wallFacePoint } from '../../construction/edgeFrame';
 import { addBacklitCeiling, letDaylightIn } from '../../construction/elements/backlit';
 import { addDescendingShaft } from '../../construction/elements/descent';
-import { addBareBulb, addGlow, addTubeLight } from '../../construction/elements/lighting';
+import { addBulb, addGlow, addTubeLight } from '../../construction/elements/lighting';
 import { addEdgeGuard, addPathGuard, addSlab, arcPath, polar } from '../../construction/elements/organic';
 import { addHelixRamp } from '../../construction/elements/ramps';
 import { circlePoints } from '../../construction/elements/rotunda';
@@ -159,7 +159,7 @@ const bayRow = (context: ChunkContext, frame: AxisFrame, row: BayRow, start: num
         paint(context, frame.rect([along - 0.05, along + 0.05], [row.across[0] + 0.4, row.across[1] - 0.2]));
         if (index === 2 || index === 4) {
             addColumn(context, frame.point(along, laneEdge + row.nose * 0.45), {
-                style: 'square',
+                style: 'bare',
                 radius: 0.3,
                 material: 'garageConcrete',
             });
@@ -428,7 +428,7 @@ const helixRamp: Archetype = {
         for (const level of [0.3, 0.75]) {
             const angle = entry + direction * turns * Math.PI * 2 * level + direction * 0.6;
             const [x, z] = polar(center, angle, core + 0.12);
-            addBareBulb(context, [x, -depth * level + 1.9, z], { material: 'sodium', candela: 6 });
+            addBulb(context, [x, -depth * level + 1.9, z], { material: 'sodium', candela: 6 });
         }
         addTubesAround(context, center, radius + 0.6);
     },

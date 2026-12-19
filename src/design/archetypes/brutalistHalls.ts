@@ -227,7 +227,7 @@ const waffleHall: Archetype = {
         });
         for (const x of [4, 12])
             for (const z of [4, 12]) {
-                addColumn(context, [x, z], { style: 'round', radius: 0.5, material: 'hallBush' });
+                addColumn(context, [x, z], { style: 'shaft', radius: 0.5, material: 'hallBush' });
                 context.mesh.box(
                     'hallBush',
                     [x - 1.1, ceilingHeight - 0.9, z - 1.1],

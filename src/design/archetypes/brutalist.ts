@@ -9,7 +9,7 @@ import {
     raisedOpenings,
     wallFrame,
 } from '../../construction/elements/levels';
-import { addBareBulb } from '../../construction/elements/lighting';
+import { addBulb } from '../../construction/elements/lighting';
 import {
     addEdgeGuard,
     addPathGuard,
@@ -361,7 +361,7 @@ const pillarHall: Archetype = {
 
 /**
  * A square shaft falling out of sight, crossed corner to corner by a bridge, with a stair winding down
- * its walls past landings lit by bare bulbs to the floor of the room storeys below, through a passage
+ * its walls past landings lit by caged bulbs to the floor of the room storeys below, through a passage
  * from its foot.
  */
 const abyss: Archetype = {
@@ -464,10 +464,10 @@ const shaftLights = (context: ChunkContext, pit: Rect, depth: number): void => {
     for (let level = 1; level * 4.2 < depth; level++) {
         const [x, z] = corners[(level - 1) % 4];
         const state = random.chance(0.2) ? 'flickering' : 'lit';
-        addBareBulb(context, [x, -level * 4.2 + 2.1, z], { material: 'sodium', candela: 5, state });
+        addBulb(context, [x, -level * 4.2 + 2.1, z], { material: 'sodium', candela: 5, state });
     }
     const [cx, cz] = rectCenter(pit);
-    addBareBulb(context, [cx + 1.5, -depth + 2.6, cz - 1.5], {
+    addBulb(context, [cx + 1.5, -depth + 2.6, cz - 1.5], {
         material: 'bulbWarm',
         candela: 9,
         cableTop: -depth + 6,
@@ -604,9 +604,9 @@ const monolithStair: Archetype = {
         });
         bridgeToOpening(context, target, [top.end, top.heading], width);
         const [bx, bz] = polar(top.end, top.heading, 1.6);
-        addBareBulb(context, [bx, head + 2.4, bz], { material: 'sodium', candela: 7, cableTop: ceiling });
+        addBulb(context, [bx, head + 2.4, bz], { material: 'sodium', candela: 7, cableTop: ceiling });
         const [lx, lz] = polar(top.end, top.heading, 1.3);
-        addBareBulb(context, [lx, head - 1.6, lz], { material: 'sodium', candela: 8, cableTop: head - 0.5 });
+        addBulb(context, [lx, head - 1.6, lz], { material: 'sodium', candela: 8, cableTop: head - 0.5 });
         addTwistedColumn(context, at([4, 4]), random.range(0.9, 1.2), [0, ceiling], random.range(0.8, 1.6));
         const [mx, mz] = at([12.4, 12.4]);
         const monolith = [0, 1, 2, 3].map((corner) => polar([mx, mz], 0.5 + (corner + 0.5) * (Math.PI / 2), 1.3));
@@ -723,7 +723,7 @@ const galleryAtrium: Archetype = {
         for (const { rect } of gallery.strips) {
             const centre = rectCenter(rect);
             if (random.chance(0.7))
-                addBareBulb(context, [centre[0], height - thickness - 0.6, centre[1]], {
+                addBulb(context, [centre[0], height - thickness - 0.6, centre[1]], {
                     state: random.chance(0.3) ? 'flickering' : 'lit',
                     cableTop: height - thickness,
                 });
@@ -885,7 +885,7 @@ const storeCell = (context: ChunkContext, room: PlanRoom): void => {
 
 type CellKind = 'seminar' | 'carrels' | 'lecture' | 'store' | 'bare';
 
-/** One room off the concourse, lit by a bare bulb if it is lit at all. */
+/** One room off the concourse, lit by a caged bulb if it is lit at all. */
 const furnishConcourseRoom = (context: ChunkContext, room: PlanRoom, ceiling: number): void => {
     const { random } = context;
     const { short, long } = roomShape(room);
@@ -903,7 +903,7 @@ const furnishConcourseRoom = (context: ChunkContext, room: PlanRoom, ceiling: nu
     if (!random.chance(0.8)) return;
     const [x, z] = roomCentre(room);
     const state = fixtureState(random, { flickering: 0.15, dead: 0.2 }, context.blackoutAt([x, z]));
-    addBareBulb(context, [x, ceiling - random.range(0.6, 0.9), z], { state, cableTop: ceiling });
+    addBulb(context, [x, ceiling - random.range(0.6, 0.9), z], { state, cableTop: ceiling });
 };
 
 /**

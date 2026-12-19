@@ -21,7 +21,8 @@ the save, physics, doors and unease.
 | `oddities.ts`, `strangeness.ts` | Strange things in rooms, and the noise that says how strange a wing is |
 | `dressing.ts`, `artworks.ts`, `furnishings.ts`, `leftBehind.ts`, `seating.ts` | What every room is dressed with after it is built |
 | `groundCover.ts` | The grass and moss open land grows, and the young trees and ferns a wood sends out into the land beside it |
-| `stairLooks.ts` | Each zone's kinds of stair, in form and finish |
+| `stairLooks.ts` | Each zone's kinds of stair, in form and finish, and the guard of every rail its rooms leave to the builder |
+| `lampLooks.ts` | Each zone's pendant and bulb: a lantern in the palace, an enamel shade in the back-of-house, a ring of light in the megastructure |
 | `weather.ts` | What weather each open place can have, what each weather does, and how it turns |
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
 | `music.ts`, `musicLibrary.ts` | What music suits each zone, each recording's zones and moods, kindred moods, the timing and how the music gives way to recorded sounds; the library is written by the import script |

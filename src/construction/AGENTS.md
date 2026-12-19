@@ -109,22 +109,6 @@ levels:
   switchbacks, spiral stairs round a post or a well, and stairs winding down the walls of a shaft. Each
   zone's kinds of stair are chosen in `design/stairLooks.ts`.
 
-### Each place builds in its own idiom
-
-A spa stair and a megastructure stair must not be the same object in two materials. Besides the plain
-forms any builder uses, stairs, guards and columns have pieces that belong to one kind of place, and each
-zone's looks in `design/stairLooks.ts` lean on its own:
-
-| Place | Stairs (`stairs.ts`) | Guards (`organic.ts`) | Columns (`structure.ts`) |
-| --- | --- | --- | --- |
-| Megastructure | `monolith`: solid steps between massive cheeks, a seam of light along each cheek and under every riser | `seamed`: a thick parapet with a line of cold light along both faces | `pylon`: a stepped footing, a seam of light up each face, a haunch spreading into the slab |
-| Baths | `bullnose`: nosings that round over like a pool's edge | `tube`: one thick polished tube on far-spaced posts | |
-| Sauna | `slatted`: treads of spaced slats like a bench | `timber`: square posts, a broad handrail and a middle rail | |
-| Palace, hotel, amber halls | `curtail`: nosed steps on a bottom step swept out round both ends | `balustrade`: turned balusters between a plinth and a broad handrail | `round` and `square`, under a plaster capital |
-| Concrete halls | | | `bare`: a cast shaft from floor to slab, no base, no capital |
-
-A new zone gets looks of its own in `stairLooks.ts`. Where none of these suits it, give it a form, guard or
-column of its own here rather than reusing another place's signature.
 - `ramps.ts`: helical ramps whose turns pass over one another.
 - `rotunda.ts`: round rooms with gaps facing the chunk's openings, and domes with an oculus.
 - `basement.ts`: digs a storey under the whole chunk, with the slab above, a railed stairwell and a flight
@@ -146,6 +130,28 @@ column of its own here rather than reusing another place's signature.
 - `backlit.ts`: glass the sun shines through from somewhere unseen, on edge walls (`addBacklitWindow`,
   `letDaylightIn`), on any wall line (`addBacklitPanel`) and overhead (`addBacklitCeiling`). Each pane lights
   the room in front of it with daylight fill and marks it daylit.
+
+### Each place builds in its own idiom
+
+A spa stair and a megastructure stair must not be the same object in two materials. Besides the plain
+forms any builder uses, stairs, guards, columns and lamps have pieces that belong to one kind of place:
+
+| Place | Stairs (`stairs.ts`) | Guards (`organic.ts`) | Columns (`structure.ts`) | Lamps (`lighting.ts`) |
+| --- | --- | --- | --- | --- |
+| Megastructure | `monolith`: solid steps between massive cheeks, a seam of light along each cheek and under every riser | `seamed`: a thick parapet with a line of cold light along both faces | `pylon`: a stepped footing, a seam of light up each face, a haunch spreading into the slab | `halo`: a ring of cold light on three wires |
+| Spa, Tiled Dream | `bullnose`: nosings that round over like a pool's edge | `tube`: one thick polished tube on far-spaced posts | `round` (spa) | `globe`: an opal globe under a cap |
+| Night pools, arcade, Neon Rain | | | | `rod`: a glowing rod between two caps, pool-blue or neon |
+| Sauna, woods, fair | `slatted`: treads of spaced slats like a bench | `timber`: square posts, a broad handrail and a middle rail | | `slatted`: a box of wooden slats (sauna); `lantern` (woods) |
+| Palace, hotel, amber halls | `curtail`: nosed steps on a bottom step swept out round both ends | `balustrade`: turned balusters between a plinth and a broad handrail | `round` and `square`, under a plaster capital | `lantern`: glass between corner posts under a roof |
+| Concrete halls, car park, offices | | | `bare` and `shaft`: square and round cast shafts from floor to slab | `drum`: a cast or fabric drum over a diffuser (halls, offices) |
+| Back-of-house, streets, alleys, sewers, caves | | | | `enamel` shades and `cage` bulbs |
+
+Each zone's stair looks are in `design/stairLooks.ts`, and its pendant and bulb in `design/lampLooks.ts`. A
+room keeps one stair look, and every guard it leaves to the builder, naming neither a style nor a material,
+takes that look's guard: its balconies, bridges and pool edges are railed as its stairs are (`guardFor`).
+
+A new zone gets looks of its own in both files. Where none of these suits it, give it a form, guard, column or
+fitting of its own here rather than reusing another place's signature.
 
 Natural things are never boxes or plain uprights. `elements/nature.ts` builds three kinds of form:
 

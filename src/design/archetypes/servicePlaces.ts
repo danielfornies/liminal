@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { addBareBulb, addTubeLight } from '../../construction/elements/lighting';
+import { addBulb, addTubeLight } from '../../construction/elements/lighting';
 import { addCeilingPipe, addShelving, addTank } from '../../construction/props/basementProps';
 import {
     addBoiler,
@@ -96,7 +96,7 @@ const boilerRoom: Archetype = {
         if (drum) addServiceDrum(context, anyWay(random, drum));
         for (const x of gridCenters(size, 5.3))
             for (const z of gridCenters(size, 5.3))
-                addBareBulb(context, [x, context.ceilingHeight - 0.6, z], {
+                addBulb(context, [x, context.ceilingHeight - 0.6, z], {
                     cableTop: context.ceilingHeight,
                     state: context.lampsOffAt([x, z])
                         ? 'dead'

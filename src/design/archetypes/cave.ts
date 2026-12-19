@@ -2,7 +2,7 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf } from '../../construction/edgeFrame';
 import { type Cave, type CaveSpace, carveCave, type RockSpot } from '../../construction/elements/caveHollow';
 import { addDescendingShaft } from '../../construction/elements/descent';
-import { addBareBulb } from '../../construction/elements/lighting';
+import { addBulb } from '../../construction/elements/lighting';
 import { addSunShaft } from '../../construction/elements/lightVolumes';
 import { addPathGuard, addSlab } from '../../construction/elements/organic';
 import {
@@ -481,7 +481,7 @@ const shaftLamps = (context: ChunkContext, pit: Rect, depth: number): void => {
     ];
     for (let level = 1; level * 4.5 < depth; level++) {
         const [x, z] = corners[(level - 1) % 4];
-        addBareBulb(context, [x, -level * 4.5 + 2.2, z], {
+        addBulb(context, [x, -level * 4.5 + 2.2, z], {
             material: 'workLamp',
             candela: 9,
             state: lampState(context, [x, z]),
@@ -617,7 +617,7 @@ const rockfall: Archetype = {
         const trails = layTrails(context, hub, 0.9);
         const cave = hollow(context, [...spaces, ...chamberWithPassages(context, { hub, trails, roof })]);
         if (lamp)
-            addBareBulb(context, lamp, {
+            addBulb(context, lamp, {
                 material: 'workLamp',
                 candela: 9,
                 state: lampState(context, [lamp[0], lamp[2]]),

@@ -8,11 +8,16 @@ import { addSunShaft } from './lightVolumes';
 
 /**
  * A column's style: `round` and `square` stand on a moulded base under a plaster capital and abacus, as
- * built by people who dressed their halls; `bare` is a cast shaft straight from floor to slab, as the
- * concrete halls pour them; `pylon` is a colossal shaft on a stepped footing, slit with seams of cold light
- * and widening into the ceiling, as the megastructure raises them.
+ * built by people who dressed their halls; `bare` is a square cast shaft straight from floor to slab, as
+ * the concrete halls, the car park and the offices have them, and `shaft` a round one; `pylon` is a
+ * colossal shaft on a stepped footing, slit with seams of cold light and widening into the ceiling, as the
+ * megastructure raises them.
  */
-export type ColumnOptions = { style: 'round' | 'square' | 'bare' | 'pylon'; radius?: number; material?: MaterialKey };
+export type ColumnOptions = {
+    style: 'round' | 'square' | 'bare' | 'shaft' | 'pylon';
+    radius?: number;
+    material?: MaterialKey;
+};
 
 /** A turned base and flared capital for a round column at `center`, between `bottom` and `top`. */
 const addRoundColumn = (context: ChunkContext, center: Vec2, radius: number, material: MaterialKey): void => {
@@ -88,6 +93,14 @@ const addSquareColumn = (context: ChunkContext, center: Vec2, radius: number, ma
     box(radius + 0.06, top - 0.3, top - 0.24, 'plaster', 0.015);
     box(radius + 0.12, top - 0.24, top - 0.17, 'plaster', 0.02);
     context.addBoxCollider(rectAround(center, radius + 0.06), { top });
+};
+
+/** A round cast shaft from floor to slab, its foot set in a dark shadow gap. */
+const addShaft = (context: ChunkContext, center: Vec2, radius: number, material: MaterialKey): void => {
+    const top = context.ceilingHeight;
+    context.mesh.cylinder('darkPaint', center, radius - 0.03, [0, 0.05], { segments: 24 });
+    context.mesh.cylinder(material, center, radius, [0.05, top], { segments: 32, capped: false });
+    context.addCircleCollider(center, radius, { top });
 };
 
 /** A cast shaft from floor to slab, its foot set in a dark shadow gap. */
@@ -193,8 +206,9 @@ export const addColumn = (context: ChunkContext, center: Vec2, options: ColumnOp
     if (!context.clearOfStairs(rectAround(center, radius + 0.35))) return;
     const material = options.material ?? 'columnTile';
     const top = context.ceilingHeight;
-    if (options.style === 'bare' || options.style === 'pylon') {
-        (options.style === 'bare' ? addBareColumn : addPylon)(context, center, radius, material);
+    if (options.style === 'bare' || options.style === 'shaft' || options.style === 'pylon') {
+        const draw = { bare: addBareColumn, shaft: addShaft, pylon: addPylon }[options.style];
+        draw(context, center, radius, material);
         context.placement.reserve(rectAround(center, radius + (options.style === 'pylon' ? 0.65 : 0.3)));
         return;
     }

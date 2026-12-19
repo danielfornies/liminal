@@ -1,3 +1,4 @@
+import { stairLookFor } from '../../design/stairLooks';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { boundsOf } from '../../shared/geometry';
 import { expandRect } from '../../shared/rect';
@@ -371,6 +372,15 @@ const guardVisual = (context: ChunkContext, from: Vec2, to: Vec2, floor: Vec2, o
 };
 
 /**
+ * The guard asked for, or where it names neither a style nor a material, the guard of the room's stairs: so a
+ * bridge or a pool's edge left to the builder is railed in its place's own way, as its stairs and balconies are.
+ */
+const guardFor = (context: ChunkContext, options: GuardOptions): GuardOptions =>
+    options.style || options.material
+        ? options
+        : { ...stairLookFor(context).guard, ...(options.height ? { height: options.height } : {}) };
+
+/**
  * Stops anyone walking on a floor at `floor` (or sloping from `floor[0]` to `floor[1]`) from stepping off
  * the edge `from`–`to`, while bodies well below or above pass. Shown as a railing, parapet or glass.
  */
@@ -379,8 +389,9 @@ export const addEdgeGuard = (
     from: Vec2,
     to: Vec2,
     floor: number | Vec2,
-    options: GuardOptions = {},
+    asked: GuardOptions = {},
 ): void => {
+    const options = guardFor(context, asked);
     const heights: Vec2 = typeof floor === 'number' ? [floor, floor] : floor;
     const pieces = railingPieces(from, to, heights);
     for (let i = 0; i < pieces.length - 1; i++) {

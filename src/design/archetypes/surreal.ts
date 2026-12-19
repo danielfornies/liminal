@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { addBareBulb, addPendant, behaviorOf, fixtureLights } from '../../construction/elements/lighting';
+import { addBulb, addPendant, behaviorOf, fixtureLights } from '../../construction/elements/lighting';
 import { addPathWall, addSlab, orientedRect } from '../../construction/elements/organic';
 import { addPool } from '../../construction/elements/pool';
 import { addFlight } from '../../construction/elements/stairs';
@@ -555,7 +555,7 @@ const addLivingRoom = (context: ChunkContext, center: Vec2, turns: QuarterTurns)
                 drawPainting(context.mesh, random.pick(paintingSubjects), random.range(0.7, 1.1), 1.3, 'gold'),
             );
         else if (wallFlat === 'clock') addGrandfatherClock(context, { position: [-1.9, -1.8], turns: 0 });
-        addBareBulb(context, [0, 2.5, 0], { cableTop: 80, candela: 5 });
+        addBulb(context, [0, 2.5, 0], { cableTop: 80, candela: 5 });
         if (random.chance(0.6))
             addDoorToNowhere(
                 context,

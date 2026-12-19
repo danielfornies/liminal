@@ -152,7 +152,7 @@ upright but not crouched (`worldConfig.crouch`). The burrows so far:
   light comes up through the water.
 - **Drowned passage** (night pools): black tile, the water to the chest, the vault just clearing your head.
 - **Crawl ducts** (back-of-house), **culverts** (concrete halls) and **maintenance crawlways**
-  (megastructure): dry ducts about 1.3 m high, piped and cabled, with a caged bulb here and there.
+  (megastructure): dry ducts about 1.3 m high, piped and cabled, with a lamp of the zone's own here and there.
 - **Servants' passages** (hotel) and **passages in the walls** (palace): a metre wide, between hidden halls.
 - **Ginnels** (back alleys): covered passages a body wide through a block of houses, between yards walled to
   the sky.

@@ -3,7 +3,7 @@ import type { Axis, PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../edgeFrame';
-import { addBareBulb, addGlow, behaviorOf, type FixtureState } from '../elements/lighting';
+import { addBulb, addGlow, behaviorOf, type FixtureState } from '../elements/lighting';
 import type { BoxFace, SlotInput } from '../MeshBatcher';
 import type { Quad } from '../quads';
 import { neonColors } from './cityProps';
@@ -393,7 +393,7 @@ export const addWorkLamp = (
     const base = wallFacePoint(side, along, height, 0);
     const bulb = wallFacePoint(side, along, height, 0.35);
     context.mesh.tube('metalDark', base, [bulb[0], bulb[1] + 0.12, bulb[2]], 0.025, 5);
-    addBareBulb(context, bulb, { material: 'sewerLamp', candela: 8, state });
+    addBulb(context, bulb, { material: 'sewerLamp', candela: 8, state });
 };
 
 /** A grating of flat bars over `rect` at `height`, a hair thick: footbridge decks and street grates. */

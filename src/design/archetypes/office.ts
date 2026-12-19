@@ -3,7 +3,7 @@ import { letDaylightIn } from '../../construction/elements/backlit';
 import { addBasement, type Basement } from '../../construction/elements/basement';
 import { addDescendingShaft } from '../../construction/elements/descent';
 import { hangRoomDoor, leftDoor } from '../../construction/elements/doors';
-import { addBareBulb, addTroffer, addTubeLight, trofferReach, tubeReach } from '../../construction/elements/lighting';
+import { addBulb, addTroffer, addTubeLight, trofferReach, tubeReach } from '../../construction/elements/lighting';
 import { addPathGuard } from '../../construction/elements/organic';
 import { addWellStair, wellStairEntry } from '../../construction/elements/stairs';
 import { addColumn, addSkylight } from '../../construction/elements/structure';
@@ -356,7 +356,7 @@ const voidOffice: Archetype = {
     build: (context) => {
         for (const x of gridCenters(context.size, context.size / 3)) {
             for (const z of gridCenters(context.size, context.size / 3))
-                addColumn(context, [x, z], { style: 'square', radius: 0.3, material: 'wallpaper' });
+                addColumn(context, [x, z], { style: 'bare', radius: 0.3, material: 'wallpaper' });
         }
         daylight(context, 0.5);
         ceilingLightGrid(context, troffers(context, { flickering: 0.12, dead: 0.25 }));
@@ -456,7 +456,7 @@ const stairwellVoid: Archetype = {
                 -random.range(0.15, 0.85) * depth,
                 cz + Math.sin(angle) * 0.7,
             ];
-            addBareBulb(context, position, {
+            addBulb(context, position, {
                 state: random.chance(0.3) ? 'flickering' : 'lit',
                 cableTop: context.ceilingHeight + shaftHeight,
             });

@@ -470,7 +470,7 @@ const alongEdge = (side: Side, [x, z]: Vec2): number => (side === 'n' || side ==
  * room side except where `entry` (a range across it) meets it.
  */
 const addGallery = (context: ChunkContext, corners: Vec2[], top: number, entry: [Vec2, Vec2]): void => {
-    const guard = { style: 'glass', material: 'brass' } as const;
+    const guard = stairLookFor(context).guard;
     addSlab(context, corners, top, {
         thickness: 0.45,
         material: 'hotelCarpet',
@@ -534,7 +534,7 @@ const spiralGallery: Archetype = {
             material: 'hotelCarpet',
             sideMaterial: 'woodPanel',
             underside: 'hotelCeiling',
-            guard: { style: 'glass', material: 'brass' },
+            guard: stairLookFor(context).guard,
             openEdges: [1, 3],
         });
         addGallery(context, [at([12, reach[0]]), at([back, reach[0]]), at([back, reach[1]]), at([12, reach[1]])], top, [
@@ -897,7 +897,7 @@ const ballroomGallery: Archetype = {
                 floor: 'hotelCarpet',
                 fascia: 'woodPanel',
                 underside: 'hotelCeiling',
-                guard: { style: 'glass', material: 'brass' },
+                guard: stairLookFor(context).guard,
                 stair: { width: 1.3, ...stairOf(stairLookFor(context)), guard: stairLookFor(context).guard },
                 piers: { material: 'marbleWhite', half: 0.22, spacing: 3.6 },
             });

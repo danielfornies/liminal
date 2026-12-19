@@ -457,7 +457,7 @@ const shaftField: Archetype = {
 
 /**
  * A hall hung with cables so thick that the floor under them is a forest of black stems, ropes slung wall to
- * wall high overhead, a few drums to coil them on, and bare bulbs hung low in the thick of it, one that always
+ * wall high overhead, a few drums to coil them on, and lamps hung low in the thick of it, one that always
  * burns and others that may not.
  */
 const cableForest: Archetype = {

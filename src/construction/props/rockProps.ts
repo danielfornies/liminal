@@ -5,7 +5,7 @@ import { hashUnit } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import type { RockSpot } from '../elements/caveHollow';
-import { addBareBulb, addGlow, behaviorOf, type FixtureState, glowColorOf } from '../elements/lighting';
+import { addBulb, addGlow, behaviorOf, type FixtureState, glowColorOf } from '../elements/lighting';
 import { addEdgeGuard, orientedRect } from '../elements/organic';
 import { ragged } from '../elements/rock';
 import type { SlotInput } from '../MeshBatcher';
@@ -231,13 +231,13 @@ export const addLampPost = (context: ChunkContext, [x, z]: Vec2, state: FixtureS
     const { mesh } = context;
     mesh.taperedTube('metalDark', [x, 0, z], [x, height, z], [0.045, 0.025], 6);
     mesh.tube('metalDark', [x, height - 0.05, z], [x + 0.3, height - 0.08, z], 0.018, 5);
-    addBareBulb(context, [x + 0.3, height - 0.08, z], { material: 'workLamp', candela: workLampCandela, state });
+    addBulb(context, [x + 0.3, height - 0.08, z], { material: 'workLamp', candela: workLampCandela, state });
     context.addCircleCollider([x, z], 0.1);
 };
 
 /** A work lamp at `position`, hung from a cable `drop` above it. */
 export const addHungLamp = (context: ChunkContext, [x, y, z]: Vec3, state: FixtureState, drop = 0.3): void =>
-    addBareBulb(context, [x, y, z], { material: 'workLamp', candela: workLampCandela, state, cableTop: y + drop });
+    addBulb(context, [x, y, z], { material: 'workLamp', candela: workLampCandela, state, cableTop: y + drop });
 
 /** A work lamp bolted to the rock at `spot`, standing out from it on a short bracket: lit, failing, or dead. */
 export const addWallLamp = (context: ChunkContext, { position, normal }: RockSpot, state: FixtureState): void => {
@@ -251,7 +251,7 @@ export const addWallLamp = (context: ChunkContext, { position, normal }: RockSpo
         0.014,
         4,
     );
-    addBareBulb(context, bulb, { material: 'workLamp', candela: workLampCandela, state, cableTop: y });
+    addBulb(context, bulb, { material: 'workLamp', candela: workLampCandela, state, cableTop: y });
 };
 
 /** How much light a work floodlight throws down its beam while it still works. */

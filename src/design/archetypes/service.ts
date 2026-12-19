@@ -1,6 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBasement, type Basement } from '../../construction/elements/basement';
-import { addBareBulb, addTubeLight, tubeReach } from '../../construction/elements/lighting';
+import { addBulb, addTubeLight, tubeReach } from '../../construction/elements/lighting';
 import {
     buildFloorPlan,
     type FloorPlan,
@@ -552,7 +552,7 @@ const fillPlantFloor = (context: ChunkContext, basement: Basement): void => {
         odds: { flickering: 0.3, dead: 0.25 },
         budget: 9,
         corridor: (point, _axis, state) =>
-            addBareBulb(context, [point[0], context.ceilingHeight - 0.5, point[1]], {
+            addBulb(context, [point[0], context.ceilingHeight - 0.5, point[1]], {
                 state,
                 cableTop: context.ceilingHeight,
             }),

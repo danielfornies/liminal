@@ -1,6 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { wallFacePoint } from '../../construction/edgeFrame';
-import { addBareBulb, type FixtureState } from '../../construction/elements/lighting';
+import { addBulb, type FixtureState } from '../../construction/elements/lighting';
 import { addEdgeGuard, type GuardOptions } from '../../construction/elements/organic';
 import { edgeOpeningTop } from '../../construction/walls';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
@@ -21,7 +21,7 @@ export const coldBulb = (
         flickering: 0.25,
         dead: options.neverDead ? 0 : 0.3,
     });
-    addBareBulb(context, position, { material: 'coldLight', candela: options.candela ?? 7, state, cableTop });
+    addBulb(context, position, { material: 'coldLight', candela: options.candela ?? 7, state, cableTop });
 };
 
 /**

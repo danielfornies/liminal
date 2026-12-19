@@ -11,7 +11,7 @@ import {
     type Hollowed,
     snapToBurrow,
 } from '../../construction/elements/burrows';
-import { addBareBulb } from '../../construction/elements/lighting';
+import { addBulb } from '../../construction/elements/lighting';
 import { addTank } from '../../construction/props/basementProps';
 import { addCableDrum, addCrateStack, addMattress } from '../../construction/props/sculptureProps';
 import { addMopBucket, addServiceDrum } from '../../construction/props/serviceProps';
@@ -224,7 +224,7 @@ const wallBulbs = (context: ChunkContext, layout: BurrowLayout, spacing: number,
     for (const approach of layout.approaches) {
         for (const { wall } of alongPassage(approach, spacing, 0.12)) {
             const state = fixtureState(context.random, neglected, context.blackoutAt(wall));
-            addBareBulb(context, [wall[0], layout.shape.spring - 0.06, wall[1]], { state, candela });
+            addBulb(context, [wall[0], layout.shape.spring - 0.06, wall[1]], { state, candela });
         }
     }
 };
@@ -239,7 +239,7 @@ const hallBulb = (
 ): void => {
     const [x, z] = rectCenter(rect);
     const top = layout.shape.hallHeight;
-    addBareBulb(context, [x, Math.min(top - 0.6, 2.6), z], {
+    addBulb(context, [x, Math.min(top - 0.6, 2.6), z], {
         state: fixtureState(context.random, odds, context.blackoutAt([x, z])),
         cableTop: top,
         material,

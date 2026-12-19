@@ -1,4 +1,4 @@
-import { addBareBulb, addPendant } from '../../construction/elements/lighting';
+import { addBulb, addPendant } from '../../construction/elements/lighting';
 import { addPool } from '../../construction/elements/pool';
 import { addFlight } from '../../construction/elements/stairs';
 import { addSkylight } from '../../construction/elements/structure';
@@ -142,7 +142,7 @@ const drownedStair: Archetype = {
         glowFromBelow(context, rectAround(frame.point(10.5, middle), 1.6), 1);
         for (const along of [5.4, 11.4]) {
             const [x, z] = frame.point(along, middle + random.pick([-1.4, 1.4]));
-            addBareBulb(context, [x, random.range(3.2, 4.6), z], {
+            addBulb(context, [x, random.range(3.2, 4.6), z], {
                 material: 'poolLightDim',
                 candela: 5,
                 cableTop: context.ceilingHeight,
