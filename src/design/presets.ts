@@ -1,6 +1,7 @@
 import { typedKeys } from '../shared/objects';
 import type { ZoneId } from '../types/world';
 import type { ArchetypeId } from './archetypes';
+import { curatedWorld } from './curated';
 import type { FamilyId } from './worldConfig';
 
 /**
@@ -112,33 +113,57 @@ export const worldPreset = (id: PresetId): WorldPreset => worldPresets[id];
  */
 export type DreamStep = { zone: ZoneId; archetype?: ArchetypeId };
 
-/** What kind of dream a world is: one of the presets, or the places the dreamer named, one after another. */
-export type Dream = { kind: 'preset'; preset: PresetId } | { kind: 'custom'; steps: DreamStep[] };
+/** A dream the rules lay: one of the presets, or the places the dreamer named, one after another. */
+export type RuledDream = { kind: 'preset'; preset: PresetId } | { kind: 'custom'; steps: DreamStep[] };
 
-export const presetDream = (preset: PresetId): Dream => ({ kind: 'preset', preset });
+/** What kind of dream a world is: one the rules lay, or the curated world, made by hand (`curated.ts`). */
+export type Dream = RuledDream | { kind: 'curated' };
+
+export const curatedDream: Dream = { kind: 'curated' };
+
+export const presetDream = (preset: PresetId): RuledDream => ({ kind: 'preset', preset });
 
 export const defaultDream = presetDream(defaultPreset);
 
 /** How a step is written, in a URL, on the title card and in a world's key: its archetype, or its zone. */
 export const stepId = ({ zone, archetype }: DreamStep): string => archetype ?? zone;
 
-/** A dream as one word: the preset's id, or `custom:` and its steps, so worlds of one seed and another dream never meet. */
-export const dreamKey = (dream: Dream): string =>
-    dream.kind === 'preset' ? dream.preset : `custom:${dream.steps.map(stepId).join(',')}`;
+/**
+ * A dream as one word: the preset's id, `custom:` and its steps, or `curated`, so worlds of one seed and
+ * another dream never meet.
+ */
+export const dreamKey = (dream: Dream): string => {
+    switch (dream.kind) {
+        case 'preset':
+            return dream.preset;
+        case 'custom':
+            return `custom:${dream.steps.map(stepId).join(',')}`;
+        case 'curated':
+            return 'curated';
+    }
+};
 
 /** What the title card and the architect's notes call a dream. */
-export const dreamName = (dream: Dream): string =>
-    dream.kind === 'preset' ? worldPreset(dream.preset).name : 'Custom';
+export const dreamName = (dream: Dream): string => {
+    switch (dream.kind) {
+        case 'preset':
+            return worldPreset(dream.preset).name;
+        case 'custom':
+            return 'Custom';
+        case 'curated':
+            return curatedWorld.name;
+    }
+};
 
 /**
  * The dream each world is laid by, by seed, as its layout said when it was opened; any other seed is laid
  * by the default preset. One world is walked at a time, so the seed alone says which.
  */
-const dreams = new Map<number, Dream>();
+const dreams = new Map<number, RuledDream>();
 
-export const useDream = (seed: number, dream: Dream): void => {
+export const useDream = (seed: number, dream: RuledDream): void => {
     if (dream.kind === 'preset' && dream.preset === defaultPreset) dreams.delete(seed);
     else dreams.set(seed, dream);
 };
 
-export const dreamOf = (seed: number): Dream => dreams.get(seed) ?? defaultDream;
+export const dreamOf = (seed: number): RuledDream => dreams.get(seed) ?? defaultDream;

@@ -9,6 +9,7 @@ the save, physics, doors and unease.
 | --- | --- |
 | `worldConfig.ts` | Chunk size, families of themes (`regionConfig.families`), edge odds between zones (`enclosureEdgeRules`, `edgeOverrides`), opening sizes, hand-placed chunks, the bedroom |
 | `journey.ts` | The shape of each world as one long walk |
+| `curated.ts` | The curated world, made by hand: its rooms, the edges between them and its exit (`?world=curated`) |
 | `presets.ts`, `dreamSteps.ts` | The kinds of dream a world can be, chosen on the title card (`?preset=`), and the places of a custom dream (`?dream=`) |
 | `transitions.ts` | How two zones meet |
 | `elevation.ts` | How the world rises and falls |
@@ -33,15 +34,39 @@ lists them. The `add-zone` skill walks through the rest.
 
 The world is a grid of 16 m chunks. `WorldLayout` answers two questions. What is each chunk: its zone,
 archetype, variant and the height of its floor? And what is each shared edge between two chunks: wall,
-door, wide opening or open? It checks three sources in order:
+door, wide opening or open? It checks these sources in order:
 
 1. **The save** (`localStorage`, per seed).
 2. **Fixed chunks** in `worldConfig.ts`.
-3. **Seeded rules**: zone noise, archetype weights, edge rules per zone pair.
+3. **The curated world's plan** (`curated.ts`), in that world alone.
+4. **Seeded rules**: zone noise, archetype weights, edge rules per zone pair.
 
 When a chunk is built, its answers are committed to the save, its floor height with them (chunks saved before
 levels existed stand at 0). Places you have visited never change, even if you edit the rules later. Only
 unvisited places pick up new rules. Architect edits write straight to the save.
+
+## The curated world
+
+Besides the worlds drawn from a seed, there is one world made by hand (`curated.ts`, `?world=curated`). Its
+plan is a `WorldPlan` (`types/world.ts`):
+
+- **Its rooms** (`chunks`) are all the world there is, with the bedroom. Every edge from them to anything
+  beyond is walled, as the journey walls its band, and the world beyond is laid by the rules, as in Drift.
+- **A room pins its zone**, and as much else of its record as the plan says: archetype, variant, level,
+  finish, mood. The rules fill in the rest from the plan's `seed`.
+- **An edge between two rooms** (`edges`, by edge key) pins a kind, whose opening the rules place, or a whole
+  shape. Floors that cannot meet still wall it.
+- **The plan names the exit.** No journey is planned.
+
+**In the curated world, the plan wins over the save.** The save keeps the edition of the plan it was laid by
+(`curatedVersion`, a hash of the plan). When the plan changes, the save's places are laid again from the
+plan and the rules. Progress stays: the time walked, the map, the doors moved and the ending. Someone
+standing in a room the change touched, or by one of its edges, wakes in the bedroom.
+
+`design/tests/curated.test.ts` checks that the exit can be reached on foot from the bedroom, that the plan's
+pins hold and that the world is walled in. It also keeps a snapshot of every room as built, so a change to
+any recipe, oddity or dressing a curated room draws on fails it. Look at the rooms that changed, then accept
+the change with `pnpm vitest run src/design/tests/curated.test.ts -u`.
 
 Places too far off to build are still seen, as rough stand-ins (`construction/standIn.ts`). They read the
 plan through `plannedInfo`, which commits nothing, so a place glimpsed from afar is decided only when it is

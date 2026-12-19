@@ -42,6 +42,8 @@ pnpm test                      # a minute or two; CI runs the same, in four shar
   (50 lines), `noExcessiveCognitiveComplexity` (25), `noNonNullAssertion`, `noExplicitAny`.
 - A failing archetype or oddity check names its id. Rerun just it while fixing:
   `pnpm vitest run src/construction/tests -t <id>`.
+- A failing snapshot in `src/design/tests/curated.test.ts` means a room of the curated world is built
+  differently. If the change meant that, accept it with `-u` and say which rooms changed. If not, fix the code.
 - If a test encodes intended behaviour, fix the code. If the change means to alter that behaviour, update the
   test and say so.
 - If `infra/main.bicep` changed: `az bicep build --file infra/main.bicep --stdout > /dev/null`.

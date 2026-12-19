@@ -27,6 +27,7 @@ Combine the parameters (README → URL parameters):
 | `?weather=<weather>` | That weather over the open air always, such as `storm`, `fog` or `dustStorm` |
 | `?unease=<kind>` | That uneasy moment a few seconds in, and every half minute after |
 | `?seed=<anything>` | Another world. Try two or three, since one seed shows one variant. |
+| `?world=curated` | The curated world, made by hand (`design/curated.ts`). A change to its plan shows on reload. |
 | `?view=x,z,yaw,pitch[,height]` | Pins the camera in world metres and degrees, and skips the title screen |
 | `?quality=low` | Check that the room still reads on slow machines |
 

@@ -1,7 +1,9 @@
 import { isArchetypeId } from '../design/archetypes';
+import { curatedVersion } from '../design/curated';
 import { parseSteps, readStep } from '../design/dreamSteps';
 import { isJourneyEdition, type JourneyEdition } from '../design/journey';
 import {
+    curatedDream,
     type Dream,
     type DreamStep,
     defaultDream,
@@ -40,6 +42,8 @@ export type WorldSave = {
     preset?: PresetId;
     /** The places of a custom dream, in order, which the world is laid by in place of any preset. */
     steps?: DreamStep[];
+    /** The edition of the curated world's plan the world was laid by (`curatedVersion`): only in the curated world. */
+    curated?: number;
     /** Time spent walking this world, in seconds. */
     playSeconds?: number;
     /** When the exit was first reached: after how long, and how many places had been walked through. */
@@ -70,15 +74,18 @@ const storageKey = (seed: number, dream: Dream = defaultDream) =>
         ? `liminal.world.${seed}`
         : `liminal.world.${seed}.${dreamKey(dream)}`;
 const lastSeedKey = 'liminal.lastSeed';
-/** The dream of the world played last, as its key: a preset's id, or `custom:` and its steps. */
+/** The dream of the world played last, as its key: a preset's id, `custom:` and its steps, or `curated`. */
 const lastPresetKey = 'liminal.lastPreset';
 
-/** The dream a world is laid by, as its save names it: its steps, or else its preset. */
-export const savedDream = ({ preset, steps }: WorldSave): Dream =>
-    steps ? { kind: 'custom', steps } : presetDream(preset ?? defaultPreset);
+/** The dream a world is laid by, as its save names it: the curated world, its steps, or else its preset. */
+export const savedDream = ({ preset, steps, curated }: WorldSave): Dream => {
+    if (curated !== undefined) return curatedDream;
+    return steps ? { kind: 'custom', steps } : presetDream(preset ?? defaultPreset);
+};
 
 /** The dream a key names, or the default where it names none this game knows. */
 const dreamOfKey = (key: string | null): Dream => {
+    if (key === dreamKey(curatedDream)) return curatedDream;
     if (isPresetId(key)) return presetDream(key);
     const { steps } = parseSteps(key?.startsWith('custom:') ? key.slice('custom:'.length) : '');
     return steps.length ? { kind: 'custom', steps } : defaultDream;
@@ -161,6 +168,7 @@ export const parseSave = (value: unknown): WorldSave => {
         journey: isJourneyEdition(value.journey) ? value.journey : undefined,
         preset: isPresetId(value.preset) && value.preset !== defaultPreset && !steps.length ? value.preset : undefined,
         steps: steps.length ? steps : undefined,
+        curated: Number.isInteger(value.curated) ? Number(value.curated) : undefined,
         playSeconds: finiteOrUndefined(value.playSeconds),
         escaped: parseEscape(value.escaped),
         awake: value.awake === true ? true : value.awake === false ? false : undefined,
@@ -173,12 +181,16 @@ export const parseSave = (value: unknown): WorldSave => {
     };
 };
 
-/** The save of the world of this seed and dream, or a new one, naming its dream, if it was never played. */
+/**
+ * The save of the world of this seed and dream, or a new one, naming its dream, if it was never played. A new
+ * save of the curated world is laid by the plan as it stands.
+ */
 export const loadSave = (seed: number, dream: Dream = defaultDream): WorldSave => {
     const named = (save: WorldSave): WorldSave => ({
         ...save,
         preset: dream.kind === 'preset' && dream.preset !== defaultPreset ? dream.preset : undefined,
         steps: dream.kind === 'custom' ? dream.steps : undefined,
+        curated: dream.kind === 'curated' ? (save.curated ?? curatedVersion) : undefined,
     });
     try {
         const stored = localStorage.getItem(storageKey(seed, dream));

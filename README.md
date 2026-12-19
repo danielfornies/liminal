@@ -36,6 +36,7 @@ pnpm build
 
 ## URL parameters
 
+- `?world=curated`: the curated world, made by hand rather than drawn from a seed. Its first draft is a short walk from the bedroom through a hotel and a palace to the exit.
 - `?seed=anything`: the world seed. The same seed always gives the same world.
 - `?preset=<id>`: the kind of dream a new world is (`drift`, `greyHours`, `farWeather`, `gildedSleep`, `lastTrain`, `stillWater`, `fever`; `design/presets.ts`). The same seed under another preset is another world.
 - `?dream=spa,hotel,grandPool,desert`: a custom dream that walks through these places in this order, about twelve rooms' walk each, to the exit at the end of the last. A step names a zone, or an archetype to build every room of its stretch from. The title card sets the same thing: step the dream dial to *Custom* and type the places. The same seed with other places is another world.

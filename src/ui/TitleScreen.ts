@@ -1,5 +1,13 @@
 import { parseSteps, stepSeparator, stepWords } from '../design/dreamSteps';
-import { type Dream, type PresetId, presetDream, presetIds, stepId, worldPreset } from '../design/presets';
+import {
+    type Dream,
+    defaultPreset,
+    type PresetId,
+    presetDream,
+    presetIds,
+    stepId,
+    worldPreset,
+} from '../design/presets';
 import { clamp } from '../shared/math';
 import { element } from './dom';
 
@@ -99,7 +107,7 @@ export class TitleScreen {
 
     constructor(parent: HTMLElement, seed: number, dream: Dream, actions: TitleScreenActions) {
         this.seedInput.value = String(seed);
-        this.choice = dream.kind === 'custom' ? 'custom' : dream.preset;
+        this.choice = dream.kind === 'custom' ? 'custom' : dream.kind === 'preset' ? dream.preset : defaultPreset;
         if (dream.kind === 'custom') this.stepsInput.value = dream.steps.map(stepId).join(', ');
         this.showPreset();
         this.showSteps();

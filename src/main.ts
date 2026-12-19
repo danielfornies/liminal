@@ -1,9 +1,10 @@
 import './ui/styles.css';
 import { App, type DebugView, storedQuality } from './App';
 import { isArchetypeId } from './design/archetypes';
+import { curatedWorld } from './design/curated';
 import { parseSteps } from './design/dreamSteps';
 import { oddityIds } from './design/oddities';
-import { type Dream, defaultDream, isPresetId, presetDream } from './design/presets';
+import { curatedDream, type Dream, defaultDream, isPresetId, presetDream } from './design/presets';
 import { uneaseKinds } from './design/unease';
 import { defaultResolution, isQualityLevel, isResolutionLevel } from './rendering/quality';
 import { randomSeed, seedFromText } from './shared/random';
@@ -19,7 +20,8 @@ import { lastPlayedWorld } from './world/worldSave';
  * `?archetype=grandPool` previews one zone or room everywhere, without touching the save. `?light=flat`
  * leaves out the light the fixtures spread, for comparison. `?preset=greyHours` names the kind of dream a
  * world is, and `?dream=spa,hotel,grandPool,desert` a custom dream of those places in that order; a seed
- * without either drifts. With no seed, the world played last opens.
+ * without either drifts. `?world=curated` opens the curated world, made by hand. With no seed, the world
+ * played last opens.
  */
 const parseView = (text: string | null): DebugView | undefined => {
     const values = text?.split(',').map(Number) ?? [];
@@ -47,17 +49,27 @@ const customSteps = parseSteps(parameters.get('dream') ?? '').steps;
 const qualityParameter = parameters.get('quality') ?? storedQuality();
 /** Every visit starts at the default resolution; R changes it only until the page is left. */
 const resolutionParameter = parameters.get('resolution');
-const lastWorld = seedParameter ? undefined : lastPlayedWorld();
-/** The dream the URL names, a custom one before a preset, or else the last world's, or else the default. */
-const dream: Dream = customSteps.length
-    ? { kind: 'custom', steps: customSteps }
-    : isPresetId(presetParameter)
-      ? presetDream(presetParameter)
-      : (lastWorld?.dream ?? defaultDream);
+const curated = parameters.get('world') === 'curated';
+const lastWorld = seedParameter || curated ? undefined : lastPlayedWorld();
+/**
+ * The dream the URL names, the curated world before a custom dream before a preset, or else the last
+ * world's, or else the default.
+ */
+const dream: Dream = curated
+    ? curatedDream
+    : customSteps.length
+      ? { kind: 'custom', steps: customSteps }
+      : isPresetId(presetParameter)
+        ? presetDream(presetParameter)
+        : (lastWorld?.dream ?? defaultDream);
 const root = document.getElementById('app');
 if (root) {
     App.create(root, {
-        seed: seedParameter ? seedFromText(seedParameter) : (lastWorld?.seed ?? randomSeed()),
+        seed: curated
+            ? curatedWorld.seed
+            : seedParameter
+              ? seedFromText(seedParameter)
+              : (lastWorld?.seed ?? randomSeed()),
         dream,
         quality: isQualityLevel(qualityParameter) ? qualityParameter : 'high',
         resolution: isResolutionLevel(resolutionParameter) ? resolutionParameter : defaultResolution,

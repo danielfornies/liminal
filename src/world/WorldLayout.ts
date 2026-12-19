@@ -8,6 +8,7 @@ import {
     isArchetypeId,
 } from '../design/archetypes';
 import type { Archetype } from '../design/archetypes/archetype';
+import { curatedVersion, curatedWorld } from '../design/curated';
 import { elevationConfig, isLand, landHeight, proceduralElevation } from '../design/elevation';
 import { finishedZone, finishOf } from '../design/finishes';
 import {
@@ -22,7 +23,7 @@ import {
     useJourneyEdition,
 } from '../design/journey';
 import { moodConfig, moodedOdds, roomMood, wingMood } from '../design/moods';
-import { type Dream, useDream } from '../design/presets';
+import { type Dream, defaultDream, useDream } from '../design/presets';
 import { chunkStrangeness } from '../design/strangeness';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
 import { windingOdds } from '../design/winding';
@@ -49,12 +50,14 @@ import {
     type EdgeKind,
     type EdgeShape,
     edgeKinds,
+    type PlannedChunk,
     type Side,
     sides,
+    type WorldPlan,
     type ZoneId,
     zoneIds,
 } from '../types/world';
-import { chunkKey, chunksOfEdge, edgeKey, neighborOf } from './chunkKeys';
+import { chunkAt, chunkKey, chunksOfEdge, edgeKey, neighborOf } from './chunkKeys';
 import { savedDream, type WorldSave } from './worldSave';
 import { askedArchetype, proceduralZone } from './zoneMap';
 
@@ -121,12 +124,14 @@ const landRampOffsets = offsetsWithin(2, elevationConfig.landRamp);
 
 /**
  * The world's plan: which zone and archetype each chunk has and what each edge between chunks is,
- * without building anything. Every answer comes from, in order: the save, the fixed chunks, the seeded rules.
- * Building a chunk commits its answers to the save, so later rule changes never alter visited places.
+ * without building anything. Every answer comes from, in order: the save, the fixed chunks, the curated
+ * world's plan (in that world alone), the seeded rules. Building a chunk commits its answers to the save, so
+ * later rule changes never alter visited places.
  *
  * The rules shape the world as a journey (see `design/journey.ts`): a band of places from the bedroom to a
  * far end, with dead ends off its sides behind a single door, and walls wherever it meets the world
- * beyond. Worlds first played before there were journeys have no such bounds.
+ * beyond. Worlds first played before there were journeys have no such bounds. The curated world has no
+ * journey: its plan's chunks are the world, walled off from all beyond them, and the plan names its exit.
  */
 export class WorldLayout {
     /** True when the save changed since it was last stored. */
@@ -145,16 +150,24 @@ export class WorldLayout {
      * from before there were journeys, whose themes it has laid ever since; the latest for a new world.
      */
     private readonly journeyEdition: JourneyEdition;
+    /** The curated world's plan, when this is that world and not a preview. */
+    private readonly plan?: WorldPlan;
 
     constructor(
         readonly seed: number,
         readonly save: WorldSave,
         private readonly overrides: LayoutOverrides = {},
     ) {
-        this.discovered = new Set(save.discovered);
         this.journeyEdition = save.journey ?? (save.exit ? 1 : latestJourney);
         useJourneyEdition(seed, this.journeyEdition);
-        useDream(seed, this.dream);
+        const { dream } = this;
+        // Beyond the curated world's walls, the rules lay the world as they lay any other.
+        useDream(seed, dream.kind === 'curated' ? defaultDream : dream);
+        if (dream.kind === 'curated' && !overrides.zone && !overrides.archetype) {
+            this.plan = curatedWorld;
+            this.adoptPlan();
+        }
+        this.discovered = new Set(save.discovered);
     }
 
     /** The kind of dream this world is, as its save names it. */
@@ -169,6 +182,7 @@ export class WorldLayout {
      */
     get exit(): ChunkCoordinates | undefined {
         if (this.overrides.zone || this.overrides.archetype || this.planning) return undefined;
+        if (this.plan) return this.plan.exit;
         if (!this.save.exit) {
             this.planning = true;
             this.memo = { chunks: new Map(), elevations: new Map() };
@@ -185,20 +199,24 @@ export class WorldLayout {
     }
 
     /**
-     * The shape of this world's journey, or undefined where the world has no bounds: previews, and worlds
-     * whose exit was chosen before there were journeys.
+     * The shape of this world's journey, or undefined where the world has none: previews, the curated world,
+     * and worlds whose exit was chosen before there were journeys.
      */
     private get journey(): JourneyPlan | undefined {
-        if (this.overrides.zone || this.overrides.archetype) return undefined;
+        if (this.overrides.zone || this.overrides.archetype || this.plan) return undefined;
         if (this.save.exit && !this.save.journey) return undefined;
         return journeyPlan(this.seed);
     }
 
     /**
-     * Whether the journey walls an edge off: between the world and what lies beyond it, between a dead end
-     * and anything but the room its door opens from, and between two dead ends.
+     * Whether the journey, or the curated world's plan, walls an edge off: between the world and what lies
+     * beyond it, between a dead end and anything but the room its door opens from, and between two dead ends.
      */
     private sealed(key: string): boolean {
+        if (this.plan) {
+            const [a, b] = chunksOfEdge(key).map((chunk) => this.planned(chunk) !== undefined);
+            return a !== b;
+        }
         const plan = this.journey;
         if (!plan) return false;
         const [a, b] = chunksOfEdge(key).map((chunk) => placeOf(plan, chunk));
@@ -332,7 +350,13 @@ export class WorldLayout {
         if (this.overrides.archetype) return archetypes[this.overrides.archetype].zone;
         if (this.overrides.zone) return this.overrides.zone;
 
-        return fixedChunks[chunkKey(coordinates)]?.zone ?? this.ruledZone(coordinates);
+        return this.planned(coordinates)?.zone ?? this.ruledZone(coordinates);
+    }
+
+    /** What the fixed chunks, or the curated world's plan, pin of a chunk, if either holds it. */
+    private planned(coordinates: ChunkCoordinates): PlannedChunk | undefined {
+        const key = chunkKey(coordinates);
+        return fixedChunks[key] ?? this.plan?.chunks[key];
     }
 
     /**
@@ -555,6 +579,28 @@ export class WorldLayout {
             changed = true;
         }
         return changed;
+    }
+
+    /**
+     * Brings a save of the curated world up to the plan, where the plan changed since the save was laid:
+     * everything the layout decided comes from the plan and the rules again, and the player keeps their
+     * progress. One standing where the plan changed what they stand in, or its edges, wakes in the bedroom.
+     */
+    private adoptPlan(): void {
+        const { save } = this;
+        if (save.curated === curatedVersion) return;
+
+        const position = save.player?.position;
+        const standing = position && chunkAt(position[0], position[2], worldConfig.chunkSize);
+        const surroundings = () =>
+            standing && JSON.stringify([this.chunk(standing), sides.map((side) => this.edge(edgeKey(standing, side)))]);
+        const before = surroundings();
+        save.chunks = {};
+        save.edges = {};
+        this.landOnBand.clear();
+        if (surroundings() !== before) delete save.player;
+        save.curated = curatedVersion;
+        this.dirty = true;
     }
 
     /** Forgets a chunk and its edges: they come from the rules again. */
@@ -783,25 +829,26 @@ export class WorldLayout {
         const fixed = overrides.zone ? undefined : fixedChunks[chunkKey(coordinates)];
         if (fixed) return { ...fixed, elevation: fixed.elevation ?? this.proceduralElevation(coordinates, fixed.zone) };
 
-        const zone = overrides.zone ?? this.ruledZone(coordinates);
+        const planned = overrides.zone ? undefined : this.plan?.chunks[chunkKey(coordinates)];
+        const zone = overrides.zone ?? planned?.zone ?? this.ruledZone(coordinates);
         const elevation = this.proceduralElevation(coordinates, zone);
         if (this.isExit(coordinates)) return { zone, archetype: 'exitDoor', variant: 0, elevation };
 
         const random = new SeededRandom(hash(this.seed, coordinates.x, coordinates.z, 'archetype'));
         const plan = this.journey;
-        const deadEnd = !!plan && placeOf(plan, coordinates)?.terminus === true;
+        const deadEnd = planned?.deadEnd ?? (!!plan && placeOf(plan, coordinates)?.terminus === true);
         const wing = overrides.mood ?? wingMood(this.seed, coordinates, zone, deadEnd);
         const odds = this.archetypeOdds(coordinates, zone, elevation);
-        const finish = finishOf(this.seed, coordinates, zone);
-        const archetype = random.weighted(moodedOdds(deadEnd ? rarestFirst(odds) : odds, wing));
+        const finish = planned?.finish ?? finishOf(this.seed, coordinates, zone);
+        const archetype = planned?.archetype ?? random.weighted(moodedOdds(deadEnd ? rarestFirst(odds) : odds, wing));
         return {
             zone,
             archetype,
-            variant: 0,
+            variant: planned?.variant ?? 0,
             elevation,
             ...(deadEnd ? { deadEnd: true as const } : {}),
             ...(finish ? { finish } : {}),
-            mood: overrides.mood ?? roomMood(archetype, wing),
+            mood: overrides.mood ?? planned?.mood ?? roomMood(archetype, wing),
         };
     }
 
@@ -847,8 +894,8 @@ export class WorldLayout {
 
     private ruledElevation(coordinates: ChunkCoordinates, zone: ZoneId): number {
         if (this.overrides.archetype && !isLand(zone)) return 0;
-        if (chunkKey(coordinates) in fixedChunks && fixedChunks[chunkKey(coordinates)].elevation !== undefined)
-            return fixedChunks[chunkKey(coordinates)].elevation ?? 0;
+        const pinned = this.planned(coordinates)?.elevation;
+        if (pinned !== undefined) return pinned;
         if (isLand(zone)) return proceduralElevation(this.seed, coordinates, zone);
         const level =
             this.deadEndLevel(coordinates) ??
@@ -998,6 +1045,8 @@ export class WorldLayout {
 
         if (crossing.sunk) return sunkDoor();
         const random = new SeededRandom(hash(this.seed, key, 'edge'));
+        const pinned = this.plan?.edges[key];
+        if (pinned) return typeof pinned === 'string' ? this.shapeEdge(pinned, random) : pinned;
         const plan = this.journey;
         // A dead end's door is as narrow as doors come: easy to pass by.
         if (plan?.entrances.has(key)) return this.shapeEdge('door', random, openingConfig.door.widthRange[0]);

@@ -52,7 +52,8 @@ commit to the live site. Never push to `main` unless the user asked for it.
   shifts another. `Math.random` is only for passing moments that leave nothing behind, such as an uneasy
   moment in `world/Unease.ts`.
 - **Visited places never change.** A built chunk commits its answers to the save, so a rule change reaches
-  only unvisited places. Never change what an existing save already holds, or how it is read.
+  only unvisited places. Never change what an existing save already holds, or how it is read. The curated
+  world is the one exception: a change to its plan lays its places again (`src/design/AGENTS.md`).
 - **Every room stays walkable.** Every opening must reach every other on foot, and the deepest and highest
   floors must be in reach. `src/construction/tests/archetypeChecks.ts` checks this for every archetype and
   oddity.

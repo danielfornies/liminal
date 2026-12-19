@@ -18,7 +18,7 @@ import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
 import { moodOf } from './design/moods';
 import type { OddityId } from './design/oddities';
-import { type Dream, defaultPreset, stepId } from './design/presets';
+import { type Dream, defaultDream, defaultPreset, stepId } from './design/presets';
 import { type Programme, programmeOf, sampleConfig } from './design/samples';
 import { strangenessAt } from './design/strangeness';
 import { isHaunted, pressureOf, type UneaseKind } from './design/unease';
@@ -278,7 +278,10 @@ export class App {
                 this.openSeed(text.trim() === String(options.seed) ? randomSeed() : seedFromText(text), dream),
         });
         this.ending = new EndScreen(root, options.seed, {
-            newWorld: () => this.openSeed(randomSeed(), this.layout.dream),
+            newWorld: () => {
+                const { dream } = this.layout;
+                this.openSeed(randomSeed(), dream.kind === 'curated' ? defaultDream : dream);
+            },
             keepWandering: () => {
                 this.ending.hide();
                 this.enter();
@@ -1219,14 +1222,17 @@ export class App {
         this.layout.dirty = false;
     }
 
-    /** Opens the world of this seed and dream: a new one, or where it was left if it was played before. */
+    /**
+     * Opens the world of this seed and dream: a new one, or where it was left if it was played before. The
+     * curated world has a seed of its own, so its URL names only it.
+     */
     private openSeed(seed: number, dream: Dream): void {
         const url = new URL(location.href);
-        url.searchParams.set('seed', String(seed));
-        url.searchParams.delete('preset');
-        url.searchParams.delete('dream');
+        for (const name of ['seed', 'preset', 'dream', 'world']) url.searchParams.delete(name);
+        if (dream.kind === 'curated') url.searchParams.set('world', 'curated');
+        else url.searchParams.set('seed', String(seed));
         if (dream.kind === 'custom') url.searchParams.set('dream', dream.steps.map(stepId).join(','));
-        else if (dream.preset !== defaultPreset) url.searchParams.set('preset', dream.preset);
+        if (dream.kind === 'preset' && dream.preset !== defaultPreset) url.searchParams.set('preset', dream.preset);
         location.assign(url);
     }
 

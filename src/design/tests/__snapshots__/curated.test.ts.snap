@@ -1,0 +1,78 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the curated world > builds its rooms as they were 1`] = `
+{
+  "-1,-3": {
+    "archetype": "breakfastRoom",
+    "fingerprint": "d7471322fd2fc1c0",
+    "lights": 4,
+    "triangles": 26613,
+    "variant": 0,
+    "zone": "hotel",
+  },
+  "0,-1": {
+    "archetype": "hotelCorridor",
+    "fingerprint": "4a483353308ebf40",
+    "lights": 17,
+    "triangles": 36470,
+    "variant": 0,
+    "zone": "hotel",
+  },
+  "0,-2": {
+    "archetype": "lobby",
+    "fingerprint": "8617822477aefb2d",
+    "lights": 10,
+    "triangles": 40462,
+    "variant": 0,
+    "zone": "hotel",
+  },
+  "0,-3": {
+    "archetype": "hotelWing",
+    "fingerprint": "629f960773aff0c3",
+    "lights": 10,
+    "triangles": 21326,
+    "variant": 0,
+    "zone": "hotel",
+  },
+  "0,-4": {
+    "archetype": "enfilade",
+    "fingerprint": "807391e0758aabda",
+    "lights": 4,
+    "triangles": 36799,
+    "variant": 0,
+    "zone": "palace",
+  },
+  "1,-2": {
+    "archetype": "barLounge",
+    "fingerprint": "2d44aa86b30ff87e",
+    "lights": 4,
+    "triangles": 32364,
+    "variant": 0,
+    "zone": "hotel",
+  },
+  "1,-4": {
+    "archetype": "library",
+    "fingerprint": "d0a81d25a961da13",
+    "lights": 9,
+    "triangles": 53991,
+    "variant": 0,
+    "zone": "palace",
+  },
+  "1,-5": {
+    "archetype": "mirrorGallery",
+    "fingerprint": "d8ebfc1d748ae101",
+    "lights": 3,
+    "triangles": 38176,
+    "variant": 0,
+    "zone": "palace",
+  },
+  "1,-6": {
+    "archetype": "exitDoor",
+    "fingerprint": "95c5f0e7aea6384",
+    "lights": 2,
+    "triangles": 18514,
+    "variant": 0,
+    "zone": "palace",
+  },
+}
+`;
