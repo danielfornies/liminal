@@ -6,6 +6,8 @@ import {
     adobeTexture,
     birchBarkTexture,
     furrowTexture,
+    grassTuftTexture,
+    mossTexture,
     pebbledashTexture,
     rootBankTexture,
     saltCrustTexture,
@@ -61,6 +63,9 @@ const textures = {
     thicketFern: recipe(() => thicketTexture({ seed: 8209, color: hex('#22351b'), tint: hex('#4a6a2a') })),
     hay: recipe(() => strawTexture({ seed: 8210, color: hex('#c9a95a') })),
     plotSoil: recipe(() => furrowTexture({ seed: 8211, color: hex('#4a3626') })),
+    grassTuft: recipe(() => grassTuftTexture({ seed: 8212, color: hex('#26381a'), tip: hex('#6f8a3c') })),
+    dryTuft: recipe(() => grassTuftTexture({ seed: 8213, color: hex('#6b5a36'), tip: hex('#c9b27a') })),
+    moss: recipe(() => mossTexture({ seed: 8214, color: hex('#1f3316'), tint: hex('#5d7a2a') })),
 };
 
 /** Sand, grass, gravel and leaf litter under an open sky, the walls that rise out of them, and the woods. */
@@ -109,6 +114,28 @@ export const outdoorMaterials = {
     autumnLeaf: { ...plain('#a4521e', 0.85), sway: 0.12 },
     mushroomRed: plain('#a3302a', 0.5),
     peat: { ...plain('#2b2218', 0.97), footstep: 'grass' },
+    /**
+     * Grass growing up out of the ground in tufts, green under the trees and straw-dry on the sand: crossed
+     * cards of blades with air between them.
+     */
+    grassTuft: {
+        kind: 'standard',
+        textures: textures.grassTuft,
+        repeatMeters: [1, 1],
+        cutout: true,
+        sway: 0.08,
+        castShadow: false,
+    },
+    dryTuft: {
+        kind: 'standard',
+        textures: textures.dryTuft,
+        repeatMeters: [1, 1],
+        cutout: true,
+        sway: 0.08,
+        castShadow: false,
+    },
+    /** Cushions of moss heaped over the forest floor. */
+    moss: { kind: 'standard', textures: textures.moss, repeatMeters: [0.6, 0.6], footstep: 'grass' },
     /** Spring water in an oasis, and the brown water of a bog. */
     oasisWater: { kind: 'water', color: '#2c7a70', clarity: 0.7 },
     bogWater: { kind: 'water', color: '#2a2a18', clarity: 0.3 },

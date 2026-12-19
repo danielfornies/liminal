@@ -1,5 +1,6 @@
 import { landHeight } from '../design/elevation';
 import { worldConfig } from '../design/worldConfig';
+import type { MaterialKey } from '../materials/materialCatalog';
 import { closestOnSegment } from '../shared/geometry';
 import { clamp, smoothstep } from '../shared/math';
 import { hash, valueNoise } from '../shared/random';
@@ -23,6 +24,12 @@ export type TerrainShape = {
     flatAreas: readonly Rect[];
 };
 
+/**
+ * How far one ground wanders across the border into the next, in metres: broad tongues and islands
+ * `wavelength` across, ragged at their edges.
+ */
+const soilWander = { reach: 5, wavelength: 7.5, ragged: 1.2, raggedWavelength: 1.7 } as const;
+
 /** How far from the chunk's border a pad's level fades out, so the ground still meets its neighbours. */
 const borderMeters = 4;
 const flattenMeters = 3.5;
@@ -41,6 +48,27 @@ const distanceOutside = (rect: Rect, [x, z]: Vec2): number =>
     Math.hypot(Math.max(rect.x0 - x, 0, x - rect.x1), Math.max(rect.z0 - z, 0, z - rect.z1));
 
 export const isFlat = (shape: TerrainShape): boolean => !shape.ground;
+
+/**
+ * What the open ground is at a chunk-local point: the ground of whichever chunk a point nudged by a slow
+ * noise falls in, so sand and leaf litter run into one another in tongues and islands, not along the
+ * chunk border. Every chunk works it out alike, so the line wanders on unbroken across the seam.
+ */
+export const soilAt = (shape: TerrainShape, [x, z]: Vec2): MaterialKey | undefined => {
+    const soils = shape.ground?.soils;
+    if (!soils) return undefined;
+
+    const [wx, wz] = [x + shape.origin[0], z + shape.origin[1]];
+    const seed = hash(shape.seed, 'soil');
+    const { reach, wavelength, ragged, raggedWavelength } = soilWander;
+    const nudge = (offset: number) =>
+        reach * valueNoise(wx / wavelength, wz / wavelength, seed + offset) +
+        ragged * valueNoise(wx / raggedWavelength, wz / raggedWavelength, seed + offset + 2);
+    const size = worldConfig.chunkSize;
+    const column = clamp(Math.floor((x + nudge(0)) / size) + 1, 0, 2);
+    const row = clamp(Math.floor((z + nudge(1)) / size) + 1, 0, 2);
+    return soils[column + row * 3] ?? soils[4];
+};
 
 /**
  * The world height of the open ground at a world point: the land, bent towards the floors it meets

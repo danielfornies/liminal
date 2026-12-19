@@ -15,7 +15,7 @@ directory holds the pieces it is made from.
 | `props/` | Furniture and objects, one file per kind of place |
 | `floorPlan/` | Corridors, rooms and doors laid out on a 0.5 m grid |
 | `sculpt/` | Signed distance fields meshed by surface nets, for figures and sculptures; decays for sculptures and for any prop |
-| `terrain.ts` | Open ground, and the pads levelled into it |
+| `terrain.ts` | Open ground, the pads levelled into it, and which ground it is where two kinds run into each other (`soilAt`) |
 | `standIn.ts` | The rough likeness of a chunk too far off to build: its ground or floor, ceiling and edge walls |
 
 ## Rules for building
@@ -92,7 +92,8 @@ Natural things are never boxes or plain uprights. `elements/nature.ts` builds th
 - lumps of rock or leaves that bulge, dent and break off flat (`addLump`);
 - drooping, ragged tiers of spruce boughs (`addSkirt`).
 
-Trees, logs, stumps and stones in the forest are made of them. Canyon and cave walls are lofted through
+Trees, logs, stumps and stones in the forest are made of them. Grass grows in tufts of crossed cards with air
+between the blades (`grassTuft`, a `cutout` material), and moss in low mounds (`props/groundCover.ts`). Canyon and cave walls are lofted through
 wavering, noise-displaced rings, undercut at the foot and overhanging or stepping back as they rise
 (`addRockMass`, `elements/rock.ts`).
 

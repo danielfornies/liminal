@@ -66,7 +66,8 @@ the lamps that lit it. No two lamps are alike: each drifts a little warmer or gr
 A slow mood over the world makes the dark between lamps run deeper in some wings than others. How dark a
 place goes where no lamp reaches is each zone's `darkness` (`types/zones.ts`). The night streets, the hotel,
 the night pools and the car park sink nearly black between their lamps, while daylit halls keep most of
-their fill.
+their fill. The darkness blends across borders with the rest of the air (`channels.darkness`), so a dark
+wood thins into the bright land beside it rather than ending at the chunk's edge.
 
 Some light falls in shapes no point light can make. `SpotLights` hands the surface shader the nearest of
 these spots each frame (`types/lights.ts`, `materials/glsl/spots.pars.glsl`):

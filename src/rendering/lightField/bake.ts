@@ -59,8 +59,11 @@ export type BakeSource = {
     bounce: FieldFixture[];
     occupancy: Occupancy;
     outdoor: boolean;
-    /** How dark the place goes where no fixture reaches, from its zone: see {@link zoneDarkness}. */
-    darkness: number;
+    /**
+     * How dark the place goes where no fixture reaches, at a world point: its zone's `darkness`, blended
+     * across open borders like the rest of the air, so a dark wood thins into the open land beside it.
+     */
+    darkness: (x: number, z: number) => number;
     seed: number;
 };
 
@@ -222,6 +225,7 @@ const bakeColumn = (source: BakeSource, column: number, row: number, visible: Fi
     visibleFixtures(source, x, z, visible);
     const shade = shadeAt(source.seed, x, z);
     const mood = moodAt(source.seed, x, z);
+    const darkness = source.darkness(x, z);
     for (let layer = 0; layer < lightFieldConfig.layers; layer++) {
         const y = source.floor + lightFieldConfig.bottom + layer + 0.5;
         const [r, g, b] = lightAt(visible, x, y, z);
@@ -232,7 +236,7 @@ const bakeColumn = (source: BakeSource, column: number, row: number, visible: Fi
             r,
             g,
             b,
-            ambientFactor(source.outdoor, shade, luminance, mood, source.darkness),
+            ambientFactor(source.outdoor, shade, luminance, mood, darkness),
         );
     }
 };

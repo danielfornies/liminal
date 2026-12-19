@@ -2,6 +2,7 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { typedKeys } from '../../shared/objects';
 import type { ZoneId } from '../../types/world';
 import { dressRoom } from '../dressing';
+import { coverGround } from '../groundCover';
 import { leaveThingsBehind } from '../leftBehind';
 import { zones } from '../zones';
 import { alleyArchetypes } from './alley';
@@ -39,8 +40,9 @@ import { surrealArchetypes } from './surreal';
 
 /**
  * An archetype that first climbs to any raised opening it is not built to reach itself (see
- * {@link climbToRaisedOpenings}), and once its room is built, lets its zone dress it (see {@link dressRoom})
- * and leaves things on its furniture's tops (see {@link leaveThingsBehind}).
+ * {@link climbToRaisedOpenings}), and once its room is built, lets its zone dress it (see {@link dressRoom}),
+ * leaves things on its furniture's tops (see {@link leaveThingsBehind}) and, on open land, lets the ground
+ * grow grass and moss (see {@link coverGround}).
  */
 const dressed = <T extends Record<string, Archetype>>(recipes: T): T =>
     Object.fromEntries(
@@ -54,6 +56,7 @@ const dressed = <T extends Record<string, Archetype>>(recipes: T): T =>
                     archetype.build(context);
                     dressRoom(context);
                     leaveThingsBehind(context);
+                    coverGround(context);
                 },
             },
         ]),

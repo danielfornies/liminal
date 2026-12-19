@@ -17,6 +17,7 @@ the save, physics, doors and unease.
 | `doors.ts` | Which doorways hang doors, and each zone's kind of door |
 | `oddities.ts`, `strangeness.ts` | Strange things in rooms, and the noise that says how strange a wing is |
 | `dressing.ts`, `artworks.ts`, `furnishings.ts`, `leftBehind.ts`, `seating.ts` | What every room is dressed with after it is built |
+| `groundCover.ts` | The grass and moss open land grows, and the young trees and ferns a wood sends out into the land beside it |
 | `stairLooks.ts` | Each zone's kinds of stair, in form and finish |
 | `unease.ts` | Uneasy moments, their odds and each zone's `pressure` |
 | `music.ts`, `musicLibrary.ts` | Each zone's musical mood and the timing; the library is written by the import script |
@@ -110,6 +111,14 @@ The world is not one floor. `elevation.ts` gives every chunk the world height of
   world, so neighbouring chunks of field or desert meet wherever they touch. Near a built place the ground
   bends to meet its doorways, over a longer slope the further it has to come. An archetype's pads (pools,
   ruins, swing sets) are levelled into the hill.
+- **Grounds run into one another.** Where the sand of the desert meets the leaf litter of a wood, the line
+  between them wanders a few metres either side of the chunk border, in tongues and islands, and the two
+  chunks agree on it (`soilAt` in `construction/terrain.ts`). A wall between them keeps each to its own.
+  Then the ground grows what it grows (`groundCover.ts`):
+  - tufts of grass, thick at the edge of a wood where the light gets in;
+  - cushions of moss under the trees;
+  - dry tufts on the sand;
+  - young trees and ferns where the wood's ground reaches out into the land beside it.
 
 Where two levels meet, the edge between them is walled, unless one room reaches the other on foot. How rooms
 climb and descend is in [`archetypes/AGENTS.md`](archetypes/AGENTS.md) § Rooms on more than one level.

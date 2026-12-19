@@ -36,7 +36,15 @@ export type GroundInfo = {
     dunes: CornerAmplitudes;
     /** Floors nearby that the ground settles to, around their openings. */
     anchors: GroundAnchor[];
+    /**
+     * The ground of the chunk and its eight neighbours, row by row from the north-west: each one's floor
+     * where its ground runs on into this chunk's, or none where it is not land or a wall stands between.
+     */
+    soils: Soils;
 };
+
+/** Nine grounds round a chunk, its own in the middle: see {@link GroundInfo}. */
+export type Soils = readonly (MaterialKey | undefined)[];
 
 /** Height of rolling ground at the chunk's corners, in metres: `[x0z0, x1z0, x0z1, x1z1]`. */
 export type CornerAmplitudes = [number, number, number, number];

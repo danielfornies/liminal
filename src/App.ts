@@ -28,6 +28,7 @@ import { PlayerInput } from './player/PlayerInput';
 import { Repose } from './player/Repose';
 import { type EyePose, type EyeSequence, fallingAsleep, wakingUp } from './player/sleep';
 import { AtmosphereRig } from './rendering/AtmosphereRig';
+import type { AtmosphereWorld } from './rendering/atmosphere/atmosphereBlend';
 import { FixtureLights } from './rendering/FixtureLights';
 import { Glimpse } from './rendering/Glimpse';
 import { LightField } from './rendering/lightField/LightField';
@@ -246,7 +247,7 @@ export class App {
             chunks: () => this.streamer.chunks,
             chunk: (coordinates) => this.streamer.chunk(coordinates),
             isOutdoor: (coordinates) => zones[this.layout.chunk(coordinates).zone].enclosure === 'outdoor',
-            darkness: (coordinates) => zones[this.layout.chunk(coordinates).zone].atmosphere.darkness,
+            plan: this.plan(),
         });
         this.pointReach = new PointReach(this.renderer, this.shared);
         this.reflection = new PlanarReflection(this.renderer, this.shared, preset.reflectionScale, 0, airLayer);
@@ -330,19 +331,17 @@ export class App {
         );
     }
 
+    /** The plan as the air reads it: each chunk's zone and the edges between them. */
+    private plan(): AtmosphereWorld {
+        return {
+            zoneOf: (coordinates) => this.layout.chunk(coordinates).zone,
+            edgeOf: (coordinates, side) => this.layout.edge(edgeKey(coordinates, side)),
+        };
+    }
+
     /** The light and air of the world, read from the plan; the sky and glowing air share a layer. */
     private createAtmosphere(shadowMapSize: number): AtmosphereRig {
-        return new AtmosphereRig(
-            this.scene,
-            this.renderer,
-            this.shared,
-            shadowMapSize,
-            {
-                zoneOf: (coordinates) => this.layout.chunk(coordinates).zone,
-                edgeOf: (coordinates, side) => this.layout.edge(edgeKey(coordinates, side)),
-            },
-            airLayer,
-        );
+        return new AtmosphereRig(this.scene, this.renderer, this.shared, shadowMapSize, this.plan(), airLayer);
     }
 
     static async create(root: HTMLElement, options: AppOptions): Promise<App> {

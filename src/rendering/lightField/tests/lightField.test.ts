@@ -37,7 +37,7 @@ const bake = (lamp: [number, number, number], colliders: Collider[], bounce = tr
         bounce: [],
         occupancy: buildOccupancy(colliders, [-16, -16], [48, 48]),
         outdoor: false,
-        darkness: 0.6,
+        darkness: () => 0.6,
         seed: 1,
     };
     if (bounce) for (let row = 0; row < bounceConfig.samples; row++) gatherBounceRow(source, row);

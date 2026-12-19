@@ -4,7 +4,8 @@ import { zones } from '../../design/zones';
 import { smoothstep } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
 import type { ChunkCoordinates, EdgeShape, Side, ZoneId } from '../../types/world';
-import { type Atmosphere, type ParticleKind, particleKinds } from '../../types/zones';
+import { type ParticleKind, particleKinds } from '../../types/zones';
+import { defaultDarkness } from '../lightField/bake';
 
 /** The first channel after the particles' densities, which run on from 20, one for each kind. */
 const afterParticles = 20 + particleKinds.length;
@@ -39,9 +40,11 @@ export const channels = {
     clouds: afterParticles + 4,
     /** How strongly the air shimmers over hot ground, from 0 to 1. CPU only: the eye sees it. */
     heat: afterParticles + 5,
+    /** How dark the place goes where no lamp reaches (`Atmosphere.darkness`). CPU only: the light field bakes it. */
+    darkness: afterParticles + 6,
 } as const;
 
-export const vectorLength = channels.heat + 1;
+export const vectorLength = channels.darkness + 1;
 /** Enough layers for every particle kind: the particle shaders read their density on the GPU. */
 export const textureLayers = Math.ceil(afterParticles / 4);
 
@@ -65,9 +68,10 @@ const linear = (hex: string, scale = 1): [number, number, number] => {
     return [color.r * scale, color.g * scale, color.b * scale];
 };
 
-/** An atmosphere flattened into numbers that blend linearly. */
-export const atmosphereVector = (atmosphere: Atmosphere): Float32Array => {
+/** A zone's atmosphere flattened into numbers that blend linearly. */
+export const atmosphereVector = (zone: ZoneId): Float32Array => {
     const vector = new Float32Array(vectorLength);
+    const { atmosphere, enclosure } = zones[zone];
     const { hemisphere } = atmosphere;
     vector.set(linear(hemisphere.skyColor, hemisphere.intensity), channels.sky);
     vector[channels.environment] = atmosphere.environment.intensity;
@@ -84,6 +88,7 @@ export const atmosphereVector = (atmosphere: Atmosphere): Float32Array => {
     for (const kind of particleKinds) vector[particleChannels[kind]] = atmosphere.particles[kind] ?? 0;
     vector[channels.wind] = atmosphere.weather?.wind ?? 0;
     vector[channels.heat] = atmosphere.weather?.heat ?? 0;
+    vector[channels.darkness] = atmosphere.darkness ?? defaultDarkness(enclosure === 'outdoor');
     return vector;
 };
 
@@ -92,7 +97,7 @@ const zoneVectors = new Map<ZoneId, Float32Array>();
 const vectorOf = (zone: ZoneId): Float32Array => {
     let vector = zoneVectors.get(zone);
     if (!vector) {
-        vector = atmosphereVector(zones[zone].atmosphere);
+        vector = atmosphereVector(zone);
         zoneVectors.set(zone, vector);
     }
     return vector;

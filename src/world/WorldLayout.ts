@@ -38,7 +38,7 @@ import { zones } from '../design/zones';
 import { clamp, toCentimetres } from '../shared/math';
 import { recordOf, typedEntries } from '../shared/objects';
 import { hash, hashUnit, SeededRandom } from '../shared/random';
-import type { ChunkEdge, ChunkInfo, CornerAmplitudes, GroundAnchor, GroundInfo } from '../types/chunk';
+import type { ChunkEdge, ChunkInfo, CornerAmplitudes, GroundAnchor, GroundInfo, Soils } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
 import {
     type ChunkCoordinates,
@@ -461,7 +461,37 @@ export class WorldLayout {
                 }
             }
         }
-        return { dunes: this.terrainCorners(coordinates), anchors };
+        return { dunes: this.terrainCorners(coordinates), anchors, soils: this.soilsAround(coordinates) };
+    }
+
+    /**
+     * The grounds of a chunk of land and its eight neighbours that run on into one another: beside it,
+     * across an edge with no wall; round a corner, through a neighbour of land on either side.
+     */
+    private soilsAround(coordinates: ChunkCoordinates): Soils {
+        const joined = (from: ChunkCoordinates, side: Side): boolean => {
+            const to = neighborOf(from, side);
+            return isLand(this.zoneOf(to)) && this.edge(edgeKey(from, side)).kind !== 'wall';
+        };
+        const reachedBy = (steps: Side[]): boolean => {
+            let at = coordinates;
+            for (const side of steps) {
+                if (!joined(at, side)) return false;
+
+                at = neighborOf(at, side);
+            }
+            return true;
+        };
+        const offsets = [-1, 0, 1].flatMap((dz) => [-1, 0, 1].map((dx) => [dx, dz] as const));
+        return offsets.map(([dx, dz]) => {
+            const chunk = { x: coordinates.x + dx, z: coordinates.z + dz };
+            const steps: Side[] = [
+                ...(dx < 0 ? ['w' as const] : dx > 0 ? ['e' as const] : []),
+                ...(dz < 0 ? ['n' as const] : dz > 0 ? ['s' as const] : []),
+            ];
+            const reached = reachedBy(steps) || reachedBy([...steps].reverse());
+            return reached ? zones[this.zoneOf(chunk)].materials.floor : undefined;
+        });
     }
 
     // ── architect edits ───────────────────────────────────────────────────────

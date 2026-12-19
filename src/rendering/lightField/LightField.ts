@@ -17,12 +17,12 @@ import type { SharedUniforms } from '../../materials/sharedUniforms';
 import type { Vec2 } from '../../types/geometry';
 import type { ChunkCoordinates } from '../../types/world';
 import type { LoadedChunk } from '../../world/ChunkStreamer';
+import { AtmosphereGrid, type AtmosphereWorld, channels, vectorLength } from '../atmosphere/atmosphereBlend';
 import {
     type BakeSource,
     bakeRow,
     blockLength,
     bounceConfig,
-    defaultDarkness,
     fillNeutral,
     gatherBounceRow,
     lightFieldConfig,
@@ -31,14 +31,14 @@ import {
 import { buildOccupancy } from './occupancy';
 
 /**
- * What the field reads of the world: the loaded chunks, whether a chunk is open to the sky and how dark
- * its zone goes away from its lamps, when the zone says.
+ * What the field reads of the world: the loaded chunks, whether a chunk is open to the sky, and the plan
+ * its zones' darkness is blended over (see {@link AtmosphereGrid}).
  */
 export type LightFieldWorld = {
     chunks: () => Iterable<LoadedChunk>;
     chunk: (coordinates: ChunkCoordinates) => LoadedChunk | undefined;
     isOutdoor: (coordinates: ChunkCoordinates) => boolean;
-    darkness: (coordinates: ChunkCoordinates) => number | undefined;
+    plan: AtmosphereWorld;
 };
 
 type Neighborhood = (LoadedChunk | undefined)[];
@@ -67,6 +67,16 @@ const slotOf = (coordinates: ChunkCoordinates): number => {
     const { slots } = lightFieldConfig;
     const wrap = (value: number) => ((value % slots) + slots) % slots;
     return wrap(coordinates.x) + slots * wrap(coordinates.z);
+};
+
+/** The blended darkness over one chunk, read from the air of the chunk and its neighbours. */
+const darknessAround = (plan: AtmosphereWorld, coordinates: ChunkCoordinates): ((x: number, z: number) => number) => {
+    const grid = new AtmosphereGrid(plan, coordinates, 0);
+    const air = new Float32Array(vectorLength);
+    return (x, z) => {
+        grid.blendAt(x, z, air);
+        return air[channels.darkness];
+    };
 };
 
 const sameNeighbors = (a: Neighborhood, b: Neighborhood): boolean => a.every((chunk, index) => chunk === b[index]);
@@ -246,7 +256,7 @@ export class LightField {
                 chunk.elevation,
             ),
             outdoor,
-            darkness: this.world.darkness(chunk.coordinates) ?? defaultDarkness(outdoor),
+            darkness: darknessAround(this.world.plan, chunk.coordinates),
             seed: this.seed,
         };
     }

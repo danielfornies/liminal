@@ -148,3 +148,53 @@ export const furrowTexture = ({ seed, color, size = 512 }: Options) => {
         })
         .toTextureSet(2.2);
 };
+
+/**
+ * A tuft of grass seen side on, for crossed cards: blades rising from the foot of the image (v = 0),
+ * tapering and bowing as they go, clear air between them; darker at the root, `tip` towards the ends.
+ */
+export const grassTuftTexture = ({ seed, color, tip, size = 256 }: Options & { tip: Rgb }) => {
+    const blades = Array.from({ length: 70 }, (_, index) => ({
+        base: hashUnit(seed, index, 1),
+        height: 0.35 + 0.65 * hashUnit(seed, index, 2) ** 0.7,
+        lean: (hashUnit(seed, index, 3) - 0.5) * 0.3,
+        width: 0.008 + 0.012 * hashUnit(seed, index, 4),
+        tone: hashUnit(seed, index, 5),
+    }));
+    return new TexelCanvas(size)
+        .paint((texel, { u, v }) => {
+            texel.alpha = 0;
+            for (const blade of blades) {
+                const t = v / blade.height;
+                if (t >= 1) continue;
+
+                const centre = blade.base + blade.lean * t * t;
+                const offset = Math.abs(((((u - centre) % 1) + 1.5) % 1) - 0.5);
+                const half = blade.width * (1 - t) ** 0.7;
+                if (offset > half) continue;
+
+                const ridge = 1 - offset / half;
+                writeRgb(texel.color, mixRgb(color, tip, t * 0.8 + blade.tone * 0.25), 0.55 + 0.45 * t + 0.2 * ridge);
+                texel.relief = ridge;
+                texel.roughness = 0.75;
+                texel.alpha = 1;
+            }
+        })
+        .toTextureSet(1.2);
+};
+
+/** Cushion moss close to: a dense fur of tiny stems, greener on the crowns and darker in the hollows. */
+export const mossTexture = ({ seed, color, tint, size = 256 }: Options & { tint: Rgb }) => {
+    const noise = new PeriodicNoise(seed);
+    return new TexelCanvas(size)
+        .paint((texel, { u, v, x, y }) => {
+            const crowns = noise.fractal(u, v, 6, 3);
+            const stems = hashUnit(seed, x, y);
+            const fur = noise.sample(u, v, 64);
+            const lit = smoothstep(0.35, 0.7, crowns);
+            writeRgb(texel.color, mixRgb(color, tint, lit * 0.7 + stems * 0.2), 0.55 + 0.35 * fur + 0.25 * stems);
+            texel.relief = crowns * 0.5 + fur * 0.35 + stems * 0.15;
+            texel.roughness = 0.97;
+        })
+        .toTextureSet(3);
+};

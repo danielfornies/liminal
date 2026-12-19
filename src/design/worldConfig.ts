@@ -143,6 +143,7 @@ export const edgeOverrides: Partial<Record<ZonePairKey, EdgeOdds>> = {
     'nightPools|poolrooms': { wide: 0.35, door: 0.5, wall: 0.15 },
     'alley|street': { open: 0.3, wide: 0.45, door: 0.15, wall: 0.1 },
     'desert|field': { open: 0.8, wide: 0.2 },
+    'desert|forest': { open: 0.9, wide: 0.1 },
     'field|forest': { open: 0.85, wide: 0.15 },
     'fair|field': { open: 0.7, wide: 0.25, wall: 0.05 },
     'fair|forest': { open: 0.6, wide: 0.3, wall: 0.1 },

@@ -38,7 +38,7 @@ const densityOf = (zone: ZoneId) => zones[zone].atmosphere.fog.densityPerMeter;
 describe('atmosphere blend', () => {
     test('beyond the reach of other places the air is all its own zone', () => {
         const grid = new AtmosphereGrid(world('desert', 'street', { kind: 'open' }), { x: 0, z: 0 }, 2);
-        const own = atmosphereVector(zones.street.atmosphere);
+        const own = atmosphereVector('street');
         sample(grid, 40, 8).forEach((value, index) => expect(value).toBeCloseTo(own[index], 6));
     });
 
