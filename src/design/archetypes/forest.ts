@@ -38,7 +38,18 @@ import { expandRect, rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { beastAmong } from './cave';
-import { anyWay, askew, axisFrame, layTrails, preferredAxis, randomTurns, type Trail, turnsToward } from './recipes';
+import {
+    anyWay,
+    askew,
+    axisFrame,
+    blightOf,
+    layTrails,
+    preferredAxis,
+    randomTurns,
+    standsBare,
+    type Trail,
+    turnsToward,
+} from './recipes';
 
 type Planting = { attempts: number; kinds: Partial<Record<TreeKind, number>>; height: Vec2; spacing: number };
 
@@ -88,17 +99,24 @@ const plantAt = (
     addTree(
         context,
         { position, turns: 0, pose: askew(context.random, Math.PI, tilt), ...(decay ? { decay } : {}) },
-        { kind, girth, height },
+        { kind, girth, height, bare: standsBare(context, position) },
     );
     return true;
+};
+
+/** The odds of each kind of tree, with more dead trunks among them as the room's mood blights its wood. */
+const blighted = (context: ChunkContext, kinds: Planting['kinds']): Planting['kinds'] => {
+    const total = Object.values(kinds).reduce((sum, weight) => sum + weight, 0);
+    return { ...kinds, dead: (kinds.dead ?? 0) + total * blightOf(context) * 0.25 };
 };
 
 /** Trees scattered wherever there is room, as a wood grows on its own. */
 const scatterTrees = (context: ChunkContext, { attempts, kinds, height, spacing }: Planting): void => {
     const { random, size } = context;
+    const odds = blighted(context, kinds);
     for (let attempt = 0; attempt < attempts; attempt++) {
         const position: Vec2 = [random.range(0.6, size - 0.6), random.range(0.6, size - 0.6)];
-        plantAt(context, position, random.weighted(kinds), random.range(height[0], height[1]), spacing);
+        plantAt(context, position, random.weighted(odds), random.range(height[0], height[1]), spacing);
     }
 };
 

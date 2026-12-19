@@ -173,7 +173,9 @@ The world is not one floor. `elevation.ts` gives every chunk the world height of
   between them wanders a few metres either side of the chunk border, in tongues and islands, and the two
   chunks agree on it (`soilAt` in `construction/terrain.ts`). A wall between them keeps each to its own.
   Then the ground grows what it grows (`groundCover.ts`):
-  - tufts of grass, thick at the edge of a wood where the light gets in;
+  - tufts of grass in drifts a few metres across with bare patches between, laid out over the whole
+    world so they run on across chunk borders (`driftAt`), and thick at the edge of a wood where the light
+    gets in;
   - cushions of moss under the trees;
   - dry tufts on the sand;
   - young trees and ferns where the wood's ground reaches out into the land beside it.
@@ -338,6 +340,9 @@ of offices is lonely and the next eerie. The mood and the place shape each other
   say which music suits the place and how readily it comes (`audio/AGENTS.md` § Music), and how hard the
   place presses towards an uneasy moment. Its row in `sampleConfig.moods` says which recorded sounds
   are heard there (`audio/AGENTS.md` § Recorded sounds).
+- **Trees die back with the mood.** A hopeful wood is in leaf, and a menacing one mostly bare grey trunks.
+  `blight` is the share of trees that stand bare, wherever trees grow (`standsBare`, seeded by where each
+  tree stands), and it adds dead trunks to a wood's kinds.
 
 The mood is chosen when a chunk is first committed and kept in its record (`mood`), so a visited room keeps
 it. Chunks placed by hand, or saved before there were moods, have none: their lamps and oddities are as

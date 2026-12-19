@@ -5,8 +5,10 @@ import { barkTexture, plasterTexture } from '../textures/surfaceTextures';
 import {
     adobeTexture,
     birchBarkTexture,
+    frondTexture,
     furrowTexture,
     grassTuftTexture,
+    leafClusterTexture,
     mossTexture,
     pebbledashTexture,
     rootBankTexture,
@@ -63,9 +65,16 @@ const textures = {
     thicketFern: recipe(() => thicketTexture({ seed: 8209, color: hex('#22351b'), tint: hex('#4a6a2a') })),
     hay: recipe(() => strawTexture({ seed: 8210, color: hex('#c9a95a') })),
     plotSoil: recipe(() => furrowTexture({ seed: 8211, color: hex('#4a3626') })),
-    grassTuft: recipe(() => grassTuftTexture({ seed: 8212, color: hex('#26381a'), tip: hex('#6f8a3c') })),
-    dryTuft: recipe(() => grassTuftTexture({ seed: 8213, color: hex('#6b5a36'), tip: hex('#c9b27a') })),
+    grassTuft: recipe(() => grassTuftTexture({ seed: 8212, color: hex('#46592a'), tip: hex('#9aa45a') })),
+    dryTuft: recipe(() => grassTuftTexture({ seed: 8213, color: hex('#8a7448'), tip: hex('#d6c08a') })),
     moss: recipe(() => mossTexture({ seed: 8214, color: hex('#1f3316'), tint: hex('#5d7a2a') })),
+    leafDark: recipe(() => leafClusterTexture({ seed: 8215, color: hex('#1a2614'), tip: hex('#4c6a2c') })),
+    leafOlive: recipe(() => leafClusterTexture({ seed: 8216, color: hex('#28321a'), tip: hex('#6c7a3a') })),
+    leafAutumn: recipe(() => leafClusterTexture({ seed: 8217, color: hex('#5a2a12'), tip: hex('#c8762c') })),
+    leafBirch: recipe(() => leafClusterTexture({ seed: 8218, color: hex('#6a5c1c'), tip: hex('#d8c45a') })),
+    leafGreen: recipe(() => leafClusterTexture({ seed: 8219, color: hex('#2c4a1c'), tip: hex('#7a9e3c') })),
+    needleDark: recipe(() => frondTexture({ seed: 8220, color: hex('#141e12'), tip: hex('#3e5832') })),
+    needleOlive: recipe(() => frondTexture({ seed: 8221, color: hex('#222a16'), tip: hex('#5a643c') })),
     zellige: tiles({
         seed: 8303,
         size: 512,
@@ -81,6 +90,14 @@ const textures = {
     }),
 };
 
+const leafCard = {
+    kind: 'standard',
+    repeatMeters: [1, 1],
+    cutout: true,
+    sway: 0.22,
+    castShadow: false,
+} satisfies Partial<MaterialSpec>;
+
 /** Sand, grass, gravel and leaf litter under an open sky, the walls that rise out of them, and the woods. */
 export const outdoorMaterials = {
     sand: { kind: 'standard', textures: textures.sand, repeatMeters: [3, 3] },
@@ -95,9 +112,9 @@ export const outdoorMaterials = {
     /** Undergrowth too dense to see into, where a wall of the woods rises. */
     forestThicket: { kind: 'standard', textures: textures.forestThicket, repeatMeters: [4, 4] },
     /** Needles and leaves high in the dark canopy, and the ferns under it. */
-    foliageDark: { ...plain('#1e2a19', 0.85), sway: 0.12 },
-    foliageOlive: { ...plain('#2f3a1f', 0.85), sway: 0.12 },
-    fern: { ...plain('#2c4223', 0.7), sway: 0.06 },
+    foliageDark: { ...plain('#1e2a19', 0.85), sway: 0.22 },
+    foliageOlive: { ...plain('#2f3a1f', 0.85), sway: 0.22 },
+    fern: { ...plain('#2c4223', 0.7), sway: 0.1 },
     deadwood: plain('#4a4238', 0.95),
     /** Glazed tilework round a doorway or over a dome, its colours dulled by sand. */
     zellige: { kind: 'standard', textures: textures.zellige, repeatMeters: [0.8, 0.8] },
@@ -128,8 +145,11 @@ export const outdoorMaterials = {
     fruitYellow: plain('#c9a62c', 0.5),
     pumpkin: plain('#c4621a', 0.6),
     palmFrond: { ...plain('#3f6a2a', 0.65), sway: 0.14 },
-    birchLeaf: { ...plain('#b5a53a', 0.8), sway: 0.14 },
-    autumnLeaf: { ...plain('#a4521e', 0.85), sway: 0.12 },
+    birchLeaf: { ...plain('#b5a53a', 0.8), sway: 0.22 },
+    autumnLeaf: { ...plain('#a4521e', 0.85), sway: 0.22 },
+    /** The shaded hearts of crowns gone to autumn and to aspen yellow, under their sprays. */
+    autumnShade: { ...plain('#4e2410', 0.9), sway: 0.22 },
+    birchShade: { ...plain('#4e4818', 0.9), sway: 0.22 },
     mushroomRed: plain('#a3302a', 0.5),
     peat: { ...plain('#2b2218', 0.97), footstep: 'grass' },
     /**
@@ -141,7 +161,7 @@ export const outdoorMaterials = {
         textures: textures.grassTuft,
         repeatMeters: [1, 1],
         cutout: true,
-        sway: 0.08,
+        sway: 0.14,
         castShadow: false,
     },
     dryTuft: {
@@ -149,9 +169,21 @@ export const outdoorMaterials = {
         textures: textures.dryTuft,
         repeatMeters: [1, 1],
         cutout: true,
-        sway: 0.08,
+        sway: 0.14,
         castShadow: false,
     },
+    /**
+     * Sprays of leaves fringing a crown, dark green, olive, autumn rust, aspen yellow and an orchard's
+     * fresh green: cards with air between the leaves, the light soaking through them.
+     */
+    leafDark: { ...leafCard, textures: textures.leafDark, translucency: { color: '#3c5a1c', wrap: 0.6 } },
+    leafOlive: { ...leafCard, textures: textures.leafOlive, translucency: { color: '#5a6224', wrap: 0.6 } },
+    leafAutumn: { ...leafCard, textures: textures.leafAutumn, translucency: { color: '#a44a14', wrap: 0.6 } },
+    leafBirch: { ...leafCard, textures: textures.leafBirch, translucency: { color: '#a89a2a', wrap: 0.6 } },
+    leafGreen: { ...leafCard, textures: textures.leafGreen, translucency: { color: '#5a7e22', wrap: 0.6 } },
+    /** Sprays of needles feathering the rims of a spruce's tiers. */
+    needleDark: { ...leafCard, textures: textures.needleDark, translucency: { color: '#24361a', wrap: 0.5 } },
+    needleOlive: { ...leafCard, textures: textures.needleOlive, translucency: { color: '#3c4422', wrap: 0.5 } },
     /** Cushions of moss heaped over the forest floor. */
     moss: { kind: 'standard', textures: textures.moss, repeatMeters: [0.6, 0.6], footstep: 'grass' },
     /** Spring water in an oasis, and the brown water of a bog. */

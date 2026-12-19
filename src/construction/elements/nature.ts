@@ -8,6 +8,7 @@ import {
     Vector3,
 } from 'three';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { hash, SeededRandom } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 
@@ -80,8 +81,11 @@ export type LumpOptions = {
     cut?: number;
     /** How much its underside slumps and spreads, as a heavy thing settles. */
     sag?: number;
-    /** 1 for something small or far off, 2 for anything that fills the eye. */
-    detail?: 1 | 2;
+    /**
+     * 0 for something hidden under something else, 1 for something small or far off, 2 for anything that
+     * fills the eye.
+     */
+    detail?: 0 | 1 | 2;
     /** Which way its own y points, and how far it is spun about that. */
     up?: Vec3;
     spin?: number;
@@ -200,6 +204,153 @@ const carriedFrames = (curve: CatmullRomCurve3, rings: number): LimbFrame[] => {
         frames.push({ middle: curve.getPointAt(t), normal, binormal });
     }
     return frames;
+};
+
+/**
+ * The leaves a crown is made of: the shaded core of each clump, darker where the leaves would hide the
+ * light, and the sprays of leaves round it.
+ */
+const foliages = {
+    foliageDark: { core: 'foliageDark', spray: 'leafDark' },
+    foliageOlive: { core: 'foliageOlive', spray: 'leafOlive' },
+    autumnLeaf: { core: 'autumnShade', spray: 'leafAutumn' },
+    birchLeaf: { core: 'birchShade', spray: 'leafBirch' },
+    cropGreen: { core: 'foliageOlive', spray: 'leafGreen' },
+} as const satisfies Partial<Record<MaterialKey, { core: MaterialKey; spray: MaterialKey }>>;
+
+export type Foliage = keyof typeof foliages;
+
+/** How far a clump's core is drawn in from its sprays, so they stand out round it and break its edge. */
+const coreShrink = 0.5;
+
+/**
+ * A random stream of its own for what grows at `at`, so sprays and needles leave the room's own stream
+ * alone and come out the same wherever the same thing hangs in the same place.
+ */
+const streamAt = (context: ChunkContext, at: Vec3, label: string): SeededRandom => {
+    const { coordinates, worldSeed } = context.info;
+    const [x, y, z] = context.mesh.toChunk(at).map((value) => Math.round(value * 100));
+    return new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, x, y, z, label));
+};
+
+/**
+ * One spray: a square card `half` across from its middle, facing `facing`, turned `turn` in its own plane,
+ * and lit as if it faced `lit`. Lighting every spray of a crown from its heart outward lets the whole crown
+ * shade as one soft body. `facing` and `lit` must not point apart by more than a right angle.
+ */
+const addSpray = (
+    context: ChunkContext,
+    material: MaterialKey,
+    centre: Vector3,
+    { facing, lit, half, turn }: { facing: Vector3; lit: Vector3; half: number; turn: number },
+): void => {
+    const side = new Vector3(0, 1, 0).cross(facing);
+    if (side.lengthSq() < 1e-4) side.set(1, 0, 0);
+    side.normalize();
+    const upward = new Vector3().crossVectors(facing, side).normalize();
+    const across = side
+        .clone()
+        .multiplyScalar(Math.cos(turn) * half)
+        .addScaledVector(upward, Math.sin(turn) * half);
+    const up = upward
+        .clone()
+        .multiplyScalar(Math.cos(turn) * half)
+        .addScaledVector(side, -Math.sin(turn) * half);
+    const corner = (a: number, b: number): Vec3 => {
+        const point = centre.clone().addScaledVector(across, a).addScaledVector(up, b);
+        return [point.x, point.y, point.z];
+    };
+    context.mesh.quad(
+        material,
+        [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)],
+        [lit.x, lit.y, lit.z],
+        [
+            [0, 0],
+            [1, 0],
+            [1, 1],
+            [0, 1],
+        ],
+    );
+};
+
+/**
+ * A clump of leaves centred on `at`: a dark core of `lump` drawn in a little, under sprays of leaves
+ * scattered over its surface, most over the top and round the sides, each lit as if it faced out from
+ * `heart`, the middle of the mass the clump belongs to.
+ */
+export const addLeafClump = (
+    context: ChunkContext,
+    leaves: Foliage,
+    at: Vec3,
+    lump: LumpOptions,
+    heart: Vec3 = at,
+): void => {
+    const radii = lump.radii;
+    addLump(context, foliages[leaves].core, at, {
+        ...lump,
+        detail: 0,
+        radii: [radii[0] * coreShrink, radii[1] * coreShrink, radii[2] * coreShrink],
+    });
+    const random = streamAt(context, at, 'leaves');
+    const sprays = context.mesh.detail < 0.75 ? 8 : 14;
+    for (let spray = 0; spray < sprays; spray++) {
+        const rise = random.range(-0.55, 1);
+        const angle = random.range(0, Math.PI * 2);
+        const ring = Math.sqrt(1 - rise * rise);
+        const reach = random.range(0.65, 1.05);
+        const centre = new Vector3(
+            at[0] + Math.cos(angle) * ring * radii[0] * reach,
+            at[1] + rise * radii[1] * reach,
+            at[2] + Math.sin(angle) * ring * radii[2] * reach,
+        );
+        // Out from the heart, and a little up, so the tops of a crown catch the most of the sky.
+        const lit = new Vector3(
+            centre.x - heart[0],
+            centre.y - heart[1] + radii[1] * 0.4,
+            centre.z - heart[2],
+        ).normalize();
+        const facing = new Vector3(random.range(-1, 1), random.range(-1, 1), random.range(-1, 1))
+            .multiplyScalar(0.55)
+            .add(lit)
+            .normalize();
+        const half = Math.max(radii[0], radii[2]) * random.range(0.55, 0.8);
+        addSpray(context, foliages[leaves].spray, centre, { facing, lit, half, turn: random.range(-0.5, 0.5) });
+    }
+};
+
+/**
+ * Fronds of needles hung round a spruce's tier, `radius` out from `apex` and `drop` below it: an inner ring
+ * over the skirt and an outer one drooping past its rim, so the tier feathers out instead of ending in a
+ * hard fold. Each frond's stem runs out from the trunk.
+ */
+export const addBoughSprays = (
+    context: ChunkContext,
+    material: MaterialKey,
+    { apex, radius, drop }: Pick<SkirtOptions, 'apex' | 'radius' | 'drop'>,
+): void => {
+    const random = streamAt(context, apex, 'needles');
+    const sprays = context.mesh.segments(11, 6);
+    const start = random.range(0, Math.PI * 2);
+    for (const [out, sag, size, tilt] of [
+        [0.45, 0.45, 0.55, 0.9],
+        [0.85, 0.95, 0.6, 0.6],
+    ] as const) {
+        for (let spray = 0; spray < sprays; spray++) {
+            const angle = start + ((spray + out + random.range(-0.3, 0.3)) / sprays) * Math.PI * 2;
+            const [c, s] = [Math.cos(angle), Math.sin(angle)];
+            const reach = radius * out * random.range(0.9, 1.1);
+            const centre = new Vector3(
+                apex[0] + c * reach,
+                apex[1] - drop * sag * random.range(0.85, 1.1),
+                apex[2] + s * reach,
+            );
+            const lit = new Vector3(c, 0.9, s).normalize();
+            // Laid along the bough as it droops: tilted out from the trunk, the more so the further out.
+            const facing = new Vector3(c * tilt, 1, s * tilt).normalize();
+            const half = radius * size * random.range(0.85, 1.15);
+            addSpray(context, material, centre, { facing, lit, half, turn: random.range(-0.25, 0.25) });
+        }
+    }
 };
 
 /**

@@ -2,7 +2,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addBacklitPanel, type BacklitGlass } from '../elements/backlit';
-import { addLimb, addLump, wanderingPath } from '../elements/nature';
+import { addLeafClump, addLimb, addLump, type Foliage, wanderingPath } from '../elements/nature';
 import type { WireAnchors } from './outdoorProps';
 
 /**
@@ -350,7 +350,7 @@ export const addFruitTree = (context: ChunkContext, placement: PropPlacement, ki
             sides: 7,
             rings: 4,
         });
-        const [leaf, fruit]: [MaterialKey, MaterialKey] =
+        const [leaf, fruit]: [Foliage, MaterialKey] =
             kind === 'pear'
                 ? ['foliageOlive', 'fruitYellow']
                 : kind === 'plum'
@@ -373,11 +373,10 @@ export const addFruitTree = (context: ChunkContext, placement: PropPlacement, ki
             });
             if (kind === 'bare') continue;
 
-            addLump(context, leaf, tip, {
+            addLeafClump(context, leaf, tip, {
                 radii: [0.6, 0.35, 0.6],
                 roughness: 0.3,
                 sag: 0.3,
-                detail: 1,
                 spin: random.range(0, 3),
             });
             for (let each = random.integer(0, 4); each > 0; each--)

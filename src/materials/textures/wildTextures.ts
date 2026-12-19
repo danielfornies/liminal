@@ -1,5 +1,6 @@
-import { smoothstep } from '../../shared/math';
+import { clamp, smoothstep } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
+import type { Vec2 } from '../../types/geometry';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
 import { TexelCanvas } from './TexelCanvas';
@@ -181,6 +182,110 @@ export const grassTuftTexture = ({ seed, color, tip, size = 256 }: Options & { t
             }
         })
         .toTextureSet(1.2);
+};
+
+/**
+ * A spray of leaves seen from outside a crown: pointed leaves radiating from the middle of the card, each
+ * with a darker midrib, lit from above so the spray reads as rounded. Clear everywhere else.
+ */
+export const leafClusterTexture = ({ seed, color, tip, size = 256 }: Options & { tip: Rgb }) => {
+    const leaves = Array.from({ length: 140 }, (_, index) => {
+        const reach = 0.42 * Math.sqrt(hashUnit(seed, index, 1));
+        const around = hashUnit(seed, index, 2) * Math.PI * 2;
+        const [u, v] = [0.5 + Math.cos(around) * reach, 0.5 + Math.sin(around) * reach];
+        // Radiating from the middle of the spray, as leaves do along their twigs.
+        const angle = around + (hashUnit(seed, index, 3) - 0.5) * 1.4;
+        const length = 0.045 + 0.04 * hashUnit(seed, index, 4);
+        return { u, v, cos: Math.cos(angle), sin: Math.sin(angle), length, width: length * 0.42 };
+    });
+    return new TexelCanvas(size)
+        .paint((texel, { u, v }) => {
+            texel.alpha = 0;
+            for (let index = leaves.length - 1; index >= 0; index--) {
+                const leaf = leaves[index];
+                const [du, dv] = [u - leaf.u, v - leaf.v];
+                const along = (du * leaf.cos + dv * leaf.sin) / leaf.length;
+                if (Math.abs(along) >= 1) continue;
+
+                const across = Math.abs(-du * leaf.sin + dv * leaf.cos) / leaf.width;
+                const edge = (1 - along * along) ** 0.8;
+                if (across >= edge) continue;
+
+                const rib = across < 0.12 * edge ? 0.75 : 1;
+                const lit = smoothstep(0.1, 0.9, v) * 0.6 + hashUnit(seed, index, 5) * 0.4;
+                writeRgb(texel.color, mixRgb(color, tip, lit), rib * (0.85 + 0.25 * (1 - across)));
+                texel.relief = 1 - (across / edge) ** 2;
+                texel.roughness = 0.7;
+                texel.alpha = 1;
+                break;
+            }
+        })
+        .toTextureSet(1);
+};
+
+type Stroke = { from: Vec2; to: Vec2; width: number; tone: number };
+
+/** Needles along a shoot from `from` to `to`, both sides, raked forward towards its tip. */
+const needlesAlong = (seed: number, shoot: number, from: Vec2, to: Vec2, reach: number): Stroke[] => {
+    const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+    const length = Math.hypot(dx, dy);
+    const [ax, ay] = [dx / length, dy / length];
+    const count = Math.round(length * 160);
+    return Array.from({ length: count * 2 }, (_, index) => {
+        const t = Math.floor(index / 2) / count;
+        const side = index % 2 ? 1 : -1;
+        const jitter = hashUnit(seed, shoot, index);
+        const at: Vec2 = [from[0] + dx * t, from[1] + dy * t];
+        // Shorter towards the tip of the shoot, raked about 50° forward.
+        const needle = reach * (1 - t * 0.6) * (0.75 + 0.5 * jitter);
+        const [rake, out] = [0.65, 0.76];
+        return {
+            from: at,
+            to: [at[0] + (ax * rake - ay * out * side) * needle, at[1] + (ay * rake + ax * out * side) * needle],
+            width: 0.006,
+            tone: jitter,
+        };
+    });
+};
+
+/**
+ * A spruce frond seen from above: a stem from the top edge of the card to near its foot, close-set needles
+ * raked forward along it and along a few side shoots, lighter towards the tips. Clear everywhere else.
+ */
+export const frondTexture = ({ seed, color, tip, size = 256 }: Options & { tip: Rgb }) => {
+    const stem: [Vec2, Vec2] = [
+        [0.5, 0.98],
+        [0.5 + (hashUnit(seed, 0, 1) - 0.5) * 0.15, 0.06],
+    ];
+    const shoots = Array.from({ length: 6 }, (_, shoot): [Vec2, Vec2] => {
+        const t = 0.15 + (shoot / 6) * 0.6;
+        const from: Vec2 = [stem[0][0] + (stem[1][0] - stem[0][0]) * t, stem[0][1] + (stem[1][1] - stem[0][1]) * t];
+        const side = shoot % 2 ? 1 : -1;
+        const reach = 0.32 * (1 - t * 0.7);
+        return [from, [from[0] + side * reach * 0.8, from[1] - reach * 0.75]];
+    });
+    const strokes: Stroke[] = [
+        ...[stem, ...shoots].map(([from, to], shoot) => ({ from, to, width: shoot ? 0.006 : 0.01, tone: 0 })),
+        ...needlesAlong(seed, 0, ...stem, 0.11),
+        ...shoots.flatMap(([from, to], shoot) => needlesAlong(seed, shoot + 1, from, to, 0.07)),
+    ];
+    return new TexelCanvas(size)
+        .paint((texel, { u, v }) => {
+            texel.alpha = 0;
+            for (const { from, to, width, tone } of strokes) {
+                const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+                const t = clamp(((u - from[0]) * dx + (v - from[1]) * dy) / (dx * dx + dy * dy), 0, 1);
+                const away = Math.hypot(u - from[0] - dx * t, v - from[1] - dy * t);
+                if (away > width * (1 - t * 0.5)) continue;
+
+                writeRgb(texel.color, mixRgb(color, tip, t * 0.5 + tone * 0.4 + (1 - v) * 0.2), 1);
+                texel.relief = 1 - away / width;
+                texel.roughness = 0.75;
+                texel.alpha = 1;
+                break;
+            }
+        })
+        .toTextureSet(0.8);
 };
 
 /** Cushion moss close to: a dense fur of tiny stems, greener on the crowns and darker in the hollows. */

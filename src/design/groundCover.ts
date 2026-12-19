@@ -3,11 +3,12 @@ import { addFern, addTree, type TreeKind } from '../construction/props/forestPro
 import { addGrassTuft, addMossCushion } from '../construction/props/groundCover';
 import { soilAt } from '../construction/terrain';
 import type { MaterialKey } from '../materials/materialCatalog';
-import { hash, SeededRandom } from '../shared/random';
+import { smoothstep } from '../shared/math';
+import { hash, SeededRandom, valueNoise } from '../shared/random';
 import { rectAround } from '../shared/rect';
 import type { Vec2 } from '../types/geometry';
 import type { Side } from '../types/world';
-import { askew } from './archetypes/recipes';
+import { askew, standsBare } from './archetypes/recipes';
 
 /**
  * What grows out of one kind of open ground, as odds per spot (spots stand about `coverConfig.spacing`
@@ -33,7 +34,7 @@ const growths: Partial<Record<MaterialKey, Growth>> = {
         moss: 0.14,
         stray: { fern: 0.12, tree: 0.04, kinds: { birch: 3, conifer: 2, aspen: 1, dead: 1 } },
     },
-    grass: { grass: 0.22, edgeGrass: 0.3, tuft: 'grassTuft', height: [0.2, 0.45], moss: 0 },
+    grass: { grass: 0.35, edgeGrass: 0.45, tuft: 'grassTuft', height: [0.2, 0.45], moss: 0 },
     fairGround: { grass: 0.04, edgeGrass: 0.2, tuft: 'grassTuft', height: [0.2, 0.4], moss: 0 },
     sand: { grass: 0.008, edgeGrass: 0.1, tuft: 'dryTuft', height: [0.2, 0.45], moss: 0 },
     canyonSand: { grass: 0.006, edgeGrass: 0.05, tuft: 'dryTuft', height: [0.2, 0.4], moss: 0 },
@@ -46,7 +47,20 @@ const coverConfig = {
     edgeReach: 3,
     /** Keeps cover off a walled side, so no tuft pokes through the wall. */
     wallMargin: 0.45,
+    /** Metres across a drift of grass and the bare patch beside it. */
+    driftMeters: 7,
 } as const;
+
+/**
+ * How thick grass grows round `point`, from 0 in a bare patch to 1 in a drift. Grass grows in drifts
+ * laid out over the whole world, so they run on across the edges of chunks.
+ */
+const driftAt = (context: ChunkContext, point: Vec2): number => {
+    const { coordinates, worldSeed } = context.info;
+    const [x, z] = [coordinates.x * context.size + point[0], coordinates.z * context.size + point[1]];
+    const { driftMeters } = coverConfig;
+    return smoothstep(-0.35, 0.45, valueNoise(x / driftMeters, z / driftMeters, hash(worldSeed, 'drifts')));
+};
 
 /** The eight ways round a spot that its edge is looked for in. */
 const around: Vec2[] = Array.from({ length: 8 }, (_, index) => [
@@ -93,7 +107,12 @@ const addStray = (context: ChunkContext, random: SeededRandom, point: Vec2, stra
             addTree(
                 context,
                 { position: point, turns: 0, pose: askew(random, Math.PI, 0.07) },
-                { kind: random.weighted(stray.kinds), girth, height: random.range(4, 8.5) },
+                {
+                    kind: random.weighted(stray.kinds),
+                    girth,
+                    height: random.range(4, 8.5),
+                    bare: standsBare(context, point),
+                },
             );
     } else if (random.chance(stray.fern))
         addFern(context, { position: point, turns: 0, pose: askew(random, Math.PI, 0.1) }, random.range(0.35, 0.9));
@@ -122,7 +141,8 @@ export const coverGround = (context: ChunkContext): void => {
 
             const edge = edgeAt(context, point, soil);
             const moss = growth.moss * (1 - edge);
-            const grass = growth.grass + (growth.edgeGrass - growth.grass) * edge;
+            const grass =
+                (growth.grass + (growth.edgeGrass - growth.grass) * edge) * (0.2 + 1.8 * driftAt(context, point));
             if (roll < moss) addMossCushion(context, random, point, random.range(0.45, 1.1));
             else if (roll < moss + grass)
                 addGrassTuft(context, random, point, random.range(growth.height[0], growth.height[1]), growth.tuft);

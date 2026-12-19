@@ -153,11 +153,18 @@ takes that look's guard: its balconies, bridges and pool edges are railed as its
 A new zone gets looks of its own in both files. Where none of these suits it, give it a form, guard, column or
 fitting of its own here rather than reusing another place's signature.
 
-Natural things are never boxes or plain uprights. `elements/nature.ts` builds three kinds of form:
+Natural things are never boxes or plain uprights. `elements/nature.ts` builds these kinds of form:
 
 - limbs that bend, taper and wander out of round (`addLimb`, `wanderingPath`);
-- lumps of rock or leaves that bulge, dent and break off flat (`addLump`);
-- drooping, ragged tiers of spruce boughs (`addSkirt`).
+- lumps of rock that bulge, dent and break off flat (`addLump`);
+- clumps of leaves: a small dark core under sprays of leaves, each spray a `cutout` card lit as if it faced
+  out from the heart of its mass, so a crown shades as one soft body and its edge breaks into leaves
+  (`addLeafClump`);
+- drooping, ragged tiers of spruce boughs (`addSkirt`), feathered with fronds of needles hanging past their
+  rims (`addBoughSprays`).
+
+Sprays and fronds draw from a stream seeded by where they hang, so they leave the room's own stream alone.
+A tree may stand bare (`TreeOptions.bare`): its crown is twigs, and a spruce's tiers are grey boughs.
 
 Trees, logs, stumps and stones in the forest are made of them. Grass grows in tufts of crossed cards with air
 between the blades (`grassTuft`, a `cutout` material), and moss in low mounds (`props/groundCover.ts`). Canyon walls are lofted through

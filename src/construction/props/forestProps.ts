@@ -2,7 +2,15 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
-import { addLimb, addLump, addSkirt, wanderingPath } from '../elements/nature';
+import {
+    addBoughSprays,
+    addLeafClump,
+    addLimb,
+    addLump,
+    addSkirt,
+    type Foliage,
+    wanderingPath,
+} from '../elements/nature';
 
 /**
  * What grows in the woods: a broad old tree, a dark spruce, a pale birch, or a dead trunk still standing; a
@@ -10,7 +18,8 @@ import { addLimb, addLump, addSkirt, wanderingPath } from '../elements/nature';
  */
 export type TreeKind = 'broadleaf' | 'conifer' | 'dead' | 'birch' | 'willow' | 'ancient' | 'autumn' | 'aspen';
 
-export type TreeOptions = { kind: TreeKind; height: number; girth: number };
+/** `bare`: died back or dormant, its limbs bare against the sky, for a tree of any kind. */
+export type TreeOptions = { kind: TreeKind; height: number; girth: number; bare?: boolean };
 
 /** A point `distance` out from the trunk at `angle`, at `y`. */
 const around = (angle: number, distance: number, y: number): Vec3 => [
@@ -88,10 +97,44 @@ const addRopeSwing = (context: ChunkContext, from: Vec3): void => {
         );
 };
 
-/** A mass of leaves round `tip`: a few lumps bunched together, heaviest at the bottom, never a ball. */
+/**
+ * Twigs reaching up and away from the trunk out of `from`, `size` long, where a bare tree's leaves would
+ * be, each forking once near its end.
+ */
+const addTwigs = (context: ChunkContext, bark: MaterialKey, from: Vec3, size: number): void => {
+    const { random } = context;
+    const away = Math.atan2(from[2], from[0]);
+    for (let twig = random.integer(2, 4); twig > 0; twig--) {
+        const angle = away + random.range(-1, 1);
+        const reach = size * random.range(0.6, 1.1);
+        const to: Vec3 = [
+            from[0] + Math.cos(angle) * reach * 0.7,
+            from[1] + reach * random.range(0.5, 1),
+            from[2] + Math.sin(angle) * reach * 0.7,
+        ];
+        const path = wanderingPath(context, from, to, { steps: 3, wander: 0.18 });
+        addLimb(context, bark, path, { radii: [0.03, 0.005], sides: 3, rings: 3 });
+        const fork = path[path.length - 2];
+        const side = angle + random.pick([-1, 1]) * random.range(0.5, 1);
+        const spur: Vec3 = [
+            fork[0] + Math.cos(side) * reach * 0.35,
+            fork[1] + reach * random.range(0.15, 0.4),
+            fork[2] + Math.sin(side) * reach * 0.35,
+        ];
+        addLimb(context, bark, [fork, spur], { radii: [0.012, 0.004], sides: 3, rings: 2 });
+    }
+};
+
+/** What a crown grows: its bark, and its leaves unless it stands bare. */
+type Leafage = { bark: MaterialKey; leaves?: Foliage };
+
+/**
+ * A mass of leaves round `tip`: a few clumps bunched together, heaviest at the bottom, never a ball, each a
+ * dark core under sprays of leaves. On a bare tree, twigs fan out where each clump would hang.
+ */
 const addLeafMass = (
     context: ChunkContext,
-    leaves: MaterialKey,
+    { bark, leaves }: Leafage,
     tip: Vec3,
     size: number,
     { flat = 0.62, clumps = context.random.integer(2, 3) } = {},
@@ -104,13 +147,22 @@ const addLeafMass = (
             tip[1] + random.range(-0.15, 0.3) * size,
             tip[2] + random.range(-0.5, 0.5) * size,
         ];
-        addLump(context, leaves, at, {
-            radii: [scale, scale * flat * random.range(0.85, 1.15), scale * random.range(0.8, 1)],
-            roughness: 0.32,
-            sag: 0.35,
-            detail: 1,
-            spin: random.range(0, Math.PI),
-        });
+        if (!leaves) {
+            addTwigs(context, bark, at, scale);
+            continue;
+        }
+        addLeafClump(
+            context,
+            leaves,
+            at,
+            {
+                radii: [scale, scale * flat * random.range(0.85, 1.15), scale * random.range(0.8, 1)],
+                roughness: 0.32,
+                sag: 0.35,
+                spin: random.range(0, Math.PI),
+            },
+            tip,
+        );
     }
 };
 
@@ -126,10 +178,11 @@ const limbPath = (context: ChunkContext, from: Vec3, tip: Vec3): Vec3[] => {
     return [from, elbow, tip];
 };
 
-type Crown = { fork: Vec3; height: number; girth: number; bark: MaterialKey; leaves: MaterialKey };
+type Crown = Leafage & { fork: Vec3; height: number; girth: number };
 
 /** One of a broad tree's limbs, out from the fork towards `angle`, maybe with a lesser branch off its elbow. */
-const addCrownLimb = (context: ChunkContext, { fork, height, girth, bark, leaves }: Crown, angle: number): void => {
+const addCrownLimb = (context: ChunkContext, crown: Crown, angle: number): void => {
+    const { fork, height, girth, bark } = crown;
     const { random } = context;
     const reach = height * random.range(0.18, 0.3);
     const from: Vec3 = [fork[0], fork[1] - girth * 0.4, fork[2]];
@@ -140,7 +193,7 @@ const addCrownLimb = (context: ChunkContext, { fork, height, girth, bark, leaves
     ];
     const path = limbPath(context, from, tip);
     addLimb(context, bark, path, { radii: [girth * 0.5, girth * 0.14], sides: 5, rings: 5, gnarl: 0.1 });
-    addLeafMass(context, leaves, tip, height * random.range(0.14, 0.2));
+    addLeafMass(context, crown, tip, height * random.range(0.14, 0.2));
     if (!random.chance(0.5)) return;
 
     const side = angle + random.pick([-1, 1]) * random.range(0.6, 1.1);
@@ -150,17 +203,18 @@ const addCrownLimb = (context: ChunkContext, { fork, height, girth, bark, leaves
         path[1][2] + Math.sin(side) * reach * 0.5,
     ];
     addLimb(context, bark, limbPath(context, path[1], twig), { radii: [girth * 0.22, 0.02], sides: 4, rings: 3 });
-    addLeafMass(context, leaves, twig, height * random.range(0.08, 0.12), { clumps: 1 });
+    addLeafMass(context, crown, twig, height * random.range(0.08, 0.12), { clumps: 1 });
 };
 
 /** A second trunk grown up beside the first from the same root. */
-const addTwinTrunk = (context: ChunkContext, { height, girth, bark, leaves }: Crown): void => {
+const addTwinTrunk = (context: ChunkContext, crown: Crown): void => {
+    const { height, girth, bark } = crown;
     const { random } = context;
     const angle = random.range(0, Math.PI * 2);
     const tip = around(angle, girth * 2.2 + 0.4, height * random.range(0.5, 0.75));
     const path = wanderingPath(context, around(angle, girth * 0.5, -0.2), tip, { steps: 2, wander: 0.08 });
     addLimb(context, bark, path, { radii: [girth * 0.6, girth * 0.25], gnarl: 0.1, sides: 6, rings: 5 });
-    addLeafMass(context, leaves, tip, height * random.range(0.1, 0.14));
+    addLeafMass(context, crown, tip, height * random.range(0.1, 0.14));
 };
 
 /** A limb snapped off above the fork and left hanging, bare. */
@@ -177,7 +231,7 @@ const addSnappedLimb = (context: ChunkContext, { fork, height, girth, bark }: Cr
  * A broad tree: a leaning trunk that bends as it climbs, forking into a few crooked limbs, each ending in
  * dark bunched leaves, the crowns meeting overhead to shut the sky out.
  */
-const drawBroadleaf = (context: ChunkContext, { height, girth }: TreeOptions, autumn = false): void => {
+const drawBroadleaf = (context: ChunkContext, { height, girth, bare }: TreeOptions, autumn = false): void => {
     const { random } = context;
     const fork: Vec3 = [random.range(-0.35, 0.35), height * random.range(0.45, 0.6), random.range(-0.35, 0.35)];
     const bark: MaterialKey = random.chance(0.85) ? 'bark' : 'deadwood';
@@ -190,13 +244,8 @@ const drawBroadleaf = (context: ChunkContext, { height, girth }: TreeOptions, au
         rings: 7,
     });
     addRoots(context, girth, bark);
-    const crown: Crown = {
-        fork,
-        height,
-        girth,
-        bark,
-        leaves: autumn ? 'autumnLeaf' : random.chance(0.6) ? 'foliageDark' : 'foliageOlive',
-    };
+    const leaves: Foliage = autumn ? 'autumnLeaf' : random.chance(0.6) ? 'foliageDark' : 'foliageOlive';
+    const crown: Crown = { fork, height, girth, bark, ...(bare ? {} : { leaves }) };
     if (random.chance(0.25)) addBrackets(context, trunk, girth, random.range(0.4, 1.4), random.range(0, Math.PI * 2));
     if (random.chance(0.12)) addRopeSwing(context, [fork[0] + 0.4, fork[1] * 0.9, fork[2]]);
     const limbs = random.integer(3, 4);
@@ -206,20 +255,49 @@ const drawBroadleaf = (context: ChunkContext, { height, girth }: TreeOptions, au
     if (random.chance(0.25)) addTwinTrunk(context, crown);
     if (random.chance(0.3)) addSnappedLimb(context, crown);
     const top: Vec3 = [fork[0], height * random.range(0.86, 0.94), fork[2]];
-    addLeafMass(context, crown.leaves, top, height * random.range(0.17, 0.22), { flat: 0.55 });
+    addLeafMass(context, crown, top, height * random.range(0.17, 0.22), { flat: 0.55 });
 };
+
+/** A dead spruce's tier: grey boughs drooping out from `apex`, `radius` long, bare of needles. */
+const addBareWhorl = (context: ChunkContext, apex: Vec3, radius: number, drop: number): void => {
+    const { random } = context;
+    const start = random.range(0, Math.PI * 2);
+    const boughs = random.integer(4, 6);
+    for (let bough = 0; bough < boughs; bough++) {
+        const angle = start + ((bough + random.range(-0.3, 0.3)) / boughs) * Math.PI * 2;
+        const reach = radius * random.range(0.5, 0.95);
+        const elbow = around(angle, reach * 0.55, apex[1] - drop * 0.15);
+        const end = around(angle + random.range(-0.2, 0.2), reach, apex[1] - drop * random.range(0.4, 0.8));
+        addLimb(
+            context,
+            'deadwood',
+            [
+                [apex[0], apex[1], apex[2]],
+                [apex[0] + elbow[0], elbow[1], apex[2] + elbow[2]],
+                [apex[0] + end[0], end[1], apex[2] + end[2]],
+            ],
+            { radii: [0.035, 0.005], sides: 3, rings: 3 },
+        );
+    }
+};
+
+/** The needles a spruce's tiers are made of, and the sprays that feather their rims. */
+const needleSprays = { foliageDark: 'needleDark', foliageOlive: 'needleOlive' } as const satisfies Partial<
+    Record<MaterialKey, MaterialKey>
+>;
 
 /**
  * A spruce: a dark trunk, nearly straight but never quite, kinked at its foot where it righted itself as a
  * sapling, under tiers of drooping, ragged boughs narrowing to a spike.
  */
-const drawConifer = (context: ChunkContext, { height, girth }: TreeOptions): void => {
+const drawConifer = (context: ChunkContext, { height, girth, bare }: TreeOptions): void => {
     const { random } = context;
+    const wood: MaterialKey = bare ? 'deadwood' : 'bark';
     const kink: Vec3 = [random.range(-0.12, 0.12), height * 0.12, random.range(-0.12, 0.12)];
     const top: Vec3 = [random.range(-0.25, 0.25), height, random.range(-0.25, 0.25)];
     addLimb(
         context,
-        'bark',
+        wood,
         [[0, -0.3, 0], kink, ...wanderingPath(context, kink, top, { steps: 3, wander: 0.015 }).slice(1)],
         {
             radii: [girth, 0.025],
@@ -229,15 +307,15 @@ const drawConifer = (context: ChunkContext, { height, girth }: TreeOptions): voi
             rings: 7,
         },
     );
-    addRoots(context, girth * 0.8, 'bark');
+    addRoots(context, girth * 0.8, wood);
     const tiers = random.integer(5, 8);
     const base = height * random.range(0.15, 0.4);
     const step = (height - base) / tiers;
     const spread = height * random.range(0.14, 0.23);
-    const bare = random.chance(0.3);
-    const needles: MaterialKey = random.chance(0.8) ? 'foliageDark' : 'foliageOlive';
+    const shedLow = random.chance(0.3);
+    const needles = random.chance(0.8) ? 'foliageDark' : 'foliageOlive';
     // Dead lower boughs left as bare grey stubs up the trunk.
-    if (bare)
+    if (shedLow)
         for (let stub = 0; stub < 5; stub++) {
             const angle = random.range(0, Math.PI * 2);
             const y = random.range(0.8, base + step);
@@ -247,12 +325,18 @@ const drawConifer = (context: ChunkContext, { height, girth }: TreeOptions): voi
             context.mesh.tube('deadwood', [from[0] + x, from[1], from[2] + z], [to[0] + x, to[1], to[2] + z], 0.012, 4);
         }
     for (let tier = 0; tier < tiers; tier++) {
-        if (bare && tier < 2) continue;
+        if (shedLow && tier < 2) continue;
 
         const t = (base + (tier + 1.2) * step) / height;
         const apex: Vec3 = [top[0] * t + kink[0] * (1 - t), base + (tier + 1.2) * step, top[2] * t + kink[2] * (1 - t)];
         const radius = spread * (1 - tier / (tiers + 0.6)) * random.range(0.8, 1.15);
-        addSkirt(context, needles, { apex, radius, drop: step * random.range(1.3, 1.8), ragged: 0.3 });
+        const drop = step * random.range(1.3, 1.8);
+        if (bare) {
+            addBareWhorl(context, apex, radius, drop);
+            continue;
+        }
+        addSkirt(context, needles, { apex, radius: radius * 0.68, drop: drop * 0.8, ragged: 0.3 });
+        addBoughSprays(context, needleSprays[needles], { apex, radius, drop });
     }
 };
 
@@ -324,7 +408,7 @@ const drawDead = (context: ChunkContext, { height, girth }: TreeOptions): void =
  * A birch: a slim white trunk that bows a little as it climbs, dark marks across its bark, and a light,
  * loose crown of small leaf clumps on thin crooked boughs.
  */
-const drawBirch = (context: ChunkContext, { height, girth }: TreeOptions, yellow = false): void => {
+const drawBirch = (context: ChunkContext, { height, girth, bare }: TreeOptions, yellow = false): void => {
     const { mesh, random } = context;
     const lean: Vec2 = [random.range(-0.3, 0.3), random.range(-0.3, 0.3)];
     const top = height * random.range(0.8, 0.95);
@@ -344,7 +428,8 @@ const drawBirch = (context: ChunkContext, { height, girth }: TreeOptions, yellow
         const at: Vec3 = [x + Math.cos(angle) * radius, y, z + Math.sin(angle) * radius];
         mesh.orientedBox('darkPaint', at, [girth * 0.7, 0.04, 0.01], [0, Math.PI / 2 - angle, 0]);
     }
-    const leaves: MaterialKey = yellow ? 'birchLeaf' : random.chance(0.7) ? 'foliageOlive' : 'foliageDark';
+    const leaves: Foliage = yellow ? 'birchLeaf' : random.chance(0.7) ? 'foliageOlive' : 'foliageDark';
+    const leafage: Leafage = { bark: 'fairCream', ...(bare ? {} : { leaves }) };
     for (let bough = random.integer(4, 7); bough > 0; bough--) {
         const angle = random.range(0, Math.PI * 2);
         const [y, reach] = [top * random.range(0.45, 0.9), random.range(0.5, 1.6)];
@@ -355,16 +440,16 @@ const drawBirch = (context: ChunkContext, { height, girth }: TreeOptions, yellow
             sides: 4,
             rings: 3,
         });
-        addLeafMass(context, leaves, tip, random.range(0.4, 0.8), { flat: 0.55, clumps: random.integer(1, 2) });
+        addLeafMass(context, leafage, tip, random.range(0.4, 0.8), { flat: 0.55, clumps: random.integer(1, 2) });
     }
-    addLeafMass(context, leaves, [lean[0], top, lean[1]], 0.75, { flat: 1.1, clumps: 2 });
+    addLeafMass(context, leafage, [lean[0], top, lean[1]], 0.75, { flat: 1.1, clumps: 2 });
 };
 
 /**
  * A willow: a short leaning trunk forking low, its crown thrown wide and hung with long strands that fall to
  * the ground all round it like a curtain.
  */
-const drawWillow = (context: ChunkContext, { height, girth }: TreeOptions): void => {
+const drawWillow = (context: ChunkContext, { height, girth, bare }: TreeOptions): void => {
     const { mesh, random } = context;
     const fork: Vec3 = [random.range(-0.3, 0.3), height * 0.32, random.range(-0.3, 0.3)];
     addLimb(context, 'bark', wanderingPath(context, [0, -0.3, 0], fork, { steps: 2, wander: 0.1 }), {
@@ -391,6 +476,10 @@ const drawWillow = (context: ChunkContext, { height, girth }: TreeOptions): void
             rings: 5,
             gnarl: 0.1,
         });
+        if (bare) {
+            addTwigs(context, 'bark', tip, reach * 0.4);
+            continue;
+        }
         for (let strand = random.integer(5, 9); strand > 0; strand--) {
             const t = random.range(0.3, 1);
             const at: Vec3 = [
@@ -414,7 +503,7 @@ const drawWillow = (context: ChunkContext, { height, girth }: TreeOptions): void
  * An ancient oak: a trunk as thick as a room's pillar and hollow on one side, its few great limbs reaching
  * low and wide, propped on a crutch of timber where one has begun to sag.
  */
-const drawAncient = (context: ChunkContext, { height, girth }: TreeOptions): void => {
+const drawAncient = (context: ChunkContext, { height, girth, bare }: TreeOptions): void => {
     const { mesh, random } = context;
     const fork: Vec3 = [random.range(-0.2, 0.2), height * 0.34, random.range(-0.2, 0.2)];
     addLimb(context, 'bark', wanderingPath(context, [0, -0.3, 0], fork, { steps: 3, wander: 0.04 }), {
@@ -435,11 +524,11 @@ const drawAncient = (context: ChunkContext, { height, girth }: TreeOptions): voi
         0,
         8,
     );
-    const crown: Crown = { fork, height, girth: girth * 1.4, bark: 'bark', leaves: 'foliageDark' };
+    const crown: Crown = { fork, height, girth: girth * 1.4, bark: 'bark', ...(bare ? {} : { leaves: 'foliageDark' }) };
     const limbs = random.integer(3, 4);
     const start = random.range(0, Math.PI * 2);
     for (let limb = 0; limb < limbs; limb++) addCrownLimb(context, crown, start + (limb / limbs) * Math.PI * 2);
-    addLeafMass(context, 'foliageDark', [fork[0], height * 0.92, fork[2]], height * 0.22, { flat: 0.5 });
+    addLeafMass(context, crown, [fork[0], height * 0.92, fork[2]], height * 0.22, { flat: 0.5 });
     if (random.chance(0.5)) {
         const angle = random.range(0, Math.PI * 2);
         const foot = around(angle, height * 0.2, 0);

@@ -57,6 +57,7 @@ import {
     preferredAxis,
     randomTurns,
     solidSides,
+    standsBare,
     turnsToward,
 } from './recipes';
 
@@ -374,7 +375,7 @@ const orchard: Archetype = {
                 addFruitTree(
                     context,
                     { position, turns: randomTurns(random), pose: askew(random, Math.PI, 0.04) },
-                    bareRow || random.chance(0.08) ? 'bare' : kind,
+                    bareRow || random.chance(0.08) || standsBare(context, position) ? 'bare' : kind,
                 );
             }
         }

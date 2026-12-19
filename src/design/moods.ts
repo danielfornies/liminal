@@ -23,6 +23,8 @@ import { homeZones } from './zones/home';
  *   `sound` shifts what music suits the place, axis by axis (see `MusicMood`).
  * - `weather`: how much likelier each weather is over the open air (see `weather.ts`). `weatherPace`: how
  *   quickly it turns, 1 as usual.
+ * - `blight`: the share of trees that stand bare, dead or dying back, from 0 to 1, and how much likelier a
+ *   wood is to have dead trunks among it.
  */
 export type MoodTraits = {
     unease: number;
@@ -33,6 +35,7 @@ export type MoodTraits = {
     sound: Partial<MusicMood>;
     weather: Partial<Record<WeatherState, number>>;
     weatherPace: number;
+    blight: number;
 };
 
 /**
@@ -321,6 +324,7 @@ export const moodConfig = {
             sound: { motion: -0.1, intensity: -0.1 },
             weather: { clear: 2, overcast: 0.7, distantStorm: 0.5, storm: 0.2 },
             weatherPace: 0.7,
+            blight: 0.05,
         },
         dreamy: {
             unease: 0,
@@ -331,6 +335,7 @@ export const moodConfig = {
             sound: { brightness: 0.1, motion: -0.1, texture: 0.1 },
             weather: { fog: 2.5, clear: 1.2, drizzle: 1.2, storm: 0.3 },
             weatherPace: 0.8,
+            blight: 0.15,
         },
         curious: {
             unease: 0,
@@ -341,6 +346,7 @@ export const moodConfig = {
             sound: { motion: 0.1 },
             weather: { gale: 1.3, distantStorm: 1.3 },
             weatherPace: 1.1,
+            blight: 0.12,
         },
         hopeful: {
             unease: 0,
@@ -351,6 +357,7 @@ export const moodConfig = {
             sound: { brightness: 0.2, depth: -0.1 },
             weather: { clear: 2.5, overcast: 0.6, rain: 0.5, storm: 0.2 },
             weatherPace: 1,
+            blight: 0.03,
         },
         solitary: {
             unease: 0,
@@ -361,6 +368,7 @@ export const moodConfig = {
             sound: { intensity: -0.15 },
             weather: { gale: 2, clear: 1.3, fog: 1.2, dustStorm: 1.3 },
             weatherPace: 0.8,
+            blight: 0.25,
         },
         lonely: {
             unease: 0,
@@ -371,6 +379,7 @@ export const moodConfig = {
             sound: { brightness: -0.1, intensity: -0.1 },
             weather: { overcast: 2, drizzle: 2, rain: 1.4, fog: 1.3, clear: 0.6 },
             weatherPace: 0.9,
+            blight: 0.35,
         },
         melancholy: {
             unease: 0,
@@ -381,6 +390,7 @@ export const moodConfig = {
             sound: { brightness: -0.1, texture: 0.15 },
             weather: { drizzle: 2.5, rain: 2, overcast: 2, clear: 0.5 },
             weatherPace: 0.8,
+            blight: 0.5,
         },
         eerie: {
             unease: 1,
@@ -391,6 +401,7 @@ export const moodConfig = {
             sound: { brightness: -0.15, motion: -0.1, texture: 0.1 },
             weather: { fog: 3, distantStorm: 1.8, overcast: 1.2, clear: 0.6 },
             weatherPace: 1,
+            blight: 0.6,
         },
         creepy: {
             unease: 1.4,
@@ -401,6 +412,7 @@ export const moodConfig = {
             sound: { brightness: -0.25, depth: 0.15 },
             weather: { fog: 2.5, drizzle: 1.5, distantStorm: 1.5, clear: 0.5 },
             weatherPace: 1.1,
+            blight: 0.55,
         },
         menacing: {
             unease: 1.1,
@@ -411,6 +423,7 @@ export const moodConfig = {
             sound: { brightness: -0.2, depth: 0.2, intensity: 0.15 },
             weather: { storm: 3, distantStorm: 2.5, gale: 1.8, dustStorm: 2, clear: 0.4 },
             weatherPace: 1.5,
+            blight: 0.75,
         },
     } satisfies Record<Mood, MoodTraits>,
 } as const;

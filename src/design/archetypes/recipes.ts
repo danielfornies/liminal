@@ -5,10 +5,11 @@ import { ceilingFixture, type FixtureState } from '../../construction/elements/l
 import { addColumn, addSkylight, type ColumnOptions } from '../../construction/elements/structure';
 import { addWallPanel } from '../../construction/elements/wallDecor';
 import { buildInteriorWall, edgeOpeningTop, type WallOpening } from '../../construction/walls';
-import type { SeededRandom } from '../../shared/random';
+import { hash, hashUnit, type SeededRandom } from '../../shared/random';
 import { expandRect, rectAround, rectCenter, rectOf, rectsOverlap } from '../../shared/rect';
 import type { Axis, PropPlacement, PropPose, QuarterTurns, Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
+import { moodConfig, moodOf } from '../moods';
 import { worldConfig } from '../worldConfig';
 
 /**
@@ -566,4 +567,22 @@ export const layTrails = (context: ChunkContext, hub: Vec2, halfWidth: number, s
         for (const point of points) context.placement.reserve(rectAround(point, halfWidth));
         return [{ side, points }];
     });
+};
+
+/** The share of a room's trees that stand bare, dead or dying back, as its mood has it (`blight`). */
+export const blightOf = (context: ChunkContext): number => moodConfig.traits[moodOf(context.info.record)].blight;
+
+/**
+ * Whether the tree at `position` has died back to bare limbs, as often as the room's mood lets its trees
+ * die. Seeded by where it stands, so the room's own random stream is left alone.
+ */
+export const standsBare = (context: ChunkContext, position: Vec2): boolean => {
+    const { coordinates, worldSeed } = context.info;
+    const [x, , z] = context.mesh.toChunk([position[0], 0, position[1]]);
+    const roll = hashUnit(
+        hash(worldSeed, coordinates.x, coordinates.z, 'bare'),
+        Math.round(x * 100),
+        Math.round(z * 100),
+    );
+    return roll < blightOf(context);
 };
