@@ -107,11 +107,13 @@ describe('Unease', () => {
 
     test('comes once settled where the place presses, and rests between moments', () => {
         const { hooks, log } = recorder({ doors: true, glimpses: true });
-        const kinds = run(new Unease(hooks), uneaseConfig.settleSeconds + 600, { pressure: 50 });
+        const unease = new Unease(hooks);
+        const kinds = run(unease, uneaseConfig.settleSeconds + 600, { pressure: 50 });
         expect(kinds.length).toBeGreaterThan(1);
         // At most one moment for every shortest rest between them, over the time after settling.
         expect(kinds.length).toBeLessThanOrEqual(Math.ceil(600 / uneaseConfig.cooldown[0]) + 1);
-        // Whatever drained the sound gave it back.
+        // Whatever drained the sound gave it back, once the moment still playing is cut short.
+        unease.update(frame({ active: false }));
         if (log.hushes.length) expect(log.hushes[log.hushes.length - 1]).toBe(1);
     });
 
