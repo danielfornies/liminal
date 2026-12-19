@@ -13,6 +13,7 @@ const bedroomMaterials = {
  * same room as it really is, found on coming home through the exit: broad daylight, the lamp off, and
  * none of the dream's sounds in the distance. `house` is the rest of the home beyond its door, there only
  * once the player is home for real: the same light, birds outside the windows, and a front door out.
+ * Before dawn the bedroom's shadows are blue-grey; once home for real, they are the honey of a morning.
  */
 export const homeZones = {
     bedroom: {
@@ -36,7 +37,13 @@ export const homeZones = {
             exposure: 1.1,
             darkness: 0.75,
             reflection: { intensity: 0.25 },
-            grade: { tint: [1.02, 1, 0.97], saturation: 0.92, contrast: 1.02, vignette: 0.55 },
+            grade: {
+                tint: [1.02, 1, 0.97],
+                shade: [0.86, 0.92, 1.04],
+                saturation: 0.92,
+                contrast: 1.02,
+                vignette: 0.55,
+            },
             particles: { dust: 0.2 },
         },
     },
@@ -59,7 +66,7 @@ export const homeZones = {
             exposure: 1,
             darkness: 0.3,
             reflection: { intensity: 0.3 },
-            grade: { tint: [1.04, 1.01, 0.96], saturation: 1, contrast: 1, vignette: 0.3 },
+            grade: { tint: [1.04, 1.01, 0.96], shade: [1, 0.94, 0.84], saturation: 1, contrast: 1, vignette: 0.3 },
             particles: { dust: 0.4 },
         },
     },
@@ -82,7 +89,7 @@ export const homeZones = {
             exposure: 1,
             darkness: 0.3,
             reflection: { intensity: 0.3 },
-            grade: { tint: [1.04, 1.01, 0.96], saturation: 1, contrast: 1, vignette: 0.3 },
+            grade: { tint: [1.04, 1.01, 0.96], shade: [1, 0.94, 0.84], saturation: 1, contrast: 1, vignette: 0.3 },
             particles: { dust: 0.3 },
         },
     },

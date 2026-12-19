@@ -5,6 +5,9 @@ const enclosedSky = (color: string) => ({ zenithColor: color, stars: 0, clouds: 
 /**
  * Grand interiors: an empty luxury hotel, a gilded palace, raw concrete halls, and the amber halls of
  * someone who builds on the scale of a god: smooth stone, still water and light the colour of honey.
+ * Each sinks into a colour of its own, and so does each wing done out in another finish: the hotel into
+ * burgundy, its tartan wings bottle green and its blue damask midnight; the palace into gilt, rose or plum;
+ * the concrete into slate, warm sand or a cold green-grey; the amber halls into amber, pale gold or umber.
  */
 export const grandZones = {
     hotel: {
@@ -16,8 +19,20 @@ export const grandZones = {
         form: { cornerRadius: 0.5, ceilingCove: 0.3, arches: true, edgeRadius: 0.02, propEdgeRadius: 0.015 },
         materials: { floor: 'hotelCarpet', ceiling: 'hotelCeiling', wallLower: 'woodPanel', wallUpper: 'damask' },
         finishes: [
-            { floor: 'grandTartan', ceiling: 'hotelCeiling', wallLower: 'grandOak', wallUpper: 'grandStripe' },
-            { floor: 'grandParquet', ceiling: 'hotelCeiling', wallLower: 'grandLacquer', wallUpper: 'grandBlueDamask' },
+            {
+                floor: 'grandTartan',
+                ceiling: 'hotelCeiling',
+                wallLower: 'grandOak',
+                wallUpper: 'grandStripe',
+                grade: { tint: [1.02, 1, 0.92], shade: [0.86, 0.96, 0.8] },
+            },
+            {
+                floor: 'grandParquet',
+                ceiling: 'hotelCeiling',
+                wallLower: 'grandLacquer',
+                wallUpper: 'grandBlueDamask',
+                grade: { tint: [1, 0.99, 1.02], shade: [0.82, 0.88, 1.04] },
+            },
         ],
         edges: { door: 0.55, wide: 0.2, open: 0.1, wall: 0.15 },
         footsteps: 'carpet',
@@ -31,7 +46,13 @@ export const grandZones = {
             exposure: 1.15,
             darkness: 0.8,
             reflection: { intensity: 0 },
-            grade: { tint: [1.06, 0.98, 0.88], saturation: 0.95, contrast: 1.05, vignette: 0.65 },
+            grade: {
+                tint: [1.06, 0.98, 0.88],
+                shade: [1, 0.84, 0.76],
+                saturation: 0.95,
+                contrast: 1.05,
+                vignette: 0.65,
+            },
             particles: { dust: 0.1 },
         },
     },
@@ -54,12 +75,14 @@ export const grandZones = {
                 ceiling: 'grandCeilingBlue',
                 wallLower: 'grandRoseMarble',
                 wallUpper: 'grandStripeRose',
+                grade: { tint: [1.03, 0.99, 0.97], shade: [1, 0.88, 0.9] },
             },
             {
                 floor: 'grandBlackMarbleFloor',
                 ceiling: 'palaceCeiling',
                 wallLower: 'grandEbony',
                 wallUpper: 'grandSilkRose',
+                grade: { tint: [1.01, 0.97, 1], shade: [0.94, 0.84, 0.96] },
             },
         ],
         // A palace is a run of rooms one through the next: doorways and arches, now and then a gallery open
@@ -76,7 +99,7 @@ export const grandZones = {
             exposure: 0.9,
             darkness: 0.45,
             reflection: { intensity: 1 },
-            grade: { tint: [1.03, 1, 0.95], saturation: 1.05, contrast: 1.05, vignette: 0.45 },
+            grade: { tint: [1.03, 1, 0.95], shade: [1, 0.94, 0.8], saturation: 1.05, contrast: 1.05, vignette: 0.45 },
             particles: { dust: 0.35 },
         },
     },
@@ -94,8 +117,20 @@ export const grandZones = {
             wallUpper: 'boardConcrete',
         },
         finishes: [
-            { floor: 'hallAggregate', ceiling: 'hallRibbed', wallLower: 'hallBush', wallUpper: 'hallRibbed' },
-            { floor: 'hallTerrazzo', ceiling: 'hallBushDark', wallLower: 'hallBushDark', wallUpper: 'hallBush' },
+            {
+                floor: 'hallAggregate',
+                ceiling: 'hallRibbed',
+                wallLower: 'hallBush',
+                wallUpper: 'hallRibbed',
+                grade: { tint: [1.01, 1, 0.98], shade: [1, 0.95, 0.88] },
+            },
+            {
+                floor: 'hallTerrazzo',
+                ceiling: 'hallBushDark',
+                wallLower: 'hallBushDark',
+                wallUpper: 'hallBush',
+                grade: { tint: [0.98, 1.01, 1], shade: [0.88, 0.96, 0.94] },
+            },
         ],
         // Halls meet through wide gaps and doorways more often than they stand open into each other, so a
         // concourse and its rooms read as a building, not one endless floor.
@@ -110,7 +145,7 @@ export const grandZones = {
             environment: { intensity: 0.2 },
             exposure: 0.95,
             reflection: { intensity: 0.6 },
-            grade: { tint: [0.98, 1, 1.02], saturation: 0.7, contrast: 1.12, vignette: 0.6 },
+            grade: { tint: [0.98, 1, 1.02], shade: [0.9, 0.95, 1], saturation: 0.7, contrast: 1.12, vignette: 0.6 },
             particles: { dust: 0.3 },
         },
     },
@@ -123,12 +158,19 @@ export const grandZones = {
         // Nothing here is rounded off: every edge is cut clean, as if from one block.
         materials: { floor: 'amberFloor', ceiling: 'amberCeiling', wallLower: 'amberStone', wallUpper: 'amberStone' },
         finishes: [
-            { floor: 'amberSandFloor', ceiling: 'amberCeiling', wallLower: 'amberSand', wallUpper: 'amberSand' },
+            {
+                floor: 'amberSandFloor',
+                ceiling: 'amberCeiling',
+                wallLower: 'amberSand',
+                wallUpper: 'amberSand',
+                grade: { tint: [1.1, 1, 0.84], shade: [1, 0.93, 0.78] },
+            },
             {
                 floor: 'amberBasaltFloor',
                 ceiling: 'amberCeiling',
                 wallLower: 'amberDarkStone',
                 wallUpper: 'amberDarkStone',
+                grade: { tint: [1.12, 0.96, 0.78], shade: [1, 0.8, 0.66] },
             },
         ],
         edges: { wide: 0.45, open: 0.15, door: 0.25, wall: 0.15 },
@@ -143,7 +185,13 @@ export const grandZones = {
             exposure: 0.95,
             darkness: 0.85,
             reflection: { intensity: 0.9 },
-            grade: { tint: [1.12, 0.98, 0.78], saturation: 1.05, contrast: 1.2, vignette: 0.62 },
+            grade: {
+                tint: [1.12, 0.98, 0.78],
+                shade: [1, 0.86, 0.62],
+                saturation: 1.05,
+                contrast: 1.2,
+                vignette: 0.62,
+            },
             particles: { dust: 0.28 },
             weather: { mist: 0.08 },
         },

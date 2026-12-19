@@ -241,13 +241,17 @@ offices are carpet in one building and something else in the next (`finishes.ts`
 chunk is first committed and kept in its record (`finish`), so a visited room keeps its finish; older saves
 read as the zone's own materials. Open land keeps its own ground under every finish.
 
-A finish may also give its wing a light of its own (`grade` on `ZoneFinish`, see `rendering/AGENTS.md`). The
-offices are yellow throughout, but mustard among the wallpaper, a sickly yellow-green over the lino, a paler
-cream among the fabric panels and honey along the panelling. The store's and the city's wings have colours of
-their own too: mustard tile in the store sinks into old-kitchen mustard, yellow brick on the streets into
-sodium orange, and rusted alleys into a red like old blood. Out in the open, autumn birch turns the forest's
-moss to amber, violet cliffs give the canyon a lavender shade, and the salt flats a cold blue in the desert's
-ochre.
+A finish may also give its wing a light of its own (`grade` on `ZoneFinish`, see `rendering/AGENTS.md`), so the
+colour of the shadows changes from building to building:
+
+- The offices are yellow: mustard among the wallpaper, a sickly yellow-green over the lino, a paler cream among
+  the fabric panels and honey along the panelling.
+- Mustard tile in the store sinks into old-kitchen mustard, yellow brick on the streets into sodium orange, and
+  rusted alleys into a red like old blood.
+- Autumn birch turns the forest's moss to amber, violet cliffs give the canyon a lavender shade, and the salt
+  flats go a cold blue in the desert's ochre.
+- The hotel's blue damask sinks into midnight under its burgundy, the palace's ebony into plum under its gilt,
+  and the megastructure's riveted works into rust under its cold steel.
 
 ## Moods
 
