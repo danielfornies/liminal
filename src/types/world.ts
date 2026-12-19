@@ -1,6 +1,7 @@
 import type { ArchetypeId } from '../design/archetypes';
 import type { Rect, Vec2, Vec3 } from './geometry';
 import type { LightBehavior } from './lights';
+import type { Mood } from './moods';
 
 export const sides = ['n', 'e', 's', 'w'] as const;
 /** A chunk side: `n` faces -z, `s` faces +z, `w` faces -x, `e` faces +x. */
@@ -57,6 +58,8 @@ export type ChunkCoordinates = { x: number; z: number };
  * What a chunk is: its zone, its room and that room's variant, and the height of its floor. `deadEnd`
  * marks the last room of a dead end, built stranger than any other. `finish` picks which of its zone's
  * finishes it is done out in (0, or left out, for the zone's own materials; see `design/finishes.ts`).
+ * `mood` is what it feels like to walk through (see `design/moods.ts`); a chunk placed by hand, or saved
+ * before there were moods, has none, and its lamps and oddities are as its zone's.
  */
 export type ChunkRecord = {
     zone: ZoneId;
@@ -65,6 +68,7 @@ export type ChunkRecord = {
     elevation?: number;
     deadEnd?: true;
     finish?: number;
+    mood?: Mood;
 };
 
 export const footstepSurfaces = [

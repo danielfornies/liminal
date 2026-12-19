@@ -42,6 +42,7 @@ pnpm build
 - `?view=x,z,yawDegrees,pitchDegrees[,height]`: pins the camera and skips the title screen. Use it for screenshots; `height` stands the camera on a floor above or below the ground, such as a bridge or the bottom of a shaft.
 - `?zone=<id>` / `?archetype=<id>`: builds every chunk as that zone or room recipe, for checking one in isolation.
 - `?oddity=<id>`: puts that oddity in every chunk where it fits, for checking one in isolation.
+- `?mood=<mood>`: gives every chunk that mood, which shapes its rooms, lamps, oddities, music and uneasy moments: `serene`, `dreamy`, `curious`, `hopeful`, `solitary`, `lonely`, `melancholy`, `eerie`, `creepy` or `menacing`.
 - `?unease=<kind>`: plays that uneasy moment a few seconds after entering and every half minute after, wherever you are, for trying one out: `follower`, `brownout`, `hush`, `breath`, `whisper`, `runner`, `knock`, `doorShut`, `swell` or `glimpse`.
 
 ## How it is made

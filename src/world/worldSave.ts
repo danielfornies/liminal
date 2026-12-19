@@ -1,7 +1,9 @@
 import { isArchetypeId } from '../design/archetypes';
 import { isJourneyEdition, type JourneyEdition } from '../design/journey';
 import { defaultPreset, isPresetId, type PresetId } from '../design/presets';
+import { type UneaseKind, uneaseKinds } from '../design/unease';
 import type { Vec3 } from '../types/geometry';
+import { isMood } from '../types/moods';
 import {
     type ChunkCoordinates,
     type ChunkRecord,
@@ -41,6 +43,8 @@ export type WorldSave = {
     doors?: Record<string, number>;
     /** The chunks the player has stood in, by key: all the map shows. */
     discovered?: string[];
+    /** How many times each kind of uneasy moment has played in this world, for those that may only play so often. */
+    unease?: Partial<Record<UneaseKind, number>>;
 };
 
 /** A world as exported to a file: its seed and its save. */
@@ -64,6 +68,18 @@ const isChunkRecord = (value: unknown): value is ChunkRecord =>
     typeof value.archetype === 'string' &&
     isArchetypeId(value.archetype) &&
     typeof value.variant === 'number';
+
+/** A chunk record as saved, less a mood this build does not know, which reads as none. */
+const knownMood = (record: ChunkRecord): ChunkRecord =>
+    record.mood === undefined || isMood(record.mood) ? record : { ...record, mood: undefined };
+
+const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
+
+/** How often each kind of uneasy moment has played, less kinds this build does not know. */
+const parseUneaseCounts = (value: unknown): WorldSave['unease'] => {
+    const counts = validEntries(value, isCount);
+    return Object.fromEntries(uneaseKinds.filter((kind) => kind in counts).map((kind) => [kind, counts[kind]]));
+};
 
 const isEdgeShape = (value: unknown): value is EdgeShape => {
     if (!isRecord(value) || !edgeKinds.some((kind) => kind === value.kind)) return false;
@@ -109,7 +125,9 @@ export const parseSave = (value: unknown): WorldSave => {
     if (!isRecord(value)) return emptySave();
 
     return {
-        chunks: validEntries(value.chunks, isChunkRecord),
+        chunks: Object.fromEntries(
+            Object.entries(validEntries(value.chunks, isChunkRecord)).map(([key, record]) => [key, knownMood(record)]),
+        ),
         edges: validEntries(value.edges, isEdgeShape),
         player: parsePlayer(value.player),
         exit: parseCoordinates(value.exit),
@@ -123,6 +141,7 @@ export const parseSave = (value: unknown): WorldSave => {
         discovered: Array.isArray(value.discovered)
             ? value.discovered.filter((key): key is string => typeof key === 'string')
             : undefined,
+        unease: isRecord(value.unease) ? parseUneaseCounts(value.unease) : undefined,
     };
 };
 

@@ -1,3 +1,4 @@
+import type { Mood } from '../types/moods';
 import type { MusicMood } from '../types/music';
 import type { ZoneId } from '../types/world';
 
@@ -32,10 +33,15 @@ export const musicConfig = {
     openingMinutes: 10,
     /** Intensity taken off every place's mood at the start of a session, fading over `openingMinutes`. */
     openingCalm: 0.2,
+    /** Silence after a piece's time came and the place's mood let none come, before it is asked again. */
+    hesitation: 60,
 } as const;
 
-/** What music suits each zone. See `MusicMood` for the axes; 0.5 is the middle of the library. */
-export const zoneMoods: Record<ZoneId, MusicMood> = {
+/**
+ * What music suits each zone. See `MusicMood` for the axes; 0.5 is the middle of the library. A place's mood
+ * shifts it (see `design/moods.ts`).
+ */
+export const zoneMusic: Record<ZoneId, MusicMood> = {
     spa: { brightness: 0.5, depth: 0.55, motion: 0.3, intensity: 0.45, texture: 0.3 },
     service: { brightness: 0.3, depth: 0.7, motion: 0.65, intensity: 0.4, texture: 0.2 },
     nightPools: { brightness: 0.15, depth: 0.9, motion: 0.2, intensity: 0.7, texture: 0.6 },
@@ -66,35 +72,60 @@ export const zoneMoods: Record<ZoneId, MusicMood> = {
 };
 
 /**
- * What the recordings' names suggest, on top of what they sound like: zones a recording belongs in, and
- * recordings that belong where the world frays (`dream`). Keyed by recording (the file name, lower-case and
- * dashed). Hints for recordings with nothing still enough to keep are unused until the import keeps some.
+ * What the recordings are, on top of what they sound like: zones a recording belongs in, and the moods it
+ * carries (see `types/moods.ts`). Recordings that are `dreamy` belong where the world frays, too. Keyed by
+ * recording (the file name, lower-case and dashed). Hints for recordings with nothing still enough to keep
+ * are unused until the import keeps some.
  */
-export const trackHints: Record<string, { zones?: readonly ZoneId[]; dream?: boolean }> = {
-    alienscape: { zones: ['megastructure', 'brutalist', 'parking', 'cave'], dream: true },
-    'equilibrium-1-1': { zones: ['spa', 'hotel', 'field'] },
-    'first-drone': { zones: ['megastructure', 'brutalist', 'service', 'nightPools', 'sewer', 'cave'] },
-    reflect: { zones: ['poolrooms', 'spa', 'palace', 'nightPools'], dream: true },
-    solar1: { zones: ['desert', 'field', 'palace'] },
-    'artemis-i': { zones: ['nightPools', 'street', 'field', 'forest', 'megablock'] },
-    'artemis-ii': { zones: ['nightPools', 'street', 'field', 'megablock', 'amberHalls'] },
-    'artemis-iii': { zones: ['nightPools', 'street', 'field'] },
-    atbassphere1: { zones: ['parking', 'service', 'office', 'furnitureStore'] },
-    atbassphere2: { zones: ['parking', 'service', 'brutalist', 'megastructure'] },
-    atbassphere3: { zones: ['parking', 'service', 'office'] },
-    atbassphere4: { zones: ['parking', 'service', 'brutalist', 'megastructure', 'sewer'] },
-    atbassphere5: { zones: ['parking', 'service', 'office'] },
-    'cave-of-poetry': { zones: ['sauna', 'service', 'spa'] },
-    h: { zones: ['poolrooms', 'spa'], dream: true },
-    'red-sun': { zones: ['desert', 'field', 'canyon'] },
-    'terra-synthwave': { zones: ['arcade', 'street', 'alley', 'fair', 'megablock'] },
-    'the-breeze-above-the-horizon': { zones: ['field', 'desert', 'canyon'] },
-    'the-end-of-summer': { zones: ['field', 'desert', 'hotel', 'fair'] },
-    'the-void': { zones: ['brutalist', 'nightPools', 'megastructure', 'cave', 'amberHalls'], dream: true },
-    'the-stolen-child': { zones: ['poolrooms', 'palace', 'forest'], dream: true },
-    'third-encounter': { zones: ['brutalist', 'palace', 'nightPools', 'megastructure', 'amberHalls'], dream: true },
-    us: { zones: ['hotel', 'palace', 'poolrooms'] },
+export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: readonly Mood[] }> = {
+    alienscape: { zones: ['megastructure', 'brutalist', 'parking', 'cave'], moods: ['dreamy', 'eerie', 'menacing'] },
+    'equilibrium-1-1': { zones: ['spa', 'hotel', 'field'], moods: ['serene', 'hopeful'] },
+    'first-drone': {
+        zones: ['megastructure', 'brutalist', 'service', 'nightPools', 'sewer', 'cave'],
+        moods: ['menacing', 'eerie', 'creepy'],
+    },
+    reflect: { zones: ['poolrooms', 'spa', 'palace', 'nightPools'], moods: ['dreamy', 'serene', 'melancholy'] },
+    solar1: { zones: ['desert', 'field', 'palace'], moods: ['hopeful', 'solitary'] },
+    'artemis-i': {
+        zones: ['nightPools', 'street', 'field', 'forest', 'megablock'],
+        moods: ['lonely', 'solitary', 'curious'],
+    },
+    'artemis-ii': {
+        zones: ['nightPools', 'street', 'field', 'megablock', 'amberHalls'],
+        moods: ['lonely', 'melancholy', 'curious'],
+    },
+    'artemis-iii': { zones: ['nightPools', 'street', 'field'], moods: ['solitary', 'lonely'] },
+    atbassphere1: { zones: ['parking', 'service', 'office', 'furnitureStore'], moods: ['lonely', 'curious'] },
+    atbassphere2: { zones: ['parking', 'service', 'brutalist', 'megastructure'], moods: ['menacing', 'eerie'] },
+    atbassphere3: { zones: ['parking', 'service', 'office'], moods: ['lonely', 'eerie'] },
+    atbassphere4: {
+        zones: ['parking', 'service', 'brutalist', 'megastructure', 'sewer'],
+        moods: ['creepy', 'menacing'],
+    },
+    atbassphere5: { zones: ['parking', 'service', 'office'], moods: ['lonely', 'solitary'] },
+    'cave-of-poetry': { zones: ['sauna', 'service', 'spa'], moods: ['serene', 'curious'] },
+    h: { zones: ['poolrooms', 'spa'], moods: ['dreamy', 'serene'] },
+    'red-sun': { zones: ['desert', 'field', 'canyon'], moods: ['solitary', 'melancholy'] },
+    'terra-synthwave': {
+        zones: ['arcade', 'street', 'alley', 'fair', 'megablock'],
+        moods: ['curious', 'lonely', 'melancholy'],
+    },
+    'the-breeze-above-the-horizon': { zones: ['field', 'desert', 'canyon'], moods: ['hopeful', 'serene', 'solitary'] },
+    'the-end-of-summer': { zones: ['field', 'desert', 'hotel', 'fair'], moods: ['melancholy', 'hopeful'] },
+    'the-void': {
+        zones: ['brutalist', 'nightPools', 'megastructure', 'cave', 'amberHalls'],
+        moods: ['eerie', 'dreamy', 'menacing'],
+    },
+    'the-stolen-child': { zones: ['poolrooms', 'palace', 'forest'], moods: ['dreamy', 'eerie', 'melancholy'] },
+    'third-encounter': {
+        zones: ['brutalist', 'palace', 'nightPools', 'megastructure', 'amberHalls'],
+        moods: ['curious', 'eerie', 'dreamy'],
+    },
+    us: { zones: ['hotel', 'palace', 'poolrooms'], moods: ['melancholy', 'lonely'] },
 };
 
-/** How much a title hint is worth in a passage's score, against a mood distance that runs from 0 to about 1. */
-export const hintWeights = { zone: 0.12, dream: 0.18 } as const;
+/**
+ * How much a hint is worth in a passage's score, against a mood distance that runs from 0 to about 1: a
+ * recording of the place's zone, one carrying the place's mood, and a dreamy one where the world frays fully.
+ */
+export const hintWeights = { zone: 0.12, mood: 0.2, dream: 0.18 } as const;

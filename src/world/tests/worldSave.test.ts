@@ -20,4 +20,21 @@ describe('worldSave', () => {
         expect(parseSave({ ...emptySave(), preset: 'drift' }).preset).toBeUndefined();
         expect(parseSave({ ...emptySave(), preset: 'nowhere' }).preset).toBeUndefined();
     });
+
+    test('keeps the mood of each place, and reads one this build does not know as none', () => {
+        const chunks = {
+            '1,0': { zone: 'office', archetype: 'openOffice', variant: 0, mood: 'eerie' },
+            '2,0': { zone: 'office', archetype: 'openOffice', variant: 0, mood: 'giddy' },
+        };
+        const parsed = parseSave({ ...emptySave(), chunks });
+        expect(parsed.chunks['1,0'].mood).toBe('eerie');
+        expect(parsed.chunks['2,0']).toBeDefined();
+        expect(parsed.chunks['2,0'].mood).toBeUndefined();
+    });
+
+    test('keeps how often each uneasy moment has played, less what it does not know', () => {
+        const unease = { runner: 1, glimpse: 2, roar: 3, swell: -1 };
+        expect(parseSave({ ...emptySave(), unease }).unease).toEqual({ runner: 1, glimpse: 2 });
+        expect(parseSave(emptySave()).unease).toBeUndefined();
+    });
 });

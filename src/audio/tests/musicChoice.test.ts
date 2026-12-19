@@ -1,5 +1,8 @@
-import { musicConfig, trackHints, zoneMoods } from '../../design/music';
+import { moodConfig, moodedMusic } from '../../design/moods';
+import { musicConfig, trackHints, zoneMusic } from '../../design/music';
 import { musicLibrary } from '../../design/musicLibrary';
+import { typedEntries } from '../../shared/objects';
+import { moods } from '../../types/moods';
 import { type MusicTrack, moodAxes } from '../../types/music';
 import { zoneIds } from '../../types/world';
 import { choosePassage, moodDistance, startWithin, suitability, targetMood } from '../musicChoice';
@@ -20,7 +23,7 @@ const track = (id: string, moods: number[]): MusicTrack => ({
 });
 
 const steady = () => 0;
-const situation = { zone: 'office' as const, strangeness: 0, minutes: 60 };
+const situation = { zone: 'office' as const, strangeness: 0, mood: 'curious' as const, minutes: 60 };
 
 describe('music choice', () => {
     test('picks the passage closest to the place', () => {
@@ -43,11 +46,25 @@ describe('music choice', () => {
         const early = targetMood({ ...situation, minutes: 0 });
         const late = targetMood({ ...situation, minutes: musicConfig.openingMinutes });
         expect(early.intensity).toBeLessThan(late.intensity);
-        expect(late).toEqual(zoneMoods.office);
+        expect(late).toEqual(moodedMusic(zoneMusic.office, 'curious'));
+    });
+
+    test('shifts what suits a place by its mood: darker where it is creepy, brighter where it is hopeful', () => {
+        const creepy = targetMood({ ...situation, mood: 'creepy' });
+        const hopeful = targetMood({ ...situation, mood: 'hopeful' });
+        expect(creepy.brightness).toBeLessThan(zoneMusic.office.brightness);
+        expect(hopeful.brightness).toBeGreaterThan(zoneMusic.office.brightness);
+    });
+
+    test("leans to recordings that carry the place's mood", () => {
+        const carrying = { track: track('reflect', [0.5]), index: 0 };
+        const plain = { track: track('unhinted', [0.5]), index: 0 };
+        const serene = { ...situation, mood: 'serene' as const };
+        expect(suitability(carrying, serene)).toBeGreaterThan(suitability(plain, serene));
     });
 
     test('leans to dreamy recordings where the world frays', () => {
-        const dream = musicLibrary.find(({ recording }) => trackHints[recording]?.dream);
+        const dream = musicLibrary.find(({ recording }) => trackHints[recording]?.moods?.includes('dreamy'));
         if (!dream) throw new Error('no dream track in the library');
         const ref = { track: dream, index: 0 };
         expect(suitability(ref, { ...situation, strangeness: 1 })).toBeGreaterThan(suitability(ref, situation));
@@ -72,7 +89,7 @@ describe('music choice', () => {
 describe('music library and zone moods', () => {
     test('every zone has a mood, and every value is on the 0–1 scale', () => {
         for (const zone of zoneIds)
-            for (const axis of moodAxes) expect(zoneMoods[zone][axis]).toBeGreaterThanOrEqual(0);
+            for (const axis of moodAxes) expect(zoneMusic[zone][axis]).toBeGreaterThanOrEqual(0);
         const values = musicLibrary.flatMap((t) => t.passages.flatMap((p) => moodAxes.map((axis) => p.mood[axis])));
         expect(Math.min(...values)).toBeGreaterThanOrEqual(0);
         expect(Math.max(...values)).toBeLessThanOrEqual(1);
@@ -93,14 +110,20 @@ describe('music library and zone moods', () => {
         for (const { recording } of musicLibrary) expect(trackHints[recording]).toBeDefined();
     });
 
-    test('every zone finds some music', () => {
-        for (const zone of zoneIds) {
-            const choice = choosePassage(
-                musicLibrary,
-                { zone, strangeness: 0, minutes: 30 },
-                { recent: [], unavailable: new Set(), random: steady },
-            );
-            expect(choice?.score).toBeGreaterThan(0.75);
-        }
+    test('every zone finds some music, in every mood it may have', () => {
+        for (const zone of zoneIds)
+            for (const [mood] of typedEntries(moodConfig.zones[zone])) {
+                const choice = choosePassage(
+                    musicLibrary,
+                    { zone, strangeness: 0, mood, minutes: 30 },
+                    { recent: [], unavailable: new Set(), random: steady },
+                );
+                expect(choice?.score).toBeGreaterThan(0.75);
+            }
+    });
+
+    test('every mood is carried by some recording in the library', () => {
+        const carried = new Set(musicLibrary.flatMap(({ recording }) => trackHints[recording]?.moods ?? []));
+        for (const mood of moods) expect(carried).toContain(mood);
     });
 });

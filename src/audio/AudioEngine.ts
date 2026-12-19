@@ -1,5 +1,6 @@
 import { zones } from '../design/zones';
 import type { DoorMotion, DoorStyle } from '../types/doors';
+import type { Mood } from '../types/moods';
 import type { FootstepSurface, ZoneId } from '../types/world';
 import { type SoundBed, soundBeds } from '../types/zones';
 import { birdsong } from './birdsong';
@@ -355,13 +356,13 @@ export class AudioEngine {
 
     /**
      * Plays the accents of the zone's beds and its distant events as their time comes, and lets the music
-     * follow the place; `strangeness` (0 to 1) is how much the world frays here.
+     * follow the place; `strangeness` (0 to 1) is how much the world frays here, `mood` how it feels.
      */
-    update(zone: ZoneId, strangeness = 0): void {
+    update(zone: ZoneId, strangeness: number, mood: Mood): void {
         const { context, noise } = this;
         if (!context || !noise) return;
 
-        this.music?.update(zone, strangeness);
+        this.music?.update({ zone, strangeness, mood });
         if (zone !== this.mixedZone) this.setZone(zone);
         const { beds, eventsPerMinute } = zones[zone].soundscape;
         const streams = [

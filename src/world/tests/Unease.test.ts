@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import type { UneasySound } from '../../audio/AudioEngine';
-import { pressureOf, uneaseConfig } from '../../design/unease';
-import { Unease, type UneaseHooks, type UneaseState } from '../Unease';
+import { moodConfig } from '../../design/moods';
+import { isHaunted, pressureOf, type UneaseKind, uneaseConfig } from '../../design/unease';
+import { moods } from '../../types/moods';
+import { Unease, type UneaseCounts, type UneaseHooks, type UneaseState } from '../Unease';
 
 /** Hooks that write down what the director asks for. */
 const recorder = (options: { doors?: boolean; glimpses?: boolean } = {}) => {
@@ -25,7 +27,10 @@ const recorder = (options: { doors?: boolean; glimpses?: boolean } = {}) => {
 
 const frame = (state: Partial<UneaseState> = {}): UneaseState => ({
     deltaSeconds: 1 / 30,
+    place: '0,0',
+    mood: 'eerie',
     pressure: 1,
+    haunted: false,
     active: true,
     moving: true,
     yaw: 0,
@@ -34,7 +39,7 @@ const frame = (state: Partial<UneaseState> = {}): UneaseState => ({
 
 /** Runs the director for `seconds`, returning the kinds of moment that played, in order, one for each moment. */
 const run = (unease: Unease, seconds: number, state: Partial<UneaseState> = {}) => {
-    const kinds: string[] = [];
+    const kinds: UneaseKind[] = [];
     let before = unease.playing;
     for (let t = 0; t < seconds; t += 1 / 30) {
         unease.update(frame(state));
@@ -48,14 +53,43 @@ const run = (unease: Unease, seconds: number, state: Partial<UneaseState> = {}) 
 describe('pressureOf', () => {
     test('leaves home calm', () => {
         for (const zone of ['bedroom', 'realBedroom', 'house'] as const)
-            expect(pressureOf(zone, 'bedroom', true, 1)).toBe(0);
+            expect(pressureOf(zone, 'bedroom', true, 1, 'creepy')).toBe(0);
     });
 
     test('presses harder in burrows, in dead ends and where the world frays', () => {
-        const hall = pressureOf('spa', 'grandPool', false, 0);
-        expect(pressureOf('spa', 'floodedCulverts', false, 0)).toBeGreaterThan(hall * 2);
-        expect(pressureOf('spa', 'grandPool', true, 0)).toBeGreaterThan(hall);
-        expect(pressureOf('spa', 'grandPool', false, 1)).toBeGreaterThan(hall);
+        const hall = pressureOf('spa', 'grandPool', false, 0, 'eerie');
+        expect(pressureOf('spa', 'floodedCulverts', false, 0, 'eerie')).toBeGreaterThan(hall * 2);
+        expect(pressureOf('spa', 'grandPool', true, 0, 'eerie')).toBeGreaterThan(hall);
+        expect(pressureOf('spa', 'grandPool', false, 1, 'eerie')).toBeGreaterThan(hall);
+    });
+
+    test('presses only where the mood is uneasy, and harder where it is creepy than eerie', () => {
+        for (const mood of ['serene', 'dreamy', 'hopeful', 'lonely'] as const)
+            expect(pressureOf('sewer', 'sewerChannel', true, 1, mood)).toBe(0);
+        const eerie = pressureOf('sewer', 'sewerChannel', false, 0, 'eerie');
+        expect(eerie).toBeGreaterThan(0);
+        expect(pressureOf('sewer', 'sewerChannel', false, 0, 'creepy')).toBeGreaterThan(eerie);
+    });
+});
+
+describe('isHaunted', () => {
+    test('marks the same places every time, more of them the harder they press', () => {
+        const places = Array.from({ length: 400 }, (_, x) => ({ x, z: 7 }));
+        const haunted = (pressure: number) => places.filter((place) => isHaunted(3, place, pressure)).length;
+        expect(haunted(0)).toBe(0);
+        expect(haunted(1)).toBe(haunted(1));
+        expect(haunted(2)).toBeGreaterThan(haunted(1));
+        expect(haunted(1)).toBeGreaterThan(0);
+    });
+});
+
+describe('uneaseConfig', () => {
+    test('every uneasy mood has moments to play, and every moment plays in some uneasy mood', () => {
+        const uneasy = moods.filter((mood) => moodConfig.traits[mood].unease > 0);
+        for (const mood of uneasy)
+            expect(Object.values(uneaseConfig.kinds).some((kind) => kind.moods.includes(mood))).toBe(true);
+        for (const kind of Object.values(uneaseConfig.kinds))
+            expect(kind.moods.some((mood) => uneasy.includes(mood))).toBe(true);
     });
 });
 
@@ -81,9 +115,42 @@ describe('Unease', () => {
         if (log.hushes.length) expect(log.hushes[log.hushes.length - 1]).toBe(1);
     });
 
+    test('plays only moments fit for the mood, and none in a calm one', () => {
+        const { hooks } = recorder({ doors: true, glimpses: true });
+        const seconds = uneaseConfig.settleSeconds + 900;
+        expect(run(new Unease(hooks), seconds, { pressure: 50, mood: 'serene' })).toEqual([]);
+        const kinds = run(new Unease(hooks), seconds, { pressure: 50, mood: 'menacing' });
+        expect(kinds.length).toBeGreaterThan(0);
+        for (const kind of kinds) expect(uneaseConfig.kinds[kind].moods).toContain('menacing');
+    });
+
+    test('plays a moment kept rare no more times in a world than it may, counting on from the save', () => {
+        const { hooks } = recorder({ doors: true, glimpses: true });
+        const counts: UneaseCounts = { runner: uneaseConfig.kinds.runner.times };
+        const kinds = run(new Unease(hooks, { counts }), uneaseConfig.settleSeconds + 3000, {
+            pressure: 50,
+            mood: 'menacing',
+        });
+        expect(kinds).not.toContain('runner');
+        expect(kinds.filter((kind) => kind === 'swell').length).toBeLessThanOrEqual(
+            uneaseConfig.kinds.swell.times ?? 0,
+        );
+        // What played was counted into the save's record.
+        expect(Object.keys(counts).length).toBeGreaterThan(1);
+    });
+
+    test('sets a moment off on walking into a haunted place, but not on staying there', () => {
+        const { hooks } = recorder();
+        const unease = new Unease(hooks);
+        const quiet = { pressure: 1e-9, haunted: true };
+        expect(run(unease, uneaseConfig.settleSeconds + 1, quiet)).toEqual([]);
+        unease.update(frame({ ...quiet, place: '1,0' }));
+        expect(unease.playing).toBeDefined();
+    });
+
     test('leaves the picture as it was once a moment is over', () => {
         const { hooks } = recorder();
-        const unease = new Unease(hooks, 'brownout');
+        const unease = new Unease(hooks, { only: 'brownout' });
         let dimmed = false;
         for (let t = 0; t < 20; t += 1 / 30) {
             const effects = unease.update(frame());
@@ -95,7 +162,7 @@ describe('Unease', () => {
 
     test('keeps pace with the player, and stops when they turn round to look', () => {
         const { hooks, log } = recorder();
-        const unease = new Unease(hooks, 'follower');
+        const unease = new Unease(hooks, { only: 'follower' });
         run(unease, 7);
         expect(unease.playing).toBe('follower');
         unease.heardStep('tile', 0.6);
@@ -107,12 +174,12 @@ describe('Unease', () => {
 
     test('plays nothing that needs a door or a view where there is none, and tries later', () => {
         const { hooks, log } = recorder();
-        const unease = new Unease(hooks, 'doorShut');
+        const unease = new Unease(hooks, { only: 'doorShut' });
         expect(run(unease, 20)).toEqual([]);
         // It looks for a door now and then, not every frame.
         expect(log.tries).toBeLessThanOrEqual(4);
         const open = recorder({ doors: true });
-        expect(run(new Unease(open.hooks, 'doorShut'), 20)).toEqual(['doorShut']);
+        expect(run(new Unease(open.hooks, { only: 'doorShut' }), 20)).toEqual(['doorShut']);
         expect(open.log.doors).toBe(1);
         expect(log.doors).toBe(0);
     });

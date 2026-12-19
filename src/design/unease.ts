@@ -1,14 +1,17 @@
-import type { ZoneId } from '../types/world';
+import { hashUnit } from '../shared/random';
+import type { Mood } from '../types/moods';
+import type { ChunkCoordinates, ZoneId } from '../types/world';
 import type { ArchetypeId } from './archetypes';
+import { moodConfig } from './moods';
 
 /**
  * Now and then, something is wrong. Steps keep pace a beat behind yours; the lights stutter and die; the
  * hum drains out of the air and leaves a ringing; breath, close, at one shoulder; a door you passed swings
  * shut; something dark stands at the edge of sight and is gone when you look. Nothing ever happens. These
- * moments come rarely, and most where the place is close and dark, far from home, or strange.
+ * moments come only where the mood is uneasy (see `design/moods.ts`), some of them only once.
  *
- * `pressure` scales how often they come: a place's zone sets it, its room may raise it, and dead ends and
- * the fraying of the world raise it further. Home has none.
+ * `pressure` scales how often they come: a place's zone sets it, its room may raise it, dead ends and the
+ * fraying of the world raise it further, and its mood scales it, to nothing in a calm one. Home has none.
  */
 
 /** The kinds of moment, each a little scene played out by `world/Unease.ts`. */
@@ -78,26 +81,54 @@ export const uneaseConfig = {
     deadEnd: 1.8,
     /** Added to the pressure where the world frays fully. */
     strangeness: 0.8,
-    /** Relative odds of each kind of moment, where it can play. */
-    weights: {
-        follower: 3,
-        brownout: 2.2,
-        hush: 2,
-        breath: 1.4,
-        whisper: 1,
-        runner: 1.4,
-        knock: 1.6,
-        doorShut: 1.6,
-        swell: 1.8,
-        glimpse: 1.1,
-    } satisfies Record<UneaseKind, number>,
+    /**
+     * Each kind of moment: its relative odds, the moods it plays in, and, for those kept rare, how many times
+     * it may play in one world.
+     */
+    kinds: {
+        follower: { weight: 3, moods: ['creepy', 'eerie'] },
+        brownout: { weight: 2.2, moods: ['eerie', 'creepy', 'menacing'] },
+        hush: { weight: 2, moods: ['eerie'], times: 3 },
+        breath: { weight: 1.4, moods: ['creepy'] },
+        whisper: { weight: 1, moods: ['eerie', 'creepy'], times: 2 },
+        runner: { weight: 1.4, moods: ['menacing', 'eerie'], times: 1 },
+        knock: { weight: 1.6, moods: ['creepy', 'eerie', 'menacing'] },
+        doorShut: { weight: 1.6, moods: ['creepy', 'eerie'] },
+        swell: { weight: 1.8, moods: ['menacing', 'creepy'], times: 1 },
+        glimpse: { weight: 1.1, moods: ['creepy', 'eerie'], times: 3 },
+    } satisfies Record<UneaseKind, { weight: number; moods: readonly Mood[]; times?: number }> as Record<
+        UneaseKind,
+        { weight: number; moods: readonly Mood[]; times?: number }
+    >,
+    /**
+     * Some uneasy places hold a spot that sets a moment off as the player walks in: the likelier the harder
+     * the place presses (`chance` where pressure is 1), up to `most`. Such a moment may come up to `early`
+     * seconds before the rest after the last one is over.
+     */
+    haunting: { chance: 0.3, most: 0.8, early: 40 },
 } as const;
 
-/** How strongly a place presses towards a moment, from its zone, its room, a dead end and strangeness. */
-export const pressureOf = (zone: ZoneId, room: ArchetypeId, deadEnd: boolean, strangeness: number): number => {
-    const base = uneaseConfig.zones[zone];
+/**
+ * How strongly a place presses towards a moment, from its zone, its room, a dead end, strangeness and its
+ * mood.
+ */
+export const pressureOf = (
+    zone: ZoneId,
+    room: ArchetypeId,
+    deadEnd: boolean,
+    strangeness: number,
+    mood: Mood,
+): number => {
+    const base = uneaseConfig.zones[zone] * moodConfig.traits[mood].unease;
     if (base <= 0) return 0;
 
     const roomFactor = uneaseConfig.rooms[room] ?? 1;
     return (base * roomFactor + uneaseConfig.strangeness * strangeness) * (deadEnd ? uneaseConfig.deadEnd : 1);
 };
+
+/**
+ * Whether the chunk at `coordinates`, pressing as hard as `pressure`, holds a spot that sets a moment off as
+ * the player walks in. Seeded, so the same place always does.
+ */
+export const isHaunted = (seed: number, { x, z }: ChunkCoordinates, pressure: number): boolean =>
+    hashUnit(seed, x, z, 'haunted') < Math.min(uneaseConfig.haunting.most, uneaseConfig.haunting.chance * pressure);

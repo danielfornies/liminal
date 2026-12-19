@@ -68,6 +68,7 @@ The light field (`lightField/`) bakes how every fixture's light spreads through 
 casting their shadows. It then lets the light bounce once off the floors: a lit floor sends a share of its
 light on. So light turns corners and spills through doorways into the darker hall beside a lit one, tinted by
 the lamps that lit it. No two lamps are alike: each drifts a little warmer or greener, brighter or dimmer.
+A room's mood dims or brightens all its lamps and leans them warm or cold (`design/AGENTS.md` § Moods).
 A slow mood over the world makes the dark between lamps run deeper in some wings than others. How dark a
 place goes where no lamp reaches is each zone's `darkness` (`types/zones.ts`). The night streets, the hotel,
 the night pools and the car park sink nearly black between their lamps, while daylit halls keep most of

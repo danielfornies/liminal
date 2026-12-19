@@ -1,10 +1,11 @@
 import { Color } from 'three';
+import { type MoodTraits, moodConfig } from '../design/moods';
 import { chunkStrangeness } from '../design/strangeness';
 import { worldConfig } from '../design/worldConfig';
 import { type MaterialKey, materialCatalog } from '../materials/materialCatalog';
 import type { MaterialSpec } from '../materials/materialSpec';
 import { boundsOf, colliderBounds, distanceToSegment } from '../shared/geometry';
-import { smoothstep } from '../shared/math';
+import { clamp, smoothstep } from '../shared/math';
 import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
 import { offsetRect, rectArea, rectCenter, rectsOverlap } from '../shared/rect';
 import type { Beam, ChunkContents, ChunkInfo, ExitPortal } from '../types/chunk';
@@ -438,12 +439,16 @@ export class ChunkContext {
 
     private dreamOddsMemo?: number;
 
-    /** The odds that any one prop here has come apart: none in a plausible wing, some where it frays. */
+    /**
+     * The odds that any one prop here has come apart: none in a plausible wing, some where it frays, more or
+     * fewer as the room's mood has it.
+     */
     private get dreamOdds(): number {
         if (this.dreamOddsMemo === undefined) {
             const strangeness = chunkStrangeness(this.info.worldSeed, this.info.coordinates);
             const fraying = Math.max(0, (strangeness - 0.5) / 0.5);
-            this.dreamOddsMemo = this.info.record.deadEnd ? 0.06 + fraying * 0.14 : fraying * fraying * 0.12;
+            const odds = this.info.record.deadEnd ? 0.06 + fraying * 0.14 : fraying * fraying * 0.12;
+            this.dreamOddsMemo = odds * (this.mood?.strangeness ?? 1);
         }
         return this.dreamOddsMemo;
     }
@@ -624,7 +629,8 @@ export class ChunkContext {
     /**
      * A light at `position`. No two lamps are quite alike: each drifts a little warmer or colder (aged tubes
      * go green), and a little brighter or dimmer, seeded by where it hangs so the room's own randomness is
-     * left alone. Daylight fill does not drift.
+     * left alone. The room's mood dims or brightens them all, and leans them warm or cold (see
+     * `design/moods.ts`). Daylight fill does not drift.
      */
     addLight(position: Vec3, light: Omit<LightFixture, 'position'>): void {
         const chunkPosition = this.mesh.toChunk(position);
@@ -635,11 +641,26 @@ export class ChunkContext {
         const { coordinates, worldSeed } = this.info;
         const at = (salt: string) =>
             hashUnit(hash(worldSeed, coordinates.x, coordinates.z, salt), x * 31 + y * 7, z * 17);
-        const temperature = at('temperature') * 2 - 1;
+        const temperature = clamp(at('temperature') * 2 - 1 + (this.mood?.warmth ?? 0), -1, 1);
         const color = new Color(light.color);
         if (temperature > 0) color.lerp(warmDrift, temperature * 0.3);
         else color.lerp(coldDrift, -temperature * 0.25);
-        return { ...light, color: color.getHex(), candela: light.candela * (0.78 + 0.4 * at('strength')) };
+        return {
+            ...light,
+            color: color.getHex(),
+            candela: this.moodLit(light.candela) * (0.78 + 0.4 * at('strength')),
+        };
+    }
+
+    /** What the room's mood does to it, if its record holds one. */
+    private get mood(): MoodTraits | undefined {
+        const { mood } = this.info.record;
+        return mood && moodConfig.traits[mood];
+    }
+
+    /** A lamp's `candela` as the room's mood dims or brightens it. */
+    private moodLit(candela: number): number {
+        return candela * (this.mood?.lamps ?? 1);
     }
 
     /**
@@ -745,7 +766,14 @@ export class ChunkContext {
     ): void {
         const [x, y, z] = this.mesh.toChunk(apex);
         const floor = this.mesh.toChunk([apex[0], bottom, apex[2]])[1];
-        this.spots.push({ kind: 'cone', apex: [x, y, z], radius, bottom: floor, ...light });
+        this.spots.push({
+            kind: 'cone',
+            apex: [x, y, z],
+            radius,
+            bottom: floor,
+            ...light,
+            candela: this.moodLit(light.candela),
+        });
     }
 
     /**
@@ -762,7 +790,13 @@ export class ChunkContext {
         const offset: Vec3 = [ahead[0] - chunkCenter[0], ahead[1] - chunkCenter[1], ahead[2] - chunkCenter[2]];
         const length = Math.hypot(...offset);
         const chunkAxis: Vec3 = [offset[0] / length, offset[1] / length, offset[2] / length];
-        this.spots.push({ kind: 'fan', center: chunkCenter, axis: chunkAxis, ...options });
+        this.spots.push({
+            kind: 'fan',
+            center: chunkCenter,
+            axis: chunkAxis,
+            ...options,
+            candela: this.moodLit(options.candela),
+        });
     }
 
     /** Lamps under the water round the walls of the pool `rect`, at height `lamps`; see {@link Spot}. */
@@ -774,6 +808,7 @@ export class ChunkContext {
             water: worldConfig.waterLevel + lift,
             lamps: lamps + lift,
             ...light,
+            candela: this.moodLit(light.candela),
         });
     }
 

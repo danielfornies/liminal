@@ -1,10 +1,11 @@
+import { moodConfig } from '../design/moods';
 import { musicConfig } from '../design/music';
 import { musicLibrary } from '../design/musicLibrary';
 import { clamp } from '../shared/math';
 import type { MusicTrack } from '../types/music';
-import type { ZoneId } from '../types/world';
 import {
     choosePassage,
+    type MusicPlace,
     type MusicSituation,
     type PassageRef,
     passageOf,
@@ -25,8 +26,11 @@ type Piece = {
     loading: boolean;
     fading: boolean;
     /** The place it last weighed itself against, so it reconsiders once per place. */
-    weighedIn?: ZoneId;
+    weighedIn?: string;
 };
+
+/** A place as the music tells one from another: a zone in a mood. */
+const placeKey = ({ zone, mood }: MusicPlace): string => `${zone}/${mood}`;
 
 const sourceOf = (track: MusicTrack): string => `${import.meta.env.BASE_URL}music/${track.id}.m4a`;
 
@@ -49,7 +53,8 @@ const once = (element: HTMLAudioElement, event: 'loadedmetadata'): Promise<void>
  * Plays stretches of the clips in `musicLibrary`, chosen for where the player is. Most of the time the
  * world keeps its own ambience; now and then a piece fades in, plays one or more passages of a track that suit
  * the place, and fades out again. Settling somewhere the piece does not suit crossfades to one that does.
- * In strange wings pieces come more often, lean to the dreamier recordings and run slightly slow.
+ * In strange wings pieces come more often, lean to the dreamier recordings and run slightly slow. A place's
+ * mood leans to the recordings that carry it, and says how readily a piece comes there at all.
  */
 export class MusicDirector {
     private readonly bus: GainNode;
@@ -58,7 +63,7 @@ export class MusicDirector {
     private readonly unavailable = new Set<string>();
     private piece?: Piece;
     private nextEntry: number;
-    private place?: ZoneId;
+    private place?: string;
     private placeSince = 0;
     private lastCheck = 0;
     private on: boolean;
@@ -89,19 +94,24 @@ export class MusicDirector {
     }
 
     /** Starts, continues, changes or ends pieces as time passes and the player moves. */
-    update(zone: ZoneId, strangeness: number): void {
+    update(place: MusicPlace): void {
         const now = this.context.currentTime;
-        if (zone !== this.place) {
-            this.place = zone;
+        const key = placeKey(place);
+        if (key !== this.place) {
+            this.place = key;
             this.placeSince = now;
         }
         if (now - this.lastCheck < 0.25) return;
         this.lastCheck = now;
 
-        const situation: MusicSituation = { zone, strangeness, minutes: now / 60 };
+        const situation: MusicSituation = { ...place, minutes: now / 60 };
         const { piece } = this;
         if (!piece) {
-            if (this.on && now >= this.nextEntry) this.begin(situation, musicConfig.fadeIn);
+            if (!this.on || now < this.nextEntry) return;
+
+            // The mood may let no piece come now: it is asked again a while later.
+            if (Math.random() < moodConfig.traits[place.mood].music) this.begin(situation, musicConfig.fadeIn);
+            else this.nextEntry = now + musicConfig.hesitation;
         } else if (!piece.loading && !piece.fading) {
             this.follow(piece, situation, now);
         }
@@ -127,8 +137,14 @@ export class MusicDirector {
             }
             return;
         }
-        if (now - this.placeSince < musicConfig.settle || piece.weighedIn === situation.zone) return;
-        piece.weighedIn = situation.zone;
+        const key = placeKey(situation);
+        if (now - this.placeSince < musicConfig.settle || piece.weighedIn === key) return;
+
+        piece.weighedIn = key;
+        if (moodConfig.traits[situation.mood].music <= 0) {
+            this.fadeOut(piece, musicConfig.fadeOut, situation.strangeness);
+            return;
+        }
         const best = this.choose(situation);
         const current = suitability(piece.ref, situation);
         const other = this.decks.find((deck) => deck !== piece.deck);
@@ -167,7 +183,7 @@ export class MusicDirector {
         const pieceSeconds = within(musicConfig.piece, Math.random);
         const from = startWithin(passageOf(ref), pieceSeconds, Math.random);
         const piece: Piece = { deck, ref, ends: from + pieceSeconds, loading: true, fading: false };
-        piece.weighedIn = situation.zone;
+        piece.weighedIn = placeKey(situation);
         deck.free = false;
         this.piece = piece;
         this.recent.unshift(ref.track.recording);

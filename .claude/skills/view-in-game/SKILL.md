@@ -23,6 +23,7 @@ Combine the parameters (README → URL parameters):
 | `?archetype=<id>` | Every chunk is that room. The id is its key in `archetypes`, such as `steamHall`. |
 | `?zone=<id>` | Every chunk is that zone, with its rooms in their usual odds |
 | `?oddity=<id>` | That oddity in every chunk where it fits |
+| `?mood=<mood>` | Every chunk in that mood: its rooms, lamps, oddities and music. Uneasy moments come only in `eerie`, `creepy` and `menacing` |
 | `?unease=<kind>` | That uneasy moment a few seconds in, and every half minute after |
 | `?seed=<anything>` | Another world. Try two or three, since one seed shows one variant. |
 | `?view=x,z,yaw,pitch[,height]` | Pins the camera in world metres and degrees, and skips the title screen |
@@ -31,7 +32,7 @@ Combine the parameters (README → URL parameters):
 For example, `http://localhost:5173/?seed=7&archetype=steamHall&view=24,24,45,-10` looks into the chunk
 at (1, 1) from its middle.
 
-- **A preview is never saved.** With `?zone=` or `?archetype=` the world starts from an empty save, so a
+- **A preview is never saved.** With `?zone=`, `?archetype=` or `?mood=` the world starts from an empty save, so a
   changed recipe shows on reload. Without them, visited places come back as they were saved. To see a rule
   change in an ordinary world, use a seed you have not opened before.
 - Without `?view=` the title screen waits for a click, and walking needs pointer lock.

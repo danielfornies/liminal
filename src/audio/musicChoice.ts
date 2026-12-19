@@ -1,10 +1,15 @@
-import { hintWeights, musicConfig, trackHints, zoneMoods } from '../design/music';
+import { moodedMusic } from '../design/moods';
+import { hintWeights, musicConfig, trackHints, zoneMusic } from '../design/music';
 import { clamp } from '../shared/math';
+import type { Mood } from '../types/moods';
 import { type MusicMood, type MusicPassage, type MusicTrack, moodAxes } from '../types/music';
 import type { ZoneId } from '../types/world';
 
-/** Where the player is, as far as the music cares. `minutes` is how long this session has been playing. */
-export type MusicSituation = { zone: ZoneId; strangeness: number; minutes: number };
+/** Where the player is, as far as the music cares. */
+export type MusicPlace = { zone: ZoneId; strangeness: number; mood: Mood };
+
+/** The place, and how long this session has been playing, in `minutes`. */
+export type MusicSituation = MusicPlace & { minutes: number };
 
 /** One passage of one track. */
 export type PassageRef = { track: MusicTrack; index: number };
@@ -14,9 +19,9 @@ export const passageOf = ({ track, index }: PassageRef): MusicPassage => track.p
 /** Passages shorter than this are left for continuing into, never started on. */
 const shortestStart = 30;
 
-/** The mood the place calls for: its zone's, kept quieter early in a session. */
-export const targetMood = ({ zone, minutes }: MusicSituation): MusicMood => {
-    const mood = zoneMoods[zone];
+/** The music the place calls for: its zone's, shifted by its mood, and kept quieter early in a session. */
+export const targetMood = ({ zone, mood: placeMood, minutes }: MusicSituation): MusicMood => {
+    const mood = moodedMusic(zoneMusic[zone], placeMood);
     const calm = musicConfig.openingCalm * (1 - clamp(minutes / musicConfig.openingMinutes, 0, 1));
     return { ...mood, intensity: Math.max(0, mood.intensity - calm) };
 };
@@ -29,8 +34,9 @@ export const moodDistance = (a: MusicMood, b: MusicMood): number =>
 export const suitability = (ref: PassageRef, situation: MusicSituation): number => {
     const hint = trackHints[ref.track.recording];
     const zoneBonus = hint?.zones?.includes(situation.zone) ? hintWeights.zone : 0;
-    const dreamBonus = hint?.dream ? hintWeights.dream * situation.strangeness : 0;
-    return 1 - moodDistance(passageOf(ref).mood, targetMood(situation)) + zoneBonus + dreamBonus;
+    const moodBonus = hint?.moods?.includes(situation.mood) ? hintWeights.mood : 0;
+    const dreamBonus = hint?.moods?.includes('dreamy') ? hintWeights.dream * situation.strangeness : 0;
+    return 1 - moodDistance(passageOf(ref).mood, targetMood(situation)) + zoneBonus + moodBonus + dreamBonus;
 };
 
 export type ChoiceOptions = {

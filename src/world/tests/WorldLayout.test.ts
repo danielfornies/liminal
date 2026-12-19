@@ -1,4 +1,5 @@
 import { journeyConfig, journeyPlan, placeOf } from '../../design/journey';
+import { moodConfig } from '../../design/moods';
 import { bedroomConfig } from '../../design/worldConfig';
 import { type ChunkCoordinates, sides } from '../../types/world';
 import { chunkKey, edgeKey, neighborOf } from '../chunkKeys';
@@ -76,6 +77,24 @@ describe('WorldLayout', () => {
                 );
             }
         }
+    });
+
+    test('gives every place a mood, and a room its own where it brings one', () => {
+        const layout = new WorldLayout(31, emptySave());
+        const ruled = area.filter((chunk) => Math.abs(chunk.x) + Math.abs(chunk.z) > 1);
+        for (const chunk of ruled) {
+            const { archetype, mood } = layout.chunk(chunk);
+            expect(mood).toBeDefined();
+            const own = moodConfig.rooms[archetype];
+            if (own) expect(mood).toBe(own);
+        }
+        expect(new Set(ruled.map((chunk) => layout.chunk(chunk).mood)).size).toBeGreaterThan(1);
+    });
+
+    test('previews one mood everywhere', () => {
+        const layout = new WorldLayout(31, emptySave(), { mood: 'creepy' });
+        for (const chunk of area.filter((each) => Math.abs(each.x) + Math.abs(each.z) > 1))
+            expect(layout.chunk(chunk).mood).toBe('creepy');
     });
 
     test('leaves a world without a bedroom as it is on coming home', () => {

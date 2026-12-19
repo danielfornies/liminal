@@ -15,10 +15,11 @@ import { airLayer, reflectiveLayer, weatherLayer } from './construction/buildChu
 import { wallFacePoint } from './construction/edgeFrame';
 import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
+import { moodOf } from './design/moods';
 import type { OddityId } from './design/oddities';
 import { defaultPreset, type PresetId } from './design/presets';
 import { strangenessAt } from './design/strangeness';
-import { pressureOf, type UneaseKind } from './design/unease';
+import { isHaunted, pressureOf, type UneaseKind } from './design/unease';
 import { bedroomConfig, worldConfig } from './design/worldConfig';
 import { zones } from './design/zones';
 import { MaterialLibrary } from './materials/MaterialLibrary';
@@ -51,7 +52,7 @@ import { dampFactor } from './shared/math';
 import { randomSeed, seedFromText } from './shared/random';
 import type { Door } from './types/doors';
 import type { Vec2, Vec3 } from './types/geometry';
-import type { Bed, FootstepSurface, Spawn, Stance, ZoneId } from './types/world';
+import type { Bed, ChunkCoordinates, ChunkRecord, FootstepSurface, Spawn, Stance, ZoneId } from './types/world';
 import { ArchitectTools } from './ui/ArchitectTools';
 import { EndScreen } from './ui/EndScreen';
 import { Eyes } from './ui/Eyes';
@@ -61,7 +62,7 @@ import { Prompt } from './ui/Prompt';
 import { TitleScreen } from './ui/TitleScreen';
 import { Toast } from './ui/Toast';
 import { ChunkStreamer } from './world/ChunkStreamer';
-import { chunkAt, edgeKey } from './world/chunkKeys';
+import { chunkAt, chunkKey, edgeKey } from './world/chunkKeys';
 import { type DoorEvent, DoorSystem, doorSeconds } from './world/DoorSystem';
 import {
     type AimedSeat,
@@ -84,7 +85,7 @@ import { emptySave, loadSave, storeSave, type WorldExport } from './world/worldS
 export type DebugView = { position: Vec2; height: number; yaw: number; pitch: number };
 
 /**
- * `overrides` previews one zone or archetype everywhere; such a world is never saved. `oddity` lets that
+ * `overrides` previews one zone, archetype or mood everywhere; such a world is never saved. `oddity` lets that
  * oddity into every room, to look at it.
  */
 export type AppOptions = {
@@ -315,13 +316,15 @@ export class App {
                 shutDoorBehind: () => this.shutDoorBehind(),
                 glimpse: () => this.placeGlimpse(),
             },
-            only,
+            // Moments tried out, or played in a preview, leave the world's count alone.
+            { counts: this.previewing || only ? {} : (this.layout.save.unease ??= {}), only },
         );
     }
 
-    /** Whether this world previews one zone or archetype everywhere: such a world is never saved. */
+    /** Whether this world previews one zone, archetype or mood everywhere: such a world is never saved. */
     private get previewing(): boolean {
-        return !!(this.options.overrides?.zone || this.options.overrides?.archetype);
+        const overrides = this.options.overrides;
+        return !!(overrides?.zone || overrides?.archetype || overrides?.mood);
     }
 
     /** The player, walking the floors and colliders of the loaded chunks. */
@@ -515,7 +518,8 @@ export class App {
 
     private simulate(deltaSeconds: number): void {
         const focus: Vec2 = [this.player.position.x, this.player.position.z];
-        this.layout.discover(chunkAt(focus[0], focus[1], worldConfig.chunkSize));
+        const here = chunkAt(focus[0], focus[1], worldConfig.chunkSize);
+        this.layout.discover(here);
         this.streamer.update(focus, this.options.debugView ? Number.POSITIVE_INFINITY : 6);
         this.standIns.update(focus, deltaSeconds, this.options.debugView ? Number.POSITIVE_INFINITY : 1.5);
         this.streamer.animate(this.seconds);
@@ -536,8 +540,9 @@ export class App {
             this.audio.hearFrom('outdoors', this.placeSound(window));
         }
         const strangeness = strangenessAt(this.layout.seed, focus);
-        this.audio.update(zone, strangeness);
-        this.feelUneasy(deltaSeconds, focus, strangeness);
+        const record = this.layout.chunk(here);
+        this.audio.update(zone, strangeness, moodOf(record));
+        this.feelUneasy(deltaSeconds, here, record, strangeness);
         this.wade(deltaSeconds);
         const doorsTurned = this.doors.update(deltaSeconds, this.streamer.hungDoors(), {
             position: focus,
@@ -1016,10 +1021,12 @@ export class App {
 
     /**
      * Lets the place press towards an uneasy moment, more where it is close and dark, far from home, or
-     * strange, and plays it out: only out in the dream, with the player free to move.
+     * strange, as far as its mood lets it, and plays it out: only out in the dream, with the player free to
+     * move.
      */
-    private feelUneasy(deltaSeconds: number, focus: Vec2, strangeness: number): void {
-        const record = this.layout.chunk(chunkAt(focus[0], focus[1], worldConfig.chunkSize));
+    private feelUneasy(deltaSeconds: number, here: ChunkCoordinates, record: ChunkRecord, strangeness: number): void {
+        const mood = moodOf(record);
+        const pressure = pressureOf(record.zone, record.archetype, record.deadEnd === true, strangeness, mood);
         const active =
             this.input.locked &&
             !this.architecting &&
@@ -1029,7 +1036,10 @@ export class App {
             !this.player.isUnderwater;
         this.uneaseEffects = this.unease.update({
             deltaSeconds,
-            pressure: pressureOf(record.zone, record.archetype, record.deadEnd === true, strangeness),
+            place: chunkKey(here),
+            mood,
+            pressure,
+            haunted: isHaunted(this.layout.seed, here, pressure),
             active,
             moving: this.player.speed > 0.4,
             yaw: this.player.yaw,

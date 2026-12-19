@@ -97,6 +97,7 @@ import {
     placePiece,
 } from './artworks';
 import { indoorStyle } from './doors';
+import { moodConfig } from './moods';
 import { stairLookFor } from './stairLooks';
 import { chunkStrangeness } from './strangeness';
 import { worldConfig } from './worldConfig';
@@ -1461,7 +1462,8 @@ export type OddityOptions = {
 /**
  * Lets something strange into a finished room, now and then: an object from another place, a door to
  * nowhere, furniture on the ceiling, a sky indoors. Runs after the room's archetype and before its shell,
- * and only takes floor the room left free, so every opening stays reachable. Returns what it let in.
+ * and only takes floor the room left free, so every opening stays reachable. A dreamy room lets more in, a
+ * hopeful one fewer (see `design/moods.ts`). Returns what it let in.
  */
 export const addOddities = (context: ChunkContext, options: OddityOptions = {}): OddityId[] => {
     const { coordinates, worldSeed, record } = context.info;
@@ -1470,7 +1472,8 @@ export const addOddities = (context: ChunkContext, options: OddityOptions = {}):
 
     const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'oddity'));
     const dream = homeOf(context) === 'dream' ? oddityConfig.dreamBonus : 0;
-    const chance = lerp(oddityConfig.chance[0], oddityConfig.chance[1], strangenessAt(context)) + dream;
+    const moodFactor = record.mood ? moodConfig.traits[record.mood].strangeness : 1;
+    const chance = (lerp(oddityConfig.chance[0], oddityConfig.chance[1], strangenessAt(context)) + dream) * moodFactor;
     const deadEnd = record.deadEnd === true;
     if (!options.always && !deadEnd && !random.chance(chance)) return [];
 

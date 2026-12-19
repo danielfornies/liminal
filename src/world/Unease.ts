@@ -1,13 +1,19 @@
 import type { StepEcho, UneasySound } from '../audio/AudioEngine';
 import { type UneaseKind, uneaseConfig, uneaseKinds } from '../design/unease';
 import { clamp, smoothstep } from '../shared/math';
+import type { Mood } from '../types/moods';
 import type { FootstepSurface } from '../types/world';
 
 /** What the director needs to know each frame. */
 export type UneaseState = {
     deltaSeconds: number;
+    /** The chunk the player stands in, by key: walking into another is entering a place. */
+    place: string;
+    mood: Mood;
     /** How strongly the place presses towards a moment (see `pressureOf`); 0 keeps it calm. */
     pressure: number;
+    /** Whether the place sets a moment off as the player walks in (see `isHaunted`). */
+    haunted: boolean;
     /** Whether the player is out in the dream and free to move: no moment starts otherwise. */
     active: boolean;
     moving: boolean;
@@ -33,6 +39,9 @@ export type UneaseHooks = {
     glimpse: () => boolean;
 };
 
+/** How many times each kind of moment has played in this world. */
+export type UneaseCounts = Partial<Record<UneaseKind, number>>;
+
 /** A moment in progress: it advances each frame, may hear the player's steps, and ends. */
 type Episode = {
     kind: UneaseKind;
@@ -57,22 +66,29 @@ const turnBetween = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b
 
 /**
  * The director of uneasy moments: after the player has settled in, and once in a while after that, the
- * more often the more the place presses, it plays one (see `design/unease.ts`), then lets things be.
+ * more often the more the place presses, it plays one fit for the place's mood (see `design/unease.ts`),
+ * then lets things be. Walking into a haunted place sets one off, if the last has rested long enough.
  */
 export class Unease {
     private played = 0;
     private nextAllowed: number;
     private episode?: Episode;
+    private place?: string;
+    private readonly counts: UneaseCounts;
+    private readonly only?: UneaseKind;
 
     /**
-     * @param only Plays only this kind of moment, a few seconds after entering and every half minute after,
-     * wherever the player is: for trying one out.
+     * @param options.counts How many times each kind has played in this world so far; counted on as they play.
+     * @param options.only Plays only this kind of moment, a few seconds after entering and every half minute
+     * after, wherever the player is and whatever the mood: for trying one out.
      */
     constructor(
         private readonly hooks: UneaseHooks,
-        private readonly only?: UneaseKind,
+        options: { counts?: UneaseCounts; only?: UneaseKind } = {},
     ) {
-        this.nextAllowed = only ? trial.settle : uneaseConfig.settleSeconds;
+        this.counts = options.counts ?? {};
+        this.only = options.only;
+        this.nextAllowed = this.only ? trial.settle : uneaseConfig.settleSeconds;
     }
 
     /** The kind of moment playing, if any. */
@@ -82,6 +98,8 @@ export class Unease {
 
     update(state: UneaseState): UneaseEffects {
         this.played += state.deltaSeconds;
+        const entered = state.place !== this.place;
+        this.place = state.place;
         const effects = { ...calm };
         if (this.episode) {
             if (!state.active) this.episode.done = true;
@@ -96,15 +114,19 @@ export class Unease {
             }
             return effects;
         }
-        if (!state.active || this.played < this.nextAllowed) return calm;
+        if (!state.active) return calm;
+
         if (this.only) {
-            if (this.only === 'follower' && !state.moving) return calm;
+            if (this.played < this.nextAllowed || (this.only === 'follower' && !state.moving)) return calm;
+
             this.begin(state);
             return effects;
         }
-        if (state.pressure <= 0) return calm;
+        if (state.pressure <= 0 || this.played < uneaseConfig.settleSeconds) return calm;
+
+        const haunting = entered && state.haunted && this.played >= this.nextAllowed - uneaseConfig.haunting.early;
         const chance = (uneaseConfig.perMinute / 60) * state.pressure * state.deltaSeconds;
-        if (Math.random() < chance) this.begin(state);
+        if (haunting || (this.played >= this.nextAllowed && Math.random() < chance)) this.begin(state);
         return effects;
     }
 
@@ -115,9 +137,7 @@ export class Unease {
 
     /** Starts a moment fit for where the player is, if one will play there. */
     private begin(state: UneaseState): void {
-        const weights: Partial<Record<UneaseKind, number>> = this.only
-            ? { [this.only]: 1 }
-            : { ...uneaseConfig.weights };
+        const weights: Partial<Record<UneaseKind, number>> = this.only ? { [this.only]: 1 } : this.fitting(state.mood);
         if (!state.moving) weights.follower = 0;
         for (let attempt = 0; attempt < 3; attempt++) {
             const kind = pick(weights);
@@ -125,6 +145,7 @@ export class Unease {
             const episode = this.start(kind, state);
             if (episode) {
                 this.episode = episode;
+                this.counts[kind] = (this.counts[kind] ?? 0) + 1;
                 const [low, high] = this.only ? trial.cooldown : uneaseConfig.cooldown;
                 this.nextAllowed = this.played + between(low, high);
                 return;
@@ -133,6 +154,17 @@ export class Unease {
         }
         // Nothing would play here: try again a little later.
         this.nextAllowed = this.played + 5;
+    }
+
+    /** The odds of each kind of moment in a place of `mood`, leaving out those played as often as they may. */
+    private fitting(mood: Mood): Partial<Record<UneaseKind, number>> {
+        const weights: Partial<Record<UneaseKind, number>> = {};
+        for (const kind of uneaseKinds) {
+            const { weight, moods, times } = uneaseConfig.kinds[kind];
+            const spent = times !== undefined && (this.counts[kind] ?? 0) >= times;
+            weights[kind] = moods.includes(mood) && !spent ? weight : 0;
+        }
+        return weights;
     }
 
     private start(kind: UneaseKind, state: UneaseState): Episode | undefined {

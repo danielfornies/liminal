@@ -13,14 +13,15 @@ the save, physics, doors and unease.
 | `transitions.ts` | How two zones meet |
 | `elevation.ts` | How the world rises and falls |
 | `finishes.ts` | Which of its zone's finishes a wing is done out in |
+| `moods.ts` | What each place feels like, and what that does to its rooms, lamps, oddities, music and unease |
 | `zones/*.ts` | Each zone's height, enclosure, materials, form, edge odds, footsteps, soundscape and atmosphere, grouped by family |
 | `doors.ts` | Which doorways hang doors, and each zone's kind of door |
 | `oddities.ts`, `strangeness.ts` | Strange things in rooms, and the noise that says how strange a wing is |
 | `dressing.ts`, `artworks.ts`, `furnishings.ts`, `leftBehind.ts`, `seating.ts` | What every room is dressed with after it is built |
 | `groundCover.ts` | The grass and moss open land grows, and the young trees and ferns a wood sends out into the land beside it |
 | `stairLooks.ts` | Each zone's kinds of stair, in form and finish |
-| `unease.ts` | Uneasy moments, their odds and each zone's `pressure` |
-| `music.ts`, `musicLibrary.ts` | Each zone's musical mood and the timing; the library is written by the import script |
+| `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
+| `music.ts`, `musicLibrary.ts` | What music suits each zone, each recording's zones and moods, and the timing; the library is written by the import script |
 
 **Adding a zone touches many tables here.** Most are `satisfies Record<ZoneId, …>`, so `pnpm type-check`
 lists them. The `add-zone` skill walks through the rest.
@@ -195,7 +196,8 @@ Now and then the world forgets what a place is for. After a room is built and be
   some turned to face the wall, or a row of easels all turned to the same wall.
 
 How strange a place gets follows a slow `strangenessAt` noise over the world, so whole wings stay ordinary
-while others drift into the uncanny. The odds and wing size are in `oddityConfig`. Oddities draw on their own
+while others drift into the uncanny. A room's mood lets in more or fewer (§ Moods). The odds and wing size
+are in `oddityConfig`. Oddities draw on their own
 random stream, so they never disturb the rooms they visit. Each oddity has a `weight(context)`, which is 0
 where it cannot happen, and a `place(context, random)` that returns false when it found no room.
 
@@ -212,7 +214,7 @@ Where the world frays, ordinary things come apart too, the ways its statues do. 
 frame may be melted into a puddle of itself, twisted, sliced into sliding slabs, pixelated into drifting
 blocks, swollen with growths, stretched too tall, bored through or doubled
 (`construction/sculpt/propDecay.ts`). The odds rise with the strangeness of the wing, and more at the end of a
-dead end (`ChunkContext.withFrame`). They are seeded by where the prop stands, so no room's own stream
+dead end (`ChunkContext.withFrame`), and the room's mood raises or lowers them. They are seeded by where the prop stands, so no room's own stream
 shifts, and never reach home. Only a thing standing on its own comes apart: nothing walked on, no door,
 nothing the size of a room. A room may ask for it outright with `PropPlacement.decay`, or keep a prop whole
 with `decay: 'whole'`.
@@ -228,6 +230,26 @@ read as the zone's own materials. Open land keeps its own ground under every fin
 A finish may also give its wing a light of its own (`grade` on `ZoneFinish`, see `rendering/AGENTS.md`). The
 offices are yellow throughout, but mustard among the wallpaper, a sickly yellow-green over the lino, a paler
 cream among the fabric panels and honey along the panelling.
+
+## Moods
+
+Every place has a mood (`moods.ts`, words in `types/moods.ts`): `serene`, `dreamy`, `curious`, `hopeful`,
+`solitary`, `lonely`, `melancholy`, `eerie`, `creepy` or `menacing`. A whole wing shares one, so a stretch
+of offices is lonely and the next eerie. The mood and the place shape each other:
+
+- **Place to mood.** Each zone has its odds of each mood (`moodConfig.zones`): the sewers lean creepy, the
+  fields hopeful. Where the world frays, wings lean dreamy and eerie (`fraying`), and the last room of a dead
+  end leans darker (`deadEnd`). Some rooms bring their own mood whatever the wing's (`rooms`): crawls and
+  secret passages are creepy, rooms gone wrong eerie.
+- **Mood to place.** A wing's mood makes the rooms that suit it (`suits`) `favour` times likelier. Its
+  `traits` dim or brighten the lamps and lean them warm or cold, let in more oddities and decay or fewer,
+  say which music suits the place and how readily it comes (`audio/AGENTS.md` § Music), and how hard the
+  place presses towards an uneasy moment.
+
+The mood is chosen when a chunk is first committed and kept in its record (`mood`), so a visited room keeps
+it. Chunks placed by hand, or saved before there were moods, have none: their lamps and oddities are as
+their zone's, and the music and unease read them as the zone's commonest mood (`moodOf`). `?mood=<mood>`
+gives every new chunk that mood, to look at it.
 
 ## Unease
 
@@ -246,10 +268,16 @@ Now and then, something is wrong (`unease.ts`, played out by `world/Unease.ts`):
 
 Nothing ever happens.
 
+They come only where the mood is uneasy: `eerie`, `creepy` or `menacing` (the mood's `unease` trait). Each
+kind plays only in the moods it lists (`uneaseConfig.kinds`), and some only a few times in a world (`times`):
+the far-off runner and the swell once, the figure and the hush three times. The save counts them (`unease`).
+
 None comes in the first minutes of play, and after each the world lets things be for a while
 (`settleSeconds`, `cooldown`). Their odds follow each zone's `pressure`: high in the sewers, the caves, the
 car park and the forest, low in the open fields, none at home. Burrows press three times as hard, dead ends
-harder, and so does the world where it frays. The sounds are in `audio/dread.ts`. The dark closing in is the
+harder, and so does the world where it frays. Some uneasy places are haunted (`isHaunted`, `haunting`):
+walking into one sets a moment off, even a little before the rest after the last is over. The same places
+are haunted every time. The sounds are in `audio/dread.ts`. The dark closing in is the
 grade's `u_dread`. Failing lamps dim the fixture and spot lights near the player, and the room's light with
 them. Unease is the one part of the world that rolls `Math.random`: it leaves nothing behind.
 

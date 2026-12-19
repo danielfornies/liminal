@@ -6,6 +6,7 @@ import { defaultPreset, isPresetId } from './design/presets';
 import { uneaseKinds } from './design/unease';
 import { defaultResolution, isQualityLevel, isResolutionLevel } from './rendering/quality';
 import { randomSeed, seedFromText } from './shared/random';
+import { moods } from './types/moods';
 import { type ZoneId, zoneIds } from './types/world';
 import { lastPlayedWorld } from './world/worldSave';
 
@@ -54,6 +55,7 @@ if (root) {
         overrides: {
             zone: isZoneId(zoneParameter) ? zoneParameter : undefined,
             archetype: isArchetypeId(archetypeParameter) ? archetypeParameter : undefined,
+            mood: moods.find((mood) => mood === parameters.get('mood')),
         },
         oddity: oddityIds.find((id) => id === oddityParameter),
         flatLight: parameters.get('light') === 'flat',

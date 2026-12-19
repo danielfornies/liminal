@@ -1,0 +1,436 @@
+import { clamp } from '../shared/math';
+import { typedEntries } from '../shared/objects';
+import { hash, SeededRandom } from '../shared/random';
+import type { Mood } from '../types/moods';
+import { type MusicMood, moodAxes } from '../types/music';
+import type { ChunkCoordinates, ChunkRecord, ZoneId } from '../types/world';
+import { voronoiCell } from '../world/zoneMap';
+import type { ArchetypeId } from './archetypes';
+import { elevationConfig } from './elevation';
+import { strangenessAt } from './strangeness';
+import { worldConfig } from './worldConfig';
+import { homeZones } from './zones/home';
+
+/**
+ * What a mood does to a place.
+ *
+ * - `unease`: how hard the place presses towards an uneasy moment, against its zone's pressure. At 0 no
+ *   moment ever comes there.
+ * - `strangeness`: how much likelier oddities and props coming apart are.
+ * - `lamps`: how bright the lamps burn. `warmth` leans their colour warm (up to 1) or cold (down to -1).
+ * - `music`: the chance a piece comes when its time comes, from 0 (never, and a piece playing fades) to 1.
+ *   `sound` shifts what music suits the place, axis by axis (see `MusicMood`).
+ */
+export type MoodTraits = {
+    unease: number;
+    strangeness: number;
+    lamps: number;
+    warmth: number;
+    music: number;
+    sound: Partial<MusicMood>;
+};
+
+/**
+ * Each place has a mood, and the mood and the place shape each other. A whole wing shares one mood, drawn
+ * from odds its zone sets, which lean dreamy and eerie where the world frays and darker at a dead end. The
+ * mood then favours the rooms that suit it, and some rooms bring a mood of their own whatever the wing's.
+ */
+export const moodConfig = {
+    /** How much likelier a room that suits the wing's mood is to be chosen. */
+    favour: 3,
+    /** The odds of each mood in a wing of each zone. */
+    zones: {
+        spa: { serene: 4, dreamy: 2, curious: 1, melancholy: 1, eerie: 0.6 },
+        service: { lonely: 2, melancholy: 1.5, eerie: 2, creepy: 1.5, curious: 1 },
+        nightPools: { dreamy: 3, eerie: 2.5, serene: 1, lonely: 1, creepy: 0.8 },
+        sauna: { serene: 3, solitary: 2, melancholy: 1, eerie: 0.6 },
+        poolrooms: { dreamy: 4, eerie: 3, serene: 1.5, lonely: 1 },
+        office: { lonely: 3, eerie: 2.5, melancholy: 1.5, curious: 1, creepy: 0.8, serene: 0.5 },
+        hotel: { melancholy: 2.5, lonely: 2, eerie: 2, curious: 1, creepy: 1, serene: 0.6, hopeful: 0.5 },
+        palace: { curious: 3, serene: 1.5, melancholy: 1.5, dreamy: 1.5, eerie: 1 },
+        brutalist: { eerie: 2.5, solitary: 2, menacing: 1.5, lonely: 1.5, curious: 1 },
+        parking: { lonely: 2.5, eerie: 2, creepy: 2, menacing: 1.5, solitary: 0.6 },
+        arcade: { curious: 2.5, melancholy: 2, dreamy: 1.5, lonely: 1, eerie: 1 },
+        street: { lonely: 2.5, melancholy: 2, solitary: 1.5, curious: 1.5, hopeful: 1, eerie: 1 },
+        alley: { creepy: 2.5, menacing: 2, lonely: 1.5, eerie: 1.5, curious: 1 },
+        megablock: { curious: 2, lonely: 2, menacing: 1.5, dreamy: 1, melancholy: 1, eerie: 1 },
+        sewer: { creepy: 3, menacing: 2.5, eerie: 2, lonely: 1 },
+        amberHalls: { dreamy: 3, serene: 2.5, curious: 2, solitary: 1.5, eerie: 0.8 },
+        field: { hopeful: 3, solitary: 2.5, serene: 2, melancholy: 1.5, lonely: 1, eerie: 0.5 },
+        desert: { solitary: 3.5, lonely: 2, hopeful: 1.5, melancholy: 1.5, dreamy: 1, eerie: 0.6 },
+        canyon: { solitary: 3, curious: 2.5, hopeful: 1.5, serene: 1.5, menacing: 0.8 },
+        forest: { solitary: 2, eerie: 2, creepy: 2, serene: 1.5, curious: 1.5, menacing: 1 },
+        cave: { curious: 2.5, eerie: 2.5, menacing: 2, creepy: 1.5, solitary: 1, dreamy: 0.8 },
+        megastructure: { menacing: 2.5, eerie: 2.5, solitary: 2, curious: 1.5, lonely: 1, dreamy: 0.8 },
+        furnitureStore: { curious: 2, melancholy: 2, lonely: 1.5, eerie: 1.5, dreamy: 1, hopeful: 0.8 },
+        fair: { melancholy: 2.5, curious: 2, eerie: 2, creepy: 1.5, dreamy: 1, hopeful: 0.8 },
+        bedroom: { serene: 1 },
+        realBedroom: { serene: 1 },
+        house: { hopeful: 1 },
+    } satisfies Record<ZoneId, Partial<Record<Mood, number>>> as Record<ZoneId, Partial<Record<Mood, number>>>,
+    /** Added to a mood's odds where the world frays fully; never at home. */
+    fraying: { dreamy: 2, eerie: 1.5, curious: 0.8 } satisfies Partial<Record<Mood, number>> as Partial<
+        Record<Mood, number>
+    >,
+    /** What a mood's odds are multiplied by in the last room of a dead end. */
+    deadEnd: { eerie: 2, creepy: 2.5, lonely: 1.5, menacing: 1.5 } satisfies Partial<Record<Mood, number>> as Partial<
+        Record<Mood, number>
+    >,
+    /** Rooms that bring their own mood, whatever the wing's: crawls and secret ways, rooms gone wrong. */
+    rooms: {
+        crawlDucts: 'creepy',
+        crawlway: 'creepy',
+        cableDucts: 'creepy',
+        officeCableCrawl: 'creepy',
+        ductWarren: 'creepy',
+        drainRuns: 'creepy',
+        stormPipes: 'creepy',
+        culverts: 'creepy',
+        servantsPassages: 'creepy',
+        wallPassages: 'creepy',
+        priestHoles: 'creepy',
+        trunkPassages: 'creepy',
+        stockTunnels: 'creepy',
+        ratRuns: 'creepy',
+        ginnels: 'creepy',
+        hauntedHouse: 'creepy',
+        ghostTrain: 'creepy',
+        caveSqueeze: 'menacing',
+        floodedCulverts: 'eerie',
+        cisternCulverts: 'eerie',
+        drownedPassage: 'eerie',
+        voidOffice: 'eerie',
+        listingOffice: 'eerie',
+        fusedRoom: 'eerie',
+        receptionEchoes: 'eerie',
+        doorRoom: 'eerie',
+        narrowing: 'eerie',
+        floorOverhead: 'eerie',
+        roomInTheWall: 'eerie',
+        roomInRoom: 'eerie',
+        doubledSalon: 'eerie',
+        stairsToNowhere: 'eerie',
+        scarecrowField: 'eerie',
+        dreamOffice: 'dreamy',
+        invertedOffice: 'dreamy',
+        dreamShowroom: 'dreamy',
+        fairyRing: 'dreamy',
+        stoppedSun: 'dreamy',
+        furnitureGraveyard: 'melancholy',
+        moveOut: 'melancholy',
+        drainedPool: 'melancholy',
+        buriedCar: 'melancholy',
+    } satisfies Partial<Record<ArchetypeId, Mood>> as Partial<Record<ArchetypeId, Mood>>,
+    /** Rooms that suit a mood, chosen `favour` times as often in a wing of it. A room's own mood suits it too. */
+    suits: {
+        serene: [
+            'grandPool',
+            'rotunda',
+            'restGallery',
+            'lakeSauna',
+            'coolingTerrace',
+            'orangery',
+            'conservatory',
+            'waterHall',
+            'basinTerrace',
+            'clearing',
+            'birchGrove',
+            'hangingGarden',
+            'picnicSite',
+            'gardenFloor',
+        ],
+        dreamy: [
+            'indoorBeach',
+            'hangingColonnade',
+            'skyBasin',
+            'skyTunnel',
+            'terracedBasins',
+            'tiledRings',
+            'nightLagoon',
+            'moonCistern',
+            'lanternBath',
+            'mirrorGallery',
+            'mirrorHall',
+            'rooftopSea',
+            'crystalGrotto',
+            'sunChapel',
+            'piercedRoof',
+        ],
+        curious: [
+            'library',
+            'portraitGallery',
+            'archive',
+            'scriptorium',
+            'recordsHall',
+            'archiveBasement',
+            'pictographWall',
+            'sideshowAlley',
+            'lampForest',
+            'marketHall',
+            'cageStore',
+            'mineGallery',
+            'pipeGallery',
+            'exhibitionHall',
+            'lightWell',
+        ],
+        hopeful: [
+            'orchard',
+            'hayField',
+            'glasshouse',
+            'allotments',
+            'oasis',
+            'busStop',
+            'tramStop',
+            'marketSquare',
+            'breakfastRoom',
+            'cafeCanteen',
+            'carouselSquare',
+        ],
+        solitary: [
+            'dunes',
+            'saltPan',
+            'slot',
+            'wash',
+            'pinewood',
+            'forestPath',
+            'ancientGrove',
+            'monolithField',
+            'monolithStreet',
+            'monument',
+            'pylonLine',
+            'coolingTower',
+            'lakeShore',
+            'rooftopDeck',
+            'clerestoryConcourse',
+            'overpass',
+        ],
+        lonely: [
+            'hotelCorridor',
+            'hotelWing',
+            'cubicleMaze',
+            'openPlan',
+            'officeWing',
+            'parkingDeck',
+            'valetLane',
+            'liftLobby',
+            'busStation',
+            'petrolStation',
+            'laundromatLane',
+            'lockerRoom',
+            'tiledCorridors',
+            'guardRow',
+            'motel',
+        ],
+        melancholy: [
+            'barLounge',
+            'diningRoom',
+            'dormitory',
+            'stateBedroom',
+            'panelRuins',
+            'sandRuins',
+            'emptyLot',
+            'waterTowerYard',
+            'bowlingAlley',
+            'karaokeRow',
+            'chairSwing',
+            'teaCups',
+            'horseRing',
+            'tentCamp',
+            'returnsHall',
+            'checkouts',
+        ],
+        eerie: [
+            'backrooms',
+            'cellular',
+            'serverRoom',
+            'tiledQuarters',
+            'wadingHall',
+            'nightLanes',
+            'vaultedBaths',
+            'sunkenCabins',
+            'pillarHall',
+            'waffleHall',
+            'lectureTheatre',
+            'councilChamber',
+            'stairForest',
+            'linenStore',
+            'cloakroomHall',
+            'mattressHall',
+            'carWash',
+            'lowPassage',
+            'slabGallery',
+            'chapel',
+            'palaceKitchen',
+            'warehouse',
+        ],
+        creepy: [
+            'boilerRoom',
+            'plantBasement',
+            'pumpHall',
+            'laundry',
+            'towelStore',
+            'serviceWarren',
+            'serviceDeck',
+            'motorcycleBays',
+            'sewerChannel',
+            'siphonChamber',
+            'eggJunction',
+            'backAlley',
+            'loadingBay',
+            'garageRow',
+            'restaurantBack',
+            'subwayStairs',
+            'bog',
+            'batDome',
+        ],
+        menacing: [
+            'archChasm',
+            'catwalkGrid',
+            'shaftField',
+            'cableForest',
+            'conveyorHall',
+            'stairLattice',
+            'chasm',
+            'fallenRoof',
+            'sinkhole',
+            'giantFall',
+            'boulderField',
+            'dryFall',
+            'ropeGorge',
+            'stormCistern',
+            'weirGallery',
+            'pumpingStation',
+            'outfallGrille',
+            'neonCanyon',
+            'blockUnderpass',
+            'escapeWell',
+        ],
+    } satisfies Record<Mood, readonly ArchetypeId[]> as Record<Mood, readonly ArchetypeId[]>,
+    traits: {
+        serene: {
+            unease: 0,
+            strangeness: 0.7,
+            lamps: 1.05,
+            warmth: 0.3,
+            music: 1,
+            sound: { motion: -0.1, intensity: -0.1 },
+        },
+        dreamy: {
+            unease: 0,
+            strangeness: 1.6,
+            lamps: 0.95,
+            warmth: 0.1,
+            music: 1,
+            sound: { brightness: 0.1, motion: -0.1, texture: 0.1 },
+        },
+        curious: { unease: 0, strangeness: 1.3, lamps: 1, warmth: 0, music: 0.9, sound: { motion: 0.1 } },
+        hopeful: {
+            unease: 0,
+            strangeness: 0.6,
+            lamps: 1.15,
+            warmth: 0.4,
+            music: 1,
+            sound: { brightness: 0.2, depth: -0.1 },
+        },
+        solitary: { unease: 0, strangeness: 0.8, lamps: 0.95, warmth: 0, music: 0.8, sound: { intensity: -0.15 } },
+        lonely: {
+            unease: 0,
+            strangeness: 1,
+            lamps: 0.85,
+            warmth: -0.2,
+            music: 0.7,
+            sound: { brightness: -0.1, intensity: -0.1 },
+        },
+        melancholy: {
+            unease: 0,
+            strangeness: 1,
+            lamps: 0.85,
+            warmth: 0.2,
+            music: 1,
+            sound: { brightness: -0.1, texture: 0.15 },
+        },
+        eerie: {
+            unease: 1,
+            strangeness: 1.3,
+            lamps: 0.8,
+            warmth: -0.35,
+            music: 0.6,
+            sound: { brightness: -0.15, motion: -0.1, texture: 0.1 },
+        },
+        creepy: {
+            unease: 1.4,
+            strangeness: 1.1,
+            lamps: 0.65,
+            warmth: -0.2,
+            music: 0.3,
+            sound: { brightness: -0.25, depth: 0.15 },
+        },
+        menacing: {
+            unease: 1.1,
+            strangeness: 1,
+            lamps: 0.75,
+            warmth: -0.1,
+            music: 0.4,
+            sound: { brightness: -0.2, depth: 0.2, intensity: 0.15 },
+        },
+    } satisfies Record<Mood, MoodTraits>,
+} as const;
+
+/** The odds of each mood in a wing of `zone`, as strange as `strangeness`, at a dead end or not. */
+const moodOdds = (zone: ZoneId, strangeness: number, deadEnd: boolean): Partial<Record<Mood, number>> => {
+    const odds = { ...moodConfig.zones[zone] };
+    if (zone in homeZones) return odds;
+
+    for (const [mood, lean = 0] of typedEntries(moodConfig.fraying))
+        odds[mood] = (odds[mood] ?? 0) + lean * strangeness;
+    if (deadEnd)
+        for (const [mood, factor = 1] of typedEntries(moodConfig.deadEnd)) odds[mood] = (odds[mood] ?? 0) * factor;
+    return odds;
+};
+
+/**
+ * The mood of the wing a new chunk of `zone` lies in. The wings are the ones that share a level and a finish
+ * (see `elevation.ts`), so a whole stretch of rooms feels one way. The last room of a dead end draws again,
+ * leaning darker.
+ */
+export const wingMood = (seed: number, { x, z }: ChunkCoordinates, zone: ZoneId, deadEnd: boolean): Mood => {
+    const { cell, point } = voronoiCell(x + 0.5, z + 0.5, elevationConfig.wingCellSize, hash(seed, 'wings'));
+    const size = worldConfig.chunkSize;
+    const strangeness = strangenessAt(seed, [point.x * size, point.z * size]);
+    const random = new SeededRandom(hash(seed, 'mood', zone, cell.x, cell.z, deadEnd ? 'deadEnd' : ''));
+    return random.weighted(moodOdds(zone, strangeness, deadEnd));
+};
+
+/** The mood of a room of `archetype` in a wing of `mood`: its own, if it brings one. */
+export const roomMood = (archetype: ArchetypeId, mood: Mood): Mood => moodConfig.rooms[archetype] ?? mood;
+
+/** Whether a room suits `mood`, and so comes up more often in a wing of it. */
+const suits = (archetype: ArchetypeId, mood: Mood): boolean =>
+    moodConfig.rooms[archetype] === mood || moodConfig.suits[mood].includes(archetype);
+
+/** The odds of each room, turned towards the rooms that suit `mood`. */
+export const moodedOdds = (
+    odds: Partial<Record<ArchetypeId, number>>,
+    mood: Mood,
+): Partial<Record<ArchetypeId, number>> =>
+    Object.fromEntries(
+        typedEntries(odds).map(([id, weight = 0]) => [id, weight * (suits(id, mood) ? moodConfig.favour : 1)]),
+    );
+
+/** The mood its zone most often has. */
+const commonestMood = (zone: ZoneId): Mood =>
+    typedEntries(moodConfig.zones[zone]).reduce((best, entry) => ((entry[1] ?? 0) > (best[1] ?? 0) ? entry : best))[0];
+
+/**
+ * The mood of a chunk: the one committed to its record, or, for a chunk whose record holds none (placed by
+ * hand, or saved before there were moods), its zone's commonest.
+ */
+export const moodOf = (record: ChunkRecord): Mood => record.mood ?? commonestMood(record.zone);
+
+/** What music suits a place of `mood`: `music` shifted by the mood's `sound`, each axis kept within 0 to 1. */
+export const moodedMusic = (music: MusicMood, mood: Mood): MusicMood => {
+    const sound: Partial<MusicMood> = moodConfig.traits[mood].sound;
+    const shifted = { ...music };
+    for (const axis of moodAxes) shifted[axis] = clamp(music[axis] + (sound[axis] ?? 0), 0, 1);
+    return shifted;
+};

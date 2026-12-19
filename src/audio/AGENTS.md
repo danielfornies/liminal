@@ -65,5 +65,11 @@ others together. **Never edit `design/musicLibrary.ts` by hand**: the import wri
 - **The session.** A session starts quieter and opens out over its first minutes.
 - **Strange wings.** Where the world is strange (`design/strangeness.ts`, the same noise the oddities
   follow), the rests shorten, the dreamier recordings are favoured and the tape runs slightly slow.
+- **Moods.** Each recording carries the moods it suits (`trackHints`, the same words as places in
+  `types/moods.ts`). A place's mood (`design/AGENTS.md` § Moods) favours the recordings that carry it and
+  shifts what the place calls for: darker where it is creepy, brighter where it is hopeful. It also says how
+  readily a piece comes at all (the mood's `music` trait): when a piece's time comes in a creepy place, most
+  often none does, and the silence is asked again a minute later.
 
-Everything to tune is in `design/music.ts`: each zone's mood, hints from the tracks' titles, and the timing.
+Everything to tune is in `design/music.ts`: what each zone calls for (`zoneMusic`), each recording's zones and
+moods, and the timing. What each mood does to the music is in `design/moods.ts`.

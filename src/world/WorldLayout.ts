@@ -21,6 +21,7 @@ import {
     placeOf,
     useJourneyEdition,
 } from '../design/journey';
+import { moodConfig, moodedOdds, roomMood, wingMood } from '../design/moods';
 import { defaultPreset, type PresetId, usePreset } from '../design/presets';
 import { chunkStrangeness } from '../design/strangeness';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
@@ -40,6 +41,7 @@ import { recordOf, typedEntries } from '../shared/objects';
 import { hash, hashUnit, SeededRandom } from '../shared/random';
 import type { ChunkEdge, ChunkInfo, CornerAmplitudes, GroundAnchor, GroundInfo, Soils } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
+import type { Mood } from '../types/moods';
 import {
     type ChunkCoordinates,
     type ChunkRecord,
@@ -91,8 +93,8 @@ const cycle = <T>(items: readonly T[], current: T, step: number): T =>
  */
 export type Crossing = { level: number; raised: boolean; sunk?: boolean };
 
-/** Previews: every chunk built from rules that know only this zone, or only this archetype. */
-export type LayoutOverrides = { zone?: ZoneId; archetype?: ArchetypeId };
+/** Previews: every chunk built from rules that know only this zone, this archetype, or this mood. */
+export type LayoutOverrides = { zone?: ZoneId; archetype?: ArchetypeId; mood?: Mood };
 
 /** The odds of a room, turned about: the rarer a room is among its zone's, the likelier it comes up. */
 const rarestFirst = <K extends string>(odds: Partial<Record<K, number>>): Partial<Record<K, number>> =>
@@ -499,7 +501,9 @@ export class WorldLayout {
     cycleZone(coordinates: ChunkCoordinates, step: 1 | -1): void {
         const zone = cycle(zoneIds, this.chunk(coordinates).zone, step);
         const random = new SeededRandom(hash(this.seed, coordinates.x, coordinates.z, zone, 'rezone'));
-        this.update(coordinates, { zone, archetype: random.weighted(archetypeWeights(zone)), variant: 0 });
+        const wing = wingMood(this.seed, coordinates, zone, false);
+        const archetype = random.weighted(moodedOdds(archetypeWeights(zone), wing));
+        this.update(coordinates, { zone, archetype, variant: 0, mood: roomMood(archetype, wing) });
     }
 
     /** Steps through the zone's own archetypes first, then every other one: any archetype runs in any zone. */
@@ -714,11 +718,14 @@ export class WorldLayout {
             : this.elevation(from);
         const zone = this.zoneOf(to);
         const random = new SeededRandom(hash(this.seed, to.x, to.z, 'archetype'));
+        const wing = wingMood(this.seed, to, zone, false);
+        const archetype = random.weighted(moodedOdds(this.archetypeOdds(to, zone, level), wing));
         this.save.chunks[chunkKey(to)] = {
             zone,
-            archetype: random.weighted(this.archetypeOdds(to, zone, level)),
+            archetype,
             variant: 0,
             elevation: level,
+            mood: roomMood(archetype, wing),
         };
         this.memo = { chunks: new Map(), elevations: new Map() };
         return best;
@@ -761,14 +768,16 @@ export class WorldLayout {
 
     /**
      * A chunk by the rules. The last room of a dead end leans to its zone's rarest rooms, and is marked as
-     * one, so it is built stranger than any other.
+     * one, so it is built stranger than any other. The wing's mood leans to the rooms that suit it, and the
+     * room chosen may bring a mood of its own.
      */
     private ruledChunk(coordinates: ChunkCoordinates): ChunkRecord {
         const { overrides } = this;
         if (overrides.archetype) {
             const zone = archetypes[overrides.archetype].zone;
             const elevation = this.proceduralElevation(coordinates, zone);
-            return { zone, archetype: overrides.archetype, variant: 0, elevation };
+            const mood = overrides.mood ?? moodConfig.rooms[overrides.archetype];
+            return { zone, archetype: overrides.archetype, variant: 0, elevation, ...(mood ? { mood } : {}) };
         }
         const fixed = overrides.zone ? undefined : fixedChunks[chunkKey(coordinates)];
         if (fixed) return { ...fixed, elevation: fixed.elevation ?? this.proceduralElevation(coordinates, fixed.zone) };
@@ -780,15 +789,18 @@ export class WorldLayout {
         const random = new SeededRandom(hash(this.seed, coordinates.x, coordinates.z, 'archetype'));
         const plan = this.journey;
         const deadEnd = !!plan && placeOf(plan, coordinates)?.terminus === true;
+        const wing = overrides.mood ?? wingMood(this.seed, coordinates, zone, deadEnd);
         const odds = this.archetypeOdds(coordinates, zone, elevation);
         const finish = finishOf(this.seed, coordinates, zone);
+        const archetype = random.weighted(moodedOdds(deadEnd ? rarestFirst(odds) : odds, wing));
         return {
             zone,
-            archetype: random.weighted(deadEnd ? rarestFirst(odds) : odds),
+            archetype,
             variant: 0,
             elevation,
             ...(deadEnd ? { deadEnd: true as const } : {}),
             ...(finish ? { finish } : {}),
+            mood: overrides.mood ?? roomMood(archetype, wing),
         };
     }
 
