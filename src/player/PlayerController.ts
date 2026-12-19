@@ -5,10 +5,11 @@ import type { Vec2, Vec3 } from '../types/geometry';
 import type { FootstepSurface } from '../types/world';
 import type { WorldPhysics } from '../world/WorldPhysics';
 import type { MovementIntent, PlayerInput } from './PlayerInput';
+import { Stamina } from './Stamina';
 
 const movement = {
     walkSpeed: 1.55,
-    runSpeed: 2.5,
+    runSpeed: 2.2,
     /** Speed factor while wading. */
     waterFactor: 0.55,
     accelerationPerSecond: 9,
@@ -49,6 +50,8 @@ export class PlayerController {
     pitch = 0;
     onFootstep?: (event: FootstepEvent) => void;
     onWaterCrossing?: (event: WaterCrossing) => void;
+    /** Breath for running: run too long without a break and the body is winded, and walks until it recovers. */
+    readonly stamina = new Stamina();
     private readonly velocity = new Vector2();
     private fallSpeed = 0;
     private stridePhase = 0;
@@ -173,10 +176,15 @@ export class PlayerController {
     }
 
     private walk(deltaSeconds: number): void {
-        const intent = this.input.movement();
+        const asked = this.input.movement();
+        // Winded, the body walks however the player asks it to run.
+        const intent = this.stamina.winded ? { ...asked, running: false } : asked;
         this.crouchTowards(intent, deltaSeconds);
         this.noticeLowCeiling(intent);
-        const upright = intent.running && this.duck < 0.5 ? movement.runSpeed : movement.walkSpeed;
+        const running = intent.running && this.duck < 0.5;
+        const moving = intent.forward !== 0 || intent.strafe !== 0;
+        this.stamina.update(running && moving, deltaSeconds);
+        const upright = running ? movement.runSpeed : movement.walkSpeed;
         const speed =
             upright * (1 + (movement.crouchFactor - 1) * this.duck) * (this.standingInWater ? movement.waterFactor : 1);
         const sin = Math.sin(this.yaw);

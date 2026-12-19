@@ -3,6 +3,7 @@ import type { DoorMotion, DoorStyle } from '../types/doors';
 import type { FootstepSurface, ZoneId } from '../types/world';
 import { type SoundBed, soundBeds } from '../types/zones';
 import { birdsong } from './birdsong';
+import { gasping } from './breathless';
 import { type DoorPlacement, doorSound } from './doorSounds';
 import { breath, knockBeside, ringing, runner, slam, swell, whisper } from './dread';
 import { MusicDirector } from './MusicDirector';
@@ -434,6 +435,13 @@ export class AudioEngine {
         const { context } = this;
         if (!context) return;
         for (const node of this.hushes) node.gain.setTargetAtTime(level, context.currentTime, seconds / 3);
+    }
+
+    /** The player gasping for breath after running too long, settling over about `seconds`. */
+    gasp(seconds: number): void {
+        const { context, noise } = this;
+        if (!context || !noise) return;
+        gasping(context, this.output, noise, seconds);
     }
 
     /** Plays a sound of an uneasy moment. */

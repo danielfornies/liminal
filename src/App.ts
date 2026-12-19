@@ -981,6 +981,7 @@ export class App {
             this.unease.heardStep(surface, intensity);
             if (waterDepth > 0) this.ripples.add(position, this.seconds, 0.5 + 0.6 * intensity);
         };
+        this.player.stamina.onWinded = (seconds) => this.audio.gasp(seconds);
         this.player.onWaterCrossing = ({ entering, strength, position }) => {
             this.audio.waterCrossing(entering, strength, this.deepestWade);
             if (entering) this.ripples.add(position, this.seconds, strength);
