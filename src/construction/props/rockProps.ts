@@ -4,7 +4,8 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { hashUnit } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
-import { addBareBulb, addGlow, type FixtureState } from '../elements/lighting';
+import type { RockSpot } from '../elements/caveHollow';
+import { addBareBulb, addGlow, behaviorOf, type FixtureState, glowColorOf } from '../elements/lighting';
 import { addEdgeGuard, orientedRect } from '../elements/organic';
 import { ragged } from '../elements/rock';
 import type { SlotInput } from '../MeshBatcher';
@@ -73,18 +74,50 @@ export const addStalagmite = (context: ChunkContext, [x, z]: Vec2, height: numbe
     context.mesh.lathe(
         'dripstone',
         [x, -0.05, z],
-        [
-            [r * 1.25, 0],
-            [r, h * 0.12],
-            [r * 0.78, h * 0.4],
-            [r * 0.5, h * 0.68],
-            [r * 0.22, h * 0.9],
-            [0.015, h + 0.05],
-        ],
+        context.random
+            .pick(dripstoneProfiles)
+            .map(([across, up]): Vec2 => [Math.max(0.015, r * across * 1.25), h * up + 0.05 * up]),
         9,
     );
     if (radius > 0.18) context.addCircleCollider([x, z], radius * 0.85);
 };
+
+/**
+ * The shapes dripstone grows in, from its root (radius 1) to its point, as radius and height fractions: a
+ * smooth carrot, one ringed where it grew in spurts, and a stubby one that bulges before it narrows.
+ */
+const dripstoneProfiles: readonly (readonly Vec2[])[] = [
+    [
+        [1, 0],
+        [0.8, 0.12],
+        [0.62, 0.4],
+        [0.4, 0.68],
+        [0.18, 0.9],
+        [0, 1],
+    ],
+    [
+        [1, 0],
+        [0.86, 0.1],
+        [0.9, 0.18],
+        [0.66, 0.3],
+        [0.7, 0.4],
+        [0.48, 0.55],
+        [0.5, 0.64],
+        [0.3, 0.78],
+        [0.14, 0.92],
+        [0, 1],
+    ],
+    [
+        [1, 0],
+        [1.08, 0.14],
+        [0.9, 0.3],
+        [0.56, 0.5],
+        [0.34, 0.66],
+        [0.2, 0.86],
+        [0.08, 0.94],
+        [0, 1],
+    ],
+];
 
 /** A stalactite hanging from the roof at `top`, `length` long. */
 export const addStalactite = (
@@ -95,17 +128,13 @@ export const addStalactite = (
     radius: number,
 ): void => {
     const [r, h] = [Math.round(radius * 20) / 20, Math.round(length * 10) / 10];
+    const profile = context.random.pick(dripstoneProfiles);
     context.mesh.lathe(
         'dripstone',
         [x, top - h, z],
-        [
-            [0.015, 0],
-            [r * 0.25, h * 0.1],
-            [r * 0.55, h * 0.32],
-            [r * 0.85, h * 0.6],
-            [r * 1.05, h * 0.88],
-            [r * 1.2, h + 0.1],
-        ],
+        profile
+            .map(([across, up]): Vec2 => [Math.max(0.015, r * across * 1.2), h * (1 - up) + 0.1 * (1 - up)])
+            .reverse(),
         9,
     );
 };
@@ -145,34 +174,49 @@ const wallBasis = (normal: Vec3): [Vec3, Vec3] => {
 };
 
 /**
- * A patch of glowing moss stuck to a surface at `point`, facing `normal` (a unit vector): a few thin
- * discs overlapping, and the faint light they cast. One light for the whole patch.
+ * A patch of glowing moss stuck to a surface at `point`, facing `normal` (a unit vector): a few cushions
+ * in the middle and a scatter of specks thinning out round them, and the faint light they cast over the
+ * rock. One light for the whole patch.
  */
 export const addMossPatch = (context: ChunkContext, point: Vec3, normal: Vec3, size: number): void => {
     const { random, mesh } = context;
     const [along, across] = wallBasis(normal);
+    const tuft = (slot: SlotInput, [u, v]: Vec2, radius: number, segments: number) =>
+        mesh.ellipsoid(
+            slot,
+            [
+                point[0] + along[0] * u + across[0] * v + normal[0] * 0.01,
+                point[1] + along[1] * u + across[1] * v + normal[1] * 0.01,
+                point[2] + along[2] * u + across[2] * v + normal[2] * 0.01,
+            ],
+            [radius, Math.min(0.03, radius * 0.5), radius * random.range(0.6, 1)],
+            normal,
+            random.range(0, Math.PI),
+            segments,
+        );
     addGlow(
         context,
         'glowMoss',
         {
-            lightPosition: [point[0] + normal[0] * 0.6, point[1] + normal[1] * 0.6, point[2] + normal[2] * 0.6],
-            candela: 0.5,
+            lightPosition: [point[0] + normal[0] * 0.7, point[1] + normal[1] * 0.7, point[2] + normal[2] * 0.7],
+            candela: 1.6 * size,
         },
         (slot) => {
-            for (let disc = random.integer(3, 5); disc > 0; disc--) {
-                const [u, v] = [random.range(-1, 1) * size * 0.6, random.range(-1, 1) * size * 0.5];
-                const radius = size * random.range(0.25, 0.5);
-                mesh.ellipsoid(
+            for (let cushion = random.integer(2, 3); cushion > 0; cushion--)
+                tuft(
                     slot,
-                    [
-                        point[0] + along[0] * u + across[0] * v + normal[0] * 0.01,
-                        point[1] + along[1] * u + across[1] * v + normal[1] * 0.01,
-                        point[2] + along[2] * u + across[2] * v + normal[2] * 0.01,
-                    ],
-                    [radius, 0.035, radius * random.range(0.6, 1)],
-                    normal,
-                    random.range(0, Math.PI),
-                    7,
+                    [random.range(-1, 1) * size * 0.2, random.range(-1, 1) * size * 0.15],
+                    size * random.range(0.1, 0.2),
+                    6,
+                );
+            for (let speck = random.integer(8, 12); speck > 0; speck--) {
+                const heading = random.range(0, Math.PI * 2);
+                const reach = size * Math.sqrt(random.next()) * 0.7;
+                tuft(
+                    slot,
+                    [Math.cos(heading) * reach, Math.sin(heading) * reach * 0.7],
+                    size * random.range(0.025, 0.07) * (1.2 - reach / size),
+                    4,
                 );
             }
         },
@@ -191,9 +235,98 @@ export const addLampPost = (context: ChunkContext, [x, z]: Vec2, state: FixtureS
     context.addCircleCollider([x, z], 0.1);
 };
 
-/** A work lamp hung from a cable at `top`, `drop` below it. */
-export const addHungLamp = (context: ChunkContext, [x, y, z]: Vec3, state: FixtureState): void =>
-    addBareBulb(context, [x, y, z], { material: 'workLamp', candela: workLampCandela, state, cableTop: y + 0.3 });
+/** A work lamp at `position`, hung from a cable `drop` above it. */
+export const addHungLamp = (context: ChunkContext, [x, y, z]: Vec3, state: FixtureState, drop = 0.3): void =>
+    addBareBulb(context, [x, y, z], { material: 'workLamp', candela: workLampCandela, state, cableTop: y + drop });
+
+/** A work lamp bolted to the rock at `spot`, standing out from it on a short bracket: lit, failing, or dead. */
+export const addWallLamp = (context: ChunkContext, { position, normal }: RockSpot, state: FixtureState): void => {
+    const out = Math.hypot(normal[0], normal[2]) || 1;
+    const [x, y, z] = position;
+    const bulb: Vec3 = [x + (normal[0] / out) * 0.28, y - 0.08, z + (normal[2] / out) * 0.28];
+    context.mesh.tube(
+        'metalDark',
+        [x - (normal[0] / out) * 0.05, y, z - (normal[2] / out) * 0.05],
+        [bulb[0], y, bulb[2]],
+        0.014,
+        4,
+    );
+    addBareBulb(context, bulb, { material: 'workLamp', candela: workLampCandela, state, cableTop: y });
+};
+
+/** How much light a work floodlight throws down its beam while it still works. */
+const floodLampCandela = 160;
+
+/** What holds a floodlight up: a tripod stood on the floor at `foot`, or a bracket bolted to the rock. */
+export type FloodMount = { kind: 'tripod'; foot: Vec2; height: number } | { kind: 'bracket'; rock: RockSpot };
+
+/** The stand under a floodlight's head, drawn as `mount` says, and the point its head turns on. */
+const addFloodMount = (context: ChunkContext, mount: FloodMount): Vec3 => {
+    const { mesh, random } = context;
+    if (mount.kind === 'bracket') {
+        const { position, normal } = mount.rock;
+        const head: Vec3 = [
+            position[0] + normal[0] * 0.3,
+            position[1] + normal[1] * 0.3,
+            position[2] + normal[2] * 0.3,
+        ];
+        mesh.tube(
+            'metalDark',
+            [position[0] - normal[0] * 0.05, position[1] - normal[1] * 0.05, position[2] - normal[2] * 0.05],
+            head,
+            0.02,
+            4,
+        );
+        return head;
+    }
+    const [x, z] = mount.foot;
+    const { height } = mount;
+    const turn = random.range(0, Math.PI * 2);
+    for (let leg = 0; leg < 3; leg++) {
+        const angle = turn + (leg / 3) * Math.PI * 2;
+        mesh.tube(
+            'metalDark',
+            [x, height * 0.55, z],
+            [x + Math.cos(angle) * 0.42, 0, z + Math.sin(angle) * 0.42],
+            0.016,
+            4,
+        );
+    }
+    mesh.tube('metalDark', [x, height * 0.55, z], [x, height - 0.1, z], 0.022, 5);
+    context.addCircleCollider([x, z], 0.3);
+    return [x, height, z];
+};
+
+/**
+ * A work floodlight held up by `mount`, its hooded head aimed at `target`, throwing a patch of light onto
+ * the rock there: lit, failing, or dead.
+ */
+export const addFloodLamp = (context: ChunkContext, mount: FloodMount, target: Vec3, state: FixtureState): void => {
+    const { mesh } = context;
+    const head = addFloodMount(context, mount);
+    const offset: Vec3 = [target[0] - head[0], target[1] - head[1], target[2] - head[2]];
+    const range = Math.hypot(...offset) || 1;
+    const axis: Vec3 = [offset[0] / range, offset[1] / range, offset[2] / range];
+    const along = (metres: number): Vec3 => [
+        head[0] + axis[0] * metres,
+        head[1] + axis[1] * metres,
+        head[2] + axis[2] * metres,
+    ];
+    mesh.taperedTube('metalDark', along(-0.12), along(0.1), [0.1, 0.15], 10);
+    const lens = along(0.105);
+    if (state === 'dead') {
+        mesh.ellipsoid('glass', lens, [0.13, 0.01, 0.13], axis, 0, 10);
+        return;
+    }
+    const behavior = behaviorOf(state);
+    addGlow(context, 'workLamp', { behavior }, (slot) => mesh.ellipsoid(slot, lens, [0.13, 0.01, 0.13], axis, 0, 10));
+    context.addFloodlight(along(0.2), target, {
+        spread: 0.32,
+        color: glowColorOf('workLamp'),
+        candela: floodLampCandela,
+        behavior,
+    });
+};
 
 /** A bleached branch from `foot` to `tip`, forked and broken, as a dead tree leaves them in the desert. */
 export const addDeadBranch = (context: ChunkContext, foot: Vec3, tip: Vec3): void => {

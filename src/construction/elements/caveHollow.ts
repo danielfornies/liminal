@@ -306,9 +306,13 @@ const shapeOf = (context: ChunkContext, spaces: readonly CaveSpace[], mouths: re
     };
 };
 
+/** How thick the beds the rock was laid down in are, in metres, before they warp. */
+const bedMeters = 1.1;
+
 /**
  * Roughens the air at a point in world space. In from the seams the rock bulges and dents, more so up the
- * walls than at the foot; along the seams it only ever closes in, so a mouth stays inside the opening it fills.
+ * walls than at the foot, and steps back bed by bed in ledges that catch the light. Along the seams it only
+ * ever closes in, so a mouth stays inside the opening it fills.
  */
 const roughen = (open: number, [wx, wy, wz]: Vec3, y: number, blend: number): number => {
     const middle = valueNoise(wx * 0.95 + 31.7, wy * 1.1, wz * 0.95);
@@ -317,7 +321,9 @@ const roughen = (open: number, [wx, wy, wz]: Vec3, y: number, blend: number): nu
     if (blend <= 0) return open + shrink;
 
     const coarse = valueNoise(wx * 0.42, wy * 0.5, wz * 0.42);
-    const rough = (0.2 + 0.5 * smoothstep(1.8, 4.5, y)) * coarse + 0.16 * middle + 0.06 * fine;
+    const bed = (wy + coarse * 0.8) / bedMeters;
+    const ledge = (0.09 + 0.07 * middle) * smoothstep(0.5, 0.95, bed - Math.floor(bed)) * smoothstep(0.7, 1.6, y);
+    const rough = (0.2 + 0.5 * smoothstep(1.8, 4.5, y)) * coarse + 0.16 * middle + 0.06 * fine + ledge;
     return open + rough * blend + shrink * (1 - blend);
 };
 

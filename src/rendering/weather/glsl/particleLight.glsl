@@ -16,16 +16,30 @@ float particleReach(vec3 from, vec3 position) {
 }
 
 // The light of the shafts and hooded lamps near the player falling on the air at `position`, from every
-// side at once: dust shows where a sunbeam crosses it, rain where it falls through a street lamp's cone.
+// side at once: dust shows where a sunbeam crosses it, rain where it falls through a street lamp's cone,
+// drips where they fall through a work lamp's beam.
 vec3 particleSpots(vec3 position) {
     vec3 sum = vec3(0.0);
     for (int index = 0; index < PARTICLE_SPOT_COUNT; index++) {
         vec4 light = u_spots[index * 4 + 2];
-        if (light.w < 0.0 || light.w > 2.5) continue;
+        if (light.w < 0.0 || (light.w > 2.5 && light.w < 3.5)) continue;
 
         vec4 first = u_spots[index * 4];
         vec4 second = u_spots[index * 4 + 1];
-        if (light.w > 1.5) {
+        if (light.w > 3.5) {
+            // A work lamp at `first.xyz` aimed along `second.xyz` for `second.w` metres, soft between the
+            // slopes in the spot's fourth vector. Motes show the beam only once it has left the lamp, and
+            // faintly, so those drifting just in front of it never blaze.
+            vec4 shape = u_spots[index * 4 + 3];
+            vec3 offset = position - first.xyz;
+            float along = dot(offset, second.xyz);
+            float rangeSquared = dot(offset, offset);
+            if (along < 0.05 || rangeSquared > second.w * second.w) continue;
+            float beam = 1.0 - smoothstep(shape.y, shape.x, length(offset - second.xyz * along) / along);
+            float window = 1.0 - rangeSquared / (second.w * second.w);
+            float lit = 0.05 * beam * window * window * smoothstep(0.5, 2.0, along) / (rangeSquared + 2.0);
+            if (lit > 0.0) sum += light.rgb * lit * particleReach(first.xyz, position);
+        } else if (light.w > 1.5) {
             // A lit pool `first` with water at `second.x`: its lamps glow up through the steam over it.
             float above = position.y - second.x;
             vec2 inside = smoothstep(first.xy - 0.3, first.xy + 0.3, position.xz) *

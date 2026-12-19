@@ -11,10 +11,11 @@ import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
 /**
- * How the eye copes with glare. Each place sets its own exposure; where the view is brighter than
- * `comfort` even so, as in a white-tiled pool hall under a skylight, the eye stops down, though only part
- * of the way (`give`), so a bright room still reads as bright. It never opens up beyond the place's own
- * exposure: dark places stay dark. It closes quickly and opens again slowly, as eyes do.
+ * How the eye copes with glare and with the dark. Each place sets its own exposure; where the view is
+ * brighter than `comfort` even so, as in a white-tiled pool hall under a skylight, the eye stops down,
+ * though only part of the way (`give`), so a bright room still reads as bright. Where the view is darker
+ * than `dusk`, as between a cave's lamps, it opens a little (`adjust`, no wider than `widest`), so the rock
+ * comes out of the black while the place still reads as dark. It closes quickly and opens slowly, as eyes do.
  */
 export const eyeConfig = {
     /** The brightness of the view, after the place's exposure, above which the eye begins to stop down. */
@@ -23,6 +24,12 @@ export const eyeConfig = {
     give: 0.85,
     /** The furthest the eye stops down, as a factor on the light. */
     deepest: 0.3,
+    /** The brightness of the view, after the place's exposure, below which the eye begins to open up. */
+    dusk: 0.05,
+    /** The share of the dark below dusk that the eye makes up, as a power: 0 none, 1 all of it. */
+    adjust: 0.5,
+    /** The furthest the eye opens, as a factor on the light. */
+    widest: 1.8,
     /** How fast the eye follows a brighter view, and a darker one, per second. */
     closing: 2.5,
     opening: 0.7,
@@ -86,7 +93,7 @@ void main() {
     gl_FragColor = vec4(mix(previous, measured, blend), 0.0, 0.0, 1.0);
 }`;
 
-/** The view, stopped down by as much as the eye has closed. */
+/** The view, stopped down by as much as the eye has closed, or opened up by as much as it has opened. */
 const applyFragment = `
 uniform sampler2D tDiffuse;
 uniform sampler2D tAdapted;
@@ -94,12 +101,17 @@ uniform float u_exposure;
 uniform float u_comfort;
 uniform float u_give;
 uniform float u_deepest;
+uniform float u_dusk;
+uniform float u_adjust;
+uniform float u_widest;
 varying vec2 vUv;
 void main() {
     float seen = exp(texelFetch(tAdapted, ivec2(0), 0).r) * u_exposure;
-    float stop = seen > u_comfort ? pow(u_comfort / seen, u_give) : 1.0;
+    float stop = seen > u_comfort
+        ? max(pow(u_comfort / seen, u_give), u_deepest)
+        : min(pow(u_dusk / min(seen, u_dusk), u_adjust), u_widest);
     vec4 texel = texture2D(tDiffuse, vUv);
-    gl_FragColor = vec4(texel.rgb * max(stop, u_deepest), texel.a);
+    gl_FragColor = vec4(texel.rgb * stop, texel.a);
 }`;
 
 const quadMaterial = (fragmentShader: string, uniforms: ShaderMaterial['uniforms']) =>
@@ -149,6 +161,9 @@ export class EyeAdaptationPass extends Pass {
             u_comfort: { value: eyeConfig.comfort },
             u_give: { value: eyeConfig.give },
             u_deepest: { value: eyeConfig.deepest },
+            u_dusk: { value: eyeConfig.dusk },
+            u_adjust: { value: eyeConfig.adjust },
+            u_widest: { value: eyeConfig.widest },
         }),
     );
 

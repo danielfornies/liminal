@@ -25,6 +25,7 @@ const textures = {
         caveRockTexture({ seed: 754, color: hex('#36373c'), stain: hex('#4a3a30'), wetness: 0.4, pits: 0.8 }),
     ),
     flowstone: recipe(() => flowstoneTexture({ seed: 755, color: hex('#cbbfa6') })),
+    dripstone: recipe(() => flowstoneTexture({ seed: 761, color: hex('#8e8473'), size: 256 })),
     pictograph: recipe(() => pictographTexture({ seed: 756, color: hex('#cfa070') })),
     guano: recipe(() => guanoTexture({ seed: 757, color: hex('#2a2622') })),
     caveSand: recipe(() => sandTexture({ seed: 758, color: hex('#5e564a') })),
@@ -108,9 +109,15 @@ export const rockMaterials = {
     /** Water pooled in the dark, still and black, clear only close to. */
     caveWater: { kind: 'water', color: '#12232a', clarity: 0.6 },
     /** Faint blue-green glow of something living on the rock. */
-    glowMoss: glow('#6fffd0', 1.8),
+    glowMoss: glow('#6fffd0', 0.9),
     /** A miner's caged work lamp. */
     workLamp: glow('#ffd08a', 6),
-    /** Dripstone: pale, wet calcite. */
-    dripstone: { ...plain('#9c9485', 0.4), translucency: { color: '#e0d6c0', wrap: 0.3 } },
+    /** Dripstone: wet calcite ringed where it grew, stained amber and rose. */
+    dripstone: {
+        kind: 'standard',
+        textures: textures.dripstone,
+        repeatMeters: [0.7, 1.4],
+        normalScale: 1.1,
+        translucency: { color: '#d8c8aa', wrap: 0.25 },
+    },
 } as const satisfies Record<string, MaterialSpec>;

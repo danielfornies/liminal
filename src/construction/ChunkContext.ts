@@ -41,6 +41,9 @@ const coldDrift = new Color(0xd8ffe6);
 /** A shaft's irradiance where it lands, per unit of its beam material's intensity. */
 const shaftGain = 30;
 
+/** The share of a floodlight's candela that the patch it lights sends back into the room. */
+const floodSpill = 0.06;
+
 /** How far a sunbeam slides away from the sun for every metre it falls. */
 const sunShear = (): Vec2 => {
     const [sx, sy, sz] = worldConfig.sunDirection;
@@ -68,6 +71,11 @@ const liftSpot = (spot: Spot, origin: Vec2, elevation: number): Spot => {
             return {
                 ...spot,
                 center: [spot.center[0] + origin[0], spot.center[1] + elevation, spot.center[2] + origin[1]],
+            };
+        case 'flood':
+            return {
+                ...spot,
+                apex: [spot.apex[0] + origin[0], spot.apex[1] + elevation, spot.apex[2] + origin[1]],
             };
         case 'pool':
             return {
@@ -823,6 +831,36 @@ export class ChunkContext {
             bottom: floor,
             ...light,
             candela: this.moodLit(light.candela),
+        });
+    }
+
+    /**
+     * A work lamp at `apex` aimed at `target`, its beam widening by `spread` metres for every metre it
+     * travels. It throws a soft-edged patch where it lands, and the lit patch glows back into the room.
+     */
+    addFloodlight(
+        apex: Vec3,
+        target: Vec3,
+        light: { spread: number; color: number; candela: number; behavior: LightBehavior },
+    ): void {
+        const from = this.mesh.toChunk(apex);
+        const to = this.mesh.toChunk(target);
+        const offset: Vec3 = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+        const range = Math.max(Math.hypot(...offset), 0.5);
+        const axis: Vec3 = [offset[0] / range, offset[1] / range, offset[2] / range];
+        this.spots.push({
+            kind: 'flood',
+            apex: from,
+            axis,
+            reach: range * 2.5,
+            ...light,
+            candela: this.moodLit(light.candela),
+        });
+        const back = Math.min(1, range / 2);
+        this.addLight([target[0] - axis[0] * back, target[1] - axis[1] * back, target[2] - axis[2] * back], {
+            color: light.color,
+            candela: light.candela * floodSpill,
+            behavior: light.behavior,
         });
     }
 

@@ -44,10 +44,12 @@ A place can give its shadows a colour of their own while its lights stay white (
 A wing done out in another finish may carry its own grade, and the air blends it through the doorways like any
 other place's, so the offices turn from one yellow to another from building to building.
 
-The eye also copes with glare. It meters the view itself, centre-weighted. Where a place is brighter than
-comfortable even at its own exposure, as a white-tiled pool hall under a skylight is, it stops down part of
-the way, quickly, and opens again slowly (`eyeConfig` in `EyeAdaptation.ts`). It never opens beyond a
-place's exposure, so dark places stay dark.
+The eye also copes with glare and with the dark. It meters the view itself, centre-weighted. Where a place is
+brighter than comfortable even at its own exposure, as a white-tiled pool hall under a skylight is, it stops
+down part of the way, quickly, and opens again slowly (`eyeConfig` in `EyeAdaptation.ts`). Where the view
+is nearly black, as between a cave's lamps or in a wing whose power has failed, it opens a little beyond
+the place's exposure (`dusk`, `widest`). The rock and the walls come out of the black, and the place still
+reads as dark.
 
 Two more rules keep bright surfaces from blinding:
 
@@ -89,6 +91,9 @@ these spots each frame (`types/lights.ts`, `materials/glsl/spots.pars.glsl`):
 - **Shafts**: sunlight or moonlight through a skylight lands in a sharp patch, barred by the glazing,
   blurring the further it falls, down into a pool's basin.
 - **Cones**: a hooded lamp (a street lamp, a bulb over a back door) throws a pool of light with a soft rim.
+- **Floods**: a work floodlight aimed at the rock of a cave throws a soft-edged patch where it lands, and
+  the lit patch glows back into the chamber as a fixture of the light field (`addFloodlight`). Drips and
+  dust show faintly where they cross its beam.
 - **Pools**: the lamps under the water light the basin, the water swallowing red first. The water throws a
   rippling net of light up onto the ceiling and the walls near it, from its own lamps and from the room's
   light falling on it.

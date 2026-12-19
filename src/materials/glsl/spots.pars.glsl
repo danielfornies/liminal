@@ -1,5 +1,5 @@
 // Matches `spotCount` in sharedUniforms.ts. Four vectors a spot, packed by `SpotLights`: the third holds
-// its colour times its strength, and its kind in w (0 shaft, 1 cone, 2 pool, 3 fan, below 0 off).
+// its colour times its strength, and its kind in w (0 shaft, 1 cone, 2 pool, 3 fan, 4 flood, below 0 off).
 #define SPOT_COUNT 16
 uniform vec4 u_spots[SPOT_COUNT * 4];
 
@@ -122,6 +122,31 @@ float spotCone(vec4 apex, vec4 shape, vec3 position, vec3 normal) {
     if (lit <= 0.0) return 0.0;
 
     return lit * spotReach(apex.xyz, position, normal, 0.2, 40.0);
+}
+
+// A work lamp at `apex.xyz` aimed along `axis.xyz` for `axis.w` metres: brightest at the heart of the beam,
+// full inside the cone whose slope is `shape.y`, soft out to `shape.x`, with a little spill round it. The
+// walls are read only up to a little short of the surface, back along the beam, so rock it is aimed at is
+// lit where the foot of that same rock stands out under it.
+float spotFlood(vec4 apex, vec4 axis, vec4 shape, vec3 position, vec3 normal) {
+    vec3 offset = position - apex.xyz;
+    float along = dot(offset, axis.xyz);
+    if (along < 0.05) return 0.0;
+
+    float rangeSquared = dot(offset, offset);
+    float reachSquared = axis.w * axis.w;
+    if (rangeSquared > reachSquared) return 0.0;
+
+    float slope = length(offset - axis.xyz * along) / along;
+    float beam = 1.0 - smoothstep(shape.y, shape.x, slope);
+    float heart = 0.5 * (1.0 - smoothstep(0.0, shape.y, slope));
+    float spill = 0.05 * smoothstep(0.0, 0.6, along * inversesqrt(rangeSquared));
+    float facing = max(dot(normal, -offset * inversesqrt(rangeSquared)), 0.0);
+    float window = 1.0 - rangeSquared / reachSquared;
+    float lit = (beam + heart + spill) * facing * window * window / (rangeSquared + 0.3);
+    if (lit <= 0.0) return 0.0;
+
+    return lit * spotReach(apex.xyz, position - axis.xyz * min(0.8, along * 0.5), normal, 0.2, 40.0);
 }
 
 // The lamps along one wall of a pool, one every 3 m from `start` along `along`, shining towards `inward`.

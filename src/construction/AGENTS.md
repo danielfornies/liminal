@@ -161,7 +161,8 @@ wavering, noise-displaced rings, undercut at the foot and overhanging or steppin
 Caves are hollowed out instead (`carveCave`, `elements/caveHollow.ts`):
 
 - The air of a cave is one distance field of chambers, passages, clearings over stairs and chimneys,
-  roughened by noise laid out in world space.
+  roughened by noise laid out in world space. Up the walls the rock steps back bed by bed in low ledges
+  (`bedMeters`), level across chunk borders, so a lamp's light picks out its layers.
 - The rock is meshed from it on a lattice aligned to the world (`meshField`, `sculpt/surfaceNets.ts`). Two
   caves side by side shape their shared mouth from the edge alone, so their rock meets at the border.
 

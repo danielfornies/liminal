@@ -56,9 +56,12 @@ from another.
 - **Caves** (`cave.ts`, family `depths`). Each is hollowed out of solid rock
   (`construction/elements/caveHollow.ts`): domed chambers and round passages under a low roof that drips,
   with natural mouths where one cave runs into the next and a rock face where the cave gives way to the
-  canyon.
-  - a cavern of stalagmites, stalactites and a black pool under a lamp left on its pole;
-  - a crawlway a body's width or two wide, lit by a cable of work lamps, most of them dead;
+  canyon. Every cave keeps a lamp bolted to the rock a few metres in from each mouth, so the ways on show
+  as lights, and scree lies at the foot of its walls (`lightTheWay`). Most chambers have a floodlight
+  aimed at the rock, on a tripod or bolted high on a wall, so a lit patch shows how far the chamber goes.
+  These lamps were strung on a line of their own, so a wing whose power is failing takes fewer of them.
+  - a cavern of stalagmites, stalactites and a black pool;
+  - a crawlway a body's width or two wide, lit by a cable of work lamps, some of them dead;
   - a chasm crossed by a plank bridge;
   - a fallen roof letting a column of day down a chimney onto a heap of stone and ferns;
   - a roof pierced by chimneys, each letting down a shaft of day;

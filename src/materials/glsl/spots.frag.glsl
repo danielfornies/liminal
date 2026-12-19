@@ -17,8 +17,10 @@
             irradiance += light.rgb * spotCone(first, second, v_worldPosition, spotNormal);
         else if (light.w < 2.5)
             irradiance += spotPool(first, second, light.rgb, v_worldPosition, spotNormal, surfaceNormal);
-        else
+        else if (light.w < 3.5)
             fanLight += light.rgb * spotFan(first, second, u_spots[index * 4 + 3], v_worldPosition, spotNormal, fanShade);
+        else
+            irradiance += light.rgb * spotFlood(first, second, u_spots[index * 4 + 3], v_worldPosition, spotNormal);
     }
     irradiance = irradiance * fanShade + fanLight;
     iblIrradiance *= fanShade;

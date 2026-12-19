@@ -1,6 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf } from '../../construction/edgeFrame';
-import { type Cave, type CaveSpace, carveCave } from '../../construction/elements/caveHollow';
+import { type Cave, type CaveSpace, carveCave, type RockSpot } from '../../construction/elements/caveHollow';
 import { addDescendingShaft } from '../../construction/elements/descent';
 import { addBareBulb } from '../../construction/elements/lighting';
 import { addSunShaft } from '../../construction/elements/lightVolumes';
@@ -20,6 +20,7 @@ import {
     addBoulder,
     addCrystalCluster,
     addDripstoneColumn,
+    addFloodLamp,
     addFlowstoneDrape,
     addGuanoMound,
     addHungLamp,
@@ -37,6 +38,7 @@ import {
     addStalactite,
     addStalagmite,
     addSteppingSlab,
+    addWallLamp,
     type CartLoad,
     type CrystalKind,
     type TimberState,
@@ -78,9 +80,16 @@ const dryOf = (context: ChunkContext): MaterialKey => stoneOf(context)[0];
 const wetOf = (context: ChunkContext): MaterialKey => stoneOf(context).at(-1) ?? 'caveRockWet';
 const floorOf = (context: ChunkContext): MaterialKey => context.info.zone.materials.floor;
 
-/** A work lamp's state: most of those left in a cave have long since failed. */
+/** A work lamp's state: some of those left in a cave have long since failed, and more flicker. */
 const lampState = (context: ChunkContext, at: Vec2) =>
-    fixtureState(context.random, { flickering: 0.22, dead: 0.35 }, context.blackoutAt(at));
+    fixtureState(context.random, { flickering: 0.2, dead: 0.2 }, context.blackoutAt(at));
+
+/**
+ * The state of a lamp that marks the way, at a mouth or lighting the rock. These were strung on a line of
+ * their own, so a wing whose power is failing takes fewer of them.
+ */
+const wayLampState = (context: ChunkContext, at: Vec2) =>
+    fixtureState(context.random, { flickering: 0.2, dead: 0.15 }, context.blackoutAt(at) * 0.4);
 
 /** Whether the room beyond an edge is a cave hollowed out as these are, so a passage runs on into it. */
 const hollowedAlike = (record: ChunkRecord): boolean => record.zone === 'cave' && record.archetype in caveArchetypes;
@@ -211,21 +220,146 @@ const blackPool = (context: ChunkContext, radii: Vec2): Keepout[] => {
     return [];
 };
 
-/** A work lamp on its pole beside one of the trails, where someone once set one down to see by. */
-const lampBeside = (context: ChunkContext, trails: readonly Trail[]): void => {
+/**
+ * A work lamp on its pole just off `trail`, near `index` points along it, where someone once set one down
+ * to see by. It stands clear of the way the trail keeps, on whichever side the rock leaves room.
+ */
+const lampBeside = (context: ChunkContext, trail: Trail, index: number): void => {
     const { random, placement } = context;
-    const trail = trails.length ? random.pick(trails) : undefined;
-    if (!trail || trail.points.length < 14) return;
+    const { points } = trail;
+    for (let attempt = 0; attempt < 6; attempt++) {
+        const at = Math.min(points.length - 2, Math.max(1, index + random.integer(-2, 2)));
+        const [a, b] = [points[at - 1], points[at + 1]];
+        const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        const side = random.chance(0.5) ? 1 : -1;
+        const spot: Vec2 = [
+            points[at][0] - ((b[1] - a[1]) / length) * 1.45 * side,
+            points[at][1] + ((b[0] - a[0]) / length) * 1.45 * side,
+        ];
+        if (!placement.claim(rectAround(spot, 0.3))) continue;
 
-    const index = random.integer(6, trail.points.length - 5);
-    const [a, b] = [trail.points[index - 1], trail.points[index + 1]];
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    const side = random.chance(0.5) ? 1 : -1;
-    const at: Vec2 = [
-        trail.points[index][0] - ((b[1] - a[1]) / length) * 0.75 * side,
-        trail.points[index][1] + ((b[0] - a[0]) / length) * 0.75 * side,
-    ];
-    if (placement.claim(rectAround(at, 0.3))) addLampPost(context, at, lampState(context, at));
+        addLampPost(context, spot, lampState(context, spot));
+        return;
+    }
+};
+
+/** A work lamp beside one of the trails, somewhere along its middle. */
+const lampAlong = (context: ChunkContext, trails: readonly Trail[]): void => {
+    const { random } = context;
+    const trail = trails.length ? random.pick(trails) : undefined;
+    if (trail && trail.points.length >= 14) lampBeside(context, trail, random.integer(6, trail.points.length - 5));
+};
+
+/**
+ * A work lamp bolted to the rock a few metres in from each opening, so that from the middle of a chamber
+ * every way on shows as a light, and from the passage the way in does.
+ */
+const mouthLamps = (context: ChunkContext, cave: Cave, trails: readonly Trail[]): void => {
+    const spots = cave.wallSpots(trails.length * 24, [1.9, 2.3]);
+    for (const trail of trails) {
+        if (trail.points.length <= 16) continue;
+
+        const [x, z] = trail.points[context.random.integer(7, 11)];
+        const ranges = spots.map(({ position }) => Math.hypot(position[0] - x, position[2] - z));
+        const nearest = ranges.indexOf(Math.min(...ranges));
+        if (nearest < 0 || ranges[nearest] > 2.4) continue;
+
+        const [spot] = spots.splice(nearest, 1);
+        addWallLamp(context, spot, wayLampState(context, [spot.position[0], spot.position[2]]));
+    }
+};
+
+/** How high a floodlight's head stands on its tripod. */
+const floodHeight = 1.6;
+
+/**
+ * A spot on the rock a floodlight at `head` could light: a wall turned towards it a few metres off, or
+ * failing that the vault overhead, off along `heading`.
+ */
+const floodTarget = (cave: Cave, walls: RockSpot[], head: Vec3, heading: number): Vec3 | undefined => {
+    const index = walls.findIndex(({ position, normal }) => {
+        const toward: Vec3 = [head[0] - position[0], head[1] - position[1], head[2] - position[2]];
+        const range = Math.hypot(...toward);
+        const facing = (normal[0] * toward[0] + normal[1] * toward[1] + normal[2] * toward[2]) / range;
+        return range > 3.5 && range < 11 && facing > 0.25;
+    });
+    if (index >= 0) return walls.splice(index, 1)[0].position;
+
+    const under: Vec2 = [head[0] + Math.cos(heading) * 2.5, head[2] + Math.sin(heading) * 2.5];
+    const roof = cave.roofAt(under);
+    return roof !== undefined && roof > head[1] + 2.5 ? [under[0], roof - 0.1, under[1]] : undefined;
+};
+
+/**
+ * Work floodlights aimed up at the rock across the chamber at `hub`, so that a patch of wall or vault stands
+ * out of the dark and shows how far the chamber goes. Each stands on a tripod where the floor near the hub
+ * is free, and is otherwise bolted high on the rock.
+ */
+const floodsAcross = (context: ChunkContext, cave: Cave, hub: Vec2, count: number): void => {
+    const { random, placement } = context;
+    const walls = cave.wallSpots(count * 10, [1.8, 4.5]);
+    const brackets = cave.wallSpots(count * 4, [2.4, 3.2]);
+    for (let flood = 0; flood < count; flood++) {
+        let placed = false;
+        for (let attempt = 0; attempt < 16 && !placed; attempt++) {
+            const heading = random.range(0, Math.PI * 2);
+            const away = random.range(1, 5);
+            const foot: Vec2 = [hub[0] + Math.cos(heading) * away, hub[1] + Math.sin(heading) * away];
+            if (!placement.isFree(rectAround(foot, 0.45))) continue;
+
+            const target = floodTarget(cave, walls, [foot[0], floodHeight, foot[1]], heading);
+            if (!target || !placement.claim(rectAround(foot, 0.45))) continue;
+
+            addFloodLamp(context, { kind: 'tripod', foot, height: floodHeight }, target, wayLampState(context, foot));
+            placed = true;
+        }
+        const rock = placed ? undefined : brackets.pop();
+        if (!rock) continue;
+
+        const target = floodTarget(cave, walls, rock.position, random.range(0, Math.PI * 2));
+        if (target)
+            addFloodLamp(
+                context,
+                { kind: 'bracket', rock },
+                target,
+                wayLampState(context, [rock.position[0], rock.position[2]]),
+            );
+    }
+};
+
+/** Stones broken from the walls and the roof, lying where they fell at the foot of the rock, up to `count`. */
+const scree = (context: ChunkContext, cave: Cave, count: number): void => {
+    const { random, placement } = context;
+    for (const { position, normal } of cave.wallSpots(count, [0.15, 0.35])) {
+        const radius = random.range(0.12, 0.38);
+        const out = Math.hypot(normal[0], normal[2]) || 1;
+        const at: Vec2 = [
+            position[0] + (normal[0] / out) * radius * 0.7,
+            position[2] + (normal[2] / out) * radius * 0.7,
+        ];
+        if (!placement.claim(rectAround(at, radius * 0.8))) continue;
+
+        addRockBlob(
+            context,
+            [at[0], radius * 0.35, at[1]],
+            [radius * random.range(0.9, 1.4), radius * random.range(0.5, 0.8), radius],
+            dryOf(context),
+        );
+    }
+};
+
+/**
+ * What every cave is left with once its rock is hung: a lamp at each of its mouths, `floods` floodlights
+ * round `hub` aimed at the rock, and `stones` of scree at the foot of the walls.
+ */
+const lightTheWay = (
+    context: ChunkContext,
+    cave: Cave,
+    { trails, hub, floods, stones }: { trails: readonly Trail[]; hub: Vec2; floods: number; stones: number },
+): void => {
+    mouthLamps(context, cave, trails);
+    floodsAcross(context, cave, hub, floods);
+    scree(context, cave, stones);
 };
 
 /** A hub for a chamber's trails, off the middle of the chunk by up to `shift`. */
@@ -268,7 +402,8 @@ const cavern: Archetype = {
             columns: random.integer(1, 2),
         });
         mossOn(context, cave, random.integer(4, 7), [0.4, 2.4]);
-        for (let lamp = random.integer(1, 2); lamp > 0; lamp--) lampBeside(context, trails);
+        lightTheWay(context, cave, { trails, hub, floods: random.integer(1, 2), stones: random.integer(10, 16) });
+        if (random.chance(0.5)) lampAlong(context, trails);
     },
 };
 
@@ -287,7 +422,8 @@ const lampString = (context: ChunkContext, cave: Cave, trail: Trail, spacing: nu
     }
     for (let index = 2; index < hung.length - 1; index += spacing) {
         const [x, y, z] = hung[index];
-        if (y > 2.4) addHungLamp(context, [x, y - 0.3, z], lampState(context, [x, z]));
+        const drop = Math.min(0.3, y - 2.1);
+        if (drop > 0.08) addHungLamp(context, [x, y - drop, z], lampState(context, [x, z]), drop);
     }
 };
 
@@ -312,7 +448,7 @@ const crawlway: Archetype = {
             { kind: 'chamber', center: hub, radii: [1.7, 1.5], turn: random.range(0, Math.PI), roof: roof + 0.4 },
         ]);
         const long = longestTrail(trails);
-        if (long) lampString(context, cave, long, random.integer(7, 10));
+        if (long) lampString(context, cave, long, random.integer(4, 6));
         for (let spike = random.integer(5, 9); spike > 0; spike--)
             stalactiteAt(
                 context,
@@ -322,6 +458,7 @@ const crawlway: Archetype = {
                 random.range(0.05, 0.12),
             );
         mossOn(context, cave, random.integer(3, 5), [0.3, 1.4]);
+        lightTheWay(context, cave, { trails, hub, floods: 0, stones: random.integer(4, 8) });
     },
 };
 
@@ -404,6 +541,7 @@ const sinkhole: Archetype = {
                 random.range(0.15, 0.45),
             );
         mossOn(context, cave, random.integer(3, 5), [0.4, 2.4]);
+        lightTheWay(context, cave, { trails, hub: [size / 2, size / 2], floods: 0, stones: random.integer(6, 10) });
         for (let moss = random.integer(1, 3); moss > 0; moss--) {
             const along = random.range(pit.x0 + 1, pit.x1 - 1);
             addMossPatch(context, [along, -random.range(1.5, Math.min(depth - 1, 10)), pit.z0 + 0.03], [0, 0, 1], 0.8);
@@ -492,7 +630,8 @@ const rockfall: Archetype = {
         }
         dripstone(context, cave, { floor: random.integer(2, 5), roof: random.integer(6, 12), columns: 0 });
         mossOn(context, cave, random.integer(2, 4), [0.4, 2.4]);
-        if (!target) lampBeside(context, trails);
+        lightTheWay(context, cave, { trails, hub, floods: 0, stones: random.integer(6, 10) });
+        if (!target) lampAlong(context, trails);
     },
 };
 
@@ -613,6 +752,7 @@ const chasm: Archetype = {
                 random.range(0.15, 0.4),
             );
         mossOn(context, cave, random.integer(3, 5), [0.4, 2.4]);
+        lightTheWay(context, cave, { trails, hub, floods: 1, stones: random.integer(6, 10) });
     },
 };
 
@@ -725,6 +865,7 @@ const fallenRoof: Archetype = {
         fernsAround(context, landing, roomForHeap ? [heap + 0.2, heap + 2.6] : [0.3, 2.6], random.integer(8, 13));
         dripstone(context, cave, { floor: 0, roof: random.integer(6, 10), columns: 0 });
         mossOn(context, cave, random.integer(2, 4), [0.4, 2]);
+        lightTheWay(context, cave, { trails, hub, floods: 0, stones: random.integer(6, 10) });
     },
 };
 
@@ -800,7 +941,8 @@ const crystalGrotto: Archetype = {
             columns: random.integer(0, 1),
         });
         mossOn(context, cave, random.integer(1, 3), [0.4, 2]);
-        if (random.chance(0.3)) lampBeside(context, trails);
+        lightTheWay(context, cave, { trails, hub, floods: 0, stones: random.integer(6, 10) });
+        if (random.chance(0.3)) lampAlong(context, trails);
         beastAmong(context, 0.25);
     },
 };
@@ -916,7 +1058,7 @@ const mineGallery: Archetype = {
             if (context.placement.claim(rectAround(at, 0.4)))
                 addLeaningTools(context, { position: at, turns: 0, pose: { yaw: Math.atan2(-uz * side, ux * side) } });
         }
-        lampString(context, cave, long, random.integer(6, 9));
+        lampString(context, cave, long, random.integer(4, 6));
         for (let spike = random.integer(3, 6); spike > 0; spike--)
             stalactiteAt(
                 context,
@@ -926,6 +1068,7 @@ const mineGallery: Archetype = {
                 random.range(0.05, 0.12),
             );
         mossOn(context, cave, random.integer(1, 3), [0.3, 1.2]);
+        lightTheWay(context, cave, { trails, hub, floods: 1, stones: random.integer(8, 12) });
     },
 };
 
@@ -988,7 +1131,8 @@ const lakeShore: Archetype = {
                 random.range(0.12, 0.35),
             );
         mossOn(context, cave, random.integer(3, 5), [0.3, 1.8]);
-        lampBeside(context, trails);
+        lightTheWay(context, cave, { trails, hub, floods: 1, stones: random.integer(6, 10) });
+        lampAlong(context, trails);
         beastAmong(context, 0.3);
     },
 };
@@ -1026,7 +1170,8 @@ const batDome: Archetype = {
         }
         dripstone(context, cave, { floor: random.integer(2, 4), roof: random.integer(4, 8), columns: 0 });
         mossOn(context, cave, random.integer(1, 2), [0.4, 2]);
-        if (random.chance(0.3)) lampBeside(context, trails);
+        lightTheWay(context, cave, { trails, hub, floods: random.integer(0, 1), stones: random.integer(6, 10) });
+        if (random.chance(0.3)) lampAlong(context, trails);
     },
 };
 
@@ -1077,7 +1222,8 @@ const flowstoneTerraces: Archetype = {
             if (top !== undefined) addSodaStraws(context, at, top + 0.1, random.integer(6, 12));
         }
         mossOn(context, cave, random.integer(1, 3), [0.4, 2]);
-        if (random.chance(0.4)) lampBeside(context, trails);
+        lightTheWay(context, cave, { trails, hub, floods: random.integer(1, 2), stones: random.integer(4, 8) });
+        if (random.chance(0.4)) lampAlong(context, trails);
     },
 };
 
@@ -1137,6 +1283,7 @@ const piercedRoof: Archetype = {
             stalactiteAt(context, cave, at, random.range(0.8, 3), random.range(0.1, 0.4));
         }
         mossOn(context, cave, random.integer(2, 4), [0.4, 1.6]);
+        lightTheWay(context, cave, { trails, hub, floods: 0, stones: random.integer(6, 10) });
     },
 };
 

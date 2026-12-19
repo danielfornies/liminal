@@ -10,7 +10,7 @@ export type SeededSpot = { spot: Spot; seed: number };
 /** Spots fade out between these distances from the eye, before they are swapped for nearer ones. */
 const fade = { from: 46, to: 30 };
 
-const kinds = { shaft: 0, cone: 1, pool: 2, fan: 3 } as const;
+const kinds = { shaft: 0, cone: 1, pool: 2, fan: 3, flood: 4 } as const;
 
 /** The point of a spot that counts for its distance from the eye. */
 const anchorOf = (spot: Spot, eye: Vector3): [number, number, number] => {
@@ -22,6 +22,11 @@ const anchorOf = (spot: Spot, eye: Vector3): [number, number, number] => {
         case 'fan': {
             const ahead = spot.reach * 0.4;
             const [x, y, z] = spot.center;
+            return [x + spot.axis[0] * ahead, y + spot.axis[1] * ahead, z + spot.axis[2] * ahead];
+        }
+        case 'flood': {
+            const ahead = spot.reach * 0.4;
+            const [x, y, z] = spot.apex;
             return [x + spot.axis[0] * ahead, y + spot.axis[1] * ahead, z + spot.axis[2] * ahead];
         }
         case 'pool':
@@ -100,6 +105,16 @@ export class SpotLights {
                 second.set(spot.axis[0], spot.axis[1], spot.axis[2], spot.depth);
                 fourth.set(spot.reach, spot.phase, 0, 0);
                 color.setHex(spot.color).multiplyScalar(spot.candela * weight);
+                break;
+            }
+            case 'flood': {
+                const [x, y, z] = spot.apex;
+                first.set(x, y, z, 0);
+                second.set(spot.axis[0], spot.axis[1], spot.axis[2], spot.reach);
+                fourth.set(spot.spread * 1.35, spot.spread * 0.6, 0, 0);
+                color
+                    .setHex(lightColor(spot.behavior, spot.color, seconds, seed))
+                    .multiplyScalar(spot.candela * lightLevel(spot.behavior, seconds, seed) * weight);
                 break;
             }
             case 'pool': {

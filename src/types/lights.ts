@@ -29,6 +29,8 @@ export const steadyLight = { kind: 'steady' } as const satisfies LightBehavior;
  *   metres for every metre it falls, down to `bottom`. The opening's glazing bars, `grid` panes across,
  *   stand at `barHeight` and cast their shadows into the patch. `level` is its irradiance where it lands.
  * - `cone`: a hooded lamp at `apex` shining straight down, `radius` wide where it reaches `bottom`.
+ * - `flood`: a work lamp at `apex` aimed along the unit `axis`, its beam widening by `spread` metres for
+ *   every metre it travels, out to `reach`: it throws a soft-edged patch onto whatever it is aimed at.
  * - `pool`: lamps every 3 m round the walls of the pool `rect`, at height `lamps`, under water standing
  *   at `water`: they light the basin, and the water throws their shimmer up onto the ceiling and walls.
  * - `fan`: a lamp `depth` behind a ventilation fan of `radius` at `center`, shining along `axis` through
@@ -52,6 +54,16 @@ export type Spot =
           apex: Vec3;
           radius: number;
           bottom: number;
+          color: number;
+          candela: number;
+          behavior: LightBehavior;
+      }
+    | {
+          kind: 'flood';
+          apex: Vec3;
+          axis: Vec3;
+          spread: number;
+          reach: number;
           color: number;
           candela: number;
           behavior: LightBehavior;
