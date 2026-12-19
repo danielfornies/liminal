@@ -260,6 +260,8 @@ colour of the shadows changes from building to building:
   flats go a cold blue in the desert's ochre.
 - The hotel's blue damask sinks into midnight under its burgundy, the palace's ebony into plum under its gilt,
   and the megastructure's riveted works into rust under its cold steel.
+- The hammam sinks into terracotta among the spa's sea-green, the saunas' salt brick into rose under their
+  ember, and the tiled dream's butter and mint wings into butter and mint.
 
 ## Moods
 

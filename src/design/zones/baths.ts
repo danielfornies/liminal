@@ -5,6 +5,10 @@ const enclosedSky = (color: string) => ({ zenithColor: color, stars: 0, clouds: 
 /**
  * Tiled water halls: the spa at the heart of the world, its service corridors, the night pools and saunas,
  * and the tiled dream: white tile and clear water going on further than any building could.
+ * Each sinks into a colour of its own, and so does each wing in another finish: the spa into sea-green, warm
+ * terracotta in the hammam or aqua by the mint tile; the corridors into institutional green, nicotine cream or
+ * cold blue; the night pools into olive, indigo or emerald; the saunas into ember, salt rose or smoke; the
+ * tiled dream into olive, butter or mint.
  */
 export const bathZones = {
     spa: {
@@ -23,8 +27,20 @@ export const bathZones = {
         },
         materials: { floor: 'spaFloor', ceiling: 'plaster', wallLower: 'spaWall', wallUpper: 'plasterWall' },
         finishes: [
-            { floor: 'hammamFloor', ceiling: 'hammamPlaster', wallLower: 'zelligeWall', wallUpper: 'hammamPlaster' },
-            { floor: 'scaleFloor', ceiling: 'seaPlaster', wallLower: 'mintTile', wallUpper: 'seaPlaster' },
+            {
+                floor: 'hammamFloor',
+                ceiling: 'hammamPlaster',
+                wallLower: 'zelligeWall',
+                wallUpper: 'hammamPlaster',
+                grade: { tint: [1.03, 1, 0.95], shade: [1, 0.9, 0.78] },
+            },
+            {
+                floor: 'scaleFloor',
+                ceiling: 'seaPlaster',
+                wallLower: 'mintTile',
+                wallUpper: 'seaPlaster',
+                grade: { tint: [0.96, 1.02, 1.02], shade: [0.84, 1, 0.96] },
+            },
         ],
         // Halls meet mostly through arches and doors, so the baths read as a run of rooms, not one endless floor;
         // now and then two halls stand open to each other as one.
@@ -61,8 +77,20 @@ export const bathZones = {
         form: { cornerRadius: 0.45, ceilingCove: 0.25, floorCove: 0.1, edgeRadius: 0.04 },
         materials: { floor: 'serviceFloor', ceiling: 'plaster', wallLower: 'serviceWall', wallUpper: 'paintGreen' },
         finishes: [
-            { floor: 'checkerFloor', ceiling: 'plaster', wallLower: 'whiteSubway', wallUpper: 'creamPaint' },
-            { floor: 'rubberFloor', ceiling: 'plaster', wallLower: 'blueSubway', wallUpper: 'greyPaint' },
+            {
+                floor: 'checkerFloor',
+                ceiling: 'plaster',
+                wallLower: 'whiteSubway',
+                wallUpper: 'creamPaint',
+                grade: { tint: [1.02, 1.01, 0.95], shade: [1, 0.95, 0.8] },
+            },
+            {
+                floor: 'rubberFloor',
+                ceiling: 'plaster',
+                wallLower: 'blueSubway',
+                wallUpper: 'greyPaint',
+                grade: { tint: [0.97, 1, 1.03], shade: [0.86, 0.94, 1.04] },
+            },
         ],
         edges: { open: 0.15, wide: 0.2, door: 0.5, wall: 0.15 },
         footsteps: 'tile',
@@ -75,7 +103,13 @@ export const bathZones = {
             environment: { intensity: 0.3 },
             exposure: 1.0,
             reflection: { intensity: 1 },
-            grade: { tint: [0.98, 1.03, 0.98], saturation: 0.85, contrast: 1.05, vignette: 0.6 },
+            grade: {
+                tint: [0.98, 1.03, 0.98],
+                shade: [0.86, 1, 0.86],
+                saturation: 0.85,
+                contrast: 1.05,
+                vignette: 0.6,
+            },
             particles: { dust: 0.1, drips: 0.2 },
         },
     },
@@ -95,12 +129,19 @@ export const bathZones = {
         },
         materials: { floor: 'nightDeck', ceiling: 'darkPlaster', wallLower: 'nightTile', wallUpper: 'darkPlaster' },
         finishes: [
-            { floor: 'obsidianFloor', ceiling: 'inkPlaster', wallLower: 'inkScale', wallUpper: 'inkPlaster' },
+            {
+                floor: 'obsidianFloor',
+                ceiling: 'inkPlaster',
+                wallLower: 'inkScale',
+                wallUpper: 'inkPlaster',
+                grade: { tint: [0.92, 0.98, 1.08], shade: [0.82, 0.86, 1.05] },
+            },
             {
                 floor: 'nightTerrazzo',
                 ceiling: 'emeraldPlaster',
                 wallLower: 'emeraldTile',
                 wallUpper: 'emeraldPlaster',
+                grade: { tint: [0.9, 1.04, 1], shade: [0.78, 1, 0.84] },
             },
         ],
         edges: { open: 0.18, wide: 0.42, door: 0.25, wall: 0.15 },
@@ -129,8 +170,20 @@ export const bathZones = {
         form: { cornerRadius: 0.6, ceilingCove: 0.3, edgeRadius: 0.03, propEdgeRadius: 0.012 },
         materials: { floor: 'saunaFloor', ceiling: 'saunaWood', wallLower: 'saunaWood', wallUpper: 'saunaWood' },
         finishes: [
-            { floor: 'saltFloor', ceiling: 'saltBrick', wallLower: 'saltBrick', wallUpper: 'saltBrick' },
-            { floor: 'charFloor', ceiling: 'charWood', wallLower: 'charWood', wallUpper: 'charWood' },
+            {
+                floor: 'saltFloor',
+                ceiling: 'saltBrick',
+                wallLower: 'saltBrick',
+                wallUpper: 'saltBrick',
+                grade: { tint: [1.08, 0.94, 0.88], shade: [1, 0.84, 0.8] },
+            },
+            {
+                floor: 'charFloor',
+                ceiling: 'charWood',
+                wallLower: 'charWood',
+                wallUpper: 'charWood',
+                grade: { tint: [1.06, 0.94, 0.86], shade: [0.94, 0.84, 0.76] },
+            },
         ],
         edges: { door: 0.7, wall: 0.3 },
         footsteps: 'wood',
@@ -144,7 +197,7 @@ export const bathZones = {
             exposure: 1.1,
             darkness: 0.8,
             reflection: { intensity: 0 },
-            grade: { tint: [1.1, 0.92, 0.82], saturation: 0.9, contrast: 1.1, vignette: 0.8 },
+            grade: { tint: [1.1, 0.92, 0.82], shade: [1, 0.82, 0.66], saturation: 0.9, contrast: 1.1, vignette: 0.8 },
             particles: { steam: 0.8 },
         },
     },
@@ -169,12 +222,14 @@ export const bathZones = {
                 ceiling: 'dreamButterWall',
                 wallLower: 'dreamButterWall',
                 wallUpper: 'dreamButterWall',
+                grade: { tint: [1.03, 1.01, 0.94], shade: [1, 0.96, 0.74] },
             },
             {
                 floor: 'dreamMintFloor',
                 ceiling: 'dreamMintWall',
                 wallLower: 'dreamMintWall',
                 wallUpper: 'dreamMintWall',
+                grade: { tint: [0.98, 1.02, 1], shade: [0.84, 1, 0.92] },
             },
         ],
         edges: { open: 0.3, wide: 0.4, door: 0.25, wall: 0.05 },
