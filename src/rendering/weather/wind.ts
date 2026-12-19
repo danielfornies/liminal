@@ -84,9 +84,14 @@ export const gustAtPoint = (seconds: number, [x, z]: [number, number], veer = 0,
     return gustAt(seconds - (x * dx + z * dz) / windConfig.gustSpeed, gustiness);
 };
 
+/**
+ * The wind's speed in metres a second where all of it reaches, before the weather's `wind`, in a gust of
+ * `gust`, from 0 in a lull to 1 at a peak.
+ */
+export const windSpeedOf = (gust: number): number => windConfig.calm + (windConfig.gusting - windConfig.calm) * gust;
+
 /** The wind's speed at `seconds` where all of it reaches, in metres a second, before the weather's `wind`. */
-export const windSpeedAt = (seconds: number, gustiness = 1): number =>
-    windConfig.calm + (windConfig.gusting - windConfig.calm) * gustAt(seconds, gustiness);
+export const windSpeedAt = (seconds: number, gustiness = 1): number => windSpeedOf(gustAt(seconds, gustiness));
 
 const glslNumber = (value: number): string => (Number.isInteger(value) ? value.toFixed(1) : String(value));
 

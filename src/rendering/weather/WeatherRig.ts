@@ -9,7 +9,7 @@ import { Lightning, type Strike } from './Lightning';
 import { PoolMist, type SteamingPool } from './PoolMist';
 import { particleLooks } from './particleLooks';
 import { hazeBankPeriod, showWeatherAir } from './weatherAir';
-import { gustAtPoint, showerAt, windDirectionAt, windSpeedAt } from './wind';
+import { gustAtPoint, showerAt, windDirectionAt, windSpeedOf } from './wind';
 
 /** What the weather reads of the world each frame. */
 export type WeatherWorld = {
@@ -99,7 +99,10 @@ export class WeatherRig {
         const windDirection = windDirectionAt(seconds, veer);
         const rain = traits.rain * showerAt(seconds);
         this.shared.u_weather.value.set(windDirection[0], windDirection[1], rain, traits.wind);
-        const windSpeed = windSpeedAt(seconds, traits.gustiness) * traits.wind;
+        const { x, z } = camera.position;
+        // The gust front where the eye is, as the trees there sway with it and the ears hear it.
+        const gust = gustAtPoint(seconds, [x, z], veer, traits.gustiness);
+        const windSpeed = windSpeedOf(gust) * traits.wind;
         for (const axis of [0, 1] as const) {
             const moved = this.drift[axis] + windDirection[axis] * windSpeed * deltaSeconds;
             this.drift[axis] = ((moved % hazeBankPeriod) + hazeBankPeriod) % hazeBankPeriod;
@@ -108,8 +111,6 @@ export class WeatherRig {
         const strike = this.lightning.update(seconds, deltaSeconds, traits);
         showWeatherAir(this.shared, { traits, drift: this.drift, flash: this.lightning.flashAt(seconds) });
         const pixelAngle = (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, world.pixelHeight);
-        const { x, z } = camera.position;
-        const gust = gustAtPoint(seconds, [x, z], veer, traits.gustiness);
         const weather = { rain, dust: traits.dust, wind: traits.wind };
         const densityNear = (kind: ParticleKind) => {
             const { follows } = particleLooks[kind];

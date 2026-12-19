@@ -156,7 +156,8 @@ and showers come and go with it:
 - **Particles** are one instanced quad mesh per kind, a box of them wrapped round the eye and carried by the
   wind. They are drawn only where the atmosphere map says their kind is in the air, lit by the light field
   and the spots, and faded into the haze.
-  - Rain falls in fine, faint drops that show mostly in the lamplight.
+  - Rain falls in fine, faint drops that show mostly in the lamplight. Each gust that reaches the eye sweeps
+    it sideways, harder in a gale (`gustCarry`).
   - Sand blows low over the desert in gusts, with veils of fine dust dragged along the ground behind it, and
     leaves tumble across the fields and the fair.
   - Thistledown and grass seed hang over the forest, the fields and the fair. Fireflies blink in the forest.

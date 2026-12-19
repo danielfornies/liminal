@@ -26,6 +26,8 @@ export type ParticleLook = {
     velocity: Vec3;
     /** How much of the wind's speed carries them, where the wind reaches. */
     carried: number;
+    /** How much more of it carries them at the height of a gust than in a lull: rain sweeps sideways in gusts. */
+    gustCarry?: number;
     /** How far each wanders about its path, in metres, and how many times a second. */
     wander: number;
     wanderHertz: number;
@@ -62,6 +64,7 @@ export const particleLooks: Record<ParticleKind, ParticleLook> = {
         size: [0.0035, 0.32],
         velocity: [0, -9, 0],
         carried: 0.45,
+        gustCarry: 1.2,
         wander: 0,
         wanderHertz: 0,
         shape: 'streak',

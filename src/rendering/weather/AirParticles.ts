@@ -76,7 +76,7 @@ export class AirParticles {
             mesh.visible = state.densityNear(cloud.kind) * weathered > 0.001;
             if (!mesh.visible) continue;
 
-            const carried = state.windSpeed * state.windHere * look.carried;
+            const carried = state.windSpeed * state.windHere * look.carried * (1 + (look.gustCarry ?? 0) * state.gust);
             const motion: [number, number, number] = [
                 look.velocity[0] + windX * carried,
                 look.velocity[1],
