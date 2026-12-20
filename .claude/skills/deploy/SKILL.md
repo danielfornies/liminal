@@ -28,15 +28,19 @@ Deploys run from this laptop. A push publishes nothing, and the GitHub workflow 
    player cannot notice: refactors, tests, docs, tooling. Keep each bullet to a sentence or two.
 3. **Commit and push the notes** to `main`, with the message "Write down what this deploy changes in the
    release notes".
-4. **Ship.** `pnpm ship` takes a minute or two. It runs the tests only if `pnpm test:all` has not passed on
-   exactly these files, as when another session pushed since. It fails early without `az login` or Docker.
+4. **Ship.** `pnpm ship` first waits for the tests on GitHub, which the push in step 3 started, a few
+   minutes at most. The upload then takes a minute or two. It fails early without `gh auth login`,
+   `az login` or Docker.
 
 If you skip steps 2 and 3, `pnpm ship` writes the notes from the commit subjects instead. That is a fallback:
 the subjects are long and name every small change.
 
 `pnpm ship` stops with a message in these cases:
 
-- **The tests or the build failed.** Nothing was pushed or published. Fix them, push and ship again.
+- **The tests failed on GitHub, or the build failed.** Nothing was pushed or published. It prints the run's
+  link. Fix them, push and ship again.
+- **No test run on GitHub covers the commit.** It was never pushed, or the run was never started. Start one
+  with `gh workflow run test.yml` and ship again.
 - **`main` moved while it pushed its own release notes.** Run it again.
 - **Another deploy is running.** If none is, an earlier one was cut off: remove `.git/ship.lock`.
 - **`fetch-music.sh` failed.** The main checkout has no `public/music/`, and the key in

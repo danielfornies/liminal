@@ -19,6 +19,7 @@ import { ChunkContext } from '../ChunkContext';
 import { openSpanOf } from '../edgeFrame';
 import { maximumStepMeters } from '../elements/platforms';
 import { buildShell } from '../shell';
+import { roomsUnderTest, someRoomsOnly } from './roomsUnderTest';
 
 const playerRadius = 0.3;
 export const cellMeters = 0.2;
@@ -510,25 +511,30 @@ const checkOddity = (oddity: OddityId): void => {
 /** Every group of rooms checked, each named as its failures are. */
 const roomGroups: { title: string; check: () => void }[] = [
     // The house stands only beyond the bedroom door, walled in but for it: house.test.ts checks it there.
-    ...typedKeys(archetypes)
+    ...roomsUnderTest
         .filter((id) => id !== 'house')
         .map((id) => ({ title: `archetype ${id}`, check: () => checkRooms(id, () => buildEach(samples(id))) })),
-    ...typedKeys(archetypes)
+    ...roomsUnderTest
         .filter((id) => climbsIn(id, archetypes[id].zone))
         .map((id) => ({
             title: `climbing ${id}`,
             check: () => checkRooms(`climbing ${id}`, () => buildEach(climbingSamples(id))),
         })),
-    ...typedKeys(archetypes)
+    ...roomsUnderTest
         .filter((id) => archetypes[id].descender)
         .map((id) => ({
             title: `descending ${id}`,
             check: () => checkRooms(`descending ${id}`, () => buildEach(descendingSamples(id))),
         })),
-    ...oddityIds.map((oddity) => ({ title: `oddity ${oddity}`, check: () => checkOddity(oddity) })),
+    // An oddity is checked in rooms of every zone, so only when every room is.
+    ...(someRoomsOnly ? [] : oddityIds).map((oddity) => ({
+        title: `oddity ${oddity}`,
+        check: () => checkOddity(oddity),
+    })),
     // Nature never turns at home.
     ...zoneIds
         .filter((zone) => zone !== 'house' && zone !== 'bedroom' && zone !== 'realBedroom')
+        .filter((zone) => roomsUnderTest.some((id) => archetypes[id].zone === zone))
         .map((zone) => ({
             title: `overgrown ${zone}`,
             check: () => checkRooms(`overgrown ${zone}`, () => overgrownRooms(zone)),
@@ -547,7 +553,8 @@ export const checkRoomShare = (fileUrl: string): void => {
     const shares = shareFiles.length;
     if (!(share >= 1 && share <= shares)) throw new Error(`${fileUrl}: number the room files 1 to ${shares}`);
 
-    roomGroups.forEach((group, index) => {
-        if (index % shares === share - 1) describe(group.title, group.check);
-    });
+    const dealt = roomGroups.filter((_, index) => index % shares === share - 1);
+    for (const group of dealt) describe(group.title, group.check);
+    // Vitest fails a file with no tests, as this one is left when only some rooms are built.
+    if (dealt.length === 0) test.skip('builds no room of those under test', () => {});
 };

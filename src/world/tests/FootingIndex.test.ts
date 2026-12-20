@@ -1,10 +1,10 @@
 import { ChunkContext } from '../../construction/ChunkContext';
 import type { BatchedGeometry } from '../../construction/MeshBatcher';
 import { buildShell } from '../../construction/shell';
-import { type ArchetypeId, archetypes } from '../../design/archetypes';
+import { roomsUnderTest } from '../../construction/tests/roomsUnderTest';
+import { archetypes } from '../../design/archetypes';
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { typedKeys } from '../../shared/objects';
 import { FootingIndex } from '../FootingIndex';
 import { WorldLayout } from '../WorldLayout';
 import { chooseFloorRegion, regionHeight } from '../WorldPhysics';
@@ -64,7 +64,7 @@ describe('FootingIndex', () => {
 });
 
 describe('every archetype', () => {
-    test.each(typedKeys(archetypes) as ArchetypeId[])('%s has a known surface under most of its floor', (id) => {
+    test.each(roomsUnderTest)('%s has a known surface under most of its floor', (id) => {
         const layout = new WorldLayout(7, emptySave(), { zone: archetypes[id].zone, archetype: id });
         let known = 0;
         let total = 0;

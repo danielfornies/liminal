@@ -7,26 +7,26 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
 | File | What it does |
 | --- | --- |
 | `main.bicep` | The Static Web App and the music's storage account and container |
-| `ship.sh` | `pnpm ship`: tests and builds a fresh worktree of `origin/main`, writes release notes if none were, uploads, checks it is live |
+| `ship.sh` | `pnpm ship`: waits for GitHub's tests on `origin/main`, builds a fresh worktree of it, writes release notes if none were, uploads, checks it is live |
 | `deploy.sh` | Uploads a built `dist` with the deployment token |
-| `tested.sh` | `pnpm test:all`: every suite, remembering the files they passed on so `ship.sh` need not rerun them |
 | `upload-music.sh` | Mirrors `public/music/` into the private container and refreshes the deploy's read key |
 | `fetch-music.sh` | Downloads the music before a build that has none, and fails rather than ship the game silent |
-| `../.github/workflows/deploy.yml` | The same upload from GitHub, run by hand only: the tests in four shards, then fetch the music, build, upload |
+| `../.github/workflows/test.yml` | Every suite in four shards, on every push to any branch |
+| `../.github/workflows/deploy.yml` | The same upload from GitHub, run by hand only: `test.yml`, then fetch the music, build, upload |
 | `../CHANGELOG.md` | The release notes: what each deploy changed, for players, newest first |
 | `../staticwebapp.config.json` | The `noindex` header on every file |
 
 ## Rules
 
-- **Deploys run from the laptop.** Actions minutes on a private repository are billed, so a push runs no
-  workflow and publishes nothing. `pnpm ship` is the deploy. The workflow stays for when the laptop cannot
-  do it (`gh workflow run deploy.yml`), and neither writes release notes nor moves `live`.
+- **Deploys run from the laptop.** A push runs the tests and publishes nothing. `pnpm ship` is the deploy.
+  `deploy.yml` stays for when the laptop cannot do it (`gh workflow run deploy.yml`), and neither writes
+  release notes nor moves `live`.
 - **Deploy a commit, never the checkout.** `ship.sh` builds a fresh worktree of `origin/main`, so neither
   uncommitted work nor other sessions' half-finished edits reach the site. A lock in `.git/ship.lock`
   keeps two sessions from uploading at once.
-- **Tests run once per set of files.** `pnpm test:all` records the git tree it passed on in `.git/tested/`,
-  release notes left out. `ship.sh` runs the tests only for a tree not recorded there, as when another
-  session pushed after the last run.
+- **The tests run on GitHub, not the laptop.** The repository is public, so its runners cost nothing, and
+  `test.yml` runs every suite on every push. `ship.sh` waits for that run on the commit it deploys, or on
+  the newest earlier commit that differs from it only in `CHANGELOG.md`, and stops if it failed.
 - **The tag `live` marks what the site serves.** `ship.sh` moves it once the site serves the new build, so
   `git log live..origin/main` lists what is waiting to go out.
 - **Every deploy has release notes** at the top of `CHANGELOG.md`. The `deploy` skill writes them by hand.

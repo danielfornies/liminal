@@ -81,12 +81,12 @@ Without the files the game is silent of music and says so once in the console. T
 
 ## Hosting
 
-The game is a static build on an Azure Static Web App (Free plan, $0). Anyone with the link can play it, with no sign-in, but it is kept out of search engines. `pnpm ship` deploys it from the laptop: it tests and builds a clean copy of the newest commit on `origin/main`, uploads it and checks it is live. A push alone publishes nothing. What each deploy changed is in [`CHANGELOG.md`](CHANGELOG.md).
+The game is a static build on an Azure Static Web App (Free plan, $0). Anyone with the link can play it, with no sign-in, but it is kept out of search engines. `pnpm ship` deploys it from the laptop: once the tests have passed on GitHub, which runs them on every push, it builds a clean copy of the newest commit on `origin/main`, uploads it and checks it is live. A push alone publishes nothing. What each deploy changed is in [`CHANGELOG.md`](CHANGELOG.md).
 
 ```sh
 az group create -n liminal-rg -l eastus2                      # once
 az deployment group create -g liminal-rg -f infra/main.bicep  # once, and after editing it
-pnpm ship                                                     # test, build and publish origin/main
+pnpm ship                                                     # once GitHub's tests pass, build and publish origin/main
 ```
 
 The music store, its key, deploying by hand and the limits of the Free plan are in [`infra/AGENTS.md`](infra/AGENTS.md).
