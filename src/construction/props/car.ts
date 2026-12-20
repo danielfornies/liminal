@@ -770,68 +770,91 @@ export type CarExtra = 'ticket' | 'roofBox' | 'leaflets' | 'roofRack' | 'taxiSig
 /** Extras that fill the roof, leaving no flat of it to leave things on. */
 const crowdsRoof: readonly CarExtra[] = ['roofBox', 'roofRack', 'taxiSign'];
 
+/** A lidded box strapped across the roof of a car. */
+const drawRoofBox = (mesh: MeshBatcher): void => {
+    mesh.roundedBox('metalDark', [-0.4, 1.42, -0.8], [0.4, 1.55, 0.0], 0.03, 1);
+    mesh.box('metalDark', [-0.395, 1.5, -0.402], [0.395, 1.505, -0.398]);
+    for (const x of [-0.3, 0.3]) mesh.box('rubber', [x - 0.025, 1.415, -0.78], [x + 0.025, 1.425, -0.02]);
+    for (const z of [-0.65, -0.15]) mesh.box('rubber', [-0.42, 1.43, z - 0.012], [0.42, 1.46, z + 0.012]);
+};
+
+/** A roof rack on its rubber feet, with a plank, a pipe, a crate or nothing tied to it. */
+const drawRoofRack = (mesh: MeshBatcher, random: SeededRandom): void => {
+    for (const z of [-0.75, -0.05]) mesh.box('metalDark', [-0.55, 1.42, z - 0.02], [0.55, 1.455, z + 0.02]);
+    for (const x of [-0.5, 0.5]) mesh.box('metalDark', [x - 0.015, 1.455, -0.78], [x + 0.015, 1.47, -0.02]);
+    for (const [x, z] of [
+        [-0.55, -0.75],
+        [0.55, -0.75],
+        [-0.55, -0.05],
+        [0.55, -0.05],
+    ] as const)
+        mesh.box('rubber', [x - 0.025, 1.41, z - 0.03], [x + 0.025, 1.445, z + 0.03]);
+    const load = random.pick(['plank', 'pipe', 'crate', 'bare'] as const);
+    if (load === 'plank')
+        mesh.orientedBox(
+            'teak',
+            [random.range(-0.2, 0.2), 1.5, -0.4],
+            [0.2, 0.04, 2.4],
+            [0, random.range(-0.1, 0.1), 0],
+        );
+    else if (load === 'pipe') mesh.tube('metalRust', [0.2, 1.5, -1.5], [0.2, 1.5, 0.6], 0.05, 8);
+    else if (load === 'crate') mesh.box('cardboard', [-0.35, 1.47, -0.7], [0.3, 1.8, -0.1]);
+};
+
+/** A cab's lit sign on two feet on the roof. */
+const drawTaxiSign = (mesh: MeshBatcher): void => {
+    mesh.roundedBox('plasticWhite', [-0.25, 1.42, -0.42], [0.25, 1.54, -0.24], 0.03, 1);
+    mesh.box('plasticYellow', [-0.2, 1.46, -0.241], [0.2, 1.51, -0.239], ['n']);
+    mesh.box('plasticYellow', [-0.2, 1.46, -0.421], [0.2, 1.51, -0.419], ['s']);
+    mesh.box('metalDark', [-0.14, 1.475, -0.2405], [0.14, 1.495, -0.2395], ['n']);
+    for (const x of [-0.2, 0.2]) mesh.box('chrome', [x - 0.012, 1.405, -0.4], [x + 0.012, 1.425, -0.26]);
+};
+
+/** A traffic cone on a car's bonnet: someone put it there for a reason, and no one remembers what. */
+const drawBonnetCone = (mesh: MeshBatcher, random: SeededRandom): void => {
+    mesh.lathe(
+        'signOrange',
+        [random.range(-0.2, 0.2), 0.94, random.range(1.3, 1.7)],
+        [
+            [0, 0],
+            [0.1, 0],
+            [0.1, 0.02],
+            [0.05, 0.03],
+            [0.015, 0.3],
+            [0, 0.31],
+        ],
+        8,
+    );
+};
+
+/** Both wipers stood up off the glass, as if someone meant to clear it and never did. */
+const drawStoodUpWipers = (mesh: MeshBatcher): void => {
+    for (const x of [-0.35, 0.3]) {
+        mesh.orientedBox('metalDark', [x, 1.12, 0.78], [0.012, 0.012, 0.45], [0.53, 0, x > 0 ? -0.5 : 0.5]);
+        mesh.orientedBox('rubber', [x, 1.12, 0.78], [0.006, 0.006, 0.43], [0.53, 0, x > 0 ? -0.5 : 0.5]);
+    }
+};
+
 /** Something left on a car in its own frame: a ticket under the wiper, a box, a rack or a cab sign on the roof, a cone on the bonnet. */
 const drawExtra = (mesh: MeshBatcher, extra: CarExtra, random: SeededRandom): void => {
     if (extra === 'roofBox') {
-        mesh.roundedBox('metalDark', [-0.4, 1.42, -0.8], [0.4, 1.55, 0.0], 0.03, 1);
-        mesh.box('metalDark', [-0.395, 1.5, -0.402], [0.395, 1.505, -0.398]);
-        for (const x of [-0.3, 0.3]) mesh.box('rubber', [x - 0.025, 1.415, -0.78], [x + 0.025, 1.425, -0.02]);
-        for (const z of [-0.65, -0.15]) mesh.box('rubber', [-0.42, 1.43, z - 0.012], [0.42, 1.46, z + 0.012]);
+        drawRoofBox(mesh);
         return;
     }
     if (extra === 'roofRack') {
-        for (const z of [-0.75, -0.05]) mesh.box('metalDark', [-0.55, 1.42, z - 0.02], [0.55, 1.455, z + 0.02]);
-        for (const x of [-0.5, 0.5]) mesh.box('metalDark', [x - 0.015, 1.455, -0.78], [x + 0.015, 1.47, -0.02]);
-        for (const [x, z] of [
-            [-0.55, -0.75],
-            [0.55, -0.75],
-            [-0.55, -0.05],
-            [0.55, -0.05],
-        ] as const)
-            mesh.box('rubber', [x - 0.025, 1.41, z - 0.03], [x + 0.025, 1.445, z + 0.03]);
-        const load = random.pick(['plank', 'pipe', 'crate', 'bare'] as const);
-        if (load === 'plank')
-            mesh.orientedBox(
-                'teak',
-                [random.range(-0.2, 0.2), 1.5, -0.4],
-                [0.2, 0.04, 2.4],
-                [0, random.range(-0.1, 0.1), 0],
-            );
-        else if (load === 'pipe') mesh.tube('metalRust', [0.2, 1.5, -1.5], [0.2, 1.5, 0.6], 0.05, 8);
-        else if (load === 'crate') mesh.box('cardboard', [-0.35, 1.47, -0.7], [0.3, 1.8, -0.1]);
+        drawRoofRack(mesh, random);
         return;
     }
     if (extra === 'taxiSign') {
-        mesh.roundedBox('plasticWhite', [-0.25, 1.42, -0.42], [0.25, 1.54, -0.24], 0.03, 1);
-        mesh.box('plasticYellow', [-0.2, 1.46, -0.241], [0.2, 1.51, -0.239], ['n']);
-        mesh.box('plasticYellow', [-0.2, 1.46, -0.421], [0.2, 1.51, -0.419], ['s']);
-        mesh.box('metalDark', [-0.14, 1.475, -0.2405], [0.14, 1.495, -0.2395], ['n']);
-        for (const x of [-0.2, 0.2]) mesh.box('chrome', [x - 0.012, 1.405, -0.4], [x + 0.012, 1.425, -0.26]);
+        drawTaxiSign(mesh);
         return;
     }
     if (extra === 'bonnetCone') {
-        // Someone put it there for a reason; no one remembers what.
-        mesh.lathe(
-            'signOrange',
-            [random.range(-0.2, 0.2), 0.94, random.range(1.3, 1.7)],
-            [
-                [0, 0],
-                [0.1, 0],
-                [0.1, 0.02],
-                [0.05, 0.03],
-                [0.015, 0.3],
-                [0, 0.31],
-            ],
-            8,
-        );
+        drawBonnetCone(mesh, random);
         return;
     }
     if (extra === 'wipers') {
-        // Both wipers stood up off the glass, as if someone meant to clear it and never did.
-        for (const x of [-0.35, 0.3]) {
-            mesh.orientedBox('metalDark', [x, 1.12, 0.78], [0.012, 0.012, 0.45], [0.53, 0, x > 0 ? -0.5 : 0.5]);
-            mesh.orientedBox('rubber', [x, 1.12, 0.78], [0.006, 0.006, 0.43], [0.53, 0, x > 0 ? -0.5 : 0.5]);
-        }
+        drawStoodUpWipers(mesh);
         return;
     }
     // The windscreen falls from the roof at z 0.2 to the bonnet at z 0.95.

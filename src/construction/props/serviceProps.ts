@@ -797,6 +797,41 @@ export const addWetFloorSign = (context: ChunkContext, placement: PropPlacement)
         context.addCircleCollider([0, 0], 0.22);
     });
 
+/** A boiler's lid bolts, control panel, pipe stubs, pressure gauge and sight glass. */
+const drawBoilerFittings = (context: ChunkContext, radius: number, height: number): void => {
+    const { mesh } = context;
+    for (const bolt of [0, 1, 2, 3, 4, 5].map((step) => (step * Math.PI) / 3))
+        mesh.cylinder('chrome', [Math.cos(bolt) * 0.13, Math.sin(bolt) * 0.13], 0.012, [height + 0.04, height + 0.06], {
+            segments: 5,
+        });
+    mesh.box('metalDark', [-0.2, 0.32, radius + 0.05], [0.2, 0.36, radius + 0.058], ['n']);
+    mesh.box('signalAmber', [-0.04, 0.5, radius + 0.05], [0.04, 0.54, radius + 0.056]);
+    mesh.box('metalDark', [0.2, 0.4, radius + 0.04], [0.28, 0.66, radius + 0.075]);
+    mesh.box('metalDark', [-0.46, 0.58, radius - 0.05], [-0.34, 0.62, radius + 0.02]);
+    mesh.box('metalDark', [-0.46, 1.18, radius - 0.05], [-0.34, 1.22, radius + 0.02]);
+    for (const side of [-1, 1]) {
+        mesh.tube(
+            'metalDark',
+            [side * radius * 0.7, 0.5, -radius - 0.4],
+            [side * radius * 0.7, 0.5, -radius - 0.46],
+            0.075,
+            8,
+            true,
+        );
+        mesh.tube(
+            'metalDark',
+            [side * radius * 0.7, 0.5, -radius * 0.5 - 0.1],
+            [side * radius * 0.7, 0.5, -radius * 0.5 - 0.15],
+            0.07,
+            8,
+            true,
+        );
+    }
+    mesh.cylinder('brass', [0.35, radius - 0.06], 0.07, [1.0, 1.04], { segments: 12 });
+    mesh.disc('porcelain', [0.35, radius - 0.02], [0, 0.06], 1.041);
+    mesh.tube('glass', [-0.4, 0.6, radius - 0.03], [-0.4, 1.2, radius - 0.03], 0.012, 6);
+};
+
 /**
  * A boiler standing on a plinth: a fat insulated cylinder under a steel jacket, a gauge, a sight glass, a
  * burner hatch at +z and a flue to the ceiling. Some are lagged in cloth, some in paint, a few leak.
@@ -816,40 +851,7 @@ export const addBoiler = (context: ChunkContext, placement: PropPlacement, radiu
         mesh.cylinder('metalDark', [0, 0], radius + 0.015, [height - 0.05, height], { segments: 18 });
         mesh.cylinder('metalDark', [0, 0], radius + 0.015, [0.15, 0.2], { segments: 18 });
         mesh.cylinder('metalDark', [0, 0], 0.16, [height, height + 0.04], { segments: 10 });
-        for (const bolt of [0, 1, 2, 3, 4, 5].map((step) => (step * Math.PI) / 3))
-            mesh.cylinder(
-                'chrome',
-                [Math.cos(bolt) * 0.13, Math.sin(bolt) * 0.13],
-                0.012,
-                [height + 0.04, height + 0.06],
-                { segments: 5 },
-            );
-        mesh.box('metalDark', [-0.2, 0.32, radius + 0.05], [0.2, 0.36, radius + 0.058], ['n']);
-        mesh.box('signalAmber', [-0.04, 0.5, radius + 0.05], [0.04, 0.54, radius + 0.056]);
-        mesh.box('metalDark', [0.2, 0.4, radius + 0.04], [0.28, 0.66, radius + 0.075]);
-        mesh.box('metalDark', [-0.46, 0.58, radius - 0.05], [-0.34, 0.62, radius + 0.02]);
-        mesh.box('metalDark', [-0.46, 1.18, radius - 0.05], [-0.34, 1.22, radius + 0.02]);
-        for (const side of [-1, 1]) {
-            mesh.tube(
-                'metalDark',
-                [side * radius * 0.7, 0.5, -radius - 0.4],
-                [side * radius * 0.7, 0.5, -radius - 0.46],
-                0.075,
-                8,
-                true,
-            );
-            mesh.tube(
-                'metalDark',
-                [side * radius * 0.7, 0.5, -radius * 0.5 - 0.1],
-                [side * radius * 0.7, 0.5, -radius * 0.5 - 0.15],
-                0.07,
-                8,
-                true,
-            );
-        }
-        mesh.cylinder('brass', [0.35, radius - 0.06], 0.07, [1.0, 1.04], { segments: 12 });
-        mesh.disc('porcelain', [0.35, radius - 0.02], [0, 0.06], 1.041);
-        mesh.tube('glass', [-0.4, 0.6, radius - 0.03], [-0.4, 1.2, radius - 0.03], 0.012, 6);
+        drawBoilerFittings(context, radius, height);
         const flue = random.range(0.08, 0.12);
         mesh.cylinder('metalDark', [0, 0], flue, [height, context.ceilingHeight], { segments: 10 });
         for (const side of [-1, 1])

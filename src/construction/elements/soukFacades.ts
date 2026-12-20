@@ -412,45 +412,51 @@ const drawCorniceDentils = (site: FacadeSite, finish: Finish, span: Vec2, top: n
     mesh.box(finish.trim, [span[0] - 0.02, top + 0.45, -0.12], [span[1] + 0.02, top + 0.5, finish.face + 0.04]);
 };
 
+/** Stepped merlons along a roof, some knocked out, over a trimmed course. */
+const drawCrenelledParapet = (site: FacadeSite, finish: Finish, span: Vec2, top: number): void => {
+    const { mesh, random } = site;
+    const back = -site.backRoom;
+    mesh.box(
+        finish.render,
+        [span[0], top - 0.01, Math.max(back, -0.12)],
+        [span[1], top + 0.3, finish.face],
+        ['bottom'],
+    );
+    const count = Math.max(2, Math.round((span[1] - span[0]) / 0.62));
+    const step = (span[1] - span[0]) / count;
+    for (let merlon = 0; merlon < count; merlon++) {
+        if (random.chance(0.1)) continue;
+
+        const x = span[0] + (merlon + 0.5) * step;
+        mesh.box(
+            finish.render,
+            [x - step * 0.3, top + 0.3, -0.12],
+            [x + step * 0.3, top + 0.62, finish.face],
+            ['bottom'],
+        );
+        mesh.box(
+            finish.render,
+            [x - step * 0.16, top + 0.62, -0.12],
+            [x + step * 0.16, top + 0.85, finish.face],
+            ['bottom'],
+        );
+    }
+    mesh.box(
+        finish.trim,
+        [span[0], top + 0.3, Math.max(back, -0.12)],
+        [span[1], top + 0.33, finish.face + 0.03],
+        ['bottom'],
+    );
+};
+
 /** The parapet along the roof: stepped merlons, a row of beam ends under a rounded coping, or a plain cornice. */
 const drawParapet = (site: FacadeSite, finish: Finish, bay: Bay): number => {
     const { mesh, random } = site;
     const { top } = site;
-    const back = -site.backRoom;
     const span = bay.span;
     const kind = random.weighted({ crenels: 3, beams: 2.5, cornice: 2.5 });
     if (kind === 'crenels') {
-        mesh.box(
-            finish.render,
-            [span[0], top - 0.01, Math.max(back, -0.12)],
-            [span[1], top + 0.3, finish.face],
-            ['bottom'],
-        );
-        const count = Math.max(2, Math.round((span[1] - span[0]) / 0.62));
-        const step = (span[1] - span[0]) / count;
-        for (let merlon = 0; merlon < count; merlon++) {
-            if (random.chance(0.1)) continue;
-
-            const x = span[0] + (merlon + 0.5) * step;
-            mesh.box(
-                finish.render,
-                [x - step * 0.3, top + 0.3, -0.12],
-                [x + step * 0.3, top + 0.62, finish.face],
-                ['bottom'],
-            );
-            mesh.box(
-                finish.render,
-                [x - step * 0.16, top + 0.62, -0.12],
-                [x + step * 0.16, top + 0.85, finish.face],
-                ['bottom'],
-            );
-        }
-        mesh.box(
-            finish.trim,
-            [span[0], top + 0.3, Math.max(back, -0.12)],
-            [span[1], top + 0.33, finish.face + 0.03],
-            ['bottom'],
-        );
+        drawCrenelledParapet(site, finish, span, top);
         return top + 0.3;
     }
     if (kind === 'beams') {

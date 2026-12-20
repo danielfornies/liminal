@@ -144,20 +144,8 @@ export const addBladeSign = (
     );
 };
 
-/**
- * A glowing advert slab on `face`: a flat holographic panel in a dark frame, darker strokes laid across it
- * in an invented script, throwing its colour out over the street.
- */
-export const addAdvert = (
-    context: ChunkContext,
-    face: Face,
-    along: Vec2,
-    heights: Vec2,
-    color: HoloColor = context.random.pick(holoColors),
-    state: FixtureState = 'lit',
-): void => {
-    const { random } = context;
-    const [width, height] = [along[1] - along[0], heights[1] - heights[0]];
+/** An advert's dark frame, its brackets and the trim around its slab. */
+const drawAdvertFrame = (context: ChunkContext, face: Face, along: Vec2, heights: Vec2): void => {
     faceBox(
         context,
         'metalDark',
@@ -167,7 +155,6 @@ export const addAdvert = (
         [0, 0.5],
         [face.side],
     );
-    const middle: Vec2 = [(along[0] + along[1]) / 2, (heights[0] + heights[1]) / 2];
     const bracketHeights = [heights[0] - 0.12, heights[1] + 0.04];
     for (const x of [along[0] + 0.3, along[1] - 0.3])
         for (const y of bracketHeights)
@@ -208,6 +195,24 @@ export const addAdvert = (
         [0.5, 0.57],
         [face.side],
     );
+};
+
+/**
+ * A glowing advert slab on `face`: a flat holographic panel in a dark frame, darker strokes laid across it
+ * in an invented script, throwing its colour out over the street.
+ */
+export const addAdvert = (
+    context: ChunkContext,
+    face: Face,
+    along: Vec2,
+    heights: Vec2,
+    color: HoloColor = context.random.pick(holoColors),
+    state: FixtureState = 'lit',
+): void => {
+    const { random } = context;
+    const [width, height] = [along[1] - along[0], heights[1] - heights[0]];
+    drawAdvertFrame(context, face, along, heights);
+    const middle: Vec2 = [(along[0] + along[1]) / 2, (heights[0] + heights[1]) / 2];
     context.withDetail(
         'advertRivets',
         () => {
@@ -253,21 +258,8 @@ export const addAdvert = (
     }
 };
 
-/** A wall-hung air-conditioning box, its dark grille turned into the street. */
-export const addAirConditioner = (context: ChunkContext, face: Face, along: number, height: number): void => {
-    faceBox(context, 'metalPaint', face, [along - 0.55, along + 0.55], [height, height + 0.75], [0, 0.55], [face.side]);
-    faceQuad(context, 'darkPaint', face, [along - 0.45, along + 0.45], [height + 0.1, height + 0.65], 0.56);
-    context.mesh.tube(
-        'metalDark',
-        facePoint(face, along + 0.3, height, 0.1),
-        facePoint(face, along + 0.3, height - 1.1, 0.1),
-        0.025,
-        5,
-    );
-    for (let louvre = 0; louvre < 7; louvre++) {
-        const y = height + 0.14 + louvre * 0.075;
-        faceBox(context, 'metalDark', face, [along - 0.44, along + 0.44], [y, y + 0.02], [0.56, 0.6], [face.side]);
-    }
+/** An air conditioner's side rails and feet. */
+const drawAirConditionerRails = (context: ChunkContext, face: Face, along: number, height: number): void => {
     faceBox(
         context,
         'metalDark',
@@ -295,6 +287,10 @@ export const addAirConditioner = (context: ChunkContext, face: Face, along: numb
         [0, 0.3],
         [face.side],
     );
+};
+
+/** An air conditioner's switch plate, drip tray and drain pipe. */
+const drawAirConditionerFittings = (context: ChunkContext, face: Face, along: number, height: number): void => {
     faceBox(
         context,
         'metalDark',
@@ -331,50 +327,75 @@ export const addAirConditioner = (context: ChunkContext, face: Face, along: numb
     );
 };
 
-/** A pair of pipes climbing `face` to `top`, bracketed to it. */
-export const addPipeRiser = (context: ChunkContext, face: Face, along: number, top: number): void => {
+/** A wall-hung air-conditioning box, its dark grille turned into the street. */
+export const addAirConditioner = (context: ChunkContext, face: Face, along: number, height: number): void => {
+    faceBox(context, 'metalPaint', face, [along - 0.55, along + 0.55], [height, height + 0.75], [0, 0.55], [face.side]);
+    faceQuad(context, 'darkPaint', face, [along - 0.45, along + 0.45], [height + 0.1, height + 0.65], 0.56);
+    context.mesh.tube(
+        'metalDark',
+        facePoint(face, along + 0.3, height, 0.1),
+        facePoint(face, along + 0.3, height - 1.1, 0.1),
+        0.025,
+        5,
+    );
+    for (let louvre = 0; louvre < 7; louvre++) {
+        const y = height + 0.14 + louvre * 0.075;
+        faceBox(context, 'metalDark', face, [along - 0.44, along + 0.44], [y, y + 0.02], [0.56, 0.6], [face.side]);
+    }
+    drawAirConditionerRails(context, face, along, height);
+    drawAirConditionerFittings(context, face, along, height);
+};
+
+/** One pipe of a riser, with its wall brackets and collars. */
+const drawRiserPipe = (context: ChunkContext, face: Face, along: number, top: number, offset: number): void => {
     const { mesh } = context;
-    for (const offset of [0, 0.32]) {
-        mesh.tube(
-            'metalRust',
-            facePoint(face, along + offset, 0, 0.14),
-            facePoint(face, along + offset, top, 0.14),
-            0.07,
-            8,
+    mesh.tube(
+        'metalRust',
+        facePoint(face, along + offset, 0, 0.14),
+        facePoint(face, along + offset, top, 0.14),
+        0.07,
+        8,
+    );
+    for (let height = 2; height < top; height += 5)
+        mesh.box(
+            'metalDark',
+            facePoint(face, along + offset - 0.08, height, 0),
+            facePoint(face, along + offset + 0.08, height + 0.08, 0.2),
+            [face.side],
         );
-        for (let height = 2; height < top; height += 5)
-            mesh.box(
-                'metalDark',
-                facePoint(face, along + offset - 0.08, height, 0),
-                facePoint(face, along + offset + 0.08, height + 0.08, 0.2),
-                [face.side],
-            );
-        for (let height = 3.5; height < top - 0.5; height += 5) {
-            mesh.tube(
-                'metalDark',
-                facePoint(face, along + offset, height, 0.14),
-                facePoint(face, along + offset, height + 0.07, 0.14),
-                0.1,
-                8,
-                true,
-            );
-            mesh.tube(
-                'metalDark',
-                facePoint(face, along + offset, height + 0.35, 0.14),
-                facePoint(face, along + offset, height + 0.42, 0.14),
-                0.1,
-                8,
-                true,
-            );
-        }
+    for (let height = 3.5; height < top - 0.5; height += 5) {
         mesh.tube(
             'metalDark',
-            facePoint(face, along + offset, top, 0.14),
-            facePoint(face, along + offset, top + 0.05, 0.14),
+            facePoint(face, along + offset, height, 0.14),
+            facePoint(face, along + offset, height + 0.07, 0.14),
             0.1,
             8,
             true,
         );
+        mesh.tube(
+            'metalDark',
+            facePoint(face, along + offset, height + 0.35, 0.14),
+            facePoint(face, along + offset, height + 0.42, 0.14),
+            0.1,
+            8,
+            true,
+        );
+    }
+    mesh.tube(
+        'metalDark',
+        facePoint(face, along + offset, top, 0.14),
+        facePoint(face, along + offset, top + 0.05, 0.14),
+        0.1,
+        8,
+        true,
+    );
+};
+
+/** A pair of pipes climbing `face` to `top`, bracketed to it. */
+export const addPipeRiser = (context: ChunkContext, face: Face, along: number, top: number): void => {
+    const { mesh } = context;
+    for (const offset of [0, 0.32]) {
+        drawRiserPipe(context, face, along, top, offset);
     }
     const mid = Math.min(top * 0.5, 4);
     mesh.tube('metalRust', facePoint(face, along, mid, 0.14), facePoint(face, along + 0.32, mid, 0.14), 0.03, 5);
@@ -514,6 +535,32 @@ export const addSteamVent = (context: ChunkContext, position: Vec2): void => {
     }
 };
 
+/** A food stall's pots, jars, shelves and floor mats. */
+const drawFoodStallCounter = (context: ChunkContext): void => {
+    const { mesh } = context;
+    for (const x of [-0.8, 0.5]) {
+        mesh.cylinder('chrome', [x, -0.15], 0.24, [1, 1.3], { segments: 12 });
+        mesh.cylinder('metalDark', [x, -0.15], 0.255, [1.3, 1.34], { segments: 12 });
+        mesh.cylinder('metalDark', [x, -0.15], 0.25, [1.0, 1.03], { segments: 12 });
+        mesh.tube('metalDark', [x + 0.18, 1.2, -0.15], [x + 0.28, 1.22, -0.15], 0.012, 4);
+        mesh.tube('metalDark', [x - 0.18, 1.2, -0.15], [x - 0.28, 1.22, -0.15], 0.012, 4);
+    }
+    mesh.tube('chrome', [-0.2, 1.32, -0.15], [-0.1, 1.5, 0.05], 0.01, 4);
+    mesh.sphere('chrome', [-0.1, 1.5, 0.05], 0.03, 5);
+    mesh.box('metalDark', [-1.4, 1.3, 0.7], [1.4, 1.34, 0.9]);
+    mesh.box('metalDark', [-1.4, 1.65, 0.7], [1.4, 1.69, 0.9]);
+    for (let jar = 0; jar < 9; jar++) {
+        const x = -1.2 + jar * 0.3;
+        mesh.cylinder(jar % 3 === 0 ? 'plasticRed' : 'glass', [x, 0.8], 0.07, [1.34, 1.48], { segments: 6 });
+        mesh.cylinder('metalDark', [x, 0.8], 0.073, [1.48, 1.5], { segments: 6 });
+        if (jar % 2 === 0) mesh.cylinder('cardboard', [x, 0.8], 0.06, [1.69, 1.82], { segments: 6 });
+    }
+    mesh.box('plasticWhite', [-0.5, 1.5, 0.89], [0.5, 1.85, 0.9], ['s']);
+    for (const x of [-1.5, 1.5]) mesh.tube('metalDark', [x, 2.3, -0.5], [x * 1.1, 2.15, -0.9], 0.015, 4);
+    for (const x of [-1.2, -0.4, 0.4, 1.2]) mesh.box('metalDark', [x - 0.15, 0, -0.45], [x + 0.15, 0.04, -0.47]);
+    mesh.box('rubber', [-1.3, 1, -0.4], [1.3, 1.012, 0.05]);
+};
+
 /**
  * A food stall under a lit plastic awning, its back to +z: a counter with steaming pots, a strip of warm
  * bulbs, a small neon over the edge, and stools in front of it, which can be sat on.
@@ -547,27 +594,7 @@ export const addFoodStall = (context: ChunkContext, placement: PropPlacement, st
         addGlow(context, neon, { behavior: { kind: 'buzz' }, lightPosition: [0, 2.5, -1.4], candela: 8 }, (slot) =>
             mesh.box(slot, [-0.9, 2.28, -0.93], [0.9, 2.34, -0.9]),
         );
-        for (const x of [-0.8, 0.5]) {
-            mesh.cylinder('chrome', [x, -0.15], 0.24, [1, 1.3], { segments: 12 });
-            mesh.cylinder('metalDark', [x, -0.15], 0.255, [1.3, 1.34], { segments: 12 });
-            mesh.cylinder('metalDark', [x, -0.15], 0.25, [1.0, 1.03], { segments: 12 });
-            mesh.tube('metalDark', [x + 0.18, 1.2, -0.15], [x + 0.28, 1.22, -0.15], 0.012, 4);
-            mesh.tube('metalDark', [x - 0.18, 1.2, -0.15], [x - 0.28, 1.22, -0.15], 0.012, 4);
-        }
-        mesh.tube('chrome', [-0.2, 1.32, -0.15], [-0.1, 1.5, 0.05], 0.01, 4);
-        mesh.sphere('chrome', [-0.1, 1.5, 0.05], 0.03, 5);
-        mesh.box('metalDark', [-1.4, 1.3, 0.7], [1.4, 1.34, 0.9]);
-        mesh.box('metalDark', [-1.4, 1.65, 0.7], [1.4, 1.69, 0.9]);
-        for (let jar = 0; jar < 9; jar++) {
-            const x = -1.2 + jar * 0.3;
-            mesh.cylinder(jar % 3 === 0 ? 'plasticRed' : 'glass', [x, 0.8], 0.07, [1.34, 1.48], { segments: 6 });
-            mesh.cylinder('metalDark', [x, 0.8], 0.073, [1.48, 1.5], { segments: 6 });
-            if (jar % 2 === 0) mesh.cylinder('cardboard', [x, 0.8], 0.06, [1.69, 1.82], { segments: 6 });
-        }
-        mesh.box('plasticWhite', [-0.5, 1.5, 0.89], [0.5, 1.85, 0.9], ['s']);
-        for (const x of [-1.5, 1.5]) mesh.tube('metalDark', [x, 2.3, -0.5], [x * 1.1, 2.15, -0.9], 0.015, 4);
-        for (const x of [-1.2, -0.4, 0.4, 1.2]) mesh.box('metalDark', [x - 0.15, 0, -0.45], [x + 0.15, 0.04, -0.47]);
-        mesh.box('rubber', [-1.3, 1, -0.4], [1.3, 1.012, 0.05]);
+        drawFoodStallCounter(context);
         context.addBoxCollider({ x0: -1.5, z0: -0.55, x1: 1.5, z1: 1.05 });
         for (let stool = 0; stool < stools; stool++) {
             const x = (stool - (stools - 1) / 2) * 0.95 + random.range(-0.1, 0.1);
@@ -650,6 +677,41 @@ export const addGrating = (context: ChunkContext, rect: Rect, height: number, th
     );
 };
 
+/** A noodle bar's stock pot, bowls, bottles and feet. */
+const drawNoodleBarCounter = (context: ChunkContext, half: number, stools: number): void => {
+    const { mesh } = context;
+    mesh.cylinder('chrome', [-half * 0.4, -0.15], 0.22, [1.0, 1.3], { segments: 12 });
+    mesh.cylinder('metalDark', [-half * 0.4, -0.15], 0.235, [1.3, 1.34], { segments: 12 });
+    mesh.tube('metalDark', [-half * 0.4 + 0.2, 1.2, -0.15], [-half * 0.4 + 0.3, 1.22, -0.15], 0.012, 4);
+    mesh.tube('metalDark', [-half * 0.4 - 0.2, 1.2, -0.15], [-half * 0.4 - 0.3, 1.22, -0.15], 0.012, 4);
+    mesh.box('metalDark', [-half, 1.35, -0.54], [half, 1.39, -0.4]);
+    for (let bowl = 0; bowl < stools; bowl++) {
+        const x = (bowl - (stools - 1) / 2) * 0.9;
+        mesh.lathe(
+            'plasticWhite',
+            [x, 1.0, 0.0],
+            [
+                [0, 0],
+                [0.04, 0],
+                [0.06, 0.02],
+                [0.11, 0.1],
+                [0.12, 0.11],
+                [0.105, 0.11],
+                [0.055, 0.04],
+                [0, 0.035],
+            ],
+            9,
+        );
+        mesh.tube('teak', [x + 0.05, 1.12, -0.02], [x + 0.14, 1.0, 0.1], 0.004, 3);
+    }
+    for (let bottle = 0; bottle < 4; bottle++)
+        mesh.cylinder(bottle % 2 ? 'bottle' : 'plasticRed', [-half + 0.2 + bottle * 0.12, -0.4], 0.03, [1.39, 1.55], {
+            segments: 6,
+        });
+    mesh.box('metalDark', [half - 0.45, 1.0, -0.42], [half - 0.15, 1.12, -0.3]);
+    for (const x of [-half - 0.05, half + 0.05]) mesh.box('metalDark', [x - 0.03, 0, -0.5], [x + 0.03, 0.12, 0.2]);
+};
+
 /**
  * A noodle bar, counter to -z and its customers on +z: an indigo or crimson curtain across the front, a
  * steaming pot, a paper lantern, and stools to sit on. Its sign is a glyph and spells nothing.
@@ -668,40 +730,7 @@ export const addNoodleBar = (context: ChunkContext, placement: PropPlacement, st
             const x = -half + 0.05 + strip * 0.45;
             mesh.box(curtain, [x, 1.65, 0.0], [x + 0.4, 2.4, 0.015]);
         }
-        mesh.cylinder('chrome', [-half * 0.4, -0.15], 0.22, [1.0, 1.3], { segments: 12 });
-        mesh.cylinder('metalDark', [-half * 0.4, -0.15], 0.235, [1.3, 1.34], { segments: 12 });
-        mesh.tube('metalDark', [-half * 0.4 + 0.2, 1.2, -0.15], [-half * 0.4 + 0.3, 1.22, -0.15], 0.012, 4);
-        mesh.tube('metalDark', [-half * 0.4 - 0.2, 1.2, -0.15], [-half * 0.4 - 0.3, 1.22, -0.15], 0.012, 4);
-        mesh.box('metalDark', [-half, 1.35, -0.54], [half, 1.39, -0.4]);
-        for (let bowl = 0; bowl < stools; bowl++) {
-            const x = (bowl - (stools - 1) / 2) * 0.9;
-            mesh.lathe(
-                'plasticWhite',
-                [x, 1.0, 0.0],
-                [
-                    [0, 0],
-                    [0.04, 0],
-                    [0.06, 0.02],
-                    [0.11, 0.1],
-                    [0.12, 0.11],
-                    [0.105, 0.11],
-                    [0.055, 0.04],
-                    [0, 0.035],
-                ],
-                9,
-            );
-            mesh.tube('teak', [x + 0.05, 1.12, -0.02], [x + 0.14, 1.0, 0.1], 0.004, 3);
-        }
-        for (let bottle = 0; bottle < 4; bottle++)
-            mesh.cylinder(
-                bottle % 2 ? 'bottle' : 'plasticRed',
-                [-half + 0.2 + bottle * 0.12, -0.4],
-                0.03,
-                [1.39, 1.55],
-                { segments: 6 },
-            );
-        mesh.box('metalDark', [half - 0.45, 1.0, -0.42], [half - 0.15, 1.12, -0.3]);
-        for (const x of [-half - 0.05, half + 0.05]) mesh.box('metalDark', [x - 0.03, 0, -0.5], [x + 0.03, 0.12, 0.2]);
+        drawNoodleBarCounter(context, half, stools);
         addGlow(
             context,
             'paperLantern',

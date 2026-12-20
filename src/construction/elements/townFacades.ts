@@ -197,6 +197,40 @@ const drawStallPanels = (site: FacadeSite, finish: Finish, window: Vec2, [street
     }
 };
 
+/** A shop window: its stallriser, the glass, its mullions and transom, and boards across it where it is shut. */
+const drawShopWindow = (site: FacadeSite, finish: Finish, bay: Bay, window: Vec2, head: number): void => {
+    const { mesh, random } = site;
+    const { street, base } = bay;
+    const { face, paint } = finish;
+    mesh.box(paint, [window[0], base - 0.5, 0], [window[1], street + 0.6, face + 0.1]);
+    mesh.box(finish.trim, [window[0] - 0.02, street + 0.6, 0], [window[1] + 0.02, street + 0.66, face + 0.13]);
+    const glass = random.weighted({ dark: 4, whitewashed: 1.2, boarded: 1.6 });
+    mesh.box(
+        glass === 'whitewashed' ? 'plaster' : 'darkWindow',
+        [window[0], street + 0.66, 0],
+        [window[1], head, face + 0.02],
+    );
+    const panes = Math.max(1, Math.round((window[1] - window[0]) / 1.1));
+    for (let pane = 0; pane <= panes; pane++) {
+        const mx = window[0] + ((window[1] - window[0]) * pane) / panes;
+        mesh.box(paint, [mx - 0.035, street + 0.66, face + 0.02], [mx + 0.035, head, face + 0.08]);
+    }
+    mesh.box(paint, [window[0], street + 2.05, face + 0.02], [window[1], street + 2.11, face + 0.08]);
+    drawStallPanels(site, finish, window, [street, panes]);
+    if (glass === 'boarded')
+        for (let board = 0; board < 6; board++) {
+            if (random.chance(0.18)) continue;
+
+            const y = street + 0.85 + board * 0.3;
+            mesh.orientedBox(
+                'plankOld',
+                [(window[0] + window[1]) / 2, y, face + 0.1],
+                [window[1] - window[0] + 0.15, 0.2, 0.025],
+                [0, 0, random.range(-0.05, 0.05)],
+            );
+        }
+};
+
 /**
  * A shopfront over the ground floor of `span`: pilasters and consoles, a fascia with its sign, a door at
  * one end with a fanlight, and the window, its glass dark, whitewashed over or boarded up.
@@ -234,34 +268,7 @@ const drawShopfront = (site: FacadeSite, finish: Finish, bay: Bay): void => {
     drawShopMouldings(site, finish, [x0, x1], head);
     if (window[1] - window[0] < 0.6) return;
 
-    // The stallriser, the glass, its mullions and transom.
-    mesh.box(paint, [window[0], base - 0.5, 0], [window[1], street + 0.6, face + 0.1]);
-    mesh.box(finish.trim, [window[0] - 0.02, street + 0.6, 0], [window[1] + 0.02, street + 0.66, face + 0.13]);
-    const glass = random.weighted({ dark: 4, whitewashed: 1.2, boarded: 1.6 });
-    mesh.box(
-        glass === 'whitewashed' ? 'plaster' : 'darkWindow',
-        [window[0], street + 0.66, 0],
-        [window[1], head, face + 0.02],
-    );
-    const panes = Math.max(1, Math.round((window[1] - window[0]) / 1.1));
-    for (let pane = 0; pane <= panes; pane++) {
-        const mx = window[0] + ((window[1] - window[0]) * pane) / panes;
-        mesh.box(paint, [mx - 0.035, street + 0.66, face + 0.02], [mx + 0.035, head, face + 0.08]);
-    }
-    mesh.box(paint, [window[0], street + 2.05, face + 0.02], [window[1], street + 2.11, face + 0.08]);
-    drawStallPanels(site, finish, window, [street, panes]);
-    if (glass === 'boarded')
-        for (let board = 0; board < 6; board++) {
-            if (random.chance(0.18)) continue;
-
-            const y = street + 0.85 + board * 0.3;
-            mesh.orientedBox(
-                'plankOld',
-                [(window[0] + window[1]) / 2, y, face + 0.1],
-                [window[1] - window[0] + 0.15, 0.2, 0.025],
-                [0, 0, random.range(-0.05, 0.05)],
-            );
-        }
+    drawShopWindow(site, finish, bay, window, head);
 };
 
 /** The brass kick plate, letterbox and pull of a shop door, and the panel mouldings of its lower leaf. */
