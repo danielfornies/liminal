@@ -47,7 +47,7 @@ import { sweepArchetypes } from './sweeps';
 /**
  * An archetype that first climbs to any raised opening it is not built to reach itself (see
  * {@link climbToRaisedOpenings}), and once its room is built, raises its zone's order along a hall's walls
- * (see {@link raiseWallOrder}), now and then raises a dais on its floor (see {@link raiseDais}), lets its
+ * (see {@link raiseWallOrder}), raises a dais where one belongs (see {@link raiseDais}), lets its
  * zone dress it (see {@link dressRoom}), leaves things on its furniture's tops (see {@link leaveThingsBehind}),
  * on open land lets the ground grow grass and moss (see {@link coverGround}), and where the world frays lets
  * nature grow into it (see {@link overgrowRoom}).
