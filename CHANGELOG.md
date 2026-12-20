@@ -2,6 +2,16 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 20 December 2026, 14:00
+
+- The megastructure goes on without end. Some of its halls open overhead, so you look up through the roof
+  onto storey after storey of slab and colossal pylons, a few windows and seams of cold light still burning,
+  until the haze closes over them. Some of its chasms and pits have no bottom, and the structure goes on
+  below them too. Its haze is thinner, so you see further.
+- The low platforms a step or two up stand only where one belongs: under a throne, an altar or a bed of
+  state, as a stage in a music salon, a bar or a lecture theatre, as a podium in the showrooms, and as a
+  terrace by a lido or a monument. Ordinary rooms no longer have them.
+
 ## 20 December 2026, 13:55
 
 - The caldarium's great vault now rests on two marble arcades, with an aisle beyond each, instead of hanging
