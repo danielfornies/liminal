@@ -6,7 +6,15 @@ import { emptySave, parseSave } from '../../world/worldSave';
 import { districtOf, proceduralZone } from '../../world/zoneMap';
 import { archetypes } from '../archetypes';
 import { planDoor } from '../doors';
-import { type JourneyPlan, journeyConfig, journeyEditions, journeyPlan, latestJourney, placeOf } from '../journey';
+import {
+    type JourneyPlan,
+    journeyConfig,
+    journeyEditions,
+    journeyPlan,
+    latestJourney,
+    placeOf,
+    useJourneyEdition,
+} from '../journey';
 import { addOddities } from '../oddities';
 import { type DreamStep, defaultDream, defaultPreset, presetDream, presetIds, useDream, worldPreset } from '../presets';
 import { transitionConfig } from '../transitions';
@@ -23,15 +31,14 @@ const coordinatesOf = (key: string): ChunkCoordinates => {
 };
 
 describe('the journey', () => {
-    test('sets off out of the bedroom door and runs a long way to its far end', () => {
+    test('sets off out of the bedroom door and runs a long way through every family to its far end', () => {
         for (const seed of seeds) {
             const plan = journeyPlan(seed);
-            const { length, families } = journeyEditions[latestJourney];
+            const { length } = journeyEditions[latestJourney];
             expect(plan.edition).toBe(latestJourney);
             expect(plan.length).toBeGreaterThanOrEqual(length[0]);
             expect(plan.length).toBeLessThanOrEqual(length[1]);
-            expect(plan.stretches.length).toBeGreaterThanOrEqual(families[0]);
-            expect(plan.stretches.length).toBeLessThanOrEqual(families[1]);
+            expect(new Set(familiesOf(plan)).size).toBe(Object.keys(regionConfig.families).length);
             // The bedroom door faces north, towards -z.
             const end = plan.spine[plan.spine.length - 1];
             expect(end.z).toBeLessThan(-plan.length * 0.6);
@@ -138,14 +145,15 @@ describe('dead ends', () => {
                 for (const chunk of deadEnd.chunks.slice(0, -1)) expect(layout.chunk(chunk).zone).toBe(theme);
                 if (layout.chunk(deadEnd.terminus).zone !== theme) glimpses++;
             }
-            const terminus = plan.deadEnds[0].terminus;
-            const info = layout.commitInfo(terminus);
-            const context = new ChunkContext(info);
-            archetypes[info.record.archetype].build(context);
-            expect(addOddities(context).length).toBeGreaterThan(0);
+            for (const { terminus } of plan.deadEnds) {
+                const info = layout.commitInfo(terminus);
+                const context = new ChunkContext(info);
+                archetypes[info.record.archetype].build(context);
+                expect(addOddities(context).length, `seed ${seed}, ${info.record.archetype}`).toBeGreaterThan(0);
+            }
         }
         expect(glimpses).toBeGreaterThan(0);
-    }, 60_000);
+    }, 300_000);
 });
 
 describe('worlds planned by an earlier edition of the journey', () => {
@@ -168,6 +176,7 @@ describe('worlds planned by an earlier edition of the journey', () => {
         const reopened = new WorldLayout(seed, parseSave(stored));
         expect(journeyPlan(seed)).toBe(short);
         expect(reopened.exit).toEqual(exit);
+        useJourneyEdition(seed, latestJourney);
     }, 60_000);
 });
 
@@ -198,7 +207,7 @@ describe('worlds from before there were journeys', () => {
 });
 
 describe('worlds of a preset', () => {
-    test('walk only through the families of their preset, from the one it starts with', () => {
+    test('walk through every family of their preset and no other, from the one it starts with', () => {
         for (const preset of presetIds.filter((id) => id !== defaultPreset)) {
             const { start, families } = worldPreset(preset);
             const own = new Set(Object.keys(families));
@@ -210,8 +219,7 @@ describe('worlds of a preset', () => {
                     expect(families[0]).toBe(start);
                     expect(new Set(families).size).toBe(families.length);
                     expect(families.every((family) => own.has(family))).toBe(true);
-                    // A preset of few families walks through all of them.
-                    if (own.size <= journeyEditions[latestJourney].families[0]) expect(families).toHaveLength(own.size);
+                    expect(families).toHaveLength(own.size);
                     for (const [key, place] of plan.places) {
                         if (place.along < 8) continue;
                         const { family } = districtOf(seed, coordinatesOf(key));

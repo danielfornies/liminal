@@ -29,8 +29,10 @@ describe('stand-ins', () => {
 
     test('a place seen from afar is not decided by being seen', () => {
         const layout = new WorldLayout(9, emptySave());
+        // Planning the journey, the first time the world is played, saves what it opens and levels.
+        void layout.exit;
+        const planned = JSON.stringify(layout.save);
         for (const coordinates of chunks) drawn(layout, coordinates);
-        expect(Object.keys(layout.save.chunks)).toHaveLength(0);
-        expect(Object.keys(layout.save.edges)).toHaveLength(0);
+        expect(JSON.stringify(layout.save)).toBe(planned);
     });
 });

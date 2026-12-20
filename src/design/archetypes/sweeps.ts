@@ -523,14 +523,17 @@ export const sweepArchetypes = {
         spacing: 3.6,
         odds: failing,
     }),
-    nightPoolSweep: sweep('nightPools', 'Curving pool corridor', {
-        forms: { curve: 3, round: 1 },
-        width: [3, 4.4],
-        lamp: 'bulb',
-        spacing: 6,
-        odds: neglected,
-        bulb: 'coldLight',
-    }),
+    nightPoolSweep: {
+        ...sweep('nightPools', 'Curving pool corridor', {
+            forms: { curve: 3, round: 1 },
+            width: [3, 4.4],
+            lamp: 'bulb',
+            spacing: 6,
+            odds: neglected,
+            bulb: 'coldLight',
+        }),
+        holdsOddities: false,
+    },
     saunaSweep: sweep('sauna', 'Bent timber passage', {
         forms: { curve: 3, angled: 1 },
         width: [1.6, 2.2],
@@ -580,14 +583,17 @@ export const sweepArchetypes = {
         spacing: 4,
         odds: neglected,
     }),
-    sewerSweep: sweep('sewer', 'Bending tunnel', {
-        forms: { curve: 3, angled: 1 },
-        width: [2.4, 3.4],
-        lamp: 'wallBulb',
-        spacing: 7,
-        odds: neglected,
-        bulb: 'sewerLamp',
-    }),
+    sewerSweep: {
+        ...sweep('sewer', 'Bending tunnel', {
+            forms: { curve: 3, angled: 1 },
+            width: [2.4, 3.4],
+            lamp: 'wallBulb',
+            spacing: 7,
+            odds: neglected,
+            bulb: 'sewerLamp',
+        }),
+        holdsOddities: false,
+    },
     amberSweep: sweep('amberHalls', 'Curving stone passage', {
         forms: { curve: 2, angled: 1, round: 1 },
         width: [3, 5],

@@ -107,6 +107,12 @@ export type Crossing = { level: number; raised: boolean; sunk?: boolean };
 export type LayoutOverrides = { zone?: ZoneId; archetype?: ArchetypeId; mood?: Mood; overgrowth?: number };
 
 /** The odds of a room, turned about: the rarer a room is among its zone's, the likelier it comes up. */
+/** The odds of the rooms that leave floor for something strange, or all of them where none does. */
+const roomForOddities = (odds: Partial<Record<ArchetypeId, number>>): Partial<Record<ArchetypeId, number>> => {
+    const roomy = typedEntries(odds).filter(([id, weight]) => weight && archetypes[id].holdsOddities !== false);
+    return roomy.length ? Object.fromEntries(roomy) : odds;
+};
+
 const rarestFirst = <K extends string>(odds: Partial<Record<K, number>>): Partial<Record<K, number>> =>
     Object.fromEntries(typedEntries(odds).map(([id, weight]) => [id, weight ? 1 / weight : 0])) as Partial<
         Record<K, number>
@@ -677,59 +683,18 @@ export class WorldLayout {
     }
 
     /**
-     * Plans the journey for a new world and returns its exit. Finds every room of the band within reach of
-     * the bedroom by the rules; where they leave the far end out of reach, opens, one at a time, the wall
-     * nearest it that two rooms on the band could cross, until it is in reach. Those openings are saved.
-     * Then picks the exit among the rooms in reach: most often at the far end, otherwise anywhere in the
-     * later part of the band, never where anything is already decided, and level with its neighbours
-     * where it can be.
+     * Plans the journey for a new world and returns its exit. Reaches the band's far end from the bedroom
+     * (`reachFarEnd`), then picks the exit among the rooms in reach: most often at the far end, otherwise
+     * anywhere in the later part of the band, never where anything is already decided, and level with its
+     * neighbours where it can be.
      */
     private planJourney(plan: JourneyPlan): ChunkCoordinates {
-        const reached = new Map<string, ChunkCoordinates>();
-        const flood = (from: ChunkCoordinates) => {
-            const queue = [from];
-            reached.set(chunkKey(from), from);
-            while (queue.length) {
-                const chunk = queue.pop() as ChunkCoordinates;
-                for (const side of sides) {
-                    const neighbor = neighborOf(chunk, side);
-                    const key = chunkKey(neighbor);
-                    if (reached.has(key) || !placeOf(plan, neighbor)) continue;
-                    if (this.edge(edgeKey(chunk, side)).kind === 'wall') continue;
-                    reached.set(key, neighbor);
-                    queue.push(neighbor);
-                }
-            }
-        };
-        flood(bedroomConfig.chunk);
-
         const { tipDepth, farEndOdds, elsewhereFrom } = journeyConfig.exit;
         const onBand = (chunk: ChunkCoordinates) => {
             const place = placeOf(plan, chunk);
             return place && place.deadEnd === undefined ? place : undefined;
         };
-        const furthest = Math.max(
-            ...[...plan.places.values()].filter((place) => place.deadEnd === undefined).map(({ along }) => along),
-        );
-        const reachedFurthest = () => Math.max(0, ...[...reached.values()].map((chunk) => onBand(chunk)?.along ?? 0));
-        for (let guard = 0; guard < 400 && reachedFurthest() < furthest - tipDepth; guard++) {
-            let best: { key: string; to: ChunkCoordinates; along: number } | undefined;
-            for (const chunk of reached.values()) {
-                for (const side of sides) {
-                    const to = neighborOf(chunk, side);
-                    const place = onBand(to);
-                    if (!place || reached.has(chunkKey(to)) || (best && place.along <= best.along)) continue;
-                    const key = edgeKey(chunk, side);
-                    if (this.sealed(key) || !this.crossing(chunk, to)) continue;
-                    best = { key, to, along: place.along };
-                }
-            }
-            if (!best) best = this.bridgeCliff(reached, onBand);
-            if (!best) break;
-            this.save.edges[best.key] = this.openedEdge(best.key);
-            flood(best.to);
-        }
-
+        const reached = this.reachFarEnd(plan, onBand);
         const random = new SeededRandom(hash(this.seed, 'exit'));
         const origin = bedroomConfig.chunk;
         const decided = (chunk: ChunkCoordinates) =>
@@ -766,14 +731,72 @@ export class WorldLayout {
     }
 
     /**
-     * Where no wall on the way on can be opened, the floors meeting at none of them, the built room in
-     * reach of the band's furthest reached rooms is set at a level that meets them, and saved so: the same
-     * floor as its neighbour, or the storey nearest the ground beside it. Returns the edge to open to it.
+     * Finds every room of the band within reach of the bedroom by the rules, and returns them. Where they
+     * leave the far end out of reach, opens, one at a time, the wall nearest it that two rooms on the band
+     * could cross. Where none can be crossed, it moves the built floors ahead to meet the way in
+     * (`raiseAhead`), and failing that levels the next room (`bridgeCliff`). All it changes is saved.
      */
-    private bridgeCliff(
+    private reachFarEnd(
+        plan: JourneyPlan,
+        onBand: (chunk: ChunkCoordinates) => { along: number } | undefined,
+    ): Map<string, ChunkCoordinates> {
+        const reached = new Map<string, ChunkCoordinates>();
+        const flood = (from: ChunkCoordinates) => {
+            const queue = [from];
+            reached.set(chunkKey(from), from);
+            while (queue.length) {
+                const chunk = queue.pop() as ChunkCoordinates;
+                for (const side of sides) {
+                    const neighbor = neighborOf(chunk, side);
+                    const key = chunkKey(neighbor);
+                    if (reached.has(key) || !placeOf(plan, neighbor)) continue;
+                    if (this.edge(edgeKey(chunk, side)).kind === 'wall') continue;
+                    reached.set(key, neighbor);
+                    queue.push(neighbor);
+                }
+            }
+        };
+        flood(bedroomConfig.chunk);
+
+        const furthest = Math.max(
+            ...[...plan.places.values()].filter((place) => place.deadEnd === undefined).map(({ along }) => along),
+        );
+        const reachedFurthest = () => Math.max(0, ...[...reached.values()].map((chunk) => onBand(chunk)?.along ?? 0));
+        const raised = new Set<string>();
+        for (let guard = 0; guard < 400 && reachedFurthest() < furthest - journeyConfig.exit.tipDepth; guard++) {
+            let best: { key: string; to: ChunkCoordinates; along: number } | undefined;
+            for (const chunk of reached.values()) {
+                for (const side of sides) {
+                    const to = neighborOf(chunk, side);
+                    const place = onBand(to);
+                    if (!place || reached.has(chunkKey(to)) || (best && place.along <= best.along)) continue;
+                    const key = edgeKey(chunk, side);
+                    if (this.sealed(key) || !this.crossing(chunk, to)) continue;
+                    best = { key, to, along: place.along };
+                }
+            }
+            if (!best && this.raiseAhead(reached, onBand, raised)) {
+                reached.clear();
+                flood(bedroomConfig.chunk);
+                continue;
+            }
+            if (!best) best = this.bridgeCliff(reached, onBand);
+            if (!best) break;
+            this.save.edges[best.key] = this.openedEdge(best.key);
+            flood(best.to);
+        }
+        return reached;
+    }
+
+    /**
+     * The built room of the band furthest along beside the rooms reached and out of their reach, never one
+     * already decided, with the reached room beside it and the edge between them; `allows` narrows the choice.
+     */
+    private furthestOutOfReach(
         reached: Map<string, ChunkCoordinates>,
         onBand: (chunk: ChunkCoordinates) => { along: number } | undefined,
-    ): { key: string; to: ChunkCoordinates; along: number } | undefined {
+        allows: (from: ChunkCoordinates, to: ChunkCoordinates, along: number) => boolean = () => true,
+    ): { key: string; from: ChunkCoordinates; to: ChunkCoordinates; along: number } | undefined {
         let best: { key: string; from: ChunkCoordinates; to: ChunkCoordinates; along: number } | undefined;
         for (const chunk of reached.values()) {
             for (const side of sides) {
@@ -782,17 +805,65 @@ export class WorldLayout {
                 if (!place || reached.has(chunkKey(to)) || (best && place.along <= best.along)) continue;
                 const key = edgeKey(chunk, side);
                 if (this.sealed(key) || this.isCommitted(to) || isLand(this.zoneOf(to))) continue;
+                if (!allows(chunk, to, place.along)) continue;
+
                 best = { key, from: chunk, to, along: place.along };
             }
         }
-        if (!best) return undefined;
+        return best;
+    }
 
-        const { from, to } = best;
+    /** The level a room must take to meet a neighbour through the edge between them: its floor, or the storey nearest the ground there. */
+    private levelMeeting(from: ChunkCoordinates, to: ChunkCoordinates): number {
+        if (!isLand(this.zoneOf(from))) return this.elevation(from);
+
         const { storey } = elevationConfig;
         const [start, end] = edgeSegment(from, to);
-        const level = isLand(this.zoneOf(from))
-            ? Math.round(landHeight(this.seed, [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2]) / storey) * storey
-            : this.elevation(from);
+        return Math.round(landHeight(this.seed, [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2]) / storey) * storey;
+    }
+
+    /**
+     * Where no wall on the way on can be opened, the floors meeting at none of them, moves every built floor
+     * of the band from the furthest room out of reach on by as much as it lies off the reached room before
+     * it, and saves the move: the place ahead starts at the height of the way in, its own rises and falls
+     * kept, and open ground stays where it is. Each room is the start of one such move at most. Returns
+     * whether it moved anything.
+     */
+    private raiseAhead(
+        reached: Map<string, ChunkCoordinates>,
+        onBand: (chunk: ChunkCoordinates) => { along: number } | undefined,
+        raised: Set<string>,
+    ): boolean {
+        const cliff = this.furthestOutOfReach(
+            reached,
+            onBand,
+            (from, to, along) => !raised.has(chunkKey(to)) && (onBand(from)?.along ?? along) < along,
+        );
+        if (!cliff) return false;
+
+        raised.add(chunkKey(cliff.to));
+        const by = this.levelMeeting(cliff.from, cliff.to) - this.elevation(cliff.to);
+        if (Math.abs(by) < 0.05) return false;
+
+        this.save.rises = [...(this.save.rises ?? []), { along: cliff.along, by }];
+        this.memo = { chunks: new Map(), elevations: new Map() };
+        return true;
+    }
+
+    /**
+     * Where nothing ahead can be moved to meet the way in, the built room in reach of the band's furthest
+     * reached rooms is set at a level that meets them, and saved so: the same floor as its neighbour, or the
+     * storey nearest the ground beside it. Returns the edge to open to it.
+     */
+    private bridgeCliff(
+        reached: Map<string, ChunkCoordinates>,
+        onBand: (chunk: ChunkCoordinates) => { along: number } | undefined,
+    ): { key: string; to: ChunkCoordinates; along: number } | undefined {
+        const best = this.furthestOutOfReach(reached, onBand);
+        if (!best) return undefined;
+
+        const { to } = best;
+        const level = this.levelMeeting(best.from, to);
         const zone = this.zoneOf(to);
         const random = new SeededRandom(hash(this.seed, to.x, to.z, 'archetype'));
         const wing = wingMood(this.seed, to, zone, false);
@@ -878,7 +949,9 @@ export class WorldLayout {
         const wing = overrides.mood ?? wingMood(this.seed, coordinates, zone, deadEnd);
         const odds = this.archetypeOdds(coordinates, zone, elevation);
         const finish = planned?.finish ?? finishOf(this.seed, coordinates, zone);
-        const archetype = planned?.archetype ?? random.weighted(moodedOdds(deadEnd ? rarestFirst(odds) : odds, wing));
+        const archetype =
+            planned?.archetype ??
+            random.weighted(moodedOdds(deadEnd ? rarestFirst(roomForOddities(odds)) : odds, wing));
         return {
             zone,
             archetype,
@@ -942,7 +1015,10 @@ export class WorldLayout {
         if (isLand(zone)) return proceduralElevation(this.seed, coordinates, zone);
         const level =
             this.deadEndLevel(coordinates) ??
-            this.withinReachOfLand(coordinates, proceduralElevation(this.seed, coordinates, zone));
+            this.withinReachOfLand(
+                coordinates,
+                proceduralElevation(this.seed, coordinates, zone) + this.riseAt(coordinates),
+            );
         return this.committedLevel(coordinates, level) ?? level;
     }
 
@@ -985,6 +1061,18 @@ export class WorldLayout {
         if (level > highest) return Math.floor(highest / storey) * storey;
         if (level < lowest) return Math.ceil(lowest / storey) * storey;
         return level;
+    }
+
+    /** How far planning the journey moved the built floors of the band at a chunk (`WorldSave.rises`). */
+    private riseAt(coordinates: ChunkCoordinates): number {
+        const { rises } = this.save;
+        const plan = this.journey;
+        if (!rises || !plan) return 0;
+
+        const place = placeOf(plan, coordinates);
+        if (!place || place.deadEnd !== undefined) return 0;
+
+        return rises.reduce((sum, rise) => (place.along >= rise.along ? sum + rise.by : sum), 0);
     }
 
     private isLandOnBand(plan: JourneyPlan, chunk: ChunkCoordinates): boolean {

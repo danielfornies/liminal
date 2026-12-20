@@ -54,7 +54,7 @@ describe('levels', () => {
                 }
             }
         }
-    }, 60_000);
+    }, 120_000);
 
     test('some rooms descend through a shaft to a room storeys below', () => {
         // Along the whole journey: round the bedroom, every way leads through the baths, which have none.

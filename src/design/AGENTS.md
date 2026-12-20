@@ -113,7 +113,9 @@ built.
 ## The journey
 
 Every world is one long walk (`journey.ts`). From the bedroom door a band of places, several rooms wide,
-winds out for 36 to 46 chunks to a far end, and the exit waits there:
+winds out for 210 to 250 chunks to a far end, an hour or two on foot, and the exit waits there. How long
+the walk is, and how many families it holds, belong to the edition of the rules a world was planned by
+(`journeyEditions`), so a world already played keeps its own:
 
 - **The band.** It sets off roughly the way the bedroom door faces, winds from side to side and swells and
   narrows as it goes. Round the bedroom it opens as a disc. In a dream that starts in the baths the disc
@@ -122,14 +124,15 @@ winds out for 36 to 46 chunks to a far end, and the exit waits there:
   where it meets the world beyond is walled, so the world goes on past its walls (outdoors you see it over
   them) but is never walked into. It is wide enough for many ways through. Walls across the way on are
   rarer than walls between rooms side by side (`forwardWalls`).
-- **Themes along the way.** Each world draws a few families of themes (`regionConfig.families`) and lays them
-  one after the other along the band, each family a relative of the one before, sharing a theme with it.
-  So the walk drifts from the baths through, say, the hotel and the palace, an arcade, the night streets,
-  out to fields and the fairground. The fairs go from day to night this way: an overgrown park among the
+- **Themes along the way.** Each world lays every family of themes its dream holds (`regionConfig.families`)
+  one after the other along the band, each for a dozen rooms or so, and each a relative of the one before,
+  sharing a theme with it. So the walk drifts from the baths through, say, the hotel and the palace, an
+  arcade, the night streets, out to fields and the fairground. The fairs go from day to night this way: an overgrown park among the
   fields, a fair at dusk, then a night fair that leads on into the sprawl. Where one family gives way to
-  the next, over `blend` chunks either side of a border that wanders, districts draw from both, and themes
-  both share come up most. `weight` sets how often a family comes up. A preset (`presets.ts`) can narrow the
-  families, scale single themes, let unrelated families follow one another and shorten the blend.
+  the next, over the edition's `blend` chunks either side of a border that wanders, districts draw from both,
+  and themes both share come up most. `weight` sets which relative comes next most often. A preset
+  (`presets.ts`) can narrow the families, scale single themes, let unrelated families follow one another and
+  shorten the blend.
 - **A custom dream.** In place of a preset's families, the dreamer names the places themselves, in order:
   - Each step is a zone, and holds `stepLength` chunks of the band (12) to itself, with no pockets.
   - A step may name an archetype instead, and every room of its zone there is built from it, unless the room
@@ -143,15 +146,25 @@ winds out for 36 to 46 chunks to a far end, and the exit waits there:
   sometimes end in a chamber of four rooms. Each opens onto the band by one narrow door, always hung and
   always shut: a plain steel door indoors, a gate in the open, easy to pass by on the way on. A dead end is
   one wing of the theme behind its door, on one floor or on the open ground, with no wall inside it. Its last
-  room is built from its zone's rarer rooms (the rarer, the likelier) and always holds two oddities. Half the
+  room is built from its zone's rarer rooms (the rarer, the likelier) that leave floor for something strange
+  (`holdsOddities`), and always holds an oddity, two where they fit. Half the
   time it is a glimpse of a theme from further on, or, past the last family, the white-tiled dream.
-- **The exit.** When a world is first played, the layout finds every room of the band within reach of the
-  bedroom by the rules. Where they leave the far end out of reach, it opens the walls nearest the far end
-  that two rooms could cross. Failing that, it sets the next built room at a level that meets the last one
-  reached, and saves what it changed. It then sets the exit: four times in five at the furthest rooms in
-  reach, otherwise anywhere past the middle of the band, preferring rooms level with their neighbours. On
-  the band, a built room beside open ground keeps its floor within reach of that ground, so the way never
-  runs into a cliff where buildings give way to the land.
+- **The way through.** When a world is first played, the layout finds every room of the band within reach
+  of the bedroom by the rules (`reachFarEnd` in `world/WorldLayout.ts`), and makes sure the far end is one
+  of them:
+  - Where the far end is out of reach, it opens the walls nearest it that two rooms could cross.
+  - Where none can be crossed, the floors too far apart for any room to climb, the place ahead starts at
+    the height of the way in. Every built floor of the band from that room on moves up or down by the gap
+    (`raiseAhead`). So a door out of hell, deep down, can open straight into a cathedral just as deep.
+    Rooms ahead keep their own rises and falls, and open ground never moves.
+  - Only where nothing ahead can move does it level the next room alone (`bridgeCliff`).
+  - It saves what it changed: the openings, and each move as a rise (`rises` in the save).
+- **Built floors meet the land.** On the band, a built room beside open ground keeps its floor within reach
+  of that ground, and rooms further in step towards it a climb at a time (`landRamp`). So halls sunk deep or
+  raised high by the way ahead come back to the land before fields, fairs and woods, and the way never runs
+  into a cliff where buildings give way to the land.
+- **The exit.** It stands four times in five at the furthest rooms in reach, otherwise anywhere past the
+  middle of the band, preferring rooms level with their neighbours.
 
 Worlds whose exit was chosen before there were journeys (no `journey` in the save) keep no bounds, though
 their unvisited places take the new themes.
@@ -263,7 +276,8 @@ move is kept in the save. The code behind each part:
 ## Dreams and oddities
 
 Now and then the world forgets what a place is for. After a room is built and before its shell goes up,
-`oddities.ts` may slip something strange into it, and always two things into the last room of a dead end:
+`oddities.ts` may slip something strange into it, and always something, two where they fit, into the last
+room of a dead end:
 
 - a stray object from another zone, or a familiar object at the wrong scale;
 - a set of furniture hanging from the ceiling;
@@ -320,7 +334,8 @@ The dream starts plausible and comes loose as it goes on (`strangenessAt`, tuned
 Rooms built to be strange (`surreal.ts`, `surrealDreams.ts`) come up only as it rises (`plausibleOdds`). A
 room's mood lets in more or fewer oddities (§ Moods). Their odds are in `oddityConfig`. Oddities draw on their own
 random stream, so they never disturb the rooms they visit. Each oddity has a `weight(context)`, which is 0
-where it cannot happen, and a `place(context, random)` that returns false when it found no room.
+where it cannot happen, and a `place(context, random)` that returns false when it found no room. The last
+room of a dead end goes through every oddity there is, again and again (`deadEndRounds`), until two fit.
 
 Every room is also dressed after it is built (`dressing.ts`), on a random stream of its own. Each zone has
 its own odds of art (`artworks.ts`), furniture from a wide catalogue (`furnishings.ts`) and tableaux. Things

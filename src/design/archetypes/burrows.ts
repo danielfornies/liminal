@@ -672,6 +672,7 @@ const caveSqueeze: Archetype = {
     label: 'Cave squeeze',
     weight: 0.9,
     takesStairs: false,
+    holdsOddities: false,
     build: burrowRoom(
         () => ({ width: [0.96, 1.2], roof: 'vault', spring: [0.75, 0.9], hallHeight: 3.4 }),
         (context) =>
@@ -696,6 +697,7 @@ const scorchedSqueeze: Archetype = {
     label: 'Scorched squeeze',
     weight: 1.4,
     takesStairs: false,
+    holdsOddities: false,
     build: burrowRoom(
         () => ({ width: [0.96, 1.2], roof: 'vault', spring: [0.75, 0.9], hallHeight: 3.2 }),
         (context) =>
@@ -768,6 +770,7 @@ const stormPipes: Archetype = {
     label: 'Storm pipes',
     weight: 0.8,
     takesStairs: false,
+    holdsOddities: false,
     build: burrowRoom(
         () => ({ width: [1.2, 1.4], roof: 'vault', spring: [0.75, 0.9], hallHeight: 3.6 }),
         (context) =>

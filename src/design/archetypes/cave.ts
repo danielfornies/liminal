@@ -556,6 +556,7 @@ export const buildSinkhole = (
 const sinkhole: Archetype = {
     zone: 'cave',
     label: 'Sinkhole',
+    holdsOddities: false,
     weight: 1.6,
     takesStairs: false,
     descender: { weight: 3, drops: [4.5, 27] },
@@ -1062,6 +1063,7 @@ const mineGallery: Archetype = {
     label: 'Mine gallery',
     weight: 1.8,
     takesStairs: false,
+    holdsOddities: false,
     build: (context) => {
         const { random, size } = context;
         const half = random.range(1.25, 1.5);

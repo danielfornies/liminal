@@ -695,6 +695,7 @@ const hotSqueeze: Archetype = {
     label: 'Hot squeeze',
     weight: 2.2,
     takesStairs: false,
+    holdsOddities: false,
     build: (context) => {
         const { random, size } = context;
         const half = random.range(1.05, 1.2);
@@ -813,6 +814,7 @@ const infernoHall: Archetype = {
 const hellDescent: Archetype = {
     zone: 'hell',
     label: 'The descent',
+    holdsOddities: false,
     weight: 1.6,
     takesStairs: false,
     descender: { weight: 3, drops: [4.5, 27] },

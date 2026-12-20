@@ -57,6 +57,7 @@ const burialGallery: Archetype = {
 const boneMaze: Archetype = {
     zone: 'catacombs',
     label: 'Maze of galleries',
+    holdsOddities: false,
     weight: 2,
     build: (context) => {
         const { random } = context;

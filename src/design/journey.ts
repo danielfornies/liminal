@@ -28,9 +28,7 @@ export const journeyConfig = {
     halfWidth: { base: 4.2, swing: 1.8, wavelength: 13, least: 2.6 },
     /** The band opens round the bedroom as a disc this wide: the spa and its back-of-house, in a dream that starts in the baths. */
     startRadius: 6,
-    /** Half the stretch over which one family gives way to the next. */
-    blend: 4,
-    /** The same, between the steps of a custom dream: short, so each step holds most of its own stretch. */
+    /** Half the stretch over which one step of a custom dream gives way to the next: short, so each step holds most of its own. */
     stepBlend: 1.5,
     /** Family borders wander this far either way, so they run in fingers rather than straight across. */
     borderWander: { amount: 3, wavelength: 7 },
@@ -62,23 +60,38 @@ export const journeyConfig = {
 } as const;
 
 /**
+ * The shape of a walk. `families` is how many families of themes the band runs through, the least on the
+ * shortest band and the most on the longest, or `every` family the dream holds. `blend` is half the stretch
+ * over which one family gives way to the next. A custom dream's walk is `stepLength` for each of its steps.
+ */
+type JourneyShape = {
+    length: [number, number];
+    families: [number, number] | 'every';
+    blend: number;
+    stepLength: number;
+};
+
+/**
  * How long the walk is, by the edition of the rules a world was planned by: a world keeps its edition in
- * its save, so changing how long journeys are never moves the far end of a world already walked. `families`
- * is how many families of themes the band runs through: the least on the shortest band, the most on the
- * longest. A custom dream's walk is `stepLength` for each of its steps instead. Add an edition, rather
- * than change one, to make journeys of a new shape.
+ * its save, so changing how long journeys are never moves the far end of a world already walked. Add an
+ * edition, rather than change one, to make journeys of a new shape.
  */
 export const journeyEditions = {
     /** The first journeys: a short walk through four families. */
-    1: { length: [36, 46], families: [4, 4], stepLength: 12 },
+    1: { length: [36, 46], families: [4, 4], blend: 4, stepLength: 12 },
     /** A long walk, each family lasting a good stretch of it. */
-    2: { length: [120, 160], families: [5, 6], stepLength: 12 },
-} as const satisfies Record<number, { length: [number, number]; families: [number, number]; stepLength: number }>;
+    2: { length: [120, 160], families: [5, 6], blend: 4, stepLength: 12 },
+    /**
+     * The whole dream, an hour or two on foot: every family it holds, each for a dozen rooms or so, giving
+     * way to the next sooner.
+     */
+    3: { length: [210, 250], families: 'every', blend: 2.5, stepLength: 12 },
+} as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 2;
+export const latestJourney: JourneyEdition = 3;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;
@@ -155,27 +168,59 @@ const affinity = (a: FamilyId, b: FamilyId): number => {
 };
 
 /**
+ * Whether a walk on from `from` could still pass through every family `left`, by the relatives each has
+ * (`ties`): they must hang together, and no more than one of them may be a dead end, the walk's last.
+ */
+const couldWalkThrough = (from: FamilyId, left: FamilyId[], ties: Map<FamilyId, Set<FamilyId>>): boolean => {
+    const group = new Set([from, ...left]);
+    const tiesWithin = (id: FamilyId) => [...(ties.get(id) ?? [])].filter((other) => group.has(other));
+    if (left.filter((id) => tiesWithin(id).length < 2).length > 1) return false;
+
+    const reached = new Set([from]);
+    const queue = [from];
+    while (queue.length) {
+        for (const id of tiesWithin(queue.pop() as FamilyId)) {
+            if (reached.has(id)) continue;
+
+            reached.add(id);
+            queue.push(id);
+        }
+    }
+    return reached.size === group.size;
+};
+
+/**
  * The families of themes along the band, in order: the preset's first (the baths, in most dreams), then
  * each a relative of the one before, so one gives way to the next through the themes they share. Only the
  * preset's families come up, each drawn by its weight, times the preset's multiplier, among the relatives
  * left; where a draw leaves no relative for the next, another is tried, and only where no chain of
- * relatives runs long enough do unrelated families carry on from the longest. A preset of few families
- * has as many on its journey as it holds, each lasting longer; a preset of strangers draws every family
- * after the first by its weight alone.
+ * relatives runs long enough do unrelated families carry on from the longest. A journey of every family
+ * draws only a family from which all those left can still be walked, where any chain could walk them all. A preset of few families has as many
+ * on its journey as it holds, each lasting longer; a preset of strangers draws every family after the first
+ * by its weight alone.
  */
-const chooseFamilies = (seed: number, preset: WorldPreset, count: number): FamilyId[] => {
+const chooseFamilies = (seed: number, preset: WorldPreset, count: number | 'every'): FamilyId[] => {
     const random = new SeededRandom(hash(seed, 'journey', 'families'));
     const all = typedKeys(regionConfig.families).filter((id) => (preset.families[id] ?? 0) > 0);
     const weightOf = (id: FamilyId) => regionConfig.families[id].weight * (preset.families[id] ?? 0);
-    const wanted = Math.min(count, all.length);
+    const wanted = count === 'every' ? all.length : Math.min(count, all.length);
+    const ties = new Map(
+        all.map((id) => [
+            id,
+            new Set(all.filter((other) => other !== id && (preset.strangers || affinity(id, other) > 0))),
+        ]),
+    );
+    const others = (id: FamilyId, among: FamilyId[]) => among.filter((other) => other !== id);
+    const pruned = count === 'every' && couldWalkThrough(preset.start, others(preset.start, all), ties);
     let longest: FamilyId[] = [];
     const extend = (order: FamilyId[]): FamilyId[] | undefined => {
         if (order.length > longest.length) longest = order;
         if (order.length === wanted) return order;
         const last = order[order.length - 1];
+        const left = all.filter((id) => !order.includes(id));
         const related = Object.fromEntries(
-            all
-                .filter((id) => !order.includes(id))
+            left
+                .filter((id) => !pruned || couldWalkThrough(id, others(id, left), ties))
                 .map((id) => [id, weightOf(id) * (preset.strangers ? 1 : affinity(last, id))])
                 .filter(([, weight]) => (weight as number) > 0),
         ) as Partial<Record<FamilyId, number>>;
@@ -370,7 +415,7 @@ const layJourney = (seed: number, edition: JourneyEdition): JourneyPlan => {
         }
     }
     const deadEnds = growDeadEnds(seed, length, spine, places);
-    const familyCount = Math.round(families[0] + roll * (families[1] - families[0]));
+    const familyCount = families === 'every' ? families : Math.round(families[0] + roll * (families[1] - families[0]));
     return {
         edition,
         length,
@@ -425,7 +470,9 @@ export type StretchMix = { from: Stretch; to: Stretch; t: number };
 /** Half the stretch over which one stretch of a world's band gives way to the next. */
 const blendOf = (seed: number): number => {
     const dream = dreamOf(seed);
-    return dream.kind === 'custom' ? journeyConfig.stepBlend : (worldPreset(dream.preset).blend ?? journeyConfig.blend);
+    if (dream.kind === 'custom') return journeyConfig.stepBlend;
+
+    return worldPreset(dream.preset).blend ?? journeyEditions[journeyEditionOf(seed)].blend;
 };
 
 /**

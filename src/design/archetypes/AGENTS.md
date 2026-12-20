@@ -29,6 +29,7 @@ land, grows its grass and moss. A recipe never calls `raiseWallOrder`, `dressRoo
 | `weight` | Its odds among its zone's archetypes. 0 means the layout places it only by hand, as for the exit. |
 | `connector` | It is built to climb to openings above its floor; its odds among its zone's climbing rooms. |
 | `takesStairs: false` | No room for a stair tower, so the layout keeps it off the low side of a level change. |
+| `holdsOddities: false` | Its ways or pools often fill it, leaving no floor for anything strange, so no dead end ends in it. |
 | `descender` | It falls through a shaft to a neighbour storeys below: `{ weight, drops }`. |
 | `winds` | Its way curves or slants through solid mass; a winding stretch of the world favours it (`design/winding.ts`). |
 | `sameInEveryWorld` | Its random stream leaves out the seed, as for the bedroom and the house. |
@@ -394,7 +395,8 @@ upright but not crouched (`worldConfig.crouch`). The burrows so far:
 The halls and the way across the chamber are kept clear of anything placed later (`ChunkContext.keptClear`).
 That includes what is set down by checking the floor rather than claiming it, such as furniture adrift in the
 water. None of them climb (`takesStairs: false`). They are rare, so dead ends, which favour a zone's rarer
-rooms, find them more often.
+rooms, find them more often, but for the tightest squeezes and pipes, which leave no floor for an oddity
+(`holdsOddities: false`).
 
 ## Ways that bend
 

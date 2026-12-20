@@ -52,7 +52,7 @@ pnpm build
 
 ## How it is made
 
-The world is a grid of 16 m chunks, each built on demand from seeded rules, and every place you have visited is kept in the save so it never changes. The notes on how each part works live beside its code:
+The world is a grid of 16 m chunks, each built on demand from seeded rules, and every place you have visited is kept in the save so it never changes. One world is kept at a time: starting another forgets the last. The notes on how each part works live beside its code:
 
 | About | Read |
 | --- | --- |

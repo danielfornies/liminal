@@ -29,7 +29,7 @@ export type WorldPreset = {
     pockets?: number;
     /** Lets any family follow any other, rather than only a relative: the walk lurches from one to the next. */
     strangers?: true;
-    /** Half the stretch over which one family gives way to the next, in place of `journeyConfig.blend`. */
+    /** Half the stretch over which one family gives way to the next, in place of the journey edition's `blend`. */
     blend?: number;
 };
 

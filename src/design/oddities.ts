@@ -121,8 +121,10 @@ export const oddityConfig = {
     another: 0.3,
     /** Rooms of the tiled dream are strange more often still. */
     dreamBonus: 0.25,
-    /** The last room of a dead end always holds this many: whoever walks that far finds something. */
+    /** The last room of a dead end holds this many where they fit, and always one: whoever walks that far finds something. */
     deadEnd: 2,
+    /** How many times the last room of a dead end goes through every oddity there is before it gives up. */
+    deadEndRounds: 6,
 } as const;
 
 /** Where things belong. An object is strange anywhere but its home; the only house is the bedroom. */
@@ -1721,6 +1723,28 @@ export type OddityOptions = {
 };
 
 /**
+ * One pass at letting oddities into a room: draws by `odds` among those not yet `placed`, each once, until
+ * `count` are placed or `attempts` run out, and adds each that found room to `placed`.
+ */
+const tryOddities = (
+    context: ChunkContext,
+    random: SeededRandom,
+    odds: Partial<Record<OddityId, number>>,
+    placed: OddityId[],
+    { count, attempts }: { count: number; attempts: number },
+): void => {
+    const weights = { ...odds };
+    for (const id of placed) weights[id] = 0;
+    for (let attempt = 0; placed.length < count && attempt < attempts; attempt++) {
+        if (!Object.values(weights).some((weight) => (weight ?? 0) > 0)) return;
+
+        const id = random.weighted(weights);
+        if (oddities[id].place(context, random)) placed.push(id);
+        weights[id] = 0;
+    }
+};
+
+/**
  * Lets something strange into a finished room, now and then: an object from another place, a door to
  * nowhere, furniture on the ceiling, a sky indoors. Runs after the room's archetype and before its shell,
  * and only takes floor the room left free, so every opening stays reachable. A dreamy room lets more in, a
@@ -1738,18 +1762,12 @@ export const addOddities = (context: ChunkContext, options: OddityOptions = {}):
     const deadEnd = record.deadEnd === true;
     if (!options.always && !deadEnd && !random.chance(chance)) return [];
 
-    const weights: Partial<Record<OddityId, number>> = {};
-    for (const id of oddityIds) weights[id] = options.only && options.only !== id ? 0 : oddities[id].weight(context);
+    const odds: Partial<Record<OddityId, number>> = {};
+    for (const id of oddityIds) odds[id] = options.only && options.only !== id ? 0 : oddities[id].weight(context);
     const count = deadEnd ? oddityConfig.deadEnd : random.chance(oddityConfig.another) ? 2 : 1;
     const placed: OddityId[] = [];
-    // The last room of a dead end tries every oddity there is before it gives up.
-    const attempts = deadEnd ? oddityIds.length : 4;
-    for (let attempt = 0; placed.length < count && attempt < attempts; attempt++) {
-        if (!Object.values(weights).some((weight) => (weight ?? 0) > 0)) break;
-
-        const id = random.weighted(weights);
-        if (oddities[id].place(context, random)) placed.push(id);
-        weights[id] = 0;
-    }
+    const rounds = deadEnd ? oddityConfig.deadEndRounds : 1;
+    for (let round = 0; placed.length < count && round < rounds; round++)
+        tryOddities(context, random, odds, placed, { count, attempts: deadEnd ? oddityIds.length : 4 });
     return placed;
 };

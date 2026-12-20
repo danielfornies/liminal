@@ -68,6 +68,7 @@ const columnAt = (context: ChunkContext, at: Vec2, radius = 0.36, material?: 'ma
 const hammam: Archetype = {
     zone: 'spa',
     label: 'Hammam',
+    holdsOddities: false,
     takesStairs: false,
     weight: 2,
     build: (context) => {

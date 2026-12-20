@@ -27,6 +27,9 @@ import {
     zoneIds,
 } from '../types/world';
 
+/** A step in the height of the band's built floors, from a point along it on (see `WorldSave.rises`). */
+export type Rise = { along: number; by: number };
+
 /** Everything decided about a world so far. Together with the seed, it rebuilds the world exactly. */
 export type WorldSave = {
     chunks: Record<string, ChunkRecord>;
@@ -40,6 +43,12 @@ export type WorldSave = {
      * chosen before there were journeys have none, and no bounds.
      */
     journey?: JourneyEdition;
+    /**
+     * Where planning the journey met a cliff no room could climb, every built floor of the band from `along`
+     * on (in chunks from the bedroom) was moved `by` metres, so the place ahead starts at the height of the
+     * room before it.
+     */
+    rises?: Rise[];
     /** The kind of dream the world is (see `presets.ts`), chosen when it was made; worlds without one drift. */
     preset?: PresetId;
     /** The places of a custom dream, in order, which the world is laid by in place of any preset. */
@@ -82,11 +91,13 @@ export type WorldExport = WorldSave & { seed: number };
 
 export const emptySave = (): WorldSave => ({ chunks: {}, edges: {} });
 
+const worldKeyPrefix = 'liminal.world.';
+
 /** Where a world is kept. Worlds that drift keep the key they had before there were presets. */
 const storageKey = (seed: number, dream: Dream = defaultDream) =>
     dream.kind === 'preset' && dream.preset === defaultPreset
-        ? `liminal.world.${seed}`
-        : `liminal.world.${seed}.${dreamKey(dream)}`;
+        ? `${worldKeyPrefix}${seed}`
+        : `${worldKeyPrefix}${seed}.${dreamKey(dream)}`;
 const lastSeedKey = 'liminal.lastSeed';
 /** The dream of the world played last, as its key: a preset's id, `custom:` and its steps, or `curated`. */
 const lastPresetKey = 'liminal.lastPreset';
@@ -149,6 +160,19 @@ const parsePlayer = (value: unknown): WorldSave['player'] => {
 const finiteOrUndefined = (value: unknown): number | undefined =>
     typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 
+const parseRises = (value: unknown): Rise[] | undefined => {
+    const rises = Array.isArray(value)
+        ? value.flatMap((rise) => {
+              if (!isRecord(rise)) return [];
+
+              const along = finiteOrUndefined(rise.along);
+              const by = finiteOrUndefined(rise.by);
+              return along === undefined || by === undefined ? [] : [{ along, by }];
+          })
+        : [];
+    return rises.length ? rises : undefined;
+};
+
 const parseCoordinates = (value: unknown): ChunkCoordinates | undefined => {
     if (!isRecord(value)) return undefined;
 
@@ -186,6 +210,7 @@ export const parseSave = (value: unknown): WorldSave => {
         player: parsePlayer(value.player),
         exit: parseCoordinates(value.exit),
         journey: isJourneyEdition(value.journey) ? value.journey : undefined,
+        rises: parseRises(value.rises),
         preset: isPresetId(value.preset) && value.preset !== defaultPreset && !steps.length ? value.preset : undefined,
         steps: steps.length ? steps : undefined,
         curated: Number.isInteger(value.curated) ? Number(value.curated) : undefined,
@@ -219,10 +244,24 @@ export const loadSave = (seed: number, dream: Dream = defaultDream): WorldSave =
     }
 };
 
+/** Forgets every world kept but the one under this key. */
+const forgetOtherWorlds = (kept: string): void => {
+    const others = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index) ?? '').filter(
+        (key) => key.startsWith(worldKeyPrefix) && key !== kept,
+    );
+    for (const key of others) localStorage.removeItem(key);
+};
+
+/**
+ * Keeps the world, and only it: one world is kept at a time, so a walk of hours has the room it needs, and
+ * starting another world forgets the last.
+ */
 export const storeSave = (seed: number, save: WorldSave): void => {
     try {
         const dream = savedDream(save);
-        localStorage.setItem(storageKey(seed, dream), JSON.stringify(save));
+        const key = storageKey(seed, dream);
+        forgetOtherWorlds(key);
+        localStorage.setItem(key, JSON.stringify(save));
         localStorage.setItem(lastSeedKey, String(seed));
         localStorage.setItem(lastPresetKey, dreamKey(dream));
     } catch (error) {

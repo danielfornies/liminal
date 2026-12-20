@@ -25,6 +25,11 @@ export type Archetype = {
      */
     takesStairs?: false;
     /**
+     * False for rooms whose ways and pools often fill them, with no floor to spare for anything strange: a
+     * dead end, whose last room always holds oddities, never ends in one.
+     */
+    holdsOddities?: false;
+    /**
      * Set for rooms that descend through a shaft to a neighbour storeys below, its foot opening onto it:
      * its odds among its zone's descending rooms, and the drops in metres it can take. The layout puts it
      * only above such a neighbour, and the edge between them opens at the foot of the shaft, as

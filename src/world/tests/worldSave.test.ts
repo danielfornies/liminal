@@ -1,4 +1,5 @@
-import { emptySave, parseSave } from '../worldSave';
+import { vi } from 'vitest';
+import { emptySave, lastPlayedWorld, loadSave, parseSave, storeSave } from '../worldSave';
 
 describe('worldSave', () => {
     test('keeps whether the player has woken, home through the exit', () => {
@@ -59,5 +60,37 @@ describe('worldSave', () => {
         expect(save.steps).toEqual([{ zone: 'spa', archetype: 'grandPool' }, { zone: 'desert' }]);
         expect(save.preset).toBeUndefined();
         expect(parseSave({ ...emptySave(), steps: [{ zone: 'nowhere' }] }).steps).toBeUndefined();
+    });
+
+    test('keeps where planning the journey moved the floors ahead, less anything but numbers', () => {
+        const rises = [{ along: 88, by: -36 }];
+        expect(parseSave(JSON.parse(JSON.stringify({ ...emptySave(), rises }))).rises).toEqual(rises);
+        expect(parseSave({ ...emptySave(), rises: [{ along: 'far', by: 9 }] }).rises).toBeUndefined();
+    });
+
+    test('keeps one world at a time: storing a world forgets every other, and nothing else', () => {
+        const items = new Map<string, string>([['liminal.quality', 'high']]);
+        vi.stubGlobal('localStorage', {
+            get length() {
+                return items.size;
+            },
+            key: (index: number) => [...items.keys()][index] ?? null,
+            getItem: (key: string) => items.get(key) ?? null,
+            setItem: (key: string, value: string) => items.set(key, value),
+            removeItem: (key: string) => items.delete(key),
+        });
+        try {
+            const walked = { ...emptySave(), playSeconds: 60 };
+            storeSave(1, walked);
+            storeSave(2, { ...emptySave(), preset: 'greyHours' });
+            storeSave(2, { ...emptySave(), preset: 'greyHours', playSeconds: 5 });
+            expect(loadSave(1).playSeconds).toBeUndefined();
+            expect(loadSave(2, { kind: 'preset', preset: 'greyHours' }).playSeconds).toBe(5);
+            expect(lastPlayedWorld()).toEqual({ seed: 2, dream: { kind: 'preset', preset: 'greyHours' } });
+            expect([...items.keys()].filter((key) => key.startsWith('liminal.world.'))).toHaveLength(1);
+            expect(items.get('liminal.quality')).toBe('high');
+        } finally {
+            vi.unstubAllGlobals();
+        }
     });
 });
