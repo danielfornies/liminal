@@ -192,6 +192,11 @@ export class AudioEngine {
         this.titleMusic ??= new TitleMusic(this.musicOn);
     }
 
+    /** Lets the title card's music carry on into the page that opens next, for a new world. */
+    carryTitleMusicOver(): void {
+        this.titleMusic?.carryOver();
+    }
+
     /** Starts audio; browsers only allow it inside a user gesture. */
     start(): void {
         this.titleMusic?.end();
@@ -411,10 +416,7 @@ export class AudioEngine {
 
     /** Someone knocking at a door, heard from where it stands, `at`. */
     knockAtDoor(at: Placement): void {
-        const { context, noise } = this;
-        if (!context || !noise) return;
-
-        knockBeside(context, this.output, noise, at.pan);
+        this.recorded?.knock(at);
     }
 
     /**

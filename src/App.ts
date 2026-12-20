@@ -1300,6 +1300,7 @@ export class App {
         else url.searchParams.set('seed', String(seed));
         if (dream.kind === 'custom') url.searchParams.set('dream', dream.steps.map(stepId).join(','));
         if (dream.kind === 'preset' && dream.preset !== defaultPreset) url.searchParams.set('preset', dream.preset);
+        this.audio.carryTitleMusicOver();
         location.assign(url);
     }
 

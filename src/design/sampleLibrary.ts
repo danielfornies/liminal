@@ -621,6 +621,14 @@ export const sampleLibrary = [
         licence: 'CC0',
         source: 'https://freesound.org/people/Bini_trns/sounds/354103/',
     },
+    {
+        id: 'knock-bedroom-door',
+        kind: 'knock',
+        title: 'Knock on the door',
+        author: 'HunteR4708',
+        licence: 'CC0',
+        source: 'https://freesound.org/people/HunteR4708/sounds/256513/',
+    },
 ] as const satisfies readonly Sample[];
 
 export type SampleId = (typeof sampleLibrary)[number]['id'];

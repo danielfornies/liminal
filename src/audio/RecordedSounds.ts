@@ -31,6 +31,15 @@ const between = (low: number, high: number): number => lerp(low, high, Math.rand
 
 const anyOf = <T>(choices: readonly T[]): T => choices[Math.floor(Math.random() * choices.length)];
 
+/** The recording of someone knocking at a door, fetched as soon as the sound starts. */
+const knockSample: SampleId = 'knock-bedroom-door';
+
+/** Seconds a knock waits for its recording to load before it gives up: a late knock would be a wrong one. */
+const knockPatience = 1;
+
+/** How loud the knock is, before the door's distance. */
+const knockLevel = 0.7;
+
 const sourceOf = (id: SampleId): string => `${import.meta.env.BASE_URL}sounds/${id}.m4a`;
 
 /** A needle in a worn groove: sparse clicks and pops of every size, over a faint hiss. */
@@ -59,6 +68,7 @@ export class RecordedSounds {
     private readonly room: GainNode;
     private readonly far: GainNode;
     private readonly calls: GainNode;
+    private readonly knocks: GainNode;
     private readonly buffers = new Map<SampleId, AudioBuffer>();
     private readonly asked = new Set<SampleId>();
     private readonly voices = new Map<string, EmitterVoice>();
@@ -86,10 +96,13 @@ export class RecordedSounds {
         this.room = gain(context, 1);
         this.far = gain(context, 1);
         this.calls = gain(context, 1);
+        this.knocks = gain(context, 1);
         output(this.room, 0.8);
         output(this.far, 0.15);
         output(this.calls, 1.5);
-        this.buses = [this.room, this.far, this.calls];
+        output(this.knocks, 0.5);
+        this.buses = [this.room, this.far, this.calls, this.knocks];
+        this.buffer(knockSample);
     }
 
     /**
@@ -142,6 +155,32 @@ export class RecordedSounds {
             voice.panner.pan.setTargetAtTime(each.at.pan, now, 0.08);
             voice.dull.frequency.setTargetAtTime(band[1] * clamp(1.2 - each.distance / reach, 0.3, 1), now, 0.2);
         }
+    }
+
+    /**
+     * Someone knocking at a door, heard from `at`. It sounds as soon as the recording has loaded, and not at
+     * all if that takes more than `knockPatience` seconds.
+     */
+    knock(at: Placement): void {
+        const { context } = this;
+        const deadline = context.currentTime + knockPatience;
+        const sound = (): void => {
+            const buffer = this.buffer(knockSample);
+            if (buffer) {
+                const source = context.createBufferSource();
+                source.buffer = buffer;
+                const panner = context.createStereoPanner();
+                panner.pan.value = at.pan;
+                source
+                    .connect(gain(context, knockLevel * at.level))
+                    .connect(panner)
+                    .connect(this.knocks);
+                source.start();
+            } else if (context.currentTime < deadline) {
+                setTimeout(sound, 50);
+            }
+        };
+        sound();
     }
 
     /** The sound of `id`, once it has loaded; the first asking starts the load. */

@@ -132,7 +132,7 @@ Whether a thing sounds, and what, is settled by a hash of where it stands, so it
 player comes back. A recording that carries moods in `design/sampleLibrary.ts` plays only in those moods, and
 the rest play anywhere.
 
-The recordings are at the top of `public/sounds/`, committed with the game, 73 files and about 9 MB. Each is
+The recordings are at the top of `public/sounds/`, committed with the game, 74 files and about 9 MB. Each is
 in the public domain or under CC0, and `sampleLibrary.ts` says where each came from. The songs, crowds,
 whispers and birds were cut by hand. `scripts/sounds/samples.ts` cuts the rest from Freesound:
 
@@ -219,8 +219,13 @@ deep, dark and slow, as if from inside the sleep (`titleMusic` in `design/music.
 
 - It comes round again and again, dipping at the seam, and follows the music toggle.
 - A browser that will not play sound before the page is touched starts it at the first click or key.
+- *Begin* on a new world opens a new page, and the passage carries on there from where it was, without
+  fading in again (`carryOver` in `TitleMusic.ts`).
 - It fades out as the player enters, just before a knock at the bedroom door. The eyes open a moment after
   (`wakingUp` in `player/sleep.ts`).
+- The knock is a recording, CC0 from Freesound (`knock-bedroom-door`): three knuckles on a wooden door,
+  heard from the door's side (`RecordedSounds.knock`). It loads when the sound starts, and a knock whose
+  recording is more than a second late is left out rather than played late.
 
 Everything to tune is in `design/music.ts`: what each zone calls for (`zoneMusic`), each recording's zones
 and moods, how much they count (`hintWeights`), the timing (`musicConfig`), the giving way (`giveWay`), and
