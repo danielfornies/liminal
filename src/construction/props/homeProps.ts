@@ -602,6 +602,50 @@ export const addWardrobe = (context: ChunkContext, placement: PropPlacement, woo
         context.addBoxCollider({ x0: -hx - 0.03, z0: -0.32, x1: hx + 0.03, z1: 0.31 });
     });
 
+/** The two posts a standing mirror swings between, or the easel it leans on. */
+const drawMirrorSupports = (
+    context: ChunkContext,
+    frame: MaterialKey,
+    high: number,
+    wide: number,
+    posts: boolean,
+): void => {
+    const { mesh } = context;
+    if (posts)
+        for (const side of [-1, 1]) {
+            const x = side * (wide / 2 + 0.06);
+            mesh.tube(frame, [x, 0.02, 0], [x, high + 0.4, 0], 0.025, 6);
+            mesh.box(frame, [x - 0.03, 0, -0.25], [x + 0.03, 0.04, 0.25]);
+            context.withDetail('mirrorPost', () => {
+                mesh.sphere(frame, [x, high + 0.43, 0], 0.035, 8);
+                mesh.torus(frame, [x, high + 0.36, 0], 0.03, 0.007, { axis: 'y' });
+                for (const z of [-0.25, 0.25]) mesh.sphere(frame, [x, 0.02, z], 0.03, 6);
+            });
+        }
+    else {
+        for (const side of [-1, 1])
+            mesh.orientedBox(
+                frame,
+                [side * (wide / 2 - 0.02), high / 2 + 0.2, -0.2],
+                [0.04, high + 0.5, 0.04],
+                [0.3, 0, 0],
+                0.01,
+            );
+        mesh.tube(frame, [-wide / 2, 0.9, -0.4], [wide / 2, 0.9, -0.4], 0.015, 5);
+    }
+};
+
+/** The raised edge, crest and ledge of a standing mirror's frame. */
+const drawMirrorMouldings = (mesh: ChunkContext['mesh'], frame: MaterialKey, half: number, high: number): void => {
+    mesh.box(frame, [-half, 0, 0.01], [-half + 0.02, high, 0.024]);
+    mesh.box(frame, [half - 0.02, 0, 0.01], [half, high, 0.024]);
+    mesh.box(frame, [-half, high - 0.02, 0.01], [half, high, 0.024]);
+    mesh.box(frame, [-half, 0, 0.01], [half, 0.02, 0.024]);
+    mesh.roundedBox(frame, [-0.14, high + 0.03, -0.02], [0.14, high + 0.07, 0.02], 0.01, 1);
+    mesh.sphere(frame, [0, high + 0.09, 0], 0.025, 6);
+    mesh.box(frame, [-half - 0.03, -0.05, -0.01], [half + 0.03, -0.03, 0.07]);
+};
+
 /** A full-length mirror swung between two posts on splayed feet, or leaned on its own easel; sometimes cracked or draped. */
 export const addStandingMirror = (context: ChunkContext, placement: PropPlacement, tilt?: number): void =>
     context.withFrame(placement, () => {
@@ -610,28 +654,7 @@ export const addStandingMirror = (context: ChunkContext, placement: PropPlacemen
         const frame = random.pick(['woodPanel', 'woodPanel', 'teak', 'brass', 'chrome', 'birch'] as const);
         const [high, wide] = [random.range(1.05, 1.4), random.range(0.5, 0.64)];
         const posts = random.chance(0.65);
-        if (posts)
-            for (const side of [-1, 1]) {
-                const x = side * (wide / 2 + 0.06);
-                mesh.tube(frame, [x, 0.02, 0], [x, high + 0.4, 0], 0.025, 6);
-                mesh.box(frame, [x - 0.03, 0, -0.25], [x + 0.03, 0.04, 0.25]);
-                context.withDetail('mirrorPost', () => {
-                    mesh.sphere(frame, [x, high + 0.43, 0], 0.035, 8);
-                    mesh.torus(frame, [x, high + 0.36, 0], 0.03, 0.007, { axis: 'y' });
-                    for (const z of [-0.25, 0.25]) mesh.sphere(frame, [x, 0.02, z], 0.03, 6);
-                });
-            }
-        else {
-            for (const side of [-1, 1])
-                mesh.orientedBox(
-                    frame,
-                    [side * (wide / 2 - 0.02), high / 2 + 0.2, -0.2],
-                    [0.04, high + 0.5, 0.04],
-                    [0.3, 0, 0],
-                    0.01,
-                );
-            mesh.tube(frame, [-wide / 2, 0.9, -0.4], [wide / 2, 0.9, -0.4], 0.015, 5);
-        }
+        drawMirrorSupports(context, frame, high, wide, posts);
         const half = wide / 2;
         mesh.withFrame(
             { position: [0, 0], turns: 0, pose: { pitch: -lean } },
@@ -642,13 +665,7 @@ export const addStandingMirror = (context: ChunkContext, placement: PropPlacemen
                 mesh.box(frame, [-half, high, -0.02], [half, high + 0.03, 0.02]);
                 mesh.box(frame, [-half, -0.03, -0.02], [half, 0, 0.02]);
                 context.withDetail('mirrorMouldings', () => {
-                    mesh.box(frame, [-half, 0, 0.01], [-half + 0.02, high, 0.024]);
-                    mesh.box(frame, [half - 0.02, 0, 0.01], [half, high, 0.024]);
-                    mesh.box(frame, [-half, high - 0.02, 0.01], [half, high, 0.024]);
-                    mesh.box(frame, [-half, 0, 0.01], [half, 0.02, 0.024]);
-                    mesh.roundedBox(frame, [-0.14, high + 0.03, -0.02], [0.14, high + 0.07, 0.02], 0.01, 1);
-                    mesh.sphere(frame, [0, high + 0.09, 0], 0.025, 6);
-                    mesh.box(frame, [-half - 0.03, -0.05, -0.01], [half + 0.03, -0.03, 0.07]);
+                    drawMirrorMouldings(mesh, frame, half, high);
                 });
                 if (random.chance(0.18)) {
                     const [x, y] = [random.range(-half * 0.6, half * 0.6), random.range(0.3, high - 0.3)];
@@ -676,6 +693,28 @@ export const addStandingMirror = (context: ChunkContext, placement: PropPlacemen
         );
         context.addBoxCollider({ x0: -0.4, z0: -0.26, x1: 0.4, z1: 0.26 });
     });
+
+/** The bezel, dial slots, vents, knobs and feet of a television. */
+const drawTelevisionFittings = (mesh: ChunkContext['mesh'], lift: number, top: number, isConsole: boolean): void => {
+    mesh.box('metalDark', [-0.285, lift + 0.055, 0.2], [0.155, lift + 0.07, 0.212]);
+    mesh.box('metalDark', [-0.285, top - 0.07, 0.2], [0.155, top - 0.055, 0.212]);
+    mesh.box('metalDark', [-0.285, lift + 0.055, 0.2], [-0.27, top - 0.055, 0.212]);
+    mesh.box('metalDark', [0.14, lift + 0.055, 0.2], [0.155, top - 0.055, 0.212]);
+    for (let slot = 0; slot < 6; slot++)
+        mesh.box('darkPaint', [0.18, lift + 0.06 + slot * 0.017, 0.205], [0.29, lift + 0.066 + slot * 0.017, 0.209]);
+    mesh.box('brass', [-0.04, lift + 0.01, 0.2], [0.04, lift + 0.028, 0.206]);
+    for (let slot = 0; slot < 7; slot++)
+        mesh.box('darkPaint', [-0.25 + slot * 0.04, top, -0.2], [-0.23 + slot * 0.04, top + 0.003, -0.04]);
+    mesh.sphere('signalRed', [0.235, top - 0.05, 0.208], 0.006, 4);
+    if (isConsole) {
+        for (const x of [-0.04, 0.04]) mesh.sphere('brass', [x, 0.27, 0.215], 0.014, 6);
+        mesh.box('woodPanel', [-0.01, 0.1, 0.2], [0.01, 0.44, 0.208]);
+    } else {
+        for (const [x, z] of corners(0.26, 0.17)) mesh.sphere('rubber', [x, 0.014, z], 0.018, 5);
+        mesh.tube('metalDark', [-0.2, 0.2, -0.12], [0.2, 0.2, -0.12], 0.008, 4);
+        mesh.tube('metalDark', [-0.2, 0.2, 0.12], [0.2, 0.2, 0.12], 0.008, 4);
+    }
+};
 
 /**
  * A television in a wooden or plastic case, on splayed legs or a cabinet, showing a blue screen or nothing at
@@ -716,28 +755,7 @@ export const addTelevision = (context: ChunkContext, placement: PropPlacement, i
             mesh.tube('chrome', [0.05, top, -0.05], [random.range(0.15, 0.35), top + 0.35, -0.1], 0.004, 4);
         } else context.addSurface(rectOf(-0.3, -0.2, 0.3, 0.14), top, 'shelf');
         context.withDetail('televisionFittings', () => {
-            mesh.box('metalDark', [-0.285, lift + 0.055, 0.2], [0.155, lift + 0.07, 0.212]);
-            mesh.box('metalDark', [-0.285, top - 0.07, 0.2], [0.155, top - 0.055, 0.212]);
-            mesh.box('metalDark', [-0.285, lift + 0.055, 0.2], [-0.27, top - 0.055, 0.212]);
-            mesh.box('metalDark', [0.14, lift + 0.055, 0.2], [0.155, top - 0.055, 0.212]);
-            for (let slot = 0; slot < 6; slot++)
-                mesh.box(
-                    'darkPaint',
-                    [0.18, lift + 0.06 + slot * 0.017, 0.205],
-                    [0.29, lift + 0.066 + slot * 0.017, 0.209],
-                );
-            mesh.box('brass', [-0.04, lift + 0.01, 0.2], [0.04, lift + 0.028, 0.206]);
-            for (let slot = 0; slot < 7; slot++)
-                mesh.box('darkPaint', [-0.25 + slot * 0.04, top, -0.2], [-0.23 + slot * 0.04, top + 0.003, -0.04]);
-            mesh.sphere('signalRed', [0.235, top - 0.05, 0.208], 0.006, 4);
-            if (console) {
-                for (const x of [-0.04, 0.04]) mesh.sphere('brass', [x, 0.27, 0.215], 0.014, 6);
-                mesh.box('woodPanel', [-0.01, 0.1, 0.2], [0.01, 0.44, 0.208]);
-            } else {
-                for (const [x, z] of corners(0.26, 0.17)) mesh.sphere('rubber', [x, 0.014, z], 0.018, 5);
-                mesh.tube('metalDark', [-0.2, 0.2, -0.12], [0.2, 0.2, -0.12], 0.008, 4);
-                mesh.tube('metalDark', [-0.2, 0.2, 0.12], [0.2, 0.2, 0.12], 0.008, 4);
-            }
+            drawTelevisionFittings(mesh, lift, top, console);
         });
         context.addBoxCollider({ x0: -0.36, z0: -0.25, x1: 0.36, z1: 0.22 });
     });
@@ -805,6 +823,59 @@ export const addTelephoneTable = (context: ChunkContext, placement: PropPlacemen
         context.addSurface(rectOf(-0.18, -0.13, 0.18, 0.13), 0.22, 'shelf');
     });
 
+/** The bars, rings, floor and perch of a birdcage. */
+const drawBirdcageBars = (
+    mesh: ChunkContext['mesh'],
+    metal: MaterialKey,
+    cx: number,
+    top: number,
+    bars: number,
+    square: boolean,
+    radius: number,
+): void => {
+    for (let bar = 0; bar < bars; bar++) {
+        const angle = (bar / bars) * Math.PI * 2;
+        const [dx, dz] = [Math.cos(angle) * radius, Math.sin(angle) * radius];
+        mesh.tube(metal, [cx + dx, top - 0.55, dz], [cx + dx, top - 0.22, dz], 0.003, 3);
+        mesh.tube(
+            metal,
+            [cx + dx, top - 0.22, dz],
+            [cx + dx * (square ? 1 : 0.3), top - (square ? 0.2 : 0.09), dz * (square ? 1 : 0.3)],
+            0.003,
+            3,
+        );
+    }
+    for (const y of [top - 0.55, top - 0.4, top - 0.22]) mesh.torus(metal, [cx, y, 0], radius, 0.005, { axis: 'y' });
+    mesh.cylinder(metal, [cx, 0], radius + 0.01, [top - 0.58, top - 0.55], { segments: 14 });
+    mesh.tube(metal, [cx - 0.12, top - 0.42, 0], [cx + 0.12, top - 0.42, 0], 0.004, 4);
+};
+
+/** The door, feeder, finial and stand rings of a birdcage. */
+const drawBirdcageFittings = (
+    mesh: ChunkContext['mesh'],
+    metal: MaterialKey,
+    cx: number,
+    top: number,
+    radius: number,
+    stand: number,
+): void => {
+    mesh.torus(metal, [cx, top - 0.02, 0], 0.028, 0.005, { axis: 'x' });
+    for (const [from, to] of [
+        [-0.05, 0.05],
+        [0.05, 0.05],
+    ] as const)
+        mesh.tube(metal, [cx + from, top - 0.5, radius], [cx + to, top - 0.28, radius], 0.004, 4);
+    mesh.tube(metal, [cx - 0.05, top - 0.28, radius], [cx + 0.05, top - 0.28, radius], 0.004, 4);
+    mesh.tube(metal, [cx - 0.05, top - 0.5, radius], [cx + 0.05, top - 0.5, radius], 0.004, 4);
+    mesh.sphere(metal, [cx + 0.05, top - 0.4, radius + 0.006], 0.008, 5);
+    mesh.torus(metal, [cx, top - 0.58, 0], radius + 0.012, 0.006, { axis: 'y' });
+    mesh.cylinder('plasticWhite', [cx + 0.08, 0.06], 0.03, [top - 0.54, top - 0.49], { segments: 8 });
+    mesh.sphere(metal, [0, stand + 0.02, 0], 0.02, 6);
+    for (const y of [0.55, 1.05]) mesh.torus(metal, [0, y, 0], 0.02, 0.007, { axis: 'y' });
+    for (const angle of [0.8, 2.4, 3.9, 5.5])
+        mesh.sphere(metal, [cx + Math.cos(angle) * radius * 0.8, top - 0.6, Math.sin(angle) * radius * 0.8], 0.012, 5);
+};
+
 /** A birdcage hanging from a stand, domed or square, its door open, nothing in it, or a cloth thrown over it. */
 export const addBirdcage = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () =>
@@ -831,22 +902,7 @@ export const addBirdcage = (context: ChunkContext, placement: PropPlacement): vo
             const square = random.chance(0.35);
             const radius = random.range(0.14, 0.19);
             const covered = random.chance(0.15);
-            for (let bar = 0; bar < bars; bar++) {
-                const angle = (bar / bars) * Math.PI * 2;
-                const [dx, dz] = [Math.cos(angle) * radius, Math.sin(angle) * radius];
-                mesh.tube(metal, [cx + dx, top - 0.55, dz], [cx + dx, top - 0.22, dz], 0.003, 3);
-                mesh.tube(
-                    metal,
-                    [cx + dx, top - 0.22, dz],
-                    [cx + dx * (square ? 1 : 0.3), top - (square ? 0.2 : 0.09), dz * (square ? 1 : 0.3)],
-                    0.003,
-                    3,
-                );
-            }
-            for (const y of [top - 0.55, top - 0.4, top - 0.22])
-                mesh.torus(metal, [cx, y, 0], radius, 0.005, { axis: 'y' });
-            mesh.cylinder(metal, [cx, 0], radius + 0.01, [top - 0.58, top - 0.55], { segments: 14 });
-            mesh.tube(metal, [cx - 0.12, top - 0.42, 0], [cx + 0.12, top - 0.42, 0], 0.004, 4);
+            drawBirdcageBars(mesh, metal, cx, top, bars, square, radius);
             if (covered)
                 mesh.cylinder(
                     random.pick(['fabricDark', 'linen', 'velvet'] as const),
@@ -859,26 +915,7 @@ export const addBirdcage = (context: ChunkContext, placement: PropPlacement): vo
                     },
                 );
             context.withDetail('birdcageFittings', () => {
-                mesh.torus(metal, [cx, top - 0.02, 0], 0.028, 0.005, { axis: 'x' });
-                for (const [from, to] of [
-                    [-0.05, 0.05],
-                    [0.05, 0.05],
-                ] as const)
-                    mesh.tube(metal, [cx + from, top - 0.5, radius], [cx + to, top - 0.28, radius], 0.004, 4);
-                mesh.tube(metal, [cx - 0.05, top - 0.28, radius], [cx + 0.05, top - 0.28, radius], 0.004, 4);
-                mesh.tube(metal, [cx - 0.05, top - 0.5, radius], [cx + 0.05, top - 0.5, radius], 0.004, 4);
-                mesh.sphere(metal, [cx + 0.05, top - 0.4, radius + 0.006], 0.008, 5);
-                mesh.torus(metal, [cx, top - 0.58, 0], radius + 0.012, 0.006, { axis: 'y' });
-                mesh.cylinder('plasticWhite', [cx + 0.08, 0.06], 0.03, [top - 0.54, top - 0.49], { segments: 8 });
-                mesh.sphere(metal, [0, stand + 0.02, 0], 0.02, 6);
-                for (const y of [0.55, 1.05]) mesh.torus(metal, [0, y, 0], 0.02, 0.007, { axis: 'y' });
-                for (const angle of [0.8, 2.4, 3.9, 5.5])
-                    mesh.sphere(
-                        metal,
-                        [cx + Math.cos(angle) * radius * 0.8, top - 0.6, Math.sin(angle) * radius * 0.8],
-                        0.012,
-                        5,
-                    );
+                drawBirdcageFittings(mesh, metal, cx, top, radius, stand);
             });
             context.addCircleCollider([0, 0], 0.2);
         }),
@@ -931,6 +968,65 @@ export const addRockingChair = (context: ChunkContext, placement: PropPlacement,
         context.addSurface(rectOf(-0.2, -0.18, 0.2, 0.2), cushion ? 0.5 : 0.47, 'seat');
     });
 
+/** The padded torso of a dress form and the knob that caps its neck. */
+const drawDressFormTorso = (mesh: ChunkContext['mesh'], cloth: MaterialKey, wood: MaterialKey, rise: number): void => {
+    mesh.shapedLathe(
+        cloth,
+        [0, 0.8 + rise, 0],
+        [
+            [0, 0],
+            [0.15, 0.02],
+            [0.17, 0.12],
+            [0.13, 0.32],
+            [0.17, 0.5],
+            [0.18, 0.6],
+            [0.12, 0.68],
+            [0.05, 0.72],
+            [0, 0.74],
+        ],
+        { scale: [1, 1, 0.72], segments: 14 },
+    );
+    mesh.lathe(
+        wood,
+        [0, 1.54 + rise, 0],
+        [
+            [0, 0],
+            [0.04, 0.01],
+            [0.03, 0.06],
+            [0, 0.07],
+        ],
+        8,
+    );
+};
+
+/** Pins stuck in the cloth of a dress form. */
+const drawDressFormPins = (context: ChunkContext, rise: number): void => {
+    const { mesh } = context;
+    const profile: Vec2[] = [
+        [0.15, 0.02],
+        [0.17, 0.12],
+        [0.13, 0.32],
+        [0.17, 0.5],
+        [0.18, 0.6],
+        [0.12, 0.68],
+    ];
+    const pins = context.random.integer(6, 10);
+    for (let pin = 0; pin < pins; pin++) {
+        const along = context.random.range(0.2, 0.66);
+        const at = profile.findIndex(([, height]) => height >= along);
+        const [r0, y0] = profile[Math.max(0, at - 1)];
+        const [r1, y1] = profile[Math.max(1, at)];
+        const radius = r0 + ((r1 - r0) * (along - y0)) / (y1 - y0 || 1);
+        const angle = context.random.range(-1.1, 1.1);
+        mesh.sphere(
+            context.random.chance(0.5) ? 'chrome' : 'signalRed',
+            [Math.sin(angle) * radius, 0.8 + rise + along, Math.cos(angle) * radius * 0.72 + 0.004],
+            0.006,
+            4,
+        );
+    }
+};
+
 /** A dressmaker's form: a headless padded torso on a turned pole and three feet, pinned, taped or half dressed. */
 export const addDressForm = (context: ChunkContext, placement: PropPlacement, cover?: MaterialKey): void =>
     context.withFrame(placement, () => {
@@ -943,33 +1039,7 @@ export const addDressForm = (context: ChunkContext, placement: PropPlacement, co
             mesh.tube(wood, [0, 0.25, 0], [Math.cos(angle) * 0.28, 0.01, Math.sin(angle) * 0.28], 0.015, 5);
         }
         mesh.tube(wood, [0, 0.2, 0], [0, 0.85 + rise, 0], 0.016, 6);
-        mesh.shapedLathe(
-            cloth,
-            [0, 0.8 + rise, 0],
-            [
-                [0, 0],
-                [0.15, 0.02],
-                [0.17, 0.12],
-                [0.13, 0.32],
-                [0.17, 0.5],
-                [0.18, 0.6],
-                [0.12, 0.68],
-                [0.05, 0.72],
-                [0, 0.74],
-            ],
-            { scale: [1, 1, 0.72], segments: 14 },
-        );
-        mesh.lathe(
-            wood,
-            [0, 1.54 + rise, 0],
-            [
-                [0, 0],
-                [0.04, 0.01],
-                [0.03, 0.06],
-                [0, 0.07],
-            ],
-            8,
-        );
+        drawDressFormTorso(mesh, cloth, wood, rise);
         const finish = random.next();
         // A tape measure round the waist, a half-sewn pattern pinned on, or a skirt wire at the hips.
         if (finish < 0.25) mesh.torus('signOrange', [0, 1.12 + rise, 0], 0.15, 0.006, { axis: 'y' });
@@ -992,34 +1062,38 @@ export const addDressForm = (context: ChunkContext, placement: PropPlacement, co
         context.withDetail(
             'dressFormPins',
             () => {
-                const profile: Vec2[] = [
-                    [0.15, 0.02],
-                    [0.17, 0.12],
-                    [0.13, 0.32],
-                    [0.17, 0.5],
-                    [0.18, 0.6],
-                    [0.12, 0.68],
-                ];
-                const pins = context.random.integer(6, 10);
-                for (let pin = 0; pin < pins; pin++) {
-                    const along = context.random.range(0.2, 0.66);
-                    const at = profile.findIndex(([, height]) => height >= along);
-                    const [r0, y0] = profile[Math.max(0, at - 1)];
-                    const [r1, y1] = profile[Math.max(1, at)];
-                    const radius = r0 + ((r1 - r0) * (along - y0)) / (y1 - y0 || 1);
-                    const angle = context.random.range(-1.1, 1.1);
-                    mesh.sphere(
-                        context.random.chance(0.5) ? 'chrome' : 'signalRed',
-                        [Math.sin(angle) * radius, 0.8 + rise + along, Math.cos(angle) * radius * 0.72 + 0.004],
-                        0.006,
-                        4,
-                    );
-                }
+                drawDressFormPins(context, rise);
             },
             true,
         );
         context.addCircleCollider([0, 0], 0.26);
     });
+
+/** The feet, pole and hooks of a coat stand. */
+const drawCoatStandFrame = (mesh: ChunkContext['mesh'], wood: MaterialKey, high: number, hooks: number): void => {
+    for (let leg = 0; leg < 4; leg++) {
+        const angle = (leg / 4) * Math.PI * 2 + Math.PI / 4;
+        mesh.tube(wood, [0, 0.3, 0], [Math.cos(angle) * 0.3, 0.01, Math.sin(angle) * 0.3], 0.017, 5);
+    }
+    mesh.tube(wood, [0, 0, 0], [0, high, 0], 0.022, 6);
+    mesh.sphere(wood, [0, high + 0.02, 0], 0.035, 8);
+    for (let hook = 0; hook < hooks; hook++) {
+        const angle = (hook / hooks) * Math.PI * 2;
+        mesh.tube(wood, [0, high - 0.15, 0], [Math.cos(angle) * 0.16, high - 0.07, Math.sin(angle) * 0.16], 0.012, 5);
+    }
+};
+
+/** The knobbed hook ends and turned collars of a coat stand. */
+const drawCoatStandFittings = (mesh: ChunkContext['mesh'], wood: MaterialKey, high: number, hooks: number): void => {
+    for (let hook = 0; hook < hooks; hook++) {
+        const angle = (hook / hooks) * Math.PI * 2;
+        mesh.sphere(wood, [Math.cos(angle) * 0.16, high - 0.07, Math.sin(angle) * 0.16], 0.018, 4);
+    }
+    mesh.cylinder(wood, [0, 0], 0.036, [high - 0.2, high - 0.13], { segments: 8 });
+    mesh.cylinder(wood, [0, 0], 0.045, [0.24, 0.34], { segments: 8 });
+    mesh.cylinder(wood, [0, 0], 0.034, [high - 0.03, high - 0.01], { segments: 6 });
+    mesh.cylinder(wood, [0, 0], 0.03, [0.79, 0.81], { segments: 6 });
+};
 
 /** A stand of coat hooks, bentwood or brass, a coat, a hat or an umbrella still hanging from it. */
 export const addCoatStand = (context: ChunkContext, placement: PropPlacement): void =>
@@ -1028,22 +1102,7 @@ export const addCoatStand = (context: ChunkContext, placement: PropPlacement): v
         const wood = random.pick(['woodPanel', 'woodPanel', 'teak', 'brass', 'metalDark'] as const);
         const hooks = random.integer(3, 6);
         const high = random.range(1.7, 1.95);
-        for (let leg = 0; leg < 4; leg++) {
-            const angle = (leg / 4) * Math.PI * 2 + Math.PI / 4;
-            mesh.tube(wood, [0, 0.3, 0], [Math.cos(angle) * 0.3, 0.01, Math.sin(angle) * 0.3], 0.017, 5);
-        }
-        mesh.tube(wood, [0, 0, 0], [0, high, 0], 0.022, 6);
-        mesh.sphere(wood, [0, high + 0.02, 0], 0.035, 8);
-        for (let hook = 0; hook < hooks; hook++) {
-            const angle = (hook / hooks) * Math.PI * 2;
-            mesh.tube(
-                wood,
-                [0, high - 0.15, 0],
-                [Math.cos(angle) * 0.16, high - 0.07, Math.sin(angle) * 0.16],
-                0.012,
-                5,
-            );
-        }
+        drawCoatStandFrame(mesh, wood, high, hooks);
         if (random.chance(0.7)) {
             mesh.shapedLathe(
                 random.pick(['fabricDark', 'velvet', 'fabric', 'damask'] as const),
@@ -1076,14 +1135,7 @@ export const addCoatStand = (context: ChunkContext, placement: PropPlacement): v
             });
         }
         context.withDetail('coatStandFittings', () => {
-            for (let hook = 0; hook < hooks; hook++) {
-                const angle = (hook / hooks) * Math.PI * 2;
-                mesh.sphere(wood, [Math.cos(angle) * 0.16, high - 0.07, Math.sin(angle) * 0.16], 0.018, 4);
-            }
-            mesh.cylinder(wood, [0, 0], 0.036, [high - 0.2, high - 0.13], { segments: 8 });
-            mesh.cylinder(wood, [0, 0], 0.045, [0.24, 0.34], { segments: 8 });
-            mesh.cylinder(wood, [0, 0], 0.034, [high - 0.03, high - 0.01], { segments: 6 });
-            mesh.cylinder(wood, [0, 0], 0.03, [0.79, 0.81], { segments: 6 });
+            drawCoatStandFittings(mesh, wood, high, hooks);
         });
         context.addCircleCollider([0, 0], 0.3);
     });
@@ -1166,6 +1218,53 @@ const tableLegs = {
 /** How a table stands: which a zone uses is in `design/furnitureLooks.ts`. */
 export type TableLegs = keyof typeof tableLegs;
 
+/** The aprons, stretchers, hanging cloth and centrepiece of a dining table. */
+const drawDiningTableFittings = (
+    context: ChunkContext,
+    material: MaterialKey,
+    legs: TableLegs,
+    half: number,
+    thick: number,
+    cloth: MaterialKey | undefined,
+    centre: 'candle' | 'bowl' | 'none',
+    middle: number,
+    base: number,
+): void => {
+    const { mesh } = context;
+    const under = 0.76 - thick;
+    if (legs === 'square' || legs === 'turned') {
+        for (const z of [-0.34, 0.34])
+            mesh.box(material, [-half + 0.1, under - 0.09, z - 0.012], [half - 0.1, under, z + 0.012]);
+        for (const x of [-half + 0.06, half - 0.06])
+            mesh.box(material, [x - 0.012, under - 0.09, -0.34], [x + 0.012, under, 0.34]);
+    }
+    if (legs === 'square')
+        for (const z of [-0.4, 0.4]) mesh.tube(material, [-half + 0.06, 0.2, z], [half - 0.06, 0.2, z], 0.012, 5);
+    if (legs === 'turned')
+        for (const [x, z] of corners(half - 0.06, 0.4)) mesh.torus(material, [x, 0.36, z], 0.034, 0.008, { axis: 'y' });
+    if (cloth) {
+        const skirt = 0.766;
+        mesh.box(cloth, [-half - 0.03, skirt - 0.17, 0.486], [half + 0.03, skirt, 0.49]);
+        mesh.box(cloth, [-half - 0.03, skirt - 0.17, -0.49], [half + 0.03, skirt, -0.486]);
+        mesh.box(cloth, [half + 0.026, skirt - 0.17, -0.49], [half + 0.03, skirt, 0.49]);
+        mesh.box(cloth, [-half - 0.03, skirt - 0.17, -0.49], [-half - 0.026, skirt, 0.49]);
+    } else mesh.tube(material, [-half + 0.01, 0.76, 0.455], [half - 0.01, 0.76, 0.455], 0.008, 5);
+    if (centre === 'candle') {
+        const holder = material === 'plasterCast' ? material : 'brass';
+        mesh.cylinder(holder, [middle, 0], 0.012, [base + 0.3, base + 0.4], { segments: 6 });
+        mesh.cylinder(holder, [middle, 0], 0.03, [base + 0.3, base + 0.31], { segments: 8 });
+    } else if (centre === 'bowl')
+        for (let fruit = 0; fruit < 5; fruit++) {
+            const angle = context.random.range(0, Math.PI * 2);
+            mesh.sphere(
+                context.random.pick(['signOrange', 'leaf', 'signalRed'] as const),
+                [middle + Math.cos(angle) * 0.05, base + 0.08 + (fruit > 2 ? 0.03 : 0), Math.sin(angle) * 0.05],
+                0.032,
+                6,
+            );
+        }
+};
+
 /** A table laid for `seats`, plates and glasses set out and the chairs drawn up; its length along x. */
 export const addDiningTable = (
     context: ChunkContext,
@@ -1233,40 +1332,7 @@ export const addDiningTable = (
                 10,
             );
         context.withDetail('diningTableFittings', () => {
-            const under = 0.76 - thick;
-            if (legs === 'square' || legs === 'turned') {
-                for (const z of [-0.34, 0.34])
-                    mesh.box(material, [-half + 0.1, under - 0.09, z - 0.012], [half - 0.1, under, z + 0.012]);
-                for (const x of [-half + 0.06, half - 0.06])
-                    mesh.box(material, [x - 0.012, under - 0.09, -0.34], [x + 0.012, under, 0.34]);
-            }
-            if (legs === 'square')
-                for (const z of [-0.4, 0.4])
-                    mesh.tube(material, [-half + 0.06, 0.2, z], [half - 0.06, 0.2, z], 0.012, 5);
-            if (legs === 'turned')
-                for (const [x, z] of corners(half - 0.06, 0.4))
-                    mesh.torus(material, [x, 0.36, z], 0.034, 0.008, { axis: 'y' });
-            if (cloth) {
-                const skirt = 0.766;
-                mesh.box(cloth, [-half - 0.03, skirt - 0.17, 0.486], [half + 0.03, skirt, 0.49]);
-                mesh.box(cloth, [-half - 0.03, skirt - 0.17, -0.49], [half + 0.03, skirt, -0.486]);
-                mesh.box(cloth, [half + 0.026, skirt - 0.17, -0.49], [half + 0.03, skirt, 0.49]);
-                mesh.box(cloth, [-half - 0.03, skirt - 0.17, -0.49], [-half - 0.026, skirt, 0.49]);
-            } else mesh.tube(material, [-half + 0.01, 0.76, 0.455], [half - 0.01, 0.76, 0.455], 0.008, 5);
-            if (centre === 'candle') {
-                const holder = material === 'plasterCast' ? material : 'brass';
-                mesh.cylinder(holder, [middle, 0], 0.012, [base + 0.3, base + 0.4], { segments: 6 });
-                mesh.cylinder(holder, [middle, 0], 0.03, [base + 0.3, base + 0.31], { segments: 8 });
-            } else if (centre === 'bowl')
-                for (let fruit = 0; fruit < 5; fruit++) {
-                    const angle = context.random.range(0, Math.PI * 2);
-                    mesh.sphere(
-                        context.random.pick(['signOrange', 'leaf', 'signalRed'] as const),
-                        [middle + Math.cos(angle) * 0.05, base + 0.08 + (fruit > 2 ? 0.03 : 0), Math.sin(angle) * 0.05],
-                        0.032,
-                        6,
-                    );
-                }
+            drawDiningTableFittings(context, material, legs, half, thick, cloth, centre, middle, base);
         });
         if (centre === 'none') context.addSurface(rectOf(-half + 0.2, -0.12, half - 0.2, 0.12), base, 'table');
         else context.addSurface(rectOf(middle + 0.16, -0.12, half - 0.1, 0.12), base, 'table');
@@ -1326,6 +1392,32 @@ export const addGramophone = (context: ChunkContext, placement: PropPlacement): 
         context.addBoxCollider({ x0: -0.23, z0: -0.23, x1: 0.23, z1: 0.23 });
     });
 
+/** The finials, casters, slats and mattress piping of an iron bed. */
+const drawIronBedFittings = (
+    mesh: ChunkContext['mesh'],
+    iron: MaterialKey,
+    raised: boolean,
+    state: number,
+    ticking: MaterialKey,
+): void => {
+    const cloth = state < 0.2 ? 'fabricDark' : ticking;
+    for (const z of [-1, 1]) {
+        const top = z < 0 ? 1.05 : 0.75;
+        for (const x of [-0.45, 0.45]) {
+            if (!raised) mesh.sphere(iron, [x, top + 0.025, z], 0.024, 6);
+            mesh.cylinder(iron, [x, z], 0.03, [top - 0.15, top - 0.13], { segments: 6 });
+            mesh.cylinder('rubber', [x, z], 0.026, [0, 0.03], { segments: 6 });
+        }
+        mesh.tube(iron, [-0.45, 0.62, z], [0.45, 0.62, z], 0.011, 5);
+    }
+    for (let wire = 0; wire < 5; wire++)
+        mesh.tube('metalDark', [-0.43, 0.405, -0.9 + wire * 0.45], [0.43, 0.405, -0.9 + wire * 0.45], 0.004, 3);
+    for (const x of [-0.43, 0.43]) mesh.tube(cloth, [x, 0.525, -0.97], [x, 0.525, 0.97], 0.008, 5);
+    for (const z of [-0.97, 0.97]) mesh.tube(cloth, [-0.42, 0.525, z], [0.42, 0.525, z], 0.008, 5);
+    if (state > 0.15)
+        for (const z of [-0.95, -0.62]) mesh.tube('plasticWhite', [-0.29, 0.605, z], [0.29, 0.605, z], 0.007, 4);
+};
+
 /** An iron bedstead with a thin mattress and one pillow, as in a ward or a dormitory; stripped, made or slept in. */
 export const addIronBed = (context: ChunkContext, placement: PropPlacement, frame?: MaterialKey): void =>
     context.withFrame(placement, () => {
@@ -1359,23 +1451,7 @@ export const addIronBed = (context: ChunkContext, placement: PropPlacement, fram
             mesh.orientedBox('fabric', [0, 0.56, 0.1], [0.84, 0.06, 1.1], [0, random.range(-0.05, 0.05), 0.02], 0.03);
         else if (state >= 0.8) mesh.orientedBox('linen', [0.1, 0.57, 0.75], [0.7, 0.08, 0.4], [0.05, 0.2, 0.05], 0.03);
         context.withDetail('ironBedFittings', () => {
-            const cloth = state < 0.2 ? 'fabricDark' : ticking;
-            for (const z of [-1, 1]) {
-                const top = z < 0 ? 1.05 : 0.75;
-                for (const x of [-0.45, 0.45]) {
-                    if (!raised) mesh.sphere(iron, [x, top + 0.025, z], 0.024, 6);
-                    mesh.cylinder(iron, [x, z], 0.03, [top - 0.15, top - 0.13], { segments: 6 });
-                    mesh.cylinder('rubber', [x, z], 0.026, [0, 0.03], { segments: 6 });
-                }
-                mesh.tube(iron, [-0.45, 0.62, z], [0.45, 0.62, z], 0.011, 5);
-            }
-            for (let wire = 0; wire < 5; wire++)
-                mesh.tube('metalDark', [-0.43, 0.405, -0.9 + wire * 0.45], [0.43, 0.405, -0.9 + wire * 0.45], 0.004, 3);
-            for (const x of [-0.43, 0.43]) mesh.tube(cloth, [x, 0.525, -0.97], [x, 0.525, 0.97], 0.008, 5);
-            for (const z of [-0.97, 0.97]) mesh.tube(cloth, [-0.42, 0.525, z], [0.42, 0.525, z], 0.008, 5);
-            if (state > 0.15)
-                for (const z of [-0.95, -0.62])
-                    mesh.tube('plasticWhite', [-0.29, 0.605, z], [0.29, 0.605, z], 0.007, 4);
+            drawIronBedFittings(mesh, iron, raised, state, ticking);
         });
         context.addBoxCollider({ x0: -0.47, z0: -1.02, x1: 0.47, z1: 1.02 });
         if (state <= 0.55) context.addSurface(rectOf(-0.4, -0.5, 0.4, 0.9), 0.53, 'bed');
@@ -1570,6 +1646,80 @@ export const addMannequin = (context: ChunkContext, placement: PropPlacement, ma
         context.addCircleCollider([0, -0.1], 0.3);
     });
 
+/** A round hatbox with a brass band, set where the lowest case would be. */
+const drawHatbox = (context: ChunkContext, leather: MaterialKey): void => {
+    const { mesh } = context;
+    mesh.cylinder(leather, [0, 0], 0.22, [0, 0.26], { segments: 10 });
+    mesh.cylinder('brass', [0, 0], 0.225, [0.12, 0.135], { segments: 10 });
+    context.withDetail('hatboxFittings', () => {
+        mesh.torus('brass', [0, 0.2, 0], 0.222, 0.006, { axis: 'y' });
+        mesh.torus(leather, [0, 0.26, 0], 0.2, 0.008, { axis: 'y' });
+        mesh.tube('fabricDark', [-0.04, 0.265, 0], [0.04, 0.265, 0], 0.005, 4);
+        mesh.sphere('brass', [0.0, 0.272, 0], 0.012, 5);
+    });
+};
+
+/** One leather suitcase with its clasp, spine and, sometimes, a label. */
+const drawSuitcase = (
+    mesh: ChunkContext['mesh'],
+    random: ChunkContext['random'],
+    leather: MaterialKey,
+    center: Vec3,
+    [width, height, depth]: Vec3,
+    yaw: number,
+): void => {
+    mesh.orientedBox(leather, center, [width, height, depth], [0, yaw, 0], 0.03);
+    mesh.orientedBox('brass', [center[0], center[1] + height / 2, center[2]], [0.12, 0.02, 0.03], [0, yaw, 0]);
+    mesh.orientedBox('plasticBeige', center, [width * 0.15, height * 1.01, depth * 1.01], [0, yaw, 0]);
+    if (random.chance(0.4))
+        mesh.orientedBox(
+            'fairCream',
+            [center[0] + width * 0.25, center[1] + height / 2, center[2]],
+            [0.1, 0.004, 0.07],
+            [0, yaw + 0.3, 0],
+        );
+};
+
+/** The corners, straps, hinges and handle of a suitcase, in its own frame. */
+const drawSuitcaseFittings = (mesh: ChunkContext['mesh'], width: number, height: number, depth: number): void => {
+    const [halfWidth, halfHeight, halfDepth] = [width / 2, height / 2, depth / 2];
+    for (const sx of [-1, 1])
+        for (const sy of [1])
+            mesh.box(
+                'brass',
+                [
+                    sx * halfWidth - 0.03 + (sx > 0 ? 0.03 : 0.03) * 0 - (sx > 0 ? 0 : 0),
+                    sy * halfHeight - 0.015,
+                    halfDepth - 0.04,
+                ],
+                [sx * halfWidth + 0.015 * sx, sy * halfHeight + 0.015, halfDepth + 0.006],
+            );
+    for (const x of [-width * 0.25, width * 0.25]) {
+        mesh.roundedBox(
+            'brass',
+            [x - 0.025, 0.0, halfDepth],
+            [x + 0.025, halfHeight * 0.7, halfDepth + 0.008],
+            0.003,
+            1,
+        );
+        mesh.box(
+            'fabricDark',
+            [x - 0.02, -halfHeight - 0.002, -halfDepth - 0.002],
+            [x + 0.02, halfHeight + 0.002, halfDepth + 0.002],
+        );
+    }
+    mesh.tube(
+        'plasticBeige',
+        [-halfWidth + 0.03, 0, halfDepth + 0.002],
+        [halfWidth - 0.03, 0, halfDepth + 0.002],
+        0.003,
+        3,
+    );
+    mesh.tube('woodPanel', [-0.06, halfHeight, 0], [-0.06, halfHeight + 0.03, 0], 0.006, 4);
+    mesh.tube('woodPanel', [0.06, halfHeight, 0], [0.06, halfHeight + 0.03, 0], 0.006, 4);
+    mesh.tube('woodPanel', [-0.06, halfHeight + 0.03, 0], [0.06, halfHeight + 0.03, 0], 0.008, 5);
+};
+
 /** A couple of old suitcases set down one on another, strapped and labelled; a hatbox, a standing one or one left open. */
 export const addSuitcases = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
@@ -1595,68 +1745,17 @@ export const addSuitcases = (context: ChunkContext, placement: PropPlacement): v
             const center: Vec3 = [random.range(-0.05, 0.05), y + height / 2, random.range(-0.05, 0.05)];
             if (suitcase === 0 && random.chance(0.15)) {
                 // A hatbox in place of the lowest case.
-                mesh.cylinder(leather, [0, 0], 0.22, [0, 0.26], { segments: 10 });
-                mesh.cylinder('brass', [0, 0], 0.225, [0.12, 0.135], { segments: 10 });
-                context.withDetail('hatboxFittings', () => {
-                    mesh.torus('brass', [0, 0.2, 0], 0.222, 0.006, { axis: 'y' });
-                    mesh.torus(leather, [0, 0.26, 0], 0.2, 0.008, { axis: 'y' });
-                    mesh.tube('fabricDark', [-0.04, 0.265, 0], [0.04, 0.265, 0], 0.005, 4);
-                    mesh.sphere('brass', [0.0, 0.272, 0], 0.012, 5);
-                });
+                drawHatbox(context, leather);
                 y = 0.26;
                 reach = 0.22;
                 continue;
             }
-            mesh.orientedBox(leather, center, [width, height, depth], [0, yaw, 0], 0.03);
-            mesh.orientedBox('brass', [center[0], center[1] + height / 2, center[2]], [0.12, 0.02, 0.03], [0, yaw, 0]);
-            mesh.orientedBox('plasticBeige', center, [width * 0.15, height * 1.01, depth * 1.01], [0, yaw, 0]);
-            if (random.chance(0.4))
-                mesh.orientedBox(
-                    'fairCream',
-                    [center[0] + width * 0.25, center[1] + height / 2, center[2]],
-                    [0.1, 0.004, 0.07],
-                    [0, yaw + 0.3, 0],
-                );
+            drawSuitcase(mesh, random, leather, center, [width, height, depth], yaw);
             context.withDetail(`suitcaseFittings${suitcase}`, () =>
                 mesh.withFrame(
                     { position: [center[0], center[2]], turns: 0, pose: { yaw } },
                     () => {
-                        const [halfWidth, halfHeight, halfDepth] = [width / 2, height / 2, depth / 2];
-                        for (const sx of [-1, 1])
-                            for (const sy of [1])
-                                mesh.box(
-                                    'brass',
-                                    [
-                                        sx * halfWidth - 0.03 + (sx > 0 ? 0.03 : 0.03) * 0 - (sx > 0 ? 0 : 0),
-                                        sy * halfHeight - 0.015,
-                                        halfDepth - 0.04,
-                                    ],
-                                    [sx * halfWidth + 0.015 * sx, sy * halfHeight + 0.015, halfDepth + 0.006],
-                                );
-                        for (const x of [-width * 0.25, width * 0.25]) {
-                            mesh.roundedBox(
-                                'brass',
-                                [x - 0.025, 0.0, halfDepth],
-                                [x + 0.025, halfHeight * 0.7, halfDepth + 0.008],
-                                0.003,
-                                1,
-                            );
-                            mesh.box(
-                                'fabricDark',
-                                [x - 0.02, -halfHeight - 0.002, -halfDepth - 0.002],
-                                [x + 0.02, halfHeight + 0.002, halfDepth + 0.002],
-                            );
-                        }
-                        mesh.tube(
-                            'plasticBeige',
-                            [-halfWidth + 0.03, 0, halfDepth + 0.002],
-                            [halfWidth - 0.03, 0, halfDepth + 0.002],
-                            0.003,
-                            3,
-                        );
-                        mesh.tube('woodPanel', [-0.06, halfHeight, 0], [-0.06, halfHeight + 0.03, 0], 0.006, 4);
-                        mesh.tube('woodPanel', [0.06, halfHeight, 0], [0.06, halfHeight + 0.03, 0], 0.006, 4);
-                        mesh.tube('woodPanel', [-0.06, halfHeight + 0.03, 0], [0.06, halfHeight + 0.03, 0], 0.008, 5);
+                        drawSuitcaseFittings(mesh, width, height, depth);
                     },
                     center[1],
                 ),
@@ -1773,6 +1872,38 @@ export const addSideTable = (context: ChunkContext, placement: PropPlacement, wo
         });
     });
 
+/** The leather handles, hasp and studs of a steamer trunk. */
+const drawTrunkFittings = (mesh: ChunkContext['mesh'], wide: number, high: number, deep: number): void => {
+    for (const side of [-1, 1]) {
+        mesh.tube(
+            'fabricDark',
+            [side * (wide + 0.002), high * 0.7, -0.07],
+            [side * (wide + 0.035), high * 0.7 - 0.02, -0.07],
+            0.007,
+            4,
+        );
+        mesh.tube(
+            'fabricDark',
+            [side * (wide + 0.002), high * 0.7, 0.07],
+            [side * (wide + 0.035), high * 0.7 - 0.02, 0.07],
+            0.007,
+            4,
+        );
+        mesh.tube(
+            'fabricDark',
+            [side * (wide + 0.035), high * 0.7 - 0.02, -0.07],
+            [side * (wide + 0.035), high * 0.7 - 0.02, 0.07],
+            0.008,
+            4,
+        );
+    }
+    mesh.roundedBox('brass', [-0.025, high - 0.1, deep], [0.025, high - 0.02, deep + 0.008], 0.003, 1);
+    mesh.tube('brass', [-wide + 0.02, high + 0.03, deep + 0.012], [wide - 0.02, high + 0.03, deep + 0.012], 0.006, 4);
+    for (const x of [-wide + 0.08, wide - 0.08])
+        for (let stud = 0; stud < 5; stud++)
+            mesh.sphere('brass', [x + 0.03, 0.1 + stud * ((high - 0.14) / 4), deep + 0.006], 0.006, 4);
+};
+
 /** A steamer trunk with its straps and corners, shut, or its lid thrown back on a few old clothes. */
 export const addTrunk = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
@@ -1802,40 +1933,7 @@ export const addTrunk = (context: ChunkContext, placement: PropPlacement): void 
         context.withDetail(
             'trunkFittings',
             () => {
-                for (const side of [-1, 1]) {
-                    mesh.tube(
-                        'fabricDark',
-                        [side * (wide + 0.002), high * 0.7, -0.07],
-                        [side * (wide + 0.035), high * 0.7 - 0.02, -0.07],
-                        0.007,
-                        4,
-                    );
-                    mesh.tube(
-                        'fabricDark',
-                        [side * (wide + 0.002), high * 0.7, 0.07],
-                        [side * (wide + 0.035), high * 0.7 - 0.02, 0.07],
-                        0.007,
-                        4,
-                    );
-                    mesh.tube(
-                        'fabricDark',
-                        [side * (wide + 0.035), high * 0.7 - 0.02, -0.07],
-                        [side * (wide + 0.035), high * 0.7 - 0.02, 0.07],
-                        0.008,
-                        4,
-                    );
-                }
-                mesh.roundedBox('brass', [-0.025, high - 0.1, deep], [0.025, high - 0.02, deep + 0.008], 0.003, 1);
-                mesh.tube(
-                    'brass',
-                    [-wide + 0.02, high + 0.03, deep + 0.012],
-                    [wide - 0.02, high + 0.03, deep + 0.012],
-                    0.006,
-                    4,
-                );
-                for (const x of [-wide + 0.08, wide - 0.08])
-                    for (let stud = 0; stud < 5; stud++)
-                        mesh.sphere('brass', [x + 0.03, 0.1 + stud * ((high - 0.14) / 4), deep + 0.006], 0.006, 4);
+                drawTrunkFittings(mesh, wide, high, deep);
             },
             true,
         );

@@ -1,5 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import type { PropPlacement, Vec2 } from '../../types/geometry';
+import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow, behaviorOf, type FixtureState } from '../elements/lighting';
@@ -704,6 +704,59 @@ export const addWheelieBin = (context: ChunkContext, placement: PropPlacement): 
         context.addBoxCollider({ x0: -0.34, z0: -0.34, x1: 0.34, z1: 0.34 });
     });
 
+/** One crate or box of a stack: slatted wood, plastic, a tin or cardboard, with its marks. */
+const drawCrate = (
+    mesh: ChunkContext['mesh'],
+    random: ChunkContext['random'],
+    kind: 'boxes' | 'wood' | 'plastic' | 'tins',
+    crate: MaterialKey,
+    [w, d, h]: Vec3,
+    bottom: readonly 'bottom'[],
+): void => {
+    if (kind === 'wood') {
+        mesh.box('teak', [-w / 2, 0, -d / 2], [w / 2, h, d / 2], [...bottom]);
+        for (const y of [h * 0.33, h * 0.66])
+            mesh.box(
+                'darkPaint',
+                [-w / 2 - 0.004, y - 0.008, -d / 2 - 0.004],
+                [w / 2 + 0.004, y + 0.008, d / 2 + 0.004],
+            );
+        for (const sx of [-1, 1])
+            mesh.box(
+                'teak',
+                [sx * (w / 2 - 0.03) - 0.025, 0, -d / 2 - 0.01],
+                [sx * (w / 2 - 0.03) + 0.025, h + 0.012, d / 2 + 0.01],
+            );
+    } else if (kind === 'plastic') {
+        mesh.box(crate, [-w / 2, 0, -d / 2], [w / 2, h, d / 2], [...bottom]);
+        for (const sz of [-1, 1])
+            mesh.box(
+                'darkPaint',
+                [-w * 0.2, h * 0.55, sz * (d / 2 + 0.002) - 0.003],
+                [w * 0.2, h * 0.8, sz * (d / 2 + 0.002) + 0.003],
+            );
+        for (const sz of [-1, 1])
+            for (const sx of [-1, 1])
+                mesh.box(
+                    'darkPaint',
+                    [sx * (w / 2 - 0.05) - 0.02, 0.01, sz * (d / 2 + 0.002) - 0.003],
+                    [sx * (w / 2 - 0.05) + 0.02, h - 0.01, sz * (d / 2 + 0.002) + 0.003],
+                );
+    } else if (kind === 'tins') {
+        mesh.box('metalPaint', [-w / 2, 0, -d / 2], [w / 2, h, d / 2], [...bottom]);
+        mesh.box('metalDark', [-w / 2 - 0.004, h - 0.04, -d / 2 - 0.004], [w / 2 + 0.004, h - 0.006, d / 2 + 0.004]);
+        mesh.box('paintYellow', [-0.1, h * 0.4, d / 2], [0.1, h * 0.7, d / 2 + 0.004], ['n']);
+        for (const sx of [-1, 1])
+            mesh.tube('metalDark', [sx * (w / 2 - 0.1), h, -0.05], [sx * (w / 2 - 0.1), h + 0.025, 0.05], 0.012, 5);
+    } else {
+        mesh.box('cardboard', [-w / 2, 0, -d / 2], [w / 2, h, d / 2], [...bottom]);
+        mesh.box('darkPaint', [-w / 2 - 0.005, h * 0.6, -0.04], [w / 2 + 0.005, h * 0.7, 0.04]);
+        mesh.box('plasticWhite', [w * 0.1, h * 0.2, d / 2], [w * 0.4, h * 0.45, d / 2 + 0.003], ['n']);
+        mesh.box('darkPaint', [w * 0.15, h * 0.3, d / 2 + 0.003], [w * 0.35, h * 0.33, d / 2 + 0.005]);
+        if (random.chance(0.4)) mesh.box('plasticWhite', [-0.04, h - 0.002, -d / 2], [0.04, h + 0.002, d / 2]);
+    }
+};
+
 /**
  * A stack of crates heaped unevenly, each layer a little turned and off-centre from the one under it:
  * cardboard boxes, slatted wooden crates, plastic milk crates or tins, now and then all of them at once. The
@@ -727,59 +780,7 @@ export const addCrateStack = (context: ChunkContext, placement: PropPlacement): 
                 { position: [x, z], turns: 0, pose: { yaw } },
                 () => {
                     const bottom = layer ? [] : (['bottom'] as const);
-                    if (kind === 'wood') {
-                        mesh.box('teak', [-w / 2, 0, -d / 2], [w / 2, h, d / 2], [...bottom]);
-                        for (const y of [h * 0.33, h * 0.66])
-                            mesh.box(
-                                'darkPaint',
-                                [-w / 2 - 0.004, y - 0.008, -d / 2 - 0.004],
-                                [w / 2 + 0.004, y + 0.008, d / 2 + 0.004],
-                            );
-                        for (const sx of [-1, 1])
-                            mesh.box(
-                                'teak',
-                                [sx * (w / 2 - 0.03) - 0.025, 0, -d / 2 - 0.01],
-                                [sx * (w / 2 - 0.03) + 0.025, h + 0.012, d / 2 + 0.01],
-                            );
-                    } else if (kind === 'plastic') {
-                        mesh.box(crate, [-w / 2, 0, -d / 2], [w / 2, h, d / 2], [...bottom]);
-                        for (const sz of [-1, 1])
-                            mesh.box(
-                                'darkPaint',
-                                [-w * 0.2, h * 0.55, sz * (d / 2 + 0.002) - 0.003],
-                                [w * 0.2, h * 0.8, sz * (d / 2 + 0.002) + 0.003],
-                            );
-                        for (const sz of [-1, 1])
-                            for (const sx of [-1, 1])
-                                mesh.box(
-                                    'darkPaint',
-                                    [sx * (w / 2 - 0.05) - 0.02, 0.01, sz * (d / 2 + 0.002) - 0.003],
-                                    [sx * (w / 2 - 0.05) + 0.02, h - 0.01, sz * (d / 2 + 0.002) + 0.003],
-                                );
-                    } else if (kind === 'tins') {
-                        mesh.box('metalPaint', [-w / 2, 0, -d / 2], [w / 2, h, d / 2], [...bottom]);
-                        mesh.box(
-                            'metalDark',
-                            [-w / 2 - 0.004, h - 0.04, -d / 2 - 0.004],
-                            [w / 2 + 0.004, h - 0.006, d / 2 + 0.004],
-                        );
-                        mesh.box('paintYellow', [-0.1, h * 0.4, d / 2], [0.1, h * 0.7, d / 2 + 0.004], ['n']);
-                        for (const sx of [-1, 1])
-                            mesh.tube(
-                                'metalDark',
-                                [sx * (w / 2 - 0.1), h, -0.05],
-                                [sx * (w / 2 - 0.1), h + 0.025, 0.05],
-                                0.012,
-                                5,
-                            );
-                    } else {
-                        mesh.box('cardboard', [-w / 2, 0, -d / 2], [w / 2, h, d / 2], [...bottom]);
-                        mesh.box('darkPaint', [-w / 2 - 0.005, h * 0.6, -0.04], [w / 2 + 0.005, h * 0.7, 0.04]);
-                        mesh.box('plasticWhite', [w * 0.1, h * 0.2, d / 2], [w * 0.4, h * 0.45, d / 2 + 0.003], ['n']);
-                        mesh.box('darkPaint', [w * 0.15, h * 0.3, d / 2 + 0.003], [w * 0.35, h * 0.33, d / 2 + 0.005]);
-                        if (random.chance(0.4))
-                            mesh.box('plasticWhite', [-0.04, h - 0.002, -d / 2], [0.04, h + 0.002, d / 2]);
-                    }
+                    drawCrate(mesh, random, kind, crate, [w, d, h], bottom);
                     // The lid of a crate left off, a flap of a box folded back: only the top layer shows it.
                     if (last)
                         context.addSurface(
@@ -1050,6 +1051,31 @@ export const addCafeChair = (context: ChunkContext, placement: PropPlacement): v
         context.addSurface({ x0: -0.17, z0: -0.14, x1: 0.17, z1: 0.18 }, 0.46, 'seat');
     });
 
+/** A closed-down parasol standing in a cafe table: its pole, ribs and canvas. */
+const drawParasol = (mesh: ChunkContext['mesh'], random: ChunkContext['random']): void => {
+    mesh.cylinder('metalDark', [0, 0], 0.02, [0.74, 2.05], { segments: 6 });
+    mesh.cylinder('metalDark', [0, 0], 0.035, [0.74, 0.78], { segments: 8 });
+    mesh.cylinder('chrome', [0, 0], 0.028, [1.3, 1.34], { segments: 8 });
+    mesh.sphere('chrome', [0, 2.32, 0], 0.02, 5);
+    for (let rib = 0; rib < 8; rib++) {
+        const angle = (rib / 8) * Math.PI * 2;
+        mesh.tube('metalDark', [0, 2.3, 0], [Math.cos(angle) * 1.02, 1.97, Math.sin(angle) * 1.02], 0.006, 3);
+    }
+    const canvas = random.pick(['plasticRed', 'plasticYellow', 'fabric', 'plasticWhite'] as const);
+    mesh.lathe(
+        canvas,
+        [0, 0, 0],
+        [
+            [0, 2.3],
+            [0.7, 2.08],
+            [1.05, 1.98],
+            [1.05, 1.95],
+            [0, 2.0],
+        ],
+        8,
+    );
+};
+
 /**
  * A cafe table on the pavement: a round plastic top on a pedestal, a square steel one, or a long folding
  * trestle, its top empty or under a closed-down parasol pole. Its top is somewhere to leave things.
@@ -1120,27 +1146,7 @@ export const addCafeTable = (context: ChunkContext, placement: PropPlacement): v
             context.addSurface({ x0: -long / 2 + 0.1, z0: -0.28, x1: long / 2 - 0.1, z1: 0.28 }, 0.74, 'table');
         }
         if (parasol) {
-            mesh.cylinder('metalDark', [0, 0], 0.02, [0.74, 2.05], { segments: 6 });
-            mesh.cylinder('metalDark', [0, 0], 0.035, [0.74, 0.78], { segments: 8 });
-            mesh.cylinder('chrome', [0, 0], 0.028, [1.3, 1.34], { segments: 8 });
-            mesh.sphere('chrome', [0, 2.32, 0], 0.02, 5);
-            for (let rib = 0; rib < 8; rib++) {
-                const angle = (rib / 8) * Math.PI * 2;
-                mesh.tube('metalDark', [0, 2.3, 0], [Math.cos(angle) * 1.02, 1.97, Math.sin(angle) * 1.02], 0.006, 3);
-            }
-            const canvas = random.pick(['plasticRed', 'plasticYellow', 'fabric', 'plasticWhite'] as const);
-            mesh.lathe(
-                canvas,
-                [0, 0, 0],
-                [
-                    [0, 2.3],
-                    [0.7, 2.08],
-                    [1.05, 1.98],
-                    [1.05, 1.95],
-                    [0, 2.0],
-                ],
-                8,
-            );
+            drawParasol(mesh, random);
         }
     });
 
