@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 20 December 2026, 23:43
+
+- Cut hell's stairs, towers and balconies from its own rock, and set its walls smouldering over rills of lava and rows of little fires
+- Let music come a little more often and vary more, and give every place, the cathedral, graves, catacombs, hell, clubs and homes among them, recordings of its own
+- Let the megastructure go on for ever: banded towers that step and overhang into a light far overhead, spires and wells in the endless structure, walls laid in rows of slit windows and greebled plant, and vistas to stand at
+- Write down what past sessions learned about seeing, measuring and sourcing the game, where the next one will read it
+- Let the gallery, school, cathedral, golden spires, catacombs and clubs bend their ways too, and let the world lose its right angles as it frays and as its mood turns dreamy or eerie
+
 ## 20 December 2026, 23:03
 
 - Walk the main dream through every family in one long walk of an hour or two, keep one world at a time, start each place at the height you arrive at, and always leave something strange at the end of a dead end
