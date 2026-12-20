@@ -95,7 +95,10 @@ export type LumpOptions = {
  * A lump centred on `center`: a boulder, a crag, a clump of leaves, a heap of moss. Broad bulges and
  * dents, never symmetrical, with flat breaks across it where `facets` asks for rock.
  */
-export const addLump = (context: ChunkContext, material: MaterialKey, center: Vec3, options: LumpOptions): void => {
+export const addLump = (context: ChunkContext, material: MaterialKey, center: Vec3, options: LumpOptions): void =>
+    context.mesh.asNature(() => drawLump(context, material, center, options));
+
+const drawLump = (context: ChunkContext, material: MaterialKey, center: Vec3, options: LumpOptions): void => {
     const { random } = context;
     const rough = options.roughness ?? 0.22;
     // One step coarser where the player has turned geometry detail down.
@@ -284,39 +287,40 @@ export const addLeafClump = (
     at: Vec3,
     lump: LumpOptions,
     heart: Vec3 = at,
-): void => {
-    const radii = lump.radii;
-    addLump(context, foliages[leaves].core, at, {
-        ...lump,
-        detail: 0,
-        radii: [radii[0] * coreShrink, radii[1] * coreShrink, radii[2] * coreShrink],
+): void =>
+    context.mesh.asNature(() => {
+        const radii = lump.radii;
+        addLump(context, foliages[leaves].core, at, {
+            ...lump,
+            detail: 0,
+            radii: [radii[0] * coreShrink, radii[1] * coreShrink, radii[2] * coreShrink],
+        });
+        const random = streamAt(context, at, 'leaves');
+        const sprays = context.mesh.detail < 0.75 ? 8 : 14;
+        for (let spray = 0; spray < sprays; spray++) {
+            const rise = random.range(-0.55, 1);
+            const angle = random.range(0, Math.PI * 2);
+            const ring = Math.sqrt(1 - rise * rise);
+            const reach = random.range(0.65, 1.05);
+            const centre = new Vector3(
+                at[0] + Math.cos(angle) * ring * radii[0] * reach,
+                at[1] + rise * radii[1] * reach,
+                at[2] + Math.sin(angle) * ring * radii[2] * reach,
+            );
+            // Out from the heart, and a little up, so the tops of a crown catch the most of the sky.
+            const lit = new Vector3(
+                centre.x - heart[0],
+                centre.y - heart[1] + radii[1] * 0.4,
+                centre.z - heart[2],
+            ).normalize();
+            const facing = new Vector3(random.range(-1, 1), random.range(-1, 1), random.range(-1, 1))
+                .multiplyScalar(0.55)
+                .add(lit)
+                .normalize();
+            const half = Math.max(radii[0], radii[2]) * random.range(0.55, 0.8);
+            addSpray(context, foliages[leaves].spray, centre, { facing, lit, half, turn: random.range(-0.5, 0.5) });
+        }
     });
-    const random = streamAt(context, at, 'leaves');
-    const sprays = context.mesh.detail < 0.75 ? 8 : 14;
-    for (let spray = 0; spray < sprays; spray++) {
-        const rise = random.range(-0.55, 1);
-        const angle = random.range(0, Math.PI * 2);
-        const ring = Math.sqrt(1 - rise * rise);
-        const reach = random.range(0.65, 1.05);
-        const centre = new Vector3(
-            at[0] + Math.cos(angle) * ring * radii[0] * reach,
-            at[1] + rise * radii[1] * reach,
-            at[2] + Math.sin(angle) * ring * radii[2] * reach,
-        );
-        // Out from the heart, and a little up, so the tops of a crown catch the most of the sky.
-        const lit = new Vector3(
-            centre.x - heart[0],
-            centre.y - heart[1] + radii[1] * 0.4,
-            centre.z - heart[2],
-        ).normalize();
-        const facing = new Vector3(random.range(-1, 1), random.range(-1, 1), random.range(-1, 1))
-            .multiplyScalar(0.55)
-            .add(lit)
-            .normalize();
-        const half = Math.max(radii[0], radii[2]) * random.range(0.55, 0.8);
-        addSpray(context, foliages[leaves].spray, centre, { facing, lit, half, turn: random.range(-0.5, 0.5) });
-    }
-};
 
 /**
  * Fronds of needles hung round a spruce's tier, `radius` out from `apex` and `drop` below it: an inner ring
@@ -327,31 +331,32 @@ export const addBoughSprays = (
     context: ChunkContext,
     material: MaterialKey,
     { apex, radius, drop }: Pick<SkirtOptions, 'apex' | 'radius' | 'drop'>,
-): void => {
-    const random = streamAt(context, apex, 'needles');
-    const sprays = context.mesh.segments(11, 6);
-    const start = random.range(0, Math.PI * 2);
-    for (const [out, sag, size, tilt] of [
-        [0.45, 0.45, 0.55, 0.9],
-        [0.85, 0.95, 0.6, 0.6],
-    ] as const) {
-        for (let spray = 0; spray < sprays; spray++) {
-            const angle = start + ((spray + out + random.range(-0.3, 0.3)) / sprays) * Math.PI * 2;
-            const [c, s] = [Math.cos(angle), Math.sin(angle)];
-            const reach = radius * out * random.range(0.9, 1.1);
-            const centre = new Vector3(
-                apex[0] + c * reach,
-                apex[1] - drop * sag * random.range(0.85, 1.1),
-                apex[2] + s * reach,
-            );
-            const lit = new Vector3(c, 0.9, s).normalize();
-            // Laid along the bough as it droops: tilted out from the trunk, the more so the further out.
-            const facing = new Vector3(c * tilt, 1, s * tilt).normalize();
-            const half = radius * size * random.range(0.85, 1.15);
-            addSpray(context, material, centre, { facing, lit, half, turn: random.range(-0.25, 0.25) });
+): void =>
+    context.mesh.asNature(() => {
+        const random = streamAt(context, apex, 'needles');
+        const sprays = context.mesh.segments(11, 6);
+        const start = random.range(0, Math.PI * 2);
+        for (const [out, sag, size, tilt] of [
+            [0.45, 0.45, 0.55, 0.9],
+            [0.85, 0.95, 0.6, 0.6],
+        ] as const) {
+            for (let spray = 0; spray < sprays; spray++) {
+                const angle = start + ((spray + out + random.range(-0.3, 0.3)) / sprays) * Math.PI * 2;
+                const [c, s] = [Math.cos(angle), Math.sin(angle)];
+                const reach = radius * out * random.range(0.9, 1.1);
+                const centre = new Vector3(
+                    apex[0] + c * reach,
+                    apex[1] - drop * sag * random.range(0.85, 1.1),
+                    apex[2] + s * reach,
+                );
+                const lit = new Vector3(c, 0.9, s).normalize();
+                // Laid along the bough as it droops: tilted out from the trunk, the more so the further out.
+                const facing = new Vector3(c * tilt, 1, s * tilt).normalize();
+                const half = radius * size * random.range(0.85, 1.15);
+                addSpray(context, material, centre, { facing, lit, half, turn: random.range(-0.25, 0.25) });
+            }
         }
-    }
-};
+    });
 
 /**
  * A limb, trunk or root following a smooth curve through `points`, tapering from `radii[0]` to
@@ -362,57 +367,58 @@ export const addLimb = (
     material: MaterialKey,
     points: readonly Vec3[],
     options: LimbOptions,
-): void => {
-    const { mesh } = context;
-    if (points.length < 2) return;
+): void =>
+    context.mesh.asNature(() => {
+        const { mesh } = context;
+        if (points.length < 2) return;
 
-    const curve = new CatmullRomCurve3(
-        points.map((point) => new Vector3(...point)),
-        false,
-        'centripetal',
-    );
-    const sides = mesh.segments(options.sides ?? 7, 4);
-    const rings = Math.max(2, options.rings ?? points.length * 2);
-    const radiusAt = limbSection(context, options);
-    const frames = carriedFrames(curve, rings);
-    const vertices: number[] = [];
-    const indices: number[] = [];
-    frames.forEach(({ middle, normal, binormal }, ring) => {
-        for (let side = 0; side < sides; side++) {
-            const angle = (side / sides) * Math.PI * 2;
-            const at = onRing(middle, normal, binormal, angle, radiusAt(ring / rings, angle));
-            vertices.push(at.x, at.y, at.z);
-            if (ring === rings) continue;
+        const curve = new CatmullRomCurve3(
+            points.map((point) => new Vector3(...point)),
+            false,
+            'centripetal',
+        );
+        const sides = mesh.segments(options.sides ?? 7, 4);
+        const rings = Math.max(2, options.rings ?? points.length * 2);
+        const radiusAt = limbSection(context, options);
+        const frames = carriedFrames(curve, rings);
+        const vertices: number[] = [];
+        const indices: number[] = [];
+        frames.forEach(({ middle, normal, binormal }, ring) => {
+            for (let side = 0; side < sides; side++) {
+                const angle = (side / sides) * Math.PI * 2;
+                const at = onRing(middle, normal, binormal, angle, radiusAt(ring / rings, angle));
+                vertices.push(at.x, at.y, at.z);
+                if (ring === rings) continue;
 
-            const next = (side + 1) % sides;
-            const [a, b, c, d] = [
-                ring * sides + side,
-                ring * sides + next,
-                (ring + 1) * sides + side,
-                (ring + 1) * sides + next,
-            ];
-            indices.push(a, b, c, b, d, c);
-        }
+                const next = (side + 1) % sides;
+                const [a, b, c, d] = [
+                    ring * sides + side,
+                    ring * sides + next,
+                    (ring + 1) * sides + side,
+                    (ring + 1) * sides + next,
+                ];
+                indices.push(a, b, c, b, d, c);
+            }
+        });
+        // Caps take copies of their rim, so their flat shading does not bleed into the round of the limb.
+        const cap = (ring: number, outward: boolean) => {
+            const start = vertices.length / 3;
+            const { middle } = frames[ring];
+            vertices.push(middle.x, middle.y, middle.z, ...vertices.slice(ring * sides * 3, (ring + 1) * sides * 3));
+            for (let side = 0; side < sides; side++) {
+                const [a, b] = [start + 1 + side, start + 1 + ((side + 1) % sides)];
+                indices.push(...(outward ? [start, a, b] : [start, b, a]));
+            }
+        };
+        if (options.caps?.start) cap(0, false);
+        if (options.caps?.end) cap(rings, true);
+
+        const geometry = new BufferGeometry();
+        geometry.setAttribute('position', new BufferAttribute(new Float32Array(vertices), 3));
+        geometry.setIndex(indices);
+        geometry.computeVertexNormals();
+        mesh.geometry(material, geometry, identity, 'planar');
     });
-    // Caps take copies of their rim, so their flat shading does not bleed into the round of the limb.
-    const cap = (ring: number, outward: boolean) => {
-        const start = vertices.length / 3;
-        const { middle } = frames[ring];
-        vertices.push(middle.x, middle.y, middle.z, ...vertices.slice(ring * sides * 3, (ring + 1) * sides * 3));
-        for (let side = 0; side < sides; side++) {
-            const [a, b] = [start + 1 + side, start + 1 + ((side + 1) % sides)];
-            indices.push(...(outward ? [start, a, b] : [start, b, a]));
-        }
-    };
-    if (options.caps?.start) cap(0, false);
-    if (options.caps?.end) cap(rings, true);
-
-    const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new BufferAttribute(new Float32Array(vertices), 3));
-    geometry.setIndex(indices);
-    geometry.computeVertexNormals();
-    mesh.geometry(material, geometry, identity, 'planar');
-};
 
 /**
  * Points for a limb that sets off along `from`→`toward` and bends as it goes: each step turns a little off
@@ -464,37 +470,38 @@ export type SkirtOptions = {
  * A tier of drooping boughs round a trunk: a skirt that bellies out from its peak and hangs at its rim,
  * the rim torn in and out where one bough reaches further than the next, the underside dark and hollow.
  */
-export const addSkirt = (context: ChunkContext, material: MaterialKey, options: SkirtOptions): void => {
-    const { random, mesh } = context;
-    const sides = mesh.segments(options.sides ?? 9, 5);
-    const ragged = options.ragged ?? 0.25;
-    const [x, y, z] = options.apex;
-    const { radius, drop } = options;
-    const turn = random.range(0, Math.PI * 2);
-    const vertices: number[] = [x, y, z];
-    const reaches = Array.from({ length: sides }, () => random.range(1 - ragged, 1 + ragged * 0.6));
-    for (let side = 0; side < sides; side++) {
-        const angle = turn + (side / sides) * Math.PI * 2;
-        const [c, s] = [Math.cos(angle), Math.sin(angle)];
-        const reach = radius * reaches[side];
-        // The boughs rise a little out of the trunk before they droop, so the skirt bellies.
-        vertices.push(x + c * reach * 0.5, y - drop * 0.25, z + s * reach * 0.5);
-        vertices.push(x + c * reach, y - drop * random.range(0.85, 1.15 + ragged), z + s * reach);
-    }
-    // Under the skirt, where the boughs leave the trunk.
-    const under = vertices.length / 3;
-    vertices.push(x, y - drop * 0.55, z);
-    const indices: number[] = [];
-    for (let side = 0; side < sides; side++) {
-        const next = (side + 1) % sides;
-        const [middleA, rimA, middleB, rimB] = [1 + side * 2, 2 + side * 2, 1 + next * 2, 2 + next * 2];
-        indices.push(0, middleB, middleA, middleA, middleB, rimB, middleA, rimB, rimA, under, rimA, rimB);
-    }
-    const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new BufferAttribute(new Float32Array(vertices), 3));
-    geometry.setIndex(indices);
-    const flat = geometry.toNonIndexed();
-    geometry.dispose();
-    creasedNormals(flat, 1.1);
-    mesh.geometry(material, flat, identity, 'planar');
-};
+export const addSkirt = (context: ChunkContext, material: MaterialKey, options: SkirtOptions): void =>
+    context.mesh.asNature(() => {
+        const { random, mesh } = context;
+        const sides = mesh.segments(options.sides ?? 9, 5);
+        const ragged = options.ragged ?? 0.25;
+        const [x, y, z] = options.apex;
+        const { radius, drop } = options;
+        const turn = random.range(0, Math.PI * 2);
+        const vertices: number[] = [x, y, z];
+        const reaches = Array.from({ length: sides }, () => random.range(1 - ragged, 1 + ragged * 0.6));
+        for (let side = 0; side < sides; side++) {
+            const angle = turn + (side / sides) * Math.PI * 2;
+            const [c, s] = [Math.cos(angle), Math.sin(angle)];
+            const reach = radius * reaches[side];
+            // The boughs rise a little out of the trunk before they droop, so the skirt bellies.
+            vertices.push(x + c * reach * 0.5, y - drop * 0.25, z + s * reach * 0.5);
+            vertices.push(x + c * reach, y - drop * random.range(0.85, 1.15 + ragged), z + s * reach);
+        }
+        // Under the skirt, where the boughs leave the trunk.
+        const under = vertices.length / 3;
+        vertices.push(x, y - drop * 0.55, z);
+        const indices: number[] = [];
+        for (let side = 0; side < sides; side++) {
+            const next = (side + 1) % sides;
+            const [middleA, rimA, middleB, rimB] = [1 + side * 2, 2 + side * 2, 1 + next * 2, 2 + next * 2];
+            indices.push(0, middleB, middleA, middleA, middleB, rimB, middleA, rimB, rimA, under, rimA, rimB);
+        }
+        const geometry = new BufferGeometry();
+        geometry.setAttribute('position', new BufferAttribute(new Float32Array(vertices), 3));
+        geometry.setIndex(indices);
+        const flat = geometry.toNonIndexed();
+        geometry.dispose();
+        creasedNormals(flat, 1.1);
+        mesh.geometry(material, flat, identity, 'planar');
+    });

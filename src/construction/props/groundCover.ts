@@ -70,73 +70,34 @@ export const addGrassTuft = (
             ],
         );
     }
-    drawInnerBlades(context, position, ground, height, material, width);
 };
-
-/** A shorter card of fine blades inside a tuft, crossing its cards at a new angle, so it has depth and not just a star. */
-const drawInnerBlades = (
-    context: ChunkContext,
-    position: Vec2,
-    ground: number,
-    height: number,
-    material: Extract<MaterialKey, 'grassTuft' | 'dryTuft'>,
-    width: number,
-): void =>
-    context.withDetail(
-        `tuft:${position[0].toFixed(2)}:${position[1].toFixed(2)}`,
-        () => {
-            const { random } = context;
-            const angle = random.range(0, Math.PI);
-            const [c, s] = [Math.cos(angle), Math.sin(angle)];
-            const [dx, dz] = [(c * width) / 3, (s * width) / 3];
-            const [x, z] = [position[0], position[1]];
-            const top = ground + height * random.range(0.5, 0.7);
-            const clump = random.integer(0, tuftClumps - 1);
-            context.mesh.quad(
-                material,
-                [
-                    [x - dx, ground, z - dz],
-                    [x + dx, ground, z + dz],
-                    [x + dx * 0.5, top, z + dz * 0.5],
-                    [x - dx * 0.5, top, z - dz * 0.5],
-                ],
-                [s * 0.3, 0.95, -c * 0.3],
-                [
-                    [clump / tuftClumps, 0],
-                    [(clump + 1) / tuftClumps, 0],
-                    [(clump + 1) / tuftClumps, 0.8],
-                    [clump / tuftClumps, 0.8],
-                ],
-            );
-        },
-        true,
-    );
 
 /**
  * A cushion of moss at `position`, `size` across: a few low mounds run together over the ground,
  * sunk at their feet where the ground slopes away under them.
  */
-export const addMossCushion = (context: ChunkContext, random: SeededRandom, position: Vec2, size: number): void => {
-    for (let mound = random.integer(1, 3); mound > 0; mound--) {
-        const radius = size * random.range(0.25, 0.5);
-        const centre: Vec2 = [
-            position[0] + random.range(-0.5, 0.5) * size,
-            position[1] + random.range(-0.5, 0.5) * size,
-        ];
-        const heights = [-1, 1].flatMap((sign) => [
-            context.groundHeight([centre[0] + sign * radius, centre[1]]),
-            context.groundHeight([centre[0], centre[1] + sign * radius]),
-        ]);
-        const foot = Math.min(...heights) - rootDepth;
-        const rise = Math.max(...heights) - foot + radius * random.range(0.3, 0.55);
-        context.mesh.shapedLathe('moss', [centre[0], foot, centre[1]], moundProfile, {
-            scale: [radius, rise, radius * random.range(0.7, 1)],
-            rotation: [0, random.range(0, Math.PI), 0],
-            segments: 6,
-        });
-    }
-    drawMossBuds(context, position, size);
-};
+export const addMossCushion = (context: ChunkContext, random: SeededRandom, position: Vec2, size: number): void =>
+    context.mesh.asNature(() => {
+        for (let mound = random.integer(1, 3); mound > 0; mound--) {
+            const radius = size * random.range(0.25, 0.5);
+            const centre: Vec2 = [
+                position[0] + random.range(-0.5, 0.5) * size,
+                position[1] + random.range(-0.5, 0.5) * size,
+            ];
+            const heights = [-1, 1].flatMap((sign) => [
+                context.groundHeight([centre[0] + sign * radius, centre[1]]),
+                context.groundHeight([centre[0], centre[1] + sign * radius]),
+            ]);
+            const foot = Math.min(...heights) - rootDepth;
+            const rise = Math.max(...heights) - foot + radius * random.range(0.3, 0.55);
+            context.mesh.shapedLathe('moss', [centre[0], foot, centre[1]], moundProfile, {
+                scale: [radius, rise, radius * random.range(0.7, 1)],
+                rotation: [0, random.range(0, Math.PI), 0],
+                segments: 6,
+            });
+        }
+        drawMossBuds(context, position, size);
+    });
 
 /** A few small round buds of moss at the edge of a cushion, as it creeps over the ground. */
 const drawMossBuds = (context: ChunkContext, position: Vec2, size: number): void =>

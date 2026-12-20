@@ -14,8 +14,9 @@ openings) goes up afterwards around whatever holes the recipe cut. The building 
   `claimFreeSpot`. Keep off stairwells (`context.clearOfStairs`) and the ways kept clear (`context.isClear`).
 - **Keep every opening reachable from every other on foot.** Read the openings from
   `context.info.edges[side]`, and use `clearOfEdgeDoors` and `meetsEdgeDoor` to keep doorways free.
-- **Stay within budget**: about 40,000 triangles on average and 32 lights in a chunk
-  (`construction/tests/budget.test.ts`).
+- **Stay within budget**: at the highest quality, at most 100,000 triangles on average and 32 lights in a
+  chunk (`construction/tests/budget.test.ts`). Draw fine finishing parts in `context.withDetail`, so they
+  are left out at the lowest quality.
 
 The registry (`index.ts`) spreads each file's `…Archetypes` object into `archetypes`. It wraps every
 recipe so that, around its own `build`, the room first climbs to raised openings. Afterwards a hall raises

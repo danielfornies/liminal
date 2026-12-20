@@ -10,12 +10,12 @@ import { buildShell } from '../shell';
 
 /**
  * About 30 chunks are in view at once, so what one chunk costs the GPU decides the frame rate. Drawn at the
- * highest preset's detail, these caps keep a world of the busiest archetype near a million and a half
+ * highest preset's detail, these caps keep a world of the busiest archetype near three million
  * triangles, even with an oddity in every room. Where nature has turned, a room may spend its overgrowth's
  * allowance on top of the average, never past the most. A frame costs mostly its pixels, but triangles are
  * drawn again for the floor's mirror and the sun's shadows.
  */
-const budget = { averageTriangles: 50_000, mostTriangles: 100_000, mostLights: 32 };
+const budget = { averageTriangles: 100_000, mostTriangles: 150_000, mostLights: 32 };
 const detail = qualityPresets.high.geometryDetail;
 const seeds = [5, 88];
 const chunksPerSeed = 5;

@@ -286,9 +286,31 @@ export class MeshBatcher {
      */
     constructor(
         private readonly origin: Vec2,
-        readonly detail = 1,
+        private readonly fullDetail = 1,
         private readonly propEdgeRadius = 0,
     ) {}
+
+    /** The most {@link detail} can be while drawing natural forms (see {@link asNature}). */
+    private detailCap = Number.POSITIVE_INFINITY;
+
+    /** Scales the segments of every curved surface being drawn: 1 at full quality, less to save triangles. */
+    get detail(): number {
+        return Math.min(this.fullDetail, this.detailCap);
+    }
+
+    /**
+     * Draws `draw` no finer than at detail 1. Bark, boughs, rock and moss are rough enough to hide their
+     * facets, and a wood shows hundreds of them at once, each drawn again for shadows and the mirror.
+     */
+    asNature(draw: () => void): void {
+        const previous = this.detailCap;
+        this.detailCap = Math.min(previous, 1);
+        try {
+            draw();
+        } finally {
+            this.detailCap = previous;
+        }
+    }
 
     /** Whether the finest parts of props are drawn (screws, seams, labels): from detail 1 up, not at the low preset. */
     get showsFineParts(): boolean {
@@ -939,13 +961,17 @@ export class MeshBatcher {
             unitScale,
         );
         const arc = options.arc ?? Math.PI * 2;
-        const around = this.segments(Math.max(8, Math.round((radius * 48 * arc) / (Math.PI * 2))), 4);
-        const radial = this.segments(8, 4);
+        const wanted = Math.max(8, Math.round((radius * 48 * arc) / (Math.PI * 2)));
+        const around = this.segments(wanted, 4);
+        // A thin wire needs few sides round its section: a plate's rim or a napkin ring is a millimetre or two.
+        const radial = this.segments(Math.min(8, Math.max(4, Math.round(tube * 400))), 3);
         const shape = cachedShape(
             `torus:${radius}:${tube}:${radial}:${around}:${arc}`,
             () => new TorusGeometry(radius, tube, radial, around, arc),
         );
-        this.appendShape(input, shape, matrix, 'planar', 2);
+        this.withoutHolding(() => this.appendShape(input, shape, matrix, 'planar'));
+        // A ring weighs in a room as it always has, eight sides round its section, however thin it is drawn.
+        this.growing(0, () => this.hold(2 * 8 * wanted));
     }
 
     /**

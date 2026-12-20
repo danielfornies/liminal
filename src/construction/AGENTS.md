@@ -18,7 +18,7 @@ directory holds the pieces it is made from.
 | `MeshBatcher.ts` | The geometry primitives: boxes (eased inside softened props), bevelled and rounded boxes, rounded pillars, lathes, tubes, tori, extrusions, polygons, walls |
 | `Placement.ts` | Claimed floor, so nothing is placed on top of something else |
 | `shell.ts`, `walls.ts`, `edgeFrame.ts`, `softening.ts`, `perimeter.ts` | The room's shell, its openings, its softened corners, its coves and leaning walls, and the sweep of a profile round the room |
-| `elements/` | Building pieces: stairs, ramps, galleries, levels, pools, lighting, fittings, doors, nature and its overgrowth, rock, caves, burrows, sweeps, soft furnishings |
+| `elements/` | Building pieces: stairs, ramps, galleries, levels, pools, lighting, fittings, doors, nature and its overgrowth, rock, caves, burrows, sweeps, soft furnishings, the small fixings props are finished with |
 | `props/` | Furniture and objects, one file per kind of place |
 | `floorPlan/` | Corridors, rooms and doors laid out on a 0.5 m grid |
 | `sculpt/` | Signed distance fields meshed by surface nets, for figures, sculptures and caves; decays for sculptures and for any prop |
@@ -35,11 +35,18 @@ directory holds the pieces it is made from.
   however cluttered a room gets.
 - **Scale curves with the quality.** `MeshBatcher` scales its curve segments by the quality preset's
   `geometryDetail`, and caches prepared shapes, since rooms repeat the same chair or cabinet dozens of times.
-  Use its primitives instead of building `BufferGeometry` by hand.
+  Use its primitives instead of building `BufferGeometry` by hand. Bark, boughs, rock and moss draw no finer
+  than at detail 1 (`MeshBatcher.asNature`): their roughness hides the facets, and a wood shows hundreds.
 - **Draw a prop's finer parts in `context.withDetail`.** Seams, handles, screws, labels and wear draw from a
   stream of their own, seeded by where the prop stands, so adding them never moves anything the room builds
-  after, even in a room already visited. With `fine`, the smallest are drawn only from `geometryDetail` 1 up,
-  so the low preset skips them. Inside, call `context.random`, never a `random` taken from the context before.
+  after, even in a room already visited. With `fine`, the smallest are drawn only where
+  `mesh.showsFineParts` (from `geometryDetail` 1 up), so the low preset skips them. Inside, call
+  `context.random`, never a `random` taken from the context before.
+- **Finish small parts cheaply.** A sphere or torus costs a hundred triangles or more however small it is.
+  `elements/fixings.ts` draws studs, rivets, thin rings and bands for a fraction of that.
+- **Read `mesh.layoutTriangles` to thin out a crowded room**, never the triangles drawn. It counts a room as
+  drawn at detail 1 and leaves out what `withDetail` draws, so the oddities, art, dressing and things left
+  behind a room gets are the same at every quality, and finer parts never crowd them out.
 - **Colliders go with what stops a body.** `addWallCollider` is for walls, which also stop the light of lamps
   behind them. `addBoxCollider` is for furniture. A collider may carry a span `{ bottom, top }`, so it stops
   only bodies at its height.
@@ -51,7 +58,7 @@ directory holds the pieces it is made from.
   between threads, so they hold no functions and no class instances, short of `ground`, which the page
   makes again from the terrain. `tests/chunkWorker.test.ts` checks every archetype.
 - **Stay in budget.** `tests/budget.test.ts` keeps every archetype within a per-chunk triangle and light
-  budget, with an oddity in every room. `tests/archetypeChecks.ts` checks that every room keeps its openings
+  budget, drawn at the high preset's detail, with an oddity in every room. `tests/archetypeChecks.ts` checks that every room keeps its openings
   reachable from one another on foot, and its deepest and highest floors within reach.
 - **The room checks are dealt out between files.** The runner gives each test file a core of its own, so
   `tests/archetypes.N.test.ts` each build every Nth group of rooms side by side. Add a file to split them
