@@ -432,8 +432,16 @@ The clubs' light moves by stepping, with no animated geometry (`props/clubProps.
   `clubColors`, each a few colours along from its neighbour (`clubCycle`, `addDiscoFloor`, `addLedWall`,
   `addMovingHead`). A lit floor is at most twelve slots, whatever its size.
 - **Smoke.** `addSmokeBank` lays soft slabs of glowing air at a few heights, seen from below and above.
+- **Glare.** Some rigs are there to dazzle: blinders that flash four lamps in the eyes (`addBlinder`), a
+  mirror ball bursting into beams (`addMirrorBall`'s `burst`), jets of CO2 lit from inside as they fire
+  (`addCo2Jet`), ceilings of LED dots rolling with colour (`addLedDots`) and chevrons of light bars chasing
+  down a ceiling (`addLightBars`).
 
 Dancing crowds are statues in four poses (`dancingUp`, `dancingSway`, `dancingTwist` and `dancingHands` in
 `props/figures.ts`), cast in black lacquer and meshed coarsely (`addFigure`'s `crowd`: `loose` about 2,400
 triangles a figure, `packed` fewer), so a crowd fits the budget. A hall scatters them with `dancersIn`, and the
 mirror maze stands a symmetric dancer either side of a slab as its reflection.
+
+Dancers who have run together are one sculpture each (`props/fusedBodies.ts`): figures' bodies set down
+turned and moved (`placed` in `sculpt/sdf.ts`) and melted into one. Each form comes in three shapes, cached
+by name, and a whole `throng` of eight costs about what four dancers standing apart do.

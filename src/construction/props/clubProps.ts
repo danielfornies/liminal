@@ -10,7 +10,7 @@ import { addNeonTube } from '../elements/fittings';
 import { addGlow } from '../elements/lighting';
 import type { SlotInput } from '../MeshBatcher';
 import type { Quad } from '../quads';
-import { addFigure, type FigureCrowd, type FigurePose } from './figures';
+import { addFigure, type FigureCrowd, type FigurePose, type FigureStyle } from './figures';
 
 /**
  * The club's lights and sound rigs, its dancers, its DJ's table and its ropes. The lights that move do so
@@ -451,9 +451,15 @@ export const addDjBooth = (context: ChunkContext, placement: PropPlacement, widt
 
 /**
  * A mirror ball hung from the ceiling over `[x, z]`, and a ring of spots wheeling on the floor round it, each
- * lit for a moment in turn.
+ * lit for a moment in turn; with a `burst`, that many beams thrown off it through the haze.
  */
-export const addMirrorBall = (context: ChunkContext, [x, z]: Vec2, radius = 0.55, spots = 12): void => {
+export const addMirrorBall = (
+    context: ChunkContext,
+    [x, z]: Vec2,
+    radius = 0.55,
+    spots = 12,
+    options: { burst?: number } = {},
+): void => {
     const { mesh } = context;
     const top = context.ceilingHeight;
     const y = top - 1.4 - radius;
@@ -472,6 +478,145 @@ export const addMirrorBall = (context: ChunkContext, [x, z]: Vec2, radius = 0.55
         candela: 12,
         behavior: { kind: 'pulse', periodSeconds: 3, minimum: 0.4 },
     });
+    if (options.burst) addBallBurst(context, [x, y, z], radius, options.burst);
+};
+
+/** A mirror ball's burst: beams thrown off it every way, each catching the light for a moment in turn. */
+const addBallBurst = (context: ChunkContext, centre: Vec3, radius: number, beams: number): void => {
+    const golden = Math.PI * (3 - Math.sqrt(5));
+    for (let beam = 0; beam < beams; beam++) {
+        // Spread over the lower part of a sphere, from straight down to a little above level.
+        const down = -0.95 + (beam / Math.max(1, beams - 1)) * 1.2;
+        const ring = Math.sqrt(1 - down * down);
+        const direction: Vec3 = [Math.cos(beam * golden) * ring, down, Math.sin(beam * golden) * ring];
+        const from: Vec3 = [
+            centre[0] + direction[0] * radius,
+            centre[1] + direction[1] * radius,
+            centre[2] + direction[2] * radius,
+        ];
+        const reach = reachInRoom(context, from, direction, 18);
+        const to: Vec3 = [
+            from[0] + direction[0] * reach,
+            from[1] + direction[1] * reach,
+            from[2] + direction[2] * reach,
+        ];
+        const animation = clubBlink(beam, 6, 1.6, 0.45);
+        addBeam(context, from, to, [0.02, 0.16], { material: 'beamGlare', animation }, { fade: 0.35 });
+    }
+};
+
+/**
+ * A bank of four lamps in a black housing facing +z, hung at head height or on a truss: they flash full in
+ * the eyes of whoever faces them, so the room whites out and leaves its shapes burnt on the dark.
+ */
+export const addBlinder = (context: ChunkContext, placement: PropPlacement, behavior: LightBehavior): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        mesh.roundedBox('clubSpeaker', [-0.48, -0.26, -0.16], [0.48, 0.26, 0.04], 0.02, 1);
+        for (const [x, y] of [
+            [-0.23, 0.12],
+            [0.23, 0.12],
+            [-0.23, -0.12],
+            [0.23, -0.12],
+        ] as Vec2[]) {
+            mesh.tube('metalDark', [x, y, 0.02], [x, y, 0.09], 0.105, 10);
+            addGlow(context, 'blinderLamp', { behavior }, (slot) =>
+                mesh.tube(slot, [x, y, 0.06], [x, y, 0.07], 0.085, 10, true),
+            );
+        }
+        context.addLight([0, 0, 1.2], { color: 0xfff0d8, candela: 40, behavior });
+    });
+
+/**
+ * A jet of CO2 fired up from `base` to `height`: a column of white cloud widening as it climbs, there in a
+ * burst `step` of `steps` round the period and gone again, the light inside it flashing with it.
+ */
+export const addCo2Jet = (context: ChunkContext, base: Vec3, height: number, step: number, steps: number): void => {
+    const [x, y, z] = base;
+    const animation = clubBlink(step, steps, 5.2, 0.16);
+    context.mesh.box('metalDark', [x - 0.1, y, z - 0.1], [x + 0.1, y + 0.18, z + 0.1]);
+    const rise = Math.min(height, context.ceilingHeight - y - 0.2);
+    const stages: [number, number, number, number][] = [
+        [0.18, 0.06, 0.32, 0.25],
+        [0.5, 0.25, 0.6, 0.6],
+        [0.85, 0.6, 0.95, 0.85],
+    ];
+    let from = y + 0.18;
+    for (const [share, near, far, fade] of stages) {
+        const to = y + rise * share;
+        addBeam(
+            context,
+            [x, from, z],
+            [x, to, z],
+            [near, far],
+            { material: 'co2Plume', animation },
+            { sides: 6, fade },
+        );
+        from = to;
+    }
+    context.addLight([x, y + rise * 0.4, z], { color: 0xdfe8ff, candela: 26, behavior: animation });
+};
+
+/**
+ * A ceiling of LED dots over `rect` at `height`, in rows across `axis`, each row a few colours along from
+ * the last, so waves of colour roll across overhead.
+ */
+export const addLedDots = (
+    context: ChunkContext,
+    rect: Rect,
+    height: number,
+    axis: 'x' | 'z',
+    spacing: Vec2 = [0.55, 0.22],
+): void => {
+    const [rowGap, dotGap] = spacing;
+    const [rowFrom, rowTo] = axis === 'x' ? [rect.z0, rect.z1] : [rect.x0, rect.x1];
+    const [dotFrom, dotTo] = axis === 'x' ? [rect.x0, rect.x1] : [rect.z0, rect.z1];
+    const half = 0.025;
+    const rows = Math.floor((rowTo - rowFrom) / rowGap);
+    for (let row = 0; row <= rows; row++) {
+        const across = rowFrom + row * rowGap;
+        const slot = { material: 'ledDot' as const, animation: clubCycle(row % 6, 0.9) };
+        for (let along = dotFrom + ((row % 2) * dotGap) / 2; along <= dotTo; along += dotGap) {
+            const [x, z] = axis === 'x' ? [along, across] : [across, along];
+            context.mesh.quad(
+                slot,
+                [
+                    [x - half, height, z - half],
+                    [x + half, height, z - half],
+                    [x + half, height, z + half],
+                    [x - half, height, z + half],
+                ],
+                [0, -1, 0],
+            );
+        }
+    }
+    for (let lamp = 0; lamp < 2; lamp++)
+        context.addLight([rect.x0 + (rect.x1 - rect.x0) * (0.3 + lamp * 0.4), height - 1.2, (rect.z0 + rect.z1) / 2], {
+            color: clubColors[lamp * 4],
+            candela: 10,
+            behavior: clubCycle(lamp * 3, 0.9),
+        });
+};
+
+/**
+ * Bars of light set into the ceiling over `rect` at `height` in chevrons pointing along `axis`, chasing one
+ * row after the next down it.
+ */
+export const addLightBars = (context: ChunkContext, rect: Rect, height: number, axis: 'x' | 'z', gap = 1.1): void => {
+    const [from, to] = axis === 'x' ? [rect.x0, rect.x1] : [rect.z0, rect.z1];
+    const [left, right] = axis === 'x' ? [rect.z0, rect.z1] : [rect.x0, rect.x1];
+    const middle = (left + right) / 2;
+    const point = (along: number, across: number): Vec3 =>
+        axis === 'x' ? [along, height, across] : [across, height, along];
+    const rows = Math.floor((to - from) / gap);
+    for (let row = 0; row < rows; row++) {
+        const along = from + (row + 0.5) * gap;
+        const slot = { material: 'ledBar' as const, animation: clubBlink(row, 8, 1.2, 0.4) };
+        for (const side of [-1, 1]) {
+            const outer = middle + side * (right - left) * 0.42;
+            context.mesh.tube(slot, point(along - 0.6, outer), point(along, middle + side * 0.25), 0.025, 5);
+        }
+    }
 };
 
 /** Clouds of smoke: slabs of glowing air at several heights over `rect`, seen best from below or above. */
@@ -506,14 +651,24 @@ export const addSmokeBank = (context: ChunkContext, rect: Rect, heights: readonl
 
 /**
  * A dancer cast in black lacquer, frozen mid-move: a pose from the floor's few, turned any way, meshed as
- * finely as its `crowd` affords.
+ * finely as its `crowd` affords, and cast in a `style` of the dream's where the crowd has lost itself.
  */
 export const addDancer = (
     context: ChunkContext,
     placement: PropPlacement,
     pose: FigurePose,
-    crowd: FigureCrowd = 'loose',
-): void => addFigure(context, placement, { pose, material: 'clubStatue', outfit: {}, crowd, build: 'average' });
+    { crowd = 'loose', style }: { crowd?: FigureCrowd; style?: FigureStyle } = {},
+): void => addFigure(context, placement, { pose, material: 'clubStatue', outfit: {}, crowd, build: 'average', style });
+
+/** The styles a dancer is cast in where the crowd has lost itself: arms fanned out, heads stacked, none at all. */
+export const hystericalStyles = [
+    'manyArmed',
+    'stackedHeads',
+    'headless',
+    'eggHead',
+    'elongated',
+    'melting',
+] as const satisfies readonly FigureStyle[];
 
 export const dancingPoses = [
     'dancingUp',

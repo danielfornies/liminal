@@ -207,14 +207,28 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
   moves by steps: strobes that chase, lasers that sweep, tiles and panels that wander through colours.
   - Tight rooms: a black corridor with a coat check, a store and a smokers' room off it, a red light over every
     door; a narrow strobe corridor of identical doors; the toilets, with ultraviolet tags on the walls; booths
-    behind a velvet rope; a chill-out room of beanbags, lava lamps and dance machines; the DJ's back room; and
-    a hall of mirrors where a frozen dancer on one side of the glass has its twin on the other.
-  - Huge halls rising 8 to 11 m into smoke: a warehouse rave under trusses of moving heads; the main room, with
-    a DJ's island stage, a floor of lit tiles, a mirror ball, an LED wall and a mezzanine; a laser hall of
-    crossing fans of green, red, violet and cyan; and a packed floor of dancers under chasing strobes.
+    behind a velvet rope, their tables ringed with light under a ceiling of LED dots; a chill-out room of
+    beanbags, lava lamps and dance machines; the DJ's back room; and a hall of mirrors where a frozen dancer
+    on one side of the glass has its twin on the other.
+  - Close rooms that press in: the crush, a low room under LED dots so packed that only a path a shoulder
+    wide is left, the dancers either side turned in to it and strobes chasing overhead; and a tunnel of light
+    hooped with rings that roll through colours, small rooms off it holding fused dancers, a figure with its
+    face in the corner, a blinder that flashes at whoever looks in, or a mirror.
+  - Huge halls rising 8 to 12 m into smoke: a warehouse rave under trusses of moving heads and blinders; the
+    main room, with a DJ's island stage, a floor of lit tiles, a mirror ball bursting into beams, an LED wall
+    and a mezzanine; a laser hall of crossing fans of green, red, violet and cyan; a packed floor of dancers
+    under chasing strobes; the arena, a stage under an LED wall, beams crossing in an X from its truss, CO2
+    jets firing off it and blinders flashing at banks of the crowd; and the hall of the fused (below).
   - The crowds are black lacquered dancers frozen mid-move, arms up and heads back, turned every way, the
     lasers caught in their gloss (`props/figures.ts`, `props/clubProps.ts`). They murmur like a crowd far off,
-    as statues do. The floors are polished black and mirror the beams.
+    as statues do. The floors are polished black and mirror the beams. In the halls, banks of the crowd stand
+    pressed into one body (`throng`).
+  - **The club grows hysterical as the world frays** (`hysteriaOf` in `clubHalls.ts`): a quarter of the way
+    where it is plausible, all the way where it frays most. The more hysterical, the more dancers are cast in
+    a style of the dream's (many-armed, stacked heads, headless, melting), and the more of the crowd has run
+    together into pale wax (`props/fusedBodies.ts`): knots grown together at the waist, towers of bodies with
+    one plunged in head first on top, a mound of flesh with bodies surfacing, one pair of legs carrying three
+    bodies, and chains of dancers sunk into one another's backs. The hall of the fused holds little else.
 - **School** (`school.ts`, `schoolHalls.ts`, `schoolStudies.ts`, family `learning`, with the offices and the
   fields): every school at once after the last bell, an infants' wing in sky blue, an old grammar school of
   parquet and panelling, and a university of terrazzo and concrete, all lit by humming tubes. Its props are in

@@ -779,7 +779,7 @@ const tormentedSolid = (solid: Solid, body: Skeleton, arms: readonly Limb[]): So
  * The body of a figure in `pose` and `style`, life size, as a distance field: torso, neck and head, arms
  * and legs melted into one surface the way a carving is all one stone.
  */
-const figureSolid = (pose: FigurePose, style: FigureStyle, build: FigureBuild = 'average'): Solid => {
+export const figureSolid = (pose: FigurePose, style: FigureStyle, build: FigureBuild = 'average'): Solid => {
     const stretch = styleStretch[style];
     const body = stretched(skeletons[pose], stretch);
     const thin = (style === 'elongated' ? 0.74 : style === 'tormented' ? 0.8 : 1) * buildGirth[build];

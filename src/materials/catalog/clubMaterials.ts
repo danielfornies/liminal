@@ -96,13 +96,20 @@ export const clubMaterials = {
     clubRope: plain('#8a0f2a', 0.7),
     /** The black every frozen dancer is cast in, glossy enough that the lights run over it as they change. */
     clubStatue: plain('#030204', 0.26),
+    /** The pale, faintly fleshy wax the dancers who have run together are cast in, so they stand out of the crowd. */
+    clubWax: plain('#cdb4aa', 0.3),
     /** The ball of mirror tiles. */
     clubMirrorBall: { kind: 'standard', textures: textures.mirrorBall, repeatMeters: [0.5, 0.5], metalness: 1 },
     /** A tile of the lit floor, a cell of the LED wall: they step through colours as their light does. */
-    discoTile: glow('#ff2fd0', 4.5),
-    ledPanel: glow('#30e0ff', 3.5),
-    ledStrip: glow('#ff3a9a', 6),
-    strobeLamp: glow('#ffffff', 14),
+    discoTile: glow('#ff2fd0', 6),
+    ledPanel: glow('#30e0ff', 5),
+    ledStrip: glow('#ff3a9a', 8),
+    strobeLamp: glow('#ffffff', 22),
+    /** A dot of the ceiling of LEDs, and a bar of light set into the ceiling. */
+    ledDot: glow('#c040ff', 9),
+    ledBar: glow('#5a70ff', 10),
+    /** A blinder's lamp: bright enough to burn its shape on the dark when it flashes. */
+    blinderLamp: glow('#fff0d8', 40),
     /** A hatch of red light over a door, a bar of it along a corridor. */
     clubRedLight: glow('#ff1a2a', 5),
     lavaLamp: glow('#ff7a28', 3),
@@ -118,5 +125,8 @@ export const clubMaterials = {
     laserCyanSpot: glow('#30e8ff', 6),
     /** A moving head's beam and the cloud of smoke a machine leaves behind it. */
     beamWhite: { kind: 'volume', color: '#e8ecff', intensity: 0.26 },
+    /** The beams a mirror ball throws off, and a jet of CO2 lit from within. */
+    beamGlare: { kind: 'volume', color: '#dfe6ff', intensity: 0.6 },
+    co2Plume: { kind: 'volume', color: '#e6ecff', intensity: 0.45 },
     clubSmoke: { kind: 'volume', color: '#a090c8', intensity: 0.04 },
 } as const satisfies Record<string, MaterialSpec>;

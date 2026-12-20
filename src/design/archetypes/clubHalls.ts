@@ -1,10 +1,13 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addPlatform } from '../../construction/elements/platforms';
 import {
+    addBlinder,
+    addCo2Jet,
     addDancer,
     addDiscoFloor,
     addDjBooth,
     addLaserFan,
+    addLedDots,
     addLedWall,
     addMirrorBall,
     addMovingHead,
@@ -14,16 +17,21 @@ import {
     addTruss,
     clubBlink,
     clubColors,
+    clubCycle,
     dancingPoses,
+    hystericalStyles,
     type LaserMaterial,
     laserMaterials,
 } from '../../construction/props/clubProps';
-import type { FigureCrowd } from '../../construction/props/figures';
+import { type FigureCrowd, type FigurePose, type FigureStyle, figureHeightOf } from '../../construction/props/figures';
+import { addFusedBodies, type FusedForm, fusedFootprint, fusedHeight } from '../../construction/props/fusedBodies';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
+import type { LightBehavior } from '../../types/lights';
 import type { Side } from '../../types/world';
+import { chunkStrangeness, frayingOf } from '../strangeness';
 import type { Archetype } from './archetype';
-import { innerRect, scatterIn, sideStrip } from './cityRecipes';
+import { claimSpot, innerRect, scatterIn, sideStrip } from './cityRecipes';
 import { raisedCeiling } from './levels';
 import { type AxisFrame, axisFrame, layTrails, preferredAxis, solidSides, turnsToward } from './recipes';
 
@@ -35,14 +43,41 @@ const raiseHall = (context: ChunkContext, heights: readonly number[]): number =>
 };
 
 /**
+ * How far the club's crowd has lost itself, from a quarter where the world is plausible to all the way where
+ * it frays most: how many of its dancers are cast strange, and how many have run together.
+ */
+export const hysteriaOf = (context: ChunkContext): number =>
+    0.25 + 0.75 * frayingOf(chunkStrangeness(context.info.worldSeed, context.info.coordinates));
+
+/**
+ * The style a dancer in `pose` is cast in: now and then, as often as `strange` says, one of the dream's,
+ * so long as it stands under the ceiling.
+ */
+export const dancerStyle = (context: ChunkContext, pose: FigurePose, strange: number): FigureStyle | undefined => {
+    if (!context.random.chance(strange)) return undefined;
+
+    const style = context.random.pick(hystericalStyles);
+    return figureHeightOf(pose, style) < context.ceilingHeight - 0.15 ? style : undefined;
+};
+
+/** The heading on the floor plane, in radians, from `from` towards `to` (0 along +z, π/2 along +x). */
+const headingTo = (from: Vec2, to: Vec2): number => Math.atan2(to[0] - from[0], to[1] - from[1]);
+
+/**
  * A scatter of dancers in `area`, each caught in one of the floor's few moves and turned any way: towards
- * `focus` now and then, as a crowd faces the stage.
+ * `focus` now and then, as a crowd faces the stage. As often as `strange` says (by default, as the place's
+ * hysteria has it), one is cast in a style of the dream's.
  */
 export const dancersIn = (
     context: ChunkContext,
     area: Rect,
     count: number,
-    { focus, elevation, crowd }: { focus?: Vec2; elevation?: number; crowd?: FigureCrowd } = {},
+    {
+        focus,
+        elevation,
+        crowd,
+        strange = hysteriaOf(context) * 0.3,
+    }: { focus?: Vec2; elevation?: number; crowd?: FigureCrowd; strange?: number } = {},
 ): number =>
     scatterIn(
         context,
@@ -53,17 +88,111 @@ export const dancersIn = (
             const { random } = context;
             const yaw =
                 focus && random.chance(0.65)
-                    ? Math.atan2(focus[0] - position[0], focus[1] - position[1]) + random.range(-0.5, 0.5)
+                    ? headingTo(position, focus) + random.range(-0.5, 0.5)
                     : random.range(0, Math.PI * 2);
+            const pose = random.pick(dancingPoses);
             addDancer(
                 context,
                 { position, turns: 0, pose: { yaw }, ...(elevation === undefined ? {} : { elevation }) },
-                random.pick(dancingPoses),
-                crowd,
+                pose,
+                { crowd, style: dancerStyle(context, pose, strange) },
             );
         },
         count * 9,
     );
+
+/**
+ * Dancers run together into one of `forms` in `area`, as many as `count`, each where it fits under the
+ * ceiling, turned any way or towards `focus`. Most are cast in pale wax, so they stand out of the black crowd.
+ */
+export const fusedIn = (
+    context: ChunkContext,
+    area: Rect,
+    count: number,
+    forms: readonly FusedForm[],
+    focus?: Vec2,
+): number => {
+    const { random } = context;
+    let placed = 0;
+    for (let attempt = 0; attempt < count * 8 && placed < count; attempt++) {
+        const form = random.pick(forms);
+        if (fusedHeight[form] > context.ceilingHeight - 0.2) continue;
+
+        const half = Math.max(...fusedFootprint[form]);
+        const position: Vec2 = [
+            random.range(area.x0 + half, area.x1 - half),
+            random.range(area.z0 + half, area.z1 - half),
+        ];
+        if (!context.clearOfStairs(rectAround(position, half)) || !claimSpot(context, position, half)) continue;
+
+        const yaw = focus ? headingTo(position, focus) : random.range(0, Math.PI * 2);
+        const material = random.chance(0.7) ? 'clubWax' : 'clubStatue';
+        addFusedBodies(context, { position, turns: 0, pose: { yaw } }, form, material);
+        placed++;
+    }
+    return placed;
+};
+
+/**
+ * A crowd of `count` dancers in `area`, as {@link dancersIn} scatters them, where, as often as the place's
+ * hysteria says, three of them have run together into one.
+ */
+const crowdIn = (
+    context: ChunkContext,
+    area: Rect,
+    count: number,
+    options: { focus?: Vec2; crowd?: FigureCrowd } = {},
+): void => {
+    const odds = hysteriaOf(context);
+    const fused = fusedIn(
+        context,
+        area,
+        context.random.chance(odds) ? 1 : 0,
+        ['knot', 'chain', 'siamese'],
+        options.focus,
+    );
+    dancersIn(context, area, count - fused * 3, options);
+};
+
+/**
+ * Banks of the crowd in `area`, each two rows deep and pressed together, turned to face `focus` give or
+ * take: from behind they are a sea of raised arms, and only close to do they turn out to be one body.
+ */
+const throngsIn = (context: ChunkContext, area: Rect, count: number, focus: Vec2): number =>
+    scatterIn(
+        context,
+        area,
+        count,
+        fusedFootprint.throng[0],
+        (position) =>
+            addFusedBodies(
+                context,
+                {
+                    position,
+                    turns: 0,
+                    pose: { yaw: headingTo(position, focus) + context.random.range(-0.25, 0.25) },
+                },
+                'throng',
+                'clubStatue',
+            ),
+        count * 8,
+    );
+
+/**
+ * Lamps hung low round the middle of the hall, each stepping through the club's colours a few along from
+ * the last, so the black crowd always has some colour running over it between the flashes.
+ */
+const colourWash = (context: ChunkContext, lamps: number, height = 2.8): void => {
+    const { size } = context;
+    for (let lamp = 0; lamp < lamps; lamp++) {
+        const angle = (lamp / lamps) * Math.PI * 2;
+        context.addLight([size / 2 + Math.cos(angle) * 4.5, height, size / 2 + Math.sin(angle) * 4.5], {
+            color: clubColors[(lamp * 2) % clubColors.length],
+            candela: 22,
+            behavior: clubCycle(lamp * 2, 1.9),
+        });
+    }
+};
 
 /** Rigging hangs from the ceiling of a hall this far below it, to the truss's middle. */
 const rigDrop = 1.9;
@@ -102,8 +231,8 @@ const atHeight = (frame: AxisFrame, along: number, across: number, height: numbe
     return [x, height, z];
 };
 
-/** The floor plane heading, in radians, from `from` towards `to`. */
-const headingTo = (from: Vec3, to: Vec2): number => Math.atan2(to[0] - from[0], to[1] - from[1]);
+/** Where a point stands on the floor plane. */
+const onFloor = ([x, , z]: Vec3): Vec2 => [x, z];
 
 /** Speaker stacks in the hall's corners, facing the middle, where the floor is free. */
 const cornerSpeakers = (context: ChunkContext, inset: number, tiers: number): void => {
@@ -138,8 +267,8 @@ const boothAtEnd = (context: ChunkContext, frame: AxisFrame, elevation?: number)
 
 /**
  * A warehouse given to a rave: board-marked ceiling lost in smoke, black trusses across it hung with moving
- * heads, a fan of lasers sweeping the floor, speaker stacks in the corners, a DJ's table at the far end and a
- * crowd of pale figures caught mid-dance between.
+ * heads and blinders that flash in your eyes, a fan of lasers sweeping the floor, speaker stacks in the
+ * corners, a DJ's table at the far end and a crowd caught mid-dance between, a bank of it pressed together.
  */
 const warehouse: Archetype = {
     zone: 'club',
@@ -158,8 +287,13 @@ const warehouse: Archetype = {
             hangTruss(context, from, to);
             headsAlong(context, from, to, 3, index * 3);
             addStrobe(context, atHeight(frame, size / 2, across, rig - 0.2), clubBlink(index, 2, 2.6, 0.05));
+            addBlinder(
+                context,
+                { position: frame.point(size / 2 - 2.5, across), turns: frame.facingAlong(-1), elevation: rig - 0.45 },
+                clubBlink(index, 2, 3.2, 0.07),
+            );
             const origin = atHeight(frame, size / 2, across, rig - 0.35);
-            const heading = headingTo(origin, frame.point(size / 2, size - across));
+            const heading = headingTo(onFloor(origin), frame.point(size / 2, size - across));
             const material: LaserMaterial = laserMaterials[(index * 2 + random.integer(0, 1)) % laserMaterials.length];
             addLaserFan(context, { origin, material, beams: 7, spread: 1.1, heading, tilt: 0.28, plane: 'vertical' });
             addLaserFan(context, {
@@ -174,7 +308,9 @@ const warehouse: Archetype = {
             });
         });
         const floor = frame.rect([4.2, size - 5.2], [3.6, 12.4]);
-        dancersIn(context, floor, 11, { focus: frame.point(size - 3.2, size / 2) });
+        const focus = frame.point(size - 3.2, size / 2);
+        throngsIn(context, floor, 1, focus);
+        dancersIn(context, floor, 8, { focus });
         addSmokeBank(context, innerRect(context, 0.5), [1.4, 2.8, 4.4]);
         context.addLight([size / 2, 3, size / 2], {
             color: clubColors[random.integer(0, 5)],
@@ -186,8 +322,9 @@ const warehouse: Archetype = {
 
 /**
  * The main room: a DJ's island of a stage in the middle of a lit floor of tiles stepping through colours, a
- * wall of LED panels behind it where a wall is bare, a mirror ball over the floor, speakers either side of the
- * stage, a mezzanine along a solid wall reached by a stair, and the crowd round it all, turned to face the DJ.
+ * wall of LED panels behind it where a wall is bare, a mirror ball over the floor throwing beams through the
+ * smoke, speakers either side of the stage, a mezzanine along a solid wall reached by a stair, and the crowd
+ * round it all, turned to face the DJ.
  */
 const mainRoom: Archetype = {
     zone: 'club',
@@ -226,7 +363,7 @@ const mainRoom: Archetype = {
         const floor = frame.rect([2.8, size - 8.4], [3.6, 12.4]);
         if (context.clearOfStairs(floor)) addDiscoFloor(context, floor);
         const centre = frame.point(size / 2 - 2, size / 2);
-        addMirrorBall(context, centre);
+        addMirrorBall(context, centre, 0.55, 12, { burst: 20 });
         mezzanine(context, frame);
         const rig = ceiling - rigDrop;
         for (const across of [3, size - 3]) {
@@ -238,13 +375,15 @@ const mainRoom: Archetype = {
                 material: laserMaterials[random.integer(0, 3)],
                 beams: 6,
                 spread: 1.2,
-                heading: headingTo(atHeight(frame, size / 2, across, rig), frame.point(size / 2, size / 2)),
+                heading: headingTo(frame.point(size / 2, across), frame.point(size / 2, size / 2)),
                 tilt: 0.3,
                 plane: 'vertical',
                 periodSeconds: 2.6,
             });
         }
-        dancersIn(context, floor, 10, { focus: frame.point(size - 5.2, size / 2) });
+        const focus = frame.point(size - 5.2, size / 2);
+        throngsIn(context, floor, 1, focus);
+        dancersIn(context, floor, 7, { focus });
         addSmokeBank(context, innerRect(context, 0.5), [1.6, 3.4]);
     },
 };
@@ -276,8 +415,44 @@ const mezzanine = (context: ChunkContext, frame: AxisFrame): void => {
             elevation: height,
             pose: { yaw: Math.atan2(focus[0] - position[0], focus[1] - position[1]) },
         };
-        addDancer(context, placement, context.random.pick(dancingPoses), 'packed');
+        addDancer(context, placement, context.random.pick(dancingPoses), { crowd: 'packed' });
     }
+};
+
+/** A projector on a pole hung in each corner of the hall at `high`, throwing two fans of lasers at its middle. */
+const cornerLasers = (context: ChunkContext, high: number): void => {
+    const { size } = context;
+    const middle = size / 2;
+    const corners: Vec2[] = [
+        [2.2, 2.2],
+        [size - 2.2, 2.2],
+        [2.2, size - 2.2],
+        [size - 2.2, size - 2.2],
+    ];
+    corners.forEach(([x, z], index) => {
+        const origin: Vec3 = [x, high, z];
+        const heading = headingTo(onFloor(origin), [middle, middle]);
+        context.mesh.tube('clubTruss', [x, high, z], [x, context.ceilingHeight, z], 0.02, 4);
+        addLaserFan(context, {
+            origin,
+            material: laserMaterials[index % laserMaterials.length],
+            beams: 6,
+            spread: 1.6,
+            heading,
+            tilt: 0.42,
+            plane: 'horizontal',
+            periodSeconds: index % 2 ? 1.8 : 2.6,
+        });
+        addLaserFan(context, {
+            origin,
+            material: laserMaterials[(index + 2) % laserMaterials.length],
+            beams: 6,
+            spread: 0.8,
+            heading,
+            tilt: 0.25,
+            plane: 'vertical',
+        });
+    });
 };
 
 /**
@@ -291,59 +466,26 @@ const laserHall: Archetype = {
     weight: 1.6,
     build: (context) => {
         const { random, size } = context;
-        const ceiling = raiseHall(context, [9, 10]);
         const frame = axisFrame(preferredAxis(context));
-        const high = ceiling - 1.2;
+        const high = raiseHall(context, [9, 10]) - 1.2;
         const middle = size / 2;
-        addMirrorBall(context, [middle, middle], 0.65);
+        addMirrorBall(context, [middle, middle], 0.65, 12, { burst: 16 });
         hangTruss(context, atHeight(frame, 2.4, middle, high), atHeight(frame, size - 2.4, middle, high));
-        const corners: Vec2[] = [
-            [2.2, 2.2],
-            [size - 2.2, 2.2],
-            [2.2, size - 2.2],
-            [size - 2.2, size - 2.2],
-        ];
-        corners.forEach(([x, z], index) => {
-            const origin: Vec3 = [x, high, z];
-            const heading = headingTo(origin, [middle, middle]);
-            context.mesh.tube('clubTruss', [x, high, z], [x, ceiling, z], 0.02, 4);
-            addLaserFan(context, {
-                origin,
-                material: laserMaterials[index % laserMaterials.length],
-                beams: 6,
-                spread: 1.6,
-                heading,
-                tilt: 0.42,
-                plane: 'horizontal',
-                periodSeconds: index % 2 ? 1.8 : 2.6,
-            });
-            addLaserFan(context, {
-                origin,
-                material: laserMaterials[(index + 2) % laserMaterials.length],
-                beams: 6,
-                spread: 0.8,
-                heading,
-                tilt: 0.25,
-                plane: 'vertical',
-            });
-        });
+        cornerLasers(context, high);
         for (const across of [middle - 3, middle + 3])
             addLaserFan(context, {
                 origin: atHeight(frame, middle, across, high),
                 material: random.pick(laserMaterials),
                 beams: 6,
                 spread: 2,
-                heading: headingTo(
-                    atHeight(frame, middle, across, high),
-                    frame.point(middle, across < middle ? 0 : size),
-                ),
+                heading: headingTo(frame.point(middle, across), frame.point(middle, across < middle ? 0 : size)),
                 tilt: 0.12,
                 plane: 'horizontal',
                 periodSeconds: 2.6,
             });
         headsAlong(context, atHeight(frame, 2.4, middle, high), atHeight(frame, size - 2.4, middle, high), 4, 1);
         cornerSpeakers(context, 1.5, 2);
-        dancersIn(context, innerRect(context, 3.4), 9);
+        crowdIn(context, innerRect(context, 3.4), 9);
         addSmokeBank(context, innerRect(context, 0.5), [1.2, 2.4, 3.8, 5.4]);
         context.addLight([middle, 2.6, middle], {
             color: 0x30ff80,
@@ -355,7 +497,8 @@ const laserHall: Archetype = {
 
 /**
  * A floor so crowded with frozen dancers that the way through it has to be felt for: figures shoulder to
- * shoulder, arms up, heads back, in every direction, under a strobe that chases across the ceiling.
+ * shoulder, arms up, heads back, in every direction, banks of them pressed into one, under a strobe that
+ * chases across the ceiling.
  */
 const packedFloor: Archetype = {
     zone: 'club',
@@ -378,8 +521,135 @@ const packedFloor: Archetype = {
                 );
         }
         cornerSpeakers(context, 1.4, 3);
-        dancersIn(context, innerRect(context, 1.6), 17, { focus: [size / 2, size / 2], crowd: 'packed' });
+        const focus: Vec2 = [size / 2, size / 2];
+        const area = innerRect(context, 1.6);
+        throngsIn(context, area, 2, focus);
+        crowdIn(context, area, 9, { focus, crowd: 'packed' });
+        colourWash(context, 4);
         addSmokeBank(context, innerRect(context, 0.5), [1.1, 2.3, 3.6]);
+    },
+};
+
+/** The behaviour of a blinder that flashes `step` of `steps` round a short period: a white-out in the eyes. */
+const blinderFlash = (step: number, steps: number): LightBehavior => clubBlink(step, steps, 2.2, 0.06);
+
+/**
+ * The arena: a stage across the far end under a wall of LED panels, a truss over its front whose moving heads
+ * throw their beams across one another and whose blinders flash full at the floor, jets of CO2 firing up off
+ * the stage, a great mirror ball bursting into beams, and banks of the crowd facing it all, arms up.
+ */
+const arena: Archetype = {
+    zone: 'club',
+    label: 'Arena',
+    weight: 1.6,
+    build: (context) => {
+        const { random, size } = context;
+        const ceiling = raiseHall(context, [11, 12]);
+        const frame = axisFrame(preferredAxis(context));
+        const stageHeight = 1.3;
+        const stage = frame.rect([size - 4.6, size - 1.4], [3, size - 3]);
+        const staged = context.clearOfStairs(stage);
+        if (staged) {
+            addPlatform(context, stage, {
+                height: stageHeight,
+                material: 'clubFloor',
+                sideMaterial: 'clubSpeaker',
+                stairs: [
+                    { side: frame.acrossSides[0], width: 1.6 },
+                    { side: frame.acrossSides[1], width: 1.6 },
+                ],
+            });
+            addDjBooth(context, {
+                position: frame.point(size - 3, size / 2),
+                turns: frame.facingAlong(-1),
+                elevation: stageHeight,
+            });
+            for (const [jet, across] of [4, 6.6, 9.4, 12].entries())
+                addCo2Jet(context, atHeight(frame, size - 4.3, across, stageHeight), ceiling - 2, jet % 2, 2);
+        }
+        if (solidSides(context).includes(frame.endSide))
+            addLedWall(context, frame.endSide, [2.6, size - 2.6], [stageHeight + 0.8, Math.min(9, ceiling - 1.5)]);
+        const rig = ceiling - 2.6;
+        const front = size - 5.4;
+        const [from, to] = [atHeight(frame, front, 2.2, rig), atHeight(frame, front, size - 2.2, rig)];
+        hangTruss(context, from, to);
+        // Beams from either end of the truss cross over the floor, as an X of light.
+        for (const [head, across] of [2.8, 5.6, 10.4, 13.2].entries()) {
+            const target = frame.point(random.range(3, 6), across < size / 2 ? size - 3.5 : 3.5);
+            addMovingHead(context, atHeight(frame, front, across, rig - 0.2), [target[0], 0, target[1]], {
+                shift: head,
+                periodSeconds: 0.9,
+            });
+        }
+        for (const [step, across] of [6.4, 9.6].entries())
+            addBlinder(
+                context,
+                { position: frame.point(front, across), turns: frame.facingAlong(-1), elevation: rig - 0.5 },
+                blinderFlash(step, 2),
+            );
+        addMirrorBall(context, frame.point(size / 2 - 1.5, size / 2), 0.75, 12, { burst: 28 });
+        const floor = frame.rect([1.8, front - 1.2], [2, size - 2]);
+        const focus = frame.point(size - 3, size / 2);
+        throngsIn(context, floor, 2, focus);
+        dancersIn(context, floor, 6, { focus, crowd: 'packed' });
+        colourWash(context, 3);
+        addSmokeBank(context, innerRect(context, 0.5), [1.6, 3.4, 5.6]);
+        if (!staged) cornerSpeakers(context, 1.6, 3);
+    },
+};
+
+/**
+ * A hall where the crowd has run together: a tower of bodies sunk into one another to the ceiling with one
+ * plunged in head first on top, a mound of flesh with bodies surfacing in it, knots, chains and bodies three
+ * from one pair of legs, in pale wax, and the black dancers left among them cast strange. Red strobes chase
+ * round the middle, blinders flash from the walls, and a field of LED dots hangs high in the smoke.
+ */
+const fusedHall: Archetype = {
+    zone: 'club',
+    label: 'Hall of the fused',
+    weight: 1.3,
+    build: (context) => {
+        const { random, size } = context;
+        const ceiling = raiseHall(context, [9, 10]);
+        const hub: Vec2 = [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)];
+        layTrails(context, hub, 0.9);
+        const area = innerRect(context, 1.8);
+        const hysteria = hysteriaOf(context);
+        fusedIn(context, area, 1, ['tower'], hub);
+        fusedIn(context, area, 1, ['mound']);
+        fusedIn(context, area, hysteria > 0.6 ? 3 : 2, ['knot', 'chain', 'siamese', 'siamese'], hub);
+        dancersIn(context, area, 4, { focus: hub, crowd: 'packed', strange: 0.3 + hysteria * 0.4 });
+        colourWash(context, 3, 4.5);
+        const strobes = 6;
+        for (let strobe = 0; strobe < strobes; strobe++) {
+            const angle = (strobe / strobes) * Math.PI * 2;
+            addStrobe(
+                context,
+                [hub[0] + Math.cos(angle) * 3.4, ceiling - 0.8, hub[1] + Math.sin(angle) * 3.4],
+                clubBlink(strobe, strobes, 0.8, 0.07),
+                { lit: strobe % 2 === 0 },
+            );
+        }
+        context.addLight([hub[0], 2.4, hub[1]], {
+            color: 0xff1a2a,
+            candela: 14,
+            behavior: { kind: 'pulse', periodSeconds: 0.47, minimum: 0.15 },
+        });
+        for (const [step, side] of solidSides(context).slice(0, 2).entries()) {
+            const along = random.range(4, size - 4);
+            if (!context.mountOnWall(side, [along - 0.6, along + 0.6], [2.3, 2.9])) continue;
+
+            const [x, z] = { n: [along, 0.35], s: [along, size - 0.35], w: [0.35, along], e: [size - 0.35, along] }[
+                side
+            ] as Vec2;
+            addBlinder(
+                context,
+                { position: [x, z], turns: turnsToward([size / 2 - x, size / 2 - z]), elevation: 2.6 },
+                blinderFlash(step, 2),
+            );
+        }
+        addLedDots(context, innerRect(context, 3), ceiling - 0.05, preferredAxis(context), [0.8, 0.4]);
+        addSmokeBank(context, innerRect(context, 0.5), [1.3, 2.6, 4.2]);
     },
 };
 
@@ -388,4 +658,6 @@ export const clubHallArchetypes = {
     clubMainRoom: mainRoom,
     clubLaserHall: laserHall,
     clubPackedFloor: packedFloor,
+    clubArena: arena,
+    clubFusedHall: fusedHall,
 } satisfies Record<string, Archetype>;

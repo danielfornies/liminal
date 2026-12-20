@@ -6,29 +6,34 @@ import { addWallPanel } from '../../construction/elements/wallDecor';
 import { addDanceMachine } from '../../construction/props/arcadeProps';
 import { addArcadeCabinet, addCrateStack, addVendingMachine, neonColors } from '../../construction/props/cityProps';
 import {
+    addBlinder,
     addClubSign,
     addDancer,
     addDjBooth,
+    addLedDots,
+    addLightBars,
     addSmokeBank,
     addSpeakerStack,
     addStrobe,
     addVelvetRope,
     clubBlink,
     clubCycle,
+    dancingPoses,
 } from '../../construction/props/clubProps';
+import { addFusedBodies, type FusedForm, fusedFootprint } from '../../construction/props/fusedBodies';
 import { addAshStand } from '../../construction/props/hallProps';
 import { addBeanBag, addRug } from '../../construction/props/homeFurniture';
 import { addSofa } from '../../construction/props/homeProps';
 import { addBoxStack } from '../../construction/props/officeProps';
 import { addChangingCabin, addMopBucket, addWashstand } from '../../construction/props/serviceProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { rectAround, rectOf } from '../../shared/rect';
+import { rectAround, rectCenter, rectOf } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type LightBehavior, steadyLight } from '../../types/lights';
 import type { Side } from '../../types/world';
 import type { Archetype } from './archetype';
 import { innerRect, randomSolidSide } from './cityRecipes';
-import { clubHallArchetypes } from './clubHalls';
+import { clubHallArchetypes, dancerStyle, fusedIn, hysteriaOf } from './clubHalls';
 import {
     alongWall,
     anyWay,
@@ -37,6 +42,7 @@ import {
     cellularPlan,
     claimAgainstRoomWall,
     claimFreeSpot,
+    layTrails,
     nudged,
     preferredAxis,
     solidSides,
@@ -335,8 +341,9 @@ const ropeOff = (context: ChunkContext, area: Rect, side: Side): void => {
 };
 
 /**
- * Booths behind a velvet rope: round tables each ringed by plum sofas, a carpet under them, a candle on
- * every table, a purple glow washing the black walls and a neon sign over the whole.
+ * Booths behind a velvet rope: round tables each ringed by plum sofas and by a ring of light round its rim,
+ * a carpet under them, a candle on every table, a ceiling of LED dots rolling with colour over them, a purple
+ * glow washing the black walls and a neon sign over the whole.
  */
 const vip: Archetype = {
     zone: 'club',
@@ -355,6 +362,9 @@ const vip: Archetype = {
             const table: Vec2 = [centre[0] + dx, centre[1]];
             context.mesh.cylinder('chrome', table, 0.4, [0.5, 0.54], { segments: 14 });
             context.mesh.cylinder('chrome', table, 0.05, [0, 0.5], { segments: 6 });
+            addGlow(context, 'ledStrip', { behavior: clubCycle(dx < 0 ? 0 : 3, 2.4) }, (slot) =>
+                context.mesh.torus(slot, [table[0], 0.52, table[1]], 0.4, 0.018, { axis: 'y' }),
+            );
             context.addCircleCollider(table, 0.4);
             addGlow(context, 'bulbWarm', { lightPosition: [table[0], 1, table[1]], candela: 3 }, (slot) =>
                 context.mesh.sphere(slot, [table[0], 0.6, table[1]], 0.05, 6),
@@ -369,6 +379,7 @@ const vip: Archetype = {
             }
         }
         ropeOff(context, rectAround(centre, 4.2, 3.6), random.pick(['n', 's', 'w', 'e'] as const));
+        addLedDots(context, rectAround(centre, 4.6, 3.8), ceiling - 0.02, preferredAxis(context), [0.45, 0.18]);
         for (const side of solidSides(context))
             glowBar(
                 context,
@@ -492,6 +503,159 @@ const djRoom: Archetype = {
     },
 };
 
+/** A unit vector at right angles to the way from `from` to `to` on the floor plane. */
+const sideways = (from: Vec2, to: Vec2): Vec2 => {
+    const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
+    const length = Math.hypot(dx, dz) || 1;
+    return [-dz / length, dx / length];
+};
+
+/**
+ * The crush: a low black room under a ceiling of LED dots, so packed that only a path a shoulder wide is
+ * left from each way in to the middle, the dancers either side of it turned in towards whoever pushes past.
+ * Strobes chase overhead down every path, and the crowd at the middle has run together.
+ */
+const crush: Archetype = {
+    zone: 'club',
+    label: 'The crush',
+    weight: 1.6,
+    takesStairs: false,
+    build: (context) => {
+        const { random, size } = context;
+        const ceiling = lowerCeiling(context, 2.6);
+        const hub: Vec2 = [size / 2 + random.range(-2, 2), size / 2 + random.range(-2, 2)];
+        const trails = layTrails(context, hub, 0.45);
+        const hysteria = hysteriaOf(context);
+        fusedIn(context, rectAround(hub, 3.2), random.chance(hysteria) ? 1 : 0, ['siamese', 'chain', 'knot'], hub);
+        let dancers = 0;
+        let strobes = 0;
+        for (const { points } of trails) {
+            let walked = 0;
+            for (let index = 1; index < points.length; index++) {
+                const [previous, point] = [points[index - 1], points[index]];
+                walked += Math.hypot(point[0] - previous[0], point[1] - previous[1]);
+                if (walked < 1.1) continue;
+
+                walked = 0;
+                const [nx, nz] = sideways(previous, point);
+                for (const side of [-1, 1]) {
+                    if (dancers >= 15) break;
+
+                    const out = side * random.range(0.95, 1.2);
+                    const position: Vec2 = [point[0] + nx * out, point[1] + nz * out];
+                    if (!context.placement.claim(rectAround(position, 0.42), { borderMargin: 0.3 })) continue;
+
+                    const pose = random.pick(dancingPoses);
+                    const yaw = Math.atan2(point[0] - position[0], point[1] - position[1]) + random.range(-0.6, 0.6);
+                    addDancer(context, { position, turns: 0, pose: { yaw } }, pose, {
+                        crowd: 'packed',
+                        style: dancerStyle(context, pose, hysteria * 0.35),
+                    });
+                    dancers++;
+                }
+                if (strobes < 10 && index % 2 === 0) {
+                    addStrobe(context, [point[0], ceiling - 0.05, point[1]], clubBlink(strobes, 8, 0.9, 0.08), {
+                        lit: strobes % 3 === 0,
+                    });
+                    strobes++;
+                }
+            }
+        }
+        addLedDots(context, innerRect(context, 0.6), ceiling - 0.02, preferredAxis(context), [0.6, 0.24]);
+        context.addLight([hub[0], ceiling - 0.4, hub[1]], {
+            color: 0xff1a50,
+            candela: 8,
+            behavior: { kind: 'pulse', periodSeconds: 0.47, minimum: 0.2 },
+        });
+        addSmokeBank(context, innerRect(context, 0.4), [1.2, 2.1]);
+    },
+};
+
+type PeepKind = 'fused' | 'facing' | 'blinder' | 'mirror' | 'empty';
+
+/** What waits in a small room off the tunnel of light, against its back wall `back`. */
+const furnishPeepRoom = (context: ChunkContext, rect: Rect, back: Side, kind: PeepKind): void => {
+    const { random } = context;
+    const centre = rectCenter(rect);
+    if (kind === 'fused') {
+        const form = random.pick<FusedForm>(['siamese', 'chain', 'knot']);
+        const half = Math.max(...fusedFootprint[form]);
+        if (context.placement.claim(rectAround(centre, half), { borderMargin: 0 }))
+            addFusedBodies(context, { position: centre, turns: 0, pose: { yaw: random.range(0, Math.PI * 2) } }, form);
+    } else if (kind === 'facing') {
+        // One dancer with its face in the corner, its back to the door.
+        const spot = claimAgainstRoomWall(context, rect, back, [0.45, 0.45], 0.35, random.chance(0.5) ? -1 : 1);
+        if (spot)
+            addDancer(context, { position: spot.position, turns: spot.turns, pose: { yaw: Math.PI } }, 'dancingHands');
+    } else if (kind === 'blinder') {
+        const spot = claimAgainstRoomWall(context, rect, back, [0.5, 0.3], 0.25);
+        if (spot) addBlinder(context, { ...spot, elevation: 1.5 }, clubBlink(random.integer(0, 3), 4, 3.1, 0.05));
+    } else if (kind === 'mirror') {
+        const along = { n: centre[0], s: centre[0], w: centre[1], e: centre[1] }[back];
+        addWallPanel(context, back, [along - 0.8, along + 0.8], [0.3, 2.3], 'clubMirror', 'chrome');
+        // A dancer before the glass, looking into it.
+        const toGlass = { n: Math.PI, s: 0, w: -Math.PI / 2, e: Math.PI / 2 }[back];
+        if (context.placement.claim(rectAround(centre, 0.45), { borderMargin: 0 }))
+            addDancer(context, { position: centre, turns: 0, pose: { yaw: toGlass } }, 'dancingSway');
+    }
+};
+
+/**
+ * A tunnel of light: a narrow black passage hooped overhead with rings of light that roll through colours
+ * one after the next, chevrons of blue bars chasing down its ceiling, and a row of small rooms off it, a red
+ * light over each door. What waits in them: dancers grown into one another, a figure with its face in the
+ * corner, a blinder that flashes at whoever looks in, a mirror, or nothing.
+ */
+const tunnel: Archetype = {
+    zone: 'club',
+    label: 'Tunnel of light',
+    weight: 1.4,
+    takesStairs: false,
+    build: (context) => {
+        const { random, size } = context;
+        const ceiling = lowerCeiling(context, 2.7);
+        const { rooms, frame, corridor: span } = cellularPlan(context, { corridorWidth: 2.2, roomLength: [2.6, 3.4] });
+        addLightBars(
+            context,
+            frame.rect([0.3, size - 0.3], [span[0] + 0.2, span[1] - 0.2]),
+            ceiling - 0.03,
+            frame.axis,
+        );
+        const hoops = 9;
+        for (let hoop = 0; hoop < hoops; hoop++) {
+            const along = 0.9 + (hoop * (size - 1.8)) / (hoops - 1);
+            const [left, right] = [span[0] + 0.1, span[1] - 0.1];
+            const point = (across: number, height: number): Vec3 => {
+                const [x, z] = frame.point(along, across);
+                return [x, height, z];
+            };
+            addNeonTube(
+                context,
+                [point(left, 2.25), point(left, ceiling - 0.1), point(right, ceiling - 0.1), point(right, 2.25)],
+                { material: 'ledStrip', behavior: clubCycle(hoop % 6, 0.7), candela: 0, radius: 0.025 },
+            );
+        }
+        for (const lamp of [3, 8, 13]) {
+            const [x, z] = frame.point(lamp, size / 2);
+            context.addLight([x, ceiling - 0.5, z], { color: 0x5a70ff, candela: 6, behavior: clubCycle(lamp, 0.7) });
+        }
+        let blinders = 0;
+        for (const room of rooms) {
+            if (room.doorway) redOverDoor(context, frame, room.doorway, ceiling);
+            const kind = random.weighted<PeepKind>({
+                fused: 1 + hysteriaOf(context),
+                facing: 1.2,
+                blinder: blinders < 2 ? 0.8 : 0,
+                mirror: 0.8,
+                empty: 1,
+            });
+            if (kind === 'blinder') blinders++;
+            furnishPeepRoom(context, room.rect, backOf(room, frame, span), kind);
+        }
+        addSmokeBank(context, innerRect(context, 0.4), [1.4, 2.3]);
+    },
+};
+
 /** The colours of the lights over the mirror maze. */
 const mirrorLights = [0xff2fd0, 0x30e0ff, 0xa040ff] as const;
 
@@ -576,5 +740,7 @@ export const clubArchetypes = {
     clubChillOut: chillOut,
     clubDjRoom: djRoom,
     clubMirrorMaze: mirrorMaze,
+    clubCrush: crush,
+    clubTunnel: tunnel,
     ...clubHallArchetypes,
 } satisfies Record<string, Archetype>;

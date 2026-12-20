@@ -260,6 +260,39 @@ export const warp = (solid: Solid, map: (point: Vec3) => Vec3, bounds: Bounds, s
     bounds,
 });
 
+/** Where a solid is set down: moved to `at`, turned by `turn` (radians about x, y, z, in that order) and scaled. */
+export type SolidPlacement = { at: Vec3; turn?: Vec3; scale?: number };
+
+/** A solid set down elsewhere, turned and scaled as `placement` says, its box turned with it. */
+export const placed = (solid: Solid, { at, turn = [0, 0, 0], scale = 1 }: SolidPlacement): Solid => {
+    const matrix = new Matrix4().compose(
+        new Vector3(...at),
+        new Quaternion().setFromEuler(new Euler(...turn, 'YXZ')),
+        new Vector3(scale, scale, scale),
+    );
+    const inverse = matrix.clone().invert();
+    const e = inverse.elements;
+    const [min, max] = solid.bounds;
+    const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((corner) => {
+        const point = new Vector3(
+            corner & 1 ? max[0] : min[0],
+            corner & 2 ? max[1] : min[1],
+            corner & 4 ? max[2] : min[2],
+        ).applyMatrix4(matrix);
+        return [point.x, point.y, point.z] as Vec3;
+    });
+    return warp(
+        solid,
+        ([x, y, z]) => [
+            e[0] * x + e[4] * y + e[8] * z + e[12],
+            e[1] * x + e[5] * y + e[9] * z + e[13],
+            e[2] * x + e[6] * y + e[10] * z + e[14],
+        ],
+        merge(corners.map((corner): Bounds => [corner, corner])),
+        1 / scale,
+    );
+};
+
 /** A box that contains a solid with `margin` to spare. */
 export const padded = (solid: Solid, margin: number): Bounds => grow(solid.bounds, margin);
 
