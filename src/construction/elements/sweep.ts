@@ -1,6 +1,6 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { distanceToSegment } from '../../shared/geometry';
+import { simplifyPath } from '../../shared/geometry';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -171,20 +171,6 @@ const trace = (values: Float32Array): Vec2[][] => {
     return chains;
 };
 
-/** `chain` with the points it can lose within `tolerance` of it dropped. */
-const simplify = (chain: readonly Vec2[], tolerance: number): Vec2[] => {
-    if (chain.length < 3) return [...chain];
-
-    let [farthest, index] = [0, 0];
-    for (let i = 1; i < chain.length - 1; i++) {
-        const distance = distanceToSegment(chain[i], chain[0], chain[chain.length - 1]);
-        if (distance > farthest) [farthest, index] = [distance, i];
-    }
-    if (farthest <= tolerance) return [chain[0], chain[chain.length - 1]];
-
-    return [...simplify(chain.slice(0, index + 1), tolerance).slice(0, -1), ...simplify(chain.slice(index), tolerance)];
-};
-
 /** `chain` broken where it turns sharper than a corner should be shaded round. */
 const breakAtCorners = (chain: readonly Vec2[]): Vec2[][] => {
     const pieces: Vec2[][] = [[chain[0]]];
@@ -316,7 +302,7 @@ export const buildSweep = (context: ChunkContext, field: WayField, finish: Sweep
     const values = sample(field);
     // Out of doors the ground may roll, so the mass goes down into it.
     const bottom = context.isOutdoor ? -3 : 0;
-    const traced = trace(values).map((chain) => simplify(chain, 0.012));
+    const traced = trace(values).map((chain) => simplifyPath(chain, 0.012));
     const faces = sides
         .filter((side) => context.info.edges[side].shape.kind === 'open')
         .flatMap((side) => solidAlongSide(values, side).map((stretch) => borderFace(side, stretch)));
@@ -324,7 +310,7 @@ export const buildSweep = (context: ChunkContext, field: WayField, finish: Sweep
     for (const wall of walls) {
         for (const piece of breakAtCorners(wall)) wallAlong(context, piece, finish, [bottom, height]);
         // A coarser line holds a body off just as well, and leaves fewer colliders for every step to test.
-        const outline = simplify(wall, 0.05);
+        const outline = simplifyPath(wall, 0.05);
         for (let i = 0; i + 1 < outline.length; i++)
             context.addSegmentCollider(outline[i], outline[i + 1], 0.06, { bottom, top: height });
     }

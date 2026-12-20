@@ -1,6 +1,7 @@
 import { type MaterialSpec, recipe, type StandardSpec } from '../materialSpec';
 import { blackLacquerTexture, canvasTexture, corrugatedTinTexture, hoardingTexture } from '../textures/fairTextures';
-import { gravelTexture } from '../textures/groundTextures';
+import { gravelTexture, leafLitterTexture } from '../textures/groundTextures';
+import { diamondPlateTexture } from '../textures/megaTextures';
 import { plankTexture } from '../textures/patternTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
 import { fringe, glow, grout, hex, plain, swatches, tiles } from './helpers';
@@ -8,8 +9,13 @@ import { fringe, glow, grout, hex, plain, swatches, tiles } from './helpers';
 /** The fairground's trodden gravel, painted again for the ragged fringe it lays over the ground beside it. */
 const fairGroundSurface = () => gravelTexture({ seed: 131, color: hex('#6b5f4e') });
 
+/** The overgrown park's broken tarmac under a litter of birch leaves, painted again for its fringe. */
+const parkGroundSurface = () => leafLitterTexture({ seed: 8109, color: hex('#7d7462') });
+
 const textures = {
     fairGround: recipe(fairGroundSurface),
+    parkGround: recipe(parkGroundSurface),
+    fairDeck: recipe(() => diamondPlateTexture({ seed: 8108, color: hex('#a3a8ab'), diamonds: 10 })),
     fairFence: recipe(() => plankTexture({ seed: 132, color: hex('#6a5a46'), boards: 5, gap: 0.05, contrast: 0.35 })),
     fairBoards: recipe(() => hoardingTexture({ seed: 8101, color: hex('#9a3a32') })),
     fairBoardsTeal: recipe(() => hoardingTexture({ seed: 8102, color: hex('#2f6f6a'), boards: 6 })),
@@ -41,14 +47,20 @@ const textures = {
 };
 
 const fairGround = { kind: 'standard', textures: textures.fairGround, repeatMeters: [2.4, 2.4] } satisfies StandardSpec;
+const parkGround = { kind: 'standard', textures: textures.parkGround, repeatMeters: [2.6, 2.6] } satisfies StandardSpec;
 
 /**
- * An abandoned fairground and the little town round it: trampled earth, board hoardings, canvas, tin,
- * rendered and boarded house fronts, slate roofs, and paint gone chalky in the weather.
+ * Fairgrounds and the little town round them: trampled earth, board hoardings, canvas, tin, rendered and
+ * boarded house fronts, slate roofs and paint gone chalky in the weather; the leaf-strewn tarmac of a park
+ * left for decades; and the tread plate and coloured lamps of a fair still running at night.
  */
 export const fairMaterials = {
     fairGround,
     fairGroundFringe: fringe(fairGround, fairGroundSurface, 8233),
+    parkGround,
+    parkGroundFringe: fringe(parkGround, parkGroundSurface, 8234),
+    /** Aluminium tread plate, the deck of a ride that still runs. */
+    fairDeck: { kind: 'standard', textures: textures.fairDeck, repeatMeters: [1.2, 1.2], metalness: 0.7 },
     fairFence: { kind: 'standard', textures: textures.fairFence, repeatMeters: [2.4, 2.4] },
     renderRose: { kind: 'standard', textures: textures.renderRose, repeatMeters: [3, 3] },
     renderOchre: { kind: 'standard', textures: textures.renderOchre, repeatMeters: [3, 3] },
@@ -85,4 +97,11 @@ export const fairMaterials = {
     fairSignAmber: glow('#ffb54a', 3.4),
     fairSignRed: glow('#ff4a3a', 3.4),
     fairSignCold: glow('#cfe6ff', 3),
+    /** The coloured air under a spotlight over a ride in the fair under the roof. */
+    spotMagenta: { kind: 'volume', color: '#ff5fd2', intensity: 0.1 },
+    spotCyan: { kind: 'volume', color: '#5fe4ff', intensity: 0.1 },
+    spotAmber: { kind: 'volume', color: '#ffb36a', intensity: 0.08 },
+    /** A clown's greasepaint: white face, red nose and lips, and the dark of the eyes. */
+    clownWhite: plain('#e8e2d4', 0.45),
+    clownRed: plain('#b3191c', 0.4),
 } as const satisfies Record<string, MaterialSpec>;

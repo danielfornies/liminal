@@ -11,7 +11,6 @@ import {
     addStones,
     addStump,
     addToadstools,
-    addTree,
     addWaymarker,
     type TreeKind,
 } from '../../construction/props/forestProps';
@@ -32,93 +31,14 @@ import {
     addSteppingStones,
     addWoodpile,
 } from '../../construction/props/woodlandProps';
-import { type PropDecay, randomPropDecay } from '../../construction/sculpt/propDecay';
+import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { boundsOf } from '../../shared/geometry';
 import { expandRect, rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { beastAmong } from './cave';
-import {
-    anyWay,
-    askew,
-    axisFrame,
-    blightOf,
-    layTrails,
-    preferredAxis,
-    randomTurns,
-    standsBare,
-    type Trail,
-    turnsToward,
-} from './recipes';
-
-type Planting = { attempts: number; kinds: Partial<Record<TreeKind, number>>; height: Vec2; spacing: number };
-
-const girthOf = (kind: TreeKind, context: ChunkContext): number => {
-    const { random } = context;
-    switch (kind) {
-        case 'broadleaf':
-        case 'autumn':
-            return random.range(0.2, 0.42);
-        case 'conifer':
-            return random.range(0.14, 0.26);
-        case 'birch':
-        case 'aspen':
-            return random.range(0.09, 0.17);
-        case 'willow':
-            return random.range(0.22, 0.36);
-        case 'ancient':
-            return random.range(0.55, 0.8);
-        default:
-            return random.range(0.16, 0.3);
-    }
-};
-
-/** Plants a tree at `position` if there is room for its trunk and `spacing` round it. */
-const plantAt = (
-    context: ChunkContext,
-    position: Vec2,
-    kind: TreeKind,
-    height: number,
-    spacing: number,
-    decay?: PropDecay,
-): boolean => {
-    const girth = girthOf(kind, context);
-    if (!context.placement.claim(rectAround(position, girth + spacing), { borderMargin: 0.3 })) return false;
-
-    // Trunks lean, the dead ones most, and none stands quite as straight as its neighbour.
-    const tilt =
-        kind === 'dead'
-            ? 0.1
-            : kind === 'conifer'
-              ? 0.03
-              : kind === 'birch' || kind === 'aspen'
-                ? 0.08
-                : kind === 'ancient'
-                  ? 0.02
-                  : 0.06;
-    addTree(
-        context,
-        { position, turns: 0, pose: askew(context.random, Math.PI, tilt), ...(decay ? { decay } : {}) },
-        { kind, girth, height, bare: standsBare(context, position) },
-    );
-    return true;
-};
-
-/** The odds of each kind of tree, with more dead trunks among them as the room's mood blights its wood. */
-const blighted = (context: ChunkContext, kinds: Planting['kinds']): Planting['kinds'] => {
-    const total = Object.values(kinds).reduce((sum, weight) => sum + weight, 0);
-    return { ...kinds, dead: (kinds.dead ?? 0) + total * blightOf(context) * 0.25 };
-};
-
-/** Trees scattered wherever there is room, as a wood grows on its own. */
-const scatterTrees = (context: ChunkContext, { attempts, kinds, height, spacing }: Planting): void => {
-    const { random, size } = context;
-    const odds = blighted(context, kinds);
-    for (let attempt = 0; attempt < attempts; attempt++) {
-        const position: Vec2 = [random.range(0.6, size - 0.6), random.range(0.6, size - 0.6)];
-        plantAt(context, position, random.weighted(odds), random.range(height[0], height[1]), spacing);
-    }
-};
+import { plantAt, scatterTrees } from './openLand';
+import { anyWay, askew, axisFrame, layTrails, preferredAxis, randomTurns, type Trail, turnsToward } from './recipes';
 
 /** The litter of a forest floor: logs, stumps, boulders, ferns and toadstools, none of it on a trail. */
 const undergrowth = (context: ChunkContext, amount: { ferns: number; deadwood: number }): void => {

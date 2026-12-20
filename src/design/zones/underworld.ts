@@ -28,7 +28,7 @@ export const underworldZones = {
         footsteps: 'gravel',
         soundscape: { beds: { fire: 0.7, drone: 0.7, wind: 0.2 }, reverb: 0.9, eventsPerMinute: 2 },
         atmosphere: {
-            fog: { color: '#2a0a04', densityPerMeter: 0.045 },
+            fog: { color: '#2a0a04', densityPerMeter: 0.032 },
             sky: { zenithColor: '#1a0604', stars: 0, clouds: 0 },
             hemisphere: { skyColor: '#ff6a2a', groundColor: '#200604', intensity: 0.22 },
             sun: { intensity: 0, color: '#ff8040' },

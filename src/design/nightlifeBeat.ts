@@ -4,19 +4,25 @@ import type { ZoneId } from '../types/world';
 import type { ArchetypeId } from './archetypes';
 
 /**
- * The beat the clubs keep: a four-on-the-floor loop (`audio/soundBeds.ts`) that comes on for a spell, goes
- * quiet for a longer one, and returns, over minutes. How loud and how dull it is depends on where the player
- * stands against the room it comes from. Times are seconds, levels fractions of the bed.
+ * The beat the clubs keep: a four-on-the-floor loop (`audio/soundBeds.ts`) that comes on for a spell, drops
+ * back to the thud of another room far off for a shorter one, and returns, over minutes. How loud and how
+ * dull it is depends on where the player stands against the room it comes from. Times are seconds, levels
+ * fractions of the bed.
  */
 export const beatConfig = {
     beatsPerMinute: 128,
-    /** A spell with the beat on, and one without it, each drawn from these ranges. */
-    onSeconds: [70, 170] as [number, number],
-    offSeconds: [110, 300] as [number, number],
+    /** A spell with the beat on, and one with only the far one, each drawn from these ranges. */
+    onSeconds: [100, 220] as [number, number],
+    offSeconds: [45, 120] as [number, number],
     /** Seconds the beat takes to come up from silence and to die away. */
     fadeSeconds: 8,
     /** How far the schedule runs before the same spells repeat. */
     spells: 64,
+    /**
+     * Between spells, the beat of another room somewhere in the building never quite stops: this share of
+     * what the place lets through, and only its bass, below `cutoffHertz`.
+     */
+    far: { share: 0.4, cutoffHertz: 180 },
     /** What the player hears in each kind of place: the share of the bed that gets through and the walls' cutoff in hertz. */
     places: {
         /** A hall the beat comes from, nothing between. */

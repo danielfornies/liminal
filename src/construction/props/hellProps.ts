@@ -3,10 +3,12 @@ import type { LightBehavior } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import type { RockSpot } from '../elements/caveHollow';
 import { addGlow } from '../elements/lighting';
+import { addFigure, drawSunkFigure, type FigurePose } from './figures';
 
 /**
  * What hell is furnished with: fires that no one tends, chains and hooks, cages with something left in
- * them, racks of spikes, bones, figures sunk half into the rock, and a great iron door.
+ * them, racks of spikes, bones, thorns of basalt, cracks of lava in the floor, the damned cut in black
+ * stone or swallowed half into the rock, and a great iron door.
  */
 
 const fire = { kind: 'fire' } as const satisfies LightBehavior;
@@ -243,45 +245,110 @@ export const addSpikeRack = (context: ChunkContext, placement: PropPlacement, wi
         context.addBoxCollider({ x0: -width * 0.55, z0: -0.15, x1: width * 0.55, z1: 0.15 });
     });
 
+/** A damned soul cut in black stone, starved and clawed and screaming, in `pose`; a placement's scale makes a colossus of it. */
+export const addDamnedFigure = (context: ChunkContext, placement: PropPlacement, pose: FigurePose): void =>
+    addFigure(context, placement, { pose, material: 'hellStatue', style: 'tormented', outfit: {}, build: 'slight' });
+
+/** The poses the damned are frozen in. */
+export const damnedPoses = [
+    'writhing',
+    'screaming',
+    'clawingUp',
+    'reaching',
+    'coveringEyes',
+    'huddled',
+] as const satisfies readonly FigurePose[];
+
 /**
- * A figure of grey stone sunk to the waist in the rock at `spot`, one arm reaching out of it into the room
- * and the other bent at the wall, its head thrown back.
+ * A damned soul half swallowed by the rock at `spot`: its legs and hips lost in the stone, its body
+ * straining out of it into the room, clawing or screaming. It stands in the rock, so it stops no one.
  */
-export const addReachingFigure = (context: ChunkContext, { position, normal }: RockSpot): void => {
+export const addSunkFigure = (context: ChunkContext, { position, normal }: RockSpot): void => {
+    const { random } = context;
+    const out = Math.hypot(normal[0], normal[2]) || 1;
+    const [ux, uz] = [normal[0] / out, normal[2] / out];
+    const sink = random.range(0.2, 0.32);
+    const pose = random.pick(['writhing', 'screaming', 'reaching'] as const);
+    context.mesh.withFrame(
+        {
+            position: [position[0] - ux * sink, position[2] - uz * sink],
+            turns: 0,
+            pose: { yaw: Math.atan2(ux, uz), pitch: random.range(-0.25, 0.1) },
+        },
+        () => drawSunkFigure(context.mesh, pose, 'hellStatue'),
+        position[1] - random.range(0.85, 1.05),
+    );
+};
+
+/** Thorns of basalt jutting from the rock at `spot`, raking out and down towards whoever passes under them. */
+export const addThorns = (context: ChunkContext, { position, normal }: RockSpot, count = 3): void => {
     const { mesh, random } = context;
     const out = Math.hypot(normal[0], normal[2]) || 1;
     const [ux, uz] = [normal[0] / out, normal[2] / out];
     const [tx, tz] = [-uz, ux];
     const [x, y, z] = position;
-    const at = (along: number, up: number, away: number): Vec3 => [
-        x + tx * along + ux * away,
-        y + up,
-        z + tz * along + uz * away,
-    ];
-    mesh.ellipsoid('hellBone', at(0, 0, 0.18), [0.22, 0.34, 0.14], [0, 1, 0], Math.atan2(ux, uz), 8);
-    mesh.sphere('hellBone', at(0, 0.45, 0.28), 0.1, 7);
-    const lift = random.range(0.1, 0.5);
-    for (const [side, reach, rise] of [
-        [1, 0.95, lift],
-        [-1, 0.45, -0.15],
-    ] as const) {
-        const shoulder = at(side * 0.2, 0.26, 0.16);
-        const elbow = at(side * 0.3, 0.2 + rise * 0.4, 0.2 + reach * 0.5);
-        const hand = at(side * 0.2, 0.3 + rise, 0.2 + reach);
-        mesh.taperedTube('hellBone', shoulder, elbow, [0.055, 0.04], 5);
-        mesh.taperedTube('hellBone', elbow, hand, [0.04, 0.03], 5);
-        for (let finger = 0; finger < 4; finger++) {
-            const spread = (finger - 1.5) * 0.035;
-            const [hx, hy, hz] = hand;
-            mesh.tube(
-                'hellBone',
-                hand,
-                [hx + ux * 0.1 + tx * spread, hy + 0.04 + (finger % 2) * 0.02, hz + uz * 0.1 + tz * spread],
-                0.01,
-                4,
-            );
-        }
+    for (let thorn = 0; thorn < count; thorn++) {
+        const along = random.range(-0.6, 0.6);
+        const up = random.range(-0.4, 0.4);
+        const length = random.range(0.6, 1.7);
+        const radius = random.range(0.07, 0.16);
+        const base: Vec3 = [x + tx * along - ux * 0.25, y + up, z + tz * along - uz * 0.25];
+        const droop = random.range(-0.5, 0.15);
+        const spread = random.range(-0.35, 0.35);
+        const tip: Vec3 = [
+            base[0] + (ux + tx * spread) * length,
+            base[1] + droop * length,
+            base[2] + (uz + tz * spread) * length,
+        ];
+        mesh.taperedTube('hellBasalt', base, tip, [radius, 0.008], 6);
     }
+};
+
+/**
+ * Cracks of lava wandering over the floor from `from`, forking as they go: the crust split open and the
+ * fire under it showing. Flush with the floor, so they are walked over; none runs over a hole.
+ */
+export const addLavaCracks = (context: ChunkContext, from: Vec2, reach: number, forks = 2): void => {
+    const { mesh, random, size } = context;
+    const onFloor = ([x, z]: Vec2) =>
+        x > 0.6 &&
+        z > 0.6 &&
+        x < size - 0.6 &&
+        z < size - 0.6 &&
+        !context.floorHoles.some(
+            (hole) => x > hole.x0 - 0.3 && x < hole.x1 + 0.3 && z > hole.z0 - 0.3 && z < hole.z1 + 0.3,
+        );
+    const crack = (start: Vec2, heading: number, length: number, width: number, depth: number): void => {
+        let at = start;
+        let angle = heading;
+        const steps = Math.max(2, Math.round(length / 0.45));
+        for (let step = 0; step < steps; step++) {
+            angle += random.range(-0.6, 0.6);
+            const next: Vec2 = [at[0] + Math.sin(angle) * 0.45, at[1] + Math.cos(angle) * 0.45];
+            if (!onFloor(next)) return;
+
+            const [w0, w1] = [width * (1 - step / steps), width * (1 - (step + 1) / steps) + 0.012];
+            const [nx, nz] = [Math.cos(angle), -Math.sin(angle)];
+            mesh.quad(
+                'lava',
+                [
+                    [at[0] - nx * w0, 0.012, at[1] - nz * w0],
+                    [at[0] + nx * w0, 0.012, at[1] + nz * w0],
+                    [next[0] + nx * w1, 0.012, next[1] + nz * w1],
+                    [next[0] - nx * w1, 0.012, next[1] - nz * w1],
+                ],
+                [0, 1, 0],
+            );
+            if (depth > 0 && random.chance(0.3))
+                crack(next, angle + random.pick([-1, 1]) * random.range(0.6, 1.2), length * 0.5, w1 * 1.4, depth - 1);
+            at = next;
+        }
+    };
+    if (!onFloor(from)) return;
+
+    for (let fork = 0; fork <= forks; fork++)
+        crack(from, random.range(0, Math.PI * 2), reach * random.range(0.6, 1), random.range(0.07, 0.16), 2);
+    context.addLight([from[0], 0.5, from[1]], { color: 0xff5a14, candela: 10, behavior: fire });
 };
 
 /** A few sets of long scratches clawed into the rock at `spot`, four to a set. */

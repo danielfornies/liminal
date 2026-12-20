@@ -40,6 +40,8 @@ turning to face things and `layTrails`. Helpers for furnishing floor plans are i
 Rooms on open ground that fill up with obstacles, such as the forest and the fair, first wind a trail from
 every opening to a hub with `layTrails`. The trail is kept clear, so no tree or stall can cut one way in off
 from another. A trail to a raised opening starts at the foot of the stair cut up to it (`context.stairFeet`).
+Something too big to stand between the trails, such as a ghost train or a big top, is set in the middle
+first. The trails end at it, and a ring of clear ground round it joins them (`centrePiece` in `fair.ts`).
 
 ## Some places at the edges of the map
 
@@ -120,19 +122,34 @@ from another. A trail to a raised opening starts at the foot of the stair cut up
 - **Furniture store** (`furnitureStore.ts`, family `retail`, with the car park and the arcade): a showroom
   path with arrows on the floor between staged room sets, a self-serve warehouse of pallet racking, a bed
   department, and the checkouts.
-- **Abandoned fair** (`fair.ts`, family `fairground`, which runs into the empty lots and the forest): a
-  theme park gone to seed, almost every bulb dead. Its layout lives in `fairPark.ts`.
+- **Fairs**, one set of rides in four places. Each room in `fair.ts` is a factory over a `FairStyle`: the
+  zone, its odds of lit bulbs, its kind of light, its stripes, its rink deck and whether its iron has rusted.
+  Every fair is laid out as a theme park gone to seed (`fairPark.ts`):
   - Paved promenades wind from every opening to a hub, kerbed, branching now and then into a dead-end spur
     with a bench. Round and oval beds of seeded stalks, hedges, a few trees, a pond with a footbridge and a
     terrace a step or two up take the ground between.
   - Rides stand set back behind low railings, a gate where a path meets each, on a paved round or a kerbed
     forecourt. The big wheel has a zigzag queue of rails before its gate.
-  - The rooms: the midway and sideshow alley (a paved lane between stall rows), the carousel, tea cups, swing
-    ride, helter-skelter and ring of horses, the big wheel, dodgems, ghost train, haunted house, hall of
-    mirrors and tent camp, then a plaza (a fountain, a clock tower or a bandstand), a lakeside promenade and
-    the gate, with turnstiles and ticket booths.
   - Every fair room calls `layPark` first, which winds the paths and keeps them clear, and `plantPark` last,
     which draws them and fills the ground left over.
+
+  The four places:
+  - **Overgrown park** (`ghostPark.ts`, family `overgrown`, with the forest and the fields): a fair left
+    decades ago in pale daylight. A rusted wheel with yellow gondolas, dodgems in the leaves under a bare
+    roof, birches grown up through it all (`grownOver`).
+  - **Abandoned fair** (`fair.ts`, family `fairground`, which runs into the empty lots and the forest): at
+    dusk, almost every bulb dead. Its rooms: the midway and sideshow alley (a paved lane between stall rows),
+    the carousel, tea cups, swing ride, helter-skelter and ring of horses, the big wheel, dodgems, ghost
+    train, haunted house, hall of mirrors and tent camp, then a plaza (a fountain, a clock tower or a
+    bandstand), a lakeside promenade and the gate, with turnstiles and ticket booths.
+  - **Night fair** (`nightFair.ts`, family `nightFair`, which runs on into the clubs, the sprawl and the
+    megastructure): the same rides lit up at night, with a carnival gate of bulb letters, a fun house behind
+    a clown's mouth, a freak show and a waltzer under an arch. In an eerie, creepy, menacing or melancholy wing it
+    burns warm bulbs, a carnival; in any other, neon (`carnivalMoods`).
+  - **Fair under the roof** (`nightFair.ts`, zone `fairHall`): the night fair inside a hall 24 m high, met
+    from the arcade and the megastructure. Spotlights on a truss far overhead throw cones of coloured air
+    down on each ride (`underTheRoof`). Its centre rides fill the floor, so they take no stairs.
+  - The walk runs from day to night through them, never straight from the park to the night fair.
 
 - **Cathedral** (`cathedral.ts`, `cathedralRuins.ts`, family `sacred`, which also reaches into `heaven`): a
   Gothic church of grey stone, done out pale, soot-dark or ruined, under pointed vaults on clustered shafts
@@ -170,19 +187,23 @@ from another. A trail to a raised opening starts at the foot of the stair cut up
   - A ruined abbey, roofless, with empty pointed windows, a ragged arcade and ivy; a wayside chapel whose roof
     is all rafters, its pews still in rows; and a family vault whose stair winds down into the dark.
 - **Hell** (`hell.ts`, family `underworld`, a pocket of the `depths`): below the deepest caves, where the rock
-  burns. It is hollowed out as the caves are, and goes down three storeys for every room in.
-  - Lava runs in a channel a body's length below the floor, lipped in basalt and crossed by a bridge of rock or
-    of iron hung on chains. It lies in a lake round black islets, and pours down a wall into a pool. An abyss
-    with a red glow far down it is crossed on chains. The lava creeps and glows (`materials/nodes/lava.ts`),
-    always below a lip or behind rock, never where you can walk into it.
+  burns. It is hollowed out as the caves are, its rock folded into crags overhead, and goes down three storeys
+  for every room in. Most rooms are low and close; now and then one opens into a vast hall of lava.
+  - Lava runs brim-full in a channel just below the floor, lipped in basalt and crossed by a bridge of rock or
+    of iron hung on chains. It lies in a lake round black islets, pours down a wall into a pool, and glows in
+    cracks across the crust. An abyss with a red glow far down it is crossed on chains. The lava creeps and
+    glows bright (`materials/nodes/lava.ts`), always behind a lip or a parapet, never where you can walk into it.
+  - Black statues of the damned, thin and ribbed, clawed and gaping, writhe, scream and claw upward; others are
+    sunk to the chest in the walls, and thorns of basalt rake out of the rock overhead (`props/hellProps.ts`).
   - A hall of cages hung on chains, racks of spikes and hooks; a hall of fire pits nobody tends; a great iron
-    gate with a red crack between its leaves, and grey figures sunk in the walls reaching out.
+    gate with a red crack between its leaves and a giant of the damned either side; a warren of low burrows;
+    and an inferno, a hall lost in smoke above a broad river of lava with a colossus beside it.
   - A hot squeeze a shoulder's width wide; the descent, a shaft ringed with fires whose stair winds down past
     lava far below; and a slope of slag banked into a stair up to a ledge.
 - **Nightclub** (`club.ts`, `clubHalls.ts`, family `nightlife`, a pocket of the city and the sprawl, kin to the
   arcade and the back alleys): a club that never closes and has no one in it, done out in black paint, raw
-  brick and slab, or plum velvet. Its beat comes on for a minute or two now and then and goes quiet again: a
-  dull thud through the walls of its small rooms, loud in its halls (`design/nightlifeBeat.ts`). The light
+  brick and slab, or plum velvet. Its beat plays for minutes at a time and rests a little: a distant thud
+  through the walls of its small rooms, loud in its halls (`design/nightlifeBeat.ts`). The light
   moves by steps: strobes that chase, lasers that sweep, tiles and panels that wander through colours.
   - Tight rooms: a black corridor with a coat check, a store and a smokers' room off it, a red light over every
     door; a narrow strobe corridor of identical doors; the toilets, with ultraviolet tags on the walls; booths
@@ -191,8 +212,9 @@ from another. A trail to a raised opening starts at the foot of the stair cut up
   - Huge halls rising 8 to 11 m into smoke: a warehouse rave under trusses of moving heads; the main room, with
     a DJ's island stage, a floor of lit tiles, a mirror ball, an LED wall and a mezzanine; a laser hall of
     crossing fans of green, red, violet and cyan; and a packed floor of dancers under chasing strobes.
-  - The crowds are pale plaster dancers frozen mid-move, arms up and heads back, turned every way
-    (`props/figures.ts`, `props/clubProps.ts`). They murmur like a crowd far off, as statues do.
+  - The crowds are black lacquered dancers frozen mid-move, arms up and heads back, turned every way, the
+    lasers caught in their gloss (`props/figures.ts`, `props/clubProps.ts`). They murmur like a crowd far off,
+    as statues do. The floors are polished black and mirror the beams.
 
 ## Rooms of every place
 
@@ -223,9 +245,11 @@ and a hall of mirrors, a rope bridge and a pictograph wall, a crystal grotto and
 grand rooms share are in `grandKit.ts`, and those of the baths in `bathRecipes.ts`, `nightRecipes.ts` and
 `dreamRecipes.ts`.
 
-The pools of most baths, and the lido's, take a shape of their own (`shape: 'varied'` on `addPool`): rounded,
-an L, or shallow at the steps and deep at the far end. Rooms with something standing in the water, such as
-piers, causeways or columns, keep a square pool.
+The pools of most baths, and the lido's, take a shape of their own (`shape: 'varied'` on `addPool`): a box
+rounded or turned an L, ends rounded off, round bays out of a side, an hourglass, a dumbbell or a kidney,
+often shallow at the steps and deep at the far end. The bigger the pool, the likelier an hourglass, and a
+long one is often crossed by a little bridge at its waist. Rooms with something standing in the water, such
+as piers, causeways or columns, keep a square pool.
 
 Many rooms let the day in through glass lit from behind (`letDaylightIn`, `construction/elements/backlit.ts`),
 and put fewer lamps up where it falls.

@@ -11,7 +11,14 @@ import { SkyDome } from './SkyDome';
 import { weatherExposure, weatheredHazeDensity } from './weather/weatherAir';
 
 const sunDirection = new Vector3().setFromSphericalCoords(1, (28 * Math.PI) / 180, (35 * Math.PI) / 180);
-const shadowHalfExtent = 26;
+/**
+ * The sun's shadow box: `halfExtent` metres either side of the player across the sun, and `reach` metres
+ * along it, from the sun's eye down past the player. Wide and deep enough for the far walls of a hall and for
+ * walls and roofs a hundred metres overhead; outside it everything reads as sunlit.
+ */
+const shadowBox = { halfExtent: 48, reach: 400 } as const;
+/** How far up the sun's eye sits from the player, so the tallest structure overhead still casts. */
+const sunEyeMetres = 200;
 /** How far, roughly, the player walks before the sun's shadow box follows (see `followFocus`). */
 const shadowStepMetres = 1;
 /** How quickly the eye adapts to a brighter or darker view, per second. */
@@ -76,16 +83,17 @@ export class AtmosphereRig {
         shadow.autoUpdate = false;
         shadow.mapSize.set(shadowMapSize, shadowMapSize);
         Object.assign(shadow.camera, {
-            left: -shadowHalfExtent,
-            right: shadowHalfExtent,
-            top: shadowHalfExtent,
-            bottom: -shadowHalfExtent,
+            left: -shadowBox.halfExtent,
+            right: shadowBox.halfExtent,
+            top: shadowBox.halfExtent,
+            bottom: -shadowBox.halfExtent,
             near: 1,
-            far: 160,
+            far: shadowBox.reach,
         });
         shadow.camera.updateProjectionMatrix();
-        shadow.bias = -0.0004;
-        shadow.normalBias = 0.04;
+        // Depth bias is a share of the reach, about 6 cm; normal bias is in metres, a few of the finest texels.
+        shadow.bias = -0.06 / shadowBox.reach;
+        shadow.normalBias = 0.07;
         shadow.radius = 3;
         scene.add(this.sun, this.sun.target);
     }
@@ -221,7 +229,7 @@ export class AtmosphereRig {
      * Returns whether it moved.
      */
     private followFocus(focus: Vector3): boolean {
-        const texel = (shadowHalfExtent * 2) / this.sun.shadow.mapSize.x;
+        const texel = (shadowBox.halfExtent * 2) / this.sun.shadow.mapSize.x;
         const step = Math.max(1, Math.round(shadowStepMetres / texel)) * texel;
         const x = Math.round(focus.x / step) * step;
         const z = Math.round(focus.z / step) * step;
@@ -231,7 +239,7 @@ export class AtmosphereRig {
         if (x === position.x && y === position.y && z === position.z) return false;
 
         this.sun.target.position.set(x, y, z);
-        this.sun.position.set(x, y, z).addScaledVector(sunDirection, 80);
+        this.sun.position.set(x, y, z).addScaledVector(sunDirection, sunEyeMetres);
         this.sun.target.updateMatrixWorld();
         return true;
     }

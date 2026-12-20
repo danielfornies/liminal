@@ -291,7 +291,8 @@ export class AudioEngine {
 
     /**
      * The club's beat as it reaches the player standing at `place`: it comes and goes over minutes
-     * (`beatPresence`), loud in a hall and a dull thud through the walls of a room.
+     * (`beatPresence`), loud in a hall and a dull thud through the walls of a room, and between its spells
+     * the bass of another room far off.
      */
     hearBeat(place: BeatPlace): void {
         const { context, beatWalls } = this;
@@ -300,8 +301,11 @@ export class AudioEngine {
 
         const now = context.currentTime;
         const { level, cutoffHertz } = beatConfig.places[place];
-        scale.gain.setTargetAtTime(level * beatPresence(now + this.beatOffset, this.beatSeed), now, 0.8);
-        beatWalls.frequency.setTargetAtTime(cutoffHertz, now, 0.6);
+        const { far } = beatConfig;
+        const presence = beatPresence(now + this.beatOffset, this.beatSeed);
+        const cutoff = Math.min(cutoffHertz, far.cutoffHertz);
+        scale.gain.setTargetAtTime(level * (far.share + (1 - far.share) * presence), now, 0.8);
+        beatWalls.frequency.setTargetAtTime(cutoff * (cutoffHertz / cutoff) ** presence, now, 0.6);
     }
 
     /** Plays the things sounding within earshot (see `RecordedSounds`). */

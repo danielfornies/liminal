@@ -2,6 +2,7 @@ import type { ZoneId } from '../../types/world';
 import type { ZoneDefinition } from '../../types/zones';
 import { bathZones } from './baths';
 import { cityZones } from './city';
+import { fairZones } from './fairs';
 import { grandZones } from './grand';
 import { homeZones } from './home';
 import { megastructureZones } from './megastructure';
@@ -23,6 +24,7 @@ export const zones: Record<ZoneId, ZoneDefinition> = {
     ...megastructureZones,
     ...storeZones,
     ...wildZones,
+    ...fairZones,
     ...homeZones,
     ...sacredZones,
     ...underworldZones,

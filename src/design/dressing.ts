@@ -129,6 +129,21 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
         furniture: { chance: 0.15, pool: 'dumped', most: 2, neglected: true },
         tableau: 0.04,
     },
+    ghostPark: {
+        art: { chance: 0.08, scales: { large: 2, colossal: 1 } },
+        furniture: { chance: 0.12, pool: 'dumped', most: 2, neglected: true },
+        tableau: 0.03,
+    },
+    nightFair: {
+        art: { chance: 0.08, scales: { large: 2, colossal: 1 } },
+        furniture: { chance: 0.1, pool: 'dumped', most: 1 },
+        tableau: 0.05,
+    },
+    fairHall: {
+        art: { chance: 0.1, scales: { large: 1, colossal: 2 } },
+        furniture: { chance: 0.1, pool: 'dumped', most: 1 },
+        tableau: 0.05,
+    },
 };
 
 /**
@@ -294,6 +309,7 @@ const fanDressings: Partial<Record<ZoneId, FanDressing>> = {
     sauna: { chance: 0.12, tone: 'warm', candela: 40 },
     office: { chance: 0.06, tone: 'cold', candela: 48 },
     arcade: { chance: 0.1, tone: 'cold', candela: 48 },
+    fairHall: { chance: 0.25, tone: 'warm', candela: 80 },
 };
 
 /**

@@ -101,9 +101,9 @@ const hollowedAlike = (record: ChunkRecord): boolean =>
         ? record.archetype in caveArchetypes
         : record.zone === 'hell' && !(record.archetype in burrowArchetypes);
 
-/** Hollows the chunk out of the zone's rock round `spaces`. */
-export const hollow = (context: ChunkContext, spaces: readonly CaveSpace[]): Cave =>
-    carveCave(context, { spaces, materials: stoneOf(context), joins: hollowedAlike });
+/** Hollows the chunk out of the zone's rock round `spaces`, as `rugged` as `CaveOptions` says. */
+export const hollow = (context: ChunkContext, spaces: readonly CaveSpace[], rugged = 1): Cave =>
+    carveCave(context, { spaces, materials: stoneOf(context), joins: hollowedAlike, rugged });
 
 /** A passage along each trail, `half` either side of it at the floor and `roof` high. */
 export const passagesAlong = (trails: readonly Trail[], half: number, roof: number): CaveSpace[] =>

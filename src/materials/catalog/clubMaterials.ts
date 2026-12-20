@@ -52,13 +52,13 @@ const textures = {
 export const clubMaterials = {
     /** Black-painted plaster: the walls of every room that hides what it is made of. */
     clubBlack: { kind: 'standard', textures: textures.blackWall, repeatMeters: [2.5, 2.5] },
-    /** A dance floor's dark, tacky lacquer, mirroring the lights a little. */
+    /** A dance floor's black lacquer, polished like a pond at night: every beam and lamp lies in it. */
     clubFloor: {
         kind: 'standard',
         textures: textures.stickyFloor,
         repeatMeters: [3, 3],
-        roughness: 0.3,
-        reflection: { intensity: 0.5 },
+        roughness: 0.14,
+        reflection: { intensity: 0.7 },
         footstep: 'concrete',
     },
     clubCarpet: {
@@ -69,13 +69,13 @@ export const clubMaterials = {
     },
     /** Raw brick painted over so many times its joints are soft. */
     clubBrick: { kind: 'standard', textures: textures.warehouseBrick, repeatMeters: [1, 1] },
-    /** Board-marked concrete for a warehouse floor and ceiling, gone dark with years of spilt drink. */
+    /** Board-marked concrete for a warehouse floor and ceiling, gone dark and slick with years of spilt drink. */
     clubSlab: {
         kind: 'standard',
         textures: textures.warehouseSlab,
         repeatMeters: [4, 4],
-        roughness: 0.55,
-        reflection: { intensity: 0.25 },
+        roughness: 0.38,
+        reflection: { intensity: 0.4 },
         footstep: 'concrete',
     },
     clubToiletTile: {
@@ -94,8 +94,8 @@ export const clubMaterials = {
     /** Plum velvet booths and cord. */
     clubVelvet: plain('#4a0c3a', 0.92),
     clubRope: plain('#8a0f2a', 0.7),
-    /** The pale cast every frozen dancer is made of. */
-    clubStatue: plain('#dcd6e4', 0.42),
+    /** The black every frozen dancer is cast in, glossy enough that the lights run over it as they change. */
+    clubStatue: plain('#030204', 0.26),
     /** The ball of mirror tiles. */
     clubMirrorBall: { kind: 'standard', textures: textures.mirrorBall, repeatMeters: [0.5, 0.5], metalness: 1 },
     /** A tile of the lit floor, a cell of the LED wall: they step through colours as their light does. */
@@ -106,12 +106,17 @@ export const clubMaterials = {
     /** A hatch of red light over a door, a bar of it along a corridor. */
     clubRedLight: glow('#ff1a2a', 5),
     lavaLamp: glow('#ff7a28', 3),
-    /** Lasers: thin beams of one colour through the haze. */
-    laserGreen: { kind: 'volume', color: '#38ff60', intensity: 1.3 },
-    laserRed: { kind: 'volume', color: '#ff2a30', intensity: 1.2 },
-    laserViolet: { kind: 'volume', color: '#a040ff', intensity: 1.6 },
-    laserCyan: { kind: 'volume', color: '#30e8ff', intensity: 1.2 },
+    /** Lasers: beams of one colour through the haze, burning so bright the air round them glares, */
+    laserGreen: { kind: 'volume', color: '#38ff60', intensity: 2.4 },
+    laserRed: { kind: 'volume', color: '#ff2a30', intensity: 2.2 },
+    laserViolet: { kind: 'volume', color: '#a040ff', intensity: 2.8 },
+    laserCyan: { kind: 'volume', color: '#30e8ff', intensity: 2.2 },
+    /** and the point of each where it lands, and the lens it leaves. */
+    laserGreenSpot: glow('#38ff60', 6),
+    laserRedSpot: glow('#ff2a30', 6),
+    laserVioletSpot: glow('#a040ff', 7),
+    laserCyanSpot: glow('#30e8ff', 6),
     /** A moving head's beam and the cloud of smoke a machine leaves behind it. */
     beamWhite: { kind: 'volume', color: '#e8ecff', intensity: 0.26 },
-    clubSmoke: { kind: 'volume', color: '#a090c8', intensity: 0.07 },
+    clubSmoke: { kind: 'volume', color: '#a090c8', intensity: 0.04 },
 } as const satisfies Record<string, MaterialSpec>;

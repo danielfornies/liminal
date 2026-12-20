@@ -130,8 +130,8 @@ body {
     width: min(560px, 84vw);
 }
 
-/* Lifted while a custom dream's places are shown, so the seed beneath them stays in view. */
-.title-screen .card:has(.steps:not([hidden])) {
+/* Lifted while a custom dream's places are shown, so the seed and buttons beneath them stay in view. */
+.title-screen .card:has(.new-world:not([hidden]) .steps:not([hidden])) {
     top: max(12vh, calc(46vh - 150px));
 }
 
@@ -372,6 +372,7 @@ body {
     border-bottom-color: rgba(232, 225, 211, 0.55);
 }
 
+.title-screen .buttons[hidden],
 .title-screen .steps[hidden],
 .title-screen .gallery[hidden] {
     display: none;

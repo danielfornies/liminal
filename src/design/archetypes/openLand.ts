@@ -1,7 +1,9 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { addTree, type TreeKind } from '../../construction/props/forestProps';
+import type { PropDecay } from '../../construction/sculpt/propDecay';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
-import type { AxisFrame } from './recipes';
+import { type AxisFrame, askew, blightOf, standsBare } from './recipes';
 
 /**
  * A free spot with `radius` clear round it, away from the chunk's border, or nothing: it is claimed.
@@ -26,4 +28,75 @@ export const gravelLane = (context: ChunkContext, frame: AxisFrame, across: numb
     context.flatten(lane);
     context.mesh.level('gravel', frame.rect([1.6, size - 1.6], [across - halfWidth, across + halfWidth]), 0.012);
     context.placement.reserve({ x0: lane.x0 - 0.3, z0: lane.z0 - 0.3, x1: lane.x1 + 0.3, z1: lane.z1 + 0.3 });
+};
+
+/** What a room plants: how many tries, the odds of each kind of tree, how tall they grow and the room round each. */
+type Planting = { attempts: number; kinds: Partial<Record<TreeKind, number>>; height: Vec2; spacing: number };
+
+/** How thick a trunk of `kind` grows, in metres. */
+const girthOf = (kind: TreeKind, context: ChunkContext): number => {
+    const { random } = context;
+    switch (kind) {
+        case 'broadleaf':
+        case 'autumn':
+            return random.range(0.2, 0.42);
+        case 'conifer':
+            return random.range(0.14, 0.26);
+        case 'birch':
+        case 'aspen':
+            return random.range(0.09, 0.17);
+        case 'willow':
+            return random.range(0.22, 0.36);
+        case 'ancient':
+            return random.range(0.55, 0.8);
+        default:
+            return random.range(0.16, 0.3);
+    }
+};
+
+/** Plants a tree at `position` if there is room for its trunk and `spacing` round it. */
+export const plantAt = (
+    context: ChunkContext,
+    position: Vec2,
+    kind: TreeKind,
+    height: number,
+    spacing: number,
+    decay?: PropDecay,
+): boolean => {
+    const girth = girthOf(kind, context);
+    if (!context.placement.claim(rectAround(position, girth + spacing), { borderMargin: 0.3 })) return false;
+
+    // Trunks lean, the dead ones most, and none stands quite as straight as its neighbour.
+    const tilt =
+        kind === 'dead'
+            ? 0.1
+            : kind === 'conifer'
+              ? 0.03
+              : kind === 'birch' || kind === 'aspen'
+                ? 0.08
+                : kind === 'ancient'
+                  ? 0.02
+                  : 0.06;
+    addTree(
+        context,
+        { position, turns: 0, pose: askew(context.random, Math.PI, tilt), ...(decay ? { decay } : {}) },
+        { kind, girth, height, bare: standsBare(context, position) },
+    );
+    return true;
+};
+
+/** The odds of each kind of tree, with more dead trunks among them as the room's mood blights its wood. */
+const blighted = (context: ChunkContext, kinds: Planting['kinds']): Planting['kinds'] => {
+    const total = Object.values(kinds).reduce((sum, weight) => sum + weight, 0);
+    return { ...kinds, dead: (kinds.dead ?? 0) + total * blightOf(context) * 0.25 };
+};
+
+/** Trees scattered wherever there is room, as a wood grows on its own. */
+export const scatterTrees = (context: ChunkContext, { attempts, kinds, height, spacing }: Planting): void => {
+    const { random, size } = context;
+    const odds = blighted(context, kinds);
+    for (let attempt = 0; attempt < attempts; attempt++) {
+        const position: Vec2 = [random.range(0.6, size - 0.6), random.range(0.6, size - 0.6)];
+        plantAt(context, position, random.weighted(odds), random.range(height[0], height[1]), spacing);
+    }
 };

@@ -159,6 +159,9 @@ const homes: Record<ZoneId, Home> = {
     // Everything in a furniture store belongs in a house; it is strange only that no one lives there.
     furnitureStore: 'house',
     fair: 'street',
+    ghostPark: 'land',
+    nightFair: 'street',
+    fairHall: 'street',
     poolrooms: 'dream',
     bedroom: 'house',
     realBedroom: 'house',
@@ -185,6 +188,7 @@ const flatCeilingZones: readonly ZoneId[] = [
     'poolrooms',
     'megastructure',
     'furnitureStore',
+    'fairHall',
     'amberHalls',
 ];
 

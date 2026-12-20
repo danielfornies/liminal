@@ -18,6 +18,7 @@ import {
     type LaserMaterial,
     laserMaterials,
 } from '../../construction/props/clubProps';
+import type { FigureCrowd } from '../../construction/props/figures';
 import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
@@ -37,7 +38,12 @@ const raiseHall = (context: ChunkContext, heights: readonly number[]): number =>
  * A scatter of dancers in `area`, each caught in one of the floor's few moves and turned any way: towards
  * `focus` now and then, as a crowd faces the stage.
  */
-export const dancersIn = (context: ChunkContext, area: Rect, count: number, focus?: Vec2, elevation?: number): number =>
+export const dancersIn = (
+    context: ChunkContext,
+    area: Rect,
+    count: number,
+    { focus, elevation, crowd }: { focus?: Vec2; elevation?: number; crowd?: FigureCrowd } = {},
+): number =>
     scatterIn(
         context,
         area,
@@ -53,6 +59,7 @@ export const dancersIn = (context: ChunkContext, area: Rect, count: number, focu
                 context,
                 { position, turns: 0, pose: { yaw }, ...(elevation === undefined ? {} : { elevation }) },
                 random.pick(dancingPoses),
+                crowd,
             );
         },
         count * 9,
@@ -167,7 +174,7 @@ const warehouse: Archetype = {
             });
         });
         const floor = frame.rect([4.2, size - 5.2], [3.6, 12.4]);
-        dancersIn(context, floor, 11, frame.point(size - 3.2, size / 2));
+        dancersIn(context, floor, 11, { focus: frame.point(size - 3.2, size / 2) });
         addSmokeBank(context, innerRect(context, 0.5), [1.4, 2.8, 4.4]);
         context.addLight([size / 2, 3, size / 2], {
             color: clubColors[random.integer(0, 5)],
@@ -237,12 +244,12 @@ const mainRoom: Archetype = {
                 periodSeconds: 2.6,
             });
         }
-        dancersIn(context, floor, 11, frame.point(size - 5.2, size / 2));
+        dancersIn(context, floor, 10, { focus: frame.point(size - 5.2, size / 2) });
         addSmokeBank(context, innerRect(context, 0.5), [1.6, 3.4]);
     },
 };
 
-/** A balcony along a solid wall, a stair up one end of it, and a few figures at its rail looking down. */
+/** A balcony along a solid wall, a stair up one end of it, and a few figures at its rail looking down, seen from afar. */
 const mezzanine = (context: ChunkContext, frame: AxisFrame): void => {
     const side = frame.acrossSides.find((candidate) => solidSides(context).includes(candidate));
     if (!side) return;
@@ -269,7 +276,7 @@ const mezzanine = (context: ChunkContext, frame: AxisFrame): void => {
             elevation: height,
             pose: { yaw: Math.atan2(focus[0] - position[0], focus[1] - position[1]) },
         };
-        addDancer(context, placement, context.random.pick(dancingPoses));
+        addDancer(context, placement, context.random.pick(dancingPoses), 'packed');
     }
 };
 
@@ -371,7 +378,7 @@ const packedFloor: Archetype = {
                 );
         }
         cornerSpeakers(context, 1.4, 3);
-        dancersIn(context, innerRect(context, 1.6), 17, [size / 2, size / 2]);
+        dancersIn(context, innerRect(context, 1.6), 17, { focus: [size / 2, size / 2], crowd: 'packed' });
         addSmokeBank(context, innerRect(context, 0.5), [1.1, 2.3, 3.6]);
     },
 };

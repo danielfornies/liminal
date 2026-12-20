@@ -1,6 +1,7 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
+import { addPuddle } from '../elements/puddles';
 import type { MeshBatcher } from '../MeshBatcher';
 import { axisQuad } from '../quads';
 import { addSmallThing } from './smallThings';
@@ -188,7 +189,7 @@ const addShowerLitter = (context: ChunkContext, half: number): void => {
             );
     } else if (litter === 'puddle') {
         const [x, z] = [random.range(-0.25, 0.25), random.range(0.4, 0.9)];
-        mesh.level('darkWater', { x0: x - 0.2, z0: z - 0.15, x1: x + 0.2, z1: z + 0.15 }, 0.005);
+        addPuddle(context, [x, z], [0.2, 0.15], { material: 'darkWater', height: 0.005 });
     }
 };
 
@@ -287,7 +288,7 @@ export const addMopBucket = (context: ChunkContext, placement: PropPlacement): v
         if (state === 'spilt') {
             // Knocked over on its side, a dark spill running from it.
             mesh.tube(colour, [-0.17, 0.2, 0], [0.17, 0.2, 0], 0.19, 10, true);
-            mesh.level('darkWater', { x0: 0.1, z0: -0.25, x1: 0.62, z1: 0.25 }, 0.004);
+            addPuddle(context, [0.42, 0], [0.34, 0.22], { material: 'darkWater', height: 0.004 });
             mesh.tube('woodPanel', [-0.25, 0.04, 0.1], [-0.9, 0.04, 0.5], 0.014, 6);
             context.addBoxCollider({ x0: -0.3, z0: -0.22, x1: 0.3, z1: 0.22 });
             return;
@@ -752,7 +753,8 @@ export const addServiceDrum = (context: ChunkContext, placement: PropPlacement):
                 for (const x of [-0.3, 0, 0.3])
                     mesh.tube('metalDark', [x - 0.012, radius, 0], [x + 0.012, radius, 0], radius + 0.008, 12, true);
             });
-            if (random.chance(0.5)) mesh.level('darkWater', { x0: 0.3, z0: -0.2, x1: 0.8, z1: 0.3 }, 0.004);
+            if (random.chance(0.5))
+                addPuddle(context, [0.6, 0.05], [0.26, 0.24], { material: 'darkWater', height: 0.004 });
             context.addBoxCollider({ x0: -0.46, z0: -0.3, x1: 0.46, z1: 0.3 });
         } else if (state === 'pallet') {
             for (const x of [-0.55, 0, 0.55]) mesh.box('woodPanel', [x - 0.06, 0, -0.35], [x + 0.06, 0.12, 0.35]);
@@ -862,7 +864,8 @@ export const addBoiler = (context: ChunkContext, placement: PropPlacement, radiu
                 0.05,
                 8,
             );
-        if (random.chance(0.25)) mesh.level('darkWater', { x0: -0.3, z0: radius, x1: 0.2, z1: radius + 0.5 }, 0.004);
+        if (random.chance(0.25))
+            addPuddle(context, [-0.05, radius + 0.3], [0.24, 0.26], { material: 'darkWater', height: 0.004 });
         context.addCircleCollider([0, 0], radius + 0.12);
     });
 
@@ -895,7 +898,7 @@ export const addPumpUnit = (context: ChunkContext, placement: PropPlacement): vo
             mesh.cylinder('metalDark', [rib, 0], 0.205, [0.18, 0.5], { segments: 14, capped: false });
         mesh.cylinder('brass', [0.25, 0.1], 0.05, [0.52, 0.56], { segments: 10 });
         mesh.disc('porcelain', [0.25, 0.1], [0, 0.04], 0.561);
-        if (random.chance(0.2)) mesh.level('darkWater', { x0: -0.4, z0: 0.3, x1: 0.5, z1: 0.7 }, 0.004);
+        if (random.chance(0.2)) addPuddle(context, [0.05, 0.55], [0.42, 0.2], { material: 'darkWater', height: 0.004 });
         context.addBoxCollider({ x0: -0.62, z0: -0.32, x1: 0.78, z1: 0.32 });
     });
 

@@ -19,6 +19,23 @@ export const closestOnSegment = ([x, z]: Vec2, a: Vec2, b: Vec2): Vec2 => {
 export const distanceToSegment = (point: Vec2, from: Vec2, to: Vec2): number =>
     distanceBetween(point, closestOnSegment(point, from, to));
 
+/** `chain` with the points it can lose within `tolerance` of it dropped. */
+export const simplifyPath = (chain: readonly Vec2[], tolerance: number): Vec2[] => {
+    if (chain.length < 3) return [...chain];
+
+    let [farthest, index] = [0, 0];
+    for (let i = 1; i < chain.length - 1; i++) {
+        const distance = distanceToSegment(chain[i], chain[0], chain[chain.length - 1]);
+        if (distance > farthest) [farthest, index] = [distance, i];
+    }
+    if (farthest <= tolerance) return [chain[0], chain[chain.length - 1]];
+
+    return [
+        ...simplifyPath(chain.slice(0, index + 1), tolerance).slice(0, -1),
+        ...simplifyPath(chain.slice(index), tolerance),
+    ];
+};
+
 /** Even-odd test: whether `p` lies inside the outline. */
 export const pointInPolygon = ([x, z]: Vec2, points: readonly Vec2[]): boolean => {
     let inside = false;

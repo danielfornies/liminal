@@ -15,8 +15,8 @@ const lavaHeat = Fn(
         const stretched = point.mul(vec3(1, falling.mul(-0.65).add(1), 1)).toVar();
         const drift = vec3(time.mul(0.06), falling.mul(time).mul(1.1), time.mul(0.035)).toVar();
         const veins = solidFbm(stretched.mul(0.7).add(drift));
-        const crack = smoothstep(0, 0.1, veins.sub(0.5).abs()).oneMinus();
-        const swell = smoothstep(0.42, 0.72, solidFbm(stretched.mul(0.21).add(drift.mul(0.4))));
+        const crack = smoothstep(0, 0.16, veins.sub(0.5).abs()).oneMinus();
+        const swell = smoothstep(0.36, 0.66, solidFbm(stretched.mul(0.21).add(drift.mul(0.4))));
         return crack.mul(0.85).add(swell.mul(0.55)).add(crack.mul(swell).mul(0.4)).min(1);
     },
     { point: 'vec3', time: 'float', falling: 'float', return: 'float' },
@@ -30,7 +30,7 @@ export const lavaColor = (
     flow: LavaFlow,
 ): Node<'vec3'> => {
     const heat = lavaHeat(point, shared.u_time, float(flow === 'fall' ? 1 : 0));
-    const crust = base.mul(vec3(0.16, 0.035, 0.012));
+    const crust = base.mul(vec3(0.24, 0.05, 0.014));
     const hottest = vec3(1.5, 0.8, 0.2).mul(heat.pow(4));
     return mix(crust, base, heat.pow(0.8)).add(hottest);
 };

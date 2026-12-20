@@ -4,6 +4,7 @@ import { addBacklitCeiling, letDaylightIn } from '../../construction/elements/ba
 import { addDescendingShaft } from '../../construction/elements/descent';
 import { addBulb, addGlow, addTubeLight } from '../../construction/elements/lighting';
 import { addEdgeGuard, addPathGuard, addSlab, arcPath, polar } from '../../construction/elements/organic';
+import { addPuddle } from '../../construction/elements/puddles';
 import { addHelixRamp } from '../../construction/elements/ramps';
 import { circlePoints } from '../../construction/elements/rotunda';
 import { addColumn } from '../../construction/elements/structure';
@@ -681,7 +682,12 @@ const carWash: Archetype = {
         const { size, random } = context;
         const frame = axisFrame(preferredAxis(context));
         const middle = size / 2;
-        context.mesh.level('puddle', frame.rect([1.2, size - 1.2], [middle - 2.2, middle + 2.2]), 0.006);
+        // The bay's floor stands wet in puddles that run into one another down its middle.
+        for (let along = 2.2; along < size - 2; along += random.range(1.6, 2.4)) {
+            const reach = random.range(1.1, 1.8);
+            const at = frame.point(along, middle + random.range(-1, 1));
+            addPuddle(context, at, frame.axis === 'x' ? [reach, reach * 0.8] : [reach * 0.8, reach]);
+        }
         for (const along of [3.4, 8, 12.6]) {
             context.mesh.box(
                 'grating',

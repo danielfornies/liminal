@@ -446,7 +446,14 @@ export const addRockPool = (context: ChunkContext, outline: readonly Vec2[], opt
     context.addPoolLamps(hole, -0.5, { color: 0, candela: 0, behavior: steadyLight });
 };
 
-export type FissureOptions = { depth: number; wall: MaterialKey; bed: MaterialKey; water: MaterialKey };
+export type FissureOptions = {
+    depth: number;
+    wall: MaterialKey;
+    bed: MaterialKey;
+    water: MaterialKey;
+    /** How high the water stands, below the floor; left out, 0.6 m over the bed. */
+    surface?: number;
+};
 
 /**
  * A crack in the floor along `outline`, falling `depth` metres to black water no light reaches. Its rim
@@ -463,7 +470,7 @@ export const addFissure = (context: ChunkContext, outline: readonly Vec2[], opti
     const { mesh } = context;
     mesh.wall(options.wall, outline, [-depth, 0], inward, { closed: true, smooth: true });
     mesh.polygon(options.bed, outline, -depth, 'up');
-    mesh.polygon(options.water, outline, -depth + 0.6, 'up');
+    mesh.polygon(options.water, outline, options.surface ?? -depth + 0.6, 'up');
     context.addFloorPolygon(
         outline.map(([x, z]): Vec3 => [x, -depth, z]),
         true,

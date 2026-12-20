@@ -130,6 +130,7 @@ const fringes = {
     grass: 'grassFringe',
     forestFloor: 'forestFloorFringe',
     fairGround: 'fairGroundFringe',
+    parkGround: 'parkGroundFringe',
     canyonSand: 'canyonSandFringe',
 } as const satisfies Partial<Record<MaterialKey, MaterialKey>>;
 

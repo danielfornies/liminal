@@ -39,6 +39,16 @@ const growths: Partial<Record<MaterialKey, Growth>> = {
     },
     grass: { grass: 0.35, edgeGrass: 0.45, tuft: 'grassTuft', height: [0.2, 0.45], sward: 16, moss: 0 },
     fairGround: { grass: 0.04, edgeGrass: 0.2, tuft: 'grassTuft', height: [0.2, 0.4], sward: 3, moss: 0 },
+    // Grass up through the cracks of the park's tarmac, and the birches seeding themselves into it.
+    parkGround: {
+        grass: 0.22,
+        edgeGrass: 0.45,
+        tuft: 'grassTuft',
+        height: [0.25, 0.6],
+        sward: 8,
+        moss: 0.06,
+        stray: { fern: 0.04, tree: 0.05, kinds: { birch: 4, aspen: 1.5, dead: 0.6 } },
+    },
     sand: { grass: 0.06, edgeGrass: 0.2, tuft: 'dryTuft', height: [0.2, 0.45], sward: 4, moss: 0 },
     canyonSand: { grass: 0.006, edgeGrass: 0.05, tuft: 'dryTuft', height: [0.2, 0.4], sward: 0, moss: 0 },
 };

@@ -170,8 +170,8 @@ its way through under it. Each style draws its houses in the wall's own frame (`
 
 - `souk` (desert): whitewashed and mud-rendered houses, arched doors in rings of alternating stone, shutters,
   grilles and mashrabiyas, crenellated or beamed parapets, and domes or towers where a roof lies beyond.
-- `town` (fair): shopfronts with blank signs and torn awnings, sash windows, timber frames, gables and slate
-  eaves, chimneys, drainpipes and ivy.
+- `town` (the fair and the night fair): shopfronts with blank signs and torn awnings, sash windows, timber
+  frames, gables and slate eaves, chimneys, drainpipes and ivy.
 - `city` (night streets): blocks of flats over shops (`cityFacades.ts`): brick tenements dressed in stone
   with iron fire escapes, rendered fronts with balconies and shutters, and post-war blocks of ribbon windows.
   Their shops are lit, dark or shuttered, a sign of glyphs over each and a neon blade sign here and there.
@@ -208,9 +208,19 @@ levels:
 - `ramps.ts`: helical ramps whose turns pass over one another.
 - `rotunda.ts`: round rooms with gaps facing the chunk's openings, and domes with an oculus.
 - `pool.ts`: pools sunk in the floor, square or round. A room may ask for a pool of another shape
-  (`shape`, drawn in `poolShapes.ts`), always inside the rect it gives: corners rounded a little or a lot,
-  one corner left out as deck so the water turns an L, and a shallow end by the steps that slopes away to
-  the deep. Everything inside the hole cut for it, coping and deck, can be walked on (`tests/pools.test.ts`).
+  (`shape`, drawn in `poolShapes.ts`), always inside the rect it gives. Half the time it is a box, its
+  corners rounded a little or a lot, or one corner left out as deck so the water turns an L. Otherwise it
+  is drawn freehand (`poolOutlines.ts`): ends rounded off into half circles, round bays swelling out of a
+  side or an end as in a hotel, two basins joined at a waist like an hourglass or a dumbbell, or a kidney.
+  - A freehand pool is a distance field traced column by column along its length, so it is one run of water
+    across any column; its coping is the outline pushed outwards.
+  - Either kind may be shallow by the steps and slope away to the deep. The walls its steps and ladders
+    stand against stay straight; a shape that loses them is drawn again.
+  - Over the waist of a long hourglass a little bridge often arches from deck to deck, railed as the room
+    rails its stairs.
+  - Everything inside the hole cut for it, coping and deck, can be walked on (`tests/pools.test.ts`).
+- `puddles.ts`: water standing on a floor, a blob whose edge wanders in and out with a drop or two beside
+  it, its shape drawn from where it lies (`addPuddle`). Every puddle, spill and drip is drawn with it.
 - `dais.ts`: low rounded platforms a step or two up, from a superellipse swelled into lobes. The top is
   registered with `context.standOn`, so a prop placed on it stands at its height (`standingHeight`).
 - `basement.ts`: digs a storey under the whole chunk, with the slab above, a railed stairwell and a flight
@@ -316,11 +326,15 @@ Caves are hollowed out instead (`carveCave`, `elements/caveHollow.ts`):
   (`bedMeters`), level across chunk borders, so a lamp's light picks out its layers.
 - The rock is meshed from it on a lattice aligned to the world (`meshField`, `sculpt/surfaceNets.ts`). Two
   caves side by side shape their shared mouth from the edge alone, so their rock meets at the border.
+- Over a hole in the floor (a fissure, a pool, an abyss) the air reaches down into it, so the hole stays open.
+  `CaveOptions.rugged` folds the rock above head height into crags, leaving the walkable air as it was.
 - A carved cave hands back `roofAt`, `wallSpots` and `wallAt`, the rock's surface straight behind a spot at
   another height, which a sheet of lava pouring down a wall follows.
-- Hell's rock is carved the same way, and its lava lies in a fissure (`addFissure` with the `lava` material)
-  whose lip is a knee-high parapet that no one steps over, broken only where a bridge meets it. Its fires,
-  chains, cages, bones, stone figures and iron door are in `props/hellProps.ts`.
+- Hell's rock is carved the same way, and its lava lies brim-full in a fissure (`addFissure` with the `lava`
+  material and a `surface` just below the floor) whose lip is a parapet that no one steps over, broken only
+  where a bridge meets it. Its fires, chains, cages, bones, thorns, cracks of lava and statues of the damned
+  are in `props/hellProps.ts`. The damned are `figures.ts`'s `tormented` style in the poses `writhing`,
+  `screaming` and `clawingUp`; `drawSunkFigure` meshes only the chest and arms, for one sunk in the rock.
 
 ## Ruins and graves
 
@@ -411,7 +425,8 @@ The clubs' light moves by stepping, with no animated geometry (`props/clubProps.
 
 - **A chase or a sweep.** Fixtures or beams blink with phases a step apart, so a row of strobes chases down
   a corridor (`addStrobe`, `clubBlink`) and a fan of lasers seems to sweep (`addLaserFan`, `LaserFan`). A
-  laser is a four-sided prism of a `volume` material, stopped where it meets a wall, the floor or the ceiling.
+  laser is a four-sided prism of a `volume` material, flaring as it goes and stopped where it meets a wall,
+  the floor or the ceiling, with a glowing spot where it lands and a glaring lens at its source.
   Fans share two periods and six steps, so beams of one colour batch together.
 - **A wander through colours.** Floor tiles, LED cells, moving heads and their pools of light step through
   `clubColors`, each a few colours along from its neighbour (`clubCycle`, `addDiscoFloor`, `addLedWall`,
@@ -419,6 +434,6 @@ The clubs' light moves by stepping, with no animated geometry (`props/clubProps.
 - **Smoke.** `addSmokeBank` lays soft slabs of glowing air at a few heights, seen from below and above.
 
 Dancing crowds are statues in four poses (`dancingUp`, `dancingSway`, `dancingTwist` and `dancingHands` in
-`props/figures.ts`), cast in one pale material and meshed coarsely (`addFigure`'s `coarse`, about 1,500
-triangles a figure), so a crowd of twenty fits the budget. A hall scatters them with `dancersIn`, and the
+`props/figures.ts`), cast in black lacquer and meshed coarsely (`addFigure`'s `crowd`: `loose` about 2,400
+triangles a figure, `packed` fewer), so a crowd fits the budget. A hall scatters them with `dancersIn`, and the
 mirror maze stands a symmetric dancer either side of a slab as its reflection.

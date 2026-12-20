@@ -247,6 +247,17 @@ export const sampleConfig = {
             megastructure: { beds: { industry: 0.7 }, calls: { foghorn: 1, train: 1 }, callsPerMinute: 0.5 },
             furnitureStore: { beds: {}, calls: { chime: 2, vacuum: 1, ringing: 1 }, callsPerMinute: 0.5 },
             fair: { beds: { funfair: 0.5, birds: 0.6 }, calls: { laughter: 1, bell: 1 }, callsPerMinute: 0.6 },
+            ghostPark: {
+                beds: { birds: 1, insects: 0.4 },
+                calls: { crow: 2, woodpecker: 1, dog: 1 },
+                callsPerMinute: 0.6,
+            },
+            nightFair: {
+                beds: { funfair: 0.8, traffic: 0.3 },
+                calls: { laughter: 2, siren: 1, dog: 1 },
+                callsPerMinute: 0.7,
+            },
+            fairHall: { beds: { funfair: 0.6, industry: 0.3 }, calls: { laughter: 1, slam: 1 }, callsPerMinute: 0.4 },
             bedroom: { beds: {}, calls: { train: 1, dog: 1, car: 1 }, callsPerMinute: 0.25 },
             realBedroom: { beds: {}, calls: { car: 1, dog: 1 }, callsPerMinute: 0.3 },
             house: { beds: {}, calls: { car: 1, dog: 1 }, callsPerMinute: 0.3 },

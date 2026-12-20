@@ -39,8 +39,8 @@ export type ZoneFamily = { weight: number; zones: ZoneOdds; pockets: ZoneOdds };
  * service corridors; in any other, the dream's own places reach the bedroom door. Beyond them, the
  * journey (`journey.ts`) lays families of related themes (baths, offices, grand interiors, raw concrete,
  * the city at night, the megacity in the rain, open land and woods, canyons and the caves under them, the
- * megastructure, a retail park, a fairground, a cathedral and its graves, golden spires, hell, the clubs)
- * one after the
+ * megastructure, a retail park, fairgrounds by day, at dusk and at night, a cathedral and its graves, golden
+ * spires, hell, the clubs) one after the
  * other along the way to the exit, and districts each take one theme of the family, or families, where
  * they lie, so a theme lasts for a stretch of the walk and gives way to a relative. `weight` sets how often
  * a family comes up on a journey. Rarely, a pocket of a related theme sits inside a district, and anywhere
@@ -84,27 +84,44 @@ export const regionConfig = {
         sprawl: {
             weight: 1.8,
             zones: { megablock: 4, sewer: 1.8, alley: 1 },
-            pockets: { arcade: 1.2, club: 1, sewer: 1, parking: 0.5, poolrooms: 0.3 },
+            pockets: { arcade: 1.2, club: 1, sewer: 1, parking: 0.5, fairHall: 0.4, poolrooms: 0.3 },
         },
         land: {
             weight: 1.9,
             zones: { field: 2, desert: 1.6, forest: 2.2, canyon: 1.2 },
-            pockets: { poolrooms: 1, fair: 0.6, cave: 0.5 },
+            pockets: { poolrooms: 1, ghostPark: 0.6, cave: 0.5 },
         },
         megastructure: {
             weight: 1.6,
             zones: { megastructure: 4, brutalist: 1 },
-            pockets: { service: 1, parking: 0.6, poolrooms: 0.4 },
+            pockets: { service: 1, parking: 0.6, fairHall: 0.5, poolrooms: 0.4 },
         },
         retail: {
             weight: 1.5,
             zones: { furnitureStore: 3, parking: 1.2, arcade: 0.6 },
             pockets: { office: 1, service: 0.8, poolrooms: 0.5 },
         },
+        /**
+         * The fairs, from day into night, in three families that follow one another only through what they share,
+         * so the day gives way to the night by way of the dusk: a park left for decades among the birches and the
+         * empty blocks it was built for, in pale daylight; a fair left to the weather at dusk; and a fair still
+         * running at night, out under the sky or in halls under a roof lost overhead, which opens onto the arcades,
+         * the blocks in the rain and the megastructure. No family of the day takes a pocket of the night.
+         */
+        overgrown: {
+            weight: 0.9,
+            zones: { ghostPark: 3, forest: 1.4, field: 1.2 },
+            pockets: { poolrooms: 0.4 },
+        },
         fairground: {
             weight: 1.1,
             zones: { fair: 3, field: 1.2, forest: 1 },
             pockets: { arcade: 1, poolrooms: 0.4 },
+        },
+        nightFair: {
+            weight: 1.1,
+            zones: { nightFair: 3, fairHall: 1.8, fair: 0.6 },
+            pockets: { arcade: 1, club: 0.5, megablock: 0.4 },
         },
         /** Slot canyons through the rock, and the caves that open off them and go down into the dark. */
         depths: {
@@ -172,6 +189,12 @@ export const edgeOverrides: Partial<Record<ZonePairKey, EdgeOdds>> = {
     'field|forest': { open: 0.85, wide: 0.15 },
     'fair|field': { open: 0.7, wide: 0.25, wall: 0.05 },
     'fair|forest': { open: 0.6, wide: 0.3, wall: 0.1 },
+    'fair|ghostPark': { open: 0.7, wide: 0.25, wall: 0.05 },
+    'field|ghostPark': { open: 0.75, wide: 0.25 },
+    'forest|ghostPark': { open: 0.75, wide: 0.2, wall: 0.05 },
+    'fair|nightFair': { open: 0.7, wide: 0.25, wall: 0.05 },
+    'arcade|fairHall': { wide: 0.35, door: 0.45, wall: 0.2 },
+    'fairHall|megastructure': { wide: 0.5, open: 0.15, door: 0.3, wall: 0.05 },
     'brutalist|megastructure': { wide: 0.5, open: 0.2, door: 0.25, wall: 0.05 },
     'furnitureStore|parking': { door: 0.5, wide: 0.3, wall: 0.2 },
     'megablock|street': { open: 0.45, wide: 0.35, wall: 0.2 },
