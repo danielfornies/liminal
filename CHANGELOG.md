@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 21 December 2026, 00:01
+
+- Let a returning player's browser keep three.js between releases, so a new build downloads only the game
+- Play the still opening of Equilibrium under the title card, and wake the sleeper with a knock at the bedroom door before the eyes open
+
 ## 20 December 2026, 23:43
 
 - Cut hell's stairs, towers and balconies from its own rock, and set its walls smouldering over rills of lava and rows of little fires
