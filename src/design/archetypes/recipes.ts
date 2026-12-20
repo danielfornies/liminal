@@ -232,6 +232,8 @@ export type CellularRoom = { rect: Rect; doorSide: Side; doorway?: RoomDoorway }
 export type CellularOptions = {
     corridorWidth: number;
     roomLength: Vec2;
+    /** How far from its room's start along the corridor a door may begin, from and to; anywhere, by default. */
+    doorBand?: Vec2;
     /** Ceiling fixtures down the corridor and one per room; left out, the archetype lights its own. */
     lights?: Omit<CeilingLightOptions, 'axis' | 'spacing'>;
 };
@@ -267,7 +269,8 @@ export const cellularPlan = (context: ChunkContext, options: CellularOptions): C
         const pieces = partition(random, [0, size], options.roomLength[0], options.roomLength[1]);
         const spans = clearRoomsOfEdgeDoors(context, pieces, row.edge, 2.2);
         const doors = spans.map(([start, end]) => {
-            const door = random.range(start + 0.5, end - 1.5);
+            const [first, last] = options.doorBand ?? [0.5, Number.POSITIVE_INFINITY];
+            const door = random.range(start + first, Math.min(end - 1.5, start + last));
             return { start: door, end: door + 1, height: 2.1 };
         });
         // Where a door in an end wall meets this wall, it opens on both sides of it: the wall gives way there.
@@ -324,6 +327,15 @@ export const turnsToward = ([dx, dz]: Vec2): QuarterTurns => {
     if (Math.abs(dx) > Math.abs(dz)) return dx > 0 ? 1 : 3;
     return dz >= 0 ? 0 : 2;
 };
+
+/** The direction a prop's front (+z) points in after `turns` quarter turns, the inverse of {@link turnsToward}. */
+export const forwardOf = (turns: QuarterTurns): Vec2 =>
+    [
+        [0, 1],
+        [1, 0],
+        [0, -1],
+        [-1, 0],
+    ][turns] as Vec2;
 
 /** Camera yaw that looks towards `direction`; yaw 0 looks down -z. */
 export const yawToward = ([dx, dz]: Vec2): number => Math.atan2(-dx, -dz);

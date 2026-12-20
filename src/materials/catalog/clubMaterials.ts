@@ -1,4 +1,117 @@
-import type { MaterialSpec } from '../materialSpec';
+import { type MaterialSpec, recipe } from '../materialSpec';
+import { boardFormedConcreteTexture } from '../textures/stoneTextures';
+import { carpetTexture, plasterTexture } from '../textures/surfaceTextures';
+import { glow, grout, hex, plain, swatches, tiles } from './helpers';
+
+const textures = {
+    blackWall: recipe(() => plasterTexture({ seed: 9801, color: hex('#0e0c12'), stain: 0.2 })),
+    stickyFloor: recipe(() => plasterTexture({ seed: 9802, color: hex('#17121c'), stain: 0.55 })),
+    plumCarpet: recipe(() => carpetTexture({ seed: 9803, color: hex('#2c0f2a') })),
+    warehouseBrick: tiles({
+        seed: 9804,
+        size: 512,
+        columns: 4,
+        rows: 16,
+        staggered: true,
+        swatches: swatches(['#3a2a28', 5], ['#2f2220', 4], ['#463330', 2], ['#231a1a', 3]),
+        groutWidth: 0.08,
+        bevelWidth: 0.04,
+        grout: grout('#16110f', 0.9),
+        roughnessRange: [0.4, 0.85],
+        grime: 0.9,
+    }),
+    warehouseSlab: recipe(() => boardFormedConcreteTexture({ seed: 9805, color: hex('#46454a'), boards: 3 })),
+    toiletTile: tiles({
+        seed: 9806,
+        size: 512,
+        columns: 6,
+        rows: 6,
+        swatches: swatches(['#1c2a2a', 4], ['#223232', 3], ['#162222', 2]),
+        groutWidth: 0.03,
+        bevelWidth: 0.02,
+        grout: grout('#0a0f10', 0.9),
+        roughnessRange: [0.15, 0.5],
+        grime: 1,
+    }),
+    mirrorBall: tiles({
+        seed: 9807,
+        size: 256,
+        columns: 16,
+        rows: 16,
+        swatches: swatches(['#e8ecf4', 4], ['#c8ced8', 3], ['#f6f8fc', 2], ['#9aa2b2', 2]),
+        groutWidth: 0.12,
+        bevelWidth: 0.05,
+        grout: grout('#202228', 0.5),
+        roughnessRange: [0.04, 0.2],
+        brightnessJitter: 0.2,
+        grime: 0,
+    }),
+};
 
 /** The club's black walls, mirrors, lit floors and lasers. */
-export const clubMaterials = {} as const satisfies Record<string, MaterialSpec>;
+export const clubMaterials = {
+    /** Black-painted plaster: the walls of every room that hides what it is made of. */
+    clubBlack: { kind: 'standard', textures: textures.blackWall, repeatMeters: [2.5, 2.5] },
+    /** A dance floor's dark, tacky lacquer, mirroring the lights a little. */
+    clubFloor: {
+        kind: 'standard',
+        textures: textures.stickyFloor,
+        repeatMeters: [3, 3],
+        roughness: 0.3,
+        reflection: { intensity: 0.5 },
+        footstep: 'concrete',
+    },
+    clubCarpet: {
+        kind: 'standard',
+        textures: textures.plumCarpet,
+        repeatMeters: [2, 2],
+        footstep: 'carpet',
+    },
+    /** Raw brick painted over so many times its joints are soft. */
+    clubBrick: { kind: 'standard', textures: textures.warehouseBrick, repeatMeters: [1, 1] },
+    /** Board-marked concrete for a warehouse floor and ceiling, gone dark with years of spilt drink. */
+    clubSlab: {
+        kind: 'standard',
+        textures: textures.warehouseSlab,
+        repeatMeters: [4, 4],
+        roughness: 0.55,
+        reflection: { intensity: 0.25 },
+        footstep: 'concrete',
+    },
+    clubToiletTile: {
+        kind: 'standard',
+        textures: textures.toiletTile,
+        repeatMeters: [1.5, 1.5],
+        reflection: { intensity: 0.4 },
+        footstep: 'tile',
+    },
+    /** Mirror: dark glass backed with silver, a sheen of whatever lights are about. */
+    clubMirror: plain('#aab0c4', 0.05, 0.45),
+    /** Black steel truss and rigging. */
+    clubTruss: plain('#34373d', 0.45, 0.9),
+    clubSpeaker: plain('#0a0a0c', 0.7),
+    clubSpeakerCone: plain('#18181c', 0.5),
+    /** Plum velvet booths and cord. */
+    clubVelvet: plain('#4a0c3a', 0.92),
+    clubRope: plain('#8a0f2a', 0.7),
+    /** The pale cast every frozen dancer is made of. */
+    clubStatue: plain('#dcd6e4', 0.42),
+    /** The ball of mirror tiles. */
+    clubMirrorBall: { kind: 'standard', textures: textures.mirrorBall, repeatMeters: [0.5, 0.5], metalness: 1 },
+    /** A tile of the lit floor, a cell of the LED wall: they step through colours as their light does. */
+    discoTile: glow('#ff2fd0', 4.5),
+    ledPanel: glow('#30e0ff', 3.5),
+    ledStrip: glow('#ff3a9a', 6),
+    strobeLamp: glow('#ffffff', 14),
+    /** A hatch of red light over a door, a bar of it along a corridor. */
+    clubRedLight: glow('#ff1a2a', 5),
+    lavaLamp: glow('#ff7a28', 3),
+    /** Lasers: thin beams of one colour through the haze. */
+    laserGreen: { kind: 'volume', color: '#38ff60', intensity: 1.3 },
+    laserRed: { kind: 'volume', color: '#ff2a30', intensity: 1.2 },
+    laserViolet: { kind: 'volume', color: '#a040ff', intensity: 1.6 },
+    laserCyan: { kind: 'volume', color: '#30e8ff', intensity: 1.2 },
+    /** A moving head's beam and the cloud of smoke a machine leaves behind it. */
+    beamWhite: { kind: 'volume', color: '#e8ecff', intensity: 0.26 },
+    clubSmoke: { kind: 'volume', color: '#a090c8', intensity: 0.07 },
+} as const satisfies Record<string, MaterialSpec>;

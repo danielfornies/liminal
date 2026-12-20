@@ -26,7 +26,7 @@ const solidNoise = Fn(
     { x: 'vec3', return: 'float' },
 );
 
-const solidFbm = Fn(
+export const solidFbm = Fn(
     ([point]: [Node<'vec3'>]) => {
         const p = vec3(point).toVar();
         const sum = float(0).toVar();

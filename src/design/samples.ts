@@ -202,7 +202,7 @@ export const sampleConfig = {
             hotel: { beds: {}, calls: { lift: 2, vacuum: 1, ringing: 1 }, callsPerMinute: 0.8 },
             palace: { beds: {}, calls: { strike: 2, bell: 1 }, callsPerMinute: 0.4 },
             cathedral: { beds: {}, calls: { bell: 2, strike: 1 }, callsPerMinute: 0.4 },
-            celestial: { beds: { birds: 0.3 }, calls: { bell: 2, chime: 1 }, callsPerMinute: 0.3 },
+            celestial: { beds: {}, calls: { bell: 2, chime: 1 }, callsPerMinute: 0.3 },
             brutalist: { beds: { traffic: 0.25 }, calls: { train: 1, siren: 1, helicopter: 1 }, callsPerMinute: 0.5 },
             amberHalls: { beds: {}, calls: { gong: 2, rockfall: 1 }, callsPerMinute: 0.3 },
             street: {

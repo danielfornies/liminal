@@ -184,6 +184,16 @@ const orderMouldings = {
         { outline: band([top - impostHeight, top - impostHeight + 0.12], 0.05), material: 'columnTile', on: 'edges' },
         { outline: cornice(top, impostHeight - 0.12, 0.06, 0.18), material: materials.wallUpper, on: 'all' },
     ],
+    gothic: ({ materials }, top) => [
+        { outline: skirting(0.3, 0.07), material: materials.wallLower, on: 'all' },
+        { outline: band([3.1, 3.28], 0.09), material: materials.wallLower, on: 'edges' },
+        { outline: cornice(top, 0.5, 0.1, 0.3), material: materials.wallUpper, on: 'all' },
+    ],
+    aureate: ({ materials }, top) => [
+        { outline: skirting(0.3, 0.07), material: materials.wallLower, on: 'all' },
+        { outline: rail(3.1, 0.07, 0.08), material: 'spireGold', on: 'edges' },
+        { outline: cornice(top, 0.5, 0.1, 0.3), material: 'spireGold', on: 'all' },
+    ],
 } as const satisfies Record<WallOrder, MouldingsOf>;
 
 /** The mouldings a wall of the chunk's zone takes, rising plumb to `springing`: none outdoors, or without an order. */

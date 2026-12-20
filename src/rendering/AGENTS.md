@@ -192,7 +192,7 @@ The air has weather of its own (`weather/`). Two zone fields set it, and both bl
 rest of the atmosphere, so rain stays outside the walls and only a little comes in at a door:
 
 - `particles` says what drifts through the air: rain, steam, sand, dust, ash, leaves, fireflies, seeds,
-  vapour, drips or veils of dust;
+  vapour, drips, veils of dust or embers rising off fires;
 - `weather` says how windy (`wind`), how hot (`heat`) and how steamy over its pools (`mist`) it is.
 
 Over that lies the weather of the moment (`design/AGENTS.md` § Weather), one for all the air around the

@@ -56,6 +56,7 @@ import { airChannel, applyAtmosphericFog, atmosphereLayer, sampleLightField } fr
 import { causticPattern } from './nodes/caustics';
 import { fanOpening } from './nodes/fan';
 import { grainOn } from './nodes/grain';
+import { type LavaFlow, lavaColor } from './nodes/lava';
 import { baseNormalOf, lightingContextOf, replaceNormal } from './nodes/lightingContext';
 import { nodeOf } from './nodes/nodeOf';
 import { solidPattern } from './nodes/solidPattern';
@@ -580,29 +581,38 @@ type BasicParameters = ConstructorParameters<typeof MeshBasicNodeMaterial>[0];
 
 /**
  * An unlit surface of the world, such as a lamp's glowing shade, a window's daylight or a pool's water, in the
- * haze before it. A `fan` face turns its blades over its glow; a `hanging` one swings on a lamp's cable.
+ * haze before it. A `fan` face turns its blades over its glow; a `hanging` one swings on a lamp's cable;
+ * a `lava` one creeps and glows as molten rock.
  */
 export class HazedMaterial extends MeshBasicNodeMaterial {
     private readonly fan: boolean;
     private readonly hanging: boolean;
+    private readonly lava?: LavaFlow;
 
     constructor(
         private readonly shared: SharedUniforms,
         parameters: BasicParameters = {},
-        { fan = false, hanging = false }: { fan?: boolean; hanging?: boolean } = {},
+        { fan = false, hanging = false, lava }: { fan?: boolean; hanging?: boolean; lava?: LavaFlow } = {},
     ) {
         super(parameters);
         this.fan = fan;
         this.hanging = hanging;
+        this.lava = lava;
         if (hanging) this.positionNode = hangingPosition(shared);
     }
 
     customProgramCacheKey(): string {
-        return `${super.customProgramCacheKey()}:${this.fan ? 'fan' : ''}:${this.hanging ? 'hanging' : ''}`;
+        return `${super.customProgramCacheKey()}:${this.fan ? 'fan' : ''}:${this.hanging ? 'hanging' : ''}:${this.lava ?? ''}`;
     }
 
     setupDiffuseColor(builder: NodeBuilder): void {
         super.setupDiffuseColor(builder);
+        if (this.lava) {
+            diffuseColor.assign(
+                vec4(lavaColor(this.shared, diffuseColor.rgb, positionWorld, this.lava), diffuseColor.a),
+            );
+            return;
+        }
         if (!this.fan) return;
 
         const offset = uv().sub(0.5).toVar();

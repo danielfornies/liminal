@@ -184,19 +184,28 @@ export class FacadeSite {
      * the face: an arch, a gable, a door's head.
      */
     shape(material: MaterialKey, outline: readonly Vec2[], depth: Vec2): void {
-        const left = Math.min(...outline.map(([x]) => x));
-        const bottom = Math.min(...outline.map(([, y]) => y));
-        // Drawn relative to its own corner, rounded to the centimetre, so equal shapes share one mesh.
-        const local = outline.map(
-            ([x, y]): Vec2 => [-Math.round((x - left) * 100) / 100, Math.round((y - bottom) * 100) / 100],
-        );
-        this.mesh.withFrame(
-            { position: [left, 0], turns: 3 },
-            () => this.mesh.extrudeSide(material, local, depth),
-            bottom,
-        );
+        extrudeOutline(this.mesh, material, outline, depth);
     }
 }
+
+/**
+ * A flat outline in the current frame's x and y plane (`[x, y]` points) given depth from `depth[0]` to
+ * `depth[1]` along z: an arch, a gable, a spandrel.
+ */
+export const extrudeOutline = (
+    mesh: MeshBatcher,
+    material: MaterialKey,
+    outline: readonly Vec2[],
+    depth: Vec2,
+): void => {
+    const left = Math.min(...outline.map(([x]) => x));
+    const bottom = Math.min(...outline.map(([, y]) => y));
+    // Drawn relative to its own corner, rounded to the centimetre, so equal shapes share one mesh.
+    const local = outline.map(
+        ([x, y]): Vec2 => [-Math.round((x - left) * 100) / 100, Math.round((y - bottom) * 100) / 100],
+    );
+    mesh.withFrame({ position: [left, 0], turns: 3 }, () => mesh.extrudeSide(material, local, depth), bottom);
+};
 
 /**
  * How a style dresses a wall: the widths its bays come in, all alike where it keeps an `even` rhythm, how

@@ -110,6 +110,8 @@ export const moodConfig = {
         hauntedHouse: 'creepy',
         ghostTrain: 'creepy',
         caveSqueeze: 'menacing',
+        scorchedSqueeze: 'menacing',
+        hotSqueeze: 'menacing',
         floodedCulverts: 'eerie',
         cisternCulverts: 'eerie',
         drownedPassage: 'eerie',
@@ -134,6 +136,9 @@ export const moodConfig = {
         moveOut: 'melancholy',
         drainedPool: 'melancholy',
         buriedCar: 'melancholy',
+        clubStrobeRun: 'creepy',
+        clubMirrorMaze: 'eerie',
+        clubPackedFloor: 'eerie',
     } satisfies Partial<Record<ArchetypeId, Mood>> as Partial<Record<ArchetypeId, Mood>>,
     /** Rooms that suit a mood, chosen `favour` times as often in a wing of it. A room's own mood suits it too. */
     suits: {
@@ -169,6 +174,8 @@ export const moodConfig = {
             'crystalGrotto',
             'sunChapel',
             'piercedRoof',
+            'clubLaserHall',
+            'clubChillOut',
         ],
         curious: [
             'library',
@@ -221,6 +228,9 @@ export const moodConfig = {
         lonely: [
             'hotelCorridor',
             'hotelWing',
+            'guestRooms',
+            'apartmentFloor',
+            'staffQuarters',
             'cubicleMaze',
             'openPlan',
             'officeWing',
@@ -238,6 +248,8 @@ export const moodConfig = {
         melancholy: [
             'barLounge',
             'diningRoom',
+            'grandSuite',
+            'penthouse',
             'dormitory',
             'stateBedroom',
             'panelRuins',
@@ -278,6 +290,8 @@ export const moodConfig = {
             'warehouse',
         ],
         creepy: [
+            'cageHall',
+            'ironGate',
             'boilerRoom',
             'plantBasement',
             'pumpHall',
@@ -307,6 +321,9 @@ export const moodConfig = {
             'chasm',
             'fallenRoof',
             'sinkhole',
+            'hellDescent',
+            'lavaAbyss',
+            'lavaFall',
             'giantFall',
             'boulderField',
             'dryFall',

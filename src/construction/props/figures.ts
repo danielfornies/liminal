@@ -52,7 +52,11 @@ export type FigurePose =
     | 'running'
     | 'bowing'
     | 'throwing'
-    | 'crouching';
+    | 'crouching'
+    | 'dancingUp'
+    | 'dancingSway'
+    | 'dancingTwist'
+    | 'dancingHands';
 
 const mirrored = ([x, y, z]: Vec3): Vec3 => [-x, y, z];
 
@@ -265,6 +269,72 @@ const skeletons: Record<FigurePose, Skeleton> = {
             [0.11, 0.07, 0.3],
         ]),
     },
+    dancingUp: {
+        pelvis: [0, 0.98, 0],
+        neck: [0, 1.47, -0.02],
+        head: [0, 1.62, -0.05],
+        crown: [0, 1, -0.55],
+        arms: pair([shoulders, [0.36, 1.72, 0.04], [0.52, 2.0, 0.08]]),
+        legs: pair([
+            [0.1, 0.95, 0],
+            [0.2, 0.52, 0.1],
+            [0.25, 0.08, 0.06],
+        ]),
+    },
+    dancingSway: {
+        pelvis: [0.05, 0.97, 0],
+        neck: [-0.02, 1.46, 0.02],
+        head: [-0.05, 1.6, 0.04],
+        crown: [-0.3, 1, 0.1],
+        arms: [
+            [mirrored(shoulders), [-0.3, 1.2, 0.14], [-0.1, 1.32, 0.24]],
+            [shoulders, [0.36, 1.58, 0.12], [0.22, 1.9, 0.2]],
+        ],
+        legs: [
+            [
+                [-0.05, 0.94, 0],
+                [-0.02, 0.52, 0.1],
+                [0.12, 0.08, 0.05],
+            ],
+            [
+                [0.15, 0.94, 0],
+                [0.2, 0.5, 0.04],
+                [0.23, 0.08, -0.04],
+            ],
+        ],
+    },
+    dancingTwist: {
+        pelvis: [0, 0.96, 0],
+        neck: [0.02, 1.45, 0.04],
+        head: [0.04, 1.59, 0.08],
+        crown: [0.2, 1, -0.2],
+        arms: [
+            [mirrored(shoulders), [-0.46, 1.58, 0.06], [-0.74, 1.76, 0.1]],
+            [shoulders, [0.42, 1.2, 0.12], [0.66, 0.98, 0.16]],
+        ],
+        legs: [
+            [
+                [-0.1, 0.94, 0],
+                [-0.3, 0.55, 0.06],
+                [-0.43, 0.08, 0.02],
+            ],
+            [
+                [0.1, 0.94, 0],
+                [0.15, 0.5, 0.14],
+                [0.18, 0.08, 0.1],
+            ],
+        ],
+    },
+    dancingHands: {
+        ...upright,
+        crown: [0, 1, -0.35],
+        arms: pair([shoulders, [0.44, 1.62, 0.04], [0.12, 1.84, -0.07]]),
+        legs: pair([
+            [0.1, 0.95, 0],
+            [0.17, 0.52, 0.12],
+            [0.2, 0.08, 0.04],
+        ]),
+    },
 };
 
 /** Floor each pose stands on, `[x, z, radius]` circles, for its colliders. */
@@ -283,6 +353,10 @@ const footprints: Record<FigurePose, [number, number, number][]> = {
     bowing: [[0, 0.1, 0.34]],
     throwing: [[0, 0, 0.38]],
     crouching: [[0, 0.05, 0.36]],
+    dancingUp: [[0, 0.05, 0.36]],
+    dancingSway: [[0.08, 0, 0.34]],
+    dancingTwist: [[-0.1, 0.03, 0.4]],
+    dancingHands: [[0, 0.05, 0.34]],
 };
 
 /** How tall each pose stands, for fitting under a ceiling. */
@@ -301,6 +375,10 @@ export const figureHeight: Record<FigurePose, number> = {
     bowing: 1.5,
     throwing: 1.95,
     crouching: 1.05,
+    dancingUp: 2.08,
+    dancingSway: 1.92,
+    dancingTwist: 1.82,
+    dancingHands: 1.88,
 };
 
 export const lerp3 = (a: Vec3, b: Vec3, t: number): Vec3 => [
@@ -513,6 +591,9 @@ const figureSolid = (pose: FigurePose, style: FigureStyle, build: FigureBuild = 
 /** Cube sizes figures are meshed with, by how big they stand: life size, crowds, giants. */
 const figureCells = [0.036, 0.025, 0.02, 0.017];
 
+/** The cube size of a figure in a crowd, which a crowd's many figures can only afford coarse. */
+const coarseFigureCell = 0.058;
+
 /** The body of a figure in `pose`, without colliders. A big frame gets a finer mesh, to stay smooth up close. */
 export const drawFigure = (
     mesh: MeshBatcher,
@@ -521,10 +602,12 @@ export const drawFigure = (
     style: FigureStyle = 'classical',
     decay?: Decay,
     build: FigureBuild = 'average',
+    coarse = false,
 ): void => {
     const scale = mesh.frameScale;
-    const cell = figureCells[scale > 3.5 ? 3 : scale > 2.2 ? 2 : scale > 1.3 ? 1 : 0];
-    const name = build === 'average' ? `figure:${pose}:${style}` : `figure:${pose}:${style}:${build}`;
+    const cell = coarse ? coarseFigureCell : figureCells[scale > 3.5 ? 3 : scale > 2.2 ? 2 : scale > 1.3 ? 1 : 0];
+    const named = build === 'average' ? `figure:${pose}:${style}` : `figure:${pose}:${style}:${build}`;
+    const name = coarse ? `${named}:coarse` : named;
     drawDecayed(mesh, material, name, cell, () => figureSolid(pose, style, build), decay);
 };
 
@@ -690,6 +773,8 @@ export const addFigure = (
         decay?: Decay;
         build?: FigureBuild;
         outfit?: FigureOutfit;
+        /** Meshed coarsely, as the figures of a crowd are. */
+        coarse?: boolean;
     },
 ): void =>
     context.withFrame(placement, () => {
@@ -701,7 +786,7 @@ export const addFigure = (
         context.mesh.withFrame(
             { position: [0, 0], turns: 0, pose: { scale: height } },
             () => {
-                drawFigure(context.mesh, options.pose, options.material, style, options.decay, build);
+                drawFigure(context.mesh, options.pose, options.material, style, options.decay, build, options.coarse);
                 drawOutfit(context.mesh, options.material, options.pose, outfit);
             },
             0,

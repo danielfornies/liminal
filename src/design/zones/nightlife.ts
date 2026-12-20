@@ -13,15 +13,27 @@ export const nightlifeZones = {
         ceilingHeight: 6,
         wainscotHeight: 0,
         form: { cornerRadius: 0.3, edgeRadius: 0.02 },
-        materials: {
-            floor: 'polishedConcrete',
-            ceiling: 'boardConcrete',
-            wallLower: 'boardConcrete',
-            wallUpper: 'boardConcrete',
-        },
+        materials: { floor: 'clubFloor', ceiling: 'clubBlack', wallLower: 'clubBlack', wallUpper: 'clubBlack' },
+        // A warehouse rave of raw brick and board-marked concrete, and a plush eighties club of plum velvet.
+        finishes: [
+            {
+                floor: 'clubSlab',
+                ceiling: 'clubSlab',
+                wallLower: 'clubBrick',
+                wallUpper: 'clubBrick',
+                grade: { tint: [1.02, 0.98, 0.96], shade: [1, 0.82, 0.8] },
+            },
+            {
+                floor: 'clubCarpet',
+                ceiling: 'clubBlack',
+                wallLower: 'clubVelvet',
+                wallUpper: 'clubVelvet',
+                grade: { tint: [1.04, 0.94, 1.04], shade: [1.1, 0.74, 1] },
+            },
+        ],
         edges: { door: 0.45, wide: 0.3, open: 0.1, wall: 0.15 },
         footsteps: 'concrete',
-        soundscape: { beds: { hum: 0.3, drone: 0.35, buzz: 0.1 }, reverb: 0.55, eventsPerMinute: 1.4 },
+        soundscape: { beds: { hum: 0.3, drone: 0.35, buzz: 0.1, techno: 1 }, reverb: 0.55, eventsPerMinute: 1.4 },
         atmosphere: {
             fog: { color: '#120a1c', densityPerMeter: 0.04 },
             sky: { zenithColor: '#0a0610', stars: 0, clouds: 0 },

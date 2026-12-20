@@ -69,10 +69,16 @@ export const addBoulder = (
 };
 
 /** A cone of dripstone standing on the floor, thick at the foot and drawn to a point. */
-export const addStalagmite = (context: ChunkContext, [x, z]: Vec2, height: number, radius: number): void => {
+export const addStalagmite = (
+    context: ChunkContext,
+    [x, z]: Vec2,
+    height: number,
+    radius: number,
+    material: MaterialKey = 'dripstone',
+): void => {
     const [r, h] = [Math.round(radius * 20) / 20, Math.round(height * 10) / 10];
     context.mesh.lathe(
-        'dripstone',
+        material,
         [x, -0.05, z],
         context.random
             .pick(dripstoneProfiles)
@@ -126,11 +132,12 @@ export const addStalactite = (
     top: number,
     length: number,
     radius: number,
+    material: MaterialKey = 'dripstone',
 ): void => {
     const [r, h] = [Math.round(radius * 20) / 20, Math.round(length * 10) / 10];
     const profile = context.random.pick(dripstoneProfiles);
     context.mesh.lathe(
-        'dripstone',
+        material,
         [x, top - h, z],
         profile
             .map(([across, up]): Vec2 => [Math.max(0.015, r * across * 1.2), h * (1 - up) + 0.1 * (1 - up)])
@@ -362,14 +369,15 @@ export const addSandDrift = (context: ChunkContext, position: Vec2, length: numb
 
 /**
  * A planked bridge over a crack from `from` to `to`, `width` wide at the floor plane, with a rope strung
- * along each side on stakes and a stringer slung under it. It is walked on like the floor.
+ * along each side on stakes and a stringer slung under it. `iron` is hung with chain on posts of iron, its
+ * deck bars of it. It is walked on like the floor.
  */
 export const addPlankBridge = (
     context: ChunkContext,
     from: Vec2,
     to: Vec2,
     width: number,
-    style: 'planks' | 'rope' = 'planks',
+    style: 'planks' | 'rope' | 'iron' = 'planks',
 ): void => {
     const { mesh, random } = context;
     const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
@@ -377,7 +385,7 @@ export const addPlankBridge = (
     const angle = Math.atan2(dz, dx);
     const [ux, uz] = [dx / length, dz / length];
     const [nx, nz] = [-uz, ux];
-    const deck = orientedRect([from[0] + nx * (width / 2), from[1] + nz * (width / 2)], angle, length, width);
+    const deck = orientedRect(from, angle, length, width);
     context.addFloorPolygon(deck.map(([x, z]): Vec3 => [x, 0, z]));
     context.placement.reserve({
         x0: Math.min(...deck.map(([x]) => x)),
@@ -385,14 +393,18 @@ export const addPlankBridge = (
         x1: Math.max(...deck.map(([x]) => x)),
         z1: Math.max(...deck.map(([, z]) => z)),
     });
-    const roped = style === 'rope';
+    const roped = style !== 'planks';
+    const [barMaterial, cord, post] =
+        style === 'iron'
+            ? (['hellIron', 'hellIron', 'hellIron'] as const)
+            : (['bleachedWood', 'rope', 'minePlank'] as const);
     const [pitch, slat] = roped ? [0.34, 0.15] : [0.26, 0.22];
     const planks = Math.floor(length / pitch);
     for (let plank = 0; plank < planks; plank++) {
         const t = ((plank + 0.5) / planks) * length;
         const [cx, cz] = [from[0] + ux * t, from[1] + uz * t];
         mesh.orientedBox(
-            roped ? 'bleachedWood' : 'plankOld',
+            roped ? barMaterial : 'plankOld',
             [cx, -0.035, cz],
             [slat, 0.07, width],
             [0, -angle + random.range(-0.04, 0.04), 0],
@@ -403,7 +415,7 @@ export const addPlankBridge = (
         for (const side of [-1, 1]) {
             const offset = side * (width / 2 - 0.12);
             mesh.tube(
-                'rope',
+                cord,
                 [from[0] + nx * offset, -0.1, from[1] + nz * offset],
                 [to[0] + nx * offset, -0.1, to[1] + nz * offset],
                 0.03,
@@ -411,8 +423,8 @@ export const addPlankBridge = (
             );
             for (const end of [from, to]) {
                 const [px, pz] = [end[0] + nx * (side * (width / 2 + 0.12)), end[1] + nz * (side * (width / 2 + 0.12))];
-                mesh.taperedTube('minePlank', [px, -0.4, pz], [px, 1.25, pz], [0.1, 0.075], 6);
-                mesh.torus('rope', [px, 1.0, pz], 0.1, 0.02, { axis: 'y' });
+                mesh.taperedTube(post, [px, -0.4, pz], [px, 1.25, pz], [0.1, 0.075], 6);
+                mesh.torus(cord, [px, 1.0, pz], 0.1, 0.02, { axis: 'y' });
                 context.addCircleCollider([px, pz], 0.1);
             }
         }
@@ -423,8 +435,8 @@ export const addPlankBridge = (
             [from[0] + nx * offset, from[1] + nz * offset],
             [to[0] + nx * offset, to[1] + nz * offset],
         ];
-        mesh.tube('rope', [a[0], -0.16, a[1]], [b[0], -0.16, b[1]], 0.035, 5);
-        addEdgeGuard(context, a, b, 0, { style: 'railing', material: 'rope', height: 1 });
+        mesh.tube(cord, [a[0], -0.16, a[1]], [b[0], -0.16, b[1]], 0.035, 5);
+        addEdgeGuard(context, a, b, 0, { style: 'railing', material: cord, height: 1 });
     }
 };
 

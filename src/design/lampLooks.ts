@@ -40,8 +40,14 @@ const lamps = {
     sewer: { pendant: { fitting: 'cage', frame: 'metalRust' }, bulb: { fitting: 'cage', frame: 'metalRust' } },
     hotel: { pendant: { fitting: 'lantern', frame: 'brass' }, bulb: { fitting: 'lantern', frame: 'brass' } },
     palace: { pendant: { fitting: 'lantern', frame: 'gold' }, bulb: { fitting: 'lantern', frame: 'gold' } },
-    cathedral: { pendant: { fitting: 'lantern', frame: 'gold' }, bulb: { fitting: 'lantern', frame: 'gold' } },
-    celestial: { pendant: { fitting: 'lantern', frame: 'gold' }, bulb: { fitting: 'lantern', frame: 'gold' } },
+    cathedral: {
+        pendant: { fitting: 'lantern', frame: 'wroughtIron' },
+        bulb: { fitting: 'lantern', frame: 'wroughtIron' },
+    },
+    celestial: {
+        pendant: { fitting: 'lantern', frame: 'spireGold' },
+        bulb: { fitting: 'lantern', frame: 'spireGold' },
+    },
     brutalist: { pendant: { fitting: 'drum', frame: 'boardConcrete' }, bulb: { fitting: 'cage', frame: 'metalDark' } },
     amberHalls: {
         pendant: { fitting: 'lantern', frame: 'amberBronze' },
@@ -66,8 +72,14 @@ const lamps = {
     fair: { pendant: { fitting: 'enamel', frame: 'enamelCream' }, bulb: { fitting: 'globe', frame: 'metalRust' } },
     canyon: { pendant: { fitting: 'lantern', frame: 'metalRust' }, bulb: { fitting: 'lantern', frame: 'metalRust' } },
     cave: { pendant: { fitting: 'cage', frame: 'metalDark' }, bulb: { fitting: 'cage', frame: 'metalDark' } },
-    catacombs: { pendant: { fitting: 'cage', frame: 'metalDark' }, bulb: { fitting: 'cage', frame: 'metalDark' } },
-    hell: { pendant: { fitting: 'cage', frame: 'metalDark' }, bulb: { fitting: 'cage', frame: 'metalDark' } },
+    catacombs: {
+        pendant: { fitting: 'lantern', frame: 'metalDark', glow: 'candleFlame' },
+        bulb: { fitting: 'lantern', frame: 'metalDark', glow: 'candleFlame' },
+    },
+    hell: {
+        pendant: { fitting: 'cage', frame: 'hellIron', glow: 'fireGlow' },
+        bulb: { fitting: 'cage', frame: 'hellIron', glow: 'fireGlow' },
+    },
 } as const satisfies Record<ZoneId, { pendant: LampLook; bulb: LampLook }>;
 
 /** The pendant and the bulb of `zone`. */

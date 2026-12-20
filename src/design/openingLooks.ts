@@ -33,14 +33,14 @@ const openings = {
     street: { style: 'steel', casing: 'metalDark', frames: ['metalDark', 'metalPaint'] },
     alley: { style: 'steel', casing: 'metalRust', frames: ['metalRust', 'metalDark'] },
     arcade: { style: 'steel', casing: 'chrome', frames: ['chrome', 'metalDark'] },
-    club: { style: 'steel', casing: 'chrome', frames: ['chrome', 'metalDark'] },
+    club: { style: 'steel', casing: 'metalDark', frames: ['metalDark', 'chrome'] },
     parking: { style: 'steel', casing: 'paintYellow', frames: ['metalPaint', 'paintYellow'] },
     megablock: { style: 'steel', casing: 'metalDark', frames: ['metalDark'] },
     sewer: { style: 'reveal', casing: 'sewerBrick', frames: ['sewerBrick'] },
     hotel: { style: 'architrave', casing: 'woodPanel', frames: ['woodPanel', 'doorFrame'] },
     palace: { style: 'architrave', casing: 'doorFrame', frames: ['doorFrame', 'gold'] },
-    cathedral: { style: 'architrave', casing: 'doorFrame', frames: ['doorFrame', 'gold'] },
-    celestial: { style: 'architrave', casing: 'doorFrame', frames: ['doorFrame', 'gold'] },
+    cathedral: { style: 'stone', casing: 'gothicStone', frames: ['gothicStone'] },
+    celestial: { style: 'architrave', casing: 'spireMarble', frames: ['spireGold', 'spireMarble'] },
     brutalist: { style: 'lintel', casing: 'boardConcrete', frames: ['boardConcrete', 'concrete'] },
     amberHalls: { style: 'stone', casing: 'amberStone', frames: ['amberStone', 'amberBronze'] },
     bedroom: { style: 'architrave', casing: 'doorFrame', frames: ['doorFrame'] },
@@ -57,7 +57,7 @@ const openings = {
     canyon: { style: 'reveal', casing: 'canyonRock', frames: ['canyonRock'] },
     cave: { style: 'timber', casing: 'plankOld', frames: ['plankOld'] },
     catacombs: { style: 'timber', casing: 'plankOld', frames: ['plankOld'] },
-    hell: { style: 'timber', casing: 'plankOld', frames: ['plankOld'] },
+    hell: { style: 'reveal', casing: 'hellBasalt', frames: ['hellBasalt'] },
 } as const satisfies Record<ZoneId, OpeningLook>;
 
 /** How the zone `zone` frames its doorways and windows. */

@@ -75,6 +75,7 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
     sauna: { art: { chance: 0.06, scales: { small: 1 } } },
     service: { furniture: { chance: 0.14, pool: 'baths', most: 2, neglected: true } },
     arcade: { art: { chance: 0.08, scales: { small: 1 } }, furniture: { chance: 0.08, pool: 'dumped', most: 1 } },
+    club: { art: { chance: 0.03, scales: { small: 1 } }, furniture: { chance: 0.07, pool: 'dumped', most: 1 } },
     parking: {
         art: { chance: 0.07, scales: { small: 1, large: 1 } },
         furniture: { chance: 0.1, pool: 'dumped', most: 2, neglected: true },
@@ -304,6 +305,10 @@ const additions: Partial<Record<ZoneId, Dressing>> = {
     arcade: {
         wall: { chance: 0.3, most: 2, kinds: hangings.hall },
         pools: [{ chance: 0.25, pool: 'hallway', most: 2 }],
+    },
+    club: {
+        wall: { chance: 0.2, most: 2, kinds: hangings.hall },
+        pools: [{ chance: 0.15, pool: 'hallway', most: 1 }],
     },
     parking: {
         wall: { chance: 0.35, most: 2, kinds: hangings.works },

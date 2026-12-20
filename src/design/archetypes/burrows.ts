@@ -13,6 +13,7 @@ import {
 } from '../../construction/elements/burrows';
 import { addBulb } from '../../construction/elements/lighting';
 import { addTank } from '../../construction/props/basementProps';
+import { addBoneHeap, drawCandle } from '../../construction/props/catacombProps';
 import { addCableDrum, addCrateStack, addMattress } from '../../construction/props/sculptureProps';
 import { addMopBucket, addServiceDrum } from '../../construction/props/serviceProps';
 import { addSmallThing } from '../../construction/props/smallThings';
@@ -686,6 +687,81 @@ const caveSqueeze: Archetype = {
     ),
 };
 
+/**
+ * A squeeze through scorched rock, a vault so low that you go on in a stoop, to a pocket where a seam of
+ * glowing stone runs along the foot of a wall and the heat comes up red from below.
+ */
+const scorchedSqueeze: Archetype = {
+    zone: 'hell',
+    label: 'Scorched squeeze',
+    weight: 1.4,
+    takesStairs: false,
+    build: burrowRoom(
+        () => ({ width: [0.96, 1.2], roof: 'vault', spring: [0.75, 0.9], hallHeight: 3.2 }),
+        (context) =>
+            zoneFinish(context, {
+                passage: context.random.pick(['hellBasalt', 'hellBasaltRed'] as const),
+                roof: 'hellBasalt',
+                basin: 'hellFloor',
+            }),
+        (context, layout) => {
+            const { chamber } = layout;
+            const [x, z] = rectCenter(chamber);
+            context.mesh.box(
+                'lavaSeam',
+                [chamber.x0 + 0.15, 0, chamber.z0 + 0.05],
+                [chamber.x1 - 0.15, 0.05, chamber.z0 + 0.14],
+            );
+            context.addLight([x, 0.25, chamber.z0 + 0.6], { color: 0xff4a14, candela: 11, behavior: { kind: 'fire' } });
+            dressChamber(context, layout, { kinds: { dropped: 3, empty: 3 } });
+            hallBulb(context, layout, layout.chamber, { flickering: 0.5, dead: 0.3 }, 'fireGlow');
+            if (context.random.chance(0.5))
+                context.addLight([x, 0.3, z + 0.5], { color: 0xff4a14, candela: 6, behavior: { kind: 'fire' } });
+        },
+    ),
+};
+
+/** Three candles stood together on the floor at `at`, lit or burnt out. */
+const drawCandlesAt = (context: ChunkContext, at: Vec2, lit: boolean): void => {
+    for (const [index, [dx, dz]] of (
+        [
+            [0, 0],
+            [0.09, 0.05],
+            [-0.06, 0.09],
+        ] as const
+    ).entries())
+        drawCandle(context, [at[0] + dx, 0, at[1] + dz], lit && index === 0, context.random.range(0.05, 0.16));
+};
+
+/** A candle on the floor of the hall inside an opening, where the way in begins. */
+const hallCandle = (context: ChunkContext, hall: Rect, lit: boolean): void => {
+    const [x, z] = rectCenter(hall);
+    if (context.placement.claim(rectAround([x, z], 0.3), { borderMargin: 0.1 })) drawCandlesAt(context, [x, z], lit);
+};
+
+/**
+ * A crawl through the bones: a vault so low that you go on in a stoop between walls of skulls and thigh bones
+ * laid ends out, to a pocket where the dead were heaped and a candle left lit, if one is.
+ */
+const boneCrawl: Archetype = {
+    zone: 'catacombs',
+    label: 'Bone crawl',
+    weight: 0.9,
+    takesStairs: false,
+    build: burrowRoom(
+        () => ({ width: [0.96, 1.15], roof: 'vault', spring: [0.75, 0.9], hallHeight: 3.2 }),
+        (context) => zoneFinish(context, { passage: 'boneStack', roof: 'catacombRock', basin: 'catacombFloor' }),
+        (context, layout) => {
+            const { random } = context;
+            const [x, z] = rectCenter(layout.chamber);
+            if (context.placement.claim(rectAround([x, z], 0.8))) addBoneHeap(context, anyWay(random, [x, z]), 0.7);
+            const corner = random.pick(chamberCorners(layout));
+            drawCandlesAt(context, corner, random.chance(0.6));
+            for (const approach of layout.approaches) hallCandle(context, approach.hall, random.chance(0.5));
+        },
+    ),
+};
+
 /** Brick storm pipes gone dry, a vault a stoop high, the walls furred with slime, to a sump where the water stood. */
 const stormPipes: Archetype = {
     zone: 'sewer',
@@ -810,6 +886,7 @@ export const burrowArchetypes = {
     priestHoles,
     ductWarren,
     caveSqueeze,
+    scorchedSqueeze,
     stormPipes,
     drainRuns,
     trunkPassages,

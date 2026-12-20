@@ -41,6 +41,10 @@ generator or helper they use empties it on the next load, in development too.
 4. A material the zone's shell uses is named in the zone's `materials`, or in one of its `finishes`;
    anything else, by the prop or element that draws it.
 
+Lava (`catalog/infernalMaterials.ts`) is emissive with a `lava` flow, `pool` or `fall`: `nodes/lava.ts` draws
+veins of fire wandering through a dark crust, from the surface's position in the world, so the pattern runs on
+across chunks, creeping along the ground or pouring down a wall. Lights of the `fire` behaviour sit over it.
+
 Glass lit from behind by the day (`catalog/backlitMaterials.ts`, `textures/backlitTextures.ts`) is emissive
 and not dimmed with the zone's sun, since the sun it lets in is somewhere beyond the building: frosted panes,
 glass block, reeded, leaded and milk glass, paper screens, louvres and frosting with the shadows of leaves

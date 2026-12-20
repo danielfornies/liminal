@@ -82,8 +82,8 @@ const furniture = {
     cathedral: {
         ...homely,
         bench: { slab: 1, slats: 1 },
-        woods: ['woodPanel'],
-        chair: { gilt: 1 },
+        woods: ['pewOak'],
+        chair: { joinery: 1 },
         table: { turned: 1 },
         desk: { teacher: 1 },
     },

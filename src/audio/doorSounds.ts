@@ -110,6 +110,19 @@ const voices: Record<DoorStyle, DoorVoice> = {
         thump: { frequency: 70, level: 0.26 },
         ring: { frequency: 1100, q: 9, seconds: 0.5, level: 0.06 },
     },
+    oak: {
+        latch: 1300,
+        creak: { pitch: [70, 120], band: 500, odds: 0.7 },
+        swish: 0.03,
+        thump: { frequency: 55, level: 0.3 },
+        ring: { frequency: 700, q: 10, seconds: 1.1, level: 0.05 },
+    },
+    padded: {
+        latch: 1600,
+        creak: { pitch: [0, 0], band: 0, odds: 0 },
+        swish: 0.03,
+        thump: { frequency: 50, level: 0.18 },
+    },
     porthole: {
         latch: 3000,
         creak: { pitch: [0, 0], band: 0, odds: 0 },

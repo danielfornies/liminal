@@ -1,5 +1,6 @@
 import type { Vec2 } from '../types/geometry';
 import type { FootstepSurface } from '../types/world';
+import type { LavaFlow } from './nodes/lava';
 import type { TextureSet } from './textures/TexelCanvas';
 
 /** Creates a texture set on first use and shares it between every material that names it. */
@@ -81,6 +82,8 @@ export type EmissiveSpec = Common & {
     daylight?: boolean;
     /** The face of a ventilation fan: its blades turn over the glow (see `materials/nodes/fan.ts`). */
     fan?: boolean;
+    /** Molten rock: veins of fire wander through a dark crust, creeping across the ground or pouring down a wall. */
+    lava?: LavaFlow;
 };
 
 export type GlassSpec = { kind: 'glass'; color: string; opacity: number };

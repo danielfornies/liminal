@@ -81,7 +81,11 @@ export const cityZones = {
         ],
         edges: { open: 0.45, wide: 0.35, door: 0.1, wall: 0.1 },
         footsteps: 'concrete',
-        soundscape: { beds: { rain: 0.9, buzz: 0.35, city: 0.3, drone: 0.2 }, reverb: 0.45, eventsPerMinute: 1.5 },
+        soundscape: {
+            beds: { rain: 0.9, buzz: 0.35, city: 0.3, drone: 0.2, techno: 0.8 },
+            reverb: 0.45,
+            eventsPerMinute: 1.5,
+        },
         atmosphere: {
             fog: { color: '#1b1420', densityPerMeter: 0.042 },
             sky: { zenithColor: '#06040a', stars: 0.1, clouds: 0.8 },
@@ -130,7 +134,7 @@ export const cityZones = {
         // Game floors open into one another now and then, but more often through a door or a gap in a wall.
         edges: { open: 0.2, wide: 0.35, door: 0.33, wall: 0.12 },
         footsteps: 'tile',
-        soundscape: { beds: { buzz: 0.6, drone: 0.3, city: 0.2 }, reverb: 0.35, eventsPerMinute: 1.5 },
+        soundscape: { beds: { buzz: 0.6, drone: 0.3, city: 0.2, techno: 1 }, reverb: 0.35, eventsPerMinute: 1.5 },
         atmosphere: {
             fog: { color: '#120a1c', densityPerMeter: 0.035 },
             sky: { zenithColor: '#0a0510', stars: 0, clouds: 0 },

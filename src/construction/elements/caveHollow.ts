@@ -52,6 +52,8 @@ export type Cave = {
     roofAt: (point: Vec2) => number | undefined;
     /** Up to `count` spots on the walls, between `heights` above the floor. */
     wallSpots: (count: number, heights: Vec2) => RockSpot[];
+    /** The rock's surface at `height` straight behind a spot taken from {@link wallSpots}, if it lies there. */
+    wallAt: (spot: RockSpot, height: number) => RockSpot | undefined;
 };
 
 /**
@@ -397,6 +399,12 @@ export const carveCave = (context: ChunkContext, options: CaveOptions): Cave => 
                 if (spot && Math.min(x, z, size - x, size - z) > 0.3) spots.push(spot);
             }
             return spots;
+        },
+        wallAt: ({ position, normal }, height) => {
+            const out = Math.hypot(normal[0], normal[2]) || 1;
+            const [ux, uz] = [normal[0] / out, normal[2] / out];
+            const from: Vec2 = [position[0] + ux * 0.8, position[2] + uz * 0.8];
+            return surfaceToward(air, from, [from[0] - ux, from[1] - uz], height);
         },
     };
 };

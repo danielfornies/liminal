@@ -213,7 +213,9 @@ climb and descend is in [`archetypes/AGENTS.md`](archetypes/AGENTS.md) § Rooms 
 Doorways hang real doors (`doors.ts`). They hang almost always between different places, and inside a theme
 as often as it is used to: every hotel room has one, a spa hall rarely does. Each zone has its own kind:
 
-- panelled wood in the hotel, and gilded double doors in the palace;
+- panelled wood in the hotel, and gilded double doors in the palace and the golden spires;
+- heavy oak under iron straps and studs in the cathedral;
+- padded black leather in tufted pillows, with a round window ringed in chrome, in the clubs;
 - bronze studded with bosses in the amber halls, and boarded teak in the concrete halls;
 - veneered office doors with a glass slit;
 - teak doors with a porthole in the baths, glass doors in the arcade and the furniture store, and pine and
@@ -222,8 +224,8 @@ as often as it is used to: every hotel room has one, a spa hall rarely does. Eac
 - steel security doors with a barred hatch and a glowing keypad in the megablocks;
 - blast doors with a seam of cold light in the megastructure;
 - ledged plank doors on strap hinges in the caves;
-- iron gates in the streets, the sewers, the canyons, the desert and the fair, and paling gates in the
-  fields and the forest.
+- iron gates in the streets, the sewers, the canyons, the desert, the fair, the cemetery, the catacombs and
+  hell, and paling gates in the fields and the forest.
 
 Its doorways are cased, and its windows framed, in its own style (`openingLooks.ts`, see
 `construction/AGENTS.md` § Each place builds in its own idiom).

@@ -3,6 +3,7 @@ import { addFalseDoor, hangRoomDoor } from '../../construction/elements/doors';
 import { addPathWall } from '../../construction/elements/organic';
 import { addSkyWindow } from '../../construction/elements/surreal';
 import { addArmchair, addFlushLight, addLampTable } from '../../construction/props/grandProps';
+import { addToilet } from '../../construction/props/guestProps';
 import {
     addBookcase,
     addCoatStand,
@@ -107,17 +108,6 @@ const addBathtub = (context: ChunkContext, [x0, z0, x1, z1]: [number, number, nu
     mesh.tube('brass', [x0 + 0.22, top + 0.2, z1 - 0.03], [x0 + 0.22, top + 0.2, z1 - 0.16], 0.016, 8, true);
     context.addBoxCollider({ x0, z0, x1, z1 }, { top });
 };
-
-/** A toilet with its cistern against the wall behind it, the bowl towards +z. */
-const addToilet = (context: ChunkContext, position: Vec2, turns: 0 | 1 | 2 | 3): void =>
-    context.withFrame({ position, turns }, () => {
-        const { mesh } = context;
-        mesh.roundedBox('porcelain', [-0.19, 0.42, 0], [0.19, 0.8, 0.18], 0.03, 2);
-        mesh.roundedBox('porcelain', [-0.14, 0, 0.14], [0.14, 0.38, 0.6], 0.06, 2);
-        mesh.roundedBox('plasticWhite', [-0.18, 0.38, 0.12], [0.18, 0.42, 0.66], 0.03, 2);
-        mesh.roundedBox('brass', [-0.04, 0.8, 0.06], [0.04, 0.815, 0.12], 0.005, 1);
-        context.addBoxCollider({ x0: -0.19, z0: 0, x1: 0.19, z1: 0.66 }, { top: 0.8 });
-    });
 
 /** A run of kitchen units along the east wall, from `z0` to `z1`: cupboards, a sink, a hob, and wall cupboards. */
 const addKitchenUnits = (context: ChunkContext, wall: number, [z0, z1]: Vec2): void => {
@@ -298,7 +288,7 @@ const furnishBathroom = (context: ChunkContext): void => {
     addBathtub(context, [edge + 0.02, south - 0.78, 1.85, south]);
     addWashstand(context, { position: [edge + 0.01, 11.6], turns: 1 }, 1);
     context.mesh.box('glass', [edge + 0.01, 1.2, 11.25], [edge + 0.03, 1.85, 11.95]);
-    addToilet(context, [edge + 0.01, 12.95], 1);
+    addToilet(context, { position: [edge + 0.01, 12.95], turns: 1 });
     addFlushLight(context, [1.8, 12.6], 0);
     context.addDaylight(rectOf(0.4, bathNorth + 0.2, bathEast - 0.2, south - 0.2), context.ceilingHeight);
 };

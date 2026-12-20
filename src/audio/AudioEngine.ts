@@ -1,3 +1,4 @@
+import { type BeatPlace, beatConfig, beatPresence } from '../design/nightlifeBeat';
 import { zones } from '../design/zones';
 import type { DoorMotion, DoorStyle } from '../types/doors';
 import type { Mood } from '../types/moods';
@@ -136,8 +137,8 @@ const earlyReflections = (context: AudioContext, input: AudioNode, output: Audio
 };
 
 /**
- * Procedural sound. Each zone mixes its own soundscape from eleven looping beds (water, hum, buzz,
- * rain, wind, steam, drone, city, fire, birds, clock) with the accents that come with them (drips, rain ticks, crackles,
+ * Procedural sound. Each zone mixes its own soundscape from twelve looping beds (water, hum, buzz,
+ * rain, wind, steam, drone, city, fire, birds, clock, techno) with the accents that come with them (drips, rain ticks, crackles,
  * birdsong),
  * distant unexplained events, room tone and footsteps, all through one reverb whose wetness follows the zone.
  * Over it, now and then, a stretch of the recorded music suited to the place (`MusicDirector`), and the
@@ -161,6 +162,11 @@ export class AudioEngine {
     private readonly hushes: GainNode[] = [];
     /** Each bed's level as the weather moves it, after the zone's own level. */
     private readonly bedScales = new Map<SoundBed, GainNode>();
+    /** The walls the club's beat passes through before it reaches the ears. */
+    private beatWalls?: BiquadFilterNode;
+    /** Which spells of the beat this session has: its schedule starts at a random point. */
+    private readonly beatSeed = Math.floor(Math.random() * 2 ** 31);
+    private readonly beatOffset = Math.random() * 400;
     /** The gusts rushing past, and the leaves they shake. */
     private gustVoice?: GustVoice;
     private thunder?: Thunder;
@@ -281,6 +287,21 @@ export class AudioEngine {
             placed.panner.pan.setTargetAtTime(at.pan, now, 0.05);
             placed.near.gain.setTargetAtTime(at.level, now, 0.05);
         }
+    }
+
+    /**
+     * The club's beat as it reaches the player standing at `place`: it comes and goes over minutes
+     * (`beatPresence`), loud in a hall and a dull thud through the walls of a room.
+     */
+    hearBeat(place: BeatPlace): void {
+        const { context, beatWalls } = this;
+        const scale = this.bedScales.get('techno');
+        if (!context || !beatWalls || !scale) return;
+
+        const now = context.currentTime;
+        const { level, cutoffHertz } = beatConfig.places[place];
+        scale.gain.setTargetAtTime(level * beatPresence(now + this.beatOffset, this.beatSeed), now, 0.8);
+        beatWalls.frequency.setTargetAtTime(cutoffHertz, now, 0.6);
     }
 
     /** Plays the things sounding within earshot (see `RecordedSounds`). */
@@ -461,10 +482,17 @@ export class AudioEngine {
         const level = context.createGain();
         level.gain.value = 0;
         const scale = gain(context, 1);
+        // The beat stays silent until `hearBeat` has said how far away it is.
+        if (bed === 'techno') scale.gain.value = 0;
         this.bedScales.set(bed, scale);
         const hush = gain(context, 1);
         this.hushes.push(hush);
-        makeBed(context, noise, bed).connect(scale).connect(hush).connect(level);
+        const made = makeBed(context, noise, bed);
+        if (bed === 'techno') {
+            this.beatWalls = filter(context, 'lowpass', beatConfig.places.room.cutoffHertz, 0.9);
+            made.connect(this.beatWalls).connect(scale);
+        } else made.connect(scale);
+        scale.connect(hush).connect(level);
         if (!voice.from) {
             this.output(level, voice.reverb);
             return level;

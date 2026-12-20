@@ -116,8 +116,12 @@ The orders:
 - `buttressed` (megastructure): colossal buttresses stepping back in three tiers, slit with seams of light.
 - `ribbed` (sewers): brick piers, and ribs across the vault from them.
 - `thermae` (spa, night pools): great blind arches with tiled lunettes between piers.
+- `gothic` (cathedral): pointed lancets of coloured glass between clustered shafts, ribs springing from them.
+- `aureate` (Golden Spires): slender white piers under gilt capitals either side of tall windows of pale cloud.
 
 `grandOrders.ts`, `concreteOrders.ts` and `vaultOrders.ts` draw them, each in the wall's own frame.
+
+`elements/sacred.ts` holds the cathedral's own pieces (clustered piers, arch ribs, pointed arcades, lanterns, rose windows), and `props/sacredProps.ts` its furniture and the spires' trees, altars and reliquaries.
 
 What the zone builds has its arrises rounded as `form.edgeRadius` asks, so a hall reads as soft plaster, worn
 stone or eased concrete rather than cut card:
@@ -294,6 +298,24 @@ Caves are hollowed out instead (`carveCave`, `elements/caveHollow.ts`):
   (`bedMeters`), level across chunk borders, so a lamp's light picks out its layers.
 - The rock is meshed from it on a lattice aligned to the world (`meshField`, `sculpt/surfaceNets.ts`). Two
   caves side by side shape their shared mouth from the edge alone, so their rock meets at the border.
+- A carved cave hands back `roofAt`, `wallSpots` and `wallAt`, the rock's surface straight behind a spot at
+  another height, which a sheet of lava pouring down a wall follows.
+- Hell's rock is carved the same way, and its lava lies in a fissure (`addFissure` with the `lava` material)
+  whose lip is a knee-high parapet that no one steps over, broken only where a bridge meets it. Its fires,
+  chains, cages, bones, stone figures and iron door are in `props/hellProps.ts`.
+
+## Ruins and graves
+
+- `elements/ruins.ts` builds broken Gothic masonry: `addRuinWall` lays a wall as bays (window, solid, door,
+  gap) with ragged tops and a collider for each standing bay, `addRuinArch` and `addRuinPier` stand alone,
+  and `addFallenMasonry` strews what fell. A room claims floor bay by bay, so a trail through it becomes a
+  breach.
+- The dead are in `props/catacombProps.ts` (candles, skulls, stacked bones, sarcophagi, ossuary arches and
+  chandeliers) and the graveyard in `props/graveProps.ts` (headstones, monuments, iron fences, yews, a
+  lych-gate, mausoleums, pews). A catacomb burns at most 11 candles a chunk (`candleBurns`, in
+  `design/archetypes/catacombKit.ts`), so its fire lights stay inside the budget.
+- An open grave and a family vault's pit are floor holes: a full-height collider closes each, so the pit floor
+  is never a floor the walkability check expects to reach.
 
 ## Daylight and lamps
 
@@ -363,3 +385,22 @@ and builds it:
 connecting rooms. `PlanFinish` sets the wall finish, door leaves and casings, and fire screens across long
 corridors. The archetype calls `layFloorPlan` and `buildFloorPlan`, then furnishes `openRooms(plan)` and
 lights the corridors, with helpers from `design/archetypes/planRecipes.ts`.
+
+## The club's lights and crowds
+
+The clubs' light moves by stepping, with no animated geometry (`props/clubProps.ts`). The behaviours in
+`types/lights.ts` do the work, and a slot per distinct step keeps a chunk to a few dozen draws:
+
+- **A chase or a sweep.** Fixtures or beams blink with phases a step apart, so a row of strobes chases down
+  a corridor (`addStrobe`, `clubBlink`) and a fan of lasers seems to sweep (`addLaserFan`, `LaserFan`). A
+  laser is a four-sided prism of a `volume` material, stopped where it meets a wall, the floor or the ceiling.
+  Fans share two periods and six steps, so beams of one colour batch together.
+- **A wander through colours.** Floor tiles, LED cells, moving heads and their pools of light step through
+  `clubColors`, each a few colours along from its neighbour (`clubCycle`, `addDiscoFloor`, `addLedWall`,
+  `addMovingHead`). A lit floor is at most twelve slots, whatever its size.
+- **Smoke.** `addSmokeBank` lays soft slabs of glowing air at a few heights, seen from below and above.
+
+Dancing crowds are statues in four poses (`dancingUp`, `dancingSway`, `dancingTwist` and `dancingHands` in
+`props/figures.ts`), cast in one pale material and meshed coarsely (`addFigure`'s `coarse`, about 1,500
+triangles a figure), so a crowd of twenty fits the budget. A hall scatters them with `dancersIn`, and the
+mirror maze stands a symmetric dancer either side of a slab as its reflection.

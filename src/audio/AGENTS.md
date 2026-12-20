@@ -12,8 +12,16 @@ recorded too (§ The player's body).
 | `thunder.ts` | Thunder after lightning, from recordings in `public/sounds/thunder/` |
 | `footsteps.ts` | Each surface's recorded step, varied every time, and how a wet foot or a puddle changes it |
 | `playerSounds.ts` | The recorded steps and breaths, loaded and split into takes |
-| `soundBeds.ts`, `water.ts`, `birdsong.ts` | The looping beds and their accents |
-| `soundEvents.ts` | Distant unexplained thuds, creaks, knocks and clanks |
+| `soundBeds.ts`, `water.ts`, `birdsong.ts` | The looping beds and their accents, the clubs' beat among them |
+| `soundEvents.ts` | The `techno` bed is the clubs' beat: two bars of four-on-the-floor at 128 beats a minute (`technoLoop`), a kick
+on every beat, an open hat between, a clap on the second and fourth, and a bass stab that ducks under the
+kick. It is not always on. It comes up for a spell of a minute or two, dies away, and returns after a longer
+silence (`beatPresence` in `design/nightlifeBeat.ts`, from a schedule seeded once a session). Where the player
+stands sets how much of it gets through (`hearBeat`, `beatPlaceOf`): all of it in a hall, only a dull thud
+through the walls of a club's small rooms, and a faint one in the arcades and back alleys beside it. The
+levels, spells and cutoffs are in `beatConfig`.
+
+Distant unexplained thuds, creaks, knocks and clanks |
 | `doorSounds.ts` | Each kind of door's latch, hinges, rollers and thud |
 | `dread.ts` | The sounds of the uneasy moments (`design/AGENTS.md` § Unease) |
 | `breathing.ts` | The player's breathing as a run begins to tell, gasping when winded |
@@ -22,9 +30,9 @@ recorded too (§ The player's body).
 
 ## Sound
 
-Each zone's `soundscape` mixes eleven looping beds at its own levels, and crossfades as you walk between
-zones. The beds are `water`, `hum`, `buzz`, `rain`, `wind`, `steam`, `drone`, `city`, `fire`, `birds` and
-`clock` (`soundBeds.ts`). Beds bring their accents with them:
+Each zone's `soundscape` mixes twelve looping beds at its own levels, and crossfades as you walk between
+zones. The beds are `water`, `hum`, `buzz`, `rain`, `wind`, `steam`, `drone`, `city`, `fire`, `birds`,
+`clock` and `techno` (`soundBeds.ts`). Beds bring their accents with them:
 
 - drips come with water, ticks with rain and crackles with fire;
 - with birds come songs of a few kinds (`birdsong.ts`), heard from the window as you turn;
@@ -97,8 +105,9 @@ Where the mood lets them, places hold sounds that were recorded rather than made
 - **Far off.** Each zone hears beds far off: traffic over the streets, crickets over the fields, a factory
   through the megastructure, the office beyond the partitions, the fair beyond the dark rides, birds in the
   open and never indoors. Now and then a call comes from somewhere around: a siren, a dog, a train's horn,
-  a lift arriving, a telephone ringing on another floor, a clock striking in the palace, an owl, a hawk. Crows
-  take over from the songbirds where the mood darkens.
+  a lift arriving, a telephone ringing on another floor, a clock striking in the palace, an owl, a hawk, a
+  bell tolling over the cathedral and its graves, rock falling in the catacombs and hell. Crows take over from
+  the songbirds where the mood darkens.
 
 The darker the mood, the more of a set, a statue group or a carousel is worn: it plays slowed and
 wavering, and may whisper instead of playing. A thing that runs on its own sounds true in any mood. No more
