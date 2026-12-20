@@ -971,31 +971,24 @@ body {
     animation: pulse 5s ease-in-out infinite;
 }
 
+/*
+ * The lids, seen from behind: no edges, only the dark closing in, softly, as something too near to focus on.
+ * The view between them is an almond, widest in the middle, that opens from a slit low in the view, since
+ * the upper lid travels further than the lower. It parts slowly at first and grows past the corners of the view before the lids hide.
+ */
 .eyelid {
+    --middle: calc(58% - var(--openness) * 8%);
+    --wide: calc(45% + var(--openness) * 155%);
+    --tall: calc(var(--openness) * (0.4 + var(--openness) * 0.6) * 170%);
     position: absolute;
-    left: -10%;
-    width: 120%;
-    height: 62%;
-}
-
-.eyelid.upper {
-    top: 0;
-    background: linear-gradient(to bottom, var(--lid) 55%, #1f0a07 88%, var(--lid));
-    border-radius: 0 0 50% 50% / 0 0 40% 40%;
-    box-shadow:
-        0 0 0 2px var(--lid),
-        0 2vh 6vh 4vh var(--lid),
-        0 1vh 3vh 1vh rgba(90, 22, 12, 0.35);
-}
-
-.eyelid.lower {
-    bottom: 0;
-    background: linear-gradient(to top, var(--lid) 55%, #1f0a07 88%, var(--lid));
-    border-radius: 50% 50% 0 0 / 40% 40% 0 0;
-    box-shadow:
-        0 0 0 2px var(--lid),
-        0 -2vh 6vh 4vh var(--lid),
-        0 -1vh 3vh 1vh rgba(90, 22, 12, 0.35);
+    inset: 0;
+    background: radial-gradient(
+        ellipse var(--wide) var(--tall) at 50% var(--middle),
+        transparent 40%,
+        rgba(46, 13, 8, 0.55) 60%,
+        rgba(24, 8, 6, 0.92) 76%,
+        var(--lid) 90%
+    );
 }
 
 /* Stepping through the exit: the picture burns out like overexposed film, and home comes up out of it. */

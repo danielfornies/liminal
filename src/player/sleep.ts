@@ -109,12 +109,20 @@ export const wakingUp = (bed: Bed, standing: Spawn): EyeSequence => {
             { at: 6, pose: edge },
             { at: 7.2, pose: stood },
         ],
+        // A heavy first parting, then two blinks as quick as waking ones are: a tenth of a second shut,
+        // a quarter of one to open again.
         [
             [0, 0],
-            [0.8, 0],
-            [1.9, 0.55],
-            [2.2, 0.08],
-            [3.1, 1],
+            [0.7, 0],
+            [1.15, 0.3],
+            [1.4, 0.36],
+            [1.5, 0],
+            [1.56, 0],
+            [1.82, 0.72],
+            [2.3, 0.78],
+            [2.4, 0],
+            [2.45, 0],
+            [2.75, 1],
         ],
     );
 };
@@ -138,12 +146,25 @@ export const fallingAsleep = (bed: Bed, standing: Spawn, from: EyePose): EyeSequ
             { at: t + 3.9, pose: lying },
             { at: t + 6.7, pose: lying },
         ],
+        // A quick blink while sitting down, then, lying back, the lids drooping, blinking shut and fluttering
+        // open, each time a little less, until they close for good.
         [
             [0, 1],
-            [t + 3.5, 1],
-            [t + 4.5, 0.3],
-            [t + 4.8, 0.45],
-            [t + 5.7, 0],
+            [t + 1.5, 1],
+            [t + 1.6, 0],
+            [t + 1.65, 0],
+            [t + 1.9, 1],
+            [t + 3.4, 1],
+            [t + 4.2, 0.4],
+            [t + 4.3, 0],
+            [t + 4.36, 0],
+            [t + 4.6, 0.45],
+            [t + 4.9, 0.4],
+            [t + 5, 0],
+            [t + 5.06, 0],
+            [t + 5.3, 0.22],
+            [t + 5.6, 0.2],
+            [t + 6.3, 0],
         ],
     );
 };

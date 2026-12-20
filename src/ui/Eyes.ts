@@ -7,11 +7,8 @@ import { element } from './dom';
  * for good, as going out through the front door does.
  */
 export class Eyes {
-    private readonly upper = element('div', { className: 'eyelid upper' });
-    private readonly lower = element('div', { className: 'eyelid lower' });
     private readonly lids = element('div', { className: 'eyelids hidden' }, [
-        this.upper,
-        this.lower,
+        element('div', { className: 'eyelid' }),
         element('div', { className: 'grain' }),
     ]);
     private readonly whiteout = element('div', { className: 'whiteout' }, [element('div', { className: 'grain' })]);
@@ -27,11 +24,7 @@ export class Eyes {
     set openness(value: number) {
         this.lids.classList.toggle('hidden', value >= 1);
         this.lids.classList.toggle('shut', value <= 0);
-        const open = Math.min(1, Math.max(0, value));
-        this.lids.style.setProperty('--openness', String(open));
-        const parted = open * 100;
-        this.upper.style.transform = `translateY(${-parted}%)`;
-        this.lower.style.transform = `translateY(${parted}%)`;
+        this.lids.style.setProperty('--openness', String(Math.min(1, Math.max(0, value))));
     }
 
     dazzle(): void {
