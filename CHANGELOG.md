@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 20 December 2026
+
+- A school now turns up on the walk, every school at once after the last bell: an infants' wing in sky blue, an old grammar school of parquet and panelling, and a university of terrazzo and concrete. Walk through classrooms with the desks facing the board, corridors of lockers, a sports hall, a dinner hall, an assembly hall with its stage, science labs, libraries, a lecture amphitheatre and a quad open to the sky.
+- An art gallery now turns up too, beside the palace and the amber halls: white rooms with a few paintings each, salons hung nearly to the ceiling in gilt frames, halls of statues and plaster casts, history paintings ten metres wide, contemporary installations, a black box with a film playing, an enfilade of small cabinets, a print room and a museum atrium with a grand stair.
+- The galleries hang recent work as well as old: fields of colour, stripes, squares, single colours and gestures.
+- A new dream on the title card, School Trip, walks from the classrooms through the galleries to the palace.
+
 ## 20 December 2026, 17:04
 
 - Draw curves finer at the higher presets, and let props draw their finer parts from streams of their own
