@@ -7,19 +7,27 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
 | File | What it does |
 | --- | --- |
 | `main.bicep` | The Static Web App and the music's storage account and container |
-| `deploy.sh` | Builds the game, or takes a built `dist`, and uploads it with the deployment token (`pnpm run deploy`) |
+| `ship.sh` | `pnpm ship`: tests and builds a fresh worktree of `origin/main`, writes release notes if none were, uploads, checks it is live |
+| `deploy.sh` | Uploads a built `dist` with the deployment token |
 | `upload-music.sh` | Mirrors `public/music/` into the private container and refreshes the deploy's read key |
-| `fetch-music.sh` | Downloads the music in CI before the build, and fails rather than ship the game silent |
-| `../.github/workflows/deploy.yml` | On every push to `main`: the tests in four shards side by side, then fetch the music, build, upload |
+| `fetch-music.sh` | Downloads the music before a build that has none, and fails rather than ship the game silent |
+| `../.github/workflows/deploy.yml` | The same upload from GitHub, run by hand only: the tests in four shards, then fetch the music, build, upload |
+| `../CHANGELOG.md` | The release notes: what each deploy changed, for players, newest first |
 | `../staticwebapp.config.json` | The `noindex` header on every file |
 
 ## Rules
 
-- **A push to `main` is a deploy.** The workflow builds the pushed commit, not anyone's working tree, so
-  nothing uncommitted reaches the site. Prefer it to deploying by hand.
-- **Deploy a commit, never the checkout.** `pnpm run deploy` with no argument builds the working tree,
-  uncommitted changes included. To deploy by hand, build a clean worktree of `origin/main` and pass its
-  `dist` (the `deploy` skill has the steps).
+- **Deploys run from the laptop.** Actions minutes on a private repository are billed, so a push runs no
+  workflow and publishes nothing. `pnpm ship` is the deploy. The workflow stays for when the laptop cannot
+  do it (`gh workflow run deploy.yml`), and neither writes release notes nor moves `live`.
+- **Deploy a commit, never the checkout.** `ship.sh` builds a fresh worktree of `origin/main`, so neither
+  uncommitted work nor other sessions' half-finished edits reach the site. A lock in `.git/ship.lock`
+  keeps two sessions from uploading at once.
+- **The tag `live` marks what the site serves.** `ship.sh` moves it once the site serves the new build, so
+  `git log live..origin/main` lists what is waiting to go out.
+- **Every deploy has release notes** at the top of `CHANGELOG.md`. The `deploy` skill writes them by hand.
+  When none were written since `live`, `ship.sh` writes them from the commit subjects and pushes them
+  before the upload.
 - **Check a template compiles before deploying it**: `az bicep build --file infra/main.bicep --stdout >
   /dev/null`. It needs no subscription.
 - **`main.bicep` describes a live deployment.** Treat an edit as a change to something running, not a first
@@ -28,7 +36,8 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
   `X-Robots-Tag: noindex, nofollow, noarchive` with every file, and `index.html` carries the same `robots`
   meta tag. There is deliberately no `robots.txt`: a crawler that may not fetch a page never sees its
   `noindex`, and can still list the bare address.
-- **No secret goes in the repository.** The deployment token and the music key live in GitHub secrets
+- **No secret goes in the repository.** `deploy.sh` reads the deployment token through `az` at each
+  upload. For the workflow, the token and the music key live in GitHub secrets
   (`AZURE_STATIC_WEB_APPS_TOKEN`, `MUSIC_CONTAINER_URL`).
 
 ## The Static Web App
@@ -61,11 +70,11 @@ anonymously. Built into the site, the music is as public as the game.
     --account-name "$(az storage account list -g liminal-rg --query "[?tags.purpose=='liminal-music'].name | [0]" -o tsv)"
   ```
 
-## Deploying by hand
+## Deploying from the laptop
 
-`deploy.sh` needs `az login` (or the token in `SWA_CLI_DEPLOYMENT_TOKEN`). Off Intel Linux it also needs
+`ship.sh` needs `az login` (or the token in `SWA_CLI_DEPLOYMENT_TOKEN`). Off Intel Linux it also needs
 Docker, since the uploader has no build for Apple Silicon and runs in an Intel Linux container. It takes the
-music from `public/music/`. The upload is signed for about two minutes. An upload of about 150 MB or more
+music from the main checkout's `public/music/`, or fetches it with `MUSIC_CONTAINER_URL` when that is empty. The upload is signed for about two minutes. An upload of about 150 MB or more
 can outlast that on a slow connection and fail with `AuthenticationFailed`, so run it again on a faster one.
 
 ## If you ever add a budget

@@ -17,16 +17,17 @@ pnpm vitest run src/construction/tests -t <id> # one archetype's or oddity's che
 pnpm type-check
 pnpm lint:fix                                  # Biome: format, organise imports, lint
 pnpm build                                     # type-check, then vite build
+pnpm ship                                      # test, build and publish origin/main, with release notes
 pnpm curated:map                               # the curated world as a map, and what is left to the rules
 pnpm curated:freeze                            # pin all the curated world leaves to the rules
 pnpm curated:patch <file>                      # lay a plan patch from architect mode into the curated world
 ```
 
-There are no git hooks. **The `preflight` skill is the gate before a commit**, and CI runs only
-`pnpm test` and the build.
+There are no git hooks and no CI on push. **The `preflight` skill is the gate before a commit.**
 
-**A push to `main` deploys the game.** `.github/workflows/deploy.yml` runs the tests and publishes the pushed
-commit to the live site. Never push to `main` unless the user asked for it.
+**`pnpm ship` deploys the game** from this laptop: it publishes the newest commit on `origin/main` to the live
+site and adds its release notes to `CHANGELOG.md`. A push alone publishes nothing. Never push to `main` or
+ship unless the user asked for it.
 
 ## Source map
 

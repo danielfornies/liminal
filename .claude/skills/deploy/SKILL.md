@@ -1,6 +1,6 @@
 ---
 name: deploy
-description: Publish Wake Up to its live site, upload new music for the deploys, or apply a change to infra/main.bicep, and check the result. Use when asked to deploy, ship, release or publish the game, to say what is live, or when a deploy fails.
+description: Publish Wake Up to its live site with its release notes, upload new music for the deploys, or apply a change to infra/main.bicep, and check the result. Use when asked to deploy, ship, release or publish the game, to say what is live, or when a deploy fails.
 ---
 
 **Every deploy is a real publish** to the live site. Deploy only when the user asked for it. What the
@@ -10,45 +10,39 @@ infrastructure is and why is in [`infra/AGENTS.md`](../../../infra/AGENTS.md).
 
 | Changed | Do |
 | --- | --- |
-| The game | Push to `main`. The workflow tests, builds and publishes that commit. |
+| The game | Write the release notes, then `pnpm ship` |
 | The music | `node scripts/music/import.ts …` then `infra/upload-music.sh`, then deploy the game |
 | `infra/main.bicep` | `az bicep build --file infra/main.bicep --stdout > /dev/null`, then `az deployment group create -g liminal-rg -f infra/main.bicep` |
 | `staticwebapp.config.json` or `infra/deploy.sh` | Deploy the game; both ride along with every upload |
 
-## The game: push, then watch
+## The game: release notes, then ship
 
-Run the `preflight` skill first. Then:
+Deploys run from this laptop. A push publishes nothing, and the GitHub workflow runs only by hand.
 
-```sh
-git push origin main
-gh run list --workflow deploy.yml --limit 1     # find the run the push started
-gh run watch <run-id> --exit-status            # exit status 0 means it published
-```
+1. **See what goes out.** `git fetch origin --tags --force && git log --no-merges --format='%h %s' live..origin/main`
+   lists every commit since the last deploy. If it is empty, the site is up to date.
+2. **Write the release notes.** In a worktree of `origin/main`, add a section at the top of `CHANGELOG.md`,
+   right under its introduction, headed with today's date (`## 20 December 2026`). Write one bullet per
+   change a player would notice, in plain words for someone who plays the game and never reads code: what
+   they now see, hear or can do. Merge commits that touch the same thing into one bullet. Leave out what a
+   player cannot notice: refactors, tests, docs, tooling. Keep each bullet to a sentence or two.
+3. **Commit and push the notes** to `main`, with the message "Write down what this deploy changes in the
+   release notes".
+4. **Ship.** `pnpm ship` takes a minute or two plus the tests. It fails early without `az login` or Docker.
 
-A burst of pushes deploys the last one: a newer push replaces a queued run, and a running upload is never cut
-off. If the run fails, `gh run view <run-id> --log-failed` shows why. The usual causes:
+If you skip steps 2 and 3, `pnpm ship` writes the notes from the commit subjects instead. That is a fallback:
+the subjects are long and name every small change.
 
-- **The tests failed.** Nothing was published. Fix them and push again.
-- **`fetch-music.sh` failed.** The music key in `MUSIC_CONTAINER_URL` has expired or been revoked. Run
-  `infra/upload-music.sh`, which writes a new one, then rerun with `gh run rerun <run-id>`.
-- **The upload failed with `AuthenticationFailed`.** Rerun the workflow.
+`pnpm ship` stops with a message in these cases:
 
-## By hand: deploy the commit, never the checkout
-
-Only when the workflow cannot run. `pnpm run deploy` with no argument builds the working tree, uncommitted
-changes and other sessions' half-finished work included. So build a clean commit instead:
-
-```sh
-WORKTREE=../liminal-deploy-$(date +%H%M%S)      # a path of this deploy's own
-git fetch origin && git worktree add "$WORKTREE" origin/main
-cp -R public/music "$WORKTREE/public/"          # gitignored, so the worktree has none; Vite copies it into dist
-(cd "$WORKTREE" && pnpm install --frozen-lockfile && pnpm build)
-infra/deploy.sh "$WORKTREE/dist"
-git worktree remove --force "$WORKTREE"
-```
-
-This needs `az login` and, on a Mac, Docker running. If `public/music/` is empty here, run
-`infra/fetch-music.sh` with `MUSIC_CONTAINER_URL` set, or the site ships silent.
+- **The tests or the build failed.** Nothing was pushed or published. Fix them, push and ship again.
+- **`main` moved while it pushed its own release notes.** Run it again.
+- **Another deploy is running.** If none is, an earlier one was cut off: remove `.git/ship.lock`.
+- **`fetch-music.sh` failed.** The main checkout has no `public/music/`, and the key in
+  `MUSIC_CONTAINER_URL` is missing or has expired. Run `infra/upload-music.sh` from a checkout that has the
+  music, which writes a new key, or copy the music in.
+- **The upload failed with `AuthenticationFailed`.** Run it again, on a faster connection if it repeats.
+- **The site does not serve the build after a minute.** Check it by hand, below. `live` has not moved.
 
 ## Check it is live
 
@@ -57,5 +51,6 @@ host=$(az staticwebapp show -n liminal -g liminal-rg --query defaultHostname -o 
 curl -sI "https://$host/" | grep -iE '^(HTTP|x-robots-tag)'   # 200, and noindex, nofollow, noarchive
 ```
 
-If a browser tool is available, open the site and check the title card appears. Tell the user the commit
-that is now live.
+`pnpm ship` already compares the site's `index.html` with the build. If a browser tool is available, open
+the site and check the title card appears. Tell the user the commit that is now live and the release notes it
+went out with.

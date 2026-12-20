@@ -1,6 +1,6 @@
 ---
 name: preflight
-description: Gate the working diff of Wake Up before it becomes a commit. Runs Biome, tsc and the tests, checks the touched directories' AGENTS.md stay true, and catches stray files and conventions Biome cannot enforce. ALWAYS run this before committing or pushing, since there are no git hooks and a push to main deploys. Also use it when asked to "preflight", "check" or "review my changes for consistency". For bug hunting use /code-review; for refactors use /simplify.
+description: Gate the working diff of Wake Up before it becomes a commit. Runs Biome, tsc and the tests, checks the touched directories' AGENTS.md stay true, and catches stray files and conventions Biome cannot enforce. ALWAYS run this before committing or pushing, since there are no git hooks and no CI on push. Also use it when asked to "preflight", "check" or "review my changes for consistency". For bug hunting use /code-review; for refactors use /simplify.
 ---
 
 Gate the **working diff** before it becomes a commit. You are checking consistency and completeness, not
@@ -34,7 +34,7 @@ line, never by a `grep` over its output.
 ```sh
 pnpm lint:fix                  # Biome: format, organise imports, lint
 pnpm type-check
-pnpm test                      # a minute or two; CI runs the same, in four shards, before deploying
+pnpm test                      # a minute or two; `pnpm ship` runs the same before deploying
 ```
 
 - `pnpm lint:fix` does not remove an unused import, which is an error. Remove it by hand.
@@ -84,5 +84,5 @@ body in the same voice for a bigger change. No prefixes and no ticket numbers.
 ## Report
 
 List each gate with pass or fail, each finding with `file:line` and whether you fixed it, and the files
-the commit should contain. **Don't commit or push** unless the user asked. A push to `main` deploys the
-game.
+the commit should contain. **Don't commit or push** unless the user asked. Every other session builds on
+what reaches `main`, and the next `pnpm ship` publishes it.

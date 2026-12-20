@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Upload the game to the Static Web App that infra/main.bicep creates.
+# Upload a built game to the Static Web App that infra/main.bicep creates. `pnpm ship` builds a clean
+# worktree of origin/main and hands its dist here.
 #
-#   infra/deploy.sh             # build this working tree, uncommitted changes included, and deploy it
-#   infra/deploy.sh path/dist   # deploy a build made elsewhere, such as a clean checkout of main
+#   infra/deploy.sh path/dist
 #
 # Needs `az login`, or the token in SWA_CLI_DEPLOYMENT_TOKEN as the GitHub workflow gives it, and
 # on a Mac, Docker running. The upload always carries staticwebapp.config.json, which keeps the
@@ -13,12 +13,11 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 resource_group="${AZURE_RESOURCE_GROUP:-liminal-rg}"
 app="${AZURE_STATIC_WEB_APP_NAME:-liminal}"
 
-if [[ $# -gt 0 ]]; then
-    dist="$(cd "$1" && pwd)"
-else
-    pnpm --dir "$root" build
-    dist="$root/dist"
+if [[ $# -ne 1 ]]; then
+    echo "usage: infra/deploy.sh path/dist (to build and deploy origin/main, run pnpm ship)" >&2
+    exit 2
 fi
+dist="$(cd "$1" && pwd)"
 cp "$root/staticwebapp.config.json" "$dist/"
 
 token="${SWA_CLI_DEPLOYMENT_TOKEN:-}"

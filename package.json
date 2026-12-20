@@ -8,7 +8,7 @@
     "develop": "vite",
     "build": "pnpm type-check && vite build",
     "preview": "vite preview",
-    "deploy": "infra/deploy.sh",
+    "ship": "infra/ship.sh",
     "type-check": "tsc --noEmit",
     "test": "vitest run",
     "curated:map": "node scripts/curated/curated.ts map",
