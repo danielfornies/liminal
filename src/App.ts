@@ -133,11 +133,11 @@ const playerRadius = 0.3;
 /** Seconds settled in a rest before the hint to get up fades, leaving the view to itself. */
 const restHintSeconds = 3;
 /**
- * The longest the title waits for the first view's shaders to compile, in seconds. three.js's promise for
- * them sometimes never settles though every pipeline is ready, and a shader still compiling only delays its
- * own first frame.
+ * The longest the title waits for the next of the first view's shaders to finish compiling, in seconds. Now
+ * and then three.js's compile stalls with a few pipelines left, which settle only once frames are drawn, and a
+ * shader still compiling only delays its own first frame, behind the title.
  */
-const compileWaitSeconds = 20;
+const compileStallSeconds = 3;
 const musicStorageKey = 'liminal.music';
 const saveIntervalSeconds = 5;
 
@@ -413,14 +413,26 @@ export class App {
         if (!this.options.flatLight)
             this.lightField.update([this.player.position.x, this.player.position.z], Number.POSITIVE_INFINITY);
         this.atmosphere.update(0, this.camera, Number.POSITIVE_INFINITY);
-        await Promise.race([
-            this.renderer.compileAsync(this.scene, this.camera),
-            new Promise((resolve) => setTimeout(resolve, compileWaitSeconds * 1000)),
-        ]);
+        await this.compileFirstView();
         this.title.showReady(this.homecoming);
         if (this.options.debugView) this.title.visible = false;
         if (this.layout.save.wentOut) this.showGoneOut();
         requestAnimationFrame(this.frame);
+    }
+
+    /** Compiles the shaders of the first view, until done or until none has finished for a while. */
+    private async compileFirstView(): Promise<void> {
+        let settled = false;
+        let progressed = performance.now();
+        const compiling = this.renderer
+            .compileAsync(this.scene, this.camera, null, () => {
+                progressed = performance.now();
+            })
+            .finally(() => {
+                settled = true;
+            });
+        while (!settled && performance.now() - progressed < compileStallSeconds * 1000)
+            await Promise.race([compiling, new Promise((resolve) => setTimeout(resolve, 250))]);
     }
 
     /** Puts the player where they left off, at the debug view, or asleep in bed at the start of a game. */
