@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { openSpanOf, wallFacePoint } from '../../construction/edgeFrame';
+import { wallFacePoint } from '../../construction/edgeFrame';
 import { addBacklitCeiling } from '../../construction/elements/backlit';
 import { addWallPanel } from '../../construction/elements/wallDecor';
 import {
@@ -21,13 +21,16 @@ import { buildInteriorWall } from '../../construction/walls';
 import { paintingAspect } from '../../materials/textures/paintingTexture';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { PropPlacement, QuarterTurns, Rect, Vec2 } from '../../types/geometry';
-import { type Side, sides } from '../../types/world';
-import { hangPainting, hangPaintings, paintingSubjects } from '../artworks';
+import { sides } from '../../types/world';
+import { classicSubjects, hangPainting, hangPaintings, paintingSubjects, surrealSubjects } from '../artworks';
 import type { Archetype } from './archetype';
 import { benchBeforeWall, solidSpans } from './galleryKit';
 import { addHugePiece } from './galleryPieces';
 import { alongSolidWalls, fullRect } from './grandKit';
 import { axisFrame, claimFreeSpot, footprintOf, forwardOf, preferredAxis, solidSides, turnsToward } from './recipes';
+
+/** What the small cabinets hang: old masters, and now and then a dream painted plainly among them. */
+const cabinetSubjects = [...classicSubjects, ...classicSubjects, ...surrealSubjects];
 
 /**
  * A contemporary hall: a room two storeys high under a laylight, huge forms too big for any door standing in
@@ -222,7 +225,7 @@ const cabinetEnfilade: Archetype = {
         context.placement.reserve(frame.rect([cuts[0] - 1, cuts[3] + 1], [middle - 0.9, middle + 0.9]));
         // A picture on a face of an interior wall: `along` and `across` are where it hangs, `turns` where it looks.
         const hang = (along: number, across: number, turns: QuarterTurns, width: number): void => {
-            const subject = random.pick(paintingSubjects);
+            const subject = random.pick(cabinetSubjects);
             const bottom = 1.6 - width / paintingAspect[subject] / 2;
             context.withFrame({ position: frame.point(along, across), turns }, () =>
                 drawPainting(context.mesh, subject, width, bottom, random.pick(['gold', 'teak'] as const)),

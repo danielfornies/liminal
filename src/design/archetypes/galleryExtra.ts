@@ -4,7 +4,7 @@ import { addBulb } from '../../construction/elements/lighting';
 import { addBarrelVault, addDropCeiling } from '../../construction/elements/vaults';
 import { addGalleryBench, addVitrine } from '../../construction/props/galleryProps';
 import { addBookcase, addDiningTable } from '../../construction/props/homeProps';
-import { addStatue } from '../../construction/props/sculptureProps';
+import { addColossalHead, addStatue } from '../../construction/props/sculptureProps';
 import { buildInteriorWall } from '../../construction/walls';
 import { type PaintingSubject } from '../../materials/textures/paintingTexture';
 import { rectAround, rectOf } from '../../shared/rect';
@@ -102,23 +102,40 @@ const panelRoom: Archetype = {
         context.raiseCeiling(5);
         dressFloor(context, random.pick(['galleryDarkOak', 'galleryDarkOak', 'grandBlackMarbleFloor']));
         dressWalls(context, random.pick(['galleryWhite', 'galleryWhite', 'galleryGrey']), undefined, undefined);
+        // One low white platform, as wide as it can be, a carved figure standing at one end and a stone head
+        // laid on its side at the other.
         const centre: Vec2 = [size / 2, size / 2];
-        const outer = rectAround(centre, 4.4);
-        const inner = rectAround(centre, 3.2);
-        const stepped = addTier(context, outer, 0.18, 'galleryWhite', 0.5);
-        const raised = stepped && addTier(context, inner, 0.36, 'galleryWhite', 0.5);
-        if (raised)
+        const height = 0.3;
+        const platform = [3.2, 2.6]
+            .map((half) => rectAround(centre, half))
+            .find((rect) => addTier(context, rect, height, 'galleryWhite', 0.5));
+        if (platform) {
+            const reach = (platform.x1 - platform.x0) / 2 - 1.1;
             addStatue(
                 context,
-                { position: centre, turns: random.pick([0, 1, 2, 3] as const), elevation: 0.36 },
+                {
+                    position: [centre[0] - reach, centre[1]],
+                    turns: random.pick([0, 1, 2, 3] as const),
+                    elevation: height,
+                },
                 {
                     pose: random.pick(['standing', 'armsOpen'] as const),
-                    material: 'marbleStatuary',
+                    material: random.pick(['marbleStatuary', 'limestone'] as const),
                     plinth: 'galleryWhite',
                     plinthHeight: 0.1,
                     scale: 1.1,
                 },
             );
+            addColossalHead(
+                context,
+                {
+                    position: [centre[0] + reach, centre[1]],
+                    turns: random.pick([0, 1, 2, 3] as const),
+                    elevation: height,
+                },
+                { height: random.range(0.7, 0.9), material: 'limestone', attitude: 'onSide' },
+            );
+        }
         for (const side of ['n', 's', 'e', 'w'] as const) {
             // An altarpiece in the middle of the wall where it fits, a row of loose panels where it does not.
             if (

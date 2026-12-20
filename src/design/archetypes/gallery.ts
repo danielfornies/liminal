@@ -3,14 +3,22 @@ import { wallFacePoint } from '../../construction/edgeFrame';
 import { addBacklitCeiling } from '../../construction/elements/backlit';
 import { addCastColumn, addGalleryBench, addStanchionRope } from '../../construction/props/galleryProps';
 import { addBanquette, addReceptionDesk } from '../../construction/props/grandProps';
-import { addColossalHead, addStatue, drawPainting } from '../../construction/props/sculptureProps';
+import { addColossalHead, addStatue, drawPainting, modernFrames } from '../../construction/props/sculptureProps';
 import { buildInteriorWall } from '../../construction/walls';
 import { type PaintingSubject, paintingAspect } from '../../materials/textures/paintingTexture';
 import type { SeededRandom } from '../../shared/random';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
-import { abstractSubjects, addArtwork, hangPainting, hangPaintings, linePlinths, paintingSubjects } from '../artworks';
+import {
+    abstractSubjects,
+    addArtwork,
+    classicSubjects,
+    hangPainting,
+    hangPaintings,
+    linePlinths,
+    surrealSubjects,
+} from '../artworks';
 import type { Archetype } from './archetype';
 import { benchBeforeWall, dressWalls, hangLabelled, vastSubjects } from './galleryKit';
 import { alongSolidWalls, scatter } from './grandKit';
@@ -37,15 +45,20 @@ const whiteCube: Archetype = {
             frame: 'galleryWhite',
             strength: 1,
         });
-        const recent = random.chance(0.5);
+        // A white cube shows one school at a time: recent abstract work, dreams painted plainly, or old masters.
+        const school = random.weighted({ abstract: 4, surreal: 3, classic: 3 });
+        const recent = school !== 'classic';
+        const subjects = { abstract: abstractSubjects, surreal: surrealSubjects, classic: classicSubjects }[school];
         const walls = sides.filter((side) => context.info.edges[side].shape.kind !== 'open');
         const wanted = random.integer(2, 5);
         let hung = 0;
         for (let attempt = 0; attempt < 24 && hung < wanted && walls.length; attempt++) {
             const width = recent ? random.range(1.4, 3.2) : random.range(0.8, 2.2);
-            const subject = random.pick(recent ? abstractSubjects : paintingSubjects);
+            const subject = random.pick(subjects);
             const centre = random.range(1.5, 1.75);
-            const frame = recent ? 'galleryBlack' : random.pick(['metalDark', 'galleryDarkOak'] as const);
+            const frame = recent
+                ? random.pick(modernFrames)
+                : random.pick(['metalDark', 'galleryDarkOak', 'gold'] as const);
             const side = random.pick(walls);
             const along = random.range(1.8 + width / 2, size - 1.8 - width / 2);
             if (hangLabelled(context, side, along, { subject, width, frame, centre })) hung++;
@@ -72,7 +85,7 @@ const hangSalonWall = (context: ChunkContext, random: SeededRandom, side: Side):
         let floor = 0.55;
         for (let row = 0; row < 7; row++) {
             const width = row === 0 ? column : column * random.range(0.55, 1);
-            const subject = random.pick(paintingSubjects);
+            const subject = random.pick(classicSubjects);
             const height = width / paintingAspect[subject];
             const trim = Math.max(0.05, width * 0.06);
             const frame = random.pick(['gold', 'gold', 'teak'] as const);
