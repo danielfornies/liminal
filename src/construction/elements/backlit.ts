@@ -75,6 +75,9 @@ export const drawBacklitPane = (
         const style = openingsOf(context.info.record.zone).style;
         const pane: FramedPane = { length, bottom, top, frame: options.frame, ceiling: context.ceilingHeight };
         windowSurrounds[style](mesh, pane);
+        drawBeads(mesh, pane);
+        if (!barredStyles.has(style)) drawMullions(mesh, pane);
+        if (bottom > 0.3 && top - bottom < 2.8) drawHandle(mesh, pane);
         if (options.sill && bottom > 0.3 && !deepSurrounds.has(style))
             mesh.box(options.frame, [-0.1, bottom - 0.08, 0], [length + 0.1, bottom - 0.02, options.sill]);
     } else if (options.sill && bottom > 0.3)
@@ -135,6 +138,36 @@ const headOf = (mesh: MeshBatcher, pane: FramedPane, [overhang, rise, depth]: Ve
     const { length, top, frame, ceiling } = pane;
     const high = Math.min(top + rise, ceiling - 0.02);
     if (high > top + 0.02) mesh.box(frame, [-overhang, top, 0], [length + overhang, high, depth]);
+};
+
+/** The surrounds that draw their own glazing bars. */
+const barredStyles: ReadonlySet<OpeningStyle> = new Set(['architrave', 'steel', 'timber']);
+
+/** The glazing beads: a slim fillet holding the glass in against its frame, all the way round. */
+const drawBeads = (mesh: MeshBatcher, { length, bottom, top, frame }: FramedPane): void => {
+    const [bead, depth] = [0.022, 0.045];
+    mesh.box(frame, [0, bottom, 0.02], [length, bottom + bead, depth], ['top']);
+    mesh.box(frame, [0, top - bead, 0.02], [length, top, depth], ['bottom']);
+    mesh.box(frame, [0, bottom + bead, 0.02], [bead, top - bead, depth], ['top', 'bottom']);
+    mesh.box(frame, [length - bead, bottom + bead, 0.02], [length, top - bead, depth], ['top', 'bottom']);
+};
+
+/** Upright mullions every metre and a half or so across a long pane, each with a slim stop on its glass. */
+const drawMullions = (mesh: MeshBatcher, { length, bottom, top, frame }: FramedPane): void => {
+    const columns = Math.round(length / 1.5);
+    for (let column = 1; column < columns; column++) {
+        const x = (length * column) / columns;
+        mesh.box(frame, [x - 0.03, bottom, 0], [x + 0.03, top, 0.07]);
+        mesh.box(frame, [x - 0.05, bottom, 0.05], [x + 0.05, top, 0.06], ['n']);
+    }
+};
+
+/** A casement catch on the frame's closing edge, halfway up the pane: a backplate and a lever. */
+const drawHandle = (mesh: MeshBatcher, { length, bottom, top, frame }: FramedPane): void => {
+    const [x, y] = [length - 0.1, (bottom + top) / 2];
+    mesh.box(frame, [x - 0.02, y - 0.06, 0.04], [x + 0.02, y + 0.06, 0.055], ['n']);
+    mesh.box(frame, [x - 0.012, y - 0.01, 0.055], [x + 0.012, y + 0.01, 0.1], ['n']);
+    mesh.box(frame, [x - 0.012, y - 0.01, 0.09], [x + 0.012, y - 0.1, 0.1], ['n']);
 };
 
 /** The surrounds that stand deep out of the wall, with a sill of their own. */
@@ -297,6 +330,14 @@ export const addBacklitCeiling = (
     const color = glowColorOf(glass);
     const columns = Math.max(1, Math.round((rect.x1 - rect.x0) / 2.5));
     const rows = Math.max(1, Math.round((rect.z1 - rect.z0) / 2.5));
+    for (let column = 1; column < columns; column++) {
+        const x = rect.x0 + ((rect.x1 - rect.x0) * column) / columns;
+        mesh.box(frame, [x - 0.03, y - 0.05, rect.z0], [x + 0.03, height, rect.z1], ['top']);
+    }
+    for (let row = 1; row < rows; row++) {
+        const z = rect.z0 + ((rect.z1 - rect.z0) * row) / rows;
+        mesh.box(frame, [rect.x0, y - 0.05, z - 0.03], [rect.x1, height, z + 0.03], ['top']);
+    }
     const candela = (((rect.x1 - rect.x0) * (rect.z1 - rect.z0)) / (columns * rows)) * 1.1 * (options.strength ?? 1);
     for (let column = 0; column < columns; column++)
         for (let row = 0; row < rows; row++)

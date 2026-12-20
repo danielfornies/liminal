@@ -3,7 +3,7 @@ import { zones } from '../../design/zones';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { hash, SeededRandom } from '../../shared/random';
 import { rectOf, rectsOverlap, subtractRects } from '../../shared/rect';
-import type { QuarterTurns, Rect, Vec2 } from '../../types/geometry';
+import type { QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { openSpanOf, wallFacePoint } from '../edgeFrame';
@@ -338,6 +338,36 @@ export const shutters = (site: FacadeSite, paint: MaterialKey, span: Vec2, [bott
         mesh.box(paint, [a, bottom + 0.02, depth], [b, top - 0.02, depth + 0.03]);
         for (const y of [bottom + 0.25, top - 0.25])
             mesh.box(paint, [a + 0.03, y - 0.04, depth + 0.03], [b - 0.03, y + 0.04, depth + 0.045]);
+        louvres(site, paint, [a + 0.04, b - 0.04], [bottom + 0.3, top - 0.3], depth + 0.03);
+        hingeStraps(site, [a, b], edge, [bottom + 0.25, top - 0.25], depth + 0.045);
+    }
+};
+
+/** Slats across a shutter's board between its battens, each ledge catching the light. */
+const louvres = (site: FacadeSite, paint: MaterialKey, span: Vec2, [bottom, top]: Vec2, depth: number): void => {
+    if (span[1] - span[0] < 0.12) return;
+
+    site.context.withDetail(
+        'shutterLouvres',
+        () => {
+            const count = Math.max(1, Math.floor((top - bottom) / 0.13));
+            for (let slat = 0; slat < count; slat++) {
+                const y = bottom + ((slat + 0.5) * (top - bottom)) / count;
+                site.mesh.box(paint, [span[0], y - 0.012, depth], [span[1], y + 0.022, depth + 0.018], ['n', 'e', 'w']);
+            }
+        },
+        true,
+    );
+};
+
+/** The iron strap of a shutter's hinge, from the pin at the window's edge across the board, with the pin's knuckle. */
+const hingeStraps = (site: FacadeSite, [a, b]: Vec2, pin: number, heights: Vec2, depth: number): void => {
+    const hinged = Math.abs(a - pin) < Math.abs(b - pin) ? a : b;
+    const toward = hinged === a ? 1 : -1;
+    const [from, to] = [Math.min(hinged, hinged + toward * 0.3), Math.max(hinged, hinged + toward * 0.3)];
+    for (const y of heights) {
+        site.mesh.box('metalDark', [from, y - 0.02, depth], [to, y + 0.02, depth + 0.008], ['n']);
+        site.mesh.tube('metalDark', [hinged, y - 0.045, depth + 0.004], [hinged, y + 0.045, depth + 0.004], 0.01, 5);
     }
 };
 
@@ -369,8 +399,144 @@ export const drainpipe = (site: FacadeSite, x: number, street: number, face: num
     if (!site.isClearOfOpening({ span: [x - 0.2, x + 0.2], heights: [street - 1, top] })) return;
 
     mesh.box(material, [x - 0.12, top - 0.05, face], [x + 0.12, top + 0.2, face + 0.2]);
-    mesh.tube(material, [x, top, face + 0.1], [x, bottom, face + 0.1], 0.045, 6);
-    for (let bracket = bottom + 0.4; bracket < top; bracket += 1.6)
+    mesh.box(material, [x - 0.14, top + 0.2, face - 0.01], [x + 0.14, top + 0.23, face + 0.22]);
+    mesh.taperedTube(material, [x, top - 0.05, face + 0.1], [x, top - 0.22, face + 0.1], [0.09, 0.05], 6);
+    mesh.tube(material, [x, top - 0.2, face + 0.1], [x, bottom, face + 0.1], 0.045, 6);
+    for (let bracket = bottom + 0.4; bracket < top; bracket += 1.6) {
         mesh.box(material, [x - 0.06, bracket, face], [x + 0.06, bracket + 0.04, face + 0.12]);
+        mesh.tube(material, [x, bracket - 0.02, face + 0.1], [x, bracket + 0.06, face + 0.1], 0.058, 6);
+    }
+    if (!broken) mesh.taperedTube(material, [x, bottom + 0.2, face + 0.1], [x, bottom, face + 0.1], [0.045, 0.07], 6);
     if (broken) mesh.box('metalRust', [x - 0.06, street, face], [x + 0.06, bottom, face + 0.004]);
+};
+
+/**
+ * Slim glazing bars dividing the glass over `span` into `columns` by `rows` lights, and a bead round the
+ * glass inside the frame.
+ */
+export const glazingBars = (
+    site: FacadeSite,
+    material: MaterialKey,
+    span: Vec2,
+    [sill, height]: Vec2,
+    face: number,
+    [columns, rows]: Vec2,
+): void => {
+    site.context.withDetail(
+        'glazingBars',
+        () => {
+            const { mesh } = site;
+            const [x0, x1] = [span[0] + 0.06, span[1] - 0.06];
+            const [y0, y1] = [sill + 0.06, sill + height - 0.06];
+            if (x1 - x0 < 0.1 || y1 - y0 < 0.1) return;
+
+            const [back, front] = [face + 0.012, face + 0.032];
+            mesh.box(material, [x0, y0, back], [x1, y0 + 0.018, front], ['n']);
+            mesh.box(material, [x0, y1 - 0.018, back], [x1, y1, front], ['n']);
+            mesh.box(material, [x0, y0 + 0.018, back], [x0 + 0.018, y1 - 0.018, front], ['n', 'top', 'bottom']);
+            mesh.box(material, [x1 - 0.018, y0 + 0.018, back], [x1, y1 - 0.018, front], ['n', 'top', 'bottom']);
+            for (let column = 1; column < columns; column++) {
+                const x = x0 + ((x1 - x0) * column) / columns;
+                mesh.box(
+                    material,
+                    [x - 0.008, y0 + 0.018, back],
+                    [x + 0.008, y1 - 0.018, front - 0.004],
+                    ['n', 'top', 'bottom'],
+                );
+            }
+            for (let row = 1; row < rows; row++) {
+                const y = y0 + ((y1 - y0) * row) / rows;
+                mesh.box(
+                    material,
+                    [x0 + 0.018, y - 0.008, back],
+                    [x1 - 0.018, y + 0.008, front - 0.004],
+                    ['n', 'e', 'w'],
+                );
+            }
+        },
+        true,
+    );
+};
+
+/** A sill's two corbels and the drip bead under its nose, `sill` metres up and `depth` out of the face. */
+export const sillCorbels = (site: FacadeSite, material: MaterialKey, span: Vec2, sill: number, depth: number): void => {
+    const { mesh } = site;
+    for (const x of [span[0] - 0.02, span[1] - 0.1])
+        mesh.box(material, [x, sill - 0.2, 0], [x + 0.12, sill - 0.08, depth - 0.02], ['n', 'top']);
+    mesh.box(
+        material,
+        [span[0] - 0.06, sill - 0.1, depth - 0.02],
+        [span[1] + 0.06, sill - 0.08, depth + 0.01],
+        ['n', 'top'],
+    );
+};
+
+/** Dressed corner stones up `heights` at the bay's two edges, long and short in turn, `depth` out of the face. */
+export const quoins = (
+    site: FacadeSite,
+    material: MaterialKey,
+    [x0, x1]: Vec2,
+    [bottom, top]: Vec2,
+    depth: number,
+): void => {
+    const { mesh } = site;
+    let long = true;
+    for (let y = bottom; y + 0.4 < top; y += 0.5) {
+        const reach = long ? 0.3 : 0.18;
+        mesh.box(material, [x0, y, 0], [x0 + reach, y + 0.46, depth], ['n', 'w']);
+        mesh.box(material, [x1 - reach, y, 0], [x1, y + 0.46, depth], ['n', 'e']);
+        long = !long;
+    }
+};
+
+/** A round-dished satellite dish on a short arm, standing at `base` and facing out and up of the façade. */
+export const satelliteDish = (site: FacadeSite, [x, y, z]: Vec3): void => {
+    const { mesh } = site;
+    mesh.tube('metalDark', [x, y, z], [x, y + 0.14, z + 0.1], 0.012, 5);
+    mesh.lathe(
+        'plasticWhite',
+        [x, y + 0.14, z + 0.1],
+        [
+            [0, 0],
+            [0.12, 0.012],
+            [0.22, 0.05],
+            [0.215, 0.056],
+            [0.115, 0.02],
+            [0, 0.008],
+        ],
+        10,
+    );
+    mesh.tube('metalDark', [x, y + 0.14, z + 0.1], [x, y + 0.2, z + 0.34], 0.006, 4);
+};
+
+/** A window air-conditioning unit, a grille and a fan behind it in its front, on the ledge at `base`. */
+export const airConditioner = (site: FacadeSite, [x, y, z]: Vec3, width = 0.6): void => {
+    const { mesh } = site;
+    mesh.box('plasticBeige', [x - width / 2, y, z], [x + width / 2, y + 0.38, z + 0.32], ['n', 'bottom']);
+    mesh.box(
+        'plasticWhite',
+        [x - width / 2 + 0.03, y + 0.05, z + 0.32],
+        [x + width / 2 - 0.03, y + 0.33, z + 0.34],
+        ['n'],
+    );
+    for (let slat = 0; slat < 5; slat++)
+        mesh.box(
+            'metalDark',
+            [x - width / 2 + 0.06, y + 0.08 + slat * 0.05, z + 0.34],
+            [x + width / 2 - 0.06, y + 0.095 + slat * 0.05, z + 0.345],
+            ['n'],
+        );
+    mesh.tube(
+        'metalDark',
+        [x + width / 2 - 0.08, y + 0.05, z + 0.34],
+        [x + width / 2 - 0.08, y + 0.08, z + 0.34],
+        0.01,
+        5,
+    );
+    mesh.box(
+        'metalDark',
+        [x - width / 2 + 0.03, y - 0.05, z + 0.05],
+        [x + width / 2 - 0.03, y, z + 0.28],
+        ['n', 'top'],
+    );
 };

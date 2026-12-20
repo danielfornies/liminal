@@ -30,6 +30,14 @@ const panelFrame = (
     // The stiles end inside the rails, so their own ends are never seen.
     mesh.box(material, [x0, y0 + width, 0], [x0 + width, y1 - width, depth], ['n', 'top', 'bottom']);
     mesh.box(material, [x1 - width, y0 + width, 0], [x1, y1 - width, depth], ['n', 'top', 'bottom']);
+    if (width >= 0.03 && width < 0.1 && x1 - x0 > 0.5 && y1 - y0 > 0.5)
+        panelFrame(
+            site,
+            material,
+            { span: [x0 + width * 1.8, x1 - width * 1.8], heights: [y0 + width * 1.8, y1 - width * 1.8] },
+            width * 0.35,
+            depth * 0.6,
+        );
 };
 
 /** Panels in a row along `span` between `heights`, each about `width` across, framed in `material`. */
@@ -103,6 +111,9 @@ const drawPedestal = (site: OrderSite, x: number, dado: number, material: Materi
     mesh.box(material, [x - half - 0.03, 0, 0], [x + half + 0.03, 0.16, 0.24], ['n']);
     mesh.box(material, [x - half, 0.16, 0], [x + half, dado - 0.08, 0.2], ['n']);
     mesh.box(material, [x - half - 0.03, dado - 0.08, 0], [x + half + 0.03, dado, 0.24], ['n']);
+    mesh.box(material, [x - half - 0.01, dado - 0.1, 0], [x + half + 0.01, dado - 0.08, 0.22], ['n']);
+    if (dado > 0.8)
+        panelFrame(site, 'gold', { span: [x - half + 0.07, x + half - 0.07], heights: [0.3, dado - 0.2] }, 0.02, 0.215);
 };
 
 /** A console under a pilaster lifted off the floor: a scroll of gilt stepping back into the wall. */
@@ -143,6 +154,7 @@ const drawPilaster = (site: OrderSite, x: number) => {
     // The base: a plinth and a gilt torus.
     mesh.box(wallLower, [x - shaft - 0.05, base, 0], [x + shaft + 0.05, base + 0.12, 0.17], ['n']);
     mesh.box('gold', [x - shaft - 0.02, base + 0.12, 0], [x + shaft + 0.02, base + 0.17, 0.15], ['n']);
+    mesh.box(wallLower, [x - shaft - 0.03, base + 0.17, 0], [x + shaft + 0.03, base + 0.2, 0.13], ['n']);
     // The shaft: two stiles standing proud of a sunk panel, a gilt fillet down the panel's edges.
     const [low, high] = [base + 0.17, top - 0.5];
     mesh.box(wallLower, [x - shaft, low, 0], [x - shaft + 0.09, high, 0.12], ['n']);
@@ -163,6 +175,36 @@ const drawPilaster = (site: OrderSite, x: number) => {
         [x - shaft - 0.06, x + shaft + 0.06],
     );
     mesh.box('gold', [x - shaft - 0.12, high + 0.36, 0], [x + shaft + 0.12, top, 0.23], ['n']);
+    drawCapitalLeaves(site, x, high);
+};
+
+/** Acanthus leaves up the bell of a pilaster capital, a volute curling at each corner, and a row of dentils under its abacus. */
+const drawCapitalLeaves = (site: OrderSite, x: number, high: number) => {
+    const { mesh } = site;
+    const shaft = classicalSizes.shaft;
+    for (let leaf = 0; leaf < 5; leaf++) {
+        const lx = x - shaft + 0.06 + ((shaft * 2 - 0.12) * leaf) / 4;
+        mesh.extrudeSide(
+            'gold',
+            [
+                [0.125, high + 0.06],
+                [0.15, high + 0.06],
+                [0.215, high + 0.27],
+                [0.19, high + 0.34],
+                [0.17, high + 0.3],
+            ],
+            [lx - 0.025, lx + 0.025],
+        );
+    }
+    for (const side of [-1, 1])
+        mesh.torus('gold', [x + side * (shaft + 0.02), high + 0.28, 0.2], 0.04, 0.013, { axis: 'z' });
+    for (let dentil = 0; dentil < 9; dentil++)
+        mesh.box(
+            'gold',
+            [x - shaft - 0.09 + dentil * 0.07, high + 0.33, 0.2],
+            [x - shaft - 0.05 + dentil * 0.07, high + 0.36, 0.235],
+            ['n', 'top'],
+        );
 };
 
 const classicalOrder: OrderBays = {
@@ -296,6 +338,24 @@ const steppedOrder: OrderBays = {
             ['n'],
         );
         mesh.box(wallLower, [x - amberSizes.pier - 0.08, top - 0.4, 0], [x + amberSizes.pier + 0.08, top, 0.38], ['n']);
+        mesh.box(
+            wallUpper,
+            [x - amberSizes.pier - 0.04, top - 0.4, 0],
+            [x + amberSizes.pier + 0.04, top - 0.36, 0.42],
+            ['n'],
+        );
+        mesh.box(
+            'amberBronze',
+            [x - amberSizes.pier + 0.1, 1, 0.3],
+            [x - amberSizes.pier + 0.12, top - 0.55, 0.314],
+            ['n'],
+        );
+        mesh.box(
+            'amberBronze',
+            [x + amberSizes.pier - 0.12, 1, 0.3],
+            [x + amberSizes.pier - 0.1, top - 0.55, 0.314],
+            ['n'],
+        );
     },
 };
 

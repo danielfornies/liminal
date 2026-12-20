@@ -8,8 +8,11 @@ import {
     type FacadeBuilder,
     type FacadePatch,
     type FacadeSite,
+    glazingBars,
     glyphs,
+    quoins,
     shutters,
+    sillCorbels,
 } from './facadeSite';
 
 /**
@@ -53,7 +56,12 @@ const drawSashDressings = (site: FacadeSite, finish: Finish, span: Vec2, [sill, 
         [span[0] - 0.08, sill - 0.08, 0],
         [span[1] + 0.08, sill, face + 0.09],
     );
+    sillCorbels(site, isBrick(finish.facing) ? 'sandstone' : finish.trim, span, sill, face + 0.09);
     if (isBrick(finish.facing)) {
+        for (let brick = 0; brick < 7; brick++) {
+            const bx = span[0] - 0.08 + ((span[1] - span[0] + 0.16) * (brick + 0.5)) / 7;
+            mesh.box('brickDark', [bx - 0.012, sill + height - 0.03, face], [bx + 0.012, sill + height, face + 0.04]);
+        }
         mesh.box(
             random.pick(['brickDark', 'sandstone'] as const),
             [span[0] - 0.12, sill + height, 0],
@@ -93,6 +101,23 @@ const drawWindowBox = (site: FacadeSite, span: Vec2, sill: number, face: number)
     }
 };
 
+/** The fine bars of a sash's panes, and the catch where its two halves meet. */
+const drawSashFurniture = (
+    site: FacadeSite,
+    sash: MaterialKey,
+    span: Vec2,
+    [sill, height]: Vec2,
+    face: number,
+): void => {
+    const x = (span[0] + span[1]) / 2;
+    glazingBars(site, sash, span, [sill, height], face, [4, 4]);
+    site.mesh.box(
+        sash,
+        [x - 0.04, sill + height / 2 - 0.04, face + 0.05],
+        [x + 0.04, sill + height / 2 + 0.04, face + 0.07],
+    );
+};
+
 /**
  * A sash window `width` across at `x`, its sill at `sill`: dark panes behind their glazing bars, a stone
  * sill and a head, perhaps shutters or a window box; boarded, curtained, broken, or lit by someone still
@@ -121,6 +146,7 @@ const drawSash = (site: FacadeSite, finish: Finish, x: number, sill: number, wid
         mesh.box(sash, [span[0], sill + height - 0.06, face], [span[1], sill + height, face + 0.04]);
         mesh.box(sash, [span[0], sill + height / 2 - 0.03, face], [span[1], sill + height / 2 + 0.03, face + 0.05]);
         mesh.box(sash, [x - 0.015, sill, face], [x + 0.015, sill + height, face + 0.03]);
+        drawSashFurniture(site, sash, span, [sill, height], face);
     } else {
         // One sash fallen askew in its frame.
         mesh.orientedBox(
@@ -152,6 +178,23 @@ const drawSash = (site: FacadeSite, finish: Finish, x: number, sill: number, wid
     if (state !== 'boarded' && random.chance(0.3))
         shutters(site, finish.paint, [span[0] - 0.02, span[1] + 0.02], [sill, sill + height], face);
     else if (state !== 'boarded' && random.chance(0.18)) drawWindowBox(site, span, sill, face);
+};
+
+/** The moulded panels of a stallriser, one under each pane of the shop window. */
+const drawStallPanels = (site: FacadeSite, finish: Finish, window: Vec2, [street, panes]: Vec2): void => {
+    for (let pane = 0; pane < panes; pane++) {
+        const [a, b] = [
+            window[0] + ((window[1] - window[0]) * pane) / panes + 0.12,
+            window[0] + ((window[1] - window[0]) * (pane + 1)) / panes - 0.12,
+        ];
+        for (const [x, y, w, h] of [
+            [a, street + 0.1, b - a, 0.03],
+            [a, street + 0.47, b - a, 0.03],
+            [a, street + 0.1, 0.03, 0.4],
+            [b - 0.03, street + 0.1, 0.03, 0.4],
+        ] as const)
+            site.mesh.box(finish.trim, [x, y, finish.face + 0.1], [x + w, y + h, finish.face + 0.116], ['n']);
+    }
 };
 
 /**
@@ -187,6 +230,8 @@ const drawShopfront = (site: FacadeSite, finish: Finish, bay: Bay): void => {
     mesh.box('darkWindow', [door[0], street + 2.26, 0], [door[1], head - 0.06, face + 0.01]);
     mesh.box(finish.trim, [door[0], street + 2.2, 0], [door[1], street + 2.26, face + 0.05]);
     mesh.sphere('brass', [doorLeft ? door[1] - 0.12 : door[0] + 0.12, street + 1, face + 0.05], 0.03, 5);
+    drawShopDoorFittings(site, finish, door, [street, head], doorLeft);
+    drawShopMouldings(site, finish, [x0, x1], head);
     if (window[1] - window[0] < 0.6) return;
 
     // The stallriser, the glass, its mullions and transom.
@@ -204,6 +249,7 @@ const drawShopfront = (site: FacadeSite, finish: Finish, bay: Bay): void => {
         mesh.box(paint, [mx - 0.035, street + 0.66, face + 0.02], [mx + 0.035, head, face + 0.08]);
     }
     mesh.box(paint, [window[0], street + 2.05, face + 0.02], [window[1], street + 2.11, face + 0.08]);
+    drawStallPanels(site, finish, window, [street, panes]);
     if (glass === 'boarded')
         for (let board = 0; board < 6; board++) {
             if (random.chance(0.18)) continue;
@@ -216,6 +262,48 @@ const drawShopfront = (site: FacadeSite, finish: Finish, bay: Bay): void => {
                 [0, 0, random.range(-0.05, 0.05)],
             );
         }
+};
+
+/** The brass kick plate, letterbox and pull of a shop door, and the panel mouldings of its lower leaf. */
+const drawShopDoorFittings = (
+    site: FacadeSite,
+    finish: Finish,
+    door: Vec2,
+    [street, head]: Vec2,
+    doorLeft: boolean,
+): void => {
+    const { mesh } = site;
+    const face = finish.face;
+    mesh.box(
+        'brass',
+        [door[0] + 0.06, street + 0.02, face + 0.02],
+        [door[1] - 0.06, street + 0.24, face + 0.03],
+        ['n'],
+    );
+    const hand = doorLeft ? door[1] - 0.12 : door[0] + 0.12;
+    mesh.box('brass', [hand - 0.03, street + 0.9, face + 0.02], [hand + 0.03, street + 1.12, face + 0.034], ['n']);
+    mesh.box('brass', [door[0] + 0.2, street + 0.78, face + 0.02], [door[1] - 0.2, street + 0.82, face + 0.034], ['n']);
+    for (const y of [street + 0.3, street + 0.95])
+        mesh.box(finish.trim, [door[0] + 0.1, y, face + 0.02], [door[1] - 0.1, y + 0.025, face + 0.032], ['n']);
+    for (const x of [door[0] + 0.1, door[1] - 0.125])
+        mesh.box(finish.trim, [x, street + 0.3, face + 0.02], [x + 0.025, street + 0.95, face + 0.032], ['n']);
+    mesh.box(
+        finish.trim,
+        [door[0] + 0.45, street + 2.28, face + 0.01],
+        [door[0] + 0.5, head - 0.08, face + 0.04],
+        ['n'],
+    );
+};
+
+/** A shop's cornice over its fascia, and the bead round its sign board. */
+const drawShopMouldings = (site: FacadeSite, finish: Finish, [x0, x1]: Vec2, head: number): void => {
+    const { mesh } = site;
+    const face = finish.face;
+    mesh.box(finish.trim, [x0 - 0.04, head + 0.57, 0], [x1 + 0.04, head + 0.62, face + 0.36], ['n']);
+    for (let x = x0 + 0.1; x < x1 - 0.1; x += 0.22)
+        mesh.box(finish.trim, [x, head + 0.5, face + 0.28], [x + 0.08, head + 0.57, face + 0.33], ['n']);
+    for (const y of [head + 0.04, head + 0.4])
+        mesh.box(finish.paint, [x0 + 0.26, y, face + 0.14], [x1 - 0.26, y + 0.025, face + 0.155], ['n']);
 };
 
 /** A striped canvas awning wound out over a shop, faded, its canvas split and hanging in places. */
@@ -266,6 +354,9 @@ const drawAwning = (site: FacadeSite, finish: Finish, bay: Bay): void => {
     for (const x of [span[0], span[1]])
         mesh.tube('metalDark', [x, high - 0.75, face], [x, low, face + reach], 0.018, 4);
     mesh.tube('metalDark', [span[0], low, face + reach], [span[1], low, face + reach], 0.022, 5);
+    mesh.tube('metalDark', [span[0], high, face + 0.02], [span[1], high, face + 0.02], 0.03, 6);
+    for (const x of [(span[0] * 2 + span[1]) / 3, (span[0] + span[1] * 2) / 3])
+        mesh.tube('metalDark', [x, high - 0.01, face + 0.03], [x, low, face + reach], 0.009, 4);
 };
 
 /**
@@ -356,6 +447,30 @@ const drawGable = (site: FacadeSite, finish: Finish, bay: Bay, face: number): vo
             [0, face + 0.01],
         );
     mesh.sphere(finish.paint, [middle, apex + 0.18, face + 0.04], 0.07, 6);
+    mesh.taperedTube(
+        finish.paint,
+        [middle, apex + 0.22, face + 0.04],
+        [middle, apex + 0.5, face + 0.04],
+        [0.025, 0.004],
+        5,
+    );
+    mesh.box(finish.paint, [middle - 0.14, apex + 0.04, face + 0.02], [middle + 0.14, apex + 0.1, face + 0.1]);
+    mesh.box(finish.paint, [x0 - 0.04, top - 0.34, face], [x1 + 0.04, top - 0.3, face + 0.12], ['n']);
+    for (let x = x0 + 0.15; x < x1 - 0.1; x += 0.3)
+        mesh.box(finish.trim, [x, top - 0.25, face], [x + 0.1, top - 0.14, face + 0.14], ['n', 'top']);
+};
+
+/** The ridged courses of slates down a roof that rises `rise` over the wall's top, to its eave at `eave`. */
+const drawSlateCourses = (site: FacadeSite, [x0, x1]: Vec2, [top, rise]: Vec2, eave: number): void => {
+    for (let course = 1; course < 6; course++) {
+        const along = course / 6;
+        site.mesh.box(
+            'slate',
+            [x0 - 0.03, top - 0.1 + (rise + 0.1) * along, eave - (eave + 0.12) * along - 0.01],
+            [x1 + 0.03, top - 0.08 + (rise + 0.1) * along, eave - (eave + 0.12) * along + 0.03],
+            ['n'],
+        );
+    }
 };
 
 /** Slates sweeping down to the eaves, a gutter sagging off its brackets, and now and then a dormer. */
@@ -378,6 +493,9 @@ const drawEaves = (site: FacadeSite, finish: Finish, bay: Bay, face: number): vo
         [x0 - 0.03, x1 + 0.03],
     );
     mesh.box(finish.paint, [x0 - 0.03, top - 0.42, eave - 0.04], [x1 + 0.03, top - 0.22, eave]);
+    drawSlateCourses(site, bay.span, [top, rise], eave);
+    for (let x = x0 + 0.3; x < x1 - 0.2; x += 0.9)
+        mesh.box('metalDark', [x - 0.015, top - 0.34, eave + 0.01], [x + 0.015, top - 0.22, eave + 0.1], ['n']);
     // The gutter, sagging off its brackets at one end.
     const sag = random.chance(0.3) ? random.range(0.2, 0.6) : 0;
     const fall: Vec3 = [x1 + 0.03, top - 0.28 - sag, eave + 0.08 + sag * 0.3];
@@ -417,6 +535,10 @@ const drawTownParapet = (site: FacadeSite, finish: Finish, bay: Bay, face: numbe
     mesh.box(finish.trim, [x0 - 0.04, top - 0.2, 0], [x1 + 0.04, top - 0.08, face + 0.3]);
     mesh.box(finish.facing, [x0, top - 0.01, -0.12], [x1, top + 0.6, face], ['bottom']);
     mesh.box(finish.trim, [x0 - 0.03, top + 0.6, -0.12], [x1 + 0.03, top + 0.68, face + 0.04]);
+    mesh.box(finish.trim, [x0 - 0.01, top - 0.08, 0], [x1 + 0.01, top - 0.04, face + 0.28], ['n']);
+    for (const y of [top + 0.1, top + 0.5])
+        for (let x = x0 + 0.5; x < x1 - 0.4; x += 0.9)
+            mesh.box(finish.trim, [x, y, face], [x + 0.55, y + 0.02, face + 0.012], ['n']);
     if (isBrick(finish.facing) && random.chance(0.5)) {
         for (let step = 1; step <= 3; step++) {
             const half = (width / 2) * (1 - step * 0.22);
@@ -482,6 +604,38 @@ const drawPassage = (site: FacadeSite, finish: Finish, bay: Bay, { span, heights
     return Math.max(bay.street + townStorey.ground, heights[1] + 0.7);
 };
 
+/** A front door's letterbox, knocker, fanlight bars and the iron stays of its hood. */
+const drawDoorFittings = (site: FacadeSite, finish: Finish, door: number, high: number): void => {
+    const { mesh } = site;
+    mesh.box(
+        'brass',
+        [door + 0.29, high + 1.0, finish.face + 0.05],
+        [door + 0.37, high + 1.2, finish.face + 0.056],
+        ['n'],
+    );
+    mesh.box(
+        'brass',
+        [door - 0.14, high + 1.35, finish.face + 0.05],
+        [door + 0.14, high + 1.39, finish.face + 0.06],
+        ['n'],
+    );
+    mesh.sphere('brass', [door, high + 1.65, finish.face + 0.06], 0.035, 6);
+    for (const x of [-0.3, -0.15, 0, 0.15, 0.3])
+        mesh.box(
+            finish.trim,
+            [door + x - 0.008, high + 2.2, finish.face],
+            [door + x + 0.008, high + 2.55, finish.face + 0.03],
+            ['n'],
+        );
+    for (const side of [-1, 1])
+        mesh.box(
+            'metalDark',
+            [door + side * 0.55 - 0.02, high + 0.12, finish.face + 0.3],
+            [door + side * 0.55 + 0.02, high + 0.5, finish.face + 0.34],
+            ['n'],
+        );
+};
+
 /** A panelled front door under a hood on brackets, a fanlight over it and a step before it, and a window or two beside it. */
 const drawFrontDoor = (site: FacadeSite, finish: Finish, bay: Bay): void => {
     const { mesh, random } = site;
@@ -504,6 +658,7 @@ const drawFrontDoor = (site: FacadeSite, finish: Finish, bay: Bay): void => {
             [door + side * 0.55 + 0.06, high + 2.55, finish.face + 0.3],
         );
     mesh.sphere('brass', [door + 0.33, high + 1.05, finish.face + 0.06], 0.03, 5);
+    drawDoorFittings(site, finish, door, high);
     if (site.isFreeInFront([door - 0.65, door + 0.65], 0.45))
         mesh.box('sandstone', [door - 0.62, low - 0.3, 0], [door + 0.62, high + 0.12, finish.face + 0.32]);
     for (const x of [door - 1.5, door + 1.5])
@@ -521,6 +676,8 @@ const drawTownUpper = (site: FacadeSite, finish: Finish, bay: Bay, firstUpper: n
     const width = bay.span[1] - bay.span[0];
     const timbered = !isBrick(facing) && facing !== 'weatherboard' && random.chance(0.35) && firstUpper < site.top - 2;
     const face = timbered ? drawTimberFrame(site, finish, bay, firstUpper) : finish.face;
+    if (isBrick(facing) && firstUpper < site.top - 1.5)
+        quoins(site, 'sandstone', bay.span, [firstUpper, site.top - 0.5], finish.face + 0.03);
     // A string course at each floor, and the upper storeys' windows, perhaps a bay window on the first.
     const windows = Math.max(1, Math.floor((width - 0.4) / 1.45));
     let oriel = width > 3.2 && !timbered && random.chance(0.3);
@@ -618,6 +775,15 @@ const drawChimney = (site: FacadeSite, x: number, face: number): void => {
         ['bottom'],
     );
     mesh.box('sandstone', [x - 0.44, top, back - 0.04], [x + 0.44, top + 0.1, face + 0.16]);
+    mesh.box('sandstone', [x - 0.42, top - 0.1, back - 0.02], [x + 0.42, top, face + 0.14]);
+    mesh.box('metalDark', [x - 0.4, site.top - 0.2, face + 0.12], [x + 0.4, site.top + 0.02, face + 0.135], ['n']);
+    for (const side of [-1, 1])
+        mesh.box(
+            'metalDark',
+            [x + side * 0.39 - 0.01, site.top, face + 0.12],
+            [x + side * 0.39 + 0.01, site.top + 0.6, face + 0.135],
+            ['n'],
+        );
     const pots = random.integer(1, 3);
     for (let pot = 0; pot < pots; pot++) {
         const px = x + (pot - (pots - 1) / 2) * 0.24;
@@ -639,6 +805,8 @@ const drawWallLamp = (site: FacadeSite, x: number, y: number, face: number): voi
     mesh.tube('metalDark', [x, y, face], [x, y, face + 0.55], 0.02, 4);
     mesh.tube('metalDark', [x, y - 0.35, face], [x, y, face + 0.35], 0.015, 4);
     mesh.cylinder('metalDark', [x, face + 0.55], 0.14, [y - 0.08, y], { segments: 6, topRadius: 0.03 });
+    mesh.box('metalDark', [x - 0.04, y - 0.4, face - 0.01], [x + 0.04, y + 0.06, face + 0.02], ['n']);
+    mesh.cylinder('metalDark', [x, face + 0.55], 0.06, [y - 0.44, y - 0.38], { segments: 6, topRadius: 0.1 });
     mesh.cylinder(random.chance(0.1) ? 'bulbWarm' : 'deadBulb', [x, face + 0.55], 0.1, [y - 0.38, y - 0.08], {
         segments: 6,
         topRadius: 0.13,
