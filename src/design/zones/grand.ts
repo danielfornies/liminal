@@ -105,7 +105,7 @@ export const grandZones = {
         // into the room beyond.
         edges: { open: 0.15, wide: 0.42, door: 0.35, wall: 0.08 },
         footsteps: 'tile',
-        soundscape: { beds: { drone: 0.2, wind: 0.1 }, reverb: 0.95, eventsPerMinute: 0.8 },
+        soundscape: { beds: { drone: 0.2 }, reverb: 0.95, eventsPerMinute: 0.8 },
         atmosphere: {
             fog: { color: '#e8d9c4', densityPerMeter: 0.012 },
             sky: enclosedSky('#f3e6d0'),
@@ -159,7 +159,7 @@ export const grandZones = {
         // concourse and its rooms read as a building, not one endless floor.
         edges: { open: 0.25, wide: 0.38, door: 0.22, wall: 0.15 },
         footsteps: 'concrete',
-        soundscape: { beds: { wind: 0.25, drone: 0.4 }, reverb: 0.9, eventsPerMinute: 1.2 },
+        soundscape: { beds: { wind: 0.15, drone: 0.4 }, reverb: 0.9, eventsPerMinute: 1.2 },
         atmosphere: {
             fog: { color: '#8d8f8e', densityPerMeter: 0.016 },
             sky: enclosedSky('#c3c8ca'),

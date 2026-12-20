@@ -94,19 +94,22 @@ export const sway = (context: BaseAudioContext, param: AudioParam, hertz: number
  */
 type BedMaker = (context: BaseAudioContext, noise: NoiseBank, side: -1 | 1) => AudioNode;
 
-/** Water lapping at tiled edges: low noise swelling slowly. */
+/**
+ * Water lapping at tiled edges: a low, steady wash, and small waves slapping in a narrow, hollow band whose
+ * pitch wobbles. The waves come and go at two quick rates out of step, so they lap unevenly rather than
+ * swelling slowly like the wind.
+ */
 const water: BedMaker = (context, noise) => {
-    const out = gain(context, 0.12);
+    const out = gain(context, 0.1);
     loop(context, noise.brown)
-        .connect(filter(context, 'lowpass', 520))
+        .connect(filter(context, 'lowpass', 400))
         .connect(out);
-    sway(context, out.gain, 0.13, 0.05);
-    const slosh = gain(context, 0.012);
-    loop(context, noise.white)
-        .connect(filter(context, 'bandpass', 1800, 0.9))
-        .connect(slosh)
-        .connect(out);
-    sway(context, slosh.gain, 0.31, 0.01);
+    const waves = gain(context, 0.032);
+    const hollow = filter(context, 'bandpass', 640, 3.5);
+    loop(context, noise.white).connect(hollow).connect(waves).connect(out);
+    sway(context, hollow.frequency, 1.9, 170);
+    sway(context, waves.gain, 0.83, 0.018);
+    sway(context, waves.gain, 1.37, 0.013);
     return out;
 };
 

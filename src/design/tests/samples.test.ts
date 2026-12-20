@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'vitest';
+import { typedEntries } from '../../shared/objects';
 import { moods } from '../../types/moods';
 import { emitterKinds, type SoundEmitter, sampleKinds } from '../../types/samples';
 import { sampleLibrary } from '../sampleLibrary';
 import { presenceOf, programmeOf, sampleConfig, samplesFor } from '../samples';
+import { zones } from '../zones';
 
 /** The recordings in `public/sounds/`, by file name. */
 const soundFiles = Object.keys(import.meta.glob('../../../public/sounds/*.m4a')).map((path) => path.split('/').at(-1));
@@ -23,6 +25,11 @@ describe('recorded sounds', () => {
     test('crows are kept for the darker places, and songbirds for the rest', () => {
         expect(samplesFor('birds', 'creepy')).toEqual(['birds-crows']);
         expect(samplesFor('birds', 'serene')).not.toContain('birds-crows');
+    });
+
+    test('birds are heard only out in the open', () => {
+        for (const [zone, level] of typedEntries(sampleConfig.birds.zones))
+            if ((level ?? 0) > 0) expect(zones[zone].enclosure).toBe('outdoor');
     });
 
     test('a thing plays the same each time it is asked', () => {

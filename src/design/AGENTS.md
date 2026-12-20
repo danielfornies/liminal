@@ -454,7 +454,7 @@ Now and then, something is wrong (`unease.ts`, played out by `world/Unease.ts`):
 - steps keep pace a beat behind yours, and stop when you turn round;
 - the lamps around you stutter and die, the hum with them, and in the dark comes a breath or a knock;
 - the sound of the place drains away to a ringing in the ears, until a door slams;
-- a breath, or a whisper, comes close at one shoulder;
+- a breath, or a whisper, comes close at one shoulder, often from just behind;
 - someone runs far off;
 - three knocks sound on the wall beside you;
 - a door you passed swings shut behind you;

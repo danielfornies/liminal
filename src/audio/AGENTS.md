@@ -30,13 +30,18 @@ zones. The beds are `water`, `hum`, `buzz`, `rain`, `wind`, `steam`, `drone`, `c
 - the clock ticks from its nightstand the same way.
 
 Distant unexplained thuds, creaks, knocks and clanks (`soundEvents.ts`) come at the zone's
-`eventsPerMinute`. Everything passes through a reverb as wet as the zone's `reverb`. Outdoors the wind and
-rain beds follow the weather (`weather` in `AudioEngine.ts`):
+`eventsPerMinute`. Everything passes through a reverb as wet as the zone's `reverb`. Indoors a wind bed is
+only a steady draught (`draught`), whatever blows outside. Outdoors the wind and rain beds follow the weather
+(`weather` in `AudioEngine.ts`):
 
 - they swell as each gust front passes, and louder as hard as the weather blows;
 - the rain is heard only as hard as the weather rains: a zone's `rain` bed is its level in a downpour;
 - a gust rushes past as a sweep of filtered noise;
 - where leaves blow, it rustles them.
+
+The sounds of uneasy moments (`dread.ts`) are heard around the head as the ears themselves hear it
+(`aroundTheHead` in `soundEvents.ts`, an HRTF panner), so on headphones a breath or a whisper seems to come
+from just beside or behind you. How often each comes from behind is `uneasyBearings` in `AudioEngine.ts`.
 
 Thunder follows each strike of lightning as long after the flash as sound takes to come that far
 (`thunder.ts`). A near strike cracks and rolls, a far one only rumbles, duller and quieter the further it
@@ -49,6 +54,7 @@ stands in.
 Each step is a recorded step on that kind of floor (`footsteps.ts`), a different take from the last:
 
 - a harder step is louder, brighter and a little quicker, and a creeping one soft and dull (`stepTouch`);
+- each foot is heard a little to its own side, the left to the left (`side`);
 - a wet foot dulls it, and adds its slaps, squelches and drips (`wetStep` in `water.ts`);
 - someone else's echoing step plays lower and further off, more of it heard through the hall.
 
@@ -79,9 +85,10 @@ Where the mood lets them, places hold sounds that were recorded rather than made
   a worn 78, or a crowd as if from a broadcast. A gramophone's needle crackles in the groove and a radio
   hisses with static. When the song ends, the record runs on in silence a moment and starts again.
 - **Statues murmuring.** Statues standing together murmur like a crowd far off, dulled and echoing.
-- **Whispers.** In eerie and creepy places, voices whisper for a few seconds from somewhere close by.
-- **Birds far off.** Out in the open, and faintly through walls in some places indoors, birds sing in
-  the distance. Crows take over where the mood darkens.
+- **Whispers.** In eerie and creepy places, voices whisper for a few seconds from somewhere close by,
+  anywhere around the head, behind as often as in front (`aroundTheHead`).
+- **Birds far off.** Out in the open, birds sing in the distance, and never indoors. Crows take over where
+  the mood darkens.
 
 The darker the mood, the more of it is worn. It plays slowed and wavering, and a set may whisper instead of
 playing.
@@ -130,17 +137,17 @@ others together. **Never edit `design/musicLibrary.ts` by hand**: the import wri
 `MusicDirector.ts` plays them:
 
 - **A moment.** Music comes only when something asks for it (`musicMoments.ts`), and only by chance:
-  - sitting, lying back or leaning on a rail for a while;
-  - reaching a zone not reached before this session;
+  - sitting, lying back, leaning on a rail or standing still for ten seconds;
+  - reaching a zone not reached before this session, even two minutes into a rest;
   - a zone turning to a mood whose music is clearly different;
   - wandering one zone for six minutes with no music.
 - **A piece.** At such a moment it picks the passage that best suits the place and fades it in. It plays a
   piece of a minute or two, carrying on into the clip's next passage while that still suits.
-- **A rest.** It then fades to silence, never into another track. No moment brings music for the next
-  eight to fifteen minutes, so most of the time there is only the ambience.
+- **A rest.** It then fades to silence, never into another track. No moment but a new zone brings music
+  for the next five to ten minutes, so most of the time there is only the ambience.
 - **A change of place.** Settle somewhere the piece does not suit and it fades out early. Recordings heard
   lately are passed over for a while.
-- **The session.** No music comes in the first four minutes. A session starts quieter and opens out over its
+- **The session.** No music comes in the first two minutes. A session starts quieter and opens out over its
   first ten.
 - **Strange wings.** Where the world is strange (`design/strangeness.ts`, the same noise the oddities
   follow), the rests shorten, the dreamier recordings are favoured and the tape runs slightly slow.

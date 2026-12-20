@@ -73,36 +73,35 @@ export const sampleConfig = {
     /** Seconds a thing takes to fade in as it comes into reach, or out as it leaves. */
     fade: 1.5,
     /**
-     * The distant birds: how loud they are at their loudest, and how much of them each zone hears. Indoors
-     * they are dulled below `indoorHertz`, as if through a window a long way off.
+     * The distant birds: how loud they are at their loudest, and how much of them each zone hears. They are
+     * heard only out in the open, never indoors.
      */
     birds: {
         level: 0.22,
-        indoorHertz: 1100,
         zones: {
-            spa: 0.15,
+            spa: 0,
             service: 0,
-            nightPools: 0.1,
-            sauna: 0.1,
-            poolrooms: 0.2,
-            office: 0.05,
-            hotel: 0.1,
-            palace: 0.15,
-            brutalist: 0.1,
-            parking: 0.05,
+            nightPools: 0,
+            sauna: 0,
+            poolrooms: 0,
+            office: 0,
+            hotel: 0,
+            palace: 0,
+            brutalist: 0,
+            parking: 0,
             arcade: 0,
             street: 0.6,
             alley: 0.4,
             megablock: 0.4,
             sewer: 0,
-            amberHalls: 0.15,
+            amberHalls: 0,
             field: 1,
             desert: 0.3,
             canyon: 0.5,
             forest: 1,
             cave: 0,
-            megastructure: 0.05,
-            furnitureStore: 0.05,
+            megastructure: 0,
+            furnitureStore: 0,
             fair: 0.6,
             bedroom: 0,
             realBedroom: 0,

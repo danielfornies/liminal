@@ -31,7 +31,7 @@ stand-in asks for them (`MaterialLibrary.prepare`), on a pool of workers that la
    (`textures/textureWorker.ts`). Give it a `seed` no other texture in the catalog uses, and set
    `repeatMeters` to the metres one repeat covers.
 3. If one can stand on it, give it a `footstep` (or list it in `footstepSurfaceOf`). If you leave both out,
-   the floor below it is heard.
+   the floor just below it is heard, or, with none within reach, the zone's usual floor.
 4. A material the zone's shell uses is named in the zone's `materials`, or in one of its `finishes`;
    anything else, by the prop or element that draws it.
 

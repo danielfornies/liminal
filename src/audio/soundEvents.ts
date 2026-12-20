@@ -20,6 +20,27 @@ export type Voice = (
 
 const randomPan = () => Math.random() * 1.6 - 0.8;
 
+/**
+ * Places a sound around the head as the ears themselves hear it (HRTF), so on headphones it seems to come
+ * from beside or behind rather than from between the ears. `bearing` is in radians from straight ahead,
+ * positive to the right and π straight behind, and `elevation` in radians above the ears. Distance changes
+ * nothing: a sound's own level says how near it is.
+ */
+export const aroundTheHead = (context: BaseAudioContext, bearing: number, elevation = 0): PannerNode =>
+    new PannerNode(context, {
+        panningModel: 'HRTF',
+        rolloffFactor: 0,
+        positionX: Math.sin(bearing) * Math.cos(elevation),
+        positionY: Math.sin(elevation),
+        positionZ: -Math.cos(bearing) * Math.cos(elevation),
+    });
+
+/** The bearing of `pan`, from -1 (left) to 1 (right), turned through the front or, `behind`, through the back. */
+export const bearingOf = (pan: number, behind: boolean): number => {
+    const ahead = (Math.max(-1, Math.min(1, pan)) * Math.PI) / 2;
+    return behind ? (pan < 0 ? -Math.PI : Math.PI) - ahead : ahead;
+};
+
 /** Seconds until the next of a random stream of events happening `perSecond` times a second on average. */
 export const nextInterval = (perSecond: number): number => -Math.log(1 - Math.random()) / perSecond;
 

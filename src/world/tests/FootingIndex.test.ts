@@ -57,6 +57,10 @@ describe('FootingIndex', () => {
     test('hears through materials nobody stands on', () => {
         expect(index.surfaceAt([11, 1], 0.05)).toBe('tile');
     });
+
+    test('never hears the storey below for the floor underfoot', () => {
+        expect(index.surfaceAt([1, 1], 3)).toBeUndefined();
+    });
 });
 
 describe('every archetype', () => {

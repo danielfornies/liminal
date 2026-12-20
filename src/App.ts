@@ -17,6 +17,7 @@ import { wallFacePoint } from './construction/edgeFrame';
 import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
 import { moodOf } from './design/moods';
+import { musicMoments } from './design/music';
 import type { OddityId } from './design/oddities';
 import { type Dream, defaultDream, defaultPreset, stepId } from './design/presets';
 import { type Programme, programmeOf, sampleConfig } from './design/samples';
@@ -566,7 +567,8 @@ export class App {
         const strangeness = strangenessAt(this.layout.seed, focus);
         const record = this.layout.chunk(here);
         const mood = moodOf(record);
-        this.audio.update(zone, strangeness, mood, this.repose !== undefined);
+        const standingStill = this.input.locked && this.player.speed < musicMoments.resting.stillSpeed;
+        this.audio.update(zone, strangeness, mood, this.repose !== undefined || standingStill);
         const sky = this.weatherSpells.update(deltaSeconds, { zone: record.zone, archetype: record.archetype, mood });
         this.weatherState = sky.state;
         this.audio.emitters(this.heardEmitters(focus));

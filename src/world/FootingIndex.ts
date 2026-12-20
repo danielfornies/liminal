@@ -5,6 +5,11 @@ import type { FootstepSurface } from '../types/world';
 
 /** How far above the feet a surface may lie and still be what they stand on: a rug, a mesh ground's facets. */
 const reachAbove = 0.2;
+/**
+ * How far below the feet a surface may lie and still be what they stand on, so a floor without a sound of
+ * its own is not heard as the storey under it.
+ */
+const reachBelow = 0.6;
 /** Faces tilted less than this from level (as the y of their normal) can be stood on. */
 const minimumUpward = 0.5;
 const cellMeters = 1;
@@ -48,7 +53,13 @@ export class FootingIndex {
         let bestHeight = Number.NEGATIVE_INFINITY;
         for (const footing of cell) {
             const height = heightOn(footing, x, z);
-            if (height === undefined || height > feet + reachAbove || height <= bestHeight) continue;
+            if (
+                height === undefined ||
+                height > feet + reachAbove ||
+                height < feet - reachBelow ||
+                height <= bestHeight
+            )
+                continue;
 
             best = footing.surface;
             bestHeight = height;

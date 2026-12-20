@@ -1,5 +1,5 @@
 import { moodConfig } from '../design/moods';
-import { musicConfig, musicMoments } from '../design/music';
+import { type MusicMoment, musicConfig, musicMoments } from '../design/music';
 import { musicLibrary } from '../design/musicLibrary';
 import { clamp } from '../shared/math';
 import type { MusicTrack } from '../types/music';
@@ -68,8 +68,11 @@ export class MusicDirector {
     private readonly unavailable = new Set<string>();
     private readonly moments = new MusicMoments();
     private piece?: Piece;
-    /** No moment brings a piece before this time. */
+    /** No moment brings a piece before this time: the session's opening silence, or the way out found. */
     private quietUntil: number;
+    /** When the last piece fell silent, and until when the rest after it lasts. */
+    private restFrom = Number.NEGATIVE_INFINITY;
+    private restUntil = 0;
     private place?: string;
     private placeSince = 0;
     private lastCheck = 0;
@@ -101,7 +104,10 @@ export class MusicDirector {
         const now = this.context.currentTime;
         this.bus.gain.setTargetAtTime(on ? musicConfig.volume : 0, now, 0.6);
         if (!on && this.piece) this.fadeOut(this.piece, 1.5);
-        if (on && !this.piece) this.quietUntil = Math.min(this.quietUntil, now);
+        if (on && !this.piece) {
+            this.quietUntil = Math.min(this.quietUntil, now);
+            this.restUntil = Math.min(this.restUntil, now);
+        }
     }
 
     /**
@@ -123,7 +129,7 @@ export class MusicDirector {
         const moment = this.moments.observe(place, resting, now);
         const { piece } = this;
         if (!piece) {
-            if (!moment || !this.on || now < this.quietUntil) return;
+            if (!moment || !this.on || !this.rested(moment, now)) return;
 
             const chance = musicMoments[moment].chance * moodConfig.traits[place.mood].music;
             if (crowdedFor === undefined && Math.random() < chance) this.begin(situation);
@@ -144,6 +150,13 @@ export class MusicDirector {
         if (presence < threshold) this.crowdedSince = undefined;
         else this.crowdedSince ??= now;
         return this.crowdedSince === undefined ? undefined : now - this.crowdedSince;
+    }
+
+    /** Whether the silence since the last piece is long enough for `moment` to bring another. */
+    private rested(moment: MusicMoment, now: number): boolean {
+        const odds = musicMoments[moment];
+        if (now < this.quietUntil) return false;
+        return now >= this.restUntil || ('rest' in odds && now >= this.restFrom + odds.rest);
     }
 
     /** Fades out for good: the way out has been found. */
@@ -253,7 +266,8 @@ export class MusicDirector {
         if (this.piece !== piece) return;
         this.piece = undefined;
         const rest = within(musicConfig.rest, Math.random) * (1 - musicConfig.strangeRest * strangeness);
-        this.quietUntil = Math.max(this.quietUntil, this.context.currentTime + seconds + rest);
+        this.restFrom = this.context.currentTime + seconds;
+        this.restUntil = Math.max(this.restUntil, this.restFrom + rest);
     }
 
     private rampTo(deck: Deck, target: number, seconds: number): void {

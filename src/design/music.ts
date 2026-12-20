@@ -14,11 +14,14 @@ export const musicConfig = {
     targetLoudness: -20,
     levelling: 0.6,
     /** Silence at the start of a session before any moment can bring a piece. */
-    firstPiece: 240,
+    firstPiece: 120,
     /** How long a piece plays before it fades, unless its passage ends first or carries on into the next. */
     piece: [80, 160] as [number, number],
-    /** Silence after a piece before any moment brings another. Strange wings shorten it by up to `strangeRest`. */
-    rest: [480, 900] as [number, number],
+    /**
+     * Silence after a piece before any moment brings another, unless the moment has a shorter `rest` of its
+     * own (`musicMoments`). Strange wings shorten it by up to `strangeRest`.
+     */
+    rest: [300, 600] as [number, number],
     strangeRest: 0.4,
     fadeIn: 10,
     fadeOut: 12,
@@ -43,17 +46,18 @@ export const musicConfig = {
 
 /**
  * The moments that may bring a piece, each at its `chance` times the place's mood's `music` trait, and only
- * once the rest after the last piece is over:
+ * once the rest after the last piece is over, or `rest` seconds of it where a moment gives its own:
  *
- * - `resting`: sitting, lying back or leaning on a rail for `after` seconds;
+ * - `resting`: sitting, lying back, leaning on a rail, or standing still (slower than `stillSpeed` metres a
+ *   second), for `after` seconds;
  * - `newZone`: reaching a zone not reached before this session;
  * - `moodShift`: a zone turning to a mood whose music lies at least `least` away (`moodDistance`);
  * - `lingering`: wandering one zone for `after` seconds with no music.
  */
 export const musicMoments = {
-    resting: { chance: 0.75, after: 20 },
-    newZone: { chance: 0.55 },
-    moodShift: { chance: 0.45, least: 0.1 },
+    resting: { chance: 0.75, after: 10, stillSpeed: 0.1 },
+    newZone: { chance: 0.85, rest: 120 },
+    moodShift: { chance: 0.6, least: 0.1 },
     lingering: { chance: 0.6, after: 360 },
 } as const;
 

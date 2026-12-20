@@ -15,14 +15,14 @@ type Floor = Exclude<FootstepSurface, 'water'>;
 type StepVoice = { level: number; reverb: number; ground: 'hard' | 'soft' | 'loose' };
 
 const footstepVoices = {
-    tile: { level: 0.42, reverb: 1.2, ground: 'hard' },
-    concrete: { level: 0.42, reverb: 1, ground: 'hard' },
-    wood: { level: 0.45, reverb: 0.8, ground: 'hard' },
-    carpet: { level: 0.22, reverb: 0.25, ground: 'soft' },
-    metal: { level: 0.36, reverb: 1.2, ground: 'hard' },
-    sand: { level: 0.26, reverb: 0.15, ground: 'loose' },
-    gravel: { level: 0.32, reverb: 0.4, ground: 'loose' },
-    grass: { level: 0.24, reverb: 0.15, ground: 'loose' },
+    tile: { level: 0.26, reverb: 1.2, ground: 'hard' },
+    concrete: { level: 0.26, reverb: 1, ground: 'hard' },
+    wood: { level: 0.28, reverb: 0.8, ground: 'hard' },
+    carpet: { level: 0.14, reverb: 0.25, ground: 'soft' },
+    metal: { level: 0.22, reverb: 1.2, ground: 'hard' },
+    sand: { level: 0.16, reverb: 0.15, ground: 'loose' },
+    gravel: { level: 0.2, reverb: 0.4, ground: 'loose' },
+    grass: { level: 0.15, reverb: 0.15, ground: 'loose' },
 } as const satisfies Record<Floor, StepVoice>;
 
 /** The floor a puddle lies on, heard through the water over it. */
@@ -45,6 +45,9 @@ const stepTouch = {
     stranger: 0.88,
     /** Seconds from the heel striking until the foot lifts off a walking step. */
     lift: 0.16,
+    /** How far each foot is heard to its own side, from 0 (the middle) to 1, and how much that varies. */
+    side: 0.2,
+    sideJitter: 0.05,
 } as const;
 
 /** A step heard again a moment after the player's own, as if someone else's: when, from where, and how loud. */
@@ -90,14 +93,15 @@ export const playFootstep = (
     if (!take) return;
 
     const voice: StepVoice = footstepVoices[floor];
-    const { walking, loudness, dullest, brightest, quickening, wetDulling, stranger, lift } = stepTouch;
+    const { walking, loudness, dullest, brightest, quickening, wetDulling, stranger, lift, side, sideJitter } =
+        stepTouch;
     const wet = clamp(puddle ? Math.max(step.wetness, 0.8) : step.wetness, 0, 1);
     const hardness = clamp(intensity, 0, 1);
     const pace = (hardness - walking) / (1 - walking);
     const rate = (1 + quickening * pace) * jitter(0.04) * (echo ? stranger : 1);
     const level = voice.level * (intensity / walking) ** loudness * jitter(0.1) * (echo?.level ?? 1);
     // Each foot lands a little to its own side; more of someone else's step is heard through the hall.
-    const pan = echo ? echo.pan : step.foot * (0.1 + Math.random() * 0.06);
+    const pan = echo ? echo.pan : step.foot * side * jitter(sideJitter / side);
     const reverb = voice.reverb * (echo ? 2.2 : 1);
     const delay = echo?.delay ?? 0;
     const brightness = (dullest + (brightest - dullest) * hardness ** 1.5) * (1 - wetDulling * wet);

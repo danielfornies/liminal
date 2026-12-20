@@ -1,12 +1,11 @@
 import type { SampleId } from '../design/sampleLibrary';
 import { type Programme, presenceOf, sampleConfig, samplesFor } from '../design/samples';
-import { zones } from '../design/zones';
 import { clamp, lerp } from '../shared/math';
 import type { Mood } from '../types/moods';
 import type { EmitterKind } from '../types/samples';
 import type { ZoneId } from '../types/world';
 import { filter, gain, type NoiseBank } from './soundBeds';
-import { nextInterval, type Output, type Placement } from './soundEvents';
+import { aroundTheHead, nextInterval, type Output, type Placement } from './soundEvents';
 
 /**
  * Something sounding within earshot: what it plays, where it is as the player hears it, and how far off in
@@ -23,8 +22,8 @@ type EmitterVoice = {
     stop: () => void;
 };
 
-/** The bed of distant birds: which recording, how loud, and how dulled. */
-type BirdBed = { id: SampleId; level: GainNode; dull: BiquadFilterNode; stop: () => void };
+/** The bed of distant birds: which recording, and how loud. */
+type BirdBed = { id: SampleId; level: GainNode; stop: () => void };
 
 /**
  * AAC files open with a little silence the encoder primes itself with, and end padded with more. Loops skip
@@ -235,12 +234,10 @@ export class RecordedSounds {
         const envelope = gain(context, 0);
         envelope.gain.setTargetAtTime(level / (1 + away * 0.3), now, length / 6);
         envelope.gain.setTargetAtTime(0, now + length * 0.65, length / 8);
-        const panner = context.createStereoPanner();
-        panner.pan.value = between(-0.9, 0.9);
         source
             .connect(filter(context, 'lowpass', 7000 / (1 + away * 0.25)))
             .connect(envelope)
-            .connect(panner)
+            .connect(aroundTheHead(context, between(-Math.PI, Math.PI), between(-0.1, 0.25)))
             .connect(this.room);
         source.start(now, between(primingSeconds, buffer.duration - length - primingSeconds), length + 0.5);
         this.whisperEnds = Math.max(this.whisperEnds, now + length);
@@ -252,9 +249,8 @@ export class RecordedSounds {
      */
     private singBirds(zone: ZoneId, mood: Mood): void {
         const now = this.context.currentTime;
-        const { level, indoorHertz, zones: zoneBirds } = sampleConfig.birds;
+        const { level, zones: zoneBirds } = sampleConfig.birds;
         const loudness = level * zoneBirds[zone] * sampleConfig.moods[mood].birds;
-        const indoors = zones[zone].enclosure === 'indoor';
         if (mood !== this.birdMood && loudness > 0) {
             this.birdMood = mood;
             const suited = samplesFor('birds', mood);
@@ -270,15 +266,13 @@ export class RecordedSounds {
         if (!this.birds) return;
 
         this.birds.level.gain.setTargetAtTime(loudness, now, 2);
-        this.birds.dull.frequency.setTargetAtTime(indoors ? indoorHertz : 12000, now, 2);
     }
 
     private startBirds(id: SampleId, buffer: AudioBuffer): BirdBed {
         const { source, stop } = this.play(buffer, 0);
         const level = gain(this.context, 0);
-        const dull = filter(this.context, 'lowpass', 12000);
-        source.connect(dull).connect(level).connect(this.open);
-        return { id, level, dull, stop };
+        source.connect(level).connect(this.open);
+        return { id, level, stop };
     }
 
     private fadeBirds(now: number): void {

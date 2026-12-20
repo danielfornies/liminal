@@ -13,6 +13,8 @@ import { PlayerSounds } from './playerSounds';
 import { type HeardEmitter, RecordedSounds } from './RecordedSounds';
 import { bedVoices, filter, gain, makeBed, type NoiseBank, noiseBuffer, stereoLoop } from './soundBeds';
 import {
+    aroundTheHead,
+    bearingOf,
     crackle,
     distantEvents,
     nextInterval,
@@ -50,6 +52,8 @@ export type HeardWeather = { gust: number; windHere: number; wind: number; rain:
 const weatherVoice = {
     /** The wind bed's level, scaled between a lull and the height of a gust, then by how hard the weather blows. */
     windBed: [0.5, 1.5],
+    /** Indoors the wind bed is a steady draught at this much of its level, whatever blows outside. */
+    draught: 0.7,
     /** The loudest the weather makes the wind, against its usual. */
     gale: 1.8,
     /** The rain bed's level in a downpour; it falls silent as the rain stops. */
@@ -73,6 +77,18 @@ export type UneasySound =
     | { kind: 'breath' | 'whisper' | 'knock' | 'runner'; pan: number }
     | { kind: 'slam'; pan: number; near: number }
     | { kind: 'swell' | 'ringing'; seconds: number };
+
+/**
+ * Where each placed sound of an uneasy moment is heard around the head: the chance it comes from behind
+ * rather than in front, and how far above the ears, in radians. The swell and the ringing stay inside it.
+ */
+const uneasyBearings = {
+    breath: { behind: 0.75, elevation: 0.15 },
+    whisper: { behind: 0.6, elevation: 0.1 },
+    knock: { behind: 0.35, elevation: 0 },
+    runner: { behind: 0.5, elevation: 0 },
+    slam: { behind: 0.5, elevation: 0.05 },
+} as const satisfies Record<Extract<UneasySound, { pan: number }>['kind'], { behind: number; elevation: number }>;
 
 export type { StepEcho } from './footsteps';
 
@@ -228,11 +244,11 @@ export class AudioEngine {
         if (now - this.lastWeather < 0.1) return;
 
         this.lastWeather = now;
-        const { windBed, gale, rainBed, rush, rustle, follow } = weatherVoice;
+        const { windBed, draught, gale, rainBed, rush, rustle, follow } = weatherVoice;
         const blowing = Math.min(gale, Math.sqrt(wind));
-        this.bedScales
-            .get('wind')
-            ?.gain.setTargetAtTime((windBed[0] + (windBed[1] - windBed[0]) * gust) * blowing, now, follow);
+        const indoors = this.zone !== undefined && zones[this.zone].enclosure === 'indoor';
+        const windLevel = indoors ? draught : (windBed[0] + (windBed[1] - windBed[0]) * gust) * blowing;
+        this.bedScales.get('wind')?.gain.setTargetAtTime(windLevel, now, follow);
         this.bedScales.get('rain')?.gain.setTargetAtTime(rainBed * rain, now, follow * 3);
         gustVoice.level.gain.setTargetAtTime(rush.level * windHere * gust * gust * blowing, now, follow);
         gustVoice.band.frequency.setTargetAtTime(rush.hertz[0] + (rush.hertz[1] - rush.hertz[0]) * gust, now, follow);
@@ -339,7 +355,11 @@ export class AudioEngine {
         const { context, noise } = this;
         if (!context || !noise) return;
 
-        const out = this.output;
+        if (sound.kind === 'swell') return swell(context, this.output, sound.seconds);
+        if (sound.kind === 'ringing') return ringing(context, this.output, sound.seconds);
+
+        const { behind, elevation } = uneasyBearings[sound.kind];
+        const out = this.around(Math.random() < behind, elevation);
         switch (sound.kind) {
             case 'breath':
                 return breath(context, out, noise, sound.pan);
@@ -351,11 +371,20 @@ export class AudioEngine {
                 return runner(context, out, noise, sound.pan);
             case 'slam':
                 return slam(context, out, noise, sound.pan, sound.near);
-            case 'swell':
-                return swell(context, out, sound.seconds);
-            case 'ringing':
-                return ringing(context, out, sound.seconds);
         }
+    }
+
+    /**
+     * Like `output`, but heard around the head (`aroundTheHead`): each sound's pan turns it through the front
+     * or, `behind`, through the back, `elevation` radians above the ears. The hall's echo stays all around.
+     */
+    private around(behind: boolean, elevation: number): Output {
+        return (node, reverbFactor, pan = 0) => {
+            if (!this.master || !this.reverbSend || !this.context) return;
+
+            node.connect(aroundTheHead(this.context, bearingOf(pan, behind), elevation)).connect(this.master);
+            node.connect(gain(this.context, reverbFactor)).connect(this.reverbSend);
+        };
     }
 
     /** A slow, open chord swelling and fading through the reverb: the way out. */
@@ -384,7 +413,7 @@ export class AudioEngine {
     /**
      * Plays the accents of the zone's beds and its distant events as their time comes, and lets the music
      * follow the place; `strangeness` (0 to 1) is how much the world frays here, `mood` how it feels, and
-     * `resting` whether the player is sitting, lying back or leaning on a rail.
+     * `resting` whether the player keeps still: sitting, lying back, leaning on a rail or standing.
      */
     update(zone: ZoneId, strangeness: number, mood: Mood, resting: boolean): void {
         const { context, noise } = this;
