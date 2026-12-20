@@ -62,6 +62,10 @@ Then see it with the `view-in-game` skill (`?archetype=<archetypeId>`), from mor
 openings on every side and at the light. A room that is walkable in the test but reads wrong in the game is
 not done.
 
+Last, photograph it for the title card's gallery of places. With `pnpm develop` running, run
+`node scripts/thumbnails/capture.ts --missing`, and commit the new `public/thumbnails/<archetypeId>.webp`.
+Retake a changed room with `--rooms <archetypeId>`.
+
 ## 4. Document it
 
 Add it to the place's entry in `src/design/archetypes/AGENTS.md`, in the voice of the rest. If it climbs,

@@ -33,13 +33,13 @@ const growths: Partial<Record<MaterialKey, Growth>> = {
         edgeGrass: 0.5,
         tuft: 'grassTuft',
         height: [0.25, 0.55],
-        sward: 6,
+        sward: 11,
         moss: 0.14,
         stray: { fern: 0.12, tree: 0.04, kinds: { birch: 3, conifer: 2, aspen: 1, dead: 1 } },
     },
-    grass: { grass: 0.35, edgeGrass: 0.45, tuft: 'grassTuft', height: [0.2, 0.45], sward: 7, moss: 0 },
-    fairGround: { grass: 0.04, edgeGrass: 0.2, tuft: 'grassTuft', height: [0.2, 0.4], sward: 1, moss: 0 },
-    sand: { grass: 0.06, edgeGrass: 0.2, tuft: 'dryTuft', height: [0.2, 0.45], sward: 2, moss: 0 },
+    grass: { grass: 0.35, edgeGrass: 0.45, tuft: 'grassTuft', height: [0.2, 0.45], sward: 16, moss: 0 },
+    fairGround: { grass: 0.04, edgeGrass: 0.2, tuft: 'grassTuft', height: [0.2, 0.4], sward: 3, moss: 0 },
+    sand: { grass: 0.06, edgeGrass: 0.2, tuft: 'dryTuft', height: [0.2, 0.45], sward: 4, moss: 0 },
     canyonSand: { grass: 0.006, edgeGrass: 0.05, tuft: 'dryTuft', height: [0.2, 0.4], sward: 0, moss: 0 },
 };
 
@@ -53,9 +53,9 @@ const coverConfig = {
     /** Metres across a drift of grass and the bare patch beside it. */
     driftMeters: 7,
     /** How tall a sward grows, as a share of the tufts of its ground. */
-    swardHeight: 0.6,
-    /** How wide a tuft of sward spreads, as a multiple of its height. */
-    swardBreadth: [1.8, 2.8],
+    swardHeight: 0.7,
+    /** How wide a wisp of sward spreads at its top, as a multiple of its height. */
+    swardBreadth: [1, 1.5],
     /** The share of a drift's sward that stands as stubble between drifts. */
     stubble: 0.25,
 } as const;
@@ -128,8 +128,8 @@ const addTussock = (context: ChunkContext, random: SeededRandom, point: Vec2, gr
 };
 
 /**
- * Sward round `point`, as thick as the drift and a stubble between drifts: short, spreading tufts of two
- * cards each, scattered over the spot wherever the ground is open.
+ * Sward round `point`, as thick as the drift and a stubble between drifts: short wisps of two cards each,
+ * scattered over the spot wherever the ground is open.
  */
 const addSward = (context: ChunkContext, random: SeededRandom, point: Vec2, growth: Growth, drift: number): void => {
     const { spacing, swardHeight, swardBreadth, stubble } = coverConfig;

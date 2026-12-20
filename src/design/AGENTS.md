@@ -135,6 +135,8 @@ winds out for 36 to 46 chunks to a far end, and the exit waits there:
   - Each chunk takes its step at its own place on the band, not at its district's centre, so no step is
     passed by. Steps give way over a short `stepBlend`.
   - The back-of-house still runs between unrelated indoor places.
+  - The title card chooses steps from a gallery (`ui/DreamGallery.ts`): every place in `stepZones`, kin
+    together, then its rooms (`roomsOf`), each pictured by a photograph in `public/thumbnails/`.
 - **Dead ends.** Off the band's sides hang blind ways, a few rooms deep. They sometimes turn once and
   sometimes end in a chamber of four rooms. Each opens onto the band by one narrow door, always hung and
   always shut: a plain steel door indoors, a gate in the open, easy to pass by on the way on. A dead end is
@@ -184,11 +186,16 @@ The world is not one floor. `elevation.ts` gives every chunk the world height of
 - **Open land rolls** (`land`): a long tilt, broad hills and winding valleys, one surface over the whole
   world, so neighbouring chunks of field or desert meet wherever they touch. Near a built place the ground
   bends to meet its doorways, over a longer slope the further it has to come. An archetype's pads (pools,
-  ruins, swing sets) are levelled into the hill.
+  ruins, swing sets) are levelled into the hill. Near a chunk's border the land cannot level all the way, so
+  a bank of earth runs from the ground at the edge of a hole down to what fills it (`addHoleBanks` in
+  `construction/shell.ts`).
 - **Grounds run into one another.** Where the sand of the desert meets the leaf litter of a wood, the line
   between them wanders a few metres either side of the chunk border, in tongues and islands, and the two
   chunks agree on it (`soilAt` in `construction/terrain.ts`). A wall between them keeps each to its own.
-  Then the ground grows what it grows (`groundCover.ts`):
+  Over the last couple of metres either side, each lays ragged patches of itself over the other, thicker
+  towards the line, so one gives way to the next instead of along a cut (`buildFringes` in
+  `construction/shell.ts`, a `…Fringe` material beside each ground). Then the ground grows what it grows
+  (`groundCover.ts`):
   - grass in drifts a few metres across, laid out over the whole world so they run on across chunk
     borders (`driftAt`), and thick at the edge of a wood where the light gets in. In a drift, tussocks of
     tall tufts crowd together over a low sward of short ones (`sward` in each ground's growth), and between

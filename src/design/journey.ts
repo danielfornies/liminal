@@ -202,7 +202,7 @@ const familyStretch = (id: FamilyId): Stretch => {
 };
 
 /** The family whose districts hold a zone most, by its share of them. */
-const homeFamily = (zone: ZoneId): FamilyId => {
+export const homeFamily = (zone: ZoneId): FamilyId => {
     const share = (id: FamilyId) => {
         const districts: ZoneOdds = regionConfig.families[id].zones;
         const total = Object.values(districts).reduce((sum: number, weight) => sum + (weight ?? 0), 0);

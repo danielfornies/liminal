@@ -1,14 +1,13 @@
-import { parseSteps, stepSeparator, stepWords } from '../design/dreamSteps';
 import {
     type Dream,
     defaultPreset,
     type PresetId,
     presetDream,
     presetIds,
-    stepId,
     worldPreset,
 } from '../design/presets';
 import { clamp } from '../shared/math';
+import { CustomDreamEditor } from './CustomDreamEditor';
 import { element } from './dom';
 
 export type TitleScreenActions = { enter: () => void; newWorld: (seedText: string, dream: Dream) => void };
@@ -16,9 +15,6 @@ export type TitleScreenActions = { enter: () => void; newWorld: (seedText: strin
 /** What the dream dial can be set to: each preset, then a dream of places named one by one. */
 type DreamChoice = PresetId | 'custom';
 const dreamChoices: readonly DreamChoice[] = [...presetIds, 'custom'];
-
-/** The most completions offered at once for the word being typed. */
-const suggestionLimit = 60;
 
 const controls = [
     ['WASD', 'walk'],
@@ -86,39 +82,21 @@ export class TitleScreen {
     });
     private readonly enterButton = element('button', { text: 'Enter', attributes: { disabled: '' } });
     private readonly presetButton = element('button', { className: 'preset' });
-    private readonly stepsInput = element('input', {
-        attributes: {
-            type: 'text',
-            spellcheck: 'false',
-            autocomplete: 'off',
-            list: 'dream-steps',
-            placeholder: 'spa, hotel, grandPool, desert',
-            'aria-label': 'The places of a custom dream, in order: zones or rooms, separated by commas',
-        },
-    });
-    private readonly stepsList = element('datalist', { attributes: { id: 'dream-steps' } });
-    private readonly stepsNote = element('span', { className: 'note', attributes: { 'aria-live': 'polite' } });
-    private readonly stepsRow = element('label', { className: 'setting steps' }, [
-        element('span', { text: 'places' }),
-        element('span', { className: 'field' }, [this.stepsInput, this.stepsNote]),
-        this.stepsList,
-    ]);
+    private readonly custom: CustomDreamEditor;
     private choice: DreamChoice;
 
     constructor(parent: HTMLElement, seed: number, dream: Dream, actions: TitleScreenActions) {
         this.seedInput.value = String(seed);
         this.choice = dream.kind === 'custom' ? 'custom' : dream.kind === 'preset' ? dream.preset : defaultPreset;
-        if (dream.kind === 'custom') this.stepsInput.value = dream.steps.map(stepId).join(', ');
+        this.custom = new CustomDreamEditor(dream.kind === 'custom' ? dream.steps : []);
         this.showPreset();
-        this.showSteps();
         const newWorldButton = element('button', { text: 'New world' });
         this.enterButton.addEventListener('click', actions.enter);
         newWorldButton.addEventListener('click', () => {
             const chosen = this.chosenDream();
             if (chosen) actions.newWorld(this.seedInput.value, chosen);
-            else this.stepsInput.focus();
+            else this.custom.openGallery();
         });
-        this.stepsInput.addEventListener('input', () => this.showSteps());
         this.presetButton.addEventListener('click', () => this.stepPreset(1));
         this.presetButton.addEventListener('keydown', (event) => {
             const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
@@ -133,7 +111,7 @@ export class TitleScreen {
                 this.progress,
                 element('div', { className: 'buttons' }, [this.enterButton, newWorldButton]),
                 element('div', { className: 'setting dream' }, [element('span', { text: 'dream' }), this.presetButton]),
-                this.stepsRow,
+                this.custom.element,
                 element('label', { className: 'setting seed' }, [element('span', { text: 'seed' }), this.seedInput]),
             ]),
             element(
@@ -141,6 +119,7 @@ export class TitleScreen {
                 { className: 'controls' },
                 controls.flatMap(([key, action]) => [element('dt', { text: key }), element('dd', { text: action })]),
             ),
+            this.custom.gallery.element,
         ]);
         parent.append(this.root);
     }
@@ -154,41 +133,14 @@ export class TitleScreen {
 
     /** The dream a new world will be, or undefined while a custom dream names no place yet. */
     private chosenDream(): Dream | undefined {
-        if (this.choice !== 'custom') return presetDream(this.choice);
-
-        const { steps } = parseSteps(this.stepsInput.value);
-        return steps.length ? { kind: 'custom', steps } : undefined;
+        return this.choice === 'custom' ? this.custom.dream : presetDream(this.choice);
     }
 
     private showPreset(): void {
         const name = this.choice === 'custom' ? 'Custom' : worldPreset(this.choice).name;
         this.presetButton.textContent = `‹ ${name} ›`;
         this.presetButton.setAttribute('aria-label', `Dream of a new world: ${name}. Press to change.`);
-        this.stepsRow.hidden = this.choice !== 'custom';
-    }
-
-    /**
-     * Says how many places the custom dream holds, or which words name none, and offers completions of the
-     * word being typed, each as the whole line it would make.
-     */
-    private showSteps(): void {
-        const text = this.stepsInput.value;
-        const { steps, unknown } = parseSteps(text);
-        const typing = text.split(stepSeparator).at(-1) ?? '';
-        const finished = unknown.filter((word) => word !== typing);
-        this.stepsNote.textContent = finished.length
-            ? `unknown: ${finished.join(', ')}`
-            : steps.length
-              ? `${steps.length} ${steps.length === 1 ? 'place' : 'places'}`
-              : '';
-        this.stepsNote.classList.toggle('unknown', finished.length > 0);
-
-        const before = text.slice(0, text.length - typing.length);
-        const lower = typing.toLowerCase();
-        const offered = stepWords.filter((word) => word.toLowerCase().startsWith(lower)).slice(0, suggestionLimit);
-        this.stepsList.replaceChildren(
-            ...offered.map((word) => element('option', { attributes: { value: `${before}${word}` } })),
-        );
+        this.custom.element.hidden = this.choice !== 'custom';
     }
 
     showProgress(fraction: number, message: string): void {

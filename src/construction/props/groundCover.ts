@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { tuftClumps } from '../../materials/textures/wildTextures';
 import type { SeededRandom } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
@@ -15,15 +16,15 @@ const moundProfile: Vec2[] = [
 ];
 
 /**
- * How a tuft spreads: `cards` of blades crossed at its middle, `width` across in metres. A low, wide tuft
- * of two cards is a stretch of sward, its blades as close as a lawn's.
+ * How a tuft spreads: `cards` of blades crossed at its middle, `width` across at their tops in metres. A
+ * low tuft of two cards is a wisp of sward.
  */
 type TuftSpread = { cards?: number; width?: number };
 
 /**
- * A tuft of grass at `position` on the ground, `height` tall: cards of blades crossed at its middle,
- * three unless its spread says otherwise, each showing its own stretch of the tuft's texture. Nothing stops
- * a body walking through it.
+ * A tuft of grass at `position` on the ground, `height` tall: cards crossed about its middle, three unless
+ * its spread says otherwise, each showing one clump of the texture's blades fanning up from a tight root.
+ * Nothing stops a body walking through it.
  */
 export const addGrassTuft = (
     context: ChunkContext,
@@ -31,21 +32,27 @@ export const addGrassTuft = (
     position: Vec2,
     height: number,
     material: Extract<MaterialKey, 'grassTuft' | 'dryTuft'>,
-    { cards = 3, width = height * random.range(0.9, 1.4) }: TuftSpread = {},
+    { cards = 3, width = height * random.range(0.95, 1.35) }: TuftSpread = {},
 ): void => {
-    const [x, z] = position;
     const ground = context.groundHeight(position) - rootDepth;
     const start = random.range(0, Math.PI);
     for (let card = 0; card < cards; card++) {
-        const angle = start + (card * Math.PI) / cards + random.range(-0.2, 0.2);
-        const [dx, dz] = [(Math.cos(angle) * width) / 2, (Math.sin(angle) * width) / 2];
-        // Splayed: the tops lean out a little from the middle of the tuft.
-        const [lx, lz] = [Math.sin(angle) * height * 0.12, -Math.cos(angle) * height * 0.12];
+        const angle = start + (card * Math.PI) / cards + random.range(-0.25, 0.25);
+        const [c, s] = [Math.cos(angle), Math.sin(angle)];
+        // Each card a little off the middle, so the tuft is never a perfect star from above.
+        const [x, z] = [
+            position[0] + random.range(-0.12, 0.12) * width,
+            position[1] + random.range(-0.12, 0.12) * width,
+        ];
+        const [dx, dz] = [(c * width) / 2, (s * width) / 2];
+        // Splayed: the tops lean out to one side or the other of the middle of the tuft.
+        const lean = random.pick([-1, 1]) * height * random.range(0.05, 0.18);
+        const [lx, lz] = [s * lean, -c * lean];
         const top = ground + height * random.range(0.85, 1.1);
-        const u = random.range(0, 1);
-        const span = (width / height) * 0.35;
+        const clump = random.integer(0, tuftClumps - 1);
+        const [u0, u1] = random.chance(0.5) ? [clump, clump + 1] : [clump + 1, clump];
         // Lit as if facing mostly up, so neither face of a card goes dark against the light.
-        const normal: Vec3 = [Math.sin(angle) * 0.3, 0.95, -Math.cos(angle) * 0.3];
+        const normal: Vec3 = [s * 0.3, 0.95, -c * 0.3];
         context.mesh.quad(
             material,
             [
@@ -56,10 +63,10 @@ export const addGrassTuft = (
             ],
             normal,
             [
-                [u, 0],
-                [u + span, 0],
-                [u + span, 1],
-                [u, 1],
+                [u0 / tuftClumps, 0],
+                [u1 / tuftClumps, 0],
+                [u1 / tuftClumps, 1],
+                [u0 / tuftClumps, 1],
             ],
         );
     }

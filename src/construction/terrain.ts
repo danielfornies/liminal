@@ -4,7 +4,7 @@ import type { MaterialKey } from '../materials/materialCatalog';
 import { closestOnSegment } from '../shared/geometry';
 import { clamp, smoothstep } from '../shared/math';
 import { hash, valueNoise } from '../shared/random';
-import type { GroundInfo } from '../types/chunk';
+import type { GroundInfo, Soils } from '../types/chunk';
 import type { Rect, Vec2 } from '../types/geometry';
 
 /**
@@ -50,24 +50,57 @@ const distanceOutside = (rect: Rect, [x, z]: Vec2): number =>
 export const isFlat = (shape: TerrainShape): boolean => !shape.ground;
 
 /**
- * What the open ground is at a chunk-local point: the ground of whichever chunk a point nudged by a slow
- * noise falls in, so sand and leaf litter run into one another in tongues and islands, not along the
- * chunk border. Every chunk works it out alike, so the line wanders on unbroken across the seam.
+ * Where a chunk-local point falls once nudged by a slow noise, in the same chunk-local metres: the line
+ * between two grounds runs along the chunk border in this nudged space, and wanders in the real one.
  */
-export const soilAt = (shape: TerrainShape, [x, z]: Vec2): MaterialKey | undefined => {
-    const soils = shape.ground?.soils;
-    if (!soils) return undefined;
-
+const nudged = (shape: TerrainShape, [x, z]: Vec2): Vec2 => {
     const [wx, wz] = [x + shape.origin[0], z + shape.origin[1]];
     const seed = hash(shape.seed, 'soil');
     const { reach, wavelength, ragged, raggedWavelength } = soilWander;
     const nudge = (offset: number) =>
         reach * valueNoise(wx / wavelength, wz / wavelength, seed + offset) +
         ragged * valueNoise(wx / raggedWavelength, wz / raggedWavelength, seed + offset + 2);
+    return [x + nudge(0), z + nudge(1)];
+};
+
+/** The ground of whichever of the nine chunks a nudged point falls in. */
+const soilOfNudged = (soils: Soils, [x, z]: Vec2): MaterialKey | undefined => {
     const size = worldConfig.chunkSize;
-    const column = clamp(Math.floor((x + nudge(0)) / size) + 1, 0, 2);
-    const row = clamp(Math.floor((z + nudge(1)) / size) + 1, 0, 2);
+    const column = clamp(Math.floor(x / size) + 1, 0, 2);
+    const row = clamp(Math.floor(z / size) + 1, 0, 2);
     return soils[column + row * 3] ?? soils[4];
+};
+
+/**
+ * What the open ground is at a chunk-local point: the ground of whichever chunk a point nudged by a slow
+ * noise falls in, so sand and leaf litter run into one another in tongues and islands, not along the
+ * chunk border. Every chunk works it out alike, so the line wanders on unbroken across the seam.
+ */
+export const soilAt = (shape: TerrainShape, point: Vec2): MaterialKey | undefined => {
+    const soils = shape.ground?.soils;
+    return soils && soilOfNudged(soils, nudged(shape, point));
+};
+
+/** The eight ways round a point that another ground is looked for in. */
+const besides: Vec2[] = [-1, 0, 1]
+    .flatMap((dz) => [-1, 0, 1].map((dx): Vec2 => [dx, dz]))
+    .filter(([dx, dz]) => dx || dz);
+
+/**
+ * Another ground than the one at `point`, if one runs to within about `distance` metres of it, measured
+ * across the same wandering line {@link soilAt} draws, so neighbouring chunks agree.
+ */
+export const soilBeside = (shape: TerrainShape, point: Vec2, distance: number): MaterialKey | undefined => {
+    const soils = shape.ground?.soils;
+    if (!soils) return undefined;
+
+    const [x, z] = nudged(shape, point);
+    const own = soilOfNudged(soils, [x, z]);
+    for (const [dx, dz] of besides) {
+        const other = soilOfNudged(soils, [x + dx * distance, z + dz * distance]);
+        if (other !== own) return other;
+    }
+    return undefined;
 };
 
 /**

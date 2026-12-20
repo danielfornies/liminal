@@ -130,6 +130,11 @@ body {
     width: min(560px, 84vw);
 }
 
+/* Lifted while a custom dream's places are shown, so the seed beneath them stays in view. */
+.title-screen .card:has(.steps:not([hidden])) {
+    top: max(12vh, calc(46vh - 150px));
+}
+
 .title-screen h1 {
     position: relative;
     margin: 0 0 0 -0.04em;
@@ -289,7 +294,7 @@ body {
     letter-spacing: 0.2em;
 }
 
-.title-screen :is(.seed, .steps) input {
+.title-screen .seed input {
     width: 16ch;
     padding: 2px 0;
     font: 12px var(--mono);
@@ -306,40 +311,187 @@ body {
         border-color 0.4s;
 }
 
-.title-screen :is(.seed, .steps) input:focus {
+.title-screen .seed input:focus {
     color: var(--paper);
     border-bottom-color: rgba(232, 225, 211, 0.55);
 }
 
-.title-screen .steps[hidden] {
+.title-screen .steps[hidden],
+.title-screen .gallery[hidden] {
     display: none;
 }
 
-.title-screen .steps .field {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
-
-/* The places of a custom dream: a line of zones and rooms, typed like the seed. */
-.title-screen .steps input {
-    width: 36ch;
-    letter-spacing: 0.06em;
-}
-
-.title-screen .steps input::placeholder {
-    color: rgba(232, 225, 211, 0.2);
-}
-
-.title-screen .steps .note {
-    min-height: 1.2em;
-    font-size: 9.5px;
-    letter-spacing: 0.2em;
+.title-screen :is(.steps, .gallery) button {
+    padding: 0;
+    letter-spacing: 0.1em;
     text-transform: none;
 }
 
-.title-screen .steps .note.unknown {
-    color: var(--stamp);
+.title-screen :is(.steps, .gallery) button::before {
+    content: none;
+}
+
+.title-screen .steps .walk {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+/* A dream's places as a strip of small prints, walked from left to right. */
+.title-screen .strip {
+    display: flex;
+    gap: 10px;
+    width: max-content;
+    max-width: min(720px, 76vw);
+    margin: 0;
+    padding: 0 0 6px;
+    overflow-x: auto;
+    list-style: none;
+    counter-reset: step;
+    scrollbar-width: thin;
+}
+
+.title-screen .strip li {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 104px;
+    text-transform: none;
+    letter-spacing: 0.04em;
+}
+
+.title-screen .strip .step img {
+    width: 104px;
+    height: 58px;
+}
+
+.title-screen .strip .step .name::before {
+    counter-increment: step;
+    content: counter(step) '. ';
+    color: var(--paper-faint);
+}
+
+.title-screen .strip .name {
+    font-size: 10.5px;
+    color: var(--paper-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.title-screen .strip .room {
+    font-size: 9.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.title-screen .strip .moves {
+    display: flex;
+    gap: 12px;
+}
+
+.title-screen .strip .moves button {
+    font-size: 13px;
+    color: var(--paper-faint);
+}
+
+.title-screen .strip:empty {
+    display: none;
+}
+
+.title-screen .steps .add {
+    font-size: 11px;
+}
+
+.title-screen :is(.steps, .gallery) button:is(:hover, :focus-visible) {
+    color: var(--paper);
+}
+
+/* A print: a room's photograph, or where none was taken, a blank one. */
+.title-screen :is(.steps, .gallery) img {
+    display: block;
+    object-fit: cover;
+    background: rgba(232, 225, 211, 0.06);
+    box-shadow: 0 0 0 1px rgba(232, 225, 211, 0.12);
+    filter: sepia(0.15) brightness(1.1);
+}
+
+/* The gallery of places: prints laid out over the whole card, to look through before choosing. */
+.title-screen .gallery {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    padding: clamp(20px, 5vh, 48px) clamp(24px, 6vw, 96px) 0;
+    background: rgba(10, 9, 8, 0.97);
+}
+
+.title-screen .gallery header {
+    display: flex;
+    align-items: baseline;
+    gap: 2em;
+}
+
+.title-screen .gallery h2 {
+    flex: 1;
+    margin: 0;
+    font: 400 22px var(--serif);
+    font-style: italic;
+    letter-spacing: 0.02em;
+}
+
+.title-screen .gallery :is(.back, .close) {
+    font: 11px var(--mono);
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--paper-dim);
+}
+
+.title-screen .gallery .hint {
+    margin: 8px 0 18px;
+    font: 12px var(--mono);
+    letter-spacing: 0.04em;
+    color: var(--paper-faint);
+}
+
+.title-screen .gallery .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 22px 18px;
+    padding-bottom: 48px;
+    overflow-y: auto;
+}
+
+.title-screen .gallery .print {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    text-align: left;
+    color: var(--paper-dim);
+}
+
+.title-screen .gallery .print img {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    transition: filter 0.4s;
+}
+
+.title-screen .gallery .print:is(:hover, :focus-visible) img {
+    filter: sepia(0) brightness(1.25);
+}
+
+.title-screen .gallery .print .name {
+    font-size: 13px;
+}
+
+.title-screen .gallery .print .note {
+    font: 10px var(--mono);
+    letter-spacing: 0.08em;
+    color: var(--paper-faint);
 }
 
 .title-screen .controls {

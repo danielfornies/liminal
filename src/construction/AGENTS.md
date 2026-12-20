@@ -256,9 +256,11 @@ Natural things are never boxes or plain uprights. `elements/nature.ts` builds th
 Sprays and fronds draw from a stream seeded by where they hang, so they leave the room's own stream alone.
 A tree may stand bare (`TreeOptions.bare`): its crown is twigs, and a spruce's tiers are grey boughs.
 
-Trees, logs, stumps and stones in the forest are made of them. Grass grows in tufts of crossed cards with
-air between the blades (`grassTuft`, a `cutout` material), a sward in low, wide tufts of two cards, and moss
-in low mounds (`props/groundCover.ts`). Canyon walls are lofted through wavering, noise-displaced rings,
+Trees, logs, stumps and stones in the forest are made of them. A willow's limbs arch out and bow over,
+hung with curtains of strands, each a pair of crossed `cutout` cards of hanging leaves (`willowStrands`).
+Grass grows in tufts of crossed cards, each card one clump of blades fanning up from a tight root
+(`grassTuft`, a `cutout` material), a sward in short wisps of two cards, and moss in low mounds
+(`props/groundCover.ts`). Canyon walls are lofted through wavering, noise-displaced rings,
 undercut at the foot and overhanging or stepping back as they rise (`addRockMass`, `elements/rock.ts`).
 
 Caves are hollowed out instead (`carveCave`, `elements/caveHollow.ts`):

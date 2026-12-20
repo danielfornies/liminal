@@ -1,12 +1,15 @@
-import { type MaterialSpec, recipe } from '../materialSpec';
+import { type MaterialSpec, recipe, type StandardSpec } from '../materialSpec';
 import { blackLacquerTexture, canvasTexture, corrugatedTinTexture, hoardingTexture } from '../textures/fairTextures';
 import { gravelTexture } from '../textures/groundTextures';
 import { plankTexture } from '../textures/patternTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
-import { glow, grout, hex, plain, swatches, tiles } from './helpers';
+import { fringe, glow, grout, hex, plain, swatches, tiles } from './helpers';
+
+/** The fairground's trodden gravel, painted again for the ragged fringe it lays over the ground beside it. */
+const fairGroundSurface = () => gravelTexture({ seed: 131, color: hex('#6b5f4e') });
 
 const textures = {
-    fairGround: recipe(() => gravelTexture({ seed: 131, color: hex('#6b5f4e') })),
+    fairGround: recipe(fairGroundSurface),
     fairFence: recipe(() => plankTexture({ seed: 132, color: hex('#6a5a46'), boards: 5, gap: 0.05, contrast: 0.35 })),
     fairBoards: recipe(() => hoardingTexture({ seed: 8101, color: hex('#9a3a32') })),
     fairBoardsTeal: recipe(() => hoardingTexture({ seed: 8102, color: hex('#2f6f6a'), boards: 6 })),
@@ -37,12 +40,15 @@ const textures = {
     }),
 };
 
+const fairGround = { kind: 'standard', textures: textures.fairGround, repeatMeters: [2.4, 2.4] } satisfies StandardSpec;
+
 /**
  * An abandoned fairground and the little town round it: trampled earth, board hoardings, canvas, tin,
  * rendered and boarded house fronts, slate roofs, and paint gone chalky in the weather.
  */
 export const fairMaterials = {
-    fairGround: { kind: 'standard', textures: textures.fairGround, repeatMeters: [2.4, 2.4] },
+    fairGround,
+    fairGroundFringe: fringe(fairGround, fairGroundSurface, 8233),
     fairFence: { kind: 'standard', textures: textures.fairFence, repeatMeters: [2.4, 2.4] },
     renderRose: { kind: 'standard', textures: textures.renderRose, repeatMeters: [3, 3] },
     renderOchre: { kind: 'standard', textures: textures.renderOchre, repeatMeters: [3, 3] },
