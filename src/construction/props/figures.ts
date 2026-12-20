@@ -1,3 +1,4 @@
+import { Quaternion, Vector3 } from 'three';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec3 } from '../../types/geometry';
@@ -12,6 +13,7 @@ import {
     roundCone,
     type Solid,
     smoothUnion,
+    sphere,
     subtract,
     torus,
     valueNoise,
@@ -389,7 +391,10 @@ const swung = ([root, joint, end]: Limb, angle: number, lift: number): Limb => {
     return [root, turn(joint), turn(end)];
 };
 
-/** A smooth head facing +z with its crown along `crown`: skull, jaw, brow, a nose. Or an egg in its place. */
+/**
+ * A smooth head facing +z with its crown along `crown`: skull, jaw, brow, a nose, and carved on them ears,
+ * a hairline, cheekbones, lips, a chin, the sockets of the eyes and the nostrils. Or an egg in its place.
+ */
 const headSolid = (center: Vec3, crown: Vec3, size: number, egg: boolean): Solid => {
     const up = unit(crown);
     const forward = unit(minus([0, 0, 1], times(up, up[2])));
@@ -397,13 +402,38 @@ const headSolid = (center: Vec3, crown: Vec3, size: number, egg: boolean): Solid
     const at = ([x, y, z]: Vec3): Vec3 =>
         plus(center, plus(times(right, x * size), plus(times(up, y * size), times(forward, z * size))));
     if (egg) return ellipsoid(at([0, 0.03, 0]), [0.12 * size, 0.16 * size, 0.12 * size], up);
-    return smoothUnion(
+    const sides = [-1, 1] as const;
+    const head = smoothUnion(
         0.03 * size,
         ellipsoid(at([0, 0.012, -0.012]), [0.079 * size, 0.1 * size, 0.094 * size], up),
         ellipsoid(at([0, -0.04, 0.028]), [0.058 * size, 0.066 * size, 0.066 * size], up),
         ellipsoid(at([0, 0.03, 0.07]), [0.064 * size, 0.022 * size, 0.026 * size], up),
         roundCone(at([0, 0.025, 0.082]), at([0, -0.018, 0.1]), 0.011 * size, 0.017 * size),
     );
+    const earTilt = (side: number): Vec3 => unit(minus(at([side * 0.012, 1, -0.2]), at([0, 0, 0])));
+    const carved = smoothUnion(
+        0.012 * size,
+        head,
+        // The hair: a mass over the crown and the back of the skull, its edge a hairline over the brow.
+        ellipsoid(at([0, 0.022, -0.022]), [0.086 * size, 0.1 * size, 0.1 * size], up),
+        ...sides.flatMap((side) => [
+            ellipsoid(at([side * 0.079, -0.004, -0.004]), [0.009 * size, 0.032 * size, 0.021 * size], earTilt(side)),
+            ellipsoid(at([side * 0.047, -0.016, 0.05]), [0.02 * size, 0.014 * size, 0.017 * size], up),
+            ellipsoid(at([side * 0.012, -0.012, 0.094]), [0.01 * size, 0.009 * size, 0.01 * size], up),
+        ]),
+        ellipsoid(at([0, -0.038, 0.086]), [0.022 * size, 0.01 * size, 0.014 * size], up),
+        ellipsoid(at([0, -0.088, 0.066]), [0.02 * size, 0.014 * size, 0.016 * size], up),
+    );
+    const cuts = smoothUnion(
+        0.008 * size,
+        ...sides.flatMap((side) => [
+            sphere(at([side * 0.033, 0.01, 0.083]), 0.0115 * size),
+            sphere(at([side * 0.008, -0.026, 0.1]), 0.0065 * size),
+            // The hollow of the ear, in front of its rim.
+            ellipsoid(at([side * 0.074, -0.004, 0.003]), [0.006 * size, 0.02 * size, 0.011 * size], earTilt(side)),
+        ]),
+    );
+    return subtract(carved, cuts, 0.006 * size);
 };
 
 /** A smooth human head with its neck, at the origin, about 0.2 m across, facing +z: to set on something else's shoulders. */
@@ -416,18 +446,26 @@ export const drawHumanHead = (mesh: MeshBatcher, material: MaterialKey): void =>
         ),
     );
 
+/** Where a foot at the end of `leg` has its heel, and which way its toes point. */
+const footOf = ([, joint, end]: Limb): { heel: Vec3; toes: Vec3 } => {
+    const along = unit(minus(end, joint));
+    const sideways = cross(along, [1, 0, 0]);
+    const toes = sideways[1] < -0.5 ? along : unit([sideways[0], Math.max(sideways[1], 0), sideways[2]]);
+    return { heel: [end[0], end[1] - 0.035, end[2] - 0.02], toes };
+};
+
 /** One limb: a tapering upper part, a tapering lower part, and a hand or a foot, melted together. */
-const limbSolid = ([root, joint, end]: Limb, radii: Vec3, isLeg: boolean, handSize = 1): Solid => {
+const limbSolid = (limb: Limb, radii: Vec3, isLeg: boolean, handSize = 1): Solid => {
+    const [root, joint, end] = limb;
     const [upper, middle, lower] = radii;
     const parts = [roundCone(root, joint, upper, middle), roundCone(joint, end, middle * 0.98, lower)];
     const along = unit(minus(end, joint));
     if (isLeg) {
-        const sideways = cross(along, [1, 0, 0]);
-        const toes = sideways[1] < -0.5 ? along : unit([sideways[0], Math.max(sideways[1], 0), sideways[2]]);
-        const heel: Vec3 = [end[0], end[1] - 0.035, end[2] - 0.02];
+        const { heel, toes } = footOf(limb);
         parts.push(roundCone(heel, plus(heel, times(toes, 0.17)), 0.036, 0.03));
-        // The swell of the calf, behind the shin.
+        // The swell of the calf, behind the shin, and the heel under the ankle.
         parts.push(ellipsoid(plus(lerp3(joint, end, 0.3), [0, 0, -0.012]), [middle * 0.95, 0.11, middle], along));
+        parts.push(sphere(plus(heel, times(toes, -0.004)), 0.036));
     } else {
         parts.push(
             ellipsoid(
@@ -439,6 +477,95 @@ const limbSolid = ([root, joint, end]: Limb, radii: Vec3, isLeg: boolean, handSi
     }
     return smoothUnion(0.035, ...parts);
 };
+
+/** The point where the skin of `solid` is met coming from `from` in the direction `inward`, if it is. */
+const skinAt = (solid: Solid, from: Vec3, inward: Vec3): Vec3 | undefined => {
+    let point = from;
+    for (let step = 0; step < 24; step++) {
+        const distance = solid.field(...point);
+        if (Math.abs(distance) < 0.002) return point;
+
+        point = plus(point, times(inward, distance));
+    }
+    return undefined;
+};
+
+type Modelling = { adds: Solid[]; cuts: Solid[] };
+
+/** The collarbones, notches, pectorals, shoulder blades, spine groove and buttocks of a torso. */
+const modelledTorso = (solid: Solid, body: Skeleton, thin: number): Modelling => {
+    const spine = unit(minus(body.neck, body.pelvis));
+    const forward = unit(minus([0, 0, 1], times(spine, spine[2])));
+    const right = cross(spine, forward);
+    const onTorso = (along: number, across: number, front: 1 | -1): Vec3 | undefined =>
+        skinAt(
+            solid,
+            plus(lerp3(body.pelvis, body.neck, along), plus(times(right, across * thin), times(forward, front * 0.4))),
+            times(forward, -front),
+        );
+    const adds: Solid[] = [];
+    const cuts: Solid[] = [];
+    for (const side of [-1, 1]) {
+        const [neckFoot, shoulder] = [onTorso(0.96, side * 0.035, 1), onTorso(0.9, side * 0.15, 1)];
+        if (neckFoot && shoulder) adds.push(capsule(neckFoot, shoulder, 0.011));
+        const chest = onTorso(0.66, side * 0.075, 1);
+        if (chest) adds.push(ellipsoid(chest, [0.078 * thin, 0.05, 0.018], spine));
+        const blade = onTorso(0.78, side * 0.08, -1);
+        if (blade) adds.push(ellipsoid(blade, [0.055 * thin, 0.07, 0.012], spine));
+        const seat = onTorso(0.04, side * 0.08, -1);
+        if (seat) adds.push(ellipsoid(seat, [0.075 * thin, 0.085, 0.03], spine));
+    }
+    for (const along of [0.99, 0.1]) {
+        const notch = onTorso(along, 0, 1);
+        if (notch) cuts.push(sphere(notch, 0.012));
+    }
+    const [spineTop, spineFoot] = [onTorso(0.9, 0, -1), onTorso(0.25, 0, -1)];
+    if (spineTop && spineFoot) cuts.push(capsule(spineTop, spineFoot, 0.009));
+    return { adds, cuts };
+};
+
+/** The kneecaps, the bones of the ankles and the points of the elbows. */
+const modelledJoints = (solid: Solid, body: Skeleton, thin: number, arms: readonly Limb[]): Solid[] => {
+    const adds: Solid[] = [];
+    for (const [root, joint, end] of body.legs) {
+        const front = unit(cross(unit(minus(end, root)), [1, 0, 0]));
+        const knee = skinAt(solid, plus(joint, times(front, 0.3)), times(front, -1));
+        if (knee) adds.push(sphere(minus(knee, times(front, 0.012)), 0.036));
+        for (const side of [-1, 1]) {
+            const bone = skinAt(solid, plus(end, [side * 0.3, 0.01, 0]), [-side, 0, 0]);
+            if (bone) adds.push(sphere(minus(bone, [side * 0.006, 0, 0]), 0.017));
+        }
+    }
+    for (const [root, joint, end] of arms) {
+        const bend = plus(unit(minus(root, joint)), unit(minus(end, joint)));
+        if (Math.hypot(...bend) < 0.15) continue;
+
+        const out = unit(times(bend, -1));
+        const elbow = skinAt(solid, plus(joint, times(out, 0.3)), times(out, -1));
+        if (elbow) adds.push(sphere(minus(elbow, times(out, 0.008)), 0.03 * thin));
+    }
+    return adds;
+};
+
+/**
+ * What a sculptor models on the bare body once it is blocked in: collarbones and the notch between them,
+ * the pectorals, a navel, shoulder blades and the groove of the spine, buttocks, kneecaps, elbows and the
+ * bones of the ankles. Each is set on the skin where it is, however the pose bends the body.
+ */
+const modelled = (solid: Solid, body: Skeleton, thin: number, arms: readonly Limb[]): Solid => {
+    const { adds, cuts } = modelledTorso(solid, body, thin);
+    adds.push(...modelledJoints(solid, body, thin, arms));
+    return subtract(smoothUnion(0.02, solid, ...adds), smoothUnion(0.01, ...cuts), 0.012);
+};
+
+/** The arms of a body: its two, or in a goddess's style three a side, fanned out. */
+const armsOf = (body: Skeleton, style: FigureStyle): Limb[] =>
+    style === 'manyArmed'
+        ? body.arms.flatMap((arm, side) => {
+              const outward = side === 0 ? -1 : 1;
+              return [arm, swung(arm, outward * 0.55, 0.15), swung(arm, outward * 1.1, 0.3)];
+          })
+        : [...body.arms];
 
 /**
  * The body of a figure in `pose` and `style`, life size, as a distance field: torso, neck and head, arms
@@ -462,12 +589,7 @@ const figureSolid = (pose: FigurePose, style: FigureStyle, build: FigureBuild = 
     const headSize = style === 'elongated' ? 0.88 : 1.05;
     const chin = minus(body.head, times(crown, 0.075 * headSize));
     const head = headSolid(body.head, crown, headSize, style === 'eggHead');
-    let arms: Limb[] = [...body.arms];
-    if (style === 'manyArmed')
-        arms = body.arms.flatMap((arm, side) => {
-            const outward = side === 0 ? -1 : 1;
-            return [arm, swung(arm, outward * 0.55, 0.15), swung(arm, outward * 1.1, 0.3)];
-        });
+    const arms = armsOf(body, style);
     const limbs = [
         ...arms.map((arm) =>
             limbSolid(arm, [0.058 * thin, 0.046 * thin, 0.034 * thin], false, style === 'giantHands' ? 2.6 : 1),
@@ -484,34 +606,104 @@ const figureSolid = (pose: FigurePose, style: FigureStyle, build: FigureBuild = 
             [2, 0.6],
         ] as const)
             neckAndHead.push(headSolid(plus(body.head, [0, 0.2 * step, 0.005 * step]), crown, headSize * size, false));
-    let solid = smoothUnion(0.04, torso, ...neckAndHead, ...limbs);
-    if (style === 'hollow') {
-        // Bored through, front to back, as a carver opens a figure to the air.
-        const middle = lerp3(body.pelvis, body.neck, 0.48);
-        solid = subtract(solid, capsule(plus(middle, [0, 0, -0.4]), plus(middle, [0, 0, 0.4]), 0.075), 0.04);
-        const face = body.head;
-        solid = subtract(solid, capsule(plus(face, [0, 0, -0.3]), plus(face, [0, 0, 0.3]), 0.032), 0.02);
-        for (const [hip, knee] of body.legs)
-            solid = subtract(solid, torus(lerp3(hip, knee, 0.5), 0.06, 0.028, [1, 0, 0]), 0.015);
-    }
-    if (style === 'melting') {
-        const lowest = Math.min(...body.legs.map(([, , ankle]) => ankle[1]));
-        const pool = ellipsoid([0, lowest - 0.02, 0.05], [0.55, 0.07, 0.5]);
-        const drips = arms.map(([, , wrist]) => roundCone(wrist, plus(wrist, [0, -0.32, 0.02]), 0.03, 0.012));
-        solid = smoothUnion(0.18, solid, pool);
-        solid = smoothUnion(0.05, solid, ...drips);
-        // The lower it is, the more it slumps and runs.
-        solid = displace(
-            solid,
-            (x, y, z) => Math.max(0, 0.9 - y) * 0.035 * (valueNoise(x * 9, y * 4, z * 9) + 0.6),
-            0.06,
-        );
-    }
-    return solid;
+    const modelledBody = modelled(smoothUnion(0.04, torso, ...neckAndHead, ...limbs), body, thin, arms);
+    if (style === 'hollow') return bored(modelledBody, body);
+    return style === 'melting' ? melted(modelledBody, body, arms) : modelledBody;
+};
+
+/** A body bored through, front to back, as a carver opens a figure to the air. */
+const bored = (solid: Solid, body: Skeleton): Solid => {
+    const middle = lerp3(body.pelvis, body.neck, 0.48);
+    let result = subtract(solid, capsule(plus(middle, [0, 0, -0.4]), plus(middle, [0, 0, 0.4]), 0.075), 0.04);
+    const face = body.head;
+    result = subtract(result, capsule(plus(face, [0, 0, -0.3]), plus(face, [0, 0, 0.3]), 0.032), 0.02);
+    for (const [hip, knee] of body.legs)
+        result = subtract(result, torus(lerp3(hip, knee, 0.5), 0.06, 0.028, [1, 0, 0]), 0.015);
+    return result;
+};
+
+/** A body slumping into a pool at its feet, running from its wrists, the lower the more. */
+const melted = (solid: Solid, body: Skeleton, arms: readonly Limb[]): Solid => {
+    const lowest = Math.min(...body.legs.map(([, , ankle]) => ankle[1]));
+    const pool = ellipsoid([0, lowest - 0.02, 0.05], [0.55, 0.07, 0.5]);
+    const drips = arms.map(([, , wrist]) => roundCone(wrist, plus(wrist, [0, -0.32, 0.02]), 0.03, 0.012));
+    return displace(
+        smoothUnion(0.05, smoothUnion(0.18, solid, pool), ...drips),
+        (x, y, z) => Math.max(0, 0.9 - y) * 0.035 * (valueNoise(x * 9, y * 4, z * 9) + 0.6),
+        0.06,
+    );
 };
 
 /** Cube sizes figures are meshed with, by how big they stand: life size, crowds, giants. */
-const figureCells = [0.036, 0.025, 0.02, 0.017];
+const figureCells = [0.034, 0.025, 0.02, 0.017];
+
+/** The styles that keep a hand and a foot to their shape, where fingers and toes may be laid on. */
+const keepsExtremities: ReadonlySet<FigureStyle> = new Set([
+    'classical',
+    'elongated',
+    'hollow',
+    'manyArmed',
+    'eggHead',
+    'giantHands',
+    'headless',
+    'stackedHeads',
+]);
+
+const axisOf = (x: number, y: number, z: number, turn: Quaternion): Vec3 => {
+    const axis = new Vector3(x, y, z).applyQuaternion(turn);
+    return [axis.x, axis.y, axis.z];
+};
+
+/**
+ * Fingers along each hand and toes along each foot, laid on the skin as ridges: the sculpted body is too
+ * coarsely meshed to carry them. A hand is a flat mitten, with its knuckles outward and its thumb forward.
+ */
+const drawExtremities = (mesh: MeshBatcher, material: MaterialKey, pose: FigurePose, style: FigureStyle): void => {
+    const body = stretched(skeletons[pose], styleStretch[style]);
+    const handSize = style === 'giantHands' ? 2.6 : 1;
+    for (const [, joint, end] of armsOf(body, style)) {
+        const along = unit(minus(end, joint));
+        const turn = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(...along));
+        const thick = axisOf(1, 0, 0, turn);
+        const wide = axisOf(0, 0, 1, turn);
+        const outward = (end[0] < 0 ? -1 : 1) * (thick[0] < 0 ? -1 : 1);
+        const palm = plus(end, times(along, 0.07 * handSize));
+        const surface = (across: number, distance: number): number =>
+            0.036 *
+            handSize *
+            Math.sqrt(Math.max(0, 1 - (across / (0.05 * handSize)) ** 2 - (distance / (0.085 * handSize)) ** 2));
+        for (const across of [-0.03, -0.01, 0.01, 0.03]) {
+            const knuckles = [0.0, 0.04, 0.074].map((distance): Vec3 => {
+                const [x, y] = [across * handSize, distance * handSize];
+                return plus(
+                    plus(palm, times(along, y)),
+                    plus(times(wide, x), times(thick, outward * surface(x, y) * 0.96)),
+                );
+            });
+            mesh.tube(material, knuckles[0], knuckles[1], 0.0086 * handSize, 5);
+            mesh.tube(material, knuckles[1], knuckles[2], 0.0078 * handSize, 5);
+        }
+        const forwardSide = wide[2] < 0 ? -1 : 1;
+        const thumbBase = plus(palm, plus(times(along, -0.015 * handSize), times(wide, forwardSide * 0.04 * handSize)));
+        mesh.tube(
+            material,
+            thumbBase,
+            plus(thumbBase, plus(times(along, 0.05 * handSize), times(wide, forwardSide * 0.008 * handSize))),
+            0.011 * handSize,
+            5,
+        );
+    }
+    for (const leg of body.legs) {
+        const { heel, toes } = footOf(leg);
+        const across = unit(cross(toes, [0, 1, 0]));
+        const tip = plus(heel, times(toes, 0.17));
+        for (const [step, offset] of [-0.024, -0.012, 0, 0.012, 0.024].entries()) {
+            const reach = step === 2 ? 0.016 : 0.01;
+            const crest = plus(tip, plus(times(across, offset), [0, 0.021 - Math.abs(offset) * 0.35, 0]));
+            mesh.tube(material, plus(crest, times(toes, -0.045)), plus(crest, times(toes, reach)), 0.0072, 5);
+        }
+    }
+};
 
 /** The body of a figure in `pose`, without colliders. A big frame gets a finer mesh, to stay smooth up close. */
 export const drawFigure = (
@@ -526,6 +718,7 @@ export const drawFigure = (
     const cell = figureCells[scale > 3.5 ? 3 : scale > 2.2 ? 2 : scale > 1.3 ? 1 : 0];
     const name = build === 'average' ? `figure:${pose}:${style}` : `figure:${pose}:${style}:${build}`;
     drawDecayed(mesh, material, name, cell, () => figureSolid(pose, style, build), decay);
+    if (!decay && mesh.detail >= 1 && keepsExtremities.has(style)) drawExtremities(mesh, material, pose, style);
 };
 
 /**
@@ -591,86 +784,219 @@ export const figureOutfit = (random: SeededRandom, pose: FigurePose, dressed = 0
     return outfit;
 };
 
+/** A hat on a head at `head` whose crown points along `crown`: its band, its brim's edge, its seam. */
+const drawHat = (mesh: MeshBatcher, material: MaterialKey, hat: FigureHat, head: Vec3, crown: Vec3): void => {
+    const [hx, hy, hz] = head;
+    const along = (distance: number): Vec3 => plus(head, times(crown, distance));
+    const band = (distance: number, radius: number) =>
+        mesh.torus(material, along(distance), radius, 0.008, { axis: 'y' });
+    if (hat === 'brim') {
+        mesh.tube(material, along(0.06), along(0.08), 0.2, 12, true);
+        mesh.tube(material, along(0.06), along(0.17), 0.105, 10, true);
+        mesh.torus(material, along(0.08), 0.2, 0.007, { axis: 'y' });
+        band(0.095, 0.107);
+        mesh.ellipsoid(material, along(0.175), [0.07, 0.012, 0.07], crown, 0, 8);
+    } else if (hat === 'cap') {
+        mesh.ellipsoid(material, along(0.06), [0.118, 0.075, 0.128], crown, 0, 10);
+        mesh.box(material, [hx - 0.07, hy + 0.05, hz + 0.1], [hx + 0.07, hy + 0.065, hz + 0.19]);
+        mesh.sphere(material, along(0.132), 0.011, 6);
+        band(0.07, 0.118);
+        mesh.tube(material, along(0.06), along(0.13), 0.004, 4);
+    } else {
+        mesh.tube(material, along(0.06), along(0.075), 0.15, 10, true);
+        mesh.tube(material, along(0.06), along(0.3), 0.098, 10, true);
+        mesh.torus(material, along(0.075), 0.15, 0.007, { axis: 'y' });
+        band(0.11, 0.1);
+        mesh.tube(material, along(0.3), along(0.304), 0.092, 10, true);
+        mesh.torus(material, along(0.3), 0.098, 0.006, { axis: 'y' });
+    }
+};
+
+/** A skirt, a coat or an apron on a body in `pose`: hems, a collar, lapels, a belt, buttons, pleats, ties. */
+const drawGarment = (mesh: MeshBatcher, material: MaterialKey, pose: FigurePose, garment: FigureGarment): void => {
+    const neck = skeletons[pose].neck;
+    if (garment === 'skirt') {
+        const flare = pose === 'walking' ? 0.36 : 0.3;
+        mesh.taperedTube(material, [0, 0.3, 0.02], [0, 1.02, 0], [flare, 0.17], 12);
+        mesh.torus(material, [0, 0.31, 0.02], flare, 0.012, { axis: 'y' });
+        mesh.torus(material, [0, 1.0, 0], 0.172, 0.014, { axis: 'y' });
+        for (let pleat = 0; pleat < 8; pleat++) {
+            const angle = (pleat / 8) * Math.PI * 2;
+            const [c, s] = [Math.cos(angle), Math.sin(angle)];
+            mesh.tube(
+                material,
+                [c * 0.18, 0.99, s * 0.18],
+                [c * (flare + 0.008), 0.32, 0.02 + s * (flare + 0.008)],
+                0.008,
+                4,
+            );
+        }
+    } else if (garment === 'coat') {
+        mesh.taperedTube(material, [0, 0.42, 0.01], [0, 1.44, 0], [0.28, 0.185], 12);
+        mesh.box(material, [-0.012, 0.5, 0.2], [0.012, 1.3, 0.26], ['top', 'bottom']);
+        mesh.torus(material, [0, 0.43, 0.01], 0.28, 0.011, { axis: 'y' });
+        mesh.torus(material, [0, 1.43, 0], 0.19, 0.016, { axis: 'y' });
+        mesh.torus(material, [0, 1.04, 0.005], 0.215, 0.01, { axis: 'y' });
+        for (const side of [-1, 1]) {
+            mesh.orientedBox(material, [side * 0.06, 1.28, 0.2], [0.06, 0.2, 0.012], [0, 0, side * 0.3]);
+            mesh.box(material, [side * 0.12 - 0.05, 0.6, 0.222], [side * 0.12 + 0.05, 0.64, 0.236]);
+        }
+        if (mesh.detail >= 1)
+            for (const y of [1.2, 1.05, 0.9, 0.75, 0.6]) mesh.sphere(material, [0.03, y, 0.262], 0.012, 6);
+    } else {
+        mesh.box(material, [-0.15, 0.5, 0.1], [0.15, 1.14, 0.125]);
+        mesh.box(material, [-0.12, 0.6, 0.125], [0.12, 0.76, 0.133]);
+        mesh.box(material, [-0.16, 1.1, 0.095], [0.16, 1.15, 0.13]);
+        for (const side of [-1, 1]) {
+            mesh.tube(material, [side * 0.1, 1.14, 0.11], [side * 0.08, neck[1] - 0.04, 0.085], 0.007, 4);
+            mesh.tube(material, [side * 0.16, 1.12, 0.1], [side * 0.14, 1.12, -0.12], 0.007, 4);
+        }
+    }
+};
+
+/** A scarf round the neck of a body in `pose`: its wraps, a knot, and the ends hanging with fringes. */
+const drawScarf = (mesh: MeshBatcher, material: MaterialKey, pose: FigurePose): void => {
+    const { neck } = skeletons[pose];
+    mesh.torus(material, [0, neck[1] - 0.005, neck[2]], 0.082, 0.032, { axis: 'y' });
+    mesh.torus(material, [0, neck[1] + 0.025, neck[2]], 0.074, 0.02, { axis: 'y' });
+    mesh.ellipsoid(material, [0.03, neck[1] - 0.02, neck[2] + 0.085], [0.035, 0.03, 0.025], [0, 1, 0], 0, 8);
+    if (!onFeet.has(pose)) return;
+
+    mesh.box(material, [0.02, neck[1] - 0.45, 0.085], [0.09, neck[1] - 0.02, 0.115]);
+    if (mesh.detail >= 1)
+        for (let tassel = 0; tassel < 4; tassel++)
+            mesh.tube(
+                material,
+                [0.03 + tassel * 0.017, neck[1] - 0.45, 0.1],
+                [0.03 + tassel * 0.017, neck[1] - 0.5, 0.1],
+                0.004,
+                4,
+            );
+};
+
+/** How each thing carried is drawn at `[x, y, z]`, a hand's height below the wrist: handles, clasps, rims, ties, hinges. */
+const heldDrawers: Record<FigureHeld, (mesh: MeshBatcher, material: MaterialKey, [x, y, z]: Vec3) => void> = {
+    bag: (mesh, material, [x, y, z]) => {
+        mesh.roundedBox(material, [x - 0.1, y - 0.36, z - 0.06], [x + 0.1, y - 0.1, z + 0.06], 0.015, 1);
+        mesh.box(material, [x - 0.1, y - 0.2, z - 0.066], [x + 0.1, y - 0.1, z + 0.066]);
+        mesh.sphere(material, [x, y - 0.2, z + 0.068], 0.014, 6);
+        mesh.tube(material, [x, y, z], [x - 0.05, y - 0.1, z], 0.01, 4);
+        mesh.tube(material, [x, y, z], [x + 0.05, y - 0.1, z], 0.01, 4);
+        mesh.box(material, [x - 0.1, y - 0.35, z + 0.058], [x + 0.1, y - 0.33, z + 0.07]);
+    },
+    suitcase: (mesh, material, [x, y, z]) => {
+        mesh.roundedBox(material, [x - 0.04, y - 0.5, z - 0.22], [x + 0.06, y - 0.08, z + 0.22], 0.02, 1);
+        mesh.tube(material, [x, y, z - 0.07], [x, y - 0.08, z - 0.07], 0.01, 4);
+        mesh.tube(material, [x, y, z + 0.07], [x, y - 0.08, z + 0.07], 0.01, 4);
+        mesh.torus(material, [x, y - 0.08, z], 0.01, 0.007, { axis: 'z' });
+        for (const end of [-1, 1]) {
+            mesh.box(
+                material,
+                [x + 0.058, y - 0.3, z + end * 0.2 - 0.025],
+                [x + 0.068, y - 0.26, z + end * 0.2 + 0.025],
+            );
+            for (const corner of [-0.5, -0.08])
+                mesh.box(
+                    material,
+                    [x - 0.046, y + corner - 0.01, z + end * 0.2 - 0.03],
+                    [x + 0.066, y + corner + 0.01, z + end * 0.2 + 0.03],
+                );
+        }
+        mesh.box(material, [x - 0.046, y - 0.3, z - 0.222], [x + 0.066, y - 0.29, z + 0.222]);
+    },
+    umbrella: (mesh, material, [x, y, z]) => {
+        mesh.tube(material, [x, y + 0.08, z], [x + 0.03, 0, z + 0.1], 0.011, 5, true);
+        mesh.taperedTube(material, [x + 0.04, 0.12, z + 0.1], [x + 0.01, 0.62, z + 0.05], [0.015, 0.05], 6);
+        mesh.torus(material, [x + 0.012, 0.5, z + 0.065], 0.034, 0.007, { axis: 'y' });
+        mesh.tube(material, [x + 0.04, 0.12, z + 0.1], [x + 0.04, 0.0, z + 0.1], 0.006, 4, true);
+        mesh.sphere(material, [x + 0.008, 0.625, z + 0.05], 0.014, 6);
+    },
+    cane: (mesh, material, [x, y, z]) => {
+        mesh.tube(material, [x, y + 0.1, z], [x + 0.02, 0, z + 0.14], 0.012, 5, true);
+        mesh.tube(material, [x - 0.04, y + 0.1, z], [x + 0.02, y + 0.1, z], 0.014, 5, true);
+        mesh.torus(material, [x, y + 0.04, z], 0.014, 0.006, { axis: 'y' });
+        mesh.cylinder(material, [x + 0.02, z + 0.14], 0.016, [0, 0.03], { segments: 6, topRadius: 0.011 });
+    },
+    bucket: (mesh, material, [x, y, z]) => {
+        mesh.cylinder(material, [x, z], 0.085, [y - 0.38, y - 0.14], { segments: 8, topRadius: 0.11 });
+        mesh.tube(material, [x, y - 0.14, z - 0.1], [x, y, z], 0.008, 4);
+        mesh.tube(material, [x, y - 0.14, z + 0.1], [x, y, z], 0.008, 4);
+        mesh.torus(material, [x, y - 0.14, z], 0.11, 0.009, { axis: 'y' });
+        mesh.torus(material, [x, y - 0.27, z], 0.097, 0.006, { axis: 'y' });
+        mesh.torus(material, [x, y - 0.37, z], 0.087, 0.006, { axis: 'y' });
+    },
+    book: (mesh, material, [x, y, z]) => {
+        mesh.orientedBox(material, [x, y + 0.02, z + 0.04], [0.05, 0.2, 0.15], [0, 0, 0], 0.006);
+        mesh.box(material, [x - 0.03, y - 0.075, z - 0.025], [x - 0.022, y + 0.115, z + 0.105]);
+        mesh.box(material, [x + 0.024, y - 0.07, z - 0.02], [x + 0.027, y + 0.11, z + 0.1]);
+        for (const band of [-0.04, 0.02, 0.08])
+            mesh.box(
+                material,
+                [x - 0.03, y + 0.02 + band - 0.006, z - 0.028],
+                [x - 0.02, y + 0.02 + band + 0.006, z + 0.108],
+            );
+    },
+    bundle: (mesh, material, [x, y, z]) => {
+        mesh.ellipsoid(material, [x, y + 0.03, z + 0.08], [0.13, 0.09, 0.15], [0, 1, 0], 0, 8);
+        mesh.torus(material, [x, y + 0.04, z + 0.08], 0.095, 0.007, { axis: 'z' });
+        mesh.sphere(material, [x, y + 0.115, z + 0.08], 0.022, 6);
+        for (const side of [-1, 1])
+            mesh.tube(material, [x, y + 0.115, z + 0.08], [x + side * 0.05, y + 0.1, z + 0.1], 0.007, 4);
+    },
+    bowl: (mesh, material, [x, y, z]) => {
+        mesh.cylinder(material, [x, z + 0.06], 0.06, [y - 0.04, y + 0.06], { segments: 8, topRadius: 0.13 });
+        mesh.torus(material, [x, y + 0.06, z + 0.06], 0.13, 0.007, { axis: 'y' });
+        mesh.cylinder(material, [x, z + 0.06], 0.045, [y - 0.065, y - 0.04], { segments: 8 });
+    },
+    lantern: (mesh, material, [x, y, z]) => {
+        mesh.box(material, [x - 0.05, y - 0.14, z - 0.05], [x + 0.05, y + 0.02, z + 0.05]);
+        mesh.tube(material, [x, y + 0.02, z], [x, y + 0.1, z], 0.008, 4);
+        mesh.torus(material, [x, y + 0.1, z], 0.016, 0.005, { axis: 'z' });
+        mesh.box(material, [x - 0.06, y + 0.02, z - 0.06], [x + 0.06, y + 0.035, z + 0.06]);
+        mesh.box(material, [x - 0.058, y - 0.155, z - 0.058], [x + 0.058, y - 0.14, z + 0.058]);
+        for (const [cx, cz] of [
+            [-1, -1],
+            [1, -1],
+            [-1, 1],
+            [1, 1],
+        ] as const)
+            mesh.tube(
+                material,
+                [x + cx * 0.052, y - 0.14, z + cz * 0.052],
+                [x + cx * 0.052, y + 0.02, z + cz * 0.052],
+                0.005,
+                4,
+            );
+    },
+    flower: (mesh, material, [x, y, z]) => {
+        mesh.tube(material, [x, y - 0.1, z], [x, y + 0.18, z + 0.04], 0.008, 4);
+        mesh.ellipsoid(material, [x, y + 0.2, z + 0.04], [0.05, 0.035, 0.05], [0, 1, 0], 0, 7);
+        for (let petal = 0; petal < 6; petal++) {
+            const angle = (petal / 6) * Math.PI * 2;
+            mesh.ellipsoid(
+                material,
+                [x + Math.cos(angle) * 0.05, y + 0.205, z + 0.04 + Math.sin(angle) * 0.05],
+                [0.022, 0.01, 0.03],
+                [Math.cos(angle) * 0.3, 1, Math.sin(angle) * 0.3],
+                0,
+                6,
+            );
+        }
+        mesh.ellipsoid(material, [x + 0.03, y + 0.02, z + 0.02], [0.03, 0.008, 0.012], [0, 1, 0], 0.6, 6);
+        mesh.ellipsoid(material, [x - 0.03, y + 0.05, z + 0.02], [0.03, 0.008, 0.012], [0, 1, 0], -0.6, 6);
+    },
+};
+
 /** Draws `outfit` on a figure in `pose`, in its frame. */
 export const drawOutfit = (mesh: MeshBatcher, material: MaterialKey, pose: FigurePose, outfit: FigureOutfit): void => {
     const body = skeletons[pose];
-    const crown = unit(body.crown);
-    const [hx, hy, hz] = body.head;
-    const along = (distance: number): Vec3 => [
-        hx + crown[0] * distance,
-        hy + crown[1] * distance,
-        hz + crown[2] * distance,
-    ];
-    if (outfit.hat === 'brim') {
-        mesh.tube(material, along(0.06), along(0.08), 0.2, 12, true);
-        mesh.tube(material, along(0.06), along(0.17), 0.105, 10, true);
-    } else if (outfit.hat === 'cap') {
-        mesh.ellipsoid(material, along(0.06), [0.118, 0.075, 0.128], crown, 0, 10);
-        mesh.box(material, [hx - 0.07, hy + 0.05, hz + 0.1], [hx + 0.07, hy + 0.065, hz + 0.19]);
-    } else if (outfit.hat === 'tall') {
-        mesh.tube(material, along(0.06), along(0.075), 0.15, 10, true);
-        mesh.tube(material, along(0.06), along(0.3), 0.098, 10, true);
-    }
-    if (outfit.scarf) {
-        mesh.torus(material, [0, body.neck[1] - 0.005, body.neck[2]], 0.082, 0.032, { axis: 'y' });
-        if (onFeet.has(pose))
-            mesh.box(material, [0.02, body.neck[1] - 0.45, 0.085], [0.09, body.neck[1] - 0.02, 0.115]);
-    }
-    if (outfit.garment === 'skirt') {
-        const flare = pose === 'walking' ? 0.36 : 0.3;
-        mesh.taperedTube(material, [0, 0.3, 0.02], [0, 1.02, 0], [flare, 0.17], 12);
-    } else if (outfit.garment === 'coat') {
-        mesh.taperedTube(material, [0, 0.42, 0.01], [0, 1.44, 0], [0.28, 0.185], 12);
-        mesh.box(material, [-0.012, 0.5, 0.2], [0.012, 1.3, 0.26], ['top', 'bottom']);
-    } else if (outfit.garment === 'apron') {
-        mesh.box(material, [-0.15, 0.5, 0.1], [0.15, 1.14, 0.125]);
-    }
+    if (outfit.hat) drawHat(mesh, material, outfit.hat, body.head, unit(body.crown));
+    if (outfit.scarf) drawScarf(mesh, material, pose);
+    if (outfit.garment) drawGarment(mesh, material, pose, outfit.garment);
     if (!outfit.held) return;
 
     const [, , wrist] = body.arms[outfit.hand ?? 1];
-    const [x, y, z] = [wrist[0], wrist[1] - 0.06, wrist[2] + 0.02];
-    switch (outfit.held) {
-        case 'bag':
-            mesh.box(material, [x - 0.1, y - 0.36, z - 0.06], [x + 0.1, y - 0.1, z + 0.06]);
-            mesh.tube(material, [x, y, z], [x - 0.05, y - 0.1, z], 0.01, 4);
-            mesh.tube(material, [x, y, z], [x + 0.05, y - 0.1, z], 0.01, 4);
-            break;
-        case 'suitcase':
-            mesh.roundedBox(material, [x - 0.04, y - 0.5, z - 0.22], [x + 0.06, y - 0.08, z + 0.22], 0.02, 1);
-            mesh.tube(material, [x, y, z - 0.07], [x, y - 0.08, z - 0.07], 0.01, 4);
-            mesh.tube(material, [x, y, z + 0.07], [x, y - 0.08, z + 0.07], 0.01, 4);
-            break;
-        case 'umbrella':
-            mesh.tube(material, [x, y + 0.08, z], [x + 0.03, 0, z + 0.1], 0.011, 5, true);
-            mesh.taperedTube(material, [x + 0.04, 0.12, z + 0.1], [x + 0.01, 0.62, z + 0.05], [0.015, 0.05], 6);
-            break;
-        case 'cane':
-            mesh.tube(material, [x, y + 0.1, z], [x + 0.02, 0, z + 0.14], 0.012, 5, true);
-            mesh.tube(material, [x - 0.04, y + 0.1, z], [x + 0.02, y + 0.1, z], 0.014, 5, true);
-            break;
-        case 'bucket':
-            mesh.cylinder(material, [x, z], 0.085, [y - 0.38, y - 0.14], { segments: 8, topRadius: 0.11 });
-            mesh.tube(material, [x, y - 0.14, z - 0.1], [x, y, z], 0.008, 4);
-            mesh.tube(material, [x, y - 0.14, z + 0.1], [x, y, z], 0.008, 4);
-            break;
-        case 'book':
-            mesh.orientedBox(material, [x, y + 0.02, z + 0.04], [0.05, 0.2, 0.15], [0, 0, 0], 0.006);
-            break;
-        case 'bundle':
-            mesh.ellipsoid(material, [x, y + 0.03, z + 0.08], [0.13, 0.09, 0.15], [0, 1, 0], 0, 8);
-            break;
-        case 'bowl':
-            mesh.cylinder(material, [x, z + 0.06], 0.06, [y - 0.04, y + 0.06], { segments: 8, topRadius: 0.13 });
-            break;
-        case 'lantern':
-            mesh.box(material, [x - 0.05, y - 0.14, z - 0.05], [x + 0.05, y + 0.02, z + 0.05]);
-            mesh.tube(material, [x, y + 0.02, z], [x, y + 0.1, z], 0.008, 4);
-            break;
-        case 'flower':
-            mesh.tube(material, [x, y - 0.1, z], [x, y + 0.18, z + 0.04], 0.008, 4);
-            mesh.ellipsoid(material, [x, y + 0.2, z + 0.04], [0.05, 0.035, 0.05], [0, 1, 0], 0, 7);
-            break;
-    }
+    heldDrawers[outfit.held](mesh, material, [wrist[0], wrist[1] - 0.06, wrist[2] + 0.02]);
 };
 
 /** How the figure's frame is scaled by its build, for colliders and the casual eye. */
@@ -728,7 +1054,13 @@ const veiledSolid = (pose: FigurePose, folds: number): Solid => {
         (x, y, z) => {
             const angle = Math.atan2(z, x);
             const fall = Math.max(0, 1 - y / (top * 0.85));
-            return fall * fall * 0.045 * Math.sin(angle * folds + valueNoise(x * 3, y * 2, z * 3) * 1.2);
+            const drag = Math.max(0, 1 - y / (top * 0.35)) ** 2;
+            const hem = Math.max(0, 1 - y / 0.07) * 0.018;
+            return (
+                fall * fall * 0.045 * Math.sin(angle * folds + valueNoise(x * 3, y * 2, z * 3) * 1.2) +
+                drag * 0.02 * Math.sin(angle * folds * 2.4 + y * 9) * fall +
+                hem * fall
+            );
         },
         0.05,
     );
@@ -753,7 +1085,7 @@ export const addVeiledFigure = (
         const lean = random.chance(0.3) ? { pitch: random.range(-0.05, 0.05), roll: random.range(-0.05, 0.05) } : {};
         mesh.withFrame(
             { position: [0, 0], turns: 0, pose: lean },
-            () => mesh.sculpture(cloth, `veiled:${pose}:${folds}`, 0.058, () => veiledSolid(pose, folds)),
+            () => mesh.sculpture(cloth, `veiled:${pose}:${folds}`, 0.05, () => veiledSolid(pose, folds)),
             0,
         );
         context.addCircleCollider([0, 0], 0.34);

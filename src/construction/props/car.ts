@@ -326,6 +326,33 @@ const drawLoft = (mesh: MeshBatcher, body: Body, loft: Loft, paint: MaterialKey,
     }
 };
 
+/** The face of a chrome wheel trim: a rim lip, vents round the middle, and a domed centre cap. */
+const drawHub = (mesh: MeshBatcher, center: Vec3, side: number, y: number, z: number): void => {
+    const faceX = center[0] + side * 0.1;
+    mesh.shapedLathe(
+        'chrome',
+        [faceX + side * 0.004, y, z],
+        [
+            [0, 0.026],
+            [0.022, 0.022],
+            [0.04, 0.008],
+            [0.044, 0],
+        ],
+        { rotation: [0, 0, -side * (Math.PI / 2)], segments: 10 },
+    );
+    if (mesh.detail < 1) return;
+
+    for (let vent = 0; vent < 6; vent++) {
+        const angle = (vent / 6) * Math.PI * 2;
+        mesh.orientedBox(
+            'metalDark',
+            [faceX + side * 0.003, y + Math.sin(angle) * 0.135, z + Math.cos(angle) * 0.135],
+            [0.004, 0.05, 0.014],
+            [Math.PI / 2 - angle, 0, 0],
+        );
+    }
+};
+
 /**
  * A wheel whose outer face is at `x` on the car's `side` (±1): a rounded tyre and a dished chrome trim, with
  * four wheel nuts round its middle where the trim is chrome.
@@ -360,6 +387,7 @@ const drawWheel = (mesh: MeshBatcher, [x, y, z]: Vec3, side: number, tyre: Mater
     );
     if (trim !== 'chrome') return;
 
+    drawHub(mesh, center, side, y, z);
     for (let nut = 0; nut < 4; nut++) {
         const angle = (nut * Math.PI) / 2 + Math.PI / 4;
         const [nutY, nutZ] = [y + Math.sin(angle) * 0.06, z + Math.cos(angle) * 0.06];
@@ -400,42 +428,180 @@ const drawFlank = (
     // A bright strip along the sill of the side windows.
     const [glassFrom, glassTo] = body.sideGlass.map(along);
     mesh.box(chrome, [skin - 0.01, belt - 0.015, glassFrom], [skin + side * 0.01, belt + 0.003, glassTo]);
+    drawFlankFittings(mesh, paint, side, body, plain, along, twin);
     for (const z of [-axle, axle])
         drawWheel(mesh, [side * 0.83, wheelRadius, along(z)], side, plain ? paint : 'rubber', chrome);
 };
 
-/** The front of a car, towards +z: bumper, number plate, headlamps and grille. */
-const drawFront = (mesh: MeshBatcher, paint: MaterialKey, plain: boolean) => {
+/**
+ * The fittings of one flank: a mirror's stalk, a recess and a keyhole behind each door handle, the rain
+ * channel along the roof, an indicator repeater on the wing and a fuel flap on the right-hand quarter.
+ */
+const drawFlankFittings = (
+    mesh: MeshBatcher,
+    paint: MaterialKey,
+    side: number,
+    body: Body,
+    plain: boolean,
+    along: (z: number) => number,
+    twin: boolean,
+): void => {
     const chrome = plain ? paint : 'chrome';
-    mesh.roundedBox(chrome, [-0.88, 0.32, 2.16], [0.88, 0.46, 2.32], 0.05, 2);
-    mesh.box(plain ? paint : 'plasticWhite', [-0.25, 0.48, 2.26], [0.25, 0.6, 2.268]);
-    for (const x of [-0.62, 0.62]) {
-        mesh.roundedBox(chrome, [x - 0.17, 0.58, 2.2], [x + 0.17, 0.74, 2.26], 0.04, 1);
-        mesh.roundedBox(plain ? paint : 'plasticWhite', [x - 0.14, 0.6, 2.24], [x + 0.14, 0.72, 2.275], 0.03, 1);
+    const dark = plain ? paint : 'metalDark';
+    const skin = side * (halfWidth + 0.013);
+    for (const end of twin ? [-1, 1] : [1]) {
+        const z = along(end * 0.78);
+        mesh.tube(dark, [side * halfWidth - side * 0.01, 0.97, z], [side * halfWidth + side * 0.05, 1.04, z], 0.011, 5);
     }
-    mesh.roundedBox(plain ? paint : 'metalDark', [-0.38, 0.52, 2.2], [0.38, 0.74, 2.262], 0.02, 1);
-    if (!plain)
-        for (let slat = 0; slat < 4; slat++) {
-            const y = 0.55 + slat * 0.05;
-            mesh.box('chrome', [-0.37, y, 2.258], [0.37, y + 0.012, 2.266]);
-        }
+    const doors = [body.sideGlass[0] + 0.05, ...body.pillars, body.cabin.front - 0.05].map(along);
+    for (const z of doors.slice(1)) {
+        mesh.box(dark, [skin - 0.002, 0.775, z - 0.245], [skin + side * 0.002, 0.85, z - 0.075]);
+        mesh.box(dark, [skin - 0.002, 0.83, z - 0.045], [skin + side * 0.004, 0.845, z - 0.03]);
+    }
+    const roofLine = (z: number): Vec3 => [side * 0.665, interpolate(body.top, z) - 0.04, along(z)];
+    const { rearRoof, frontRoof } = body.cabin;
+    const stations = [rearRoof + 0.06, (rearRoof + frontRoof) / 2, frontRoof - 0.02];
+    for (let step = 1; step < stations.length; step++)
+        mesh.tube(chrome, roofLine(stations[step - 1]), roofLine(stations[step]), 0.007, 4);
+    mesh.box(
+        plain ? paint : 'plasticYellow',
+        [skin - 0.002, 0.66, along(1.78)],
+        [skin + side * 0.008, 0.7, along(1.86)],
+    );
+    if (side < 0) return;
+
+    mesh.box(dark, [skin - 0.002, 0.74, along(-1.72) - 0.05], [skin + side * 0.003, 0.82, along(-1.72) + 0.05]);
 };
 
-/** The back of a car, towards -z: bumper, number plate and tail lamps. */
-const drawBack = (mesh: MeshBatcher, paint: MaterialKey, plain: boolean) => {
+/** A number plate facing `facing` (+1 front, -1 back) at `z`: its rim and the seven characters on it. */
+const drawPlate = (mesh: MeshBatcher, plain: boolean, z: number, facing: 1 | -1, paint: MaterialKey): void => {
+    mesh.box(plain ? paint : 'plasticWhite', [-0.25, 0.48, z - 0.004], [0.25, 0.6, z + 0.004]);
+    if (plain || mesh.detail < 1) return;
+
+    const face = z + facing * 0.004;
+    const ink = (x0: number, x1: number, y0: number, y1: number) =>
+        mesh.box('metalDark', [x0, y0, face], [x1, y1, face + facing * 0.0015]);
+    ink(-0.25, 0.25, 0.48, 0.486);
+    ink(-0.25, 0.25, 0.594, 0.6);
+    ink(-0.25, -0.244, 0.48, 0.6);
+    ink(0.244, 0.25, 0.48, 0.6);
+    const heights = [0.058, 0.05, 0.058, 0.054, 0.058, 0.05, 0.056];
+    for (const [index, height] of heights.entries()) {
+        const x = -0.215 + index * 0.062 + (index > 2 ? 0.02 : 0);
+        ink(x, x + 0.034, 0.51, 0.51 + height);
+    }
+};
+
+/** A round headlamp at `x`: a chrome bezel, a domed lens with a bulb behind it, and a ring round the lens. */
+const drawHeadlamp = (mesh: MeshBatcher, plain: boolean, paint: MaterialKey, x: number): void => {
+    const chrome = plain ? paint : 'chrome';
+    mesh.roundedBox(chrome, [x - 0.17, 0.58, 2.2], [x + 0.17, 0.74, 2.26], 0.04, 1);
+    mesh.roundedBox(plain ? paint : 'plasticWhite', [x - 0.14, 0.6, 2.24], [x + 0.14, 0.72, 2.275], 0.03, 1);
+    mesh.shapedLathe(
+        plain ? paint : 'plasticWhite',
+        [x, 0.66, 2.272],
+        [
+            [0, 0.012],
+            [0.045, 0.01],
+            [0.075, 0.002],
+            [0.09, 0],
+        ],
+        { rotation: [Math.PI / 2, 0, 0], segments: 14 },
+    );
+    mesh.box(
+        plain ? paint : 'plasticYellow',
+        [x + (x > 0 ? 0.06 : -0.15), 0.5, 2.22],
+        [x + (x > 0 ? 0.15 : -0.06), 0.555, 2.268],
+    );
+};
+
+/** The seams of a bonnet or a boot lid, as thin dark grooves, over the top line from `from` to `to`. */
+const drawLidSeams = (
+    mesh: MeshBatcher,
+    model: CarModel,
+    from: number,
+    to: number,
+    plain: boolean,
+    paint: MaterialKey,
+): void => {
+    const groove = plain ? paint : 'metalDark';
+    const lift = (z: number): number => interpolate(bodies[model].top, z) + 0.0085;
+    for (const x of [-0.34, 0.34]) mesh.tube(groove, [x, lift(from), from], [x, lift(to), to], 0.003, 3);
+    for (const z of [from, to]) mesh.tube(groove, [-0.34, lift(z), z], [0.34, lift(z), z], 0.003, 3);
+};
+
+/** The front of a car, towards +z: bumper, number plate, headlamps and grille. */
+const drawFront = (mesh: MeshBatcher, paint: MaterialKey, plain: boolean, model: CarModel): void => {
+    const chrome = plain ? paint : 'chrome';
+    mesh.roundedBox(chrome, [-0.88, 0.32, 2.16], [0.88, 0.46, 2.32], 0.05, 2);
+    for (const x of [-0.56, 0.56]) mesh.box(chrome, [x - 0.03, 0.26, 2.2], [x + 0.03, 0.52, 2.35]);
+    mesh.box(plain ? paint : 'rubber', [-0.8, 0.325, 2.318], [0.8, 0.345, 2.328]);
+    drawPlate(mesh, plain, 2.264, 1, paint);
+    for (const x of [-0.62, 0.62]) drawHeadlamp(mesh, plain, paint, x);
+    mesh.roundedBox(plain ? paint : 'metalDark', [-0.38, 0.52, 2.2], [0.38, 0.74, 2.262], 0.02, 1);
+    // The chrome frame of the grille, its centre bar, and the badge on it.
+    for (const y of [0.52, 0.728]) mesh.box(chrome, [-0.4, y, 2.2], [0.4, y + 0.012, 2.268]);
+    for (const x of [-0.4, 0.388]) mesh.box(chrome, [x, 0.52, 2.2], [x + 0.012, 0.74, 2.268]);
+    if (plain) return;
+
+    for (let slat = 0; slat < 4; slat++) {
+        const y = 0.55 + slat * 0.05;
+        mesh.box('chrome', [-0.37, y, 2.258], [0.37, y + 0.012, 2.266]);
+    }
+    mesh.box('chrome', [-0.008, 0.53, 2.255], [0.008, 0.73, 2.268]);
+    mesh.shapedLathe(
+        'chrome',
+        [0, 0.635, 2.266],
+        [
+            [0, 0.01],
+            [0.04, 0.006],
+            [0.046, 0],
+        ],
+        { rotation: [Math.PI / 2, 0, 0], segments: 12 },
+    );
+    mesh.shapedLathe(
+        'plasticRed',
+        [0, 0.635, 2.277],
+        [
+            [0, 0.004],
+            [0.026, 0.002],
+            [0.03, 0],
+        ],
+        { rotation: [Math.PI / 2, 0, 0], segments: 10 },
+    );
+    drawLidSeams(mesh, model, 1.02, 2.1, plain, paint);
+    mesh.taperedTube('chrome', [0, 0.855, 2.12], [0, 0.915, 2.13], [0.016, 0.005], 6);
+};
+
+/** The back of a car, towards -z: bumper, number plate and tail lamps in their clusters. */
+const drawBack = (mesh: MeshBatcher, paint: MaterialKey, plain: boolean, model: CarModel): void => {
     const chrome = plain ? paint : 'chrome';
     mesh.roundedBox(chrome, [-0.88, 0.32, -2.32], [0.88, 0.46, -2.16], 0.05, 2);
-    mesh.box(plain ? paint : 'plasticWhite', [-0.25, 0.48, -2.268], [0.25, 0.6, -2.26]);
-    for (const x of [-0.62, 0.62])
+    for (const x of [-0.56, 0.56]) mesh.box(chrome, [x - 0.03, 0.26, -2.35], [x + 0.03, 0.52, -2.2]);
+    mesh.box(plain ? paint : 'rubber', [-0.8, 0.325, -2.328], [0.8, 0.345, -2.318]);
+    drawPlate(mesh, plain, -2.264, -1, paint);
+    for (const x of [-0.62, 0.62]) {
         mesh.roundedBox(plain ? paint : 'plasticRed', [x - 0.19, 0.64, -2.305], [x + 0.17, 0.8, -2.22], 0.03, 1);
+        // The cluster: a chrome frame, an amber indicator over the red, a white reversing lamp at the bottom.
+        mesh.box(chrome, [x - 0.2, 0.63, -2.31], [x + 0.18, 0.65, -2.22]);
+        mesh.box(chrome, [x - 0.2, 0.79, -2.31], [x + 0.18, 0.81, -2.22]);
+        mesh.box(plain ? paint : 'plasticYellow', [x - 0.17, 0.735, -2.312], [x + 0.15, 0.78, -2.3]);
+        mesh.box(plain ? paint : 'plasticWhite', [x - 0.17, 0.655, -2.312], [x - 0.02, 0.69, -2.3]);
+        mesh.box(chrome, [x - 0.005, 0.64, -2.312], [x + 0.005, 0.79, -2.3]);
+    }
+    if (plain) return;
+
+    mesh.box('chrome', [-0.14, 0.655, -2.272], [0.14, 0.672, -2.262]);
+    if (model === 'saloon') drawLidSeams(mesh, model, -2.12, -1.6, plain, paint);
 };
 
 /** Both ends of a car, each pushed out by its stretch; a twin has a front at its back too. */
-const drawEnds = (mesh: MeshBatcher, paint: MaterialKey, plain: boolean, twin: boolean, stretch: number) => {
+const drawEnds = (mesh: MeshBatcher, paint: MaterialKey, plain: boolean, model: CarModel, stretch: number) => {
     const shift = stretchShift(stretch);
-    mesh.withFrame({ position: [0, shift], turns: 0 }, () => drawFront(mesh, paint, plain));
+    const twin = model === 'twin';
+    mesh.withFrame({ position: [0, shift], turns: 0 }, () => drawFront(mesh, paint, plain, model));
     mesh.withFrame({ position: [0, -shift], turns: twin ? 2 : 0 }, () =>
-        twin ? drawFront(mesh, paint, plain) : drawBack(mesh, paint, plain),
+        twin ? drawFront(mesh, paint, plain, model) : drawBack(mesh, paint, plain, model),
     );
 };
 
@@ -490,7 +656,7 @@ const drawCar = (mesh: MeshBatcher, { model, state, paint, warp, folds }: CarSpe
         ['top'],
     );
     for (const side of [-1, 1]) drawFlank(mesh, paint, side, body, plain, stretch, model === 'twin');
-    drawEnds(mesh, paint, plain, model === 'twin', stretch);
+    drawEnds(mesh, paint, plain, model, stretch);
 };
 
 /** Which of a car's doors: the long front door, or the one behind it. */
@@ -516,6 +682,32 @@ export const openDoorTip = (model: CarModel, door: CarDoor, side: 1 | -1, angle:
     return [from, [from[0] + side * width * Math.sin(angle), hinge - width * Math.cos(angle)]];
 };
 
+/** The seat showing through an open door: a cushion, a backrest and a headrest, standing out of the dark of the opening. */
+const drawSeatRelief = (mesh: MeshBatcher, side: 1 | -1, door: CarDoor, trailing: number, hinge: number): void => {
+    const [x0, x1] = [side * (halfWidth - 0.005), side * (halfWidth + 0.03)].sort((a, b) => a - b);
+    const middle = door === 'front' ? hinge - 0.62 : hinge - 0.4;
+    const reach = door === 'front' ? 0.3 : 0.28;
+    mesh.roundedBox('fabric', [x0, 0.4, middle - reach], [x1, 0.52, middle + reach], 0.03, 1);
+    mesh.roundedBox('fabric', [x0, 0.5, middle - reach - 0.02], [x1, 0.92, middle - reach + 0.1], 0.04, 1);
+    mesh.roundedBox('fabric', [x0, 0.84, middle - reach - 0.02], [x1, 0.98, middle - reach + 0.1], 0.04, 1);
+    if (trailing > hinge) return;
+
+    mesh.box('fabric', [x0, 0.52, middle - reach + 0.08], [x1, 0.54, middle + reach - 0.02]);
+};
+
+/** What is on the inside of a swung door in its own frame: a pull, a window winder, a map pocket, a speaker grille. */
+const drawDoorCard = (mesh: MeshBatcher, across: (a: number, b: number) => [number, number], width: number): void => {
+    const [px0, px1] = across(-0.13, -0.076);
+    mesh.box('chrome', [px0, 0.64, -width * 0.78], [px1, 0.66, -width * 0.62]);
+    const [wx0, wx1] = across(-0.09, -0.076);
+    mesh.tube('chrome', [wx0, 0.74, -width + 0.2], [wx1, 0.74, -width + 0.2], 0.012, 5);
+    mesh.box('metalDark', [wx0, 0.72, -width + 0.2 - 0.04], [wx0 + (wx1 - wx0) * 0.4, 0.74, -width + 0.2 + 0.04]);
+    const [mx0, mx1] = across(-0.1, -0.076);
+    mesh.box('fabric', [mx0, 0.4, -width * 0.8], [mx1, 0.5, -width * 0.15]);
+    for (let slot = 0; slot < 4; slot++)
+        mesh.box('metalDark', [mx0, 0.56 + slot * 0.014, -width * 0.38], [mx1, 0.567 + slot * 0.014, -width * 0.2]);
+};
+
 /**
  * A door swung open on its hinge at the front of its opening: the painted skin, the trim and armrest
  * inside it, its handle, and the frame of its window, the glass up or wound down. The opening it left
@@ -538,6 +730,7 @@ const drawOpenDoor = (
     ];
     const [gx0, gx1] = across(halfWidth - 0.005, doorSkin + 0.003);
     mesh.box('fabricDark', [gx0, 0.33, trailing + 0.02], [gx1, belt - 0.02, hinge - 0.02]);
+    drawSeatRelief(mesh, side, door, trailing, hinge);
 
     mesh.withFrame({ position: [side * doorSkin, hinge], turns: 0, pose: { yaw: -side * angle } }, () => {
         const [sx0, sx1] = across(-0.07, 0);
@@ -548,6 +741,7 @@ const drawOpenDoor = (
         mesh.box('rubber', [ax0, 0.62, -width * 0.72], [ax1, 0.67, -width * 0.2]);
         const [hx0, hx1] = across(0, 0.012);
         mesh.box('chrome', [hx0, 0.8, -width + 0.1], [hx1, 0.825, -width + 0.22]);
+        drawDoorCard(mesh, across, width);
 
         // The window frame: a post at the trailing edge, a rail along the top, and on a front door a
         // rail sloping down the windscreen pillar to the hinge.
@@ -579,12 +773,22 @@ const crowdsRoof: readonly CarExtra[] = ['roofBox', 'roofRack', 'taxiSign'];
 /** Something left on a car in its own frame: a ticket under the wiper, a box, a rack or a cab sign on the roof, a cone on the bonnet. */
 const drawExtra = (mesh: MeshBatcher, extra: CarExtra, random: SeededRandom): void => {
     if (extra === 'roofBox') {
-        mesh.box('metalDark', [-0.4, 1.42, -0.8], [0.4, 1.55, 0.0]);
+        mesh.roundedBox('metalDark', [-0.4, 1.42, -0.8], [0.4, 1.55, 0.0], 0.03, 1);
+        mesh.box('metalDark', [-0.395, 1.5, -0.402], [0.395, 1.505, -0.398]);
+        for (const x of [-0.3, 0.3]) mesh.box('rubber', [x - 0.025, 1.415, -0.78], [x + 0.025, 1.425, -0.02]);
+        for (const z of [-0.65, -0.15]) mesh.box('rubber', [-0.42, 1.43, z - 0.012], [0.42, 1.46, z + 0.012]);
         return;
     }
     if (extra === 'roofRack') {
         for (const z of [-0.75, -0.05]) mesh.box('metalDark', [-0.55, 1.42, z - 0.02], [0.55, 1.455, z + 0.02]);
         for (const x of [-0.5, 0.5]) mesh.box('metalDark', [x - 0.015, 1.455, -0.78], [x + 0.015, 1.47, -0.02]);
+        for (const [x, z] of [
+            [-0.55, -0.75],
+            [0.55, -0.75],
+            [-0.55, -0.05],
+            [0.55, -0.05],
+        ] as const)
+            mesh.box('rubber', [x - 0.025, 1.41, z - 0.03], [x + 0.025, 1.445, z + 0.03]);
         const load = random.pick(['plank', 'pipe', 'crate', 'bare'] as const);
         if (load === 'plank')
             mesh.orientedBox(
@@ -600,6 +804,9 @@ const drawExtra = (mesh: MeshBatcher, extra: CarExtra, random: SeededRandom): vo
     if (extra === 'taxiSign') {
         mesh.roundedBox('plasticWhite', [-0.25, 1.42, -0.42], [0.25, 1.54, -0.24], 0.03, 1);
         mesh.box('plasticYellow', [-0.2, 1.46, -0.241], [0.2, 1.51, -0.239], ['n']);
+        mesh.box('plasticYellow', [-0.2, 1.46, -0.421], [0.2, 1.51, -0.419], ['s']);
+        mesh.box('metalDark', [-0.14, 1.475, -0.2405], [0.14, 1.495, -0.2395], ['n']);
+        for (const x of [-0.2, 0.2]) mesh.box('chrome', [x - 0.012, 1.405, -0.4], [x + 0.012, 1.425, -0.26]);
         return;
     }
     if (extra === 'bonnetCone') {
@@ -621,8 +828,10 @@ const drawExtra = (mesh: MeshBatcher, extra: CarExtra, random: SeededRandom): vo
     }
     if (extra === 'wipers') {
         // Both wipers stood up off the glass, as if someone meant to clear it and never did.
-        for (const x of [-0.35, 0.3])
+        for (const x of [-0.35, 0.3]) {
             mesh.orientedBox('metalDark', [x, 1.12, 0.78], [0.012, 0.012, 0.45], [0.53, 0, x > 0 ? -0.5 : 0.5]);
+            mesh.orientedBox('rubber', [x, 1.12, 0.78], [0.006, 0.006, 0.43], [0.53, 0, x > 0 ? -0.5 : 0.5]);
+        }
         return;
     }
     // The windscreen falls from the roof at z 0.2 to the bonnet at z 0.95.
@@ -642,8 +851,12 @@ const drawRestingWipers = (mesh: MeshBatcher): void => {
 
 /** The small wear of a car that has been left: an aerial, rust at the sills, mud flaps, a loose exhaust. */
 const drawWear = (mesh: MeshBatcher, random: SeededRandom, roofFree: boolean): void => {
-    if (roofFree && random.chance(0.25))
-        mesh.tube('metalDark', [0.5, 1.4, -0.3], [0.52 + random.range(-0.05, 0.05), 2.1, -0.35], 0.006, 4);
+    if (roofFree && random.chance(0.25)) {
+        const lean = random.range(-0.05, 0.05);
+        mesh.tube('metalDark', [0.5, 1.4, -0.3], [0.52 + lean, 2.1, -0.35], 0.006, 4);
+        mesh.cylinder('metalDark', [0.5, -0.3], 0.02, [1.4, 1.43], { segments: 6 });
+        mesh.sphere('chrome', [0.52 + lean, 2.1, -0.35], 0.012, 6);
+    }
     for (const side of [-1, 1])
         if (random.chance(0.25)) {
             const z = random.range(-1.9, 1.9);
@@ -655,7 +868,10 @@ const drawWear = (mesh: MeshBatcher, random: SeededRandom, roofFree: boolean): v
         }
     if (random.chance(0.2))
         for (const x of [-0.74, 0.74]) mesh.box('rubber', [x - 0.12, 0.1, -1.83], [x + 0.12, 0.36, -1.815]);
-    if (random.chance(0.4)) mesh.tube('chrome', [random.pick([-0.5, 0.5]), 0.26, -2.0], [-0.5, 0.26, -2.38], 0.035, 6);
+    if (random.chance(0.4)) {
+        mesh.tube('chrome', [random.pick([-0.5, 0.5]), 0.26, -2.0], [-0.5, 0.26, -2.38], 0.035, 6);
+        mesh.torus('chrome', [-0.5, 0.26, -2.378], 0.037, 0.008, { axis: 'z' });
+    }
 };
 
 /** A car, its bonnet towards +z, in `paint`: lofted body, glass, bumpers, lamps, mirrors and wheels. */
