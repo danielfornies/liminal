@@ -1,4 +1,5 @@
-import { parseStep, parseSteps, stepWords } from '../dreamSteps';
+import { parseStep, parseSteps, roomsOf, stepZones } from '../dreamSteps';
+import { homeFamily } from '../journey';
 
 describe('the steps of a custom dream', () => {
     test('are zones or archetypes, written in any case and separated by commas, spaces or arrows', () => {
@@ -13,8 +14,17 @@ describe('the steps of a custom dream', () => {
             expect(parseStep(word), word).toBeUndefined();
     });
 
-    test('offer every word they can be written as, each naming a step', () => {
-        expect(stepWords.length).toBeGreaterThan(200);
-        for (const word of stepWords) expect(parseStep(word), word).toBeDefined();
+    test('offer every place, kin together, and every room of each, each a step in its own place', () => {
+        expect(stepZones).toHaveLength(new Set(stepZones).size);
+        const families = stepZones.map(homeFamily);
+        for (const family of new Set(families)) {
+            const first = families.indexOf(family);
+            expect(families.lastIndexOf(family) - first + 1, family).toBe(families.filter((f) => f === family).length);
+        }
+        for (const zone of stepZones) {
+            expect(roomsOf(zone).length, zone).toBeGreaterThan(0);
+            expect(parseStep(zone)).toEqual({ zone });
+            for (const room of roomsOf(zone)) expect(parseStep(room)).toEqual({ zone, archetype: room });
+        }
     });
 });

@@ -135,6 +135,8 @@ winds out for 36 to 46 chunks to a far end, and the exit waits there:
   - Each chunk takes its step at its own place on the band, not at its district's centre, so no step is
     passed by. Steps give way over a short `stepBlend`.
   - The back-of-house still runs between unrelated indoor places.
+  - The title card chooses steps from a gallery (`ui/DreamGallery.ts`): every place in `stepZones`, kin
+    together, then its rooms (`roomsOf`), each pictured by a photograph in `public/thumbnails/`.
 - **Dead ends.** Off the band's sides hang blind ways, a few rooms deep. They sometimes turn once and
   sometimes end in a chamber of four rooms. Each opens onto the band by one narrow door, always hung and
   always shut: a plain steel door indoors, a gate in the open, easy to pass by on the way on. A dead end is

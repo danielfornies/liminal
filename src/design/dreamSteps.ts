@@ -1,34 +1,60 @@
 import { typedKeys } from '../shared/objects';
 import { type ZoneId, zoneIds } from '../types/world';
-import { archetypes } from './archetypes';
+import { type ArchetypeId, archetypes } from './archetypes';
+import { homeFamily } from './journey';
 import type { DreamStep } from './presets';
-import { regionConfig } from './worldConfig';
+import { regionConfig, type ZoneOdds } from './worldConfig';
+import { zones } from './zones';
 
-/** The zones a custom dream may walk through: every zone some family lays as districts, so none of home. */
-const stepZones: readonly ZoneId[] = zoneIds.filter((zone) =>
-    Object.values(regionConfig.families).some((family) => zone in family.zones),
-);
+const familyOrder = typedKeys(regionConfig.families);
 
-/** Every step a word may name, by the word in lower case: each zone, then every room of theirs but the exit. */
+/** How much a zone's own family is made of it, so the commoner places of a family come first. */
+const shareOfFamily = (zone: ZoneId): number => {
+    const districts: ZoneOdds = regionConfig.families[homeFamily(zone)].zones;
+    return districts[zone] ?? 0;
+};
+
+/**
+ * The places a custom dream may walk through: every zone some family lays as districts, so none of home.
+ * Kin sit together, family by family, the commonest first.
+ */
+export const stepZones: readonly ZoneId[] = zoneIds
+    .filter((zone) => Object.values(regionConfig.families).some((family) => zone in family.zones))
+    .sort(
+        (a, b) =>
+            familyOrder.indexOf(homeFamily(a)) - familyOrder.indexOf(homeFamily(b)) ||
+            shareOfFamily(b) - shareOfFamily(a),
+    );
+
+/** The rooms a step in a place may ask for: every archetype of the zone but the exit, the commonest first. */
+export const roomsOf = (zone: ZoneId): ArchetypeId[] =>
+    typedKeys(archetypes)
+        .filter((id) => archetypes[id].zone === zone && id !== 'exitDoor')
+        .sort((a, b) => archetypes[b].weight - archetypes[a].weight);
+
+/** What the dreamer calls a step: its place, and the room it asks for, if any. */
+export const stepLabel = ({ zone, archetype }: DreamStep): { place: string; room?: string } => ({
+    place: zones[zone].label,
+    ...(archetype ? { room: archetypes[archetype].label } : {}),
+});
+
+/** The room a step is pictured by: the one it asks for, or its place's commonest. */
+export const pictureOf = ({ zone, archetype }: DreamStep): ArchetypeId => archetype ?? roomsOf(zone)[0];
+
+/** Every step a word may name, by the word in lower case: each place, then each of its rooms. */
 const stepsByWord = new Map<string, DreamStep>([
     ...stepZones.map((zone): [string, DreamStep] => [zone.toLowerCase(), { zone }]),
-    ...typedKeys(archetypes)
-        .filter((id) => id !== 'exitDoor' && stepZones.includes(archetypes[id].zone))
-        .map((id): [string, DreamStep] => [id.toLowerCase(), { zone: archetypes[id].zone, archetype: id }]),
+    ...stepZones.flatMap((zone) =>
+        roomsOf(zone).map((id): [string, DreamStep] => [id.toLowerCase(), { zone, archetype: id }]),
+    ),
 ]);
-
-/** Every word a step may be written as, zones first. */
-export const stepWords: readonly string[] = [...stepsByWord.values()].map(({ zone, archetype }) => archetype ?? zone);
 
 /** The step a word names, in any case: a zone, or an archetype in its own zone. */
 export const parseStep = (word: string): DreamStep | undefined => stepsByWord.get(word.trim().toLowerCase());
 
-/** What may stand between the words of a line of steps: commas, spaces or arrows. */
-export const stepSeparator = /[\s,>→]+/;
-
-/** The steps a line of words names, and the words that name none. */
+/** The steps a line of words names, split at commas, spaces or arrows, and the words that name none. */
 export const parseSteps = (text: string): { steps: DreamStep[]; unknown: string[] } => {
-    const words = text.split(stepSeparator).filter(Boolean);
+    const words = text.split(/[\s,>→]+/).filter(Boolean);
     const steps = words.flatMap((word) => parseStep(word) ?? []);
     return { steps, unknown: words.filter((word) => !parseStep(word)) };
 };
