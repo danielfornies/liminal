@@ -134,7 +134,8 @@ steps three.js builds a material in:
 - **A layout `Fn` must not read a uniform**: three.js caches it as one WGSL function, so pass the time and
   the like in as parameters. Helpers that read shared uniforms are plain functions, inlined.
 - **Name every loop's index with `namedLoop`**: three.js calls every index `i`, so a loop inside another,
-  or a helper with a loop called from one, would hide the outer index.
+  or a helper with a loop called from one, would hide the outer index. WGSL keeps some words for itself,
+  such as `patch`, and a loop of that name fails only in the browser's console.
 - **Read data textures at level 0** (`.level(float(0))`): they have no mipmaps, and WGSL allows an implied
   level only where every pixel of a group runs the same branch.
 - How the light and the air themselves work is in [`../rendering/AGENTS.md`](../rendering/AGENTS.md).

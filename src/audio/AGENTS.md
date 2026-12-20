@@ -78,7 +78,8 @@ over a run, is full the moment the body is winded and eases while it catches its
 - it is held with the head under water.
 
 How loud each floor is and how much reaches the hall is in `footstepVoices`, and the breathing's levels,
-pace and brightness in `breathingVoice`. The recordings are CC0 from Freesound, credited in
+pace and brightness in `breathingVoice`. **The step levels are set by ear**, and were turned down once for
+being too loud: change them only after someone has listened. The recordings are CC0 from Freesound, credited in
 `public/sounds/player/CREDITS.md`. `scripts/sounds/import.ts` cuts them:
 
 1. It downloads each source once and finds each step or breath in the stretch used.
@@ -141,7 +142,17 @@ whispers and birds were cut by hand. `scripts/sounds/samples.ts` cuts the rest f
 4. It keeps each at the lowest rate that holds all the game lets through of it, and encodes it to
    variable-rate AAC: 11 kHz for a dull far bed, 16 kHz for a call or a dull thing, 22 kHz for the rest.
 
-A new recording needs its entry in the library and the file, or `design/tests/samples.test.ts` fails.
+A new recording needs its entry in the library and the file, or `design/tests/samples.test.ts` fails. To
+find one on Freesound without an API key:
+
+- Search the site itself, filtered to Creative Commons 0 and sorted by downloads. Each result's player
+  carries the sound's id, its uploader's number, its length and its downloads.
+- A cut's `uploader` is that number, not the name: the preview is
+  `https://cdn.freesound.org/previews/<id / 1000>/<id>_<uploader>-hq.mp3`.
+- Search one query at a time, a few seconds apart, since searches in parallel are refused. Give each
+  download a time limit and retries, since one can stall for ever.
+- Prefer a recording whose title promises one clean thing, and check its level second by second before
+  cutting it.
 
 ## Music
 
@@ -165,6 +176,10 @@ It ranks every kept passage on five mood axes against the rest: `brightness`, `d
 and removes encodings no longer used. It leaves out recordings heard elsewhere in the folder. Of two
 versions of one recording it keeps the higher sample rate, and it drops a long track that only strings
 others together. **Never edit `design/musicLibrary.ts` by hand**: the import writes it.
+
+To add recordings, decode each to 16-bit AIFF in the import's folder (`afconvert -f AIFF -d BEI16`), named
+after the track alone. After the import, give each its `trackHints`, and check its line in the import's
+list: one marked "(nothing still enough)" adds nothing to the game.
 
 `MusicDirector.ts` plays them:
 

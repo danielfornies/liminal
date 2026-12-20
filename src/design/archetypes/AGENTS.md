@@ -468,6 +468,9 @@ never cuts one opening off from another. None of them climb (`takesStairs: false
     - the cathedral's **bell tower** and the golden spires' **spire stair**;
     - the gallery's **museum atrium**;
     - outdoors, **terraces** against a retaining wall.
+
+    **A new form of climb belongs in a room built round it.** Many rooms that climb in place build lanes,
+    pools and partitions over anything deeper than a wall tower, so a larger stair there is cut off.
 - **Descending.** A room above a neighbour storeys below may be a shaft that falls to it (`descender`, with
   the drops it takes; `descentChance`). The rooms that do are:
   - the brutalist **abyss** and the megastructure **void crossing**;

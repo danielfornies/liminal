@@ -27,6 +27,9 @@ pnpm curated:patch <file>                      # lay a plan patch from architect
 There are no git hooks. **The `preflight` skill is the gate before a commit**, and runs only the tests the
 change reaches. Every push runs every suite on GitHub (`.github/workflows/test.yml`).
 
+A git worktree needs its own `pnpm install --frozen-lockfile`. A `node_modules` linked to another checkout's
+breaks that checkout's tools once the worktree is removed.
+
 **`pnpm ship` deploys the game** from this laptop: it publishes the newest commit on `origin/main` to the live
 site and adds its release notes to `CHANGELOG.md`. A push alone publishes nothing. Never push to `main` or
 ship unless the user asked for it.

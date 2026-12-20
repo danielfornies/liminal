@@ -297,3 +297,20 @@ All of it is cheap:
 A new kind takes a channel of the atmosphere vector, which grows its GPU layers as needed
 (`particleChannels` in `atmosphere/atmosphereBlend.ts`). The shaders read rain through `rainAt`, never a
 fixed layer.
+
+## Measuring
+
+Measure in headless Chrome on the real GPU (`--use-angle=metal`, see the `view-in-game` skill). Timings on a
+busy machine swing by half, so count rather than time where you can:
+
+- **Count draws**: wrap the draw calls in an init script, and key them by the target bound to split passes.
+- **Pure CPU** is the time of a frame at 320×180, where the pixel work vanishes. At full size the GPU's work
+  shows up wherever drawing starts, in whichever pass blocks first.
+- **Find freezes with vsync on.** With it off the GPU's queue stays full, and uploads block for hundreds of
+  milliseconds that a player never meets. Wrap the device's pipeline creation to see a shader compiled
+  mid-frame.
+- **GPU timestamps mean nothing** in headless Chrome on this hardware: every pass reads the same.
+- **Never compare two renderers in one page**: a second canvas slows the first. Compare two servers back to
+  back from the same `?view=`.
+- **`?view=` lifts every per-frame budget**, so measure streaming stalls without it, walking the player from
+  a script.
