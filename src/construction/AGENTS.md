@@ -173,7 +173,10 @@ levels:
 - `basement.ts`: digs a storey under the whole chunk, with the slab above, a railed stairwell and a flight
   down. The archetype then builds the room below in a lowered frame.
 - `levels.ts`: balconies under raised openings, stair towers of stacked switchbacks, galleries tier over
-  tier, and outdoor terraces with their retaining walls.
+  tier, and outdoor terraces with their retaining walls. A terrace's railed flight or stair tower goes where
+  it keeps clear of the other terraces and their stairs, with room to step off its foot (`addTerraces`);
+  a terrace before a door runs further along its wall where that makes room. A tower's landings between
+  floors stand in a recess under the terrace's top.
 - `carvedStairs.ts`: stairs cut into the room's mass rather than set before a wall. A flight climbs in a lane
   between the wall and a solid cheek to a landing that is mass all the way down. It runs beside the opening,
   round the corner on the next wall, or doubles back on itself round a spine. The cheek rakes a parapet's

@@ -1,12 +1,12 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { rectsOverlap, unionRect } from '../../shared/rect';
+import { expandRect, rectsOverlap, subtractRects, unionRect } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side, sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { edgeAxis, openSpanOf, wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import { addEdgeGuard, addSlab, type GuardOptions } from './organic';
-import { addStairs } from './platforms';
+import { addStairs, stairsFootprint } from './platforms';
 import { addFlight, addSwitchback, type StairFinish } from './stairs';
 
 /**
@@ -715,75 +715,195 @@ export type TerraceStyle = {
     stairWidth: number;
 };
 
+/** A terrace against the edge at `side`, `along` it, its top at `level`. */
+type Terrace = { side: Side; level: number; along: Vec2; rect: Rect };
+
+/** Ground kept clear round a terrace's stair, so that no two stairs meet. */
+const stairClearance = 0.6;
+/** Open ground kept in front of the foot of a terrace's flight, to step off it and turn. */
+const footRoom = 1.5;
+
+/** Where along `[from, to]` a stair `width` wide may stand: its middle first, then outwards from it. */
+const stairCentres = ([from, to]: Vec2, width: number): number[] => {
+    const middle = (from + to) / 2;
+    const [low, high] = [from + width / 2 + 0.1, to - width / 2 - 0.1];
+    const count = Math.floor((high - low) / 0.25);
+    const along = Array.from({ length: Math.max(0, count + 1) }, (_, index) => low + index * 0.25);
+    return [middle, ...along.sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle))];
+};
+
 /**
- * The way down from a terrace at `level` along the wall at `side`: one flight of steps off its front, or
- * a stair tower where the climb is too long for a flight. Returns the stretch of its front it leaves open.
+ * A terrace and a way down from it: the ground the stair takes and its foot needs, the ground it keeps
+ * clear, the recess it needs in the terrace's front, and how to build the stair, returning the stretch of
+ * the terrace's front it leaves open.
  */
-const terraceStairs = (
-    context: ChunkContext,
-    side: Side,
-    rect: Rect,
-    along: Vec2,
-    level: number,
-    style: TerraceStyle,
-): Vec2 => {
-    const middle = (along[0] + along[1]) / 2;
-    const flightLength = Math.ceil(level / 0.17) * tread;
-    if (flightLength + style.depth <= context.size - 3) {
-        addStairs(context, rect, level, {
-            side: oppositeSide[side],
-            width: style.stairWidth,
-            along: middle,
-            material: style.top,
-        });
-        return [middle - style.stairWidth / 2, middle + style.stairWidth / 2];
-    }
-    const heights = towerHeights(0, level);
-    const tower = addStairTower(context, {
-        side,
-        along: middle - (style.stairWidth + laneGap) / 2,
-        hand: 1,
-        depth: style.depth,
-        heights,
-        landings: heights.map(() => true),
-        style: {
-            floor: style.top,
-            fascia: style.wall,
-            underside: style.wall,
-            guard: style.guard,
-            stair: { width: Math.min(style.stairWidth, 1.6), material: style.top },
-            depth: style.depth,
-            thickness: 0.4,
-        },
+type TerraceStair = { terrace: Terrace; ground: Rect; kept: Rect; recess?: Rect; build: () => Vec2 };
+
+/** The flights of steps straight off `terrace`'s front, each place along it from the middle outwards. */
+const terraceFlights = (context: ChunkContext, terrace: Terrace, style: TerraceStyle): TerraceStair[] => {
+    const { side, rect, along, level } = terrace;
+    if (Math.ceil(level / 0.17) * tread + style.depth > context.size - 3) return [];
+
+    return stairCentres(along, style.stairWidth).map((centre): TerraceStair => {
+        const stairs = { side: oppositeSide[side], width: style.stairWidth, along: centre };
+        const ground = stairsFootprint(rect, level, stairs, footRoom);
+        return {
+            terrace,
+            ground,
+            kept: expandRect(ground, stairClearance),
+            build: () => {
+                addStairs(context, rect, level, { ...stairs, material: style.top, guard: style.guard });
+                return [centre - style.stairWidth / 2, centre + style.stairWidth / 2];
+            },
+        };
     });
-    return tower.arriving;
+};
+
+/**
+ * The stair towers against `terrace`'s front, each place along it from the middle outwards. Its landings
+ * between the ground and the top stand in a recess in the front, under the terrace's top.
+ */
+const terraceTowers = (context: ChunkContext, terrace: Terrace, style: TerraceStyle): TerraceStair[] => {
+    const { side, along, level } = terrace;
+    const heights = towerHeights(0, level);
+    const towerStyle: LevelStyle = {
+        floor: style.top,
+        fascia: style.wall,
+        underside: style.wall,
+        guard: style.guard,
+        stair: { width: Math.min(style.stairWidth, 1.6), material: style.top },
+        depth: style.depth,
+        thickness: 0.4,
+    };
+    const width = towerStyle.stair.width;
+    return stairCentres(along, width * 2 + laneGap).map((centre): TerraceStair => {
+        const options = { side, along: centre - (width + laneGap) / 2, hand: 1 as const, depth: style.depth, heights };
+        const ground = towerFootprint(options, width);
+        const lanes: Vec2 = [centre - width - laneGap / 2, centre + width + laneGap / 2];
+        return {
+            terrace,
+            ground,
+            kept: expandRect(ground, stairClearance),
+            recess: heights.length > 2 ? wallFrame(side).rect(lanes, [style.depth - width, style.depth]) : undefined,
+            build: () =>
+                addStairTower(context, { ...options, landings: heights.map(() => true), style: towerStyle }).arriving,
+        };
+    });
+};
+
+/**
+ * The ways up to `opening`, best first: by a flight, then by a stair tower, from a terrace as long as the
+ * opening and a little more, then, before a door, from one as long as its wall allows. Only those that
+ * stay inside the chunk, unless none does.
+ */
+const waysUp = (
+    context: ChunkContext,
+    opening: RaisedOpening,
+    style: TerraceStyle,
+    raisedSides: ReadonlySet<Side>,
+): TerraceStair[] => {
+    const { size } = context;
+    const { side, level, span } = opening;
+    const margin = (atStart: boolean) => (raisedSides.has(cornerSide(side, atStart)) ? style.depth + 0.3 : 0.12);
+    const whole: Vec2 = [margin(true), size - margin(false)];
+    const fronts: Vec2[] =
+        context.info.edges[side].shape.kind === 'open'
+            ? [whole]
+            : [[Math.max(whole[0], span[0] - 1.6), Math.min(whole[1], span[1] + 1.6)], whole];
+    const terraces = fronts.map(
+        (along): Terrace => ({
+            side,
+            level,
+            along,
+            rect: wallFrame(side).rect(along, [0, style.depth]),
+        }),
+    );
+    const ways = [
+        ...terraces.flatMap((terrace) => terraceFlights(context, terrace, style)),
+        ...terraces.flatMap((terrace) => terraceTowers(context, terrace, style)),
+    ];
+    const inside = ways.filter(
+        ({ ground }) => ground.x0 > 0.2 && ground.z0 > 0.2 && ground.x1 < size - 0.2 && ground.z1 < size - 0.2,
+    );
+    return inside.length ? inside : ways.slice(0, 1);
+};
+
+/** How many choices the search for terrace stairs weighs before it settles for a nearly clear set. */
+const stairSearchLimit = 20000;
+
+/**
+ * Whether neither of two terraces' stairs stands within the ground the other, or its terrace, keeps: with
+ * room all round them, or, `close`, only the ground they take and their feet need.
+ */
+const keepClear = (a: TerraceStair, b: TerraceStair, close: boolean): boolean => {
+    const [roomA, roomB] = close ? [a.ground, b.ground] : [a.kept, b.kept];
+    return !rectsOverlap(roomA, roomB) && !rectsOverlap(roomA, b.terrace.rect) && !rectsOverlap(a.terrace.rect, roomB);
+};
+
+/**
+ * One way up to each raised opening, from its `ways`, all keeping clear of one another: the first such
+ * set, searching each opening's best ways first, with room round every stair and else without. Where there
+ * is none, each takes its best way clear of those taken before it, or its best way.
+ */
+const chooseTerraceStairs = (ways: readonly TerraceStair[][]): TerraceStair[] => {
+    const clear = (way: TerraceStair, chosen: readonly TerraceStair[], close: boolean) =>
+        chosen.every((other) => keepClear(way, other, close));
+    const search = (close: boolean): TerraceStair[] | undefined => {
+        let tried = 0;
+        const deeper = (chosen: TerraceStair[]): TerraceStair[] | undefined => {
+            if (chosen.length === ways.length) return chosen;
+
+            for (const way of ways[chosen.length]) {
+                if (++tried > stairSearchLimit) return undefined;
+
+                if (!clear(way, chosen, close)) continue;
+
+                const found = deeper([...chosen, way]);
+                if (found) return found;
+            }
+            return undefined;
+        };
+        return deeper([]);
+    };
+    return (
+        search(false) ??
+        search(true) ??
+        ways.reduce<TerraceStair[]>(
+            (chosen, each) => [...chosen, each.find((way) => clear(way, chosen, true)) ?? each[0]],
+            [],
+        )
+    );
 };
 
 /**
  * Outdoors, raised openings are reached from terraces: a solid platform against the edge at the
- * opening's level, its face a retaining wall, guarded where it drops, with a flight of steps down to the
- * ground, or a stair tower where the climb is too long for one flight.
+ * opening's level, its face a retaining wall, guarded where it drops, with a railed flight of steps down to
+ * the ground, or a stair tower where the climb is too long for one flight. The stairs go where they keep
+ * clear of one another and of the other terraces, with room to step off each foot.
  */
 export const addTerraces = (context: ChunkContext, style: TerraceStyle): void => {
-    const { size } = context;
     const openings = raisedOpenings(context);
     const raisedSides = new Set(openings.map((opening) => opening.side));
-    for (const opening of openings) {
-        const { side, level, span } = opening;
+    const chosen = chooseTerraceStairs(openings.map((opening) => waysUp(context, opening, style, raisedSides)));
+    for (const way of chosen) {
+        const { side, level, along, rect } = way.terrace;
         const frame = wallFrame(side);
-        const margin = (atStart: boolean) => (raisedSides.has(cornerSide(side, atStart)) ? style.depth + 0.3 : 0.12);
-        const whole = context.info.edges[side].shape.kind === 'open';
-        const along: Vec2 = whole
-            ? [margin(true), size - margin(false)]
-            : [Math.max(margin(true), span[0] - 1.6), Math.min(size - margin(false), span[1] + 1.6)];
-        const rect = frame.rect(along, [0, style.depth]);
         context.mesh.level(style.top, rect, level);
-        // Its back stands against the edge wall, where nothing sees it.
-        context.mesh.box(style.wall, [rect.x0, 0, rect.z0], [rect.x1, level, rect.z1], ['top', 'bottom', side]);
+        // Its back stands against the edge wall, where nothing sees it. It stops those on the ground below
+        // its top, who would otherwise walk under its floor as under a gallery.
+        for (const mass of subtractRects(rect, way.recess ? [way.recess] : [])) {
+            context.mesh.box(style.wall, [mass.x0, 0, mass.z0], [mass.x1, level, mass.z1], ['top', 'bottom', side]);
+            context.addBoxCollider(mass, { top: level });
+        }
+        if (way.recess) {
+            const { x0, z0, x1, z1 } = way.recess;
+            context.mesh.box(style.wall, [x0, level - 0.4, z0], [x1, level, z1], ['top', side]);
+            context.addBoxCollider(way.recess, { bottom: level - 0.4, top: level });
+        }
         context.addFloorRegion(rect, level);
         context.flatten(rect);
         context.placement.reserve(rect);
-        const gap = terraceStairs(context, side, rect, along, level, style);
+        const gap = way.build();
         for (const [a, b] of outside(along, [gap]))
             addEdgeGuard(
                 context,
