@@ -11,21 +11,33 @@ import {
     paintTargets,
 } from './abstractPaintings';
 import {
-    paintBaroque,
-    paintBattle,
     paintBlackFigures,
-    paintCourtGroup,
-    paintGoldPanel,
-    paintMythology,
     paintNightCity,
-    paintPanelScene,
     paintPastoral,
     paintSeaStorm,
     paintVanitas,
     paintWinterSkaters,
 } from './classicPaintings';
 import { writeRgb } from './colors';
-import { type Canvas2D, fillPolygon, type Painter, silhouette, vertical } from './paintingKit';
+import {
+    paintBaroque,
+    paintBattle,
+    paintCourtGroup,
+    paintGoldPanel,
+    paintMythology,
+    paintPanelScene,
+} from './figurePaintings';
+import {
+    paintCrowd,
+    paintHorse,
+    paintHouse,
+    paintPortrait,
+    paintShore,
+    paintTable,
+    paintWindow,
+} from './oldMasterPaintings';
+import { type PaintingFinish, painterlyFinish } from './paintingFinish';
+import { type Canvas2D, fillPolygon, type Painter, vertical } from './paintingKit';
 import {
     paintArcadedPiazza,
     paintChessPlain,
@@ -127,48 +139,6 @@ export type PaintingSubject =
     | (typeof surrealPaintingSubjects)[number]
     | (typeof abstractPaintingSubjects)[number];
 
-/** A sitter in a dark coat against umber, their face left unpainted: a smooth pale oval. */
-const paintPortrait = (context: Canvas2D, random: SeededRandom, width: number, height: number) => {
-    context.fillStyle = vertical(context, height, [
-        [0, '#2a2018'],
-        [0.6, '#3b2c1f'],
-        [1, '#1a130e'],
-    ]);
-    context.fillRect(0, 0, width, height);
-    const glow = context.createRadialGradient(width * 0.45, height * 0.35, 0, width * 0.45, height * 0.35, width * 0.6);
-    glow.addColorStop(0, 'rgba(120, 90, 55, 0.55)');
-    glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    context.fillStyle = glow;
-    context.fillRect(0, 0, width, height);
-    const cx = width * random.range(0.46, 0.54);
-    context.fillStyle = random.pick(['#141516', '#1d1a24', '#2a1717']);
-    context.beginPath();
-    context.moveTo(cx - width * 0.42, height);
-    context.quadraticCurveTo(cx - width * 0.36, height * 0.58, cx - width * 0.1, height * 0.55);
-    context.lineTo(cx + width * 0.1, height * 0.55);
-    context.quadraticCurveTo(cx + width * 0.36, height * 0.58, cx + width * 0.42, height);
-    context.fill();
-    context.fillStyle = '#d8c8b0';
-    context.fillRect(cx - width * 0.045, height * 0.47, width * 0.09, height * 0.1);
-    context.fillStyle = '#efe3cf';
-    context.beginPath();
-    context.moveTo(cx - width * 0.08, height * 0.56);
-    context.lineTo(cx, height * 0.64);
-    context.lineTo(cx + width * 0.08, height * 0.56);
-    context.fill();
-    const face = context.createRadialGradient(cx - width * 0.03, height * 0.32, 0, cx, height * 0.34, width * 0.16);
-    face.addColorStop(0, '#f1e2cc');
-    face.addColorStop(1, '#a88d70');
-    context.fillStyle = face;
-    context.beginPath();
-    context.ellipse(cx, height * 0.34, width * 0.13, height * 0.13, 0, 0, Math.PI * 2);
-    context.fill();
-    context.fillStyle = random.pick(['#2a1c12', '#6b5a48', '#1a1410']);
-    context.beginPath();
-    context.ellipse(cx, height * 0.25, width * 0.14, height * 0.07, 0, Math.PI, Math.PI * 2);
-    context.fill();
-};
-
 /** The ceiling, walls and floor of a corridor in one-point perspective, closing in on the rect `far`. */
 const paintCorridorBox = (
     context: Canvas2D,
@@ -223,120 +193,6 @@ const paintCorridor = (context: Canvas2D, random: SeededRandom, width: number, h
     context.fillRect(0, 0, width, height);
 };
 
-/** A grey sea at dusk under a low sky, someone standing at the water's edge with their back to us. */
-const paintShore = (context: Canvas2D, random: SeededRandom, width: number, height: number) => {
-    const horizon = height * random.range(0.42, 0.55);
-    context.fillStyle = vertical(context, horizon, [
-        [0, '#3e4656'],
-        [0.7, '#9d8f8a'],
-        [1, '#d7b79a'],
-    ]);
-    context.fillRect(0, 0, width, horizon);
-    context.fillStyle = vertical(context, height, [
-        [0, '#3c4c55'],
-        [1, '#1b2226'],
-    ]);
-    context.fillRect(0, horizon, width, height - horizon);
-    context.fillStyle = 'rgba(230, 210, 180, 0.35)';
-    for (let streak = 0; streak < 18; streak++) {
-        const y = horizon + random.range(0.01, 0.4) * (height - horizon);
-        context.fillRect(random.range(0, width), y, random.range(20, 90), 1.5);
-    }
-    const beach = height * 0.82;
-    context.fillStyle = '#6d6252';
-    context.fillRect(0, beach, width, height - beach);
-    silhouette(context, width * random.range(0.3, 0.7), beach + height * 0.04, height * 0.3, '#16130f');
-};
-
-/** A dark room, a tall window full of white light, and a figure standing in it. */
-const paintWindow = (context: Canvas2D, random: SeededRandom, width: number, height: number) => {
-    context.fillStyle = vertical(context, height, [
-        [0, '#1c1a18'],
-        [1, '#0d0c0b'],
-    ]);
-    context.fillRect(0, 0, width, height);
-    const [x0, x1, y0, y1] = [width * 0.3, width * 0.7, height * 0.12, height * 0.78];
-    context.fillStyle = '#f4efe2';
-    context.fillRect(x0, y0, x1 - x0, y1 - y0);
-    context.fillStyle = '#2a2622';
-    context.fillRect((x0 + x1) / 2 - 3, y0, 6, y1 - y0);
-    context.fillRect(x0, (y0 + y1) * 0.45, x1 - x0, 5);
-    context.fillStyle = 'rgba(244, 239, 226, 0.12)';
-    context.beginPath();
-    context.moveTo(x0, y1);
-    context.lineTo(x1, y1);
-    context.lineTo(width * 0.95, height);
-    context.lineTo(width * 0.05, height);
-    context.fill();
-    if (random.chance(0.8))
-        silhouette(context, width * random.range(0.42, 0.58), y1 + height * 0.04, height * 0.5, '#0b0a09');
-};
-
-/** A house at night across a dark field, one window lit upstairs. */
-const paintHouse = (context: Canvas2D, random: SeededRandom, width: number, height: number) => {
-    context.fillStyle = vertical(context, height, [
-        [0, '#0d1220'],
-        [0.6, '#1d2638'],
-        [1, '#11140f'],
-    ]);
-    context.fillRect(0, 0, width, height);
-    const ground = height * 0.68;
-    context.fillStyle = '#151a12';
-    context.fillRect(0, ground, width, height - ground);
-    const [hx, hw, hh] = [width * random.range(0.35, 0.6), width * 0.22, height * 0.22];
-    context.fillStyle = '#0a0c0d';
-    context.fillRect(hx - hw / 2, ground - hh, hw, hh);
-    context.beginPath();
-    context.moveTo(hx - hw / 2 - 6, ground - hh);
-    context.lineTo(hx, ground - hh - height * 0.12);
-    context.lineTo(hx + hw / 2 + 6, ground - hh);
-    context.fill();
-    const lit = random.integer(0, 2);
-    for (let window = 0; window < 3; window++) {
-        context.fillStyle = window === lit ? '#ffd88a' : '#151718';
-        context.fillRect(hx - hw / 2 + hw * (0.15 + window * 0.28), ground - hh * 0.8, hw * 0.14, hh * 0.24);
-    }
-    context.fillStyle = 'rgba(255, 216, 138, 0.08)';
-    context.beginPath();
-    context.arc(hx, ground - hh * 0.6, width * 0.25, 0, Math.PI * 2);
-    context.fill();
-};
-
-/** A pale horse standing alone in a dusk field, its head down, a fence going off into the dark. */
-const paintHorse = (context: Canvas2D, random: SeededRandom, width: number, height: number) => {
-    context.fillStyle = vertical(context, height, [
-        [0, '#5a4f63'],
-        [0.55, '#c9a78a'],
-        [0.56, '#3a3b2a'],
-        [1, '#15170f'],
-    ]);
-    context.fillRect(0, 0, width, height);
-    const ground = height * 0.64;
-    const [x, scale] = [width * random.range(0.4, 0.6), height * 0.3];
-    context.fillStyle = '#e4ddd0';
-    context.beginPath();
-    context.ellipse(x, ground - scale * 0.55, scale * 0.55, scale * 0.22, 0, 0, Math.PI * 2);
-    context.fill();
-    for (const leg of [-0.4, -0.28, 0.28, 0.4])
-        context.fillRect(x + leg * scale - 3, ground - scale * 0.5, 6, scale * 0.5);
-    fillPolygon(
-        context,
-        [
-            [x + scale * 0.4, ground - scale * 0.65],
-            [x + scale * 0.7, ground - scale * 0.2],
-            [x + scale * 0.8, ground - scale * 0.15],
-            [x + scale * 0.62, ground - scale * 0.12],
-            [x + scale * 0.35, ground - scale * 0.5],
-        ],
-        '#e4ddd0',
-    );
-    context.fillStyle = '#2c2a22';
-    for (let post = 0; post < 7; post++) {
-        const t = post / 7;
-        context.fillRect(width * (0.05 + t * 0.35), ground - height * (0.1 - t * 0.04), 5, height * (0.1 - t * 0.04));
-    }
-};
-
 /** A flight of stairs climbing in the dark to a door with light round its edges. */
 const paintStairs = (context: Canvas2D, random: SeededRandom, width: number, height: number) => {
     context.fillStyle = '#120f0d';
@@ -357,43 +213,6 @@ const paintStairs = (context: Canvas2D, random: SeededRandom, width: number, hei
     context.fillRect(0, 0, width, height);
     context.fillStyle = '#fff2cc';
     context.fillRect(door.x, door.y, door.w, door.h);
-};
-
-/** A table laid for a meal, one chair pulled out, the plates cold, a window gone dark behind. */
-const paintTable = (context: Canvas2D, random: SeededRandom, width: number, height: number) => {
-    context.fillStyle = '#231a14';
-    context.fillRect(0, 0, width, height);
-    context.fillStyle = '#0f1520';
-    context.fillRect(width * 0.62, height * 0.12, width * 0.26, height * 0.38);
-    context.fillStyle = '#5c4533';
-    context.fillRect(width * 0.08, height * 0.58, width * 0.84, height * 0.06);
-    context.fillRect(width * 0.14, height * 0.64, 8, height * 0.3);
-    context.fillRect(width * 0.84, height * 0.64, 8, height * 0.3);
-    const plates = random.integer(3, 5);
-    for (let plate = 0; plate < plates; plate++) {
-        context.fillStyle = '#d8d0bf';
-        context.beginPath();
-        context.ellipse(
-            width * (0.2 + (plate / plates) * 0.62),
-            height * 0.585,
-            width * 0.04,
-            height * 0.012,
-            0,
-            0,
-            Math.PI * 2,
-        );
-        context.fill();
-    }
-    context.fillStyle = '#3d2e22';
-    const chair = width * random.range(0.3, 0.6);
-    context.fillRect(chair, height * 0.68, width * 0.1, 6);
-    context.fillRect(chair, height * 0.52, 6, height * 0.16);
-    context.fillRect(chair, height * 0.68, 5, height * 0.24);
-    context.fillRect(chair + width * 0.1, height * 0.68, 5, height * 0.24);
-    context.fillStyle = 'rgba(255, 190, 110, 0.25)';
-    context.beginPath();
-    context.arc(width * 0.5, height * 0.45, width * 0.18, 0, Math.PI * 2);
-    context.fill();
 };
 
 /** One bare tree on a bare hill under a moon too large and too near. */
@@ -487,37 +306,6 @@ const paintPool = (context: Canvas2D, random: SeededRandom, width: number, heigh
         context.lineTo(lx + 8, edge.y + rung * 22);
         context.stroke();
     }
-};
-
-/** Rows of people in dark coats from behind, all looking at something beyond the frame, and one looking out. */
-const paintCrowd = (context: Canvas2D, random: SeededRandom, width: number, height: number) => {
-    context.fillStyle = vertical(context, height, [
-        [0, '#b8a98c'],
-        [1, '#6d604d'],
-    ]);
-    context.fillRect(0, 0, width, height);
-    const odd = random.integer(0, 11);
-    for (let row = 0; row < 3; row++)
-        for (let column = 0; column < 4; column++) {
-            const index = row * 4 + column;
-            const x = width * (0.14 + column * 0.24) + random.range(-8, 8) + (row % 2) * 14;
-            const size = height * (0.34 + row * 0.1);
-            silhouette(context, x, height * (0.5 + row * 0.22), size, random.pick(['#141211', '#1f1a1a', '#16181c']));
-            if (index === odd) {
-                context.fillStyle = '#e4d6bd';
-                context.beginPath();
-                context.ellipse(
-                    x,
-                    height * (0.5 + row * 0.22) - size * 0.925,
-                    size * 0.065,
-                    size * 0.075,
-                    0,
-                    0,
-                    Math.PI * 2,
-                );
-                context.fill();
-            }
-        }
 };
 
 const contemporaryPalettes = [
@@ -733,7 +521,7 @@ const paintingRows: Partial<Record<PaintingSubject, number>> = {
     chevrons: 640,
     floatingShapes: 640,
     seaStorm: 512,
-    baroque: 640,
+    baroque: 512,
     panelScene: 512,
     mythology: 512,
     courtGroup: 512,
@@ -746,18 +534,37 @@ const paintingRows: Partial<Record<PaintingSubject, number>> = {
     facets: 512,
 };
 
-/** The scene of `subject` painted flat, before varnish: the canvas and its width in texels. */
+/**
+ * How each subject is finished: the old masters in oil, with strokes, glaze and falloff of light; the dream
+ * scenes lightly; the abstracts not at all, so their edges stay hard.
+ */
+const finishOf = (subject: PaintingSubject): PaintingFinish =>
+    (abstractPaintingSubjects as readonly string[]).includes(subject)
+        ? 'crisp'
+        : (surrealPaintingSubjects as readonly string[]).includes(subject)
+          ? 'light'
+          : 'oil';
+
+/** The scene of `subject` painted and finished, before varnish: the canvas and its size in texels. */
 export const paintScene = (
     subject: PaintingSubject,
     seed: number,
 ): { context: Canvas2D; columns: number; rows: number } => {
     const rows = paintingRows[subject] ?? defaultRows;
     const columns = Math.round((rows * paintingAspect[subject]) / 32) * 32;
-    const context = new OffscreenCanvas(columns, rows).getContext('2d');
-    if (!context) throw new Error('2D canvas unavailable');
+    const composed = new OffscreenCanvas(columns, rows).getContext('2d');
+    if (!composed) throw new Error('2D canvas unavailable');
 
-    painters[subject](context, new SeededRandom(seed), columns, rows);
-    return { context, columns, rows };
+    const random = new SeededRandom(seed);
+    painters[subject](composed, random, columns, rows);
+    const finish = finishOf(subject);
+    if (finish === 'crisp') return { context: composed, columns, rows };
+
+    return {
+        context: painterlyFinish(composed, new SeededRandom(seed ^ 0x9e3779b9), columns, rows, finish),
+        columns,
+        rows,
+    };
 };
 
 /**
@@ -777,7 +584,9 @@ export const paintingTexture = (subject: PaintingSubject, seed: number): Texture
             [pixels[index] / 255, (pixels[index + 1] / 255) * 0.98, (pixels[index + 2] / 255) * 0.9],
             shade,
         );
-        texel.relief = 0.4 + stroke * 0.35 - (crack ? 0.3 : 0);
+        const lit = (pixels[index] * 0.3 + pixels[index + 1] * 0.59 + pixels[index + 2] * 0.11) / 255;
+        // Paint stands thickest in the lights.
+        texel.relief = 0.3 + stroke * 0.3 + lit * 0.25 - (crack ? 0.3 : 0);
         texel.roughness = 0.45 + stroke * 0.2;
     });
     return canvas.toTextureSet(2);

@@ -1,14 +1,13 @@
 import type { SeededRandom } from '../../shared/random';
+import { paintBody } from './paintingFigures';
 import {
     blobPath,
     type Canvas2D,
-    figure,
     fillEllipse,
     fillPolygon,
     glow,
     type Painter,
     type Point,
-    silhouette,
     vertical,
     vignette,
 } from './paintingKit';
@@ -177,262 +176,71 @@ export const paintSeaStorm: Painter = (context, random, width, height) => {
             context.stroke();
         }
     }
-    const [x, y, size, heel] = [
-        width * random.range(0.35, 0.65),
-        height * 0.66,
-        height * 0.32,
-        random.range(-0.2, 0.2),
-    ];
-    context.save();
-    context.translate(x, y);
-    context.rotate(heel);
-    fillPolygon(
-        context,
-        [
-            [-size * 0.55, -size * 0.06],
-            [size * 0.55, -size * 0.1],
-            [size * 0.38, size * 0.09],
-            [-size * 0.4, size * 0.09],
-        ],
-        '#1a1008',
-    );
-    context.fillStyle = '#d8cfae';
-    for (const [mast, sail] of [
-        [-0.25, 0.55],
-        [0.05, 0.7],
-        [0.3, 0.45],
-    ] as const) {
-        context.fillRect(size * mast - 1.5, -size * sail - size * 0.05, 3, size * sail);
-        const bulge = random.range(0.04, 0.09) * size;
-        context.beginPath();
-        context.moveTo(size * mast - size * 0.16, -size * sail + size * 0.05);
-        context.quadraticCurveTo(
-            size * mast,
-            -size * sail * 0.5 + bulge,
-            size * mast + size * 0.16,
-            -size * sail + size * 0.05,
+    const ships = random.integer(1, 3);
+    for (let ship = 0; ship < ships; ship++) {
+        const big = ship === 0;
+        const [x, y, size, heel] = [
+            width * (big ? random.range(0.3, 0.7) : random.range(0.1, 0.9)),
+            height * (big ? random.range(0.62, 0.72) : random.range(0.5, 0.56)),
+            height * (big ? random.range(0.3, 0.4) : random.range(0.1, 0.15)),
+            random.range(-0.25, 0.25),
+        ];
+        context.save();
+        context.translate(x, y);
+        context.rotate(heel);
+        fillPolygon(
+            context,
+            [
+                [-size * 0.55, -size * 0.06],
+                [size * 0.55, -size * 0.1],
+                [size * 0.38, size * 0.09],
+                [-size * 0.4, size * 0.09],
+            ],
+            '#1a1008',
         );
-        context.lineTo(size * mast + size * 0.18, -size * 0.1);
-        context.lineTo(size * mast - size * 0.18, -size * 0.1);
-        context.closePath();
-        context.fillStyle = '#cfc4a0';
-        context.fill();
-        context.fillStyle = '#d8cfae';
+        for (const [mast, sail] of [
+            [-0.25, 0.55],
+            [0.05, 0.7],
+            [0.3, 0.45],
+        ] as const) {
+            context.fillStyle = '#2a1c10';
+            context.fillRect(size * mast - 1.5, -size * sail - size * 0.05, 3, size * sail);
+            const bulge = random.range(0.04, 0.09) * size;
+            context.beginPath();
+            context.moveTo(size * mast - size * 0.16, -size * sail + size * 0.05);
+            context.quadraticCurveTo(
+                size * mast,
+                -size * sail * 0.5 + bulge,
+                size * mast + size * 0.16,
+                -size * sail + size * 0.05,
+            );
+            context.lineTo(size * mast + size * 0.18, -size * 0.1);
+            context.lineTo(size * mast - size * 0.18, -size * 0.1);
+            context.closePath();
+            const sailCloth = context.createLinearGradient(size * (mast - 0.18), 0, size * (mast + 0.18), 0);
+            sailCloth.addColorStop(0, '#e4dcc0');
+            sailCloth.addColorStop(1, '#8a8470');
+            context.fillStyle = sailCloth;
+            context.fill();
+        }
+        context.restore();
     }
-    context.restore();
     vignette(context, width, height, 0.45);
 };
 
-const fleshTones = ['#e8c9a8', '#d9b08a', '#efd5b6'] as const;
-
-/** A group of bodies and billowing cloth on a hillside under a bruised sky: gods, or people playing at them. */
-export const paintMythology: Painter = (context, random, width, height) => {
-    context.fillStyle = vertical(context, height, [
-        [0, random.pick(['#43506a', '#5a4a52'])],
-        [0.5, '#d29a62'],
-        [0.7, '#4c4a2a'],
-        [1, '#1f1f12'],
-    ]);
-    context.fillRect(0, 0, width, height);
-    for (let cloud = 0; cloud < 6; cloud++)
-        fillEllipse(
-            context,
-            [random.range(0, width), random.range(0, height * 0.45)],
-            [random.range(40, 130), random.range(10, 28)],
-            'rgba(240, 214, 170, 0.22)',
-        );
-    // A temple on the rise behind.
-    const temple = width * random.range(0.1, 0.8);
-    context.fillStyle = '#a89878';
-    context.fillRect(temple, height * 0.4, width * 0.16, height * 0.04);
-    for (let column = 0; column < 4; column++)
-        context.fillRect(temple + column * width * 0.045 + 3, height * 0.44, 5, height * 0.14);
-    fillPolygon(
-        context,
-        [
-            [temple - 4, height * 0.4],
-            [temple + width * 0.08, height * 0.34],
-            [temple + width * 0.2, height * 0.4],
-        ],
-        '#948564',
-    );
-    const ground = height * 0.88;
-    const count = random.integer(3, 5);
-    const cloths = ['#a8261c', '#2c4a8a', '#c9a23a', '#4a7a4a', '#d8d0c0'];
-    for (let member = 0; member < count; member++) {
-        const x = width * (0.18 + (member / (count - 1 || 1)) * 0.64) + random.range(-14, 14);
-        const tall = height * random.range(0.5, 0.68);
-        const foot = ground + random.range(-0.04, 0.05) * height;
-        const skin = random.pick(fleshTones);
-        const lean = random.range(-0.12, 0.12);
-        figure(
-            context,
-            x,
-            foot,
-            tall,
-            { skin, cloth: skin, hair: random.pick(['#3a2412', '#7a5a2a', '#1a1208']) },
-            lean,
-        );
-        // A cloth swept across the hips and over an arm.
-        const cloth = random.pick(cloths);
-        fillPolygon(
-            context,
-            [
-                [x - tall * 0.15, foot - tall * 0.5],
-                [x + tall * 0.17, foot - tall * 0.58],
-                [x + tall * 0.3 * (random.chance(0.5) ? 1 : -1), foot - tall * 0.2],
-                [x - tall * 0.12, foot],
-            ],
-            cloth,
-        );
-        context.strokeStyle = skin;
-        context.lineCap = 'round';
-        context.lineWidth = tall * 0.04;
-        context.beginPath();
-        context.moveTo(x + tall * 0.1, foot - tall * 0.74);
-        context.lineTo(x + tall * random.range(0.2, 0.34), foot - tall * random.range(0.9, 1.05));
-        context.stroke();
-    }
-    vignette(context, width, height, 0.5);
-};
-
-/** Black-clad sitters in ruffs about a table in a dark hall, each face a pale lamp. */
-export const paintCourtGroup: Painter = (context, random, width, height) => {
-    context.fillStyle = vertical(context, height, [
-        [0, '#0f0d0b'],
-        [1, '#1b1612'],
-    ]);
-    context.fillRect(0, 0, width, height);
-    // Hangings on the back wall and one tall window.
-    context.fillStyle = '#2a1414';
-    context.fillRect(width * 0.04, 0, width * 0.14, height * 0.6);
-    context.fillStyle = '#26323a';
-    context.fillRect(width * 0.78, height * 0.08, width * 0.1, height * 0.36);
-    const count = random.integer(5, 7);
-    for (let sitter = 0; sitter < count; sitter++) {
-        const x = width * (0.12 + (sitter / (count - 1)) * 0.76) + random.range(-8, 8);
-        const tall = height * random.range(0.52, 0.64);
-        const foot = height * (0.98 + (sitter % 2) * 0.04);
-        const head = tall * 0.075;
-        const neck = foot - tall * 0.8;
-        fillPolygon(
-            context,
-            [
-                [x - tall * 0.15, neck],
-                [x + tall * 0.15, neck],
-                [x + tall * 0.2, foot],
-                [x - tall * 0.2, foot],
-            ],
-            random.pick(['#0c0c0e', '#14110f', '#1a1218']),
-        );
-        fillEllipse(context, [x, neck], [head * 1.7, head * 0.9], '#e8e0d0');
-        const face = context.createRadialGradient(x - head * 0.3, neck - head * 1.2, 0, x, neck - head, head * 1.4);
-        face.addColorStop(0, '#f2d8b8');
-        face.addColorStop(1, '#8a6a4a');
-        fillEllipse(context, [x, neck - head * 1.1], [head * 0.95, head * 1.15], face);
-        fillEllipse(context, [x, neck - head * 2.1], [head, head * 0.5], random.pick(['#14100c', '#0c0c0e']));
-    }
-    context.fillStyle = '#4a1818';
-    context.fillRect(0, height * 0.86, width, height * 0.14);
-    context.fillStyle = 'rgba(232, 224, 208, 0.7)';
-    for (let paper = 0; paper < 3; paper++)
-        context.fillRect(width * random.range(0.2, 0.7), height * 0.88, width * 0.06, height * 0.03);
-    vignette(context, width, height, 0.65);
-};
-
-/** A saint on a gold ground under a pointed arch, a halo behind the head, a robe of one deep colour. */
-export const paintGoldPanel: Painter = (context, random, width, height) => {
-    context.fillStyle = '#3a2410';
-    context.fillRect(0, 0, width, height);
-    const arch = (inset: number, colour: string | CanvasGradient) => {
-        context.fillStyle = colour;
-        context.beginPath();
-        context.moveTo(inset, height - inset);
-        context.lineTo(inset, height * 0.3);
-        context.quadraticCurveTo(inset, inset, width / 2, inset);
-        context.quadraticCurveTo(width - inset, inset, width - inset, height * 0.3);
-        context.lineTo(width - inset, height - inset);
-        context.fill();
-    };
-    const leaf = context.createLinearGradient(0, 0, width, height);
-    leaf.addColorStop(0, '#d8aa44');
-    leaf.addColorStop(0.5, '#f0cc6a');
-    leaf.addColorStop(1, '#b8862c');
-    arch(width * 0.04, leaf);
-    context.strokeStyle = '#7a4a1a';
-    context.lineWidth = 3;
-    for (let dot = 0; dot < 46; dot++) {
-        const angle = Math.PI + (dot / 45) * Math.PI;
-        context.beginPath();
-        context.arc(
-            width / 2 + Math.cos(angle) * width * 0.4,
-            height * 0.3 + Math.sin(angle) * height * 0.24,
-            1.5,
-            0,
-            Math.PI * 2,
-        );
-        context.stroke();
-    }
-    const x = width / 2;
-    const robe = random.pick(['#1f3a7a', '#7a1a1a', '#2a5a3a']);
-    fillEllipse(context, [x, height * 0.24], [width * 0.19, width * 0.19], '#c89a34');
-    context.strokeStyle = '#6a4210';
-    context.lineWidth = 2.5;
-    context.beginPath();
-    context.arc(x, height * 0.24, width * 0.19, 0, Math.PI * 2);
-    context.stroke();
-    fillPolygon(
-        context,
-        [
-            [x - width * 0.14, height * 0.38],
-            [x + width * 0.14, height * 0.38],
-            [x + width * 0.3, height * 0.95],
-            [x - width * 0.3, height * 0.95],
-        ],
-        robe,
-    );
-    fillPolygon(
-        context,
-        [
-            [x - width * 0.14, height * 0.38],
-            [x, height * 0.5],
-            [x + width * 0.14, height * 0.38],
-            [x + width * 0.04, height * 0.95],
-            [x - width * 0.04, height * 0.95],
-        ],
-        random.pick(['#8a2a2a', '#d8c070']),
-    );
-    const face = context.createRadialGradient(x - 6, height * 0.2, 0, x, height * 0.24, width * 0.1);
-    face.addColorStop(0, '#e8cca0');
-    face.addColorStop(1, '#a07848');
-    fillEllipse(context, [x, height * 0.245], [width * 0.07, width * 0.095], face);
-    context.fillStyle = '#4a2a14';
-    for (const side of [-1, 1]) fillEllipse(context, [x + side * width * 0.028, height * 0.235], [4, 2.5], '#4a2a14');
-    context.fillRect(x - 1, height * 0.25, 2, height * 0.035);
-    const child = x + width * random.pick([-0.2, 0.2]);
-    fillEllipse(context, [child, height * 0.6], [width * 0.065, width * 0.065], '#c89a34');
-    fillEllipse(context, [child, height * 0.605], [width * 0.04, width * 0.05], '#e0c096');
-    fillPolygon(
-        context,
-        [
-            [child - width * 0.05, height * 0.66],
-            [child + width * 0.05, height * 0.66],
-            [child + width * 0.07, height * 0.82],
-            [child - width * 0.07, height * 0.82],
-        ],
-        '#e8e0cc',
-    );
-    context.fillStyle = 'rgba(40, 20, 6, 0.4)';
-    for (let crack = 0; crack < 20; crack++)
-        context.fillRect(random.range(0, width), random.range(0, height), random.range(8, 40), 1);
-};
+const _fleshTones = ['#e8c9a8', '#d9b08a', '#efd5b6'] as const;
 
 /** A shepherd's country in warm light: ruined arches on a rise, dark trees, sheep and tiny figures. */
 export const paintPastoral: Painter = (context, random, width, height) => {
+    const [high, low] = random.pick([
+        ['#7a9ab4', '#f4c880'],
+        ['#6a7a88', '#c8c4a8'],
+        ['#8a6a8a', '#f0b890'],
+    ] as const);
     context.fillStyle = vertical(context, height * 0.6, [
-        [0, '#7a9ab4'],
+        [0, high],
         [0.8, '#f0d8a0'],
-        [1, '#f4c880'],
+        [1, low],
     ]);
     context.fillRect(0, 0, width, height);
     for (const [colour, base, rise] of [
@@ -477,7 +285,7 @@ export const paintPastoral: Painter = (context, random, width, height) => {
     context.fillStyle = '#c4b28a';
     context.fillRect(ruin - width * 0.06, height * 0.56, 11, height * 0.12);
     // Trees at the left, their crowns in layers of dusk green.
-    const tree = width * random.range(0.08, 0.22);
+    const tree = width * (random.chance(0.5) ? random.range(0.08, 0.22) : random.range(0.78, 0.92));
     context.fillStyle = '#2a1e12';
     context.fillRect(tree - 4, height * 0.5, 8, height * 0.25);
     for (const [dx, dy, r] of [
@@ -497,91 +305,23 @@ export const paintPastoral: Painter = (context, random, width, height) => {
         fillEllipse(context, [x, y], [7, 5], '#efe8d8');
         fillEllipse(context, [x + 6, y - 1], [3, 2.5], '#2a2218');
     }
-    silhouette(context, width * random.range(0.3, 0.45), height * 0.86, height * 0.1, '#3a2418');
+    for (let person = 0; person < random.integer(1, 3); person++)
+        paintBody(
+            context,
+            random,
+            width * random.range(0.25, 0.6),
+            height * random.range(0.8, 0.92),
+            height * random.range(0.12, 0.18),
+            {
+                skin: '#c8a080',
+                cloth: random.pick(['#8a2a24', '#2a3a5a', '#c8bca4', '#5a4a2a']),
+                pose: random.pick(['stand', 'lean', 'point'] as const),
+                light: 1,
+                robe: 0.9,
+            },
+        );
     glow(context, [width * 0.8, height * 0.28], width * 0.5, [255, 220, 150], 0.4);
     vignette(context, width, height, 0.4);
-};
-
-/** A cavalry clash under smoke: horses rearing, lances raked across the sky, a flag still up. */
-export const paintBattle: Painter = (context, random, width, height) => {
-    context.fillStyle = vertical(context, height, [
-        [0, '#4a4a52'],
-        [0.5, '#c28a52'],
-        [0.62, '#3a3220'],
-        [1, '#17120c'],
-    ]);
-    context.fillRect(0, 0, width, height);
-    for (let smoke = 0; smoke < 12; smoke++)
-        fillEllipse(
-            context,
-            [random.range(0, width), random.range(height * 0.2, height * 0.6)],
-            [random.range(30, 100), random.range(12, 30)],
-            `rgba(60, 54, 56, ${random.range(0.25, 0.5)})`,
-        );
-    context.strokeStyle = '#1c1812';
-    context.lineWidth = 2;
-    for (let lance = 0; lance < 16; lance++) {
-        const x = random.range(0, width);
-        const tilt = random.range(-0.5, 0.5);
-        context.beginPath();
-        context.moveTo(x, height * 0.65);
-        context.lineTo(x + tilt * height * 0.6, height * 0.65 - height * 0.5);
-        context.stroke();
-    }
-    context.fillStyle = '#9a1c1c';
-    const flag = width * random.range(0.2, 0.8);
-    context.fillRect(flag, height * 0.1, 2, height * 0.5);
-    fillPolygon(
-        context,
-        [
-            [flag, height * 0.1],
-            [flag + width * 0.09, height * 0.14],
-            [flag, height * 0.2],
-        ],
-        '#a22a22',
-    );
-    const horses = random.integer(5, 9);
-    const coats = ['#e4dcc8', '#4a2e1a', '#2a2018', '#8a5a34', '#b8b0a0'];
-    for (let horse = 0; horse < horses; horse++) {
-        const depth = random.range(0, 1);
-        const size = height * (0.14 + depth * 0.22);
-        const x = random.range(width * 0.08, width * 0.92);
-        const foot = height * (0.7 + depth * 0.25);
-        const coat = random.pick(coats);
-        const rear = random.chance(0.4) ? -0.35 : 0;
-        context.save();
-        context.translate(x, foot);
-        context.rotate(rear);
-        fillEllipse(context, [0, -size * 0.6], [size * 0.55, size * 0.22], coat);
-        fillPolygon(
-            context,
-            [
-                [size * 0.35, -size * 0.7],
-                [size * 0.62, -size * 1.05],
-                [size * 0.78, -size * 0.98],
-                [size * 0.55, -size * 0.55],
-            ],
-            coat,
-        );
-        context.strokeStyle = coat;
-        context.lineWidth = size * 0.07;
-        for (const leg of [-0.4, -0.25, 0.3, 0.45]) {
-            context.beginPath();
-            context.moveTo(size * leg, -size * 0.5);
-            context.lineTo(size * (leg + random.range(-0.15, 0.2)), 0);
-            context.stroke();
-        }
-        silhouette(
-            context,
-            size * 0.05,
-            -size * 0.65,
-            size * 0.6,
-            random.pick(['#1a1816', '#5a1a1a', '#2a3a5a', '#7a6a4a']),
-        );
-        context.restore();
-    }
-    glow(context, [width * 0.5, height * 0.55], width * 0.5, [255, 170, 90], 0.3);
-    vignette(context, width, height, 0.55);
 };
 
 /** Huddled bodies in a darkness the colour of old soot, pale smudges for faces, one turned to look. */
@@ -597,11 +337,11 @@ export const paintBlackFigures: Painter = (context, random, width, height) => {
         const x = width * random.range(0.12, 0.88);
         const y = height * random.range(0.48, 0.8);
         const size = height * random.range(0.2, 0.34);
-        context.fillStyle = random.pick(['#2a2118', '#201a14', '#2c2620', '#1c1a1a']);
+        context.fillStyle = random.pick(['#4a3c2c', '#3c3226', '#4c4236', '#34322e']);
         blobPath(context, random, [x, y], [size * 0.6, size * 0.8], 0.25);
         context.fill();
         const smudge = context.createRadialGradient(x, y - size * 0.62, 0, x, y - size * 0.62, size * 0.2);
-        smudge.addColorStop(0, `rgba(190, 170, 130, ${random.range(0.55, 0.9)})`);
+        smudge.addColorStop(0, `rgba(225, 200, 155, ${random.range(0.8, 1)})`);
         smudge.addColorStop(1, 'rgba(190, 170, 130, 0)');
         context.fillStyle = smudge;
         context.fillRect(x - size * 0.2, y - size * 0.85, size * 0.4, size * 0.4);
@@ -610,7 +350,7 @@ export const paintBlackFigures: Painter = (context, random, width, height) => {
             fillEllipse(context, [x + side * size * 0.06, y - size * 0.64], [size * 0.025, size * 0.04], '#080605');
         fillEllipse(context, [x, y - size * 0.55], [size * 0.04, size * 0.025], '#0a0807');
     }
-    glow(context, [width * random.range(0.2, 0.8), height * 0.3], width * 0.4, [120, 100, 70], 0.2);
+    glow(context, [width * random.range(0.2, 0.8), height * 0.3], width * 0.6, [170, 140, 95], 0.4);
     vignette(context, width, height, 0.5);
 };
 
@@ -778,120 +518,4 @@ export const paintNightCity: Painter = (context, random, width, height) => {
         'rgba(220, 230, 255, 0.25)',
     );
     vignette(context, width, height, 0.4);
-};
-
-/** A crowded history canvas under dark varnish: a rearing white horse, reds, bare flesh and wind-torn cloth, a sky split by light. */
-export const paintBaroque: Painter = (context, random, width, height) => {
-    context.fillStyle = vertical(context, height, [
-        [0, '#1a2420'],
-        [0.4, random.pick(['#7a5a3a', '#5a6a58', '#8a5a44'])],
-        [0.65, '#2a2418'],
-        [1, '#0e0c08'],
-    ]);
-    context.fillRect(0, 0, width, height);
-    for (let cloud = 0; cloud < 10; cloud++)
-        fillEllipse(
-            context,
-            [random.range(0, width), random.range(0, height * 0.45)],
-            [random.range(40, 140), random.range(10, 30)],
-            `rgba(${random.pick(['240, 200, 150', '60, 50, 40'])}, ${random.range(0.2, 0.4)})`,
-            random.range(-0.3, 0.3),
-        );
-    glow(context, [width * random.range(0.3, 0.7), height * 0.3], width * 0.5, [255, 210, 150], 0.35);
-    const cloths = ['#a81e1a', '#8a1414', '#2a4a8a', '#c8a040', '#2a5a3a', '#d8d0c0'];
-    const bodies = random.integer(9, 13);
-    for (let body = 0; body < bodies; body++) {
-        const depth = random.range(0, 1);
-        const tall = height * (0.34 + depth * 0.4);
-        const x = width * random.range(0.08, 0.92);
-        const foot = height * (0.7 + depth * 0.3);
-        const skin = random.pick(['#e8c4a0', '#d4a47c', '#f0d4b4', '#b88a64']);
-        const dark = 1 - depth * 0.4;
-        const swirl = random.pick(cloths);
-        fillPolygon(
-            context,
-            [
-                [x - tall * 0.18, foot - tall * 0.55],
-                [x + tall * 0.2, foot - tall * 0.7],
-                [
-                    x + tall * random.range(0.25, 0.45) * (random.chance(0.5) ? 1 : -1),
-                    foot - tall * random.range(0.1, 0.4),
-                ],
-                [x, foot],
-            ],
-            swirl,
-        );
-        figure(
-            context,
-            x,
-            foot,
-            tall,
-            { skin, cloth: random.chance(0.5) ? skin : swirl, hair: random.pick(['#2a1a0e', '#6a4a22', '#c8a050']) },
-            random.range(-0.15, 0.15),
-        );
-        context.fillStyle = `rgba(10, 8, 4, ${(1 - dark) * 0.7})`;
-        context.fillRect(x - tall * 0.2, foot - tall, tall * 0.4, tall);
-    }
-    const horse = width * random.range(0.2, 0.4);
-    const size = height * 0.42;
-    context.save();
-    context.translate(horse, height * 0.78);
-    context.rotate(-0.4);
-    fillEllipse(context, [0, -size * 0.5], [size * 0.6, size * 0.25], '#ece4d4');
-    fillPolygon(
-        context,
-        [
-            [size * 0.4, -size * 0.6],
-            [size * 0.62, -size * 1.0],
-            [size * 0.8, -size * 0.95],
-            [size * 0.55, -size * 0.45],
-        ],
-        '#ece4d4',
-    );
-    context.strokeStyle = '#ece4d4';
-    context.lineWidth = size * 0.07;
-    for (const leg of [-0.45, -0.3, 0.3, 0.5]) {
-        context.beginPath();
-        context.moveTo(size * leg, -size * 0.4);
-        context.lineTo(size * (leg + random.range(-0.2, 0.3)), size * 0.1);
-        context.stroke();
-    }
-    context.restore();
-    vignette(context, width, height, 0.6);
-};
-
-/** A small early panel: a scene of a few figures in red and blue before a gilt sky and a stage of painted architecture. */
-export const paintPanelScene: Painter = (context, random, width, height) => {
-    const leaf = context.createLinearGradient(0, 0, width, height);
-    leaf.addColorStop(0, '#d4a63e');
-    leaf.addColorStop(1, '#b8862c');
-    context.fillStyle = leaf;
-    context.fillRect(0, 0, width, height);
-    const floor = height * 0.72;
-    context.fillStyle = random.pick(['#8a5a3a', '#6a4a30']);
-    context.fillRect(0, floor, width, height - floor);
-    context.fillStyle = '#2a1a0a';
-    for (let line = 0; line < 5; line++) context.fillRect(0, floor + (line * (height - floor)) / 5, width, 1.5);
-    const arch = width * random.range(0.1, 0.25);
-    context.fillStyle = random.pick(['#b8a47c', '#a87a5a']);
-    context.fillRect(arch, height * 0.1, width * 0.08, floor - height * 0.1);
-    context.fillRect(width - arch - width * 0.08, height * 0.1, width * 0.08, floor - height * 0.1);
-    context.beginPath();
-    context.arc(width / 2, height * 0.1 + width * 0.2, width * 0.5 - arch - width * 0.04, Math.PI, 0);
-    context.lineWidth = width * 0.06;
-    context.strokeStyle = '#b8a47c';
-    context.stroke();
-    const count = random.integer(2, 4);
-    for (let member = 0; member < count; member++) {
-        const x = width * (0.22 + (member / (count - 1 || 1)) * 0.56);
-        figure(context, x, floor + height * 0.18, height * random.range(0.5, 0.62), {
-            skin: '#e4c49a',
-            cloth: random.pick(['#a81e1a', '#2a4a8a', '#2a6a4a', '#e0d4b0']),
-            hair: random.pick(['#3a2412', '#8a6a3a']),
-        });
-        fillEllipse(context, [x, floor - height * 0.37], [width * 0.06, width * 0.06], 'rgba(220, 170, 50, 0.9)');
-    }
-    context.strokeStyle = '#4a2a0a';
-    context.lineWidth = 3;
-    context.strokeRect(2, 2, width - 4, height - 4);
 };

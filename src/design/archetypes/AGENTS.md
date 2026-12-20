@@ -280,6 +280,8 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
     `context.random`, except for the subjects in `firstCanvasSubjects`, which keep their first. Frames: gilt
     for old masters, `gothic` for a deep gilt frame with pinnacles, `modernFrames` or `bare` for recent work.
     `hangAltarpiece` hangs a gold-ground cluster.
+    Every classic subject and the figurative surreal ones are repainted stroke by stroke after they are composed
+    (`paintingFinish.ts`: oil or light); the abstracts stay crisp. Figures, faces and horses are in `paintingFigures.ts`.
   - **Pieces** (`props/artPieceProps.ts`, picked in `archetypes/galleryPieces.ts`): `addHugePiece` raises mirrored
     blobs, curved steel to walk between, stacks of boxes, standing stones, a totem, a hanging spiral, a thin
     walking figure, a tower of lit radios, a giant spider, a dress form covered in spines, giant apples, bulbs
