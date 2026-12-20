@@ -273,6 +273,17 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
   - an enfilade of cabinets (`cabinetEnfilade`): three small rooms down the middle, their doorways in line, and
     a passage either side;
   - a print room, glass-topped cases of prints and plan chests under spots.
+  - **Paintings.** Each subject has three canvases, each painted from a seed of its own
+    (`paintingMaterialOf(subject, variant)` in `materials/catalog/artMaterials.ts`); the genre files are
+    `classicPaintings.ts`, `surrealPaintings.ts` and `abstractPaintings.ts` in `materials/textures/`.
+    `drawPainting` and `hangPainting` choose the canvas from where the picture hangs, without drawing from
+    `context.random`, except for the subjects in `firstCanvasSubjects`, which keep their first. Frames: gilt
+    for old masters, `gothic` for a deep gilt frame with pinnacles, `modernFrames` or `bare` for recent work.
+    `hangAltarpiece` hangs a gold-ground cluster.
+  - **Pieces** (`props/artPieceProps.ts`, picked in `archetypes/galleryPieces.ts`): `addHugePiece` raises mirrored
+    blobs, curved steel to walk between, stacks of boxes, standing stones, a totem, a hanging spiral, a thin
+    walking figure, a tower of lit radios, a giant spider, a dress form covered in spines, giant apples, bulbs
+    and chairs and a beast on stilts. Its `plinth` option stands the smaller pieces on a low round white plinth.
 
 ## Rooms of every place
 

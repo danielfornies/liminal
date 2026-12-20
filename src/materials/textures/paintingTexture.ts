@@ -1,51 +1,131 @@
 import { hash, SeededRandom } from '../../shared/random';
+import {
+    paintBiomorphs,
+    paintChevrons,
+    paintDots,
+    paintFacets,
+    paintFloatingShapes,
+    paintGridBlocks,
+    paintOpWaves,
+    paintPours,
+    paintTargets,
+} from './abstractPaintings';
+import {
+    paintBaroque,
+    paintBattle,
+    paintBlackFigures,
+    paintCourtGroup,
+    paintGoldPanel,
+    paintMythology,
+    paintNightCity,
+    paintPanelScene,
+    paintPastoral,
+    paintSeaStorm,
+    paintVanitas,
+    paintWinterSkaters,
+} from './classicPaintings';
 import { writeRgb } from './colors';
+import { type Canvas2D, fillPolygon, type Painter, silhouette, vertical } from './paintingKit';
+import {
+    paintArcadedPiazza,
+    paintChessPlain,
+    paintCloudRoom,
+    paintDayNight,
+    paintDraped,
+    paintFloatingRock,
+    paintGiantFruit,
+    paintHiddenFace,
+    paintJungleFigure,
+    paintLoneDoor,
+    paintMelons,
+    paintStripedHorse,
+} from './surrealPaintings';
 import { TexelCanvas, type TextureSet } from './TexelCanvas';
 
-/** The scenes a painting may hold. Each is dim, a little too quiet, and has someone, or no one, in it. */
+/** What the old masters painted: portraits and still lifes, storms, battles, a gold-ground saint. */
+export const classicPaintingSubjects = [
+    'portrait',
+    'shore',
+    'window',
+    'house',
+    'horse',
+    'table',
+    'crowd',
+    'vanitas',
+    'seaStorm',
+    'mythology',
+    'courtGroup',
+    'goldPanel',
+    'pastoral',
+    'battle',
+    'blackFigures',
+    'winterSkaters',
+    'nightCity',
+    'baroque',
+    'panelScene',
+] as const;
+
+/** Dreams painted plainly: rooms, plains and skies that cannot be. */
+export const surrealPaintingSubjects = [
+    'corridor',
+    'stairs',
+    'moon',
+    'pool',
+    'draped',
+    'floatingRock',
+    'hiddenFace',
+    'giantFruit',
+    'arcadedPiazza',
+    'loneDoor',
+    'dayNight',
+    'cloudRoom',
+    'chessPlain',
+    'jungleFigure',
+    'stripedHorse',
+    'melons',
+] as const;
+
+/** Colour, line and shape with nothing in them to recognise. */
+export const abstractPaintingSubjects = [
+    'colourField',
+    'stripes',
+    'squares',
+    'monochrome',
+    'gesture',
+    'gridBlocks',
+    'targets',
+    'opWaves',
+    'facets',
+    'floatingShapes',
+    'pours',
+    'dots',
+    'chevrons',
+    'biomorphs',
+] as const;
+
+/**
+ * The subjects the places before the galleries hang (palace, hotel, office, homes): where nothing asks for a
+ * canvas they keep the first, so that no place already built changes. Galleries ask, or hang the others.
+ */
+export const firstCanvasSubjects: readonly PaintingSubject[] = [
+    'portrait',
+    'corridor',
+    'shore',
+    'window',
+    'house',
+    'horse',
+    'stairs',
+    'table',
+    'moon',
+    'pool',
+    'crowd',
+];
+
+/** The scenes a painting may hold. */
 export type PaintingSubject =
-    | 'portrait'
-    | 'corridor'
-    | 'shore'
-    | 'window'
-    | 'house'
-    | 'horse'
-    | 'stairs'
-    | 'table'
-    | 'moon'
-    | 'pool'
-    | 'crowd'
-    | 'colourField'
-    | 'stripes'
-    | 'squares'
-    | 'monochrome'
-    | 'gesture';
-
-type Canvas2D = OffscreenCanvasRenderingContext2D;
-
-const vertical = (context: Canvas2D, height: number, stops: [number, string][]) => {
-    const gradient = context.createLinearGradient(0, 0, 0, height);
-    for (const [at, color] of stops) gradient.addColorStop(at, color);
-    return gradient;
-};
-
-/** A person seen from behind or in shadow: shoulders, a head, nothing else. */
-const silhouette = (context: Canvas2D, x: number, foot: number, height: number, color: string) => {
-    const head = height * 0.075;
-    context.fillStyle = color;
-    context.beginPath();
-    context.ellipse(x, foot - height + head, head * 0.85, head, 0, 0, Math.PI * 2);
-    context.fill();
-    context.beginPath();
-    context.moveTo(x - height * 0.13, foot - height * 0.78);
-    context.quadraticCurveTo(x, foot - height * 0.86, x + height * 0.13, foot - height * 0.78);
-    context.lineTo(x + height * 0.1, foot - height * 0.42);
-    context.lineTo(x + height * 0.07, foot);
-    context.lineTo(x - height * 0.07, foot);
-    context.lineTo(x - height * 0.1, foot - height * 0.42);
-    context.closePath();
-    context.fill();
-};
+    | (typeof classicPaintingSubjects)[number]
+    | (typeof surrealPaintingSubjects)[number]
+    | (typeof abstractPaintingSubjects)[number];
 
 /** A sitter in a dark coat against umber, their face left unpainted: a smooth pale oval. */
 const paintPortrait = (context: Canvas2D, random: SeededRandom, width: number, height: number) => {
@@ -86,14 +166,6 @@ const paintPortrait = (context: Canvas2D, random: SeededRandom, width: number, h
     context.fillStyle = random.pick(['#2a1c12', '#6b5a48', '#1a1410']);
     context.beginPath();
     context.ellipse(cx, height * 0.25, width * 0.14, height * 0.07, 0, Math.PI, Math.PI * 2);
-    context.fill();
-};
-
-const fillPolygon = (context: Canvas2D, points: readonly [number, number][], color: string) => {
-    context.fillStyle = color;
-    context.beginPath();
-    context.moveTo(...points[0]);
-    for (const point of points.slice(1)) context.lineTo(...point);
     context.fill();
 };
 
@@ -560,7 +632,40 @@ const painters = {
     squares: paintSquares,
     monochrome: paintMonochrome,
     gesture: paintGesture,
-};
+    vanitas: paintVanitas,
+    seaStorm: paintSeaStorm,
+    mythology: paintMythology,
+    courtGroup: paintCourtGroup,
+    goldPanel: paintGoldPanel,
+    pastoral: paintPastoral,
+    battle: paintBattle,
+    blackFigures: paintBlackFigures,
+    winterSkaters: paintWinterSkaters,
+    nightCity: paintNightCity,
+    baroque: paintBaroque,
+    panelScene: paintPanelScene,
+    draped: paintDraped,
+    floatingRock: paintFloatingRock,
+    hiddenFace: paintHiddenFace,
+    giantFruit: paintGiantFruit,
+    arcadedPiazza: paintArcadedPiazza,
+    loneDoor: paintLoneDoor,
+    dayNight: paintDayNight,
+    cloudRoom: paintCloudRoom,
+    chessPlain: paintChessPlain,
+    jungleFigure: paintJungleFigure,
+    stripedHorse: paintStripedHorse,
+    melons: paintMelons,
+    gridBlocks: paintGridBlocks,
+    targets: paintTargets,
+    opWaves: paintOpWaves,
+    facets: paintFacets,
+    floatingShapes: paintFloatingShapes,
+    pours: paintPours,
+    dots: paintDots,
+    chevrons: paintChevrons,
+    biomorphs: paintBiomorphs,
+} as const satisfies Record<PaintingSubject, Painter>;
 
 /** Proportions of each subject's canvas, width over height. */
 export const paintingAspect: Record<PaintingSubject, number> = {
@@ -580,6 +685,79 @@ export const paintingAspect: Record<PaintingSubject, number> = {
     squares: 1.4,
     monochrome: 1,
     gesture: 1.3,
+    vanitas: 0.85,
+    seaStorm: 1.45,
+    mythology: 1.3,
+    courtGroup: 1.5,
+    goldPanel: 0.7,
+    pastoral: 1.4,
+    battle: 1.6,
+    blackFigures: 1.2,
+    winterSkaters: 1.4,
+    nightCity: 1.3,
+    baroque: 1.35,
+    panelScene: 0.9,
+    draped: 1.4,
+    floatingRock: 1,
+    hiddenFace: 0.8,
+    giantFruit: 1.2,
+    arcadedPiazza: 1.3,
+    loneDoor: 0.75,
+    dayNight: 1.2,
+    cloudRoom: 1,
+    chessPlain: 1.5,
+    jungleFigure: 0.8,
+    stripedHorse: 1.2,
+    melons: 1.25,
+    gridBlocks: 1,
+    targets: 1,
+    opWaves: 1,
+    facets: 0.8,
+    floatingShapes: 1,
+    pours: 1.2,
+    dots: 1.2,
+    chevrons: 1.3,
+    biomorphs: 1.1,
+};
+
+const defaultRows = 384;
+
+/**
+ * Rows of texels where a canvas is worth more than the usual 384: the hard edges of an abstract picture, and
+ * the scenes that galleries hang largest.
+ */
+const paintingRows: Partial<Record<PaintingSubject, number>> = {
+    gridBlocks: 640,
+    targets: 640,
+    opWaves: 640,
+    chevrons: 640,
+    floatingShapes: 640,
+    seaStorm: 512,
+    baroque: 640,
+    panelScene: 512,
+    mythology: 512,
+    courtGroup: 512,
+    battle: 512,
+    pastoral: 512,
+    winterSkaters: 512,
+    goldPanel: 512,
+    pours: 512,
+    dots: 512,
+    facets: 512,
+};
+
+/** The scene of `subject` painted flat, before varnish: the canvas and its width in texels. */
+export const paintScene = (
+    subject: PaintingSubject,
+    seed: number,
+): { context: Canvas2D; columns: number; rows: number } => {
+    const rows = paintingRows[subject] ?? defaultRows;
+    const columns = Math.round((rows * paintingAspect[subject]) / 32) * 32;
+    const context = new OffscreenCanvas(columns, rows).getContext('2d');
+    if (!context) throw new Error('2D canvas unavailable');
+
+    painters[subject](context, new SeededRandom(seed), columns, rows);
+    return { context, columns, rows };
 };
 
 /**
@@ -587,12 +765,7 @@ export const paintingAspect: Record<PaintingSubject, number> = {
  * relief and a little craquelure.
  */
 export const paintingTexture = (subject: PaintingSubject, seed: number): TextureSet => {
-    const rows = 384;
-    const columns = Math.round((rows * paintingAspect[subject]) / 32) * 32;
-    const context = new OffscreenCanvas(columns, rows).getContext('2d');
-    if (!context) throw new Error('2D canvas unavailable');
-
-    painters[subject](context, new SeededRandom(seed), columns, rows);
+    const { context, columns, rows } = paintScene(subject, seed);
     const pixels = context.getImageData(0, 0, columns, rows).data;
     const canvas = new TexelCanvas(columns, rows, true).paint((texel, { x, y }) => {
         const index = ((rows - 1 - y) * columns + x) * 4;
@@ -609,3 +782,10 @@ export const paintingTexture = (subject: PaintingSubject, seed: number): Texture
     });
     return canvas.toTextureSet(2);
 };
+
+/** Every subject there is. */
+export const paintingSubjectIds: readonly PaintingSubject[] = [
+    ...classicPaintingSubjects,
+    ...surrealPaintingSubjects,
+    ...abstractPaintingSubjects,
+];

@@ -1,27 +1,58 @@
-import { type MaterialSpec, recipe, type StandardSpec, type TextureRecipe } from '../materialSpec';
-import { type PaintingSubject, paintingTexture } from '../textures/paintingTexture';
+import { type MaterialSpec, recipe, type StandardSpec } from '../materialSpec';
+import { type PaintingSubject, paintingSubjectIds, paintingTexture } from '../textures/paintingTexture';
 import { plain } from './helpers';
 
-const textures = {
-    paintingPortrait: recipe(() => paintingTexture('portrait', 81)),
-    paintingCorridor: recipe(() => paintingTexture('corridor', 82)),
-    paintingShore: recipe(() => paintingTexture('shore', 83)),
-    paintingWindow: recipe(() => paintingTexture('window', 84)),
-    paintingHouse: recipe(() => paintingTexture('house', 85)),
-    paintingHorse: recipe(() => paintingTexture('horse', 86)),
-    paintingStairs: recipe(() => paintingTexture('stairs', 87)),
-    paintingTable: recipe(() => paintingTexture('table', 88)),
-    paintingMoon: recipe(() => paintingTexture('moon', 89)),
-    paintingPool: recipe(() => paintingTexture('pool', 90)),
-    paintingCrowd: recipe(() => paintingTexture('crowd', 91)),
-    paintingColourField: recipe(() => paintingTexture('colourField', 12111)),
-    paintingStripes: recipe(() => paintingTexture('stripes', 12112)),
-    paintingSquares: recipe(() => paintingTexture('squares', 12113)),
-    paintingMonochrome: recipe(() => paintingTexture('monochrome', 12114)),
-    paintingGesture: recipe(() => paintingTexture('gesture', 12115)),
-} satisfies Record<string, TextureRecipe>;
+/** How many different canvases each subject has, each painted from a seed of its own. */
+export const paintingVariantCount = 3;
 
-const painting = (texture: TextureRecipe): StandardSpec => ({ kind: 'standard', textures: texture, roughness: 0.55 });
+type PaintingVariant = 0 | 1 | 2;
+
+/** The key of one canvas: `paintingPortrait` is the first of a subject, `paintingPortrait1` the second. */
+type PaintingKey<Subject extends PaintingSubject> = `painting${Capitalize<Subject>}${'' | 1 | 2}`;
+
+/** The seeds the first canvas of each of the oldest subjects was painted from, kept so that it stays as it was. */
+const firstSeeds: Partial<Record<PaintingSubject, number>> = {
+    portrait: 81,
+    corridor: 82,
+    shore: 83,
+    window: 84,
+    house: 85,
+    horse: 86,
+    stairs: 87,
+    table: 88,
+    moon: 89,
+    pool: 90,
+    crowd: 91,
+    colourField: 12111,
+    stripes: 12112,
+    squares: 12113,
+    monochrome: 12114,
+    gesture: 12115,
+};
+
+const paintingKey = <Subject extends PaintingSubject>(subject: Subject, variant: PaintingVariant) =>
+    `painting${subject.charAt(0).toUpperCase()}${subject.slice(1)}${variant || ''}` as PaintingKey<Subject>;
+
+const painting = (subject: PaintingSubject, variant: PaintingVariant): StandardSpec => ({
+    kind: 'standard',
+    textures: recipe(() =>
+        paintingTexture(
+            subject,
+            (variant === 0 ? firstSeeds[subject] : undefined) ??
+                13000 + paintingSubjectIds.indexOf(subject) * 3 + variant,
+        ),
+    ),
+    roughness: 0.55,
+});
+
+const variants: readonly PaintingVariant[] = [0, 1, 2];
+
+/** Every canvas of every subject. */
+const paintingSpecs = Object.fromEntries(
+    paintingSubjectIds.flatMap((subject) =>
+        variants.map((variant) => [paintingKey(subject, variant), painting(subject, variant)]),
+    ),
+) as Record<PaintingKey<PaintingSubject>, StandardSpec>;
 
 /** Statues, casts and paintings: what the world remembers people with. */
 export const artMaterials = {
@@ -80,40 +111,18 @@ export const artMaterials = {
     basalt: plain('#2b2a2b', 0.72),
     obsidian: plain('#0b0b0e', 0.06, 0.3),
     linen: plain('#d8d2c4', 0.95),
-    paintingPortrait: painting(textures.paintingPortrait),
-    paintingCorridor: painting(textures.paintingCorridor),
-    paintingShore: painting(textures.paintingShore),
-    paintingWindow: painting(textures.paintingWindow),
-    paintingHouse: painting(textures.paintingHouse),
-    paintingHorse: painting(textures.paintingHorse),
-    paintingStairs: painting(textures.paintingStairs),
-    paintingTable: painting(textures.paintingTable),
-    paintingMoon: painting(textures.paintingMoon),
-    paintingPool: painting(textures.paintingPool),
-    paintingCrowd: painting(textures.paintingCrowd),
-    paintingColourField: painting(textures.paintingColourField),
-    paintingStripes: painting(textures.paintingStripes),
-    paintingSquares: painting(textures.paintingSquares),
-    paintingMonochrome: painting(textures.paintingMonochrome),
-    paintingGesture: painting(textures.paintingGesture),
+    ...paintingSpecs,
 } as const satisfies Record<string, MaterialSpec>;
 
-/** Each painted canvas, by what it shows. */
-export const paintingMaterials = {
-    portrait: 'paintingPortrait',
-    corridor: 'paintingCorridor',
-    shore: 'paintingShore',
-    window: 'paintingWindow',
-    house: 'paintingHouse',
-    horse: 'paintingHorse',
-    stairs: 'paintingStairs',
-    table: 'paintingTable',
-    moon: 'paintingMoon',
-    pool: 'paintingPool',
-    crowd: 'paintingCrowd',
-    colourField: 'paintingColourField',
-    stripes: 'paintingStripes',
-    squares: 'paintingSquares',
-    monochrome: 'paintingMonochrome',
-    gesture: 'paintingGesture',
-} as const satisfies Record<PaintingSubject, keyof typeof artMaterials>;
+/** The first canvas of each subject, the one a painting gets where no other is asked for. */
+export const paintingMaterials = Object.fromEntries(
+    paintingSubjectIds.map((subject) => [subject, paintingKey(subject, 0)]),
+) as { readonly [Subject in PaintingSubject]: PaintingKey<Subject> };
+
+/** One of the {@link paintingVariantCount} canvases of `subject`; any whole number picks one. */
+export const paintingMaterialOf = (subject: PaintingSubject, variant: number): keyof typeof artMaterials =>
+    paintingKey(
+        subject,
+        (((Math.floor(variant) % paintingVariantCount) + paintingVariantCount) %
+            paintingVariantCount) as PaintingVariant,
+    );

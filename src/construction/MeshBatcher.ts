@@ -513,6 +513,12 @@ export class MeshBatcher {
         return [scratchVector.x, scratchVector.y, scratchVector.z];
     }
 
+    /** A point of the current frame, in world metres on the floor plane. */
+    worldPoint(point: Vec3): Vec2 {
+        const [x, , z] = this.toChunk(point);
+        return [x + this.origin[0], z + this.origin[1]];
+    }
+
     /** A point in chunk coordinates, in the current frame: the inverse of {@link toChunk}. */
     fromChunk(point: Vec3): Vec3 {
         if (!this.frame) return point;

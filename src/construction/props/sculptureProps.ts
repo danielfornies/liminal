@@ -1,8 +1,12 @@
-import { paintingMaterials } from '../../materials/catalog/artMaterials';
+import { paintingMaterialOf } from '../../materials/catalog/artMaterials';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import type { PaintingSubject } from '../../materials/textures/paintingTexture';
-import { paintingAspect } from '../../materials/textures/paintingTexture';
-import type { SeededRandom } from '../../shared/random';
+import {
+    abstractPaintingSubjects,
+    firstCanvasSubjects,
+    type PaintingSubject,
+    paintingAspect,
+} from '../../materials/textures/paintingTexture';
+import { hash, type SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addFloorBreach } from '../elements/breach';
@@ -782,7 +786,7 @@ const drawHeld = (context: ChunkContext, thing: 'chair' | 'sphere' | 'house', sc
 };
 
 /** The look of a plain chair, without a collider, for scenes where it cannot be bumped into. */
-const drawChairShape = (mesh: MeshBatcher, material: MaterialKey, bare = false, style = 'board'): void => {
+export const drawChairShape = (mesh: MeshBatcher, material: MaterialKey, bare = false, style = 'board'): void => {
     for (const [x, z] of [
         [-0.19, -0.19],
         [0.19, -0.19],
@@ -1543,19 +1547,61 @@ export const addDollhouse = (
         context.addBoxCollider({ x0: -0.56, z0: -0.41, x1: 0.56, z1: 0.41 });
     });
 
-/** A canvas `width` wide showing `subject` in a frame, hanging with its bottom at `bottom`, facing +z. */
+/** Frames of thin plain wood or paint, as modern work wears them; a canvas may also hang `bare`. */
+export const modernFrames = ['galleryBlack', 'galleryWhite', 'galleryOak'] as const satisfies MaterialKey[];
+
+/**
+ * What a painting is framed in: a material, `bare` for a canvas with nothing round it but its stretcher, or
+ * `gothic` for a deep gilt frame crowned with pinnacles.
+ */
+export type PaintingFrame = MaterialKey | 'bare' | 'gothic';
+
+const isModernFrame = (frame: PaintingFrame): boolean =>
+    frame === 'bare' || (modernFrames as readonly string[]).includes(frame);
+
+/** The frame of `subject` when none is asked for: gilt for a painted scene, thin black for pure colour and line. */
+export const defaultPaintingFrame = (subject: PaintingSubject): PaintingFrame =>
+    (abstractPaintingSubjects as readonly string[]).includes(subject) ? 'galleryBlack' : 'gold';
+
+/** How far a `frame` reaches out of the edge of a canvas `width` wide, in metres. */
+export const paintingFrameTrim = (frame: PaintingFrame, width: number): number =>
+    frame === 'bare'
+        ? 0.012
+        : frame === 'gothic'
+          ? Math.max(0.07, width * 0.1)
+          : isModernFrame(frame)
+            ? Math.max(0.018, width * 0.02)
+            : Math.max(0.05, width * 0.06);
+
+/**
+ * Which of a subject's canvases hangs at `point` of the current frame: always the same one for the same
+ * place, and the first for the subjects in {@link firstCanvasSubjects}.
+ */
+const variantAt = (mesh: MeshBatcher, subject: PaintingSubject, point: Vec3): number => {
+    if (firstCanvasSubjects.includes(subject)) return 0;
+
+    const [x, z] = mesh.worldPoint(point);
+    return hash(subject, Math.round(x * 20), Math.round(z * 20), Math.round(point[1] * 20));
+};
+
+/**
+ * A canvas `width` wide showing `subject` in a frame, hanging with its bottom at `bottom`, facing +z. Where
+ * no `variant` says which of the subject's canvases it is, the place it hangs decides. Gilt frames carry a
+ * nameplate, modern ones are thin and a bare canvas shows its stretcher.
+ */
 export const drawPainting = (
     mesh: MeshBatcher,
     subject: PaintingSubject,
     width: number,
     bottom: number,
-    frame: MaterialKey = 'gold',
+    frame: PaintingFrame = defaultPaintingFrame(subject),
+    variant: number = variantAt(mesh, subject, [0, bottom, 0]),
 ): number => {
     const height = width / paintingAspect[subject];
     const half = width / 2;
     const top = bottom + height;
     mesh.quad(
-        paintingMaterials[subject],
+        paintingMaterialOf(subject, variant),
         [
             [-half, bottom, 0.035],
             [half, bottom, 0.035],
@@ -1570,18 +1616,38 @@ export const drawPainting = (
             [0, 1],
         ],
     );
-    const trim = Math.max(0.05, width * 0.06);
     mesh.box('metalDark', [-half, bottom, 0], [half, top, 0.03], ['s']);
-    mesh.roundedBox(frame, [-half - trim, bottom - trim, 0], [-half, top + trim, 0.06], 0.01, 1);
-    mesh.roundedBox(frame, [half, bottom - trim, 0], [half + trim, top + trim, 0.06], 0.01, 1);
-    mesh.roundedBox(frame, [-half, top, 0], [half, top + trim, 0.06], 0.01, 1);
-    mesh.roundedBox(frame, [-half, bottom - trim, 0], [half, bottom, 0.06], 0.01, 1);
+    const trim = paintingFrameTrim(frame, width);
+    if (frame === 'bare') {
+        mesh.box('linen', [-half - trim, bottom - trim, 0], [half + trim, top + trim, 0.04], ['n']);
+        return height;
+    }
+    const material = frame === 'gothic' ? 'gold' : frame;
+    mesh.roundedBox(material, [-half - trim, bottom - trim, 0], [-half, top + trim, 0.06], 0.01, 1);
+    mesh.roundedBox(material, [half, bottom - trim, 0], [half + trim, top + trim, 0.06], 0.01, 1);
+    mesh.roundedBox(material, [-half, top, 0], [half, top + trim, 0.06], 0.01, 1);
+    mesh.roundedBox(material, [-half, bottom - trim, 0], [half, bottom, 0.06], 0.01, 1);
+    if (frame === 'gothic') {
+        for (const x of [-half - trim * 0.5, 0, half + trim * 0.5])
+            mesh.taperedTube(
+                'gold',
+                [x, top + trim, 0.03],
+                [x, top + trim * (x === 0 ? 4.5 : 3), 0.03],
+                [trim * 0.28, 0.004],
+                6,
+            );
+        mesh.box('gold', [-half * 0.5, top + trim, 0.02], [half * 0.5, top + trim * 1.6, 0.04], ['bottom']);
+        mesh.box('gold', [-half - trim, bottom - trim * 1.6, 0.01], [half + trim, bottom - trim, 0.07], ['top']);
+        return height;
+    }
+    if (isModernFrame(frame)) return height;
+
     // A slip of the frame lipping over the canvas, and a brass nameplate under the picture.
     const lip = trim * 0.2;
-    mesh.box(frame, [-half, top - lip, 0.045], [half, top, 0.062], ['n']);
-    mesh.box(frame, [-half, bottom, 0.045], [half, bottom + lip, 0.062], ['n']);
-    mesh.box(frame, [-half, bottom + lip, 0.045], [-half + lip, top - lip, 0.062], ['n']);
-    mesh.box(frame, [half - lip, bottom + lip, 0.045], [half, top - lip, 0.062], ['n']);
+    mesh.box(material, [-half, top - lip, 0.045], [half, top, 0.062], ['n']);
+    mesh.box(material, [-half, bottom, 0.045], [half, bottom + lip, 0.062], ['n']);
+    mesh.box(material, [-half, bottom + lip, 0.045], [-half + lip, top - lip, 0.062], ['n']);
+    mesh.box(material, [half - lip, bottom + lip, 0.045], [half, top - lip, 0.062], ['n']);
     if (width > 0.55)
         mesh.box('brass', [-0.07, bottom - trim * 0.65, 0.06], [0.07, bottom - trim * 0.35, 0.066], ['n']);
     return height;

@@ -25,6 +25,8 @@ paints in its own grid, so it comes out the same, only finer:
   cell measured in texels** (a grout, a bar, a mosaic tile), and `u` and `v` for noise;
 - a hash or a weave of `x` and `y` keeps its size at any detail, and `toTextureSet` steepens the normal map to
   match. Paintings are painted pixel by pixel and stay at their own size (`new TexelCanvas(…, true)`);
+  hard-edged abstracts and the largest scenes are painted at 512 to 640 rows (`paintingRows` in
+  `textures/paintingTexture.ts`), the rest at 384;
 - the preset applies after a reload, and the cache keeps each detail apart (`material:key@detail`).
 
 The workers keep what they bake in the browser's IndexedDB (`textures/TextureCache.ts`), so the next visit,

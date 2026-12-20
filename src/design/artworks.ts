@@ -41,16 +41,19 @@ import {
     addStandingRing,
     addStatue,
     addTricycle,
+    defaultPaintingFrame,
     drawPainting,
     drawPlinth,
     type HandGesture,
     type HeadAttitude,
     type HeadForm,
     headDecay,
+    type PaintingFrame,
+    paintingFrameTrim,
 } from '../construction/props/sculptureProps';
 import type { Decay } from '../construction/sculpt/degenerate';
 import type { MaterialKey } from '../materials/materialCatalog';
-import { type PaintingSubject, paintingAspect } from '../materials/textures/paintingTexture';
+import { abstractPaintingSubjects, type PaintingSubject, paintingAspect } from '../materials/textures/paintingTexture';
 import type { SeededRandom } from '../shared/random';
 import { expandRect, rectAround } from '../shared/rect';
 import type { PropPlacement, QuarterTurns, Vec2 } from '../types/geometry';
@@ -1280,20 +1283,45 @@ export const paintingSubjects: readonly PaintingSubject[] = [
     'crowd',
 ];
 
-/** What a gallery hangs of the old masters. */
-export const classicSubjects: readonly PaintingSubject[] = paintingSubjects;
-
-/** What a gallery hangs of dreams painted plainly: a moon too near, a corridor, stairs, a still pool. */
-export const surrealSubjects: readonly PaintingSubject[] = ['moon', 'corridor', 'stairs', 'pool'];
-
-/** What a gallery of recent work hangs: fields of colour, stripes, squares, a single colour, a gesture. */
-export const abstractSubjects: readonly PaintingSubject[] = [
-    'colourField',
-    'stripes',
-    'squares',
-    'monochrome',
-    'gesture',
+/** What a gallery hangs of dreams painted plainly: stairs, a moon too near, a giant fruit, a door alone in a plain. */
+export const surrealSubjects: readonly PaintingSubject[] = [
+    'moon',
+    'corridor',
+    'stairs',
+    'pool',
+    'draped',
+    'floatingRock',
+    'hiddenFace',
+    'giantFruit',
+    'arcadedPiazza',
+    'loneDoor',
+    'dayNight',
+    'cloudRoom',
+    'chessPlain',
+    'jungleFigure',
+    'stripedHorse',
+    'melons',
 ];
+
+/** What a gallery hangs of the old masters: portraits, still lifes, storms, battles, a gold-ground saint. */
+export const classicSubjects: readonly PaintingSubject[] = [
+    ...paintingSubjects.filter((subject) => !surrealSubjects.includes(subject)),
+    'vanitas',
+    'seaStorm',
+    'mythology',
+    'courtGroup',
+    'goldPanel',
+    'pastoral',
+    'battle',
+    'blackFigures',
+    'winterSkaters',
+    'nightCity',
+    'baroque',
+    'panelScene',
+];
+
+/** What a gallery of recent work hangs: fields of colour, grids, targets, waves, facets, pours and dots. */
+export const abstractSubjects: readonly PaintingSubject[] = abstractPaintingSubjects;
 
 /**
  * A framed painting on the edge wall at `side`, `along` metres along it, its middle at eye height;
@@ -1307,7 +1335,9 @@ export const hangPainting = (
     options: {
         subject: PaintingSubject;
         width: number;
-        frame?: MaterialKey;
+        frame?: PaintingFrame;
+        /** Which of the subject's canvases; where it hangs decides when this is left out. */
+        variant?: number;
         turned?: boolean;
         centre?: number;
         above?: boolean;
@@ -1322,7 +1352,8 @@ export const hangPainting = (
         return false;
     const height = options.width / paintingAspect[options.subject];
     const bottom = Math.max(0.5, (options.centre ?? 1.6) - height / 2);
-    const trim = Math.max(0.05, options.width * 0.06);
+    const frame = options.frame ?? defaultPaintingFrame(options.subject);
+    const trim = paintingFrameTrim(frame, options.width);
     const covers: Vec2 = [along - options.width / 2 - trim, along + options.width / 2 + trim];
     if (!context.mountOnWall(side, covers, [bottom - trim, bottom + height + trim])) return false;
     if (!options.above) context.placement.reserve(strip);
@@ -1331,9 +1362,40 @@ export const hangPainting = (
     const turns = turnsToward(options.turned ? [-nx, -nz] : [nx, nz]);
     if (!options.turned) context.addSight([x, z], options.width / 2);
     context.withFrame({ position: [x, z], turns, elevation: 0 }, () => {
-        drawPainting(context.mesh, options.subject, options.width, bottom, options.frame ?? 'gold');
+        drawPainting(context.mesh, options.subject, options.width, bottom, frame, options.variant);
     });
     return true;
+};
+
+/**
+ * An altarpiece on the edge wall at `side`: a tall gold-ground panel in a gothic gilt frame and, either side
+ * of it, two small scenes one above the other in plain gilt. Returns how many panels went up.
+ */
+export const hangAltarpiece = (
+    context: ChunkContext,
+    side: Side,
+    along: number,
+    options: { panelWidth?: number; centre?: number } = {},
+): number => {
+    const width = options.panelWidth ?? 0.55;
+    const centre = options.centre ?? 1.75;
+    const middle = width * 1.6;
+    const [step, stack] = [middle / 2 + width / 2 + 0.22, width / paintingAspect.panelScene / 2 + 0.09];
+    let hung = 0;
+    if (hangPainting(context, side, along, { subject: 'goldPanel', width: middle, frame: 'gothic', centre })) hung++;
+    for (const direction of [-1, 1])
+        for (const row of [-1, 1])
+            if (
+                hangPainting(context, side, along + direction * step, {
+                    subject: 'panelScene',
+                    width,
+                    frame: 'gold',
+                    centre: centre + row * stack,
+                    above: row > 0,
+                })
+            )
+                hung++;
+    return hung;
 };
 
 /**
@@ -1345,7 +1407,7 @@ export const hangPaintings = (
     random: SeededRandom,
     options: {
         count: number;
-        frame?: MaterialKey;
+        frame?: PaintingFrame;
         width?: Vec2;
         centre?: number;
         turnedOdds?: number;
