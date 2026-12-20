@@ -53,6 +53,18 @@ const drawBrickArch = (site: OrderSite, bay: Bay, materials: readonly MaterialKe
     keystoned(site, archCurve({ start, end, springing, crown }, site.mesh.segments(12, 6)), 0.34, materials);
 };
 
+/** The courses of a brick pier, a shadow line each 22 cm across its face `depth` out. */
+const drawBrickCourses = (site: OrderSite, [x0, x1]: Vec2, [bottom, top]: Vec2, depth: number) => {
+    site.context.withDetail(
+        'brickCourses',
+        () => {
+            for (let y = bottom; y < top; y += 0.225)
+                site.mesh.box('brickDark', [x0, y, depth], [x1, y + 0.012, depth + 0.006], ['n', 'top', 'bottom']);
+        },
+        true,
+    );
+};
+
 const ribbedOrder: OrderBays = {
     bayWidths: [2.8, 3.6],
     even: true,
@@ -82,6 +94,9 @@ const ribbedOrder: OrderBays = {
         mesh.box(wallUpper, [x - 0.24, foot === 0 ? 0.003 : foot, 0], [x + 0.24, springing - 0.2, 0.14], ['n']);
         // The impost the rib springs from, then the rib itself, wherever the head runs on above it.
         mesh.box('sandstone', [x - 0.3, springing - 0.2, 0], [x + 0.3, springing, 0.2], ['n']);
+        mesh.box('sandstone', [x - 0.27, springing - 0.26, 0], [x + 0.27, springing - 0.2, 0.17], ['n']);
+        mesh.box('sandstone', [x - 0.33, springing, 0], [x + 0.33, springing + 0.04, 0.22], ['n']);
+        drawBrickCourses(site, [x - 0.24, x + 0.24], [foot === 0 ? 0.1 : foot + 0.05, springing - 0.3], 0.14);
         const reach = head.kind === 'plumb' ? 0 : head.reach;
         if (reach > 0 && site.isStructureClear(span, reach + 0.3, [springing, site.context.ceilingHeight]))
             drawRib(site, x, 0.46, 0.13, ceiling);
@@ -162,6 +177,18 @@ const thermaeOrder: OrderBays = {
             );
         mesh.box(wallLower, [x - pier, foot === 0 ? 0.42 : foot, 0], [x + pier, top - 0.22, depth], ['n']);
         mesh.box(wallUpper, [x - pier - 0.05, top - 0.22, 0], [x + pier + 0.05, top, depth + 0.06], ['n']);
+        mesh.box(wallUpper, [x - pier - 0.08, top - 0.05, 0], [x + pier + 0.08, top, depth + 0.09], ['n']);
+        mesh.box(wallLower, [x - pier - 0.02, top - 0.26, 0], [x + pier + 0.02, top - 0.22, depth + 0.02], ['n']);
+        const bottom = foot === 0 ? 0.42 : foot;
+        for (let flute = 0; flute < 5; flute++) {
+            const fx = x - pier + 0.07 + (flute * (pier * 2 - 0.14)) / 4;
+            mesh.box(
+                wallUpper,
+                [fx - 0.015, bottom + 0.1, depth - 0.008],
+                [fx + 0.015, top - 0.32, depth + 0.004],
+                ['n'],
+            );
+        }
     },
 };
 

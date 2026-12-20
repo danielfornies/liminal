@@ -1,6 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { Vec2 } from '../../types/geometry';
-import { type Bay, drainpipe, type FacadeBuilder, type FacadePatch, type FacadeSite } from './facadeSite';
+import { type Bay, drainpipe, type FacadeBuilder, type FacadePatch, type FacadeSite, glazingBars } from './facadeSite';
 
 /**
  * The backs of the city's blocks, as an alley sees them: common brick and stained render, small irregular
@@ -89,6 +89,7 @@ const drawWindow = (site: FacadeSite, finish: Finish, x: number, floor: number):
     for (const y of [sill, head - 0.06]) mesh.box(frame, [span[0], y, face], [span[1], y + 0.06, face + 0.04]);
     if (height > 1.25)
         mesh.box(frame, [span[0], sill + height * 0.6, face], [span[1], sill + height * 0.6 + 0.05, face + 0.035]);
+    if (kind !== 'boarded') drawWindowFittings(site, face, frame, span, [sill, height], kind === 'frosted');
     if (kind === 'lit')
         mesh.box(
             random.pick(['linen', 'fabric', 'paintCream'] as const),
@@ -108,6 +109,37 @@ const drawWindow = (site: FacadeSite, finish: Finish, x: number, floor: number):
         drawRustStreak(site, finish, x + random.range(-half, half), sill - 0.07, random.range(0.5, 1.6));
 };
 
+/** What a back window carries: a glazing bar down its middle, a latch, drip lip and sill-end brackets. */
+const drawWindowFittings = (
+    site: FacadeSite,
+    face: number,
+    frame: MaterialKey,
+    span: Vec2,
+    [sill, height]: Vec2,
+    frosted: boolean,
+): void => {
+    const { mesh } = site;
+    const x = (span[0] + span[1]) / 2;
+    glazingBars(site, frame, span, [sill, height], face, [
+        frosted ? 1 : 2,
+        frosted ? 1 : Math.max(1, Math.round(height / 0.5)),
+    ]);
+    mesh.box(
+        'metalDark',
+        [x - 0.03, sill + height * 0.6 - 0.02, face + 0.04],
+        [x + 0.03, sill + height * 0.6 + 0.07, face + 0.06],
+        ['n'],
+    );
+    for (const edge of [span[0] - 0.06, span[1] + 0.03])
+        mesh.box('concrete', [edge, sill - 0.2, 0], [edge + 0.03, sill - 0.07, face + 0.08], ['n']);
+    mesh.box(
+        'concrete',
+        [span[0] - 0.08, sill - 0.09, face + 0.1],
+        [span[1] + 0.08, sill - 0.07, face + 0.13],
+        ['n', 'top'],
+    );
+};
+
 /** A square extract grille on the wall at `x`, `y`, a duct running up from it. */
 const drawVent = (site: FacadeSite, finish: Finish, x: number, y: number): void => {
     const { mesh, random } = site;
@@ -125,6 +157,15 @@ const drawVent = (site: FacadeSite, finish: Finish, x: number, y: number): void 
     if (random.chance(0.6)) {
         mesh.tube('metalPaint', [x, y + 0.25, face + 0.08], [x, y + random.range(0.8, 1.2), face + 0.08], 0.09, 8);
     }
+    for (const [bx, by] of [
+        [-0.22, -0.22],
+        [0.22, -0.22],
+        [-0.22, 0.22],
+        [0.22, 0.22],
+    ] as Vec2[])
+        mesh.sphere('metalDark', [x + bx, y + by, face + 0.15], 0.013, 4);
+    mesh.box('metalDark', [x - 0.27, y - 0.27, face + 0.12], [x + 0.27, y - 0.25, face + 0.16], ['n']);
+    mesh.box('metalDark', [x - 0.27, y + 0.25, face + 0.12], [x + 0.27, y + 0.27, face + 0.16], ['n']);
     drawRustStreak(site, finish, x - 0.15, y - 0.25, random.range(0.4, 1.2));
 };
 
@@ -162,6 +203,10 @@ const drawParapet = (site: FacadeSite, finish: Finish, bay: Bay): void => {
     mesh.box('concrete', [x0, top - 0.3, 0], [x1, top - 0.18, face + 0.1]);
     mesh.box(finish.facing, [x0, top - 0.01, -0.12], [x1, top + 0.55, face], ['bottom']);
     mesh.box('concrete', [x0 - 0.04, top + 0.55, -0.12], [x1 + 0.04, top + 0.65, face + 0.08]);
+    mesh.box('concrete', [x0 - 0.02, top + 0.5, face], [x1 + 0.02, top + 0.55, face + 0.06], ['n']);
+    mesh.box('concrete', [x0, top - 0.18, 0], [x1, top - 0.14, face + 0.05], ['n']);
+    for (let x = x0 + 0.6; x < x1 - 0.2; x += 1.2)
+        mesh.box('concrete', [x, top + 0.2, face], [x + 0.9, top + 0.22, face + 0.012], ['n']);
     if (random.chance(0.6)) {
         for (let step = 1; step <= 2; step++) {
             const half = ((x1 - x0) / 2) * (1 - step * 0.28);

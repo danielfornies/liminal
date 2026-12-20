@@ -112,6 +112,76 @@ const addBasin = (context: ChunkContext, rect: Rect, depth: number, finish: Pool
     context.mesh.level(finish.tile, rect, -depth);
     context.mesh.level(finish.water, rect, worldConfig.waterLevel);
     context.addFloorRegion(rect, -depth, true);
+    addWaterlineBand(context, rect, finish);
+    addCopingJoints(context, rect, finish);
+    addOverflowGrilles(context, rect, finish);
+};
+
+/** A band of the lane colour round the tiled walls just under the water, as pools are tiled. */
+const addWaterlineBand = (context: ChunkContext, rect: Rect, finish: PoolFinish) => {
+    const top = worldConfig.waterLevel - 0.05;
+    for (const side of sides) {
+        const [start, end] = edgeSpan(rect, side);
+        const [ax, az] = poolPoint(rect, side, start, 0.003);
+        const [bx, bz] = poolPoint(rect, side, end, 0.003);
+        context.mesh.quad(
+            finish.lane,
+            [
+                [ax, top, az],
+                [bx, top, bz],
+                [bx, top - 0.14, bz],
+                [ax, top - 0.14, az],
+            ],
+            intoPool[side],
+        );
+    }
+};
+
+/** The joints between the coping stones, a fine line across the strip every 80 cm. */
+const addCopingJoints = (context: ChunkContext, rect: Rect, finish: PoolFinish) => {
+    const width = 0.4;
+    const y = copingTop + 0.002;
+    const joint = (x0: number, z0: number, x1: number, z1: number) =>
+        context.mesh.quad(
+            finish.lane,
+            [
+                [x0, y, z0],
+                [x1, y, z0],
+                [x1, y, z1],
+                [x0, y, z1],
+            ],
+            [0, 1, 0],
+        );
+    for (let x = rect.x0 + 0.4; x < rect.x1; x += 0.8)
+        for (const [z0, z1] of [
+            [rect.z0 - width, rect.z0],
+            [rect.z1, rect.z1 + width],
+        ] as Vec2[])
+            joint(x - 0.005, z0, x + 0.005, z1);
+    for (let z = rect.z0 + 0.4; z < rect.z1; z += 0.8)
+        for (const [x0, x1] of [
+            [rect.x0 - width, rect.x0],
+            [rect.x1, rect.x1 + width],
+        ] as Vec2[])
+            joint(x0, z - 0.005, x1, z + 0.005);
+};
+
+/** A slotted grille along the lip of the coping, where the water spills into the gutter. */
+const addOverflowGrilles = (context: ChunkContext, rect: Rect, finish: PoolFinish) => {
+    const y = copingTop + 0.003;
+    for (const side of sides) {
+        const [start, end] = edgeSpan(rect, side);
+        const band = bandOffWall(rect, side, [-0.1, -0.02], [start + 0.3, end - 0.3]);
+        context.mesh.box('chrome', [band.x0, copingTop - 0.01, band.z0], [band.x1, y, band.z1], ['bottom']);
+        const alongX = side === 'n' || side === 's';
+        const [from, to] = alongX ? [band.x0, band.x1] : [band.z0, band.z1];
+        for (let slot = from + 0.05; slot < to - 0.05; slot += 0.1) {
+            const [x0, z0, x1, z1] = alongX
+                ? [slot, band.z0 + 0.015, slot + 0.05, band.z1 - 0.015]
+                : [band.x0 + 0.015, slot, band.x1 - 0.015, slot + 0.05];
+            context.mesh.box(finish.lane, [x0, y, z0], [x1, y + 0.002, z1], ['bottom']);
+        }
+    }
 };
 
 const addSteps = (context: ChunkContext, rect: Rect, depth: number, side: Side, finish: PoolFinish) => {
@@ -126,6 +196,13 @@ const addSteps = (context: ChunkContext, rect: Rect, depth: number, side: Side, 
         const band = bandOffWall(rect, side, [0, (count - step) * tread], [middle - half, middle + half]);
         context.mesh.box(finish.tile, [band.x0, -depth, band.z0], [band.x1, top, band.z1], ['bottom']);
         context.addFloorRegion(band, top, true);
+        const nosing = bandOffWall(
+            rect,
+            side,
+            [(count - step) * tread - 0.06, (count - step) * tread],
+            [middle - half, middle + half],
+        );
+        context.mesh.box(finish.lane, [nosing.x0, top, nosing.z0], [nosing.x1, top + 0.003, nosing.z1], ['bottom']);
     }
 };
 
@@ -147,11 +224,34 @@ const addLaneLines = (context: ChunkContext, rect: Rect, depth: number, laneCoun
             [0, 1, 0],
         );
     };
+    addLaneRopes(context, [alongX, acrossStart, acrossEnd, alongStart - 1.2, alongEnd + 1.2], laneCount, finish);
     for (let lane = 0; lane < laneCount; lane++) {
         const center = acrossStart + ((lane + 0.5) * (acrossEnd - acrossStart)) / laneCount;
         stripe(alongStart, alongEnd, center - 0.12, center + 0.12);
         stripe(alongStart - 0.12, alongStart + 0.12, center - 0.5, center + 0.5);
         stripe(alongEnd - 0.12, alongEnd + 0.12, center - 0.5, center + 0.5);
+    }
+};
+
+/** The ropes strung between lanes at the water's surface, floats along them and an anchor at each end on the coping. */
+const addLaneRopes = (
+    context: ChunkContext,
+    [alongX, acrossStart, acrossEnd, alongStart, alongEnd]: [boolean, number, number, number, number],
+    laneCount: number,
+    finish: PoolFinish,
+) => {
+    const y = worldConfig.waterLevel + 0.02;
+    const at = (along: number, across: number): Vec3 => (alongX ? [along, y, across] : [across, y, along]);
+    for (let line = 1; line < laneCount; line++) {
+        const across = acrossStart + (line * (acrossEnd - acrossStart)) / laneCount;
+        context.mesh.tube('chrome', at(alongStart, across), at(alongEnd, across), 0.004, 4);
+        for (let along = alongStart + 0.4; along < alongEnd - 0.2; along += 0.5)
+            context.mesh.tube(finish.lane, at(along, across), at(along + 0.28, across), 0.028, 5, true);
+        for (const end of [alongStart, alongEnd]) {
+            const [x, , z] = at(end + (end === alongStart ? -0.06 : 0.06), across);
+            context.mesh.cylinder('chrome', [x, z], 0.03, [copingTop, copingTop + 0.04], { segments: 6 });
+            context.mesh.cylinder('chrome', [x, z], 0.045, [y - 0.02, y + 0.01], { segments: 6 });
+        }
     }
 };
 
@@ -166,12 +266,26 @@ const addLadder = (context: ChunkContext, rect: Rect, side: Side, along: number)
         context.mesh.tube('chrome', [ox, copingTop, oz], [ox, top, oz], radius);
         context.mesh.sphere('chrome', [ix, top, iz], radius, 8);
         context.mesh.sphere('chrome', [ox, top, oz], radius, 8);
+        // The escutcheon where the rail meets the deck, and the bracket holding it to the wall.
+        context.mesh.cylinder('chrome', [ox, oz], 0.05, [copingTop, copingTop + 0.012], { segments: 10 });
+        context.mesh.cylinder('chrome', [ox, oz], 0.035, [copingTop + 0.012, copingTop + 0.05], {
+            segments: 8,
+            topRadius: radius * 1.1,
+        });
+        context.mesh.cylinder('chrome', [ix, iz], 0.032, [-0.002, 0.05], { segments: 8 });
     }
     for (const height of [-0.75, -0.45, -0.15]) {
         const [ax, az] = poolPoint(rect, side, along - 0.25, 0.16);
         const [bx, bz] = poolPoint(rect, side, along + 0.25, 0.16);
         context.mesh.tube('chrome', [ax, height, az], [bx, height, bz], 0.018);
     }
+    for (const height of [-0.75, -0.45, -0.15]) addLadderTread(context, rect, side, along, height);
+};
+
+/** The slotted plate of a ladder's tread, laid on its rung. */
+const addLadderTread = (context: ChunkContext, rect: Rect, side: Side, along: number, height: number) => {
+    const band = bandOffWall(rect, side, [0.12, 0.28], [along - 0.23, along + 0.23]);
+    context.mesh.box('chrome', [band.x0, height + 0.012, band.z0], [band.x1, height + 0.02, band.z1], ['bottom']);
 };
 
 /** How strongly each lamp under the water shines, per unit of its glowing lens's luminance. */
@@ -200,6 +314,8 @@ const addUnderwaterLights = (context: ChunkContext, rect: Rect, depth: number, f
                 [ax, height + 0.13, az],
             ];
             context.mesh.quad(finish.light, corners, intoPool[side]);
+            const plate = bandOffWall(rect, side, [0, 0.003], [along - 0.16, along + 0.16]);
+            context.mesh.box('chrome', [plate.x0, height - 0.16, plate.z0], [plate.x1, height + 0.16, plate.z1]);
         }
     }
 };
@@ -345,6 +461,13 @@ const addShapedLights = (
                 y,
                 a[1] + along[1] * (at + offset) + facing[1] * 0.004,
             ];
+            const [centerX, , centerZ] = point(0, height);
+            context.mesh.orientedBox(
+                'chrome',
+                [centerX - facing[0] * 0.001, height, centerZ - facing[1] * 0.001],
+                [0.32, 0.32, 0.004],
+                [0, Math.atan2(facing[0], facing[1]), 0],
+            );
             context.mesh.quad(
                 finish.light,
                 [
@@ -411,6 +534,26 @@ const ringSectors = (center: Vec2, [inner, outer]: Vec2): Vec2[][] =>
         return [at(inner, a0), at(outer, a0), at(outer, middle), at(outer, a1), at(inner, a1)];
     });
 
+/** The joints between the stones of a round pool's coping, a fine line along each radius. */
+const addRadialJoints = (context: ChunkContext, center: Vec2, [radius, outer]: Vec2, finish: PoolFinish) => {
+    const { mesh } = context;
+    for (let joint = 0; joint < 24; joint++) {
+        const angle = ((joint + 0.5) / 24) * Math.PI * 2;
+        const [dx, dz] = [Math.cos(angle), Math.sin(angle)];
+        const [px, pz] = [-dz * 0.005, dx * 0.005];
+        mesh.quad(
+            finish.lane,
+            [
+                [center[0] + dx * radius + px, copingTop + 0.002, center[1] + dz * radius + pz],
+                [center[0] + dx * outer + px, copingTop + 0.002, center[1] + dz * outer + pz],
+                [center[0] + dx * outer - px, copingTop + 0.002, center[1] + dz * outer - pz],
+                [center[0] + dx * radius - px, copingTop + 0.002, center[1] + dz * radius - pz],
+            ],
+            [0, 1, 0],
+        );
+    }
+};
+
 export type RoundPoolOptions = { depth: number; steps?: number; finish?: Partial<PoolFinish> };
 
 /**
@@ -459,6 +602,8 @@ export const addRoundPool = (context: ChunkContext, center: Vec2, radius: number
         }
     }
     mesh.disc(finish.tile, center, [0, radius - steps * tread], -options.depth);
+    mesh.disc('chrome', center, [0.04, 0.16], -options.depth + 0.004);
+    addRadialJoints(context, center, [radius, outer], finish);
     mesh.disc(finish.water, center, [0, radius], worldConfig.waterLevel);
     context.addLight([center[0], -options.depth + 0.3, center[1]], {
         color: 0x9ff0ff,

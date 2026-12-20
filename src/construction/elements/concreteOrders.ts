@@ -87,6 +87,20 @@ const drawTieHoles = (site: OrderSite, [x0, x1]: Vec2, [y0, y1]: Vec2) => {
         }
 };
 
+/** The joints between the boards of the formwork, across the face of an upright standing `depth` out: a fine groove each 30 cm. */
+const drawBoardMarks = (site: OrderSite, [x0, x1]: Vec2, [bottom, top]: Vec2, depth: number) => {
+    site.context.withDetail(
+        'boardMarks',
+        () => {
+            for (let y = bottom; y < top; y += 0.3)
+                site.mesh.box('darkPaint', [x0, y, depth], [x1, y + 0.008, depth + 0.004], ['n', 'top', 'bottom']);
+            for (const x of [x0, x1 - 0.012])
+                site.mesh.box('grimeConcrete', [x, bottom, depth - 0.012], [x + 0.012, top, depth + 0.004], ['n']);
+        },
+        true,
+    );
+};
+
 const finSizes = { half: 0.11, depth: 0.55 } as const;
 
 const finsOrder: OrderBays = {
@@ -114,7 +128,15 @@ const finsOrder: OrderBays = {
             uprightOutline(site, finSizes.depth, foot, 1.1),
             span,
         );
+        drawBoardMarks(site, span, [foot + 0.2, site.springing - 0.15], finSizes.depth);
     },
+};
+
+/** The lines where one pour of concrete met the last, a band of grime across a buttress tier's face every 1.2 m. */
+const drawPourLines = (site: OrderSite, [x0, x1]: Vec2, [bottom, top]: Vec2, depth: number) => {
+    for (let y = bottom + 1.2; y < top - 0.2; y += 1.2)
+        site.mesh.box('grimeConcrete', [x0, y, depth], [x1, y + 0.03, depth + 0.012], ['n']);
+    site.mesh.box('grimeConcrete', [x0, bottom + 0.003, depth], [x1, bottom + 0.1, depth + 0.02], ['n']);
 };
 
 /** A buttress's tiers, from its foot up: half its width, its depth, and the share of the springing it rises to. */
@@ -161,6 +183,7 @@ const drawButtress = (site: OrderSite, x: number) => {
         if (next) outline.push([next.depth, top]);
         outline.push([0, top]);
         mesh.extrudeSide(index === 0 ? wallLower : wallUpper, outline, [x - tier.half, x + tier.half]);
+        drawPourLines(site, [x - tier.half, x + tier.half], [bottom, top - weathering], tier.depth);
         // A seam of light up the middle of the tier's face.
         const [seamBottom, seamTop] = [bottom + 1.2, top - weathering - 0.6];
         if (seamTop - seamBottom > 1)
