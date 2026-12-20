@@ -33,7 +33,8 @@ type Piece = {
 /** A place as the music tells one from another: a zone in a mood. */
 const placeKey = ({ zone, mood }: MusicPlace): string => `${zone}/${mood}`;
 
-const sourceOf = (track: MusicTrack): string => `${import.meta.env.BASE_URL}music/${track.id}.m4a`;
+/** Where a clip of the music library is served. */
+export const sourceOf = (track: MusicTrack): string => `${import.meta.env.BASE_URL}music/${track.id}.m4a`;
 
 /** Waits for `element` to fire `event`, failing on an error. */
 const once = (element: HTMLAudioElement, event: 'loadedmetadata'): Promise<void> =>

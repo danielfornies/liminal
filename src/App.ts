@@ -55,7 +55,7 @@ import type { Vec2, Vec3 } from './types/geometry';
 import type { Hang } from './types/lights';
 import type { EmitterKind, SoundEmitter } from './types/samples';
 import type { WeatherState } from './types/weather';
-import type { Bed, ChunkCoordinates, ChunkRecord, FootstepSurface, Spawn, Stance, ZoneId } from './types/world';
+import type { Bed, ChunkCoordinates, ChunkRecord, FootstepSurface, Side, Spawn, Stance, ZoneId } from './types/world';
 import { ArchitectTools } from './ui/ArchitectTools';
 import { EndScreen } from './ui/EndScreen';
 import { Eyes } from './ui/Eyes';
@@ -118,12 +118,15 @@ const inBedroom = ([x, z]: Vec2): Vec2 => [
     bedroomConfig.chunk.x * worldConfig.chunkSize + x,
     bedroomConfig.chunk.z * worldConfig.chunkSize + z,
 ];
-/** The middle of the bedroom window, in the world: where the birds sing in the real bedroom. */
-const bedroomWindow: Vec2 = (() => {
-    const { window } = bedroomConfig;
-    const [x, , z] = wallFacePoint(window.side, (window.span[0] + window.span[1]) / 2, 0);
+/** The middle of an opening in the bedroom's wall, in the world. */
+const middleOf = ({ side, span }: { side: Side; span: readonly [number, number] }): Vec2 => {
+    const [x, , z] = wallFacePoint(side, (span[0] + span[1]) / 2, 0);
     return inBedroom([x, z]);
-})();
+};
+/** The middle of the bedroom window: where the birds sing in the real bedroom. */
+const bedroomWindow = middleOf(bedroomConfig.window);
+/** The middle of the bedroom door: where the knock comes from that wakes the sleeper. */
+const bedroomDoor = middleOf(bedroomConfig.door);
 /** The alarm clock on the nightstand, ticking in the real bedroom. */
 const bedroomClock = inBedroom(alarmClock);
 /** The house's windows, in the world: the birds sing outside the nearest. */
@@ -407,6 +410,7 @@ export class App {
     }
 
     private async load(): Promise<void> {
+        if (!this.options.debugView) this.audio.playTitleMusic();
         this.resize();
         this.title.showProgress(0.05, 'Laying out the halls…');
         void this.layout.exit;
@@ -452,9 +456,9 @@ export class App {
         const origin = this.streamer.ensure({ x: 0, z: 0 });
         const spawn = origin.spawn ?? { position: [8, 8], yaw: 0, height: origin.elevation };
         this.player.teleport([spawn.position[0], spawn.height, spawn.position[1]], spawn.yaw);
-        // Asleep in bed with the eyes shut, to wake once they enter. They already stand where they will get
-        // up, so the world loads and lights around the bedroom.
-        if (spawn.bed) this.playScene(wakingUp(spawn.bed, spawn), (stood) => this.standUp(stood));
+        // Asleep in bed with the eyes shut, to wake at a knock once they enter. They already stand where they
+        // will get up, so the world loads and lights around the bedroom.
+        if (spawn.bed) this.playScene(wakingUp(spawn.bed, spawn, true), (stood) => this.standUp(stood));
     }
 
     /** Plays a scene of the eye, then `then`. */
@@ -469,7 +473,8 @@ export class App {
         if (!scene) return;
 
         this.input.consumeLook();
-        scene.eye.advance(deltaSeconds);
+        for (const sound of scene.eye.advance(deltaSeconds))
+            if (sound === 'knock') this.audio.knockAtDoor(this.placeSound(bedroomDoor));
         this.eyes.openness = scene.eye.eyesOpen;
         this.showEye(scene.eye.pose);
         if (!scene.eye.done) return;

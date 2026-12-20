@@ -52,6 +52,14 @@ export const musicConfig = {
 } as const;
 
 /**
+ * The music under the title card, from the page's opening until the player first steps into the world: the
+ * first, stillest passage of `track` (an id in `design/musicLibrary.ts`), coming round again and again. It
+ * fades in over `fadeIn` seconds, dips over `seam` seconds where the passage comes round, and fades out over
+ * `fadeOut` as the player enters, just before the knock at the bedroom door. `volume` is from 0 to 1.
+ */
+export const titleMusic = { track: 'equilibrium-1-1-9-318', volume: 0.5, fadeIn: 6, seam: 8, fadeOut: 2 } as const;
+
+/**
  * The moments that may bring a piece, each at its `chance` times the place's mood's `music` trait, and only
  * once the rest after the last piece is over, or `rest` seconds of it where a moment gives its own:
  *

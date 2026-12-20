@@ -1,5 +1,5 @@
 import { moodConfig, moodedMusic } from '../../design/moods';
-import { kindredMoods, musicConfig, trackHints, zoneMusic } from '../../design/music';
+import { kindredMoods, musicConfig, titleMusic, trackHints, zoneMusic } from '../../design/music';
 import { musicLibrary } from '../../design/musicLibrary';
 import { typedEntries } from '../../shared/objects';
 import { type Mood, moods } from '../../types/moods';
@@ -125,6 +125,13 @@ describe('music library and zone moods', () => {
                 if (index > 0) expect(passage.start).toBe(passages[index - 1].end);
             });
         }
+    });
+
+    test('the title music is a clip in the library, its first passage long enough to come round smoothly', () => {
+        const track = musicLibrary.find(({ id }) => id === titleMusic.track);
+        expect(track).toBeDefined();
+        const [first] = track?.passages ?? [];
+        expect(first.end - first.start).toBeGreaterThan(titleMusic.seam * 4);
     });
 
     test('every recording in the library has title hints', () => {

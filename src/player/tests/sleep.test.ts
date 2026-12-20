@@ -1,17 +1,21 @@
 import { worldConfig } from '../../design/worldConfig';
-import { type EyePose, type EyeSequence, fallingAsleep, wakingUp } from '../sleep';
+import { type EyePose, type EyeSequence, fallingAsleep, type SceneSound, wakingUp } from '../sleep';
 
 const bed = { pillow: [3, 0.78, 4.25] as [number, number, number], facing: 0 };
 const spawn = { position: [4, 3] as [number, number], yaw: -0.2 };
 const somewhere: EyePose = { position: [4.6, worldConfig.eyeHeight, 1], yaw: Math.PI, pitch: 0 };
 
+/** Plays the scene through at 60 frames a second, and returns the sounds it asked for, with their times. */
 const playThrough = (sequence: EyeSequence, check: (from: EyePose, to: EyePose) => void = () => {}) => {
     let last = sequence.pose;
+    const heard: { seconds: number; sound: SceneSound; eyesOpen: number }[] = [];
     for (let step = 0; step < 2000 && !sequence.done; step++) {
-        sequence.advance(1 / 60);
+        for (const sound of sequence.advance(1 / 60))
+            heard.push({ seconds: (step + 1) / 60, sound, eyesOpen: sequence.eyesOpen });
         check(last, sequence.pose);
         last = sequence.pose;
     }
+    return heard;
 };
 
 /** Neither the eye nor where it looks jumps from one frame to the next. */
@@ -37,6 +41,22 @@ describe('waking up', () => {
         const { position, yaw } = waking.pose;
         expect(position).toEqual([spawn.position[0], worldConfig.eyeHeight, spawn.position[1]]);
         expect(yaw).toBeCloseTo(spawn.yaw);
+    });
+
+    test('hears no knock unless knocked awake', () => {
+        expect(playThrough(wakingUp(bed, spawn))).toEqual([]);
+    });
+
+    test('knocked awake, hears one knock at the door with the eyes still shut, and stays shut a while after', () => {
+        const waking = wakingUp(bed, spawn, true);
+        const heard = playThrough(waking, smooth);
+        expect(heard.map(({ sound }) => sound)).toEqual(['knock']);
+        expect(heard[0].eyesOpen).toBe(0);
+        const shutAfter = wakingUp(bed, spawn, true);
+        shutAfter.advance(heard[0].seconds + 2);
+        expect(shutAfter.eyesOpen).toBe(0);
+        expect(waking.eyesOpen).toBe(1);
+        expect(waking.pose.position).toEqual([spawn.position[0], worldConfig.eyeHeight, spawn.position[1]]);
     });
 });
 

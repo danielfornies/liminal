@@ -12,6 +12,12 @@ type Key = { at: number; pose: EyePose };
 /** How far open the eyes are, from 0 to 1, `[seconds, openness]`, eased in between. */
 type EyeCurve = Vec2[];
 
+/** A sound a scene of the eye asks for along the way: someone knocking at the bedroom door. */
+export type SceneSound = 'knock';
+
+/** A sound heard `at` seconds into a scene. */
+type Cue = { at: number; sound: SceneSound };
+
 /** `from` turned towards `to` by `t`, the short way round. */
 const turn = (from: number, to: number, t: number): number => {
     const difference = Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -39,12 +45,16 @@ export class EyeSequence {
     constructor(
         private readonly keys: readonly Key[],
         private readonly eyes: EyeCurve,
+        private readonly cues: readonly Cue[] = [],
     ) {
         this.length = Math.max(keys[keys.length - 1].at, eyes[eyes.length - 1][0]);
     }
 
-    advance(deltaSeconds: number): void {
+    /** Moves the scene on, and returns the sounds whose moment it passed. */
+    advance(deltaSeconds: number): SceneSound[] {
+        const before = this.seconds;
         this.seconds = Math.min(this.seconds + deltaSeconds, this.length);
+        return this.cues.filter(({ at }) => at >= before && at < this.seconds).map(({ sound }) => sound);
     }
 
     get done(): boolean {
@@ -95,35 +105,40 @@ const bedside = ({ pillow, facing }: Bed, standing: Spawn) => {
     } satisfies Record<string, EyePose>;
 };
 
+/** When someone knocks at the door of a sleeper `knocked` awake, and how long the eyes then stay shut. */
+const knocking = { at: 0.8, shutSeconds: 2.4 };
+
 /**
  * Waking in bed: the eyes open and blink, and the sleeper sits up, swings round onto the edge of the bed
- * and stands at `standing`, facing its way.
+ * and stands at `standing`, facing its way. One `knocked` awake first hears a knock at the door in the dark.
  */
-export const wakingUp = (bed: Bed, standing: Spawn): EyeSequence => {
+export const wakingUp = (bed: Bed, standing: Spawn, knocked = false): EyeSequence => {
     const { lying, sat, edge, stood } = bedside(bed, standing);
+    const lead = knocked ? knocking.shutSeconds : 0;
     return new EyeSequence(
         [
             { at: 0, pose: lying },
-            { at: 3.3, pose: lying },
-            { at: 4.8, pose: sat },
-            { at: 6, pose: edge },
-            { at: 7.2, pose: stood },
+            { at: lead + 3.3, pose: lying },
+            { at: lead + 4.8, pose: sat },
+            { at: lead + 6, pose: edge },
+            { at: lead + 7.2, pose: stood },
         ],
         // A heavy first parting, then two blinks as quick as waking ones are: a tenth of a second shut,
         // a quarter of one to open again.
         [
             [0, 0],
-            [0.7, 0],
-            [1.15, 0.3],
-            [1.4, 0.36],
-            [1.5, 0],
-            [1.56, 0],
-            [1.82, 0.72],
-            [2.3, 0.78],
-            [2.4, 0],
-            [2.45, 0],
-            [2.75, 1],
+            [lead + 0.7, 0],
+            [lead + 1.15, 0.3],
+            [lead + 1.4, 0.36],
+            [lead + 1.5, 0],
+            [lead + 1.56, 0],
+            [lead + 1.82, 0.72],
+            [lead + 2.3, 0.78],
+            [lead + 2.4, 0],
+            [lead + 2.45, 0],
+            [lead + 2.75, 1],
         ],
+        knocked ? [{ at: knocking.at, sound: 'knock' }] : [],
     );
 };
 

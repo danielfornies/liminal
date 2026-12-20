@@ -18,6 +18,7 @@ recorded too (§ The player's body).
 | `dread.ts` | The sounds of the uneasy moments (`design/AGENTS.md` § Unease) |
 | `breathing.ts` | The player's breathing as a run begins to tell, gasping when winded |
 | `MusicDirector.ts`, `musicMoments.ts`, `musicChoice.ts` | When to play recorded music, and which passage |
+| `TitleMusic.ts` | The quiet passage under the title card |
 | `RecordedSounds.ts` | Sets left playing, statues murmuring, things running on their own, whispers close by, what is heard far off |
 
 ## Sound
@@ -212,6 +213,14 @@ list: one marked "(nothing still enough)" adds nothing to the game.
   almost to nothing and comes back after. While a set plays nearby no moment brings a piece, and a piece
   that has to give way for long fades out. How far each sound counts is its `presence` in
   `design/samples.ts`.
+
+**The title card.** The opening of *Equilibrium 1.1*, its stillest stretch, plays under the title card:
+deep, dark and slow, as if from inside the sleep (`titleMusic` in `design/music.ts`).
+
+- It comes round again and again, dipping at the seam, and follows the music toggle.
+- A browser that will not play sound before the page is touched starts it at the first click or key.
+- It fades out as the player enters, just before a knock at the bedroom door. The eyes open a moment after
+  (`wakingUp` in `player/sleep.ts`).
 
 Everything to tune is in `design/music.ts`: what each zone calls for (`zoneMusic`), each recording's zones
 and moods, how much they count (`hintWeights`), the timing (`musicConfig`), the giving way (`giveWay`), and

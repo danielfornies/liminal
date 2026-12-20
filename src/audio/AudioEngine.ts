@@ -26,6 +26,7 @@ import {
     soundPlaces,
     type Voice,
 } from './soundEvents';
+import { TitleMusic } from './TitleMusic';
 import { type Peal, Thunder } from './thunder';
 import { drip, lap, runoff, splash, WadingSound, type WadingState } from './water';
 
@@ -154,6 +155,7 @@ export class AudioEngine {
     private playerSounds?: PlayerSounds;
     private breathing?: Breathing;
     private music?: MusicDirector;
+    private titleMusic?: TitleMusic;
     private recorded?: RecordedSounds;
     private musicOn = true;
     private reverbSend?: GainNode;
@@ -185,8 +187,14 @@ export class AudioEngine {
     /** The pan and the fall-off with distance of the beds heard from each place. */
     private readonly placedBeds: { place: SoundPlace; panner: StereoPannerNode; near: GainNode }[] = [];
 
+    /** Plays the quiet passage under the title card, until `start`. */
+    playTitleMusic(): void {
+        this.titleMusic ??= new TitleMusic(this.musicOn);
+    }
+
     /** Starts audio; browsers only allow it inside a user gesture. */
     start(): void {
+        this.titleMusic?.end();
         if (this.context) {
             void this.context.resume();
             return;
@@ -237,6 +245,7 @@ export class AudioEngine {
     set musicEnabled(on: boolean) {
         this.musicOn = on;
         if (this.music) this.music.enabled = on;
+        if (this.titleMusic) this.titleMusic.enabled = on;
     }
 
     /**
@@ -398,6 +407,14 @@ export class AudioEngine {
             case 'slam':
                 return slam(context, out, noise, sound.pan, sound.near);
         }
+    }
+
+    /** Someone knocking at a door, heard from where it stands, `at`. */
+    knockAtDoor(at: Placement): void {
+        const { context, noise } = this;
+        if (!context || !noise) return;
+
+        knockBeside(context, this.output, noise, at.pan);
     }
 
     /**
