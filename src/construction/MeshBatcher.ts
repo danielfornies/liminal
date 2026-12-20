@@ -307,7 +307,7 @@ export class MeshBatcher {
         private readonly propEdgeRadius = 0,
     ) {}
 
-    /** The most {@link detail} can be while drawing natural forms (see {@link asNature}). */
+    /** The most {@link detail} can be inside {@link withoutRefinement}. */
     private detailCap = Number.POSITIVE_INFINITY;
 
     /** Scales the segments of every curved surface being drawn: 1 at full quality, less to save triangles. */
@@ -316,10 +316,11 @@ export class MeshBatcher {
     }
 
     /**
-     * Draws `draw` no finer than at detail 1. Bark, boughs, rock and moss are rough enough to hide their
-     * facets, and a wood shows hundreds of them at once, each drawn again for shadows and the mirror.
+     * Draws `draw` no finer than at detail 1, for surfaces whose finer facets would cost more than they show:
+     * bark, boughs, rock and moss, rough enough to hide them and seen by the hundred in a wood, and rounded
+     * boxes, whose every face is a grid as fine as their corners.
      */
-    asNature(draw: () => void): void {
+    withoutRefinement(draw: () => void): void {
         const previous = this.detailCap;
         this.detailCap = Math.min(previous, 1);
         try {
@@ -870,18 +871,20 @@ export class MeshBatcher {
         const size = cornerA.map((value, axis) => Math.abs(cornerB[axis] - value));
         const center = cornerA.map((value, axis) => (value + cornerB[axis]) / 2);
         const rounding = Math.min(radius, ...size.map((length) => length / 2 - 0.001));
-        const steps = this.segments(segments, 1);
-        const shape = cachedShape(
-            `roundedBox:${size.join(':')}:${steps}:${rounding}`,
-            () => new RoundedBoxGeometry(size[0], size[1], size[2], steps, Math.max(0.001, rounding)),
-        );
-        this.appendShape(
-            input,
-            shape,
-            scratchShapeMatrix.makeTranslation(center[0], center[1], center[2]),
-            'planar',
-            2,
-        );
+        this.withoutRefinement(() => {
+            const steps = this.segments(segments, 1);
+            const shape = cachedShape(
+                `roundedBox:${size.join(':')}:${steps}:${rounding}`,
+                () => new RoundedBoxGeometry(size[0], size[1], size[2], steps, Math.max(0.001, rounding)),
+            );
+            this.appendShape(
+                input,
+                shape,
+                scratchShapeMatrix.makeTranslation(center[0], center[1], center[2]),
+                'planar',
+                2,
+            );
+        });
     }
 
     /**

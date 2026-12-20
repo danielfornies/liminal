@@ -96,7 +96,7 @@ export type LumpOptions = {
  * dents, never symmetrical, with flat breaks across it where `facets` asks for rock.
  */
 export const addLump = (context: ChunkContext, material: MaterialKey, center: Vec3, options: LumpOptions): void =>
-    context.mesh.asNature(() => drawLump(context, material, center, options));
+    context.mesh.withoutRefinement(() => drawLump(context, material, center, options));
 
 const drawLump = (context: ChunkContext, material: MaterialKey, center: Vec3, options: LumpOptions): void => {
     const { random } = context;
@@ -290,7 +290,7 @@ export const addLeafClump = (
     lump: LumpOptions,
     heart: Vec3 = at,
 ): void =>
-    context.mesh.asNature(() => {
+    context.mesh.withoutRefinement(() => {
         const radii = lump.radii;
         addLump(context, foliages[leaves].core, at, {
             ...lump,
@@ -334,7 +334,7 @@ export const addBoughSprays = (
     material: MaterialKey,
     { apex, radius, drop }: Pick<SkirtOptions, 'apex' | 'radius' | 'drop'>,
 ): void =>
-    context.mesh.asNature(() => {
+    context.mesh.withoutRefinement(() => {
         const random = streamAt(context, apex, 'needles');
         const sprays = context.mesh.segments(11, 6);
         const start = random.range(0, Math.PI * 2);
@@ -370,7 +370,7 @@ export const addLimb = (
     points: readonly Vec3[],
     options: LimbOptions,
 ): void =>
-    context.mesh.asNature(() => {
+    context.mesh.withoutRefinement(() => {
         const { mesh } = context;
         if (points.length < 2) return;
 
@@ -473,7 +473,7 @@ export type SkirtOptions = {
  * the rim torn in and out where one bough reaches further than the next, the underside dark and hollow.
  */
 export const addSkirt = (context: ChunkContext, material: MaterialKey, options: SkirtOptions): void =>
-    context.mesh.asNature(() => {
+    context.mesh.withoutRefinement(() => {
         const { random, mesh } = context;
         const sides = mesh.segments(options.sides ?? 9, 5);
         const ragged = options.ragged ?? 0.25;

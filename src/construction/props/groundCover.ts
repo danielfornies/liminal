@@ -77,7 +77,7 @@ export const addGrassTuft = (
  * sunk at their feet where the ground slopes away under them.
  */
 export const addMossCushion = (context: ChunkContext, random: SeededRandom, position: Vec2, size: number): void =>
-    context.mesh.asNature(() => {
+    context.mesh.withoutRefinement(() => {
         for (let mound = random.integer(1, 3); mound > 0; mound--) {
             const radius = size * random.range(0.25, 0.5);
             const centre: Vec2 = [
