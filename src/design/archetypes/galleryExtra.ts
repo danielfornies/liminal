@@ -9,7 +9,7 @@ import { buildInteriorWall } from '../../construction/walls';
 import { type PaintingSubject } from '../../materials/textures/paintingTexture';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
-import { hangPainting } from '../artworks';
+import { hangAltarpiece, hangPainting } from '../artworks';
 import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { dressFloor, dressWalls, vastSubjects } from './galleryKit';
@@ -85,8 +85,8 @@ const museumLibrary: Archetype = {
     },
 };
 
-/** Where a cluster of small panels hangs: their subject, width and the gap that follows. */
-const panelSubjects: readonly PaintingSubject[] = ['portrait', 'moon', 'window', 'stairs'];
+/** What an early panel shows: a saint on a gold ground, or a small scene under painted arches. */
+const panelSubjects: readonly PaintingSubject[] = ['goldPanel', 'panelScene', 'panelScene'];
 
 /**
  * A room of early panels: white walls, dark boards, small gilded panels hung in clusters of four to six, and a
@@ -120,6 +120,13 @@ const panelRoom: Archetype = {
                 },
             );
         for (const side of ['n', 's', 'e', 'w'] as const) {
+            // An altarpiece in the middle of the wall where it fits, a row of loose panels where it does not.
+            if (
+                random.chance(0.6) &&
+                hangAltarpiece(context, side, size / 2, { panelWidth: random.range(0.55, 0.7) }) >= 3
+            )
+                continue;
+
             const cluster = random.integer(4, 6);
             let along = 2.6;
             for (let panel = 0; panel < cluster && along < size - 2; panel++) {
@@ -128,7 +135,7 @@ const panelRoom: Archetype = {
                 const hung = hangPainting(context, side, along + width / 2, {
                     subject,
                     width,
-                    frame: 'gold',
+                    frame: subject === 'goldPanel' && random.chance(0.4) ? 'gothic' : 'gold',
                     centre: random.chance(0.5) ? 1.65 : 1.95 + random.range(0, 0.3),
                 });
                 along += width + (hung ? random.range(0.25, 0.5) : 0.6);
