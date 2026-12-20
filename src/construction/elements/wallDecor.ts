@@ -7,6 +7,7 @@ import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import { addSmallThing, smallThingReach } from '../props/smallThings';
+import { band, rivet, stud, thinRing } from './fixings';
 import {
     arc,
     blot,
@@ -348,6 +349,58 @@ const beetleRows = (context: ChunkContext, random: SeededRandom, width: number, 
         }
 };
 
+/** A thin bezel and the quarter marks on each of the `dials`, given as `[x, y, radius]`. */
+const clockWallFittings = (context: ChunkContext, dials: readonly Vec3[]): void =>
+    context.withDetail(
+        'clockWallFittings',
+        () => {
+            const { mesh } = context;
+            for (const [x, y, radius] of dials) {
+                thinRing(mesh, 'metalDark', [x, y, 0.051], radius * 0.92, 'z');
+                for (const quarter of [0, 3, 6, 9]) {
+                    const angle = (quarter / 12) * Math.PI * 2;
+                    stud(
+                        mesh,
+                        'inkBlack',
+                        [x + Math.sin(angle) * radius * 0.7, y + Math.cos(angle) * radius * 0.7, 0.0535],
+                        0.008,
+                    );
+                }
+                mesh.tube('inkBlack', [x, y, 0.054], [x, y, 0.058], 0.008, 6, true);
+            }
+        },
+        true,
+    );
+
+/** A washer behind each of a rail's `hooks` and a tip on its end. */
+const coatHookFittings = (context: ChunkContext, width: number, rail: number, hooks: number): void =>
+    context.withDetail(
+        'coatHookFittings',
+        () => {
+            const { mesh } = context;
+            for (let hook = 0; hook < hooks; hook++) {
+                const x = -width / 2 + 0.16 + (hook / (hooks - 1)) * (width - 0.32);
+                const metal = context.random.pick(metals);
+                mesh.tube(metal, [x, rail + 0.06, 0.025], [x, rail + 0.06, 0.03], 0.02, 6, true);
+                mesh.tube(metal, [x, rail + 0.08, 0.1], [x, rail + 0.1, 0.106], 0.007, 4);
+            }
+        },
+        true,
+    );
+
+/** A lip along the front of a board's ledge, and an eraser on it. */
+const blackboardLedge = (context: ChunkContext, white: boolean, width: number): void =>
+    context.withDetail(
+        'blackboardLedge',
+        () => {
+            const { mesh } = context;
+            mesh.box(white ? 'chrome' : 'woodPanel', [-width / 2, 0.02, 0.06], [width / 2, 0.035, 0.07]);
+            mesh.box('feltRed', [-width / 2 + 0.1, 0.02, 0.035], [-width / 2 + 0.2, 0.05, 0.06]);
+            mesh.box('woodPanel', [-width / 2 + 0.1, 0.05, 0.035], [-width / 2 + 0.2, 0.06, 0.06]);
+        },
+        true,
+    );
+
 const ownKinds = {
     noticeBoard: {
         width: [0.8, 1.6],
@@ -403,6 +456,31 @@ const ownKinds = {
                 mesh.box('inkBlack', [x - 0.006, y - 0.006, 0.052], [x + 0.006, y + 0.006, 0.056]);
             }
             hands(context, random, center, radius, 0.056);
+            context.withDetail(
+                'wallClockFittings',
+                () => {
+                    thinRing(mesh, rim, [0, radius, 0.05], radius * 0.93, 'z');
+                    for (const quarter of [0, 3, 6, 9]) {
+                        const angle = (quarter / 12) * Math.PI * 2;
+                        stud(
+                            mesh,
+                            'inkBlack',
+                            [Math.sin(angle) * radius * 0.66, radius + Math.cos(angle) * radius * 0.66, 0.055],
+                            0.012,
+                        );
+                    }
+                    mesh.tube('inkBlack', [0, radius, 0.056], [0, radius, 0.062], 0.012, 8, true);
+                    const second = context.random.range(0, Math.PI * 2);
+                    mesh.tube(
+                        'plasticRed',
+                        [-Math.sin(second) * radius * 0.12, radius - Math.cos(second) * radius * 0.12, 0.06],
+                        [Math.sin(second) * radius * 0.8, radius + Math.cos(second) * radius * 0.8, 0.06],
+                        0.0025,
+                        3,
+                    );
+                },
+                true,
+            );
         },
     },
     clockWall: {
@@ -412,7 +490,10 @@ const ownKinds = {
         draw: (context, random, width, height) => {
             const { mesh } = context;
             mesh.box('darkPaint', [-width / 2, 0, 0], [width / 2, height, 0.02]);
+            const dials: [number, number, number][] = [];
+            const fit = () => clockWallFittings(context, dials);
             const clock = (x: number, y: number, radius: number) => {
+                dials.push([x, y, radius]);
                 const rim = random.pick([...metals, 'plasticWhite', 'plasticRed'] as const);
                 mesh.tube(rim, [x, y, 0.02], [x, y, 0.05], radius, 12, true);
                 mesh.tube('plasticWhite', [x, y, 0.05], [x, y, 0.052], radius * 0.85, 12, true);
@@ -434,6 +515,7 @@ const ownKinds = {
                             [x + radius * 0.8, y - radius - 0.035, 0.024],
                         );
                     }
+                fit();
                 return;
             }
             const count = random.integer(5, 9);
@@ -445,6 +527,7 @@ const ownKinds = {
                     radius,
                 );
             }
+            fit();
         },
     },
     mirror: {
@@ -546,6 +629,7 @@ const ownKinds = {
                         { segments: 8, topRadius: 0.06 },
                     );
             }
+            coatHookFittings(context, width, rail, hooks);
             // A hat shelf over the hooks now and then, with a hat or two left on it.
             if (!random.chance(0.3)) return;
             const shelf = height - 0.13;
@@ -721,6 +805,21 @@ const ownKinds = {
                 mesh.taperedTube('inkBlack', [0.04, 0.42, depth + 0.02], [0.09, 0.12, depth + 0.05], [0.01, 0.035], 8);
             else mesh.tube('rubber', [0.04, 0.42, depth], [0.09, 0.1, depth + 0.04], 0.008, 4);
             mesh.box('plasticWhite', [-0.04, 0.2, depth + 0.059], [0.04, 0.26, depth + 0.061]);
+            context.withDetail(
+                'extinguisherFittings',
+                () => {
+                    mesh.cylinder('rubber', [0, depth], 0.062, [0.012, 0.03], { segments: 10 });
+                    for (const y of [0.12, 0.28]) band(mesh, 'metalDark', [0, y, depth], 0.063, 0.025);
+                    mesh.box('metalDark', [-0.04, 0.455, depth - 0.03], [0.04, 0.47, depth + 0.03]);
+                    mesh.box('metalDark', [-0.03, 0.43, depth + 0.015], [0.03, 0.445, depth + 0.06]);
+                    mesh.tube('chrome', [0, 0.41, depth + 0.028], [0, 0.41, depth + 0.04], 0.018, 8, true);
+                    mesh.tube('inkBlack', [0, 0.41, depth + 0.04], [0, 0.41, depth + 0.041], 0.013, 8, true);
+                    if (form !== 'carbonDioxide')
+                        mesh.tube('rubber', [0.09, 0.1, depth + 0.04], [0.09, 0.06, depth + 0.045], 0.012, 5, true);
+                    mesh.box('signalRed', [-0.04, 0.3, depth + 0.059], [0.04, 0.34, depth + 0.0605]);
+                },
+                true,
+            );
         },
     },
     antlers: {
@@ -784,6 +883,22 @@ const ownKinds = {
                 [middle, height * 0.72, 0.07],
                 [0.15, height * (sword ? 0.4 : 0.18), 0.01],
                 [0, 0, 0.3],
+            );
+            context.withDetail(
+                'mountedFishFittings',
+                () => {
+                    const tail = middle - length * 1.05 - 0.03;
+                    for (const side of [-1, 1])
+                        mesh.orientedBox(
+                            skin,
+                            [tail, height / 2 + side * height * 0.14, 0.07],
+                            [0.04, height * 0.28, 0.008],
+                            [0, 0, side * 0.5],
+                        );
+                    mesh.orientedBox(skin, [middle, height * 0.28, 0.07], [0.12, height * 0.12, 0.008], [0, 0, -0.4]);
+                    mesh.box('brass', [width * 0.3, 0.015, 0.03], [width * 0.46, 0.05, 0.034]);
+                },
+                true,
             );
         },
     },
@@ -916,6 +1031,21 @@ const ownKinds = {
                             [-width / 2 + 0.04 + column * ((width - 0.04) / 7), 0.045 + row * 0.04, 0.0075],
                         );
             mesh.torus('metalDark', [0, height, 0.01], 0.01, 0.003, { axis: 'z' });
+            context.withDetail(
+                'calendarBinding',
+                () => {
+                    mesh.box(
+                        'inkBlack',
+                        [-width / 2 + 0.02, height * 0.5 + 0.02, 0.008],
+                        [width / 2 - 0.02, height * 0.5 + 0.03, 0.0085],
+                    );
+                    for (let ring = 0; ring < 5; ring++) {
+                        const x = -width / 2 + 0.04 + ring * ((width - 0.08) / 4);
+                        mesh.tube('metalDark', [x, height - 0.01, 0.002], [x, height - 0.01, 0.012], 0.003, 3);
+                    }
+                },
+                true,
+            );
         },
     },
     blackboard: {
@@ -962,6 +1092,7 @@ const ownKinds = {
                 mesh.orientedBox('inkBlack', [x - w, y + h / 2 - 0.05, 0.0132], [w, 0.006, 0.001], [0, 0, 0.4]);
             }
             mesh.box(white ? 'chrome' : 'woodPanel', [-width / 2, 0, 0], [width / 2, 0.02, 0.07]);
+            blackboardLedge(context, white, width);
             const stub = random.range(-0.2, 0.2);
             if (white)
                 for (let marker = 0; marker < random.integer(1, 3); marker++)
@@ -993,6 +1124,14 @@ const ownKinds = {
                     [0.1, 0.03, 0.002],
                     [0, 0, 0.6],
                 );
+            context.withDetail(
+                'posterPins',
+                () => {
+                    for (const x of [-width / 2 + 0.02, width / 2 - 0.02])
+                        stud(mesh, 'metalDark', [x, height - 0.02, 0.008], 0.014);
+                },
+                true,
+            );
             // A corner come unstuck, curling off the wall.
             if (random.chance(0.25))
                 mesh.orientedBox(sheet, [width / 2 - 0.06, 0.06, 0.08], [0.12, 0.12, 0.003], [-0.4, 0.45, Math.PI / 4]);
@@ -1046,6 +1185,23 @@ const ownKinds = {
                 mesh.tube(metal, [0, 0.12, 0.015], [0, 0.12, 0.12], 0.01, 5);
                 candle(0, 0.12);
             }
+            context.withDetail(
+                'sconceFittings',
+                () => {
+                    const base = form === 'shaded' ? 0.1 : form === 'twin' ? 0.14 : 0.12;
+                    mesh.tube(metal, [0, base, 0.015], [0, base, 0.03], 0.028, 8, true);
+                    if (form === 'shaded') return;
+
+                    const cups = form === 'twin' ? [-width * 0.4, width * 0.4] : [0];
+                    for (const x of cups)
+                        mesh.cylinder(metal, [x, 0.12], 0.012, [0.095, 0.12], { segments: 6, topRadius: 0.035 });
+                    if (form === 'candle') {
+                        mesh.tube(metal, [0, 0.07, 0.015], [0, 0.07, 0.06], 0.006, 4);
+                        mesh.tube(metal, [0, 0.07, 0.06], [0, 0.105, 0.115], 0.005, 4);
+                    }
+                },
+                true,
+            );
         },
     },
     fuseBox: {
@@ -1057,7 +1213,8 @@ const ownKinds = {
             const { mesh } = context;
             const grey = random.pick(['metalPaint', 'enamelGreen', 'metalDark', 'carSilver'] as const);
             mesh.box(grey, [-width / 2, 0, 0], [width / 2, height, 0.1]);
-            if (random.chance(0.4)) {
+            const open = random.chance(0.4);
+            if (open) {
                 mesh.box('darkPaint', [-width / 2 + 0.03, 0.03, 0.09], [width / 2 - 0.03, height - 0.03, 0.1]);
                 mesh.box(grey, [width / 2 - 0.01, 0, 0.1], [width / 2, height, 0.1 + width]);
                 for (let row = 0; row < 3; row++)
@@ -1071,6 +1228,29 @@ const ownKinds = {
                 mesh.box(grey, [-width / 2 + 0.01, 0.01, 0.1], [width / 2 - 0.01, height - 0.01, 0.112]);
                 mesh.box('signalAmber', [-0.02, height - 0.1, 0.112], [0.02, height - 0.06, 0.114]);
             }
+            context.withDetail(
+                'fuseBoxFittings',
+                () => {
+                    mesh.tube('metalDark', [0, height, 0.05], [0, height + 0.07, 0.05], 0.014, 6, true);
+                    const front = open ? 0.1 : 0.112;
+                    for (const y of [0.02, height - 0.02])
+                        for (const x of [-width / 2 + 0.02, width / 2 - 0.02])
+                            rivet(mesh, 'chrome', [x, y, front + 0.004], 0.005);
+                    if (open) return;
+
+                    mesh.tube(
+                        'metalDark',
+                        [width / 2 - 0.03, height * 0.5, 0.112],
+                        [width / 2 - 0.03, height * 0.5, 0.125],
+                        0.012,
+                        6,
+                        true,
+                    );
+                    for (const y of [0.1, height - 0.16])
+                        mesh.box('chrome', [-width / 2 - 0.006, y, 0.03], [-width / 2, y + 0.06, 0.05]);
+                },
+                true,
+            );
         },
     },
     salonHang: {
@@ -1264,6 +1444,18 @@ const ownKinds = {
             mesh.tube('chrome', [0, 0.14, 0.07], [0, 0.14, 0.072], 0.05, 12, true);
             mesh.tube(shell, [-0.1, 0.1, 0.07], [-0.1, 0.24, 0.09], 0.016, 6, true);
             mesh.tube('rubber', [-0.1, 0.1, 0.07], [-0.12, 0.0, 0.08], 0.003, 3);
+            context.withDetail(
+                'wallPhoneFittings',
+                () => {
+                    // The ear and mouth cups on the handset's ends, its cradle prongs and a longer cord.
+                    mesh.tube(shell, [-0.1, 0.1, 0.07], [-0.1, 0.122, 0.0734], 0.026, 6, true);
+                    mesh.tube(shell, [-0.1, 0.218, 0.0866], [-0.1, 0.24, 0.09], 0.026, 6, true);
+                    mesh.tube('metalDark', [-0.05, 0.22, 0.07], [-0.065, 0.22, 0.095], 0.004, 4);
+                    mesh.tube('metalDark', [0, 0.14, 0.072], [0, 0.14, 0.076], 0.012, 8, true);
+                    mesh.tube('rubber', [-0.12, 0.0, 0.08], [-0.1, -0.06, 0.09], 0.003, 3);
+                },
+                true,
+            );
         },
     },
 } satisfies Record<string, DecorSpec>;

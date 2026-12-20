@@ -60,6 +60,21 @@ export const framed = (
     context.mesh.box(frame, [half - border, 0, 0], [half, height, depth]);
     context.mesh.box(frame, [-half + border, 0, 0], [half - border, border, depth]);
     context.mesh.box(frame, [-half + border, height - border, 0], [half - border, height, depth]);
+    context.withDetail(
+        'frameBeads',
+        () => {
+            // A thin bead round the inner edge, standing a little off the field.
+            const { mesh } = context;
+            const bead = Math.min(0.012, border * 0.35);
+            const lip = depth * 0.8 + 0.004;
+            const [left, right] = [-half + border, half - border];
+            mesh.box(frame, [left - bead, border - bead, 0], [right + bead, border, lip]);
+            mesh.box(frame, [left - bead, height - border, 0], [right + bead, height - border + bead, lip]);
+            mesh.box(frame, [left - bead, border, 0], [left, height - border, lip]);
+            mesh.box(frame, [right, border, 0], [right + bead, height - border, lip]);
+        },
+        true,
+    );
 };
 
 /** A field laid inside a frame, a hair proud of the wall. */
