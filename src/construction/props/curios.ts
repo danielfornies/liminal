@@ -320,6 +320,60 @@ const animalEyes: Record<AnimalKind, Vec3> = {
     owl: [0.016, 0.11, 0.025],
 };
 
+/** The body of a figurine of `kind`: a hump of body, a head and the legs, ears, wings or trunk that say which animal it is. */
+const drawAnimalBody = (mesh: MeshBatcher, material: MaterialKey, kind: AnimalKind): void => {
+    if (kind === 'cat') {
+        hump(mesh, material, [0, 0.05, 0], [0.032, 0.04, 0.04]);
+        mesh.sphere(material, [0, 0.105, 0.02], 0.024, 7);
+        for (const x of [-0.014, 0.014])
+            mesh.cylinder(material, [x, 0.022], 0.007, [0.12, 0.145], { segments: 3, topRadius: 0.001 });
+        mesh.tube(material, [0, 0.02, -0.04], [0.04, 0.03, -0.075], 0.007, 4);
+    } else if (kind === 'bird') {
+        hump(mesh, material, [0, 0.06, 0], [0.03, 0.035, 0.05], 0);
+        mesh.sphere(material, [0, 0.105, 0.04], 0.02, 6);
+        mesh.cylinder('signOrange', [0, 0.065], 0.005, [0.1, 0.108], { segments: 3, topRadius: 0.001 });
+        mesh.orientedBox(material, [0, 0.06, -0.06], [0.03, 0.006, 0.06], [0.4, 0, 0]);
+    } else if (kind === 'horse') {
+        hump(mesh, material, [0, 0.085, 0], [0.025, 0.035, 0.06]);
+        mesh.orientedBox(material, [0, 0.14, 0.05], [0.025, 0.07, 0.03], [-0.5, 0, 0]);
+        for (const [x, z] of [
+            [-0.012, -0.04],
+            [0.012, -0.04],
+            [-0.012, 0.04],
+            [0.012, 0.04],
+        ] as Vec2[])
+            mesh.tube(material, [x, 0.07, z], [x, 0.008, z], 0.006, 4);
+    } else if (kind === 'elephant') {
+        hump(mesh, material, [0, 0.07, 0], [0.04, 0.045, 0.06]);
+        mesh.sphere(material, [0, 0.1, 0.06], 0.03, 7);
+        mesh.taperedTube(material, [0, 0.09, 0.085], [0, 0.03, 0.11], [0.012, 0.006], 5);
+        for (const x of [-0.04, 0.04]) hump(mesh, material, [x, 0.1, 0.055], [0.006, 0.025, 0.02]);
+    } else if (kind === 'rabbit') {
+        hump(mesh, material, [0, 0.045, 0], [0.03, 0.04, 0.045]);
+        mesh.sphere(material, [0, 0.095, 0.03], 0.02, 6);
+        for (const x of [-0.008, 0.008]) hump(mesh, material, [x, 0.14, 0.025], [0.005, 0.03, 0.01]);
+    } else if (kind === 'fish') {
+        mesh.tube(material, [0, 0.01, 0], [0, 0.04, 0], 0.01, 4);
+        hump(mesh, material, [0, 0.09, 0], [0.012, 0.04, 0.06], 0);
+        mesh.orientedBox(material, [0, 0.09, -0.07], [0.004, 0.05, 0.04], [0, 0, 0]);
+    } else if (kind === 'dog') {
+        hump(mesh, material, [0, 0.06, 0], [0.025, 0.03, 0.05]);
+        mesh.sphere(material, [0, 0.095, 0.05], 0.022, 6);
+        for (const [x, z] of [
+            [-0.012, -0.03],
+            [0.012, -0.03],
+            [-0.012, 0.03],
+            [0.012, 0.03],
+        ] as Vec2[])
+            mesh.tube(material, [x, 0.05, z], [x, 0.008, z], 0.006, 4);
+        mesh.tube(material, [0, 0.07, -0.05], [0, 0.1, -0.075], 0.005, 4);
+    } else {
+        mesh.taperedTube(material, [0, 0.008, 0], [0, 0.08, 0], [0.032, 0.026], 8);
+        mesh.sphere(material, [0, 0.105, 0], 0.03, 8);
+        for (const x of [-0.016, 0.016]) mesh.sphere('gold', [x, 0.11, 0.025], 0.008, 4);
+    }
+};
+
 /** The eyes, tusks, ears and fins that tell one china animal from another. */
 const animalDetails = (mesh: MeshBatcher, material: MaterialKey, kind: AnimalKind): void => {
     const [eyeX, eyeY, eyeZ] = animalEyes[kind];
@@ -919,56 +973,7 @@ const draws: Record<Curio, Draw> = {
         cyl(mesh, 'woodPanel', [0, 0], 0.04, [0, 0.008], undefined, 8);
         cyl(mesh, 'woodPanel', [0, 0], 0.0425, [0.003, 0.006], undefined, 8);
         animalDetails(mesh, material, kind);
-        if (kind === 'cat') {
-            hump(mesh, material, [0, 0.05, 0], [0.032, 0.04, 0.04]);
-            mesh.sphere(material, [0, 0.105, 0.02], 0.024, 7);
-            for (const x of [-0.014, 0.014])
-                mesh.cylinder(material, [x, 0.022], 0.007, [0.12, 0.145], { segments: 3, topRadius: 0.001 });
-            mesh.tube(material, [0, 0.02, -0.04], [0.04, 0.03, -0.075], 0.007, 4);
-        } else if (kind === 'bird') {
-            hump(mesh, material, [0, 0.06, 0], [0.03, 0.035, 0.05], 0);
-            mesh.sphere(material, [0, 0.105, 0.04], 0.02, 6);
-            mesh.cylinder('signOrange', [0, 0.065], 0.005, [0.1, 0.108], { segments: 3, topRadius: 0.001 });
-            mesh.orientedBox(material, [0, 0.06, -0.06], [0.03, 0.006, 0.06], [0.4, 0, 0]);
-        } else if (kind === 'horse') {
-            hump(mesh, material, [0, 0.085, 0], [0.025, 0.035, 0.06]);
-            mesh.orientedBox(material, [0, 0.14, 0.05], [0.025, 0.07, 0.03], [-0.5, 0, 0]);
-            for (const [x, z] of [
-                [-0.012, -0.04],
-                [0.012, -0.04],
-                [-0.012, 0.04],
-                [0.012, 0.04],
-            ] as Vec2[])
-                mesh.tube(material, [x, 0.07, z], [x, 0.008, z], 0.006, 4);
-        } else if (kind === 'elephant') {
-            hump(mesh, material, [0, 0.07, 0], [0.04, 0.045, 0.06]);
-            mesh.sphere(material, [0, 0.1, 0.06], 0.03, 7);
-            mesh.taperedTube(material, [0, 0.09, 0.085], [0, 0.03, 0.11], [0.012, 0.006], 5);
-            for (const x of [-0.04, 0.04]) hump(mesh, material, [x, 0.1, 0.055], [0.006, 0.025, 0.02]);
-        } else if (kind === 'rabbit') {
-            hump(mesh, material, [0, 0.045, 0], [0.03, 0.04, 0.045]);
-            mesh.sphere(material, [0, 0.095, 0.03], 0.02, 6);
-            for (const x of [-0.008, 0.008]) hump(mesh, material, [x, 0.14, 0.025], [0.005, 0.03, 0.01]);
-        } else if (kind === 'fish') {
-            mesh.tube(material, [0, 0.01, 0], [0, 0.04, 0], 0.01, 4);
-            hump(mesh, material, [0, 0.09, 0], [0.012, 0.04, 0.06], 0);
-            mesh.orientedBox(material, [0, 0.09, -0.07], [0.004, 0.05, 0.04], [0, 0, 0]);
-        } else if (kind === 'dog') {
-            hump(mesh, material, [0, 0.06, 0], [0.025, 0.03, 0.05]);
-            mesh.sphere(material, [0, 0.095, 0.05], 0.022, 6);
-            for (const [x, z] of [
-                [-0.012, -0.03],
-                [0.012, -0.03],
-                [-0.012, 0.03],
-                [0.012, 0.03],
-            ] as Vec2[])
-                mesh.tube(material, [x, 0.05, z], [x, 0.008, z], 0.006, 4);
-            mesh.tube(material, [0, 0.07, -0.05], [0, 0.1, -0.075], 0.005, 4);
-        } else {
-            mesh.taperedTube(material, [0, 0.008, 0], [0, 0.08, 0], [0.032, 0.026], 8);
-            mesh.sphere(material, [0, 0.105, 0], 0.03, 8);
-            for (const x of [-0.016, 0.016]) mesh.sphere('gold', [x, 0.11, 0.025], 0.008, 4);
-        }
+        drawAnimalBody(mesh, material, kind);
     },
     trophy: (mesh, random) => {
         const metal = pick(random, ['gold', 'gold', 'pewter', 'brass', 'bronzeBright'] as const);

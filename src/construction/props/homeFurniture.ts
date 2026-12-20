@@ -2,6 +2,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectOf } from '../../shared/rect';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
+import type { MeshBatcher } from '../MeshBatcher';
 
 /**
  * More furniture for rooms that have been lived in: sideboards and desks, a tea trolley, a screen, a harp,
@@ -40,6 +41,34 @@ const cloths: readonly MaterialKey[] = [
 ];
 const metals: readonly MaterialKey[] = ['brass', 'chrome', 'metalDark', 'bronzeBright', 'pewter'];
 
+/** The finer parts of a sideboard, drawn only where detail allows. */
+const drawSideboardDetails = (
+    context: ChunkContext,
+    grain: MaterialKey,
+    half: number,
+    high: number,
+    knob: MaterialKey,
+    doors: number,
+    width: number,
+    ajar: number,
+): void => {
+    const { mesh } = context;
+    mesh.roundedBox(grain, [-half + 0.03, 0.1, -0.2], [half - 0.03, 0.15, 0.2], 0.006, 1);
+    mesh.tube(grain, [-half - 0.02, high + 0.012, 0.242], [half + 0.02, high + 0.012, 0.242], 0.009, 5);
+    mesh.tube(grain, [-half, 0.16, 0.224], [half, 0.16, 0.224], 0.007, 5);
+    for (let door = 0; door < doors; door++) {
+        if (door === ajar) continue;
+
+        const x = -half + 0.03 + door * width;
+        mesh.roundedBox(grain, [x + 0.04, 0.21, 0.228], [x + width - 0.04, high - 0.08, 0.234], 0.003, 1);
+        mesh.torus(knob, [x + width * (door % 2 ? 0.25 : 0.75), (high + 0.14) / 2, 0.232], 0.022, 0.003, {
+            axis: 'z',
+        });
+    }
+    for (const x of [-half + 0.03, half - 0.03])
+        mesh.box(grain, [x - 0.012, 0.17, 0.22], [x + 0.012, high - 0.04, 0.23]);
+};
+
 /** A long low cabinet on short legs, its doors shut, one ajar or one drawer pulled out. */
 export const addSideboard = (context: ChunkContext, placement: PropPlacement, wood?: MaterialKey): void =>
     context.withFrame(placement, () => {
@@ -65,25 +94,50 @@ export const addSideboard = (context: ChunkContext, placement: PropPlacement, wo
         }
         if (random.chance(0.4))
             mesh.cylinder(knob, [random.range(-0.3, 0.3), 0], 0.05, [high + 0.03, high + 0.07], { segments: 8 });
-        context.withDetail('sideboardFittings', () => {
-            mesh.roundedBox(grain, [-half + 0.03, 0.1, -0.2], [half - 0.03, 0.15, 0.2], 0.006, 1);
-            mesh.tube(grain, [-half - 0.02, high + 0.012, 0.242], [half + 0.02, high + 0.012, 0.242], 0.009, 5);
-            mesh.tube(grain, [-half, 0.16, 0.224], [half, 0.16, 0.224], 0.007, 5);
-            for (let door = 0; door < doors; door++) {
-                if (door === ajar) continue;
-
-                const x = -half + 0.03 + door * width;
-                mesh.roundedBox(grain, [x + 0.04, 0.21, 0.228], [x + width - 0.04, high - 0.08, 0.234], 0.003, 1);
-                mesh.torus(knob, [x + width * (door % 2 ? 0.25 : 0.75), (high + 0.14) / 2, 0.232], 0.022, 0.003, {
-                    axis: 'z',
-                });
-            }
-            for (const x of [-half + 0.03, half - 0.03])
-                mesh.box(grain, [x - 0.012, 0.17, 0.22], [x + 0.012, high - 0.04, 0.23]);
-        });
+        context.withDetail('sideboardFittings', () =>
+            drawSideboardDetails(context, grain, half, high, knob, doors, width, ajar),
+        );
         context.addBoxCollider({ x0: -half - 0.02, z0: -0.24, x1: half + 0.02, z1: 0.26 });
         context.addSurface(rectOf(-half, -0.22, half, 0.22), high + 0.03, 'table');
     });
+
+/** The two stacks of drawers either side of a desk's kneehole, each with a pull on every drawer. */
+const drawDeskDrawers = (
+    context: ChunkContext,
+    grain: MaterialKey,
+    knob: MaterialKey,
+    half: number,
+    high: number,
+): void => {
+    const { mesh, random } = context;
+    for (const side of [-1, 1]) {
+        const x0 = side > 0 ? half - 0.28 : -half;
+        mesh.roundedBox(grain, [x0, 0, -0.3], [x0 + 0.28, high - 0.03, 0.3], 0.008, 1);
+        const rows = random.integer(2, 4);
+        for (let row = 0; row < rows; row++) {
+            const y = 0.06 + (row * (high - 0.14)) / rows;
+            mesh.box('darkPaint', [x0 + 0.02, y, 0.3], [x0 + 0.26, y + (high - 0.14) / rows - 0.015, 0.308]);
+            mesh.sphere(knob, [x0 + 0.14, y + (high - 0.14) / rows / 2, 0.318], 0.012, 5);
+            context.withDetail(
+                'deskPull',
+                () => {
+                    mesh.box(
+                        knob,
+                        [x0 + 0.14 - 0.02, y + (high - 0.14) / rows / 2 - 0.003, 0.31],
+                        [x0 + 0.14 + 0.02, y + (high - 0.14) / rows / 2 + 0.003, 0.31 + 0.006],
+                    );
+                    mesh.box(
+                        grain,
+                        [x0 + 0.02, y + (high - 0.14) / rows - 0.015, 0.3],
+                        [x0 + 0.26, y + (high - 0.14) / rows - 0.005, 0.31],
+                    );
+                },
+                true,
+            );
+        }
+        mesh.roundedBox(grain, [x0 - 0.01, 0, -0.31], [x0 + 0.29, 0.05, 0.31], 0.005, 1);
+    }
+};
 
 /** A writing desk: kneehole between two stacks of drawers, or a roll-top with its lid rolled up, with a blotter. */
 export const addDesk = (context: ChunkContext, placement: PropPlacement, wood?: MaterialKey): void =>
@@ -94,33 +148,7 @@ export const addDesk = (context: ChunkContext, placement: PropPlacement, wood?: 
         const high = 0.76;
         const rollTop = random.chance(0.3);
         const knob = random.pick(metals);
-        for (const side of [-1, 1]) {
-            const x0 = side > 0 ? half - 0.28 : -half;
-            mesh.roundedBox(grain, [x0, 0, -0.3], [x0 + 0.28, high - 0.03, 0.3], 0.008, 1);
-            const rows = random.integer(2, 4);
-            for (let row = 0; row < rows; row++) {
-                const y = 0.06 + (row * (high - 0.14)) / rows;
-                mesh.box('darkPaint', [x0 + 0.02, y, 0.3], [x0 + 0.26, y + (high - 0.14) / rows - 0.015, 0.308]);
-                mesh.sphere(knob, [x0 + 0.14, y + (high - 0.14) / rows / 2, 0.318], 0.012, 5);
-                context.withDetail(
-                    'deskPull',
-                    () => {
-                        mesh.box(
-                            knob,
-                            [x0 + 0.14 - 0.02, y + (high - 0.14) / rows / 2 - 0.003, 0.31],
-                            [x0 + 0.14 + 0.02, y + (high - 0.14) / rows / 2 + 0.003, 0.31 + 0.006],
-                        );
-                        mesh.box(
-                            grain,
-                            [x0 + 0.02, y + (high - 0.14) / rows - 0.015, 0.3],
-                            [x0 + 0.26, y + (high - 0.14) / rows - 0.005, 0.31],
-                        );
-                    },
-                    true,
-                );
-            }
-            mesh.roundedBox(grain, [x0 - 0.01, 0, -0.31], [x0 + 0.29, 0.05, 0.31], 0.005, 1);
-        }
+        drawDeskDrawers(context, grain, knob, half, high);
         context.withDetail('deskFittings', () => {
             mesh.roundedBox('darkPaint', [-half + 0.3, high - 0.13, 0.22], [half - 0.3, high - 0.04, 0.27], 0.004, 1);
             mesh.sphere(knob, [0, high - 0.085, 0.28], 0.013, 5);
@@ -222,6 +250,65 @@ export const addHatStand = (context: ChunkContext, placement: PropPlacement): vo
         context.addCircleCollider([0, 0], 0.22);
     });
 
+/** The finer parts of an aquarium, drawn only where detail allows. */
+const drawAquariumDetails = (
+    context: ChunkContext,
+    stand: MaterialKey,
+    half: number,
+    low: number,
+    high: number,
+): void => {
+    const { mesh } = context;
+    for (const [x, z] of corners(half, 0.17))
+        mesh.box('metalDark', [x - 0.012, low, z - 0.012], [x + 0.012, high, z + 0.012]);
+    for (const y of [low - 0.01, high - 0.015]) {
+        mesh.box('metalDark', [-half - 0.015, y, 0.165], [half + 0.015, y + 0.025, 0.185]);
+        mesh.box('metalDark', [-half - 0.015, y, -0.185], [half + 0.015, y + 0.025, -0.165]);
+    }
+    mesh.roundedBox(stand, [-half + 0.06, 0.08, 0.185], [-0.01, 0.62, 0.19], 0.003, 1);
+    mesh.roundedBox(stand, [0.01, 0.08, 0.185], [half - 0.06, 0.62, 0.19], 0.003, 1);
+    for (const x of [-half + 0.1, half - 0.1]) mesh.sphere('brass', [x, 0.35, 0.196], 0.012, 5);
+    mesh.tube('plasticWhite', [half - 0.05, high - 0.02, -0.14], [half - 0.05, low + 0.08, -0.14], 0.012, 5);
+    mesh.tube('plasticWhite', [half - 0.05, high - 0.02, -0.14], [half - 0.05, high + 0.01, -0.14], 0.014, 5);
+    const rock = context.random.pick(['slateFloor', 'sandstone', 'plasterCast'] as const);
+    mesh.ellipsoid(rock, [-half * 0.45, low + 0.07, 0.05], [0.09, 0.05, 0.07], [0, 1, 0], 0.4, 6);
+    mesh.ellipsoid(rock, [-half * 0.3, low + 0.1, 0.03], [0.05, 0.05, 0.05], [0, 1, 0], 0.2, 6);
+    for (let bubble = 0; bubble < 5; bubble++)
+        mesh.sphere(
+            'glass',
+            [half - 0.05, low + 0.12 + bubble * 0.07, -0.14 + context.random.range(-0.01, 0.01)],
+            0.007,
+            4,
+        );
+};
+
+/** The four panes of an aquarium, a pane to a side, from the water line to the rim. */
+const drawTankGlass = (mesh: MeshBatcher, half: number, low: number, high: number): void => {
+    for (const [a, b] of [
+        [
+            [-half, -0.17],
+            [half, -0.17],
+        ],
+        [
+            [-half, 0.17],
+            [half, 0.17],
+        ],
+        [
+            [-half, -0.17],
+            [-half, 0.17],
+        ],
+        [
+            [half, -0.17],
+            [half, 0.17],
+        ],
+    ] as [Vec2, Vec2][])
+        mesh.box(
+            'glass',
+            [Math.min(a[0], b[0]) - 0.003, low, Math.min(a[1], b[1]) - 0.003],
+            [Math.max(a[0], b[0]) + 0.003, high, Math.max(a[1], b[1]) + 0.003],
+        );
+};
+
 /** A tank on a stand: gravel, weed, a few fish, the glass a little green. */
 export const addAquarium = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
@@ -233,29 +320,7 @@ export const addAquarium = (context: ChunkContext, placement: PropPlacement): vo
         mesh.box('darkPaint', [-half + 0.04, 0.05, 0.18], [half - 0.04, 0.65, 0.185]);
         mesh.box('metalDark', [-half - 0.02, 0.7, -0.2], [half + 0.02, 0.72, 0.2]);
         const [low, high] = [0.72, 1.12];
-        for (const [a, b] of [
-            [
-                [-half, -0.17],
-                [half, -0.17],
-            ],
-            [
-                [-half, 0.17],
-                [half, 0.17],
-            ],
-            [
-                [-half, -0.17],
-                [-half, 0.17],
-            ],
-            [
-                [half, -0.17],
-                [half, 0.17],
-            ],
-        ] as [Vec2, Vec2][])
-            mesh.box(
-                'glass',
-                [Math.min(a[0], b[0]) - 0.003, low, Math.min(a[1], b[1]) - 0.003],
-                [Math.max(a[0], b[0]) + 0.003, high, Math.max(a[1], b[1]) + 0.003],
-            );
+        drawTankGlass(mesh, half, low, high);
         mesh.box(
             random.pick(['sandstone', 'plasticBeige', 'carBrown', 'celadon'] as const),
             [-half + 0.01, low, -0.16],
@@ -288,29 +353,7 @@ export const addAquarium = (context: ChunkContext, placement: PropPlacement): vo
             );
         }
         if (random.chance(0.15)) mesh.box('plasticWhite', [-half - 0.01, high, -0.2], [half + 0.01, high + 0.012, 0.2]);
-        context.withDetail('aquariumFittings', () => {
-            for (const [x, z] of corners(half, 0.17))
-                mesh.box('metalDark', [x - 0.012, low, z - 0.012], [x + 0.012, high, z + 0.012]);
-            for (const y of [low - 0.01, high - 0.015]) {
-                mesh.box('metalDark', [-half - 0.015, y, 0.165], [half + 0.015, y + 0.025, 0.185]);
-                mesh.box('metalDark', [-half - 0.015, y, -0.185], [half + 0.015, y + 0.025, -0.165]);
-            }
-            mesh.roundedBox(stand, [-half + 0.06, 0.08, 0.185], [-0.01, 0.62, 0.19], 0.003, 1);
-            mesh.roundedBox(stand, [0.01, 0.08, 0.185], [half - 0.06, 0.62, 0.19], 0.003, 1);
-            for (const x of [-half + 0.1, half - 0.1]) mesh.sphere('brass', [x, 0.35, 0.196], 0.012, 5);
-            mesh.tube('plasticWhite', [half - 0.05, high - 0.02, -0.14], [half - 0.05, low + 0.08, -0.14], 0.012, 5);
-            mesh.tube('plasticWhite', [half - 0.05, high - 0.02, -0.14], [half - 0.05, high + 0.01, -0.14], 0.014, 5);
-            const rock = context.random.pick(['slateFloor', 'sandstone', 'plasterCast'] as const);
-            mesh.ellipsoid(rock, [-half * 0.45, low + 0.07, 0.05], [0.09, 0.05, 0.07], [0, 1, 0], 0.4, 6);
-            mesh.ellipsoid(rock, [-half * 0.3, low + 0.1, 0.03], [0.05, 0.05, 0.05], [0, 1, 0], 0.2, 6);
-            for (let bubble = 0; bubble < 5; bubble++)
-                mesh.sphere(
-                    'glass',
-                    [half - 0.05, low + 0.12 + bubble * 0.07, -0.14 + context.random.range(-0.01, 0.01)],
-                    0.007,
-                    4,
-                );
-        });
+        context.withDetail('aquariumFittings', () => drawAquariumDetails(context, stand, half, low, high));
         context.addBoxCollider({ x0: -half - 0.02, z0: -0.2, x1: half + 0.02, z1: 0.2 });
         if (random.chance(0.5)) context.addSurface(rectOf(-half, -0.18, half, 0.18), 0.72, 'table');
     });
@@ -377,6 +420,19 @@ export const addTrolley = (context: ChunkContext, placement: PropPlacement): voi
         context.addSurface(rectOf(-0.36, -0.18, 0.36, 0.18), 0.175, 'table');
     });
 
+/** The slim frame round one panel of a folding screen: stiles, rails, finials and feet. */
+const drawScreenPanelFrame = (mesh: MeshBatcher, frame: MaterialKey, wide: number, high: number): void => {
+    const half = wide / 2;
+    mesh.box(frame, [-half + 0.02, 0.05, 0.015], [-half + 0.06, high - 0.05, 0.022]);
+    mesh.box(frame, [half - 0.06, 0.05, 0.015], [half - 0.02, high - 0.05, 0.022]);
+    mesh.box(frame, [-half + 0.02, high - 0.09, 0.015], [half - 0.02, high - 0.05, 0.022]);
+    mesh.box(frame, [-half + 0.02, 0.05, 0.015], [half - 0.02, 0.09, 0.022]);
+    for (const side of [-1, 1]) mesh.sphere(frame, [side * (half - 0.04), high + 0.02, 0], 0.022, 6);
+    mesh.roundedBox(frame, [-half, high, -0.015], [half, high + 0.02, 0.015], 0.005, 1);
+    mesh.box(frame, [-half + 0.03, 0, -0.02], [-half + 0.07, 0.04, 0.02]);
+    mesh.box(frame, [half - 0.07, 0, -0.02], [half - 0.03, 0.04, 0.02]);
+};
+
 /** A folding screen of three or four panels, zigzagged: fabric, paper, lattice or mirrored glass. */
 export const addScreen = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
@@ -419,16 +475,7 @@ export const addScreen = (context: ChunkContext, placement: PropPlacement): void
                         pose: { yaw: Math.atan2(dz, wide * 0.9) * -1 },
                     },
                     () => {
-                        const half = wide / 2;
-                        mesh.box(frame, [-half + 0.02, 0.05, 0.015], [-half + 0.06, high - 0.05, 0.022]);
-                        mesh.box(frame, [half - 0.06, 0.05, 0.015], [half - 0.02, high - 0.05, 0.022]);
-                        mesh.box(frame, [-half + 0.02, high - 0.09, 0.015], [half - 0.02, high - 0.05, 0.022]);
-                        mesh.box(frame, [-half + 0.02, 0.05, 0.015], [half - 0.02, 0.09, 0.022]);
-                        for (const side of [-1, 1])
-                            mesh.sphere(frame, [side * (half - 0.04), high + 0.02, 0], 0.022, 6);
-                        mesh.roundedBox(frame, [-half, high, -0.015], [half, high + 0.02, 0.015], 0.005, 1);
-                        mesh.box(frame, [-half + 0.03, 0, -0.02], [-half + 0.07, 0.04, 0.02]);
-                        mesh.box(frame, [half - 0.07, 0, -0.02], [half - 0.03, 0.04, 0.02]);
+                        drawScreenPanelFrame(mesh, frame, wide, high);
                     },
                 ),
             );
@@ -441,6 +488,27 @@ export const addScreen = (context: ChunkContext, placement: PropPlacement): void
             z1: sway + 0.05,
         });
     });
+
+/** The finer parts of a cot, drawn only where detail allows. */
+const drawCotDetails = (
+    context: ChunkContext,
+    wood: 'birch' | 'enamelCream' | 'mahogany' | 'pineWood' | 'plasticWhite',
+    cradle: boolean,
+    wide: number,
+    long: number,
+    floor: number,
+    rail: number,
+): void => {
+    const { mesh } = context;
+    for (const z of [-long, long]) {
+        mesh.tube(wood, [-wide, rail, z], [wide, rail, z], 0.015, 5);
+        mesh.tube(wood, [-wide, floor + 0.03, z], [wide, floor + 0.03, z], 0.012, 5);
+    }
+    if (!cradle) for (const [x, z] of corners(wide, long)) mesh.sphere(wood, [x, 1.03, z], 0.03, 6);
+    else for (const [x, z] of corners(wide, long)) mesh.sphere(wood, [x, rail + 0.02, z], 0.022, 6);
+    mesh.tube('quilt', [-wide + 0.03, floor + 0.09, -long + 0.03], [-wide + 0.03, floor + 0.09, long - 0.03], 0.008, 4);
+    mesh.tube('quilt', [wide - 0.03, floor + 0.09, -long + 0.03], [wide - 0.03, floor + 0.09, long - 0.03], 0.008, 4);
+};
 
 /** A cot with turned bars, or a cradle on rockers, a blanket in it. */
 export const addCot = (context: ChunkContext, placement: PropPlacement): void =>
@@ -468,28 +536,7 @@ export const addCot = (context: ChunkContext, placement: PropPlacement): void =>
             }
         mesh.tube(wood, [-wide, rail, -long], [-wide, rail, long], 0.015, 5);
         mesh.tube(wood, [wide, rail, -long], [wide, rail, long], 0.015, 5);
-        context.withDetail('cotFittings', () => {
-            for (const z of [-long, long]) {
-                mesh.tube(wood, [-wide, rail, z], [wide, rail, z], 0.015, 5);
-                mesh.tube(wood, [-wide, floor + 0.03, z], [wide, floor + 0.03, z], 0.012, 5);
-            }
-            if (!cradle) for (const [x, z] of corners(wide, long)) mesh.sphere(wood, [x, 1.03, z], 0.03, 6);
-            else for (const [x, z] of corners(wide, long)) mesh.sphere(wood, [x, rail + 0.02, z], 0.022, 6);
-            mesh.tube(
-                'quilt',
-                [-wide + 0.03, floor + 0.09, -long + 0.03],
-                [-wide + 0.03, floor + 0.09, long - 0.03],
-                0.008,
-                4,
-            );
-            mesh.tube(
-                'quilt',
-                [wide - 0.03, floor + 0.09, -long + 0.03],
-                [wide - 0.03, floor + 0.09, long - 0.03],
-                0.008,
-                4,
-            );
-        });
+        context.withDetail('cotFittings', () => drawCotDetails(context, wood, cradle, wide, long, floor, rail));
         context.addBoxCollider({ x0: -wide - 0.05, z0: -long - 0.03, x1: wide + 0.05, z1: long + 0.03 });
     });
 
@@ -521,6 +568,29 @@ export const addDaybed = (context: ChunkContext, placement: PropPlacement): void
         context.addBoxCollider({ x0: -0.48, z0: -1.05, x1: 0.48, z1: 1.02 });
         context.addSurface(rectOf(-0.38, -0.6, 0.38, 0.9), 0.5, 'bed');
     });
+
+/** The finer parts of a four poster, drawn only where detail allows. */
+const drawFourPosterDetails = (
+    context: ChunkContext,
+    wood: 'ebony' | 'mahogany' | 'teak' | 'walnut' | 'woodPanel',
+    drapes: 'chintz' | 'damask' | 'linen' | 'plumVelvet' | 'tealVelvet' | 'velvet',
+    wide: number,
+    long: number,
+): void => {
+    const { mesh } = context;
+    for (const [x, z] of corners(wide, long)) {
+        for (const y of [0.5, 0.9, 1.6]) mesh.torus(wood, [x, y, z], 0.045, 0.012, { axis: 'y' });
+        mesh.cylinder(wood, [x, z], 0.06, [0, 0.1], { segments: 8, topRadius: 0.045 });
+        mesh.tube(wood, [x, 2.16, z], [x, 2.26, z], 0.008, 4);
+    }
+    mesh.roundedBox(wood, [-wide + 0.1, 0.6, -long - 0.06], [wide - 0.1, 1.1, -long - 0.035], 0.01, 1);
+    mesh.roundedBox(wood, [-wide + 0.18, 0.7, -long - 0.035], [wide - 0.18, 1.0, -long - 0.025], 0.006, 1);
+    mesh.roundedBox(wood, [-wide, 0.2, long], [wide, 0.5, long + 0.04], 0.01, 1);
+    mesh.tube('quilt', [-wide + 0.03, 0.55, long - 0.03], [wide - 0.03, 0.55, long - 0.03], 0.012, 5);
+    for (const z of [-long, long]) mesh.box(drapes, [-wide, 1.94, z - 0.005], [wide, 2.06, z + 0.005]);
+    for (const x of [-wide, wide]) mesh.box(drapes, [x - 0.005, 1.94, -long], [x + 0.005, 2.06, long]);
+    for (const [x, z] of corners(wide - 0.01, long - 0.01)) mesh.tube('brass', [x, 1.94, z], [x, 1.88, z], 0.008, 4);
+};
 
 /** A four-poster: turned posts, a canopy of cloth and curtains drawn back or drawn shut. */
 export const addFourPoster = (context: ChunkContext, placement: PropPlacement): void =>
@@ -568,24 +638,28 @@ export const addFourPoster = (context: ChunkContext, placement: PropPlacement): 
                     0.01,
                 );
             }
-        context.withDetail('fourPosterFittings', () => {
-            for (const [x, z] of corners(wide, long)) {
-                for (const y of [0.5, 0.9, 1.6]) mesh.torus(wood, [x, y, z], 0.045, 0.012, { axis: 'y' });
-                mesh.cylinder(wood, [x, z], 0.06, [0, 0.1], { segments: 8, topRadius: 0.045 });
-                mesh.tube(wood, [x, 2.16, z], [x, 2.26, z], 0.008, 4);
-            }
-            mesh.roundedBox(wood, [-wide + 0.1, 0.6, -long - 0.06], [wide - 0.1, 1.1, -long - 0.035], 0.01, 1);
-            mesh.roundedBox(wood, [-wide + 0.18, 0.7, -long - 0.035], [wide - 0.18, 1.0, -long - 0.025], 0.006, 1);
-            mesh.roundedBox(wood, [-wide, 0.2, long], [wide, 0.5, long + 0.04], 0.01, 1);
-            mesh.tube('quilt', [-wide + 0.03, 0.55, long - 0.03], [wide - 0.03, 0.55, long - 0.03], 0.012, 5);
-            for (const z of [-long, long]) mesh.box(drapes, [-wide, 1.94, z - 0.005], [wide, 2.06, z + 0.005]);
-            for (const x of [-wide, wide]) mesh.box(drapes, [x - 0.005, 1.94, -long], [x + 0.005, 2.06, long]);
-            for (const [x, z] of corners(wide - 0.01, long - 0.01))
-                mesh.tube('brass', [x, 1.94, z], [x, 1.88, z], 0.008, 4);
-        });
+        context.withDetail('fourPosterFittings', () => drawFourPosterDetails(context, wood, drapes, wide, long));
         context.addBoxCollider({ x0: -wide - 0.06, z0: -long - 0.06, x1: wide + 0.06, z1: long + 0.06 });
         context.addSurface(rectOf(-wide + 0.1, -long + 0.2, wide - 0.1, long - 0.1), 0.55, 'bed');
     });
+
+/** The finer parts of a vitrine, drawn only where detail allows. */
+const drawVitrineDetails = (context: ChunkContext, wood: MaterialKey, half: number, high: number): void => {
+    const { mesh } = context;
+    mesh.box(wood, [-half + 0.03, high - 0.04, 0.17], [half - 0.03, high, 0.205]);
+    mesh.box(wood, [-half + 0.03, 0.4, 0.17], [half - 0.03, 0.44, 0.205]);
+    for (const x of [-half + 0.03, half - 0.07]) mesh.box(wood, [x, 0.4, 0.17], [x + 0.04, high, 0.205]);
+    mesh.box(wood, [-0.015, 0.44, 0.17], [0.015, high - 0.04, 0.2]);
+    for (const y of [0.9, 1.35]) mesh.box(wood, [-half + 0.03, y, 0.17], [half - 0.03, y + 0.02, 0.19]);
+    mesh.sphere('brass', [0.04, 1.0, 0.21], 0.012, 5);
+    mesh.sphere('brass', [-0.04, 1.0, 0.21], 0.012, 5);
+    mesh.roundedBox(wood, [-half + 0.06, 0.06, 0.2], [-0.01, 0.34, 0.208], 0.004, 1);
+    mesh.roundedBox(wood, [0.01, 0.06, 0.2], [half - 0.06, 0.34, 0.208], 0.004, 1);
+    mesh.sphere('brass', [-0.05, 0.2, 0.216], 0.014, 5);
+    mesh.sphere('brass', [0.05, 0.2, 0.216], 0.014, 5);
+    mesh.tube(wood, [-half - 0.01, high - 0.02, 0.225], [half + 0.01, high - 0.02, 0.225], 0.01, 5);
+    mesh.box(wood, [-half - 0.01, 0, 0.17], [half + 0.01, 0.05, 0.215]);
+};
 
 /** A glazed display cabinet: shelves behind glass holding china, and sometimes a stuffed bird. */
 export const addVitrine = (context: ChunkContext, placement: PropPlacement): void =>
@@ -614,21 +688,7 @@ export const addVitrine = (context: ChunkContext, placement: PropPlacement): voi
                 );
             }
         }
-        context.withDetail('vitrineFittings', () => {
-            mesh.box(wood, [-half + 0.03, high - 0.04, 0.17], [half - 0.03, high, 0.205]);
-            mesh.box(wood, [-half + 0.03, 0.4, 0.17], [half - 0.03, 0.44, 0.205]);
-            for (const x of [-half + 0.03, half - 0.07]) mesh.box(wood, [x, 0.4, 0.17], [x + 0.04, high, 0.205]);
-            mesh.box(wood, [-0.015, 0.44, 0.17], [0.015, high - 0.04, 0.2]);
-            for (const y of [0.9, 1.35]) mesh.box(wood, [-half + 0.03, y, 0.17], [half - 0.03, y + 0.02, 0.19]);
-            mesh.sphere('brass', [0.04, 1.0, 0.21], 0.012, 5);
-            mesh.sphere('brass', [-0.04, 1.0, 0.21], 0.012, 5);
-            mesh.roundedBox(wood, [-half + 0.06, 0.06, 0.2], [-0.01, 0.34, 0.208], 0.004, 1);
-            mesh.roundedBox(wood, [0.01, 0.06, 0.2], [half - 0.06, 0.34, 0.208], 0.004, 1);
-            mesh.sphere('brass', [-0.05, 0.2, 0.216], 0.014, 5);
-            mesh.sphere('brass', [0.05, 0.2, 0.216], 0.014, 5);
-            mesh.tube(wood, [-half - 0.01, high - 0.02, 0.225], [half + 0.01, high - 0.02, 0.225], 0.01, 5);
-            mesh.box(wood, [-half - 0.01, 0, 0.17], [half + 0.01, 0.05, 0.215]);
-        });
+        context.withDetail('vitrineFittings', () => drawVitrineDetails(context, wood, half, high));
         context.addBoxCollider({ x0: -half, z0: -0.22, x1: half, z1: 0.22 });
         context.addSurface(rectOf(-half + 0.03, -0.2, half - 0.03, 0.2), high + 0.04, 'shelf');
     });
@@ -836,6 +896,28 @@ export const addEasel = (context: ChunkContext, placement: PropPlacement): void 
         context.addCircleCollider([0, 0.15], 0.45);
     });
 
+/** The finer parts of a claw bath, drawn only where detail allows. */
+const drawClawBathDetails = (
+    context: ChunkContext,
+    enamel: 'enamelCream' | 'enamelGreen' | 'plasticWhite' | 'porcelain',
+    metal: 'brass' | 'chrome' | 'copper',
+): void => {
+    const { mesh } = context;
+    for (const side of [-1, 1]) mesh.tube(enamel, [side * 0.34, 0.6, -0.75], [side * 0.34, 0.6, 0.75], 0.025, 7);
+    for (const z of [-0.84, 0.84]) mesh.tube(enamel, [-0.34, 0.6, z], [0.34, 0.6, z], 0.025, 7);
+    for (const [x, z] of corners(0.25, 0.7)) {
+        mesh.sphere(metal, [x, 0.04, z], 0.05, 6);
+        mesh.tube(metal, [x, 0.03, z], [x * 1.25, 0.0, z * 1.1], 0.012, 4);
+    }
+    for (const x of [-0.08, 0.08]) {
+        mesh.tube(metal, [x, 0.7, -0.88], [x, 0.78, -0.88], 0.007, 4);
+        mesh.orientedBox(metal, [x, 0.78, -0.88], [0.07, 0.012, 0.012], [0, x > 0 ? 0.4 : -0.4, 0]);
+    }
+    mesh.cylinder(metal, [0, -0.86], 0.04, [0.6, 0.62], { segments: 8 });
+    mesh.torus(metal, [0, 0.52, 0.79], 0.025, 0.004, { axis: 'z' });
+    mesh.tube('chrome', [0, 0.52, 0.79], [0.0, 0.5, 0.77], 0.002, 3);
+};
+
 /** A clawfoot bath, its taps over one end, the water run or not. */
 export const addClawBath = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
@@ -850,22 +932,7 @@ export const addClawBath = (context: ChunkContext, placement: PropPlacement): vo
         mesh.tube(metal, [0, 0.6, -0.85], [0, 0.95, -0.85], 0.015, 5);
         mesh.tube(metal, [0, 0.95, -0.85], [0, 0.95, -0.7], 0.015, 5);
         for (const x of [-0.08, 0.08]) mesh.sphere(metal, [x, 0.7, -0.88], 0.025, 5);
-        context.withDetail('clawBathFittings', () => {
-            for (const side of [-1, 1])
-                mesh.tube(enamel, [side * 0.34, 0.6, -0.75], [side * 0.34, 0.6, 0.75], 0.025, 7);
-            for (const z of [-0.84, 0.84]) mesh.tube(enamel, [-0.34, 0.6, z], [0.34, 0.6, z], 0.025, 7);
-            for (const [x, z] of corners(0.25, 0.7)) {
-                mesh.sphere(metal, [x, 0.04, z], 0.05, 6);
-                mesh.tube(metal, [x, 0.03, z], [x * 1.25, 0.0, z * 1.1], 0.012, 4);
-            }
-            for (const x of [-0.08, 0.08]) {
-                mesh.tube(metal, [x, 0.7, -0.88], [x, 0.78, -0.88], 0.007, 4);
-                mesh.orientedBox(metal, [x, 0.78, -0.88], [0.07, 0.012, 0.012], [0, x > 0 ? 0.4 : -0.4, 0]);
-            }
-            mesh.cylinder(metal, [0, -0.86], 0.04, [0.6, 0.62], { segments: 8 });
-            mesh.torus(metal, [0, 0.52, 0.79], 0.025, 0.004, { axis: 'z' });
-            mesh.tube('chrome', [0, 0.52, 0.79], [0.0, 0.5, 0.77], 0.002, 3);
-        });
+        context.withDetail('clawBathFittings', () => drawClawBathDetails(context, enamel, metal));
         context.addBoxCollider({ x0: -0.37, z0: -0.87, x1: 0.37, z1: 0.87 });
     });
 
@@ -1039,6 +1106,26 @@ export const addBeanBag = (context: ChunkContext, placement: PropPlacement): voi
         context.addSurface(rectOf(-0.2, 0.0, 0.2, 0.35), 0.4, 'seat');
     });
 
+/** The finer parts of a fireplace, drawn only where detail allows. */
+const drawFireplaceDetails = (
+    context: ChunkContext,
+    stone: 'mahogany' | 'marbleWhite' | 'plasticWhite' | 'sandstone' | 'terracotta' | 'woodPanel',
+): void => {
+    const { mesh } = context;
+    mesh.tube(stone, [-0.8, 1.14, 0.3], [0.8, 1.14, 0.3], 0.012, 5);
+    mesh.roundedBox(stone, [-0.4, 0.95, 0.28], [0.4, 1.1, 0.288], 0.004, 1);
+    for (const x of [-0.62, 0.62]) mesh.roundedBox(stone, [x - 0.08, 0.15, 0.28], [x + 0.08, 1.0, 0.288], 0.004, 1);
+    mesh.roundedBox(stone, [-0.06, 0.88, 0.28], [0.06, 1.0, 0.296], 0.006, 1);
+    for (let bar = 0; bar < 7; bar++)
+        mesh.tube('metalDark', [-0.3 + bar * 0.1, 0.05, 0.2], [-0.3 + bar * 0.1, 0.3, 0.2], 0.005, 4);
+    for (const x of [-0.32, 0.32]) {
+        mesh.tube('metalDark', [x, 0.04, 0.0], [x, 0.22, 0.0], 0.012, 5);
+        mesh.sphere('brass', [x, 0.24, 0.0], 0.02, 6);
+    }
+    mesh.tube('metalDark', [-0.42, 0.06, 0.3], [0.42, 0.06, 0.3], 0.007, 4);
+    mesh.tube('metalDark', [-0.42, 0.12, 0.3], [0.42, 0.12, 0.3], 0.007, 4);
+};
+
 /** A fireplace set in a surround, its mantel holding what mantels hold, its grate cold. */
 export const addFireplace = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
@@ -1067,21 +1154,7 @@ export const addFireplace = (context: ChunkContext, placement: PropPlacement): v
                 true,
             );
         mesh.tube('metalDark', [-0.4, 0.3, 0.2], [0.4, 0.3, 0.2], 0.01, 4);
-        context.withDetail('fireplaceFittings', () => {
-            mesh.tube(stone, [-0.8, 1.14, 0.3], [0.8, 1.14, 0.3], 0.012, 5);
-            mesh.roundedBox(stone, [-0.4, 0.95, 0.28], [0.4, 1.1, 0.288], 0.004, 1);
-            for (const x of [-0.62, 0.62])
-                mesh.roundedBox(stone, [x - 0.08, 0.15, 0.28], [x + 0.08, 1.0, 0.288], 0.004, 1);
-            mesh.roundedBox(stone, [-0.06, 0.88, 0.28], [0.06, 1.0, 0.296], 0.006, 1);
-            for (let bar = 0; bar < 7; bar++)
-                mesh.tube('metalDark', [-0.3 + bar * 0.1, 0.05, 0.2], [-0.3 + bar * 0.1, 0.3, 0.2], 0.005, 4);
-            for (const x of [-0.32, 0.32]) {
-                mesh.tube('metalDark', [x, 0.04, 0.0], [x, 0.22, 0.0], 0.012, 5);
-                mesh.sphere('brass', [x, 0.24, 0.0], 0.02, 6);
-            }
-            mesh.tube('metalDark', [-0.42, 0.06, 0.3], [0.42, 0.06, 0.3], 0.007, 4);
-            mesh.tube('metalDark', [-0.42, 0.12, 0.3], [0.42, 0.12, 0.3], 0.007, 4);
-        });
+        context.withDetail('fireplaceFittings', () => drawFireplaceDetails(context, stone));
         context.addBoxCollider({ x0: -0.85, z0: -0.1, x1: 0.85, z1: 0.34 });
         context.addSurface(rectOf(-0.85, -0.08, 0.85, 0.32), 1.22, 'shelf');
     });
