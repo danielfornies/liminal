@@ -1,7 +1,7 @@
 import { furnitureOf } from '../../design/furnitureLooks';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SeededRandom } from '../../shared/random';
-import type { PropPlacement, PropPose, Vec2 } from '../../types/geometry';
+import type { PropPlacement, PropPose, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addSmallThing, type SmallThing } from './smallThings';
 
@@ -125,19 +125,53 @@ const leaveClutter = (context: ChunkContext, [from, to]: number[], hd: number): 
     }
 };
 
+/** The label holder, recessed grip and, on the top drawer, the cam lock of a desk drawer whose face is at `face`. */
+const drawerFront = (
+    context: ChunkContext,
+    [x0, x1]: Vec2,
+    [bottom, top]: Vec2,
+    face: number,
+    locked: boolean,
+): void => {
+    const { mesh } = context;
+    const middle = (x0 + x1) / 2;
+    mesh.box('darkPaint', [middle - 0.09, top - 0.062, face - 0.0005], [middle + 0.09, top - 0.02, face + 0.0005]);
+    context.withDetail(
+        'drawer-front',
+        () => {
+            mesh.box('chrome', [middle - 0.05, bottom + 0.035, face], [middle + 0.05, bottom + 0.07, face + 0.003]);
+            mesh.box(
+                'plasticWhite',
+                [middle - 0.044, bottom + 0.04, face + 0.003],
+                [middle + 0.044, bottom + 0.065, face + 0.0035],
+            );
+            if (locked) {
+                mesh.tube('brass', [x1 - 0.05, top - 0.04, face], [x1 - 0.05, top - 0.04, face + 0.006], 0.01, 7, true);
+                mesh.box(
+                    'darkPaint',
+                    [x1 - 0.053, top - 0.047, face + 0.006],
+                    [x1 - 0.047, top - 0.033, face + 0.0065],
+                );
+            }
+        },
+        true,
+    );
+};
+
 /** A pedestal of three drawers from `x0` to `x1` under a desk top, one of them now and then left pulled out. */
 const drawerPedestal = (context: ChunkContext, [x0, x1]: Vec2, hd: number, open: number, body: MaterialKey): void => {
     const { mesh, random } = context;
     mesh.box(body, [x0, 0.06, -hd + 0.06], [x1, 0.705, hd - 0.08], ['top']);
-    for (const { drawer, out } of [
+    for (const { drawer, out, index } of [
         [0.08, 0.36],
         [0.38, 0.53],
         [0.55, 0.69],
-    ].map((drawer, index) => ({ drawer, out: index === open ? random.range(0.18, 0.34) : 0 }))) {
+    ].map((drawer, index) => ({ drawer, index, out: index === open ? random.range(0.18, 0.34) : 0 }))) {
         const [bottom, top] = drawer;
         mesh.roundedBox(body, [x0 + 0.01, bottom, hd - 0.085 + out], [x1 - 0.01, top, hd - 0.06 + out], 0.006, 1);
         const middle = (x0 + x1) / 2;
         mesh.box('chrome', [middle - 0.07, top - 0.045, hd - 0.06 + out], [middle + 0.07, top - 0.03, hd - 0.04 + out]);
+        drawerFront(context, [x0, x1], [bottom, top], hd - 0.06 + out, index === 2);
         if (out > 0) {
             // The drawer's floor and sides run out to the back of its front.
             const front = hd - 0.085 + out;
@@ -146,6 +180,45 @@ const drawerPedestal = (context: ChunkContext, [x0, x1]: Vec2, hd: number, open:
                 mesh.box('metalDark', [x, bottom + 0.04, hd - 0.06], [x + 0.01, top - 0.04, front]);
             sheet(context, [middle, hd - 0.06 + out / 2], bottom + 0.04, random.range(-0.3, 0.3));
         }
+    }
+};
+
+/** What a desk has besides its top and legs: banded edges, a cable grommet, a modesty panel, caps and collars. */
+const deskDetail = (context: ChunkContext, style: DeskStyle, [hw, hd]: Vec2): void => {
+    const { mesh } = context;
+    for (const x of [-hw, hw]) mesh.box('rubber', [x - 0.002, 0.728, -hd + 0.01], [x + 0.002, 0.747, hd - 0.01]);
+    mesh.box('rubber', [-hw + 0.01, 0.728, -hd - 0.002], [hw - 0.01, 0.747, -hd + 0.002]);
+    if (style === 'pedestal' || style === 'twin' || style === 'tube') {
+        const x = context.random.chance(0.5) ? hw - 0.14 : -hw + 0.14;
+        mesh.cylinder('metalDark', [x, -hd + 0.1], 0.03, [0.755, 0.7575], { segments: 8 });
+        mesh.cylinder('darkPaint', [x, -hd + 0.1], 0.021, [0.7575, 0.758], { segments: 8 });
+        mesh.box('metalDark', [x - 0.012, 0.2, -hd + 0.035], [x + 0.012, 0.7, -hd + 0.05]);
+    }
+    if (style === 'pedestal' || style === 'twin') {
+        for (const x of [-hw + 0.035, hw - 0.035])
+            mesh.cylinder('rubber', [x, hd - 0.03], 0.02, [0, 0.012], { segments: 6 });
+        mesh.box('metalDark', [-hw + 0.05, 0.62, hd - 0.1], [hw - 0.05, 0.66, hd - 0.085], ['bottom']);
+    } else if (style === 'panel') {
+        for (const x of [-hw + 0.04, hw - 0.04]) {
+            mesh.box('rubber', [x - 0.03, 0, -hd + 0.05], [x + 0.03, 0.018, hd - 0.05]);
+            mesh.box('metalDark', [x - 0.035, 0.66, -hd + 0.08], [x + 0.035, 0.72, -hd + 0.14], ['top']);
+        }
+    } else if (style === 'tube') {
+        mesh.box('metalPaint', [-hw + 0.08, 0.32, -hd + 0.06], [hw - 0.08, 0.7, -hd + 0.075], ['top']);
+        for (const z of [-hd + 0.06, hd - 0.06]) {
+            mesh.box('metalDark', [-hw + 0.06, 0.675, z - 0.02], [hw - 0.06, 0.72, z + 0.02], ['top']);
+            for (const x of [-hw + 0.06, hw - 0.06]) mesh.sphere('rubber', [x, 0.014, z], 0.022, 6);
+        }
+    } else if (style === 'teacher') {
+        for (const x of [-hw + 0.08, hw - 0.08])
+            for (const z of [-hd + 0.08, hd - 0.08]) {
+                mesh.box('brass', [x - 0.036, 0.38, z - 0.036], [x + 0.036, 0.42, z + 0.036]);
+                mesh.box('brass', [x - 0.034, 0, z - 0.034], [x + 0.034, 0.012, z + 0.034]);
+            }
+    } else {
+        for (const slit of [0.1, 0.18, 0.26, 0.34])
+            mesh.box('darkPaint', [-hw + 0.04 + slit, 0.1, hd - 0.0605], [-hw + 0.052 + slit, 0.62, hd - 0.0595]);
+        mesh.box('darkPaint', [-hw + 0.04, 0, hd - 0.0605], [-hw + 0.5, 0.05, hd - 0.0595]);
     }
 };
 
@@ -226,6 +299,7 @@ export const addDesk = (
             for (const z of [-hd + 0.06, hd - 0.06])
                 mesh.tube('chrome', [-hw + 0.06, 0.2, z], [hw - 0.06, 0.2, z], 0.012, 6);
         }
+        context.withDetail('desk', () => deskDetail(context, style, [hw, hd]));
         // Cables off the back of the top down to the floor, or a leg propped on a folded sheet of card.
         if (random.chance(0.35)) {
             const x = random.range(-hw + 0.3, hw - 0.3);
@@ -272,7 +346,60 @@ const starBase = (context: ChunkContext, seat: number, material: MaterialKey = '
         mesh.sphere('rubber', [tip[0], 0.03, tip[1]], 0.03, 6);
         mesh.box(material, [tip[0] - 0.012, 0.05, tip[1] - 0.012], [tip[0] + 0.012, 0.09, tip[1] + 0.012]);
     }
+    mesh.cylinder(material, [0, 0], 0.052, [0.075, 0.1], { topRadius: 0.036, segments: 10 });
 };
+
+/** The telescoping shroud over a gas lift, the mechanism under the seat, and the levers and knobs that work it. */
+const chairMechanism = (context: ChunkContext, seat: number, material: MaterialKey = 'metalDark'): void => {
+    const { mesh } = context;
+    mesh.cylinder('rubber', [0, 0], 0.034, [0.2, 0.2 + (seat - 0.32) * 0.5], { segments: 6 });
+    mesh.cylinder('rubber', [0, 0], 0.028, [0.2 + (seat - 0.32) * 0.5, seat - 0.12], { segments: 6 });
+    mesh.box(material, [-0.1, seat - 0.16, -0.09], [0.1, seat - 0.12, 0.1], ['top']);
+    context.withDetail(
+        'mechanism',
+        () => {
+            mesh.tube('chrome', [0.1, seat - 0.14, 0.02], [0.21, seat - 0.15, 0.06], 0.004, 4);
+            mesh.sphere('rubber', [0.215, seat - 0.15, 0.062], 0.014, 5);
+            mesh.tube('chrome', [-0.1, seat - 0.14, -0.03], [-0.2, seat - 0.14, -0.03], 0.005, 4);
+            mesh.sphere('rubber', [-0.205, seat - 0.14, -0.03], 0.02, 6);
+        },
+        true,
+    );
+};
+
+/** Stitched seams across a seat's top, at `front` and `back`, as an upholsterer runs them. */
+const seatSeams = (context: ChunkContext, seat: number, half: number, [front, back]: Vec2): void =>
+    context.withDetail(
+        'seat-seams',
+        () => {
+            for (const z of [front, back])
+                context.mesh.box('darkPaint', [-half, seat, z], [half, seat + 0.003, z + 0.003]);
+        },
+        true,
+    );
+
+/** Seams down the front of a back tilted by `lean`, `local` metres off the face at its middle. */
+const backSeams = (
+    context: ChunkContext,
+    [x, y, z]: Vec3,
+    lean: number,
+    [wide, tall, deep]: Vec3,
+    columns: readonly number[],
+): void =>
+    context.withDetail(
+        'back-seams',
+        () => {
+            const out = deep / 2 + 0.002;
+            for (const column of columns)
+                context.mesh.orientedBox(
+                    'darkPaint',
+                    [x + column * wide, y - out * Math.sin(lean), z + out * Math.cos(lean)],
+                    [0.004, tall - 0.1, 0.003],
+                    [lean, 0, 0],
+                );
+        },
+        true,
+    );
 
 /** Arms on a swivel chair, a pad on a post each side. */
 const chairArms = (context: ChunkContext, seat: number, reach: number, pad: MaterialKey = 'rubber'): void => {
@@ -313,6 +440,9 @@ const drawTaskChair = (context: ChunkContext, mesh: boolean): void => {
     batch.orientedBox('metalDark', [0, seat + 0.04, -0.27], [0.06, 0.26, 0.025], [-0.25, 0, 0]);
     // Some have lost their arms to somebody who needed them more.
     if (random.chance(0.7)) chairArms(context, seat, 0.25);
+    chairMechanism(context, seat);
+    seatSeams(context, seat, 0.19, [0.17, -0.15]);
+    if (!mesh) backSeams(context, [0, seat + 0.28, -0.29], lean, [0.42, tall, 0.07], [-0.12, 0.12]);
     starBase(context, seat);
     context.addCircleCollider([0, 0], 0.3);
     context.addSeat([0, seat, 0.02]);
@@ -340,6 +470,39 @@ const drawExecutiveChair = (context: ChunkContext): void => {
         );
         mesh.tube('chrome', [side * 0.27, seat - 0.05, -0.05], [side * 0.31, seat + 0.14, -0.05], 0.014, 6);
     }
+    chairMechanism(context, seat, 'chrome');
+    seatSeams(context, seat, 0.23, [0.2, -0.2]);
+    backSeams(context, [0, seat + 0.36, -0.3], lean, [0.5, 0.56, 0.1], [-0.2, -0.1, 0, 0.1, 0.2]);
+    context.withDetail(
+        'tufting',
+        () => {
+            for (const column of [-0.15, 0, 0.15])
+                for (const row of [-0.14, 0.04, 0.2]) {
+                    const out = 0.052;
+                    mesh.sphere(
+                        'chrome',
+                        [
+                            column,
+                            seat + 0.36 + row * Math.cos(lean) - out * Math.sin(lean),
+                            -0.3 + row * Math.sin(lean) + out * Math.cos(lean),
+                        ],
+                        0.011,
+                        5,
+                    );
+                }
+            for (const x of [-0.06, 0.06])
+                mesh.tube(
+                    'chrome',
+                    [x, seat + 0.58, -0.3 + lean * 0.3],
+                    [x, seat + 0.62, -0.29 + lean * 0.25],
+                    0.007,
+                    4,
+                );
+        },
+        true,
+    );
+    for (const side of [-1, 1])
+        mesh.box('chrome', [side * 0.31 - 0.042, seat + 0.2, -0.205], [side * 0.31 + 0.042, seat + 0.208, -0.19]);
     starBase(context, seat, 'chrome', 0.32);
     context.addCircleCollider([0, 0], 0.33);
     context.addSeat([0, seat, 0.02]);
@@ -359,6 +522,26 @@ const drawVisitorChair = (context: ChunkContext): void => {
         mesh.tube('chrome', [x, 0.43, back - 0.02], [x - 0.0, 0.62, back - 0.06], 0.011, 6);
     }
     for (const z of [front, back]) mesh.tube('chrome', [-0.19, 0.14, z], [0.19, 0.14, z], 0.009, 6);
+    context.withDetail(
+        'visitor-shell',
+        () => {
+            for (const x of [-0.19, 0.19]) {
+                mesh.sphere('rubber', [x, 0.008, front], 0.016, 5);
+                mesh.sphere('rubber', [x, 0.008, back], 0.016, 5);
+                mesh.sphere('chrome', [x, 0.436, back + 0.01], 0.011, 5);
+                mesh.sphere('chrome', [x, 0.466, front - 0.04], 0.009, 5);
+            }
+            for (const slot of [-0.1, 0, 0.1])
+                mesh.orientedBox(
+                    'darkPaint',
+                    [slot, 0.74 + 0.0019, -0.22 + 0.0158],
+                    [0.012, 0.1, 0.003],
+                    [-0.12, 0, 0],
+                );
+            mesh.box('plasticWhite', [-0.05, 0.4, 0.17], [0.05, 0.43, 0.173], ['n']);
+        },
+        true,
+    );
     context.addCircleCollider([0, 0], 0.27);
     context.addSeat([0, 0.465, 0.0]);
     context.addSurface({ x0: -0.18, z0: -0.14, x1: 0.18, z1: 0.18 }, 0.465, 'seat');
@@ -379,6 +562,10 @@ const drawWoodenChair = (context: ChunkContext): void => {
     }
     mesh.box('teak', [-0.2, 0.86, -0.19], [0.2, 0.9, -0.14]);
     for (const z of [0.17, -0.17]) mesh.box('teak', [-0.19, 0.12, z - 0.012], [0.19, 0.145, z + 0.012]);
+    for (const z of [0.17, -0.17]) mesh.box('teak', [-0.17, 0.37, z - 0.012], [0.17, 0.43, z + 0.012], ['top']);
+    for (const x of [-0.19, 0.19]) {
+        mesh.box('teak', [x - 0.012, 0.37, -0.17], [x + 0.012, 0.43, 0.17], ['top']);
+    }
     context.addCircleCollider([0, 0], 0.27);
     context.addSeat([0, 0.465, 0.0]);
     context.addSurface({ x0: -0.18, z0: -0.14, x1: 0.18, z1: 0.18 }, 0.465, 'seat');
@@ -402,7 +589,18 @@ const drawStool = (context: ChunkContext): void => {
     for (let leg = 0; leg < 4; leg++) {
         const angle = (leg / 4) * Math.PI * 2 + 0.4;
         mesh.tube('metalDark', [0, seat - 0.06, 0], [Math.cos(angle) * 0.26, 0.02, Math.sin(angle) * 0.26], 0.012, 5);
+        mesh.sphere('rubber', [Math.cos(angle) * 0.26, 0.015, Math.sin(angle) * 0.26], 0.02, 5);
     }
+    mesh.cylinder('chrome', [0, 0], 0.03, [seat - 0.2, seat - 0.15], { segments: 8 });
+    mesh.cylinder('chrome', [0, 0], 0.185, [seat - 0.056, seat - 0.05], { segments: 10 });
+    context.withDetail(
+        'stool',
+        () => {
+            mesh.box('darkPaint', [-0.15, seat, -0.002], [0.15, seat + 0.003, 0.002]);
+            mesh.box('darkPaint', [-0.002, seat, -0.15], [0.002, seat + 0.003, 0.15]);
+        },
+        true,
+    );
     context.addCircleCollider([0, 0], 0.26);
     context.addSeat([0, seat, 0]);
     context.addSurface({ x0: -0.13, z0: -0.13, x1: 0.13, z1: 0.13 }, seat, 'seat');
@@ -418,6 +616,45 @@ export const addOfficeChair = (context: ChunkContext, placement: PropPlacement, 
         else if (make === 'stool') drawStool(context);
         else drawTaskChair(context, make === 'mesh');
     });
+
+/** The knobs and badges of a screen, and the key gaps, feet and buttons of the keyboard and mouse before it. */
+const monitorDetail = (
+    context: ChunkContext,
+    kind: 'crt' | 'flat' | 'gone',
+    casing: MaterialKey,
+    top: number,
+): void => {
+    const { mesh } = context;
+    if (kind === 'crt') {
+        for (const x of [0.1, 0.135])
+            mesh.tube('metalDark', [x, top + 0.075, 0.1], [x, top + 0.075, 0.12], 0.01, 6, true);
+        mesh.box('chrome', [-0.03, top + 0.082, 0.112], [0.03, top + 0.088, 0.114]);
+    } else if (kind === 'flat') {
+        for (const x of [0.12, 0.15, 0.18, 0.21])
+            mesh.box('chrome', [x - 0.008, top + 0.152, -0.009], [x + 0.008, top + 0.158, -0.006]);
+        mesh.box('chrome', [-0.03, top + 0.152, -0.009], [0.03, top + 0.157, -0.006]);
+        mesh.box('metalDark', [-0.04, top + 0.15, -0.075], [0.04, top + 0.2, -0.05]);
+    }
+    for (const x of [-0.21, 0.21]) mesh.box('rubber', [x - 0.012, top, 0.21], [x + 0.012, top + 0.006, 0.23]);
+    mesh.box(casing, [0.3, top + 0.03, 0.285], [0.36, top + 0.0305, 0.287]);
+    context.withDetail(
+        'key-gaps',
+        () => {
+            for (let row = 0; row < 3; row++)
+                for (let gap = 0; gap < 5; gap++) {
+                    const x = -0.16 + gap * 0.08;
+                    if (x > 0.2 - row * 0.02) continue;
+
+                    mesh.box(
+                        'darkPaint',
+                        [x, top + 0.0385, 0.225 + row * 0.033],
+                        [x + 0.003, top + 0.0405, 0.251 + row * 0.033],
+                    );
+                }
+        },
+        true,
+    );
+};
 
 /** A beige CRT and keyboard on a desk top, screen facing +z, or now and then a flat panel in its place. */
 export const addCrtMonitor = (context: ChunkContext, placement: PropPlacement, isOn: boolean): void =>
@@ -476,6 +713,7 @@ export const addCrtMonitor = (context: ChunkContext, placement: PropPlacement, i
         if (random.chance(0.5)) mesh.box('fabricDark', [0.26, top, 0.2], [0.42, top + 0.004, 0.36]);
         mesh.roundedBox(casing, [0.3, top, 0.24], [0.36, top + 0.03, 0.33], 0.014, 1);
         mesh.tube('rubber', [0.33, top + 0.012, 0.24], [0.2, top + 0.012, 0.0], 0.004, 4);
+        context.withDetail('monitor', () => monitorDetail(context, kind, casing, top));
     });
 
 /** A pinned thing on a partition: a note, a calendar, a photograph, a printed rota. */
@@ -551,6 +789,27 @@ export const addWorkstation = (context: ChunkContext, placement: PropPlacement, 
             mesh.box('metalPaint', [x0, 1.18, -half + 0.07], [x1, 1.5, -half + 0.4], ['n']);
             mesh.box('metalDark', [x0 + 0.02, 1.2, -half + 0.4], [x1 - 0.02, 1.48, -half + 0.405]);
         }
+        context.withDetail('cubicle', () => {
+            mesh.box('metalPaint', [-half + 0.2, 0.78, -half + 0.07], [half - 0.2, 0.84, -half + 0.082]);
+            for (const x of [-0.35, 0.35]) {
+                mesh.box('plasticWhite', [x - 0.045, 0.79, -half + 0.082], [x + 0.045, 0.83, -half + 0.085]);
+                for (const dx of [-0.015, 0.015])
+                    mesh.box(
+                        'darkPaint',
+                        [x + dx - 0.004, 0.803, -half + 0.085],
+                        [x + dx + 0.004, 0.817, -half + 0.0855],
+                    );
+            }
+            for (const x of [-half + 0.06, 0, half - 0.03]) {
+                mesh.box('rubber', [x - 0.02, 0, -half + 0.055], [x + 0.02, 0.012, -half + 0.075]);
+                for (const y of [height - 0.3, 1.0])
+                    mesh.tube('chrome', [x, y, -half + 0.07], [x, y, -half + 0.095], 0.004, 4);
+            }
+            if (sidePanel) {
+                mesh.box('metalDark', [-half - 0.005, 0.08, sideEnd - 0.03], [-half + 0.065, height, sideEnd]);
+                mesh.box('rubber', [-half + 0.01, 0, sideEnd - 0.04], [-half + 0.05, 0.012, -half + 0.1]);
+            }
+        });
         if (sidePanel) context.addBoxCollider({ x0: -half, z0: -half, x1: -half + 0.06, z1: sideEnd });
         context.addBoxCollider({ x0: -half, z0: -half, x1: half, z1: -half + 0.06 });
         const depth = random.range(0.7, 0.8);
@@ -606,6 +865,17 @@ const drawFilingCabinet = (context: ChunkContext): void => {
             mesh.orientedBox('plasticWhite', [0.05, y + 0.2, 0.3 + out / 2], [0.015, 0.2, out - 0.06], [-0.2, 0, 0]);
         }
         mesh.roundedBox(body, [-0.22, y, 0.28 + out], [0.22, y + 0.3, 0.305 + out], 0.008, 1);
+        if (drawer < drawers - 1) mesh.box('darkPaint', [-0.225, y + 0.3, 0.2895], [0.225, y + 0.315, 0.2905]);
+        if (grips === 'bar') mesh.box('darkPaint', [-0.095, y + 0.185, 0.3045 + out], [0.095, y + 0.22, 0.3055 + out]);
+        if (drawer === drawers - 1)
+            context.withDetail(
+                `lock${drawer}`,
+                () => {
+                    mesh.tube('chrome', [0.15, y + 0.26, 0.305 + out], [0.15, y + 0.26, 0.312 + out], 0.01, 7, true);
+                    mesh.box('darkPaint', [0.1475, y + 0.254, 0.312 + out], [0.1525, y + 0.266, 0.3125 + out]);
+                },
+                true,
+            );
         if (grips === 'bar') {
             mesh.box('chrome', [-0.08, y + 0.2, 0.305 + out], [0.08, y + 0.215, 0.33 + out]);
             for (const x of [-0.08, 0.065])
@@ -617,9 +887,31 @@ const drawFilingCabinet = (context: ChunkContext): void => {
             [0.05, y + 0.275, 0.31 + out],
             grips === 'tab' ? ['n'] : [],
         );
-        if (random.chance(0.8))
+        if (random.chance(0.8)) {
             mesh.box('plasticWhite', [-0.042, y + 0.242, 0.306 + out], [0.042, y + 0.268, 0.311 + out], ['n']);
+            context.withDetail(
+                `label${drawer}`,
+                () => {
+                    for (const [line, length] of [
+                        [0.258, 0.07],
+                        [0.248, 0.045],
+                    ] as const)
+                        mesh.box(
+                            'darkPaint',
+                            [-0.034, y + line, 0.311 + out],
+                            [-0.034 + length, y + line + 0.004, 0.3115 + out],
+                        );
+                },
+                true,
+            );
+        }
     }
+    context.withDetail('cabinet-feet', () => {
+        for (const x of [-0.19, 0.19])
+            for (const z of [-0.26, 0.25]) mesh.box('rubber', [x - 0.02, 0, z - 0.02], [x + 0.02, 0.012, z + 0.02]);
+        for (const x of [-0.2315, 0.2315])
+            mesh.box('darkPaint', [x - 0.0005, 0.06, -0.28], [x + 0.0005, height - 0.02, -0.275]);
+    });
     context.addSurface({ x0: -0.2, z0: -0.27, x1: 0.2, z1: 0.25 }, height + 0.01, 'table');
     context.addBoxCollider({ x0: -0.23, z0: -0.3, x1: 0.23, z1: reach });
 };
@@ -642,6 +934,36 @@ const drawCupboard = (context: ChunkContext): void => {
             'chrome',
             [side * 0.03 - 0.008, height * 0.5 - 0.1, 0.285 + out],
             [side * 0.03 + 0.008, height * 0.5 + 0.1, 0.3 + out],
+        );
+        context.withDetail(
+            `door${side}`,
+            () => {
+                const hinge = side < 0 ? x0 + 0.004 : x1 - 0.004;
+                for (const y of [0.12, height * 0.5, height - 0.1])
+                    mesh.tube('chrome', [hinge, y - 0.03, 0.285 + out], [hinge, y + 0.03, 0.285 + out], 0.007, 5);
+                for (let louvre = 0; louvre < 4; louvre++)
+                    mesh.box(
+                        'darkPaint',
+                        [x0 + 0.05, 0.1 + louvre * 0.025, 0.285 + out],
+                        [x1 - 0.05, 0.11 + louvre * 0.025, 0.2865 + out],
+                    );
+                if (side > 0) {
+                    mesh.tube(
+                        'brass',
+                        [0.1, height * 0.5, 0.285 + out],
+                        [0.1, height * 0.5, 0.292 + out],
+                        0.01,
+                        7,
+                        true,
+                    );
+                    mesh.box(
+                        'darkPaint',
+                        [0.0975, height * 0.5 - 0.006, 0.292 + out],
+                        [0.1025, height * 0.5 + 0.006, 0.2925 + out],
+                    );
+                }
+            },
+            true,
         );
     }
     if (height < 1.4) context.addSurface({ x0: -0.2, z0: -0.27, x1: 0.2, z1: 0.23 }, height + 0.01, 'table');
@@ -689,6 +1011,23 @@ export const addWaterCooler = (context: ChunkContext, placement: PropPlacement):
                 [0.06, 0.5, 0.163],
                 ['n'],
             );
+        context.withDetail('cooler', () => {
+            for (const x of [-0.12, 0.12])
+                for (const z of [-0.12, 0.12]) mesh.cylinder('rubber', [x, z], 0.022, [0, 0.014], { segments: 6 });
+            mesh.box('toyBlue', [0.035, 0.845, 0.15], [0.065, 0.86, 0.162]);
+            mesh.box('plasticRed', [-0.065, 0.845, 0.15], [-0.035, 0.86, 0.162]);
+            for (let slat = 0; slat < 4; slat++)
+                mesh.box('darkPaint', [-0.085 + slat * 0.045, 0.665, 0.1405], [-0.065 + slat * 0.045, 0.675, 0.2195]);
+            for (const x of [-0.1615, 0.1615])
+                for (let slot = 0; slot < 4; slot++)
+                    mesh.box(
+                        'darkPaint',
+                        [x - 0.0005, 0.2 + slot * 0.04, -0.08],
+                        [x + 0.0005, 0.215 + slot * 0.04, 0.08],
+                    );
+            mesh.tube('rubber', [0.1, 0.1, -0.16], [0.18, 0.05, -0.3], 0.006, 4);
+            mesh.box('plasticWhite', [-0.1, 0.02, 0.16], [0.1, 0.06, 0.164], ['n']);
+        });
         if (mains) {
             mesh.roundedBox(
                 'chrome',
@@ -708,6 +1047,11 @@ export const addWaterCooler = (context: ChunkContext, placement: PropPlacement):
             mesh.cylinder('bottle', [0, 0.3], 0.11, [0, 0.38], { segments: 10 });
             context.addCircleCollider([0, 0.3], 0.11);
         }
+        if (state === 'full' || state === 'low')
+            context.withDetail('bottle-label', () => {
+                mesh.cylinder('plasticWhite', [0, 0], 0.1415, [1.25, 1.29], { segments: 14, capped: false });
+                mesh.cylinder('toyBlue', [0, 0], 0.1417, [1.265, 1.275], { segments: 14, capped: false });
+            });
         if (state === 'full' || state === 'low')
             mesh.lathe(
                 'bottle',
@@ -830,6 +1174,38 @@ export const addConferenceTable = (context: ChunkContext, placement: PropPlaceme
             }
             mesh.box('metalDark', [-half + 0.6, 0.4, -0.04], [half - 0.6, 0.46, 0.04]);
         }
+        context.withDetail('table-fittings', () => {
+            const thick = style === 'trestle' ? 0.04 : 0.045;
+            for (const sign of [-1, 1]) {
+                mesh.box(
+                    'rubber',
+                    [sign * half - 0.002, top - thick + 0.006, -wide + 0.02],
+                    [sign * half + 0.002, top - 0.006, wide - 0.02],
+                );
+            }
+            for (const x of [-half * 0.45, 0, half * 0.45]) {
+                mesh.box('metalDark', [x - 0.07, top, -0.04], [x + 0.07, top + 0.005, 0.04]);
+                mesh.box('chrome', [x - 0.07, top, -0.042], [x + 0.07, top + 0.007, -0.04]);
+                for (const dx of [-0.03, 0, 0.03])
+                    mesh.box('darkPaint', [x + dx - 0.007, top + 0.005, -0.01], [x + dx + 0.007, top + 0.0056, 0.01]);
+            }
+            if (style === 'pedestal') {
+                for (const x of [-half + 0.6, half - 0.6]) {
+                    mesh.box('chrome', [x - 0.21, top - 0.05, -0.26], [x + 0.21, top - 0.045, 0.26]);
+                }
+            } else if (style === 'boat') {
+                for (const x of [-half + 0.7, half - 0.7]) {
+                    mesh.cylinder('chrome', [x, 0], 0.16, [top - 0.07, top - 0.045], { segments: 10 });
+                    mesh.cylinder('chrome', [x, 0], 0.15, [0.04, 0.07], { segments: 10 });
+                }
+            } else if (style === 'trestle') {
+                for (const x of [-half + 0.5, half - 0.5])
+                    for (const z of [-wide + 0.1, wide - 0.1]) {
+                        mesh.box('metalDark', [x - 0.045, 0, z - 0.045], [x + 0.045, 0.02, z + 0.045]);
+                        mesh.box('brass', [x - 0.012, top - 0.08, z - 0.012], [x + 0.012, top - 0.04, z + 0.012]);
+                    }
+            }
+        });
         context.addBoxCollider({ x0: -half, z0: -wide, x1: half, z1: wide });
         // The middle of the table holds what a meeting needs; the strips either side stay free for what is left.
         tableCentre(context, half, top);
@@ -895,6 +1271,18 @@ export const addBoxStack = (context: ChunkContext, placement: PropPlacement, loo
                     return;
                 }
                 const lidTop = y + 0.31 + lid;
+                context.withDetail(
+                    `archive${level}`,
+                    () => {
+                        mesh.box('darkPaint', [0.1, y + 0.18, 0.1905], [0.2, y + 0.2, 0.1915]);
+                        mesh.box('darkPaint', [0.1, y + 0.145, 0.1905], [0.17, y + 0.16, 0.1915]);
+                        mesh.box('plasticRed', [-0.2, y + 0.04, 0.19], [-0.12, y + 0.075, 0.1912]);
+                        for (const x of [-0.24, 0.24])
+                            mesh.box('darkPaint', [x - 0.0015, y + 0.13, -0.06], [x + 0.0015, y + 0.2, 0.06]);
+                        mesh.box('darkPaint', [-0.25, y + 0.22 + lid, 0.1995], [0.25, y + 0.225 + lid, 0.2005]);
+                    },
+                    true,
+                );
                 mesh.box('cardboard', [-0.24, y, -0.19], [0.24, y + 0.26, 0.19], level ? [] : ['bottom']);
                 mesh.roundedBox('cardboard', [-0.25, y + 0.22 + lid, -0.2], [0.25, lidTop, 0.2], 0.008, 1);
                 for (const x of [-0.25, 0.25])
@@ -948,6 +1336,12 @@ export const addWasteBin = (context: ChunkContext, placement: PropPlacement): vo
                 topRadius: 0.12,
             });
             mesh.box('metalDark', [-0.04, 0, 0.14], [0.04, 0.03, 0.2]);
+            context.withDetail('pedal-bin', () => {
+                mesh.tube('metalDark', [0, 0.03, 0.15], [0, 0.4 * height + 0.03, 0.14], 0.004, 4);
+                mesh.box('chrome', [-0.05, height + 0.1, 0.1], [0.05, height + 0.12, 0.155]);
+                mesh.sphere('metalDark', [0, height + 0.16, 0], 0.016, 5);
+                mesh.cylinder('metalDark', [0, 0], 0.15, [0, 0.012], { segments: 10 });
+            });
             context.addCircleCollider([0, 0], 0.16);
             return;
         } else {
@@ -962,6 +1356,30 @@ export const addWasteBin = (context: ChunkContext, placement: PropPlacement): vo
             );
             mesh.torus('metalDark', [0, height, 0], 0.15, 0.008, { axis: 'y' });
         }
+        context.withDetail('bin', () => {
+            if (kind === 'wire') {
+                mesh.torus('metalDark', [0, height, 0], 0.15, 0.004, { axis: 'y' });
+                for (const angle of [0.4, 2.0, 3.6, 5.2])
+                    mesh.tube(
+                        'metalDark',
+                        [0, 0.02, 0],
+                        [Math.cos(angle) * 0.13, 0.02, Math.sin(angle) * 0.13],
+                        0.003,
+                        3,
+                    );
+            } else if (kind === 'square') {
+                for (const x of [-0.12, 0.12]) mesh.box('rubber', [x - 0.015, 0, -0.1], [x + 0.015, 0.012, 0.1]);
+                mesh.box('darkPaint', [-0.09, height - 0.09, 0.12], [0.09, height - 0.06, 0.1215]);
+                mesh.box('metalDark', [-0.14, height - 0.02, -0.12], [0.14, height, -0.1]);
+            } else {
+                mesh.cylinder('metalDark', [0, 0], 0.152, [0.01, 0.03], { segments: 10 });
+                for (const rib of [0.35, 0.6])
+                    mesh.cylinder('darkPaint', [0, 0], 0.1515, [height * rib - 0.004, height * rib + 0.004], {
+                        segments: 10,
+                    });
+                mesh.cylinder('plasticWhite', [0, 0], 0.139, [height - 0.02, height], { segments: 10, capped: false });
+            }
+        });
         for (let wad = 0; wad < random.integer(0, 3); wad++)
             mesh.sphere('plasticWhite', [random.range(-0.08, 0.08), height + 0.01, random.range(-0.08, 0.08)], 0.06, 5);
         for (let wad = 0; wad < random.integer(0, 4); wad++)
@@ -982,6 +1400,30 @@ export const addPaperSpill = (context: ChunkContext, placement: PropPlacement): 
                 random.range(-Math.PI, Math.PI),
                 random.chance(0.15) ? 'cardboard' : stock,
             );
+        context.withDetail(
+            'spill',
+            () => {
+                const { random: own } = context;
+                for (let index = 0; index < own.integer(3, 6); index++) {
+                    const [x, z] = [own.range(-0.45, 0.45), own.range(-0.45, 0.45)];
+                    const yaw = own.range(-Math.PI, Math.PI);
+                    const y = 0.004 + index * 0.0012;
+                    mesh.orientedBox('plasticWhite', [x, y, z], [0.21, 0.002, 0.297], [0, yaw, 0]);
+                    for (const along of [-0.1, -0.05, 0, 0.05, 0.1])
+                        mesh.orientedBox(
+                            'darkPaint',
+                            [x + Math.sin(yaw) * along, y + 0.0014, z + Math.cos(yaw) * along],
+                            [0.15, 0.0008, 0.006],
+                            [0, yaw, 0],
+                        );
+                }
+                mesh.cylinder('plasticWhite', [own.range(-0.3, 0.3), own.range(-0.3, 0.3)], 0.035, [0.001, 0.07], {
+                    segments: 7,
+                    capped: false,
+                });
+            },
+            true,
+        );
         // An empty folder or two lying among them.
         for (let folder = 0; folder < random.integer(0, 2); folder++)
             mesh.orientedBox(
@@ -1032,6 +1474,26 @@ export const addReceptionCounter = (context: ChunkContext, placement: PropPlacem
             mesh.box('glass', [x - 0.5, ledge + 0.1, 0.27], [x + 0.5, ledge + 0.55, 0.275]);
             mesh.box('metalDark', [x - 0.5, ledge, 0.24], [x + 0.5, ledge + 0.1, 0.3]);
         }
+        context.withDetail('reception', () => {
+            const panels = Math.max(2, Math.round(length / 0.65));
+            for (let panel = 1; panel < panels; panel++) {
+                const x = -half + (panel * length) / panels;
+                mesh.box('darkPaint', [x - 0.004, 0.09, 0.5], [x + 0.004, ledge - 0.05, 0.502]);
+            }
+            mesh.tube('brass', [-half + 0.1, 0.12, 0.54], [half - 0.1, 0.12, 0.54], 0.02, 6);
+            for (const x of [-half + 0.1, 0, half - 0.1])
+                mesh.tube('brass', [x, 0.12, 0.47], [x, 0.12, 0.54], 0.012, 5);
+            mesh.box('brass', [-half - 0.031, ledge - 0.036, 0.1], [half + 0.031, ledge - 0.008, 0.101]);
+            mesh.box('metalDark', [-half + 0.15, 0.62, -0.5], [half - 0.15, 0.65, 0.1], ['top']);
+            if (bell)
+                mesh.tube(
+                    'chrome',
+                    [bell * (half - 0.3), ledge + 0.025, 0.3],
+                    [bell * (half - 0.3), ledge + 0.04, 0.3],
+                    0.006,
+                    4,
+                );
+        });
         const free = bell
             ? [bell < 0 ? -half + 0.5 : -half + 0.1, bell < 0 ? half - 0.1 : half - 0.5]
             : [-half + 0.1, half - 0.1];
@@ -1054,6 +1516,14 @@ export const addPhotocopier = (context: ChunkContext, placement: PropPlacement):
             mesh.box('metalDark', [-0.18, 0.86, 0.2], [0.1, 0.9, 0.205], ['n']);
             mesh.box('plasticWhite', [-0.17, 0.755, 0.2], [0.09, 0.762, 0.38 + (jammed ? 0.1 : 0)]);
             mesh.box('plasticWhite', [0.19, 0.755, -0.12], [0.31, 0.755 + random.range(0.05, 0.2), 0.1], ['bottom']);
+            context.withDetail('printer', () => {
+                for (let key = 0; key < 4; key++)
+                    mesh.box('plasticWhite', [-0.15 + key * 0.04, 0.9, 0.2], [-0.125 + key * 0.04, 0.915, 0.206]);
+                mesh.box('screen', [-0.17, 0.925, 0.2], [-0.05, 0.94, 0.205]);
+                mesh.box('metalDark', [-0.2, 0.755, 0.2], [0.12, 0.775, 0.203]);
+                mesh.tube('rubber', [-0.15, 0.78, -0.2], [-0.2, 0.3, -0.26], 0.006, 4);
+                for (const x of [-0.31, 0.31]) mesh.box('rubber', [x - 0.02, 0, -0.24], [x + 0.02, 0.012, 0.24]);
+            });
             context.addSurface({ x0: 0.16, z0: -0.2, x1: 0.32, z1: 0.2 }, 0.755, 'table');
             context.addBoxCollider({ x0: -0.36, z0: -0.26, x1: 0.36, z1: 0.26 });
             return;
@@ -1080,6 +1550,25 @@ export const addPhotocopier = (context: ChunkContext, placement: PropPlacement):
             sheet(context, [random.range(-0.1, 0.1), 0.45], 0.19, random.range(-0.3, 0.3));
             mesh.box('signalRed', [0.24, 0.8, 0.3], [0.28, 0.82, 0.305], ['n']);
         }
+        context.withDetail('copier', () => {
+            for (const y of [0.15, 0.36, 0.57]) {
+                mesh.box('chrome', [-0.08, y + 0.1, 0.31], [0.08, y + 0.115, 0.325]);
+                mesh.box('darkPaint', [-0.12, y + 0.14, 0.3095], [0.12, y + 0.16, 0.3105]);
+            }
+            for (let key = 0; key < 8; key++)
+                mesh.box(
+                    'plasticWhite',
+                    [0.12 + (key % 4) * 0.035, 0.915 + Math.floor(key / 4) * 0.035, 0.31],
+                    [0.145 + (key % 4) * 0.035, 0.935 + Math.floor(key / 4) * 0.035, 0.317],
+                );
+            mesh.box('plasticYellow', [0.255, 0.98, 0.31], [0.285, 0.99, 0.314]);
+            for (let slot = 0; slot < 5; slot++)
+                mesh.box('darkPaint', [0.351, 0.45 + slot * 0.05, -0.15], [0.352, 0.46 + slot * 0.05, 0.15]);
+            for (const x of [-0.3, 0.3]) mesh.sphere('rubber', [x, 0.03, 0.22], 0.03, 6);
+            for (const x of [-0.3, 0.3]) mesh.sphere('rubber', [x, 0.03, -0.22], 0.03, 6);
+            mesh.tube('rubber', [0.2, 0.2, -0.3], [0.3, 0.05, -0.45], 0.007, 4);
+            mesh.box('plasticWhite', [-0.34, 0.8, 0.0], [-0.348, 0.84, 0.2]);
+        });
         context.addSurface(
             raised ? { x0: -0.3, z0: 0.0, x1: 0.3, z1: 0.26 } : { x0: -0.28, z0: -0.22, x1: 0.28, z1: 0.26 },
             raised ? 0.868 : 0.91,
@@ -1096,6 +1585,16 @@ export const addRoundTable = (context: ChunkContext, placement: PropPlacement, r
         mesh.cylinder(material, [0, 0], radius, [0.715, 0.755], { segments: 16 });
         mesh.cylinder('metalDark', [0, 0], 0.06, [0.06, 0.715], { segments: 8 });
         mesh.cylinder('metalDark', [0, 0], 0.3, [0, 0.06], { segments: 10 });
+        mesh.cylinder('chrome', [0, 0], 0.08, [0.06, 0.09], { segments: 10 });
+        mesh.cylinder('chrome', [0, 0], 0.075, [0.66, 0.715], { segments: 10 });
+        context.withDetail('round-table', () => {
+            mesh.cylinder('rubber', [0, 0], radius + 0.003, [0.725, 0.75], { segments: 18, capped: false });
+            for (let foot = 0; foot < 3; foot++) {
+                const angle = (foot / 3) * Math.PI * 2 + 0.5;
+                mesh.sphere('rubber', [Math.cos(angle) * 0.27, 0.012, Math.sin(angle) * 0.27], 0.016, 5);
+                mesh.tube('metalDark', [0, 0.69, 0], [Math.cos(angle) * 0.3, 0.7, Math.sin(angle) * 0.3], 0.01, 4);
+            }
+        });
         const reach = radius * 0.62;
         context.addSurface({ x0: -reach, z0: -reach, x1: reach, z1: reach }, 0.755, 'table');
         context.addCircleCollider([0, 0], radius);
@@ -1144,6 +1643,23 @@ export const addWaitingBench = (context: ChunkContext, placement: PropPlacement,
             context.addSeat([x, 0.38, 0.0], { span: 0.2 });
             context.addSurface({ x0: x - 0.18, z0: -0.14, x1: x + 0.18, z1: 0.18 }, 0.38, 'seat');
         }
+        context.withDetail(
+            'bench',
+            () => {
+                for (let post = 0; post <= seats; post++) {
+                    const x = -half + post * pitch;
+                    mesh.tube('chrome', [x, 0.38, 0.0], [x, 0.5, 0.0], 0.012, 5);
+                    mesh.box('chrome', [x - 0.025, 0.5, -0.12], [x + 0.025, 0.525, 0.15]);
+                }
+                for (const x of [-half + 0.08, half - 0.08]) {
+                    mesh.cylinder('rubber', [x, -0.12], 0.02, [0, 0.01], { segments: 6 });
+                    mesh.cylinder('rubber', [x, 0.12], 0.02, [0, 0.01], { segments: 6 });
+                }
+                for (let bolt = 0; bolt < seats * 2; bolt++)
+                    mesh.sphere('chrome', [-half + 0.1 + bolt * (pitch / 2), 0.34, 0.121], 0.008, 4);
+            },
+            true,
+        );
         context.addBoxCollider({ x0: -half, z0: -0.2, x1: half, z1: 0.2 });
     });
 
@@ -1165,6 +1681,18 @@ export const addMailTrolley = (context: ChunkContext, placement: PropPlacement):
         mesh.tube('chrome', [hw - 0.02, 0.9, -hd + 0.02], [hw - 0.02, 0.9, hd - 0.02], 0.012, 6);
         for (const x of [-hw + 0.02, hw - 0.02])
             for (const z of [-hd + 0.02, hd - 0.02]) mesh.sphere('rubber', [x, 0.04, z], 0.04, 6);
+        context.withDetail('mail-trolley', () => {
+            for (const x of [-hw + 0.02, hw - 0.02])
+                for (const z of [-hd + 0.02, hd - 0.02]) {
+                    mesh.box('metalDark', [x - 0.02, 0.04, z - 0.02], [x + 0.02, 0.05, z + 0.02]);
+                    mesh.tube('chrome', [x, 0.02, z], [x, 0.05, z], 0.006, 4);
+                }
+            mesh.tube('rubber', [-0.2, 0.9, hd - 0.02], [0.2, 0.9, hd - 0.02], 0.016, 5);
+            mesh.box('plasticWhite', [-0.1, 0.835, hd], [0.1, 0.86, hd + 0.002]);
+            mesh.box('darkPaint', [-0.08, 0.842, hd + 0.002], [0.06, 0.848, hd + 0.0025]);
+            for (const y of [0.18, 0.78])
+                mesh.box('metalDark', [-hw + 0.02, y - 0.01, -hd + 0.02], [hw - 0.02, y, hd - 0.02], ['top']);
+        });
         context.addSurface({ x0: -hw + 0.04, z0: -hd + 0.04, x1: hw - 0.04, z1: hd - 0.04 }, 0.805, 'shelf');
         context.addSurface({ x0: -hw + 0.04, z0: -hd + 0.04, x1: hw - 0.04, z1: hd - 0.04 }, 0.205, 'shelf');
         context.addBoxCollider({ x0: -hw - 0.03, z0: -hd - 0.03, x1: hw + 0.03, z1: hd + 0.03 });
@@ -1201,6 +1729,30 @@ export const addPlanter = (context: ChunkContext, placement: PropPlacement, leng
                         3,
                     );
         }
+        context.withDetail('planter', () => {
+            const { random: own } = context;
+            mesh.box('metalDark', [-half - 0.01, high - 0.03, -0.27], [half + 0.01, high, 0.27], ['top']);
+            for (const x of [-half + 0.1, half - 0.1])
+                mesh.box('metalDark', [x - 0.05, 0, -0.2], [x + 0.05, 0.03, 0.2]);
+            for (let stone = 0; stone < length * 5; stone++)
+                mesh.sphere(
+                    'concrete',
+                    [own.range(-half + 0.08, half - 0.08), high + 0.01, own.range(-0.2, 0.2)],
+                    own.range(0.012, 0.025),
+                    4,
+                );
+            for (let sprig = 0; sprig < length * 4; sprig++) {
+                const x = own.range(-half + 0.15, half - 0.15);
+                mesh.tube(
+                    'leaf',
+                    [x, high, own.range(-0.1, 0.1)],
+                    [x + own.range(-0.25, 0.25), high + own.range(0.1, 0.4), own.range(-0.18, 0.18)],
+                    0.008,
+                    3,
+                );
+            }
+            mesh.box('plasticYellow', [half - 0.2, high - 0.18, 0.26], [half - 0.12, high - 0.1, 0.263]);
+        });
         // On top of its soil a planter makes a shelf for a mug or a folder, if the team still sits behind it.
         context.addSurface({ x0: -half + 0.1, z0: -0.2, x1: half - 0.1, z1: 0.2 }, high, 'shelf');
         context.addBoxCollider({ x0: -half, z0: -0.27, x1: half, z1: 0.27 });
@@ -1219,10 +1771,88 @@ export const addGlassScreen = (context: ChunkContext, placement: PropPlacement, 
         for (const x of [-half, half - 0.03]) mesh.box(frame, [x, 0.12, -0.02], [x + 0.03, high, 0.02]);
         mesh.box(frame, [-half, 0.09, -0.02], [half, 0.12, 0.02]);
         for (const x of [-half + 0.1, half - 0.1]) mesh.box(frame, [x - 0.03, 0, -0.22], [x + 0.03, 0.09, 0.22]);
+        context.withDetail(
+            'glass-screen',
+            () => {
+                for (const x of [-half + 0.05, half - 0.05]) {
+                    mesh.box('chrome', [x - 0.025, 0.12, -0.03], [x + 0.025, 0.2, 0.03]);
+                    mesh.cylinder('rubber', [x, -0.2], 0.02, [0, 0.01], { segments: 6 });
+                    mesh.cylinder('rubber', [x, 0.2], 0.02, [0, 0.01], { segments: 6 });
+                }
+                for (const x of [-half + 0.3, 0, half - 0.3])
+                    for (const y of [0.4, high - 0.3])
+                        mesh.box('chrome', [x - 0.02, y - 0.02, -0.018], [x + 0.02, y + 0.02, 0.018]);
+                for (const x of [-half + 0.03, half - 0.03]) mesh.sphere(frame, [x, high + 0.03, 0], 0.025, 6);
+            },
+            true,
+        );
         // A vinyl stripe at eye height, so that no one walks into it.
         mesh.box('plasticWhite', [-half + 0.03, 1.1, 0.011], [half - 0.03, 1.16, 0.013], ['n']);
         context.addBoxCollider({ x0: -half, z0: -0.22, x1: half, z1: 0.22 });
     });
+
+/** What a vending machine has besides its window: product spirals, shelf labels, buttons, coin slot, returns cup, vents. */
+const vendingDetail = (context: ChunkContext, rows: number): void => {
+    const { mesh, random } = context;
+    for (const [from, to] of [
+        [
+            [-0.4, 0.48],
+            [0.16, 0.5],
+        ],
+        [
+            [-0.4, 1.7],
+            [0.16, 1.72],
+        ],
+    ] as const)
+        mesh.box('metalDark', [from[0], from[1], 0.394], [to[0], to[1], 0.41]);
+    for (const x of [-0.4, 0.14]) mesh.box('metalDark', [x, 0.5, 0.394], [x + 0.02, 1.7, 0.41]);
+    mesh.box('plasticRed', [-0.34, 1.77, 0.405], [0.1, 1.8, 0.4065]);
+    mesh.box('metalDark', [-0.43, 0, 0.38], [0.43, 0.07, 0.405]);
+    mesh.box('chrome', [-0.3, 0.4, 0.41], [0.1, 0.415, 0.4125]);
+    mesh.box('darkPaint', [-0.2, 0.2, 0.41], [-0.1, 0.3, 0.4115]);
+    mesh.tube('chrome', [0.41, 1.45, 0.41], [0.41, 1.7, 0.41], 0.011, 5);
+    mesh.box('chrome', [0.23, 0.9, 0.41], [0.35, 0.97, 0.4125]);
+    mesh.box('darkPaint', [0.26, 0.935, 0.4125], [0.32, 0.945, 0.413]);
+    mesh.box('darkPaint', [0.23, 0.55, 0.405], [0.35, 0.66, 0.4065]);
+    mesh.box('chrome', [0.23, 0.66, 0.405], [0.35, 0.675, 0.41]);
+    mesh.box('screen', [0.22, 1.27, 0.41], [0.36, 1.3, 0.4125]);
+    for (let slat = 0; slat < 6; slat++)
+        mesh.box('darkPaint', [-0.35, 0.09 + slat * 0.015, 0.4005], [0.35, 0.098 + slat * 0.015, 0.4015]);
+    for (const x of [-0.4505, 0.4505])
+        for (let slot = 0; slot < 6; slot++)
+            mesh.box('darkPaint', [x - 0.0005, 0.25 + slot * 0.1, -0.2], [x + 0.0005, 0.27 + slot * 0.1, 0.2]);
+    for (let row = 0; row < rows; row++) {
+        const y = 0.58 + row * 0.22;
+        mesh.box('plasticWhite', [-0.37, y - 0.022, 0.39], [0.13, y - 0.002, 0.392]);
+        for (let slot = 0; slot < 4; slot++) {
+            const x = -0.295 + slot * 0.12;
+            if (random.chance(0.45)) {
+                const can = random.pick(['plasticRed', 'plasticYellow', 'plasticWhite', 'toyBlue'] as const);
+                mesh.cylinder(can, [x, 0.1], 0.036, [y + 0.01, y + 0.15], { segments: 8 });
+                mesh.cylinder('chrome', [x, 0.1], 0.03, [y + 0.15, y + 0.158], { segments: 8 });
+            }
+            context.withDetail(
+                `coil${row}.${slot}`,
+                () => {
+                    mesh.box('darkPaint', [x - 0.012, y - 0.02, 0.3905], [x + 0.012, y - 0.01, 0.3915]);
+                    mesh.tube('metalDark', [x, y + 0.012, 0.18], [x, y + 0.012, 0.38], 0.004, 4);
+                    for (const [z, turn] of [
+                        [0.22, 0.5],
+                        [0.3, -0.5],
+                    ] as const)
+                        mesh.orientedBox('metalDark', [x, y + 0.012, z], [0.07, 0.006, 0.006], [0, 0, turn]);
+                },
+                true,
+            );
+        }
+    }
+    for (let key = 0; key < 12; key++)
+        mesh.box(
+            'plasticWhite',
+            [0.215 + (key % 3) * 0.055, 1.02 + Math.floor(key / 3) * 0.06, 0.41],
+            [0.245 + (key % 3) * 0.055, 1.05 + Math.floor(key / 3) * 0.06, 0.4135],
+        );
+};
 
 /** A vending machine for drinks or snacks, its window lit a little, most of its slots still full, one jammed. */
 export const addVendingMachine = (context: ChunkContext, placement: PropPlacement): void =>
@@ -1253,6 +1883,7 @@ export const addVendingMachine = (context: ChunkContext, placement: PropPlacemen
         mesh.box('metalDark', [-0.3, 0.1, 0.395], [0.1, 0.4, 0.41]);
         mesh.box('plasticWhite', [-0.38, 1.75, 0.395], [0.14, 1.82, 0.405]);
         if (random.chance(0.25)) mesh.box('plasticYellow', [0.2, 0.7, 0.4], [0.38, 0.85, 0.403], ['n']);
+        context.withDetail('vending', () => vendingDetail(context, rows));
         context.addBoxCollider({ x0: -0.46, z0: -0.41, x1: 0.46, z1: 0.42 });
     });
 
@@ -1275,6 +1906,26 @@ export const addWhiteboardStand = (context: ChunkContext, placement: PropPlaceme
             [-0.1, bottom, 0.02],
             [0.1, bottom + 0.015, 0.06],
         );
+        context.withDetail('whiteboard', () => {
+            for (const [x, colour] of [
+                [-0.3, 'plasticRed'],
+                [-0.22, 'toyBlue'],
+                [-0.14, 'darkPaint'],
+            ] as const) {
+                mesh.tube(colour, [x, bottom + 0.012, 0.04], [x + 0.02, bottom + 0.012, 0.075], 0.007, 5);
+                mesh.tube('plasticWhite', [x - 0.002, bottom + 0.012, 0.035], [x, bottom + 0.012, 0.045], 0.0075, 5);
+            }
+            mesh.roundedBox('fabricDark', [0.2, bottom, 0.02], [0.3, bottom + 0.03, 0.07], 0.006, 1);
+            for (const x of [-half + 0.05, half - 0.05])
+                for (const z of [-0.26, 0.26]) {
+                    mesh.box('metalDark', [x - 0.015, 0.03, z - 0.02], [x + 0.015, 0.09, z + 0.02]);
+                    mesh.box('chrome', [x - 0.003, 0.0, z - 0.03], [x + 0.003, 0.06, z + 0.03]);
+                }
+            for (const x of [-half - 0.02, half])
+                mesh.box('chrome', [x - 0.002, bottom - 0.02, 0.0], [x + 0.022, bottom + 0.02, 0.1]);
+            mesh.tube('metalDark', [-0.2, top + 0.02, 0.0], [0.2, top + 0.06, 0.0], 0.008, 4);
+            mesh.box('metalDark', [-half + 0.1, bottom + 0.4, 0.02], [-half + 0.14, bottom + 0.44, 0.03]);
+        });
         context.addBoxCollider({ x0: -half - 0.05, z0: -0.3, x1: half + 0.05, z1: 0.3 });
     });
 
@@ -1286,12 +1937,46 @@ export const addLockerBank = (context: ChunkContext, placement: PropPlacement, c
         const half = (count * width) / 2;
         mesh.box('locker', [-half, 0, -0.25], [half, 1.9, 0.25], ['bottom']);
         mesh.box('metalDark', [-half, 1.9, -0.25], [half, 1.93, 0.25]);
+        const open: boolean[] = [];
         for (let door = 0; door < count; door++) {
-            if (!random.chance(0.12)) continue;
+            open.push(random.chance(0.12));
+            if (!open[door]) continue;
             const x = -half + door * width;
             mesh.box('darkPaint', [x + 0.02, 0.1, 0.249], [x + width - 0.02, 1.8, 0.252]);
             mesh.orientedBox('locker', [x + width / 2 + 0.2, 0.95, 0.42], [0.02, 1.7, width - 0.04], [0, 0.9, 0]);
         }
+        context.withDetail('lockers', () => {
+            mesh.box('metalDark', [-half, 0, 0.24], [half, 0.08, 0.256]);
+            for (let door = 0; door < count; door++) {
+                const x = -half + door * width + width / 2;
+                const hinge = x - width / 2 + 0.025;
+                if (open[door]) {
+                    for (const y of [0.3, 0.95, 1.6])
+                        mesh.tube('chrome', [hinge, y - 0.04, 0.252], [hinge, y + 0.04, 0.252], 0.006, 5);
+                    continue;
+                }
+                mesh.box('locker', [x - width / 2 + 0.012, 0.09, 0.25], [x + width / 2 - 0.012, 1.89, 0.257]);
+                mesh.box('darkPaint', [x + width / 2 - 0.002, 0.09, 0.2495], [x + width / 2 + 0.002, 1.89, 0.2525]);
+                for (const y of [0.3, 0.95, 1.6]) {
+                    mesh.tube('chrome', [hinge, y - 0.04, 0.26], [hinge, y + 0.04, 0.26], 0.007, 5);
+                    mesh.box('chrome', [hinge - 0.012, y - 0.04, 0.2565], [hinge + 0.012, y + 0.04, 0.259]);
+                }
+                for (const [from, slots] of [
+                    [1.62, 4],
+                    [0.14, 3],
+                ] as const)
+                    for (let slot = 0; slot < slots; slot++)
+                        mesh.box(
+                            'darkPaint',
+                            [x - 0.1, from + slot * 0.03, 0.2565],
+                            [x + 0.1, from + slot * 0.03 + 0.012, 0.2575],
+                        );
+                mesh.box('chrome', [x + 0.1, 0.92, 0.2565], [x + 0.14, 1.12, 0.264]);
+                mesh.box('metalDark', [x + 0.1, 1.1, 0.264], [x + 0.14, 1.12, 0.285]);
+                mesh.box('brass', [x - 0.04, 1.5, 0.2565], [x + 0.04, 1.56, 0.258]);
+                mesh.box('darkPaint', [x - 0.02, 1.52, 0.258], [x + 0.02, 1.54, 0.2585]);
+            }
+        });
         context.addBoxCollider({ x0: -half, z0: -0.26, x1: half, z1: 0.3 });
     });
 
@@ -1302,9 +1987,11 @@ export const addServerRack = (context: ChunkContext, placement: PropPlacement, u
         const high = 0.2 + units * 0.0445;
         mesh.box('serverBlack', [-0.3, 0, -0.5], [0.3, high, 0.5], ['n']);
         mesh.box('metalDark', [-0.3, high, -0.5], [0.3, high + 0.03, 0.5]);
+        const present: boolean[] = [];
         for (let unit = 0; unit < units; unit++) {
             const y = 0.12 + unit * 0.0445;
-            if (random.chance(0.12)) continue;
+            present.push(!random.chance(0.12));
+            if (!present[unit]) continue;
             mesh.box('metalPaint', [-0.26, y, 0.5], [0.26, y + 0.04, 0.515]);
             mesh.box('metalDark', [-0.2, y + 0.012, 0.515], [0.1, y + 0.03, 0.52]);
             for (let led = 0; led < 3; led++)
@@ -1324,6 +2011,24 @@ export const addServerRack = (context: ChunkContext, placement: PropPlacement, u
                     0.012,
                     4,
                 );
+        context.withDetail(
+            'rack',
+            () => {
+                for (const x of [-0.285, 0.285])
+                    mesh.box('metalPaint', [x - 0.015, 0.08, 0.5], [x + 0.015, high - 0.02, 0.52]);
+                mesh.box('metalDark', [-0.3, 0.05, 0.5], [0.3, 0.12, 0.52]);
+                mesh.cylinder('metalDark', [0, 0.02], 0.12, [high + 0.03, high + 0.045], { segments: 10 });
+                mesh.cylinder('darkPaint', [0, 0.02], 0.1, [high + 0.045, high + 0.047], { segments: 10 });
+                for (const x of [-0.27, 0.27]) mesh.box('rubber', [x - 0.03, 0, -0.47], [x + 0.03, 0.05, -0.43]);
+                for (let unit = 0; unit < units; unit++) {
+                    if (!present[unit]) continue;
+                    const y = 0.12 + unit * 0.0445;
+                    mesh.box('chrome', [0.25, y + 0.012, 0.52], [0.29, y + 0.028, 0.535]);
+                    mesh.box('metalPaint', [-0.17, y + 0.014, 0.52], [-0.05, y + 0.028, 0.5215]);
+                }
+            },
+            true,
+        );
         context.addBoxCollider({ x0: -0.32, z0: -0.52, x1: 0.32, z1: 0.54 });
     });
 
@@ -1361,6 +2066,47 @@ export const addCableTray = (context: ChunkContext, from: Vec2, to: Vec2, drop =
             4,
         );
     }
+    context.withDetail(
+        'tray',
+        () => {
+            for (const side of [-1, 1]) {
+                const [ox, oz] = [Math.cos(yaw) * (0.15 - 0.02) * side, -Math.sin(yaw) * (0.15 - 0.02) * side];
+                mesh.orientedBox(
+                    'metalPaint',
+                    [middle[0] + ox, y + 0.03, middle[1] + oz],
+                    [0.04, 0.012, length],
+                    [0, yaw, 0],
+                );
+            }
+            for (let tie = 0.4; tie < length; tie += 0.9) {
+                const t = tie / length;
+                mesh.orientedBox(
+                    'plasticWhite',
+                    [from[0] + dx * t, y + 0.012, from[1] + dz * t],
+                    [0.3, 0.012, 0.008],
+                    [0, yaw, 0],
+                );
+            }
+            for (const end of [0.15, length - 0.15]) {
+                const t = end / length;
+                mesh.cylinder(
+                    'chrome',
+                    [from[0] + dx * t, from[1] + dz * t],
+                    0.02,
+                    [ceilingHeight - 0.008, ceilingHeight],
+                    { segments: 6 },
+                );
+                mesh.cylinder('chrome', [from[0] + dx * t, from[1] + dz * t], 0.014, [y - 0.035, y - 0.02], {
+                    segments: 6,
+                });
+            }
+            for (const joint of [length * 0.5]) {
+                const t = joint / length;
+                mesh.orientedBox('chrome', [from[0] + dx * t, y, from[1] + dz * t], [0.34, 0.07, 0.1], [0, yaw, 0]);
+            }
+        },
+        true,
+    );
     for (const end of [0.15, length - 0.15]) {
         const t = end / length;
         mesh.tube(
@@ -1396,6 +2142,16 @@ export const addStackedChairs = (context: ChunkContext, placement: PropPlacement
         for (const x of [-0.19, 0.19])
             for (const z of [-0.19, 0.19])
                 mesh.tube(frame, [x + lean * count, 0.44 + (count - 1) * 0.1, z], [x, 0, z], 0.012, 4);
+        context.withDetail('stacked-chairs', () => {
+            for (const x of [-0.19, 0.19]) for (const z of [-0.19, 0.19]) mesh.sphere('rubber', [x, 0.01, z], 0.016, 5);
+            for (const z of [-0.19, 0.19])
+                mesh.tube(frame, [-0.19 + lean * 2, 0.22, z], [0.19 + lean * 2, 0.22, z], 0.008, 4);
+            for (let chair = 0; chair < count; chair++) {
+                const y = 0.44 + chair * 0.1;
+                const slip = lean * chair;
+                for (const x of [-0.14, 0.14]) mesh.sphere('rubber', [x + slip, y + 0.045, 0.19], 0.012, 4);
+            }
+        });
         context.addCircleCollider([0, 0], 0.26);
     });
 
@@ -1414,6 +2170,46 @@ export const addMovingBoxes = (context: ChunkContext, placement: PropPlacement):
                 mesh.orientedBox('cardboard', [x, y, 0], [wide, tall, deep], [0, turn, 0], 0.008);
                 mesh.orientedBox('plasticBeige', [x, y + tall / 2, 0], [0.06, 0.004, deep + 0.002], [0, turn, 0]);
                 mesh.orientedBox('metalDark', [x, y, deep / 2 + 0.002], [wide * 0.5, 0.035, 0.004], [0, turn, 0]);
+                context.withDetail(
+                    `moving${column}.${level}`,
+                    () => {
+                        const at = (local: number, up: number, out: number): Vec3 => [
+                            x + local * Math.cos(turn) + out * Math.sin(turn),
+                            y + up,
+                            -local * Math.sin(turn) + out * Math.cos(turn),
+                        ];
+                        for (const side of [-1, 1])
+                            mesh.orientedBox(
+                                'darkPaint',
+                                at(side * wide * 0.3, tall * 0.15, deep / 2 + 0.003),
+                                [0.09, 0.025, 0.003],
+                                [0, turn, 0],
+                            );
+                        for (const [line, length] of [
+                            [0.12, 0.3],
+                            [0.04, 0.22],
+                        ] as const)
+                            mesh.orientedBox(
+                                'darkPaint',
+                                at(-wide * 0.2, line, deep / 2 + 0.003),
+                                [length, 0.012, 0.002],
+                                [0, turn, 0],
+                            );
+                        mesh.orientedBox(
+                            'plasticRed',
+                            at(wide * 0.3, -tall * 0.2, deep / 2 + 0.003),
+                            [0.07, 0.04, 0.002],
+                            [0, turn, 0],
+                        );
+                        mesh.orientedBox(
+                            'darkPaint',
+                            at(0, tall / 2 + 0.002, 0),
+                            [wide - 0.02, 0.002, 0.004],
+                            [0, turn, 0],
+                        );
+                    },
+                    true,
+                );
                 if (random.chance(0.12))
                     mesh.orientedBox(
                         'cardboard',
@@ -1445,6 +2241,18 @@ export const addTypingDesk = (context: ChunkContext, placement: PropPlacement): 
         mesh.box('plasticWhite', [-0.12, 0.84, -0.1], [0.12, 0.845, -0.1 + 0.2]);
         mesh.tube('metalDark', [-0.28, 0.84, -0.12], [0.28 + random.range(0, 0.1), 0.84, -0.12], 0.012, 4);
         if (random.chance(0.4)) mesh.box('plasticWhite', [0.3, 0.74, -0.1], [0.5, 0.78, 0.15]);
+        context.withDetail(
+            'typing-desk',
+            () => {
+                const { random: own } = context;
+                mesh.roundedBox(top, [-0.25, 0.62, 0.33], [0.25, 0.7, 0.355], 0.006, 1);
+                mesh.sphere('brass', [0, 0.66, 0.36], 0.016, 6);
+                for (const row of [0.115, 0.145, 0.175])
+                    mesh.box('chrome', [-0.14, 0.8, row - 0.009], [0.14, 0.808, row + 0.009]);
+                mesh.tube('chrome', [-0.28, 0.835, -0.12], [-0.3, 0.88, -0.1 + own.range(-0.02, 0.02)], 0.004, 3);
+            },
+            true,
+        );
         context.addSurface({ x0: 0.25, z0: -0.3, x1: 0.55, z1: 0.3 }, 0.74, 'desk');
         context.addBoxCollider({ x0: -0.6, z0: -0.36, x1: 0.6, z1: 0.36 });
     });
@@ -1486,6 +2294,27 @@ export const addPigeonholes = (context: ChunkContext, placement: PropPlacement, 
                         [0, random.range(-0.2, 0.2), 0],
                     );
             }
+        context.withDetail(
+            'pigeonholes',
+            () => {
+                mesh.box(wood, [-half - 0.015, tall + 0.13, -0.175], [half + 0.015, tall + 0.16, 0.175]);
+                mesh.box(wood, [-half - 0.015, 0.1, 0.16], [half + 0.015, 0.12, 0.175]);
+                for (const x of [-half + 0.06, half - 0.06])
+                    mesh.box('metalDark', [x - 0.03, 0, -0.14], [x + 0.03, 0.02, 0.14]);
+                for (let column = 0; column < columns; column++) {
+                    const x = -half + (column + 0.5) * cell;
+                    mesh.box('brass', [x - 0.04, tall + 0.04, 0.16], [x + 0.04, tall + 0.08, 0.163]);
+                    mesh.box('plasticWhite', [x - 0.034, tall + 0.045, 0.163], [x + 0.034, tall + 0.075, 0.1635]);
+                    for (let row = 0; row < rows; row++)
+                        mesh.box(
+                            'plasticWhite',
+                            [x - 0.05, 0.1 + row * high - 0.004, 0.16],
+                            [x + 0.05, 0.1 + row * high + 0.016, 0.1625],
+                        );
+                }
+            },
+            true,
+        );
         context.addBoxCollider({ x0: -half, z0: -0.17, x1: half, z1: 0.17 });
     });
 
@@ -1521,6 +2350,36 @@ export const addKitchenette = (context: ChunkContext, placement: PropPlacement, 
             );
             mesh.box('chrome', [-half + 0.5, 0.5, 0.3], [-half + 0.53, 0.75, 0.33]);
         }
+        context.withDetail('kitchenette', () => {
+            mesh.box('darkPaint', [start + 0.01, 0, 0.29], [half - 0.01, 0.08, 0.302]);
+            const doors = Math.floor((half - start) / 0.5);
+            for (let door = 0; door <= doors; door++) {
+                const x = start + door * 0.5;
+                mesh.box('darkPaint', [x - 0.003, 0.09, 0.3], [x + 0.003, 0.855, 0.302]);
+                if (door < doors) {
+                    mesh.tube('chrome', [x + 0.03, 0.2, 0.3], [x + 0.03, 0.3, 0.3], 0.005, 4);
+                    mesh.tube('chrome', [x + 0.03, 0.62, 0.3], [x + 0.03, 0.72, 0.3], 0.005, 4);
+                }
+            }
+            mesh.box('darkPaint', [start + 0.31, 0.84, -0.17], [start + 0.89, 0.855, 0.17]);
+            mesh.tube('chrome', [start + 0.6, 0.9, -0.25], [start + 0.64, 0.95, -0.25], 0.005, 4);
+            mesh.box('darkPaint', [half - 0.62, 0.935, 0.0], [half - 0.45, 1.07, 0.002]);
+            for (let key = 0; key < 3; key++)
+                mesh.box('metalDark', [half - 0.41, 0.95 + key * 0.04, 0.0], [half - 0.33, 0.975 + key * 0.04, 0.004]);
+            mesh.cylinder('plasticWhite', [half - 0.19, -0.125], 0.06, [0.92, 1.06], { topRadius: 0.045, segments: 8 });
+            mesh.cylinder('chrome', [half - 0.19, -0.125], 0.046, [1.06, 1.07], { segments: 8 });
+            mesh.tube('metalDark', [half - 0.13, 1.0, -0.125], [half - 0.12, 0.94, -0.125], 0.008, 4);
+            mesh.tube('plasticWhite', [half - 0.25, 1.03, -0.125], [half - 0.28, 1.0, -0.125], 0.008, 4);
+            if (fridge) {
+                mesh.box('darkPaint', [-half, 0.58, 0.299], [-half + 0.58, 0.6, 0.301]);
+                mesh.box('darkPaint', [-half + 0.57, 0.02, 0.299], [-half + 0.58, 0.88, 0.302]);
+                for (const y of [0.1, 0.8])
+                    mesh.tube('chrome', [-half + 0.57, y - 0.04, 0.3], [-half + 0.57, y + 0.04, 0.3], 0.006, 4);
+                mesh.box('chrome', [-half + 0.5, 0.65, 0.3], [-half + 0.53, 0.82, 0.33]);
+                for (const x of [-half + 0.06, -half + 0.52])
+                    mesh.box('rubber', [x - 0.03, 0, 0.2], [x + 0.03, 0.012, 0.3]);
+            }
+        });
         context.addSurface({ x0: start, z0: -0.3, x1: half, z1: 0.3 }, 0.9, 'counter');
         context.addBoxCollider({ x0: -half, z0: -0.32, x1: half, z1: 0.32 });
     });
@@ -1549,6 +2408,43 @@ export const addOfficeTree = (context: ChunkContext, placement: PropPlacement, h
                 [0.38, 0.3, 0.38],
             );
         }
+        context.withDetail('office-tree', () => {
+            const { random: own } = context;
+            mesh.cylinder('plantPotWhite', [0, 0], 0.355, [0.43, 0.45], { segments: 12 });
+            mesh.cylinder('metalDark', [0, 0], 0.31, [0, 0.015], { segments: 12 });
+            for (let stone = 0; stone < 9; stone++) {
+                const angle = own.range(0, Math.PI * 2);
+                mesh.sphere(
+                    'concrete',
+                    [Math.cos(angle) * own.range(0.05, 0.25), 0.47, Math.sin(angle) * own.range(0.05, 0.25)],
+                    own.range(0.02, 0.035),
+                    4,
+                );
+            }
+            for (let branch = 0; branch < 5; branch++) {
+                const angle = own.range(0, Math.PI * 2);
+                const rise = height * own.range(0.35, 0.6);
+                const reach = own.range(0.15, 0.3);
+                const tip: Vec3 = [
+                    lean * (rise / (height * 0.7)) + Math.cos(angle) * reach,
+                    rise + 0.3,
+                    Math.sin(angle) * reach,
+                ];
+                mesh.tube('bark', [lean * (rise / (height * 0.7)), rise, 0], tip, 0.014, 4);
+                mesh.ellipsoid('leaf', [tip[0], tip[1] + 0.05, tip[2]], [0.16, 0.12, 0.16], [0, 1, 0], 0, 7);
+            }
+            for (let leaf = 0; leaf < 6; leaf++) {
+                const angle = own.range(0, Math.PI * 2);
+                mesh.ellipsoid(
+                    'leaf',
+                    [lean + Math.cos(angle) * 0.4, height * own.range(0.62, 0.75), Math.sin(angle) * 0.4],
+                    [0.1, 0.07, 0.1],
+                    [0, 1, 0],
+                    0,
+                    6,
+                );
+            }
+        });
         context.addCircleCollider([0, 0], 0.34);
     });
 
@@ -1579,6 +2475,24 @@ export const addCallBay = (
         mesh.torus('metalDark', [0.35, 0.97, -0.2], 0.07, 0.008, { axis: 'z' });
         if (random.chance(0.35))
             mesh.box(random.pick(['plasticYellow', 'plasticRed'] as const), [-0.5, 1.2, -0.495], [-0.4, 1.3, -0.49]);
+        context.withDetail('call-bay', () => {
+            for (const x of [0.28, 0.42]) mesh.sphere('rubber', [x, 0.97, -0.2], 0.03, 6);
+            mesh.tube('metalDark', [0.42, 0.97, -0.2], [0.46, 0.9, -0.14], 0.004, 3);
+            mesh.sphere('metalDark', [0.46, 0.9, -0.14], 0.008, 4);
+            mesh.box('metalDark', [-0.2, 0.75, -0.26], [0.2, 0.78, -0.2], ['top']);
+            mesh.roundedBox('plasticBeige', [-0.55, 0.755, -0.25], [-0.32, 0.79, -0.05], 0.012, 1);
+            mesh.tube('plasticBeige', [-0.54, 0.8, -0.2], [-0.33, 0.8, -0.1], 0.012, 5);
+            for (let key = 0; key < 6; key++)
+                mesh.box(
+                    'plasticWhite',
+                    [-0.52 + (key % 3) * 0.06, 0.79, -0.22 + Math.floor(key / 3) * 0.05],
+                    [-0.48 + (key % 3) * 0.06, 0.795, -0.18 + Math.floor(key / 3) * 0.05],
+                );
+            for (const x of [-0.5, 0.5]) mesh.box('rubber', [x - 0.025, 0, -0.45], [x + 0.025, 0.012, 0.15]);
+            for (const x of [-0.64, 0.64]) mesh.box('metalDark', [x - 0.012, 0.3, -0.55], [x + 0.012, 1.37, -0.5]);
+            mesh.box('metalDark', [-0.55, 0.6, -0.45], [0.55, 0.63, -0.3], ['top']);
+            for (const x of [-0.3, 0.2]) mesh.box('plasticYellow', [x, 1.0, -0.495], [x + 0.07, 1.07, -0.493]);
+        });
         context.addSurface({ x0: 0.1, z0: -0.4, x1: 0.55, z1: 0.15 }, 0.75, 'desk');
         context.addBoxCollider({ x0: -0.66, z0: -0.56, x1: 0.66, z1: 0.22 });
         addOfficeChair(
