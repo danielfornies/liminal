@@ -1,4 +1,4 @@
-import { Color, DirectionalLight, PointLight } from 'three';
+import { Color, DirectionalLight, type Material, PointLight } from 'three';
 import {
     abs,
     atan,
@@ -13,6 +13,7 @@ import {
     If,
     length,
     lightPosition,
+    materialReference,
     materialRoughness,
     metalness,
     mix,
@@ -30,7 +31,6 @@ import {
     select,
     sin,
     smoothstep,
-    uniform,
     uv,
     vec2,
     vec3,
@@ -186,18 +186,73 @@ class SurfaceLightingModel extends PhysicalLightingModel {
 type Caustics = { intensity: Node<'float'>; waterLevel: Node<'float'> };
 
 /**
+ * The values a surface's shader reads from whichever material it is drawing, so that materials with the same
+ * features share one shader. three.js keys a shader by its material's type and nodes, never by what a material
+ * adds while it is built, so a value held in a uniform of one material would reach every material sharing it.
+ */
+type SurfaceSettings = {
+    solidColor: Color;
+    solidScale: number;
+    solidAmount: number;
+    translucencyColor: Color;
+    translucencyWrap: number;
+    condensation: number;
+    reflection: number;
+    causticsIntensity: number;
+    causticsWaterLevel: number;
+    sway: number;
+};
+
+const settingsOf = (spec: StandardSpec): SurfaceSettings => ({
+    solidColor: new Color(spec.solid?.color ?? '#000000'),
+    solidScale: spec.solid?.scale ?? 1,
+    solidAmount: spec.solid?.amount ?? 1,
+    translucencyColor: new Color(spec.translucency?.color ?? '#000000'),
+    translucencyWrap: spec.translucency?.wrap ?? 0,
+    condensation: spec.condensation ?? 0,
+    reflection: spec.reflection?.intensity ?? 0,
+    causticsIntensity: spec.caustics?.intensity ?? 0,
+    causticsWaterLevel: spec.caustics?.waterLevel ?? 0,
+    sway: spec.sway ?? 0,
+});
+
+/**
+ * A value of {@link SurfaceSettings}, read from the material being drawn, or from `material` where a pass draws
+ * with a stand-in for it, as shadows and the map of cover do: there only the vertices are its own.
+ */
+const setting = <TNodeType extends 'float' | 'color'>(
+    name: keyof SurfaceSettings,
+    type: TNodeType,
+    material: Material | null = null,
+) => nodeOf<TNodeType>(materialReference(`surfaceSettings.${name}`, type, material), `The surface's ${name}`);
+
+/** Which of the features a {@link Surface} can add a spec asks for: materials alike in these share a shader. */
+const programKeyOf = (spec: StandardSpec): string =>
+    [
+        spec.solid?.pattern ?? '',
+        !!spec.translucency,
+        !!spec.condensation,
+        !!spec.reflection,
+        !!spec.caustics,
+        !!spec.sway,
+        !!spec.afloat,
+        !!spec.puddles,
+    ].join(':');
+
+/**
  * Everything a surface adds to three.js's standard material: its pattern, its grain, the water on it, its
  * lighting, its mirror and caustics, the haze before it, and the sway of leaves or the drift of a floating toy.
  * Built once per material; {@link SurfaceMaterial} and {@link PhysicalSurfaceMaterial} call into it as three.js
- * builds each of their shaders.
+ * builds each of their shaders, and carry its {@link Surface.settings} for the shaders to read.
  */
 class Surface {
+    readonly settings: SurfaceSettings;
+    readonly programKey: string;
     private readonly solid;
     private readonly translucency: Translucency | null;
     private readonly condensation;
     private readonly reflection;
     private readonly caustics: Caustics | null;
-    private readonly sway;
     /** Set while a shader is built, between its variants and its output. */
     private finish: Finish | null = null;
     private solidMix: Node<'float'> | null = null;
@@ -206,29 +261,30 @@ class Surface {
         private readonly spec: StandardSpec,
         private readonly shared: SharedUniforms,
     ) {
-        const { solid, translucency, condensation, reflection, caustics, sway } = spec;
+        const { solid, translucency, condensation, reflection, caustics } = spec;
+        this.settings = settingsOf(spec);
+        this.programKey = programKeyOf(spec);
         this.solid = solid
             ? {
                   pattern: solid.pattern,
-                  color: uniform(new Color(solid.color)),
-                  scale: uniform(solid.scale),
-                  amount: uniform(solid.amount ?? 1),
+                  color: setting('solidColor', 'color'),
+                  scale: setting('solidScale', 'float'),
+                  amount: setting('solidAmount', 'float'),
               }
             : null;
         this.translucency = translucency
-            ? { color: uniform(new Color(translucency.color)), wrap: uniform(translucency.wrap) }
+            ? { color: setting('translucencyColor', 'color'), wrap: setting('translucencyWrap', 'float') }
             : null;
-        this.condensation = condensation ? uniform(condensation) : null;
-        this.reflection = reflection ? uniform(reflection.intensity) : null;
+        this.condensation = condensation ? setting('condensation', 'float') : null;
+        this.reflection = reflection ? setting('reflection', 'float') : null;
         this.caustics = caustics
-            ? { intensity: uniform(caustics.intensity), waterLevel: uniform(caustics.waterLevel) }
+            ? { intensity: setting('causticsIntensity', 'float'), waterLevel: setting('causticsWaterLevel', 'float') }
             : null;
-        this.sway = sway ? uniform(sway) : null;
     }
 
     /** Where each vertex goes: leaves stir in the wind, toys ride the water. */
-    position(): Node<'vec3'> | null {
-        if (this.sway) return swaying(this.shared, this.sway);
+    position(material: Material): Node<'vec3'> | null {
+        if (this.spec.sway) return swaying(this.shared, setting('sway', 'float', material));
         if (this.spec.afloat) return afloat(this.shared);
         return null;
     }
@@ -427,11 +483,18 @@ const withReflection = (
 /** A lit surface of the world: three.js's standard material with all that {@link Surface} adds. */
 export class SurfaceMaterial extends MeshStandardNodeMaterial {
     private readonly surface: Surface;
+    /** What its shader reads of this material in particular. */
+    readonly surfaceSettings: SurfaceSettings;
 
     constructor(spec: StandardSpec, shared: SharedUniforms) {
         super();
         this.surface = new Surface(spec, shared);
-        this.positionNode = this.surface.position();
+        this.surfaceSettings = this.surface.settings;
+        this.positionNode = this.surface.position(this);
+    }
+
+    customProgramCacheKey(): string {
+        return `${super.customProgramCacheKey()}:${this.surface.programKey}`;
     }
 
     setupDiffuseColor(builder: NodeBuilder): void {
@@ -458,11 +521,18 @@ export class SurfaceMaterial extends MeshStandardNodeMaterial {
 /** A lit surface with a clear coat or an iridescent film: three.js's physical material with all {@link Surface} adds. */
 export class PhysicalSurfaceMaterial extends MeshPhysicalNodeMaterial {
     private readonly surface: Surface;
+    /** What its shader reads of this material in particular. */
+    readonly surfaceSettings: SurfaceSettings;
 
     constructor(spec: StandardSpec, shared: SharedUniforms) {
         super();
         this.surface = new Surface(spec, shared);
-        this.positionNode = this.surface.position();
+        this.surfaceSettings = this.surface.settings;
+        this.positionNode = this.surface.position(this);
+    }
+
+    customProgramCacheKey(): string {
+        return `${super.customProgramCacheKey()}:${this.surface.programKey}`;
     }
 
     setupDiffuseColor(builder: NodeBuilder): void {
@@ -511,6 +581,10 @@ export class HazedMaterial extends MeshBasicNodeMaterial {
         private readonly fan = false,
     ) {
         super(parameters);
+    }
+
+    customProgramCacheKey(): string {
+        return `${super.customProgramCacheKey()}:${this.fan ? 'fan' : ''}`;
     }
 
     setupDiffuseColor(builder: NodeBuilder): void {

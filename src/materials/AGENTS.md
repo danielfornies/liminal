@@ -84,6 +84,12 @@ steps three.js builds a material in:
 `HazedMaterial` is the plain, unlit material that glowing things are drawn with, hazed the same way.
 
 - **Uniforms every surface reads live in `sharedUniforms.ts`**, one set shared by all materials.
+- **Materials alike share a shader.** three.js keys a shader by the material's type and the nodes set on
+  it, never by what its setup methods add. So a material class that adds features there names them in
+  `customProgramCacheKey`, as `programKeyOf` does, and reads its own values through `materialReference`
+  (`SurfaceSettings`), never through a `uniform` of its own, which every material sharing the shader would
+  read. A value read in the position is bound to its material, since shadows and the cover map draw it with
+  a stand-in.
 - **A layout `Fn` must not read a uniform**: three.js caches it as one WGSL function, so pass the time and
   the like in as parameters. Helpers that read shared uniforms are plain functions, inlined.
 - **Name every loop's index with `namedLoop`**: three.js calls every index `i`, so a loop inside another,

@@ -13,6 +13,7 @@ import {
     Sphere,
     Vector3,
     Vector4,
+    WebGLCoordinateSystem,
 } from 'three';
 import { MeshStandardNodeMaterial, type WebGPURenderer } from 'three/webgpu';
 import type { SharedUniforms } from '../materials/sharedUniforms';
@@ -63,6 +64,7 @@ export class PlanarReflection {
         /** A layer the mirror shows besides the default, such as the sky and glowing air. */
         extraLayer?: number,
     ) {
+        this.target.texture.name = 'mirror';
         shared.u_reflectionMap.value = this.target.texture;
         this.mirrorCamera.coordinateSystem = renderer.coordinateSystem;
         if (extraLayer !== undefined) this.mirrorCamera.layers.enable(extraLayer);
@@ -107,8 +109,8 @@ export class PlanarReflection {
     }
 
     /**
-     * Clips everything below the mirror plane through the near plane (Lengyel's oblique frustum), for a depth
-     * running from 0 at the near plane to 1 at the far one, as WebGPU's does.
+     * Clips everything below the mirror plane through the near plane (Lengyel's oblique frustum). WebGPU's depth
+     * runs from 0 at the near plane to 1 at the far one, WebGL's from -1.
      */
     private applyObliqueClip(): void {
         const projection = this.mirrorCamera.projectionMatrix;
@@ -126,10 +128,11 @@ export class PlanarReflection {
             -1,
             (1 + e[10]) / e[14],
         );
-        this.clipVector.multiplyScalar(1 / this.clipVector.dot(this.corner));
+        const fromMinusOne = this.renderer.coordinateSystem === WebGLCoordinateSystem;
+        this.clipVector.multiplyScalar((fromMinusOne ? 2 : 1) / this.clipVector.dot(this.corner));
         e[2] = this.clipVector.x;
         e[6] = this.clipVector.y;
-        e[10] = this.clipVector.z - clipBias;
+        e[10] = this.clipVector.z + (fromMinusOne ? 1 : 0) - clipBias;
         e[14] = this.clipVector.w;
     }
 
