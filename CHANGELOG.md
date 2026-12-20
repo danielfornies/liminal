@@ -2,6 +2,33 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 20 December 2026, 17:04
+
+- Draw curves finer at the higher presets, and let props draw their finer parts from streams of their own
+- Pin down how props draw their finer parts: from where they stand, and only the finest at full detail
+- Bake every surface half as fine again at the high preset, so walls, floors and woods stay sharp close to
+- Give doors their hinges, locks and roses, light fittings their bands and caps, fans their guards, and casings, mouldings and wall pieces their finer details
+- Give cups, books, bottles and the curios on every top their rims, bands, labels and fittings
+- Give the office, store, car park and hall furniture their handles, seams, label holders, vents, spirals, castors and plates
+- Give the street furniture, the back-of-house fittings and the sprawl's fixtures their bolts, bands, hinges, vents and feet
+- Carve eyes, ears, paws, hooves and feathers into the statues' beasts and birds, and give people ears, hairlines, fingers and toes, cars their lamps, plates, seams and hubs
+- Let a room hold the same things at every quality, however finely its curves and finer parts are drawn
+- Give the outdoor façades their corbelled sills, glazing bars, louvred shutters, quoins and cornice mouldings, the halls' pilasters their capitals, and the pools their grilles, lane ropes and coping joints
+- Give plinths their plaques and mouldings, sculptures and rocks their scree, ledges and lichen, and cast furniture its form ties and bolts
+- Give the baths, saunas, grand halls and amber halls their fittings: hinges and stays on loungers, stove doors and vents, bucket ears, loom reeds and heddles, urn mouldings, chair nailheads, chandelier hoops and drops
+- Give the fairground, arcade and lot their bolts, trim, bezels, control panels, gilding, hinges, straps and ties
+- Give the home's furniture, basements and salons their panels, mouldings, pulls, fittings and small parts
+- Gather the small fixings props are finished with into one place: studs, rivets, thin rings and bands
+- Give the wilds their small truths: scarred bark and broken stubs on trunks, ringed log ends, gilled toadstools, hay twined and hinged gates, braced pylons, ribbed cacti and ringed palms
+- Draw thin rims with fewer sides and bark, boughs and moss no finer than before, so the woods cost what they did; let a chunk hold up to 100,000 triangles at the highest quality
+- Give the clocks, frames, hooks and cabinets on the walls their finer parts again: beads, bezels, washers, hinges and rivets
+- Keep rounded furniture as finely rounded as before at the highest quality, so a grand suite stays light
+- Record the curated rooms as the finer drawing builds them
+- Split the city's, baths' and façades' pieces into named parts, drawing exactly what they drew
+- Split the woods', farms', desert's, rocks', animals' and sculptures' props into named pieces, drawing exactly what they drew
+- Split the grand, store and office props into named pieces, drawing exactly what they drew
+- Split the home's and city's props into named pieces, drawing exactly what they drew
+
 ## 20 December 2026, 16:33
 
 - Carry the fairs from day into night: a park the birches have grown through, a night fair in neon or old carnival bulbs, and one under a vast roof, with a carnival gate, a fun house, a freak show and a waltzer
