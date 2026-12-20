@@ -14,7 +14,7 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
 | `../.github/workflows/test.yml` | Every suite in four shards, on every push to any branch |
 | `../.github/workflows/deploy.yml` | The same upload from GitHub, run by hand only: `test.yml`, then fetch the music, build, upload |
 | `../CHANGELOG.md` | The release notes: what each deploy changed, for players, newest first |
-| `../staticwebapp.config.json` | The `noindex` header on every file |
+| `../staticwebapp.config.json` | The `noindex` header on every file, and a year's caching for `/assets/` |
 
 ## Rules
 
@@ -40,6 +40,10 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
   `X-Robots-Tag: noindex, nofollow, noarchive` with every file, and `index.html` carries the same `robots`
   meta tag. There is deliberately no `robots.txt`: a crawler that may not fetch a page never sees its
   `noindex`, and can still list the bare address.
+- **Browsers keep `/assets/` for a year without asking again.** Vite names every file there by a hash of its
+  contents, so a changed file arrives under a new name. three.js ships in a chunk of its own
+  (`vite.config.ts`), so a release that changes only the game leaves it in place. Never serve a file under
+  `/assets/` whose name does not change with its contents.
 - **No secret goes in the repository.** `deploy.sh` reads the deployment token through `az` at each
   upload. For the workflow, the token and the music key live in GitHub secrets
   (`AZURE_STATIC_WEB_APPS_TOKEN`, `MUSIC_CONTAINER_URL`).

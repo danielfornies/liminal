@@ -1,5 +1,13 @@
 {
   "globalHeaders": {
     "X-Robots-Tag": "noindex, nofollow, noarchive"
-  }
+  },
+  "routes": [
+    {
+      "route": "/assets/*",
+      "headers": {
+        "Cache-Control": "public, max-age=31536000, immutable"
+      }
+    }
+  ]
 }

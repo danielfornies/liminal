@@ -58,12 +58,28 @@ const textureVersion = (): Plugin => ({
     },
 });
 
+/**
+ * three.js ships in a chunk of its own, in the page and in each worker, so a release that changes only the game
+ * leaves the browser's copy of it in place. The game itself stays whole: a chunk's file name carries the names of
+ * the chunks it imports, and nearly every directory imports `design`, so splitting them would rename them all
+ * with each change to a room.
+ */
+const output = { codeSplitting: { groups: [{ name: 'three', test: /[\\/]node_modules[\\/]three[\\/]/ }] } };
+
 export default defineConfig({
     // Only the texture worker reads the version. A build bundles workers with their own plugins; the dev server
     // serves them with the page's.
     plugins: [textureVersion()],
-    worker: { plugins: () => [textureVersion()] },
-    build: { target: 'es2022', chunkSizeWarningLimit: 1500 },
+    worker: {
+        format: 'es',
+        plugins: () => [textureVersion()],
+        rolldownOptions: { output },
+    },
+    build: {
+        target: 'es2022',
+        chunkSizeWarningLimit: 1500,
+        rolldownOptions: { output },
+    },
     test: {
         globals: true,
         environment: 'node',
