@@ -25,6 +25,9 @@ import {
     guardRim,
     hangingCables,
     highCells,
+    openingRandom,
+    openOntoStructure,
+    overOpening,
     railing,
     slungCable,
 } from './megastructureParts';
@@ -507,7 +510,8 @@ const cableForest: Archetype = {
 
 /**
  * A chasm full of pale fog, a grid of narrow catwalks laid over it three wide each way, and under them a glow
- * that is the only floor the fog has.
+ * that is the only floor the fog has, or no floor at all, only the structure going on down. Often the roof
+ * over it is open as well.
  */
 const catwalkGrid: Archetype = {
     zone: 'megastructure',
@@ -524,7 +528,11 @@ const catwalkGrid: Archetype = {
         const gaps = { n: [] as Vec2[], s: [] as Vec2[], w: [] as Vec2[], e: [] as Vec2[] };
         for (const line of lines)
             for (const side of ['n', 's', 'w', 'e'] as const) gaps[side].push([line - half, line + half]);
-        addChasm(context, pit, random.pick([14, 20]), gaps);
+        const depth = random.pick([14, 20]);
+        const opening = openingRandom(context);
+        const open = opening.chance(0.6);
+        if (open) openOntoStructure(context, pit);
+        addChasm(context, pit, opening.chance(0.5) ? 'endless' : depth, gaps);
         for (const line of lines) {
             addBridge(context, rectOf(line - half, pit.z0 - 0.9, line + half, pit.z1 + 0.9), [
                 [
@@ -554,7 +562,13 @@ const catwalkGrid: Archetype = {
             [pit.x1 + 1, pit.z1 + 1],
         ] as Vec2[])
             coldBulb(context, [x, 3.4, z], context.ceilingHeight);
-        hangingCables(context, expandRect(pit, -1), random.integer(3, 6), 9);
+        hangingCables(
+            context,
+            expandRect(pit, -1),
+            random.integer(3, 6),
+            9,
+            context.ceilingHeight + (open ? overOpening : 0),
+        );
         highCells(context);
     },
 };

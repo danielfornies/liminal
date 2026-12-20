@@ -71,6 +71,12 @@ export type Atmosphere = {
     particles: Partial<Record<ParticleKind, number>>;
     /** The weather felt in the place. Left out, it is still and mild. */
     weather?: Weather;
+    /**
+     * How much of an endless structure stands where the place's sky would be, from 0 to 1: storeys of slab
+     * and colossal pylons going on past the last stand-in, overhead and underfoot, into the haze. Left out,
+     * there is only sky.
+     */
+    beyond?: number;
 };
 
 /**

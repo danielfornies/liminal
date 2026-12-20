@@ -7,6 +7,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | Path | What it holds |
 | --- | --- |
 | `atmosphere/`, `AtmosphereRig.ts`, `SkyDome.ts` | The atmosphere map that blends every zone's sky, fill, sun, fog and zenith round the player |
+| `structureBeyond.ts` | The endless structure a place may have where its sky would be |
 | `EyeAdaptation.ts`, `PostProcessing.ts`, `filmGrade.ts` | Exposure, glare, bloom, grade, heat shimmer and the dark of dread |
 | `DistanceBlur.ts` | The far distance melting into a soft blur |
 | `lightField/` | Baked spread of every fixture's light through the rooms, with one bounce off every surface, and the wall map that stops it |
@@ -63,7 +64,18 @@ Nothing about the light switches when you cross into another zone. An atmosphere
 - walls keep each side to itself.
 
 Every surface is lit by the air of its own place. The haze is marched along each view ray through every
-place it crosses. The sky dome shows each place's own zenith, with stars over the night. Only what belongs to
+place it crosses. The sky dome shows each place's own zenith, with stars over the night. It is drawn after
+every solid surface, just inside the far plane, so only the pixels where the sky shows pay for it.
+
+Where a place has one (`Atmosphere.beyond`), an endless structure stands in place of its sky
+(`structureBeyond.ts`):
+
+- storeys of slab and colossal pylons go on overhead, underfoot and past the last stand-in;
+- a few of its windows and coffers, and the seams under its slabs, still burn;
+- it is darker than the haze, so it stands out of it near by and melts into it far off;
+- each ray walks its bays one at a time and stops at the first face, so it costs only where it shows.
+
+The megastructure has one: it shows through the roofs its halls cut open and down the voids with no bottom. Only what belongs to
 the eye follows the player: exposure and grade adapt, gradually, to the places in view.
 
 A place can give its shadows a colour of their own while its lights stay white (`grade.shade` in

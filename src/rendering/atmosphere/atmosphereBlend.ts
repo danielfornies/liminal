@@ -50,9 +50,11 @@ export const channels = {
     darkness: afterParticles + 7,
     /** The colour the final grade gives the shadows and middle tones (`Atmosphere.grade.shade`), CPU only. */
     shade: afterParticles + 8,
+    /** How much of an endless structure stands in place of the sky (`Atmosphere.beyond`). Sky map only. */
+    beyond: afterParticles + 11,
 } as const;
 
-export const vectorLength = channels.shade + 3;
+export const vectorLength = channels.beyond + 1;
 /** Enough layers for every particle kind, the wind and the open sky, which the shaders read on the GPU. */
 export const textureLayers = Math.ceil((channels.open + 1) / 4);
 
@@ -92,6 +94,7 @@ export const atmosphereVector = (zone: ZoneId, finish = 0): Float32Array => {
     vector[channels.open] = enclosure === 'outdoor' ? 1 : 0;
     vector[channels.heat] = atmosphere.weather?.heat ?? 0;
     vector[channels.darkness] = atmosphere.darkness ?? defaultDarkness(enclosure === 'outdoor');
+    vector[channels.beyond] = atmosphere.beyond ?? 0;
     return vector;
 };
 

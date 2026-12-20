@@ -1,4 +1,4 @@
-import { BackSide, Mesh, type Scene, SphereGeometry } from 'three';
+import { BackSide, Mesh, PerspectiveCamera, type Scene, SphereGeometry } from 'three';
 import {
     cameraPosition,
     clamp,
@@ -28,9 +28,13 @@ import {
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import { namedLoop } from '../materials/nodes/namedLoop';
 import type { SharedUniforms } from '../materials/sharedUniforms';
+import { structureBeyond } from './structureBeyond';
 import { lightningInSky, weatheredSky } from './weather/weatherAir';
 
-/** Metres to the dome: inside the far plane, beyond which every place's haze has closed in. */
+/**
+ * Metres the sky's air is read out to: about where every place's haze has closed in. The dome itself is
+ * drawn just inside the far plane.
+ */
 const skyDistance = 120;
 /** Height of the cloud deck in metres: where a ray upward meets the sky of the place beneath it. */
 const cloudDeck = 70;
@@ -285,14 +289,18 @@ const skyColour = (shared: SharedUniforms): Node<'vec3'> =>
         const view = skyViewOf(shared);
         const clouded = cloudsOver(shared, view, clearSky(shared, view)).toVar();
         const hazed = hazeBefore(shared, view, clouded).toVar();
-        return horizonMist(shared, view, hazed);
+        const structure = structureBeyond(shared, view.direction, (position, layer) =>
+            skyAir(shared, position, layer),
+        ).toVar();
+        return horizonMist(shared, view, mix(hazed, structure.rgb, structure.a));
     })();
 
 /**
  * The sky, drawn behind everything and following the eye: each place's own zenith overhead, its sun or moon,
  * drifting cloud as heavy as the place's sky asks, stars where the night is clear, and the haze of the places a
- * ray crosses, settling into mist along the horizon. It reads the air's soft copy, so the borders between places
- * never draw lines across it.
+ * ray crosses, settling into mist along the horizon. Where a place has one, an endless structure stands in it
+ * (`structureBeyond.ts`). It reads the air's soft copy, so the borders between places never draw lines across
+ * it. It is drawn after every solid surface, just inside the far plane, so only the pixels it shows in pay for it.
  */
 export class SkyDome {
     private readonly mesh: Mesh<SphereGeometry, MeshBasicNodeMaterial>;
@@ -303,10 +311,12 @@ export class SkyDome {
         material.colorNode = vec4(skyColour(shared), 1);
         this.mesh = new Mesh(new SphereGeometry(skyDistance, 48, 24), material);
         this.mesh.frustumCulled = false;
-        this.mesh.renderOrder = -1000;
+        this.mesh.renderOrder = 1000;
         this.mesh.layers.set(layer);
         this.mesh.onBeforeRender = (_renderer, _scene, camera) => {
             this.mesh.position.setFromMatrixPosition(camera.matrixWorld);
+            // The sphere's facets dip a little inside its radius: this keeps every one past what is drawn.
+            if (camera instanceof PerspectiveCamera) this.mesh.scale.setScalar((camera.far * 0.97) / skyDistance);
             this.mesh.updateMatrixWorld();
         };
         scene.add(this.mesh);

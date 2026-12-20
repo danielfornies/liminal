@@ -111,6 +111,11 @@ from another. A trail to a raised opening starts at the foot of the stair cut up
     a sea of rooftops seen from above, crossed on narrow bridges; a street of monoliths with alleys between
     them; a light well where one column of pale light falls the whole height of the dark; and a low passage
     cut through solid mass.
+  - Where its halls open up, the structure goes on past them without end. The arch chasm, the monolith
+    street, the catwalk grid and the light well often cut their roofs open (`openOntoStructure`), and the
+    chasm and the catwalk grid often fall away with no bottom (`addChasm` with `endless`), as the sea of
+    rooftops always does. Above and below lie storeys of slab and colossal pylons, drawn where the sky would be
+    (`rendering/structureBeyond.ts`). These choices draw from a stream of their own (`openingRandom`).
 - **Furniture store** (`furnitureStore.ts`, family `retail`, with the car park and the arcade): a showroom
   path with arrows on the floor between staged room sets, a self-serve warehouse of pallet racking, a bed
   department, and the checkouts.
