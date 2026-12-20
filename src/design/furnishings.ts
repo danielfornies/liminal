@@ -929,6 +929,31 @@ export const furnishFreely = (
 };
 
 /**
+ * One piece from `pool` no wider or deeper than `room` metres, set down at `position` and turned to face the
+ * middle of the room. Returns whether one fitted.
+ */
+export const furnishSpot = (
+    context: ChunkContext,
+    random: SeededRandom,
+    pool: FurnishingPool,
+    position: Vec2,
+    room: number,
+): boolean => {
+    for (let attempt = 0; attempt < 6; attempt++) {
+        const piece = pieces[pickFrom(random, pool)];
+        if (Math.hypot(...piece.size) > room) continue;
+
+        piece.draw(context, {
+            position,
+            turns: turnsToMiddle(context, position),
+            pose: { yaw: random.range(-0.3, 0.3) },
+        });
+        return true;
+    }
+    return false;
+};
+
+/**
  * One piece from `pool` against the wall of `room` on `side`, shifted `offset` along it, if the floor is
  * free there. Returns whether it went in.
  */

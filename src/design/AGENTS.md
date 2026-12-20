@@ -22,6 +22,7 @@ the save, physics, doors and unease.
 | `oddities.ts`, `strangeness.ts` | Strange things in rooms, and how strange each place is, rising along the walk |
 | `overgrowth.ts` | How far nature turns where the world frays: trees and plants turning, and growth in walls and floors |
 | `dressing.ts`, `artworks.ts`, `furnishings.ts`, `leftBehind.ts`, `seating.ts` | What every room is dressed with after it is built |
+| `daises.ts` | The low platform a step or two up that many rooms raise somewhere on their floor |
 | `groundCover.ts` | The grass and moss open land grows, and the young trees and ferns a wood sends out into the land beside it |
 | `stairLooks.ts` | Each zone's kinds of stair, in form and finish, and the guard of every rail its rooms leave to the builder |
 | `lampLooks.ts` | Each zone's pendant and bulb: a lantern in the palace, an enamel shade in the back-of-house, a ring of light in the megastructure |
@@ -317,6 +318,11 @@ Every room is also dressed after it is built (`dressing.ts`), on a random stream
 its own odds of art (`artworks.ts`), furniture from a wide catalogue (`furnishings.ts`) and tableaux. Things
 are left on furniture tops by `leftBehind.ts`. The home furniture lives in `construction/props/homeProps.ts`
 and `homeFurniture.ts`, and the small things left about in `smallThings.ts` and `curios.ts`.
+
+Before it is dressed, a room may raise a dais somewhere on its free floor (`raiseDais` in `daises.ts`, tuned in
+`daisConfig`): a rounded, lobed platform one or two steps up, in the zone's floor indoors and paved in the
+open, sometimes with a piece of the zone's furniture on top. It shrinks to fit, and stays out of doorways,
+stairwells and ways kept clear. Never at home, in the exit, or on rock or water.
 Statues, figures and colossi are in `construction/props/sculptureProps.ts` and `figures.ts`. Animals are in
 `animals.ts`: eighteen species, from a horse to a snake, each in its own poses and sometimes dreamt strange,
 drawn out thin, bored through, melting, many-legged, two-headed or headless. Props can be

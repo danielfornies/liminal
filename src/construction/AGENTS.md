@@ -178,6 +178,8 @@ levels:
   (`shape`, drawn in `poolShapes.ts`), always inside the rect it gives: corners rounded a little or a lot,
   one corner left out as deck so the water turns an L, and a shallow end by the steps that slopes away to
   the deep. Everything inside the hole cut for it, coping and deck, can be walked on (`tests/pools.test.ts`).
+- `dais.ts`: low rounded platforms a step or two up, from a superellipse swelled into lobes. The top is
+  registered with `context.standOn`, so a prop placed on it stands at its height (`standingHeight`).
 - `basement.ts`: digs a storey under the whole chunk, with the slab above, a railed stairwell and a flight
   down. The archetype then builds the room below in a lowered frame.
 - `levels.ts`: balconies under raised openings, stair towers of stacked switchbacks, galleries tier over

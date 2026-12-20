@@ -5,10 +5,10 @@ import { chunkStrangeness, frayingOf } from '../design/strangeness';
 import { worldConfig } from '../design/worldConfig';
 import { type MaterialKey, materialCatalog } from '../materials/materialCatalog';
 import type { MaterialSpec } from '../materials/materialSpec';
-import { boundsOf, colliderBounds, distanceToSegment } from '../shared/geometry';
+import { boundsOf, colliderBounds, distanceToSegment, pointInPolygon } from '../shared/geometry';
 import { clamp, smoothstep } from '../shared/math';
 import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
-import { offsetRect, rectArea, rectCenter, rectsOverlap } from '../shared/rect';
+import { offsetRect, rectArea, rectCenter, rectContains, rectsOverlap } from '../shared/rect';
 import type { Beam, ChunkContents, ChunkInfo, ExitPortal } from '../types/chunk';
 import type { Door } from '../types/doors';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
@@ -484,12 +484,32 @@ export class ChunkContext {
         this.flatAreas.push(rect);
     }
 
+    /** Low platforms built so far, which whatever is set down on them stands on (see {@link standOn}). */
+    private readonly stands: { outline: readonly Vec2[]; bounds: Rect; height: number }[] = [];
+
+    /** Lets props set down inside `outline` from now on stand on a platform whose top is `height` up. */
+    standOn(outline: readonly Vec2[], height: number): void {
+        this.stands.push({ outline, bounds: boundsOf(outline), height });
+    }
+
+    /** Where a prop set down at a point stands: on the highest platform there, or else on the ground. */
+    standingHeight(point: Vec2): number {
+        const ground = this.groundHeight(point);
+        return this.stands.reduce(
+            (height, stand) =>
+                rectContains(stand.bounds, point) && pointInPolygon(point, stand.outline)
+                    ? Math.max(height, stand.height)
+                    : height,
+            ground,
+        );
+    }
+
     /**
      * Builds a prop in its own frame; geometry, colliders and lights inside follow it. An outermost frame
-     * stands on the ground beneath it.
+     * stands on the ground beneath it, or on a platform there.
      */
     withFrame(placement: PropPlacement, draw: () => void): void {
-        const elevation = placement.elevation ?? (this.mesh.isInFrame ? 0 : this.groundHeight(placement.position));
+        const elevation = placement.elevation ?? (this.mesh.isInFrame ? 0 : this.standingHeight(placement.position));
         const decay = this.mesh.isInFrame ? undefined : this.decayOf(placement, elevation);
         if (!decay) {
             this.mesh.withFrame(placement, draw, elevation);

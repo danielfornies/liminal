@@ -640,6 +640,10 @@ const dressFurther = (context: ChunkContext): void => {
     if (more.rug && rugRandom.chance(more.rug)) layRug(context, rugRandom);
 };
 
+/** The furniture a zone is dressed with, if any. */
+export const furniturePoolOf = (zone: ZoneId): FurnishingPool | undefined =>
+    dressings[zone]?.furniture?.pool ?? additions[zone]?.pools?.[0]?.pool;
+
 /** Dresses a finished room as its zone asks. Draws from its own random stream, so the room itself is untouched. */
 export const dressRoom = (context: ChunkContext): void => {
     const { coordinates, worldSeed, record } = context.info;
