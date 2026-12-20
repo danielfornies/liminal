@@ -137,8 +137,11 @@ const homes: Record<ZoneId, Home> = {
     parking: 'office',
     hotel: 'grand',
     palace: 'grand',
+    cathedral: 'grand',
+    celestial: 'grand',
     brutalist: 'grand',
     arcade: 'street',
+    club: 'street',
     street: 'street',
     alley: 'street',
     megablock: 'street',
@@ -147,8 +150,11 @@ const homes: Record<ZoneId, Home> = {
     field: 'land',
     desert: 'land',
     forest: 'land',
+    cemetery: 'land',
     canyon: 'land',
     cave: 'land',
+    catacombs: 'land',
+    hell: 'land',
     megastructure: 'grand',
     // Everything in a furniture store belongs in a house; it is strange only that no one lives there.
     furnitureStore: 'house',
@@ -163,7 +169,7 @@ const homes: Record<ZoneId, Home> = {
 const bareWalledZones: readonly ZoneId[] = ['office', 'parking', 'nightPools', 'sauna', 'poolrooms'];
 
 /** Rooms walled in living rock, curving into the floor and the roof, with no flat wall for anything to go through. */
-const rockWalledZones: readonly ZoneId[] = ['cave'];
+const rockWalledZones: readonly ZoneId[] = ['cave', 'hell'];
 
 /** Rooms whose ceiling is a plain plane at their ceiling height, so things can hang from it. */
 const flatCeilingZones: readonly ZoneId[] = [

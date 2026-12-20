@@ -63,6 +63,10 @@ export const elevationConfig = {
         fairground: 1,
         sprawl: 0.85,
         depths: 0.9,
+        sacred: 0.4,
+        heaven: 0.2,
+        underworld: 0.6,
+        nightlife: 0.7,
     } satisfies Record<FamilyId, number>,
     profiles: {
         spa: { perChunk: 0, limit: 0, jitter: 0.6 },
@@ -72,9 +76,15 @@ export const elevationConfig = {
         office: { perChunk: 2.2, limit: 18, jitter: 0.35 },
         hotel: { perChunk: 1.8, limit: 13.5, jitter: 0.3 },
         palace: { perChunk: 1, limit: 9, jitter: 0.25 },
+        /** The cathedral keeps to its own floor: its height is in its vaults. */
+        cathedral: { perChunk: 0, limit: 0, jitter: 0.25 },
+        /** The spires climb towards the light, storey over storey. */
+        celestial: { perChunk: 3, limit: 27, jitter: 0.4 },
         brutalist: { perChunk: -4.5, limit: -36, jitter: 0.35 },
         parking: { perChunk: -2.6, limit: -18, jitter: 0.3 },
         arcade: { perChunk: 0, limit: 0, jitter: 0.5 },
+        /** The club goes down into basements, a stair at a time. */
+        club: { perChunk: -1.5, limit: -9, jitter: 0.5 },
         street: { perChunk: 0, limit: 0, jitter: 0, steady: true, follow: 0.3 },
         alley: { perChunk: -0.5, limit: -4.5, jitter: 0.25 },
         /** Megablocks stand at the street's level, their walkways and plazas a storey off now and then. */
@@ -89,9 +99,14 @@ export const elevationConfig = {
         megastructure: { perChunk: 4.5, limit: 36, jitter: 0.6 },
         furnitureStore: { perChunk: 0, limit: 0, jitter: 0.2 },
         forest: { perChunk: 0, limit: 0, jitter: 0 },
+        cemetery: { perChunk: 0, limit: 0, jitter: 0 },
         canyon: { perChunk: 0, limit: 0, jitter: 0 },
         /** Caves go down and keep going: two storeys for every chunk in, and their wings stagger. */
         cave: { perChunk: -9, limit: -81, jitter: 0.5 },
+        /** The catacombs sink under the church, a storey for every chunk in. */
+        catacombs: { perChunk: -4.5, limit: -36, jitter: 0.4 },
+        /** Hell goes down further than anything: three storeys for every chunk in, and no floor to it. */
+        hell: { perChunk: -13.5, limit: -180, jitter: 0.6 },
         fair: { perChunk: 0, limit: 0, jitter: 0 },
         bedroom: { perChunk: 0, limit: 0, jitter: 0 },
         realBedroom: { perChunk: 0, limit: 0, jitter: 0 },

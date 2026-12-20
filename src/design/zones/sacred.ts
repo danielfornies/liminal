@@ -1,0 +1,152 @@
+import type { ZoneDefinition } from '../../types/zones';
+
+const enclosedSky = (color: string) => ({ zenithColor: color, stars: 0, clouds: 0 });
+
+/**
+ * Holy ground, from the grave to the heavens: a gothic cathedral of grey stone under pointed vaults, lit
+ * through coloured glass; the catacombs beneath it, walled with the bones of the dead; an old cemetery at
+ * dusk round a ruined abbey; and spires of white stone and gold, slender as something grown, in a light
+ * that has no source.
+ */
+export const sacredZones = {
+    cathedral: {
+        label: 'Cathedral',
+        mapColor: '#6d6a78',
+        enclosure: 'indoor',
+        ceilingHeight: 22,
+        wainscotHeight: 0,
+        // Pointed vaults spring from the walls high overhead, between bays of clustered shafts.
+        form: {
+            cornerRadius: 0.4,
+            arches: true,
+            lean: { shape: 'pointed', rise: 9, reach: 4.5 },
+            edgeRadius: 0.04,
+            propEdgeRadius: 0.02,
+        },
+        materials: {
+            floor: 'marbleChecker',
+            ceiling: 'amberCeiling',
+            wallLower: 'amberStone',
+            wallUpper: 'amberStone',
+        },
+        edges: { wide: 0.45, door: 0.3, open: 0.1, wall: 0.15 },
+        footsteps: 'tile',
+        soundscape: { beds: { drone: 0.45, wind: 0.15 }, reverb: 1, eventsPerMinute: 0.9 },
+        atmosphere: {
+            fog: { color: '#2a2830', densityPerMeter: 0.022 },
+            sky: enclosedSky('#1c1a22'),
+            hemisphere: { skyColor: '#b8b4d0', groundColor: '#2a2420', intensity: 0.32 },
+            sun: { intensity: 4, color: '#e8e0ff' },
+            environment: { intensity: 0.1 },
+            exposure: 1.05,
+            darkness: 0.85,
+            reflection: { intensity: 0.35 },
+            grade: {
+                tint: [0.98, 0.98, 1.04],
+                shade: [0.88, 0.86, 1.02],
+                saturation: 0.85,
+                contrast: 1.14,
+                vignette: 0.7,
+            },
+            particles: { dust: 0.35 },
+        },
+    },
+    celestial: {
+        label: 'Golden Spires',
+        mapColor: '#f0d48a',
+        enclosure: 'indoor',
+        ceilingHeight: 30,
+        wainscotHeight: 0,
+        form: {
+            cornerRadius: 2.4,
+            ceilingCove: 3,
+            arches: true,
+            lean: { shape: 'pointed', rise: 14, reach: 5 },
+            edgeRadius: 0.06,
+            propEdgeRadius: 0.03,
+        },
+        materials: {
+            floor: 'marbleWhite',
+            ceiling: 'palaceCeiling',
+            wallLower: 'marbleWhite',
+            wallUpper: 'marbleWhite',
+        },
+        edges: { open: 0.3, wide: 0.45, door: 0.15, wall: 0.1 },
+        footsteps: 'tile',
+        soundscape: { beds: { drone: 0.25, wind: 0.1 }, reverb: 1, eventsPerMinute: 0.4 },
+        atmosphere: {
+            fog: { color: '#fff1d0', densityPerMeter: 0.016 },
+            sky: enclosedSky('#fff6e0'),
+            hemisphere: { skyColor: '#fff6e2', groundColor: '#c8a060', intensity: 0.9 },
+            sun: { intensity: 7, color: '#fff0c8' },
+            environment: { intensity: 0.6 },
+            exposure: 0.85,
+            darkness: 0.2,
+            reflection: { intensity: 0.9 },
+            grade: { tint: [1.06, 1.01, 0.9], shade: [1.04, 0.96, 0.8], saturation: 1.05, contrast: 1, vignette: 0.35 },
+            particles: { dust: 0.5 },
+        },
+    },
+    catacombs: {
+        label: 'Catacombs',
+        mapColor: '#5a4c3a',
+        enclosure: 'indoor',
+        ceilingHeight: 3.2,
+        wainscotHeight: 0,
+        // Galleries cut from the soft rock under barrel vaults, their corners worn round.
+        form: { cornerRadius: 0.6, ceilingCove: 1.2, arches: true, edgeRadius: 0.06 },
+        materials: {
+            floor: 'caveFloor',
+            ceiling: 'caveLimestone',
+            wallLower: 'caveLimestone',
+            wallUpper: 'caveLimestone',
+        },
+        edges: { door: 0.45, wide: 0.25, wall: 0.3 },
+        footsteps: 'gravel',
+        soundscape: { beds: { drone: 0.55, water: 0.12 }, reverb: 0.75, eventsPerMinute: 1.6 },
+        atmosphere: {
+            fog: { color: '#120d08', densityPerMeter: 0.06 },
+            sky: enclosedSky('#0c0906'),
+            hemisphere: { skyColor: '#6a5038', groundColor: '#0c0806', intensity: 0.14 },
+            sun: { intensity: 0, color: '#ffd8a0' },
+            environment: { intensity: 0.03 },
+            exposure: 1.25,
+            darkness: 0.95,
+            reflection: { intensity: 0 },
+            grade: {
+                tint: [1.08, 0.97, 0.84],
+                shade: [1, 0.84, 0.66],
+                saturation: 0.75,
+                contrast: 1.15,
+                vignette: 0.88,
+            },
+            particles: { dust: 0.25 },
+        },
+    },
+    cemetery: {
+        label: 'Old Cemetery',
+        mapColor: '#4f5a4a',
+        enclosure: 'outdoor',
+        ceilingHeight: 7,
+        wainscotHeight: 0,
+        form: { cornerRadius: 1.6, edgeRadius: 0.05 },
+        materials: { floor: 'grass', ceiling: 'plaster', wallLower: 'mossStone', wallUpper: 'mossStone' },
+        terrain: { amplitude: 0.5 },
+        edges: { open: 0.8, wide: 0.15, wall: 0.05 },
+        footsteps: 'grass',
+        soundscape: { beds: { wind: 0.6, rain: 0.6, drone: 0.25 }, reverb: 0.08, eventsPerMinute: 1.2 },
+        atmosphere: {
+            fog: { color: '#4a5058', densityPerMeter: 0.05 },
+            sky: { zenithColor: '#1e2230', stars: 0.15, clouds: 0.8 },
+            hemisphere: { skyColor: '#7a8494', groundColor: '#22261e', intensity: 0.5 },
+            sun: { intensity: 0.7, color: '#c4cce0' },
+            environment: { intensity: 0.1 },
+            exposure: 1.1,
+            darkness: 0.45,
+            reflection: { intensity: 0 },
+            grade: { tint: [0.95, 0.99, 1.04], shade: [0.84, 0.92, 1], saturation: 0.6, contrast: 1.1, vignette: 0.7 },
+            particles: { rain: 1.2, leaves: 0.04, dust: 0.05, veils: 0.1 },
+            weather: { wind: 0.7 },
+        },
+    },
+} as const satisfies Record<string, ZoneDefinition>;

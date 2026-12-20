@@ -17,13 +17,19 @@ import { bedroomArchetypes } from './bedroom';
 import { brutalistArchetypes } from './brutalist';
 import { burrowArchetypes } from './burrows';
 import { canyonArchetypes } from './canyon';
+import { catacombsArchetypes } from './catacombs';
+import { cathedralArchetypes } from './cathedral';
 import { caveArchetypes } from './cave';
+import { celestialArchetypes } from './celestial';
+import { cemeteryArchetypes } from './cemetery';
+import { clubArchetypes } from './club';
 import { desertArchetypes } from './desert';
 import { exitArchetypes } from './exit';
 import { fairArchetypes } from './fair';
 import { fieldArchetypes } from './field';
 import { forestArchetypes } from './forest';
 import { furnitureStoreArchetypes } from './furnitureStore';
+import { hellArchetypes } from './hell';
 import { hotelArchetypes } from './hotel';
 import { houseArchetypes } from './house';
 import { climbToRaisedOpenings, levelArchetypes } from './levels';
@@ -111,6 +117,12 @@ export const archetypes = dressed({
     ...exitArchetypes,
     ...bedroomArchetypes,
     ...houseArchetypes,
+    ...cathedralArchetypes,
+    ...celestialArchetypes,
+    ...catacombsArchetypes,
+    ...cemeteryArchetypes,
+    ...hellArchetypes,
+    ...clubArchetypes,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;

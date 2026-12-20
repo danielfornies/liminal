@@ -45,6 +45,10 @@ const everyFamily: Record<FamilyId, number> = {
     retail: 1,
     fairground: 1,
     depths: 1,
+    sacred: 1,
+    heaven: 1,
+    underworld: 1,
+    nightlife: 1,
 };
 
 export const worldPresets = {
@@ -85,6 +89,18 @@ export const worldPresets = {
         families: { baths: 1, depths: 1 },
         themes: { canyon: 0.3, desert: 0 },
         pockets: 0.16,
+    },
+    /** From the graves round a cathedral down through its catacombs into hell, or up into spires of gold. */
+    holyGround: {
+        name: 'Holy Ground',
+        start: 'sacred',
+        families: { sacred: 1.4, heaven: 1, underworld: 1, depths: 0.5 },
+    },
+    /** After hours: clubs that never close, the arcades beside them, and the streets and alleys outside. */
+    afterHours: {
+        name: 'After Hours',
+        start: 'nightlife',
+        families: { nightlife: 1.5, city: 1, sprawl: 0.8 },
     },
     /** Anything after anything, each place giving way abruptly, and rooms of other places everywhere. */
     fever: {

@@ -28,6 +28,10 @@ const lamps = {
         pendant: { fitting: 'rod', frame: 'chrome', glow: 'neonCyan' },
         bulb: { fitting: 'rod', frame: 'chrome', glow: 'neonPink' },
     },
+    club: {
+        pendant: { fitting: 'rod', frame: 'chrome', glow: 'neonCyan' },
+        bulb: { fitting: 'rod', frame: 'chrome', glow: 'neonPink' },
+    },
     parking: { pendant: { fitting: 'enamel', frame: 'paintYellow' }, bulb: { fitting: 'cage', frame: 'metalDark' } },
     megablock: {
         pendant: { fitting: 'rod', frame: 'metalDark', glow: 'neonPink' },
@@ -36,6 +40,8 @@ const lamps = {
     sewer: { pendant: { fitting: 'cage', frame: 'metalRust' }, bulb: { fitting: 'cage', frame: 'metalRust' } },
     hotel: { pendant: { fitting: 'lantern', frame: 'brass' }, bulb: { fitting: 'lantern', frame: 'brass' } },
     palace: { pendant: { fitting: 'lantern', frame: 'gold' }, bulb: { fitting: 'lantern', frame: 'gold' } },
+    cathedral: { pendant: { fitting: 'lantern', frame: 'gold' }, bulb: { fitting: 'lantern', frame: 'gold' } },
+    celestial: { pendant: { fitting: 'lantern', frame: 'gold' }, bulb: { fitting: 'lantern', frame: 'gold' } },
     brutalist: { pendant: { fitting: 'drum', frame: 'boardConcrete' }, bulb: { fitting: 'cage', frame: 'metalDark' } },
     amberHalls: {
         pendant: { fitting: 'lantern', frame: 'amberBronze' },
@@ -56,9 +62,12 @@ const lamps = {
         bulb: { fitting: 'drum', frame: 'lampShadeBlack' },
     },
     forest: { pendant: { fitting: 'lantern', frame: 'metalRust' }, bulb: { fitting: 'lantern', frame: 'metalRust' } },
+    cemetery: { pendant: { fitting: 'lantern', frame: 'metalRust' }, bulb: { fitting: 'lantern', frame: 'metalRust' } },
     fair: { pendant: { fitting: 'enamel', frame: 'enamelCream' }, bulb: { fitting: 'globe', frame: 'metalRust' } },
     canyon: { pendant: { fitting: 'lantern', frame: 'metalRust' }, bulb: { fitting: 'lantern', frame: 'metalRust' } },
     cave: { pendant: { fitting: 'cage', frame: 'metalDark' }, bulb: { fitting: 'cage', frame: 'metalDark' } },
+    catacombs: { pendant: { fitting: 'cage', frame: 'metalDark' }, bulb: { fitting: 'cage', frame: 'metalDark' } },
+    hell: { pendant: { fitting: 'cage', frame: 'metalDark' }, bulb: { fitting: 'cage', frame: 'metalDark' } },
 } as const satisfies Record<ZoneId, { pendant: LampLook; bulb: LampLook }>;
 
 /** The pendant and the bulb of `zone`. */

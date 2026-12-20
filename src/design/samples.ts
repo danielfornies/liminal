@@ -201,6 +201,8 @@ export const sampleConfig = {
             office: { beds: { offices: 0.35 }, calls: { ringing: 3, lift: 1, vacuum: 1 }, callsPerMinute: 1 },
             hotel: { beds: {}, calls: { lift: 2, vacuum: 1, ringing: 1 }, callsPerMinute: 0.8 },
             palace: { beds: {}, calls: { strike: 2, bell: 1 }, callsPerMinute: 0.4 },
+            cathedral: { beds: {}, calls: { bell: 2, strike: 1 }, callsPerMinute: 0.4 },
+            celestial: { beds: { birds: 0.3 }, calls: { bell: 2, chime: 1 }, callsPerMinute: 0.3 },
             brutalist: { beds: { traffic: 0.25 }, calls: { train: 1, siren: 1, helicopter: 1 }, callsPerMinute: 0.5 },
             amberHalls: { beds: {}, calls: { gong: 2, rockfall: 1 }, callsPerMinute: 0.3 },
             street: {
@@ -214,6 +216,7 @@ export const sampleConfig = {
                 callsPerMinute: 1,
             },
             arcade: { beds: { amusements: 0.8, traffic: 0.2 }, calls: { siren: 1 }, callsPerMinute: 0.3 },
+            club: { beds: { traffic: 0.3 }, calls: { siren: 1, laughter: 1, slam: 1 }, callsPerMinute: 0.5 },
             parking: { beds: { traffic: 0.4 }, calls: { alarm: 2, slam: 2, car: 1, horn: 1 }, callsPerMinute: 1 },
             megablock: {
                 beds: { traffic: 0.8, birds: 0.4 },
@@ -233,7 +236,14 @@ export const sampleConfig = {
                 calls: { owl: 2, woodpecker: 2, crack: 2, crow: 1 },
                 callsPerMinute: 1,
             },
+            cemetery: {
+                beds: { birds: 1, insects: 0.3 },
+                calls: { crow: 3, owl: 2, bell: 1, dog: 1 },
+                callsPerMinute: 0.8,
+            },
             cave: { beds: { cavern: 0.6 }, calls: { rockfall: 1 }, callsPerMinute: 0.3 },
+            catacombs: { beds: { cavern: 0.5 }, calls: { rats: 2, rockfall: 1, crack: 1 }, callsPerMinute: 0.4 },
+            hell: { beds: { cavern: 0.8 }, calls: { rockfall: 2, crack: 2 }, callsPerMinute: 0.5 },
             megastructure: { beds: { industry: 0.7 }, calls: { foghorn: 1, train: 1 }, callsPerMinute: 0.5 },
             furnitureStore: { beds: {}, calls: { chime: 2, vacuum: 1, ringing: 1 }, callsPerMinute: 0.5 },
             fair: { beds: { funfair: 0.5, birds: 0.6 }, calls: { laughter: 1, bell: 1 }, callsPerMinute: 0.6 },

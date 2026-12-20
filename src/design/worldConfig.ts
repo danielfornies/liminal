@@ -39,7 +39,8 @@ export type ZoneFamily = { weight: number; zones: ZoneOdds; pockets: ZoneOdds };
  * service corridors; in any other, the dream's own places reach the bedroom door. Beyond them, the
  * journey (`journey.ts`) lays families of related themes (baths, offices, grand interiors, raw concrete,
  * the city at night, the megacity in the rain, open land and woods, canyons and the caves under them, the
- * megastructure, a retail park, a fairground) one after the
+ * megastructure, a retail park, a fairground, a cathedral and its graves, golden spires, hell, the clubs)
+ * one after the
  * other along the way to the exit, and districts each take one theme of the family, or families, where
  * they lie, so a theme lasts for a stretch of the walk and gives way to a relative. `weight` sets how often
  * a family comes up on a journey. Rarely, a pocket of a related theme sits inside a district, and anywhere
@@ -77,13 +78,13 @@ export const regionConfig = {
         city: {
             weight: 2.2,
             zones: { street: 3, alley: 2.5 },
-            pockets: { arcade: 1, sewer: 0.8, megablock: 0.6, poolrooms: 0.4 },
+            pockets: { arcade: 1, club: 0.8, sewer: 0.8, megablock: 0.6, poolrooms: 0.4 },
         },
         /** The city grown past all reason: blocks without end in the rain, and the sewers under them. */
         sprawl: {
             weight: 1.8,
             zones: { megablock: 4, sewer: 1.8, alley: 1 },
-            pockets: { arcade: 1.2, sewer: 1, parking: 0.5, poolrooms: 0.3 },
+            pockets: { arcade: 1.2, club: 1, sewer: 1, parking: 0.5, poolrooms: 0.3 },
         },
         land: {
             weight: 1.9,
@@ -109,7 +110,31 @@ export const regionConfig = {
         depths: {
             weight: 1.5,
             zones: { canyon: 3, cave: 3.2, desert: 0.6 },
-            pockets: { cave: 1.2, nightPools: 0.5, poolrooms: 0.5 },
+            pockets: { cave: 1.2, nightPools: 0.5, poolrooms: 0.5, hell: 0.4 },
+        },
+        /** A gothic cathedral, the catacombs under it and the graves round it, kin to the palace. */
+        sacred: {
+            weight: 1.6,
+            zones: { cathedral: 3, cemetery: 1.6, catacombs: 1.4, palace: 0.4 },
+            pockets: { catacombs: 1.2, celestial: 0.6, cemetery: 0.8, poolrooms: 0.3 },
+        },
+        /** Spires of white stone and gold climbing into a light without a source, and the cathedral below. */
+        heaven: {
+            weight: 1,
+            zones: { celestial: 4, cathedral: 1.2, palace: 0.6 },
+            pockets: { cathedral: 0.8, amberHalls: 0.6, poolrooms: 0.4 },
+        },
+        /** Down past the catacombs and the deepest caves, where the rock burns. */
+        underworld: {
+            weight: 1.2,
+            zones: { hell: 4, cave: 1.2, catacombs: 0.8 },
+            pockets: { catacombs: 1, cave: 0.8, sewer: 0.3 },
+        },
+        /** Black rooms and huge halls that throb with a beat, next door to the arcades and the night streets. */
+        nightlife: {
+            weight: 1.6,
+            zones: { club: 3.5, arcade: 1.6, alley: 0.8 },
+            pockets: { arcade: 1, service: 0.8, sewer: 0.3, poolrooms: 0.4 },
         },
     },
 } as const satisfies { families: Record<string, ZoneFamily>; [key: string]: unknown };
@@ -162,6 +187,17 @@ export const edgeOverrides: Partial<Record<ZonePairKey, EdgeOdds>> = {
     'canyon|forest': { wide: 0.45, open: 0.15, wall: 0.4 },
     'canyon|cave': { wide: 0.55, door: 0.25, wall: 0.2 },
     'cave|nightPools': { wide: 0.45, door: 0.35, wall: 0.2 },
+    'cathedral|cemetery': { door: 0.7, wide: 0.1, wall: 0.2 },
+    'catacombs|cathedral': { door: 0.75, wall: 0.25 },
+    'catacombs|cemetery': { door: 0.6, wall: 0.4 },
+    'catacombs|cave': { door: 0.5, wide: 0.3, wall: 0.2 },
+    'catacombs|hell': { door: 0.5, wide: 0.3, wall: 0.2 },
+    'cave|hell': { wide: 0.55, open: 0.15, door: 0.15, wall: 0.15 },
+    'cathedral|celestial': { wide: 0.5, door: 0.35, wall: 0.15 },
+    'cathedral|palace': { door: 0.6, wide: 0.2, wall: 0.2 },
+    'celestial|palace': { wide: 0.4, door: 0.4, wall: 0.2 },
+    'arcade|club': { door: 0.6, wide: 0.25, wall: 0.15 },
+    'alley|club': { door: 0.75, wall: 0.25 },
 };
 
 /** Sizes of the openings that have a span. Heights are capped below the lower ceiling of the two chunks. */
