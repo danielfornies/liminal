@@ -131,6 +131,12 @@ const goingOutSeconds = 2;
 const playerRadius = 0.3;
 /** Seconds settled in a rest before the hint to get up fades, leaving the view to itself. */
 const restHintSeconds = 3;
+/**
+ * The longest the title waits for the first view's shaders to compile, in seconds. three.js's promise for
+ * them sometimes never settles though every pipeline is ready, and a shader still compiling only delays its
+ * own first frame.
+ */
+const compileWaitSeconds = 20;
 const musicStorageKey = 'liminal.music';
 const saveIntervalSeconds = 5;
 
@@ -393,7 +399,10 @@ export class App {
         if (!this.options.flatLight)
             this.lightField.update([this.player.position.x, this.player.position.z], Number.POSITIVE_INFINITY);
         this.atmosphere.update(0, this.camera, Number.POSITIVE_INFINITY);
-        await this.renderer.compileAsync(this.scene, this.camera);
+        await Promise.race([
+            this.renderer.compileAsync(this.scene, this.camera),
+            new Promise((resolve) => setTimeout(resolve, compileWaitSeconds * 1000)),
+        ]);
         this.title.showReady(this.homecoming);
         if (this.options.debugView) this.title.visible = false;
         if (this.layout.save.wentOut) this.showGoneOut();
