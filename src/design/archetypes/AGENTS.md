@@ -115,8 +115,18 @@ from another. A trail to a raised opening starts at the foot of the stair cut up
   path with arrows on the floor between staged room sets, a self-serve warehouse of pallet racking, a bed
   department, and the checkouts.
 - **Abandoned fair** (`fair.ts`, family `fairground`, which runs into the empty lots and the forest): a
-  midway of stalls under festoons, a carousel, a big wheel and the dodgems, almost every bulb dead. The
-  carousel's canopy may hang torn and the wheel's gondolas stick askew, with one fallen behind it.
+  theme park gone to seed, almost every bulb dead. Its layout lives in `fairPark.ts`.
+  - Paved promenades wind from every opening to a hub, kerbed, branching now and then into a dead-end spur
+    with a bench. Round and oval beds of seeded stalks, hedges, a few trees, a pond with a footbridge and a
+    terrace a step or two up take the ground between.
+  - Rides stand set back behind low railings, a gate where a path meets each, on a paved round or a kerbed
+    forecourt. The big wheel has a zigzag queue of rails before its gate.
+  - The rooms: the midway and sideshow alley (a paved lane between stall rows), the carousel, tea cups, swing
+    ride, helter-skelter and ring of horses, the big wheel, dodgems, ghost train, haunted house, hall of
+    mirrors and tent camp, then a plaza (a fountain, a clock tower or a bandstand), a lakeside promenade and
+    the gate, with turnstiles and ticket booths.
+  - Every fair room calls `layPark` first, which winds the paths and keeps them clear, and `plantPark` last,
+    which draws them and fills the ground left over.
 
 ## Rooms of every place
 

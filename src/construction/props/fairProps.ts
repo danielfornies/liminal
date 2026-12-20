@@ -1568,3 +1568,88 @@ export const addStrongman = (context: ChunkContext, placement: PropPlacement, op
         mesh.box('woodPanel', [0.34, 0.85, 0.2], [0.76, 1.05, 0.4]);
         context.addBoxCollider({ x0: -0.6, z0: -0.2, x1: 0.6, z1: 0.8 });
     });
+
+/**
+ * A clock tower for the middle of a plaza: a stepped plinth, a slim shaft and a square head with a face on each
+ * side, the hands stopped at four different times.
+ */
+export const addClockTower = (context: ChunkContext, placement: PropPlacement, [paint, trim]: FairStripe): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        mesh.box('concrete', [-0.9, 0, -0.9], [0.9, 0.2, 0.9]);
+        mesh.box(paint, [-0.55, 0.2, -0.55], [0.55, 0.9, 0.55]);
+        mesh.box(trim, [-0.3, 0.9, -0.3], [0.3, 4, 0.3], ['bottom']);
+        mesh.box(paint, [-0.7, 4, -0.7], [0.7, 5.1, 0.7]);
+        mesh.lathe(
+            trim,
+            [0, 5.1, 0],
+            [
+                [0.85, 0],
+                [0.7, 0.1],
+                [0.12, 0.8],
+                [0, 1],
+            ],
+            4,
+        );
+        mesh.sphere('gold', [0, 6.2, 0], 0.08, 8);
+        for (let side = 0; side < 4; side++) {
+            mesh.withFrame({ position: [0, 0], turns: side as 0 | 1 | 2 | 3 }, () => {
+                mesh.box('fairCream', [-0.58, 4.12, 0.7], [0.58, 5.0, 0.73]);
+                for (const length of [0.34, 0.22]) {
+                    const angle = random.range(0, Math.PI * 2);
+                    mesh.tube(
+                        'metalDark',
+                        [0, 4.56, 0.76],
+                        [Math.sin(angle) * length, 4.56 + Math.cos(angle) * length, 0.76],
+                        0.016,
+                        4,
+                    );
+                }
+            });
+        }
+        context.addBoxCollider({ x0: -0.9, z0: -0.9, x1: 0.9, z1: 0.9 });
+    });
+
+/**
+ * A bandstand: a round deck one step up, ringed by slim posts under a pointed striped roof, a stool and a
+ * music stand left behind. The deck is walkable from every side.
+ */
+export const addBandstand = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    radius: number,
+    stripe: FairStripe,
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const [paint, trim] = stripe;
+        const deck = 0.3;
+        mesh.cylinder('concrete', [0, 0], radius, [-0.2, deck], { segments: 18 });
+        context.addFloorPolygon(
+            Array.from({ length: 12 }, (_, step): Vec3 => onCircle((step / 12) * Math.PI * 2, radius, deck)),
+        );
+        const posts = 6;
+        for (let post = 0; post < posts; post++) {
+            const angle = ((post + 0.5) / posts) * Math.PI * 2;
+            const [x, , z] = onCircle(angle, radius - 0.3, 0);
+            mesh.cylinder(trim, [x, z], 0.07, [deck, 3.1], { segments: 8 });
+            context.addCircleCollider([x, z], 0.1);
+        }
+        mesh.torus(paint, [0, 3.1, 0], radius - 0.3, 0.05, { axis: 'y' });
+        mesh.disc(paint, [0, 0], [0, radius + 0.3], 3.1, 'down');
+        mesh.lathe(
+            paint,
+            [0, 3.1, 0],
+            [
+                [radius + 0.3, 0],
+                [radius + 0.3, 0.1],
+                [radius * 0.3, 0.9],
+                [0.04, 1.4],
+                [0, 1.45],
+            ],
+            18,
+        );
+        mesh.tube('gold', [0, 4.5, 0], [0, 4.9, 0], 0.02, 5);
+        mesh.box('woodPanel', [0.2, deck, -0.5], [0.6, deck + 0.45, -0.1]);
+        mesh.tube('metalDark', [-0.6, deck, 0.3], [-0.6 + random.range(-0.1, 0.1), deck + 1.1, 0.3], 0.012, 4);
+    });

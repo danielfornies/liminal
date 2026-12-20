@@ -1,11 +1,14 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBacklitPanel } from '../../construction/elements/backlit';
-import { addRailing } from '../../construction/elements/fittings';
+import { addRockPool, ragged } from '../../construction/elements/rock';
+import { addFountain } from '../../construction/elements/structure';
 import { addTrashBags } from '../../construction/props/cityProps';
 import {
+    addBandstand,
     addCarousel,
     addChairSwing,
     addCircusTent,
+    addClockTower,
     addDodgem,
     addFerrisWheel,
     addFestoon,
@@ -25,18 +28,28 @@ import {
     type StallKind,
 } from '../../construction/props/fairProps';
 import { addDrum, addFenceRun, addLotChair, addParkBench, addPicnicTable } from '../../construction/props/outdoorProps';
-import { addBench } from '../../construction/props/spaProps';
+import { addBench, addTurnstile } from '../../construction/props/spaProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { expandRect, rectAround, rectsOverlap } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Archetype } from './archetype';
+import {
+    addFootbridge,
+    fencePath,
+    fenceRect,
+    layPark,
+    paveShore,
+    plantPark,
+    railOffRide,
+    reserveDisc,
+    zigzagQueue,
+} from './fairPark';
 import {
     type AxisFrame,
     anyWay,
     askew,
     axisFrame,
     footprintOf,
-    layTrails,
     nudged,
     preferredAxis,
     randomTurns,
@@ -179,6 +192,13 @@ const stallRow = (
     }
 };
 
+/** The paved lane down the middle of a midway or a sideshow alley, `lane` across the chunk's `frame`. */
+const laneOf = (frame: AxisFrame, size: number, lane: number) => ({
+    from: frame.point(0, lane),
+    to: frame.point(size, lane),
+    halfWidth: 1.7,
+});
+
 /**
  * The midway: a lane of trampled earth between rows of stalls, soft toys still on the shelves, balloons
  * waiting for darts, the food counter's menu blank, festoons strung across overhead and a ticket booth at
@@ -193,7 +213,7 @@ const midway: Archetype = {
         const frame = axisFrame(preferredAxis(context));
         const lane = size / 2 + random.range(-1, 1);
         const hub = frame.point(size / 2, lane);
-        layTrails(context, hub, 0.8);
+        const park = layPark(context, hub);
         context.placement.reserve(frame.rect([0, size], [lane - 1.6, lane + 1.6]));
         context.flatten(frame.rect([0, size], [lane - 4.6, lane + 4.6]));
         const paint = random.pick(fairStripes)[0];
@@ -215,6 +235,7 @@ const midway: Archetype = {
         for (let each = random.integer(0, 3); each > 0; each--)
             seating(context, [random.range(2, size - 2), random.range(2, size - 2)]);
         litter(context, random.integer(1, 5));
+        plantPark(context, park, { lanes: [laneOf(frame, size, lane)], spurs: 0 });
     },
 };
 
@@ -231,17 +252,10 @@ const carouselSquare: Archetype = {
         const center: Vec2 = [size / 2 + random.range(-0.6, 0.6), size / 2 + random.range(-0.6, 0.6)];
         const radius = random.range(3.4, 4.2);
         context.flatten(rectAround(center, radius + 1.5));
-        context.placement.reserve(rectAround(center, radius + 0.2));
+        reserveDisc(context, center, radius + 0.2);
         addCarousel(context, center, radius, { stripe: random.pick(fairStripes), lit: random.chance(0.2) });
-        layTrails(context, center, 0.8);
-        // A ring of clear ground round the carousel, so every trail meeting it joins the others.
-        for (let step = 0; step < 40; step++) {
-            const angle = (step / 40) * Math.PI * 2;
-            const ring = radius + 1.1;
-            context.placement.reserve(
-                rectAround([center[0] + Math.cos(angle) * ring, center[1] + Math.sin(angle) * ring], 0.8),
-            );
-        }
+        const park = layPark(context, center, { plaza: radius + 1.5 });
+        railOffRide(context, park, radius + 0.7);
         const paint = random.pick(fairStripes)[1];
         const canopyTop: Vec3 = [center[0], 3.6 + radius * 0.35 + context.groundHeight(center), center[1]];
         const poles = random.integer(3, 5);
@@ -287,6 +301,7 @@ const carouselSquare: Archetype = {
                     random.pick(fairStripes),
                 );
         }
+        plantPark(context, park);
     },
 };
 
@@ -315,28 +330,18 @@ const bigWheel: Archetype = {
         }
         addFerrisWheel(context, placement, radius, { stripe: random.pick(fairStripes), lit: random.chance(0.2) });
         const front = wheelAcross + facing * 1.5;
-        layTrails(context, frame.point(size / 2, front + facing * 2), 0.8);
-        // The queue: railings doubling back in front of the boarding step, open at both ends.
-        const queueRails: Rect = frame.rect(
-            [size / 2 - 2.6, size / 2 + 2.6],
-            [front + facing * 2.6, front + facing * 4.2],
-        );
-        if (random.chance(0.7) && context.placement.claim(queueRails)) {
-            for (const across of [front + facing * 2.6, front + facing * 3.4, front + facing * 4.2]) {
-                const offset = across === front + facing * 3.4 ? 0.9 : -0.9;
-                addRailing(
-                    context,
-                    frame.point(size / 2 - 2.6 + Math.max(0, offset), across),
-                    frame.point(size / 2 + 2.6 + Math.min(0, offset), across),
-                    0,
-                    {
-                        height: 0.95,
-                        material: 'metalPaint',
-                        postSpacing: 1.3,
-                    },
-                );
-            }
-        }
+        const park = layPark(context, frame.point(size / 2, front + facing * 2));
+        // The ride behind a railing with a gate at its front, and the queue doubling back before the gate.
+        const gate = frame.point(size / 2, front + facing * 1.4);
+        fenceRect(context, footprintOf(placement, [radius * 1.2, 4]), 0.9, gate);
+        if (random.chance(0.8))
+            zigzagQueue(
+                context,
+                frame,
+                [size / 2 - 2.6, size / 2 + 2.6],
+                facing > 0 ? [front + 2.6, front + 4.2] : [front - 4.2, front - 2.6],
+                4,
+            );
         const booth = frame.point(size / 2 + random.pick([-4.2, 4.2]), front + facing * 2.2);
         if (context.placement.claim(rectAround(booth, 0.95)))
             addTicketBooth(context, { position: booth, turns: frame.facingAcross(facing) }, random.pick(fairStripes));
@@ -344,6 +349,7 @@ const bigWheel: Archetype = {
         for (let each = random.integer(0, 3); each > 0; each--)
             seating(context, frame.point(random.range(2, size - 2), front + facing * random.range(5, 6.5)));
         litter(context, random.integer(1, 4));
+        plantPark(context, park);
     },
 };
 
@@ -467,7 +473,8 @@ const dodgems: Archetype = {
         context.placement.reserve(expandRect(rink, 0.3));
         addRink(context, rink, heights, random.pick(fairStripes));
         scatterDodgems(context, rink, heights);
-        layTrails(context, frame.point(middle, middle - halfAcross - 1.2), 0.8);
+        const park = layPark(context, frame.point(middle, middle - halfAcross - 1.2));
+        fenceRect(context, rink, 0.45, frame.point(middle, middle - halfAcross - 0.45));
         clearRingAround(context, rink, 1.1, 1.5);
         const booth = frame.point(
             middle + random.pick([-1, 1]) * (halfAlong + 2.9),
@@ -485,6 +492,7 @@ const dodgems: Archetype = {
                 ),
             );
         litter(context, random.integer(1, 4));
+        plantPark(context, park);
     },
 };
 
@@ -495,6 +503,9 @@ const compass: readonly Vec2[] = [
     [0, -1],
 ];
 
+/** Where something was set facing the hub: the ground it was given, and the middle of its front edge, which is where its gate goes. */
+type FacedSpot = { rect: Rect; entrance: Vec2 };
+
 /**
  * Sets something with a front on free ground a little way from `hub`, turned to face it, and draws it where
  * the trails leave room: `width` across, `front` clear ahead of it, `back` behind. Gives up after a few tries.
@@ -504,7 +515,7 @@ const faceTheHub = (
     hub: Vec2,
     { width, front, back }: { width: number; front: number; back: number },
     draw: (placement: PropPlacement) => void,
-): boolean => {
+): FacedSpot | undefined => {
     const { random, size } = context;
     for (let attempt = 0; attempt < 18; attempt++) {
         const [dx, dz] = random.pick(compass);
@@ -519,9 +530,9 @@ const faceTheHub = (
 
         context.flatten(rect);
         draw({ position, turns: turnsToward([-dx, -dz]), pose: { yaw: random.range(-0.05, 0.05) } });
-        return true;
+        return { rect, entrance: [position[0] - dx * front, position[1] - dz * front] };
     }
-    return false;
+    return undefined;
 };
 
 /** Whether a festoon or sign at `point` may be left lit: some are, unless a glowing pane already lights it. */
@@ -571,7 +582,7 @@ const ghostTrain: Archetype = {
     build: (context) => {
         const { size, random } = context;
         const hub: Vec2 = [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)];
-        layTrails(context, hub, 0.8);
+        const park = layPark(context, hub, { plaza: 1.8 });
         context.placement.reserve(rectAround(hub, 1));
         const width = random.range(5.4, 6.6);
         const reach = random.range(2.8, 3.6);
@@ -586,7 +597,10 @@ const ghostTrain: Archetype = {
                 panes,
             }),
         );
-        if (drawn) glyphBoard(context, hub, 0.5);
+        if (drawn) {
+            fenceRect(context, drawn.rect, 0.5, drawn.entrance);
+            glyphBoard(context, hub, 0.5);
+        }
         const paint = random.pick(fairStripes)[0];
         const poles: (Vec3 | undefined)[] = [];
         for (let pole = random.integer(2, 4); pole > 0; pole--)
@@ -595,6 +609,7 @@ const ghostTrain: Archetype = {
         for (let each = random.integer(0, 2); each > 0; each--)
             seating(context, [random.range(2, size - 2), random.range(2, size - 2)]);
         litter(context, random.integer(1, 4));
+        plantPark(context, park);
     },
 };
 
@@ -611,12 +626,13 @@ const chairSwing: Archetype = {
         const centre: Vec2 = [size / 2 + random.range(-0.5, 0.5), size / 2 + random.range(-0.5, 0.5)];
         const radius = random.range(2.8, 3.4);
         context.flatten(rectAround(centre, radius + 1.5));
-        context.placement.reserve(rectAround(centre, radius + 1.6));
+        reserveDisc(context, centre, radius + 0.4);
         addChairSwing(context, { position: centre, turns: 0 }, radius, {
             stripe: random.pick(fairStripes),
             lit: mayStayLit(context, centre, 0.2),
         });
-        layTrails(context, centre, 0.8);
+        const park = layPark(context, centre, { plaza: radius + 1.7 });
+        railOffRide(context, park, radius + 1.1);
         const paint = random.pick(fairStripes)[1];
         const poles: (Vec3 | undefined)[] = [];
         for (let pole = random.integer(3, 5); pole > 0; pole--) {
@@ -635,6 +651,7 @@ const chairSwing: Archetype = {
         for (let each = random.integer(0, 3); each > 0; each--)
             seating(context, [random.range(2, size - 2), random.range(2, size - 2)]);
         litter(context, random.integer(2, 5));
+        plantPark(context, park);
     },
 };
 
@@ -648,16 +665,10 @@ const teaCups: Archetype = {
         const centre: Vec2 = [size / 2 + random.range(-0.5, 0.5), size / 2 + random.range(-0.5, 0.5)];
         const radius = random.range(3.5, 4.2);
         context.flatten(rectAround(centre, radius + 1.3));
-        context.placement.reserve(rectAround(centre, radius + 0.2));
+        reserveDisc(context, centre, radius + 0.2);
         addTeaCups(context, { position: centre, turns: 0 }, radius, { stripe: random.pick(fairStripes) });
-        layTrails(context, centre, 0.8);
-        for (let step = 0; step < 36; step++) {
-            const angle = (step / 36) * Math.PI * 2;
-            const ring = radius + 1.1;
-            context.placement.reserve(
-                rectAround([centre[0] + Math.cos(angle) * ring, centre[1] + Math.sin(angle) * ring], 0.8),
-            );
-        }
+        const park = layPark(context, centre, { plaza: radius + 1.4 });
+        railOffRide(context, park, radius + 0.7);
         if (random.chance(0.6)) {
             const position: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
             if (context.placement.claim(rectAround(position, 0.95)))
@@ -671,6 +682,7 @@ const teaCups: Archetype = {
         for (let each = random.integer(1, 3); each > 0; each--)
             seating(context, [random.range(2, size - 2), random.range(2, size - 2)]);
         litter(context, random.integer(1, 4));
+        plantPark(context, park);
     },
 };
 
@@ -747,8 +759,8 @@ const mirrorHall: Archetype = {
         const { size, random } = context;
         const hub: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
         context.flatten(rectAround(hub, 6));
-        layTrails(context, hub, 0.8);
         const radius = random.range(3.6, 4.6);
+        const park = layPark(context, hub, { plaza: radius + 1 });
         const mirrors = random.integer(7, 10);
         const first = random.range(0, Math.PI * 2);
         const glass = random.chance(0.6) ? 'backlitMilk' : 'backlitPanesWarm';
@@ -790,6 +802,7 @@ const mirrorHall: Archetype = {
         canvasRing(context, hub, radius + 2.1);
         glyphBoard(context, hub, 0.5);
         litter(context, random.integer(1, 3));
+        plantPark(context, park);
     },
 };
 
@@ -805,17 +818,18 @@ const hauntedHouse: Archetype = {
     build: (context) => {
         const { size, random } = context;
         const hub: Vec2 = [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)];
-        layTrails(context, hub, 0.8);
+        const park = layPark(context, hub, { plaza: 1.8 });
         context.placement.reserve(rectAround(hub, 1));
         const width = random.range(6.4, 8);
         const panes = paneGlass(context, 0.4);
-        faceTheHub(context, hub, { width: width + 0.6, front: 1.8, back: 3 }, (placement) =>
+        const house = faceTheHub(context, hub, { width: width + 0.6, front: 1.8, back: 3 }, (placement) =>
             addHauntedHouse(
                 context,
                 { ...placement, ...(random.chance(0.2) ? { decay: randomPropDecay(random) } : {}) },
                 { width, lit: !panes && mayStayLit(context, placement.position, 0.6), panes },
             ),
         );
+        if (house) fenceRect(context, house.rect, 0.5, house.entrance);
         for (let run = random.integer(1, 2); run > 0; run--) {
             const position: Vec2 = [random.range(2.5, size - 2.5), random.range(2.5, size - 2.5)];
             const turns = randomTurns(random);
@@ -833,6 +847,7 @@ const hauntedHouse: Archetype = {
                 );
         }
         litter(context, random.integer(2, 5));
+        plantPark(context, park);
     },
 };
 
@@ -849,7 +864,7 @@ const sideshowAlley: Archetype = {
         const frame = axisFrame(preferredAxis(context));
         const lane = size / 2 + random.range(-1, 1);
         const hub = frame.point(size / 2, lane);
-        layTrails(context, hub, 0.8);
+        const park = layPark(context, hub);
         context.placement.reserve(frame.rect([0, size], [lane - 1.6, lane + 1.6]));
         context.flatten(frame.rect([0, size], [lane - 4.6, lane + 4.6]));
         const kinds: Partial<Record<StallKind, number>> = {
@@ -881,6 +896,7 @@ const sideshowAlley: Archetype = {
             );
         glyphBoard(context, hub, 0.5);
         litter(context, random.integer(1, 4));
+        plantPark(context, park, { lanes: [laneOf(frame, size, lane)], spurs: 0 });
     },
 };
 
@@ -893,7 +909,7 @@ const tentCamp: Archetype = {
         const { size, random } = context;
         const hub: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
         context.flatten(rectAround(hub, 7));
-        layTrails(context, hub, 0.8);
+        const park = layPark(context, hub, { plaza: 2.6 });
         context.placement.reserve(rectAround(hub, 1.4));
         const canvases = [
             ['fairCanvasRed', 'fairCanvas'],
@@ -918,6 +934,7 @@ const tentCamp: Archetype = {
         for (let each = random.integer(0, 3); each > 0; each--)
             seating(context, [random.range(2, size - 2), random.range(2, size - 2)]);
         litter(context, random.integer(2, 5));
+        plantPark(context, park);
     },
 };
 
@@ -930,11 +947,12 @@ const helterSkelter: Archetype = {
         const { size, random } = context;
         const centre: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
         context.flatten(rectAround(centre, 3.2));
-        context.placement.reserve(rectAround(centre, 2.6));
+        reserveDisc(context, centre, 2.2);
         const height = random.range(6, 8);
         const stripe = random.pick(fairStripes);
         addHelterSkelter(context, { position: centre, turns: randomTurns(random) }, { height, stripe });
-        layTrails(context, centre, 0.8);
+        const park = layPark(context, centre, { plaza: 3.6 });
+        railOffRide(context, park, 2.9);
         const top: Vec3 = [centre[0], height + context.groundHeight(centre) + 0.4, centre[1]];
         for (let pole = random.integer(3, 5); pole > 0; pole--) {
             const angle = random.range(0, Math.PI * 2);
@@ -958,6 +976,7 @@ const helterSkelter: Archetype = {
         for (let each = random.integer(0, 3); each > 0; each--)
             seating(context, [random.range(2, size - 2), random.range(2, size - 2)]);
         litter(context, random.integer(2, 5));
+        plantPark(context, park);
     },
 };
 
@@ -972,11 +991,11 @@ const horseRing: Archetype = {
     build: (context) => {
         const { size, random } = context;
         const hub: Vec2 = [size / 2 + random.range(-0.8, 0.8), size / 2 + random.range(-0.8, 0.8)];
-        layTrails(context, hub, 0.8);
+        const radius = random.range(3.4, 4.4);
+        const park = layPark(context, hub, { plaza: radius + 1.2 });
         context.flatten(rectAround(hub, 5));
         const horses = random.integer(7, 10);
         const first = random.range(0, Math.PI * 2);
-        const radius = random.range(3.4, 4.4);
         const coats = ['fairCream', 'plasticWhite', 'fairRed', 'fairBone', 'fairPlum'] as const;
         for (let index = 0; index < horses; index++) {
             const angle = first + (index / horses) * Math.PI * 2;
@@ -1003,6 +1022,139 @@ const horseRing: Archetype = {
             );
         stringFestoons(context, poles);
         litter(context, random.integer(1, 3));
+        plantPark(context, park);
+    },
+};
+
+/**
+ * The fair's plaza: a wide round of paving where the paths meet, a fountain, a clock or a bandstand in the middle of
+ * it, benches facing in and festoons strung round, beds and hedges in the wedges between the paths.
+ */
+const parkPlaza: Archetype = {
+    zone: 'fair',
+    label: 'Fair plaza',
+    weight: 2,
+    build: (context) => {
+        const { size, random } = context;
+        const hub: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
+        const radius = random.range(4.4, 5.2);
+        const park = layPark(context, hub, { halfWidth: 1.25, plaza: radius });
+        const stripe = random.pick(fairStripes);
+        const feature = random.weighted({ fountain: 3, clock: 2, bandstand: 2 });
+        if (feature === 'fountain') addFountain(context, hub, 2.1);
+        else if (feature === 'clock') addClockTower(context, { position: hub, turns: 0 }, stripe);
+        else addBandstand(context, { position: hub, turns: 0 }, 2.4, stripe);
+        reserveDisc(context, hub, feature === 'bandstand' ? 2.8 : 2.2);
+        const first = random.range(0, Math.PI * 2);
+        const poles: (Vec3 | undefined)[] = [];
+        for (let step = 0; step < 6; step++) {
+            const angle = first + (step / 6) * Math.PI * 2;
+            const [x, z]: Vec2 = [hub[0] + Math.cos(angle) * (radius - 0.9), hub[1] + Math.sin(angle) * (radius - 0.9)];
+            const placement: PropPlacement = { position: [x, z], turns: turnsToward([hub[0] - x, hub[1] - z]) };
+            if (context.placement.claim(footprintOf(placement, [2, 0.8]))) addParkBench(context, placement, 1.7);
+            const pole: Vec2 = [
+                hub[0] + Math.cos(angle + 0.5) * (radius + 0.8),
+                hub[1] + Math.sin(angle + 0.5) * (radius + 0.8),
+            ];
+            poles.push(festoonPole(context, pole, 3.8, stripe[0]));
+        }
+        stringFestoons(context, poles);
+        litter(context, random.integer(1, 3));
+        plantPark(context, park, { beds: [3, 5], spurs: 2, pond: 0, terrace: 0.15 });
+    },
+};
+
+/**
+ * A lakeside promenade: a pond with a railing round its edge, a path paved round it between kerbs, a footbridge
+ * across its short way, benches facing the water and beds behind them.
+ */
+const lakeside: Archetype = {
+    zone: 'fair',
+    label: 'Lakeside promenade',
+    weight: 1.6,
+    build: (context) => {
+        const { size, random, placement } = context;
+        const hub: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
+        const park = layPark(context, hub);
+        // The lake takes a quarter of the ground between the paths, as many as it takes to find one free.
+        let lake = false;
+        const quarters = [-1, 1].flatMap((sx) => [-1, 1].map((sz): Vec2 => [sx, sz]));
+        for (let attempt = 0; attempt < 24; attempt++) {
+            const [sx, sz] = random.pick(quarters);
+            const shrink = Math.min(0.7, attempt * 0.04);
+            const radii: Vec2 = [random.range(2.2, 3) - shrink, random.range(1.5, 1.9) - shrink * 0.5];
+            const centre: Vec2 = [hub[0] + sx * random.range(3.6, 5.4), hub[1] + sz * random.range(3.6, 5.4)];
+            const turn = random.pick([0, Math.PI / 2]);
+            if (!placement.claim(rectAround(centre, radii[0] + 0.3), { borderMargin: 0.5 })) continue;
+
+            context.flatten(rectAround(centre, radii[0] + 2.4));
+            const outline = ragged(context, centre, radii, { turn, rough: 0.07, corners: 24 });
+            addRockPool(context, outline, { depth: 0.35, rim: 'coping', water: 'darkWater', bed: 'gravel' });
+            const across: Vec2 = turn ? [1, 0] : [0, 1];
+            const landings = [-1, 1].map(
+                (end): Vec2 => [
+                    centre[0] + across[0] * end * (radii[1] + 0.5),
+                    centre[1] + across[1] * end * (radii[1] + 0.5),
+                ],
+            );
+            paveShore(context, park, outline, centre, [0.7, 2], landings);
+            addFootbridge(context, centre, across, radii[1] * 2 + 2.2);
+            for (let seat = 0; seat < 3; seat++) {
+                const angle = random.range(0, Math.PI * 2);
+                const position: Vec2 = [
+                    centre[0] + Math.cos(angle) * (radii[0] + 1.6),
+                    centre[1] + Math.sin(angle) * (radii[1] + 1.6),
+                ];
+                const bench: PropPlacement = {
+                    position,
+                    turns: turnsToward([centre[0] - position[0], centre[1] - position[1]]),
+                };
+                if (placement.claim(footprintOf(bench, [2, 0.8]))) addParkBench(context, bench, 1.7);
+            }
+            lake = true;
+            break;
+        }
+        litter(context, random.integer(1, 3));
+        plantPark(context, park, { beds: [2, 4], spurs: 1, pond: lake ? 0 : 0.8, terrace: 0.5 });
+    },
+};
+
+/**
+ * The fair's gate: a line of railings across the ground with turnstiles in it, a ticket booth either side, an arch
+ * of painted poles and festoons over the way in, and the park's paths beginning beyond.
+ */
+const parkGate: Archetype = {
+    zone: 'fair',
+    label: 'Fair gate',
+    weight: 1.2,
+    build: (context) => {
+        const { size, random } = context;
+        const frame = axisFrame(preferredAxis(context));
+        const line = size / 2 + random.range(-1.5, 1.5);
+        const inside = random.pick([-1, 1] as const);
+        const hub = frame.point(size / 2, line + inside * 4.2);
+        const park = layPark(context, hub, { halfWidth: 1.25 });
+        const stripe = random.pick(fairStripes);
+        const gateway = frame.point(size / 2, line);
+        fencePath(context, [frame.point(0.8, line), frame.point(size / 2 - 3.2, line)], {});
+        fencePath(context, [frame.point(size / 2 + 3.2, line), frame.point(size - 0.8, line)], {});
+        for (const along of [-1.5, 0, 1.5]) {
+            const position = frame.point(size / 2 + along, line);
+            if (context.placement.claim(rectAround(position, 0.75)))
+                addTurnstile(context, { position, turns: frame.facingAcross(inside) });
+        }
+        for (const side of [-1, 1]) {
+            const booth = frame.point(size / 2 + side * 3.4, line - inside * 1.1);
+            if (context.placement.claim(rectAround(booth, 0.95)))
+                addTicketBooth(context, { position: booth, turns: frame.facingAcross(-inside as 1 | -1) }, stripe);
+        }
+        const poles = [-1, 1].map((side) =>
+            festoonPole(context, frame.point(size / 2 + side * 3, line - inside * 0.2), 4.4, stripe[0]),
+        );
+        stringFestoons(context, poles);
+        glyphBoard(context, gateway, 0.7);
+        litter(context, random.integer(1, 3));
+        plantPark(context, park, { beds: [2, 3], spurs: 1, pond: 0, terrace: 0.1 });
     },
 };
 
@@ -1020,4 +1172,7 @@ export const fairArchetypes = {
     tentCamp,
     helterSkelter,
     horseRing,
+    parkPlaza,
+    lakeside,
+    parkGate,
 } satisfies Record<string, Archetype>;
