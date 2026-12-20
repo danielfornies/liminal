@@ -9,6 +9,7 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
 | `main.bicep` | The Static Web App and the music's storage account and container |
 | `ship.sh` | `pnpm ship`: tests and builds a fresh worktree of `origin/main`, writes release notes if none were, uploads, checks it is live |
 | `deploy.sh` | Uploads a built `dist` with the deployment token |
+| `tested.sh` | `pnpm test:all`: every suite, remembering the files they passed on so `ship.sh` need not rerun them |
 | `upload-music.sh` | Mirrors `public/music/` into the private container and refreshes the deploy's read key |
 | `fetch-music.sh` | Downloads the music before a build that has none, and fails rather than ship the game silent |
 | `../.github/workflows/deploy.yml` | The same upload from GitHub, run by hand only: the tests in four shards, then fetch the music, build, upload |
@@ -23,6 +24,9 @@ The `deploy` skill is the procedure for publishing; this file is what to know be
 - **Deploy a commit, never the checkout.** `ship.sh` builds a fresh worktree of `origin/main`, so neither
   uncommitted work nor other sessions' half-finished edits reach the site. A lock in `.git/ship.lock`
   keeps two sessions from uploading at once.
+- **Tests run once per set of files.** `pnpm test:all` records the git tree it passed on in `.git/tested/`,
+  release notes left out. `ship.sh` runs the tests only for a tree not recorded there, as when another
+  session pushed after the last run.
 - **The tag `live` marks what the site serves.** `ship.sh` moves it once the site serves the new build, so
   `git log live..origin/main` lists what is waiting to go out.
 - **Every deploy has release notes** at the top of `CHANGELOG.md`. The `deploy` skill writes them by hand.

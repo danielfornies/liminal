@@ -28,7 +28,8 @@ Deploys run from this laptop. A push publishes nothing, and the GitHub workflow 
    player cannot notice: refactors, tests, docs, tooling. Keep each bullet to a sentence or two.
 3. **Commit and push the notes** to `main`, with the message "Write down what this deploy changes in the
    release notes".
-4. **Ship.** `pnpm ship` takes a minute or two plus the tests. It fails early without `az login` or Docker.
+4. **Ship.** `pnpm ship` takes a minute or two. It runs the tests only if `pnpm test:all` has not passed on
+   exactly these files, as when another session pushed since. It fails early without `az login` or Docker.
 
 If you skip steps 2 and 3, `pnpm ship` writes the notes from the commit subjects instead. That is a fallback:
 the subjects are long and name every small change.

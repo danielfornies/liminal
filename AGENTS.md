@@ -12,7 +12,7 @@ summarises it, so every fact lives in one place.
 ```sh
 pnpm install
 pnpm develop                                   # http://localhost:5173
-pnpm test                                      # every Vitest suite, a minute or two
+pnpm test:all                                  # every Vitest suite, remembered so pnpm ship need not rerun them
 pnpm vitest run src/construction/tests -t <id> # one archetype's or oddity's checks, a few seconds
 pnpm type-check
 pnpm lint:fix                                  # Biome: format, organise imports, lint

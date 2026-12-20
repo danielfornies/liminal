@@ -2,8 +2,10 @@
 # Publish the newest commit on origin/main to the live site from this machine (README → Hosting).
 #
 #   pnpm ship                # test, build and upload origin/main, then check it is live
-#   pnpm ship --skip-tests   # build and upload only, when that commit's tests have just passed here
+#   pnpm ship --skip-tests   # build and upload only
 #
+# The tests run only if they have not passed on these files already (infra/tested.sh), as they have when
+# preflight ran `pnpm test:all` on the commit and no one has pushed since.
 # It builds a fresh worktree of origin/main, never a checkout, so uncommitted work and other sessions'
 # half-finished edits never reach the site. The music comes from the main checkout's public/music/, or,
 # when that is empty, from the private container at MUSIC_CONTAINER_URL. Needs `az login` and, off Intel
@@ -75,8 +77,10 @@ else
 fi
 
 pnpm install --frozen-lockfile --silent
-if $tests; then
-    pnpm test
+if $tests && infra/tested.sh has; then
+    echo "The tests already passed on these files."
+elif $tests; then
+    infra/tested.sh run
 fi
 pnpm build
 
