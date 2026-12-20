@@ -18,6 +18,48 @@ const alongPath = (path: readonly Vec3[], t: number): Vec3 => {
     return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
 };
 
+/** The stubs of fallen fronds in a collar under a palm's crown, dead fronds hanging and a few dates. */
+const drawPalmCrownDetails = (context: ChunkContext, top: Vec3): void => {
+    const { mesh } = context;
+    for (let base = 0; base < 10; base++) {
+        const angle = (base / 10) * Math.PI * 2 + context.random.range(-0.15, 0.15);
+        const [c, s] = [Math.cos(angle), Math.sin(angle)];
+        mesh.taperedTube(
+            'deadwood',
+            [top[0] + c * 0.08, top[1] - 0.35, top[2] + s * 0.08],
+            [top[0] + c * 0.3, top[1] - 0.1, top[2] + s * 0.3],
+            [0.03, 0.045],
+            4,
+        );
+    }
+    for (let hanging = context.random.integer(2, 4); hanging > 0; hanging--) {
+        const angle = context.random.range(0, Math.PI * 2);
+        const [c, s] = [Math.cos(angle), Math.sin(angle)];
+        const from: Vec3 = [top[0] + c * 0.2, top[1] - 0.25, top[2] + s * 0.2];
+        const to: Vec3 = [top[0] + c * 0.5, top[1] - context.random.range(1, 1.7), top[2] + s * 0.5];
+        mesh.taperedTube('deadwood', from, to, [0.025, 0.01], 4);
+        mesh.ellipsoid(
+            'deadwood',
+            [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2],
+            [0.08, Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) / 2, 0.006],
+            [to[0] - from[0], to[1] - from[1], to[2] - from[2]],
+            0,
+            5,
+        );
+    }
+    for (let date = 0; date < 5; date++) {
+        const angle = context.random.range(0, Math.PI * 2);
+        mesh.ellipsoid(
+            'pumpkin',
+            [top[0] + Math.cos(angle) * 0.2, top[1] - 0.45, top[2] + Math.sin(angle) * 0.2],
+            [0.03, 0.05, 0.03],
+            [0, 1, 0],
+            0,
+            4,
+        );
+    }
+};
+
 /**
  * What a palm's trunk and crown show close to: a ring of scars where each old frond fell, the stubs of
  * frond bases in a collar under the crown, and dead fronds hanging down the trunk.
@@ -39,49 +81,7 @@ const addPalmFittings = (context: ChunkContext, trunk: readonly Vec3[], top: Vec
             8,
         );
     }
-    context.withDetail(
-        'crown',
-        () => {
-            for (let base = 0; base < 10; base++) {
-                const angle = (base / 10) * Math.PI * 2 + context.random.range(-0.15, 0.15);
-                const [c, s] = [Math.cos(angle), Math.sin(angle)];
-                mesh.taperedTube(
-                    'deadwood',
-                    [top[0] + c * 0.08, top[1] - 0.35, top[2] + s * 0.08],
-                    [top[0] + c * 0.3, top[1] - 0.1, top[2] + s * 0.3],
-                    [0.03, 0.045],
-                    4,
-                );
-            }
-            for (let hanging = context.random.integer(2, 4); hanging > 0; hanging--) {
-                const angle = context.random.range(0, Math.PI * 2);
-                const [c, s] = [Math.cos(angle), Math.sin(angle)];
-                const from: Vec3 = [top[0] + c * 0.2, top[1] - 0.25, top[2] + s * 0.2];
-                const to: Vec3 = [top[0] + c * 0.5, top[1] - context.random.range(1, 1.7), top[2] + s * 0.5];
-                mesh.taperedTube('deadwood', from, to, [0.025, 0.01], 4);
-                mesh.ellipsoid(
-                    'deadwood',
-                    [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2],
-                    [0.08, Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) / 2, 0.006],
-                    [to[0] - from[0], to[1] - from[1], to[2] - from[2]],
-                    0,
-                    5,
-                );
-            }
-            for (let date = 0; date < 5; date++) {
-                const angle = context.random.range(0, Math.PI * 2);
-                mesh.ellipsoid(
-                    'pumpkin',
-                    [top[0] + Math.cos(angle) * 0.2, top[1] - 0.45, top[2] + Math.sin(angle) * 0.2],
-                    [0.03, 0.05, 0.03],
-                    [0, 1, 0],
-                    0,
-                    4,
-                );
-            }
-        },
-        true,
-    );
+    context.withDetail('crown', () => drawPalmCrownDetails(context, top), true);
 };
 
 /** A palm: a curved ringed trunk and a crown of arching fronds, its dead ones hanging down. */
@@ -130,49 +130,68 @@ export const addPalm = (context: ChunkContext, placement: PropPlacement, height 
         context.addCircleCollider([0, 0], 0.25);
     });
 
+/** The spines and fruit on a prickly pear's pads. */
+const drawPricklyPearDetails = (context: ChunkContext): void => {
+    const { mesh } = context;
+    for (let spine = 0; spine < 14; spine++) {
+        const [x, y, z] = [
+            context.random.range(-0.3, 0.3),
+            context.random.range(0.2, 1.2),
+            context.random.range(-0.05, 0.05),
+        ];
+        mesh.tube('plasticWhite', [x, y, z + 0.035], [x, y + 0.03, z + 0.06], 0.004, 3);
+    }
+    for (let fruit = 0; fruit < 2; fruit++)
+        mesh.ellipsoid(
+            'fairRed',
+            [context.random.range(-0.2, 0.2), context.random.range(0.5, 1.2), 0.03],
+            [0.04, 0.06, 0.04],
+            [0, 1, 0],
+            0,
+            5,
+        );
+};
+
+/** A prickly pear: a chain of flat green pads climbing and leaning, spined and fruiting. */
+const drawPricklyPear = (context: ChunkContext): void => {
+    const { mesh, random } = context;
+    for (let pad = 0, pads = random.integer(3, 7), at: Vec3 = [0, 0.2, 0]; pad < pads; pad++) {
+        mesh.ellipsoid('cropGreen', [at[0], at[1], at[2]], [0.22, 0.28, 0.04], [0, 1, 0], random.range(0, 3), 7);
+        at = [at[0] + random.range(-0.25, 0.25), at[1] + random.range(0.2, 0.35), at[2] + random.range(-0.05, 0.05)];
+    }
+    context.withDetail('pricklyPear', () => drawPricklyPearDetails(context), true);
+};
+
+/** The ribs of a saguaro, a few spines in rings and a yellow flower on its top. */
+const drawSaguaroDetails = (context: ChunkContext, height: number): void => {
+    const { mesh } = context;
+    for (let rib = 0; rib < 8; rib++) {
+        const angle = (rib / 8) * Math.PI * 2;
+        const [c, s] = [Math.cos(angle), Math.sin(angle)];
+        mesh.taperedTube('cropGreen', [c * 0.205, 0.05, s * 0.205], [c * 0.155, height, s * 0.155], [0.03, 0.025], 4);
+    }
+    for (let ring = 0; ring < 7; ring++) {
+        const y = context.random.range(0.5, height - 0.1);
+        const angle = context.random.range(0, Math.PI * 2);
+        const radius = 0.22 - (0.05 * y) / height;
+        for (let spine = 0; spine < 3; spine++)
+            mesh.tube(
+                'plasticWhite',
+                [Math.cos(angle) * radius, y + spine * 0.02, Math.sin(angle) * radius],
+                [Math.cos(angle) * (radius + 0.05), y + spine * 0.02 - 0.015, Math.sin(angle) * (radius + 0.05)],
+                0.004,
+                3,
+            );
+    }
+    mesh.ellipsoid('fairYellow', [0.05, height + 0.15, 0], [0.07, 0.04, 0.07], [0, 1, 0], 0, 5);
+};
+
 /** A saguaro or a prickly pear: ribbed green arms rising off a trunk, or a stack of flat pads. */
 export const addCactus = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         if (random.chance(0.35)) {
-            for (let pad = 0, pads = random.integer(3, 7), at: Vec3 = [0, 0.2, 0]; pad < pads; pad++) {
-                mesh.ellipsoid(
-                    'cropGreen',
-                    [at[0], at[1], at[2]],
-                    [0.22, 0.28, 0.04],
-                    [0, 1, 0],
-                    random.range(0, 3),
-                    7,
-                );
-                at = [
-                    at[0] + random.range(-0.25, 0.25),
-                    at[1] + random.range(0.2, 0.35),
-                    at[2] + random.range(-0.05, 0.05),
-                ];
-            }
-            context.withDetail(
-                'pricklyPear',
-                () => {
-                    for (let spine = 0; spine < 14; spine++) {
-                        const [x, y, z] = [
-                            context.random.range(-0.3, 0.3),
-                            context.random.range(0.2, 1.2),
-                            context.random.range(-0.05, 0.05),
-                        ];
-                        mesh.tube('plasticWhite', [x, y, z + 0.035], [x, y + 0.03, z + 0.06], 0.004, 3);
-                    }
-                    for (let fruit = 0; fruit < 2; fruit++)
-                        mesh.ellipsoid(
-                            'fairRed',
-                            [context.random.range(-0.2, 0.2), context.random.range(0.5, 1.2), 0.03],
-                            [0.04, 0.06, 0.04],
-                            [0, 1, 0],
-                            0,
-                            5,
-                        );
-                },
-                true,
-            );
+            drawPricklyPear(context);
             context.addCircleCollider([0, 0], 0.3);
             return;
         }
@@ -187,41 +206,7 @@ export const addCactus = (context: ChunkContext, placement: PropPlacement): void
             mesh.sphere('cropGreen', [side * 0.55, y + 0.1, 0], 0.11, 6);
             mesh.sphere('cropGreen', [side * 0.55, y + rise, 0], 0.11, 6);
         }
-        context.withDetail(
-            'ribs',
-            () => {
-                for (let rib = 0; rib < 8; rib++) {
-                    const angle = (rib / 8) * Math.PI * 2;
-                    const [c, s] = [Math.cos(angle), Math.sin(angle)];
-                    mesh.taperedTube(
-                        'cropGreen',
-                        [c * 0.205, 0.05, s * 0.205],
-                        [c * 0.155, height, s * 0.155],
-                        [0.03, 0.025],
-                        4,
-                    );
-                }
-                for (let ring = 0; ring < 7; ring++) {
-                    const y = context.random.range(0.5, height - 0.1);
-                    const angle = context.random.range(0, Math.PI * 2);
-                    const radius = 0.22 - (0.05 * y) / height;
-                    for (let spine = 0; spine < 3; spine++)
-                        mesh.tube(
-                            'plasticWhite',
-                            [Math.cos(angle) * radius, y + spine * 0.02, Math.sin(angle) * radius],
-                            [
-                                Math.cos(angle) * (radius + 0.05),
-                                y + spine * 0.02 - 0.015,
-                                Math.sin(angle) * (radius + 0.05),
-                            ],
-                            0.004,
-                            3,
-                        );
-                }
-                mesh.ellipsoid('fairYellow', [0.05, height + 0.15, 0], [0.07, 0.04, 0.07], [0, 1, 0], 0, 5);
-            },
-            true,
-        );
+        context.withDetail('ribs', () => drawSaguaroDetails(context, height), true);
         context.addCircleCollider([0, 0], 0.35);
     });
 
@@ -275,6 +260,58 @@ const addTowerFittings = (
     }
 };
 
+/** The tank of a water tower with its domed top, funnel bottom, down pipe and hoops. */
+const drawTowerTank = (context: ChunkContext, height: number, radius: number): void => {
+    const { mesh } = context;
+    mesh.cylinder('rustedTank', [0, 0], radius, [height, height + 2.2], { segments: 18 });
+    mesh.lathe(
+        'rustedTank',
+        [0, height + 2.2, 0],
+        [
+            [radius, 0],
+            [radius * 0.7, 0.35],
+            [0.25, 0.65],
+            [0, 0.65],
+        ],
+        18,
+    );
+    mesh.lathe(
+        'rustedTank',
+        [0, height, 0],
+        [
+            [radius, 0],
+            [radius * 0.6, -0.4],
+            [0.2, -0.6],
+            [0, -0.6],
+        ],
+        18,
+    );
+    mesh.tube('metalDark', [0, height - 0.5, 0], [0, 0.4, 0], 0.12, 8);
+    for (const y of [height + 0.5, height + 1.3, height + 1.9])
+        mesh.torus('metalDark', [0, y, 0], radius + 0.02, 0.025, { axis: 'y' });
+};
+
+/** A ladder up the +z legs of a water tower to the catwalk, its lowest rungs gone so no one can reach it. */
+const drawTowerLadder = (
+    context: ChunkContext,
+    { leg, height, radius }: { leg: number; height: number; radius: number },
+): void => {
+    const { mesh } = context;
+    const rungs = Math.round(height / 0.35);
+    for (const x of [-0.25, 0.25])
+        mesh.tube('metalDark', [x, 2, leg * 0.98], [x, height + 1.6, radius * 0.98], 0.015, 4);
+    for (let rung = 6; rung < rungs; rung++) {
+        const t = rung / rungs;
+        mesh.tube(
+            'metalDark',
+            [-0.25, 2 + t * (height - 0.4), leg * 0.98 + t * 0.4],
+            [0.25, 2 + t * (height - 0.4), leg * 0.98 + t * 0.4],
+            0.01,
+            4,
+        );
+    }
+};
+
 /** A water tower on four rusted legs, braced across, a ladder up one of them, its tank patched and streaked. */
 export const addWaterTower = (context: ChunkContext, placement: PropPlacement, height = 9): void =>
     context.withFrame(placement, () => {
@@ -305,46 +342,8 @@ export const addWaterTower = (context: ChunkContext, placement: PropPlacement, h
             }
         }
         const radius = 1.9;
-        mesh.cylinder('rustedTank', [0, 0], radius, [height, height + 2.2], { segments: 18 });
-        mesh.lathe(
-            'rustedTank',
-            [0, height + 2.2, 0],
-            [
-                [radius, 0],
-                [radius * 0.7, 0.35],
-                [0.25, 0.65],
-                [0, 0.65],
-            ],
-            18,
-        );
-        mesh.lathe(
-            'rustedTank',
-            [0, height, 0],
-            [
-                [radius, 0],
-                [radius * 0.6, -0.4],
-                [0.2, -0.6],
-                [0, -0.6],
-            ],
-            18,
-        );
-        mesh.tube('metalDark', [0, height - 0.5, 0], [0, 0.4, 0], 0.12, 8);
-        for (const y of [height + 0.5, height + 1.3, height + 1.9])
-            mesh.torus('metalDark', [0, y, 0], radius + 0.02, 0.025, { axis: 'y' });
-        // A ladder up the +z legs to the catwalk, its lowest rungs gone so no one can reach it.
-        const rungs = Math.round(height / 0.35);
-        for (const x of [-0.25, 0.25])
-            mesh.tube('metalDark', [x, 2, leg * 0.98], [x, height + 1.6, radius * 0.98], 0.015, 4);
-        for (let rung = 6; rung < rungs; rung++) {
-            const t = rung / rungs;
-            mesh.tube(
-                'metalDark',
-                [-0.25, 2 + t * (height - 0.4), leg * 0.98 + t * 0.4],
-                [0.25, 2 + t * (height - 0.4), leg * 0.98 + t * 0.4],
-                0.01,
-                4,
-            );
-        }
+        drawTowerTank(context, height, radius);
+        drawTowerLadder(context, { leg, height, radius });
         if (random.chance(0.5))
             mesh.tube('rustedTank', [radius * 0.8, height - 0.1, 0.4], [radius * 0.8, 0.1, 0.4], 0.05, 5);
         addTowerFittings(context, { steel, leg, height, radius });
@@ -384,6 +383,41 @@ const addSignFittings = (context: ChunkContext, { height, board }: { height: num
     );
 };
 
+/** The mark on a motel sign board in dead tube glass: rings, bars, a zigzag or an arrow. */
+const drawSignGlyph = (
+    context: ChunkContext,
+    mark: 'rings' | 'bars' | 'zigzag' | 'arrow',
+    glyph: MaterialKey,
+    cy: number,
+): void => {
+    const { mesh } = context;
+    if (mark === 'rings') {
+        for (const x of [-0.5, 0, 0.5]) mesh.torus(glyph, [x, cy, 0.14], 0.2, 0.025, { axis: 'z' });
+    } else if (mark === 'bars') {
+        for (let bar = -3; bar <= 3; bar++)
+            mesh.box(
+                glyph,
+                [bar * 0.2 - 0.04, cy - 0.45, 0.12],
+                [bar * 0.2 + 0.04, cy + 0.45 - Math.abs(bar) * 0.08, 0.16],
+            );
+    } else if (mark === 'zigzag') {
+        for (let step = 0; step < 6; step++) {
+            const [a, b] = [-0.75 + step * 0.3, -0.75 + (step + 1) * 0.3];
+            mesh.tube(
+                glyph,
+                [a, cy + (step % 2 ? 0.3 : -0.3), 0.15],
+                [b, cy + (step % 2 ? -0.3 : 0.3), 0.15],
+                0.025,
+                5,
+            );
+        }
+    } else {
+        mesh.tube(glyph, [-0.8, cy, 0.15], [0.7, cy, 0.15], 0.03, 5);
+        mesh.tube(glyph, [0.7, cy, 0.15], [0.4, cy + 0.35, 0.15], 0.03, 5);
+        mesh.tube(glyph, [0.7, cy, 0.15], [0.4, cy - 0.35, 0.15], 0.03, 5);
+    }
+};
+
 /**
  * A motel sign: a tall post with a board that spells nothing, rings and bars of dead tube glass in its
  * frame, and a smaller board hung under it, VACANCY in no language.
@@ -399,31 +433,7 @@ export const addMotelSign = (context: ChunkContext, placement: PropPlacement, li
         const glyph: MaterialKey = lit ? random.pick(['neonAmber', 'neonRed', 'neonCyan'] as const) : 'deadBulb';
         const mark = random.weighted({ rings: 2, bars: 2, zigzag: 1.2, arrow: 1 });
         const [cx, cy] = [0, height - 0.7];
-        if (mark === 'rings') {
-            for (const x of [-0.5, 0, 0.5]) mesh.torus(glyph, [x, cy, 0.14], 0.2, 0.025, { axis: 'z' });
-        } else if (mark === 'bars') {
-            for (let bar = -3; bar <= 3; bar++)
-                mesh.box(
-                    glyph,
-                    [bar * 0.2 - 0.04, cy - 0.45, 0.12],
-                    [bar * 0.2 + 0.04, cy + 0.45 - Math.abs(bar) * 0.08, 0.16],
-                );
-        } else if (mark === 'zigzag') {
-            for (let step = 0; step < 6; step++) {
-                const [a, b] = [-0.75 + step * 0.3, -0.75 + (step + 1) * 0.3];
-                mesh.tube(
-                    glyph,
-                    [a, cy + (step % 2 ? 0.3 : -0.3), 0.15],
-                    [b, cy + (step % 2 ? -0.3 : 0.3), 0.15],
-                    0.025,
-                    5,
-                );
-            }
-        } else {
-            mesh.tube(glyph, [-0.8, cy, 0.15], [0.7, cy, 0.15], 0.03, 5);
-            mesh.tube(glyph, [0.7, cy, 0.15], [0.4, cy + 0.35, 0.15], 0.03, 5);
-            mesh.tube(glyph, [0.7, cy, 0.15], [0.4, cy - 0.35, 0.15], 0.03, 5);
-        }
+        drawSignGlyph(context, mark, glyph, cy);
         addSignFittings(context, { height, board });
         mesh.box('metalDark', [cx - 0.55, height - 2.1, 0.02], [cx + 0.55, height - 1.55, 0.06]);
         mesh.box(
@@ -433,6 +443,43 @@ export const addMotelSign = (context: ChunkContext, placement: PropPlacement, li
         );
         context.addCircleCollider([0, 0], 0.15);
     });
+
+/** One motel room's door at `x`, painted, numbered and framed, and its window with curtains or a glow behind frosted glass. */
+const drawMotelRoom = (context: ChunkContext, x: number, glass?: BacklitGlass): void => {
+    const { mesh, random } = context;
+    const paint: MaterialKey = random.pick(['fairRed', 'fairTeal', 'fairBlue', 'darkPaint', 'fairYellow'] as const);
+    mesh.box(paint, [x - 0.5, 0, -0.22], [x + 0.5, 2.1, -0.18]);
+    mesh.box('brass', [x + 0.35, 1, -0.17], [x + 0.42, 1.05, -0.15]);
+    for (const dx of [-0.54, 0.51]) mesh.box('metalPaint', [x + dx, 0, -0.24], [x + dx + 0.03, 2.13, -0.18]);
+    mesh.box('metalPaint', [x - 0.54, 2.1, -0.24], [x + 0.54, 2.13, -0.18]);
+    mesh.tube('chrome', [x + 0.3, 1.0, -0.16], [x + 0.4, 1.0, -0.16], 0.008, 4, true);
+    mesh.box('darkPaint', [x - 0.015, 1.5, -0.2], [x + 0.015, 1.53, -0.195]);
+    mesh.box('plasticWhite', [x - 0.12, 2.25, -0.2], [x + 0.12, 2.45, -0.18]);
+    mesh.box('darkPaint', [x - 0.04, 2.3, -0.18], [x + 0.04, 2.4, -0.17]);
+    for (const [x0, x1] of [
+        [x + 0.62, x + 0.66],
+        [x + 1.38, x + 1.42],
+    ])
+        mesh.box('metalPaint', [x0, 0.88, -0.22], [x1, 1.92, -0.18]);
+    mesh.box('metalPaint', [x + 0.62, 0.86, -0.28], [x + 1.42, 0.9, -0.17]);
+    mesh.box('metalPaint', [x + 0.62, 1.9, -0.22], [x + 1.42, 1.94, -0.18]);
+    mesh.box('metalPaint', [x + 1.0 - 0.012, 0.9, -0.21], [x + 1.0 + 0.012, 1.9, -0.185]);
+    if (glass && random.chance(0.5))
+        addBacklitPanel(context, [x + 1.4, -0.22], [x + 0.65, -0.22], [0.9, 1.9], {
+            glass,
+            frame: 'metalPaint',
+            strength: 0.7,
+        });
+    else {
+        mesh.box('glass', [x + 0.65, 0.9, -0.2], [x + 1.4, 1.9, -0.19]);
+        mesh.tube('metalDark', [x + 0.6, 1.82, -0.17], [x + 1.45, 1.82, -0.17], 0.008, 4);
+        mesh.box(
+            random.pick(['fairRed', 'chintz', 'ticking', 'fabricDark'] as const),
+            [x + 0.65, 1.2, -0.19],
+            [x + 1.4, 1.9, -0.185],
+        );
+    }
+};
 
 /**
  * A single-storey motel block of `rooms` doors under a flat roof and a veranda, each door numbered with a
@@ -456,47 +503,7 @@ export const addMotelBlock = (
             mesh.box('metalPaint', [x - 0.05, 0, 1.05], [x + 0.05, 2.7, 1.15]);
             context.addCircleCollider([x, 1.1], 0.07);
         }
-        for (let room = 0; room < rooms; room++) {
-            const x = -half + (room + 0.5) * width;
-            const paint: MaterialKey = random.pick([
-                'fairRed',
-                'fairTeal',
-                'fairBlue',
-                'darkPaint',
-                'fairYellow',
-            ] as const);
-            mesh.box(paint, [x - 0.5, 0, -0.22], [x + 0.5, 2.1, -0.18]);
-            mesh.box('brass', [x + 0.35, 1, -0.17], [x + 0.42, 1.05, -0.15]);
-            for (const dx of [-0.54, 0.51]) mesh.box('metalPaint', [x + dx, 0, -0.24], [x + dx + 0.03, 2.13, -0.18]);
-            mesh.box('metalPaint', [x - 0.54, 2.1, -0.24], [x + 0.54, 2.13, -0.18]);
-            mesh.tube('chrome', [x + 0.3, 1.0, -0.16], [x + 0.4, 1.0, -0.16], 0.008, 4, true);
-            mesh.box('darkPaint', [x - 0.015, 1.5, -0.2], [x + 0.015, 1.53, -0.195]);
-            mesh.box('plasticWhite', [x - 0.12, 2.25, -0.2], [x + 0.12, 2.45, -0.18]);
-            mesh.box('darkPaint', [x - 0.04, 2.3, -0.18], [x + 0.04, 2.4, -0.17]);
-            for (const [x0, x1] of [
-                [x + 0.62, x + 0.66],
-                [x + 1.38, x + 1.42],
-            ])
-                mesh.box('metalPaint', [x0, 0.88, -0.22], [x1, 1.92, -0.18]);
-            mesh.box('metalPaint', [x + 0.62, 0.86, -0.28], [x + 1.42, 0.9, -0.17]);
-            mesh.box('metalPaint', [x + 0.62, 1.9, -0.22], [x + 1.42, 1.94, -0.18]);
-            mesh.box('metalPaint', [x + 1.0 - 0.012, 0.9, -0.21], [x + 1.0 + 0.012, 1.9, -0.185]);
-            if (glass && random.chance(0.5))
-                addBacklitPanel(context, [x + 1.4, -0.22], [x + 0.65, -0.22], [0.9, 1.9], {
-                    glass,
-                    frame: 'metalPaint',
-                    strength: 0.7,
-                });
-            else {
-                mesh.box('glass', [x + 0.65, 0.9, -0.2], [x + 1.4, 1.9, -0.19]);
-                mesh.tube('metalDark', [x + 0.6, 1.82, -0.17], [x + 1.45, 1.82, -0.17], 0.008, 4);
-                mesh.box(
-                    random.pick(['fairRed', 'chintz', 'ticking', 'fabricDark'] as const),
-                    [x + 0.65, 1.2, -0.19],
-                    [x + 1.4, 1.9, -0.185],
-                );
-            }
-        }
+        for (let room = 0; room < rooms; room++) drawMotelRoom(context, -half + (room + 0.5) * width, glass);
         mesh.box('concrete', [-half - 0.1, 2.85, -3.1], [half + 0.1, 2.9, -3.05]);
         mesh.box('metalDark', [-half - 0.1, 2.68, 1.15], [half + 0.1, 2.72, 1.2]);
         mesh.tube('metalDark', [half + 0.05, 2.7, 1.1], [half + 0.05, 0.1, 1.1], 0.03, 5);

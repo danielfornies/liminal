@@ -231,149 +231,155 @@ export const addEmptyPlinth = (
         if (remains === 'none') {
             context.addSurface({ x0: -half + 0.04, z0: -half + 0.04, x1: half - 0.04, z1: half - 0.04 }, top, 'table');
             drawFixingMarks(context, half, top);
-        } else if (remains === 'wreath') {
-            const [wx, wz] = [random.range(-0.04, 0.04), random.range(-0.04, 0.04)];
-            mesh.torus(stone, [wx, top + 0.025, wz], half * 0.6, 0.025, { axis: 'y' });
-            context.withDetail('wreath', () => {
-                // Leaves along the ring, and the tails of its ribbon.
-                for (let leaf = 0; leaf < 12; leaf++) {
-                    const angle = (leaf / 12) * Math.PI * 2;
-                    mesh.ellipsoid(
-                        stone,
-                        [wx + Math.cos(angle) * half * 0.6, top + 0.045, wz + Math.sin(angle) * half * 0.6],
-                        [0.035, 0.012, 0.016],
-                        [0, 1, 0],
-                        -angle + Math.PI / 2 + (leaf % 2 ? 0.5 : -0.5),
-                        5,
-                    );
-                }
-                mesh.box(
-                    stone,
-                    [wx - 0.03, top, wz + half * 0.6 - 0.01],
-                    [wx + 0.03, top + 0.008, wz + half * 0.6 + 0.2],
-                );
-            });
-        } else if (remains === 'urn') {
-            const at: Vec3 = [random.range(-0.05, 0.05), top, random.range(-0.05, 0.05)];
-            mesh.lathe(
-                stone,
-                at,
-                [
-                    [0, 0],
-                    [0.07, 0],
-                    [0.1, 0.1],
-                    [0.14, 0.22],
-                    [0.09, 0.34],
-                    [0.11, 0.38],
-                ],
-                10,
-            );
-            // Two loop handles at the shoulder, and a bead round the foot.
-            for (const side of [-1, 1])
-                mesh.torus(stone, [at[0] + side * 0.12, top + 0.27, at[2]], 0.04, 0.01, { axis: 'z' });
-            mesh.torus(stone, [at[0], top + 0.01, at[2]], 0.075, 0.012, { axis: 'y' });
-        } else if (remains === 'sandal') {
-            for (const side of [-1, 1])
-                mesh.orientedBox(
-                    stone,
-                    [side * 0.1 + random.range(-0.03, 0.03), top + 0.015, random.range(-0.1, 0.1)],
-                    [0.09, 0.03, 0.26],
-                    [0, random.range(-0.5, 0.5) + (random.chance(0.3) ? 2.5 : 0), 0],
-                    0.01,
-                );
-        } else if (remains === 'feet') {
-            const turn = random.range(-0.5, 0.5);
-            mesh.withFrame(
-                { position: [random.range(-0.04, 0.04), 0], turns: 0, pose: { yaw: turn } },
-                () => {
-                    for (const x of [-0.09, 0.09]) {
-                        mesh.roundedBox(stone, [x - 0.05, 0, -0.14], [x + 0.05, 0.05, 0.12], 0.015, 1);
-                        mesh.tube(stone, [x, 0.04, -0.04], [x + random.range(-0.02, 0.02), 0.2, -0.04], 0.035, 6);
-                        // Toes along the front of each foot.
-                        context.withDetail(
-                            `toes:${x}`,
-                            () => {
-                                for (let toe = 0; toe < 5; toe++)
-                                    mesh.ellipsoid(
-                                        stone,
-                                        [x - 0.04 + toe * 0.02, 0.022, 0.115 - Math.abs(toe - 1.5) * 0.008],
-                                        [0.011, 0.014, 0.022],
-                                        [0, 1, 0],
-                                        0,
-                                        5,
-                                    );
-                            },
-                            true,
-                        );
-                    }
-                },
-                top,
-            );
-        } else if (remains === 'rubble') {
-            for (let chunk = random.integer(2, 5); chunk > 0; chunk--) {
-                const size = random.range(0.04, 0.12);
-                mesh.orientedBox(
-                    stone,
-                    [random.range(-half, half) * 0.8, top + size * 0.4, random.range(-half, half) * 0.8],
-                    [size * 1.4, size, size * 1.1],
-                    [random.range(-0.5, 0.5), random.range(0, Math.PI), random.range(-0.5, 0.5)],
-                );
-            }
-            context.withDetail(
-                'dust',
-                () => {
-                    for (let grit = context.random.integer(5, 9); grit > 0; grit--)
-                        mesh.orientedBox(
-                            stone,
-                            [
-                                context.random.range(-half, half) * 0.85,
-                                top + 0.01,
-                                context.random.range(-half, half) * 0.85,
-                            ],
-                            [0.03, 0.015, 0.025],
-                            [
-                                context.random.range(-0.5, 0.5),
-                                context.random.range(0, 3),
-                                context.random.range(-0.5, 0.5),
-                            ],
-                        );
-                },
-                true,
-            );
-        } else if (remains === 'cloth') {
-            mesh.roundedBox(
-                'plasterCast',
-                [-half * 0.9, top, -half * 0.8],
-                [half * 0.9, top + 0.05, half * 0.8],
-                0.02,
-                1,
-            );
-            mesh.orientedBox(
-                'plasterCast',
-                [random.range(-0.1, 0.1), top + 0.2, random.range(-0.1, 0.1)],
-                [0.3, 0.32, 0.26],
-                [0, random.range(0, Math.PI), 0],
-                0.08,
-            );
-            context.withDetail('folds', () => {
-                // A hem of the sheet hanging over the edge, and a fold lying across it.
-                const drop = context.random.range(0.06, 0.14);
-                mesh.box(
-                    'plasterCast',
-                    [-half * 0.5, top - drop, half * 0.8],
-                    [half * 0.5, top + 0.04, half * 0.8 + 0.012],
-                );
-                mesh.orientedBox(
-                    'plasterCast',
-                    [0, top + 0.06, 0],
-                    [half * 1.3, 0.03, 0.05],
-                    [0, context.random.range(-0.6, 0.6), 0],
-                    0.012,
-                );
-            });
-        }
+        } else if (remains === 'wreath') drawPlinthWreath(context, stone, half, top);
+        else if (remains === 'urn') drawPlinthUrn(context, stone, top);
+        else if (remains === 'sandal') drawPlinthSandals(context, stone, top);
+        else if (remains === 'feet') drawPlinthFeet(context, stone, top);
+        else if (remains === 'rubble') drawPlinthRubble(context, stone, half, top);
+        else if (remains === 'cloth') drawPlinthDustSheet(context, half, top);
         context.addBoxCollider({ x0: -half - 0.05, z0: -half - 0.05, x1: half + 0.05, z1: half + 0.05 });
     });
+
+/** A stone wreath laid on a plinth, its leaves along the ring and the tails of its ribbon. */
+const drawPlinthWreath = (context: ChunkContext, stone: MaterialKey, half: number, top: number): void => {
+    const { mesh, random } = context;
+    const [wx, wz] = [random.range(-0.04, 0.04), random.range(-0.04, 0.04)];
+    mesh.torus(stone, [wx, top + 0.025, wz], half * 0.6, 0.025, { axis: 'y' });
+    context.withDetail('wreath', () => {
+        // Leaves along the ring, and the tails of its ribbon.
+        for (let leaf = 0; leaf < 12; leaf++) {
+            const angle = (leaf / 12) * Math.PI * 2;
+            mesh.ellipsoid(
+                stone,
+                [wx + Math.cos(angle) * half * 0.6, top + 0.045, wz + Math.sin(angle) * half * 0.6],
+                [0.035, 0.012, 0.016],
+                [0, 1, 0],
+                -angle + Math.PI / 2 + (leaf % 2 ? 0.5 : -0.5),
+                5,
+            );
+        }
+        mesh.box(stone, [wx - 0.03, top, wz + half * 0.6 - 0.01], [wx + 0.03, top + 0.008, wz + half * 0.6 + 0.2]);
+    });
+};
+
+/** A small urn left on a plinth, two loop handles at its shoulder. */
+const drawPlinthUrn = (context: ChunkContext, stone: MaterialKey, top: number): void => {
+    const { mesh, random } = context;
+    const at: Vec3 = [random.range(-0.05, 0.05), top, random.range(-0.05, 0.05)];
+    mesh.lathe(
+        stone,
+        at,
+        [
+            [0, 0],
+            [0.07, 0],
+            [0.1, 0.1],
+            [0.14, 0.22],
+            [0.09, 0.34],
+            [0.11, 0.38],
+        ],
+        10,
+    );
+    // Two loop handles at the shoulder, and a bead round the foot.
+    for (const side of [-1, 1]) mesh.torus(stone, [at[0] + side * 0.12, top + 0.27, at[2]], 0.04, 0.01, { axis: 'z' });
+    mesh.torus(stone, [at[0], top + 0.01, at[2]], 0.075, 0.012, { axis: 'y' });
+};
+
+/** A pair of stone sandals left on a plinth. */
+const drawPlinthSandals = (context: ChunkContext, stone: MaterialKey, top: number): void => {
+    const { mesh, random } = context;
+    for (const side of [-1, 1])
+        mesh.orientedBox(
+            stone,
+            [side * 0.1 + random.range(-0.03, 0.03), top + 0.015, random.range(-0.1, 0.1)],
+            [0.09, 0.03, 0.26],
+            [0, random.range(-0.5, 0.5) + (random.chance(0.3) ? 2.5 : 0), 0],
+            0.01,
+        );
+};
+
+/** A pair of stone feet and the stumps of ankles left on a plinth. */
+const drawPlinthFeet = (context: ChunkContext, stone: MaterialKey, top: number): void => {
+    const { mesh, random } = context;
+    const turn = random.range(-0.5, 0.5);
+    mesh.withFrame(
+        { position: [random.range(-0.04, 0.04), 0], turns: 0, pose: { yaw: turn } },
+        () => {
+            for (const x of [-0.09, 0.09]) {
+                mesh.roundedBox(stone, [x - 0.05, 0, -0.14], [x + 0.05, 0.05, 0.12], 0.015, 1);
+                mesh.tube(stone, [x, 0.04, -0.04], [x + random.range(-0.02, 0.02), 0.2, -0.04], 0.035, 6);
+                // Toes along the front of each foot.
+                context.withDetail(
+                    `toes:${x}`,
+                    () => {
+                        for (let toe = 0; toe < 5; toe++)
+                            mesh.ellipsoid(
+                                stone,
+                                [x - 0.04 + toe * 0.02, 0.022, 0.115 - Math.abs(toe - 1.5) * 0.008],
+                                [0.011, 0.014, 0.022],
+                                [0, 1, 0],
+                                0,
+                                5,
+                            );
+                    },
+                    true,
+                );
+            }
+        },
+        top,
+    );
+};
+
+/** Broken stone and grit scattered on a plinth. */
+const drawPlinthRubble = (context: ChunkContext, stone: MaterialKey, half: number, top: number): void => {
+    const { mesh, random } = context;
+    for (let chunk = random.integer(2, 5); chunk > 0; chunk--) {
+        const size = random.range(0.04, 0.12);
+        mesh.orientedBox(
+            stone,
+            [random.range(-half, half) * 0.8, top + size * 0.4, random.range(-half, half) * 0.8],
+            [size * 1.4, size, size * 1.1],
+            [random.range(-0.5, 0.5), random.range(0, Math.PI), random.range(-0.5, 0.5)],
+        );
+    }
+    context.withDetail(
+        'dust',
+        () => {
+            for (let grit = context.random.integer(5, 9); grit > 0; grit--)
+                mesh.orientedBox(
+                    stone,
+                    [context.random.range(-half, half) * 0.85, top + 0.01, context.random.range(-half, half) * 0.85],
+                    [0.03, 0.015, 0.025],
+                    [context.random.range(-0.5, 0.5), context.random.range(0, 3), context.random.range(-0.5, 0.5)],
+                );
+        },
+        true,
+    );
+};
+
+/** A dust sheet over a lump on a plinth, a hem hanging over its edge. */
+const drawPlinthDustSheet = (context: ChunkContext, half: number, top: number): void => {
+    const { mesh, random } = context;
+    mesh.roundedBox('plasterCast', [-half * 0.9, top, -half * 0.8], [half * 0.9, top + 0.05, half * 0.8], 0.02, 1);
+    mesh.orientedBox(
+        'plasterCast',
+        [random.range(-0.1, 0.1), top + 0.2, random.range(-0.1, 0.1)],
+        [0.3, 0.32, 0.26],
+        [0, random.range(0, Math.PI), 0],
+        0.08,
+    );
+    context.withDetail('folds', () => {
+        // A hem of the sheet hanging over the edge, and a fold lying across it.
+        const drop = context.random.range(0.06, 0.14);
+        mesh.box('plasterCast', [-half * 0.5, top - drop, half * 0.8], [half * 0.5, top + 0.04, half * 0.8 + 0.012]);
+        mesh.orientedBox(
+            'plasterCast',
+            [0, top + 0.06, 0],
+            [half * 1.3, 0.03, 0.05],
+            [0, context.random.range(-0.6, 0.6), 0],
+            0.012,
+        );
+    });
+};
 
 /** The marks a statue left on the top of its plinth when it was taken: four pin sockets and a ring of dust. */
 const drawFixingMarks = (context: ChunkContext, half: number, top: number): void =>

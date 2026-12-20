@@ -104,38 +104,46 @@ const drawBoulderDetail = (context: ChunkContext, [x, z]: Vec2, radius: number, 
                 10,
             );
         }
-        if (mossy)
-            for (let patch = random.integer(1, 3); patch > 0; patch--) {
-                const angle = random.range(0, Math.PI * 2);
-                const reach = radius * random.range(0.1, 0.5);
-                mesh.ellipsoid(
-                    'moss',
-                    [
-                        x + Math.cos(angle) * reach,
-                        ground + radius * 0.62 + radius * 0.2 * (1 - reach / radius),
-                        z + Math.sin(angle) * reach,
-                    ],
-                    [radius * random.range(0.15, 0.3), radius * 0.04, radius * random.range(0.12, 0.25)],
-                    [0, 1, 0],
-                    random.range(0, 3),
-                    6,
-                );
-            }
-        if (radius > 0.5 && random.chance(0.6)) {
-            // A second stone, mostly sunk, leaning against the first.
-            const angle = random.range(0, Math.PI * 2);
-            const at: Vec2 = [x + Math.cos(angle) * radius * 0.95, z + Math.sin(angle) * radius * 0.95];
-            const big = radius * random.range(0.35, 0.55);
-            addRockBlob(
-                context,
-                [at[0], context.groundHeight(at) + big * 0.1, at[1]],
-                [big, big * 0.7, big],
-                material,
-                0.26,
-                1,
-            );
-        }
+        if (mossy) drawBoulderMoss(context, [x, z], radius, ground);
+        if (radius > 0.5 && random.chance(0.6)) drawLeaningStone(context, [x, z], radius, material);
     });
+
+/** A few flat patches of moss on the crown of a boulder. */
+const drawBoulderMoss = (context: ChunkContext, [x, z]: Vec2, radius: number, ground: number): void => {
+    const { random, mesh } = context;
+    for (let patch = random.integer(1, 3); patch > 0; patch--) {
+        const angle = random.range(0, Math.PI * 2);
+        const reach = radius * random.range(0.1, 0.5);
+        mesh.ellipsoid(
+            'moss',
+            [
+                x + Math.cos(angle) * reach,
+                ground + radius * 0.62 + radius * 0.2 * (1 - reach / radius),
+                z + Math.sin(angle) * reach,
+            ],
+            [radius * random.range(0.15, 0.3), radius * 0.04, radius * random.range(0.12, 0.25)],
+            [0, 1, 0],
+            random.range(0, 3),
+            6,
+        );
+    }
+};
+
+/** A second stone, mostly sunk, leaning against a boulder. */
+const drawLeaningStone = (context: ChunkContext, [x, z]: Vec2, radius: number, material: MaterialKey): void => {
+    const { random } = context;
+    const angle = random.range(0, Math.PI * 2);
+    const at: Vec2 = [x + Math.cos(angle) * radius * 0.95, z + Math.sin(angle) * radius * 0.95];
+    const big = radius * random.range(0.35, 0.55);
+    addRockBlob(
+        context,
+        [at[0], context.groundHeight(at) + big * 0.1, at[1]],
+        [big, big * 0.7, big],
+        material,
+        0.26,
+        1,
+    );
+};
 
 /** A cone of dripstone standing on the floor, thick at the foot and drawn to a point. */
 export const addStalagmite = (
@@ -968,7 +976,7 @@ export const addLadder = (
     kind: 'wood' | 'rope' = 'wood',
 ): void =>
     context.withFrame(placement, () => {
-        const { mesh, random } = context;
+        const { mesh } = context;
         const lean = kind === 'rope' ? 0 : height * 0.1;
         const rails = kind === 'rope' ? 'rope' : 'plankOld';
         const [wide, pull] = [0.24, kind === 'rope' ? 0.02 : 0.025];
@@ -985,32 +993,50 @@ export const addLadder = (
                       ];
             mesh.tube(rails, foot, top, pull, 5);
         }
-        const rungs = Math.floor(height / 0.32);
-        for (let rung = 1; rung <= rungs; rung++) {
-            if (random.chance(0.07)) continue;
-
-            const t = rung / (rungs + 0.5);
-            mesh.tube('plankOld', [-wide, height * t, -lean * t], [wide, height * t, -lean * t], 0.022, 5);
-            for (const side of [-1, 1])
-                mesh.sphere(
-                    kind === 'rope' ? 'rope' : 'railIron',
-                    [side * wide, height * t, -lean * t + 0.02],
-                    kind === 'rope' ? 0.03 : 0.012,
-                    5,
-                );
-        }
-        for (const side of [-1, 1]) {
-            const top: Vec3 = [side * wide, height - 0.05, -lean - 0.02];
-            mesh.tube('railIron', top, [top[0], top[1], top[2] - 0.2], 0.014, 4);
-            mesh.torus('railIron', [top[0], top[1], top[2] - 0.02], 0.045, 0.01, { axis: 'z' });
-        }
-        if (random.chance(0.35)) {
-            const y = height - 0.1;
-            mesh.box('plankOld', [-0.45, y, -lean - 1.0], [0.45, y + 0.06, -lean + 0.05]);
-            mesh.tube('plankOld', [-0.4, y, -lean - 0.9], [-0.4, y - 0.6, -lean - 0.15], 0.03, 4);
-        }
+        drawLadderRungs(context, kind, height, wide, lean);
+        drawLadderHead(context, height, wide, lean);
         if (kind === 'wood') context.addBoxCollider({ x0: -wide - 0.05, z0: -0.15, x1: wide + 0.05, z1: 0.1 });
     });
+
+/** The rungs of a ladder, now and then one missing, each pinned to the rails with a bead. */
+const drawLadderRungs = (
+    context: ChunkContext,
+    kind: 'wood' | 'rope',
+    height: number,
+    wide: number,
+    lean: number,
+): void => {
+    const { mesh, random } = context;
+    const rungs = Math.floor(height / 0.32);
+    for (let rung = 1; rung <= rungs; rung++) {
+        if (random.chance(0.07)) continue;
+
+        const t = rung / (rungs + 0.5);
+        mesh.tube('plankOld', [-wide, height * t, -lean * t], [wide, height * t, -lean * t], 0.022, 5);
+        for (const side of [-1, 1])
+            mesh.sphere(
+                kind === 'rope' ? 'rope' : 'railIron',
+                [side * wide, height * t, -lean * t + 0.02],
+                kind === 'rope' ? 0.03 : 0.012,
+                5,
+            );
+    }
+};
+
+/** The head of a ladder: iron hooks over the rock behind it and, now and then, a plank platform wedged there. */
+const drawLadderHead = (context: ChunkContext, height: number, wide: number, lean: number): void => {
+    const { mesh, random } = context;
+    for (const side of [-1, 1]) {
+        const top: Vec3 = [side * wide, height - 0.05, -lean - 0.02];
+        mesh.tube('railIron', top, [top[0], top[1], top[2] - 0.2], 0.014, 4);
+        mesh.torus('railIron', [top[0], top[1], top[2] - 0.02], 0.045, 0.01, { axis: 'z' });
+    }
+    if (random.chance(0.35)) {
+        const y = height - 0.1;
+        mesh.box('plankOld', [-0.45, y, -lean - 1.0], [0.45, y + 0.06, -lean + 0.05]);
+        mesh.tube('plankOld', [-0.4, y, -lean - 0.9], [-0.4, y - 0.6, -lean - 0.15], 0.03, 4);
+    }
+};
 
 /** Iron pitons driven into a wall with a loop of rope hanging from the highest, in a line up from `foot`. */
 export const addPitons = (context: ChunkContext, foot: Vec3, facing: Vec3, count: number): void => {
@@ -1227,13 +1253,9 @@ export const addPictographPanel = (context: ChunkContext, point: Vec3, normal: V
     );
 };
 
-/**
- * A hanging garden on a wet wall: wet green moss in patches, ferns arching out of it and strands of root
- * and trailing plant hanging down the rock from `point`, facing `normal`.
- */
-export const addSeepGarden = (context: ChunkContext, point: Vec3, normal: Vec3, size: number): void => {
+/** The moss patches, hanging strands and arching ferns of a seep garden. */
+const drawSeepGrowth = (context: ChunkContext, point: Vec3, normal: Vec3, size: number): void => {
     const { mesh, random } = context;
-    context.addEmitter('spout', point);
     const [along, across] = wallBasis(normal);
     for (let patch = random.integer(4, 7); patch > 0; patch--) {
         const [u, v] = [random.range(-1, 1) * size * 0.7, random.range(-0.2, 1.2) * size * 0.5];
@@ -1284,6 +1306,17 @@ export const addSeepGarden = (context: ChunkContext, point: Vec3, normal: Vec3, 
             mesh.taperedTube('seepMoss', root, tip, [0.015, 0.003], 4);
         }
     }
+};
+
+/**
+ * A hanging garden on a wet wall: wet green moss in patches, ferns arching out of it and strands of root
+ * and trailing plant hanging down the rock from `point`, facing `normal`.
+ */
+export const addSeepGarden = (context: ChunkContext, point: Vec3, normal: Vec3, size: number): void => {
+    const { mesh } = context;
+    context.addEmitter('spout', point);
+    const [along] = wallBasis(normal);
+    drawSeepGrowth(context, point, normal, size);
     context.withDetail(
         `seep:${point.map((value) => value.toFixed(2)).join(':')}`,
         () => {

@@ -10,53 +10,87 @@ import type { WireAnchors } from './outdoorProps';
  * pylon marching off, a well, a glasshouse full of light, orchard trees, rows of crops and the sheds between.
  */
 
+/** A cone of hay, roped in three bands and set on a skirt of peat. */
+const drawHaystackCone = (context: ChunkContext, radius: number): void => {
+    const { mesh } = context;
+    mesh.lathe(
+        'hay',
+        [0, 0, 0],
+        [
+            [0, 0],
+            [radius, 0],
+            [radius * 1.02, radius * 0.5],
+            [radius * 0.78, radius * 1.05],
+            [radius * 0.35, radius * 1.6],
+            [0.04, radius * 2],
+            [0, radius * 2.02],
+        ],
+        14,
+    );
+    mesh.tube('deadwood', [0, radius * 1.9, 0], [0.02, radius * 2.5, 0], 0.025, 4);
+    for (const [bandHeight, bandRadius] of [
+        [0.5, 1.02],
+        [1.05, 0.78],
+        [1.6, 0.35],
+    ])
+        mesh.lathe(
+            'rope',
+            [0, radius * bandHeight, 0],
+            [
+                [radius * bandRadius, -0.025],
+                [radius * bandRadius + 0.025, 0],
+                [radius * bandRadius, 0.025],
+            ],
+            14,
+        );
+    mesh.lathe(
+        'peat',
+        [0, 0, 0],
+        [
+            [radius * 1.18, 0],
+            [radius * 1.1, 0.07],
+            [radius * 0.95, 0.12],
+            [0, 0.12],
+        ],
+        14,
+    );
+};
+
+/** A ring of stooks of hay, each tied with rope and its head fanned out. */
+const drawHaystackStooks = (context: ChunkContext, radius: number): void => {
+    const { mesh, random } = context;
+    const count = random.integer(5, 8);
+    for (let stook = 0; stook < count; stook++) {
+        const angle = (stook / count) * Math.PI * 2;
+        const [x, z] = [Math.cos(angle) * radius * 0.8, Math.sin(angle) * radius * 0.8];
+        mesh.cylinder('hay', [x, z], 0.28, [0, 0.9], { topRadius: 0.06, segments: 7 });
+        mesh.tube('rope', [x, 0.5, z], [x + 0.01, 0.52, z + 0.01], 0.29, 7);
+        context.withDetail(
+            'stookHead',
+            () => {
+                for (let straw = 0; straw < 5; straw++) {
+                    const angle = (straw / 5) * Math.PI * 2;
+                    mesh.tube(
+                        'hay',
+                        [x, 0.88, z],
+                        [x + Math.cos(angle) * 0.12, 1.04, z + Math.sin(angle) * 0.12],
+                        0.012,
+                        3,
+                    );
+                }
+            },
+            true,
+        );
+    }
+};
+
 /** A rick, a cone or a ring of stooks of hay, `radius` across. */
 export const addHaystack = (context: ChunkContext, placement: PropPlacement, radius = 1.3): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         const style = random.weighted({ cone: 3, loaf: 2, stooks: 2 });
         if (style === 'cone') {
-            mesh.lathe(
-                'hay',
-                [0, 0, 0],
-                [
-                    [0, 0],
-                    [radius, 0],
-                    [radius * 1.02, radius * 0.5],
-                    [radius * 0.78, radius * 1.05],
-                    [radius * 0.35, radius * 1.6],
-                    [0.04, radius * 2],
-                    [0, radius * 2.02],
-                ],
-                14,
-            );
-            mesh.tube('deadwood', [0, radius * 1.9, 0], [0.02, radius * 2.5, 0], 0.025, 4);
-            for (const [bandHeight, bandRadius] of [
-                [0.5, 1.02],
-                [1.05, 0.78],
-                [1.6, 0.35],
-            ])
-                mesh.lathe(
-                    'rope',
-                    [0, radius * bandHeight, 0],
-                    [
-                        [radius * bandRadius, -0.025],
-                        [radius * bandRadius + 0.025, 0],
-                        [radius * bandRadius, 0.025],
-                    ],
-                    14,
-                );
-            mesh.lathe(
-                'peat',
-                [0, 0, 0],
-                [
-                    [radius * 1.18, 0],
-                    [radius * 1.1, 0.07],
-                    [radius * 0.95, 0.12],
-                    [0, 0.12],
-                ],
-                14,
-            );
+            drawHaystackCone(context, radius);
         } else if (style === 'loaf') {
             addLump(context, 'hay', [0, radius * 0.7, 0], {
                 radii: [radius * 1.6, radius * 0.9, radius * 0.9],
@@ -66,37 +100,86 @@ export const addHaystack = (context: ChunkContext, placement: PropPlacement, rad
             });
             mesh.orientedBox('hay', [0, radius * 1.42, 0], [radius * 3, 0.1, 0.25], [0, 0, 0], 0.04);
         } else {
-            const count = random.integer(5, 8);
-            for (let stook = 0; stook < count; stook++) {
-                const angle = (stook / count) * Math.PI * 2;
-                const [x, z] = [Math.cos(angle) * radius * 0.8, Math.sin(angle) * radius * 0.8];
-                mesh.cylinder('hay', [x, z], 0.28, [0, 0.9], { topRadius: 0.06, segments: 7 });
-                mesh.tube('rope', [x, 0.5, z], [x + 0.01, 0.52, z + 0.01], 0.29, 7);
-                context.withDetail(
-                    'stookHead',
-                    () => {
-                        for (let straw = 0; straw < 5; straw++) {
-                            const angle = (straw / 5) * Math.PI * 2;
-                            mesh.tube(
-                                'hay',
-                                [x, 0.88, z],
-                                [x + Math.cos(angle) * 0.12, 1.04, z + Math.sin(angle) * 0.12],
-                                0.012,
-                                3,
-                            );
-                        }
-                    },
-                    true,
-                );
-            }
+            drawHaystackStooks(context, radius);
         }
         context.addCircleCollider([0, 0], radius * (style === 'loaf' ? 1.5 : 1));
     });
 
+/** One square bale of the stack: wire and twine round it, loose stalks at its end. */
+const drawSquareBale = (context: ChunkContext, x: number, y: number): void => {
+    const { mesh } = context;
+    mesh.roundedBox('hay', [x - 0.45, y, -0.25], [x + 0.45, y + 0.44, 0.25], 0.05, 1);
+    for (const z of [-0.08, 0.08])
+        mesh.box('metalRust', [x - 0.46, y + 0.1, z - 0.005], [x + 0.46, y + 0.12, z + 0.005]);
+    for (const dx of [-0.22, 0.22]) {
+        mesh.box('rope', [x + dx - 0.006, y + 0.435, -0.252], [x + dx + 0.006, y + 0.446, 0.252]);
+        mesh.box('rope', [x + dx - 0.006, y + 0.02, -0.254], [x + dx + 0.006, y + 0.42, -0.248]);
+        mesh.box('rope', [x + dx - 0.006, y + 0.02, 0.248], [x + dx + 0.006, y + 0.42, 0.254]);
+    }
+    context.withDetail(
+        'baleStalks',
+        () => {
+            for (let straw = 0; straw < 5; straw++) {
+                const [z, dy] = [context.random.range(-0.2, 0.2), context.random.range(0.06, 0.38)];
+                mesh.tube(
+                    'hay',
+                    [x + 0.44, y + dy, z],
+                    [x + 0.44 + context.random.range(0.04, 0.1), y + dy - 0.03, z + context.random.range(-0.03, 0.03)],
+                    0.008,
+                    3,
+                );
+            }
+        },
+        true,
+    );
+};
+
+/** The finer parts of a round bale: a patch and seams of its plastic, or stalks sticking out of its end. */
+const drawRoundBaleDetails = (context: ChunkContext, x: number, wrapped: boolean): void => {
+    const { mesh } = context;
+    context.withDetail('roundBale', () => {
+        if (wrapped) {
+            mesh.ellipsoid(
+                'hay',
+                [x + context.random.range(-0.2, 0.2), 1.19, context.random.range(-0.3, 0.3)],
+                [0.15, 0.025, 0.18],
+                [0, 1, 0],
+                0,
+                6,
+            );
+            for (const z of [-0.3, 0, 0.3])
+                mesh.box('plasticWhite', [x - 0.08, 1.195, z - 0.012], [x + 0.08, 1.21, z + 0.012]);
+        } else
+            for (let straw = 0; straw < 6; straw++) {
+                const angle = context.random.range(0, Math.PI * 2);
+                mesh.tube(
+                    'hay',
+                    [x + Math.cos(angle) * 0.55, 0.6 + Math.sin(angle) * 0.55, 0.58],
+                    [x + Math.cos(angle) * 0.62, 0.6 + Math.sin(angle) * 0.62, 0.66],
+                    0.01,
+                    3,
+                );
+            }
+    });
+};
+
+/** A short row of round bales on their sides, plain or wrapped in white plastic. */
+const drawRoundBales = (context: ChunkContext, wrapped: boolean): void => {
+    const { mesh, random } = context;
+    const bales = random.integer(1, 3);
+    for (let bale = 0; bale < bales; bale++) {
+        const x = bale * 1.35;
+        mesh.tube(wrapped ? 'plasticWhite' : 'hay', [x, 0.6, -0.6], [x, 0.6, 0.6], 0.6, 14, true);
+        if (!wrapped) mesh.torus('rope', [x, 0.6, 0.6], 0.42, 0.012, { axis: 'z' });
+        drawRoundBaleDetails(context, x, wrapped);
+        context.addCircleCollider([x, 0], 0.7);
+    }
+};
+
 /** Bales of hay: a stepped stack of square ones, a round one on its side, or one wrapped in white plastic. */
 export const addHayBales = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
-        const { mesh, random } = context;
+        const { random } = context;
         const style = random.weighted({ stack: 3, round: 2, wrapped: 1.5 });
         if (style === 'stack') {
             for (let row = 0, wide = random.integer(2, 4); wide > 0; row++, wide--) {
@@ -105,70 +188,13 @@ export const addHayBales = (context: ChunkContext, placement: PropPlacement): vo
                     const y = row * 0.46;
                     if (random.chance(0.06)) continue;
 
-                    mesh.roundedBox('hay', [x - 0.45, y, -0.25], [x + 0.45, y + 0.44, 0.25], 0.05, 1);
-                    for (const z of [-0.08, 0.08])
-                        mesh.box('metalRust', [x - 0.46, y + 0.1, z - 0.005], [x + 0.46, y + 0.12, z + 0.005]);
-                    for (const dx of [-0.22, 0.22]) {
-                        mesh.box('rope', [x + dx - 0.006, y + 0.435, -0.252], [x + dx + 0.006, y + 0.446, 0.252]);
-                        mesh.box('rope', [x + dx - 0.006, y + 0.02, -0.254], [x + dx + 0.006, y + 0.42, -0.248]);
-                        mesh.box('rope', [x + dx - 0.006, y + 0.02, 0.248], [x + dx + 0.006, y + 0.42, 0.254]);
-                    }
-                    context.withDetail(
-                        'baleStalks',
-                        () => {
-                            for (let straw = 0; straw < 5; straw++) {
-                                const [z, dy] = [context.random.range(-0.2, 0.2), context.random.range(0.06, 0.38)];
-                                mesh.tube(
-                                    'hay',
-                                    [x + 0.44, y + dy, z],
-                                    [
-                                        x + 0.44 + context.random.range(0.04, 0.1),
-                                        y + dy - 0.03,
-                                        z + context.random.range(-0.03, 0.03),
-                                    ],
-                                    0.008,
-                                    3,
-                                );
-                            }
-                        },
-                        true,
-                    );
+                    drawSquareBale(context, x, y);
                 }
             }
             context.addBoxCollider({ x0: -1.4, z0: -0.3, x1: 1.4, z1: 0.3 });
         } else {
             const wrapped = style === 'wrapped';
-            const bales = random.integer(1, 3);
-            for (let bale = 0; bale < bales; bale++) {
-                const x = bale * 1.35;
-                mesh.tube(wrapped ? 'plasticWhite' : 'hay', [x, 0.6, -0.6], [x, 0.6, 0.6], 0.6, 14, true);
-                if (!wrapped) mesh.torus('rope', [x, 0.6, 0.6], 0.42, 0.012, { axis: 'z' });
-                context.withDetail('roundBale', () => {
-                    if (wrapped) {
-                        mesh.ellipsoid(
-                            'hay',
-                            [x + context.random.range(-0.2, 0.2), 1.19, context.random.range(-0.3, 0.3)],
-                            [0.15, 0.025, 0.18],
-                            [0, 1, 0],
-                            0,
-                            6,
-                        );
-                        for (const z of [-0.3, 0, 0.3])
-                            mesh.box('plasticWhite', [x - 0.08, 1.195, z - 0.012], [x + 0.08, 1.21, z + 0.012]);
-                    } else
-                        for (let straw = 0; straw < 6; straw++) {
-                            const angle = context.random.range(0, Math.PI * 2);
-                            mesh.tube(
-                                'hay',
-                                [x + Math.cos(angle) * 0.55, 0.6 + Math.sin(angle) * 0.55, 0.58],
-                                [x + Math.cos(angle) * 0.62, 0.6 + Math.sin(angle) * 0.62, 0.66],
-                                0.01,
-                                3,
-                            );
-                        }
-                });
-                context.addCircleCollider([x, 0], 0.7);
-            }
+            drawRoundBales(context, wrapped);
         }
     });
 
@@ -374,6 +400,59 @@ const addPylonFittings = (
     );
 };
 
+/** A pylon's four legs on their concrete feet, narrowing to the waist and on to the top. */
+const drawPylonLegs = (
+    context: ChunkContext,
+    steel: MaterialKey,
+    base: number,
+    waist: number,
+    height: number,
+    halfAt: (y: number) => number,
+): void => {
+    const { mesh } = context;
+    for (const [sx, sz] of [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+    ]) {
+        mesh.tube(steel, [sx * base, 0, sz * base], [sx * halfAt(waist), waist, sz * halfAt(waist)], 0.05, 5);
+        mesh.tube(
+            steel,
+            [sx * halfAt(waist), waist, sz * halfAt(waist)],
+            [sx * halfAt(height), height, sz * halfAt(height)],
+            0.04,
+            5,
+        );
+        mesh.cylinder('concrete', [sx * base, sz * base], 0.18, [-0.1, 0.25], { segments: 8 });
+        context.addCircleCollider([sx * base, sz * base], 0.12);
+    }
+};
+
+/** The X-bracing between a pylon's rings. */
+const drawPylonBracing = (
+    context: ChunkContext,
+    steel: MaterialKey,
+    height: number,
+    levels: number,
+    halfAt: (y: number) => number,
+): void => {
+    const { mesh } = context;
+    for (let level = 0; level < levels; level++) {
+        const [y0, y1] = [(level / levels) * height, ((level + 1) / levels) * height];
+        const [a, b] = [halfAt(y0), halfAt(y1)];
+        for (const [dx, dz, ex, ez] of [
+            [1, 0, 0, 1],
+            [-1, 0, 0, 1],
+            [0, 1, 1, 0],
+            [0, -1, 1, 0],
+        ]) {
+            mesh.tube(steel, [dx * a - ex * a, y0, dz * a - ez * a], [dx * b + ex * b, y1, dz * b + ez * b], 0.014, 4);
+            mesh.tube(steel, [dx * a + ex * a, y0, dz * a + ez * a], [dx * b - ex * b, y1, dz * b - ez * b], 0.014, 4);
+        }
+    }
+};
+
 /**
  * A lattice pylon: four legs drawn in as they rise, X-braced between rings, with three crossarms of
  * insulators. Returns the tips of the insulators on its first arm, for wires.
@@ -388,48 +467,8 @@ export const addPylon = (context: ChunkContext, placement: PropPlacement, height
         const halfAt = (y: number) =>
             y < waist ? base - ((base - 0.4) * y) / waist : 0.4 - ((y - waist) / (height - waist)) * 0.15;
         const levels = Math.round(height / 2.4);
-        for (const [sx, sz] of [
-            [-1, -1],
-            [1, -1],
-            [1, 1],
-            [-1, 1],
-        ]) {
-            mesh.tube(steel, [sx * base, 0, sz * base], [sx * halfAt(waist), waist, sz * halfAt(waist)], 0.05, 5);
-            mesh.tube(
-                steel,
-                [sx * halfAt(waist), waist, sz * halfAt(waist)],
-                [sx * halfAt(height), height, sz * halfAt(height)],
-                0.04,
-                5,
-            );
-            mesh.cylinder('concrete', [sx * base, sz * base], 0.18, [-0.1, 0.25], { segments: 8 });
-            context.addCircleCollider([sx * base, sz * base], 0.12);
-        }
-        for (let level = 0; level < levels; level++) {
-            const [y0, y1] = [(level / levels) * height, ((level + 1) / levels) * height];
-            const [a, b] = [halfAt(y0), halfAt(y1)];
-            for (const [dx, dz, ex, ez] of [
-                [1, 0, 0, 1],
-                [-1, 0, 0, 1],
-                [0, 1, 1, 0],
-                [0, -1, 1, 0],
-            ]) {
-                mesh.tube(
-                    steel,
-                    [dx * a - ex * a, y0, dz * a - ez * a],
-                    [dx * b + ex * b, y1, dz * b + ez * b],
-                    0.014,
-                    4,
-                );
-                mesh.tube(
-                    steel,
-                    [dx * a + ex * a, y0, dz * a + ez * a],
-                    [dx * b - ex * b, y1, dz * b - ez * b],
-                    0.014,
-                    4,
-                );
-            }
-        }
+        drawPylonLegs(context, steel, base, waist, height, halfAt);
+        drawPylonBracing(context, steel, height, levels, halfAt);
         for (const [arm, reach] of [
             [0.93, 2.4],
             [0.8, 2.9],
@@ -456,6 +495,50 @@ export const addPylon = (context: ChunkContext, placement: PropPlacement, height
     return anchors;
 };
 
+/** A cast-iron pump on a concrete slab, its handle up, a rusty bucket at its foot. */
+const drawPump = (context: ChunkContext): void => {
+    const { mesh } = context;
+    mesh.box('concrete', [-0.4, 0, -0.4], [0.4, 0.12, 0.4]);
+    mesh.cylinder('metalDark', [0, 0], 0.09, [0.12, 1], { topRadius: 0.06, segments: 8 });
+    mesh.tube('metalDark', [0, 0.95, 0], [0.45, 0.88, 0], 0.03, 5);
+    mesh.tube('metalDark', [0, 1, 0], [-0.5, 1.28, 0], 0.016, 4);
+    mesh.sphere('metalDark', [0, 1.02, 0], 0.09, 8);
+    mesh.tube('metalDark', [0.4, 0.88, 0], [0.5, 0.8, 0], 0.035, 5, true);
+    mesh.tube('metalDark', [-0.5, 1.28, 0], [-0.56, 1.2, 0], 0.025, 5, true);
+    mesh.cylinder('metalDark', [0, 0], 0.12, [0.12, 0.2], { topRadius: 0.1, segments: 8 });
+    for (const [x, z] of [
+        [-0.33, -0.33],
+        [0.33, -0.33],
+        [0.33, 0.33],
+        [-0.33, 0.33],
+    ])
+        mesh.cylinder('metalDark', [x, z], 0.025, [0.12, 0.15], { segments: 5 });
+    mesh.cylinder('metalRust', [0.28, 0], 0.1, [0.12, 0.3], { topRadius: 0.12, segments: 8 });
+    context.addCircleCollider([0, 0], 0.4);
+};
+
+/** A well's roofed windlass: two posts, a rope and bucket on a beam, a crank and a little roof. */
+const drawWellWindlass = (context: ChunkContext): void => {
+    const { mesh, random } = context;
+    for (const x of [-0.75, 0.75]) mesh.box('deadwood', [x - 0.05, 0, -0.05], [x + 0.05, 2.2, 0.05]);
+    mesh.tube('deadwood', [-0.75, 1.9, 0], [0.75, 1.9, 0], 0.045, 6);
+    const ropeEnd = 0.9 + random.range(0.1, 0.9);
+    mesh.tube('rope', [0.2, 1.9, 0], [0.2, ropeEnd, 0], 0.012, 4);
+    mesh.cylinder('woodPanel', [0.2, 0], 0.11, [ropeEnd - 0.24, ropeEnd - 0.02], {
+        topRadius: 0.13,
+        segments: 8,
+    });
+    mesh.cylinder('metalDark', [0.2, 0], 0.132, [ropeEnd - 0.05, ropeEnd - 0.035], { segments: 8 });
+    mesh.tube('metalDark', [0.2, ropeEnd - 0.02, 0], [0.2, ropeEnd + 0.1, 0], 0.006, 3);
+    mesh.tube('deadwood', [-0.9, 1.01, 0], [0.9, 1.01, 0], 0.012, 4);
+    mesh.tube('metalDark', [0.75, 1.1, 0], [0.75, 1.1, 0.3], 0.012, 4, true);
+    mesh.tube('deadwood', [0.75, 1.1, 0.3], [0.75, 1.3, 0.3], 0.02, 5, true);
+    for (const x of [-0.75, 0.75]) mesh.tube('deadwood', [x, 0.2, 0], [x * 0.5, 1.9, 0], 0.01, 3);
+    mesh.cylinder('deadwood', [0, 0], 0.1, [1.01, 1.2], { segments: 6 });
+    for (const side of [-1, 1])
+        mesh.orientedBox('deadwood', [0, 2.45, side * 0.4], [1.8, 0.04, 0.9], [side * 0.55, 0, 0]);
+};
+
 /** A well: a stone ring with a roofed windlass, a bare ring with a flat lid, or a cast-iron pump on a slab. */
 export const addWell = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
@@ -463,23 +546,7 @@ export const addWell = (context: ChunkContext, placement: PropPlacement): void =
         const style = random.weighted({ roofed: 3, ring: 2, pump: 1.5 });
         const stone: MaterialKey = random.pick(['sandstone', 'concrete', 'mossStone'] as const);
         if (style === 'pump') {
-            mesh.box('concrete', [-0.4, 0, -0.4], [0.4, 0.12, 0.4]);
-            mesh.cylinder('metalDark', [0, 0], 0.09, [0.12, 1], { topRadius: 0.06, segments: 8 });
-            mesh.tube('metalDark', [0, 0.95, 0], [0.45, 0.88, 0], 0.03, 5);
-            mesh.tube('metalDark', [0, 1, 0], [-0.5, 1.28, 0], 0.016, 4);
-            mesh.sphere('metalDark', [0, 1.02, 0], 0.09, 8);
-            mesh.tube('metalDark', [0.4, 0.88, 0], [0.5, 0.8, 0], 0.035, 5, true);
-            mesh.tube('metalDark', [-0.5, 1.28, 0], [-0.56, 1.2, 0], 0.025, 5, true);
-            mesh.cylinder('metalDark', [0, 0], 0.12, [0.12, 0.2], { topRadius: 0.1, segments: 8 });
-            for (const [x, z] of [
-                [-0.33, -0.33],
-                [0.33, -0.33],
-                [0.33, 0.33],
-                [-0.33, 0.33],
-            ])
-                mesh.cylinder('metalDark', [x, z], 0.025, [0.12, 0.15], { segments: 5 });
-            mesh.cylinder('metalRust', [0.28, 0], 0.1, [0.12, 0.3], { topRadius: 0.12, segments: 8 });
-            context.addCircleCollider([0, 0], 0.4);
+            drawPump(context);
             return;
         }
         mesh.ring(stone, [0, 0], 0.7, [0, 0.9], 'outward');
@@ -507,23 +574,7 @@ export const addWell = (context: ChunkContext, placement: PropPlacement): void =
         mesh.ring(stone, [0, 0], 0.5, [-1.2, 0.9], 'inward');
         mesh.disc(stone, [0, 0], [0.5, 0.7], 0.9);
         if (style === 'roofed') {
-            for (const x of [-0.75, 0.75]) mesh.box('deadwood', [x - 0.05, 0, -0.05], [x + 0.05, 2.2, 0.05]);
-            mesh.tube('deadwood', [-0.75, 1.9, 0], [0.75, 1.9, 0], 0.045, 6);
-            const ropeEnd = 0.9 + random.range(0.1, 0.9);
-            mesh.tube('rope', [0.2, 1.9, 0], [0.2, ropeEnd, 0], 0.012, 4);
-            mesh.cylinder('woodPanel', [0.2, 0], 0.11, [ropeEnd - 0.24, ropeEnd - 0.02], {
-                topRadius: 0.13,
-                segments: 8,
-            });
-            mesh.cylinder('metalDark', [0.2, 0], 0.132, [ropeEnd - 0.05, ropeEnd - 0.035], { segments: 8 });
-            mesh.tube('metalDark', [0.2, ropeEnd - 0.02, 0], [0.2, ropeEnd + 0.1, 0], 0.006, 3);
-            mesh.tube('deadwood', [-0.9, 1.01, 0], [0.9, 1.01, 0], 0.012, 4);
-            mesh.tube('metalDark', [0.75, 1.1, 0], [0.75, 1.1, 0.3], 0.012, 4, true);
-            mesh.tube('deadwood', [0.75, 1.1, 0.3], [0.75, 1.3, 0.3], 0.02, 5, true);
-            for (const x of [-0.75, 0.75]) mesh.tube('deadwood', [x, 0.2, 0], [x * 0.5, 1.9, 0], 0.01, 3);
-            mesh.cylinder('deadwood', [0, 0], 0.1, [1.01, 1.2], { segments: 6 });
-            for (const side of [-1, 1])
-                mesh.orientedBox('deadwood', [0, 2.45, side * 0.4], [1.8, 0.04, 0.9], [side * 0.55, 0, 0]);
+            drawWellWindlass(context);
         } else mesh.cylinder('deadwood', [0, 0], 0.55, [0.9, 0.95], { segments: 12 });
         context.addCircleCollider([0, 0], 0.72);
     });
@@ -572,6 +623,26 @@ const addGreenhouseFittings = (
         }
 };
 
+/** The staging along a glasshouse's back wall, pots of crops on it. */
+const drawGreenhouseStaging = (context: ChunkContext, half: number, deep: number): void => {
+    const { mesh, random } = context;
+    for (const x of [-half + 0.7, 0, half - 0.7]) {
+        mesh.roundedBox('woodPanel', [x - 0.55, 0.7, -deep + 0.1], [x + 0.55, 0.76, -deep + 0.55], 0.01, 1);
+        for (let pot = 0; pot < 3; pot++) {
+            const px = x - 0.3 + pot * 0.3;
+            mesh.cylinder('terracotta', [px, -deep + 0.32], 0.09, [0.76, 0.9], { topRadius: 0.11, segments: 8 });
+            mesh.ellipsoid(
+                random.chance(0.8) ? 'cropGreen' : 'fruitRed',
+                [px, 1.02, -deep + 0.32],
+                [0.11, 0.14, 0.11],
+                [0, 1, 0],
+                0,
+                6,
+            );
+        }
+    }
+};
+
 /**
  * A glasshouse `length` along x: an iron frame glazed with milky panes that glow with the sun behind them
  * from the outside, a gabled roof, a door at one end, staging and pots inside. The day it lets in is real.
@@ -616,21 +687,7 @@ export const addGreenhouse = (
             }
         }
         mesh.tube(frame, [-half, ridge, 0], [half, ridge, 0], 0.03, 5);
-        for (const x of [-half + 0.7, 0, half - 0.7]) {
-            mesh.roundedBox('woodPanel', [x - 0.55, 0.7, -deep + 0.1], [x + 0.55, 0.76, -deep + 0.55], 0.01, 1);
-            for (let pot = 0; pot < 3; pot++) {
-                const px = x - 0.3 + pot * 0.3;
-                mesh.cylinder('terracotta', [px, -deep + 0.32], 0.09, [0.76, 0.9], { topRadius: 0.11, segments: 8 });
-                mesh.ellipsoid(
-                    random.chance(0.8) ? 'cropGreen' : 'fruitRed',
-                    [px, 1.02, -deep + 0.32],
-                    [0.11, 0.14, 0.11],
-                    [0, 1, 0],
-                    0,
-                    6,
-                );
-            }
-        }
+        drawGreenhouseStaging(context, half, deep);
         addGreenhouseFittings(context, { half, deep, eave, ridge, frame, bays });
         context.addBoxCollider({ x0: -half, z0: -deep - 0.05, x1: half, z1: -deep + 0.05 });
         context.addBoxCollider({ x0: -half, z0: deep - 0.05, x1: -0.5, z1: deep + 0.05 });
@@ -640,6 +697,60 @@ export const addGreenhouse = (
     });
 
 export type FruitKind = 'apple' | 'pear' | 'plum' | 'bare';
+
+/** Fruit hanging below a limb's tip, each on its stalk. */
+const drawFruitOnLimb = (context: ChunkContext, tip: Vec3, fruit: MaterialKey): void => {
+    const { mesh, random } = context;
+    for (let each = random.integer(0, 4); each > 0; each--) {
+        const at: Vec3 = [
+            tip[0] + random.range(-0.45, 0.45),
+            tip[1] - random.range(0.2, 0.5),
+            tip[2] + random.range(-0.45, 0.45),
+        ];
+        mesh.sphere(fruit, at, 0.055, 5);
+        context.withDetail(
+            'stalk',
+            () => mesh.tube('deadwood', [at[0], at[1] + 0.04, at[2]], [at[0] + 0.01, at[1] + 0.1, at[2]], 0.004, 3),
+            true,
+        );
+    }
+};
+
+/** The pruning cuts on a fruit tree's trunk, a stake tied to it and bare soil round its foot. */
+const drawFruitTreePruning = (context: ChunkContext): void => {
+    const { mesh } = context;
+    context.withDetail('pruning', () => {
+        for (let cut = 0; cut < 3; cut++) {
+            const [angle, y] = [context.random.range(0, Math.PI * 2), context.random.range(0.5, 1.1)];
+            const [x, z] = [Math.cos(angle) * 0.16, Math.sin(angle) * 0.16];
+            mesh.taperedTube('deadwood', [x * 0.7, y, z * 0.7], [x * 1.9, y + 0.07, z * 1.9], [0.03, 0.022], 5);
+            mesh.taperedTube(
+                'fairCream',
+                [x * 1.9, y + 0.07, z * 1.9],
+                [x * 1.95, y + 0.075, z * 1.95],
+                [0.022, 0.021],
+                5,
+            );
+        }
+        const stake = context.random.range(0, Math.PI * 2);
+        mesh.tube(
+            'deadwood',
+            [Math.cos(stake) * 0.3, 0, Math.sin(stake) * 0.3],
+            [Math.cos(stake) * 0.24, 1.5, Math.sin(stake) * 0.24],
+            0.02,
+            5,
+            true,
+        );
+        mesh.tube(
+            'rope',
+            [Math.cos(stake) * 0.15, 0.95, Math.sin(stake) * 0.15],
+            [Math.cos(stake) * 0.25, 0.95, Math.sin(stake) * 0.25],
+            0.008,
+            3,
+        );
+        mesh.disc('peat', [0, 0], [0.18, 0.5], 0.01);
+    });
+};
 
 /** A fruit tree of an orchard, pruned low and wide: a short gnarled trunk, a few limbs, leaves and fruit, or none. */
 export const addFruitTree = (context: ChunkContext, placement: PropPlacement, kind: FruitKind = 'apple'): void =>
@@ -683,63 +794,53 @@ export const addFruitTree = (context: ChunkContext, placement: PropPlacement, ki
                 sag: 0.3,
                 spin: random.range(0, 3),
             });
-            for (let each = random.integer(0, 4); each > 0; each--) {
-                const at: Vec3 = [
-                    tip[0] + random.range(-0.45, 0.45),
-                    tip[1] - random.range(0.2, 0.5),
-                    tip[2] + random.range(-0.45, 0.45),
-                ];
-                mesh.sphere(fruit, at, 0.055, 5);
-                context.withDetail(
-                    'stalk',
-                    () =>
-                        mesh.tube(
-                            'deadwood',
-                            [at[0], at[1] + 0.04, at[2]],
-                            [at[0] + 0.01, at[1] + 0.1, at[2]],
-                            0.004,
-                            3,
-                        ),
-                    true,
-                );
-            }
+            drawFruitOnLimb(context, tip, fruit);
         }
         if (random.chance(0.35)) mesh.sphere(fruit, [random.range(-0.6, 0.6), 0.03, random.range(-0.6, 0.6)], 0.055, 5);
-        context.withDetail('pruning', () => {
-            for (let cut = 0; cut < 3; cut++) {
-                const [angle, y] = [context.random.range(0, Math.PI * 2), context.random.range(0.5, 1.1)];
-                const [x, z] = [Math.cos(angle) * 0.16, Math.sin(angle) * 0.16];
-                mesh.taperedTube('deadwood', [x * 0.7, y, z * 0.7], [x * 1.9, y + 0.07, z * 1.9], [0.03, 0.022], 5);
-                mesh.taperedTube(
-                    'fairCream',
-                    [x * 1.9, y + 0.07, z * 1.9],
-                    [x * 1.95, y + 0.075, z * 1.95],
-                    [0.022, 0.021],
-                    5,
-                );
-            }
-            const stake = context.random.range(0, Math.PI * 2);
-            mesh.tube(
-                'deadwood',
-                [Math.cos(stake) * 0.3, 0, Math.sin(stake) * 0.3],
-                [Math.cos(stake) * 0.24, 1.5, Math.sin(stake) * 0.24],
-                0.02,
-                5,
-                true,
-            );
-            mesh.tube(
-                'rope',
-                [Math.cos(stake) * 0.15, 0.95, Math.sin(stake) * 0.15],
-                [Math.cos(stake) * 0.25, 0.95, Math.sin(stake) * 0.25],
-                0.008,
-                3,
-            );
-            mesh.disc('peat', [0, 0], [0.18, 0.5], 0.01);
-        });
+        drawFruitTreePruning(context);
         context.addCircleCollider([0, 0], 0.2);
     });
 
 export type CropKind = 'cabbage' | 'corn' | 'wheat' | 'sunflower' | 'beans' | 'pumpkin';
+
+/** One plant of a crop bed. */
+const drawCrop = (context: ChunkContext, crop: CropKind, at: Vec3, x: number): void => {
+    const { mesh, random } = context;
+    if (crop === 'cabbage')
+        mesh.ellipsoid(
+            random.chance(0.15) ? 'fruitRed' : 'cropGreen',
+            [at[0], 0.2, at[2]],
+            [0.2, 0.15, 0.2],
+            [0, 1, 0],
+            x,
+            6,
+        );
+    else if (crop === 'pumpkin') mesh.ellipsoid('pumpkin', [at[0], 0.2, at[2]], [0.2, 0.16, 0.2], [0, 1, 0], 0, 6);
+    else if (crop === 'wheat')
+        mesh.tube('cropGold', at, [at[0] + random.range(-0.05, 0.05), 0.95 + random.range(-0.1, 0.1), at[2]], 0.012, 3);
+    else if (crop === 'corn') {
+        const top = random.range(1.6, 2.2);
+        mesh.tube('cropGreen', at, [at[0], top, at[2]], 0.02, 4);
+        mesh.ellipsoid('cropGreen', [at[0] + 0.15, top * 0.6, at[2]], [0.25, 0.015, 0.05], [0, 1, 0], 0.4, 4);
+        mesh.ellipsoid('cropGold', [at[0], top * 0.7, at[2] + 0.04], [0.025, 0.1, 0.025], [0, 1, 0], 0, 4);
+        context.withDetail(
+            'tassel',
+            () => {
+                for (const lean of [-0.06, 0, 0.06])
+                    mesh.tube('cropGold', [at[0], top, at[2]], [at[0] + lean, top + 0.2, at[2] + lean * 0.5], 0.006, 3);
+            },
+            true,
+        );
+    } else if (crop === 'sunflower') {
+        const top = random.range(1.5, 2.3);
+        mesh.tube('cropGreen', at, [at[0], top, at[2]], 0.025, 4);
+        mesh.disc('fruitYellow', [at[0], at[2]], [0.07, 0.17], top);
+        mesh.disc('deadwood', [at[0], at[2]], [0, 0.07], top + 0.01);
+    } else {
+        mesh.tube('cropGreen', at, [at[0], 0.8, at[2]], 0.01, 3);
+        mesh.tube('deadwood', [at[0] + 0.1, 0.07, at[2]], [at[0], 1.4, at[2]], 0.012, 3);
+    }
+};
 
 /** A bed of ploughed soil `length` along x and `width` across, with rows of one crop, some of it gone to seed. */
 export const addCropBed = (
@@ -790,60 +891,7 @@ export const addCropBed = (
                 if (random.chance(0.1)) continue;
 
                 const at: Vec3 = [x + random.range(-0.05, 0.05), 0.07, z + random.range(-0.05, 0.05)];
-                if (crop === 'cabbage')
-                    mesh.ellipsoid(
-                        random.chance(0.15) ? 'fruitRed' : 'cropGreen',
-                        [at[0], 0.2, at[2]],
-                        [0.2, 0.15, 0.2],
-                        [0, 1, 0],
-                        x,
-                        6,
-                    );
-                else if (crop === 'pumpkin')
-                    mesh.ellipsoid('pumpkin', [at[0], 0.2, at[2]], [0.2, 0.16, 0.2], [0, 1, 0], 0, 6);
-                else if (crop === 'wheat')
-                    mesh.tube(
-                        'cropGold',
-                        at,
-                        [at[0] + random.range(-0.05, 0.05), 0.95 + random.range(-0.1, 0.1), at[2]],
-                        0.012,
-                        3,
-                    );
-                else if (crop === 'corn') {
-                    const top = random.range(1.6, 2.2);
-                    mesh.tube('cropGreen', at, [at[0], top, at[2]], 0.02, 4);
-                    mesh.ellipsoid(
-                        'cropGreen',
-                        [at[0] + 0.15, top * 0.6, at[2]],
-                        [0.25, 0.015, 0.05],
-                        [0, 1, 0],
-                        0.4,
-                        4,
-                    );
-                    mesh.ellipsoid('cropGold', [at[0], top * 0.7, at[2] + 0.04], [0.025, 0.1, 0.025], [0, 1, 0], 0, 4);
-                    context.withDetail(
-                        'tassel',
-                        () => {
-                            for (const lean of [-0.06, 0, 0.06])
-                                mesh.tube(
-                                    'cropGold',
-                                    [at[0], top, at[2]],
-                                    [at[0] + lean, top + 0.2, at[2] + lean * 0.5],
-                                    0.006,
-                                    3,
-                                );
-                        },
-                        true,
-                    );
-                } else if (crop === 'sunflower') {
-                    const top = random.range(1.5, 2.3);
-                    mesh.tube('cropGreen', at, [at[0], top, at[2]], 0.025, 4);
-                    mesh.disc('fruitYellow', [at[0], at[2]], [0.07, 0.17], top);
-                    mesh.disc('deadwood', [at[0], at[2]], [0, 0.07], top + 0.01);
-                } else {
-                    mesh.tube('cropGreen', at, [at[0], 0.8, at[2]], 0.01, 3);
-                    mesh.tube('deadwood', [at[0] + 0.1, 0.07, at[2]], [at[0], 1.4, at[2]], 0.012, 3);
-                }
+                drawCrop(context, crop, at, x);
             }
         }
     });
@@ -974,6 +1022,44 @@ export const addBeehives = (context: ChunkContext, placement: PropPlacement, cou
         }
     });
 
+/** The rivets of a trough's flanks, patches of dark paint and a scum of weed on its water. */
+const drawTroughDetails = (context: ChunkContext, half: number, full: boolean): void => {
+    const { mesh } = context;
+    context.withDetail(
+        'rivets',
+        () => {
+            for (let rivet = 0; rivet < Math.floor((half * 2) / 0.14); rivet++) {
+                const x = -half + 0.07 + rivet * 0.14;
+                for (const z of [-0.309, 0.309])
+                    mesh.box('metalDark', [x - 0.007, 0.62, z - 0.004], [x + 0.007, 0.634, z + 0.004]);
+            }
+            for (let patch = 0; patch < 3; patch++)
+                mesh.ellipsoid(
+                    'darkPaint',
+                    [
+                        context.random.range(-half, half) * 0.8,
+                        context.random.range(0.25, 0.5),
+                        0.305 * context.random.pick([-1, 1]),
+                    ],
+                    [0.12, 0.012, 0.08],
+                    [0, 0, 1],
+                    0,
+                    5,
+                );
+            if (full)
+                mesh.ellipsoid(
+                    'cropGreen',
+                    [context.random.range(-half, half) * 0.5, 0.558, context.random.range(-0.15, 0.15)],
+                    [0.18, 0.004, 0.1],
+                    [0, 1, 0],
+                    0,
+                    6,
+                );
+        },
+        true,
+    );
+};
+
 /** A cattle trough: a long steel tub on blocks, a skin of green water in it, or dry and rusted through. */
 export const addTrough = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
@@ -993,39 +1079,7 @@ export const addTrough = (context: ChunkContext, placement: PropPlacement): void
                 const x = -half + 0.15 + (rib / 4) * (half * 2 - 0.3);
                 mesh.box('metalRust', [x - 0.015, 0.15, z - 0.008], [x + 0.015, 0.7, z + 0.008]);
             }
-        context.withDetail(
-            'rivets',
-            () => {
-                for (let rivet = 0; rivet < Math.floor((half * 2) / 0.14); rivet++) {
-                    const x = -half + 0.07 + rivet * 0.14;
-                    for (const z of [-0.309, 0.309])
-                        mesh.box('metalDark', [x - 0.007, 0.62, z - 0.004], [x + 0.007, 0.634, z + 0.004]);
-                }
-                for (let patch = 0; patch < 3; patch++)
-                    mesh.ellipsoid(
-                        'darkPaint',
-                        [
-                            context.random.range(-half, half) * 0.8,
-                            context.random.range(0.25, 0.5),
-                            0.305 * context.random.pick([-1, 1]),
-                        ],
-                        [0.12, 0.012, 0.08],
-                        [0, 0, 1],
-                        0,
-                        5,
-                    );
-                if (full)
-                    mesh.ellipsoid(
-                        'cropGreen',
-                        [context.random.range(-half, half) * 0.5, 0.558, context.random.range(-0.15, 0.15)],
-                        [0.18, 0.004, 0.1],
-                        [0, 1, 0],
-                        0,
-                        6,
-                    );
-            },
-            true,
-        );
+        drawTroughDetails(context, half, full);
         mesh.cylinder('metalDark', [half - 0.25, -0.2], 0.03, [0.7, 1.05], { segments: 6 });
         mesh.tube('metalDark', [half - 0.25, 1.02, -0.2], [half - 0.25, 1.02, -0.05], 0.025, 5, true);
         for (const x of [-half + 0.2, half - 0.2]) mesh.box('concrete', [x - 0.12, 0, -0.25], [x + 0.12, 0.12, 0.25]);

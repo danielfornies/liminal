@@ -1548,6 +1548,23 @@ const tortoise = (pose: AnimalPose, dream: Dream): Built => {
 };
 const z0 = (side: number): number => (side > 0 ? -0.22 : 0.22);
 
+/** A snake's head: a flat wedge with deep-set eyes, nostrils and the grooves of its jaw, or a bare egg. */
+const drawSnakeHead = (k: Kit, head: Vec3, forward: Vec3, pose: AnimalPose, dream: Dream): void => {
+    if (dream.egg) k.blob(plus(head, [0, 0.04, 0]), [0.1, 0.14, 0.11]);
+    else {
+        k.blob(plus(head, times(forward, 0.04)), [0.05, 0.035, 0.075], pose === 'rearing' ? [0, 0.6, -0.8] : [0, 1, 0]);
+        if (pose === 'rearing') k.blob(plus(head, [0, -0.2, -0.04]), [0.1, 0.22, 0.015]);
+        for (const side of [-1, 1]) {
+            const eye = plus(head, [side * 0.034, 0.016, 0.04]);
+            k.hollow(eye, [0.016, 0.016, 0.016]);
+            k.set(plus(eye, [-side * 0.004, 0, 0]), [0.011, 0.011, 0.011]);
+            k.hollow(plus(head, [side * 0.01, 0.008, 0.1]), [0.006, 0.005, 0.01]);
+        }
+        k.groove(plus(head, [-0.04, -0.012, -0.01]), plus(head, [0, -0.01, 0.105]), 0.006);
+        k.groove(plus(head, [0.04, -0.012, -0.01]), plus(head, [0, -0.01, 0.105]), 0.006);
+    }
+};
+
 const snake = (pose: AnimalPose, dream: Dream): Built => {
     const k = new Kit();
     const legs: Vec3[] = [[0, 0, 0]];
@@ -1594,19 +1611,7 @@ const snake = (pose: AnimalPose, dream: Dream): Built => {
     const head = path[total];
     const before = path[total - 1];
     const forward = unit(minus(head, before));
-    if (dream.egg) k.blob(plus(head, [0, 0.04, 0]), [0.1, 0.14, 0.11]);
-    else {
-        k.blob(plus(head, times(forward, 0.04)), [0.05, 0.035, 0.075], pose === 'rearing' ? [0, 0.6, -0.8] : [0, 1, 0]);
-        if (pose === 'rearing') k.blob(plus(head, [0, -0.2, -0.04]), [0.1, 0.22, 0.015]);
-        for (const side of [-1, 1]) {
-            const eye = plus(head, [side * 0.034, 0.016, 0.04]);
-            k.hollow(eye, [0.016, 0.016, 0.016]);
-            k.set(plus(eye, [-side * 0.004, 0, 0]), [0.011, 0.011, 0.011]);
-            k.hollow(plus(head, [side * 0.01, 0.008, 0.1]), [0.006, 0.005, 0.01]);
-        }
-        k.groove(plus(head, [-0.04, -0.012, -0.01]), plus(head, [0, -0.01, 0.105]), 0.006);
-        k.groove(plus(head, [0.04, -0.012, -0.01]), plus(head, [0, -0.01, 0.105]), 0.006);
-    }
+    drawSnakeHead(k, head, forward, pose, dream);
     if (dream.heads === 2) {
         const tail = path[0];
         k.blob(plus(tail, [0, 0.0, -0.04]), [0.05, 0.035, 0.07]);

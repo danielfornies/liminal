@@ -657,69 +657,85 @@ const addToadstoolClump = (context: ChunkContext, at: Vec2, spread: number): voi
         true,
     );
 
+type TrunkRadius = (y: number) => number;
+type TrunkPoint = (angle: number, y: number, inset?: number) => Vec3;
+
+/** A trunk's scar, knot, broken limb stub and curling bark. */
+const drawTrunkMarks = (
+    context: ChunkContext,
+    kind: TreeKind,
+    scarAngle: number,
+    scarAt: number,
+    radiusAt: TrunkRadius,
+    onTrunk: TrunkPoint,
+): void => {
+    const { mesh, random } = context;
+    const traits = trunkTraits[kind];
+    if (kind !== 'birch' && kind !== 'aspen' && random.chance(0.15))
+        mesh.ellipsoid(
+            traits.scar,
+            onTrunk(scarAngle, scarAt),
+            [0.045, random.range(0.2, 0.45), random.range(0.05, 0.1)],
+            [0, 1, 0],
+            -scarAngle,
+            5,
+        );
+    if (random.chance(0.1)) {
+        const [knotAngle, knotAt] = [random.range(0, Math.PI * 2), random.range(0.7, 1.6)];
+        mesh.ellipsoid('darkPaint', onTrunk(knotAngle, knotAt, 0.99), [0.03, 0.06, 0.045], [0, 1, 0], -knotAngle, 5);
+    }
+    if (random.chance(0.15)) {
+        const [angle, y] = [random.range(0, Math.PI * 2), random.range(0.9, 1.8)];
+        const from = onTrunk(angle, y, 0.8);
+        const to = around(angle, radiusAt(y) + 0.16, y + random.range(0.04, 0.12));
+        mesh.taperedTube('deadwood', from, to, [0.035, 0.024], 5);
+    }
+    if (kind === 'birch' || kind === 'aspen' || kind === 'dead')
+        for (let curl = random.integer(0, 1); curl > 0; curl--) {
+            const [angle, y] = [random.range(0, Math.PI * 2), random.range(0.4, 1.8)];
+            const to = around(angle, radiusAt(y) + 0.07, y + random.range(0.12, 0.3));
+            mesh.taperedTube(
+                kind === 'dead' ? 'fairCream' : 'plasticWhite',
+                onTrunk(angle, y, 0.99),
+                to,
+                [0.016, 0.004],
+                4,
+            );
+        }
+};
+
+/** A burl on an old trunk, a fern and toadstools at the foot of a thick one. */
+const drawTrunkGrowths = (context: ChunkContext, kind: TreeKind, radiusAt: TrunkRadius, onTrunk: TrunkPoint): void => {
+    const { mesh, random } = context;
+    const slim = kind === 'birch' || kind === 'aspen';
+    if ((kind === 'ancient' || kind === 'broadleaf' || kind === 'autumn') && random.chance(0.12)) {
+        const angle = random.range(0, Math.PI * 2);
+        mesh.ellipsoid('bark', onTrunk(angle, random.range(0.6, 1.3), 1), [0.07, 0.11, 0.09], [0, 1, 0], -angle, 6);
+    }
+    if (!slim && random.chance(0.1)) {
+        const at = around(random.range(0, Math.PI * 2), radiusAt(0) * 1.2, 0.02);
+        mesh.ellipsoid('fern', at, [0.16, 0.04, 0.1], [0, 1, 0], random.range(0, 3), 5);
+    }
+    if (!slim && random.chance(0.15)) {
+        const [x, , z] = around(random.range(0, Math.PI * 2), radiusAt(0) * 1.6, 0);
+        addToadstoolClump(context, [x, z], 0.12);
+    }
+};
+
 /**
  * What a trunk shows close to: a long scar where bark has fallen, a knot, a broken stub of a limb, bark
  * curling in strips on the pale and the dead, a burl on the old, moss and toadstools at the foot.
  */
 const addTrunkDetail = (context: ChunkContext, kind: TreeKind, { height, girth }: TreeOptions): void =>
     context.withDetail('trunk', () => {
-        const { mesh, random } = context;
+        const { random } = context;
         const traits = trunkTraits[kind];
-        const slim = kind === 'birch' || kind === 'aspen';
         const radiusAt = (y: number) => girth * traits.base * (1 - traits.taper * Math.min(1, y / height));
         const onTrunk = (angle: number, y: number, inset = 0.97): Vec3 => around(angle, radiusAt(y) * inset, y);
         const scarAngle = random.range(0, Math.PI * 2);
         const scarAt = random.range(0.5, 1.2);
-        if (kind !== 'birch' && kind !== 'aspen' && random.chance(0.15))
-            mesh.ellipsoid(
-                traits.scar,
-                onTrunk(scarAngle, scarAt),
-                [0.045, random.range(0.2, 0.45), random.range(0.05, 0.1)],
-                [0, 1, 0],
-                -scarAngle,
-                5,
-            );
-        if (random.chance(0.1)) {
-            const [knotAngle, knotAt] = [random.range(0, Math.PI * 2), random.range(0.7, 1.6)];
-            mesh.ellipsoid(
-                'darkPaint',
-                onTrunk(knotAngle, knotAt, 0.99),
-                [0.03, 0.06, 0.045],
-                [0, 1, 0],
-                -knotAngle,
-                5,
-            );
-        }
-        if (random.chance(0.15)) {
-            const [angle, y] = [random.range(0, Math.PI * 2), random.range(0.9, 1.8)];
-            const from = onTrunk(angle, y, 0.8);
-            const to = around(angle, radiusAt(y) + 0.16, y + random.range(0.04, 0.12));
-            mesh.taperedTube('deadwood', from, to, [0.035, 0.024], 5);
-        }
-        if (kind === 'birch' || kind === 'aspen' || kind === 'dead')
-            for (let curl = random.integer(0, 1); curl > 0; curl--) {
-                const [angle, y] = [random.range(0, Math.PI * 2), random.range(0.4, 1.8)];
-                const to = around(angle, radiusAt(y) + 0.07, y + random.range(0.12, 0.3));
-                mesh.taperedTube(
-                    kind === 'dead' ? 'fairCream' : 'plasticWhite',
-                    onTrunk(angle, y, 0.99),
-                    to,
-                    [0.016, 0.004],
-                    4,
-                );
-            }
-        if ((kind === 'ancient' || kind === 'broadleaf' || kind === 'autumn') && random.chance(0.12)) {
-            const angle = random.range(0, Math.PI * 2);
-            mesh.ellipsoid('bark', onTrunk(angle, random.range(0.6, 1.3), 1), [0.07, 0.11, 0.09], [0, 1, 0], -angle, 6);
-        }
-        if (!slim && random.chance(0.1)) {
-            const at = around(random.range(0, Math.PI * 2), radiusAt(0) * 1.2, 0.02);
-            mesh.ellipsoid('fern', at, [0.16, 0.04, 0.1], [0, 1, 0], random.range(0, 3), 5);
-        }
-        if (!slim && random.chance(0.15)) {
-            const [x, , z] = around(random.range(0, Math.PI * 2), radiusAt(0) * 1.6, 0);
-            addToadstoolClump(context, [x, z], 0.12);
-        }
+        drawTrunkMarks(context, kind, scarAngle, scarAt, radiusAt, onTrunk);
+        drawTrunkGrowths(context, kind, radiusAt, onTrunk);
     });
 
 const treeDrawers = {
@@ -788,6 +804,94 @@ const addLogDetail = (
         if (random.chance(0.4)) addToadstoolClump(context, [random.range(-half, half) * 0.7, girth * 1.3], 0.1);
     });
 
+/** A fallen trunk hewn flat on top, with adze marks, to sit on. */
+const drawLogSeat = (context: ChunkContext, material: MaterialKey, half: number, girth: number): void => {
+    const { mesh, random } = context;
+    // Hewn flat on top and left where it was cut, a seat for whoever comes.
+    const [height, width] = [random.range(0.36, 0.5), Math.max(0.28, girth * 1.1)];
+    mesh.taperedTube(material, [-half, height * 0.45, 0], [half, height * 0.45, 0], [width * 0.9, width * 0.8], 7);
+    mesh.roundedBox(
+        'deadwood',
+        [-half * 0.95, height * 0.55, -width * 0.7],
+        [half * 0.95, height, width * 0.7],
+        0.015,
+        1,
+    );
+    context.addSurface({ x0: -half * 0.9, z0: -width * 0.55, x1: half * 0.9, z1: width * 0.55 }, height, 'seat');
+    context.withDetail(
+        'adzeMarks',
+        () => {
+            for (let cut = 0; cut < 7; cut++) {
+                const x = -half * 0.85 + (cut / 6) * half * 1.7;
+                mesh.box('darkPaint', [x - 0.006, height, -width * 0.65], [x + 0.006, height + 0.004, width * 0.65]);
+            }
+        },
+        true,
+    );
+    context.addSegmentCollider([-half, 0], [half, 0], width);
+};
+
+/** Stubs of broken limbs along a fallen log. */
+const drawLogStubs = (context: ChunkContext, material: MaterialKey, half: number, girth: number, bow: number): void => {
+    const { random } = context;
+    for (let stub = random.integer(0, 3); stub > 0; stub--) {
+        const [x, side] = [random.range(-half, half) * 0.8, random.pick([-1, 1])];
+        const middle = bow * (1 - Math.abs(x / half));
+        addLimb(
+            context,
+            material,
+            wanderingPath(
+                context,
+                [x, girth * 0.9, middle + side * girth * 0.5],
+                [
+                    x + random.range(-0.2, 0.2),
+                    girth * 0.9 + random.range(0.2, 0.5),
+                    middle + side * girth * random.range(1.2, 2.2),
+                ],
+                { steps: 2, wander: 0.2 },
+            ),
+            { radii: [girth * 0.2, 0.015], sides: 4, rings: 3 },
+        );
+    }
+};
+
+/** A fallen log's sawn end, the hollow at its break, shelf fungus and a lump of fern or moss on top. */
+const drawLogGrowths = (context: ChunkContext, half: number, girth: number, bow: number): void => {
+    const { mesh, random } = context;
+    if (random.chance(0.4)) mesh.disc('deadwood', [-half - 0.005, 0], [girth * 0.7, girth * 0.7], girth * 0.8);
+    if (random.chance(0.3)) {
+        // A hollow at the broken end, dark inside.
+        mesh.ellipsoid(
+            'darkPaint',
+            [half - 0.02, girth * 0.58, bow * 0.3],
+            [0.04, girth * 0.45, girth * 0.45],
+            [1, 0, 0],
+            0,
+            6,
+        );
+    }
+    if (random.chance(0.3)) {
+        for (let shelf = random.integer(1, 3); shelf > 0; shelf--) {
+            const [x, size] = [random.range(-half, half) * 0.7, random.range(0.05, 0.1)];
+            const middle = bow * (1 - Math.abs(x / half));
+            mesh.ellipsoid(
+                'toadstool',
+                [x, girth * 1.5, middle + random.range(-0.05, 0.05)],
+                [size, size * 0.4, size],
+                [0, 1, 0],
+                0,
+                6,
+            );
+        }
+    }
+    addLump(
+        context,
+        random.chance(0.8) ? 'fern' : 'foliageOlive',
+        [random.range(-half, half) * 0.4, girth * 1.45, bow * 0.6],
+        { radii: [half * 0.4, 0.06, girth * 0.8], roughness: 0.3, sag: 0.2, detail: 1 },
+    );
+};
+
 /**
  * A fallen trunk lying along x, `length` long, sagging where it lies: mossed over, its broken end splintered
  * and now and then hollow, or squared off for a seat.
@@ -798,42 +902,7 @@ export const addFallenLog = (context: ChunkContext, placement: PropPlacement, le
         const half = length / 2;
         const material: MaterialKey = random.chance(0.5) ? 'bark' : 'deadwood';
         if (random.chance(0.18)) {
-            // Hewn flat on top and left where it was cut, a seat for whoever comes.
-            const [height, width] = [random.range(0.36, 0.5), Math.max(0.28, girth * 1.1)];
-            mesh.taperedTube(
-                material,
-                [-half, height * 0.45, 0],
-                [half, height * 0.45, 0],
-                [width * 0.9, width * 0.8],
-                7,
-            );
-            mesh.roundedBox(
-                'deadwood',
-                [-half * 0.95, height * 0.55, -width * 0.7],
-                [half * 0.95, height, width * 0.7],
-                0.015,
-                1,
-            );
-            context.addSurface(
-                { x0: -half * 0.9, z0: -width * 0.55, x1: half * 0.9, z1: width * 0.55 },
-                height,
-                'seat',
-            );
-            context.withDetail(
-                'adzeMarks',
-                () => {
-                    for (let cut = 0; cut < 7; cut++) {
-                        const x = -half * 0.85 + (cut / 6) * half * 1.7;
-                        mesh.box(
-                            'darkPaint',
-                            [x - 0.006, height, -width * 0.65],
-                            [x + 0.006, height + 0.004, width * 0.65],
-                        );
-                    }
-                },
-                true,
-            );
-            context.addSegmentCollider([-half, 0], [half, 0], width);
+            drawLogSeat(context, material, half, girth);
             return;
         }
         const bow = random.range(-0.12, 0.12) * length;
@@ -858,57 +927,8 @@ export const addFallenLog = (context: ChunkContext, placement: PropPlacement, le
                 4,
             );
         }
-        for (let stub = random.integer(0, 3); stub > 0; stub--) {
-            const [x, side] = [random.range(-half, half) * 0.8, random.pick([-1, 1])];
-            const middle = bow * (1 - Math.abs(x / half));
-            addLimb(
-                context,
-                material,
-                wanderingPath(
-                    context,
-                    [x, girth * 0.9, middle + side * girth * 0.5],
-                    [
-                        x + random.range(-0.2, 0.2),
-                        girth * 0.9 + random.range(0.2, 0.5),
-                        middle + side * girth * random.range(1.2, 2.2),
-                    ],
-                    { steps: 2, wander: 0.2 },
-                ),
-                { radii: [girth * 0.2, 0.015], sides: 4, rings: 3 },
-            );
-        }
-        if (random.chance(0.4)) mesh.disc('deadwood', [-half - 0.005, 0], [girth * 0.7, girth * 0.7], girth * 0.8);
-        if (random.chance(0.3)) {
-            // A hollow at the broken end, dark inside.
-            mesh.ellipsoid(
-                'darkPaint',
-                [half - 0.02, girth * 0.58, bow * 0.3],
-                [0.04, girth * 0.45, girth * 0.45],
-                [1, 0, 0],
-                0,
-                6,
-            );
-        }
-        if (random.chance(0.3)) {
-            for (let shelf = random.integer(1, 3); shelf > 0; shelf--) {
-                const [x, size] = [random.range(-half, half) * 0.7, random.range(0.05, 0.1)];
-                const middle = bow * (1 - Math.abs(x / half));
-                mesh.ellipsoid(
-                    'toadstool',
-                    [x, girth * 1.5, middle + random.range(-0.05, 0.05)],
-                    [size, size * 0.4, size],
-                    [0, 1, 0],
-                    0,
-                    6,
-                );
-            }
-        }
-        addLump(
-            context,
-            random.chance(0.8) ? 'fern' : 'foliageOlive',
-            [random.range(-half, half) * 0.4, girth * 1.45, bow * 0.6],
-            { radii: [half * 0.4, 0.06, girth * 0.8], roughness: 0.3, sag: 0.2, detail: 1 },
-        );
+        drawLogStubs(context, material, half, girth, bow);
+        drawLogGrowths(context, half, girth, bow);
         addLogDetail(context, { half, girth, bow });
         context.addSegmentCollider([-half, 0], [half, 0], girth + Math.abs(bow) * 0.5);
     });
@@ -942,13 +962,70 @@ const addStumpDetail = (context: ChunkContext, girth: number, height: number, ki
         if (random.chance(0.4)) addToadstoolClump(context, [girth * 1.3, girth * 0.5], 0.1);
     });
 
+/** The top of a stump: ragged splinters, or a flat face with moss, a hollow, an axe or a toadstool. */
+const drawStumpTop = (context: ChunkContext, kind: string, girth: number, height: number, top: Vec3): void => {
+    const { mesh, random } = context;
+    const snapped = kind === 'snapped';
+    if (snapped)
+        for (let splinter = 0; splinter < 3; splinter++) {
+            const angle = random.range(0, Math.PI * 2);
+            const from = around(angle, girth * 0.5, height - 0.05);
+            mesh.taperedTube(
+                'deadwood',
+                [from[0] + top[0], from[1], from[2] + top[2]],
+                [from[0] + top[0] + random.range(-0.05, 0.05), height + random.range(0.1, 0.4), from[2] + top[2]],
+                [girth * 0.2, 0.01],
+                4,
+            );
+        }
+    else {
+        const flat = kind === 'sawn' || kind === 'block';
+        if (kind === 'mossy') mesh.ellipsoid('fern', [0, height, 0], [girth * 0.9, 0.05, girth * 0.9], [0, 1, 0], 0, 7);
+        else mesh.disc('deadwood', [0, 0], [girth * 0.82, girth * 0.82], height + 0.01);
+        if (kind === 'hollow')
+            mesh.cylinder('darkPaint', [0.02, 0], girth * 0.45, [height + 0.006, height + 0.014], { segments: 8 });
+        if (kind === 'block') {
+            // An axe buried in the top, its haft leaning out.
+            mesh.tube('deadwood', [girth * 0.3, height + 0.02, 0], [girth * 0.3 + 0.45, height + 0.45, 0.05], 0.018, 4);
+            mesh.box(
+                'metalDark',
+                [girth * 0.3 - 0.07, height + 0.01, -0.02],
+                [girth * 0.3 + 0.03, height + 0.12, 0.02],
+            );
+        }
+        if (flat && random.chance(0.35))
+            mesh.ellipsoid(
+                'toadstool',
+                [girth * 0.95, height * 0.5, 0],
+                [0.1, 0.03, 0.08],
+                [1, 0, 0],
+                random.range(0, 1),
+                6,
+            );
+        if (kind === 'sawn')
+            context.addSurface(
+                { x0: -girth * 0.55, z0: -girth * 0.55, x1: girth * 0.55, z1: girth * 0.55 },
+                height + 0.01,
+                height < 0.5 ? 'seat' : 'table',
+            );
+        else if (kind === 'block') {
+            // The axe takes the right of the top; the left stays clear.
+            context.addSurface(
+                { x0: -girth * 0.6, z0: -girth * 0.5, x1: -girth * 0.1, z1: girth * 0.5 },
+                height + 0.01,
+                'table',
+            );
+        }
+    }
+};
+
 /**
  * A stump swelling into its roots: sawn level and grey with age, a chopping block with an axe left in it,
  * hollow, mossed over, or snapped off ragged. A flat one is a stool to leave things on.
  */
 export const addStump = (context: ChunkContext, placement: PropPlacement, girth = 0.32): void =>
     addNatural(context, placement, 'plant', () => {
-        const { mesh, random } = context;
+        const { random } = context;
         const kind = random.weighted({ sawn: 3, snapped: 1.2, block: 1.2, hollow: 1, mossy: 1 });
         const snapped = kind === 'snapped';
         const height = snapped
@@ -966,64 +1043,7 @@ export const addStump = (context: ChunkContext, placement: PropPlacement, girth 
             rings: 4,
             caps: { end: true },
         });
-        if (snapped)
-            for (let splinter = 0; splinter < 3; splinter++) {
-                const angle = random.range(0, Math.PI * 2);
-                const from = around(angle, girth * 0.5, height - 0.05);
-                mesh.taperedTube(
-                    'deadwood',
-                    [from[0] + top[0], from[1], from[2] + top[2]],
-                    [from[0] + top[0] + random.range(-0.05, 0.05), height + random.range(0.1, 0.4), from[2] + top[2]],
-                    [girth * 0.2, 0.01],
-                    4,
-                );
-            }
-        else {
-            const flat = kind === 'sawn' || kind === 'block';
-            if (kind === 'mossy')
-                mesh.ellipsoid('fern', [0, height, 0], [girth * 0.9, 0.05, girth * 0.9], [0, 1, 0], 0, 7);
-            else mesh.disc('deadwood', [0, 0], [girth * 0.82, girth * 0.82], height + 0.01);
-            if (kind === 'hollow')
-                mesh.cylinder('darkPaint', [0.02, 0], girth * 0.45, [height + 0.006, height + 0.014], { segments: 8 });
-            if (kind === 'block') {
-                // An axe buried in the top, its haft leaning out.
-                mesh.tube(
-                    'deadwood',
-                    [girth * 0.3, height + 0.02, 0],
-                    [girth * 0.3 + 0.45, height + 0.45, 0.05],
-                    0.018,
-                    4,
-                );
-                mesh.box(
-                    'metalDark',
-                    [girth * 0.3 - 0.07, height + 0.01, -0.02],
-                    [girth * 0.3 + 0.03, height + 0.12, 0.02],
-                );
-            }
-            if (flat && random.chance(0.35))
-                mesh.ellipsoid(
-                    'toadstool',
-                    [girth * 0.95, height * 0.5, 0],
-                    [0.1, 0.03, 0.08],
-                    [1, 0, 0],
-                    random.range(0, 1),
-                    6,
-                );
-            if (kind === 'sawn')
-                context.addSurface(
-                    { x0: -girth * 0.55, z0: -girth * 0.55, x1: girth * 0.55, z1: girth * 0.55 },
-                    height + 0.01,
-                    height < 0.5 ? 'seat' : 'table',
-                );
-            else if (kind === 'block') {
-                // The axe takes the right of the top; the left stays clear.
-                context.addSurface(
-                    { x0: -girth * 0.6, z0: -girth * 0.5, x1: -girth * 0.1, z1: girth * 0.5 },
-                    height + 0.01,
-                    'table',
-                );
-            }
-        }
+        drawStumpTop(context, kind, girth, height, top);
         addRoots(context, girth, 'bark');
         addStumpDetail(context, girth, height, kind);
         context.addCircleCollider([0, 0], girth);
@@ -1115,33 +1135,18 @@ export const addToadstools = (context: ChunkContext, placement: PropPlacement): 
         );
     });
 
-/**
- * A boulder half sunk into the ground, green with moss or bare, pale stone, split along one side, a few stones
- * round it.
- */
-export const addBoulder = (context: ChunkContext, position: Vec2, radius: number): void => {
-    const ground = context.groundHeight(position);
-    const { random } = context;
-    const stone: MaterialKey = random.pick(['mossStone', 'mossStone', 'mossStone', 'concrete', 'sandstone'] as const);
-    const lift = radius * random.range(0.05, 0.3);
-    const radii: Vec3 = [
-        radius * random.range(1, 1.25),
-        radius * random.range(0.6, 0.85),
-        radius * random.range(0.85, 1.05),
-    ];
-    addLump(context, stone, [position[0], ground + lift, position[1]], {
-        radii,
-        roughness: 0.2,
-        facets: random.integer(2, 4),
-        sag: 0.4,
-        spin: random.range(0, Math.PI),
-        up: [random.range(-0.15, 0.15), 1, random.range(-0.15, 0.15)],
-    });
+/** Pale lichen and yellow specks on a boulder's top. */
+const drawBoulderLichen = (
+    context: ChunkContext,
+    stone: MaterialKey,
+    position: Vec2,
+    radii: Vec3,
+    top: number,
+): void => {
     context.withDetail(
         'lichen',
         () => {
             const { mesh } = context;
-            const top = ground + lift + radii[1];
             if (stone === 'mossStone' || context.random.chance(0.5))
                 mesh.ellipsoid(
                     'fern',
@@ -1170,6 +1175,31 @@ export const addBoulder = (context: ChunkContext, position: Vec2, radius: number
         },
         true,
     );
+};
+
+/**
+ * A boulder half sunk into the ground, green with moss or bare, pale stone, split along one side, a few stones
+ * round it.
+ */
+export const addBoulder = (context: ChunkContext, position: Vec2, radius: number): void => {
+    const ground = context.groundHeight(position);
+    const { random } = context;
+    const stone: MaterialKey = random.pick(['mossStone', 'mossStone', 'mossStone', 'concrete', 'sandstone'] as const);
+    const lift = radius * random.range(0.05, 0.3);
+    const radii: Vec3 = [
+        radius * random.range(1, 1.25),
+        radius * random.range(0.6, 0.85),
+        radius * random.range(0.85, 1.05),
+    ];
+    addLump(context, stone, [position[0], ground + lift, position[1]], {
+        radii,
+        roughness: 0.2,
+        facets: random.integer(2, 4),
+        sag: 0.4,
+        spin: random.range(0, Math.PI),
+        up: [random.range(-0.15, 0.15), 1, random.range(-0.15, 0.15)],
+    });
+    drawBoulderLichen(context, stone, position, radii, ground + lift + radii[1]);
     for (let pebble = random.integer(0, 4); pebble > 0; pebble--) {
         const [angle, reach, small] = [
             random.range(0, Math.PI * 2),
