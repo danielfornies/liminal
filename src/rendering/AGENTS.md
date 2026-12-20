@@ -225,8 +225,8 @@ and showers come and go with it:
   - Rain falls in fine, faint drops that show mostly in the lamplight. Each gust that reaches the eye sweeps
     it sideways, harder in a gale (`gustCarry`).
   - Sand blows low over the desert in gusts, with veils of fine dust dragged along the ground behind it, and
-    leaves tumble across the fields and the fair.
-  - Thistledown and grass seed hang over the forest, the fields and the fair. Fireflies blink in the forest.
+    leaves tumble across the fields and the fairs by day and at dusk.
+  - Thistledown and grass seed hang over the forest, the fields, the fair and the overgrown park. Fireflies blink in the forest.
   - Warm vapour hangs in the baths, the sewers and the smoky arcade, and drops fall from the damp ceilings
     of the caves, the sewers, the baths and the car park.
   - Nothing is drawn close enough to the eye to smear across it.

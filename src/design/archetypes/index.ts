@@ -29,12 +29,14 @@ import { fairArchetypes } from './fair';
 import { fieldArchetypes } from './field';
 import { forestArchetypes } from './forest';
 import { furnitureStoreArchetypes } from './furnitureStore';
+import { ghostParkArchetypes } from './ghostPark';
 import { hellArchetypes } from './hell';
 import { hotelArchetypes } from './hotel';
 import { houseArchetypes } from './house';
 import { climbToRaisedOpenings, levelArchetypes } from './levels';
 import { megablockArchetypes } from './megablock';
 import { megastructureArchetypes } from './megastructure';
+import { fairHallArchetypes, nightFairArchetypes } from './nightFair';
 import { nightPoolArchetypes } from './nightPools';
 import { officeArchetypes } from './office';
 import { palaceArchetypes } from './palace';
@@ -109,6 +111,9 @@ export const archetypes = dressed({
     ...caveArchetypes,
     ...furnitureStoreArchetypes,
     ...fairArchetypes,
+    ...ghostParkArchetypes,
+    ...nightFairArchetypes,
+    ...fairHallArchetypes,
     ...poolroomArchetypes,
     ...surrealArchetypes,
     ...burrowArchetypes,

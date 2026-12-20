@@ -70,6 +70,9 @@ const lamps = {
     forest: { pendant: { fitting: 'lantern', frame: 'metalRust' }, bulb: { fitting: 'lantern', frame: 'metalRust' } },
     cemetery: { pendant: { fitting: 'lantern', frame: 'metalRust' }, bulb: { fitting: 'lantern', frame: 'metalRust' } },
     fair: { pendant: { fitting: 'enamel', frame: 'enamelCream' }, bulb: { fitting: 'globe', frame: 'metalRust' } },
+    ghostPark: { pendant: { fitting: 'enamel', frame: 'enamelCream' }, bulb: { fitting: 'globe', frame: 'metalRust' } },
+    nightFair: { pendant: { fitting: 'enamel', frame: 'enamelCream' }, bulb: { fitting: 'globe', frame: 'metalRust' } },
+    fairHall: { pendant: { fitting: 'enamel', frame: 'enamelCream' }, bulb: { fitting: 'globe', frame: 'metalDark' } },
     canyon: { pendant: { fitting: 'lantern', frame: 'metalRust' }, bulb: { fitting: 'lantern', frame: 'metalRust' } },
     cave: { pendant: { fitting: 'cage', frame: 'metalDark' }, bulb: { fitting: 'cage', frame: 'metalDark' } },
     catacombs: {

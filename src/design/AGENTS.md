@@ -125,7 +125,8 @@ winds out for 36 to 46 chunks to a far end, and the exit waits there:
 - **Themes along the way.** Each world draws a few families of themes (`regionConfig.families`) and lays them
   one after the other along the band, each family a relative of the one before, sharing a theme with it.
   So the walk drifts from the baths through, say, the hotel and the palace, an arcade, the night streets,
-  out to fields and the fairground. Where one family gives way to
+  out to fields and the fairground. The fairs go from day to night this way: an overgrown park among the
+  fields, a fair at dusk, then a night fair that leads on into the sprawl. Where one family gives way to
   the next, over `blend` chunks either side of a border that wanders, districts draw from both, and themes
   both share come up most. `weight` sets how often a family comes up. A preset (`presets.ts`) can narrow the
   families, scale single themes, let unrelated families follow one another and shorten the blend.
@@ -224,8 +225,9 @@ as often as it is used to: every hotel room has one, a spa hall rarely does. Eac
 - steel security doors with a barred hatch and a glowing keypad in the megablocks;
 - blast doors with a seam of cold light in the megastructure;
 - ledged plank doors on strap hinges in the caves;
-- iron gates in the streets, the sewers, the canyons, the desert, the fair, the cemetery, the catacombs and
-  hell, and paling gates in the fields and the forest.
+- iron gates in the streets, the sewers, the canyons, the desert, the fairs out of doors, the cemetery, the
+  catacombs and hell, and paling gates in the fields and the forest;
+- blast doors in the fair under the roof, as in the megastructure round it.
 
 Its doorways are cased, and its windows framed, in its own style (`openingLooks.ts`, see
 `construction/AGENTS.md` § Each place builds in its own idiom).
@@ -443,7 +445,8 @@ of offices is lonely and the next eerie. The mood and the place shape each other
 - **Place to mood.** Each zone has its odds of each mood (`moodConfig.zones`): the sewers lean creepy, the
   fields hopeful. Where the world frays, wings lean dreamy and eerie (`fraying`), and the last room of a dead
   end leans darker (`deadEnd`). Some rooms bring their own mood whatever the wing's (`rooms`): crawls and
-  secret passages are creepy, rooms gone wrong eerie.
+  secret passages are creepy, rooms gone wrong eerie, and the night fair's ghost trains and fun houses
+  creepy.
 - **Mood to place.** A wing's mood makes the rooms that suit it (`suits`) `favour` times likelier. Its
   `traits` dim or brighten the lamps and lean them warm or cold, let in more oddities and decay or fewer,
   say which music suits the place and how readily it comes (`audio/AGENTS.md` § Music), and how hard the

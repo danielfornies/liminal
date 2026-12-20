@@ -158,8 +158,8 @@ its way through under it. Each style draws its houses in the wall's own frame (`
 
 - `souk` (desert): whitewashed and mud-rendered houses, arched doors in rings of alternating stone, shutters,
   grilles and mashrabiyas, crenellated or beamed parapets, and domes or towers where a roof lies beyond.
-- `town` (fair): shopfronts with blank signs and torn awnings, sash windows, timber frames, gables and slate
-  eaves, chimneys, drainpipes and ivy.
+- `town` (the fair and the night fair): shopfronts with blank signs and torn awnings, sash windows, timber
+  frames, gables and slate eaves, chimneys, drainpipes and ivy.
 - `city` (night streets): blocks of flats over shops (`cityFacades.ts`): brick tenements dressed in stone
   with iron fire escapes, rendered fronts with balconies and shutters, and post-war blocks of ribbon windows.
   Their shops are lit, dark or shuttered, a sign of glyphs over each and a neon blade sign here and there.

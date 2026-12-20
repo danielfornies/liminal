@@ -822,6 +822,34 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             guard: bars('metalRust'),
         },
     ],
+    ghostPark: [
+        { material: 'plankOld', finish: { form: 'slatted', trim: 'metalRust' }, guard: timber('plankOld'), weight: 2 },
+        {
+            material: 'grating',
+            sideMaterial: 'metalRust',
+            finish: { form: 'open', trim: 'metalRust' },
+            guard: bars('metalRust'),
+        },
+    ],
+    nightFair: [
+        { material: 'plankOld', finish: { form: 'slatted', trim: 'metalRust' }, guard: timber('plankOld'), weight: 2 },
+        {
+            material: 'grating',
+            sideMaterial: 'metalRust',
+            finish: { form: 'open', trim: 'metalRust' },
+            guard: bars('metalRust'),
+        },
+    ],
+    fairHall: [
+        {
+            material: 'grating',
+            sideMaterial: 'metalDark',
+            finish: { form: 'open', trim: 'metalDark' },
+            guard: bars('metalDark'),
+            weight: 2,
+        },
+        { material: 'concrete', finish: { form: 'block' }, guard: bars('metalDark') },
+    ],
     desert: [
         { material: 'sandstone', finish: { form: 'block' }, guard: parapet('sandstone', 0.85) },
         {

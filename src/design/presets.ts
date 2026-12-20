@@ -43,7 +43,9 @@ const everyFamily: Record<FamilyId, number> = {
     land: 1,
     megastructure: 1,
     retail: 1,
+    overgrown: 1,
     fairground: 1,
+    nightFair: 1,
     depths: 1,
     sacred: 1,
     heaven: 1,
@@ -64,11 +66,20 @@ export const worldPresets = {
         start: 'raw',
         families: { raw: 1, megastructure: 1.5, sprawl: 1.2 },
     },
-    /** Out under the sky almost all the way: fields and woods, desert, the canyons, a fair at dusk. */
+    /** Out under the sky almost all the way: fields and woods, desert, the canyons, a park gone to the birches, a fair at dusk. */
     farWeather: {
         name: 'Far Weather',
         start: 'land',
-        families: { land: 1, depths: 1, fairground: 1 },
+        families: { land: 1, depths: 1, overgrown: 1, fairground: 1 },
+    },
+    /**
+     * The fairs from day into night: a park the birches took back, a fair left at dusk, then one still running
+     * in the dark, out under the sky and indoors under a roof lost overhead, and on into the blocks in the rain.
+     */
+    closingTime: {
+        name: 'Closing Time',
+        start: 'overgrown',
+        families: { overgrown: 1, land: 0.5, fairground: 1.4, nightFair: 1.4, sprawl: 0.6, megastructure: 0.6 },
     },
     /** Hotels, palaces and amber halls, then down into the baths: plush, gilt and very quiet. */
     gildedSleep: {

@@ -98,6 +98,9 @@ export const zoneMusic: Record<ZoneId, MusicMood> = {
     megastructure: { brightness: 0.05, depth: 1, motion: 0.35, intensity: 0.9, texture: 0.55 },
     furnitureStore: { brightness: 0.75, depth: 0.3, motion: 0.6, intensity: 0.2, texture: 0.15 },
     fair: { brightness: 0.45, depth: 0.55, motion: 0.4, intensity: 0.55, texture: 0.8 },
+    ghostPark: { brightness: 0.6, depth: 0.45, motion: 0.25, intensity: 0.3, texture: 0.6 },
+    nightFair: { brightness: 0.35, depth: 0.6, motion: 0.6, intensity: 0.6, texture: 0.75 },
+    fairHall: { brightness: 0.25, depth: 0.75, motion: 0.55, intensity: 0.7, texture: 0.7 },
     bedroom: { brightness: 0.55, depth: 0.4, motion: 0.15, intensity: 0.15, texture: 0.3 },
     realBedroom: { brightness: 0.85, depth: 0.25, motion: 0.15, intensity: 0.1, texture: 0.2 },
     house: { brightness: 0.85, depth: 0.25, motion: 0.2, intensity: 0.1, texture: 0.2 },
@@ -113,7 +116,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
     alienscape: { zones: ['megastructure', 'brutalist', 'parking', 'cave'], moods: ['dreamy', 'eerie', 'menacing'] },
     'equilibrium-1-1': { zones: ['spa', 'hotel', 'field'], moods: ['serene', 'hopeful'] },
     'first-drone': {
-        zones: ['megastructure', 'brutalist', 'service', 'nightPools', 'sewer', 'cave'],
+        zones: ['megastructure', 'brutalist', 'service', 'nightPools', 'sewer', 'cave', 'fairHall'],
         moods: ['menacing', 'eerie', 'creepy'],
     },
     reflect: { zones: ['poolrooms', 'spa', 'palace', 'nightPools'], moods: ['dreamy', 'serene', 'melancholy'] },
@@ -152,16 +155,19 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
     h: { zones: ['poolrooms', 'spa'], moods: ['dreamy', 'serene'] },
     'red-sun': { zones: ['desert', 'field', 'canyon'], moods: ['solitary', 'melancholy'] },
     'terra-synthwave': {
-        zones: ['arcade', 'street', 'alley', 'fair', 'megablock'],
+        zones: ['arcade', 'street', 'alley', 'fair', 'nightFair', 'fairHall', 'megablock'],
         moods: ['curious', 'lonely', 'melancholy'],
     },
     'the-breeze-above-the-horizon': { zones: ['field', 'desert', 'canyon'], moods: ['hopeful', 'serene', 'solitary'] },
-    'the-end-of-summer': { zones: ['field', 'desert', 'hotel', 'fair'], moods: ['melancholy', 'hopeful'] },
+    'the-end-of-summer': { zones: ['field', 'desert', 'hotel', 'fair', 'ghostPark'], moods: ['melancholy', 'hopeful'] },
     'the-void': {
         zones: ['brutalist', 'nightPools', 'megastructure', 'cave', 'amberHalls'],
         moods: ['eerie', 'dreamy', 'menacing'],
     },
-    'the-stolen-child': { zones: ['poolrooms', 'palace', 'forest'], moods: ['dreamy', 'eerie', 'melancholy'] },
+    'the-stolen-child': {
+        zones: ['poolrooms', 'palace', 'forest', 'ghostPark'],
+        moods: ['dreamy', 'eerie', 'melancholy'],
+    },
     'third-encounter': {
         zones: ['brutalist', 'palace', 'nightPools', 'megastructure', 'amberHalls'],
         moods: ['curious', 'eerie', 'dreamy'],

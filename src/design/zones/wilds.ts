@@ -1,10 +1,9 @@
 import type { ZoneDefinition } from '../../types/zones';
 
 /**
- * Places past the edge of town: forest paths under a canopy that never lets the day in, a fairground
- * left to the weather at dusk, its rides stopped and its bulbs dead, slot canyons cut so deep and narrow
- * that the sky is a seam of light overhead, and the caves beneath them, going down further than anyone
- * has followed them.
+ * Places past the edge of town: forest paths under a canopy that never lets the day in, slot canyons cut so
+ * deep and narrow that the sky is a seam of light overhead, and the caves beneath them, going down further
+ * than anyone has followed them.
  */
 export const wildZones = {
     forest: {
@@ -51,56 +50,6 @@ export const wildZones = {
             particles: { rain: 1.4, dust: 0.18, leaves: 0.05, fireflies: 0.06, seeds: 0.07 },
             // The canopy breaks the wind: it moves the tops of the trees more than the air on the path.
             weather: { wind: 0.45 },
-        },
-    },
-    fair: {
-        label: 'Abandoned Fair',
-        mapColor: '#b5574a',
-        enclosure: 'outdoor',
-        ceilingHeight: 6,
-        wainscotHeight: 0,
-        form: { cornerRadius: 1.4, facade: 'town' },
-        materials: { floor: 'fairGround', ceiling: 'plaster', wallLower: 'fairFence', wallUpper: 'fairFence' },
-        // Hoardings in chalky paint, gone a faded rose in the dusk, or in teal and rusted tin, gone teal. The
-        // fair's own shadows are lilac.
-        finishes: [
-            {
-                floor: 'fairGround',
-                ceiling: 'plaster',
-                wallLower: 'fairBoards',
-                wallUpper: 'fairBoards',
-                grade: { tint: [1.05, 0.97, 0.97], shade: [1, 0.86, 0.88] },
-            },
-            {
-                floor: 'fairGround',
-                ceiling: 'plaster',
-                wallLower: 'fairTin',
-                wallUpper: 'fairBoardsTeal',
-                grade: { tint: [0.99, 0.99, 1.02], shade: [0.8, 0.95, 1] },
-            },
-        ],
-        terrain: { amplitude: 0.25 },
-        edges: { open: 0.75, wide: 0.2, wall: 0.05 },
-        footsteps: 'gravel',
-        soundscape: { beds: { rain: 0.7, wind: 0.65, drone: 0.2, buzz: 0.06 }, reverb: 0.08, eventsPerMinute: 1.1 },
-        atmosphere: {
-            fog: { color: '#6a5a62', densityPerMeter: 0.03 },
-            sky: { zenithColor: '#2f2a45', stars: 0.1, clouds: 0.7 },
-            hemisphere: { skyColor: '#a08aa0', groundColor: '#3a2e28', intensity: 0.55 },
-            sun: { intensity: 1.4, color: '#ffab78' },
-            environment: { intensity: 0.15 },
-            exposure: 1.05,
-            darkness: 0.55,
-            reflection: { intensity: 0 },
-            grade: {
-                tint: [1.05, 0.97, 0.97],
-                shade: [0.96, 0.84, 1],
-                saturation: 0.78,
-                contrast: 1.06,
-                vignette: 0.6,
-            },
-            particles: { rain: 2, dust: 0.08, leaves: 0.035, seeds: 0.03 },
-            weather: { wind: 0.75 },
         },
     },
     canyon: {
