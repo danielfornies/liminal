@@ -241,11 +241,10 @@ const listingOffice: Archetype = {
             }
         }
         for (let cabinet = random.integer(2, 4); cabinet > 0; cabinet--) setDown(context, 'cabinet', { pose: pose() });
-        if (random.chance(0.5))
-            addWaterCooler(context, {
-                ...anyWay(random, claimFreeSpot(context, random, [0.4, 0.4]) ?? [2, 2]),
-                pose: pose(),
-            });
+        if (random.chance(0.5)) {
+            const spot = claimFreeSpot(context, random, [0.4, 0.4]);
+            if (spot) addWaterCooler(context, { ...anyWay(random, spot), pose: pose() });
+        }
         if (random.chance(0.5))
             letDaylightIn(context, random, { walls: 1, layout: 'ribbon', glass: 'backlitPanes', frame: 'metalPaint' });
         leftBehind(context, random.integer(1, 3));
@@ -412,12 +411,10 @@ const fusedRoom: Archetype = {
         ];
         for (const kind of random.shuffle(pieces)) setDown(context, kind, { decay: random.chance(0.35), margin: 0.7 });
         // Fused where they meet: a desk's drawers stood against a bed's foot, a chair pushed in under both.
-        if (random.chance(0.5))
-            addLampTable(
-                context,
-                anyWay(random, claimFreeSpot(context, random, [0.4, 0.4]) ?? [3, 3]),
-                random.chance(0.4),
-            );
+        if (random.chance(0.5)) {
+            const spot = claimFreeSpot(context, random, [0.4, 0.4]);
+            if (spot) addLampTable(context, anyWay(random, spot), random.chance(0.4));
+        }
         letDaylightIn(context, random, { walls: 1, layout: 'ribbon', glass: 'backlitPanes', frame: 'metalPaint' });
         leftBehind(context, random.integer(1, 3));
     },
