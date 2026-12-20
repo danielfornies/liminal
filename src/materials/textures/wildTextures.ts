@@ -7,7 +7,7 @@ import { TexelCanvas } from './TexelCanvas';
 
 type Options = { seed: number; color: Rgb; size?: number };
 
-/** Pebbledash: a render thrown with small stones, stained under every sill and flaking off in patches. */
+/** Pebbledash: a render thrown with small stones, flaking off in patches. Its stains are the material's `patches`. */
 export const pebbledashTexture = ({ seed, color, size = 512 }: Options) => {
     const noise = new PeriodicNoise(seed);
     const bare: Rgb = [0.5, 0.46, 0.4];
@@ -15,9 +15,8 @@ export const pebbledashTexture = ({ seed, color, size = 512 }: Options) => {
         .paint((texel, { u, v, x, y }) => {
             const stone = hashUnit(seed, x >> 1, y >> 1);
             const flake = smoothstep(0.66, 0.74, noise.fractal(u, v, 3, 4));
-            const stain = smoothstep(0.45, 0.8, noise.fractal(u, v, 2, 3, 6));
             const pebble = stone > 0.72 ? 1.18 : stone < 0.2 ? 0.78 : 1;
-            writeRgb(texel.color, mixRgb(mixRgb(color, bare, flake), [0.2, 0.2, 0.18], stain * 0.35), pebble);
+            writeRgb(texel.color, mixRgb(color, bare, flake), pebble);
             texel.relief = flake > 0.5 ? 0.2 : 0.5 + (stone > 0.72 ? 0.4 : 0) + (stone < 0.2 ? -0.2 : 0);
             texel.roughness = 0.94;
         })

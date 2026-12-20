@@ -5,8 +5,8 @@ import { glow, hex, plain } from './helpers';
 
 const textures = {
     plaster: recipe(() => plasterTexture({ seed: 21, color: hex('#e6e2d8') })),
-    concrete: recipe(() => plasterTexture({ seed: 23, color: hex('#a9a69e'), stain: 0.2 })),
-    darkPaint: recipe(() => plasterTexture({ seed: 33, color: hex('#2a2c30'), stain: 0.3 })),
+    concrete: recipe(() => plasterTexture({ seed: 23, color: hex('#a9a69e') })),
+    darkPaint: recipe(() => plasterTexture({ seed: 33, color: hex('#2a2c30') })),
     teak: recipe(() => woodTexture({ seed: 27, color: hex('#8a5a33'), contrast: 0.25 })),
     laminate: recipe(() => woodTexture({ seed: 28, color: hex('#c7a77d'), contrast: 0.1 })),
     fabric: recipe(() => fabricTexture({ seed: 29, color: hex('#7c838c') })),
@@ -17,10 +17,31 @@ const textures = {
 
 /** Surfaces every theme uses: plaster, metals, plastics, glass, light sources, neon and glowing air. */
 export const coreMaterials = {
-    plasterWall: { kind: 'standard', textures: textures.plaster, repeatMeters: [2.5, 2.5] },
-    plaster: { kind: 'standard', textures: textures.plaster, repeatMeters: [3, 3] },
-    concrete: { kind: 'standard', textures: textures.concrete, repeatMeters: [2, 2], puddles: true },
-    darkPaint: { kind: 'standard', textures: textures.darkPaint, repeatMeters: [2.5, 2.5] },
+    plasterWall: {
+        kind: 'standard',
+        textures: textures.plaster,
+        patches: { cover: 0.07, meters: 0.8, amount: 0.21 },
+        repeatMeters: [2.5, 2.5],
+    },
+    plaster: {
+        kind: 'standard',
+        textures: textures.plaster,
+        patches: { cover: 0.07, meters: 0.9, amount: 0.21 },
+        repeatMeters: [3, 3],
+    },
+    concrete: {
+        kind: 'standard',
+        textures: textures.concrete,
+        patches: { cover: 0.07, meters: 0.8, amount: 0.39 },
+        repeatMeters: [2, 2],
+        puddles: true,
+    },
+    darkPaint: {
+        kind: 'standard',
+        textures: textures.darkPaint,
+        patches: { cover: 0.07, meters: 0.8, amount: 0.54 },
+        repeatMeters: [2.5, 2.5],
+    },
     doorFrame: plain('#d9d3c2', 0.5),
     teak: { kind: 'standard', textures: textures.teak, repeatMeters: [1.5, 1.5] },
     laminate: { kind: 'standard', textures: textures.laminate, repeatMeters: [1.6, 1.6] },

@@ -18,11 +18,10 @@ export const linoleumTexture = (seed: number, ground: Rgb, fleck: Rgb, size = 51
             const streak = noise.sample(u, v, 24, 3);
             const speck = hashUnit(seed, x >> 1, y >> 1) < 0.08 ? 1 : 0;
             const seam = Math.min(u % 0.5, 0.5 - (u % 0.5)) < 0.004 || Math.min(v % 0.5, 0.5 - (v % 0.5)) < 0.004;
-            const scuff = smoothstep(0.62, 0.82, noise.fractal(u, v, 3, 3)) * 0.14;
             const tone = mixRgb(ground, fleck, smoothstep(0.45, 0.7, marble) * 0.6 + speck * 0.35 + streak * 0.1);
-            writeRgb(texel.color, tone, (seam ? 0.78 : 1) * (1 - scuff));
+            writeRgb(texel.color, tone, seam ? 0.78 : 1);
             texel.relief = seam ? 0 : 0.5 + marble * 0.1;
-            texel.roughness = 0.42 + scuff * 1.5;
+            texel.roughness = 0.42;
         })
         .toTextureSet(0.8);
 };
@@ -70,10 +69,9 @@ export const parquetTexture = (seed: number, color: Rgb, size = 512): TextureSet
             const tone = 0.82 + ((block % 100) / 100) * 0.3;
             const gap = Math.min(Math.abs(a - 0.5), a, 1 - a) < 0.018 || b < 0.02 || b > 0.98;
             const grain = 0.5 + 0.5 * Math.sin((along * 9 + noise.sample(u, v, 24) * 3) * Math.PI);
-            const wear = smoothstep(0.5, 0.75, noise.fractal(u, v, 2, 3)) * 0.18;
-            writeRgb(texel.color, color, (gap ? 0.4 : tone * (0.92 + grain * 0.1)) * (1 - wear * 0.5));
+            writeRgb(texel.color, color, gap ? 0.4 : tone * (0.92 + grain * 0.1));
             texel.relief = gap ? 0 : 0.6 + grain * 0.1;
-            texel.roughness = 0.4 + wear * 1.8;
+            texel.roughness = 0.4;
         })
         .toTextureSet(1.2);
 };

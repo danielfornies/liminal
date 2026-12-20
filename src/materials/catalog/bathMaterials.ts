@@ -105,8 +105,8 @@ const textures = {
         grout: grout('#0e1418', 0.6),
         roughnessRange: [0.03, 0.12],
     }),
-    plasterGreen: recipe(() => plasterTexture({ seed: 22, color: hex('#9fb59c'), stain: 0.18 })),
-    darkPlaster: recipe(() => plasterTexture({ seed: 34, color: hex('#20282c'), stain: 0.25 })),
+    plasterGreen: recipe(() => plasterTexture({ seed: 22, color: hex('#9fb59c') })),
+    darkPlaster: recipe(() => plasterTexture({ seed: 34, color: hex('#20282c') })),
     locker: recipe(() => lockerTexture(31, hex('#5f8580'))),
     saunaWood: recipe(() => plankTexture({ seed: 35, color: hex('#6b4426'), boards: 8, contrast: 0.3 })),
     saunaBench: recipe(() => plankTexture({ seed: 36, color: hex('#a0703f'), boards: 5, gap: 0.12 })),
@@ -135,7 +135,7 @@ const textures = {
             grout: hex('#8f8672'),
         }),
     ),
-    hammamPlaster: recipe(() => plasterTexture({ seed: 6103, color: hex('#e9d9c2'), stain: 0.16 })),
+    hammamPlaster: recipe(() => plasterTexture({ seed: 6103, color: hex('#e9d9c2') })),
     scaleFloor: recipe(() =>
         scaleTileTexture({
             seed: 6104,
@@ -153,7 +153,7 @@ const textures = {
         roughnessRange: [0.05, 0.16],
         staggered: true,
     }),
-    seaPlaster: recipe(() => plasterTexture({ seed: 6106, color: hex('#bcd9d6'), stain: 0.2 })),
+    seaPlaster: recipe(() => plasterTexture({ seed: 6106, color: hex('#bcd9d6') })),
     hexFloor: recipe(() =>
         hexTileTexture({
             seed: 6107,
@@ -198,7 +198,7 @@ const textures = {
         staggered: true,
         grime: 0.35,
     }),
-    creamPaint: recipe(() => plasterTexture({ seed: 6112, color: hex('#e3d8b8'), stain: 0.3 })),
+    creamPaint: recipe(() => plasterTexture({ seed: 6112, color: hex('#e3d8b8') })),
     rubberFloor: tiles({
         seed: 6113,
         columns: 6,
@@ -219,7 +219,7 @@ const textures = {
         staggered: true,
         grime: 0.3,
     }),
-    greyPaint: recipe(() => plasterTexture({ seed: 6115, color: hex('#aab0b0'), stain: 0.3 })),
+    greyPaint: recipe(() => plasterTexture({ seed: 6115, color: hex('#aab0b0') })),
     obsidianFloor: recipe(() =>
         hexTileTexture({
             seed: 6116,
@@ -234,7 +234,7 @@ const textures = {
             grout: hex('#070d1c'),
         }),
     ),
-    inkPlaster: recipe(() => plasterTexture({ seed: 6118, color: hex('#171a33'), stain: 0.25 })),
+    inkPlaster: recipe(() => plasterTexture({ seed: 6118, color: hex('#171a33') })),
     nightTerrazzo: recipe(() =>
         terrazzoTexture({
             seed: 6119,
@@ -253,7 +253,7 @@ const textures = {
         staggered: true,
         grime: 0.2,
     }),
-    emeraldPlaster: recipe(() => plasterTexture({ seed: 6121, color: hex('#10261f'), stain: 0.25 })),
+    emeraldPlaster: recipe(() => plasterTexture({ seed: 6121, color: hex('#10261f') })),
     saltFloor: tiles({
         seed: 6122,
         columns: 6,
@@ -325,7 +325,12 @@ export const bathMaterials = {
     columnTile: { kind: 'standard', textures: textures.columnMosaic, repeatMeters: [0.8, 0.8], condensation: 0.7 },
     serviceFloor: { kind: 'standard', textures: textures.serviceFloor, reflection: { intensity: 0.55 } },
     serviceWall: { kind: 'standard', textures: textures.serviceWall, repeatMeters: [0.8, 1.6], normalScale: 0.7 },
-    paintGreen: { kind: 'standard', textures: textures.plasterGreen, repeatMeters: [2.5, 2.5] },
+    paintGreen: {
+        kind: 'standard',
+        textures: textures.plasterGreen,
+        patches: { cover: 0.07, meters: 0.8, amount: 0.35 },
+        repeatMeters: [2.5, 2.5],
+    },
     locker: { kind: 'standard', textures: textures.locker, repeatMeters: [1.6, 2.0] },
     nightTile: {
         kind: 'standard',
@@ -347,7 +352,12 @@ export const bathMaterials = {
         normalScale: 0.5,
         condensation: 0.4,
     },
-    darkPlaster: { kind: 'standard', textures: textures.darkPlaster, repeatMeters: [3, 3] },
+    darkPlaster: {
+        kind: 'standard',
+        textures: textures.darkPlaster,
+        patches: { cover: 0.07, meters: 0.9, amount: 0.47 },
+        repeatMeters: [3, 3],
+    },
     saunaWood: { kind: 'standard', textures: textures.saunaWood, repeatMeters: [1.6, 1.2] },
     saunaBench: { kind: 'standard', textures: textures.saunaBench, repeatMeters: [1.2, 0.5] },
     saunaFloor: { kind: 'standard', textures: textures.saunaFloor, repeatMeters: [1.2, 1.2] },
@@ -372,7 +382,13 @@ export const bathMaterials = {
         repeatMeters: [1.2, 1.2],
         ...underwater(worldConfig.waterLevel),
     },
-    hammamPlaster: { kind: 'standard', textures: textures.hammamPlaster, repeatMeters: [3, 3], condensation: 0.5 },
+    hammamPlaster: {
+        kind: 'standard',
+        textures: textures.hammamPlaster,
+        patches: { cover: 0.07, meters: 0.9, amount: 0.32 },
+        repeatMeters: [3, 3],
+        condensation: 0.5,
+    },
     scaleFloor: {
         kind: 'standard',
         textures: textures.scaleFloor,
@@ -382,7 +398,13 @@ export const bathMaterials = {
         footstep: 'tile',
     },
     mintTile: { kind: 'standard', textures: textures.mintTile, repeatMeters: [0.8, 1.6], condensation: 0.8 },
-    seaPlaster: { kind: 'standard', textures: textures.seaPlaster, repeatMeters: [3, 3], condensation: 0.5 },
+    seaPlaster: {
+        kind: 'standard',
+        textures: textures.seaPlaster,
+        patches: { cover: 0.07, meters: 0.9, amount: 0.39 },
+        repeatMeters: [3, 3],
+        condensation: 0.5,
+    },
     hexFloor: {
         kind: 'standard',
         textures: textures.hexFloor,
@@ -427,10 +449,20 @@ export const bathMaterials = {
         footstep: 'tile',
     },
     whiteSubway: { kind: 'standard', textures: textures.whiteSubway, repeatMeters: [0.8, 2], normalScale: 0.7 },
-    creamPaint: { kind: 'standard', textures: textures.creamPaint, repeatMeters: [2.5, 2.5] },
+    creamPaint: {
+        kind: 'standard',
+        textures: textures.creamPaint,
+        patches: { cover: 0.07, meters: 0.8, amount: 0.54 },
+        repeatMeters: [2.5, 2.5],
+    },
     rubberFloor: { kind: 'standard', textures: textures.rubberFloor, repeatMeters: [2.4, 2.4], footstep: 'concrete' },
     blueSubway: { kind: 'standard', textures: textures.blueSubway, repeatMeters: [0.8, 1.8], normalScale: 0.7 },
-    greyPaint: { kind: 'standard', textures: textures.greyPaint, repeatMeters: [2.5, 2.5] },
+    greyPaint: {
+        kind: 'standard',
+        textures: textures.greyPaint,
+        patches: { cover: 0.07, meters: 0.8, amount: 0.54 },
+        repeatMeters: [2.5, 2.5],
+    },
     obsidianFloor: {
         kind: 'standard',
         textures: textures.obsidianFloor,
@@ -440,7 +472,12 @@ export const bathMaterials = {
         footstep: 'tile',
     },
     inkScale: { kind: 'standard', textures: textures.inkScale, repeatMeters: [1.4, 1.4], condensation: 0.6 },
-    inkPlaster: { kind: 'standard', textures: textures.inkPlaster, repeatMeters: [3, 3] },
+    inkPlaster: {
+        kind: 'standard',
+        textures: textures.inkPlaster,
+        patches: { cover: 0.07, meters: 0.9, amount: 0.47 },
+        repeatMeters: [3, 3],
+    },
     nightTerrazzo: {
         kind: 'standard',
         textures: textures.nightTerrazzo,
@@ -449,7 +486,12 @@ export const bathMaterials = {
         footstep: 'tile',
     },
     emeraldTile: { kind: 'standard', textures: textures.emeraldTile, repeatMeters: [0.8, 1.4], condensation: 0.6 },
-    emeraldPlaster: { kind: 'standard', textures: textures.emeraldPlaster, repeatMeters: [3, 3] },
+    emeraldPlaster: {
+        kind: 'standard',
+        textures: textures.emeraldPlaster,
+        patches: { cover: 0.07, meters: 0.9, amount: 0.47 },
+        repeatMeters: [3, 3],
+    },
     saltFloor: { kind: 'standard', textures: textures.saltFloor, repeatMeters: [1.2, 1.2], footstep: 'tile' },
     saltBrick: {
         kind: 'standard',

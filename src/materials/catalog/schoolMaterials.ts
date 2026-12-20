@@ -57,7 +57,7 @@ const textures = {
         roughnessRange: [0.08, 0.25],
         grime: 0.5,
     }),
-    distemper: recipe(() => plasterTexture({ seed: 12007, color: hex('#e8e2cc'), stain: 0.22 })),
+    distemper: recipe(() => plasterTexture({ seed: 12007, color: hex('#e8e2cc') })),
     terrazzo: recipe(() =>
         terrazzoTexture({
             seed: 12008,
@@ -85,14 +85,21 @@ export const schoolMaterials = {
     schoolDadoGreen: { kind: 'standard', textures: textures.dadoTile, repeatMeters: [0.9, 0.9] },
     schoolDadoOchre: { kind: 'standard', textures: textures.dadoTileOchre, repeatMeters: [0.9, 0.9] },
     /** Plaster under distemper gone the colour of weak tea, over an old school's panelling. */
-    schoolDistemper: { kind: 'standard', textures: textures.distemper, repeatMeters: [2.2, 2.2] },
+    schoolDistemper: {
+        kind: 'standard',
+        textures: textures.distemper,
+        patches: { cover: 0.07, meters: 0.8, amount: 0.42 },
+        repeatMeters: [2.2, 2.2],
+    },
     /** Grey terrazzo flecked with black, white and brick: the floor of a university's halls. */
     schoolTerrazzo: {
         kind: 'standard',
         textures: textures.terrazzo,
+        patches: { cover: 0.09, meters: 0.8, amount: 0.13, roughness: 0.3 },
         repeatMeters: [2.4, 2.4],
         footstep: 'tile',
         reflection: { intensity: 0.3 },
+        wear: 0.7,
     },
     /** Green chalkboard, and the white of a classroom's ceiling. */
     schoolChalkboard: plain('#2c3f33', 0.85),

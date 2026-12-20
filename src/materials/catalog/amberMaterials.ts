@@ -83,7 +83,12 @@ export const amberMaterials = {
         repeatMeters: [3, 3],
         reflection: { intensity: 0.85 },
     },
-    amberCeiling: { kind: 'standard', textures: textures.amberCeiling, repeatMeters: [4, 3] },
+    amberCeiling: {
+        kind: 'standard',
+        textures: textures.amberCeiling,
+        patches: { cover: 0.09, meters: 1.4, amount: 0.35 },
+        repeatMeters: [4, 3],
+    },
     amberWood: { kind: 'standard', textures: textures.amberWood, repeatMeters: [2.4, 1.2], footstep: 'wood' },
     amberSand: { kind: 'standard', textures: textures.amberSand, repeatMeters: [3.6, 2.4] },
     amberSandFloor: {

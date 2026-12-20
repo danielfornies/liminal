@@ -15,7 +15,7 @@ const recall = async (job: BakeJob): Promise<TextureSet | undefined> => {
     const kept = await shelf?.get(key);
     if (kept) return kept;
 
-    const baked = bakeJob(job);
+    const baked = await bakeJob(job);
     if (baked) shelf?.put(key, baked);
     return baked;
 };

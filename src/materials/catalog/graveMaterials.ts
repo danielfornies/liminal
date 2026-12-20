@@ -40,7 +40,7 @@ const textures = {
         brightnessJitter: 0.18,
         grime: 0.9,
     }),
-    graveStone: recipe(() => plasterTexture({ seed: 9521, color: hex('#8a8c86'), stain: 0.55 })),
+    graveStone: recipe(() => plasterTexture({ seed: 9521, color: hex('#8a8c86') })),
     abbeyStone: tiles({
         seed: 9522,
         size: 512,
@@ -64,6 +64,7 @@ export const graveMaterials = {
     catacombRock: {
         kind: 'standard',
         textures: textures.catacombRock,
+        patches: { cover: 0.06, meters: 1.4, amount: 0.55, color: '#76593a' },
         repeatMeters: [4, 3],
         normalScale: 1.2,
         condensation: 0.3,
@@ -98,7 +99,13 @@ export const graveMaterials = {
     candleWax: plain('#d8cdb0', 0.5),
     candleFlame: glow('#ffbd66', 6),
     /** Headstones: grey stone gone green and black with weather. */
-    graveStone: { kind: 'standard', textures: textures.graveStone, repeatMeters: [1.4, 1.4], normalScale: 1.1 },
+    graveStone: {
+        kind: 'standard',
+        textures: textures.graveStone,
+        patches: { cover: 0.07, meters: 0.8, amount: 0.83 },
+        repeatMeters: [1.4, 1.4],
+        normalScale: 1.1,
+    },
     /** White marble gone grey: angels, urns and the plinths under them. */
     graveMarble: { ...plain('#a9aba6', 0.55), translucency: { color: '#8c9096', wrap: 0.15 } },
     /** Ashlar of a ruined abbey, cold grey with moss in the courses. */

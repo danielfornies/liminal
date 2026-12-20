@@ -4,8 +4,8 @@ import { carpetTexture, plasterTexture } from '../textures/surfaceTextures';
 import { glow, grout, hex, plain, swatches, tiles } from './helpers';
 
 const textures = {
-    blackWall: recipe(() => plasterTexture({ seed: 9801, color: hex('#0e0c12'), stain: 0.2 })),
-    stickyFloor: recipe(() => plasterTexture({ seed: 9802, color: hex('#17121c'), stain: 0.55 })),
+    blackWall: recipe(() => plasterTexture({ seed: 9801, color: hex('#0e0c12') })),
+    stickyFloor: recipe(() => plasterTexture({ seed: 9802, color: hex('#17121c') })),
     plumCarpet: recipe(() => carpetTexture({ seed: 9803, color: hex('#2c0f2a') })),
     warehouseBrick: tiles({
         seed: 9804,
@@ -51,11 +51,17 @@ const textures = {
 /** The club's black walls, mirrors, lit floors and lasers. */
 export const clubMaterials = {
     /** Black-painted plaster: the walls of every room that hides what it is made of. */
-    clubBlack: { kind: 'standard', textures: textures.blackWall, repeatMeters: [2.5, 2.5] },
+    clubBlack: {
+        kind: 'standard',
+        textures: textures.blackWall,
+        patches: { cover: 0.07, meters: 0.8, amount: 0.39 },
+        repeatMeters: [2.5, 2.5],
+    },
     /** A dance floor's black lacquer, polished like a pond at night: every beam and lamp lies in it. */
     clubFloor: {
         kind: 'standard',
         textures: textures.stickyFloor,
+        patches: { cover: 0.07, meters: 0.9, amount: 0.83 },
         repeatMeters: [3, 3],
         roughness: 0.14,
         reflection: { intensity: 0.7 },
@@ -73,6 +79,7 @@ export const clubMaterials = {
     clubSlab: {
         kind: 'standard',
         textures: textures.warehouseSlab,
+        patches: { cover: 0.09, meters: 1.6, amount: 0.35 },
         repeatMeters: [4, 4],
         roughness: 0.38,
         reflection: { intensity: 0.4 },

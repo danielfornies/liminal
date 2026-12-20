@@ -7,7 +7,7 @@ import { hex, plain } from './helpers';
 const textures = {
     floorboards: recipe(() => plankTexture({ seed: 101, color: hex('#8a6440'), boards: 6, gap: 0.025, contrast: 0.2 })),
     bedroomWallpaper: recipe(() => wallpaperTexture({ seed: 102, color: hex('#a7b29c') })),
-    bedroomCeiling: recipe(() => plasterTexture({ seed: 103, color: hex('#ece7dc'), stain: 0.05 })),
+    bedroomCeiling: recipe(() => plasterTexture({ seed: 103, color: hex('#ece7dc') })),
     bedroomRug: recipe(() =>
         patternCarpetTexture({ seed: 104, ground: hex('#6e3d34'), inks: [hex('#d1b27a'), hex('#33485c')] }),
     ),
@@ -46,7 +46,12 @@ export const homeMaterials = {
         repeatMeters: [2.4, 0.9],
         reflection: { intensity: 0.25 },
     },
-    bedroomWallpaper: { kind: 'standard', textures: textures.bedroomWallpaper, repeatMeters: [1.1, 1.1] },
+    bedroomWallpaper: {
+        kind: 'standard',
+        textures: textures.bedroomWallpaper,
+        patches: { cover: 0.05, meters: 0.8, amount: 0.6, color: '#856b3d' },
+        repeatMeters: [1.1, 1.1],
+    },
     bedroomCeiling: { kind: 'standard', textures: textures.bedroomCeiling, repeatMeters: [3, 3] },
     bedroomRug: { kind: 'standard', textures: textures.bedroomRug, repeatMeters: [1.4, 1.4] },
     quilt: plain('#6f8197', 0.92),
@@ -85,7 +90,17 @@ export const homeMaterials = {
     greenRug: { kind: 'standard', textures: textures.greenRug, repeatMeters: [1.6, 1.6] },
     kilim: { kind: 'standard', textures: textures.kilim, repeatMeters: [1.8, 1.8] },
     kilimTeal: { kind: 'standard', textures: textures.kilimTeal, repeatMeters: [1.8, 1.8] },
-    chintz: { kind: 'standard', textures: textures.chintz, repeatMeters: [0.9, 1.2] },
-    chintzBlue: { kind: 'standard', textures: textures.chintzBlue, repeatMeters: [0.9, 1.2] },
+    chintz: {
+        kind: 'standard',
+        textures: textures.chintz,
+        patches: { cover: 0.04, meters: 0.8, amount: 0.3, color: '#665433' },
+        repeatMeters: [0.9, 1.2],
+    },
+    chintzBlue: {
+        kind: 'standard',
+        textures: textures.chintzBlue,
+        patches: { cover: 0.04, meters: 0.8, amount: 0.3, color: '#665433' },
+        repeatMeters: [0.9, 1.2],
+    },
     cork: { kind: 'standard', textures: textures.cork, repeatMeters: [0.6, 0.6] },
 } as const satisfies Record<string, MaterialSpec>;

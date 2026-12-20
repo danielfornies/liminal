@@ -6,15 +6,14 @@ import { TexelCanvas } from './TexelCanvas';
 
 type SurfaceOptions = { seed: number; color: Rgb; size?: number };
 
-/** Trowelled plaster or old paint: soft mottling, damp stains, fine grit. */
-export const plasterTexture = ({ seed, color, size = 512, stain = 0.1 }: SurfaceOptions & { stain?: number }) => {
+/** Trowelled plaster or old paint: soft mottling and fine grit. Damp stains are the material's `patches`. */
+export const plasterTexture = ({ seed, color, size = 512 }: SurfaceOptions) => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
         .paint((texel, { u, v }) => {
             const mottle = noise.fractal(u, v, 4, 5);
-            const stainMask = smoothstep(0.58, 0.8, noise.fractal(u, v, 2, 3));
             const grit = noise.sample(u, v, 256);
-            writeRgb(texel.color, color, (1 + (mottle - 0.5) * 0.12) * (1 - stain * stainMask) + (grit - 0.5) * 0.02);
+            writeRgb(texel.color, color, 1 + (mottle - 0.5) * 0.12 + (grit - 0.5) * 0.02);
             texel.relief = noise.fractal(u, v, 32, 3) * 0.6 + grit * 0.4;
             texel.roughness = 0.78 + mottle * 0.18;
         })
@@ -36,10 +35,9 @@ export const carpetTexture = ({ seed, color, size = 512 }: SurfaceOptions) => {
         .toTextureSet(1.5);
 };
 
-/** Faded vertical-stripe wallpaper with a small diamond motif and water stains. */
+/** Faded vertical-stripe wallpaper with a small diamond motif. Water stains are the material's `patches`. */
 export const wallpaperTexture = ({ seed, color, size = 512 }: SurfaceOptions) => {
     const noise = new PeriodicNoise(seed);
-    const stainColor: Rgb = [0.52, 0.42, 0.24];
     return new TexelCanvas(size)
         .paint((texel, { u, v }) => {
             const stripe = (u * 8) % 1;
@@ -48,9 +46,7 @@ export const wallpaperTexture = ({ seed, color, size = 512 }: SurfaceOptions) =>
             const cellU = ((u * 16) % 1) - 0.5;
             const cellV = ((v * 16) % 1) - 0.5;
             const motif = Math.abs(cellU) + Math.abs(cellV) < 0.16 ? 1.05 : 1;
-            const stain = smoothstep(0.6, 0.85, noise.fractal(u, v, 2, 4)) * 0.6;
-            const base = mixRgb(color, stainColor, stain);
-            writeRgb(texel.color, base, band * seam * motif * (0.97 + noise.sample(u, v, 64) * 0.06));
+            writeRgb(texel.color, color, band * seam * motif * (0.97 + noise.sample(u, v, 64) * 0.06));
             texel.relief = noise.sample(u, v, 128) * 0.4 + (motif > 1 ? 0.3 : 0);
             texel.roughness = 0.82;
         })

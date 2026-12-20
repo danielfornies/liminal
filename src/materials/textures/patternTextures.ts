@@ -59,8 +59,7 @@ export const damaskTexture = ({
             const bloom = Math.hypot(cellU, cellV + 0.55) < 0.18 + 0.05 * Math.cos(Math.atan2(cellV + 0.55, cellU) * 6);
             const motif = stem || leaf || bloom;
             const age = noise.fractal(u, v, 2, 4);
-            const stain = smoothstep(0.62, 0.9, noise.fractal(u, v, 1, 4)) * 0.3;
-            writeRgb(texel.color, mixRgb(motif ? ink : ground, [0.4, 0.33, 0.2], stain), 0.94 + age * 0.08);
+            writeRgb(texel.color, motif ? ink : ground, 0.94 + age * 0.08);
             texel.relief = motif ? 0.7 : 0.4;
             texel.roughness = motif ? 0.45 : 0.8;
         })

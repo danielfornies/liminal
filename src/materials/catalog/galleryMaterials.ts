@@ -4,13 +4,13 @@ import { fabricTexture, plasterTexture } from '../textures/surfaceTextures';
 import { hex, plain } from './helpers';
 
 const textures = {
-    whiteWall: recipe(() => plasterTexture({ seed: 12101, color: hex('#f1efea'), stain: 0.03 })),
-    greyWall: recipe(() => plasterTexture({ seed: 12102, color: hex('#b9b8b4'), stain: 0.05 })),
+    whiteWall: recipe(() => plasterTexture({ seed: 12101, color: hex('#f1efea') })),
+    greyWall: recipe(() => plasterTexture({ seed: 12102, color: hex('#b9b8b4') })),
     oakBoards: recipe(() => plankTexture({ seed: 12103, color: hex('#c9a87c'), boards: 4, gap: 0.02, contrast: 0.14 })),
     darkBoards: recipe(() => plankTexture({ seed: 12104, color: hex('#5a3e2a'), boards: 4, gap: 0.02, contrast: 0.2 })),
     salonRed: recipe(() => fabricTexture({ seed: 12105, color: hex('#7c2228') })),
     salonGreen: recipe(() => fabricTexture({ seed: 12106, color: hex('#2f4a3e') })),
-    resin: recipe(() => plasterTexture({ seed: 12107, color: hex('#d6d4cf'), stain: 0.06 })),
+    resin: recipe(() => plasterTexture({ seed: 12107, color: hex('#d6d4cf') })),
 };
 
 /**

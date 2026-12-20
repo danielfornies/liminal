@@ -35,7 +35,7 @@ const textures = {
     fabricPanelRust: recipe(() => fabricPanelTexture(7009, hex('#a8715a'))),
     panelling: recipe(() => woodPanellingTexture(7010, hex('#9c6a3f'))),
     slats: recipe(() => slatCeilingTexture(7011, hex('#b88a5a'))),
-    plasterCeiling: recipe(() => plasterTexture({ seed: 7012, color: hex('#e3dfd2'), stain: 0.16 })),
+    plasterCeiling: recipe(() => plasterTexture({ seed: 7012, color: hex('#e3dfd2') })),
     cork: recipe(() => corkTexture(7013)),
     whiteboard: recipe(() => whiteboardTexture(7014)),
     chairTeal: recipe(() => fabricTexture({ seed: 7015, color: hex('#3f7a7c') })),
@@ -49,12 +49,29 @@ const textures = {
 /** Carpet, wallpaper and suspended ceilings of the endless offices, and the other ways a floor of them is done out. */
 export const officeMaterials = {
     carpet: { kind: 'standard', textures: textures.carpet, repeatMeters: [1.5, 1.5] },
-    wallpaper: { kind: 'standard', textures: textures.wallpaper, repeatMeters: [1.1, 1.1] },
+    wallpaper: {
+        kind: 'standard',
+        textures: textures.wallpaper,
+        patches: { cover: 0.05, meters: 0.8, amount: 0.6, color: '#856b3d' },
+        repeatMeters: [1.1, 1.1],
+    },
     ceilingTile: { kind: 'standard', textures: textures.ceilingTiles, repeatMeters: [1.2, 1.2] },
     baseboard: plain('#4a3b2c', 0.6),
     /** Sheet lino in two greens, seamed every half metre, and a blue one for the corridors. */
-    officeLino: { kind: 'standard', textures: textures.lino, repeatMeters: [2, 2], footstep: 'tile' },
-    officeLinoBlue: { kind: 'standard', textures: textures.linoBlue, repeatMeters: [2, 2], footstep: 'tile' },
+    officeLino: {
+        kind: 'standard',
+        textures: textures.lino,
+        patches: { cover: 0.05, meters: 0.6, amount: 0.28, roughness: 0.21 },
+        repeatMeters: [2, 2],
+        footstep: 'tile',
+    },
+    officeLinoBlue: {
+        kind: 'standard',
+        textures: textures.linoBlue,
+        patches: { cover: 0.05, meters: 0.6, amount: 0.28, roughness: 0.21 },
+        repeatMeters: [2, 2],
+        footstep: 'tile',
+    },
     /** Carpet tiles, a few of another dye lot among them. */
     officeCarpetTiles: {
         kind: 'standard',
@@ -72,6 +89,7 @@ export const officeMaterials = {
     officeParquet: {
         kind: 'standard',
         textures: textures.parquet,
+        patches: { cover: 0.15, meters: 0.7, amount: 0.19, roughness: 0.32 },
         repeatMeters: [2, 2],
         footstep: 'wood',
         clearcoat: { amount: 0.25, roughness: 0.5 },
@@ -82,7 +100,12 @@ export const officeMaterials = {
     officeFabricPanelRust: { kind: 'standard', textures: textures.fabricPanelRust, repeatMeters: [1.2, 1.2] },
     officePanelling: { kind: 'standard', textures: textures.panelling, repeatMeters: [1.5, 2.4] },
     officeSlatCeiling: { kind: 'standard', textures: textures.slats, repeatMeters: [1.6, 1.6] },
-    officePlasterCeiling: { kind: 'standard', textures: textures.plasterCeiling, repeatMeters: [3, 3] },
+    officePlasterCeiling: {
+        kind: 'standard',
+        textures: textures.plasterCeiling,
+        patches: { cover: 0.07, meters: 0.9, amount: 0.32 },
+        repeatMeters: [3, 3],
+    },
     officeSkirtGrey: plain('#55575a', 0.5),
     officeSkirtOak: plain('#6d4a2c', 0.45),
     /** What goes on the walls and about the floor of an office. */

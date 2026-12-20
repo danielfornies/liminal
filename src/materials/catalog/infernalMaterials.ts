@@ -21,13 +21,32 @@ const textures = {
 
 /** Hell's black basalt, its lava and its embers, and the iron and bone left lying about. */
 export const infernalMaterials = {
-    hellBasalt: { kind: 'standard', textures: textures.basalt, repeatMeters: [3.2, 3.2], normalScale: 1.7 },
-    hellBasaltRed: { kind: 'standard', textures: textures.basaltRed, repeatMeters: [3.2, 3.2], normalScale: 1.6 },
-    hellSulphur: { kind: 'standard', textures: textures.sulphur, repeatMeters: [3.2, 3.2], normalScale: 1.5 },
+    hellBasalt: {
+        kind: 'standard',
+        textures: textures.basalt,
+        patches: { cover: 0.06, meters: 1.3, amount: 0.55, color: '#4a2418' },
+        repeatMeters: [3.2, 3.2],
+        normalScale: 1.7,
+    },
+    hellBasaltRed: {
+        kind: 'standard',
+        textures: textures.basaltRed,
+        patches: { cover: 0.06, meters: 1.3, amount: 0.55, color: '#1e1210' },
+        repeatMeters: [3.2, 3.2],
+        normalScale: 1.6,
+    },
+    hellSulphur: {
+        kind: 'standard',
+        textures: textures.sulphur,
+        patches: { cover: 0.06, meters: 1.3, amount: 0.55, color: '#3a2a14' },
+        repeatMeters: [3.2, 3.2],
+        normalScale: 1.5,
+    },
     /** The floor of hell: black basalt pitted and scorched, the crust over the lava. */
     hellFloor: {
         kind: 'standard',
         textures: textures.floor,
+        patches: { cover: 0.06, meters: 1, amount: 0.55, color: '#3a1408' },
         repeatMeters: [2.6, 2.6],
         normalScale: 1.5,
         footstep: 'gravel',

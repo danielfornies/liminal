@@ -175,6 +175,8 @@ export const createSharedUniforms = () => ({
     u_coverWindow: sharedVector4(new Vector4(1e9, 1e9, 1, 0)),
     /** The grain every lit surface shares (see `grainTexture.ts`): one texel of no change until it is baked. */
     u_grain: texture(placeholder([128, 128, 128, 128])),
+    /** The wear worn surfaces take (see `wearTexture.ts`): one texel of no change until it is baked. */
+    u_wear: texture(placeholder([128, 128, 128, 128])),
 });
 
 /** The vectors of one of the shared arrays (`u_spots`, `u_ripples`, `u_pointReachTiles`), changed in place. */

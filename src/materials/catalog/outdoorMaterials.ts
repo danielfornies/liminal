@@ -21,14 +21,14 @@ import { fringe, grout, hex, plain, swatches, tiles } from './helpers';
 
 /** The open grounds' surfaces, painted again for the ragged fringes they lay over the ground beside them. */
 const sandSurface = () => sandTexture({ seed: 71, color: hex('#d8b98a') });
-const grassSurface = () => grassTexture({ seed: 72, color: hex('#5c7a3a'), dryness: 0.45 });
+const grassSurface = () => grassTexture({ seed: 72, color: hex('#5c7a3a') });
 const forestFloorSurface = () => leafLitterTexture({ seed: 76, color: hex('#4a3a26') });
 
 const textures = {
     sand: recipe(sandSurface),
     grass: recipe(grassSurface),
     gravel: recipe(() => gravelTexture({ seed: 73, color: hex('#7d776c') })),
-    sandstone: recipe(() => plasterTexture({ seed: 74, color: hex('#c79f72'), stain: 0.22 })),
+    sandstone: recipe(() => plasterTexture({ seed: 74, color: hex('#c79f72') })),
     panelConcrete: recipe(() => boardFormedConcreteTexture({ seed: 75, color: hex('#a7a49b'), boards: 2 })),
     forestFloor: recipe(forestFloorSurface),
     bark: recipe(() => barkTexture({ seed: 77, color: hex('#3b3128') })),
@@ -46,7 +46,7 @@ const textures = {
         brightnessJitter: 0.2,
         grime: 0.85,
     }),
-    forestThicket: recipe(() => plasterTexture({ seed: 79, color: hex('#2a3322'), stain: 0.6 })),
+    forestThicket: recipe(() => plasterTexture({ seed: 79, color: hex('#2a3322') })),
     fieldRender: recipe(() => pebbledashTexture({ seed: 8201, color: hex('#b3ab98') })),
     fieldBrick: tiles({
         seed: 8202,
@@ -98,11 +98,17 @@ const textures = {
 };
 
 const sand = { kind: 'standard', textures: textures.sand, repeatMeters: [3, 3] } satisfies StandardSpec;
-const grass = { kind: 'standard', textures: textures.grass, repeatMeters: [2.5, 2.5] } satisfies StandardSpec;
+const grass = {
+    kind: 'standard',
+    textures: textures.grass,
+    repeatMeters: [2.5, 2.5],
+    patches: { cover: 0.24, meters: 0.8, amount: 0.7, color: '#8c804d' },
+} satisfies StandardSpec;
 const forestFloor = {
     kind: 'standard',
     textures: textures.forestFloor,
     repeatMeters: [2.6, 2.6],
+    patches: { cover: 0.12, meters: 0.8, amount: 0.65, color: '#263317', roughness: -0.08 },
 } satisfies StandardSpec;
 
 const leafCard = {
@@ -120,15 +126,30 @@ export const outdoorMaterials = {
     grass,
     grassFringe: fringe(grass, grassSurface, 8231),
     gravel: { kind: 'standard', textures: textures.gravel, repeatMeters: [2, 2] },
-    sandstone: { kind: 'standard', textures: textures.sandstone, repeatMeters: [3, 3] },
-    panelConcrete: { kind: 'standard', textures: textures.panelConcrete, repeatMeters: [3.2, 2.8] },
+    sandstone: {
+        kind: 'standard',
+        textures: textures.sandstone,
+        patches: { cover: 0.07, meters: 0.9, amount: 0.42 },
+        repeatMeters: [3, 3],
+    },
+    panelConcrete: {
+        kind: 'standard',
+        textures: textures.panelConcrete,
+        patches: { cover: 0.09, meters: 1.2, amount: 0.35 },
+        repeatMeters: [3.2, 2.8],
+    },
     forestFloor,
     forestFloorFringe: fringe(forestFloor, forestFloorSurface, 8232),
     bark: { kind: 'standard', textures: textures.bark, repeatMeters: [1.2, 2.4] },
     /** An old dry-stone wall gone green, where the woods are walled in. */
     mossStone: { kind: 'standard', textures: textures.mossStone, repeatMeters: [2.4, 1.6] },
     /** Undergrowth too dense to see into, where a wall of the woods rises. */
-    forestThicket: { kind: 'standard', textures: textures.forestThicket, repeatMeters: [4, 4] },
+    forestThicket: {
+        kind: 'standard',
+        textures: textures.forestThicket,
+        patches: { cover: 0.07, meters: 1.2, amount: 0.87 },
+        repeatMeters: [4, 4],
+    },
     /** Needles and leaves high in the dark canopy, and the ferns under it. */
     foliageDark: { ...plain('#1e2a19', 0.85), sway: 0.22 },
     foliageOlive: { ...plain('#2f3a1f', 0.85), sway: 0.22 },
@@ -142,7 +163,12 @@ export const outdoorMaterials = {
     /** A pale toadstool cap, the only bright thing on the forest floor. */
     toadstool: plain('#c9bfa6', 0.55),
     /** Pebbledash and brick for the lots' walls, in the finishes of a wing. */
-    fieldRender: { kind: 'standard', textures: textures.fieldRender, repeatMeters: [3, 3] },
+    fieldRender: {
+        kind: 'standard',
+        textures: textures.fieldRender,
+        patches: { cover: 0.18, meters: 1.2, amount: 0.35, color: '#33332e' },
+        repeatMeters: [3, 3],
+    },
     fieldBrick: { kind: 'standard', textures: textures.fieldBrick, repeatMeters: [2.4, 2.4] },
     /** Mud walls, brown and whitewashed, and the white crust of a dried salt lake. */
     adobe: { kind: 'standard', textures: textures.adobe, repeatMeters: [3, 3] },

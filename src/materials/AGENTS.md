@@ -2,7 +2,8 @@
 
 Every surface in the world is a recipe in `catalog/*.ts`, spread into one table, `materialCatalog`. Builders,
 props and zones name a material only by its `MaterialKey`, so `tsc` catches a key that does not exist.
-Textures are generated procedurally, so the repository holds no image files.
+Textures are generated procedurally. The one image in the repository is a scan of a worn floor,
+`public/textures/wear/` (CC0, credited in its `CREDITS.md`), which only lends its scuffs to the `wear` option.
 
 Only what the dream shows is ever baked. A material and its texture are made the first time a chunk or a
 stand-in asks for them (`MaterialLibrary.prepare`), on a pool of workers that lasts as long as the page:
@@ -49,6 +50,8 @@ generator or helper they use empties it on the next load, in development too.
 2. A textured one wraps its generator in `recipe(() => …)`, so it is baked once, on first use, in the worker
    (`textures/textureWorker.ts`). Give it a `seed` no other texture in the catalog uses, and set
    `repeatMeters` to the metres one repeat covers.
+   **Bake nothing broad and distinct into a texture that repeats**, such as a stain, a scuff or a worn
+   patch: across a floor the same blot comes back on a grid. Give the material `patches` instead.
 3. If one can stand on it, give it a `footstep` (or list it in `footstepSurfaceOf`). If you leave both out,
    the floor just below it is heard, or, with none within reach, the zone's usual floor.
 4. A material the zone's shell uses is named in the zone's `materials`, or in one of its `finishes`;
@@ -72,6 +75,8 @@ needs, since each one costs on every pixel it covers:
 | `caustics` | Shows the ripple of light under or near water |
 | `condensation` | Beads with drops that glint and, on walls, run |
 | `puddles` | Gathers puddles in its hollows in the rain, spreading as the shower builds |
+| `wear` | The scuffs and scratches of years of use, from the scanned floor (see Grain) |
+| `patches` | Blotches that never repeat: damp stains, scuffs, polish worn into lanes, dry grass, moss (see Grain) |
 | `sway` | Leans and flutters with the wind |
 | `afloat` | Rides a pool's swell and ripples (`Surface.position` in `surfaceMaterial.ts`) |
 | `solid` | A pattern running through it in three dimensions, such as marble veins, an old glaze's crackle or patina |
@@ -87,6 +92,15 @@ Rough surfaces take most of the relief; polished ones mostly an unevenness in th
 image of linear data (`textures/grainTexture.ts`), baked in the worker once at load and shared by every
 standard material as `u_grain`. `nodes/grain.ts` reads it twice a pixel, in the surface's own frame,
 so it keeps to a prop or a door as it moves. Its smaller mipmaps hold no change, so far off it fades away.
+Its mottling counts from the world's origin, through the object's own, so it runs on across chunk edges.
+
+Two options lay more over the grain, in the same pass and counted from the world's origin too:
+
+- `wear` takes the scuffs, scratches and specks of the scan, baked as `u_wear` with its broad stains taken
+  out and its loudest marks eased back (`textures/wearTexture.ts`). It is laid in two layers of different
+  sizes and turns, one or the other showing in broad stretches, so no mark comes back on a grid.
+- `patches` draws blotches from two layers of the mottling at sizes that never line up. Each material sets
+  how much of it they cover, their size, the colour they turn it towards and the roughness they add.
 
 ## Node materials
 

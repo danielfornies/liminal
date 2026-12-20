@@ -50,6 +50,18 @@ export type StandardSpec = Common & {
      * every surface it reaches and rings whatever lies level; this adds the standing water.
      */
     puddles?: boolean;
+    /**
+     * The scuffs, scratches and grime of years of use, from 0 (none) to 1, taken from a scan and laid over the
+     * surface's own texture at the scan's real size, so the floor of a hall that has seen many feet looks it.
+     */
+    wear?: number;
+    /**
+     * Blotches over the surface, such as damp stains, scuffs, polish worn into lanes or moss, from noise that
+     * never repeats, so no stain comes back at every repeat of the texture. `cover` is the share of the surface
+     * they cover, from 0 to 1, and `meters` their rough size. They turn the surface's colour `amount` of the way
+     * towards `color` (black, so darker, by default) and add `roughness` to its own, below 0 for a gloss.
+     */
+    patches?: { cover: number; meters: number; amount?: number; color?: string; roughness?: number };
     /** Leaves and fronds: how far, in metres, its highest parts sway where the wind reaches them. */
     sway?: number;
     /** Afloat on the pool, riding its swell and ripples (see `Surface.position` in `surfaceMaterial.ts`). */

@@ -53,7 +53,7 @@ const textures = {
         roughnessRange: [0.15, 0.55],
         grime: 1,
     }),
-    sewerConcrete: recipe(() => plasterTexture({ seed: 146, color: hex('#4d4f45'), stain: 0.7 })),
+    sewerConcrete: recipe(() => plasterTexture({ seed: 146, color: hex('#4d4f45') })),
     blockHerringbone: recipe(() =>
         herringboneTexture({
             seed: 7131,
@@ -145,7 +145,12 @@ export const sprawlMaterials = {
         puddles: true,
     },
     blockPanel: { kind: 'standard', textures: textures.blockPanel, repeatMeters: [3, 6] },
-    blockConcrete: { kind: 'standard', textures: textures.blockConcrete, repeatMeters: [3.5, 3] },
+    blockConcrete: {
+        kind: 'standard',
+        textures: textures.blockConcrete,
+        patches: { cover: 0.09, meters: 1.3, amount: 0.35 },
+        repeatMeters: [3.5, 3],
+    },
     /** The brick of the old sewers, dark with damp. */
     sewerBrick: { kind: 'standard', textures: textures.sewerBrick, repeatMeters: [1, 1.2], normalScale: 1.2 },
     /** The same brick at the waterline, furred with slime and glistening. */
@@ -159,6 +164,7 @@ export const sprawlMaterials = {
     sewerConcrete: {
         kind: 'standard',
         textures: textures.sewerConcrete,
+        patches: { cover: 0.07, meters: 0.8, amount: 0.93 },
         repeatMeters: [2.5, 2.5],
         reflection: { intensity: 0.45 },
     },

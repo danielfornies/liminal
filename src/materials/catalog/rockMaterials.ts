@@ -46,10 +46,17 @@ export const rockMaterials = {
     canyonSandFringe: fringe(canyonSand, canyonSandSurface, 8234),
     /** Sun falling into a slot canyon, gold with the dust and the sandstone it glances off. */
     canyonSunShaft: { kind: 'volume', color: '#ffd29a', intensity: 0.16, daylight: true },
-    caveRock: { kind: 'standard', textures: textures.caveRock, repeatMeters: [4, 3], normalScale: 1.5 },
+    caveRock: {
+        kind: 'standard',
+        textures: textures.caveRock,
+        patches: { cover: 0.06, meters: 1.4, amount: 0.55, color: '#3a2f26' },
+        repeatMeters: [4, 3],
+        normalScale: 1.5,
+    },
     caveRockWet: {
         kind: 'standard',
         textures: textures.caveRockWet,
+        patches: { cover: 0.06, meters: 1.4, amount: 0.55, color: '#263028' },
         repeatMeters: [4, 3],
         normalScale: 1.4,
         condensation: 0.6,
@@ -70,11 +77,18 @@ export const rockMaterials = {
     caveLimestone: {
         kind: 'standard',
         textures: textures.caveLimestone,
+        patches: { cover: 0.06, meters: 1.4, amount: 0.55, color: '#8a6a46' },
         repeatMeters: [4, 3],
         normalScale: 1.4,
         condensation: 0.5,
     },
-    caveBasalt: { kind: 'standard', textures: textures.caveBasalt, repeatMeters: [3.2, 3.2], normalScale: 1.6 },
+    caveBasalt: {
+        kind: 'standard',
+        textures: textures.caveBasalt,
+        patches: { cover: 0.06, meters: 1.3, amount: 0.55, color: '#4a3a30' },
+        repeatMeters: [3.2, 3.2],
+        normalScale: 1.6,
+    },
     /** Calcite poured smooth over stone, rippled, cream and rose. */
     flowstone: {
         kind: 'standard',

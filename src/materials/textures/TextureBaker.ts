@@ -44,8 +44,16 @@ export class TextureBaker {
         return set.map;
     }
 
+    /** The scuffs and scratches of use that worn surfaces take (see `wearTexture.ts`). */
+    async bakeWear(): Promise<PixelImage> {
+        const set = await this.run({ kind: 'wear' });
+        if (!set) throw new Error('The wear baked no image');
+
+        return set.map;
+    }
+
     private run(job: BakeJob): Promise<TextureSet | undefined> {
-        if (!this.pool.size) return Promise.resolve(bakeJob(job));
+        if (!this.pool.size) return bakeJob(job);
 
         return this.pool.run(job);
     }

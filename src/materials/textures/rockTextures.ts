@@ -27,10 +27,9 @@ export const caveRockTexture = ({ seed, color, size = 512, stain, wetness, pits 
             const dish = smoothstep(0.35, 0.7, noise.fractal(u + 0.31, v + 0.17, 6, 3));
             const run = noise.fractal(u, v, 22, 2, 2);
             const streak = smoothstep(0.58, 0.78, run) * (0.4 + 0.6 * noise.sample(u, v, 4, 1));
-            const blotch = smoothstep(0.6, 0.82, noise.fractal(u + 0.5, v, 2, 3));
             const pit = smoothstep(0.72, 0.84, noise.sample(u, v, 70)) * pits;
             const wet = Math.min(1, streak * wetness * 1.4 + wetness * 0.2);
-            const tint = mixRgb(color, stain, Math.max(blotch * 0.55, streak * 0.7));
+            const tint = mixRgb(color, stain, streak * 0.7);
             writeRgb(
                 texel.color,
                 tint,

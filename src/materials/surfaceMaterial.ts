@@ -210,6 +210,25 @@ type SurfaceSettings = {
     causticsIntensity: number;
     causticsWaterLevel: number;
     sway: number;
+    wear: number;
+    patchColor: Color;
+    patchAmount: number;
+    patchEdge: number;
+    patchMeters: number;
+    patchRoughness: number;
+};
+
+/**
+ * The spread of the mottling a surface's blotches are drawn from, round its centre (see `nodes/grain.ts`): the
+ * average of two layers, each spread three to a side across a byte.
+ */
+const patchSpread = 127 / 3 / 255 / Math.SQRT2;
+
+/** The mottling's value above which `cover` of a surface lies, taking it as spread normally. */
+const patchEdgeOf = (cover: number): number => {
+    const share = Math.min(0.98, Math.max(0.02, cover));
+    // The logistic curve, scaled, stands in for the inverse of the normal one.
+    return (patchSpread * Math.log((1 - share) / share)) / 1.702;
 };
 
 const settingsOf = (spec: StandardSpec): SurfaceSettings => ({
@@ -223,6 +242,12 @@ const settingsOf = (spec: StandardSpec): SurfaceSettings => ({
     causticsIntensity: spec.caustics?.intensity ?? 0,
     causticsWaterLevel: spec.caustics?.waterLevel ?? 0,
     sway: spec.sway ?? 0,
+    wear: spec.wear ?? 0,
+    patchColor: new Color(spec.patches?.color ?? '#000000'),
+    patchAmount: spec.patches?.amount ?? 0,
+    patchEdge: patchEdgeOf(spec.patches?.cover ?? 0),
+    patchMeters: spec.patches?.meters ?? 1,
+    patchRoughness: spec.patches?.roughness ?? 0,
 });
 
 /**
@@ -250,6 +275,8 @@ const programKeyOf = (spec: StandardSpec, hanging: boolean): string =>
         !!spec.sway,
         !!spec.afloat,
         !!spec.puddles,
+        !!spec.wear,
+        !!spec.patches,
     ].join(':');
 
 /**
@@ -266,6 +293,8 @@ class Surface {
     private readonly condensation;
     private readonly reflection;
     private readonly caustics: Caustics | null;
+    private readonly wear;
+    private readonly patches;
     /** Set while a shader is built, between its variants and its output. */
     private finish: Finish | null = null;
     private solidMix: Node<'float'> | null = null;
@@ -292,6 +321,16 @@ class Surface {
             : null;
         this.condensation = condensation ? setting('condensation', 'float') : null;
         this.reflection = reflection ? setting('reflection', 'float') : null;
+        this.wear = spec.wear ? setting('wear', 'float') : null;
+        this.patches = spec.patches
+            ? {
+                  edge: setting('patchEdge', 'float'),
+                  meters: setting('patchMeters', 'float'),
+                  roughness: setting('patchRoughness', 'float'),
+                  color: setting('patchColor', 'color'),
+                  amount: setting('patchAmount', 'float'),
+              }
+            : null;
         this.caustics = caustics
             ? { intensity: setting('causticsIntensity', 'float'), waterLevel: setting('causticsWaterLevel', 'float') }
             : null;
@@ -326,7 +365,10 @@ class Surface {
             metalness.mulAssign(solidMix.oneMinus());
             surfaceRoughness = mix(surfaceRoughness, 0.9, solidMix);
         }
-        const grain = grainOn(shared, positionView, baseNormal, positionLocal, normalLocal, surfaceRoughness);
+        const grain = grainOn(shared, positionView, baseNormal, positionLocal, normalLocal, surfaceRoughness, {
+            wear: this.wear,
+            patches: this.patches,
+        });
         const grainedRoughness = grain.roughness.toVar();
         const surfaceNormal = normalWorldGeometry.mul(faceDirection).toVar();
         const wet = wetnessOn(shared, {
@@ -340,7 +382,11 @@ class Surface {
             puddles: !!spec.puddles,
         });
         const finishedRoughness = wet.roughness.toVar();
-        diffuseColor.assign(vec4(diffuseColor.rgb.mul(grain.tint).mul(wet.tint), diffuseColor.a));
+        const stained =
+            grain.patch && this.patches
+                ? mix(diffuseColor.rgb, this.patches.color, grain.patch.mul(this.patches.amount))
+                : diffuseColor.rgb;
+        diffuseColor.assign(vec4(stained.mul(grain.tint).mul(wet.tint), diffuseColor.a));
         roughness.assign(getRoughness({ roughness: finishedRoughness }));
         const normal = wet.normal.toVar();
         replaceNormal(builder, normal);

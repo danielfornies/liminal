@@ -24,9 +24,9 @@ const textures = {
     fairCanvasRed: recipe(() => canvasTexture({ seed: 8105, color: hex('#8a352e') })),
     fairCanvasBlue: recipe(() => canvasTexture({ seed: 8106, color: hex('#2f4468') })),
     fairLacquer: recipe(() => blackLacquerTexture({ seed: 8107, color: hex('#1a1517') })),
-    renderRose: recipe(() => plasterTexture({ seed: 8304, color: hex('#ad8276'), stain: 0.45 })),
-    renderOchre: recipe(() => plasterTexture({ seed: 8305, color: hex('#b38f55'), stain: 0.45 })),
-    renderSage: recipe(() => plasterTexture({ seed: 8306, color: hex('#87927a'), stain: 0.45 })),
+    renderRose: recipe(() => plasterTexture({ seed: 8304, color: hex('#ad8276') })),
+    renderOchre: recipe(() => plasterTexture({ seed: 8305, color: hex('#b38f55') })),
+    renderSage: recipe(() => plasterTexture({ seed: 8306, color: hex('#87927a') })),
     weatherboard: recipe(() =>
         plankTexture({ seed: 8307, color: hex('#7f8c88'), boards: 6, gap: 0.04, contrast: 0.32 }),
     ),
@@ -47,7 +47,12 @@ const textures = {
 };
 
 const fairGround = { kind: 'standard', textures: textures.fairGround, repeatMeters: [2.4, 2.4] } satisfies StandardSpec;
-const parkGround = { kind: 'standard', textures: textures.parkGround, repeatMeters: [2.6, 2.6] } satisfies StandardSpec;
+const parkGround = {
+    kind: 'standard',
+    textures: textures.parkGround,
+    repeatMeters: [2.6, 2.6],
+    patches: { cover: 0.12, meters: 0.8, amount: 0.65, color: '#263317', roughness: -0.08 },
+} satisfies StandardSpec;
 
 /**
  * Fairgrounds and the little town round them: trampled earth, board hoardings, canvas, tin, rendered and
@@ -62,9 +67,24 @@ export const fairMaterials = {
     /** Aluminium tread plate, the deck of a ride that still runs. */
     fairDeck: { kind: 'standard', textures: textures.fairDeck, repeatMeters: [1.2, 1.2], metalness: 0.7 },
     fairFence: { kind: 'standard', textures: textures.fairFence, repeatMeters: [2.4, 2.4] },
-    renderRose: { kind: 'standard', textures: textures.renderRose, repeatMeters: [3, 3] },
-    renderOchre: { kind: 'standard', textures: textures.renderOchre, repeatMeters: [3, 3] },
-    renderSage: { kind: 'standard', textures: textures.renderSage, repeatMeters: [3, 3] },
+    renderRose: {
+        kind: 'standard',
+        textures: textures.renderRose,
+        patches: { cover: 0.07, meters: 0.9, amount: 0.73 },
+        repeatMeters: [3, 3],
+    },
+    renderOchre: {
+        kind: 'standard',
+        textures: textures.renderOchre,
+        patches: { cover: 0.07, meters: 0.9, amount: 0.73 },
+        repeatMeters: [3, 3],
+    },
+    renderSage: {
+        kind: 'standard',
+        textures: textures.renderSage,
+        patches: { cover: 0.07, meters: 0.9, amount: 0.73 },
+        repeatMeters: [3, 3],
+    },
     weatherboard: { kind: 'standard', textures: textures.weatherboard, repeatMeters: [2.4, 2.4] },
     slate: { kind: 'standard', textures: textures.slate, repeatMeters: [1.2, 1.2] },
     /** The dark oak of a timber-framed house front. */

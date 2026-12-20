@@ -33,8 +33,9 @@ export type MaterialRole = { castShadow: boolean; reflective: boolean; air: bool
 
 type DaylightMaterial = { material: HazedMaterial; base: Color };
 
-/** The grain's bake, among the materials' in {@link MaterialLibrary.baking}. */
+/** The grain's and the wear's bakes, among the materials' in {@link MaterialLibrary.baking}. */
 const grainBake = Symbol('grain');
+const wearBake = Symbol('wear');
 
 /** Every this many texels are read to find an image's mean colour. */
 const meanStride = 7;
@@ -80,6 +81,7 @@ export class MaterialLibrary {
     ) {
         this.baker = new TextureBaker(textureDetail);
         this.bakeGrain();
+        this.bakeWear();
     }
 
     /** Starts baking whatever textures these materials need, and says whether all of them are baked. */
@@ -245,6 +247,20 @@ export class MaterialLibrary {
             )
             .finally(() => this.baking.delete(grainBake));
         this.baking.set(grainBake, { done, waiting: [] });
+    }
+
+    /** Bakes the wear worn surfaces share, and hands it to them once it is done. */
+    private bakeWear(): void {
+        const done = this.baker
+            .bakeWear()
+            .then(
+                (image) => {
+                    this.shared.u_wear.value = toTexture(image, this.anisotropy);
+                },
+                (error: unknown) => console.error('The wear failed to bake', error),
+            )
+            .finally(() => this.baking.delete(wearBake));
+        this.baking.set(wearBake, { done, waiting: [] });
     }
 
     /** Hands a material's textures to `give`: now if they are baked, otherwise once they are. */

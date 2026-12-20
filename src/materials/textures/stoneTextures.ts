@@ -60,12 +60,7 @@ export const boardFormedConcreteTexture = ({
             const joint = smoothstep(0.03, 0, Math.min(local, 1 - local));
             const holeU = (u * 4 + (board % 2) * 0.5) % 1;
             const hole = Math.hypot((holeU - 0.5) * 4, (local - 0.5) * boards * 0.3) < 0.12 && board % 2 === 0;
-            const stain = smoothstep(0.55, 0.85, noise.fractal(u, v, 2, 4, 1));
-            writeRgb(
-                texel.color,
-                color,
-                (0.9 + shade * 0.1 + grain * 0.08 - joint * 0.12 - stain * 0.18) * (hole ? 0.45 : 1),
-            );
+            writeRgb(texel.color, color, (0.9 + shade * 0.1 + grain * 0.08 - joint * 0.12) * (hole ? 0.45 : 1));
             texel.relief = hole ? 0 : 0.6 + grain * 0.3 - joint * 0.3;
             texel.roughness = 0.88;
         })

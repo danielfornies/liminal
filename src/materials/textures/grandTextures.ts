@@ -25,9 +25,7 @@ export const stripeWallTexture = ({
             const wide = local > 0.3 && local < 0.62;
             const hair = Math.abs(local - 0.8) < 0.025;
             const silk = 0.5 + 0.5 * Math.sin((v * 40 + noise.fractal(u, v, 2, 4) * 6) * Math.PI);
-            const stain = smoothstep(0.6, 0.9, noise.fractal(u, v, 1, 4)) * 0.25;
-            const colour = wide || hair ? ink : ground;
-            writeRgb(texel.color, mixRgb(colour, [0.35, 0.3, 0.22], stain), 0.92 + silk * 0.08);
+            writeRgb(texel.color, wide || hair ? ink : ground, 0.92 + silk * 0.08);
             texel.relief = wide ? 0.6 : 0.4;
             texel.roughness = wide ? 0.5 : 0.8;
         })

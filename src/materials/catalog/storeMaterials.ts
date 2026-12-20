@@ -23,7 +23,7 @@ const textures = {
         brightnessJitter: 0.04,
         grime: 0.15,
     }),
-    showroomWall: recipe(() => plasterTexture({ seed: 122, color: hex('#e8e6df'), stain: 0.03 })),
+    showroomWall: recipe(() => plasterTexture({ seed: 122, color: hex('#e8e6df') })),
     birch: recipe(() => woodTexture({ seed: 123, color: hex('#d4b994'), contrast: 0.12 })),
     terrazzo: recipe(() =>
         terrazzoTexture(7101, hex('#d6d2c6'), [hex('#7e8a82'), hex('#b4846a'), hex('#e9e5da'), hex('#505a62')]),
@@ -36,7 +36,7 @@ const textures = {
     whiteBrick: recipe(() => paintedBrickTexture(7105, hex('#ebe6da'))),
     sageTile: recipe(() => kitchenTileTexture(7106, hex('#9fb5a4'))),
     mustardTile: recipe(() => kitchenTileTexture(7107, hex('#d2a844'), 6)),
-    ceilingBoard: recipe(() => plasterTexture({ seed: 7108, color: hex('#cfcdc6'), stain: 0.08 })),
+    ceilingBoard: recipe(() => plasterTexture({ seed: 7108, color: hex('#cfcdc6') })),
     rugRed: recipe(() => rugTexture(7109, hex('#8d3b34'), hex('#d8c28a'))),
     rugBlue: recipe(() => rugTexture(7110, hex('#34506f'), hex('#d9d2bd'))),
     rugOchre: recipe(() => rugTexture(7111, hex('#c08a3e'), hex('#4a3a2c'))),
@@ -68,6 +68,7 @@ export const storeMaterials = {
     storeTerrazzo: {
         kind: 'standard',
         textures: textures.terrazzo,
+        patches: { cover: 0.09, meters: 0.7, amount: 0.13, roughness: 0.3 },
         repeatMeters: [2, 2],
         footstep: 'tile',
         reflection: { intensity: 0.5 },
@@ -75,6 +76,7 @@ export const storeMaterials = {
     storeTerrazzoPink: {
         kind: 'standard',
         textures: textures.terrazzoPink,
+        patches: { cover: 0.09, meters: 0.7, amount: 0.13, roughness: 0.3 },
         repeatMeters: [2, 2],
         footstep: 'tile',
         reflection: { intensity: 0.4 },
@@ -84,7 +86,12 @@ export const storeMaterials = {
     storeWhiteBrick: { kind: 'standard', textures: textures.whiteBrick, repeatMeters: [2, 2] },
     storeSageTile: { kind: 'standard', textures: textures.sageTile, repeatMeters: [1.2, 1.2] },
     storeMustardTile: { kind: 'standard', textures: textures.mustardTile, repeatMeters: [1.2, 1.2] },
-    storeCeilingBoard: { kind: 'standard', textures: textures.ceilingBoard, repeatMeters: [3, 3] },
+    storeCeilingBoard: {
+        kind: 'standard',
+        textures: textures.ceilingBoard,
+        patches: { cover: 0.07, meters: 0.9, amount: 0.17 },
+        repeatMeters: [3, 3],
+    },
     storeSkirtOak: plain('#8a6a45', 0.5),
     storeSkirtGrey: plain('#55575a', 0.5),
     rugRed: { kind: 'standard', textures: textures.rugRed, repeatMeters: [1.6, 1.6] },

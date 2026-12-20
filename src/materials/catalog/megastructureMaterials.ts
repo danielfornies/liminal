@@ -78,7 +78,12 @@ const textures = {
  * cables that hang through all of it.
  */
 export const megastructureMaterials = {
-    megaConcrete: { kind: 'standard', textures: textures.megaConcrete, repeatMeters: [4, 3.6] },
+    megaConcrete: {
+        kind: 'standard',
+        textures: textures.megaConcrete,
+        patches: { cover: 0.09, meters: 1.5, amount: 0.35 },
+        repeatMeters: [4, 3.6],
+    },
     megaPanel: { kind: 'standard', textures: textures.megaPanel, repeatMeters: [4, 6] },
     megaFloor: { kind: 'standard', textures: textures.megaFloor, repeatMeters: [4, 4], reflection: { intensity: 0.2 } },
     megaFluted: { kind: 'standard', textures: textures.megaFluted, repeatMeters: [4, 4] },
@@ -94,7 +99,12 @@ export const megastructureMaterials = {
     megaHazard: { kind: 'standard', textures: textures.megaHazard, repeatMeters: [3, 3], footstep: 'concrete' },
     megaBelt: { kind: 'standard', textures: textures.megaBelt, repeatMeters: [1.2, 1.2], footstep: 'metal' },
     megaSlats: { kind: 'standard', textures: textures.megaSlats, repeatMeters: [2, 2], footstep: 'wood' },
-    megaPaleConcrete: { kind: 'standard', textures: textures.megaPaleConcrete, repeatMeters: [4, 3.6] },
+    megaPaleConcrete: {
+        kind: 'standard',
+        textures: textures.megaPaleConcrete,
+        patches: { cover: 0.09, meters: 1.5, amount: 0.35 },
+        repeatMeters: [4, 3.6],
+    },
     megaPaleFloor: {
         kind: 'standard',
         textures: textures.megaPaleFloor,

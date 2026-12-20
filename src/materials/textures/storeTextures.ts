@@ -6,7 +6,7 @@ import { TexelCanvas, type TextureSet } from './TexelCanvas';
 
 /** The furniture store's other finishes: terrazzo, painted brick, rugs, corrugated sheet, kitchen tile. */
 
-/** Terrazzo: chips of marble in three colours set in cement, ground flat, a polish worn into lanes. */
+/** Terrazzo: chips of marble in three colours set in cement, ground flat. Lanes worn in the polish are the material's `patches`. */
 export const terrazzoTexture = (seed: number, cement: Rgb, chips: Rgb[], size = 512): TextureSet => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
@@ -18,14 +18,9 @@ export const terrazzoTexture = (seed: number, cement: Rgb, chips: Rgb[], size = 
             const radius = 1.5 + hashUnit(seed, cx, cy, 3) * 3.5;
             const near = Math.hypot((fx % cell) - ox, (fy % cell) - oy) < radius && roll < 0.7;
             const chip = chips[Math.floor(hashUnit(seed, cx, cy, 4) * chips.length)];
-            const lane = smoothstep(0.55, 0.8, noise.fractal(u, v, 2, 3));
-            writeRgb(
-                texel.color,
-                near ? chip : cement,
-                (near ? 1 : 0.96 + noise.sample(u, v, 64) * 0.06) * (1 - lane * 0.06),
-            );
+            writeRgb(texel.color, near ? chip : cement, near ? 1 : 0.96 + noise.sample(u, v, 64) * 0.06);
             texel.relief = near ? 0.6 : 0.5;
-            texel.roughness = 0.28 + lane * 0.3;
+            texel.roughness = 0.28;
         })
         .toTextureSet(0.6);
 };
