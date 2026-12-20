@@ -5,6 +5,7 @@ import { worldConfig } from '../design/worldConfig';
 import type { AnimatedMaterial, MaterialLibrary } from '../materials/MaterialLibrary';
 import type { MaterialKey } from '../materials/materialCatalog';
 import { type SurfaceSums, surfaceSums } from '../rendering/lightField/surfaces';
+import { hangAttribute } from '../rendering/weather/swing';
 import { hash } from '../shared/random';
 import type { Beam, ChunkContents, ChunkInfo } from '../types/chunk';
 import type { Door } from '../types/doors';
@@ -114,6 +115,9 @@ export const weatherLayer = 3;
  */
 export const standInLayer = 4;
 
+/** Metres a hanging lamp may swing from where it hangs at rest: more than any wind takes it. */
+const hangingReach = 2;
+
 /** Turns batched geometry into meshes on `group`, with the materials and layers their roles ask for. */
 const addBatches = (
     group: Group,
@@ -127,8 +131,11 @@ const addBatches = (
         geometry.setAttribute('position', new BufferAttribute(batch.positions, 3));
         geometry.setAttribute('normal', new BufferAttribute(batch.normals, 3));
         geometry.setAttribute('uv', new BufferAttribute(batch.uvs, 2));
+        if (batch.hangs) geometry.setAttribute(hangAttribute, new BufferAttribute(batch.hangs, 4));
         geometry.computeBoundingSphere();
-        const { material, animated } = library.instantiate(batch.slot, flickerSeed);
+        // A swinging lamp reaches past where it hangs at rest.
+        if (batch.hangs && geometry.boundingSphere) geometry.boundingSphere.radius += hangingReach;
+        const { material, animated } = library.instantiate(batch.slot, flickerSeed, !!batch.hangs);
         if (animated) animatedMaterials.push(animated);
         const role = library.roleOf(batch.slot.material);
         const mesh = new Mesh(geometry, material);
@@ -220,7 +227,12 @@ export const drawChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptions =
 export const transferablesOf = ({ batches, surfaces, leaves }: DrawnChunk): ArrayBuffer[] => [
     ...new Set(
         [...batches, ...leaves.flat(2)]
-            .flatMap(({ positions, normals, uvs }) => [positions.buffer, normals.buffer, uvs.buffer])
+            .flatMap(({ positions, normals, uvs, hangs }) => [
+                positions.buffer,
+                normals.buffer,
+                uvs.buffer,
+                ...(hangs ? [hangs.buffer] : []),
+            ])
             .concat(surfaces.records.buffer)
             .flatMap((buffer) => (buffer instanceof ArrayBuffer ? [buffer] : [])),
     ),

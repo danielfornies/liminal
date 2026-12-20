@@ -2,7 +2,10 @@ import { Color, type Vector3, type Vector4 } from 'three';
 import { type SharedUniforms, vectorsOf } from '../materials/sharedUniforms';
 import { lightColor, lightLevel } from '../shared/lightBehavior';
 import { smoothstep } from '../shared/math';
+import type { Vec3 } from '../types/geometry';
 import type { Spot } from '../types/lights';
+import type { SwingOf } from './FixtureLights';
+import { swungPoint } from './weather/swing';
 
 /** A spot and the light seed of the chunk it belongs to, so it flickers in step with its lamp. */
 export type SeededSpot = { spot: Spot; seed: number };
@@ -39,6 +42,19 @@ const anchorOf = (spot: Spot, eye: Vector3): [number, number, number] => {
 };
 
 /**
+ * Where a cone's apex is now. The shader's cone shines straight down, so a swinging lamp's cone is moved to
+ * land where its tilted beam would: under the point of the floor beneath it, swung with the lamp.
+ */
+const coneApexOf = (spot: Extract<Spot, { kind: 'cone' }>, swing: SwingOf): Vec3 => {
+    const { apex, hang } = spot;
+    if (!hang) return apex;
+
+    const tilt = swing(hang);
+    const [x, , z] = swungPoint([apex[0], spot.bottom, apex[2]], hang.pivot, tilt);
+    return [x, swungPoint(apex, hang.pivot, tilt)[1], z];
+};
+
+/**
  * Hands the shader the spots nearest the eye, a fixed number of them (see `spotCount`), packed four
  * vectors each, with their lamps' flicker and the daylight applied to their strength.
  */
@@ -50,8 +66,11 @@ export class SpotLights {
         this.vectors = vectorsOf(shared.u_spots);
     }
 
-    /** Packs the spots nearest `eye`; `power`, from 0 to 1, dims those lamps light, as when the power fails. */
-    update(eye: Vector3, spots: SeededSpot[], seconds: number, power = 1): void {
+    /**
+     * Packs the spots nearest `eye`, swinging those whose lamps hang as `swing` says; `power`, from 0 to 1, dims
+     * those lamps light, as when the power fails.
+     */
+    update(eye: Vector3, spots: SeededSpot[], seconds: number, swing: SwingOf, power = 1): void {
         const count = this.vectors.length / 4;
         const ranked = spots
             .map((entry) => {
@@ -70,12 +89,13 @@ export class SpotLights {
                     candidate.entry,
                     candidate.weight * (candidate.entry.spot.kind === 'shaft' ? 1 : power),
                     seconds,
+                    swing,
                 );
             else this.vectors[index * 4 + 2].set(0, 0, 0, -1);
         }
     }
 
-    private pack(index: number, { spot, seed }: SeededSpot, weight: number, seconds: number): void {
+    private pack(index: number, { spot, seed }: SeededSpot, weight: number, seconds: number, swing: SwingOf): void {
         const [first, second, light, fourth] = this.vectors.slice(index * 4, index * 4 + 4);
         const color = this.color;
         switch (spot.kind) {
@@ -89,7 +109,7 @@ export class SpotLights {
                 break;
             }
             case 'cone': {
-                const [x, y, z] = spot.apex;
+                const [x, y, z] = coneApexOf(spot, swing);
                 const drop = Math.max(0.3, y - spot.bottom);
                 const slope = spot.radius / drop;
                 first.set(x, y, z, spot.bottom);

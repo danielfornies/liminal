@@ -44,11 +44,13 @@ import { SpotLights } from './rendering/SpotLights';
 import { WaterRipples } from './rendering/WaterRipples';
 import type { Strike } from './rendering/weather/Lightning';
 import type { SteamingPool } from './rendering/weather/PoolMist';
+import { swingTilt } from './rendering/weather/swing';
 import { WeatherRig } from './rendering/weather/WeatherRig';
 import { dampFactor } from './shared/math';
 import { hash, randomSeed, SeededRandom, seedFromText } from './shared/random';
 import type { Door } from './types/doors';
 import type { Vec2, Vec3 } from './types/geometry';
+import type { Hang } from './types/lights';
 import type { SoundEmitter } from './types/samples';
 import type { WeatherState } from './types/weather';
 import type { Bed, ChunkCoordinates, ChunkRecord, FootstepSurface, Spawn, Stance, ZoneId } from './types/world';
@@ -607,7 +609,7 @@ export class App {
         this.castersVersion = this.streamer.version;
         const atmosphereBudget = this.options.debugView ? Number.POSITIVE_INFINITY : 3;
         this.atmosphere.update(deltaSeconds, this.camera, atmosphereBudget, castersMoved, sky.traits);
-        this.lightLamps(focus);
+        this.lightLamps(focus, sky);
         this.stirWeather(deltaSeconds, sky, focus);
         this.checkExit(focus);
         this.followLevel(deltaSeconds);
@@ -640,15 +642,27 @@ export class App {
         this.audio.peal({ meters, pan, open: this.atmosphere.open });
     }
 
-    /** Lights the lamps and the shapes they throw near `focus`, dimmed where an uneasy moment cuts the power. */
-    private lightLamps(focus: Vec2): void {
+    /**
+     * Lights the lamps and the shapes they throw near `focus`, swinging those that hang in the wind under `sky`,
+     * dimmed where an uneasy moment cuts the power.
+     */
+    private lightLamps(focus: Vec2, sky: WeatherNow): void {
         const around = this.streamer.around(focus);
         const fixtures = around.flatMap((chunk) =>
             chunk.fixtures.map((fixture) => ({ fixture, seed: chunk.flickerSeed })),
         );
-        this.fixtureLights.update(this.camera.position, fixtures, this.seconds, (position) => this.powerAt(position));
+        const weather = {
+            seconds: this.seconds,
+            veer: sky.veer,
+            gustiness: sky.traits.gustiness,
+            wind: sky.traits.wind,
+        };
+        const swing = (hang: Hang) => swingTilt(hang, weather, this.atmosphere.windAt([hang.pivot[0], hang.pivot[2]]));
+        this.fixtureLights.update(this.camera.position, fixtures, this.seconds, swing, (position) =>
+            this.powerAt(position),
+        );
         const spots = around.flatMap((chunk) => chunk.spots.map((spot) => ({ spot, seed: chunk.flickerSeed })));
-        this.spotLights.update(this.camera.position, spots, this.seconds, this.uneaseEffects.power);
+        this.spotLights.update(this.camera.position, spots, this.seconds, swing, this.uneaseEffects.power);
     }
 
     /** The pools near `focus` whose places steam, and how thickly, nearest first. */

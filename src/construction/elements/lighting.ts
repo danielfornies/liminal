@@ -305,12 +305,13 @@ const addFitting = (context: ChunkContext, look: LampLook, center: Vec3, size: n
 
 /**
  * A pendant hung from the ceiling to `globeHeight`, in its zone's fitting: an opal globe in the baths, a
- * lantern in the grand halls, a ring of light in the megastructure.
+ * lantern in the grand halls, a ring of light in the megastructure. It swings a little from its ceiling rose.
  */
 export const addPendant = (context: ChunkContext, [x, z]: Vec2, globeHeight: number): void => {
     const look = lampsOf(context.info.record.zone).pendant;
     const top = context.ceilingHeight;
     const { mesh } = context;
+    const hook = top - 0.06;
     mesh.lathe(
         look.frame,
         [x, top - 0.06, z],
@@ -324,13 +325,15 @@ export const addPendant = (context: ChunkContext, [x, z]: Vec2, globeHeight: num
         16,
     );
     const glow = look.glow ?? 'globe';
-    const reach = addFitting(context, look, [x, globeHeight, z], 0.3, glow);
-    mesh.tube('metalDark', [x, reach, z], [x, top - 0.06, z], 0.012, 6);
     const color = look.glow ? glowColorOf(look.glow) : fixtureLights.pendant.color;
-    context.addLight([x, globeHeight - 0.2, z], {
-        color,
-        candela: fixtureLights.pendant.candela,
-        behavior: steadyLight,
+    context.hanging({ pivot: [x, hook, z], length: hook - globeHeight }, () => {
+        const reach = addFitting(context, look, [x, globeHeight, z], 0.3, glow);
+        mesh.tube('metalDark', [x, reach, z], [x, hook, z], 0.012, 6);
+        context.addLight([x, globeHeight - 0.2, z], {
+            color,
+            candela: fixtureLights.pendant.candela,
+            behavior: steadyLight,
+        });
     });
 };
 
@@ -341,7 +344,10 @@ export type BulbOptions = {
     material?: MaterialKey;
     candela?: number;
     state?: FixtureState;
-    /** Hangs the bulb from a cable up to this height; without it the bulb is fixed where it is. */
+    /**
+     * Hangs the bulb from a cable up to this height, swinging in the wind; without it the bulb is fixed where
+     * it is.
+     */
     cableTop?: number;
 };
 
@@ -358,14 +364,19 @@ export const addBulb = (context: ChunkContext, [x, y, z]: Vec3, options: BulbOpt
         if (options.cableTop !== undefined && options.cableTop > reach)
             context.mesh.tube('metalDark', [x, reach, z], [x, options.cableTop, z], 0.008, 4);
     };
-    if (state === 'dead') {
-        draw('glass');
-        return;
-    }
-    addGlow(
-        context,
-        material,
-        { behavior: behaviorOf(state), lightPosition: [x, y - 0.2, z], candela: options.candela ?? 6 },
-        draw,
-    );
+    const light = () => {
+        if (state === 'dead') {
+            draw('glass');
+            return;
+        }
+        addGlow(
+            context,
+            material,
+            { behavior: behaviorOf(state), lightPosition: [x, y - 0.2, z], candela: options.candela ?? 6 },
+            draw,
+        );
+    };
+    const { cableTop } = options;
+    if (cableTop === undefined) light();
+    else context.hanging({ pivot: [x, cableTop, z], length: cableTop - y }, light);
 };

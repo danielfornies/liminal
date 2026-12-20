@@ -14,7 +14,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `FixtureLights.ts`, `SpotLights.ts` | Real point lights for the nearest fixtures, and light in shapes: shafts, cones, pools and fans |
 | `PointReach.ts` | How far each point light gets past the walls, drawn once a frame into a tile around the lamp |
 | `PlanarReflection.ts`, `WaterRipples.ts` | The floor's one shared reflection, and the water's ripples, splashes and the wake of a wader |
-| `weather/` | Wind, the weather laid over the air, lightning, particles, the cover map, rain splashes, pool mist |
+| `weather/` | Wind, the weather laid over the air, lightning, particles, the cover map, rain splashes, pool mist, swinging lamps |
 | `Glimpse.ts` | The figure at the edge of sight |
 | `quality.ts` | The quality presets: `geometryDetail`, `particles` and the rest |
 | `ShaderWarmer.ts` | Compiles a room's shaders before it is shown, so it never freezes the frame it appears in |
@@ -240,6 +240,11 @@ and showers come and go with it:
   `weather/WeatherRig.ts`). It is 0 where no rain falls near, and then surfaces skip all of this.
 - **Sway**: foliage leans and flutters with each gust, more the higher it stands and the more exposed to the
   wind its place is (`sway`).
+- **Swinging lamps**: a lamp hung on a cable or a rod leans away from the wind and swings to and fro at its
+  own pendulum rate, slowly on a long cable and quickly on a short one. Indoors a draught stirs it a little.
+  Its point light and its cone of light swing with it, so its pool of light slides over the floor and
+  walls beneath (`weather/swing.ts`). The shader swings the lamp's batch and `FixtureLights` the light, with
+  the same function and the same wind sampled at the lamp's hook.
 - **Clouds** ride the wind's heading, idling in a calm and racing in a gale, a little faster over exposed
   places, and swelling slowly with the gusts. They reshape as they go: billows part and merge, and whole
   banks build and thin away. The mist banks along the horizon ride the same wind (`cloudConfig` in

@@ -61,6 +61,8 @@ const meanColor = ({ pixels, isColor }: PixelImage): Color => {
  */
 export class MaterialLibrary {
     private readonly materials = new Map<MaterialKey, Material>();
+    /** The materials of lamps that swing on their cables: see `rendering/weather/swing.ts`. */
+    private readonly hangingMaterials = new Map<MaterialKey, Material>();
     /** Each texture recipe baked so far, keyed by the recipe, holding nothing where it made no textures. */
     private readonly textures = new Map<unknown, GpuTextures | undefined>();
     /** Each texture's mean colour, by the same keys as `textures`. */
@@ -100,11 +102,13 @@ export class MaterialLibrary {
         }
     }
 
-    get(key: MaterialKey): Material {
-        let material = this.materials.get(key);
+    /** The material for `key`, shared; one that is `hanging` swings its geometry about the hooks it carries. */
+    get(key: MaterialKey, hanging = false): Material {
+        const made = hanging ? this.hangingMaterials : this.materials;
+        let material = made.get(key);
         if (!material) {
-            material = this.create(key);
-            this.materials.set(key, material);
+            material = this.create(key, hanging);
+            made.set(key, material);
         }
         return material;
     }
@@ -142,26 +146,29 @@ export class MaterialLibrary {
         for (const { material, base } of this.daylightMaterials) material.color.copy(base).multiplyScalar(level);
     }
 
-    /** The material for a batch slot. An animated slot gets a fresh instance, returned as `animated` too. */
-    instantiate(slot: BatchSlot, seed: number): { material: Material; animated?: AnimatedMaterial } {
+    /**
+     * The material for a batch slot, `hanging` if its batch swings. An animated slot gets a fresh instance,
+     * returned as `animated` too.
+     */
+    instantiate(slot: BatchSlot, seed: number, hanging = false): { material: Material; animated?: AnimatedMaterial } {
         const behavior = slot.animation;
         const spec: MaterialSpec = materialCatalog[slot.material];
-        if (!behavior || !isAnimated(behavior)) return { material: this.get(slot.material) };
+        if (!behavior || !isAnimated(behavior)) return { material: this.get(slot.material, hanging) };
 
         if (spec.kind === 'emissive') {
-            const material = this.createEmissive(slot.material, spec);
+            const material = this.createEmissive(slot.material, spec, hanging);
             const brightness = spec.luminance;
             const apply = (level: number, color: number) =>
                 material.color.setHex(color).multiplyScalar(brightness * level);
             return { material, animated: { material, behavior, seed, color: new Color(spec.color).getHex(), apply } };
         }
         if (spec.kind === 'volume') {
-            const material = createVolumeMaterial(spec, this.shared);
+            const material = createVolumeMaterial(spec, this.shared, hanging);
             const apply = (level: number, color: number) =>
                 material.glow.value.setHex(color).multiplyScalar(spec.intensity * level);
             return { material, animated: { material, behavior, seed, color: new Color(spec.color).getHex(), apply } };
         }
-        return { material: this.get(slot.material) };
+        return { material: this.get(slot.material, hanging) };
     }
 
     /** A material for one beam of light, which knows the box it fills. `origin` is its chunk's world corner. */
@@ -171,19 +178,19 @@ export class MaterialLibrary {
         return createBeamMaterial(spec, this.shared, beam, origin);
     }
 
-    private create(key: MaterialKey): Material {
+    private create(key: MaterialKey, hanging: boolean): Material {
         const spec: MaterialSpec = materialCatalog[key];
         switch (spec.kind) {
             case 'standard':
-                return this.createStandard(key, spec);
+                return this.createStandard(key, spec, hanging);
             case 'emissive':
-                return this.registerDaylight(spec, this.createEmissive(key, spec));
+                return this.registerDaylight(spec, this.createEmissive(key, spec, hanging));
             case 'glass':
-                return createGlass(spec, this.shared);
+                return createGlass(spec, this.shared, hanging);
             case 'water':
                 return createWaterMaterial(spec, this.shared);
             case 'volume':
-                return createVolumeMaterial(spec, this.shared);
+                return createVolumeMaterial(spec, this.shared, hanging);
         }
     }
 
@@ -252,12 +259,16 @@ export class MaterialLibrary {
         this.baking.get(recipe)?.waiting.push(give);
     }
 
-    private createStandard(key: MaterialKey, spec: StandardSpec): SurfaceMaterial | PhysicalSurfaceMaterial {
+    private createStandard(
+        key: MaterialKey,
+        spec: StandardSpec,
+        hanging: boolean,
+    ): SurfaceMaterial | PhysicalSurfaceMaterial {
         const { clearcoat, iridescence } = spec;
         const material =
             clearcoat || iridescence
-                ? new PhysicalSurfaceMaterial(spec, this.shared)
-                : new SurfaceMaterial(spec, this.shared);
+                ? new PhysicalSurfaceMaterial(spec, this.shared, hanging)
+                : new SurfaceMaterial(spec, this.shared, hanging);
         material.color.set(spec.color ?? 0xffffff);
         material.roughness = spec.roughness ?? 1;
         material.metalness = spec.metalness ?? 0;
@@ -286,11 +297,11 @@ export class MaterialLibrary {
         return material;
     }
 
-    private createEmissive(key: MaterialKey, spec: EmissiveSpec): HazedMaterial {
+    private createEmissive(key: MaterialKey, spec: EmissiveSpec, hanging: boolean): HazedMaterial {
         const material = new HazedMaterial(
             this.shared,
             { color: new Color(spec.color).multiplyScalar(spec.luminance) },
-            spec.fan,
+            { fan: spec.fan, hanging },
         );
         this.paint(key, spec, ({ map }) => {
             material.map = map;
@@ -306,8 +317,8 @@ export class MaterialLibrary {
 }
 
 /** Glass: a glossy surface seen through, lit and hazed as every surface is. */
-const createGlass = (spec: GlassSpec, shared: SharedUniforms): SurfaceMaterial => {
-    const glass = new SurfaceMaterial({ kind: 'standard' }, shared);
+const createGlass = (spec: GlassSpec, shared: SharedUniforms, hanging: boolean): SurfaceMaterial => {
+    const glass = new SurfaceMaterial({ kind: 'standard' }, shared, hanging);
     glass.color.set(spec.color);
     glass.roughness = 0.05;
     glass.metalness = 0;

@@ -856,13 +856,17 @@ const escapeWell: Archetype = {
         const frame = axisFrame(preferredAxis(context));
         washingLines(context, frame, [random.range(5, 11)]);
         const top = Math.min(context.ceilingHeight, 12);
-        addBulb(context, [size / 2, 3.2, size / 2], {
+        const bulb: Vec3 = [size / 2, 3.2, size / 2];
+        addBulb(context, bulb, {
             material: 'bulbWarm',
             candela: 16,
             cableTop: top,
             state: random.chance(0.3) ? 'flickering' : 'lit',
         });
-        addLightCone(context, [size / 2, 3.1, size / 2], 3, { behavior: { kind: 'steady' }, candela: 10 });
+        // The cone of light swings with the bulb on its long cable.
+        context.hanging({ pivot: [bulb[0], top, bulb[2]], length: top - bulb[1] }, () =>
+            addLightCone(context, [bulb[0], bulb[1] - 0.1, bulb[2]], 3, { behavior: { kind: 'steady' }, candela: 10 }),
+        );
         const decay = random.chance(0.3) ? randomPropDecay(random) : undefined;
         scatterIn(context, innerRect(context, 2.4), 6, 0.7, (position) => {
             const kind = random.weighted({ bin: 2, crates: 1.5, bags: 1.5, drum: 1.2, chair: 1 });

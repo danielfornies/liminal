@@ -33,6 +33,9 @@ directory holds the pieces it is made from.
   signature is `(context, placement: PropPlacement, …options)`.
 - **Name materials by `MaterialKey`.** Each chunk merges into one mesh per material, so draw calls stay low
   however cluttered a room gets.
+- **Hang a lamp from its hook.** `context.hanging({ pivot, length }, draw)` draws a lamp that swings in the
+  wind, with the lights and cones it adds. Its parts go into a batch per material of their own, each vertex
+  carrying the hook. `addBulb` with a `cableTop` and `addPendant` already hang theirs.
 - **Scale curves with the quality.** `MeshBatcher` scales its curve segments by the quality preset's
   `geometryDetail`, and caches prepared shapes, since rooms repeat the same chair or cabinet dozens of times.
   Use its primitives instead of building `BufferGeometry` by hand.

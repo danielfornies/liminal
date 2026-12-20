@@ -22,13 +22,20 @@ export type LightBehavior =
 export const steadyLight = { kind: 'steady' } as const satisfies LightBehavior;
 
 /**
+ * The hook a hanging lamp swings from, `pivot`, and the length of its cable down to the lamp, which sets how
+ * slowly it swings. Chunk coordinates while building, world ones once built. See `rendering/weather/swing.ts`.
+ */
+export type Hang = { pivot: Vec3; length: number };
+
+/**
  * Light thrown onto surfaces in a shape, as a point light cannot: the patch a beam lands in, the pool under
  * a hooded lamp, the light of lamps under water. Chunk coordinates while building, world ones once built.
  *
  * - `shaft`: daylight or moonlight falling through the opening `rect` at height `top`, sliding by `shear`
  *   metres for every metre it falls, down to `bottom`. The opening's glazing bars, `grid` panes across,
  *   stand at `barHeight` and cast their shadows into the patch. `level` is its irradiance where it lands.
- * - `cone`: a hooded lamp at `apex` shining straight down, `radius` wide where it reaches `bottom`.
+ * - `cone`: a hooded lamp at `apex` shining straight down, `radius` wide where it reaches `bottom`; swinging
+ *   with the wind where it `hang`s.
  * - `flood`: a work lamp at `apex` aimed along the unit `axis`, its beam widening by `spread` metres for
  *   every metre it travels, out to `reach`: it throws a soft-edged patch onto whatever it is aimed at.
  * - `pool`: lamps every 3 m round the walls of the pool `rect`, at height `lamps`, under water standing
@@ -57,6 +64,7 @@ export type Spot =
           color: number;
           candela: number;
           behavior: LightBehavior;
+          hang?: Hang;
       }
     | {
           kind: 'flood';
