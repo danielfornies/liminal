@@ -242,6 +242,20 @@ const layRing = (carver: Carver, style: PlanStyle, anchors: readonly CellRect[])
 };
 
 /**
+ * On the chunk's own floor, the stairs to its raised openings stand in corridor, never cut off by a room:
+ * returns the stairwells that must join the rest. A margin round each keeps the plan's walls clear of the
+ * stair, never flush with a landing's end. A stair solid to the floor, margin and all, is no way through.
+ */
+const layStairs = (context: ChunkContext, grid: PlanGrid, options: PlanOptions): CellRect[] => {
+    if (options.entrances === false) return [];
+
+    const margins = context.stairwells.map((rect) => toCells(expandRect(rect, 0.25)));
+    const solid = context.stairwells.map((rect) => context.solidStairs.includes(rect));
+    for (const [index, margin] of margins.entries()) if (solid[index]) grid.fill(margin, spaces.stair);
+    return margins.filter((_, index) => !solid[index]);
+};
+
+/**
  * Lays out a floor on the plan grid: a corridor network reaching every opening (and every anchor), rooms
  * cut from the blocks between the corridors, and the doors between them. Nothing is built yet; see
  * `buildFloorPlan`.
@@ -253,10 +267,7 @@ export const layFloorPlan = (context: ChunkContext, style: PlanStyle, options: P
     const carver: Carver = { grid, pieces: [], width, random };
     const entrances = options.entrances === false ? [] : entrancesOf(context, random, width);
     const layout = random.weighted(style.layouts);
-    // On the chunk's own floor, the stairs to its raised openings stand in corridor, never cut off by a room.
-    // A margin round each keeps the plan's walls clear of the stair, never flush with a landing's end.
-    const stairwells = options.entrances === false ? [] : context.stairwells.map((rect) => expandRect(rect, 0.25));
-    const anchors = [...(options.anchors ?? []), ...stairwells].map(toCells);
+    const anchors = [...(options.anchors ?? []).map(toCells), ...layStairs(context, grid, options)];
     const halls = (options.halls ?? []).map(toCells);
     for (const hall of halls) grid.fill(hall, spaces.corridor);
     let core: FloorPlan['core'];

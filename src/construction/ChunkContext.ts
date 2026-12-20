@@ -235,6 +235,10 @@ export class ChunkContext {
      * keeps out, as its furniture keeps out of what placement holds.
      */
     readonly stairwells: Rect[] = [];
+    /** The stairwells whose stair is solid to the floor, walked onto only at its foot, never through. */
+    readonly solidStairs: Rect[] = [];
+    /** Where each stair cut into the walls to a raised opening, by the opening's side, is stepped onto. */
+    readonly stairFeet: Partial<Record<Side, Vec2>> = {};
     readonly ceilingHoles: Rect[] = [];
     /**
      * Floor that must stay walkable whatever is placed later, even what is set down by checking the floor
@@ -289,7 +293,7 @@ export class ChunkContext {
             hash(roomSeed, coordinates.x, coordinates.z, record.archetype, record.variant),
         );
         this.placement = new Placement(info.edges);
-        for (const corner of cornerReservations(info)) this.placement.reserve(corner);
+        for (const corner of cornerReservations(info)) this.placement.reserveCorner(corner);
         this.terrain = {
             ...(info.ground ? { ground: info.ground } : {}),
             seed: worldSeed,

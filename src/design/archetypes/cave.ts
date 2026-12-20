@@ -636,6 +636,10 @@ const rockfall: Archetype = {
     },
 };
 
+/** How far a crack stops short of the walls: a short one to be walked round, else only the walls' thickness. */
+const shortCrackInset = 2.4;
+export const crackInset = (short: boolean) => (short ? shortCrackInset : worldConfig.wallHalfThickness);
+
 /** The outline of a long crack: its two sides wandering as they run along `frame`, `width` apart at `across`. */
 export const crackOutline = (
     context: ChunkContext,
@@ -655,12 +659,17 @@ export const crackOutline = (
     return [...left, ...right.reverse()];
 };
 
-/** Where a crack of `width` can run clear across a chamber without cutting any of its openings, if anywhere. */
+/**
+ * Where a crack of `width` runs across a chamber: wall to wall where it cuts none of the openings, else
+ * stopping short of the walls (`short`) to be walked round. Either way it keeps clear of the stairs.
+ */
 export const crackPlace = (
     context: ChunkContext,
     width: number,
-): { frame: ReturnType<typeof axisFrame>; across: number } | undefined => {
+): { frame: ReturnType<typeof axisFrame>; across: number; short: boolean } => {
     const { random, size } = context;
+    const clearOfStairs = (frame: AxisFrame, at: number, inset: number) =>
+        context.clearOfStairs(boundsOf([frame.point(inset, at - 0.6), frame.point(size - inset, at + width + 0.6)]));
     const preferred = preferredAxis(context);
     for (const axis of random.chance(0.5)
         ? [preferred, preferred === 'x' ? 'z' : 'x']
@@ -672,10 +681,17 @@ export const crackPlace = (
             return span ? [span] : [];
         });
         const tried = Array.from({ length: 12 }, () => random.range(4, size - 4 - width));
-        const across = tried.find((at) => spans.every(([from, to]) => at + width < from - 0.6 || at > to + 0.6));
-        if (across !== undefined) return { frame, across };
+        const across = tried.find(
+            (at) =>
+                spans.every(([from, to]) => at + width < from - 0.6 || at > to + 0.6) && clearOfStairs(frame, at, 0),
+        );
+        if (across !== undefined) return { frame, across, short: false };
     }
-    return undefined;
+    const frame = axisFrame(preferredAxis(context));
+    let across = random.range(4, size - 4 - width);
+    for (let attempt = 0; attempt < 8 && !clearOfStairs(frame, across, shortCrackInset); attempt++)
+        across = random.range(4, size - 4 - width);
+    return { frame, across, short: true };
 };
 
 /**
@@ -710,14 +726,11 @@ const chasm: Archetype = {
         const roof = random.range(7.5, 10);
         context.raiseCeiling(roof + 1.2);
         const width = random.range(3.2, 4.4);
-        const place = crackPlace(context, width);
-        // Where no crack can run wall to wall without cutting an opening, it stops short and is walked round.
-        const frame = place?.frame ?? axisFrame(preferredAxis(context));
-        const across = place?.across ?? random.range(4, size - 4 - width);
+        const { frame, across, short } = crackPlace(context, width);
         const bridgeAt = random.range(5, size - 5);
         const hub = frame.point(bridgeAt, across + width / 2);
         const trails = layTrails(context, hub, 0.9);
-        const outline = crackOutline(context, frame.point, across, width, place ? worldConfig.wallHalfThickness : 2.4);
+        const outline = crackOutline(context, frame.point, across, width, crackInset(short));
         addFissure(context, outline, {
             depth: random.range(32, 40),
             wall: wetOf(context),
@@ -736,7 +749,7 @@ const chasm: Archetype = {
                 roof,
             },
             ...clearings([rectKeepout(boundsOf(outline), 1.2), discKeepout(from, 1.7), discKeepout(to, 1.7)], 4.5),
-            ...clearings(chasmLips(frame, size, across, width, !place), 3.2),
+            ...clearings(chasmLips(frame, size, across, width, short), 3.2),
             ...passagesAlong(trails, 1.2, 3.4),
         ]);
         for (const end of [from, to]) {

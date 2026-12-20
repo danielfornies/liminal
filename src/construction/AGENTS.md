@@ -139,6 +139,12 @@ levels:
   down. The archetype then builds the room below in a lowered frame.
 - `levels.ts`: balconies under raised openings, stair towers of stacked switchbacks, galleries tier over
   tier, and outdoor terraces with their retaining walls.
+- `carvedStairs.ts`: stairs cut into the room's mass rather than set before a wall. A flight climbs in a lane
+  between the wall and a solid cheek to a landing that is mass all the way down. It runs beside the opening,
+  round the corner on the next wall, or doubles back on itself round a spine. The cheek rakes a parapet's
+  height over the steps, or closes over them as a tunnel. In a room built round its climb, a flight out in the
+  room, between cheeks, may rise onto a bridge across to the opening instead. A cut stair keeps off the floor
+  before every other raised opening, where that opening's stair tower would stand if nothing else reaches it.
 - `galleries.ts`: a balcony along chosen walls of a tall room, guarded along the well's edge, on piers,
   reached by a switchback.
 - `decks.ts`: a deck-access block. It has a building mass against one side, with open walkways stacked along
@@ -281,7 +287,9 @@ and builds it:
    - a *warren* of narrow service passages.
 
    Every opening of the chunk gets a short vestibule joined to the nearest corridor, and stray corridor
-   pieces are joined up.
+   pieces are joined up. The stairwells stand in corridor too. A stair cut into the walls is solid to the
+   floor, so it is laid first as a cell of its own (`spaces.stair`): no wall crosses it, and a corridor only
+   reaches its foot, never runs through it.
 2. **Rooms** fill the blocks left between corridors, in rows facing the corridor. A deep block gets a second
    row, reached through the first (inner rooms) or from a back corridor. Slivers become alcoves or sealed
    space.

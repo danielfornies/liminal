@@ -37,7 +37,7 @@ turning to face things and `layTrails`. Helpers for furnishing floor plans are i
 
 Rooms on open ground that fill up with obstacles, such as the forest and the fair, first wind a trail from
 every opening to a hub with `layTrails`. The trail is kept clear, so no tree or stall can cut one way in off
-from another.
+from another. A trail to a raised opening starts at the foot of the stair cut up to it (`context.stairFeet`).
 
 ## Some places at the edges of the map
 
@@ -202,12 +202,21 @@ never cuts one opening off from another. None of them climb (`takesStairs: false
 
 - **Climbing.** The lower room climbs where the rise is at most `maximumRise`. The opening sits high in its
   wall, at the upper floor, with a sill beneath it.
-  - **Every indoor room climbs in place**, before it is built (`climbToRaisedOpenings` in `levels.ts`). A
-    balcony goes up under the opening, with a stair tower against the wall (`addWallTower`), and the room
-    builds round them (`context.stairwells` keeps columns and walls off it).
+  - **Every indoor room climbs in place**, before it is built (`climbToRaisedOpenings` in `levels.ts`), and
+    the room builds round its stair (`context.stairwells` keeps columns and walls off it). Most rooms whose
+    stairs have solid steps cut them into their own walls, as often as their zone does and from its own
+    mass (`carvings` in `levels.ts`; `construction/elements/carvedStairs.ts`):
+    - a flight between the wall and a solid cheek, up to a landing of solid mass before the opening;
+    - the same flight climbing through a tunnel in the mass, a bulb hanging in it;
+    - in a stair hall only, a flight out in the room between cheeks, rising onto a bridge across to the
+      opening, since only a room built round its climb leaves the floor beneath a bridge free.
+
+    The rest, and any opening no cut fits, get a balcony under the opening and a stair tower against the
+    wall (`addWallTower`). The stair halls and the balcony baths cut their stairs the same way.
   - **Rooms built to climb** (`connector`) turn up there now and then (`connectorChance`). Each one's stair
     leads to a real doorway, never to a blind balcony. They are:
-    - a **stair hall** in the zone's own finish;
+    - a **stair hall** in the zone's own finish, where the zone has no climbing room of its own; the spa,
+      brutalist and megastructure zones build one among theirs too (`sharedConnectors` in `index.ts`);
     - the brutalist **monolith stair** and **gallery atrium**;
     - the hotel's **spiral** and **ballroom galleries**;
     - the megastructure's **stair canyon** and the spa's **balcony baths**;

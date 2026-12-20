@@ -41,8 +41,8 @@ import { rectAround } from '../../shared/rect';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
-import { beastAmong, chasmLips, crackOutline, crackPlace } from './cave';
-import { askew, axisFrame, layTrails, preferredAxis, randomTurns, type Trail } from './recipes';
+import { beastAmong, chasmLips, crackInset, crackOutline, crackPlace } from './cave';
+import { askew, layTrails, randomTurns, type Trail } from './recipes';
 
 /** The rock that pairs with each canyon wall finish in the tiers above it. */
 const companion: Partial<Record<MaterialKey, MaterialKey>> = {
@@ -752,14 +752,12 @@ const ropeGorge: Archetype = {
     build: (context) => {
         const { random, size } = context;
         const width = random.range(3, 4);
-        const place = crackPlace(context, width);
-        const frame = place?.frame ?? axisFrame(preferredAxis(context));
-        const across = place?.across ?? random.range(4, size - 4 - width);
+        const { frame, across, short } = crackPlace(context, width);
         const bridgeAt = random.range(5, size - 5);
         const hub = frame.point(bridgeAt, across + width / 2);
         const trails = layTrails(context, hub, 0.8);
         const strata = strataOf(context);
-        const outline = crackOutline(context, frame.point, across, width, place ? worldConfig.wallHalfThickness : 2.4);
+        const outline = crackOutline(context, frame.point, across, width, crackInset(short));
         addFissure(context, outline, {
             depth: random.range(9, 13),
             wall: strata[0],
@@ -770,7 +768,7 @@ const ropeGorge: Archetype = {
         addPlankBridge(context, from, to, 1.2, 'rope');
         const feet = cutSlot(context, [
             ...trailKeepouts(trails, 1.25),
-            ...chasmLips(frame, size, across, width, !place),
+            ...chasmLips(frame, size, across, width, short),
             discKeepout(from, 1.7),
             discKeepout(to, 1.7),
             rectKeepout(boundsOf(outline), 0.3, true),

@@ -18,6 +18,11 @@ export const spaces = {
     outside: -3,
     /** An open court seen through glass, entered by nobody. */
     lightwell: -4,
+    /**
+     * A stair solid to the floor, walked onto only at its foot. Once laid it stays: no corridor runs through
+     * it, and only a room is walled off from it.
+     */
+    stair: -5,
 } as const;
 
 /** Cells `[i0, i1) × [j0, j1)`: `i` counts along x, `j` along z. */
@@ -92,6 +97,7 @@ export class PlanGrid {
 
     set(i: number, j: number, space: number): void {
         if (i < 0 || j < 0 || i >= planCells || j >= planCells) return;
+        if (this.cells[j * planCells + i] === spaces.stair) return;
         this.cells[j * planCells + i] = space;
     }
 

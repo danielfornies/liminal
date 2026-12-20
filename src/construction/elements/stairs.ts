@@ -10,6 +10,12 @@ import { addEdgeGuard, addSlab, type GuardOptions, orientedRect, polar } from '.
 /** The steepest rise of one step, in metres: every flight splits its climb into steps no taller. */
 const maximumRise = 0.18;
 
+/** How many steps a flight climbing `rise` metres takes. */
+const stepCount = (rise: number): number => Math.max(1, Math.ceil(Math.abs(rise) / maximumRise));
+
+/** How far a straight flight climbing `rise` metres runs, on treads `tread` deep. */
+export const flightLength = (rise: number, tread = 0.3): number => stepCount(rise) * tread;
+
 /**
  * How a stair is made, beyond its outline: `block` steps of solid mass; `nosed` the same with a strip of
  * `trim` along each nosing; `runner` with a carpet of `trim` down the middle of treads and risers; `boxed`
@@ -471,7 +477,7 @@ const addFlightGuards = (context: ChunkContext, options: FlightOptions, length: 
  */
 export const addFlight = (context: ChunkContext, options: FlightOptions): Flight => {
     const tread = options.tread ?? 0.3;
-    const steps = Math.max(1, Math.ceil(Math.abs(options.to - options.from) / maximumRise));
+    const steps = stepCount(options.to - options.from);
     const rise = (options.to - options.from) / steps;
     const support = options.support ?? { kind: 'solid', base: Math.min(options.from, options.to) };
     const form = options.finish?.form ?? 'block';

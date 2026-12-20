@@ -53,6 +53,7 @@ const wallBetween = (
         if (!mouth || !edge || !isVisible(locked, inside)) return 'none';
         return edge.along >= mouth[0] && edge.along < mouth[1] ? 'none' : 'wall';
     }
+    if (a === spaces.stair || b === spaces.stair) return a > 0 || b > 0 ? 'wall' : 'none';
     if (!isVisible(locked, a) && !isVisible(locked, b)) return 'none';
     return a === spaces.lightwell || b === spaces.lightwell ? 'glass' : 'wall';
 };

@@ -140,12 +140,26 @@ export const descenderWeights = (zone: ZoneId): { id: ArchetypeId; weight: numbe
     });
 
 /**
- * Relative odds of each room that climbs to a higher neighbour in `zone`: the zone's own, or else the
- * stair hall indoors and the terraces under the sky, built in the zone's materials.
+ * Zones with climbing rooms of their own that also build a stair hall among them, in their own materials,
+ * its stairs cut into their mass and rising to bridges: its odds against theirs.
+ */
+const sharedConnectors: Partial<Record<ZoneId, Partial<Record<ArchetypeId, number>>>> = {
+    spa: { stairHall: 1.5 },
+    brutalist: { stairHall: 1.5 },
+    megastructure: { stairHall: 1.5 },
+};
+
+/**
+ * Relative odds of each room that climbs to a higher neighbour in `zone`: the zone's own, with any it
+ * shares, or else the stair hall indoors and the terraces under the sky, built in the zone's materials.
  */
 export const connectorWeights = (zone: ZoneId): Partial<Record<ArchetypeId, number>> => {
     const own = typedKeys(archetypes).filter((id) => archetypes[id].zone === zone && isConnector(id));
-    if (own.length) return Object.fromEntries(own.map((id) => [id, archetypes[id].connector ?? 0]));
+    if (own.length)
+        return {
+            ...Object.fromEntries(own.map((id) => [id, archetypes[id].connector ?? 0])),
+            ...sharedConnectors[zone],
+        };
 
     return zones[zone].enclosure === 'outdoor' ? { terraces: 1 } : { stairHall: 1 };
 };

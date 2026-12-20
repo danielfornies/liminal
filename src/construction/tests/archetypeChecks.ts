@@ -396,7 +396,7 @@ const climbingSamples = (id: ArchetypeId): ChunkInfo[] => {
     const zoneChoices: ZoneId[] = outdoor
         ? ['street', 'alley']
         : id === 'stairHall'
-          ? ['service', 'office', 'sauna', 'palace', 'brutalist', 'nightPools', 'parking']
+          ? ['service', 'office', 'sauna', 'palace', 'brutalist', 'nightPools', 'parking', 'spa', 'megastructure']
           : [archetypes[id].zone];
     return seeds.flatMap((seed) =>
         zoneChoices.flatMap((zone, zoneIndex) => {

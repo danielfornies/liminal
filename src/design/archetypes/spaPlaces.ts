@@ -407,6 +407,8 @@ const therapyChannels: Archetype = {
         const waters = random.shuffle(['coldWater', 'tealWater', 'coldWater'] as const);
         for (const [index, across] of acrosses.entries()) {
             const channel = frame.rect([2.6, size - 2.6], [across - 0.5, across + 0.5]);
+            if (!context.clearOfStairs(expandRect(channel, 0.6))) continue;
+
             addPool(context, channel, {
                 depth: 0.4,
                 copingWidth: 0.2,

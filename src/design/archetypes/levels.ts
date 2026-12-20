@@ -1,10 +1,12 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { type Carving, carveClimbs } from '../../construction/elements/carvedStairs';
 import { gallerySides } from '../../construction/elements/galleries';
 import {
     addRingTiers,
     addTerraces,
     type LevelStyle,
     type RaisedOpening,
+    type ReachOptions,
     raisedOpenings,
     reachRaisedOpenings,
     type TerraceStyle,
@@ -15,18 +17,20 @@ import { addPool } from '../../construction/elements/pool';
 import { addSkylight } from '../../construction/elements/structure';
 import { addStreetLamp } from '../../construction/props/cityProps';
 import { edgeOpeningLevel, edgeOpeningTop } from '../../construction/walls';
+import type { MaterialKey } from '../../materials/materialCatalog';
+import { hash, SeededRandom } from '../../shared/random';
 import { expandRect, rectAround, rectsOverlap } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides, type ZoneId } from '../../types/world';
-import { stairLookFor, stairOf } from '../stairLooks';
+import { solidForms, stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { fixtureState, gridCenters } from './recipes';
 
 /**
  * Rooms that climb. Where a wing of the world stands a storey or several above its neighbour, the layout
  * puts a room that climbs on the low side, and the edge between them opens high in its wall: any indoor
- * room with a balcony and a stair tower against that wall, or one built for it: a stair hall, a spa hall
- * ringed by tiers of galleries, terraces under the open sky. Every stair leads to a way on.
+ * room, its stair cut into its walls or set against them under a balcony, or one built for it: a stair hall,
+ * a spa hall ringed by tiers of galleries, terraces under the open sky. Every stair leads to a way on.
  */
 
 const storey = 4.5;
@@ -88,6 +92,50 @@ const levelStyles: Partial<Record<ZoneId, Partial<Omit<LevelStyle, 'guard'>>>> =
     },
 };
 
+/**
+ * How often a zone's rooms cut their stairs into their own mass rather than set them before a wall, the mass
+ * they cut them from, and how often the cut is a tunnel or the stair rises to a bridge across the room.
+ * Only stairs of solid steps are cut; steel and floating ones stand free. A zone not listed takes the
+ * defaults and cuts its stairs from their own sides.
+ */
+type CarvingOdds = { odds: number; mass?: MaterialKey; tunnels: number; bridges: number };
+
+const carvingDefaults: CarvingOdds = { odds: 0.6, tunnels: 0.3, bridges: 0.25 };
+
+const carvings: Partial<Record<ZoneId, Partial<CarvingOdds>>> = {
+    spa: { odds: 0.9, mass: 'spaWall', tunnels: 0.35, bridges: 0.35 },
+    nightPools: { odds: 0.9, mass: 'nightTile', bridges: 0.35 },
+    poolrooms: { odds: 0.95, mass: 'dreamWall', tunnels: 0.5, bridges: 0.35 },
+    service: { mass: 'serviceWall' },
+    office: { odds: 0.5, mass: 'plaster' },
+    hotel: { odds: 0.5, mass: 'woodPanel', tunnels: 0.15 },
+    palace: { odds: 0.7, mass: 'marbleWhite', tunnels: 0.15, bridges: 0.4 },
+    brutalist: { odds: 0.9, mass: 'boardConcrete', tunnels: 0.45, bridges: 0.4 },
+    megastructure: { odds: 0.9, mass: 'megaConcrete', tunnels: 0.4, bridges: 0.45 },
+    amberHalls: { odds: 0.85, mass: 'amberStone' },
+    parking: { odds: 0.7, mass: 'garageConcrete' },
+    sewer: { odds: 0.9, mass: 'sewerBrick', tunnels: 0.5 },
+    cave: { odds: 0.9, mass: 'caveRock', tunnels: 0.4, bridges: 0.15 },
+};
+
+/** Whether and how a room cuts its stairs, drawn from a stream of its own so deciding disturbs nothing else. */
+const carvingFor = (context: ChunkContext, style: LevelStyle): Carving | undefined => {
+    const { info } = context;
+    const random = new SeededRandom(
+        hash(info.sameInEveryWorld ? 0 : info.worldSeed, info.coordinates.x, info.coordinates.z, 'carving'),
+    );
+    const odds = { ...carvingDefaults, ...carvings[info.record.zone] };
+    const form = style.stair.finish?.form ?? 'block';
+    if (!solidForms.some((each) => each === form) || !random.chance(odds.odds)) return undefined;
+
+    return {
+        mass: odds.mass ?? style.stair.sideMaterial ?? style.fascia,
+        cheek: random.chance(odds.tunnels) ? 'tunnel' : 'raking',
+        bridge: random.chance(odds.bridges),
+        random,
+    };
+};
+
 const levelStyleFor = (context: ChunkContext): LevelStyle => {
     const { materials } = context.info.zone;
     const look = stairLookFor(context);
@@ -140,8 +188,37 @@ const lightBalconies = (context: ChunkContext, openings: readonly RaisedOpening[
 };
 
 /**
+ * Reaches the room's raised openings along its walls: by stairs cut into its mass where it cuts them, with a
+ * lamp in each tunnel, and by balconies and stair towers to the rest. A room built round its climb says so
+ * with `bridges`, and its stairs may rise out in it to bridges. Returns the openings it reached.
+ */
+const climbAlongWalls = (
+    context: ChunkContext,
+    style: LevelStyle,
+    options: ReachOptions & { bridges?: boolean } = {},
+): RaisedOpening[] => {
+    const carving = carvingFor(context, style);
+    if (!carving) return reachRaisedOpenings(context, style, options);
+
+    const before = context.stairwells.length;
+    const carved = carveClimbs(context, style, carving, options);
+    for (const lamp of carved.lamps) {
+        const state = fixtureState(
+            carving.random,
+            { flickering: 0.2, dead: 0.15 },
+            context.blackoutAt([lamp[0], lamp[2]]),
+        );
+        addBulb(context, lamp, { state, cableTop: lamp[1] + 0.35 });
+    }
+    const skip = (opening: RaisedOpening) =>
+        (options.skip?.(opening) ?? false) || carved.reached.some((each) => each.side === opening.side);
+    const avoid = [...(options.avoid ?? []), ...context.stairwells.slice(before)];
+    return [...carved.reached, ...reachRaisedOpenings(context, style, { ...options, skip, avoid })];
+};
+
+/**
  * For a room not built to climb, where the layout raised openings in its walls: lifts its ceiling over
- * them and, before the room claims its floor, puts a balcony under each with a stair tower up to it.
+ * them and, before the room claims its floor, climbs to each along its walls (see {@link climbAlongWalls}).
  */
 export const climbToRaisedOpenings = (context: ChunkContext): void => {
     const openings = raisedOpenings(context);
@@ -149,7 +226,7 @@ export const climbToRaisedOpenings = (context: ChunkContext): void => {
 
     const style = levelStyleFor(context);
     raiseOver(context, openings[0].level, Math.max(context.info.zone.ceilingHeight, 3.2));
-    lightBalconies(context, reachRaisedOpenings(context, style, { hug: true }), style);
+    lightBalconies(context, climbAlongWalls(context, style, { hug: true }), style);
 };
 
 /** The lowest raised opening between `low` and `high` metres up, for a room whose own stair can climb that far. */
@@ -165,8 +242,8 @@ export const raisedCeiling = (context: ChunkContext, headroom: number): number =
 };
 
 /**
- * For a room built to climb that reached `reached` by its own stair: balconies and wall towers up to every
- * other raised opening, round what it built.
+ * For a room built to climb that reached `reached` by its own stair: a way along the walls up to every other
+ * raised opening (see {@link climbAlongWalls}), round what it built.
  */
 export const climbToTheRest = (
     context: ChunkContext,
@@ -175,7 +252,7 @@ export const climbToTheRest = (
 ): void => {
     const style = levelStyleFor(context);
     const skip = (opening: RaisedOpening) => reached.some((each) => each.side === opening.side);
-    lightBalconies(context, reachRaisedOpenings(context, style, { hug: true, skip, avoid }), style);
+    lightBalconies(context, climbAlongWalls(context, style, { hug: true, skip, avoid }), style);
 };
 
 /**
@@ -198,7 +275,7 @@ export const planGalleryClimb = (
     return { onGallery, others };
 };
 
-/** Balconies and wall towers up to the raised openings on `wanted` sides, for a room whose own way up failed. */
+/** Ways along the walls up to the raised openings on `wanted` sides, for a room whose own way up failed. */
 export const climbTo = (context: ChunkContext, wanted: readonly Side[]): void =>
     climbToTheRest(
         context,
@@ -218,7 +295,7 @@ const stairHall: Archetype = {
         const openings = raisedOpenings(context);
         const highest = openings[0]?.level ?? storey;
         raiseOver(context, highest, Math.max(context.info.zone.ceilingHeight, 3.6));
-        const reached = reachRaisedOpenings(context, style);
+        const reached = climbAlongWalls(context, style, { bridges: true });
         const hasSun = context.info.zone.atmosphere.sun.intensity > 0;
         const middle = expandRect({ x0: 0, z0: 0, x1: context.size, z1: context.size }, -5.5);
         if (hasSun && context.isClear(middle)) addSkylight(context, middle, { mullionSpacing: 1.2 });
@@ -327,7 +404,7 @@ const balconyBaths: Archetype = {
             stairHall.build(context);
             return;
         }
-        const reached = reachRaisedOpenings(context, style, {
+        const reached = climbAlongWalls(context, style, {
             skip: (opening) => onTier(opening, ring, tiers),
             crowded: ring,
         });

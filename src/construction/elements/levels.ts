@@ -1,6 +1,6 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { rectsOverlap } from '../../shared/rect';
+import { rectsOverlap, unionRect } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side, sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -381,7 +381,7 @@ export const addWallTower = (context: ChunkContext, options: WallTowerOptions): 
 };
 
 /** The end of a wall run at `along` 0 or the chunk's size: the side of the chunk it meets there. */
-const cornerSide = (side: Side, atStart: boolean): Side =>
+export const cornerSide = (side: Side, atStart: boolean): Side =>
     edgeAxis(side) === 'x' ? (atStart ? 'w' : 'e') : atStart ? 'n' : 's';
 
 export type ReachOptions = {
@@ -521,6 +521,50 @@ const hugWalls = (
     return climb !== undefined;
 };
 
+/** The stretch of `opening`'s wall its balcony may take, clear of the corners where another raised one runs. */
+const wallStretch = (
+    context: ChunkContext,
+    opening: RaisedOpening,
+    style: LevelStyle,
+    raisedSides: ReadonlySet<Side>,
+): Vec2 => {
+    const margin = (atStart: boolean) =>
+        raisedSides.has(cornerSide(opening.side, atStart)) ? style.depth + 0.2 : worldConfig.wallHalfThickness + 0.05;
+    return [margin(true), context.size - margin(false)];
+};
+
+/** Where along its wall a stair tower up to `opening` stands, `offset` from the opening's middle. */
+const towerAlong = (opening: RaisedOpening, stretch: Vec2, width: number, offset: number, hand: 1 | -1): number => {
+    const pair = width * 2 + laneGap;
+    const middle = (opening.span[0] + opening.span[1]) / 2;
+    const center = Math.min(stretch[1] - pair / 2 - 0.2, Math.max(stretch[0] + pair / 2 + 0.2, middle + offset));
+    return center - (hand * (width + laneGap)) / 2;
+};
+
+/**
+ * The floor a stair tower up to `opening` stands on before its middle, by either hand: what other climbs
+ * keep off, so the tower still fits where nothing else reaches the opening.
+ */
+export const towerGround = (context: ChunkContext, opening: RaisedOpening, style: LevelStyle): Rect => {
+    const raisedSides = new Set(raisedOpenings(context).map((each) => each.side));
+    const stretch = wallStretch(context, opening, style, raisedSides);
+    const width = style.stair.width;
+    const heights = towerHeights(0, opening.level);
+    const [a, b] = ([1, -1] as const).map((hand) =>
+        towerFootprint(
+            {
+                side: opening.side,
+                along: towerAlong(opening, stretch, width, 0, hand),
+                hand,
+                depth: style.depth,
+                heights,
+            },
+            width,
+        ),
+    );
+    return unionRect(a, b);
+};
+
 /**
  * Reaches each raised opening of the room on foot, highest first: a balcony along the wall beneath it,
  * and a stair tower doubling back up to the balcony from the floor, wherever one fits clear of what is
@@ -536,28 +580,21 @@ export const reachRaisedOpenings = (
     const openings = raisedOpenings(context);
     const raisedSides = new Set([...openings.map((opening) => opening.side), ...(options.crowded ?? [])]);
     const width = style.stair.width;
-    const pair = width * 2 + laneGap;
     const reached: RaisedOpening[] = [];
     for (const opening of openings) {
         if (skip(opening)) continue;
 
         const { side, level, span } = opening;
-        // Keep clear of the corners where another raised balcony runs along the wall beside this one.
-        const margin = (atStart: boolean) =>
-            raisedSides.has(cornerSide(side, atStart)) ? style.depth + 0.2 : worldConfig.wallHalfThickness + 0.05;
-        const [lowest, highest] = [margin(true), size - margin(false)];
-        if (options.hug && hugWalls(context, opening, style, [lowest, highest], raisedSides, options.avoid ?? [])) {
+        const stretch = wallStretch(context, opening, style, raisedSides);
+        const [lowest, highest] = stretch;
+        if (options.hug && hugWalls(context, opening, style, stretch, raisedSides, options.avoid ?? [])) {
             reached.push(opening);
             continue;
         }
         const heights = towerHeights(0, level);
-        const middle = (span[0] + span[1]) / 2;
         const hands: (1 | -1)[] = random.chance(0.5) ? [1, -1] : [-1, 1];
         const placements = [0, -1.5, 1.5, -3, 3, -4.5, 4.5, -6, 6].flatMap((offset) =>
-            hands.map((hand) => {
-                const center = Math.min(highest - pair / 2 - 0.2, Math.max(lowest + pair / 2 + 0.2, middle + offset));
-                return { along: center - (hand * (width + laneGap)) / 2, hand };
-            }),
+            hands.map((hand) => ({ along: towerAlong(opening, stretch, width, offset, hand), hand })),
         );
         const fits = (along: number, hand: 1 | -1) => {
             const footprint = towerFootprint({ side, along, hand, depth: style.depth, heights }, width);

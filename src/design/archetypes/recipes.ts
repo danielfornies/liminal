@@ -5,6 +5,7 @@ import { ceilingFixture, type FixtureState } from '../../construction/elements/l
 import { addColumn, addSkylight, type ColumnOptions } from '../../construction/elements/structure';
 import { addWallPanel } from '../../construction/elements/wallDecor';
 import { buildInteriorWall, edgeOpeningTop, type WallOpening } from '../../construction/walls';
+import { lerp } from '../../shared/math';
 import { hash, hashUnit, type SeededRandom } from '../../shared/random';
 import { expandRect, rectAround, rectCenter, rectOf, rectsOverlap } from '../../shared/rect';
 import type { Axis, PropPlacement, PropPose, QuarterTurns, Rect, Vec2 } from '../../types/geometry';
@@ -527,7 +528,7 @@ export type Trail = { side: Side; points: Vec2[] };
 /**
  * A trail winding in a smooth curve from every opening of the chunk to `hub`, `halfWidth` either side of it kept clear of
  * anything placed later, so trees, stalls or rubble never cut one opening off from another. A trail enters
- * a doorway at its middle and an open side anywhere along it.
+ * a doorway at its middle and an open side anywhere along it, or starts where the stair cut up to it does.
  */
 export const layTrails = (context: ChunkContext, hub: Vec2, halfWidth: number, step = 0.4): Trail[] => {
     const { random, size } = context;
@@ -540,8 +541,12 @@ export const layTrails = (context: ChunkContext, hub: Vec2, halfWidth: number, s
                 ? random.range(Math.max(span[0], 3), Math.min(span[1], size - 3))
                 : (span[0] + span[1]) / 2;
         const [nx, , nz] = wallFaceNormal(side);
-        const entry: Vec2 = { n: [along, 0], s: [along, size], w: [0, along], e: [size, along] }[side] as Vec2;
-        const inside: Vec2 = [entry[0] + nx * 2.4, entry[1] + nz * 2.4];
+        const foot = context.stairFeet[side];
+        const entry: Vec2 =
+            foot ?? ({ n: [along, 0], s: [along, size], w: [0, along], e: [size, along] }[side] as Vec2);
+        const inside: Vec2 = foot
+            ? [lerp(foot[0], hub[0], 0.2), lerp(foot[1], hub[1], 0.2)]
+            : [entry[0] + nx * 2.4, entry[1] + nz * 2.4];
         const wander = random.range(-3, 3);
         const middle: Vec2 = [(inside[0] + hub[0]) / 2 + nz * wander, (inside[1] + hub[1]) / 2 + nx * wander];
         const points: Vec2[] = [];

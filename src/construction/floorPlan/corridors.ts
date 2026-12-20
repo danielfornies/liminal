@@ -52,6 +52,29 @@ export const carveElbow = (carver: Carver, from: Vec2, to: Vec2, first: Axis): v
     if (Math.abs(to[b] - corner[b]) > 0.01) carveStraight(carver, otherAxis(first), [corner[b], to[b]], corner[a]);
 };
 
+/** Whether the elbow from `from` to `to`, along `first` and then round its corner, runs into a stair. */
+const elbowMeetsStair = (grid: PlanGrid, from: Vec2, to: Vec2, first: Axis): boolean => {
+    const corner: Vec2 = first === 'x' ? [to[0], from[1]] : [from[0], to[1]];
+    return [
+        [from, corner],
+        [corner, to],
+    ].some(([a, b]) => {
+        const steps = Math.ceil(Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1])) * 2;
+        return Array.from({ length: steps + 1 }, (_, step) => step / Math.max(1, steps)).some(
+            (t) => grid.at(Math.floor(a[0] + (b[0] - a[0]) * t), Math.floor(a[1] + (b[1] - a[1]) * t)) === spaces.stair,
+        );
+    });
+};
+
+/** The axis an elbow from `from` to `to` sets out along: either, at random, but one that goes round the stairs. */
+const elbowAxis = (carver: Carver, from: Vec2, to: Vec2): Axis => {
+    const first: Axis = carver.random.chance(0.5) ? 'x' : 'z';
+    const other = otherAxis(first);
+    return elbowMeetsStair(carver.grid, from, to, first) && !elbowMeetsStair(carver.grid, from, to, other)
+        ? other
+        : first;
+};
+
 /** The centre of the corridor cell nearest `point`, or nothing while there is no corridor. */
 const nearestCorridor = (grid: PlanGrid, [u, v]: Vec2): Vec2 | undefined => {
     let best: { point: Vec2; distance: number } | undefined;
@@ -120,7 +143,7 @@ export const connectArea = (carver: Carver, cells: CellRect): void => {
     const centre: Vec2 = [(cells.i0 + cells.i1) / 2, (cells.j0 + cells.j1) / 2];
     const target = nearestCorridor(carver.grid, centre);
     carver.grid.fill(cells, spaces.corridor);
-    if (target) carveElbow(carver, centre, target, carver.random.chance(0.5) ? 'x' : 'z');
+    if (target) carveElbow(carver, centre, target, elbowAxis(carver, centre, target));
 };
 
 /** Joins any corridor cut off from the largest piece to it, the shortest way. */
@@ -138,7 +161,7 @@ export const joinCorridors = (carver: Carver): void => {
                 if (!best || distance < best.distance) best = { from, to, distance };
             }
         }
-        if (best) carveElbow(carver, best.from, best.to, carver.random.chance(0.5) ? 'x' : 'z');
+        if (best) carveElbow(carver, best.from, best.to, elbowAxis(carver, best.from, best.to));
     }
 };
 
