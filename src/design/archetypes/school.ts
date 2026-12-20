@@ -1,157 +1,234 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { openSpanOf } from '../../construction/edgeFrame';
 import { hangRoomDoor, leftDoor } from '../../construction/elements/doors';
-import { addDesk, addLockerBank, addOfficeChair, addWaitingBench } from '../../construction/props/officeProps';
+import { addNoticeBoard } from '../../construction/props/hallProps';
+import { addRadiator } from '../../construction/props/homeFurniture';
+import { addLockerBank, addVendingMachine, addWaitingBench, addWasteBin } from '../../construction/props/officeProps';
 import {
     addChildTable,
     addClassroomBoard,
     addCoatPegs,
     addCubbies,
+    addDisplayBoard,
     addDrinkingFountain,
+    addFireExtinguisher,
     addPlayRug,
-    addSchoolCupboard,
     addToyBlocks,
     addTrophyCabinet,
     addWallBoard,
-    addWallClock,
 } from '../../construction/props/schoolProps';
 import { addEasel, addRockingHorse } from '../../construction/props/sculptureProps';
-import { expandRect, rectAround, rectCenter, rectContains } from '../../shared/rect';
-import type { Rect, Vec2 } from '../../types/geometry';
-import { oppositeSide, type Side, sides } from '../../types/world';
+import { addPlant } from '../../construction/props/spaProps';
+import { rectAround } from '../../shared/rect';
+import type { Vec2 } from '../../types/geometry';
+import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { alongSolidWalls, maybeDaylight, scatter } from './grandKit';
-import {
-    alongWall,
-    axisFrame,
-    type CellularRoom,
-    ceilingLightGrid,
-    cellularPlan,
-    claimAgainstRoomWall,
-    claimFreeSpot,
-    preferredAxis,
-    turnsToward,
-} from './recipes';
-import { claimClear, hangOnWall, roomWallFace } from './schoolKit';
+import { alongWall, axisFrame, ceilingLightGrid, claimAgainstRoomWall, claimFreeSpot, preferredAxis } from './recipes';
+import { claimClear, hangOnWall } from './schoolKit';
+import { type CorridorWall, keepCorridorsClear, onCorridorWall, planSchool } from './schoolPlan';
+import { furnishClassroom, type SchoolEra, schoolEraOf } from './schoolRooms';
 
-/** The way from a room's middle towards its wall on each side. */
-const towards: Record<Side, Vec2> = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] };
+/** A fitting of a corridor wall: its width along it, its depth out from it (none when hung on the wall), and how it is drawn. */
+type WallFitting = {
+    width: [number, number];
+    depth: number;
+    weight: number;
+    /** How far its origin stands off the wall: its middle for a prop drawn about its centre, nothing for one drawn from its back. */
+    origin?: number;
+    once?: boolean;
+    draw: (context: ChunkContext, placement: { position: Vec2; turns: 0 | 1 | 2 | 3 }, width: number) => void;
+};
 
-/** Whether an opening in the chunk's edge walls gives into `room`, so a way runs through it to the corridor. */
-const isPassage = (context: ChunkContext, room: Rect): boolean =>
-    sides.some((side) => {
-        const span = openSpanOf(context.info.edges[side].shape);
-        if (!span) return false;
+const fittings = {
+    lockers: {
+        width: [1.2, 2.0],
+        depth: 0.5,
+        weight: 5,
+        origin: 0.25,
+        draw: (context, placement, width) => addLockerBank(context, placement, Math.round(width / 0.4)),
+    },
+    display: {
+        width: [1.8, 2.8],
+        depth: 0,
+        weight: 3,
+        draw: (context, placement, width) => addDisplayBoard(context, placement, width),
+    },
+    cork: {
+        width: [1.2, 1.8],
+        depth: 0,
+        weight: 2,
+        draw: (context, placement, width) => addWallBoard(context, placement, width),
+    },
+    notice: {
+        width: [1.0, 1.0],
+        depth: 0,
+        weight: 1,
+        draw: (context, placement) => addNoticeBoard(context, placement),
+    },
+    pegs: {
+        width: [1.4, 2.0],
+        depth: 0,
+        weight: 4,
+        draw: (context, placement, width) => addCoatPegs(context, placement, Math.round(width / 0.3)),
+    },
+    cubbies: {
+        width: [1.4, 1.8],
+        depth: 0.4,
+        weight: 2,
+        draw: (context, placement, width) => addCubbies(context, placement, Math.round(width / 0.36)),
+    },
+    bench: {
+        width: [1.5, 1.5],
+        depth: 0.4,
+        weight: 2,
+        origin: 0.15,
+        draw: (context, placement) => addWaitingBench(context, placement, 3),
+    },
+    radiator: {
+        width: [0.9, 1.1],
+        depth: 0.2,
+        weight: 3,
+        draw: (context, placement) => addRadiator(context, placement),
+    },
+    honours: {
+        width: [1.4, 1.4],
+        depth: 0.4,
+        weight: 1,
+        once: true,
+        origin: 0.2,
+        draw: (context, placement) => addTrophyCabinet(context, placement),
+    },
+    fountain: {
+        width: [0.5, 0.5],
+        depth: 0.45,
+        weight: 1,
+        once: true,
+        origin: 0.2,
+        draw: (context, placement) => addDrinkingFountain(context, placement),
+    },
+    extinguisher: {
+        width: [0.3, 0.3],
+        depth: 0,
+        weight: 1,
+        once: true,
+        draw: (context, placement) => addFireExtinguisher(context, placement),
+    },
+    vending: {
+        width: [0.9, 0.9],
+        depth: 0.8,
+        weight: 1,
+        once: true,
+        origin: 0.4,
+        draw: (context, placement) => addVendingMachine(context, placement),
+    },
+    bin: {
+        width: [0.4, 0.4],
+        depth: 0.4,
+        weight: 1,
+        origin: 0.2,
+        draw: (context, placement) => addWasteBin(context, placement),
+    },
+    plant: {
+        width: [0.6, 0.6],
+        depth: 0.6,
+        weight: 1,
+        origin: 0.3,
+        draw: (context, placement) => addPlant(context, placement, 1.4),
+    },
+} satisfies Record<string, WallFitting>;
 
-        const { size } = context;
-        const onEdge = { n: room.z0 <= 0.01, s: room.z1 >= size - 0.01, w: room.x0 <= 0.01, e: room.x1 >= size - 0.01 };
-        const [from, to] = side === 'n' || side === 's' ? [room.x0, room.x1] : [room.z0, room.z1];
-        return onEdge[side] && span[0] < to && span[1] > from;
-    });
+type FittingId = keyof typeof fittings;
+
+/** What lines the corridors of each kind of school, by odds. */
+const corridorFittings: Record<SchoolEra, Partial<Record<FittingId, number>>> = {
+    secondary: { lockers: 5, display: 2, cork: 2, notice: 1, bench: 1, fountain: 1, extinguisher: 1, bin: 1 },
+    infants: { pegs: 5, display: 4, cubbies: 2, bench: 1, extinguisher: 1 },
+    grammar: { pegs: 4, honours: 1, cork: 2, radiator: 3, bench: 2, extinguisher: 1 },
+    university: { notice: 3, cork: 2, bench: 2, vending: 1, plant: 1, extinguisher: 1, display: 1 },
+};
+
+/** Free stretches of a corridor wall between its doors, `keep` clear either side of each. */
+const stretchesOf = (wall: CorridorWall, keep: number): [number, number][] => {
+    const stretches: [number, number][] = [];
+    let cursor = wall.span[0] + 0.3;
+    for (const [start, end] of [...wall.doors].sort((a, b) => a[0] - b[0])) {
+        if (start - keep > cursor) stretches.push([cursor, start - keep]);
+        cursor = Math.max(cursor, end + keep);
+    }
+    if (cursor < wall.span[1] - 0.3) stretches.push([cursor, wall.span[1] - 0.3]);
+    return stretches;
+};
 
 /**
- * Pupils' desks in pairs either side of an aisle from the back of the room to the front, each with its chair
- * behind it facing the teacher, row after row while the room lasts.
+ * Fits out the walls of a school's corridors, the finish of its wing deciding what lines them: lockers and
+ * display boards, rails of coats and bags, honours boards over radiators, noticeboards and a vending machine.
  */
-const deskRows = (context: ChunkContext, room: CellularRoom, front: Side): void => {
+const dressCorridors = (context: ChunkContext, walls: readonly CorridorWall[], era: SchoolEra): void => {
     const { random } = context;
-    const inside = expandRect(room.rect, -0.3);
-    const forward = towards[front];
-    const across: Vec2 = [forward[1], -forward[0]];
-    const centre = rectCenter(room.rect);
-    const lengthwise = forward[0] !== 0;
-    const depth = lengthwise ? room.rect.x1 - room.rect.x0 : room.rect.z1 - room.rect.z0;
-    // Rows from just behind the teacher's desk back towards the rear wall, an aisle of a metre down the middle.
-    for (let back = 2.1; back < depth - 0.9; back += 1.5)
-        for (const column of [-1.35, 1.35]) {
-            const position: Vec2 = [
-                centre[0] + forward[0] * (depth / 2 - back) + across[0] * column,
-                centre[1] + forward[1] * (depth / 2 - back) + across[1] * column,
-            ];
-            const footprint = rectAround(position, lengthwise ? 0.45 : 0.75, lengthwise ? 0.75 : 0.45);
-            const fits =
-                rectContains(inside, [footprint.x0, footprint.z0]) &&
-                rectContains(inside, [footprint.x1, footprint.z1]);
-            if (!fits || !random.chance(0.85) || !context.placement.claim(footprint)) continue;
+    const odds = { ...corridorFittings[era] };
+    for (const wall of walls)
+        for (const [from, to] of stretchesOf(wall, 0.45)) {
+            let cursor = from;
+            while (cursor < to - 0.9) {
+                const id = random.weighted(odds) as FittingId;
+                const fitting: WallFitting = fittings[id];
+                const width = random.range(fitting.width[0], fitting.width[1]);
+                if (cursor + width > to) break;
 
-            addDesk(context, { position, turns: turnsToward([-forward[0], -forward[1]]) }, 1.2, 0.5);
-            addOfficeChair(
-                context,
-                {
-                    position: [position[0] - forward[0] * 0.5, position[1] - forward[1] * 0.5],
-                    turns: turnsToward(forward),
-                    pose: { yaw: random.range(-0.3, 0.3) },
-                },
-                'wooden',
-            );
+                const where = onCorridorWall(wall, cursor + width / 2, width, fitting.depth, fitting.origin ?? 0);
+                const fits = fitting.depth === 0 || context.placement.claim(where.footprint, { borderMargin: 0.05 });
+                if (fits) {
+                    fitting.draw(context, { position: where.position, turns: where.turns }, width);
+                    if (fitting.once) delete odds[id];
+                }
+                cursor += width + random.range(0.15, 0.9);
+            }
         }
 };
 
 /**
- * What a classroom keeps on its walls and in its corners: a board and a clock on the front wall, coat pegs
- * and a stationery cupboard on the back wall.
- */
-const furnishWalls = (context: ChunkContext, room: CellularRoom, front: Side): void => {
-    const { random } = context;
-    const back = oppositeSide[front];
-    const [width] = rectSpan(room.rect, front);
-    addClassroomBoard(
-        context,
-        roomWallFace(context, room.rect, front),
-        Math.min(2.8, width - 0.8),
-        random.chance(0.5) ? 'chalk' : 'white',
-    );
-    if (width > 4.6)
-        addWallClock(context, { ...roomWallFace(context, room.rect, front, width / 2 - 0.9), elevation: 2.5 });
-
-    const cupboard = claimAgainstRoomWall(context, room.rect, back, [0.9, 0.5], 0, -width / 2 + 0.8);
-    if (cupboard) addSchoolCupboard(context, cupboard);
-    if (random.chance(0.7))
-        addCoatPegs(context, roomWallFace(context, room.rect, back, width / 2 - 1.2), random.integer(4, 6));
-};
-
-/** The length of the wall of `room` at `side`, and how far the room reaches back from it. */
-const rectSpan = (room: Rect, side: Side): Vec2 =>
-    side === 'n' || side === 's' ? [room.x1 - room.x0, room.z1 - room.z0] : [room.z1 - room.z0, room.x1 - room.x0];
-
-/**
- * A corridor of classrooms: a room either side every few metres, each with rows of pupils' desks facing the
- * teacher's desk at the front, a board and a clock over it, coat pegs and a cupboard at the back, the chairs
- * left where they were pushed back, the doors shut or ajar. A room that a way runs through is left with the
- * teacher's desk alone.
+ * A corridor of classrooms, as a school has them: a main corridor 2.8 m wide down the middle with a
+ * classroom of 45 to 60 m² either side, and a cross corridor from every side whose door lies on the corridor's
+ * line, so corridors run on into the next chunk's. Each room has its door onto the corridor and its windows on
+ * the outer wall, and is furnished for the school its wing is: an infants' with low tables, a carpet and cubbies;
+ * an old grammar school's with iron desks and a master's platform; a 1970s secondary's with tables for two and a
+ * projector; a university's seminar room with a U of tables. The corridor wall has lockers or coat pegs, display
+ * boards, radiators and a fire extinguisher by turns.
  */
 const classroomWing: Archetype = {
     zone: 'school',
     label: 'Classroom wing',
-    weight: 4,
+    weight: 12,
     takesStairs: false,
     build: (context) => {
         const { random } = context;
-        const { rooms } = cellularPlan(context, {
-            corridorWidth: 2.4,
-            roomLength: [5, 7.5],
-            lights: { kind: 'troffer', odds: { flickering: 0.08, dead: 0.12 } },
+        const era = schoolEraOf(context);
+        maybeDaylight(context, 0.95, {
+            walls: 4,
+            glass: 'backlitPanes',
+            layout: era === 'grammar' ? 'tall' : 'ribbon',
+            frame: 'metalPaint',
         });
-        for (const room of rooms) {
-            const ends = sides.filter((side) => side !== room.doorSide && side !== oppositeSide[room.doorSide]);
-            const front = random.pick(ends);
-            furnishWalls(context, room, front);
-            const teacher = claimAgainstRoomWall(context, room.rect, front, [1.4, 0.7], 1.1, random.range(-0.8, 0.8));
-            if (teacher) addDesk(context, teacher, 1.3, 0.7);
-            if (!isPassage(context, room.rect)) deskRows(context, room, front);
-        }
-        for (const { doorway } of rooms) if (doorway) hangRoomDoor(context, doorway, leftDoor(random, 'flush'));
+        const plan = planSchool(context, {
+            lights: { kind: era === 'university' ? 'troffer' : 'tube', odds: { flickering: 0.06, dead: 0.1 } },
+        });
+        const ends: Side[] = [plan.frame.startSide, plan.frame.endSide, ...plan.frame.acrossSides];
+        for (const room of plan.rooms) furnishClassroom(context, room, ends, era);
+        dressCorridors(context, plan.walls, era);
+        keepCorridorsClear(context, plan);
+        for (const { doorway } of plan.rooms) if (doorway) hangRoomDoor(context, doorway, leftDoor(random, 'flush'));
     },
 };
 
 /**
- * A main corridor: banks of lockers down both walls, here and there a cork board over a bench, a drinking
- * fountain, and at one end a trophy cabinet of cups nobody has won for years, under tubes that hum and fail.
+ * A main corridor with the school's stores and offices off it: banks of lockers down both walls, a bench or a
+ * cork board between them, a drinking fountain, and at one end a trophy cabinet of cups nobody has won for years,
+ * under tubes that hum and fail.
  */
 const lockerCorridor: Archetype = {
     zone: 'school',
     label: 'Locker corridor',
-    weight: 3,
+    weight: 2,
     takesStairs: false,
     build: (context) => {
         const { random, size } = context;
@@ -205,7 +282,7 @@ const lockerCorridor: Archetype = {
 const infantsClassroom: Archetype = {
     zone: 'school',
     label: "Infants' classroom",
-    weight: 2.5,
+    weight: 1.2,
     build: (context) => {
         const { random, size } = context;
         const daylit = maybeDaylight(context, 0.6, {

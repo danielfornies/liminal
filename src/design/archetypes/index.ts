@@ -53,6 +53,8 @@ import { poolroomArchetypes } from './poolrooms';
 import { saunaArchetypes } from './sauna';
 import { schoolArchetypes } from './school';
 import { schoolHallArchetypes } from './schoolHalls';
+import { schoolLectureArchetypes } from './schoolLectures';
+import { schoolStairArchetypes } from './schoolStairs';
 import { schoolStudyArchetypes } from './schoolStudies';
 import { serviceArchetypes } from './service';
 import { sewerArchetypes } from './sewer';
@@ -141,6 +143,8 @@ export const archetypes = dressed({
     ...clubArchetypes,
     ...schoolArchetypes,
     ...schoolHallArchetypes,
+    ...schoolLectureArchetypes,
+    ...schoolStairArchetypes,
     ...schoolStudyArchetypes,
     ...galleryArchetypes,
     ...galleryCourtArchetypes,

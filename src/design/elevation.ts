@@ -89,8 +89,8 @@ export const elevationConfig = {
         arcade: { perChunk: 0, limit: 0, jitter: 0.5 },
         /** The club goes down into basements, a stair at a time. */
         club: { perChunk: -1.5, limit: -9, jitter: 0.5 },
-        /** A school climbs a storey or two, its wings never far off the ground. */
-        school: { perChunk: 1, limit: 9, jitter: 0.3 },
+        /** A school climbs three storeys, wing over wing, joined by its stairwells. */
+        school: { perChunk: 2.2, limit: 13.5, jitter: 0.4 },
         /** A gallery keeps to its floors, a grand stair now and then up to the next. */
         gallery: { perChunk: 0.8, limit: 9, jitter: 0.25 },
         street: { perChunk: 0, limit: 0, jitter: 0, steady: true, follow: 0.3 },

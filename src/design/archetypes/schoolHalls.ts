@@ -2,9 +2,16 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBulb } from '../../construction/elements/lighting';
 import { addSkylight } from '../../construction/elements/structure';
 import { addGrassTuft } from '../../construction/props/groundCover';
-import { addLectureRow } from '../../construction/props/hallProps';
+import { addTrolley } from '../../construction/props/homeFurniture';
 import { addUprightPiano } from '../../construction/props/homeProps';
-import { addOfficeChair, addStackedChairs, addWaterCooler } from '../../construction/props/officeProps';
+import { addTabletChair } from '../../construction/props/lectureProps';
+import {
+    addOfficeChair,
+    addStackedChairs,
+    addVendingMachine,
+    addWasteBin,
+    addWaterCooler,
+} from '../../construction/props/officeProps';
 import { addParkBench } from '../../construction/props/outdoorProps';
 import { addLectern } from '../../construction/props/salonProps';
 import {
@@ -56,7 +63,7 @@ const hallLights = (context: ChunkContext, spacing: number, deadOdds: number): v
 const sportsHall: Archetype = {
     zone: 'school',
     label: 'Sports hall',
-    weight: 2,
+    weight: 1.6,
     build: (context) => {
         const { random, size, mesh } = context;
         context.raiseCeiling(7.5);
@@ -127,7 +134,7 @@ const sportsHall: Archetype = {
 const dinnerHall: Archetype = {
     zone: 'school',
     label: 'Dinner hall',
-    weight: 2,
+    weight: 2.2,
     build: (context) => {
         const { random } = context;
         const daylit = maybeDaylight(context, 0.6, {
@@ -153,18 +160,24 @@ const dinnerHall: Archetype = {
             addServingCounter(context, counter, 4.2);
             break;
         }
+        const seating = random.chance(0.5) ? 'benches' : 'stools';
         const lengthways = frame.axis === 'x';
         for (const across of [3.8, 6.6, 9.4, 12.2])
             for (const along of [4.6, 11.4]) {
                 const position = frame.point(along, across);
                 const footprint = lengthways ? rectAround(position, 1.9, 0.8) : rectAround(position, 0.8, 1.9);
                 if (random.chance(0.88) && claimClear(context, footprint))
-                    addCanteenTable(context, { position, turns: lengthways ? 0 : 1 }, 3.6);
+                    addCanteenTable(context, { position, turns: lengthways ? 0 : 1 }, 3.6, seating);
             }
         alongSolidWalls(context, 2.2, [0.6, 0.6], (position, turns) => {
             if (random.chance(0.22)) addStackedChairs(context, { position, turns }, random.integer(4, 9));
         });
         scatter(context, 1, [0.3, 0.3], (placement) => addWaterCooler(context, placement), 0.8);
+        alongSolidWalls(context, 2.2, [0.9, 0.8], (position, turns) => {
+            if (random.chance(0.12)) addVendingMachine(context, { position, turns });
+            else if (random.chance(0.2)) addWasteBin(context, { position, turns });
+        });
+        scatter(context, 1, [0.4, 0.4], (placement) => addTrolley(context, placement), 0.8);
         hallLights(context, 4, daylit ? 0.5 : 0.2);
     },
 };
@@ -177,7 +190,7 @@ const dinnerHall: Archetype = {
 const assemblyHall: Archetype = {
     zone: 'school',
     label: 'Assembly hall',
-    weight: 1.6,
+    weight: 1.2,
     build: (context) => {
         const { random, size } = context;
         context.raiseCeiling(5.6);
@@ -241,7 +254,7 @@ const assemblyHall: Archetype = {
 };
 
 /** Tiers of the fan: how many, how deep each is and how high each rises over the last. */
-const fan = { tiers: 6, depth: 1.2, rise: 0.28, nearest: 4.4, halfAngle: 0.63, wedges: 12 } as const;
+const fan = { tiers: 9, depth: 1.0, rise: 0.27, nearest: 3.4, halfAngle: 0.6, wedges: 12 } as const;
 
 /** The angle of the `wedge`th slice of the fan, from its low side. */
 const fanAngle = (wedge: number): number => -fan.halfAngle + (wedge * 2 * fan.halfAngle) / fan.wedges;
@@ -317,11 +330,13 @@ const buildFan = (context: ChunkContext, frame: AxisFrame): void => {
 
             const [x, , z] = at(row, angle, 0);
             const [dx, , dz] = inwards(angle);
-            addLectureRow(
-                context,
-                { position: [x, z], turns: 0, pose: { yaw: Math.atan2(dx, dz) }, elevation: height },
-                3,
-            );
+            for (const place of [-1, 0, 1])
+                addTabletChair(context, {
+                    position: [x + dz * place * 0.56, z - dx * place * 0.56],
+                    turns: 0,
+                    pose: { yaw: Math.atan2(dx, dz) },
+                    elevation: height,
+                });
         }
     }
 };
@@ -338,7 +353,7 @@ const lectureAmphitheatre: Archetype = {
     takesStairs: false,
     build: (context) => {
         const { random, size } = context;
-        context.raiseCeiling(5.6);
+        context.raiseCeiling(6.6);
         const frame = axisFrameTowards(random.pick(sides));
         buildFan(context, frame);
         for (const offset of [-4.4, 4.4]) {
@@ -381,7 +396,7 @@ const roofWalk = (context: ChunkContext, lawn: Rect): void => {
 const campusQuad: Archetype = {
     zone: 'school',
     label: 'Campus quad',
-    weight: 1.5,
+    weight: 1,
     takesStairs: false,
     build: (context) => {
         const { random, size, mesh } = context;

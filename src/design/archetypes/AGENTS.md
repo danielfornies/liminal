@@ -229,30 +229,37 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
     together into pale wax (`props/fusedBodies.ts`): knots grown together at the waist, towers of bodies with
     one plunged in head first on top, a mound of flesh with bodies surfacing, one pair of legs carrying three
     bodies, and chains of dancers sunk into one another's backs. The hall of the fused holds little else.
-- **School** (`school.ts`, `schoolHalls.ts`, `schoolStudies.ts`, family `learning`, with the offices and the
-  fields): every school at once after the last bell, an infants' wing in sky blue, an old grammar school of
-  parquet and panelling, and a university of terrazzo and concrete, all lit by humming tubes. Its props are in
-  `props/schoolProps.ts`, its helpers in `schoolKit.ts`.
-  - a classroom wing: a corridor of rooms with pupils' desks facing a teacher's desk, a board and a clock on
-    the front wall, and coat pegs and a cupboard at the back; a room a way runs through keeps only its desk;
-  - a locker corridor: banks of lockers down both walls, cork boards over benches, a drinking fountain and a
-    trophy cabinet;
-  - an infants' classroom: small tables ringed by tiny chairs, a story-time rug with a rocking horse, coloured
-    cubbies and an easel;
-  - a sports hall under a 7.5 m ceiling: a parquet court ruled with lines, a hoop at each end, wall bars, ropes
-    and mats, and clerestory light;
-  - a dinner hall: long canteen tables with benches, a serving counter with a half-shuttered hatch, and
-    stacked chairs;
-  - an assembly hall: a low stage under velvet curtains, rows of chairs facing it, an upright piano;
-  - a science lab: benches with sinks and brass gas taps, fume cupboards, a demonstration bench and a model
-    skeleton;
-  - a library: a children's one of low shelves, a rug and tiny tables, or a university's of tall stacks and
-    lamplit study carrels;
-  - a lecture amphitheatre: curved terrazzo tiers fanning from the lecturer's floor (`buildFan`), raised as the
-    concrete halls' lecture theatre raises its tiers (`addTier` in `grandKit.ts`), boards and a screen in front;
-  - a campus quad: a lawn open to the sky, crossing paths round a bronze founder, trees and benches, and a low
-    covered walk round the walls under high windows.
-  - None of its rooms climbs. The quad, the amphitheatre and the classroom wing take no stair tower.
+- **School** (`school.ts`, `schoolPlan.ts`, `schoolRooms.ts`, `schoolHalls.ts`, `schoolLectures.ts`, `schoolStairs.ts`,
+  `schoolStudies.ts`, family `learning`, with the offices and the fields): every school at once after the last
+  bell. A wing takes one of four finishes, and the finish is its era (`schoolEraOf` in `schoolRooms.ts`): a 1970s
+  secondary in green tile (finish 0), an infants' wing in sky blue, an old grammar school of parquet and
+  panelling, a university of terrazzo and concrete. Its props are in `props/schoolProps.ts`,
+  `props/classroomProps.ts` and `props/lectureProps.ts`, its helpers in `schoolKit.ts`.
+  - **Corridors line up.** Between two school chunks a door opens at the middle of the edge, 2.2 m wide
+    (`centredDoorWidth` in `zones/learning.ts`, read by `WorldLayout`), so the 2.8 m corridor of `planSchool`
+    meets the next chunk's. A cross corridor runs from every side whose opening lies on that line. An opening
+    off the line, as from another zone, leaves a classroom a way runs through (`passage`), furnished without desks.
+  - **Floors.** The school's level profile climbs up to three storeys (`elevation.ts`). Where a wing stands a
+    storey above its neighbour, the lower chunk is a stairwell or one of the zone's rooms that take stairs.
+    The corridor wings and halls do not take stairs, so the stairwell is the way up.
+  - a classroom wing (commonest): a corridor with a 45 to 60 m² classroom either side and a door onto it. The
+    corridor wall carries lockers, coat pegs, cubbies, display boards, honours boards, radiators, benches, a
+    fountain, a fire extinguisher or a vending machine, by era (`corridorFittings`). The rooms by era: infants'
+    with low tables of four to six, a carpet nook, a sink with trays, cubbies, displays and bunting; grammar with
+    iron double desks, a master's platform with a high desk, a blackboard and an easel; secondary with paired
+    tables and moulded chairs, a whiteboard, projector and screen, posters; university seminar rooms with a U of tables;
+  - a locker corridor: a wide hall of lockers, benches, a fountain and a trophy cabinet;
+  - an infants' open-plan classroom: tables in groups, a story rug with a rocking horse, cubbies, an easel;
+  - a stairwell (a connector, weight 0): a tall hall built round the stair hall's dog-leg stairs with half landings
+    and rails, tall windows, noticeboards, an extinguisher and exit signs;
+  - a sports hall, a dinner hall (tables with benches or fixed stools, a serving line with hot cabinets, a sneeze
+    guard and a tray rail, a trolley, vending machines), an assembly hall, a science lab, a library;
+  - a lecture theatre (`schoolLectures.ts`): straight tiers of tablet-arm chairs raised from the lecturer's floor,
+    two aisles of steps with lit nosings, side aisles and a back walkway at floor level, a panelled back wall;
+  - a lecture amphitheatre: nine curved terrazzo tiers of tablet-arm chairs fanning from the lecturer's floor;
+  - an exam hall of single desks in rows, a refectory of round tables, a great hall with a high table on a dais;
+  - a campus quad.
+
 - **Art gallery** (`gallery.ts`, `galleryModern.ts`, `galleryHalls.ts`, `galleryVaults.ts`, `galleryExtra.ts`,
   `galleryTurbine.ts`, `galleryIndustrial.ts`, `galleryCourts.ts`, family `art`, with the palace, the amber halls
   and the concrete halls): white rooms, vaulted picture halls and halls built too big for any door, in the manner

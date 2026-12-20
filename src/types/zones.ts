@@ -205,6 +205,11 @@ export type ZoneDefinition = {
     terrain?: { amplitude: number };
     /** Relative odds of each opening kind on an edge between two chunks of this zone. */
     edges: Partial<Record<EdgeKind, number>>;
+    /**
+     * How wide a door between two chunks of this zone is, in metres, when it opens at the middle of the edge
+     * instead of anywhere along it: a corridor that meets every neighbouring chunk's corridor.
+     */
+    centredDoorWidth?: number;
     footsteps: FootstepSurface;
     soundscape: Soundscape;
     atmosphere: Atmosphere;

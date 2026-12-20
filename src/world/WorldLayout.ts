@@ -854,7 +854,15 @@ export class WorldLayout {
             const zone = archetypes[overrides.archetype].zone;
             const elevation = this.proceduralElevation(coordinates, zone);
             const mood = overrides.mood ?? moodConfig.rooms[overrides.archetype];
-            return { zone, archetype: overrides.archetype, variant: 0, elevation, ...(mood ? { mood } : {}) };
+            const finish = finishOf(this.seed, coordinates, zone);
+            return {
+                zone,
+                archetype: overrides.archetype,
+                variant: 0,
+                elevation,
+                ...(finish ? { finish } : {}),
+                ...(mood ? { mood } : {}),
+            };
         }
         const fixed = overrides.zone ? undefined : fixedChunks[chunkKey(coordinates)];
         if (fixed) return { ...fixed, elevation: fixed.elevation ?? this.proceduralElevation(coordinates, fixed.zone) };
@@ -1109,6 +1117,10 @@ export class WorldLayout {
                   : odds;
         const kind = random.weighted(rules);
         const neverWalled = [a, b].some((chunk) => (chunk.x === 0 && chunk.z === 0) || this.isExit(chunk));
+        const [zoneA, zoneB] = [this.chunk(a).zone, this.chunk(b).zone];
+        const centred = zoneA === zoneB ? zones[zoneA].centredDoorWidth : undefined;
+        if (kind === 'door' && centred !== undefined) return this.shapeEdge(kind, random, centred, true);
+
         return this.shapeEdge(neverWalled && kind === 'wall' ? 'wide' : kind, random);
     }
 
@@ -1145,12 +1157,17 @@ export class WorldLayout {
         return (surreal ? transitionConfig.surrealEdges : transitionConfig.foreignEdges)[enclosures];
     }
 
-    private shapeEdge(kind: EdgeKind, random: SeededRandom, fixedWidth?: number): EdgeShape {
+    private shapeEdge(kind: EdgeKind, random: SeededRandom, fixedWidth?: number, atMiddle = false): EdgeShape {
         if (kind === 'wall' || kind === 'open') return { kind };
 
         const size = worldConfig.chunkSize;
         const { widthRange, sideMargin } = openingConfig[kind];
         const width = fixedWidth ?? random.range(widthRange[0], widthRange[1]);
+        if (atMiddle) {
+            const start = toCentimetres((size - width) / 2);
+            return { kind, start, end: toCentimetres(start + width) };
+        }
+
         const thirds = [size * 0.25, size * 0.5, size * 0.75];
         const middle =
             kind === 'wide' || !random.chance(0.6)

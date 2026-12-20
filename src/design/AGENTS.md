@@ -206,6 +206,10 @@ The world is not one floor. `elevation.ts` gives every chunk the world height of
   - dry tufts on the sand;
   - young trees and ferns where the wood's ground reaches out into the land beside it.
 
+A zone with a `centredDoorWidth` (the school) opens its doors to its own kind at the middle of the edge, that wide, so
+corridors meet corridors. A preview of one archetype (`?archetype=`) takes the finish its wing would, so every era of a
+zone shows.
+
 Where two levels meet, the edge between them is walled, unless one room reaches the other on foot. How rooms
 climb and descend is in [`archetypes/AGENTS.md`](archetypes/AGENTS.md) § Rooms on more than one level.
 

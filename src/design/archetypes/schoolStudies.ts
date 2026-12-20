@@ -32,7 +32,7 @@ import { claimClear, hangOnWall } from './schoolKit';
 const scienceLab: Archetype = {
     zone: 'school',
     label: 'Science lab',
-    weight: 2,
+    weight: 1.5,
     build: (context) => {
         const { random, size } = context;
         const daylit = maybeDaylight(context, 0.5, {
@@ -96,7 +96,7 @@ const scienceLab: Archetype = {
 const schoolLibrary: Archetype = {
     zone: 'school',
     label: 'Library',
-    weight: 2,
+    weight: 1.5,
     build: (context) => {
         const { random, size } = context;
         const daylit = maybeDaylight(context, 0.5, {

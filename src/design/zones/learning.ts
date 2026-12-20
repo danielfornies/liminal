@@ -47,7 +47,9 @@ export const learningZones = {
         ],
         // Classrooms open off corridors through doors, and a corridor runs on into the next or opens wide into
         // a hall.
-        edges: { door: 0.55, wide: 0.22, open: 0.1, wall: 0.13 },
+        edges: { door: 0.68, wide: 0.1, open: 0.04, wall: 0.18 },
+        // Between two school chunks a door opens at the middle of the edge, where every corridor runs.
+        centredDoorWidth: 2.2,
         footsteps: 'tile',
         soundscape: { beds: { hum: 0.75, drone: 0.12 }, reverb: 0.4, eventsPerMinute: 1.1 },
         atmosphere: {

@@ -1,0 +1,191 @@
+import type { MaterialKey } from '../../materials/materialCatalog';
+import type { PropPlacement, Vec2 } from '../../types/geometry';
+import type { ChunkContext } from '../ChunkContext';
+
+/** The plastics a pupil's chair is moulded in. */
+const chairPlastics = ['plasticRed', 'plasticYellow', 'paintBlue', 'enamelGreen', 'plasticBeige'] as const;
+
+/** The make of a pupil's desk and chair, by the age of the school that bought it. */
+export type DeskKind = 'iron' | 'paired' | 'single' | 'seminar';
+
+/**
+ * A pupil's chair facing +z at (`x`, `z`) of the current frame: a moulded plastic seat and back on four steel
+ * legs, or a plain wooden one. Its seat is offered to anyone who wants to sit.
+ */
+const drawChair = (
+    context: ChunkContext,
+    [x, z]: Vec2,
+    kind: 'moulded' | 'wooden',
+    shell: MaterialKey,
+    yaw = 0,
+): void =>
+    context.withFrame({ position: [x, z], turns: 0, pose: { yaw } }, () => {
+        const { mesh } = context;
+        const frame = kind === 'wooden' ? 'deskOak' : 'metalPaint';
+        mesh.box(kind === 'wooden' ? 'deskOak' : shell, [-0.2, 0.43, -0.2], [0.2, 0.46, 0.2]);
+        mesh.box(kind === 'wooden' ? 'deskOak' : shell, [-0.19, 0.62, -0.22], [0.19, 0.88, -0.19]);
+        for (const dx of [-0.17, 0.17]) {
+            mesh.tube(frame, [dx, 0, 0.17], [dx, 0.43, 0.17], 0.012, 4);
+            mesh.tube(frame, [dx, 0, -0.17], [dx, 0.62, -0.2], 0.012, 4);
+        }
+        context.addSeat([0, 0.46, 0.02], { span: 0 });
+    });
+
+/**
+ * A pupils' desk facing +z, the board and the teacher's way, with its pupils sitting behind it at -z. Of
+ * `kind`: cast-iron double desks with a sloped lid, an inkwell and a bench seat bolted on; a table for two
+ * on steel legs with moulded chairs, some pulled out; a single exam table and chair; or a seminar table for
+ * `seats` people on a side, with wooden chairs.
+ */
+export const addPupilDesk = (context: ChunkContext, placement: PropPlacement, kind: DeskKind, seats = 2): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const width = kind === 'single' ? 0.62 : kind === 'seminar' ? seats * 0.62 : 1.2;
+        const half = width / 2;
+        const shell = random.pick(chairPlastics);
+        const top = random.pick(['laminate', 'birch', 'laminate'] as const);
+        if (kind === 'iron') {
+            mesh.orientedBox('deskOak', [0, 0.73, 0.05], [width, 0.03, 0.5], [0.12, 0, 0]);
+            mesh.box('deskOak', [-half, 0.68, -0.27], [half, 0.7, -0.2]);
+            mesh.box('deskOak', [-half, 0.745, 0.28], [half, 0.775, 0.3]);
+            for (const x of [-half + 0.02, half - 0.02])
+                mesh.box('metalDark', [x - 0.02, 0, -0.22], [x + 0.02, 0.72, 0.3]);
+            for (const x of [-half + 0.02, half - 0.02])
+                mesh.box('metalDark', [x - 0.02, 0.4, -0.95], [x + 0.02, 0.42, -0.2]);
+            mesh.box('deskOak', [-half, 0.42, -0.8], [half, 0.45, -0.5]);
+            mesh.box('deskOak', [-half, 0.6, -0.97], [half, 0.7, -0.94]);
+            for (const x of [-half + 0.02, half - 0.02])
+                mesh.box('metalDark', [x - 0.02, 0, -0.97], [x + 0.02, 0.42, -0.9]);
+            for (const x of [-0.3, 0.3]) context.addSeat([x, 0.45, -0.65], { span: 0 });
+            context.withDetail('iron-desk', () => {
+                for (const x of [-0.3, 0.3])
+                    mesh.cylinder('metalDark', [x, 0.12], 0.025, [0.745, 0.76], { segments: 6 });
+                mesh.box('metalDark', [-half + 0.02, 0.73, -0.2], [half - 0.02, 0.735, -0.18]);
+            });
+            context.addBoxCollider({ x0: -half - 0.03, z0: -0.3, x1: half + 0.03, z1: 0.3 }, { top: 0.8 });
+            context.addSurface({ x0: -half + 0.05, z0: -0.18, x1: half - 0.05, z1: 0.28 }, 0.75, 'desk');
+            return;
+        }
+        const depth = kind === 'seminar' ? 0.7 : 0.55;
+        const [front, back] = [depth / 2, -depth / 2];
+        mesh.roundedBox(kind === 'seminar' ? 'deskOak' : top, [-half, 0.72, back], [half, 0.755, front], 0.01, 1);
+        const legs = kind === 'seminar' ? [-half + 0.05, half - 0.05] : [-half + 0.06, half - 0.06];
+        for (const x of legs) {
+            mesh.tube('metalPaint', [x, 0, front - 0.06], [x, 0.72, front - 0.06], 0.017, 4);
+            mesh.tube('metalPaint', [x, 0, back + 0.06], [x, 0.72, back + 0.06], 0.017, 4);
+            mesh.tube('metalPaint', [x, 0.05, back + 0.06], [x, 0.05, front - 0.06], 0.012, 4);
+        }
+        mesh.box('metalPaint', [-half + 0.06, 0.2, back + 0.05], [half - 0.06, 0.205, back + 0.07]);
+        const count = kind === 'seminar' ? seats : kind === 'single' ? 1 : 2;
+        for (let place = 0; place < count; place++) {
+            const x = -half + (place + 0.5) * (width / count);
+            const out = random.range(-0.02, 0.32);
+            drawChair(
+                context,
+                [x, back - 0.12 - out],
+                kind === 'seminar' ? 'wooden' : 'moulded',
+                shell,
+                random.range(-0.18, 0.18) * (out > 0.15 ? 1 : 0.3),
+            );
+        }
+        context.withDetail('desk-wear', () => {
+            if (random.chance(0.4)) mesh.box('plasticWhite', [-0.25, 0.755, -0.1], [-0.05, 0.757, 0.15]);
+            if (random.chance(0.25)) mesh.box('paintRed', [0.12, 0.755, 0.1], [0.3, 0.775, 0.2]);
+        });
+        context.addBoxCollider({ x0: -half, z0: back, x1: half, z1: front });
+        context.addSurface({ x0: -half + 0.03, z0: back + 0.03, x1: half - 0.03, z1: front - 0.03 }, 0.755, 'desk');
+    });
+
+/**
+ * A raised teacher's platform of oak boards, `size` wide and deep, facing +z, with a tall desk on it the height of a
+ * lectern, a stool and a drawer; the front edge has a step.
+ */
+export const addTeacherPlatform = (context: ChunkContext, placement: PropPlacement, size: Vec2 = [2.6, 1.3]): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        const [halfX, halfZ] = [size[0] / 2, size[1] / 2];
+        mesh.box('officeParquet', [-halfX, 0, -halfZ], [halfX, 0.18, halfZ], ['bottom']);
+        mesh.box('deskOak', [-halfX, 0.16, halfZ - 0.015], [halfX, 0.18, halfZ + 0.02]);
+        const desk = 0.18;
+        mesh.orientedBox('deskOak', [0, desk + 1.0, -0.1], [1.3, 0.03, 0.62], [0.14, 0, 0]);
+        mesh.box('deskOak', [-0.62, desk, -0.4], [0.62, desk + 0.98, -0.32]);
+        for (const x of [-0.62, 0.58]) mesh.box('deskOak', [x, desk, -0.4], [x + 0.04, desk + 0.98, 0.1]);
+        mesh.box('deskOak', [-0.58, desk + 0.5, -0.36], [0.58, desk + 0.52, 0.1]);
+        mesh.cylinder('deskOak', [0.9, -0.1], 0.18, [desk + 0.6, desk + 0.64], { segments: 8 });
+        mesh.tube('deskOak', [0.9, desk, -0.1], [0.9, desk + 0.6, -0.1], 0.02, 4);
+        context.withDetail('platform', () => {
+            mesh.box('darkPaint', [-0.3, desk + 1.0, -0.35], [-0.22, desk + 1.08, -0.3]);
+            mesh.box('brass', [0.2, desk + 0.97, 0.1], [0.4, desk + 0.99, 0.11]);
+        });
+        context.addFloorRegion({ x0: -halfX, z0: -halfZ, x1: halfX, z1: halfZ }, 0.18);
+        context.addBoxCollider({ x0: -0.64, z0: -0.42, x1: 0.64, z1: 0.12 }, { bottom: 0.18, top: 1.3 });
+    });
+
+/** A blackboard on a wooden easel, facing +z: an A-frame of oak with a ledge, a board still marked with the last lesson. */
+export const addEaselBoard = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        for (const x of [-0.55, 0.55]) {
+            mesh.tube('deskOak', [x, 0, 0.35], [x * 0.9, 1.9, 0.02], 0.025, 4);
+            mesh.tube('deskOak', [x, 0, -0.25], [x * 0.9, 1.7, -0.02], 0.02, 4);
+        }
+        mesh.box('deskOak', [-0.65, 0.95, 0.0], [0.65, 1.0, 0.1]);
+        mesh.box('deskOak', [-0.62, 1.0, 0.0], [0.62, 1.98, 0.04]);
+        mesh.box('chalkboard', [-0.57, 1.05, 0.04], [0.57, 1.93, 0.045]);
+        mesh.box('deskOak', [-0.6, 1.0, 0.1], [0.6, 1.03, 0.15]);
+        for (let line = random.integer(2, 5); line > 0; line--)
+            mesh.orientedBox(
+                'plasticWhite',
+                [random.range(-0.3, 0.3), random.range(1.2, 1.85), 0.047],
+                [random.range(0.2, 0.7), 0.012, 0.002],
+                [0, 0, random.range(-0.06, 0.06)],
+            );
+        context.addBoxCollider({ x0: -0.65, z0: -0.27, x1: 0.65, z1: 0.36 }, { top: 2 });
+    });
+
+/** A data projector hung from the ceiling on a pole, throwing its lens towards +z. */
+export const addProjector = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        const top = context.ceilingHeight;
+        mesh.tube('metalPaint', [0, top, 0], [0, top - 0.55, 0], 0.02, 4);
+        mesh.box('plasticWhite', [-0.15, top - 0.7, -0.15], [0.15, top - 0.55, 0.15]);
+        mesh.cylinder('metalDark', [0, 0.16], 0.045, [top - 0.66, top - 0.62], { segments: 8 });
+    });
+
+/** A teaching poster on the wall, facing +z, `width` wide: a coloured sheet in bands of primary colour, such as a map of letters or a chart of the water cycle. */
+export const addPoster = (context: ChunkContext, placement: PropPlacement, width = 0.6): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const height = width * random.range(1.1, 1.4);
+        const base = random.pick(['paintBlue', 'paintYellow', 'enamelGreen', 'paintRed', 'paintCream'] as const);
+        mesh.box(base, [-width / 2, 1.2, 0], [width / 2, 1.2 + height, 0.006]);
+        for (let band = 0; band < 3; band++)
+            mesh.box(
+                random.pick(['plasticWhite', 'paintYellow', 'paintRed', 'paintBlue'] as const),
+                [-width / 2 + 0.05, 1.2 + 0.08 + band * (height / 3.3), 0.006],
+                [width / 2 - 0.05, 1.2 + 0.08 + band * (height / 3.3) + 0.07, 0.008],
+            );
+    });
+
+/**
+ * A string of paper pennants hung across `length`, centred on the frame's origin along x, sagging a little between its
+ * ends and `height` up, each pennant a triangle in a bright colour: a welcome banner over a primary classroom.
+ */
+export const addBunting = (context: ChunkContext, placement: PropPlacement, length: number, height = 2.6): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const count = Math.floor(length / 0.3);
+        const sag = (along: number) => Math.sin((along / length) * Math.PI) * 0.18;
+        mesh.tube('plasticWhite', [-length / 2, height, 0], [0, height - 0.18, 0], 0.004, 3);
+        mesh.tube('plasticWhite', [0, height - 0.18, 0], [length / 2, height, 0], 0.004, 3);
+        for (let flag = 0; flag < count; flag++) {
+            const along = (flag + 0.5) * (length / count);
+            mesh.orientedBox(
+                random.pick(['paintRed', 'paintYellow', 'paintBlue', 'enamelGreen', 'toyPink'] as const),
+                [along - length / 2, height - sag(along) - 0.13, 0],
+                [0.2, 0.26, 0.004],
+                [0, 0, random.range(-0.05, 0.05)],
+            );
+        }
+    });
