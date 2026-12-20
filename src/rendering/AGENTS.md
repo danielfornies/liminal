@@ -35,7 +35,7 @@ does not. `PostProcessing.ts` builds each frame as one node pipeline:
 2. ambient occlusion at half resolution, from normals found from the scene's depth, then denoised;
 3. the eye stopping down against glare or opening in the dark (`EyeAdaptation.ts`), metered from the
    frame before;
-4. bloom of the light above a soft knee, then tone mapping;
+4. bloom of the light above a soft knee, gathered at a quarter of the picture's size, then tone mapping;
 5. the far distance blurred (`DistanceBlur.ts`), then the film grade (`filmGrade.ts`).
 
 - **Render targets read with v running down.** A lookup worked out with three.js's projection matrices,
