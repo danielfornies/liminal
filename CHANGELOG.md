@@ -2,6 +2,22 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 20 December 2026, evening
+
+- Rooms no longer freeze for a moment as they come into view, when you wake up or walk on.
+- The dream starts out ordinary and grows stranger the further you walk. The first rooms past the bedroom,
+  and the first rooms of each new kind of place, are plain, and the strangeness builds from there.
+- Pools come in more shapes: rounded corners, L shapes, and a shallow end by the steps that slopes down to
+  the deep. Look for a new cloister bath with a pool ringed by a low colonnaded walk, and an open-air lido
+  out in the fields.
+- The abandoned fair is laid out like a theme park, with winding paths to little plazas, flower beds and
+  hedges, rides behind railings, a lakeside with a footbridge, and an entrance gate with turnstiles.
+- Many rooms have a low, rounded platform a step or two up somewhere on the floor, sometimes with a chair
+  or a table on it.
+- Spiral staircases: a new spiral hall in every indoor place, and stair halls that sometimes wind up too.
+  They turn round a slim post, round a thick column of the place's own stone, or inside a round tower you
+  step into through a door at its foot. Now and then a spiral climbs into thin air.
+
 ## 20 December 2026, afternoon
 
 - Starting the game no longer sometimes stalls for twenty seconds before you can press Enter.
