@@ -18,6 +18,8 @@ What changed in the game with each update of the live site, newest first.
   in mid-air with a gap of sky above its edges.
 - The lion's heads, dolphins and shells that pour water in the baths hang flat on the wall, never standing
   off it in the room or out in an opening.
+- Steam over the warm pools lies low along the water in strands, and wisps curl up out of it, rising,
+  swaying and fraying apart. It thickens as you look across the pool and thins as you look down into it.
 
 ## 20 December 2026, evening
 
