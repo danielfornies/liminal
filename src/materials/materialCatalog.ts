@@ -12,6 +12,7 @@ import { homeMaterials } from './catalog/homeMaterials';
 import { megastructureMaterials } from './catalog/megastructureMaterials';
 import { officeMaterials } from './catalog/officeMaterials';
 import { outdoorMaterials } from './catalog/outdoorMaterials';
+import { overgrowthMaterials } from './catalog/overgrowthMaterials';
 import { rockMaterials } from './catalog/rockMaterials';
 import { sprawlMaterials } from './catalog/sprawlMaterials';
 import { storeMaterials } from './catalog/storeMaterials';
@@ -25,6 +26,7 @@ export const materialCatalog = {
     ...cityMaterials,
     ...grandMaterials,
     ...outdoorMaterials,
+    ...overgrowthMaterials,
     ...dreamMaterials,
     ...artMaterials,
     ...homeMaterials,

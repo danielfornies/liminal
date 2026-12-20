@@ -1,3 +1,4 @@
+import { addNatural } from '../../design/overgrowth';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
@@ -559,17 +560,23 @@ const treeDrawers = {
 
 /** A tree standing on the ground, its trunk the only thing in the way. */
 export const addTree = (context: ChunkContext, placement: PropPlacement, options: TreeOptions): void =>
-    context.withFrame(placement, () => {
-        treeDrawers[options.kind](context, options);
-        context.addCircleCollider([0, 0], options.girth + 0.05);
-    });
+    addNatural(
+        context,
+        placement,
+        'tree',
+        () => {
+            treeDrawers[options.kind](context, options);
+            context.addCircleCollider([0, 0], options.girth + 0.05);
+        },
+        options.girth,
+    );
 
 /**
  * A fallen trunk lying along x, `length` long, sagging where it lies: mossed over, its broken end splintered
  * and now and then hollow, or squared off for a seat.
  */
 export const addFallenLog = (context: ChunkContext, placement: PropPlacement, length: number, girth = 0.3): void =>
-    context.withFrame(placement, () => {
+    addNatural(context, placement, 'lying', () => {
         const { mesh, random } = context;
         const half = length / 2;
         const material: MaterialKey = random.chance(0.5) ? 'bark' : 'deadwood';
@@ -679,7 +686,7 @@ export const addFallenLog = (context: ChunkContext, placement: PropPlacement, le
  * hollow, mossed over, or snapped off ragged. A flat one is a stool to leave things on.
  */
 export const addStump = (context: ChunkContext, placement: PropPlacement, girth = 0.32): void =>
-    context.withFrame(placement, () => {
+    addNatural(context, placement, 'plant', () => {
         const { mesh, random } = context;
         const kind = random.weighted({ sawn: 3, snapped: 1.2, block: 1.2, hollow: 1, mossy: 1 });
         const snapped = kind === 'snapped';
@@ -762,7 +769,7 @@ export const addStump = (context: ChunkContext, placement: PropPlacement, girth 
 
 /** A clump of ferns, fronds arching out from the middle, or a patch of low bracken. Nothing to stop anyone walking through. */
 export const addFern = (context: ChunkContext, placement: PropPlacement, size = 0.6): void =>
-    context.withFrame(placement, () => {
+    addNatural(context, placement, 'plant', () => {
         const { mesh, random } = context;
         const bracken = random.chance(0.25);
         const fronds = bracken ? random.integer(8, 12) : random.integer(3, 8);

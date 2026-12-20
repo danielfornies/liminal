@@ -63,6 +63,11 @@ export type ChunkInfo = {
     worldSeed: number;
     /** Built the same in every world: the room's random stream leaves out the world's seed. */
     sameInEveryWorld?: boolean;
+    /**
+     * How far nature has turned here, from 0 to 1, in place of what the wing's strangeness and mood say (see
+     * `design/overgrowth.ts`): a preview's.
+     */
+    overgrowth?: number;
 };
 
 /** What a built chunk tells the simulation, in world coordinates. */

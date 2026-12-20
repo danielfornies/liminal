@@ -99,8 +99,11 @@ const cycle = <T>(items: readonly T[], current: T, step: number): T =>
  */
 export type Crossing = { level: number; raised: boolean; sunk?: boolean };
 
-/** Previews: every chunk built from rules that know only this zone, this archetype, or this mood. */
-export type LayoutOverrides = { zone?: ZoneId; archetype?: ArchetypeId; mood?: Mood };
+/**
+ * Previews: every chunk built from rules that know only this zone, this archetype or this mood, or with
+ * nature turned this far, from 0 to 1.
+ */
+export type LayoutOverrides = { zone?: ZoneId; archetype?: ArchetypeId; mood?: Mood; overgrowth?: number };
 
 /** The odds of a room, turned about: the rarer a room is among its zone's, the likelier it comes up. */
 const rarestFirst = <K extends string>(odds: Partial<Record<K, number>>): Partial<Record<K, number>> =>
@@ -339,6 +342,7 @@ export class WorldLayout {
             ...(isLand(record.zone) ? { ground: this.groundInfo(coordinates) } : {}),
             worldSeed: this.seed,
             sameInEveryWorld: archetype.sameInEveryWorld,
+            ...(this.overrides.overgrowth === undefined ? {} : { overgrowth: this.overrides.overgrowth }),
         };
     }
 

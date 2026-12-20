@@ -4,6 +4,7 @@ import type { ZoneId } from '../../types/world';
 import { dressRoom } from '../dressing';
 import { coverGround } from '../groundCover';
 import { leaveThingsBehind } from '../leftBehind';
+import { overgrowRoom } from '../overgrowth';
 import { zones } from '../zones';
 import { alleyArchetypes } from './alley';
 import { amberHallArchetypes } from './amberHalls';
@@ -43,8 +44,9 @@ import { sweepArchetypes } from './sweeps';
 /**
  * An archetype that first climbs to any raised opening it is not built to reach itself (see
  * {@link climbToRaisedOpenings}), and once its room is built, lets its zone dress it (see {@link dressRoom}),
- * leaves things on its furniture's tops (see {@link leaveThingsBehind}) and, on open land, lets the ground
- * grow grass and moss (see {@link coverGround}).
+ * leaves things on its furniture's tops (see {@link leaveThingsBehind}), on open land lets the ground grow
+ * grass and moss (see {@link coverGround}), and where the world frays lets nature grow into it (see
+ * {@link overgrowRoom}).
  */
 const dressed = <T extends Record<string, Archetype>>(recipes: T): T =>
     Object.fromEntries(
@@ -59,6 +61,7 @@ const dressed = <T extends Record<string, Archetype>>(recipes: T): T =>
                     dressRoom(context);
                     leaveThingsBehind(context);
                     coverGround(context);
+                    overgrowRoom(context);
                 },
             },
         ]),

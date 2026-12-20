@@ -1,3 +1,4 @@
+import { addNatural } from '../../design/overgrowth';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
@@ -169,7 +170,7 @@ export const addMushroomRing = (context: ChunkContext, placement: PropPlacement,
 
 /** A great tree that came down whole: the trunk as thick as a body, an upturned root plate taller than a man. */
 export const addFallenGiant = (context: ChunkContext, placement: PropPlacement, length = 9): void =>
-    context.withFrame(placement, () => {
+    addNatural(context, placement, 'lying', () => {
         const { mesh, random } = context;
         const girth = random.range(0.8, 1.1);
         const half = length / 2;
@@ -337,7 +338,7 @@ export const addForestTent = (context: ChunkContext, placement: PropPlacement): 
 
 /** A clump of reeds or cotton-grass: stiff stems with brown heads or white tufts, standing in a bog or on a bank. */
 export const addReeds = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
+    addNatural(context, placement, 'plant', () => {
         const { mesh, random } = context;
         const cotton = random.chance(0.3);
         for (let stem = random.integer(8, 16); stem > 0; stem--) {

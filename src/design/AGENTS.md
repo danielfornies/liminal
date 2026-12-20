@@ -20,6 +20,7 @@ the save, physics, doors and unease.
 | `zones/*.ts` | Each zone's height, enclosure, materials, form, edge odds, footsteps, soundscape and atmosphere, grouped by family |
 | `doors.ts` | Which doorways hang doors, and each zone's kind of door |
 | `oddities.ts`, `strangeness.ts` | Strange things in rooms, and the noise that says how strange a wing is |
+| `overgrowth.ts` | How far nature turns where the world frays: trees and plants turning, and growth in walls and floors |
 | `dressing.ts`, `artworks.ts`, `furnishings.ts`, `leftBehind.ts`, `seating.ts` | What every room is dressed with after it is built |
 | `groundCover.ts` | The grass and moss open land grows, and the young trees and ferns a wood sends out into the land beside it |
 | `stairLooks.ts` | Each zone's kinds of stair, in form and finish, and the guard of every rail its rooms leave to the builder |
@@ -341,6 +342,37 @@ Each room says where on the grid it belongs (`streetPlace`), and the layout pick
 place. Where the world frays (`fraying`, by the strangeness that brings oddities), the grid gives way edge
 by edge to the zone's own odds, and its rooms to those that belong nowhere on it: blocks adrift, fronts with
 nothing behind, the bending street.
+
+## Where nature turns
+
+Where the world frays, nature turns too, as it does inside the Shimmer (`overgrowth.ts`). A room's
+overgrowth, from 0 to 1, rises with how far its wing has frayed (`frayingOf` in `strangeness.ts`) and with
+its mood's `strangeness`, and more at the end of a dead end. It is never at home. The further it has gone:
+
+- **The more natural things turn.** Each tree, stump, fern, log, reed bed or potted plant drawn through
+  `addNatural` may turn, seeded by where it stands. It may bloom with flowers of no one kind, mottle with
+  rings of lichen, wring like a cloth, swell with tumours, stand twice in one place, turn to crystal from the
+  ground up, or grow round a body half out of its trunk. Flowers and lichen come first, a body last
+  (`turnsFrom`), and every turn reaches further where overgrowth is higher.
+- **The mood leans the turns** (`turnsByMood`). A dreamy wing crystallises, blooms and doubles, a hopeful
+  one only flowers, a creepy one swells and grows bodies, and a menacing one wrings and swells.
+- **The growth gets into the building.** After the room is dressed, `overgrowRoom` grows up to `mostPieces`
+  things into it, on a stream of its own:
+  - roots up the walls, sinking into them and out again higher up;
+  - mould ringing out over a wall in bands of colour;
+  - a bough burst out of a wall above head height, breaking it, turning up with leaves and flowers;
+  - roots heaving the floor up and breaking it;
+  - a body sunk into a wall to the shoulders, grown over, the mould ringing out round it;
+  - in the open, clumps of flowers of no one kind.
+
+A turn draws the thing as it would be, from the room's own stream, and adds what it adds from a stream of its
+own (`ChunkContext.withRandom`), so no room builds differently after it. `?overgrowth=0..1` turns nature that
+far everywhere, to look at it.
+
+A turned tree costs two or three times its own triangles, so a room has an `allowance` for what nature's
+turning adds over what would stand there untouched. Once it is spent, the rest stays as it was. A body comes
+only while `bodyCost` of it is left, so a room holds one at most, and `budget.test.ts` allows the allowance on
+top of a leafy room's average.
 
 ## Finishes
 

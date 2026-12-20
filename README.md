@@ -46,6 +46,7 @@ pnpm build
 - `?zone=<id>` / `?archetype=<id>`: builds every chunk as that zone or room recipe, for checking one in isolation.
 - `?oddity=<id>`: puts that oddity in every chunk where it fits, for checking one in isolation.
 - `?mood=<mood>`: gives every chunk that mood, which shapes its rooms, lamps, oddities, music and uneasy moments: `serene`, `dreamy`, `curious`, `hopeful`, `solitary`, `lonely`, `melancholy`, `eerie`, `creepy` or `menacing`.
+- `?overgrowth=0..1`: turns nature that far in every chunk, as where the world frays most: trees and plants bloom, mottle, wring, swell, double, turn to crystal or grow round a body, and roots, mould, boughs and bodies grow into the walls and the floor.
 - `?weather=<weather>`: holds that weather over the open air always: `clear`, `overcast`, `fog`, `gale`, `drizzle`, `rain`, `dustStorm` (seen only over the desert), `distantStorm` or `storm`.
 - `?unease=<kind>`: plays that uneasy moment a few seconds after entering and every half minute after, wherever you are, for trying one out: `follower`, `brownout`, `hush`, `breath`, `whisper`, `runner`, `knock`, `doorShut`, `swell` or `glimpse`.
 

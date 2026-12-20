@@ -50,6 +50,10 @@ const qualityParameter = parameters.get('quality') ?? storedQuality();
 /** Every visit starts at the default resolution; R changes it only until the page is left. */
 const resolutionParameter = parameters.get('resolution');
 const curated = parameters.get('world') === 'curated';
+/** How far nature has turned everywhere, from 0 to 1, to look at it. */
+const overgrowthParameter = parameters.has('overgrowth')
+    ? Math.min(1, Math.max(0, Number(parameters.get('overgrowth')) || 0))
+    : undefined;
 const lastWorld = seedParameter || curated ? undefined : lastPlayedWorld();
 /**
  * The dream the URL names, the curated world before a custom dream before a preset, or else the last
@@ -78,6 +82,7 @@ if (root) {
             zone: isZoneId(zoneParameter) ? zoneParameter : undefined,
             archetype: isArchetypeId(archetypeParameter) ? archetypeParameter : undefined,
             mood: moods.find((mood) => mood === parameters.get('mood')),
+            overgrowth: overgrowthParameter,
         },
         oddity: oddityIds.find((id) => id === oddityParameter),
         flatLight: parameters.get('light') === 'flat',

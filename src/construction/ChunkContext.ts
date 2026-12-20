@@ -1,7 +1,7 @@
 import { Color } from 'three';
 import { type MoodTraits, moodConfig } from '../design/moods';
 import { sampleConfig } from '../design/samples';
-import { chunkStrangeness } from '../design/strangeness';
+import { chunkStrangeness, frayingOf } from '../design/strangeness';
 import { worldConfig } from '../design/worldConfig';
 import { type MaterialKey, materialCatalog } from '../materials/materialCatalog';
 import type { MaterialSpec } from '../materials/materialSpec';
@@ -227,7 +227,7 @@ const defaultPropEdgeRadius = 0.01;
 export class ChunkContext {
     readonly size = worldConfig.chunkSize;
     readonly mesh: MeshBatcher;
-    readonly random: SeededRandom;
+    private drawingRandom: SeededRandom;
     readonly placement: Placement;
     readonly floorHoles: Rect[] = [];
     /**
@@ -285,7 +285,9 @@ export class ChunkContext {
         const { coordinates, record, worldSeed } = info;
         this.mesh = new MeshBatcher(this.origin, detail, info.zone.form?.propEdgeRadius ?? defaultPropEdgeRadius);
         const roomSeed = info.sameInEveryWorld ? 0 : worldSeed;
-        this.random = new SeededRandom(hash(roomSeed, coordinates.x, coordinates.z, record.archetype, record.variant));
+        this.drawingRandom = new SeededRandom(
+            hash(roomSeed, coordinates.x, coordinates.z, record.archetype, record.variant),
+        );
         this.placement = new Placement(info.edges);
         for (const corner of cornerReservations(info)) this.placement.reserve(corner);
         this.terrain = {
@@ -407,6 +409,25 @@ export class ChunkContext {
         );
     }
 
+    /** The room's own random stream, which everything its recipe builds draws from. */
+    get random(): SeededRandom {
+        return this.drawingRandom;
+    }
+
+    /**
+     * Draws `draw` from `random` in place of the room's own stream, so whatever it adds, even through builders
+     * that draw from `context.random`, never shifts what the room builds after it.
+     */
+    withRandom(random: SeededRandom, draw: () => void): void {
+        const own = this.drawingRandom;
+        this.drawingRandom = random;
+        try {
+            draw();
+        } finally {
+            this.drawingRandom = own;
+        }
+    }
+
     /** The doors hung so far, in chunk coordinates. */
     get hungDoors(): readonly Door[] {
         return this.doors;
@@ -475,9 +496,9 @@ export class ChunkContext {
      */
     private decayOf(placement: PropPlacement, elevation: number): PropDecay | undefined {
         if (placement.decay === 'whole') return undefined;
-        const ceiling = this.isOutdoor ? 18 : this.ceilingHeight - elevation + this.lift - 0.08;
+        const ceiling = this.reachAbove(elevation);
         if (placement.decay) return { ...placement.decay, ceiling: placement.decay.ceiling ?? ceiling };
-        if (this.info.sameInEveryWorld || homeZones.has(this.info.record.zone)) return undefined;
+        if (this.isHome) return undefined;
         const odds = this.dreamOdds;
         if (odds <= 0) return undefined;
         const { coordinates, worldSeed } = this.info;
@@ -490,6 +511,19 @@ export class ChunkContext {
         );
     }
 
+    /**
+     * The highest, in the frame of a prop standing `elevation` up, that it may reach: just under the ceiling
+     * indoors, well up in the air outdoors.
+     */
+    reachAbove(elevation: number): number {
+        return this.isOutdoor ? 18 : this.ceilingHeight - elevation + this.lift - 0.08;
+    }
+
+    /** Home, which the dream never gets at: the bedroom, the house, and any room the same in every world. */
+    get isHome(): boolean {
+        return !!this.info.sameInEveryWorld || homeZones.has(this.info.record.zone);
+    }
+
     private dreamOddsMemo?: number;
 
     /**
@@ -498,8 +532,7 @@ export class ChunkContext {
      */
     private get dreamOdds(): number {
         if (this.dreamOddsMemo === undefined) {
-            const strangeness = chunkStrangeness(this.info.worldSeed, this.info.coordinates);
-            const fraying = Math.max(0, (strangeness - 0.5) / 0.5);
+            const fraying = frayingOf(chunkStrangeness(this.info.worldSeed, this.info.coordinates));
             const odds = this.info.record.deadEnd ? 0.06 + fraying * 0.14 : fraying * fraying * 0.12;
             this.dreamOddsMemo = odds * (this.mood?.strangeness ?? 1);
         }

@@ -55,6 +55,11 @@ export type StandardSpec = Common & {
     afloat?: boolean;
     /** A thin clear layer over the surface: a glaze, a lacquer, car paint. */
     clearcoat?: { amount: number; roughness: number };
+    /**
+     * An oily film over the surface, its colour running through the rainbow as the eye moves over it, as on
+     * a soap bubble or a beetle's back. `thickness` is the film's range in nanometres.
+     */
+    iridescence?: { amount: number; thickness: Vec2 };
     /** Holes where the texture's alpha is low, seen from both sides: fences, leaves, grilles. */
     cutout?: boolean;
     castShadow?: boolean;

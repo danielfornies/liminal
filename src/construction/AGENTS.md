@@ -14,7 +14,7 @@ directory holds the pieces it is made from.
 | `MeshBatcher.ts` | The geometry primitives: boxes (eased inside softened props), bevelled and rounded boxes, rounded pillars, lathes, tubes, tori, extrusions, polygons, walls |
 | `Placement.ts` | Claimed floor, so nothing is placed on top of something else |
 | `shell.ts`, `walls.ts`, `edgeFrame.ts`, `softening.ts` | The room's shell, its openings and its softened corners and coves |
-| `elements/` | Building pieces: stairs, ramps, galleries, levels, pools, lighting, fittings, doors, nature, rock, caves, burrows, sweeps, soft furnishings |
+| `elements/` | Building pieces: stairs, ramps, galleries, levels, pools, lighting, fittings, doors, nature and its overgrowth, rock, caves, burrows, sweeps, soft furnishings |
 | `props/` | Furniture and objects, one file per kind of place |
 | `floorPlan/` | Corridors, rooms and doors laid out on a 0.5 m grid |
 | `sculpt/` | Signed distance fields meshed by surface nets, for figures, sculptures and caves; decays for sculptures and for any prop |
@@ -241,6 +241,23 @@ room lets its daylight in first and puts its lamps up after.
 melted, twisted, sliced, pixelated, grown over, stretched, bored through or doubled, partway along one of its
 axes. `MeshBatcher.withDecay` applies it to everything drawn inside it, and `ChunkContext.withFrame` decides,
 for an outermost frame, whether the dream has got at the prop (see `design/AGENTS.md`).
+
+## Nature turning
+
+`elements/overgrowth.ts` holds what nature turns into where the world frays (see `design/AGENTS.md` § Where
+nature turns). Its pieces draw in the current frame, and those on a wall in a frame whose x runs along it,
+y up it and z out of its face:
+
+- mould rings: bands of colour laid flat over a wall, wavering alike (`addMouldRings`);
+- cushions of lichen on any surface (`addLichen`), flowers of many kinds on one plant (`addHybridFlowers`)
+  and crystal shards (`addCrystals`);
+- roots creeping up a wall (`addCreepingRoots`), a bough out of one (`addBoughFromWall`), roots heaving
+  through the floor (`addRootHeave`) and a body sunk into a wall (`addBodyInWall`).
+
+`drawTurned` works a turn into a natural thing. Wringing, swelling and doubling are the props' own decays.
+Blooming, lichen and crystal go through `MeshBatcher.rework`, which hands back what a drawing left, one part
+per material, in the frame's own coordinates. The turn spreads points over it for flowers, lichen or shards,
+and turns crystal whatever lies below a line part way up.
 
 ## Layered physics
 

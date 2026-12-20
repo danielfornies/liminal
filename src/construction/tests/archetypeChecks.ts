@@ -1,6 +1,7 @@
 /**
  * The checks every built room must pass, shared by the files that run them: `archetypes.N.test.ts` deal out
- * every archetype, climbing and descending room and oddity, and `house.test.ts` checks the house and bedroom.
+ * every archetype, climbing and descending room, oddity and overgrown zone, and `house.test.ts` checks the
+ * house and bedroom.
  */
 import { type ArchetypeId, archetypes, climbsIn } from '../../design/archetypes';
 import { addOddities, type OddityId, oddityIds } from '../../design/oddities';
@@ -448,15 +449,21 @@ const descendingSamples = (id: ArchetypeId): ChunkInfo[] => {
     });
 };
 
+/** The most common room of `zone`. */
+const commonestIn = (zone: ZoneId): ArchetypeId => {
+    const [archetype] = typedKeys(archetypes)
+        .filter((id) => archetypes[id].zone === zone)
+        .sort((a, b) => archetypes[b].weight - archetypes[a].weight);
+    return archetype;
+};
+
 /** A few rooms of every zone, each built as that zone's most common archetype, with only `oddity` let in. */
 // No oddity finds its way into the house, the one place no longer a dream.
 const oddityRooms = (oddity: OddityId): Built[] =>
     zoneIds
         .filter((zone) => zone !== 'house')
         .flatMap((zone) => {
-            const [archetype] = typedKeys(archetypes)
-                .filter((id) => archetypes[id].zone === zone)
-                .sort((a, b) => archetypes[b].weight - archetypes[a].weight);
+            const archetype = commonestIn(zone);
             return [5, 77].flatMap((seed) => {
                 const layout = new WorldLayout(seed, emptySave(), { zone, archetype });
                 return [0, 1].map((index) => {
@@ -465,6 +472,23 @@ const oddityRooms = (oddity: OddityId): Built[] =>
                 });
             });
         });
+
+/**
+ * A third of the rooms each archetype's own checks build, of `zone`'s most common and its rarest, with nature
+ * turned as far as it goes: enough rooms that a few seats a room leaves out of reach anyway weigh as there.
+ */
+const overgrownRooms = (zone: ZoneId): Built[] => {
+    const rooms = typedKeys(archetypes).filter((id) => archetypes[id].zone === zone && archetypes[id].weight > 0);
+    const rarest = rooms.sort((a, b) => archetypes[a].weight - archetypes[b].weight)[0];
+    return [...new Set([commonestIn(zone), rarest])].flatMap((archetype) =>
+        samples(archetype)
+            .filter((_, index) => index % 3 === 0)
+            .map((sample) => {
+                const info = { ...sample, overgrowth: 1 };
+                return { info, context: build(info) };
+            }),
+    );
+};
 
 const checkOddity = (oddity: OddityId): void => {
     let rooms: Built[] = [];
@@ -502,6 +526,13 @@ const roomGroups: { title: string; check: () => void }[] = [
             check: () => checkRooms(`descending ${id}`, () => buildEach(descendingSamples(id))),
         })),
     ...oddityIds.map((oddity) => ({ title: `oddity ${oddity}`, check: () => checkOddity(oddity) })),
+    // Nature never turns at home.
+    ...zoneIds
+        .filter((zone) => zone !== 'house' && zone !== 'bedroom' && zone !== 'realBedroom')
+        .map((zone) => ({
+            title: `overgrown ${zone}`,
+            check: () => checkRooms(`overgrown ${zone}`, () => overgrownRooms(zone)),
+        })),
 ];
 
 /**

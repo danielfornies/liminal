@@ -1,4 +1,5 @@
 import { furnitureOf } from '../../design/furnitureLooks';
+import { addNatural } from '../../design/overgrowth';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { drawDrape } from '../elements/soft';
@@ -537,7 +538,7 @@ const addRubberPlant = (context: ChunkContext, rim: number, height: number, dry:
  * or a shrub, in a terracotta, plastic or concrete pot of its own.
  */
 export const addPlant = (context: ChunkContext, placement: PropPlacement, height = 1.3): void =>
-    context.withFrame(placement, () => {
+    addNatural(context, placement, 'plant', () => {
         const { mesh, random } = context;
         const kind = random.pick(['palm', 'palm', 'blades', 'shrub', 'fern', 'rubber'] as const);
         const pot =

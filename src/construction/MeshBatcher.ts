@@ -34,6 +34,9 @@ export type SlotInput = MaterialKey | BatchSlot;
 
 export type BoxFace = Side | 'top' | 'bottom';
 
+/** What a drawing left in one material slot: its triangles, in the frame it was drawn in. */
+export type DrawnPart = { slot: BatchSlot; soup: Soup };
+
 export type BatchedGeometry = { slot: BatchSlot; positions: Float32Array; normals: Float32Array; uvs: Float32Array };
 
 type Bucket = { slot: BatchSlot; positions: number[]; normals: number[]; uvs: number[] };
@@ -320,6 +323,20 @@ export class MeshBatcher {
      * size of what was drawn along each axis of the frame; it may refuse, and the drawing stays whole.
      */
     withDecay(decay: PropDecay, draw: () => void, accept: (extent: Vec3) => boolean = () => true): void {
+        this.rework(draw, (drawn) => {
+            const soups = drawn.map(({ soup }) => soup);
+            if (!accept(extentOf(soups))) return undefined;
+
+            return decaySoups(soups, decay).map((soup, index) => ({ slot: drawn[index].slot, soup }));
+        });
+    }
+
+    /**
+     * Draws `draw`, then hands what it drew to `rework`, one part per material, in the current frame's own
+     * coordinates. Whatever `rework` returns is drawn in its place, in whatever materials it names; returning
+     * nothing leaves the drawing as it was.
+     */
+    rework(draw: () => void, rework: (drawn: DrawnPart[]) => readonly DrawnPart[] | undefined): void {
         const starts = new Map<Bucket, number>();
         for (const bucket of this.buckets.values()) starts.set(bucket, bucket.positions.length);
         draw();
@@ -333,7 +350,7 @@ export class MeshBatcher {
         const localNormals = new Matrix3().getNormalMatrix(toLocal);
         const chunkNormals = new Matrix3().getNormalMatrix(toChunk);
         const point = new Vector3();
-        const soups: Soup[] = drawn.map(({ bucket, start }) => {
+        const parts: DrawnPart[] = drawn.map(({ bucket, start }) => {
             const soup: Soup = { positions: [], normals: [], uvs: bucket.uvs.slice(start * 2) };
             for (let i = start; i < bucket.positions.length / 3; i++) {
                 point.fromArray(bucket.positions, i * 3).applyMatrix4(toLocal);
@@ -344,16 +361,18 @@ export class MeshBatcher {
                     .normalize();
                 soup.normals.push(point.x, point.y, point.z);
             }
-            return soup;
+            return { slot: bucket.slot, soup };
         });
-        if (!accept(extentOf(soups))) return;
+        const reworked = rework(parts);
+        if (!reworked) return;
 
-        const decayed = decaySoups(soups, decay);
-        drawn.forEach(({ bucket, start }, index) => {
-            const soup = decayed[index];
+        for (const { bucket, start } of drawn) {
             bucket.positions.length = start * 3;
             bucket.normals.length = start * 3;
             bucket.uvs.length = start * 2;
+        }
+        for (const { slot, soup } of reworked) {
+            const bucket = this.bucketOf(slot);
             for (let i = 0; i < soup.positions.length / 3; i++) {
                 point.fromArray(soup.positions, i * 3).applyMatrix4(toChunk);
                 bucket.positions.push(point.x, point.y, point.z);
@@ -364,7 +383,7 @@ export class MeshBatcher {
                 bucket.normals.push(point.x, point.y, point.z);
             }
             for (const uv of soup.uvs) bucket.uvs.push(uv);
-        });
+        }
     }
 
     /** A point of the current frame, in chunk coordinates. */
@@ -591,10 +610,11 @@ export class MeshBatcher {
         const middle = start.addScaledVector(direction, length / 2);
         const matrix = scratchShapeMatrix.compose(middle, rotation, unitScale);
         const around = this.segments(segments, 4);
-        const [bottom, top] = radii.map((radius) => Math.round(radius * 1e4) / 1e4);
+        // Rounded to a tenth of a millimetre, so tubes alike to that share one mesh, whichever is drawn first.
+        const [bottom, top, rounded] = [...radii, length].map((value) => Math.round(value * 1e4) / 1e4);
         const shape = cachedShape(
-            `taper:${bottom}:${top}:${length.toFixed(4)}:${around}`,
-            () => new CylinderGeometry(top, bottom, length, around, 1, false),
+            `taper:${bottom}:${top}:${rounded}:${around}`,
+            () => new CylinderGeometry(top, bottom, rounded, around, 1, false),
         );
         this.appendShape(input, shape, matrix, 'planar');
     }

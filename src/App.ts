@@ -91,8 +91,8 @@ import { emptySave, loadSave, savedDream, storeSave, type WorldExport } from './
 export type DebugView = { position: Vec2; height: number; yaw: number; pitch: number };
 
 /**
- * `overrides` previews one zone, archetype or mood everywhere; such a world is never saved. `oddity` lets that
- * oddity into every room, to look at it.
+ * `overrides` previews one zone, archetype or mood everywhere, or nature turned as far: such a world is never
+ * saved. `oddity` lets that oddity into every room, to look at it.
  */
 export type AppOptions = {
     seed: number;
@@ -337,10 +337,10 @@ export class App {
         );
     }
 
-    /** Whether this world previews one zone, archetype or mood everywhere: such a world is never saved. */
+    /** Whether this world previews one zone, archetype, mood or overgrowth everywhere: such a world is never saved. */
     private get previewing(): boolean {
         const overrides = this.options.overrides;
-        return !!(overrides?.zone || overrides?.archetype || overrides?.mood);
+        return !!(overrides?.zone || overrides?.archetype || overrides?.mood || overrides?.overgrowth !== undefined);
     }
 
     /** The player, walking the floors and colliders of the loaded chunks. */

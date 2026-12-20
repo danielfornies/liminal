@@ -270,13 +270,17 @@ export class MaterialLibrary {
             roughness: spec.roughness ?? 1,
             metalness: spec.metalness ?? 0,
         };
-        const material = spec.clearcoat
-            ? new MeshPhysicalMaterial({
-                  ...parameters,
-                  clearcoat: spec.clearcoat.amount,
-                  clearcoatRoughness: spec.clearcoat.roughness,
-              })
-            : new MeshStandardMaterial(parameters);
+        const { clearcoat, iridescence } = spec;
+        const material =
+            clearcoat || iridescence
+                ? new MeshPhysicalMaterial({
+                      ...parameters,
+                      ...(clearcoat ? { clearcoat: clearcoat.amount, clearcoatRoughness: clearcoat.roughness } : {}),
+                      ...(iridescence
+                          ? { iridescence: iridescence.amount, iridescenceThicknessRange: [...iridescence.thickness] }
+                          : {}),
+                  })
+                : new MeshStandardMaterial(parameters);
         if (spec.cutout) {
             material.alphaTest = 0.5;
             material.side = DoubleSide;

@@ -54,6 +54,7 @@ needs, since each one costs on every pixel it covers:
 | `solid` | A pattern running through it in three dimensions, such as marble veins, an old glaze's crackle or patina |
 | `translucency` | Light soaking through, as in marble, alabaster, porcelain and leaves |
 | `clearcoat` | A thin clear layer: a glaze, a lacquer, car paint |
+| `iridescence` | An oily film whose colour runs through the rainbow as the eye moves: crystal and lichen where nature has turned |
 | `cutout` | Holes where the texture's alpha is low: fences, leaves, grilles |
 
 ## Grain

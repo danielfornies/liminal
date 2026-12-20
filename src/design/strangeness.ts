@@ -17,3 +17,6 @@ export const strangenessAt = (seed: number, [x, z]: Vec2): number =>
 /** Strangeness at a chunk's centre. */
 export const chunkStrangeness = (seed: number, { x, z }: ChunkCoordinates): number =>
     strangenessAt(seed, [(x + 0.5) * worldConfig.chunkSize, (z + 0.5) * worldConfig.chunkSize]);
+
+/** How far a wing has frayed, from 0 where the world is only half strange to 1 where it is strangest. */
+export const frayingOf = (strangeness: number): number => Math.max(0, (strangeness - 0.5) / 0.5);
