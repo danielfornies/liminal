@@ -209,8 +209,10 @@ and showers come and go with it:
   ground beneath dry, and stands the splashes on whatever is highest. It is drawn from straight above as a
   depth-only pass of the chunks, and drawn again only where it rains, once the player has moved some way
   or the chunks around have changed.
-- **Mist** curls off the steaming pools of the baths in low, wide wisps, lit from beneath by the pools' own
-  lamps (`PoolMist`).
+- **Mist** lies over the steaming pools of the baths in a low bank drawn out in strands, and wisps curl up
+  out of it, rising faster as they climb and fraying apart. It fades in from the water, not cut off by it, and
+  shows thicker looked at across the pool than from above. The pools' own lamps light it from beneath
+  (`PoolMist`, `poolMistMaterial.ts`).
 - **Wet surfaces**: tiled walls and floors in the steam bead with condensation that glints and, on walls,
   runs (`condensation` on a material).
 - **Rain on the ground and on things** (`materials/nodes/wetness.ts`). Every surface the cover map
