@@ -2,6 +2,21 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 20 December 2026, 22:53
+
+- Wear the polished concrete and terrazzo floors with the scuffs and scratches of years of feet, and let stains, worn patches, dry grass and moss lie where they fall instead of coming back on a grid
+- Name the old masters, the surreal and the abstract among a gallery's paintings, and let it raise surreal pieces too big for a door
+- Hang galleries with fifty kinds of canvas in three versions each, gothic and bare frames and altarpieces, and raise mirrored blobs, steel to walk between, a giant spider, a tower of radios and more beside the old pieces
+- Paint the old masters in oil, stroke by stroke under a warm glaze, with modelled figures, faces, draped folds and horses, and give portraits, shores, rooms and crowds three different compositions each
+- Leave the baroque and mythology canvases lit on a few figures in deep shadow, draw slimmer long-legged horses, huddle the black figures and give the vanitas skull a jaw
+- Raise vaulted picture halls, a rotunda, a turbine hall, concrete tanks, brick galleries and a glass pyramid in the art gallery, and clear its haze
+- Give the galleries a library with a balcony, a room of early panels and a stone hall of piers, and soften the court terraces to stone, with the rotunda trimmed to its budget
+- Hang the room of early panels with gold-ground saints, small scenes under painted arches and altarpieces in gothic frames
+- Hang the white cubes with one school at a time, abstract, surreal or old masters, fill the salons and cabinets with the old masters among a few dreams, and stand a carved figure and a stone head on the panel room's platform
+- Walk school corridors lined with real-sized classrooms of every era, up stairwells, past canteens, exam halls and raked lecture theatres
+- Fit the classrooms of a modern primary school: smooth plaster over an orange, blue or yellow dado, tables in rings, wave shapes, blocks of six or pairs, painted boards, portraits and triangle pennants, and let the lecture chairs read as tablet seats
+- Drop imports the turbine hall left behind in the industrial galleries
+
 ## 20 December 2026, 22:08
 
 - Let furniture cast soft shadows under the nearby lamps: along the foot of a partition, beneath a desk and chair, beside a bed
