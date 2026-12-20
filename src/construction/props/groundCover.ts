@@ -70,7 +70,47 @@ export const addGrassTuft = (
             ],
         );
     }
+    drawInnerBlades(context, position, ground, height, material, width);
 };
+
+/** A shorter card of fine blades inside a tuft, crossing its cards at a new angle, so it has depth and not just a star. */
+const drawInnerBlades = (
+    context: ChunkContext,
+    position: Vec2,
+    ground: number,
+    height: number,
+    material: Extract<MaterialKey, 'grassTuft' | 'dryTuft'>,
+    width: number,
+): void =>
+    context.withDetail(
+        `tuft:${position[0].toFixed(2)}:${position[1].toFixed(2)}`,
+        () => {
+            const { random } = context;
+            const angle = random.range(0, Math.PI);
+            const [c, s] = [Math.cos(angle), Math.sin(angle)];
+            const [dx, dz] = [(c * width) / 3, (s * width) / 3];
+            const [x, z] = [position[0], position[1]];
+            const top = ground + height * random.range(0.5, 0.7);
+            const clump = random.integer(0, tuftClumps - 1);
+            context.mesh.quad(
+                material,
+                [
+                    [x - dx, ground, z - dz],
+                    [x + dx, ground, z + dz],
+                    [x + dx * 0.5, top, z + dz * 0.5],
+                    [x - dx * 0.5, top, z - dz * 0.5],
+                ],
+                [s * 0.3, 0.95, -c * 0.3],
+                [
+                    [clump / tuftClumps, 0],
+                    [(clump + 1) / tuftClumps, 0],
+                    [(clump + 1) / tuftClumps, 0.8],
+                    [clump / tuftClumps, 0.8],
+                ],
+            );
+        },
+        true,
+    );
 
 /**
  * A cushion of moss at `position`, `size` across: a few low mounds run together over the ground,
@@ -95,4 +135,25 @@ export const addMossCushion = (context: ChunkContext, random: SeededRandom, posi
             segments: 6,
         });
     }
+    drawMossBuds(context, position, size);
 };
+
+/** A few small round buds of moss at the edge of a cushion, as it creeps over the ground. */
+const drawMossBuds = (context: ChunkContext, position: Vec2, size: number): void =>
+    context.withDetail(
+        `mossBuds:${position[0].toFixed(2)}:${position[1].toFixed(2)}`,
+        () => {
+            const { random } = context;
+            for (let bud = random.integer(2, 4); bud > 0; bud--) {
+                const angle = random.range(0, Math.PI * 2);
+                const reach = size * random.range(0.5, 0.8);
+                const at: Vec2 = [position[0] + Math.cos(angle) * reach, position[1] + Math.sin(angle) * reach];
+                const radius = size * random.range(0.05, 0.1);
+                context.mesh.shapedLathe('moss', [at[0], context.groundHeight(at) - rootDepth, at[1]], moundProfile, {
+                    scale: [radius, radius * random.range(0.6, 0.9), radius],
+                    segments: 5,
+                });
+            }
+        },
+        true,
+    );

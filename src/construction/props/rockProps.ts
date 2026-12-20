@@ -23,8 +23,9 @@ export const addRockBlob = (
     radii: Vec3,
     material: MaterialKey,
     lumpiness = 0.22,
+    subdivisions = 2,
 ): void => {
-    const geometry = new IcosahedronGeometry(1, 2);
+    const geometry = new IcosahedronGeometry(1, subdivisions);
     const seed = context.random.integer(0, 2 ** 30);
     const position = geometry.attributes.position;
     for (let i = 0; i < position.count; i++) {
@@ -65,8 +66,76 @@ export const addBoulder = (
             material,
         );
     }
+    drawBoulderDetail(context, position, radius, material);
     context.addCircleCollider(position, radius * 0.9);
 };
+
+/** The look of rock a stone's size and kind give it: scree at its foot, a strata ledge, a cap of lichen, a half-buried neighbour. */
+const drawBoulderDetail = (context: ChunkContext, [x, z]: Vec2, radius: number, material: MaterialKey): void =>
+    context.withDetail(`boulder:${x.toFixed(2)}:${z.toFixed(2)}`, () => {
+        const { random, mesh } = context;
+        const ground = context.groundHeight([x, z]);
+        const layered = material.startsWith('canyon') || material === 'caveLimestone';
+        const mossy = !layered && !material.startsWith('cave');
+        for (let pebble = random.integer(3, 6) + Math.round(radius * 3); pebble > 0; pebble--) {
+            const angle = random.range(0, Math.PI * 2);
+            const reach = radius * random.range(1.05, 1.9);
+            const at: Vec2 = [x + Math.cos(angle) * reach, z + Math.sin(angle) * reach];
+            const small = radius * random.range(0.04, 0.11);
+            addRockBlob(
+                context,
+                [at[0], context.groundHeight(at) + small * 0.15, at[1]],
+                [small, small * 0.65, small * 0.9],
+                material,
+                0.3,
+                1,
+            );
+        }
+        if (layered) {
+            // A hard bed standing out from the face where the softer rock round it has worn back.
+            const f = random.range(0.15, 0.45);
+            const flat = Math.sqrt(1 - f * f);
+            mesh.ellipsoid(
+                material,
+                [x, ground + radius * (0.3 + 0.8 * f * 0.8), z],
+                [radius * flat * 1.08, radius * 0.045, radius * flat * 0.95],
+                [0, 1, 0],
+                random.range(0, 3),
+                10,
+            );
+        }
+        if (mossy)
+            for (let patch = random.integer(1, 3); patch > 0; patch--) {
+                const angle = random.range(0, Math.PI * 2);
+                const reach = radius * random.range(0.1, 0.5);
+                mesh.ellipsoid(
+                    'moss',
+                    [
+                        x + Math.cos(angle) * reach,
+                        ground + radius * 0.62 + radius * 0.2 * (1 - reach / radius),
+                        z + Math.sin(angle) * reach,
+                    ],
+                    [radius * random.range(0.15, 0.3), radius * 0.04, radius * random.range(0.12, 0.25)],
+                    [0, 1, 0],
+                    random.range(0, 3),
+                    6,
+                );
+            }
+        if (radius > 0.5 && random.chance(0.6)) {
+            // A second stone, mostly sunk, leaning against the first.
+            const angle = random.range(0, Math.PI * 2);
+            const at: Vec2 = [x + Math.cos(angle) * radius * 0.95, z + Math.sin(angle) * radius * 0.95];
+            const big = radius * random.range(0.35, 0.55);
+            addRockBlob(
+                context,
+                [at[0], context.groundHeight(at) + big * 0.1, at[1]],
+                [big, big * 0.7, big],
+                material,
+                0.26,
+                1,
+            );
+        }
+    });
 
 /** A cone of dripstone standing on the floor, thick at the foot and drawn to a point. */
 export const addStalagmite = (context: ChunkContext, [x, z]: Vec2, height: number, radius: number): void => {
@@ -79,8 +148,32 @@ export const addStalagmite = (context: ChunkContext, [x, z]: Vec2, height: numbe
             .map(([across, up]): Vec2 => [Math.max(0.015, r * across * 1.25), h * up + 0.05 * up]),
         9,
     );
+    drawDripstoneFoot(context, [x, z], radius);
     if (radius > 0.18) context.addCircleCollider([x, z], radius * 0.85);
 };
+
+/** A skirt of flowstone round the foot of a stalagmite, and a few baby stalagmites beside it. */
+const drawDripstoneFoot = (context: ChunkContext, [x, z]: Vec2, radius: number): void =>
+    context.withDetail(`foot:${x.toFixed(2)}:${z.toFixed(2)}`, () => {
+        const { mesh, random } = context;
+        mesh.ellipsoid('flowstone', [x, 0, z], [radius * 1.7, 0.035, radius * 1.5], [0, 1, 0], random.range(0, 3), 9);
+        for (let baby = random.integer(1, 3); baby > 0; baby--) {
+            const angle = random.range(0, Math.PI * 2);
+            const reach = radius * random.range(1.6, 2.4);
+            const small = radius * random.range(0.2, 0.35);
+            mesh.lathe(
+                'dripstone',
+                [x + Math.cos(angle) * reach, -0.02, z + Math.sin(angle) * reach],
+                [
+                    [small, 0],
+                    [small * 0.7, small * 1.2],
+                    [small * 0.3, small * 2.2],
+                    [0, small * 3.2],
+                ],
+                6,
+            );
+        }
+    });
 
 /**
  * The shapes dripstone grows in, from its root (radius 1) to its point, as radius and height fractions: a
@@ -137,7 +230,30 @@ export const addStalactite = (
             .reverse(),
         9,
     );
+    drawStalactiteDetail(context, [x, z], top, h, r);
 };
+
+/** A bead of water hanging from the tip of a stalactite, and a few thin straws growing beside it. */
+const drawStalactiteDetail = (context: ChunkContext, [x, z]: Vec2, top: number, length: number, radius: number): void =>
+    context.withDetail(
+        `drip:${x.toFixed(2)}:${z.toFixed(2)}:${top.toFixed(2)}`,
+        () => {
+            const { mesh, random } = context;
+            mesh.sphere('flowstone', [x, top - length - 0.01, z], 0.012, 5);
+            for (let straw = random.integer(1, 3); straw > 0; straw--) {
+                const angle = random.range(0, Math.PI * 2);
+                const [sx, sz] = [x + Math.cos(angle) * radius * 1.1, z + Math.sin(angle) * radius * 1.1];
+                mesh.taperedTube(
+                    'dripstone',
+                    [sx, top, sz],
+                    [sx, top - length * random.range(0.15, 0.35), sz],
+                    [0.012, 0.004],
+                    4,
+                );
+            }
+        },
+        true,
+    );
 
 /** A stalagmite and a stalactite that have met: one pillar of dripstone, pinched at its waist, floor to roof. */
 export const addDripstoneColumn = (context: ChunkContext, [x, z]: Vec2, top: number, radius: number): void => {
@@ -156,6 +272,18 @@ export const addDripstoneColumn = (context: ChunkContext, [x, z]: Vec2, top: num
         ],
         10,
     );
+    context.withDetail(`column:${x.toFixed(2)}:${z.toFixed(2)}`, () => {
+        // Flowstone sheeting down its flank from the roof to the floor, in two ribs.
+        for (const side of [-1, 1])
+            context.mesh.taperedTube(
+                'flowstone',
+                [x + side * r * 0.62, h * 0.85, z + r * 0.35],
+                [x + side * r * 0.5, h * 0.15, z + r * 0.45],
+                [r * 0.1, r * 0.16],
+                5,
+            );
+        context.mesh.ellipsoid('flowstone', [x, 0, z], [r * 2.3, 0.04, r * 2], [0, 1, 0], 0, 9);
+    });
     context.addCircleCollider([x, z], r * 1.2);
 };
 
@@ -344,7 +472,46 @@ export const addDeadBranch = (context: ChunkContext, foot: Vec3, tip: Vec3): voi
         ];
         mesh.taperedTube('bleachedWood', start, end, [0.03, 0.008], 4);
     }
+    drawBranchDetail(context, foot, tip);
 };
+
+/** Twigs along a dead branch, the knot of a broken limb, and the flare of its foot where it came from the trunk. */
+const drawBranchDetail = (context: ChunkContext, foot: Vec3, tip: Vec3): void =>
+    context.withDetail(
+        `branch:${foot.map((value) => value.toFixed(2)).join(':')}`,
+        () => {
+            const { mesh, random } = context;
+            const direction: Vec3 = [tip[0] - foot[0], tip[1] - foot[1], tip[2] - foot[2]];
+            mesh.ellipsoid('bleachedWood', foot, [0.1, 0.06, 0.1], [0, 1, 0], 0, 6);
+            for (let twig = random.integer(4, 7); twig > 0; twig--) {
+                const t = random.range(0.2, 1);
+                const start: Vec3 = [
+                    foot[0] + direction[0] * t,
+                    foot[1] + direction[1] * t,
+                    foot[2] + direction[2] * t,
+                ];
+                const length = random.range(0.12, 0.3);
+                mesh.taperedTube(
+                    'bleachedWood',
+                    start,
+                    [
+                        start[0] + random.range(-1, 1) * length,
+                        start[1] + random.range(0, 1) * length,
+                        start[2] + random.range(-1, 1) * length,
+                    ],
+                    [0.012, 0.003],
+                    3,
+                );
+            }
+            const knot: Vec3 = [
+                foot[0] + direction[0] * 0.5,
+                foot[1] + direction[1] * 0.5,
+                foot[2] + direction[2] * 0.5,
+            ];
+            mesh.sphere('bleachedWood', knot, 0.045, 6);
+        },
+        true,
+    );
 
 /** A low drift of sand heaped against the foot of a wall, sunk into the ground. */
 export const addSandDrift = (context: ChunkContext, position: Vec2, length: number, yaw: number): void => {
@@ -358,7 +525,46 @@ export const addSandDrift = (context: ChunkContext, position: Vec2, length: numb
         yaw,
         10,
     );
+    drawDriftRipples(context, position, length, yaw);
 };
+
+/** Wind ripples in the sand across a drift: low, thin crests side by side, and a few stones it has half buried. */
+const drawDriftRipples = (context: ChunkContext, position: Vec2, length: number, yaw: number): void =>
+    context.withDetail(
+        `drift:${position[0].toFixed(2)}:${position[1].toFixed(2)}`,
+        () => {
+            const { mesh, random } = context;
+            const ground = context.groundHeight(position);
+            const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
+            for (let crest = -2; crest <= 2; crest++) {
+                const across = crest * length * 0.1;
+                const [x, z] = [position[0] - s * across, position[1] + c * across];
+                mesh.ellipsoid(
+                    'canyonSand',
+                    [x, ground + 0.16 - Math.abs(crest) * 0.03, z],
+                    [length * 0.8, 0.03, 0.05],
+                    [0, 1, 0],
+                    yaw + random.range(-0.08, 0.08),
+                    6,
+                );
+            }
+            for (let stone = random.integer(2, 4); stone > 0; stone--) {
+                const [x, z] = [
+                    position[0] + random.range(-1, 1) * length * 0.7,
+                    position[1] + random.range(-1, 1) * length * 0.3,
+                ];
+                mesh.ellipsoid(
+                    'canyonRock',
+                    [x, context.groundHeight([x, z]) + 0.01, z],
+                    [0.06, 0.035, 0.05],
+                    [0, 1, 0],
+                    random.range(0, 3),
+                    5,
+                );
+            }
+        },
+        true,
+    );
 
 /**
  * A planked bridge over a crack from `from` to `to`, `width` wide at the floor plane, with a rope strung
@@ -397,6 +603,20 @@ export const addPlankBridge = (
             [slat, 0.07, width],
             [0, -angle + random.range(-0.04, 0.04), 0],
         );
+        if (!roped)
+            context.withDetail(
+                `nails:${plank}`,
+                () => {
+                    for (const side of [-1, 1])
+                        mesh.sphere(
+                            'railIron',
+                            [cx + nx * side * (width / 2 - 0.08), 0.002, cz + nz * side * (width / 2 - 0.08)],
+                            0.01,
+                            4,
+                        );
+                },
+                true,
+            );
     }
     if (roped) {
         // Two bearer ropes under the slats, and a post at each end with its rope wound round it.
@@ -534,6 +754,25 @@ export const addCrystalCluster = (
                 );
             }
         };
+        context.withDetail(
+            'crystalFoot',
+            () => {
+                // Chips of host rock and tiny crystals round the cluster's foot.
+                for (let chip = context.random.integer(3, 6); chip > 0; chip--) {
+                    const angle = context.random.range(0, Math.PI * 2);
+                    const reach = size * context.random.range(0.35, 0.6);
+                    const small = size * context.random.range(0.03, 0.07);
+                    mesh.orientedBox(
+                        'caveRockWet',
+                        [Math.cos(angle) * reach, small * 0.4, Math.sin(angle) * reach],
+                        [small * 1.4, small, small],
+                        [context.random.range(-0.4, 0.4), context.random.range(0, 3), context.random.range(-0.4, 0.4)],
+                        small * 0.2,
+                    );
+                }
+            },
+            true,
+        );
         if (kind === 'quartz') draw(body);
         else
             addGlow(context, body, { lightPosition: [0, size * 0.7, 0], candela: 2.2 + size * 1.2 }, (slot) =>
@@ -563,16 +802,34 @@ export const addMineRails = (context: ChunkContext, points: readonly Vec2[], gau
                 5,
             );
         const yaw = -Math.atan2(uz, ux);
+        for (const side of [-1, 1])
+            for (let joint = 3; joint < length; joint += 6) {
+                const [px, pz] = [
+                    a[0] + ux * joint + nx * side * gauge * 0.5,
+                    a[1] + uz * joint + nz * side * gauge * 0.5,
+                ];
+                mesh.orientedBox('metalRust', [px, 0.09, pz], [0.02, 0.07, 0.3], [0, yaw, 0]);
+            }
         let at = next;
         for (; at < length; at += spacing) {
             if (random.chance(0.12)) continue;
 
             const [x, z] = [a[0] + ux * at, a[1] + uz * at];
-            mesh.orientedBox(
-                'minePlank',
-                [x, 0.04, z],
-                [0.12, 0.08, gauge + 0.4],
-                [0, yaw + random.range(-0.05, 0.05), 0],
+            const sleeperYaw = yaw + random.range(-0.05, 0.05);
+            mesh.orientedBox('minePlank', [x, 0.04, z], [0.12, 0.08, gauge + 0.4], [0, sleeperYaw, 0]);
+            context.withDetail(
+                `spikes:${x.toFixed(2)}:${z.toFixed(2)}`,
+                () => {
+                    for (const side of [-1, 1])
+                        mesh.cylinder(
+                            'railIron',
+                            [x + nx * side * gauge * 0.5, z + nz * side * gauge * 0.5],
+                            0.012,
+                            [0.08, 0.1],
+                            { segments: 4 },
+                        );
+                },
+                true,
             );
         }
         next = at - length;
@@ -602,6 +859,18 @@ export const addMineCart = (context: ChunkContext, placement: PropPlacement, loa
                 mesh.tube('metalDark', [x - Math.sign(x) * 0.03, 0.14, z], [x - Math.sign(x) * 0.12, 0.14, z], 0.02, 5);
             }
         mesh.tube('metalDark', [0, 0.3, -long], [0, 0.34, -long - 0.22], 0.025, 5);
+        mesh.torus('metalDark', [0, 0.34, -long - 0.22], 0.03, 0.008, { axis: 'z' });
+        for (const x of [-half, half])
+            mesh.box('metalRust', [x - 0.015, 0.3, -long * 0.9], [x + 0.015, 0.84, -long * 0.9 + 0.04]);
+        for (const x of [-0.31, 0.31]) mesh.box('metalDark', [x - 0.03, 0.2, -0.45], [x + 0.03, 0.28, 0.45]);
+        context.withDetail(
+            'rivets',
+            () => {
+                for (const z of [-0.45, -0.15, 0.15, 0.45])
+                    for (const side of [-1, 1]) mesh.sphere('metalRust', [side * (half + 0.012), 0.74, z], 0.012, 4);
+            },
+            true,
+        );
         if (load === 'ore')
             for (let rock = random.integer(5, 9); rock > 0; rock--) {
                 const [rx, rz] = [random.range(-0.28, 0.28), random.range(-0.5, 0.5)];
@@ -641,6 +910,15 @@ export const addMineTimber = (
             );
             mesh.box('minePlank', [half * 0.6, 0.1, -0.08], [half * 0.9 + 0.5, 0.2, 0.08]);
         } else mesh.box('minePlank', [-half - 0.2, height - 0.1, -0.09], [half + 0.2 - lean, height + 0.04, 0.09]);
+        for (const side of [-1, 1])
+            mesh.box('minePlank', [side * half - 0.1, -0.01, -0.1], [side * half + 0.1, 0.03, 0.1]);
+        if (state !== 'broken')
+            for (const side of [-1, 1])
+                mesh.box(
+                    'railIron',
+                    [side * (half - lean) - 0.02, height - 0.14, -0.1],
+                    [side * (half - lean) + 0.02, height - 0.1, 0.1],
+                );
         if (state !== 'broken') {
             for (const side of [-1, 1])
                 mesh.tube(
@@ -661,6 +939,9 @@ export const addLeaningTools = (context: ChunkContext, placement: PropPlacement)
         mesh.box('railIron', [-0.18, 1.0, -0.4], [0.3, 1.06, -0.36]);
         mesh.tube('minePlank', [0.28, 0.02, 0.05], [0.34, 1.0, -0.38], 0.02, 5);
         mesh.box('metalRust', [0.27, 0.02, 0.0], [0.4, 0.3, 0.08]);
+        mesh.taperedTube('railIron', [-0.18, 1.03, -0.38], [-0.34, 0.98, -0.38], [0.025, 0.004], 4);
+        mesh.taperedTube('railIron', [0.3, 1.03, -0.38], [0.44, 1.0, -0.38], [0.025, 0.004], 4);
+        mesh.box('metalDark', [0.26, 0.28, -0.01], [0.41, 0.31, 0.09]);
     });
 
 /**
@@ -698,6 +979,13 @@ export const addLadder = (
 
             const t = rung / (rungs + 0.5);
             mesh.tube('plankOld', [-wide, height * t, -lean * t], [wide, height * t, -lean * t], 0.022, 5);
+            for (const side of [-1, 1])
+                mesh.sphere(
+                    kind === 'rope' ? 'rope' : 'railIron',
+                    [side * wide, height * t, -lean * t + 0.02],
+                    kind === 'rope' ? 0.03 : 0.012,
+                    5,
+                );
         }
         for (const side of [-1, 1]) {
             const top: Vec3 = [side * wide, height - 0.05, -lean - 0.02];
@@ -726,6 +1014,7 @@ export const addPitons = (context: ChunkContext, foot: Vec3, facing: Vec3, count
         mesh.torus('railIron', [at[0] + facing[0] * 0.13, at[1], at[2] + facing[2] * 0.13], 0.03, 0.007, {
             axis: Math.abs(facing[0]) > Math.abs(facing[2]) ? 'x' : 'z',
         });
+        mesh.box('metalRust', [at[0] - 0.03, at[1] - 0.012, at[2] - 0.03], [at[0] + 0.03, at[1] + 0.012, at[2] + 0.03]);
         last = at;
     }
     mesh.tube(
@@ -770,7 +1059,36 @@ export const addHoodoo = (
             random.chance(0.5) ? 'canyonRockPale' : material,
             0.12,
         );
+        context.withDetail('hoodooBands', () => {
+            // Hard beds standing out of the soft spire as ridges, and talus at its foot.
+            for (const [rise, radius] of [
+                [0.22, 1.02],
+                [0.4, 0.82],
+                [0.64, pinch + 0.1],
+            ])
+                mesh.torus(material, [0, h * rise, 0], r * radius, h * 0.012 + 0.015, { axis: 'y' });
+        });
+        scatterTalus(context, material, r);
         context.addCircleCollider([0, 0], r * 1.1);
+    });
+
+/** Rubble shed from a spire of soft rock: small fragments strewn round its foot, `radius` metres out. */
+const scatterTalus = (context: ChunkContext, material: MaterialKey, radius: number): void =>
+    context.withDetail('talus', () => {
+        const { random } = context;
+        for (let piece = random.integer(3, 6); piece > 0; piece--) {
+            const angle = random.range(0, Math.PI * 2);
+            const small = radius * random.range(0.1, 0.22);
+            const reach = radius * random.range(1.5, 2.4);
+            addRockBlob(
+                context,
+                [Math.cos(angle) * reach, small * 0.2, Math.sin(angle) * reach],
+                [small, small * 0.7, small * 0.9],
+                material,
+                0.3,
+                1,
+            );
+        }
     });
 
 /** A boulder balanced on a pillar far too thin for it, as only a dream could leave it. */
@@ -785,6 +1103,8 @@ export const addBalancedRock = (
         const r = height * 0.22;
         mesh.taperedTube(material, [0, -0.1, 0], [random.range(-0.05, 0.05), height * 0.62, 0], [r * 0.5, r * 0.2], 7);
         addRockBlob(context, [0, height * 0.62 + r * 0.8, 0], [r * 1.4, r, r * 1.3], material, 0.16);
+        mesh.torus(material, [0, height * 0.3, 0], r * 0.46, 0.02, { axis: 'y' });
+        scatterTalus(context, material, r * 0.8);
         context.addCircleCollider([0, 0], r * 0.55);
     });
 
@@ -806,7 +1126,10 @@ export const addAnimalSkull = (context: ChunkContext, placement: PropPlacement):
                 mesh.taperedTube('bleachedWood', [side * 0.07, 0.16, 0], [side * 0.34, 0.26, 0.05], [0.03, 0.006], 5);
             }
             mesh.ellipsoid('darkPaint', [side * 0.05, 0.14, 0.1], [0.025, 0.025, 0.02], [0, 1, 0], 0, 5);
+            mesh.sphere('darkPaint', [side * 0.015, 0.075, 0.3], 0.009, 4);
         }
+        mesh.box('bleachedWood', [-0.035, 0.04, 0.15], [0.035, 0.055, 0.29]);
+        mesh.tube('darkPaint', [0, 0.14, -0.1], [0, 0.185, -0.1], 0.004, 3);
     });
 
 /** A tumbleweed: a loose ball of bleached twigs, a hand's breadth through each. */
@@ -819,6 +1142,18 @@ export const addTumbleweed = (context: ChunkContext, placement: PropPlacement, r
                 turn: random.range(0, 3),
                 arc: Math.PI * random.range(1.4, 2),
             });
+        context.withDetail(
+            'tumbleStems',
+            () => {
+                for (let stem = 0; stem < 5; stem++)
+                    mesh.torus('bleachedWood', [0, radius, 0], radius * context.random.range(0.55, 0.8), 0.007, {
+                        axis: context.random.pick(['x', 'y', 'z'] as const),
+                        turn: context.random.range(0, 3),
+                        arc: Math.PI * context.random.range(1, 1.8),
+                    });
+            },
+            true,
+        );
     });
 
 /** Logs and branches the flood left jammed one against another, bleached, forked and lashed together by silt. */
@@ -832,6 +1167,18 @@ export const addDriftwoodJam = (context: ChunkContext, placement: PropPlacement)
             const [x, y, z] = [random.range(-0.4, 0.4), random.range(0.1, 0.5), random.range(-0.4, 0.4)];
             addDeadBranch(context, [x - dx, y, z - dz], [x + dx, y + random.range(0.1, 0.5), z + dz]);
         }
+        context.withDetail('silt', () => {
+            const { mesh, random } = context;
+            mesh.ellipsoid('canyonSand', [0, 0, 0], [0.8, 0.06, 0.6], [0, 1, 0], random.range(0, 3), 9);
+            for (let strand = random.integer(3, 6); strand > 0; strand--)
+                mesh.tube(
+                    'rope',
+                    [random.range(-0.5, 0.5), 0.2, random.range(-0.4, 0.4)],
+                    [random.range(-0.5, 0.5), 0.35, random.range(-0.4, 0.4)],
+                    0.01,
+                    3,
+                );
+        });
         context.addCircleCollider([0, 0], 0.7);
     });
 
@@ -848,6 +1195,23 @@ export const addPictographPanel = (context: ChunkContext, point: Vec3, normal: V
         [width, height, 0.5],
         [0, yaw, 0],
         0.02,
+    );
+    context.withDetail(
+        'pictographRim',
+        () => {
+            // A pale rim of scraped rock round the panel, and chalk dust under it.
+            const centre: Vec3 = [point[0] + normal[0] * 0.004, point[1] + height / 2, point[2] + normal[2] * 0.004];
+            context.mesh.orientedBox('canyonRockPale', centre, [width + 0.1, height + 0.1, 0.02], [0, yaw, 0], 0.01);
+            context.mesh.ellipsoid(
+                'canyonRockPale',
+                [point[0] + normal[0] * 0.1, point[1] + 0.02, point[2] + normal[2] * 0.1],
+                [width * 0.4, 0.02, 0.1],
+                [0, 1, 0],
+                yaw,
+                6,
+            );
+        },
+        true,
     );
 };
 
@@ -907,6 +1271,41 @@ export const addSeepGarden = (context: ChunkContext, point: Vec3, normal: Vec3, 
             mesh.taperedTube('seepMoss', root, tip, [0.015, 0.003], 4);
         }
     }
+    context.withDetail(
+        `seep:${point.map((value) => value.toFixed(2)).join(':')}`,
+        () => {
+            // Water beads at the ends of the trailing strands, and a pale mineral crust where the seep dries.
+            for (let bead = context.random.integer(4, 8); bead > 0; bead--) {
+                const u = context.random.range(-1, 1) * size * 0.7;
+                mesh.sphere(
+                    'flowstone',
+                    [
+                        point[0] + along[0] * u + normal[0] * 0.08,
+                        point[1] + context.random.range(-0.8, 0.3),
+                        point[2] + along[2] * u + normal[2] * 0.08,
+                    ],
+                    0.01,
+                    4,
+                );
+            }
+            for (let crust = 0; crust < 3; crust++) {
+                const u = context.random.range(-1, 1) * size * 0.6;
+                mesh.ellipsoid(
+                    'flowstone',
+                    [
+                        point[0] + along[0] * u + normal[0] * 0.02,
+                        point[1] + context.random.range(0, 0.3),
+                        point[2] + along[2] * u + normal[2] * 0.02,
+                    ],
+                    [size * 0.12, 0.012, size * 0.08],
+                    normal,
+                    context.random.range(0, 3),
+                    6,
+                );
+            }
+        },
+        true,
+    );
 };
 
 /**
@@ -941,6 +1340,21 @@ export const addFlowstoneDrape = (context: ChunkContext, point: Vec3, normal: Ve
         [0.07, 0.01],
         6,
     );
+    context.withDetail(
+        `drape:${point.map((value) => value.toFixed(2)).join(':')}`,
+        () => {
+            // Ribs of finer flowstone running down the sheets, and a lip of calcite along the lowest.
+            for (const rib of [-0.6, -0.2, 0.25, 0.65]) {
+                const top: Vec3 = [
+                    point[0] + along[0] * rib * size * 0.5 + normal[0] * 0.07,
+                    point[1] + 0.1,
+                    point[2] + along[2] * rib * size * 0.5 + normal[2] * 0.07,
+                ];
+                context.mesh.taperedTube('flowstone', top, [top[0], y + 0.15, top[2]], [0.02, 0.006], 4);
+            }
+        },
+        true,
+    );
 };
 
 /**
@@ -958,6 +1372,37 @@ export const addRimstonePool = (context: ChunkContext, center: Vec2, radii: Vec2
         mesh.tube('flowstone', [point[0], rim, point[1]], [next[0], rim, next[1]], 0.06, 6);
         context.addSegmentCollider(point, next, 0.12);
     });
+    context.withDetail(
+        `rimstone:${center[0].toFixed(2)}:${center[1].toFixed(2)}`,
+        () => {
+            // Cave pearls on the pool's floor, and a scalloped second step of flowstone at the outer foot.
+            for (let pearl = context.random.integer(5, 9); pearl > 0; pearl--) {
+                const angle = context.random.range(0, Math.PI * 2);
+                const reach = context.random.range(0.1, 0.7);
+                mesh.sphere(
+                    'flowstone',
+                    [
+                        center[0] + Math.cos(angle) * radii[0] * reach,
+                        rim - 0.05,
+                        center[1] + Math.sin(angle) * radii[1] * reach,
+                    ],
+                    0.025,
+                    5,
+                );
+            }
+            outline.forEach((point) =>
+                mesh.ellipsoid(
+                    'flowstone',
+                    [point[0] + (point[0] - center[0]) * 0.06, 0, point[1] + (point[1] - center[1]) * 0.06],
+                    [0.14, 0.04, 0.14],
+                    [0, 1, 0],
+                    0,
+                    5,
+                ),
+            );
+        },
+        true,
+    );
 };
 
 /** A spray of soda straws: thin hollow tubes of dripstone hanging from the roof at `top` in a cluster. */
@@ -973,6 +1418,7 @@ export const addSodaStraws = (context: ChunkContext, [x, z]: Vec2, top: number, 
             [0.018, 0.006],
             5,
         );
+        mesh.sphere('flowstone', [sx, top - length - 0.012, sz], 0.007, 4);
     }
 };
 
@@ -987,6 +1433,16 @@ export const addBatRoost = (context: ChunkContext, point: Vec3, count: number): 
         ];
         mesh.ellipsoid('darkPaint', at, [0.035, 0.09, 0.035], [0, 1, 0], 0, 5);
         mesh.ellipsoid('rubber', [at[0], at[1] + 0.07, at[2]], [0.025, 0.03, 0.025], [0, 1, 0], 0, 4);
+        for (const side of [-1, 1])
+            mesh.ellipsoid(
+                'darkPaint',
+                [at[0] + side * 0.03, at[1] + 0.01, at[2]],
+                [0.012, 0.075, 0.03],
+                [0, 1, 0],
+                0,
+                4,
+            );
+        mesh.sphere('rubber', [at[0] + 0.012, at[1] + 0.105, at[2] + 0.01], 0.008, 3);
     }
 };
 
@@ -1012,6 +1468,30 @@ export const addGuanoMound = (context: ChunkContext, placement: PropPlacement, r
                 4,
             );
         }
+        context.withDetail(
+            'guanoCrust',
+            () => {
+                for (let pellet = context.random.integer(6, 12); pellet > 0; pellet--) {
+                    const angle = context.random.range(0, Math.PI * 2);
+                    const reach = radius * context.random.range(0.9, 1.4);
+                    mesh.ellipsoid(
+                        'guano',
+                        [Math.cos(angle) * reach, 0.01, Math.sin(angle) * reach],
+                        [0.03, 0.015, 0.022],
+                        [0, 1, 0],
+                        angle,
+                        4,
+                    );
+                }
+                mesh.sphere(
+                    'bleachedWood',
+                    [context.random.range(-radius, radius) * 0.5, 0.2, context.random.range(-radius, radius) * 0.5],
+                    0.03,
+                    5,
+                );
+            },
+            true,
+        );
     });
 
 /** A rowing boat drawn up on a shore, bow to +z, its oars shipped and a puddle in its bottom boards. */
@@ -1028,6 +1508,14 @@ export const addRowBoat = (context: ChunkContext, placement: PropPlacement): voi
         mesh.box(planks, [-0.4, 0.34, -0.2], [0.4, 0.38, 0.0]);
         mesh.box(planks, [-0.36, 0.34, 0.4], [0.36, 0.38, 0.6]);
         for (const side of [-1, 1]) mesh.tube('minePlank', [side * 0.3, 0.42, -0.6], [side * 0.5, 0.45, 0.8], 0.02, 5);
+        for (const side of [-1, 1]) {
+            mesh.tube('metalDark', [side * 0.5, 0.5, 0.1], [side * 0.5, 0.42, 0.1], 0.008, 4);
+            mesh.torus('metalDark', [side * 0.5, 0.51, 0.1], 0.025, 0.006, { axis: 'y' });
+            mesh.tube('rope', [side * 0.2, 0.4, 1.12], [side * 0.05, 0.2, 1.3], 0.012, 4);
+        }
+        for (let rib = -3; rib <= 3; rib++)
+            mesh.box(planks, [-0.3, 0.1, rib * 0.25 - 0.015], [0.3, 0.14, rib * 0.25 + 0.015]);
+        mesh.torus('rope', [0, 0.36, 1.18], 0.07, 0.012, { axis: 'z' });
         context.addBoxCollider({ x0: -0.55, z0: -1.0, x1: 0.55, z1: 1.2 });
     });
 
@@ -1041,5 +1529,28 @@ export const addSteppingSlab = (context: ChunkContext, [x, z]: Vec2, radius: num
         [0, 1, 0],
         context.random.range(0, 3),
         8,
+    );
+    context.withDetail(
+        `slab:${x.toFixed(2)}:${z.toFixed(2)}`,
+        () => {
+            // A skin of green weed at one side, and a pale chipped edge.
+            context.mesh.ellipsoid(
+                'seepMoss',
+                [x + rx * 0.35, worldConfig.waterLevel + 0.1, z],
+                [rx * 0.35, 0.012, rz * 0.4],
+                [0, 1, 0],
+                context.random.range(0, 3),
+                6,
+            );
+            context.mesh.ellipsoid(
+                'flowstone',
+                [x - rx * 0.3, worldConfig.waterLevel + 0.095, z + rz * 0.3],
+                [rx * 0.25, 0.01, rz * 0.2],
+                [0, 1, 0],
+                context.random.range(0, 3),
+                6,
+            );
+        },
+        true,
     );
 };
