@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 20 December 2026, 22:08
+
+- Let furniture cast soft shadows under the nearby lamps: along the foot of a partition, beneath a desk and chair, beside a bed
+- Pack the clubs tighter and wilder: a crush of dancers under strobes, a tunnel of light past peep rooms, an arena and a hall of the fused, blinders and mirror-ball bursts that glare, and wax throngs of people melted into one another that spread as the world frays
+
 ## 20 December 2026
 
 - A school now turns up on the walk, every school at once after the last bell: an infants' wing in sky blue, an old grammar school of parquet and panelling, and a university of terrazzo and concrete. Walk through classrooms with the desks facing the board, corridors of lockers, a sports hall, a dinner hall, an assembly hall with its stage, science labs, libraries, a lecture amphitheatre and a quad open to the sky.
