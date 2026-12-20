@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 20 December 2026, 13:55
+
+- The caldarium's great vault now rests on two marble arcades, with an aisle beyond each, instead of hanging
+  in mid-air with a gap of sky above its edges.
+- The lion's heads, dolphins and shells that pour water in the baths hang flat on the wall, never standing
+  off it in the room or out in an opening.
+
 ## 20 December 2026, evening
 
 - Rooms no longer freeze for a moment as they come into view, when you wake up or walk on.
