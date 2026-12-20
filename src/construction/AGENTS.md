@@ -171,6 +171,10 @@ levels:
 - `stairs.ts`: straight flights in any direction (floating or solid, optionally wading into water),
   switchbacks, spiral stairs round a post or a well, and stairs winding down the walls of a shaft. Each
   zone's kinds of stair are chosen in `design/stairLooks.ts`.
+- `spiralClimb.ts`: a spiral up to a raised opening, before a balcony along its wall or beside its end,
+  landing on a quarter of slab that meets the balcony. It turns enough metres per turn that the landing
+  clears the turn below, and so that its foot faces the way in. It counts as a solid stairwell with an open
+  foot (`context.solidStairs`), so a floor plan built round it leaves the foot in corridor.
 
 - `ramps.ts`: helical ramps whose turns pass over one another.
 - `rotunda.ts`: round rooms with gaps facing the chunk's openings, and domes with an oculus.

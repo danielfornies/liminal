@@ -11,9 +11,11 @@ import {
     reachRaisedOpenings,
     type TerraceStyle,
     wallFrame,
+    wallStretch,
 } from '../../construction/elements/levels';
 import { addBulb, addPendant } from '../../construction/elements/lighting';
 import { addPool } from '../../construction/elements/pool';
+import { reachBySpiral, type SpiralForm } from '../../construction/elements/spiralClimb';
 import { addSkylight } from '../../construction/elements/structure';
 import { addStreetLamp } from '../../construction/props/cityProps';
 import { edgeOpeningLevel, edgeOpeningTop } from '../../construction/walls';
@@ -118,6 +120,73 @@ const carvings: Partial<Record<ZoneId, Partial<CarvingOdds>>> = {
     cave: { odds: 0.9, mass: 'caveRock', tunnels: 0.4, bridges: 0.15 },
 };
 
+/**
+ * How often a zone's rooms climb to their raised openings by spiral stairs, and the forms they take: free
+ * round a slim newel, wound round a core of the zone's mass, or inside a round drum of it. Zones not listed
+ * take the defaults.
+ */
+type SpiralOdds = { odds: number; forms: Partial<Record<SpiralForm, number>> };
+
+const spiralDefaults: SpiralOdds = { odds: 0.3, forms: { newel: 2, core: 1, drum: 1 } };
+
+const spirals: Partial<Record<ZoneId, Partial<SpiralOdds>>> = {
+    spa: { odds: 0.4, forms: { core: 2, drum: 1, newel: 1 } },
+    poolrooms: { odds: 0.45, forms: { core: 2, drum: 2 } },
+    office: { forms: { newel: 3, core: 1 } },
+    hotel: { odds: 0.4, forms: { newel: 3, drum: 1 } },
+    palace: { odds: 0.45, forms: { drum: 2, core: 1, newel: 1 } },
+    brutalist: { odds: 0.45, forms: { core: 2, drum: 2 } },
+    megastructure: { odds: 0.4, forms: { core: 2, drum: 1 } },
+    amberHalls: { odds: 0.4, forms: { core: 1, drum: 1 } },
+    service: { forms: { newel: 2, drum: 1 } },
+    parking: { forms: { drum: 2, core: 1 } },
+    sewer: { odds: 0.2, forms: { drum: 1 } },
+    cave: { odds: 0.1, forms: { core: 1 } },
+    canyon: { odds: 0 },
+};
+
+/**
+ * How a room climbs along its walls: as `ReachOptions` asks, rising out to bridges where it is built round its
+ * climb (`bridges`), and always by spirals where it `winds`.
+ */
+type ClimbOptions = ReachOptions & { bridges?: boolean; winds?: boolean };
+
+/**
+ * Reaches what raised openings it can by spiral stairs, where a room built round its climb winds its way up: drawn from a stream
+ * of its own, so deciding disturbs nothing else. Returns the openings it reached.
+ */
+const windUp = (context: ChunkContext, style: LevelStyle, options: ClimbOptions): RaisedOpening[] => {
+    const { info } = context;
+    const random = new SeededRandom(
+        hash(info.sameInEveryWorld ? 0 : info.worldSeed, info.coordinates.x, info.coordinates.z, 'spiral'),
+    );
+    const odds = { ...spiralDefaults, ...spirals[info.record.zone] };
+    const winds = random.chance(odds.odds) || options.winds === true;
+    if (options.hug || !winds) return [];
+
+    const form = random.weighted(odds.forms);
+    const mass = { ...carvingDefaults, ...carvings[info.record.zone] }.mass ?? style.fascia;
+    const openings = raisedOpenings(context);
+    const raisedSides = new Set([...openings.map((opening) => opening.side), ...(options.crowded ?? [])]);
+    // The walls of the other raised openings keep a strip for their own balconies.
+    const besideOthers = (opening: RaisedOpening) =>
+        [...raisedSides]
+            .filter((side) => side !== opening.side)
+            .map((side) => wallFrame(side).rect([0, context.size], [0, style.depth + 0.4]));
+    return openings.filter(
+        (opening) =>
+            !options.skip?.(opening) &&
+            reachBySpiral(context, opening, {
+                form,
+                mass,
+                style,
+                bounds: wallStretch(context, opening, style, raisedSides),
+                avoid: [...(options.avoid ?? []), ...context.stairwells, ...besideOthers(opening)],
+                random,
+            }),
+    );
+};
+
 /** Whether and how a room cuts its stairs, drawn from a stream of its own so deciding disturbs nothing else. */
 const carvingFor = (context: ChunkContext, style: LevelStyle): Carving | undefined => {
     const { info } = context;
@@ -188,19 +257,23 @@ const lightBalconies = (context: ChunkContext, openings: readonly RaisedOpening[
 };
 
 /**
- * Reaches the room's raised openings along its walls: by stairs cut into its mass where it cuts them, with a
- * lamp in each tunnel, and by balconies and stair towers to the rest. A room built round its climb says so
+ * Reaches the room's raised openings: by spiral stairs where it winds its way up, along its walls by stairs
+ * cut into its mass where it cuts them, with a lamp in each tunnel, and by balconies and stair towers to the rest. A room built round its climb says so
  * with `bridges`, and its stairs may rise out in it to bridges. Returns the openings it reached.
  */
-const climbAlongWalls = (
-    context: ChunkContext,
-    style: LevelStyle,
-    options: ReachOptions & { bridges?: boolean } = {},
-): RaisedOpening[] => {
-    const carving = carvingFor(context, style);
-    if (!carving) return reachRaisedOpenings(context, style, options);
-
+const climbAlongWalls = (context: ChunkContext, style: LevelStyle, asked: ClimbOptions = {}): RaisedOpening[] => {
     const before = context.stairwells.length;
+    const wound = windUp(context, style, asked);
+    const options = {
+        ...asked,
+        skip: (opening: RaisedOpening) =>
+            (asked.skip?.(opening) ?? false) || wound.some((each) => each.side === opening.side),
+        avoid: [...(asked.avoid ?? []), ...context.stairwells.slice(before)],
+    };
+    const carving = carvingFor(context, style);
+    if (!carving) return [...wound, ...reachRaisedOpenings(context, style, options)];
+
+    const carvedFrom = context.stairwells.length;
     const carved = carveClimbs(context, style, carving, options);
     for (const lamp of carved.lamps) {
         const state = fixtureState(
@@ -211,9 +284,9 @@ const climbAlongWalls = (
         addBulb(context, lamp, { state, cableTop: lamp[1] + 0.35 });
     }
     const skip = (opening: RaisedOpening) =>
-        (options.skip?.(opening) ?? false) || carved.reached.some((each) => each.side === opening.side);
-    const avoid = [...(options.avoid ?? []), ...context.stairwells.slice(before)];
-    return [...carved.reached, ...reachRaisedOpenings(context, style, { ...options, skip, avoid })];
+        options.skip(opening) || carved.reached.some((each) => each.side === opening.side);
+    const avoid = [...options.avoid, ...context.stairwells.slice(carvedFrom)];
+    return [...wound, ...carved.reached, ...reachRaisedOpenings(context, style, { ...options, skip, avoid })];
 };
 
 /**
@@ -285,23 +358,40 @@ export const climbTo = (context: ChunkContext, wanted: readonly Side[]): void =>
 /** A stair hall in the zone's own finish, for a room built to climb whose own stair reaches none of its openings. */
 export const buildStairHall = (context: ChunkContext): void => stairHall.build(context);
 
-const stairHall: Archetype = {
-    zone: 'service',
-    label: 'Stair hall',
-    weight: 0,
-    connector: 1,
-    build: (context) => {
+/**
+ * A tall hall built round its way up, to bridges and balconies, lit by pendants hung down its middle and by
+ * daylight where it has any; its stairs `winds` up in spirals where asked.
+ */
+const buildHall =
+    (winds: boolean) =>
+    (context: ChunkContext): void => {
         const style = levelStyleFor(context);
         const openings = raisedOpenings(context);
         const highest = openings[0]?.level ?? storey;
         raiseOver(context, highest, Math.max(context.info.zone.ceilingHeight, 3.6));
-        const reached = climbAlongWalls(context, style, { bridges: true });
+        const reached = climbAlongWalls(context, style, { bridges: true, winds });
         const hasSun = context.info.zone.atmosphere.sun.intensity > 0;
         const middle = expandRect({ x0: 0, z0: 0, x1: context.size, z1: context.size }, -5.5);
         if (hasSun && context.isClear(middle)) addSkylight(context, middle, { mullionSpacing: 1.2 });
         hangPendants(context, [2.6, Math.max(2.8, context.ceilingHeight - 2.4)], hasSun ? 2 : 4);
         lightBalconies(context, reached, style);
-    },
+    };
+
+const stairHall: Archetype = {
+    zone: 'service',
+    label: 'Stair hall',
+    weight: 0,
+    connector: 1,
+    build: buildHall(false),
+};
+
+/** A hall that winds up to its doorways by spirals: round newels, cores of its own mass, or inside drums of it. */
+const spiralHall: Archetype = {
+    zone: 'service',
+    label: 'Spiral hall',
+    weight: 0,
+    connector: 0.8,
+    build: buildHall(true),
 };
 
 /** Runs of neighbouring walls round a hall, every one of `sides` order, longest first. */
@@ -451,4 +541,4 @@ const terraces: Archetype = {
     },
 };
 
-export const levelArchetypes = { stairHall, balconyBaths, terraces } satisfies Record<string, Archetype>;
+export const levelArchetypes = { stairHall, spiralHall, balconyBaths, terraces } satisfies Record<string, Archetype>;

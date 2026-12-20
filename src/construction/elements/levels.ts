@@ -522,7 +522,7 @@ const hugWalls = (
 };
 
 /** The stretch of `opening`'s wall its balcony may take, clear of the corners where another raised one runs. */
-const wallStretch = (
+export const wallStretch = (
     context: ChunkContext,
     opening: RaisedOpening,
     style: LevelStyle,

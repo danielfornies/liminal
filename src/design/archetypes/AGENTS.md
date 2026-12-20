@@ -230,8 +230,14 @@ never cuts one opening off from another. None of them climb (`takesStairs: false
     wall (`addWallTower`). The stair halls and the balcony baths cut their stairs the same way.
   - **Rooms built to climb** (`connector`) turn up there now and then (`connectorChance`). Each one's stair
     leads to a real doorway, never to a blind balcony. They are:
-    - a **stair hall** in the zone's own finish, where the zone has no climbing room of its own; the spa,
-      brutalist and megastructure zones build one among theirs too (`sharedConnectors` in `index.ts`);
+    - a **stair hall** and a **spiral hall** in the zone's own finish, where the zone has no climbing room
+      of its own; the spa, brutalist and megastructure zones build them among theirs too
+      (`sharedConnectors` in `index.ts`). A spiral hall winds up to each opening, and a stair hall does as
+      often as its zone does (`spirals` in `levels.ts`; `construction/elements/spiralClimb.ts`). A spiral
+      stands before a balcony under the opening or against the wall beside it. It winds free round a slim
+      newel, round a core of the zone's mass that rises to the ceiling, or round a newel inside a round
+      drum of that mass, through a door at its foot. Rooms not built to climb never wind up, since they
+      do not keep clear of a spiral's ground;
     - the brutalist **monolith stair** and **gallery atrium**;
     - the hotel's **spiral** and **ballroom galleries**;
     - the megastructure's **stair canyon** and the spa's **balcony baths**;

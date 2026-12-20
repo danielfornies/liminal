@@ -3,8 +3,9 @@ import { wallFaceNormal, wallFacePoint } from '../construction/edgeFrame';
 import { addFloorBreach, addWallBreach, type BreachSense } from '../construction/elements/breach';
 import { addFalseDoor } from '../construction/elements/doors';
 import { addBulb } from '../construction/elements/lighting';
+import { polar } from '../construction/elements/organic';
 import { addPool } from '../construction/elements/pool';
-import { addFlight } from '../construction/elements/stairs';
+import { addFlight, addSpiralStair } from '../construction/elements/stairs';
 import {
     addCurtain,
     addDoorToNowhere,
@@ -582,10 +583,44 @@ const doorToNowhere = (context: ChunkContext, random: SeededRandom): boolean => 
     return true;
 };
 
-/** A flight of steps climbing out of the floor to stop in the air, with nothing at the top. */
+/** A spiral stair winding up round a post out of the floor, to stop in the air a turn or two up. */
+const spiralToNowhere = (context: ChunkContext, random: SeededRandom, rise: number): boolean => {
+    const outer = random.range(0.95, 1.45);
+    const center = claimFreeSpot(context, random, [outer + 0.2, outer + 0.2]);
+    if (!center) return false;
+
+    if (context.isOutdoor) context.flatten(rectAround(center, outer + 0.5));
+    const sweep = (random.chance(0.5) ? 1 : -1) * Math.PI * 2 * (rise / random.range(2.6, 3.2));
+    const startAngle = random.range(0, Math.PI * 2);
+    const look = stairLookFor(context, { salt: 'oddity' });
+    addSpiralStair(context, {
+        center,
+        inner: 0.08,
+        outer,
+        startAngle,
+        sweep,
+        from: 0,
+        to: rise,
+        material: random.pick(['concrete', 'marbleWhite', 'dreamFloor', context.info.zone.materials.floor] as const),
+        finish: look.finish,
+        guard: look.guard,
+        post: random.pick(['metalDark', 'brass', 'metalPaint'] as const),
+    });
+    if (random.chance(0.45)) {
+        const [x, z] = polar(center, startAngle + sweep, outer * 0.6);
+        addBulb(context, [x, rise + 2.3, z], { cableTop: context.isOutdoor ? 60 : context.ceilingHeight });
+    }
+    return true;
+};
+
+/**
+ * A flight of steps climbing out of the floor to stop in the air, with nothing at the top, or now and then
+ * a spiral winding up to nothing.
+ */
 const stairToNowhere = (context: ChunkContext, random: SeededRandom): boolean => {
     const rise = Math.min(random.range(1.6, 3.8), headroom(context) - 2.1);
     if (rise < 1.4) return false;
+    if (random.chance(0.4)) return spiralToNowhere(context, random, rise);
 
     const width = random.range(1.1, 1.8);
     const length = Math.ceil(rise / 0.18) * 0.3;
