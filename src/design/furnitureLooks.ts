@@ -61,6 +61,8 @@ const furniture = {
     },
     arcade: institutional,
     club: institutional,
+    school: { ...institutional, bench: { slats: 1, mesh: 0.5 } },
+    gallery: institutional,
     parking: { ...institutional, bench: { slab: 2, mesh: 1 } },
     megablock: institutional,
     sewer: { ...rustic, bench: { slab: 2, park: 1 }, woods: ['plankOld'] },

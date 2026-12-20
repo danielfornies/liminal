@@ -669,6 +669,56 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             guard: glass('chrome'),
         },
     ],
+    school: [
+        {
+            material: 'schoolTerrazzo',
+            sideMaterial: 'schoolBlockCream',
+            finish: { form: 'nosed', trim: 'metalPaint' },
+            guard: railing('metalPaint'),
+            weight: 3,
+        },
+        {
+            material: 'schoolVinyl',
+            sideMaterial: 'schoolBlockCream',
+            finish: { form: 'nosed', trim: 'paintYellow', soffit: 'raked' },
+            guard: bars('metalPaint'),
+            weight: 2,
+        },
+        {
+            material: 'officeParquet',
+            sideMaterial: 'officePanelling',
+            finish: { form: 'boxed', trim: 'grandOak' },
+            guard: balusters('grandOak'),
+        },
+    ],
+    gallery: [
+        {
+            material: 'galleryOak',
+            sideMaterial: 'galleryWhite',
+            finish: { form: 'block', soffit: 'raked' },
+            guard: parapet('galleryWhite', 1),
+            weight: 3,
+        },
+        {
+            material: 'galleryOak',
+            sideMaterial: 'galleryWhite',
+            finish: { form: 'cantilever' },
+            guard: glass('chrome'),
+            weight: 2,
+        },
+        {
+            material: 'galleryResin',
+            sideMaterial: 'galleryGrey',
+            finish: { form: 'spine', trim: 'metalDark' },
+            guard: glass('metalDark'),
+        },
+        {
+            material: 'marbleWhite',
+            sideMaterial: 'galleryWhite',
+            finish: { form: 'bullnose' },
+            guard: balusters('marbleWhite'),
+        },
+    ],
     house: [
         {
             material: 'floorboards',

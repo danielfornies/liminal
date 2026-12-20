@@ -51,6 +51,8 @@ const everyFamily: Record<FamilyId, number> = {
     heaven: 1,
     underworld: 1,
     nightlife: 1,
+    learning: 1,
+    art: 1,
 };
 
 export const worldPresets = {
@@ -112,6 +114,12 @@ export const worldPresets = {
         name: 'After Hours',
         start: 'nightlife',
         families: { nightlife: 1.5, city: 1, sprawl: 0.8 },
+    },
+    /** A school trip: corridors and classrooms and the offices beside them, then the galleries and the palace. */
+    schoolTrip: {
+        name: 'School Trip',
+        start: 'learning',
+        families: { learning: 1.4, art: 1.2, work: 0.4, grand: 0.5 },
     },
     /** Anything after anything, each place giving way abruptly, and rooms of other places everywhere. */
     fever: {

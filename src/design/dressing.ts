@@ -76,6 +76,9 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
     service: { furniture: { chance: 0.14, pool: 'baths', most: 2, neglected: true } },
     arcade: { art: { chance: 0.08, scales: { small: 1 } }, furniture: { chance: 0.08, pool: 'dumped', most: 1 } },
     club: { art: { chance: 0.03, scales: { small: 1 } }, furniture: { chance: 0.07, pool: 'dumped', most: 1 } },
+    school: { art: { chance: 0.05, scales: { small: 2, large: 1 } }, tableau: 0.02 },
+    // A gallery's art is hung and stood by its rooms; dressing adds one more piece now and then.
+    gallery: { art: { chance: 0.3, scales: { small: 1, large: 2, colossal: 0.5 } }, tableau: 0.03 },
     parking: {
         art: { chance: 0.07, scales: { small: 1, large: 1 } },
         furniture: { chance: 0.1, pool: 'dumped', most: 2, neglected: true },
@@ -188,6 +191,20 @@ const additions: Partial<Record<ZoneId, Dressing>> = {
     club: {
         wall: { chance: 0.2, most: 2, set: hangings.hall },
         pools: [{ chance: 0.15, pool: 'hallway', most: 1 }],
+    },
+    school: {
+        wall: { chance: 0.65, most: 3, set: hangings.school },
+        pools: [
+            { chance: 0.25, pool: 'study', most: 1 },
+            { chance: 0.2, pool: 'cloakroom', most: 1 },
+            { chance: 0.15, pool: 'stacked', most: 1 },
+            { chance: 0.12, pool: 'greenery', most: 1 },
+            { chance: 0.05, pool: 'dreamlike', most: 1 },
+        ],
+    },
+    gallery: {
+        wall: { chance: 0.3, most: 1, set: hangings.gallery },
+        pools: [{ chance: 0.06, pool: 'dreamlike', most: 1 }],
     },
     parking: {
         wall: { chance: 0.35, most: 2, set: hangings.works },
@@ -308,6 +325,7 @@ const fanDressings: Partial<Record<ZoneId, FanDressing>> = {
     alley: { chance: 0.3, tone: 'warm', candela: 56 },
     sauna: { chance: 0.12, tone: 'warm', candela: 40 },
     office: { chance: 0.06, tone: 'cold', candela: 48 },
+    school: { chance: 0.05, tone: 'cold', candela: 48 },
     arcade: { chance: 0.1, tone: 'cold', candela: 48 },
     fairHall: { chance: 0.25, tone: 'warm', candela: 80 },
 };

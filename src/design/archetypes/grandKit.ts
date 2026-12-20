@@ -64,10 +64,26 @@ export const alongSolidWalls = (
     footprint: Vec2,
     place: (position: Vec2, turns: QuarterTurns, side: Side) => void,
     only: readonly Side[] = sides,
+    originDepth?: number,
 ): void => {
     for (const side of only) {
         if (context.info.edges[side].shape.kind !== 'wall') continue;
 
-        alongWall(context, side, spacing, footprint, (position, turns) => place(position, turns, side));
+        alongWall(context, side, spacing, footprint, (position, turns) => place(position, turns, side), originDepth);
     }
+};
+
+/** Raised floor `height` over `rect`, a step or two up from its neighbours: walked on, never guarded. */
+export const addTier = (
+    context: ChunkContext,
+    rect: Rect,
+    height: number,
+    material: MaterialKey,
+    borderMargin?: number,
+): boolean => {
+    if (!context.clearOfStairs(rect) || !context.placement.claim(rect, { borderMargin })) return false;
+
+    context.mesh.box(material, [rect.x0, 0, rect.z0], [rect.x1, height, rect.z1], ['bottom']);
+    context.addFloorRegion(rect, height);
+    return true;
 };

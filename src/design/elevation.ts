@@ -69,6 +69,8 @@ export const elevationConfig = {
         heaven: 0.2,
         underworld: 0.6,
         nightlife: 0.7,
+        learning: 0.5,
+        art: 0.3,
     } satisfies Record<FamilyId, number>,
     profiles: {
         spa: { perChunk: 0, limit: 0, jitter: 0.6 },
@@ -87,6 +89,10 @@ export const elevationConfig = {
         arcade: { perChunk: 0, limit: 0, jitter: 0.5 },
         /** The club goes down into basements, a stair at a time. */
         club: { perChunk: -1.5, limit: -9, jitter: 0.5 },
+        /** A school climbs a storey or two, its wings never far off the ground. */
+        school: { perChunk: 1, limit: 9, jitter: 0.3 },
+        /** A gallery keeps to its floors, a grand stair now and then up to the next. */
+        gallery: { perChunk: 0.8, limit: 9, jitter: 0.25 },
         street: { perChunk: 0, limit: 0, jitter: 0, steady: true, follow: 0.3 },
         alley: { perChunk: -0.5, limit: -4.5, jitter: 0.25 },
         /** Megablocks stand at the street's level, their walkways and plazas a storey off now and then. */

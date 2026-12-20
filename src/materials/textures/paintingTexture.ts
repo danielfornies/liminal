@@ -4,7 +4,22 @@ import { TexelCanvas, type TextureSet } from './TexelCanvas';
 
 /** The scenes a painting may hold. Each is dim, a little too quiet, and has someone, or no one, in it. */
 export type PaintingSubject =
-    'portrait' | 'corridor' | 'shore' | 'window' | 'house' | 'horse' | 'stairs' | 'table' | 'moon' | 'pool' | 'crowd';
+    | 'portrait'
+    | 'corridor'
+    | 'shore'
+    | 'window'
+    | 'house'
+    | 'horse'
+    | 'stairs'
+    | 'table'
+    | 'moon'
+    | 'pool'
+    | 'crowd'
+    | 'colourField'
+    | 'stripes'
+    | 'squares'
+    | 'monochrome'
+    | 'gesture';
 
 type Canvas2D = OffscreenCanvasRenderingContext2D;
 
@@ -433,6 +448,101 @@ const paintCrowd = (context: Canvas2D, random: SeededRandom, width: number, heig
         }
 };
 
+const contemporaryPalettes = [
+    ['#c8402c', '#e9a23a', '#2a2a30'],
+    ['#2f4f8f', '#d8d4c8', '#b8332a'],
+    ['#1f6f5f', '#e8c84a', '#f1ece0'],
+    ['#6a2a6e', '#e86a8a', '#f4d8a8'],
+    ['#101018', '#d63a2a', '#8a8a92'],
+] as const;
+
+/** Two or three soft-edged bars of colour floating one over another on a stained ground. */
+const paintColourField = (context: Canvas2D, random: SeededRandom, width: number, height: number) => {
+    const [ground, first, second] = random.pick(contemporaryPalettes);
+    context.fillStyle = ground;
+    context.fillRect(0, 0, width, height);
+    context.filter = 'blur(6px)';
+    const bars = random.integer(2, 3);
+    let top = height * 0.07;
+    for (let bar = 0; bar < bars; bar++) {
+        const thickness = (height * 0.86) / bars - height * 0.04;
+        context.fillStyle = bar % 2 ? second : first;
+        context.fillRect(width * 0.08, top, width * 0.84, thickness);
+        top += thickness + height * 0.04;
+    }
+    context.filter = 'none';
+};
+
+/** Vertical stripes of several widths in a few colours, as if unrolled from a bolt of cloth. */
+const paintStripes = (context: Canvas2D, random: SeededRandom, width: number, height: number) => {
+    const colours = random.pick(contemporaryPalettes);
+    let left = 0;
+    while (left < width) {
+        const stripe = random.range(width * 0.025, width * 0.14);
+        context.fillStyle = random.chance(0.3) ? '#efeae0' : random.pick(colours);
+        context.fillRect(left, 0, stripe, height);
+        left += stripe;
+    }
+};
+
+/** A grid of squares, each its own colour, ruled off by thin white lines. */
+const paintSquares = (context: Canvas2D, random: SeededRandom, width: number, height: number) => {
+    const colours = random.pick(contemporaryPalettes);
+    const [columns, rows] = [random.integer(4, 7), random.integer(3, 5)];
+    context.fillStyle = '#efeae0';
+    context.fillRect(0, 0, width, height);
+    for (let column = 0; column < columns; column++)
+        for (let row = 0; row < rows; row++) {
+            context.fillStyle = random.chance(0.2) ? '#efeae0' : random.pick(colours);
+            context.fillRect(
+                (column * width) / columns + 3,
+                (row * height) / rows + 3,
+                width / columns - 6,
+                height / rows - 6,
+            );
+        }
+};
+
+/** One colour from edge to edge, a little lighter towards the middle where the roller passed twice. */
+const paintMonochrome = (context: Canvas2D, random: SeededRandom, width: number, height: number) => {
+    const colour = random.pick(['#c8402c', '#1c2a5a', '#e8e4da', '#101014', '#d6b23a']);
+    context.fillStyle = colour;
+    context.fillRect(0, 0, width, height);
+    const sheen = context.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, width * 0.7);
+    sheen.addColorStop(0, 'rgba(255, 255, 255, 0.12)');
+    sheen.addColorStop(1, 'rgba(0, 0, 0, 0.12)');
+    context.fillStyle = sheen;
+    context.fillRect(0, 0, width, height);
+};
+
+/** A few broad strokes of one dark colour thrown across white, and a scatter of drips. */
+const paintGesture = (context: Canvas2D, random: SeededRandom, width: number, height: number) => {
+    context.fillStyle = '#ece8de';
+    context.fillRect(0, 0, width, height);
+    context.lineCap = 'round';
+    context.strokeStyle = random.pick(['#14141a', '#a82a1e', '#1c2a5a']);
+    for (let stroke = 0; stroke < random.integer(2, 4); stroke++) {
+        context.lineWidth = random.range(10, 26);
+        context.beginPath();
+        context.moveTo(width * random.range(0.05, 0.4), height * random.range(0.1, 0.9));
+        context.bezierCurveTo(
+            width * random.range(0.2, 0.8),
+            height * random.range(-0.2, 1.2),
+            width * random.range(0.2, 0.8),
+            height * random.range(-0.2, 1.2),
+            width * random.range(0.6, 0.95),
+            height * random.range(0.1, 0.9),
+        );
+        context.stroke();
+    }
+    context.fillStyle = context.strokeStyle;
+    for (let drip = 0; drip < 18; drip++) {
+        context.beginPath();
+        context.arc(random.range(0, width), random.range(0, height), random.range(1, 4), 0, Math.PI * 2);
+        context.fill();
+    }
+};
+
 const painters = {
     portrait: paintPortrait,
     corridor: paintCorridor,
@@ -445,6 +555,11 @@ const painters = {
     moon: paintMoon,
     pool: paintPool,
     crowd: paintCrowd,
+    colourField: paintColourField,
+    stripes: paintStripes,
+    squares: paintSquares,
+    monochrome: paintMonochrome,
+    gesture: paintGesture,
 };
 
 /** Proportions of each subject's canvas, width over height. */
@@ -460,6 +575,11 @@ export const paintingAspect: Record<PaintingSubject, number> = {
     moon: 0.9,
     pool: 1.2,
     crowd: 1.35,
+    colourField: 0.8,
+    stripes: 1.2,
+    squares: 1.4,
+    monochrome: 1,
+    gesture: 1.3,
 };
 
 /**

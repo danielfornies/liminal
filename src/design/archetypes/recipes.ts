@@ -165,7 +165,7 @@ export const partition = (random: SeededRandom, [from, to]: Vec2, minimum: numbe
 };
 
 /** Half the thickness of the walls {@link cellularPlan} puts up between rooms. */
-const interiorWallHalfThickness = 0.07;
+export const interiorWallHalfThickness = 0.07;
 
 /**
  * Where a wall `half` thick meeting the edge walls at `sides` square on, `along` them, may stand clear of

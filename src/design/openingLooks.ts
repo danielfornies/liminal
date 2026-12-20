@@ -34,6 +34,8 @@ const openings = {
     alley: { style: 'steel', casing: 'metalRust', frames: ['metalRust', 'metalDark'] },
     arcade: { style: 'steel', casing: 'chrome', frames: ['chrome', 'metalDark'] },
     club: { style: 'steel', casing: 'metalDark', frames: ['metalDark', 'chrome'] },
+    school: { style: 'steel', casing: 'metalPaint', frames: ['metalPaint', 'frame'] },
+    gallery: { style: 'lintel', casing: 'galleryWhite', frames: ['chrome', 'metalDark'] },
     parking: { style: 'steel', casing: 'paintYellow', frames: ['metalPaint', 'paintYellow'] },
     megablock: { style: 'steel', casing: 'metalDark', frames: ['metalDark'] },
     sewer: { style: 'reveal', casing: 'sewerBrick', frames: ['sewerBrick'] },

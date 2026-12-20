@@ -8,6 +8,7 @@ import { clubMaterials } from './catalog/clubMaterials';
 import { coreMaterials } from './catalog/coreMaterials';
 import { dreamMaterials } from './catalog/dreamMaterials';
 import { fairMaterials } from './catalog/fairMaterials';
+import { galleryMaterials } from './catalog/galleryMaterials';
 import { grandMaterials } from './catalog/grandMaterials';
 import { graveMaterials } from './catalog/graveMaterials';
 import { homeMaterials } from './catalog/homeMaterials';
@@ -18,6 +19,7 @@ import { outdoorMaterials } from './catalog/outdoorMaterials';
 import { overgrowthMaterials } from './catalog/overgrowthMaterials';
 import { rockMaterials } from './catalog/rockMaterials';
 import { sacredMaterials } from './catalog/sacredMaterials';
+import { schoolMaterials } from './catalog/schoolMaterials';
 import { sprawlMaterials } from './catalog/sprawlMaterials';
 import { storeMaterials } from './catalog/storeMaterials';
 import type { MaterialSpec } from './materialSpec';
@@ -45,6 +47,8 @@ export const materialCatalog = {
     ...graveMaterials,
     ...infernalMaterials,
     ...clubMaterials,
+    ...schoolMaterials,
+    ...galleryMaterials,
 } as const satisfies Record<string, MaterialSpec>;
 
 export type MaterialKey = keyof typeof materialCatalog;

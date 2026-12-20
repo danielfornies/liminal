@@ -14,6 +14,11 @@ const textures = {
     paintingMoon: recipe(() => paintingTexture('moon', 89)),
     paintingPool: recipe(() => paintingTexture('pool', 90)),
     paintingCrowd: recipe(() => paintingTexture('crowd', 91)),
+    paintingColourField: recipe(() => paintingTexture('colourField', 12111)),
+    paintingStripes: recipe(() => paintingTexture('stripes', 12112)),
+    paintingSquares: recipe(() => paintingTexture('squares', 12113)),
+    paintingMonochrome: recipe(() => paintingTexture('monochrome', 12114)),
+    paintingGesture: recipe(() => paintingTexture('gesture', 12115)),
 } satisfies Record<string, TextureRecipe>;
 
 const painting = (texture: TextureRecipe): StandardSpec => ({ kind: 'standard', textures: texture, roughness: 0.55 });
@@ -86,6 +91,11 @@ export const artMaterials = {
     paintingMoon: painting(textures.paintingMoon),
     paintingPool: painting(textures.paintingPool),
     paintingCrowd: painting(textures.paintingCrowd),
+    paintingColourField: painting(textures.paintingColourField),
+    paintingStripes: painting(textures.paintingStripes),
+    paintingSquares: painting(textures.paintingSquares),
+    paintingMonochrome: painting(textures.paintingMonochrome),
+    paintingGesture: painting(textures.paintingGesture),
 } as const satisfies Record<string, MaterialSpec>;
 
 /** Each painted canvas, by what it shows. */
@@ -101,4 +111,9 @@ export const paintingMaterials = {
     moon: 'paintingMoon',
     pool: 'paintingPool',
     crowd: 'paintingCrowd',
+    colourField: 'paintingColourField',
+    stripes: 'paintingStripes',
+    squares: 'paintingSquares',
+    monochrome: 'paintingMonochrome',
+    gesture: 'paintingGesture',
 } as const satisfies Record<PaintingSubject, keyof typeof artMaterials>;

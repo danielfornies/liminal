@@ -29,6 +29,8 @@ import { fairArchetypes } from './fair';
 import { fieldArchetypes } from './field';
 import { forestArchetypes } from './forest';
 import { furnitureStoreArchetypes } from './furnitureStore';
+import { galleryArchetypes } from './gallery';
+import { galleryModernArchetypes } from './galleryModern';
 import { ghostParkArchetypes } from './ghostPark';
 import { hellArchetypes } from './hell';
 import { hotelArchetypes } from './hotel';
@@ -43,6 +45,9 @@ import { palaceArchetypes } from './palace';
 import { parkingArchetypes } from './parking';
 import { poolroomArchetypes } from './poolrooms';
 import { saunaArchetypes } from './sauna';
+import { schoolArchetypes } from './school';
+import { schoolHallArchetypes } from './schoolHalls';
+import { schoolStudyArchetypes } from './schoolStudies';
 import { serviceArchetypes } from './service';
 import { sewerArchetypes } from './sewer';
 import { spaArchetypes } from './spa';
@@ -128,6 +133,11 @@ export const archetypes = dressed({
     ...cemeteryArchetypes,
     ...hellArchetypes,
     ...clubArchetypes,
+    ...schoolArchetypes,
+    ...schoolHallArchetypes,
+    ...schoolStudyArchetypes,
+    ...galleryArchetypes,
+    ...galleryModernArchetypes,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;

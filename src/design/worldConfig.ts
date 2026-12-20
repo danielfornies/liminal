@@ -40,7 +40,7 @@ export type ZoneFamily = { weight: number; zones: ZoneOdds; pockets: ZoneOdds };
  * journey (`journey.ts`) lays families of related themes (baths, offices, grand interiors, raw concrete,
  * the city at night, the megacity in the rain, open land and woods, canyons and the caves under them, the
  * megastructure, a retail park, fairgrounds by day, at dusk and at night, a cathedral and its graves, golden
- * spires, hell, the clubs) one after the
+ * spires, hell, the clubs, a school, the galleries) one after the
  * other along the way to the exit, and districts each take one theme of the family, or families, where
  * they lie, so a theme lasts for a stretch of the walk and gives way to a relative. `weight` sets how often
  * a family comes up on a journey. Rarely, a pocket of a related theme sits inside a district, and anywhere
@@ -63,17 +63,17 @@ export const regionConfig = {
         work: {
             weight: 3,
             zones: { office: 4, parking: 2, service: 1 },
-            pockets: { service: 2, office: 1, poolrooms: 0.5 },
+            pockets: { service: 2, office: 1, school: 0.4, poolrooms: 0.5 },
         },
         grand: {
             weight: 2.5,
             zones: { hotel: 3, palace: 2, arcade: 1.2, amberHalls: 1.8 },
-            pockets: { palace: 1, spa: 1, amberHalls: 0.8, poolrooms: 0.5 },
+            pockets: { palace: 1, spa: 1, amberHalls: 0.8, gallery: 0.6, poolrooms: 0.5 },
         },
         raw: {
             weight: 1.6,
             zones: { brutalist: 3, parking: 1.5, service: 0.8 },
-            pockets: { nightPools: 1, poolrooms: 0.8, megastructure: 0.8, amberHalls: 0.6 },
+            pockets: { nightPools: 1, poolrooms: 0.8, megastructure: 0.8, amberHalls: 0.6, gallery: 0.5 },
         },
         city: {
             weight: 2.2,
@@ -153,6 +153,18 @@ export const regionConfig = {
             zones: { club: 3.5, arcade: 1.6, alley: 0.8 },
             pockets: { arcade: 1, service: 0.8, sewer: 0.3, poolrooms: 0.4 },
         },
+        /** A school after the last bell, from the infants' wing to the lecture theatres, and the playing fields. */
+        learning: {
+            weight: 1.4,
+            zones: { school: 4, office: 0.6, field: 0.6 },
+            pockets: { gallery: 0.6, service: 0.8, poolrooms: 0.3 },
+        },
+        /** Galleries of art old and new, opening onto the palace, the amber halls and the concrete halls. */
+        art: {
+            weight: 1.3,
+            zones: { gallery: 4, palace: 0.8, amberHalls: 0.6, brutalist: 0.5 },
+            pockets: { palace: 0.6, amberHalls: 0.5, school: 0.3, poolrooms: 0.4 },
+        },
     },
 } as const satisfies { families: Record<string, ZoneFamily>; [key: string]: unknown };
 
@@ -221,6 +233,12 @@ export const edgeOverrides: Partial<Record<ZonePairKey, EdgeOdds>> = {
     'celestial|palace': { wide: 0.4, door: 0.4, wall: 0.2 },
     'arcade|club': { door: 0.6, wide: 0.25, wall: 0.15 },
     'alley|club': { door: 0.75, wall: 0.25 },
+    'office|school': { door: 0.75, wide: 0.1, wall: 0.15 },
+    'field|school': { door: 0.7, wall: 0.3 },
+    'gallery|palace': { wide: 0.5, door: 0.35, wall: 0.15 },
+    'amberHalls|gallery': { wide: 0.5, door: 0.3, wall: 0.2 },
+    'brutalist|gallery': { wide: 0.5, door: 0.3, wall: 0.2 },
+    'gallery|school': { door: 0.75, wall: 0.25 },
 };
 
 /** Sizes of the openings that have a span. Heights are capped below the lower ceiling of the two chunks. */

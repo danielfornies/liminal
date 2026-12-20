@@ -82,6 +82,8 @@ export const zoneMusic: Record<ZoneId, MusicMood> = {
     parking: { brightness: 0.25, depth: 0.8, motion: 0.8, intensity: 0.4, texture: 0.15 },
     arcade: { brightness: 0.4, depth: 0.65, motion: 0.65, intensity: 0.7, texture: 0.9 },
     club: { brightness: 0.3, depth: 0.7, motion: 0.95, intensity: 0.85, texture: 0.7 },
+    school: { brightness: 0.65, depth: 0.35, motion: 0.5, intensity: 0.35, texture: 0.3 },
+    gallery: { brightness: 0.7, depth: 0.6, motion: 0.2, intensity: 0.4, texture: 0.25 },
     street: { brightness: 0.35, depth: 0.65, motion: 0.5, intensity: 0.6, texture: 0.7 },
     alley: { brightness: 0.2, depth: 0.8, motion: 0.45, intensity: 0.5, texture: 0.7 },
     megablock: { brightness: 0.3, depth: 0.75, motion: 0.55, intensity: 0.7, texture: 0.8 },

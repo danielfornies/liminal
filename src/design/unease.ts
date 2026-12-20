@@ -51,6 +51,8 @@ export const uneaseConfig = {
         parking: 1,
         arcade: 0.6,
         club: 1.1,
+        school: 0.85,
+        gallery: 0.55,
         street: 0.55,
         alley: 0.9,
         megablock: 0.6,

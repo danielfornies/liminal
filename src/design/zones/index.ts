@@ -1,10 +1,12 @@
 import type { ZoneId } from '../../types/world';
 import type { ZoneDefinition } from '../../types/zones';
+import { artZones } from './art';
 import { bathZones } from './baths';
 import { cityZones } from './city';
 import { fairZones } from './fairs';
 import { grandZones } from './grand';
 import { homeZones } from './home';
+import { learningZones } from './learning';
 import { megastructureZones } from './megastructure';
 import { nightlifeZones } from './nightlife';
 import { officeZones } from './offices';
@@ -29,4 +31,6 @@ export const zones: Record<ZoneId, ZoneDefinition> = {
     ...sacredZones,
     ...underworldZones,
     ...nightlifeZones,
+    ...learningZones,
+    ...artZones,
 };

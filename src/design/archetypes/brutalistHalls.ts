@@ -18,26 +18,12 @@ import { addMonolith } from '../../construction/props/sculptureProps';
 import { addPlant } from '../../construction/props/spaProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { rectAround } from '../../shared/rect';
-import type { Rect, Vec2 } from '../../types/geometry';
+import type { Vec2 } from '../../types/geometry';
 import { addArtwork, linePlinths } from '../artworks';
 import type { Archetype } from './archetype';
 import { leftBehind } from './brutalist';
-import { alongSolidWalls, maybeDaylight, scatter } from './grandKit';
+import { addTier, alongSolidWalls, maybeDaylight, scatter } from './grandKit';
 import { axisFrame, gridCenters, preferredAxis, randomTurns } from './recipes';
-
-/** Raised floor `height` over `rect`, a step or two up from its neighbours: walked on, never guarded. */
-const addTier = (
-    context: ChunkContext,
-    rect: Rect,
-    height: number,
-    material: 'hallAggregate' | 'boardConcrete',
-): boolean => {
-    if (!context.clearOfStairs(rect) || !context.placement.claim(rect)) return false;
-
-    context.mesh.box(material, [rect.x0, 0, rect.z0], [rect.x1, height, rect.z1], ['bottom']);
-    context.addFloorRegion(rect, height);
-    return true;
-};
 
 /** A few troffers over the hall, dead as often as not, left off where the day already lights it. */
 const dimLights = (context: ChunkContext, spacing: number, deadOdds: number): void => {

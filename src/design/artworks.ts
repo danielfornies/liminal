@@ -118,6 +118,8 @@ const zoneStyles: Record<ZoneId, ArtStyle> = {
     brutalist: styles.civic,
     arcade: styles.civic,
     club: styles.civic,
+    school: styles.civic,
+    gallery: styles.classical,
     street: styles.civic,
     alley: styles.weathered,
     megablock: styles.civic,
@@ -1278,28 +1280,46 @@ export const paintingSubjects: readonly PaintingSubject[] = [
     'crowd',
 ];
 
+/** What a gallery of recent work hangs: fields of colour, stripes, squares, a single colour, a gesture. */
+export const contemporarySubjects: readonly PaintingSubject[] = [
+    'colourField',
+    'stripes',
+    'squares',
+    'monochrome',
+    'gesture',
+];
+
 /**
  * A framed painting on the edge wall at `side`, `along` metres along it, its middle at eye height;
  * nothing where a doorway or anything standing against the wall is in the way. Returns whether it went up.
+ * A painting hung `above` another leaves the floor in front of it alone, since the one below has claimed it.
  */
 export const hangPainting = (
     context: ChunkContext,
     side: Side,
     along: number,
-    options: { subject: PaintingSubject; width: number; frame?: MaterialKey; turned?: boolean; centre?: number },
+    options: {
+        subject: PaintingSubject;
+        width: number;
+        frame?: MaterialKey;
+        turned?: boolean;
+        centre?: number;
+        above?: boolean;
+    },
 ): boolean => {
     if (!isSolidAt(context, side, along, options.width / 2 + 0.3)) return false;
     const [nx, , nz] = wallFaceNormal(side);
     const [x0, , z0] = wallFacePoint(side, along - options.width / 2 - 0.1, 0, 0);
     const [x1, , z1] = wallFacePoint(side, along + options.width / 2 + 0.1, 0, 0.5);
     const strip = { x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1) };
-    if (!context.isClear(strip) || !context.placement.isFree(strip, { borderMargin: 0 })) return false;
+    if (!context.isClear(strip) || (!options.above && !context.placement.isFree(strip, { borderMargin: 0 })))
+        return false;
     const height = options.width / paintingAspect[options.subject];
     const bottom = Math.max(0.5, (options.centre ?? 1.6) - height / 2);
     const trim = Math.max(0.05, options.width * 0.06);
     const covers: Vec2 = [along - options.width / 2 - trim, along + options.width / 2 + trim];
     if (!context.mountOnWall(side, covers, [bottom - trim, bottom + height + trim])) return false;
-    context.placement.reserve(strip);
+    if (!options.above) context.placement.reserve(strip);
 
     const [x, , z] = wallFacePoint(side, along, 0, options.turned ? 0.07 : 0.004);
     const turns = turnsToward(options.turned ? [-nx, -nz] : [nx, nz]);
@@ -1317,7 +1337,14 @@ export const hangPainting = (
 export const hangPaintings = (
     context: ChunkContext,
     random: SeededRandom,
-    options: { count: number; frame?: MaterialKey; width?: Vec2; centre?: number; turnedOdds?: number } = { count: 2 },
+    options: {
+        count: number;
+        frame?: MaterialKey;
+        width?: Vec2;
+        centre?: number;
+        turnedOdds?: number;
+        subjects?: readonly PaintingSubject[];
+    } = { count: 2 },
 ): number => {
     const walls = sides.filter((side) => context.info.edges[side].shape.kind !== 'open');
     if (!walls.length) return 0;
@@ -1332,7 +1359,7 @@ export const hangPaintings = (
         );
         if (
             hangPainting(context, side, along, {
-                subject: random.pick(paintingSubjects),
+                subject: random.pick(options.subjects ?? paintingSubjects),
                 width,
                 frame: options.frame,
                 turned: random.chance(options.turnedOdds ?? 0),

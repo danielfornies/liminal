@@ -218,9 +218,9 @@ as often as it is used to: every hotel room has one, a spa hall rarely does. Eac
 - heavy oak under iron straps and studs in the cathedral;
 - padded black leather in tufted pillows, with a round window ringed in chrome, in the clubs;
 - bronze studded with bosses in the amber halls, and boarded teak in the concrete halls;
-- veneered office doors with a glass slit;
-- teak doors with a porthole in the baths, glass doors in the arcade and the furniture store, and pine and
-  glass at the sauna;
+- veneered doors with a glass slit in the offices and the school;
+- teak doors with a porthole in the baths, glass doors in the arcade, the furniture store and the gallery,
+  and pine and glass at the sauna;
 - steel fire doors in the back-of-house, the car park and the alleys;
 - steel security doors with a barred hatch and a glowing keypad in the megablocks;
 - blast doors with a seam of cold light in the megastructure;

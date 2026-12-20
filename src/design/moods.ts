@@ -62,6 +62,8 @@ export const moodConfig = {
         parking: { lonely: 2.5, eerie: 2, creepy: 2, menacing: 1.5, solitary: 0.6 },
         arcade: { curious: 2.5, melancholy: 2, dreamy: 1.5, lonely: 1, eerie: 1 },
         club: { eerie: 2.5, dreamy: 2, lonely: 2, creepy: 1.5, menacing: 1, curious: 1 },
+        school: { lonely: 2.5, melancholy: 2.5, eerie: 2, curious: 1.5, hopeful: 1, creepy: 0.8 },
+        gallery: { serene: 3, curious: 2.5, solitary: 2, dreamy: 1.5, eerie: 1.2 },
         street: { lonely: 2.5, melancholy: 2, solitary: 1.5, curious: 1.5, hopeful: 1, eerie: 1 },
         alley: { creepy: 2.5, menacing: 2, lonely: 1.5, eerie: 1.5, curious: 1 },
         megablock: { curious: 2, lonely: 2, menacing: 1.5, dreamy: 1, melancholy: 1, eerie: 1 },
@@ -191,6 +193,8 @@ export const moodConfig = {
             'clubChillOut',
         ],
         curious: [
+            'scienceLab',
+            'schoolLibrary',
             'library',
             'portraitGallery',
             'archive',
@@ -210,6 +214,7 @@ export const moodConfig = {
             'lightWell',
         ],
         hopeful: [
+            'campusQuad',
             'orchard',
             'hayField',
             'glasshouse',
@@ -242,6 +247,9 @@ export const moodConfig = {
             'overpass',
         ],
         lonely: [
+            'lockerCorridor',
+            'dinnerHall',
+            'sportsHall',
             'hotelCorridor',
             'hotelWing',
             'guestRooms',
@@ -265,6 +273,9 @@ export const moodConfig = {
             'hallDodgems',
         ],
         melancholy: [
+            'infantsClassroom',
+            'assemblyHall',
+            'dinnerHall',
             'barLounge',
             'diningRoom',
             'grandSuite',
@@ -289,6 +300,10 @@ export const moodConfig = {
             'checkouts',
         ],
         eerie: [
+            'lockerCorridor',
+            'assemblyHall',
+            'sportsHall',
+            'lectureAmphitheatre',
             'backrooms',
             'cellular',
             'serverRoom',
@@ -313,6 +328,8 @@ export const moodConfig = {
             'warehouse',
         ],
         creepy: [
+            'infantsClassroom',
+            'scienceLab',
             'cageHall',
             'ironGate',
             'boilerRoom',

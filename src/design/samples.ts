@@ -217,6 +217,8 @@ export const sampleConfig = {
             },
             arcade: { beds: { amusements: 0.8, traffic: 0.2 }, calls: { siren: 1 }, callsPerMinute: 0.3 },
             club: { beds: { traffic: 0.3 }, calls: { siren: 1, laughter: 1, slam: 1 }, callsPerMinute: 0.5 },
+            school: { beds: {}, calls: { bell: 2, laughter: 1, slam: 1, ringing: 0.5 }, callsPerMinute: 0.5 },
+            gallery: { beds: {}, calls: { strike: 1, slam: 0.5 }, callsPerMinute: 0.2 },
             parking: { beds: { traffic: 0.4 }, calls: { alarm: 2, slam: 2, car: 1, horn: 1 }, callsPerMinute: 1 },
             megablock: {
                 beds: { traffic: 0.8, birds: 0.4 },

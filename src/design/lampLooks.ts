@@ -32,6 +32,8 @@ const lamps = {
         pendant: { fitting: 'rod', frame: 'chrome', glow: 'neonCyan' },
         bulb: { fitting: 'rod', frame: 'chrome', glow: 'neonPink' },
     },
+    school: { pendant: { fitting: 'drum', frame: 'plasticWhite' }, bulb: { fitting: 'globe', frame: 'plasticWhite' } },
+    gallery: { pendant: { fitting: 'drum', frame: 'plasticWhite' }, bulb: { fitting: 'drum', frame: 'chrome' } },
     parking: { pendant: { fitting: 'enamel', frame: 'paintYellow' }, bulb: { fitting: 'cage', frame: 'metalDark' } },
     megablock: {
         pendant: { fitting: 'rod', frame: 'metalDark', glow: 'neonPink' },

@@ -142,6 +142,8 @@ const homes: Record<ZoneId, Home> = {
     brutalist: 'grand',
     arcade: 'street',
     club: 'street',
+    school: 'office',
+    gallery: 'grand',
     street: 'street',
     alley: 'street',
     megablock: 'street',

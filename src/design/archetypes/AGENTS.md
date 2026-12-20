@@ -215,6 +215,50 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
   - The crowds are black lacquered dancers frozen mid-move, arms up and heads back, turned every way, the
     lasers caught in their gloss (`props/figures.ts`, `props/clubProps.ts`). They murmur like a crowd far off,
     as statues do. The floors are polished black and mirror the beams.
+- **School** (`school.ts`, `schoolHalls.ts`, `schoolStudies.ts`, family `learning`, with the offices and the
+  fields): every school at once after the last bell, an infants' wing in sky blue, an old grammar school of
+  parquet and panelling, and a university of terrazzo and concrete, all lit by humming tubes. Its props are in
+  `props/schoolProps.ts`, its helpers in `schoolKit.ts`.
+  - a classroom wing: a corridor of rooms with pupils' desks facing a teacher's desk, a board and a clock on
+    the front wall, and coat pegs and a cupboard at the back; a room a way runs through keeps only its desk;
+  - a locker corridor: banks of lockers down both walls, cork boards over benches, a drinking fountain and a
+    trophy cabinet;
+  - an infants' classroom: small tables ringed by tiny chairs, a story-time rug with a rocking horse, coloured
+    cubbies and an easel;
+  - a sports hall under a 7.5 m ceiling: a parquet court ruled with lines, a hoop at each end, wall bars, ropes
+    and mats, and clerestory light;
+  - a dinner hall: long canteen tables with benches, a serving counter with a half-shuttered hatch, and
+    stacked chairs;
+  - an assembly hall: a low stage under velvet curtains, rows of chairs facing it, an upright piano;
+  - a science lab: benches with sinks and brass gas taps, fume cupboards, a demonstration bench and a model
+    skeleton;
+  - a library: a children's one of low shelves, a rug and tiny tables, or a university's of tall stacks and
+    lamplit study carrels;
+  - a lecture amphitheatre: curved terrazzo tiers fanning from the lecturer's floor (`buildFan`), raised as the
+    concrete halls' lecture theatre raises its tiers (`addTier` in `grandKit.ts`), boards and a screen in front;
+  - a campus quad: a lawn open to the sky, crossing paths round a bronze founder, trees and benches, and a low
+    covered walk round the walls under high windows.
+  - None of its rooms climbs. The quad, the amphitheatre and the classroom wing take no stair tower.
+- **Art gallery** (`gallery.ts`, `galleryModern.ts`, family `art`, with the palace, the amber halls and the
+  concrete halls): white rooms lit evenly from a laylight, old masters and recent work, and halls built too big
+  for any door. Rooms hang paintings in the old subjects or in recent ones (`contemporarySubjects` in
+  `design/artworks.ts`: colour fields, stripes, squares, monochromes, gestures). Its props are in
+  `props/galleryProps.ts`, its helpers in `galleryKit.ts`.
+  - a white cube with a few labelled paintings, one piece and a bench;
+  - a salon hang: walls covered nearly to the ceiling in gilt frames (`hangPainting` with `above` stacks one
+    over another), banquettes under a laylight;
+  - a hall of vast canvases 9 to 11 m high, history paintings 8 to 11 m wide on its walls or on a screen wall
+    down the middle, ropes on brass stanchions and benches;
+  - a sculpture hall, a colossal figure and statues on plinths under a laylight;
+  - a cast court, a plaster column or colossal head and plaster statues along the walls;
+  - a museum atrium (`museumAtrium`): a stair hall with an information desk and a colossal piece;
+  - an installation hall, huge abstract forms and a work that takes the floor: hanging threads, a grid of one
+    object, a heap of pigment, and now and then a mobile overhead;
+  - a quiet room, one small picture on a vast wall, a bench and a guard's chair;
+  - a black box, black walls and floor, a film glowing on a screen and benches in the dark;
+  - an enfilade of cabinets (`cabinetEnfilade`): three small rooms down the middle, their doorways in line, and
+    a passage either side;
+  - a print room, glass-topped cases of prints and plan chests under spots.
 
 ## Rooms of every place
 
@@ -338,6 +382,7 @@ never cuts one opening off from another. None of them climb (`takesStairs: false
     - the megastructure's **stair canyon** and the spa's **balcony baths**;
     - the caves' **rockfall** and hell's **slag fall**;
     - the cathedral's **bell tower** and the golden spires' **spire stair**;
+    - the gallery's **museum atrium**;
     - outdoors, **terraces** against a retaining wall.
 - **Descending.** A room above a neighbour storeys below may be a shaft that falls to it (`descender`, with
   the drops it takes; `descentChance`). The rooms that do are:
