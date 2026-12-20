@@ -173,6 +173,12 @@ from one hinge. The city's are lived in still: a light on here and there behind 
 a lit shop lighting the pavement in front of it. A façade draws from a stream of its own, after the room is furnished. Anything jutting out goes only where
 the floor in front is free and the wall is not taken (`mountOnWall`). Nothing it adds collides.
 
+Indoors, things hang on the edge walls (`elements/wallDecor.ts`, `wallHangings.ts`, drawn with the parts in
+`hangingParts.ts`). **A hanging draws only inside the stretch of wall it takes** (`coverOf`), so the
+arrangements in `design/hangings.ts` can hang things a hand's breadth apart. `tests/wallDecor.test.ts`
+checks every kind, tilted and in its every form. A hanging from a nail turns about its middle when hung
+askew; one screwed to the wall (`fixed`) never does.
+
 Rooms are not limited to walls along the grid. `elements/` has the pieces for curves, diagonals and many
 levels:
 

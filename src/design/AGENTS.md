@@ -21,7 +21,7 @@ the save, physics, doors and unease.
 | `doors.ts` | Which doorways hang doors, and each zone's kind of door |
 | `oddities.ts`, `strangeness.ts` | Strange things in rooms, and how strange each place is, rising along the walk |
 | `overgrowth.ts` | How far nature turns where the world frays: trees and plants turning, and growth in walls and floors |
-| `dressing.ts`, `artworks.ts`, `furnishings.ts`, `leftBehind.ts`, `seating.ts` | What every room is dressed with after it is built |
+| `dressing.ts`, `artworks.ts`, `furnishings.ts`, `hangings.ts`, `leftBehind.ts`, `seating.ts` | What every room is dressed with after it is built |
 | `daises.ts` | The low platform a step or two up raised in the rooms where one belongs |
 | `groundCover.ts` | The grass and moss open land grows, and the young trees and ferns a wood sends out into the land beside it |
 | `stairLooks.ts` | Each zone's kinds of stair, in form and finish, and the guard of every rail its rooms leave to the builder |
@@ -318,7 +318,22 @@ where it cannot happen, and a `place(context, random)` that returns false when i
 
 Every room is also dressed after it is built (`dressing.ts`), on a random stream of its own. Each zone has
 its own odds of art (`artworks.ts`), furniture from a wide catalogue (`furnishings.ts`) and tableaux. Things
-are left on furniture tops by `leftBehind.ts`. The home furniture lives in `construction/props/homeProps.ts`
+are left on furniture tops by `leftBehind.ts`.
+
+What hangs on the edge walls comes from a set for each kind of place (`hangings` in `hangings.ts`), and goes
+up in arrangements, not one piece at a time:
+
+- one thing on its own, at its kind's height;
+- something over a sideboard, a desk, a sofa or a bed standing against the wall;
+- a mirror or a tapestry between a matched pair, such as two sconces;
+- a loose cluster of small things round eye height: photographs, plates, certificates;
+- a row of one kind, hung by their middles, tops or feet along one line;
+- things that belong together, such as a phone beside its calendar or a hose reel under its alarm bell;
+- a frame put down on the floor, leaning against the wall and never hung.
+
+Nothing goes up where furniture or a wall would hide it. Each set's `askew` says how often a piece hangs
+crooked, and a neglected place has more left leaning on the floor. The pieces themselves, over forty kinds,
+most in several forms, are in `construction/elements/wallDecor.ts` and `wallHangings.ts`. The home furniture lives in `construction/props/homeProps.ts`
 and `homeFurniture.ts`, and the small things left about in `smallThings.ts` and `curios.ts`.
 
 Before it is dressed, a room where a raised platform belongs may raise a dais on its free floor (`raiseDais`

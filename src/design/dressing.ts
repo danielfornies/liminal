@@ -1,7 +1,6 @@
 import type { ChunkContext } from '../construction/ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../construction/edgeFrame';
 import { addFan, type FanOptions } from '../construction/elements/fans';
-import { addWallDecor, type WallDecor } from '../construction/elements/wallDecor';
 import { addRug } from '../construction/props/homeFurniture';
 import { addPoolToy, type PoolToy, poolToyReach } from '../construction/props/spaProps';
 import { hash, SeededRandom } from '../shared/random';
@@ -12,6 +11,7 @@ import { regionContains } from '../world/WorldPhysics';
 import { claimFreeSpot, isSolidAt, randomTurns } from './archetypes/recipes';
 import { type ArtScale, addArtwork, addTableau, type PieceKind, pieceOf } from './artworks';
 import { type FurnishingPool, furnishFreely } from './furnishings';
+import { hangings, hangOnWalls, type WallDressing } from './hangings';
 import { worldConfig } from './worldConfig';
 
 /**
@@ -32,8 +32,8 @@ type Dressing = {
     tableau?: number;
     /** Odds of toys left floating in the pool, and how many at most. */
     toys?: { chance: number; most: number; kinds: Partial<Record<PoolToy, number>> };
-    /** Odds of things hung on the room's solid walls, how many at most, and which. */
-    wall?: { chance: number; most: number; kinds: Partial<Record<WallDecor, number>> };
+    /** Odds of things hung on the room's solid walls (see `hangings.ts`). */
+    wall?: WallDressing;
     /** More furniture, each from a pool of its own, drawn from a stream of its own. */
     pools?: { chance: number; pool: FurnishingPool; most: number; neglected?: boolean }[];
     /** Odds of a rug laid on the floor. */
@@ -131,187 +131,51 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
     },
 };
 
-/** Hangings for the walls of kinds of place. */
-const hangings = {
-    bath: {
-        mirror: 1,
-        wallClock: 1,
-        shelf: 1.5,
-        poster: 0.8,
-        plateRack: 0.3,
-        coatHooks: 1.5,
-        certificate: 0.4,
-        blackboard: 0.3,
-        sconce: 1,
-        mountedFish: 0.2,
-        shadowBox: 0.3,
-        map: 0.2,
-        antlers: 0.03,
-    },
-    sauna: {
-        wallClock: 1,
-        shelf: 1,
-        coatHooks: 2,
-        mountedFish: 0.3,
-        antlers: 0.3,
-        calendar: 0.5,
-        sconce: 1,
-        blackboard: 0.2,
-        plateRack: 0.3,
-    },
-    office: {
-        noticeBoard: 3,
-        wallClock: 2,
-        certificate: 2,
-        extinguisher: 1.5,
-        fuseBox: 0.6,
-        calendar: 1,
-        poster: 1,
-        clockWall: 0.3,
-        map: 0.5,
-        mirror: 0.3,
-        shelf: 0.5,
-        coatHooks: 1,
-        pegboard: 0.1,
-        wallPhone: 0.4,
-        antlers: 0.05,
-    },
-    works: {
-        extinguisher: 3,
-        fuseBox: 2,
-        pegboard: 1.5,
-        noticeBoard: 2,
-        wallClock: 1,
-        calendar: 1,
-        poster: 1,
-        map: 0.3,
-        coatHooks: 1,
-        shelf: 1,
-        blackboard: 0.6,
-        wallPhone: 1,
-        sconce: 0.2,
-    },
-    hall: {
-        poster: 3,
-        wallClock: 1,
-        extinguisher: 1.5,
-        noticeBoard: 1.5,
-        calendar: 0.5,
-        wallPhone: 1,
-        bunting: 1.2,
-        blackboard: 0.4,
-        fuseBox: 0.8,
-        map: 0.4,
-        mountedFish: 0.1,
-    },
-    grand: {
-        mirror: 3,
-        salonHang: 3,
-        sconce: 3,
-        antlers: 1,
-        mountedFish: 0.4,
-        map: 1,
-        clockWall: 0.8,
-        plateRack: 1,
-        wallClock: 0.6,
-        shadowBox: 0.8,
-        certificate: 0.6,
-        shelf: 0.8,
-    },
-    home: {
-        mirror: 2,
-        salonHang: 2,
-        wallClock: 1.2,
-        sconce: 2,
-        map: 0.4,
-        shelf: 0.9,
-        certificate: 0.5,
-        antlers: 0.3,
-        mountedFish: 0.2,
-        plateRack: 0.5,
-        clockWall: 0.3,
-        poster: 0.5,
-        coatHooks: 0.8,
-        wallPhone: 0.3,
-        calendar: 0.4,
-        shadowBox: 0.4,
-    },
-    store: {
-        poster: 2,
-        mirror: 2,
-        wallClock: 1.5,
-        salonHang: 2,
-        shelf: 2,
-        plateRack: 1,
-        certificate: 0.5,
-        calendar: 0.5,
-        map: 0.6,
-        clockWall: 1,
-        antlers: 0.4,
-        mountedFish: 0.3,
-        shadowBox: 1,
-        sconce: 1.5,
-        noticeBoard: 0.3,
-        blackboard: 1,
-    },
-    deep: {
-        pegboard: 0.6,
-        extinguisher: 1,
-        fuseBox: 1.5,
-        noticeBoard: 0.5,
-        wallPhone: 0.5,
-        poster: 0.3,
-        wallClock: 0.4,
-        sconce: 0.6,
-        mountedFish: 0.2,
-    },
-} satisfies Record<string, Partial<Record<WallDecor, number>>>;
-
 /**
  * What more each zone gets: art where it had none, things hung on the walls, furniture of kinds the rooms did
  * not choose, a rug, and now and then something the dream has got at. Folded into {@link dressings}.
  */
 const additions: Partial<Record<ZoneId, Dressing>> = {
     spa: {
-        wall: { chance: 0.3, most: 2, kinds: hangings.bath },
+        wall: { chance: 0.3, most: 2, set: hangings.bath },
         pools: [
             { chance: 0.22, pool: 'greenery', most: 2 },
             { chance: 0.08, pool: 'dreamlike', most: 1 },
         ],
     },
     nightPools: {
-        wall: { chance: 0.2, most: 2, kinds: hangings.bath },
+        wall: { chance: 0.2, most: 2, set: hangings.bath },
         pools: [{ chance: 0.08, pool: 'dreamlike', most: 1 }],
     },
     poolrooms: {
-        wall: { chance: 0.28, most: 2, kinds: hangings.bath },
+        wall: { chance: 0.28, most: 2, set: hangings.bath },
         pools: [
             { chance: 0.2, pool: 'greenery', most: 2 },
             { chance: 0.1, pool: 'dreamlike', most: 1 },
         ],
     },
     sauna: {
-        wall: { chance: 0.35, most: 2, kinds: hangings.sauna },
+        wall: { chance: 0.35, most: 2, set: hangings.sauna },
         pools: [{ chance: 0.12, pool: 'greenery', most: 1 }],
         rug: 0.1,
     },
     service: {
-        wall: { chance: 0.55, most: 3, kinds: hangings.works },
+        wall: { chance: 0.55, most: 3, set: hangings.works },
         pools: [
             { chance: 0.5, pool: 'workshop', most: 3 },
             { chance: 0.06, pool: 'dreamlike', most: 1 },
         ],
     },
     arcade: {
-        wall: { chance: 0.3, most: 2, kinds: hangings.hall },
+        wall: { chance: 0.3, most: 2, set: hangings.hall },
         pools: [{ chance: 0.25, pool: 'hallway', most: 2 }],
     },
     club: {
-        wall: { chance: 0.2, most: 2, kinds: hangings.hall },
+        wall: { chance: 0.2, most: 2, set: hangings.hall },
         pools: [{ chance: 0.15, pool: 'hallway', most: 1 }],
     },
     parking: {
-        wall: { chance: 0.35, most: 2, kinds: hangings.works },
+        wall: { chance: 0.35, most: 2, set: hangings.works },
         pools: [
             { chance: 0.2, pool: 'hallway', most: 2 },
             { chance: 0.1, pool: 'workshop', most: 1 },
@@ -331,7 +195,7 @@ const additions: Partial<Record<ZoneId, Dressing>> = {
     },
     sewer: {
         art: { chance: 0.05, scales: { small: 1 } },
-        wall: { chance: 0.4, most: 2, kinds: hangings.deep },
+        wall: { chance: 0.4, most: 2, set: hangings.deep },
         pools: [
             { chance: 0.15, pool: 'workshop', most: 1, neglected: true },
             { chance: 0.08, pool: 'dreamlike', most: 1, neglected: true },
@@ -344,7 +208,7 @@ const additions: Partial<Record<ZoneId, Dressing>> = {
         ],
     },
     megastructure: {
-        wall: { chance: 0.5, most: 3, kinds: hangings.works },
+        wall: { chance: 0.5, most: 3, set: hangings.works },
         pools: [
             { chance: 0.4, pool: 'workshop', most: 3 },
             { chance: 0.2, pool: 'hallway', most: 2 },
@@ -353,7 +217,7 @@ const additions: Partial<Record<ZoneId, Dressing>> = {
     },
     furnitureStore: {
         art: { chance: 0.2, scales: { small: 3, large: 1 } },
-        wall: { chance: 0.55, most: 3, kinds: hangings.store },
+        wall: { chance: 0.55, most: 3, set: hangings.store },
         pools: [
             { chance: 0.5, pool: 'showroom', most: 2 },
             { chance: 0.25, pool: 'parlour', most: 2 },
@@ -365,7 +229,7 @@ const additions: Partial<Record<ZoneId, Dressing>> = {
     },
     office: {
         art: { chance: 0.12, scales: { small: 3, large: 1 } },
-        wall: { chance: 0.5, most: 3, kinds: hangings.office },
+        wall: { chance: 0.5, most: 3, set: hangings.office },
         pools: [
             { chance: 0.3, pool: 'office', most: 2 },
             { chance: 0.25, pool: 'greenery', most: 2 },
@@ -377,7 +241,7 @@ const additions: Partial<Record<ZoneId, Dressing>> = {
     },
     hotel: {
         art: { chance: 0.3, scales: { small: 3, large: 1 } },
-        wall: { chance: 0.5, most: 3, kinds: hangings.home },
+        wall: { chance: 0.5, most: 3, set: hangings.home },
         pools: [
             { chance: 0.3, pool: 'parlour', most: 2 },
             { chance: 0.15, pool: 'bedchamber', most: 1 },
@@ -389,7 +253,7 @@ const additions: Partial<Record<ZoneId, Dressing>> = {
     },
     palace: {
         art: { chance: 0.35, scales: { large: 2, small: 1, colossal: 0.4 } },
-        wall: { chance: 0.5, most: 3, kinds: hangings.grand },
+        wall: { chance: 0.5, most: 3, set: hangings.grand },
         pools: [
             { chance: 0.4, pool: 'parlour', most: 2 },
             { chance: 0.2, pool: 'study', most: 1 },
@@ -399,11 +263,7 @@ const additions: Partial<Record<ZoneId, Dressing>> = {
         rug: 0.5,
     },
     amberHalls: {
-        wall: {
-            chance: 0.3,
-            most: 2,
-            kinds: { sconce: 3, mirror: 2, map: 1, antlers: 0.6, salonHang: 1, wallClock: 0.5 },
-        },
+        wall: { chance: 0.3, most: 2, set: hangings.amber },
         pools: [
             { chance: 0.2, pool: 'parlour', most: 1 },
             { chance: 0.1, pool: 'dreamlike', most: 1 },
@@ -412,21 +272,7 @@ const additions: Partial<Record<ZoneId, Dressing>> = {
     },
     brutalist: {
         art: { chance: 0.15, scales: { small: 2, large: 1, colossal: 0.3 } },
-        wall: {
-            chance: 0.4,
-            most: 2,
-            kinds: {
-                poster: 2,
-                noticeBoard: 1.5,
-                extinguisher: 1.5,
-                wallClock: 1,
-                fuseBox: 1,
-                map: 0.5,
-                blackboard: 0.6,
-                shadowBox: 0.3,
-                mountedFish: 0.1,
-            },
-        },
+        wall: { chance: 0.4, most: 2, set: hangings.concrete },
         pools: [
             { chance: 0.35, pool: 'hallway', most: 2 },
             { chance: 0.15, pool: 'study', most: 1 },
@@ -577,21 +423,6 @@ const placeToys = (context: ChunkContext, random: SeededRandom, toys: NonNullabl
             },
             toy,
         );
-    }
-};
-
-/** The wall of `context` the next hanging goes on: a solid stretch of an edge wall, or none. */
-const hangOnWalls = (context: ChunkContext, random: SeededRandom, wall: NonNullable<Dressing['wall']>): void => {
-    if (context.isOutdoor) return;
-    const count = random.integer(1, wall.most);
-    for (let hung = 0; hung < count; hung++) {
-        const kind = random.weighted(wall.kinds);
-        for (let attempt = 0; attempt < 6; attempt++) {
-            const side = random.pick(sides);
-            const along = random.range(1.4, context.size - 1.4);
-            if (context.info.edges[side].shape.kind !== 'wall' && !isSolidAt(context, side, along, 1.1)) continue;
-            if (addWallDecor(context, random, side, along, kind)) break;
-        }
     }
 };
 

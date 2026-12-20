@@ -1346,8 +1346,6 @@ const throughTheWall = (context: ChunkContext, random: SeededRandom): boolean =>
     const piece = wallPieces[random.weighted(wallPieceOdds)](context, random, room);
     if (!piece) return false;
 
-    const side: Side = random.pick(walls);
-    const [nx, , nz] = wallFaceNormal(side);
     const { half, out, span, breach } = piece;
     // Room along the wall for the breakage, and floor in front of it for the thing and what fell from the wall.
     const spread = Math.max(half, breach.radii[0]) + 0.6;
@@ -1355,6 +1353,8 @@ const throughTheWall = (context: ChunkContext, random: SeededRandom): boolean =>
     if (spread * 2 + 2 > context.size) return false;
 
     for (let attempt = 0; attempt < 10; attempt++) {
+        const side: Side = random.pick(walls);
+        const [nx, , nz] = wallFaceNormal(side);
         const along = random.range(spread + 1, context.size - spread - 1);
         const [x0, , z0] = wallFacePoint(side, along - spread, 0);
         const [x1, , z1] = wallFacePoint(side, along + spread, 0, depth);

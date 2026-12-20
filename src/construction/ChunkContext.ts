@@ -399,6 +399,19 @@ export class ChunkContext {
     }
 
     /**
+     * Whether anything solid built so far stands on `rect` somewhere between `heights` above the floor: a wall,
+     * a cabinet, a column. Chunk coordinates. A low bench does not reach a picture hung above it.
+     */
+    isSolidWithin(rect: Rect, heights: Vec2): boolean {
+        return this.colliders.some(
+            (collider) =>
+                (collider.bottom ?? Number.NEGATIVE_INFINITY) < heights[1] &&
+                (collider.top ?? Number.POSITIVE_INFINITY) > heights[0] &&
+                rectsOverlap(colliderBounds(collider), rect),
+        );
+    }
+
+    /**
      * Whether `point`, in the current frame, lies within `radius` of anything solid built so far, or of an edge
      * wall: a wall, a column, a piece of furniture. Collision shapes stand in for the things themselves, so it is a fair guess
      * rather than exact.
@@ -782,13 +795,17 @@ export class ChunkContext {
      * `heights`, unless something already hangs there. Returns whether it was free.
      */
     mountOnWall(side: Side, along: Vec2, heights: Vec2): boolean {
-        const overlap = (a: Vec2, b: Vec2) => a[0] < b[1] && b[0] < a[1];
-        const taken = this.wallMounts.some(
-            (mount) => mount.side === side && overlap(mount.along, along) && overlap(mount.heights, heights),
-        );
-        if (taken) return false;
+        if (!this.isWallFree(side, along, heights)) return false;
         this.wallMounts.push({ side, along, heights });
         return true;
+    }
+
+    /** Whether nothing hangs yet on the stretch of the edge wall at `side`, `along` it and over `heights`. */
+    isWallFree(side: Side, along: Vec2, heights: Vec2): boolean {
+        const overlap = (a: Vec2, b: Vec2) => a[0] < b[1] && b[0] < a[1];
+        return !this.wallMounts.some(
+            (mount) => mount.side === side && overlap(mount.along, along) && overlap(mount.heights, heights),
+        );
     }
 
     /**
