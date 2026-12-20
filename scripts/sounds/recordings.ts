@@ -1,0 +1,84 @@
+/**
+ * What the sound scripts share: fetching a recording from Freesound once, decoding it with macOS's `afconvert`,
+ * and reading and writing the floating-point WAVE files they cut from.
+ */
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
+
+const root = resolve(import.meta.dirname, '../..');
+export const cacheFolder = join(root, 'node_modules/.cache/liminal-sounds');
+
+/** A recording on Freesound: its page, and its preview, which the scripts download. */
+export type FreesoundRecording = { title: string; author: string; page: string; preview: string };
+
+/** The preview of the recording numbered `id` on Freesound; `uploader` is its author's own number. */
+export const previewOf = (id: number, uploader: string): string =>
+    `https://cdn.freesound.org/previews/${Math.floor(id / 1000)}/${id}_${uploader}-hq.mp3`;
+
+/** A recording on Freesound by its number there. */
+export const freesound = (author: string, id: number, uploader: string, title: string): FreesoundRecording => ({
+    title,
+    author,
+    page: `https://freesound.org/people/${author}/sounds/${id}/`,
+    preview: previewOf(id, uploader),
+});
+
+export const decibels = (value: number): number => 20 * Math.log10(value + 1e-12);
+
+/** Downloads a recording once, and decodes it to mono floating-point samples at `sampleRate`. */
+export const samplesOf = (
+    recording: Pick<FreesoundRecording, 'page' | 'preview'>,
+    sampleRate: number,
+): Float32Array => {
+    mkdirSync(cacheFolder, { recursive: true });
+    const name = basename(recording.preview, '.mp3');
+    const download = join(cacheFolder, `${name}.mp3`);
+    const decoded = join(cacheFolder, `${name}-${sampleRate}.wav`);
+    if (!existsSync(download)) {
+        process.stdout.write(`  downloading ${recording.page}…\n`);
+        execFileSync('curl', ['-sfL', '-o', download, recording.preview]);
+    }
+    if (!existsSync(decoded))
+        execFileSync('afconvert', ['-f', 'WAVE', '-d', `LEF32@${sampleRate}`, '-c', '1', download, decoded]);
+    return readWave(readFileSync(decoded));
+};
+
+/** The samples of a mono floating-point WAVE file. */
+const readWave = (bytes: Buffer): Float32Array => {
+    for (let offset = 12; offset < bytes.length; ) {
+        const size = bytes.readUInt32LE(offset + 4);
+        if (bytes.toString('ascii', offset, offset + 4) === 'data') {
+            const data = bytes.subarray(offset + 8, offset + 8 + size);
+            return new Float32Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.length));
+        }
+        offset += 8 + size + (size % 2);
+    }
+    throw new Error('no data in WAVE file');
+};
+
+/** Writes mono floating-point samples at `sampleRate` as a WAVE file. */
+export const writeWave = (samples: Float32Array, sampleRate: number, target: string): void => {
+    const header = Buffer.alloc(44);
+    header.write('RIFF', 0, 'ascii');
+    header.writeUInt32LE(36 + samples.byteLength, 4);
+    header.write('WAVEfmt ', 8, 'ascii');
+    header.writeUInt32LE(16, 16);
+    header.writeUInt16LE(3, 20);
+    header.writeUInt16LE(1, 22);
+    header.writeUInt32LE(sampleRate, 24);
+    header.writeUInt32LE(sampleRate * 4, 28);
+    header.writeUInt16LE(4, 32);
+    header.writeUInt16LE(32, 34);
+    header.write('data', 36, 'ascii');
+    header.writeUInt32LE(samples.byteLength, 40);
+    writeFileSync(target, Buffer.concat([header, Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength)]));
+};
+
+/** The samples with the rumble below about `hertz` taken out. */
+export const withoutRumble = (samples: Float32Array, sampleRate: number, hertz = 50): Float32Array => {
+    const smoothing = 1 / (1 + 2 * Math.PI * hertz * (1 / sampleRate));
+    const out = new Float32Array(samples.length);
+    for (let i = 1; i < samples.length; i++) out[i] = smoothing * (out[i - 1] + samples[i] - samples[i - 1]);
+    return out;
+};

@@ -274,6 +274,7 @@ export const addVendingMachine = (
 ): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
+        context.addEmitter('vendingMachine', [0, 1, 0]);
         mesh.roundedBox(body, [-0.45, 0.04, -0.4], [0.45, 1.85, 0.3], 0.03);
         mesh.box('metalDark', [-0.42, 0, -0.37], [0.42, 0.04, 0.27], ['bottom']);
         if (random.chance(0.8)) {
@@ -364,6 +365,7 @@ export const addArcadeCabinet = (
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         const isOn = options.isOn ?? true;
+        if (isOn) context.addEmitter('arcadeMachine', [0, 1.2, 0.2]);
         const shell = random.pick([
             'darkPaint',
             'darkPaint',

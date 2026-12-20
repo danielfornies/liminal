@@ -4,7 +4,10 @@ import type { PropPlacement } from '../../types/geometry';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { ChunkContext } from '../ChunkContext';
+import { addFountain } from '../elements/structure';
+import { addArcadeCabinet } from '../props/cityProps';
 import { addGramophone, addTelevision } from '../props/homeProps';
+import { addServerRack } from '../props/officeProps';
 import { addStatue } from '../props/sculptureProps';
 
 const layout = new WorldLayout(7, emptySave(), { zone: 'palace', archetype: 'portraitGallery' });
@@ -28,6 +31,16 @@ describe('things that sound', () => {
             addTelevision(context, { position: [9, 3], turns: 0 }, false);
         }).map((emitter) => emitter.kind);
         expect(kinds.sort()).toEqual(['gramophone', 'television']);
+    });
+
+    test('things that run on their own: a fountain, a rack of servers, and a cabinet only while it is on', () => {
+        const kinds = emittersOf((context) => {
+            addFountain(context, [4, 4], 1.4);
+            addServerRack(context, { position: [9, 3], turns: 0 });
+            addArcadeCabinet(context, { position: [12, 3], turns: 0 }, 'neonPink', { isOn: true });
+            addArcadeCabinet(context, { position: [12, 8], turns: 0 }, 'neonPink', { isOn: false });
+        }).map((emitter) => emitter.kind);
+        expect(kinds.sort()).toEqual(['arcadeMachine', 'fountain', 'serverRack']);
     });
 
     test('statues standing together murmur as one group, and a statue alone is silent', () => {

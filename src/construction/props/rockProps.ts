@@ -857,6 +857,7 @@ export const addPictographPanel = (context: ChunkContext, point: Vec3, normal: V
  */
 export const addSeepGarden = (context: ChunkContext, point: Vec3, normal: Vec3, size: number): void => {
     const { mesh, random } = context;
+    context.addEmitter('spout', point);
     const [along, across] = wallBasis(normal);
     for (let patch = random.integer(4, 7); patch > 0; patch--) {
         const [u, v] = [random.range(-1, 1) * size * 0.7, random.range(-0.2, 1.2) * size * 0.5];
@@ -949,6 +950,7 @@ export const addFlowstoneDrape = (context: ChunkContext, point: Vec3, normal: Ve
  */
 export const addRimstonePool = (context: ChunkContext, center: Vec2, radii: Vec2, rim = 0.3, turn = 0): void => {
     const { mesh } = context;
+    context.addEmitter('spout', [center[0], rim, center[1]]);
     const outline = ragged(context, center, radii, { turn, rough: 0.1, corners: 14 });
     mesh.wall('flowstone', outline, [-0.05, rim], 1, { closed: true, smooth: true });
     mesh.wall('flowstone', outline, [-0.05, rim], -1, { closed: true, smooth: true });
@@ -979,6 +981,7 @@ export const addSodaStraws = (context: ChunkContext, [x, z]: Vec2, top: number, 
 /** Bats hanging in a huddle from `point`, `count` of them, folded in their wings and dark. */
 export const addBatRoost = (context: ChunkContext, point: Vec3, count: number): void => {
     const { mesh, random } = context;
+    context.addEmitter('bats', point);
     for (let bat = 0; bat < count; bat++) {
         const at: Vec3 = [
             point[0] + random.range(-0.3, 0.3),

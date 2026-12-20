@@ -77,7 +77,7 @@ node scripts/music/import.ts --all            # keep every passage, not only the
 infra/upload-music.sh                         # mirror public/music/ to the private music container
 ```
 
-Without the files the game is silent of music and says so once in the console. The whispers, crowds, old songs and distant birds are a different matter: they are public domain or CC0 recordings committed in `public/sounds/`, and `src/design/sampleLibrary.ts` lists where each came from. How the import picks its passages and how the game plays them is in [`src/audio/AGENTS.md`](src/audio/AGENTS.md).
+Without the files the game is silent of music and says so once in the console. The whispers, crowds, old songs, the things that hum and splash in rooms and the sounds far off are a different matter: they are public domain or CC0 recordings committed in `public/sounds/`, and `src/design/sampleLibrary.ts` lists where each came from. How the import picks its passages and how the game plays them is in [`src/audio/AGENTS.md`](src/audio/AGENTS.md).
 
 ## Hosting
 

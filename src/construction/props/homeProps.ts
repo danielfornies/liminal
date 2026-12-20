@@ -201,6 +201,7 @@ export const addGrandfatherClock = (context: ChunkContext, placement: PropPlacem
         else mesh.box('glass', [-0.13, 0.55, 0.14], [0.13, 1.45, 0.145], ['n']);
         mesh.box('metalDark', [-0.13, 0.55, 0.0], [0.13, 1.45, 0.005], ['s']);
         const swing = random.chance(0.4) ? 0 : random.range(-0.2, 0.2);
+        if (swing !== 0) context.addEmitter('clock', [0, 1.2, 0.1]);
         const bob = random.pick(['brass', 'brass', 'chrome'] as const);
         mesh.tube('brass', [0, 1.4, 0.06], [Math.sin(swing) * 0.55, 1.4 - Math.cos(swing) * 0.55, 0.06], 0.006, 4);
         mesh.sphere(bob, [Math.sin(swing) * 0.6, 1.4 - Math.cos(swing) * 0.6, 0.06], 0.06, 10);
@@ -502,6 +503,7 @@ export const addTelevision = (context: ChunkContext, placement: PropPlacement, i
 export const addTelephoneTable = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
+        context.addEmitter('telephone', [0, 0.8, 0]);
         const wood = random.pick(['teak', 'teak', 'woodPanel', 'birch', 'metalDark'] as const);
         const side = random.pick([-1, 1] as const);
         const phone = random.pick(['rubber', 'plasticWhite', 'plasticBeige', 'signalRed'] as const);

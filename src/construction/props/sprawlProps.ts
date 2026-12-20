@@ -330,6 +330,7 @@ export const addSteamVent = (context: ChunkContext, position: Vec2): void => {
 export const addFoodStall = (context: ChunkContext, placement: PropPlacement, stools = 3): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
+        context.addEmitter('stall', [0, 1, 0.5]);
         const neon = random.pick(neonColors);
         mesh.box('metalPaint', [-1.5, 0, 0.9], [1.5, 2.3, 1], ['bottom']);
         mesh.box('metalDark', [-1.45, 0, 0.1], [1.45, 0.95, -0.45], ['bottom']);
@@ -408,6 +409,7 @@ export const addGrating = (context: ChunkContext, rect: Rect, height: number, th
 export const addNoodleBar = (context: ChunkContext, placement: PropPlacement, stools = 3): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
+        context.addEmitter('stall', [0, 1, 0]);
         const curtain = random.pick(['norenIndigo', 'norenCrimson'] as const);
         const half = stools * 0.45 + 0.3;
         mesh.box('teak', [-half, 0, -0.45], [half, 0.95, 0.15], ['bottom']);
@@ -451,6 +453,7 @@ export const addNoodleBar = (context: ChunkContext, placement: PropPlacement, st
 export const addLaundryMachine = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
+        context.addEmitter('washer', [0, 0.6, 0]);
         const shell = random.pick(['machineWhite', 'machineWhite', 'machineBlue', 'metalPaint'] as const);
         mesh.roundedBox(shell, [-0.32, 0, -0.32], [0.32, 0.9, 0.32], 0.03);
         mesh.torus('chrome', [0, 0.45, 0.325], 0.2, 0.025, { axis: 'z' });
@@ -581,6 +584,7 @@ export const addValveWheel = (context: ChunkContext, side: Side, along: number, 
 export const addPumpUnit = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
+        context.addEmitter('boiler', [0, 0.6, 0]);
         const paint = random.pick(['paintGreen', 'paintBlue', 'metalPaint', 'paintYellow'] as const);
         mesh.box('concrete', [-1.0, 0, -0.45], [1.0, 0.2, 0.45]);
         mesh.tube(paint, [-0.9, 0.55, 0], [0.0, 0.55, 0], 0.32, 14, true);

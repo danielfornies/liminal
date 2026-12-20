@@ -57,6 +57,7 @@ const addStoveGuard = (context: ChunkContext, guard: number): void => {
 export const addSaunaStove = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
+        context.addEmitter('stove', [0, 0.6, 0]);
         const body = random.pick(['metalDark', 'metalDark', 'metalRust', 'metalPaint'] as const);
         mesh.roundedBox(body, [-0.36, 0.08, -0.36], [0.36, 0.68, 0.36], 0.04);
         for (const x of [-0.3, 0.3])
@@ -359,6 +360,7 @@ export const addSaltLamp = (context: ChunkContext, placement: PropPlacement): vo
 export const addStoneKiln = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
+        context.addEmitter('stove', [0, 0.5, 0]);
         mesh.cylinder('concreteBlock', [0, 0], 0.7, [0, 0.55], { segments: 14 });
         mesh.disc('metalDark', [0, 0], [0, 0.68], 0.552);
         for (let ring = 0; ring < 4; ring++) {

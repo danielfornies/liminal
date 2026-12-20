@@ -141,8 +141,9 @@ const earlyReflections = (context: AudioContext, input: AudioNode, output: Audio
  * birdsong),
  * distant unexplained events, room tone and footsteps, all through one reverb whose wetness follows the zone.
  * Over it, now and then, a stretch of the recorded music suited to the place (`MusicDirector`), and the
- * recorded sounds the place's mood lets be heard: sets left playing, statues murmuring, whispers, distant
- * birds (`RecordedSounds`). The music gives way to those heard close by.
+ * recorded sounds the place's mood lets be heard: sets left playing, statues murmuring, things in the room
+ * running on their own, whispers, and what the zone hears far off (`RecordedSounds`). The music gives way to
+ * those heard close by.
  */
 export class AudioEngine {
     private context?: AudioContext;
@@ -282,7 +283,7 @@ export class AudioEngine {
         }
     }
 
-    /** Plays the gramophones, radios, televisions and statues sounding within earshot (see `RecordedSounds`). */
+    /** Plays the things sounding within earshot (see `RecordedSounds`). */
     emitters(heard: readonly HeardEmitter[]): void {
         this.recorded?.hear(heard);
     }

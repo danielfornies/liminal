@@ -43,9 +43,10 @@ directory holds the pieces it is made from.
   behind them. `addBoxCollider` is for furniture. A collider may carry a span `{ bottom, top }`, so it stops
   only bodies at its height.
 - **Mark what may sound.** A prop that may be heard calls `context.addEmitter`: a gramophone, a radio, a
-  television that is on, or a statue. Statues sound only in groups, which `contents()` forms. Whether
-  anything plays is decided at runtime (`audio/AGENTS.md` § Recorded sounds), so marking one draws nothing
-  from `random`.
+  television that is on, a statue, or a thing that runs on its own, such as a fountain, a boiler, a lit
+  arcade cabinet or a clock whose pendulum swings. Statues sound only in groups, which `contents()` forms.
+  Whether anything plays is decided at runtime (`audio/AGENTS.md` § Recorded sounds), so marking one draws
+  nothing from `random`.
 - **Keep what a chunk holds plain data.** A chunk's `ChunkInfo` and everything its `contents()` returns cross
   between threads, so they hold no functions and no class instances, short of `ground`, which the page
   makes again from the terrain. `tests/chunkWorker.test.ts` checks every archetype.

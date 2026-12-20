@@ -360,6 +360,7 @@ export const addCarousel = (
 ): void =>
     context.withFrame({ position: center, turns: 0 }, () => {
         const { mesh, random } = context;
+        context.addEmitter('carousel', [0, 2, 0]);
         const [deck, canopy] = [random.pick([0.3, 0.34]), 3.6];
         const [paint, trim] = options.stripe;
         mesh.cylinder(

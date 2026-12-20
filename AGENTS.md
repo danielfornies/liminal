@@ -47,7 +47,7 @@ ship unless the user asked for it.
 | `src/App.ts`, `src/main.ts` | Composition root; URL parameters | |
 | `infra/`, `.github/workflows/` | Hosting, the music store, deploys | [`infra/AGENTS.md`](infra/AGENTS.md) |
 | `scripts/music/` | The music import (README → Music) | |
-| `scripts/sounds/` | The import of the player's recorded steps and breathing | [`src/audio/AGENTS.md`](src/audio/AGENTS.md) |
+| `scripts/sounds/` | The imports of the player's recorded steps and breathing, and of the recorded sounds of places | [`src/audio/AGENTS.md`](src/audio/AGENTS.md) |
 | `scripts/curated/` | The curated world's map, freeze and patch | [`src/design/AGENTS.md`](src/design/AGENTS.md) |
 | `scripts/thumbnails/` | Photographs every room for the title card's gallery of places, into `public/thumbnails/` | |
 

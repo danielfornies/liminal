@@ -2,8 +2,9 @@ import { describe, expect, test } from 'vitest';
 import { typedEntries } from '../../shared/objects';
 import { moods } from '../../types/moods';
 import { emitterKinds, type SoundEmitter, sampleKinds } from '../../types/samples';
+import type { ZoneId } from '../../types/world';
 import { sampleLibrary } from '../sampleLibrary';
-import { presenceOf, programmeOf, sampleConfig, samplesFor } from '../samples';
+import { type DistantSounds, presenceOf, programmeOf, sampleConfig, samplesFor } from '../samples';
 import { zones } from '../zones';
 
 /** The recordings in `public/sounds/`, by file name. */
@@ -28,8 +29,16 @@ describe('recorded sounds', () => {
     });
 
     test('birds are heard only out in the open', () => {
-        for (const [zone, level] of typedEntries(sampleConfig.birds.zones))
-            if ((level ?? 0) > 0) expect(zones[zone].enclosure).toBe('outdoor');
+        for (const [zone, sounds] of typedEntries<ZoneId, DistantSounds>(sampleConfig.distant.zones))
+            if ((sounds?.beds.birds ?? 0) > 0) expect(zones[zone].enclosure).toBe('outdoor');
+    });
+
+    test('every zone hears something far off, and every call it hears comes now and then', () => {
+        for (const [zone, sounds] of typedEntries<ZoneId, DistantSounds>(sampleConfig.distant.zones)) {
+            const calls = Object.keys(sounds?.calls ?? {}).length;
+            expect(Object.keys(sounds?.beds ?? {}).length + calls, zone).toBeGreaterThan(0);
+            if (calls > 0) expect(sounds?.callsPerMinute, zone).toBeGreaterThan(0);
+        }
     });
 
     test('a thing plays the same each time it is asked', () => {
@@ -37,13 +46,21 @@ describe('recorded sounds', () => {
             expect(programmeOf(11, emitter, 'melancholy')).toEqual(programmeOf(11, emitter, 'melancholy'));
     });
 
-    test.each(emitterKinds)('a %s plays about as often as the mood has it', (kind) => {
+    test.each(emitterKinds)('a %s sounds about as often as its chance has it', (kind) => {
         const emitters = row(kind, 2000);
+        const { chance } = sampleConfig.emitters[kind];
         for (const mood of moods) {
-            const traits = sampleConfig.moods[mood];
-            const chance = kind === 'statues' ? traits.crowds : traits.broadcasts;
+            const expected = typeof chance === 'number' ? chance : sampleConfig.moods[mood][chance];
             const playing = emitters.filter((emitter) => programmeOf(5, emitter, mood)).length / emitters.length;
-            expect(Math.abs(playing - chance)).toBeLessThan(0.05);
+            expect(Math.abs(playing - expected)).toBeLessThan(0.05);
+        }
+    });
+
+    test('a thing that runs on its own sounds true, and never whispers', () => {
+        for (const emitter of row('fountain', 400)) {
+            const programme = programmeOf(7, emitter, 'creepy');
+            expect(programme?.kind).toBe('fountain');
+            expect(programme?.warp).toBe(0);
         }
     });
 

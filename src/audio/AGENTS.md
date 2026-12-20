@@ -2,8 +2,9 @@
 
 Most sound is procedural, made with the Web Audio API at runtime. Each zone's `soundscape` (`types/zones.ts`)
 says what its place sounds like. Three kinds are recorded. The music's mood per zone and its timing are tuned
-in `design/music.ts`. The recorded sounds, such as whispers, crowds, old songs and distant birds, are tuned
-in `design/samples.ts`. The player's own steps and breathing are recorded too (§ The player's body).
+in `design/music.ts`. The recorded sounds, such as whispers, old songs, fountains and machines in rooms, and
+what each zone hears far off, are tuned in `design/samples.ts`. The player's own steps and breathing are
+recorded too (§ The player's body).
 
 | File | What it plays |
 | --- | --- |
@@ -17,7 +18,7 @@ in `design/samples.ts`. The player's own steps and breathing are recorded too (�
 | `dread.ts` | The sounds of the uneasy moments (`design/AGENTS.md` § Unease) |
 | `breathing.ts` | The player's breathing as a run begins to tell, gasping when winded |
 | `MusicDirector.ts`, `musicMoments.ts`, `musicChoice.ts` | When to play recorded music, and which passage |
-| `RecordedSounds.ts` | Sets left playing, statues murmuring, whispers close by, birds far off |
+| `RecordedSounds.ts` | Sets left playing, statues murmuring, things running on their own, whispers close by, what is heard far off |
 
 ## Sound
 
@@ -85,31 +86,50 @@ Where the mood lets them, places hold sounds that were recorded rather than made
   a worn 78, or a crowd as if from a broadcast. A gramophone's needle crackles in the groove and a radio
   hisses with static. When the song ends, the record runs on in silence a moment and starts again.
 - **Statues murmuring.** Statues standing together murmur like a crowd far off, dulled and echoing.
+- **Things that run on their own.** A fountain splashes, a spout trickles into its basin, a stove crackles,
+  a drinks machine and a boiler hum, servers whir, a washer churns, a tank bubbles, an arcade cabinet that
+  is lit plays its tune, a longcase clock whose pendulum swings ticks, bees hum at their hives, frogs call
+  from the reeds and bats chitter at their roost. A food stall sizzles.
+- **Swayed by the mood.** A carousel's organ plays a tune and pauses, and a telephone rings three times and
+  falls quiet, as often as a set would play.
 - **Whispers.** In eerie and creepy places, voices whisper for a few seconds from somewhere close by,
   anywhere around the head, behind as often as in front (`aroundTheHead`).
-- **Birds far off.** Out in the open, birds sing in the distance, and never indoors. Crows take over where
-  the mood darkens.
+- **Far off.** Each zone hears beds far off: traffic over the streets, crickets over the fields, a factory
+  through the megastructure, the office beyond the partitions, the fair beyond the dark rides, birds in the
+  open and never indoors. Now and then a call comes from somewhere around: a siren, a dog, a train's horn,
+  a lift arriving, a telephone ringing on another floor, a clock striking in the palace, an owl, a hawk. Crows
+  take over from the songbirds where the mood darkens.
 
-The darker the mood, the more of it is worn. It plays slowed and wavering, and a set may whisper instead of
-playing.
+The darker the mood, the more of a set, a statue group or a carousel is worn: it plays slowed and
+wavering, and may whisper instead of playing. A thing that runs on its own sounds true in any mood. No more
+than two things of one kind are heard at once (`ofAKind`), the nearest.
 
 Everything to tune is in `design/samples.ts`:
 
 - **Each mood** (`sampleConfig.moods`): whispers a minute, how often a set plays and a statue group
   murmurs, how often what sounds whispers instead (`haunted`), how loud the birds are, and how worn it all
   sounds (`warp`).
-- **Each thing that sounds** (`emitters`): what it plays, how loud, how far it is heard, its band, its
-  hiss, and how far the music gives way to it (`presence`, as does `whisper`).
-- **Each zone's birds** (`birds.zones`), and how statues group (`statueGroup`).
+- **Each thing that sounds** (`emitters`): the chance it sounds, what it plays, how loud, how far it is
+  heard, its band, its hiss, and how far the music gives way to it (`presence`, as does `whisper`).
+- **Each zone far off** (`distant.zones`): its beds and their levels, its calls, their odds and how many
+  come a minute. How dull each bed is heard and how a call fades with distance are beside them.
 
-Whether a set plays, and what, is settled by a hash of where it stands, so it is the same when the player
-comes back. A recording that carries moods in `design/sampleLibrary.ts` plays only in those moods, and the
-rest play anywhere.
+Whether a thing sounds, and what, is settled by a hash of where it stands, so it is the same when the
+player comes back. A recording that carries moods in `design/sampleLibrary.ts` plays only in those moods, and
+the rest play anywhere.
 
-The recordings are at the top of `public/sounds/`, committed with the game, 23 files and about 6 MB. Each is in the
-public domain or under CC0, and `sampleLibrary.ts` says where each came from. They were cut by hand to mono
-22.05 kHz AAC: songs are 80 s with a silent run-out, beds loop seamlessly, and whispers are 30 s at most.
-A new one needs its entry in the library, or `design/tests/samples.test.ts` fails.
+The recordings are at the top of `public/sounds/`, committed with the game, 73 files and about 9 MB. Each is
+in the public domain or under CC0, and `sampleLibrary.ts` says where each came from. The songs, crowds,
+whispers and birds were cut by hand. `scripts/sounds/samples.ts` cuts the rest from Freesound:
+
+1. It downloads each source once, cuts the stretch named in its `cuts`, and takes out the rumble.
+2. It evens a loop by its average level and a call by its loudest moment.
+3. It crossfades a loop's ends so it comes round without a seam, and repeats them over the encoder's
+   priming (`loopPadding`). A ticking clock's loop is a whole number of tick-tocks.
+4. It keeps each at the lowest rate that holds all the game lets through of it, and encodes it to
+   variable-rate AAC: 11 kHz for a dull far bed, 16 kHz for a call or a dull thing, 22 kHz for the rest.
+
+A new recording needs its entry in the library and the file, or `design/tests/samples.test.ts` fails.
 
 ## Music
 

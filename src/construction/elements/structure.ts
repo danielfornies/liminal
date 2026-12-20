@@ -314,6 +314,7 @@ export const addFountain = (context: ChunkContext, center: Vec2, radius: number)
     const { rimHeight, waterLevel } = worldConfig.fountain;
     const wall = 0.28;
     const { mesh } = context;
+    context.addEmitter('fountain', [center[0], 1.2, center[1]]);
     mesh.ring('coping', center, radius, [0, rimHeight], 'outward');
     mesh.ring('fountainTile', center, radius - wall, [0.05, rimHeight], 'inward');
     mesh.disc('coping', center, [radius - wall, radius], rimHeight);

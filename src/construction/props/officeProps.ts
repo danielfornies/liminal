@@ -1228,6 +1228,7 @@ export const addGlassScreen = (context: ChunkContext, placement: PropPlacement, 
 export const addVendingMachine = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
+        context.addEmitter('vendingMachine', [0, 1, 0]);
         const body = random.pick(['vendingBlue', 'vendingRed', 'metalPaint', 'vendingBlue'] as const);
         mesh.roundedBox(body, [-0.45, 0, -0.4], [0.45, 1.85, 0.4], 0.02, 1);
         mesh.box('glass', [-0.38, 0.5, 0.395], [0.14, 1.7, 0.405]);
@@ -1300,6 +1301,7 @@ export const addServerRack = (context: ChunkContext, placement: PropPlacement, u
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         const high = 0.2 + units * 0.0445;
+        context.addEmitter('serverRack', [0, high / 2, 0]);
         mesh.box('serverBlack', [-0.3, 0, -0.5], [0.3, high, 0.5], ['n']);
         mesh.box('metalDark', [-0.3, high, -0.5], [0.3, high + 0.03, 0.5]);
         for (let unit = 0; unit < units; unit++) {

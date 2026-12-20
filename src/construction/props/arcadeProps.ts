@@ -70,6 +70,7 @@ export const addBowlingLane = (context: ChunkContext, placement: PropPlacement, 
 export const addPachinkoMachine = (context: ChunkContext, placement: PropPlacement, castsLight = false): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
+        context.addEmitter('arcadeMachine', [0, 1, 0.2]);
         const shell = random.pick(['darkPaint', 'plasticRed', 'carTeal', 'metalPaint'] as const);
         mesh.box(shell, [-0.27, 0, -0.28], [0.27, 1.5, 0.26], ['bottom']);
         mesh.box('metalDark', [-0.25, 0.48, 0.22], [0.25, 1.4, 0.27]);
@@ -188,6 +189,7 @@ export const addPrizeCase = (context: ChunkContext, placement: PropPlacement, wi
 export const addClawMachine = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
+        context.addEmitter('arcadeMachine', [0, 1, 0]);
         const shell = random.pick(['plasticRed', 'carTeal', 'paintYellow', 'darkPaint'] as const);
         mesh.box(shell, [-0.45, 0, -0.45], [0.45, 0.8, 0.45]);
         for (const [x, z] of [
@@ -259,6 +261,7 @@ export const addAirHockeyTable = (context: ChunkContext, placement: PropPlacemen
 export const addDanceMachine = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
+        context.addEmitter('arcadeMachine', [0, 1.4, -0.6]);
         mesh.box('metalDark', [-0.9, 0, -0.9], [0.9, 0.12, 0.9]);
         for (const [x, z] of [
             [0, -0.5],

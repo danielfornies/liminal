@@ -51,7 +51,7 @@ import { hash, randomSeed, SeededRandom, seedFromText } from './shared/random';
 import type { Door } from './types/doors';
 import type { Vec2, Vec3 } from './types/geometry';
 import type { Hang } from './types/lights';
-import type { SoundEmitter } from './types/samples';
+import type { EmitterKind, SoundEmitter } from './types/samples';
 import type { WeatherState } from './types/weather';
 import type { Bed, ChunkCoordinates, ChunkRecord, FootstepSurface, Spawn, Stance, ZoneId } from './types/world';
 import { ArchitectTools } from './ui/ArchitectTools';
@@ -1053,8 +1053,8 @@ export class App {
     }
 
     /**
-     * The nearest of the gramophones, radios, televisions and statue groups sounding within earshot, each
-     * playing what its room's mood has it play.
+     * The nearest of the things sounding within earshot, each playing what its room's mood has it play, and
+     * no more of a kind than `sampleConfig.ofAKind`: the nearest frogs of a pond, not all of them.
      */
     private heardEmitters(focus: Vec2): HeardEmitter[] {
         const heard: HeardEmitter[] = [];
@@ -1077,7 +1077,15 @@ export class App {
                 heard.push({ key, kind: emitter.kind, programme, at: this.placeSound([x, z]), distance });
             }
         }
-        return heard.sort((a, b) => a.distance - b.distance).slice(0, sampleConfig.voices);
+        const counted = new Map<EmitterKind, number>();
+        const nearest = heard
+            .sort((a, b) => a.distance - b.distance)
+            .filter((each) => {
+                const count = (counted.get(each.kind) ?? 0) + 1;
+                counted.set(each.kind, count);
+                return count <= sampleConfig.ofAKind;
+            });
+        return nearest.slice(0, sampleConfig.voices);
     }
 
     /** How a sound at `at` reaches the player: panned to the side it is on, quieter the further it is. */

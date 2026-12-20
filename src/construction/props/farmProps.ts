@@ -517,6 +517,7 @@ export const addFieldGate = (context: ChunkContext, placement: PropPlacement): v
 export const addBeehives = (context: ChunkContext, placement: PropPlacement, count = 4): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
+        context.addEmitter('beehives', [((count - 1) * 0.9) / 2, 0.6, 0]);
         const body: MaterialKey = random.pick(['plasticWhite', 'fairBlue', 'fairYellow', 'fairCream'] as const);
         for (let hive = 0; hive < count; hive++) {
             const x = hive * 0.9;
