@@ -294,7 +294,9 @@ and builds it:
    row, reached through the first (inner rooms) or from a back corridor. Slivers become alcoves or sealed
    space.
 3. **Doors**: each room gets a door off the corridor. Some rooms are locked (a shut leaf, nothing inside).
-   Neighbours may be joined by connecting doors, lined up into an enfilade where the style asks.
+   Neighbours may be joined by connecting doors, lined up into an enfilade where the style asks. An open
+   leaf stands back into the room only where the room has floor for it and a way round its edge, and that
+   floor is kept clear, so a leaf never shuts a narrow room off.
 
 `PlanStyle` sets the layouts allowed, the corridor width, room sizes, door size and the odds of locked and
 connecting rooms. `PlanFinish` sets the wall finish, door leaves and casings, and fire screens across long

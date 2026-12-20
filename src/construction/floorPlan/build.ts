@@ -1,7 +1,7 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SeededRandom } from '../../shared/random';
-import { rectCenter } from '../../shared/rect';
+import { rectCenter, rectOf } from '../../shared/rect';
 import type { Axis, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
@@ -22,7 +22,7 @@ export type PlanFinish = {
     /** Door leaves; doorways stay empty without. */
     leaf?: MaterialKey;
     casing?: MaterialKey;
-    /** Odds that an open doorway keeps its leaf, swung back into the room. */
+    /** Odds that an open doorway keeps its leaf, swung back into the room, where the room has floor for it. */
     leafOpen?: number;
     /** Fire doors across long corridors, about this many metres apart. */
     fireDoors?: number;
@@ -199,8 +199,26 @@ const addShutLeaf = (context: ChunkContext, door: PlanDoor, material: MaterialKe
     context.addBoxCollider({ x0: a[0], z0: a[2], x1: b[0], z1: b[2] });
 };
 
+/** Floor kept clear past an open leaf's tip, so one can walk round it. */
+const pastLeaf = 0.8;
+
+/** How far the floor runs from `door` towards `into` before a wall, across the whole doorway, up to `reach`. */
+const depthBeyond = (plan: FloorPlan, door: PlanDoor, into: 1 | -1, reach: number): number => {
+    const { axis, at, span } = door;
+    const spaceAt = (along: number, depth: number) => {
+        const [x, , z] = wallPoint(axis, along, 0, at + into * depth);
+        return plan.grid.spaceAt([x, z]);
+    };
+    const lines = [span[0] + 0.05, (span[0] + span[1]) / 2, span[1] - 0.05];
+    const space = spaceAt(lines[1], 0.1);
+    for (let depth = 0.1; depth < reach; depth += 0.1)
+        if (lines.some((along) => spaceAt(along, depth) !== space)) return depth;
+    return reach;
+};
+
 const doorFittings = (
     context: ChunkContext,
+    plan: FloorPlan,
     random: SeededRandom,
     door: PlanDoor,
     locked: Set<number>,
@@ -217,12 +235,24 @@ const doorFittings = (
 
     const width = door.span[1] - door.span[0] - 0.02;
     const atStart = random.chance(0.5);
+    // Drawn before the leaf may be left off, so what the room draws after it stays as it was.
+    const angle = (random.range(82, 98) * Math.PI) / 180;
+    // Left off where the floor it stands back onto is too shallow for it and a way round it.
+    const reach = width + pastLeaf;
+    const { into } = door;
+    if (depthBeyond(plan, door, into, reach) < reach) return;
+
     addLeaf(context, door, leaf, {
         hinge: atStart ? door.span[0] + 0.01 : door.span[1] - 0.01,
         width,
-        angle: (random.range(82, 98) * Math.PI) / 180,
+        angle,
         toward: atStart ? 1 : -1,
     });
+    const [a, b] = [
+        wallPoint(door.axis, door.span[0] - 0.25, 0, door.at),
+        wallPoint(door.axis, door.span[1] + 0.25, 0, door.at + into * reach),
+    ];
+    context.placement.reserve(rectOf(a[0], a[2], b[0], b[2]));
 };
 
 /** Whether the line `along` cells down a corridor piece crosses it cleanly between two walls. */
@@ -341,7 +371,7 @@ const reservePlan = (context: ChunkContext, plan: FloorPlan, locked: Set<number>
 export const buildFloorPlan = (context: ChunkContext, plan: FloorPlan, options: PlanFinish = {}): void => {
     const locked = new Set(plan.rooms.filter((room) => room.locked).map((room) => room.id));
     for (const run of wallRuns(plan, locked)) buildRun(context, run, plan.doors, options);
-    for (const door of plan.doors) doorFittings(context, context.random, door, locked, options);
+    for (const door of plan.doors) doorFittings(context, plan, context.random, door, locked, options);
     if (options.fireDoors) addFireScreens(context, plan, options.fireDoors, options);
     reservePlan(context, plan, locked);
 };
