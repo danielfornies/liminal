@@ -1,5 +1,6 @@
 import { furnitureOf } from '../../design/furnitureLooks';
 import { addNatural } from '../../design/overgrowth';
+import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { band, rivet } from '../elements/fixings';
@@ -328,6 +329,45 @@ export const addSpaStool = (context: ChunkContext, placement: PropPlacement): vo
         context.addSeat([0, 0.43, 0], { backless: true });
     });
 
+type PoolsideTableStyle = 'round' | 'square' | 'drum' | 'crates';
+
+/** A poolside table's finer parts: banding on the plastic, battens on the slats, hoops on the drum and cleats on the crates. */
+const drawPoolsideTableFittings = (
+    context: ChunkContext,
+    style: PoolsideTableStyle,
+    height: number,
+    half: number,
+): void => {
+    const { mesh } = context;
+    if (style === 'round') {
+        band(mesh, 'plasticWhite', [0, height - 0.015, 0], half, 0.012 * 2);
+        band(mesh, 'plasticWhite', [0, 0.03, 0], half * 0.7, 0.012 * 2);
+        mesh.cylinder('plasticWhite', [0, 0], 0.045, [height - 0.06, height - 0.03], {
+            segments: 8,
+            topRadius: 0.025,
+        });
+    } else if (style === 'square') {
+        for (let board = 1; board < 4; board++)
+            mesh.box(
+                'metalDark',
+                [-half, height - 0.002, -half + (board * half * 2) / 4 - 0.004],
+                [half, height + 0.001, -half + (board * half * 2) / 4 + 0.004],
+            );
+        for (const x of [-half + 0.03, half - 0.03])
+            mesh.box('metalDark', [x - 0.012, 0.12, -half + 0.03], [x + 0.012, 0.135, half - 0.03]);
+        for (const z of [-half + 0.03, half - 0.03])
+            mesh.box('metalDark', [-half + 0.03, 0.12, z - 0.012], [half - 0.03, 0.135, z + 0.012]);
+    } else if (style === 'drum') {
+        for (const y of [0.12 * height, 0.5 * height, 0.88 * height])
+            band(mesh, 'metalDark', [0, y, 0], half + 0.005, 0.01 * 2);
+        mesh.cylinder('metalDark', [0, 0], 0.025, [height + 0.003, height + 0.014], { segments: 6 });
+    } else {
+        for (const y of [height * 0.25, height * 0.75])
+            mesh.box('woodPanel', [-half - 0.005, y - 0.01, -half - 0.005], [half + 0.005, y + 0.01, half + 0.005]);
+        mesh.box('metalDark', [-0.08, height * 0.62, half + 0.001], [0.08, height * 0.62 + 0.03, half + 0.004]);
+    }
+};
+
 /** A small table by a lounger: a round plastic top on a post, a square slatted one, or a stack of crates. */
 export const addPoolsideTable = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
@@ -360,37 +400,7 @@ export const addPoolsideTable = (context: ChunkContext, placement: PropPlacement
             );
         }
         context.withDetail('poolsideTableFittings', () => {
-            if (style === 'round') {
-                band(mesh, 'plasticWhite', [0, height - 0.015, 0], half, 0.012 * 2);
-                band(mesh, 'plasticWhite', [0, 0.03, 0], half * 0.7, 0.012 * 2);
-                mesh.cylinder('plasticWhite', [0, 0], 0.045, [height - 0.06, height - 0.03], {
-                    segments: 8,
-                    topRadius: 0.025,
-                });
-            } else if (style === 'square') {
-                for (let board = 1; board < 4; board++)
-                    mesh.box(
-                        'metalDark',
-                        [-half, height - 0.002, -half + (board * half * 2) / 4 - 0.004],
-                        [half, height + 0.001, -half + (board * half * 2) / 4 + 0.004],
-                    );
-                for (const x of [-half + 0.03, half - 0.03])
-                    mesh.box('metalDark', [x - 0.012, 0.12, -half + 0.03], [x + 0.012, 0.135, half - 0.03]);
-                for (const z of [-half + 0.03, half - 0.03])
-                    mesh.box('metalDark', [-half + 0.03, 0.12, z - 0.012], [half - 0.03, 0.135, z + 0.012]);
-            } else if (style === 'drum') {
-                for (const y of [0.12 * height, 0.5 * height, 0.88 * height])
-                    band(mesh, 'metalDark', [0, y, 0], half + 0.005, 0.01 * 2);
-                mesh.cylinder('metalDark', [0, 0], 0.025, [height + 0.003, height + 0.014], { segments: 6 });
-            } else {
-                for (const y of [height * 0.25, height * 0.75])
-                    mesh.box(
-                        'woodPanel',
-                        [-half - 0.005, y - 0.01, -half - 0.005],
-                        [half + 0.005, y + 0.01, half + 0.005],
-                    );
-                mesh.box('metalDark', [-0.08, height * 0.62, half + 0.001], [0.08, height * 0.62 + 0.03, half + 0.004]);
-            }
+            drawPoolsideTableFittings(context, style, height, half);
         });
         const inset = half * 0.7;
         context.addCircleCollider([0, 0], half + 0.03);
@@ -609,31 +619,38 @@ const fittedFrond = (context: ChunkContext, base: Vec3, angle: number, length: n
     return fitted;
 };
 
+type PotKind = 'terracotta' | 'plasticBeige' | 'concrete' | 'tub' | 'drum';
+
+/** A saucer under a pot, a pebble mulch and a bead round the rim. */
+const drawPotSaucer = (context: ChunkContext, kind: PotKind): void => {
+    const { mesh } = context;
+    mesh.lathe(
+        'terracotta',
+        [0, 0, 0],
+        [
+            [0, 0],
+            [0.24, 0],
+            [0.27, 0.025],
+            [0.25, 0.028],
+            [0, 0.015],
+        ],
+        14,
+    );
+    const rimHeight = { tub: 0.4, drum: 0.55, terracotta: 0.42, plasticBeige: 0.3, concrete: 0.26 }[kind];
+    for (let pebble = 0; pebble < 7; pebble++) {
+        const turn = pebble * 2.3;
+        const reach = 0.08 + (pebble % 3) * 0.05;
+        rivet(mesh, 'stonePath', [Math.cos(turn) * reach, rimHeight + 0.006, Math.sin(turn) * reach], 0.022);
+    }
+};
+
 /** A pot of one of three sorts: flared terracotta, plain beige plastic or a squat concrete tub. */
-const addPot = (context: ChunkContext, kind: 'terracotta' | 'plasticBeige' | 'concrete' | 'tub' | 'drum'): number => {
+const addPot = (context: ChunkContext, kind: PotKind): number => {
     const { mesh } = context;
     context.withDetail(
         'potSaucer',
         () => {
-            // A saucer under the pot, a pebble mulch and a bead round the rim.
-            mesh.lathe(
-                'terracotta',
-                [0, 0, 0],
-                [
-                    [0, 0],
-                    [0.24, 0],
-                    [0.27, 0.025],
-                    [0.25, 0.028],
-                    [0, 0.015],
-                ],
-                14,
-            );
-            const rimHeight = { tub: 0.4, drum: 0.55, terracotta: 0.42, plasticBeige: 0.3, concrete: 0.26 }[kind];
-            for (let pebble = 0; pebble < 7; pebble++) {
-                const turn = pebble * 2.3;
-                const reach = 0.08 + (pebble % 3) * 0.05;
-                rivet(mesh, 'stonePath', [Math.cos(turn) * reach, rimHeight + 0.006, Math.sin(turn) * reach], 0.022);
-            }
+            drawPotSaucer(context, kind);
         },
         true,
     );
@@ -1242,6 +1259,30 @@ export const addMassageTable = (context: ChunkContext, placement: PropPlacement)
         context.addSurface({ x0: -0.3, z0: -0.9, x1: 0.3, z1: 0.9 }, 0.72, 'table');
     });
 
+/** A wall spout's moulded frame on the backplate, bolt heads, a mane of curls round a lion, a scalloped basin foot and drips. */
+const drawSpoutDressing = (
+    context: ChunkContext,
+    kind: 'lion' | 'dolphin' | 'shell',
+    metal: MaterialKey,
+    height: number,
+): void => {
+    const { mesh } = context;
+    for (const x of [-0.25, 0.25])
+        mesh.box('marbleWhite', [x - 0.02, height - 0.27, 0.02], [x + 0.02, height + 0.32, 0.04]);
+    for (const y of [height - 0.27, height + 0.3]) mesh.box('marbleWhite', [-0.27, y, 0.02], [0.27, y + 0.04, 0.04]);
+    for (const x of [-0.2, 0.2])
+        for (const y of [height - 0.15, height + 0.2]) rivet(mesh, 'brass', [x, y, 0.03], 0.012);
+    if (kind === 'lion')
+        for (let curl = 0; curl < 10; curl++) {
+            const turn = (curl / 10) * Math.PI * 2;
+            mesh.sphere(metal, [Math.cos(turn) * 0.21, height + Math.sin(turn) * 0.21, 0.07], 0.035, 5);
+        }
+    else mesh.torus(metal, [0, height, 0.05], 0.22, 0.012, { axis: 'z' });
+    mesh.cylinder('marbleWhite', [0, 0.3], 0.1, [0, 0.05], { segments: 10, topRadius: 0.08 });
+    band(mesh, 'marbleWhite', [0, 0.4, 0.3], 0.11, 0.015 * 2);
+    rivet(mesh, 'water', [0, 0.52, 0.3], 0.01);
+};
+
 /**
  * A water spout on a wall at -z: a lion's head, a dolphin, or a plain shell, in brass or stone, a thin
  * stream falling into a small basin below. The stream is a taut pale thread, not a pour.
@@ -1286,22 +1327,7 @@ export const addWallSpout = (context: ChunkContext, placement: PropPlacement, he
         );
         mesh.level('water', { x0: -0.18, z0: 0.12, x1: 0.18, z1: 0.48 }, 0.47);
         context.withDetail('spoutDressing', () => {
-            // A moulded frame on the backplate, bolt heads, a mane of curls round a lion, a scalloped basin foot and drips.
-            for (const x of [-0.25, 0.25])
-                mesh.box('marbleWhite', [x - 0.02, height - 0.27, 0.02], [x + 0.02, height + 0.32, 0.04]);
-            for (const y of [height - 0.27, height + 0.3])
-                mesh.box('marbleWhite', [-0.27, y, 0.02], [0.27, y + 0.04, 0.04]);
-            for (const x of [-0.2, 0.2])
-                for (const y of [height - 0.15, height + 0.2]) rivet(mesh, 'brass', [x, y, 0.03], 0.012);
-            if (kind === 'lion')
-                for (let curl = 0; curl < 10; curl++) {
-                    const turn = (curl / 10) * Math.PI * 2;
-                    mesh.sphere(metal, [Math.cos(turn) * 0.21, height + Math.sin(turn) * 0.21, 0.07], 0.035, 5);
-                }
-            else mesh.torus(metal, [0, height, 0.05], 0.22, 0.012, { axis: 'z' });
-            mesh.cylinder('marbleWhite', [0, 0.3], 0.1, [0, 0.05], { segments: 10, topRadius: 0.08 });
-            band(mesh, 'marbleWhite', [0, 0.4, 0.3], 0.11, 0.015 * 2);
-            rivet(mesh, 'water', [0, 0.52, 0.3], 0.01);
+            drawSpoutDressing(context, kind, metal, height);
         });
         mesh.cylinder('marbleWhite', [0, 0.3], 0.07, [0, 0.4], { segments: 10 });
         context.addBoxCollider({ x0: -0.28, z0: -0.04, x1: 0.28, z1: 0.58 });
@@ -1496,6 +1522,39 @@ export const addSlipperRack = (context: ChunkContext, placement: PropPlacement, 
         context.addBoxCollider({ x0: -half, z0: -0.22, x1: half, z1: 0.22 });
     });
 
+/** A dolphin statue's dorsal fin, two flippers, eyes, the line of the mouth, ripples on the water and a bronze rim bead. */
+const drawDolphinCarving = (context: ChunkContext, stone: MaterialKey, points: Vec3[]): void => {
+    const { mesh } = context;
+    mesh.taperedTube(
+        stone,
+        [0, points[4][1] + 0.12, points[4][2]],
+        [0, points[4][1] + 0.34, points[4][2] + 0.16],
+        [0.05, 0.005],
+        6,
+    );
+    for (const x of [-1, 1]) {
+        mesh.ellipsoid(
+            stone,
+            [x * 0.16, points[2][1] - 0.08, points[2][2] + 0.08],
+            [0.015, 0.1, 0.05],
+            [x * 0.7, 1, 0.2],
+            0,
+            5,
+        );
+        rivet(mesh, 'metalDark', [x * 0.065, points[0][1] + 0.06, points[0][2] - 0.04], 0.012);
+    }
+    mesh.tube(
+        'metalDark',
+        [-0.04, points[0][1] - 0.02, points[0][2] - 0.2],
+        [0.04, points[0][1] - 0.02, points[0][2] - 0.2],
+        0.004,
+        4,
+    );
+    for (const reach of [0.28, 0.4, 0.52]) band(mesh, 'water', [0, 0.341, 0], reach, 0.004 * 2);
+    band(mesh, 'metalRust', [0, 0.4, 0], 0.75, 0.014 * 2);
+    mesh.cylinder('coping', [0, 0], 0.18, [0.4, 0.44], { segments: 12, topRadius: 0.14 });
+};
+
 /** A dolphin leaping in marble from a round basin, nose up, tail curled, its spout dry or running. */
 export const addDolphinStatue = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
@@ -1528,35 +1587,7 @@ export const addDolphinStatue = (context: ChunkContext, placement: PropPlacement
         mesh.ellipsoid(stone, [0, points[8][1] + 0.05, points[8][2] + 0.1], [0.18, 0.02, 0.07], [0, 1, 0], 0.3, 6);
         mesh.tube(stone, points[0], [0, points[0][1] + 0.1, points[0][2] - 0.3], 0.03, 6);
         context.withDetail('dolphinCarving', () => {
-            // A dorsal fin, two flippers, eyes, the line of the mouth, ripples on the water and a bronze rim bead.
-            mesh.taperedTube(
-                stone,
-                [0, points[4][1] + 0.12, points[4][2]],
-                [0, points[4][1] + 0.34, points[4][2] + 0.16],
-                [0.05, 0.005],
-                6,
-            );
-            for (const x of [-1, 1]) {
-                mesh.ellipsoid(
-                    stone,
-                    [x * 0.16, points[2][1] - 0.08, points[2][2] + 0.08],
-                    [0.015, 0.1, 0.05],
-                    [x * 0.7, 1, 0.2],
-                    0,
-                    5,
-                );
-                rivet(mesh, 'metalDark', [x * 0.065, points[0][1] + 0.06, points[0][2] - 0.04], 0.012);
-            }
-            mesh.tube(
-                'metalDark',
-                [-0.04, points[0][1] - 0.02, points[0][2] - 0.2],
-                [0.04, points[0][1] - 0.02, points[0][2] - 0.2],
-                0.004,
-                4,
-            );
-            for (const reach of [0.28, 0.4, 0.52]) band(mesh, 'water', [0, 0.341, 0], reach, 0.004 * 2);
-            band(mesh, 'metalRust', [0, 0.4, 0], 0.75, 0.014 * 2);
-            mesh.cylinder('coping', [0, 0], 0.18, [0.4, 0.44], { segments: 12, topRadius: 0.14 });
+            drawDolphinCarving(context, stone, points);
         });
         context.addCircleCollider([0, 0], 0.8);
     });

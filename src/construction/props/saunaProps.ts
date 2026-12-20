@@ -131,6 +131,28 @@ const addSlats = (
     }
 };
 
+/** Hooks on a bench's back wall, a towel or a bath hat on one, and sometimes a thermometer nearby. */
+const hangBenchHooks = (context: ChunkContext, half: number): void => {
+    const { mesh, random } = context;
+    const hooks = random.integer(0, 3);
+    for (let hook = 0; hook < hooks; hook++) {
+        const x = random.range(-half + 0.3, half - 0.3);
+        mesh.cylinder('brass', [x, -0.58], 0.012, [1.55, 1.58], { segments: 6 });
+        if (random.chance(0.5))
+            mesh.orientedBox(
+                random.pick(['linen', 'fabric', 'plasticBeige'] as const),
+                [x, 1.3, -0.54],
+                [0.3, 0.55, 0.03],
+                [0, 0, 0.03],
+            );
+    }
+    if (random.chance(0.4)) {
+        const x = random.range(-half + 0.3, half - 0.3);
+        mesh.box('saunaWood', [x - 0.05, 1.6, -0.58], [x + 0.05, 1.82, -0.56], ['n']);
+        mesh.box('glass', [x - 0.012, 1.65, -0.56], [x + 0.012, 1.78, -0.558], ['n']);
+    }
+};
+
 /** Two tiers of slatted benches `length` long along x, the high one against the wall at -z, with a backrest. */
 export const addTieredBenches = (context: ChunkContext, placement: PropPlacement, length: number): void =>
     context.withFrame(placement, () => {
@@ -160,24 +182,7 @@ export const addTieredBenches = (context: ChunkContext, placement: PropPlacement
             const y = 1.15 + rest * 0.14;
             mesh.box(wood, [-half, y, -0.62], [half, y + 0.09, -0.58], ['n']);
         }
-        // Hooks on the back wall's top board, a towel or a bath hat on one; a thermometer nearby.
-        const hooks = random.integer(0, 3);
-        for (let hook = 0; hook < hooks; hook++) {
-            const x = random.range(-half + 0.3, half - 0.3);
-            mesh.cylinder('brass', [x, -0.58], 0.012, [1.55, 1.58], { segments: 6 });
-            if (random.chance(0.5))
-                mesh.orientedBox(
-                    random.pick(['linen', 'fabric', 'plasticBeige'] as const),
-                    [x, 1.3, -0.54],
-                    [0.3, 0.55, 0.03],
-                    [0, 0, 0.03],
-                );
-        }
-        if (random.chance(0.4)) {
-            const x = random.range(-half + 0.3, half - 0.3);
-            mesh.box('saunaWood', [x - 0.05, 1.6, -0.58], [x + 0.05, 1.82, -0.56], ['n']);
-            mesh.box('glass', [x - 0.012, 1.65, -0.56], [x + 0.012, 1.78, -0.558], ['n']);
-        }
+        hangBenchHooks(context, half);
         context.withDetail('benchJoinery', () => {
             // Pegs along each board, a bevelled nosing on the front of each tier, a head block and a cross brace.
             mesh.box(wood, [-half, 0.89, -0.012], [half, 0.935, 0.016]);

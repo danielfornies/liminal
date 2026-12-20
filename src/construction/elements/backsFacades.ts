@@ -49,6 +49,30 @@ const drawBars = (site: FacadeSite, finish: Finish, [x0, x1]: Vec2, [sill, head]
         mesh.box('metalDark', [x0, y - 0.015, finish.face + 0.04], [x1, y + 0.015, finish.face + 0.07]);
 };
 
+/** A window filled in with brick of the other colour, a pale scar down one side. */
+const drawBrickedUpWindow = (site: FacadeSite, finish: Finish, span: Vec2, [sill, head]: Vec2): void => {
+    const { mesh } = site;
+    const { face } = finish;
+    mesh.box(
+        finish.facing === 'brickDark' ? 'brickRed' : 'brickDark',
+        [span[0], sill, face],
+        [span[1], head, face + 0.006],
+    );
+    mesh.box('concrete', [span[0] - 0.02, sill, face], [span[0] + 0.03, head, face + 0.012]);
+};
+
+/** Three planks nailed across a boarded window. */
+const drawBoardsOverWindow = (site: FacadeSite, face: number, x: number, [sill, height]: Vec2, half: number): void => {
+    const { mesh, random } = site;
+    for (let board = 0; board < 3; board++)
+        mesh.orientedBox(
+            'plankOld',
+            [x, sill + 0.2 + board * (height / 3), face + 0.06],
+            [half * 2 + 0.2, 0.22, 0.03],
+            [0, 0, random.range(-0.12, 0.12)],
+        );
+};
+
 /**
  * One window: small, its place in the row a little off, as backs are. Dark, lit behind a blind, frosted
  * for a bathroom, barred, boarded or bricked up.
@@ -67,12 +91,7 @@ const drawWindow = (site: FacadeSite, finish: Finish, x: number, floor: number):
     mesh.box('concrete', [span[0] - 0.06, sill - 0.07, 0], [span[1] + 0.06, sill, face + 0.1]);
     drawLintel(site, finish, span, head);
     if (kind === 'bricked') {
-        mesh.box(
-            finish.facing === 'brickDark' ? 'brickRed' : 'brickDark',
-            [span[0], sill, face],
-            [span[1], head, face + 0.006],
-        );
-        mesh.box('concrete', [span[0] - 0.02, sill, face], [span[0] + 0.03, head, face + 0.012]);
+        drawBrickedUpWindow(site, finish, span, [sill, head]);
         return;
     }
     mesh.box(
@@ -97,14 +116,7 @@ const drawWindow = (site: FacadeSite, finish: Finish, x: number, floor: number):
             [span[1] - 0.06, head - 0.06, face + 0.02],
         );
     if (kind === 'barred') drawBars(site, finish, span, [sill, head]);
-    if (kind === 'boarded')
-        for (let board = 0; board < 3; board++)
-            mesh.orientedBox(
-                'plankOld',
-                [x, sill + 0.2 + board * (height / 3), face + 0.06],
-                [half * 2 + 0.2, 0.22, 0.03],
-                [0, 0, random.range(-0.12, 0.12)],
-            );
+    if (kind === 'boarded') drawBoardsOverWindow(site, face, x, [sill, height], half);
     if (random.chance(0.35))
         drawRustStreak(site, finish, x + random.range(-half, half), sill - 0.07, random.range(0.5, 1.6));
 };
