@@ -270,11 +270,7 @@ export class App {
         this.prompt = new Prompt(root);
         this.hud = new Hud(root);
         this.minimap = new Minimap(root, this.layout);
-        this.title = new TitleScreen(root, options.seed, this.layout.dream, {
-            enter: () => this.enter(),
-            newWorld: (text, dream) =>
-                this.openSeed(text.trim() === String(options.seed) ? randomSeed() : seedFromText(text), dream),
-        });
+        this.title = this.createTitle(root);
         this.ending = new EndScreen(root, options.seed, {
             newWorld: () => {
                 const { dream } = this.layout;
@@ -289,6 +285,23 @@ export class App {
         this.glimpse = new Glimpse(this.scene);
         this.unease = this.createUnease(options.unease);
         this.bindEvents();
+    }
+
+    /** The title card, saying whether this world is new or taken up where it was left. */
+    private createTitle(root: HTMLElement): TitleScreen {
+        const { seed } = this.options;
+        const { save } = this.layout;
+        return new TitleScreen(
+            root,
+            seed,
+            this.layout.dream,
+            {
+                enter: () => this.enter(),
+                newWorld: (text, dream) =>
+                    this.openSeed(text.trim() === String(seed) ? randomSeed() : seedFromText(text), dream),
+            },
+            save.player && (save.playSeconds ?? 0),
+        );
     }
 
     /** Rough stand-ins carrying the world on, `radius` chunks out, past the chunks built round the player. */
@@ -1224,8 +1237,11 @@ export class App {
         this.lastSaveSeconds = this.seconds;
         if (this.options.debugView || this.previewing) return;
 
-        const { x, y, z } = this.player.position;
-        this.layout.save.player = { position: [x, y, z], yaw: this.player.yaw };
+        // Until it is walked, a world left on the title card is still new, and wakes in bed when opened again.
+        if (this.layout.save.playSeconds) {
+            const { x, y, z } = this.player.position;
+            this.layout.save.player = { position: [x, y, z], yaw: this.player.yaw };
+        }
         storeSave(this.layout.seed, this.layout.save);
         this.layout.dirty = false;
     }

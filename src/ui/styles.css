@@ -168,6 +168,19 @@ body {
     pointer-events: none;
 }
 
+/* Which world loads: a new one, or one taken up where it was left. */
+.title-screen .world {
+    margin: 22px 0 0;
+    font: 10.5px var(--mono);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--paper-faint);
+}
+
+.title-screen .world + .status {
+    margin-top: 10px;
+}
+
 .title-screen .status {
     min-height: 1.5em;
     margin: 26px 0 0;

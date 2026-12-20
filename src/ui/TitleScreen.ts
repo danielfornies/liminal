@@ -59,9 +59,25 @@ export const murmur = (line: HTMLElement, text: string): void => {
     );
 };
 
+/** How long a world has been walked, in words, as "1 hour 5 minutes"; nothing under a minute. */
+const walkedFor = (seconds: number): string => {
+    const minutes = Math.floor(seconds / 60);
+    const counted = (count: number, unit: string) => (count ? [`${count} ${unit}${count === 1 ? '' : 's'}`] : []);
+    return [...counted(Math.floor(minutes / 60), 'hour'), ...counted(minutes % 60, 'minute')].join(' ');
+};
+
+/** Which world the card opens onto: a new one, or one walked before, taken up where it was left. */
+const worldLine = (walkedSeconds: number | undefined): string => {
+    if (walkedSeconds === undefined) return 'From the beginning';
+
+    const walked = walkedFor(walkedSeconds);
+    return walked ? `Where you left off · ${walked} in` : 'Where you left off';
+};
+
 /**
- * The title card: loading progress, the way back in after pausing, and what a new world will be: the kind of
- * dream, chosen by stepping through the presets or set to the places of a custom dream, and the seed.
+ * The title card: whether the world behind it is new or taken up again, loading progress, the way back in
+ * after pausing, and what a new world will be: the kind of dream, chosen by stepping through the presets or
+ * set to the places of a custom dream, and the seed.
  */
 export class TitleScreen {
     private readonly root: HTMLDivElement;
@@ -88,8 +104,10 @@ export class TitleScreen {
     private readonly custom: CustomDreamEditor;
     private choice: DreamChoice;
 
-    constructor(parent: HTMLElement, seed: number, dream: Dream, actions: TitleScreenActions) {
+    /** @param walkedSeconds How long the world was walked before, or undefined for a new world. */
+    constructor(parent: HTMLElement, seed: number, dream: Dream, actions: TitleScreenActions, walkedSeconds?: number) {
         this.seedInput.value = String(seed);
+        if (walkedSeconds !== undefined) this.enterButton.textContent = 'Continue';
         this.choice = dream.kind === 'custom' ? 'custom' : dream.kind === 'preset' ? dream.preset : defaultPreset;
         this.custom = new CustomDreamEditor(dream.kind === 'custom' ? dream.steps : []);
         this.showPreset();
@@ -117,6 +135,7 @@ export class TitleScreen {
         this.root = dreamOverlay('loading', seed, [
             element('div', { className: 'card' }, [
                 element('h1', { text: 'WAKE UP', attributes: { 'data-text': 'WAKE UP' } }),
+                element('p', { className: 'world', text: worldLine(walkedSeconds) }),
                 this.status,
                 this.progress,
                 element('div', { className: 'buttons' }, [this.enterButton, newWorldButton]),

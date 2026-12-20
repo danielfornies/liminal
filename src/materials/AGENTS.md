@@ -12,6 +12,11 @@ stand-in asks for them (`MaterialLibrary.prepare`), on a pool of workers that la
 - a stand-in waits too, since its colours are its textures' means;
 - loading waits for the textures of the first chunks in reach (`settle`), and for nothing else.
 
+The workers keep what they bake in the browser's IndexedDB (`textures/TextureCache.ts`), so the next visit,
+or the next world, reads those textures back instead of baking them again. The cache belongs to
+`virtual:texture-version`, a hash of every file the worker imports (`vite.config.ts`). Changing any recipe,
+generator or helper they use empties it on the next load, in development too.
+
 | Path | What it holds |
 | --- | --- |
 | `catalog/*.ts` | Material recipes, one file per kind of place; `helpers.ts` has `plain`, `glow`, `tiles`, `grout`, `swatches`, `hex` |

@@ -68,17 +68,17 @@ export class WorkerPool<Request, Response> {
 }
 
 /**
- * Answers a {@link WorkerPool}'s requests from inside its worker with `answer`, handing back what
- * `transferOf` picks of each response rather than copying it.
+ * Answers a {@link WorkerPool}'s requests from inside its worker with `answer`, at once or once it resolves,
+ * handing back what `transferOf` picks of each response rather than copying it.
  */
 export const servePool = <Request, Response>(
-    answer: (request: Request) => Response,
+    answer: (request: Request) => Response | Promise<Response>,
     transferOf: (response: Response) => Transferable[],
 ): void => {
-    self.onmessage = (event: MessageEvent<PoolRequest<Request>>) => {
+    self.onmessage = async (event: MessageEvent<PoolRequest<Request>>) => {
         const { id, request } = event.data;
         try {
-            const response = answer(request);
+            const response = await answer(request);
             const reply: PoolReply<Response> = { id, response };
             self.postMessage(reply, { transfer: transferOf(response) });
         } catch (error) {
