@@ -261,6 +261,7 @@ export class App {
             chunk: (coordinates) => this.streamer.chunk(coordinates),
             isOutdoor: (coordinates) => zones[this.layout.chunk(coordinates).zone].enclosure === 'outdoor',
             plan: this.plan(),
+            albedo: (key) => this.library.albedo(key),
         });
         this.pointReach = new PointReach(this.renderer, this.shared);
         this.reflection = new PlanarReflection(this.renderer, this.shared, preset.reflectionScale, 0, airLayer);

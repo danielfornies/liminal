@@ -35,6 +35,8 @@ export type BuiltChunk = ChunkContents & {
     flickerSeed: number;
     /** What the ground is made of underfoot, in chunk-local coordinates. */
     footing: FootingIndex;
+    /** Every triangle the chunk draws, by material, in chunk-local coordinates. */
+    batches: readonly BatchedGeometry[];
     /** The moving parts of each leaf of each door, in the order of `doors` and their leaves. */
     doorLeaves: LeafParts[][];
 };
@@ -217,6 +219,7 @@ export const buildChunk = ({ info, context, batches, leaves }: DrawnChunk, libra
         ownedMaterials,
         flickerSeed,
         footing,
+        batches,
         doorLeaves: doors.leaves,
         ...context.contents(),
     };

@@ -129,6 +129,11 @@ export class MaterialLibrary {
         return color;
     }
 
+    /** The colour light takes on bouncing off a material, linear: nothing for lamps, glass, water and haze. */
+    albedo(key: MaterialKey): Color | undefined {
+        return materialCatalog[key].kind === 'standard' ? this.distantColor(key) : undefined;
+    }
+
     roleOf(key: MaterialKey): MaterialRole {
         const spec: MaterialSpec = materialCatalog[key];
         switch (spec.kind) {

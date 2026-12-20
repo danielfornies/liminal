@@ -1,10 +1,11 @@
 import { Color } from 'three';
 import { clamp, lerp, smoothstep } from '../../shared/math';
 import { hash, valueNoise } from '../../shared/random';
-import type { Vec2 } from '../../types/geometry';
+import type { Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import type { LightFixture } from '../../types/world';
-import { isBlocked, isOccupied, type Occupancy } from './occupancy';
+import { isBlocked, type Occupancy } from './occupancy';
+import { facingOf, surfaceConfig } from './surfaces';
 
 /**
  * The light field: a coarse grid of the light every fixture spreads around it, a metre per cell, kept for
@@ -33,25 +34,47 @@ export const lightFieldConfig = {
 } as const;
 
 /**
- * Light bouncing once off the floors: the fixtures' light where it lands becomes soft light of its own,
- * sampled every `spacing` metres over a chunk and its neighbours, so it turns corners and spills through
- * doorways into darker rooms beside lit ones, tinted by the light that fell there.
+ * Light bouncing once off what it falls on (see `surfaces.ts`): each patch of floor, wall, table top or
+ * ceiling takes in the fixtures' light it faces and sends a share of it on in its own colour, from just in
+ * front of it and only to the side it faces. So light turns corners and spills through doorways into darker
+ * rooms beside lit ones, a red carpet warms the walls above it and a lit wall brightens the room before it.
  */
 export const bounceConfig = {
-    spacing: 2,
-    /** Samples along each side of the three chunks across: rows, and columns in a row. */
-    samples: 24,
-    /** Height of the samples above the floor, where the light is read. */
-    height: 0.9,
-    /** Share of the light landing on a sample's patch of floor that it sends on. */
-    gain: 0.16,
-    reach: 10,
-    /** Samples darker than this send nothing. */
-    minimum: 0.01,
+    /**
+     * Share of the light a patch takes in that it sends on, over its albedo and area: more than one surface
+     * would send, standing in for the light bounced again and again round a room.
+     */
+    gain: 2.7,
+    reach: 8,
+    /** How far in front of its surface a patch sends its light from, in metres. */
+    offset: 0.4,
+    /** How far round past side-on a patch still sends light, as a cosine, so its light softens into the air. */
+    wrap: 0.25,
+    /**
+     * Share of a fixture's light that reaches surfaces above it. Most hang from ceilings or shine down
+     * through shades, so a ceiling right over a lamp takes in little of it.
+     */
+    upward: 0.25,
+    /** Patches sending less than this are left out. */
+    minimum: 0.02,
+    /** Patches of a square facing the same way within this many metres of height send their light as one. */
+    band: 4,
 } as const;
 
-/** A fixture as the field sees it: a world position, a linear colour scaled by its power, and how far it reaches. */
-export type FieldFixture = { x: number; y: number; z: number; r: number; g: number; b: number; reach: number };
+/**
+ * A fixture as the field sees it: a world position, a linear colour scaled by its power, and how far it
+ * reaches. A lit surface sending light on shines only to the side it `faces`; a lamp shines all round.
+ */
+export type FieldFixture = {
+    x: number;
+    y: number;
+    z: number;
+    r: number;
+    g: number;
+    b: number;
+    reach: number;
+    faces?: Vec3;
+};
 
 /** What one chunk's bake needs: its fixtures and walls and those of its neighbours. */
 export type BakeSource = {
@@ -60,17 +83,18 @@ export type BakeSource = {
     /** World height of the chunk's floor plane: its layers start `bottom` metres from it. */
     floor: number;
     fixtures: FieldFixture[];
-    /** The light bouncing off the floors around, gathered by {@link gatherBounceRow} before the cells are baked. */
-    bounce: FieldFixture[];
+    /** The surface patches of the chunk and its neighbours near enough to light it (see `surfaces.ts`). */
+    surfaces: Float32Array;
     occupancy: Occupancy;
     outdoor: boolean;
     /** The height above the floor where the sky opens, for a place sunk between walls: see {@link skyShare}. */
     skyRim?: number;
     /**
-     * How dark the place goes where no fixture reaches, at a world point: its zone's `darkness`, blended
-     * across open borders like the rest of the air, so a dark wood thins into the open land beside it.
+     * How dark the place goes where no fixture reaches, at the centre of each column of cells, row by row:
+     * its zone's `darkness`, blended across open borders like the rest of the air, so a dark wood thins
+     * into the open land beside it.
      */
-    darkness: (x: number, z: number) => number;
+    darkness: Float32Array;
     seed: number;
 };
 
@@ -190,74 +214,205 @@ const addVisible = (source: BakeSource, lights: FieldFixture[], x: number, z: nu
     }
 };
 
-/** The fixtures and floor bounce that reach `(x, z)` with no wall in the way. */
-const visibleFixtures = (source: BakeSource, x: number, z: number, into: FieldFixture[]): void => {
-    into.length = 0;
-    addVisible(source, source.fixtures, x, z, into);
-    addVisible(source, source.bounce, x, z, into);
+/** How much of its light a patch sends out at a cosine of `cosine` from the way it faces. */
+const lobe = (cosine: number): number => Math.max(0, (cosine + bounceConfig.wrap) / (1 + bounceConfig.wrap));
+
+/** How much of a light's power reaches `distanceSquared` metres² from it, out to `reach`. */
+const falloff = (distanceSquared: number, reach: number): number => {
+    const ratio = distanceSquared / (reach * reach);
+    return ratio >= 1 ? 0 : (1 - ratio * ratio) ** 2 / (distanceSquared + 1);
 };
 
-/** Light from `lights` at a point, as the cells add it up. */
-const lightAt = (lights: FieldFixture[], x: number, y: number, z: number): [number, number, number] => {
-    let [r, g, b] = [0, 0, 0];
-    for (const light of lights) {
-        const distanceSquared = (light.x - x) ** 2 + (light.y - y) ** 2 + (light.z - z) ** 2;
-        const ratio = distanceSquared / (light.reach * light.reach);
-        if (ratio >= 1) continue;
+/**
+ * The light sent on by the surfaces standing in one `surfaceConfig.cell` square of the world, at every
+ * height. Walls are tested once for all of it, from the square's centre `(x, z)`: the way each surface
+ * faces keeps its light on its own side of a wall within the square.
+ */
+export type BounceColumn = { x: number; z: number; lights: FieldFixture[] };
 
-        const weight = (1 - ratio * ratio) ** 2 / (distanceSquared + 1);
+/** The light falling on patch `i` of `patches` from the fixtures in `visible`, scaled by `share` and its albedo. */
+const lightOnPatch = (patches: Float32Array, i: number, visible: readonly FieldFixture[], share: number): Vec3 => {
+    const [px, py, pz, nx, ny, nz] = patches.subarray(i, i + 6);
+    let [r, g, b] = [0, 0, 0];
+    for (const light of visible) {
+        const [dx, dy, dz] = [light.x - px, light.y - py, light.z - pz];
+        const distanceSquared = dx * dx + dy * dy + dz * dz;
+        const cosine = (dx * nx + dy * ny + dz * nz) / Math.sqrt(distanceSquared + 1e-6);
+        const above = clamp(-dy / 0.5, 0, 1);
+        const weight =
+            falloff(distanceSquared, light.reach) * Math.max(0, cosine) * lerp(1, bounceConfig.upward, above);
         r += light.r * weight;
         g += light.g * weight;
         b += light.b * weight;
     }
-    return [r, g, b];
+    return [r * share * patches[i + 7], g * share * patches[i + 8], b * share * patches[i + 9]];
 };
 
 /**
- * Gathers row `row` of the floor bounce over the chunk and its neighbours into `source.bounce`: each
- * sample not inside a wall reads the fixtures' light there and, if lit, sends a share of it on.
+ * What the patches of one square send on, those facing the same way within a `band` of height as one
+ * light: sent from their power-weighted centre, `offset` in front of them.
  */
-export const gatherBounceRow = (source: BakeSource, row: number): void => {
-    const { spacing, height, gain, reach, minimum } = bounceConfig;
-    const size = lightFieldConfig.cellsPerChunk;
-    const visible: FieldFixture[] = [];
-    const z = source.origin[1] - size + (row + 0.5) * spacing;
-    for (let column = 0; column < bounceConfig.samples; column++) {
-        const x = source.origin[0] - size + (column + 0.5) * spacing;
-        if (isOccupied(source.occupancy, [x, z])) continue;
+const sendFrom = (patches: Float32Array, square: readonly number[], visible: readonly FieldFixture[]) => {
+    const { gain, reach, offset, minimum, band } = bounceConfig;
+    const sums = new Map<number, number[]>();
+    for (const i of square) {
+        const [px, py, pz, nx, ny, nz, area] = patches.subarray(i, i + 7);
+        const [r, g, b] = lightOnPatch(patches, i, visible, (gain * area) / Math.PI);
+        const power = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        if (power < minimum / 4) continue;
 
+        const key = Math.floor(py / band) * 8 + facingOf(nx, ny, nz);
+        const sum = sums.get(key) ?? [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        sums.set(key, sum);
+        const sent = [px + nx * offset, py + ny * offset, pz + nz * offset, nx, ny, nz];
+        for (let k = 0; k < 6; k++) sum[k] += sent[k] * power;
+        [sum[6], sum[7], sum[8], sum[9]] = [sum[6] + power, sum[7] + r, sum[8] + g, sum[9] + b];
+    }
+    const lights: FieldFixture[] = [];
+    for (const [sx, sy, sz, nx, ny, nz, power, r, g, b] of sums.values()) {
+        if (power < minimum) continue;
+
+        const length = Math.hypot(nx, ny, nz) || 1;
+        const faces: Vec3 = [nx / length, ny / length, nz / length];
+        lights.push({ x: sx / power, y: sy / power, z: sz / power, r, g, b, reach, faces });
+    }
+    return lights;
+};
+
+/** The patches of `patches` by the `surfaceConfig.cell` square of the world they stand in, as their first index. */
+const bySquare = (patches: Float32Array): Map<number, number[]> => {
+    const { stride, cell } = surfaceConfig;
+    const squares = new Map<number, number[]>();
+    for (let i = 0; i < patches.length; i += stride) {
+        const key = (Math.floor(patches[i] / cell) + 32768) * 65536 + Math.floor(patches[i + 2] / cell) + 32768;
+        const square = squares.get(key) ?? [];
+        squares.set(key, square);
+        square.push(i);
+    }
+    return squares;
+};
+
+/**
+ * Lights every patch of `source.surfaces` by the fixtures it faces and, where it is lit, has it send its
+ * albedo's share of that light on, grouped by the square of the world it stands in.
+ */
+export const gatherBounce = (source: BakeSource): BounceColumn[] => {
+    const { cell } = surfaceConfig;
+    const patches = source.surfaces;
+    const columns: BounceColumn[] = [];
+    const visible: FieldFixture[] = [];
+    for (const square of bySquare(patches).values()) {
+        const x = (Math.floor(patches[square[0]] / cell) + 0.5) * cell;
+        const z = (Math.floor(patches[square[0] + 2] / cell) + 0.5) * cell;
         visible.length = 0;
         addVisible(source, source.fixtures, x, z, visible);
-        const y = source.floor + height;
-        const [r, g, b] = lightAt(visible, x, y, z);
-        if (0.2126 * r + 0.7152 * g + 0.0722 * b < minimum) continue;
+        if (!visible.length) continue;
 
-        const share = gain * spacing * spacing;
-        source.bounce.push({ x, y, z, r: r * share, g: g * share, b: b * share, reach });
+        const lights = sendFrom(patches, square, visible);
+        if (lights.length) columns.push({ x, z, lights });
+    }
+    return columns;
+};
+
+/** Picks the patches of `patches` that can light a chunk at `origin` whose field starts at `floor`. */
+export const patchesNear = (patches: Float32Array, origin: Vec2, floor: number): Float32Array => {
+    const { stride } = surfaceConfig;
+    const { cellsPerChunk, bottom, layers } = lightFieldConfig;
+    const { reach } = bounceConfig;
+    const kept: number[] = [];
+    for (let i = 0; i < patches.length; i += stride) {
+        const dx = Math.max(origin[0] - patches[i], 0, patches[i] - origin[0] - cellsPerChunk);
+        const dz = Math.max(origin[1] - patches[i + 2], 0, patches[i + 2] - origin[1] - cellsPerChunk);
+        const dy = Math.max(floor + bottom - patches[i + 1], 0, patches[i + 1] - floor - bottom - layers);
+        if (dx * dx + dy * dy + dz * dz < reach * reach) kept.push(i);
+    }
+    const out = new Float32Array(kept.length * stride);
+    kept.forEach((start, index) => {
+        out.set(patches.subarray(start, start + stride), index * stride);
+    });
+    return out;
+};
+
+const scratchVisible: FieldFixture[] = [];
+const scratchLight = new Float32Array(lightFieldConfig.layers * 3);
+
+/**
+ * Adds a light's share to every layer of a column of cells at `(x, z)` that it reaches, the column's
+ * bottom layer centred at `base`.
+ */
+const addToColumn = (light: FieldFixture, x: number, z: number, base: number, out: Float32Array): void => {
+    const across = (light.x - x) ** 2 + (light.z - z) ** 2;
+    const reachSquared = light.reach * light.reach;
+    if (across >= reachSquared) return;
+
+    const span = Math.sqrt(reachSquared - across);
+    const first = Math.max(0, Math.ceil(light.y - span - base));
+    const last = Math.min(lightFieldConfig.layers - 1, Math.floor(light.y + span - base));
+    const faces = light.faces;
+    for (let layer = first; layer <= last; layer++) {
+        const dy = base + layer - light.y;
+        const distanceSquared = across + dy * dy;
+        let weight = falloff(distanceSquared, light.reach);
+        if (faces) {
+            const toward = faces[0] * (x - light.x) + faces[1] * dy + faces[2] * (z - light.z);
+            weight *= lobe(toward / Math.sqrt(distanceSquared + 1e-6));
+        }
+        if (weight === 0) continue;
+
+        out[layer * 3] += light.r * weight;
+        out[layer * 3 + 1] += light.g * weight;
+        out[layer * 3 + 2] += light.b * weight;
     }
 };
 
-/** Bakes one column of cells, a metre square, into `out`. */
-const bakeColumn = (source: BakeSource, column: number, row: number, visible: FieldFixture[], out: Uint8Array) => {
+/** Bakes the column of cells, a metre square, at `column` along x and `row` along z of the chunk, into `out`. */
+const bakeColumn = (
+    source: BakeSource,
+    bounce: readonly BounceColumn[],
+    column: number,
+    row: number,
+    out: Uint8Array,
+): void => {
     const x = source.origin[0] + column + 0.5;
     const z = source.origin[1] + row + 0.5;
-    visibleFixtures(source, x, z, visible);
+    const base = source.floor + lightFieldConfig.bottom + 0.5;
+    const light = scratchLight;
+    light.fill(0);
+    const visible = scratchVisible;
+    visible.length = 0;
+    addVisible(source, source.fixtures, x, z, visible);
+    for (const fixture of visible) addToColumn(fixture, x, z, base, light);
+
+    const squareRadius = surfaceConfig.cell * Math.SQRT1_2;
+    for (const square of bounce) {
+        if (Math.hypot(square.x - x, square.z - z) >= bounceConfig.reach + squareRadius) continue;
+        if (isBlocked(source.occupancy, [x, z], [square.x, square.z], lightFieldConfig.margin)) continue;
+
+        for (const sent of square.lights) addToColumn(sent, x, z, base, light);
+    }
+
     const shade = shadeAt(source.seed, x, z);
     const mood = moodAt(source.seed, x, z);
-    const darkness = source.darkness(x, z);
+    const darkness = source.darkness[row * lightFieldConfig.cellsPerChunk + column];
     for (let layer = 0; layer < lightFieldConfig.layers; layer++) {
-        const y = source.floor + lightFieldConfig.bottom + layer + 0.5;
-        const [r, g, b] = lightAt(visible, x, y, z);
+        const [r, g, b] = [light[layer * 3], light[layer * 3 + 1], light[layer * 3 + 2]];
         const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
         const ambient = ambientFactor(source.outdoor, shade, luminance, mood, darkness);
-        const sky = skyShare(source.skyRim, y - source.floor);
+        const sky = skyShare(source.skyRim, base + layer - source.floor);
         writeCell(out, blockIndex(column, layer, row), r, g, b, ambient * sky);
     }
 };
 
-/** Bakes row `row` of a chunk (sixteen columns along x) into its block `out`. */
-export const bakeRow = (source: BakeSource, row: number, out: Uint8Array): void => {
-    const visible: FieldFixture[] = [];
+/** Bakes row `row` of a chunk (sixteen columns along x) into its block `out`, with the bounce gathered for it. */
+export const bakeRow = (source: BakeSource, bounce: readonly BounceColumn[], row: number, out: Uint8Array): void => {
     for (let column = 0; column < lightFieldConfig.cellsPerChunk; column++)
-        bakeColumn(source, column, row, visible, out);
+        bakeColumn(source, bounce, column, row, out);
+};
+
+/** Bakes a chunk's block of cells: the light bouncing off the surfaces around first, then every row. */
+export const bakeChunk = (source: BakeSource): Uint8Array => {
+    const bounce = gatherBounce(source);
+    const out = new Uint8Array(blockLength());
+    for (let row = 0; row < lightFieldConfig.cellsPerChunk; row++) bakeRow(source, bounce, row, out);
+    return out;
 };

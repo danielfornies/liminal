@@ -1,5 +1,6 @@
 import {
     ClampToEdgeWrapping,
+    type Color,
     Data3DTexture,
     DataTexture,
     LinearFilter,
@@ -13,6 +14,7 @@ import {
     type WebGLRenderer,
 } from 'three';
 import { worldConfig } from '../../design/worldConfig';
+import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import type { Vec2 } from '../../types/geometry';
 import type { ChunkCoordinates } from '../../types/world';
@@ -20,35 +22,42 @@ import type { LoadedChunk } from '../../world/ChunkStreamer';
 import { AtmosphereGrid, type AtmosphereWorld, channels, vectorLength } from '../atmosphere/atmosphereBlend';
 import {
     type BakeSource,
+    type BounceColumn,
     bakeRow,
     blockLength,
-    bounceConfig,
     fillNeutral,
-    gatherBounceRow,
+    gatherBounce,
     lightFieldConfig,
+    patchesNear,
     toFieldFixture,
 } from './bake';
 import { buildOccupancy } from './occupancy';
+import { surfacePatches } from './surfaces';
 
 /**
- * What the field reads of the world: the loaded chunks, whether a chunk is open to the sky, and the plan
- * its zones' darkness is blended over (see {@link AtmosphereGrid}).
+ * What the field reads of the world: the loaded chunks, whether a chunk is open to the sky, the plan its
+ * zones' darkness is blended over (see {@link AtmosphereGrid}), and the colour light takes on bouncing off
+ * each material, if it bounces at all (`MaterialLibrary.albedo`).
  */
 export type LightFieldWorld = {
     chunks: () => Iterable<LoadedChunk>;
     chunk: (coordinates: ChunkCoordinates) => LoadedChunk | undefined;
     isOutdoor: (coordinates: ChunkCoordinates) => boolean;
     plan: AtmosphereWorld;
+    albedo: (key: MaterialKey) => Color | undefined;
 };
 
 type Neighborhood = (LoadedChunk | undefined)[];
 
-/** A chunk's bake: first the rows of floor bounce around it, then its own rows of cells. */
+/**
+ * A chunk's bake, a step at a time: the surfaces of each neighbour not yet known, then what the bake reads
+ * of them (`source`), then the light bouncing off them (`bounce`), then its own rows of cells.
+ */
 type Job = {
     chunk: LoadedChunk;
     neighbors: Neighborhood;
-    source: BakeSource;
-    bounceRow: number;
+    source?: BakeSource;
+    bounce?: BounceColumn[];
     row: number;
     data: Uint8Array;
 };
@@ -69,14 +78,29 @@ const slotOf = (coordinates: ChunkCoordinates): number => {
     return wrap(coordinates.x) + slots * wrap(coordinates.z);
 };
 
-/** The blended darkness over one chunk, read from the air of the chunk and its neighbours. */
-const darknessAround = (plan: AtmosphereWorld, coordinates: ChunkCoordinates): ((x: number, z: number) => number) => {
+/** The blended darkness at the centre of each column of a chunk's cells, read from the air of the chunk and its neighbours. */
+const darknessAround = (plan: AtmosphereWorld, coordinates: ChunkCoordinates, origin: Vec2): Float32Array => {
     const grid = new AtmosphereGrid(plan, coordinates, 0);
     const air = new Float32Array(vectorLength);
-    return (x, z) => {
-        grid.blendAt(x, z, air);
-        return air[channels.darkness];
-    };
+    const side = lightFieldConfig.cellsPerChunk;
+    const darkness = new Float32Array(side * side);
+    for (let row = 0; row < side; row++) {
+        for (let column = 0; column < side; column++) {
+            grid.blendAt(origin[0] + column + 0.5, origin[1] + row + 0.5, air);
+            darkness[row * side + column] = air[channels.darkness];
+        }
+    }
+    return darkness;
+};
+
+const concatenate = (arrays: Float32Array[]): Float32Array => {
+    const out = new Float32Array(arrays.reduce((sum, array) => sum + array.length, 0));
+    let offset = 0;
+    for (const array of arrays) {
+        out.set(array, offset);
+        offset += array.length;
+    }
+    return out;
 };
 
 const sameNeighbors = (a: Neighborhood, b: Neighborhood): boolean => a.every((chunk, index) => chunk === b[index]);
@@ -93,6 +117,8 @@ export class LightField {
     private readonly block: Data3DTexture;
     private readonly slotOwners = new Map<number, LoadedChunk>();
     private readonly baked = new Map<LoadedChunk, Neighborhood>();
+    /** Each chunk's surface patches, worked out once (see `surfaces.ts`). */
+    private readonly surfaces = new WeakMap<LoadedChunk, Float32Array>();
     private readonly neutral = new Uint8Array(blockLength());
     private job?: Job;
     private readonly levels: Vector4[];
@@ -168,12 +194,20 @@ export class LightField {
             const job = this.job;
             if (!job) return;
 
-            if (job.bounceRow < bounceConfig.samples) {
-                gatherBounceRow(job.source, job.bounceRow);
-                job.bounceRow++;
+            const unknown = job.neighbors.find((neighbor) => neighbor && !this.surfaces.has(neighbor));
+            if (unknown) {
+                this.surfaces.set(unknown, this.surfacesOf(unknown));
                 continue;
             }
-            bakeRow(job.source, job.row, job.data);
+            if (!job.source) {
+                job.source = this.sourceOf(job.chunk, job.neighbors);
+                continue;
+            }
+            if (!job.bounce) {
+                job.bounce = gatherBounce(job.source);
+                continue;
+            }
+            bakeRow(job.source, job.bounce, job.row, job.data);
             job.row++;
             if (job.row === lightFieldConfig.cellsPerChunk) {
                 this.upload(job.chunk.coordinates, job.data);
@@ -228,14 +262,13 @@ export class LightField {
         if (!best) return undefined;
 
         const { chunk, neighbors } = best;
-        return {
-            chunk,
-            neighbors,
-            source: this.sourceOf(chunk, neighbors),
-            bounceRow: 0,
-            row: 0,
-            data: new Uint8Array(blockLength()),
-        };
+        return { chunk, neighbors, row: 0, data: new Uint8Array(blockLength()) };
+    }
+
+    private surfacesOf(chunk: LoadedChunk): Float32Array {
+        const size = worldConfig.chunkSize;
+        const origin: Vec2 = [chunk.coordinates.x * size, chunk.coordinates.z * size];
+        return surfacePatches(chunk.batches, this.world.albedo, origin, chunk.elevation);
     }
 
     private sourceOf(chunk: LoadedChunk, neighbors: Neighborhood): BakeSource {
@@ -247,7 +280,11 @@ export class LightField {
             origin,
             floor: chunk.elevation,
             fixtures: present.flatMap((neighbor) => neighbor.fixtures.map(toFieldFixture)),
-            bounce: [],
+            surfaces: patchesNear(
+                concatenate(present.map((neighbor) => this.surfaces.get(neighbor) ?? new Float32Array(0))),
+                origin,
+                chunk.elevation,
+            ),
             occupancy: buildOccupancy(
                 present.flatMap((neighbor) => neighbor.colliders),
                 [origin[0] - size, origin[1] - size],
@@ -256,7 +293,7 @@ export class LightField {
                 chunk.elevation,
             ),
             outdoor,
-            darkness: darknessAround(this.world.plan, chunk.coordinates),
+            darkness: darknessAround(this.world.plan, chunk.coordinates, origin),
             seed: this.seed,
             skyRim: chunk.skyRim,
         };

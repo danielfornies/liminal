@@ -9,7 +9,7 @@ patches that read all of it are in [`../materials/AGENTS.md`](../materials/AGENT
 | `atmosphere/`, `AtmosphereRig.ts`, `SkyDome.ts` | The atmosphere map that blends every zone's sky, fill, sun, fog and zenith round the player |
 | `EyeAdaptation.ts`, `PostProcessing.ts` | Exposure, glare, bloom, grade, heat shimmer and the dark of dread |
 | `DistanceBlur.ts` | The far distance melting into a soft blur |
-| `lightField/` | Baked spread of every fixture's light through the rooms, with one bounce, and the wall map that stops it |
+| `lightField/` | Baked spread of every fixture's light through the rooms, with one bounce off every surface, and the wall map that stops it |
 | `FixtureLights.ts`, `SpotLights.ts` | Real point lights for the nearest fixtures, and light in shapes: shafts, cones, pools and fans |
 | `PointReach.ts` | How far each point light gets past the walls, drawn once a frame into a tile around the lamp |
 | `PlanarReflection.ts`, `WaterRipples.ts` | The floor's one shared reflection, and the water's ripples, splashes and the wake of a wader |
@@ -72,9 +72,18 @@ to it, come in already soft rather than all at once. Past the built chunks, roug
 on into the haze (see [`../construction/AGENTS.md`](../construction/AGENTS.md)).
 
 The light field (`lightField/`) bakes how every fixture's light spreads through the rooms around it, walls
-casting their shadows. It then lets the light bounce once off the floors: a lit floor sends a share of its
-light on. So light turns corners and spills through doorways into the darker hall beside a lit one, tinted by
-the lamps that lit it. No two lamps are alike: each drifts a little warmer or greener, brighter or dimmer.
+casting their shadows. It then lets the light bounce once off whatever it falls on, in that surface's colour:
+
+- light turns corners and spills through doorways into the darker hall beside a lit one;
+- a burgundy carpet warms the walls above it, and green tiles tint the ceiling of a white-lit corridor;
+- pale walls throw the light round a room, and bare concrete swallows most of it.
+
+Each chunk's built triangles are sorted once into patches 2 m across, one for each way a face looks, each
+with its area and its material's mean colour (`surfaces.ts`, `MaterialLibrary.albedo`). A patch takes in the
+lamps it faces, little from a lamp below it, since most shine down. It sends its share on only to the side
+it faces, so a lit wall never lights the room behind it (`bounceConfig` in `bake.ts`). Walls are tested
+once for each 2 m square of the world, not for each patch, which keeps the bake as cheap as the floor-only
+bounce was. No two lamps are alike: each drifts a little warmer or greener, brighter or dimmer.
 A room's mood dims or brightens all its lamps and leans them warm or cold (`design/AGENTS.md` § Moods).
 A slow mood over the world makes the dark between lamps run deeper in some wings than others. How dark a
 place goes where no lamp reaches is each zone's `darkness` (`types/zones.ts`). The night streets, the hotel,
