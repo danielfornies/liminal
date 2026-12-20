@@ -13,6 +13,19 @@ stand-in asks for them (`MaterialLibrary.prepare`), on a pool of workers that la
 - loading waits for the textures of the first chunks in reach (`settle`), then for their shaders to
   compile (`rendering/ShaderWarmer.ts`), and for nothing else.
 
+A recipe's `size` is the texel grid its generator is written for, and the preset's `textureDetail` says how
+many times finer than that each texture is baked, up to 1024 texels a side (`quality.ts`). At the high preset
+(1.5) a wall or a floor stays sharp close to; the bake and the memory grow with the square of it, so a finer
+detail would not fit the memory of a view. A generator
+paints in its own grid, so it comes out the same, only finer:
+
+- `TexelCanvas` makes the finer canvas and hands the generator `x` and `y`, whole numbers of its own grid, to
+  hash or weave by, and `fx` and `fy`, the same place unrounded. **Use `fx` and `fy` for any edge, line or
+  cell measured in texels** (a grout, a bar, a mosaic tile), and `u` and `v` for noise;
+- a hash or a weave of `x` and `y` keeps its size at any detail, and `toTextureSet` steepens the normal map to
+  match. Paintings are painted pixel by pixel and stay at their own size (`new TexelCanvas(…, true)`);
+- the preset applies after a reload, and the cache keeps each detail apart (`material:key@detail`).
+
 The workers keep what they bake in the browser's IndexedDB (`textures/TextureCache.ts`), so the next visit,
 or the next world, reads those textures back instead of baking them again. The cache belongs to
 `virtual:texture-version`, a hash of every file the worker imports (`vite.config.ts`). Changing any recipe,

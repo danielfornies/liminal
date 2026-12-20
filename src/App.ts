@@ -240,7 +240,7 @@ export class App {
         this.layout.save.doors ??= {};
         this.doors = new DoorSystem(this.layout.save.doors);
         this.doors.onEvent = (event) => this.hearDoor(event);
-        this.library = new MaterialLibrary(this.shared, this.renderer.getMaxAnisotropy());
+        this.library = new MaterialLibrary(this.shared, this.renderer.getMaxAnisotropy(), preset.textureDetail);
         this.streamer = new ChunkStreamer(
             this.scene,
             this.layout,

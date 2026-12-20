@@ -12,8 +12,36 @@ export type TextureSet = { map: PixelImage; normalMap?: PixelImage; roughnessMap
 /** One texel being painted. `color` is sRGB in `[0, 1]`; `relief` is height in `[0, 1]`; `alpha` is coverage. */
 export type Texel = { color: Vec3; relief: number; roughness: number; alpha: number };
 
-/** Texture coordinates of the texel being painted, in `[0, 1)`, and its integer position. */
-export type TexelPosition = { u: number; v: number; x: number; y: number };
+/**
+ * Texture coordinates of the texel being painted, in `[0, 1)`, and where it lies on the grid the generator
+ * was written for, at texture detail 1. `x` and `y` are whole numbers there, so a hash of them or a weave
+ * keeps the size it was designed at. `fx` and `fy` are the same place without the rounding, for edges
+ * and lines that should come out sharper at a finer detail.
+ */
+export type TexelPosition = { u: number; v: number; x: number; y: number; fx: number; fy: number };
+
+/** The most texels a baked texture has along a side. */
+export const maximumTextureSide = 1024;
+
+let textureScale = 1;
+
+/** How many times finer than a generator's own size the canvases made now are (see {@link withTextureScale}). */
+export const currentTextureScale = (): number => textureScale;
+
+/**
+ * Runs `bake`, in which every {@link TexelCanvas} has `scale` times the texels along each side its generator
+ * asked for, up to {@link maximumTextureSide}. Generators work in the texels of their own size, so a
+ * texture comes out the same, only finer.
+ */
+export const withTextureScale = <Result>(scale: number, bake: () => Result): Result => {
+    const previous = textureScale;
+    textureScale = scale;
+    try {
+        return bake();
+    } finally {
+        textureScale = previous;
+    }
+};
 
 const toByte = (value: number) => Math.max(0, Math.min(255, Math.round(value * 255)));
 
@@ -27,11 +55,25 @@ export class TexelCanvas {
     readonly roughness: Float32Array;
     readonly alpha: Float32Array;
 
-    constructor(
-        readonly columns: number,
-        readonly rows: number = columns,
-    ) {
-        const count = columns * rows;
+    /** Texels per generator texel along each side. */
+    private readonly scaleX: number;
+    private readonly scaleY: number;
+    readonly columns: number;
+    readonly rows: number;
+
+    /**
+     * @param logicalColumns The width in texels the generator is written for.
+     * @param fixed Keeps exactly that size at any texture detail, for generators that paint pixel by pixel.
+     */
+    constructor(logicalColumns: number, logicalRows: number = logicalColumns, fixed = false) {
+        const scale = fixed
+            ? 1
+            : Math.max(1, Math.min(textureScale, maximumTextureSide / Math.max(logicalColumns, logicalRows)));
+        this.columns = Math.round(logicalColumns * scale);
+        this.rows = Math.round(logicalRows * scale);
+        this.scaleX = this.columns / logicalColumns;
+        this.scaleY = this.rows / logicalRows;
+        const count = this.columns * this.rows;
         this.color = new Float32Array(count * 3);
         this.relief = new Float32Array(count);
         this.roughness = new Float32Array(count).fill(0.8);
@@ -40,11 +82,13 @@ export class TexelCanvas {
 
     paint(shader: (texel: Texel, position: TexelPosition) => void): this {
         const texel: Texel = { color: [0, 0, 0], relief: 0, roughness: 0.8, alpha: 1 };
-        const position: TexelPosition = { u: 0, v: 0, x: 0, y: 0 };
+        const position: TexelPosition = { u: 0, v: 0, x: 0, y: 0, fx: 0, fy: 0 };
         for (let y = 0; y < this.rows; y++) {
             for (let x = 0; x < this.columns; x++) {
-                position.x = x;
-                position.y = y;
+                position.fx = (x + 0.5) / this.scaleX - 0.5;
+                position.fy = (y + 0.5) / this.scaleY - 0.5;
+                position.x = Math.floor(position.fx + 0.5);
+                position.y = Math.floor(position.fy + 0.5);
                 position.u = (x + 0.5) / this.columns;
                 position.v = (y + 0.5) / this.rows;
                 texel.alpha = 1;
@@ -59,11 +103,15 @@ export class TexelCanvas {
         return this;
     }
 
-    /** @param normalStrength Slope multiplier: relief change per texel times this tilts the normal. */
+    /**
+     * @param normalStrength Slope multiplier: relief change per texel times this tilts the normal. It is
+     * for the generator's own texels, and grows with the texture detail to tilt as steeply.
+     */
     toTextureSet(normalStrength: number): TextureSet {
         return {
             map: this.colorImage(),
-            normalMap: normalStrength > 0 ? this.normalImage(normalStrength) : undefined,
+            normalMap:
+                normalStrength > 0 ? this.normalImage(normalStrength * Math.max(this.scaleX, this.scaleY)) : undefined,
             roughnessMap: this.roughnessImage(),
         };
     }

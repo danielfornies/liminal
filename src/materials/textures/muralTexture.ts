@@ -132,13 +132,13 @@ const composition = (seed: number, columns: number, rows: number): Uint8ClampedA
 /** A Soviet-modernist smalt mosaic: a seeded composition, re-laid as glossy, slightly irregular tiles. */
 export const muralTexture = (seed: number, columns = 1024, rows = 512, tilePixels = 8): TextureSet => {
     const pixels = composition(seed, columns, rows);
-    const canvas = new TexelCanvas(columns, rows).paint((texel, { x, y }) => {
-        const tileX = Math.floor(x / tilePixels);
-        const tileY = Math.floor(y / tilePixels);
+    const canvas = new TexelCanvas(columns, rows).paint((texel, { fx, fy }) => {
+        const tileX = Math.floor(fx / tilePixels);
+        const tileY = Math.floor(fy / tilePixels);
         const tileHash = hash(seed, tileX, tileY);
         const grout = 0.8 + ((tileHash >>> 4) & 7) * 0.12;
-        const localX = x - tileX * tilePixels + 0.5;
-        const localY = y - tileY * tilePixels + 0.5;
+        const localX = fx - tileX * tilePixels + 0.5;
+        const localY = fy - tileY * tilePixels + 0.5;
         const edge = Math.min(localX, tilePixels - localX, localY, tilePixels - localY);
         const sampleX = Math.min(columns - 1, tileX * tilePixels + tilePixels / 2);
         const sampleY = rows - 1 - Math.min(rows - 1, tileY * tilePixels + tilePixels / 2);

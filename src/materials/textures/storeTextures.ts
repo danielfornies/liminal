@@ -10,13 +10,13 @@ import { TexelCanvas, type TextureSet } from './TexelCanvas';
 export const terrazzoTexture = (seed: number, cement: Rgb, chips: Rgb[], size = 512): TextureSet => {
     const noise = new PeriodicNoise(seed);
     return new TexelCanvas(size)
-        .paint((texel, { u, v, x, y }) => {
+        .paint((texel, { u, v, fx, fy }) => {
             const cell = 14;
-            const [cx, cy] = [Math.floor(x / cell), Math.floor(y / cell)];
+            const [cx, cy] = [Math.floor(fx / cell), Math.floor(fy / cell)];
             const roll = hashUnit(seed, cx, cy);
             const [ox, oy] = [hashUnit(seed, cx, cy, 1) * cell, hashUnit(seed, cx, cy, 2) * cell];
             const radius = 1.5 + hashUnit(seed, cx, cy, 3) * 3.5;
-            const near = Math.hypot((x % cell) - ox, (y % cell) - oy) < radius && roll < 0.7;
+            const near = Math.hypot((fx % cell) - ox, (fy % cell) - oy) < radius && roll < 0.7;
             const chip = chips[Math.floor(hashUnit(seed, cx, cy, 4) * chips.length)];
             const lane = smoothstep(0.55, 0.8, noise.fractal(u, v, 2, 3));
             writeRgb(

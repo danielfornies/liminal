@@ -13,9 +13,9 @@ export const ceilingTileTexture = (seed: number, size = 512): TextureSet => {
     const barColor: Rgb = [0.9, 0.9, 0.88];
     const stainColor: Rgb = [0.72, 0.64, 0.46];
     return new TexelCanvas(size)
-        .paint((texel, { u, v, x, y }) => {
-            const localX = x % tilePixels;
-            const localY = y % tilePixels;
+        .paint((texel, { u, v, x, y, fx, fy }) => {
+            const localX = fx % tilePixels;
+            const localY = fy % tilePixels;
             const edge = Math.min(localX, tilePixels - localX, localY, tilePixels - localY);
             if (edge < barHalf) {
                 writeRgb(texel.color, barColor);
@@ -23,7 +23,7 @@ export const ceilingTileTexture = (seed: number, size = 512): TextureSet => {
                 texel.roughness = 0.45;
                 return;
             }
-            const tileIndex = hash(seed, Math.floor(x / tilePixels), Math.floor(y / tilePixels));
+            const tileIndex = hash(seed, Math.floor(fx / tilePixels), Math.floor(fy / tilePixels));
             const stainAmount = (tileIndex & 7) === 0 ? smoothstep(0.45, 0.7, noise.fractal(u, v, 3, 3)) : 0;
             const pore = hashUnit(seed, x, y) < 0.07 ? 0.82 : 1;
             writeRgb(
