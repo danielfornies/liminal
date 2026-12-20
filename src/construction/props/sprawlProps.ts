@@ -168,6 +168,63 @@ export const addAdvert = (
         [face.side],
     );
     const middle: Vec2 = [(along[0] + along[1]) / 2, (heights[0] + heights[1]) / 2];
+    const bracketHeights = [heights[0] - 0.12, heights[1] + 0.04];
+    for (const x of [along[0] + 0.3, along[1] - 0.3])
+        for (const y of bracketHeights)
+            faceBox(context, 'metalDark', face, [x - 0.04, x + 0.04], [y, y + 0.08], [0, 0.5], [face.side]);
+    faceBox(
+        context,
+        'darkPaint',
+        face,
+        [along[0] - 0.12, along[1] + 0.12],
+        [heights[0] - 0.12, heights[0] - 0.04],
+        [0.5, 0.57],
+        [face.side],
+    );
+    faceBox(
+        context,
+        'darkPaint',
+        face,
+        [along[0] - 0.12, along[1] + 0.12],
+        [heights[1] + 0.04, heights[1] + 0.12],
+        [0.5, 0.57],
+        [face.side],
+    );
+    faceBox(
+        context,
+        'darkPaint',
+        face,
+        [along[0] - 0.12, along[0] - 0.04],
+        [heights[0] - 0.12, heights[1] + 0.12],
+        [0.5, 0.57],
+        [face.side],
+    );
+    faceBox(
+        context,
+        'darkPaint',
+        face,
+        [along[1] + 0.04, along[1] + 0.12],
+        [heights[0] - 0.12, heights[1] + 0.12],
+        [0.5, 0.57],
+        [face.side],
+    );
+    context.withDetail(
+        'advertRivets',
+        () => {
+            for (const x of [along[0] - 0.08, along[1] + 0.08])
+                for (const y of [heights[0] - 0.08, heights[1] + 0.08])
+                    faceBox(
+                        context,
+                        'chrome',
+                        face,
+                        [x - 0.015, x + 0.015],
+                        [y - 0.015, y + 0.015],
+                        [0.57, 0.585],
+                        [face.side],
+                    );
+        },
+        true,
+    );
     const behavior = state === 'dead' ? undefined : behaviorOf(state);
     const panel = (slot: SlotInput) => faceBox(context, slot, face, along, heights, [0.5, 0.54], [face.side]);
     if (behavior)
@@ -207,6 +264,71 @@ export const addAirConditioner = (context: ChunkContext, face: Face, along: numb
         0.025,
         5,
     );
+    for (let louvre = 0; louvre < 7; louvre++) {
+        const y = height + 0.14 + louvre * 0.075;
+        faceBox(context, 'metalDark', face, [along - 0.44, along + 0.44], [y, y + 0.02], [0.56, 0.6], [face.side]);
+    }
+    faceBox(
+        context,
+        'metalDark',
+        face,
+        [along - 0.5, along - 0.45],
+        [height + 0.08, height + 0.67],
+        [0.55, 0.6],
+        [face.side],
+    );
+    faceBox(
+        context,
+        'metalDark',
+        face,
+        [along + 0.45, along + 0.5],
+        [height + 0.08, height + 0.67],
+        [0.55, 0.6],
+        [face.side],
+    );
+    faceBox(
+        context,
+        'metalDark',
+        face,
+        [along - 0.58, along - 0.4],
+        [height - 0.18, height - 0.02],
+        [0, 0.3],
+        [face.side],
+    );
+    faceBox(
+        context,
+        'metalDark',
+        face,
+        [along + 0.4, along + 0.58],
+        [height - 0.18, height - 0.02],
+        [0, 0.3],
+        [face.side],
+    );
+    faceBox(
+        context,
+        'metalDark',
+        face,
+        [along + 0.38, along + 0.5],
+        [height + 0.4, height + 0.6],
+        [0.55, 0.58],
+        [face.side],
+    );
+    faceBox(
+        context,
+        'paintYellow',
+        face,
+        [along - 0.5, along - 0.35],
+        [height + 0.76, height + 0.79],
+        [0.1, 0.45],
+        [face.side],
+    );
+    context.mesh.tube(
+        'metalDark',
+        facePoint(face, along + 0.1, height, 0.3),
+        facePoint(face, along + 0.3, height - 0.05, 0.1),
+        0.012,
+        4,
+    );
 };
 
 /** A pair of pipes climbing `face` to `top`, bracketed to it. */
@@ -227,7 +349,43 @@ export const addPipeRiser = (context: ChunkContext, face: Face, along: number, t
                 facePoint(face, along + offset + 0.08, height + 0.08, 0.2),
                 [face.side],
             );
+        for (let height = 3.5; height < top - 0.5; height += 5) {
+            mesh.tube(
+                'metalDark',
+                facePoint(face, along + offset, height, 0.14),
+                facePoint(face, along + offset, height + 0.07, 0.14),
+                0.1,
+                8,
+                true,
+            );
+            mesh.tube(
+                'metalDark',
+                facePoint(face, along + offset, height + 0.35, 0.14),
+                facePoint(face, along + offset, height + 0.42, 0.14),
+                0.1,
+                8,
+                true,
+            );
+        }
+        mesh.tube(
+            'metalDark',
+            facePoint(face, along + offset, top, 0.14),
+            facePoint(face, along + offset, top + 0.05, 0.14),
+            0.1,
+            8,
+            true,
+        );
     }
+    const mid = Math.min(top * 0.5, 4);
+    mesh.tube('metalRust', facePoint(face, along, mid, 0.14), facePoint(face, along + 0.32, mid, 0.14), 0.03, 5);
+    mesh.tube(
+        'metalDark',
+        facePoint(face, along + 0.16, mid - 0.06, 0.14),
+        facePoint(face, along + 0.16, mid + 0.08, 0.14),
+        0.05,
+        6,
+        true,
+    );
 };
 
 /**
@@ -251,6 +409,29 @@ export const addSkyBridge = (context: ChunkContext, axis: Axis, at: number, heig
             mesh.box(material, inner, outer, ['top', 'bottom']);
         }
     }
+    for (let post = 0; post <= 8; post++) {
+        const across = 0.4 + post * 1.9 - 0.2;
+        for (const sideOffset of [-1.3, 1.3])
+            mesh.box(
+                'metalDark',
+                point(across, at + sideOffset - 0.04, height + 0.05),
+                point(across + 0.1, at + sideOffset + 0.04, height + 2.8),
+            );
+    }
+    for (const sideOffset of [-1.3, 1.3]) {
+        mesh.box(
+            'metalDark',
+            point(0, at + sideOffset - 0.04, height + 0.78),
+            point(size, at + sideOffset + 0.04, height + 0.82),
+        );
+        mesh.box(
+            'metalDark',
+            point(0, at + sideOffset - 0.04, height + 2.18),
+            point(size, at + sideOffset + 0.04, height + 2.22),
+        );
+    }
+    for (const across of [size * 0.3, size * 0.7])
+        mesh.box('metalDark', point(across - 0.4, at - 0.5, height + 3), point(across + 0.4, at + 0.5, height + 3.4));
     for (const along of [at - 1, at + 1]) {
         mesh.tube('metalDark', point(0, along, height - 0.9), point(size / 2, along, height - 0.2), 0.05, 5);
         mesh.tube('metalDark', point(size, along, height - 0.9), point(size / 2, along, height - 0.2), 0.05, 5);
@@ -297,6 +478,16 @@ export const addSteamVent = (context: ChunkContext, position: Vec2): void => {
     mesh.cylinder('grating', [x, z], 0.3, [0.07, 0.075], { segments: 12 });
     mesh.cylinder('metalRust', [x, z], 0.16, [0.07, 0.95], { segments: 10 });
     mesh.cylinder('metalDark', [x, z], 0.2, [0.95, 1], { segments: 10 });
+    mesh.cylinder('metalDark', [x, z], 0.19, [0.4, 0.45], { segments: 10 });
+    mesh.cylinder('metalDark', [x, z], 0.19, [0.1, 0.15], { segments: 10 });
+    mesh.cylinder('grimeConcrete', [x, z], 0.15, [0.99, 1.002], { segments: 10 });
+    mesh.tube('metalDark', [x + 0.15, 0.1, z], [x + 0.3, 0.3, z + 0.1], 0.025, 5);
+    for (let bolt = 0; bolt < 6; bolt++) {
+        const angle = (bolt / 6) * Math.PI * 2;
+        mesh.cylinder('metalDark', [x + Math.cos(angle) * 0.3, z + Math.sin(angle) * 0.3], 0.02, [0.075, 0.1], {
+            segments: 5,
+        });
+    }
     context.addCircleCollider(position, 0.22, { top: 1 });
     const segments = 10;
     const ring = (radius: number, y: number, angle: number): Vec3 => [
@@ -358,7 +549,24 @@ export const addFoodStall = (context: ChunkContext, placement: PropPlacement, st
         for (const x of [-0.8, 0.5]) {
             mesh.cylinder('chrome', [x, -0.15], 0.24, [1, 1.3], { segments: 12 });
             mesh.cylinder('metalDark', [x, -0.15], 0.255, [1.3, 1.34], { segments: 12 });
+            mesh.cylinder('metalDark', [x, -0.15], 0.25, [1.0, 1.03], { segments: 12 });
+            mesh.tube('metalDark', [x + 0.18, 1.2, -0.15], [x + 0.28, 1.22, -0.15], 0.012, 4);
+            mesh.tube('metalDark', [x - 0.18, 1.2, -0.15], [x - 0.28, 1.22, -0.15], 0.012, 4);
         }
+        mesh.tube('chrome', [-0.2, 1.32, -0.15], [-0.1, 1.5, 0.05], 0.01, 4);
+        mesh.sphere('chrome', [-0.1, 1.5, 0.05], 0.03, 5);
+        mesh.box('metalDark', [-1.4, 1.3, 0.7], [1.4, 1.34, 0.9]);
+        mesh.box('metalDark', [-1.4, 1.65, 0.7], [1.4, 1.69, 0.9]);
+        for (let jar = 0; jar < 9; jar++) {
+            const x = -1.2 + jar * 0.3;
+            mesh.cylinder(jar % 3 === 0 ? 'plasticRed' : 'glass', [x, 0.8], 0.07, [1.34, 1.48], { segments: 6 });
+            mesh.cylinder('metalDark', [x, 0.8], 0.073, [1.48, 1.5], { segments: 6 });
+            if (jar % 2 === 0) mesh.cylinder('cardboard', [x, 0.8], 0.06, [1.69, 1.82], { segments: 6 });
+        }
+        mesh.box('plasticWhite', [-0.5, 1.5, 0.89], [0.5, 1.85, 0.9], ['s']);
+        for (const x of [-1.5, 1.5]) mesh.tube('metalDark', [x, 2.3, -0.5], [x * 1.1, 2.15, -0.9], 0.015, 4);
+        for (const x of [-1.2, -0.4, 0.4, 1.2]) mesh.box('metalDark', [x - 0.15, 0, -0.45], [x + 0.15, 0.04, -0.47]);
+        mesh.box('rubber', [-1.3, 1, -0.4], [1.3, 1.012, 0.05]);
         context.addBoxCollider({ x0: -1.5, z0: -0.55, x1: 1.5, z1: 1.05 });
         for (let stool = 0; stool < stools; stool++) {
             const x = (stool - (stools - 1) / 2) * 0.95 + random.range(-0.1, 0.1);
@@ -379,6 +587,13 @@ export const addLightColumn = (context: ChunkContext, position: Vec2, color: Hol
         context.mesh.cylinder(slot, [x, z], 0.22, [0.35, height], { segments: 12 }),
     );
     context.mesh.cylinder('metalDark', [x, z], 0.3, [height, height + 0.1], { segments: 12 });
+    context.mesh.cylinder('metalDark', [x, z], 0.45, [0, 0.05], { segments: 12 });
+    context.mesh.cylinder('metalDark', [x, z], 0.26, [0.35, 0.4], { segments: 12 });
+    context.mesh.cylinder('metalDark', [x, z], 0.245, [height * 0.5, height * 0.5 + 0.03], { segments: 12 });
+    context.mesh.cylinder('metalDark', [x, z], 0.245, [height * 0.8, height * 0.8 + 0.03], { segments: 12 });
+    context.mesh.cylinder('metalDark', [x, z], 0.04, [height + 0.1, height + 0.3], { segments: 6 });
+    context.mesh.sphere('chrome', [x, height + 0.32, z], 0.04, 6);
+    context.mesh.box('metalDark', [x - 0.1, 0.05, z + 0.38], [x + 0.1, 0.3, z + 0.4]);
     context.addCircleCollider(position, 0.42);
 };
 
@@ -393,12 +608,45 @@ export const addWorkLamp = (
     const base = wallFacePoint(side, along, height, 0);
     const bulb = wallFacePoint(side, along, height, 0.35);
     context.mesh.tube('metalDark', base, [bulb[0], bulb[1] + 0.12, bulb[2]], 0.025, 5);
+    const cage = 0.12;
+    for (const angle of [0, 1, 2, 3, 4, 5].map((rib) => (rib * Math.PI) / 3))
+        context.mesh.tube(
+            'metalDark',
+            [bulb[0] + Math.cos(angle) * cage * 0.3, bulb[1] - 0.14, bulb[2] + Math.sin(angle) * cage * 0.3],
+            [bulb[0] + Math.cos(angle) * cage, bulb[1], bulb[2] + Math.sin(angle) * cage],
+            0.005,
+            3,
+        );
+    context.mesh.box(
+        'metalDark',
+        [bulb[0] - 0.05, bulb[1] + 0.12, bulb[2] - 0.05],
+        [bulb[0] + 0.05, bulb[1] + 0.2, bulb[2] + 0.05],
+    );
+    context.mesh.box(
+        'metalDark',
+        wallFacePoint(side, along - 0.06, height - 0.08, 0),
+        wallFacePoint(side, along + 0.06, height + 0.08, 0.04),
+    );
     addBulb(context, bulb, { material: 'sewerLamp', candela: 8, state });
 };
 
 /** A grating of flat bars over `rect` at `height`, a hair thick: footbridge decks and street grates. */
 export const addGrating = (context: ChunkContext, rect: Rect, height: number, thickness = 0.08): void => {
-    context.mesh.box('grating', [rect.x0, height - thickness, rect.z0], [rect.x1, height, rect.z1]);
+    const { mesh } = context;
+    mesh.box('grating', [rect.x0, height - thickness, rect.z0], [rect.x1, height, rect.z1]);
+    const rim = Math.min(0.04, (rect.x1 - rect.x0) / 4, (rect.z1 - rect.z0) / 4);
+    mesh.box('metalDark', [rect.x0, height - thickness - 0.004, rect.z0], [rect.x1, height + 0.004, rect.z0 + rim]);
+    mesh.box('metalDark', [rect.x0, height - thickness - 0.004, rect.z1 - rim], [rect.x1, height + 0.004, rect.z1]);
+    mesh.box(
+        'metalDark',
+        [rect.x0, height - thickness - 0.004, rect.z0 + rim],
+        [rect.x0 + rim, height + 0.004, rect.z1 - rim],
+    );
+    mesh.box(
+        'metalDark',
+        [rect.x1 - rim, height - thickness - 0.004, rect.z0 + rim],
+        [rect.x1, height + 0.004, rect.z1 - rim],
+    );
 };
 
 /**
@@ -419,6 +667,39 @@ export const addNoodleBar = (context: ChunkContext, placement: PropPlacement, st
             mesh.box(curtain, [x, 1.65, 0.0], [x + 0.4, 2.4, 0.015]);
         }
         mesh.cylinder('chrome', [-half * 0.4, -0.15], 0.22, [1.0, 1.3], { segments: 12 });
+        mesh.cylinder('metalDark', [-half * 0.4, -0.15], 0.235, [1.3, 1.34], { segments: 12 });
+        mesh.tube('metalDark', [-half * 0.4 + 0.2, 1.2, -0.15], [-half * 0.4 + 0.3, 1.22, -0.15], 0.012, 4);
+        mesh.tube('metalDark', [-half * 0.4 - 0.2, 1.2, -0.15], [-half * 0.4 - 0.3, 1.22, -0.15], 0.012, 4);
+        mesh.box('metalDark', [-half, 1.35, -0.54], [half, 1.39, -0.4]);
+        for (let bowl = 0; bowl < stools; bowl++) {
+            const x = (bowl - (stools - 1) / 2) * 0.9;
+            mesh.lathe(
+                'plasticWhite',
+                [x, 1.0, 0.0],
+                [
+                    [0, 0],
+                    [0.04, 0],
+                    [0.06, 0.02],
+                    [0.11, 0.1],
+                    [0.12, 0.11],
+                    [0.105, 0.11],
+                    [0.055, 0.04],
+                    [0, 0.035],
+                ],
+                9,
+            );
+            mesh.tube('teak', [x + 0.05, 1.12, -0.02], [x + 0.14, 1.0, 0.1], 0.004, 3);
+        }
+        for (let bottle = 0; bottle < 4; bottle++)
+            mesh.cylinder(
+                bottle % 2 ? 'bottle' : 'plasticRed',
+                [-half + 0.2 + bottle * 0.12, -0.4],
+                0.03,
+                [1.39, 1.55],
+                { segments: 6 },
+            );
+        mesh.box('metalDark', [half - 0.45, 1.0, -0.42], [half - 0.15, 1.12, -0.3]);
+        for (const x of [-half - 0.05, half + 0.05]) mesh.box('metalDark', [x - 0.03, 0, -0.5], [x + 0.03, 0.12, 0.2]);
         addGlow(
             context,
             'paperLantern',
@@ -441,6 +722,9 @@ export const addNoodleBar = (context: ChunkContext, placement: PropPlacement, st
             const x = (stool - (stools - 1) / 2) * 0.9;
             mesh.cylinder('plasticRed', [x, 0.65], 0.17, [0.5, 0.55], { segments: 10 });
             mesh.cylinder('metalDark', [x, 0.65], 0.025, [0, 0.5], { segments: 5 });
+            mesh.cylinder('metalDark', [x, 0.65], 0.14, [0, 0.015], { segments: 8 });
+            mesh.cylinder('metalDark', [x, 0.65], 0.18, [0.47, 0.5], { segments: 10 });
+            mesh.torus('chrome', [x, 0.22, 0.65], 0.13, 0.008, { axis: 'y' });
             context.addCircleCollider([x, 0.65], 0.2, { top: 0.6 });
             context.addSeat([x, 0.55, 0.65]);
         }
@@ -460,6 +744,17 @@ export const addLaundryMachine = (context: ChunkContext, placement: PropPlacemen
         } else mesh.cylinder('glass', [0, 0.45], 0.18, [0.449, 0.45], { segments: 12 });
         mesh.box('metalDark', [-0.2, 0.78, 0.32], [0.2, 0.86, 0.335]);
         mesh.box('brass', [0.12, 0.7, 0.32], [0.18, 0.75, 0.34]);
+        mesh.torus('metalDark', [0, 0.45, 0.325], 0.235, 0.012, { axis: 'z' });
+        mesh.box('metalDark', [-0.26, 0.72, 0.32], [0.26, 0.74, 0.322]);
+        mesh.box('plasticWhite', [-0.28, 0.5, 0.32], [-0.24, 0.62, 0.325]);
+        for (const x of [-0.1, 0.0, 0.1]) mesh.cylinder('chrome', [x, 0.33], 0.018, [0.78, 0.82], { segments: 6 });
+        for (const [x, z] of [
+            [-0.28, -0.28],
+            [0.28, -0.28],
+            [-0.28, 0.28],
+            [0.28, 0.28],
+        ])
+            mesh.cylinder('rubber', [x, z], 0.03, [0, 0.02], { segments: 6 });
         context.addBoxCollider({ x0: -0.33, z0: -0.33, x1: 0.33, z1: 0.33 });
     });
 
@@ -473,6 +768,15 @@ export const addCapsuleStack = (context: ChunkContext, placement: PropPlacement,
                 const x = (column - (columns - 1) / 2) * 1.05;
                 const y = 0.15 + row * 0.95;
                 mesh.roundedBox(shell, [x - 0.5, y, -1.0], [x + 0.5, y + 0.9, 0.0], 0.1);
+                mesh.box('metalDark', [x - 0.4, y + 0.1, 0.0], [x + 0.4, y + 0.14, 0.012]);
+                mesh.box('metalDark', [x - 0.4, y + 0.76, 0.0], [x + 0.4, y + 0.8, 0.012]);
+                mesh.box('plasticWhite', [x + 0.3, y + 0.82, 0], [x + 0.4, y + 0.88, 0.006]);
+                for (let slot = 0; slot < 3; slot++)
+                    mesh.box(
+                        'metalDark',
+                        [x - 0.35 + slot * 0.1, y + 0.84, 0],
+                        [x - 0.3 + slot * 0.1, y + 0.87, 0.006],
+                    );
                 const state = random.weighted({ lit: 2, dark: 3, curtain: 1.5 });
                 if (state === 'lit')
                     addGlow(
@@ -491,6 +795,12 @@ export const addCapsuleStack = (context: ChunkContext, placement: PropPlacement,
                 [-columns * 0.53, 0.2 + step * 0.95, 0.15],
             );
         mesh.box('metalDark', [-columns * 0.53 - 0.1, 0, -0.5], [-columns * 0.53, 0.2, 0.15]);
+        for (const z of [-0.45, 0.1])
+            mesh.box(
+                'metalDark',
+                [-columns * 0.53 - 0.12, 0.15, z - 0.02],
+                [-columns * 0.53 - 0.1, rows * 0.95 + 0.2, z + 0.02],
+            );
         context.addBoxCollider({ x0: -columns * 0.53, z0: -1, x1: columns * 0.53, z1: 0.02 });
     });
 
@@ -524,6 +834,14 @@ export const addAntennaMast = (context: ChunkContext, placement: PropPlacement, 
             );
         }
         mesh.tube('chrome', [0, height, 0], [0, height + 1.2, 0], 0.01, 4);
+        mesh.box('metalDark', [-0.4, 0.3, -0.4], [0.4, 0.34, 0.4]);
+        mesh.box('metalDark', [0.28, 0.3, -0.2], [0.5, 1.1, 0.2]);
+        for (const [x, z] of corners) mesh.cylinder('metalDark', [x * 2, z * 2], 0.025, [0.3, 0.38], { segments: 5 });
+        for (let rung = 0; rung < Math.floor((height * 0.25) / 0.4); rung++)
+            mesh.tube('metalRust', [0.17, 0.5 + rung * 0.4, -0.08], [0.17, 0.5 + rung * 0.4, 0.08], 0.006, 3);
+        mesh.tube('metalRust', [0.17, 0.3, 0.08], [0.17, height * 0.25, 0.08], 0.008, 3);
+        mesh.tube('metalRust', [0.17, 0.3, -0.08], [0.17, height * 0.25, -0.08], 0.008, 3);
+        mesh.cylinder('metalDark', [0, 0], 0.06, [height - 0.06, height], { segments: 6 });
         addGlow(
             context,
             'signalRed',
@@ -539,6 +857,12 @@ export const addHydroponicRack = (context: ChunkContext, placement: PropPlacemen
         const { mesh, random } = context;
         const half = width / 2;
         for (const x of [-half, half]) mesh.box('metalDark', [x - 0.03, 0, -0.35], [x + 0.03, 2.4, 0.35]);
+        mesh.box('metalDark', [-half, 0.05, -0.35], [half, 0.12, -0.28]);
+        mesh.tube('metalDark', [-half, 0.09, 0.3], [half, 0.09, 0.3], 0.04, 6);
+        mesh.tube('plasticBeige', [half - 0.03, 0.3, 0.3], [half - 0.03, 2.1, 0.3], 0.02, 5);
+        for (const y of [0.3, 0.95, 1.6]) mesh.box('machineWhite', [-half, y + 0.06, 0.3], [half, y + 0.14, 0.35]);
+        for (const x of [-half + 0.02, half - 0.02])
+            mesh.box('metalDark', [x - 0.015, 2.4, -0.35], [x + 0.015, 2.43, 0.35]);
         for (const y of [0.3, 0.95, 1.6]) {
             mesh.box('machineWhite', [-half, y, -0.35], [half, y + 0.06, 0.35]);
             for (let plant = 0; plant < Math.floor(width * 3); plant++)
@@ -547,6 +871,9 @@ export const addHydroponicRack = (context: ChunkContext, placement: PropPlacemen
                     [-half + 0.15 + plant * 0.33, y + 0.2, random.range(-0.2, 0.2)],
                     [0.13, random.range(0.1, 0.22), 0.13],
                 );
+            mesh.box('metalDark', [-half + 0.03, y + 0.54, -0.14], [half - 0.03, y + 0.58, 0.14]);
+            for (const x of [-half + 0.1, half - 0.1])
+                mesh.tube('metalDark', [x, y + 0.58, 0], [x, y + 0.64, 0], 0.008, 3);
             addGlow(
                 context,
                 'hydroponicLight',
@@ -564,6 +891,13 @@ export const addValveWheel = (context: ChunkContext, side: Side, along: number, 
     const at = (offset: number, y: number, depth: number) => wallFacePoint(side, along + offset, y, depth);
     mesh.tube('metalRust', at(-0.7, height, 0.3), at(0.7, height, 0.3), 0.1, 8);
     mesh.box('metalDark', at(-0.15, height, 0.2), at(0.15, height + 0.4, 0.4));
+    for (const offset of [-0.35, 0.35])
+        mesh.tube('metalDark', at(offset - 0.03, height, 0.3), at(offset + 0.03, height, 0.3), 0.14, 10, true);
+    for (const offset of [-0.55, 0.55])
+        mesh.tube('metalDark', at(offset - 0.02, height, 0.3), at(offset + 0.02, height, 0.3), 0.115, 10, true);
+    for (const offset of [-0.7, 0.7])
+        mesh.box('metalDark', at(offset - 0.03, height - 0.3, 0), at(offset + 0.03, height - 0.25, 0.3));
+    mesh.tube('metalDark', at(0, height + 0.4, 0.3), at(0, height + 0.45, 0.3), 0.04, 8, true);
     mesh.tube('metalDark', at(0, height + 0.4, 0.3), at(0, height + 0.7, 0.3), 0.02, 5);
     const [wx, wy, wz] = at(0, height + 0.7, 0.3);
     mesh.torus(paint, [wx, wy, wz], 0.16, 0.014, { axis: 'y' });
@@ -595,6 +929,19 @@ export const addPumpUnit = (context: ChunkContext, placement: PropPlacement): vo
                 [x === 0.5 ? 2.15 : 1.2, x === 0.5 ? 2.25 : 1.3],
                 { segments: 10 },
             );
+        mesh.box('metalDark', [-0.95, 0.2, -0.4], [0.95, 0.26, -0.3]);
+        mesh.box('metalDark', [-0.95, 0.2, 0.3], [0.95, 0.26, 0.4]);
+        mesh.cylinder('metalDark', [-0.92, 0], 0.2, [0.45, 0.65], { segments: 8, capped: false });
+        mesh.box('plasticWhite', [-0.6, 0.78, -0.3], [-0.35, 0.86, -0.28], ['n']);
+        mesh.box('metalDark', [-0.55, 0.88, -0.2], [-0.2, 0.98, 0.2]);
+        mesh.tube('metalDark', [0.04, 0.55, 0], [0.18, 0.55, 0], 0.18, 10, true);
+        mesh.tube('paintYellow', [0.08, 0.55, 0], [0.12, 0.55, 0], 0.2, 10, true);
+        for (const x of [-0.8, 0.8])
+            for (const z of [-0.38, 0.38]) mesh.cylinder('metalDark', [x, z], 0.03, [0.26, 0.3], { segments: 6 });
+        for (const angle of [0, 1, 2, 3, 4, 5].map((bolt) => (bolt * Math.PI) / 3))
+            mesh.cylinder('metalDark', [0.5 + Math.cos(angle) * 0.4, Math.sin(angle) * 0.4], 0.018, [0.5, 0.56], {
+                segments: 5,
+            });
         for (const rib of [-0.7, -0.5, -0.3, -0.1])
             mesh.cylinder('metalDark', [rib, 0], 0.335, [0.2, 0.9], { segments: 12, capped: false });
         context.addBoxCollider({ x0: -1.0, z0: -0.45, x1: 1.0, z1: 0.45 });
@@ -609,6 +956,17 @@ export const addSluiceGate = (context: ChunkContext, placement: PropPlacement, w
         for (const x of [-half, half]) mesh.box('metalRust', [x - 0.12, 0, -0.2], [x + 0.12, 3.2, 0.2]);
         mesh.box('metalRust', [-half, 3.0, -0.2], [half, 3.3, 0.2]);
         mesh.box('metalDark', [-half + 0.12, raised * 1.5 + 0.1, -0.06], [half - 0.12, raised * 1.5 + 2.2, 0.06]);
+        for (const x of [-half + 0.12, half - 0.12]) mesh.box('metalDark', [x - 0.02, 0.2, -0.1], [x + 0.02, 3.0, 0.1]);
+        for (let tooth = 0; tooth < 6; tooth++)
+            mesh.box(
+                'metalDark',
+                [-0.03, raised * 1.5 + 0.35 + tooth * 0.3, 0.06],
+                [0.03, raised * 1.5 + 0.45 + tooth * 0.3, 0.1],
+            );
+        for (const y of [raised * 1.5 + 0.7, raised * 1.5 + 1.5])
+            mesh.box('metalRust', [-half + 0.12, y, 0.06], [half - 0.12, y + 0.08, 0.1]);
+        mesh.box('metalDark', [-0.35, 3.3, -0.25], [0.35, 3.45, 0.25]);
+        mesh.tube('metalDark', [0, 3.45, 0], [0, 3.55, 0], 0.1, 8, true);
         mesh.tube('chrome', [0, 2.3 + raised * 1.5, 0], [0, 3.6, 0], 0.03, 6);
         mesh.torus('metalRust', [0, 3.6, 0], 0.28, 0.025, { axis: 'y' });
         mesh.tube('metalRust', [-0.28, 3.6, 0], [0.28, 3.6, 0], 0.015, 4);
@@ -622,6 +980,11 @@ export const addRoofVent = (context: ChunkContext, placement: PropPlacement): vo
         const paint = random.pick(['metalPaint', 'metalRust', 'machineWhite'] as const);
         mesh.box('concrete', [-0.5, 0, -0.5], [0.5, 0.3, 0.5]);
         mesh.cylinder(paint, [0, 0], 0.3, [0.3, 1.1], { segments: 12 });
+        mesh.cylinder('metalDark', [0, 0], 0.34, [0.3, 0.36], { segments: 12 });
+        mesh.cylinder('metalDark', [0, 0], 0.325, [1.04, 1.1], { segments: 12 });
+        mesh.cylinder('metalDark', [0, 0], 0.07, [1.3, 1.36], { segments: 8 });
+        mesh.box('metalDark', [-0.45, 0.3, -0.45], [0.45, 0.33, 0.45]);
+        mesh.box('metalDark', [0.3, 0.3, -0.2], [0.55, 0.62, 0.2]);
         mesh.cylinder(paint, [0, 0], 0.5, [1.1, 1.3], { topRadius: 0.06, segments: 12 });
         context.addCircleCollider([0, 0], 0.5, { top: 1.3 });
     });
