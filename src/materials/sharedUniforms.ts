@@ -2,7 +2,7 @@ import {
     Color,
     type Data3DTexture,
     type DataArrayTexture,
-    type DataTexture,
+    DataTexture,
     type IUniform,
     Matrix4,
     type Texture,
@@ -106,6 +106,15 @@ export type SharedUniforms = {
     u_cover: IUniform<Texture | null>;
     /** Where that map lies: its least world x and z, one over its size, and the height it looks down from. */
     u_coverWindow: IUniform<Vector4>;
+    /** The grain every lit surface shares (see `grainTexture.ts`): one texel of no change until it is baked. */
+    u_grain: IUniform<Texture>;
+};
+
+/** A texture of one texel holding the grain's centre, which changes nothing. */
+const neutralGrain = (): DataTexture => {
+    const texture = new DataTexture(new Uint8Array([128, 128, 128, 128]), 1, 1);
+    texture.needsUpdate = true;
+    return texture;
 };
 
 export const createSharedUniforms = (): SharedUniforms => ({
@@ -144,4 +153,5 @@ export const createSharedUniforms = (): SharedUniforms => ({
     u_rainSoak: { value: 0 },
     u_cover: { value: null },
     u_coverWindow: { value: new Vector4(1e9, 1e9, 1, 0) },
+    u_grain: { value: neutralGrain() },
 });

@@ -326,7 +326,10 @@ const drawLoft = (mesh: MeshBatcher, body: Body, loft: Loft, paint: MaterialKey,
     }
 };
 
-/** A wheel whose outer face is at `x` on the car's `side` (±1): a rounded tyre and a dished chrome trim. */
+/**
+ * A wheel whose outer face is at `x` on the car's `side` (±1): a rounded tyre and a dished chrome trim, with
+ * four wheel nuts round its middle where the trim is chrome.
+ */
 const drawWheel = (mesh: MeshBatcher, [x, y, z]: Vec3, side: number, tyre: MaterialKey, trim: MaterialKey) => {
     const turn: Vec3 = [0, 0, -side * (Math.PI / 2)];
     const center: Vec3 = [x - side * 0.1, y, z];
@@ -342,7 +345,7 @@ const drawWheel = (mesh: MeshBatcher, [x, y, z]: Vec3, side: number, tyre: Mater
             [0.19, 0.1],
             [0.19, -0.1],
         ],
-        { rotation: turn, segments: 16 },
+        { rotation: turn, segments: 20 },
     );
     mesh.shapedLathe(
         trim,
@@ -355,6 +358,17 @@ const drawWheel = (mesh: MeshBatcher, [x, y, z]: Vec3, side: number, tyre: Mater
         ],
         { rotation: turn, segments: 12 },
     );
+    if (trim !== 'chrome') return;
+
+    for (let nut = 0; nut < 4; nut++) {
+        const angle = (nut * Math.PI) / 2 + Math.PI / 4;
+        const [nutY, nutZ] = [y + Math.sin(angle) * 0.06, z + Math.cos(angle) * 0.06];
+        mesh.box(
+            'metalDark',
+            [center[0] + side * 0.09, nutY - 0.01, nutZ - 0.01],
+            [center[0] + side * 0.11, nutY + 0.01, nutZ + 0.01],
+        );
+    }
 };
 
 /** The rest of one flank: mirror, door handles, door seams, a rubbing strip, and the wheels. */
@@ -383,6 +397,9 @@ const drawFlank = (
     for (const z of doors.slice(1))
         mesh.box(chrome, [skin - 0.01, 0.8, z - 0.22], [skin + side * 0.012, 0.825, z - 0.1]);
     mesh.box(dark, [skin - 0.01, 0.52, along(-1.0)], [skin + side * 0.012, 0.56, along(1.0)]);
+    // A bright strip along the sill of the side windows.
+    const [glassFrom, glassTo] = body.sideGlass.map(along);
+    mesh.box(chrome, [skin - 0.01, belt - 0.015, glassFrom], [skin + side * 0.01, belt + 0.003, glassTo]);
     for (const z of [-axle, axle])
         drawWheel(mesh, [side * 0.83, wheelRadius, along(z)], side, plain ? paint : 'rubber', chrome);
 };
@@ -618,6 +635,11 @@ const drawExtra = (mesh: MeshBatcher, extra: CarExtra, random: SeededRandom): vo
     );
 };
 
+/** Both wipers lying at rest along the foot of the windscreen, which slopes from the bonnet at z 0.95. */
+const drawRestingWipers = (mesh: MeshBatcher): void => {
+    for (const x of [-0.28, 0.24]) mesh.orientedBox('metalDark', [x, 1.035, 0.85], [0.46, 0.012, 0.016], [0.53, 0, 0]);
+};
+
 /** The small wear of a car that has been left: an aerial, rust at the sills, mud flaps, a loose exhaust. */
 const drawWear = (mesh: MeshBatcher, random: SeededRandom, roofFree: boolean): void => {
     if (roofFree && random.chance(0.25))
@@ -674,6 +696,7 @@ export const addCar = (
         }
         drawCar(context.mesh, spec);
         const plain = spec.state === 'parked' && form === 'whole';
+        if (plain && options.extra !== 'wipers' && spec.model !== 'twin') drawRestingWipers(context.mesh);
         if (options.extra && plain) drawExtra(context.mesh, options.extra, context.random);
         const roofFree = !options.extra || !crowdsRoof.includes(options.extra);
         if (options.worn && plain && spec.model !== 'twin') drawWear(context.mesh, context.random, roofFree);

@@ -1,9 +1,10 @@
 import { type MaterialKey, materialCatalog } from '../materialCatalog';
 import type { MaterialSpec } from '../materialSpec';
-import type { TextureSet } from './TexelCanvas';
+import { type BakeJob, bakeJob } from './bakeJob';
+import type { PixelImage, TextureSet } from './TexelCanvas';
 import type { BakeRequest, BakeResponse } from './textureWorker';
 
-type Job = { key: MaterialKey; resolve: (textures: TextureSet | undefined) => void; reject: (error: Error) => void };
+type Job = { job: BakeJob; resolve: (textures: TextureSet | undefined) => void; reject: (error: Error) => void };
 
 const recipeOf = (key: MaterialKey) => {
     const spec: MaterialSpec = materialCatalog[key];
@@ -39,10 +40,22 @@ export class TextureBaker {
     }
 
     bake(key: MaterialKey): Promise<TextureSet | undefined> {
-        if (!this.workers.length) return Promise.resolve(recipeOf(key)?.());
+        return this.run({ kind: 'material', key });
+    }
+
+    /** The grain every lit surface shares (see `grainTexture.ts`). */
+    async bakeGrain(): Promise<PixelImage> {
+        const set = await this.run({ kind: 'grain' });
+        if (!set) throw new Error('The grain baked no image');
+
+        return set.map;
+    }
+
+    private run(job: BakeJob): Promise<TextureSet | undefined> {
+        if (!this.workers.length) return Promise.resolve(bakeJob(job));
 
         return new Promise((resolve, reject) => {
-            this.queue.push({ key, resolve, reject });
+            this.queue.push({ job, resolve, reject });
             this.dispatch();
         });
     }
@@ -55,7 +68,7 @@ export class TextureBaker {
 
             const id = this.nextId++;
             this.running.set(id, job);
-            const request: BakeRequest = { id, key: job.key };
+            const request: BakeRequest = { id, job: job.job };
             worker.postMessage(request);
         }
     }

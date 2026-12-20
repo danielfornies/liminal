@@ -7,6 +7,8 @@ uniform float u_causticsIntensity;
 uniform float u_causticsWaterLevel;
 varying vec4 v_reflectionCoordinates;
 varying vec3 v_worldPosition;
+varying vec3 v_objectPosition;
+varying vec3 v_objectNormal;
 // World height of the frame the surface was built in: a chunk's floor plane, which caustics measure from.
 varying float v_floorPlane;
 

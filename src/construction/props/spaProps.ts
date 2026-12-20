@@ -1,6 +1,7 @@
 import { furnitureOf } from '../../design/furnitureLooks';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
+import { drawDrape } from '../elements/soft';
 import type { MeshBatcher } from '../MeshBatcher';
 import { addParkBench } from './outdoorProps';
 
@@ -270,13 +271,16 @@ export const addTowelStand = (context: ChunkContext, placement: PropPlacement): 
                 // Each towel hangs over the ones before it, a little further out and lower on the rail.
                 const [out, sag] = [hung * 0.005, hung * 0.004];
                 hung++;
-                mesh.orientedBox(
-                    colour,
-                    [x, y - sag - drop / 2, 0.018 + out],
-                    [0.3, drop, 0.012],
-                    [0, 0, random.range(-0.04, 0.04)],
+                const roll = random.range(-0.04, 0.04);
+                mesh.withFrame({ position: [x, 0], turns: 0, pose: { roll } }, () =>
+                    drawDrape(mesh, colour, {
+                        top: { x0: -0.15, z0: -0.014 - out, x1: 0.15, z1: 0.014 + out },
+                        height: y + 0.014 - sag,
+                        hang: { n: drop * 0.8, s: drop },
+                        shoulder: 0.016,
+                        folds: 0.02,
+                    }),
                 );
-                mesh.orientedBox(colour, [x, y - sag - drop * 0.4, -0.018 - out], [0.3, drop * 0.8, 0.012], [0, 0, 0]);
             }
         }
         context.addBoxCollider({ x0: -half - 0.05, z0: -0.17, x1: half + 0.05, z1: 0.17 });

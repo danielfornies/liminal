@@ -217,6 +217,9 @@ const groupStatues = (placed: readonly (SoundEmitter | LoneStatue)[]): SoundEmit
     return emitters;
 };
 
+/** How far the edges of furniture are eased in a zone that does not say: see `ZoneForm`. */
+const defaultPropEdgeRadius = 0.01;
+
 /**
  * What an archetype builds with: geometry ({@link mesh}), seeded randomness, free-floor bookkeeping
  * and the gameplay data the chunk reports. All coordinates are chunk-local metres in `[0, size]`.
@@ -280,7 +283,7 @@ export class ChunkContext {
         detail = 1,
     ) {
         const { coordinates, record, worldSeed } = info;
-        this.mesh = new MeshBatcher(this.origin, detail, info.zone.form?.propEdgeRadius ?? 0);
+        this.mesh = new MeshBatcher(this.origin, detail, info.zone.form?.propEdgeRadius ?? defaultPropEdgeRadius);
         const roomSeed = info.sameInEveryWorld ? 0 : worldSeed;
         this.random = new SeededRandom(hash(roomSeed, coordinates.x, coordinates.z, record.archetype, record.variant));
         this.placement = new Placement(info.edges);

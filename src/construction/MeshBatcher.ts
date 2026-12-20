@@ -78,7 +78,11 @@ const cachedShape = (key: string, create: () => BufferGeometry): BufferGeometry 
  * The boxes a prop's eased edges reach: none larger than a counter, and none thinner than a chair's leg,
  * whose arris is too slight to catch the eye and would only cost its triangles in rooms full of chairs.
  */
-const easedBoxLimits = { thinnest: 0.04, largest: 3 } as const;
+/**
+ * Which boxes {@link MeshBatcher.box} eases: none thinner than `thinnest` or longer than `largest`, and none at
+ * a geometry detail below `leastDetail`, where each would cost 44 triangles instead of 12 on a slow machine.
+ */
+const easedBoxLimits = { thinnest: 0.04, largest: 3, leastDetail: 0.75 } as const;
 
 /** Triangles gathered for a shape, each wound to face away from the origin. */
 type OutwardSoup = { positions: number[]; normals: number[] };
@@ -1006,7 +1010,8 @@ export class MeshBatcher {
     private easedBox(input: SlotInput, min: Vec3, max: Vec3): boolean {
         const size: Vec3 = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
         const [smallest, largest] = [Math.min(...size), Math.max(...size)];
-        if (this.propEdgeRadius <= 0 || smallest < easedBoxLimits.thinnest || largest > easedBoxLimits.largest)
+        const { thinnest, largest: longest, leastDetail } = easedBoxLimits;
+        if (this.propEdgeRadius <= 0 || this.detail < leastDetail || smallest < thinnest || largest > longest)
             return false;
 
         const radius = Math.min(this.propEdgeRadius, smallest * 0.3);

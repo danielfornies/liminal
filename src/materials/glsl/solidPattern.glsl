@@ -2,7 +2,6 @@
 uniform vec3 u_solidColor;
 uniform float u_solidScale;
 uniform float u_solidAmount;
-varying vec3 v_objectPosition;
 
 float solidHash(vec3 p) {
     p = fract(p * 0.3183099 + 0.1);

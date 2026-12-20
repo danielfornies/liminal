@@ -8,6 +8,8 @@ import atmosphereParameters from './glsl/atmosphere.pars.glsl?raw';
 import atmosphereLightsFragment from './glsl/atmosphereLights.frag.glsl?raw';
 import fan from './glsl/fan.glsl?raw';
 import fieldFogFragment from './glsl/fieldFog.frag.glsl?raw';
+import grainFragment from './glsl/grain.frag.glsl?raw';
+import grain from './glsl/grain.glsl?raw';
 import lightFieldFragment from './glsl/lightField.frag.glsl?raw';
 import lightFieldParameters from './glsl/lightField.pars.glsl?raw';
 import solidPattern from './glsl/solidPattern.glsl?raw';
@@ -89,6 +91,9 @@ const solidColorFragment = `#include <map_fragment>
     diffuseColor.rgb = mix(diffuseColor.rgb, u_solidColor, solidMix);
 #endif`;
 
+/** The surface's normal map, then its grain, then the water lying on it. */
+const normalFragment = `#include <normal_fragment_maps>\n${grainFragment}\n${wetnessFragment}`;
+
 const solidFinishFragment = `#include <metalnessmap_fragment>
 #if defined(USE_SOLID_PATTERN) && SOLID_PATTERN == 2
     metalnessFactor *= 1.0 - solidMix;
@@ -162,9 +167,9 @@ export const patchSurface = (material: MeshStandardMaterial, spec: StandardSpec,
         shader.fragmentShader = shader.fragmentShader
             .replace(
                 '#include <common>',
-                `#include <common>\n${surfaceFragmentParameters}\n${caustics ? waterDisturbance : ''}\n${airParameters}\n${fan}\n${walls}\n${spotsParameters}\n${solidPattern}\nuniform vec3 u_translucencyColor;\nuniform float u_translucencyWrap;\nuniform vec4 u_weather;\nuniform float u_rainSoak;\nuniform float u_condensation;\n${coverGlsl}\n${wetness}`,
+                `#include <common>\n${surfaceFragmentParameters}\n${caustics ? waterDisturbance : ''}\n${airParameters}\n${fan}\n${walls}\n${spotsParameters}\n${grain}\n${solidPattern}\nuniform vec3 u_translucencyColor;\nuniform float u_translucencyWrap;\nuniform vec4 u_weather;\nuniform float u_rainSoak;\nuniform float u_condensation;\n${coverGlsl}\n${wetness}`,
             )
-            .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${wetnessFragment}`)
+            .replace('#include <normal_fragment_maps>', normalFragment)
             .replace('#include <map_fragment>', solidColorFragment)
             .replace('#include <metalnessmap_fragment>', solidFinishFragment)
             .replace('#include <lights_physical_pars_fragment>', translucency ? translucentLights : directLights)

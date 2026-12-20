@@ -3,6 +3,7 @@ import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
+import { drawCushion, drawDrape } from '../elements/soft';
 import type { MeshBatcher, SlotInput } from '../MeshBatcher';
 
 /** A turned leg `height` tall standing at `[x, z]`, as `[radius, height]` fractions of the leg. */
@@ -637,30 +638,39 @@ export const addBed = (context: ChunkContext, placement: PropPlacement, cover?: 
             addTurnedLeg(mesh, frame, leg, 0.1, 0.035);
         mesh.roundedBox('plasticWhite', [-(hw - 0.02), 0.3, -1.03], [hw - 0.02, 0.5, 1.03], 0.05);
         const unmade = random.chance(0.3);
-        mesh.roundedBox(spread, [-(hw + 0.01), 0.36, unmade ? 0.1 : -0.35], [hw + 0.01, 0.56, 1.07], 0.04);
-        mesh.roundedBox('plasticWhite', [-hw, 0.5, -0.47], [hw, 0.575, -0.3], 0.035);
+        const turned = unmade ? 0.1 : -0.35;
+        drawDrape(mesh, spread, {
+            top: { x0: -(hw - 0.02), z0: turned, x1: hw - 0.02, z1: 1.03 },
+            height: 0.5,
+            hang: { w: 0.26, e: 0.26, s: 0.26 },
+            shoulder: 0.07,
+            folds: 0.03,
+            puff: 0.08,
+        });
+        drawCushion(mesh, spread, [0, 0.56, turned + 0.08], [hw * 2 + 0.1, 0.12, 0.22]);
+        drawCushion(mesh, 'plasticWhite', [0, 0.52, -0.39], [hw * 2 - 0.02, 0.05, 0.17]);
         const pillows = hw > 0.7 ? [-0.38, 0.38] : [0];
         for (const x of pillows) {
-            if (unmade) {
-                // Turned back and slept in: pillows squashed and slid, the sheet in a heap.
-                mesh.orientedBox(
-                    'plasticWhite',
-                    [x, 0.56, -0.75],
-                    [0.66, 0.14, 0.4],
-                    [random.range(-0.2, 0.1), random.range(-0.3, 0.3), random.range(-0.1, 0.1)],
-                    0.06,
-                );
-            } else mesh.roundedBox('plasticWhite', [x - 0.33, 0.5, -0.98], [x + 0.33, 0.66, -0.6], 0.07, 2);
-        }
-        if (unmade)
-            mesh.orientedBox(
-                'plasticWhite',
-                [random.range(-0.3, 0.3), 0.6, -0.1],
-                [Math.min(0.9, hw * 1.1), 0.12, 0.5],
-                [0.05, random.range(-0.5, 0.5), 0.08],
-                0.05,
+            // Made, they lean on the headboard; turned back and slept in, they are squashed and slid.
+            const pose = unmade
+                ? { pitch: random.range(-0.2, 0.1), yaw: random.range(-0.3, 0.3), roll: random.range(-0.1, 0.1) }
+                : { pitch: 0.14 };
+            const [y, z] = unmade ? [0.57, -0.75] : [0.62, -0.78];
+            mesh.withFrame(
+                { position: [x, z], turns: 0, pose },
+                () => drawCushion(mesh, 'plasticWhite', [0, 0, 0], [0.68, unmade ? 0.13 : 0.2, 0.42]),
+                y,
             );
-        mesh.roundedBox(spread, [-(hw - 0.01), 0.3, 1.0], [hw - 0.01, 0.45, 1.075], 0.03);
+        }
+        if (unmade) {
+            const x = random.range(-0.3, 0.3);
+            const yaw = random.range(-0.5, 0.5);
+            mesh.withFrame(
+                { position: [x, -0.1], turns: 0, pose: { yaw, roll: 0.08 } },
+                () => drawCushion(mesh, 'plasticWhite', [0, 0, 0], [Math.min(0.9, hw * 1.1), 0.12, 0.5]),
+                0.6,
+            );
+        }
         drawHeadboard(context, random.weighted({ arched: 3, panel: 2, rails: 1.4, low: 1 }), hw);
         if (!leaveOnBed(context, hw))
             context.addSurface({ x0: -(hw - 0.2), z0: unmade ? 0.3 : 0.1, x1: hw - 0.2, z1: 0.8 }, 0.56, 'bed');

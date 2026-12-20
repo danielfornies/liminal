@@ -107,8 +107,8 @@ export type FacadeStyle = (typeof facadeStyles)[number];
  *
  * `edgeRadius` rounds the arris of what the zone builds, in metres: the jambs of bare openings, square
  * columns and piers, as bullnosed plaster, worn stone or eased concrete. `propEdgeRadius` eases the edges
- * of the furniture and fittings in its rooms too, where they are moulded, polished or upholstered rather
- * than cut.
+ * of the furniture and fittings in its rooms, more where they are moulded, polished or upholstered rather
+ * than cut; left out, they are eased by a centimetre, since nothing made is quite sharp.
  */
 export type ZoneForm = {
     cornerRadius?: number;

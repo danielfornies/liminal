@@ -1,9 +1,8 @@
-import { isMaterialKey, materialCatalog } from '../materialCatalog';
-import type { MaterialSpec } from '../materialSpec';
+import { type BakeJob, bakeJob } from './bakeJob';
 import type { TextureSet } from './TexelCanvas';
 
-/** A request to generate the texture set of a material, and the answer. */
-export type BakeRequest = { id: number; key: string };
+/** A request to bake a job, and the answer. */
+export type BakeRequest = { id: number; job: BakeJob };
 export type BakeResponse = { id: number; textures?: TextureSet; error?: string };
 
 const transferablesOf = (textures: TextureSet): ArrayBuffer[] =>
@@ -13,12 +12,9 @@ const transferablesOf = (textures: TextureSet): ArrayBuffer[] =>
     });
 
 self.onmessage = (event: MessageEvent<BakeRequest>) => {
-    const { id, key } = event.data;
+    const { id, job } = event.data;
     try {
-        if (!isMaterialKey(key)) throw new Error(`Unknown material ${key}`);
-
-        const spec: MaterialSpec = materialCatalog[key];
-        const textures = 'textures' in spec ? spec.textures?.() : undefined;
+        const textures = bakeJob(job);
         const response: BakeResponse = { id, textures };
         self.postMessage(response, { transfer: textures ? transferablesOf(textures) : [] });
     } catch (error) {

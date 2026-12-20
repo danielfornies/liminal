@@ -6,7 +6,8 @@ import { hash, SeededRandom } from '../../shared/random';
  * Coordinates are texture space `[0, 1)`; a period is the number of lattice cells across it.
  */
 export class PeriodicNoise {
-    private readonly lattices = new Map<string, Float32Array>();
+    /** Each lattice made so far, keyed by `periodU * latticeKeyStride + periodV`. */
+    private readonly lattices = new Map<number, Float32Array>();
 
     constructor(private readonly seed: number) {}
 
@@ -45,15 +46,18 @@ export class PeriodicNoise {
     }
 
     private latticeFor(periodU: number, periodV: number): Float32Array {
-        const key = `${periodU}x${periodV}`;
+        const key = periodU * latticeKeyStride + periodV;
         let lattice = this.lattices.get(key);
         if (!lattice) {
-            const random = new SeededRandom(hash(this.seed, key));
+            const random = new SeededRandom(hash(this.seed, `${periodU}x${periodV}`));
             lattice = Float32Array.from({ length: periodU * periodV }, () => random.next());
             this.lattices.set(key, lattice);
         }
         return lattice;
     }
 }
+
+/** Larger than any period, so two periods make one number to look a lattice up by. */
+const latticeKeyStride = 1 << 16;
 
 const wrap = (value: number, period: number) => ((value % period) + period) % period;

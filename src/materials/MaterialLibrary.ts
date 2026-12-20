@@ -18,7 +18,7 @@ import { type MaterialKey, materialCatalog } from './materialCatalog';
 import type { EmissiveSpec, GlassSpec, MaterialSpec, StandardSpec } from './materialSpec';
 import type { SharedUniforms } from './sharedUniforms';
 import { patchSurface, patchUnlitFog } from './surfaceShader';
-import { type GpuTextures, toGpuTextures } from './textures/gpuTextures';
+import { type GpuTextures, toGpuTextures, toTexture } from './textures/gpuTextures';
 import type { PixelImage } from './textures/TexelCanvas';
 import { TextureBaker } from './textures/TextureBaker';
 import { createVolumeMaterial } from './volumeMaterial';
@@ -41,6 +41,9 @@ export type AnimatedMaterial = {
 export type MaterialRole = { castShadow: boolean; reflective: boolean; air: boolean };
 
 type DaylightMaterial = { material: MeshBasicMaterial; base: Color };
+
+/** The grain's bake, among the materials' in {@link MaterialLibrary.baking}. */
+const grainBake = Symbol('grain');
 
 /** Every this many texels are read to find an image's mean colour. */
 const meanStride = 7;
@@ -80,7 +83,9 @@ export class MaterialLibrary {
     constructor(
         private readonly shared: SharedUniforms,
         private readonly anisotropy: number,
-    ) {}
+    ) {
+        this.bakeGrain();
+    }
 
     /** Starts baking whatever textures these materials need, and says whether all of them are baked. */
     prepare(keys: Iterable<MaterialKey>): boolean {
@@ -224,6 +229,20 @@ export class MaterialLibrary {
             )
             .finally(() => this.baking.delete(recipe));
         this.baking.set(recipe, { done, waiting });
+    }
+
+    /** Bakes the grain every lit surface shares, and hands it to them once it is done. */
+    private bakeGrain(): void {
+        const done = this.baker
+            .bakeGrain()
+            .then(
+                (image) => {
+                    this.shared.u_grain.value = toTexture(image, this.anisotropy);
+                },
+                (error: unknown) => console.error('The grain failed to bake', error),
+            )
+            .finally(() => this.baking.delete(grainBake));
+        this.baking.set(grainBake, { done, waiting: [] });
     }
 
     /** Hands a material's textures to `give`: now if they are baked, otherwise once they are. */

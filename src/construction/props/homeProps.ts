@@ -5,6 +5,7 @@ import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
+import { drawCushion } from '../elements/soft';
 import { addPlainChair } from '../elements/surreal';
 import { drawFigure } from './figures';
 
@@ -52,7 +53,7 @@ export const addSofa = (
         for (let index = 0; index < seats; index++) {
             const x0 = -half + 0.22 + index * seat;
             mesh.roundedBox(cushion, [x0 + 0.01, 0.4, -0.2], [x0 + seat - 0.01, 0.52, 0.44], 0.05, 2);
-            mesh.orientedBox(cover, [x0 + seat / 2, 0.68, -0.3], [seat - 0.03, 0.42, 0.16], [-0.15, 0, 0], 0.06);
+            drawCushion(mesh, cover, [x0 + seat / 2, 0.68, -0.3], [seat - 0.03, 0.42, 0.16], [-0.15, 0, 0]);
         }
         mesh.roundedBox(cover, [-half, 0.4, -0.45], [half, top, -0.25], 0.06, 1);
         for (const side of [-1, 1]) {
@@ -70,23 +71,23 @@ export const addSofa = (
             const side = random.pick([-1, 1] as const);
             if (bunched.includes(side)) continue;
             bunched.push(side);
-            mesh.orientedBox(
+            drawCushion(
+                mesh,
                 random.pick([cover, accent] as const),
                 [side * (half - 0.42), 0.69, -0.12],
                 [0.36, 0.34, 0.12],
                 [-0.3, random.range(-0.4, 0.4), random.range(-0.25, 0.25)],
-                0.05,
             );
         }
         const left = random.next();
         // A cushion askew on the seat, slid to the floor, or a blanket thrown over the arm.
         if (left < 0.2)
-            mesh.orientedBox(
+            drawCushion(
+                mesh,
                 cover,
                 [random.range(-half + 0.5, half - 0.5), 0.6, 0.1],
-                [0.4, 0.14, 0.14],
+                [0.4, 0.14, 0.4],
                 [-0.3, random.range(-0.6, 0.6), 0.1],
-                0.05,
             );
         else if (left < 0.34)
             mesh.orientedBox(
@@ -601,7 +602,7 @@ export const addRockingChair = (context: ChunkContext, placement: PropPlacement,
                 for (const [x, z] of corners(0.22, 0.2))
                     mesh.box(grain, [x - 0.02, 0.03, z - 0.02], [x + 0.02, 0.44, z + 0.02]);
                 mesh.roundedBox(grain, [-0.25, 0.42, -0.24], [0.25, 0.47, 0.24], 0.015, 1);
-                if (cushion) mesh.roundedBox(cushion, [-0.22, 0.47, -0.2], [0.22, 0.5, 0.2], 0.012, 1);
+                if (cushion) drawCushion(mesh, cushion, [0, 0.488, 0], [0.44, 0.045, 0.4]);
                 for (const x of [-0.22, 0.22])
                     mesh.orientedBox(grain, [x, 0.8, -0.27], [0.04, 0.75, 0.04], [-0.15, 0, 0]);
                 mesh.orientedBox(grain, [0, 1.15, -0.32], [0.5, 0.08, 0.04], [-0.15, 0, 0], 0.01);

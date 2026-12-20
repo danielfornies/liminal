@@ -17,7 +17,7 @@ stand-in asks for them (`MaterialLibrary.prepare`), on a pool of workers that la
 | `catalog/*.ts` | Material recipes, one file per kind of place; `helpers.ts` has `plain`, `glow`, `tiles`, `grout`, `swatches`, `hex` |
 | `materialSpec.ts` | What a recipe can say: `standard`, `emissive`, `glass`, `water` and `volume`, with their options |
 | `materialCatalog.ts` | The table, `MaterialKey`, and `muralMaterials` |
-| `textures/` | The procedural generators (tiles, plaster, wood, stone, panels, patterns, murals, paintings) and the worker that bakes them; a place's own surfaces, such as zellige or granite setts, in a file per kind of place beside its catalog file |
+| `textures/` | The procedural generators (tiles, plaster, wood, stone, panels, patterns, murals, paintings, the grain every surface shares) and the worker that bakes them; a place's own surfaces, such as zellige or granite setts, in a file per kind of place beside its catalog file |
 | `MaterialLibrary.ts` | Makes the three.js materials from the recipes on first use, bakes their textures, and shares them |
 | `surfaceShader.ts`, `glsl/` | The patches every standard surface's shader gets |
 | `waterMaterial.ts`, `volumeMaterial.ts`, `beamMaterial.ts` | Water, light volumes and beams |
@@ -56,12 +56,21 @@ needs, since each one costs on every pixel it covers:
 | `clearcoat` | A thin clear layer: a glaze, a lacquer, car paint |
 | `cutout` | Holes where the texture's alpha is low: fences, leaves, grilles |
 
+## Grain
+
+Close to, every lit surface shows a grain: a fine relief and speckle, and a mottling a few metres across.
+Rough surfaces take most of the relief; polished ones mostly an unevenness in their gloss. It is one tiling
+image of linear data (`textures/grainTexture.ts`), baked in the worker once at load and shared by every
+standard material as `u_grain`. `glsl/grain.frag.glsl` reads it twice a pixel, in the surface's own frame,
+so it keeps to a prop or a door as it moves. Its smaller mipmaps hold no change, so far off it fades away.
+
 ## Shader patches
 
 `surfaceShader.ts` patches three.js's standard material in `onBeforeCompile`. It inserts the files from
 `glsl/` (imported with `?raw`) at named `#include` chunks:
 
 - the light field and the atmosphere of the surface's own place;
+- the grain, after the normal map;
 - spots, fans and caustics, and the reach of point lights past the walls (`walls.glsl`, `pointReach`);
 - weather: condensation, and the rain on whatever it reaches (soaking, puddles, rings, rivulets and the
   street lamps' glint in the wet);

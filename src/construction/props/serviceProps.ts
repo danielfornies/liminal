@@ -759,33 +759,42 @@ export const addLaundryMachines = (context: ChunkContext, placement: PropPlaceme
         context.addBoxCollider({ x0: -length / 2, z0: -0.35, x1: length / 2, z1: 0.38 });
     });
 
+const towelColours = ['linen', 'fabric', 'plasticBeige', 'fairTeal', 'fairBlue', 'fairCream'] as const;
+
+/**
+ * A stack of folded towels at `x` on a shelf at height `y`, most of them in `colour`. Only the top towel is
+ * eased, as a store holds thousands and eased they all would break the triangle budget.
+ */
+const addTowelStack = (context: ChunkContext, colour: (typeof towelColours)[number], x: number, y: number): void => {
+    const { mesh, random } = context;
+    const folds = random.integer(2, 5);
+    for (let fold = 0; fold < folds; fold++)
+        mesh.box(
+            random.chance(0.85) ? colour : random.pick(towelColours),
+            [x - 0.16, y + 0.025 + fold * 0.06, 0.08],
+            [x + 0.16 + random.range(-0.01, 0.01), y + 0.085 + fold * 0.06, 0.44],
+            fold < folds - 1 ? ['bottom'] : [],
+        );
+};
+
 /** Open shelving at -z of folded towels in stacks by colour, a ladder-stool by it, some stacks fallen. */
 export const addTowelShelf = (context: ChunkContext, placement: PropPlacement, length: number, height = 2.1): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         const half = length / 2;
         for (const x of [-half, half]) mesh.box('metalPaint', [x - 0.02, 0, -0.02], [x + 0.02, height, 0.5]);
-        const colours = ['linen', 'fabric', 'plasticBeige', 'fairTeal', 'fairBlue', 'fairCream'] as const;
         const levels = Math.round(height / 0.45);
         for (let level = 0; level < levels; level++) {
             const y = 0.12 + level * ((height - 0.2) / levels);
             mesh.box('woodPanel', [-half, y, 0], [half, y + 0.025, 0.5], ['bottom']);
-            const colour = random.pick(colours);
+            const colour = random.pick(towelColours);
             for (let stack = 0; stack < Math.floor(length / 0.38); stack++) {
-                if (random.chance(0.15)) continue;
-                const x = -half + 0.2 + stack * 0.38;
-                const folds = random.integer(2, 5);
-                for (let fold = 0; fold < folds; fold++)
-                    mesh.box(
-                        random.chance(0.85) ? colour : random.pick(colours),
-                        [x - 0.16, y + 0.025 + fold * 0.06, 0.08],
-                        [x + 0.16 + random.range(-0.01, 0.01), y + 0.085 + fold * 0.06, 0.44],
-                    );
+                if (!random.chance(0.15)) addTowelStack(context, colour, -half + 0.2 + stack * 0.38, y);
             }
         }
         if (random.chance(0.35))
             mesh.orientedBox(
-                random.pick(colours),
+                random.pick(towelColours),
                 [random.range(-half, half) * 0.5, 0.02, 0.8],
                 [0.5, 0.03, 0.35],
                 [0, random.range(0, 3), 0],

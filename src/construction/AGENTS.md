@@ -11,7 +11,7 @@ directory holds the pieces it is made from.
 | `MeshBatcher.ts` | The geometry primitives: boxes (eased inside softened props), bevelled and rounded boxes, rounded pillars, lathes, tubes, tori, extrusions, polygons, walls |
 | `Placement.ts` | Claimed floor, so nothing is placed on top of something else |
 | `shell.ts`, `walls.ts`, `edgeFrame.ts`, `softening.ts` | The room's shell, its openings and its softened corners and coves |
-| `elements/` | Building pieces: stairs, ramps, galleries, levels, pools, lighting, fittings, doors, nature, rock, caves, burrows, sweeps |
+| `elements/` | Building pieces: stairs, ramps, galleries, levels, pools, lighting, fittings, doors, nature, rock, caves, burrows, sweeps, soft furnishings |
 | `props/` | Furniture and objects, one file per kind of place |
 | `floorPlan/` | Corridors, rooms and doors laid out on a 0.5 m grid |
 | `sculpt/` | Signed distance fields meshed by surface nets, for figures, sculptures and caves; decays for sculptures and for any prop |
@@ -78,7 +78,8 @@ stone or eased concrete rather than cut card:
 - square columns, gallery and deck piers and the baths' tiled pillars are drawn with
   `MeshBatcher.roundedPillar`, an upright box whose four vertical edges round off.
 
-Where a place's furniture is moulded rather than cut, `form.propEdgeRadius` eases its edges too:
+Nothing made is quite sharp, so the furniture of every zone has its edges eased by a centimetre. Where a
+place's furniture is moulded rather than cut, `form.propEdgeRadius` eases them further:
 
 - the baths' tiles and timber;
 - the offices' laminate desks and cabinets;
@@ -88,7 +89,15 @@ Where a place's furniture is moulded rather than cut, `form.propEdgeRadius` ease
 
 Every box a prop draws inside its frame, with all its faces showing and none thinner than 4 cm, is cut back at
 its edges, and light rolls over the cut as over a rounded edge (`MeshBatcher.box`). That costs 44 triangles
-instead of 12, so only those zones use it, and a chair's slender legs and slats stay sharp.
+instead of 12, so a chair's slender legs and slats stay sharp, and at the low quality preset every box does.
+
+Soft things are drawn soft (`elements/soft.ts`), each from where it stands in the chunk rather than from the
+room's stream, so drawing one moves nothing else:
+
+- `drawCushion`: a pillow or cushion that puffs out between the seams round its edge, its corners standing
+  out; it takes the same centre, size and turn as `MeshBatcher.orientedBox`, and puffs along its thinnest size;
+- `drawDrape`: cloth over a level top, a bedspread, a tablecloth or a towel over a rail, rounding over the
+  edge and hanging down the sides it is given in folds that deepen towards a wavering hem.
 
 Outdoors, a zone's `form.facade` dresses its edge walls as the fronts of buildings (`elements/facades.ts`).
 The straight run of each wall is cut into houses a few metres wide, and one house stands over the opening,
