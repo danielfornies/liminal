@@ -22,29 +22,37 @@ const modelled = (context: Canvas2D, colour: string, [x0, x1]: Point, light: num
     return gradient;
 };
 
-/** A limb: a round tube from `from` through a bend to `to`, shadowed on one side and lit on the other. */
-export const limb = (context: Canvas2D, from: Point, to: Point, bend: number, width: number, colour: string) => {
+/**
+ * A limb: a round tube from `from` through a bend to `to`, thick at the root and thinner at the end
+ * (`taper` is the end's share of `width`), shadowed on one side and lit on the other.
+ */
+export const limb = (
+    context: Canvas2D,
+    from: Point,
+    to: Point,
+    bend: number,
+    width: number,
+    colour: string,
+    taper = 0.62,
+) => {
     const middle: Point = [(from[0] + to[0]) / 2 + bend, (from[1] + to[1]) / 2];
-    context.lineCap = 'round';
-    context.lineJoin = 'round';
-    context.strokeStyle = shade(colour, 0.5);
-    context.lineWidth = width;
-    context.beginPath();
-    context.moveTo(...from);
-    context.quadraticCurveTo(...middle, ...to);
-    context.stroke();
-    context.strokeStyle = colour;
-    context.lineWidth = width * 0.72;
-    context.beginPath();
-    context.moveTo(from[0] - width * 0.08, from[1]);
-    context.quadraticCurveTo(middle[0] - width * 0.08, middle[1], to[0] - width * 0.08, to[1]);
-    context.stroke();
-    context.strokeStyle = lift(colour, 0.35, 0.7);
-    context.lineWidth = width * 0.25;
-    context.beginPath();
-    context.moveTo(from[0] - width * 0.2, from[1]);
-    context.quadraticCurveTo(middle[0] - width * 0.2, middle[1], to[0] - width * 0.2, to[1]);
-    context.stroke();
+    const steps = 9;
+    const at = (t: number): Point => [
+        (1 - t) * (1 - t) * from[0] + 2 * (1 - t) * t * middle[0] + t * t * to[0],
+        (1 - t) * (1 - t) * from[1] + 2 * (1 - t) * t * middle[1] + t * t * to[1],
+    ];
+    const layers: [string, number, number][] = [
+        [shade(colour, 0.5), 1, 0],
+        [colour, 0.72, -0.08],
+        [lift(colour, 0.35, 0.75), 0.3, -0.2],
+    ];
+    for (const [paint, share, offset] of layers)
+        for (let step = 0; step <= steps; step++) {
+            const t = step / steps;
+            const [x, y] = at(t);
+            const radius = (width * (1 - t * (1 - taper)) * share) / 2;
+            fillEllipse(context, [x + offset * width * (1 - t * 0.4), y], [radius, radius], paint);
+        }
 };
 
 /** Fold lines running down a cloth from `top` to `hem`, dark in the hollows and bright on the ridges. */
@@ -195,6 +203,8 @@ export type FigureStyle = {
     /** How hazy the figure is, 0 to 1: far figures are greyer and paler. */
     haze?: number;
     face?: boolean;
+    /** How deep in shadow the figure stands, 0 to 1: its colours darken and its limbs are left out. */
+    dark?: number;
 };
 
 /**
@@ -207,9 +217,18 @@ export const paintBody = (
     x: number,
     foot: number,
     height: number,
-    style: FigureStyle,
+    given: FigureStyle,
 ) => {
-    const { light } = style;
+    const { light } = given;
+    const dim = given.dark ?? 0;
+    const style: FigureStyle = dim
+        ? {
+              ...given,
+              skin: shade(given.skin, dim * 0.75),
+              cloth: shade(given.cloth, dim * 0.7),
+              sash: given.sash && shade(given.sash, dim * 0.7),
+          }
+        : given;
     const shoulder = foot - height * 0.8;
     const hip = foot - height * 0.5;
     const lean = style.pose === 'lean' ? height * 0.07 * light : 0;
@@ -311,24 +330,27 @@ export const paintBody = (
         ],
     };
     const [leftHand, rightHand] = hands[style.pose];
-    limb(
-        context,
-        [x - width * 1.05 + lean, shoulder + height * 0.02],
-        leftHand,
-        -height * 0.04,
-        height * 0.075,
-        sleeve,
-    );
-    limb(
-        context,
-        [x + width * 1.05 + lean, shoulder + height * 0.02],
-        rightHand,
-        height * 0.04,
-        height * 0.075,
-        sleeve,
-    );
-    fillEllipse(context, leftHand, [height * 0.03, height * 0.035], skin);
-    fillEllipse(context, rightHand, [height * 0.03, height * 0.035], skin);
+    const hidden = (style.dark ?? 0) > 0.5;
+    if (!hidden) {
+        limb(
+            context,
+            [x - width * 1.05 + lean, shoulder + height * 0.02],
+            leftHand,
+            -height * 0.04,
+            height * 0.075,
+            sleeve,
+        );
+        limb(
+            context,
+            [x + width * 1.05 + lean, shoulder + height * 0.02],
+            rightHand,
+            height * 0.04,
+            height * 0.075,
+            sleeve,
+        );
+        fillEllipse(context, leftHand, [height * 0.03, height * 0.035], skin);
+        fillEllipse(context, rightHand, [height * 0.03, height * 0.035], skin);
+    }
     // The neck and head.
     const head = height * 0.145;
     context.fillStyle = shade(skin, 0.35);
@@ -348,8 +370,9 @@ export const paintBody = (
 };
 
 /**
- * A horse in profile, `size` long: a modelled barrel, a curved neck and head, jointed legs with hooves, a
- * mane and a tail. `facing` is 1 for the head to the right.
+ * A horse in profile, `size` long: a slim barrel with deep shoulders and haunch, a long neck rising to a long
+ * narrow head, long thin cannons with a visible knee and hock, a mane and a tail. `facing` is 1 for the head to
+ * the right.
  */
 export const drawHorse = (
     context: Canvas2D,
@@ -361,101 +384,88 @@ export const drawHorse = (
     options: { pose: 'stand' | 'graze' | 'rear' | 'gallop'; facing: 1 | -1 },
 ) => {
     const { facing, pose } = options;
+    const S = size;
+    const p = (u: number, v: number): Point => [u * S, -v * S * 0.78];
     context.save();
     context.translate(x, ground);
     context.scale(facing, 1);
-    if (pose === 'rear') context.rotate(-0.55);
-    const hip = -size * 0.55;
-    const barrel = context.createLinearGradient(0, hip - size * 0.2, 0, hip + size * 0.25);
+    if (pose === 'rear') context.rotate(-0.5);
+    const far = shade(coat, 0.4);
+    const stretch = pose === 'gallop';
+    // Legs: [hip or shoulder, knee or hock, foot]; the far side first, a little darker.
+    const frontLegs: [Point, Point, Point][] = stretch
+        ? [
+              [p(0.22, 0.5), p(0.42, 0.36), p(0.52, 0.28)],
+              [p(0.22, 0.5), p(0.1, 0.3), p(0.02, 0.12)],
+          ]
+        : pose === 'rear'
+          ? [
+                [p(0.22, 0.5), p(0.34, 0.6), p(0.38, 0.5)],
+                [p(0.22, 0.5), p(0.3, 0.64), p(0.26, 0.52)],
+            ]
+          : [
+                [p(0.22, 0.5), p(0.25, 0.27), p(0.3, 0.03)],
+                [p(0.22, 0.5), p(0.18, 0.27), p(0.14, 0.03)],
+            ];
+    const hindLegs: [Point, Point, Point][] = stretch
+        ? [
+              [p(-0.22, 0.52), p(-0.44, 0.38), p(-0.56, 0.2)],
+              [p(-0.22, 0.52), p(-0.3, 0.26), p(-0.22, 0.04)],
+          ]
+        : [
+              [p(-0.22, 0.52), p(-0.3, 0.3), p(-0.25, 0.03)],
+              [p(-0.22, 0.52), p(-0.2, 0.3), p(-0.1, 0.03)],
+          ];
+    const drawLeg = ([top, joint, foot]: [Point, Point, Point], paint: string, thick: number) => {
+        limb(context, top, joint, 0, S * thick, paint, 0.5);
+        limb(context, joint, foot, 0, S * 0.05, paint, 0.7);
+        fillEllipse(context, joint, [S * 0.03, S * 0.035], paint);
+        fillEllipse(context, [foot[0] + S * 0.01, foot[1]], [S * 0.03, S * 0.017], '#150f0a');
+    };
+    drawLeg(frontLegs[1], far, 0.085);
+    drawLeg(hindLegs[1], far, 0.12);
+    // The barrel, chest and haunch.
+    const barrel = context.createLinearGradient(0, -S * 0.78, 0, -S * 0.42);
     barrel.addColorStop(0, lift(coat, 0.3));
     barrel.addColorStop(0.5, coat);
     barrel.addColorStop(1, shade(coat, 0.6));
-    const [legFront, legBack] = pose === 'gallop' ? [0.5, -0.5] : [0.3, -0.3];
-    for (const [side, shadeAmount] of [
-        [-1, 0.45],
-        [1, 0],
-    ] as const) {
-        const spread = pose === 'gallop' ? side * 0.4 : side * 0.08;
-        const front = shadeAmount ? shade(coat, shadeAmount) : coat;
-        limb(
-            context,
-            [size * 0.28, hip + size * 0.05],
-            [size * (0.3 + spread + legFront * 0.2), -size * 0.28],
-            size * 0.03,
-            size * 0.07,
-            front,
-        );
-        limb(
-            context,
-            [size * (0.3 + spread + legFront * 0.2), -size * 0.28],
-            [size * (0.3 + spread * 1.5 + legFront * 0.3), -size * 0.02],
-            -size * 0.02,
-            size * 0.045,
-            front,
-        );
-        limb(
-            context,
-            [-size * 0.3, hip + size * 0.05],
-            [-size * (0.3 - spread + legBack * 0.1), -size * 0.25],
-            -size * 0.05,
-            size * 0.09,
-            front,
-        );
-        limb(
-            context,
-            [-size * (0.3 - spread + legBack * 0.1), -size * 0.25],
-            [-size * (0.28 - spread + legBack * 0.2), -size * 0.02],
-            size * 0.03,
-            size * 0.05,
-            front,
-        );
-        fillEllipse(
-            context,
-            [size * (0.3 + spread * 1.5 + legFront * 0.3), -size * 0.01],
-            [size * 0.03, size * 0.018],
-            '#1a120c',
-        );
-        fillEllipse(
-            context,
-            [-size * (0.28 - spread + legBack * 0.2), -size * 0.01],
-            [size * 0.03, size * 0.018],
-            '#1a120c',
-        );
-    }
-    fillEllipse(context, [0, hip], [size * 0.45, size * 0.2], barrel);
-    fillEllipse(context, [-size * 0.28, hip - size * 0.02], [size * 0.2, size * 0.2], barrel);
-    fillEllipse(context, [size * 0.26, hip - size * 0.03], [size * 0.17, size * 0.19], barrel);
-    const base: Point = [size * 0.3, hip - size * 0.1];
-    const head: Point = pose === 'graze' ? [size * 0.66, hip + size * 0.3] : [size * 0.68, hip - size * 0.44];
-    limb(context, base, head, pose === 'graze' ? size * 0.06 : -size * 0.04, size * 0.17, coat);
-    const angle = Math.atan2(head[1] - base[1], head[0] - base[0]);
-    const muzzle: Point = [
-        head[0] + Math.cos(angle + 0.5) * size * 0.09,
-        head[1] + Math.sin(angle + 0.5) * size * 0.09 + size * 0.02,
-    ];
-    limb(context, head, muzzle, 0, size * 0.1, shade(coat, 0.1));
-    fillEllipse(context, [muzzle[0], muzzle[1]], [size * 0.045, size * 0.035], shade(coat, 0.5));
+    fillEllipse(context, p(0, 0.62), [S * 0.34, S * 0.16], barrel);
+    fillEllipse(context, p(0.22, 0.6), [S * 0.13, S * 0.2], barrel);
+    fillEllipse(context, p(-0.24, 0.62), [S * 0.14, S * 0.18], barrel);
+    // Neck and head.
+    const [withers, poll, muzzle]: [Point, Point, Point] =
+        pose === 'graze' ? [p(0.26, 0.72), p(0.5, 0.3), p(0.54, 0.1)] : [p(0.26, 0.72), p(0.48, 1.04), p(0.66, 0.88)];
+    limb(context, p(0.2, 0.58), poll, pose === 'graze' ? S * 0.05 : -S * 0.04, S * 0.22, coat, 0.42);
+    limb(context, poll, muzzle, 0, S * 0.1, shade(coat, 0.1), 0.55);
     fillPolygon(
         context,
         [
-            [head[0] - size * 0.06, head[1] - size * 0.06],
-            [head[0] - size * 0.1, head[1] - size * 0.15],
-            [head[0] - size * 0.02, head[1] - size * 0.08],
+            [poll[0] - S * 0.03, poll[1] - S * 0.02],
+            [poll[0] - S * 0.01, poll[1] - S * 0.1],
+            [poll[0] + S * 0.03, poll[1] - S * 0.02],
         ],
-        shade(coat, 0.4),
+        shade(coat, 0.45),
     );
-    fillEllipse(context, [head[0] + size * 0.02, head[1] - size * 0.01], [size * 0.012, size * 0.012], '#120c08');
-    context.strokeStyle = shade(coat, 0.7);
-    context.lineWidth = size * 0.04;
+    fillEllipse(
+        context,
+        [poll[0] + (muzzle[0] - poll[0]) * 0.25, poll[1] + (muzzle[1] - poll[1]) * 0.15 - S * 0.015],
+        [S * 0.011, S * 0.011],
+        '#120c08',
+    );
+    context.strokeStyle = shade(coat, 0.75);
+    context.lineWidth = S * 0.045;
     context.lineCap = 'round';
     context.beginPath();
-    context.moveTo(size * 0.3, hip - size * 0.2);
-    context.quadraticCurveTo(size * 0.42, hip - size * 0.4, head[0] - size * 0.1, head[1] - size * 0.08);
+    context.moveTo(...p(0.24, 0.76));
+    context.quadraticCurveTo(...p(0.36, 0.98), ...p(0.46, 1.06));
     context.stroke();
+    context.lineWidth = S * 0.05;
     context.beginPath();
-    context.moveTo(-size * 0.45, hip - size * 0.08);
-    context.quadraticCurveTo(-size * 0.7, hip + size * random.range(0, 0.2), -size * 0.62, hip + size * 0.38);
+    context.moveTo(...p(-0.34, 0.72));
+    context.quadraticCurveTo(...p(-0.5 - random.range(0, 0.06), 0.55), ...p(-0.46, 0.3 - random.range(0, 0.08)));
     context.stroke();
+    drawLeg(frontLegs[0], coat, 0.09);
+    drawLeg(hindLegs[0], coat, 0.13);
     context.restore();
 };
 

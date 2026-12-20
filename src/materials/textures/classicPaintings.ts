@@ -1,5 +1,5 @@
 import type { SeededRandom } from '../../shared/random';
-import { paintBody } from './paintingFigures';
+import { paintBody, paintFace } from './paintingFigures';
 import {
     blobPath,
     type Canvas2D,
@@ -42,45 +42,67 @@ export const paintVanitas: Painter = (context, random, width, height) => {
     const skullX = width * random.range(0.35, 0.5);
     const skull = width * 0.15;
     const bone = context.createRadialGradient(
-        skullX - skull * 0.3,
-        table - skull * 1.3,
+        skullX - skull * 0.4,
+        table - skull * 1.5,
         0,
         skullX,
         table - skull,
-        skull * 1.3,
+        skull * 1.4,
     );
-    bone.addColorStop(0, '#f1e6c8');
-    bone.addColorStop(1, '#6b5a3a');
-    fillEllipse(context, [skullX, table - skull * 0.95], [skull * 0.9, skull], bone);
+    bone.addColorStop(0, '#f6ecd0');
+    bone.addColorStop(0.5, '#cdbd96');
+    bone.addColorStop(1, '#3a2c1c');
+    // The jaw, set a little forward of the cranium and in its shade, with a row of teeth.
+    const jaw = context.createLinearGradient(skullX - skull * 0.5, 0, skullX + skull * 0.5, 0);
+    jaw.addColorStop(0, '#b8a880');
+    jaw.addColorStop(1, '#4a3a28');
     fillPolygon(
         context,
         [
-            [skullX - skull * 0.55, table - skull * 0.2],
-            [skullX + skull * 0.55, table - skull * 0.2],
-            [skullX + skull * 0.4, table + 2],
-            [skullX - skull * 0.4, table + 2],
+            [skullX - skull * 0.52, table - skull * 0.42],
+            [skullX + skull * 0.52, table - skull * 0.42],
+            [skullX + skull * 0.42, table + 2],
+            [skullX + skull * 0.1, table + skull * 0.04],
+            [skullX - skull * 0.3, table + 2],
         ],
-        bone,
+        jaw,
     );
-    for (const side of [-1, 1])
+    fillEllipse(context, [skullX, table - skull * 1.02], [skull * 0.92, skull * 1.02], bone);
+    fillEllipse(
+        context,
+        [skullX - skull * 0.3, table - skull * 1.35],
+        [skull * 0.35, skull * 0.3],
+        'rgba(255, 248, 225, 0.35)',
+    );
+    for (const side of [-1, 1]) {
         fillEllipse(
             context,
             [skullX + side * skull * 0.38, table - skull * 0.9],
-            [skull * 0.22, skull * 0.26],
+            [skull * 0.24, skull * 0.27],
             '#0b0805',
         );
+        fillEllipse(
+            context,
+            [skullX + side * skull * 0.62, table - skull * 0.62],
+            [skull * 0.13, skull * 0.16],
+            'rgba(60, 44, 26, 0.55)',
+        );
+    }
     fillPolygon(
         context,
         [
-            [skullX, table - skull * 0.7],
-            [skullX - skull * 0.08, table - skull * 0.45],
-            [skullX + skull * 0.08, table - skull * 0.45],
+            [skullX, table - skull * 0.72],
+            [skullX - skull * 0.1, table - skull * 0.42],
+            [skullX + skull * 0.1, table - skull * 0.42],
         ],
         '#1a120a',
     );
-    context.fillStyle = '#2a1e12';
-    for (let tooth = -3; tooth <= 3; tooth++)
-        context.fillRect(skullX + tooth * skull * 0.1 - 1, table - skull * 0.28, 2, skull * 0.2);
+    context.fillStyle = '#e8dcb8';
+    for (let tooth = -4; tooth <= 4; tooth++)
+        context.fillRect(skullX + tooth * skull * 0.095 - 2, table - skull * 0.4, skull * 0.08, skull * 0.16);
+    context.fillStyle = 'rgba(30, 20, 10, 0.6)';
+    for (let tooth = -4; tooth <= 4; tooth++)
+        context.fillRect(skullX + tooth * skull * 0.095 + skull * 0.05, table - skull * 0.4, 1.2, skull * 0.16);
     const fruits = ['#c4301e', '#d9a52a', '#7a9a2c', '#7a2a5c'];
     for (let fruit = 0; fruit < random.integer(3, 5); fruit++) {
         const radius = width * random.range(0.035, 0.06);
@@ -331,27 +353,30 @@ export const paintBlackFigures: Painter = (context, random, width, height) => {
         [1, '#16110c'],
     ]);
     context.fillRect(0, 0, width, height);
-    context.fillStyle = '#1a1612';
-    context.fillRect(0, height * 0.72, width, height * 0.28);
-    for (let body = 0; body < random.integer(4, 6); body++) {
-        const x = width * random.range(0.12, 0.88);
-        const y = height * random.range(0.48, 0.8);
-        const size = height * random.range(0.2, 0.34);
-        context.fillStyle = random.pick(['#4a3c2c', '#3c3226', '#4c4236', '#34322e']);
-        blobPath(context, random, [x, y], [size * 0.6, size * 0.8], 0.25);
+    const huddle = width * random.range(0.35, 0.65);
+    glow(context, [huddle, height * 0.45], width * 0.5, [190, 150, 100], 0.35);
+    const people = random.integer(4, 7);
+    for (let person = 0; person < people; person++) {
+        const x = huddle + random.range(-0.3, 0.3) * width;
+        const y = height * random.range(0.55, 0.95);
+        const size = height * random.range(0.25, 0.4);
+        const mass = context.createRadialGradient(x - size * 0.2, y - size * 0.6, 1, x, y, size);
+        mass.addColorStop(0, random.pick(['#4a3a2a', '#3a3028']));
+        mass.addColorStop(1, '#0c0907');
+        context.fillStyle = mass;
+        blobPath(context, random, [x, y], [size * 0.55, size * 0.8], 0.22);
         context.fill();
-        const smudge = context.createRadialGradient(x, y - size * 0.62, 0, x, y - size * 0.62, size * 0.2);
-        smudge.addColorStop(0, `rgba(225, 200, 155, ${random.range(0.8, 1)})`);
-        smudge.addColorStop(1, 'rgba(190, 170, 130, 0)');
-        context.fillStyle = smudge;
-        context.fillRect(x - size * 0.2, y - size * 0.85, size * 0.4, size * 0.4);
-        context.fillStyle = '#080605';
-        for (const side of [-1, 1])
-            fillEllipse(context, [x + side * size * 0.06, y - size * 0.64], [size * 0.025, size * 0.04], '#080605');
-        fillEllipse(context, [x, y - size * 0.55], [size * 0.04, size * 0.025], '#0a0807');
+        if (person < 3 || random.chance(0.3))
+            paintFace(context, [x, y - size * 0.66], size * 0.28, {
+                skin: random.pick(['#d8b890', '#c8a078']),
+                light: x < huddle ? 1 : -1,
+                age: random.range(0.2, 1),
+                hair: '#1a140e',
+                cap: random.chance(0.4) ? '#16110c' : undefined,
+            });
+        else fillEllipse(context, [x, y - size * 0.66], [size * 0.06, size * 0.08], 'rgba(120, 100, 76, 0.35)');
     }
-    glow(context, [width * random.range(0.2, 0.8), height * 0.3], width * 0.6, [170, 140, 95], 0.4);
-    vignette(context, width, height, 0.5);
+    vignette(context, width, height, 0.55);
 };
 
 const bareTree = (

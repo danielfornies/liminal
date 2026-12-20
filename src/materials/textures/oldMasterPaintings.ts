@@ -545,7 +545,7 @@ export const paintHorse: Painter = (context, random, width, height) => {
     for (let post = 0; post < 8; post++)
         context.fillRect(width * (0.02 + post * 0.13), horizon + height * 0.02, 5, height * 0.1);
     context.fillRect(0, horizon + height * 0.05, width, 3);
-    const herd = random.integer(1, 3);
+    const herd = random.integer(1, 2);
     for (let animal = 0; animal < herd; animal++)
         drawHorse(
             context,
@@ -555,12 +555,12 @@ export const paintHorse: Painter = (context, random, width, height) => {
             (height * random.range(0.42, 0.6)) / (1 + animal * 0.2),
             random.pick(['#e4ddd0', '#7a4a2a', '#2a2018', '#a07a50']),
             {
-                pose: random.pick(['stand', 'graze', 'graze'] as const),
+                pose: random.pick(['stand', 'stand', 'graze'] as const),
                 facing: random.pick([-1, 1] as const),
             },
         );
     if (random.chance(0.4))
-        paintBody(context, random, width * random.range(0.1, 0.9), horizon + height * 0.28, height * 0.34, {
+        paintBody(context, random, width * 0.9, horizon + height * 0.3, height * 0.34, {
             skin: '#c8a888',
             cloth: '#3a2a22',
             pose: 'stand',

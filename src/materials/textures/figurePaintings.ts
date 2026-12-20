@@ -72,41 +72,38 @@ export const paintMythology: Painter = (context, random, width, height) => {
     context.quadraticCurveTo(width * 0.5, height * 0.58, width, height * 0.7);
     context.lineTo(width, height);
     context.fill();
-    const count = random.integer(5, 8);
+    const count = random.integer(7, 10);
     const cloths = ['#8a2a24', '#2a3a5a', '#8a6a2a', '#3a5a3a', '#c8bca4'];
-    const figures = Array.from({ length: count }, () => ({
-        depth: random.range(0, 1),
-        x: random.range(0.12, 0.88),
+    const centre = random.range(0.4, 0.6);
+    const figures = Array.from({ length: count }, (_, index) => ({
+        depth: index < 3 ? random.range(0.5, 1) : random.range(0, 0.8),
+        x: index < 3 ? centre + (index - 1) * random.range(0.12, 0.17) : random.range(0.06, 0.94),
+        lit: index < 3,
     })).sort((a, b) => a.depth - b.depth);
-    for (const { depth, x } of figures) {
+    for (const { depth, x, lit } of figures) {
         paintBody(
             context,
             random,
             width * x,
             height * (0.8 + depth * 0.18),
-            height * (0.4 + depth * 0.2) * random.range(0.9, 1.1),
+            height * (0.4 + depth * 0.22) * random.range(0.92, 1.08),
             {
                 skin: random.pick(flesh),
                 cloth: random.pick(cloths),
                 sash: random.pick(cloths),
                 hair: random.pick(hairs),
-                pose: random.pick(['reach', 'lean', 'lean', 'point', 'kneel', 'arms-up'] as const),
-                light: x < 0.5 ? 1 : -1,
-                robe: random.chance(0.25) ? 0.2 : random.range(0.85, 1),
-                haze: (1 - depth) * 0.3,
+                pose: random.pick(
+                    lit ? (['reach', 'lean', 'kneel', 'point'] as const) : (['stand', 'lean', 'kneel'] as const),
+                ),
+                light: x < centre ? 1 : -1,
+                robe: lit ? random.range(0.1, 0.9) : random.range(0.85, 1),
+                haze: lit ? 0 : 0.12,
+                dark: lit ? 0 : random.range(0.55, 0.9),
             },
         );
     }
-    // A great swag of cloth blown across the sky.
-    const swag = random.pick(cloths);
-    context.fillStyle = shade(swag, 0.1, 0.85);
-    context.beginPath();
-    context.moveTo(0, height * 0.1);
-    context.bezierCurveTo(width * 0.3, height * 0.3, width * 0.5, 0, width, height * 0.18);
-    context.lineTo(width, height * 0.3);
-    context.bezierCurveTo(width * 0.6, height * 0.16, width * 0.3, height * 0.42, 0, height * 0.24);
-    context.fill();
-    vignette(context, width, height, 0.5);
+    glow(context, [width * centre, height * 0.5], width * 0.35, [255, 200, 140], 0.18);
+    vignette(context, width, height, 0.7);
 };
 
 /** Black-clad sitters in ruffs about a table in a dark hall, each face a pale lamp, hands showing. */
@@ -427,13 +424,13 @@ export const paintBaroque: Painter = (context, random, width, height) => {
     ]);
     context.fillRect(0, height * 0.62, width, height * 0.38);
     const cloths = ['#8a2a24', '#7a1a18', '#2a3a5a', '#8a6a2a', '#2a4a30', '#c8bca4', '#5a2a4a'];
-    const figures: { depth: number; x: number }[] = Array.from({ length: random.integer(14, 19) }, () => ({
-        depth: random.range(0, 1),
-        x: random.range(0.05, 0.95),
-    }));
-    figures.sort((a, b) => a.depth - b.depth);
-    for (const { depth, x } of figures) {
-        const centred = 1 - Math.min(1, Math.abs(x - lx / width) * 2.4);
+    const lit = lx / width;
+    const figures = Array.from({ length: random.integer(14, 19) }, (_, index) => ({
+        depth: index < 3 ? random.range(0.55, 1) : random.range(0, 1),
+        x: index < 3 ? lit + (index - 1) * random.range(0.1, 0.16) : random.range(0.05, 0.95),
+        centred: index < 3,
+    })).sort((a, b) => a.depth - b.depth);
+    for (const { depth, x, centred } of figures) {
         const tall = height * (0.22 + depth * 0.5);
         paintBody(context, random, width * x, height * (0.66 + depth * 0.3), tall, {
             skin: random.pick(flesh),
@@ -441,21 +438,21 @@ export const paintBaroque: Painter = (context, random, width, height) => {
             sash: random.chance(0.6) ? random.pick(cloths) : undefined,
             hair: random.pick(hairs),
             pose: random.pick(['reach', 'arms-up', 'lean', 'point', 'kneel', 'stand'] as const),
-            light: x < lx / width ? 1 : -1,
-            robe: random.range(0.85, 1),
-            haze: Math.max(0, 0.38 - depth * 0.4) * (1 - centred * 0.5),
+            light: x < lit ? 1 : -1,
+            robe: centred ? random.range(0.3, 0.9) : random.range(0.85, 1),
+            haze: centred ? 0 : 0.12,
+            dark: centred ? 0 : Math.min(0.92, 0.45 + Math.abs(x - lit) * 1.2 + (1 - depth) * 0.2),
         });
     }
-    for (const [x, rider] of [
-        [random.range(0.16, 0.3), true],
-        [random.range(0.7, 0.84), false],
-    ] as const) {
-        const size = height * random.range(0.34, 0.44);
-        drawHorse(context, random, width * x, height * 0.86, size, random.pick(['#ece4d4', '#8a5a34', '#c8c0b0']), {
-            pose: rider ? 'rear' : 'gallop',
-            facing: rider ? 1 : -1,
-        });
-    }
+    drawHorse(
+        context,
+        random,
+        width * Math.max(0.2, lit - 0.2),
+        height * 0.9,
+        height * 0.62,
+        random.pick(['#ece4d4', '#c8c0b0']),
+        { pose: random.pick(['rear', 'stand'] as const), facing: random.pick([-1, 1] as const) },
+    );
     // Banners and lances raked across the storm.
     context.strokeStyle = '#1c1812';
     context.lineWidth = 4.5;
@@ -475,7 +472,7 @@ export const paintBaroque: Painter = (context, random, width, height) => {
         ],
         '#a22a22',
     );
-    vignette(context, width, height, 0.6);
+    vignette(context, width, height, 0.7);
 };
 
 /** A cavalry clash under smoke: riders on rearing and galloping horses, lances raked across the sky, a flag still up. */
@@ -517,7 +514,7 @@ export const paintBattle: Painter = (context, random, width, height) => {
         ],
         '#a22a22',
     );
-    const horses = random.integer(5, 8);
+    const horses = random.integer(3, 5);
     const coats = ['#e4dcc8', '#4a2e1a', '#2a2018', '#8a5a34', '#b8b0a0'];
     const mounted = Array.from({ length: horses }, () => random.range(0, 1)).sort((a, b) => a - b);
     for (const depth of mounted) {
@@ -528,7 +525,7 @@ export const paintBattle: Painter = (context, random, width, height) => {
             pose: random.chance(0.4) ? 'rear' : 'gallop',
             facing,
         });
-        paintBody(context, random, x + facing * size * 0.05, ground - size * 0.5, size * 0.7, {
+        paintBody(context, random, x + facing * size * 0.02, ground - size * 0.62, size * 0.62, {
             skin: '#c8a080',
             cloth: random.pick(['#1a1816', '#5a1a1a', '#2a3a5a', '#7a6a4a']),
             pose: random.pick(['arms-up', 'point'] as const),
