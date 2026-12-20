@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 20 December 2026, 23:03
+
+- Walk the main dream through every family in one long walk of an hour or two, keep one world at a time, start each place at the height you arrive at, and always leave something strange at the end of a dead end
+
 ## 20 December 2026, 22:53
 
 - Wear the polished concrete and terrazzo floors with the scuffs and scratches of years of feet, and let stains, worn patches, dry grass and moss lie where they fall instead of coming back on a grid
