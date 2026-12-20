@@ -13,6 +13,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `lightField/` | Baked spread of every fixture's light through the rooms, with one bounce off every surface, and the wall map that stops it |
 | `FixtureLights.ts`, `SpotLights.ts` | Real point lights for the nearest fixtures, and light in shapes: shafts, cones, pools and fans |
 | `PointReach.ts` | How far each point light gets past the walls, drawn once a frame into a tile around the lamp |
+| `ContactShadows.ts` | The small shadows furniture throws under the lamps that light the view, found in each frame's depth |
 | `PlanarReflection.ts`, `WaterRipples.ts` | The floor's one shared reflection, and the water's ripples, splashes and the wake of a wader |
 | `weather/` | Wind, the weather laid over the air, lightning, particles, the cover map, rain splashes, pool mist, swinging lamps |
 | `Glimpse.ts` | The figure at the edge of sight |
@@ -39,6 +40,9 @@ does not. `PostProcessing.ts` builds each frame as one node pipeline:
    frame before;
 4. bloom of the light above a soft knee, gathered at half the picture's size, then tone mapping;
 5. the far distance blurred (`DistanceBlur.ts`), then the film grade (`filmGrade.ts`).
+
+After the frame, the small shadows under the lamps are found in its depth for the next frame
+(`ContactShadows.ts`, see Light and air).
 
 A shader met for the first time mid-frame compiles there and then, and the view freezes until it is done.
 So nothing new is drawn before its shaders are ready (`ShaderWarmer.ts`):
@@ -182,6 +186,16 @@ Point lights read that map once a texel, not once a pixel. Each frame `PointReac
 each lamp (`wallsBetween` in `materials/nodes/walls.ts`) into a tile as wide as the lamp reaches, and every
 surface looks its light up there. The tiles follow the order the point lights were added to the scene, which
 is the order three.js lights them in, so a new point light must not cast shadows or come before them.
+
+Furniture casts small shadows of its own under the lamps that light the view (`ContactShadows.ts`): on the
+floor along the foot of a partition, under a chair, beside a bed. Each frame a ray from every pixel walks
+about a metre towards each of the three lamps that light the view most, through that frame's depth:
+
+- whatever it passes behind shades the pixel, fully right against the surface and less further along;
+- the next frame's surfaces read the shadow where they stood in this one, and dim both that lamp's light and
+  part of the light field's fill (`contactConfig.fill`), which lets furniture pass;
+- a surface turned from a lamp, or hidden a frame ago, takes no shadow from it;
+- the shadows fade out between 14 and 22 m, and the `contactShadows` quality setting turns them off.
 
 A pixel a lamp does not reach, out of its range or behind a wall, skips that lamp's shading altogether
 (`SurfaceLightingModel.direct` in `materials/surfaceMaterial.ts`), where three.js would shade every lamp at every pixel.

@@ -5,6 +5,8 @@ export type QualityPreset = {
     maxPixels: number;
     shadowMapSize: number;
     ambientOcclusion: boolean;
+    /** Whether the strongest lamps throw small shadows past furniture (see `ContactShadows`). */
+    contactShadows: boolean;
     msaaSamples: number;
     /** Reflection resolution as a fraction of the screen's. */
     reflectionScale: number;
@@ -37,6 +39,7 @@ export const qualityPresets = {
         maxPixels: Number.POSITIVE_INFINITY,
         shadowMapSize: 4096,
         ambientOcclusion: true,
+        contactShadows: true,
         msaaSamples: 4,
         reflectionScale: 0.5,
         pointLights: 8,
@@ -50,6 +53,7 @@ export const qualityPresets = {
         maxPixels: 1920 * 1080,
         shadowMapSize: 2048,
         ambientOcclusion: true,
+        contactShadows: true,
         msaaSamples: 2,
         reflectionScale: 0.4,
         pointLights: 6,
@@ -63,6 +67,7 @@ export const qualityPresets = {
         maxPixels: 1280 * 900,
         shadowMapSize: 1024,
         ambientOcclusion: false,
+        contactShadows: false,
         msaaSamples: 0,
         reflectionScale: 0.3,
         pointLights: 4,

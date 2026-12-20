@@ -21,6 +21,9 @@ export const spotCount = 16;
 /** Point lights whose reach past walls is drawn ahead of the frame. */
 export const pointReachCount = 8;
 
+/** The point lights that throw small shadows past what stands near a surface at once: see `ContactShadows`. */
+export const contactShadowLights = 3;
+
 /** How many ripples the water remembers at once. */
 export const rippleCount = 32;
 
@@ -114,6 +117,21 @@ export const createSharedUniforms = () => ({
     u_pointReach: texture(placeholder([0, 0, 0, 0])),
     /** Each point light's tile: its world `x`, `z`, the half width it covers in metres, and 1 once drawn. */
     u_pointReachTiles: sharedArray(Array.from({ length: pointReachCount }, () => new Vector4())),
+    /**
+     * How much of each of the point lights chosen for them is shadowed at each point of the last frame's view, in
+     * `r`, `g`, `b`, and how far off that point lay along the view, in `a`: see `ContactShadows`.
+     */
+    u_contactMask: texture(placeholder([0, 0, 0, 0])),
+    /** Which channel of `u_contactMask` holds each point light's shadows, by its tile index; -1 for none. */
+    u_contactChannels: uniformArray<'float'>(new Array<number>(pointReachCount).fill(-1), 'float').setGroup(
+        renderGroup,
+    ),
+    /** How much of the light field's fill each channel of `u_contactMask` takes away where it shadows. */
+    u_contactFill: sharedVector3(new Vector3()),
+    /** World position to the last frame's clip space, which `u_contactMask` covers. */
+    u_contactViewProjection: sharedMatrix(new Matrix4()),
+    /** How dark those shadows fall, from 0 to 1; 0 until the first is found, and while they are off. */
+    u_contactStrength: sharedNumber(0),
     /** The spots nearest the player, four vectors each: see `SpotLights`. */
     u_spots: sharedArray(Array.from({ length: spotCount * 4 }, () => new Vector4(0, 0, 0, -1))),
     /** The air around the player, layer by layer: see `AtmosphereMap`. */

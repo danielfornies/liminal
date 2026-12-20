@@ -101,7 +101,8 @@ steps three.js builds a material in:
 - the grain, then condensation and the rain on whatever it reaches (soaking, puddles, rings, rivulets), in
   the normal and roughness (`nodes/grain.ts`, `nodes/wetness.ts`);
 - its own lighting model: the sun through the air of the surface's own place, point lights stopped by the
-  walls (`nodes/spots.ts`, `pointReach`), the sky and ground fill, the light field, spots and fans;
+  walls (`nodes/spots.ts`, `pointReach`) and shaded by what stands near (`nodes/contactShade.ts`), the sky
+  and ground fill, the light field, spots and fans;
 - caustics and the floor's mirror, then the haze before it (`nodes/air.ts`), in the output.
 
 `HazedMaterial` is the plain, unlit material that glowing things are drawn with, hazed the same way.

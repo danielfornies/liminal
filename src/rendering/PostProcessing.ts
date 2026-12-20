@@ -17,6 +17,7 @@ import {
     vec4,
 } from 'three/tsl';
 import {
+    type DepthTexture,
     HalfFloatType,
     type Node,
     type PerspectiveCamera,
@@ -153,6 +154,13 @@ export class PostProcessing {
     /** The scene's own pass, for compiling shaders ahead of the frame (see `ShaderWarmer`). */
     get scene(): ScenePass {
         return { target: this.scenePass.renderTarget, camera: this.camera };
+    }
+
+    /** The depth of the frame last drawn, for whatever reads it after the frame (see `ContactShadows`). */
+    get depth(): DepthTexture {
+        const { depthTexture } = this.scenePass.renderTarget;
+        if (!depthTexture) throw new Error('The scene pass draws no depth');
+        return depthTexture;
     }
 
     set ambientOcclusionVisible(visible: boolean) {

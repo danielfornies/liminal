@@ -26,6 +26,7 @@ import { Repose } from './player/Repose';
 import { type EyePose, type EyeSequence, fallingAsleep, wakingUp } from './player/sleep';
 import { AtmosphereRig } from './rendering/AtmosphereRig';
 import type { AtmosphereWorld } from './rendering/atmosphere/atmosphereBlend';
+import { ContactShadows } from './rendering/ContactShadows';
 import { FixtureLights } from './rendering/FixtureLights';
 import { Glimpse } from './rendering/Glimpse';
 import { LightField } from './rendering/lightField/LightField';
@@ -178,6 +179,7 @@ export class App {
     private weatherState: WeatherState = 'clear';
     private readonly lightField: LightField;
     private readonly pointReach: PointReach;
+    private readonly contactShadows: ContactShadows;
     private readonly reflection: PlanarReflection;
     private readonly post: PostProcessing;
     private readonly shaders: ShaderWarmer;
@@ -269,6 +271,8 @@ export class App {
             albedo: (key) => this.library.albedo(key),
         });
         this.pointReach = new PointReach(this.renderer, this.shared, this.fixtureLights.lights);
+        this.contactShadows = new ContactShadows(this.renderer, this.shared, this.fixtureLights.lights);
+        this.contactShadows.enabled = preset.contactShadows;
         this.reflection = new PlanarReflection(this.renderer, this.shared, preset.reflectionScale, 0, airLayer);
         this.post = new PostProcessing(this.renderer, this.scene, this.camera, preset);
         this.shaders = new ShaderWarmer(this.renderer, this.scene, () => [this.post.scene, this.reflection.pass]);
@@ -523,6 +527,7 @@ export class App {
         this.camera.aspect = width / height;
         this.camera.updateProjectionMatrix();
         this.reflection.setSize(width * pixelRatio, height * pixelRatio, qualityPresets[this.quality].reflectionScale);
+        this.contactShadows.setSize(width * pixelRatio, height * pixelRatio);
     }
 
     private toggleMusic(): void {
@@ -535,6 +540,7 @@ export class App {
         this.quality = nextQualityLevel(this.quality);
         localStorage.setItem(qualityStorageKey, this.quality);
         this.post.ambientOcclusionVisible = qualityPresets[this.quality].ambientOcclusion;
+        this.contactShadows.enabled = qualityPresets[this.quality].contactShadows;
         this.resize();
         this.toast.show(`Graphics: ${this.quality}. Shadows and lights follow on reload.`);
     }
@@ -723,6 +729,7 @@ export class App {
             heat: this.atmosphere.heat,
             dread: this.uneaseEffects.dread,
         });
+        this.contactShadows.update(this.post.depth, this.camera);
         document.body.dataset.frames = String(Number(document.body.dataset.frames ?? 0) + 1);
     }
 

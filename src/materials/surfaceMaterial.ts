@@ -54,6 +54,7 @@ import { windGustAt } from '../rendering/weather/wind';
 import type { StandardSpec } from './materialSpec';
 import { airChannel, applyAtmosphericFog, atmosphereLayer, sampleLightField } from './nodes/air';
 import { causticPattern } from './nodes/caustics';
+import { contactFillThrough, contactLightThrough, contactShadowsAt } from './nodes/contactShade';
 import { fanOpening } from './nodes/fan';
 import { grainOn } from './nodes/grain';
 import { type LavaFlow, lavaColor } from './nodes/lava';
@@ -75,6 +76,8 @@ type Finish = {
     /** The surface's own normal, without bumps, in world space. */
     surfaceNormal: Node<'vec3'>;
     rainGloss: Node<'float'>;
+    /** The small shadows of the lamps that light the view most (see `contactShadowsAt`). */
+    contactShadows: Node<'vec3'>;
 };
 
 /** Light that soaks into a surface and comes out tinted `color` on its shadowed side. */
@@ -128,6 +131,8 @@ class SurfaceLightingModel extends PhysicalLightingModel {
             positionWorld,
             normalWorld,
         ).toVar();
+        // The lamps that light the view most also throw small shadows past what stands near the surface.
+        reach.mulAssign(contactLightThrough(this.shared, index, this.surfaceFinish.contactShadows));
         // Most lamps reach only a part of the view: skip the rest rather than shade every lamp at every pixel.
         If(reach.greaterThan(0), () => {
             this.shine({ ...input, lightColor: colourOf(input).mul(reach) }, builder);
@@ -166,7 +171,9 @@ class SurfaceLightingModel extends PhysicalLightingModel {
         radiance.mulAssign(airSky.a);
         // Sampled a little off the surface, so a wall reads the room it faces rather than the one behind it.
         const field = sampleLightField(shared, positionWorld.add(normalWorld.mul(0.6))).toVar();
-        irradiance.assign(irradiance.mul(field.a).add(field.rgb));
+        irradiance.assign(
+            irradiance.mul(field.a).add(field.rgb.mul(contactFillThrough(shared, finish.contactShadows))),
+        );
         iblIrradiance.mulAssign(field.a);
         radiance.mulAssign(mix(1, field.a, 0.9));
 
@@ -337,7 +344,12 @@ class Surface {
         roughness.assign(getRoughness({ roughness: finishedRoughness }));
         const normal = wet.normal.toVar();
         replaceNormal(builder, normal);
-        this.finish = { roughness: finishedRoughness, surfaceNormal, rainGloss: wet.rainGloss };
+        this.finish = {
+            roughness: finishedRoughness,
+            surfaceNormal,
+            rainGloss: wet.rainGloss,
+            contactShadows: contactShadowsAt(shared, positionWorld).toVar(),
+        };
     }
 
     lightingModel(flags?: ConstructorParameters<typeof PhysicalLightingModel>): PhysicalLightingModel {
