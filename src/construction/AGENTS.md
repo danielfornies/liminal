@@ -36,6 +36,10 @@ directory holds the pieces it is made from.
 - **Scale curves with the quality.** `MeshBatcher` scales its curve segments by the quality preset's
   `geometryDetail`, and caches prepared shapes, since rooms repeat the same chair or cabinet dozens of times.
   Use its primitives instead of building `BufferGeometry` by hand.
+- **Draw a prop's finer parts in `context.withDetail`.** Seams, handles, screws, labels and wear draw from a
+  stream of their own, seeded by where the prop stands, so adding them never moves anything the room builds
+  after, even in a room already visited. With `fine`, the smallest are drawn only from `geometryDetail` 1 up,
+  so the low preset skips them. Inside, call `context.random`, never a `random` taken from the context before.
 - **Colliders go with what stops a body.** `addWallCollider` is for walls, which also stop the light of lamps
   behind them. `addBoxCollider` is for furniture. A collider may carry a span `{ bottom, top }`, so it stops
   only bodies at its height.
