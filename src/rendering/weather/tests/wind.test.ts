@@ -1,4 +1,4 @@
-import { gustAt, gustAtPoint, gustGlsl, showerAt, windConfig, windDirectionAt, windSpeedAt } from '../wind';
+import { gustAt, gustAtPoint, showerAt, windConfig, windDirectionAt, windSpeedAt } from '../wind';
 
 const minutes = (count: number) => Array.from({ length: count * 600 }, (_, index) => index / 10);
 
@@ -55,12 +55,5 @@ describe('wind and showers', () => {
         expect(Math.max(...showers) - Math.min(...showers)).toBeGreaterThan(0.4);
         const steepest = Math.max(...showers.slice(1).map((shower, index) => Math.abs(shower - showers[index])));
         expect(steepest).toBeLessThan(0.005);
-    });
-
-    test('the shaders gust from the same waves as the sound', () => {
-        expect(gustGlsl).toContain('float windGust(float t)');
-        expect(gustGlsl).toContain('0.32 * sin(0.093 * t + 0.7)');
-        expect(gustGlsl).toContain(`/ ${windConfig.gustSpeed.toFixed(1)}`);
-        expect(gustGlsl).not.toMatch(/[^.\d]\d+ \*/);
     });
 });

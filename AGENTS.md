@@ -38,7 +38,7 @@ commit to the live site. Never push to `main` unless the user asked for it.
 | `src/design/archetypes/` | Room recipes, one file per place | [`src/design/archetypes/AGENTS.md`](src/design/archetypes/AGENTS.md) |
 | `src/world/` | `WorldLayout` (the plan), saves, `ChunkStreamer`, physics, doors at runtime, unease at runtime | [`src/design/AGENTS.md`](src/design/AGENTS.md) |
 | `src/construction/` | Chunk building: `ChunkContext`, `MeshBatcher`, shell, elements, props, floor plans | [`src/construction/AGENTS.md`](src/construction/AGENTS.md) |
-| `src/materials/` | Material catalog, procedural textures, GLSL patches, water | [`src/materials/AGENTS.md`](src/materials/AGENTS.md) |
+| `src/materials/` | Material catalog, procedural textures, node materials, water | [`src/materials/AGENTS.md`](src/materials/AGENTS.md) |
 | `src/rendering/` | Atmosphere, light field, spots, reflection, weather, post-processing | [`src/rendering/AGENTS.md`](src/rendering/AGENTS.md) |
 | `src/audio/` | Procedural ambience, footsteps, doors, dread, the music director | [`src/audio/AGENTS.md`](src/audio/AGENTS.md) |
 | `src/player/` | Input, controller, stamina, wet feet, sitting, waking up | |

@@ -5,17 +5,16 @@ import {
     LinearMipmapLinearFilter,
     Matrix4,
     Mesh,
-    MeshStandardMaterial,
     type Object3D,
     PerspectiveCamera,
     Plane,
+    RenderTarget,
     type Scene,
     Sphere,
     Vector3,
     Vector4,
-    type WebGLRenderer,
-    WebGLRenderTarget,
 } from 'three';
+import { MeshStandardNodeMaterial, type WebGPURenderer } from 'three/webgpu';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 
 const textureBias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
@@ -31,7 +30,7 @@ const reflectionCut = { reachMeters: 32, smallestShare: 0.025 } as const;
 
 /** Whether a mesh too small for its distance may go: an opaque lit surface, rather than a lamp or glass. */
 const mayGoWhenSmall = ({ material }: Mesh): boolean =>
-    material instanceof MeshStandardMaterial && !material.transparent;
+    material instanceof MeshStandardNodeMaterial && !material.transparent;
 
 /**
  * One mirror image of the scene across the horizontal plane at `height`, shared by every floor and
@@ -39,7 +38,7 @@ const mayGoWhenSmall = ({ material }: Mesh): boolean =>
  * Reflective meshes live on their own layer, which the mirror camera does not render.
  */
 export class PlanarReflection {
-    private readonly target = new WebGLRenderTarget(1, 1, {
+    private readonly target = new RenderTarget(1, 1, {
         type: HalfFloatType,
         generateMipmaps: true,
         minFilter: LinearMipmapLinearFilter,
@@ -56,7 +55,7 @@ export class PlanarReflection {
     private readonly leftOut: Object3D[] = [];
 
     constructor(
-        private readonly renderer: WebGLRenderer,
+        private readonly renderer: WebGPURenderer,
         private readonly shared: SharedUniforms,
         private scale: number,
         /** World height of the mirror plane; it follows the floor the player stands on. */
@@ -65,6 +64,7 @@ export class PlanarReflection {
         extraLayer?: number,
     ) {
         shared.u_reflectionMap.value = this.target.texture;
+        this.mirrorCamera.coordinateSystem = renderer.coordinateSystem;
         if (extraLayer !== undefined) this.mirrorCamera.layers.enable(extraLayer);
     }
 
@@ -106,7 +106,10 @@ export class PlanarReflection {
         mirror.projectionMatrix.elements[12] *= -1;
     }
 
-    /** Clips everything below the mirror plane through the near plane (Lengyel's oblique frustum). */
+    /**
+     * Clips everything below the mirror plane through the near plane (Lengyel's oblique frustum), for a depth
+     * running from 0 at the near plane to 1 at the far one, as WebGPU's does.
+     */
     private applyObliqueClip(): void {
         const projection = this.mirrorCamera.projectionMatrix;
         this.clipPlane.set(new Vector3(0, 1, 0), -this.height).applyMatrix4(this.mirrorCamera.matrixWorldInverse);
@@ -123,18 +126,16 @@ export class PlanarReflection {
             -1,
             (1 + e[10]) / e[14],
         );
-        this.clipVector.multiplyScalar(2 / this.clipVector.dot(this.corner));
+        this.clipVector.multiplyScalar(1 / this.clipVector.dot(this.corner));
         e[2] = this.clipVector.x;
         e[6] = this.clipVector.y;
-        e[10] = this.clipVector.z + 1 - clipBias;
+        e[10] = this.clipVector.z - clipBias;
         e[14] = this.clipVector.w;
     }
 
     private render(scene: Scene): void {
         const { renderer } = this;
         const previousTarget = renderer.getRenderTarget();
-        const previousShadowUpdate = renderer.shadowMap.autoUpdate;
-        renderer.shadowMap.autoUpdate = false;
         renderer.setRenderTarget(this.target);
         renderer.clear();
         this.leaveOutDistant(scene);
@@ -142,7 +143,6 @@ export class PlanarReflection {
         for (const object of this.leftOut) object.visible = true;
         this.leftOut.length = 0;
         renderer.setRenderTarget(previousTarget);
-        renderer.shadowMap.autoUpdate = previousShadowUpdate;
     }
 
     /**

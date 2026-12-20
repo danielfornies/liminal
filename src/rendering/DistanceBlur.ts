@@ -1,18 +1,20 @@
+import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
 import {
-    type DepthTexture,
-    HalfFloatType,
-    LinearFilter,
-    NoBlending,
-    type PerspectiveCamera,
-    ShaderMaterial,
-    type Texture,
-    Vector2,
-    type WebGLRenderer,
-    WebGLRenderTarget,
-} from 'three';
-import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
+    Fn,
+    float,
+    perspectiveDepthToViewZ,
+    reference,
+    rtt,
+    screenSize,
+    select,
+    smoothstep,
+    uv,
+    vec2,
+    vec4,
+} from 'three/tsl';
+import type { Node, PerspectiveCamera, TextureNode } from 'three/webgpu';
 import { worldConfig } from '../design/worldConfig';
-import fullscreenVertex from './glsl/fullscreen.vert.glsl?raw';
+import { namedLoop } from '../materials/nodes/namedLoop';
 
 /**
  * How the distance softens. Nearer than `start` metres the view stays sharp. From there it blurs more and
@@ -26,156 +28,49 @@ export const distanceBlurConfig = {
     start: 10,
     end: (worldConfig.loadRadius + 0.75) * worldConfig.chunkSize,
     strength: 0.92,
-    spreadTexels: 2.5,
+    spreadTexels: 2.1,
 } as const;
 
 /** The blurred copy is drawn at this fraction of the screen's width and height. */
 const reduction = 4;
 
-/** Rounds of the separable blur, each one across and then down. */
-const rounds = 3;
-
-/**
- * A quarter-size copy of the view, each pixel weighted by how far off it is, and the weights in alpha.
- * Near things so never smear into the far ones round them.
- */
-const reduceFragment = `
-#include <packing>
-uniform sampler2D tDiffuse;
-uniform sampler2D tDepth;
-uniform vec2 u_sourceTexel;
-uniform float u_cameraNear;
-uniform float u_cameraFar;
-uniform float u_start;
-uniform float u_end;
-varying vec2 v_uv;
-
-float farness(vec2 uv) {
-    float depth = texture2D(tDepth, uv).r;
-    if (depth >= 1.0) return 1.0;
-    return smoothstep(u_start, u_end, -perspectiveDepthToViewZ(depth, u_cameraNear, u_cameraFar));
-}
-
-void main() {
-    vec4 sum = vec4(0.0);
-    for (int j = 0; j < 2; j++) {
-        for (int i = 0; i < 2; i++) {
-            // Each bilinear tap averages a 2×2 block of the source, so four cover the 4×4 this texel stands for.
-            vec2 uv = v_uv + (vec2(float(i), float(j)) - 0.5) * 2.0 * u_sourceTexel;
-            float weight = farness(uv);
-            sum += vec4(texture2D(tDiffuse, uv).rgb * weight, weight);
-        }
-    }
-    gl_FragColor = sum * 0.25;
-}`;
-
-/** A nine-tap Gaussian along `u_step`, weights and colour alike. */
-const blurFragment = `
-uniform sampler2D tSource;
-uniform vec2 u_step;
-varying vec2 v_uv;
-const float weights[5] = float[](0.2270270270, 0.1945945946, 0.1216216216, 0.0540540541, 0.0162162162);
-
-void main() {
-    vec4 sum = texture2D(tSource, v_uv) * weights[0];
-    for (int i = 1; i < 5; i++) {
-        vec2 offset = u_step * float(i);
-        sum += (texture2D(tSource, v_uv + offset) + texture2D(tSource, v_uv - offset)) * weights[i];
-    }
-    gl_FragColor = sum;
-}`;
-
-const quadMaterial = (fragmentShader: string, uniforms: ShaderMaterial['uniforms']) =>
-    new ShaderMaterial({
-        uniforms,
-        vertexShader: fullscreenVertex,
-        fragmentShader,
-        blending: NoBlending,
-        depthTest: false,
-        depthWrite: false,
-    });
-
-const reducedTarget = () =>
-    new WebGLRenderTarget(1, 1, {
-        type: HalfFloatType,
-        minFilter: LinearFilter,
-        magFilter: LinearFilter,
-        depthBuffer: false,
-    });
-
-const reducedSize = (pixels: number) => Math.max(1, Math.ceil(pixels / reduction));
+/** Metres from the eye to what a depth of the view at `depth` shows. */
+export const viewDistanceOf = (depth: Node<'float'>, camera: PerspectiveCamera): Node<'float'> =>
+    perspectiveDepthToViewZ(depth, reference('near', 'float', camera), reference('far', 'float', camera)).negate();
 
 /**
  * Blurs what is far from the eye into a soft, dreamlike haze, cheaply: a quarter-size copy of the far
- * part of the view, blurred, which the film grade mixes in by each pixel's distance (see
- * {@link distanceBlurConfig}). It leaves the view itself untouched.
+ * part of the view, each pixel weighted by how far off it is and the weights in alpha, so near things
+ * never smear into the far ones round them, then blurred. The film grade mixes it in by each pixel's
+ * distance (see {@link distanceBlurConfig}).
  */
-export class DistanceBlurPass extends Pass {
-    private readonly targets = [reducedTarget(), reducedTarget()] as const;
-    private readonly reduceMaterial: ShaderMaterial;
-    private readonly blurMaterial = quadMaterial(blurFragment, {
-        tSource: { value: null },
-        u_step: { value: new Vector2() },
-    });
-    private readonly reduce: FullScreenQuad;
-    private readonly blur = new FullScreenQuad(this.blurMaterial);
-
-    constructor(
-        private readonly camera: PerspectiveCamera,
-        sceneDepth: DepthTexture,
-    ) {
-        super();
-        this.needsSwap = false;
-        this.reduceMaterial = quadMaterial(reduceFragment, {
-            tDiffuse: { value: null },
-            tDepth: { value: sceneDepth },
-            u_sourceTexel: { value: new Vector2() },
-            u_cameraNear: { value: camera.near },
-            u_cameraFar: { value: camera.far },
-            u_start: { value: distanceBlurConfig.start },
-            u_end: { value: distanceBlurConfig.end },
+export const distanceBlur = (view: TextureNode, depth: TextureNode, camera: PerspectiveCamera): TextureNode => {
+    const farness = (at: Node<'vec2'>) => {
+        const sampled = depth.sample(at).level(float(0)).r;
+        const metres = viewDistanceOf(sampled, camera);
+        return select(
+            sampled.greaterThanEqual(1),
+            float(1),
+            smoothstep(distanceBlurConfig.start, distanceBlurConfig.end, metres),
+        );
+    };
+    const reduced = Fn(() => {
+        const sum = vec4(0).toVar();
+        // The source's texel: this copy is drawn at a quarter of its size.
+        const texel = vec2(1 / reduction).div(screenSize);
+        namedLoop('row', { start: 0, end: 2 }, (j) => {
+            namedLoop('column', { start: 0, end: 2 }, (i) => {
+                // Each bilinear tap averages a 2×2 block of the source, so four cover the 4×4 this texel stands for.
+                const at = uv().add(vec2(float(i), float(j)).sub(0.5).mul(2).mul(texel));
+                const weight = farness(at);
+                sum.addAssign(vec4(view.sample(at).level(float(0)).rgb.mul(weight), weight));
+            });
         });
-        this.reduce = new FullScreenQuad(this.reduceMaterial);
-    }
-
-    /** The blurred far view: colour weighted by farness in rgb, the weight in alpha. */
-    get texture(): Texture {
-        return this.targets[0].texture;
-    }
-
-    override setSize(width: number, height: number): void {
-        for (const target of this.targets) target.setSize(reducedSize(width), reducedSize(height));
-        this.reduceMaterial.uniforms.u_sourceTexel.value.set(1 / width, 1 / height);
-    }
-
-    override render(renderer: WebGLRenderer, _writeBuffer: WebGLRenderTarget, readBuffer: WebGLRenderTarget): void {
-        const reduce = this.reduceMaterial.uniforms;
-        reduce.tDiffuse.value = readBuffer.texture;
-        reduce.u_cameraNear.value = this.camera.near;
-        reduce.u_cameraFar.value = this.camera.far;
-        const [first, second] = this.targets;
-        renderer.setRenderTarget(first);
-        this.reduce.render(renderer);
-        const blur = this.blurMaterial.uniforms;
-        const spread = distanceBlurConfig.spreadTexels;
-        for (let round = 0; round < rounds; round++) {
-            for (const [source, target, x, y] of [
-                [first, second, 1, 0],
-                [second, first, 0, 1],
-            ] as const) {
-                blur.tSource.value = source.texture;
-                blur.u_step.value.set((x * spread) / source.width, (y * spread) / source.height);
-                renderer.setRenderTarget(target);
-                this.blur.render(renderer);
-            }
-        }
-    }
-
-    override dispose(): void {
-        for (const target of this.targets) target.dispose();
-        this.reduce.dispose();
-        this.blur.dispose();
-        this.reduceMaterial.dispose();
-        this.blurMaterial.dispose();
-    }
-}
+        return sum.mul(0.25);
+    })();
+    return gaussianBlur(
+        rtt(reduced, null, null, { resolutionScale: 1 / reduction }),
+        distanceBlurConfig.spreadTexels,
+        4,
+    ).getTextureNode();
+};

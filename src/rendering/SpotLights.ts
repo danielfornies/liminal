@@ -1,5 +1,5 @@
 import { Color, type Vector3, type Vector4 } from 'three';
-import type { SharedUniforms } from '../materials/sharedUniforms';
+import { type SharedUniforms, vectorsOf } from '../materials/sharedUniforms';
 import { lightColor, lightLevel } from '../shared/lightBehavior';
 import { smoothstep } from '../shared/math';
 import type { Spot } from '../types/lights';
@@ -47,7 +47,7 @@ export class SpotLights {
     private readonly color = new Color();
 
     constructor(private readonly shared: SharedUniforms) {
-        this.vectors = shared.u_spots.value;
+        this.vectors = vectorsOf(shared.u_spots);
     }
 
     /** Packs the spots nearest `eye`; `power`, from 0 to 1, dims those lamps light, as when the power fails. */

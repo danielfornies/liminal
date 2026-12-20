@@ -51,7 +51,7 @@ export type StandardSpec = Common & {
     puddles?: boolean;
     /** Leaves and fronds: how far, in metres, its highest parts sway where the wind reaches them. */
     sway?: number;
-    /** Afloat on the pool, riding its swell and ripples (see `afloat.vert.glsl`). */
+    /** Afloat on the pool, riding its swell and ripples (see `Surface.position` in `surfaceMaterial.ts`). */
     afloat?: boolean;
     /** A thin clear layer over the surface: a glaze, a lacquer, car paint. */
     clearcoat?: { amount: number; roughness: number };
@@ -79,7 +79,7 @@ export type EmissiveSpec = Common & {
     color: string;
     luminance: number;
     daylight?: boolean;
-    /** The face of a ventilation fan: its blades turn over the glow (see `fan.glsl`). */
+    /** The face of a ventilation fan: its blades turn over the glow (see `materials/nodes/fan.ts`). */
     fan?: boolean;
 };
 

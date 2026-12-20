@@ -61,23 +61,8 @@ export const particleChannels = Object.fromEntries(
     particleKinds.map((kind, index) => [kind, channels.particles + index]),
 ) as Record<ParticleKind, number>;
 
-/** Where a channel sits on the GPU: the texture layer, as a GLSL float, and the component within it. */
-export const glslChannel = (channel: number) => ({ layer: `${Math.floor(channel / 4)}.0`, component: channel % 4 });
-
-const rainOnGpu = glslChannel(particleChannels.rain);
-const windOnGpu = glslChannel(channels.wind);
-const openOnGpu = glslChannel(channels.open);
-
-/** GLSL: where the wind's reach and the open sky sit in the air's layers, for `atmosphere.pars.glsl` and the sway. */
-export const airChannelsGlsl = `#define AIR_WIND_LAYER ${windOnGpu.layer}
-#define AIR_WIND_COMPONENT ${windOnGpu.component}
-#define AIR_OPEN_LAYER ${openOnGpu.layer}
-#define AIR_OPEN_COMPONENT ${openOnGpu.component}`;
-
-/** GLSL: how thick the rain hangs at a world point, for the drops that ring puddles and pools. */
-export const rainGlsl = `float rainAt(vec2 position) {
-    return atmosphereLayer(position, ${rainOnGpu.layer})[${rainOnGpu.component}];
-}`;
+/** Where a channel sits on the GPU: the texture layer, and the component within it. */
+export const gpuChannel = (channel: number) => ({ layer: Math.floor(channel / 4), component: channel % 4 });
 
 const linear = (hex: string, scale = 1): [number, number, number] => {
     const color = new Color(hex);

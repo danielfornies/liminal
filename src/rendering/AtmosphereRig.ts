@@ -1,4 +1,5 @@
-import { type Camera, DirectionalLight, FogExp2, type Scene, Vector3, type WebGLRenderer } from 'three';
+import { type Camera, DirectionalLight, type Scene, Vector3 } from 'three';
+import type { WebGPURenderer } from 'three/webgpu';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { dampFactor } from '../shared/math';
 import type { Vec3 } from '../types/geometry';
@@ -43,7 +44,6 @@ const nearbySeconds = 0.25;
 export class AtmosphereRig {
     private readonly map: AtmosphereMap;
     private readonly sun = new DirectionalLight(0xffffff, 1);
-    private readonly fog = new FogExp2(0x000000, 0.02);
     private readonly adapted = new Float32Array(vectorLength);
     private readonly target = new Float32Array(vectorLength);
     private readonly sample = new Float32Array(vectorLength);
@@ -57,7 +57,7 @@ export class AtmosphereRig {
 
     constructor(
         private readonly scene: Scene,
-        private readonly renderer: WebGLRenderer,
+        private readonly renderer: WebGPURenderer,
         private readonly shared: SharedUniforms,
         shadowMapSize: number,
         world: AtmosphereWorld,
@@ -66,7 +66,6 @@ export class AtmosphereRig {
         this.map = new AtmosphereMap(shared, world);
         shared.u_sunDirection.value.copy(sunDirection);
         new SkyDome(scene, shared, skyLayer);
-        scene.fog = this.fog;
         scene.background = null;
         scene.environmentIntensity = 1;
         this.sun.castShadow = true;
@@ -157,7 +156,7 @@ export class AtmosphereRig {
             this.adapted[channels.exposure] * (weather ? weatherExposure(open, weather) : 1);
         // Glowing air fades by the haze where the eye is; solid surfaces march their own.
         const haze = this.adapted[channels.fogDensity];
-        this.fog.density = weather ? weatheredHazeDensity(haze, open, weather) : haze;
+        this.shared.u_fogDensity.value = weather ? weatheredHazeDensity(haze, open, weather) : haze;
         this.shadowStale = this.followFocus(position) || castersMoved || this.shadowStale;
         if (this.shadowStale && this.map.sunNearby) {
             this.sun.shadow.needsUpdate = true;
@@ -168,9 +167,11 @@ export class AtmosphereRig {
 
     /** Hands the sun's shadows to what reads them, such as beams the rock cuts, once they are first drawn. */
     private shareShadow(): void {
-        const depth = this.sun.shadow.map?.depthTexture ?? null;
+        const depth = this.sun.shadow.map?.depthTexture;
+        if (!depth) return;
+
         this.shared.u_sunShadow.value = depth;
-        if (depth) this.shared.u_sunShadowMatrix.value = this.sun.shadow.matrix;
+        this.shared.u_sunShadowMatrix.value = this.sun.shadow.matrix;
     }
 
     /** What the eye adapts to: the air where it stands and along where it looks. */

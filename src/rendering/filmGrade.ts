@@ -1,0 +1,194 @@
+import {
+    clamp,
+    cos,
+    dot,
+    Fn,
+    float,
+    floor,
+    fract,
+    If,
+    Loop,
+    length,
+    max,
+    min,
+    mix,
+    screenCoordinate,
+    screenSize,
+    sin,
+    smoothstep,
+    sqrt,
+    uniform,
+    uv,
+    vec2,
+    vec3,
+    vec4,
+} from 'three/tsl';
+import { type Node, type PerspectiveCamera, type TextureNode, Vector3 } from 'three/webgpu';
+import { distanceBlurConfig, viewDistanceOf } from './DistanceBlur';
+
+/**
+ * The look laid over every frame: a soft lens with faint colour fringes, warm halation round bright
+ * things, a faded print with lifted blacks, light film grain, colour a little softer than brightness as
+ * on tape, and colour posterised to 15 bits through an ordered dither, so the world reads as a
+ * half-remembered photograph rather than a clean render.
+ */
+const dream = {
+    softness: 0.4,
+    glow: 0.18,
+    fade: 0.55,
+    levels: 32,
+    chromaBleed: 0.6,
+} as const;
+
+const grainIntensity = 0.02;
+const vignetteIntensity = 0.55;
+const aberrationIntensity = 0.01;
+
+/** What changes from frame to frame: see `GradeSettings` in `PostProcessing.ts`. */
+export const createGradeUniforms = () => ({
+    seconds: uniform(0),
+    tint: uniform(new Vector3(1, 1, 1)),
+    /** The place's colour for its shadows and middle tones, fading out towards white. */
+    shade: uniform(new Vector3(1, 1, 1)),
+    underwater: uniform(0),
+    heat: uniform(0),
+    /** From 0 to 1: the dark closing in from the edges and the colour draining, in an uneasy moment. */
+    dread: uniform(0),
+});
+
+type GradeUniforms = ReturnType<typeof createGradeUniforms>;
+
+const lumaWeights = vec3(0.299, 0.587, 0.114);
+
+const hash = (position: Node<'vec2'>) => {
+    const p = fract(vec3(position.x, position.y, position.x).mul(0.1031)).toVar();
+    p.addAssign(dot(p, p.yzx.add(33.33)));
+    return fract(p.x.add(p.y).mul(p.z));
+};
+
+const bayer2 = (cell: Node<'vec2'>) => {
+    const at = floor(cell);
+    return fract(at.x.div(2).add(at.y.mul(at.y).mul(0.75)));
+};
+
+/** A 4×4 ordered dither threshold in [0, 1), the pattern of old consoles' 15-bit colour. */
+const bayer = (cell: Node<'vec2'>) => bayer2(cell.mul(0.5)).mul(0.25).add(bayer2(cell));
+
+/**
+ * The film grade over the tone-mapped `view`: soft focus, fringes, heat shimmer, the distance melting
+ * into `distant` (see `distanceBlur`), glow, the place's tint and shade, dread, a faded print, grain and
+ * a dithered posterise.
+ */
+export const filmGrade = (
+    view: TextureNode,
+    depth: TextureNode,
+    distant: TextureNode,
+    camera: PerspectiveCamera,
+    settings: GradeUniforms,
+): Node<'vec4'> =>
+    Fn(() => {
+        const { seconds, tint, shade, underwater, heat, dread } = settings;
+        const viewDistanceAt = (at: Node<'vec2'>) => viewDistanceOf(depth.sample(at).level(float(0)).r, camera);
+        // How big one pixel of the picture's texture is: the dither and grain keep the size they have on a
+        // screen about 540 pixels high, so they read as texture on any display.
+        const texel = max(1, floor(screenSize.y.div(540).add(0.5)));
+        const at = uv().toVar();
+        at.addAssign(
+            vec2(sin(at.y.mul(22).add(seconds.mul(2))), cos(at.x.mul(18).add(seconds.mul(1.7))))
+                .mul(0.004)
+                .mul(underwater),
+        );
+        // Heat rising off hot ground: far things, and the sky low over them, waver in fine ripples running
+        // upwards, while what is near the eye stays still. The picture's v runs down the screen.
+        If(heat.greaterThan(0.001), () => {
+            const far = smoothstep(7, 38, viewDistanceAt(uv()));
+            const ripple = vec2(at.x.mul(screenSize.x.div(screenSize.y)), float(1).sub(at.y)).mul(vec2(31, 47));
+            const rising = ripple.y.sub(seconds.mul(4.1));
+            const waver = vec2(
+                sin(rising.add(sin(ripple.x.mul(0.61).add(seconds.mul(0.9))).mul(1.7))),
+                sin(rising.mul(1.31).add(ripple.x.mul(0.37)).add(2)).mul(0.6),
+            );
+            at.addAssign(waver.mul(heat).mul(far).mul(float(2.2).div(screenSize.y)).mul(vec2(1, -1)));
+        });
+        const fromCentre = at.sub(0.5);
+        const radiusSquared = dot(fromCentre, fromCentre);
+        // Colour fringes, faint near the middle and growing towards the edges, as from a cheap lens.
+        const aberration = fromCentre.mul(radiusSquared.add(0.3)).mul(aberrationIntensity);
+        const sample = (point: Node<'vec2'>) => view.sample(point).level(float(0));
+        const sharp = vec3(sample(at.sub(aberration)).r, sample(at).g, sample(at.add(aberration)).b);
+
+        // Soft focus: a ring of taps around the pixel, wider towards the edges of the picture, as through an
+        // old lens with petroleum jelly at its rim.
+        const pixel = vec2(1).div(screenSize);
+        const reach = radiusSquared.mul(14).add(2).mul(texel);
+        const spin = hash(floor(screenCoordinate.xy.div(texel))).mul(6.2832);
+        const blur = vec3(0).toVar();
+        Loop(8, ({ i }) => {
+            const angle = spin.add(float(i).mul(2.3999));
+            const distance = reach.mul(sqrt(float(i).add(0.5).div(8)));
+            blur.addAssign(sample(at.add(vec2(cos(angle), sin(angle)).mul(distance).mul(pixel))).rgb);
+        });
+        blur.divAssign(8);
+        const edge = smoothstep(0.03, 0.3, radiusSquared);
+        const colour = mix(sharp, blur, edge.mul(0.88).add(0.12).mul(dream.softness)).toVar();
+
+        // Colour carried a little softer than brightness, as on tape: the blur's chroma under the sharp luma.
+        const softChroma = blur.sub(dot(blur, lumaWeights));
+        const sharpChroma = colour.sub(dot(colour, lumaWeights));
+        colour.addAssign(softChroma.sub(sharpChroma).mul(dream.chromaBleed));
+
+        // The distance melts into a soft haze: far things blur, the further the more, into the far things
+        // round them. The sky stays sharp.
+        const far = distant.sample(at).level(float(0));
+        const sceneDepth = depth.sample(at).level(float(0)).r;
+        const melt = smoothstep(distanceBlurConfig.start, distanceBlurConfig.end, viewDistanceOf(sceneDepth, camera))
+            .mul(distanceBlurConfig.strength)
+            .mul(sceneDepth.lessThan(1).and(far.a.greaterThan(1e-3)).select(1, 0));
+        colour.assign(mix(colour, far.rgb.div(max(far.a, 1e-3)), melt));
+
+        // Glow: the light parts of the blur screened over the picture, so bright things bleed into the air
+        // around them in a warm halo.
+        const bright = max(blur.sub(0.45), 0).div(0.55);
+        const halo = bright
+            .mul(bright)
+            .mul(vec3(1, 0.86, 0.74))
+            .mul(dream.glow);
+        colour.assign(float(1).sub(float(1).sub(colour).mul(float(1).sub(halo))));
+
+        colour.mulAssign(tint);
+        colour.mulAssign(mix(shade, vec3(1), smoothstep(0.1, 0.9, dot(colour, lumaWeights))));
+        colour.assign(mix(colour, colour.mul(vec3(0.35, 0.75, 0.85)).add(vec3(0, 0.05, 0.07)), underwater));
+        const vignette = smoothstep(
+            float(0.9).sub(dread.mul(0.3)),
+            float(0.25).sub(dread.mul(0.15)),
+            length(fromCentre.mul(vec2(1, 0.85))),
+        );
+        colour.mulAssign(mix(1, vignette, min(1, dread.mul(0.4).add(vignetteIntensity))));
+        colour.assign(mix(colour, vec3(dot(colour, lumaWeights)), dread.mul(0.45)));
+
+        // A faded print: blacks lifted to a soft violet-grey, highlights rolled off short of white, and the
+        // colour drained a little.
+        const luma = dot(colour, lumaWeights).toVar();
+        colour.assign(mix(vec3(luma), colour, 1 - 0.12 * dream.fade));
+        colour.assign(
+            mix(
+                vec3(0.06, 0.052, 0.07).mul(dream.fade),
+                vec3(1 - 0.06 * dream.fade, 0.975 - 0.04 * dream.fade, 0.93 - 0.03 * dream.fade),
+                colour,
+            ),
+        );
+
+        // Grain, coarse and stepped at twelve frames a second like film, strongest in the middle tones.
+        const grainCell = floor(screenCoordinate.xy.div(texel));
+        const frame = floor(seconds.mul(12));
+        const grain = hash(grainCell.add(frame.mul(vec2(37, 17))))
+            .add(hash(grainCell.mul(1.7).add(frame.mul(vec2(11, 53)))))
+            .sub(1);
+        colour.addAssign(grain.mul(grainIntensity).mul(luma.mul(float(1).sub(luma)).mul(2.2).add(0.3)));
+
+        // Posterised to a few levels a channel through an ordered dither, so gradients break into a fine
+        // cross-hatch instead of bands.
+        const threshold = bayer(screenCoordinate.xy.div(texel)).sub(0.5);
+        colour.assign(floor(colour.mul(dream.levels).add(threshold.add(0.5))).div(dream.levels));
+        return vec4(clamp(colour, 0, 1), 1);
+    })();

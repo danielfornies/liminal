@@ -1,3 +1,5 @@
+import { clamp, dot, floor, fract, max, mix, mod, normalize, pow, sin, smoothstep, vec2, vec3, vec4 } from 'three/tsl';
+import type { Node } from 'three/webgpu';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import type { WeatherTraits } from '../../types/weather';
 
@@ -10,80 +12,107 @@ export const hazeBankConfig = { meters: 28, cells: 256 } as const;
 /** Metres the air can drift before it wraps round to where its banks repeat. */
 export const hazeBankPeriod = hazeBankConfig.meters * hazeBankConfig.cells;
 
-/**
- * GLSL: the weather laid over the air (see `WeatherTraits`), as far as each place is open to the sky.
- * `weatheredAir` takes a layer of the atmosphere map, `weatheredSky` a layer of the sky's soft copy.
- */
-export const weatherAirGlsl = `
-uniform vec4 u_weatherAir;
-uniform vec4 u_weatherHaze;
-uniform vec4 u_weatherWind;
-uniform vec4 u_weatherFlash;
-uniform float u_weatherGlow;
+const lightningColor = vec3(0.75, 0.82, 1.0);
 
-#define LIGHTNING_COLOR vec3(0.75, 0.82, 1.0)
+/** A value from 0 to 1 for each cell of the haze's banks, repeating after `hazeBankConfig.cells` of them. */
+const hazeBankHash = (cell: Node<'vec2'>): Node<'float'> =>
+    fract(sin(dot(mod(cell, hazeBankConfig.cells), vec2(127.1, 311.7))).mul(43758.5453));
 
-float hazeBankHash(vec2 cell) {
-    cell = mod(cell, ${hazeBankConfig.cells.toFixed(1)});
-    return fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
-}
-
-// How thick the haze lies at \`position\`, from 0 in a thin gap to 1 in a bank, drifting on the wind.
-float hazeBank(vec2 position) {
-    vec2 p = (position - u_weatherWind.zw) / ${hazeBankConfig.meters.toFixed(1)};
-    vec2 cell = floor(p);
-    vec2 f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    float a = hazeBankHash(cell);
-    float b = hazeBankHash(cell + vec2(1.0, 0.0));
-    float c = hazeBankHash(cell + vec2(0.0, 1.0));
-    float d = hazeBankHash(cell + vec2(1.0, 1.0));
+/** TSL: how thick the haze lies at `position`, from 0 in a thin gap to 1 in a bank, drifting on the wind. */
+const hazeBank = (shared: SharedUniforms, position: Node<'vec2'>): Node<'float'> => {
+    const p = position.sub(shared.u_weatherWind.zw).div(hazeBankConfig.meters);
+    const cell = floor(p).toVar();
+    const f = fract(p);
+    const u = f.mul(f).mul(f.mul(-2).add(3));
+    const a = hazeBankHash(cell);
+    const b = hazeBankHash(cell.add(vec2(1, 0)));
+    const c = hazeBankHash(cell.add(vec2(0, 1)));
+    const d = hazeBankHash(cell.add(vec2(1, 1)));
     return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
-}
+};
 
-// The haze's density under the weather: thicker or thinner, never thinner than its floor, and in banks.
-float weatheredHaze(float density, vec2 position) {
-    float thick = max(density * u_weatherAir.z, u_weatherAir.w);
-    return thick * (1.0 + u_weatherWind.y * (2.0 * hazeBank(position) - 1.0));
-}
+/** TSL: the haze's density under the weather: thicker or thinner, never thinner than its floor, and in banks. */
+const weatheredHaze = (shared: SharedUniforms, density: Node<'float'>, position: Node<'vec2'>): Node<'float'> => {
+    const thick = max(density.mul(shared.u_weatherAir.z), shared.u_weatherAir.w);
+    return thick.mul(shared.u_weatherWind.y.mul(hazeBank(shared, position).mul(2).sub(1)).add(1));
+};
 
-// A layer of the air at \`position\` (see \`channels\` in atmosphereBlend.ts), \`open\` to the sky as far as
-// that says: the fill and the sun dimmed under cloud, lightning flashing, the haze thickened, tinted and lit
-// as mist by the sky's \`fill\` there.
-vec4 weatheredAir(vec4 air, float layer, float open, vec2 position, vec3 fill) {
-    if (open <= 0.0) return air;
-    vec3 flash = LIGHTNING_COLOR * u_weatherFlash.w * u_weatherFlash.z * open;
-    if (layer == 0.0) return vec4(air.rgb * mix(1.0, u_weatherAir.x, open) + flash, air.a);
-    if (layer == 1.0) return vec4(air.rgb * mix(1.0, u_weatherAir.x, open) + flash * 0.4, air.a);
-    if (layer == 2.0) return vec4(air.rgb * mix(1.0, u_weatherAir.y, open), air.a);
-    if (layer == 3.0)
-        return vec4(
-            mix(air.rgb, max(air.rgb, fill * 0.9), u_weatherGlow * open) * mix(vec3(1.0), u_weatherHaze.rgb, open) + flash * 0.3,
-            mix(air.a, weatheredHaze(air.a, position), open)
-        );
-    return air;
-}
+/**
+ * TSL: layer `layer` of the air at `position` (see `channels` in atmosphereBlend.ts), `open` to the sky as far
+ * as that says: the fill and the sun dimmed under cloud, lightning flashing, the haze thickened, tinted and lit
+ * as mist by the sky's `fill` there. Layers past the haze are as they are.
+ */
+export const weatheredAir = (
+    shared: SharedUniforms,
+    air: Node<'vec4'>,
+    layer: number,
+    open: Node<'float'>,
+    position: Node<'vec2'>,
+    fill: Node<'vec3'>,
+): Node<'vec4'> => {
+    const { u_weatherAir, u_weatherFlash, u_weatherGlow, u_weatherHaze } = shared;
+    const flash = lightningColor.mul(u_weatherFlash.w).mul(u_weatherFlash.z).mul(open);
+    const dimmed = (factor: Node<'float'>) => air.rgb.mul(mix(1, factor, open));
+    switch (layer) {
+        case 0:
+            return vec4(dimmed(u_weatherAir.x).add(flash), air.a);
+        case 1:
+            return vec4(dimmed(u_weatherAir.x).add(flash.mul(0.4)), air.a);
+        case 2:
+            return vec4(dimmed(u_weatherAir.y), air.a);
+        case 3:
+            return vec4(
+                mix(air.rgb, max(air.rgb, fill.mul(0.9)), u_weatherGlow.mul(open))
+                    .mul(mix(vec3(1), u_weatherHaze.rgb, open))
+                    .add(flash.mul(0.3)),
+                mix(air.a, weatheredHaze(shared, air.a, position), open),
+            );
+        default:
+            return air;
+    }
+};
 
-// A layer of the sky's soft copy (see \`skyChannels\` in AtmosphereMap.ts) under the weather: 0 haze, 1 zenith
-// and stars, 2 sun and cloud cover.
-vec4 weatheredSky(vec4 air, float layer, vec2 position) {
-    if (layer == 0.0)
-        return vec4(air.rgb * u_weatherHaze.rgb * mix(1.0, u_weatherAir.x, 0.5) * (1.0 + u_weatherGlow), weatheredHaze(air.a, position));
-    float cover = clamp(u_weatherHaze.a, 0.0, 1.0);
-    if (layer == 1.0) return vec4(air.rgb * u_weatherAir.x * u_weatherHaze.rgb, air.a * (1.0 - cover));
-    if (layer == 2.0) return vec4(air.rgb * u_weatherAir.y, clamp(air.a + u_weatherHaze.a, 0.0, 1.0));
-    return air;
-}
+/**
+ * TSL: layer `layer` of the sky's soft copy (see `skyChannels` in AtmosphereMap.ts) under the weather: 0 haze,
+ * 1 zenith and stars, 2 sun and cloud cover.
+ */
+export const weatheredSky = (
+    shared: SharedUniforms,
+    air: Node<'vec4'>,
+    layer: number,
+    position: Node<'vec2'>,
+): Node<'vec4'> => {
+    const { u_weatherAir, u_weatherGlow, u_weatherHaze } = shared;
+    const cover = clamp(u_weatherHaze.a, 0, 1);
+    switch (layer) {
+        case 0:
+            return vec4(
+                air.rgb
+                    .mul(u_weatherHaze.rgb)
+                    .mul(mix(1, u_weatherAir.x, 0.5))
+                    .mul(u_weatherGlow.add(1)),
+                weatheredHaze(shared, air.a, position),
+            );
+        case 1:
+            return vec4(air.rgb.mul(u_weatherAir.x).mul(u_weatherHaze.rgb), air.a.mul(cover.oneMinus()));
+        case 2:
+            return vec4(air.rgb.mul(u_weatherAir.y), clamp(air.a.add(u_weatherHaze.a), 0, 1));
+        default:
+            return air;
+    }
+};
 
-// Lightning seen in the sky along \`direction\`: overhead the whole deck lights up, from far off only the
-// horizon towards the strike.
-vec3 lightningInSky(vec3 direction) {
-    float toward = max(dot(normalize(direction.xz + 1e-4), u_weatherFlash.xy), 0.0);
-    float horizon = 1.0 - smoothstep(-0.05, 0.35, direction.y);
-    float far = pow(toward, 3.0) * horizon * 0.6;
-    return LIGHTNING_COLOR * u_weatherFlash.w * mix(far, 1.0, u_weatherFlash.z);
-}
-`;
+/**
+ * TSL: lightning seen in the sky along `direction`: overhead the whole deck lights up, from far off only the
+ * horizon towards the strike.
+ */
+export const lightningInSky = (shared: SharedUniforms, direction: Node<'vec3'>): Node<'vec3'> => {
+    const flash = shared.u_weatherFlash;
+    const toward = max(dot(normalize(direction.xz.add(1e-4)), flash.xy), 0);
+    const horizon = smoothstep(-0.05, 0.35, direction.y).oneMinus();
+    const far = pow(toward, 3).mul(horizon).mul(0.6);
+    return lightningColor.mul(flash.w).mul(mix(far, 1, flash.z));
+};
 
 /** Where the air has drifted on the wind, in metres, and the lightning now: what the weather tells the shaders. */
 export type WeatherAirState = {

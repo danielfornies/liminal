@@ -1,4 +1,5 @@
-import type { Object3D, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import type { Object3D, PerspectiveCamera, Scene } from 'three';
+import type { WebGPURenderer } from 'three/webgpu';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { dampFactor } from '../../shared/math';
 import { type ParticleKind, particleKinds } from '../../types/zones';
@@ -26,7 +27,7 @@ export type WeatherWorld = {
     densityNear: (kind: ParticleKind) => number;
     /** The pools near the player that steam. */
     pools: () => SteamingPool[];
-    renderer: WebGLRenderer;
+    renderer: WebGPURenderer;
     /** What keeps the rain off: the chunks' groups, and a number that changes whenever they do. */
     covers: () => Iterable<Object3D>;
     coversVersion: number;
