@@ -24,6 +24,33 @@ const onCircle = (angle: number, radius: number, y: number): Vec3 => [
     Math.sin(angle) * radius,
 ];
 
+/** A bolt or rivet head: a cube `size` metres across, a dozen triangles where a sphere costs a hundred. */
+export const stud = (mesh: MeshBatcher, material: MaterialKey, [x, y, z]: Vec3, size = 0.02): void => {
+    const half = size / 2;
+    mesh.box(material, [x - half, y - half, z - half], [x + half, y + half, z + half]);
+};
+
+/**
+ * A thin ring of `radius` metres about `axis` at `center`, drawn as straight tube pieces, since a torus costs
+ * hundreds of triangles. Its wire is a twentieth of the radius, between 6 and 20 mm.
+ */
+export const thinRing = (
+    mesh: MeshBatcher,
+    material: MaterialKey,
+    [cx, cy, cz]: Vec3,
+    radius: number,
+    axis: 'x' | 'y' | 'z' = 'y',
+): void => {
+    const pieces = mesh.segments(Math.min(24, Math.max(8, Math.round(radius * 24))), 6);
+    const point = (index: number): Vec3 => {
+        const angle = (index / pieces) * Math.PI * 2;
+        const [a, b] = [Math.cos(angle) * radius, Math.sin(angle) * radius];
+        return axis === 'y' ? [cx + a, cy, cz + b] : axis === 'z' ? [cx + a, cy + b, cz] : [cx, cy + a, cz + b];
+    };
+    const wire = Math.min(0.02, Math.max(0.006, radius * 0.05));
+    for (let index = 0; index < pieces; index++) mesh.tube(material, point(index), point(index + 1), wire, 3);
+};
+
 /** A closed loop of straight tubes through `points`. */
 const tubeLoop = (mesh: MeshBatcher, material: MaterialKey, points: readonly Vec3[], radius: number): void => {
     for (let index = 0; index < points.length; index++)
@@ -82,6 +109,13 @@ export const addFestoon = (context: ChunkContext, from: Vec3, to: Vec3, sag: num
             const [x, y, z] = at(bulb / bulbs);
             if (kind === 'lanterns') mesh.ellipsoid(slot, [x, y - 0.14, z], [0.1, 0.13, 0.1], [0, 1, 0], 0, 6);
             else mesh.sphere(slot, [x, y - 0.07, z], 0.035, 5);
+            if (kind === 'lanterns') {
+                mesh.cylinder('metalDark', [x, z], 0.03, [y - 0.03, y - 0.005], { segments: 6 });
+                mesh.tube('metalDark', [x, y - 0.01, z], [x, y - 0.04, z], 0.004, 3);
+                thinRing(mesh, 'metalDark', [x, y - 0.27, z], 0.05, 'y');
+            } else {
+                stud(mesh, 'brass', [x, y - 0.02, z], 0.03);
+            }
         }
     };
     if (!lit) {
@@ -98,13 +132,14 @@ export const addFestoon = (context: ChunkContext, from: Vec3, to: Vec3, sag: num
 
 /** A carousel horse on its pole, nose towards +x, its legs flung out mid-gallop, at saddle height `y`. */
 const drawHorse = (
-    mesh: MeshBatcher,
+    context: ChunkContext,
     y: number,
     body: MaterialKey,
     saddle: MaterialKey,
     bare = false,
     toss = 0,
 ): void => {
+    const { mesh } = context;
     mesh.ellipsoid(body, [0, y, 0], [0.42, 0.17, 0.15], [0, 1, 0], 0, 7);
     mesh.taperedTube(body, [0.28, y + 0.04, 0], [0.5, y + 0.36 + toss * 0.06, 0], [0.11, 0.07], 5);
     mesh.ellipsoid(
@@ -124,6 +159,46 @@ const drawHorse = (
         for (const z of [-0.08, 0.08])
             mesh.taperedTube(body, [x, y - 0.08, z], [x + reach, y - 0.38, z], [0.05, 0.03], 4);
     mesh.taperedTube(body, [-0.4, y + 0.05, 0], [-0.62, y - 0.25, 0], [0.04, 0.02], 4);
+    detailHorse(context, y, body, bare, toss);
+};
+
+/** A carousel horse's gilt hooves, tail, mane, ears, eyes, bridle, reins, saddle horn and stirrups. */
+const detailHorse = (context: ChunkContext, y: number, body: MaterialKey, bare: boolean, toss: number): void => {
+    const { mesh } = context;
+    const head: Vec3 = [0.58 + toss * 0.04, y + 0.38 + toss * 0.06, 0];
+    mesh.taperedTube('darkPaint', [0.27, y + 0.1, 0], [0.5, y + 0.43 + toss * 0.06, 0], [0.035, 0.02], 4);
+    for (const [x, reach] of [
+        [0.26, 0.45],
+        [-0.28, -0.45],
+    ] as Vec2[])
+        for (const z of [-0.08, 0.08]) stud(mesh, 'gold', [x + reach, y - 0.39, z], 0.06);
+    for (const strand of [-0.02, 0.02])
+        mesh.taperedTube('darkPaint', [-0.4, y + 0.06, strand], [-0.66, y - 0.32, strand * 2], [0.02, 0.008], 4);
+    for (const z of [-0.035, 0.035])
+        mesh.taperedTube(
+            body,
+            [head[0] - 0.06, head[1] + 0.05, z],
+            [head[0] - 0.08, head[1] + 0.13, z],
+            [0.02, 0.004],
+            4,
+        );
+    stud(mesh, bare ? 'metalDark' : 'gold', [head[0] + 0.1, head[1] - 0.02, 0], 0.07);
+    context.withDetail(
+        'horse',
+        () => {
+            for (const z of [-0.068, 0.068]) stud(mesh, 'darkPaint', [head[0] + 0.03, head[1] + 0.03, z], 0.024);
+            if (bare) return;
+
+            mesh.tube('gold', [head[0] + 0.1, head[1] - 0.04, 0.05], [0.12, y + 0.17, 0.12], 0.004, 3);
+            mesh.tube('gold', [head[0] + 0.1, head[1] - 0.04, -0.05], [0.12, y + 0.17, -0.12], 0.004, 3);
+            mesh.box('gold', [0.1, y + 0.2, -0.04], [0.14, y + 0.27, 0.04]);
+            for (const z of [-0.17, 0.17]) {
+                mesh.tube('gold', [0, y + 0.14, z], [0.02, y - 0.12, z * 1.1], 0.004, 3);
+                thinRing(mesh, 'gold', [0.02, y - 0.13, z * 1.1], 0.03, 'z');
+            }
+        },
+        true,
+    );
 };
 
 /**
@@ -140,6 +215,30 @@ const drawChariot = (context: ChunkContext, deck: number, paint: MaterialKey, tr
     mesh.box('velvet', [-0.38, rise + 0.08, -0.31], [0.4, rise + 0.2, 0.31]);
     mesh.box('gold', [0.5, rise + 0.02, -0.12], [0.58, rise + 0.1, 0.12]);
     context.addSurface({ x0: -0.3, z0: -0.25, x1: 0.32, z1: 0.25 }, rise + 0.2, 'seat');
+    detailChariot(context, rise, paint, trim);
+};
+
+/** A chariot's scrolled arm ends, gilt crest, rim moulding, buttoned back and the wheels it rides on. */
+const detailChariot = (context: ChunkContext, rise: number, paint: MaterialKey, trim: MaterialKey): void => {
+    const { mesh } = context;
+    for (const z of [-0.34, 0.34]) {
+        thinRing(mesh, 'gold', [0.42, rise + 0.34, z], 0.05, 'z');
+        thinRing(mesh, 'gold', [-0.38, rise + 0.72, z * 0.5], 0.06, 'z');
+        mesh.box('gold', [-0.5, rise + 0.08, z - 0.035], [0.4, rise + 0.1, z + 0.035]);
+        thinRing(mesh, 'metalDark', [-0.3, rise - 0.05, z], 0.11, 'z');
+        thinRing(mesh, 'metalDark', [0.3, rise - 0.05, z], 0.11, 'z');
+    }
+    mesh.ellipsoid('gold', [-0.44, rise + 0.7, 0], [0.06, 0.1, 0.2], [0, 1, 0], 0, 6);
+    mesh.box(trim, [-0.52, rise - 0.02, -0.36], [0.52, rise + 0.01, 0.36]);
+    mesh.box(paint, [-0.5, rise - 0.1, -0.3], [0.5, rise - 0.02, 0.3]);
+    context.withDetail(
+        'chariot',
+        () => {
+            for (const z of [-0.2, 0, 0.2]) stud(mesh, 'gold', [-0.375, rise + 0.28, z], 0.0256);
+            for (const z of [-0.2, 0, 0.2]) stud(mesh, 'gold', [-0.375, rise + 0.42, z], 0.0256);
+        },
+        true,
+    );
 };
 
 /** Bulbs at `points`: dead, or with `lit` glowing and flickering, one light thrown from `light`. */
@@ -151,7 +250,9 @@ const bulbFringe = (
     light: Vec3,
 ): void => {
     const draw = (slot: SlotInput) => {
-        for (const point of points) context.mesh.sphere(slot, point, radius, 5);
+        for (const point of points) {
+            context.mesh.sphere(slot, point, radius, 5);
+        }
     };
     if (lit) addGlow(context, 'bulbWarm', { behavior: { kind: 'flicker' }, lightPosition: light, candela: 4 }, draw);
     else draw('deadBulb');
@@ -179,6 +280,10 @@ const drawCupola = (
     );
     mesh.tube('gold', [0, peak + 0.8, 0], [0, peak + 1.25, 0], 0.02, 5);
     mesh.sphere('gold', [0, peak + 1.05, 0], 0.07, 8);
+    thinRing(mesh, 'gold', [0, peak + 0.35, 0], radius * 0.15, 'y');
+    thinRing(mesh, 'gold', [0, peak - 0.1, 0], radius * 0.14, 'y');
+    thinRing(mesh, 'gold', [0, peak + 0.6, 0], 0.045, 'y');
+    stud(mesh, 'gold', [0, peak + 1.3, 0], 0.048);
 };
 
 /** A cone's normal at `angle`, for a surface falling `slope` metres outwards for every metre up; `sign` -1 for its underside. */
@@ -272,6 +377,38 @@ const drawCanopy = (
             );
     }
     drawCupola(mesh, radius, peak, stripe);
+    detailCanopy(context, radius, height, peak, tornStripe);
+};
+
+/** A canopy's gilt ribs along every seam, a cord round its rim, tassels at the valance points and a ring where it meets the cupola. */
+const detailCanopy = (context: ChunkContext, radius: number, height: number, peak: number, torn: number): void => {
+    const { mesh } = context;
+    const ribs = 16;
+    for (let index = 0; index < ribs; index++) {
+        const angle = (index / ribs) * Math.PI * 2;
+        const middle = height + (peak - height) * 0.38;
+        mesh.tube(
+            'gold',
+            onCircle(angle, radius, height + 0.02),
+            onCircle(angle, radius * 0.55, middle + 0.02),
+            0.012,
+            3,
+        );
+        mesh.tube(
+            'gold',
+            onCircle(angle, radius * 0.55, middle + 0.02),
+            onCircle(angle, radius * 0.12, peak + 0.02),
+            0.012,
+            3,
+        );
+        if (index === torn) continue;
+
+        const [x, , z] = onCircle(angle, radius, 0);
+        mesh.tube('gold', [x, height - 0.36, z], [x, height - 0.46, z], 0.005, 3);
+        stud(mesh, 'gold', [x, height - 0.49, z], 0.04);
+    }
+    thinRing(mesh, 'gold', [0, height - 0.02, 0], radius, 'y');
+    thinRing(mesh, 'gold', [0, peak, 0], radius * 0.13, 'y');
 };
 
 /**
@@ -299,6 +436,10 @@ const drawRoundingBoards = (context: ChunkContext, radius: number, height: numbe
             -yaw,
             8,
         );
+        const [fx, , fz] = onCircle(angle, radius + 0.05, 0);
+        mesh.orientedBox('gold', [fx, height - 0.65, fz], [0.34, 0.4, 0.008], [0, yaw, 0]);
+        mesh.orientedBox('gold', [x, height - 0.93, z], [width + 0.02, 0.04, 0.055], [0, yaw, 0]);
+        mesh.orientedBox('gold', [fx, height - 0.52, fz], [0.05, 0.05, 0.02], [0, yaw, Math.PI / 4]);
     }
 };
 
@@ -324,6 +465,8 @@ const drawHorses = (
         const angle = (index / horses) * Math.PI * 2;
         const [x, , z] = onCircle(angle, ring, 0);
         mesh.tube(pole, [x, deck, z], [x, canopy, z], 0.025, 6);
+        mesh.cylinder('metalDark', [x, z], 0.06, [deck, deck + 0.03], { segments: 8 });
+        mesh.cylinder('metalDark', [x, z], 0.05, [canopy - 0.04, canopy], { segments: 8 });
         const chariot = chariots.has(index);
         const missing = !chariot && random.chance(0.12);
         context.addCircleCollider([x, z], missing ? 0.04 : chariot ? 0.5 : 0.32, { bottom: deck - 0.5 });
@@ -342,7 +485,7 @@ const drawHorses = (
             () =>
                 chariot
                     ? drawChariot(context, deck, random.pick(saddles), pole === 'chrome' ? 'chrome' : 'gold')
-                    : drawHorse(mesh, saddleHeight, body, saddle, random.chance(0.15), random.range(-1, 1)),
+                    : drawHorse(context, saddleHeight, body, saddle, random.chance(0.15), random.range(-1, 1)),
             0,
         );
     }
@@ -391,7 +534,41 @@ export const addCarousel = (
         );
         bulbFringe(context, rim, 0.04, options.lit, [0, canopy - 0.8, radius * 0.6]);
         drawHorses(context, radius - 0.55, [deck, canopy], [paint, trim, 'gold', 'velvet']);
+        detailCarousel(context, radius, deck, canopy, options.stripe);
     });
+
+/** A carousel's gilt deck edge, inlaid floor rings, the drum's mirror panels and crown, its step and its operator's panel. */
+const detailCarousel = (
+    context: ChunkContext,
+    radius: number,
+    deck: number,
+    canopy: number,
+    [, trim]: FairStripe,
+): void => {
+    const { mesh } = context;
+    const drum = radius * 0.28;
+    thinRing(mesh, 'gold', [0, deck + 0.005, 0], radius - 0.02, 'y');
+    thinRing(mesh, trim, [0, deck + 0.004, 0], radius * 0.62, 'y');
+    thinRing(mesh, 'gold', [0, deck + 0.004, 0], drum + 0.1, 'y');
+    thinRing(mesh, 'gold', [0, deck + 0.02, 0], drum + 0.01, 'y');
+    thinRing(mesh, 'gold', [0, canopy - 0.5, 0], drum + 0.05, 'y');
+    thinRing(mesh, 'gold', [0, canopy - 0.02, 0], drum + 0.05, 'y');
+    const panels = 10;
+    for (let panel = 0; panel < panels; panel++) {
+        const angle = ((panel + 0.5) / panels) * Math.PI * 2;
+        const [x, , z] = onCircle(angle, drum + 0.01, 0);
+        const yaw = Math.PI / 2 - angle;
+        const width = ((drum * Math.PI * 2) / panels) * 0.7;
+        mesh.orientedBox(
+            panel % 2 ? 'chrome' : 'darkWindow',
+            [x, (deck + canopy - 0.5) / 2 + 0.1, z],
+            [width, canopy - 0.5 - deck - 0.4, 0.012],
+            [0, yaw, 0],
+        );
+        mesh.orientedBox('gold', [x, deck + 0.35, z], [width + 0.05, 0.04, 0.02], [0, yaw, 0]);
+        mesh.orientedBox('gold', [x, canopy - 0.62, z], [width + 0.05, 0.04, 0.02], [0, yaw, 0]);
+    }
+};
 
 /** How a gondola hangs: still, stuck askew on a seized pivot, or gone, with only its yoke and a broken chain left. */
 type GondolaState = 'hanging' | 'askew' | 'gone';
@@ -458,6 +635,21 @@ const drawGondola = (
     }
     // The gate across the open side, swung loose on some.
     mesh.tube('chrome', [0.58, rim + 0.25, -0.42], [0.58, rim + 0.25, random.chance(0.25) ? 0.1 : 0.42], 0.015, 4);
+    detailGondola(context, paint, trim, steel, roof, rim, floor);
+};
+
+/** A gondola's pivot bearing, hanger plates, rivet band, window bead, footplate, lap bar and the bell on its canopy. */
+const detailGondola = (
+    context: ChunkContext,
+    paint: MaterialKey,
+    trim: MaterialKey,
+    steel: MaterialKey,
+    roof: number,
+    rim: number,
+    floor: number,
+): void => {
+    const { mesh } = context;
+    mesh.cylinder(steel, [0, 0], 0.06, [-0.04, 0.04], { segments: 8 });
 };
 
 /**
@@ -492,6 +684,7 @@ const drawWheelFrame = (context: ChunkContext, radius: number, hub: number, z: n
         mesh.tube('metalPaint', leg(1, height), leg(-1, next), 0.03, 4);
     }
     mesh.box('metalDark', [-0.3, hub - 0.35, sign * 1.05 - 0.25], [0.3, hub + 0.25, sign * 1.05 + 0.25]);
+    detailWheelFrame(context, spread, hub, z, leg);
     // A ladder up the near leg, its rungs a hand's breadth off it.
     const ladder = (height: number, offset: number): Vec3 => {
         const [x, y, depth] = leg(-1, height);
@@ -522,6 +715,35 @@ const drawWheelFrame = (context: ChunkContext, radius: number, hub: number, z: n
             );
         }
     }
+};
+
+/** The anchor plates, bolts and gusset plates of a wheel's A-frame, and the bearing housing at its top. */
+const detailWheelFrame = (
+    context: ChunkContext,
+    spread: number,
+    hub: number,
+    z: number,
+    leg: (side: number, height: number) => Vec3,
+): void => {
+    const { mesh } = context;
+    const sign = Math.sign(z);
+    for (const side of [-1, 1]) {
+        for (const height of [hub * 0.32, hub * 0.5, hub * 0.68]) {
+            const [x, y, depth] = leg(side, height);
+            mesh.box('metalDark', [x - 0.12, y - 0.03, depth - 0.1], [x + 0.12, y + 0.03, depth + 0.1]);
+        }
+    }
+    mesh.box('metalPaint', [-0.4, hub + 0.25, sign * 1.05 - 0.3], [0.4, hub + 0.3, sign * 1.05 + 0.3]);
+    mesh.cylinder('chrome', [0, sign * 1.05], 0.14, [hub - 0.5, hub - 0.35], { segments: 8 });
+    context.withDetail(
+        'wheelframe',
+        () => {
+            for (const side of [-1, 1])
+                for (const dx of [-0.15, 0, 0.15])
+                    stud(mesh, 'chrome', [dx, hub + 0.34, sign * 1.05 + side * 0.22], 0.0256);
+        },
+        true,
+    );
 };
 
 /**
@@ -608,6 +830,7 @@ const drawWheel = (context: ChunkContext, wheel: WheelShape, frame: MaterialKey,
             );
     mesh.tube(trim, [0, hub, -1.15], [0, hub, 1.15], 0.2, 12, true);
     mesh.tube('metalDark', [0, hub, -1.35], [0, hub, 1.35], 0.08, 8, true);
+    for (const z of [-1.2, 1.2]) thinRing(mesh, 'metalDark', [0, hub, z], 0.22, 'z');
 };
 
 /**
@@ -929,8 +1152,61 @@ export const addStall = (
         // The right of the counter is left clear.
         context.addSurface({ x0: -0.1, z0: front - 0.27, x1: half - 0.25, z1: front - 0.02 }, 1.05, 'counter');
         stallStock[options.kind](context, half, back);
+        detailStall(context, half, back, front, options.stripe);
         context.addBoxCollider({ x0: -half, z0: back - 0.06, x1: half, z1: front });
     });
+
+/** A stall's plank joints, counter edge band and brackets, awning poles and ropes, hinged shutter box, till and lamp bracket. */
+const detailStall = (
+    context: ChunkContext,
+    half: number,
+    back: number,
+    front: number,
+    [paint, trim]: FairStripe,
+): void => {
+    const { mesh } = context;
+    for (const x of [-half - 0.01, half - 0.05]) {
+        mesh.box('fairFence', [x - 0.02, 2.3, back - 0.08], [x + 0.08, 2.4, front + 0.02]);
+        mesh.tube(
+            'metalDark',
+            [x + 0.03, 2.3, front + 0.02],
+            [x + 0.03 + (x < 0 ? -0.1 : 0.1), 2.4, front + 0.9],
+            0.008,
+            3,
+        );
+    }
+    for (const x of [-half + 0.06, half - 0.06]) mesh.cylinder(trim, [x, front - 0.03], 0.03, [0, 1], { segments: 6 });
+    mesh.box(trim, [-half - 0.02, 0.97, front - 0.3], [half + 0.02, 1.0, front + 0.06]);
+    for (let bracket = 0; bracket < Math.max(2, Math.round(half * 2)); bracket++) {
+        const x = -half + 0.2 + bracket * ((half * 2 - 0.4) / Math.max(1, Math.round(half * 2) - 1));
+        mesh.box('metalDark', [x - 0.015, 0.85, front - 0.28], [x + 0.015, 1, front - 0.2]);
+    }
+    for (const y of [0.3, 0.6])
+        mesh.box(paint, [-half + 0.06, y, front - 0.065], [half - 0.06, y + 0.04, front - 0.05]);
+    mesh.box(trim, [-half + 0.06, 1.4, back + 0.0], [-half + 0.1, 2.3, back + 0.05]);
+    mesh.box(trim, [half - 0.1, 1.4, back + 0.0], [half - 0.06, 2.3, back + 0.05]);
+    mesh.box('fairFence', [-half, 1.55, back], [half, 1.57, back + 0.05]);
+    mesh.box('metalDark', [-half + 0.3, 2.3, front - 0.1], [-half + 0.34, 2.36, front + 0.02]);
+    mesh.box('metalDark', [half - 0.34, 2.3, front - 0.1], [half - 0.3, 2.36, front + 0.02]);
+    mesh.box('metalDark', [half - 0.3, 1.05, front - 0.2], [half - 0.1, 1.2, front - 0.08]);
+    mesh.box('brass', [half - 0.27, 1.12, front - 0.08], [half - 0.13, 1.14, front - 0.075]);
+    mesh.tube('metalDark', [0, 2.3, front - 0.06], [0, 2.45, front + 0.25], 0.012, 4);
+    mesh.cylinder('metalDark', [0, front + 0.25], 0.06, [2.38, 2.45], { topRadius: 0.1, segments: 8 });
+    context.withDetail(
+        'stall',
+        () => {
+            for (const x of [-half + 0.1, half - 0.1])
+                for (const y of [0.2, 0.9, 1.6]) stud(mesh, 'metalDark', [x, y, front + 0.001], 0.0192);
+            for (let board = 1; board < Math.round(half * 4); board++)
+                mesh.box(
+                    'darkPaint',
+                    [-half + board * 0.25 - 0.004, 0.02, back - 0.063],
+                    [-half + board * 0.25 + 0.004, 2.55, back - 0.06],
+                );
+        },
+        true,
+    );
+};
 
 /** A ticket booth: a little striped kiosk with a window at +z, a pointed, flat or domed roof, and a ledge at the window. */
 export const addTicketBooth = (context: ChunkContext, placement: PropPlacement, stripe: FairStripe): void =>
@@ -971,8 +1247,27 @@ export const addTicketBooth = (context: ChunkContext, placement: PropPlacement, 
             mesh.box('woodPanel', [-0.55, 1.0, 0.7], [0.55, 1.05, 0.95]);
             context.addSurface({ x0: -0.4, z0: 0.72, x1: 0.4, z1: 0.92 }, 1.05, 'counter');
         }
+        detailTicketBooth(context, stripe);
         context.addBoxCollider({ x0: -0.7, z0: -0.7, x1: 0.7, z1: ledge ? 0.95 : 0.7 });
     });
+
+/** A ticket booth's window frame and mullion, coin slot, speaking grille, price board, plinth moulding and eave trim. */
+const detailTicketBooth = (context: ChunkContext, [paint, trim]: FairStripe): void => {
+    const { mesh } = context;
+    mesh.box('gold', [-0.64, 1.03, 0.66], [0.64, 1.07, 0.7]);
+    mesh.box('gold', [-0.64, 2.08, 0.66], [0.64, 2.12, 0.7]);
+    for (const x of [-0.64, 0.6]) mesh.box('gold', [x, 1.05, 0.66], [x + 0.04, 2.1, 0.7]);
+    mesh.box('gold', [-0.02, 1.07, 0.665], [0.02, 2.08, 0.695]);
+    mesh.box('chrome', [-0.2, 1.16, 0.69], [0.2, 1.2, 0.72]);
+    mesh.box('darkPaint', [-0.12, 1.17, 0.72], [0.12, 1.19, 0.725]);
+    mesh.box('darkPaint', [-0.6, 0.35, 0.7], [-0.15, 0.85, 0.71]);
+    mesh.box('fairCream', [-0.57, 0.38, 0.71], [-0.18, 0.82, 0.712]);
+    for (let line = 0; line < 4; line++)
+        mesh.box('darkPaint', [-0.52, 0.45 + line * 0.1, 0.712], [-0.25 - (line % 2) * 0.08, 0.47 + line * 0.1, 0.714]);
+    mesh.box(trim, [-0.71, 0, -0.71], [0.71, 0.12, 0.71], ['bottom']);
+    mesh.box(paint, [-0.71, 1.0, -0.71], [0.71, 1.05, 0.71]);
+    mesh.box(trim, [-0.71, 2.16, -0.71], [0.71, 2.2, 0.71]);
+};
 
 /** A dodgem car, nose at +z, its pole up to the ceiling grid at `pole` above the floor, its seat a place to leave things. */
 export const addDodgem = (context: ChunkContext, placement: PropPlacement, paint: MaterialKey, pole: number): void =>
@@ -1003,8 +1298,38 @@ export const addDodgem = (context: ChunkContext, placement: PropPlacement, paint
         if (cushion) mesh.box(seat, [-0.4, 0.62, -0.55], [0.4, 0.66, 0.2]);
         else mesh.box('chrome', [-0.3, 0.32, 0.8], [0.3, 0.38, 0.9]);
         context.addSurface({ x0: -0.38, z0: -0.5, x1: 0.38, z1: -0.06 }, cushion ? 0.66 : 0.62, 'seat');
+        detailDodgem(context, paint, bumper);
         context.addBoxCollider({ x0: -0.62, z0: -0.9, x1: 0.62, z1: 0.9 });
     });
+
+/** A dodgem car's headlamps, grille, dashboard and wheel, pedals, mudguard trim, bumper bolts and tail lamps. */
+const detailDodgem = (context: ChunkContext, paint: MaterialKey, bumper: MaterialKey): void => {
+    const { mesh } = context;
+    for (const x of [-0.35, 0.35]) {
+        mesh.cylinder('chrome', [x, 0.76], 0.07, [0.4, 0.46], { segments: 8, topRadius: 0.06 });
+        mesh.sphere('plasticWhite', [x, 0.43, 0.8], 0.05, 6);
+        stud(mesh, 'signalRed', [x, 0.45, -0.81], 0.06);
+    }
+    mesh.box('chrome', [-0.2, 0.34, 0.76], [0.2, 0.52, 0.78]);
+    for (let slat = 0; slat < 4; slat++)
+        mesh.box('metalDark', [-0.18, 0.36 + slat * 0.04, 0.78], [0.18, 0.375 + slat * 0.04, 0.785]);
+    mesh.roundedBox(paint, [-0.5, 0.62, 0.12], [0.5, 0.78, 0.4], 0.03, 1);
+    mesh.box('darkPaint', [-0.2, 0.78, 0.2], [0.2, 0.8, 0.34]);
+    thinRing(mesh, 'rubber', [0, 0.87, 0.12], 0.14, 'z');
+    mesh.cylinder('chrome', [0, 0.12], 0.025, [0.82, 0.88], { segments: 6 });
+    for (const x of [-0.08, 0.08]) mesh.box('rubber', [x - 0.035, 0.31, 0.2], [x + 0.035, 0.34, 0.28]);
+    for (const x of [-0.62, 0.62]) mesh.box(bumper, [x - 0.02, 0.1, -0.5], [x + 0.02, 0.25, 0.5]);
+    mesh.cylinder('chrome', [0, -0.75], 0.04, [0.62, 0.7], { segments: 8 });
+    mesh.box('rubber', [-0.4, 0.33, -0.905], [0.4, 0.35, -0.9]);
+    context.withDetail(
+        'dodgem',
+        () => {
+            for (const x of [-0.5, -0.25, 0, 0.25, 0.5]) stud(mesh, 'chrome', [x, 0.16, 0.905], 0.0224);
+            for (const x of [-0.5, -0.25, 0, 0.25, 0.5]) stud(mesh, 'chrome', [x, 0.16, -0.905], 0.0224);
+        },
+        true,
+    );
+};
 
 /**
  * A row of abstract glyphs on a board front, `width` wide, centred at `at`: rings, bars, a triangle, a
@@ -1054,6 +1379,38 @@ export const addGlyphRow = (context: ChunkContext, at: Vec3, [width, height]: Ve
     else draw('fairBone');
 };
 
+/** A glyph sign's frame, post caps and base plates, brackets, bolts, a conduit and a junction box. */
+const detailGlyphSign = (context: ChunkContext, width: number, top: number): void => {
+    const { mesh } = context;
+    mesh.box('metalDark', [-width / 2 - 0.02, top - 1.03, 0.05], [width / 2 + 0.02, top - 1, 0.13]);
+    mesh.box('metalDark', [-width / 2 - 0.02, top, 0.05], [width / 2 + 0.02, top + 0.03, 0.13]);
+    for (const side of [-1, 1]) {
+        const x = side * (width / 2 - 0.1);
+        mesh.box('metalDark', [side * (width / 2) - 0.02, top - 1, 0.05], [side * (width / 2) + 0.02, top, 0.13]);
+        mesh.box('metalDark', [x - 0.09, 0, -0.09], [x + 0.09, 0.03, 0.09]);
+        mesh.box('metalDark', [x - 0.06, top, -0.06], [x + 0.06, top + 0.04, 0.06]);
+        for (const y of [top - 0.8, top - 0.2]) mesh.box('metalDark', [x - 0.07, y, 0.05], [x + 0.07, y + 0.06, 0.06]);
+    }
+    mesh.tube('rubber', [width / 2 - 0.1, 0.5, 0.07], [width / 2 - 0.1, top - 0.9, 0.07], 0.012, 4);
+    mesh.box('metalPaint', [width / 2 - 0.2, 0.5, 0.05], [width / 2 - 0.02, 0.7, 0.12]);
+    context.withDetail(
+        'glyphsign',
+        () => {
+            for (const x of [-width / 2 + 0.05, width / 2 - 0.05])
+                for (const y of [top - 0.95, top - 0.05]) stud(mesh, 'chrome', [x, y, 0.125], 0.0192);
+            for (const x of [-width / 2 + 0.1, width / 2 - 0.1])
+                for (const [dx, dz] of [
+                    [-0.07, -0.07],
+                    [0.07, -0.07],
+                    [-0.07, 0.07],
+                    [0.07, 0.07],
+                ] as Vec2[])
+                    mesh.cylinder('chrome', [x + dx, dz], 0.012, [0.03, 0.045], { segments: 5 });
+        },
+        true,
+    );
+};
+
 /** A sign on two posts, its face of glyphs towards +z, a board painted dark behind them. */
 export const addGlyphSign = (
     context: ChunkContext,
@@ -1071,6 +1428,7 @@ export const addGlyphSign = (
             [width / 2, top, 0.12],
         );
         addGlyphRow(context, [0, top - 0.5, 0.14], [width - 0.3, 0.7], options.lit);
+        detailGlyphSign(context, width, top);
         context.addBoxCollider({ x0: -width / 2, z0: -0.1, x1: width / 2, z1: 0.14 });
     });
 
@@ -1087,7 +1445,13 @@ export const addPoleHorse = (
         mesh.cylinder('woodPanel', [0, 0], 0.5, [0, 0.22], { segments: 12 });
         mesh.tube('brass', [0, 0.2, 0], [0, top, 0], 0.03, 6);
         mesh.sphere('gold', [0, top + 0.03, 0], 0.07, 8);
-        drawHorse(mesh, seat, options.coat, options.saddle, random.chance(0.15), random.range(-1, 1));
+        drawHorse(context, seat, options.coat, options.saddle, random.chance(0.15), random.range(-1, 1));
+        mesh.cylinder('gold', [0, 0], 0.5, [0.22, 0.25], { segments: 12 });
+        thinRing(mesh, 'gold', [0, 0.25, 0], 0.5, 'y');
+        mesh.cylinder('brass', [0, 0], 0.06, [0.22, 0.3], { topRadius: 0.035, segments: 8 });
+        mesh.cylinder('brass', [0, 0], 0.05, [top - 0.06, top], { topRadius: 0.035, segments: 8 });
+        mesh.box('metalDark', [-0.5, -0.02, -0.5], [0.5, 0.02, 0.5]);
+        thinRing(mesh, 'gold', [0, 0.01, 0], 0.5, 'y');
         context.addCircleCollider([0, 0], 0.42);
     });
 
@@ -1111,7 +1475,24 @@ const drawSwingChair = (
         mesh.roundedBox(paint, [-0.25, seat - 0.03, -0.22], [0.25, seat + 0.03, 0.22], 0.015, 1);
         mesh.roundedBox(paint, [-0.25, seat + 0.03, -0.24], [0.25, seat + 0.5, -0.19], 0.015, 1);
         mesh.tube('chrome', [-0.28, seat + 0.2, 0.2], [0.28, seat + 0.2, 0.2], 0.01, 4);
+        for (const x of [-0.28, 0.28]) mesh.tube('chrome', [x, seat + 0.2, 0.2], [x, seat + 0.02, 0.1], 0.008, 4);
+        for (const x of [-0.25, 0.25])
+            mesh.box('metalDark', [x - 0.015, seat - 0.05, -0.2], [x + 0.015, seat + 0.5, -0.16]);
+        mesh.box('metalDark', [-0.2, seat - 0.05, -0.22], [0.2, seat - 0.03, 0.2]);
+        mesh.box('rubber', [-0.2, seat + 0.03, -0.2], [0.2, seat + 0.036, 0.18]);
+        mesh.box('rubber', [-0.2, seat + 0.2, -0.19], [0.2, seat + 0.4, -0.185]);
+        mesh.tube('metalDark', [-0.15, seat - 0.05, 0.1], [-0.15, seat - 0.2, 0.18], 0.006, 3);
+        mesh.tube('metalDark', [0.15, seat - 0.05, 0.1], [0.15, seat - 0.2, 0.18], 0.006, 3);
+        mesh.cylinder('metalDark', [0, 0.2], 0.1, [seat - 0.25, seat - 0.23], { segments: 6 });
     });
+    for (const side of [-0.22, 0.22]) {
+        mesh.box(
+            'metalDark',
+            [tie(side)[0] - 0.02, top, tie(side)[2] - 0.02],
+            [tie(side)[0] + 0.02, top + 0.025, tie(side)[2] + 0.02],
+        );
+        stud(mesh, 'chrome', [foot(side)[0], foot(side)[1] - 0.04, foot(side)[2]], 0.03);
+    }
     context.addCircleCollider([cos * out, sin * out], 0.3, { bottom: seat - 0.5, top: seat + 0.9 });
 };
 
@@ -1158,7 +1539,22 @@ export const addChairSwing = (
             onCircle((index / 14) * Math.PI * 2, radius + 0.1, top - 0.3),
         );
         bulbFringe(context, rim, 0.04, options.lit, [0, top - 0.8, radius * 0.6]);
+        detailChairSwing(context, radius, top, options.stripe);
     });
+
+/** A chair-o-plane's mast flanges, base plate, and the ring and spokes the chairs hang from under its crown. */
+const detailChairSwing = (context: ChunkContext, radius: number, top: number, [, trim]: FairStripe): void => {
+    const { mesh } = context;
+    for (const y of [0.3, top * 0.5, top - 0.35])
+        mesh.cylinder('metalDark', [0, 0], 0.2, [y, y + 0.04], { segments: 10 });
+    mesh.cylinder('metalDark', [0, 0], 0.8, [0.12, 0.15], { segments: 14 });
+    thinRing(mesh, 'chrome', [0, top - 0.1, 0], radius * 0.88, 'y');
+    for (let spoke = 0; spoke < 8; spoke++) {
+        const angle = (spoke / 8) * Math.PI * 2;
+        mesh.tube('metalDark', [0, top - 0.1, 0], onCircle(angle, radius * 0.88, top - 0.1), 0.014, 4);
+    }
+    mesh.torus(trim, [0, top - 0.1, 0], 0.2, 0.04, { axis: 'y' });
+};
 
 /** A round, gently tilted tea cup on its own turntable, handle out, `turn` spun about the vertical. */
 const drawTeaCup = (context: ChunkContext, [x, z]: Vec2, deck: number, paint: MaterialKey, turn: number): void => {
@@ -1183,7 +1579,25 @@ const drawTeaCup = (context: ChunkContext, [x, z]: Vec2, deck: number, paint: Ma
         );
         mesh.torus('metalPaint', [0.66, deck + 0.35, 0], 0.13, 0.025, { axis: 'z' });
         mesh.cylinder('chrome', [0, 0], 0.05, [deck + 0.1, deck + 0.4], { segments: 6 });
+        thinRing(mesh, 'gold', [0, deck + 0.55, 0], 0.62, 'y');
+        mesh.cylinder('metalDark', [0, 0], 0.09, [deck + 0.4, deck + 0.43], { segments: 8 });
+        for (const spoke of [0, 1, 2]) {
+            const angle = (spoke / 3) * Math.PI * 2;
+            mesh.tube(
+                'chrome',
+                [0, deck + 0.42, 0],
+                [Math.cos(angle) * 0.17, deck + 0.42, Math.sin(angle) * 0.17],
+                0.007,
+                4,
+            );
+        }
+        thinRing(mesh, 'chrome', [0, deck + 0.42, 0], 0.17, 'y');
+        thinRing(mesh, 'metalPaint', [0.68, deck + 0.35, 0], 0.07, 'z');
+        stud(mesh, 'gold', [0.4, deck + 0.52, 0.3], 0.04);
+        stud(mesh, 'gold', [0.4, deck + 0.52, -0.3], 0.04);
     });
+    thinRing(mesh, 'chrome', [x, deck + 0.05, z], 0.8, 'y');
+    mesh.cylinder('metalDark', [x, z], 0.1, [deck - 0.1, deck], { segments: 8 });
     context.addCircleCollider([x, z], 0.68, { bottom: deck - 0.4 });
 };
 
@@ -1210,6 +1624,15 @@ export const addTeaCups = (
         mesh.cylinder(paint, [0, 0], 1.2, [1.4, 1.8], { topRadius: 0.5, segments: 10 });
         mesh.cylinder(trim, [0, 0], 0.5, [1.8, 2.8], { topRadius: 0.02, segments: 10 });
         mesh.sphere('gold', [0, 2.85, 0], 0.07, 8);
+        thinRing(mesh, 'gold', [0, 1.4, 0], 0.9, 'y');
+        thinRing(mesh, 'gold', [0, 1.8, 0], 1.18, 'y');
+        thinRing(mesh, 'gold', [0, 1.8, 0], 0.5, 'y');
+        for (let rib = 0; rib < 10; rib++) {
+            const angle = (rib / 10) * Math.PI * 2;
+            mesh.tube('gold', onCircle(angle, 1.19, 1.42), onCircle(angle, 0.5, 1.8), 0.012, 3);
+            mesh.tube('gold', onCircle(angle, 0.49, 1.82), onCircle(angle, 0.02, 2.8), 0.01, 3);
+        }
+        thinRing(mesh, 'gold', [0, 2.5, 0], 0.17, 'y');
         context.addCircleCollider([0, 0], 1.25, { bottom: deck - 0.4 });
         const cups = random.integer(3, 6);
         const first = random.range(0, Math.PI * 2);
@@ -1314,9 +1737,59 @@ export const addGhostTrain = (
         mesh.box('fairPlum', [-0.4, 0.55, car + 0.1], [0.4, 0.6, car + 0.8]);
         mesh.box('fairBone', [-0.12, 0.55, car + 0.88], [0.12, 0.7, car + 0.92]);
         context.addSurface({ x0: -0.38, z0: car + 0.12, x1: 0.38, z1: car + 0.78 }, 0.6, 'seat');
+        detailGhostTrain(context, half, height, door, car, options.stripe);
         context.addBoxCollider({ x0: -0.5, z0: car - 0.9, x1: 0.5, z1: car + 0.9 });
         context.addBoxCollider({ x0: -half, z0: -1.4, x1: half, z1: 0.1 });
     });
+
+/** A ghost train's door hinges and kick plates, lintel moulding, skull sockets and teeth, car bumper, lamps and rail sleepers' fishplates. */
+const detailGhostTrain = (
+    context: ChunkContext,
+    half: number,
+    height: number,
+    door: number,
+    car: number,
+    [paint, trim]: FairStripe,
+): void => {
+    const { mesh } = context;
+    mesh.box('fairPlum', [-door - 0.1, 2.5, 0.08], [door + 0.1, 2.58, 0.12]);
+    for (const side of [-1, 1]) {
+        mesh.box('fairPlum', [side * door - 0.04, 0, 0.08], [side * door + 0.04, 2.5, 0.11]);
+        for (const y of [0.4, 1.2, 2.0])
+            mesh.box('brass', [side * (door - 0.02) - 0.03, y, 0.08], [side * (door - 0.02) + 0.03, y + 0.1, 0.13]);
+        mesh.ellipsoid('fairSoot', [side * 0.8, 3.4, 0.095], [0.09, 0.12, 0.02], [0, 1, 0], 0, 6);
+        thinRing(mesh, trim, [side * 0.8, 3.4, 0.1], 0.32, 'z');
+    }
+    mesh.box('fairBone', [-0.04, 3.1, 0.09], [0.04, 3.28, 0.11]);
+    mesh.box('fairBone', [-0.3, 2.82, 0.09], [0.3, 2.88, 0.11]);
+    for (let tooth = -3; tooth <= 3; tooth++)
+        mesh.box('fairBone', [tooth * 0.08 - 0.028, 2.62, 0.09], [tooth * 0.08 + 0.028, 2.82, 0.105]);
+    mesh.box('metalDark', [-half, height - 0.04, -1.4], [half, height, 0.08]);
+    for (let panel = 1; panel < 6; panel++)
+        mesh.box(
+            'fairLacquer',
+            [-half + (panel * half * 2) / 6 - 0.01, 0.1, 0.08],
+            [-half + (panel * half * 2) / 6 + 0.01, height - 0.1, 0.1],
+        );
+    mesh.box('chrome', [-0.36, 0.2, car - 0.93], [0.36, 0.32, car - 0.9]);
+    mesh.box('chrome', [-0.36, 0.2, car + 0.9], [0.36, 0.32, car + 0.93]);
+    for (const x of [-0.3, 0.3]) mesh.cylinder('metalDark', [x, car + 0.91], 0.06, [0.38, 0.42], { segments: 8 });
+    for (const z of [car - 0.5, car + 0.5])
+        for (const x of [-0.5, 0.5]) {
+            mesh.cylinder('metalDark', [x, z], 0.08, [0.1, 0.16], { segments: 8 });
+        }
+    mesh.tube('chrome', [-0.4, 0.9, car + 0.1], [-0.4, 0.62, car + 0.7], 0.012, 4);
+    mesh.tube('chrome', [0.4, 0.9, car + 0.1], [0.4, 0.62, car + 0.7], 0.012, 4);
+    mesh.box(paint, [-0.5, 0.15, car - 0.9], [0.5, 0.2, car + 0.9]);
+    context.withDetail(
+        'ghosttrain',
+        () => {
+            for (const x of [-0.42, 0.42])
+                for (let z = -0.8; z < 2; z += 1) mesh.box('metalDark', [x - 0.04, 0.1, z], [x + 0.04, 0.115, z + 0.1]);
+        },
+        true,
+    );
+};
 
 /** A mirror in a frame, `width` by `height`, bent as it was cut: flat, bulging, or in vertical waves. */
 export const addMirrorScreen = (
@@ -1349,8 +1822,54 @@ export const addMirrorScreen = (
                     6,
                 );
         }
+        detailMirrorScreen(context, width, height, frame);
         context.addBoxCollider({ x0: -width / 2 - 0.1, z0: -0.18, x1: width / 2 + 0.1, z1: 0.18 });
     });
+
+/** A mirror screen's inner bead, a crest above its frame, feet, a back stay and the nameplate on its plinth. */
+const detailMirrorScreen = (context: ChunkContext, width: number, height: number, frame: MaterialKey): void => {
+    const { mesh } = context;
+    for (const side of [-1, 1])
+        mesh.box(
+            frame,
+            [side * (width / 2 + 0.02) - 0.02, 0.2, 0.05],
+            [side * (width / 2 + 0.02) + 0.02, height + 0.2, 0.12],
+        );
+    mesh.box(frame, [-width / 2, height + 0.16, 0.05], [width / 2, height + 0.2, 0.12]);
+    mesh.box(frame, [-width / 2, 0.2, 0.05], [width / 2, 0.24, 0.12]);
+    mesh.ellipsoid(frame, [0, height + 0.4, 0], [0.22, 0.08, 0.06], [0, 1, 0], 0, 8);
+    mesh.sphere(frame, [0, height + 0.5, 0], 0.045, 6);
+    for (const x of [-width / 2 - 0.1, width / 2 + 0.1]) {
+        mesh.sphere(frame, [x, height + 0.34, 0], 0.04, 6);
+        mesh.box('metalDark', [x - 0.04, 0, -0.18], [x + 0.04, 0.05, 0.18]);
+    }
+    mesh.box('brass', [-0.2, 0.05, 0.18], [0.2, 0.15, 0.185]);
+    mesh.tube('metalDark', [0, 0.25, -0.1], [0, height + 0.1, -0.1], 0.015, 4);
+    mesh.box('metalDark', [-width / 2, 0.2, -0.12], [width / 2, 0.24, -0.08]);
+};
+
+/** A haunted house's door frame and knocker, gutter, chimney, eave brackets, window sills, gable finial and weathervane. */
+const detailHauntedHouse = (context: ChunkContext, half: number, depth: number, wall: number, ridge: number): void => {
+    const { mesh } = context;
+    mesh.box('fairSoot', [-0.65, 0, 0.0], [-0.55, 2.4, 0.12]);
+    mesh.box('fairSoot', [0.55, 0, 0.0], [0.65, 2.4, 0.12]);
+    mesh.box('fairSoot', [-0.65, 2.3, 0.0], [0.65, 2.42, 0.14]);
+    thinRing(mesh, 'brass', [-0.35, 1.2, 0.12], 0.05, 'z');
+    stud(mesh, 'brass', [-0.3, 1.1, 0.12], 0.032);
+    mesh.box('fairSoot', [-half - 0.2, wall - 0.02, 0.0], [half + 0.2, wall + 0.08, 0.2]);
+    mesh.tube('metalRust', [-half + 0.05, wall, 0.15], [-half + 0.05, 0.1, 0.15], 0.03, 5);
+    mesh.box('fairSoot', [half - 1.4, ridge - 0.5, -depth / 2 - 0.3], [half - 0.9, ridge + 0.7, -depth / 2 + 0.2]);
+    mesh.box('metalDark', [half - 1.5, ridge + 0.7, -depth / 2 - 0.4], [half - 0.8, ridge + 0.78, -depth / 2 + 0.3]);
+    for (let bracket = 0; bracket < 5; bracket++) {
+        const x = -half + 0.3 + bracket * ((half * 2 - 0.6) / 4);
+        mesh.box('fairSoot', [x - 0.03, wall - 0.4, 0], [x + 0.03, wall, 0.2]);
+    }
+    mesh.tube('metalRust', [0, ridge, -depth / 2], [0, ridge + 0.8, -depth / 2], 0.015, 4);
+    mesh.box('metalRust', [-0.25, ridge + 0.55, -depth / 2 - 0.01], [0.25, ridge + 0.58, -depth / 2 + 0.01]);
+    mesh.ellipsoid('metalRust', [0.3, ridge + 0.56, -depth / 2], [0.1, 0.04, 0.012], [0, 1, 0], 0, 5);
+    stud(mesh, 'metalRust', [0, ridge + 0.82, -depth / 2], 0.048);
+    mesh.box('fairSoot', [-half, 0.0, 0.0], [half, 0.25, 0.04]);
+};
 
 /**
  * A haunted house's front, `width` wide with a gabled roof and a turret at one corner: crooked windows
@@ -1421,6 +1940,7 @@ export const addHauntedHouse = (
                 0.012,
                 3,
             );
+        detailHauntedHouse(context, half, depth, wall, ridge);
         context.addBoxCollider({ x0: -half - 0.1, z0: -depth, x1: half + 0.1, z1: 0.1 });
         context.addCircleCollider([-half + 0.3, -0.4], 1.1);
     });
@@ -1468,8 +1988,29 @@ export const addCircusTent = (
                 [0.04, 2, 0.5],
                 [0, side * random.range(0.5, 0.9), 0],
             );
+        detailCircusTent(context, radius, wall, trim);
         context.addCircleCollider([0, 0], radius);
     });
+
+/** A tent's guy ropes and pegs, a groundrope and eave cord, the door's lintel and ties, and a gilt knob on the pole. */
+const detailCircusTent = (context: ChunkContext, radius: number, wall: number, trim: MaterialKey): void => {
+    const { mesh } = context;
+    const ropes = 14;
+    for (let index = 0; index < ropes; index++) {
+        const angle = ((index + 0.5) / ropes) * Math.PI * 2;
+        if (Math.abs(angle - Math.PI / 2) < 0.35) continue;
+
+        mesh.tube('rubber', onCircle(angle, radius + 0.2, wall + 0.1), onCircle(angle, radius + 1.0, 0.1), 0.01, 3);
+        mesh.tube('deadwood', onCircle(angle, radius + 1.0, 0.0), onCircle(angle, radius + 1.0, 0.3), 0.025, 4);
+        stud(mesh, 'metalDark', onCircle(angle, radius + 0.2, wall + 0.1), 0.035);
+    }
+    thinRing(mesh, 'rubber', [0, 0.06, 0], radius + 0.02, 'y');
+    thinRing(mesh, trim, [0, wall - 0.04, 0], radius + 0.01, 'y');
+    mesh.box('fairSoot', [-0.55, 1.88, radius - 0.06], [0.55, 1.98, radius + 0.04]);
+    for (const side of [-1, 1])
+        mesh.tube('rubber', [side * 0.5, 1.9, radius + 0.03], [side * 0.5, 0.2, radius + 0.03], 0.01, 3);
+    mesh.cylinder('gold', [0, 0], 0.04, [wall + radius * 0.35 + 0.88, wall + radius * 0.35 + 0.93], { segments: 6 });
+};
 
 /** A helter-skelter: a striped lighthouse tower of `height` with a mat spiral winding down its outside to a mat at the foot. */
 export const addHelterSkelter = (
@@ -1509,8 +2050,45 @@ export const addHelterSkelter = (
             [1.2, 0.05, 0.9],
             [0, 0, 0],
         );
+        detailHelterSkelter(context, height, options.stripe);
         context.addCircleCollider([0, 0], 1.05);
     });
+
+/** A helter-skelter's rail along its slide, door and windows up the tower, a cornice, a lantern room and a finial. */
+const detailHelterSkelter = (context: ChunkContext, height: number, [, trim]: FairStripe): void => {
+    const { mesh } = context;
+    const radius = (y: number) => 1.1 - 0.5 * (y / height);
+    const turns = 2.4;
+    const steps = Math.round(turns * 16);
+    const point = (t: number, lift: number, extra: number): Vec3 => {
+        const y = height - t * (height - 0.3) + lift;
+        const reach = 1.22 - 0.5 * ((y - lift) / height) + extra;
+        return [Math.cos(t * turns * Math.PI * 2) * reach, y, Math.sin(t * turns * Math.PI * 2) * reach];
+    };
+    for (let step = 0; step < steps; step++) {
+        const [a, b] = [step / steps, (step + 1) / steps];
+        mesh.tube('chrome', point(a, 0.2, 0.15), point(b, 0.2, 0.15), 0.012, 4);
+        mesh.tube('chrome', point(a, 0.2, -0.15), point(b, 0.2, -0.15), 0.012, 4);
+        if (step % 2 === 0) mesh.tube('chrome', point(a, 0, 0.15), point(a, 0.2, 0.15), 0.008, 3);
+    }
+    mesh.box('fairSoot', [-0.2, 0, -1.1], [0.2, 1.2, -1.04]);
+    for (let band = 1; band < 5; band++) {
+        const y = (band / 5) * height;
+        thinRing(mesh, band % 2 ? 'gold' : trim, [0, y, 0], radius(y) + 0.01, 'y');
+    }
+    mesh.cylinder('gold', [0, 0], 0.88, [height + 0.47, height + 0.53], { segments: 14, capped: false });
+    for (let window = 0; window < 8; window++) {
+        const angle = (window / 8) * Math.PI * 2 + 0.2;
+        mesh.orientedBox(
+            'darkWindow',
+            [Math.cos(angle) * 0.83, height + 0.25, Math.sin(angle) * 0.83],
+            [0.18, 0.3, 0.02],
+            [0, Math.PI / 2 - angle, 0],
+        );
+    }
+    mesh.tube('gold', [0, height + 0.8, 0], [0, height + 1.2, 0], 0.02, 5);
+    mesh.sphere('gold', [0, height + 0.85, 0], 0.06, 8);
+};
 
 /** A popcorn cart on two spoked wheels: a glass case under a little striped roof, a handle to push it by. */
 export const addPopcornCart = (
@@ -1545,8 +2123,64 @@ export const addPopcornCart = (
                 behavior: { kind: 'flicker' },
                 fill: false,
             });
+        detailPopcornCart(context, trim);
         context.addBoxCollider({ x0: -0.7, z0: -0.4, x1: 0.7, z1: 0.9 });
     });
+
+/** A popcorn cart's kettle, scoop, gas bottle, hub caps, spokes, corner studs and handle grips. */
+const detailPopcornCart = (context: ChunkContext, trim: MaterialKey): void => {
+    const { mesh } = context;
+    mesh.box('chrome', [-0.58, 0.97, -0.33], [0.58, 1.0, 0.33]);
+    for (const x of [-0.6, 0.6]) mesh.box(trim, [x - 0.02, 0.45, -0.37], [x + 0.02, 1.0, 0.37]);
+    mesh.cylinder('chrome', [0.35, 0.0], 0.12, [1.0, 1.05], { segments: 10, topRadius: 0.1 });
+    thinRing(mesh, 'chrome', [0.35, 1.05, 0.0], 0.1, 'y');
+    mesh.box('chrome', [-0.2, 1.0, 0.0], [0.2, 1.04, 0.3]);
+    mesh.box('chrome', [-0.2, 1.04, 0.3], [0.2, 1.1, 0.32]);
+    mesh.cylinder('metalPaint', [-0.35, -0.1], 0.1, [0.15, 0.45], { segments: 10 });
+    mesh.sphere('metalPaint', [-0.35, 0.45, -0.1], 0.1, 8);
+    mesh.cylinder('metalDark', [-0.35, -0.1], 0.03, [0.45, 0.52], { segments: 6 });
+    mesh.tube('rubber', [-0.35, 0.52, -0.1], [-0.2, 0.8, -0.2], 0.008, 4);
+    for (const x of [-0.62, 0.62]) {
+        mesh.cylinder('chrome', [x, 0], 0.06, [0.25, 0.31], { segments: 8 });
+        for (let spoke = 0; spoke < 6; spoke++) {
+            const angle = (spoke / 6) * Math.PI;
+            mesh.tube(
+                'metalDark',
+                [x, 0.28 + Math.cos(angle) * 0.27, Math.sin(angle) * 0.27],
+                [x, 0.28 - Math.cos(angle) * 0.27, -Math.sin(angle) * 0.27],
+                0.006,
+                3,
+            );
+        }
+    }
+    mesh.tube('rubber', [-0.3, 0.95, 0.9], [-0.12, 0.95, 0.9], 0.026, 6);
+    mesh.tube('rubber', [0.12, 0.95, 0.9], [0.3, 0.95, 0.9], 0.026, 6);
+    for (const [x, z] of [
+        [-0.5, -0.3],
+        [0.5, -0.3],
+        [-0.5, 0.3],
+        [0.5, 0.3],
+    ] as Vec2[])
+        stud(mesh, 'gold', [x, 1.665, z], 0.04);
+};
+
+/** A high striker's rail and puck, base plate, lever, hammer head and grip, bell bracket and numbered marks. */
+const detailStrongman = (context: ChunkContext, top: number, [paint, trim]: FairStripe): void => {
+    const { mesh } = context;
+    mesh.tube('chrome', [-0.03, 0.95, -0.04], [-0.03, top - 0.4, -0.04], 0.012, 4);
+    mesh.tube('chrome', [0.03, 0.95, -0.04], [0.03, top - 0.4, -0.04], 0.012, 4);
+    mesh.cylinder('signalRed', [0, -0.04], 0.07, [0.95 + (top - 1.3) * 0.5, 0.95 + (top - 1.3) * 0.5 + 0.06], {
+        segments: 8,
+    });
+    mesh.box('metalDark', [-0.45, top - 0.2, -0.22], [0.45, top - 0.1, -0.08]);
+    mesh.box(trim, [-0.38, top - 0.1, -0.2], [0.38, top, -0.1]);
+    mesh.tube('brass', [0, top - 0.1, -0.16], [0, top + 0.2, -0.16], 0.01, 4);
+    mesh.roundedBox('darkPaint', [-0.25, 0.4, 0.1], [0.25, 0.43, 0.6], 0.01, 1);
+    mesh.box('rubber', [-0.2, 0.43, 0.2], [0.2, 0.44, 0.5]);
+    for (const x of [0.34, 0.72]) mesh.box('metalDark', [x, 0.83, 0.18], [x + 0.04, 1.07, 0.42]);
+    mesh.tube('rubber', [0.9, 0.05, 0.5], [0.86, 0.3, 0.47], 0.032, 5);
+    for (const y of [0.36, 1.0, 2.0, 3.0, 4.0]) mesh.box(paint, [-0.4, y, -0.1], [-0.2, y + 0.03, -0.095]);
+};
 
 /** A high striker: a tall tower of scale marks with a bell at the top and a mallet leant against the pad. */
 export const addStrongman = (context: ChunkContext, placement: PropPlacement, options: { stripe: FairStripe }): void =>
@@ -1566,6 +2200,7 @@ export const addStrongman = (context: ChunkContext, placement: PropPlacement, op
         mesh.box('woodPanel', [-0.3, 0.35, 0.1], [0.3, 0.4, 0.6]);
         mesh.tube('woodPanel', [0.9, 0.05, 0.5], [0.55, 0.9, 0.3], 0.03, 5);
         mesh.box('woodPanel', [0.34, 0.85, 0.2], [0.76, 1.05, 0.4]);
+        detailStrongman(context, top, options.stripe);
         context.addBoxCollider({ x0: -0.6, z0: -0.2, x1: 0.6, z1: 0.8 });
     });
 
@@ -1607,8 +2242,34 @@ export const addClockTower = (context: ChunkContext, placement: PropPlacement, [
                 }
             });
         }
+        detailClockTower(context, trim);
         context.addBoxCollider({ x0: -0.9, z0: -0.9, x1: 0.9, z1: 0.9 });
     });
+
+/** A clock tower's mouldings, step plinth, hour marks and bezels on every face, belfry louvres and its ball finial. */
+const detailClockTower = (context: ChunkContext, trim: MaterialKey): void => {
+    const { mesh } = context;
+    mesh.box('concrete', [-0.8, 0.2, -0.8], [0.8, 0.28, 0.8]);
+    mesh.box(trim, [-0.62, 0.9, -0.62], [0.62, 0.98, 0.62]);
+    mesh.box(trim, [-0.38, 3.88, -0.38], [0.38, 4.0, 0.38]);
+    mesh.box('gold', [-0.74, 5.1, -0.74], [0.74, 5.16, 0.74]);
+    mesh.box(trim, [-0.74, 3.96, -0.74], [0.74, 4.04, 0.74]);
+    for (const side of [0, 1, 2, 3] as const)
+        mesh.withFrame({ position: [0, 0], turns: side }, () => {
+            thinRing(mesh, 'gold', [0, 4.56, 0.74], 0.43, 'z');
+            for (let hour = 0; hour < 12; hour++) {
+                const angle = (hour / 12) * Math.PI * 2;
+                const reach = hour % 3 ? 0.36 : 0.34;
+                mesh.box(
+                    'metalDark',
+                    [Math.sin(angle) * reach - 0.012, 4.56 + Math.cos(angle) * reach - 0.012, 0.735],
+                    [Math.sin(angle) * reach + 0.012, 4.56 + Math.cos(angle) * reach + 0.012, 0.745],
+                );
+            }
+            stud(mesh, 'gold', [0, 4.56, 0.77], 0.04);
+        });
+    thinRing(mesh, 'gold', [0, 5.6, 0], 0.3, 'y');
+};
 
 /**
  * A bandstand: a round deck one step up, ringed by slim posts under a pointed striped roof, a stool and a
@@ -1652,4 +2313,22 @@ export const addBandstand = (
         mesh.tube('gold', [0, 4.5, 0], [0, 4.9, 0], 0.02, 5);
         mesh.box('woodPanel', [0.2, deck, -0.5], [0.6, deck + 0.45, -0.1]);
         mesh.tube('metalDark', [-0.6, deck, 0.3], [-0.6 + random.range(-0.1, 0.1), deck + 1.1, 0.3], 0.012, 4);
+        detailBandstand(context, radius, deck, stripe);
     });
+
+/** A bandstand's post bases and capitals with gilt balls, a gilt ring on the deck, an eaves moulding and a finial ball. */
+const detailBandstand = (context: ChunkContext, radius: number, deck: number, [, trim]: FairStripe): void => {
+    const { mesh } = context;
+    const posts = 6;
+    for (let post = 0; post < posts; post++) {
+        const angle = ((post + 0.5) / posts) * Math.PI * 2;
+        const [x, , z] = onCircle(angle, radius - 0.3, 0);
+        mesh.cylinder(trim, [x, z], 0.1, [deck, deck + 0.12], { segments: 8 });
+        mesh.cylinder(trim, [x, z], 0.1, [3.0, 3.1], { segments: 8 });
+        mesh.sphere('gold', [x, 3.18, z], 0.06, 6);
+        thinRing(mesh, 'gold', [x, deck + 0.14, z], 0.075, 'y');
+    }
+    thinRing(mesh, 'gold', [0, deck + 0.002, 0], radius - 0.05, 'y');
+    thinRing(mesh, trim, [0, 3.1, 0], radius + 0.3, 'y');
+    mesh.sphere('gold', [0, 4.95, 0], 0.07, 8);
+};
