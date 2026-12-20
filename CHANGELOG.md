@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 20 December 2026, afternoon
+
+- Starting the game no longer sometimes stalls for twenty seconds before you can press Enter.
+
 ## 20 December 2026
 
 - Waking up and falling asleep look like real eyes now: a soft, blurred opening instead of two dark panels,
