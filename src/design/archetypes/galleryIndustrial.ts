@@ -1,4 +1,3 @@
-import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBacklitCeiling, addBacklitWindow } from '../../construction/elements/backlit';
 import { polar } from '../../construction/elements/organic';
 import { addRoundRoom } from '../../construction/elements/rotunda';
@@ -8,7 +7,6 @@ import { buildInteriorWall } from '../../construction/walls';
 import { paintingAspect } from '../../materials/textures/paintingTexture';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
-import { steadyLight } from '../../types/lights';
 import { abstractSubjects } from '../artworks';
 import { facingAlong } from '../seating';
 import type { Archetype } from './archetype';
