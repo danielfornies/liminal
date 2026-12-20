@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 20 December 2026, 15:52
+
+- Let the sun's shadows reach the far walls of a hall and the heights of the megastructure, so distant walls no longer shine as if nothing stood over them
+- Keep the title card to one choice at a time: the way back into this world, or, behind New world, the dream and seed of a new one with Begin and Back
+
 ## 20 December 2026, 15:10
 
 - New places to dream of: a gothic cathedral of naves, chapels and cloisters, its catacombs of graves,
