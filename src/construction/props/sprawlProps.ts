@@ -276,19 +276,6 @@ export const addOverheadCables = (context: ChunkContext, axis: Axis, count: numb
     }
 };
 
-/** An irregular sheet of rainwater on the paving: a puddle that mirrors whatever glows above it. */
-export const addPuddle = (context: ChunkContext, center: Vec2, radius: number): void => {
-    const { random, mesh } = context;
-    const points = 9;
-    const turn = random.range(0, Math.PI);
-    const outline = Array.from({ length: points }, (_, index): Vec2 => {
-        const angle = turn + (index / points) * Math.PI * 2;
-        const reach = radius * random.range(0.65, 1.15);
-        return [center[0] + Math.cos(angle) * reach, center[1] + Math.sin(angle) * reach * 0.7];
-    });
-    mesh.polygon('puddle', outline, 0.006);
-};
-
 /** A vent breathing steam: a rusted stack on a grating, a column of pale vapour rising from its mouth. */
 export const addSteamVent = (context: ChunkContext, position: Vec2): void => {
     const { mesh } = context;

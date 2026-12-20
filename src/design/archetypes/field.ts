@@ -733,9 +733,9 @@ const furnishLido = (
 };
 
 /**
- * An open-air lido left to the weather: a pool sunk in a paved deck, often an L or shallow at the steps
- * and deep at the far end, a diving board over the deep end, loungers along one side, a lifeguard's chair
- * and a row of changing cabins facing the water.
+ * An open-air lido left to the weather: a pool sunk in a paved deck, an L, a kidney or an hourglass as
+ * often as a box, often shallow at the steps and deep at the far end, a diving board over the deep end,
+ * loungers along one side, a lifeguard's chair and a row of changing cabins facing the water.
  */
 const lido: Archetype = {
     zone: 'field',
@@ -755,7 +755,7 @@ const lido: Archetype = {
         const deck = expandRect(pool, 1.5);
         context.flatten(expandRect(deck, 0.8));
         const depth = random.range(1.8, 2.3);
-        const shape = drawPoolShape(random, pool, { depth, stepsFrom: frame.startSide });
+        const shape = drawPoolShape(random, pool, { depth, coping: 0.45, stepsFrom: frame.startSide });
         addPool(context, pool, {
             depth,
             copingWidth: 0.45,
@@ -765,7 +765,7 @@ const lido: Archetype = {
             surround: 'coping',
         });
         for (const strip of subtractRects(deck, [expandRect(pool, 0.45)])) mesh.level('coping', strip, 0.012);
-        furnishLido(context, frame, { ends, across, notch: shape.notch });
+        furnishLido(context, frame, { ends, across, notch: shape.plan.kind === 'box' ? shape.plan.notch : undefined });
         const lamp = frame.point(random.pick([ends[0] - 2, ends[1] + 2.2]), across[0] - 1.2);
         if (context.placement.claim(rectAround(lamp, 0.4)))
             addStreetLamp(

@@ -196,9 +196,19 @@ levels:
 - `ramps.ts`: helical ramps whose turns pass over one another.
 - `rotunda.ts`: round rooms with gaps facing the chunk's openings, and domes with an oculus.
 - `pool.ts`: pools sunk in the floor, square or round. A room may ask for a pool of another shape
-  (`shape`, drawn in `poolShapes.ts`), always inside the rect it gives: corners rounded a little or a lot,
-  one corner left out as deck so the water turns an L, and a shallow end by the steps that slopes away to
-  the deep. Everything inside the hole cut for it, coping and deck, can be walked on (`tests/pools.test.ts`).
+  (`shape`, drawn in `poolShapes.ts`), always inside the rect it gives. Half the time it is a box, its
+  corners rounded a little or a lot, or one corner left out as deck so the water turns an L. Otherwise it
+  is drawn freehand (`poolOutlines.ts`): ends rounded off into half circles, round bays swelling out of a
+  side or an end as in a hotel, two basins joined at a waist like an hourglass or a dumbbell, or a kidney.
+  - A freehand pool is a distance field traced column by column along its length, so it is one run of water
+    across any column; its coping is the outline pushed outwards.
+  - Either kind may be shallow by the steps and slope away to the deep. The walls its steps and ladders
+    stand against stay straight; a shape that loses them is drawn again.
+  - Over the waist of a long hourglass a little bridge often arches from deck to deck, railed as the room
+    rails its stairs.
+  - Everything inside the hole cut for it, coping and deck, can be walked on (`tests/pools.test.ts`).
+- `puddles.ts`: water standing on a floor, a blob whose edge wanders in and out with a drop or two beside
+  it, its shape drawn from where it lies (`addPuddle`). Every puddle, spill and drip is drawn with it.
 - `dais.ts`: low rounded platforms a step or two up, from a superellipse swelled into lobes. The top is
   registered with `context.standOn`, so a prop placed on it stands at its height (`standingHeight`).
 - `basement.ts`: digs a storey under the whole chunk, with the slab above, a railed stairwell and a flight

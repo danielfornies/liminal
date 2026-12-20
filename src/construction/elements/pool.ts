@@ -1,6 +1,8 @@
+import { ShapeUtils, Vector2 } from 'three';
 import { worldConfig } from '../../design/worldConfig';
 import { type MaterialKey, materialCatalog } from '../../materials/materialCatalog';
 import { pointInPolygon } from '../../shared/geometry';
+import { clamp } from '../../shared/math';
 import { hash, SeededRandom } from '../../shared/random';
 import { expandRect, rectOf, subtractRects } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
@@ -10,15 +12,16 @@ import type { ChunkContext } from '../ChunkContext';
 import { edgeSpan } from '../edgeFrame';
 import { signedArea } from '../MeshBatcher';
 import { glowColorOf } from './lighting';
+import { addEdgeGuard } from './organic';
 import {
     clipToBand,
-    deckOf,
     distanceFromWall,
     drawPoolShape,
     isShaped,
+    type PoolBridge,
     type PoolShape,
-    poolCorners,
-    roundedOutline,
+    poolOutlines,
+    poolPoint,
 } from './poolShapes';
 
 export type PoolOptions = {
@@ -66,20 +69,6 @@ export const bathPoolFinishes = {
 } as const satisfies Record<string, Partial<PoolFinish>>;
 
 const copingTop = 0.03;
-
-/** A point `inward` metres into the pool from its wall at `side`, `along` that wall's axis. */
-const poolPoint = (rect: Rect, side: Side, along: number, inward: number): Vec2 => {
-    switch (side) {
-        case 'n':
-            return [along, rect.z0 + inward];
-        case 's':
-            return [along, rect.z1 - inward];
-        case 'w':
-            return [rect.x0 + inward, along];
-        case 'e':
-            return [rect.x1 - inward, along];
-    }
-};
 
 /** The band from `inward[0]` to `inward[1]` metres off the wall at `side`, spanning `span` along it. */
 const bandOffWall = (rect: Rect, side: Side, inward: Vec2, span: Vec2): Rect => {
@@ -205,7 +194,7 @@ const addUnderwaterLights = (context: ChunkContext, rect: Rect, depth: number, f
 };
 
 /** The shape a pool is built to: as asked, or drawn by where it lies, so no room's own stream shifts. */
-const shapeOf = (context: ChunkContext, rect: Rect, options: PoolOptions): PoolShape | undefined => {
+const shapeOf = (context: ChunkContext, rect: Rect, options: PoolOptions, coping: number): PoolShape | undefined => {
     if (options.shape !== 'varied') return options.shape;
 
     const { worldSeed, coordinates, record } = context.info;
@@ -213,17 +202,29 @@ const shapeOf = (context: ChunkContext, rect: Rect, options: PoolOptions): PoolS
     const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'poolShape', x, z));
     return drawPoolShape(random, rect, {
         depth: options.depth,
+        coping,
         stepsFrom: options.stepsFrom,
         laneCount: options.laneCount,
-        ladders: !!options.ladders?.length,
+        ladders: options.ladders,
     });
+};
+
+/** The triangles of `outline` less `holes`, any of them in either winding. */
+const triangulate = (outline: readonly Vec2[], holes: readonly (readonly Vec2[])[] = []): [Vec2, Vec2, Vec2][] => {
+    const contour = outline.map(([x, z]) => new Vector2(x, z));
+    const holeContours = holes.map((hole) => hole.map(([x, z]) => new Vector2(x, z)));
+    const triangles = ShapeUtils.triangulateShape(contour, holeContours);
+    const all = [...contour, ...holeContours.flat()].map(({ x, y }): Vec2 => [x, y]);
+    return triangles
+        .map(([a, b, c]): [Vec2, Vec2, Vec2] => [all[a], all[b], all[c]])
+        .filter((triangle) => Math.abs(signedArea(triangle)) > 1e-5);
 };
 
 /** The heights of a shaped pool's floor: its shallow end, the slope down and the deep, or one depth. */
 const addShapedFloor = (
     context: ChunkContext,
     rect: Rect,
-    inner: readonly Vec2[],
+    water: readonly Vec2[],
     depth: number,
     { shape, finish }: { shape: PoolShape; finish: PoolFinish },
 ): void => {
@@ -239,32 +240,32 @@ const addShapedFloor = (
     };
     const { shallow } = shape;
     if (!shallow) {
-        floor(inner, -depth);
+        floor(water, -depth);
         return;
     }
     const far = Math.max(rect.x1 - rect.x0, rect.z1 - rect.z0) + 1;
-    floor(clipToBand(inner, rect, shallow.side, [-1, shallow.reach]), -shallow.depth);
-    floor(clipToBand(inner, rect, shallow.side, [shallow.slope, far]), -depth);
-    const ramp = clipToBand(inner, rect, shallow.side, [shallow.reach, shallow.slope]);
+    floor(clipToBand(water, rect, shallow.side, [-1, shallow.reach]), -shallow.depth);
+    floor(clipToBand(water, rect, shallow.side, [shallow.slope, far]), -depth);
+    const ramp = clipToBand(water, rect, shallow.side, [shallow.reach, shallow.slope]);
     if (ramp.length < 3) return;
 
     const fall = (depth - shallow.depth) / (shallow.slope - shallow.reach);
-    const heightAt = (point: Vec2) =>
-        -shallow.depth - fall * (distanceFromWall(rect, shallow.side, point) - shallow.reach);
-    const corners = ramp.map(([x, z]): Vec3 => [x, heightAt([x, z]), z]);
-    // The ramp's band crosses the pool where it is full width, so it is convex and fans from one corner.
+    const at = ([x, z]: Vec2): Vec3 => [
+        x,
+        -shallow.depth - fall * (distanceFromWall(rect, shallow.side, [x, z]) - shallow.reach),
+        z,
+    ];
     // Deeper the further into the pool, so the floor's normal leans back the way it came in.
     const [dx, , dz] = intoPool[shallow.side];
     const length = Math.hypot(fall, 1);
     const normal: Vec3 = [(dx * fall) / length, 1 / length, (dz * fall) / length];
-    for (let index = 1; index < corners.length - 1; index++)
-        mesh.triangle(finish.tile, [corners[0], corners[index], corners[index + 1]], normal);
-    context.addFloorPolygon(corners, true);
+    for (const [a, b, c] of triangulate(ramp)) mesh.triangle(finish.tile, [at(a), at(b), at(c)], normal);
+    context.addFloorPolygon(ramp.map(at), true);
 };
 
 /**
- * The basin of a shaped pool: the floor mended round its rounded outline, coping along it, tiled walls
- * down to its floor, and water over it. Everything inside the hole cut for it can be walked on.
+ * The basin of a shaped pool: the floor mended round its outline, coping along it, tiled walls down to
+ * its floor, and water over it. Everything inside the hole cut for it can be walked on.
  */
 const addShapedBasin = (
     context: ChunkContext,
@@ -276,47 +277,80 @@ const addShapedBasin = (
         finish,
         surround,
     }: { depth: number; coping: number; shape: PoolShape; finish: PoolFinish; surround: MaterialKey },
-): Vec2[] => {
+): { water: Vec2[]; rim: Vec2[] } => {
     const { mesh } = context;
-    const corners = poolCorners(rect, shape.notch);
-    const radii: Vec2 = [shape.corner, coping];
-    const inner = roundedOutline(corners, radii, 0).points;
-    const outer = roundedOutline(corners, radii, coping);
-    const hole = expandRect(rect, coping);
+    const { water, rim } = poolOutlines(rect, shape.plan, coping);
+    // A hair wider than the hole, so the rim never touches the outline it is cut from.
+    const hole = expandRect(rect, coping + 0.002);
     const holeCorners: Vec2[] = [
         [hole.x0, hole.z0],
         [hole.x1, hole.z0],
         [hole.x1, hole.z1],
         [hole.x0, hole.z1],
     ];
-    mesh.polygon(surround, holeCorners, 0, 'up', [outer.points]);
-    const ground = (outline: readonly Vec2[], height: number) =>
-        context.addFloorPolygon(outline.map(([x, z]): Vec3 => [x, height, z]));
-    if (shape.notch) {
-        const deck = deckOf(rect, shape.notch, coping);
-        context.addFloorRegion(deck, 0);
-    }
-    for (const { sharp, arc, convex } of outer.corners) if (convex) ground([sharp, ...arc], 0);
+    mesh.polygon(surround, holeCorners, 0, 'up', [rim]);
+    for (const triangle of triangulate(holeCorners, [rim]))
+        context.addFloorPolygon(triangle.map(([x, z]): Vec3 => [x, 0, z]));
 
-    const inward = signedArea(inner) > 0 ? 1 : -1;
-    mesh.polygon(finish.coping, outer.points, copingTop, 'up', [inner]);
-    mesh.wall(finish.coping, outer.points, [0, copingTop], inward === 1 ? -1 : 1, { closed: true });
-    inner.forEach((point, index) => {
-        const next = (index + 1) % inner.length;
-        const band = [point, inner[next], outer.points[next], outer.points[index]];
-        if (Math.abs(signedArea(band)) > 1e-4) ground(band, copingTop);
+    const inward = signedArea(water) > 0 ? 1 : -1;
+    mesh.polygon(finish.coping, rim, copingTop, 'up', [water]);
+    mesh.wall(finish.coping, rim, [0, copingTop], inward === 1 ? -1 : 1, { closed: true });
+    water.forEach((point, index) => {
+        const next = (index + 1) % water.length;
+        const band = [point, water[next], rim[next], rim[index]];
+        if (Math.abs(signedArea(band)) > 1e-4) context.addFloorPolygon(band.map(([x, z]): Vec3 => [x, copingTop, z]));
     });
-    mesh.wall(finish.tile, inner, [-depth, copingTop], inward, { closed: true });
-    addShapedFloor(context, rect, inner, depth, { shape, finish });
-    mesh.polygon(finish.water, inner, worldConfig.waterLevel, 'up');
-    return inner;
+    mesh.wall(finish.tile, water, [-depth, copingTop], inward, { closed: true });
+    addShapedFloor(context, rect, water, depth, { shape, finish });
+    mesh.polygon(finish.water, water, worldConfig.waterLevel, 'up');
+    return { water, rim };
 };
 
-/** Lamps behind lenses in the straight runs of a shaped pool's wall, `height` down, facing the water. */
+/**
+ * The length round a closed `outline`, and where it is `distance` metres round from its first point,
+ * with the way it runs there.
+ */
+const walkAround = (outline: readonly Vec2[]) => {
+    const runs = outline.map((point, index) => {
+        const next = outline[(index + 1) % outline.length];
+        return { point, next, length: Math.hypot(next[0] - point[0], next[1] - point[1]) };
+    });
+    const total = runs.reduce((sum, run) => sum + run.length, 0);
+    const along = (distance: number): { point: Vec2; tangent: Vec2 } => {
+        let left = ((distance % total) + total) % total;
+        for (const run of runs) {
+            if (left <= run.length || run === runs[runs.length - 1]) {
+                const t = run.length > 0 ? Math.min(1, left / run.length) : 0;
+                const tangent: Vec2 = [
+                    (run.next[0] - run.point[0]) / (run.length || 1),
+                    (run.next[1] - run.point[1]) / (run.length || 1),
+                ];
+                return {
+                    point: [
+                        run.point[0] + (run.next[0] - run.point[0]) * t,
+                        run.point[1] + (run.next[1] - run.point[1]) * t,
+                    ],
+                    tangent,
+                };
+            }
+            left -= run.length;
+        }
+        return { point: outline[0], tangent: [1, 0] };
+    };
+    return { total, along };
+};
+
+/** Metres of a shaped pool's wall between the lamps behind lenses in it. */
+const lensSpacing = 3;
+
+/**
+ * Lamps behind lenses round a shaped pool's wall, `height` down, facing the water, about `lensSpacing`
+ * apart where the wall runs straight or curves gently.
+ */
 const addShapedLights = (
     context: ChunkContext,
     rect: Rect,
-    inner: readonly Vec2[],
+    water: readonly Vec2[],
     height: number,
     finish: PoolFinish,
 ) => {
@@ -327,36 +361,109 @@ const addShapedLights = (
         candela: luminance * lampCandelaPerLuminance,
         behavior: steadyLight,
     });
-    inner.forEach((a, index) => {
-        const b = inner[(index + 1) % inner.length];
-        const run = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        if (run < 2.2) return;
+    const { total, along } = walkAround(water);
+    const inside = signedArea(water) > 0 ? 1 : -1;
+    const count = Math.max(1, Math.floor(total / lensSpacing));
+    for (let light = 0; light < count; light++) {
+        const distance = ((light + 0.5) * total) / count;
+        const [before, after] = [along(distance - 0.3).tangent, along(distance + 0.3).tangent];
+        if (
+            Math.abs(
+                Math.atan2(before[0] * after[1] - before[1] * after[0], before[0] * after[0] + before[1] * after[1]),
+            ) > 0.3
+        )
+            continue;
 
-        const along: Vec2 = [(b[0] - a[0]) / run, (b[1] - a[1]) / run];
-        const middle: Vec2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-        const facing: Vec2 = pointInPolygon([middle[0] - along[1] * 0.05, middle[1] + along[0] * 0.05], inner)
-            ? [-along[1], along[0]]
-            : [along[1], -along[0]];
-        const count = Math.max(1, Math.floor(run / 3));
-        for (let light = 1; light <= count; light++) {
-            const at = (run * light) / (count + 1);
-            const point = (offset: number, y: number): Vec3 => [
-                a[0] + along[0] * (at + offset) + facing[0] * 0.004,
-                y,
-                a[1] + along[1] * (at + offset) + facing[1] * 0.004,
-            ];
-            context.mesh.quad(
-                finish.light,
-                [
-                    point(-0.13, height - 0.13),
-                    point(0.13, height - 0.13),
-                    point(0.13, height + 0.13),
-                    point(-0.13, height + 0.13),
-                ],
-                [facing[0], 0, facing[1]],
-            );
-        }
+        const { point, tangent } = along(distance);
+        const facing: Vec2 = [-tangent[1] * inside, tangent[0] * inside];
+        const corner = (offset: number, y: number): Vec3 => [
+            point[0] + tangent[0] * offset + facing[0] * 0.012,
+            y,
+            point[1] + tangent[1] * offset + facing[1] * 0.012,
+        ];
+        context.mesh.quad(
+            finish.light,
+            [
+                corner(-0.13, height - 0.13),
+                corner(0.13, height - 0.13),
+                corner(0.13, height + 0.13),
+                corner(-0.13, height + 0.13),
+            ],
+            [facing[0], 0, facing[1]],
+        );
+    }
+};
+
+/** How far a pool's bridge rises in the middle above its ends, by how far it spans. */
+const bridgeRise = (span: number) => clamp(span * 0.07, 0.15, 0.4);
+
+/**
+ * A little bridge arching over a pool from deck to deck, in the coping's finish, railed as the room rails
+ * its stairs where it is over the coping and the water.
+ */
+const addPoolBridge = (
+    context: ChunkContext,
+    { from, to, width }: PoolBridge,
+    rim: readonly Vec2[],
+    finish: PoolFinish,
+) => {
+    const { mesh } = context;
+    const span = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const way: Vec2 = [(to[0] - from[0]) / span, (to[1] - from[1]) / span];
+    const across: Vec2 = [-way[1] * (width / 2), way[0] * (width / 2)];
+    const rise = bridgeRise(span);
+    const thickness = 0.16;
+    const count = Math.max(6, Math.round(span / 0.45));
+    const stations = Array.from({ length: count + 1 }, (_, index) => {
+        const t = index / count;
+        const centre: Vec2 = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+        const height = copingTop + rise * Math.sin(Math.PI * t);
+        return {
+            height,
+            left: [centre[0] - across[0], centre[1] - across[1]] as Vec2,
+            right: [centre[0] + across[0], centre[1] + across[1]] as Vec2,
+            over: pointInPolygon(centre, rim),
+        };
     });
+    const lift = ([x, z]: Vec2, y: number): Vec3 => [x, y, z];
+    for (let index = 0; index < count; index++) {
+        const [a, b] = [stations[index], stations[index + 1]];
+        const climb = ((b.height - a.height) * count) / span;
+        const up = Math.hypot(climb, 1);
+        const top: Vec3[] = [
+            lift(a.left, a.height),
+            lift(b.left, b.height),
+            lift(b.right, b.height),
+            lift(a.right, a.height),
+        ];
+        const [ta, tb, tc, td] = top;
+        mesh.quad(finish.coping, [ta, tb, tc, td], [(-way[0] * climb) / up, 1 / up, (-way[1] * climb) / up]);
+        const below = top.map(([x, y, z]): Vec3 => [x, y - thickness, z]);
+        mesh.quad(
+            finish.coping,
+            [below[0], below[1], below[2], below[3]],
+            [(way[0] * climb) / up, -1 / up, (way[1] * climb) / up],
+        );
+        mesh.quad(finish.coping, [below[0], below[1], tb, ta], [-across[0], 0, -across[1]]);
+        mesh.quad(finish.coping, [below[3], below[2], tc, td], [across[0], 0, across[1]]);
+        context.addFloorPolygon(top);
+        context.addPolygonCollider([a.left, b.left, b.right, a.right], {
+            bottom: Math.min(a.height, b.height) - thickness,
+            top: Math.min(a.height, b.height) - 0.02,
+        });
+    }
+    // Railed over the water in three straight runs, so the posts stand far apart.
+    const railed = stations.filter((station) => station.over);
+    const runs = 3;
+    if (railed.length < runs + 1) return;
+
+    for (let run = 0; run < runs; run++) {
+        const [a, b] = [
+            railed[Math.round((run * (railed.length - 1)) / runs)],
+            railed[Math.round(((run + 1) * (railed.length - 1)) / runs)],
+        ];
+        for (const edge of ['left', 'right'] as const) addEdgeGuard(context, a[edge], b[edge], [a.height, b.height]);
+    }
 };
 
 /**
@@ -369,9 +476,9 @@ export const addPool = (context: ChunkContext, rect: Rect, options: PoolOptions)
     context.flatten(expandRect(rect, copingWidth + 0.5));
     context.placement.reserve(expandRect(rect, copingWidth + 0.3));
     const finish = { ...spaFinish, ...options.finish };
-    const shape = shapeOf(context, rect, options);
+    const shape = shapeOf(context, rect, options, copingWidth);
     const shaped = shape && isShaped(shape) ? shape : undefined;
-    const inner = shaped
+    const outlines = shaped
         ? addShapedBasin(context, rect, {
               depth: options.depth,
               coping: copingWidth,
@@ -380,7 +487,7 @@ export const addPool = (context: ChunkContext, rect: Rect, options: PoolOptions)
               surround: options.surround ?? context.info.zone.materials.floor,
           })
         : undefined;
-    if (!inner) {
+    if (!outlines) {
         addCoping(context, rect, copingWidth, finish);
         addBasin(context, rect, options.depth, finish);
         if (options.laneCount) addLaneLines(context, rect, options.depth, options.laneCount, finish);
@@ -389,9 +496,10 @@ export const addPool = (context: ChunkContext, rect: Rect, options: PoolOptions)
     const stepsFrom = shallow?.side ?? options.stepsFrom;
     if (stepsFrom) addSteps(context, rect, shallow?.depth ?? options.depth, stepsFrom, finish);
     for (const ladder of options.ladders ?? []) addLadder(context, rect, ladder.side, ladder.along);
+    if (outlines && shape?.bridge) addPoolBridge(context, shape.bridge, outlines.rim, finish);
     const lit = options.underwaterLights ?? true;
     const lampHeight = -Math.min(0.6, (shallow?.depth ?? options.depth) * 0.45);
-    if (lit && inner) addShapedLights(context, rect, inner, lampHeight, finish);
+    if (lit && outlines) addShapedLights(context, rect, outlines.water, lampHeight, finish);
     else if (lit) addUnderwaterLights(context, rect, options.depth, finish);
     // Dark under water, it still throws the room's light up off its surface.
     else context.addPoolLamps(rect, -0.5, { color: 0, candela: 0, behavior: steadyLight });

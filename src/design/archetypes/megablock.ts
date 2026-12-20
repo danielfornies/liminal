@@ -3,6 +3,7 @@ import { wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { addNeonTube } from '../../construction/elements/fittings';
 import { addGlow, behaviorOf } from '../../construction/elements/lighting';
 import { addPlatform } from '../../construction/elements/platforms';
+import { addPuddle } from '../../construction/elements/puddles';
 import {
     addCrateStack,
     addDumpster,
@@ -26,7 +27,6 @@ import {
     addNoodleBar,
     addOverheadCables,
     addPipeRiser,
-    addPuddle,
     addRoofVent,
     addSkyBridge,
     addSteamVent,
@@ -254,8 +254,11 @@ const wetStreet = (context: ChunkContext, vents: number, puddles: number): void 
         const position: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
         if (context.placement.claim(rectAround(position, 0.9))) addSteamVent(context, position);
     }
-    for (let puddle = 0; puddle < puddles; puddle++)
-        addPuddle(context, [random.range(1.5, size - 1.5), random.range(1.5, size - 1.5)], random.range(0.5, 1.4));
+    for (let puddle = 0; puddle < puddles; puddle++) {
+        const at: Vec2 = [random.range(1.5, size - 1.5), random.range(1.5, size - 1.5)];
+        const radius = random.range(0.5, 1.4);
+        addPuddle(context, at, [radius, radius * 0.7]);
+    }
 };
 
 /** Everything that spans the street far overhead: a walkway, cables, now and then a second bridge. */

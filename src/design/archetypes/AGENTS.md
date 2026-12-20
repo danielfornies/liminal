@@ -244,9 +244,11 @@ and a hall of mirrors, a rope bridge and a pictograph wall, a crystal grotto and
 grand rooms share are in `grandKit.ts`, and those of the baths in `bathRecipes.ts`, `nightRecipes.ts` and
 `dreamRecipes.ts`.
 
-The pools of most baths, and the lido's, take a shape of their own (`shape: 'varied'` on `addPool`): rounded,
-an L, or shallow at the steps and deep at the far end. Rooms with something standing in the water, such as
-piers, causeways or columns, keep a square pool.
+The pools of most baths, and the lido's, take a shape of their own (`shape: 'varied'` on `addPool`): a box
+rounded or turned an L, ends rounded off, round bays out of a side, an hourglass, a dumbbell or a kidney,
+often shallow at the steps and deep at the far end. The bigger the pool, the likelier an hourglass, and a
+long one is often crossed by a little bridge at its waist. Rooms with something standing in the water, such
+as piers, causeways or columns, keep a square pool.
 
 Many rooms let the day in through glass lit from behind (`letDaylightIn`, `construction/elements/backlit.ts`),
 and put fewer lamps up where it falls.

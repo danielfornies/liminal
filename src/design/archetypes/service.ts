@@ -1,6 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBasement, type Basement } from '../../construction/elements/basement';
 import { addBulb, addTubeLight, tubeReach } from '../../construction/elements/lighting';
+import { addPuddle } from '../../construction/elements/puddles';
 import {
     buildFloorPlan,
     type FloorPlan,
@@ -183,11 +184,11 @@ const fitShowers = (context: ChunkContext, room: PlanRoom): void => {
         axis === 'x' ? rectAround(centre, long / 2 - 0.8, gutter) : rectAround(centre, gutter, long / 2 - 0.8);
     context.mesh.level(random.pick(['metalDark', 'grating', 'metalRust'] as const), drain, 0.003);
     if (random.chance(0.4)) {
-        const puddle =
-            axis === 'x'
-                ? rectAround(centre, random.range(0.6, 1.4), 0.3)
-                : rectAround(centre, 0.3, random.range(0.6, 1.4));
-        context.mesh.level('darkWater', puddle, 0.005);
+        const reach = random.range(0.6, 1.4);
+        addPuddle(context, centre, axis === 'x' ? [reach, 0.3] : [0.3, reach], {
+            material: 'darkWater',
+            height: 0.005,
+        });
     }
     // Somewhere to sit and dry between the stalls and the door, or a sign for the wet floor.
     if (short >= 3 && random.chance(0.4)) middleBench(context, room, Math.min(2.4, long - 2.4));
