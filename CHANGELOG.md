@@ -11,6 +11,8 @@ What changed in the game with each update of the live site, newest first.
 - The low platforms a step or two up stand only where one belongs: under a throne, an altar or a bed of
   state, as a stage in a music salon, a bar or a lecture theatre, as a podium in the showrooms, and as a
   terrace by a lido or a monument. Ordinary rooms no longer have them.
+- Walking out in the open, you no longer drop for a moment and catch yourself as you cross from one
+  stretch of land into the next.
 
 ## 20 December 2026, 13:55
 
