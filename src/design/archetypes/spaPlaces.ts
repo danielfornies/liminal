@@ -1,6 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBacklitCeiling } from '../../construction/elements/backlit';
-import { addPendant } from '../../construction/elements/lighting';
+import { addBulb, addPendant } from '../../construction/elements/lighting';
 import { polar } from '../../construction/elements/organic';
 import { addPool, addRoundPool, bathPoolFinishes } from '../../construction/elements/pool';
 import { addDome, addRoundRoom, openCeilingOverCircle } from '../../construction/elements/rotunda';
@@ -31,7 +31,7 @@ import {
     addWallSpout,
 } from '../../construction/props/spaProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
-import { expandRect, rectAround, rectOf } from '../../shared/rect';
+import { expandRect, rectAround, rectOf, subtractRects } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { sides } from '../../types/world';
 import { facingAlong } from '../seating';
@@ -175,6 +175,7 @@ const coldPlunge: Archetype = {
                 copingWidth: 0.3,
                 ladders: [{ side: random.pick(sides), along: (random.chance(0.5) ? x : z) + 1.1 }],
                 finish: bathPoolFinishes.cold,
+                shape: 'varied',
             });
         }
         for (const pool of pools) {
@@ -305,6 +306,7 @@ const caldarium: Archetype = {
             copingWidth: 0.4,
             stepsFrom: frame.startSide,
             finish: bathPoolFinishes.roman,
+            shape: 'varied',
         });
         for (const x of [pool.x0 - 0.9, pool.x1 + 0.9])
             for (const z of [pool.z0 - 0.9, pool.z1 + 0.9]) columnAt(context, [x, z], 0.34, 'marbleWhite');
@@ -351,6 +353,7 @@ const rockPool: Archetype = {
             stepsFrom: frame.startSide,
             finish: bathPoolFinishes.onsen,
             underwaterLights: false,
+            shape: 'varied',
         });
         const edge = expandRect(pool, 0.9);
         for (let rock = 0; rock < 8; rock++) {
@@ -547,6 +550,73 @@ const lionCourt: Archetype = {
     },
 };
 
+/**
+ * A cloister bath: a pool in a court open to a skylight, ringed by a colonnade, and round that a walk under
+ * a low ceiling, lit by bulbs, that every doorway opens onto. Low parapets close the colonnade but for a
+ * gap in the middle of each side.
+ */
+const cloisterBath: Archetype = {
+    zone: 'spa',
+    label: 'Cloister bath',
+    weight: 1.4,
+    // The walk's low ceiling would cut through a stair tower.
+    takesStairs: false,
+    build: (context) => {
+        const { size, random, ceilingHeight, mesh } = context;
+        const walk = random.range(2.3, 2.8);
+        const court = rectOf(walk, walk, size - walk, size - walk);
+        const soffit = Math.min(ceilingHeight - 1.4, random.range(3.3, 3.8));
+        const { ceiling, wallLower } = context.info.zone.materials;
+        for (const strip of subtractRects(rectOf(0, 0, size, size), [court]))
+            mesh.box(ceiling, [strip.x0, soffit, strip.z0], [strip.x1, soffit + 0.35, strip.z1]);
+        const bays = random.pick([3, 4]);
+        const span = (court.x1 - court.x0) / bays;
+        const posts = Array.from({ length: bays + 1 }, (_, index) => court.x0 + index * span);
+        for (const x of posts) for (const z of [court.z0, court.z1]) columnAt(context, [x, z], 0.3, 'marbleWhite');
+        for (const z of posts.slice(1, -1))
+            for (const x of [court.x0, court.x1]) columnAt(context, [x, z], 0.3, 'marbleWhite');
+        const gap = Math.floor(bays / 2);
+        for (const side of sides) {
+            const vertical = side === 'w' || side === 'e';
+            const line = { n: court.z0, s: court.z1, w: court.x0, e: court.x1 }[side];
+            posts.slice(0, -1).forEach((start, bay) => {
+                if (bay === gap) return;
+
+                const [from, to] = [start + 0.35, start + span - 0.35];
+                const rect = vertical
+                    ? rectOf(line - 0.12, from, line + 0.12, to)
+                    : rectOf(from, line - 0.12, to, line + 0.12);
+                if (!isFree(context, rect)) return;
+
+                context.placement.reserve(rect);
+                mesh.box(wallLower, [rect.x0, 0, rect.z0], [rect.x1, 0.75, rect.z1]);
+                mesh.box('marbleWhite', [rect.x0 - 0.04, 0.75, rect.z0 - 0.04], [rect.x1 + 0.04, 0.82, rect.z1 + 0.04]);
+                context.addBoxCollider(rect, { top: 0.82 });
+            });
+        }
+        const pool = expandRect(court, -random.range(1.2, 1.5));
+        addPool(context, pool, {
+            depth: random.range(1.3, 1.9),
+            copingWidth: 0.35,
+            stepsFrom: random.pick(sides),
+            finish: random.pick([{}, bathPoolFinishes.roman, bathPoolFinishes.hammam]),
+            shape: 'varied',
+        });
+        addSkylight(context, expandRect(court, -0.6), { mullionSpacing: 1.4 });
+        const middle = walk / 2;
+        for (const along of gridCenters(size - walk, 6).map((value) => value + walk / 2))
+            for (const [x, z] of [
+                [along, middle],
+                [along, size - middle],
+                [middle, along],
+                [size - middle, along],
+            ] satisfies Vec2[])
+                addBulb(context, [x, soffit - 0.25, z], { cableTop: soffit });
+        decorateWalls(context);
+        furnishWalls(context);
+    },
+};
+
 export const spaPlaceArchetypes = {
     hammam,
     coldPlunge,
@@ -557,4 +627,5 @@ export const spaPlaceArchetypes = {
     therapyChannels,
     swimHall,
     lionCourt,
+    cloisterBath,
 } satisfies Record<string, Archetype>;

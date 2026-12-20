@@ -1,12 +1,25 @@
 import { worldConfig } from '../../design/worldConfig';
 import { type MaterialKey, materialCatalog } from '../../materials/materialCatalog';
+import { pointInPolygon } from '../../shared/geometry';
+import { hash, SeededRandom } from '../../shared/random';
 import { expandRect, rectOf, subtractRects } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { edgeSpan } from '../edgeFrame';
+import { signedArea } from '../MeshBatcher';
 import { glowColorOf } from './lighting';
+import {
+    clipToBand,
+    deckOf,
+    distanceFromWall,
+    drawPoolShape,
+    isShaped,
+    type PoolShape,
+    poolCorners,
+    roundedOutline,
+} from './poolShapes';
 
 export type PoolOptions = {
     depth: number;
@@ -18,6 +31,13 @@ export type PoolOptions = {
     ladders?: { side: Side; along: number }[];
     underwaterLights?: boolean;
     finish?: Partial<PoolFinish>;
+    /**
+     * Its outline and floor, inside `rect`: a box without it, or a shape drawn from a stream of its own
+     * where it is `varied` (see `poolShapes.ts`).
+     */
+    shape?: PoolShape | 'varied';
+    /** The floor round its water inside the hole cut for it, where a shape leaves deck: the zone's floor unless given. */
+    surround?: MaterialKey;
 };
 
 /** What a pool is made of. The default is the spa's pale tile and clear water. */
@@ -184,19 +204,195 @@ const addUnderwaterLights = (context: ChunkContext, rect: Rect, depth: number, f
     }
 };
 
-/** A sunken tiled pool with coping, water, optional steps, lane lines, ladders and underwater lights. */
+/** The shape a pool is built to: as asked, or drawn by where it lies, so no room's own stream shifts. */
+const shapeOf = (context: ChunkContext, rect: Rect, options: PoolOptions): PoolShape | undefined => {
+    if (options.shape !== 'varied') return options.shape;
+
+    const { worldSeed, coordinates, record } = context.info;
+    const [x, z] = [Math.round(rect.x0 * 10), Math.round(rect.z0 * 10)];
+    const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'poolShape', x, z));
+    return drawPoolShape(random, rect, {
+        depth: options.depth,
+        stepsFrom: options.stepsFrom,
+        laneCount: options.laneCount,
+        ladders: !!options.ladders?.length,
+    });
+};
+
+/** The heights of a shaped pool's floor: its shallow end, the slope down and the deep, or one depth. */
+const addShapedFloor = (
+    context: ChunkContext,
+    rect: Rect,
+    inner: readonly Vec2[],
+    depth: number,
+    { shape, finish }: { shape: PoolShape; finish: PoolFinish },
+): void => {
+    const { mesh } = context;
+    const floor = (outline: readonly Vec2[], height: number) => {
+        if (outline.length < 3) return;
+
+        mesh.polygon(finish.tile, outline, height, 'up');
+        context.addFloorPolygon(
+            outline.map(([x, z]): Vec3 => [x, height, z]),
+            true,
+        );
+    };
+    const { shallow } = shape;
+    if (!shallow) {
+        floor(inner, -depth);
+        return;
+    }
+    const far = Math.max(rect.x1 - rect.x0, rect.z1 - rect.z0) + 1;
+    floor(clipToBand(inner, rect, shallow.side, [-1, shallow.reach]), -shallow.depth);
+    floor(clipToBand(inner, rect, shallow.side, [shallow.slope, far]), -depth);
+    const ramp = clipToBand(inner, rect, shallow.side, [shallow.reach, shallow.slope]);
+    if (ramp.length < 3) return;
+
+    const fall = (depth - shallow.depth) / (shallow.slope - shallow.reach);
+    const heightAt = (point: Vec2) =>
+        -shallow.depth - fall * (distanceFromWall(rect, shallow.side, point) - shallow.reach);
+    const corners = ramp.map(([x, z]): Vec3 => [x, heightAt([x, z]), z]);
+    // The ramp's band crosses the pool where it is full width, so it is convex and fans from one corner.
+    // Deeper the further into the pool, so the floor's normal leans back the way it came in.
+    const [dx, , dz] = intoPool[shallow.side];
+    const length = Math.hypot(fall, 1);
+    const normal: Vec3 = [(dx * fall) / length, 1 / length, (dz * fall) / length];
+    for (let index = 1; index < corners.length - 1; index++)
+        mesh.triangle(finish.tile, [corners[0], corners[index], corners[index + 1]], normal);
+    context.addFloorPolygon(corners, true);
+};
+
+/**
+ * The basin of a shaped pool: the floor mended round its rounded outline, coping along it, tiled walls
+ * down to its floor, and water over it. Everything inside the hole cut for it can be walked on.
+ */
+const addShapedBasin = (
+    context: ChunkContext,
+    rect: Rect,
+    {
+        depth,
+        coping,
+        shape,
+        finish,
+        surround,
+    }: { depth: number; coping: number; shape: PoolShape; finish: PoolFinish; surround: MaterialKey },
+): Vec2[] => {
+    const { mesh } = context;
+    const corners = poolCorners(rect, shape.notch);
+    const radii: Vec2 = [shape.corner, coping];
+    const inner = roundedOutline(corners, radii, 0).points;
+    const outer = roundedOutline(corners, radii, coping);
+    const hole = expandRect(rect, coping);
+    const holeCorners: Vec2[] = [
+        [hole.x0, hole.z0],
+        [hole.x1, hole.z0],
+        [hole.x1, hole.z1],
+        [hole.x0, hole.z1],
+    ];
+    mesh.polygon(surround, holeCorners, 0, 'up', [outer.points]);
+    const ground = (outline: readonly Vec2[], height: number) =>
+        context.addFloorPolygon(outline.map(([x, z]): Vec3 => [x, height, z]));
+    if (shape.notch) {
+        const deck = deckOf(rect, shape.notch, coping);
+        context.addFloorRegion(deck, 0);
+    }
+    for (const { sharp, arc, convex } of outer.corners) if (convex) ground([sharp, ...arc], 0);
+
+    const inward = signedArea(inner) > 0 ? 1 : -1;
+    mesh.polygon(finish.coping, outer.points, copingTop, 'up', [inner]);
+    mesh.wall(finish.coping, outer.points, [0, copingTop], inward === 1 ? -1 : 1, { closed: true });
+    inner.forEach((point, index) => {
+        const next = (index + 1) % inner.length;
+        const band = [point, inner[next], outer.points[next], outer.points[index]];
+        if (Math.abs(signedArea(band)) > 1e-4) ground(band, copingTop);
+    });
+    mesh.wall(finish.tile, inner, [-depth, copingTop], inward, { closed: true });
+    addShapedFloor(context, rect, inner, depth, { shape, finish });
+    mesh.polygon(finish.water, inner, worldConfig.waterLevel, 'up');
+    return inner;
+};
+
+/** Lamps behind lenses in the straight runs of a shaped pool's wall, `height` down, facing the water. */
+const addShapedLights = (
+    context: ChunkContext,
+    rect: Rect,
+    inner: readonly Vec2[],
+    height: number,
+    finish: PoolFinish,
+) => {
+    const lens = materialCatalog[finish.light];
+    const luminance = lens.kind === 'emissive' ? lens.luminance : 4;
+    context.addPoolLamps(rect, height, {
+        color: glowColorOf(finish.light),
+        candela: luminance * lampCandelaPerLuminance,
+        behavior: steadyLight,
+    });
+    inner.forEach((a, index) => {
+        const b = inner[(index + 1) % inner.length];
+        const run = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (run < 2.2) return;
+
+        const along: Vec2 = [(b[0] - a[0]) / run, (b[1] - a[1]) / run];
+        const middle: Vec2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        const facing: Vec2 = pointInPolygon([middle[0] - along[1] * 0.05, middle[1] + along[0] * 0.05], inner)
+            ? [-along[1], along[0]]
+            : [along[1], -along[0]];
+        const count = Math.max(1, Math.floor(run / 3));
+        for (let light = 1; light <= count; light++) {
+            const at = (run * light) / (count + 1);
+            const point = (offset: number, y: number): Vec3 => [
+                a[0] + along[0] * (at + offset) + facing[0] * 0.004,
+                y,
+                a[1] + along[1] * (at + offset) + facing[1] * 0.004,
+            ];
+            context.mesh.quad(
+                finish.light,
+                [
+                    point(-0.13, height - 0.13),
+                    point(0.13, height - 0.13),
+                    point(0.13, height + 0.13),
+                    point(-0.13, height + 0.13),
+                ],
+                [facing[0], 0, facing[1]],
+            );
+        }
+    });
+};
+
+/**
+ * A sunken tiled pool with coping, water, optional steps, lane lines, ladders and underwater lights. Its
+ * `shape` may round its corners, turn it an L and give it a shallow end, all inside `rect`.
+ */
 export const addPool = (context: ChunkContext, rect: Rect, options: PoolOptions): void => {
     const copingWidth = options.copingWidth ?? 0.4;
     context.floorHoles.push(expandRect(rect, copingWidth));
     context.flatten(expandRect(rect, copingWidth + 0.5));
     context.placement.reserve(expandRect(rect, copingWidth + 0.3));
     const finish = { ...spaFinish, ...options.finish };
-    addCoping(context, rect, copingWidth, finish);
-    addBasin(context, rect, options.depth, finish);
-    if (options.stepsFrom) addSteps(context, rect, options.depth, options.stepsFrom, finish);
-    if (options.laneCount) addLaneLines(context, rect, options.depth, options.laneCount, finish);
+    const shape = shapeOf(context, rect, options);
+    const shaped = shape && isShaped(shape) ? shape : undefined;
+    const inner = shaped
+        ? addShapedBasin(context, rect, {
+              depth: options.depth,
+              coping: copingWidth,
+              shape: shaped,
+              finish,
+              surround: options.surround ?? context.info.zone.materials.floor,
+          })
+        : undefined;
+    if (!inner) {
+        addCoping(context, rect, copingWidth, finish);
+        addBasin(context, rect, options.depth, finish);
+        if (options.laneCount) addLaneLines(context, rect, options.depth, options.laneCount, finish);
+    }
+    const shallow = shaped?.shallow;
+    const stepsFrom = shallow?.side ?? options.stepsFrom;
+    if (stepsFrom) addSteps(context, rect, shallow?.depth ?? options.depth, stepsFrom, finish);
     for (const ladder of options.ladders ?? []) addLadder(context, rect, ladder.side, ladder.along);
-    if (options.underwaterLights ?? true) addUnderwaterLights(context, rect, options.depth, finish);
+    const lit = options.underwaterLights ?? true;
+    const lampHeight = -Math.min(0.6, (shallow?.depth ?? options.depth) * 0.45);
+    if (lit && inner) addShapedLights(context, rect, inner, lampHeight, finish);
+    else if (lit) addUnderwaterLights(context, rect, options.depth, finish);
     // Dark under water, it still throws the room's light up off its surface.
     else context.addPoolLamps(rect, -0.5, { color: 0, candela: 0, behavior: steadyLight });
 };

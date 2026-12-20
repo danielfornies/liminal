@@ -1,5 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import type { BacklitGlass } from '../../construction/elements/backlit';
+import { addPool } from '../../construction/elements/pool';
+import { drawPoolShape } from '../../construction/elements/poolShapes';
 import { addStreetLamp } from '../../construction/props/cityProps';
 import {
     addBeehives,
@@ -36,16 +38,18 @@ import {
     addUtilityPole,
     addWires,
 } from '../../construction/props/outdoorProps';
-import { addBench } from '../../construction/props/spaProps';
+import { addChangingCabin } from '../../construction/props/serviceProps';
+import { addBench, addDivingBoard, addLifeguardChair, addLounger } from '../../construction/props/spaProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { buildInteriorWall, type WallFinish } from '../../construction/walls';
-import { expandRect, rectAround } from '../../shared/rect';
+import { expandRect, rectAround, rectCenter, subtractRects } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { pickPiece } from '../artworks';
 import type { Archetype } from './archetype';
 import { beastAmong } from './cave';
 import { freeSpot, gravelLane } from './openLand';
 import {
+    type AxisFrame,
     anyWay,
     askew,
     axisFrame,
@@ -687,6 +691,93 @@ const busStop: Archetype = {
     },
 };
 
+/**
+ * What stands round a lido's pool over `ends` along and `across` its frame: a diving board at the deep end,
+ * over water rather than over the deck a `notch` leaves there, loungers along one side, the lifeguard's
+ * chair and the changing cabins along the other.
+ */
+const furnishLido = (
+    context: ChunkContext,
+    frame: AxisFrame,
+    { ends, across, notch }: { ends: Vec2; across: Vec2; notch?: Rect },
+): void => {
+    const { random, size } = context;
+    const middle = size / 2;
+    const centre = (across[0] + across[1]) / 2;
+    const width = across[1] - across[0];
+    const cut = notch && rectCenter(notch);
+    const notched = cut && (frame.axis === 'x' ? cut[1] : cut[0]);
+    const boardAcross = notched === undefined ? centre : notched > centre ? centre - width / 4 : centre + width / 4;
+    const base = ends[1] + 1.15;
+    if (context.placement.claim(frame.rect([base - 0.35, base + 0.45], [boardAcross - 0.4, boardAcross + 0.4])))
+        addDivingBoard(context, { position: frame.point(base, boardAcross), turns: frame.facingAlong(-1) });
+    const lounging = across[0] - 1.85;
+    for (let along = ends[0] + 1.2; along < ends[1] - 1; along += random.range(1.4, 1.9)) {
+        const rect = frame.rect([along - 0.45, along + 0.45], [lounging - 1, lounging + 1]);
+        if (random.chance(0.75) && context.placement.claim(rect))
+            addLounger(context, {
+                position: frame.point(along, lounging),
+                turns: frame.facingAcross(1),
+                pose: askew(random, 0.15),
+            });
+    }
+    const chair = frame.point(middle + random.range(-1.5, 1.5), across[1] + 1.4);
+    if (context.placement.claim(rectAround(chair, 0.6)))
+        addLifeguardChair(context, { position: chair, turns: frame.facingAcross(-1) });
+    const backs = across[1] + 1.5 + 1.45;
+    for (let along = ends[0] + 0.6; along < ends[1] - 0.6; along += 1.15) {
+        const rect = frame.rect([along - 0.55, along + 0.55], [backs - 1.35, backs]);
+        if (context.placement.claim(rect))
+            addChangingCabin(context, { position: frame.point(along, backs), turns: frame.facingAcross(-1) });
+    }
+};
+
+/**
+ * An open-air lido left to the weather: a pool sunk in a paved deck, often an L or shallow at the steps
+ * and deep at the far end, a diving board over the deep end, loungers along one side, a lifeguard's chair
+ * and a row of changing cabins facing the water.
+ */
+const lido: Archetype = {
+    zone: 'field',
+    label: 'Open-air lido',
+    weight: 1.2,
+    build: (context) => {
+        const { size, random, mesh } = context;
+        const frame = axisFrame(preferredAxis(context));
+        const middle = size / 2;
+        const [length, width] = [random.range(8, 10), random.range(5, 6.2)];
+        const centre = middle + random.range(-0.8, 0.8);
+        const [ends, across]: [Vec2, Vec2] = [
+            [middle - length / 2, middle + length / 2],
+            [centre - width / 2, centre + width / 2],
+        ];
+        const pool = frame.rect(ends, across);
+        const deck = expandRect(pool, 1.5);
+        context.flatten(expandRect(deck, 0.8));
+        const depth = random.range(1.8, 2.3);
+        const shape = drawPoolShape(random, pool, { depth, stepsFrom: frame.startSide });
+        addPool(context, pool, {
+            depth,
+            copingWidth: 0.45,
+            stepsFrom: frame.startSide,
+            underwaterLights: false,
+            shape,
+            surround: 'coping',
+        });
+        for (const strip of subtractRects(deck, [expandRect(pool, 0.45)])) mesh.level('coping', strip, 0.012);
+        furnishLido(context, frame, { ends, across, notch: shape.notch });
+        const lamp = frame.point(random.pick([ends[0] - 2, ends[1] + 2.2]), across[0] - 1.2);
+        if (context.placement.claim(rectAround(lamp, 0.4)))
+            addStreetLamp(
+                context,
+                { position: lamp, turns: frame.facingAcross(1), pose: askew(random, 0.05, 0.04) },
+                { state: fixtureState(random, { flickering: 0.3, dead: 0.5 }), height: 5 },
+            );
+        litter(context, random.integer(2, 6));
+        panelFacades(context);
+    },
+};
+
 export const fieldArchetypes = {
     emptyLot,
     panelRuins,
@@ -699,4 +790,5 @@ export const fieldArchetypes = {
     scarecrowField,
     picnicSite,
     busStop,
+    lido,
 } satisfies Record<string, Archetype>;

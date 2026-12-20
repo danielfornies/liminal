@@ -193,6 +193,7 @@ const lakeSauna: Archetype = {
                 copingWidth: 0.3,
                 stepsFrom: oppositeSide[lake],
                 finish: bathPoolFinishes.cold,
+                shape: 'varied',
             });
         const bench: Vec2 = [random.range(3, size - 3), random.range(3, size - 3)];
         if (context.placement.claim(rectAround(bench, 0.9, 0.4)))

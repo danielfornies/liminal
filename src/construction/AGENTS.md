@@ -174,6 +174,10 @@ levels:
 
 - `ramps.ts`: helical ramps whose turns pass over one another.
 - `rotunda.ts`: round rooms with gaps facing the chunk's openings, and domes with an oculus.
+- `pool.ts`: pools sunk in the floor, square or round. A room may ask for a pool of another shape
+  (`shape`, drawn in `poolShapes.ts`), always inside the rect it gives: corners rounded a little or a lot,
+  one corner left out as deck so the water turns an L, and a shallow end by the steps that slopes away to
+  the deep. Everything inside the hole cut for it, coping and deck, can be walked on (`tests/pools.test.ts`).
 - `basement.ts`: digs a storey under the whole chunk, with the slab above, a railed stairwell and a flight
   down. The archetype then builds the room below in a lowered frame.
 - `levels.ts`: balconies under raised openings, stair towers of stacked switchbacks, galleries tier over

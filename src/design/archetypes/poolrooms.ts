@@ -244,6 +244,7 @@ const vignettes: Vignette[] = [
             copingWidth: 0.25,
             stepsFrom: context.random.pick(sides),
             finish: dreamFinishOf(context),
+            shape: 'varied',
         }),
     (context, _bay, center) =>
         addDoorToNowhere(context, { position: center, turns: randomTurns(context.random) }, { fill: 'light' }),

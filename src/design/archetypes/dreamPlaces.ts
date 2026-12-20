@@ -118,6 +118,7 @@ const terracedBasins: Archetype = {
                 copingWidth: 0.25,
                 stepsFrom: random.pick(frame.acrossSides),
                 finish: dreamFinishOf(context),
+                shape: 'varied',
             });
             if (random.chance(0.8))
                 addBacklitCeiling(context, expandRect(rect, 0.3), ceilingHeight, {
@@ -237,6 +238,7 @@ const diveHall: Archetype = {
             stepsFrom: frame.endSide,
             ladders: [{ side: frame.acrossSides[0], along: middle }],
             finish: dreamFinishOf(context),
+            shape: 'varied',
         });
         addBacklitCeiling(context, expandRect(pool, 0.8), context.ceilingHeight, {
             glass: 'backlitLaylight',

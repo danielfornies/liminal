@@ -165,7 +165,7 @@ const steamHall: Archetype = {
         const pool = frame.rect([centre - half, centre + half], [middle - 0.9, middle + 0.9]);
         const room = expandRect(pool, 0.9);
         if (half >= 0.9 && context.placement.isFree(room) && context.clearOfStairs(room) && context.isClear(room))
-            addPool(context, pool, { depth: 1.3, copingWidth: 0.3, stepsFrom: frame.startSide });
+            addPool(context, pool, { depth: 1.3, copingWidth: 0.3, stepsFrom: frame.startSide, shape: 'varied' });
         // At either end of the cold pool, a bench or a stool to sit on while the heat leaves.
         if (half >= 0.9) {
             for (const end of [-1, 1]) {

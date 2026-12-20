@@ -355,6 +355,7 @@ const poolInWell = (context: ChunkContext, well: Rect): void => {
         depth: random.range(1.2, 1.8),
         stepsFrom: random.pick(sides),
         underwaterLights: random.chance(0.6),
+        shape: 'varied',
     });
     addSkylight(context, expandRect(pool, 0.2), { mullionSpacing: 1.2, shaftHeight: 2 });
     context.placement.reserve(expandRect(pool, 0.6));

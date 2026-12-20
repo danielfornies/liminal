@@ -131,16 +131,20 @@ Each zone has many more rooms than the few above. The larger sets live in files 
 | Amber halls | `amberRooms.ts` | a scriptorium, a cistern, a sun chapel, a granary, a hall of the stopped sun |
 | Concrete halls | `brutalistHalls.ts` | a lecture theatre, a council chamber, a waffle hall, a light well, a field of monoliths |
 | Megastructure | `megastructureHalls.ts` | a stair lattice, a cooling tower, a conveyor hall, a cable forest, a room in the wall |
-| Spa, sauna, service | `spaPlaces.ts`, `saunaPlaces.ts`, `servicePlaces.ts` | a hammam, a caldarium, a swim hall; a banya, a smoke sauna; a boiler room, a laundry |
+| Spa, sauna, service | `spaPlaces.ts`, `saunaPlaces.ts`, `servicePlaces.ts` | a hammam, a caldarium, a swim hall, a cloister bath whose pool lies in a court ringed by a low-ceilinged walk; a banya, a smoke sauna; a boiler room, a laundry |
 | Night pools, Tiled Dream | `nightPlaces.ts`, `dreamPlaces.ts` | a pier hall, a moon cistern, lap lanes; pool corridors, terraced basins, a dive hall |
 
 The city's new rooms are in each zone's own file, built from `cityRecipes.ts`: a roundabout and a market
 square, a bowling alley and a food court, a car wash bay and a rooftop deck, a noodle-bar row and a capsule
 wall, a washing courtyard and a fire escape well, an outfall grille and a pumping station. The land's are too,
-with `openLand.ts`: an orchard and a glasshouse, an oasis and a motel, a birch grove and a bog, a ghost train
+with `openLand.ts`: an orchard and a glasshouse, an open-air lido, an oasis and a motel, a birch grove and a bog, a ghost train
 and a hall of mirrors, a rope bridge and a pictograph wall, a crystal grotto and a lake shore. Pieces the
 grand rooms share are in `grandKit.ts`, and those of the baths in `bathRecipes.ts`, `nightRecipes.ts` and
 `dreamRecipes.ts`.
+
+The pools of most baths, and the lido's, take a shape of their own (`shape: 'varied'` on `addPool`): rounded,
+an L, or shallow at the steps and deep at the far end. Rooms with something standing in the water, such as
+piers, causeways or columns, keep a square pool.
 
 Many rooms let the day in through glass lit from behind (`letDaylightIn`, `construction/elements/backlit.ts`),
 and put fewer lamps up where it falls.

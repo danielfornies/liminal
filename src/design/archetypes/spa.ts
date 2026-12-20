@@ -112,6 +112,7 @@ const plungeBaths: Archetype = {
                 depth: random.pick([1, 1.2, 1.5, 2.4]),
                 copingWidth: 0.3,
                 stepsFrom: random.pick(sides),
+                shape: 'varied',
             });
             addSkylight(context, expandRect(rect, 0.2));
         }

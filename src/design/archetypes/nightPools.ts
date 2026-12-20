@@ -27,6 +27,7 @@ const nightLagoon: Archetype = {
             stepsFrom: frame.startSide,
             ladders: [{ side: frame.endSide, along: middle }],
             finish: darkFinish,
+            shape: 'varied',
         });
         glowFromBelow(context, pool, 2);
         for (const along of [middle - length / 4, middle + length / 4]) {
