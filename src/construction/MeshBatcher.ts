@@ -87,6 +87,9 @@ const cachedShape = (key: string, create: () => BufferGeometry): BufferGeometry 
  */
 const easedBoxLimits = { thinnest: 0.04, largest: 3, leastDetail: 0.75 } as const;
 
+/** The geometry detail from which the finest parts of props are drawn: see {@link MeshBatcher.showsFineParts}. */
+const fineDetail = 1;
+
 /** Triangles gathered for a shape, each wound to face away from the origin. */
 type OutwardSoup = { positions: number[]; normals: number[] };
 
@@ -286,6 +289,11 @@ export class MeshBatcher {
         readonly detail = 1,
         private readonly propEdgeRadius = 0,
     ) {}
+
+    /** Whether the finest parts of props are drawn (screws, seams, labels): from detail 1 up, not at the low preset. */
+    get showsFineParts(): boolean {
+        return this.detail >= fineDetail;
+    }
 
     /** How many segments a curve that wants `wanted` at full detail gets. */
     segments(wanted: number, minimum = 3): number {

@@ -1,9 +1,9 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
+import { stud, thinRing } from '../elements/fixings';
 import { addGlow } from '../elements/lighting';
 import { neonColors } from './cityProps';
-import { stud, thinRing } from './fairProps';
 
 /** Ten pins in a triangle at the far end of a lane `length` long, a few knocked down, each with its red neck stripes. */
 const drawPins = (context: ChunkContext, length: number): void => {

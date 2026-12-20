@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { turnedOffset } from '../../shared/geometry';
 import type { SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
@@ -237,13 +238,6 @@ const glassy: readonly MaterialKey[] = ['bottle', 'glass', 'carBrown', 'leaf', '
 type Draw = (mesh: MeshBatcher, random: SeededRandom) => void;
 
 /** Whether the geometry detail draws the smallest parts: see `ChunkContext.withDetail`. */
-const showsFine = (mesh: MeshBatcher): boolean => mesh.detail >= 1;
-
-/** Where `across` and `along` of a flat thing turned by `yaw` fall, as an offset on the floor plan. */
-const turnedOffset = (yaw: number, across: number, along: number): Vec2 => [
-    across * Math.cos(yaw) + along * Math.sin(yaw),
-    -across * Math.sin(yaw) + along * Math.cos(yaw),
-];
 
 /** A flat slab, `size` across x, high and deep, lying turned by `yaw`, its underside at `y`. */
 const slab = (mesh: MeshBatcher, material: MaterialKey, at: Vec3, size: Vec3, yaw = 0, roll = 0): void => {
@@ -293,7 +287,7 @@ const lyingBook = (mesh: MeshBatcher, cover: MaterialKey, at: Vec3, size: Vec3, 
     // The pages show at the three edges away from the spine.
     const page: Vec3 = [at[0] + c * 0.006, at[1] + 0.003, at[2] - s * 0.006];
     slab(mesh, 'plasticBeige', page, [w - 0.006, h - 0.006, d + 0.002], yaw);
-    if (!showsFine(mesh)) return;
+    if (!mesh.showsFineParts) return;
 
     // Raised bands and a title plate on the spine.
     const spineAt = (along: number): Vec3 => {
@@ -417,7 +411,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
                 [height * 0.25, height * 0.5],
                 { segments: 8 },
             );
-            if (showsFine(mesh))
+            if (mesh.showsFineParts)
                 mesh.cylinder('plasticWhite', [0, 0], radius + 0.0032, [height * 0.3, height * 0.43], { segments: 8 });
         }
         mesh.cylinder(
@@ -579,7 +573,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
             const yaw = random.range(-0.6, 0.6);
             const at: Vec3 = [copy * 0.04, copy * 0.004, copy * 0.03];
             slab(mesh, cover, at, [0.21, 0.004, 0.28], yaw);
-            if (!showsFine(mesh)) continue;
+            if (!mesh.showsFineParts) continue;
 
             // A masthead across the top, a picture below it.
             for (const [along, size, material] of [
@@ -608,7 +602,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
         slab(mesh, paper, [0, 0, 0], [0.3, 0.012, 0.2], 0);
         slab(mesh, 'darkPaint', [0, 0.012, -0.06], [0.26, 0.001, 0.04], 0);
         slab(mesh, 'sofaGrey', [-0.05, 0.012, 0.03], [0.14, 0.001, 0.08], 0);
-        if (!showsFine(mesh)) return;
+        if (!mesh.showsFineParts) return;
 
         // Columns of print, and the fold down the middle.
         for (const x of [-0.11, -0.04, 0.09, 0.115])
@@ -625,7 +619,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
             slab(mesh, material, at, [0.21, 0.002, 0.297], yaw);
             top = { at, yaw };
         }
-        if (showsFine(mesh)) {
+        if (mesh.showsFineParts) {
             // Lines of type on the top sheet.
             for (const along of [-0.1, -0.06, -0.03, 0, 0.03, 0.06]) {
                 const [x, z] = turnedOffset(top.yaw, along === -0.1 ? -0.03 : 0, along);
@@ -664,7 +658,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
         if (thick > 0.04) mesh.torus('chrome', [-0.1, thick + 0.002, 0], 0.012, 0.003, { axis: 'y' });
         // A tab standing out of the top edge and a label on the cover.
         slab(mesh, material, [0.06, 0, -0.18], [0.09, cm(thick * 0.6), 0.03], 0);
-        if (showsFine(mesh)) slab(mesh, 'plasticWhite', [0.03, thick, 0.04], [0.11, 0.001, 0.06], 0);
+        if (mesh.showsFineParts) slab(mesh, 'plasticWhite', [0.03, thick, 0.04], [0.11, 0.001, 0.06], 0);
     },
     clipboard: (mesh, random) => {
         slab(
@@ -698,7 +692,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
         slab(mesh, cover, [0, 0, 0], [0.15, 0.012, 0.21], 0);
         slab(mesh, 'plasticBeige', [0.002, 0.0005, 0], [0.148, 0.006, 0.208], 0);
         slab(mesh, 'rubber', [0.05, 0.012, 0], [0.012, 0.0015, 0.212], 0);
-        if (showsFine(mesh)) slab(mesh, 'plasticWhite', [-0.015, 0.012, 0.03], [0.08, 0.001, 0.06], 0);
+        if (mesh.showsFineParts) slab(mesh, 'plasticWhite', [-0.015, 0.012, 0.03], [0.08, 0.001, 0.06], 0);
         if (random.chance(0.5))
             for (let ring = 0; ring < 8; ring++)
                 mesh.box('chrome', [-0.08, 0.001, -0.093 + ring * 0.026], [-0.068, 0.014, -0.087 + ring * 0.026]);
@@ -726,7 +720,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
                 0.004,
                 4,
             );
-            if (showsFine(mesh))
+            if (mesh.showsFineParts)
                 mesh.tube(
                     'metalDark',
                     [Math.cos(angle) * 0.0388, 0.152, Math.sin(angle) * 0.0388],
@@ -761,7 +755,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
         mesh.box('screen', [-0.035, 0.018, -0.065], [0.035, 0.021, -0.035]);
         mesh.box('metalDark', [0.006, 0.0181, -0.0725], [0.03, 0.0186, -0.0675]);
         for (let row = 0; row < 4; row++)
-            if (showsFine(mesh))
+            if (mesh.showsFineParts)
                 for (let column = 0; column < 4; column++) {
                     const x = -0.034 + column * 0.0175;
                     mesh.box(
@@ -777,7 +771,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
         slab(mesh, shell, [0, 0, 0], [0.33, 0.018, 0.23], 0);
         if (random.chance(0.4)) return;
         slab(mesh, 'rubber', [0, 0.018, 0.02], [0.29, 0.002, 0.11], 0);
-        if (showsFine(mesh)) {
+        if (mesh.showsFineParts) {
             for (let row = 0; row < 3; row++)
                 for (let column = 0; column < 9; column++)
                     mesh.box(
@@ -820,7 +814,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
             mesh.roundedBox(body, [-0.026, 0, -0.05], [0.026, 0.02, 0.05], 0.006);
             mesh.box('plasticWhite', [-0.02, 0.02, -0.02], [0.02, 0.021, 0.035]);
             mesh.tube('rubber', [0, 0.02, -0.05], [0, 0.05, -0.052], 0.003, 4);
-            if (showsFine(mesh))
+            if (mesh.showsFineParts)
                 for (let row = 0; row < 3; row++)
                     mesh.box(
                         'plasticWhite',
@@ -884,7 +878,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
         for (let row = 0; row < 3; row++)
             mesh.box('sofaGrey', [-0.017, 0.02, -0.03 + row * 0.03], [0.017, 0.023, -0.012 + row * 0.03]);
         mesh.box('metalDark', [-0.008, 0.012, 0.0935], [0.008, 0.018, 0.096]);
-        if (showsFine(mesh))
+        if (mesh.showsFineParts)
             for (const x of [-0.011, 0.011])
                 for (const z of [0.04, 0.06, 0.08])
                     mesh.cylinder('plasticWhite', [x, z], 0.0065, [0.02, 0.0225], { segments: 6 });
@@ -893,7 +887,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
         const leather = pick(random, leathers);
         mesh.roundedBox(leather, [-0.05, 0, -0.04], [0.05, 0.016, 0.04], 0.006);
         slab(mesh, 'carSilver', [-0.012, 0.007, 0.034], [0.05, 0.0015, 0.03], 0.08);
-        if (showsFine(mesh))
+        if (mesh.showsFineParts)
             for (const z of [-0.0345, 0.0345])
                 mesh.box('plasticBeige', [-0.044, 0.016, z - 0.0005], [0.044, 0.0166, z + 0.0005]);
         if (random.chance(0.4))
@@ -1054,7 +1048,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
                 [0, -heading, 0],
                 0.008,
             );
-            if (showsFine(mesh))
+            if (mesh.showsFineParts)
                 mesh.orientedBox(
                     'plasticWhite',
                     [(x + nx) / 2, 0.0215 + (fold % 2) * 0.006, (z + nz) / 2],
@@ -1185,7 +1179,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
                 random.range(-0.15, 0.15),
             ];
             mesh.orientedBox(material, [x, y + thick / 2, 0], [width, thick, depth], [0, yaw, 0], 0.018);
-            if (showsFine(mesh))
+            if (mesh.showsFineParts)
                 for (const across of [-width / 2 + 0.05, width / 2 - 0.05]) {
                     const [dx, dz] = turnedOffset(yaw, across, 0);
                     mesh.orientedBox(
@@ -1664,7 +1658,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
         const back = pick(random, ['fairRed', 'fairBlue', 'leaf', 'rubber'] as const);
         slab(mesh, back, [0, 0, 0], [0.063, 0.015, 0.088], 0);
         slab(mesh, 'plasticWhite', [0, 0.015, 0], [0.058, 0.0004, 0.083], 0);
-        if (showsFine(mesh)) slab(mesh, back, [0, 0.0154, 0], [0.046, 0.0004, 0.071], 0);
+        if (mesh.showsFineParts) slab(mesh, back, [0, 0.0154, 0], [0.046, 0.0004, 0.071], 0);
         for (let card = 0; card < random.integer(2, 7); card++)
             slab(
                 mesh,
@@ -1701,7 +1695,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
             const tilt = random.range(-0.08, 0.08);
             const yaw = random.range(0, 3);
             mesh.ellipsoid(material, at, [0.027, 0.002, 0.04], [Math.sin(tilt), 1, 0], yaw, 5);
-            if (showsFine(mesh))
+            if (mesh.showsFineParts)
                 mesh.orientedBox('carBrown', [at[0], at[1] + 0.0018, at[2]], [0.003, 0.0008, 0.07], [tilt, yaw, 0]);
         }
     },
@@ -1733,7 +1727,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
             0,
         );
         slab(mesh, 'carBlack', [0, 0.002, -0.026], [0.054, 0.0006, 0.011], 0);
-        if (showsFine(mesh)) slab(mesh, 'gold', [-0.014, 0.002, 0.008], [0.012, 0.0006, 0.01], 0);
+        if (mesh.showsFineParts) slab(mesh, 'gold', [-0.014, 0.002, 0.008], [0.012, 0.0006, 0.01], 0);
         if (random.chance(0.6))
             slab(
                 mesh,

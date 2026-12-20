@@ -1,24 +1,11 @@
 import { furnitureOf } from '../../design/furnitureLooks';
 import { addNatural } from '../../design/overgrowth';
-import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
+import { band, rivet } from '../elements/fixings';
 import { drawDrape } from '../elements/soft';
 import type { MeshBatcher } from '../MeshBatcher';
 import { addParkBench } from './outdoorProps';
-
-/** A round-headed stud of `material` at `[x, y, z]`, drawn as a short five-sided post: a screw, a nailhead, a bolt. */
-export const addRivet = (mesh: MeshBatcher, material: MaterialKey, [x, y, z]: Vec3, radius: number): void =>
-    mesh.cylinder(material, [x, z], radius, [y - radius, y + radius], { segments: 5 });
-
-/** A thin band of `material` round a vertical axis at `[x, y, z]`: a hoop, bead or collar, drawn as an open ring to cost few triangles. */
-export const addBand = (
-    mesh: MeshBatcher,
-    material: MaterialKey,
-    [x, y, z]: Vec3,
-    radius: number,
-    height: number,
-): void => mesh.cylinder(material, [x, z], radius, [y - height / 2, y + height / 2], { segments: 12, capped: false });
 
 /** The woods the room's zone cuts a bench top or slat from. */
 const benchWoodOf = (context: ChunkContext) => context.random.pick(furnitureOf(context.info.record.zone).woods);
@@ -60,8 +47,7 @@ const benchLegs = (context: ChunkContext, half: number, depth: number): void => 
             for (const x of [-half + 0.25, half - 0.25])
                 for (const z of [-depth + 0.02, depth - 0.02])
                     if (legs === 'trestle') mesh.cylinder('rubber', [x, z * 1.1], 0.022, [0, 0.02], { segments: 6 });
-                    else if (legs === 'blocks')
-                        addRivet(mesh, 'metalDark', [x + (z > 0 ? 0.08 : -0.08), 0.386, z], 0.01);
+                    else if (legs === 'blocks') rivet(mesh, 'metalDark', [x + (z > 0 ? 0.08 : -0.08), 0.386, z], 0.01);
                     else mesh.box('rubber', [x - 0.03, 0, z - 0.02], [x + 0.03, 0.012, z + 0.02]);
             if (legs !== 'trestle') mesh.tube('metalDark', [-half + 0.25, 0.3, 0], [half - 0.25, 0.3, 0], 0.01, 5);
         },
@@ -157,7 +143,7 @@ const meshBench = (context: ChunkContext, half: number): BenchBuilt => {
         mesh.tube(frame, [-half + 0.1, 0.2, 0], [half - 0.1, 0.2, 0], 0.01, 5);
         for (const x of [-half + 0.1, half - 0.1])
             for (const z of [-depth, depth]) mesh.cylinder('rubber', [x, z], 0.02, [0, 0.025], { segments: 6 });
-        for (const x of [-half + 0.1, half - 0.1]) addRivet(mesh, frame, [x, 0.4, 0], 0.016);
+        for (const x of [-half + 0.1, half - 0.1]) rivet(mesh, frame, [x, 0.4, 0], 0.016);
     });
     return { depth, backless: true };
 };
@@ -198,7 +184,7 @@ const changingBench = (context: ChunkContext, half: number): BenchBuilt => {
         mesh.box('rubber', [-half + 0.45, 0.118, -0.1], [-half + 0.67, 0.14, 0.1]);
         mesh.box('brass', [-0.06, 1.23, -depth + 0.03], [0.06, 1.27, -depth + 0.035]);
         mesh.box('metalDark', [-half + 0.1, 1.2, -depth + 0.03], [half - 0.1, 1.3, -depth + 0.034]);
-        for (const x of [-half + 0.05, half - 0.05]) addRivet(mesh, 'chrome', [x, 1.35, -depth + 0.02], 0.02);
+        for (const x of [-half + 0.05, half - 0.05]) rivet(mesh, 'chrome', [x, 1.35, -depth + 0.02], 0.02);
     });
     return { depth, backless: false };
 };
@@ -315,8 +301,8 @@ export const addSpaStool = (context: ChunkContext, placement: PropPlacement): vo
         }
         context.withDetail('stoolFittings', () => {
             // A rolled rim, drain slots in the seat, a ring joining the legs and rubber feet.
-            addBand(mesh, top, [0, 0.415, 0], radius, 0.014 * 2);
-            addBand(mesh, frame, [0, 0.16, 0], radius * 0.95, 0.008 * 2);
+            band(mesh, top, [0, 0.415, 0], radius, 0.014 * 2);
+            band(mesh, frame, [0, 0.16, 0], radius * 0.95, 0.008 * 2);
             for (let slot = 0; slot < 4; slot++) {
                 const turn = (slot / 4) * Math.PI * 2 + 0.4;
                 mesh.orientedBox(
@@ -375,8 +361,8 @@ export const addPoolsideTable = (context: ChunkContext, placement: PropPlacement
         }
         context.withDetail('poolsideTableFittings', () => {
             if (style === 'round') {
-                addBand(mesh, 'plasticWhite', [0, height - 0.015, 0], half, 0.012 * 2);
-                addBand(mesh, 'plasticWhite', [0, 0.03, 0], half * 0.7, 0.012 * 2);
+                band(mesh, 'plasticWhite', [0, height - 0.015, 0], half, 0.012 * 2);
+                band(mesh, 'plasticWhite', [0, 0.03, 0], half * 0.7, 0.012 * 2);
                 mesh.cylinder('plasticWhite', [0, 0], 0.045, [height - 0.06, height - 0.03], {
                     segments: 8,
                     topRadius: 0.025,
@@ -394,7 +380,7 @@ export const addPoolsideTable = (context: ChunkContext, placement: PropPlacement
                     mesh.box('metalDark', [-half + 0.03, 0.12, z - 0.012], [half - 0.03, 0.135, z + 0.012]);
             } else if (style === 'drum') {
                 for (const y of [0.12 * height, 0.5 * height, 0.88 * height])
-                    addBand(mesh, 'metalDark', [0, y, 0], half + 0.005, 0.01 * 2);
+                    band(mesh, 'metalDark', [0, y, 0], half + 0.005, 0.01 * 2);
                 mesh.cylinder('metalDark', [0, 0], 0.025, [height + 0.003, height + 0.014], { segments: 6 });
             } else {
                 for (const y of [height * 0.25, height * 0.75])
@@ -449,7 +435,7 @@ export const addTowelStand = (context: ChunkContext, placement: PropPlacement): 
         context.withDetail('towelStandFittings', () => {
             // End caps and rubber feet, a stretcher low between the legs and a robe hook on each side.
             for (const x of [-half, half]) {
-                addRivet(mesh, frame, [x, 1.1, 0], 0.022);
+                rivet(mesh, frame, [x, 1.1, 0], 0.022);
                 for (const z of [-0.14, 0.14])
                     mesh.cylinder('rubber', [x, z * 1.02], 0.022, [0, 0.015], { segments: 6 });
                 mesh.tube(frame, [x, 0.3, -0.07], [x, 0.3, 0.07], 0.01, 5);
@@ -546,8 +532,8 @@ const drawLounger = (context: ChunkContext): void => {
         for (const x of [-0.3, 0.3]) {
             mesh.cylinder('metalDark', [x, 0.45], 0.026, [0.25, 0.31], { segments: 6 });
             mesh.tube('metalDark', [x, 0.28, -0.1], [x, 0.28 + 0.4 * dy, 0.45 + 0.4 * dz], 0.008, 5);
-            addRivet(mesh, frame, [x, 0.26, -0.95], 0.024);
-            addRivet(mesh, frame, [x, 0.28 + reach * dy, 0.45 + reach * dz], 0.024);
+            rivet(mesh, frame, [x, 0.26, -0.95], 0.024);
+            rivet(mesh, frame, [x, 0.28 + reach * dy, 0.45 + reach * dz], 0.024);
             if (wheels) mesh.cylinder('chrome', [x, 0.38], 0.02, [0.04, 0.08], { segments: 6 });
         }
         if (wheels) mesh.tube('metalDark', [-0.3, 0.06, 0.38], [0.3, 0.06, 0.38], 0.008, 5);
@@ -646,7 +632,7 @@ const addPot = (context: ChunkContext, kind: 'terracotta' | 'plasticBeige' | 'co
             for (let pebble = 0; pebble < 7; pebble++) {
                 const turn = pebble * 2.3;
                 const reach = 0.08 + (pebble % 3) * 0.05;
-                addRivet(mesh, 'stonePath', [Math.cos(turn) * reach, rimHeight + 0.006, Math.sin(turn) * reach], 0.022);
+                rivet(mesh, 'stonePath', [Math.cos(turn) * reach, rimHeight + 0.006, Math.sin(turn) * reach], 0.022);
             }
         },
         true,
@@ -830,7 +816,7 @@ const drawToyFittings = ({ mesh }: ChunkContext, toy: PoolToy, colour: (typeof t
         mesh.cylinder(colour, [0.34, 0.1], 0.022, [0.02, 0.04], { segments: 6 });
         mesh.torus('toyWhite', [0, 0.02, 0], 0.34, 0.004, { axis: 'y', arc: 1.2, turn: 2 });
     } else if (toy === 'noodle') {
-        for (const x of [-0.75, 0.75]) addRivet(mesh, 'toyWhite', [x, 0.02, 0], 0.012);
+        for (const x of [-0.75, 0.75]) rivet(mesh, 'toyWhite', [x, 0.02, 0], 0.012);
         mesh.torus('toyWhite', [0, 0.02, 0], 0.4, 0.003, { axis: 'y', arc: 0.5, turn: 1 });
     } else if (toy === 'kickboard') {
         for (const x of [-0.08, 0.08]) mesh.box('darkWater', [x - 0.025, 0.034, -0.12], [x + 0.025, 0.037, 0.0]);
@@ -851,7 +837,7 @@ const drawToyFittings = ({ mesh }: ChunkContext, toy: PoolToy, colour: (typeof t
         mesh.cylinder('toyWhite', [0.25, 0.8], 0.018, [0.14, 0.16], { segments: 6 });
         mesh.torus('toyWhite', [0, 0.1, -0.84], 0.2, 0.01, { axis: 'z', arc: Math.PI });
     } else {
-        for (const x of [-0.025, 0.025]) addRivet(mesh, 'metalDark', [x, 0.11, 0.075], 0.006);
+        for (const x of [-0.025, 0.025]) rivet(mesh, 'metalDark', [x, 0.11, 0.075], 0.006);
         mesh.ellipsoid('toyYellow', [0.055, 0.04, -0.005], [0.015, 0.03, 0.05], [0, 1, 0], 0, 5);
         mesh.ellipsoid('toyYellow', [-0.055, 0.04, -0.005], [0.015, 0.03, 0.05], [0, 1, 0], 0, 5);
         mesh.ellipsoid('toyRed', [0, 0.07, -0.085], [0.02, 0.03, 0.03], [0, 1, 0.6], 0, 5);
@@ -984,9 +970,9 @@ export const addFootBath = (context: ChunkContext, placement: PropPlacement, len
                     [-0.1 + slot * 0.05 - 0.01, 0.081, -0.05],
                     [-0.1 + slot * 0.05 + 0.01, 0.083, 0.05],
                 );
-            addBand(mesh, tap, [half + 0.02, 0.4, 0], 0.045, 0.008 * 2);
+            band(mesh, tap, [half + 0.02, 0.4, 0], 0.045, 0.008 * 2);
             mesh.tube(tap, [half + 0.02, 0.5, 0], [half + 0.1, 0.5, 0], 0.01, 5);
-            addRivet(mesh, tap, [half + 0.11, 0.5, 0], 0.018);
+            rivet(mesh, tap, [half + 0.11, 0.5, 0], 0.018);
             mesh.cylinder(tap, [half - 0.12, 0], 0.02, [0.55, 0.585], { segments: 8, topRadius: 0.013 });
             mesh.cylinder('metalDark', [half + 0.02, 0], 0.045, [0, 0.03], { segments: 8 });
         });
@@ -1025,7 +1011,7 @@ export const addShowerColumn = (context: ChunkContext, placement: PropPlacement)
             mesh.cylinder(pipe, [0.04, 0], 0.04, [1.14, 1.2], { segments: 8 });
             for (const x of [-1, 1]) {
                 mesh.tube('chrome', [0.04 + x * 0.04, 1.12, 0], [0.04 + x * 0.1, 1.12, 0], 0.008, 5);
-                addRivet(mesh, 'chrome', [0.04 + x * 0.105, 1.12, 0], 0.016);
+                rivet(mesh, 'chrome', [0.04 + x * 0.105, 1.12, 0], 0.016);
             }
             mesh.box('metalDark', [-0.08, 0.04, -0.08], [0.08, 0.042, 0.08]);
             mesh.tube('chrome', [-0.03, 1.5, 0], [-0.1, 1.5, 0], 0.01, 5);
@@ -1101,7 +1087,7 @@ export const addStartingBlock = (context: ChunkContext, placement: PropPlacement
             mesh.orientedBox('metalDark', [0, 0.5, 0.31], [0.58, 0.03, 0.03], [0.12, 0, 0]);
             mesh.box('rubber', [-0.2, 0.38, -0.45], [0.2, 0.46, -0.35]);
             mesh.box('metalDark', [-0.32, 0.36, -0.37], [0.32, 0.38, 0.32]);
-            for (const x of [-0.26, 0.26]) for (const z of [-0.3, 0.26]) addRivet(mesh, 'chrome', [x, 0.382, z], 0.012);
+            for (const x of [-0.26, 0.26]) for (const z of [-0.3, 0.26]) rivet(mesh, 'chrome', [x, 0.382, z], 0.012);
             for (const x of [-0.18, 0.18]) mesh.tube('chrome', [x, 0.38, -0.25], [x, 0.38, 0.1], 0.01, 5);
         });
         context.addBoxCollider({ x0: -0.32, z0: -0.37, x1: 0.32, z1: 0.32 });
@@ -1123,9 +1109,9 @@ export const addDivingBoard = (context: ChunkContext, placement: PropPlacement, 
             mesh.cylinder('chrome', [0, 0.1], 0.04, [height - 0.09, height - 0.02], { segments: 8 });
             mesh.tube('chrome', [-0.2, height - 0.05, 0.1], [0.2, height - 0.05, 0.1], 0.03, 8, true);
             for (const x of [-0.3, 0.3]) {
-                addRivet(mesh, 'chrome', [x, height + 0.7, -0.45], 0.022);
+                rivet(mesh, 'chrome', [x, height + 0.7, -0.45], 0.022);
                 mesh.tube('chrome', [x, height + 0.4, -0.45], [x, height + 0.4, -0.2], 0.012, 5);
-                for (const z of [-0.45, 0.35]) addRivet(mesh, 'metalDark', [x, height - 0.055, z], 0.018);
+                for (const z of [-0.45, 0.35]) rivet(mesh, 'metalDark', [x, height - 0.055, z], 0.018);
             }
             mesh.tube('chrome', [-0.3, height + 0.7, -0.45], [0.3, height + 0.7, -0.45], 0.012, 6);
             for (let strip = 0; strip < 4; strip++)
@@ -1212,7 +1198,7 @@ export const addKickboardRack = (context: ChunkContext, placement: PropPlacement
             mesh.box('metalDark', [-0.55, 0.24, 0.28], [0.55, 0.3, 0.3]);
             for (const slot of held)
                 mesh.box('darkWater', [-0.5 + slot * 0.17 + 0.005, 0.8, 0.12], [-0.5 + slot * 0.17 + 0.035, 0.88, 0.2]);
-            for (const x of [-0.5, 0.5]) for (const y of [0.3, 1.0]) addRivet(mesh, 'chrome', [x, y, 0.025], 0.014);
+            for (const x of [-0.5, 0.5]) for (const y of [0.3, 1.0]) rivet(mesh, 'chrome', [x, y, 0.025], 0.014);
             mesh.box('plasticWhite', [-0.3, 1.1, -0.015], [0.3, 1.18, 0.0], ['n']);
             mesh.box('metalDark', [-0.57, 1.08, -0.03], [0.57, 1.12, 0.04]);
         });
@@ -1245,9 +1231,9 @@ export const addMassageTable = (context: ChunkContext, placement: PropPlacement)
                 mesh.tube('chrome', [0.3, 0.05, z - 0.2], [-0.3, 0.62, z + 0.2], 0.014, 6);
             }
             mesh.box('metalDark', [-0.34, 0.6, -1.0], [0.34, 0.62, 1.0]);
-            addBand(mesh, 'chrome', [0, 0.76, -1.04], 0.07, 0.008 * 2);
+            band(mesh, 'chrome', [0, 0.76, -1.04], 0.07, 0.008 * 2);
             mesh.box('rubber', [-0.14, 0.7, -1.1], [0.14, 0.715, -1.05]);
-            for (const z of [-0.6, 0.6]) for (const x of [-0.36, 0.36]) addRivet(mesh, 'chrome', [x, 0.6, z], 0.016);
+            for (const z of [-0.6, 0.6]) for (const x of [-0.36, 0.36]) rivet(mesh, 'chrome', [x, 0.6, z], 0.016);
             for (const x of [-0.28, 0.28])
                 mesh.tube('rubber', [x - 0.015, 0.035, 0.8], [x + 0.015, 0.035, 0.8], 0.035, 8, true);
             mesh.box('plasticWhite', [-0.12, 0.72, 0.96], [0.12, 0.78, 1.1]);
@@ -1305,7 +1291,7 @@ export const addWallSpout = (context: ChunkContext, placement: PropPlacement, he
             for (const y of [height - 0.27, height + 0.3])
                 mesh.box('marbleWhite', [-0.27, y, 0.02], [0.27, y + 0.04, 0.04]);
             for (const x of [-0.2, 0.2])
-                for (const y of [height - 0.15, height + 0.2]) addRivet(mesh, 'brass', [x, y, 0.03], 0.012);
+                for (const y of [height - 0.15, height + 0.2]) rivet(mesh, 'brass', [x, y, 0.03], 0.012);
             if (kind === 'lion')
                 for (let curl = 0; curl < 10; curl++) {
                     const turn = (curl / 10) * Math.PI * 2;
@@ -1313,8 +1299,8 @@ export const addWallSpout = (context: ChunkContext, placement: PropPlacement, he
                 }
             else mesh.torus(metal, [0, height, 0.05], 0.22, 0.012, { axis: 'z' });
             mesh.cylinder('marbleWhite', [0, 0.3], 0.1, [0, 0.05], { segments: 10, topRadius: 0.08 });
-            addBand(mesh, 'marbleWhite', [0, 0.4, 0.3], 0.11, 0.015 * 2);
-            addRivet(mesh, 'water', [0, 0.52, 0.3], 0.01);
+            band(mesh, 'marbleWhite', [0, 0.4, 0.3], 0.11, 0.015 * 2);
+            rivet(mesh, 'water', [0, 0.52, 0.3], 0.01);
         });
         mesh.cylinder('marbleWhite', [0, 0.3], 0.07, [0, 0.4], { segments: 10 });
         context.addBoxCollider({ x0: -0.28, z0: -0.04, x1: 0.28, z1: 0.58 });
@@ -1412,10 +1398,10 @@ export const addKurna = (context: ChunkContext, placement: PropPlacement): void 
             for (const x of [-0.14, 0.14]) {
                 mesh.cylinder('brass', [x, 0.06], 0.035, [0.86, 0.9], { segments: 8 });
                 mesh.tube('brass', [x - 0.04, 0.96, 0.06], [x + 0.04, 0.96, 0.06], 0.008, 5);
-                addRivet(mesh, 'brass', [x + 0.045, 0.96, 0.06], 0.014);
-                addRivet(mesh, 'brass', [x, 0.93, 0.2], 0.014);
+                rivet(mesh, 'brass', [x + 0.045, 0.96, 0.06], 0.014);
+                rivet(mesh, 'brass', [x, 0.93, 0.2], 0.014);
             }
-            addBand(mesh, 'brass', [0, 0.8, 0.25], 0.04, 0.006 * 2);
+            band(mesh, 'brass', [0, 0.8, 0.25], 0.04, 0.006 * 2);
             mesh.box('zelligeWall', [-0.3, 0, 0.5], [0.3, 0.12, 0.7], ['n']);
             for (const x of [-0.45, 0.45]) mesh.tube('marbleWhite', [x, 0.3, 0.02], [x, 0.3, 0.5], 0.03, 6);
         });
@@ -1558,7 +1544,7 @@ export const addDolphinStatue = (context: ChunkContext, placement: PropPlacement
                     0,
                     5,
                 );
-                addRivet(mesh, 'metalDark', [x * 0.065, points[0][1] + 0.06, points[0][2] - 0.04], 0.012);
+                rivet(mesh, 'metalDark', [x * 0.065, points[0][1] + 0.06, points[0][2] - 0.04], 0.012);
             }
             mesh.tube(
                 'metalDark',
@@ -1567,8 +1553,8 @@ export const addDolphinStatue = (context: ChunkContext, placement: PropPlacement
                 0.004,
                 4,
             );
-            for (const reach of [0.28, 0.4, 0.52]) addBand(mesh, 'water', [0, 0.341, 0], reach, 0.004 * 2);
-            addBand(mesh, 'metalRust', [0, 0.4, 0], 0.75, 0.014 * 2);
+            for (const reach of [0.28, 0.4, 0.52]) band(mesh, 'water', [0, 0.341, 0], reach, 0.004 * 2);
+            band(mesh, 'metalRust', [0, 0.4, 0], 0.75, 0.014 * 2);
             mesh.cylinder('coping', [0, 0], 0.18, [0.4, 0.44], { segments: 12, topRadius: 0.14 });
         });
         context.addCircleCollider([0, 0], 0.8);
@@ -1649,7 +1635,7 @@ export const addStoneLantern = (context: ChunkContext, placement: PropPlacement)
         context.withDetail('lanternCarving', () => {
             // Stepped mouldings on the post, a jewel and spire on the cap, upturned eaves and moss in the corners.
             mesh.cylinder('stonePath', [0, 0], 0.11, [0.08, 0.14], { segments: 8, topRadius: 0.075 });
-            addBand(mesh, 'stonePath', [0, 0.45, 0], 0.075, 0.018 * 2);
+            band(mesh, 'stonePath', [0, 0.45, 0], 0.075, 0.018 * 2);
             mesh.cylinder('stonePath', [0, 0], 0.12, [0.74, 0.8], { segments: 8, topRadius: 0.09 });
             for (const [x, z] of [
                 [-1, -1],
@@ -1696,7 +1682,7 @@ export const addTurnstile = (context: ChunkContext, placement: PropPlacement): v
             mesh.cylinder('chrome', [0, 0], 0.09, [0.5, 0.54], { segments: 10 });
             for (let arm = 0; arm < 3; arm++) {
                 const angle = turn + (arm / 3) * Math.PI * 2;
-                addRivet(mesh, 'chrome', [Math.cos(angle) * 0.45, 0.95, Math.sin(angle) * 0.45], 0.022);
+                rivet(mesh, 'chrome', [Math.cos(angle) * 0.45, 0.95, Math.sin(angle) * 0.45], 0.022);
             }
             mesh.box('metalDark', [0.38, 0.8, -0.1], [0.42, 0.95, 0.1]);
             mesh.box('signalGreen', [0.425, 0.9, -0.05], [0.43, 0.93, 0.05]);
@@ -1704,7 +1690,7 @@ export const addTurnstile = (context: ChunkContext, placement: PropPlacement): v
             for (const x of [-0.5, 0.5]) {
                 mesh.box('metalDark', [x - 0.12, 0, -0.29], [x + 0.12, 0.02, 0.29]);
                 mesh.box('rubber', [x - 0.075, 1.0, -0.245], [x + 0.075, 1.04, 0.245]);
-                for (const z of [-0.25, 0.25]) addRivet(mesh, 'chrome', [x, 0.022, z], 0.012);
+                for (const z of [-0.25, 0.25]) rivet(mesh, 'chrome', [x, 0.022, z], 0.012);
             }
         });
         context.addBoxCollider({ x0: -0.6, z0: -0.27, x1: -0.4, z1: 0.27 });

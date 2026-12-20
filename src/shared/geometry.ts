@@ -54,3 +54,9 @@ export const colliderBounds = (collider: Collider): Rect => {
             return boundsOf(collider.points);
     }
 };
+
+/** Where `across` and `along` of a flat thing turned by `yaw` fall, as an offset on the floor plan. */
+export const turnedOffset = (yaw: number, across: number, along: number): Vec2 => [
+    across * Math.cos(yaw) + along * Math.sin(yaw),
+    -across * Math.sin(yaw) + along * Math.cos(yaw),
+];

@@ -340,7 +340,7 @@ const drawHub = (mesh: MeshBatcher, center: Vec3, side: number, y: number, z: nu
         ],
         { rotation: [0, 0, -side * (Math.PI / 2)], segments: 10 },
     );
-    if (mesh.detail < 1) return;
+    if (!mesh.showsFineParts) return;
 
     for (let vent = 0; vent < 6; vent++) {
         const angle = (vent / 6) * Math.PI * 2;
@@ -476,7 +476,7 @@ const drawFlankFittings = (
 /** A number plate facing `facing` (+1 front, -1 back) at `z`: its rim and the seven characters on it. */
 const drawPlate = (mesh: MeshBatcher, plain: boolean, z: number, facing: 1 | -1, paint: MaterialKey): void => {
     mesh.box(plain ? paint : 'plasticWhite', [-0.25, 0.48, z - 0.004], [0.25, 0.6, z + 0.004]);
-    if (plain || mesh.detail < 1) return;
+    if (plain || !mesh.showsFineParts) return;
 
     const face = z + facing * 0.004;
     const ink = (x0: number, x1: number, y0: number, y1: number) =>

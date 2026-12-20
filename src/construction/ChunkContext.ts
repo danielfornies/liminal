@@ -217,9 +217,6 @@ const groupStatues = (placed: readonly (SoundEmitter | LoneStatue)[]): SoundEmit
     return emitters;
 };
 
-/** The geometry detail from which the finest parts of props are drawn: see {@link ChunkContext.withDetail}. */
-const fineDetail = 1;
-
 /** How far the edges of furniture are eased in a zone that does not say: see `ZoneForm`. */
 const defaultPropEdgeRadius = 0.01;
 
@@ -459,10 +456,10 @@ export class ChunkContext {
      * that use `context.random`, never shifts what the room builds after, so a prop gains detail without
      * moving anything in a room already visited. Nor do they weigh in `mesh.layoutTriangles`, so they never
      * thin out what a crowded room holds. With `fine`, they are drawn only at full geometry detail
-     * (see {@link fineDetail}), so slower machines skip the smallest of them.
+     * (see `MeshBatcher.showsFineParts`), so slower machines skip the smallest of them.
      */
     withDetail(part: string, draw: () => void, fine = false): void {
-        if (fine && this.mesh.detail < fineDetail) return;
+        if (fine && !this.mesh.showsFineParts) return;
 
         const [x, y, z] = this.mesh.toChunk([0, 0, 0]);
         const seed = hash(this.drawingSeed, Math.round(x * 1000), Math.round(y * 1000), Math.round(z * 1000), part);

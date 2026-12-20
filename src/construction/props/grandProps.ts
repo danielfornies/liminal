@@ -2,10 +2,10 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
+import { band, rivet } from '../elements/fixings';
 import { addGlow } from '../elements/lighting';
 import { drawCushion, drawDrape } from '../elements/soft';
 import type { MeshBatcher, SlotInput } from '../MeshBatcher';
-import { addBand, addRivet } from './spaProps';
 
 /** A turned leg `height` tall standing at `[x, z]`, as `[radius, height]` fractions of the leg. */
 const addTurnedLeg = (mesh: MeshBatcher, material: MaterialKey, [x, z]: Vec2, height: number, thickness = 0.03) =>
@@ -176,7 +176,7 @@ export const addChandelier = (context: ChunkContext, [x, z]: Vec2, bottom: numbe
             // A gilt hoop joining each ring's arms, crystal pendants hung round it, rosettes where the arms leave the stem,
             // and a long strand of beads falling from the foot of the stem to a final drop.
             for (const [ring, height] of rings) {
-                addBand(mesh, 'gold', [x, height - 0.1, z], ring * 0.82, 0.01 * 2);
+                band(mesh, 'gold', [x, height - 0.1, z], ring * 0.82, 0.01 * 2);
                 const pendants = Math.max(6, Math.round(ring * 6));
                 for (let pendant = 0; pendant < pendants; pendant++) {
                     const angle = ((pendant + 0.5) / pendants) * Math.PI * 2;
@@ -187,8 +187,8 @@ export const addChandelier = (context: ChunkContext, [x, z]: Vec2, bottom: numbe
                     );
                 }
             }
-            addBand(mesh, 'gold', [x, hub + 0.12, z], 0.09, 0.012 * 2);
-            addBand(mesh, 'gold', [x, hub - 0.08, z], 0.11, 0.012 * 2);
+            band(mesh, 'gold', [x, hub + 0.12, z], 0.09, 0.012 * 2);
+            band(mesh, 'gold', [x, hub - 0.08, z], 0.11, 0.012 * 2);
             for (let bead = 0; bead < 5; bead++)
                 mesh.sphere('glass', [x, bottom - 0.12 - bead * 0.045, z], 0.02 - bead * 0.002, 5);
             addCrystal(mesh, [x, bottom - 0.3, z], 2);
@@ -348,7 +348,7 @@ export const addArmchair = (context: ChunkContext, placement: PropPlacement, cov
                 if (style !== 'tub')
                     for (const side of [-1, 1])
                         for (let nail = 0; nail < 7; nail++)
-                            addRivet(
+                            rivet(
                                 mesh,
                                 'brass',
                                 [side * 0.4, 0.42 + (style === 'club' ? 0.02 : 0.08), -0.25 + nail * 0.09],
@@ -356,7 +356,7 @@ export const addArmchair = (context: ChunkContext, placement: PropPlacement, cov
                             );
                 if (style === 'club')
                     for (let button = 0; button < 6; button++)
-                        addRivet(
+                        rivet(
                             mesh,
                             upholstery,
                             [-0.25 + (button % 3) * 0.25, 0.55 + Math.floor(button / 3) * 0.18, -0.195],
@@ -364,7 +364,7 @@ export const addArmchair = (context: ChunkContext, placement: PropPlacement, cov
                         );
                 if (style === 'tub')
                     for (let button = 0; button < 5; button++)
-                        addRivet(mesh, upholstery, [-0.25 + button * 0.125, 0.62, -0.36], 0.017);
+                        rivet(mesh, upholstery, [-0.25 + button * 0.125, 0.62, -0.36], 0.017);
             },
             true,
         );
@@ -460,7 +460,7 @@ export const addLampTable = (context: ChunkContext, placement: PropPlacement, la
         context.withDetail('lampTableTrim', () => {
             // A gilt gallery round a pedestal top, a pull and keyhole plate on the square stand's drawer, gilt rings on the drum's foot.
             if (tableStyle === 'pedestal') {
-                addBand(mesh, 'gold', [0, 0.65, 0], 0.32, 0.007 * 2);
+                band(mesh, 'gold', [0, 0.65, 0], 0.32, 0.007 * 2);
                 for (const turn of [0, 2.1, 4.2])
                     mesh.tube(
                         'gold',
@@ -469,17 +469,17 @@ export const addLampTable = (context: ChunkContext, placement: PropPlacement, la
                         0.012,
                         5,
                     );
-                addBand(mesh, 'gold', [0, 0.3, 0], 0.062, 0.008 * 2);
+                band(mesh, 'gold', [0, 0.3, 0], 0.062, 0.008 * 2);
             } else if (tableStyle === 'square') {
                 for (const side of [-1, 1])
                     mesh.box('gold', [side * 0.24 - 0.012, 0.48, -0.25], [side * 0.24 + 0.012, 0.5, 0.25]);
                 mesh.box('woodPanel', [-0.22, 0.52, 0.26], [0.22, 0.575, 0.27]);
-                addRivet(mesh, 'brass', [0, 0.545, 0.275], 0.012);
+                rivet(mesh, 'brass', [0, 0.545, 0.275], 0.012);
                 for (const z of [-0.24, 0.24]) mesh.tube('woodPanel', [-0.24, 0.12, z], [0.24, 0.12, z], 0.008, 5);
             } else {
-                addBand(mesh, 'gold', [0, 0.6, 0], 0.22, 0.008 * 2);
-                addBand(mesh, 'gold', [0, 0.02, 0], 0.225, 0.01 * 2);
-                addBand(mesh, 'gold', [0, 0.45, 0], 0.222, 0.006 * 2);
+                band(mesh, 'gold', [0, 0.6, 0], 0.22, 0.008 * 2);
+                band(mesh, 'gold', [0, 0.02, 0], 0.225, 0.01 * 2);
+                band(mesh, 'gold', [0, 0.45, 0], 0.222, 0.006 * 2);
             }
         });
         if (lamp) {
@@ -503,12 +503,12 @@ export const addLampTable = (context: ChunkContext, placement: PropPlacement, la
                 mesh.sphere('brass', [0, 1.23, 0], 0.015, 6);
                 context.withDetail('lampTrim', () => {
                     // Braided trim round the shade's rim and neck, a brass harp over the bulb, the socket and a cord.
-                    addBand(mesh, 'brass', [0, 0.935, 0], 0.2, 0.004 * 2);
-                    addBand(mesh, 'brass', [0, 1.205, 0], 0.13, 0.004 * 2);
+                    band(mesh, 'brass', [0, 0.935, 0], 0.2, 0.004 * 2);
+                    band(mesh, 'brass', [0, 1.205, 0], 0.13, 0.004 * 2);
                     for (const x of [-0.05, 0.05]) mesh.tube('brass', [x, 0.9, 0], [0, 1.2, 0], 0.003, 4);
                     mesh.cylinder('brass', [0, 0], 0.025, [0.95, 0.985], { segments: 8 });
                     mesh.tube('rubber', [0.06, 0.66, 0], [0.3, 0.645, 0.1], 0.004, 4);
-                    addBand(mesh, base, [0, 0.77, 0], 0.07, 0.01 * 2);
+                    band(mesh, base, [0, 0.77, 0], 0.07, 0.01 * 2);
                     mesh.lathe(
                         base,
                         [0, 1.05, 0],
@@ -600,7 +600,7 @@ export const addReceptionDesk = (context: ChunkContext, placement: PropPlacement
                         [x0 + 0.12, 0.87],
                         [x0 + panelWidth - 0.12, 0.87],
                     ])
-                        addRivet(mesh, inlay, [x, y, 0.364], 0.014);
+                        rivet(mesh, inlay, [x, y, 0.364], 0.014);
                 }
                 mesh.box(inlay, [x0 - 0.03, 0.96, 0.33], [x0 + 0.03, 1.02, 0.375]);
                 mesh.box(inlay, [x0 - 0.03, 0.12, 0.33], [x0 + 0.03, 0.17, 0.375]);
@@ -758,7 +758,7 @@ const drawHeadboard = (context: ChunkContext, style: 'arched' | 'panel' | 'rails
             if (style === 'panel' || style === 'arched')
                 for (let row = 0; row < 3; row++)
                     for (let column = 0; column < Math.round(hw * 5); column++)
-                        addRivet(
+                        rivet(
                             mesh,
                             upholstery,
                             [
@@ -842,7 +842,7 @@ export const addBed = (context: ChunkContext, placement: PropPlacement, cover?: 
                 mesh.cylinder('brass', [x, z], 0.04, [0, 0.03], { segments: 8 });
             mesh.box(frame, [-hw, 0.3, 1.0], [hw, 0.62, 1.08]);
             mesh.tube('gold', [-hw + 0.04, 0.62, 1.04], [hw - 0.04, 0.62, 1.04], 0.014, 6);
-            for (const x of [-hw + 0.04, hw - 0.04]) addRivet(mesh, 'gold', [x, 0.64, 1.04], 0.025);
+            for (const x of [-hw + 0.04, hw - 0.04]) rivet(mesh, 'gold', [x, 0.64, 1.04], 0.025);
             mesh.box(spread, [-hw + 0.02, 0.1, 1.02], [hw - 0.02, 0.24, 1.035], ['n']);
         });
         drawHeadboard(context, random.weighted({ arched: 3, panel: 2, rails: 1.4, low: 1 }), hw);
@@ -868,12 +868,12 @@ export const addFlushLight = (context: ChunkContext, [x, z]: Vec2, candela = 7):
         20,
     );
     context.withDetail('flushLightScrews', () => {
-        addBand(mesh, 'brass', [x, y - 0.05, z], 0.265, 0.01 * 2);
+        band(mesh, 'brass', [x, y - 0.05, z], 0.265, 0.01 * 2);
         for (let screw = 0; screw < 4; screw++) {
             const angle = (screw / 4) * Math.PI * 2 + Math.PI / 4;
-            addRivet(mesh, 'brass', [x + Math.cos(angle) * 0.25, y - 0.06, z + Math.sin(angle) * 0.25], 0.012);
+            rivet(mesh, 'brass', [x + Math.cos(angle) * 0.25, y - 0.06, z + Math.sin(angle) * 0.25], 0.012);
         }
-        addBand(mesh, 'brass', [x, y - 0.07, z], 0.15, 0.005 * 2);
+        band(mesh, 'brass', [x, y - 0.07, z], 0.15, 0.005 * 2);
     });
     const dish = (slot: SlotInput) =>
         mesh.lathe(
@@ -944,7 +944,7 @@ export const addBanquette = (context: ChunkContext, placement: PropPlacement, le
                 // Nailheads along the front, a gilt gimp under the seat, a stretcher between the legs and brass feet.
                 if (style !== 'slatted') {
                     for (let nail = 0; nail < Math.round(length / 0.08); nail++)
-                        addRivet(
+                        rivet(
                             mesh,
                             'brass',
                             [-half + 0.06 + nail * ((length - 0.12) / (Math.round(length / 0.08) - 1)), 0.26, 0.255],
@@ -1074,7 +1074,7 @@ export const addLuggageCart = (context: ChunkContext, placement: PropPlacement):
             mesh.tube(metal, [-0.5, 0.3, 0.3], [0.5, 0.3, 0.3], 0.008, 5);
             for (const x of [-0.5, 0.5]) mesh.tube(metal, [x, 0.22, -0.3], [x, 0.3, -0.3], 0.008, 5);
             for (const z of [-0.25, 0.25]) mesh.tube(metal, [-0.45, 0.06, z], [0.45, 0.06, z], 0.012, 6);
-            for (const x of [-0.49, 0.49]) for (const z of [-0.25, 0.25]) addRivet(mesh, metal, [x, 0.06, z], 0.026);
+            for (const x of [-0.49, 0.49]) for (const z of [-0.25, 0.25]) rivet(mesh, metal, [x, 0.06, z], 0.026);
             mesh.tube('rubber', [-0.2, 1.9 - 0.02, 0], [0.2, 1.9 - 0.02, 0], 0.025, 6, true);
             for (const x of [-0.45, 0.45]) {
                 mesh.tube(metal, [x, 0.25, 0], [x + (x > 0 ? 0.05 : -0.05), 0.5, 0], 0.01, 5);
@@ -1184,14 +1184,14 @@ export const addUrn = (context: ChunkContext, placement: PropPlacement, height =
         context.withDetail('urnMouldings', () => {
             // A bead round the plinth's cornice and foot, a row of gadroons on the shoulder, a ring foot and, on the
             // handled urns, gilt scrolls.
-            addBand(mesh, 'gold', [0, plinth - 0.1, 0], 0.338, 0.01 * 2);
+            band(mesh, 'gold', [0, plinth - 0.1, 0], 0.338, 0.01 * 2);
             mesh.box('gold', [-0.363, 0.085, -0.363], [0.363, 0.1, 0.363]);
             mesh.cylinder(stone, [0, 0], 0.17 * scale, [plinth, plinth + 0.04 * scale], { segments: 14 });
             const [shoulder, reach] =
                 shape === 'amphora' ? [0.4, 0.268] : shape === 'belly' ? [0.45, 0.3] : [0.75, 0.3];
             for (let bead = 0; bead < 16; bead++) {
                 const angle = (bead / 16) * Math.PI * 2;
-                addRivet(
+                rivet(
                     mesh,
                     'gold',
                     [
@@ -1203,8 +1203,8 @@ export const addUrn = (context: ChunkContext, placement: PropPlacement, height =
                 );
             }
             for (const side of [-1, 1]) {
-                addRivet(mesh, 'gold', [side * 0.36, plinth - 0.05, 0], 0.014);
-                addRivet(mesh, 'gold', [side * 0.36, 0.05, 0], 0.014);
+                rivet(mesh, 'gold', [side * 0.36, plinth - 0.05, 0], 0.014);
+                rivet(mesh, 'gold', [side * 0.36, 0.05, 0], 0.014);
             }
             if (shape !== 'amphora')
                 for (const side of [-1, 1])
@@ -1304,7 +1304,7 @@ export const addServiceTrolley = (context: ChunkContext, placement: PropPlacemen
             for (const x of [-0.4, 0.4])
                 for (const z of [-0.22, 0.22]) {
                     mesh.box('metalDark', [x - 0.025, 0.05, z - 0.015], [x + 0.025, 0.09, z + 0.015]);
-                    addRivet(mesh, metal, [x, 0.05, z + (z > 0 ? 0.052 : -0.052)], 0.014);
+                    rivet(mesh, metal, [x, 0.05, z + (z > 0 ? 0.052 : -0.052)], 0.014);
                 }
             mesh.box(metal, [-0.45, 0.2, 0.27], [0.45, 0.24, 0.285]);
             mesh.box(metal, [-0.45, 0.2, -0.285], [0.45, 0.24, -0.27]);
@@ -1358,7 +1358,7 @@ export const addRoomTray = (context: ChunkContext, placement: PropPlacement): vo
                 );
                 mesh.tube('chrome', [x, 0.03, 0.06], [x + (x > 0 ? 0.04 : -0.04), 0.03, 0.06], 0.006, 4);
             }
-            addBand(mesh, 'plasticWhite', [plate, 0.035, 0], 0.095, 0.004 * 2);
+            band(mesh, 'plasticWhite', [plate, 0.035, 0], 0.095, 0.004 * 2);
             mesh.cylinder('porcelain', [-0.1, -0.1], 0.05, [0.025, 0.03], { segments: 8 });
             mesh.box('chrome', [0.04, 0.026, 0.0], [0.05, 0.03, 0.12]);
             mesh.box('chrome', [0.07, 0.026, 0.0], [0.08, 0.03, 0.11]);
@@ -1426,8 +1426,8 @@ export const addGiltChair = (context: ChunkContext, placement: PropPlacement, fa
                     [-0.2, 0.2],
                     [0.2, 0.2],
                 ])
-                    addRivet(mesh, 'gold', [x, 0.38, z + 0.012], 0.016);
-                for (const x of [-0.2, 0.2]) addRivet(mesh, trim, [x, 0.97, -0.22], 0.02);
+                    rivet(mesh, 'gold', [x, 0.38, z + 0.012], 0.016);
+                for (const x of [-0.2, 0.2]) rivet(mesh, trim, [x, 0.97, -0.22], 0.02);
                 for (const x of [-0.2, 0.2]) mesh.cylinder('brass', [x, 0.2], 0.014, [0, 0.015], { segments: 5 });
                 mesh.tube(trim, [-0.23, 0.455, 0.235], [0.23, 0.455, 0.235], 0.006, 4);
             },

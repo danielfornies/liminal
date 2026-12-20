@@ -513,11 +513,10 @@ const beadWindow = (mesh: MeshBatcher, leaf: LeafFrame, material: MaterialKey, [
 };
 
 /** Whether the finest parts of a leaf, screws and keyholes, are drawn: see `ChunkContext.withDetail`. */
-const isFine = (mesh: MeshBatcher): boolean => mesh.detail >= 1;
 
 /** A screw head on a face, a flat disc of `material`. */
 const screw = (mesh: MeshBatcher, material: MaterialKey, face: Face, x: number, y: number): void => {
-    if (isFine(mesh)) mesh.tube(material, [x, y, face.z], [x, y, face.z + face.out * 0.006], 0.004, 5, true);
+    if (mesh.showsFineParts) mesh.tube(material, [x, y, face.z], [x, y, face.z + face.out * 0.006], 0.004, 5, true);
 };
 
 /** The knuckles of three hinges down the hinge edge, a leaf of each screwed to both faces and a pin capping it. */
@@ -855,7 +854,7 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
                 for (let row = 0; row < rows; row++) {
                     const [x, y] = [(width * (column + 0.5)) / columns, (height * (row + 0.5)) / rows];
                     proud(mesh, 'amberBronze', face, [x - 0.035, x + 0.035], [y - 0.035, y + 0.035], 0.02);
-                    if (isFine(mesh)) mesh.sphere('amberBronze', [x, y, face.z + face.out * 0.02], 0.022, 5);
+                    if (mesh.showsFineParts) mesh.sphere('amberBronze', [x, y, face.z + face.out * 0.02], 0.022, 5);
                 }
             proud(mesh, 'amberBronze', face, [0, width], [0.02, 0.08], 0.012);
             proud(mesh, 'amberBronze', face, [0, width], [height - 0.08, height - 0.02], 0.012);
@@ -938,7 +937,7 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
         for (const face of facesOf(leaf)) {
             // The ring covers the corners of the square cut behind it.
             mesh.torus('chrome', [x, y, face.z + face.out * 0.012], 0.19, 0.03, { axis: 'z' });
-            if (isFine(mesh))
+            if (mesh.showsFineParts)
                 for (let bolt = 0; bolt < 8; bolt++) {
                     const angle = (bolt / 8) * Math.PI * 2;
                     const at: Vec3 = [

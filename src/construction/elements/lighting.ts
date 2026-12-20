@@ -7,6 +7,7 @@ import { type LightBehavior, steadyLight } from '../../types/lights';
 import type { LightFixture } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import type { SlotInput } from '../MeshBatcher';
+import { band } from './fixings';
 
 /** A fixture's condition. Dead fixtures stay dark and give no light. */
 export type FixtureState = 'lit' | 'flickering' | 'dead';
@@ -163,10 +164,6 @@ export const addTubeLight = (context: ChunkContext, [x, z]: Vec2, axis: Axis, st
  */
 export type LampFitting = 'cage' | 'globe' | 'enamel' | 'lantern' | 'drum' | 'rod' | 'halo' | 'slatted';
 
-/** A thin open hoop standing round `center`, as a rim, a collar or a band of a fitting. */
-const addBand = (context: ChunkContext, material: MaterialKey, center: Vec2, radius: number, heights: Vec2): void =>
-    context.mesh.cylinder(material, center, radius, heights, { segments: 12, capped: false });
-
 type FittingDrawing = { center: Vec3; size: number; frame: MaterialKey; lit: SlotInput };
 
 /** A bulb in a wire cage under a collar. */
@@ -182,8 +179,8 @@ const addCage = (context: ChunkContext, { center: [x, y, z], size, frame, lit }:
     }
     context.mesh.sphere(lit, [x, y - size * 0.22, z], size * 0.5, 8);
     const waist = y - size * 0.45;
-    addBand(context, frame, [x, z], cage, [waist - size * 0.03, waist + size * 0.03]);
-    addBand(context, frame, [x, z], size * 0.56, [y + size * 0.9, y + size * 1.0]);
+    band(context.mesh, frame, [x, waist, z], cage, size * 0.06);
+    band(context.mesh, frame, [x, y + size * 0.95, z], size * 0.56, size * 0.1);
     context.mesh.cylinder(frame, [x, z], size * 0.3, [y + size * 1.55, y + size * 1.68], { segments: 6 });
     return y + size * 1.68;
 };
@@ -204,7 +201,7 @@ const addGlobe = (context: ChunkContext, { center: [x, y, z], size, frame, lit }
         16,
     );
     context.mesh.sphere(lit, [x, y, z], size, 20);
-    addBand(context, frame, [x, z], size * 0.35, [y + size * 0.84, y + size * 0.92]);
+    band(context.mesh, frame, [x, y + size * 0.88, z], size * 0.35, size * 0.08);
     context.mesh.cylinder(frame, [x, z], size * 0.1, [y + size * 1.22, y + size * 1.3], { segments: 8 });
     return y + size * 1.3;
 };
@@ -230,7 +227,7 @@ const addEnamelShade = (context: ChunkContext, { center: [x, y, z], size, frame,
         16,
     );
     context.mesh.sphere(lit, [x, y, z], size * 0.45, 10);
-    addBand(context, frame, [x, z], size * 1.31, [base[1] - size * 0.02, base[1] + size * 0.06]);
+    band(context.mesh, frame, [x, base[1] + size * 0.02, z], size * 1.31, size * 0.08);
     context.mesh.cylinder(frame, [x, z], size * 0.14, [y + size * 0.95, y + size * 1.1], { segments: 8 });
     context.mesh.cylinder(frame, [x, z], size * 0.09, [y + size * 1.1, y + size * 1.16], { segments: 8 });
     return y + size * 1.16;
@@ -288,8 +285,8 @@ const addDrum = (context: ChunkContext, { center: [x, y, z], size, frame, lit }:
     mesh.ring(frame, [x, z], radius - 0.005, [low, high], 'inward');
     mesh.disc(frame, [x, z], [0, radius], high, 'up');
     mesh.disc(lit, [x, z], [0, radius - 0.01], y - size * 0.3, 'down');
-    addBand(context, frame, [x, z], radius + 0.002, [low - size * 0.04, low + size * 0.04]);
-    addBand(context, frame, [x, z], radius + 0.002, [high - size * 0.03, high + size * 0.03]);
+    band(context.mesh, frame, [x, low, z], radius + 0.002, size * 0.08);
+    band(context.mesh, frame, [x, high, z], radius + 0.002, size * 0.06);
     mesh.cylinder(frame, [x, z], size * 0.16, [high, high + size * 0.12], { segments: 8 });
     return high + size * 0.12;
 };

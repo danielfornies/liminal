@@ -1,8 +1,8 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
+import { stud, thinRing } from '../elements/fixings';
 import type { MeshBatcher } from '../MeshBatcher';
-import { stud, thinRing } from './fairProps';
 
 /** Where a pole's wires hang from, in chunk space, so the next pole can string them on. */
 export type WireAnchors = Vec3[];

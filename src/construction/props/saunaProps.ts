@@ -1,8 +1,8 @@
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
+import { band, rivet } from '../elements/fixings';
 import { addGlow } from '../elements/lighting';
-import { addBand, addRivet } from './spaProps';
 
 /** A ring of steel bars around the stove top, heaped with three layers of stones. */
 const addStoneBasket = (context: ChunkContext): void => {
@@ -17,8 +17,8 @@ const addStoneBasket = (context: ChunkContext): void => {
     }
     mesh.torus('metalDark', [0, 0.95, 0], 0.34, 0.01, { axis: 'y' });
     context.withDetail('stoneBasket', () => {
-        addBand(mesh, 'metalDark', [0, 0.69, 0], 0.34, 0.008 * 2);
-        addBand(mesh, 'metalDark', [0, 0.82, 0], 0.34, 0.006 * 2);
+        band(mesh, 'metalDark', [0, 0.69, 0], 0.34, 0.008 * 2);
+        band(mesh, 'metalDark', [0, 0.82, 0], 0.34, 0.006 * 2);
         mesh.disc('metalDark', [0, 0], [0.1, 0.34], 0.68);
     });
     for (let layer = 0; layer < (heaped > 0.8 ? 3 : 2); layer++) {
@@ -89,7 +89,7 @@ export const addSaunaStove = (context: ChunkContext, placement: PropPlacement): 
                 mesh.cylinder('metalDark', [-0.26, 0.39], 0.011, [y - 0.025, y + 0.025], { segments: 6 });
             mesh.box('metalDark', [-0.28, 0.12, 0.35], [-0.24, 0.42, 0.36]);
             mesh.tube('metalDark', [0.2, 0.22, 0.4], [0.2, 0.34, 0.4], 0.01, 6, true);
-            for (const y of [0.22, 0.34]) addRivet(mesh, 'metalDark', [0.2, y, 0.4], 0.014);
+            for (const y of [0.22, 0.34]) rivet(mesh, 'metalDark', [0.2, y, 0.4], 0.014);
             mesh.box('metalDark', [-0.2, 0.085, 0.355], [0.2, 0.115, 0.375]);
             mesh.box('metalDark', [-0.14, 0.095, 0.375], [0.14, 0.1, 0.378]);
             for (let slot = 0; slot < 5; slot++)
@@ -97,9 +97,8 @@ export const addSaunaStove = (context: ChunkContext, placement: PropPlacement): 
             mesh.box('metalDark', [-0.38, 0.66, -0.38], [0.38, 0.7, 0.38]);
             mesh.cylinder('metalDark', [0, -0.3], 0.1, [0.7, 0.74], { segments: 12, topRadius: 0.075 });
             mesh.tube('metalDark', [-0.14, 1.1, -0.3], [-0.2, 1.1, -0.3], 0.007, 5);
-            addRivet(mesh, 'metalDark', [-0.21, 1.1, -0.3], 0.016);
-            for (const x of [-0.34, 0.34])
-                for (const y of [0.14, 0.62]) addRivet(mesh, 'metalDark', [x, y, 0.372], 0.01);
+            rivet(mesh, 'metalDark', [-0.21, 1.1, -0.3], 0.016);
+            for (const x of [-0.34, 0.34]) for (const y of [0.14, 0.62]) rivet(mesh, 'metalDark', [x, y, 0.372], 0.01);
             for (const x of [-0.6, 0.6])
                 for (const z of [-0.6, 0.6])
                     mesh.box('saunaWood', [x - 0.04, 0.68, z - 0.04], [x + 0.04, 0.72, z + 0.04]);
@@ -241,9 +240,9 @@ export const addBucket = (context: ChunkContext, placement: PropPlacement): void
                     [0.02, 0.31, z + 0.015],
                 );
             if (make === 'wood') mesh.torus('rope', [0, 0.31, 0], 0.17, 0.005, { axis: 'x', arc: Math.PI });
-            addBand(mesh, make === 'wood' ? 'saunaBench' : body, [0, 0.03, 0], 0.166, 0.01 * 2);
-            addBand(mesh, body, [0, 0.28, 0], 0.158, 0.008 * 2);
-            addRivet(mesh, 'metalDark', [0.192, 0.22, 0], 0.01);
+            band(mesh, make === 'wood' ? 'saunaBench' : body, [0, 0.03, 0], 0.166, 0.01 * 2);
+            band(mesh, body, [0, 0.28, 0], 0.158, 0.008 * 2);
+            rivet(mesh, 'metalDark', [0.192, 0.22, 0], 0.01);
         });
         // A rope bail over the top, or a swing handle laid down against the rim.
         if (make !== 'wood' && random.chance(0.6)) mesh.tube('metalDark', [-0.17, 0.26, 0], [0, 0.4, 0], 0.006, 4);
@@ -260,11 +259,11 @@ export const addBucket = (context: ChunkContext, placement: PropPlacement): void
             if (ladle === 'across') {
                 mesh.tube('saunaWood', [-0.1, 0.285, 0.04], [0.34, 0.285, 0.04], 0.012, 6);
                 mesh.cylinder('saunaWood', [-0.1, 0.04], 0.045, [0.255, 0.285], { segments: 8 });
-                addRivet(mesh, 'saunaWood', [0.34, 0.285, 0.04], 0.016);
+                rivet(mesh, 'saunaWood', [0.34, 0.285, 0.04], 0.016);
                 return;
             }
             mesh.tube('saunaWood', [0.04, 0.2, 0], [0.32, 0.5, 0], 0.012, 6);
-            addRivet(mesh, 'saunaWood', [0.32, 0.5, 0], 0.017);
+            rivet(mesh, 'saunaWood', [0.32, 0.5, 0], 0.017);
             mesh.torus('metalDark', [0.2, 0.36, 0], 0.016, 0.004, { axis: 'z' });
             mesh.lathe(
                 'saunaWood',
@@ -303,7 +302,7 @@ export const addSaunaLamp = (context: ChunkContext, placement: PropPlacement, he
                 });
                 mesh.tube('rubber', [0, height + 0.06, 0.02], [0, height + 0.55, 0.02], 0.005, 4);
                 for (const x of [-0.045, 0.045])
-                    for (const y of [-0.045, 0.045]) addRivet(mesh, 'metalDark', [x, height + y, 0.042], 0.008);
+                    for (const y of [-0.045, 0.045]) rivet(mesh, 'metalDark', [x, height + y, 0.042], 0.008);
             },
             true,
         );
@@ -391,10 +390,10 @@ export const addHourglass = (context: ChunkContext, placement: PropPlacement, he
             () => {
                 // Turned finials on the frame posts, a collar on the neck, a stream of sand and a heap below.
                 for (const x of [-0.08, 0.08]) {
-                    addRivet(mesh, wood, [x, height + 0.235, 0.06], 0.015);
-                    addRivet(mesh, wood, [x, height - 0.012, 0.06], 0.014);
+                    rivet(mesh, wood, [x, height + 0.235, 0.06], 0.015);
+                    rivet(mesh, wood, [x, height - 0.012, 0.06], 0.014);
                 }
-                addBand(mesh, 'brass', [0, height + 0.11, 0.06], 0.012, 0.004 * 2);
+                band(mesh, 'brass', [0, height + 0.11, 0.06], 0.012, 0.004 * 2);
                 mesh.tube('plasticBeige', [0, height + 0.1, 0.06], [0, height + 0.05, 0.06], 0.0015, 3);
                 mesh.cylinder('plasticBeige', [0, 0.06], 0.035, [height + 0.04, height + 0.06], {
                     segments: 8,
@@ -424,9 +423,9 @@ export const addSaunaThermometer = (context: ChunkContext, placement: PropPlacem
         mesh.box('metalDark', [-0.003, height + 0.022, 0.03], [0.003, height + 0.024, 0.03 + Math.cos(angle) * 0.05]);
         context.withDetail('thermometerDial', () => {
             // A bezel and glass over the dial, its tick marks, a pivot, the smaller dial's needle and four screws.
-            addBand(mesh, 'brass', [0, height, 0.03], 0.07, 0.007 * 2);
+            band(mesh, 'brass', [0, height, 0.03], 0.07, 0.007 * 2);
             mesh.cylinder('glass', [0, 0.03], 0.062, [height + 0.026, height + 0.028], { segments: 14 });
-            addRivet(mesh, 'metalDark', [0, height + 0.024, 0.03], 0.007);
+            rivet(mesh, 'metalDark', [0, height + 0.024, 0.03], 0.007);
             mesh.cylinder('porcelain', [0, 0.03], 0.036, [height - 0.19, height - 0.188], { segments: 10 });
             mesh.box('metalDark', [-0.002, height - 0.188, 0.03], [0.002, height - 0.186, 0.065]);
             for (const [x, y] of [
@@ -435,7 +434,7 @@ export const addSaunaThermometer = (context: ChunkContext, placement: PropPlacem
                 [-0.075, -0.25],
                 [0.075, -0.25],
             ])
-                addRivet(mesh, 'brass', [x, height + y, 0.022], 0.008);
+                rivet(mesh, 'brass', [x, height + y, 0.022], 0.008);
             mesh.box('saunaWood', [-0.115, height - 0.3, -0.004], [0.115, height + 0.14, 0.01]);
         });
         context.withDetail(
@@ -517,7 +516,7 @@ export const addSaltLamp = (context: ChunkContext, placement: PropPlacement): vo
                 ],
                 14,
             );
-            addBand(mesh, 'brass', [0, size * 1.78, 0], size * 0.22, 0.007 * 2);
+            band(mesh, 'brass', [0, size * 1.78, 0], size * 0.22, 0.007 * 2);
             mesh.tube('rubber', [size * 0.7, 0.025, 0], [size * 1.6, 0.01, 0.05], 0.005, 4);
             for (let facet = 0; facet < 5; facet++) {
                 const turn = facet * 1.3 + context.random.range(0, 0.5);
@@ -563,8 +562,8 @@ export const addStoneKiln = (context: ChunkContext, placement: PropPlacement): v
         mesh.box('metalDark', [-0.3, 0.05, 0.66], [0.3, 0.4, 0.69], ['n']);
         context.withDetail('kilnBrickwork', () => {
             // Iron hoops round the drum and its rim, a stone surround and lintel on the fire mouth, soot and ash.
-            for (const y of [0.1, 0.28, 0.5]) addBand(mesh, 'metalDark', [0, y, 0], 0.705, 0.012 * 2);
-            addBand(mesh, 'metalDark', [0, 0.55, 0], 0.7, 0.03 * 2);
+            for (const y of [0.1, 0.28, 0.5]) band(mesh, 'metalDark', [0, y, 0], 0.705, 0.012 * 2);
+            band(mesh, 'metalDark', [0, 0.55, 0], 0.7, 0.03 * 2);
             for (const x of [-0.36, 0.36]) mesh.box('concrete', [x - 0.05, 0, 0.64], [x + 0.05, 0.5, 0.74]);
             mesh.box('concrete', [-0.45, 0.4, 0.64], [0.45, 0.5, 0.76]);
             mesh.disc('charFloor', [0, 0.9], [0, 0.22], 0.002);
@@ -607,8 +606,8 @@ export const addWoodenTub = (context: ChunkContext, placement: PropPlacement, ra
         mesh.tube('saunaWood', [0.3, height + 0.01, radius - 0.1], [0.35, height + 0.01, radius + 0.25], 0.012, 5);
         context.withDetail('tubFittings', () => {
             // A rounded rim, a shelf seat inside, a rail beside the steps, an overflow spout and foot cleats.
-            addBand(mesh, wood, [0, height, 0], radius + 0.01, 0.03 * 2);
-            addBand(mesh, 'metalDark', [0, 0.02, 0], radius + 0.04, 0.01 * 2);
+            band(mesh, wood, [0, height, 0], radius + 0.01, 0.03 * 2);
+            band(mesh, 'metalDark', [0, 0.02, 0], radius + 0.04, 0.01 * 2);
             mesh.disc(wood, [0, 0], [radius - 0.22, radius - 0.04], 0.45);
             for (const x of [-0.3, 0.3]) {
                 mesh.tube('metalDark', [x, 0.34, radius + 0.4], [x, 0.9, radius + 0.35], 0.012, 5);

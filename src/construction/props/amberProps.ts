@@ -4,7 +4,7 @@ import { steadyLight } from '../../types/lights';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { wallFacePoint } from '../edgeFrame';
-import { addBand, addRivet } from './spaProps';
+import { band, rivet } from '../elements/fixings';
 
 /** How high a deck's boards stand over the floor plane: just proud of the coping, clear of the water. */
 export const deckTop = 0.06;
@@ -72,7 +72,7 @@ export const addLightSlit = (
         }
         for (const edge of [-1, 1])
             for (const y of [bottom - 0.02, top + 0.02])
-                addRivet(mesh, 'amberBronze', wallFacePoint(side, along + edge * (half + 0.05), y, 0.05), 0.014);
+                rivet(mesh, 'amberBronze', wallFacePoint(side, along + edge * (half + 0.05), y, 0.05), 0.014);
     });
     const lamp = wallFacePoint(side, along, (bottom + top) / 2, 0.8);
     context.addLight(lamp, { color: 0xffa83c, candela: 7, behavior: steadyLight });
@@ -136,7 +136,7 @@ export const addStoneBench = (context: ChunkContext, placement: PropPlacement, l
                 mesh.box('amberStone', [half - 0.04, 0, -0.27], [half, 0.05, 0.27]);
                 if (make === 'planks')
                     for (let stud = 0; stud < Math.round(length / 0.4); stud++)
-                        addRivet(mesh, 'amberBronze', [-half + 0.2 + stud * 0.4, seat + 0.002, 0.28], 0.012);
+                        rivet(mesh, 'amberBronze', [-half + 0.2 + stud * 0.4, seat + 0.002, 0.28], 0.012);
                 return;
             }
             mesh.box('amberSand', [-half - 0.01, 0, -0.31], [half + 0.01, 0.05, 0.31], ['top']);
@@ -197,7 +197,7 @@ export const addGreatPlinth = (context: ChunkContext, [x, z]: Vec2, half: number
             [-1, 1],
             [1, 1],
         ])
-            addRivet(mesh, 'amberBronze', [x + dx * (upper + 0.03), height - 0.04, z + dz * (upper + 0.03)], 0.022);
+            rivet(mesh, 'amberBronze', [x + dx * (upper + 0.03), height - 0.04, z + dz * (upper + 0.03)], 0.022);
     });
     context.addBoxCollider({ x0: x - half, z0: z - half, x1: x + half, z1: z + half });
     context.placement.reserve(rectAround([x, z], half + 0.5));
@@ -230,9 +230,9 @@ export const addStoneBasin = (context: ChunkContext, placement: PropPlacement, r
         context.withDetail('basinMouldings', () => {
             // A footing under the stem, bronze collars on it, a bead of bronze round the lip and four lugs under the bowl.
             mesh.cylinder(stone, [0, 0], radius * 0.5, [0, 0.06], { segments: 14 });
-            addBand(mesh, 'amberBronze', [0, 0.1, 0], radius * 0.4, 0.014 * 2);
-            addBand(mesh, 'amberBronze', [0, high - 0.16, 0], radius * 0.27, 0.014 * 2);
-            addBand(mesh, 'amberBronze', [0, high + 0.08, 0], radius - 0.045, 0.012 * 2);
+            band(mesh, 'amberBronze', [0, 0.1, 0], radius * 0.4, 0.014 * 2);
+            band(mesh, 'amberBronze', [0, high - 0.16, 0], radius * 0.27, 0.014 * 2);
+            band(mesh, 'amberBronze', [0, high + 0.08, 0], radius - 0.045, 0.012 * 2);
             for (let lug = 0; lug < 4; lug++) {
                 const turn = (lug / 4) * Math.PI * 2 + Math.PI / 4;
                 mesh.sphere(
@@ -272,10 +272,10 @@ export const addGranaryJar = (context: ChunkContext, placement: PropPlacement, h
         mesh.torus('amberBronze', [0, height * 0.86, 0], belly * 0.46, 0.012, { arc: Math.PI * 2 });
         context.withDetail('jarDressing', () => {
             // Incised bands round the belly and shoulder, a thickened rim, a ring foot and two loop handles.
-            addBand(mesh, clay, [0, height * 0.4, 0], belly * 0.985, 0.009 * 2);
-            addBand(mesh, clay, [0, height * 0.46, 0], belly * 0.975, 0.007 * 2);
-            addBand(mesh, clay, [0, height * 0.7, 0], belly * 0.7, 0.009 * 2);
-            addBand(mesh, clay, [0, height, 0], belly * 0.44, 0.014 * 2);
+            band(mesh, clay, [0, height * 0.4, 0], belly * 0.985, 0.009 * 2);
+            band(mesh, clay, [0, height * 0.46, 0], belly * 0.975, 0.007 * 2);
+            band(mesh, clay, [0, height * 0.7, 0], belly * 0.7, 0.009 * 2);
+            band(mesh, clay, [0, height, 0], belly * 0.44, 0.014 * 2);
             mesh.cylinder(clay, [0, 0], belly * 0.5, [0, 0.03], { segments: 14 });
             for (const side of [-1, 1])
                 mesh.torus(clay, [side * belly * 0.78, height * 0.68, 0], height * 0.07, 0.014, {
@@ -363,7 +363,7 @@ export const addLoom = (context: ChunkContext, placement: PropPlacement, width =
                 mesh.sphere('metalDark', [x, 2.07, -0.29], 0.05, 6);
                 mesh.sphere('metalDark', [x, 0.62, -0.29], 0.05, 6);
                 mesh.tube('amberWood', [x, 0.62, -0.29], [x, 0.62 + 0.14, -0.29 + 0.14], 0.012, 5);
-                addRivet(mesh, 'amberWood', [x, 0.76, -0.15], 0.02);
+                rivet(mesh, 'amberWood', [x, 0.76, -0.15], 0.02);
             }
             for (let treadle = 0; treadle < 3; treadle++) {
                 const x = (treadle - 1) * 0.28;
@@ -410,7 +410,7 @@ export const addScribeDesk = (context: ChunkContext, placement: PropPlacement, l
             // A ledge for the pen along the low edge of the slope, a stopper and quill in the inkwell, a ruler,
             // braces between the trestles and a bronze cap on each foot.
             mesh.orientedBox('amberWood', [0, 0.84, 0.35], [length, 0.04, 0.03], [0.18, 0, 0], 0.008);
-            addRivet(mesh, 'amberClay', [half - 0.2, 0.99, -0.05], 0.025);
+            rivet(mesh, 'amberClay', [half - 0.2, 0.99, -0.05], 0.025);
             mesh.tube('amberParchment', [half - 0.2, 0.98, -0.05], [half - 0.1, 1.14, -0.14], 0.003, 4);
             mesh.ellipsoid('amberParchment', [half - 0.13, 1.11, -0.125], [0.012, 0.05, 0.004], [0.5, 1, -0.6], 0, 5);
             mesh.orientedBox('amberBronze', [-half + 0.5, 0.945, 0.15], [0.03, 0.006, 0.4], [0.18, 0.1, 0], 0.002);
@@ -458,7 +458,7 @@ export const addScrollRack = (context: ChunkContext, placement: PropPlacement, l
             mesh.box('amberWood', [-half - 0.02, 0, -0.2], [half + 0.02, 0.07, 0.14]);
             for (const [x, y] of scrolls) {
                 mesh.cylinder('amberParchment', [x, 0.085], 0.02, [y - 0.04, y + 0.04], { segments: 5 });
-                addRivet(mesh, 'amberClay', [x + 0.03, y + 0.02, 0.115], 0.014);
+                rivet(mesh, 'amberClay', [x + 0.03, y + 0.02, 0.115], 0.014);
             }
             for (let column = 0; column < columns; column++)
                 mesh.box(
@@ -500,7 +500,7 @@ export const addWellHead = (context: ChunkContext, placement: PropPlacement, rad
                 ],
                 12,
             );
-            for (const y of [0.2, 0.4, 0.6]) addBand(mesh, 'amberDarkStone', [0, y, 0], radius, 0.01 * 2);
+            for (const y of [0.2, 0.4, 0.6]) band(mesh, 'amberDarkStone', [0, y, 0], radius, 0.01 * 2);
             for (let block = 0; block < 12; block++) {
                 const turn = ((block + 0.5) / 12) * Math.PI * 2;
                 mesh.orientedBox(
@@ -526,8 +526,8 @@ export const addWellHead = (context: ChunkContext, placement: PropPlacement, rad
             mesh.tube('amberBronze', [0, 1.65, 0], [0, 1.0, 0], 0.006, 3);
             mesh.cylinder('amberClay', [0, 0], 0.1, [0.85, 1.0], { segments: 8, topRadius: 0.12 });
             context.withDetail('wellBucket', () => {
-                addBand(mesh, 'amberBronze', [0, 0.99, 0], 0.12, 0.007 * 2);
-                addBand(mesh, 'amberBronze', [0, 0.87, 0], 0.102, 0.007 * 2);
+                band(mesh, 'amberBronze', [0, 0.99, 0], 0.12, 0.007 * 2);
+                band(mesh, 'amberBronze', [0, 0.87, 0], 0.102, 0.007 * 2);
                 mesh.torus('amberBronze', [0, 1.0, 0], 0.12, 0.006, { axis: 'x', arc: Math.PI });
             });
         }
@@ -565,8 +565,8 @@ export const addBrazier = (context: ChunkContext, placement: PropPlacement, radi
         mesh.sphere('amberFloor', [0, 0.65, 0], radius * 0.6, 7);
         context.withDetail('brazierFittings', () => {
             // A bead round the rim, a ring bracing the legs, hoof feet, two ring handles and lumps of old charcoal.
-            addBand(mesh, 'amberBronze', [0, 0.75, 0], radius - 0.02, 0.015 * 2);
-            addBand(mesh, 'amberBronze', [0, 0.28, 0], radius * 0.62, 0.012 * 2);
+            band(mesh, 'amberBronze', [0, 0.75, 0], radius - 0.02, 0.015 * 2);
+            band(mesh, 'amberBronze', [0, 0.28, 0], radius * 0.62, 0.012 * 2);
             for (let leg = 0; leg < 3; leg++) {
                 const angle = (leg / 3) * Math.PI * 2;
                 mesh.cylinder(
@@ -579,7 +579,7 @@ export const addBrazier = (context: ChunkContext, placement: PropPlacement, radi
             }
             for (const side of [-1, 1]) {
                 mesh.torus('amberBronze', [side * (radius + 0.04), 0.7, 0], 0.045, 0.01, { axis: 'x' });
-                addRivet(mesh, 'amberBronze', [side * (radius - 0.01), 0.72, 0], 0.016);
+                rivet(mesh, 'amberBronze', [side * (radius - 0.01), 0.72, 0], 0.016);
             }
             for (let lump = 0; lump < 7; lump++) {
                 const turn = lump * 2.4;

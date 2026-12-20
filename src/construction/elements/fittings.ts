@@ -231,7 +231,14 @@ export const addPipeRun = (
     if (valve < along[1] - 0.2) {
         const stem = height + (pipes - 1) * radius * 2.4 + radius;
         context.mesh.tube('brass', point(valve, stem), point(valve, stem + radius * 1.3), 0.008, 5, true);
-        context.mesh.tube('brass', point(valve, stem + radius * 1.3), point(valve, stem + radius * 1.3 + 0.01), 0.035, 8, true);
+        context.mesh.tube(
+            'brass',
+            point(valve, stem + radius * 1.3),
+            point(valve, stem + radius * 1.3 + 0.01),
+            0.035,
+            8,
+            true,
+        );
     }
     return true;
 };

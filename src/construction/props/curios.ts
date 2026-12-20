@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { turnedOffset } from '../../shared/geometry';
 import type { SeededRandom } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { MeshBatcher } from '../MeshBatcher';
@@ -206,13 +207,7 @@ type Draw = (mesh: MeshBatcher, random: SeededRandom) => void;
 const cm = (value: number) => Math.round(value * 100) / 100;
 
 /** Whether the geometry detail draws the smallest parts: see `ChunkContext.withDetail`. */
-const showsFine = (mesh: MeshBatcher): boolean => mesh.detail >= 1;
 
-/** Where `across` and `along` of a flat thing turned by `yaw` fall, as an offset on the floor plan. */
-const turnedOffset = (yaw: number, across: number, along: number): Vec2 => [
-    across * Math.cos(yaw) + along * Math.sin(yaw),
-    -across * Math.sin(yaw) + along * Math.cos(yaw),
-];
 const pick = <T>(random: SeededRandom, items: readonly T[]): T => random.pick(items) as T;
 
 const woods: readonly MaterialKey[] = [
@@ -409,7 +404,7 @@ const draws: Record<Curio, Draw> = {
         }
         mesh.tube('rubber', [0.1, 0.03, 0.09], [0.14, 0.01, 0.12], 0.004, 4);
         for (const x of [-0.07, 0.07]) mesh.tube('chrome', [x, 0.07, -0.05], [x, 0.098, -0.03], 0.006, 5);
-        if (showsFine(mesh))
+        if (mesh.showsFineParts)
             for (let hole = 0; hole < 8; hole++) {
                 const angle = 0.6 + hole * 0.62;
                 mesh.cylinder(
@@ -532,7 +527,7 @@ const draws: Record<Curio, Draw> = {
             return;
         }
         cyl(mesh, 'rubber', [0, 0], 0.15, [0, 0.003], undefined, 14);
-        if (showsFine(mesh)) {
+        if (mesh.showsFineParts) {
             for (const radius of [0.13, 0.1, 0.075])
                 cyl(mesh, 'metalDark', [0, 0], radius, [0.003, 0.0032], undefined, 14);
             cyl(mesh, 'chrome', [0, 0], 0.004, [0.0035, 0.0045], undefined, 5);
@@ -819,7 +814,7 @@ const draws: Record<Curio, Draw> = {
                 Math.sin(angle) * lean * (1 + stem * 0.12),
             ];
             mesh.tube(kind === 'dead' ? 'carBrown' : 'foliageOlive', [0, 0.14, 0], top, 0.003, 4);
-            if (stem % 2 === 0 && showsFine(mesh))
+            if (stem % 2 === 0 && mesh.showsFineParts)
                 mesh.ellipsoid(
                     kind === 'dead' ? 'carBrown' : 'foliageOlive',
                     [top[0] * 0.45, 0.14 + (top[1] - 0.14) * 0.45, top[2] * 0.45],
@@ -1361,7 +1356,7 @@ const draws: Record<Curio, Draw> = {
         slab(mesh, silk, [c * 0.08, 0.004, s * 0.08], [0.07, 0.004, 0.1], yaw + 0.1);
         slab(mesh, silk, [-c * 0.1, 0, -s * 0.1], [0.025, 0.003, 0.1], yaw - 0.05);
         mesh.orientedBox(silk, [0, 0.01, 0], [0.034, 0.012, 0.03], [0, yaw, 0], 0.003);
-        if (showsFine(mesh))
+        if (mesh.showsFineParts)
             for (const along of [-0.02, 0.01, 0.04])
                 slab(
                     mesh,
@@ -1429,7 +1424,7 @@ const draws: Record<Curio, Draw> = {
         mesh.tube(metal, [0, 0.005, 0.03], [0, 0.005, 0.038], 0.004, 5, true);
         mesh.box('rubber', [-0.0008, 0.0105, -0.0008], [0.0008, 0.0112, 0.019]);
         mesh.box('rubber', [-0.0008, 0.0105, -0.0008], [0.013, 0.0112, 0.0008]);
-        if (showsFine(mesh))
+        if (mesh.showsFineParts)
             for (const [x, z] of [
                 [0, -0.021],
                 [0.021, 0],
@@ -1502,7 +1497,7 @@ const draws: Record<Curio, Draw> = {
             const colour = pick(random, toyColours);
             const yaw = random.range(0, 1.5);
             mesh.orientedBox(colour, [x, y + 0.02, z], [0.04, 0.04, 0.04], [0, yaw, 0]);
-            if (showsFine(mesh))
+            if (mesh.showsFineParts)
                 for (const turn of [0, Math.PI / 2])
                     mesh.orientedBox(
                         colour === 'plasticWhite' ? 'carBlack' : 'plasticWhite',
@@ -1547,7 +1542,7 @@ const draws: Record<Curio, Draw> = {
         const colour = pick(random, toyColours);
         const radius = random.chance(0.5) ? 0.04 : 0.032;
         mesh.sphere(colour, [0, radius, 0], radius, 9);
-        if (showsFine(mesh)) mesh.torus('plasticWhite', [0, radius, 0], radius * 1.002, 0.0025, { axis: 'x' });
+        if (mesh.showsFineParts) mesh.torus('plasticWhite', [0, radius, 0], radius * 1.002, 0.0025, { axis: 'x' });
         if (random.chance(0.6))
             mesh.torus(
                 pick(random, ['plasticWhite', 'plasticYellow', 'carBlack'] as const),
@@ -1565,7 +1560,7 @@ const draws: Record<Curio, Draw> = {
             const material = pick(random, ['plasticWhite', 'plasticRed', 'carBlack'] as const);
             const yaw = random.range(0, 1.5);
             mesh.orientedBox(material, [x, 0.009, z], [0.018, 0.018, 0.018], [0, yaw, 0], 0.002);
-            if (showsFine(mesh))
+            if (mesh.showsFineParts)
                 for (const [across, along] of [
                     [-0.004, -0.004],
                     [0.004, 0.004],
@@ -1637,7 +1632,7 @@ const draws: Record<Curio, Draw> = {
                 const at: Vec3 = [random.range(-0.05, 0.05), 0, random.range(0.03, 0.08)];
                 const turn = random.range(0, 3);
                 slab(mesh, tile % 2 ? 'ebony' : 'plasticWhite', at, [0.05, 0.01, 0.025], turn);
-                if (showsFine(mesh)) {
+                if (mesh.showsFineParts) {
                     const mark = tile % 2 ? 'plasticWhite' : 'ebony';
                     for (const [across, size] of [
                         [0, 0.0016],
@@ -1884,7 +1879,7 @@ const draws: Record<Curio, Draw> = {
             'plasticWhite',
         ] as const);
         mesh.sphere(wool, [0, 0.035, 0], 0.035, 8);
-        if (showsFine(mesh)) {
+        if (mesh.showsFineParts) {
             mesh.torus(wool, [0, 0.035, 0], 0.0355, 0.0022, { axis: 'x' });
             mesh.torus(wool, [0, 0.035, 0], 0.0355, 0.0022, { axis: 'z' });
         }
@@ -2175,7 +2170,7 @@ const draws: Record<Curio, Draw> = {
             );
             cyl(mesh, 'chrome', [x, 0], 0.013, [0.065, 0.073], undefined, 7);
             cyl(mesh, 'chrome', [x, 0], 0.0205, [0.02, 0.024], undefined, 7);
-            if (showsFine(mesh))
+            if (mesh.showsFineParts)
                 for (const [dx, dz] of [
                     [0, 0],
                     [0.005, 0.002],
@@ -2204,7 +2199,7 @@ const draws: Record<Curio, Draw> = {
         });
         mesh.tube('rubber', [-0.4, 0.011, 0], [-0.38, 0.011, 0], 0.012, 5, true);
         mesh.tube('brass', [0.3, 0.011, 0], [0.31, 0.011, 0], 0.0125, 6, true);
-        if (showsFine(mesh))
+        if (mesh.showsFineParts)
             for (const x of [-0.2, 0.0]) mesh.tube('brass', [x, 0.011, 0], [x + 0.004, 0.011, 0], 0.0118, 5, true);
     },
     rollingPin: (mesh, random) => {
@@ -2229,7 +2224,7 @@ const draws: Record<Curio, Draw> = {
             mesh.orientedBox('carBrown', [x, 0.0203, z], [...size], [0, yaw, 0]);
         }
         const [holeX, holeZ] = turnedOffset(yaw, 0.15, 0);
-        if (showsFine(mesh)) mesh.cylinder('inkBlack', [holeX, holeZ], 0.011, [0.0201, 0.0206], { segments: 8 });
+        if (mesh.showsFineParts) mesh.cylinder('inkBlack', [holeX, holeZ], 0.011, [0.0201, 0.0206], { segments: 8 });
         if (random.chance(0.7)) {
             mesh.tube('carSilver', [-0.05, 0.025, 0.05], [0.1, 0.025, 0.05], 0.005, 4, true);
             mesh.box('rubber', [-0.14, 0.02, 0.04], [-0.05, 0.035, 0.06]);
@@ -2274,7 +2269,7 @@ const draws: Record<Curio, Draw> = {
         hump(mesh, back, [0, 0.014, 0.04], [0.04, 0.012, 0.06], 0);
         mesh.tube(back, [0, 0.014, -0.02], [0, 0.014, -0.11], 0.012, 6, true);
         hump(mesh, 'plasticBeige', [0, 0.03, 0.04], [0.032, 0.012, 0.05], 0);
-        if (showsFine(mesh))
+        if (mesh.showsFineParts)
             for (let row = 0; row < 4; row++)
                 for (let column = -1; column <= 1; column++)
                     mesh.tube(

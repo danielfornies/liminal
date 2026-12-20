@@ -718,7 +718,7 @@ export const drawFigure = (
     const cell = figureCells[scale > 3.5 ? 3 : scale > 2.2 ? 2 : scale > 1.3 ? 1 : 0];
     const name = build === 'average' ? `figure:${pose}:${style}` : `figure:${pose}:${style}:${build}`;
     drawDecayed(mesh, material, name, cell, () => figureSolid(pose, style, build), decay);
-    if (!decay && mesh.detail >= 1 && keepsExtremities.has(style)) drawExtremities(mesh, material, pose, style);
+    if (!decay && mesh.showsFineParts && keepsExtremities.has(style)) drawExtremities(mesh, material, pose, style);
 };
 
 /**
@@ -841,7 +841,7 @@ const drawGarment = (mesh: MeshBatcher, material: MaterialKey, pose: FigurePose,
             mesh.orientedBox(material, [side * 0.06, 1.28, 0.2], [0.06, 0.2, 0.012], [0, 0, side * 0.3]);
             mesh.box(material, [side * 0.12 - 0.05, 0.6, 0.222], [side * 0.12 + 0.05, 0.64, 0.236]);
         }
-        if (mesh.detail >= 1)
+        if (mesh.showsFineParts)
             for (const y of [1.2, 1.05, 0.9, 0.75, 0.6]) mesh.sphere(material, [0.03, y, 0.262], 0.012, 6);
     } else {
         mesh.box(material, [-0.15, 0.5, 0.1], [0.15, 1.14, 0.125]);
@@ -863,7 +863,7 @@ const drawScarf = (mesh: MeshBatcher, material: MaterialKey, pose: FigurePose): 
     if (!onFeet.has(pose)) return;
 
     mesh.box(material, [0.02, neck[1] - 0.45, 0.085], [0.09, neck[1] - 0.02, 0.115]);
-    if (mesh.detail >= 1)
+    if (mesh.showsFineParts)
         for (let tassel = 0; tassel < 4; tassel++)
             mesh.tube(
                 material,
