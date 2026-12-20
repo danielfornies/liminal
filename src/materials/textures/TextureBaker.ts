@@ -1,10 +1,8 @@
+import { spareCores, WorkerPool } from '../../shared/WorkerPool';
 import { type MaterialKey, materialCatalog } from '../materialCatalog';
 import type { MaterialSpec } from '../materialSpec';
 import { type BakeJob, bakeJob } from './bakeJob';
 import type { PixelImage, TextureSet } from './TexelCanvas';
-import type { BakeRequest, BakeResponse } from './textureWorker';
-
-type Job = { job: BakeJob; resolve: (textures: TextureSet | undefined) => void; reject: (error: Error) => void };
 
 const recipeOf = (key: MaterialKey) => {
     const spec: MaterialSpec = materialCatalog[key];
@@ -13,25 +11,16 @@ const recipeOf = (key: MaterialKey) => {
 
 /**
  * Generates procedural textures on a pool of workers, so the page stays responsive and cores work in
- * parallel. The pool lasts as long as the page. Without workers (tests, old browsers) it generates them in
- * place.
+ * parallel. Without workers (tests, old browsers) it generates them in place.
  */
 export class TextureBaker {
-    private readonly workers: Worker[] = [];
-    private readonly idle: Worker[] = [];
-    private readonly queue: Job[] = [];
-    private readonly running = new Map<number, Job>();
-    private nextId = 0;
+    private readonly pool: WorkerPool<BakeJob, TextureSet | undefined>;
 
-    constructor(workerCount = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1))) {
-        if (typeof Worker === 'undefined') return;
-
-        for (let i = 0; i < workerCount; i++) {
-            const worker = new Worker(new URL('./textureWorker.ts', import.meta.url), { type: 'module' });
-            worker.onmessage = (event: MessageEvent<BakeResponse>) => this.settle(worker, event.data);
-            this.workers.push(worker);
-            this.idle.push(worker);
-        }
+    constructor(workerCount = spareCores(6)) {
+        this.pool = new WorkerPool(
+            () => new Worker(new URL('./textureWorker.ts', import.meta.url), { type: 'module' }),
+            workerCount,
+        );
     }
 
     /** The texture recipe a material uses, to share results between materials naming the same one. */
@@ -52,35 +41,8 @@ export class TextureBaker {
     }
 
     private run(job: BakeJob): Promise<TextureSet | undefined> {
-        if (!this.workers.length) return Promise.resolve(bakeJob(job));
+        if (!this.pool.size) return Promise.resolve(bakeJob(job));
 
-        return new Promise((resolve, reject) => {
-            this.queue.push({ job, resolve, reject });
-            this.dispatch();
-        });
-    }
-
-    private dispatch(): void {
-        while (this.idle.length && this.queue.length) {
-            const worker = this.idle.pop();
-            const job = this.queue.shift();
-            if (!worker || !job) return;
-
-            const id = this.nextId++;
-            this.running.set(id, job);
-            const request: BakeRequest = { id, job: job.job };
-            worker.postMessage(request);
-        }
-    }
-
-    private settle(worker: Worker, response: BakeResponse): void {
-        const job = this.running.get(response.id);
-        this.running.delete(response.id);
-        this.idle.push(worker);
-        if (job) {
-            if (response.error) job.reject(new Error(response.error));
-            else job.resolve(response.textures);
-        }
-        this.dispatch();
+        return this.pool.run(job);
     }
 }

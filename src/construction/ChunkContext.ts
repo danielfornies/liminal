@@ -30,7 +30,7 @@ import { MeshBatcher } from './MeshBatcher';
 import { Placement } from './Placement';
 import { type PropDecay, randomPropDecay } from './sculpt/propDecay';
 import { cornerReservations } from './softening';
-import { groundHeight, type TerrainShape } from './terrain';
+import { groundHeight, type TerrainShape, worldGroundHeight } from './terrain';
 
 const offsetPoint = ([x, z]: Vec2, [ox, oz]: Vec2): Vec2 => [x + ox, z + oz];
 
@@ -993,7 +993,7 @@ export class ChunkContext {
             })),
             spots: this.spots.map((spot) => liftSpot(spot, origin, elevation)),
             elevation,
-            ground: ([x, z]) => groundHeight(terrain, [x - ox, z - oz]) + elevation,
+            ground: (position) => worldGroundHeight(terrain, position),
             spawn: this.spawn && {
                 position: [this.spawn.position[0] + ox, this.spawn.position[1] + oz],
                 yaw: this.spawn.yaw,

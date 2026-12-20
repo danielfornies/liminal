@@ -7,10 +7,12 @@ import {
     drawChunk,
     materialsOf,
 } from '../construction/buildChunk';
-import type { OddityId } from '../design/oddities';
+import type { DrawRequest } from '../construction/chunkWorker';
+import type { OddityId, OddityOptions } from '../design/oddities';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
 import { lightColor, lightLevel } from '../shared/lightBehavior';
+import { spareCores, WorkerPool } from '../shared/WorkerPool';
 import type { Vec2 } from '../types/geometry';
 import { type ChunkCoordinates, sides } from '../types/world';
 import { chunkAt, chunkKey, neighborOf } from './chunkKeys';
@@ -23,14 +25,25 @@ export type LoadedChunk = BuiltChunk & { coordinates: ChunkCoordinates };
 const urgentRadius = 1.5;
 
 /**
- * Keeps the chunks around the player built, nearest first, within a per-frame time budget. A chunk whose
- * textures are still baking is drawn and held back until they are, its stand-in showing meanwhile, unless
- * it lies so near that the player may step into it.
+ * Keeps the chunks around the player built, nearest first, within a per-frame time budget. Workers lay out
+ * and draw each chunk, so a heavy room never stalls a frame; the page only turns the drawing into meshes.
+ * A chunk the player may step into before a worker is done is drawn in place, and so is every chunk when
+ * the budget is unlimited, or where there are no workers.
+ *
+ * A chunk whose textures are still baking is held back until they are, its stand-in showing meanwhile,
+ * unless it lies so near that the player may step into it.
  */
 export class ChunkStreamer {
     private readonly loaded = new Map<string, LoadedChunk>();
-    /** Chunks drawn and waiting on their textures, by chunk key. */
+    /** Chunks drawn and waiting to be built, on their textures or on the budget, by chunk key. */
     private readonly held = new Map<string, DrawnChunk>();
+    /** Chunks a worker is drawing, by chunk key, with the request whose answer is still wanted. */
+    private readonly drawing = new Map<string, number>();
+    private readonly drawers = new WorkerPool<DrawRequest, DrawnChunk>(
+        () => new Worker(new URL('../construction/chunkWorker.ts', import.meta.url), { type: 'module' }),
+        spareCores(3),
+    );
+    private requests = 0;
     private pending: ChunkCoordinates[] = [];
     /** Counts every chunk built or taken down, so others can tell when the scene changed. */
     private builds = 0;
@@ -57,7 +70,10 @@ export class ChunkStreamer {
         return this.loaded.values();
     }
 
-    /** Queues what came into range, unloads what fell out, and builds until the budget runs out. */
+    /**
+     * Queues what came into range, unloads what fell out, asks the workers for what is not drawn, and builds
+     * what is until the budget runs out.
+     */
     update(position: Vec2, budgetMilliseconds: number): void {
         const center = chunkAt(position[0], position[1], worldConfig.chunkSize);
         const radius = worldConfig.loadRadius;
@@ -76,14 +92,12 @@ export class ChunkStreamer {
             if (Math.hypot(chunk.coordinates.x - center.x, chunk.coordinates.z - center.z) > radius + 1.5)
                 this.unload(key);
         }
+        const inPlace = !Number.isFinite(budgetMilliseconds) || !this.drawers.size;
         const deadline = performance.now() + budgetMilliseconds;
         for (const coordinates of this.pending) {
             if (performance.now() > deadline) break;
 
-            const drawn = this.drawnAt(coordinates);
-            const urgent = Math.hypot(coordinates.x - center.x, coordinates.z - center.z) <= urgentRadius;
-            if (urgent || this.library.prepare(materialsOf(drawn))) this.load(coordinates, drawn);
-            else this.held.set(chunkKey(coordinates), drawn);
+            this.advance(coordinates, center, inPlace);
         }
         this.pending = this.pending.filter((coordinates) => !this.loaded.has(chunkKey(coordinates)));
         const wanted = new Set(this.pending.map(chunkKey));
@@ -92,7 +106,10 @@ export class ChunkStreamer {
 
     /** The loaded chunk, building it now if needed. */
     ensure(coordinates: ChunkCoordinates): LoadedChunk {
-        return this.loaded.get(chunkKey(coordinates)) ?? this.load(coordinates, this.drawnAt(coordinates));
+        return (
+            this.loaded.get(chunkKey(coordinates)) ??
+            this.load(coordinates, this.held.get(chunkKey(coordinates)) ?? this.drawNow(coordinates))
+        );
     }
 
     /** The loaded chunk at chunk coordinates, if any. */
@@ -129,15 +146,17 @@ export class ChunkStreamer {
         for (const target of [coordinates, ...sides.map((side) => neighborOf(coordinates, side))]) {
             const key = chunkKey(target);
             this.held.delete(key);
+            this.drawing.delete(key);
             if (!this.loaded.has(key)) continue;
 
             this.unload(key);
-            this.load(target, this.drawnAt(target));
+            this.load(target, this.drawNow(target));
         }
     }
 
     rebuildAll(): void {
         this.held.clear();
+        this.drawing.clear();
         for (const key of [...this.loaded.keys()]) this.unload(key);
     }
 
@@ -150,11 +169,54 @@ export class ChunkStreamer {
         }
     }
 
-    /** The chunk drawn, as it was held back or drawn now. */
-    private drawnAt(coordinates: ChunkCoordinates): DrawnChunk {
-        return (
-            this.held.get(chunkKey(coordinates)) ??
-            drawChunk(this.layout.commitInfo(coordinates), this.detail, { always: !!this.oddity, only: this.oddity })
+    /**
+     * Takes a pending chunk one step on: asks for its drawing, holds it back for its textures, or builds it.
+     * Near `center`, or `inPlace`, it is drawn here rather than waited for.
+     */
+    private advance(coordinates: ChunkCoordinates, center: ChunkCoordinates, inPlace: boolean): void {
+        const key = chunkKey(coordinates);
+        const urgent = Math.hypot(coordinates.x - center.x, coordinates.z - center.z) <= urgentRadius;
+        const drawn = this.held.get(key) ?? (inPlace || urgent ? this.drawNow(coordinates) : undefined);
+        if (!drawn) this.askDrawers(coordinates);
+        else if (urgent || this.library.prepare(materialsOf(drawn))) this.load(coordinates, drawn);
+        else this.held.set(key, drawn);
+    }
+
+    private get oddities(): OddityOptions {
+        return { always: !!this.oddity, only: this.oddity };
+    }
+
+    /** Draws the chunk here and now, setting aside whatever a worker may still answer for it. */
+    private drawNow(coordinates: ChunkCoordinates): DrawnChunk {
+        this.drawing.delete(chunkKey(coordinates));
+        return drawChunk(this.layout.commitInfo(coordinates), this.detail, this.oddities);
+    }
+
+    /**
+     * Asks a worker to draw the chunk, unless one is already at it or the workers have enough to do. Its
+     * drawing is held for building once it comes, if nothing has drawn or rebuilt the chunk meanwhile.
+     */
+    private askDrawers(coordinates: ChunkCoordinates): void {
+        const key = chunkKey(coordinates);
+        if (this.drawing.has(key) || this.drawing.size >= this.drawers.size * 2) return;
+
+        const request = this.requests++;
+        this.drawing.set(key, request);
+        const info = this.layout.commitInfo(coordinates);
+        const current = () => this.drawing.get(key) === request;
+        this.drawers.run({ info, detail: this.detail, oddities: this.oddities }).then(
+            (drawn) => {
+                if (!current()) return;
+
+                this.drawing.delete(key);
+                if (!this.loaded.has(key)) this.held.set(key, drawn);
+            },
+            (error: Error) => {
+                if (!current()) return;
+
+                console.error(`A worker failed to draw ${key}; drawing it in place`, error);
+                this.held.set(key, this.drawNow(coordinates));
+            },
         );
     }
 

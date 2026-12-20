@@ -123,3 +123,7 @@ export const groundHeight = (shape: TerrainShape, point: Vec2): number => {
     const border = Math.min(x, z, size - x, size - z);
     return height * (1 - (1 - flattened) * smoothstep(0, borderMeters, border));
 };
+
+/** World height of the ground at a world point inside the chunk: the chunk's floor plane on a built floor. */
+export const worldGroundHeight = (shape: TerrainShape, [x, z]: Vec2): number =>
+    groundHeight(shape, [x - shape.origin[0], z - shape.origin[1]]) + shape.elevation;

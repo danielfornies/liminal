@@ -2,6 +2,9 @@
 
 `buildChunk.ts` builds one chunk. Its archetype lays out the room through a `ChunkContext`, then
 oddities slip in, then `shell.ts` puts up the floor, ceiling and edge walls around whatever holes the room cut.
+A worker does all that (`chunkWorker.ts`), so a heavy room never stalls a frame, and hands back the drawing
+as plain data; the page only turns it into meshes. `world/ChunkStreamer.ts` asks for chunks nearest first,
+and draws in place only the chunk the player may step into before a worker is done.
 What a room is made of is decided in [`../design/archetypes/AGENTS.md`](../design/archetypes/AGENTS.md); this
 directory holds the pieces it is made from.
 
@@ -17,6 +20,7 @@ directory holds the pieces it is made from.
 | `sculpt/` | Signed distance fields meshed by surface nets, for figures, sculptures and caves; decays for sculptures and for any prop |
 | `terrain.ts` | Open ground, the pads levelled into it, and which ground it is where two kinds run into each other (`soilAt`) |
 | `standIn.ts` | The rough likeness of a chunk too far off to build: its ground or floor, ceiling and edge walls |
+| `chunkWorker.ts` | The worker that lays out and draws chunks, on a `shared/WorkerPool.ts` pool |
 
 ## Rules for building
 
@@ -35,6 +39,9 @@ directory holds the pieces it is made from.
   television that is on, or a statue. Statues sound only in groups, which `contents()` forms. Whether
   anything plays is decided at runtime (`audio/AGENTS.md` § Recorded sounds), so marking one draws nothing
   from `random`.
+- **Keep what a chunk holds plain data.** A chunk's `ChunkInfo` and everything its `contents()` returns cross
+  between threads, so they hold no functions and no class instances, short of `ground`, which the page
+  makes again from the terrain. `tests/chunkWorker.test.ts` checks every archetype.
 - **Stay in budget.** `tests/budget.test.ts` keeps every archetype within a per-chunk triangle and light
   budget, with an oddity in every room. `tests/archetypeChecks.ts` checks that every room keeps its openings
   reachable from one another on foot, and its deepest and highest floors within reach.
