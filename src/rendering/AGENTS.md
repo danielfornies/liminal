@@ -1,13 +1,13 @@
 # src/rendering: light and air
 
 How the world is lit and what hangs in its air. Each zone's `atmosphere` (`types/zones.ts`) says what its
-place looks like. This directory blends those looks across borders and draws them. The surface shader
-patches that read all of it are in [`../materials/AGENTS.md`](../materials/AGENTS.md).
+place looks like. This directory blends those looks across borders and draws them. The surface node
+materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGENTS.md).
 
 | Path | What it holds |
 | --- | --- |
 | `atmosphere/`, `AtmosphereRig.ts`, `SkyDome.ts` | The atmosphere map that blends every zone's sky, fill, sun, fog and zenith round the player |
-| `EyeAdaptation.ts`, `PostProcessing.ts` | Exposure, glare, bloom, grade, heat shimmer and the dark of dread |
+| `EyeAdaptation.ts`, `PostProcessing.ts`, `filmGrade.ts` | Exposure, glare, bloom, grade, heat shimmer and the dark of dread |
 | `DistanceBlur.ts` | The far distance melting into a soft blur |
 | `lightField/` | Baked spread of every fixture's light through the rooms, with one bounce off every surface, and the wall map that stops it |
 | `FixtureLights.ts`, `SpotLights.ts` | Real point lights for the nearest fixtures, and light in shapes: shafts, cones, pools and fans |
@@ -25,6 +25,22 @@ patches that read all of it are in [`../materials/AGENTS.md`](../materials/AGENT
   (`occlusionConfig` in `lightField/LightField.ts`), as every point light and spot is.
 - **Keep it cheap on slow machines.** New detail scales with a `quality.ts` setting, and skips its work in
   the distance where it would not show.
+
+## The frame
+
+The game draws with three.js's `WebGPURenderer`, on WebGPU where the browser has it and on WebGL 2 where it
+does not. `PostProcessing.ts` builds each frame as one node pipeline:
+
+1. the scene, drawn once into a half-float target, multisampled as the quality asks;
+2. ambient occlusion at half resolution, from normals found from the scene's depth, then denoised;
+3. the eye stopping down against glare or opening in the dark (`EyeAdaptation.ts`), metered from the
+   frame before;
+4. bloom of the light above a soft knee, gathered at a quarter of the picture's size, then tone mapping;
+5. the far distance blurred (`DistanceBlur.ts`), then the film grade (`filmGrade.ts`).
+
+- **Render targets read with v running down.** A lookup worked out with three.js's projection matrices,
+  such as the floor's mirror or the sun's shadow map, flips its v.
+- **`copyTextureToTexture` copies one slice** of a 3D texture unless it is given a `Box3` of its depth.
 
 ## Light and air
 
@@ -95,12 +111,12 @@ A place sunk between walls, such as a slot canyon, gets little of the sky down t
 grows from faint on the sand to full at the rim (`skyRim` on a chunk, `sunkenFill` in `bake.ts`).
 
 Sunbeams down into the canyons are cut by the sun itself. A shadowed beam (`addShadowedSunShaft`) leans
-along the sun from the canyon's rim and is ray-marched through the sun's own shadow map (`SUN_SHADOWED` in
-`materials/glsl/beam.frag.glsl`), so the rock it passes shapes it and it lights only what the sun reaches.
+along the sun from the canyon's rim and is ray-marched through the sun's own shadow map (`sunlit` in
+`materials/beamMaterial.ts`), so the rock it passes shapes it and it lights only what the sun reaches.
 It throws no spot or fill of its own, and is not drawn at all beyond 32 m.
 
 Some light falls in shapes no point light can make. `SpotLights` hands the surface shader the nearest of
-these spots each frame (`types/lights.ts`, `materials/glsl/spots.pars.glsl`):
+these spots each frame (`types/lights.ts`, `materials/nodes/spots.ts`):
 
 - **Shafts**: sunlight or moonlight through a skylight lands in a sharp patch, barred by the glazing,
   blurring the further it falls, down into a pool's basin.
@@ -125,12 +141,12 @@ columns, stop the light, in the light field's bake as well (`castsLightShadow`).
 bed or a desk never casts a room-sized shadow.
 
 Point lights read that map once a texel, not once a pixel. Each frame `PointReach.ts` marches it outward from
-each lamp (`wallsBetween` in `materials/glsl/walls.glsl`) into a tile as wide as the lamp reaches, and every
+each lamp (`wallsBetween` in `materials/nodes/walls.ts`) into a tile as wide as the lamp reaches, and every
 surface looks its light up there. The tiles follow the order the point lights were added to the scene, which
 is the order three.js lights them in, so a new point light must not cast shadows or come before them.
 
 A pixel a lamp does not reach, out of its range or behind a wall, skips that lamp's shading altogether
-(`directLights` in `materials/surfaceShader.ts`), where three.js would shade every lamp at every pixel.
+(`SurfaceLightingModel.direct` in `materials/surfaceMaterial.ts`), where three.js would shade every lamp at every pixel.
 
 ## Weather
 
@@ -185,7 +201,7 @@ and showers come and go with it:
   lamps (`PoolMist`).
 - **Wet surfaces**: tiled walls and floors in the steam bead with condensation that glints and, on walls,
   runs (`condensation` on a material).
-- **Rain on the ground and on things** (`materials/glsl/wetness.frag.glsl`). Every surface the cover map
+- **Rain on the ground and on things** (`materials/nodes/wetness.ts`). Every surface the cover map
   leaves open to the sky gets wet as the rain falls, whatever its material, and dries slowly once it stops:
   - porous surfaces darken and everything takes a film of water, the street lamps glinting in it;
   - the ground's hollows fill with puddles that spread the longer it rains (`puddles` on a material);

@@ -1,4 +1,5 @@
 import {
+    Box3,
     ClampToEdgeWrapping,
     type Color,
     Data3DTexture,
@@ -10,9 +11,8 @@ import {
     UnsignedByteType,
     Vector2,
     Vector3,
-    type Vector4,
-    type WebGLRenderer,
 } from 'three';
+import type { WebGPURenderer } from 'three/webgpu';
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
@@ -63,7 +63,7 @@ type Job = {
 };
 
 /**
- * The walls spots are shaded by (see `spots.pars.glsl`): a top-down map of what stops light, finer than
+ * The walls spots are shaded by (see `materials/nodes/walls.ts`): a top-down map of what stops light, finer than
  * the field's own so a lamp's pool or the shimmer off a pool stops at the wall of its room. It wraps over
  * the same slots as the field, `cellsPerMetre` texels a metre, each blocked where a wall comes within
  * `radius` of its centre (see `castsLightShadow`).
@@ -121,14 +121,14 @@ export class LightField {
     private readonly surfaces = new WeakMap<LoadedChunk, Float32Array>();
     private readonly neutral = new Uint8Array(blockLength());
     private job?: Job;
-    private readonly levels: Vector4[];
+    private readonly levels: unknown[];
     private readonly occlusion: DataTexture;
     /** Holds one chunk's walls for upload, like `block`. */
     private readonly occlusionBlock: DataTexture;
     private readonly openOcclusion: Uint8Array;
 
     constructor(
-        private readonly renderer: WebGLRenderer,
+        private readonly renderer: WebGPURenderer,
         shared: SharedUniforms,
         private readonly seed: number,
         private readonly world: LightFieldWorld,
@@ -155,7 +155,7 @@ export class LightField {
         this.block.type = UnsignedByteType;
         renderer.initTexture(this.texture);
         shared.u_lightField.value = this.texture;
-        this.levels = shared.u_lightFieldLevels.value;
+        this.levels = shared.u_lightFieldLevels.array;
         shared.u_lightFieldSpan.value.set(width, bottom, layers, lightRange);
 
         const occlusionSide = worldConfig.chunkSize * occlusionConfig.cellsPerMetre;
@@ -226,7 +226,7 @@ export class LightField {
             const previous = this.slotOwners.get(slot);
             if (previous) this.baked.delete(previous);
             this.slotOwners.set(slot, chunk);
-            this.levels[Math.floor(slot / 4)].setComponent(slot % 4, chunk.elevation);
+            this.levels[slot] = chunk.elevation;
             this.upload(chunk.coordinates, this.neutral);
             this.uploadOcclusionBlock(chunk.coordinates, this.openOcclusion);
         }
@@ -321,6 +321,7 @@ export class LightField {
         const side = worldConfig.chunkSize * occlusionConfig.cellsPerMetre;
         const slot = slotOf(coordinates);
         this.occlusionBlock.image.data = data;
+        this.occlusionBlock.needsUpdate = true;
         const position = new Vector2((slot % slots) * side, Math.floor(slot / slots) * side);
         this.renderer.copyTextureToTexture(this.occlusionBlock, this.occlusion, null, position);
     }
@@ -329,7 +330,11 @@ export class LightField {
         const { slots, cellsPerChunk } = lightFieldConfig;
         const slot = slotOf(coordinates);
         this.block.image.data = data;
+        this.block.needsUpdate = true;
         const position = new Vector3((slot % slots) * cellsPerChunk, 0, Math.floor(slot / slots) * cellsPerChunk);
-        this.renderer.copyTextureToTexture(this.block, this.texture, null, position);
+        // Without a region of its full depth, WebGPU copies only the block's first slice.
+        const { width, height, depth } = this.block.image;
+        const whole = new Box3(new Vector3(), new Vector3(width, height, depth));
+        this.renderer.copyTextureToTexture(this.block, this.texture, whole, position);
     }
 }

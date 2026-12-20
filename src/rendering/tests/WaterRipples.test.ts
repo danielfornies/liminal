@@ -1,11 +1,13 @@
-import { createSharedUniforms } from '../../materials/sharedUniforms';
+import { createSharedUniforms, vectorsOf } from '../../materials/sharedUniforms';
 import { WaterRipples } from '../WaterRipples';
 
 const frame = 1 / 60;
 
 /** The rings set so far: those with a strength, as `[x, z, start, strength]`. */
 const ringsOf = (shared: ReturnType<typeof createSharedUniforms>) =>
-    shared.u_ripples.value.filter((ring) => ring.w > 0).map((ring) => ring.toArray());
+    vectorsOf(shared.u_ripples)
+        .filter((ring) => ring.w > 0)
+        .map((ring) => ring.toArray());
 
 describe('water ripples', () => {
     test('a splash rings where it went in, then where its drops fall back around it a moment later', () => {

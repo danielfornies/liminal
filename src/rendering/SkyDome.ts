@@ -1,35 +1,306 @@
-import { BackSide, Mesh, type Scene, ShaderMaterial, SphereGeometry } from 'three';
+import { BackSide, Mesh, type Scene, SphereGeometry } from 'three';
+import {
+    cameraPosition,
+    clamp,
+    dot,
+    exp,
+    Fn,
+    float,
+    floor,
+    fract,
+    If,
+    int,
+    Loop,
+    length,
+    max,
+    min,
+    mix,
+    mod,
+    normalize,
+    positionLocal,
+    pow,
+    sin,
+    smoothstep,
+    vec2,
+    vec3,
+    vec4,
+} from 'three/tsl';
+import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
+import { namedLoop } from '../materials/nodes/namedLoop';
 import type { SharedUniforms } from '../materials/sharedUniforms';
-import { airParameters } from '../materials/surfaceShader';
-import skyFragment from './glsl/sky.frag.glsl?raw';
-import skyVertex from './glsl/sky.vert.glsl?raw';
+import { lightningInSky, weatheredSky } from './weather/weatherAir';
 
 /** Metres to the dome: inside the far plane, beyond which every place's haze has closed in. */
 const skyDistance = 120;
+/** Height of the cloud deck in metres: where a ray upward meets the sky of the place beneath it. */
+const cloudDeck = 70;
+const skyHazeSteps = 6;
 
 /**
- * The sky, drawn behind everything and following the eye: each place's own zenith overhead, its sun or
- * moon, drifting cloud as heavy as the place's sky asks, stars where the night is clear, and the haze of
- * the places a ray crosses, settling into mist along the horizon. It reads the air's soft copy, so the
- * borders between places never draw lines across it.
+ * The sky's soft copy of the air (see `skyChannels` in AtmosphereMap.ts) at a world point: 0 haze colour and
+ * density, 1 zenith and stars, 2 sun (or moon) and cloud cover, each under the weather (`weatherAir.ts`).
+ */
+const skyAir = (shared: SharedUniforms, position: Node<'vec2'>, layer: number): Node<'vec4'> => {
+    const coordinates = position.sub(shared.u_atmosphereWindow.xy).div(shared.u_atmosphereWindow.z);
+    const air = shared.u_skyAir.sample(coordinates).depth(int(layer)).level(float(0));
+    return weatheredSky(shared, air, layer, position);
+};
+
+const skyHash = Fn(
+    ([point]: [Node<'vec2'>]) => {
+        const p = fract(point.mul(vec2(123.34, 456.21))).toVar();
+        p.addAssign(dot(p, p.add(45.32)));
+        return fract(p.x.mul(p.y));
+    },
+    { point: 'vec2', return: 'float' },
+);
+
+const skyHash3 = Fn(
+    ([point]: [Node<'vec3'>]) => {
+        const p = fract(point.mul(0.3183099).add(0.1)).mul(17).toVar();
+        return fract(p.x.mul(p.y).mul(p.z).mul(p.x.add(p.y).add(p.z)));
+    },
+    { point: 'vec3', return: 'float' },
+);
+
+/** Cells repeat every 256, so the hash stays exact however far the clouds have drifted. */
+const valueNoise = Fn(
+    ([p]: [Node<'vec2'>]) => {
+        const cell = mod(floor(p), 256).toVar();
+        const f = fract(p).toVar();
+        const u = f.mul(f).mul(f.mul(-2).add(3)).toVar();
+        const corner = (x: number, y: number) => skyHash(mod(cell.add(vec2(x, y)), 256));
+        return mix(mix(corner(0, 0), corner(1, 0), u.x), mix(corner(0, 1), corner(1, 1), u.x), u.y);
+    },
+    { p: 'vec2', return: 'float' },
+);
+
+/** The point turned by the cloud octaves' rotation, a little under 37 degrees. */
+const turn = (p: Node<'vec2'>): Node<'vec2'> => vec2(p.x.mul(0.8).add(p.y.mul(0.6)), p.x.mul(-0.6).add(p.y.mul(0.8)));
+/** The slide turned on for the next octave, by 120 degrees. */
+const veer = (p: Node<'vec2'>): Node<'vec2'> =>
+    vec2(p.x.mul(-0.5).sub(p.y.mul(0.866)), p.x.mul(0.866).sub(p.y.mul(0.5)));
+
+/**
+ * Billowing noise from 0 to 1 that reshapes as `churn` grows: every octave above the first slides its own way by
+ * `churn`, so the billows part, merge and reform rather than only sliding past.
+ */
+const cloudNoise = Fn(
+    ([point, churn]: [Node<'vec2'>, Node<'float'>]) => {
+        const p = vec2(point).toVar();
+        const sum = valueNoise(p).mul(0.5).toVar();
+        const amplitude = float(0.25).toVar();
+        const slide = vec2(churn, 0).toVar();
+        Loop(4, () => {
+            p.assign(turn(p).mul(2.03).add(17.1));
+            slide.assign(veer(slide).mul(2.03));
+            sum.addAssign(amplitude.mul(valueNoise(p.add(slide))));
+            amplitude.mulAssign(0.5);
+        });
+        return sum.div(0.96875);
+    },
+    { point: 'vec2', churn: 'float', return: 'float' },
+);
+
+/** Stars as soft points, one at most in each cell of a grid around the eye. */
+const starField = Fn(
+    ([direction, time]: [Node<'vec3'>, Node<'float'>]) => {
+        const scaled = direction.mul(260).toVar();
+        const cell = floor(scaled).toVar();
+        const chance = skyHash3(cell).toVar();
+        const star = float(0).toVar();
+        If(chance.greaterThanEqual(0.965), () => {
+            const jitter = vec3(skyHash3(cell.add(3.1)), skyHash3(cell.add(7.7)), skyHash3(cell.add(1.9)));
+            const centre = cell.add(0.5).add(jitter.sub(0.5).mul(0.6));
+            const point = smoothstep(0.32, 0, length(scaled.sub(centre)));
+            const twinkle = sin(time.mul(2.3).add(chance.mul(400)))
+                .mul(0.4)
+                .add(0.6);
+            star.assign(point.mul(twinkle).mul(skyHash3(cell.add(5.3)).mul(0.6).add(0.4)));
+        });
+        return star;
+    },
+    { direction: 'vec3', time: 'float', return: 'float' },
+);
+
+/** The sky one way from the eye, as its air sets it: see {@link skyColour}. */
+type SkyView = {
+    direction: Node<'vec3'>;
+    up: Node<'float'>;
+    height: Node<'float'>;
+    zenith: Node<'vec4'>;
+    haze: Node<'vec4'>;
+    /** How overcast it is, from 0 to 1. */
+    cover: Node<'float'>;
+    /** How clear the air is: in thin haze, as over the desert, it hugs the ground and the sky overhead is blue. */
+    clearness: Node<'float'>;
+    /** The sun's colour and how strongly it shines, tamed so a desert noon and a moonlit street both read. */
+    sunLight: Node<'vec3'>;
+    sunStrength: Node<'float'>;
+    toSun: Node<'float'>;
+    lightning: Node<'vec3'>;
+};
+
+const skyViewOf = (shared: SharedUniforms): SkyView => {
+    const direction = normalize(positionLocal).toVar();
+    const up = direction.y.toVar();
+    const height = max(up, 0).toVar();
+    // The air of the place beneath where the ray meets the cloud deck, and of the far horizon.
+    const reach = min(float(cloudDeck).div(max(height, 0.08)), skyDistance);
+    const beneath = cameraPosition.xz.add(direction.xz.mul(reach)).toVar();
+    const sunAndClouds = skyAir(shared, beneath, 2).toVar();
+    const haze = skyAir(shared, cameraPosition.xz.add(direction.xz.mul(skyDistance * 0.5)), 0).toVar();
+    const sunPower = max(max(sunAndClouds.r, sunAndClouds.g), sunAndClouds.b).toVar();
+    const sunStrength = sunPower.div(sunPower.add(2)).toVar();
+    return {
+        direction,
+        up,
+        height,
+        zenith: skyAir(shared, beneath, 1).toVar(),
+        haze,
+        cover: clamp(sunAndClouds.a, 0, 1).toVar(),
+        clearness: smoothstep(0.012, 0.03, haze.a).oneMinus().toVar(),
+        sunLight: sunAndClouds.rgb.div(max(sunPower, 1e-4)).mul(sunStrength).toVar(),
+        sunStrength,
+        toSun: max(dot(direction, normalize(shared.u_sunDirection)), 0).toVar(),
+        lightning: lightningInSky(shared, direction).toVar(),
+    };
+};
+
+/** Clear sky: the zenith overhead, paling into the haze towards the horizon, brightest near the sun; then stars. */
+const clearSky = (shared: SharedUniforms, view: SkyView): Node<'vec3'> => {
+    const { direction, up, height, zenith, haze, cover, clearness, sunLight, toSun } = view;
+    const toZenith = exp(height.negate().mul(clearness.mul(3).add(3.2))).oneMinus();
+    const horizonColor = mix(haze.rgb, haze.rgb.add(zenith.rgb.mul(0.35)), 0.5);
+    const sky = mix(horizonColor, zenith.rgb, toZenith).toVar();
+    sky.addAssign(sunLight.mul(pow(toSun, 4).mul(0.12).add(pow(toSun, 48).mul(0.35))).mul(cover.mul(0.5).oneMinus()));
+    // Stars and the sun's disc, before the clouds pass in front.
+    const stars = starField(direction, shared.u_time)
+        .mul(zenith.a)
+        .mul(1.6)
+        .mul(smoothstep(0.06, 0.35, up));
+    sky.addAssign(vec3(0.9, 0.93, 1).mul(stars));
+    sky.addAssign(sunLight.mul(smoothstep(0.99955, 0.99985, toSun).mul(5)));
+    return sky;
+};
+
+/**
+ * Clouds on a deck overhead, carried along by the wind and shifting a little as the eye moves beneath. Their
+ * wisps run a little ahead of their bodies, and whole banks slowly swell and thin away.
+ */
+const cloudsOver = (shared: SharedUniforms, view: SkyView, sky: Node<'vec3'>): Node<'vec3'> => {
+    const { u_cloudDrift } = shared;
+    const { direction, up, height, zenith, haze, cover, sunLight, toSun, lightning } = view;
+    const deck = direction.xz
+        .div(height.add(0.1))
+        .mul(1.6)
+        .add(cameraPosition.xz.mul(0.004))
+        .sub(u_cloudDrift.xy)
+        .toVar();
+    const churn = u_cloudDrift.z.toVar();
+    const shape = cloudNoise(deck, churn);
+    const detail = cloudNoise(deck.sub(u_cloudDrift.xy.mul(0.15)).mul(2.7).add(4.3), churn.mul(3));
+    const swell = valueNoise(
+        deck
+            .mul(0.35)
+            .add(vec2(churn.mul(0.3), churn.mul(-0.2)))
+            .add(31.7),
+    );
+    const billow = shape.mul(0.75).add(detail.mul(0.25)).add(swell.sub(0.5).mul(0.2)).toVar();
+    const threshold = mix(0.78, 0.18, cover).toVar();
+    // A heavy sky is overcast between its billows too, though its billows still show.
+    const cloud = mix(smoothstep(threshold, threshold.add(0.32), billow), 1, cover.mul(cover).mul(cover).mul(0.35))
+        .mul(smoothstep(-0.02, 0.12, up))
+        .mul(smoothstep(0, 0.15, cover))
+        .toVar();
+    // Cloud is lit by the sky around it, the haze below (a city's glow at night), the sun behind it and the
+    // lightning in it: pale where it is thin, darker in its thick bellies, silver at its edges towards the sun.
+    const ambient = zenith.rgb.mul(0.55).add(haze.rgb.mul(0.75)).add(lightning.mul(0.8)).toVar();
+    const thickness = smoothstep(0.35, 1, billow).toVar();
+    const lit = ambient.add(sunLight.mul(pow(toSun, 3).mul(0.45).add(0.25)));
+    const cloudColor = mix(lit.mul(1.25), ambient.mul(0.45), thickness.mul(0.85)).add(
+        sunLight.mul(pow(toSun, 12)).mul(thickness.oneMinus()).mul(0.8),
+    );
+    return mix(sky, cloudColor, cloud);
+};
+
+/**
+ * The haze between the eye and the sky, marched through the places the ray crosses, thinning with height so the
+ * zenith shows overhead. Under a cloud deck the haze lies low, as fog does beneath an overcast, so the clouds
+ * above it still show; thin haze lies lower still.
+ */
+const hazeBefore = (shared: SharedUniforms, view: SkyView, sky: Node<'vec3'>): Node<'vec3'> => {
+    const { direction, cover, clearness, lightning } = view;
+    const stepLength = skyDistance / skyHazeSteps;
+    const opticalDepth = float(0).toVar();
+    const transmittance = float(1).toVar();
+    const scattered = vec3(0).toVar();
+    const thinningRate = shared.u_atmosphereWindow.w.mul(cover.mul(1.8).add(1)).mul(clearness.mul(2.5).add(1)).toVar();
+    namedLoop('hazeStep', { start: 0, end: skyHazeSteps }, (i) => {
+        const point = cameraPosition.add(direction.mul(float(i).add(0.5).mul(stepLength))).toVar();
+        const fog = skyAir(shared, point.xz, 0).toVar();
+        const thinning = exp(max(point.y.sub(4), 0).negate().mul(thinningRate));
+        opticalDepth.addAssign(fog.a.mul(thinning).mul(stepLength));
+        const remaining = exp(opticalDepth.mul(opticalDepth).negate()).toVar();
+        scattered.addAssign(transmittance.sub(remaining).mul(fog.rgb));
+        transmittance.assign(remaining);
+    });
+    return sky
+        .mul(transmittance)
+        .add(scattered)
+        .add(lightning.mul(transmittance.oneMinus().mul(0.25)));
+};
+
+/**
+ * Mist lying along the horizon in banks, thicker where the air is thick. The banks ride the wind with the clouds:
+ * they slide round the horizon across it, and reshape as they go.
+ */
+const horizonMist = (shared: SharedUniforms, view: SkyView, sky: Node<'vec3'>): Node<'vec3'> => {
+    const { u_cloudDrift } = shared;
+    const { direction, up, haze, sunStrength, toSun } = view;
+    const around = direction.xz.div(max(length(direction.xz), 0.2));
+    const banks = cloudNoise(
+        around
+            .mul(2.4)
+            .add(vec2(up.mul(9), 0))
+            .sub(u_cloudDrift.xy.mul(1.5)),
+        u_cloudDrift.z,
+    );
+    const mistDepth = clamp(haze.a.mul(22), 0.25, 1).toVar();
+    const mist = smoothstep(-0.05, mistDepth.mul(0.12).add(0.28), up)
+        .oneMinus()
+        .mul(mix(0.35, 0.9, banks))
+        .mul(mistDepth);
+    const mistColor = haze.rgb.mul(sunStrength.mul(0.15).mul(pow(toSun, 2)).add(1));
+    return mix(sky, mistColor, clamp(mist, 0, 1));
+};
+
+/**
+ * The sky over each place: its zenith overhead, its sun or moon behind drifting cloud, and towards the horizon
+ * its own haze, thickening into mist. Everything is read from the sky's soft copy of the air, so looking across
+ * borders shows one place's sky giving way gradually to the next.
+ */
+const skyColour = (shared: SharedUniforms): Node<'vec3'> =>
+    Fn(() => {
+        const view = skyViewOf(shared);
+        const clouded = cloudsOver(shared, view, clearSky(shared, view)).toVar();
+        const hazed = hazeBefore(shared, view, clouded).toVar();
+        return horizonMist(shared, view, hazed);
+    })();
+
+/**
+ * The sky, drawn behind everything and following the eye: each place's own zenith overhead, its sun or moon,
+ * drifting cloud as heavy as the place's sky asks, stars where the night is clear, and the haze of the places a
+ * ray crosses, settling into mist along the horizon. It reads the air's soft copy, so the borders between places
+ * never draw lines across it.
  */
 export class SkyDome {
-    private readonly mesh: Mesh<SphereGeometry, ShaderMaterial>;
+    private readonly mesh: Mesh<SphereGeometry, MeshBasicNodeMaterial>;
 
     /** `layer` keeps the dome out of passes that take it for a solid surface, such as ambient occlusion. */
     constructor(scene: Scene, shared: SharedUniforms, layer: number) {
-        const material = new ShaderMaterial({
-            name: 'sky',
-            uniforms: { ...shared, u_skyDistance: { value: skyDistance } },
-            vertexShader: skyVertex,
-            fragmentShader: `${airParameters}\n${skyFragment}`.replace(
-                'uniform float u_skyDistance;',
-                'uniform float u_skyDistance;\nuniform float u_time;',
-            ),
-            side: BackSide,
-            depthWrite: false,
-            fog: false,
-        });
+        const material = new MeshBasicNodeMaterial({ name: 'sky', side: BackSide, depthWrite: false, fog: false });
+        material.colorNode = vec4(skyColour(shared), 1);
         this.mesh = new Mesh(new SphereGeometry(skyDistance, 48, 24), material);
         this.mesh.frustumCulled = false;
         this.mesh.renderOrder = -1000;

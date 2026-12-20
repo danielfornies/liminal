@@ -5,8 +5,8 @@ import {
     type InterleavedBufferAttribute,
     Mesh,
     type Scene,
-    type ShaderMaterial,
 } from 'three';
+import type { MeshBasicNodeMaterial } from 'three/webgpu';
 import { standInLayer } from '../construction/buildChunk';
 import { type BatchedGeometry, MeshBatcher } from '../construction/MeshBatcher';
 import { drawStandIn } from '../construction/standIn';
@@ -53,7 +53,7 @@ type Sector = {
     key: string;
     origin: Vec2;
     members: Set<StandIn>;
-    mesh?: Mesh<BufferGeometry, ShaderMaterial>;
+    mesh?: Mesh<BufferGeometry, MeshBasicNodeMaterial>;
     /** Whether a stand-in came or went, so the mesh is merged again. */
     changed: boolean;
     /** Whether a stand-in dissolved a little, so the presence of its vertices is written again. */
@@ -82,7 +82,7 @@ export class StandInRing {
     private readonly sectors = new Map<string, Sector>();
     /** Stand-ins drawn and waiting on their textures, by chunk key. */
     private readonly held = new Map<string, HeldStandIn>();
-    private readonly material: ShaderMaterial;
+    private readonly material: MeshBasicNodeMaterial;
 
     constructor(
         private readonly scene: Scene,

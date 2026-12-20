@@ -1,9 +1,12 @@
+import { dot, float, sin, smoothstep } from 'three/tsl';
+import type { Node } from 'three/webgpu';
+import type { SharedUniforms } from '../../materials/sharedUniforms';
 /**
  * The weather over time, the same everywhere: which way the wind blows, how it gusts, and how hard it
  * rains. Places take what reaches them of it (`Weather` in `types/zones.ts`). Each spell of weather
  * (`world/WeatherSpells.ts`) turns the heading by its `veer` and makes the gusts swing by its `gustiness`. Gusts sweep across the
  * ground as fronts, so a gust is seen stirring the trees ahead before it arrives, and is heard as it
- * reaches the player. The shaders and the sound read the same curves: {@link gustGlsl} is written from
+ * reaches the player. The shaders and the sound read the same curves: {@link windGust} is built from
  * the numbers below.
  */
 export const windConfig = {
@@ -77,7 +80,7 @@ export const windDirectionAt = (seconds: number, veer = 0): [number, number] => 
 
 /**
  * How hard the wind gusts at world point `[x, z]` at `seconds`, as a front sweeping along the wind has
- * brought it there: {@link gustGlsl}'s `windGustAt`.
+ * brought it there, as {@link windGustAt} gives it in a shader.
  */
 export const gustAtPoint = (seconds: number, [x, z]: [number, number], veer = 0, gustiness = 1): number => {
     const [dx, dz] = windDirectionAt(seconds, veer);
@@ -93,23 +96,20 @@ export const windSpeedOf = (gust: number): number => windConfig.calm + (windConf
 /** The wind's speed at `seconds` where all of it reaches, in metres a second, before the weather's `wind`. */
 export const windSpeedAt = (seconds: number, gustiness = 1): number => windSpeedOf(gustAt(seconds, gustiness));
 
-const glslNumber = (value: number): string => (Number.isInteger(value) ? value.toFixed(1) : String(value));
-
-const glslWaves = (terms: Waves): string =>
-    terms.map(([f, p, a]) => `${glslNumber(a)} * sin(${glslNumber(f)} * t + ${glslNumber(p)})`).join(' + ');
+/**
+ * TSL: {@link gustAt} in a shader, the gust at time `t`, swinging as widely as `gustiness` says.
+ */
+export const windGust = (t: Node<'float'>, gustiness: Node<'float'>): Node<'float'> => {
+    const swing = gustWaves.reduce<Node<'float'>>(
+        (sum, [frequency, phase, amplitude]) => sum.add(sin(t.mul(frequency).add(phase)).mul(amplitude)),
+        float(0),
+    );
+    return smoothstep(0, 1, swing.mul(gustiness).add(gustBase));
+};
 
 /**
- * GLSL: `windGust(t)`, {@link gustAt} in a shader, and `windGustAt(position)`, the gust where a front
- * sweeping along `u_weather.xy` has got to at `position` (world x, z) now. Needs `u_time`, `u_weather` and
- * `u_weatherWind`, whose `x` is the gustiness.
+ * TSL: the gust where a front sweeping along the wind (`u_weather.xy`) has got to at `position` (world x, z)
+ * now, as {@link gustAtPoint} gives it, as widely as the weather's gustiness (`u_weatherWind.x`) swings it.
  */
-export const gustGlsl = `
-float windGust(float t) {
-    float x = clamp(${glslNumber(gustBase)} + u_weatherWind.x * (${glslWaves(gustWaves)}), 0.0, 1.0);
-    return x * x * (3.0 - 2.0 * x);
-}
-
-float windGustAt(vec2 position) {
-    return windGust(u_time - dot(position, u_weather.xy) / ${glslNumber(windConfig.gustSpeed)});
-}
-`;
+export const windGustAt = (shared: SharedUniforms, position: Node<'vec2'>): Node<'float'> =>
+    windGust(shared.u_time.sub(dot(position, shared.u_weather.xy).div(windConfig.gustSpeed)), shared.u_weatherWind.x);

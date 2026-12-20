@@ -1,4 +1,4 @@
-import type { SharedUniforms } from '../materials/sharedUniforms';
+import { type SharedUniforms, vectorsOf } from '../materials/sharedUniforms';
 import { clamp, dampFactor } from '../shared/math';
 import type { Vec2 } from '../types/geometry';
 
@@ -42,7 +42,7 @@ export class WaterRipples {
 
     /** A ring starting at `position` at `seconds`, of `strength` from about 0.1 (a stir) to 1.5 (a jump in). */
     add([x, z]: Vec2, seconds: number, strength: number): void {
-        const slots = this.shared.u_ripples.value;
+        const slots = vectorsOf(this.shared.u_ripples);
         slots[this.next].set(x, z, seconds, strength);
         this.next = (this.next + 1) % slots.length;
     }

@@ -1,15 +1,7 @@
-import {
-    AgXToneMapping,
-    PCFShadowMap,
-    PerspectiveCamera,
-    PMREMGenerator,
-    Scene,
-    SRGBColorSpace,
-    Vector3,
-    WebGLRenderer,
-} from 'three';
+import { AgXToneMapping, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3 } from 'three';
 
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { PMREMGenerator, WebGPURenderer } from 'three/webgpu';
 import { AudioEngine } from './audio/AudioEngine';
 import type { HeardEmitter } from './audio/RecordedSounds';
 import { airLayer, reflectiveLayer, standInLayer, weatherLayer } from './construction/buildChunk';
@@ -140,6 +132,12 @@ const goingOutSeconds = 2;
 const playerRadius = 0.3;
 /** Seconds settled in a rest before the hint to get up fades, leaving the view to itself. */
 const restHintSeconds = 3;
+/**
+ * The longest the title waits for the first view's shaders to compile, in seconds. three.js's promise for
+ * them sometimes never settles though every pipeline is ready, and a shader still compiling only delays its
+ * own first frame.
+ */
+const compileWaitSeconds = 20;
 const musicStorageKey = 'liminal.music';
 const saveIntervalSeconds = 5;
 
@@ -153,7 +151,6 @@ type Action =
 
 /** Builds every system, wires them together and runs the frame loop. */
 export class App {
-    private readonly renderer = new WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     private readonly scene = new Scene();
     private readonly camera = new PerspectiveCamera(72, 1, 0.05, 140);
     private readonly shared = createSharedUniforms();
@@ -231,6 +228,7 @@ export class App {
     private constructor(
         private readonly root: HTMLElement,
         private readonly options: AppOptions,
+        private readonly renderer: WebGPURenderer,
     ) {
         this.quality = options.quality;
         this.resolution = options.resolution;
@@ -246,7 +244,7 @@ export class App {
         this.layout.save.doors ??= {};
         this.doors = new DoorSystem(this.layout.save.doors);
         this.doors.onEvent = (event) => this.hearDoor(event);
-        this.library = new MaterialLibrary(this.shared, this.renderer.capabilities.getMaxAnisotropy());
+        this.library = new MaterialLibrary(this.shared, this.renderer.getMaxAnisotropy());
         this.streamer = new ChunkStreamer(this.scene, this.layout, this.library, preset.geometryDetail, options.oddity);
         this.standIns = this.createStandIns(preset.standInRadius);
         this.input = new PlayerInput(this.renderer.domElement);
@@ -264,7 +262,7 @@ export class App {
             plan: this.plan(),
             albedo: (key) => this.library.albedo(key),
         });
-        this.pointReach = new PointReach(this.renderer, this.shared);
+        this.pointReach = new PointReach(this.renderer, this.shared, this.fixtureLights.lights);
         this.reflection = new PlanarReflection(this.renderer, this.shared, preset.reflectionScale, 0, airLayer);
         this.post = new PostProcessing(this.renderer, this.scene, this.camera, preset);
         this.eyes = new Eyes(root);
@@ -365,7 +363,10 @@ export class App {
     }
 
     static async create(root: HTMLElement, options: AppOptions): Promise<App> {
-        const app = new App(root, options);
+        // WebGPU where the browser has it, WebGL 2 where it does not; either way the same node materials.
+        const renderer = new WebGPURenderer({ antialias: false, powerPreference: 'high-performance' });
+        await renderer.init();
+        const app = new App(root, options, renderer);
         await app.load();
         return app;
     }
@@ -399,7 +400,10 @@ export class App {
         if (!this.options.flatLight)
             this.lightField.update([this.player.position.x, this.player.position.z], Number.POSITIVE_INFINITY);
         this.atmosphere.update(0, this.camera, Number.POSITIVE_INFINITY);
-        this.renderer.compile(this.scene, this.camera);
+        await Promise.race([
+            this.renderer.compileAsync(this.scene, this.camera),
+            new Promise((resolve) => setTimeout(resolve, compileWaitSeconds * 1000)),
+        ]);
         this.title.showReady(this.homecoming);
         if (this.options.debugView) this.title.visible = false;
         if (this.layout.save.wentOut) this.showGoneOut();
@@ -497,7 +501,6 @@ export class App {
         this.renderer.setSize(width, height);
         this.camera.aspect = width / height;
         this.camera.updateProjectionMatrix();
-        this.post.setSize(width, height, pixelRatio);
         this.reflection.setSize(width * pixelRatio, height * pixelRatio, qualityPresets[this.quality].reflectionScale);
     }
 
@@ -671,7 +674,7 @@ export class App {
     }
 
     private draw(): void {
-        this.pointReach.update(this.fixtureLights.lights);
+        this.pointReach.update();
         this.reflection.update(this.scene, this.camera, this.atmosphere.reflectionIntensity);
         // When the lamps fail, the light they spread in the room goes with them.
         const dimmed = 0.45 + 0.55 * this.uneaseEffects.power;

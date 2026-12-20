@@ -1,13 +1,4 @@
-import {
-    Color,
-    DoubleSide,
-    LinearSRGBColorSpace,
-    type Material,
-    MeshBasicMaterial,
-    MeshPhysicalMaterial,
-    MeshStandardMaterial,
-    SRGBColorSpace,
-} from 'three';
+import { Color, DoubleSide, LinearSRGBColorSpace, type Material, SRGBColorSpace } from 'three';
 import type { BatchSlot } from '../construction/MeshBatcher';
 import { isAnimated } from '../shared/lightBehavior';
 import type { Beam } from '../types/chunk';
@@ -17,7 +8,7 @@ import { createBeamMaterial } from './beamMaterial';
 import { type MaterialKey, materialCatalog } from './materialCatalog';
 import type { EmissiveSpec, GlassSpec, MaterialSpec, StandardSpec } from './materialSpec';
 import type { SharedUniforms } from './sharedUniforms';
-import { patchSurface, patchUnlitFog } from './surfaceShader';
+import { HazedMaterial, PhysicalSurfaceMaterial, SurfaceMaterial } from './surfaceMaterial';
 import { type GpuTextures, toGpuTextures, toTexture } from './textures/gpuTextures';
 import type { PixelImage } from './textures/TexelCanvas';
 import { TextureBaker } from './textures/TextureBaker';
@@ -40,7 +31,7 @@ export type AnimatedMaterial = {
 /** How a material's meshes take part in rendering. `air` is glowing air, not a surface. */
 export type MaterialRole = { castShadow: boolean; reflective: boolean; air: boolean };
 
-type DaylightMaterial = { material: MeshBasicMaterial; base: Color };
+type DaylightMaterial = { material: HazedMaterial; base: Color };
 
 /** The grain's bake, among the materials' in {@link MaterialLibrary.baking}. */
 const grainBake = Symbol('grain');
@@ -167,7 +158,7 @@ export class MaterialLibrary {
         if (spec.kind === 'volume') {
             const material = createVolumeMaterial(spec, this.shared);
             const apply = (level: number, color: number) =>
-                material.uniforms.u_color.value.setHex(color).multiplyScalar(spec.intensity * level);
+                material.glow.value.setHex(color).multiplyScalar(spec.intensity * level);
             return { material, animated: { material, behavior, seed, color: new Color(spec.color).getHex(), apply } };
         }
         return { material: this.get(slot.material) };
@@ -187,11 +178,8 @@ export class MaterialLibrary {
                 return this.createStandard(key, spec);
             case 'emissive':
                 return this.registerDaylight(spec, this.createEmissive(key, spec));
-            case 'glass': {
-                const glass = createGlass(spec);
-                patchSurface(glass, { kind: 'standard' }, this.shared);
-                return glass;
-            }
+            case 'glass':
+                return createGlass(spec, this.shared);
             case 'water':
                 return createWaterMaterial(spec, this.shared);
             case 'volume':
@@ -264,29 +252,30 @@ export class MaterialLibrary {
         this.baking.get(recipe)?.waiting.push(give);
     }
 
-    private createStandard(key: MaterialKey, spec: StandardSpec): MeshStandardMaterial {
-        const parameters = {
-            color: spec.color ?? 0xffffff,
-            roughness: spec.roughness ?? 1,
-            metalness: spec.metalness ?? 0,
-        };
+    private createStandard(key: MaterialKey, spec: StandardSpec): SurfaceMaterial | PhysicalSurfaceMaterial {
         const { clearcoat, iridescence } = spec;
         const material =
             clearcoat || iridescence
-                ? new MeshPhysicalMaterial({
-                      ...parameters,
-                      ...(clearcoat ? { clearcoat: clearcoat.amount, clearcoatRoughness: clearcoat.roughness } : {}),
-                      ...(iridescence
-                          ? { iridescence: iridescence.amount, iridescenceThicknessRange: [...iridescence.thickness] }
-                          : {}),
-                  })
-                : new MeshStandardMaterial(parameters);
+                ? new PhysicalSurfaceMaterial(spec, this.shared)
+                : new SurfaceMaterial(spec, this.shared);
+        material.color.set(spec.color ?? 0xffffff);
+        material.roughness = spec.roughness ?? 1;
+        material.metalness = spec.metalness ?? 0;
+        if (material instanceof PhysicalSurfaceMaterial) {
+            if (clearcoat) {
+                material.clearcoat = clearcoat.amount;
+                material.clearcoatRoughness = clearcoat.roughness;
+            }
+            if (iridescence) {
+                material.iridescence = iridescence.amount;
+                [material.iridescenceThicknessMinimum, material.iridescenceThicknessMaximum] = iridescence.thickness;
+            }
+        }
         if (spec.cutout) {
             material.alphaTest = 0.5;
             material.side = DoubleSide;
             material.alphaToCoverage = true;
         }
-        patchSurface(material, spec, this.shared);
         this.paint(key, spec, ({ map, normalMap, roughnessMap }) => {
             material.map = map;
             material.normalMap = normalMap ?? null;
@@ -297,9 +286,12 @@ export class MaterialLibrary {
         return material;
     }
 
-    private createEmissive(key: MaterialKey, spec: EmissiveSpec): MeshBasicMaterial {
-        const material = new MeshBasicMaterial({ color: new Color(spec.color).multiplyScalar(spec.luminance) });
-        patchUnlitFog(material, this.shared, spec.fan);
+    private createEmissive(key: MaterialKey, spec: EmissiveSpec): HazedMaterial {
+        const material = new HazedMaterial(
+            this.shared,
+            { color: new Color(spec.color).multiplyScalar(spec.luminance) },
+            spec.fan,
+        );
         this.paint(key, spec, ({ map }) => {
             material.map = map;
             material.needsUpdate = true;
@@ -307,19 +299,21 @@ export class MaterialLibrary {
         return material;
     }
 
-    private registerDaylight(spec: EmissiveSpec, material: MeshBasicMaterial): MeshBasicMaterial {
+    private registerDaylight(spec: EmissiveSpec, material: HazedMaterial): HazedMaterial {
         if (spec.daylight) this.daylightMaterials.push({ material, base: material.color.clone() });
         return material;
     }
 }
 
-const createGlass = (spec: GlassSpec) =>
-    new MeshStandardMaterial({
-        color: spec.color,
-        roughness: 0.05,
-        metalness: 0,
-        transparent: true,
-        opacity: spec.opacity,
-        depthWrite: false,
-        side: DoubleSide,
-    });
+/** Glass: a glossy surface seen through, lit and hazed as every surface is. */
+const createGlass = (spec: GlassSpec, shared: SharedUniforms): SurfaceMaterial => {
+    const glass = new SurfaceMaterial({ kind: 'standard' }, shared);
+    glass.color.set(spec.color);
+    glass.roughness = 0.05;
+    glass.metalness = 0;
+    glass.transparent = true;
+    glass.opacity = spec.opacity;
+    glass.depthWrite = false;
+    glass.side = DoubleSide;
+    return glass;
+};

@@ -1,10 +1,10 @@
-import { Mesh, type Scene, type ShaderMaterial, type Vector3 } from 'three';
+import { Mesh, type Scene, type Vector3 } from 'three';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { SeededRandom } from '../../shared/random';
 import { type ParticleKind, particleKinds } from '../../types/zones';
 import { particleChannels } from '../atmosphere/atmosphereBlend';
 import { type ParticleLook, particleLooks } from './particleLooks';
-import { createParticleGeometry, createParticleMaterial } from './particleMaterial';
+import { createParticleGeometry, createParticleMaterial, type ParticleMaterial } from './particleMaterial';
 
 /** What the motes follow each frame. */
 export type AirState = {
@@ -29,7 +29,7 @@ type Cloud = {
     kind: ParticleKind;
     look: ParticleLook;
     mesh: Mesh;
-    material: ShaderMaterial;
+    material: ParticleMaterial;
     /** How far the air has carried the motes, wrapped into the box, in metres. */
     travel: [number, number, number];
 };
@@ -82,19 +82,19 @@ export class AirParticles {
                 look.velocity[1],
                 look.velocity[2] + windZ * carried,
             ];
-            const box = material.uniforms.u_boxSize.value as Vector3;
+            const { settings } = material;
+            const box = settings.boxSize.value;
             const size = [box.x, box.y, box.z];
             for (let axis = 0; axis < 3; axis++) {
                 const moved = travel[axis] + motion[axis] * state.deltaSeconds;
                 travel[axis] = ((moved % size[axis]) + size[axis]) % size[axis];
             }
-            const { uniforms } = material;
-            uniforms.u_center.value.copy(state.eye);
-            uniforms.u_travel.value.set(...travel);
-            uniforms.u_motion.value.set(...motion);
-            uniforms.u_pixelAngle.value = state.pixelAngle;
+            settings.center.value.copy(state.eye);
+            settings.travel.value.set(...travel);
+            settings.motion.value.set(...motion);
+            settings.pixelAngle.value = state.pixelAngle;
             const lifted = look.gusting === undefined ? 1 : (1 + look.gusting * state.gust) / (1 + look.gusting * 0.5);
-            uniforms.u_densityScale.value = weathered * lifted;
+            settings.densityScale.value = weathered * lifted;
         }
     }
 }

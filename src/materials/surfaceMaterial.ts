@@ -1,0 +1,603 @@
+import { Color, DirectionalLight, type Material, PointLight } from 'three';
+import {
+    abs,
+    atan,
+    BRDF_Lambert,
+    clamp,
+    cos,
+    diffuseColor,
+    diffuseContribution,
+    dot,
+    faceDirection,
+    getRoughness,
+    If,
+    length,
+    lightPosition,
+    materialReference,
+    materialRoughness,
+    metalness,
+    mix,
+    modelWorldMatrix,
+    normalize,
+    normalLocal,
+    normalView,
+    normalWorld,
+    normalWorldGeometry,
+    positionLocal,
+    positionView,
+    positionWorld,
+    pow,
+    roughness,
+    select,
+    sin,
+    smoothstep,
+    uv,
+    vec2,
+    vec3,
+    vec4,
+} from 'three/tsl';
+import {
+    DirectionalLightNode,
+    type LightingModelDirectInput,
+    MeshBasicNodeMaterial,
+    MeshPhysicalNodeMaterial,
+    MeshStandardNodeMaterial,
+    type Node,
+    type NodeBuilder,
+    PhysicalLightingModel,
+    PointLightNode,
+} from 'three/webgpu';
+import { channels } from '../rendering/atmosphere/atmosphereBlend';
+import { reachIndexOf } from '../rendering/PointReach';
+import { windGustAt } from '../rendering/weather/wind';
+import type { StandardSpec } from './materialSpec';
+import { airChannel, applyAtmosphericFog, atmosphereLayer, sampleLightField } from './nodes/air';
+import { causticPattern } from './nodes/caustics';
+import { fanOpening } from './nodes/fan';
+import { grainOn } from './nodes/grain';
+import { baseNormalOf, lightingContextOf, replaceNormal } from './nodes/lightingContext';
+import { nodeOf } from './nodes/nodeOf';
+import { solidPattern } from './nodes/solidPattern';
+import { gatherSpots, pointReach } from './nodes/spots';
+import { rippleHeight, waterDisturbance } from './nodes/waterDisturbance';
+import { wetnessOn } from './nodes/wetness';
+import type { SharedUniforms } from './sharedUniforms';
+
+/** World height of the frame a surface was built in: its chunk's floor, which caustics and running water measure from. */
+const floorPlane = modelWorldMatrix.mul(vec4(0, 0, 0, 1)).y;
+
+/** What a surface worked out before it is lit, for its lighting and its finish to read. */
+type Finish = {
+    /** Roughness after the pattern, grain and water, before three.js clamps it for lighting. */
+    roughness: Node<'float'>;
+    /** The surface's own normal, without bumps, in world space. */
+    surfaceNormal: Node<'vec3'>;
+    rainGloss: Node<'float'>;
+};
+
+/** Light that soaks into a surface and comes out tinted `color` on its shadowed side. */
+type Translucency = { color: Node<'color'>; wrap: Node<'float'> };
+
+/**
+ * three.js's physical lighting with the air of the surface's own place. The sun (the one directional light)
+ * takes its colour and strength from the atmosphere map. Every fixture's point light is stopped by the walls
+ * between it and the surface (see `pointReach`), so a lamp lights its own room, not the next, and is not
+ * shaded at all where the walls shut it out. The sky and ground fill, the light field and the spots come in
+ * with the indirect light.
+ */
+/** The colour of a light as it arrives at the surface, shadows and all. */
+const colourOf = (input: LightingModelDirectInput): Node<'vec3'> =>
+    nodeOf<'vec3'>(input.lightColor, 'The light colour');
+
+class SurfaceLightingModel extends PhysicalLightingModel {
+    constructor(
+        private readonly shared: SharedUniforms,
+        private readonly surfaceFinish: Finish,
+        private readonly translucency: Translucency | null,
+        flags: ConstructorParameters<typeof PhysicalLightingModel> = [],
+    ) {
+        super(...flags);
+    }
+
+    /** The point the air is read at: a little off the surface, towards the room it faces. */
+    private airPoint(): Node<'vec2'> {
+        return positionWorld.xz.add(normalWorld.xz.mul(0.6));
+    }
+
+    direct(input: LightingModelDirectInput, builder: NodeBuilder): void {
+        const { lightNode } = input;
+        if (lightNode instanceof DirectionalLightNode && lightNode.light instanceof DirectionalLight) {
+            const airSun = atmosphereLayer(this.shared, this.airPoint(), 2).rgb;
+            this.shine({ ...input, lightColor: colourOf(input).mul(airSun) }, builder);
+            return;
+        }
+        const index =
+            lightNode instanceof PointLightNode && lightNode.light instanceof PointLight
+                ? reachIndexOf(lightNode.light)
+                : undefined;
+        if (index === undefined || !(lightNode instanceof PointLightNode) || !lightNode.light) {
+            this.shine(input, builder);
+            return;
+        }
+        const reach = pointReach(
+            this.shared,
+            index,
+            lightPosition(lightNode.light),
+            positionWorld,
+            normalWorld,
+        ).toVar();
+        // Most lamps reach only a part of the view: skip the rest rather than shade every lamp at every pixel.
+        If(reach.greaterThan(0), () => {
+            this.shine({ ...input, lightColor: colourOf(input).mul(reach) }, builder);
+        });
+    }
+
+    /** three.js's direct light, with some of it wrapped round past the shadow line if the surface is translucent. */
+    private shine(input: LightingModelDirectInput, builder: NodeBuilder): void {
+        super.direct(input, builder);
+        if (!this.translucency) return;
+
+        const { color, wrap } = this.translucency;
+        const lightDirection = nodeOf<'vec3'>(input.lightDirection, 'The light direction');
+        const lightColor = colourOf(input);
+        const directDiffuse = nodeOf<'vec3'>(input.reflectedLight.directDiffuse, 'The direct diffuse light');
+        const dotNL = dot(normalView, lightDirection).clamp();
+        const wrapped = dot(normalView, lightDirection).add(wrap).div(wrap.add(1)).clamp();
+        directDiffuse.addAssign(
+            wrapped
+                .sub(dotNL)
+                .mul(lightColor)
+                .mul(color)
+                .mul(nodeOf<'vec3'>(BRDF_Lambert({ diffuseColor: diffuseContribution }), 'The diffuse light')),
+        );
+    }
+
+    indirect(builder: NodeBuilder): void {
+        const { irradiance, iblIrradiance, radiance, reflectedLight } = lightingContextOf(builder);
+        const { shared, surfaceFinish: finish } = this;
+        // The sky and ground fill of the place this surface stands in, not of wherever the player is.
+        const point = this.airPoint().toVar();
+        const airSky = atmosphereLayer(shared, point, 0).toVar();
+        const airGround = atmosphereLayer(shared, point, 1).toVar();
+        irradiance.addAssign(mix(airGround.rgb, airSky.rgb, normalWorld.y.mul(0.5).add(0.5)));
+        iblIrradiance.mulAssign(airSky.a);
+        radiance.mulAssign(airSky.a);
+        // Sampled a little off the surface, so a wall reads the room it faces rather than the one behind it.
+        const field = sampleLightField(shared, positionWorld.add(normalWorld.mul(0.6))).toVar();
+        irradiance.assign(irradiance.mul(field.a).add(field.rgb));
+        iblIrradiance.mulAssign(field.a);
+        radiance.mulAssign(mix(1, field.a, 0.9));
+
+        // Fans' light is kept apart: their blades shade everything else that lights the surface, not it.
+        const spots = gatherSpots(shared, positionWorld, normalWorld, finish.surfaceNormal, finish.rainGloss);
+        irradiance.addAssign(spots.irradiance);
+        reflectedLight.directSpecular.addAssign(spots.glint);
+        irradiance.assign(irradiance.mul(spots.fanShade).add(spots.fanLight));
+        iblIrradiance.mulAssign(spots.fanShade);
+        radiance.mulAssign(spots.fanShade);
+        reflectedLight.directDiffuse.mulAssign(spots.fanShade);
+        reflectedLight.directSpecular.mulAssign(spots.fanShade);
+
+        super.indirect(builder);
+    }
+}
+
+/** Tileable caustics' strength and the height of the water over the floor they lie under. */
+type Caustics = { intensity: Node<'float'>; waterLevel: Node<'float'> };
+
+/**
+ * The values a surface's shader reads from whichever material it is drawing, so that materials with the same
+ * features share one shader. three.js keys a shader by its material's type and nodes, never by what a material
+ * adds while it is built, so a value held in a uniform of one material would reach every material sharing it.
+ */
+type SurfaceSettings = {
+    solidColor: Color;
+    solidScale: number;
+    solidAmount: number;
+    translucencyColor: Color;
+    translucencyWrap: number;
+    condensation: number;
+    reflection: number;
+    causticsIntensity: number;
+    causticsWaterLevel: number;
+    sway: number;
+};
+
+const settingsOf = (spec: StandardSpec): SurfaceSettings => ({
+    solidColor: new Color(spec.solid?.color ?? '#000000'),
+    solidScale: spec.solid?.scale ?? 1,
+    solidAmount: spec.solid?.amount ?? 1,
+    translucencyColor: new Color(spec.translucency?.color ?? '#000000'),
+    translucencyWrap: spec.translucency?.wrap ?? 0,
+    condensation: spec.condensation ?? 0,
+    reflection: spec.reflection?.intensity ?? 0,
+    causticsIntensity: spec.caustics?.intensity ?? 0,
+    causticsWaterLevel: spec.caustics?.waterLevel ?? 0,
+    sway: spec.sway ?? 0,
+});
+
+/**
+ * A value of {@link SurfaceSettings}, read from the material being drawn, or from `material` where a pass draws
+ * with a stand-in for it, as shadows and the map of cover do: there only the vertices are its own.
+ */
+const setting = <TNodeType extends 'float' | 'color'>(
+    name: keyof SurfaceSettings,
+    type: TNodeType,
+    material: Material | null = null,
+) => nodeOf<TNodeType>(materialReference(`surfaceSettings.${name}`, type, material), `The surface's ${name}`);
+
+/** Which of the features a {@link Surface} can add a spec asks for: materials alike in these share a shader. */
+const programKeyOf = (spec: StandardSpec): string =>
+    [
+        spec.solid?.pattern ?? '',
+        !!spec.translucency,
+        !!spec.condensation,
+        !!spec.reflection,
+        !!spec.caustics,
+        !!spec.sway,
+        !!spec.afloat,
+        !!spec.puddles,
+    ].join(':');
+
+/**
+ * Everything a surface adds to three.js's standard material: its pattern, its grain, the water on it, its
+ * lighting, its mirror and caustics, the haze before it, and the sway of leaves or the drift of a floating toy.
+ * Built once per material; {@link SurfaceMaterial} and {@link PhysicalSurfaceMaterial} call into it as three.js
+ * builds each of their shaders, and carry its {@link Surface.settings} for the shaders to read.
+ */
+class Surface {
+    readonly settings: SurfaceSettings;
+    readonly programKey: string;
+    private readonly solid;
+    private readonly translucency: Translucency | null;
+    private readonly condensation;
+    private readonly reflection;
+    private readonly caustics: Caustics | null;
+    /** Set while a shader is built, between its variants and its output. */
+    private finish: Finish | null = null;
+    private solidMix: Node<'float'> | null = null;
+
+    constructor(
+        private readonly spec: StandardSpec,
+        private readonly shared: SharedUniforms,
+    ) {
+        const { solid, translucency, condensation, reflection, caustics } = spec;
+        this.settings = settingsOf(spec);
+        this.programKey = programKeyOf(spec);
+        this.solid = solid
+            ? {
+                  pattern: solid.pattern,
+                  color: setting('solidColor', 'color'),
+                  scale: setting('solidScale', 'float'),
+                  amount: setting('solidAmount', 'float'),
+              }
+            : null;
+        this.translucency = translucency
+            ? { color: setting('translucencyColor', 'color'), wrap: setting('translucencyWrap', 'float') }
+            : null;
+        this.condensation = condensation ? setting('condensation', 'float') : null;
+        this.reflection = reflection ? setting('reflection', 'float') : null;
+        this.caustics = caustics
+            ? { intensity: setting('causticsIntensity', 'float'), waterLevel: setting('causticsWaterLevel', 'float') }
+            : null;
+    }
+
+    /** Where each vertex goes: leaves stir in the wind, toys ride the water. */
+    position(material: Material): Node<'vec3'> | null {
+        if (this.spec.sway) return swaying(this.shared, setting('sway', 'float', material));
+        if (this.spec.afloat) return afloat(this.shared);
+        return null;
+    }
+
+    /** The pattern's colour over the surface's own. */
+    colour(): void {
+        if (!this.solid) return;
+
+        const { pattern, color, scale, amount } = this.solid;
+        const solidMix = solidPattern(pattern, positionLocal.mul(scale)).mul(amount).toVar();
+        this.solidMix = solidMix;
+        diffuseColor.assign(vec4(mix(diffuseColor.rgb, color, solidMix), diffuseColor.a));
+    }
+
+    /**
+     * Runs after three.js's own variants: patina dulls the metal it covers, then the grain and the water on the
+     * surface tilt its normal, change its gloss and darken it. `baseNormal` is the normal-mapped normal.
+     */
+    variants(builder: NodeBuilder, baseNormal: Node<'vec3'>): void {
+        const { shared, spec, solid, solidMix } = this;
+        let surfaceRoughness: Node<'float'> = materialRoughness;
+        if (solid?.pattern === 'patina' && solidMix) {
+            metalness.mulAssign(solidMix.oneMinus());
+            surfaceRoughness = mix(surfaceRoughness, 0.9, solidMix);
+        }
+        const grain = grainOn(shared, positionView, baseNormal, positionLocal, normalLocal, surfaceRoughness);
+        const grainedRoughness = grain.roughness.toVar();
+        const surfaceNormal = normalWorldGeometry.mul(faceDirection).toVar();
+        const wet = wetnessOn(shared, {
+            position: positionWorld,
+            floorPlane: floorPlane,
+            normal: grain.normal.toVar(),
+            surfaceNormal,
+            roughness: grainedRoughness,
+            metalness,
+            condensation: this.condensation,
+            puddles: !!spec.puddles,
+        });
+        const finishedRoughness = wet.roughness.toVar();
+        diffuseColor.assign(vec4(diffuseColor.rgb.mul(grain.tint).mul(wet.tint), diffuseColor.a));
+        roughness.assign(getRoughness({ roughness: finishedRoughness }));
+        const normal = wet.normal.toVar();
+        replaceNormal(builder, normal);
+        this.finish = { roughness: finishedRoughness, surfaceNormal, rainGloss: wet.rainGloss };
+    }
+
+    lightingModel(flags?: ConstructorParameters<typeof PhysicalLightingModel>): PhysicalLightingModel {
+        return new SurfaceLightingModel(this.shared, this.finished(), this.translucency, flags);
+    }
+
+    /** The lit colour with caustics and the floor's mirror over it, then the haze before it. */
+    output(outputNode: Node<'vec4'>): Node<'vec4'> {
+        const { shared } = this;
+        const finish = this.finished();
+        let color: Node<'vec3'> = outputNode.rgb;
+        if (this.caustics) color = withCaustics(shared, this.caustics, color);
+        if (this.reflection) color = withReflection(shared, this.reflection, finish.roughness, color);
+        this.finish = null;
+        this.solidMix = null;
+        return vec4(applyAtmosphericFog(shared, color, positionWorld), outputNode.a);
+    }
+
+    private finished(): Finish {
+        if (!this.finish) throw new Error('A surface was lit before its variants were set up');
+        return this.finish;
+    }
+}
+
+/**
+ * Leaves and fronds lean and stir with the wind where it reaches them, more the higher they stand above their
+ * floor, leaning further as each gust front sweeps through them and as hard as the weather blows (`u_weather.w`).
+ * `sway` is how far, in metres, the highest parts go.
+ */
+const swaying = (shared: SharedUniforms, sway: Node<'float'>): Node<'vec3'> => {
+    const { u_time, u_weather } = shared;
+    const at = modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz.toVar();
+    const exposure = airChannel(shared, at.xz, channels.wind).toVar();
+    const height = at.y.sub(floorPlane).max(0);
+    const reach = sway
+        .mul(exposure)
+        .mul(clamp(height.div(6), 0.12, 1))
+        .mul(clamp(u_weather.w, 0.3, 2.5))
+        .toVar();
+    const gust = windGustAt(shared, at.xz).toVar();
+    // Each tree and frond answers at its own phase, so the canopy ripples rather than moving as one.
+    const stir = dot(at, vec3(0.73, 0.31, 0.57)).toVar();
+    const lean = gust
+        .mul(0.75)
+        .add(0.25)
+        .add(sin(u_time.mul(1.1).add(stir)).mul(0.18));
+    const flutter = vec3(
+        sin(u_time.mul(3.7).add(stir.mul(5))),
+        sin(u_time.mul(4.3).add(stir.mul(3))).mul(0.5),
+        cos(u_time.mul(3.1).add(stir.mul(4))),
+    );
+    const leaning = vec3(u_weather.x, 0, u_weather.y).mul(reach.mul(lean));
+    const moved = positionLocal.add(leaning).add(flutter.mul(reach.mul(gust.mul(0.3).add(0.12))));
+    return select(exposure.greaterThan(0.01), moved, positionLocal);
+};
+
+/**
+ * How a wave of the pool's swell (see `waveSlope` in the water) moves the water at its surface: `y` up and down
+ * by its height, `xz` to and fro along its heading a quarter turn behind, as each bit of water circles under it.
+ */
+const swellMotion = (
+    shared: SharedUniforms,
+    position: Node<'vec2'>,
+    direction: Vec2Value,
+    frequency: number,
+    amplitude: number,
+): Node<'vec3'> => {
+    const [x, z] = unit(direction);
+    const phase = dot(position, vec2(x, z))
+        .mul(frequency)
+        .add(shared.u_time.mul(0.5 * Math.sqrt(9.81 * frequency)))
+        .toVar();
+    return vec3(cos(phase).mul(x), sin(phase), cos(phase).mul(z)).mul(amplitude);
+};
+
+type Vec2Value = [number, number];
+
+const unit = ([x, z]: Vec2Value): Vec2Value => {
+    const length = Math.hypot(x, z);
+    return [x / length, z / length];
+};
+
+/**
+ * Toys left in a pool ride its water. Every point goes where the water under it goes, so a toy heaves on the
+ * swell, tips as a crest passes beneath it, sways to and fro with the water's own circling under each wave,
+ * rocks on the rings of a splash nearby, and wanders as the pool's skin creeps slowly about. All of it is far
+ * longer than a toy, so each one moves nearly whole, as a floating thing does.
+ */
+const afloat = (shared: SharedUniforms): Node<'vec3'> => {
+    const { u_time } = shared;
+    const at = modelWorldMatrix.mul(vec4(positionLocal, 1)).xz.toVar();
+    // The swell the water's surface shows, with the same slow warp of its crests.
+    const warped = at
+        .add(vec2(sin(at.y.mul(0.63).add(u_time.mul(0.21))), cos(at.x.mul(0.71).sub(u_time.mul(0.17)))).mul(0.22))
+        .toVar();
+    const swell = swellMotion(shared, warped, [1, 0.3], 1.7, 0.014)
+        .add(swellMotion(shared, warped, [-0.4, 1], 2.6, 0.011))
+        .add(swellMotion(shared, at, [0.7, -0.8], 4.3, 0.007));
+    // A drift of a few centimetres, over a minute or two, as warm water turns over in a still hall.
+    const drift = u_time.mul(0.05).toVar();
+    const wander = vec2(
+        sin(drift.mul(1.3).add(at.y.mul(0.04))).add(sin(drift.mul(2.9).add(1.7)).mul(0.5)),
+        cos(drift.mul(1.1).add(at.x.mul(0.04))).add(cos(drift.mul(2.3).add(0.4)).mul(0.5)),
+    ).mul(0.045);
+    return positionLocal.add(swell.mul(1.6)).add(vec3(wander.x, rippleHeight(shared, at).mul(2.5), wander.y));
+};
+
+/**
+ * Light focused by water over the floor: the caustics' network on what lies under the water, and the bands of
+ * focused light and shadow that ripples and churn overhead sweep across it, stronger the deeper it lies.
+ */
+const withCaustics = (shared: SharedUniforms, caustics: Caustics, color: Node<'vec3'>): Node<'vec3'> => {
+    const { intensity, waterLevel } = caustics;
+    const height = positionWorld.y.sub(floorPlane).toVar();
+    const submerged = smoothstep(waterLevel.sub(0.02), waterLevel.sub(0.35), height).toVar();
+    const at = positionWorld.xz.mul(0.55).toVar();
+    const first = causticPattern(at, shared.u_time.mul(0.6)).toVar();
+    const second = causticPattern(at.add(vec2(0.37, 0.11)), shared.u_time.mul(0.6).add(1.3)).toVar();
+    const network = vec3(first.mul(0.9), first.add(second).mul(0.5), second.mul(1.1));
+    const lit = color.add(diffuseColor.rgb.mul(network).mul(intensity).mul(submerged));
+    const depthBelow = clamp(waterLevel.sub(height).mul(1.2), 0, 1.5);
+    const focus = waterDisturbance(shared, positionWorld.xz).z.mul(depthBelow).mul(submerged);
+    return lit.mul(clamp(focus.mul(intensity).mul(0.9), -0.45, 1.2).add(1));
+};
+
+/**
+ * The floor's mirror (see `PlanarReflection`), stronger at a glancing look and on glossier floors, drawn only on
+ * the plane it was rendered for: floors on other levels would show it in the wrong place.
+ */
+const withReflection = (
+    shared: SharedUniforms,
+    intensity: Node<'float'>,
+    surfaceRoughness: Node<'float'>,
+    color: Node<'vec3'>,
+): Node<'vec3'> => {
+    const facing = clamp(dot(normalView, normalize(positionView.negate())), 0, 1);
+    const fresnel = pow(facing.oneMinus(), 5).mul(0.96).add(0.04);
+    const projected = shared.u_reflectionMatrix.mul(vec4(positionWorld, 1)).toVar();
+    const at = projected.xy.div(projected.w).add(normalWorld.xz.mul(0.04)).toVar();
+    // Render targets are read with v running down the image.
+    const reflection = shared.u_reflectionMap.sample(vec2(at.x, at.y.oneMinus())).level(surfaceRoughness.mul(9)).rgb;
+    const gloss = pow(clamp(surfaceRoughness.oneMinus(), 0, 1), 2);
+    const onPlane = smoothstep(0.2, 0.6, abs(positionWorld.y.sub(shared.u_reflectionHeight))).oneMinus();
+    const amount = clamp(
+        fresnel.mul(gloss).mul(intensity).mul(shared.u_reflectionIntensity).mul(onPlane).mul(1.6),
+        0,
+        1,
+    );
+    return mix(color, reflection, amount);
+};
+
+/** A lit surface of the world: three.js's standard material with all that {@link Surface} adds. */
+export class SurfaceMaterial extends MeshStandardNodeMaterial {
+    private readonly surface: Surface;
+    /** What its shader reads of this material in particular. */
+    readonly surfaceSettings: SurfaceSettings;
+
+    constructor(spec: StandardSpec, shared: SharedUniforms) {
+        super();
+        this.surface = new Surface(spec, shared);
+        this.surfaceSettings = this.surface.settings;
+        this.positionNode = this.surface.position(this);
+    }
+
+    customProgramCacheKey(): string {
+        return `${super.customProgramCacheKey()}:${this.surface.programKey}`;
+    }
+
+    setupDiffuseColor(builder: NodeBuilder): void {
+        super.setupDiffuseColor(builder);
+        this.surface.colour();
+    }
+
+    setupVariants(builder: NodeBuilder): void {
+        super.setupVariants(builder);
+        this.surface.variants(builder, baseNormalOf(builder));
+        this.setupSpecular();
+        diffuseContribution.assign(diffuseColor.rgb.mul(metalness.oneMinus()));
+    }
+
+    setupLightingModel(): PhysicalLightingModel {
+        return this.surface.lightingModel();
+    }
+
+    setupOutput(builder: NodeBuilder, outputNode: Node): Node {
+        return super.setupOutput(builder, this.surface.output(nodeOf<'vec4'>(outputNode, 'The lit colour')));
+    }
+}
+
+/** A lit surface with a clear coat or an iridescent film: three.js's physical material with all {@link Surface} adds. */
+export class PhysicalSurfaceMaterial extends MeshPhysicalNodeMaterial {
+    private readonly surface: Surface;
+    /** What its shader reads of this material in particular. */
+    readonly surfaceSettings: SurfaceSettings;
+
+    constructor(spec: StandardSpec, shared: SharedUniforms) {
+        super();
+        this.surface = new Surface(spec, shared);
+        this.surfaceSettings = this.surface.settings;
+        this.positionNode = this.surface.position(this);
+    }
+
+    customProgramCacheKey(): string {
+        return `${super.customProgramCacheKey()}:${this.surface.programKey}`;
+    }
+
+    setupDiffuseColor(builder: NodeBuilder): void {
+        super.setupDiffuseColor(builder);
+        this.surface.colour();
+    }
+
+    setupVariants(builder: NodeBuilder): void {
+        super.setupVariants(builder);
+        this.surface.variants(builder, baseNormalOf(builder));
+        this.setupSpecular();
+        diffuseContribution.assign(diffuseColor.rgb.mul(metalness.oneMinus()));
+    }
+
+    setupLightingModel(): PhysicalLightingModel {
+        return this.surface.lightingModel([
+            this.useClearcoat,
+            this.useSheen,
+            this.useIridescence,
+            this.useAnisotropy,
+            this.useTransmission,
+            this.useDispersion,
+            this.useRetroreflection,
+            this.useDiffuseRoughness,
+        ]);
+    }
+
+    setupOutput(builder: NodeBuilder, outputNode: Node): Node {
+        return super.setupOutput(builder, this.surface.output(nodeOf<'vec4'>(outputNode, 'The lit colour')));
+    }
+}
+
+/** The normal three.js would light the surface with: its normal map over its geometry, in view space. */
+
+/** The parameters three.js's unlit material takes. */
+type BasicParameters = ConstructorParameters<typeof MeshBasicNodeMaterial>[0];
+
+/**
+ * An unlit surface of the world, such as a lamp's glowing shade, a window's daylight or a pool's water, in the
+ * haze before it. A `fan` face turns its blades over its glow.
+ */
+export class HazedMaterial extends MeshBasicNodeMaterial {
+    constructor(
+        private readonly shared: SharedUniforms,
+        parameters: BasicParameters = {},
+        private readonly fan = false,
+    ) {
+        super(parameters);
+    }
+
+    customProgramCacheKey(): string {
+        return `${super.customProgramCacheKey()}:${this.fan ? 'fan' : ''}`;
+    }
+
+    setupDiffuseColor(builder: NodeBuilder): void {
+        super.setupDiffuseColor(builder);
+        if (!this.fan) return;
+
+        const offset = uv().sub(0.5).toVar();
+        const open = fanOpening(this.shared, length(offset).mul(2), atan(offset.y, offset.x));
+        diffuseColor.assign(vec4(mix(vec3(0.006), diffuseColor.rgb, open), diffuseColor.a));
+    }
+
+    setupOutput(builder: NodeBuilder, outputNode: Node): Node {
+        const output = nodeOf<'vec4'>(outputNode, 'The glow');
+        return super.setupOutput(builder, vec4(applyAtmosphericFog(this.shared, output.rgb, positionWorld), output.a));
+    }
+}

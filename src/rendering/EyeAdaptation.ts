@@ -1,14 +1,35 @@
 import {
+    exp,
+    Fn,
+    float,
+    int,
+    ivec2,
+    length,
+    log,
+    max,
+    min,
+    mix,
+    pow,
+    select,
+    smoothstep,
+    texture,
+    textureLoad,
+    uniform,
+    uv,
+    vec2,
+    vec4,
+} from 'three/tsl';
+import {
     HalfFloatType,
+    MeshBasicNodeMaterial,
     NearestFilter,
-    NoBlending,
-    ShaderMaterial,
-    type Vector2,
-    type WebGLRenderer,
-    WebGLRenderTarget,
-} from 'three';
-import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    type Node,
+    QuadMesh,
+    RenderTarget,
+    type Texture,
+    type WebGPURenderer,
+} from 'three/webgpu';
+import { namedLoop } from '../materials/nodes/namedLoop';
 
 /**
  * How the eye copes with glare and with the dark. Each place sets its own exposure; where the view is
@@ -38,194 +59,119 @@ export const eyeConfig = {
 /** The meter's grid: the view is metered in this many cells a side, each from a 4×4 grid of samples. */
 const cells = 16;
 
-const vertexShader = `
-varying vec2 vUv;
-void main() {
-    vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}`;
-
-/**
- * Each cell's mean luminance, weighted towards the middle of the view as a camera's meter is, with the
- * weights' sum alongside so the cells can be averaged in turn. A plain mean, not a mean of logarithms: it
- * is the bright part of a view that dazzles, and a log mean would all but ignore a sunlit floor.
- */
-const meterFragment = `
-uniform sampler2D tDiffuse;
-void main() {
-    vec2 cell = floor(gl_FragCoord.xy);
-    float total = 0.0;
-    float weights = 0.0;
-    for (int j = 0; j < 4; j++) {
-        for (int i = 0; i < 4; i++) {
-            vec2 uv = (cell + (vec2(float(i), float(j)) + 0.5) / 4.0) / ${cells}.0;
-            float luminance = dot(texture2D(tDiffuse, uv).rgb, vec3(0.2126, 0.7152, 0.0722));
-            float weight = 1.0 - 0.6 * smoothstep(0.15, 0.55, length(uv - 0.5));
-            total += min(luminance, 16.0) * weight;
-            weights += weight;
-        }
-    }
-    gl_FragColor = vec4(total / weights, weights, 0.0, 1.0);
-}`;
-
-/** The logarithm of the view's mean luminance, eased from the last frame's at the eye's pace. */
-const adaptFragment = `
-uniform sampler2D tMeter;
-uniform sampler2D tPrevious;
-uniform float u_deltaTime;
-uniform float u_closing;
-uniform float u_opening;
-uniform bool u_first;
-void main() {
-    float total = 0.0;
-    float weights = 0.0;
-    for (int j = 0; j < ${cells}; j++) {
-        for (int i = 0; i < ${cells}; i++) {
-            vec2 cell = texelFetch(tMeter, ivec2(i, j), 0).rg;
-            total += cell.x * cell.y;
-            weights += cell.y;
-        }
-    }
-    float measured = log(total / max(weights, 1e-3) + 1e-4);
-    float previous = texelFetch(tPrevious, ivec2(0), 0).r;
-    float rate = measured > previous ? u_closing : u_opening;
-    float blend = u_first ? 1.0 : 1.0 - exp(-rate * u_deltaTime);
-    gl_FragColor = vec4(mix(previous, measured, blend), 0.0, 0.0, 1.0);
-}`;
-
-/** The view, stopped down by as much as the eye has closed, or opened up by as much as it has opened. */
-const applyFragment = `
-uniform sampler2D tDiffuse;
-uniform sampler2D tAdapted;
-uniform float u_exposure;
-uniform float u_comfort;
-uniform float u_give;
-uniform float u_deepest;
-uniform float u_dusk;
-uniform float u_adjust;
-uniform float u_widest;
-varying vec2 vUv;
-void main() {
-    float seen = exp(texelFetch(tAdapted, ivec2(0), 0).r) * u_exposure;
-    float stop = seen > u_comfort
-        ? max(pow(u_comfort / seen, u_give), u_deepest)
-        : min(pow(u_dusk / min(seen, u_dusk), u_adjust), u_widest);
-    vec4 texel = texture2D(tDiffuse, vUv);
-    gl_FragColor = vec4(texel.rgb * stop, texel.a);
-}`;
-
-const quadMaterial = (fragmentShader: string, uniforms: ShaderMaterial['uniforms']) =>
-    new ShaderMaterial({
-        uniforms,
-        vertexShader,
-        fragmentShader,
-        blending: NoBlending,
-        depthTest: false,
-        depthWrite: false,
-    });
-
 const smallTarget = (size: number) =>
-    new WebGLRenderTarget(size, size, {
+    new RenderTarget(size, size, {
         type: HalfFloatType,
         minFilter: NearestFilter,
         magFilter: NearestFilter,
         depthBuffer: false,
     });
 
+const luminanceOf = (colour: Node<'vec4'>) => colour.r.mul(0.2126).add(colour.g.mul(0.7152)).add(colour.b.mul(0.0722));
+
 /**
  * Meters the HDR view and stops it down where it is glaring (see {@link eyeConfig}), all on the GPU: the
  * view is metered into a small grid, the grid averaged into one texel that eases towards it frame by
- * frame, and that texel scales the view. Bloom and tone mapping after it see the stopped-down light.
+ * frame, and that texel scales the view. It meters the frame before, which the eye's easing hides.
  */
-export class EyeAdaptationPass extends Pass {
+export class EyeAdaptation {
     private readonly meter = smallTarget(cells);
     private adapted = smallTarget(1);
     private previous = smallTarget(1);
-    private first = true;
-    private readonly meterQuad = new FullScreenQuad(quadMaterial(meterFragment, { tDiffuse: { value: null } }));
-    private readonly adaptQuad = new FullScreenQuad(
-        quadMaterial(adaptFragment, {
-            tMeter: { value: this.meter.texture },
-            tPrevious: { value: null },
-            u_deltaTime: { value: 0 },
-            u_closing: { value: eyeConfig.closing },
-            u_opening: { value: eyeConfig.opening },
-            u_first: { value: true },
-        }),
-    );
-    private readonly applyQuad = new FullScreenQuad(
-        quadMaterial(applyFragment, {
-            tDiffuse: { value: null },
-            tAdapted: { value: null },
-            u_exposure: { value: 1 },
-            u_comfort: { value: eyeConfig.comfort },
-            u_give: { value: eyeConfig.give },
-            u_deepest: { value: eyeConfig.deepest },
-            u_dusk: { value: eyeConfig.dusk },
-            u_adjust: { value: eyeConfig.adjust },
-            u_widest: { value: eyeConfig.widest },
-        }),
-    );
+    private readonly view = texture(this.meter.texture);
+    private readonly previousTexel = texture(this.previous.texture);
+    private readonly adaptedTexel = texture(this.adapted.texture);
+    private readonly deltaTime = uniform(0);
+    private readonly first = uniform(1);
+    private readonly meterMaterial = new MeshBasicNodeMaterial();
+    private readonly adaptMaterial = new MeshBasicNodeMaterial();
+    private readonly quad = new QuadMesh(this.meterMaterial);
 
-    override render(
-        renderer: WebGLRenderer,
-        writeBuffer: WebGLRenderTarget,
-        readBuffer: WebGLRenderTarget,
-        deltaTime: number,
-    ): void {
-        (this.meterQuad.material as ShaderMaterial).uniforms.tDiffuse.value = readBuffer.texture;
+    /**
+     * The factor the view is scaled by: below 1 where the eye has closed against glare, above 1 where it
+     * has opened in the dark.
+     * @param exposure The place's exposure, which the eye's comfort is reckoned after.
+     */
+    stop(exposure: Node<'float'>): Node<'float'> {
+        const seen = exp(textureLoad(this.adaptedTexel, ivec2(0, 0)).r).mul(exposure);
+        const closed = max(pow(float(eyeConfig.comfort).div(seen), eyeConfig.give), eyeConfig.deepest);
+        const opened = min(
+            pow(float(eyeConfig.dusk).div(min(seen, eyeConfig.dusk)), eyeConfig.adjust),
+            eyeConfig.widest,
+        );
+        return select(seen.greaterThan(eyeConfig.comfort), closed, opened);
+    }
+
+    /**
+     * Each cell's mean luminance, weighted towards the middle of the view as a camera's meter is, with the
+     * weights' sum alongside so the cells can be averaged in turn. A plain mean, not a mean of logarithms:
+     * it is the bright part of a view that dazzles, and a log mean would all but ignore a sunlit floor.
+     */
+    private meterOf(scene: Texture): Node<'vec4'> {
+        const source = texture(scene);
+        return Fn(() => {
+            const cell = uv().mul(cells).floor();
+            const total = float(0).toVar();
+            const weights = float(0).toVar();
+            namedLoop('row', { start: 0, end: 4 }, (j) => {
+                namedLoop('column', { start: 0, end: 4 }, (i) => {
+                    const at = cell.add(vec2(float(i), float(j)).add(0.5).div(4)).div(cells);
+                    const luminance = luminanceOf(source.sample(at).level(float(0)));
+                    const weight = float(1).sub(smoothstep(0.15, 0.55, length(at.sub(0.5))).mul(0.6));
+                    total.addAssign(min(luminance, 16).mul(weight));
+                    weights.addAssign(weight);
+                });
+            });
+            return vec4(total.div(weights), weights, 0, 1);
+        })();
+    }
+
+    /** The logarithm of the view's mean luminance, eased from the last frame's at the eye's pace. */
+    private adapting(): Node<'vec4'> {
+        return Fn(() => {
+            const total = float(0).toVar();
+            const weights = float(0).toVar();
+            namedLoop('row', { start: 0, end: cells }, (j) => {
+                namedLoop('column', { start: 0, end: cells }, (i) => {
+                    const cell = textureLoad(this.view, ivec2(i, j));
+                    total.addAssign(cell.r.mul(cell.g));
+                    weights.addAssign(cell.g);
+                });
+            });
+            const measured = log(total.div(max(weights, 1e-3)).add(1e-4));
+            const previous = textureLoad(this.previousTexel, ivec2(int(0), int(0))).r;
+            const rate = select(measured.greaterThan(previous), eyeConfig.closing, eyeConfig.opening);
+            const blend = mix(float(1).sub(exp(rate.negate().mul(this.deltaTime))), float(1), this.first);
+            return vec4(mix(previous, measured, blend), 0, 0, 1);
+        })();
+    }
+
+    /** Meters `scene` and eases the eye towards it over `deltaTime` seconds. */
+    update(renderer: WebGPURenderer, scene: Texture, deltaTime: number): void {
+        if (this.meterMaterial.fragmentNode === null) {
+            this.meterMaterial.fragmentNode = this.meterOf(scene);
+            this.adaptMaterial.fragmentNode = this.adapting();
+        }
+
+        const target = renderer.getRenderTarget();
+        this.quad.material = this.meterMaterial;
         renderer.setRenderTarget(this.meter);
-        this.meterQuad.render(renderer);
+        this.quad.render(renderer);
 
         [this.adapted, this.previous] = [this.previous, this.adapted];
-        const adapt = (this.adaptQuad.material as ShaderMaterial).uniforms;
-        adapt.tPrevious.value = this.previous.texture;
-        adapt.u_deltaTime.value = Math.min(deltaTime, 0.1);
-        adapt.u_first.value = this.first;
-        this.first = false;
+        this.previousTexel.value = this.previous.texture;
+        this.adaptedTexel.value = this.adapted.texture;
+        this.deltaTime.value = Math.min(deltaTime, 0.1);
+        this.quad.material = this.adaptMaterial;
         renderer.setRenderTarget(this.adapted);
-        this.adaptQuad.render(renderer);
-
-        const apply = (this.applyQuad.material as ShaderMaterial).uniforms;
-        apply.tDiffuse.value = readBuffer.texture;
-        apply.tAdapted.value = this.adapted.texture;
-        apply.u_exposure.value = renderer.toneMappingExposure;
-        renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
-        this.applyQuad.render(renderer);
+        this.quad.render(renderer);
+        this.first.value = 0;
+        renderer.setRenderTarget(target);
     }
 
-    override dispose(): void {
+    dispose(): void {
         for (const target of [this.meter, this.adapted, this.previous]) target.dispose();
-        for (const quad of [this.meterQuad, this.adaptQuad, this.applyQuad]) {
-            quad.material.dispose();
-            quad.dispose();
-        }
-    }
-}
-
-/**
- * Bloom from what outshines `threshold`, by how far it does, eased in over a soft knee `knee` wide.
- * three.js's bloom spreads the whole of every pixel past its threshold, so a broad floor just over it
- * veils the view as brightly as a lamp would; here only the excess glows, so a lamp or a glint halos
- * and a bright floor barely does.
- */
-export class GlareBloomPass extends UnrealBloomPass {
-    constructor(resolution: Vector2, strength: number, radius: number, threshold: number, knee: number) {
-        super(resolution, strength, radius, threshold);
-        this.materialHighPassFilter.uniforms.smoothWidth.value = knee;
-        this.materialHighPassFilter.fragmentShader = `
-uniform sampler2D tDiffuse;
-uniform float luminosityThreshold;
-uniform float smoothWidth;
-varying vec2 vUv;
-void main() {
-    vec3 color = texture2D(tDiffuse, vUv).rgb;
-    float luminance = dot(color, vec3(0.2126, 0.7152, 0.0722));
-    float over = luminance - luminosityThreshold;
-    float eased = clamp(over + smoothWidth, 0.0, 2.0 * smoothWidth);
-    float excess = max(over, eased * eased / (4.0 * smoothWidth));
-    gl_FragColor = vec4(color * (excess / max(luminance, 1e-4)), 1.0);
-}`;
-        this.materialHighPassFilter.needsUpdate = true;
+        this.meterMaterial.dispose();
+        this.adaptMaterial.dispose();
     }
 }

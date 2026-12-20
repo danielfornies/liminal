@@ -1,0 +1,149 @@
+import {
+    cameraPosition,
+    clamp,
+    dot,
+    exp,
+    float,
+    floor,
+    int,
+    ivec2,
+    length,
+    max,
+    mix,
+    mod,
+    select,
+    smoothstep,
+    vec3,
+    vec4,
+} from 'three/tsl';
+import type { Node } from 'three/webgpu';
+import { channels, gpuChannel, particleChannels } from '../../rendering/atmosphere/atmosphereBlend';
+import { lightFieldConfig } from '../../rendering/lightField/bake';
+import { weatheredAir } from '../../rendering/weather/weatherAir';
+import type { SharedUniforms } from '../sharedUniforms';
+import { namedLoop } from './namedLoop';
+
+const luminance = vec3(0.2126, 0.7152, 0.0722);
+
+/** The floor plane of the chunk whose cells hold `position`: each chunk is baked from its own floor up. */
+export const lightFieldLevel = (shared: SharedUniforms, position: Node<'vec2'>): Node<'float'> => {
+    const { slots } = lightFieldConfig;
+    const chunk = shared.u_lightFieldSpan.x.div(slots);
+    // mod() can round up to the slot count itself; never read past the levels.
+    const slot = ivec2(clamp(mod(floor(position.div(chunk)), slots), 0, slots - 1)).toVar();
+    return shared.u_lightFieldLevels.element(slot.x.add(slot.y.mul(slots)));
+};
+
+/** The light field at a world position: fixture light in rgb, the factor on the ambient fill in a. */
+export const sampleLightField = (shared: SharedUniforms, position: Node<'vec3'>): Node<'vec4'> => {
+    const span = shared.u_lightFieldSpan;
+    const coordinates = vec3(
+        position.x.div(span.x),
+        position.y.sub(lightFieldLevel(shared, position.xz)).sub(span.y).div(span.z),
+        position.z.div(span.x),
+    );
+    const texel = shared.u_lightField.sample(coordinates).level(float(0)).toVar();
+    return vec4(texel.rgb.mul(texel.rgb).mul(span.w).mul(shared.u_lightFieldStrength), texel.a.mul(2));
+};
+
+/** Where a world point falls in the atmosphere map. */
+const airCoordinates = (shared: SharedUniforms, position: Node<'vec2'>): Node<'vec2'> =>
+    position.sub(shared.u_atmosphereWindow.xy).div(shared.u_atmosphereWindow.z);
+
+/** Layer `layer` of the atmosphere map at a world point, as it lies in the map, unweathered. */
+const rawLayer = (shared: SharedUniforms, position: Node<'vec2'>, layer: number): Node<'vec4'> =>
+    shared.u_atmosphere.sample(airCoordinates(shared, position)).depth(int(layer)).level(float(0));
+
+/** Component `index` of a vector: 0 x, 1 y, 2 z, 3 w. */
+export const componentOf = (vector: Node<'vec4'>, index: number): Node<'float'> =>
+    [vector.x, vector.y, vector.z, vector.w][index];
+
+/** A channel of the atmosphere map at a world point, as it lies in the map. */
+export const airChannel = (shared: SharedUniforms, position: Node<'vec2'>, channel: number): Node<'float'> => {
+    const { layer, component } = gpuChannel(channel);
+    return componentOf(rawLayer(shared, position, layer), component);
+};
+
+/** How open to the sky a world point is, from 0 under a roof to 1 out in the weather. */
+export const openAt = (shared: SharedUniforms, position: Node<'vec2'>): Node<'float'> =>
+    airChannel(shared, position, channels.open);
+
+/**
+ * Layer `layer` of the air at a world point (see `channels` in atmosphereBlend.ts): 0 sky fill and
+ * environment, 1 ground fill and reflection, 2 sun and exposure, 3 fog colour and density, 4 zenith and stars,
+ * 5 onwards how thick each kind of particle hangs (`particleChannels`). The first four take the weather, as
+ * far as the place is open to the sky (`weatherAir.ts`).
+ */
+export const atmosphereLayer = (shared: SharedUniforms, position: Node<'vec2'>, layer: number): Node<'vec4'> => {
+    const air = rawLayer(shared, position, layer);
+    if (layer > 3) return air;
+
+    const open = openAt(shared, position).toVar();
+    const fill = layer === 3 ? select(open.greaterThan(0), rawLayer(shared, position, 0).rgb, vec3(0)) : vec3(0);
+    return weatheredAir(shared, air, layer, open, position, fill);
+};
+
+/** How thick the rain hangs at a world point, for the drops that ring puddles and pools. */
+export const rainAt = (shared: SharedUniforms, position: Node<'vec2'>): Node<'float'> => {
+    const { layer, component } = gpuChannel(particleChannels.rain);
+    return componentOf(atmosphereLayer(shared, position, layer), component);
+};
+
+/**
+ * How brightly the haze at `position` is lit, as a factor on its colour: dark in an unlit wing, glowing
+ * under working lights. Far off, past the chunks the light field holds, the haze keeps its own colour.
+ */
+export const hazeLight = (shared: SharedUniforms, position: Node<'vec3'>, distanceFromEye: Node<'float'>) => {
+    const field = sampleLightField(shared, position).toVar();
+    const lit = clamp(field.a.add(dot(field.rgb, luminance).mul(0.12)), 0.07, 1.05);
+    return mix(lit, 1, smoothstep(40, 64, distanceFromEye));
+};
+
+/**
+ * What is left of something glowing `depth` metres in front of the eye after the haze where the player stands:
+ * 1 close by, falling as exponential-squared fog does. For glowing air and particles, which are added over the
+ * scene and so are fogged by fading rather than by the haze's own colour.
+ */
+export const fadeIntoHaze = (shared: SharedUniforms, depth: Node<'float'>): Node<'float'> => {
+    const optical = shared.u_fogDensity.mul(depth);
+    return exp(optical.mul(optical).negate());
+};
+
+/** Stretches of the view ray the haze is marched through. */
+const fogSteps = 6;
+
+/**
+ * The haze between the eye and `position`, marched through every place the ray crosses: each stretch
+ * dims what lies behind it and adds its own lit haze, so looking from a dark street into a sandstorm
+ * shows the street's night first and the desert's glow beyond. Mist out in the weather is lit by the sky
+ * as well as the lamps (`u_weatherGlow`), so fog in a dark wood is a pale wall rather than a black one.
+ */
+export const applyAtmosphericFog = (
+    shared: SharedUniforms,
+    color: Node<'vec3'>,
+    position: Node<'vec3'>,
+): Node<'vec3'> => {
+    const ray = position.sub(cameraPosition).toVar();
+    const rayLength = length(ray).toVar();
+    const stepLength = rayLength.div(fogSteps);
+    const opticalDepth = float(0).toVar();
+    const transmittance = float(1).toVar();
+    const scattered = vec3(0).toVar();
+    namedLoop('fogStep', { start: 0, end: fogSteps }, (i) => {
+        const along = float(i).add(0.5).div(fogSteps);
+        const point = cameraPosition.add(ray.mul(along)).toVar();
+        const fog = atmosphereLayer(shared, point.xz, 3).toVar();
+        const thinning = exp(max(point.y.sub(shared.u_hazeBase).sub(4), 0).negate().mul(shared.u_atmosphereWindow.w));
+        opticalDepth.addAssign(fog.a.mul(thinning).mul(stepLength));
+        // Squared depth, as exponential-squared fog: clear near the eye, closing in quickly beyond.
+        const remaining = exp(opticalDepth.mul(opticalDepth).negate()).toVar();
+        const lit = mix(
+            hazeLight(shared, point, rayLength.mul(along)),
+            1,
+            shared.u_weatherGlow.mul(openAt(shared, point.xz)),
+        );
+        scattered.addAssign(transmittance.sub(remaining).mul(fog.rgb).mul(lit));
+        transmittance.assign(remaining);
+    });
+    return color.mul(transmittance).add(scattered);
+};

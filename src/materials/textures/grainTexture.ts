@@ -40,7 +40,7 @@ const slopesOf = (height: Float32Array, size: number): [Float32Array, Float32Arr
  * The fine grain and broad mottling every lit surface has close to, as one tiling image of linear data, each
  * channel centred on 128 and averaging to it, so its smaller mipmaps fade to no change at all. Red and green
  * are the slope of a fine relief along `u` and `v`, blue a speckle of the surface's colour, and alpha a
- * mottling broad enough to be read from a sample many times coarser (see `grain.frag.glsl`).
+ * mottling broad enough to be read from a sample many times coarser (see `materials/nodes/grain.ts`).
  */
 export const grainImage = (size = 512): PixelImage => {
     const noise = new PeriodicNoise(grainSeed);

@@ -1,0 +1,493 @@
+import {
+    abs,
+    atan,
+    BRDF_GGX,
+    Break,
+    Continue,
+    clamp,
+    cross,
+    dot,
+    exp,
+    Fn,
+    float,
+    floor,
+    fract,
+    If,
+    inverseSqrt,
+    length,
+    max,
+    min,
+    mix,
+    normalize,
+    roughness,
+    select,
+    smoothstep,
+    specularColorBlended,
+    specularF90,
+    sqrt,
+    step,
+    vec2,
+    vec3,
+} from 'three/tsl';
+import type { Node } from 'three/webgpu';
+import { pointReachTile } from '../../rendering/PointReach';
+import { type SharedUniforms, spotCount } from '../sharedUniforms';
+import { lightFieldLevel, sampleLightField } from './air';
+import { causticPattern } from './caustics';
+import { fanOpening } from './fan';
+import { namedLoop } from './namedLoop';
+import { nodeOf } from './nodeOf';
+import { wallsBetween } from './walls';
+import { worldToView } from './wetness';
+
+/**
+ * How far below the ceiling of the storey under `to` a light passing from `from` travels, from 1 on the floor's
+ * storey to 0 a storey up: the walls stand on the floor under the surface, so light passing above them, on an
+ * upper storey, is not stopped.
+ */
+const withinStorey = (shared: SharedUniforms, from: Node<'vec3'>, to: Node<'vec3'>): Node<'float'> => {
+    const level = lightFieldLevel(shared, to.xz);
+    return smoothstep(level.add(2.2), level.add(3.4), min(from.y, to.y)).oneMinus();
+};
+
+/**
+ * How much of a spot's light, leaving `from`, reaches the surface at `position` (facing `normal`) past the
+ * walls between them (see `wallsBetween`): 1 in the open, 0 behind a wall.
+ */
+const spotReach = (
+    shared: SharedUniforms,
+    from: Node<'vec3'>,
+    position: Node<'vec3'>,
+    normal: Node<'vec3'>,
+    margin: number,
+    maxSteps: number,
+): Node<'float'> =>
+    Fn(() => {
+        const to = position.add(normal.mul(0.2)).toVar();
+        const low = withinStorey(shared, from, to).toVar();
+        const reach = float(1).toVar();
+        If(low.greaterThan(0), () => {
+            reach.assign(low.mul(wallsBetween(shared, from.xz, to.xz, margin, maxSteps)).oneMinus());
+        });
+        return reach;
+    })();
+
+/**
+ * `spotReach` for point light `index` at `from`, looked up in that light's tile of `u_pointReach`, where the
+ * walls around it were marched once a texel, instead of marched again for every pixel it lights.
+ */
+export const pointReach = (
+    shared: SharedUniforms,
+    index: number,
+    from: Node<'vec3'>,
+    position: Node<'vec3'>,
+    normal: Node<'vec3'>,
+): Node<'float'> =>
+    Fn(() => {
+        const to = position.add(normal.mul(0.2)).toVar();
+        const low = withinStorey(shared, from, to).toVar();
+        const reach = float(1).toVar();
+        If(low.greaterThan(0), () => {
+            const tile = shared.u_pointReachTiles.element(index).toVar();
+            If(tile.w.lessThanEqual(0), () => {
+                reach.assign(low.mul(wallsBetween(shared, from.xz, to.xz, 0.4, 24)).oneMinus());
+            }).Else(() => {
+                const inset = 0.5 / pointReachTile;
+                const local = clamp(to.xz.sub(tile.xy).div(tile.z.mul(2)).add(0.5), inset, 1 - inset);
+                const corner = vec2(index % 4, Math.floor(index / 4));
+                const reached = shared.u_pointReach.sample(corner.add(local).div(vec2(4, 2))).level(float(0)).r;
+                reach.assign(low.mul(reached).oneMinus());
+            });
+        });
+        return reach;
+    })();
+
+/**
+ * How much of the light around a fan's blades take away where they cross its beam: in a lit room the rest of
+ * the light still turns with them, so their shadows read there too, not only in the dark.
+ */
+const fanShadow = 0.62;
+
+/**
+ * A lamp `axis.w` behind a fan of radius `center.w` at `center.xyz`, shining along `axis.xyz` for `extra.x`
+ * metres through blades turned by `extra.y`, their shadows sharp near it and blurring further off. Returns the
+ * light, and multiplies `shade` by what the blades leave of the rest of the light.
+ */
+const spotFan = (
+    shared: SharedUniforms,
+    center: Node<'vec4'>,
+    axis: Node<'vec4'>,
+    extra: Node<'vec4'>,
+    position: Node<'vec3'>,
+    normal: Node<'vec3'>,
+    shade: Node<'float'>,
+): Node<'float'> =>
+    Fn(() => {
+        const lit = float(0).toVar();
+        const offset = position.sub(center.xyz.sub(axis.xyz.mul(axis.w))).toVar();
+        const along = dot(offset, axis.xyz).toVar();
+        const rangeSquared = dot(offset, offset).toVar();
+        const reach = extra.x.add(axis.w).toVar();
+        If(along.greaterThan(axis.w.add(0.02)).and(rangeSquared.lessThanEqual(reach.mul(reach))), () => {
+            // Where the ray from the lamp crossed the fan, from its middle.
+            const crossing = offset.mul(axis.w.div(along)).sub(axis.xyz.mul(axis.w)).toVar();
+            const radius = length(crossing).div(center.w).toVar();
+            If(radius.lessThan(1), () => {
+                const tangent = normalize(
+                    select(
+                        abs(axis.y).greaterThan(0.9),
+                        cross(axis.xyz, vec3(1, 0, 0)),
+                        cross(axis.xyz, vec3(0, 1, 0)),
+                    ),
+                ).toVar();
+                const bitangent = cross(axis.xyz, tangent);
+                const angle = atan(dot(crossing, bitangent), dot(crossing, tangent)).add(extra.y);
+                const beyond = sqrt(rangeSquared).sub(axis.w);
+                const open = mix(
+                    fanOpening(shared, radius, angle),
+                    0.45,
+                    smoothstep(3, extra.x.mul(1.2), beyond).mul(0.35),
+                ).toVar();
+                const facing = max(dot(normal, offset.negate().mul(inverseSqrt(rangeSquared))), 0).toVar();
+                const window = rangeSquared.div(reach.mul(reach)).oneMinus().toVar();
+                const reached = spotReach(
+                    shared,
+                    center.xyz.add(axis.xyz.mul(0.25)),
+                    position,
+                    normal,
+                    0.1,
+                    40,
+                ).toVar();
+                const edge = smoothstep(0.86, 1, radius).oneMinus();
+                shade.mulAssign(
+                    open
+                        .oneMinus()
+                        .mul(edge)
+                        .mul(smoothstep(0, 0.2, facing))
+                        .mul(window)
+                        .mul(reached)
+                        .mul(fanShadow)
+                        .oneMinus(),
+                );
+                lit.assign(open.mul(facing).mul(window).mul(window).div(rangeSquared.add(0.5)).mul(reached));
+            });
+        });
+        return lit;
+    })();
+
+/**
+ * Daylight through an opening `rect` (x0, z0, x1, z1) at height `heights.x`, falling to `heights.y` and sliding
+ * by `heights.zw` for every metre it falls. `glazing` is the panes across and along, and the height of the bars
+ * between them. The patch is sharp near the opening and blurs the further the light falls.
+ */
+const spotShaft = (
+    shared: SharedUniforms,
+    rect: Node<'vec4'>,
+    heights: Node<'vec4'>,
+    glazing: Node<'vec4'>,
+    position: Node<'vec3'>,
+    normal: Node<'vec3'>,
+): Node<'float'> =>
+    Fn(() => {
+        const result = float(0).toVar();
+        const top = heights.x.toVar();
+        const shear = heights.zw.toVar();
+        const facing = dot(normal, normalize(vec3(shear.x.negate(), 1, shear.y.negate()))).toVar();
+        // It carries on below the floor into pools, though not as far as the storey beneath.
+        const between = position.y.lessThanEqual(top.add(0.05)).and(position.y.greaterThanEqual(heights.y.sub(3)));
+        If(between.and(facing.greaterThan(0)), () => {
+            const fall = top.sub(position.y).toVar();
+            const through = position.xz.sub(shear.mul(fall)).toVar();
+            const blur = fall.mul(0.012).add(0.02).toVar();
+            const inside = smoothstep(rect.xy.sub(blur), rect.xy.add(blur), through)
+                .mul(smoothstep(rect.zw.sub(blur), rect.zw.add(blur), through).oneMinus())
+                .toVar();
+            const lit = inside.x.mul(inside.y).toVar();
+            If(lit.greaterThan(0), () => {
+                // The bars' shadows: distance in metres from the nearest bar, past the bars' height above this point.
+                const pane = rect.zw.sub(rect.xy).div(glazing.xy).toVar();
+                const barThrough = position.xz.sub(shear.mul(glazing.z.sub(position.y)));
+                const offBar = abs(fract(barThrough.sub(rect.xy).div(pane).add(0.5)).sub(0.5)).mul(pane);
+                const barBlur = max(glazing.z.sub(position.y), 0).mul(0.01).add(0.01).toVar();
+                const clear = mix(
+                    vec2(1),
+                    smoothstep(vec2(barBlur.negate().add(0.035)), vec2(barBlur.add(0.035)), offBar),
+                    step(vec2(1.5), glazing.xy),
+                ).toVar();
+                const shaded = lit.mul(clear.x).mul(clear.y).mul(facing).toVar();
+                If(shaded.greaterThan(0), () => {
+                    result.assign(
+                        shaded.mul(spotReach(shared, vec3(through.x, top, through.y), position, normal, 0.35, 40)),
+                    );
+                });
+            });
+        });
+        return result;
+    })();
+
+/**
+ * A hooded lamp at `apex.xyz` shining down to `apex.w`: full inside the cone whose slope is `shape.y`, soft out
+ * to `shape.x`, and gone past `shape.z` metres.
+ */
+const spotCone = (
+    shared: SharedUniforms,
+    apex: Node<'vec4'>,
+    shape: Node<'vec4'>,
+    position: Node<'vec3'>,
+    normal: Node<'vec3'>,
+): Node<'float'> =>
+    Fn(() => {
+        const result = float(0).toVar();
+        const offset = position.sub(apex.xyz).toVar();
+        const down = offset.y.negate().toVar();
+        const rangeSquared = dot(offset, offset).toVar();
+        const reachSquared = shape.z.mul(shape.z).toVar();
+        const below = down.greaterThanEqual(0.05).and(position.y.greaterThanEqual(apex.w.sub(0.3)));
+        If(below.and(rangeSquared.lessThanEqual(reachSquared)), () => {
+            const slope = length(offset.xz).div(down);
+            const cone = smoothstep(shape.y, shape.x, slope).oneMinus();
+            const facing = max(dot(normal, offset.negate().mul(inverseSqrt(rangeSquared))), 0);
+            const window = rangeSquared.div(reachSquared).oneMinus().toVar();
+            const lit = cone.mul(facing).mul(window).mul(window).div(rangeSquared.add(0.3)).toVar();
+            If(lit.greaterThan(0), () => {
+                result.assign(lit.mul(spotReach(shared, apex.xyz, position, normal, 0.2, 40)));
+            });
+        });
+        return result;
+    })();
+
+/**
+ * A work lamp at `apex.xyz` aimed along `axis.xyz` for `axis.w` metres: brightest at the heart of the beam,
+ * full inside the cone whose slope is `shape.y`, soft out to `shape.x`, with a little spill round it. The walls
+ * are read only up to a little short of the surface, back along the beam, so rock it is aimed at is lit where
+ * the foot of that same rock stands out under it.
+ */
+const spotFlood = (
+    shared: SharedUniforms,
+    apex: Node<'vec4'>,
+    axis: Node<'vec4'>,
+    shape: Node<'vec4'>,
+    position: Node<'vec3'>,
+    normal: Node<'vec3'>,
+): Node<'float'> =>
+    Fn(() => {
+        const result = float(0).toVar();
+        const offset = position.sub(apex.xyz).toVar();
+        const along = dot(offset, axis.xyz).toVar();
+        const rangeSquared = dot(offset, offset).toVar();
+        const reachSquared = axis.w.mul(axis.w).toVar();
+        If(along.greaterThanEqual(0.05).and(rangeSquared.lessThanEqual(reachSquared)), () => {
+            const slope = length(offset.sub(axis.xyz.mul(along)))
+                .div(along)
+                .toVar();
+            const beam = smoothstep(shape.y, shape.x, slope).oneMinus();
+            const heart = smoothstep(0, shape.y, slope).oneMinus().mul(0.5);
+            const spill = smoothstep(0, 0.6, along.mul(inverseSqrt(rangeSquared))).mul(0.05);
+            const facing = max(dot(normal, offset.negate().mul(inverseSqrt(rangeSquared))), 0);
+            const window = rangeSquared.div(reachSquared).oneMinus().toVar();
+            const lit = beam
+                .add(heart)
+                .add(spill)
+                .mul(facing)
+                .mul(window)
+                .mul(window)
+                .div(rangeSquared.add(0.3))
+                .toVar();
+            If(lit.greaterThan(0), () => {
+                const short = position.sub(axis.xyz.mul(min(0.8, along.mul(0.5))));
+                result.assign(lit.mul(spotReach(shared, apex.xyz, short, normal, 0.2, 40)));
+            });
+        });
+        return result;
+    })();
+
+/**
+ * The lamps along one wall of a pool, one every 3 m from `start` along `along`, shining towards `inward`. Water
+ * swallows red first, then green, so far light turns blue-green and fades.
+ */
+const poolWallLamps = Fn(
+    ([start, along, wallLength, inward, position, normal]: [
+        Node<'vec3'>,
+        Node<'vec3'>,
+        Node<'float'>,
+        Node<'vec3'>,
+        Node<'vec3'>,
+        Node<'vec3'>,
+    ]) => {
+        const count = floor(wallLength.div(3)).toVar();
+        const sum = vec3(0).toVar();
+        namedLoop('poolLamp', { start: 1, end: 8, inclusive: true }, (i) => {
+            If(float(i).greaterThan(count), () => {
+                Break();
+            });
+            const lamp = start.add(along.mul(wallLength.mul(float(i)).div(count.add(1))));
+            const offset = position.sub(lamp).toVar();
+            const rangeSquared = dot(offset, offset).add(0.02).toVar();
+            const range = sqrt(rangeSquared).toVar();
+            const direction = offset.div(range).toVar();
+            const beam = smoothstep(-0.2, 0.6, dot(direction, inward));
+            const facing = max(dot(normal, direction.negate()), 0);
+            const halo = exp(range.mul(-5)).mul(0.5);
+            sum.addAssign(
+                exp(range.negate().mul(vec3(0.4, 0.11, 0.07))).mul(beam.mul(facing).div(rangeSquared).add(halo)),
+            );
+        });
+        return sum;
+    },
+    {
+        start: 'vec3',
+        along: 'vec3',
+        wallLength: 'float',
+        inward: 'vec3',
+        position: 'vec3',
+        normal: 'vec3',
+        return: 'vec3',
+    },
+);
+
+/**
+ * A pool `rect` under water at `heights.x` with lamps at `heights.y`, faded to `heights.z` far off. Under the
+ * water: the lamps' light on the basin. Above it: the light the water throws up onto ceilings and walls, the
+ * lamps' and the room's, rippling as the surface moves, sharp close to the water and blurring further off.
+ * `surfaceNormal` is the surface's own, without the bumps of its tiles, so the ripples lie smoothly across a
+ * tiled wall.
+ */
+const spotPool = (
+    shared: SharedUniforms,
+    rect: Node<'vec4'>,
+    heights: Node<'vec4'>,
+    lamps: Node<'vec3'>,
+    position: Node<'vec3'>,
+    normal: Node<'vec3'>,
+    surfaceNormal: Node<'vec3'>,
+): Node<'vec3'> =>
+    Fn(() => {
+        const result = vec3(0).toVar();
+        const water = heights.x.toVar();
+        const size = rect.zw.sub(rect.xy).toVar();
+        const nearest = clamp(position.xz, rect.xy, rect.zw).toVar();
+        If(position.y.lessThan(water), () => {
+            If(length(position.xz.sub(nearest)).lessThanEqual(0.05).and(dot(lamps, lamps).greaterThan(0)), () => {
+                const height = heights.y;
+                const east = vec3(1, 0, 0);
+                const south = vec3(0, 0, 1);
+                const sum = poolWallLamps(vec3(rect.x, height, rect.y), east, size.x, south, position, normal)
+                    .add(poolWallLamps(vec3(rect.x, height, rect.w), east, size.x, south.negate(), position, normal))
+                    .add(poolWallLamps(vec3(rect.x, height, rect.y), south, size.y, east, position, normal))
+                    .add(poolWallLamps(vec3(rect.z, height, rect.y), south, size.y, east.negate(), position, normal));
+                result.assign(lamps.mul(sum));
+            });
+        }).Else(() => {
+            const surface = vec3(nearest.x, water, nearest.y).toVar();
+            const toWater = surface.sub(position).toVar();
+            const range = length(toWater).add(1e-3).toVar();
+            const facing = max(dot(normal, toWater.div(range)), 0).toVar();
+            If(range.lessThanEqual(14).and(facing.greaterThan(0)), () => {
+                // The water throws its light only into its own room, never through a wall.
+                facing.mulAssign(spotReach(shared, surface, position, normal, 0.2, 40));
+                If(facing.greaterThan(0), () => {
+                    // The water glows like a panel: its lamps' light spread over its area, and the room's light
+                    // given back. A surface sees that panel through its view factor, area / (area + pi range^2)
+                    // for a disc, so a big pool lights the ceiling over it no brighter than a small one does,
+                    // and the light falls away with height.
+                    const lampCount = floor(size.x.div(3))
+                        .add(floor(size.y.div(3)))
+                        .mul(2);
+                    const area = size.x.mul(size.y).toVar();
+                    const view = area.div(area.add(range.mul(range).mul(3.1416)));
+                    const roomLight = sampleLightField(shared, vec3(nearest.x, water.add(0.5), nearest.y)).rgb;
+                    const incoming = lamps
+                        .mul(lampCount.mul(8).div(area))
+                        .add(roomLight.mul(heights.z.mul(0.3)))
+                        .mul(view)
+                        .toVar();
+                    // On a wall the network lies along the wall and up it, stretching with height as it does
+                    // where light strikes at a slant. Overhead it lies on the floor plane.
+                    const facingOut = surfaceNormal.xz.div(max(length(surfaceNormal.xz), 1e-4)).toVar();
+                    const onWall = vec2(dot(position.xz, vec2(facingOut.y.negate(), facingOut.x)), position.y.mul(0.6));
+                    const at = mix(onWall, position.xz, smoothstep(0.55, 0.8, abs(surfaceNormal.y)))
+                        .mul(0.3)
+                        .toVar();
+                    const caustic = causticPattern(at, shared.u_time.mul(0.35)).add(
+                        causticPattern(at.mul(0.7).add(0.31), shared.u_time.mul(0.28).add(2)),
+                    );
+                    const sharpness = smoothstep(4, 18, range).oneMinus();
+                    // The network carries on average as much light as the blur far off; its brightest threads
+                    // about twice that.
+                    const shimmer = mix(0.7, caustic.mul(1.4).add(0.25), sharpness);
+                    const fade = smoothstep(9, 14, range).oneMinus();
+                    result.assign(incoming.mul(shimmer).mul(facing).mul(fade));
+                });
+            });
+        });
+        return result;
+    })();
+
+/** What the spots near the player give a surface (see `SpotLights`), gathered by {@link gatherSpots}. */
+type SpotLight = {
+    /** Light every kind but the fans gives, to be added to the irradiance before the fans' shade. */
+    irradiance: Node<'vec3'>;
+    /** The fans' own light, which their blades do not shade. */
+    fanLight: Node<'vec3'>;
+    /** What the fans' blades leave of every other light on the surface, from 0 to 1. */
+    fanShade: Node<'float'>;
+    /** The hooded lamps' glints in rain lying on the surface. */
+    glint: Node<'vec3'>;
+};
+
+/**
+ * The light of the spots near the player on a surface at world `position` facing world `normal`
+ * (`surfaceNormal` without its bumps), four vectors a spot as `SpotLights` packs them: the third holds its
+ * colour times its strength, and its kind in w (0 shaft, 1 cone, 2 pool, 3 fan, 4 flood, below 0 off).
+ * `rainGloss` is how much rain has left the surface a mirror: the hooded lamps glint in it.
+ */
+export const gatherSpots = (
+    shared: SharedUniforms,
+    position: Node<'vec3'>,
+    normal: Node<'vec3'>,
+    surfaceNormal: Node<'vec3'>,
+    rainGloss: Node<'float'>,
+): SpotLight => {
+    const irradiance = vec3(0).toVar();
+    const fanLight = vec3(0).toVar();
+    const fanShade = float(1).toVar();
+    const glint = vec3(0).toVar();
+    namedLoop('spot', { start: 0, end: spotCount }, (i) => {
+        const base = i.mul(4);
+        const light = shared.u_spots.element(base.add(2)).toVar();
+        If(light.w.lessThan(0), () => {
+            Continue();
+        });
+        const first = shared.u_spots.element(base).toVar();
+        const second = shared.u_spots.element(base.add(1)).toVar();
+        const third = shared.u_spots.element(base.add(3)).toVar();
+        If(light.w.lessThan(0.5), () => {
+            irradiance.addAssign(light.rgb.mul(spotShaft(shared, first, second, third, position, normal)));
+        })
+            .ElseIf(light.w.lessThan(1.5), () => {
+                const lit = spotCone(shared, first, second, position, normal).toVar();
+                irradiance.addAssign(light.rgb.mul(lit));
+                // Wet with rain, the surface mirrors the lamp: a glint, drawn out into a shimmer by the rings.
+                If(rainGloss.greaterThan(0).and(lit.greaterThan(0)), () => {
+                    const toLamp = worldToView(first.xyz.sub(position));
+                    const specular = BRDF_GGX({
+                        lightDirection: toLamp,
+                        f0: specularColorBlended,
+                        f90: specularF90,
+                        roughness,
+                    });
+                    glint.addAssign(light.rgb.mul(rainGloss.mul(lit)).mul(nodeOf<'vec3'>(specular, 'The glint')));
+                });
+            })
+            .ElseIf(light.w.lessThan(2.5), () => {
+                irradiance.addAssign(spotPool(shared, first, second, light.rgb, position, normal, surfaceNormal));
+            })
+            .ElseIf(light.w.lessThan(3.5), () => {
+                fanLight.addAssign(light.rgb.mul(spotFan(shared, first, second, third, position, normal, fanShade)));
+            })
+            .Else(() => {
+                irradiance.addAssign(light.rgb.mul(spotFlood(shared, first, second, third, position, normal)));
+            });
+    });
+    return { irradiance, fanLight, fanShade, glint };
+};

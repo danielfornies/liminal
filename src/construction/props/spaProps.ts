@@ -601,7 +601,7 @@ export const poolToyReach: Record<PoolToy, number> = {
 /**
  * A pool toy afloat, its origin on the water's surface: a swim ring, a noodle, a kickboard, a beach ball,
  * an airbed going soft at one end, or a rubber duck. Each sits a little low in the water, tipped by the
- * last ripple, nobody near it; its plastics ride the swell and drift (see `afloat.vert.glsl`).
+ * last ripple, nobody near it; its plastics ride the swell and drift (see `Surface.position` in `surfaceMaterial.ts`).
  */
 export const addPoolToy = (context: ChunkContext, placement: PropPlacement, toy: PoolToy): void =>
     context.withFrame(placement, () => {

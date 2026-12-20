@@ -1,8 +1,21 @@
-import { ShaderMaterial } from 'three';
-import standInFragment from './glsl/standIn.frag.glsl?raw';
-import standInVertex from './glsl/standIn.vert.glsl?raw';
+import {
+    attribute,
+    dot,
+    floor,
+    fract,
+    max,
+    mix,
+    normalize,
+    normalWorld,
+    positionWorld,
+    screenCoordinate,
+    uniform,
+    vec3,
+    vec4,
+} from 'three/tsl';
+import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
+import { applyAtmosphericFog, atmosphereLayer } from './nodes/air';
 import type { SharedUniforms } from './sharedUniforms';
-import { airParameters } from './surfaceShader';
 
 /**
  * How bright a stand-in's fill from the room environment is, as a factor on its place's environment
@@ -10,17 +23,44 @@ import { airParameters } from './surfaceShader';
  */
 export const standInLight = { environmentFill: 0.35 } as const;
 
+const bayer2 = (cell: Node<'vec2'>): Node<'float'> => {
+    const whole = floor(cell).toVar();
+    return fract(whole.x.div(2).add(whole.y.mul(whole.y).mul(0.75)));
+};
+
+/** A 4×4 ordered dither threshold in [0, 1). */
+const bayer = (cell: Node<'vec2'>): Node<'float'> => bayer2(cell.mul(0.5)).mul(0.25).add(bayer2(cell));
+
 /**
- * The one material of every stand-in (see `construction/standIn.ts`): lit by the air of its own place
- * alone, its sky and ground fill and its sun, with no light field, spots or shadows, and fogged with the
- * haze along the view ray like every other surface. Each vertex's `a_presence` dithers its stand-in in and out.
+ * The one material of every stand-in (see `construction/standIn.ts`): lit by the air of its own place alone,
+ * its sky and ground fill and its sun, with no light field, spots or shadows, and fogged with the haze along
+ * the view ray like every other surface. Each vertex's `a_presence` dithers its stand-in in and out; `a_albedo`
+ * is its colour from far off, and `a_light` the share of its place's fill that reaches it and whether the sun does.
  */
-export const createStandInMaterial = (shared: SharedUniforms): ShaderMaterial =>
-    new ShaderMaterial({
-        uniforms: {
-            ...shared,
-            u_environmentFill: { value: standInLight.environmentFill },
-        },
-        vertexShader: standInVertex,
-        fragmentShader: `#include <common>\n${airParameters}\n${standInFragment}`,
-    });
+export const createStandInMaterial = (shared: SharedUniforms): MeshBasicNodeMaterial => {
+    const environmentFill = uniform(standInLight.environmentFill);
+    const albedo = attribute<'vec3'>('a_albedo', 'vec3');
+    const light = attribute<'vec2'>('a_light', 'vec2');
+    const presence = attribute<'float'>('a_presence', 'float');
+    const material = new MeshBasicNodeMaterial({ fog: false });
+    material.colorNode = (() => {
+        const normal = normalize(normalWorld).toVar();
+        // The air of the place this surface faces, as the surface material reads it.
+        const point = positionWorld.xz.add(normal.xz.mul(0.6)).toVar();
+        const sky = atmosphereLayer(shared, point, 0).toVar();
+        const ground = atmosphereLayer(shared, point, 1).toVar();
+        const sun = atmosphereLayer(shared, point, 2).rgb;
+        const fill = mix(ground.rgb, sky.rgb, normal.y.mul(0.5).add(0.5)).mul(light.x);
+        const direct = sun.mul(max(dot(normal, shared.u_sunDirection), 0)).mul(light.y);
+        const environment = vec3(environmentFill.mul(sky.a).mul(light.x));
+        const color = albedo.mul(
+            fill
+                .add(direct)
+                .mul(1 / Math.PI)
+                .add(environment),
+        );
+        return vec4(applyAtmosphericFog(shared, color, positionWorld), 1);
+    })();
+    material.maskNode = presence.greaterThanEqual(1).or(bayer(screenCoordinate.xy).lessThan(presence));
+    return material;
+};

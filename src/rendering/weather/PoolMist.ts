@@ -1,9 +1,9 @@
-import { type InstancedBufferGeometry, Mesh, type Scene, type ShaderMaterial } from 'three';
+import { type InstancedBufferGeometry, Mesh, type Scene } from 'three';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import { SeededRandom } from '../../shared/random';
 import type { Rect, Vec3 } from '../../types/geometry';
 import type { ParticleLook } from './particleLooks';
-import { createParticleGeometry, createParticleMaterial } from './particleMaterial';
+import { createParticleGeometry, createParticleMaterial, type ParticleMaterial } from './particleMaterial';
 
 /** A pool steam may rise off: its outline and water height in the world, and how thickly it steams, 0 to 1. */
 export type SteamingPool = { rect: Rect; water: number; mist: number };
@@ -72,7 +72,7 @@ export const wispsOver = (pools: SteamingPool[]): Wisp[] => {
  * the water, drifting and thinning, lit by the hall around them. One draw for every pool near.
  */
 export class PoolMist {
-    private readonly mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>;
+    private readonly mesh: Mesh<InstancedBufferGeometry, ParticleMaterial>;
     private placed = '';
 
     constructor(scene: Scene, shared: SharedUniforms, layer: number) {

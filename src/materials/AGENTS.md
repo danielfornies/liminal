@@ -19,7 +19,7 @@ stand-in asks for them (`MaterialLibrary.prepare`), on a pool of workers that la
 | `materialCatalog.ts` | The table, `MaterialKey`, and `muralMaterials` |
 | `textures/` | The procedural generators (tiles, plaster, wood, stone, panels, patterns, murals, paintings, the grain every surface shares) and the worker that bakes them; a place's own surfaces, such as zellige or granite setts, in a file per kind of place beside its catalog file |
 | `MaterialLibrary.ts` | Makes the three.js materials from the recipes on first use, bakes their textures, and shares them |
-| `surfaceShader.ts`, `glsl/` | The patches every standard surface's shader gets |
+| `surfaceMaterial.ts`, `nodes/` | The node materials every standard surface is drawn with, and the shader pieces they share |
 | `waterMaterial.ts`, `volumeMaterial.ts`, `beamMaterial.ts` | Water, light volumes and beams |
 | `footstepSurfaces.ts` | How a step sounds on each material one can stand on |
 
@@ -50,7 +50,7 @@ needs, since each one costs on every pixel it covers:
 | `condensation` | Beads with drops that glint and, on walls, run |
 | `puddles` | Gathers puddles in its hollows in the rain, spreading as the shower builds |
 | `sway` | Leans and flutters with the wind |
-| `afloat` | Rides a pool's swell and ripples (`glsl/afloat.vert.glsl`) |
+| `afloat` | Rides a pool's swell and ripples (`Surface.position` in `surfaceMaterial.ts`) |
 | `solid` | A pattern running through it in three dimensions, such as marble veins, an old glaze's crackle or patina |
 | `translucency` | Light soaking through, as in marble, alabaster, porcelain and leaves |
 | `clearcoat` | A thin clear layer: a glaze, a lacquer, car paint |
@@ -62,22 +62,38 @@ needs, since each one costs on every pixel it covers:
 Close to, every lit surface shows a grain: a fine relief and speckle, and a mottling a few metres across.
 Rough surfaces take most of the relief; polished ones mostly an unevenness in their gloss. It is one tiling
 image of linear data (`textures/grainTexture.ts`), baked in the worker once at load and shared by every
-standard material as `u_grain`. `glsl/grain.frag.glsl` reads it twice a pixel, in the surface's own frame,
+standard material as `u_grain`. `nodes/grain.ts` reads it twice a pixel, in the surface's own frame,
 so it keeps to a prop or a door as it moves. Its smaller mipmaps hold no change, so far off it fades away.
 
-## Shader patches
+## Node materials
 
-`surfaceShader.ts` patches three.js's standard material in `onBeforeCompile`. It inserts the files from
-`glsl/` (imported with `?raw`) at named `#include` chunks:
+The game draws with three.js's `WebGPURenderer`, which falls back to WebGL 2 where a browser has no WebGPU.
+Every shader is written in TSL, three.js's shading language in TypeScript, and compiled to WGSL or GLSL.
 
-- the light field and the atmosphere of the surface's own place;
-- the grain, after the normal map;
-- spots, fans and caustics, and the reach of point lights past the walls (`walls.glsl`, `pointReach`);
-- weather: condensation, and the rain on whatever it reaches (soaking, puddles, rings, rivulets and the
-  street lamps' glint in the wet);
-- sway and afloat in the vertex shader.
+`surfaceMaterial.ts` extends three.js's standard and physical node materials. Its `Surface` adds, at the
+steps three.js builds a material in:
 
-- **Patch with `replaceOnce`**, which throws when three.js no longer has the target. A three.js upgrade that
-  renames a chunk then fails loudly at load instead of drawing a plain surface.
+- sway and afloat, in the position;
+- the solid pattern, in the colour;
+- the grain, then condensation and the rain on whatever it reaches (soaking, puddles, rings, rivulets), in
+  the normal and roughness (`nodes/grain.ts`, `nodes/wetness.ts`);
+- its own lighting model: the sun through the air of the surface's own place, point lights stopped by the
+  walls (`nodes/spots.ts`, `pointReach`), the sky and ground fill, the light field, spots and fans;
+- caustics and the floor's mirror, then the haze before it (`nodes/air.ts`), in the output.
+
+`HazedMaterial` is the plain, unlit material that glowing things are drawn with, hazed the same way.
+
 - **Uniforms every surface reads live in `sharedUniforms.ts`**, one set shared by all materials.
+- **Materials alike share a shader.** three.js keys a shader by the material's type and the nodes set on
+  it, never by what its setup methods add. So a material class that adds features there names them in
+  `customProgramCacheKey`, as `programKeyOf` does, and reads its own values through `materialReference`
+  (`SurfaceSettings`), never through a `uniform` of its own, which every material sharing the shader would
+  read. A value read in the position is bound to its material, since shadows and the cover map draw it with
+  a stand-in.
+- **A layout `Fn` must not read a uniform**: three.js caches it as one WGSL function, so pass the time and
+  the like in as parameters. Helpers that read shared uniforms are plain functions, inlined.
+- **Name every loop's index with `namedLoop`**: three.js calls every index `i`, so a loop inside another,
+  or a helper with a loop called from one, would hide the outer index.
+- **Read data textures at level 0** (`.level(float(0))`): they have no mipmaps, and WGSL allows an implied
+  level only where every pixel of a group runs the same branch.
 - How the light and the air themselves work is in [`../rendering/AGENTS.md`](../rendering/AGENTS.md).
