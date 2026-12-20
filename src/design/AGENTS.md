@@ -378,10 +378,15 @@ with `decay: 'whole'`.
 
 ## Winding stretches
 
-The world is not all square halls. In about a third of it (`windingConfig.share`), in stretches some four
-chunks across, the rooms that sweep a way through solid mass are ten times likelier (`winds`, see
-`archetypes/AGENTS.md` § Ways that bend). There several come in a row, so a corridor curves on through them,
-a street bends between its blocks or slants across, before the halls square up again (`winding.ts`).
+The world is not all square halls. In stretches some four chunks across, the rooms that sweep a way through
+solid mass are ten times likelier (`winds`, see `archetypes/AGENTS.md` § Ways that bend). There several come
+in a row, so a corridor curves on through them, a street bends between its blocks or slants across, before
+the halls square up again (`winding.ts`).
+
+- **About a third of the world winds** where it is plausible (`windingConfig.share`). Where it frays, up to
+  two thirds does (`fraying`), so the dream loses its right angles as it comes loose.
+- **The mood leans it** (`winding` in `MoodTraits`). A dreamy or eerie wing winds about twice as often, a
+  lonely or creepy one more often too, and a hopeful one keeps more of its right angles.
 
 Where such a room meets an open edge, the way crosses it at a point and width the edge itself decides,
 hashed from the seed and the edge (`mouthsOf` in `archetypes/sweeps.ts`). Two of them side by side then meet
@@ -468,7 +473,7 @@ of offices is lonely and the next eerie. The mood and the place shape each other
   creepy.
 - **Mood to place.** A wing's mood makes the rooms that suit it (`suits`) `favour` times likelier. Its
   `traits` dim or brighten the lamps and lean them warm or cold, let in more oddities and decay or fewer,
-  say which music suits the place and how readily it comes (`audio/AGENTS.md` § Music), and how hard the
+  bend more or fewer of its ways (§ Winding stretches), say which music suits the place and how readily it comes (`audio/AGENTS.md` § Music), and how hard the
   place presses towards an uneasy moment. Its row in `sampleConfig.moods` says which recorded sounds
   are heard there (`audio/AGENTS.md` § Recorded sounds).
 - **Trees die back with the mood.** A hopeful wood is in leaf, and a menacing one mostly bare grey trunks.

@@ -2,9 +2,13 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf } from '../../construction/edgeFrame';
 import { addBulb, addPendant, ceilingFixture, type FixtureState } from '../../construction/elements/lighting';
 import { buildSweep, type Swept, type WayField, wallNormal, windowsAlong } from '../../construction/elements/sweep';
+import { addBoneStack, addCandleLedge, addSkullShelf } from '../../construction/props/catacombProps';
 import { addStreetLamp } from '../../construction/props/cityProps';
 import { addFlushLight } from '../../construction/props/grandProps';
+import { addLockerBank } from '../../construction/props/officeProps';
+import { drawPainting } from '../../construction/props/sculptureProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { abstractPaintingSubjects, classicPaintingSubjects } from '../../materials/textures/paintingTexture';
 import { boundsOf } from '../../shared/geometry';
 import { clamp, smoothstep } from '../../shared/math';
 import { hash, hashUnit } from '../../shared/random';
@@ -12,7 +16,9 @@ import { expandRect, rectAround } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { edgeKey } from '../../world/chunkKeys';
+import { facingAlong } from '../seating';
 import type { Archetype } from './archetype';
+import { candleBurns } from './catacombKit';
 import { fixtureState } from './recipes';
 
 /**
@@ -31,6 +37,12 @@ type WayForm = 'curve' | 'angled' | 'round';
  */
 type Lamp = 'tube' | 'troffer' | 'pendant' | 'flush' | 'bulb' | 'street' | 'wallBulb' | 'none';
 
+/**
+ * What lines the way's walls besides its lamps: paintings hung along a gallery, banks of lockers down a school
+ * corridor, or bones stacked and shelved in a catacomb between ledges of candles, its only light.
+ */
+type WallDressing = 'paintings' | 'lockers' | 'bones';
+
 /** How a zone sweeps its ways: their forms and odds, how wide they run, and how they are lit. */
 type SweepStyle = {
     forms: Partial<Record<WayForm, number>>;
@@ -43,6 +55,7 @@ type SweepStyle = {
     windows?: { firstFloor: number; storey: number; spacing: number; lit: number };
     /** The bulbs' glow, where the lamp is a bulb. */
     bulb?: MaterialKey;
+    dressing?: WallDressing;
 };
 
 /** An opening the way leads to: where it meets the border, the way in, and how far either side it reaches. */
@@ -481,6 +494,117 @@ const keepWayClear = (context: ChunkContext, plan: Plan): void => {
     }
 };
 
+/** A stretch of wall straight enough to stand something flat against: its middle, its heading, and the way's side. */
+type WallSpot = { at: Vec2; heading: Vec2; normal: Vec2 };
+
+/** How far a wall may stray from the line between the ends of a piece set flat against it, in metres. */
+const flatEnough = 0.05;
+
+/**
+ * Spots about `spacing` apart along the way's walls where a piece `length` long stands flat against the wall,
+ * well inside the chunk, so nothing hangs out over a bend or into a doorway's bay.
+ */
+const flatSpots = (swept: Swept, length: number, spacing: number): WallSpot[] => {
+    const spots: WallSpot[] = [];
+    const half = length / 2;
+    for (const wall of swept.walls) {
+        const distances = [0];
+        for (let i = 1; i < wall.length; i++)
+            distances.push(distances[i - 1] + Math.hypot(wall[i][0] - wall[i - 1][0], wall[i][1] - wall[i - 1][1]));
+        const total = distances[distances.length - 1];
+        const pointAt = (distance: number): Vec2 => {
+            let i = 1;
+            while (i < wall.length - 1 && distances[i] < distance) i++;
+            const t = clamp((distance - distances[i - 1]) / (distances[i] - distances[i - 1] || 1), 0, 1);
+            return add(wall[i - 1], [wall[i][0] - wall[i - 1][0], wall[i][1] - wall[i - 1][1]], t);
+        };
+        for (let middle = half + 0.4; middle <= total - half - 0.4; ) {
+            const [from, to] = [pointAt(middle - half), pointAt(middle + half)];
+            const chord: Vec2 = [to[0] - from[0], to[1] - from[1]];
+            const heading = unit(chord);
+            const normal = perpendicular(heading);
+            const at: Vec2 = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+            const straight =
+                Math.hypot(...chord) > length * 0.97 &&
+                [0.25, 0.5, 0.75].every((share) => {
+                    const point = pointAt(middle - half + share * length);
+                    return Math.abs(dot([point[0] - from[0], point[1] - from[1]], normal)) < flatEnough;
+                });
+            const inside = at.every((value) => value > 1 && value < size - 1);
+            if (straight && inside && swept.isOpen(add(at, normal, 0.3))) {
+                spots.push({ at, heading, normal });
+                middle += spacing;
+            } else middle += 0.4;
+        }
+    }
+    return spots;
+};
+
+/**
+ * Claims the floor a piece `[length, depth]` covers, standing at `at` with its back to the wall, in short
+ * bands so a slanting wall's square cells give a fair answer. The strip along the wall is the mass's own
+ * (`buildSweep` reserves it), so the bands start beyond it and reach at least that far out into the way.
+ */
+const claimAgainst = (context: ChunkContext, { heading, normal }: WallSpot, at: Vec2, [length, depth]: Vec2) => {
+    const { placement } = context;
+    const [near, far] = [0.3, Math.max(depth, 0.45)];
+    const count = Math.max(1, Math.ceil(length / 0.4));
+    const bands = Array.from({ length: count }, (_, index) =>
+        boundsOf(
+            [index, index + 1].flatMap((step) => {
+                const along = add(at, heading, (step / count - 0.5) * length);
+                return [add(along, normal, near), add(along, normal, far)];
+            }),
+        ),
+    );
+    if (!bands.every((band) => placement.isFree(band))) return false;
+
+    for (const band of bands) placement.claim(band);
+    return true;
+};
+
+const dressings: Record<WallDressing, (context: ChunkContext, swept: Swept) => void> = {
+    paintings: (context, swept) => {
+        const { random } = context;
+        const subjects = random.chance(0.5) ? classicPaintingSubjects : abstractPaintingSubjects;
+        const frame = random.pick(['gold', 'galleryWhite'] as const);
+        for (const spot of flatSpots(swept, 1.3, 2.8)) {
+            if (!random.chance(0.8)) continue;
+
+            const width = random.range(0.7, 1.1);
+            const position = add(spot.at, spot.normal, 0.02);
+            context.withFrame({ position, ...facingAlong(spot.normal), elevation: 0 }, () =>
+                drawPainting(context.mesh, random.pick(subjects), width, random.range(1.15, 1.35), frame),
+            );
+            context.addSight(position, width / 2);
+        }
+    },
+    lockers: (context, swept) => {
+        const { random } = context;
+        for (const spot of flatSpots(swept, 1.7, 2)) {
+            const position = add(spot.at, spot.normal, 0.27);
+            if (!random.chance(0.75) || !claimAgainst(context, spot, spot.at, [1.6, 0.52])) continue;
+
+            addLockerBank(context, { position, ...facingAlong(spot.normal) }, 4);
+        }
+    },
+    bones: (context, swept) => {
+        const { random } = context;
+        flatSpots(swept, 1.9, 2.3).forEach((spot, index) => {
+            const placement = { position: add(spot.at, spot.normal, 0.01), ...facingAlong(spot.normal) };
+            if (index % 2 === 0) {
+                addCandleLedge(context, placement, candleBurns(context, spot.at, 0.6), random.range(1.3, 1.6));
+                return;
+            }
+            const kind = random.weighted({ stack: 2, shelf: 1.5, bare: 1 });
+            if (kind === 'stack' && claimAgainst(context, spot, spot.at, [1.7, 0.5]))
+                addBoneStack(context, placement, random.range(1.3, 1.7), random.range(0.8, 1.4), 0.45);
+            else if (kind === 'shelf' && claimAgainst(context, spot, spot.at, [1.5, 0.28]))
+                addSkullShelf(context, placement, random.range(1.1, 1.5), random.range(1, 1.3));
+        });
+    },
+};
+
 /** Sweeps the way in `style` through a chunk of the zone's mass, keeps it clear and lights it. */
 const sweepRoom =
     (style: SweepStyle) =>
@@ -493,6 +617,7 @@ const sweepRoom =
         if (style.windows && context.isOutdoor)
             windowsAlong(context, swept.walls, { ...style.windows, top: context.ceilingHeight });
         lightWay(context, style, plan, swept);
+        if (style.dressing) dressings[style.dressing](context, swept);
     };
 
 const failing = { flickering: 0.12, dead: 0.15 };
@@ -655,4 +780,61 @@ export const sweepArchetypes = {
         spacing: 8,
         odds: failing,
     }),
+    gallerySweep: sweep('gallery', 'Curving gallery', {
+        forms: { curve: 2, round: 2, angled: 1 },
+        width: [3.4, 5],
+        lamp: 'flush',
+        spacing: 4,
+        odds: failing,
+        dressing: 'paintings',
+    }),
+    schoolSweep: sweep('school', 'Bending school corridor', {
+        forms: { angled: 3, curve: 1 },
+        width: [2.6, 3.4],
+        lamp: 'tube',
+        spacing: 3.6,
+        odds: failing,
+        dressing: 'lockers',
+    }),
+    cathedralSweep: sweep('cathedral', 'Ambulatory', {
+        forms: { round: 3, angled: 1, curve: 1 },
+        width: [3, 4.4],
+        lamp: 'pendant',
+        spacing: 6,
+        odds: neglected,
+    }),
+    celestialSweep: sweep('celestial', 'Winding gilt passage', {
+        forms: { curve: 3, round: 2 },
+        width: [3.6, 5.4],
+        lamp: 'pendant',
+        spacing: 5,
+        odds: { flickering: 0, dead: 0 },
+    }),
+    catacombSweep: {
+        ...sweep(
+            'catacombs',
+            'Winding burial passage',
+            {
+                forms: { curve: 3, angled: 2 },
+                width: [1.5, 2.2],
+                lamp: 'none',
+                spacing: 4,
+                odds: neglected,
+                dressing: 'bones',
+            },
+            2,
+        ),
+        holdsOddities: false,
+    },
+    clubSweep: {
+        ...sweep('club', 'Curving black corridor', {
+            forms: { curve: 3, round: 2 },
+            width: [2, 3],
+            lamp: 'bulb',
+            spacing: 3,
+            odds: failing,
+            bulb: 'neonRed',
+        }),
+        holdsOddities: false,
+    },
 } satisfies Record<string, Archetype>;

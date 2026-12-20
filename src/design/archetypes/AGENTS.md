@@ -415,7 +415,7 @@ rooms, find them more often, but for the tightest squeezes and pipes, which leav
 
 ## Ways that bend
 
-Most zones that are built rather than grown have a room that breaks the grid (`sweeps.ts`). The chunk is
+Every zone built rather than grown, but the home, has a room that breaks the grid (`sweeps.ts`). The chunk is
 solid but for one way swept through it, walled in the zone's own finish, and the way takes one of three forms:
 
 - **curved**: a single sweep, a bow or an S between two openings, swelling and pinching as it goes; to three
@@ -426,14 +426,32 @@ solid but for one way swept through it, walled in the zone's own finish, and the
   the grid;
 - **round**: a ring of corridor round a great drum, or a rotunda round a pier.
 
-Each zone weighs the forms as suits it: the offices, service corridors, concrete halls, megastructure and
-megablocks slant; the baths, hotel, palace, store and sewers curve. Out of doors the mass is blocks of
-buildings with rows of windows, so the night streets bend, the alleys go crooked and the megablocks' canyon
-streets slant, lit by street lamps or bulbs on the walls; the desert's lanes wind under the open sky.
+Each zone weighs the forms as suits it:
+
+- The offices, service corridors, concrete halls, megastructure, megablocks and school corridors slant.
+- The baths, hotel, palace, store, sewers and club curve.
+- The gallery and the golden spires curve and ring round drums. The cathedral's ambulatory mostly rings a
+  drum, or meets in a hall of many sides like a chapter house.
+- The catacombs' burial passages wind narrow, curving or slanting, and come up more often than other sweeps.
+- Out of doors the mass is blocks of buildings with rows of windows. The night streets bend, the alleys go
+  crooked and the megablocks' canyon streets slant, lit by street lamps or bulbs on the walls. The desert's
+  lanes wind under the open sky.
+
+Some ways are lined as their place would be (`dressing`), along whatever stretches of wall run straight enough
+to stand a flat thing against:
+
+- a curving gallery hangs paintings;
+- a school corridor stands banks of lockers;
+- a burial passage keeps ledges of candles, its only light, between stacks of bones and shelves of skulls.
+
+Places grown rather than built wind already: the forest, canyon, caves, hell, fields, cemetery and fairs,
+the fair hall under its roof among them, whose paths wind from every opening.
 
 `construction/elements/sweep.ts` traces the walls from the way's distance field (see
 `construction/AGENTS.md`). A strip along the middle of every way is kept clear, so whatever dresses the room
-never cuts one opening off from another. None of them climb (`takesStairs: false`).
+never cuts one opening off from another. None of them climb (`takesStairs: false`). Four leave no
+floor for an oddity (`holdsOddities: false`): the sewers' tunnel, the night pools' corridor, the club's black
+corridor and the catacombs' burial passage.
 
 ## Rooms on more than one level
 
