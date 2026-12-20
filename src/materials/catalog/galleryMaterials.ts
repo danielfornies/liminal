@@ -11,6 +11,14 @@ const textures = {
     salonRed: recipe(() => fabricTexture({ seed: 12105, color: hex('#7c2228') })),
     salonGreen: recipe(() => fabricTexture({ seed: 12106, color: hex('#2f4a3e') })),
     resin: recipe(() => plasterTexture({ seed: 12107, color: hex('#d6d4cf') })),
+    blueWall: recipe(() => plasterTexture({ seed: 12108, color: hex('#4b5b72') })),
+    oxbloodWall: recipe(() => plasterTexture({ seed: 12109, color: hex('#52211f') })),
+    greenWall: recipe(() => plasterTexture({ seed: 12110, color: hex('#27402f') })),
+    charcoalWall: recipe(() => plasterTexture({ seed: 12111, color: hex('#303236') })),
+    ochreWall: recipe(() => plasterTexture({ seed: 12112, color: hex('#b98d4a') })),
+    lilacWall: recipe(() => plasterTexture({ seed: 12114, color: hex('#a39aa6') })),
+    granite: recipe(() => plasterTexture({ seed: 12115, color: hex('#8e9093') })),
+    rawConcrete: recipe(() => plasterTexture({ seed: 12113, color: hex('#5b5a57') })),
 };
 
 /**
@@ -50,6 +58,31 @@ export const galleryMaterials = {
     /** Silk stretched over the walls of a picture gallery, in claret and in a deep bottle green. */
     gallerySalonRed: { kind: 'standard', textures: textures.salonRed, repeatMeters: [1.2, 1.2] },
     gallerySalonGreen: { kind: 'standard', textures: textures.salonGreen, repeatMeters: [1.2, 1.2] },
+    /** Plaster in the colours of a picture gallery's rooms: a grey-blue, oxblood, bottle green, charcoal and ochre. */
+    galleryBlue: { kind: 'standard', textures: textures.blueWall, repeatMeters: [3, 3], roughness: 0.92 },
+    galleryOxblood: { kind: 'standard', textures: textures.oxbloodWall, repeatMeters: [3, 3], roughness: 0.92 },
+    galleryGreen: { kind: 'standard', textures: textures.greenWall, repeatMeters: [3, 3], roughness: 0.92 },
+    galleryCharcoal: { kind: 'standard', textures: textures.charcoalWall, repeatMeters: [3, 3], roughness: 0.92 },
+    galleryLilac: { kind: 'standard', textures: textures.lilacWall, repeatMeters: [3, 3], roughness: 0.92 },
+    /** Big slabs of polished grey granite, flecked and a little darker here and there. */
+    galleryGranite: {
+        kind: 'standard',
+        textures: textures.granite,
+        repeatMeters: [5, 5],
+        footstep: 'tile',
+        roughness: 0.3,
+        reflection: { intensity: 0.65 },
+    },
+    galleryOchre: { kind: 'standard', textures: textures.ochreWall, repeatMeters: [3, 3], roughness: 0.92 },
+    /** Dark raw concrete, stained and cold: the walls and floors of a chamber built for a projection. */
+    galleryRawConcrete: {
+        kind: 'standard',
+        textures: textures.rawConcrete,
+        repeatMeters: [4, 4],
+        footstep: 'concrete',
+        normalScale: 1.2,
+        roughness: 0.8,
+    },
     /** The matt black of a room built to show a film. */
     galleryBlack: plain('#141414', 0.95),
     /** The white of a gallery's ceiling. */

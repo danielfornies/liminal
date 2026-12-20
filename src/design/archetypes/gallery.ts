@@ -12,7 +12,7 @@ import type { Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { abstractSubjects, addArtwork, hangPainting, hangPaintings, linePlinths, paintingSubjects } from '../artworks';
 import type { Archetype } from './archetype';
-import { benchBeforeWall, hangLabelled } from './galleryKit';
+import { benchBeforeWall, dressWalls, hangLabelled, vastSubjects } from './galleryKit';
 import { alongSolidWalls, scatter } from './grandKit';
 import { buildStairHall } from './levels';
 import { axisFrame, claimFreeSpot, footprintOf, preferredAxis, solidSides } from './recipes';
@@ -25,9 +25,13 @@ import { axisFrame, claimFreeSpot, footprintOf, preferredAxis, solidSides } from
 const whiteCube: Archetype = {
     zone: 'gallery',
     label: 'White cube',
-    weight: 4,
+    weight: 2.5,
     build: (context) => {
         const { random, size } = context;
+        dressWalls(
+            context,
+            random.pick(['galleryWhite', 'galleryWhite', 'galleryGrey', 'galleryLilac', 'galleryBlue', 'galleryOchre']),
+        );
         addBacklitCeiling(context, rectOf(1.2, 1.2, size - 1.2, size - 1.2), context.ceilingHeight, {
             glass: 'backlitLaylight',
             frame: 'galleryWhite',
@@ -91,10 +95,14 @@ const hangSalonWall = (context: ChunkContext, random: SeededRandom, side: Side):
 const salonHang: Archetype = {
     zone: 'gallery',
     label: 'Salon hang',
-    weight: 2.2,
+    weight: 1.8,
     build: (context) => {
         const { random, size } = context;
         const frame = axisFrame(preferredAxis(context));
+        dressWalls(
+            context,
+            random.pick(['grandBlueDamask', 'gallerySalonRed', 'gallerySalonGreen', 'grandSilkRose', 'galleryOxblood']),
+        );
         addBacklitCeiling(context, rectOf(3.2, 3.2, size - 3.2, size - 3.2), context.ceilingHeight, {
             glass: 'backlitLaylight',
             frame: 'gold',
@@ -116,9 +124,6 @@ const salonHang: Archetype = {
             hangPaintings(context, random, { count: 2, frame: 'gold', width: [0.5, 0.9], centre: 4.4 });
     },
 };
-
-/** The canvases big enough to fill a wall. */
-const vastSubjects = ['shore', 'crowd', 'horse', 'house', 'corridor', 'table'] as const satisfies PaintingSubject[];
 
 /** A rope on stanchions along the foot of a canvas on `side`, and benches farther back to sit before it. */
 const guardCanvas = (context: ChunkContext, side: Side, along: number, width: number): void => {

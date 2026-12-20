@@ -1,12 +1,108 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
+import { openSpanOf, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
+import { polar } from '../../construction/elements/organic';
 import { addGalleryBench, addWallLabel } from '../../construction/props/galleryProps';
-import type { MaterialKey } from '../../materials/materialCatalog';
+import { drawPainting } from '../../construction/props/sculptureProps';
+import { edgeOpeningTop } from '../../construction/walls';
+import { type MaterialKey, repeatMetersOf } from '../../materials/materialCatalog';
 import type { PaintingSubject } from '../../materials/textures/paintingTexture';
-import type { Vec2 } from '../../types/geometry';
-import type { Side } from '../../types/world';
+import { rectAround } from '../../shared/rect';
+import type { Rect, Vec2 } from '../../types/geometry';
+import { type Side, sides } from '../../types/world';
 import { hangPainting } from '../artworks';
-import { footprintOf, turnsToward } from './recipes';
+import { facingAlong } from '../seating';
+import { type AxisFrame, footprintOf, turnsToward } from './recipes';
+
+/** The canvases big enough to fill a wall. */
+export const vastSubjects = [
+    'shore',
+    'crowd',
+    'horse',
+    'house',
+    'corridor',
+    'table',
+] as const satisfies PaintingSubject[];
+
+/** The stretches of the edge wall at `side` that its opening leaves solid, `margin` clear of the opening and the corners. */
+export const solidSpans = (context: ChunkContext, side: Side, margin = 0.12): Vec2[] => {
+    const span = openSpanOf(context.info.edges[side].shape);
+    if (!span) return [[margin, context.size - margin]];
+    return [
+        [margin, span[0] - margin],
+        [span[1] + margin, context.size - margin],
+    ];
+};
+
+/**
+ * Covers the edge walls with `material` from the floor to `top`, over their solid stretches and above their
+ * wide openings, laid a hair off the plaster so paintings hang on it as on the wall itself. This is how one
+ * room of a wing is silk, brick or raw concrete while its neighbour is white.
+ */
+export const dressWalls = (
+    context: ChunkContext,
+    material: MaterialKey,
+    top = context.ceilingHeight,
+    dado?: { material: MaterialKey; height: number },
+): void => {
+    const cover = (side: Side, [from, to]: Vec2, [bottom, up]: Vec2, key: MaterialKey): void => {
+        if (to - from < 0.3 || up - bottom < 0.1) return;
+
+        const [repeatAlong, repeatUp] = repeatMetersOf(key);
+        const point = (along: number, height: number) => wallFacePoint(side, along, height, 0.002);
+        context.mesh.quad(
+            key,
+            [point(from, bottom), point(to, bottom), point(to, up), point(from, up)],
+            wallFaceNormal(side),
+            [
+                [from / repeatAlong, bottom / repeatUp],
+                [to / repeatAlong, bottom / repeatUp],
+                [to / repeatAlong, up / repeatUp],
+                [from / repeatAlong, up / repeatUp],
+            ],
+        );
+    };
+    const foot = dado?.height ?? 0;
+    for (const side of sides) {
+        const { shape, level } = context.info.edges[side];
+        for (const span of solidSpans(context, side)) {
+            cover(side, span, [foot, top], material);
+            if (!dado) continue;
+
+            cover(side, span, [0, foot], dado.material);
+            for (let along = span[0] + 1.5; along < span[1] - 1; along += 4) addGrille(context, side, along);
+        }
+        const open = openSpanOf(shape);
+        if (open && shape.kind !== 'door' && Math.abs(level) < 0.05)
+            cover(
+                side,
+                [Math.max(open[0], 0.12), Math.min(open[1], context.size - 0.12)],
+                [edgeOpeningTop(context, side), top],
+                material,
+            );
+    }
+};
+
+/** A ventilation grille in the foot of the edge wall at `side`, `along` it: a dark plate of slats. */
+const addGrille = (context: ChunkContext, side: Side, along: number): void => {
+    const { mesh } = context;
+    mesh.box('metalDark', wallFacePoint(side, along - 0.5, 0.25, 0.004), wallFacePoint(side, along + 0.5, 0.6, 0.02), [
+        side,
+    ]);
+    for (let slat = 0; slat < 5; slat++)
+        mesh.box(
+            'metalPaint',
+            wallFacePoint(side, along - 0.46, 0.29 + slat * 0.065, 0.02),
+            wallFacePoint(side, along + 0.46, 0.31 + slat * 0.065, 0.03),
+            [side],
+        );
+};
+
+/** Lays `material` over the floor of `rect` (the whole chunk by default), a hair above the boards. */
+export const dressFloor = (
+    context: ChunkContext,
+    material: MaterialKey,
+    rect: Rect = { x0: 0, z0: 0, x1: context.size, z1: context.size },
+): void => context.mesh.level(material, rect, 0.006);
 
 /** A gallery bench `depth` off the edge wall at `side`, `along` it, facing the wall; returns whether the floor was free. */
 export const benchBeforeWall = (
@@ -36,4 +132,76 @@ export const hangLabelled = (
 
     addWallLabel(context, side, along + options.width / 2 + 0.4);
     return true;
+};
+
+/** A cornice of `material` along the whole edge wall at `side`, its top at `height`, over its openings too. */
+export const addCornice = (context: ChunkContext, side: Side, height: number, material: MaterialKey): void => {
+    const { mesh, size } = context;
+    const edge = (along: number, up: number, depth: number) => wallFacePoint(side, along, up, depth);
+    mesh.box(material, edge(0.1, height - 0.3, 0), edge(size - 0.1, height - 0.12, 0.2), [side]);
+    mesh.box(material, edge(0.1, height - 0.12, 0), edge(size - 0.1, height, 0.3), [side]);
+};
+
+/**
+ * A painting on a round wall: its middle at `angle` round `centre`, with the wall's face `radius` out, facing in.
+ * The canvas hangs flat, so a wall much tighter than its width allows would show daylight behind its ends.
+ */
+export const hangOnCurve = (
+    context: ChunkContext,
+    centre: Vec2,
+    radius: number,
+    angle: number,
+    options: { subject: PaintingSubject; width: number; frame: MaterialKey; bottom: number },
+): void => {
+    const position = polar(centre, angle, radius);
+    const facing = facingAlong([-Math.cos(angle), -Math.sin(angle)]);
+    context.withFrame({ position, ...facing, elevation: 0 }, () =>
+        drawPainting(context.mesh, options.subject, options.width, options.bottom, options.frame),
+    );
+    context.addSight(position, options.width / 2);
+};
+
+/**
+ * A steel roof truss across the chunk at `along`, between the walls on either side of `frame`: a top and a
+ * bottom chord `depth` apart under `top`, braced with diagonals, and a steel column down to the floor at each wall.
+ */
+export const addRoofTruss = (
+    context: ChunkContext,
+    frame: AxisFrame,
+    along: number,
+    top: number,
+    depth: number,
+    columns = true,
+): void => {
+    const { mesh, size } = context;
+    const chord = (height: number, thickness: number) => {
+        const a = frame.point(along - 0.14, 0.1);
+        const b = frame.point(along + 0.14, size - 0.1);
+        mesh.box(
+            'metalDark',
+            [Math.min(a[0], b[0]), height, Math.min(a[1], b[1])],
+            [Math.max(a[0], b[0]), height + thickness, Math.max(a[1], b[1])],
+        );
+    };
+    chord(top - 0.3, 0.3);
+    chord(top - depth, 0.2);
+    const panels = 8;
+    for (let panel = 0; panel < panels; panel++) {
+        const [from, to] = [0.1 + ((size - 0.2) * panel) / panels, 0.1 + ((size - 0.2) * (panel + 1)) / panels];
+        const [ax, az] = frame.point(along, panel % 2 ? from : to);
+        const [bx, bz] = frame.point(along, panel % 2 ? to : from);
+        mesh.tube('metalDark', [ax, top - depth + 0.1, az], [bx, top - 0.15, bz], 0.05, 6);
+        const [vx, vz] = frame.point(along, from);
+        mesh.tube('metalDark', [vx, top - depth + 0.1, vz], [vx, top - 0.15, vz], 0.04, 6);
+    }
+    if (!columns) return;
+
+    for (const across of [0.5, size - 0.5]) {
+        const at = frame.point(along, across);
+        if (!context.placement.claim(rectAround(at, 0.45))) continue;
+
+        mesh.box('metalDark', [at[0] - 0.25, 0, at[1] - 0.25], [at[0] + 0.25, top - depth, at[1] + 0.25]);
+        mesh.box('metalPaint', [at[0] - 0.3, 0, at[1] - 0.3], [at[0] + 0.3, 0.3, at[1] + 0.3]);
+        context.addBoxCollider(rectAround(at, 0.3));
+    }
 };

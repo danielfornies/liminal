@@ -328,3 +328,126 @@ export const addCastColumn = (context: ChunkContext, placement: PropPlacement, h
         );
         context.addCircleCollider([0, 0], radius * 1.6);
     });
+
+/** A pilaster standing out from the edge wall at `side`, `along` it: a base block, a fluted shaft and a capital under the rib it carries. */
+export const addPilaster = (
+    context: ChunkContext,
+    side: Side,
+    along: number,
+    options: { height: number; width?: number; depth?: number; material: MaterialKey; capital?: MaterialKey },
+): void => {
+    const { mesh } = context;
+    const { height, material } = options;
+    const half = (options.width ?? 0.56) / 2;
+    const depth = options.depth ?? 0.2;
+    const capital = options.capital ?? material;
+    const block = (reach: number, spread: number, bottom: number, top: number, key: MaterialKey) =>
+        mesh.box(
+            key,
+            wallFacePoint(side, along - half - spread, bottom, 0),
+            wallFacePoint(side, along + half + spread, top, reach),
+            [side],
+        );
+    block(depth * 1.35, 0.05, 0, 0.5, material);
+    block(depth, 0, 0.5, height - 0.5, material);
+    for (const flute of [-0.6, -0.2, 0.2, 0.6])
+        mesh.box(
+            'galleryBlack',
+            wallFacePoint(side, along + flute * half - 0.012, 0.7, depth - 0.002),
+            wallFacePoint(side, along + flute * half + 0.012, height - 0.7, depth + 0.004),
+            [side],
+        );
+    block(depth * 1.3, 0.08, height - 0.5, height - 0.28, capital);
+    block(depth * 1.6, 0.14, height - 0.28, height, capital);
+};
+
+/**
+ * A glass case on a low base, `length` along x and facing +z: a vase, a crown, a dagger or a bowl of coins
+ * set on cloth under the glass, a brass strip along the foot.
+ */
+export const addVitrine = (context: ChunkContext, placement: PropPlacement, length = 1.2): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const half = length / 2;
+        const base = 0.85;
+        mesh.box('galleryDarkOak', [-half, 0, -0.4], [half, base, 0.4]);
+        mesh.box('brass', [-half - 0.01, 0.06, -0.41], [half + 0.01, 0.09, 0.41]);
+        mesh.box('fabricDark', [-half + 0.04, base, -0.36], [half - 0.04, base + 0.03, 0.36], ['bottom']);
+        const object = random.weighted({ vase: 3, crown: 2, blade: 1.5, coins: 1.5 });
+        const y = base + 0.03;
+        if (object === 'vase')
+            mesh.lathe(
+                random.pick(['porcelain', 'celadon', 'terracotta', 'bronze'] as const),
+                [0, y, 0],
+                [
+                    [0.0, 0],
+                    [0.1, 0],
+                    [0.16, 0.12],
+                    [0.2, 0.26],
+                    [0.12, 0.42],
+                    [0.07, 0.5],
+                    [0.11, 0.56],
+                    [0, 0.56],
+                ],
+                16,
+            );
+        else if (object === 'crown') {
+            mesh.torus('gold', [0, y + 0.18, 0], 0.17, 0.02, { axis: 'y' });
+            mesh.torus('gold', [0, y + 0.05, 0], 0.17, 0.025, { axis: 'y' });
+            for (let point = 0; point < 8; point++) {
+                const angle = (point / 8) * Math.PI * 2;
+                mesh.box(
+                    'gold',
+                    [Math.cos(angle) * 0.17 - 0.012, y + 0.18, Math.sin(angle) * 0.17 - 0.012],
+                    [Math.cos(angle) * 0.17 + 0.012, y + 0.3, Math.sin(angle) * 0.17 + 0.012],
+                );
+            }
+        } else if (object === 'blade') {
+            mesh.box('pewter', [-0.34, y + 0.04, -0.02], [0.2, y + 0.052, 0.02]);
+            mesh.box('gold', [0.2, y + 0.02, -0.07], [0.24, y + 0.07, 0.07]);
+            mesh.box('gold', [0.24, y + 0.035, -0.02], [0.38, y + 0.055, 0.02]);
+        } else {
+            for (let coin = 0; coin < 7; coin++)
+                mesh.cylinder(
+                    'brass',
+                    [random.range(-half + 0.2, half - 0.2), random.range(-0.2, 0.2)],
+                    0.04,
+                    [y, y + 0.006],
+                    { segments: 8 },
+                );
+        }
+        mesh.box('glass', [-half + 0.03, base + 0.03, -0.37], [half - 0.03, base + 0.62, 0.37], ['bottom']);
+        mesh.box('brass', [-half + 0.02, base + 0.62, -0.38], [half - 0.02, base + 0.65, 0.38]);
+        context.addBoxCollider({ x0: -half - 0.02, z0: -0.42, x1: half + 0.02, z1: 0.42 });
+    });
+
+/**
+ * A low rail of brass on posts round an arc about `centre` from angle `from` to `to`, `radius` out, a body's
+ * width above the floor: a curved barrier that keeps a crowd off a picture. It stops the knees, not the eye.
+ */
+export const addCurvedBarrier = (
+    context: ChunkContext,
+    centre: Vec2,
+    radius: number,
+    [from, to]: Vec2,
+    height = 0.95,
+): void => {
+    const { mesh } = context;
+    const steps = Math.max(2, Math.ceil(Math.abs(to - from) / 0.28));
+    const at = (step: number): Vec2 => {
+        const angle = from + ((to - from) * step) / steps;
+        return [centre[0] + Math.cos(angle) * radius, centre[1] + Math.sin(angle) * radius];
+    };
+    for (let step = 0; step <= steps; step++) {
+        const [x, z] = at(step);
+        mesh.cylinder('brass', [x, z], 0.16, [0, 0.025], { segments: 14 });
+        mesh.cylinder('brass', [x, z], 0.022, [0.025, height], { segments: 8 });
+        mesh.sphere('brass', [x, height + 0.03, z], 0.04, 8);
+        if (step === steps) break;
+
+        const [nx, nz] = at(step + 1);
+        mesh.tube('brass', [x, height - 0.02, z], [nx, height - 0.02, nz], 0.016, 6);
+        mesh.tube('brass', [x, height * 0.55, z], [nx, height * 0.55, nz], 0.012, 6);
+        context.addSegmentCollider([x, z], [nx, nz], 0.06, { top: 1.05 });
+    }
+};

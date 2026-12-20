@@ -24,7 +24,7 @@ import type { PropPlacement, QuarterTurns, Rect, Vec2 } from '../../types/geomet
 import { type Side, sides } from '../../types/world';
 import { hangPainting, hangPaintings, paintingSubjects } from '../artworks';
 import type { Archetype } from './archetype';
-import { benchBeforeWall } from './galleryKit';
+import { benchBeforeWall, solidSpans } from './galleryKit';
 import { addHugePiece } from './galleryPieces';
 import { alongSolidWalls, fullRect } from './grandKit';
 import { axisFrame, claimFreeSpot, footprintOf, forwardOf, preferredAxis, solidSides, turnsToward } from './recipes';
@@ -37,7 +37,7 @@ import { axisFrame, claimFreeSpot, footprintOf, forwardOf, preferredAxis, solidS
 const installationHall: Archetype = {
     zone: 'gallery',
     label: 'Installation hall',
-    weight: 2.2,
+    weight: 1.6,
     build: (context) => {
         const { random, size } = context;
         context.raiseCeiling(random.pick([7, 9]));
@@ -90,7 +90,7 @@ const installationHall: Archetype = {
 const quietRoom: Archetype = {
     zone: 'gallery',
     label: 'Quiet room',
-    weight: 1.6,
+    weight: 1.2,
     build: (context) => {
         const { random, size } = context;
         context.raiseCeiling(random.pick([7, 9]));
@@ -130,16 +130,6 @@ const quietRoom: Archetype = {
             break;
         }
     },
-};
-
-/** The stretches of the edge wall at `side` that its opening leaves solid, `margin` clear of the opening and the corners. */
-const solidSpans = (context: ChunkContext, side: Side, margin = 0.12): Vec2[] => {
-    const span = openSpanOf(context.info.edges[side].shape);
-    if (!span) return [[margin, context.size - margin]];
-    return [
-        [margin, span[0] - margin],
-        [span[1] + margin, context.size - margin],
-    ];
 };
 
 /** Lines the edge walls matt black, floor to ceiling, round their openings; and the floor black too. */
@@ -281,7 +271,7 @@ const cabinetEnfilade: Archetype = {
 const printRoom: Archetype = {
     zone: 'gallery',
     label: 'Print room',
-    weight: 1.4,
+    weight: 1,
     build: (context) => {
         const { random, size, ceilingHeight } = context;
         const frame = axisFrame(preferredAxis(context));

@@ -50,7 +50,7 @@ export const artZones = {
         footsteps: 'wood',
         soundscape: { beds: { hum: 0.15, drone: 0.2 }, reverb: 0.7, eventsPerMinute: 0.6 },
         atmosphere: {
-            fog: { color: '#d8d6d0', densityPerMeter: 0.012 },
+            fog: { color: '#d8d6d0', densityPerMeter: 0.004 },
             sky: { zenithColor: '#e4e2dc', stars: 0, clouds: 0 },
             hemisphere: { skyColor: '#ffffff', groundColor: '#a09c94', intensity: 0.75 },
             sun: { intensity: 4, color: '#fffaf0' },

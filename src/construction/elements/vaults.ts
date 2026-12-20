@@ -131,7 +131,26 @@ export const addArcade = (context: ChunkContext, from: Vec2, to: Vec2, options: 
     }
 };
 
-export type VaultOptions = { springHeight: number; material?: MaterialKey; segments?: number; capEnds?: boolean };
+export type VaultOptions = {
+    springHeight: number;
+    material?: MaterialKey;
+    segments?: number;
+    capEnds?: boolean;
+    /** Half the width of a slot left open along the crown, for a skylight to be set over. */
+    slot?: number;
+};
+
+/** The angles, from one springing to the other, of the arcs a vault is drawn in: one, or two either side of a slot. */
+const vaultArcs = (segments: number, radius: number, slot = 0): { from: number; to: number; steps: number }[] => {
+    if (slot <= 0) return [{ from: 0, to: Math.PI, steps: segments }];
+
+    const gap = Math.asin(Math.min(0.95, slot / radius));
+    const steps = Math.max(2, Math.round(segments / 2));
+    return [
+        { from: 0, to: Math.PI / 2 - gap, steps },
+        { from: Math.PI / 2 + gap, to: Math.PI, steps },
+    ];
+};
 
 /**
  * A barrel vault over `rect`, its length along `axis` and its half-circle across the other side, seen from
@@ -149,41 +168,94 @@ export const addBarrelVault = (context: ChunkContext, rect: Rect, axis: Axis, op
     const arc = (angle: number): Vec2 => [center - Math.cos(angle) * radius, springHeight + Math.sin(angle) * radius];
     // The texture runs round the curve by arc length, so it lies evenly from the springing to the crown.
     const [repeatAlong, repeatRound] = repeatMetersOf(material);
-    for (let segment = 0; segment < segments; segment++) {
-        const angles = [segment, segment + 1].map((step) => (step / segments) * Math.PI);
-        const [[c0, h0], [c1, h1]] = angles.map(arc);
-        const [v0, v1] = angles.map((angle) => (angle * radius) / repeatRound);
-        const [u0, u1] = [alongStart / repeatAlong, alongEnd / repeatAlong];
-        const middle = (angles[0] + angles[1]) / 2;
-        const quad: Quad = [
-            point(alongStart, h0, c0),
-            point(alongStart, h1, c1),
-            point(alongEnd, h1, c1),
-            point(alongEnd, h0, c0),
-        ];
-        context.mesh.quad(material, quad, frameNormal(axis, 0, -Math.sin(middle), Math.cos(middle)), [
-            [u0, v0],
-            [u0, v1],
-            [u1, v1],
-            [u1, v0],
-        ]);
-        if (!options.capEnds) continue;
-
-        const top = context.ceilingHeight;
-        for (const [along, sign] of [
-            [alongStart, -1],
-            [alongEnd, 1],
-        ] as const) {
-            const cap: Quad = [
-                point(along, h0, c0),
-                point(along, h1, c1),
-                point(along, top, c1),
-                point(along, top, c0),
+    for (const { from, to, steps } of vaultArcs(segments, radius, options.slot)) {
+        for (let segment = 0; segment < steps; segment++) {
+            const angles = [segment, segment + 1].map((step) => from + (step / steps) * (to - from));
+            const [[c0, h0], [c1, h1]] = angles.map(arc);
+            const [v0, v1] = angles.map((angle) => (angle * radius) / repeatRound);
+            const [u0, u1] = [alongStart / repeatAlong, alongEnd / repeatAlong];
+            const middle = (angles[0] + angles[1]) / 2;
+            const quad: Quad = [
+                point(alongStart, h0, c0),
+                point(alongStart, h1, c1),
+                point(alongEnd, h1, c1),
+                point(alongEnd, h0, c0),
             ];
-            context.mesh.quad(material, cap, frameNormal(axis, sign, 0, 0));
+            context.mesh.quad(material, quad, frameNormal(axis, 0, -Math.sin(middle), Math.cos(middle)), [
+                [u0, v0],
+                [u0, v1],
+                [u1, v1],
+                [u1, v0],
+            ]);
+            if (!options.capEnds) continue;
+
+            const top = context.ceilingHeight;
+            for (const [along, sign] of [
+                [alongStart, -1],
+                [alongEnd, 1],
+            ] as const) {
+                const cap: Quad = [
+                    point(along, h0, c0),
+                    point(along, h1, c1),
+                    point(along, top, c1),
+                    point(along, top, c0),
+                ];
+                context.mesh.quad(material, cap, frameNormal(axis, sign, 0, 0));
+            }
         }
     }
     context.ceilingHoles.push(rect);
+};
+
+export type RibOptions = {
+    /** The vault's springing height and the half of its span: the arc the rib follows. */
+    springHeight: number;
+    radius: number;
+    /** Where the rib's middle crosses the vault, along `axis`, and how wide it is. */
+    along: number;
+    width: number;
+    /** How far it stands out under the vault. */
+    drop: number;
+    material: MaterialKey;
+    /** The across coordinate of the vault's middle. */
+    centre: number;
+    /** Half the slot left open at the crown, which the rib stops short of. */
+    slot?: number;
+    segments?: number;
+};
+
+/** A band standing out under a barrel vault, running across it from springing to springing, as the rib that divides a long hall into bays. */
+export const addVaultRib = (context: ChunkContext, axis: Axis, options: RibOptions): void => {
+    const point = framePoint(axis);
+    const { radius, drop, springHeight, centre, material } = options;
+    const [a0, a1] = [options.along - options.width / 2, options.along + options.width / 2];
+    const inner = radius - drop;
+    const circle = (angle: number, round: number): Vec2 => [
+        centre - Math.cos(angle) * round,
+        springHeight + Math.sin(angle) * round,
+    ];
+    for (const { from, to, steps } of vaultArcs(options.segments ?? 18, radius, options.slot)) {
+        for (let segment = 0; segment < steps; segment++) {
+            const angles = [segment, segment + 1].map((step) => from + (step / steps) * (to - from));
+            const [[c0, h0], [c1, h1]] = angles.map((angle) => circle(angle, inner));
+            const [[o0, g0], [o1, g1]] = angles.map((angle) => circle(angle, radius));
+            const middle = (angles[0] + angles[1]) / 2;
+            context.mesh.quad(
+                material,
+                [point(a0, h0, c0), point(a0, h1, c1), point(a1, h1, c1), point(a1, h0, c0)],
+                frameNormal(axis, 0, -Math.sin(middle), Math.cos(middle)),
+            );
+            for (const [along, sign] of [
+                [a0, -1],
+                [a1, 1],
+            ] as const)
+                context.mesh.quad(
+                    material,
+                    [point(along, h0, c0), point(along, h1, c1), point(along, g1, o1), point(along, g0, o0)],
+                    frameNormal(axis, sign, 0, 0),
+                );
+        }
+    }
 };
 
 export type GridOptions = { spacing: number; width: number; depth: number; material?: MaterialKey };

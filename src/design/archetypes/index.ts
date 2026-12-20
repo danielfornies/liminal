@@ -30,6 +30,9 @@ import { fieldArchetypes } from './field';
 import { forestArchetypes } from './forest';
 import { furnitureStoreArchetypes } from './furnitureStore';
 import { galleryArchetypes } from './gallery';
+import { galleryCourtArchetypes } from './galleryCourts';
+import { galleryHallArchetypes } from './galleryHalls';
+import { galleryIndustrialArchetypes } from './galleryIndustrial';
 import { galleryModernArchetypes } from './galleryModern';
 import { ghostParkArchetypes } from './ghostPark';
 import { hellArchetypes } from './hell';
@@ -137,6 +140,9 @@ export const archetypes = dressed({
     ...schoolHallArchetypes,
     ...schoolStudyArchetypes,
     ...galleryArchetypes,
+    ...galleryCourtArchetypes,
+    ...galleryHallArchetypes,
+    ...galleryIndustrialArchetypes,
     ...galleryModernArchetypes,
 } satisfies Record<string, Archetype>);
 

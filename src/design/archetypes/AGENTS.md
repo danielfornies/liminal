@@ -253,26 +253,38 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
   - a campus quad: a lawn open to the sky, crossing paths round a bronze founder, trees and benches, and a low
     covered walk round the walls under high windows.
   - None of its rooms climbs. The quad, the amphitheatre and the classroom wing take no stair tower.
-- **Art gallery** (`gallery.ts`, `galleryModern.ts`, family `art`, with the palace, the amber halls and the
-  concrete halls): white rooms lit evenly from a laylight, old masters and recent work, and halls built too big
-  for any door. Rooms hang paintings in the old subjects or in recent ones (`abstractSubjects` in
-  `design/artworks.ts`: colour fields, stripes, squares, monochromes, gestures). Its props are in
-  `props/galleryProps.ts`, its helpers in `galleryKit.ts`.
-  - a white cube with a few labelled paintings, one piece and a bench;
-  - a salon hang: walls covered nearly to the ceiling in gilt frames (`hangPainting` with `above` stacks one
-    over another), banquettes under a laylight;
-  - a hall of vast canvases 9 to 11 m high, history paintings 8 to 11 m wide on its walls or on a screen wall
-    down the middle, ropes on brass stanchions and benches;
-  - a sculpture hall, a colossal figure and statues on plinths under a laylight;
-  - a cast court, a plaster column or colossal head and plaster statues along the walls;
-  - a museum atrium (`museumAtrium`): a stair hall with an information desk and a colossal piece;
-  - an installation hall, huge abstract forms and a work that takes the floor: hanging threads, a grid of one
-    object, a heap of pigment, and now and then a mobile overhead;
-  - a quiet room, one small picture on a vast wall, a bench and a guard's chair;
-  - a black box, black walls and floor, a film glowing on a screen and benches in the dark;
-  - an enfilade of cabinets (`cabinetEnfilade`): three small rooms down the middle, their doorways in line, and
-    a passage either side;
-  - a print room, glass-topped cases of prints and plan chests under spots.
+- **Art gallery** (`gallery.ts`, `galleryModern.ts`, `galleryHalls.ts`, `galleryIndustrial.ts`, `galleryCourts.ts`,
+  family `art`, with the palace, the amber halls and the concrete halls): white rooms, vaulted picture halls and
+  halls built too big for any door, in the manner of the great old museums and of a modern one in an old power
+  station. Paintings come from the old, surreal and abstract subjects in `design/artworks.ts`. Its props are in
+  `props/galleryProps.ts`, its helpers in `galleryKit.ts`: `dressWalls` and `dressFloor` give a room its own
+  colour or brick or concrete over the wing's finish, and paintings hang on that as on the wall itself.
+  - **Picture halls** (`galleryHalls.ts`):
+    - a long gallery under a barrel vault with a skylight down its crown, ribs over pilasters dividing it into
+      bays, one row of big canvases at eye level with a rope before each, a statue on the axis, slate, lilac or
+      green walls over a stone dado with grilles, granite or chequered floors. It runs the way the chunk opens;
+    - a gilded gallery, the same hall with a sky-blue vault ribbed in gold every two metres, silk walls and glass
+      cases of treasure down the middle (`vaultedHall` builds both from a `VaultedStyle`);
+    - a rotunda under a dome with an oculus open to the sky, canvases round its curved wall, columns, statues and
+      a colossal figure in the middle;
+    - the room of the small picture: a portrait no bigger than a pane behind glass on a dark panel in a
+      freestanding wall, a curved brass barrier and empty rope queues snaking back towards it;
+    - a room of dark paintings: oxblood, green or charcoal walls, a black ceiling and a spot over every canvas.
+  - **Industrial halls** (`galleryIndustrial.ts`): a turbine hall 16 to 20 m high with steel trusses, a glass strip
+    down the roof, tall windows, a bridge overhead and one work taking the floor (a hung sun, a crack, a huge
+    piece); a raw concrete tank, round, with a projection before benches or a shaft of daylight on a piece; a
+    brick gallery of oak boards, trusses and white partitions hung with abstract work on both faces.
+  - **Courts** (`galleryCourts.ts`): a sculpture court under a glass roof, its floor rising in two steps to a
+    terrace with a horse or a figure on a plinth, trees in tubs; a hall under a glass pyramid in a steel lattice,
+    a pit sunk in its floor with stairs down on every side and a figure at its foot.
+  - **White rooms** (`gallery.ts`, `galleryModern.ts`):
+    - a white cube, now and then walled in grey, lilac, blue or ochre; a salon hang in silk;
+    - a hall of vast canvases 9 to 11 m high; a sculpture hall; a cast court of plaster;
+    - a museum atrium (`museumAtrium`): a stair hall with an information desk and a colossal piece;
+    - an installation hall, huge abstract forms and a work that takes the floor;
+    - a quiet room; a black box with a film; an enfilade of cabinets (`cabinetEnfilade`); a print room.
+  - The vault cuts the ceiling open (`ceilingHoles`), so `hangPainting`, which wants clear wall, goes first
+    and `addBarrelVault` last.
   - **Paintings.** Each subject has three canvases, each painted from a seed of its own
     (`paintingMaterialOf(subject, variant)` in `materials/catalog/artMaterials.ts`); the genre files are
     `classicPaintings.ts`, `surrealPaintings.ts` and `abstractPaintings.ts` in `materials/textures/`.
