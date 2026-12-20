@@ -2,6 +2,18 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 20 December 2026, 15:10
+
+- Every place now has sounds of its own, near and far. Fountains and spouts splash, saunas' stoves hiss,
+  machines and boilers hum, server racks whir, clocks tick, bees drone over their hives, frogs call from the
+  reeds, bats rustle in caves and telephones ring. Far off you hear what suits the place: traffic in the
+  city, crickets in the fields, a factory, offices, a cavern, a torrent or a fair, and now and then a siren,
+  a dog, a train, a bell, an owl or a lift arriving.
+- Lamps hung on cables and rods swing in the wind, slowly on long cables and quickly on short ones, and their
+  light swings with them.
+- Walking on into new rooms is smoother: the light of every lamp spreads through the rooms on the graphics
+  card, so a new room barely costs a frame.
+
 ## 20 December 2026, 14:00
 
 - The megastructure goes on without end. Some of its halls open overhead, so you look up through the roof
