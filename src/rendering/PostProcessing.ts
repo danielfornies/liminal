@@ -140,7 +140,12 @@ export class PostProcessing {
         denoised.depthPhi.value = 2;
         denoised.normalPhi.value = 3;
         denoised.radius.value = 6;
-        return vec4(colour.rgb.mul(nodeOf<'vec4'>(denoised, 'the denoised occlusion').r), colour.a);
+        // Denoised at the occlusion's own half resolution, not once for every pixel of the picture.
+        const halved = rtt(nodeOf<'vec4'>(denoised, 'the denoised occlusion'), null, null, {
+            resolutionScale: 0.5,
+            type: HalfFloatType,
+        });
+        return vec4(colour.rgb.mul(halved.r), colour.a);
     }
 
     set ambientOcclusionVisible(visible: boolean) {
