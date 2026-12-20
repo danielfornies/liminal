@@ -231,10 +231,12 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
     bodies, and chains of dancers sunk into one another's backs. The hall of the fused holds little else.
 - **School** (`school.ts`, `schoolPlan.ts`, `schoolRooms.ts`, `schoolHalls.ts`, `schoolLectures.ts`, `schoolStairs.ts`,
   `schoolStudies.ts`, family `learning`, with the offices and the fields): every school at once after the last
-  bell. A wing takes one of four finishes, and the finish is its era (`schoolEraOf` in `schoolRooms.ts`): a 1970s
+  bell. A wing takes one of seven finishes, and the finish is its era (`schoolEraOf` in `schoolRooms.ts`): a 1970s
   secondary in green tile (finish 0), an infants' wing in sky blue, an old grammar school of parquet and
-  panelling, a university of terrazzo and concrete. Its props are in `props/schoolProps.ts`,
-  `props/classroomProps.ts` and `props/lectureProps.ts`, its helpers in `schoolKit.ts`.
+  panelling, a university of terrazzo and concrete, and three modern primaries (finishes 4 to 6) of smooth
+  plaster over an orange, blue or yellow dado on purple or grey carpet or orange lino. Its props are in
+  `props/schoolProps.ts`, `props/classroomProps.ts`, `props/modernClassProps.ts` and `props/lectureProps.ts`,
+  its helpers in `schoolKit.ts`.
   - **Corridors line up.** Between two school chunks a door opens at the middle of the edge, 2.2 m wide
     (`centredDoorWidth` in `zones/learning.ts`, read by `WorldLayout`), so the 2.8 m corridor of `planSchool`
     meets the next chunk's. A cross corridor runs from every side whose opening lies on that line. An opening
@@ -247,7 +249,13 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
     fountain, a fire extinguisher or a vending machine, by era (`corridorFittings`). The rooms by era: infants'
     with low tables of four to six, a carpet nook, a sink with trays, cubbies, displays and bunting; grammar with
     iron double desks, a master's platform with a high desk, a blackboard and an easel; secondary with paired
-    tables and moulded chairs, a whiteboard, projector and screen, posters; university seminar rooms with a U of tables;
+    tables and moulded chairs, a whiteboard, projector and screen, posters; university seminar rooms with a U of tables; a modern primary (`modernClassroom`) with a whiteboard beside an
+    interactive screen, a teacher's desk, a sink, tray units on castors, a reading corner of rug, beanbags and
+    a shelf, a bench of computers, painting boards, a strip of portraits and a letter frieze, and triangular
+    pennants across the room. Its tables are one layout the room picks, repeated over the floor: blocks of four
+    tables for six on red or blue shell chairs, rings of six trapezoid tables with white shells on orange
+    seats, wave tables in orange and green on mushroom stools, or tables for two with sled-base chairs.
+    Modern wings glaze only the corridor's long sides, so boards and friezes keep the front and back walls;
   - a locker corridor: a wide hall of lockers, benches, a fountain and a trophy cabinet;
   - an infants' open-plan classroom: tables in groups, a story rug with a rocking horse, cubbies, an easel;
   - a stairwell (a connector, weight 0): a tall hall built round the stair hall's dog-leg stairs with half landings

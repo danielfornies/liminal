@@ -143,6 +143,7 @@ type FittingId = keyof typeof fittings;
 const corridorFittings: Record<SchoolEra, Partial<Record<FittingId, number>>> = {
     secondary: { lockers: 5, display: 2, cork: 2, notice: 1, bench: 1, fountain: 1, extinguisher: 1, bin: 1 },
     infants: { pegs: 5, display: 4, cubbies: 2, bench: 1, extinguisher: 1 },
+    modern: { pegs: 4, display: 5, cubbies: 1, bench: 1, extinguisher: 1 },
     grammar: { pegs: 4, honours: 1, cork: 2, radiator: 3, bench: 2, extinguisher: 1 },
     university: { notice: 3, cork: 2, bench: 2, vending: 1, plant: 1, extinguisher: 1, display: 1 },
 };
@@ -208,6 +209,7 @@ const classroomWing: Archetype = {
             glass: 'backlitPanes',
             layout: era === 'grammar' ? 'tall' : 'ribbon',
             frame: 'metalPaint',
+            sides: era === 'modern' ? axisFrame(preferredAxis(context)).acrossSides : undefined,
         });
         const plan = planSchool(context, {
             lights: { kind: era === 'university' ? 'troffer' : 'tube', odds: { flickering: 0.06, dead: 0.1 } },

@@ -24,6 +24,8 @@ export const maybeDaylight = (
         strength?: number;
         /** How high the glass reaches, when the ceiling is higher. */
         top?: number;
+        /** The only walls to glaze. */
+        sides?: readonly Side[];
     } = {},
 ): boolean => {
     const { random } = context;

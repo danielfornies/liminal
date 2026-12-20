@@ -690,6 +690,13 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             finish: { form: 'boxed', trim: 'grandOak' },
             guard: balusters('grandOak'),
         },
+        {
+            material: 'birch',
+            sideMaterial: 'birch',
+            finish: { form: 'boxed', trim: 'plasticWhite' },
+            guard: railing('plasticWhite'),
+            weight: 1.5,
+        },
     ],
     gallery: [
         {

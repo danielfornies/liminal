@@ -21,7 +21,7 @@ export const learningZones = {
             wallUpper: 'schoolBlockCream',
         },
         // An infants' wing in sky blue over primary-coloured tiles, an old school of parquet under panelling
-        // and distemper gone honey in the shadows, and a university of terrazzo between concrete walls.
+        // and distemper gone honey in the shadows, a university of terrazzo between concrete walls, and three new primary schools of smooth plaster over a bright dado.
         finishes: [
             {
                 floor: 'schoolVinylPrimary',
@@ -43,6 +43,27 @@ export const learningZones = {
                 wallLower: 'schoolDadoOchre',
                 wallUpper: 'boardConcrete',
                 grade: { tint: [1, 1, 0.98], shade: [0.94, 0.94, 0.9] },
+            },
+            {
+                floor: 'schoolCarpetPurple',
+                ceiling: 'schoolCeiling',
+                wallLower: 'schoolDadoOrange',
+                wallUpper: 'schoolPlasterWhite',
+                grade: { tint: [1.03, 1.02, 1], shade: [1, 0.97, 0.96] },
+            },
+            {
+                floor: 'schoolCarpetGrey',
+                ceiling: 'schoolCeiling',
+                wallLower: 'schoolDadoBlue',
+                wallUpper: 'schoolPlasterWhite',
+                grade: { tint: [1, 1.02, 1.04], shade: [0.95, 0.98, 1.02] },
+            },
+            {
+                floor: 'schoolLinoOrange',
+                ceiling: 'schoolCeiling',
+                wallLower: 'schoolDadoYellow',
+                wallUpper: 'schoolPlasterWhite',
+                grade: { tint: [1.04, 1.02, 0.97], shade: [1, 0.96, 0.9] },
             },
         ],
         // Classrooms open off corridors through doors, and a corridor runs on into the next or opens wide into

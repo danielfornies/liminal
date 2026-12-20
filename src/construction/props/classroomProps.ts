@@ -1,9 +1,19 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import type { PropPlacement, Vec2 } from '../../types/geometry';
+import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 
 /** The plastics a pupil's chair is moulded in. */
 const chairPlastics = ['plasticRed', 'plasticYellow', 'paintBlue', 'enamelGreen', 'plasticBeige'] as const;
+
+const pennantColours = [
+    'paintRed',
+    'paintYellow',
+    'paintBlue',
+    'enamelGreen',
+    'toyPink',
+    'schoolDadoOrange',
+    'toyTeal',
+] as const satisfies MaterialKey[];
 
 /** The make of a pupil's desk and chair, by the age of the school that bought it. */
 export type DeskKind = 'iron' | 'paired' | 'single' | 'seminar';
@@ -170,22 +180,27 @@ export const addPoster = (context: ChunkContext, placement: PropPlacement, width
 
 /**
  * A string of paper pennants hung across `length`, centred on the frame's origin along x, sagging a little between its
- * ends and `height` up, each pennant a triangle in a bright colour: a welcome banner over a primary classroom.
+ * ends and `height` up, each a triangle point-down in a bright colour, painted on both sides: a welcome banner over a
+ * primary classroom.
  */
 export const addBunting = (context: ChunkContext, placement: PropPlacement, length: number, height = 2.6): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
-        const count = Math.floor(length / 0.3);
+        const count = Math.floor(length / 0.28);
         const sag = (along: number) => Math.sin((along / length) * Math.PI) * 0.18;
         mesh.tube('plasticWhite', [-length / 2, height, 0], [0, height - 0.18, 0], 0.004, 3);
         mesh.tube('plasticWhite', [0, height - 0.18, 0], [length / 2, height, 0], 0.004, 3);
         for (let flag = 0; flag < count; flag++) {
-            const along = (flag + 0.5) * (length / count);
-            mesh.orientedBox(
-                random.pick(['paintRed', 'paintYellow', 'paintBlue', 'enamelGreen', 'toyPink'] as const),
-                [along - length / 2, height - sag(along) - 0.13, 0],
-                [0.2, 0.26, 0.004],
-                [0, 0, random.range(-0.05, 0.05)],
-            );
+            const along = (flag + 0.5) * (length / count) - length / 2;
+            const top = height - sag(along + length / 2) - 0.01;
+            const sway = random.range(-0.04, 0.04);
+            const colour = random.pick(pennantColours);
+            const corners: [Vec3, Vec3, Vec3] = [
+                [along - 0.1, top, 0],
+                [along + 0.1, top, 0],
+                [along + sway, top - 0.25, 0],
+            ];
+            mesh.triangle(colour, corners, [0, 0, 1]);
+            mesh.triangle(colour, corners, [0, 0, -1]);
         }
     });

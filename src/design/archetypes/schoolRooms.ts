@@ -11,6 +11,18 @@ import {
 } from '../../construction/props/classroomProps';
 import { addRadiator } from '../../construction/props/homeFurniture';
 import { addBookcase } from '../../construction/props/homeProps';
+import {
+    addBeanbag,
+    addComputerBench,
+    addFrieze,
+    addInteractiveScreen,
+    addPaintingBoard,
+    addPortraitStrip,
+    addTableGroup,
+    addTrayUnit,
+    type TableGroupKind,
+    tableGroupFootprints,
+} from '../../construction/props/modernClassProps';
 import { addDesk, addOfficeChair, addWasteBin } from '../../construction/props/officeProps';
 import {
     addChildTable,
@@ -36,11 +48,19 @@ import { roomWallFace } from './schoolKit';
 import type { SchoolRoom } from './schoolPlan';
 
 /** The kind of school a wing is: by the finish its wing takes (`finishes` in `zones/learning.ts`). */
-export type SchoolEra = 'secondary' | 'infants' | 'grammar' | 'university';
+export type SchoolEra = 'secondary' | 'infants' | 'grammar' | 'university' | 'modern';
 
-const eras = ['secondary', 'infants', 'grammar', 'university'] as const satisfies readonly SchoolEra[];
+const eras = [
+    'secondary',
+    'infants',
+    'grammar',
+    'university',
+    'modern',
+    'modern',
+    'modern',
+] as const satisfies readonly SchoolEra[];
 
-/** The school of this chunk's wing: its finish decides whether it is a 1970s secondary, an infants', an old grammar school or a university. */
+/** The school of this chunk's wing: its finish decides whether it is a 1970s secondary, an infants', an old grammar school, a university or a modern primary. */
 export const schoolEraOf = (context: ChunkContext): SchoolEra => eras[context.info.record.finish ?? 0] ?? 'secondary';
 
 const towards: Record<Side, Vec2> = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] };
@@ -199,7 +219,7 @@ const furnishWalls = (context: ChunkContext, room: SchoolRoom, frame: RoomFrame,
         -frame.width / 2 + 0.9,
     );
     if (cupboard) addSchoolCupboard(context, cupboard, era === 'grammar' ? 1.1 : 0.9);
-    if (era === 'secondary' || era === 'infants') {
+    if (era === 'secondary' || era === 'infants' || era === 'modern') {
         const pegs = roomWallFace(context, room.rect, back, frame.width / 2 - 1.3);
         addCoatPegs(context, pegs, random.integer(4, 7));
     }
@@ -290,11 +310,21 @@ const infantsClassroom = (context: ChunkContext, room: SchoolRoom, frame: RoomFr
     );
     const sink = claimAgainstRoomWall(context, room.rect, frame.front, [1.2, 0.5], 0, -frame.width / 2 + 1.0);
     if (sink) addInfantsSink(context, sink);
+    const cubbies = claimAgainstRoomWall(
+        context,
+        room.rect,
+        oppositeSide[room.doorSide],
+        [1.8, 0.4],
+        0,
+        random.range(-1.5, 1.5),
+    );
+    if (cubbies) addCubbies(context, cubbies, 5);
+    const teacher = claimAgainstRoomWall(context, room.rect, frame.front, [1.2, 0.6], 1.0, frame.width / 2 - 1.6);
+    if (teacher) addDesk(context, teacher, 1.2, 0.6);
     const side = random.chance(0.5) ? 1 : -1;
-    const nook = frame.at(frame.depth - 1.6, side * (frame.width / 2 - 1.6));
-    const rug = rectOf(nook[0] - 1.25, nook[1] - 1.25, nook[0] + 1.25, nook[1] + 1.25);
-    if (free(context, rug)) {
-        addPlayRug(context, { position: nook, turns: frame.towardsFront }, [2.4, 2.2]);
+    const nook = frame.at(frame.depth - 1.1, side * (frame.width / 2 - 1.2));
+    if (free(context, rectOf(nook[0] - 1.0, nook[1] - 0.9, nook[0] + 1.0, nook[1] + 0.9))) {
+        addPlayRug(context, { position: nook, turns: frame.towardsFront }, [2.0, 1.8]);
         addToyBlocks(context, { position: [nook[0], nook[1]], turns: 0 });
         const shelf = claimAgainstRoomWall(
             context,
@@ -307,24 +337,15 @@ const infantsClassroom = (context: ChunkContext, room: SchoolRoom, frame: RoomFr
         if (shelf) addLowShelf(context, shelf, 1.4);
     }
     if (!room.passage)
-        for (const back of [1.9, 4.0])
+        for (const back of [1.8, 3.5, 5.2])
             for (const lateral of [-1.5, 1.5]) {
-                const spot = frame.at(back, lateral + (back > 3 ? -side * 0.3 : 0));
-                if (!free(context, rectOf(spot[0] - 1.1, spot[1] - 1.1, spot[0] + 1.1, spot[1] + 1.1))) continue;
+                if (back + 0.84 > frame.depth - 0.3) continue;
+
+                const spot = frame.at(back, lateral);
+                if (!free(context, rectOf(spot[0] - 0.84, spot[1] - 0.84, spot[0] + 0.84, spot[1] + 0.84))) continue;
 
                 addChildTable(context, { position: spot, turns: random.pick([0, 1] as const) }, random.pick([4, 6, 6]));
             }
-    const cubbies = claimAgainstRoomWall(
-        context,
-        room.rect,
-        oppositeSide[room.doorSide],
-        [1.8, 0.4],
-        0,
-        random.range(-1.5, 1.5),
-    );
-    if (cubbies) addCubbies(context, cubbies, 5);
-    const teacher = claimAgainstRoomWall(context, room.rect, frame.front, [1.2, 0.6], 1.0, frame.width / 2 - 1.6);
-    if (teacher) addDesk(context, teacher, 1.2, 0.6);
     addBunting(
         context,
         { position: frame.at(frame.depth / 2, 0), turns: frame.towardsBack },
@@ -335,6 +356,139 @@ const infantsClassroom = (context: ChunkContext, room: SchoolRoom, frame: RoomFr
     addDisplayBoard(context, display, 2.2);
     const wall = roomWallFace(context, room.rect, oppositeSide[frame.front], 0);
     addDisplayBoard(context, wall, 2.4);
+};
+
+/** A reading corner at the back of a classroom on side `reading`: a rug with three beanbags and a low shelf of books. */
+const readingCorner = (context: ChunkContext, room: SchoolRoom, frame: RoomFrame, reading: 1 | -1): void => {
+    const half = frame.width / 2;
+    const nook = frame.at(frame.depth - 1.1, reading * (half - 1.3));
+    if (free(context, rectOf(nook[0] - 1.05, nook[1] - 0.95, nook[0] + 1.05, nook[1] + 0.95))) {
+        addPlayRug(context, { position: nook, turns: frame.towardsFront }, [2.1, 1.9]);
+        for (const [dx, dz] of [
+            [-0.5, -0.3],
+            [0.35, 0.1],
+            [-0.1, 0.55],
+        ])
+            addBeanbag(context, { position: [nook[0] + dx, nook[1] + dz], turns: 0, pose: { yaw: dx } }, 0.7);
+        const shelf = claimAgainstRoomWall(
+            context,
+            room.rect,
+            oppositeSide[frame.front],
+            [1.4, 0.35],
+            0,
+            reading * (half - 1.5),
+        );
+        if (shelf) addLowShelf(context, shelf, 1.4);
+    }
+};
+
+/** The tables of a modern classroom: one layout picked for the whole room, repeated in rows and columns over the floor the other furniture leaves. */
+const layModernTables = (context: ChunkContext, frame: RoomFrame): void => {
+    const { random } = context;
+    const kind = random.pick(['six', 'six', 'ring', 'kidney', 'sled', 'sled'] as const satisfies TableGroupKind[]);
+    const [groupWidth, groupDepth] = tableGroupFootprints[kind];
+    const columns = Math.max(1, Math.floor((frame.width - 0.6) / groupWidth));
+    for (let row = 1.5 + groupDepth / 2; row + groupDepth / 2 <= frame.depth - 0.05; row += groupDepth)
+        for (const column of columnsOf(columns, groupWidth, 0))
+            for (const [shiftBack, shiftAcross] of [
+                [0, 0],
+                [0.4, 0],
+                [-0.4, 0],
+                [0, 0.4],
+                [0, -0.4],
+            ]) {
+                const [back, lateral] = [row + shiftBack, column + shiftAcross];
+                const footprint = frame.block(
+                    back,
+                    lateral,
+                    groupWidth / 2 - 0.1,
+                    groupDepth / 2 - 0.1,
+                    groupDepth / 2 - 0.1,
+                );
+                if (!free(context, footprint)) continue;
+
+                const turns =
+                    kind === 'sled'
+                        ? frame.towardsFront
+                        : (((frame.towardsFront + random.integer(0, 3)) % 4) as QuarterTurns);
+                addTableGroup(context, { position: frame.at(back, lateral), turns }, kind);
+                break;
+            }
+};
+
+/**
+ * A modern primary classroom: a whiteboard beside an interactive screen, a reading corner of rug, beanbags and a low
+ * shelf, a sink, tray units and a bench of computers, and over the floor a layout of tables for some twenty-eight
+ * pupils that the room picks at random: groups of six, rings of trapezoid tables, wave tables on stools or pairs on sleds.
+ * Its walls carry paintings, portraits and a frieze, and pennants hang across it.
+ */
+const modernClassroom = (context: ChunkContext, room: SchoolRoom, frame: RoomFrame): void => {
+    const { random } = context;
+    const half = frame.width / 2;
+    addClassroomBoard(
+        context,
+        roomWallFace(context, room.rect, frame.front, -half / 2),
+        Math.min(2.4, half - 0.5),
+        'white',
+    );
+    addInteractiveScreen(
+        context,
+        roomWallFace(context, room.rect, frame.front, half / 2 + 0.1),
+        Math.min(1.9, half - 0.9),
+    );
+    addFrieze(context, { ...roomWallFace(context, room.rect, frame.front, 0), elevation: 0.2 }, frame.width - 1.0);
+    const teacherSide = random.chance(0.5) ? 1 : -1;
+    const desk = claimAgainstRoomWall(context, room.rect, frame.front, [1.4, 0.7], 1.0, teacherSide * (half - 0.9));
+    if (desk) {
+        addDesk(context, desk, 1.3, 0.7, { screen: true });
+        const [dx, dz] = frame.forward;
+        addOfficeChair(
+            context,
+            {
+                position: [desk.position[0] - dx * 0.75, desk.position[1] - dz * 0.75],
+                turns: frame.towardsFront,
+                pose: { yaw: random.range(-0.5, 0.5) },
+            },
+            'task',
+        );
+    }
+    const sink = claimAgainstRoomWall(context, room.rect, frame.front, [1.2, 0.5], 0, -teacherSide * (half - 0.8));
+    if (sink) addInfantsSink(context, sink);
+    const reading = random.chance(0.5) ? (1 as const) : -1;
+    readingCorner(context, room, frame, reading);
+    const bench = claimAgainstRoomWall(
+        context,
+        room.rect,
+        oppositeSide[frame.front],
+        [2.4, 0.7],
+        0,
+        -reading * (half - 1.8),
+    );
+    if (bench) addComputerBench(context, bench, 3);
+    for (let unit = 0; unit < 2; unit++) {
+        const tray = claimAgainstRoomWall(
+            context,
+            room.rect,
+            oppositeSide[room.doorSide],
+            [1.2, 0.5],
+            0,
+            (unit === 0 ? -1 : 1) * random.range(0.8, 2.0),
+        );
+        if (tray) addTrayUnit(context, tray, 3);
+    }
+    if (!room.passage) layModernTables(context, frame);
+    addPortraitStrip(context, roomWallFace(context, room.rect, oppositeSide[frame.front], 0), frame.width - 0.8);
+    for (const offset of [-half / 2, half / 2]) {
+        const board = random.chance(0.8);
+        if (board) addPaintingBoard(context, roomWallFace(context, room.rect, oppositeSide[frame.front], offset), 1.8);
+    }
+    for (const fraction of [0.33, 0.66])
+        addBunting(
+            context,
+            { position: frame.at(frame.depth * fraction, 0), turns: frame.towardsBack },
+            frame.width - 0.8,
+            context.ceilingHeight - 0.3,
+        );
 };
 
 /** A university seminar room: a U of long tables open to a whiteboard and screen, a chair behind every place, a lectern. */
@@ -397,9 +551,10 @@ export const furnishClassroom = (
     if (era === 'secondary') secondaryClassroom(context, room, frame);
     else if (era === 'grammar') grammarClassroom(context, room, frame);
     else if (era === 'infants') infantsClassroom(context, room, frame);
+    else if (era === 'modern') modernClassroom(context, room, frame);
     else seminarRoom(context, room, frame);
     if (era !== 'university') furnishWalls(context, room, frame, era);
-    if (era !== 'infants' && context.random.chance(0.4))
+    if (era !== 'infants' && era !== 'modern' && context.random.chance(0.4))
         addWallBoard(
             context,
             roomWallFace(context, room.rect, oppositeSide[frame.front], context.random.range(-2, 2)),

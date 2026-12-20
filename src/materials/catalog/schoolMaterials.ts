@@ -1,7 +1,7 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
-import { paintedBlockTexture } from '../textures/officeTextures';
+import { linoleumTexture, paintedBlockTexture } from '../textures/officeTextures';
 import { terrazzoTexture } from '../textures/stoneTextures';
-import { plasterTexture } from '../textures/surfaceTextures';
+import { carpetTexture, plasterTexture } from '../textures/surfaceTextures';
 import { grout, hex, plain, swatches, tiles } from './helpers';
 
 const textures = {
@@ -58,6 +58,10 @@ const textures = {
         grime: 0.5,
     }),
     distemper: recipe(() => plasterTexture({ seed: 12007, color: hex('#e8e2cc') })),
+    plasterWhite: recipe(() => plasterTexture({ seed: 12020, color: hex('#f1eee6') })),
+    carpetPurple: recipe(() => carpetTexture({ seed: 12021, color: hex('#6a4c84') })),
+    carpetGrey: recipe(() => carpetTexture({ seed: 12022, color: hex('#7d8088') })),
+    linoOrange: recipe(() => linoleumTexture(12023, hex('#d9833c'), hex('#e6a05e'))),
     terrazzo: recipe(() =>
         terrazzoTexture({
             seed: 12008,
@@ -101,6 +105,19 @@ export const schoolMaterials = {
         reflection: { intensity: 0.3 },
         wear: 0.7,
     },
+    /** A new primary school's smooth white plaster over a dado of one bright paint, its floor a purple or grey carpet or orange lino. */
+    schoolPlasterWhite: { kind: 'standard', textures: textures.plasterWhite, repeatMeters: [2.2, 2.2] },
+    schoolDadoOrange: plain('#e0742c', 0.55),
+    schoolDadoBlue: plain('#2f78c4', 0.55),
+    schoolDadoYellow: plain('#f0b92a', 0.55),
+    schoolCarpetPurple: {
+        kind: 'standard',
+        textures: textures.carpetPurple,
+        repeatMeters: [1.5, 1.5],
+        footstep: 'carpet',
+    },
+    schoolCarpetGrey: { kind: 'standard', textures: textures.carpetGrey, repeatMeters: [1.5, 1.5], footstep: 'carpet' },
+    schoolLinoOrange: { kind: 'standard', textures: textures.linoOrange, repeatMeters: [1.5, 1.5], footstep: 'tile' },
     /** Green chalkboard, and the white of a classroom's ceiling. */
     schoolChalkboard: plain('#2c3f33', 0.85),
     schoolCeiling: plain('#e6e3da', 0.9),

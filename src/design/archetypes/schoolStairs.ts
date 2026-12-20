@@ -37,7 +37,7 @@ const schoolStairwell: Archetype = {
             const sign = hangOnWall(context, side, random.range(2, size - 2), 0.5, [2.2, 2.4]);
             if (sign && random.chance(0.3)) addExitSign(context, sign);
         }
-        if (schoolEraOf(context) === 'infants')
+        if (['infants', 'modern'].includes(schoolEraOf(context)))
             addBunting(context, { position: [size / 2, 1.6], turns: 0, elevation: 0 }, 13, context.ceilingHeight - 0.8);
     },
 };
