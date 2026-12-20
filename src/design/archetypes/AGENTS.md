@@ -89,6 +89,8 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
   - night streets between blocks that rise out of sight, hung with neon at every height and huge adverts,
     with food stalls, steam and puddles;
   - a plaza at the foot of the blocks round a drained fountain;
+  - a sky bridge (`megablockHeights.ts`), where the street gives out over a gulf between blocks whose
+    windows go down storey after storey into the rain, neon running down its walls;
   - an underpass beneath a block raised on pillars as wide as rooms.
 - **Sewers** (`sewer.ts`, family `sprawl`). None of them climbs (`takesStairs: false`).
   - a brick channel tunnel between walkways;
@@ -103,8 +105,9 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
 - **Megastructure** (`megastructure.ts`, its own family, kin to the concrete halls). Brutalism at a scale
   no one was meant for, with something of the far future in it. Its halls rise 30 m and often 40 to 60 m to
   a ceiling lost in the haze, and its chunks mostly open wide into one another. Every solid wall is
-  honeycombed with dark cells for its first storeys. Above them colossal ribs stand out of the wall, crossed
-  every few storeys by ledges underlit by seams of cold light (`cellWalls`, `highCells` in
+  honeycombed with dark cells for its first storeys. Above them colossal ribs stand out of the wall, and
+  between the ribs it is laid in bands up into the haze: rows of slit windows a few of them lit, deep ledges
+  underlit by seams of cold light, and runs of greebled plant and ducts (`cellWalls`, `highCells` in
   `megastructureParts.ts`). Its parapets, stairs and pylons carry the same seams (`construction/AGENTS.md`
   § Each place builds in its own idiom).
   - a void crossed by grated bridges, with a stair winding down its walls;
@@ -115,10 +118,17 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
     a sea of rooftops seen from above, crossed on narrow bridges; a street of monoliths with alleys between
     them; a light well where one column of pale light falls the whole height of the dark; and a low passage
     cut through solid mass.
+  - Its vistas (`megastructureVistas.ts`) are built to be looked up or down: a canyon of lights, a slot
+    falling out of sight between walls pocked with thousands of lit specks, crossed by one heavy bridge
+    under a hanging spire; a shaft platform, a machine-topped tower standing up out of a bottomless shaft
+    with stairs zigzagging down its walls; a spire well, whose walls close in overhead round a spire hung
+    out of the light; and a slab stair, a hall of shattered blocks round a floating stair to a door under
+    a red sign.
   - Where its halls open up, the structure goes on past them without end. The arch chasm, the monolith
     street, the catwalk grid and the light well often cut their roofs open (`openOntoStructure`), and the
     chasm and the catwalk grid often fall away with no bottom (`addChasm` with `endless`), as the sea of
-    rooftops always does. Above and below lie storeys of slab and colossal pylons, drawn where the sky would be
+    rooftops always does. The canyon of lights and the spire well always open their roofs, and the
+    canyon and the shaft platform always fall away. Above and below lie storeys of slab and colossal pylons, drawn where the sky would be
     (`rendering/structureBeyond.ts`). These choices draw from a stream of their own (`openingRandom`).
 - **Furniture store** (`furnitureStore.ts`, family `retail`, with the car park and the arcade): a showroom
   path with arrows on the floor between staged room sets, a self-serve warehouse of pallet racking, a bed
@@ -343,7 +353,7 @@ Each zone has many more rooms than the few above. The larger sets live in files 
 | Hotel | `hotelRooms.ts`, `hotelStays.ts`, `hotelSuite.ts` | a bar lounge, the breakfast room, a linen store, a conservatory, a reception of echoes; guest rooms with open doors and bathrooms of their own, a grand suite, a floor of flats, a penthouse over a night city, the staff quarters |
 | Palace | `palaceRooms.ts` | an orangery, a throne hall, a chapel, a library, a portrait gallery, a state bedroom |
 | Amber halls | `amberRooms.ts` | a scriptorium, a cistern, a sun chapel, a granary, a hall of the stopped sun |
-| Concrete halls | `brutalistHalls.ts` | a lecture theatre, a council chamber, a waffle hall, a light well, a field of monoliths |
+| Concrete halls | `brutalistHalls.ts` | a lecture theatre, a council chamber, a waffle hall, a light well, a field of monoliths, a bridge shaft over a drop to a pale glow |
 | Megastructure | `megastructureHalls.ts` | a stair lattice, a cooling tower, a conveyor hall, a cable forest, a room in the wall |
 | Spa, sauna, service | `spaPlaces.ts`, `saunaPlaces.ts`, `servicePlaces.ts` | a hammam, a caldarium, a swim hall, a cloister bath whose pool lies in a court ringed by a low-ceilinged walk; a banya, a smoke sauna; a boiler room, a laundry |
 | Night pools, Tiled Dream | `nightPlaces.ts`, `dreamPlaces.ts` | a pier hall, a moon cistern, lap lanes; pool corridors, terraced basins, a dive hall |

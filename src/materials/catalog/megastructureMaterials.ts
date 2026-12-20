@@ -128,6 +128,8 @@ export const megastructureMaterials = {
      * builders who no longer need to see.
      */
     lightSeam: glow('#b9e2ff', 5),
+    /** A sign burning red over a door no one is meant to reach. */
+    warningRed: glow('#ff4128', 5),
     /** A strip of daylight at the end of a tunnel that has no other reason to be lit. */
     stripLight: glow('#e8f3f8', 6),
     /** Cold light falling the whole height of a hall onto a patch of floor. */

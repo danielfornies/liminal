@@ -97,14 +97,16 @@ const dropCables = (context: ChunkContext, area: Rect, lowest: number, top: numb
 
 /**
  * A slot of a chasm falling from the floor `depth` metres to a pale glow at its foot, or, `endless`, down out
- * of sight into the storeys of the structure below: pocked walls, a guard along its rim (but over `gaps`,
- * where bridges cross it) and nothing to land on that anyone could reach.
+ * of sight into the storeys of the structure below: walls pocked with dark cells or, given `windows`, with
+ * small windows that share of them lit, specks the size of a hand, a guard along its rim (but over `gaps`, where bridges cross it) and
+ * nothing to land on that anyone could reach.
  */
 export const addChasm = (
     context: ChunkContext,
     rect: Rect,
     depth: number | 'endless',
     gaps: Partial<Record<Side, Vec2[]>>,
+    windows?: number,
 ): void => {
     const { mesh } = context;
     context.floorHoles.push(rect);
@@ -119,7 +121,10 @@ export const addChasm = (
         );
     }
     const cellsTo = depth === 'endless' ? -30 : 4 - depth;
-    for (const face of rectFaces(rect, 'in')) cellFace(context, face, [cellsTo, -1.2], 0.04);
+    for (const face of rectFaces(rect, 'in')) {
+        if (windows === undefined) cellFace(context, face, [cellsTo, -1.2], 0.04);
+        else windowFace(context, face, [-1.2, cellsTo], windows, 0.45);
+    }
     guardRim(context, rect, 0, gaps);
 };
 
@@ -127,7 +132,7 @@ export const addChasm = (
  * The chasm's slot along `frame`: `width` wide, as long as the room leaves it, or null where stairs and
  * landings built before it have no room for one.
  */
-const chasmRoom = (context: ChunkContext, frame: AxisFrame, middle: number, width: number): Rect | null => {
+export const chasmRoom = (context: ChunkContext, frame: AxisFrame, middle: number, width: number): Rect | null => {
     const { size, random, placement } = context;
     const attempts: Vec2[] = [
         [random.range(2.6, 3.4), size - random.range(2.6, 3.4)],

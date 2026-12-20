@@ -1,8 +1,11 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { addBacklitCeiling } from '../../construction/elements/backlit';
-import { addTroffer } from '../../construction/elements/lighting';
+import { addGlow, addTroffer } from '../../construction/elements/lighting';
+import { addSlab } from '../../construction/elements/organic';
 import { addColumn, addSkylight } from '../../construction/elements/structure';
 import { addCeilingBeams } from '../../construction/elements/vaults';
+import { signedArea } from '../../construction/MeshBatcher';
 import { addCastBench } from '../../construction/props/castProps';
 import {
     addAshStand,
@@ -17,13 +20,15 @@ import { addLectern } from '../../construction/props/salonProps';
 import { addMonolith } from '../../construction/props/sculptureProps';
 import { addPlant } from '../../construction/props/spaProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
-import { rectAround } from '../../shared/rect';
+import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
+import type { Side } from '../../types/world';
 import { addArtwork, linePlinths } from '../artworks';
 import type { Archetype } from './archetype';
 import { leftBehind } from './brutalist';
 import { addTier, alongSolidWalls, maybeDaylight, scatter } from './grandKit';
-import { axisFrame, gridCenters, preferredAxis, randomTurns } from './recipes';
+import { addWallFlights, cornersOf, type Face, guardRim, rectFaces } from './megastructureParts';
+import { axisFrame, gridCenters, preferredAxis, randomTurns, solidSides } from './recipes';
 
 /** A few troffers over the hall, dead as often as not, left off where the day already lights it. */
 const dimLights = (context: ChunkContext, spacing: number, deadOdds: number): void => {
@@ -299,6 +304,97 @@ const monolithField: Archetype = {
     },
 };
 
+/** The face of the wall at `side`, as {@link Face} gives one, for laying things up it. */
+const wallFace = (context: ChunkContext, side: Side): Face => ({
+    at: (along, height, out) => wallFacePoint(side, along, height, out),
+    normal: wallFaceNormal(side),
+    length: context.size,
+});
+
+/**
+ * Doorways high in `face` between `bottom` and `top`, each a dark reveal with a pale light inside, opening
+ * from rooms no stair reaches.
+ */
+const highDoorways = (context: ChunkContext, face: Face, [bottom, top]: Vec2): void => {
+    const { random, mesh } = context;
+    for (let door = random.integer(2, 4); door > 0; door--) {
+        const along = random.range(1, face.length - 2.2);
+        const y = random.range(bottom, top - 2.6);
+        mesh.box('darkPaint', face.at(along, y, -0.02), face.at(along + 1.2, y + 2.3, 0.03));
+        mesh.box('hallBush', face.at(along - 0.3, y - 0.3, 0), face.at(along + 1.5, y, 0.9));
+        if (random.chance(0.6))
+            mesh.box('paleWindow', face.at(along + 0.1, y + 0.1, 0.031), face.at(along + 1.1, y + 0.5, 0.04));
+    }
+};
+
+/**
+ * A bridge shaft: the floor gives way to a shaft falling thirty-six metres to a pale glow, a walk round its
+ * rim and one heavy bridge across it, its deck carried on a deep beam with chamfered haunches at both
+ * ends. Flights of steps zigzag up the walls above and down the shaft below, pipes run down its sides,
+ * doorways open high in the walls onto rooms no stair reaches, and the day falls in from far overhead.
+ */
+const bridgeShaft: Archetype = {
+    zone: 'brutalist',
+    label: 'Bridge shaft',
+    takesStairs: false,
+    weight: 1.1,
+    build: (context) => {
+        const { size, random, mesh } = context;
+        context.raiseCeiling(random.pick([26, 30, 34]));
+        const frame = axisFrame(preferredAxis(context));
+        const ring = random.range(2.7, 3.1);
+        const hole = rectOf(ring, ring, size - ring, size - ring);
+        const depth = 36;
+        context.floorHoles.push(hole);
+        context.placement.reserve(expandRect(hole, 0.3));
+        const outline = cornersOf(hole);
+        mesh.wall('boardConcrete', outline, [-depth, 0], signedArea(outline) > 0 ? 1 : -1, { closed: true });
+
+        const at = size / 2 + random.range(-1.5, 1.5);
+        const gap: Vec2 = [at - 1.2, at + 1.2];
+        const deck = frame.rect([ring - 0.4, size - ring + 0.4], gap);
+        guardRim(context, hole, 0, { [frame.startSide]: [gap], [frame.endSide]: [gap] });
+        addSlab(context, cornersOf(deck), 0.03, {
+            thickness: 0.7,
+            material: 'polishedConcrete',
+            sideMaterial: 'boardConcrete',
+            guard: { style: 'parapet', material: 'boardConcrete', height: 1 },
+            openEdges: frame.axis === 'x' ? [1, 3] : [0, 2],
+        });
+        const beam = frame.rect([ring, size - ring], [at - 0.7, at + 0.7]);
+        mesh.box('boardConcrete', [beam.x0, -1.9, beam.z0], [beam.x1, -0.67, beam.z1], ['top']);
+        for (const end of [ring, size - ring]) {
+            const inward = end === ring ? 1 : -1;
+            const [x, z] = frame.point(end + inward * 0.9, at);
+            const tilt = inward * 0.6;
+            mesh.orientedBox(
+                'boardConcrete',
+                [x, -1.6, z],
+                frame.axis === 'x' ? [2.2, 1.2, 1.4] : [1.4, 1.2, 2.2],
+                frame.axis === 'x' ? [0, 0, tilt] : [-tilt, 0, 0],
+            );
+        }
+
+        const shaftFaces = random.shuffle(rectFaces(hole, 'in'));
+        addWallFlights(context, shaftFaces[0], [-1.5, -depth + 6], 'boardConcrete');
+        const walls = random.shuffle(solidSides(context));
+        if (walls[0])
+            addWallFlights(context, wallFace(context, walls[0]), [context.ceilingHeight - 2, 5], 'boardConcrete');
+        for (const side of walls.slice(1))
+            highDoorways(context, wallFace(context, side), [6, context.ceilingHeight - 3]);
+        for (const face of shaftFaces.slice(1, 3)) highDoorways(context, face, [-depth + 10, -4]);
+        for (let pipe = random.integer(3, 5); pipe > 0; pipe--) {
+            const face = random.pick(shaftFaces);
+            const along = random.range(0.5, face.length - 0.5);
+            mesh.tube('metalDark', face.at(along, -0.4, 0.3), face.at(along, -depth, 0.3), random.range(0.12, 0.3), 8);
+        }
+        addGlow(context, 'chasmGlow', { lightPosition: [size / 2, 3 - depth, size / 2], candela: 46 }, (slot) =>
+            mesh.level(slot, hole, -depth),
+        );
+        addSkylight(context, expandRect(hole, -0.5), { mullionSpacing: 4, shaftHeight: 2.5 });
+    },
+};
+
 export const brutalistHallArchetypes = {
     lectureTheatre,
     councilChamber,
@@ -307,4 +403,5 @@ export const brutalistHallArchetypes = {
     waffleHall,
     lightWell,
     monolithField,
+    bridgeShaft,
 } satisfies Record<string, Archetype>;

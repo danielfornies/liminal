@@ -4,6 +4,7 @@ import { addBulb, type FixtureState } from '../../construction/elements/lighting
 import { addEdgeGuard, type GuardOptions } from '../../construction/elements/organic';
 import { signedArea } from '../../construction/MeshBatcher';
 import { edgeOpeningTop } from '../../construction/walls';
+import type { MaterialKey } from '../../materials/materialCatalog';
 import { hash, SeededRandom } from '../../shared/random';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
@@ -95,8 +96,59 @@ export const cellWall = (context: ChunkContext, side: Side, [bottom, top]: Vec2)
 const cellBand = 14;
 
 /**
+ * A band of slit windows across the wall at `side` from `y`, `height` tall: a dark recessed strip under a
+ * sill, a lit slit here and there, and in a few bands, where someone still seems to be, many.
+ */
+const windowBand = (context: ChunkContext, side: Side, y: number, height: number): void => {
+    const { random, mesh, size } = context;
+    const [from, to] = [0.4, size - 0.4];
+    mesh.box('darkPaint', wallFacePoint(side, from, y + 0.25, -0.01), wallFacePoint(side, to, y + height - 0.3, 0.04));
+    mesh.box('megaConcrete', wallFacePoint(side, from, y, 0), wallFacePoint(side, to, y + 0.25, 0.45));
+    const lit = random.chance(0.12) ? 0.45 : random.range(0.04, 0.12);
+    const [width, gap] = [random.range(0.35, 0.9), random.range(0.25, 0.7)];
+    for (let along = from + random.range(0, gap); along + width < to; along += width + gap) {
+        if (!random.chance(lit)) continue;
+
+        mesh.box(
+            'paleWindow',
+            wallFacePoint(side, along, y + 0.4, 0.04),
+            wallFacePoint(side, along + width, y + height - 0.45, 0.06),
+            ['top', 'bottom'],
+        );
+    }
+};
+
+/**
+ * A run of greebled plant across the wall at `side` from `y`, `height` tall: blocks of different lengths
+ * and depths standing out of it, ducts laid along it and now and then a seam of cold light under a block.
+ */
+const plantBand = (context: ChunkContext, side: Side, y: number, height: number): void => {
+    const { random, mesh, size } = context;
+    let along = random.range(0.2, 1.4);
+    while (along < size - 1) {
+        const end = Math.min(size - 0.3, along + random.range(0.8, 4.5));
+        const depth = random.range(0.25, 1.4);
+        const [low, high] = [y + random.range(0, height * 0.3), y + height - random.range(0, height * 0.3)];
+        mesh.box('megaConcrete', wallFacePoint(side, along, low, 0), wallFacePoint(side, end, high, depth));
+        if (random.chance(0.12))
+            mesh.box(
+                'lightSeam',
+                wallFacePoint(side, along + 0.1, low - 0.06, depth - 0.12),
+                wallFacePoint(side, end - 0.1, low, depth - 0.04),
+            );
+        along = end + random.range(0.1, 1.2);
+    }
+    if (random.chance(0.5)) {
+        const at = y + random.range(0.3, height - 0.3);
+        const [a, b] = [wallFacePoint(side, 0.2, at, 0.3), wallFacePoint(side, size - 0.2, at, 0.3)];
+        mesh.tube('metalDark', a, b, random.range(0.1, 0.22), 6);
+    }
+};
+
+/**
  * The bare structure of a wall above its cells, up into the haze: colossal ribs standing out of it, and
- * ledges across them every few storeys, each with a seam of cold light under its lip, some of them dead.
+ * between them storey after storey laid in bands, rows of slit windows a few of them lit, deep ledges each
+ * with a seam of cold light under its lip (some of them dead), and runs of greebled plant.
  */
 const structureFace = (context: ChunkContext, side: Side, [bottom, top]: Vec2): void => {
     const { random, mesh, size } = context;
@@ -106,15 +158,27 @@ const structureFace = (context: ChunkContext, side: Side, [bottom, top]: Vec2): 
         mesh.box(
             'megaConcrete',
             wallFacePoint(side, along - 0.45, bottom, 0),
-            wallFacePoint(side, along + 0.45, top, 0.6),
+            wallFacePoint(side, along + 0.45, top, 1.6),
             ['top', 'bottom'],
         );
     }
-    for (let y = bottom + random.range(1, 3); y < top - 1.5; y += random.range(5.5, 8.5)) {
-        mesh.box('megaConcrete', wallFacePoint(side, 0.3, y, 0), wallFacePoint(side, size - 0.3, y + 0.6, 0.9));
-        if (random.chance(0.3)) continue;
+    for (let y = bottom + random.range(0.3, 1.2); y < top - 1.2; ) {
+        const kind = random.weighted({ windows: 4, ledge: 2, plant: 3, plain: 1 });
+        const height = kind === 'ledge' ? 0.6 : random.range(1.2, 2.6);
+        if (y + height > top) break;
 
-        mesh.box('lightSeam', wallFacePoint(side, 0.6, y - 0.05, 0.7), wallFacePoint(side, size - 0.6, y, 0.78));
+        if (kind === 'windows') windowBand(context, side, y, height);
+        else if (kind === 'plant') plantBand(context, side, y, height);
+        else if (kind === 'ledge') {
+            mesh.box('megaConcrete', wallFacePoint(side, 0.3, y, 0), wallFacePoint(side, size - 0.3, y + height, 0.9));
+            if (random.chance(0.7))
+                mesh.box(
+                    'lightSeam',
+                    wallFacePoint(side, 0.6, y - 0.05, 0.7),
+                    wallFacePoint(side, size - 0.6, y, 0.78),
+                );
+        }
+        y += height + random.range(0.15, 0.7);
     }
 };
 
@@ -225,12 +289,13 @@ export const cellFace = (context: ChunkContext, face: Face, [bottom, top]: Vec2,
 
 /**
  * `face` from height `from` down to `to` pocked with small flat windows, `lit` of them (as a fraction)
- * lit: the sides of blocks seen from far off, where a window is only a speck. Flat quads, cheap by the hundred.
+ * lit: the sides of blocks seen from far off, where a window is only a speck. `scale` shrinks the windows
+ * and the gaps between them alike, so there are more of them. Flat quads, cheap by the hundred.
  */
-export const windowFace = (context: ChunkContext, face: Face, [from, to]: Vec2, lit: number): void => {
+export const windowFace = (context: ChunkContext, face: Face, [from, to]: Vec2, lit: number, scale = 1): void => {
     const { random, mesh } = context;
-    const [width, height] = [random.range(0.45, 0.7), random.range(0.7, 1.05)];
-    const [columnGap, rowGap] = [random.range(0.5, 0.9), random.range(0.7, 1.1)];
+    const [width, height] = [random.range(0.45, 0.7) * scale, random.range(0.7, 1.05) * scale];
+    const [columnGap, rowGap] = [random.range(0.5, 0.9) * scale, random.range(0.7, 1.1) * scale];
     for (let y = from; y - height > to; y -= height + rowGap) {
         for (
             let along = 0.4 + random.range(0, columnGap);
@@ -286,5 +351,33 @@ export const guardRim = (
     for (const [side, range, point] of edges) {
         for (const [from, to] of outsideOf(range, gaps[side] ?? []))
             addEdgeGuard(context, point(from), point(to), floor, options);
+    }
+};
+
+/**
+ * Flights of steps zigzagging down `face` from `top` to `bottom`, with a landing at every turn: the stairs of
+ * builders who went down into the depths, seen from above and out of reach.
+ */
+export const addWallFlights = (context: ChunkContext, face: Face, [top, bottom]: Vec2, material: MaterialKey): void => {
+    const { mesh } = context;
+    const [width, tread, rise, landing] = [1.2, 0.32, 0.22, 1.4];
+    const run = face.length - 2 * landing - 0.4;
+    let y = top;
+    for (let flight = 0; y > bottom; flight++) {
+        const forward = flight % 2 === 0;
+        const start = forward ? 0.2 + landing : face.length - 0.2 - landing;
+        const steps = Math.floor(run / tread);
+        for (let step = 0; step < steps; step++) {
+            const along = forward ? start + step * tread : start - (step + 1) * tread;
+            const stepTop = y - step * rise;
+            mesh.box(material, face.at(along, stepTop - 0.35, 0), face.at(along + tread, stepTop, width));
+        }
+        y -= steps * rise;
+        const end = forward ? face.length - 0.2 : 0.2;
+        mesh.box(
+            material,
+            face.at(Math.min(end, end - (forward ? landing : -landing)), y - 0.5, 0),
+            face.at(Math.max(end, end - (forward ? landing : -landing)), y, width),
+        );
     }
 };

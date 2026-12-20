@@ -27,6 +27,7 @@ import { buildStairHall, climbToTheRest, raisedCeiling, raisedOpeningWithin } fr
 import { megastructureHalls } from './megastructureHalls';
 import { cellWalls, coldBulb, cornersOf, guard, hangingCables, railing, slungCable } from './megastructureParts';
 import { megastructureSpaces } from './megastructureSpaces';
+import { megastructureVistas } from './megastructureVistas';
 import { type AxisFrame, alongHeading, anyWay, askew, axisFrame, axisFrameTowards, preferredAxis } from './recipes';
 
 /**
@@ -594,4 +595,5 @@ export const megastructureArchetypes = {
     colonnade,
     ...megastructureSpaces,
     ...megastructureHalls,
+    ...megastructureVistas,
 } satisfies Record<string, Archetype>;
