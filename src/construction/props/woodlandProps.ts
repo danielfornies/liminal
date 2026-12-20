@@ -11,6 +11,58 @@ import { addLimb, addLump, wanderingPath } from '../elements/nature';
  * toadstools, a fallen giant, woodpiles, a charcoal burner's mound, a tent, reeds and signposts.
  */
 
+/** Where a point `along` a roof slope of `slope` radians sits, `lift` above its face, from the slope's middle `centre`. */
+const onSlope = (centre: Vec3, slope: number, along: number, lift = 0): Vec3 => [
+    centre[0],
+    centre[1] - Math.sin(slope) * along + Math.cos(slope) * lift,
+    centre[2] + Math.cos(slope) * along + Math.sin(slope) * lift,
+];
+
+/**
+ * What a ranger's hut has at its door and roof: a frame and strap hinges on the door, a latch, a sill and
+ * muntins to its window, battens down both slopes, a cap and a collar on the stovepipe.
+ */
+const addHutFittings = (
+    context: ChunkContext,
+    { half, deep, pane }: { half: number; deep: number; pane: Vec3 },
+): void => {
+    const { mesh } = context;
+    const front = deep + 0.14;
+    mesh.box('deadwood', [-0.46, 0, front - 0.02], [-0.4, 1.92, front + 0.03]);
+    mesh.box('deadwood', [0.4, 0, front - 0.02], [0.46, 1.92, front + 0.03]);
+    mesh.box('deadwood', [-0.46, 1.85, front - 0.02], [0.46, 1.92, front + 0.03]);
+    for (const y of [0.35, 1.45]) mesh.box('metalDark', [-0.4, y, front], [0.2, y + 0.03, front + 0.015]);
+    mesh.tube('metalDark', [0.3, 0.9, front + 0.02], [0.3, 1.05, front + 0.02], 0.012, 4, true);
+    for (const x of [-0.2, 0, 0.2]) mesh.box('darkPaint', [x - 0.003, 0.02, front], [x + 0.003, 1.82, front + 0.002]);
+    mesh.box('deadwood', [pane[0] - 0.47, pane[1] - 0.42, deep + 0.1], [pane[0] + 0.47, pane[1] - 0.36, deep + 0.28]);
+    mesh.box(
+        'deadwood',
+        [pane[0] - 0.012, pane[1] - 0.28, deep + 0.15],
+        [pane[0] + 0.012, pane[1] + 0.28, deep + 0.17],
+    );
+    mesh.box(
+        'deadwood',
+        [pane[0] - 0.33, pane[1] - 0.012, deep + 0.15],
+        [pane[0] + 0.33, pane[1] + 0.012, deep + 0.17],
+    );
+    for (const x of [-0.5, 0.5])
+        mesh.box(
+            'deadwood',
+            [pane[0] + x - 0.04, pane[1] - 0.3, deep + 0.1],
+            [pane[0] + x + 0.04, pane[1] + 0.3, deep + 0.14],
+        );
+    const slope = Math.atan2(0.6, deep + 0.4);
+    const reach = Math.hypot(deep + 0.4, 0.6);
+    for (const side of [-1, 1])
+        for (let batten = -3; batten <= 3; batten++) {
+            const at = onSlope([0, 2.95, side * deep * 0.5], side * slope, (batten / 3.4) * (reach / 2) * side, 0.045);
+            mesh.orientedBox('deadwood', at, [half * 2 + 0.7, 0.025, 0.04], [side * slope, 0, 0]);
+        }
+    mesh.cylinder('metalDark', [-half * 0.6, -deep * 0.2], 0.095, [2.5, 2.54], { segments: 8 });
+    mesh.cylinder('metalDark', [-half * 0.6, -deep * 0.2], 0.1, [4.2, 4.24], { segments: 8, topRadius: 0.13 });
+    mesh.cylinder('metalDark', [-half * 0.6, -deep * 0.2], 0.12, [4.24, 4.3], { segments: 8, topRadius: 0.02 });
+};
+
 /**
  * A ranger's hut `width` across along x, built of logs: a plank door, a stovepipe and a window that is dark, lit
  * by a lamp behind it, or (given a glass) a pane of the day itself.
@@ -71,6 +123,7 @@ export const addRangerHut = (
             );
         mesh.cylinder('metalDark', [-half * 0.6, -deep * 0.2], 0.07, [2.6, 4.2], { segments: 8 });
         mesh.box('deadwood', [half - 0.5, 0, deep + 0.2], [half + 0.2, 0.5, deep + 0.6]);
+        addHutFittings(context, { half, deep, pane });
         context.addBoxCollider({ x0: -half - 0.15, z0: -deep - 0.15, x1: half + 0.15, z1: deep + 0.15 });
     });
 
@@ -79,6 +132,7 @@ export const addSteppingStones = (context: ChunkContext, from: Vec2, to: Vec2): 
     const { random } = context;
     const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
     const count = Math.max(3, Math.round(length / 0.7));
+    const laid: { at: Vec2; size: number }[] = [];
     for (let stone = 0; stone <= count; stone++) {
         const t = stone / count;
         const at: Vec2 = [
@@ -95,7 +149,28 @@ export const addSteppingStones = (context: ChunkContext, from: Vec2, to: Vec2): 
             spin: random.range(0, 3),
             detail: 1,
         });
+        laid.push({ at, size });
     }
+    context.withDetail(
+        'stepMoss',
+        () => {
+            const { mesh } = context;
+            for (const { at, size } of laid) {
+                if (context.random.chance(0.6))
+                    mesh.ellipsoid(
+                        'fern',
+                        [at[0] + context.random.range(-0.1, 0.1), 0.095, at[1]],
+                        [size * 0.5, 0.012, size * 0.4],
+                        [0, 1, 0],
+                        context.random.range(0, 3),
+                        5,
+                    );
+                if (context.random.chance(0.4))
+                    mesh.ellipsoid('fairYellow', [at[0] - 0.1, 0.1, at[1] + 0.08], [0.05, 0.01, 0.04], [0, 1, 0], 0, 5);
+            }
+        },
+        true,
+    );
 };
 
 /** A boardwalk of grey planks on posts from `from` to `to`, `width` wide, a handrail along one side now and then. */
@@ -128,6 +203,19 @@ export const addBoardwalk = (context: ChunkContext, from: Vec2, to: Vec2, width 
             if (rail === side && post > 0) {
                 const [px, pz] = [x - ux * 1.6, z - uz * 1.6];
                 mesh.tube('deadwood', [px, y + 0.9, pz], [x, y + 0.9, z], 0.025, 4);
+                mesh.tube('deadwood', [px, y + 0.5, pz], [x, y + 0.5, z], 0.02, 4);
+            }
+            mesh.cylinder(
+                'deadwood',
+                [x, z],
+                0.056,
+                [y + 0.09 + (rail === side ? 0.9 : 0), y + 0.1 + (rail === side ? 0.92 : 0.02)],
+                { segments: 5, topRadius: 0.035 },
+            );
+            if (post > 0) {
+                const [px, pz] = [x - ux * 1.6, z - uz * 1.6];
+                const below = Math.max(0, context.groundHeight([px, pz]));
+                mesh.tube('deadwood', [px, below + 0.04, pz], [x, y + 0.04, z], 0.03, 5);
             }
         }
     }
@@ -139,12 +227,14 @@ export const addMushroomRing = (context: ChunkContext, placement: PropPlacement,
         const { mesh, random } = context;
         const count = random.integer(9, 16);
         const red = random.chance(0.4);
+        const placed: { at: Vec2; height: number; cap: number }[] = [];
         for (let stool = 0; stool < count; stool++) {
             const angle = (stool / count) * Math.PI * 2 + random.range(-0.1, 0.1);
             const [x, z] = [Math.cos(angle) * radius, Math.sin(angle) * radius];
             const height = random.range(0.1, 0.34);
             const cap = random.range(0.07, 0.16);
             const fallen = random.chance(0.1);
+            if (!fallen) placed.push({ at: [x, z], height, cap });
             mesh.withFrame({ position: [x, z], turns: 0, pose: fallen ? { roll: 1.3 } : {} }, () => {
                 mesh.cylinder('plasticWhite', [0, 0], 0.014, [-0.02, height], { topRadius: 0.02, segments: 5 });
                 mesh.ellipsoid(
@@ -166,6 +256,88 @@ export const addMushroomRing = (context: ChunkContext, placement: PropPlacement,
                     );
             });
         }
+        context.withDetail(
+            'ringGills',
+            () => {
+                for (const { at, height, cap } of placed) {
+                    mesh.cylinder('plasticWhite', at, cap * 0.9, [height - 0.012, height], { segments: 7 });
+                }
+                for (let button = context.random.integer(2, 4); button > 0; button--) {
+                    const [angle, reach] = [
+                        context.random.range(0, Math.PI * 2),
+                        context.random.range(0.3, 0.9) * radius,
+                    ];
+                    mesh.ellipsoid(
+                        'toadstool',
+                        [Math.cos(angle) * reach, 0.02, Math.sin(angle) * reach],
+                        [0.025, 0.02, 0.025],
+                        [0, 1, 0],
+                        0,
+                        5,
+                    );
+                }
+            },
+            true,
+        );
+    });
+
+/** The great trunk close to: its broken end ringed, bark curling off its flanks, stones and clods in the root plate. */
+const addGiantDetail = (
+    context: ChunkContext,
+    { half, girth, bow }: { half: number; girth: number; bow: number },
+): void =>
+    context.withDetail('giant', () => {
+        const { mesh, random } = context;
+        const end: Vec3 = [half + 0.005, girth * 0.4, bow * 0.6];
+        const radius = girth * 0.42;
+        mesh.ellipsoid('fairCream', end, [radius, 0.008, radius], [1, 0, 0], 0, 10);
+        for (const fraction of [0.72, 0.45, 0.2])
+            mesh.ellipsoid(
+                'deadwood',
+                [end[0] + 0.004, end[1], end[2]],
+                [radius * fraction, 0.008, radius * fraction],
+                [1, 0, 0],
+                0,
+                9,
+            );
+        for (let strip = random.integer(5, 8); strip > 0; strip--) {
+            const x = random.range(-half, half) * 0.85;
+            const t = (x / half + 1) / 2;
+            const [middle, size] = [girth * (0.95 - 0.55 * t), girth * (1 - 0.55 * t)];
+            const angle = random.range(-1.2, 1.2);
+            mesh.ellipsoid(
+                random.chance(0.5) ? 'fairCream' : 'deadwood',
+                [
+                    x,
+                    middle + Math.cos(angle) * size * 0.93,
+                    bow * (1 - Math.abs(x / half)) * 0.9 + Math.sin(angle) * size * 0.93,
+                ],
+                [random.range(0.2, 0.5), 0.025, size * 0.25],
+                [0, Math.cos(angle), Math.sin(angle)],
+                0,
+                6,
+            );
+        }
+        for (let clod = random.integer(4, 7); clod > 0; clod--) {
+            const [y, z] = [random.range(0.2, girth * 3), random.range(-girth * 1.5, girth * 1.5)];
+            mesh.ellipsoid(
+                random.chance(0.5) ? 'rootBank' : 'concrete',
+                [-half - 0.2 - random.range(0.05, 0.3), y, z],
+                [0.1, 0.1, 0.12],
+                [0, 1, 0],
+                random.range(0, 3),
+                5,
+            );
+        }
+        for (let stone = 0; stone < 3; stone++)
+            mesh.ellipsoid(
+                'mossStone',
+                [-half - random.range(0, 1.4), 0.08, random.range(-girth * 2, girth * 2)],
+                [0.2, 0.1, 0.15],
+                [0, 1, 0],
+                random.range(0, 3),
+                5,
+            );
     });
 
 /** A great tree that came down whole: the trunk as thick as a body, an upturned root plate taller than a man. */
@@ -249,6 +421,7 @@ export const addFallenGiant = (context: ChunkContext, placement: PropPlacement, 
             sag: 0.2,
             detail: 1,
         });
+        addGiantDetail(context, { half, girth, bow });
         context.addSegmentCollider([-half, 0], [half, bow], girth * 0.95);
         context.addCircleCollider([-half - 0.2, 0], girth * 1.6);
     });
@@ -282,6 +455,54 @@ export const addWoodpile = (context: ChunkContext, placement: PropPlacement, len
             mesh.orientedBox('corrugatedRust', [0, rows * 0.19 + 0.55, 0], [length + 0.4, 0.03, 1.1], [0.3, 0, 0]);
             for (const x of [-half, half]) mesh.tube('deadwood', [x, 0, 0.55], [x, rows * 0.19 + 0.6, 0.55], 0.04, 5);
         }
+        context.withDetail(
+            'kindling',
+            () => {
+                for (let stick = context.random.integer(5, 9); stick > 0; stick--) {
+                    const [x, z, angle] = [
+                        context.random.range(-half, half),
+                        context.random.range(0.3, 0.38),
+                        context.random.range(0, Math.PI),
+                    ];
+                    const reach = context.random.range(0.1, 0.2);
+                    mesh.tube(
+                        'deadwood',
+                        [x - Math.cos(angle) * reach, 0.012, z - Math.sin(angle) * reach * 0.3],
+                        [x + Math.cos(angle) * reach, 0.016, z + Math.sin(angle) * reach * 0.3],
+                        0.012,
+                        4,
+                    );
+                }
+                for (let chip = context.random.integer(3, 6); chip > 0; chip--)
+                    mesh.ellipsoid(
+                        'fairCream',
+                        [context.random.range(-half, half), 0.01, context.random.range(0.31, 0.38)],
+                        [0.04, 0.008, 0.02],
+                        [0, 1, 0],
+                        context.random.range(0, 3),
+                        5,
+                    );
+            },
+            true,
+        );
+        for (const x of [-half - 0.05, half + 0.05])
+            mesh.cylinder('deadwood', [x, -0.31], 0.045, [rows * 0.19 + 0.15, rows * 0.19 + 0.18], { segments: 5 });
+        for (let wrap = 0; wrap < 2; wrap++)
+            mesh.tube(
+                'rope',
+                [-half - 0.05, 0.1 + wrap * rows * 0.1, -0.325],
+                [half + 0.05, 0.1 + wrap * rows * 0.1 + 0.02, -0.325],
+                0.006,
+                3,
+            );
+        if (roofed)
+            for (let rib = 0; rib < Math.floor(length / 0.25); rib++)
+                mesh.orientedBox(
+                    'metalRust',
+                    [-half + 0.1 + rib * 0.25, rows * 0.19 + 0.58, 0],
+                    [0.04, 0.012, 1.1],
+                    [0.3, 0, 0],
+                );
         context.addBoxCollider({ x0: -half - 0.1, z0: -0.4, x1: half + 0.1, z1: roofed ? 0.6 : 0.4 });
     });
 
@@ -309,6 +530,48 @@ export const addCharcoalMound = (context: ChunkContext, placement: PropPlacement
                 5,
             );
         }
+        context.withDetail(
+            'mound',
+            () => {
+                for (let vent = 0; vent < 3; vent++) {
+                    const angle = context.random.range(0, Math.PI * 2);
+                    const d = radius * 0.88;
+                    const y = radius * 0.1 + radius * 0.75 * Math.sqrt(1 - 0.88 * 0.88) * 0.95;
+                    mesh.ellipsoid(
+                        'darkPaint',
+                        [Math.cos(angle) * d, y, Math.sin(angle) * d],
+                        [0.08, 0.03, 0.06],
+                        [Math.cos(angle), 0.6, Math.sin(angle)],
+                        0,
+                        5,
+                    );
+                }
+                for (let sod = 0; sod < 14; sod++) {
+                    const [angle, reach] = [context.random.range(0, Math.PI * 2), context.random.range(0.2, 0.95)];
+                    const y = radius * 0.1 + radius * 0.75 * Math.sqrt(1 - reach * reach);
+                    const [x, z] = [Math.cos(angle) * radius * reach, Math.sin(angle) * radius * reach];
+                    mesh.tube(
+                        'cropGreen',
+                        [x, y - 0.02, z],
+                        [x + context.random.range(-0.04, 0.04), y + 0.12, z + context.random.range(-0.04, 0.04)],
+                        0.008,
+                        3,
+                    );
+                }
+            },
+            true,
+        );
+        for (let stone = 0; stone < 8; stone++) {
+            const angle = (stone / 8) * Math.PI * 2;
+            mesh.ellipsoid(
+                'mossStone',
+                [Math.cos(angle) * radius * 1.08, 0.05, Math.sin(angle) * radius * 1.08],
+                [0.16, 0.08, 0.12],
+                [0, 1, 0],
+                angle,
+                5,
+            );
+        }
         context.addCircleCollider([0, 0], radius * 0.9);
     });
 
@@ -333,6 +596,49 @@ export const addForestTent = (context: ChunkContext, placement: PropPlacement): 
         mesh.tube('rope', [0.1, 0.05, half + 0.25], [length / 2, 0.05, half + 0.3], 0.01, 3);
         mesh.tube('linen', [length / 2 + 0.3, 0.12, -0.5], [length / 2 + 0.3, 0.12, 0.2], 0.12, 7, true);
         mesh.cylinder('metalDark', [length / 2 + 0.55, 0.5], 0.09, [0, 0.16], { topRadius: 0.07, segments: 7 });
+        const slope = Math.atan2(height, half);
+        for (const end of [-1, 1]) {
+            const peg: Vec3 = [end * (length / 2 + 1), 0, 0];
+            mesh.tube('rope', [end * (length / 2 + 0.02), height, 0], [peg[0], 0.12, 0], 0.007, 3);
+            mesh.taperedTube('deadwood', [peg[0], 0.2, 0], [peg[0] - end * 0.06, -0.04, 0], [0.014, 0.008], 4);
+            mesh.cylinder('metalDark', [end * (length / 2 + 0.7), 0], 0.012, [0.07, 0.1], {
+                segments: 5,
+                topRadius: 0.02,
+            });
+        }
+        for (const side of [-1, 1])
+            for (let peg = 0; peg <= 4; peg++) {
+                const x = -length / 2 + 0.15 + (peg / 4) * (length - 0.3);
+                const foot = half + 0.02;
+                mesh.taperedTube(
+                    'deadwood',
+                    [x, 0.1, side * foot],
+                    [x, -0.03, side * (foot + 0.06)],
+                    [0.012, 0.007],
+                    4,
+                );
+                mesh.box('rope', [x - 0.012, 0.01, side * (foot - 0.1)], [x + 0.012, 0.025, side * foot]);
+            }
+        context.withDetail('tentSeams', () => {
+            for (const side of [-1, 1]) {
+                const centre: Vec3 = [0, height / 2, side * half * 0.5];
+                const reach = Math.hypot(half, height);
+                for (let panel = 1; panel < 4; panel++)
+                    mesh.orientedBox(
+                        'darkPaint',
+                        [-length / 2 + (panel / 4) * length, centre[1] + 0.008, centre[2]],
+                        [0.012, 0.004, reach],
+                        [side * slope, 0, 0],
+                    );
+                if (context.random.chance(0.6))
+                    mesh.orientedBox(
+                        context.random.pick(['fairCanvasRed', 'fairCanvasBlue'] as const),
+                        [context.random.range(-0.6, 0.6), centre[1] + 0.012, centre[2]],
+                        [0.4, 0.006, 0.3],
+                        [side * slope, 0, 0],
+                    );
+            }
+        });
         context.addBoxCollider({ x0: -length / 2, z0: -half, x1: length / 2, z1: half });
     });
 
@@ -356,6 +662,23 @@ export const addReeds = (context: ChunkContext, placement: PropPlacement): void 
                     4,
                 );
         }
+        context.withDetail(
+            'blades',
+            () => {
+                for (let blade = context.random.integer(5, 9); blade > 0; blade--) {
+                    const [angle, length] = [context.random.range(0, Math.PI * 2), context.random.range(0.5, 1.1)];
+                    const [x, z] = [context.random.range(-0.2, 0.2), context.random.range(-0.2, 0.2)];
+                    mesh.taperedTube(
+                        'cropGreen',
+                        [x, 0, z],
+                        [x + Math.cos(angle) * length * 0.35, length, z + Math.sin(angle) * length * 0.35],
+                        [0.012, 0.002],
+                        3,
+                    );
+                }
+            },
+            true,
+        );
     });
 
 /** A signpost whose arms point three ways and carry only marks: rings, bars, a triangle, a hand. */
@@ -371,6 +694,15 @@ export const addForestSignpost = (context: ChunkContext, placement: PropPlacemen
             mesh.withFrame({ position: [0, 0], turns: 0, pose: { yaw } }, () => {
                 mesh.roundedBox('woodPanel', [0.05, y - 0.1, -0.015], [0.95, y + 0.1, 0.015], 0.01, 1);
                 mesh.tube('woodPanel', [0.95, y, 0], [1.1, y, 0], 0.09, 3);
+                context.withDetail(
+                    'armBolts',
+                    () => {
+                        for (const dy of [-0.05, 0.05])
+                            mesh.tube('metalDark', [0.09, y + dy, 0.01], [0.09, y + dy, 0.03], 0.008, 4, true);
+                        mesh.box('deadwood', [0.05, y - 0.11, -0.02], [0.95, y - 0.1, 0.02]);
+                    },
+                    true,
+                );
                 const mark = random.weighted({ ring: 2, bars: 2, triangle: 1 });
                 if (mark === 'ring') mesh.torus('plasticWhite', [0.5, y, 0.02], 0.06, 0.012, { axis: 'z' });
                 else if (mark === 'bars')
@@ -388,6 +720,25 @@ export const addForestSignpost = (context: ChunkContext, placement: PropPlacemen
                     );
             });
         }
+        mesh.cylinder('deadwood', [0, 0], 0.1, [height, height + 0.1], { segments: 4, topRadius: 0.0 });
+        mesh.box('metalDark', [-0.075, height - 0.02, -0.075], [0.075, height, 0.075]);
+        context.withDetail(
+            'signFoot',
+            () => {
+                for (let stone = 0; stone < 4; stone++) {
+                    const angle = (stone / 4) * Math.PI * 2 + context.random.range(0, 1);
+                    mesh.ellipsoid(
+                        'mossStone',
+                        [Math.cos(angle) * 0.14, 0.03, Math.sin(angle) * 0.14],
+                        [0.08, 0.05, 0.07],
+                        [0, 1, 0],
+                        angle,
+                        5,
+                    );
+                }
+            },
+            true,
+        );
         context.addCircleCollider([0, 0], 0.1);
     });
 
@@ -413,5 +764,49 @@ export const addHunterHide = (context: ChunkContext, placement: PropPlacement): 
             sag: 0.2,
             detail: 1,
         });
+        for (const [x0, x1] of [
+            [-half * 0.6, -half * 0.6 + 0.04],
+            [half * 0.6 - 0.04, half * 0.6],
+        ])
+            mesh.box('deadwood', [x0, 1.18, deep], [x1, 1.32, deep + 0.03]);
+        mesh.box('deadwood', [-half * 0.6, 1.3, deep], [half * 0.6, 1.33, deep + 0.03]);
+        mesh.box('deadwood', [-half * 0.6, 1.17, deep], [half * 0.6, 1.2, deep + 0.03]);
+        for (let board = 1; board < 7; board++) {
+            const x = -half + (board / 7) * half * 2;
+            mesh.box('darkPaint', [x - 0.004, 0.5, deep], [x + 0.004, 1.7, deep + 0.006]);
+            mesh.box('darkPaint', [x - 0.004, 0.5, -deep - 0.006], [x + 0.004, 1.7, -deep]);
+        }
+        for (const side of [-1, 1]) {
+            mesh.box('deadwood', [side * half - 0.03, 0.5, -deep], [side * half + 0.03, 1.7, -deep + 0.06]);
+            mesh.box('deadwood', [side * half - 0.03, 0.5, deep - 0.06], [side * half + 0.03, 1.7, deep]);
+        }
+        for (const x of [-half, half])
+            for (const z of [-deep, deep])
+                mesh.tube('deadwood', [x, 0.5, z], [x * 0.6, 0.15, z * 0.6 + (z > 0 ? 0.1 : -0.1)], 0.02, 4);
+        context.withDetail(
+            'ivy',
+            () => {
+                for (let strand = context.random.integer(5, 9); strand > 0; strand--) {
+                    const [x, reach] = [context.random.range(-half, half), context.random.range(0.4, 1.1)];
+                    const z = context.random.chance(0.5) ? deep + 0.015 : -deep - 0.015;
+                    mesh.tube(
+                        'foliageOlive',
+                        [x, 1.7, z],
+                        [x + context.random.range(-0.1, 0.1), 1.7 - reach, z],
+                        0.01,
+                        3,
+                    );
+                    mesh.ellipsoid(
+                        'foliageOlive',
+                        [x, 1.7 - reach * 0.6, z],
+                        [0.06, 0.04, 0.012],
+                        [0, 1, 0],
+                        context.random.range(0, 3),
+                        5,
+                    );
+                }
+            },
+            true,
+        );
         context.addBoxCollider({ x0: -half, z0: -deep, x1: half, z1: deep + 0.4 });
     });
