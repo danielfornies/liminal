@@ -12,7 +12,7 @@ import {
     Vector2,
     Vector3,
 } from 'three';
-import type { WebGPURenderer } from 'three/webgpu';
+import type { Storage3DTexture, WebGPURenderer } from 'three/webgpu';
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
@@ -31,6 +31,7 @@ import {
     patchesNear,
     toFieldFixture,
 } from './bake';
+import { ComputeBake } from './ComputeBake';
 import { buildOccupancy } from './occupancy';
 import { patchesOf } from './surfaces';
 
@@ -51,7 +52,8 @@ type Neighborhood = (LoadedChunk | undefined)[];
 
 /**
  * A chunk's bake, a step at a time: the surfaces of each neighbour not yet known, then what the bake reads
- * of them (`source`), then the light bouncing off them (`bounce`), then its own rows of cells.
+ * of them (`source`). On the GPU the rest is one step. On the CPU it is the light bouncing off the surfaces
+ * (`bounce`), then the chunk's own rows of cells.
  */
 type Job = {
     chunk: LoadedChunk;
@@ -59,7 +61,7 @@ type Job = {
     source?: BakeSource;
     bounce?: BounceColumn[];
     row: number;
-    data: Uint8Array;
+    data?: Uint8Array;
 };
 
 /**
@@ -76,6 +78,12 @@ const slotOf = (coordinates: ChunkCoordinates): number => {
     const { slots } = lightFieldConfig;
     const wrap = (value: number) => ((value % slots) + slots) % slots;
     return wrap(coordinates.x) + slots * wrap(coordinates.z);
+};
+
+/** The first texel of a slot of the field, along x and z. */
+const slotCorner = (slot: number): Vec2 => {
+    const { slots, cellsPerChunk } = lightFieldConfig;
+    return [(slot % slots) * cellsPerChunk, Math.floor(slot / slots) * cellsPerChunk];
 };
 
 /** The blended darkness at the centre of each column of a chunk's cells, read from the air of the chunk and its neighbours. */
@@ -105,14 +113,20 @@ const concatenate = (arrays: Float32Array[]): Float32Array => {
 
 const sameNeighbors = (a: Neighborhood, b: Neighborhood): boolean => a.every((chunk, index) => chunk === b[index]);
 
+/** The bake on the GPU, where the renderer draws with WebGPU; WebGL 2 has no compute passes that write textures. */
+const computeBakeFor = (renderer: WebGPURenderer): ComputeBake | undefined =>
+    'isWebGPUBackend' in renderer.backend ? new ComputeBake(renderer) : undefined;
+
 /**
  * Bakes, chunk by chunk, how the light of every fixture spreads through the rooms around it, walls
  * casting their shadows, into a texture all lit surfaces sample. It makes rooms with working lights
  * bright, rooms without them dark, and lets light spill through doorways. A chunk is baked once its
- * neighbours are loaded, or at once when the player is near, and again when a neighbour changes.
+ * neighbours are loaded, or at once when the player is near, and again when a neighbour changes: on the
+ * GPU where it can be (see `ComputeBake.ts`), otherwise on the CPU a few rows a frame.
  */
 export class LightField {
-    private readonly texture: Data3DTexture;
+    private readonly texture: Data3DTexture | Storage3DTexture;
+    private readonly compute?: ComputeBake;
     /** Holds one chunk's cells on the CPU for upload; never itself sent to the GPU. */
     private readonly block: Data3DTexture;
     private readonly slotOwners = new Map<number, LoadedChunk>();
@@ -135,25 +149,23 @@ export class LightField {
     ) {
         const { slots, cellsPerChunk, layers, lightRange, bottom } = lightFieldConfig;
         const width = slots * cellsPerChunk;
-        const data = new Uint8Array(width * width * layers * 4);
-        fillNeutral(data);
         fillNeutral(this.neutral);
-        this.texture = new Data3DTexture(data, width, layers, width);
+        this.compute = computeBakeFor(renderer);
+        this.texture = this.compute?.field ?? this.neutralTexture(width);
         Object.assign(this.texture, {
-            format: RGBAFormat,
-            type: UnsignedByteType,
             minFilter: LinearFilter,
             magFilter: LinearFilter,
             wrapS: RepeatWrapping,
             wrapT: ClampToEdgeWrapping,
             wrapR: RepeatWrapping,
-            unpackAlignment: 1,
-            needsUpdate: true,
+            generateMipmaps: false,
         });
         this.block = new Data3DTexture(this.neutral, cellsPerChunk, layers, cellsPerChunk);
         this.block.format = RGBAFormat;
         this.block.type = UnsignedByteType;
         renderer.initTexture(this.texture);
+        // The bake writes its texture on the GPU, and so starts it empty: every slot starts neutral.
+        if (this.compute) for (let slot = 0; slot < slots * slots; slot++) this.uploadTo(slot, this.neutral);
         shared.u_lightField.value = this.texture;
         this.levels = shared.u_lightFieldLevels.array;
         shared.u_lightFieldSpan.value.set(width, bottom, layers, lightRange);
@@ -185,6 +197,15 @@ export class LightField {
         shared.u_lightOcclusion.value = this.occlusion;
     }
 
+    private neutralTexture(width: number): Data3DTexture {
+        const { layers } = lightFieldConfig;
+        const data = new Uint8Array(width * width * layers * 4);
+        fillNeutral(data);
+        const texture = new Data3DTexture(data, width, layers, width);
+        Object.assign(texture, { format: RGBAFormat, type: UnsignedByteType, unpackAlignment: 1, needsUpdate: true });
+        return texture;
+    }
+
     /** Claims texture slots for new chunks, then bakes the most urgent chunk for up to `budgetMilliseconds`. */
     update(focus: Vec2, budgetMilliseconds: number): void {
         this.claimSlots();
@@ -203,19 +224,32 @@ export class LightField {
                 job.source = this.sourceOf(job.chunk, job.neighbors);
                 continue;
             }
-            if (!job.bounce) {
-                job.bounce = gatherBounce(job.source);
-                continue;
-            }
-            bakeRow(job.source, job.bounce, job.row, job.data);
-            job.row++;
-            if (job.row === lightFieldConfig.cellsPerChunk) {
-                this.upload(job.chunk.coordinates, job.data);
-                this.uploadOcclusion(job.chunk, job.neighbors);
-                this.baked.set(job.chunk, job.neighbors);
-                this.job = undefined;
-            }
+            if (this.bakeStep(job, job.source)) this.finish(job);
         }
+    }
+
+    /** Takes the next step of `job`'s own bake, answering whether its cells are in the field. */
+    private bakeStep(job: Job, source: BakeSource): boolean {
+        const corner = slotCorner(slotOf(job.chunk.coordinates));
+        if (!job.bounce && this.compute?.bake(source, corner)) return true;
+
+        if (!job.bounce) {
+            job.bounce = gatherBounce(source);
+            return false;
+        }
+        job.data ??= new Uint8Array(blockLength());
+        bakeRow(source, job.bounce, job.row, job.data);
+        job.row++;
+        if (job.row < lightFieldConfig.cellsPerChunk) return false;
+
+        this.upload(job.chunk.coordinates, job.data);
+        return true;
+    }
+
+    private finish(job: Job): void {
+        this.uploadOcclusion(job.chunk, job.neighbors);
+        this.baked.set(job.chunk, job.neighbors);
+        this.job = undefined;
     }
 
     private claimSlots(): void {
@@ -262,7 +296,7 @@ export class LightField {
         if (!best) return undefined;
 
         const { chunk, neighbors } = best;
-        return { chunk, neighbors, row: 0, data: new Uint8Array(blockLength()) };
+        return { chunk, neighbors, row: 0 };
     }
 
     private surfacesOf(chunk: LoadedChunk): Float32Array {
@@ -327,11 +361,14 @@ export class LightField {
     }
 
     private upload(coordinates: ChunkCoordinates, data: Uint8Array): void {
-        const { slots, cellsPerChunk } = lightFieldConfig;
-        const slot = slotOf(coordinates);
+        this.uploadTo(slotOf(coordinates), data);
+    }
+
+    private uploadTo(slot: number, data: Uint8Array): void {
         this.block.image.data = data;
         this.block.needsUpdate = true;
-        const position = new Vector3((slot % slots) * cellsPerChunk, 0, Math.floor(slot / slots) * cellsPerChunk);
+        const [x, z] = slotCorner(slot);
+        const position = new Vector3(x, 0, z);
         // Without a region of its full depth, WebGPU copies only the block's first slice.
         const { width, height, depth } = this.block.image;
         const whole = new Box3(new Vector3(), new Vector3(width, height, depth));

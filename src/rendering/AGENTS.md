@@ -131,6 +131,20 @@ the night pools and the car park sink nearly black between their lamps, while da
 their fill. The darkness blends across borders with the rest of the air (`channels.darkness`), so a dark
 wood thins into the bright land beside it rather than ending at the chunk's edge.
 
+Under WebGPU the GPU bakes the field (`ComputeBake.ts`), a chunk at a time, straight into the texture the
+surfaces sample. The page only packs what the bake reads (`packing.ts`), about a millisecond a chunk, and
+four compute passes do the rest:
+
+1. which fixtures each 2 m square of surfaces sees past the walls;
+2. the light the patches of each square send on;
+3. which fixtures and squares each metre column of cells sees;
+4. the light of every cell, and its ambient fill.
+
+Under WebGL 2, which has no compute passes that write textures, the CPU bakes the field instead (`bakeChunk`
+in `bake.ts`), a few rows a frame. So does a neighbourhood too full for the GPU's buffers (`packingCapacity`).
+**The two bakes match byte for byte.** A change to one is made to the other, then checked by baking a chunk
+both ways in the browser and comparing the texels.
+
 A place sunk between walls, such as a slot canyon, gets little of the sky down to its floor: its fill
 grows from faint on the sand to full at the rim (`skyRim` on a chunk, `sunkenFill` in `bake.ts`).
 

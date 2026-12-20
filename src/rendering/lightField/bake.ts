@@ -150,6 +150,30 @@ export const moodAt = (seed: number, x: number, z: number): number => {
 /** How dark a place goes where no fixture reaches when its zone does not say: rooms need their lamps, the open sky does not. */
 export const defaultDarkness = (outdoor: boolean): number => (outdoor ? 0 : 0.6);
 
+/** The weights of linear red, green and blue in how bright a light looks. */
+export const luminanceWeights = [0.2126, 0.7152, 0.0722] as const;
+
+const luminanceOf = (r: number, g: number, b: number): number =>
+    luminanceWeights[0] * r + luminanceWeights[1] * g + luminanceWeights[2] * b;
+
+/**
+ * How a cell's fixture light lifts its ambient fill: not at all below `dark` luminance, fully from `lit`.
+ * The fill never sinks below `least`.
+ */
+export const ambientConfig = { dark: 0.05, lit: 1.5, least: 0.025 } as const;
+
+/**
+ * The factor on the zone's ambient fill at a place, as `[unlit, lit]`: what it is where no fixture
+ * shines, and what working lights add to it (see {@link ambientFactor}).
+ */
+export const ambientTerms = (outdoor: boolean, shade: number, mood: number, darkness: number): [number, number] =>
+    outdoor
+        ? [
+              (1 + 0.3 * shade) * lerp(0.8, 0.1, darkness) * lerp(0.85 + 0.15 * mood, mood, darkness),
+              (1 + 0.3 * shade) * lerp(0.3, 0.9, darkness),
+          ]
+        : [(0.95 + 0.6 * shade) * lerp(0.36, 0.03, darkness) * mood, (0.95 + 0.6 * shade) * 0.95];
+
 /**
  * The factor on the zone's ambient fill: bright under working lights and, the more `darkness` the zone has,
  * dark where no fixture shines (darker still in a brooding `mood`). Indoors only openings to the sky
@@ -163,12 +187,9 @@ export const ambientFactor = (
     mood = 1,
     darkness = defaultDarkness(outdoor),
 ): number => {
-    const lit = smoothstep(0.05, 1.5, luminance);
-    const factor = outdoor
-        ? (1 + 0.3 * shade) *
-          (lerp(0.8, 0.1, darkness) * lerp(0.85 + 0.15 * mood, mood, darkness) + lerp(0.3, 0.9, darkness) * lit)
-        : (0.95 + 0.6 * shade) * (lerp(0.36, 0.03, darkness) * mood + 0.95 * lit);
-    return clamp(factor, 0.025, lightFieldConfig.ambientRange);
+    const [unlit, lit] = ambientTerms(outdoor, shade, mood, darkness);
+    const { dark, lit: full, least } = ambientConfig;
+    return clamp(unlit + lit * smoothstep(dark, full, luminance), least, lightFieldConfig.ambientRange);
 };
 
 /**
@@ -183,6 +204,9 @@ export const skyShare = (rim: number | undefined, height: number): number => {
     return lerp(floor, atRim, clamp(height / rim, 0, 1));
 };
 
+/** The height of the centres of a chunk's lowest layer of cells, over a floor plane at `floor`. */
+export const lowestCell = (floor: number): number => floor + lightFieldConfig.bottom + 0.5;
+
 /** Index of a cell's first byte in a chunk's block, `x` fastest, then the layer, then `z`. */
 export const blockIndex = (x: number, layer: number, z: number): number =>
     (x + lightFieldConfig.cellsPerChunk * (layer + lightFieldConfig.layers * z)) * 4;
@@ -196,7 +220,7 @@ const writeCell = (out: Uint8Array, index: number, r: number, g: number, b: numb
     out[index] = encodeLight(r);
     out[index + 1] = encodeLight(g);
     out[index + 2] = encodeLight(b);
-    out[index + 3] = Math.round((ambient / lightFieldConfig.ambientRange) * 255);
+    out[index + 3] = Math.round(clamp(ambient / lightFieldConfig.ambientRange, 0, 1) * 255);
 };
 
 /** Fills a block with no fixture light and the plain ambient fill, for a chunk not baked yet. */
@@ -213,6 +237,13 @@ const addVisible = (source: BakeSource, lights: FieldFixture[], x: number, z: nu
         into.push(light);
     }
 };
+
+/**
+ * Which of the patches of a square send their light as one: those facing the same way within a `band` of
+ * height, for a patch at height `y` facing `(nx, ny, nz)`.
+ */
+export const sendingKey = (y: number, nx: number, ny: number, nz: number): number =>
+    Math.floor(y / bounceConfig.band) * 8 + facingOf(nx, ny, nz);
 
 /** How much of its light a patch sends out at a cosine of `cosine` from the way it faces. */
 const lobe = (cosine: number): number => Math.max(0, (cosine + bounceConfig.wrap) / (1 + bounceConfig.wrap));
@@ -253,15 +284,15 @@ const lightOnPatch = (patches: Float32Array, i: number, visible: readonly FieldF
  * light: sent from their power-weighted centre, `offset` in front of them.
  */
 const sendFrom = (patches: Float32Array, square: readonly number[], visible: readonly FieldFixture[]) => {
-    const { gain, reach, offset, minimum, band } = bounceConfig;
+    const { gain, reach, offset, minimum } = bounceConfig;
     const sums = new Map<number, number[]>();
     for (const i of square) {
         const [px, py, pz, nx, ny, nz, area] = patches.subarray(i, i + 7);
         const [r, g, b] = lightOnPatch(patches, i, visible, (gain * area) / Math.PI);
-        const power = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        const power = luminanceOf(r, g, b);
         if (power < minimum / 4) continue;
 
-        const key = Math.floor(py / band) * 8 + facingOf(nx, ny, nz);
+        const key = sendingKey(py, nx, ny, nz);
         const sum = sums.get(key) ?? [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
         sums.set(key, sum);
         const sent = [px + nx * offset, py + ny * offset, pz + nz * offset, nx, ny, nz];
@@ -375,7 +406,7 @@ const bakeColumn = (
 ): void => {
     const x = source.origin[0] + column + 0.5;
     const z = source.origin[1] + row + 0.5;
-    const base = source.floor + lightFieldConfig.bottom + 0.5;
+    const base = lowestCell(source.floor);
     const light = scratchLight;
     light.fill(0);
     const visible = scratchVisible;
@@ -396,8 +427,7 @@ const bakeColumn = (
     const darkness = source.darkness[row * lightFieldConfig.cellsPerChunk + column];
     for (let layer = 0; layer < lightFieldConfig.layers; layer++) {
         const [r, g, b] = [light[layer * 3], light[layer * 3 + 1], light[layer * 3 + 2]];
-        const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-        const ambient = ambientFactor(source.outdoor, shade, luminance, mood, darkness);
+        const ambient = ambientFactor(source.outdoor, shade, luminanceOf(r, g, b), mood, darkness);
         const sky = skyShare(source.skyRim, base + layer - source.floor);
         writeCell(out, blockIndex(column, layer, row), r, g, b, ambient * sky);
     }
@@ -409,7 +439,10 @@ export const bakeRow = (source: BakeSource, bounce: readonly BounceColumn[], row
         bakeColumn(source, bounce, column, row, out);
 };
 
-/** Bakes a chunk's block of cells: the light bouncing off the surfaces around first, then every row. */
+/**
+ * Bakes a chunk's block of cells: the light bouncing off the surfaces around first, then every row.
+ * `ComputeBake.ts` bakes the same on the GPU, byte for byte, so a change here is made there too.
+ */
 export const bakeChunk = (source: BakeSource): Uint8Array => {
     const bounce = gatherBounce(source);
     const out = new Uint8Array(blockLength());
