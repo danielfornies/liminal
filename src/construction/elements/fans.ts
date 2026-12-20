@@ -74,6 +74,58 @@ const addHousing = (context: ChunkContext, { axis, tangent, bitangent, at }: Fan
     return outer - frame;
 };
 
+/**
+ * The guard in front of the blades: three rings and eight spokes of wire, a hub cap where they meet, and a
+ * bolt at each corner of the housing.
+ */
+const addGuard = (context: ChunkContext, { at }: FanFrame, radius: number, half: number): void => {
+    const { mesh } = context;
+    const out = 0.108;
+    const wire = radius * 0.012;
+    const sides = mesh.segments(16, 8);
+    for (const ring of [0.38, 0.68, 0.98]) {
+        for (let step = 0; step < sides; step++) {
+            const [a0, a1] = [step, step + 1].map((index) => (index / sides) * Math.PI * 2);
+            const reach = radius * ring;
+            mesh.tube(
+                'metalDark',
+                at(Math.cos(a0) * reach, Math.sin(a0) * reach, out),
+                at(Math.cos(a1) * reach, Math.sin(a1) * reach, out),
+                wire,
+                4,
+            );
+        }
+    }
+    for (let spoke = 0; spoke < 8; spoke++) {
+        const angle = (spoke / 8) * Math.PI * 2;
+        const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+        mesh.tube(
+            'metalDark',
+            at(cos * radius * 0.1, sin * radius * 0.1, out),
+            at(cos * radius * 0.98, sin * radius * 0.98, out),
+            wire,
+            4,
+        );
+    }
+    mesh.tube('metalDark', at(0, 0, out - 0.04), at(0, 0, out + 0.025), radius * 0.1, mesh.segments(10, 6), true);
+    mesh.tube('chrome', at(0, 0, out + 0.025), at(0, 0, out + 0.032), radius * 0.045, mesh.segments(8, 5), true);
+    const corner = half + radius * 0.08;
+    for (const [u, v] of [
+        [-1, -1],
+        [1, -1],
+        [-1, 1],
+        [1, 1],
+    ])
+        mesh.tube(
+            'chrome',
+            at(u * corner, v * corner, 0.12),
+            at(u * corner, v * corner, 0.132),
+            radius * 0.025,
+            6,
+            true,
+        );
+};
+
 /** The glowing face, its texture coordinates turned by `phase` so its blades and their shadows agree. */
 const addFace = (
     context: ChunkContext,
@@ -136,6 +188,7 @@ export const addFan = (context: ChunkContext, center: Vec3, axis: Vec3, options:
     const half = addHousing(context, frame, radius);
     const face = tone === 'warm' ? 'fanFaceWarm' : 'fanFaceCold';
     addFace(context, frame, face, { half, radius, phase });
+    addGuard(context, frame, radius, half);
 
     // The lamp stands this far behind the fan, which sets how wide its light spreads.
     const depth = radius * 1.05;

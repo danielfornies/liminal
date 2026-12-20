@@ -31,10 +31,19 @@ const band = ([bottom, top]: Vec2, depth: number): Vec2[] => [
 const cornice = (top: number, height: number, depth: number, reach: number): Vec2[] => [
     [0, top - height],
     [depth, top - height],
+    [depth, top - height * 0.8],
+    [depth + 0.008, top - height * 0.78],
+    [depth + 0.008, top - height * 0.7],
+    [depth, top - height * 0.68],
     [depth, top - height * 0.62],
+    [depth + (reach - depth) * 0.18, top - height * 0.58],
     [depth + (reach - depth) * 0.35, top - height * 0.5],
+    [depth + (reach - depth) * 0.6, top - height * 0.4],
     [reach - 0.03, top - height * 0.25],
     [reach, top - height * 0.25],
+    [reach, top - height * 0.14],
+    [reach - 0.012, top - height * 0.12],
+    [reach, top - height * 0.1],
     [reach, top - height * 0.06],
     [reach - 0.02, top],
     [0, top],
@@ -43,10 +52,14 @@ const cornice = (top: number, height: number, depth: number, reach: number): Vec
 /** A rail at `height`, `depth` proud and `size` tall: a fillet, a rounded nose and a fillet. */
 const rail = (height: number, depth: number, size: number): Vec2[] => [
     [0, height - size / 2],
-    [depth * 0.6, height - size / 2],
+    [depth * 0.45, height - size / 2],
+    [depth * 0.6, height - size * 0.4],
+    [depth * 0.6, height - size * 0.3],
     [depth, height - size / 5],
     [depth, height + size / 5],
-    [depth * 0.6, height + size / 2],
+    [depth * 0.82, height + size * 0.32],
+    [depth * 0.6, height + size * 0.34],
+    [depth * 0.55, height + size / 2],
     [0, height + size / 2],
 ];
 
@@ -54,6 +67,9 @@ const rail = (height: number, depth: number, size: number): Vec2[] => [
 const skirting = (height: number, depth: number): Vec2[] => [
     [0, 0.003],
     [depth, 0.003],
+    [depth, height * 0.55],
+    [depth * 0.82, height * 0.58],
+    [depth * 0.82, height - depth * 1.4],
     [depth, height - depth],
     [depth * 0.4, height],
     [0, height],

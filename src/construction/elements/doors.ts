@@ -376,6 +376,12 @@ const addFalseCasing = (context: ChunkContext, side: Side, [a0, a1]: Vec2, heigh
     mesh.box('doorFrame', point(a0 - outer, 0, 0), point(a0 - casing, height + outer, 0.02));
     mesh.box('doorFrame', point(a1 + casing, 0, 0), point(a1 + outer, height + outer, 0.02));
     mesh.box('doorFrame', point(a0 - outer, height + casing, 0), point(a1 + outer, height + outer, 0.02));
+    for (const [from, to] of [
+        [a0 - outer, a0 - casing],
+        [a1 + casing, a1 + outer],
+    ])
+        mesh.box('doorFrame', point(from - 0.01, 0, 0), point(to + 0.01, 0.16, 0.034));
+    mesh.box('doorFrame', point(a0 - outer, height + outer, 0), point(a1 + outer, height + outer + 0.03, 0.045));
 };
 
 const falseFills: Record<FalseDoorBehind, MaterialKey> = { brick: 'brickRed', sky: 'paintedSky', dark: 'screen' };
@@ -482,6 +488,7 @@ const glazedBody = (
     material: MaterialKey,
     [wx0, wx1]: Vec2,
     [wy0, wy1]: Vec2,
+    bead?: MaterialKey,
 ): void => {
     const { width, height, z0, z1 } = leaf;
     const depth: Vec2 = [z0, z1];
@@ -491,13 +498,82 @@ const glazedBody = (
     slab(mesh, material, [wx0, wx1], [wy1, height], depth);
     const middle = (z0 + z1) / 2;
     mesh.box('glass', [wx0, wy0, middle - 0.005], [wx1, wy1, middle + 0.005]);
+    if (bead) beadWindow(mesh, leaf, bead, [wx0, wx1], [wy0, wy1]);
 };
 
-/** The knuckles of three hinges down the hinge edge. */
+/** A bead of `material` laid round a window on each face of the leaf, with the glass seen set back inside it. */
+const beadWindow = (mesh: MeshBatcher, leaf: LeafFrame, material: MaterialKey, [x0, x1]: Vec2, [y0, y1]: Vec2) => {
+    const width = 0.022;
+    for (const face of facesOf(leaf)) {
+        proud(mesh, material, face, [x0 - width, x1 + width], [y0 - width, y0], 0.012);
+        proud(mesh, material, face, [x0 - width, x1 + width], [y1, y1 + width], 0.012);
+        proud(mesh, material, face, [x0 - width, x0], [y0, y1], 0.012);
+        proud(mesh, material, face, [x1, x1 + width], [y0, y1], 0.012);
+    }
+};
+
+/** Whether the finest parts of a leaf, screws and keyholes, are drawn: see `ChunkContext.withDetail`. */
+const isFine = (mesh: MeshBatcher): boolean => mesh.detail >= 1;
+
+/** A screw head on a face, a flat disc of `material`. */
+const screw = (mesh: MeshBatcher, material: MaterialKey, face: Face, x: number, y: number): void => {
+    if (isFine(mesh)) mesh.tube(material, [x, y, face.z], [x, y, face.z + face.out * 0.006], 0.004, 5, true);
+};
+
+/** The knuckles of three hinges down the hinge edge, a leaf of each screwed to both faces and a pin capping it. */
 const hinges = (mesh: MeshBatcher, leaf: LeafFrame, material: MaterialKey): void => {
     if (leaf.flush) return;
-    for (const y of [0.22, leaf.height / 2, leaf.height - 0.28])
+    for (const y of [0.22, leaf.height / 2, leaf.height - 0.28]) {
         mesh.tube(material, [0, y, 0], [0, y + 0.11, 0], 0.011, mesh.segments(8, 5), true);
+        mesh.tube(material, [0, y + 0.11, 0], [0, y + 0.118, 0], 0.007, mesh.segments(6, 4), true);
+        for (const face of facesOf(leaf)) {
+            proud(mesh, material, face, [0.002, 0.04], [y + 0.005, y + 0.105], 0.003);
+            screw(mesh, 'metalDark', face, 0.028, y + 0.02);
+            screw(mesh, 'metalDark', face, 0.028, y + 0.09);
+        }
+    }
+};
+
+/** A plate screwed to a face along the foot of a leaf, its screws at the corners. */
+const kickPlate = (mesh: MeshBatcher, material: MaterialKey, face: Face, [x0, x1]: Vec2, top: number): void => {
+    proud(mesh, material, face, [x0, x1], [0.02, top], 0.004);
+    for (const [x, y] of [
+        [x0 + 0.015, 0.035],
+        [x1 - 0.015, 0.035],
+        [x0 + 0.015, top - 0.015],
+        [x1 - 0.015, top - 0.015],
+    ])
+        screw(mesh, 'metalDark', { z: face.z + face.out * 0.004, out: face.out }, x, y);
+};
+
+/** The round rose a handle turns in, behind its spindle. */
+const rose = (mesh: MeshBatcher, material: MaterialKey, face: Face, x: number, y: number, radius: number): void =>
+    mesh.tube(material, [x, y, face.z], [x, y, face.z + face.out * 0.014], radius, mesh.segments(10, 6), true);
+
+/** The lock below a handle: a plate, its keyhole, and the face plate of the latch in the leaf's edge. */
+const keyLock = (mesh: MeshBatcher, leaf: LeafFrame, material: MaterialKey, face: Face, x: number, y: number): void => {
+    if (leaf.flush) return;
+
+    proud(mesh, material, face, [x - 0.02, x + 0.02], [y - 0.16, y - 0.07], 0.004);
+    proud(mesh, 'metalDark', face, [x - 0.003, x + 0.003], [y - 0.13, y - 0.1], 0.0055);
+    proud(mesh, 'metalDark', face, [x - 0.006, x + 0.006], [y - 0.1, y - 0.095], 0.0055);
+    screw(mesh, 'metalDark', { z: face.z + face.out * 0.004, out: face.out }, x, y - 0.08);
+    screw(mesh, 'metalDark', { z: face.z + face.out * 0.004, out: face.out }, x, y - 0.15);
+    if (face.out < 0) return;
+
+    const middle = (leaf.z0 + leaf.z1) / 2;
+    mesh.box(material, [leaf.width - 0.003, y - 0.07, middle - 0.011], [leaf.width + 0.001, y + 0.07, middle + 0.011]);
+};
+
+/** A closer on the head of a leaf: its body, and the arm running out to the latch side. */
+const doorCloser = (mesh: MeshBatcher, leaf: LeafFrame, material: MaterialKey, face: Face): void => {
+    if (leaf.flush) return;
+
+    const [y, x] = [leaf.height - 0.07, leaf.width];
+    proud(mesh, material, face, [x - 0.34, x - 0.14], [y - 0.035, y + 0.035], 0.05);
+    const elbow: Vec3 = [x - 0.08, y, face.z + face.out * 0.085];
+    mesh.tube(material, [x - 0.14, y, face.z + face.out * 0.04], elbow, 0.007, 5, true);
+    mesh.tube(material, elbow, [x - 0.02, y, face.z + face.out * 0.03], 0.006, 5, true);
 };
 
 /** A pull let into the face of a sliding leaf: a rim, and the dark cup inside it. */
@@ -527,6 +603,7 @@ const bar =
 
 const knob = (mesh: MeshBatcher, material: MaterialKey, face: Face, x: number, y: number): void => {
     proud(mesh, material, face, [x - 0.03, x + 0.03], [y - 0.03, y + 0.03], 0.008);
+    rose(mesh, material, face, x, y, 0.024);
     const reach = face.z + face.out * 0.06;
     mesh.tube(material, [x, y, face.z], [x, y, reach], 0.011, mesh.segments(8, 5));
     mesh.sphere(material, [x, y, reach + face.out * 0.012], 0.028, mesh.segments(10, 6));
@@ -534,6 +611,7 @@ const knob = (mesh: MeshBatcher, material: MaterialKey, face: Face, x: number, y
 
 const lever = (mesh: MeshBatcher, material: MaterialKey, face: Face, x: number, y: number): void => {
     proud(mesh, material, face, [x - 0.025, x + 0.025], [y - 0.08, y + 0.08], 0.008);
+    rose(mesh, material, face, x, y, 0.022);
     const reach = face.z + face.out * 0.055;
     mesh.tube(material, [x, y, face.z], [x, y, reach], 0.01, mesh.segments(8, 5));
     mesh.tube(material, [x + 0.01, y, reach], [x - 0.12, y, reach], 0.011, mesh.segments(8, 5), true);
@@ -569,6 +647,22 @@ const boardJoints = (mesh: MeshBatcher, leaf: LeafFrame, face: Face, spacing: nu
     }
 };
 
+/** A narrow bead laid round the edge of a raised field, standing `depth` off the face. */
+const moulding = (
+    mesh: MeshBatcher,
+    material: MaterialKey,
+    face: Face,
+    [x0, x1]: Vec2,
+    [y0, y1]: Vec2,
+    depth: number,
+) => {
+    const bead = 0.012;
+    proud(mesh, material, face, [x0, x1], [y0, y0 + bead], depth);
+    proud(mesh, material, face, [x0, x1], [y1 - bead, y1], depth);
+    proud(mesh, material, face, [x0, x0 + bead], [y0 + bead, y1 - bead], depth);
+    proud(mesh, material, face, [x1 - bead, x1], [y0 + bead, y1 - bead], depth);
+};
+
 /** Raised fields in two rows, two abreast on a wide enough leaf, as on a panelled door. */
 const fields = (leaf: LeafFrame): [Vec2, Vec2][] => {
     const { width, height } = leaf;
@@ -592,8 +686,13 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
     panel: (mesh, leaf) => {
         slab(mesh, 'woodPanel', [0, leaf.width], [0, leaf.height], [leaf.z0, leaf.z1]);
         for (const face of facesOf(leaf)) {
-            for (const [xs, ys] of fields(leaf)) proud(mesh, 'woodPanel', face, xs, ys, 0.009);
+            for (const [xs, ys] of fields(leaf)) {
+                proud(mesh, 'woodPanel', face, xs, ys, 0.009);
+                moulding(mesh, 'woodPanel', face, xs, ys, 0.011);
+            }
             handle(leaf, knob)(mesh, 'brass', face, leaf.width - 0.075, 1);
+            keyLock(mesh, leaf, 'brass', face, leaf.width - 0.075, 1);
+            if (!leaf.flush) kickPlate(mesh, 'brass', face, [0.1, leaf.width - 0.1], 0.2);
         }
         hinges(mesh, leaf, 'brass');
     },
@@ -610,16 +709,31 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
                 proud(mesh, 'gold', face, [x1, x1 + bead], [y0, y1], 0.014);
             }
             handle(leaf, lever)(mesh, 'gold', face, leaf.width - 0.08, 1.02);
+            keyLock(mesh, leaf, 'gold', face, leaf.width - 0.08, 1.02);
+            proud(mesh, 'gold', face, [0.04, leaf.width - 0.04], [0.02, 0.06], 0.012);
         }
         hinges(mesh, leaf, 'gold');
     },
     /** A veneered office door with a slit of glass, a steel lever and a kick plate. */
     flush: (mesh, leaf) => {
         const middle = leaf.width * 0.42;
-        glazedBody(mesh, leaf, 'laminate', [middle - 0.07, middle + 0.07], [1.2, Math.min(1.95, leaf.height - 0.2)]);
+        glazedBody(
+            mesh,
+            leaf,
+            'laminate',
+            [middle - 0.07, middle + 0.07],
+            [1.2, Math.min(1.95, leaf.height - 0.2)],
+            'chrome',
+        );
         for (const face of facesOf(leaf)) {
-            proud(mesh, 'metalPaint', face, [0.03, leaf.width - 0.03], [0.02, 0.24], 0.002);
+            kickPlate(mesh, 'metalPaint', face, [0.03, leaf.width - 0.03], 0.24);
             handle(leaf, lever)(mesh, 'chrome', face, leaf.width - 0.08, 1);
+            keyLock(mesh, leaf, 'chrome', face, leaf.width - 0.08, 1);
+            if (leaf.flush) continue;
+            const plate: Vec2 = [middle + 0.11, middle + 0.27];
+            proud(mesh, 'chrome', face, plate, [1.5, 1.6], 0.003);
+            proud(mesh, 'plasticWhite', face, [plate[0] + 0.008, plate[1] - 0.008], [1.508, 1.592], 0.0045);
+            proud(mesh, 'inkBlack', face, [plate[0] + 0.02, plate[1] - 0.02], [1.55, 1.56], 0.005);
         }
         hinges(mesh, leaf, 'chrome');
     },
@@ -634,16 +748,26 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
         slab(mesh, 'frame', [stile, width - stile], [height - 0.09, height], depth);
         const middle = (z0 + z1) / 2;
         mesh.box('glass', [stile, 0.22, middle - 0.006], [width - stile, height - 0.09, middle + 0.006]);
-        for (const face of facesOf(leaf)) bar(leaf)(mesh, 'chrome', face, [0.16, width - 0.1], 1.02);
+        for (const face of facesOf(leaf)) {
+            bar(leaf)(mesh, 'chrome', face, [0.16, width - 0.1], 1.02);
+            proud(mesh, 'chrome', face, [0, 0.16], [0.03, 0.2], 0.006);
+            proud(mesh, 'chrome', face, [0, 0.16], [height - 0.16, height - 0.03], 0.006);
+            proud(mesh, 'chrome', face, [width - 0.06, width], [0.03, 0.2], 0.006);
+            proud(mesh, 'metalDark', face, [stile, width - stile], [0.2, 0.22], 0.008);
+        }
         hinges(mesh, leaf, 'frame');
     },
     /** A painted steel fire door: wired glass, a push bar and a kick plate. */
     metal: (mesh, leaf) => {
         const middle = leaf.width * 0.45;
-        glazedBody(mesh, leaf, 'metalPaint', [middle - 0.12, middle + 0.12], [1.35, 1.75]);
-        for (const face of facesOf(leaf)) {
-            proud(mesh, 'metalDark', face, [0.02, leaf.width - 0.02], [0.02, 0.3], 0.002);
+        glazedBody(mesh, leaf, 'metalPaint', [middle - 0.12, middle + 0.12], [1.35, 1.75], 'metalDark');
+        for (const [index, face] of facesOf(leaf).entries()) {
+            kickPlate(mesh, 'metalDark', face, [0.02, leaf.width - 0.02], 0.3);
             bar(leaf)(mesh, 'metalDark', face, [0.12, leaf.width - 0.06], 0.98);
+            if (leaf.flush) continue;
+            proud(mesh, 'metalDark', face, [leaf.width - 0.07, leaf.width - 0.02], [1.2, 1.3], 0.004);
+            proud(mesh, 'plasticWhite', face, [leaf.width - 0.065, leaf.width - 0.025], [1.22, 1.28], 0.006);
+            if (index === 0) doorCloser(mesh, leaf, 'metalDark', face);
         }
         hinges(mesh, leaf, 'metalDark');
     },
@@ -660,6 +784,9 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
             proud(mesh, 'saunaBench', face, [x - 0.02, x + 0.02], [0.78, 0.82], 0.05);
             proud(mesh, 'saunaBench', face, [x - 0.02, x + 0.02], [1.24, 1.28], 0.05);
             proud(mesh, 'saunaBench', face, [x - 0.022, x + 0.022], [0.76, 1.3], 0.075);
+            proud(mesh, 'saunaBench', face, [0.04, 0.13], [0.02, leaf.height - 0.02], 0.006);
+            proud(mesh, 'saunaBench', face, [leaf.width - 0.13, leaf.width - 0.1], [0.02, leaf.height - 0.02], 0.006);
+            mesh.tube('metalDark', [0.2, 0.5, face.z], [0.2, 0.5, face.z + face.out * 0.003], 0.012, 6, true);
         }
         hinges(mesh, leaf, 'metalDark');
     },
@@ -677,7 +804,13 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
             const x = 0.05 + ((width - 0.1) * bar) / bars;
             slab(mesh, 'metalDark', [x - 0.011, x + 0.011], [0.08, height - 0.05], [middle - 0.011, middle + 0.011]);
         }
-        for (const face of facesOf(leaf)) proud(mesh, 'metalRust', face, [width - 0.1, width], [1.0, 1.08], 0.03);
+        for (const face of facesOf(leaf)) {
+            proud(mesh, 'metalRust', face, [width - 0.1, width], [1.0, 1.08], 0.03);
+            proud(mesh, 'metalRust', face, [width - 0.14, width - 0.04], [0.96, 1.12], 0.012);
+            proud(mesh, 'metalDark', face, [0.05, 0.06], [0.08, height - 0.05], 0.004);
+            for (const y of [0.08, height * 0.5, height - 0.05])
+                for (const x of [0.025, width - 0.025]) screw(mesh, 'metalRust', face, x, y);
+        }
         hinges(mesh, leaf, 'metalDark');
     },
     /** A slab of cast panel under heavy ribs, a seam of cold light down its latch edge and a grip let in. */
@@ -685,8 +818,11 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
         const { width, height } = leaf;
         slab(mesh, 'megaPanel', [0, width], [0, height], [leaf.z0, leaf.z1]);
         for (const face of facesOf(leaf)) {
-            for (let y = 0.35; y < height - 0.25; y += 0.42)
+            for (let y = 0.35; y < height - 0.25; y += 0.42) {
                 proud(mesh, 'metalDark', face, [0.06, width - 0.12], [y, y + 0.08], 0.018);
+                for (const x of [0.1, width * 0.5, width - 0.16])
+                    mesh.sphere('metalDark', [x, y + 0.04, face.z + face.out * 0.018], 0.014, 5);
+            }
             proud(mesh, 'lightSeam', face, [width - 0.07, width - 0.045], [0.08, height - 0.08], 0.006);
             flushPull(mesh, 'metalDark', face, width - 0.2, 1.02);
         }
@@ -697,8 +833,15 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
         slab(mesh, 'teak', [0, leaf.width], [0, leaf.height], [leaf.z0, leaf.z1]);
         for (const face of facesOf(leaf)) {
             boardJoints(mesh, leaf, face, 0.15);
+            for (const y of [0.15, leaf.height - 0.15]) {
+                proud(mesh, 'metalDark', face, [0.02, leaf.width - 0.02], [y - 0.02, y + 0.02], 0.006);
+                for (const x of [0.05, leaf.width * 0.5, leaf.width - 0.05]) screw(mesh, 'metalDark', face, x, y);
+            }
             if (leaf.flush) flushPull(mesh, 'metalDark', face, leaf.width - 0.08, 1.02);
-            else uprightPull(mesh, 'metalDark', face, leaf.width - 0.12, [0.45, 1.75]);
+            else {
+                uprightPull(mesh, 'metalDark', face, leaf.width - 0.12, [0.45, 1.75]);
+                keyLock(mesh, leaf, 'metalDark', face, leaf.width - 0.05, 1.0);
+            }
         }
         hinges(mesh, leaf, 'metalDark');
     },
@@ -712,7 +855,10 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
                 for (let row = 0; row < rows; row++) {
                     const [x, y] = [(width * (column + 0.5)) / columns, (height * (row + 0.5)) / rows];
                     proud(mesh, 'amberBronze', face, [x - 0.035, x + 0.035], [y - 0.035, y + 0.035], 0.02);
+                    if (isFine(mesh)) mesh.sphere('amberBronze', [x, y, face.z + face.out * 0.02], 0.022, 5);
                 }
+            proud(mesh, 'amberBronze', face, [0, width], [0.02, 0.08], 0.012);
+            proud(mesh, 'amberBronze', face, [0, width], [height - 0.08, height - 0.02], 0.012);
             handle(leaf, ringPull)(mesh, 'amberBronze', face, width - 0.12, 1);
         }
         hinges(mesh, leaf, 'amberBronze');
@@ -723,8 +869,11 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
         slab(mesh, 'plankOld', [0, width], [0, height], [leaf.z0, leaf.z1]);
         for (const face of facesOf(leaf)) {
             boardJoints(mesh, leaf, face, 0.18);
-            for (const y of [0.25, height / 2, height - 0.3])
+            for (const y of [0.25, height / 2, height - 0.3]) {
                 proud(mesh, 'plankOld', face, [0.04, width - 0.04], [y - 0.07, y + 0.07], 0.025);
+                for (let nail = 0; nail < 4; nail++)
+                    mesh.sphere('metalRust', [0.1 + ((width - 0.2) * nail) / 3, y, face.z + face.out * 0.025], 0.01, 4);
+            }
             if (!leaf.flush)
                 for (const y of [0.25, height - 0.3])
                     proud(mesh, 'metalRust', face, [0, width * 0.62], [y - 0.025, y + 0.025], 0.03);
@@ -745,7 +894,11 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
             const x = 0.07 + ((width - 0.14) * (pale + 0.5)) / pales;
             slab(mesh, 'plankOld', [x - 0.036, x + 0.036], [0.06, height - 0.04], depth);
         }
-        for (const face of facesOf(leaf)) proud(mesh, 'metalRust', face, [width - 0.1, width], [1.0, 1.08], 0.03);
+        for (const face of facesOf(leaf)) {
+            proud(mesh, 'metalRust', face, [width - 0.1, width], [1.0, 1.08], 0.03);
+            proud(mesh, 'metalRust', face, [0, width * 0.6], [0.3 - 0.02, 0.3 + 0.02], 0.03);
+            proud(mesh, 'metalRust', face, [0, width * 0.6], [height - 0.37, height - 0.33], 0.03);
+        }
         hinges(mesh, leaf, 'metalRust');
     },
     /** Dark steel pressed in ribs, a barred hatch at eye height, a keypad glowing by the lever. */
@@ -753,7 +906,7 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
         const { width } = leaf;
         const middle = width * 0.45;
         const hatch: Vec2 = [middle - 0.13, middle + 0.13];
-        glazedBody(mesh, leaf, 'metalDark', hatch, [1.45, 1.65]);
+        glazedBody(mesh, leaf, 'metalDark', hatch, [1.45, 1.65], 'metalPaint');
         for (const face of facesOf(leaf)) {
             for (const y of [0.3, 0.55, 0.8])
                 proud(mesh, 'metalPaint', face, [0.08, width - 0.08], [y, y + 0.05], 0.006);
@@ -761,8 +914,20 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
                 const x = hatch[0] + ((hatch[1] - hatch[0]) * bar) / 4;
                 proud(mesh, 'metalPaint', face, [x - 0.008, x + 0.008], [1.45, 1.65], 0.012);
             }
+            proud(mesh, 'metalPaint', face, [width - 0.115, width - 0.025], [1.1, 1.36], 0.008);
+            for (const row of [0, 1, 2])
+                for (const column of [0, 1])
+                    proud(
+                        mesh,
+                        'plasticWhite',
+                        face,
+                        [width - 0.105 + column * 0.04, width - 0.075 + column * 0.04],
+                        [1.12 + row * 0.03, 1.135 + row * 0.03],
+                        0.012,
+                    );
             proud(mesh, 'neonCyan', face, [width - 0.1, width - 0.04], [1.22, 1.32], 0.012);
             handle(leaf, lever)(mesh, 'chrome', face, width - 0.08, 1);
+            keyLock(mesh, leaf, 'chrome', face, width - 0.08, 0.96);
         }
         hinges(mesh, leaf, 'metalDark');
     },
@@ -773,6 +938,17 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
         for (const face of facesOf(leaf)) {
             // The ring covers the corners of the square cut behind it.
             mesh.torus('chrome', [x, y, face.z + face.out * 0.012], 0.19, 0.03, { axis: 'z' });
+            if (isFine(mesh))
+                for (let bolt = 0; bolt < 8; bolt++) {
+                    const angle = (bolt / 8) * Math.PI * 2;
+                    const at: Vec3 = [
+                        x + Math.cos(angle) * 0.19,
+                        y + Math.sin(angle) * 0.19,
+                        face.z + face.out * 0.042,
+                    ];
+                    mesh.sphere('metalDark', at, 0.009, 4);
+                }
+            keyLock(mesh, leaf, 'chrome', face, leaf.width - 0.09, 1.1);
             if (leaf.flush) flushPull(mesh, 'chrome', face, leaf.width - 0.08, 1.02);
             else uprightPull(mesh, 'chrome', face, leaf.width - 0.09, [0.8, 1.25]);
         }
@@ -781,7 +957,11 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
     /** A door tiled like the walls round it, with a small brass knob. */
     dream: (mesh, leaf) => {
         slab(mesh, 'dreamWall', [0, leaf.width], [0, leaf.height], [leaf.z0, leaf.z1]);
-        for (const face of facesOf(leaf)) handle(leaf, knob)(mesh, 'brass', face, leaf.width - 0.07, 1);
+        for (const face of facesOf(leaf)) {
+            handle(leaf, knob)(mesh, 'brass', face, leaf.width - 0.07, 1);
+            keyLock(mesh, leaf, 'brass', face, leaf.width - 0.07, 1);
+            proud(mesh, 'brass', face, [0.05, leaf.width - 0.05], [0.02, 0.05], 0.004);
+        }
         hinges(mesh, leaf, 'chrome');
     },
 };
