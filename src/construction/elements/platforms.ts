@@ -7,6 +7,7 @@ import type { ChunkContext } from '../ChunkContext';
 import { edgeSpan } from '../edgeFrame';
 import type { Quad } from '../quads';
 import { addRailing, type RailingOptions } from './fittings';
+import { addEdgeGuard, type GuardOptions } from './organic';
 
 /** The tallest rise the player climbs without stairs, in metres. */
 export const maximumStepMeters = worldConfig.maximumStep;
@@ -33,6 +34,12 @@ const bandOffSide = (rect: Rect, side: Side, [near, far]: Vec2, along: Vec2): Re
     }
 };
 
+/** The point `distance` metres out from `rect`'s `side`, at `along` on that side. */
+const pointOffSide = (rect: Rect, side: Side, distance: number, along: number): Vec2 => {
+    const { x0, z0 } = bandOffSide(rect, side, [distance, distance], [along, along]);
+    return [x0, z0];
+};
+
 /** The span of a flight `width` wide centred on `along` (or the side's middle), within the side. */
 const flightSpan = (rect: Rect, side: Side, width: number, along?: number): Vec2 => {
     const [start, end] = edgeSpan(rect, side);
@@ -48,6 +55,15 @@ export type StairsOptions = {
     /** Centre of the flight along that side; its middle by default. */
     along?: number;
     material?: MaterialKey;
+    /** A guard shown down both sides, falling with the steps; the sides stop bodies either way. */
+    guard?: GuardOptions;
+};
+
+/** The ground a flight of {@link addStairs} takes, and `beyond` metres more in front of its foot. */
+export const stairsFootprint = (rect: Rect, height: number, options: StairsOptions, beyond = 0): Rect => {
+    const span = flightSpan(rect, options.side, options.width ?? 1.6, options.along);
+    const count = Math.max(1, Math.ceil(height / riseMeters));
+    return bandOffSide(rect, options.side, [0, (count - 1) * treadMeters + beyond], span);
 };
 
 /**
@@ -65,15 +81,27 @@ export const addStairs = (context: ChunkContext, rect: Rect, height: number, opt
         context.mesh.box(material, [band.x0, 0, band.z0], [band.x1, top, band.z1], ['bottom']);
         context.addFloorRegion(band, top);
     }
-    const footprint = bandOffSide(rect, options.side, [0, (count - 1) * treadMeters], span);
+    const footprint = stairsFootprint(rect, height, options);
     context.placement.reserve(expandRect(footprint, 0.4));
     if (height > maximumStepMeters) {
         const vertical = options.side === 'n' || options.side === 's';
+        const length = (count - 1) * treadMeters;
         for (const edge of span) {
             context.addBoxCollider(
                 vertical
                     ? rectOf(edge - guardMeters, footprint.z0, edge + guardMeters, footprint.z1)
                     : rectOf(footprint.x0, edge - guardMeters, footprint.x1, edge + guardMeters),
+            );
+            if (!options.guard) continue;
+
+            // Along the nosings, from the platform's edge down to the lowest step.
+            const line = edge + (edge === span[0] ? 0.06 : -0.06);
+            addEdgeGuard(
+                context,
+                pointOffSide(rect, options.side, 0, line),
+                pointOffSide(rect, options.side, length, line),
+                [height, rise],
+                options.guard,
             );
         }
     }
