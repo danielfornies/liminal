@@ -255,7 +255,7 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
   - None of its rooms climbs. The quad, the amphitheatre and the classroom wing take no stair tower.
 - **Art gallery** (`gallery.ts`, `galleryModern.ts`, family `art`, with the palace, the amber halls and the
   concrete halls): white rooms lit evenly from a laylight, old masters and recent work, and halls built too big
-  for any door. Rooms hang paintings in the old subjects or in recent ones (`contemporarySubjects` in
+  for any door. Rooms hang paintings in the old subjects or in recent ones (`abstractSubjects` in
   `design/artworks.ts`: colour fields, stripes, squares, monochromes, gestures). Its props are in
   `props/galleryProps.ts`, its helpers in `galleryKit.ts`.
   - a white cube with a few labelled paintings, one piece and a bench;

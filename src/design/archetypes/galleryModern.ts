@@ -16,16 +16,8 @@ import {
     addWallLabel,
     type InstallationObject,
 } from '../../construction/props/galleryProps';
-import {
-    type AbstractKind,
-    addAbstractForm,
-    addGiantEgg,
-    addMonolith,
-    addStandingRing,
-    drawPainting,
-} from '../../construction/props/sculptureProps';
+import { drawPainting } from '../../construction/props/sculptureProps';
 import { buildInteriorWall } from '../../construction/walls';
-import type { MaterialKey } from '../../materials/materialCatalog';
 import { paintingAspect } from '../../materials/textures/paintingTexture';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { PropPlacement, QuarterTurns, Rect, Vec2 } from '../../types/geometry';
@@ -33,54 +25,9 @@ import { type Side, sides } from '../../types/world';
 import { hangPainting, hangPaintings, paintingSubjects } from '../artworks';
 import type { Archetype } from './archetype';
 import { benchBeforeWall } from './galleryKit';
+import { addHugePiece } from './galleryPieces';
 import { alongSolidWalls, fullRect } from './grandKit';
 import { axisFrame, claimFreeSpot, footprintOf, forwardOf, preferredAxis, solidSides, turnsToward } from './recipes';
-
-const abstractKinds = [
-    'twistedColumn',
-    'pearls',
-    'hollowCube',
-    'linkedRings',
-    'spire',
-    'gate',
-    'leaningSlab',
-] as const satisfies AbstractKind[];
-const formMaterials = [
-    'chrome',
-    'plasticWhite',
-    'plasticRed',
-    'concrete',
-    'marbleBlack',
-    'bronze',
-] as const satisfies MaterialKey[];
-
-/** One piece too big for a door, somewhere free in the room: a huge abstract form, a slab of black stone, an egg, or a ring to walk through. */
-const addHugePiece = (context: ChunkContext): boolean => {
-    const { random } = context;
-    const kind = random.weighted({ abstract: 4, monolith: 1.5, egg: 1.2, ring: 1.2 });
-    const wanted = random.range(3, 5);
-    let height = wanted;
-    let half = kind === 'ring' ? height * 0.6 : height * 0.5;
-    let position = claimFreeSpot(context, random, [half, half], { clearance: 1, attempts: 60 });
-    if (!position) {
-        // Too much in the way for the great one: a smaller form.
-        height = wanted * 0.6;
-        half *= 0.6;
-        position = claimFreeSpot(context, random, [half, half], { clearance: 1, attempts: 60 });
-    }
-    if (!position) return false;
-
-    const placement: PropPlacement = { position, turns: random.pick([0, 1, 2, 3] as const) };
-    if (kind === 'monolith')
-        addMonolith(context, placement, height + 1, random.pick(['obsidian', 'galleryBlack'] as const));
-    else if (kind === 'egg')
-        addGiantEgg(context, placement, height, random.pick(['plasticWhite', 'chrome', 'marbleStatuary'] as const));
-    else if (kind === 'ring')
-        addStandingRing(context, placement, height + 0.5, random.pick(['chrome', 'bronze', 'plasticRed'] as const));
-    else addAbstractForm(context, placement, random.pick(abstractKinds), height, random.pick(formMaterials));
-    context.addSight(position, half);
-    return true;
-};
 
 /**
  * A contemporary hall: a room two storeys high under a laylight, huge forms too big for any door standing in
@@ -127,7 +74,7 @@ const installationHall: Archetype = {
                 random.range(1.5, 2),
                 random.pick(['plasticRed', 'plasticYellow', 'plasticWhite'] as const),
             );
-        for (let piece = random.integer(1, 2); piece > 0; piece--) addHugePiece(context);
+        for (let piece = random.integer(1, 2); piece > 0; piece--) addHugePiece(context, 'modern');
         if (random.chance(0.5)) {
             const spot = claimFreeSpot(context, random, [0.9, 0.9], { clearance: 0.4 });
             if (spot) addMobile(context, { position: spot, turns: 0 }, ceiling, random.range(1.2, 2));

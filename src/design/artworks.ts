@@ -1280,8 +1280,14 @@ export const paintingSubjects: readonly PaintingSubject[] = [
     'crowd',
 ];
 
+/** What a gallery hangs of the old masters. */
+export const classicSubjects: readonly PaintingSubject[] = paintingSubjects;
+
+/** What a gallery hangs of dreams painted plainly: a moon too near, a corridor, stairs, a still pool. */
+export const surrealSubjects: readonly PaintingSubject[] = ['moon', 'corridor', 'stairs', 'pool'];
+
 /** What a gallery of recent work hangs: fields of colour, stripes, squares, a single colour, a gesture. */
-export const contemporarySubjects: readonly PaintingSubject[] = [
+export const abstractSubjects: readonly PaintingSubject[] = [
     'colourField',
     'stripes',
     'squares',

@@ -10,14 +10,7 @@ import type { SeededRandom } from '../../shared/random';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
-import {
-    addArtwork,
-    contemporarySubjects,
-    hangPainting,
-    hangPaintings,
-    linePlinths,
-    paintingSubjects,
-} from '../artworks';
+import { abstractSubjects, addArtwork, hangPainting, hangPaintings, linePlinths, paintingSubjects } from '../artworks';
 import type { Archetype } from './archetype';
 import { benchBeforeWall, hangLabelled } from './galleryKit';
 import { alongSolidWalls, scatter } from './grandKit';
@@ -46,7 +39,7 @@ const whiteCube: Archetype = {
         let hung = 0;
         for (let attempt = 0; attempt < 24 && hung < wanted && walls.length; attempt++) {
             const width = recent ? random.range(1.4, 3.2) : random.range(0.8, 2.2);
-            const subject = random.pick(recent ? contemporarySubjects : paintingSubjects);
+            const subject = random.pick(recent ? abstractSubjects : paintingSubjects);
             const centre = random.range(1.5, 1.75);
             const frame = recent ? 'galleryBlack' : random.pick(['metalDark', 'galleryDarkOak'] as const);
             const side = random.pick(walls);
