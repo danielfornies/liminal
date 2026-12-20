@@ -36,6 +36,11 @@ export type Archetype = {
      * of the world their odds rise, so several come in a row (see `design/winding.ts`).
      */
     winds?: true;
+    /**
+     * Where on a street grid it belongs (see `design/streetGrid.ts`): a stretch of street between crossings,
+     * a crossing, or a square. A room of a gridded zone without one comes up only where the grid frays.
+     */
+    streetPlace?: 'way' | 'crossing' | 'square';
     /** Built the same in every world: its random stream leaves out the world's seed. */
     sameInEveryWorld?: boolean;
     build: (context: ChunkContext) => void;

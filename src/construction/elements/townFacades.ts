@@ -1,7 +1,16 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { fairStripes } from '../props/fairProps';
-import { archOpening, type Bay, type FacadeBuilder, type FacadePatch, type FacadeSite, shutters } from './facadeSite';
+import {
+    archOpening,
+    type Bay,
+    drainpipe,
+    type FacadeBuilder,
+    type FacadePatch,
+    type FacadeSite,
+    glyphs,
+    shutters,
+} from './facadeSite';
 
 /**
  * The little town the fair came to, its high street shut up: brick, rendered, weatherboarded and
@@ -34,21 +43,6 @@ const townStorey = { ground: 3.25, upper: 2.9 } as const;
 type Finish = { facing: MaterialKey; paint: MaterialKey; trim: MaterialKey; face: number };
 
 const isBrick = (facing: MaterialKey) => facing === 'brickRed' || facing === 'brickDark';
-
-/** Abstract letters on a sign, `span` wide, centred at `y`: no word is ever spelt. */
-const glyphs = (site: FacadeSite, material: MaterialKey, span: Vec2, y: number, depth: number): void => {
-    const { mesh, random } = site;
-    let x = span[0] + random.range(0.05, 0.3);
-    while (x < span[1] - 0.12) {
-        const width = random.range(0.07, 0.24);
-        if (x + width > span[1]) break;
-
-        const height = random.range(0.12, 0.24);
-        if (!random.chance(0.12))
-            mesh.box(material, [x, y - height / 2, depth], [x + width, y + height / 2, depth + 0.012]);
-        x += width + random.range(0.04, 0.12) + (random.chance(0.15) ? 0.2 : 0);
-    }
-};
 
 /** A window's stone sill, and its head: a flat arch of brick with a keystone, or a moulded cornice. */
 const drawSashDressings = (site: FacadeSite, finish: Finish, span: Vec2, [sill, height]: Vec2, face: number): void => {
@@ -636,25 +630,6 @@ const drawChimney = (site: FacadeSite, x: number, face: number): void => {
     }
 };
 
-/**
- * A drainpipe down the joint between two houses, from a hopper under the roof; now and then broken off
- * partway, leaving a rust stain below.
- */
-const drawDrainpipe = (site: FacadeSite, x: number, street: number, face: number): void => {
-    const { mesh, random } = site;
-    const top = site.top - 0.35;
-    const material: MaterialKey = random.chance(0.6) ? 'metalDark' : 'metalRust';
-    const broken = random.chance(0.25);
-    const bottom = broken ? random.range(street + 1.5, top - 1) : street;
-    if (!site.isClearOfOpening({ span: [x - 0.2, x + 0.2], heights: [street - 1, top] })) return;
-
-    mesh.box(material, [x - 0.12, top - 0.05, face], [x + 0.12, top + 0.2, face + 0.2]);
-    mesh.tube(material, [x, top, face + 0.1], [x, bottom, face + 0.1], 0.045, 6);
-    for (let bracket = bottom + 0.4; bracket < top; bracket += 1.6)
-        mesh.box(material, [x - 0.06, bracket, face], [x + 0.06, bracket + 0.04, face + 0.12]);
-    if (broken) mesh.box('metalRust', [x - 0.06, street, face], [x + 0.06, bottom, face + 0.004]);
-};
-
 /** An iron bracket holding out a lantern, long dark. */
 const drawWallLamp = (site: FacadeSite, x: number, y: number, face: number): void => {
     const { mesh, random } = site;
@@ -676,7 +651,7 @@ export const townFacade: FacadeBuilder = {
     drawJoint: (site, x, [left, right], face) => {
         const { random } = site;
         const street = Math.max(left.street, right.street);
-        if (random.chance(0.55)) drawDrainpipe(site, x, street, face);
+        if (random.chance(0.55)) drainpipe(site, x, street, face);
         if (random.chance(0.4)) drawChimney(site, x, face);
         if (random.chance(0.25)) drawWallLamp(site, x + random.pick([-0.5, 0.5]), street + 3.5, face);
     },

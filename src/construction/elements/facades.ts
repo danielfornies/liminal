@@ -3,11 +3,15 @@ import type { Side } from '../../types/world';
 import type { FacadeStyle } from '../../types/zones';
 import type { ChunkContext } from '../ChunkContext';
 import type { CornerPlan } from '../softening';
+import { cityFacade } from './cityFacades';
 import { type Bay, type FacadeBuilder, FacadeSite } from './facadeSite';
 import { soukFacade } from './soukFacades';
 import { townFacade } from './townFacades';
 
-const facadeBuilders = { souk: soukFacade, town: townFacade } as const satisfies Record<FacadeStyle, FacadeBuilder>;
+const facadeBuilders = { souk: soukFacade, town: townFacade, city: cityFacade } as const satisfies Record<
+    FacadeStyle,
+    FacadeBuilder
+>;
 
 /** How far either side of an opening the building over it reaches. */
 const gatewayReach = 0.6;

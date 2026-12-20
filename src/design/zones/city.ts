@@ -11,7 +11,7 @@ export const cityZones = {
         enclosure: 'outdoor',
         ceilingHeight: 14,
         wainscotHeight: 3.6,
-        form: { cornerRadius: 1.8, arches: true, edgeRadius: 0.03 },
+        form: { cornerRadius: 1.8, arches: true, facade: 'city', edgeRadius: 0.03 },
         materials: { floor: 'wetAsphalt', ceiling: 'plaster', wallLower: 'grimeConcrete', wallUpper: 'brickDark' },
         // Yellow brick sinks into the orange of sodium lamps, painted block into teal.
         finishes: [

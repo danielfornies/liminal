@@ -107,9 +107,13 @@ its way through under it. Each style draws its houses in the wall's own frame (`
   grilles and mashrabiyas, crenellated or beamed parapets, and domes or towers where a roof lies beyond.
 - `town` (fair): shopfronts with blank signs and torn awnings, sash windows, timber frames, gables and slate
   eaves, chimneys, drainpipes and ivy.
+- `city` (night streets): blocks of flats over shops (`cityFacades.ts`): brick tenements dressed in stone
+  with iron fire escapes, rendered fronts with balconies and shutters, and post-war blocks of ribbon windows.
+  Their shops are lit, dark or shuttered, a sign of glyphs over each and a neon blade sign here and there.
 
-The houses are long abandoned: render flakes off, windows are boarded, shutters hang from one hinge. A
-façade draws from a stream of its own, after the room is furnished. Anything jutting out goes only where
+The souk's and the town's houses are long abandoned: render flakes off, windows are boarded, shutters hang
+from one hinge. The city's are lived in still: a light on here and there behind a curtain or a blind, and
+a lit shop lighting the pavement in front of it. A façade draws from a stream of its own, after the room is furnished. Anything jutting out goes only where
 the floor in front is free and the wall is not taken (`mountOnWall`). Nothing it adds collides.
 
 Rooms are not limited to walls along the grid. `elements/` has the pieces for curves, diagonals and many

@@ -25,6 +25,7 @@ import {
 import { moodConfig, moodedOdds, roomMood, wingMood } from '../design/moods';
 import { type Dream, defaultDream, useDream } from '../design/presets';
 import { chunkStrangeness } from '../design/strangeness';
+import { backOntoBlock, streetEdgeOdds, streetOdds } from '../design/streetGrid';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
 import { windingOdds } from '../design/winding';
 import {
@@ -894,7 +895,11 @@ export class WorldLayout {
                 hashUnit(this.seed, coordinates.x, coordinates.z, 'descent') < elevationConfig.descentChance;
             if (descending.length && descends)
                 return Object.fromEntries(descending.map(({ id, weight }) => [id, weight]));
-            return windingOdds(this.seed, coordinates, archetypeWeights(zone));
+            return windingOdds(
+                this.seed,
+                coordinates,
+                streetOdds(this.seed, coordinates, zone, archetypeWeights(zone)),
+            );
         }
         if (hashUnit(this.seed, coordinates.x, coordinates.z, 'connector') < elevationConfig.connectorChance)
             return connectorWeights(zone);
@@ -1043,11 +1048,13 @@ export class WorldLayout {
      * more than it can meet on the level and no more than a room can climb.
      */
     private liesBelowNeighbor(coordinates: ChunkCoordinates, elevation: number): boolean {
-        if (isLand(this.zoneOf(coordinates))) return false;
+        const zone = this.zoneOf(coordinates);
+        if (isLand(zone)) return false;
         const { maximumRise, groundReach } = elevationConfig;
         return sides.some((side) => {
             const neighbor = neighborOf(coordinates, side);
             if (this.sealed(edgeKey(coordinates, side))) return false;
+            if (backOntoBlock(this.seed, [zone, this.zoneOf(neighbor)], [coordinates, neighbor])) return false;
             if (isLand(this.zoneOf(neighbor))) {
                 const [from, to] = edgeSegment(coordinates, neighbor);
                 const rise = landHeight(this.seed, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]) - elevation;
@@ -1115,11 +1122,11 @@ export class WorldLayout {
     }
 
     /**
-     * Same-zone edges follow the zone, hand-designed pairs their design. Related zones meet as their
+     * Same-zone edges follow the zone, or its street grid, hand-designed pairs their design. Related zones meet as their
      * enclosures allow; unrelated ones through a door or not at all, unless the world frays there.
      */
     private edgeOdds(a: ZoneId, b: ZoneId, chunks: [ChunkCoordinates, ChunkCoordinates]): EdgeOdds {
-        if (a === b) return zones[a].edges;
+        if (a === b) return streetEdgeOdds(this.seed, a, chunks) ?? zones[a].edges;
 
         const override = edgeOverrides[zonePairKey(a, b)];
         if (override) return override;

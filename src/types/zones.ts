@@ -92,10 +92,11 @@ export type Soundscape = {
     eventsPerMinute: number;
 };
 
-export const facadeStyles = ['souk', 'town'] as const;
+export const facadeStyles = ['souk', 'town', 'city'] as const;
 /**
  * The buildings an outdoor zone's walls are dressed as, house by house: an old quarter of plastered
- * houses, arched doors and towers in the desert, or the shopfronts and gabled houses of a small town.
+ * houses, arched doors and towers in the desert, the shopfronts and gabled houses of a small town, or a
+ * city's blocks of flats over shops.
  */
 export type FacadeStyle = (typeof facadeStyles)[number];
 

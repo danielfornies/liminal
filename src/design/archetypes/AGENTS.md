@@ -30,6 +30,7 @@ has things left on its furniture and, on open land, grows its grass and moss. A 
 | `descender` | It falls through a shaft to a neighbour storeys below: `{ weight, drops }`. |
 | `winds` | Its way curves or slants through solid mass; a winding stretch of the world favours it (`design/winding.ts`). |
 | `sameInEveryWorld` | Its random stream leaves out the seed, as for the bedroom and the house. |
+| `streetPlace` | Where on a street grid it belongs: `way`, `crossing` or `square` (`design/streetGrid.ts`). In a gridded zone, a room without one comes up only where the grid frays. |
 
 Shared layout helpers are in `recipes.ts`: axis frames, grids, partitions, cellular plans, claiming spots,
 turning to face things and `layTrails`. Helpers for furnishing floor plans are in `planRecipes.ts`.
@@ -69,6 +70,15 @@ from another.
   - a lake under a roof that comes down close to the water;
   - a sinkhole whose stair winds down to the level below;
   - a rockfall heaped into a stair up to a ledge where the cave goes on.
+- **Night streets** (`street.ts`, family `city`), laid out on a grid of blocks (`design/AGENTS.md` § The
+  street grid), the fronts of the blocks either side of every street:
+  - on a street: a boulevard with cars parked nose to tail along both kerbs (`parkingLane`), a tram stop, a
+    bus station, a petrol station, a crossing with barriers, an overpass, a deck-access block;
+  - on a crossing: crossroads and a roundabout;
+  - in a square: a square ruled into flags round a statue, a fountain or a column, with trees, benches and a
+    café's tables under parasols; a market and a pocket park.
+  - Where the grid frays (`streetFraying.ts`): blocks adrift, turned every way across the street, leaning,
+    sunk or hanging over the way; and fronts with nothing behind, propped on timbers round an empty middle.
 - **Neon Rain** (the megablocks, `megablock.ts`, family `sprawl`, with the sewers and the back alleys). The signs
   spell nothing: abstract glyphs of light, no words or names.
   - night streets between blocks that rise out of sight, hung with neon at every height and huge adverts,

@@ -11,9 +11,11 @@ import { zones } from './zones';
 /**
  * How a zone's floors sink or rise across its districts: `perChunk` metres for every chunk walked in from
  * the district's border (negative sinks), never past `limit`, and the odds `jitter` that a wing of it
- * stands a storey above or below where it would.
+ * stands a storey above or below where it would. A `steady` zone's wings never do, and `follow`, where set,
+ * says how closely they follow the land in place of their family's: so the streets run on at one level for
+ * blocks at a time, and climb only where the swell or a hill lifts them.
  */
-export type LevelProfile = { perChunk: number; limit: number; jitter: number };
+export type LevelProfile = { perChunk: number; limit: number; jitter: number; steady?: true; follow?: number };
 
 /**
  * The world is not one floor. The land rolls in long slopes, hills and winding valleys, and open ground
@@ -73,7 +75,7 @@ export const elevationConfig = {
         brutalist: { perChunk: -4.5, limit: -36, jitter: 0.35 },
         parking: { perChunk: -2.6, limit: -18, jitter: 0.3 },
         arcade: { perChunk: 0, limit: 0, jitter: 0.5 },
-        street: { perChunk: 0, limit: 0, jitter: 0.15 },
+        street: { perChunk: 0, limit: 0, jitter: 0, steady: true, follow: 0.3 },
         alley: { perChunk: -0.5, limit: -4.5, jitter: 0.25 },
         /** Megablocks stand at the street's level, their walkways and plazas a storey off now and then. */
         megablock: { perChunk: 0, limit: 0, jitter: 0.3 },
@@ -186,12 +188,12 @@ const wingLevel = (seed: number, cell: { x: number; z: number }, point: { x: num
     const profile: LevelProfile = profiles[district.zone];
     const sunk = profile.perChunk * district.depth;
     const shift = profile.limit < 0 ? Math.max(profile.limit, sunk) : Math.min(profile.limit, sunk);
-    const odds = Math.min(0.9, profile.jitter + elevationConfig.jitter);
+    const odds = profile.steady ? 0 : Math.min(0.9, profile.jitter + elevationConfig.jitter);
     const roll = hashUnit(seed, 'wing', cell.x, cell.z);
     const storeys = hashUnit(seed, 'wing', cell.x, cell.z, 'storeys') < 0.3 ? 2 : 1;
     const jitter = (roll < odds / 2 ? -storey : roll > 1 - odds / 2 ? storey : 0) * storeys;
     const center = chunkCenter(at);
-    const following = follow[district.family];
+    const following = profile.follow ?? follow[district.family];
     const land = following * landHeight(seed, center) + (1 - following) * driftHeight(seed, center);
     const level = Math.round((land + shift + jitter) / storey) * storey;
     if (wingLevels.size > 50_000) wingLevels.clear();

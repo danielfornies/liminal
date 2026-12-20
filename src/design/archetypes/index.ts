@@ -36,6 +36,7 @@ import { sewerArchetypes } from './sewer';
 import { spaArchetypes } from './spa';
 import { spaSuiteArchetypes } from './spaSuites';
 import { streetArchetypes } from './street';
+import { streetFrayingArchetypes } from './streetFraying';
 import { surrealArchetypes } from './surreal';
 import { sweepArchetypes } from './sweeps';
 
@@ -81,6 +82,7 @@ export const archetypes = dressed({
     ...parkingArchetypes,
     ...arcadeArchetypes,
     ...streetArchetypes,
+    ...streetFrayingArchetypes,
     ...alleyArchetypes,
     ...megablockArchetypes,
     ...sewerArchetypes,

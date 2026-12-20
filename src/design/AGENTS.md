@@ -15,6 +15,7 @@ the save, physics, doors and unease.
 | `elevation.ts` | How the world rises and falls |
 | `finishes.ts` | Which of its zone's finishes a wing is done out in |
 | `winding.ts` | Stretches of the world where the ways curve and slant, several rooms in a row |
+| `streetGrid.ts` | The night streets' grid of blocks: its streets, crossings and squares, and where it frays |
 | `moods.ts` | What each place feels like, and what that does to its rooms, lamps, oddities, music and unease |
 | `zones/*.ts` | Each zone's height, enclosure, materials, form, edge odds, footsteps, soundscape and atmosphere, grouped by family |
 | `doors.ts` | Which doorways hang doors, and each zone's kind of door |
@@ -172,7 +173,8 @@ thin metal strip marks where one floor ends.
 The world is not one floor. `elevation.ts` gives every chunk the world height of its floor:
 
 - **Built places stand on whole storeys** (4.5 m). The world is split into wings a few chunks across, and
-  each wing takes one level. It follows the lie of the land, closely in the city and loosely indoors. Some
+  each wing takes one level. It follows the lie of the land, closely in the city and loosely indoors, but
+  the night streets keep one level for blocks at a time (`steady`, and a `follow` of their own). Some
   districts go deeper the further in you walk (`profiles`): the concrete halls sink up to eight storeys, the
   poolrooms and night pools five, the car park four, while offices and hotels climb. A slow swell rides under
   every built place (`drift`), so no one level is the ground floor, and a wing often sits a storey or two off
@@ -324,6 +326,21 @@ a street bends between its blocks or slants across, before the halls square up a
 Where such a room meets an open edge, the way crosses it at a point and width the edge itself decides,
 hashed from the seed and the edge (`mouthsOf` in `archetypes/sweeps.ts`). Two of them side by side then meet
 in one street, and a street beyond sees a frontage either side of the way.
+
+## The street grid
+
+The night streets are laid out as a city lays them (`streetGrid.ts`). Each world draws one grid of blocks:
+
+- Streets run one way, with cars parked along both kerbs and the fronts of buildings either side.
+- A cross street cuts through every three or four chunks (`periods`), and now and then a block two streets
+  deep opens into a square (`squareShare`).
+- Between two streets side by side stand the backs of their blocks: a wall, now and then a passage through
+  (`blockOdds`). A street never climbs to the one behind its block, however the two lie (`backOntoBlock`).
+
+Each room says where on the grid it belongs (`streetPlace`), and the layout picks rooms that suit their
+place. Where the world frays (`fraying`, by the strangeness that brings oddities), the grid gives way edge
+by edge to the zone's own odds, and its rooms to those that belong nowhere on it: blocks adrift, fronts with
+nothing behind, the bending street.
 
 ## Finishes
 
