@@ -5,9 +5,12 @@ import { cityZones } from './city';
 import { grandZones } from './grand';
 import { homeZones } from './home';
 import { megastructureZones } from './megastructure';
+import { nightlifeZones } from './nightlife';
 import { officeZones } from './offices';
 import { outdoorZones } from './outdoors';
+import { sacredZones } from './sacred';
 import { storeZones } from './stores';
+import { underworldZones } from './underworld';
 import { wildZones } from './wilds';
 
 /** Every zone: what it is made of and how it looks, sounds and connects. Rooms name their zone in their recipe. */
@@ -21,4 +24,7 @@ export const zones: Record<ZoneId, ZoneDefinition> = {
     ...storeZones,
     ...wildZones,
     ...homeZones,
+    ...sacredZones,
+    ...underworldZones,
+    ...nightlifeZones,
 };

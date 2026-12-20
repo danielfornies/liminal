@@ -20,6 +20,7 @@ import {
     vec4,
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
+import { hangingPosition } from '../rendering/weather/swing';
 import type { VolumeSpec } from './materialSpec';
 import { fadeIntoHaze } from './nodes/air';
 import type { SharedUniforms } from './sharedUniforms';
@@ -52,8 +53,11 @@ export const dustNoise = Fn(
 /** Glowing air whose light can be dimmed and recoloured as it flickers: see `AnimatedMaterial`. */
 export type VolumeMaterial = MeshBasicNodeMaterial & { glow: { value: Color } };
 
-/** Glowing air, added on top of the scene: soft at its silhouette, dusty, faded by the haze. */
-export const createVolumeMaterial = (spec: VolumeSpec, shared: SharedUniforms): VolumeMaterial => {
+/**
+ * Glowing air, added on top of the scene: soft at its silhouette, dusty, faded by the haze. A `hanging` one
+ * swings with the lamp that throws it (see `rendering/weather/swing.ts`).
+ */
+export const createVolumeMaterial = (spec: VolumeSpec, shared: SharedUniforms, hanging = false): VolumeMaterial => {
     const glow = uniform(new Color(spec.color).multiplyScalar(spec.intensity));
     const daylightFactor = uniform(spec.daylight ? 1 : 0);
     const { u_time, u_daylight } = shared;
@@ -85,5 +89,6 @@ export const createVolumeMaterial = (spec: VolumeSpec, shared: SharedUniforms): 
         fog: false,
     });
     material.colorNode = vec4(color, 1);
+    if (hanging) material.positionNode = hangingPosition(shared);
     return Object.assign(material, { glow });
 };

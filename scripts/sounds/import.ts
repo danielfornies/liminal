@@ -9,21 +9,23 @@
  * set to AAC in `public/sounds/player/` and credits every source in the `CREDITS.md` there.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { type PlayerRecording, playerRecordings } from '../../src/audio/playerSounds.ts';
+import {
+    cacheFolder,
+    decibels,
+    type FreesoundRecording,
+    freesound as recording,
+    samplesOf,
+    withoutRumble,
+    writeWave,
+} from './recordings.ts';
 
-const root = resolve(import.meta.dirname, '../..');
-const cacheFolder = join(root, 'node_modules/.cache/liminal-sounds');
-const soundFolder = join(root, 'public/sounds/player');
+const soundFolder = join(resolve(import.meta.dirname, '../..'), 'public/sounds/player');
 
 /** A recording on Freesound, and the part of it used. */
-type Source = {
-    title: string;
-    author: string;
-    /** Its page, and its preview, which the script downloads. */
-    page: string;
-    preview: string;
+type Source = FreesoundRecording & {
     /** The stretch used, in seconds; the whole recording when absent. */
     from?: number;
     to?: number;
@@ -44,13 +46,7 @@ const freesound = (
     uploader: string,
     title: string,
     take: Omit<Source, 'title' | 'author' | 'page' | 'preview'>,
-): Source => ({
-    title,
-    author,
-    page: `https://freesound.org/people/${author}/sounds/${id}/`,
-    preview: `https://cdn.freesound.org/previews/${Math.floor(id / 1000)}/${id}_${uploader}-hq.mp3`,
-    ...take,
-});
+): Source => ({ ...recording(author, id, uploader, title), ...take });
 
 const sources = {
     tile: [
@@ -125,61 +121,6 @@ const deepestRoom = 60;
 /** Seconds left silent at the end of each slot, for the encoder's lead-in to push the take into. */
 const slotTail = 0.08;
 
-const decibels = (value: number): number => 20 * Math.log10(value + 1e-12);
-
-/** Downloads a source once, and decodes it to mono floating-point samples at `sampleRate`. */
-const samplesOf = (source: Source): Float32Array => {
-    mkdirSync(cacheFolder, { recursive: true });
-    const name = basename(source.preview, '.mp3');
-    const download = join(cacheFolder, `${name}.mp3`);
-    const decoded = join(cacheFolder, `${name}.wav`);
-    if (!existsSync(download)) {
-        process.stdout.write(`  downloading ${source.page}…\n`);
-        execFileSync('curl', ['-sfL', '-o', download, source.preview]);
-    }
-    if (!existsSync(decoded))
-        execFileSync('afconvert', ['-f', 'WAVE', '-d', `LEF32@${sampleRate}`, '-c', '1', download, decoded]);
-    return readWave(readFileSync(decoded));
-};
-
-/** The samples of a mono floating-point WAVE file. */
-const readWave = (bytes: Buffer): Float32Array => {
-    for (let offset = 12; offset < bytes.length; ) {
-        const size = bytes.readUInt32LE(offset + 4);
-        if (bytes.toString('ascii', offset, offset + 4) === 'data') {
-            const data = bytes.subarray(offset + 8, offset + 8 + size);
-            return new Float32Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.length));
-        }
-        offset += 8 + size + (size % 2);
-    }
-    throw new Error('no data in WAVE file');
-};
-
-const writeWave = (samples: Float32Array, target: string): void => {
-    const header = Buffer.alloc(44);
-    header.write('RIFF', 0, 'ascii');
-    header.writeUInt32LE(36 + samples.byteLength, 4);
-    header.write('WAVEfmt ', 8, 'ascii');
-    header.writeUInt32LE(16, 16);
-    header.writeUInt16LE(3, 20);
-    header.writeUInt16LE(1, 22);
-    header.writeUInt32LE(sampleRate, 24);
-    header.writeUInt32LE(sampleRate * 4, 28);
-    header.writeUInt16LE(4, 32);
-    header.writeUInt16LE(32, 34);
-    header.write('data', 36, 'ascii');
-    header.writeUInt32LE(samples.byteLength, 40);
-    writeFileSync(target, Buffer.concat([header, Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength)]));
-};
-
-/** The samples with the rumble below about 50 Hz taken out. */
-const withoutRumble = (samples: Float32Array): Float32Array => {
-    const smoothing = 1 / (1 + 2 * Math.PI * 50 * (1 / sampleRate));
-    const out = new Float32Array(samples.length);
-    for (let i = 1; i < samples.length; i++) out[i] = smoothing * (out[i - 1] + samples[i] - samples[i - 1]);
-    return out;
-};
-
 /** The level in dB of every `hop`, averaged over `window`. */
 const envelope = (samples: Float32Array): number[] => {
     const step = Math.round(hop * sampleRate);
@@ -197,7 +138,7 @@ type Take = { samples: Float32Array; peak: number; clarity: number };
 
 /** Each take of a source: a run of `span` sounds, from just before the first to where the room takes over. */
 const takesOf = (source: Source, slotSeconds: number): Take[] => {
-    const all = withoutRumble(samplesOf(source));
+    const all = withoutRumble(samplesOf(source, sampleRate), sampleRate);
     const first = Math.round((source.from ?? 0) * sampleRate);
     const samples = all.subarray(first, source.to === undefined ? all.length : Math.round(source.to * sampleRate));
     const levels = envelope(samples);
@@ -277,7 +218,7 @@ const importSet = (id: PlayerRecording, list: Source[]): void => {
     kept.forEach((take, index) => sprite.set(take.subarray(0, slot), index * slot));
     mkdirSync(soundFolder, { recursive: true });
     const wave = join(cacheFolder, `${id}.wav`);
-    writeWave(sprite, wave);
+    writeWave(sprite, sampleRate, wave);
     try {
         const target = join(soundFolder, `${id}.m4a`);
         execFileSync('afconvert', ['-f', 'm4af', '-d', 'aac', '-b', String(encodeBitRate), '-q', '127', wave, target]);

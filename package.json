@@ -11,7 +11,7 @@
     "ship": "infra/ship.sh",
     "type-check": "tsc --noEmit",
     "test": "vitest run",
-    "test:all": "infra/tested.sh run",
+    "test:affected": "node scripts/tests/affected.ts",
     "curated:map": "node scripts/curated/curated.ts map",
     "curated:freeze": "node scripts/curated/curated.ts freeze",
     "curated:patch": "node scripts/curated/curated.ts patch",

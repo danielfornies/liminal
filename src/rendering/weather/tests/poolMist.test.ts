@@ -7,16 +7,30 @@ const pool = (x0: number, z0: number, x1: number, z1: number, mist = 1): Steamin
 });
 
 describe('pool mist', () => {
-    test('wisps rise from the water, clear of the pool edge', () => {
+    test('wisps rise from the water, clear of the pool edge, the low bank further in', () => {
         const wisps = wispsOver([pool(10, 20, 16, 24)]);
         expect(wisps.length).toBeGreaterThan(10);
-        const { inset } = poolMistConfig;
-        for (const { from } of wisps) {
+        for (const { from, kind } of wisps) {
+            const inset = poolMistConfig.inset[kind];
             expect(from[0]).toBeGreaterThanOrEqual(10 + inset);
             expect(from[0]).toBeLessThanOrEqual(16 - inset);
             expect(from[2]).toBeGreaterThanOrEqual(20 + inset);
             expect(from[2]).toBeLessThanOrEqual(24 - inset);
             expect(from[1]).toBe(2.5);
+        }
+    });
+
+    test('most of the steam lies low along the water, and some curls up out of it', () => {
+        const wisps = wispsOver([pool(0, 0, 12, 8)]);
+        const plumes = wisps.filter(({ kind }) => kind === 'plume').length;
+        expect(plumes).toBeGreaterThan(0);
+        expect(plumes).toBeLessThan(wisps.length / 2);
+    });
+
+    test('a pool narrower than the bank keeps it down its middle', () => {
+        for (const { from } of wispsOver([pool(0, 0, 1, 6)])) {
+            expect(from[0]).toBeGreaterThanOrEqual(poolMistConfig.inset.plume);
+            expect(from[0]).toBeLessThanOrEqual(1 - poolMistConfig.inset.plume);
         }
     });
 

@@ -5,7 +5,8 @@ import type { ZoneDefinition } from '../../types/zones';
  * direction at a scale no person was meant for: halls thirty metres and more to a ceiling lost in the haze,
  * floors stacked over voids too deep to see the bottom of, chunk after chunk open into one another, cables
  * hanging through all of it. Seams of cold light are cut into its parapets, pylons and stairs, and the only
- * other light is the bulbs left burning in its depths. Its shadows are the blue of cold steel.
+ * other light is the bulbs left burning in its depths. Its shadows are the blue of cold steel. Where a hall
+ * opens up, its storeys and pylons go on overhead and underfoot, out past the last hall, into the haze.
  */
 export const megastructureZones = {
     megastructure: {
@@ -40,7 +41,7 @@ export const megastructureZones = {
         footsteps: 'concrete',
         soundscape: { beds: { hum: 0.3, wind: 0.4, drone: 0.65 }, reverb: 1, eventsPerMinute: 1.5 },
         atmosphere: {
-            fog: { color: '#3f474c', densityPerMeter: 0.017 },
+            fog: { color: '#3f474c', densityPerMeter: 0.01 },
             sky: { zenithColor: '#4b5054', stars: 0, clouds: 0 },
             hemisphere: { skyColor: '#87939b', groundColor: '#25282a', intensity: 0.3 },
             sun: { intensity: 3.2, color: '#e4eef4' },
@@ -50,6 +51,7 @@ export const megastructureZones = {
             reflection: { intensity: 0.2 },
             grade: { tint: [0.95, 1, 1.04], shade: [0.86, 0.94, 1], saturation: 0.5, contrast: 1.14, vignette: 0.65 },
             particles: { dust: 0.22, ash: 0.04 },
+            beyond: 1,
         },
     },
 } as const satisfies Record<string, ZoneDefinition>;

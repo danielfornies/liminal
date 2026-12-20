@@ -1,7 +1,7 @@
 import { clamp } from '../shared/math';
 import { hash, SeededRandom } from '../shared/random';
 import type { Mood } from '../types/moods';
-import type { EmitterKind, SampleKind, SoundEmitter } from '../types/samples';
+import type { DistantBedKind, DistantCallKind, EmitterKind, SampleKind, SoundEmitter } from '../types/samples';
 import type { ZoneId } from '../types/world';
 import { type SampleId, sampleLibrary } from './sampleLibrary';
 
@@ -12,7 +12,7 @@ import { type SampleId, sampleLibrary } from './sampleLibrary';
  * - `broadcasts`: the chance a gramophone, radio or television in the room is playing, from 0 to 1.
  * - `crowds`: the chance a group of statues murmurs like a crowd far off, from 0 to 1.
  * - `haunted`: the chance something that sounds whispers instead, from 0 to 1.
- * - `birds`: how loud the distant birds are, from 0 to 1, against the zone's own `birds`.
+ * - `birds`: how loud the distant birds are, from 0 to 1, against the zone's own (`distant.zones`).
  * - `warp`: how worn what plays sounds, from 0 (true) to 1 (slowed, wavering and sunk in pitch).
  */
 export type MoodSamples = {
@@ -25,12 +25,17 @@ export type MoodSamples = {
 };
 
 /**
- * How something that sounds is heard: the odds of what it plays, its `level` beside it, the `reach` in metres
- * it is heard over, the band in hertz its little speaker or the distance leaves, and how loud the `hiss` of
- * its needle or its static is, against its programme. The music gives way to it as far as its `presence`,
- * from 0 to 1 (see `musicConfig.giveWay`).
+ * How something that sounds is heard: the `chance` it sounds at all, the odds of what it plays, its `level`
+ * beside it, the `reach` in metres it is heard over, the band in hertz its little speaker or the distance
+ * leaves, and how loud the `hiss` of its needle or its static is, against its programme. The music gives way
+ * to it as far as its `presence`, from 0 to 1 (see `musicConfig.giveWay`).
+ *
+ * A `chance` that names a trait of the mood (see {@link MoodSamples}) sways with the place: such a thing may
+ * whisper instead, and plays as worn as the mood has it. A number is the chance a thing that runs on its own
+ * is running, whatever the mood, and it sounds true.
  */
 export type EmitterVoice = {
+    chance: 'broadcasts' | 'crowds' | number;
     plays: Partial<Record<SampleKind, number>>;
     level: number;
     reach: number;
@@ -39,7 +44,17 @@ export type EmitterVoice = {
     presence: number;
 };
 
-/** The recorded sounds: what each mood lets be heard, how each thing sounds, and where the birds are. */
+/**
+ * What a zone hears from far off: each bed's level from 0 to 1, the relative odds of each call, and how many
+ * calls come a minute.
+ */
+export type DistantSounds = {
+    beds: Partial<Record<DistantBedKind, number>>;
+    calls: Partial<Record<DistantCallKind, number>>;
+    callsPerMinute: number;
+};
+
+/** The recorded sounds: what each mood lets be heard, how each thing sounds, and what each zone hears far off. */
 export const sampleConfig = {
     moods: {
         serene: { whispers: 0, broadcasts: 0.6, crowds: 0.35, haunted: 0, birds: 1, warp: 0 },
@@ -54,9 +69,26 @@ export const sampleConfig = {
         menacing: { whispers: 0.5, broadcasts: 0.4, crowds: 0.5, haunted: 0.3, birds: 0.15, warp: 0.7 },
     } satisfies Record<Mood, MoodSamples>,
     emitters: {
-        gramophone: { plays: { song: 1 }, level: 0.5, reach: 14, band: [180, 4200], hiss: 0.5, presence: 1 },
-        radio: { plays: { song: 3, crowd: 1 }, level: 0.4, reach: 12, band: [380, 3000], hiss: 0.8, presence: 1 },
+        gramophone: {
+            chance: 'broadcasts',
+            plays: { song: 1 },
+            level: 0.5,
+            reach: 14,
+            band: [180, 4200],
+            hiss: 0.5,
+            presence: 1,
+        },
+        radio: {
+            chance: 'broadcasts',
+            plays: { song: 3, crowd: 1 },
+            level: 0.4,
+            reach: 12,
+            band: [380, 3000],
+            hiss: 0.8,
+            presence: 1,
+        },
         television: {
+            chance: 'broadcasts',
             plays: { song: 2, crowd: 2 },
             level: 0.35,
             reach: 12,
@@ -64,49 +96,161 @@ export const sampleConfig = {
             hiss: 1,
             presence: 1,
         },
-        statues: { plays: { crowd: 1 }, level: 0.32, reach: 18, band: [120, 1500], hiss: 0, presence: 0.6 },
+        statues: {
+            chance: 'crowds',
+            plays: { crowd: 1 },
+            level: 0.32,
+            reach: 18,
+            band: [120, 1500],
+            hiss: 0,
+            presence: 0.6,
+        },
+        // A carousel's organ and a telephone sway with the place: a ringing that will not stop where it is
+        // eerie, a tune slowed and wavering on a dark night at the fair.
+        carousel: {
+            chance: 'broadcasts',
+            plays: { organ: 1 },
+            level: 0.4,
+            reach: 30,
+            band: [150, 6000],
+            hiss: 0,
+            presence: 1,
+        },
+        telephone: {
+            chance: 'broadcasts',
+            plays: { ringing: 1 },
+            level: 0.3,
+            reach: 16,
+            band: [300, 6000],
+            hiss: 0,
+            presence: 0.4,
+        },
+        fountain: { chance: 1, plays: { fountain: 1 }, level: 0.4, reach: 14, band: [80, 9000], hiss: 0, presence: 0 },
+        spout: { chance: 1, plays: { trickle: 1 }, level: 0.28, reach: 7, band: [150, 9000], hiss: 0, presence: 0 },
+        stove: { chance: 1, plays: { fire: 1 }, level: 0.35, reach: 7, band: [60, 9000], hiss: 0, presence: 0 },
+        vendingMachine: {
+            chance: 0.85,
+            plays: { hum: 1 },
+            level: 0.22,
+            reach: 6,
+            band: [40, 6000],
+            hiss: 0,
+            presence: 0,
+        },
+        arcadeMachine: {
+            chance: 0.7,
+            plays: { arcade: 1 },
+            level: 0.14,
+            reach: 9,
+            band: [200, 7000],
+            hiss: 0,
+            presence: 0.3,
+        },
+        clock: { chance: 1, plays: { ticking: 1 }, level: 0.3, reach: 6, band: [100, 8000], hiss: 0, presence: 0 },
+        boiler: {
+            chance: 0.9,
+            plays: { machinery: 1 },
+            level: 0.32,
+            reach: 10,
+            band: [30, 5000],
+            hiss: 0,
+            presence: 0,
+        },
+        serverRack: { chance: 1, plays: { servers: 1 }, level: 0.22, reach: 7, band: [60, 8000], hiss: 0, presence: 0 },
+        washer: { chance: 0.5, plays: { washer: 1 }, level: 0.28, reach: 8, band: [50, 6000], hiss: 0, presence: 0 },
+        aquarium: { chance: 0.9, plays: { bubbles: 1 }, level: 0.2, reach: 5, band: [100, 8000], hiss: 0, presence: 0 },
+        beehives: { chance: 1, plays: { bees: 1 }, level: 0.28, reach: 9, band: [100, 6000], hiss: 0, presence: 0 },
+        reeds: { chance: 0.8, plays: { frogs: 1 }, level: 0.32, reach: 16, band: [150, 8000], hiss: 0, presence: 0 },
+        bats: { chance: 0.6, plays: { bats: 1 }, level: 0.22, reach: 10, band: [400, 9000], hiss: 0, presence: 0 },
+        stall: { chance: 0.6, plays: { sizzle: 1 }, level: 0.26, reach: 8, band: [200, 8000], hiss: 0, presence: 0 },
     } satisfies Record<EmitterKind, EmitterVoice>,
     /** Statues that stand together murmur as one: at least `least` of them, each within `reach` metres of another. */
     statueGroup: { least: 2, reach: 5 },
-    /** How many things are heard sounding at once, the nearest first. */
-    voices: 4,
+    /** How many things are heard sounding at once, the nearest first, and how many of them of one kind. */
+    voices: 6,
+    ofAKind: 2,
     /** Seconds a thing takes to fade in as it comes into reach, or out as it leaves. */
     fade: 1.5,
     /**
-     * The distant birds: how loud they are at their loudest, and how much of them each zone hears. They are
-     * heard only out in the open, never indoors.
+     * What is heard far off. Beds loop as loud as `bedLevel` at a zone's level of 1, the birds as loud again
+     * as the mood's `birds` has them, and each kind of bed is dulled above its `bedBands` hertz, as walls or
+     * the distance leave it. A call comes from anywhere around, near or far: at its nearest as loud as
+     * `level` and dulled above the first of `hertz`, at its farthest `faintest` as loud and dulled above
+     * the second.
      */
-    birds: {
-        level: 0.22,
+    distant: {
+        bedLevel: 0.22,
+        bedBands: {
+            birds: 9000,
+            traffic: 2500,
+            insects: 9000,
+            industry: 2200,
+            offices: 1800,
+            cavern: 7000,
+            torrent: 3000,
+            amusements: 2400,
+            funfair: 3000,
+        } satisfies Record<DistantBedKind, number>,
+        call: { level: 0.2, faintest: 0.3, hertz: [6500, 1400] as const },
         zones: {
-            spa: 0,
-            service: 0,
-            nightPools: 0,
-            sauna: 0,
-            poolrooms: 0,
-            office: 0,
-            hotel: 0,
-            palace: 0,
-            brutalist: 0,
-            parking: 0,
-            arcade: 0,
-            street: 0.6,
-            alley: 0.4,
-            megablock: 0.4,
-            sewer: 0,
-            amberHalls: 0,
-            field: 1,
-            desert: 0.3,
-            canyon: 0.5,
-            forest: 1,
-            cave: 0,
-            megastructure: 0,
-            furnitureStore: 0,
-            fair: 0.6,
-            bedroom: 0,
-            realBedroom: 0,
-            house: 0,
-        } satisfies Record<ZoneId, number>,
+            spa: { beds: {}, calls: { splash: 2, laughter: 1 }, callsPerMinute: 0.6 },
+            service: { beds: { industry: 0.4 }, calls: { lift: 1, ringing: 1, vacuum: 1 }, callsPerMinute: 0.5 },
+            nightPools: { beds: {}, calls: { splash: 2, laughter: 1 }, callsPerMinute: 0.5 },
+            sauna: { beds: {}, calls: { splash: 1 }, callsPerMinute: 0.4 },
+            poolrooms: { beds: {}, calls: { laughter: 2, splash: 2 }, callsPerMinute: 0.7 },
+            office: { beds: { offices: 0.35 }, calls: { ringing: 3, lift: 1, vacuum: 1 }, callsPerMinute: 1 },
+            hotel: { beds: {}, calls: { lift: 2, vacuum: 1, ringing: 1 }, callsPerMinute: 0.8 },
+            palace: { beds: {}, calls: { strike: 2, bell: 1 }, callsPerMinute: 0.4 },
+            cathedral: { beds: {}, calls: { bell: 2, strike: 1 }, callsPerMinute: 0.4 },
+            celestial: { beds: {}, calls: { bell: 2, chime: 1 }, callsPerMinute: 0.3 },
+            brutalist: { beds: { traffic: 0.25 }, calls: { train: 1, siren: 1, helicopter: 1 }, callsPerMinute: 0.5 },
+            amberHalls: { beds: {}, calls: { gong: 2, rockfall: 1 }, callsPerMinute: 0.3 },
+            street: {
+                beds: { traffic: 1, birds: 0.6 },
+                calls: { siren: 2, dog: 2, horn: 2, helicopter: 1 },
+                callsPerMinute: 1.2,
+            },
+            alley: {
+                beds: { traffic: 0.5, birds: 0.4 },
+                calls: { dog: 2, siren: 1, horn: 1, rats: 1 },
+                callsPerMinute: 1,
+            },
+            arcade: { beds: { amusements: 0.8, traffic: 0.2 }, calls: { siren: 1 }, callsPerMinute: 0.3 },
+            club: { beds: { traffic: 0.3 }, calls: { siren: 1, laughter: 1, slam: 1 }, callsPerMinute: 0.5 },
+            parking: { beds: { traffic: 0.4 }, calls: { alarm: 2, slam: 2, car: 1, horn: 1 }, callsPerMinute: 1 },
+            megablock: {
+                beds: { traffic: 0.8, birds: 0.4 },
+                calls: { siren: 2, helicopter: 2, train: 1, horn: 1, dog: 1 },
+                callsPerMinute: 1.4,
+            },
+            sewer: { beds: { torrent: 0.6 }, calls: { splash: 1, rats: 2 }, callsPerMinute: 0.8 },
+            field: {
+                beds: { birds: 1, insects: 0.6 },
+                calls: { cow: 2, dog: 1, bell: 1, train: 1, crow: 1 },
+                callsPerMinute: 0.8,
+            },
+            desert: { beds: { insects: 0.4, birds: 0.3 }, calls: { hawk: 2, coyote: 1 }, callsPerMinute: 0.5 },
+            canyon: { beds: { birds: 0.5 }, calls: { hawk: 2, rockfall: 1, coyote: 1 }, callsPerMinute: 0.6 },
+            forest: {
+                beds: { birds: 1 },
+                calls: { owl: 2, woodpecker: 2, crack: 2, crow: 1 },
+                callsPerMinute: 1,
+            },
+            cemetery: {
+                beds: { birds: 1, insects: 0.3 },
+                calls: { crow: 3, owl: 2, bell: 1, dog: 1 },
+                callsPerMinute: 0.8,
+            },
+            cave: { beds: { cavern: 0.6 }, calls: { rockfall: 1 }, callsPerMinute: 0.3 },
+            catacombs: { beds: { cavern: 0.5 }, calls: { rats: 2, rockfall: 1, crack: 1 }, callsPerMinute: 0.4 },
+            hell: { beds: { cavern: 0.8 }, calls: { rockfall: 2, crack: 2 }, callsPerMinute: 0.5 },
+            megastructure: { beds: { industry: 0.7 }, calls: { foghorn: 1, train: 1 }, callsPerMinute: 0.5 },
+            furnitureStore: { beds: {}, calls: { chime: 2, vacuum: 1, ringing: 1 }, callsPerMinute: 0.5 },
+            fair: { beds: { funfair: 0.5, birds: 0.6 }, calls: { laughter: 1, bell: 1 }, callsPerMinute: 0.6 },
+            bedroom: { beds: {}, calls: { train: 1, dog: 1, car: 1 }, callsPerMinute: 0.25 },
+            realBedroom: { beds: {}, calls: { car: 1, dog: 1 }, callsPerMinute: 0.3 },
+            house: { beds: {}, calls: { car: 1, dog: 1 }, callsPerMinute: 0.3 },
+        } satisfies Record<ZoneId, DistantSounds>,
     },
     /**
      * One whisper: its loudest, how long it lasts in seconds, how far off it is in metres, and how far the
@@ -127,7 +271,7 @@ export const samplesFor = (kind: SampleKind, mood: Mood): SampleId[] => {
         'moods' in sample ? sample.moods : undefined;
     const carrying = ofKind.filter((sample) => moodsOf(sample)?.includes(mood));
     const general = ofKind.filter((sample) => !moodsOf(sample));
-    return (carrying.length > 0 ? carrying : general.length > 0 ? general : ofKind).map((sample) => sample.id);
+    return (carrying.length > 0 ? carrying : general).map((sample) => sample.id);
 };
 
 /**
@@ -150,11 +294,11 @@ export const programmeOf = (seed: number, emitter: SoundEmitter, mood: Mood): Pr
     const [x, y, z] = emitter.position.map((metres) => Math.round(metres * 100));
     const random = new SeededRandom(hash(seed, 'emitter', emitter.kind, x, y, z));
     const traits = sampleConfig.moods[mood];
-    if (!random.chance(emitter.kind === 'statues' ? traits.crowds : traits.broadcasts)) return undefined;
+    const { chance, plays } = sampleConfig.emitters[emitter.kind];
+    const swayed = typeof chance !== 'number';
+    if (!random.chance(swayed ? traits[chance] : chance)) return undefined;
 
-    const kind = random.chance(traits.haunted)
-        ? 'whispers'
-        : random.weighted(sampleConfig.emitters[emitter.kind].plays);
+    const kind = swayed && random.chance(traits.haunted) ? 'whispers' : random.weighted(plays);
     const samples = samplesFor(kind, mood);
-    return samples.length > 0 ? { sample: random.pick(samples), kind, warp: traits.warp } : undefined;
+    return samples.length > 0 ? { sample: random.pick(samples), kind, warp: swayed ? traits.warp : 0 } : undefined;
 };

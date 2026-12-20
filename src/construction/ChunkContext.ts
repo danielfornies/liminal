@@ -12,7 +12,7 @@ import { offsetRect, rectArea, rectCenter, rectContains, rectsOverlap } from '..
 import type { Beam, ChunkContents, ChunkInfo, ExitPortal } from '../types/chunk';
 import type { Door } from '../types/doors';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
-import { type LightBehavior, type Spot, steadyLight } from '../types/lights';
+import { type Hang, type LightBehavior, type Spot, steadyLight } from '../types/lights';
 import type { EmitterKind, SoundEmitter } from '../types/samples';
 import {
     type Collider,
@@ -50,6 +50,13 @@ const sunShear = (): Vec2 => {
     return [-sx / sy, -sz / sy];
 };
 
+/** A point moved to world coordinates and lifted to the chunk's elevation. */
+const liftPoint = ([x, y, z]: Vec3, [ox, oz]: Vec2, elevation: number): Vec3 => [x + ox, y + elevation, z + oz];
+
+/** A lamp's hook moved to world coordinates and lifted to the chunk's elevation, if it hangs. */
+const liftHang = (hang: Hang | undefined, origin: Vec2, elevation: number): { hang?: Hang } =>
+    hang ? { hang: { ...hang, pivot: liftPoint(hang.pivot, origin, elevation) } } : {};
+
 /** A spot moved to world coordinates and lifted to the chunk's elevation. */
 const liftSpot = (spot: Spot, origin: Vec2, elevation: number): Spot => {
     switch (spot.kind) {
@@ -64,8 +71,9 @@ const liftSpot = (spot: Spot, origin: Vec2, elevation: number): Spot => {
         case 'cone':
             return {
                 ...spot,
-                apex: [spot.apex[0] + origin[0], spot.apex[1] + elevation, spot.apex[2] + origin[1]],
+                apex: liftPoint(spot.apex, origin, elevation),
                 bottom: spot.bottom + elevation,
+                ...liftHang(spot.hang, origin, elevation),
             };
         case 'fan':
             return {
@@ -251,6 +259,8 @@ export class ChunkContext {
     private readonly colliders: Collider[] = [];
     private readonly floorRegions: FloorRegion[] = [];
     private readonly fixtures: LightFixture[] = [];
+    /** The hook of the lamp being drawn, in chunk coordinates, while {@link hanging} draws one. */
+    private hang: Hang | undefined;
     private readonly doors: Door[] = [];
     private readonly seats: Seat[] = [];
     private readonly rails: Rail[] = [];
@@ -386,6 +396,19 @@ export class ChunkContext {
             return Math.max(...heights) + headroom > low && Math.min(...heights) - 0.3 < high;
         });
         return [...solid.map(colliderBounds), ...floors];
+    }
+
+    /**
+     * Whether anything solid built so far stands on `rect` somewhere between `heights` above the floor: a wall,
+     * a cabinet, a column. Chunk coordinates. A low bench does not reach a picture hung above it.
+     */
+    isSolidWithin(rect: Rect, heights: Vec2): boolean {
+        return this.colliders.some(
+            (collider) =>
+                (collider.bottom ?? Number.NEGATIVE_INFINITY) < heights[1] &&
+                (collider.top ?? Number.POSITIVE_INFINITY) > heights[0] &&
+                rectsOverlap(colliderBounds(collider), rect),
+        );
     }
 
     /**
@@ -788,13 +811,17 @@ export class ChunkContext {
      * `heights`, unless something already hangs there. Returns whether it was free.
      */
     mountOnWall(side: Side, along: Vec2, heights: Vec2): boolean {
-        const overlap = (a: Vec2, b: Vec2) => a[0] < b[1] && b[0] < a[1];
-        const taken = this.wallMounts.some(
-            (mount) => mount.side === side && overlap(mount.along, along) && overlap(mount.heights, heights),
-        );
-        if (taken) return false;
+        if (!this.isWallFree(side, along, heights)) return false;
         this.wallMounts.push({ side, along, heights });
         return true;
+    }
+
+    /** Whether nothing hangs yet on the stretch of the edge wall at `side`, `along` it and over `heights`. */
+    isWallFree(side: Side, along: Vec2, heights: Vec2): boolean {
+        const overlap = (a: Vec2, b: Vec2) => a[0] < b[1] && b[0] < a[1];
+        return !this.wallMounts.some(
+            (mount) => mount.side === side && overlap(mount.along, along) && overlap(mount.heights, heights),
+        );
     }
 
     /**
@@ -805,7 +832,25 @@ export class ChunkContext {
      */
     addLight(position: Vec3, light: Omit<LightFixture, 'position'>): void {
         const chunkPosition = this.mesh.toChunk(position);
-        this.fixtures.push({ ...(light.fill ? light : this.drifted(light, chunkPosition)), position: chunkPosition });
+        this.fixtures.push({
+            ...(light.fill ? light : this.drifted(light, chunkPosition)),
+            position: chunkPosition,
+            ...(this.hang ? { hang: this.hang } : {}),
+        });
+    }
+
+    /**
+     * Draws `draw` as a lamp hanging from `hang.pivot` (in the current frame), so that it swings with the wind,
+     * and the lights and cones of light it adds with it (see `rendering/weather/swing.ts`).
+     */
+    hanging(hang: Hang, draw: () => void): void {
+        const previous = this.hang;
+        this.hang = { pivot: this.mesh.toChunk(hang.pivot), length: hang.length };
+        try {
+            this.mesh.hanging(hang, draw);
+        } finally {
+            this.hang = previous;
+        }
     }
 
     private drifted(light: Omit<LightFixture, 'position'>, [x, y, z]: Vec3): Omit<LightFixture, 'position'> {
@@ -944,6 +989,7 @@ export class ChunkContext {
             bottom: floor,
             ...light,
             candela: this.moodLit(light.candela),
+            ...(this.hang ? { hang: this.hang } : {}),
         });
     }
 
@@ -1099,7 +1145,8 @@ export class ChunkContext {
             floorRegions: this.floorRegions.map((region) => liftRegion(offsetRegion(region, origin), elevation)),
             fixtures: this.fixtures.map((fixture) => ({
                 ...fixture,
-                position: [fixture.position[0] + ox, fixture.position[1] + elevation, fixture.position[2] + oz],
+                position: liftPoint(fixture.position, origin, elevation),
+                ...liftHang(fixture.hang, origin, elevation),
             })),
             spots: this.spots.map((spot) => liftSpot(spot, origin, elevation)),
             elevation,

@@ -2,7 +2,7 @@ import { type Camera, DirectionalLight, type Scene, Vector3 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { dampFactor } from '../shared/math';
-import type { Vec3 } from '../types/geometry';
+import type { Vec2, Vec3 } from '../types/geometry';
 import type { WeatherTraits } from '../types/weather';
 import { type ParticleKind, particleKinds } from '../types/zones';
 import { AtmosphereMap } from './atmosphere/AtmosphereMap';
@@ -47,6 +47,8 @@ export class AtmosphereRig {
     private readonly adapted = new Float32Array(vectorLength);
     private readonly target = new Float32Array(vectorLength);
     private readonly sample = new Float32Array(vectorLength);
+    /** What {@link windAt} reads the map into. */
+    private readonly probe = new Float32Array(vectorLength);
     private readonly forward = new Vector3();
     private adaptedOnce = false;
     /** The most of each kind of particle in the air near the eye, by {@link particleKinds} order. */
@@ -95,6 +97,13 @@ export class AtmosphereRig {
     /** How much of the wind reaches the places in view, from 0 to 1. */
     get wind(): number {
         return this.adapted[channels.wind];
+    }
+
+    /** How much of the wind reaches world point `[x, z]`, from 0 to 1, as the shaders read it there. */
+    windAt([x, z]: Vec2): number {
+        this.probe.fill(0);
+        this.map.sampleAt(x, z, this.probe);
+        return this.probe[channels.wind];
     }
 
     /** How open to the sky the places in view are, from 0 under a roof to 1 out in the weather. */

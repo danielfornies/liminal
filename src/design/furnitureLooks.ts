@@ -60,6 +60,7 @@ const furniture = {
         chair: { stacking: 1, joinery: 1 },
     },
     arcade: institutional,
+    club: institutional,
     parking: { ...institutional, bench: { slab: 2, mesh: 1 } },
     megablock: institutional,
     sewer: { ...rustic, bench: { slab: 2, park: 1 }, woods: ['plankOld'] },
@@ -71,6 +72,22 @@ const furniture = {
         desk: { teacher: 1 },
     },
     palace: {
+        ...homely,
+        bench: { slab: 1, slats: 1 },
+        woods: ['woodPanel'],
+        chair: { gilt: 1 },
+        table: { turned: 1 },
+        desk: { teacher: 1 },
+    },
+    cathedral: {
+        ...homely,
+        bench: { slab: 1, slats: 1 },
+        woods: ['pewOak'],
+        chair: { joinery: 1 },
+        table: { turned: 1 },
+        desk: { teacher: 1 },
+    },
+    celestial: {
         ...homely,
         bench: { slab: 1, slats: 1 },
         woods: ['woodPanel'],
@@ -112,9 +129,12 @@ const furniture = {
         table: { ...homely.table, tube: 1 },
     },
     forest: { ...rustic, bench: { log: 1 }, woods: ['plankOld'] },
+    cemetery: { ...rustic, bench: { log: 1 }, woods: ['plankOld'] },
     fair: { ...rustic, bench: { park: 3, slats: 1 }, woods: ['plankOld', 'teak'], chair: { rustic: 1, stacking: 1 } },
     canyon: { ...rustic, bench: { log: 1, slab: 1 }, woods: ['bleachedWood'] },
     cave: { ...rustic, bench: { log: 1 }, woods: ['plankOld'] },
+    catacombs: { ...rustic, bench: { log: 1 }, woods: ['plankOld'] },
+    hell: { ...rustic, bench: { log: 1 }, woods: ['plankOld'] },
 } as const satisfies Record<ZoneId, FurnitureLook>;
 
 /** The furniture of the zone `zone`. */

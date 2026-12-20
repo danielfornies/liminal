@@ -2,11 +2,11 @@ import { type ArchetypeId, archetypes } from '../../design/archetypes';
 import { addOddities } from '../../design/oddities';
 import { overgrowthConfig } from '../../design/overgrowth';
 import { qualityPresets } from '../../rendering/quality';
-import { typedKeys } from '../../shared/objects';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { ChunkContext } from '../ChunkContext';
 import { buildShell } from '../shell';
+import { roomsUnderTest } from './roomsUnderTest';
 
 /**
  * About 30 chunks are in view at once, so what one chunk costs the GPU decides the frame rate. Drawn at the
@@ -45,10 +45,10 @@ const expectWithinBudget = (counts: ReturnType<typeof countsOf>, more = 0) => {
 };
 
 /** Rooms where nature grows thickest, so turning it costs most. */
-const leafy = typedKeys(archetypes).filter((id) => archetypes[id].zone === 'forest' || archetypes[id].zone === 'field');
+const leafy = roomsUnderTest.filter((id) => archetypes[id].zone === 'forest' || archetypes[id].zone === 'field');
 
 describe('chunk budget', () => {
-    test.each(typedKeys(archetypes) as ArchetypeId[])('%s stays within the triangle and light budget', (id) =>
+    test.each(roomsUnderTest)('%s stays within the triangle and light budget', (id) =>
         expectWithinBudget(countsOf(id)),
     );
 

@@ -1,0 +1,386 @@
+import type { MaterialKey } from '../../materials/materialCatalog';
+import type { SeededRandom } from '../../shared/random';
+import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import type { ChunkContext } from '../ChunkContext';
+import { addGlow } from '../elements/lighting';
+import type { MeshBatcher } from '../MeshBatcher';
+
+/** A candle's flame is the only light a gallery of the dead is given, and most have burned out. */
+const flame = { kind: 'fire' } as const;
+
+/** How far a candle's light reaches before the rock stops it: dim, so a lit niche lights only itself. */
+const candleCandela = 2.4;
+
+/**
+ * A candle at `at` in the current frame: a stub of wax, and if it is lit a flame and the light that goes
+ * with it. A dead one keeps its blackened wick.
+ */
+export const drawCandle = (context: ChunkContext, [x, y, z]: Vec3, lit: boolean, height = 0.12): void => {
+    const { mesh } = context;
+    mesh.cylinder('candleWax', [x, z], 0.015, [y, y + height], { segments: 5 });
+    if (!lit) {
+        mesh.tube('inkBlack', [x, y + height, z], [x + 0.002, y + height + 0.018, z], 0.002, 3);
+        return;
+    }
+    addGlow(
+        context,
+        'candleFlame',
+        { behavior: flame, lightPosition: [x, y + height + 0.12, z], candela: candleCandela },
+        (slot) => mesh.ellipsoid(slot, [x, y + height + 0.025, z], [0.008, 0.024, 0.008], [0, 1, 0], 0, 4),
+    );
+};
+
+/**
+ * A stone bracket jutting from the wall at the height of a hand, a candle or three burning on it, and the
+ * wax run down its face. Faces +z with the wall behind it.
+ */
+export const addCandleLedge = (context: ChunkContext, placement: PropPlacement, lit: boolean, height = 1.4): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        mesh.box('cryptStone', [-0.18, height - 0.06, 0], [0.18, height, 0.2]);
+        mesh.box('cryptStone', [-0.1, height - 0.2, 0], [0.1, height - 0.06, 0.1]);
+        const count = random.integer(1, 3);
+        // Only one of a ledge's candles lights the place, since the rest stand in its glow.
+        for (let candle = 0; candle < count; candle++)
+            drawCandle(
+                context,
+                [(candle - (count - 1) / 2) * 0.1, height, 0.1 + random.range(-0.03, 0.03)],
+                lit && candle === 0,
+                random.range(0.04, 0.2),
+            );
+    });
+
+/** A skull at `at`, turned by `yaw` and tipped `tilt` forwards: cranium, jaw, and two dark sockets. */
+export const drawSkull = (mesh: MeshBatcher, [x, y, z]: Vec3, yaw: number, scale = 1, tilt = 0): void => {
+    const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
+    const at = (dx: number, dy: number, dz: number): Vec3 => [
+        x + (dx * cos + dz * sin) * scale,
+        y + dy * scale,
+        z + (-dx * sin + dz * cos) * scale,
+    ];
+    const lean: Vec3 = [Math.sin(yaw) * Math.sin(tilt), Math.cos(tilt), Math.cos(yaw) * Math.sin(tilt)];
+    mesh.ellipsoid('bone', at(0, 0.1, 0), [0.075 * scale, 0.085 * scale, 0.09 * scale], lean, yaw, 6);
+    mesh.ellipsoid('bone', at(0, 0.035, 0.04), [0.05 * scale, 0.035 * scale, 0.05 * scale], [0, 1, 0], yaw, 5);
+    for (const side of [-1, 1])
+        mesh.ellipsoid(
+            'inkBlack',
+            at(side * 0.035, 0.105, 0.075),
+            [0.018 * scale, 0.02 * scale, 0.012 * scale],
+            [0, 1, 0],
+            yaw,
+            4,
+        );
+};
+
+/** A long bone from `from` to `to`, knuckled at both ends. */
+export const drawLongBone = (mesh: MeshBatcher, from: Vec3, to: Vec3, radius = 0.014): void => {
+    mesh.tube('bone', from, to, radius, 4, true);
+    for (const end of [from, to]) mesh.sphere('bone', end, radius * 1.7, 4);
+};
+
+/** `count` long bones lying across one another round `centre`, in a spill `radius` wide on the floor. */
+const scatterBones = (
+    context: ChunkContext,
+    centre: Vec2,
+    radius: number,
+    count: number,
+    [low, high]: Vec2 = [0.2, 0.42],
+): void => {
+    const { mesh, random } = context;
+    for (let bone = 0; bone < count; bone++) {
+        const angle = random.range(0, Math.PI * 2);
+        const reach = random.range(0, radius);
+        const [x, z] = [centre[0] + Math.cos(angle) * reach, centre[1] + Math.sin(angle) * reach];
+        const heading = random.range(0, Math.PI);
+        const length = random.range(low, high) / 2;
+        const y = 0.02 + random.range(0, 0.06) * (1 - reach / radius);
+        drawLongBone(
+            mesh,
+            [x - Math.cos(heading) * length, y, z - Math.sin(heading) * length],
+            [x + Math.cos(heading) * length, y + random.range(0, 0.05), z + Math.sin(heading) * length],
+        );
+    }
+};
+
+/** Bones and skulls fallen in a heap on the floor, `radius` wide, which one steps round. */
+export const addBoneHeap = (context: ChunkContext, placement: PropPlacement, radius = 0.5): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        mesh.ellipsoid('bone', [0, 0, 0], [radius * 0.9, radius * 0.22, radius * 0.9], [0, 1, 0], 0, 6);
+        scatterBones(context, [0, 0], radius * 0.85, Math.round(5 + radius * 8));
+        for (let skull = random.integer(1, 3); skull > 0; skull--) {
+            const angle = random.range(0, Math.PI * 2);
+            const reach = random.range(0, radius * 0.6);
+            drawSkull(
+                mesh,
+                [Math.cos(angle) * reach, radius * 0.1, Math.sin(angle) * reach],
+                random.range(0, Math.PI * 2),
+                random.range(0.85, 1.05),
+                random.range(-0.5, 0.2),
+            );
+        }
+        context.addCircleCollider([0, 0], radius * 0.7);
+    });
+
+/** A stack of bones laid ends out, `length` long and `height` high against the wall behind it, topped with loose ones. */
+export const addBoneStack = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    length: number,
+    height = 1.3,
+    depth = 0.5,
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const half = length / 2;
+        mesh.box('boneStack', [-half, 0, 0], [half, height, depth], ['n']);
+        // A slump at one end, where the stack has begun to come down.
+        const end = random.pick([-1, 1] as const);
+        scatterBones(context, [end * (half + 0.15), depth / 2 + 0.1], 0.35, 6);
+        for (let skull = random.integer(1, 3); skull > 0; skull--)
+            drawSkull(
+                mesh,
+                [random.range(-half + 0.12, half - 0.12), height, random.range(0.12, depth - 0.1)],
+                random.range(-0.6, 0.6) + Math.PI,
+                random.range(0.9, 1.05),
+                random.range(-0.4, 0.1),
+            );
+        context.addBoxCollider({ x0: -half, z0: 0, x1: half, z1: depth });
+    });
+
+/** A stone shelf along the wall with a row of skulls on it, all gazing out. */
+export const addSkullShelf = (context: ChunkContext, placement: PropPlacement, length: number, height = 1.2): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const half = length / 2;
+        mesh.box('cryptStone', [-half, height - 0.06, 0], [half, height, 0.26]);
+        for (const x of [-half + 0.06, half - 0.06])
+            mesh.box('cryptStone', [x - 0.04, 0, 0], [x + 0.04, height - 0.06, 0.2]);
+        const count = Math.max(2, Math.floor(length / 0.2));
+        for (let skull = 0; skull < count; skull++) {
+            if (random.chance(0.12)) continue;
+
+            drawSkull(
+                mesh,
+                [-half + 0.12 + ((skull + 0.5) / count) * (length - 0.24), height, 0.13],
+                Math.PI + random.range(-0.3, 0.3),
+                0.95 + random.range(0, 0.1),
+            );
+        }
+        context.addBoxCollider({ x0: -half, z0: 0, x1: half, z1: 0.26 });
+    });
+
+/** A sealed slab, fallen from its niche and leaning against the wall it came from, and the dark it left behind. */
+export const addFallenSlab = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const [width, height] = [random.range(0.6, 0.8), random.range(0.4, 0.55)];
+        const lean = random.range(0.25, 0.4);
+        mesh.orientedBox(
+            'cryptStone',
+            [0, (height / 2) * Math.cos(lean) + 0.02, 0.1 + (height / 2) * Math.sin(lean)],
+            [width, height, 0.07],
+            [-lean, 0, 0],
+        );
+        scatterBones(context, [0, 0.45], 0.25, 3);
+        context.addBoxCollider({ x0: -width / 2, z0: 0, x1: width / 2, z1: 0.3 });
+    });
+
+type EffigyOptions = { effigy: boolean; ajar: boolean };
+
+/**
+ * A recumbent figure in stone on a tomb's lid, head on a pillow at the −z end, its hands crossed on its chest,
+ * a hound or a pair of folded robes at its feet.
+ */
+const drawEffigy = (mesh: MeshBatcher, top: number, random: SeededRandom): void => {
+    const robe: MaterialKey = 'cryptStone';
+    mesh.roundedBox(robe, [-0.2, top, -0.9], [0.2, top + 0.07, -0.55], 0.02, 1);
+    mesh.ellipsoid(robe, [0, top + 0.13, -0.68], [0.1, 0.1, 0.12], [0, 1, 0], 0, 6);
+    mesh.ellipsoid(robe, [0, top + 0.16, -0.38], [0.2, 0.12, 0.3], [0, 0, 1], 0, 6);
+    mesh.ellipsoid(robe, [0, top + 0.09, 0.28], [0.17, 0.09, 0.62], [0, 0, 1], 0, 6);
+    for (const side of [-1, 1]) {
+        mesh.tube(robe, [side * 0.2, top + 0.14, -0.5], [side * 0.08, top + 0.22, -0.2], 0.04, 5);
+        mesh.ellipsoid(robe, [side * 0.1, top + 0.08, 0.9], [0.07, 0.05, 0.14], [0, 1, 0], 0, 5);
+    }
+    mesh.tube(robe, [-0.08, top + 0.26, -0.22], [0.08, top + 0.26, -0.18], 0.035, 5);
+    if (random.chance(0.5)) mesh.ellipsoid(robe, [0.02, top + 0.12, 1.08], [0.1, 0.1, 0.18], [0, 1, 0], 0, 5);
+};
+
+/**
+ * A stone coffin on a low plinth, its lid carved with the figure of the dead, or plain and a little ajar, with
+ * the dark of its inside showing. Its length runs along z.
+ */
+export const addSarcophagus = (context: ChunkContext, placement: PropPlacement, options: EffigyOptions): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const [half, length] = [0.45, 1.2];
+        mesh.box('cryptStone', [-half - 0.08, 0, -length - 0.08], [half + 0.08, 0.12, length + 0.08]);
+        mesh.roundedBox('cryptStone', [-half, 0.12, -length], [half, 0.72, length], 0.02, 1);
+        const top = 0.72;
+        if (options.ajar) {
+            mesh.box('inkBlack', [-half + 0.06, top, -length + 0.06], [half - 0.06, top + 0.001, length - 0.06]);
+            mesh.orientedBox(
+                'cryptStone',
+                [0.22, top + 0.07, 0.2],
+                [half * 2 + 0.04, 0.12, length * 2 + 0.04],
+                [0, 0.16, 0],
+                0.01,
+            );
+        } else {
+            mesh.roundedBox(
+                'cryptStone',
+                [-half - 0.03, top, -length - 0.03],
+                [half + 0.03, top + 0.1, length + 0.03],
+                0.02,
+                1,
+            );
+            if (options.effigy) drawEffigy(mesh, top + 0.1, random);
+            else context.addSurface({ x0: -half, z0: -length, x1: half, z1: length }, top + 0.1, 'table');
+        }
+        context.addBoxCollider({ x0: -half - 0.08, z0: -length - 0.08, x1: half + 0.08, z1: length + 0.08 });
+    });
+
+/**
+ * A chandelier of bone: a hoop of thigh bones on a chain, skulls set round it with a candle in each crown,
+ * long bones hanging from its rim like a fringe. One of the candles gives the light.
+ */
+export const addBoneChandelier = (
+    context: ChunkContext,
+    [x, z]: Vec2,
+    options: { top: number; drop: number; lit: boolean },
+): void => {
+    const { mesh, random } = context;
+    const y = options.top - options.drop;
+    const radius = 0.5;
+    mesh.tube('metalDark', [x, y, z], [x, options.top, z], 0.01, 4);
+    mesh.torus('bone', [x, y, z], radius, 0.03, { axis: 'y' });
+    mesh.cylinder('bone', [x, z], 0.05, [y - 0.1, y + 0.1], { segments: 6, topRadius: 0.03 });
+    const sockets = 6;
+    for (let socket = 0; socket < sockets; socket++) {
+        const angle = (socket / sockets) * Math.PI * 2 + 0.3;
+        const [px, pz] = [x + Math.cos(angle) * radius, z + Math.sin(angle) * radius];
+        drawSkull(mesh, [px, y + 0.03, pz], -angle + Math.PI / 2, 0.7, 0.4);
+        drawCandle(context, [px, y + 0.17, pz], options.lit && socket === 0, random.range(0.06, 0.14));
+        const fall = random.range(0.2, 0.45);
+        drawLongBone(
+            mesh,
+            [px + Math.cos(angle) * 0.04, y - 0.04, pz + Math.sin(angle) * 0.04],
+            [px + Math.cos(angle) * 0.12, y - 0.04 - fall, pz + Math.sin(angle) * 0.12],
+            0.012,
+        );
+    }
+    if (options.lit) context.addLight([x, y + 0.5, z], { color: 0xffbb70, candela: 5, behavior: flame });
+};
+
+/** A pier on a stone foot and under a stone capital, its shaft faced with bones or plain cut stone. */
+export const addCryptPier = (
+    context: ChunkContext,
+    centre: Vec2,
+    height: number,
+    shaft: 'boneStack' | 'cryptStone' = 'boneStack',
+    radius = 0.36,
+): void => {
+    const { mesh } = context;
+    const [x, z] = centre;
+    mesh.cylinder('cryptStone', [x, z], radius + 0.1, [0, 0.18], { segments: 10 });
+    mesh.cylinder(shaft, [x, z], radius, [0.18, height - 0.16], { segments: 12 });
+    mesh.cylinder('cryptStone', [x, z], radius + 0.09, [height - 0.16, height], { segments: 10 });
+    context.addCircleCollider(centre, radius + 0.08);
+};
+
+/**
+ * An arch of bones across z, thick along x: a band of stacked skulls and thigh bones curving over from the two
+ * piers it springs from. The opening between the piers is `span` wide and the arch springs `spring` up.
+ */
+export const addBoneArch = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    options: { span: number; spring: number; thickness?: number; band?: number },
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        const [thickness, band] = [options.thickness ?? 0.5, options.band ?? 0.4];
+        const [inner, outer] = [options.span / 2, options.span / 2 + band];
+        const steps = 10;
+        const outline: Vec2[] = [];
+        for (let step = 0; step <= steps; step++) {
+            const angle = Math.PI - (step / steps) * Math.PI;
+            outline.push([Math.cos(angle) * outer, options.spring + Math.sin(angle) * outer * 0.9]);
+        }
+        for (let step = steps; step >= 0; step--) {
+            const angle = Math.PI - (step / steps) * Math.PI;
+            outline.push([Math.cos(angle) * inner, options.spring + Math.sin(angle) * inner * 0.9]);
+        }
+        mesh.extrudeSide('boneStack', outline, [-thickness / 2, thickness / 2]);
+        for (const side of [-1, 1]) {
+            const centre = side * (inner + band / 2);
+            mesh.box(
+                'boneStack',
+                [-thickness / 2, 0, centre - band / 2],
+                [thickness / 2, options.spring, centre + band / 2],
+            );
+            context.addBoxCollider({
+                x0: -thickness / 2,
+                z0: centre - band / 2,
+                x1: thickness / 2,
+                z1: centre + band / 2,
+            });
+        }
+    });
+
+/** A table of stone laid as an altar, a pyramid of skulls on it between candlesticks. */
+export const addBoneAltar = (context: ChunkContext, placement: PropPlacement, lit: boolean): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        mesh.roundedBox('cryptStone', [-0.9, 0, -0.45], [0.9, 0.95, 0.45], 0.02, 1);
+        mesh.box('cryptStone', [-1, 0.95, -0.52], [1, 1.04, 0.52]);
+        const rows = [4, 3, 2];
+        rows.forEach((count, row) => {
+            for (let skull = 0; skull < count; skull++)
+                drawSkull(
+                    context.mesh,
+                    [(skull - (count - 1) / 2) * 0.2, 1.04 + row * 0.15, 0.02],
+                    random.range(-0.2, 0.2),
+                    1,
+                    0.1,
+                );
+        });
+        for (const side of [-1, 1]) {
+            mesh.cylinder('brass', [side * 0.75, 0], 0.05, [1.04, 1.06], { segments: 8 });
+            mesh.cylinder('brass', [side * 0.75, 0], 0.014, [1.06, 1.4], { segments: 5 });
+            drawCandle(context, [side * 0.75, 1.4, 0], lit && side > 0, 0.15);
+        }
+        context.addBoxCollider({ x0: -1, z0: -0.52, x1: 1, z1: 0.52 });
+    });
+
+/** A sealed niche pulled open: its slab on the floor before it, the bones within spilt out in a fan. */
+export const addSpilledNiche = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        mesh.orientedBox('cryptStone', [0.15, 0.04, 0.4], [0.7, 0.07, 0.45], [0, random.range(-0.4, 0.4), 0]);
+        scatterBones(context, [-0.1, 0.3], 0.4, 8);
+        drawSkull(
+            mesh,
+            [random.range(-0.3, 0.1), 0.02, random.range(0.4, 0.7)],
+            random.range(0, 6),
+            1,
+            random.range(-0.3, 0.3),
+        );
+        context.addCircleCollider([-0.1, 0.35], 0.35);
+    });
+
+/** An iron stand with three arms, a candle on each, taller than a man's hip. */
+export const addCandelabra = (context: ChunkContext, placement: PropPlacement, lit: boolean): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const height = random.range(1.25, 1.6);
+        mesh.cylinder('metalDark', [0, 0], 0.15, [0, 0.03], { segments: 8 });
+        mesh.cylinder('metalDark', [0, 0], 0.018, [0.03, height], { segments: 5 });
+        for (const [index, x] of [-0.14, 0, 0.14].entries()) {
+            const top = height + (index === 1 ? 0.08 : 0);
+            if (x) mesh.tube('metalDark', [0, height - 0.08, 0], [x, top - 0.02, 0], 0.01, 4);
+            mesh.cylinder('metalDark', [x, 0], 0.03, [top - 0.03, top], { segments: 6 });
+            drawCandle(context, [x, top, 0], lit && index === 1, random.range(0.05, 0.2));
+        }
+        context.addCircleCollider([0, 0], 0.16);
+    });

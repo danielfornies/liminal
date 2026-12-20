@@ -1,6 +1,6 @@
 # Deploy main to the Static Web App from GitHub, only when run by hand: `gh workflow run deploy.yml`.
-# The game is deployed from the laptop with `pnpm ship` (README → Hosting), since Actions minutes on a
-# private repository are billed. This stays for when the laptop cannot do it.
+# The game is deployed from the laptop with `pnpm ship` (README → Hosting), which writes the release notes
+# and moves the `live` tag. This stays for when the laptop cannot do it.
 #
 # It builds the commit it runs on, not anyone's working tree, so nothing uncommitted reaches the site.
 # The music is not in the repository: it comes from its private blob container, with the read-only
@@ -26,24 +26,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The tests are dealt out over four machines. A private repository's runner has two cores, and Vitest
-  # would leave one idle, so each shard asks for a worker per core.
   test:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        shard: [1, 2, 3, 4]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 12.26.0
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm test --shard=${{ matrix.shard }}/4 --maxWorkers=$(nproc)
+    uses: ./.github/workflows/test.yml
 
   deploy:
     needs: test

@@ -117,6 +117,28 @@ describe('MeshBatcher shapes', () => {
         expect(Math.max(...xs)).toBeCloseTo(1.4, 5);
     });
 
+    test('a hanging lamp is batched apart, each vertex carrying its hook and its cable', () => {
+        const batcher = new MeshBatcher([16, 32]);
+        batcher.sphere('concrete', [1, 1, 1], 0.2);
+        let hook: number[] = [];
+        batcher.withFrame({ position: [4, 4], turns: 1 }, () => {
+            hook = batcher.toChunk([1, 3, 0]);
+            batcher.hanging({ pivot: [1, 3, 0], length: 2 }, () => batcher.sphere('concrete', [1, 1, 0], 0.2));
+        });
+        const entries = batcher.entries();
+        expect(entries).toHaveLength(2);
+        const still = entries.find((entry) => !entry.hangs);
+        const hanging = entries.find((entry) => entry.hangs);
+        expect(still?.slot.material).toBe('concrete');
+        expect(hanging?.slot.material).toBe('concrete');
+        const hangs = [...(hanging?.hangs ?? [])];
+        expect(hangs.length).toBe(((hanging?.positions.length ?? 0) / 3) * 4);
+        for (let index = 0; index < hangs.length; index += 4) {
+            expect(hangs.slice(index, index + 3).map((value, axis) => value - hook[axis])).toEqual([0, 0, 0]);
+            expect(hangs[index + 3]).toBe(2);
+        }
+    });
+
     test('lower detail means fewer triangles', () => {
         const count = (detail: number) => {
             const batcher = new MeshBatcher([0, 0], detail);

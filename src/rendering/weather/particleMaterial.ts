@@ -47,7 +47,7 @@ import { particleLight } from './particleLight';
 import type { ParticleLook, ParticleShape } from './particleLooks';
 
 /** Where a clip-space position puts a mote that should not be drawn: past the far plane. */
-const hidden = vec4(0, 0, 2, 1);
+export const hidden = vec4(0, 0, 2, 1);
 
 /** What a cloud of motes is told each frame: see {@link createParticleMaterial}. */
 const createSettings = (look: ParticleLook) => ({
@@ -76,7 +76,8 @@ const puffHash = Fn(
     { point: 'vec2', return: 'float' },
 );
 
-const puffNoise = Fn(
+/** Smooth 2D value noise, from 0 to 1, one feature to each unit of `p`. */
+export const puffNoise = Fn(
     ([p]: [Node<'vec2'>]) => {
         const i = floor(p).toVar();
         const f = fract(p).toVar();
@@ -100,7 +101,6 @@ const turned = (offset: Node<'vec2'>, angle: Node<'float'>): Node<'vec2'> => {
 /** How much of a mote of `shape` covers a point of its quad, `corner` from -1 to 1 across it. */
 const moteShape = (
     shape: ParticleShape,
-    mist: boolean,
     corner: Node<'vec2'>,
     seed: Node<'float'>,
     time: Node<'float'>,
@@ -114,10 +114,8 @@ const moteShape = (
                 .oneMinus()
                 .mul(smoothstep(0.35, 1, abs(corner.y)).oneMinus());
         case 'puff': {
-            // A soft round wisp, torn by noise that drifts through it; mist lies in long strands.
-            const drift = mist
-                ? corner.mul(vec2(1.1, 3.2)).add(vec2(seed.mul(17).add(time.mul(0.05)), seed.mul(9)))
-                : corner.mul(1.6).add(vec2(seed.mul(17), seed.mul(9).sub(time.mul(0.12))));
+            // A soft round wisp, torn by noise that drifts through it.
+            const drift = corner.mul(1.6).add(vec2(seed.mul(17), seed.mul(9).sub(time.mul(0.12))));
             const torn = puffNoise(drift)
                 .mul(0.55)
                 .add(puffNoise(drift.mul(2.3).add(4.1)).mul(0.45));
@@ -133,7 +131,7 @@ const moteShape = (
 
 /** One mote's own draws, read once per corner: see {@link createParticleGeometry}. */
 type MoteDraws = {
-    /** Where it starts in the box, as fractions of it; or for mist, where it rises from, in the world. */
+    /** Where it starts in the box, as fractions of it. */
     seed: Node<'vec3'>;
     /** Its threshold of density to show, its size, its phase, and a spare draw. */
     random: Node<'vec4'>;
@@ -143,23 +141,6 @@ type MoteDraws = {
 
 /** Where a mote is this frame, how much of it shows there, and how large it is. */
 type PlacedMote = { at: Node<'vec3'>; alpha: Node<'float'>; scale: Node<'float'> };
-
-/**
- * A wisp lifting off the water, spreading and thinning as it goes, then another in its place: most of the steam
- * lies low along the surface.
- */
-const placeMist = (look: ParticleLook, shared: SharedUniforms, draws: MoteDraws): PlacedMote => {
-    const { seed, random, phase, scale } = draws;
-    const life = fract(shared.u_time.div(random.y.mul(7).add(8)).add(random.z)).toVar();
-    const swirl = shared.u_time.mul(0.13).add(phase);
-    const at = seed
-        .add(vec3(0, life.mul(life).mul(0.6).add(0.06), 0))
-        .add(vec3(sin(swirl), 0, cos(swirl.mul(0.83))).mul(life.mul(0.4)));
-    const alpha = pow(sin(life.mul(3.1416)), 1.5)
-        .mul(random.x)
-        .mul(look.opacity);
-    return { at, alpha, scale: scale.mul(life.mul(0.6).add(0.7)) };
-};
 
 /**
  * A mote carried through the box of air kept round the eye, wandering as it goes, shown only where its place has
@@ -232,12 +213,12 @@ const moteLit = (
 
 /**
  * Where a corner of a mote drawn facing the eye lands, `offset` metres from its middle in the view: flakes tumble,
- * and puffs other than mist slowly turn.
+ * and puffs slowly turn.
  */
 const facingClip = (
     look: ParticleLook,
     shared: SharedUniforms,
-    draws: MoteDraws & { mist: boolean },
+    draws: MoteDraws,
     at: Node<'vec3'>,
     offset: Node<'vec2'>,
 ): Node<'vec4'> => {
@@ -253,7 +234,7 @@ const facingClip = (
             .add(0.25);
         turnedOffset = turned(vec2(offset.x.mul(narrowed), offset.y), spin);
     }
-    if (look.shape === 'puff' && !draws.mist) {
+    if (look.shape === 'puff') {
         turnedOffset = turned(turnedOffset, phase.add(u_time.mul(0.05).mul(random.w.sub(0.5))));
     }
     return cameraProjectionMatrix.mul(vec4(view.xy.add(turnedOffset), view.zw));
@@ -282,20 +263,18 @@ const streakClip = (
 /**
  * The material motes of `look` are drawn with, one per instance of a unit quad. Everything a mote needs is
  * worked out once per corner, so the fragments only shape it: where it is, whether its place has any of it, how
- * it is lit and fogged. `channel` is where their density sits in the air (see `particleChannels`); without one,
- * as for steam rising off pools, the motes sit where `PoolMist` puts them instead of filling a box.
+ * it is lit and fogged. `channel` is where their density sits in the air (see `particleChannels`).
  */
 export const createParticleMaterial = (
     look: ParticleLook,
     shared: SharedUniforms,
-    channel?: number,
+    channel: number,
 ): ParticleMaterial => {
     const settings = createSettings(look);
     const { motion, pixelAngle } = settings;
     const size = uniform(new Vector2(...look.size));
     const near = uniform(new Vector2(...look.near));
     const { shape } = look;
-    const mist = channel === undefined;
     const random = attribute<'vec4'>('a_random', 'vec4');
     const draws: MoteDraws = {
         seed: attribute<'vec3'>('a_seed', 'vec3'),
@@ -303,7 +282,7 @@ export const createParticleMaterial = (
         phase: random.z.mul(Math.PI * 2).toVar(),
         scale: random.y.mul(0.8).add(0.6).toVar(),
     };
-    const placed = mist ? placeMist(look, shared, draws) : placeInBox(look, shared, settings, channel, draws);
+    const placed = placeInBox(look, shared, settings, channel, draws);
     const at = vec3(placed.at).toVar();
     const moteScale = float(placed.scale).toVar();
     const toEye = cameraPosition.sub(at).toVar();
@@ -333,7 +312,7 @@ export const createParticleMaterial = (
         clip = streak.clip;
         shown = shown.and(streak.shown);
     } else {
-        clip = facingClip(look, shared, { ...draws, mist }, at, corner.mul(extent));
+        clip = facingClip(look, shared, draws, at, corner.mul(extent));
     }
 
     const material = new MeshBasicNodeMaterial({
@@ -345,7 +324,7 @@ export const createParticleMaterial = (
     });
     material.vertexNode = select(shown, clip, hidden);
     const quadCorner = varying(corner.mul(2));
-    const coverage = moteShape(shape, mist, quadCorner, varying(random.w), shared.u_time);
+    const coverage = moteShape(shape, quadCorner, varying(random.w), shared.u_time);
     material.colorNode = vec4(varying(lit.tint), varying(shownAlpha).mul(coverage));
     return Object.assign(material, { settings });
 };

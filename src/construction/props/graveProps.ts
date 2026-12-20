@@ -1,0 +1,650 @@
+import type { MaterialKey } from '../../materials/materialCatalog';
+import type { SeededRandom } from '../../shared/random';
+import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import type { ChunkContext } from '../ChunkContext';
+import { addGlow } from '../elements/lighting';
+import { addLeafClump, addLimb } from '../elements/nature';
+import type { MeshBatcher } from '../MeshBatcher';
+import { drawCandle } from './catacombProps';
+import { addStatue } from './sculptureProps';
+
+/** The shapes the tops of headstones were cut in, each in its age. */
+export type StoneShape = 'round' | 'gothic' | 'shoulder' | 'square' | 'cross' | 'slab';
+
+/** The outline of a headstone `width` across and `height` tall, in (across, up), drawn in one piece. */
+const stoneOutline = (shape: StoneShape, width: number, height: number): Vec2[] => {
+    const half = width / 2;
+    switch (shape) {
+        case 'round': {
+            const arc = Array.from({ length: 9 }, (_, step): Vec2 => {
+                const angle = (step / 8) * Math.PI;
+                return [Math.cos(angle) * half, height - half + Math.sin(angle) * half];
+            });
+            return [[-half, 0], [half, 0], ...arc];
+        }
+        case 'gothic':
+            return [
+                [-half, 0],
+                [half, 0],
+                [half, height - width * 0.7],
+                [0, height],
+                [-half, height - width * 0.7],
+            ];
+        case 'shoulder':
+            return [
+                [-half, 0],
+                [half, 0],
+                [half, height * 0.8],
+                [half * 0.45, height * 0.95],
+                [0, height],
+                [-half * 0.45, height * 0.95],
+                [-half, height * 0.8],
+            ];
+        case 'cross': {
+            const [shaft, arm] = [width * 0.14, height * 0.62];
+            return [
+                [-shaft, 0],
+                [shaft, 0],
+                [shaft, arm],
+                [half, arm],
+                [half, arm + width * 0.26],
+                [shaft, arm + width * 0.26],
+                [shaft, height],
+                [-shaft, height],
+                [-shaft, arm + width * 0.26],
+                [-half, arm + width * 0.26],
+                [-half, arm],
+                [-shaft, arm],
+            ];
+        }
+        case 'slab':
+        case 'square':
+            return [
+                [-half, 0],
+                [half, 0],
+                [half, height * 0.96],
+                [half * 0.9, height],
+                [-half * 0.9, height],
+                [-half, height * 0.96],
+            ];
+    }
+};
+
+/** A headstone drawn in the current frame: reading face to +z, its foot sunk a hand into the ground. */
+const drawHeadstone = (
+    context: ChunkContext,
+    shape: StoneShape,
+    width: number,
+    height: number,
+    thickness: number,
+): void => {
+    const { mesh } = context;
+    mesh.box(
+        'graveStone',
+        [-width / 2 - 0.05, -0.05, -thickness / 2 - 0.05],
+        [width / 2 + 0.05, 0.08, thickness / 2 + 0.05],
+    );
+    // The outline is drawn across z and thick along x, so turn a quarter to face the stone to +z.
+    mesh.withFrame(
+        { position: [0, 0], turns: 3 },
+        () => mesh.extrudeSide('graveStone', stoneOutline(shape, width, height), [-thickness / 2, thickness / 2]),
+        0.06,
+    );
+};
+
+type GraveOptions = {
+    shape: StoneShape;
+    width: number;
+    height: number;
+    mound: boolean;
+    kerb: boolean;
+    wreath: boolean;
+};
+
+/**
+ * A grave: the stone at its head, reading to +z, and the long mound before it, green with moss. A few have a
+ * low kerb round them or a wreath gone brown on the stone.
+ */
+export const addGrave = (context: ChunkContext, placement: PropPlacement, options: GraveOptions): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const { shape, width, height } = options;
+        const thickness = shape === 'cross' ? 0.14 : random.range(0.1, 0.16);
+        drawHeadstone(context, shape, width, height, thickness);
+        if (options.mound) mesh.ellipsoid('moss', [0, 0, 1.05], [0.42, 0.13, 0.98], [0, 1, 0], 0, 6);
+        if (options.kerb) {
+            for (const x of [-0.5, 0.5]) mesh.box('graveStone', [x - 0.04, 0, 0.3], [x + 0.04, 0.12, 1.95]);
+            mesh.box('graveStone', [-0.5, 0, 1.91], [0.5, 0.12, 1.99]);
+        }
+        if (options.wreath) {
+            mesh.torus('deadwood', [0, 0.5, thickness / 2 + 0.04], 0.14, 0.025, { axis: 'z' });
+            mesh.torus('foliageDark', [0, 0.5, thickness / 2 + 0.05], 0.12, 0.022, { axis: 'z' });
+        }
+        context.addBoxCollider({ x0: -width / 2, z0: -thickness / 2 - 0.05, x1: width / 2, z1: thickness / 2 + 0.05 });
+    });
+
+/** A flat ledger slab over a grave, its lettering worn away, lichen across it. */
+export const addLedgerSlab = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        mesh.roundedBox('graveStone', [-0.45, 0, -0.1], [0.45, 0.14, 1.9], 0.02, 1);
+        mesh.roundedBox('graveStone', [-0.4, 0.14, 0], [0.4, 0.2, 1.8], 0.02, 1);
+        mesh.ellipsoid(
+            'moss',
+            [random.range(-0.2, 0.2), 0.2, random.range(0.3, 1.5)],
+            [0.2, 0.025, 0.28],
+            [0, 1, 0],
+            0,
+            5,
+        );
+        context.addBoxCollider({ x0: -0.45, z0: -0.1, x1: 0.45, z1: 1.9 });
+    });
+
+/** A great cross on a stepped plinth, a family's monument, taller than a man. */
+export const addCrossMonument = (context: ChunkContext, placement: PropPlacement, height = 2.6): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        for (const [reach, top] of [
+            [0.8, 0.18],
+            [0.6, 0.4],
+            [0.4, 0.62],
+        ] as const)
+            mesh.box('graveStone', [-reach, 0, -reach], [reach, top, reach], reach === 0.8 ? [] : ['bottom']);
+        mesh.withFrame(
+            { position: [0, 0], turns: 3 },
+            () => mesh.extrudeSide('graveStone', stoneOutline('cross', 1.1, height), [-0.16, 0.16]),
+            0.62,
+        );
+        context.addBoxCollider({ x0: -0.8, z0: -0.8, x1: 0.8, z1: 0.8 });
+    });
+
+/** An obelisk on a plinth, tapering to a point, for a family that wished to be remembered. */
+export const addObelisk = (context: ChunkContext, placement: PropPlacement, height = 3): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        mesh.box('graveStone', [-0.55, 0, -0.55], [0.55, 0.35, 0.55]);
+        mesh.box('graveStone', [-0.42, 0.35, -0.42], [0.42, 0.6, 0.42], ['bottom']);
+        mesh.cylinder('graveStone', [0, 0], 0.34, [0.6, height - 0.3], { segments: 4, topRadius: 0.16 });
+        mesh.cylinder('graveStone', [0, 0], 0.16, [height - 0.3, height], { segments: 4, topRadius: 0.0 });
+        context.addBoxCollider({ x0: -0.55, z0: -0.55, x1: 0.55, z1: 0.55 });
+    });
+
+/** A stone urn on a column, draped with a cloth of carved stone. */
+export const addGraveUrn = (context: ChunkContext, placement: PropPlacement, height = 1.3): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        mesh.box('graveStone', [-0.3, 0, -0.3], [0.3, 0.16, 0.3]);
+        mesh.cylinder('graveStone', [0, 0], 0.17, [0.16, height - 0.55], { segments: 8 });
+        mesh.lathe(
+            'graveMarble',
+            [0, height - 0.55, 0],
+            [
+                [0.01, 0],
+                [0.16, 0.02],
+                [0.2, 0.16],
+                [0.24, 0.3],
+                [0.2, 0.44],
+                [0.14, 0.5],
+                [0.18, 0.55],
+                [0.01, 0.55],
+            ],
+            10,
+        );
+        context.addCircleCollider([0, 0], 0.32);
+    });
+
+/** A weeping figure on a plinth, face hidden in its hands or head bowed, wings folded down its back. */
+export const addGraveAngel = (context: ChunkContext, placement: PropPlacement, scale = 1.25): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const plinthHeight = random.range(0.7, 1.1);
+        addStatue(
+            context,
+            { position: [0, 0], turns: 0 },
+            {
+                pose: random.pick(['coveringEyes', 'mourning', 'praying', 'kneeling'] as const),
+                material: 'graveMarble',
+                plinth: 'graveStone',
+                plinthHeight,
+                scale,
+                style: 'classical',
+            },
+        );
+        const base = plinthHeight + 1.05 * scale;
+        for (const side of [-1, 1]) {
+            mesh.ellipsoid(
+                'graveMarble',
+                [side * 0.22 * scale, base, -0.2 * scale],
+                [0.05 * scale, 0.62 * scale, 0.22 * scale],
+                [side * 0.28, 1, -0.18],
+                0,
+                6,
+            );
+            mesh.ellipsoid(
+                'graveMarble',
+                [side * 0.34 * scale, base - 0.28 * scale, -0.27 * scale],
+                [0.04 * scale, 0.5 * scale, 0.17 * scale],
+                [side * 0.42, 1, -0.3],
+                0,
+                5,
+            );
+        }
+        // A bough of it has come off the plinth now and then, and green runs from the eyes.
+        mesh.ellipsoid('moss', [0, plinthHeight - 0.02, 0.38], [0.25, 0.05, 0.12], [0, 1, 0], 0, 5);
+    });
+
+/** A rail of iron bars along `from`–`to` on the floor of the chunk, spear-tipped, stopping a body at its line. */
+export const addIronFence = (context: ChunkContext, from: Vec2, to: Vec2, height = 1.15): void => {
+    const { mesh, random } = context;
+    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    if (length < 0.3) return;
+
+    const [ux, uz] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+    const bars = Math.max(2, Math.round(length / 0.16));
+    const ground = (at: Vec2) => context.groundHeight(at);
+    for (let bar = 0; bar <= bars; bar++) {
+        const at: Vec2 = [from[0] + (ux * (length * bar)) / bars, from[1] + (uz * (length * bar)) / bars];
+        const base = ground(at) - 0.05;
+        const top = base + height + (bar % 4 === 0 ? 0.12 : 0);
+        mesh.tube('metalDark', [at[0], base, at[1]], [at[0], top, at[1]], bar % 4 === 0 ? 0.02 : 0.011, 4);
+        mesh.taperedTube('metalDark', [at[0], top, at[1]], [at[0], top + 0.1, at[1]], [0.018, 0], 4);
+    }
+    for (const rail of [0.2, height - 0.15])
+        mesh.tube(
+            'metalDark',
+            [from[0], ground(from) + rail, from[1]],
+            [to[0], ground(to) + rail + (random.chance(0.1) ? -0.04 : 0), to[1]],
+            0.016,
+            4,
+        );
+    context.addSegmentCollider(from, to, 0.05);
+};
+
+/** A clipped yew, dark and dense, in a cone or a stack of rounds, or left to grow into a great shaggy heap. */
+export const addYew = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    options: { height: number; kind: 'cone' | 'stacked' | 'ancient' },
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const { height } = options;
+        if (options.kind === 'cone') {
+            mesh.lathe(
+                'yewHedge',
+                [0, 0, 0],
+                [
+                    [0.01, 0.05],
+                    [0.62, 0.1],
+                    [0.55, height * 0.35],
+                    [0.38, height * 0.65],
+                    [0.16, height * 0.9],
+                    [0.01, height],
+                ],
+                10,
+            );
+            context.addCircleCollider([0, 0], 0.5);
+            return;
+        }
+        if (options.kind === 'stacked') {
+            const tiers = 3;
+            for (let tier = 0; tier < tiers; tier++) {
+                const [y0, y1] = [(tier * height) / tiers, ((tier + 1) * height) / tiers];
+                const radius = 0.62 - tier * 0.14;
+                mesh.lathe(
+                    'yewHedge',
+                    [0, y0, 0],
+                    [
+                        [0.01, 0.0],
+                        [radius, 0.06],
+                        [radius + 0.05, (y1 - y0) * 0.5],
+                        [radius * 0.6, y1 - y0 - 0.05],
+                        [0.01, y1 - y0],
+                    ],
+                    10,
+                );
+            }
+            context.addCircleCollider([0, 0], 0.55);
+            return;
+        }
+        // An ancient yew: a fluted, hollow trunk and a few broad low masses of leaf.
+        const girth = random.range(0.4, 0.55);
+        addLimb(
+            context,
+            'bark',
+            [
+                [0, 0, 0],
+                [0.05, height * 0.25, 0.03],
+                [-0.05, height * 0.55, -0.02],
+                [0, height * 0.75, 0],
+            ],
+            { radii: [girth, girth * 0.55], gnarl: 0.3, flare: 0.5, sides: 9, rings: 6, caps: { end: true } },
+        );
+        for (let mass = 0; mass < 3; mass++) {
+            const angle = (mass / 3) * Math.PI * 2 + random.range(0, 1);
+            const at: Vec3 = [Math.cos(angle) * 0.9, height * (0.5 + mass * 0.12), Math.sin(angle) * 0.9];
+            addLeafClump(context, 'foliageDark', at, { radii: [1.3, 0.85, 1.3], roughness: 0.2, facets: 0 }, [
+                0,
+                height * 0.5,
+                0,
+            ]);
+        }
+        context.addCircleCollider([0, 0], girth + 0.1);
+    });
+
+/** An iron post with a glass lantern hung from a crook, a candle burning in it if it is lit. */
+export const addGraveLantern = (context: ChunkContext, placement: PropPlacement, lit: boolean): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        mesh.taperedTube('metalDark', [0, 0, 0], [0, 2.2, 0], [0.05, 0.028], 6);
+        mesh.torus('metalDark', [0.2, 2.1, 0], 0.2, 0.012, { axis: 'z', arc: Math.PI });
+        mesh.tube('metalDark', [0, 2.2, 0], [0.4, 2.2, 0], 0.014, 4);
+        mesh.cylinder('metalDark', [0.4, 0], 0.07, [1.78, 1.8], { segments: 6 });
+        mesh.cylinder('metalDark', [0.4, 0], 0.09, [2.02, 2.1], { segments: 6, topRadius: 0.02 });
+        if (!lit) {
+            mesh.cylinder('glass', [0.4, 0], 0.06, [1.8, 2.02], { segments: 6 });
+        } else {
+            addGlow(
+                context,
+                'lanternGlow',
+                { behavior: { kind: 'flicker' }, lightPosition: [0.4, 1.9, 0], candela: 6 },
+                (slot) => mesh.cylinder(slot, [0.4, 0], 0.05, [1.82, 2.0], { segments: 6 }),
+            );
+        }
+        context.addCircleCollider([0, 0], 0.1);
+    });
+
+/** A timber lych-gate, the path running through it along z: posts, a bench either side, and a pitched roof of slate. */
+export const addLychGate = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        const [half, deep, eaves, rise] = [1.55, 1.3, 2.6, 1.05];
+        for (const x of [-half, half]) {
+            for (const z of [-deep, deep]) {
+                mesh.roundedBox('oakBeam', [x - 0.09, 0, z - 0.09], [x + 0.09, eaves, z + 0.09], 0.01, 1);
+                context.addCircleCollider([x, z], 0.14);
+            }
+            mesh.box('oakBeam', [x - 0.08, eaves - 0.5, -deep], [x + 0.08, eaves - 0.42, deep]);
+            mesh.box(
+                'oakBeam',
+                [x - 0.3 * Math.sign(x), 0.42, -deep + 0.3],
+                [x - 0.03 * Math.sign(x), 0.48, deep - 0.3],
+            );
+        }
+        for (const z of [-deep, deep]) {
+            mesh.box('oakBeam', [-half - 0.1, eaves - 0.12, z - 0.07], [half + 0.1, eaves, z + 0.07]);
+            mesh.tube('oakBeam', [-half, eaves, z], [0, eaves + rise, z], 0.06, 5);
+            mesh.tube('oakBeam', [half, eaves, z], [0, eaves + rise, z], 0.06, 5);
+            mesh.triangle(
+                'oakBeam',
+                [
+                    [-half * 0.85, eaves + 0.05, z],
+                    [half * 0.85, eaves + 0.05, z],
+                    [0, eaves + rise - 0.1, z],
+                ],
+                [0, 0, Math.sign(z)],
+            );
+        }
+        const overhang = 0.3;
+        for (const side of [-1, 1]) {
+            const slope: Vec3 = [-side * rise, half + overhang, 0];
+            const length = Math.hypot(slope[0], slope[1]);
+            const normal: Vec3 = [(side * (half + overhang)) / length, rise / length, 0];
+            mesh.quad(
+                'slate',
+                [
+                    [side * (half + overhang), eaves - 0.12, -deep - overhang],
+                    [side * (half + overhang), eaves - 0.12, deep + overhang],
+                    [0, eaves + rise + 0.04, deep + overhang],
+                    [0, eaves + rise + 0.04, -deep - overhang],
+                ],
+                normal,
+            );
+            mesh.quad(
+                'oakBeam',
+                [
+                    [side * (half + overhang), eaves - 0.12, -deep - overhang],
+                    [side * (half + overhang), eaves - 0.12, deep + overhang],
+                    [0, eaves + rise + 0.04, deep + overhang],
+                    [0, eaves + rise + 0.04, -deep - overhang],
+                ],
+                [-normal[0], -normal[1], 0],
+            );
+        }
+    });
+
+/** A spade stuck upright in a heap of the earth it dug, a few clods about. */
+export const addSpadeAndSpoil = (context: ChunkContext, placement: PropPlacement, length = 2.4): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        mesh.ellipsoid('plotSoil', [0, 0, 0], [length / 2, 0.38, 0.55], [0, 1, 0], 0, 7);
+        for (let clod = 0; clod < 5; clod++)
+            mesh.ellipsoid(
+                'plotSoil',
+                [random.range(-length / 2, length / 2), 0.04, random.range(0.45, 0.85)],
+                [0.09, 0.05, 0.08],
+                [0, 1, 0],
+                0,
+                4,
+            );
+        const lean = random.range(-0.2, 0.2);
+        mesh.tube('deadwood', [0.15, 0.28, 0.1], [0.15 + lean, 1.2, 0.1], 0.02, 5, true);
+        mesh.box('deadwood', [0.15 + lean - 0.06, 1.2, 0.07], [0.15 + lean + 0.06, 1.24, 0.13]);
+        mesh.box('metalRust', [0.15 - 0.09, 0.2, 0.09], [0.15 + 0.09, 0.62, 0.11]);
+        context.addCircleCollider([0, 0], length / 2 - 0.2);
+    });
+
+type RoofRise = { eaves: number; rise: number };
+
+/** A pitched roof over `width` (x) by `depth` (z) at `eaves` height, its ridge along z, two faces and the gable ends. */
+const drawGable = (
+    mesh: MeshBatcher,
+    [width, depth]: Vec2,
+    { eaves, rise }: RoofRise,
+    outside: MaterialKey,
+    inside: MaterialKey,
+): void => {
+    const [half, run] = [width / 2 + 0.15, depth / 2 + 0.15];
+    for (const side of [-1, 1]) {
+        const length = Math.hypot(half, rise);
+        const normal: Vec3 = [(side * rise) / length, half / length, 0];
+        const corners: [Vec3, Vec3, Vec3, Vec3] = [
+            [side * half, eaves, -run],
+            [side * half, eaves, run],
+            [0, eaves + rise, run],
+            [0, eaves + rise, -run],
+        ];
+        mesh.quad(outside, corners, normal);
+        mesh.quad(inside, corners, [-normal[0], -normal[1], 0]);
+    }
+    for (const z of [-run + 0.15, run - 0.15])
+        mesh.triangle(
+            outside,
+            [
+                [-width / 2, eaves, z],
+                [width / 2, eaves, z],
+                [0, eaves + rise * 0.93, z],
+            ],
+            [0, 0, Math.sign(z)],
+        );
+};
+
+/**
+ * A small stone house for the dead, its front to +z: a pitched roof over walls a hand thick, a doorway behind
+ * an iron grille and two pillars. With `enterable` the grille hangs open on a floor of flags, a tomb inside and
+ * a candle that may still burn; otherwise it is shut across the door.
+ */
+export const addMausoleum = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    options: { width: number; depth: number; enterable: boolean; lit: boolean; stone?: MaterialKey },
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const { width, depth } = options;
+        const stone = options.stone ?? 'graveStone';
+        const [halfW, halfD, wall, height, door] = [width / 2, depth / 2, 0.36, 3, 1.25];
+        mesh.box('cryptFlags', [-halfW, 0, -halfD], [halfW, 0.04, halfD], ['bottom']);
+        mesh.box(stone, [-halfW, 0, -halfD], [halfW, height, -halfD + wall], ['bottom']);
+        for (const side of [-1, 1]) {
+            mesh.box(stone, [side * halfW, 0, -halfD], [side * (halfW - wall), height, halfD], ['bottom']);
+            mesh.box(stone, [side * halfW, 0, halfD - wall], [side * (door / 2), height, halfD], ['bottom']);
+        }
+        mesh.box(stone, [-door / 2, 2.35, halfD - wall], [door / 2, height, halfD], ['bottom']);
+        mesh.box(stone, [-halfW - 0.1, height, -halfD - 0.1], [halfW + 0.1, height + 0.12, halfD + 0.1]);
+        drawGable(mesh, [width, depth], { eaves: height + 0.12, rise: 1.15 }, stone, 'cryptStone');
+        for (const side of [-1, 1]) {
+            mesh.cylinder('graveMarble', [side * (door / 2 + 0.55), halfD + 0.3], 0.16, [0, 2.65], { segments: 8 });
+            context.addCircleCollider([side * (door / 2 + 0.55), halfD + 0.3], 0.18);
+        }
+        mesh.box(stone, [-door / 2 - 0.8, 2.65, halfD + 0.1], [door / 2 + 0.8, 2.85, halfD + 0.5]);
+        context.addBoxCollider({ x0: -halfW, z0: -halfD, x1: halfW, z1: -halfD + wall });
+        for (const side of [-1, 1]) {
+            context.addBoxCollider({
+                x0: Math.min(side * halfW, side * (halfW - wall)),
+                z0: -halfD,
+                x1: Math.max(side * halfW, side * (halfW - wall)),
+                z1: halfD,
+            });
+            context.addBoxCollider({
+                x0: Math.min(side * halfW, side * (door / 2)),
+                z0: halfD - wall,
+                x1: Math.max(side * halfW, side * (door / 2)),
+                z1: halfD,
+            });
+        }
+        const grilleX = options.enterable ? door / 2 - 0.02 : 0;
+        const bars = options.enterable ? 0 : 9;
+        for (let bar = 0; bar < bars; bar++) {
+            const x = -door / 2 + 0.08 + (bar / (bars - 1)) * (door - 0.16);
+            mesh.tube('metalDark', [x, 0, halfD - 0.12], [x, 2.35, halfD - 0.12], 0.012, 4);
+        }
+        if (options.enterable) {
+            // The grille swung back against the jamb.
+            for (let bar = 0; bar < 6; bar++)
+                mesh.tube(
+                    'metalDark',
+                    [grilleX + bar * 0.03, 0, halfD - wall - 0.04 - bar * 0.12],
+                    [grilleX + bar * 0.03, 2.3, halfD - wall - 0.04 - bar * 0.12],
+                    0.012,
+                    4,
+                );
+        } else {
+            mesh.tube('metalDark', [-door / 2, 1.2, halfD - 0.12], [door / 2, 1.2, halfD - 0.12], 0.014, 4);
+            context.addBoxCollider({ x0: -door / 2, z0: halfD - wall, x1: door / 2, z1: halfD });
+        }
+        mesh.box('cryptFlags', [-door / 2 - 0.2, 0, halfD], [door / 2 + 0.2, 0.12, halfD + 0.7]);
+        if (options.enterable) {
+            const rowLength = Math.min(depth - 1.4, 2.4);
+            mesh.roundedBox(
+                'graveStone',
+                [-0.4, 0.04, -rowLength / 2 - 0.2],
+                [0.4, 0.72, rowLength / 2 - 0.2],
+                0.02,
+                1,
+            );
+            mesh.roundedBox(
+                'graveMarble',
+                [-0.45, 0.72, -rowLength / 2 - 0.25],
+                [0.45, 0.82, rowLength / 2 - 0.15],
+                0.02,
+                1,
+            );
+            if (random.chance(0.6)) drawCandle(context, [0, 0.82, -rowLength / 2 + 0.2], options.lit, 0.16);
+            for (const side of [-1, 1])
+                if (random.chance(0.5))
+                    mesh.box(
+                        'graveStone',
+                        [side * (halfW - wall - 0.1), 0.04, -halfD + wall + 0.1],
+                        [side * (halfW - wall - 0.4), 0.3, -halfD + wall + 0.45],
+                    );
+        }
+    });
+
+/** A pew of old oak, ten feet long, its end carved with a poppyhead and the seat sagging. */
+export const addPew = (context: ChunkContext, placement: PropPlacement, length = 2.6): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const half = length / 2;
+        mesh.box('oakBeam', [-half, 0.4, -0.22], [half, 0.46, 0.22]);
+        mesh.box('oakBeam', [-half, 0.46, -0.24], [half, 1.0, -0.2]);
+        for (const x of [-half, half])
+            mesh.roundedBox('oakBeam', [x - 0.05, 0, -0.26], [x + 0.05, 1.05, 0.26], 0.01, 1);
+        if (random.chance(0.4)) mesh.box('oakBeam', [-half * 0.5, 0.2, -0.05], [half * 0.5, 0.24, 0.05]);
+        context.addBoxCollider({ x0: -half, z0: -0.26, x1: half, z1: 0.26 });
+        context.addSurface({ x0: -half, z0: -0.22, x1: half, z1: 0.22 }, 0.46, 'seat');
+        context.addSeat([0, 0.46, 0], { span: half - 0.3, backless: false });
+    });
+
+/** A cracked altar slab on two stone legs, bare but for a stub of candle that nobody lit in years. */
+export const addRuinedAltar = (context: ChunkContext, placement: PropPlacement, lit: boolean): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        for (const x of [-0.8, 0.8]) mesh.box('abbeyStone', [x - 0.15, 0, -0.35], [x + 0.15, 0.85, 0.35]);
+        mesh.orientedBox(
+            'abbeyStone',
+            [0, 0.92, 0],
+            [2.1, 0.14, 0.9],
+            [0, random.range(-0.03, 0.03), random.range(-0.02, 0.02)],
+        );
+        drawCandle(context, [random.range(-0.5, 0.5), 0.99, 0], lit, random.range(0.05, 0.14));
+        context.addBoxCollider({ x0: -1.05, z0: -0.45, x1: 1.05, z1: 0.45 });
+    });
+
+/** Rafters of a roof that has lost its slates, bare A-frames of black timber along `length`, some of them down. */
+export const addBareRafters = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    options: { length: number; width: number; eaves: number; rise: number },
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const spacing = 1.1;
+        const count = Math.floor(options.length / spacing);
+        for (let frame = 0; frame <= count; frame++) {
+            if (random.chance(0.3)) continue;
+
+            const z = -options.length / 2 + (frame * options.length) / count;
+            const broken = random.chance(0.35);
+            for (const side of [-1, 1]) {
+                const top: Vec3 = [
+                    broken ? side * options.width * 0.12 : 0,
+                    options.eaves + options.rise * (broken ? 0.7 : 1),
+                    z,
+                ];
+                mesh.tube('deadwood', [(side * options.width) / 2, options.eaves, z], top, 0.06, 5, true);
+            }
+            if (!broken)
+                mesh.tube(
+                    'deadwood',
+                    [-options.width / 2, options.eaves, z],
+                    [options.width / 2, options.eaves, z],
+                    0.05,
+                    5,
+                    true,
+                );
+        }
+        mesh.tube(
+            'deadwood',
+            [0, options.eaves + options.rise, -options.length / 2],
+            [0, options.eaves + options.rise, (options.length / 2) * random.range(0.5, 1)],
+            0.05,
+            5,
+            true,
+        );
+    });
+
+/** Draws a bare flat stone of a floor, worn, lettered once, set in the grass: a grave slab in a nave. */
+export const addFloorSlab = (context: ChunkContext, placement: PropPlacement, random: SeededRandom): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        mesh.roundedBox('graveStone', [-0.45, -0.04, -0.9], [0.45, 0.05, 0.9], 0.01, 1);
+        mesh.ellipsoid(
+            'moss',
+            [random.range(-0.2, 0.2), 0.05, random.range(-0.5, 0.5)],
+            [0.2, 0.02, 0.3],
+            [0, 1, 0],
+            0,
+            5,
+        );
+    });

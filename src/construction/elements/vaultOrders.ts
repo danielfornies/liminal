@@ -1,10 +1,12 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { Vec2 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
 import type { WallOrder } from '../../types/zones';
 import { archCurve } from '../walls';
-import { type ArchKind, archHead, archOpening, type Bay, type FacadePatch } from './facadeSite';
+import { type ArchKind, archHead, archOpening, type Bay, type FacadePatch, voussoirs } from './facadeSite';
 import { impostHeight } from './mouldings';
 import { keystoned, type OrderBays, type OrderSite } from './orderSite';
+import { glassLight } from './sacred';
 
 /**
  * The orders of vaulted places: brick ribs over the sewers' tunnels, and the baths' great blind arches
@@ -192,7 +194,127 @@ const thermaeOrder: OrderBays = {
     },
 };
 
+/**
+ * How a gothic wall is worked: the stone of its shafts, bands and the rings round its windows (`trim`),
+ * the metal of its capitals, and the glass its lancets hold.
+ */
+type GothicStyle = { trim: MaterialKey; capital: MaterialKey; glasses: readonly MaterialKey[]; candela: number };
+
+/** The widest a lancet is, and the least of the bay's width left to stone either side of it. */
+const lancetHalf = 0.8;
+
+/**
+ * A lancet in the bay: a tall pointed window of stained glass in a ring of stone, with a dim light behind
+ * it falling coloured into the room, and a sill of stone at its foot. Narrower bays and lower halls make
+ * it smaller, and the passage a door opens through gets a plain pointed surround instead.
+ */
+const drawLancet = (site: OrderSite, bay: Bay, style: GothicStyle) => {
+    const { mesh, random } = site;
+    if (bay.passage) {
+        drawBrickArch(site, bay, [style.trim, style.trim]);
+        return;
+    }
+    const middle = (bay.span[0] + bay.span[1]) / 2;
+    const half = Math.min(lancetHalf, (bay.span[1] - bay.span[0]) / 2 - 0.9);
+    const crown = site.springing - 0.7;
+    const sill = 3.4;
+    if (half < 0.45 || crown - sill < 3.5) return;
+
+    const span: Vec2 = [middle - half, middle + half];
+    const springing = crown - half * 1.483;
+    const patch: FacadePatch = { span: [span[0] - 0.3, span[1] + 0.3], heights: [sill - 0.2, crown + 0.5] };
+    if (!site.isClearOfOpening(patch) || !site.mount(patch)) return;
+
+    const segments = mesh.segments(12, 6);
+    const lancet = random.pick(style.glasses);
+    site.shape(lancet, archOpening('pointed', span, [sill, springing], segments), [0, 0.05]);
+    const ring = 0.22;
+    voussoirs(site, archHead('pointed', span, springing, segments), ring, [0, 0.16], [style.trim]);
+    for (const x of [span[0] - ring, span[1]])
+        mesh.box(style.trim, [x, sill - 0.12, 0], [x + ring, springing, 0.16], ['n']);
+    mesh.box(style.trim, [span[0] - ring, sill - 0.18, 0], [span[1] + ring, sill, 0.26], ['n']);
+    // A bar of tracery up the middle splits it in two.
+    mesh.box(style.trim, [middle - 0.04, sill, 0], [middle + 0.04, springing + 0.2, 0.1], ['n']);
+    if (random.chance(0.55))
+        site.context.addLight([middle, (sill + springing) / 2, 1.8], {
+            color: glassLight(lancet),
+            candela: style.candela,
+            behavior: steadyLight,
+            fill: true,
+        });
+};
+
+/**
+ * A cluster of shafts at a joint between bays: a core of stone with a slender shaft either side and one
+ * in front, standing on a plinth, banded and capped under the springing, and a rib carried off it across
+ * the vault. Where the floor in front is taken it hangs from a corbel.
+ */
+const drawShaftCluster = (site: OrderSite, x: number, style: GothicStyle) => {
+    const { mesh, head } = site;
+    const springing = site.springing;
+    const span: Vec2 = [x - 0.42, x + 0.42];
+    const foot = site.standUpright(span, 0.42, springing - 0.25, 3, 0.7);
+    if (foot === undefined) return;
+
+    const { wallLower } = site.context.info.zone.materials;
+    const base = foot === 0 ? 0.5 : foot;
+    if (foot === 0) mesh.box(wallLower, [x - 0.4, 0.003, 0], [x + 0.4, base, 0.4], ['n']);
+    else
+        mesh.extrudeSide(
+            wallLower,
+            [
+                [0, foot - 0.7],
+                [0.36, foot],
+                [0, foot],
+            ],
+            [x - 0.3, x + 0.3],
+        );
+    const top = springing - 0.25;
+    mesh.box(wallLower, [x - 0.2, base, 0], [x + 0.2, top, 0.24], ['n']);
+    for (const [dx, depth, radius] of [
+        [-0.27, 0.12, 0.085],
+        [0.27, 0.12, 0.085],
+        [0, 0.3, 0.11],
+    ] as const)
+        mesh.cylinder(style.trim, [x + dx, depth], radius, [base, top], { segments: 10, capped: false });
+    for (const height of [base + (top - base) * 0.45, top - 0.45]) {
+        mesh.box(style.trim, [x - 0.36, height, 0], [x + 0.36, height + 0.09, 0.18], ['n']);
+        mesh.torus(style.trim, [x, height + 0.04, 0.3], 0.12, 0.03, { axis: 'y' });
+    }
+    mesh.box(style.capital, [x - 0.4, top, 0], [x + 0.4, springing, 0.34], ['n']);
+    const reach = head.kind === 'plumb' ? 0 : head.reach;
+    if (reach > 0 && site.isStructureClear(span, reach + 0.3, [springing, site.context.ceilingHeight]))
+        drawRib(site, x, 0.4, 0.14, site.context.info.zone.materials.ceiling);
+};
+
+const gothicBays = (style: GothicStyle): OrderBays => ({
+    bayWidths: [3.8, 4.8],
+    even: true,
+    gatewayReach: 0.8,
+    drawBay: (site, bay) => {
+        drawLancet(site, bay, style);
+        return 0;
+    },
+    drawJoint: (site, x) => drawShaftCluster(site, x, style),
+});
+
+const gothicOrder = gothicBays({
+    trim: 'gothicStone',
+    capital: 'gothicStone',
+    glasses: ['stainedBlue', 'stainedBlue', 'stainedRuby', 'stainedAmber'],
+    candela: 16,
+});
+
+const aureateOrder = gothicBays({
+    trim: 'spireMarble',
+    capital: 'spireGold',
+    glasses: ['spireCloud'],
+    candela: 12,
+});
+
 export const vaultOrders = {
     ribbed: ribbedOrder,
     thermae: thermaeOrder,
+    gothic: gothicOrder,
+    aureate: aureateOrder,
 } as const satisfies Partial<Record<WallOrder, OrderBays>>;

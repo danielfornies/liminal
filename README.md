@@ -1,6 +1,6 @@
 # Wake Up
 
-A walking simulator through endless empty places: thermal baths and saunas, offices, a grand hotel and a mirror palace, night streets, rain-soaked megablocks under neon, back alleys, the sewers beneath them, an arcade, a car park, concrete halls, amber halls of stone and still water, an endless megastructure, a furniture store after closing, empty lots, dark forest paths, narrow canyons, caves that go down and down, an abandoned fairground at dusk, a desert and a white-tiled dream of pools, each leaking into the next. Every game starts with you waking up in your bedroom; open its door and you are out in the world, and far off, at the other end of it, there is a way out. The exit leads home to your real bedroom: go to sleep there, and wake up for real, free to walk about your house until you go out of its front door. Built with three.js and TypeScript.
+A walking simulator through endless empty places: thermal baths and saunas, offices, a grand hotel and a mirror palace, night streets, rain-soaked megablocks under neon, back alleys, the sewers beneath them, an arcade, a car park, concrete halls, amber halls of stone and still water, an endless megastructure, a furniture store after closing, empty lots, dark forest paths, narrow canyons, caves that go down and down and hell below them, a gothic cathedral with its catacombs and an old cemetery round a ruined abbey, spires of white stone and gold, a nightclub that never closes, an abandoned fairground at dusk, a desert and a white-tiled dream of pools, each leaking into the next. Every game starts with you waking up in your bedroom; open its door and you are out in the world, and far off, at the other end of it, there is a way out. The exit leads home to your real bedroom: go to sleep there, and wake up for real, free to walk about your house until you go out of its front door. Built with three.js and TypeScript.
 
 ```sh
 pnpm install
@@ -39,7 +39,7 @@ pnpm build
 
 - `?world=curated`: the curated world, made by hand rather than drawn from a seed. Its first draft is a short walk from the bedroom through a hotel and a palace to the exit.
 - `?seed=anything`: the world seed. The same seed always gives the same world.
-- `?preset=<id>`: the kind of dream a new world is (`drift`, `greyHours`, `farWeather`, `gildedSleep`, `lastTrain`, `stillWater`, `fever`; `design/presets.ts`). The same seed under another preset is another world.
+- `?preset=<id>`: the kind of dream a new world is (`drift`, `greyHours`, `farWeather`, `gildedSleep`, `lastTrain`, `stillWater`, `holyGround`, `afterHours`, `fever`; `design/presets.ts`). The same seed under another preset is another world.
 - `?dream=spa,hotel,grandPool,desert`: a custom dream that walks through these places in this order, about twelve rooms' walk each, to the exit at the end of the last. A step names a zone, or an archetype to build every room of its stretch from. The title card sets the same thing: press *Custom* beside the dream dial, or step the dial to *Custom*, and pick the places from a gallery of photographs. The same seed with other places is another world.
 - `?quality=high|medium|low`
 - `?view=x,z,yawDegrees,pitchDegrees[,height]`: pins the camera and skips the title screen. Use it for screenshots; `height` stands the camera on a floor above or below the ground, such as a bridge or the bottom of a shaft.
@@ -77,16 +77,16 @@ node scripts/music/import.ts --all            # keep every passage, not only the
 infra/upload-music.sh                         # mirror public/music/ to the private music container
 ```
 
-Without the files the game is silent of music and says so once in the console. The whispers, crowds, old songs and distant birds are a different matter: they are public domain or CC0 recordings committed in `public/sounds/`, and `src/design/sampleLibrary.ts` lists where each came from. How the import picks its passages and how the game plays them is in [`src/audio/AGENTS.md`](src/audio/AGENTS.md).
+Without the files the game is silent of music and says so once in the console. The whispers, crowds, old songs, the things that hum and splash in rooms and the sounds far off are a different matter: they are public domain or CC0 recordings committed in `public/sounds/`, and `src/design/sampleLibrary.ts` lists where each came from. How the import picks its passages and how the game plays them is in [`src/audio/AGENTS.md`](src/audio/AGENTS.md).
 
 ## Hosting
 
-The game is a static build on an Azure Static Web App (Free plan, $0). Anyone with the link can play it, with no sign-in, but it is kept out of search engines. `pnpm ship` deploys it from the laptop: it tests and builds a clean copy of the newest commit on `origin/main`, uploads it and checks it is live. A push alone publishes nothing. What each deploy changed is in [`CHANGELOG.md`](CHANGELOG.md).
+The game is a static build on an Azure Static Web App (Free plan, $0). Anyone with the link can play it, with no sign-in, but it is kept out of search engines. `pnpm ship` deploys it from the laptop: once the tests have passed on GitHub, which runs them on every push, it builds a clean copy of the newest commit on `origin/main`, uploads it and checks it is live. A push alone publishes nothing. What each deploy changed is in [`CHANGELOG.md`](CHANGELOG.md).
 
 ```sh
 az group create -n liminal-rg -l eastus2                      # once
 az deployment group create -g liminal-rg -f infra/main.bicep  # once, and after editing it
-pnpm ship                                                     # test, build and publish origin/main
+pnpm ship                                                     # once GitHub's tests pass, build and publish origin/main
 ```
 
 The music store, its key, deploying by hand and the limits of the Free plan are in [`infra/AGENTS.md`](infra/AGENTS.md).

@@ -24,6 +24,8 @@ export const doorMotion = {
         paling: 1.2,
         security: 1.2,
         porthole: 1,
+        padded: 1.3,
+        oak: 1.8,
     } satisfies Record<DoorStyle, number>,
     /**
      * How a door's motion stretches that: a slide runs on rollers a little quicker than a swing, and a

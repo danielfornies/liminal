@@ -8,14 +8,17 @@ import {
     bakeChunk,
     blockIndex,
     blockLength,
+    bounceConfig,
     fillNeutral,
     gatherBounce,
     lightFieldConfig,
     patchesNear,
+    sendingKey,
     skyShare,
     toFieldFixture,
 } from '../bake';
 import { buildOccupancy, castsLightShadow, colliderDistance, isBlocked } from '../occupancy';
+import { packBake, packingCapacity, squaresAcross } from '../packing';
 import { surfaceConfig, surfacePatches } from '../surfaces';
 
 /** A wall across x = 8 of a 16 m chunk, with a doorway from z = 7 to z = 9. */
@@ -246,5 +249,80 @@ describe('light field bake', () => {
         fillNeutral(out);
         expect(lightAt(out, 3, 5, 7)).toBe(0);
         expect(ambientAt(out, 3, 5, 7)).toBeCloseTo(1, 1);
+    });
+});
+
+describe('packing a bake for the GPU', () => {
+    const lamp = toFieldFixture({ position: [4, 2.6, 4], color: 0xffffff, candela: 12, behavior: steadyLight });
+    const walls = (normal: Vec3, x: number) =>
+        quad(
+            [
+                [x, 0, 0],
+                [x, 3, 0],
+                [x, 3, 16],
+                [x, 0, 16],
+            ],
+            normal,
+        );
+    const source = (surfaces: BatchedGeometry[], fixtures = [lamp]): BakeSource => ({
+        origin: [0, 0],
+        floor: 0,
+        fixtures,
+        surfaces: patchesNear(
+            surfacePatches(surfaces, () => grey, [0, 0], 0),
+            [0, 0],
+            0,
+        ),
+        occupancy: buildOccupancy(wallWithDoor, [-16, -16], [48, 48]),
+        outdoor: false,
+        darkness: new Float32Array(lightFieldConfig.cellsPerChunk ** 2),
+        seed: 1,
+    });
+
+    test('every patch lands in one sending group of its square, and the groups of a square lie together', () => {
+        const baked = source([floor, walls([-1, 0, 0], 7.9), walls([1, 0, 0], 8.1)]);
+        const packed = packBake(baked);
+        if (!packed) throw new Error('A small room packs');
+
+        const { cell } = surfaceConfig;
+        const squareOf = (x: number, z: number) =>
+            Math.floor((z + 16) / cell) * squaresAcross + Math.floor((x + 16) / cell);
+        let patches = 0;
+        for (let group = 0; group < packed.groupCount; group++) {
+            const [first, count, square] = packed.groups.subarray(group * 4, group * 4 + 3);
+            const at = (patch: number) => packed.patches.subarray(patch * 12, patch * 12 + 7);
+            const [, y, , , nx, ny, nz] = at(first);
+            for (let patch = first; patch < first + count; patch++) {
+                const [px, py, pz, , mx, my, mz] = at(patch);
+                expect(squareOf(px, pz)).toBe(square);
+                expect(sendingKey(py, mx, my, mz)).toBe(sendingKey(y, nx, ny, nz));
+            }
+            const [firstOfSquare, groupsOfSquare] = packed.squares.subarray(square * 2, square * 2 + 2);
+            expect(group).toBeGreaterThanOrEqual(firstOfSquare);
+            expect(group).toBeLessThan(firstOfSquare + groupsOfSquare);
+            patches += count;
+        }
+        expect(patches).toBe(baked.surfaces.length / surfaceConfig.stride);
+    });
+
+    test('a patch carries its albedo times the share of what falls on it that it sends on', () => {
+        const tile = quad(
+            [
+                [4, 0, 4],
+                [4, 0, 5],
+                [5, 0, 5],
+                [5, 0, 4],
+            ],
+            [0, 1, 0],
+        );
+        const packed = packBake(source([tile]));
+        expect(packed?.groupCount).toBe(1);
+        expect(packed?.patches[8]).toBeCloseTo((grey.r * bounceConfig.gain) / Math.PI);
+    });
+
+    test('a neighbourhood with more fixtures than the GPU bake holds is left to the CPU', () => {
+        const crowd = Array.from({ length: packingCapacity.fixtures + 1 }, () => lamp);
+        expect(packBake(source([floor], crowd))).toBeUndefined();
+        expect(packBake(source([floor]))).toBeDefined();
     });
 });

@@ -1262,36 +1262,38 @@ export const addHangingLantern = (context: ChunkContext, hook: Vec3, lit: boolea
     const { mesh, random } = context;
     const [x, y, z] = hook;
     const body = y - random.range(0.34, 0.5);
-    const frame: MaterialKey = random.pick(['metalRust', 'metalRust', 'metalDark', 'brass'] as const);
-    mesh.tube('metalDark', [x, y, z], [x, body + 0.2, z], 0.004, 4);
-    mesh.cylinder(frame, [x, z], 0.09, [body - 0.14, body - 0.11], { segments: 8 });
-    mesh.cylinder(frame, [x, z], 0.07, [body + 0.11, body + 0.17], { segments: 8, topRadius: 0.02 });
-    for (const angle of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
-        const [dx, dz] = [Math.cos(angle), Math.sin(angle)];
-        mesh.tube(
-            frame,
-            [x + dx * 0.075, body - 0.11, z + dz * 0.075],
-            [x + dx * 0.07, body + 0.11, z + dz * 0.07],
-            0.005,
-            3,
+    context.hanging({ pivot: hook, length: y - body }, () => {
+        const frame: MaterialKey = random.pick(['metalRust', 'metalRust', 'metalDark', 'brass'] as const);
+        mesh.tube('metalDark', [x, y, z], [x, body + 0.2, z], 0.004, 4);
+        mesh.cylinder(frame, [x, z], 0.09, [body - 0.14, body - 0.11], { segments: 8 });
+        mesh.cylinder(frame, [x, z], 0.07, [body + 0.11, body + 0.17], { segments: 8, topRadius: 0.02 });
+        for (const angle of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
+            const [dx, dz] = [Math.cos(angle), Math.sin(angle)];
+            mesh.tube(
+                frame,
+                [x + dx * 0.075, body - 0.11, z + dz * 0.075],
+                [x + dx * 0.07, body + 0.11, z + dz * 0.07],
+                0.005,
+                3,
+            );
+        }
+        mesh.cylinder(frame, [x, z], 0.1, [body - 0.115, body - 0.105], { segments: 8 });
+        mesh.cylinder(frame, [x, z], 0.026, [body + 0.17, body + 0.2], { segments: 6 });
+        mesh.cylinder(frame, [x, z], 0.078, [body - 0.005, body + 0.007], { segments: 8 });
+        mesh.tube('metalDark', [x + 0.09, body - 0.125, z], [x + 0.13, body - 0.125, z], 0.012, 5, true);
+        for (const dy of [0.21, 0.24])
+            mesh.tube('metalDark', [x - 0.012, y - dy * 0.3, z], [x + 0.012, y - dy * 0.3, z], 0.005, 4);
+        if (!lit) {
+            mesh.cylinder('glass', [x, z], 0.06, [body - 0.11, body + 0.11], { segments: 8 });
+            return;
+        }
+        addGlow(
+            context,
+            'bulbWarm',
+            { behavior: { kind: 'flicker' }, lightPosition: [x, body - 0.1, z], candela: 3 },
+            (slot) => mesh.cylinder(slot, [x, z], 0.045, [body - 0.08, body + 0.06], { segments: 8 }),
         );
-    }
-    mesh.cylinder(frame, [x, z], 0.1, [body - 0.115, body - 0.105], { segments: 8 });
-    mesh.cylinder(frame, [x, z], 0.026, [body + 0.17, body + 0.2], { segments: 6 });
-    mesh.cylinder(frame, [x, z], 0.078, [body - 0.005, body + 0.007], { segments: 8 });
-    mesh.tube('metalDark', [x + 0.09, body - 0.125, z], [x + 0.13, body - 0.125, z], 0.012, 5, true);
-    for (const dy of [0.21, 0.24])
-        mesh.tube('metalDark', [x - 0.012, y - dy * 0.3, z], [x + 0.012, y - dy * 0.3, z], 0.005, 4);
-    if (!lit) {
-        mesh.cylinder('glass', [x, z], 0.06, [body - 0.11, body + 0.11], { segments: 8 });
-        return;
-    }
-    addGlow(
-        context,
-        'bulbWarm',
-        { behavior: { kind: 'flicker' }, lightPosition: [x, body - 0.1, z], candela: 3 },
-        (slot) => mesh.cylinder(slot, [x, z], 0.045, [body - 0.08, body + 0.06], { segments: 8 }),
-    );
+    });
 };
 
 /** The rungs of a high seat's ladder, between `foot` and the floor, some gone. */

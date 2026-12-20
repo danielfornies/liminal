@@ -53,6 +53,25 @@ export type ParticleLook = {
 };
 
 export const particleLooks: Record<ParticleKind, ParticleLook> = {
+    embers: {
+        // Sparks lifted off fires and lava on their own heat, each flaring for a second or two and going out.
+        count: 90,
+        fullDensity: 0.05,
+        radius: 7,
+        below: -1.4,
+        above: 5,
+        size: [0.024, 0.024],
+        velocity: [0, 0.5, 0],
+        carried: 0.2,
+        wander: 0.5,
+        wanderHertz: 0.14,
+        shape: 'glow',
+        blending: 'add',
+        color: '#ff7424',
+        opacity: 1,
+        glow: 4.5,
+        near: [0.6, 1.4],
+    },
     rain: {
         // Many fine, faint drops rather than a few bold lines: rain shows as a sheen in the light, not as
         // strokes. None is drawn close enough to the eye to look thick.

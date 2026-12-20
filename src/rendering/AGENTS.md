@@ -7,13 +7,14 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | Path | What it holds |
 | --- | --- |
 | `atmosphere/`, `AtmosphereRig.ts`, `SkyDome.ts` | The atmosphere map that blends every zone's sky, fill, sun, fog and zenith round the player |
+| `structureBeyond.ts` | The endless structure a place may have where its sky would be |
 | `EyeAdaptation.ts`, `PostProcessing.ts`, `filmGrade.ts` | Exposure, glare, bloom, grade, heat shimmer and the dark of dread |
 | `DistanceBlur.ts` | The far distance melting into a soft blur |
 | `lightField/` | Baked spread of every fixture's light through the rooms, with one bounce off every surface, and the wall map that stops it |
 | `FixtureLights.ts`, `SpotLights.ts` | Real point lights for the nearest fixtures, and light in shapes: shafts, cones, pools and fans |
 | `PointReach.ts` | How far each point light gets past the walls, drawn once a frame into a tile around the lamp |
 | `PlanarReflection.ts`, `WaterRipples.ts` | The floor's one shared reflection, and the water's ripples, splashes and the wake of a wader |
-| `weather/` | Wind, the weather laid over the air, lightning, particles, the cover map, rain splashes, pool mist |
+| `weather/` | Wind, the weather laid over the air, lightning, particles, the cover map, rain splashes, pool mist, swinging lamps |
 | `Glimpse.ts` | The figure at the edge of sight |
 | `quality.ts` | The quality presets: `geometryDetail`, `textureDetail`, `particles` and the rest |
 | `ShaderWarmer.ts` | Compiles a room's shaders before it is shown, so it never freezes the frame it appears in |
@@ -63,7 +64,18 @@ Nothing about the light switches when you cross into another zone. An atmosphere
 - walls keep each side to itself.
 
 Every surface is lit by the air of its own place. The haze is marched along each view ray through every
-place it crosses. The sky dome shows each place's own zenith, with stars over the night. Only what belongs to
+place it crosses. The sky dome shows each place's own zenith, with stars over the night. It is drawn after
+every solid surface, just inside the far plane, so only the pixels where the sky shows pay for it.
+
+Where a place has one (`Atmosphere.beyond`), an endless structure stands in place of its sky
+(`structureBeyond.ts`):
+
+- storeys of slab and colossal pylons go on overhead, underfoot and past the last stand-in;
+- a few of its windows and coffers, and the seams under its slabs, still burn;
+- it is darker than the haze, so it stands out of it near by and melts into it far off;
+- each ray walks its bays one at a time and stops at the first face, so it costs only where it shows.
+
+The megastructure has one: it shows through the roofs its halls cut open and down the voids with no bottom. Only what belongs to
 the eye follows the player: exposure and grade adapt, gradually, to the places in view.
 
 A place can give its shadows a colour of their own while its lights stay white (`grade.shade` in
@@ -119,6 +131,20 @@ the night pools and the car park sink nearly black between their lamps, while da
 their fill. The darkness blends across borders with the rest of the air (`channels.darkness`), so a dark
 wood thins into the bright land beside it rather than ending at the chunk's edge.
 
+Under WebGPU the GPU bakes the field (`ComputeBake.ts`), a chunk at a time, straight into the texture the
+surfaces sample. The page only packs what the bake reads (`packing.ts`), about a millisecond a chunk, and
+four compute passes do the rest:
+
+1. which fixtures each 2 m square of surfaces sees past the walls;
+2. the light the patches of each square send on;
+3. which fixtures and squares each metre column of cells sees;
+4. the light of every cell, and its ambient fill.
+
+Under WebGL 2, which has no compute passes that write textures, the CPU bakes the field instead (`bakeChunk`
+in `bake.ts`), a few rows a frame. So does a neighbourhood too full for the GPU's buffers (`packingCapacity`).
+**The two bakes match byte for byte.** A change to one is made to the other, then checked by baking a chunk
+both ways in the browser and comparing the texels.
+
 A place sunk between walls, such as a slot canyon, gets little of the sky down to its floor: its fill
 grows from faint on the sand to full at the rim (`skyRim` on a chunk, `sunkenFill` in `bake.ts`).
 
@@ -166,7 +192,7 @@ The air has weather of its own (`weather/`). Two zone fields set it, and both bl
 rest of the atmosphere, so rain stays outside the walls and only a little comes in at a door:
 
 - `particles` says what drifts through the air: rain, steam, sand, dust, ash, leaves, fireflies, seeds,
-  vapour, drips or veils of dust;
+  vapour, drips, veils of dust or embers rising off fires;
 - `weather` says how windy (`wind`), how hot (`heat`) and how steamy over its pools (`mist`) it is.
 
 Over that lies the weather of the moment (`design/AGENTS.md` § Weather), one for all the air around the
@@ -209,8 +235,10 @@ and showers come and go with it:
   ground beneath dry, and stands the splashes on whatever is highest. It is drawn from straight above as a
   depth-only pass of the chunks, and drawn again only where it rains, once the player has moved some way
   or the chunks around have changed.
-- **Mist** curls off the steaming pools of the baths in low, wide wisps, lit from beneath by the pools' own
-  lamps (`PoolMist`).
+- **Mist** lies over the steaming pools of the baths in a low bank drawn out in strands, and wisps curl up
+  out of it, rising faster as they climb and fraying apart. It fades in from the water, not cut off by it, and
+  shows thicker looked at across the pool than from above. The pools' own lamps light it from beneath
+  (`PoolMist`, `poolMistMaterial.ts`).
 - **Wet surfaces**: tiled walls and floors in the steam bead with condensation that glints and, on walls,
   runs (`condensation` on a material).
 - **Rain on the ground and on things** (`materials/nodes/wetness.ts`). Every surface the cover map
@@ -226,6 +254,11 @@ and showers come and go with it:
   `weather/WeatherRig.ts`). It is 0 where no rain falls near, and then surfaces skip all of this.
 - **Sway**: foliage leans and flutters with each gust, more the higher it stands and the more exposed to the
   wind its place is (`sway`).
+- **Swinging lamps**: a lamp hung on a cable or a rod leans away from the wind and swings to and fro at its
+  own pendulum rate, slowly on a long cable and quickly on a short one. Indoors a draught stirs it a little.
+  Its point light and its cone of light swing with it, so its pool of light slides over the floor and
+  walls beneath (`weather/swing.ts`). The shader swings the lamp's batch and `FixtureLights` the light, with
+  the same function and the same wind sampled at the lamp's hook.
 - **Clouds** ride the wind's heading, idling in a calm and racing in a gale, a little faster over exposed
   places, and swelling slowly with the gusts. They reshape as they go: billows part and merge, and whole
   banks build and thin away. The mist banks along the horizon ride the same wind (`cloudConfig` in

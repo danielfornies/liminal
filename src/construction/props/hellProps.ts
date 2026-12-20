@@ -1,0 +1,365 @@
+import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
+import type { LightBehavior } from '../../types/lights';
+import type { ChunkContext } from '../ChunkContext';
+import type { RockSpot } from '../elements/caveHollow';
+import { addGlow } from '../elements/lighting';
+
+/**
+ * What hell is furnished with: fires that no one tends, chains and hooks, cages with something left in
+ * them, racks of spikes, bones, figures sunk half into the rock, and a great iron door.
+ */
+
+const fire = { kind: 'fire' } as const satisfies LightBehavior;
+
+/** A lick of flame at `base`, `height` tall, with a flickering light a little above it. */
+const addFlame = (context: ChunkContext, base: Vec3, height: number, candela: number): void => {
+    const [x, y, z] = base;
+    addGlow(context, 'fireGlow', { behavior: fire, lightPosition: [x, y + height * 0.6, z], candela }, (slot) => {
+        const { mesh, random } = context;
+        for (let tongue = 0; tongue < 3; tongue++) {
+            const lean = (tongue - 1) * height * 0.18;
+            const reach = height * (tongue === 1 ? 1 : random.range(0.6, 0.8));
+            mesh.taperedTube(
+                slot,
+                [x + lean * 0.5, y, z + random.range(-0.03, 0.03)],
+                [x + lean, y + reach, z],
+                [height * 0.16, 0.012],
+                5,
+            );
+        }
+    });
+};
+
+/** A dull heap of coals: a flat glow with the heat of the fire above it. */
+const addCoals = (context: ChunkContext, [x, z]: Vec2, radius: number, height: number): void =>
+    addGlow(context, 'lavaSeam', { behavior: fire }, (slot) => context.mesh.disc(slot, [x, z], [0, radius], height));
+
+/** Stones set in a ring `radius` out from `[x, z]`, for a fire to burn in. */
+const addStoneRing = (context: ChunkContext, [x, z]: Vec2, radius: number): void => {
+    const { mesh, random } = context;
+    const stones = Math.round(radius * 11);
+    for (let stone = 0; stone < stones; stone++) {
+        const angle = (stone / stones) * Math.PI * 2 + random.range(-0.1, 0.1);
+        mesh.ellipsoid(
+            'hellBasalt',
+            [x + Math.cos(angle) * radius, 0.1, z + Math.sin(angle) * radius],
+            [random.range(0.12, 0.2), random.range(0.1, 0.18), random.range(0.12, 0.2)],
+            [0, 1, 0],
+            angle,
+            6,
+        );
+    }
+};
+
+/** A fire burning in a ring of blackened stones on the floor, its coals glowing, throwing sparks of light. */
+export const addFirePit = (context: ChunkContext, placement: PropPlacement, radius = 0.7): void =>
+    context.withFrame(placement, () => {
+        addStoneRing(context, [0, 0], radius);
+        addCoals(context, [0, 0], radius * 0.85, 0.1);
+        addFlame(context, [0, 0.1, 0], radius * 1.5, 16 + radius * 8);
+        context.addCircleCollider([0, 0], radius + 0.1);
+    });
+
+/** An iron bowl of fire on three legs, its rim crusted with old soot. */
+export const addIronBrazier = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        for (let leg = 0; leg < 3; leg++) {
+            const angle = (leg / 3) * Math.PI * 2 + 0.4;
+            mesh.tube(
+                'hellIron',
+                [Math.cos(angle) * 0.32, 0, Math.sin(angle) * 0.32],
+                [Math.cos(angle) * 0.1, 0.78, Math.sin(angle) * 0.1],
+                0.025,
+                5,
+            );
+        }
+        mesh.lathe(
+            'hellIron',
+            [0, 0.72, 0],
+            [
+                [0.02, 0],
+                [0.2, 0.04],
+                [0.38, 0.2],
+                [0.34, 0.2],
+                [0.17, 0.07],
+                [0.02, 0.05],
+            ],
+            10,
+        );
+        addCoals(context, [0, 0], 0.3, 0.88);
+        addFlame(context, [0, 0.88, 0], 0.7, 15);
+        context.addCircleCollider([0, 0], 0.36);
+    });
+
+/** A cup of fire on a bracket bolted to the rock at `spot`. */
+export const addWallFire = (context: ChunkContext, { position, normal }: RockSpot): void => {
+    const { mesh } = context;
+    const out = Math.hypot(normal[0], normal[2]) || 1;
+    const [ux, uz] = [normal[0] / out, normal[2] / out];
+    const [x, y, z] = position;
+    const cup: Vec3 = [x + ux * 0.32, y, z + uz * 0.32];
+    mesh.tube('hellIron', [x - ux * 0.05, y - 0.05, z - uz * 0.05], [cup[0], y - 0.12, cup[2]], 0.02, 5);
+    mesh.taperedTube('hellIron', [cup[0], y - 0.16, cup[2]], [cup[0], y + 0.02, cup[2]], [0.03, 0.12], 7);
+    addFlame(context, [cup[0], y + 0.02, cup[2]], 0.5, 11);
+};
+
+/** A hanging chain from `top` down `length`: a thin bar with a link set across it every few hand-widths. */
+export const addChain = (context: ChunkContext, [x, top, z]: Vec3, length: number): void => {
+    const { mesh, random } = context;
+    mesh.tube('hellIron', [x, top, z], [x, top - length, z], 0.009, 4);
+    const turn = random.range(0, Math.PI);
+    for (let link = 0; link * 0.13 < length - 0.1; link++) {
+        const flat = link % 2 === 0;
+        mesh.orientedBox(
+            'hellIron',
+            [x, top - 0.08 - link * 0.13, z],
+            flat ? [0.075, 0.13, 0.02] : [0.02, 0.13, 0.075],
+            [0, turn, 0],
+        );
+    }
+};
+
+/** A chain hung from `top` with a hook at its end, a body's length above the floor or less. */
+export const addHookChain = (context: ChunkContext, [x, top, z]: Vec3, length: number): void => {
+    const { mesh, random } = context;
+    addChain(context, [x, top, z], length);
+    const turn = random.range(0, Math.PI);
+    mesh.torus('hellIron', [x, top - length - 0.1, z], 0.09, 0.016, {
+        axis: 'z',
+        arc: Math.PI * 1.35,
+        turn,
+    });
+};
+
+/** A scatter of bones lying on the floor: a skull, ribs and long bones, none piled high enough to walk round. */
+export const addBonePile = (context: ChunkContext, placement: PropPlacement, radius = 0.6): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        for (let bone = 0; bone < Math.round(radius * 14); bone++) {
+            const angle = random.range(0, Math.PI * 2);
+            const reach = random.range(0.05, radius);
+            const [x, z] = [Math.cos(angle) * reach, Math.sin(angle) * reach];
+            const heading = random.range(0, Math.PI * 2);
+            const half = random.range(0.1, 0.24);
+            mesh.tube(
+                'hellBone',
+                [x - Math.cos(heading) * half, 0.03, z - Math.sin(heading) * half],
+                [x + Math.cos(heading) * half, 0.04, z + Math.sin(heading) * half],
+                0.014,
+                4,
+                true,
+            );
+        }
+        const turn = random.range(0, Math.PI * 2);
+        for (const offset of [-0.07, 0, 0.07])
+            mesh.torus('hellBone', [offset, 0.05, 0.15], 0.11, 0.009, { axis: 'z', arc: Math.PI, turn });
+        mesh.ellipsoid('hellBone', [0, 0.08, 0], [0.085, 0.08, 0.1], [0, 1, 0], turn, 7);
+        mesh.ellipsoid('hellBone', [0, 0.06, 0.08], [0.05, 0.04, 0.05], [0, 1, 0], turn, 6);
+    });
+
+/** The bars of a cage `radius` round and `height` tall from `base` upwards, drawn as eight bars between rings. */
+const addCageBars = (context: ChunkContext, [x, y, z]: Vec3, radius: number, height: number): void => {
+    const { mesh } = context;
+    const around = (index: number, rim = radius): Vec3 => {
+        const angle = (index / 8) * Math.PI * 2;
+        return [x + Math.cos(angle) * rim, y, z + Math.sin(angle) * rim];
+    };
+    for (let bar = 0; bar < 8; bar++) {
+        const [bx, by, bz] = around(bar);
+        mesh.tube('hellIron', [bx, by, bz], [bx, by + height, bz], 0.014, 4);
+    }
+    for (const lift of [0, height * 0.5, height]) {
+        for (let side = 0; side < 8; side++) {
+            const [ax, ay, az] = around(side);
+            const [bx, , bz] = around(side + 1);
+            mesh.tube('hellIron', [ax, ay + lift, az], [bx, ay + lift, bz], 0.016, 4);
+        }
+    }
+    mesh.taperedTube('hellIron', [x, y + height, z], [x, y + height + 0.22, z], [radius * 0.9, 0.03], 8);
+};
+
+/** What a cage holds, at `base`: a crouched figure of bone with a skull, or only a heap of bones. */
+const addCageContents = (context: ChunkContext, [x, y, z]: Vec3, radius: number): void => {
+    const { mesh, random } = context;
+    if (random.chance(0.35)) return;
+
+    mesh.ellipsoid('hellBone', [x, y + 0.12, z], [radius * 0.55, 0.1, radius * 0.45], [0, 1, 0], random.range(0, 3), 7);
+    mesh.ellipsoid('hellBone', [x + radius * 0.3, y + 0.2, z], [0.075, 0.08, 0.09], [0, 1, 0], 0, 6);
+    if (random.chance(0.6)) mesh.tube('hellBone', [x - 0.1, y + 0.1, z], [x - 0.1, y + 0.6, z + 0.2], 0.018, 4, true);
+};
+
+/** A cage hanging on a chain from `top`, its floor `bottom` above the ground, `height` tall. */
+export const addHangingCage = (
+    context: ChunkContext,
+    [x, z]: Vec2,
+    { top, bottom, height = 1.4, radius = 0.4 }: { top: number; bottom: number; height?: number; radius?: number },
+): void => {
+    const { mesh } = context;
+    addCageBars(context, [x, bottom, z], radius, height);
+    mesh.disc('hellIron', [x, z], [0, radius], bottom);
+    addCageContents(context, [x, bottom, z], radius);
+    const apex = bottom + height + 0.22;
+    addChain(context, [x, top, z], top - apex);
+};
+
+/** A cage standing on the floor with its door hanging open, whatever was in it long gone or not. */
+export const addStandingCage = (context: ChunkContext, placement: PropPlacement, radius = 0.5): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        const height = 1.8;
+        addCageBars(context, [0, 0.1, 0], radius, height);
+        for (const [x, z] of [
+            [-1, -1],
+            [1, -1],
+            [-1, 1],
+            [1, 1],
+        ])
+            mesh.box(
+                'hellIron',
+                [x * radius * 0.7 - 0.04, 0, z * radius * 0.7 - 0.04],
+                [x * radius * 0.7 + 0.04, 0.1, z * radius * 0.7 + 0.04],
+            );
+        addCageContents(context, [0, 0.1, 0], radius);
+        context.addCircleCollider([0, 0], radius + 0.05);
+    });
+
+/** A rack of iron spikes, some of them bearing what was impaled on them. */
+export const addSpikeRack = (context: ChunkContext, placement: PropPlacement, width = 1.8): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        for (const side of [-1, 1])
+            mesh.taperedTube('hellIron', [side * width * 0.5, 0, 0], [side * width * 0.5, 1.2, 0], [0.05, 0.035], 5);
+        mesh.tube('hellIron', [-width * 0.5, 0.35, 0], [width * 0.5, 0.35, 0], 0.03, 5);
+        const spikes = Math.round(width * 4);
+        for (let spike = 0; spike < spikes; spike++) {
+            const x = -width * 0.45 + (spike / (spikes - 1)) * width * 0.9;
+            const lean = random.range(-0.12, 0.12);
+            const tall = random.range(0.75, 1.25);
+            mesh.taperedTube('hellIron', [x, 0.35, 0], [x + lean * tall, 0.35 + tall, lean * 0.4], [0.02, 0.003], 4);
+            if (random.chance(0.25))
+                mesh.sphere('hellBone', [x + lean * tall, 0.35 + tall + 0.07, lean * 0.4], 0.075, 7);
+        }
+        context.addBoxCollider({ x0: -width * 0.55, z0: -0.15, x1: width * 0.55, z1: 0.15 });
+    });
+
+/**
+ * A figure of grey stone sunk to the waist in the rock at `spot`, one arm reaching out of it into the room
+ * and the other bent at the wall, its head thrown back.
+ */
+export const addReachingFigure = (context: ChunkContext, { position, normal }: RockSpot): void => {
+    const { mesh, random } = context;
+    const out = Math.hypot(normal[0], normal[2]) || 1;
+    const [ux, uz] = [normal[0] / out, normal[2] / out];
+    const [tx, tz] = [-uz, ux];
+    const [x, y, z] = position;
+    const at = (along: number, up: number, away: number): Vec3 => [
+        x + tx * along + ux * away,
+        y + up,
+        z + tz * along + uz * away,
+    ];
+    mesh.ellipsoid('hellBone', at(0, 0, 0.18), [0.22, 0.34, 0.14], [0, 1, 0], Math.atan2(ux, uz), 8);
+    mesh.sphere('hellBone', at(0, 0.45, 0.28), 0.1, 7);
+    const lift = random.range(0.1, 0.5);
+    for (const [side, reach, rise] of [
+        [1, 0.95, lift],
+        [-1, 0.45, -0.15],
+    ] as const) {
+        const shoulder = at(side * 0.2, 0.26, 0.16);
+        const elbow = at(side * 0.3, 0.2 + rise * 0.4, 0.2 + reach * 0.5);
+        const hand = at(side * 0.2, 0.3 + rise, 0.2 + reach);
+        mesh.taperedTube('hellBone', shoulder, elbow, [0.055, 0.04], 5);
+        mesh.taperedTube('hellBone', elbow, hand, [0.04, 0.03], 5);
+        for (let finger = 0; finger < 4; finger++) {
+            const spread = (finger - 1.5) * 0.035;
+            const [hx, hy, hz] = hand;
+            mesh.tube(
+                'hellBone',
+                hand,
+                [hx + ux * 0.1 + tx * spread, hy + 0.04 + (finger % 2) * 0.02, hz + uz * 0.1 + tz * spread],
+                0.01,
+                4,
+            );
+        }
+    }
+};
+
+/** A few sets of long scratches clawed into the rock at `spot`, four to a set. */
+export const addScratches = (context: ChunkContext, { position, normal }: RockSpot): void => {
+    const { mesh, random } = context;
+    const out = Math.hypot(normal[0], normal[2]) || 1;
+    const [ux, uz] = [normal[0] / out, normal[2] / out];
+    const [tx, tz] = [-uz, ux];
+    const [x, y, z] = position;
+    const length = random.range(0.4, 0.8);
+    const slant = random.range(-0.25, 0.25);
+    for (let mark = 0; mark < 4; mark++) {
+        const along = (mark - 1.5) * 0.07;
+        const [sx, sz] = [x + tx * along + ux * 0.03, z + tz * along + uz * 0.03];
+        mesh.tube('hellBone', [sx, y, sz], [sx + tx * slant * length, y - length, sz + tz * slant * length], 0.006, 3);
+    }
+};
+
+/** A crack of glowing rock at `spot`, wandering down the wall, its heat lighting the stone round it. */
+export const addLavaSeam = (context: ChunkContext, { position, normal }: RockSpot, length = 1.2): void => {
+    const { random } = context;
+    const out = Math.hypot(normal[0], normal[2]) || 1;
+    const [ux, uz] = [normal[0] / out, normal[2] / out];
+    const [tx, tz] = [-uz, ux];
+    const [x, y, z] = position;
+    const steps = 5;
+    const point = (step: number, wobble: number): Vec3 => [
+        x + tx * wobble + ux * 0.05,
+        y - (step / steps) * length,
+        z + tz * wobble + uz * 0.05,
+    ];
+    addGlow(
+        context,
+        'lavaSeam',
+        { behavior: fire, lightPosition: [x + ux * 0.4, y - length * 0.4, z + uz * 0.4], candela: 8 },
+        (slot) => {
+            let before = point(0, 0);
+            for (let step = 1; step <= steps; step++) {
+                const next = point(step, random.range(-0.14, 0.14));
+                context.mesh.tube(slot, before, next, 0.028 * (1 - step / (steps * 1.4)), 4);
+                before = next;
+            }
+        },
+    );
+};
+
+/**
+ * A great door of black iron in the rock at `spot`, `[width, height]` across, between posts of stone and
+ * under a lintel, bound in bands and studded, with a crack of red light between its leaves.
+ */
+export const addIronDoor = (context: ChunkContext, { position, normal }: RockSpot, [width, height]: Vec2): void => {
+    const { mesh } = context;
+    const out = Math.hypot(normal[0], normal[2]) || 1;
+    const [ux, uz] = [normal[0] / out, normal[2] / out];
+    const [tx, tz] = [-uz, ux];
+    const [x, , z] = position;
+    const turn = -Math.atan2(tz, tx);
+    const at = (along: number, up: number, away: number): Vec3 => [
+        x + tx * along + ux * away,
+        up,
+        z + tz * along + uz * away,
+    ];
+    const slab = (
+        along: number,
+        up: number,
+        away: number,
+        size: Vec3,
+        material: 'hellIron' | 'hellBasaltRed' | 'lavaSeam',
+    ) => mesh.orientedBox(material, at(along, up, away), size, [0, turn, 0]);
+    for (const side of [-1, 1]) {
+        slab(side * (width / 2 + 0.3), height / 2, 0.25, [0.6, height + 0.4, 0.6], 'hellBasaltRed');
+        slab(side * (width / 4 + 0.02), height / 2, 0.12, [width / 2 - 0.04, height, 0.14], 'hellIron');
+        for (let band = 1; band <= 5; band++)
+            slab(side * (width / 4), (band / 6) * height, 0.2, [width / 2 - 0.02, 0.2, 0.06], 'hellIron');
+        mesh.torus('hellIron', at(side * 0.55, height * 0.45, 0.24), 0.2, 0.025, { axis: 'z', turn: -turn });
+    }
+    slab(0, height + 0.3, 0.25, [width + 1.5, 0.7, 0.7], 'hellBasaltRed');
+    addGlow(context, 'lavaSeam', { behavior: fire, lightPosition: at(0, 1.4, 1.2), candela: 24 }, (slot) =>
+        mesh.orientedBox(slot, at(0, height / 2, 0.19), [0.05, height - 0.1, 0.02], [0, turn, 0]),
+    );
+};

@@ -16,10 +16,14 @@ import {
     cellWall,
     coldBulb,
     cornersOf,
+    endlessDepth,
     guardRim,
     hangingCables,
     highCells,
+    openingRandom,
+    openOntoStructure,
     outsideOf,
+    overOpening,
     railing,
     rectFaces,
     slungCable,
@@ -86,32 +90,36 @@ const addPier = (context: ChunkContext, rect: Rect, height: number): void => {
     context.placement.reserve(expandRect(plinth, 0.2));
 };
 
-/** `cableCount` cables hanging into `area` from the ceiling, lost in the haze long before they end. */
-const dropCables = (context: ChunkContext, area: Rect, lowest: number): void => {
-    hangingCables(context, area, context.random.integer(3, 5), lowest);
+/** Cables hanging into `area` from `top`, lost in the haze long before they end. */
+const dropCables = (context: ChunkContext, area: Rect, lowest: number, top: number): void => {
+    hangingCables(context, area, context.random.integer(3, 5), lowest, top);
 };
 
 /**
- * A slot of a chasm `depth` deep, falling from the floor to a pale glow at its foot: pocked walls, a
- * guard along its rim (but over `gaps`, where bridges cross it) and nothing to land on that anyone
- * could reach.
+ * A slot of a chasm falling from the floor `depth` metres to a pale glow at its foot, or, `endless`, down out
+ * of sight into the storeys of the structure below: pocked walls, a guard along its rim (but over `gaps`,
+ * where bridges cross it) and nothing to land on that anyone could reach.
  */
 export const addChasm = (
     context: ChunkContext,
     rect: Rect,
-    depth: number,
+    depth: number | 'endless',
     gaps: Partial<Record<Side, Vec2[]>>,
 ): void => {
     const { mesh } = context;
     context.floorHoles.push(rect);
     context.placement.reserve(expandRect(rect, 0.4));
     const outline = cornersOf(rect);
-    mesh.wall('megaPanel', outline, [-depth, 0], signedArea(outline) > 0 ? 1 : -1, { closed: true });
-    const [x, z] = [(rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2];
-    addGlow(context, 'chasmGlow', { lightPosition: [x, 3 - depth, z], candela: 46 }, (slot) =>
-        mesh.level(slot, rect, -depth),
-    );
-    for (const face of rectFaces(rect, 'in')) cellFace(context, face, [4 - depth, -1.2], 0.04);
+    const fall = depth === 'endless' ? endlessDepth : depth;
+    mesh.wall('megaPanel', outline, [-fall, 0], signedArea(outline) > 0 ? 1 : -1, { closed: true });
+    if (depth !== 'endless') {
+        const [x, z] = [(rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2];
+        addGlow(context, 'chasmGlow', { lightPosition: [x, 3 - depth, z], candela: 46 }, (slot) =>
+            mesh.level(slot, rect, -depth),
+        );
+    }
+    const cellsTo = depth === 'endless' ? -30 : 4 - depth;
+    for (const face of rectFaces(rect, 'in')) cellFace(context, face, [cellsTo, -1.2], 0.04);
     guardRim(context, rect, 0, gaps);
 };
 
@@ -188,10 +196,11 @@ const archesOverChasm = (context: ChunkContext, frame: AxisFrame, slot: Rect, br
 };
 
 /**
- * A chasm splitting the hall along its length: a slot four or five metres wide and thirty deep between
- * walkways, its walls pocked with dark cells, a pale glow at the bottom of it. Segmental arches of dressed
- * blocks cross it at three heights, one thin bridge at the floor crosses it for those who need to,
- * and cables hang from a ceiling far overhead into the light below.
+ * A chasm splitting the hall along its length: a slot four or five metres wide between walkways, its walls
+ * pocked with dark cells, thirty deep to a pale glow, or falling on out of sight into the storeys of the
+ * structure below. Segmental arches of dressed blocks cross it at three heights, one thin bridge at the
+ * floor crosses it for those who need to, and cables hang into it from far overhead. Most often the roof is
+ * cut open over it too, onto the structure going on above.
  */
 const archChasm: Archetype = {
     zone: 'megastructure',
@@ -205,9 +214,13 @@ const archChasm: Archetype = {
         const middle = size / 2 + random.range(-0.8, 0.8);
         const depth = random.pick([32, 35]);
         const slot = chasmRoom(context, frame, middle, width);
+        const opening = openingRandom(context);
         if (slot) {
+            const open = opening.chance(0.7);
             const [low, high] = frame.axis === 'x' ? [slot.z0, slot.z1] : [slot.x0, slot.x1];
             const [from, to] = frame.axis === 'x' ? [slot.x0, slot.x1] : [slot.z0, slot.z1];
+            if (open) openOntoStructure(context, frame.rect([from - 1, to + 1], [low - 3.5, high + 3.5]));
+            const hungFrom = context.ceilingHeight + (open ? overOpening : 0);
             const at = random.range(from + 2.4, to - 2.4);
             const deck = frame.rect([at - 0.8, at + 0.8], [low - 0.9, high + 0.9]);
             const bridged = random.chance(0.8) && context.placement.isFree(deck, { ignoreDoorways: true });
@@ -215,7 +228,7 @@ const archChasm: Archetype = {
             addChasm(
                 context,
                 slot,
-                depth,
+                opening.chance(0.6) ? 'endless' : depth,
                 bridged ? { [frame.acrossSides[0]]: [gap], [frame.acrossSides[1]]: [gap] } : {},
             );
             if (bridged) {
@@ -225,10 +238,10 @@ const archChasm: Archetype = {
                 ]);
             }
             archesOverChasm(context, frame, slot, bridged ? at : null);
-            dropCables(context, expandRect(slot, -0.5), 6 - depth);
+            dropCables(context, expandRect(slot, -0.5), 6 - depth, hungFrom);
             for (let bulb = 0; bulb < 3; bulb++) {
                 const [x, z] = frame.point(random.range(from + 0.6, to - 0.6), random.pick([low - 1.6, high + 1.6]));
-                coldBulb(context, [x, random.range(3.4, 4.6), z], context.ceilingHeight);
+                coldBulb(context, [x, random.range(3.4, 4.6), z], hungFrom);
             }
         }
         highCells(context);
@@ -365,7 +378,7 @@ const rooftopSea: Archetype = {
         context.floorHoles.push(hole);
         context.placement.reserve(expandRect(hole, 0.3));
         const outline = cornersOf(hole);
-        mesh.wall('megaPanel', outline, [-60, 0], signedArea(outline) > 0 ? 1 : -1, { closed: true });
+        mesh.wall('megaPanel', outline, [-endlessDepth, 0], signedArea(outline) > 0 ? 1 : -1, { closed: true });
         for (const face of rectFaces(hole, 'in')) windowFace(context, face, [-2.4, -24], 0.06);
         guardAround({ u0: 0, v0: 0, u1: span, v1: span }, { u0: [toRim], u1: [fromFar] });
         for (const island of [big, stepping, far]) {
@@ -449,8 +462,8 @@ const stackedWall = (context: ChunkContext, side: Side, bottom: number): void =>
 };
 
 /**
- * A hall so tall that the roof is a rumour, with one square opening in it and a column of pale light
- * falling the whole height of the dark onto a bright patch of floor. The walls are stacked blocks with deep recesses
+ * A hall so tall that the roof is a rumour, with one square opening in it onto the storeys above, and a
+ * column of pale light falling the whole height of the dark onto a bright patch of floor. The walls are stacked blocks with deep recesses
  * and balconies well above reach, four piers stand round the light, and the floor is empty but for what
  * the builders left.
  */
@@ -467,6 +480,7 @@ const lightWell: Archetype = {
             sunbeam: false,
             shaftHeight: 3.5,
             mullionSpacing: 20,
+            open: true,
         });
         addLightCone(context, [cx, context.ceilingHeight, cz], half * 0.82, {
             material: 'wellShaft',
@@ -559,6 +573,7 @@ const addMonolith = (context: ChunkContext, footprint: Rect, top: number): void 
  * A city inside the building: four to six monoliths of different footprints from floor to ceiling, alleys two
  * or three metres wide between them and a ring of street round the lot, every face pocked with cells
  * a few of which are lit, cables slung across the gaps and a cold bulb or two hung over the crossings.
+ * More often than not the roof over the lot is gone, and the structure goes on above the monoliths' tops.
  */
 const monolithStreet: Archetype = {
     zone: 'megastructure',
@@ -579,7 +594,13 @@ const monolithStreet: Archetype = {
                 blocks.push({ x0, z0, x1, z1 });
         }
         context.placement.reserve({ x0: ring, z0: ring, x1: size - ring, z1: size - ring });
-        for (const block of blocks) addMonolith(context, block, context.ceilingHeight - random.pick([0, 0, 0, 5, 10]));
+        const open = openingRandom(context).chance(0.6);
+        for (const block of blocks) {
+            const below = random.pick([0, 0, 0, 5, 10]);
+            addMonolith(context, block, context.ceilingHeight - (open ? below + 3 : below));
+        }
+        if (open) openOntoStructure(context, rectOf(ring / 2, ring / 2, size - ring / 2, size - ring / 2));
+        const hungFrom = context.ceilingHeight + (open ? overOpening : 0);
 
         const lane = (west[1] + east[0]) / 2;
         for (let cable = random.integer(3, 5); cable > 0; cable--) {
@@ -593,8 +614,8 @@ const monolithStreet: Archetype = {
                 0.05,
             );
         }
-        for (const z of [ring / 2, size - ring / 2]) coldBulb(context, [lane, 3.6, z], context.ceilingHeight);
-        hangingCables(context, { x0: 1, z0: 1, x1: size - 1, z1: size - 1 }, random.integer(2, 4), 4);
+        for (const z of [ring / 2, size - ring / 2]) coldBulb(context, [lane, 3.6, z], hungFrom);
+        hangingCables(context, { x0: 1, z0: 1, x1: size - 1, z1: size - 1 }, random.integer(2, 4), 4, hungFrom);
         highCells(context);
     },
 };

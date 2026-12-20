@@ -646,6 +646,7 @@ export const addForestTent = (context: ChunkContext, placement: PropPlacement): 
 export const addReeds = (context: ChunkContext, placement: PropPlacement): void =>
     addNatural(context, placement, 'plant', () => {
         const { mesh, random } = context;
+        context.addEmitter('reeds', [0, 0.3, 0]);
         const cotton = random.chance(0.3);
         for (let stem = random.integer(8, 16); stem > 0; stem--) {
             const [x, z] = [random.range(-0.3, 0.3), random.range(-0.3, 0.3)];

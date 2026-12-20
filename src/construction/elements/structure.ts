@@ -230,6 +230,8 @@ export type SkylightOptions = {
     sunbeam?: boolean;
     /** The beam's material: sunlight unless given, such as moonlight. */
     beam?: MaterialKey;
+    /** Nothing over the shaft, so whatever stands above it shows through rather than the sky's glow. */
+    open?: boolean;
 };
 
 /**
@@ -253,7 +255,7 @@ export const addSkylight = (context: ChunkContext, rect: Rect, options: Skylight
         [axisQuad('x', x1, min, max), [-1, 0, 0]],
     ];
     for (const [corners, normal] of shaftWalls) mesh.quad('plaster', corners, normal);
-    mesh.level('sky', rect, top, 'down');
+    if (!options.open) mesh.level('sky', rect, top, 'down');
     const barHeight = bottom + (top - bottom) * 0.55;
     const columns = Math.max(1, Math.round((x1 - x0) / spacing));
     const rows = Math.max(1, Math.round((z1 - z0) / spacing));
@@ -312,6 +314,7 @@ export const addFountain = (context: ChunkContext, center: Vec2, radius: number)
     const { rimHeight, waterLevel } = worldConfig.fountain;
     const wall = 0.28;
     const { mesh } = context;
+    context.addEmitter('fountain', [center[0], 1.2, center[1]]);
     mesh.ring('coping', center, radius, [0, rimHeight], 'outward');
     mesh.ring('fountainTile', center, radius - wall, [0.05, rimHeight], 'inward');
     mesh.disc('coping', center, [radius - wall, radius], rimHeight);

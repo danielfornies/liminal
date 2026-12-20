@@ -2,13 +2,52 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { wallFacePoint } from '../../construction/edgeFrame';
 import { addBulb, type FixtureState } from '../../construction/elements/lighting';
 import { addEdgeGuard, type GuardOptions } from '../../construction/elements/organic';
+import { signedArea } from '../../construction/MeshBatcher';
 import { edgeOpeningTop } from '../../construction/walls';
+import { hash, SeededRandom } from '../../shared/random';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { fixtureState, solidSides } from './recipes';
 
 export const guard = { style: 'seamed', material: 'megaConcrete' } as const;
 export const railing = { style: 'railing', material: 'metalDark', height: 1.05 } as const;
+
+/**
+ * How far down the walls of a void with no bottom go: far enough that the haze closes over them and the
+ * structure beyond (`Atmosphere.beyond`) carries on below.
+ */
+export const endlessDepth = 60;
+
+/**
+ * How thick the slab over a hall is where an opening is cut through it. Above an opening there is nothing
+ * but the structure going on overhead, storey after storey, into the haze.
+ */
+const roofSlab = 2.4;
+
+/** A stream of its own for where a room opens onto the structure beyond, so the room's own draws stay as they were. */
+export const openingRandom = (context: ChunkContext): SeededRandom => {
+    const { worldSeed, coordinates, record } = context.info;
+    return new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'beyond'));
+};
+
+/** How far over the roof the cables hung through an opening onto the structure come from: well out of sight. */
+export const overOpening = 60;
+
+/** An opening cut through the slab over the hall at `rect`, with the storeys of the structure going on above it. */
+export const openOntoStructure = (context: ChunkContext, rect: Rect): void => {
+    const { ceilingHeight } = context;
+    context.ceilingHoles.push(rect);
+    const outline = cornersOf(rect);
+    context.mesh.wall(
+        'megaConcrete',
+        outline,
+        [ceilingHeight, ceilingHeight + roofSlab],
+        signedArea(outline) > 0 ? 1 : -1,
+        {
+            closed: true,
+        },
+    );
+};
 
 /** A cold bulb somewhere in the structure, more likely dead or failing than not. */
 export const coldBulb = (
@@ -94,14 +133,20 @@ export const cellWalls = (context: ChunkContext, bottom = 4.4): void => {
     for (const side of solidSides(context)) towerFace(context, side, [bottom, context.ceilingHeight - 1]);
 };
 
-/** Cables hanging from the dark overhead, down to `lowest` or a little above it, slightly askew. */
-export const hangingCables = (context: ChunkContext, area: Rect, count: number, lowest: number): void => {
-    const { random, mesh, ceilingHeight } = context;
+/** Cables hanging from the dark overhead at `top`, down to `lowest` or a little above it, slightly askew. */
+export const hangingCables = (
+    context: ChunkContext,
+    area: Rect,
+    count: number,
+    lowest: number,
+    top = context.ceilingHeight,
+): void => {
+    const { random, mesh } = context;
     for (let cable = 0; cable < count; cable++) {
         const [x, z] = [random.range(area.x0, area.x1), random.range(area.z0, area.z1)];
         const bottom = lowest + random.range(0, 5);
         const drift: Vec2 = [random.range(-0.6, 0.6), random.range(-0.6, 0.6)];
-        mesh.tube('cable', [x, ceilingHeight, z], [x + drift[0], bottom, z + drift[1]], random.range(0.03, 0.11), 5);
+        mesh.tube('cable', [x, top, z], [x + drift[0], bottom, z + drift[1]], random.range(0.03, 0.11), 5);
     }
 };
 

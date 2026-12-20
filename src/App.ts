@@ -10,6 +10,7 @@ import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
 import { moodOf } from './design/moods';
 import { musicMoments } from './design/music';
+import { beatPlaceOf } from './design/nightlifeBeat';
 import type { OddityId } from './design/oddities';
 import { type Dream, defaultDream, defaultPreset, stepId } from './design/presets';
 import { type Programme, programmeOf, sampleConfig } from './design/samples';
@@ -44,12 +45,14 @@ import { SpotLights } from './rendering/SpotLights';
 import { WaterRipples } from './rendering/WaterRipples';
 import type { Strike } from './rendering/weather/Lightning';
 import type { SteamingPool } from './rendering/weather/PoolMist';
+import { swingTilt } from './rendering/weather/swing';
 import { WeatherRig } from './rendering/weather/WeatherRig';
 import { dampFactor } from './shared/math';
 import { hash, randomSeed, SeededRandom, seedFromText } from './shared/random';
 import type { Door } from './types/doors';
 import type { Vec2, Vec3 } from './types/geometry';
-import type { SoundEmitter } from './types/samples';
+import type { Hang } from './types/lights';
+import type { EmitterKind, SoundEmitter } from './types/samples';
 import type { WeatherState } from './types/weather';
 import type { Bed, ChunkCoordinates, ChunkRecord, FootstepSurface, Spawn, Stance, ZoneId } from './types/world';
 import { ArchitectTools } from './ui/ArchitectTools';
@@ -590,6 +593,7 @@ export class App {
         const mood = moodOf(record);
         const standingStill = this.input.locked && this.player.speed < musicMoments.resting.stillSpeed;
         this.audio.update(zone, strangeness, mood, this.repose !== undefined || standingStill);
+        this.audio.hearBeat(beatPlaceOf(zone, record.archetype));
         const sky = this.weatherSpells.update(deltaSeconds, { zone: record.zone, archetype: record.archetype, mood });
         this.weatherState = sky.state;
         this.audio.emitters(this.heardEmitters(focus));
@@ -607,7 +611,7 @@ export class App {
         this.castersVersion = this.streamer.version;
         const atmosphereBudget = this.options.debugView ? Number.POSITIVE_INFINITY : 3;
         this.atmosphere.update(deltaSeconds, this.camera, atmosphereBudget, castersMoved, sky.traits);
-        this.lightLamps(focus);
+        this.lightLamps(focus, sky);
         this.stirWeather(deltaSeconds, sky, focus);
         this.checkExit(focus);
         this.followLevel(deltaSeconds);
@@ -640,15 +644,27 @@ export class App {
         this.audio.peal({ meters, pan, open: this.atmosphere.open });
     }
 
-    /** Lights the lamps and the shapes they throw near `focus`, dimmed where an uneasy moment cuts the power. */
-    private lightLamps(focus: Vec2): void {
+    /**
+     * Lights the lamps and the shapes they throw near `focus`, swinging those that hang in the wind under `sky`,
+     * dimmed where an uneasy moment cuts the power.
+     */
+    private lightLamps(focus: Vec2, sky: WeatherNow): void {
         const around = this.streamer.around(focus);
         const fixtures = around.flatMap((chunk) =>
             chunk.fixtures.map((fixture) => ({ fixture, seed: chunk.flickerSeed })),
         );
-        this.fixtureLights.update(this.camera.position, fixtures, this.seconds, (position) => this.powerAt(position));
+        const weather = {
+            seconds: this.seconds,
+            veer: sky.veer,
+            gustiness: sky.traits.gustiness,
+            wind: sky.traits.wind,
+        };
+        const swing = (hang: Hang) => swingTilt(hang, weather, this.atmosphere.windAt([hang.pivot[0], hang.pivot[2]]));
+        this.fixtureLights.update(this.camera.position, fixtures, this.seconds, swing, (position) =>
+            this.powerAt(position),
+        );
         const spots = around.flatMap((chunk) => chunk.spots.map((spot) => ({ spot, seed: chunk.flickerSeed })));
-        this.spotLights.update(this.camera.position, spots, this.seconds, this.uneaseEffects.power);
+        this.spotLights.update(this.camera.position, spots, this.seconds, swing, this.uneaseEffects.power);
     }
 
     /** The pools near `focus` whose places steam, and how thickly, nearest first. */
@@ -1039,8 +1055,8 @@ export class App {
     }
 
     /**
-     * The nearest of the gramophones, radios, televisions and statue groups sounding within earshot, each
-     * playing what its room's mood has it play.
+     * The nearest of the things sounding within earshot, each playing what its room's mood has it play, and
+     * no more of a kind than `sampleConfig.ofAKind`: the nearest frogs of a pond, not all of them.
      */
     private heardEmitters(focus: Vec2): HeardEmitter[] {
         const heard: HeardEmitter[] = [];
@@ -1063,7 +1079,15 @@ export class App {
                 heard.push({ key, kind: emitter.kind, programme, at: this.placeSound([x, z]), distance });
             }
         }
-        return heard.sort((a, b) => a.distance - b.distance).slice(0, sampleConfig.voices);
+        const counted = new Map<EmitterKind, number>();
+        const nearest = heard
+            .sort((a, b) => a.distance - b.distance)
+            .filter((each) => {
+                const count = (counted.get(each.kind) ?? 0) + 1;
+                counted.set(each.kind, count);
+                return count <= sampleConfig.ofAKind;
+            });
+        return nearest.slice(0, sampleConfig.voices);
     }
 
     /** How a sound at `at` reaches the player: panned to the side it is on, quieter the further it is. */

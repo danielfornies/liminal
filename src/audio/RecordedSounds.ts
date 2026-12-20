@@ -1,8 +1,10 @@
-import type { SampleId } from '../design/sampleLibrary';
-import { type Programme, presenceOf, sampleConfig, samplesFor } from '../design/samples';
+import { loopPadding, type SampleId } from '../design/sampleLibrary';
+import { type DistantSounds, type Programme, presenceOf, sampleConfig, samplesFor } from '../design/samples';
 import { clamp, lerp } from '../shared/math';
+import { typedEntries } from '../shared/objects';
+import { randomSeed, SeededRandom } from '../shared/random';
 import type { Mood } from '../types/moods';
-import type { EmitterKind } from '../types/samples';
+import { type DistantBedKind, type DistantCallKind, distantBedKinds, type EmitterKind } from '../types/samples';
 import type { ZoneId } from '../types/world';
 import { filter, gain, type NoiseBank } from './soundBeds';
 import { aroundTheHead, nextInterval, type Output, type Placement } from './soundEvents';
@@ -22,16 +24,12 @@ type EmitterVoice = {
     stop: () => void;
 };
 
-/** The bed of distant birds: which recording, and how loud. */
-type BirdBed = { id: SampleId; level: GainNode; stop: () => void };
-
-/**
- * AAC files open with a little silence the encoder primes itself with, and end padded with more. Loops skip
- * this much at either end, so a bed never drops out as it comes round.
- */
-const primingSeconds = 0.06;
+/** A bed heard far off: which recording, and how loud. */
+type DistantBed = { id: SampleId; level: GainNode; stop: () => void };
 
 const between = (low: number, high: number): number => lerp(low, high, Math.random());
+
+const anyOf = <T>(choices: readonly T[]): T => choices[Math.floor(Math.random() * choices.length)];
 
 const sourceOf = (id: SampleId): string => `${import.meta.env.BASE_URL}sounds/${id}.m4a`;
 
@@ -51,22 +49,29 @@ const crackleBuffer = (context: BaseAudioContext): AudioBuffer => {
 
 /**
  * The recorded sounds of `design/samples.ts`, as the place's mood lets them be heard: gramophones, radios
- * and televisions left playing, groups of statues murmuring like a crowd far off, whispers close by, and
- * birds in the distance. Each recording loads the first time it is wanted; until then it is not heard.
+ * and televisions left playing, groups of statues murmuring like a crowd far off, things in the room that
+ * run on their own, whispers close by, and what the zone hears far off. Each recording loads the first time
+ * it is wanted; until then it is not heard.
  */
 export class RecordedSounds {
     /** Through these everything here reaches the mix, so an uneasy hush drains it with the rest. */
     readonly buses: readonly GainNode[];
     private readonly room: GainNode;
-    private readonly open: GainNode;
+    private readonly far: GainNode;
+    private readonly calls: GainNode;
     private readonly buffers = new Map<SampleId, AudioBuffer>();
     private readonly asked = new Set<SampleId>();
     private readonly voices = new Map<string, EmitterVoice>();
     private crackle?: AudioBuffer;
-    private birds?: BirdBed;
-    private birdMood?: Mood;
-    /** The birds to crossfade to once their recording has loaded. */
-    private birdsWanted?: SampleId;
+    private readonly beds = new Map<DistantBedKind, DistantBed>();
+    /** The mood each bed last chose its recording for. */
+    private readonly bedMoods = new Map<DistantBedKind, Mood>();
+    /** The recordings to crossfade each bed to once they have loaded. */
+    private readonly bedsWanted = new Map<DistantBedKind, SampleId>();
+    private nextCall?: number;
+    /** The zone and mood the calls were last weighed for, and the odds of each call heard there. */
+    private callPlace?: string;
+    private callOdds: Partial<Record<DistantCallKind, number>> = {};
     private nextWhisper?: number;
     /** When the whisper now heard falls silent, in the context's seconds. */
     private whisperEnds = 0;
@@ -79,22 +84,24 @@ export class RecordedSounds {
         output: Output,
     ) {
         this.room = gain(context, 1);
-        this.open = gain(context, 1);
+        this.far = gain(context, 1);
+        this.calls = gain(context, 1);
         output(this.room, 0.8);
-        output(this.open, 0.15);
-        this.buses = [this.room, this.open];
+        output(this.far, 0.15);
+        output(this.calls, 1.5);
+        this.buses = [this.room, this.far, this.calls];
     }
 
     /**
      * How much the music should give way to what is heard here now, from 0 to 1: a whisper, or something
-     * playing near enough to listen to. The birds are a bed, and never count.
+     * playing near enough to listen to. What is heard far off never counts.
      */
     get presence(): number {
         const whispering = this.context.currentTime < this.whisperEnds ? sampleConfig.whisper.presence : 0;
         return Math.max(whispering, this.playing);
     }
 
-    /** Lets whispers come and the birds sing as the place's mood and zone have them. */
+    /** Lets whispers come, and what is heard far off, as the place's mood and zone have them. */
     update(zone: ZoneId, mood: Mood): void {
         const now = this.context.currentTime;
         const perSecond = sampleConfig.moods[mood].whispers / 60;
@@ -107,7 +114,9 @@ export class RecordedSounds {
             this.whisper(mood);
             this.nextWhisper = now + nextInterval(perSecond);
         }
-        this.singBirds(zone, mood);
+        const distant: DistantSounds = sampleConfig.distant.zones[zone];
+        this.hearBeds(distant, mood);
+        this.hearCalls(`${zone} ${mood}`, distant, mood);
     }
 
     /** Plays what is sounding within earshot, fading in what has come into reach and out what has left it. */
@@ -159,14 +168,14 @@ export class RecordedSounds {
         const source = context.createBufferSource();
         source.buffer = buffer;
         source.loop = true;
-        source.loopStart = primingSeconds;
-        source.loopEnd = buffer.duration - primingSeconds;
+        source.loopStart = loopPadding;
+        source.loopEnd = buffer.duration - loopPadding;
         const speed = 1 - sampleConfig.warp.slowest * warp;
         source.playbackRate.value = speed;
         const wobble = context.createOscillator();
         wobble.frequency.value = between(0.3, 0.7);
         wobble.connect(gain(context, speed * sampleConfig.warp.waver * warp)).connect(source.playbackRate);
-        source.start(0, between(primingSeconds, buffer.duration - primingSeconds));
+        source.start(0, between(loopPadding, buffer.duration - loopPadding));
         wobble.start();
         const stop = () => {
             source.stop();
@@ -226,7 +235,7 @@ export class RecordedSounds {
         const { context } = this;
         const now = context.currentTime;
         const { level, seconds, distance } = sampleConfig.whisper;
-        const length = Math.min(buffer.duration - 2 * primingSeconds, between(seconds[0], seconds[1]));
+        const length = Math.min(buffer.duration - 2 * loopPadding, between(seconds[0], seconds[1]));
         const source = context.createBufferSource();
         source.buffer = buffer;
         source.playbackRate.value = 1 - sampleConfig.warp.slowest * sampleConfig.moods[mood].warp * Math.random();
@@ -239,48 +248,105 @@ export class RecordedSounds {
             .connect(envelope)
             .connect(aroundTheHead(context, between(-Math.PI, Math.PI), between(-0.1, 0.25)))
             .connect(this.room);
-        source.start(now, between(primingSeconds, buffer.duration - length - primingSeconds), length + 0.5);
+        source.start(now, between(loopPadding, buffer.duration - length - loopPadding), length + 0.5);
         this.whisperEnds = Math.max(this.whisperEnds, now + length);
     }
 
     /**
-     * Keeps the distant birds as loud as the zone and the mood have them, crossfading to other birds when
-     * the mood no longer suits those singing: crows where it darkens, songbirds where it lifts.
+     * Keeps each bed heard far off as loud as the zone has it, the birds as loud again as the mood has them.
+     * A bed crossfades to another recording of its kind when the mood no longer suits the one playing: crows
+     * where it darkens, songbirds where it lifts. A bed the zone does not hear fades away.
      */
-    private singBirds(zone: ZoneId, mood: Mood): void {
+    private hearBeds(distant: DistantSounds, mood: Mood): void {
         const now = this.context.currentTime;
-        const { level, zones: zoneBirds } = sampleConfig.birds;
-        const loudness = level * zoneBirds[zone] * sampleConfig.moods[mood].birds;
-        if (mood !== this.birdMood && loudness > 0) {
-            this.birdMood = mood;
-            const suited = samplesFor('birds', mood);
-            if (!this.birds || !suited.includes(this.birds.id))
-                this.birdsWanted = suited[Math.floor(Math.random() * suited.length)];
+        const { bedLevel } = sampleConfig.distant;
+        for (const kind of distantBedKinds) {
+            const birds = kind === 'birds' ? sampleConfig.moods[mood].birds : 1;
+            const loudness = bedLevel * (distant.beds[kind] ?? 0) * birds;
+            const playing = this.beds.get(kind);
+            if (loudness <= 0) {
+                if (playing) this.fadeBed(kind, playing);
+                this.bedMoods.delete(kind);
+                this.bedsWanted.delete(kind);
+                continue;
+            }
+            if (mood !== this.bedMoods.get(kind)) {
+                this.bedMoods.set(kind, mood);
+                const suited = samplesFor(kind, mood);
+                if (suited.length > 0 && !(playing && suited.includes(playing.id)))
+                    this.bedsWanted.set(kind, anyOf(suited));
+            }
+            const wantedId = this.bedsWanted.get(kind);
+            const wanted = wantedId && this.buffer(wantedId);
+            if (wantedId && wanted) {
+                if (playing) this.fadeBed(kind, playing);
+                this.beds.set(kind, this.startBed(kind, wantedId, wanted));
+                this.bedsWanted.delete(kind);
+            }
+            this.beds.get(kind)?.level.gain.setTargetAtTime(loudness, now, 2);
         }
-        const wanted = this.birdsWanted && this.buffer(this.birdsWanted);
-        if (this.birdsWanted && wanted) {
-            this.fadeBirds(now);
-            this.birds = this.startBirds(this.birdsWanted, wanted);
-            this.birdsWanted = undefined;
-        }
-        if (!this.birds) return;
-
-        this.birds.level.gain.setTargetAtTime(loudness, now, 2);
     }
 
-    private startBirds(id: SampleId, buffer: AudioBuffer): BirdBed {
+    private startBed(kind: DistantBedKind, id: SampleId, buffer: AudioBuffer): DistantBed {
         const { source, stop } = this.play(buffer, 0);
         const level = gain(this.context, 0);
-        source.connect(level).connect(this.open);
+        source.connect(filter(this.context, 'lowpass', sampleConfig.distant.bedBands[kind])).connect(level);
+        level.connect(this.far);
         return { id, level, stop };
     }
 
-    private fadeBirds(now: number): void {
-        const fading = this.birds;
-        if (!fading) return;
+    private fadeBed(kind: DistantBedKind, bed: DistantBed): void {
+        bed.level.gain.setTargetAtTime(0, this.context.currentTime, 1.5);
+        window.setTimeout(bed.stop, 8000);
+        if (this.beds.get(kind) === bed) this.beds.delete(kind);
+    }
 
-        fading.level.gain.setTargetAtTime(0, now, 1.5);
-        window.setTimeout(fading.stop, 8000);
-        this.birds = undefined;
+    /**
+     * Now and then, as many times a minute as the zone has it, something far off: one of the calls the zone
+     * hears that has a recording suited to the mood. `place` names the zone and the mood; as it changes, the
+     * calls it hears load ahead.
+     */
+    private hearCalls(place: string, distant: DistantSounds, mood: Mood): void {
+        if (place !== this.callPlace) {
+            this.callPlace = place;
+            this.callOdds = {};
+            for (const [kind, odds] of typedEntries(distant.calls)) {
+                const suited = samplesFor(kind, mood);
+                if (suited.length === 0) continue;
+
+                this.callOdds[kind] = odds;
+                for (const id of suited) this.buffer(id);
+            }
+        }
+        const now = this.context.currentTime;
+        const perSecond = distant.callsPerMinute / 60;
+        if (perSecond <= 0 || Object.keys(this.callOdds).length === 0) {
+            this.nextCall = undefined;
+            return;
+        }
+        if (this.nextCall === undefined) this.nextCall = now + nextInterval(perSecond);
+        if (now < this.nextCall) return;
+
+        this.nextCall = now + nextInterval(perSecond);
+        this.call(anyOf(samplesFor(new SeededRandom(randomSeed()).weighted(this.callOdds), mood)));
+    }
+
+    /** One call from somewhere around, at a distance between its nearest and its farthest. */
+    private call(id: SampleId): void {
+        const buffer = this.buffer(id);
+        if (!buffer) return;
+
+        const { context } = this;
+        const { level, faintest, hertz } = sampleConfig.distant.call;
+        const away = Math.random();
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        source.playbackRate.value = between(0.95, 1.04);
+        source
+            .connect(filter(context, 'lowpass', lerp(hertz[0], hertz[1], away)))
+            .connect(gain(context, level * lerp(1, faintest, away)))
+            .connect(aroundTheHead(context, between(-Math.PI, Math.PI), between(0, 0.2)))
+            .connect(this.calls);
+        source.start();
     }
 }

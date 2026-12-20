@@ -1,3 +1,4 @@
+import { isLand } from '../design/elevation';
 import { openingConfig, worldConfig } from '../design/worldConfig';
 import { zones } from '../design/zones';
 import { type MaterialKey, repeatMetersOf } from '../materials/materialCatalog';
@@ -652,7 +653,9 @@ export const buildEdgeWall = (context: ChunkContext, side: Side): void => {
         ...(jambRadius > 0 ? { jambs: { radius: jambRadius, faces: [edgeRoomFace[side]] } } : {}),
     });
     buildWallBelowFloor(context, side, foot);
-    if (span && Math.abs(level) > 0.05) {
+    // Between two stretches of open ground the opening sits below the ground, which runs on through it.
+    const groundThrough = !!context.info.ground && isLand(context.info.edges[side].neighbor.zone);
+    if (span && Math.abs(level) > 0.05 && !groundThrough) {
         // The floor through the depth of a raised or sunk opening, between the neighbour's floor and the stair.
         const [a, b] = [
             wallFacePoint(side, span[0], 0, -worldConfig.wallHalfThickness),

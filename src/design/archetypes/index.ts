@@ -17,13 +17,19 @@ import { bedroomArchetypes } from './bedroom';
 import { brutalistArchetypes } from './brutalist';
 import { burrowArchetypes } from './burrows';
 import { canyonArchetypes } from './canyon';
+import { catacombsArchetypes } from './catacombs';
+import { cathedralArchetypes } from './cathedral';
 import { caveArchetypes } from './cave';
+import { celestialArchetypes } from './celestial';
+import { cemeteryArchetypes } from './cemetery';
+import { clubArchetypes } from './club';
 import { desertArchetypes } from './desert';
 import { exitArchetypes } from './exit';
 import { fairArchetypes } from './fair';
 import { fieldArchetypes } from './field';
 import { forestArchetypes } from './forest';
 import { furnitureStoreArchetypes } from './furnitureStore';
+import { hellArchetypes } from './hell';
 import { hotelArchetypes } from './hotel';
 import { houseArchetypes } from './house';
 import { climbToRaisedOpenings, levelArchetypes } from './levels';
@@ -47,7 +53,7 @@ import { sweepArchetypes } from './sweeps';
 /**
  * An archetype that first climbs to any raised opening it is not built to reach itself (see
  * {@link climbToRaisedOpenings}), and once its room is built, raises its zone's order along a hall's walls
- * (see {@link raiseWallOrder}), now and then raises a dais on its floor (see {@link raiseDais}), lets its
+ * (see {@link raiseWallOrder}), raises a dais where one belongs (see {@link raiseDais}), lets its
  * zone dress it (see {@link dressRoom}), leaves things on its furniture's tops (see {@link leaveThingsBehind}),
  * on open land lets the ground grow grass and moss (see {@link coverGround}), and where the world frays lets
  * nature grow into it (see {@link overgrowRoom}).
@@ -111,6 +117,12 @@ export const archetypes = dressed({
     ...exitArchetypes,
     ...bedroomArchetypes,
     ...houseArchetypes,
+    ...cathedralArchetypes,
+    ...celestialArchetypes,
+    ...catacombsArchetypes,
+    ...cemeteryArchetypes,
+    ...hellArchetypes,
+    ...clubArchetypes,
 } satisfies Record<string, Archetype>);
 
 export type ArchetypeId = keyof typeof archetypes;

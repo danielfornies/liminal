@@ -33,6 +33,9 @@ directory holds the pieces it is made from.
   signature is `(context, placement: PropPlacement, …options)`.
 - **Name materials by `MaterialKey`.** Each chunk merges into one mesh per material, so draw calls stay low
   however cluttered a room gets.
+- **Hang a lamp from its hook.** `context.hanging({ pivot, length }, draw)` draws a lamp that swings in the
+  wind, with the lights and cones it adds. Its parts go into a batch per material of their own, each vertex
+  carrying the hook. `addBulb` with a `cableTop` and `addPendant` already hang theirs.
 - **Scale curves with the quality.** `MeshBatcher` scales its curve segments by the quality preset's
   `geometryDetail`, and caches prepared shapes, since rooms repeat the same chair or cabinet dozens of times.
   Use its primitives instead of building `BufferGeometry` by hand. Bark, boughs, rock and moss draw no finer
@@ -51,9 +54,10 @@ directory holds the pieces it is made from.
   behind them. `addBoxCollider` is for furniture. A collider may carry a span `{ bottom, top }`, so it stops
   only bodies at its height.
 - **Mark what may sound.** A prop that may be heard calls `context.addEmitter`: a gramophone, a radio, a
-  television that is on, or a statue. Statues sound only in groups, which `contents()` forms. Whether
-  anything plays is decided at runtime (`audio/AGENTS.md` § Recorded sounds), so marking one draws nothing
-  from `random`.
+  television that is on, a statue, or a thing that runs on its own, such as a fountain, a boiler, a lit
+  arcade cabinet or a clock whose pendulum swings. Statues sound only in groups, which `contents()` forms.
+  Whether anything plays is decided at runtime (`audio/AGENTS.md` § Recorded sounds), so marking one draws
+  nothing from `random`.
 - **Keep what a chunk holds plain data.** A chunk's `ChunkInfo` and everything its `contents()` returns cross
   between threads, so they hold no functions and no class instances, short of `ground`, which the page
   makes again from the terrain. `tests/chunkWorker.test.ts` checks every archetype.
@@ -63,6 +67,9 @@ directory holds the pieces it is made from.
 - **The room checks are dealt out between files.** The runner gives each test file a core of its own, so
   `tests/archetypes.N.test.ts` each build every Nth group of rooms side by side. Add a file to split them
   further; `house.test.ts` checks the house and the bedroom.
+- **A change to a few recipes builds only their rooms.** `pnpm test:affected` names the recipe files a
+  change reaches in `ROOM_FILES` when it reaches nothing all rooms share. The suites that build every
+  archetype then take theirs from `tests/roomsUnderTest.ts`, and the oddity checks wait for the full run.
 
 ## Stand-ins in the distance
 
@@ -120,8 +127,12 @@ The orders:
 - `buttressed` (megastructure): colossal buttresses stepping back in three tiers, slit with seams of light.
 - `ribbed` (sewers): brick piers, and ribs across the vault from them.
 - `thermae` (spa, night pools): great blind arches with tiled lunettes between piers.
+- `gothic` (cathedral): pointed lancets of coloured glass between clustered shafts, ribs springing from them.
+- `aureate` (Golden Spires): slender white piers under gilt capitals either side of tall windows of pale cloud.
 
 `grandOrders.ts`, `concreteOrders.ts` and `vaultOrders.ts` draw them, each in the wall's own frame.
+
+`elements/sacred.ts` holds the cathedral's own pieces (clustered piers, arch ribs, pointed arcades, lanterns, rose windows), and `props/sacredProps.ts` its furniture and the spires' trees, altars and reliquaries.
 
 What the zone builds has its arrises rounded as `form.edgeRadius` asks, so a hall reads as soft plaster, worn
 stone or eased concrete rather than cut card:
@@ -172,6 +183,12 @@ The souk's and the town's houses are long abandoned: render flakes off, windows 
 from one hinge. The city's are lived in still: a light on here and there behind a curtain or a blind, and
 a lit shop lighting the pavement in front of it. A façade draws from a stream of its own, after the room is furnished. Anything jutting out goes only where
 the floor in front is free and the wall is not taken (`mountOnWall`). Nothing it adds collides.
+
+Indoors, things hang on the edge walls (`elements/wallDecor.ts`, `wallHangings.ts`, drawn with the parts in
+`hangingParts.ts`). **A hanging draws only inside the stretch of wall it takes** (`coverOf`), so the
+arrangements in `design/hangings.ts` can hang things a hand's breadth apart. `tests/wallDecor.test.ts`
+checks every kind, tilted and in its every form. A hanging from a nail turns about its middle when hung
+askew; one screwed to the wall (`fixed`) never does.
 
 Rooms are not limited to walls along the grid. `elements/` has the pieces for curves, diagonals and many
 levels:
@@ -298,6 +315,24 @@ Caves are hollowed out instead (`carveCave`, `elements/caveHollow.ts`):
   (`bedMeters`), level across chunk borders, so a lamp's light picks out its layers.
 - The rock is meshed from it on a lattice aligned to the world (`meshField`, `sculpt/surfaceNets.ts`). Two
   caves side by side shape their shared mouth from the edge alone, so their rock meets at the border.
+- A carved cave hands back `roofAt`, `wallSpots` and `wallAt`, the rock's surface straight behind a spot at
+  another height, which a sheet of lava pouring down a wall follows.
+- Hell's rock is carved the same way, and its lava lies in a fissure (`addFissure` with the `lava` material)
+  whose lip is a knee-high parapet that no one steps over, broken only where a bridge meets it. Its fires,
+  chains, cages, bones, stone figures and iron door are in `props/hellProps.ts`.
+
+## Ruins and graves
+
+- `elements/ruins.ts` builds broken Gothic masonry: `addRuinWall` lays a wall as bays (window, solid, door,
+  gap) with ragged tops and a collider for each standing bay, `addRuinArch` and `addRuinPier` stand alone,
+  and `addFallenMasonry` strews what fell. A room claims floor bay by bay, so a trail through it becomes a
+  breach.
+- The dead are in `props/catacombProps.ts` (candles, skulls, stacked bones, sarcophagi, ossuary arches and
+  chandeliers) and the graveyard in `props/graveProps.ts` (headstones, monuments, iron fences, yews, a
+  lych-gate, mausoleums, pews). A catacomb burns at most 11 candles a chunk (`candleBurns`, in
+  `design/archetypes/catacombKit.ts`), so its fire lights stay inside the budget.
+- An open grave and a family vault's pit are floor holes: a full-height collider closes each, so the pit floor
+  is never a floor the walkability check expects to reach.
 
 ## Daylight and lamps
 
@@ -367,3 +402,22 @@ and builds it:
 connecting rooms. `PlanFinish` sets the wall finish, door leaves and casings, and fire screens across long
 corridors. The archetype calls `layFloorPlan` and `buildFloorPlan`, then furnishes `openRooms(plan)` and
 lights the corridors, with helpers from `design/archetypes/planRecipes.ts`.
+
+## The club's lights and crowds
+
+The clubs' light moves by stepping, with no animated geometry (`props/clubProps.ts`). The behaviours in
+`types/lights.ts` do the work, and a slot per distinct step keeps a chunk to a few dozen draws:
+
+- **A chase or a sweep.** Fixtures or beams blink with phases a step apart, so a row of strobes chases down
+  a corridor (`addStrobe`, `clubBlink`) and a fan of lasers seems to sweep (`addLaserFan`, `LaserFan`). A
+  laser is a four-sided prism of a `volume` material, stopped where it meets a wall, the floor or the ceiling.
+  Fans share two periods and six steps, so beams of one colour batch together.
+- **A wander through colours.** Floor tiles, LED cells, moving heads and their pools of light step through
+  `clubColors`, each a few colours along from its neighbour (`clubCycle`, `addDiscoFloor`, `addLedWall`,
+  `addMovingHead`). A lit floor is at most twelve slots, whatever its size.
+- **Smoke.** `addSmokeBank` lays soft slabs of glowing air at a few heights, seen from below and above.
+
+Dancing crowds are statues in four poses (`dancingUp`, `dancingSway`, `dancingTwist` and `dancingHands` in
+`props/figures.ts`), cast in one pale material and meshed coarsely (`addFigure`'s `coarse`, about 1,500
+triangles a figure), so a crowd of twenty fits the budget. A hall scatters them with `dancersIn`, and the
+mirror maze stands a symmetric dancer either side of a slab as its reflection.

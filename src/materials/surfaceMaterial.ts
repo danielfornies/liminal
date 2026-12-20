@@ -49,12 +49,14 @@ import {
 } from 'three/webgpu';
 import { channels } from '../rendering/atmosphere/atmosphereBlend';
 import { reachIndexOf } from '../rendering/PointReach';
+import { hangingPosition } from '../rendering/weather/swing';
 import { windGustAt } from '../rendering/weather/wind';
 import type { StandardSpec } from './materialSpec';
 import { airChannel, applyAtmosphericFog, atmosphereLayer, sampleLightField } from './nodes/air';
 import { causticPattern } from './nodes/caustics';
 import { fanOpening } from './nodes/fan';
 import { grainOn } from './nodes/grain';
+import { type LavaFlow, lavaColor } from './nodes/lava';
 import { baseNormalOf, lightingContextOf, replaceNormal } from './nodes/lightingContext';
 import { nodeOf } from './nodes/nodeOf';
 import { solidPattern } from './nodes/solidPattern';
@@ -226,9 +228,13 @@ const setting = <TNodeType extends 'float' | 'color'>(
     material: Material | null = null,
 ) => nodeOf<TNodeType>(materialReference(`surfaceSettings.${name}`, type, material), `The surface's ${name}`);
 
-/** Which of the features a {@link Surface} can add a spec asks for: materials alike in these share a shader. */
-const programKeyOf = (spec: StandardSpec): string =>
+/**
+ * Which of the features a {@link Surface} can add a spec asks for, and whether it hangs: materials alike in
+ * these share a shader.
+ */
+const programKeyOf = (spec: StandardSpec, hanging: boolean): string =>
     [
+        hanging,
         spec.solid?.pattern ?? '',
         !!spec.translucency,
         !!spec.condensation,
@@ -257,13 +263,15 @@ class Surface {
     private finish: Finish | null = null;
     private solidMix: Node<'float'> | null = null;
 
+    /** `hanging`, it swings on the cable of a lamp (see `rendering/weather/swing.ts`). */
     constructor(
         private readonly spec: StandardSpec,
         private readonly shared: SharedUniforms,
+        private readonly hanging: boolean,
     ) {
         const { solid, translucency, condensation, reflection, caustics } = spec;
         this.settings = settingsOf(spec);
-        this.programKey = programKeyOf(spec);
+        this.programKey = programKeyOf(spec, hanging);
         this.solid = solid
             ? {
                   pattern: solid.pattern,
@@ -282,8 +290,9 @@ class Surface {
             : null;
     }
 
-    /** Where each vertex goes: leaves stir in the wind, toys ride the water. */
+    /** Where each vertex goes: hanging lamps swing, leaves stir in the wind, toys ride the water. */
     position(material: Material): Node<'vec3'> | null {
+        if (this.hanging) return hangingPosition(this.shared);
         if (this.spec.sway) return swaying(this.shared, setting('sway', 'float', material));
         if (this.spec.afloat) return afloat(this.shared);
         return null;
@@ -486,9 +495,9 @@ export class SurfaceMaterial extends MeshStandardNodeMaterial {
     /** What its shader reads of this material in particular. */
     readonly surfaceSettings: SurfaceSettings;
 
-    constructor(spec: StandardSpec, shared: SharedUniforms) {
+    constructor(spec: StandardSpec, shared: SharedUniforms, hanging = false) {
         super();
-        this.surface = new Surface(spec, shared);
+        this.surface = new Surface(spec, shared, hanging);
         this.surfaceSettings = this.surface.settings;
         this.positionNode = this.surface.position(this);
     }
@@ -524,9 +533,9 @@ export class PhysicalSurfaceMaterial extends MeshPhysicalNodeMaterial {
     /** What its shader reads of this material in particular. */
     readonly surfaceSettings: SurfaceSettings;
 
-    constructor(spec: StandardSpec, shared: SharedUniforms) {
+    constructor(spec: StandardSpec, shared: SharedUniforms, hanging = false) {
         super();
-        this.surface = new Surface(spec, shared);
+        this.surface = new Surface(spec, shared, hanging);
         this.surfaceSettings = this.surface.settings;
         this.positionNode = this.surface.position(this);
     }
@@ -572,23 +581,38 @@ type BasicParameters = ConstructorParameters<typeof MeshBasicNodeMaterial>[0];
 
 /**
  * An unlit surface of the world, such as a lamp's glowing shade, a window's daylight or a pool's water, in the
- * haze before it. A `fan` face turns its blades over its glow.
+ * haze before it. A `fan` face turns its blades over its glow; a `hanging` one swings on a lamp's cable;
+ * a `lava` one creeps and glows as molten rock.
  */
 export class HazedMaterial extends MeshBasicNodeMaterial {
+    private readonly fan: boolean;
+    private readonly hanging: boolean;
+    private readonly lava?: LavaFlow;
+
     constructor(
         private readonly shared: SharedUniforms,
         parameters: BasicParameters = {},
-        private readonly fan = false,
+        { fan = false, hanging = false, lava }: { fan?: boolean; hanging?: boolean; lava?: LavaFlow } = {},
     ) {
         super(parameters);
+        this.fan = fan;
+        this.hanging = hanging;
+        this.lava = lava;
+        if (hanging) this.positionNode = hangingPosition(shared);
     }
 
     customProgramCacheKey(): string {
-        return `${super.customProgramCacheKey()}:${this.fan ? 'fan' : ''}`;
+        return `${super.customProgramCacheKey()}:${this.fan ? 'fan' : ''}:${this.hanging ? 'hanging' : ''}:${this.lava ?? ''}`;
     }
 
     setupDiffuseColor(builder: NodeBuilder): void {
         super.setupDiffuseColor(builder);
+        if (this.lava) {
+            diffuseColor.assign(
+                vec4(lavaColor(this.shared, diffuseColor.rgb, positionWorld, this.lava), diffuseColor.a),
+            );
+            return;
+        }
         if (!this.fan) return;
 
         const offset = uv().sub(0.5).toVar();

@@ -34,10 +34,13 @@ line, never by a `grep` over its output.
 ```sh
 pnpm lint:fix                  # Biome: format, organise imports, lint
 pnpm type-check
-pnpm test:all                  # every suite; `pnpm ship` skips them for these same files
+pnpm test:affected             # the suites the diff reaches; every suite runs on GitHub on each push
 ```
 
 - `pnpm lint:fix` does not remove an unused import, which is an error. Remove it by hand.
+- `pnpm test:affected` runs only the test files that import what changed. When the diff reaches only some
+  recipe files, it builds only their rooms and skips the oddity checks. GitHub runs the rest after the
+  push, and `pnpm ship` will not deploy a commit that failed there. Its first line says which rooms it built.
 - Warnings never fail, but **warnings on lines you wrote are findings**: `noExcessiveLinesPerFunction`
   (50 lines), `noExcessiveCognitiveComplexity` (25), `noNonNullAssertion`, `noExplicitAny`.
 - A failing archetype or oddity check names its id. Rerun just it while fixing:

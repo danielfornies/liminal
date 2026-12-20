@@ -118,12 +118,18 @@ export const addNeonTube = (
     );
 };
 
-export type CurtainOptions = { material?: MaterialKey; rail?: MaterialKey; drawn?: number };
+export type CurtainOptions = {
+    material?: MaterialKey;
+    rail?: MaterialKey;
+    drawn?: number;
+    /** The window they hang round is already on the wall, so the wall is not claimed again. */
+    atWindow?: boolean;
+};
 
 /**
  * A pair of curtains hung from a rail either side of a window or a pane on the edge wall at `side`, drawn back
- * to `drawn` (0 closed, 1 wide open) of the way. None where the wall is already hung there. Returns whether they
- * went up.
+ * to `drawn` (0 closed, 1 wide open) of the way. None where the wall is already hung there, unless they hang
+ * round a window already put up. Returns whether they went up.
  */
 export const addCurtains = (
     context: ChunkContext,
@@ -135,7 +141,7 @@ export const addCurtains = (
     const [start, end] = along;
     const [bottom, top] = heights;
     const hung = [top + 0.12, Math.max(0.05, bottom - 0.5)] as const;
-    if (!context.mountOnWall(side, [start - 0.4, end + 0.4], [hung[1], hung[0]])) return false;
+    if (!options.atWindow && !context.mountOnWall(side, [start - 0.4, end + 0.4], [hung[1], hung[0]])) return false;
 
     const { mesh } = context;
     const cloth = options.material ?? 'velvet';

@@ -1,11 +1,12 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { otherAxis, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { addBacklitCeiling } from '../../construction/elements/backlit';
 import { addBulb, addPendant } from '../../construction/elements/lighting';
 import { polar } from '../../construction/elements/organic';
 import { addPool, addRoundPool, bathPoolFinishes } from '../../construction/elements/pool';
 import { addDome, addRoundRoom, openCeilingOverCircle } from '../../construction/elements/rotunda';
 import { addColumn, addSkylight } from '../../construction/elements/structure';
-import { addBarrelVault } from '../../construction/elements/vaults';
+import { addArcade, addBarrelVault } from '../../construction/elements/vaults';
 import { addBucket } from '../../construction/props/saunaProps';
 import {
     addBench,
@@ -38,7 +39,16 @@ import { facingAlong } from '../seating';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { decorateWalls, furnishWalls, loungerRow, maybeDaylight, placeAnimal } from './bathRecipes';
-import { axisFrame, gridCenters, nudged, preferredAxis, randomTurns, turnsToward } from './recipes';
+import {
+    type AxisFrame,
+    axisFrame,
+    gridCenters,
+    nudged,
+    preferredAxis,
+    randomTurns,
+    solidSides,
+    turnsToward,
+} from './recipes';
 
 /** Whether `rect` is free floor that nothing already stands on or needs kept open. */
 const isFree = (context: ChunkContext, rect: Rect): boolean =>
@@ -283,23 +293,56 @@ const mosaicBath: Archetype = {
 };
 
 /**
- * A Roman caldarium: a square pool under a barrel vault between marble columns, round basins in the walls with
- * water running into them, and tall windows of warm glass.
+ * A barrel vault down the middle of the room along `frame`, 6.8 m across, carried on a marble arcade under each
+ * side, with an aisle beyond each arcade. Returns false, and builds nothing, where a stair stands in the way.
+ */
+const addVaultOnArcades = (context: ChunkContext, frame: AxisFrame): boolean => {
+    const { size, ceilingHeight } = context;
+    const middle = size / 2;
+    const radius = 3.4;
+    if (!context.clearOfStairs(frame.rect([0, size], [middle - radius - 0.3, middle + radius + 0.3]))) return false;
+
+    const springing = ceilingHeight - radius;
+    addBarrelVault(context, frame.rect([0, size], [middle - radius, middle + radius]), frame.axis, {
+        springHeight: springing,
+        material: 'hammamPlaster',
+        capEnds: true,
+    });
+    // The arches crown under the vault's springing, so it rises from solid wall along the top of each arcade.
+    const bays = 5;
+    const pierWidth = 0.6;
+    const archRadius = (size / bays - pierWidth) / 2;
+    for (const across of [middle - radius, middle + radius])
+        addArcade(context, frame.point(0, across), frame.point(size, across), {
+            bays,
+            pierWidth,
+            springHeight: springing - archRadius - 0.2,
+            top: ceilingHeight,
+            thickness: 0.4,
+            material: 'marbleWhite',
+        });
+    return true;
+};
+
+/**
+ * A Roman caldarium: a square pool under a barrel vault carried on marble arcades, aisles beyond them, round
+ * basins in the walls with water running into them, and tall windows of warm glass.
  */
 const caldarium: Archetype = {
     zone: 'spa',
     label: 'Caldarium',
     weight: 1.6,
     build: (context) => {
-        const { size, random, ceilingHeight } = context;
-        const frame = axisFrame(preferredAxis(context));
+        const { size, random } = context;
         const middle = size / 2;
         maybeDaylight(context, 0.85, { glass: 'backlitPanesWarm', layout: 'tall', walls: 2 });
-        addBarrelVault(context, frame.rect([0, size], [middle - 3.4, middle + 3.4]), frame.axis, {
-            springHeight: ceilingHeight - 3.4,
-            material: 'hammamPlaster',
-        });
-        const half = random.range(2, 2.6);
+        // The vault runs the way the room opens most, or across it where a stair stands in the way.
+        const preferred = preferredAxis(context);
+        const frame =
+            [axisFrame(preferred), axisFrame(otherAxis(preferred))].find((candidate) =>
+                addVaultOnArcades(context, candidate),
+            ) ?? axisFrame(preferred);
+        const half = random.range(1.9, 2.3);
         const pool = rectAround([middle, middle], half);
         addPool(context, pool, {
             depth: random.range(1.1, 1.4),
@@ -308,8 +351,6 @@ const caldarium: Archetype = {
             finish: bathPoolFinishes.roman,
             shape: 'varied',
         });
-        for (const x of [pool.x0 - 0.9, pool.x1 + 0.9])
-            for (const z of [pool.z0 - 0.9, pool.z1 + 0.9]) columnAt(context, [x, z], 0.34, 'marbleWhite');
         for (const side of [-1, 1] as const) {
             const along = middle + side * (half + 3.2);
             const position = frame.point(Math.max(2, Math.min(size - 2, along)), middle);
@@ -502,6 +543,25 @@ const swimHall: Archetype = {
     },
 };
 
+/** Lion's heads along every solid wall, each where the floor before it and its stretch of wall are free. */
+const spoutsAlongWalls = (context: ChunkContext): void => {
+    const { size, random } = context;
+    for (const side of solidSides(context)) {
+        const [nx, , nz] = wallFaceNormal(side);
+        for (const along of gridCenters(size, 3.2)) {
+            if (!random.chance(0.8)) continue;
+
+            const [x, , z] = wallFacePoint(side, along, 0);
+            const height = random.range(1.2, 1.5);
+            if (
+                context.placement.claim(rectAround([x + nx * 0.4, z + nz * 0.4], 0.5)) &&
+                context.mountOnWall(side, [along - 0.35, along + 0.35], [height - 0.3, height + 0.35])
+            )
+                addWallSpout(context, { position: [x, z], turns: turnsToward([nx, nz]) }, height);
+        }
+    }
+};
+
 /**
  * A court of lion heads: a long shallow trough down the middle, spouts along both walls each pouring into a
  * basin of its own, the whole court loud with water and lit through a laylight.
@@ -524,19 +584,7 @@ const lionCourt: Archetype = {
             stepsFrom: frame.startSide,
             finish: bathPoolFinishes.hammam,
         });
-        for (const side of sides) {
-            for (const along of gridCenters(size, 3.2)) {
-                if (!random.chance(0.8) || context.info.edges[side].shape.kind !== 'wall') continue;
-
-                const [nx, nz] = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1, 0] }[side];
-                const position: Vec2 = [
-                    side === 'w' ? 0.1 : side === 'e' ? size - 0.1 : along,
-                    side === 'n' ? 0.1 : side === 's' ? size - 0.1 : along,
-                ];
-                if (context.placement.claim(rectAround([position[0] + nx * 0.4, position[1] + nz * 0.4], 0.5)))
-                    addWallSpout(context, { position, turns: turnsToward([nx, nz]) }, random.range(1.2, 1.5));
-            }
-        }
+        spoutsAlongWalls(context);
         for (const along of [size / 2 - 3.4, size / 2 + 3.4])
             columnAt(context, frame.point(along, middle - 2.4), 0.3, 'marbleWhite');
         if (random.chance(0.7)) addPendant(context, frame.point(middle, middle + 3.2), ceilingHeight - 2.4);

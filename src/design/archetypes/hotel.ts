@@ -59,6 +59,9 @@ import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { maybeDaylight } from './grandKit';
 import { hotelRoomArchetypes } from './hotelRooms';
+import { furnishStay, layRunners, privateDining, siteOfPlanRoom } from './hotelStayKit';
+import { hotelStayArchetypes } from './hotelStays';
+import { hotelSuiteArchetypes } from './hotelSuite';
 import {
     buildStairHall,
     climbTo,
@@ -296,19 +299,6 @@ const managerOffice = (context: ChunkContext, room: PlanRoom): void => {
     if (desk) addDesk(context, desk);
     const side = random.pick(sideWallsOf(back));
     furnishAgainstWall(context, random, room.rect, side, 'guestRoom', random.range(-0.6, 0.6));
-};
-
-/** One table laid for a party that never came, under a chandelier. */
-const privateDining = (context: ChunkContext, room: PlanRoom): boolean => {
-    const { axis, short, long } = roomShape(room);
-    const seats = long >= 5 ? 8 : 6;
-    const half = (seats / 2) * 0.32;
-    const centre = roomCentre(room);
-    const extent: Vec2 = axis === 'x' ? [half + 0.3, 1.25] : [1.25, half + 0.3];
-    if (short < 3 || !context.placement.claim(rectAround(centre, extent[0], extent[1]))) return false;
-    addDiningTable(context, { position: centre, turns: axis === 'x' ? 0 : 1 }, { seats, material: 'woodPanel' });
-    addChandelier(context, centre, context.ceilingHeight - 0.8, 0.5);
-    return true;
 };
 
 /** Counters down the walls, trolleys left standing, crates of stores. */
@@ -601,18 +591,6 @@ const guestPlan: PlanStyle = {
     core: { sealed: 3, rooms: 1 },
 };
 
-/** A runner down every corridor, a little in from its walls. */
-const layRunners = (context: ChunkContext, plan: FloorPlan): void => {
-    for (const { rect, axis } of plan.corridors) {
-        const inset = Math.max(0.35, (axis === 'x' ? rect.z1 - rect.z0 : rect.x1 - rect.x0) / 2 - 0.55);
-        const runner: Rect =
-            axis === 'x'
-                ? { x0: rect.x0 + 0.1, x1: rect.x1 - 0.1, z0: rect.z0 + inset, z1: rect.z1 - inset }
-                : { x0: rect.x0 + inset, x1: rect.x1 - inset, z0: rect.z0 + 0.1, z1: rect.z1 - 0.1 };
-        if (runner.x1 - runner.x0 > 0.4 && runner.z1 - runner.z0 > 0.4) context.mesh.level('velvet', runner, 0.006);
-    }
-};
-
 /**
  * A guest room that is not the ordinary one: a bunk room for a family, a suite with a sofa and a wardrobe, a
  * study with a desk and shelves where no one slept. Returns whether it furnished the room.
@@ -653,9 +631,29 @@ const furnishOtherGuestRoom = (context: ChunkContext, room: PlanRoom, back: Side
     return Boolean(desk || shelves);
 };
 
-/** The bed against the back wall with a lamp by it, sometimes a trolley left behind. Returns the lights it gave. */
-const furnishGuestRoom = (context: ChunkContext, room: PlanRoom, lampsLeft: number): number => {
+/**
+ * The bed against the back wall with a lamp by it, sometimes a trolley left behind; in about a third of
+ * them a bathroom of its own, walled off by the door, and a desk, a wardrobe and a television. The doors it
+ * walls in are added to `bathroomDoors`, to hang once everything stands. Returns the lights it gave.
+ */
+const furnishGuestRoom = (
+    context: ChunkContext,
+    room: PlanRoom,
+    lampsLeft: number,
+    bathroomDoors: (() => void)[],
+): number => {
     const { random } = context;
+    const stay = random.chance(0.6)
+        ? furnishStay(context, siteOfPlanRoom(room), {
+              ensuite: 'required',
+              lights: Math.min(lampsLeft, 2),
+              windows: true,
+          })
+        : null;
+    if (stay) {
+        bathroomDoors.push(stay.hangDoors);
+        return stay.lights;
+    }
     const back = backWallOf(room);
     if (random.chance(0.3) && furnishOtherGuestRoom(context, room, back)) return 0;
     const shift = random.range(-0.4, 0.4);
@@ -745,7 +743,8 @@ const fillAlcoves = (context: ChunkContext, plan: FloorPlan): number => {
 
 /**
  * A guest floor as built: the corridor turning to meet each stair and lift, a runner down it, brass lights,
- * rows of numbered rooms behind doors that are almost all shut, a bed and a lamp in the few that are not.
+ * rows of numbered rooms behind doors that are almost all shut, a bed and a lamp in the few that are not, and
+ * in some of those a bathroom of their own.
  */
 const hotelWing: Archetype = {
     zone: 'hotel',
@@ -772,8 +771,10 @@ const hotelWing: Archetype = {
             roomOdds: 0.5,
         });
         let lampsLeft = 22 - used - fillAlcoves(context, plan);
-        for (const room of openRooms(plan)) lampsLeft -= furnishGuestRoom(context, room, lampsLeft);
+        const bathroomDoors: (() => void)[] = [];
+        for (const room of openRooms(plan)) lampsLeft -= furnishGuestRoom(context, room, lampsLeft, bathroomDoors);
         hangGuestDoors(context, plan);
+        for (const hang of bathroomDoors) hang();
     },
 };
 
@@ -920,4 +921,6 @@ export const hotelArchetypes = {
     ballroomGallery,
     diningRoom,
     ...hotelRoomArchetypes,
+    ...hotelStayArchetypes,
+    ...hotelSuiteArchetypes,
 } satisfies Record<string, Archetype>;

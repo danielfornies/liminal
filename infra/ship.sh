@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Publish the newest commit on origin/main to the live site from this machine (README → Hosting).
 #
-#   pnpm ship                # test, build and upload origin/main, then check it is live
-#   pnpm ship --skip-tests   # build and upload only
+#   pnpm ship                # once the tests pass on GitHub, build and upload origin/main, then check it is live
+#   pnpm ship --skip-tests   # build and upload without waiting for them
 #
-# The tests run only if they have not passed on these files already (infra/tested.sh), as they have when
-# preflight ran `pnpm test:all` on the commit and no one has pushed since.
+# The tests run on GitHub on every push (.github/workflows/test.yml). It waits for that run on the commit,
+# or on an earlier one whose files differ from it only in CHANGELOG.md, and stops if it failed.
 # It builds a fresh worktree of origin/main, never a checkout, so uncommitted work and other sessions'
 # half-finished edits never reach the site. The music comes from the main checkout's public/music/, or,
 # when that is empty, from the private container at MUSIC_CONTAINER_URL. Needs `az login` and, off Intel
@@ -31,6 +31,10 @@ case "${1:-}" in
 esac
 
 # Fail before the slow part when something the upload needs is missing.
+if $tests && ! gh auth status >/dev/null 2>&1; then
+    echo "Sign in to GitHub first, to see the tests: gh auth login" >&2
+    exit 1
+fi
 if ! az account show >/dev/null 2>&1; then
     echo "Sign in to Azure first: az login" >&2
     exit 1
@@ -76,12 +80,42 @@ else
     infra/fetch-music.sh
 fi
 
-pnpm install --frozen-lockfile --silent
-if $tests && infra/tested.sh has; then
-    echo "The tests already passed on these files."
-elif $tests; then
-    infra/tested.sh run
+# The Test run that vouches for HEAD: on it, or on the newest commit before it with the same files but for
+# CHANGELOG.md, since release notes change nothing the tests see. Empty while none has started.
+test_run() {
+    local commit run
+    for commit in $(git rev-list --first-parent --max-count=20 HEAD); do
+        git diff --quiet "$commit" HEAD -- . ':!CHANGELOG.md' || return 0
+        run="$(gh run list --workflow test.yml --commit "$commit" --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+        if [[ -n "$run" ]]; then
+            echo "$run"
+            return 0
+        fi
+    done
+}
+
+if $tests; then
+    # A push starts its run within seconds; wait a minute for it to show.
+    run=""
+    for _ in {1..12}; do
+        run="$(test_run)"
+        [[ -n "$run" ]] && break
+        sleep 5
+    done
+    if [[ -z "$run" ]]; then
+        echo "No test run on GitHub covers $(git log -1 --format=%h). Push it, or start one: gh workflow run test.yml" >&2
+        exit 1
+    fi
+    url="$(gh run view "$run" --json url --jq .url)"
+    echo "Waiting for the tests on GitHub: $url"
+    if ! gh run watch "$run" --exit-status --interval 20 >/dev/null; then
+        echo "The tests failed on GitHub: $url" >&2
+        exit 1
+    fi
+    echo "The tests passed."
 fi
+
+pnpm install --frozen-lockfile --silent
 pnpm build
 
 # Release notes from the commit subjects, when no one has written them since the last deploy. They are

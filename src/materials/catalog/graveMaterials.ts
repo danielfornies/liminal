@@ -1,0 +1,108 @@
+import { type MaterialSpec, recipe } from '../materialSpec';
+import { boneStackTexture, loculiWallTexture } from '../textures/graveTextures';
+import { gravelTexture } from '../textures/groundTextures';
+import { caveRockTexture } from '../textures/rockTextures';
+import { plasterTexture } from '../textures/surfaceTextures';
+import { thicketTexture } from '../textures/wildTextures';
+import { glow, grout, hex, plain, swatches, tiles } from './helpers';
+
+const textures = {
+    catacombRock: recipe(() =>
+        caveRockTexture({ seed: 9511, color: hex('#b3a583'), stain: hex('#76593a'), wetness: 0.25, pits: 0.08 }),
+    ),
+    catacombLoculi: recipe(() => loculiWallTexture({ seed: 9512, color: hex('#ab9c7a') })),
+    boneStack: recipe(() => boneStackTexture({ seed: 9513, color: hex('#d4c8a6') })),
+    catacombFloor: recipe(() => gravelTexture({ seed: 9514, color: hex('#5c4f3f') })),
+    cryptStone: tiles({
+        seed: 9515,
+        size: 512,
+        columns: 2,
+        rows: 3,
+        staggered: true,
+        swatches: swatches(['#a69c84', 4], ['#988e78', 3], ['#b3a98f', 2], ['#847b68', 1]),
+        groutWidth: 0.05,
+        bevelWidth: 0.1,
+        grout: grout('#2a241b', 0.95),
+        roughnessRange: [0.75, 0.95],
+        brightnessJitter: 0.14,
+        grime: 0.7,
+    }),
+    cryptFlags: tiles({
+        seed: 9516,
+        size: 512,
+        columns: 3,
+        rows: 3,
+        swatches: swatches(['#7a7060', 4], ['#6c6354', 3], ['#867c69', 2]),
+        groutWidth: 0.07,
+        bevelWidth: 0.08,
+        grout: grout('#1d1710', 0.95),
+        roughnessRange: [0.7, 0.92],
+        brightnessJitter: 0.18,
+        grime: 0.9,
+    }),
+    graveStone: recipe(() => plasterTexture({ seed: 9521, color: hex('#8a8c86'), stain: 0.55 })),
+    abbeyStone: tiles({
+        seed: 9522,
+        size: 512,
+        columns: 3,
+        rows: 7,
+        staggered: true,
+        swatches: swatches(['#8e8a7c', 4], ['#7e7b6e', 3], ['#9b9686', 2], ['#6a6a5c', 2]),
+        groutWidth: 0.06,
+        bevelWidth: 0.1,
+        grout: grout('#2a2a22', 0.95),
+        roughnessRange: [0.8, 0.97],
+        brightnessJitter: 0.16,
+        grime: 0.85,
+    }),
+    yewHedge: recipe(() => thicketTexture({ seed: 9523, color: hex('#0f1a12'), tint: hex('#27381f') })),
+};
+
+/** The catacombs' soft rock and bones, and the cemetery's graves and its ruined abbey. */
+export const graveMaterials = {
+    /** Pale tufa, cut into galleries, stained brown where the damp comes through. */
+    catacombRock: {
+        kind: 'standard',
+        textures: textures.catacombRock,
+        repeatMeters: [4, 3],
+        normalScale: 1.2,
+        condensation: 0.3,
+    },
+    /** A gallery wall cut into rows of burial niches, some bricked up with a plaster slab, some open on bones. */
+    catacombLoculi: {
+        kind: 'standard',
+        textures: textures.catacombLoculi,
+        repeatMeters: [2.8, 2.8],
+        normalScale: 1.3,
+        condensation: 0.2,
+    },
+    /** Courses of long bones laid ends out, with a course of skulls between. */
+    boneStack: { kind: 'standard', textures: textures.boneStack, repeatMeters: [1.6, 1.6], normalScale: 1.4 },
+    catacombFloor: {
+        kind: 'standard',
+        textures: textures.catacombFloor,
+        repeatMeters: [2.2, 2.2],
+        footstep: 'gravel',
+    },
+    /** Cut limestone blocks, black in the joints: tombs, arches and piers. */
+    cryptStone: { kind: 'standard', textures: textures.cryptStone, repeatMeters: [1.6, 2.1], normalScale: 1.2 },
+    cryptFlags: {
+        kind: 'standard',
+        textures: textures.cryptFlags,
+        repeatMeters: [2.4, 2.4],
+        footstep: 'tile',
+        reflection: { intensity: 0.2 },
+    },
+    /** A bone, an old one, the colour of the stairs' dust. */
+    bone: plain('#cfc3a0', 0.62),
+    candleWax: plain('#d8cdb0', 0.5),
+    candleFlame: glow('#ffbd66', 6),
+    /** Headstones: grey stone gone green and black with weather. */
+    graveStone: { kind: 'standard', textures: textures.graveStone, repeatMeters: [1.4, 1.4], normalScale: 1.1 },
+    /** White marble gone grey: angels, urns and the plinths under them. */
+    graveMarble: { ...plain('#a9aba6', 0.55), translucency: { color: '#8c9096', wrap: 0.15 } },
+    /** Ashlar of a ruined abbey, cold grey with moss in the courses. */
+    abbeyStone: { kind: 'standard', textures: textures.abbeyStone, repeatMeters: [1.8, 1.2], normalScale: 1.3 },
+    /** Yew hedge, black-green and clipped flat. */
+    yewHedge: { kind: 'standard', textures: textures.yewHedge, repeatMeters: [3, 3] },
+} as const satisfies Record<string, MaterialSpec>;

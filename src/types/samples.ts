@@ -1,16 +1,108 @@
 import type { Vec3 } from './geometry';
 
-export const sampleKinds = ['whispers', 'crowd', 'song', 'birds'] as const;
 /**
- * A kind of recorded sound, against the procedural ones: voices whispering close by, a crowd murmuring far
- * off, an old song on a worn record, birds singing in the distance.
+ * What things in a room play or make, each looping: voices whispering, a crowd murmuring far off, an old song
+ * on a worn record, and the sounds of things that run on their own, such as a fountain splashing, a machine
+ * humming or a telephone ringing.
  */
-export type SampleKind = (typeof sampleKinds)[number];
+export const nearKinds = [
+    'whispers',
+    'crowd',
+    'song',
+    'fountain',
+    'trickle',
+    'fire',
+    'hum',
+    'arcade',
+    'organ',
+    'ticking',
+    'machinery',
+    'servers',
+    'washer',
+    'bubbles',
+    'bees',
+    'frogs',
+    'ringing',
+    'bats',
+    'sizzle',
+] as const;
 
-export const emitterKinds = ['gramophone', 'radio', 'television', 'statues'] as const;
+/** What a place hears from far off all the time, looping: birds, traffic, insects, a factory, a fair. */
+export const distantBedKinds = [
+    'birds',
+    'traffic',
+    'insects',
+    'industry',
+    'offices',
+    'cavern',
+    'torrent',
+    'amusements',
+    'funfair',
+] as const;
+export type DistantBedKind = (typeof distantBedKinds)[number];
+
+/** What a place hears from far off now and then, once: a siren, a dog, a lift arriving, a hawk. */
+export const distantCallKinds = [
+    'siren',
+    'dog',
+    'horn',
+    'train',
+    'bell',
+    'strike',
+    'gong',
+    'owl',
+    'woodpecker',
+    'crow',
+    'hawk',
+    'coyote',
+    'cow',
+    'lift',
+    'vacuum',
+    'ringing',
+    'chime',
+    'laughter',
+    'splash',
+    'rockfall',
+    'alarm',
+    'slam',
+    'helicopter',
+    'foghorn',
+    'car',
+    'rats',
+    'crack',
+] as const;
+export type DistantCallKind = (typeof distantCallKinds)[number];
+
+/** A kind of recorded sound, against the procedural ones. A telephone ringing is heard both near and far. */
+export type SampleKind = (typeof nearKinds)[number] | DistantBedKind | DistantCallKind;
+export const sampleKinds: readonly SampleKind[] = [...new Set([...nearKinds, ...distantBedKinds, ...distantCallKinds])];
+
+export const emitterKinds = [
+    'gramophone',
+    'radio',
+    'television',
+    'statues',
+    'fountain',
+    'spout',
+    'stove',
+    'vendingMachine',
+    'arcadeMachine',
+    'carousel',
+    'clock',
+    'boiler',
+    'serverRack',
+    'washer',
+    'aquarium',
+    'beehives',
+    'reeds',
+    'telephone',
+    'bats',
+    'stall',
+] as const;
 /**
- * Something in a room that may sound: a gramophone, a radio or a television left playing, or a group of
- * statues murmuring like a crowd far away.
+ * Something in a room that may sound: a gramophone, a radio or a television left playing, a group of
+ * statues murmuring like a crowd far away, or a thing that runs on its own, such as a fountain, a boiler,
+ * a ticking clock or a telephone that rings now and then.
  */
 export type EmitterKind = (typeof emitterKinds)[number];
 

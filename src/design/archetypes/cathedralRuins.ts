@@ -1,0 +1,176 @@
+import { addArchRib, addClusteredPier, addPointedArcade } from '../../construction/elements/sacred';
+import { addSkylight } from '../../construction/elements/structure';
+import { addGrassTuft, addMossCushion } from '../../construction/props/groundCover';
+import {
+    addAltar,
+    addBrokenPier,
+    addFallenDrum,
+    addIvy,
+    addLedgerStone,
+    addNavePew,
+    addRubbleHeap,
+} from '../../construction/props/sacredProps';
+import { rectAround } from '../../shared/rect';
+import type { Vec2 } from '../../types/geometry';
+import type { Archetype } from './archetype';
+import { scatter } from './grandKit';
+import { axisFrame, claimFreeSpot, preferredAxis } from './recipes';
+import { lightFromWindows } from './sacredKit';
+
+/** How a pier of a ruin stands: whole, or broken off at some height, or gone to its stump of plinth. */
+type Ruin = { kind: 'whole' } | { kind: 'broken'; height: number } | { kind: 'gone' };
+
+/**
+ * A ruined nave: the roof fallen and the sky showing through the vault, its arcades standing here and
+ * there on whole piers and elsewhere broken off at the knee, heaps of masonry and fallen drums where the
+ * roof came down, moss and grass in the cracks of the floor, ivy up the piers that stand, pews left askew.
+ */
+const ruinedNave: Archetype = {
+    zone: 'cathedral',
+    label: 'Ruined nave',
+    weight: 1.6,
+    build: (context) => {
+        const { random, size } = context;
+        const frame = axisFrame(preferredAxis(context));
+        const middle = size / 2;
+        const half = 3.2;
+        const stone = 'gothicRuin';
+        addSkylight(context, frame.rect([3.6, 12.4], [5, 11]), { shaftHeight: 0.5, mullionSpacing: 40 });
+        const alongs = [2, 6, 10, 14];
+        const states = [-1, 1].map((side) =>
+            alongs.map((along): Ruin => {
+                const roll = random.next();
+                const underHole = along > 3.6 && along < 12.4;
+                if (roll < (underHole ? 0.15 : 0.45)) return { kind: 'whole' };
+                return roll < 0.85 ? { kind: 'broken', height: random.range(1.2, 9) } : { kind: 'gone' };
+            }),
+        );
+        for (const [row, side] of [-1, 1].entries())
+            for (const [index, along] of alongs.entries()) {
+                const state = states[row][index];
+                const center = frame.point(along, middle + side * half);
+                if (state.kind === 'gone' || !context.placement.claim(rectAround(center, 0.85), { borderMargin: 0 }))
+                    continue;
+
+                if (state.kind === 'broken') addBrokenPier(context, center, state.height);
+                else {
+                    addClusteredPier(context, center, { height: 15, material: stone });
+                    addIvy(context, [center[0], random.range(1.5, 5), center[1]], random.range(0.7, 1.1));
+                }
+            }
+        for (const [row, side] of [-1, 1].entries())
+            for (let index = 0; index < 3; index++)
+                if (states[row][index].kind === 'whole' && states[row][index + 1].kind === 'whole')
+                    addPointedArcade(
+                        context,
+                        frame.point(alongs[index], middle + side * half),
+                        frame.point(alongs[index + 1], middle + side * half),
+                        { bays: 1, springHeight: 6.2, wallTop: 11, pierHeight: 15, material: stone },
+                    );
+        for (const [index, along] of alongs.entries())
+            if (states[0][index].kind === 'whole' && states[1][index].kind === 'whole')
+                addArchRib(context, [frame.point(along, middle - half), frame.point(along, middle + half)], 14.4, {
+                    material: stone,
+                });
+        for (let heap = random.integer(3, 5); heap > 0; heap--) {
+            const spot = claimFreeSpot(context, random, [1.4, 1.4], { clearance: 0.9 });
+            if (spot) addRubbleHeap(context, spot, random.range(1, 1.5));
+        }
+        scatter(
+            context,
+            random.integer(2, 3),
+            [0.6, 0.6],
+            (placement) => addFallenDrum(context, placement, random.range(1, 1.8)),
+            0.6,
+        );
+        scatter(context, random.integer(2, 4), [1.4, 0.5], (placement) => addNavePew(context, placement, 2.4), 0.5);
+        for (let patch = 0; patch < 6; patch++)
+            addMossCushion(
+                context,
+                random,
+                [random.range(2, size - 2), random.range(2, size - 2)],
+                random.range(0.8, 1.6),
+            );
+        for (let tuft = 0; tuft < 14; tuft++)
+            addGrassTuft(
+                context,
+                random,
+                [random.range(1.5, size - 1.5), random.range(1.5, size - 1.5)],
+                random.range(0.3, 0.7),
+                'grassTuft',
+            );
+        for (let slab = random.integer(2, 4); slab > 0; slab--)
+            addLedgerStone(context, {
+                position: [random.range(2, size - 2), random.range(2, size - 2)],
+                turns: random.pick([0, 1] as const),
+            });
+        lightFromWindows(context, 1, 12);
+    },
+};
+
+/**
+ * A burnt chapel: the pews charred to black ribs, the altar scorched, a roof beam fallen across the floor
+ * with its fellows still smouldering, a rent in the burnt roof where the day comes in, and embers glowing
+ * among heaps of blackened stone.
+ */
+const burntChapel: Archetype = {
+    zone: 'cathedral',
+    label: 'Burnt chapel',
+    weight: 0.9,
+    build: (context) => {
+        const { random, size, mesh } = context;
+        context.raiseCeiling(15);
+        const frame = axisFrame(preferredAxis(context));
+        const middle = size / 2;
+        const toward = random.chance(0.5) ? 1 : -1;
+        addSkylight(context, frame.rect([5, 11], [5, 10]), { shaftHeight: 0.5, mullionSpacing: 40 });
+        const altar = frame.point(toward === 1 ? size - 2.2 : 2.2, middle);
+        if (context.placement.claim(rectAround(altar, 1.5)))
+            addAltar(context, { position: altar, turns: frame.facingAlong(-toward as 1 | -1) }, 2.4);
+        for (let along = 3; along < size - 5; along += 1.2)
+            for (const side of [-1, 1]) {
+                if (random.chance(0.25)) continue;
+
+                const across = middle + side * 2.6;
+                if (context.placement.claim(frame.rect([along - 0.5, along + 0.5], [across - 1.1, across + 1.1])))
+                    addNavePew(
+                        context,
+                        { position: frame.point(along, across), turns: frame.facingAlong(toward) },
+                        2.2,
+                        'charredWood',
+                    );
+            }
+        for (let beam = 0; beam < 3; beam++) {
+            const from: Vec2 = [random.range(3, size - 3), random.range(3, size - 3)];
+            const yaw = random.range(0, Math.PI);
+            const length = random.range(3.5, 5);
+            mesh.orientedBox('charredWood', [from[0], 0.3, from[1]], [length, 0.4, 0.4], [0, yaw, 0]);
+            context.addSegmentCollider(
+                [from[0] - (Math.cos(yaw) * length) / 2, from[1] + (Math.sin(yaw) * length) / 2],
+                [from[0] + (Math.cos(yaw) * length) / 2, from[1] - (Math.sin(yaw) * length) / 2],
+                0.22,
+                { top: 0.6 },
+            );
+        }
+        for (let rafter = 2; rafter < size - 1; rafter += 2.4)
+            if (random.chance(0.6))
+                mesh.box(
+                    'charredWood',
+                    [rafter - 0.15, context.ceilingHeight - 0.5, 0.2],
+                    [rafter + 0.15, context.ceilingHeight - 0.1, size - 0.2],
+                );
+        for (let heap = random.integer(2, 4); heap > 0; heap--) {
+            const spot = claimFreeSpot(context, random, [1.3, 1.3], { clearance: 0.9 });
+            if (spot) addRubbleHeap(context, spot, random.range(0.9, 1.3), 'gothicSoot');
+        }
+        for (let ember = 0; ember < 2; ember++) {
+            const spot = claimFreeSpot(context, random, [0.6, 0.6], { clearance: 0.6 });
+            if (!spot) continue;
+
+            mesh.level({ material: 'ember', animation: { kind: 'fire' } }, rectAround(spot, 0.5, 0.35), 0.03);
+            context.addLight([spot[0], 0.5, spot[1]], { color: 0xff7a30, candela: 5, behavior: { kind: 'fire' } });
+        }
+    },
+};
+
+export const cathedralRuinArchetypes = { ruinedNave, burntChapel } satisfies Record<string, Archetype>;

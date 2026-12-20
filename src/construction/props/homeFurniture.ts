@@ -226,6 +226,7 @@ export const addHatStand = (context: ChunkContext, placement: PropPlacement): vo
 export const addAquarium = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
+        context.addEmitter('aquarium', [0, 1, 0]);
         const stand = random.pick(woods);
         const half = random.range(0.38, 0.5);
         mesh.box(stand, [-half, 0, -0.18], [half, 0.7, 0.18]);

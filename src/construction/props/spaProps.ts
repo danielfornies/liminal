@@ -1249,6 +1249,7 @@ export const addMassageTable = (context: ChunkContext, placement: PropPlacement)
 export const addWallSpout = (context: ChunkContext, placement: PropPlacement, height = 1.25): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
+        context.addEmitter('spout', [0, height - 0.6, 0.2]);
         const kind = random.pick(['lion', 'dolphin', 'shell', 'lion'] as const);
         const metal = random.pick(['brass', 'brass', 'marbleWhite', 'metalRust'] as const);
         mesh.box('marbleWhite', [-0.25, height - 0.25, -0.02], [0.25, height + 0.3, 0.02], ['n']);

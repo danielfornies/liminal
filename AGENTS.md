@@ -12,18 +12,20 @@ summarises it, so every fact lives in one place.
 ```sh
 pnpm install
 pnpm develop                                   # http://localhost:5173
-pnpm test:all                                  # every Vitest suite, remembered so pnpm ship need not rerun them
+pnpm test:affected                             # the suites the working diff reaches, only its rooms where it can
+pnpm test                                      # every Vitest suite; GitHub runs them on every push
 pnpm vitest run src/construction/tests -t <id> # one archetype's or oddity's checks, a few seconds
 pnpm type-check
 pnpm lint:fix                                  # Biome: format, organise imports, lint
 pnpm build                                     # type-check, then vite build
-pnpm ship                                      # test, build and publish origin/main, with release notes
+pnpm ship                                      # once GitHub's tests pass, build and publish origin/main
 pnpm curated:map                               # the curated world as a map, and what is left to the rules
 pnpm curated:freeze                            # pin all the curated world leaves to the rules
 pnpm curated:patch <file>                      # lay a plan patch from architect mode into the curated world
 ```
 
-There are no git hooks and no CI on push. **The `preflight` skill is the gate before a commit.**
+There are no git hooks. **The `preflight` skill is the gate before a commit**, and runs only the tests the
+change reaches. Every push runs every suite on GitHub (`.github/workflows/test.yml`).
 
 **`pnpm ship` deploys the game** from this laptop: it publishes the newest commit on `origin/main` to the live
 site and adds its release notes to `CHANGELOG.md`. A push alone publishes nothing. Never push to `main` or
@@ -47,7 +49,7 @@ ship unless the user asked for it.
 | `src/App.ts`, `src/main.ts` | Composition root; URL parameters | |
 | `infra/`, `.github/workflows/` | Hosting, the music store, deploys | [`infra/AGENTS.md`](infra/AGENTS.md) |
 | `scripts/music/` | The music import (README → Music) | |
-| `scripts/sounds/` | The import of the player's recorded steps and breathing | [`src/audio/AGENTS.md`](src/audio/AGENTS.md) |
+| `scripts/sounds/` | The imports of the player's recorded steps and breathing, and of the recorded sounds of places | [`src/audio/AGENTS.md`](src/audio/AGENTS.md) |
 | `scripts/curated/` | The curated world's map, freeze and patch | [`src/design/AGENTS.md`](src/design/AGENTS.md) |
 | `scripts/thumbnails/` | Photographs every room for the title card's gallery of places, into `public/thumbnails/` | |
 

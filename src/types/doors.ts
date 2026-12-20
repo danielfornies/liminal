@@ -16,6 +16,8 @@ export const doorStyles = [
     'paling',
     'security',
     'porthole',
+    'padded',
+    'oak',
 ] as const;
 /** What a door is made of and how it is hung: it sets its leaf, its handles and its sounds. */
 export type DoorStyle = (typeof doorStyles)[number];

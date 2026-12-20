@@ -112,6 +112,11 @@ from another. A trail to a raised opening starts at the foot of the stair cut up
     a sea of rooftops seen from above, crossed on narrow bridges; a street of monoliths with alleys between
     them; a light well where one column of pale light falls the whole height of the dark; and a low passage
     cut through solid mass.
+  - Where its halls open up, the structure goes on past them without end. The arch chasm, the monolith
+    street, the catwalk grid and the light well often cut their roofs open (`openOntoStructure`), and the
+    chasm and the catwalk grid often fall away with no bottom (`addChasm` with `endless`), as the sea of
+    rooftops always does. Above and below lie storeys of slab and colossal pylons, drawn where the sky would be
+    (`rendering/structureBeyond.ts`). These choices draw from a stream of their own (`openingRandom`).
 - **Furniture store** (`furnitureStore.ts`, family `retail`, with the car park and the arcade): a showroom
   path with arrows on the floor between staged room sets, a self-serve warehouse of pallet racking, a bed
   department, and the checkouts.
@@ -129,6 +134,66 @@ from another. A trail to a raised opening starts at the foot of the stair cut up
   - Every fair room calls `layPark` first, which winds the paths and keeps them clear, and `plantPark` last,
     which draws them and fills the ground left over.
 
+- **Cathedral** (`cathedral.ts`, `cathedralRuins.ts`, family `sacred`, which also reaches into `heaven`): a
+  Gothic church of grey stone, done out pale, soot-dark or ruined, under pointed vaults on clustered shafts
+  (the `gothic` order). Lancets of ruby, blue and amber glass throw coloured shafts across the floor.
+  - The nave is an aisled hall between pointed arcades, with pews, grave slabs, a font and sometimes a pulpit.
+  - The crossing lifts a lantern high over an effigy tomb or a font. The choir has facing oak stalls, and a
+    high altar on a step before a gilt screen and a rose window.
+  - The chantry chapels are altar bays behind low oak screens with votive candles. The chapter house is a
+    vaulted ring of seats.
+  - The cloister walks round a mossy garth with a well, and the crypt is a low undercroft of stout piers and
+    tombs. The bell tower is a spiral stair up to a bell frame.
+  - The ruined nave stands open to the sky, its piers whole, broken or gone, among rubble, moss and ivy. The
+    burnt chapel holds charred pews, fallen beams and embers.
+- **Golden Spires** (`celestial.ts`, family `heaven`): white marble and gold that climbs storey over storey into
+  a light with no source, its walls worked in gilt tracery (the `aureate` order).
+  - The hall of golden trees has white-trunked, gilt-limbed trees under a glowing vault, on a floor inlaid
+    with gold rings.
+  - The spire stair winds up round a column of gold light.
+  - The sanctuary is a ring of slender piers with one beam falling on a golden altar.
+  - The blossom garden has white blossom trees on marble. The reliquary is a small gold chamber with a casket
+    under a beam, between gilt screens.
+- **Catacombs** (`catacombs.ts`, `catacombHalls.ts`, families `sacred` and `underworld`): low galleries cut in
+  soft rock under the church, sinking a storey for every room in, lit by candles that are mostly out.
+  - Burial galleries are niche on niche from floor to vault, some sealed with a scratched slab, some open on
+    bones. A maze of galleries is so narrow the walls brush both shoulders.
+  - An ossuary chapel has bone arches on piers of skulls and a chandelier of bones. A hall of effigies holds
+    stone coffins in rows, one lid pushed ajar, and mourners in stone at the walls.
+  - A flooded crypt lies under black water but for a deck along the walls. A well of bones is a shaft walled
+    in skulls, its stair winding down to the galleries below.
+- **Old Cemetery** (`cemetery.ts`, `abbey.ts`, family `sacred`): graves on rolling ground at dusk in the mist,
+  walled in old stone and yew.
+  - Rows of leaning stones with an angel here and there and a lantern on a post; family plots behind iron
+    railings round a cross, an obelisk or an urn; mausoleums on the rise, one grille hanging open; a lych-gate
+    over the way in with an avenue of yews; an open grave with a spade standing in the clay.
+  - A ruined abbey, roofless, with empty pointed windows, a ragged arcade and ivy; a wayside chapel whose roof
+    is all rafters, its pews still in rows; and a family vault whose stair winds down into the dark.
+- **Hell** (`hell.ts`, family `underworld`, a pocket of the `depths`): below the deepest caves, where the rock
+  burns. It is hollowed out as the caves are, and goes down three storeys for every room in.
+  - Lava runs in a channel a body's length below the floor, lipped in basalt and crossed by a bridge of rock or
+    of iron hung on chains. It lies in a lake round black islets, and pours down a wall into a pool. An abyss
+    with a red glow far down it is crossed on chains. The lava creeps and glows (`materials/nodes/lava.ts`),
+    always below a lip or behind rock, never where you can walk into it.
+  - A hall of cages hung on chains, racks of spikes and hooks; a hall of fire pits nobody tends; a great iron
+    gate with a red crack between its leaves, and grey figures sunk in the walls reaching out.
+  - A hot squeeze a shoulder's width wide; the descent, a shaft ringed with fires whose stair winds down past
+    lava far below; and a slope of slag banked into a stair up to a ledge.
+- **Nightclub** (`club.ts`, `clubHalls.ts`, family `nightlife`, a pocket of the city and the sprawl, kin to the
+  arcade and the back alleys): a club that never closes and has no one in it, done out in black paint, raw
+  brick and slab, or plum velvet. Its beat comes on for a minute or two now and then and goes quiet again: a
+  dull thud through the walls of its small rooms, loud in its halls (`design/nightlifeBeat.ts`). The light
+  moves by steps: strobes that chase, lasers that sweep, tiles and panels that wander through colours.
+  - Tight rooms: a black corridor with a coat check, a store and a smokers' room off it, a red light over every
+    door; a narrow strobe corridor of identical doors; the toilets, with ultraviolet tags on the walls; booths
+    behind a velvet rope; a chill-out room of beanbags, lava lamps and dance machines; the DJ's back room; and
+    a hall of mirrors where a frozen dancer on one side of the glass has its twin on the other.
+  - Huge halls rising 8 to 11 m into smoke: a warehouse rave under trusses of moving heads; the main room, with
+    a DJ's island stage, a floor of lit tiles, a mirror ball, an LED wall and a mezzanine; a laser hall of
+    crossing fans of green, red, violet and cyan; and a packed floor of dancers under chasing strobes.
+  - The crowds are pale plaster dancers frozen mid-move, arms up and heads back, turned every way
+    (`props/figures.ts`, `props/clubProps.ts`). They murmur like a crowd far off, as statues do.
+
 ## Rooms of every place
 
 Each zone has many more rooms than the few above. The larger sets live in files of their own:
@@ -137,13 +202,18 @@ Each zone has many more rooms than the few above. The larger sets live in files 
 | --- | --- | --- |
 | Offices | `officeHalls.ts` | a call centre, a typing pool, a cubicle maze, a server room, an atrium, a floor half moved out, an office of one desk |
 | Furniture store | `furnitureStoreHalls.ts` | a kitchen showroom, the lighting department, the canteen, returns, a mattress hall, a showroom of the unsold |
-| Hotel | `hotelRooms.ts` | a bar lounge, the breakfast room, a linen store, a conservatory, a reception of echoes |
+| Hotel | `hotelRooms.ts`, `hotelStays.ts`, `hotelSuite.ts` | a bar lounge, the breakfast room, a linen store, a conservatory, a reception of echoes; guest rooms with open doors and bathrooms of their own, a grand suite, a floor of flats, a penthouse over a night city, the staff quarters |
 | Palace | `palaceRooms.ts` | an orangery, a throne hall, a chapel, a library, a portrait gallery, a state bedroom |
 | Amber halls | `amberRooms.ts` | a scriptorium, a cistern, a sun chapel, a granary, a hall of the stopped sun |
 | Concrete halls | `brutalistHalls.ts` | a lecture theatre, a council chamber, a waffle hall, a light well, a field of monoliths |
 | Megastructure | `megastructureHalls.ts` | a stair lattice, a cooling tower, a conveyor hall, a cable forest, a room in the wall |
 | Spa, sauna, service | `spaPlaces.ts`, `saunaPlaces.ts`, `servicePlaces.ts` | a hammam, a caldarium, a swim hall, a cloister bath whose pool lies in a court ringed by a low-ceilinged walk; a banya, a smoke sauna; a boiler room, a laundry |
 | Night pools, Tiled Dream | `nightPlaces.ts`, `dreamPlaces.ts` | a pier hall, a moon cistern, lap lanes; pool corridors, terraced basins, a dive hall |
+
+The hotel's rooms to stay in share `hotelStayKit.ts`. A guest room is drawn in a frame of its own (`stayFrame`),
+so one recipe furnishes it however the plan turned it, and `addEnsuite` walls a tiled bathroom into a front
+corner behind its own door. The guest wing, guest rooms and studio flats all use `furnishStay`. A flat is
+lived in, under dust sheets or bare, and its bedroom takes the state of its living room.
 
 The city's new rooms are in each zone's own file, built from `cityRecipes.ts`: a roundabout and a market
 square, a bowling alley and a food court, a car wash bay and a rooftop deck, a noodle-bar row and a capsule
@@ -184,8 +254,8 @@ upright but not crouched (`worldConfig.crouch`). The burrows so far:
   the sky.
 - One more for most other zones: cable crawls (offices), stock tunnels (furniture store), priest holes
   (palace), trunk passages (hotel), a duct warren (megablocks), a cave squeeze (caves), storm pipes (sewers),
-  drain runs (back-of-house), rat runs (back alleys), cistern culverts (concrete halls) and cable ducts
-  (megastructure).
+  drain runs (back-of-house), rat runs (back alleys), cistern culverts (concrete halls), cable ducts
+  (megastructure), a bone crawl (catacombs) and a scorched squeeze (hell).
 
 The halls and the way across the chamber are kept clear of anything placed later (`ChunkContext.keptClear`).
 That includes what is set down by checking the floor rather than claiming it, such as furniture adrift in the
@@ -242,13 +312,15 @@ never cuts one opening off from another. None of them climb (`takesStairs: false
     - the brutalist **monolith stair** and **gallery atrium**;
     - the hotel's **spiral** and **ballroom galleries**;
     - the megastructure's **stair canyon** and the spa's **balcony baths**;
-    - the caves' **rockfall**;
+    - the caves' **rockfall** and hell's **slag fall**;
+    - the cathedral's **bell tower** and the golden spires' **spire stair**;
     - outdoors, **terraces** against a retaining wall.
 - **Descending.** A room above a neighbour storeys below may be a shaft that falls to it (`descender`, with
   the drops it takes; `descentChance`). The rooms that do are:
   - the brutalist **abyss** and the megastructure **void crossing**;
   - the office **stairwell void** and the car park **helix ramp**;
-  - the sewers' **overflow cascade** and the caves' **sinkhole**.
+  - the sewers' **overflow cascade** and the caves' **sinkhole**;
+  - the catacombs' **well of bones** and hell's **descent**.
 
   The edge opens as a door at the neighbour's floor (`sunk`). A short passage runs from the foot of the shaft
   to it (`construction/elements/descent.ts`). The well stair starts on the wall that ends its last flight

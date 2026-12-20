@@ -3,22 +3,59 @@ import { addDais } from '../construction/elements/dais';
 import { hash, SeededRandom } from '../shared/random';
 import { expandRect, rectAround } from '../shared/rect';
 import type { Vec2 } from '../types/geometry';
-import type { ZoneId } from '../types/world';
+import type { ArchetypeId } from './archetypes';
 import { gridCenters } from './archetypes/recipes';
 import { furniturePoolOf } from './dressing';
 import { furnishSpot } from './furnishings';
-import { homeZones } from './zones/home';
 
 /**
- * Low platforms a step or two up that most places raise somewhere on their floor: a round or rounded
- * dais in a hall, a paved terrace out in the open, now and then with a piece of the place's furniture
- * standing on it.
+ * The rooms where a raised platform belongs, with the odds that one is raised there: a dais for a throne,
+ * an altar or a bed of state, a stage for a band, a speaker or a lecturer, a podium in a showroom, a deck
+ * or a paved terrace beside a lido, a monument or a picnic.
+ */
+const daisRooms: Partial<Record<ArchetypeId, number>> = {
+    throneHall: 0.9,
+    chapel: 0.85,
+    stateBedroom: 0.8,
+    musicSalon: 0.8,
+    library: 0.4,
+    orangery: 0.4,
+    sunChapel: 0.85,
+    stoppedSun: 0.6,
+    councilChamber: 0.85,
+    lectureTheatre: 0.8,
+    exhibitionHall: 0.6,
+    barLounge: 0.7,
+    lobby: 0.5,
+    conservatory: 0.5,
+    receptionLobby: 0.5,
+    dreamOffice: 0.7,
+    atrium: 0.4,
+    restGallery: 0.6,
+    reception: 0.4,
+    caldarium: 0.5,
+    dreamShowroom: 0.8,
+    bedDepartment: 0.6,
+    kitchenShowroom: 0.5,
+    showroomPath: 0.4,
+    karaokeRow: 0.5,
+    foodCourt: 0.4,
+    parkPlaza: 0.5,
+    blockPlaza: 0.4,
+    obeliskCourt: 0.6,
+    lido: 0.7,
+    monument: 0.8,
+    picnicSite: 0.6,
+    coolingTerrace: 0.6,
+};
+
+/**
+ * Low platforms a step or two up, raised only in the rooms where one belongs (see {@link daisRooms}): a
+ * rounded dais in a hall, a paved terrace out in the open, now and then with a piece of the place's
+ * furniture standing on it.
  */
 export const daisConfig = {
-    /** Odds that a room raises one, indoors and under the sky. */
-    chance: { indoor: 0.6, outdoor: 0.5 },
-    /** Places whose floors are rock or water, never laid. */
-    never: ['cave', 'canyon', 'sewer'] as readonly ZoneId[],
+    rooms: daisRooms,
     /** Metres each step rises, and how deep the lower of two steps is. */
     rise: [0.14, 0.17] as Vec2,
     tread: 0.38,
@@ -55,17 +92,17 @@ const fits = (context: ChunkContext, spot: Vec2, reach: number): boolean => {
 };
 
 /**
- * Raises a dais somewhere on the room's free floor, now and then, after the room is built and before it is
- * dressed: never at home or in the exit, and never where it would stand in a doorway, a stairwell or a way
- * kept clear. Draws from a stream of its own, so the room itself is untouched.
+ * Raises a dais somewhere on the free floor of a room where one belongs, after the room is built and before
+ * it is dressed, never where it would stand in a doorway, a stairwell or a way kept clear. Draws from a
+ * stream of its own, so the room itself is untouched.
  */
 export const raiseDais = (context: ChunkContext): void => {
     const { coordinates, worldSeed, record, zone } = context.info;
-    if (record.zone in homeZones || record.archetype === 'exitDoor' || daisConfig.never.includes(record.zone)) return;
-    if (coordinates.x === 0 && coordinates.z === 0) return;
+    const odds = daisConfig.rooms[record.archetype];
+    if (odds === undefined) return;
 
     const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'dais'));
-    if (!random.chance(daisConfig.chance[zone.enclosure])) return;
+    if (!random.chance(odds)) return;
 
     const steps = random.chance(daisConfig.twoSteps) ? 2 : 1;
     const outdoor = zone.enclosure === 'outdoor';

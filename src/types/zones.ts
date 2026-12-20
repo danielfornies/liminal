@@ -14,11 +14,12 @@ export const particleKinds = [
     'vapour',
     'drips',
     'veils',
+    'embers',
 ] as const;
 /**
  * What drifts in the air around the player: dust in sunbeams, rain, steam, blown sand, falling ash, leaves
  * carried on the wind, fireflies, thistledown and grass seed, a humid vapour hanging in warm halls, drops
- * falling from a damp ceiling, or veils of fine dust dragged along open ground.
+ * falling from a damp ceiling, veils of fine dust dragged along open ground, or sparks rising off fires.
  */
 export type ParticleKind = (typeof particleKinds)[number];
 
@@ -34,6 +35,7 @@ export const soundBeds = [
     'fire',
     'birds',
     'clock',
+    'techno',
 ] as const;
 /** A looping ambience. Zones mix several at their own levels. */
 export type SoundBed = (typeof soundBeds)[number];
@@ -71,6 +73,12 @@ export type Atmosphere = {
     particles: Partial<Record<ParticleKind, number>>;
     /** The weather felt in the place. Left out, it is still and mild. */
     weather?: Weather;
+    /**
+     * How much of an endless structure stands where the place's sky would be, from 0 to 1: storeys of slab
+     * and colossal pylons going on past the last stand-in, overhead and underfoot, into the haze. Left out,
+     * there is only sky.
+     */
+    beyond?: number;
 };
 
 /**
@@ -109,7 +117,17 @@ export type FacadeStyle = (typeof facadeStyles)[number];
  */
 export type WallLean = { shape: 'straight' | 'barrel' | 'pointed'; rise: number; reach: number };
 
-export const wallOrders = ['classical', 'panelled', 'stepped', 'fins', 'buttressed', 'ribbed', 'thermae'] as const;
+export const wallOrders = [
+    'classical',
+    'panelled',
+    'stepped',
+    'fins',
+    'buttressed',
+    'ribbed',
+    'thermae',
+    'gothic',
+    'aureate',
+] as const;
 /**
  * How the walls of a zone's rooms are worked: in mouldings round every room, partitions included, and bay
  * by bay in a hall:
@@ -120,6 +138,8 @@ export const wallOrders = ['classical', 'panelled', 'stepped', 'fins', 'buttress
  * - `buttressed`: colossal stepped buttresses slit with seams of cold light, and ledges between them.
  * - `ribbed`: brick ribs across the vault on piers, and a brick string course where it springs.
  * - `thermae`: great blind arches between tiled piers, and a band of mosaic along their imposts.
+ * - `gothic`: clusters of shafts rising to ribs across the vault, a lancet of stained glass in every bay.
+ * - `aureate`: the same in white stone and gold, its lancets full of a light with no source.
  */
 export type WallOrder = (typeof wallOrders)[number];
 

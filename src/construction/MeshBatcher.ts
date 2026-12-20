@@ -19,7 +19,7 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { type MaterialKey, repeatMetersOf } from '../materials/materialCatalog';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
-import type { LightBehavior } from '../types/lights';
+import type { Hang, LightBehavior } from '../types/lights';
 import type { Side } from '../types/world';
 import { axisQuad, levelQuad, type Quad } from './quads';
 import { decaySoups, extentOf, type PropDecay, type Soup } from './sculpt/propDecay';
@@ -37,9 +37,20 @@ export type BoxFace = Side | 'top' | 'bottom';
 /** What a drawing left in one material slot: its triangles, in the frame it was drawn in. */
 export type DrawnPart = { slot: BatchSlot; soup: Soup };
 
-export type BatchedGeometry = { slot: BatchSlot; positions: Float32Array; normals: Float32Array; uvs: Float32Array };
+/**
+ * A slot's triangles. The triangles of lamps that swing on their cables (see {@link MeshBatcher.hanging}) are
+ * batched apart and carry `hangs`: for each vertex, the hook it swings from and the cable's length, `x, y, z,
+ * length`.
+ */
+export type BatchedGeometry = {
+    slot: BatchSlot;
+    positions: Float32Array;
+    normals: Float32Array;
+    uvs: Float32Array;
+    hangs?: Float32Array;
+};
 
-type Bucket = { slot: BatchSlot; positions: number[]; normals: number[]; uvs: number[] };
+type Bucket = { slot: BatchSlot; positions: number[]; normals: number[]; uvs: number[]; hangs?: number[] };
 
 const slotOf = (input: SlotInput): BatchSlot => (typeof input === 'string' ? { material: input } : input);
 
@@ -229,7 +240,7 @@ const isClockwiseAgainst = (a: Vec3, b: Vec3, c: Vec3, normal: Vec3) => {
  * A bucket's triangles, fit to draw: a vertex whose normal came out undefined or of no length, as where a
  * shape was cut to a sliver, takes its triangle's facing, and a triangle of no size at all is left out.
  */
-const soundTriangles = ({ positions, normals, uvs }: Bucket) => {
+const soundTriangles = ({ positions, normals, uvs, hangs }: Bucket) => {
     const sound = (i: number) => {
         const length = Math.hypot(normals[i], normals[i + 1], normals[i + 2]);
         return length > 0.5 && Number.isFinite(length);
@@ -241,9 +252,10 @@ const soundTriangles = ({ positions, normals, uvs }: Bucket) => {
             positions: new Float32Array(positions),
             normals: new Float32Array(normals),
             uvs: new Float32Array(uvs),
+            ...(hangs ? { hangs: new Float32Array(hangs) } : {}),
         };
 
-    const kept = { positions: [] as number[], normals: [] as number[], uvs: [] as number[] };
+    const kept = { positions: [] as number[], normals: [] as number[], uvs: [] as number[], hangs: [] as number[] };
     for (let t = 0; t < positions.length; t += 9) {
         const [ax, ay, az, bx, by, bz, cx, cy, cz] = positions.slice(t, t + 9);
         const [ux, uy, uz, vx, vy, vz] = [bx - ax, by - ay, bz - az, cx - ax, cy - ay, cz - az];
@@ -258,11 +270,14 @@ const soundTriangles = ({ positions, normals, uvs }: Bucket) => {
         }
         const uv = (t / 3) * 2;
         kept.uvs.push(...uvs.slice(uv, uv + 6));
+        const hang = (t / 3) * 4;
+        if (hangs) kept.hangs.push(...hangs.slice(hang, hang + 12));
     }
     return {
         positions: new Float32Array(kept.positions),
         normals: new Float32Array(kept.normals),
         uvs: new Float32Array(kept.uvs),
+        ...(hangs ? { hangs: new Float32Array(kept.hangs) } : {}),
     };
 };
 
@@ -278,6 +293,8 @@ export class MeshBatcher {
      * (cylinders, lathes, rings), 2 for curves round two (spheres, tori, sculptures).
      */
     private growth = 0;
+    /** The hook what is drawn now hangs from, in chunk coordinates, if it swings. */
+    private hang: Hang | null = null;
 
     /**
      * @param origin The chunk's corner in world metres.
@@ -392,6 +409,24 @@ export class MeshBatcher {
     }
 
     /**
+     * Draws `draw` as a lamp hanging from `pivot` (in the current frame) on a cable `length` metres long, so
+     * that it swings whole about its hook in the wind (see `rendering/weather/swing.ts`).
+     */
+    hanging({ pivot, length }: Hang, draw: () => void): void {
+        const previous = this.hang;
+        const hang = { pivot: this.toChunk(pivot), length };
+        this.hang = hang;
+        try {
+            draw();
+        } finally {
+            for (const bucket of this.buckets.values())
+                while (bucket.hangs && bucket.hangs.length / 4 < bucket.positions.length / 3)
+                    bucket.hangs.push(...hang.pivot, hang.length);
+            this.hang = previous;
+        }
+    }
+
+    /**
      * Draws `draw` and then works `decay` into everything it drew (see `sculpt/propDecay.ts`), in the current
      * frame's own coordinates, so the prop comes apart along its own axes. `accept` is asked first, with the
      * size of what was drawn along each axis of the frame; it may refuse, and the drawing stays whole.
@@ -452,6 +487,7 @@ export class MeshBatcher {
             bucket.positions.length = start * 3;
             bucket.normals.length = start * 3;
             bucket.uvs.length = start * 2;
+            if (bucket.hangs) bucket.hangs.length = Math.min(bucket.hangs.length, start * 4);
         }
         for (const { slot, soup } of reworked) {
             const bucket = this.bucketOf(slot);
@@ -1163,10 +1199,10 @@ export class MeshBatcher {
     }
 
     private bucketOf(slot: BatchSlot): Bucket {
-        const key = slotKey(slot);
+        const key = this.hang ? `${slotKey(slot)}:hanging` : slotKey(slot);
         let bucket = this.buckets.get(key);
         if (!bucket) {
-            bucket = { slot, positions: [], normals: [], uvs: [] };
+            bucket = { slot, positions: [], normals: [], uvs: [], ...(this.hang ? { hangs: [] } : {}) };
             this.buckets.set(key, bucket);
         }
         return bucket;

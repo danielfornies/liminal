@@ -1,0 +1,215 @@
+import type { ZoneDefinition } from '../../types/zones';
+
+const enclosedSky = (color: string) => ({ zenithColor: color, stars: 0, clouds: 0 });
+
+/**
+ * Holy ground, from the grave to the heavens: a gothic cathedral of grey stone under pointed vaults, lit
+ * through coloured glass; the catacombs beneath it, walled with the bones of the dead; an old cemetery at
+ * dusk round a ruined abbey; and spires of white stone and gold, slender as something grown, in a light
+ * that has no source.
+ */
+export const sacredZones = {
+    cathedral: {
+        label: 'Cathedral',
+        mapColor: '#6d6a78',
+        enclosure: 'indoor',
+        ceilingHeight: 22,
+        wainscotHeight: 0,
+        // Pointed vaults spring from the walls high overhead, between bays of clustered shafts.
+        form: {
+            cornerRadius: 0.4,
+            arches: true,
+            lean: { shape: 'pointed', rise: 9, reach: 4.5 },
+            order: 'gothic',
+            edgeRadius: 0.04,
+            propEdgeRadius: 0.02,
+        },
+        materials: {
+            floor: 'gothicFloor',
+            ceiling: 'gothicVault',
+            wallLower: 'gothicStone',
+            wallUpper: 'gothicStone',
+        },
+        // Pale limestone, stone blackened by smoke, and a ruin the weather has had.
+        finishes: [
+            {
+                floor: 'gothicFloorSoot',
+                ceiling: 'gothicVaultSoot',
+                wallLower: 'gothicSoot',
+                wallUpper: 'gothicSoot',
+                grade: { tint: [1.04, 0.98, 0.9], shade: [0.95, 0.84, 0.76] },
+            },
+            {
+                floor: 'gothicFloorRuin',
+                ceiling: 'gothicVault',
+                wallLower: 'gothicRuin',
+                wallUpper: 'gothicRuin',
+                grade: { tint: [0.94, 1.02, 0.96], shade: [0.8, 0.92, 0.9] },
+            },
+        ],
+        edges: { wide: 0.45, door: 0.3, open: 0.1, wall: 0.15 },
+        footsteps: 'tile',
+        soundscape: { beds: { drone: 0.45, wind: 0.15 }, reverb: 1, eventsPerMinute: 0.9 },
+        atmosphere: {
+            fog: { color: '#2a2830', densityPerMeter: 0.022 },
+            sky: enclosedSky('#1c1a22'),
+            hemisphere: { skyColor: '#b8b4d0', groundColor: '#2a2420', intensity: 0.32 },
+            sun: { intensity: 4, color: '#e8e0ff' },
+            environment: { intensity: 0.1 },
+            exposure: 1.05,
+            darkness: 0.85,
+            reflection: { intensity: 0.35 },
+            grade: {
+                tint: [0.98, 0.98, 1.04],
+                shade: [0.88, 0.86, 1.02],
+                saturation: 0.85,
+                contrast: 1.14,
+                vignette: 0.7,
+            },
+            particles: { dust: 0.35 },
+        },
+    },
+    celestial: {
+        label: 'Golden Spires',
+        mapColor: '#f0d48a',
+        enclosure: 'indoor',
+        ceilingHeight: 30,
+        wainscotHeight: 0,
+        form: {
+            cornerRadius: 2.4,
+            ceilingCove: 3,
+            arches: true,
+            lean: { shape: 'pointed', rise: 14, reach: 5 },
+            order: 'aureate',
+            edgeRadius: 0.06,
+            propEdgeRadius: 0.03,
+        },
+        materials: {
+            floor: 'spireFloor',
+            ceiling: 'spireVault',
+            wallLower: 'spireMarble',
+            wallUpper: 'spireMarble',
+        },
+        // White stone shot with gold, and now and then a wing gilded from floor to vault.
+        finishes: [
+            {
+                floor: 'spireFloor',
+                ceiling: 'spireVault',
+                wallLower: 'spireGold',
+                wallUpper: 'spireGold',
+                grade: { tint: [1.08, 1, 0.84], shade: [1.06, 0.94, 0.7] },
+            },
+        ],
+        edges: { open: 0.3, wide: 0.45, door: 0.15, wall: 0.1 },
+        footsteps: 'tile',
+        soundscape: { beds: { drone: 0.25, wind: 0.1 }, reverb: 1, eventsPerMinute: 0.4 },
+        atmosphere: {
+            fog: { color: '#fff1d0', densityPerMeter: 0.016 },
+            sky: enclosedSky('#fff6e0'),
+            hemisphere: { skyColor: '#fff6e2', groundColor: '#c8a060', intensity: 0.9 },
+            sun: { intensity: 7, color: '#fff0c8' },
+            environment: { intensity: 0.6 },
+            exposure: 0.85,
+            darkness: 0.2,
+            reflection: { intensity: 0.9 },
+            grade: { tint: [1.06, 1.01, 0.9], shade: [1.04, 0.96, 0.8], saturation: 1.05, contrast: 1, vignette: 0.35 },
+            particles: { dust: 0.5 },
+        },
+    },
+    catacombs: {
+        label: 'Catacombs',
+        mapColor: '#5a4c3a',
+        enclosure: 'indoor',
+        ceilingHeight: 3.2,
+        wainscotHeight: 2.3,
+        // Galleries cut from the soft rock under barrel vaults, their corners worn round.
+        form: { cornerRadius: 0.6, ceilingCove: 1.2, arches: true, edgeRadius: 0.06 },
+        materials: {
+            floor: 'catacombFloor',
+            ceiling: 'catacombRock',
+            wallLower: 'catacombLoculi',
+            wallUpper: 'catacombRock',
+        },
+        // Walls of burial niches, walls of stacked bones and skulls, and bare cut tufa over flagstones.
+        finishes: [
+            {
+                floor: 'catacombFloor',
+                ceiling: 'catacombRock',
+                wallLower: 'boneStack',
+                wallUpper: 'catacombRock',
+                grade: { tint: [1.04, 0.98, 0.88], shade: [0.98, 0.84, 0.68] },
+            },
+            {
+                floor: 'cryptFlags',
+                ceiling: 'catacombRock',
+                wallLower: 'cryptStone',
+                wallUpper: 'catacombRock',
+                grade: { tint: [0.98, 0.98, 1], shade: [0.86, 0.84, 0.8] },
+            },
+        ],
+        edges: { door: 0.45, wide: 0.25, wall: 0.3 },
+        footsteps: 'gravel',
+        soundscape: { beds: { drone: 0.55, water: 0.12 }, reverb: 0.75, eventsPerMinute: 1.6 },
+        atmosphere: {
+            fog: { color: '#120d08', densityPerMeter: 0.06 },
+            sky: enclosedSky('#0c0906'),
+            hemisphere: { skyColor: '#6a5038', groundColor: '#0c0806', intensity: 0.14 },
+            sun: { intensity: 0, color: '#ffd8a0' },
+            environment: { intensity: 0.03 },
+            exposure: 1.25,
+            darkness: 0.95,
+            reflection: { intensity: 0 },
+            grade: {
+                tint: [1.08, 0.97, 0.84],
+                shade: [1, 0.84, 0.66],
+                saturation: 0.75,
+                contrast: 1.15,
+                vignette: 0.88,
+            },
+            particles: { dust: 0.25 },
+        },
+    },
+    cemetery: {
+        label: 'Old Cemetery',
+        mapColor: '#4f5a4a',
+        enclosure: 'outdoor',
+        ceilingHeight: 4.2,
+        wainscotHeight: 1.2,
+        form: { cornerRadius: 1.6, edgeRadius: 0.05 },
+        // An old stone wall under a clipped yew hedge, the boundary of the churchyard.
+        materials: { floor: 'grass', ceiling: 'plaster', wallLower: 'mossStone', wallUpper: 'yewHedge' },
+        finishes: [
+            {
+                floor: 'grass',
+                ceiling: 'plaster',
+                wallLower: 'abbeyStone',
+                wallUpper: 'yewHedge',
+                grade: { tint: [0.97, 1, 1.03], shade: [0.8, 0.9, 1] },
+            },
+            {
+                floor: 'grass',
+                ceiling: 'plaster',
+                wallLower: 'mossStone',
+                wallUpper: 'forestThicket',
+                grade: { tint: [1.02, 0.99, 0.95], shade: [0.9, 0.9, 0.96] },
+            },
+        ],
+        terrain: { amplitude: 0.9 },
+        edges: { open: 0.6, door: 0.18, wide: 0.12, wall: 0.1 },
+        footsteps: 'grass',
+        soundscape: { beds: { wind: 0.6, rain: 0.6, drone: 0.25 }, reverb: 0.08, eventsPerMinute: 1.2 },
+        atmosphere: {
+            fog: { color: '#4a5058', densityPerMeter: 0.05 },
+            sky: { zenithColor: '#1e2230', stars: 0.15, clouds: 0.8 },
+            hemisphere: { skyColor: '#7a8494', groundColor: '#22261e', intensity: 0.5 },
+            sun: { intensity: 0.7, color: '#c4cce0' },
+            environment: { intensity: 0.1 },
+            exposure: 1.1,
+            darkness: 0.45,
+            reflection: { intensity: 0 },
+            grade: { tint: [0.95, 0.99, 1.04], shade: [0.84, 0.92, 1], saturation: 0.6, contrast: 1.1, vignette: 0.7 },
+            particles: { rain: 1.2, leaves: 0.04, dust: 0.05, veils: 0.3 },
+            weather: { wind: 0.7 },
+        },
+    },
+} as const satisfies Record<string, ZoneDefinition>;

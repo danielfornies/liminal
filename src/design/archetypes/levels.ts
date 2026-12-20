@@ -70,6 +70,18 @@ const levelStyles: Partial<Record<ZoneId, Partial<Omit<LevelStyle, 'guard'>>>> =
         depth: 2.8,
         thickness: 0.6,
     },
+    cathedral: {
+        fascia: 'gothicStone',
+        stair: { width: 1.4, material: 'gothicStone' },
+        depth: 2.6,
+    },
+    celestial: {
+        floor: 'spireFloor',
+        fascia: 'spireMarble',
+        underside: 'spireVault',
+        stair: { width: 1.8, material: 'spireMarble' },
+        depth: 3,
+    },
     parking: { stair: { width: 1.2, material: 'concrete' } },
     poolrooms: { stair: { width: 1.4, material: 'dreamFloor' } },
     sewer: {
@@ -83,6 +95,20 @@ const levelStyles: Partial<Record<ZoneId, Partial<Omit<LevelStyle, 'guard'>>>> =
         fascia: 'caveRock',
         underside: 'caveRock',
         stair: { width: 1.5, material: 'caveRock' },
+        thickness: 0.7,
+    },
+    catacombs: {
+        floor: 'catacombFloor',
+        fascia: 'catacombRock',
+        underside: 'catacombRock',
+        stair: { width: 1.1, material: 'catacombRock' },
+        thickness: 0.6,
+    },
+    hell: {
+        floor: 'hellFloor',
+        fascia: 'hellBasalt',
+        underside: 'hellBasalt',
+        stair: { width: 1.5, material: 'hellBasalt' },
         thickness: 0.7,
     },
     canyon: {
@@ -112,12 +138,16 @@ const carvings: Partial<Record<ZoneId, Partial<CarvingOdds>>> = {
     office: { odds: 0.5, mass: 'plaster' },
     hotel: { odds: 0.5, mass: 'woodPanel', tunnels: 0.15 },
     palace: { odds: 0.7, mass: 'marbleWhite', tunnels: 0.15, bridges: 0.4 },
+    cathedral: { odds: 0.85, mass: 'gothicStone', tunnels: 0.4, bridges: 0.2 },
+    celestial: { odds: 0.6, mass: 'spireMarble', tunnels: 0.1, bridges: 0.5 },
     brutalist: { odds: 0.9, mass: 'boardConcrete', tunnels: 0.45, bridges: 0.4 },
     megastructure: { odds: 0.9, mass: 'megaConcrete', tunnels: 0.4, bridges: 0.45 },
     amberHalls: { odds: 0.85, mass: 'amberStone' },
     parking: { odds: 0.7, mass: 'garageConcrete' },
     sewer: { odds: 0.9, mass: 'sewerBrick', tunnels: 0.5 },
     cave: { odds: 0.9, mass: 'caveRock', tunnels: 0.4, bridges: 0.15 },
+    hell: { odds: 0.9, mass: 'hellBasalt', tunnels: 0.5, bridges: 0.1 },
+    catacombs: { odds: 0.95, mass: 'catacombRock', tunnels: 0.7, bridges: 0 },
 };
 
 /**
@@ -135,6 +165,8 @@ const spirals: Partial<Record<ZoneId, Partial<SpiralOdds>>> = {
     office: { forms: { newel: 3, core: 1 } },
     hotel: { odds: 0.4, forms: { newel: 3, drum: 1 } },
     palace: { odds: 0.45, forms: { drum: 2, core: 1, newel: 1 } },
+    cathedral: { odds: 0.6, forms: { drum: 3, core: 2 } },
+    celestial: { odds: 0.8, forms: { newel: 3, core: 1 } },
     brutalist: { odds: 0.45, forms: { core: 2, drum: 2 } },
     megastructure: { odds: 0.4, forms: { core: 2, drum: 1 } },
     amberHalls: { odds: 0.4, forms: { core: 1, drum: 1 } },
@@ -142,6 +174,8 @@ const spirals: Partial<Record<ZoneId, Partial<SpiralOdds>>> = {
     parking: { forms: { drum: 2, core: 1 } },
     sewer: { odds: 0.2, forms: { drum: 1 } },
     cave: { odds: 0.1, forms: { core: 1 } },
+    catacombs: { odds: 0.35, forms: { core: 2, drum: 1 } },
+    hell: { odds: 0.15, forms: { core: 1 } },
     canyon: { odds: 0 },
 };
 
@@ -393,6 +427,9 @@ const spiralHall: Archetype = {
     connector: 0.8,
     build: buildHall(true),
 };
+
+/** A spiral hall in the zone's own finish, for a room of a place built round its own stair. */
+export const buildSpiralHall = (context: ChunkContext): void => spiralHall.build(context);
 
 /** Runs of neighbouring walls round a hall, every one of `sides` order, longest first. */
 const wallRuns = (allowed: readonly Side[]): Side[][] => {

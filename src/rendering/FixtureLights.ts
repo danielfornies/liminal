@@ -1,11 +1,16 @@
 import { PointLight, type Scene, type Vector3 } from 'three';
 import { lightColor, lightLevel } from '../shared/lightBehavior';
 import { clamp, smoothstep } from '../shared/math';
-import type { Vec3 } from '../types/geometry';
+import type { Vec2, Vec3 } from '../types/geometry';
+import type { Hang } from '../types/lights';
 import type { LightFixture } from '../types/world';
+import { swungPoint } from './weather/swing';
 
 /** A fixture and the light seed of the chunk it belongs to. */
 export type SeededFixture = { fixture: LightFixture; seed: number };
+
+/** How far a lamp hanging from a hook swings out now: see `swingTilt` in `weather/swing.ts`. */
+export type SwingOf = (hang: Hang) => Vec2;
 
 /** How far a fixture's point light reaches: brighter fixtures carry further. */
 export const reachOf = (fixture: LightFixture): number => clamp(Math.sqrt(fixture.candela) * 3.6, 8, 24);
@@ -27,8 +32,17 @@ export class FixtureLights {
         });
     }
 
-    /** Lights the fixtures nearest `focus`; `power` scales each by where it hangs, as when the power fails. */
-    update(focus: Vector3, fixtures: SeededFixture[], seconds: number, power?: (position: Vec3) => number): void {
+    /**
+     * Lights the fixtures nearest `focus`, swinging those that hang as `swing` says; `power` scales each by
+     * where it hangs, as when the power fails.
+     */
+    update(
+        focus: Vector3,
+        fixtures: SeededFixture[],
+        seconds: number,
+        swing: SwingOf,
+        power?: (position: Vec3) => number,
+    ): void {
         const ranked = fixtures
             .filter((entry) => !entry.fixture.fill)
             .map((entry) => {
@@ -49,7 +63,8 @@ export class FixtureLights {
                 return;
             }
             const { fixture, seed } = candidate.entry;
-            light.position.set(...fixture.position);
+            const { hang } = fixture;
+            light.position.set(...(hang ? swungPoint(fixture.position, hang.pivot, swing(hang)) : fixture.position));
             light.color.setHex(lightColor(fixture.behavior, fixture.color, seconds, seed));
             const supply = power ? power(fixture.position) : 1;
             light.intensity = fixture.candela * lightLevel(fixture.behavior, seconds, seed) * candidate.weight * supply;

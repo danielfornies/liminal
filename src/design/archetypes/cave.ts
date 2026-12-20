@@ -53,6 +53,7 @@ import { pieceOf, placePiece } from '../artworks';
 import { stairLookFor, stairOf } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
+import { burrowArchetypes } from './burrows';
 import { climbToTheRest, raisedCeiling, raisedOpeningWithin } from './levels';
 import {
     type AxisFrame,
@@ -76,9 +77,9 @@ const stoneOf = (context: ChunkContext): MaterialKey[] => {
 };
 
 /** The cave's dry rock, the wet rock, and the floor of the zone as it is finished here. */
-const dryOf = (context: ChunkContext): MaterialKey => stoneOf(context)[0];
-const wetOf = (context: ChunkContext): MaterialKey => stoneOf(context).at(-1) ?? 'caveRockWet';
-const floorOf = (context: ChunkContext): MaterialKey => context.info.zone.materials.floor;
+export const dryOf = (context: ChunkContext): MaterialKey => stoneOf(context)[0];
+export const wetOf = (context: ChunkContext): MaterialKey => stoneOf(context).at(-1) ?? 'caveRockWet';
+export const floorOf = (context: ChunkContext): MaterialKey => context.info.zone.materials.floor;
 
 /** A work lamp's state: some of those left in a cave have long since failed, and more flicker. */
 const lampState = (context: ChunkContext, at: Vec2) =>
@@ -91,26 +92,32 @@ const lampState = (context: ChunkContext, at: Vec2) =>
 const wayLampState = (context: ChunkContext, at: Vec2) =>
     fixtureState(context.random, { flickering: 0.2, dead: 0.15 }, context.blackoutAt(at) * 0.4);
 
-/** Whether the room beyond an edge is a cave hollowed out as these are, so a passage runs on into it. */
-const hollowedAlike = (record: ChunkRecord): boolean => record.zone === 'cave' && record.archetype in caveArchetypes;
+/**
+ * Whether the room beyond an edge is a cave hollowed out as these are, so a passage runs on into it: any
+ * cave, and any room of hell that is not a burrow.
+ */
+const hollowedAlike = (record: ChunkRecord): boolean =>
+    record.zone === 'cave'
+        ? record.archetype in caveArchetypes
+        : record.zone === 'hell' && !(record.archetype in burrowArchetypes);
 
 /** Hollows the chunk out of the zone's rock round `spaces`. */
-const hollow = (context: ChunkContext, spaces: readonly CaveSpace[]): Cave =>
+export const hollow = (context: ChunkContext, spaces: readonly CaveSpace[]): Cave =>
     carveCave(context, { spaces, materials: stoneOf(context), joins: hollowedAlike });
 
 /** A passage along each trail, `half` either side of it at the floor and `roof` high. */
-const passagesAlong = (trails: readonly Trail[], half: number, roof: number): CaveSpace[] =>
+export const passagesAlong = (trails: readonly Trail[], half: number, roof: number): CaveSpace[] =>
     trails.map((trail) => ({ kind: 'passage', points: trail.points, half, roof }));
 
 /** Room kept clear up to `roof` round each keepout. */
-const clearings = (keepouts: readonly Keepout[], roof: number): CaveSpace[] =>
+export const clearings = (keepouts: readonly Keepout[], roof: number): CaveSpace[] =>
     keepouts.map((keepout) => ({ kind: 'clearing', keepout, roof }));
 
 /**
  * A chamber round `center` as wide as the chunk leaves room for, its floor standing back `inset` from the
  * edges, a little askew and never quite round.
  */
-const chamberAt = (context: ChunkContext, center: Vec2, roof: number, inset = 2.4): CaveSpace => {
+export const chamberAt = (context: ChunkContext, center: Vec2, roof: number, inset = 2.4): CaveSpace => {
     const { random, size } = context;
     const room = (along: number) => Math.max(1.6, Math.min(along, size - along) - inset);
     return {
@@ -126,7 +133,7 @@ const chamberAt = (context: ChunkContext, center: Vec2, roof: number, inset = 2.
  * A chamber round `hub` with passages running in to it along the trails: `roof` high over its middle, the
  * passages `half` wide either side and `passageRoof` high.
  */
-const chamberWithPassages = (
+export const chamberWithPassages = (
     context: ChunkContext,
     {
         hub,
@@ -139,7 +146,7 @@ const chamberWithPassages = (
 ): CaveSpace[] => [chamberAt(context, hub, roof, inset), ...passagesAlong(trails, half, passageRoof)];
 
 /** Rock left standing in a chamber as pillars, up to `count`, where the floor round them is free. */
-const pillars = (context: ChunkContext, count: number): CaveSpace[] => {
+export const pillars = (context: ChunkContext, count: number): CaveSpace[] => {
     const { random, size, placement } = context;
     const standing: CaveSpace[] = [];
     for (let attempt = 0; attempt < count * 4 && standing.length < count; attempt++) {
@@ -251,10 +258,16 @@ const lampAlong = (context: ChunkContext, trails: readonly Trail[]): void => {
 };
 
 /**
- * A work lamp bolted to the rock a few metres in from each opening, so that from the middle of a chamber
- * every way on shows as a light, and from the passage the way in does.
+ * A light (`fit`: by default a work lamp) bolted to the rock a few metres in from each opening, so that from
+ * the middle of a chamber every way on shows as a light, and from the passage the way in does.
  */
-const mouthLamps = (context: ChunkContext, cave: Cave, trails: readonly Trail[]): void => {
+export const mouthLamps = (
+    context: ChunkContext,
+    cave: Cave,
+    trails: readonly Trail[],
+    fit: (spot: RockSpot) => void = (spot) =>
+        addWallLamp(context, spot, wayLampState(context, [spot.position[0], spot.position[2]])),
+): void => {
     const spots = cave.wallSpots(trails.length * 24, [1.9, 2.3]);
     for (const trail of trails) {
         if (trail.points.length <= 16) continue;
@@ -265,7 +278,7 @@ const mouthLamps = (context: ChunkContext, cave: Cave, trails: readonly Trail[])
         if (nearest < 0 || ranges[nearest] > 2.4) continue;
 
         const [spot] = spots.splice(nearest, 1);
-        addWallLamp(context, spot, wayLampState(context, [spot.position[0], spot.position[2]]));
+        fit(spot);
     }
 };
 
@@ -329,7 +342,7 @@ const floodsAcross = (context: ChunkContext, cave: Cave, hub: Vec2, count: numbe
 };
 
 /** Stones broken from the walls and the roof, lying where they fell at the foot of the rock, up to `count`. */
-const scree = (context: ChunkContext, cave: Cave, count: number): void => {
+export const scree = (context: ChunkContext, cave: Cave, count: number): void => {
     const { random, placement } = context;
     for (const { position, normal } of cave.wallSpots(count, [0.15, 0.35])) {
         const radius = random.range(0.12, 0.38);
@@ -364,13 +377,13 @@ const lightTheWay = (
 };
 
 /** A hub for a chamber's trails, off the middle of the chunk by up to `shift`. */
-const hubOf = (context: ChunkContext, shift = 2.5): Vec2 => [
+export const hubOf = (context: ChunkContext, shift = 2.5): Vec2 => [
     context.size / 2 + context.random.range(-shift, shift),
     context.size / 2 + context.random.range(-shift, shift),
 ];
 
 /** The trail with the most points, if any. */
-const longestTrail = (trails: readonly Trail[]): Trail | undefined =>
+export const longestTrail = (trails: readonly Trail[]): Trail | undefined =>
     trails.reduce<Trail | undefined>(
         (best, trail) => (!best || trail.points.length > best.points.length ? trail : best),
         undefined,
@@ -464,7 +477,7 @@ const crawlway: Archetype = {
 };
 
 /** The edges of a rect, going round from its north-west corner, as a closed outline. */
-const outlineOf = ({ x0, z0, x1, z1 }: Rect): Vec2[] => [
+export const outlineOf = ({ x0, z0, x1, z1 }: Rect): Vec2[] => [
     [x0, z0],
     [x1, z0],
     [x1, z1],
@@ -472,7 +485,7 @@ const outlineOf = ({ x0, z0, x1, z1 }: Rect): Vec2[] => [
 ];
 
 /** Work lamps down a shaft's corners every few metres of its `depth`, the nearest ones mostly still alight. */
-const shaftLamps = (context: ChunkContext, pit: Rect, depth: number): void => {
+const shaftLamps = (context: ChunkContext, pit: Rect, depth: number, lamp: MaterialKey): void => {
     const corners: Vec2[] = [
         [pit.x1 - 0.5, pit.z0 + 0.5],
         [pit.x1 - 0.5, pit.z1 - 0.5],
@@ -482,11 +495,57 @@ const shaftLamps = (context: ChunkContext, pit: Rect, depth: number): void => {
     for (let level = 1; level * 4.5 < depth; level++) {
         const [x, z] = corners[(level - 1) % 4];
         addBulb(context, [x, -level * 4.5 + 2.2, z], {
-            material: 'workLamp',
+            material: lamp,
             candela: 9,
             state: lampState(context, [x, z]),
         });
     }
+};
+
+/** What a sinkhole's room is dressed with once its shaft and stair are built and its rock is carved. */
+export type SinkholeParts = { cave: Cave; pit: Rect; depth: number; trails: Trail[]; inset: number };
+
+/**
+ * A domed chamber whose floor gives way to a pit that falls to the level below, a stair cut round its walls
+ * going down past lamps of `lamp`; with no level beneath it, to a floor of its own. `furnish` dresses the rock.
+ */
+export const buildSinkhole = (
+    context: ChunkContext,
+    { lamp, furnish }: { lamp: MaterialKey; furnish: (parts: SinkholeParts) => void },
+): void => {
+    const { random, size } = context;
+    const roof = random.range(8.5, 11);
+    context.raiseCeiling(roof + 1.2);
+    const inset = random.range(3.3, 3.8);
+    const pit: Rect = { x0: inset, z0: inset, x1: size - inset, z1: size - inset };
+    const trails = layTrails(context, [size / 2, inset - 0.8], 0.9);
+    const stairWidth = 1.4;
+    const stair = {
+        width: stairWidth,
+        ...stairOf(stairLookFor(context)),
+        guard: { style: 'railing', material: 'rope', height: 0.95 },
+    } as const;
+    const { depth, firstWall } = addDescendingShaft(context, pit, {
+        fallback: random.pick([12, 18]),
+        wall: wetOf(context),
+        floor: floorOf(context),
+        stair,
+    });
+    addWellStair(context, pit, { ...stair, from: 0, to: -depth, firstWall });
+    addPathGuard(context, outlineOf(pit), 0, {
+        closed: true,
+        style: 'railing',
+        material: 'rope',
+        height: 0.95,
+        gaps: [wellStairEntry(pit, firstWall, stairWidth)],
+    });
+    shaftLamps(context, pit, depth, lamp);
+    const cave = hollow(context, [
+        { kind: 'chamber', center: [size / 2, size / 2], radii: [size / 2 - 2, size / 2 - 2], turn: 0, roof },
+        ...clearings([rectKeepout(pit, 1.6)], 4.5),
+        ...passagesAlong(trails, 1.2, 3.4),
+    ]);
+    furnish({ cave, pit, depth, trails, inset });
 };
 
 /**
@@ -500,58 +559,115 @@ const sinkhole: Archetype = {
     weight: 1.6,
     takesStairs: false,
     descender: { weight: 3, drops: [4.5, 27] },
-    build: (context) => {
-        const { random, size } = context;
-        const roof = random.range(8.5, 11);
-        context.raiseCeiling(roof + 1.2);
-        const inset = random.range(3.3, 3.8);
-        const pit: Rect = { x0: inset, z0: inset, x1: size - inset, z1: size - inset };
-        const trails = layTrails(context, [size / 2, inset - 0.8], 0.9);
-        const stairWidth = 1.4;
-        const stair = {
-            width: stairWidth,
-            ...stairOf(stairLookFor(context)),
-            guard: { style: 'railing', material: 'rope', height: 0.95 },
-        } as const;
-        const { depth, firstWall } = addDescendingShaft(context, pit, {
-            fallback: random.pick([12, 18]),
-            wall: wetOf(context),
-            floor: floorOf(context),
-            stair,
-        });
-        addWellStair(context, pit, { ...stair, from: 0, to: -depth, firstWall });
-        addPathGuard(context, outlineOf(pit), 0, {
-            closed: true,
-            style: 'railing',
-            material: 'rope',
-            height: 0.95,
-            gaps: [wellStairEntry(pit, firstWall, stairWidth)],
-        });
-        shaftLamps(context, pit, depth);
-        const cave = hollow(context, [
-            { kind: 'chamber', center: [size / 2, size / 2], radii: [size / 2 - 2, size / 2 - 2], turn: 0, roof },
-            ...clearings([rectKeepout(pit, 1.6)], 4.5),
-            ...passagesAlong(trails, 1.2, 3.4),
-        ]);
-        for (let spike = random.integer(8, 12); spike > 0; spike--)
-            stalactiteAt(
-                context,
-                cave,
-                [random.range(inset + 0.5, size - inset - 0.5), random.range(inset + 0.5, size - inset - 0.5)],
-                random.range(1.5, 5),
-                random.range(0.15, 0.45),
-            );
-        mossOn(context, cave, random.integer(3, 5), [0.4, 2.4]);
-        lightTheWay(context, cave, { trails, hub: [size / 2, size / 2], floods: 0, stones: random.integer(6, 10) });
-        for (let moss = random.integer(1, 3); moss > 0; moss--) {
-            const along = random.range(pit.x0 + 1, pit.x1 - 1);
-            addMossPatch(context, [along, -random.range(1.5, Math.min(depth - 1, 10)), pit.z0 + 0.03], [0, 0, 1], 0.8);
-        }
-    },
+    build: (context) =>
+        buildSinkhole(context, {
+            lamp: 'workLamp',
+            furnish: ({ cave, pit, depth, trails, inset }) => {
+                const { random, size } = context;
+                for (let spike = random.integer(8, 12); spike > 0; spike--)
+                    stalactiteAt(
+                        context,
+                        cave,
+                        [random.range(inset + 0.5, size - inset - 0.5), random.range(inset + 0.5, size - inset - 0.5)],
+                        random.range(1.5, 5),
+                        random.range(0.15, 0.45),
+                    );
+                mossOn(context, cave, random.integer(3, 5), [0.4, 2.4]);
+                lightTheWay(context, cave, {
+                    trails,
+                    hub: [size / 2, size / 2],
+                    floods: 0,
+                    stones: random.integer(6, 10),
+                });
+                for (let moss = random.integer(1, 3); moss > 0; moss--) {
+                    const along = random.range(pit.x0 + 1, pit.x1 - 1);
+                    addMossPatch(
+                        context,
+                        [along, -random.range(1.5, Math.min(depth - 1, 10)), pit.z0 + 0.03],
+                        [0, 0, 1],
+                        0.8,
+                    );
+                }
+            },
+        }),
 };
 
 /** The edge of a rect's outline facing each side, as {@link addSlab} counts its open edges. */
-const edgeFacing: Record<Side, number> = { n: 0, e: 1, s: 2, w: 3 };
+export const edgeFacing: Record<Side, number> = { n: 0, e: 1, s: 2, w: 3 };
+
+/** What a rockfall's room is dressed with once its stair is built and its rock carved. */
+export type RockfallParts = { cave: Cave; trails: Trail[]; hub: Vec2; climbs: boolean };
+
+/**
+ * A roof fallen long ago, the rubble of it heaped into a slope of broken stairs climbing to a ledge in the
+ * wall where the cave goes on, a lamp of `lamp` above the ledge. Where the way on is higher than a heap can
+ * climb, a ladder of bolted stairs goes up the wall beside the rubble. `furnish` dresses the rock.
+ */
+export const buildRockfall = (
+    context: ChunkContext,
+    { lamp: lampMaterial, furnish }: { lamp: MaterialKey; furnish: (parts: RockfallParts) => void },
+): void => {
+    const { random, size, placement } = context;
+    const target = raisedOpeningWithin(context, [3.6, 5.4]);
+    const roof = Math.max(random.range(8, 10.5), (target?.level ?? 0) + 4.4);
+    context.raiseCeiling(Math.max(roof + 1.2, raisedCeiling(context, 4)));
+    const spaces: CaveSpace[] = [];
+    let hub: Vec2 = [size / 2 + random.range(-2.5, 2.5), size / 2 + random.range(-2.5, 2.5)];
+    let lamp: Vec3 | undefined;
+    if (target) {
+        const frame = axisFrameTowards(target.side);
+        const [width, height] = [random.range(2.6, 3.4), target.level];
+        const middle = Math.min(
+            size - width / 2 - 1.6,
+            Math.max(width / 2 + 1.6, (target.span[0] + target.span[1]) / 2),
+        );
+        const across: Vec2 = [
+            Math.max(0.4, Math.min(middle - width / 2 - 1.2, target.span[0] - 0.3)),
+            Math.min(size - 0.4, Math.max(middle + width / 2 + 1.2, target.span[1] + 0.3)),
+        ];
+        const start = 2.6;
+        const zone = frame.rect([start - 0.8, size], across);
+        placement.reserve(zone);
+        climbToTheRest(context, [target]);
+        const flight = addFlight(context, {
+            start: frame.point(start, middle),
+            heading: alongHeading(frame),
+            width,
+            from: 0,
+            to: height,
+            sideMaterial: wetOf(context),
+            ...stairOf(stairLookFor(context)),
+            support: { kind: 'solid', base: 0 },
+            left: false,
+            right: false,
+        });
+        const arrival = start + flight.length;
+        const landing = frame.rect([arrival, size - worldConfig.wallHalfThickness], across);
+        addSlab(context, outlineOf(landing), height, {
+            thickness: 0.8,
+            material: dryOf(context),
+            sideMaterial: wetOf(context),
+            guard: false,
+            openEdges: [edgeFacing[frame.startSide], edgeFacing[frame.endSide]],
+        });
+        spaces.push(...clearings([rectKeepout(zone, 0.3)], height + 3.2));
+        const [lx, lz] = frame.point(size - 2.2, middle);
+        lamp = [lx, height + 2.6, lz];
+        hub = frame.point(start - 0.2, middle);
+    } else {
+        climbToTheRest(context, []);
+    }
+    const trails = layTrails(context, hub, 0.9);
+    const cave = hollow(context, [...spaces, ...chamberWithPassages(context, { hub, trails, roof })]);
+    if (lamp)
+        addBulb(context, lamp, {
+            material: lampMaterial,
+            candela: 9,
+            state: lampState(context, [lamp[0], lamp[2]]),
+            cableTop: cave.roofAt([lamp[0], lamp[2]]) ?? context.ceilingHeight,
+        });
+    furnish({ cave, trails, hub, climbs: !!target });
+};
 
 /**
  * A rockfall: a roof fallen long ago, the rubble of it heaped into a slope of broken stairs climbing to
@@ -563,79 +679,24 @@ const rockfall: Archetype = {
     label: 'Rockfall',
     weight: 0,
     connector: 2,
-    build: (context) => {
-        const { random, size, placement } = context;
-        const target = raisedOpeningWithin(context, [3.6, 5.4]);
-        const roof = Math.max(random.range(8, 10.5), (target?.level ?? 0) + 4.4);
-        context.raiseCeiling(Math.max(roof + 1.2, raisedCeiling(context, 4)));
-        const spaces: CaveSpace[] = [];
-        let hub: Vec2 = [size / 2 + random.range(-2.5, 2.5), size / 2 + random.range(-2.5, 2.5)];
-        let lamp: Vec3 | undefined;
-        if (target) {
-            const frame = axisFrameTowards(target.side);
-            const [width, height] = [random.range(2.6, 3.4), target.level];
-            const middle = Math.min(
-                size - width / 2 - 1.6,
-                Math.max(width / 2 + 1.6, (target.span[0] + target.span[1]) / 2),
-            );
-            const across: Vec2 = [
-                Math.max(0.4, Math.min(middle - width / 2 - 1.2, target.span[0] - 0.3)),
-                Math.min(size - 0.4, Math.max(middle + width / 2 + 1.2, target.span[1] + 0.3)),
-            ];
-            const start = 2.6;
-            const zone = frame.rect([start - 0.8, size], across);
-            placement.reserve(zone);
-            climbToTheRest(context, [target]);
-            const flight = addFlight(context, {
-                start: frame.point(start, middle),
-                heading: alongHeading(frame),
-                width,
-                from: 0,
-                to: height,
-                sideMaterial: wetOf(context),
-                ...stairOf(stairLookFor(context)),
-                support: { kind: 'solid', base: 0 },
-                left: false,
-                right: false,
-            });
-            const arrival = start + flight.length;
-            const landing = frame.rect([arrival, size - worldConfig.wallHalfThickness], across);
-            addSlab(context, outlineOf(landing), height, {
-                thickness: 0.8,
-                material: dryOf(context),
-                sideMaterial: wetOf(context),
-                guard: false,
-                openEdges: [edgeFacing[frame.startSide], edgeFacing[frame.endSide]],
-            });
-            spaces.push(...clearings([rectKeepout(zone, 0.3)], height + 3.2));
-            const [lx, lz] = frame.point(size - 2.2, middle);
-            lamp = [lx, height + 2.6, lz];
-            hub = frame.point(start - 0.2, middle);
-        } else {
-            climbToTheRest(context, []);
-        }
-        const trails = layTrails(context, hub, 0.9);
-        const cave = hollow(context, [...spaces, ...chamberWithPassages(context, { hub, trails, roof })]);
-        if (lamp)
-            addBulb(context, lamp, {
-                material: 'workLamp',
-                candela: 9,
-                state: lampState(context, [lamp[0], lamp[2]]),
-                cableTop: cave.roofAt([lamp[0], lamp[2]]) ?? context.ceilingHeight,
-            });
-        for (let boulder = random.integer(3, 6); boulder > 0; boulder--) {
-            const at: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
-            const radius = random.range(0.4, 1.1);
-            if (placement.claim(rectAround(at, radius + 0.4)))
-                addBoulder(context, at, radius, random.pick(stoneOf(context)));
-        }
-        dripstone(context, cave, { floor: random.integer(2, 5), roof: random.integer(6, 12), columns: 0 });
-        mossOn(context, cave, random.integer(2, 4), [0.4, 2.4]);
-        lightTheWay(context, cave, { trails, hub, floods: 0, stones: random.integer(6, 10) });
-        if (!target) lampAlong(context, trails);
-    },
+    build: (context) =>
+        buildRockfall(context, {
+            lamp: 'workLamp',
+            furnish: ({ cave, trails, hub, climbs }) => {
+                const { random, size, placement } = context;
+                for (let boulder = random.integer(3, 6); boulder > 0; boulder--) {
+                    const at: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
+                    const radius = random.range(0.4, 1.1);
+                    if (placement.claim(rectAround(at, radius + 0.4)))
+                        addBoulder(context, at, radius, random.pick(stoneOf(context)));
+                }
+                dripstone(context, cave, { floor: random.integer(2, 5), roof: random.integer(6, 12), columns: 0 });
+                mossOn(context, cave, random.integer(2, 4), [0.4, 2.4]);
+                lightTheWay(context, cave, { trails, hub, floods: 0, stones: random.integer(6, 10) });
+                if (!climbs) lampAlong(context, trails);
+            },
+        }),
 };
-
 /** How far a crack stops short of the walls: a short one to be walked round, else only the walls' thickness. */
 const shortCrackInset = 2.4;
 export const crackInset = (short: boolean) => (short ? shortCrackInset : worldConfig.wallHalfThickness);

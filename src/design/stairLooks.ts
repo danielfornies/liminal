@@ -299,6 +299,47 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             guard: balusters('gold'),
         },
     ],
+    cathedral: [
+        {
+            material: 'gothicStone',
+            finish: { form: 'block', soffit: 'raked' },
+            guard: parapet('gothicStone', 1),
+            weight: 3,
+        },
+        {
+            material: 'gothicStone',
+            sideMaterial: 'gothicSoot',
+            finish: { form: 'nosed', trim: 'gothicVault' },
+            guard: railing('wroughtIron', 1),
+            weight: 2,
+        },
+        {
+            material: 'pewOak',
+            sideMaterial: 'gothicStone',
+            finish: { form: 'open', trim: 'pewOak' },
+            guard: timber('pewOak'),
+        },
+    ],
+    celestial: [
+        {
+            material: 'spireMarble',
+            finish: { form: 'curtail', trim: 'spireGold', soffit: 'raked' },
+            guard: balustrade('spireMarble'),
+            weight: 3,
+        },
+        {
+            material: 'spireMarble',
+            finish: { form: 'curtail', trim: 'spireMarble', soffit: 'raked' },
+            guard: balusters('spireGold'),
+            weight: 2,
+        },
+        {
+            material: 'spireFloor',
+            sideMaterial: 'spireMarble',
+            finish: { form: 'nosed', trim: 'spireGold' },
+            guard: balusters('spireGold'),
+        },
+    ],
     brutalist: [
         {
             material: 'boardConcrete',
@@ -415,6 +456,22 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             sideMaterial: 'caveRock',
             finish: { form: 'sawtooth', trim: 'plankOld' },
             guard: railing('plankOld'),
+        },
+    ],
+    hell: [
+        { material: 'hellBasalt', finish: { form: 'block' }, guard: parapet('hellBasalt', 0.85) },
+        { material: 'hellBasalt', finish: { form: 'hewn' }, guard: parapet('hellBasalt', 0.85), weight: 4 },
+        {
+            material: 'hellFloor',
+            sideMaterial: 'hellBasaltRed',
+            finish: { form: 'block', soffit: 'raked' },
+            guard: parapet('hellBasaltRed', 0.85),
+        },
+        {
+            material: 'grating',
+            sideMaterial: 'hellIron',
+            finish: { form: 'open', trim: 'hellIron' },
+            guard: bars('hellIron'),
         },
     ],
     canyon: [
@@ -585,6 +642,33 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             guard: bars('metalDark'),
         },
     ],
+    club: [
+        {
+            material: 'clubFloor',
+            sideMaterial: 'clubBlack',
+            finish: { form: 'nosed', trim: 'ledStrip' },
+            guard: railing('chrome'),
+            weight: 2,
+        },
+        {
+            material: 'grating',
+            sideMaterial: 'clubBlack',
+            finish: { form: 'open', trim: 'clubTruss' },
+            guard: bars('chrome'),
+        },
+        {
+            material: 'clubSlab',
+            sideMaterial: 'clubBrick',
+            finish: { form: 'nosed', trim: 'neonCyan' },
+            guard: railing('metalDark'),
+        },
+        {
+            material: 'clubFloor',
+            sideMaterial: 'clubBlack',
+            finish: { form: 'boxed', trim: 'neonViolet' },
+            guard: glass('chrome'),
+        },
+    ],
     house: [
         {
             material: 'floorboards',
@@ -696,6 +780,21 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             finish: { form: 'sawtooth', trim: 'metalRust' },
             guard: bars('metalRust'),
         },
+    ],
+    catacombs: [
+        { material: 'cryptStone', finish: { form: 'block' }, guard: railing('metalDark', 0.9), weight: 3 },
+        {
+            material: 'cryptFlags',
+            sideMaterial: 'cryptStone',
+            finish: { form: 'block', soffit: 'raked' },
+            guard: parapet('cryptStone', 0.8),
+            weight: 2,
+        },
+        { material: 'catacombRock', finish: { form: 'hewn' }, guard: railing('metalRust', 0.9) },
+    ],
+    cemetery: [
+        { material: 'abbeyStone', finish: { form: 'block' }, guard: railing('metalDark', 0.9), weight: 2 },
+        { material: 'mossStone', finish: { form: 'hewn' }, guard: railing('metalRust', 0.9) },
     ],
     forest: [
         {

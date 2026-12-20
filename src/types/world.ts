@@ -1,6 +1,6 @@
 import type { ArchetypeId } from '../design/archetypes';
 import type { Rect, Vec2, Vec3 } from './geometry';
-import type { LightBehavior } from './lights';
+import type { Hang, LightBehavior } from './lights';
 import type { Mood } from './moods';
 
 export const sides = ['n', 'e', 's', 'w'] as const;
@@ -37,6 +37,12 @@ export const zoneIds = [
     'bedroom',
     'realBedroom',
     'house',
+    'cathedral',
+    'celestial',
+    'catacombs',
+    'cemetery',
+    'hell',
+    'club',
 ] as const;
 export type ZoneId = (typeof zoneIds)[number];
 
@@ -139,9 +145,16 @@ export type FloorRegion = Rect & { height: number; water: boolean; polygon?: Vec
 /**
  * A point light source. `candela` is its three.js intensity; its reach grows with it. A `fill` light only
  * spreads soft light through the light field, as daylight pouring through an opening does; no point light
- * follows it.
+ * follows it. A light that `hang`s swings with its lamp in the wind.
  */
-export type LightFixture = { position: Vec3; color: number; candela: number; behavior: LightBehavior; fill?: boolean };
+export type LightFixture = {
+    position: Vec3;
+    color: number;
+    candela: number;
+    behavior: LightBehavior;
+    fill?: boolean;
+    hang?: Hang;
+};
 
 /** Where the sleeper lies: their eye on the pillow, and the yaw their feet point along. */
 export type Bed = { pillow: Vec3; facing: number };

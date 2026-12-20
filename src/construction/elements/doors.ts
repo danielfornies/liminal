@@ -32,6 +32,8 @@ const thicknesses: Record<DoorStyle, number> = {
     paling: 0.04,
     security: 0.055,
     porthole: 0.045,
+    padded: 0.06,
+    oak: 0.07,
 };
 
 const doorLayout = {
@@ -930,6 +932,32 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
         }
         hinges(mesh, leaf, 'metalDark');
     },
+    /** Black padded leather in tufted pillows, a round window ringed in chrome, a chrome kick plate and pull. */
+    padded: (mesh, leaf) => {
+        const { width, height } = leaf;
+        const [x, y, half] = [width / 2, 1.5, 0.13];
+        glazedBody(mesh, leaf, 'rubber', [x - half, x + half], [y - half, y + half]);
+        for (const face of facesOf(leaf)) {
+            for (let column = 0; column < 3; column++) {
+                const x0 = 0.05 + (column * (width - 0.1)) / 3;
+                const x1 = 0.05 + ((column + 1) * (width - 0.1)) / 3;
+                proud(mesh, 'rubber', face, [x0 + 0.01, x1 - 0.01], [0.3, height - 0.1], 0.03);
+                for (const row of [0.5, 0.9, 1.9])
+                    proud(
+                        mesh,
+                        'chrome',
+                        face,
+                        [(x0 + x1) / 2 - 0.012, (x0 + x1) / 2 + 0.012],
+                        [row - 0.012, row + 0.012],
+                        0.036,
+                    );
+            }
+            proud(mesh, 'chrome', face, [0.03, width - 0.03], [0, 0.26], 0.008);
+            mesh.torus('chrome', [x, y, face.z + face.out * 0.012], 0.16, 0.025, { axis: 'z' });
+            handle(leaf, lever)(mesh, 'chrome', face, width - 0.08, 1);
+        }
+        hinges(mesh, leaf, 'chrome');
+    },
     /** Teak with a round window ringed in chrome, a chrome bar pull. */
     porthole: (mesh, leaf) => {
         const [x, y, half] = [leaf.width / 2, 1.5, 0.15];
@@ -952,6 +980,21 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
             else uprightPull(mesh, 'chrome', face, leaf.width - 0.09, [0.8, 1.25]);
         }
         hinges(mesh, leaf, 'chrome');
+    },
+    /** Dark oak boards under iron straps and studs, a ring to lift the latch. */
+    oak: (mesh, leaf) => {
+        const { width, height } = leaf;
+        slab(mesh, 'oakDoor', [0, width], [0, height], [leaf.z0, leaf.z1]);
+        for (const face of facesOf(leaf)) {
+            boardJoints(mesh, leaf, face, 0.22);
+            for (const y of [0.35, height * 0.5, height - 0.4]) {
+                proud(mesh, 'wroughtIron', face, [0, width], [y - 0.05, y + 0.05], 0.012);
+                for (let x = 0.2; x < width - 0.1; x += 0.28)
+                    proud(mesh, 'wroughtIron', face, [x - 0.025, x + 0.025], [y - 0.025, y + 0.025], 0.028);
+            }
+            handle(leaf, ringPull)(mesh, 'wroughtIron', face, width - 0.1, 1);
+        }
+        hinges(mesh, leaf, 'wroughtIron');
     },
     /** A door tiled like the walls round it, with a small brass knob. */
     dream: (mesh, leaf) => {

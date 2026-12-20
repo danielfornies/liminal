@@ -21,8 +21,8 @@ the save, physics, doors and unease.
 | `doors.ts` | Which doorways hang doors, and each zone's kind of door |
 | `oddities.ts`, `strangeness.ts` | Strange things in rooms, and how strange each place is, rising along the walk |
 | `overgrowth.ts` | How far nature turns where the world frays: trees and plants turning, and growth in walls and floors |
-| `dressing.ts`, `artworks.ts`, `furnishings.ts`, `leftBehind.ts`, `seating.ts` | What every room is dressed with after it is built |
-| `daises.ts` | The low platform a step or two up that many rooms raise somewhere on their floor |
+| `dressing.ts`, `artworks.ts`, `furnishings.ts`, `hangings.ts`, `leftBehind.ts`, `seating.ts` | What every room is dressed with after it is built |
+| `daises.ts` | The low platform a step or two up raised in the rooms where one belongs |
 | `groundCover.ts` | The grass and moss open land grows, and the young trees and ferns a wood sends out into the land beside it |
 | `stairLooks.ts` | Each zone's kinds of stair, in form and finish, and the guard of every rail its rooms leave to the builder |
 | `lampLooks.ts` | Each zone's pendant and bulb: a lantern in the palace, an enamel shade in the back-of-house, a ring of light in the megastructure |
@@ -31,7 +31,7 @@ the save, physics, doors and unease.
 | `weather.ts` | What weather each open place can have, what each weather does, and how it turns |
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
 | `music.ts`, `musicLibrary.ts` | What music suits each zone, each recording's zones and moods, kindred moods, the timing and how the music gives way to recorded sounds; the library is written by the import script |
-| `samples.ts`, `sampleLibrary.ts` | What each mood lets be heard of the recorded sounds (sets left playing, statues murmuring, whispers, distant birds), and where each recording came from |
+| `samples.ts`, `sampleLibrary.ts` | What each mood lets be heard of the recorded sounds (sets left playing, statues murmuring, things running on their own, whispers), what each zone hears far off, and where each recording came from |
 
 **Adding a zone touches many tables here.** Most are `satisfies Record<ZoneId, …>`, so `pnpm type-check`
 lists them. The `add-zone` skill walks through the rest.
@@ -213,7 +213,9 @@ climb and descend is in [`archetypes/AGENTS.md`](archetypes/AGENTS.md) § Rooms 
 Doorways hang real doors (`doors.ts`). They hang almost always between different places, and inside a theme
 as often as it is used to: every hotel room has one, a spa hall rarely does. Each zone has its own kind:
 
-- panelled wood in the hotel, and gilded double doors in the palace;
+- panelled wood in the hotel, and gilded double doors in the palace and the golden spires;
+- heavy oak under iron straps and studs in the cathedral;
+- padded black leather in tufted pillows, with a round window ringed in chrome, in the clubs;
 - bronze studded with bosses in the amber halls, and boarded teak in the concrete halls;
 - veneered office doors with a glass slit;
 - teak doors with a porthole in the baths, glass doors in the arcade and the furniture store, and pine and
@@ -222,8 +224,8 @@ as often as it is used to: every hotel room has one, a spa hall rarely does. Eac
 - steel security doors with a barred hatch and a glowing keypad in the megablocks;
 - blast doors with a seam of cold light in the megastructure;
 - ledged plank doors on strap hinges in the caves;
-- iron gates in the streets, the sewers, the canyons, the desert and the fair, and paling gates in the
-  fields and the forest.
+- iron gates in the streets, the sewers, the canyons, the desert, the fair, the cemetery, the catacombs and
+  hell, and paling gates in the fields and the forest.
 
 Its doorways are cased, and its windows framed, in its own style (`openingLooks.ts`, see
 `construction/AGENTS.md` § Each place builds in its own idiom).
@@ -316,13 +318,29 @@ where it cannot happen, and a `place(context, random)` that returns false when i
 
 Every room is also dressed after it is built (`dressing.ts`), on a random stream of its own. Each zone has
 its own odds of art (`artworks.ts`), furniture from a wide catalogue (`furnishings.ts`) and tableaux. Things
-are left on furniture tops by `leftBehind.ts`. The home furniture lives in `construction/props/homeProps.ts`
+are left on furniture tops by `leftBehind.ts`.
+
+What hangs on the edge walls comes from a set for each kind of place (`hangings` in `hangings.ts`), and goes
+up in arrangements, not one piece at a time:
+
+- one thing on its own, at its kind's height;
+- something over a sideboard, a desk, a sofa or a bed standing against the wall;
+- a mirror or a tapestry between a matched pair, such as two sconces;
+- a loose cluster of small things round eye height: photographs, plates, certificates;
+- a row of one kind, hung by their middles, tops or feet along one line;
+- things that belong together, such as a phone beside its calendar or a hose reel under its alarm bell;
+- a frame put down on the floor, leaning against the wall and never hung.
+
+Nothing goes up where furniture or a wall would hide it. Each set's `askew` says how often a piece hangs
+crooked, and a neglected place has more left leaning on the floor. The pieces themselves, over forty kinds,
+most in several forms, are in `construction/elements/wallDecor.ts` and `wallHangings.ts`. The home furniture lives in `construction/props/homeProps.ts`
 and `homeFurniture.ts`, and the small things left about in `smallThings.ts` and `curios.ts`.
 
-Before it is dressed, a room may raise a dais somewhere on its free floor (`raiseDais` in `daises.ts`, tuned in
-`daisConfig`): a rounded, lobed platform one or two steps up, in the zone's floor indoors and paved in the
-open, sometimes with a piece of the zone's furniture on top. It shrinks to fit, and stays out of doorways,
-stairwells and ways kept clear. Never at home, in the exit, or on rock or water.
+Before it is dressed, a room where a raised platform belongs may raise a dais on its free floor (`raiseDais`
+in `daises.ts`): a throne room, a chapel, a lecture theatre, a bar with a stage, a showroom, a lido. `daisConfig.rooms`
+lists those rooms and their odds; no other room raises one. The dais is a rounded, lobed platform one or two
+steps up, in the zone's floor indoors and paved in the open, sometimes with a piece of the zone's furniture
+on top. It shrinks to fit, and stays out of doorways, stairwells and ways kept clear.
 Statues, figures and colossi are in `construction/props/sculptureProps.ts` and `figures.ts`. Animals are in
 `animals.ts`: eighteen species, from a horse to a snake, each in its own poses and sometimes dreamt strange,
 drawn out thin, bored through, melting, many-legged, two-headed or headless. Props can be

@@ -804,6 +804,7 @@ export const addWetFloorSign = (context: ChunkContext, placement: PropPlacement)
 export const addBoiler = (context: ChunkContext, placement: PropPlacement, radius = 0.6): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
+        context.addEmitter('boiler', [0, 1, 0]);
         const jacket = random.pick(['metalPaint', 'metalPaint', 'metalRust', 'chrome', 'serviceWall'] as const);
         const height = random.range(1.5, 1.9);
         mesh.cylinder('concrete', [0, 0], radius + 0.1, [0, 0.15], { segments: 16 });
@@ -867,6 +868,7 @@ export const addBoiler = (context: ChunkContext, placement: PropPlacement, radiu
 export const addPumpUnit = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
+        context.addEmitter('boiler', [0, 0.5, 0]);
         const paint = random.pick(['plasticRed', 'signalGreen', 'fairBlue', 'metalPaint'] as const);
         mesh.box('metalDark', [-0.6, 0, -0.3], [0.6, 0.12, 0.3]);
         mesh.cylinder(paint, [-0.25, 0], 0.2, [0.12, 0.52], { segments: 14 });
@@ -901,6 +903,7 @@ export const addLaundryMachines = (context: ChunkContext, placement: PropPlaceme
         const { mesh, random } = context;
         const count = Math.max(1, Math.round(length / 0.85));
         const width = length / count;
+        context.addEmitter('washer', [0, 0.6, 0]);
         const body = random.pick(['metalPaint', 'laminate', 'chrome', 'plasticWhite'] as const);
         for (let machine = 0; machine < count; machine++) {
             const x = -length / 2 + (machine + 0.5) * width;

@@ -1,3 +1,4 @@
+import { beatConfig } from '../design/nightlifeBeat';
 import { SeededRandom } from '../shared/random';
 import type { SoundBed } from '../types/zones';
 import type { SoundPlace } from './soundEvents';
@@ -284,6 +285,73 @@ const clock: BedMaker = (context) => {
     return out;
 };
 
+/** Seconds one bar of the beat takes, four beats. */
+const beatSeconds = 60 / beatConfig.beatsPerMinute;
+
+/** A saw tooth between -1 and 1, `hertz` a second, at `seconds`. */
+const saw = (hertz: number, seconds: number): number => 2 * ((hertz * seconds) % 1) - 1;
+
+/** Notes the bass stabs on each offbeat of the eight, in hertz: an A minor pulse that dips to C and G. */
+const bassLine = [55, 55, 65.41, 55, 55, 55, 49, 65.41] as const;
+
+/** The stab that rings out on the last offbeat of the loop: an A minor seventh, four saws a little apart. */
+const stabChord = [220, 261.63, 329.63, 392] as const;
+
+/**
+ * Two bars of techno at `beatConfig.beatsPerMinute`, a loop of eight beats: a kick on every beat, an open hat
+ * between the kicks, a clap on the second and fourth, and a bass stab on every offbeat that ducks under the
+ * kick. The grit of the hats and claps is seeded, so the loop is the same every time.
+ */
+export const technoLoop = (sampleRate: number): Float32Array<ArrayBuffer> => {
+    const beats = 8;
+    const samples = new Float32Array(Math.round(sampleRate * beatSeconds * beats));
+    const grit = new SeededRandom(0x7ec);
+    let bassPhase = 0;
+    let filtered = 0;
+    let previousGrit = 0;
+    for (let i = 0; i < samples.length; i++) {
+        const seconds = i / sampleRate;
+        const beat = Math.floor(seconds / beatSeconds);
+        const sinceBeat = seconds - beat * beatSeconds;
+        const sinceOffbeat = (sinceBeat + beatSeconds / 2) % beatSeconds;
+        const white = grit.next() * 2 - 1;
+        const high = white - previousGrit;
+        previousGrit = white;
+        const kickPitch = 46 + 120 * Math.exp(-sinceBeat / 0.03);
+        bassPhase += kickPitch / sampleRate;
+        const kick = Math.sin(2 * Math.PI * bassPhase) * Math.exp(-sinceBeat / 0.14);
+        const hat = high * Math.exp(-sinceOffbeat / 0.045) * 0.22;
+        const clap = beat % 2 === 1 ? (white * Math.exp(-sinceBeat / 0.07) + high * 0.4) * 0.3 : 0;
+        const note = bassLine[beat];
+        const duck = 1 - Math.exp(-sinceBeat / 0.09);
+        const stab = saw(note, seconds) * Math.exp(-sinceOffbeat / 0.16) * duck * 0.4;
+        filtered += (stab - filtered) * 0.12;
+        const chord =
+            beat === 7
+                ? stabChord.reduce((sum, hertz, voice) => sum + saw(hertz * (1 + voice * 0.002), seconds), 0) *
+                  Math.exp(-sinceOffbeat / 0.07) *
+                  0.05
+                : 0;
+        samples[i] = kick * 0.85 + hat + clap + filtered + chord;
+    }
+    const loudest = samples.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
+    for (let i = 0; i < samples.length; i++) samples[i] = (samples[i] / loudest) * 0.92;
+    return samples;
+};
+
+/** The beat of a club somewhere in the building; the engine opens and closes its walls (`hearBeat`). */
+const techno: BedMaker = (context) => {
+    const buffer = context.createBuffer(1, Math.round(context.sampleRate * beatSeconds * 8), context.sampleRate);
+    buffer.copyToChannel(technoLoop(context.sampleRate), 0);
+    const out = gain(context, 0.4);
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.connect(out);
+    source.start(0);
+    return out;
+};
+
 /**
  * How each bed is made, how much of it reaches the reverb, and either the place it is heard from or, if it
  * fills the air all around, how wide it spreads between the ears.
@@ -300,6 +368,7 @@ export const bedVoices = {
     fire: { make: fire, reverb: 0.2, width: 0.45 },
     birds: { make: birds, reverb: 0.1, from: 'outdoors' },
     clock: { make: clock, reverb: 0.05, from: 'clock' },
+    techno: { make: techno, reverb: 0.45, width: 0.35 },
 } as const satisfies Record<SoundBed, BedVoice>;
 
 type BedVoice = { make: BedMaker; reverb: number; width?: number; from?: SoundPlace };
