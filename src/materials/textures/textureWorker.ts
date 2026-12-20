@@ -6,7 +6,7 @@ import { TextureCache } from './TextureCache';
 const cache = TextureCache.open();
 
 /** Where the cache keeps a job's textures. */
-const cacheKey = (job: BakeJob): string => (job.kind === 'material' ? `material:${job.key}` : job.kind);
+const cacheKey = (job: BakeJob): string => (job.kind === 'material' ? `material:${job.key}@${job.detail}` : job.kind);
 
 /** The job's textures as an earlier visit kept them, or else baked now and kept for the next. */
 const recall = async (job: BakeJob): Promise<TextureSet | undefined> => {

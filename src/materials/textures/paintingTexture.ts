@@ -474,7 +474,7 @@ export const paintingTexture = (subject: PaintingSubject, seed: number): Texture
 
     painters[subject](context, new SeededRandom(seed), columns, rows);
     const pixels = context.getImageData(0, 0, columns, rows).data;
-    const canvas = new TexelCanvas(columns, rows).paint((texel, { x, y }) => {
+    const canvas = new TexelCanvas(columns, rows, true).paint((texel, { x, y }) => {
         const index = ((rows - 1 - y) * columns + x) * 4;
         const stroke = hash(seed, Math.floor(x / 5), Math.floor(y / 2) + (Math.floor(x / 5) % 3)) / 4294967296;
         const crack = hash(seed, x >> 4, y >> 4) % 37 === 0 && (x + y) % 16 === 0;

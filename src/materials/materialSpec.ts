@@ -1,6 +1,6 @@
 import type { Vec2 } from '../types/geometry';
 import type { FootstepSurface } from '../types/world';
-import type { TextureSet } from './textures/TexelCanvas';
+import { currentTextureScale, type TextureSet } from './textures/TexelCanvas';
 
 /** Creates a texture set on first use and shares it between every material that names it. */
 export type TextureRecipe = () => TextureSet;
@@ -96,11 +96,16 @@ export type VolumeSpec = { kind: 'volume'; color: string; intensity: number; day
 
 export type MaterialSpec = StandardSpec | EmissiveSpec | GlassSpec | WaterSpec | VolumeSpec;
 
-/** Wraps a texture generator so it runs once, on first use. */
+/** Wraps a texture generator so it runs once, on first use, for each texture detail it is asked at. */
 export const recipe = (create: TextureRecipe): TextureRecipe => {
-    let cached: TextureSet | undefined;
+    const cached = new Map<number, TextureSet>();
     return () => {
-        cached ??= create();
-        return cached;
+        const scale = currentTextureScale();
+        let set = cached.get(scale);
+        if (!set) {
+            set = create();
+            cached.set(scale, set);
+        }
+        return set;
     };
 };

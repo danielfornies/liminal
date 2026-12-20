@@ -16,6 +16,12 @@ export type QualityPreset = {
      * change.
      */
     geometryDetail: number;
+    /**
+     * How many times finer than its recipe's own size each material's textures are baked, up to 1024 texels a
+     * side: walls, floors and woods stay sharp close to. The bake takes, and the textures hold, about its square
+     * as much. Applies after a reload.
+     */
+    textureDetail: number;
     /** The share of each kind of particle's motes drawn: rain, dust, steam. Applies after a reload. */
     particles: number;
     /**
@@ -35,6 +41,7 @@ export const qualityPresets = {
         reflectionScale: 0.5,
         pointLights: 8,
         geometryDetail: 1.5,
+        textureDetail: 1.5,
         particles: 1,
         standInRadius: 7,
     },
@@ -47,6 +54,7 @@ export const qualityPresets = {
         reflectionScale: 0.4,
         pointLights: 6,
         geometryDetail: 1,
+        textureDetail: 1,
         particles: 0.75,
         standInRadius: 6,
     },
@@ -59,6 +67,7 @@ export const qualityPresets = {
         reflectionScale: 0.3,
         pointLights: 4,
         geometryDetail: 0.5,
+        textureDetail: 1,
         particles: 0.5,
         standInRadius: 5,
     },

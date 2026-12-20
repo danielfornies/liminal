@@ -67,14 +67,16 @@ export class MaterialLibrary {
     private readonly textureMeans = new Map<unknown, Color>();
     /** The bakes under way, by recipe, and what waits on each: materials made before it was done. */
     private readonly baking = new Map<unknown, { done: Promise<void>; waiting: ((textures: GpuTextures) => void)[] }>();
-    private readonly baker = new TextureBaker();
+    private readonly baker: TextureBaker;
     private readonly distantColors = new Map<MaterialKey, Color>();
     private readonly daylightMaterials: DaylightMaterial[] = [];
 
     constructor(
         private readonly shared: SharedUniforms,
         private readonly anisotropy: number,
+        textureDetail: number,
     ) {
+        this.baker = new TextureBaker(textureDetail);
         this.bakeGrain();
     }
 

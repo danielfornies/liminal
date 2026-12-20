@@ -91,8 +91,8 @@ export const tileTexture = (options: TileTextureOptions): TextureSet => {
     };
 
     return new TexelCanvas(size)
-        .paint((texel, { u, v, x, y }) => {
-            const cell = cellAt(x, y);
+        .paint((texel, { u, v, fx, fy }) => {
+            const cell = cellAt(fx, fy);
             const blotch = noise.fractal(u, v, 4, 3);
             const speck = noise.sample(u, v, 128);
             if (cell.edgeDistance < groutHalf) paintGrout(texel, blotch, speck);

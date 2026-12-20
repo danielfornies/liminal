@@ -16,7 +16,11 @@ const recipeOf = (key: MaterialKey) => {
 export class TextureBaker {
     private readonly pool: WorkerPool<BakeJob, TextureSet | undefined>;
 
-    constructor(workerCount = spareCores(6)) {
+    /** @param detail How many times finer than its recipe's own size each material is baked (`textureDetail`). */
+    constructor(
+        private readonly detail: number,
+        workerCount = spareCores(6),
+    ) {
         this.pool = new WorkerPool(
             () => new Worker(new URL('./textureWorker.ts', import.meta.url), { type: 'module' }),
             workerCount,
@@ -29,7 +33,7 @@ export class TextureBaker {
     }
 
     bake(key: MaterialKey): Promise<TextureSet | undefined> {
-        return this.run({ kind: 'material', key });
+        return this.run({ kind: 'material', key, detail: this.detail });
     }
 
     /** The grain every lit surface shares (see `grainTexture.ts`). */

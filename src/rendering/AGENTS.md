@@ -15,7 +15,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `PlanarReflection.ts`, `WaterRipples.ts` | The floor's one shared reflection, and the water's ripples, splashes and the wake of a wader |
 | `weather/` | Wind, the weather laid over the air, lightning, particles, the cover map, rain splashes, pool mist |
 | `Glimpse.ts` | The figure at the edge of sight |
-| `quality.ts` | The quality presets: `geometryDetail`, `particles` and the rest |
+| `quality.ts` | The quality presets: `geometryDetail`, `textureDetail`, `particles` and the rest |
 | `ShaderWarmer.ts` | Compiles a room's shaders before it is shown, so it never freezes the frame it appears in |
 
 ## Rules for rendering
