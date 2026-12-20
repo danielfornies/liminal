@@ -1,8 +1,8 @@
-import { smoothstep } from '../../shared/math';
+import { clamp, smoothstep } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
-import { TexelCanvas } from './TexelCanvas';
+import { TexelCanvas, type TextureSet } from './TexelCanvas';
 
 type GroundOptions = { seed: number; color: Rgb; size?: number };
 
@@ -100,4 +100,22 @@ export const leafLitterTexture = ({ seed, color, size = 512 }: GroundOptions) =>
             texel.roughness = 0.92 - mossy * 0.1;
         })
         .toTextureSet(1.8);
+};
+
+/**
+ * A ground's own surface torn into ragged patches, for laying over the ground beside it where the two run
+ * into each other: `coverage` of it kept, in patches about a sixth of a repeat across, the rest clear.
+ */
+export const fringeTexture = (ground: TextureSet, seed: number, coverage = 0.4): TextureSet => {
+    const { columns, rows, pixels } = ground.map;
+    const noise = new PeriodicNoise(seed);
+    const patches = Float32Array.from({ length: columns * rows }, (_, index) =>
+        noise.fractal(((index % columns) + 0.5) / columns, (Math.floor(index / columns) + 0.5) / rows, 6, 4),
+    );
+    const threshold = Float32Array.from(patches).sort()[Math.floor((1 - coverage) * patches.length)];
+    // A soft rim a few texels wide, so the patches' edges are smoothed rather than stepped.
+    patches.forEach((patch, index) => {
+        pixels[index * 4 + 3] = Math.round(255 * clamp((patch - threshold) / 0.04 + 0.5, 0, 1));
+    });
+    return ground;
 };

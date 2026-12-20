@@ -193,7 +193,7 @@ const addCrownLimb = (context: ChunkContext, crown: Crown, angle: number): void 
         fork[2] + Math.sin(angle) * reach,
     ];
     const path = limbPath(context, from, tip);
-    addLimb(context, bark, path, { radii: [girth * 0.5, girth * 0.14], sides: 5, rings: 5, gnarl: 0.1 });
+    addLimb(context, bark, path, { radii: [girth * 0.5, girth * 0.14], sides: 5, rings: 8, gnarl: 0.1 });
     addLeafMass(context, crown, tip, height * random.range(0.14, 0.2));
     if (!random.chance(0.5)) return;
 
@@ -203,7 +203,7 @@ const addCrownLimb = (context: ChunkContext, crown: Crown, angle: number): void 
         path[1][1] + reach * random.range(0.2, 0.5),
         path[1][2] + Math.sin(side) * reach * 0.5,
     ];
-    addLimb(context, bark, limbPath(context, path[1], twig), { radii: [girth * 0.22, 0.02], sides: 4, rings: 3 });
+    addLimb(context, bark, limbPath(context, path[1], twig), { radii: [girth * 0.22, 0.02], sides: 4, rings: 5 });
     addLeafMass(context, crown, twig, height * random.range(0.08, 0.12), { clumps: 1 });
 };
 
@@ -447,55 +447,111 @@ const drawBirch = (context: ChunkContext, { height, girth, bare }: TreeOptions, 
 };
 
 /**
- * A willow: a short leaning trunk forking low, its crown thrown wide and hung with long strands that fall to
- * the ground all round it like a curtain.
+ * A willow's limb, out from `fork` towards `angle`: rising steeply out of the fork, arching outward, and
+ * bowing over at its tip under the weight of its strands.
+ */
+const willowLimbPath = (context: ChunkContext, fork: Vec3, angle: number, reach: number, rise: number): Vec3[] => {
+    const { random } = context;
+    const [c, s] = [Math.cos(angle), Math.sin(angle)];
+    return [
+        [0.12, 0.45],
+        [0.45, 0.9],
+        [0.78, 1],
+        [1, random.range(0.75, 0.9)],
+    ].reduce<Vec3[]>(
+        (path, [out, up]) => {
+            const wander = random.range(-0.12, 0.12) * out;
+            const [x, z] = [c * out - s * wander, s * out + c * wander];
+            path.push([fork[0] + x * reach, fork[1] + up * rise, fork[2] + z * reach]);
+            return path;
+        },
+        [fork],
+    );
+};
+
+/** A point `t` of the way along a path, by its points, not its length. */
+const along = (path: readonly Vec3[], t: number): Vec3 => {
+    const scaled = t * (path.length - 1);
+    const index = Math.min(path.length - 2, Math.floor(scaled));
+    const [a, b] = [path[index], path[index + 1]];
+    const f = scaled - index;
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+};
+
+/**
+ * A curtain of strands hung from `from` to `length` below it: two cards of hanging leaves crossed, so it
+ * has body from any side, its top tucked into the limb it hangs from.
+ */
+const addStrandCurtain = (context: ChunkContext, from: Vec3, length: number): void => {
+    const { mesh, random } = context;
+    const width = random.range(0.6, 1);
+    const start = random.range(0, Math.PI);
+    for (const turn of [0, Math.PI / 2 + random.range(-0.3, 0.3)]) {
+        const [c, s] = [(Math.cos(start + turn) * width) / 2, (Math.sin(start + turn) * width) / 2];
+        const top = from[1] + 0.1;
+        const foot = top - length;
+        // Hanging a little out of true, as a strand drifts in the air.
+        const [dx, dz] = [random.range(-0.1, 0.1), random.range(-0.1, 0.1)];
+        mesh.quad(
+            'willowStrands',
+            [
+                [from[0] - c + dx, foot, from[2] - s + dz],
+                [from[0] + c + dx, foot, from[2] + s + dz],
+                [from[0] + c, top, from[2] + s],
+                [from[0] - c, top, from[2] - s],
+            ],
+            [s, 0.6, -c],
+            [
+                [0, 0],
+                [1, 0],
+                [1, 1],
+                [0, 1],
+            ],
+        );
+    }
+};
+
+/**
+ * A willow: a short leaning trunk forking low into a few limbs that arch out and bow over, a light crown
+ * along their backs, and long curtains of strands falling from them all round it nearly to the ground.
  */
 const drawWillow = (context: ChunkContext, { height, girth, bare }: TreeOptions): void => {
-    const { mesh, random } = context;
+    const { random } = context;
     const fork: Vec3 = [random.range(-0.3, 0.3), height * 0.32, random.range(-0.3, 0.3)];
     addLimb(context, 'bark', wanderingPath(context, [0, -0.3, 0], fork, { steps: 2, wander: 0.1 }), {
         radii: [girth * 1.1, girth * 0.8],
         flare: 0.5,
         gnarl: 0.16,
         sides: 8,
-        rings: 5,
+        rings: 6,
     });
     addRoots(context, girth * 1.1, 'bark');
-    const limbs = random.integer(3, 5);
+    const leafage: Leafage = { bark: 'bark', ...(bare ? {} : { leaves: 'foliageOlive' as const }) };
+    const limbs = random.integer(4, 6);
     const start = random.range(0, Math.PI * 2);
     for (let limb = 0; limb < limbs; limb++) {
         const angle = start + (limb / limbs) * Math.PI * 2 + random.range(-0.3, 0.3);
-        const reach = height * random.range(0.28, 0.4);
-        const tip: Vec3 = [
-            fork[0] + Math.cos(angle) * reach,
-            height * random.range(0.62, 0.8),
-            fork[2] + Math.sin(angle) * reach,
-        ];
-        addLimb(context, 'bark', limbPath(context, fork, tip), {
-            radii: [girth * 0.6, girth * 0.12],
-            sides: 5,
-            rings: 5,
-            gnarl: 0.1,
-        });
+        const reach = height * random.range(0.28, 0.42);
+        const rise = height * random.range(0.36, 0.52);
+        const path = willowLimbPath(context, fork, angle, reach, rise);
+        addLimb(context, 'bark', path, { radii: [girth * 0.5, girth * 0.08], sides: 5, rings: 9, gnarl: 0.1 });
+        const boughs = [path];
+        if (random.chance(0.6)) {
+            const side = angle + random.pick([-1, 1]) * random.range(0.5, 0.9);
+            const bough = willowLimbPath(context, path[1], side, reach * 0.55, rise * 0.45);
+            addLimb(context, 'bark', bough, { radii: [girth * 0.22, 0.02], sides: 4, rings: 6, gnarl: 0.1 });
+            boughs.push(bough);
+        }
         if (bare) {
-            addTwigs(context, 'bark', tip, reach * 0.4);
+            for (const bough of boughs) addTwigs(context, 'bark', bough[bough.length - 1], reach * 0.4);
             continue;
         }
-        for (let strand = random.integer(5, 9); strand > 0; strand--) {
-            const t = random.range(0.3, 1);
-            const at: Vec3 = [
-                fork[0] + (tip[0] - fork[0]) * t + random.range(-0.2, 0.2),
-                tip[1] * (0.5 + t * 0.5),
-                fork[2] + (tip[2] - fork[2]) * t + random.range(-0.2, 0.2),
-            ];
-            const length = Math.min(at[1] - 0.15, random.range(2, 4.5));
-            mesh.taperedTube(
-                random.chance(0.5) ? 'foliageOlive' : 'birchLeaf',
-                at,
-                [at[0] + random.range(-0.15, 0.15), at[1] - length, at[2] + random.range(-0.15, 0.15)],
-                [0.05, 0.005],
-                4,
-            );
+        addLeafMass(context, leafage, along(path, 0.75), reach * 0.3, { flat: 0.5, clumps: 2 });
+        for (const bough of boughs) {
+            for (let curtain = random.integer(4, 7); curtain > 0; curtain--) {
+                const at = along(bough, random.range(0.4, 1));
+                addStrandCurtain(context, at, Math.min(at[1] - 0.2, random.range(2, 4.5)));
+            }
         }
     }
 };

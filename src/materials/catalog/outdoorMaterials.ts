@@ -1,4 +1,4 @@
-import { type MaterialSpec, recipe } from '../materialSpec';
+import { type MaterialSpec, recipe, type StandardSpec } from '../materialSpec';
 import { grassTexture, gravelTexture, leafLitterTexture, sandTexture } from '../textures/groundTextures';
 import { boardFormedConcreteTexture } from '../textures/stoneTextures';
 import { barkTexture, plasterTexture } from '../textures/surfaceTextures';
@@ -15,16 +15,22 @@ import {
     saltCrustTexture,
     strawTexture,
     thicketTexture,
+    willowStrandTexture,
 } from '../textures/wildTextures';
-import { grout, hex, plain, swatches, tiles } from './helpers';
+import { fringe, grout, hex, plain, swatches, tiles } from './helpers';
+
+/** The open grounds' surfaces, painted again for the ragged fringes they lay over the ground beside them. */
+const sandSurface = () => sandTexture({ seed: 71, color: hex('#d8b98a') });
+const grassSurface = () => grassTexture({ seed: 72, color: hex('#5c7a3a'), dryness: 0.45 });
+const forestFloorSurface = () => leafLitterTexture({ seed: 76, color: hex('#4a3a26') });
 
 const textures = {
-    sand: recipe(() => sandTexture({ seed: 71, color: hex('#d8b98a') })),
-    grass: recipe(() => grassTexture({ seed: 72, color: hex('#5c7a3a'), dryness: 0.45 })),
+    sand: recipe(sandSurface),
+    grass: recipe(grassSurface),
     gravel: recipe(() => gravelTexture({ seed: 73, color: hex('#7d776c') })),
     sandstone: recipe(() => plasterTexture({ seed: 74, color: hex('#c79f72'), stain: 0.22 })),
     panelConcrete: recipe(() => boardFormedConcreteTexture({ seed: 75, color: hex('#a7a49b'), boards: 2 })),
-    forestFloor: recipe(() => leafLitterTexture({ seed: 76, color: hex('#4a3a26') })),
+    forestFloor: recipe(forestFloorSurface),
     bark: recipe(() => barkTexture({ seed: 77, color: hex('#3b3128') })),
     mossStone: tiles({
         seed: 78,
@@ -65,7 +71,7 @@ const textures = {
     thicketFern: recipe(() => thicketTexture({ seed: 8209, color: hex('#22351b'), tint: hex('#4a6a2a') })),
     hay: recipe(() => strawTexture({ seed: 8210, color: hex('#c9a95a') })),
     plotSoil: recipe(() => furrowTexture({ seed: 8211, color: hex('#4a3626') })),
-    grassTuft: recipe(() => grassTuftTexture({ seed: 8212, color: hex('#46592a'), tip: hex('#9aa45a') })),
+    grassTuft: recipe(() => grassTuftTexture({ seed: 8212, color: hex('#46592a'), tip: hex('#8c9850') })),
     dryTuft: recipe(() => grassTuftTexture({ seed: 8213, color: hex('#8a7448'), tip: hex('#d6c08a') })),
     moss: recipe(() => mossTexture({ seed: 8214, color: hex('#1f3316'), tint: hex('#5d7a2a') })),
     leafDark: recipe(() => leafClusterTexture({ seed: 8215, color: hex('#1a2614'), tip: hex('#4c6a2c') })),
@@ -75,6 +81,7 @@ const textures = {
     leafGreen: recipe(() => leafClusterTexture({ seed: 8219, color: hex('#2c4a1c'), tip: hex('#7a9e3c') })),
     needleDark: recipe(() => frondTexture({ seed: 8220, color: hex('#141e12'), tip: hex('#3e5832') })),
     needleOlive: recipe(() => frondTexture({ seed: 8221, color: hex('#222a16'), tip: hex('#5a643c') })),
+    willowStrands: recipe(() => willowStrandTexture({ seed: 8235, color: hex('#2e3d18'), tip: hex('#a3a84c') })),
     zellige: tiles({
         seed: 8303,
         size: 512,
@@ -90,6 +97,14 @@ const textures = {
     }),
 };
 
+const sand = { kind: 'standard', textures: textures.sand, repeatMeters: [3, 3] } satisfies StandardSpec;
+const grass = { kind: 'standard', textures: textures.grass, repeatMeters: [2.5, 2.5] } satisfies StandardSpec;
+const forestFloor = {
+    kind: 'standard',
+    textures: textures.forestFloor,
+    repeatMeters: [2.6, 2.6],
+} satisfies StandardSpec;
+
 const leafCard = {
     kind: 'standard',
     repeatMeters: [1, 1],
@@ -100,12 +115,15 @@ const leafCard = {
 
 /** Sand, grass, gravel and leaf litter under an open sky, the walls that rise out of them, and the woods. */
 export const outdoorMaterials = {
-    sand: { kind: 'standard', textures: textures.sand, repeatMeters: [3, 3] },
-    grass: { kind: 'standard', textures: textures.grass, repeatMeters: [2.5, 2.5] },
+    sand,
+    sandFringe: fringe(sand, sandSurface, 8230),
+    grass,
+    grassFringe: fringe(grass, grassSurface, 8231),
     gravel: { kind: 'standard', textures: textures.gravel, repeatMeters: [2, 2] },
     sandstone: { kind: 'standard', textures: textures.sandstone, repeatMeters: [3, 3] },
     panelConcrete: { kind: 'standard', textures: textures.panelConcrete, repeatMeters: [3.2, 2.8] },
-    forestFloor: { kind: 'standard', textures: textures.forestFloor, repeatMeters: [2.6, 2.6] },
+    forestFloor,
+    forestFloorFringe: fringe(forestFloor, forestFloorSurface, 8232),
     bark: { kind: 'standard', textures: textures.bark, repeatMeters: [1.2, 2.4] },
     /** An old dry-stone wall gone green, where the woods are walled in. */
     mossStone: { kind: 'standard', textures: textures.mossStone, repeatMeters: [2.4, 1.6] },
@@ -184,6 +202,8 @@ export const outdoorMaterials = {
     /** Sprays of needles feathering the rims of a spruce's tiers. */
     needleDark: { ...leafCard, textures: textures.needleDark, translucency: { color: '#24361a', wrap: 0.5 } },
     needleOlive: { ...leafCard, textures: textures.needleOlive, translucency: { color: '#3c4422', wrap: 0.5 } },
+    /** Curtains of willow strands, hung with narrow leaves, falling from a willow's limbs to the ground. */
+    willowStrands: { ...leafCard, textures: textures.willowStrands, translucency: { color: '#6a7424', wrap: 0.6 } },
     /** Cushions of moss heaped over the forest floor. */
     moss: { kind: 'standard', textures: textures.moss, repeatMeters: [0.6, 0.6], footstep: 'grass' },
     /** Spring water in an oasis, and the brown water of a bog. */

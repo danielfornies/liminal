@@ -1,14 +1,17 @@
-import { type MaterialSpec, recipe } from '../materialSpec';
+import { type MaterialSpec, recipe, type StandardSpec } from '../materialSpec';
 import { gravelTexture, sandTexture } from '../textures/groundTextures';
 import { plankTexture } from '../textures/patternTextures';
 import { caveRockTexture, flowstoneTexture, guanoTexture, pictographTexture } from '../textures/rockTextures';
 import { strataTexture } from '../textures/stoneTextures';
-import { glow, hex, plain } from './helpers';
+import { fringe, glow, hex, plain } from './helpers';
+
+/** The canyon's red sand, painted again for the ragged fringe it lays over the ground beside it. */
+const canyonSandSurface = () => sandTexture({ seed: 163, color: hex('#b98058') });
 
 const textures = {
     canyonRock: recipe(() => strataTexture({ seed: 161, color: hex('#b06a3c'), band: hex('#7c3a22'), beds: 9 })),
     canyonRockPale: recipe(() => strataTexture({ seed: 162, color: hex('#c99a6c'), band: hex('#a0603a'), beds: 6 })),
-    canyonSand: recipe(() => sandTexture({ seed: 163, color: hex('#b98058') })),
+    canyonSand: recipe(canyonSandSurface),
     caveRock: recipe(() =>
         caveRockTexture({ seed: 164, color: hex('#55504a'), stain: hex('#3a2f26'), wetness: 0.35, pits: 0.2 }),
     ),
@@ -33,11 +36,14 @@ const textures = {
     plankOld: recipe(() => plankTexture({ seed: 167, color: hex('#6e6048'), boards: 1, gap: 0.03, contrast: 0.3 })),
 };
 
+const canyonSand = { kind: 'standard', textures: textures.canyonSand, repeatMeters: [3, 3] } satisfies StandardSpec;
+
 /** Bare rock: sandstone canyons cut by water long gone, and the dark, wet stone of caves. */
 export const rockMaterials = {
     canyonRock: { kind: 'standard', textures: textures.canyonRock, repeatMeters: [6, 4.5], normalScale: 1.4 },
     canyonRockPale: { kind: 'standard', textures: textures.canyonRockPale, repeatMeters: [5, 3.5], normalScale: 1.3 },
-    canyonSand: { kind: 'standard', textures: textures.canyonSand, repeatMeters: [3, 3] },
+    canyonSand,
+    canyonSandFringe: fringe(canyonSand, canyonSandSurface, 8234),
     /** Sun falling into a slot canyon, gold with the dust and the sandstone it glances off. */
     canyonSunShaft: { kind: 'volume', color: '#ffd29a', intensity: 0.16, daylight: true },
     caveRock: { kind: 'standard', textures: textures.caveRock, repeatMeters: [4, 3], normalScale: 1.5 },

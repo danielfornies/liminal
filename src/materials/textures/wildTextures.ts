@@ -150,32 +150,48 @@ export const furrowTexture = ({ seed, color, size = 512 }: Options) => {
         .toTextureSet(2.2);
 };
 
+/** How many clumps of grass stand side by side across a tuft texture, each one card's worth. */
+export const tuftClumps = 4;
+
 /**
- * A tuft of grass seen side on, for crossed cards: blades rising from the foot of the image (v = 0),
- * tapering and bowing as they go, clear air between them; darker at the root, `tip` towards the ends.
+ * Clumps of grass seen side on, `tuftClumps` side by side, for crossed cards that each show one: in each,
+ * blades rise from a tight root in the middle of the foot (v = 0) and splay out as they climb, bowing over,
+ * the tallest in the middle, with clear air between them; darker at the root, `tip` towards the ends.
  */
 export const grassTuftTexture = ({ seed, color, tip, size = 256 }: Options & { tip: Rgb }) => {
-    const blades = Array.from({ length: 70 }, (_, index) => ({
-        base: hashUnit(seed, index, 1),
-        height: 0.35 + 0.65 * hashUnit(seed, index, 2) ** 0.7,
-        lean: (hashUnit(seed, index, 3) - 0.5) * 0.3,
-        width: 0.008 + 0.012 * hashUnit(seed, index, 4),
-        tone: hashUnit(seed, index, 5),
-    }));
-    return new TexelCanvas(size)
+    const clumps = Array.from({ length: tuftClumps }, (_, clump) =>
+        Array.from({ length: 34 }, (_, index) => {
+            const random = (salt: number) => hashUnit(seed, clump, index, salt);
+            // Rooted close together, then splaying out the further from the middle they rise.
+            const base = 0.5 + (random(1) - 0.5) * 0.22;
+            const splay = (base - 0.5) * 2.6 + (random(2) - 0.5) * 0.5;
+            const outward = Math.abs(base - 0.5) * 2;
+            return {
+                base,
+                splay,
+                height: (0.4 + 0.6 * random(3) ** 0.6) * (1 - outward * 0.35),
+                width: 0.028 + 0.026 * random(4),
+                tone: random(5),
+            };
+        }),
+    );
+    return new TexelCanvas(size * tuftClumps, size)
         .paint((texel, { u, v }) => {
             texel.alpha = 0;
-            for (const blade of blades) {
+            const clump = Math.min(tuftClumps - 1, Math.floor(u * tuftClumps));
+            const across = u * tuftClumps - clump;
+            for (const blade of clumps[clump]) {
                 const t = v / blade.height;
                 if (t >= 1) continue;
 
-                const centre = blade.base + blade.lean * t * t;
-                const offset = Math.abs(((((u - centre) % 1) + 1.5) % 1) - 0.5);
-                const half = blade.width * (1 - t) ** 0.7;
+                // Out from the root, curving over as it goes: steep at the foot, leaning most near the tip.
+                const centre = clamp(blade.base + blade.splay * 0.75 * t ** 1.5, 0.04, 0.96);
+                const offset = Math.abs(across - centre);
+                const half = blade.width * (1 - t) ** 0.8;
                 if (offset > half) continue;
 
                 const ridge = 1 - offset / half;
-                writeRgb(texel.color, mixRgb(color, tip, t * 0.8 + blade.tone * 0.25), 0.55 + 0.45 * t + 0.2 * ridge);
+                writeRgb(texel.color, mixRgb(color, tip, t * 0.75 + blade.tone * 0.3), 0.6 + 0.4 * t + 0.15 * ridge);
                 texel.relief = ridge;
                 texel.roughness = 0.75;
                 texel.alpha = 1;
@@ -286,6 +302,114 @@ export const frondTexture = ({ seed, color, tip, size = 256 }: Options & { tip: 
             }
         })
         .toTextureSet(0.8);
+};
+
+/** A willow strand falling from the top of its card: where it hangs across, where it ends, how it wavers. */
+type Strand = { x: number; end: number; sway: number; phase: number };
+
+/** How a willow card's leaves hang, in texels: how far apart down a stem, how long and wide at most, how they droop. */
+const willowLeaf = { spacing: 0.018, length: 0.05, breadth: 0.016, droop: 0.45 } as const;
+
+/**
+ * The leaf of `strand` covering a texel `[x, y]` texels into a card `height` texels tall, as how far along it
+ * and how far across it the texel lies, each from 0 to 1, and its own jitter; none if no leaf reaches it.
+ */
+const willowLeafAt = (
+    seed: number,
+    strand: Strand,
+    index: number,
+    [x, y]: Vec2,
+    [width, height]: Vec2,
+): { along: number; across: number; jitter: number } | undefined => {
+    const [spacing, length, breadth] = [
+        willowLeaf.spacing * height,
+        willowLeaf.length * height,
+        willowLeaf.breadth * width,
+    ];
+    // Only the leaves whose bases hang just above the texel can reach it.
+    const first = Math.max(0, Math.floor((height - y - length) / spacing - 0.5));
+    const last = Math.floor((height - y) / spacing);
+    for (let leaf = first; leaf <= last; leaf++) {
+        const base = height - (leaf + 0.5) * spacing;
+        if (base < strand.end) return undefined;
+
+        const side = leaf % 2 ? 1 : -1;
+        const jitter = hashUnit(seed, index, leaf, 5);
+        const droop = willowLeaf.droop + jitter * 0.3;
+        const [ax, ay] = [side * Math.sin(droop), -Math.cos(droop)];
+        const [px, py] = [x - strandCentre(strand, base, height), y - base];
+        const along = (px * ax + py * ay) / (length * (0.7 + 0.3 * jitter));
+        if (along <= 0 || along >= 1) continue;
+
+        const across = Math.abs(-px * ay + py * ax) / (breadth * Math.sin(Math.PI * along) ** 0.7);
+        if (across < 1) return { along, across, jitter };
+    }
+    return undefined;
+};
+
+/**
+ * How `strand` looks at a texel `point` of its card, if it covers it at all: a leaf, or the bare stem
+ * between leaves.
+ */
+const willowTexelAt = (
+    seed: number,
+    strand: Strand,
+    index: number,
+    point: Vec2,
+    card: Vec2,
+): { tone: number; shade: number; relief: number } | undefined => {
+    const [x, y] = point;
+    const height = card[1];
+    const reach = willowLeaf.length * height;
+    const away = Math.abs(x - strandCentre(strand, y, height));
+    if (y < strand.end - reach || away > reach) return undefined;
+
+    if (y >= strand.end && away < 1.2) return { tone: 0, shade: 0.75, relief: 0.6 };
+
+    const leaf = willowLeafAt(seed, strand, index, point, card);
+    if (!leaf) return undefined;
+
+    return {
+        tone: (1 - y / height) * 0.35 + leaf.along * 0.35 + leaf.jitter * 0.3,
+        shade: leaf.across < 0.15 ? 0.8 : 0.95 + 0.15 * (1 - leaf.across),
+        relief: 1 - leaf.across ** 2,
+    };
+};
+
+/** Where `strand` hangs across its card at `y` texels up a card `height` texels tall. */
+const strandCentre = (strand: Strand, y: number, height: number): number =>
+    strand.x + strand.sway * Math.sin(strand.phase + (y / height) * 9);
+
+/**
+ * A curtain of willow strands hung from the top edge of a tall card (v = 1): thin stems falling to uneven
+ * lengths, each hung with narrow leaves on alternate sides, drooping, paler towards their tips. Clear between.
+ */
+export const willowStrandTexture = ({ seed, color, tip, size = 256 }: Options & { tip: Rgb }) => {
+    const card: Vec2 = [size, size * 2];
+    const [width, height] = card;
+    const strandCount = 9;
+    const strands: Strand[] = Array.from({ length: strandCount }, (_, index) => ({
+        x: ((index + 0.25 + 0.5 * hashUnit(seed, index, 1)) / strandCount) * width,
+        end: height * (0.03 + 0.5 * hashUnit(seed, index, 2) ** 1.5),
+        sway: width * 0.014 * hashUnit(seed, index, 3),
+        phase: hashUnit(seed, index, 4) * Math.PI * 2,
+    }));
+    return new TexelCanvas(width, height)
+        .paint((texel, { u, v }) => {
+            texel.alpha = 0;
+            const point: Vec2 = [u * width, v * height];
+            for (const [index, strand] of strands.entries()) {
+                const look = willowTexelAt(seed, strand, index, point, card);
+                if (!look) continue;
+
+                writeRgb(texel.color, mixRgb(color, tip, look.tone), look.shade);
+                texel.relief = look.relief;
+                texel.roughness = 0.7;
+                texel.alpha = 1;
+                return;
+            }
+        })
+        .toTextureSet(1);
 };
 
 /** Cushion moss close to: a dense fur of tiny stems, greener on the crowns and darker in the hollows. */
