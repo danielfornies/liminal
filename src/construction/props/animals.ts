@@ -122,6 +122,10 @@ class Kit {
     readonly parts: Solid[] = [];
     readonly low: Vec3 = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY];
     readonly high: Vec3 = [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY];
+    /** Hollows carved out of the melted whole: the sockets of eyes, nostrils, the cup of an ear. */
+    private readonly cuts: Solid[] = [];
+    /** Forms set into the melted whole with a crisp edge, within its reach: eyeballs, joints, muscle, claws. */
+    private readonly inlays: Solid[] = [];
 
     private reach(point: Vec3, radii: Vec3): void {
         for (let axis = 0; axis < 3; axis++) {
@@ -154,11 +158,34 @@ class Kit {
         this.reach(center, [reach, reach, reach]);
     }
 
+    /** A hollow `radii` across at `center`, carved once everything is melted. */
+    hollow(center: Vec3, radii: Vec3, up?: Vec3): void {
+        this.cuts.push(ellipsoid(center, radii, up));
+    }
+
+    /** A groove along a rod from `a` to `b`, carved once everything is melted. */
+    groove(a: Vec3, b: Vec3, radius: number): void {
+        this.cuts.push(roundCone(a, b, radius, radius));
+    }
+
+    /** A form `radii` across at `center`, set in once everything is melted; it never widens the animal's reach. */
+    set(center: Vec3, radii: Vec3, up?: Vec3): void {
+        this.inlays.push(ellipsoid(center, radii, up));
+    }
+
+    /** A rod set in like {@link set}. */
+    setRod(a: Vec3, b: Vec3, ra: number, rb = ra): void {
+        this.inlays.push(roundCone(a, b, ra, rb));
+    }
+
     /** The melted whole, its joins filleted about `blend` wide. */
     solid(blend: number): Solid {
         const margin = blend * 0.4 + 0.02;
+        const melted = smoothUnion(blend, ...this.parts);
+        const carved = this.cuts.length ? subtract(melted, smoothUnion(0.006, ...this.cuts), 0.008) : melted;
+        const set = this.inlays.length ? smoothUnion(0.01, carved, ...this.inlays) : carved;
         return {
-            field: smoothUnion(blend, ...this.parts).field,
+            field: set.field,
             bounds: [
                 [this.low[0] - margin, this.low[1] - margin, this.low[2] - margin],
                 [this.high[0] + margin, this.high[1] + margin, this.high[2] + margin],
@@ -385,6 +412,42 @@ const quadSpecs: Record<
     },
 };
 
+/** Cups the front of an ear running from `base` to `tip`, as the inside of an ear is hollow. */
+const cupEar = (k: Kit, hs: number, base: Vec3, tip: Vec3, at: (x: number, y: number, z: number) => Vec3): void => {
+    const length = Math.hypot(...minus(tip, base));
+    const forward = unit(minus(at(0, 0, 1), at(0, 0, 0)));
+    k.hollow(
+        plus(lerp3(base, tip, 0.5), times(forward, hs * 0.15)),
+        [hs * 0.13, length * 0.34, hs * 0.1],
+        unit(minus(tip, base)),
+    );
+};
+
+/** The eyes and nostrils of a four-legged animal's head: a socket round each eyeball, a hollow in each nostril. */
+const carveFace = (k: Kit, spec: QuadSpec, at: (x: number, y: number, z: number) => Vec3, up: Vec3): void => {
+    const hs = spec.head.size;
+    const front = spec.head.snout > 0 && spec.head.snout < 0.16 ? 0.62 : 0.72;
+    for (const side of [-1, 1]) {
+        // On the skull's skin, found by scaling a direction to the head's radii.
+        const [dx, dy, dz] = [side * 0.6, 0.24, front];
+        const scale = 1 / Math.hypot(dx / 0.85, dy / 0.95, dz / 1.1);
+        const eye = at(dx * scale * hs, dy * scale * hs, dz * scale * hs);
+        const outward = unit(minus(at(dx / 0.85, dy / 0.95, dz / 1.1), at(0, 0, 0)));
+        k.hollow(eye, [hs * 0.34, hs * 0.34, hs * 0.34], up);
+        k.set(minus(eye, times(outward, hs * 0.07)), [hs * 0.25, hs * 0.25, hs * 0.25], up);
+        // The brow over it.
+        k.set(plus(eye, plus(times(up, hs * 0.2), times(outward, -hs * 0.1))), [hs * 0.3, hs * 0.1, hs * 0.2], up);
+        if (spec.head.snout <= 0) continue;
+
+        const sr = spec.head.snoutRadius;
+        k.hollow(
+            at(side * sr * 0.42, -hs * 0.32 + sr * 0.12, hs * 0.55 + spec.head.snout + sr * 0.82),
+            [sr * 0.26, sr * 0.2, sr * 0.3],
+            up,
+        );
+    }
+};
+
 /** The head of a four-legged animal at `center`, its snout tilted `pitch` down and swung `yaw` aside. */
 const drawHead = (
     k: Kit,
@@ -419,12 +482,15 @@ const drawHead = (
         switch (spec.ears) {
             case 'pointed':
                 k.rod(earBase(side), at(side * hs * 0.6, hs * 1.75, -hs * 0.45), hs * 0.3, hs * 0.06);
+                cupEar(k, hs, earBase(side), at(side * hs * 0.6, hs * 1.75, -hs * 0.45), at);
                 break;
             case 'tall':
                 k.rod(earBase(side), at(side * hs * 0.9, hs * 2.9, -hs * 0.9), hs * 0.3, hs * 0.07);
+                cupEar(k, hs, earBase(side), at(side * hs * 0.9, hs * 2.9, -hs * 0.9), at);
                 break;
             case 'cat':
                 k.rod(earBase(side), at(side * hs * 0.55, hs * 1.65, -hs * 0.1), hs * 0.38, hs * 0.05);
+                cupEar(k, hs, earBase(side), at(side * hs * 0.55, hs * 1.65, -hs * 0.1), at);
                 break;
             case 'round':
                 k.blob(at(side * hs * 0.62, hs * 0.85, -hs * 0.15), [hs * 0.16, hs * 0.3, hs * 0.3], up);
@@ -440,6 +506,7 @@ const drawHead = (
                 break;
         }
     }
+    carveFace(k, spec, at, up);
     for (const extra of spec.extras) {
         switch (extra) {
             case 'antlers':
@@ -454,6 +521,7 @@ const drawHead = (
                         at(side * hs * 1.1, hs * 5.1, hs * 0.1),
                     ];
                     k.chain(beam, [hs * 0.2, hs * 0.16, hs * 0.13, hs * 0.1, hs * 0.05]);
+                    k.set(base, [hs * 0.3, hs * 0.16, hs * 0.3], up);
                     for (const [from, tip] of [
                         [1, at(side * hs * 1.9, hs * 2.3, hs * 0.5)],
                         [2, at(side * hs * 2.9, hs * 4.0, -hs * 0.6)],
@@ -561,6 +629,25 @@ const quadruped = (spec: QuadSpec, pose: AnimalPose, dream: Dream): Built => {
     };
     const sits = pose === 'sitting' || (pose === 'calling' && spec.callsSitting);
 
+    /** The foot's own detail: a joint above the hoof, the toes of a paw, the nails of an elephant. */
+    const footDetail = (x: number, z: number, jointHeight: number): void => {
+        if (spec.folds) {
+            k.set([x, 0.1, z - 0.01], [foot * 1.2, 0.04, foot * 1.25]);
+            k.set([x, 0.04, z + foot * 0.2], [foot * 1.32, 0.03, foot * 1.5]);
+            k.set([x, jointHeight, z - foot * 0.2], [top * 0.8, top * 1.1, top * 0.75]);
+        } else if (foot > 0.15) {
+            for (const nail of [-0.6, 0, 0.6])
+                k.set([x + nail * foot * 0.8, 0.05, z + foot * 1.5], [foot * 0.3, 0.035, foot * 0.28]);
+        } else {
+            for (const toe of [-0.45, 0.45])
+                k.groove(
+                    [x + toe * foot, 0.016, z + foot * 0.8],
+                    [x + toe * foot * 1.2, 0.03, z + foot * 1.9],
+                    foot * 0.12,
+                );
+            k.set([x, jointHeight, z - foot * 0.3], [top * 0.62, top * 0.9, top * 0.6]);
+        }
+    };
     const frontLeg = (x: number, z: number, from = layout.chest[1], raised = false): void => {
         if (raised) {
             k.chain(
@@ -583,6 +670,7 @@ const quadruped = (spec: QuadSpec, pose: AnimalPose, dream: Dream): Built => {
             [top, top * 0.66, foot],
         );
         k.blob([x, 0.03, z + 0.03], [foot * 1.15, 0.03, foot * 1.55]);
+        footDetail(x, z + 0.03, from * 0.5);
         legs.push([x, 0, z]);
     };
     const hindLeg = (x: number, z: number, from = layout.hip[1]): void => {
@@ -596,6 +684,7 @@ const quadruped = (spec: QuadSpec, pose: AnimalPose, dream: Dream): Built => {
             [top * 1.35, top, foot * 1.05, foot],
         );
         k.blob([x, 0.03, z - hock * s * 0.3 + 0.03], [foot * 1.15, 0.03, foot * 1.55]);
+        footDetail(x, z - hock * s * 0.3 + 0.03, from * 0.33);
         legs.push([x, 0, z]);
     };
     const torso = (): void => {
@@ -610,6 +699,12 @@ const quadruped = (spec: QuadSpec, pose: AnimalPose, dream: Dream): Built => {
         );
         k.blob(hip, [h * wide, h, h * 1.05]);
         k.blob(chest, [c * wide, c, c * 1.05]);
+        for (const side of [-1, 1]) {
+            // The shoulder, the haunch and the point of the hip, set into the barrel.
+            k.set([side * c * wide * 0.78, chest[1] - c * 0.1, chest[2] - c * 0.1], [c * 0.3, c * 0.55, c * 0.55]);
+            k.set([side * h * wide * 0.8, hip[1] - h * 0.15, hip[2] + h * 0.1], [h * 0.3, h * 0.6, h * 0.6]);
+            k.set([side * h * wide * 0.5, hip[1] + h * 0.8, hip[2] + h * 0.25], [h * 0.22, h * 0.2, h * 0.25]);
+        }
     };
     /** The extra pairs of legs a dream puts along the body, between the front and the hind. */
     const morePairs = (): void => {
@@ -827,10 +922,32 @@ const quadruped = (spec: QuadSpec, pose: AnimalPose, dream: Dream): Built => {
             for (let step = 0; step <= 5; step++) {
                 const at = lerp3(base, neckTip, step / 5);
                 k.blob([0, at[1] + spec.neck.radius * 0.75, at[2] - spec.neck.radius * 0.3], [0.035, 0.09, 0.09]);
+                for (const side of [-1, 1])
+                    k.set(
+                        [side * 0.03, at[1] + spec.neck.radius * 0.55, at[2] - spec.neck.radius * 0.3],
+                        [0.014, 0.075, 0.06],
+                        [side * 0.4, 1, -0.3],
+                    );
             }
+            k.setRod(
+                [0, neckTip[1] + hs * 0.8, neckTip[2] + hs * 0.55],
+                [0, neckTip[1] + hs * 0.2, neckTip[2] + hs * 1.4],
+                hs * 0.2,
+                hs * 0.08,
+            );
         } else if (extra === 'ruff') {
             const middle = lerp3(base, neckTip, 0.7);
             k.blob([0, middle[1] - hs * 0.2, middle[2] - hs * 0.4], [hs * 1.9, hs * 2.0, hs * 1.55]);
+            for (let lock = 0; lock < 9; lock++) {
+                const angle = (lock / 9) * Math.PI * 2;
+                const [ax, ay] = [Math.cos(angle), Math.sin(angle)];
+                k.setRod(
+                    [ax * hs * 1.3, middle[1] - hs * 0.2 + ay * hs * 1.3, middle[2] - hs * 0.4],
+                    [ax * hs * 1.95, middle[1] - hs * 0.2 + ay * hs * 1.95 - hs * 0.2, middle[2] - hs * 0.7],
+                    hs * 0.28,
+                    hs * 0.1,
+                );
+            }
         } else if (extra === 'hump') {
             k.blob([0, layout.chest[1] + c * 0.75, layout.chest[2] - c * 0.2], [c * 0.62, c * 0.5, c * 0.8]);
         }
@@ -857,6 +974,17 @@ const wings = (k: Kit, at: Vec3, span: number, chord: number, spread: number, dr
                 [at[0] + side * chord * 0.35, at[1], at[2] - chord * 0.15],
                 [chord * 0.12, span * 0.45, chord * 0.55],
             );
+            // Folded: the long flight feathers laid over one another along its edge.
+            for (let row = 0; row < 3; row++)
+                k.set(
+                    [
+                        at[0] + side * chord * 0.42,
+                        at[1] - span * (0.12 + row * 0.1),
+                        at[2] - chord * (0.3 + row * 0.12),
+                    ],
+                    [chord * 0.05, span * 0.28, chord * 0.2],
+                    [0, 1, -0.2],
+                );
             continue;
         }
         const out = span * spread;
@@ -871,6 +999,17 @@ const wings = (k: Kit, at: Vec3, span: number, chord: number, spread: number, dr
             [out * 0.4, chord * 0.035, chord * 0.38],
             [-side * Math.sin(angle + 0.2), Math.cos(angle + 0.2), 0],
         );
+        // The flight feathers fanned along the trailing edge, and the grooves between them.
+        for (let feather = 0; feather < 5; feather++) {
+            const reach = 0.35 + feather * 0.16;
+            const root: Vec3 = [at[0] + side * out * reach, at[1] + out * 0.25 * reach, at[2] - chord * 0.25];
+            k.setRod(
+                root,
+                [root[0] + side * out * 0.12, root[1] + out * 0.03, root[2] - chord * 0.55],
+                chord * 0.05,
+                chord * 0.03,
+            );
+        }
     }
 };
 
@@ -913,10 +1052,33 @@ const reeds = (
         }
 };
 
+/** An eyeball in a socket on each side of a bird's head at `center`, `forward` and `size` from its middle. */
+const birdEyes = (k: Kit, center: Vec3, size: number, forward = 0.45): void => {
+    for (const side of [-1, 1]) {
+        const eye: Vec3 = [center[0] + side * size * 0.8, center[1] + size * 0.2, center[2] + size * forward];
+        k.hollow(eye, [size * 0.36, size * 0.36, size * 0.36]);
+        k.set([eye[0] - side * size * 0.07, eye[1], eye[2]], [size * 0.26, size * 0.26, size * 0.26]);
+    }
+};
+
 /** A long beak from a head at `center`. */
 const beak = (k: Kit, center: Vec3, direction: Vec3, length: number, radius: number): void => {
     const tip = plus(center, times(unit(direction), length));
     k.rod(plus(center, times(unit(direction), radius * 0.5)), tip, radius, radius * 0.18);
+    // The ridge along the top of it, the slit of the mouth, and the nostril near its root.
+    const [dx, dy, dz] = unit(direction);
+    const ridge = (t: number, lift: number): Vec3 => [
+        center[0],
+        center[1] + dy * length * t + radius * lift,
+        center[2] + dz * length * t,
+    ];
+    k.setRod(ridge(0.1, 0.6), ridge(0.85, 0.15), radius * 0.28, radius * 0.1);
+    k.groove(ridge(0.1, -0.15), ridge(0.95, -0.1), radius * 0.1);
+    for (const side of [-1, 1])
+        k.hollow(
+            [center[0] + side * radius * 0.55, ridge(0.22, 0.3)[1], center[2] + dz * length * 0.22 + dx],
+            [radius * 0.14, radius * 0.1, radius * 0.3],
+        );
 };
 
 const owl = (pose: AnimalPose, dream: Dream): Built => {
@@ -929,7 +1091,17 @@ const owl = (pose: AnimalPose, dream: Dream): Built => {
     k.rod([0, 0.12, -0.08], [0, 0.03, -0.24], 0.06, 0.07);
     for (const side of [-1, 1]) {
         k.blob([side * 0.045, 0.02, 0.03], [0.025, 0.02, 0.055]);
+        // Three toes and their talons on each foot.
+        for (const toe of [-1, 0, 1])
+            k.setRod(
+                [side * 0.045 + toe * 0.014, 0.014, 0.05],
+                [side * 0.045 + toe * 0.02, 0.012, 0.092],
+                0.007,
+                0.004,
+            );
     }
+    // The barring of the breast, in rows of overlapping feathers.
+    for (const row of [0.1, 0.17, 0.24]) k.set([0, row, hunched ? 0.085 : 0.095], [0.085, 0.032, 0.018]);
     const headAt = (x: number): Vec3 => [x, bodyTop + 0.1, 0.02];
     const heads = dream.heads === 2 ? [-0.09, 0.09] : [0];
     for (const x of heads) {
@@ -941,6 +1113,14 @@ const owl = (pose: AnimalPose, dream: Dream): Built => {
         }
         k.blob(head, [0.1, 0.085, 0.085]);
         k.blob([x, head[1] - 0.005, 0.075], [0.08, 0.075, 0.018]);
+        // Round eyes in the facial disc, and the rim of the disc round them.
+        for (const side of [-1, 1]) {
+            const eye: Vec3 = [x + side * 0.035, head[1] + 0.005, 0.094];
+            k.hollow(eye, [0.03, 0.03, 0.02]);
+            k.set([eye[0], eye[1], eye[2] - 0.01], [0.021, 0.021, 0.018]);
+            k.set([x + side * 0.062, head[1] - 0.005, 0.07], [0.012, 0.07, 0.025], [side * 0.15, 1, 0]);
+        }
+        k.set([x, head[1] + 0.07, 0.06], [0.085, 0.012, 0.03]);
         for (const side of [-1, 1])
             k.rod([x + side * 0.06, head[1] + 0.06, 0.01], [x + side * 0.085, head[1] + 0.14, 0], 0.022, 0.006);
         k.rod([x, head[1] - 0.01, 0.09], [x, head[1] - 0.05, 0.115], 0.014, 0.004);
@@ -960,6 +1140,9 @@ const heron = (pose: AnimalPose, dream: Dream): Built => {
     const belly: Vec3 = [0, 0.9, 0];
     reeds(k, belly, 0.9, 0.013, dream.legPairs, legs, pose === 'sitting');
     k.blob([0, 0.97, -0.02], [0.1, 0.13, 0.26], [0, 1, -0.1]);
+    // The lacy plumes hanging over the breast.
+    for (const tuft of [0, 1, 2, 3])
+        k.set([0, 1.0 - tuft * 0.035, 0.1 + tuft * 0.02], [0.05, 0.02, 0.07 - tuft * 0.01], [0, 1, 0.5]);
     k.rod([0, 0.97, -0.2], [0, 0.85, -0.42], 0.05, 0.015);
     wings(k, [0, 0.99, -0.02], 0.5, 0.45, pose === 'calling' ? 1.1 : 0, pose === 'calling' ? 0.1 : 0);
     const necks: Record<AnimalPose, Vec3[]> = {
@@ -1007,6 +1190,14 @@ const heron = (pose: AnimalPose, dream: Dream): Built => {
         else {
             k.blob(head, [0.034, 0.034, 0.05]);
             beak(k, head, [0, down, 1], 0.26, 0.02);
+            birdEyes(k, head, 0.034, 0.5);
+            // The long black plumes streaming back from the crown.
+            k.setRod(
+                [head[0], head[1] + 0.025, head[2] - 0.02],
+                [head[0], head[1] + 0.02, head[2] - 0.13],
+                0.008,
+                0.002,
+            );
         }
     }
     return { solid: k.solid(0.03), core: [0, 0.97, 0], legs, seat: [0, 1.1, 0] };
@@ -1023,6 +1214,13 @@ const swan = (pose: AnimalPose, dream: Dream): Built => {
     else
         for (const side of [-1, 1]) {
             k.blob([side * 0.17, 0.36, -0.1], [0.05, 0.19, 0.38], [side * 0.5, 1, 0.15]);
+            // Folded wings: rows of feathers, each overlying the next, and a raised arch of the shoulder.
+            for (let row = 0; row < 4; row++)
+                k.set(
+                    [side * (0.205 - row * 0.004), 0.3 + row * 0.045, -0.2 - row * 0.02 + 0.07 * (3 - row)],
+                    [0.022, 0.07, 0.16],
+                    [side * 0.5, 1, 0.1],
+                );
         }
     const necks: Record<AnimalPose, Vec3[]> = {
         standing: [
@@ -1068,6 +1266,9 @@ const swan = (pose: AnimalPose, dream: Dream): Built => {
         else {
             k.blob(head, [0.045, 0.04, 0.065]);
             beak(k, head, [0, pose === 'grazing' ? -1 : -0.2, 1], 0.1, 0.03);
+            birdEyes(k, head, 0.045, 0.3);
+            // The knob over the bill.
+            k.set([head[0], head[1] + 0.032, head[2] + 0.06], [0.018, 0.018, 0.024]);
         }
     }
     for (let pair = 1; pair <= dream.legPairs; pair++)
@@ -1095,6 +1296,30 @@ const girth = (t: number, tail: number, head: number, max: number): number => {
         0.008,
         max * (tail + (1 - tail) * Math.pow(swell, 0.7)) * (1 - 0.15 * Math.max(0, t - 0.8) * (1 - head)),
     );
+};
+
+/** A carp's eyes, its lips and barbels, and the line of its gill covers, on the head at the end of `path`. */
+const carpFace = (k: Kit, path: readonly Vec3[], body: number): void => {
+    const head = path[path.length - 1];
+    const gills = path[path.length - 2];
+    for (const side of [-1, 1]) {
+        const eye: Vec3 = [head[0] + side * body * 0.66, head[1] + body * 0.22, head[2] - 0.0];
+        k.hollow(eye, [0.038, 0.038, 0.038]);
+        k.set([eye[0] - side * 0.008, eye[1], eye[2]], [0.027, 0.027, 0.027]);
+        // The gill cover, a crescent edge behind the eye.
+        k.groove(
+            [gills[0] + side * body * 0.8, gills[1] + body * 0.55, gills[2] - 0.01],
+            [gills[0] + side * body * 0.9, gills[1] - body * 0.55, gills[2] - 0.01],
+            0.012,
+        );
+        k.setRod(
+            [head[0] + side * 0.03, head[1] - body * 0.3, head[2] + 0.1],
+            [head[0] + side * 0.07, head[1] - body * 0.75, head[2] + 0.12],
+            0.011,
+            0.006,
+        );
+    }
+    k.set([head[0], head[1] - body * 0.22, head[2] + 0.1], [body * 0.3, body * 0.14, 0.05]);
 };
 
 const carp = (pose: AnimalPose, dream: Dream): Built => {
@@ -1144,9 +1369,25 @@ const carp = (pose: AnimalPose, dream: Dream): Built => {
         k.blob(plus(path[3], [side * 0.12, -0.12, 0]), [0.06, 0.012, 0.04], [side * 0.5, 1, 0]);
     }
     k.blob(plus(path[4], [0, body * 0.95, -0.05]), [0.012, 0.09, 0.2], [0, 1, -0.2]);
+    // The rays of the dorsal fin and a row of large scales along the flank.
+    for (let ray = 0; ray < 5; ray++) {
+        const root = plus(path[3 + (ray > 2 ? 1 : 0)], [0, body * (0.95 + ray * 0.01), -0.12 + ray * 0.07]);
+        k.setRod(root, plus(root, [0, 0.1, -0.05]), 0.01, 0.005);
+    }
+    for (const side of [-1, 1])
+        for (const station of [3, 4, 5, 6, 7])
+            k.set(
+                plus(path[station], [side * body * 0.82, body * 0.2, 0]),
+                [body * 0.12, body * 0.28, 0.07],
+                [side * 0.3, 1, 0],
+            );
+    k.hollow(plus(path[0], [0, 0.07, -0.19]), [0.03, 0.09, 0.07]);
     void toTail;
     if (dream.egg) k.blob(plus(head, [0, 0.03, 0.04]), [0.14, 0.17, 0.2], unit(minus(head, path[path.length - 2])));
-    else k.blob(plus(head, [0, 0, -0.02]), [body * 0.8, body * 0.78, 0.12]);
+    else {
+        k.blob(plus(head, [0, 0, -0.02]), [body * 0.8, body * 0.78, 0.12]);
+        carpFace(k, path, body);
+    }
     if (dream.heads === 2) k.blob(plus(tail, [0, 0, -0.1]), [body * 0.6, body * 0.6, 0.1]);
     for (let pair = 1; pair <= dream.legPairs; pair++)
         for (const side of [-1, 1]) {
@@ -1156,6 +1397,38 @@ const carp = (pose: AnimalPose, dream: Dream): Built => {
     const stalk = pose !== 'lying';
     if (stalk) k.rod([path[5][0], 0.0, path[5][2]], [path[5][0], path[5][1] - body * 0.5, path[5][2]], 0.05, 0.03);
     return { solid: k.solid(0.04), core: path[5], legs: [[0, 0, path[5][2]]] };
+};
+
+/** A whale's eye, the long line of its mouth, the pleats of its throat and its blowhole. */
+const whaleFace = (k: Kit, path: readonly Vec3[], body: number): void => {
+    const head = path[12];
+    const neck = path[10];
+    const forward = unit(minus(head, path[11]));
+    for (const side of [-1, 1]) {
+        const eye: Vec3 = [neck[0] + side * body * 0.88, neck[1] + body * 0.05, neck[2] + 0.05];
+        k.hollow(eye, [0.1, 0.1, 0.1]);
+        k.set([eye[0] - side * 0.02, eye[1], eye[2]], [0.07, 0.07, 0.07]);
+        k.groove(
+            [path[11][0] + side * body * 0.86, path[11][1] - body * 0.2, path[11][2] - 0.2],
+            [head[0] + side * body * 0.5, head[1] - body * 0.28, head[2] - 0.05],
+            0.035,
+        );
+        for (let pleat = 0; pleat < 4; pleat++)
+            k.groove(
+                [
+                    path[9][0] + side * body * (0.2 + pleat * 0.17),
+                    path[9][1] - body * (0.95 - pleat * 0.05),
+                    path[9][2],
+                ],
+                [
+                    path[11][0] + side * body * (0.15 + pleat * 0.14),
+                    path[11][1] - body * (0.9 - pleat * 0.06),
+                    path[11][2],
+                ],
+                0.028,
+            );
+    }
+    k.hollow(plus(path[10], [0, body * 0.98, 0.1]), [0.09, 0.05, 0.14], forward);
 };
 
 const whale = (pose: AnimalPose, dream: Dream): Built => {
@@ -1204,6 +1477,7 @@ const whale = (pose: AnimalPose, dream: Dream): Built => {
     }
     if (dream.egg)
         k.blob(plus(head, [0, 0.05, 0.05]), [body * 1.0, body * 1.2, body * 1.0], unit(minus(head, path[11])));
+    else whaleFace(k, path, body);
     if (dream.heads === 2) k.blob(plus(tail, times(tailDirection, 0.2)), [body * 0.35, body * 0.35, body * 0.4]);
     for (let pair = 1; pair <= dream.legPairs; pair++)
         for (const side of [-1, 1]) {
@@ -1226,6 +1500,13 @@ const tortoise = (pose: AnimalPose, dream: Dream): Built => {
             for (const z of [-0.22, 0.22])
                 k.rod([side * 0.2, rise + 0.08, z], [side * 0.24, 0.04, z + 0.04], 0.07, 0.065);
             k.blob([side * 0.22, 0.03, z0(side)], [0.07, 0.03, 0.09]);
+            for (const toe of [-1, 0, 1])
+                k.setRod(
+                    [side * 0.22 + toe * 0.03, 0.03, z0(side) + 0.06],
+                    [side * 0.22 + toe * 0.035, 0.026, z0(side) + 0.1],
+                    0.014,
+                    0.01,
+                );
         }
     const heads = dream.heads === 2 ? [-0.1, 0.1] : [0];
     const [reach, up] = pose === 'rearing' ? [0.35, 0.34] : hidden ? [0.1, 0.02] : [0.22, 0.04];
@@ -1240,6 +1521,19 @@ const tortoise = (pose: AnimalPose, dream: Dream): Built => {
     for (let pair = 1; pair <= dream.legPairs; pair++)
         for (const side of [-1, 1])
             k.rod([side * 0.25, rise + 0.1, pair * 0.12 - 0.2], [side * 0.28, 0.03, pair * 0.12 - 0.2], 0.05, 0.045);
+    for (let scute = 0; scute < 14; scute++) {
+        // The scutes round the rim of the shell, each a raised plate.
+        const angle = (scute / 14) * Math.PI * 2;
+        k.set(
+            [Math.sin(angle) * 0.3, rise + 0.07, Math.cos(angle) * 0.35],
+            [0.075, 0.03, 0.085],
+            [Math.sin(angle) * 0.3, 1, Math.cos(angle) * 0.3],
+        );
+    }
+    for (const side of [-1, 1]) {
+        k.hollow([side * 0.065 * 1.0, rise + 0.115 + up, 0.3 + reach + 0.03], [0.015, 0.015, 0.015]);
+        k.set([side * 0.065, rise + 0.115 + up, 0.3 + reach + 0.025], [0.011, 0.011, 0.011]);
+    }
     const solid = k.solid(0.03);
     // The plates of the shell: shallow ridges between hexagonal scutes.
     const plated = displace(
@@ -1291,6 +1585,12 @@ const snake = (pose: AnimalPose, dream: Dream): Built => {
     const total = path.length - 1;
     const radii = path.map((_, i) => girthAt(i / total, 0.065));
     k.chain(path, radii);
+    // The broad scutes of the belly seen at the flanks, and a ridge down the spine.
+    for (let ring = 2; ring < total - 2; ring += 2)
+        k.set(
+            [path[ring][0], path[ring][1] + radii[ring] * 0.85, path[ring][2]],
+            [radii[ring] * 0.34, radii[ring] * 0.2, 0.035],
+        );
     const head = path[total];
     const before = path[total - 1];
     const forward = unit(minus(head, before));
@@ -1298,6 +1598,14 @@ const snake = (pose: AnimalPose, dream: Dream): Built => {
     else {
         k.blob(plus(head, times(forward, 0.04)), [0.05, 0.035, 0.075], pose === 'rearing' ? [0, 0.6, -0.8] : [0, 1, 0]);
         if (pose === 'rearing') k.blob(plus(head, [0, -0.2, -0.04]), [0.1, 0.22, 0.015]);
+        for (const side of [-1, 1]) {
+            const eye = plus(head, [side * 0.034, 0.016, 0.04]);
+            k.hollow(eye, [0.016, 0.016, 0.016]);
+            k.set(plus(eye, [-side * 0.004, 0, 0]), [0.011, 0.011, 0.011]);
+            k.hollow(plus(head, [side * 0.01, 0.008, 0.1]), [0.006, 0.005, 0.01]);
+        }
+        k.groove(plus(head, [-0.04, -0.012, -0.01]), plus(head, [0, -0.01, 0.105]), 0.006);
+        k.groove(plus(head, [0.04, -0.012, -0.01]), plus(head, [0, -0.01, 0.105]), 0.006);
     }
     if (dream.heads === 2) {
         const tail = path[0];
@@ -1451,7 +1759,7 @@ export const animalExtent = (
 /** Cube sizes animals are meshed with, by how big they stand: life size, crowds, giants. */
 const animalCells = [1, 0.8, 0.65, 0.55];
 
-/** The animal's finest cube: a fiftieth of its longest reach, so a mouse and a whale come out as smooth. */
+/** The animal's finest cube: a thirty-second of its longest reach, so a mouse and a whale come out as smooth. */
 const baseCell = (species: AnimalSpecies, pose: AnimalPose, style: AnimalStyle): number => {
     const { size } = anatomyOf(species, pose, style);
     return Math.max(0.011, Math.max(...size) / 32);
