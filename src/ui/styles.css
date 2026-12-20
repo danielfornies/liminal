@@ -294,6 +294,49 @@ body {
     letter-spacing: 0.2em;
 }
 
+.title-screen .dial {
+    display: inline-flex;
+    align-items: baseline;
+}
+
+.title-screen .dial .arrow {
+    padding: 2px 0.6em;
+    letter-spacing: 0;
+}
+
+.title-screen .dial .arrow:is(:hover, :focus-visible) {
+    letter-spacing: 0;
+}
+
+/* Every name in one cell, only the chosen one seen: the dial keeps the width of the longest. */
+.title-screen .dial .preset {
+    display: inline-grid;
+    justify-items: center;
+}
+
+.title-screen .dial .preset > span {
+    grid-area: 1 / 1;
+    visibility: hidden;
+}
+
+.title-screen .dial .preset > span.chosen {
+    visibility: visible;
+}
+
+/* The way straight to a custom dream, set apart from the dial and quieter than it. */
+.title-screen .dream .to-custom {
+    margin-left: 1.4em;
+    padding-left: 1.4em;
+    font-size: 10.5px;
+    letter-spacing: 0.3em;
+    color: var(--paper-faint);
+    border-left: 1px solid rgba(232, 225, 211, 0.18);
+}
+
+.title-screen .dream .to-custom[hidden] {
+    display: none;
+}
+
 .title-screen .seed input {
     width: 16ch;
     padding: 2px 0;

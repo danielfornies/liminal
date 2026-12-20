@@ -1,11 +1,4 @@
-import {
-    type Dream,
-    defaultPreset,
-    type PresetId,
-    presetDream,
-    presetIds,
-    worldPreset,
-} from '../design/presets';
+import { type Dream, defaultPreset, type PresetId, presetDream, presetIds, worldPreset } from '../design/presets';
 import { clamp } from '../shared/math';
 import { CustomDreamEditor } from './CustomDreamEditor';
 import { element } from './dom';
@@ -15,6 +8,7 @@ export type TitleScreenActions = { enter: () => void; newWorld: (seedText: strin
 /** What the dream dial can be set to: each preset, then a dream of places named one by one. */
 type DreamChoice = PresetId | 'custom';
 const dreamChoices: readonly DreamChoice[] = [...presetIds, 'custom'];
+const choiceName = (choice: DreamChoice): string => (choice === 'custom' ? 'Custom' : worldPreset(choice).name);
 
 const controls = [
     ['WASD', 'walk'],
@@ -81,7 +75,16 @@ export class TitleScreen {
         attributes: { type: 'text', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'World seed' },
     });
     private readonly enterButton = element('button', { text: 'Enter', attributes: { disabled: '' } });
-    private readonly presetButton = element('button', { className: 'preset' });
+    /** Every choice's name, stacked in one place so the dial is as wide as the longest and never shifts. */
+    private readonly choiceNames = dreamChoices.map((choice) =>
+        element('span', { text: choiceName(choice), attributes: { 'aria-hidden': 'true' } }),
+    );
+    private readonly presetButton = element('button', { className: 'preset' }, this.choiceNames);
+    private readonly customButton = element('button', {
+        className: 'to-custom',
+        text: 'Custom',
+        attributes: { 'aria-label': 'Dream of places of your own choosing' },
+    });
     private readonly custom: CustomDreamEditor;
     private choice: DreamChoice;
 
@@ -97,6 +100,8 @@ export class TitleScreen {
             if (chosen) actions.newWorld(this.seedInput.value, chosen);
             else this.custom.openGallery();
         });
+        const backButton = this.arrowButton('‹', 'Previous dream', -1);
+        const onButton = this.arrowButton('›', 'Next dream', 1);
         this.presetButton.addEventListener('click', () => this.stepPreset(1));
         this.presetButton.addEventListener('keydown', (event) => {
             const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
@@ -104,13 +109,22 @@ export class TitleScreen {
             event.preventDefault();
             this.stepPreset(step);
         });
+        this.customButton.addEventListener('click', () => {
+            this.choice = 'custom';
+            this.showPreset();
+            if (!this.custom.dream) this.custom.openGallery();
+        });
         this.root = dreamOverlay('loading', seed, [
             element('div', { className: 'card' }, [
                 element('h1', { text: 'WAKE UP', attributes: { 'data-text': 'WAKE UP' } }),
                 this.status,
                 this.progress,
                 element('div', { className: 'buttons' }, [this.enterButton, newWorldButton]),
-                element('div', { className: 'setting dream' }, [element('span', { text: 'dream' }), this.presetButton]),
+                element('div', { className: 'setting dream' }, [
+                    element('span', { text: 'dream' }),
+                    element('span', { className: 'dial' }, [backButton, this.presetButton, onButton]),
+                    this.customButton,
+                ]),
                 this.custom.element,
                 element('label', { className: 'setting seed' }, [element('span', { text: 'seed' }), this.seedInput]),
             ]),
@@ -122,6 +136,17 @@ export class TitleScreen {
             this.custom.gallery.element,
         ]);
         parent.append(this.root);
+    }
+
+    /** One of the dial's arrows, for the pointer: the keyboard steps the dial with the arrow keys instead. */
+    private arrowButton(text: string, label: string, step: number): HTMLButtonElement {
+        const button = element('button', {
+            className: 'arrow',
+            text,
+            attributes: { tabindex: '-1', 'aria-label': label },
+        });
+        button.addEventListener('click', () => this.stepPreset(step));
+        return button;
     }
 
     /** Steps to the next kind of dream, or back to the one before, for the next new world. */
@@ -137,10 +162,14 @@ export class TitleScreen {
     }
 
     private showPreset(): void {
-        const name = this.choice === 'custom' ? 'Custom' : worldPreset(this.choice).name;
-        this.presetButton.textContent = `‹ ${name} ›`;
-        this.presetButton.setAttribute('aria-label', `Dream of a new world: ${name}. Press to change.`);
+        const chosen = dreamChoices.indexOf(this.choice);
+        this.choiceNames.forEach((name, index) => name.classList.toggle('chosen', index === chosen));
+        this.presetButton.setAttribute(
+            'aria-label',
+            `Dream of a new world: ${choiceName(this.choice)}. Press, or use the arrow keys, to change.`,
+        );
         this.custom.element.hidden = this.choice !== 'custom';
+        this.customButton.hidden = this.choice === 'custom';
     }
 
     showProgress(fraction: number, message: string): void {
