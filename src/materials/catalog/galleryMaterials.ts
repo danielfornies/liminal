@@ -18,6 +18,7 @@ const textures = {
     ochreWall: recipe(() => plasterTexture({ seed: 12112, color: hex('#b98d4a') })),
     lilacWall: recipe(() => plasterTexture({ seed: 12114, color: hex('#a39aa6') })),
     granite: recipe(() => plasterTexture({ seed: 12115, color: hex('#8e9093') })),
+    turbineFloor: recipe(() => plasterTexture({ seed: 12116, color: hex('#9b9da0') })),
     rawConcrete: recipe(() => plasterTexture({ seed: 12113, color: hex('#5b5a57') })),
 };
 
@@ -72,6 +73,15 @@ export const galleryMaterials = {
         footstep: 'tile',
         roughness: 0.3,
         reflection: { intensity: 0.65 },
+    },
+    /** Concrete ground to a gloss, the length of a hall, so every truss stands upside down in it. */
+    galleryTurbineFloor: {
+        kind: 'standard',
+        textures: textures.turbineFloor,
+        repeatMeters: [6, 6],
+        footstep: 'concrete',
+        roughness: 0.2,
+        reflection: { intensity: 0.9 },
     },
     galleryOchre: { kind: 'standard', textures: textures.ochreWall, repeatMeters: [3, 3], roughness: 0.92 },
     /** Dark raw concrete, stained and cold: the walls and floors of a chamber built for a projection. */

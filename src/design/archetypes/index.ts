@@ -31,9 +31,12 @@ import { forestArchetypes } from './forest';
 import { furnitureStoreArchetypes } from './furnitureStore';
 import { galleryArchetypes } from './gallery';
 import { galleryCourtArchetypes } from './galleryCourts';
+import { galleryExtraArchetypes } from './galleryExtra';
 import { galleryHallArchetypes } from './galleryHalls';
 import { galleryIndustrialArchetypes } from './galleryIndustrial';
 import { galleryModernArchetypes } from './galleryModern';
+import { galleryTurbineArchetypes } from './galleryTurbine';
+import { galleryVaultArchetypes } from './galleryVaults';
 import { ghostParkArchetypes } from './ghostPark';
 import { hellArchetypes } from './hell';
 import { hotelArchetypes } from './hotel';
@@ -143,6 +146,9 @@ export const archetypes = dressed({
     ...galleryCourtArchetypes,
     ...galleryHallArchetypes,
     ...galleryIndustrialArchetypes,
+    ...galleryVaultArchetypes,
+    ...galleryExtraArchetypes,
+    ...galleryTurbineArchetypes,
     ...galleryModernArchetypes,
 } satisfies Record<string, Archetype>);
 

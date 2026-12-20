@@ -258,6 +258,124 @@ export const addVaultRib = (context: ChunkContext, axis: Axis, options: RibOptio
     }
 };
 
+/** The arc a barrel vault follows: its springing height, half-span and the across coordinate of its middle. */
+export type VaultSurface = { springHeight: number; radius: number; centre: number };
+
+const surfacePoint = (axis: Axis, surface: VaultSurface, along: number, angle: number, round: number): Vec3 =>
+    framePoint(axis)(along, surface.springHeight + Math.sin(angle) * round, surface.centre - Math.cos(angle) * round);
+
+/** A strip running along the vault at `angle`, `width` wide, standing `drop` out under it. */
+const addLongitudinalBand = (
+    context: ChunkContext,
+    axis: Axis,
+    surface: VaultSurface,
+    band: { angle: number; along: Vec2; width: number; drop: number; material: MaterialKey },
+): void => {
+    const { angle, along, width, drop, material } = band;
+    const half = width / 2 / surface.radius;
+    const inner = surface.radius - drop;
+    const corners = (round: number, at: number): [Vec3, Vec3] => [
+        surfacePoint(axis, surface, along[0], at, round),
+        surfacePoint(axis, surface, along[1], at, round),
+    ];
+    const [a0, a1] = corners(inner, angle - half);
+    const [b0, b1] = corners(inner, angle + half);
+    context.mesh.quad(material, [a0, b0, b1, a1], frameNormal(axis, 0, -Math.sin(angle), Math.cos(angle)));
+    for (const [at, sign] of [
+        [angle - half, -1],
+        [angle + half, 1],
+    ] as const) {
+        const [i0, i1] = corners(inner, at);
+        const [o0, o1] = corners(surface.radius, at);
+        context.mesh.quad(
+            material,
+            [i0, i1, o1, o0],
+            frameNormal(axis, 0, -Math.cos(angle) * sign, -Math.sin(angle) * sign),
+        );
+    }
+};
+
+/**
+ * Coffers over a barrel vault: bands standing out under it along its length and across it, between the
+ * ribs, leaving the panels between them recessed. Bands keep out of the `skylights` (spans along the vault).
+ */
+export const addVaultCoffers = (
+    context: ChunkContext,
+    axis: Axis,
+    surface: VaultSurface,
+    options: { along: Vec2; material: MaterialKey; skylights: readonly Vec2[]; spacing?: number; lines?: number },
+): void => {
+    const lines = options.lines ?? 8;
+    const [start, end] = options.along;
+    for (let line = 1; line < lines; line++) {
+        const angle = (line / lines) * Math.PI;
+        if (Math.abs(angle - Math.PI / 2) < 0.01 && options.skylights.length) continue;
+
+        addLongitudinalBand(context, axis, surface, {
+            angle,
+            along: [start, end],
+            width: 0.16,
+            drop: 0.07,
+            material: options.material,
+        });
+    }
+    const spacing = options.spacing ?? 1;
+    for (let along = start + spacing / 2; along < end; along += spacing) {
+        if (options.skylights.some(([from, to]) => along > from - 0.2 && along < to + 0.2)) continue;
+
+        addVaultRib(context, axis, {
+            springHeight: surface.springHeight,
+            radius: surface.radius,
+            centre: surface.centre,
+            along,
+            width: 0.16,
+            drop: 0.07,
+            material: options.material,
+            segments: 12,
+        });
+    }
+};
+
+/**
+ * Lunettes: half-oval panes of daylight set in the vault over each of `centres` along it, `halfWidth` wide at
+ * the foot and narrowing to a point higher up, one on each side of the crown.
+ */
+export const addVaultLunettes = (
+    context: ChunkContext,
+    axis: Axis,
+    surface: VaultSurface,
+    options: { centres: readonly number[]; halfWidth: number; material: MaterialKey; angles?: Vec2 },
+): void => {
+    const [low, high] = options.angles ?? [0.3, 0.95];
+    const [columns, rows] = [6, 4];
+    for (const centre of options.centres)
+        for (const mirrored of [false, true]) {
+            const at = (u: number, v: number): Vec3 => {
+                const angle = low + (high - low) * v;
+                return surfacePoint(
+                    axis,
+                    surface,
+                    centre + u * options.halfWidth * Math.sqrt(1 - v * v),
+                    mirrored ? Math.PI - angle : angle,
+                    surface.radius - 0.03,
+                );
+            };
+            for (let column = 0; column < columns; column++)
+                for (let row = 0; row < rows; row++) {
+                    const [u0, u1] = [-1 + (2 * column) / columns, -1 + (2 * (column + 1)) / columns];
+                    const [v0, v1] = [row / rows, (row + 1) / rows];
+                    const angle = mirrored ? Math.PI - (low + high) / 2 : (low + high) / 2;
+                    context.mesh.quad(
+                        options.material,
+                        mirrored
+                            ? [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)]
+                            : [at(u1, v0), at(u0, v0), at(u0, v1), at(u1, v1)],
+                        frameNormal(axis, 0, -Math.sin(angle), Math.cos(angle)),
+                    );
+                }
+        }
+};
+
 export type GridOptions = { spacing: number; width: number; depth: number; material?: MaterialKey };
 
 /** Deep beams under the ceiling across `rect`, running along `axis` (or both ways, as coffers). */

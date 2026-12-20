@@ -253,30 +253,42 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
   - a campus quad: a lawn open to the sky, crossing paths round a bronze founder, trees and benches, and a low
     covered walk round the walls under high windows.
   - None of its rooms climbs. The quad, the amphitheatre and the classroom wing take no stair tower.
-- **Art gallery** (`gallery.ts`, `galleryModern.ts`, `galleryHalls.ts`, `galleryIndustrial.ts`, `galleryCourts.ts`,
-  family `art`, with the palace, the amber halls and the concrete halls): white rooms, vaulted picture halls and
-  halls built too big for any door, in the manner of the great old museums and of a modern one in an old power
-  station. Paintings come from the old, surreal and abstract subjects in `design/artworks.ts`. Its props are in
-  `props/galleryProps.ts`, its helpers in `galleryKit.ts`: `dressWalls` and `dressFloor` give a room its own
-  colour or brick or concrete over the wing's finish, and paintings hang on that as on the wall itself.
-  - **Picture halls** (`galleryHalls.ts`):
-    - a long gallery under a barrel vault with a skylight down its crown, ribs over pilasters dividing it into
-      bays, one row of big canvases at eye level with a rope before each, a statue on the axis, slate, lilac or
-      green walls over a stone dado with grilles, granite or chequered floors. It runs the way the chunk opens;
-    - a gilded gallery, the same hall with a sky-blue vault ribbed in gold every two metres, silk walls and glass
-      cases of treasure down the middle (`vaultedHall` builds both from a `VaultedStyle`);
-    - a rotunda under a dome with an oculus open to the sky, canvases round its curved wall, columns, statues and
-      a colossal figure in the middle;
-    - the room of the small picture: a portrait no bigger than a pane behind glass on a dark panel in a
-      freestanding wall, a curved brass barrier and empty rope queues snaking back towards it;
-    - a room of dark paintings: oxblood, green or charcoal walls, a black ceiling and a spot over every canvas.
-  - **Industrial halls** (`galleryIndustrial.ts`): a turbine hall 16 to 20 m high with steel trusses, a glass strip
-    down the roof, tall windows, a bridge overhead and one work taking the floor (a hung sun, a crack, a huge
-    piece); a raw concrete tank, round, with a projection before benches or a shaft of daylight on a piece; a
-    brick gallery of oak boards, trusses and white partitions hung with abstract work on both faces.
-  - **Courts** (`galleryCourts.ts`): a sculpture court under a glass roof, its floor rising in two steps to a
-    terrace with a horse or a figure on a plinth, trees in tubs; a hall under a glass pyramid in a steel lattice,
-    a pit sunk in its floor with stairs down on every side and a figure at its foot.
+- **Art gallery** (`gallery.ts`, `galleryModern.ts`, `galleryHalls.ts`, `galleryVaults.ts`, `galleryExtra.ts`,
+  `galleryTurbine.ts`, `galleryIndustrial.ts`, `galleryCourts.ts`, family `art`, with the palace, the amber halls
+  and the concrete halls): white rooms, vaulted picture halls and halls built too big for any door, in the manner
+  of the great old museums and of a modern one in an old power station. Paintings come from the old, surreal and
+  abstract subjects in `design/artworks.ts`. Its props are in `props/galleryProps.ts`, its helpers in
+  `galleryKit.ts`: `dressWalls` and `dressFloor` give a room its own colour or brick or concrete over the wing's
+  finish, and paintings hang on that as on the wall itself.
+  - **Vaulted halls** (`galleryVaults.ts`, built by `vaultedHall` from a `VaultedStyle`):
+    - the long gallery: two solid walls inset 2 m from the chunk's sides, each with one doorway where the chunk
+      opens, slate-blue (or lilac, green) over a stone dado with grilles, four big gilt canvases a side at eye
+      level with a rope before each, pilaster pairs under the ribs, granite floor (chequered now and then), a
+      coffered barrel vault with a lunette and a rectangular skylight over every bay, a statue on the axis;
+    - the gilded gallery: the same hall with a sky-blue vault coffered and ribbed in gold, silk walls and glass
+      cases of treasure down the middle.
+  - **Picture halls** (`galleryHalls.ts`): a rotunda under a painted or white dome ribbed to its oculus, a gold
+    cornice at its foot, canvases in two tiers round its wall, columns and statues; the room of the small
+    picture, a portrait behind glass on a dark panel with a curved brass barrier and rope queues; a room of dark
+    paintings under a black ceiling with a spot over every canvas.
+  - **Library, panels, stone** (`galleryExtra.ts`):
+    - a museum library: a double-height room with a balcony of balusters round two or three sides (`addGallery`,
+      with its stair), bookcases along the walls under huge canvases, long reading tables;
+    - a room of early panels: white walls, dark boards, small gilded panels hung in clusters of four to six and a
+      low white two-step platform with a figure among glass cases;
+    - a stone hall: two walls of thick piers with deep doorways down a hall with a barrel vault and a glazed slot,
+      grey terrazzo, statues on the axis. The walls stop short of the chunk's ends so the doors there stay open.
+  - **Turbine hall** (`galleryTurbine.ts`): 16 to 20 m high over a polished reflective floor, steel trusses, a
+    glass strip down the roof, glazed light boxes projecting from one long wall at two or three levels, a
+    ledge along a wall with a long ramp down from it, a bridge overhead and one work taking the floor (a hung
+    sun, a crack, a huge piece sized to the hall).
+  - **Industrial halls** (`galleryIndustrial.ts`): a raw concrete tank, round, with a projection before benches or
+    a shaft of daylight on a piece; a brick gallery of oak boards, trusses and white partitions hung with
+    abstract work on both faces.
+  - **Courts** (`galleryCourts.ts`): a sculpture court under a glass roof, its floor in granite, limestone or
+    terrazzo rising in two limestone steps to a terrace with a horse or a figure on a plinth, trees in tubs; a
+    hall under a glass pyramid in a steel lattice, a pit sunk in its granite floor with stairs down on every side
+    and a figure at its foot.
   - **White rooms** (`gallery.ts`, `galleryModern.ts`):
     - a white cube, now and then walled in grey, lilac, blue or ochre; a salon hang in silk;
     - a hall of vast canvases 9 to 11 m high; a sculpture hall; a cast court of plaster;

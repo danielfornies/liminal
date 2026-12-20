@@ -1,4 +1,3 @@
-import type { ChunkContext } from '../../construction/ChunkContext';
 import { addBacklitCeiling } from '../../construction/elements/backlit';
 import { addSunkenFloor } from '../../construction/elements/platforms';
 import { addAnimal, animalPoses } from '../../construction/props/animals';
@@ -27,7 +26,7 @@ const sculptureCourt: Archetype = {
         const { random, size } = context;
         context.raiseCeiling(random.pick([11, 13]));
         const ceiling = context.ceilingHeight;
-        dressFloor(context, random.pick(['marbleWhite', 'hallTerrazzo', 'grandParquetPale']));
+        dressFloor(context, random.pick(['galleryGranite', 'hallTerrazzo', 'limestone', 'grandParquetPale']));
         dressWalls(context, random.pick(['galleryWhite', 'palaceWall', 'galleryOchre', 'galleryLilac']));
         addBacklitCeiling(context, rectOf(2.4, 2.4, size - 2.4, size - 2.4), ceiling, {
             glass: 'backlitPanes',
@@ -37,8 +36,8 @@ const sculptureCourt: Archetype = {
         const centre: Vec2 = [size / 2, size / 2];
         const outer = rectAround(centre, 4.6);
         const inner = rectAround(centre, 2.6);
-        const stepped = addTier(context, outer, 0.4, 'marbleWhite', 0.5);
-        const raised = stepped && addTier(context, inner, 0.8, 'marbleWhite', 0.5);
+        const stepped = addTier(context, outer, 0.4, 'limestone', 0.5);
+        const raised = stepped && addTier(context, inner, 0.8, 'limestone', 0.5);
         const lift = raised ? 0.8 : stepped ? 0.4 : 0;
         const heart = raised
             ? centre
@@ -120,7 +119,7 @@ const pyramidHall: Archetype = {
         context.raiseCeiling(8);
         const ceiling = context.ceilingHeight;
         const centre: Vec2 = [size / 2, size / 2];
-        dressFloor(context, 'marbleWhite');
+        dressFloor(context, 'galleryGranite');
         dressWalls(context, random.pick(['galleryWhite', 'galleryGrey', 'limestone']));
         const base = rectAround(centre, 7.2);
         const apex: Vec3 = [centre[0], ceiling + 7.5, centre[1]];
@@ -162,7 +161,7 @@ const pyramidHall: Archetype = {
         context.addDaylight(rectAround(centre, 6), ceiling + 3);
         context.addDaylight(rectAround(centre, 3), ceiling + 3);
         const pit = rectAround(centre, 3);
-        addSunkenFloor(context, pit, { depth: 0.9, floor: 'marbleWhite', wall: 'limestone', stairs: [...sides] });
+        addSunkenFloor(context, pit, { depth: 0.9, floor: 'limestone', wall: 'limestone', stairs: [...sides] });
         context.placement.reserve(rectAround(centre, 5));
         addStatue(
             context,

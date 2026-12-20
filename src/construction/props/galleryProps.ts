@@ -329,37 +329,35 @@ export const addCastColumn = (context: ChunkContext, placement: PropPlacement, h
         context.addCircleCollider([0, 0], radius * 1.6);
     });
 
-/** A pilaster standing out from the edge wall at `side`, `along` it: a base block, a fluted shaft and a capital under the rib it carries. */
+/**
+ * A pilaster standing out from a wall, its front at `placement` and facing into the room: a base block, a
+ * fluted shaft and a capital under the rib it carries.
+ */
 export const addPilaster = (
     context: ChunkContext,
-    side: Side,
-    along: number,
+    placement: PropPlacement,
     options: { height: number; width?: number; depth?: number; material: MaterialKey; capital?: MaterialKey },
-): void => {
-    const { mesh } = context;
-    const { height, material } = options;
-    const half = (options.width ?? 0.56) / 2;
-    const depth = options.depth ?? 0.2;
-    const capital = options.capital ?? material;
-    const block = (reach: number, spread: number, bottom: number, top: number, key: MaterialKey) =>
-        mesh.box(
-            key,
-            wallFacePoint(side, along - half - spread, bottom, 0),
-            wallFacePoint(side, along + half + spread, top, reach),
-            [side],
-        );
-    block(depth * 1.35, 0.05, 0, 0.5, material);
-    block(depth, 0, 0.5, height - 0.5, material);
-    for (const flute of [-0.6, -0.2, 0.2, 0.6])
-        mesh.box(
-            'galleryBlack',
-            wallFacePoint(side, along + flute * half - 0.012, 0.7, depth - 0.002),
-            wallFacePoint(side, along + flute * half + 0.012, height - 0.7, depth + 0.004),
-            [side],
-        );
-    block(depth * 1.3, 0.08, height - 0.5, height - 0.28, capital);
-    block(depth * 1.6, 0.14, height - 0.28, height, capital);
-};
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        const { height, material } = options;
+        const half = (options.width ?? 0.56) / 2;
+        const depth = options.depth ?? 0.2;
+        const capital = options.capital ?? material;
+        const block = (reach: number, spread: number, bottom: number, top: number, key: MaterialKey) =>
+            mesh.box(key, [-half - spread, bottom, 0], [half + spread, top, reach], ['n']);
+        block(depth * 1.35, 0.05, 0, 0.5, material);
+        block(depth, 0, 0.5, height - 0.5, material);
+        for (const flute of [-0.6, -0.2, 0.2, 0.6])
+            mesh.box(
+                'galleryBlack',
+                [flute * half - 0.012, 0.7, depth - 0.002],
+                [flute * half + 0.012, height - 0.7, depth + 0.004],
+                ['n'],
+            );
+        block(depth * 1.3, 0.08, height - 0.5, height - 0.28, capital);
+        block(depth * 1.6, 0.14, height - 0.28, height, capital);
+    });
 
 /**
  * A glass case on a low base, `length` along x and facing +z: a vase, a crown, a dagger or a bowl of coins

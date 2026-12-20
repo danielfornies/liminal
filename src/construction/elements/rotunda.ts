@@ -189,3 +189,47 @@ export const addDome = (
             'inward',
         );
 };
+
+/**
+ * Ribs rising up a dome seen from inside, `meridians` of them from its foot to the oculus, and `hoops` rings
+ * round it between, standing a little proud of the surface. The dome is the one {@link addDome} draws.
+ */
+export const addDomeRibs = (
+    context: ChunkContext,
+    center: Vec2,
+    radius: number,
+    [spring, rise]: Vec2,
+    options: { oculus: number; meridians: number; hoops: number; material: MaterialKey },
+): void => {
+    const top = Math.acos(Math.min(1, options.oculus / radius));
+    const rings = 8;
+    const onDome = (phi: number, theta: number): Vec3 => {
+        const r = (radius - 0.04) * Math.cos(phi);
+        return [
+            center[0] + Math.cos(theta) * r,
+            spring + (rise - 0.04) * Math.sin(phi),
+            center[1] + Math.sin(theta) * r,
+        ];
+    };
+    for (let meridian = 0; meridian < options.meridians; meridian++) {
+        const theta = (meridian / options.meridians) * Math.PI * 2;
+        for (let ring = 0; ring < rings; ring++)
+            context.mesh.tube(
+                options.material,
+                onDome((ring / rings) * top, theta),
+                onDome(((ring + 1) / rings) * top, theta),
+                0.07,
+                5,
+            );
+    }
+    for (let hoop = 1; hoop <= options.hoops; hoop++) {
+        const phi = (hoop / (options.hoops + 1)) * top;
+        context.mesh.torus(
+            options.material,
+            [center[0], spring + (rise - 0.04) * Math.sin(phi), center[1]],
+            (radius - 0.04) * Math.cos(phi),
+            0.08,
+            { axis: 'y' },
+        );
+    }
+};

@@ -1,259 +1,33 @@
-import type { ChunkContext } from '../../construction/ChunkContext';
 import { wallFacePoint } from '../../construction/edgeFrame';
-import { addBacklitCeiling, type BacklitGlass } from '../../construction/elements/backlit';
+import { addBacklitCeiling } from '../../construction/elements/backlit';
 import { polar } from '../../construction/elements/organic';
-import { addDome, addRoundRoom, openCeilingOverCircle, type RoundRoomGap } from '../../construction/elements/rotunda';
+import {
+    addDome,
+    addDomeRibs,
+    addRoundRoom,
+    openCeilingOverCircle,
+    type RoundRoomGap,
+} from '../../construction/elements/rotunda';
 import { addColumn } from '../../construction/elements/structure';
-import { addBarrelVault, addVaultRib } from '../../construction/elements/vaults';
 import {
     addCurvedBarrier,
     addGalleryBench,
     addGallerySpot,
     addGuardChair,
-    addPilaster,
     addStanchionRope,
-    addVitrine,
-    addWallLabel,
 } from '../../construction/props/galleryProps';
 import { addStatue, drawPainting } from '../../construction/props/sculptureProps';
 import { buildInteriorWall } from '../../construction/walls';
-import type { MaterialKey } from '../../materials/materialCatalog';
 import { paintingAspect } from '../../materials/textures/paintingTexture';
-import type { SeededRandom } from '../../shared/random';
 import { rectAround, rectOf } from '../../shared/rect';
-import type { PropPlacement, Vec2 } from '../../types/geometry';
-import { type Side, sides } from '../../types/world';
+import type { Vec2 } from '../../types/geometry';
+import { sides } from '../../types/world';
 import { classicSubjects, hangPainting, hangPaintings } from '../artworks';
 import { facingAlong } from '../seating';
 import type { Archetype } from './archetype';
-import { addCornice, dressFloor, dressWalls, hangOnCurve, vastSubjects } from './galleryKit';
+import { dressFloor, dressWalls, hangOnCurve, vastSubjects } from './galleryKit';
 import { fullRect, scatter } from './grandKit';
-import { type AxisFrame, axisFrame, claimFreeSpot, footprintOf, isSolidAt, preferredAxis } from './recipes';
-
-/** How a hall under a barrel vault is done out: what it is floored, walled, roofed and hung with. */
-type VaultedStyle = {
-    floors: readonly MaterialKey[];
-    walls: readonly MaterialKey[];
-    vault: MaterialKey;
-    rib: MaterialKey;
-    pilaster: MaterialKey;
-    capital: MaterialKey;
-    frames: readonly MaterialKey[];
-    /** Half the width of the skylight down the crown. */
-    slot: number;
-    glass: BacklitGlass;
-    /** Metres between the ribs that divide the vault into bays; pilasters stand under every other one when it is 2. */
-    ribSpacing: number;
-    cases: boolean;
-    /** Whether canvases hang in one row at eye level, a rope before each, and a statue stands on the axis. */
-    singleRow: boolean;
-    dado?: { material: MaterialKey; height: number };
-    /** The widest a canvas may hang in a bay, in metres. */
-    widest: number;
-};
-
-const springing = 4.2;
-
-/** A canvas in each bay of the wall at `side`, a smaller one over it now and then, and a label beside the lower. */
-const hangBays = (
-    context: ChunkContext,
-    random: SeededRandom,
-    side: Side,
-    bays: readonly number[],
-    style: VaultedStyle,
-): void => {
-    for (const along of bays) {
-        const subject = random.pick(classicSubjects);
-        const width = Math.min(style.widest, random.range(1.6, style.widest + 0.4));
-        const frame = random.pick(style.frames);
-        const height = width / paintingAspect[subject];
-        const bottom = style.singleRow ? Math.max(0.8, 2 - height / 2) : random.range(0.7, 1.1);
-        const top = bottom + height + width * 0.12;
-        if (!hangPainting(context, side, along, { subject, width, frame, centre: bottom + height / 2 })) continue;
-
-        addWallLabel(context, side, along + width / 2 + 0.34, 1.1);
-        if (style.singleRow) {
-            const [ax, , az] = wallFacePoint(side, along - width / 2 + 0.3, 0, 1);
-            const [bx, , bz] = wallFacePoint(side, along + width / 2 - 0.3, 0, 1);
-            const strip = rectOf(
-                Math.min(ax, bx) - 0.2,
-                Math.min(az, bz) - 0.2,
-                Math.max(ax, bx) + 0.2,
-                Math.max(az, bz) + 0.2,
-            );
-            if (context.placement.claim(strip)) addStanchionRope(context, [ax, az], [bx, bz]);
-        }
-        if (style.singleRow || !random.chance(0.6) || top + 1.2 > springing - 0.2) continue;
-
-        const upper = random.pick(classicSubjects);
-        const smaller = Math.min(width * 0.7, 1.6);
-        hangPainting(context, side, along, {
-            subject: upper,
-            width: smaller,
-            frame,
-            centre: top + 0.35 + smaller / paintingAspect[upper] / 2,
-            above: true,
-        });
-    }
-};
-
-/** The skylight down a vault's crown: a well of plaster either side of a glass of daylight. */
-const addSpineSkylight = (context: ChunkContext, frame: AxisFrame, style: VaultedStyle, strength: number): void => {
-    const { size } = context;
-    const middle = size / 2;
-    const ceiling = context.ceilingHeight;
-    const crownEdge = springing + Math.sqrt(middle * middle - style.slot * style.slot);
-    for (const sign of [-1, 1]) {
-        const wall = frame.rect([0, size], [middle + sign * style.slot - 0.06, middle + sign * style.slot + 0.06]);
-        context.mesh.box('galleryWhite', [wall.x0, crownEdge - 0.1, wall.z0], [wall.x1, ceiling, wall.z1]);
-    }
-    addBacklitCeiling(context, frame.rect([0, size], [middle - style.slot, middle + style.slot]), ceiling, {
-        glass: style.glass,
-        frame: 'galleryWhite',
-        strength,
-    });
-};
-
-/**
- * A long hall under a barrel vault: ribs across it, over pilasters, divide it into bays, a canvas hangs in
- * every bay of both walls, and a skylight runs the length of the crown. Its length runs the way the chunk
- * opens, so it carries on into the next chunk when that is a hall too.
- */
-const vaultedHall =
-    (style: VaultedStyle) =>
-    (context: ChunkContext): void => {
-        const { random, size } = context;
-        const frame = axisFrame(preferredAxis(context));
-        const radius = size / 2;
-        context.raiseCeiling(springing + radius + 0.9);
-        dressFloor(context, random.pick(style.floors));
-        dressWalls(context, random.pick(style.walls), springing + 1.2, style.dado);
-        for (const side of frame.acrossSides) addCornice(context, side, springing, style.capital);
-        for (let along = style.ribSpacing; along < size - 0.5; along += style.ribSpacing)
-            addVaultRib(context, frame.axis, {
-                springHeight: springing,
-                radius,
-                along,
-                width: 0.46,
-                drop: 0.2,
-                material: style.rib,
-                centre: radius,
-                slot: style.slot,
-            });
-        addSpineSkylight(context, frame, style, 2.4);
-        const bays = [2, 6, 10, 14].map((along) => (along * size) / 16);
-        for (const side of frame.acrossSides) {
-            for (const along of [4, 8, 12].map((cut) => (cut * size) / 16))
-                if (isSolidAt(context, side, along, 0.5))
-                    addPilaster(context, side, along, {
-                        height: springing,
-                        material: style.pilaster,
-                        capital: style.capital,
-                    });
-            hangBays(context, random, side, bays, style);
-        }
-        for (const side of random.shuffle([frame.startSide, frame.endSide]))
-            if (
-                hangPainting(context, side, size / 2, {
-                    subject: random.pick(vastSubjects),
-                    width: 5.2,
-                    frame: random.pick(style.frames),
-                    centre: 2.6,
-                })
-            )
-                break;
-        // The vault cuts the ceiling open, so it goes up after the paintings, which want a clear wall.
-        addBarrelVault(context, fullRect(context), frame.axis, {
-            springHeight: springing,
-            material: style.vault,
-            slot: style.slot,
-        });
-        const middle = size / 2;
-        if (style.singleRow) {
-            const at = frame.point(middle, middle);
-            if (context.placement.claim(rectAround(at, 1.4)))
-                addStatue(
-                    context,
-                    { position: at, turns: frame.facingAlong(1) },
-                    {
-                        pose: random.pick(['standing', 'reaching', 'armsOpen'] as const),
-                        material: random.pick(['bronze', 'marbleStatuary'] as const),
-                        plinth: 'marbleBlack',
-                        plinthHeight: 1.1,
-                        scale: 1.3,
-                    },
-                );
-            for (const along of [middle - 4, middle + 4]) {
-                const bench = { position: frame.point(along, middle), turns: frame.facingAcross(1) };
-                if (context.placement.claim(footprintOf(bench, [2.4, 0.8]))) addGalleryBench(context, bench, 2.4);
-            }
-            return;
-        }
-        for (const along of [3.2, 7.2, 11.2]) {
-            const placement: PropPlacement = {
-                position: frame.point(along + 0.8, middle),
-                turns: frame.facingAcross(1),
-            };
-            if (style.cases) {
-                if (context.placement.claim(footprintOf(placement, [1.4, 0.9]))) addVitrine(context, placement, 1.3);
-            } else if (context.placement.claim(footprintOf(placement, [2.4, 0.8])))
-                addGalleryBench(context, placement, 2.4);
-        }
-    };
-
-/**
- * A long hall under a barrel vault with a skylight down its crown: ribs over fluted pilasters divide it into
- * bays, a big canvas hangs in each bay of both walls, a vast one fills the end, and benches stand down the
- * middle on a floor of boards, chequered marble or black and white stone.
- */
-const longGallery: Archetype = {
-    zone: 'gallery',
-    label: 'Long gallery',
-    weight: 3,
-    takesStairs: false,
-    build: vaultedHall({
-        floors: ['galleryGranite', 'galleryGranite', 'grandBlackMarbleFloor', 'marbleChecker'],
-        walls: ['galleryBlue', 'galleryBlue', 'galleryLilac', 'galleryGreen'],
-        vault: 'galleryCeiling',
-        rib: 'galleryWhite',
-        pilaster: 'limestone',
-        capital: 'limestone',
-        frames: ['gold'],
-        slot: 2.2,
-        glass: 'backlitLaylight',
-        ribSpacing: 2,
-        cases: false,
-        singleRow: true,
-        dado: { material: 'limestone', height: 0.95 },
-        widest: 2.8,
-    }),
-};
-
-/**
- * A gilded gallery: a vault painted sky-blue and ribbed in gold every two metres, walls in silk, pilasters
- * of marble capped in gold, glass cases of treasure down the middle and a narrow warm skylight along the crown.
- */
-const gildedGallery: Archetype = {
-    zone: 'gallery',
-    label: 'Gilded gallery',
-    weight: 1.6,
-    takesStairs: false,
-    build: vaultedHall({
-        floors: ['grandParquet', 'marbleChecker', 'grandBlackMarbleFloor'],
-        walls: ['grandBlueDamask', 'damask', 'grandSilkRose', 'gallerySalonRed'],
-        vault: 'grandCeilingBlue',
-        rib: 'gold',
-        pilaster: 'marbleWhite',
-        capital: 'gold',
-        frames: ['gold'],
-        slot: 1.1,
-        glass: 'backlitPanesWarm',
-        ribSpacing: 2,
-        cases: true,
-        singleRow: false,
-        widest: 2.4,
-    }),
-};
+import { axisFrame, claimFreeSpot, preferredAxis } from './recipes';
 
 /** Whether `angle` round a round room lies clear of every one of its `gaps`, to within `margin` radians. */
 const clearOfGaps = (gaps: readonly RoundRoomGap[], angle: number, margin: number): boolean =>
@@ -283,19 +57,29 @@ const rotunda: Archetype = {
         const gaps = addRoundRoom(context, {
             radius,
             height: ceiling,
-            inner: random.pick(['galleryWhite', 'palaceWall', 'galleryBlue', 'galleryOchre', 'grandStripe']),
+            inner: random.pick(['galleryWhite', 'palaceWall', 'galleryLilac', 'grandStripe', 'galleryWhite']),
             wainscot: { material: 'marbleWhite', height: 1.1 },
         });
         const rise = random.range(3.6, 4.6);
         const oculus = random.range(1.2, 1.8);
         const collarTop = ceiling + rise + 1.2;
         openCeilingOverCircle(context, radius + 0.2, ceiling);
+        const painted = random.chance(0.6);
         addDome(context, centre, radius - 0.2, [ceiling, rise], {
             oculus,
             collarTop,
             rings: 10,
-            material: 'galleryWhite',
+            material: painted ? 'grandCeilingBlue' : 'galleryWhite',
         });
+        context.withDetail('domeRibs', () =>
+            addDomeRibs(context, centre, radius - 0.2, [ceiling, rise], {
+                oculus,
+                meridians: 16,
+                hoops: 3,
+                material: painted ? 'gold' : 'limestone',
+            }),
+        );
+        context.mesh.torus('gold', [centre[0], ceiling + 0.03, centre[1]], radius - 0.22, 0.09, { axis: 'y' });
         context.mesh.disc('sky', centre, [0, oculus], collarTop, 'down');
         context.addDaylight(rectAround(centre, 2.4), collarTop - 1);
         context.addDaylight(rectAround(centre, 6), ceiling - 1);
@@ -315,6 +99,13 @@ const rotunda: Archetype = {
                 frame: random.pick(['gold', 'gold', 'galleryDarkOak'] as const),
                 bottom: random.range(0.9, 1.4),
             });
+            if (ceiling >= 9.5 && sector % 2 === 0)
+                hangOnCurve(context, centre, wall, angle, {
+                    subject: random.pick(classicSubjects),
+                    width: 2.2,
+                    frame: 'gold',
+                    bottom: 4.3,
+                });
         }
         for (let sector = 0; sector < sectors; sector++) {
             const angle = sectorAngle(sector);
@@ -326,7 +117,7 @@ const rotunda: Archetype = {
             if (sector % 2 === 1) {
                 if (context.placement.claim(rectAround(column, 0.8)))
                     addColumn(context, column, { style: 'round', radius: 0.32, material: 'marbleWhite' });
-            } else if (context.placement.claim(rectAround(position, 0.8)))
+            } else if (sector % 4 === 0 && context.placement.claim(rectAround(position, 0.8)))
                 addStatue(
                     context,
                     { position, ...facing },
@@ -507,8 +298,6 @@ const darkRoom: Archetype = {
 };
 
 export const galleryHallArchetypes = {
-    longGallery,
-    gildedGallery,
     rotunda,
     smallMasterpiece,
     darkRoom,
