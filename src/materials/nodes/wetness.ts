@@ -216,6 +216,136 @@ type Wetness = {
     rainGloss: Node<'float'>;
 };
 
+/** Where on a surface the water lies, in directions across it: x and z on a floor; along and up a wall. */
+type WetFrame = {
+    position: Node<'vec3'>;
+    plane: Node<'vec2'>;
+    level: Node<'bool'>;
+    /** How many metres one pixel spans here: detail finer than a few pixels is left out, so nothing shimmers. */
+    footprint: Node<'float'>;
+};
+
+/**
+ * The water a surface gathers, added up a source at a time. `wet`, `flooded` and `soaked` say how glossy the water
+ * leaves it, how far it fills the surface's own bumps, and how much darker it soaks it, each from 0 to 1.
+ */
+type Gathered = {
+    slope: Node<'vec2'>;
+    roughness: Node<'float'>;
+    wet: Node<'float'>;
+    flooded: Node<'float'>;
+    soaked: Node<'float'>;
+    rainGloss: Node<'float'>;
+};
+
+/** Beads of condensation, and drops crawling down what stands upright. Seen from further off, only a gloss. */
+const gatherCondensation = (
+    shared: SharedUniforms,
+    condensation: Node<'float'>,
+    frame: WetFrame,
+    gathered: Gathered,
+): void => {
+    const { plane, footprint, level } = frame;
+    const { slope, wet } = gathered;
+    wet.assign(condensation.mul(0.35));
+    const large = smoothstep(0.003, 0.009, footprint).oneMinus().toVar();
+    If(large.greaterThan(0), () => {
+        const small = smoothstep(0.0015, 0.004, footprint).oneMinus();
+        // Thicker in some patches than others, as it gathers.
+        const thickness = condensation.mul(wetNoise(plane.mul(1.7)).mul(1.1).add(0.25)).toVar();
+        const beads = condensationBeads(plane, 0.024, thickness.mul(0.45)).toVar();
+        const fine = condensationBeads(plane.add(0.37), 0.011, thickness.mul(0.35)).toVar();
+        slope.addAssign(beads.xy.mul(large).add(fine.xy.mul(small)));
+        wet.assign(mix(wet, max(beads.z.mul(large), fine.z.mul(small)), large));
+        If(level.not(), () => {
+            const drop = runningDrop(plane, 0.16, 0.05, shared.u_time).toVar();
+            const near = smoothstep(0.002, 0.006, footprint).oneMinus();
+            slope.addAssign(drop.xy.mul(near));
+            wet.assign(max(wet, drop.z.mul(near)));
+        });
+    });
+};
+
+/**
+ * How soaked a surface is by the rain, from 0 to 1: as much as the place lets the rain in, as long as it has
+ * fallen. Faces turned down, and whatever stands under cover, stay dry. An upright face is looked at a little way
+ * out from itself, past the texel of the map its own top fills.
+ */
+const rainSoak = (
+    shared: SharedUniforms,
+    position: Node<'vec3'>,
+    surfaceNormal: Node<'vec3'>,
+    rain: Node<'float'>,
+): Node<'float'> => {
+    const soak = min(1, rain.mul(0.5)).mul(shared.u_rainSoak).toVar();
+    If(soak.greaterThan(0.01), () => {
+        const outwards = vec3(surfaceNormal.x, 0, surfaceNormal.z).mul(0.4);
+        soak.mulAssign(smoothstep(-0.3, 0.1, surfaceNormal.y).mul(openSkyAt(shared, position.add(outwards))));
+    });
+    return soak;
+};
+
+/** Rings where the drops land on what lies level, and drops running down what stands upright. */
+const gatherRainDrops = (
+    shared: SharedUniforms,
+    frame: WetFrame,
+    gathered: Gathered,
+    rain: { falling: Node<'float'>; soak: Node<'float'>; standing: Node<'float'>; facingUp: Node<'float'> },
+): void => {
+    const { position, plane, level, footprint } = frame;
+    const { falling, soak, standing, facingUp } = rain;
+    const { u_time } = shared;
+    const near = smoothstep(0.004, 0.02, footprint).oneMinus().toVar();
+    // Most clearly where water stands.
+    If(facingUp.greaterThan(0).and(near.greaterThan(0)), () => {
+        gathered.slope.addAssign(
+            rainRings(position.xz, falling, u_time).mul(mix(0.5, 1, standing).mul(facingUp).mul(near).mul(1.4)),
+        );
+    });
+    // Faster than condensation crawls, in every few metres of height.
+    const closeBy = smoothstep(0.002, 0.006, footprint).oneMinus().toVar();
+    If(level.not().and(closeBy.greaterThan(0)), () => {
+        const drop = runningDrop(vec2(plane.x, mod(plane.y, 5)), falling.mul(0.3).add(0.1), 0.35, u_time).toVar();
+        gathered.slope.addAssign(drop.xy.mul(closeBy.mul(soak)));
+        gathered.wet.assign(max(gathered.wet, drop.z.mul(closeBy).mul(soak)));
+    });
+};
+
+/** Rain soaking what it reaches near the player, standing in puddles, ringing and running down. */
+const gatherRain = (shared: SharedUniforms, surface: DrySurface, frame: WetFrame, gathered: Gathered): void => {
+    const { position, surfaceNormal, metalness, puddles } = surface;
+    const { u_rainSoak, u_weather } = shared;
+    const { roughness, wet, flooded, soaked, rainGloss } = gathered;
+    const rain = rainAt(shared, position.xz).toVar();
+    const soak = rainSoak(shared, position, surfaceNormal, rain);
+    If(soak.greaterThan(0.01), () => {
+        const facingUp = smoothstep(0.75, 0.95, surfaceNormal.y).toVar();
+        // Upright faces turned into the wind take more of the rain than those in its lee.
+        const windward = clamp(dot(surfaceNormal.xz, u_weather.xy).negate(), 0, 1);
+        soak.mulAssign(mix(windward.mul(0.45).add(0.55), 1, facingUp));
+        const falling = min(1, rain.div(3).mul(u_weather.z)).mul(soak).div(max(u_rainSoak, 1e-3)).toVar();
+        // Porous, rough surfaces darken as they soak it up; metal and gloss only take a film.
+        const porous = roughness.mul(0.38).add(0.12).mul(metalness.oneMinus()).toVar();
+        // Water stands where the surface is already glossy and level, and in the hollows of the ground.
+        const standing = smoothstep(0.08, 0.4, roughness).oneMinus().mul(facingUp).toVar();
+        if (puddles) {
+            const puddle = puddleAt(position.xz, u_rainSoak)
+                .mul(smoothstep(0.95, 0.99, surfaceNormal.y))
+                .toVar();
+            standing.assign(max(standing, puddle.x));
+            porous.addAssign(puddle.y.mul(0.12));
+        }
+        // A film of water over all of it, thicker on what lies level than on what stands upright.
+        const film = soak.mul(mix(0.5, 0.85, facingUp)).toVar();
+        roughness.assign(mix(roughness, min(roughness, 0.16), film));
+        wet.assign(max(wet, standing.mul(soak)));
+        rainGloss.assign(max(film, standing.mul(soak)));
+        flooded.assign(max(flooded, soak.mul(max(standing, facingUp.mul(0.4)))));
+        soaked.assign(max(soaked, soak.mul(porous.add(standing.mul(0.12)))));
+        gatherRainDrops(shared, frame, gathered, { falling, soak, standing, facingUp });
+    });
+};
+
 /**
  * Water on a surface: rain soaking what it reaches, puddles, rings where raindrops land, water running down what
  * stands upright, and beads of condensation on warm, wet tile. Condensation is the material's own; rain reaches
@@ -223,12 +353,9 @@ type Wetness = {
  * Reads derivatives, so it is called outside any branch.
  */
 export const wetnessOn = (shared: SharedUniforms, surface: DrySurface): Wetness => {
-    const { position, floorPlane, surfaceNormal, metalness, condensation, puddles } = surface;
-    const { u_rainSoak, u_time, u_weather } = shared;
+    const { position, floorPlane, surfaceNormal, condensation } = surface;
     const wetNormal = viewToWorld(surface.normal).toVar();
-    const roughness = float(surface.roughness).toVar();
     const level = wetNormal.y.greaterThan(0.6);
-    // Directions across the surface: x and z on a floor; along and up a wall.
     const across = select(
         level,
         vec3(1, 0, 0),
@@ -236,93 +363,23 @@ export const wetnessOn = (shared: SharedUniforms, surface: DrySurface): Wetness 
     ).toVar();
     const up = select(level, vec3(0, 0, 1), vec3(0, 1, 0)).toVar();
     const plane = select(level, position.xz, vec2(dot(position, across), position.y.sub(floorPlane))).toVar();
-    // How many metres one pixel spans here: detail finer than a few pixels is left out, so nothing shimmers.
-    const footprint = length(fwidth(plane)).toVar();
-    const slope = vec2(0).toVar();
-    // How glossy the water leaves it, how far it fills the surface's own bumps, and how much darker it soaks
-    // it, each from 0 to 1.
-    const wet = float(0).toVar();
-    const flooded = float(0).toVar();
-    const soaked = float(0).toVar();
-    const rainGloss = float(0).toVar();
-
+    const frame: WetFrame = { position, plane, level, footprint: length(fwidth(plane)).toVar() };
+    const gathered: Gathered = {
+        slope: vec2(0).toVar(),
+        roughness: float(surface.roughness).toVar(),
+        wet: float(0).toVar(),
+        flooded: float(0).toVar(),
+        soaked: float(0).toVar(),
+        rainGloss: float(0).toVar(),
+    };
     if (condensation) {
-        // Seen from further off, the beads are only a gloss over the tile, and are not worked out at all.
-        wet.assign(condensation.mul(0.35));
-        const large = smoothstep(0.003, 0.009, footprint).oneMinus().toVar();
-        If(large.greaterThan(0), () => {
-            const small = smoothstep(0.0015, 0.004, footprint).oneMinus();
-            // Thicker in some patches than others, as it gathers.
-            const gathered = condensation.mul(wetNoise(plane.mul(1.7)).mul(1.1).add(0.25)).toVar();
-            const beads = condensationBeads(plane, 0.024, gathered.mul(0.45)).toVar();
-            const fine = condensationBeads(plane.add(0.37), 0.011, gathered.mul(0.35)).toVar();
-            slope.addAssign(beads.xy.mul(large).add(fine.xy.mul(small)));
-            wet.assign(mix(wet, max(beads.z.mul(large), fine.z.mul(small)), large));
-            If(level.not(), () => {
-                const drop = runningDrop(plane, 0.16, 0.05, u_time).toVar();
-                const near = smoothstep(0.002, 0.006, footprint).oneMinus();
-                slope.addAssign(drop.xy.mul(near));
-                wet.assign(max(wet, drop.z.mul(near)));
-            });
-        });
+        gatherCondensation(shared, condensation, frame, gathered);
     }
-
-    If(u_rainSoak.greaterThan(0), () => {
-        const rain = rainAt(shared, position.xz).toVar();
-        // How soaked it is here, from 0 to 1: as much as the place lets the rain in, as long as it has fallen.
-        const soak = min(1, rain.mul(0.5)).mul(u_rainSoak).toVar();
-        // Faces turned down, and whatever stands under cover, stay dry. An upright face is looked at a little
-        // way out from itself, past the texel of the map its own top fills.
-        If(soak.greaterThan(0.01), () => {
-            const outwards = vec3(surfaceNormal.x, 0, surfaceNormal.z).mul(0.4);
-            soak.mulAssign(smoothstep(-0.3, 0.1, surfaceNormal.y).mul(openSkyAt(shared, position.add(outwards))));
-        });
-        If(soak.greaterThan(0.01), () => {
-            const facingUp = smoothstep(0.75, 0.95, surfaceNormal.y).toVar();
-            // Upright faces turned into the wind take more of the rain than those in its lee.
-            const windward = clamp(dot(surfaceNormal.xz, u_weather.xy).negate(), 0, 1);
-            soak.mulAssign(mix(windward.mul(0.45).add(0.55), 1, facingUp));
-            const falling = min(1, rain.div(3).mul(u_weather.z)).mul(soak).div(max(u_rainSoak, 1e-3)).toVar();
-            // Porous, rough surfaces darken as they soak it up; metal and gloss only take a film.
-            const porous = roughness.mul(0.38).add(0.12).mul(metalness.oneMinus()).toVar();
-            // Water stands where the surface is already glossy and level, and in the hollows of the ground.
-            const standing = smoothstep(0.08, 0.4, roughness).oneMinus().mul(facingUp).toVar();
-            if (puddles) {
-                const puddle = puddleAt(position.xz, u_rainSoak)
-                    .mul(smoothstep(0.95, 0.99, surfaceNormal.y))
-                    .toVar();
-                standing.assign(max(standing, puddle.x));
-                porous.addAssign(puddle.y.mul(0.12));
-            }
-            // A film of water over all of it, thicker on what lies level than on what stands upright.
-            const film = soak.mul(mix(0.5, 0.85, facingUp)).toVar();
-            roughness.assign(mix(roughness, min(roughness, 0.16), film));
-            wet.assign(max(wet, standing.mul(soak)));
-            rainGloss.assign(max(film, standing.mul(soak)));
-            flooded.assign(max(flooded, soak.mul(max(standing, facingUp.mul(0.4)))));
-            soaked.assign(max(soaked, soak.mul(porous.add(standing.mul(0.12)))));
-            const near = smoothstep(0.004, 0.02, footprint).oneMinus().toVar();
-            // The drops ring whatever lies level, most clearly where water stands on it.
-            If(facingUp.greaterThan(0).and(near.greaterThan(0)), () => {
-                slope.addAssign(
-                    rainRings(position.xz, falling, u_time).mul(mix(0.5, 1, standing).mul(facingUp).mul(near).mul(1.4)),
-                );
-            });
-            // And run down what stands upright, faster than condensation crawls, in every few metres of height.
-            const closeBy = smoothstep(0.002, 0.006, footprint).oneMinus().toVar();
-            If(level.not().and(closeBy.greaterThan(0)), () => {
-                const drop = runningDrop(
-                    vec2(plane.x, mod(plane.y, 5)),
-                    falling.mul(0.3).add(0.1),
-                    0.35,
-                    u_time,
-                ).toVar();
-                slope.addAssign(drop.xy.mul(closeBy.mul(soak)));
-                wet.assign(max(wet, drop.z.mul(closeBy).mul(soak)));
-            });
-        });
+    If(shared.u_rainSoak.greaterThan(0), () => {
+        gatherRain(shared, surface, frame, gathered);
     });
 
+    const { slope, roughness, wet, flooded, soaked, rainGloss } = gathered;
     const settled = normalize(mix(wetNormal, surfaceNormal, flooded));
     const tilted = normalize(settled.sub(across.mul(slope.x).add(up.mul(slope.y)).mul(0.22)));
     return {

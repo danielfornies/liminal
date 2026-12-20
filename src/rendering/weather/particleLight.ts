@@ -20,6 +20,92 @@ const particleReach = (shared: SharedUniforms, from: Node<'vec3'>, position: Nod
     return low.mul(smoothstep(0.2, 0.6, blocked)).oneMinus();
 };
 
+/** One spot as `u_spots` packs it, four vectors whose meaning its kind in `light.w` sets: see `spots.ts`. */
+type PackedSpot = { first: Node<'vec4'>; second: Node<'vec4'>; light: Node<'vec4'>; shape: Node<'vec4'> };
+
+/**
+ * A work lamp at `first.xyz` aimed along `second.xyz` for `second.w` metres, soft between the slopes in `shape`.
+ * Motes show the beam only once it has left the lamp, and faintly, so those drifting just in front of it never
+ * blaze.
+ */
+const workLampOnMote = (shared: SharedUniforms, position: Node<'vec3'>, spot: PackedSpot): Node<'vec3'> => {
+    const { first, second, light, shape } = spot;
+    const received = vec3(0).toVar();
+    const offset = position.sub(first.xyz).toVar();
+    const along = dot(offset, second.xyz).toVar();
+    const rangeSquared = dot(offset, offset).toVar();
+    If(along.greaterThanEqual(0.05).and(rangeSquared.lessThanEqual(second.w.mul(second.w))), () => {
+        const beam = smoothstep(shape.y, shape.x, length(offset.sub(second.xyz.mul(along))).div(along)).oneMinus();
+        const window = rangeSquared.div(second.w.mul(second.w)).oneMinus().toVar();
+        const lit = beam
+            .mul(window)
+            .mul(window)
+            .mul(smoothstep(0.5, 2, along))
+            .mul(0.05)
+            .div(rangeSquared.add(2))
+            .toVar();
+        If(lit.greaterThan(0), () => {
+            received.assign(light.rgb.mul(lit).mul(particleReach(shared, first.xyz, position)));
+        });
+    });
+    return received;
+};
+
+/** A lit pool `first` with water at `second.x`: its lamps glow up through the steam over it. */
+const poolGlowOnMote = (position: Node<'vec3'>, spot: PackedSpot): Node<'vec3'> => {
+    const { first, second, light } = spot;
+    const above = position.y.sub(second.x);
+    const inside = smoothstep(first.xy.sub(0.3), first.xy.add(0.3), position.xz)
+        .mul(smoothstep(first.zw.sub(0.3), first.zw.add(0.3), position.xz).oneMinus())
+        .toVar();
+    return light.rgb.mul(
+        inside.x
+            .mul(inside.y)
+            .mul(0.35)
+            .mul(exp(max(above, 0).mul(-1.6))),
+    );
+};
+
+/** A shaft from the opening `first` at height `second.x` down to `second.y`, sliding by `second.zw`. */
+const shaftOnMote = (position: Node<'vec3'>, spot: PackedSpot): Node<'vec3'> => {
+    const { first, second, light } = spot;
+    const received = vec3(0).toVar();
+    const top = second.x;
+    If(position.y.lessThanEqual(top).and(position.y.greaterThanEqual(second.y)), () => {
+        const through = position.xz.sub(second.zw.mul(top.sub(position.y)));
+        const inside = smoothstep(first.xy.sub(0.08), first.xy.add(0.08), through)
+            .mul(smoothstep(first.zw.sub(0.08), first.zw.add(0.08), through).oneMinus())
+            .toVar();
+        received.assign(light.rgb.mul(inside.x.mul(inside.y)));
+    });
+    return received;
+};
+
+/**
+ * A cone from `first.xyz` down to `first.w`, soft between the slopes `second.y` and `second.x`, gone past
+ * `second.z` metres.
+ */
+const coneOnMote = (shared: SharedUniforms, position: Node<'vec3'>, spot: PackedSpot): Node<'vec3'> => {
+    const { first, second, light } = spot;
+    const received = vec3(0).toVar();
+    const offset = position.sub(first.xyz).toVar();
+    const down = offset.y.negate().toVar();
+    const rangeSquared = dot(offset, offset).toVar();
+    const below = down
+        .greaterThanEqual(0.05)
+        .and(position.y.greaterThanEqual(first.w.sub(0.3)))
+        .and(rangeSquared.lessThanEqual(second.z.mul(second.z)));
+    If(below, () => {
+        const cone = smoothstep(second.y, second.x, length(offset.xz).div(down)).oneMinus();
+        const window = rangeSquared.div(second.z.mul(second.z)).oneMinus().toVar();
+        const lit = cone.mul(window).mul(window).div(rangeSquared.add(0.3)).toVar();
+        If(lit.greaterThan(0), () => {
+            received.assign(light.rgb.mul(lit).mul(particleReach(shared, first.xyz, position)));
+        });
+    });
+    return received;
+};
+
 /**
  * The light of the shafts and hooded lamps near the player falling on the air at `position`, from every side at
  * once: dust shows where a sunbeam crosses it, rain where it falls through a street lamp's cone, drips where they
@@ -34,79 +120,23 @@ const particleSpots = (shared: SharedUniforms, position: Node<'vec3'>): Node<'ve
             If(light.w.lessThan(0).or(light.w.greaterThan(2.5).and(light.w.lessThan(3.5))), () => {
                 Continue();
             });
-            const first = shared.u_spots.element(base).toVar();
-            const second = shared.u_spots.element(base.add(1)).toVar();
+            const spot: PackedSpot = {
+                first: shared.u_spots.element(base).toVar(),
+                second: shared.u_spots.element(base.add(1)).toVar(),
+                light,
+                shape: shared.u_spots.element(base.add(3)),
+            };
             If(light.w.greaterThan(3.5), () => {
-                // A work lamp at `first.xyz` aimed along `second.xyz` for `second.w` metres, soft between the
-                // slopes in the spot's fourth vector. Motes show the beam only once it has left the lamp, and
-                // faintly, so those drifting just in front of it never blaze.
-                const shape = shared.u_spots.element(base.add(3)).toVar();
-                const offset = position.sub(first.xyz).toVar();
-                const along = dot(offset, second.xyz).toVar();
-                const rangeSquared = dot(offset, offset).toVar();
-                If(along.greaterThanEqual(0.05).and(rangeSquared.lessThanEqual(second.w.mul(second.w))), () => {
-                    const beam = smoothstep(
-                        shape.y,
-                        shape.x,
-                        length(offset.sub(second.xyz.mul(along))).div(along),
-                    ).oneMinus();
-                    const window = rangeSquared.div(second.w.mul(second.w)).oneMinus().toVar();
-                    const lit = beam
-                        .mul(window)
-                        .mul(window)
-                        .mul(smoothstep(0.5, 2, along))
-                        .mul(0.05)
-                        .div(rangeSquared.add(2))
-                        .toVar();
-                    If(lit.greaterThan(0), () => {
-                        sum.addAssign(light.rgb.mul(lit).mul(particleReach(shared, first.xyz, position)));
-                    });
-                });
+                sum.addAssign(workLampOnMote(shared, position, spot));
             })
                 .ElseIf(light.w.greaterThan(1.5), () => {
-                    // A lit pool `first` with water at `second.x`: its lamps glow up through the steam over it.
-                    const above = position.y.sub(second.x);
-                    const inside = smoothstep(first.xy.sub(0.3), first.xy.add(0.3), position.xz)
-                        .mul(smoothstep(first.zw.sub(0.3), first.zw.add(0.3), position.xz).oneMinus())
-                        .toVar();
-                    sum.addAssign(
-                        light.rgb.mul(
-                            inside.x
-                                .mul(inside.y)
-                                .mul(0.35)
-                                .mul(exp(max(above, 0).mul(-1.6))),
-                        ),
-                    );
+                    sum.addAssign(poolGlowOnMote(position, spot));
                 })
                 .ElseIf(light.w.lessThan(0.5), () => {
-                    // A shaft from the opening `first` at height `second.x` down to `second.y`, sliding by `second.zw`.
-                    const top = second.x;
-                    If(position.y.lessThanEqual(top).and(position.y.greaterThanEqual(second.y)), () => {
-                        const through = position.xz.sub(second.zw.mul(top.sub(position.y)));
-                        const inside = smoothstep(first.xy.sub(0.08), first.xy.add(0.08), through)
-                            .mul(smoothstep(first.zw.sub(0.08), first.zw.add(0.08), through).oneMinus())
-                            .toVar();
-                        sum.addAssign(light.rgb.mul(inside.x.mul(inside.y)));
-                    });
+                    sum.addAssign(shaftOnMote(position, spot));
                 })
                 .Else(() => {
-                    // A cone from `first.xyz` down to `first.w`, soft between the slopes `second.y` and
-                    // `second.x`, gone past `second.z` metres.
-                    const offset = position.sub(first.xyz).toVar();
-                    const down = offset.y.negate().toVar();
-                    const rangeSquared = dot(offset, offset).toVar();
-                    const below = down
-                        .greaterThanEqual(0.05)
-                        .and(position.y.greaterThanEqual(first.w.sub(0.3)))
-                        .and(rangeSquared.lessThanEqual(second.z.mul(second.z)));
-                    If(below, () => {
-                        const cone = smoothstep(second.y, second.x, length(offset.xz).div(down)).oneMinus();
-                        const window = rangeSquared.div(second.z.mul(second.z)).oneMinus().toVar();
-                        const lit = cone.mul(window).mul(window).div(rangeSquared.add(0.3)).toVar();
-                        If(lit.greaterThan(0), () => {
-                            sum.addAssign(light.rgb.mul(lit).mul(particleReach(shared, first.xyz, position)));
-                        });
-                    });
+                    sum.addAssign(coneOnMote(shared, position, spot));
                 });
         });
         return sum;

@@ -9,7 +9,6 @@ import {
     Fn,
     float,
     fract,
-    Loop,
     length,
     max,
     min,
@@ -31,6 +30,7 @@ import type { Beam } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
 import type { VolumeSpec } from './materialSpec';
 import { fadeIntoHaze } from './nodes/air';
+import { namedLoop } from './nodes/namedLoop';
 import { nodeOf } from './nodes/nodeOf';
 import type { SharedUniforms } from './sharedUniforms';
 import { dustNoise, hash13 } from './volumeMaterial';
@@ -82,6 +82,54 @@ const sunlit = (shared: SharedUniforms, point: Node<'vec3'>): Node<'float'> => {
 };
 
 /**
+ * The view ray through a beam's box, sheared upright. Along the ray t = 0 at the eye and t = 1 at this fragment;
+ * it crosses the box from `from` to `leave`. Seen from outside, the face where the ray enters draws the whole beam
+ * and the far face nothing, so `drawn` says whether this fragment draws it.
+ */
+const rayThroughBox = ({ boxMin, boxMax, shear }: BeamBox) => {
+    const ray = positionWorld.sub(cameraPosition).toVar();
+    const descent = boxMax.y.sub(cameraPosition.y);
+    const start = vec3(
+        cameraPosition.x.sub(shear.x.mul(descent)),
+        cameraPosition.y,
+        cameraPosition.z.sub(shear.y.mul(descent)),
+    ).toVar();
+    const direction = vec3(ray.x.add(shear.x.mul(ray.y)), ray.y, ray.z.add(shear.y.mul(ray.y))).toVar();
+    const safe = sign(direction)
+        .mul(max(abs(direction), vec3(1e-5)))
+        .add(step(abs(direction), vec3(0)).mul(1e-5));
+    const first = boxMin.sub(start).div(safe).toVar();
+    const second = boxMax.sub(start).div(safe).toVar();
+    const nearest = min(first, second).toVar();
+    const farthest = max(first, second).toVar();
+    const enter = max(max(nearest.x, nearest.y), nearest.z).toVar();
+    const leave = min(min(farthest.x, farthest.y), farthest.z).toVar();
+    const entering = abs(enter.sub(1)).lessThan(abs(leave.sub(1)));
+    const from = max(enter, 0).toVar();
+    return {
+        ray,
+        start,
+        direction,
+        from,
+        leave,
+        drawn: entering.or(enter.lessThanEqual(0)).and(leave.greaterThan(from)),
+        rayLength: length(ray).toVar(),
+    };
+};
+
+/**
+ * Where a shadowed beam's box is drawn: beyond the reach of the sun's shadow map, measured across the ground from
+ * the eye to the beam's axis, the whole box is put past the far plane, so none of it is shaded.
+ */
+const withinShadowReach = ({ boxMin, boxMax, shear }: BeamBox): Node => {
+    const top = boxMin.xz.add(boxMax.xz).mul(0.5);
+    const along = shear.mul(boxMax.y.sub(boxMin.y));
+    const t = clamp(dot(cameraPosition.xz.sub(top), along).div(max(dot(along, along), 1e-4)), 0, 1);
+    const fromAxis = distance(cameraPosition.xz, top.add(along.mul(t)));
+    return select(fromAxis.greaterThan(shadowedReach), vec4(0, 0, 2, 1), modelViewProjection);
+};
+
+/**
  * A slanting beam of light through dusty air, drawn as the box it fills: each pixel adds up the glow along its
  * view ray through the box, so the beam has no faces or edges, only soft sides. A shadowed beam glows only where
  * the sun's shadow map says the sun reaches. `origin` is the world corner of the beam's chunk.
@@ -98,38 +146,13 @@ export const createBeamMaterial = (
         boxMax: uniform(new Vector3(beam.rect.x1 + origin[0], beam.top, beam.rect.z1 + origin[1])),
         shear: uniform(new Vector2(...beam.shear)),
     };
-    const { boxMin, boxMax, shear } = box;
     const glow = uniform(new Color(spec.color).multiplyScalar(spec.intensity));
     const daylightFactor = uniform(spec.daylight ? 1 : 0);
     // The sun's shadows cut a shadowed beam sharply, so it needs finer steps to keep its edges from grain.
     const steps = shadowed ? 12 : 10;
 
-    const toBox = (point: Node<'vec3'>) => {
-        const descent = boxMax.y.sub(point.y);
-        return vec3(point.x.sub(shear.x.mul(descent)), point.y, point.z.sub(shear.y.mul(descent)));
-    };
-    const toBoxDirection = (direction: Node<'vec3'>) =>
-        vec3(direction.x.add(shear.x.mul(direction.y)), direction.y, direction.z.add(shear.y.mul(direction.y)));
-
     const color = Fn(() => {
-        // Along the view ray, t = 0 at the eye and t = 1 at this fragment.
-        const ray = positionWorld.sub(cameraPosition).toVar();
-        const start = toBox(cameraPosition).toVar();
-        const direction = toBoxDirection(ray).toVar();
-        const safe = sign(direction)
-            .mul(max(abs(direction), vec3(1e-5)))
-            .add(step(abs(direction), vec3(0)).mul(1e-5));
-        const first = boxMin.sub(start).div(safe).toVar();
-        const second = boxMax.sub(start).div(safe).toVar();
-        const nearest = min(first, second).toVar();
-        const farthest = max(first, second).toVar();
-        const enter = max(max(nearest.x, nearest.y), nearest.z).toVar();
-        const leave = min(min(farthest.x, farthest.y), farthest.z).toVar();
-        // Seen from outside, the face where the ray enters draws the whole beam and the far face nothing.
-        const entering = abs(enter.sub(1)).lessThan(abs(leave.sub(1)));
-        const from = max(enter, 0).toVar();
-        const drawn = entering.or(enter.lessThanEqual(0)).and(leave.greaterThan(from));
-        const rayLength = length(ray).toVar();
+        const { ray, start, direction, from, leave, drawn, rayLength } = rayThroughBox(box);
         const stepSize = leave.sub(from).div(steps).toVar();
         const pixel = screenCoordinate.xy;
         // Interleaved gradient noise for a shadowed beam: neighbouring pixels step at evenly spread offsets, a
@@ -138,7 +161,7 @@ export const createBeamMaterial = (
             ? fract(fract(dot(pixel, vec2(0.06711056, 0.00583715))).mul(52.9829189))
             : hash13(vec3(pixel.x, pixel.y, pixel.y).add(shared.u_time));
         const total = float(0).toVar();
-        Loop(steps, ({ i }) => {
+        namedLoop('beamStep', { start: 0, end: steps }, (i) => {
             const t = from.add(float(i).add(jitter).mul(stepSize)).toVar();
             const point = cameraPosition.add(ray.mul(t)).toVar();
             const nearFade = smoothstep(0.3, 1.8, t.mul(rayLength));
@@ -164,14 +187,6 @@ export const createBeamMaterial = (
         fog: false,
     });
     material.colorNode = vec4(color, 1);
-    if (shadowed) {
-        // How far the eye stands, across the ground, from the beam's axis: beyond the reach of the sun's shadow
-        // map the whole box is put past the far plane, so none of it is shaded.
-        const top = boxMin.xz.add(boxMax.xz).mul(0.5);
-        const along = shear.mul(boxMax.y.sub(boxMin.y));
-        const t = clamp(dot(cameraPosition.xz.sub(top), along).div(max(dot(along, along), 1e-4)), 0, 1);
-        const fromAxis = distance(cameraPosition.xz, top.add(along.mul(t)));
-        material.vertexNode = select(fromAxis.greaterThan(shadowedReach), vec4(0, 0, 2, 1), modelViewProjection);
-    }
+    if (shadowed) material.vertexNode = withinShadowReach(box);
     return material;
 };

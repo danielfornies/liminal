@@ -155,43 +155,52 @@ export class RainSplashes {
         this.pixelAngle.value = pixelAngle;
     }
 
+    /**
+     * Where a burst lands this round, and how much of it shows: as many land as it rains there, and none beyond
+     * the square or outside the map of what stands overhead. It lands on the highest thing there; near an edge the
+     * map cannot say which side it fell, so none lands.
+     */
+    private landingOf(shared: SharedUniforms, seed: Node<'vec3'>, random: Node<'vec4'>) {
+        const { u_time, u_weather, u_rainSoak } = shared;
+        const { span, lifeSeconds, opacity } = splashConfig;
+        const center = this.center;
+        const cycles = u_time.div(random.y.mul(0.5).add(0.75).mul(lifeSeconds)).add(random.z).toVar();
+        const round = floor(cycles).toVar();
+        // Each round lands somewhere new.
+        const spot = splashHash(seed.xy.mul(977).add(vec2(1.618, 2.414).mul(round))).mul(span);
+        const low = center.xz.sub(span / 2).toVar();
+        const xz = low.add(mod(spot.sub(low), span)).toVar();
+        const falling = rainAt(shared, xz).div(3).mul(u_weather.z).mul(step(0.0001, u_rainSoak));
+        const landing = smoothstep(random.x.mul(0.92), random.x.mul(0.92).add(0.08), falling)
+            .mul(opacity)
+            .mul(smoothstep(0.75, 1, length(xz.sub(center.xz)).div(span / 2)).oneMinus())
+            .toVar();
+        const texel = coverTexelMeters;
+        const top = coverAt(shared, xz).toVar();
+        const step4 = (offset: [number, number]) => abs(coverAt(shared, xz.add(vec2(...offset))).sub(top));
+        const spread = max(max(step4([texel, 0]), step4([0, texel])), max(step4([-texel, 0]), step4([0, -texel])));
+        return {
+            at: vec3(xz.x, top, xz.y).toVar(),
+            landing,
+            lands: landing.greaterThanEqual(0.002).and(top.greaterThanEqual(-1e4)).and(spread.lessThanEqual(0.05)),
+            age: fract(cycles),
+            crownSeed: fract(random.w.add(round.mul(0.618034))),
+        };
+    }
+
     /** Each burst a quad round where its drop lands, a crown of droplets thrown up and falling back. */
     private applyTo(material: MeshBasicNodeMaterial, shared: SharedUniforms): void {
-        const { u_time, u_weather, u_rainSoak, u_fogDensity } = shared;
-        const { span, lifeSeconds, size, dropletRadius, opacity, near } = splashConfig;
-        const center = this.center;
+        const { size, dropletRadius, near } = splashConfig;
         const color = uniform(new Color(splashConfig.color));
         const nearFade = uniform(new Vector2(...near));
         // Where its landing spots start, as fractions of the square.
         const seed = attribute<'vec3'>('a_seed', 'vec3');
         // Its threshold of rain to show, its size, its phase, and a spare draw for the shape of its crown.
         const random = attribute<'vec4'>('a_random', 'vec4');
+        const { at, landing, lands, age, crownSeed } = this.landingOf(shared, seed, random);
 
-        const cycles = u_time.div(random.y.mul(0.5).add(0.75).mul(lifeSeconds)).add(random.z).toVar();
-        const round = floor(cycles).toVar();
-        const age = fract(cycles);
-        const crownSeed = fract(random.w.add(round.mul(0.618034)));
-        // Each round lands somewhere new.
-        const spot = splashHash(seed.xy.mul(977).add(vec2(1.618, 2.414).mul(round))).mul(span);
-        const low = center.xz.sub(span / 2).toVar();
-        const xz = low.add(mod(spot.sub(low), span)).toVar();
-
-        // As many land as it rains there, and none beyond the square or outside the map of what stands overhead.
-        const falling = rainAt(shared, xz).div(3).mul(u_weather.z).mul(step(0.0001, u_rainSoak));
-        const landing = smoothstep(random.x.mul(0.92), random.x.mul(0.92).add(0.08), falling)
-            .mul(opacity)
-            .mul(smoothstep(0.75, 1, length(xz.sub(center.xz)).div(span / 2)).oneMinus())
-            .toVar();
-        // It lands on the highest thing there. Near an edge the map cannot say which side it fell, so none lands.
-        const texel = coverTexelMeters;
-        const top = coverAt(shared, xz).toVar();
-        const step4 = (offset: [number, number]) => abs(coverAt(shared, xz.add(vec2(...offset))).sub(top));
-        const spread = max(max(step4([texel, 0]), step4([0, texel])), max(step4([-texel, 0]), step4([0, -texel])));
-        const lands = landing.greaterThanEqual(0.002).and(top.greaterThanEqual(-1e4)).and(spread.lessThanEqual(0.05));
-
-        const at = vec3(xz.x, top, xz.y).toVar();
         const distance = length(cameraPosition.sub(at)).toVar();
-        const optical = u_fogDensity.mul(distance);
+        const optical = shared.u_fogDensity.mul(distance);
         const fog = exp(optical.mul(optical).negate());
         const tint = particleLight(shared, at.add(vec3(0, 0.05, 0)))
             .mul(color)

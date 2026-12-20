@@ -131,6 +131,154 @@ const moteShape = (
     }
 };
 
+/** One mote's own draws, read once per corner: see {@link createParticleGeometry}. */
+type MoteDraws = {
+    /** Where it starts in the box, as fractions of it; or for mist, where it rises from, in the world. */
+    seed: Node<'vec3'>;
+    /** Its threshold of density to show, its size, its phase, and a spare draw. */
+    random: Node<'vec4'>;
+    phase: Node<'float'>;
+    scale: Node<'float'>;
+};
+
+/** Where a mote is this frame, how much of it shows there, and how large it is. */
+type PlacedMote = { at: Node<'vec3'>; alpha: Node<'float'>; scale: Node<'float'> };
+
+/**
+ * A wisp lifting off the water, spreading and thinning as it goes, then another in its place: most of the steam
+ * lies low along the surface.
+ */
+const placeMist = (look: ParticleLook, shared: SharedUniforms, draws: MoteDraws): PlacedMote => {
+    const { seed, random, phase, scale } = draws;
+    const life = fract(shared.u_time.div(random.y.mul(7).add(8)).add(random.z)).toVar();
+    const swirl = shared.u_time.mul(0.13).add(phase);
+    const at = seed
+        .add(vec3(0, life.mul(life).mul(0.6).add(0.06), 0))
+        .add(vec3(sin(swirl), 0, cos(swirl.mul(0.83))).mul(life.mul(0.4)));
+    const alpha = pow(sin(life.mul(3.1416)), 1.5)
+        .mul(random.x)
+        .mul(look.opacity);
+    return { at, alpha, scale: scale.mul(life.mul(0.6).add(0.7)) };
+};
+
+/**
+ * A mote carried through the box of air kept round the eye, wandering as it goes, shown only where its place has
+ * some, and thinning towards the box's sides, floor and top.
+ */
+const placeInBox = (
+    look: ParticleLook,
+    shared: SharedUniforms,
+    settings: ReturnType<typeof createSettings>,
+    channel: number,
+    draws: MoteDraws,
+): PlacedMote => {
+    const { center, boxSize, travel, densityScale } = settings;
+    const { seed, random, phase, scale } = draws;
+    const boxMin = vec3(
+        center.x.sub(boxSize.x.mul(0.5)),
+        center.y.add(look.below),
+        center.z.sub(boxSize.z.mul(0.5)),
+    ).toVar();
+    const wander = shared.u_time.mul(look.wanderHertz * Math.PI * 2).mul(random.y.mul(0.6).add(0.7));
+    const at = boxMin
+        .add(mod(seed.mul(boxSize).add(travel).sub(boxMin), boxSize))
+        .add(
+            vec3(
+                sin(wander.add(phase)),
+                sin(wander.mul(0.71).add(phase.mul(1.7))).mul(0.5),
+                cos(wander.mul(0.83).add(phase.mul(2.3))),
+            ).mul(look.wander),
+        )
+        .toVar();
+    const density = airChannel(shared, at.xz, channel).mul(densityScale).div(look.fullDensity);
+    const fromCenter = at.sub(center);
+    const top = center.y.add(look.below).add(boxSize.y);
+    let alpha: Node<'float'> = smoothstep(random.x.mul(0.92), random.x.mul(0.92).add(0.08), density)
+        .mul(look.opacity)
+        .mul(smoothstep(0.75, 1, length(fromCenter.xz).div(boxSize.x.mul(0.5))).oneMinus())
+        .mul(smoothstep(boxMin.y, boxMin.y.add(0.6), at.y))
+        .mul(smoothstep(top.sub(0.8), top, at.y).oneMinus());
+    if (look.fromSky) {
+        // Under a roof, an awning or a ceiling it does not fall; some drops catch more light than others.
+        alpha = select(at.y.lessThan(coverAt(shared, at.xz).sub(0.05)), float(0), alpha).mul(
+            random.w.mul(0.55).add(0.45),
+        );
+    }
+    return { at, alpha, scale };
+};
+
+/** The colour a mote at `at` shows and how much of it, as its shape takes the light and the haze `fog` leaves. */
+const moteLit = (
+    look: ParticleLook,
+    shared: SharedUniforms,
+    mote: { at: Node<'vec3'>; alpha: Node<'float'>; fog: Node<'float'>; random: Node<'vec4'> },
+): { tint: Node<'vec3'>; alpha: Node<'float'> } => {
+    const { at, alpha, fog, random } = mote;
+    const color = uniform(new Color(look.color));
+    if (look.shape === 'glow') {
+        // A firefly glows for a second or so, then goes dark for several.
+        const flash = fract(shared.u_time.div(random.w.mul(4).add(3)).add(random.z)).toVar();
+        return {
+            tint: color.mul(look.glow ?? 0).mul(fog),
+            alpha: alpha.mul(smoothstep(0, 0.08, flash)).mul(smoothstep(0.12, 0.35, flash).oneMinus()),
+        };
+    }
+    if (look.shape === 'streak' || look.shape === 'mote') {
+        return { tint: particleLight(shared, at).mul(color).mul(fog), alpha };
+    }
+    // Matter, seen through the haze: the haze takes over from it as it recedes.
+    return { tint: particleLight(shared, at).mul(color), alpha: alpha.mul(fog) };
+};
+
+/**
+ * Where a corner of a mote drawn facing the eye lands, `offset` metres from its middle in the view: flakes tumble,
+ * and puffs other than mist slowly turn.
+ */
+const facingClip = (
+    look: ParticleLook,
+    shared: SharedUniforms,
+    draws: MoteDraws & { mist: boolean },
+    at: Node<'vec3'>,
+    offset: Node<'vec2'>,
+): Node<'vec4'> => {
+    const { random, phase } = draws;
+    const { u_time } = shared;
+    const view = cameraViewMatrix.mul(vec4(at, 1)).toVar();
+    let turnedOffset = offset;
+    if (look.shape === 'flake') {
+        // Tumbling: turning in the view, and narrowing as it turns edge on.
+        const spin = u_time.mul(random.w.mul(2.5).add(1.5)).add(phase).toVar();
+        const narrowed = abs(cos(spin.mul(0.7)))
+            .mul(0.75)
+            .add(0.25);
+        turnedOffset = turned(vec2(offset.x.mul(narrowed), offset.y), spin);
+    }
+    if (look.shape === 'puff' && !draws.mist) {
+        turnedOffset = turned(turnedOffset, phase.add(u_time.mul(0.05).mul(random.w.sub(0.5))));
+    }
+    return cameraProjectionMatrix.mul(vec4(view.xy.add(turnedOffset), view.zw));
+};
+
+/** Where a corner of a streak lands: drawn along the motion, turned across to face the eye. */
+const streakClip = (
+    at: Node<'vec3'>,
+    toEye: Node<'vec3'>,
+    motion: Node<'vec3'>,
+    corner: Node<'vec2'>,
+    extent: Node<'vec2'>,
+): { clip: Node<'vec4'>; shown: Node<'bool'> } => {
+    const along = normalize(motion).toVar();
+    const across = cross(along, toEye).toVar();
+    const acrossLength = length(across).toVar();
+    const world = at
+        .add(across.div(max(acrossLength, 1e-4)).mul(corner.x.mul(extent.x)))
+        .add(along.mul(corner.y.mul(extent.y)));
+    return {
+        clip: cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(world, 1))),
+        shown: acrossLength.greaterThanEqual(1e-4),
+    };
+};
+
 /**
  * The material motes of `look` are drawn with, one per instance of a unit quad. Everything a mote needs is
  * worked out once per corner, so the fragments only shape it: where it is, whether its place has any of it, how
@@ -143,129 +291,49 @@ export const createParticleMaterial = (
     channel?: number,
 ): ParticleMaterial => {
     const settings = createSettings(look);
-    const { center, boxSize, travel, motion, densityScale, pixelAngle } = settings;
-    const { u_time, u_fogDensity } = shared;
+    const { motion, pixelAngle } = settings;
     const size = uniform(new Vector2(...look.size));
-    const color = uniform(new Color(look.color));
     const near = uniform(new Vector2(...look.near));
     const { shape } = look;
     const mist = channel === undefined;
-    // Where it starts in the box, as fractions of it; or for mist, where it rises from, in the world.
-    const seed = attribute<'vec3'>('a_seed', 'vec3');
-    // Its threshold of density to show, its size, its phase, and a spare draw.
     const random = attribute<'vec4'>('a_random', 'vec4');
-    const phase = random.z.mul(Math.PI * 2).toVar();
-    const scale = random.y.mul(0.8).add(0.6).toVar();
-
-    const placed = () => {
-        if (channel === undefined) {
-            // A wisp lifting off the water, spreading and thinning as it goes, then another in its place: most
-            // of the steam lies low along the surface.
-            const life = fract(u_time.div(random.y.mul(7).add(8)).add(random.z)).toVar();
-            const swirl = u_time.mul(0.13).add(phase);
-            const at = seed
-                .add(vec3(0, life.mul(life).mul(0.6).add(0.06), 0))
-                .add(vec3(sin(swirl), 0, cos(swirl.mul(0.83))).mul(life.mul(0.4)));
-            const alpha = pow(sin(life.mul(3.1416)), 1.5)
-                .mul(random.x)
-                .mul(look.opacity);
-            return { at, alpha, scale: scale.mul(life.mul(0.6).add(0.7)) };
-        }
-        const boxMin = vec3(
-            center.x.sub(boxSize.x.mul(0.5)),
-            center.y.add(look.below),
-            center.z.sub(boxSize.z.mul(0.5)),
-        ).toVar();
-        const wander = u_time.mul(look.wanderHertz * Math.PI * 2).mul(random.y.mul(0.6).add(0.7));
-        const at = boxMin
-            .add(mod(seed.mul(boxSize).add(travel).sub(boxMin), boxSize))
-            .add(
-                vec3(
-                    sin(wander.add(phase)),
-                    sin(wander.mul(0.71).add(phase.mul(1.7))).mul(0.5),
-                    cos(wander.mul(0.83).add(phase.mul(2.3))),
-                ).mul(look.wander),
-            )
-            .toVar();
-        // Only where its place has some, thinning towards the box's sides, floor and top.
-        const density = airChannel(shared, at.xz, channel).mul(densityScale).div(look.fullDensity);
-        const fromCenter = at.sub(center);
-        const top = center.y.add(look.below).add(boxSize.y);
-        let alpha: Node<'float'> = smoothstep(random.x.mul(0.92), random.x.mul(0.92).add(0.08), density)
-            .mul(look.opacity)
-            .mul(smoothstep(0.75, 1, length(fromCenter.xz).div(boxSize.x.mul(0.5))).oneMinus())
-            .mul(smoothstep(boxMin.y, boxMin.y.add(0.6), at.y))
-            .mul(smoothstep(top.sub(0.8), top, at.y).oneMinus());
-        if (look.fromSky) {
-            // Under a roof, an awning or a ceiling it does not fall; some drops catch more light than others.
-            alpha = select(at.y.lessThan(coverAt(shared, at.xz).sub(0.05)), float(0), alpha).mul(
-                random.w.mul(0.55).add(0.45),
-            );
-        }
-        return { at, alpha, scale };
+    const draws: MoteDraws = {
+        seed: attribute<'vec3'>('a_seed', 'vec3'),
+        random,
+        phase: random.z.mul(Math.PI * 2).toVar(),
+        scale: random.y.mul(0.8).add(0.6).toVar(),
     };
-    const { at: placedAt, alpha: placedAlpha, scale: placedScale } = placed();
-    const at = vec3(placedAt).toVar();
-    const moteScale = float(placedScale).toVar();
+    const placed = mist ? placeMist(look, shared, draws) : placeInBox(look, shared, settings, channel, draws);
+    const at = vec3(placed.at).toVar();
+    const moteScale = float(placed.scale).toVar();
     const toEye = cameraPosition.sub(at).toVar();
     const distance = length(toEye).toVar();
-    const optical = u_fogDensity.mul(distance);
+    const optical = shared.u_fogDensity.mul(distance);
     const fog = exp(optical.mul(optical).negate()).toVar();
-    let alpha: Node<'float'> = float(placedAlpha).mul(smoothstep(near.x, near.y, distance));
-    let tint: Node<'vec3'>;
-    if (shape === 'glow') {
-        // A firefly glows for a second or so, then goes dark for several.
-        const flash = fract(u_time.div(random.w.mul(4).add(3)).add(random.z)).toVar();
-        alpha = alpha.mul(smoothstep(0, 0.08, flash)).mul(smoothstep(0.12, 0.35, flash).oneMinus());
-        tint = color.mul(look.glow ?? 0).mul(fog);
-    } else if (shape === 'streak' || shape === 'mote') {
-        tint = particleLight(shared, at).mul(color).mul(fog);
-    } else {
-        // Matter, seen through the haze: the haze takes over from it as it recedes.
-        tint = particleLight(shared, at).mul(color);
-        alpha = alpha.mul(fog);
-    }
+    const lit = moteLit(look, shared, {
+        at,
+        alpha: float(placed.alpha).mul(smoothstep(near.x, near.y, distance)),
+        fog,
+        random,
+    });
 
     const corner = positionGeometry.xy;
     const pixel = distance.mul(pixelAngle).toVar();
     const width = size.x.mul(moteScale).toVar();
     // Kept at least a pixel and a half wide, the light it catches spread over the width it is drawn.
     const drawnWidth = max(width, pixel.mul(1.5)).toVar();
-    if (shape !== 'puff' && shape !== 'flake') alpha = alpha.mul(width.div(drawnWidth));
-    const shownAlpha = alpha.toVar();
-
+    const shownAlpha = (
+        shape === 'puff' || shape === 'flake' ? lit.alpha : lit.alpha.mul(width.div(drawnWidth))
+    ).toVar();
+    const extent = vec2(drawnWidth, max(size.y.mul(moteScale), pixel.mul(shape === 'streak' ? 2 : 1.5)));
     let clip: Node<'vec4'>;
     let shown: Node<'bool'> = shownAlpha.greaterThanEqual(0.002);
     if (shape === 'streak') {
-        const along = normalize(motion).toVar();
-        const across = cross(along, toEye).toVar();
-        const acrossLength = length(across).toVar();
-        shown = shown.and(acrossLength.greaterThanEqual(1e-4));
-        const streakLength = max(size.y.mul(moteScale), pixel.mul(2));
-        const world = at
-            .add(across.div(max(acrossLength, 1e-4)).mul(corner.x.mul(drawnWidth)))
-            .add(along.mul(corner.y.mul(streakLength)));
-        clip = cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(world, 1)));
+        const streak = streakClip(at, toEye, motion, corner, extent);
+        clip = streak.clip;
+        shown = shown.and(streak.shown);
     } else {
-        const view = cameraViewMatrix.mul(vec4(at, 1)).toVar();
-        let offset: Node<'vec2'> = corner.mul(vec2(drawnWidth, max(size.y.mul(moteScale), pixel.mul(1.5))));
-        if (shape === 'flake') {
-            // Tumbling: turning in the view, and narrowing as it turns edge on.
-            const spin = u_time.mul(random.w.mul(2.5).add(1.5)).add(phase).toVar();
-            offset = turned(
-                vec2(
-                    offset.x.mul(
-                        abs(cos(spin.mul(0.7)))
-                            .mul(0.75)
-                            .add(0.25),
-                    ),
-                    offset.y,
-                ),
-                spin,
-            );
-        }
-        if (shape === 'puff' && !mist) offset = turned(offset, phase.add(u_time.mul(0.05).mul(random.w.sub(0.5))));
-        clip = cameraProjectionMatrix.mul(vec4(view.xy.add(offset), view.zw));
+        clip = facingClip(look, shared, { ...draws, mist }, at, corner.mul(extent));
     }
 
     const material = new MeshBasicNodeMaterial({
@@ -277,8 +345,8 @@ export const createParticleMaterial = (
     });
     material.vertexNode = select(shown, clip, hidden);
     const quadCorner = varying(corner.mul(2));
-    const coverage = moteShape(shape, mist, quadCorner, varying(random.w), u_time);
-    material.colorNode = vec4(varying(tint), varying(shownAlpha).mul(coverage));
+    const coverage = moteShape(shape, mist, quadCorner, varying(random.w), shared.u_time);
+    material.colorNode = vec4(varying(lit.tint), varying(shownAlpha).mul(coverage));
     return Object.assign(material, { settings });
 };
 
