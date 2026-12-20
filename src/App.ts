@@ -44,6 +44,8 @@ import {
 import { ShaderWarmer } from './rendering/ShaderWarmer';
 import { SpotLights } from './rendering/SpotLights';
 import { WaterRipples } from './rendering/WaterRipples';
+import { WaterSpray } from './rendering/WaterSpray';
+import { WaterSurface, waterSurfaceConfig } from './rendering/WaterSurface';
 import type { Strike } from './rendering/weather/Lightning';
 import type { SteamingPool } from './rendering/weather/PoolMist';
 import { swingTilt } from './rendering/weather/swing';
@@ -182,6 +184,8 @@ export class App {
     private weatherState: WeatherState = 'clear';
     private readonly lightField: LightField;
     private readonly pointReach: PointReach;
+    private readonly waterSurface: WaterSurface;
+    private readonly spray: WaterSpray;
     private readonly contactShadows: ContactShadows;
     private readonly reflection: PlanarReflection;
     private readonly post: PostProcessing;
@@ -277,6 +281,8 @@ export class App {
         this.contactShadows = new ContactShadows(this.renderer, this.shared, this.fixtureLights.lights);
         this.contactShadows.enabled = preset.contactShadows;
         this.reflection = new PlanarReflection(this.renderer, this.shared, preset.reflectionScale, 0, airLayer);
+        this.waterSurface = new WaterSurface(this.renderer, this.shared, preset.waterTexels);
+        this.spray = new WaterSpray(this.scene, this.shared, weatherLayer, preset.particles);
         this.post = new PostProcessing(this.renderer, this.scene, this.camera, preset);
         this.shaders = new ShaderWarmer(this.renderer, this.scene, () => [this.post.scene, this.reflection.pass]);
         this.eyes = new Eyes(root);
@@ -1145,12 +1151,19 @@ export class App {
         this.player.onFootstep = ({ surface, intensity, position, waterDepth, wetness }) => {
             this.audio.footstep(surface, intensity, { waterDepth, wetness });
             this.unease.heardStep(surface, intensity);
-            if (waterDepth > 0) this.ripples.add(position, this.seconds, 0.5 + 0.6 * intensity);
+            if (waterDepth <= 0) return;
+
+            this.ripples.add(position, this.seconds, 0.5 + 0.6 * intensity);
+            // A foot kicked through shallow water throws a little of it up ahead.
+            const kick = intensity * (1 - waterDepth / 0.5);
+            if (kick > 0.2) this.spray.burst(position, this.player.position.y + waterDepth, this.seconds, 0.2 * kick);
         };
-        this.player.onWaterCrossing = ({ entering, strength, position }) => {
+        this.player.onWaterCrossing = ({ entering, strength, position, surface }) => {
             this.audio.waterCrossing(entering, strength, this.deepestWade);
-            if (entering) this.ripples.splash(position, this.seconds, strength);
-            else this.ripples.drip(position, this.seconds, this.deepestWade);
+            if (entering) {
+                this.ripples.splash(position, this.seconds, strength);
+                this.spray.burst(position, surface, this.seconds, strength);
+            } else this.ripples.drip(position, this.seconds, this.deepestWade);
             this.deepestWade = 0;
         };
     }
@@ -1245,11 +1258,23 @@ export class App {
     private wade(deltaSeconds: number): void {
         const depth = this.player.waterDepth;
         this.deepestWade = Math.max(this.deepestWade, depth);
-        this.ripples.update(
-            { position: [this.player.position.x, this.player.position.z], velocity: this.player.planarVelocity, depth },
+        const position: Vec2 = [this.player.position.x, this.player.position.z];
+        const body = this.ripples.update(
+            { position, velocity: this.player.planarVelocity, depth },
             this.seconds,
             deltaSeconds,
         );
+        this.waterSurface.update(
+            position,
+            deltaSeconds,
+            this.seconds,
+            this.ripples.due(this.seconds, waterSurfaceConfig.impulses),
+            body,
+            () => this.streamer.chunks,
+            this.streamer.version,
+        );
+        const pixelHeight = Math.max(1, this.renderer.domElement.height);
+        this.spray.update((2 * Math.tan((this.camera.fov * Math.PI) / 360)) / pixelHeight);
         this.audio.wade({
             depth,
             speed: this.player.speed,

@@ -1,86 +1,88 @@
-import { type SharedUniforms, vectorsOf } from '../materials/sharedUniforms';
+import type { SharedUniforms } from '../materials/sharedUniforms';
 import { clamp, dampFactor } from '../shared/math';
 import type { Vec2 } from '../types/geometry';
+import type { WaterBody, WaterImpulse } from './WaterSurface';
 
 /** What the water needs to know of someone wading, each frame. */
 export type Wader = { position: Vec2; velocity: Vec2; depth: number };
 
-const wake = {
-    /** Metres travelled between rings left behind a body moving through water, and seconds between them standing still. */
-    spacing: 0.2,
-    restingInterval: 2.4,
-    /** How far ahead of the body's centre, in metres, the bow pushes water up. */
-    bowReach: 0.25,
-    /**
-     * How quickly, each second, the water pushed along takes up the body's velocity: more slowly than the body
-     * changes its own, so the water runs on when it stops and the wake swings round late when it turns.
-     */
-    momentumRate: 2.2,
-    /** How much faster than the body, in metres a second along its own way, the water must run for it to surge on. */
-    surgeAt: 0.35,
-    /** Seconds between surges at the least. */
-    surgeInterval: 1.2,
+/** How hard each thing strikes the water, as the dip it punches: metres deep for a strength of 1, and across. */
+const strikes = {
+    foot: { height: 0.006, radius: 0.08 },
+    /** The hole a body falling in punches, wider and deeper the harder it falls. */
+    fall: { height: 0.1, radius: 0.25, widening: 0.25 },
+    /** The jet that rises out of that hole as it closes, falling back into its middle. */
+    jet: { height: 0.018, radius: 0.12, afterSeconds: 0.55 },
+    drop: { height: 0.004, radius: 0.05 },
+    /** A body standing still sways, stirring the water now and then: seconds between stirs. */
+    stir: { height: 0.0025, radius: 0.12, intervalSeconds: 2.4 },
 };
 
 const between = (min: number, max: number) => min + Math.random() * (max - min);
 
+type Pending = WaterImpulse & { at: number };
+
 /**
- * Disturbs pool water: rings where feet come down or something splashes in, a steady train of them behind
- * a body moving through the water, which overlap into a wake, and the water the body drives before it (see
- * `waderDisturbance` in the water shader), which surges on ahead when the body stops or turns. Rings share the
- * water shader's fixed slots, the oldest overwritten first; a ring may be set to start a moment from now.
+ * What disturbs the pools' water: feet coming down, something splashing in and the crown of drops it throws falling
+ * back around it, water dripping off legs climbing out, and a body wading. Each becomes a dip in the simulated water
+ * (`WaterSurface`), which carries it off as rings; a dip may be set to strike a moment from now. The body itself
+ * pushes the water as it moves, which the simulation turns into its bow wave and wake.
  */
 export class WaterRipples {
-    private next = 0;
-    private lastWake = Number.NEGATIVE_INFINITY;
-    private lastSurge = Number.NEGATIVE_INFINITY;
+    private pending: Pending[] = [];
+    private lastStir = Number.NEGATIVE_INFINITY;
     private agitation = 0;
     private body = 0;
-    private readonly momentum: [number, number] = [0, 0];
+    private wading: WaterBody = { position: [0, 0], velocity: [0, 0], amount: 0 };
 
     constructor(private readonly shared: SharedUniforms) {}
 
-    /** A ring starting at `position` at `seconds`, of `strength` from about 0.1 (a stir) to 1.5 (a jump in). */
-    add([x, z]: Vec2, seconds: number, strength: number): void {
-        const slots = vectorsOf(this.shared.u_ripples);
-        slots[this.next].set(x, z, seconds, strength);
-        this.next = (this.next + 1) % slots.length;
+    /** A foot coming down at `position` at `seconds`, of `strength` from about 0.1 (a stir) to 1.5 (a stamp). */
+    add(position: Vec2, seconds: number, strength: number): void {
+        const { height, radius } = strikes.foot;
+        this.strike(position, seconds, radius, -height * strength);
     }
 
     /**
-     * Something breaking into the water at `position` with `strength`: a ring where it went in, then the crown
-     * of drops it threw up falling back around it.
+     * Something breaking into the water at `position` with `strength`: the hole it punches, the jet rising out of
+     * that hole falling back into it, then the crown of drops it threw up falling back around it.
      */
     splash([x, z]: Vec2, seconds: number, strength: number): void {
-        this.add([x, z], seconds, strength);
-        const drops = Math.round(3 + 2 * clamp(strength, 0, 1.5));
+        const { fall, jet, drop } = strikes;
+        const hole = fall.radius + fall.widening * clamp(strength, 0, 1.5);
+        this.strike([x, z], seconds, hole, -fall.height * strength);
+        this.strike([x, z], seconds + jet.afterSeconds * Math.sqrt(strength), jet.radius, -jet.height * strength);
+        const drops = Math.round(4 + 6 * clamp(strength, 0, 1.5));
         for (let i = 0; i < drops; i++) {
             const angle = (i / drops + between(-0.15, 0.15)) * Math.PI * 2;
-            const distance = between(0.25, 0.45 + 0.35 * strength);
-            this.add(
+            const distance = hole + between(0.15, 0.4 + 0.5 * strength);
+            this.strike(
                 [x + Math.cos(angle) * distance, z + Math.sin(angle) * distance],
-                seconds + between(0.25, 0.4 + 0.3 * strength),
-                between(0.08, 0.18) * strength,
+                seconds + between(0.3, 0.5 + 0.3 * strength),
+                drop.radius,
+                -drop.height * between(0.6, 1.4) * strength,
             );
         }
     }
 
     /** Legs climbing out at `position` from water `depth` deep: water running off them drips back behind. */
     drip([x, z]: Vec2, seconds: number, depth: number): void {
-        const [mx, mz] = this.momentum;
-        const flowing = Math.hypot(mx, mz);
-        const back = flowing > 0.05 ? 0.3 / flowing : 0;
+        const [vx, vz] = this.wading.velocity;
+        const speed = Math.hypot(vx, vz);
+        const back = speed > 0.05 ? 0.3 / speed : 0;
         const drops = Math.round(2 + 4 * clamp(depth / 0.8, 0, 1));
         for (let i = 0; i < drops; i++) {
-            this.add(
-                [x - mx * back + between(-0.2, 0.2), z - mz * back + between(-0.2, 0.2)],
+            this.strike(
+                [x - vx * back + between(-0.2, 0.2), z - vz * back + between(-0.2, 0.2)],
                 seconds + between(0.05, 1.6),
-                between(0.05, 0.12),
+                strikes.drop.radius,
+                -strikes.drop.height * between(0.5, 1.2),
             );
         }
     }
 
-    update(wader: Wader, seconds: number, deltaSeconds: number): void {
+    /** Follows the wader through the water, and gives the body the simulation pushes the water with. */
+    update(wader: Wader, seconds: number, deltaSeconds: number): WaterBody {
         const [x, z] = wader.position;
         const [vx, vz] = wader.velocity;
         const speed = Math.hypot(vx, vz);
@@ -91,34 +93,24 @@ export class WaterRipples {
         this.agitation += (target - this.agitation) * dampFactor(wading ? 4 : 2, deltaSeconds);
         // Settled out of the water: let the shader skip the wader altogether.
         if (!wading && this.agitation < 0.004) this.agitation = 0;
-        const follow = dampFactor(wading ? wake.momentumRate : 3, deltaSeconds);
-        this.momentum[0] += ((wading ? vx : 0) - this.momentum[0]) * follow;
-        this.momentum[1] += ((wading ? vz : 0) - this.momentum[1]) * follow;
-        const [mx, mz] = this.momentum;
         this.shared.u_wader.value.set(x, z, this.agitation, 0);
-        this.shared.u_waderFlow.value.set(mx, mz, this.body, 0);
-        if (!wading) return;
-
-        this.surge(wader, seconds);
-        const moving = speed > 0.25;
-        const interval = moving ? clamp(wake.spacing / speed, 0.15, 0.3) : wake.restingInterval;
-        if (seconds - this.lastWake < interval) return;
-
-        this.lastWake = seconds;
-        const ahead = moving ? wake.bowReach / speed : 0;
-        this.add([x + vx * ahead, z + vz * ahead], seconds, moving ? (0.25 + 0.3 * speed) * this.body : 0.12);
+        this.wading = { position: [x, z], velocity: wading ? [vx, vz] : [0, 0], amount: wading ? this.body : 0 };
+        if (wading && speed < 0.25 && seconds - this.lastStir > strikes.stir.intervalSeconds) {
+            this.lastStir = seconds;
+            this.strike([x, z], seconds, strikes.stir.radius, -strikes.stir.height * this.body);
+        }
+        return this.wading;
     }
 
-    /** The water the body drove before it running on when the body stops or turns: a swell rolling off ahead. */
-    private surge({ position: [x, z], velocity: [vx, vz] }: Wader, seconds: number): void {
-        const [mx, mz] = this.momentum;
-        const flowing = Math.hypot(mx, mz);
-        // Only water outrunning the body surges: not when it lags behind a body setting off.
-        const slip = flowing - (vx * mx + vz * mz) / Math.max(flowing, 1e-6);
-        if (slip < wake.surgeAt || flowing < 0.3 || seconds - this.lastSurge < wake.surgeInterval) return;
+    /** The dips due by `seconds`, at most `limit` of them, oldest first; the rest wait. */
+    due(seconds: number, limit: number): WaterImpulse[] {
+        const ready = this.pending.filter((impulse) => impulse.at <= seconds).slice(0, limit);
+        this.pending = this.pending.filter((impulse) => !ready.includes(impulse));
+        return ready;
+    }
 
-        this.lastSurge = seconds;
-        const reach = 0.45 / flowing;
-        this.add([x + mx * reach, z + mz * reach], seconds, (0.45 + 0.8 * slip) * this.body);
+    private strike(position: Vec2, at: number, radius: number, height: number): void {
+        this.pending.push({ position, radius, height, at });
+        this.pending.sort((a, b) => a.at - b.at);
     }
 }

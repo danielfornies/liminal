@@ -23,7 +23,7 @@ import { weatheredAir } from '../../rendering/weather/weatherAir';
 import type { SharedUniforms } from '../sharedUniforms';
 import { namedLoop } from './namedLoop';
 
-const luminance = vec3(0.2126, 0.7152, 0.0722);
+export const luminance = vec3(0.2126, 0.7152, 0.0722);
 
 /** The floor plane of the chunk whose cells hold `position`: each chunk is baked from its own floor up. */
 export const lightFieldLevel = (shared: SharedUniforms, position: Node<'vec2'>): Node<'float'> => {

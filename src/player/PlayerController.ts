@@ -49,8 +49,11 @@ export type FootstepEvent = {
     wetness: number;
 };
 
-/** The feet breaking the water's surface: going in, with how hard they hit it, or climbing out. */
-export type WaterCrossing = { entering: boolean; strength: number; position: Vec2 };
+/**
+ * The feet breaking the water's surface: going in, with how hard they hit it, or climbing out, where that surface
+ * stands.
+ */
+export type WaterCrossing = { entering: boolean; strength: number; position: Vec2; surface: number };
 
 /** First-person walking: smoothed movement, collisions, stepping in and out of pools and head bob. */
 export class PlayerController {
@@ -244,6 +247,7 @@ export class PlayerController {
                 entering: isWet,
                 strength: clamp(0.3 + impact * 0.35 + this.speed * 0.2, 0.3, 1.5),
                 position: [this.position.x, this.position.z],
+                surface: this.waterSurface,
             });
         }
     }

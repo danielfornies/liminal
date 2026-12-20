@@ -24,9 +24,6 @@ export const pointReachCount = 8;
 /** The point lights that throw small shadows past what stands near a surface at once: see `ContactShadows`. */
 export const contactShadowLights = 3;
 
-/** How many ripples the water remembers at once. */
-export const rippleCount = 32;
-
 /** A texture of one texel holding `texel`, until the real one is made. */
 const placeholder = (texel: [number, number, number, number]): DataTexture => {
     const image = new DataTexture(new Uint8Array(texel), 1, 1);
@@ -89,14 +86,18 @@ export const createSharedUniforms = () => ({
      * first drawn, so whatever reads them stays dark until then.
      */
     u_sunShadowMatrix: sharedMatrix(new Matrix4().makeScale(0, 0, 0)),
-    /** Rings spreading on water: `x`, `z` in world metres, start time in seconds, strength. */
-    u_ripples: sharedArray(Array.from({ length: rippleCount }, () => new Vector4(0, 0, -100, 0))),
+    /**
+     * The pools' water simulated round the player (`WaterSurface`): its slope along `x` and `z`, its height in
+     * metres and its foam. Still water until it is first stepped.
+     */
+    u_waterSurface: texture(placeholder([0, 0, 0, 0])),
+    /** Where the pools lie in that window: each texel's water depth in metres, its surface height, and 1 if water. */
+    u_waterMask: texture(placeholder([0, 0, 0, 0])),
+    /** Where that window lies: its least world x and z, one over its size, and the metres a texel spans. */
+    u_waterWindow: sharedVector4(new Vector4(1e9, 1e9, 1, 1)),
     /** Someone wading: `x`, `z` in world metres and how hard the water churns around their legs, 0 when nobody wades. */
     u_wader: sharedVector4(new Vector4(0, 0, 0, 0)),
-    /**
-     * The water the wader drives before them: its momentum along `x` and `z` in metres a second, which lags their
-     * own, and how much of their body is in it, from 0.3 at the ankles to 1.2 at the waist.
-     */
+    /** How the wader moves through the water along `x` and `z`, in metres a second, and how much of them is in it. */
     u_waderFlow: sharedVector4(new Vector4(0, 0, 0, 0)),
     /** How the fixtures' light spreads around the player: see `LightField`. */
     u_lightField: texture3D(placeholderVolume()),
@@ -179,7 +180,7 @@ export const createSharedUniforms = () => ({
     u_wear: texture(placeholder([128, 128, 128, 128])),
 });
 
-/** The vectors of one of the shared arrays (`u_spots`, `u_ripples`, `u_pointReachTiles`), changed in place. */
+/** The vectors of one of the shared arrays (`u_spots`, `u_pointReachTiles`), changed in place. */
 export const vectorsOf = (array: { array: unknown[] }): Vector4[] =>
     array.array.filter((value): value is Vector4 => value instanceof Vector4);
 

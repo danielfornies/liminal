@@ -62,7 +62,7 @@ import { baseNormalOf, lightingContextOf, replaceNormal } from './nodes/lighting
 import { nodeOf } from './nodes/nodeOf';
 import { solidFbm, solidPattern } from './nodes/solidPattern';
 import { gatherSpots, pointReach } from './nodes/spots';
-import { rippleHeight, waterDisturbance } from './nodes/waterDisturbance';
+import { waderChurn, waterFocusAt, waterHeightAt } from './nodes/waterDisturbance';
 import { wetnessOn } from './nodes/wetness';
 import type { SharedUniforms } from './sharedUniforms';
 
@@ -517,7 +517,8 @@ const unit = ([x, z]: Vec2Value): Vec2Value => {
  */
 const afloat = (shared: SharedUniforms): Node<'vec3'> => {
     const { u_time } = shared;
-    const at = modelWorldMatrix.mul(vec4(positionLocal, 1)).xz.toVar();
+    const world = modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz.toVar();
+    const at = world.xz.toVar();
     // The swell the water's surface shows, with the same slow warp of its crests.
     const warped = at
         .add(vec2(sin(at.y.mul(0.63).add(u_time.mul(0.21))), cos(at.x.mul(0.71).sub(u_time.mul(0.17)))).mul(0.22))
@@ -531,7 +532,7 @@ const afloat = (shared: SharedUniforms): Node<'vec3'> => {
         sin(drift.mul(1.3).add(at.y.mul(0.04))).add(sin(drift.mul(2.9).add(1.7)).mul(0.5)),
         cos(drift.mul(1.1).add(at.x.mul(0.04))).add(cos(drift.mul(2.3).add(0.4)).mul(0.5)),
     ).mul(0.045);
-    return positionLocal.add(swell.mul(1.6)).add(vec3(wander.x, rippleHeight(shared, at).mul(2.5), wander.y));
+    return positionLocal.add(swell.mul(1.6)).add(vec3(wander.x, waterHeightAt(shared, world).mul(1.5), wander.y));
 };
 
 /**
@@ -548,7 +549,10 @@ const withCaustics = (shared: SharedUniforms, caustics: Caustics, color: Node<'v
     const network = vec3(first.mul(0.9), first.add(second).mul(0.5), second.mul(1.1));
     const lit = color.add(diffuseColor.rgb.mul(network).mul(intensity).mul(submerged));
     const depthBelow = clamp(waterLevel.sub(height).mul(1.2), 0, 1.5);
-    const focus = waterDisturbance(shared, positionWorld.xz).z.mul(depthBelow).mul(submerged);
+    const focus = waterFocusAt(shared, positionWorld)
+        .add(waderChurn(shared, positionWorld.xz).z)
+        .mul(depthBelow)
+        .mul(submerged);
     return lit.mul(clamp(focus.mul(intensity).mul(0.9), -0.45, 1.2).add(1));
 };
 

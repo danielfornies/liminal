@@ -14,7 +14,8 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `FixtureLights.ts`, `SpotLights.ts` | Real point lights for the nearest fixtures, and light in shapes: shafts, cones, pools and fans |
 | `PointReach.ts` | How far each point light gets past the walls, drawn once a frame into a tile around the lamp |
 | `ContactShadows.ts` | The small shadows furniture throws under the lamps that light the view, found in each frame's depth |
-| `PlanarReflection.ts`, `WaterRipples.ts` | The floor's one shared reflection, and the water's ripples, splashes and the wake of a wader |
+| `PlanarReflection.ts` | The floor's one shared reflection |
+| `WaterSurface.ts`, `WaterRipples.ts`, `WaterSpray.ts` | The pools' water simulated round the player, what strikes it, and the spray a splash throws up |
 | `weather/` | Wind, the weather laid over the air, lightning, particles, the cover map, rain splashes, pool mist, swinging lamps |
 | `Glimpse.ts` | The figure at the edge of sight |
 | `quality.ts` | The quality presets: `geometryDetail`, `textureDetail`, `particles` and the rest |
@@ -34,7 +35,8 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 The game draws with three.js's `WebGPURenderer`, on WebGPU where the browser has it and on WebGL 2 where it
 does not. `PostProcessing.ts` builds each frame as one node pipeline:
 
-1. the scene, drawn once into a half-float target, multisampled as the quality asks;
+1. the scene, drawn once into a half-float target, multisampled as the quality asks; the water copies what
+   has been drawn behind it once, to see the floor through it bent (`viewportSharedTexture`);
 2. ambient occlusion at half resolution, from normals found from the scene's depth, then denoised;
 3. the eye stopping down against glare or opening in the dark (`EyeAdaptation.ts`), metered from the
    frame before;
@@ -204,6 +206,35 @@ about a metre towards each of the three lamps that light the view most, through 
 
 A pixel a lamp does not reach, out of its range or behind a wall, skips that lamp's shading altogether
 (`SurfaceLightingModel.direct` in `materials/surfaceMaterial.ts`), where three.js would shade every lamp at every pixel.
+
+## Water
+
+The pools' water round the player is simulated on the GPU (`WaterSurface.ts`), in a window of 6 cm texels
+about 15 m across that follows the player (`waterSurfaceConfig`, `waterTexels` in `quality.ts`):
+
+- a fall into a pool punches a hole that closes into a jet, then throws a train of rings, long ones running
+  ahead of short ones, as on real water;
+- the rings glance off the pool's walls and steps, cross one another and die away over a few seconds;
+- a body wading pushes a bow wave ahead and leaves a hollow and a wake behind, out of the water itself;
+- foam gathers where the water is struck hard or crests steeply, and thins over a few seconds.
+
+It stays cheap:
+
+- each step is one pass over the window, and texels off the water skip it;
+- waves of wavenumber k run at frequency sqrt(g k) from a small fitted kernel (`waveKernel`, after
+  Tessendorf's iWave), and walls are wherever the mask, laid from the chunks' floor regions, holds no water;
+- a last pass lays the slope, height and foam into a filtered texture, which the water, the caustics beneath
+  and toys afloat read once a pixel (`materials/nodes/waterDisturbance.ts`);
+- water left alone for `quietSeconds` is no longer stepped, and a window with no pool in it costs nothing.
+
+`WaterRipples.ts` turns feet, falls and drips into dips in the water, some a moment late, such as the drops a
+splash throws falling back. `WaterSpray.ts` throws a crown of drops, a jet and a mist out of the water where
+something falls in, or a little where a foot kicks through the shallows. Each droplet flies, slowed by the air,
+on a path worked out in the shader.
+
+The water itself (`materials/waterMaterial.ts`) shows the floor through it bent by its slope, and dims it along
+the refracted ray down to the floor, red first. So the shallows show their floor plainly and the deep end goes
+dark and blue-green. Over that lie the room's mirror, by Fresnel, and the foam.
 
 ## Weather
 

@@ -31,6 +31,8 @@ export type QualityPreset = {
      * after a reload.
      */
     standInRadius: number;
+    /** Texels across the pools' simulated water round the player, 6 cm each. Applies after a reload. */
+    waterTexels: number;
 };
 
 export const qualityPresets = {
@@ -47,6 +49,7 @@ export const qualityPresets = {
         textureDetail: 1.5,
         particles: 1,
         standInRadius: 7,
+        waterTexels: 256,
     },
     medium: {
         pixelRatioMax: 1.25,
@@ -61,6 +64,7 @@ export const qualityPresets = {
         textureDetail: 1,
         particles: 0.75,
         standInRadius: 6,
+        waterTexels: 256,
     },
     low: {
         pixelRatioMax: 1,
@@ -75,6 +79,7 @@ export const qualityPresets = {
         textureDetail: 1,
         particles: 0.5,
         standInRadius: 5,
+        waterTexels: 192,
     },
 } as const satisfies Record<string, QualityPreset>;
 
