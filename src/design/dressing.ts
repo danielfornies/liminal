@@ -613,7 +613,7 @@ const dressFurther = (context: ChunkContext): void => {
     if (!more) return;
 
     // A room already near its triangle budget takes less, or nothing.
-    const triangles = context.mesh.entries().reduce((sum, entry) => sum + entry.positions.length / 9, 0);
+    const triangles = context.mesh.layoutTriangles;
     if (triangles > heavyRoom) return;
     const crowded = triangles > busyRoom;
 

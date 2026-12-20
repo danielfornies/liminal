@@ -266,6 +266,15 @@ const soundTriangles = ({ positions, normals, uvs }: Bucket) => {
 export class MeshBatcher {
     private readonly buckets = new Map<string, Bucket>();
     private frame: Matrix4 | null = null;
+    /** See {@link layoutTriangles}. */
+    private held = 0;
+    /** How deep drawing is inside {@link withoutHolding}. */
+    private unheld = 0;
+    /**
+     * How the triangles being drawn grow with the detail: 0 for flat faces, 1 for curves round one way
+     * (cylinders, lathes, rings), 2 for curves round two (spheres, tori, sculptures).
+     */
+    private growth = 0;
 
     /**
      * @param origin The chunk's corner in world metres.
@@ -288,6 +297,41 @@ export class MeshBatcher {
         let count = 0;
         for (const bucket of this.buckets.values()) count += bucket.positions.length / 9;
         return count;
+    }
+
+    /**
+     * How heavy the room is to the rules that thin out a crowded room: its triangles as drawn at detail 1,
+     * leaving out the finer parts drawn inside {@link withoutHolding}. Neither the quality preset nor a prop's
+     * finer parts change it, so neither changes what a room holds.
+     */
+    get layoutTriangles(): number {
+        return this.held;
+    }
+
+    /** Draws `draw` without counting it in {@link layoutTriangles}. */
+    withoutHolding(draw: () => void): void {
+        this.unheld++;
+        try {
+            draw();
+        } finally {
+            this.unheld--;
+        }
+    }
+
+    /** Draws `draw`, whose triangles grow with the detail to the power `growth` (see {@link growth}). */
+    private growing(growth: number, draw: () => void): void {
+        const previous = this.growth;
+        this.growth = growth;
+        try {
+            draw();
+        } finally {
+            this.growth = previous;
+        }
+    }
+
+    /** Counts `triangles` just drawn in {@link layoutTriangles}, as they would be at detail 1. */
+    private hold(triangles: number): void {
+        if (!this.unheld) this.held += triangles / this.detail ** this.growth;
     }
 
     /** Whether drawing happens inside a prop frame. */
@@ -339,6 +383,7 @@ export class MeshBatcher {
     rework(draw: () => void, rework: (drawn: DrawnPart[]) => readonly DrawnPart[] | undefined): void {
         const starts = new Map<Bucket, number>();
         for (const bucket of this.buckets.values()) starts.set(bucket, bucket.positions.length);
+        const heldBefore = this.held;
         draw();
         const drawn = [...this.buckets.values()]
             .map((bucket) => ({ bucket, start: (starts.get(bucket) ?? 0) / 3 }))
@@ -365,6 +410,13 @@ export class MeshBatcher {
         });
         const reworked = rework(parts);
         if (!reworked) return;
+
+        // What the rework adds or takes away weighs as what it worked on did.
+        const trianglesOf = (list: readonly DrawnPart[]) =>
+            list.reduce((sum, { soup }) => sum + soup.positions.length / 9, 0);
+        const drawnTriangles = trianglesOf(parts);
+        if (drawnTriangles && !this.unheld)
+            this.held += ((this.held - heldBefore) / drawnTriangles) * (trianglesOf(reworked) - drawnTriangles);
 
         for (const { bucket, start } of drawn) {
             bucket.positions.length = start * 3;
@@ -574,10 +626,13 @@ export class MeshBatcher {
             () => new CylinderGeometry(topRadius, radius, height, segments, 1, open),
         );
         const matrix = scratchShapeMatrix.makeTranslation(center[0], y0 + height / 2, center[1]);
-        this.appendShape(input, shape, matrix, [
-            (Math.PI * 2 * Math.max(radius, topRadius)) / repeatU,
-            height / repeatV,
-        ]);
+        this.appendShape(
+            input,
+            shape,
+            matrix,
+            [(Math.PI * 2 * Math.max(radius, topRadius)) / repeatU, height / repeatV],
+            1,
+        );
     }
 
     /** A straight round bar from `from` to `to`, open-ended unless `capped`. */
@@ -595,7 +650,7 @@ export class MeshBatcher {
             `tube:${radius}:${length}:${around}:${capped}`,
             () => new CylinderGeometry(radius, radius, length, around, 1, !capped),
         );
-        this.appendShape(input, shape, matrix);
+        this.appendShape(input, shape, matrix, [1, 1], 1);
     }
 
     /**
@@ -618,7 +673,7 @@ export class MeshBatcher {
             `taper:${bottom}:${top}:${rounded}:${around}`,
             () => new CylinderGeometry(top, bottom, rounded, around, 1, false),
         );
-        this.appendShape(input, shape, matrix, 'planar');
+        this.appendShape(input, shape, matrix, 'planar', 1);
     }
 
     /**
@@ -635,7 +690,7 @@ export class MeshBatcher {
             `unitSphere:${around}`,
             () => new SphereGeometry(1, around, Math.max(4, Math.ceil(around * 0.6))),
         );
-        this.appendShape(input, shape, matrix, 'planar');
+        this.appendShape(input, shape, matrix, 'planar', 2);
     }
 
     /**
@@ -658,7 +713,7 @@ export class MeshBatcher {
             new Quaternion().setFromEuler(new Euler(...(options.rotation ?? [0, 0, 0]))),
             new Vector3(...(options.scale ?? [1, 1, 1])),
         );
-        this.appendShape(input, shape, matrix, 'planar');
+        this.appendShape(input, shape, matrix, 'planar', 1);
     }
 
     sphere(input: SlotInput, center: Vec3, radius: number, segments = 16): void {
@@ -668,7 +723,7 @@ export class MeshBatcher {
             `sphere:${radius}:${around}`,
             () => new SphereGeometry(radius, around, Math.max(3, Math.ceil(around * 0.75))),
         );
-        this.appendShape(input, shape, matrix);
+        this.appendShape(input, shape, matrix, [1, 1], 2);
     }
 
     /**
@@ -691,53 +746,57 @@ export class MeshBatcher {
             geometry.setAttribute('normal', new BufferAttribute(normals, 3));
             sculptureCache.set(key, geometry);
         }
-        if (geometry.attributes.position.count) this.appendShape(input, geometry, identity, 'planar');
+        if (geometry.attributes.position.count) this.appendShape(input, geometry, identity, 'planar', 2);
     }
 
     /** The side of a vertical cylinder, facing out of or into it, without caps. */
     ring(input: SlotInput, center: Vec2, radius: number, heightRange: Vec2, facing: 'outward' | 'inward'): void {
-        const segments = this.segments(40, 8);
-        const sign = facing === 'outward' ? 1 : -1;
-        const [y0, y1] = heightRange;
-        const slot = slotOf(input);
-        const [repeatU, repeatV] = repeatMetersOf(slot.material);
-        for (let i = 0; i < segments; i++) {
-            const angles = [i, i + 1].map((step) => (step / segments) * Math.PI * 2);
-            const [c0, c1] = angles.map(Math.cos);
-            const [s0, s1] = angles.map(Math.sin);
-            const corners: Quad = [
-                [center[0] + c0 * radius, y0, center[1] + s0 * radius],
-                [center[0] + c1 * radius, y0, center[1] + s1 * radius],
-                [center[0] + c1 * radius, y1, center[1] + s1 * radius],
-                [center[0] + c0 * radius, y1, center[1] + s0 * radius],
-            ];
-            const [u0, u1] = angles.map((angle) => (angle * radius) / repeatU);
-            const uvs: [Vec2, Vec2, Vec2, Vec2] = [
-                [u0, y0 / repeatV],
-                [u1, y0 / repeatV],
-                [u1, y1 / repeatV],
-                [u0, y1 / repeatV],
-            ];
-            const middle = (angles[0] + angles[1]) / 2;
-            this.quad(slot, corners, [Math.cos(middle) * sign, 0, Math.sin(middle) * sign], uvs);
-        }
+        this.growing(1, () => {
+            const segments = this.segments(40, 8);
+            const sign = facing === 'outward' ? 1 : -1;
+            const [y0, y1] = heightRange;
+            const slot = slotOf(input);
+            const [repeatU, repeatV] = repeatMetersOf(slot.material);
+            for (let i = 0; i < segments; i++) {
+                const angles = [i, i + 1].map((step) => (step / segments) * Math.PI * 2);
+                const [c0, c1] = angles.map(Math.cos);
+                const [s0, s1] = angles.map(Math.sin);
+                const corners: Quad = [
+                    [center[0] + c0 * radius, y0, center[1] + s0 * radius],
+                    [center[0] + c1 * radius, y0, center[1] + s1 * radius],
+                    [center[0] + c1 * radius, y1, center[1] + s1 * radius],
+                    [center[0] + c0 * radius, y1, center[1] + s0 * radius],
+                ];
+                const [u0, u1] = angles.map((angle) => (angle * radius) / repeatU);
+                const uvs: [Vec2, Vec2, Vec2, Vec2] = [
+                    [u0, y0 / repeatV],
+                    [u1, y0 / repeatV],
+                    [u1, y1 / repeatV],
+                    [u0, y1 / repeatV],
+                ];
+                const middle = (angles[0] + angles[1]) / 2;
+                this.quad(slot, corners, [Math.cos(middle) * sign, 0, Math.sin(middle) * sign], uvs);
+            }
+        });
     }
 
     /** A horizontal disc, or an annulus when `radii[0] > 0`. */
     disc(input: SlotInput, center: Vec2, radii: Vec2, height: number, facing: 'up' | 'down' = 'up'): void {
-        const segments = this.segments(40, 8);
-        const normal: Vec3 = facing === 'up' ? [0, 1, 0] : [0, -1, 0];
-        const [inner, outer] = radii;
-        const point = (radius: number, angle: number): Vec3 => [
-            center[0] + Math.cos(angle) * radius,
-            height,
-            center[1] + Math.sin(angle) * radius,
-        ];
-        for (let i = 0; i < segments; i++) {
-            const a0 = (i / segments) * Math.PI * 2;
-            const a1 = ((i + 1) / segments) * Math.PI * 2;
-            this.quad(input, [point(inner, a0), point(outer, a0), point(outer, a1), point(inner, a1)], normal);
-        }
+        this.growing(1, () => {
+            const segments = this.segments(40, 8);
+            const normal: Vec3 = facing === 'up' ? [0, 1, 0] : [0, -1, 0];
+            const [inner, outer] = radii;
+            const point = (radius: number, angle: number): Vec3 => [
+                center[0] + Math.cos(angle) * radius,
+                height,
+                center[1] + Math.sin(angle) * radius,
+            ];
+            for (let i = 0; i < segments; i++) {
+                const a0 = (i / segments) * Math.PI * 2;
+                const a1 = ((i + 1) / segments) * Math.PI * 2;
+                this.quad(input, [point(inner, a0), point(outer, a0), point(outer, a1), point(inner, a1)], normal);
+            }
+        });
     }
 
     /** A box between two opposite corners with its edges rounded off by `radius`. */
@@ -750,7 +809,13 @@ export class MeshBatcher {
             `roundedBox:${size.join(':')}:${steps}:${rounding}`,
             () => new RoundedBoxGeometry(size[0], size[1], size[2], steps, Math.max(0.001, rounding)),
         );
-        this.appendShape(input, shape, scratchShapeMatrix.makeTranslation(center[0], center[1], center[2]), 'planar');
+        this.appendShape(
+            input,
+            shape,
+            scratchShapeMatrix.makeTranslation(center[0], center[1], center[2]),
+            'planar',
+            2,
+        );
     }
 
     /**
@@ -769,53 +834,55 @@ export class MeshBatcher {
             this.box(input, [rect.x0, heights[0], rect.z0], [rect.x1, heights[1], rect.z1], hidden);
             return;
         }
-        const count = this.segments(Math.max(2, Math.round(rounding * 40)), 2);
-        const centers: Vec2[] = [
-            [rect.x1 - rounding, rect.z1 - rounding],
-            [rect.x0 + rounding, rect.z1 - rounding],
-            [rect.x0 + rounding, rect.z0 + rounding],
-            [rect.x1 - rounding, rect.z0 + rounding],
-        ];
-        // Round each corner from where one side leaves it to where the next begins, so a side's two ends
-        // share its facing and it shades flat.
-        const outline = centers.flatMap(([x, z], corner) =>
-            Array.from({ length: count + 1 }, (_, step) => {
-                const angle = (corner + step / count) * (Math.PI / 2);
-                const normal: Vec3 = [Math.cos(angle), 0, Math.sin(angle)];
-                const point: Vec2 = [x + normal[0] * rounding, z + normal[2] * rounding];
-                return { point, normal };
-            }),
-        );
-        const [repeatU, repeatV] = repeatMetersOf(slotOf(input).material);
-        const [y0, y1] = heights;
-        let distance = 0;
-        outline.forEach((from, index) => {
-            const to = outline[(index + 1) % outline.length];
-            const length = Math.hypot(to.point[0] - from.point[0], to.point[1] - from.point[1]);
-            if (length < 1e-6) return;
-
-            const [u0, u1] = [distance / repeatU, (distance + length) / repeatU];
-            distance += length;
-            this.smoothQuad(
-                input,
-                [
-                    [from.point[0], y0, from.point[1]],
-                    [to.point[0], y0, to.point[1]],
-                    [to.point[0], y1, to.point[1]],
-                    [from.point[0], y1, from.point[1]],
-                ],
-                [from.normal, to.normal, to.normal, from.normal],
-                [
-                    [u0, y0 / repeatV],
-                    [u1, y0 / repeatV],
-                    [u1, y1 / repeatV],
-                    [u0, y1 / repeatV],
-                ],
+        this.growing(1, () => {
+            const count = this.segments(Math.max(2, Math.round(rounding * 40)), 2);
+            const centers: Vec2[] = [
+                [rect.x1 - rounding, rect.z1 - rounding],
+                [rect.x0 + rounding, rect.z1 - rounding],
+                [rect.x0 + rounding, rect.z0 + rounding],
+                [rect.x1 - rounding, rect.z0 + rounding],
+            ];
+            // Round each corner from where one side leaves it to where the next begins, so a side's two ends
+            // share its facing and it shades flat.
+            const outline = centers.flatMap(([x, z], corner) =>
+                Array.from({ length: count + 1 }, (_, step) => {
+                    const angle = (corner + step / count) * (Math.PI / 2);
+                    const normal: Vec3 = [Math.cos(angle), 0, Math.sin(angle)];
+                    const point: Vec2 = [x + normal[0] * rounding, z + normal[2] * rounding];
+                    return { point, normal };
+                }),
             );
+            const [repeatU, repeatV] = repeatMetersOf(slotOf(input).material);
+            const [y0, y1] = heights;
+            let distance = 0;
+            outline.forEach((from, index) => {
+                const to = outline[(index + 1) % outline.length];
+                const length = Math.hypot(to.point[0] - from.point[0], to.point[1] - from.point[1]);
+                if (length < 1e-6) return;
+
+                const [u0, u1] = [distance / repeatU, (distance + length) / repeatU];
+                distance += length;
+                this.smoothQuad(
+                    input,
+                    [
+                        [from.point[0], y0, from.point[1]],
+                        [to.point[0], y0, to.point[1]],
+                        [to.point[0], y1, to.point[1]],
+                        [from.point[0], y1, from.point[1]],
+                    ],
+                    [from.normal, to.normal, to.normal, from.normal],
+                    [
+                        [u0, y0 / repeatV],
+                        [u1, y0 / repeatV],
+                        [u1, y1 / repeatV],
+                        [u0, y1 / repeatV],
+                    ],
+                );
+            });
+            const points = outline.map(({ point }) => point);
+            if (!hidden.includes('top')) this.polygon(input, points, y1, 'up');
+            if (!hidden.includes('bottom')) this.polygon(input, points, y0, 'down');
         });
-        const points = outline.map(({ point }) => point);
-        if (!hidden.includes('top')) this.polygon(input, points, y1, 'up');
-        if (!hidden.includes('bottom')) this.polygon(input, points, y0, 'down');
     }
 
     /** A box `size` big around `center`, turned by `rotation` (Euler angles in radians, XYZ order). */
@@ -842,7 +909,7 @@ export class MeshBatcher {
             const points = profile.map(([radius, height]) => new Vector2(Math.max(radius, 0), height));
             return new LatheGeometry(points, around);
         });
-        this.appendShape(input, shape, scratchShapeMatrix.makeTranslation(...base), 'planar');
+        this.appendShape(input, shape, scratchShapeMatrix.makeTranslation(...base), 'planar', 1);
     }
 
     /**
@@ -870,7 +937,7 @@ export class MeshBatcher {
             `torus:${radius}:${tube}:${radial}:${around}:${arc}`,
             () => new TorusGeometry(radius, tube, radial, around, arc),
         );
-        this.appendShape(input, shape, matrix, 'planar');
+        this.appendShape(input, shape, matrix, 'planar', 2);
     }
 
     /**
@@ -898,7 +965,7 @@ export class MeshBatcher {
             });
         });
         const matrix = scratchShapeMatrix.makeTranslation(xRange[1] - bevel, 0, 0).multiply(quarterTurnBack);
-        this.appendShape(input, geometry, matrix, 'planar');
+        this.appendShape(input, geometry, matrix, 'planar', 1);
     }
 
     /**
@@ -1088,6 +1155,7 @@ export class MeshBatcher {
 
     private appendChunkSpace(slot: BatchSlot, positions: Vec3[], normals: Vec3[], uvs: Vec2[]): void {
         const bucket = this.bucketOf(slot);
+        this.hold(positions.length / 3);
         for (let i = 0; i < positions.length; i++) {
             const [p, n, uv] = [positions[i], normals[i], uvs[i]];
             bucket.positions.push(p[0], p[1], p[2]);
@@ -1100,9 +1168,16 @@ export class MeshBatcher {
      * Copies a non-indexed shape placed by `matrix` (in the current frame) into its bucket, transforming
      * as it goes. Planar UVs are projected from the shape's place before the frame, as quads' are.
      */
-    private appendShape(input: SlotInput, shape: BufferGeometry, matrix: Matrix4, uvFactor: Vec2 | 'planar' = [1, 1]) {
+    private appendShape(
+        input: SlotInput,
+        shape: BufferGeometry,
+        matrix: Matrix4,
+        uvFactor: Vec2 | 'planar' = [1, 1],
+        growth = 0,
+    ) {
         const slot = slotOf(input);
         const bucket = this.bucketOf(slot);
+        this.growing(growth, () => this.hold(shape.attributes.position.count / 3));
         const transform = this.frame ? scratchTransform.multiplyMatrices(this.frame, matrix) : matrix;
         const t = transform.elements;
         const n = scratchNormalMatrix.getNormalMatrix(transform).elements;

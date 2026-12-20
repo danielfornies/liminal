@@ -872,7 +872,7 @@ export const leaveThingsBehind = (context: ChunkContext): void => {
     const mood = random.range(0.35, 1.5);
     let left = 0;
     // A room already near its triangle budget keeps fewer of them.
-    const triangles = context.mesh.entries().reduce((sum, entry) => sum + entry.positions.length / 9, 0);
+    const triangles = context.mesh.layoutTriangles;
     const allowed = triangles > 44_000 ? 0 : triangles > 36_000 ? 12 : mostPerChunk;
     for (const surface of random.shuffle([...context.surfaces])) {
         if (left >= allowed) break;

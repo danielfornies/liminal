@@ -956,7 +956,7 @@ export const linePlinths = (
     const beasts = random.chance(0.25);
     for (let attempt = 0; attempt < count * 3 && placed < count; attempt++) {
         // A gallery stops short of filling the room past what a chunk may draw.
-        if (context.mesh.triangleCount > 32_000) break;
+        if (context.mesh.layoutTriangles > 32_000) break;
         const piece = (beasts ? pieceOf(context, random, 'animal') : undefined) ?? pickPiece(context, random, scale);
         if (piece && placePiece(context, random, piece, { clearance: 0.6, margin: 0.4 })) placed++;
     }

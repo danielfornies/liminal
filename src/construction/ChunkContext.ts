@@ -457,7 +457,8 @@ export class ChunkContext {
      * Draws the finer parts of what stands in the current frame (seams, screws, labels, wear) from a stream of
      * their own, seeded by where the frame stands and by `part`. Anything drawn inside, even through builders
      * that use `context.random`, never shifts what the room builds after, so a prop gains detail without
-     * moving anything in a room already visited. With `fine`, they are drawn only at full geometry detail
+     * moving anything in a room already visited. Nor do they weigh in `mesh.layoutTriangles`, so they never
+     * thin out what a crowded room holds. With `fine`, they are drawn only at full geometry detail
      * (see {@link fineDetail}), so slower machines skip the smallest of them.
      */
     withDetail(part: string, draw: () => void, fine = false): void {
@@ -465,7 +466,7 @@ export class ChunkContext {
 
         const [x, y, z] = this.mesh.toChunk([0, 0, 0]);
         const seed = hash(this.drawingSeed, Math.round(x * 1000), Math.round(y * 1000), Math.round(z * 1000), part);
-        this.withRandom(new SeededRandom(seed), draw);
+        this.mesh.withoutHolding(() => this.withRandom(new SeededRandom(seed), draw));
     }
 
     /**

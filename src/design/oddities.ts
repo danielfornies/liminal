@@ -1619,7 +1619,7 @@ type Oddity = {
 const unlessCrowded =
     (weight: (context: ChunkContext) => number) =>
     (context: ChunkContext): number =>
-        context.mesh.triangleCount > 26_000 ? 0 : weight(context);
+        context.mesh.layoutTriangles > 26_000 ? 0 : weight(context);
 
 const oddities = {
     strayObject: { weight: () => 5, place: strayObject },
