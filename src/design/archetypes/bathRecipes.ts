@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
+import { openSpanOf, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { type BacklitGlass, letDaylightIn } from '../../construction/elements/backlit';
 import { addWallPanel, addWindowRow } from '../../construction/elements/wallDecor';
 import {
@@ -73,8 +73,15 @@ export const decorateWalls = (context: ChunkContext): void => {
     }
 };
 
-/** A stool, a towel stand, a little table or a plant at one wall face, facing in. */
-const addWallLitter = (context: ChunkContext, placement: PropPlacement): void => {
+/**
+ * Something at one wall face, facing in: a stool, a towel stand, a little table, a plant or a bench a step out
+ * from it, or a spout on the wall itself where `mount` takes a stretch of it at the spout's height.
+ */
+const addWallLitter = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    mount: (heights: Vec2) => PropPlacement | null,
+): void => {
     const { random } = context;
     const kind = random.weighted({
         stool: 2,
@@ -86,12 +93,14 @@ const addWallLitter = (context: ChunkContext, placement: PropPlacement): void =>
         spout: 0.8,
         shower: 0.6,
     });
+    const spoutHeight = kind === 'spout' ? random.range(1.05, 1.25) : 0;
+    // The spout's plate covers the wall from a little under its mouth to a little over it.
+    const onWall = kind === 'spout' ? mount([spoutHeight - 0.3, spoutHeight + 0.35]) : null;
     if (kind === 'stool') addSpaStool(context, nudged(random, placement, 0.5));
     else if (kind === 'stand') addTowelStand(context, nudged(random, placement, 0.05));
     else if (kind === 'table') addPoolsideTable(context, nudged(random, placement, 0.4));
     else if (kind === 'slippers') addSlipperRack(context, nudged(random, placement, 0.04));
-    else if (kind === 'spout')
-        addWallSpout(context, { ...placement, position: placement.position }, random.range(1.2, 1.5));
+    else if (onWall) addWallSpout(context, onWall, spoutHeight);
     else if (kind === 'shower') addShowerColumn(context, placement);
     else if (kind === 'plant') addPlant(context, { ...placement, turns: randomTurns(random) }, random.range(0.8, 1.8));
     else addBench(context, nudged(random, placement, 0.05), random.range(1.3, 2));
@@ -102,13 +111,23 @@ export const furnishWalls = (context: ChunkContext): void => {
     const { random, size } = context;
     for (const side of sides) {
         const [nx, , nz] = wallFaceNormal(side);
+        const turns = turnsToward([nx, nz]);
+        const span = openSpanOf(context.info.edges[side].shape);
         for (const along of gridCenters(size, 4)) {
             if (!random.chance(0.45)) continue;
 
-            const [x, , z] = wallFacePoint(side, along + random.range(-0.4, 0.4), 0, 0.45);
+            const at = along + random.range(-0.4, 0.4);
+            const [x, , z] = wallFacePoint(side, at, 0, 0.45);
             const footprint = rectAround([x, z], nx ? 0.3 : 1, nz ? 0.3 : 1);
-            if (context.placement.claim(footprint))
-                addWallLitter(context, { position: [x, z], turns: turnsToward([nx, nz]) });
+            const stretch: Vec2 = [at - 0.35, at + 0.35];
+            const mount = (heights: Vec2): PropPlacement | null => {
+                const solid = !span || stretch[1] < span[0] || stretch[0] > span[1];
+                if (!solid || !context.mountOnWall(side, stretch, heights)) return null;
+
+                const [wallX, , wallZ] = wallFacePoint(side, at, 0);
+                return { position: [wallX, wallZ], turns };
+            };
+            if (context.placement.claim(footprint)) addWallLitter(context, { position: [x, z], turns }, mount);
         }
         const [x, , z] = wallFacePoint(side, 1.1, 0, 0.6);
         if (random.chance(0.3) && context.placement.claim(rectAround([x, z], 0.35)))
