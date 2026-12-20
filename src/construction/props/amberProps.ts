@@ -27,6 +27,40 @@ export const addDeck = (context: ChunkContext, rect: Rect): void => {
     context.placement.reserve(rect);
 };
 
+/** The finer parts of a light slit, drawn only where detail allows. */
+const drawLightSlitDetails = (
+    context: ChunkContext,
+    side: 'e' | 'n' | 's' | 'w',
+    along: number,
+    bottom: number,
+    top: number,
+    half: number,
+): void => {
+    const { mesh } = context;
+    // A sill and a lintel stepped out under and over the frame, bars across the light and bolts at the corners.
+    mesh.box(
+        'amberBronze',
+        wallFacePoint(side, along - half - 0.14, bottom - 0.15, 0),
+        wallFacePoint(side, along + half + 0.14, bottom - 0.1, 0.09),
+    );
+    mesh.box(
+        'amberBronze',
+        wallFacePoint(side, along - half - 0.14, top + 0.1, 0),
+        wallFacePoint(side, along + half + 0.14, top + 0.15, 0.09),
+    );
+    for (const t of [0.25, 0.5, 0.75]) {
+        const y = bottom + (top - bottom) * t;
+        mesh.box(
+            'amberBronze',
+            wallFacePoint(side, along - half - 0.02, y - 0.012, 0.05),
+            wallFacePoint(side, along + half + 0.02, y + 0.012, 0.085),
+        );
+    }
+    for (const edge of [-1, 1])
+        for (const y of [bottom - 0.02, top + 0.02])
+            rivet(mesh, 'amberBronze', wallFacePoint(side, along + edge * (half + 0.05), y, 0.05), 0.014);
+};
+
 /**
  * A tall thin slit of gold light let into the wall at `side`, `along` it and from `bottom` to `top`, set in
  * a bronze frame, with a lamp standing off it to spill the light into the room. Nothing happens where
@@ -50,30 +84,7 @@ export const addLightSlit = (
         wallFacePoint(side, along - half, bottom, 0),
         wallFacePoint(side, along + half, top, 0.07),
     );
-    context.withDetail('slitFittings', () => {
-        // A sill and a lintel stepped out under and over the frame, bars across the light and bolts at the corners.
-        mesh.box(
-            'amberBronze',
-            wallFacePoint(side, along - half - 0.14, bottom - 0.15, 0),
-            wallFacePoint(side, along + half + 0.14, bottom - 0.1, 0.09),
-        );
-        mesh.box(
-            'amberBronze',
-            wallFacePoint(side, along - half - 0.14, top + 0.1, 0),
-            wallFacePoint(side, along + half + 0.14, top + 0.15, 0.09),
-        );
-        for (const t of [0.25, 0.5, 0.75]) {
-            const y = bottom + (top - bottom) * t;
-            mesh.box(
-                'amberBronze',
-                wallFacePoint(side, along - half - 0.02, y - 0.012, 0.05),
-                wallFacePoint(side, along + half + 0.02, y + 0.012, 0.085),
-            );
-        }
-        for (const edge of [-1, 1])
-            for (const y of [bottom - 0.02, top + 0.02])
-                rivet(mesh, 'amberBronze', wallFacePoint(side, along + edge * (half + 0.05), y, 0.05), 0.014);
-    });
+    context.withDetail('slitFittings', () => drawLightSlitDetails(context, side, along, bottom, top, half));
     const lamp = wallFacePoint(side, along, (bottom + top) / 2, 0.8);
     context.addLight(lamp, { color: 0xffa83c, candela: 7, behavior: steadyLight });
 };
@@ -90,6 +101,34 @@ export const slotAbove = (context: ChunkContext, target: Vec2, half: Vec2, sunwa
         Math.min(size - margin - extent, Math.max(margin + extent, value + reach * ceilingHeight));
     const centre: Vec2 = [at(target[0], sunward[0], half[0]), at(target[1], sunward[1], half[1])];
     return rectAround(centre, half[0], half[1]);
+};
+
+/** The finer parts of a stone bench, drawn only where detail allows. */
+const drawStoneBenchDetails = (
+    context: ChunkContext,
+    length: number,
+    half: number,
+    make: 'backed' | 'block' | 'cushioned' | 'planks' | 'slab',
+    seat: number,
+): void => {
+    const { mesh } = context;
+    // Panels carved into the face of a block seat, a foot moulding, and bronze studs along a plank seat.
+    if (make === 'slab' || make === 'planks') {
+        mesh.box('amberStone', [-half, 0, -0.27], [-half + 0.04, 0.05, 0.27]);
+        mesh.box('amberStone', [half - 0.04, 0, -0.27], [half, 0.05, 0.27]);
+        if (make === 'planks')
+            for (let stud = 0; stud < Math.round(length / 0.4); stud++)
+                rivet(mesh, 'amberBronze', [-half + 0.2 + stud * 0.4, seat + 0.002, 0.28], 0.012);
+        return;
+    }
+    mesh.box('amberSand', [-half - 0.01, 0, -0.31], [half + 0.01, 0.05, 0.31], ['top']);
+    const panels = Math.max(2, Math.round(length / 0.8));
+    for (let panel = 0; panel < panels; panel++) {
+        const x = -half + ((panel + 0.5) * length) / panels;
+        const wide = length / panels / 2 - 0.08;
+        mesh.box('amberSand', [x - wide, 0.1, 0.296], [x + wide, seat - 0.1, 0.306]);
+        mesh.box('amberDarkStone', [x - wide + 0.03, 0.14, 0.305], [x + wide - 0.03, seat - 0.14, 0.307]);
+    }
 };
 
 /**
@@ -129,31 +168,52 @@ export const addStoneBench = (context: ChunkContext, placement: PropPlacement, l
                         0.03,
                     );
         }
-        context.withDetail('benchRelief', () => {
-            // Panels carved into the face of a block seat, a foot moulding, and bronze studs along a plank seat.
-            if (make === 'slab' || make === 'planks') {
-                mesh.box('amberStone', [-half, 0, -0.27], [-half + 0.04, 0.05, 0.27]);
-                mesh.box('amberStone', [half - 0.04, 0, -0.27], [half, 0.05, 0.27]);
-                if (make === 'planks')
-                    for (let stud = 0; stud < Math.round(length / 0.4); stud++)
-                        rivet(mesh, 'amberBronze', [-half + 0.2 + stud * 0.4, seat + 0.002, 0.28], 0.012);
-                return;
-            }
-            mesh.box('amberSand', [-half - 0.01, 0, -0.31], [half + 0.01, 0.05, 0.31], ['top']);
-            const panels = Math.max(2, Math.round(length / 0.8));
-            for (let panel = 0; panel < panels; panel++) {
-                const x = -half + ((panel + 0.5) * length) / panels;
-                const wide = length / panels / 2 - 0.08;
-                mesh.box('amberSand', [x - wide, 0.1, 0.296], [x + wide, seat - 0.1, 0.306]);
-                mesh.box('amberDarkStone', [x - wide + 0.03, 0.14, 0.305], [x + wide - 0.03, seat - 0.14, 0.307]);
-            }
-        });
+        context.withDetail('benchRelief', () => drawStoneBenchDetails(context, length, half, make, seat));
         const top = make === 'block' ? seat + 0.04 : make === 'cushioned' ? seat + 0.07 : seat;
         const back = make === 'backed';
         context.addBoxCollider({ x0: -half, z0: -0.3, x1: half, z1: 0.3 });
         context.addSeat([-half / 2, top, back ? 0.05 : 0], { span: half / 2 - 0.3, backless: !back });
         context.addSeat([half / 2, top, back ? 0.05 : 0], { span: half / 2 - 0.3, backless: !back });
     });
+
+/** The finer parts of a great plinth, drawn only where detail allows. */
+const drawGreatPlinthDetails = (
+    context: ChunkContext,
+    x: number,
+    z: number,
+    half: number,
+    height: number,
+    upper: number,
+): void => {
+    const { mesh } = context;
+    // A skirting step at the foot, a frieze of raised blocks round the shaft and bronze studs on the cap.
+    mesh.box('amberStone', [x - half - 0.03, 0, z - half - 0.03], [x + half + 0.03, 0.06, z + half + 0.03]);
+    const frieze = height * 0.35 + 0.06;
+    for (let face = 0; face < 4; face++) {
+        const angle = (face * Math.PI) / 2;
+        for (let block = 0; block < 5; block++) {
+            const along = -upper * 0.8 + block * ((upper * 1.6) / 4);
+            const reach = upper + 0.006;
+            mesh.orientedBox(
+                'amberSand',
+                [
+                    x + Math.cos(angle) * reach - Math.sin(angle) * along,
+                    frieze + 0.05,
+                    z + Math.sin(angle) * reach + Math.cos(angle) * along,
+                ],
+                [0.012, 0.1, upper * 0.28],
+                [0, -angle, 0],
+            );
+        }
+    }
+    for (const [dx, dz] of [
+        [-1, -1],
+        [1, -1],
+        [-1, 1],
+        [1, 1],
+    ])
+        rivet(mesh, 'amberBronze', [x + dx * (upper + 0.03), height - 0.04, z + dz * (upper + 0.03)], 0.022);
+};
 
 /**
  * A stepped plinth of stone with a bronze edge, `half` across at its foot and `height` tall, on which a
@@ -170,38 +230,35 @@ export const addGreatPlinth = (context: ChunkContext, [x, z]: Vec2, half: number
         [x + upper + 0.06, height, z + upper + 0.06],
         ['bottom'],
     );
-    context.withDetail('plinthMouldings', () => {
-        // A skirting step at the foot, a frieze of raised blocks round the shaft and bronze studs on the cap.
-        mesh.box('amberStone', [x - half - 0.03, 0, z - half - 0.03], [x + half + 0.03, 0.06, z + half + 0.03]);
-        const frieze = height * 0.35 + 0.06;
-        for (let face = 0; face < 4; face++) {
-            const angle = (face * Math.PI) / 2;
-            for (let block = 0; block < 5; block++) {
-                const along = -upper * 0.8 + block * ((upper * 1.6) / 4);
-                const reach = upper + 0.006;
-                mesh.orientedBox(
-                    'amberSand',
-                    [
-                        x + Math.cos(angle) * reach - Math.sin(angle) * along,
-                        frieze + 0.05,
-                        z + Math.sin(angle) * reach + Math.cos(angle) * along,
-                    ],
-                    [0.012, 0.1, upper * 0.28],
-                    [0, -angle, 0],
-                );
-            }
-        }
-        for (const [dx, dz] of [
-            [-1, -1],
-            [1, -1],
-            [-1, 1],
-            [1, 1],
-        ])
-            rivet(mesh, 'amberBronze', [x + dx * (upper + 0.03), height - 0.04, z + dz * (upper + 0.03)], 0.022);
-    });
+    context.withDetail('plinthMouldings', () => drawGreatPlinthDetails(context, x, z, half, height, upper));
     context.addBoxCollider({ x0: x - half, z0: z - half, x1: x + half, z1: z + half });
     context.placement.reserve(rectAround([x, z], half + 0.5));
     return height;
+};
+
+/** The finer parts of a stone basin, drawn only where detail allows. */
+const drawStoneBasinDetails = (
+    context: ChunkContext,
+    radius: number,
+    stone: 'amberDarkStone' | 'amberSand' | 'amberStone',
+    high: number,
+): void => {
+    const { mesh } = context;
+    // A footing under the stem, bronze collars on it, a bead of bronze round the lip and four lugs under the bowl.
+    mesh.cylinder(stone, [0, 0], radius * 0.5, [0, 0.06], { segments: 14 });
+    band(mesh, 'amberBronze', [0, 0.1, 0], radius * 0.4, 0.014 * 2);
+    band(mesh, 'amberBronze', [0, high - 0.16, 0], radius * 0.27, 0.014 * 2);
+    band(mesh, 'amberBronze', [0, high + 0.08, 0], radius - 0.045, 0.012 * 2);
+    for (let lug = 0; lug < 4; lug++) {
+        const turn = (lug / 4) * Math.PI * 2 + Math.PI / 4;
+        mesh.sphere(
+            'amberBronze',
+            [Math.cos(turn) * radius * 0.78, high - 0.04, Math.sin(turn) * radius * 0.78],
+            0.03,
+            6,
+        );
+    }
+    mesh.ellipsoid('amberDarkStone', [radius * 0.7, high + 0.1, 0], [0.02, 0.03, 0.12], [0, 1, 0], 0, 5);
 };
 
 /** A broad stone basin on a stem, `radius` across, its still water the colour of tea: round, or cut square with a lip of bronze. */
@@ -227,23 +284,7 @@ export const addStoneBasin = (context: ChunkContext, placement: PropPlacement, r
         );
         mesh.cylinder('amberBronze', [0, 0], radius - 0.09, [high - 0.03, high - 0.025], { segments: 16 });
         mesh.cylinder('amberGlowDim', [0, 0], 0.06, [high - 0.03, high - 0.02], { segments: 8 });
-        context.withDetail('basinMouldings', () => {
-            // A footing under the stem, bronze collars on it, a bead of bronze round the lip and four lugs under the bowl.
-            mesh.cylinder(stone, [0, 0], radius * 0.5, [0, 0.06], { segments: 14 });
-            band(mesh, 'amberBronze', [0, 0.1, 0], radius * 0.4, 0.014 * 2);
-            band(mesh, 'amberBronze', [0, high - 0.16, 0], radius * 0.27, 0.014 * 2);
-            band(mesh, 'amberBronze', [0, high + 0.08, 0], radius - 0.045, 0.012 * 2);
-            for (let lug = 0; lug < 4; lug++) {
-                const turn = (lug / 4) * Math.PI * 2 + Math.PI / 4;
-                mesh.sphere(
-                    'amberBronze',
-                    [Math.cos(turn) * radius * 0.78, high - 0.04, Math.sin(turn) * radius * 0.78],
-                    0.03,
-                    6,
-                );
-            }
-            mesh.ellipsoid('amberDarkStone', [radius * 0.7, high + 0.1, 0], [0.02, 0.03, 0.12], [0, 1, 0], 0, 5);
-        });
+        context.withDetail('basinMouldings', () => drawStoneBasinDetails(context, radius, stone, high));
         context.addCircleCollider([0, 0], radius + 0.05);
     });
 
@@ -321,6 +362,38 @@ export const addSackHeap = (context: ChunkContext, placement: PropPlacement, cou
         context.addBoxCollider({ x0: -0.9, z0: -0.25, x1: 0.9, z1: 0.25 }, { top: 0.9 });
     });
 
+/** The finer parts of a loom, drawn only where detail allows. */
+const drawLoomDetails = (context: ChunkContext, half: number): void => {
+    const { mesh } = context;
+    // The reed in its beater, two heddle shafts hung from cords, ratchet wheels and cranks on the beams,
+    // treadles on the floor, pegs in the posts and a shuttle in the shed.
+    mesh.box('amberWood', [-half, 0.95, -0.25], [half, 1.0, -0.19]);
+    mesh.box('amberWood', [-half, 1.25, -0.25], [half, 1.3, -0.19]);
+    for (const x of [-half, half]) mesh.box('amberWood', [x - 0.015, 0.95, -0.25], [x + 0.015, 1.3, -0.19]);
+    for (const [y, z] of [
+        [1.55, -0.33],
+        [1.7, -0.25],
+    ]) {
+        mesh.box('amberWood', [-half, y, z - 0.015], [half, y + 0.03, z + 0.015]);
+        for (const x of [-half + 0.08, half - 0.08]) mesh.tube('rope', [x, y + 0.03, z], [x, 2.0, z], 0.004, 4);
+    }
+    for (const x of [-half - 0.14, half + 0.14]) {
+        mesh.sphere('metalDark', [x, 2.07, -0.29], 0.05, 6);
+        mesh.sphere('metalDark', [x, 0.62, -0.29], 0.05, 6);
+        mesh.tube('amberWood', [x, 0.62, -0.29], [x, 0.62 + 0.14, -0.29 + 0.14], 0.012, 5);
+        rivet(mesh, 'amberWood', [x, 0.76, -0.15], 0.02);
+    }
+    for (let treadle = 0; treadle < 3; treadle++) {
+        const x = (treadle - 1) * 0.28;
+        mesh.box('amberWood', [x - 0.05, 0.03, -0.1], [x + 0.05, 0.07, 0.5]);
+        mesh.tube('rope', [x, 0.07, -0.1], [x, 1.0, -0.2], 0.003, 3);
+    }
+    mesh.box('amberWood', [-half - 0.12, 0.1, -0.3], [half + 0.12, 0.16, -0.26]);
+    mesh.ellipsoid('amberBronze', [0.1, 0.93, 0.1], [0.08, 0.015, 0.025], [0, 1, 0], 0.3, 5);
+    for (const x of [-half - 0.08, half + 0.08])
+        for (const y of [0.4, 0.9]) mesh.cylinder('amberWood', [x, -0.12], 0.012, [y, y + 0.05], { segments: 5 });
+};
+
 /** A loom of timber standing on the floor, its warp threads hung taut from beam to beam and a band of cloth woven up from the foot, a shuttle left in the shed. Facing +z. */
 export const addLoom = (context: ChunkContext, placement: PropPlacement, width = 1.6): void =>
     context.withFrame(placement, () => {
@@ -346,39 +419,28 @@ export const addLoom = (context: ChunkContext, placement: PropPlacement, width =
         );
         mesh.box('amberWood', [-0.04, 0.9, 0.05], [0.04, 0.96, 0.45]);
         mesh.box('amberWood', [-0.3, 0.35, 0.3], [0.3, 0.42, 0.7]);
-        context.withDetail('loomWorks', () => {
-            // The reed in its beater, two heddle shafts hung from cords, ratchet wheels and cranks on the beams,
-            // treadles on the floor, pegs in the posts and a shuttle in the shed.
-            mesh.box('amberWood', [-half, 0.95, -0.25], [half, 1.0, -0.19]);
-            mesh.box('amberWood', [-half, 1.25, -0.25], [half, 1.3, -0.19]);
-            for (const x of [-half, half]) mesh.box('amberWood', [x - 0.015, 0.95, -0.25], [x + 0.015, 1.3, -0.19]);
-            for (const [y, z] of [
-                [1.55, -0.33],
-                [1.7, -0.25],
-            ]) {
-                mesh.box('amberWood', [-half, y, z - 0.015], [half, y + 0.03, z + 0.015]);
-                for (const x of [-half + 0.08, half - 0.08]) mesh.tube('rope', [x, y + 0.03, z], [x, 2.0, z], 0.004, 4);
-            }
-            for (const x of [-half - 0.14, half + 0.14]) {
-                mesh.sphere('metalDark', [x, 2.07, -0.29], 0.05, 6);
-                mesh.sphere('metalDark', [x, 0.62, -0.29], 0.05, 6);
-                mesh.tube('amberWood', [x, 0.62, -0.29], [x, 0.62 + 0.14, -0.29 + 0.14], 0.012, 5);
-                rivet(mesh, 'amberWood', [x, 0.76, -0.15], 0.02);
-            }
-            for (let treadle = 0; treadle < 3; treadle++) {
-                const x = (treadle - 1) * 0.28;
-                mesh.box('amberWood', [x - 0.05, 0.03, -0.1], [x + 0.05, 0.07, 0.5]);
-                mesh.tube('rope', [x, 0.07, -0.1], [x, 1.0, -0.2], 0.003, 3);
-            }
-            mesh.box('amberWood', [-half - 0.12, 0.1, -0.3], [half + 0.12, 0.16, -0.26]);
-            mesh.ellipsoid('amberBronze', [0.1, 0.93, 0.1], [0.08, 0.015, 0.025], [0, 1, 0], 0.3, 5);
-            for (const x of [-half - 0.08, half + 0.08])
-                for (const y of [0.4, 0.9])
-                    mesh.cylinder('amberWood', [x, -0.12], 0.012, [y, y + 0.05], { segments: 5 });
-        });
+        context.withDetail('loomWorks', () => drawLoomDetails(context, half));
         context.addBoxCollider({ x0: -half - 0.15, z0: -0.4, x1: half + 0.15, z1: 0.55 });
         context.addSeat([0, 0.42, 0.5], { backless: true });
     });
+
+/** The finer parts of a scribe desk, drawn only where detail allows. */
+const drawScribeDeskDetails = (context: ChunkContext, length: number, half: number): void => {
+    const { mesh } = context;
+    // A ledge for the pen along the low edge of the slope, a stopper and quill in the inkwell, a ruler,
+    // braces between the trestles and a bronze cap on each foot.
+    mesh.orientedBox('amberWood', [0, 0.84, 0.35], [length, 0.04, 0.03], [0.18, 0, 0], 0.008);
+    rivet(mesh, 'amberClay', [half - 0.2, 0.99, -0.05], 0.025);
+    mesh.tube('amberParchment', [half - 0.2, 0.98, -0.05], [half - 0.1, 1.14, -0.14], 0.003, 4);
+    mesh.ellipsoid('amberParchment', [half - 0.13, 1.11, -0.125], [0.012, 0.05, 0.004], [0.5, 1, -0.6], 0, 5);
+    mesh.orientedBox('amberBronze', [-half + 0.5, 0.945, 0.15], [0.03, 0.006, 0.4], [0.18, 0.1, 0], 0.002);
+    mesh.tube('amberWood', [-half + 0.1, 0.25, 0], [half - 0.1, 0.25, 0], 0.015, 6);
+    for (const x of [-half + 0.1, half - 0.1]) {
+        mesh.box('amberBronze', [x - 0.055, 0, -0.31], [x + 0.055, 0.03, 0.31]);
+        mesh.tube('amberWood', [x, 0.8, -0.28], [x, 0.4, -0.05], 0.012, 5);
+    }
+    mesh.cylinder('amberBronze', [0, 0.75], 0.205, [0.4, 0.415], { segments: 10 });
+};
 
 /** A scribe's desk: a sloped board on trestles with a clay inkwell, rolls of parchment and a reed pen, a stool behind it. Facing +z, the scribe sitting at +z. */
 export const addScribeDesk = (context: ChunkContext, placement: PropPlacement, length = 1.6): void =>
@@ -406,25 +468,35 @@ export const addScribeDesk = (context: ChunkContext, placement: PropPlacement, l
             );
         mesh.cylinder('amberWood', [0, 0.75], 0.2, [0.4, 0.45], { segments: 8 });
         mesh.cylinder('amberWood', [0, 0.75], 0.03, [0, 0.4], { segments: 5 });
-        context.withDetail('deskFittings', () => {
-            // A ledge for the pen along the low edge of the slope, a stopper and quill in the inkwell, a ruler,
-            // braces between the trestles and a bronze cap on each foot.
-            mesh.orientedBox('amberWood', [0, 0.84, 0.35], [length, 0.04, 0.03], [0.18, 0, 0], 0.008);
-            rivet(mesh, 'amberClay', [half - 0.2, 0.99, -0.05], 0.025);
-            mesh.tube('amberParchment', [half - 0.2, 0.98, -0.05], [half - 0.1, 1.14, -0.14], 0.003, 4);
-            mesh.ellipsoid('amberParchment', [half - 0.13, 1.11, -0.125], [0.012, 0.05, 0.004], [0.5, 1, -0.6], 0, 5);
-            mesh.orientedBox('amberBronze', [-half + 0.5, 0.945, 0.15], [0.03, 0.006, 0.4], [0.18, 0.1, 0], 0.002);
-            mesh.tube('amberWood', [-half + 0.1, 0.25, 0], [half - 0.1, 0.25, 0], 0.015, 6);
-            for (const x of [-half + 0.1, half - 0.1]) {
-                mesh.box('amberBronze', [x - 0.055, 0, -0.31], [x + 0.055, 0.03, 0.31]);
-                mesh.tube('amberWood', [x, 0.8, -0.28], [x, 0.4, -0.05], 0.012, 5);
-            }
-            mesh.cylinder('amberBronze', [0, 0.75], 0.205, [0.4, 0.415], { segments: 10 });
-        });
+        context.withDetail('deskFittings', () => drawScribeDeskDetails(context, length, half));
         context.addBoxCollider({ x0: -half, z0: -0.35, x1: half, z1: 0.38 });
         context.addCircleCollider([0, 0.75], 0.2);
         context.addSeat([0, 0.45, 0.75], { backless: true });
     });
+
+/** The finer parts of a scroll rack, drawn only where detail allows. */
+const drawScrollRackDetails = (
+    context: ChunkContext,
+    length: number,
+    half: number,
+    columns: number,
+    scrolls: Vec2[],
+): void => {
+    const { mesh } = context;
+    // A cornice and a plinth, a stone seal on each scroll's end and a bronze tag under each cubby.
+    mesh.box('amberWood', [-half - 0.04, 2.1, -0.22], [half + 0.04, 2.18, 0.16]);
+    mesh.box('amberWood', [-half - 0.02, 0, -0.2], [half + 0.02, 0.07, 0.14]);
+    for (const [x, y] of scrolls) {
+        mesh.cylinder('amberParchment', [x, 0.085], 0.02, [y - 0.04, y + 0.04], { segments: 5 });
+        rivet(mesh, 'amberClay', [x + 0.03, y + 0.02, 0.115], 0.014);
+    }
+    for (let column = 0; column < columns; column++)
+        mesh.box(
+            'amberBronze',
+            [-half + (column + 0.5) * (length / columns) - 0.025, 0.31, 0.12],
+            [-half + (column + 0.5) * (length / columns) + 0.025, 0.325, 0.125],
+        );
+};
 
 /** A rack of pigeonholes `length` along x against a wall, facing +z, each holding a scroll end-on, a few left empty or spilling. */
 export const addScrollRack = (context: ChunkContext, placement: PropPlacement, length = 2): void =>
@@ -452,23 +524,46 @@ export const addScrollRack = (context: ChunkContext, placement: PropPlacement, l
                     });
                     scrolls.push([x, row * 0.33 + 0.08]);
                 }
-        context.withDetail('rackFittings', () => {
-            // A cornice and a plinth, a stone seal on each scroll's end and a bronze tag under each cubby.
-            mesh.box('amberWood', [-half - 0.04, 2.1, -0.22], [half + 0.04, 2.18, 0.16]);
-            mesh.box('amberWood', [-half - 0.02, 0, -0.2], [half + 0.02, 0.07, 0.14]);
-            for (const [x, y] of scrolls) {
-                mesh.cylinder('amberParchment', [x, 0.085], 0.02, [y - 0.04, y + 0.04], { segments: 5 });
-                rivet(mesh, 'amberClay', [x + 0.03, y + 0.02, 0.115], 0.014);
-            }
-            for (let column = 0; column < columns; column++)
-                mesh.box(
-                    'amberBronze',
-                    [-half + (column + 0.5) * (length / columns) - 0.025, 0.31, 0.12],
-                    [-half + (column + 0.5) * (length / columns) + 0.025, 0.325, 0.125],
-                );
-        });
+        context.withDetail('rackFittings', () => drawScrollRackDetails(context, length, half, columns, scrolls));
         context.addBoxCollider({ x0: -half, z0: -0.2, x1: half, z1: 0.14 });
     });
+
+/** The finer parts of a well head, drawn only where detail allows. */
+const drawWellHeadDetails = (context: ChunkContext, radius: number): void => {
+    const { mesh } = context;
+    // Coping stones over the wall's top, courses of dressed blocks on its face, a crank on the windlass,
+    // a rope coiled round it, a pulley, and braces and caps on the posts.
+    mesh.lathe(
+        'amberStone',
+        [0, 0.8, 0],
+        [
+            [radius - 0.2, 0],
+            [radius + 0.03, 0],
+            [radius + 0.03, 0.05],
+            [radius - 0.2, 0.05],
+        ],
+        12,
+    );
+    for (const y of [0.2, 0.4, 0.6]) band(mesh, 'amberDarkStone', [0, y, 0], radius, 0.01 * 2);
+    for (let block = 0; block < 12; block++) {
+        const turn = ((block + 0.5) / 12) * Math.PI * 2;
+        mesh.orientedBox(
+            'amberSand',
+            [Math.cos(turn) * radius, 0.1 + (block % 2) * 0.2, Math.sin(turn) * radius],
+            [0.02, 0.1, 0.22],
+            [0, -turn, 0],
+        );
+    }
+    mesh.tube('amberBronze', [radius, 1.65, 0], [radius + 0.16, 1.65, 0.05], 0.015, 5);
+    mesh.tube('amberBronze', [radius + 0.16, 1.65, 0.05], [radius + 0.16, 1.65, 0.2], 0.015, 5);
+    mesh.sphere('amberWood', [radius + 0.16, 1.65, 0.22], 0.03, 6);
+    mesh.tube('rope', [-0.25, 1.65, 0], [0.25, 1.65, 0], 0.05, 8);
+    mesh.torus('amberBronze', [0, 1.65, 0], 0.07, 0.01, { axis: 'x' });
+    for (const x of [-radius, radius]) {
+        mesh.tube('amberBronze', [x, 0.8, 0], [x + (x > 0 ? -0.12 : 0.12), 1.2, 0], 0.012, 5);
+        mesh.sphere('amberBronze', [x, 1.72, 0], 0.04, 6);
+    }
+};
 
 /** A well-head of dressed stone: a ring of blocks round a black shaft, a bronze windlass across it, a bucket on a chain. */
 export const addWellHead = (context: ChunkContext, placement: PropPlacement, radius = 0.7): void =>
@@ -486,40 +581,7 @@ export const addWellHead = (context: ChunkContext, placement: PropPlacement, rad
             12,
         );
         mesh.cylinder('amberFloor', [0, 0], radius - 0.18, [0.7, 0.71], { segments: 12 });
-        context.withDetail('wellMasonry', () => {
-            // Coping stones over the wall's top, courses of dressed blocks on its face, a crank on the windlass,
-            // a rope coiled round it, a pulley, and braces and caps on the posts.
-            mesh.lathe(
-                'amberStone',
-                [0, 0.8, 0],
-                [
-                    [radius - 0.2, 0],
-                    [radius + 0.03, 0],
-                    [radius + 0.03, 0.05],
-                    [radius - 0.2, 0.05],
-                ],
-                12,
-            );
-            for (const y of [0.2, 0.4, 0.6]) band(mesh, 'amberDarkStone', [0, y, 0], radius, 0.01 * 2);
-            for (let block = 0; block < 12; block++) {
-                const turn = ((block + 0.5) / 12) * Math.PI * 2;
-                mesh.orientedBox(
-                    'amberSand',
-                    [Math.cos(turn) * radius, 0.1 + (block % 2) * 0.2, Math.sin(turn) * radius],
-                    [0.02, 0.1, 0.22],
-                    [0, -turn, 0],
-                );
-            }
-            mesh.tube('amberBronze', [radius, 1.65, 0], [radius + 0.16, 1.65, 0.05], 0.015, 5);
-            mesh.tube('amberBronze', [radius + 0.16, 1.65, 0.05], [radius + 0.16, 1.65, 0.2], 0.015, 5);
-            mesh.sphere('amberWood', [radius + 0.16, 1.65, 0.22], 0.03, 6);
-            mesh.tube('rope', [-0.25, 1.65, 0], [0.25, 1.65, 0], 0.05, 8);
-            mesh.torus('amberBronze', [0, 1.65, 0], 0.07, 0.01, { axis: 'x' });
-            for (const x of [-radius, radius]) {
-                mesh.tube('amberBronze', [x, 0.8, 0], [x + (x > 0 ? -0.12 : 0.12), 1.2, 0], 0.012, 5);
-                mesh.sphere('amberBronze', [x, 1.72, 0], 0.04, 6);
-            }
-        });
+        context.withDetail('wellMasonry', () => drawWellHeadDetails(context, radius));
         for (const x of [-radius, radius]) mesh.box('amberBronze', [x - 0.05, 0.8, -0.05], [x + 0.05, 1.7, 0.05]);
         mesh.tube('amberBronze', [-radius, 1.65, 0], [radius, 1.65, 0], 0.04, 8);
         if (random.chance(0.6)) {
@@ -534,6 +596,39 @@ export const addWellHead = (context: ChunkContext, placement: PropPlacement, rad
         context.addCircleCollider([0, 0], radius + 0.05);
         context.addSurface({ x0: -radius, z0: -radius, x1: radius, z1: radius }, 0.8, 'seat');
     });
+
+/** The finer parts of a brazier, drawn only where detail allows. */
+const drawBrazierDetails = (context: ChunkContext, radius: number): void => {
+    const { mesh } = context;
+    // A bead round the rim, a ring bracing the legs, hoof feet, two ring handles and lumps of old charcoal.
+    band(mesh, 'amberBronze', [0, 0.75, 0], radius - 0.02, 0.015 * 2);
+    band(mesh, 'amberBronze', [0, 0.28, 0], radius * 0.62, 0.012 * 2);
+    for (let leg = 0; leg < 3; leg++) {
+        const angle = (leg / 3) * Math.PI * 2;
+        mesh.cylinder(
+            'amberBronze',
+            [Math.sin(angle) * radius * 0.8, Math.cos(angle) * radius * 0.8],
+            0.03,
+            [0, 0.02],
+            { segments: 6 },
+        );
+    }
+    for (const side of [-1, 1]) {
+        mesh.torus('amberBronze', [side * (radius + 0.04), 0.7, 0], 0.045, 0.01, { axis: 'x' });
+        rivet(mesh, 'amberBronze', [side * (radius - 0.01), 0.72, 0], 0.016);
+    }
+    for (let lump = 0; lump < 7; lump++) {
+        const turn = lump * 2.4;
+        const reach = radius * 0.35 * ((lump % 3) / 2);
+        mesh.orientedBox(
+            'amberDarkStone',
+            [Math.cos(turn) * reach, 0.72 + (lump % 2) * 0.02, Math.sin(turn) * reach],
+            [0.07, 0.05, 0.06],
+            [lump, turn, 0],
+            0.01,
+        );
+    }
+};
 
 /** A bronze brazier bowl on three legs, cold: a shallow dish heaped with ash and old charcoal. A thing to walk round, not a lamp. */
 export const addBrazier = (context: ChunkContext, placement: PropPlacement, radius = 0.45): void =>
@@ -563,35 +658,6 @@ export const addBrazier = (context: ChunkContext, placement: PropPlacement, radi
             14,
         );
         mesh.sphere('amberFloor', [0, 0.65, 0], radius * 0.6, 7);
-        context.withDetail('brazierFittings', () => {
-            // A bead round the rim, a ring bracing the legs, hoof feet, two ring handles and lumps of old charcoal.
-            band(mesh, 'amberBronze', [0, 0.75, 0], radius - 0.02, 0.015 * 2);
-            band(mesh, 'amberBronze', [0, 0.28, 0], radius * 0.62, 0.012 * 2);
-            for (let leg = 0; leg < 3; leg++) {
-                const angle = (leg / 3) * Math.PI * 2;
-                mesh.cylinder(
-                    'amberBronze',
-                    [Math.sin(angle) * radius * 0.8, Math.cos(angle) * radius * 0.8],
-                    0.03,
-                    [0, 0.02],
-                    { segments: 6 },
-                );
-            }
-            for (const side of [-1, 1]) {
-                mesh.torus('amberBronze', [side * (radius + 0.04), 0.7, 0], 0.045, 0.01, { axis: 'x' });
-                rivet(mesh, 'amberBronze', [side * (radius - 0.01), 0.72, 0], 0.016);
-            }
-            for (let lump = 0; lump < 7; lump++) {
-                const turn = lump * 2.4;
-                const reach = radius * 0.35 * ((lump % 3) / 2);
-                mesh.orientedBox(
-                    'amberDarkStone',
-                    [Math.cos(turn) * reach, 0.72 + (lump % 2) * 0.02, Math.sin(turn) * reach],
-                    [0.07, 0.05, 0.06],
-                    [lump, turn, 0],
-                    0.01,
-                );
-            }
-        });
+        context.withDetail('brazierFittings', () => drawBrazierDetails(context, radius));
         context.addCircleCollider([0, 0], radius + 0.02);
     });

@@ -5,6 +5,24 @@ import type { ChunkContext } from '../ChunkContext';
 /** The cast and sawn stuff a concrete hall's furniture is made of. */
 const castings = ['concrete', 'boardConcrete', 'hallBush', 'hallRibbed'] as const;
 
+/** The finer parts of a lecture row, drawn only where detail allows. */
+const drawLectureRowDetails = (context: ChunkContext, count: number, width: number, half: number): void => {
+    const { mesh } = context;
+    for (let post = 0; post <= count; post++) {
+        const x = -half + post * width;
+        mesh.box('metalDark', [x - 0.012, 0.3, -0.1], [x + 0.012, 0.52, 0.2]);
+        mesh.tube('chrome', [x, 0.52, -0.08], [x, 0.52, 0.2], 0.012, 5);
+    }
+    for (let seat = 0; seat < count; seat++) {
+        const x = -half + (seat + 0.5) * width;
+        mesh.tube('chrome', [x - 0.15, 0.42, -0.1], [x + 0.15, 0.42, -0.1], 0.008, 4);
+        mesh.box('brass', [x - 0.025, 0.8, -0.124], [x + 0.025, 0.84, -0.122]);
+        mesh.box('darkPaint', [x - 0.012, 0.81, -0.126], [x + 0.012, 0.83, -0.1245]);
+    }
+    for (const x of [-half, half]) mesh.box('metalDark', [x - 0.03, 0, -0.1], [x + 0.03, 0.03, 0.1]);
+    mesh.box('rubber', [-half, 0.3, 0.1], [half, 0.318, 0.12]);
+};
+
 /**
  * A row of `count` tip-up seats along x facing +z, fixed to a concrete bench: moulded seats of felt, plastic
  * or plywood, folded or down, and a flap of writing desk on the arm now and then.
@@ -25,21 +43,7 @@ export const addLectureRow = (context: ChunkContext, placement: PropPlacement, c
             if (!folded) context.addSeat([x, 0.42, 0.18], { span: 0 });
             if (random.chance(0.3)) mesh.box('laminate', [x + 0.2, 0.62, 0.0], [x + 0.28, 0.65, 0.4]);
         }
-        context.withDetail('lecture-row', () => {
-            for (let post = 0; post <= count; post++) {
-                const x = -half + post * width;
-                mesh.box('metalDark', [x - 0.012, 0.3, -0.1], [x + 0.012, 0.52, 0.2]);
-                mesh.tube('chrome', [x, 0.52, -0.08], [x, 0.52, 0.2], 0.012, 5);
-            }
-            for (let seat = 0; seat < count; seat++) {
-                const x = -half + (seat + 0.5) * width;
-                mesh.tube('chrome', [x - 0.15, 0.42, -0.1], [x + 0.15, 0.42, -0.1], 0.008, 4);
-                mesh.box('brass', [x - 0.025, 0.8, -0.124], [x + 0.025, 0.84, -0.122]);
-                mesh.box('darkPaint', [x - 0.012, 0.81, -0.126], [x + 0.012, 0.83, -0.1245]);
-            }
-            for (const x of [-half, half]) mesh.box('metalDark', [x - 0.03, 0, -0.1], [x + 0.03, 0.03, 0.1]);
-            mesh.box('rubber', [-half, 0.3, 0.1], [half, 0.318, 0.12]);
-        });
+        context.withDetail('lecture-row', () => drawLectureRowDetails(context, count, width, half));
         context.addBoxCollider({ x0: -half, z0: -0.12, x1: half, z1: 0.05 });
     });
 
@@ -89,6 +93,23 @@ export const addHorseshoeTable = (context: ChunkContext, placement: PropPlacemen
         });
     });
 
+/** The finer parts of a council chair, drawn only where detail allows. */
+const drawCouncilChairDetails = (context: ChunkContext): void => {
+    const { mesh } = context;
+    for (let leg = 0; leg < 5; leg++) {
+        const angle = (leg / 5) * Math.PI * 2;
+        const [x, z] = [Math.sin(angle) * 0.27, Math.cos(angle) * 0.27];
+        mesh.sphere('rubber', [x, 0.03, z], 0.03, 5);
+        mesh.box('metalDark', [x - 0.012, 0.04, z - 0.012], [x + 0.012, 0.08, z + 0.012]);
+    }
+    mesh.cylinder('rubber', [0, 0], 0.046, [0.16, 0.3], { segments: 8 });
+    mesh.cylinder('chrome', [0, 0], 0.05, [0.1, 0.12], { segments: 8 });
+    mesh.box('chrome', [-0.24, 1.15, -0.29], [0.24, 1.17, -0.2]);
+    for (const x of [-0.12, 0.12]) for (const y of [0.75, 0.95]) mesh.sphere('brass', [x, y, -0.195], 0.012, 5);
+    for (const y of [0.65, 0.85, 1.05]) mesh.box('darkPaint', [-0.22, y, -0.1995], [0.22, y + 0.004, -0.1985]);
+    for (const x of [-0.27, 0.27]) mesh.box('chrome', [x - 0.04, 0.5, 0.18], [x + 0.04, 0.52, 0.2]);
+};
+
 /** A council chair on a swivel base, facing +z: a high leather back, arms, five castors. */
 export const addCouncilChair = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
@@ -99,26 +120,7 @@ export const addCouncilChair = (context: ChunkContext, placement: PropPlacement)
             const angle = (leg / 5) * Math.PI * 2;
             mesh.tube('chrome', [0, 0.06, 0], [Math.sin(angle) * 0.27, 0.05, Math.cos(angle) * 0.27], 0.012, 5);
         }
-        context.withDetail(
-            'council-chair',
-            () => {
-                for (let leg = 0; leg < 5; leg++) {
-                    const angle = (leg / 5) * Math.PI * 2;
-                    const [x, z] = [Math.sin(angle) * 0.27, Math.cos(angle) * 0.27];
-                    mesh.sphere('rubber', [x, 0.03, z], 0.03, 5);
-                    mesh.box('metalDark', [x - 0.012, 0.04, z - 0.012], [x + 0.012, 0.08, z + 0.012]);
-                }
-                mesh.cylinder('rubber', [0, 0], 0.046, [0.16, 0.3], { segments: 8 });
-                mesh.cylinder('chrome', [0, 0], 0.05, [0.1, 0.12], { segments: 8 });
-                mesh.box('chrome', [-0.24, 1.15, -0.29], [0.24, 1.17, -0.2]);
-                for (const x of [-0.12, 0.12])
-                    for (const y of [0.75, 0.95]) mesh.sphere('brass', [x, y, -0.195], 0.012, 5);
-                for (const y of [0.65, 0.85, 1.05])
-                    mesh.box('darkPaint', [-0.22, y, -0.1995], [0.22, y + 0.004, -0.1985]);
-                for (const x of [-0.27, 0.27]) mesh.box('chrome', [x - 0.04, 0.5, 0.18], [x + 0.04, 0.52, 0.2]);
-            },
-            true,
-        );
+        context.withDetail('council-chair', () => drawCouncilChairDetails(context), true);
         mesh.roundedBox(cover, [-0.25, 0.4, -0.25], [0.25, 0.5, 0.25], 0.04, 1);
         mesh.roundedBox(cover, [-0.24, 0.5, -0.28], [0.24, 1.15, -0.2], 0.05, 1);
         for (const x of [-0.27, 0.27]) mesh.box('chrome', [x - 0.015, 0.5, -0.2], [x + 0.015, 0.68, 0.2]);
@@ -165,6 +167,41 @@ export const addShowcase = (context: ChunkContext, placement: PropPlacement, mat
         context.addBoxCollider({ x0: -0.45, z0: -0.45, x1: 0.45, z1: 0.45 });
     });
 
+/** The finer parts of a trough, drawn only where detail allows. */
+const drawTroughDetails = (
+    context: ChunkContext,
+    length: number,
+    half: number,
+    cast: 'boardConcrete' | 'concrete' | 'hallBush' | 'hallRibbed',
+    planting: 'bare' | 'grass' | 'hedge' | 'tree',
+): void => {
+    const { mesh } = context;
+    const { random: own } = context;
+    mesh.box(cast, [-half - 0.03, 0, -0.43], [half + 0.03, 0.08, 0.43]);
+    mesh.box(cast, [-half - 0.02, 0.56, -0.42], [half + 0.02, 0.6, 0.42]);
+    for (const x of [-half * 0.5, half * 0.5]) mesh.box('darkPaint', [x - 0.04, 0.05, 0.4], [x + 0.04, 0.09, 0.402]);
+    for (let seam = 1; seam < length; seam++)
+        mesh.box('darkPaint', [-half + seam - 0.003, 0.08, 0.4], [-half + seam + 0.003, 0.56, 0.402]);
+    for (let stone = 0; stone < length * 6; stone++)
+        mesh.sphere(
+            'concrete',
+            [own.range(-half + 0.15, half - 0.15), 0.615, own.range(-0.25, 0.25)],
+            own.range(0.015, 0.035),
+            4,
+        );
+    if (planting === 'grass' || planting === 'bare')
+        for (let blade = 0; blade < length * 4; blade++) {
+            const x = own.range(-half + 0.2, half - 0.2);
+            mesh.tube(
+                'leaf',
+                [x, 0.6, own.range(-0.25, 0.25)],
+                [x + own.range(-0.1, 0.1), 0.6 + own.range(0.1, 0.3), own.range(-0.28, 0.28)],
+                0.005,
+                3,
+            );
+        }
+};
+
 /** A concrete planter trough `length` along x: a long cast box with a lip, planted with grass, a hedge or a single bare tree. */
 export const addTrough = (context: ChunkContext, placement: PropPlacement, length = 3): void =>
     context.withFrame(placement, () => {
@@ -188,36 +225,47 @@ export const addTrough = (context: ChunkContext, placement: PropPlacement, lengt
             mesh.tube('teak', [0, 0.6, 0], [0.05, 2.2, 0], 0.05, 6);
             mesh.sphere('leaf', [0.05, 2.5, 0], 0.65, 8);
         }
-        context.withDetail('trough', () => {
-            const { random: own } = context;
-            mesh.box(cast, [-half - 0.03, 0, -0.43], [half + 0.03, 0.08, 0.43]);
-            mesh.box(cast, [-half - 0.02, 0.56, -0.42], [half + 0.02, 0.6, 0.42]);
-            for (const x of [-half * 0.5, half * 0.5])
-                mesh.box('darkPaint', [x - 0.04, 0.05, 0.4], [x + 0.04, 0.09, 0.402]);
-            for (let seam = 1; seam < length; seam++)
-                mesh.box('darkPaint', [-half + seam - 0.003, 0.08, 0.4], [-half + seam + 0.003, 0.56, 0.402]);
-            for (let stone = 0; stone < length * 6; stone++)
-                mesh.sphere(
-                    'concrete',
-                    [own.range(-half + 0.15, half - 0.15), 0.615, own.range(-0.25, 0.25)],
-                    own.range(0.015, 0.035),
-                    4,
-                );
-            if (planting === 'grass' || planting === 'bare')
-                for (let blade = 0; blade < length * 4; blade++) {
-                    const x = own.range(-half + 0.2, half - 0.2);
-                    mesh.tube(
-                        'leaf',
-                        [x, 0.6, own.range(-0.25, 0.25)],
-                        [x + own.range(-0.1, 0.1), 0.6 + own.range(0.1, 0.3), own.range(-0.28, 0.28)],
-                        0.005,
-                        3,
-                    );
-                }
-        });
+        context.withDetail('trough', () => drawTroughDetails(context, length, half, cast, planting));
         context.addBoxCollider({ x0: -half, z0: -0.4, x1: half, z1: 0.4 });
         context.addSurface({ x0: -half, z0: -0.4, x1: half, z1: 0.4 }, 0.6, 'seat');
     });
+
+/** The finer parts of a notice board, drawn only where detail allows. */
+const drawNoticeBoardDetails = (context: ChunkContext): void => {
+    const { mesh } = context;
+    const { random: own } = context;
+    for (const x of [-0.7, 0.7]) {
+        mesh.sphere('metalDark', [x, 2.12, 0], 0.04, 6);
+        mesh.box('metalDark', [x - 0.06, 0, -0.06], [x + 0.06, 0.02, 0.06]);
+    }
+    mesh.box('brass', [-0.3, 1.9, 0.04], [0.3, 1.97, 0.05]);
+    mesh.box('darkPaint', [-0.25, 1.925, 0.05], [0.25, 1.94, 0.0505]);
+    for (const [x, y] of [
+        [-0.74, 0.93],
+        [0.74, 0.93],
+        [-0.74, 1.87],
+        [0.74, 1.87],
+    ] as const)
+        mesh.sphere('chrome', [x, y, 0.045], 0.01, 4);
+    for (let sheet = 0; sheet < own.integer(3, 6); sheet++) {
+        const [x, y] = [own.range(-0.6, 0.6), own.range(1.05, 1.75)];
+        const tilt = own.range(-0.15, 0.15);
+        mesh.orientedBox(
+            own.pick(['plasticWhite', 'plasticYellow', 'plasticBeige'] as const),
+            [x, y, 0.056],
+            [0.18, 0.24, 0.004],
+            [0, 0, tilt],
+        );
+        for (let line = 0; line < 4; line++)
+            mesh.orientedBox(
+                'darkPaint',
+                [x - Math.sin(tilt) * (0.08 - line * 0.045), y + Math.cos(tilt) * (0.08 - line * 0.045), 0.0585],
+                [0.13, 0.008, 0.002],
+                [0, 0, tilt],
+            );
+        mesh.sphere(own.pick(['plasticRed', 'toyBlue', 'brass'] as const), [x, y + 0.1, 0.062], 0.009, 4);
+    }
+};
 
 /** A noticeboard on two posts, facing +z: cork under a frame, papers pinned in drifts, most of them curled or fallen. */
 export const addNoticeBoard = (context: ChunkContext, placement: PropPlacement): void =>
@@ -233,50 +281,33 @@ export const addNoticeBoard = (context: ChunkContext, placement: PropPlacement):
                 [0.14, 0.2, 0.004],
                 [0, 0, random.range(-0.3, 0.3)],
             );
-        context.withDetail(
-            'noticeboard',
-            () => {
-                const { random: own } = context;
-                for (const x of [-0.7, 0.7]) {
-                    mesh.sphere('metalDark', [x, 2.12, 0], 0.04, 6);
-                    mesh.box('metalDark', [x - 0.06, 0, -0.06], [x + 0.06, 0.02, 0.06]);
-                }
-                mesh.box('brass', [-0.3, 1.9, 0.04], [0.3, 1.97, 0.05]);
-                mesh.box('darkPaint', [-0.25, 1.925, 0.05], [0.25, 1.94, 0.0505]);
-                for (const [x, y] of [
-                    [-0.74, 0.93],
-                    [0.74, 0.93],
-                    [-0.74, 1.87],
-                    [0.74, 1.87],
-                ] as const)
-                    mesh.sphere('chrome', [x, y, 0.045], 0.01, 4);
-                for (let sheet = 0; sheet < own.integer(3, 6); sheet++) {
-                    const [x, y] = [own.range(-0.6, 0.6), own.range(1.05, 1.75)];
-                    const tilt = own.range(-0.15, 0.15);
-                    mesh.orientedBox(
-                        own.pick(['plasticWhite', 'plasticYellow', 'plasticBeige'] as const),
-                        [x, y, 0.056],
-                        [0.18, 0.24, 0.004],
-                        [0, 0, tilt],
-                    );
-                    for (let line = 0; line < 4; line++)
-                        mesh.orientedBox(
-                            'darkPaint',
-                            [
-                                x - Math.sin(tilt) * (0.08 - line * 0.045),
-                                y + Math.cos(tilt) * (0.08 - line * 0.045),
-                                0.0585,
-                            ],
-                            [0.13, 0.008, 0.002],
-                            [0, 0, tilt],
-                        );
-                    mesh.sphere(own.pick(['plasticRed', 'toyBlue', 'brass'] as const), [x, y + 0.1, 0.062], 0.009, 4);
-                }
-            },
-            true,
-        );
+        context.withDetail('noticeboard', () => drawNoticeBoardDetails(context), true);
         context.addBoxCollider({ x0: -0.78, z0: -0.05, x1: 0.78, z1: 0.06 });
     });
+
+/** The finer parts of an ash stand, drawn only where detail allows. */
+const drawAshStandDetails = (context: ChunkContext, height: number, metal: 'bronze' | 'chrome' | 'metalDark'): void => {
+    const { mesh } = context;
+    const { random: own } = context;
+    mesh.cylinder(metal, [0, 0], 0.18, [height - 0.205, height - 0.19], { segments: 12 });
+    mesh.cylinder(metal, [0, 0], 0.18, [height - 0.02, height + 0.01], { topRadius: 0.17, segments: 12 });
+    mesh.cylinder(metal, [0, 0], 0.172, [height * 0.55 - 0.01, height * 0.55 + 0.01], { segments: 12 });
+    mesh.cylinder('concrete', [0, 0], 0.17, [0.04, 0.08], { topRadius: 0.12, segments: 10 });
+    mesh.cylinder('sand', [0, 0], 0.1, [height, height + 0.03], { topRadius: 0.05, segments: 10 });
+    for (let butt = 0; butt < own.integer(2, 6); butt++) {
+        const angle = own.range(0, Math.PI * 2);
+        const reach = own.range(0.02, 0.1);
+        const [x, z] = [Math.cos(angle) * reach, Math.sin(angle) * reach];
+        mesh.tube(
+            'plasticBeige',
+            [x, height + 0.02, z],
+            [x + own.range(-0.03, 0.03), height + 0.03, z + own.range(-0.03, 0.03)],
+            0.004,
+            3,
+        );
+    }
+    for (const x of [-0.17, 0.17]) mesh.sphere('chrome', [x, height - 0.1, 0], 0.016, 5);
+};
 
 /** A bronze or iron ash urn on a ring of stone, `height` tall, such as stands at a hall's door: a drum of dark metal with a rim of sand. */
 export const addAshStand = (context: ChunkContext, placement: PropPlacement, height = 0.9): void =>
@@ -287,31 +318,7 @@ export const addAshStand = (context: ChunkContext, placement: PropPlacement, hei
         mesh.cylinder('concrete', [0, 0], 0.2, [0, 0.04], { segments: 10 });
         mesh.cylinder(metal, [0, 0], 0.17, [height - 0.2, height], { segments: 12 });
         mesh.cylinder('sand', [0, 0], 0.14, [height, height + 0.005], { segments: 12 });
-        context.withDetail(
-            'ash-stand',
-            () => {
-                const { random: own } = context;
-                mesh.cylinder(metal, [0, 0], 0.18, [height - 0.205, height - 0.19], { segments: 12 });
-                mesh.cylinder(metal, [0, 0], 0.18, [height - 0.02, height + 0.01], { topRadius: 0.17, segments: 12 });
-                mesh.cylinder(metal, [0, 0], 0.172, [height * 0.55 - 0.01, height * 0.55 + 0.01], { segments: 12 });
-                mesh.cylinder('concrete', [0, 0], 0.17, [0.04, 0.08], { topRadius: 0.12, segments: 10 });
-                mesh.cylinder('sand', [0, 0], 0.1, [height, height + 0.03], { topRadius: 0.05, segments: 10 });
-                for (let butt = 0; butt < own.integer(2, 6); butt++) {
-                    const angle = own.range(0, Math.PI * 2);
-                    const reach = own.range(0.02, 0.1);
-                    const [x, z] = [Math.cos(angle) * reach, Math.sin(angle) * reach];
-                    mesh.tube(
-                        'plasticBeige',
-                        [x, height + 0.02, z],
-                        [x + own.range(-0.03, 0.03), height + 0.03, z + own.range(-0.03, 0.03)],
-                        0.004,
-                        3,
-                    );
-                }
-                for (const x of [-0.17, 0.17]) mesh.sphere('chrome', [x, height - 0.1, 0], 0.016, 5);
-            },
-            true,
-        );
+        context.withDetail('ash-stand', () => drawAshStandDetails(context, height, metal), true);
         context.addCircleCollider([0, 0], 0.2);
     });
 
