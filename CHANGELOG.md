@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 20 December 2026, 16:33
+
+- Carry the fairs from day into night: a park the birches have grown through, a night fair in neon or old carnival bulbs, and one under a vast roof, with a carnival gate, a fun house, a freak show and a waltzer
+- Show the new places in the gallery of the title card, each photographed once its title has faded
+- Make hell close and rugged, its lava bright and brim-full, its damned black and agonised, and fill the clubs with black dancers, glaring lasers on mirror-black floors and a beat heard from afar
+- Draw pools freehand as often as boxed: ends rounded off, round bays, kidneys and hourglasses with a little bridge over the waist, and let puddles spread in wandering blobs
+
 ## 20 December 2026, 15:52
 
 - Let the sun's shadows reach the far walls of a hall and the heights of the megastructure, so distant walls no longer shine as if nothing stood over them
