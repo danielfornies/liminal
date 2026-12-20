@@ -4,6 +4,20 @@ What changed in the game with each update of the live site, newest first.
 
 ## 20 December 2026, 15:10
 
+- New places to dream of: a gothic cathedral of naves, chapels and cloisters, its catacombs of graves,
+  ossuaries and flooded crypts, an old cemetery round a ruined abbey, and golden spires climbing above
+  them. Deep below the caves lies hell, with rivers of lava, cages and fire pits, and somewhere a nightclub
+  never closes, its lasers, strobes and dancing statues throbbing with techno now and then.
+- The hotel has guest rooms with en-suites, suites, floors of apartments, a penthouse and staff quarters.
+- Two new kinds of dream on the title card walk through them: Holy Ground, from the graves down into hell
+  or up into the spires, and After Hours, through the clubs and the streets outside.
+- The walls of the baths, the sauna, the offices, the hotel, the palace, the shops, the back-of-house, the
+  car park, the sewers and the megastructure hold three times as many kinds of thing: barometers,
+  tapestries, lifebuoys, first-aid boxes, hose reels, time clocks, dartboards, station and cuckoo clocks,
+  sunburst mirrors and more, most in several forms.
+- They hang as people hang them: over a sideboard or a bed, a mirror between two sconces, a cluster of
+  photographs, a row of plates, a phone beside its calendar. Some hang crooked, and in neglected places
+  frames are left leaning against the wall on the floor.
 - Every place now has sounds of its own, near and far. Fountains and spouts splash, saunas' stoves hiss,
   machines and boilers hum, server racks whir, clocks tick, bees drone over their hives, frogs call from the
   reeds, bats rustle in caves and telephones ring. Far off you hear what suits the place: traffic in the
