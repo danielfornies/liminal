@@ -33,8 +33,8 @@ describe('the club beat', () => {
         expect(Math.max(...samples)).toBe(1);
         expect(Math.min(...samples)).toBe(0);
         const heard = samples.filter((presence) => presence > 0).length / samples.length;
-        expect(heard).toBeGreaterThan(0.15);
-        expect(heard).toBeLessThan(0.6);
+        expect(heard).toBeGreaterThan(0.4);
+        expect(heard).toBeLessThan(0.85);
         expect(samples.every((presence) => presence >= 0 && presence <= 1)).toBe(true);
     });
 

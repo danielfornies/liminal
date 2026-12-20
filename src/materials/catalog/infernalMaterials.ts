@@ -13,8 +13,10 @@ const textures = {
     sulphur: recipe(() =>
         caveRockTexture({ seed: 9703, color: hex('#7a6a2a'), stain: hex('#3a2a14'), wetness: 0.05, pits: 0.5 }),
     ),
-    floor: recipe(() => gravelTexture({ seed: 9704, color: hex('#2a2422') })),
-    ash: recipe(() => gravelTexture({ seed: 9705, color: hex('#4a4644') })),
+    floor: recipe(() =>
+        caveRockTexture({ seed: 9704, color: hex('#1a1514'), stain: hex('#3a1408'), wetness: 0.04, pits: 1 }),
+    ),
+    ash: recipe(() => gravelTexture({ seed: 9705, color: hex('#2e2a29') })),
 };
 
 /** Hell's black basalt, its lava and its embers, and the iron and bone left lying about. */
@@ -22,20 +24,24 @@ export const infernalMaterials = {
     hellBasalt: { kind: 'standard', textures: textures.basalt, repeatMeters: [3.2, 3.2], normalScale: 1.7 },
     hellBasaltRed: { kind: 'standard', textures: textures.basaltRed, repeatMeters: [3.2, 3.2], normalScale: 1.6 },
     hellSulphur: { kind: 'standard', textures: textures.sulphur, repeatMeters: [3.2, 3.2], normalScale: 1.5 },
+    /** The floor of hell: black basalt pitted and scorched, the crust over the lava. */
     hellFloor: {
         kind: 'standard',
         textures: textures.floor,
-        repeatMeters: [2.2, 2.2],
+        repeatMeters: [2.6, 2.6],
+        normalScale: 1.5,
         footstep: 'gravel',
     },
     hellAsh: { kind: 'standard', textures: textures.ash, repeatMeters: [2.2, 2.2], footstep: 'gravel' },
     /** Iron gone black and scaled in the heat. */
     hellIron: plain('#241d1a', 0.62, 0.75),
     hellBone: plain('#8a7e68', 0.8),
+    /** Black stone worn smooth, that the damned are cut from: the fire shines along it. */
+    hellStatue: plain('#070505', 0.3),
     /** Lava creeping along a channel: molten veins in a dark crust, drifting. */
-    lava: { kind: 'emissive', color: '#ff5a14', luminance: 3.4, lava: 'pool' },
+    lava: { kind: 'emissive', color: '#ff5a14', luminance: 4.4, lava: 'pool' },
     /** Lava pouring down a wall. */
-    lavaFall: { kind: 'emissive', color: '#ff5a14', luminance: 3.4, lava: 'fall' },
+    lavaFall: { kind: 'emissive', color: '#ff6a1a', luminance: 5, lava: 'fall' },
     /** A seam of glowing rock in a wall or the floor's edge: only the heat shows through. */
     lavaSeam: glow('#ff3a0a', 3),
     /** A fire's flames, drawn as a flickering lump of light. */

@@ -186,19 +186,23 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
   - A ruined abbey, roofless, with empty pointed windows, a ragged arcade and ivy; a wayside chapel whose roof
     is all rafters, its pews still in rows; and a family vault whose stair winds down into the dark.
 - **Hell** (`hell.ts`, family `underworld`, a pocket of the `depths`): below the deepest caves, where the rock
-  burns. It is hollowed out as the caves are, and goes down three storeys for every room in.
-  - Lava runs in a channel a body's length below the floor, lipped in basalt and crossed by a bridge of rock or
-    of iron hung on chains. It lies in a lake round black islets, and pours down a wall into a pool. An abyss
-    with a red glow far down it is crossed on chains. The lava creeps and glows (`materials/nodes/lava.ts`),
-    always below a lip or behind rock, never where you can walk into it.
+  burns. It is hollowed out as the caves are, its rock folded into crags overhead, and goes down three storeys
+  for every room in. Most rooms are low and close; now and then one opens into a vast hall of lava.
+  - Lava runs brim-full in a channel just below the floor, lipped in basalt and crossed by a bridge of rock or
+    of iron hung on chains. It lies in a lake round black islets, pours down a wall into a pool, and glows in
+    cracks across the crust. An abyss with a red glow far down it is crossed on chains. The lava creeps and
+    glows bright (`materials/nodes/lava.ts`), always behind a lip or a parapet, never where you can walk into it.
+  - Black statues of the damned, thin and ribbed, clawed and gaping, writhe, scream and claw upward; others are
+    sunk to the chest in the walls, and thorns of basalt rake out of the rock overhead (`props/hellProps.ts`).
   - A hall of cages hung on chains, racks of spikes and hooks; a hall of fire pits nobody tends; a great iron
-    gate with a red crack between its leaves, and grey figures sunk in the walls reaching out.
+    gate with a red crack between its leaves and a giant of the damned either side; a warren of low burrows;
+    and an inferno, a hall lost in smoke above a broad river of lava with a colossus beside it.
   - A hot squeeze a shoulder's width wide; the descent, a shaft ringed with fires whose stair winds down past
     lava far below; and a slope of slag banked into a stair up to a ledge.
 - **Nightclub** (`club.ts`, `clubHalls.ts`, family `nightlife`, a pocket of the city and the sprawl, kin to the
   arcade and the back alleys): a club that never closes and has no one in it, done out in black paint, raw
-  brick and slab, or plum velvet. Its beat comes on for a minute or two now and then and goes quiet again: a
-  dull thud through the walls of its small rooms, loud in its halls (`design/nightlifeBeat.ts`). The light
+  brick and slab, or plum velvet. Its beat plays for minutes at a time and rests a little: a distant thud
+  through the walls of its small rooms, loud in its halls (`design/nightlifeBeat.ts`). The light
   moves by steps: strobes that chase, lasers that sweep, tiles and panels that wander through colours.
   - Tight rooms: a black corridor with a coat check, a store and a smokers' room off it, a red light over every
     door; a narrow strobe corridor of identical doors; the toilets, with ultraviolet tags on the walls; booths
@@ -207,8 +211,9 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
   - Huge halls rising 8 to 11 m into smoke: a warehouse rave under trusses of moving heads; the main room, with
     a DJ's island stage, a floor of lit tiles, a mirror ball, an LED wall and a mezzanine; a laser hall of
     crossing fans of green, red, violet and cyan; and a packed floor of dancers under chasing strobes.
-  - The crowds are pale plaster dancers frozen mid-move, arms up and heads back, turned every way
-    (`props/figures.ts`, `props/clubProps.ts`). They murmur like a crowd far off, as statues do.
+  - The crowds are black lacquered dancers frozen mid-move, arms up and heads back, turned every way, the
+    lasers caught in their gloss (`props/figures.ts`, `props/clubProps.ts`). They murmur like a crowd far off,
+    as statues do. The floors are polished black and mirror the beams.
 
 ## Rooms of every place
 

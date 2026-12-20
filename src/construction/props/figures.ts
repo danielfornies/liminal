@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { smoothstep } from '../../shared/math';
 import type { SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
@@ -8,10 +9,12 @@ import {
     capsule,
     displace,
     ellipsoid,
+    intersect,
     roundBox,
     roundCone,
     type Solid,
     smoothUnion,
+    sphere,
     subtract,
     torus,
     valueNoise,
@@ -56,7 +59,10 @@ export type FigurePose =
     | 'dancingUp'
     | 'dancingSway'
     | 'dancingTwist'
-    | 'dancingHands';
+    | 'dancingHands'
+    | 'writhing'
+    | 'screaming'
+    | 'clawingUp';
 
 const mirrored = ([x, y, z]: Vec3): Vec3 => [-x, y, z];
 
@@ -335,6 +341,75 @@ const skeletons: Record<FigurePose, Skeleton> = {
             [0.2, 0.08, 0.04],
         ]),
     },
+    writhing: {
+        pelvis: [0, 0.9, 0.04],
+        neck: [0, 1.38, -0.1],
+        head: [0, 1.49, -0.17],
+        crown: [0, 0.6, -0.8],
+        arms: [
+            [
+                [-0.19, 1.34, -0.08],
+                [-0.42, 1.5, -0.06],
+                [-0.52, 1.78, 0.06],
+            ],
+            [
+                [0.19, 1.34, -0.08],
+                [0.36, 1.6, 0],
+                [0.3, 1.88, 0.12],
+            ],
+        ],
+        legs: [
+            [
+                [-0.1, 0.88, 0.04],
+                [-0.14, 0.48, 0.18],
+                [-0.2, 0.08, -0.06],
+            ],
+            [
+                [0.1, 0.88, 0.04],
+                [0.16, 0.5, 0.22],
+                [0.18, 0.08, 0.02],
+            ],
+        ],
+    },
+    screaming: {
+        pelvis: [0, 0.92, -0.04],
+        neck: [0, 1.36, 0.14],
+        head: [0, 1.46, 0.24],
+        crown: [0, 0.85, 0.55],
+        arms: pair([
+            [0.19, 1.32, 0.1],
+            [0.36, 1.4, 0.3],
+            [0.13, 1.52, 0.25],
+        ]),
+        legs: pair([
+            [0.11, 0.9, -0.04],
+            [0.17, 0.5, 0.13],
+            [0.19, 0.08, -0.02],
+        ]),
+    },
+    clawingUp: {
+        pelvis: [0, 0.6, -0.02],
+        neck: [0, 1.06, 0.02],
+        head: [0, 1.17, -0.01],
+        crown: [0, 1, -0.6],
+        arms: [
+            [
+                [-0.18, 1.02, 0.02],
+                [-0.27, 0.7, 0.22],
+                [-0.24, 0.34, 0.4],
+            ],
+            [
+                [0.18, 1.02, 0.02],
+                [0.24, 1.38, 0.1],
+                [0.27, 1.74, 0.17],
+            ],
+        ],
+        legs: pair([
+            [0.1, 0.57, -0.02],
+            [0.12, 0.07, 0.06],
+            [0.12, 0.08, -0.4],
+        ]),
+    },
 };
 
 /** Floor each pose stands on, `[x, z, radius]` circles, for its colliders. */
@@ -357,6 +432,9 @@ const footprints: Record<FigurePose, [number, number, number][]> = {
     dancingSway: [[0.08, 0, 0.34]],
     dancingTwist: [[-0.1, 0.03, 0.4]],
     dancingHands: [[0, 0.05, 0.34]],
+    writhing: [[0, 0.03, 0.38]],
+    screaming: [[0, 0.05, 0.34]],
+    clawingUp: [[0, -0.05, 0.38]],
 };
 
 /** How tall each pose stands, for fitting under a ceiling. */
@@ -379,6 +457,9 @@ export const figureHeight: Record<FigurePose, number> = {
     dancingSway: 1.92,
     dancingTwist: 1.82,
     dancingHands: 1.88,
+    writhing: 1.98,
+    screaming: 1.6,
+    clawingUp: 1.9,
 };
 
 export const lerp3 = (a: Vec3, b: Vec3, t: number): Vec3 => [
@@ -406,8 +487,8 @@ export const unit = (v: Vec3): Vec3 => {
 
 /**
  * How a sculptor saw the figure. `classical` is a body as it is; the rest are a dream of one: drawn out
- * thin and tall, bored through with holes, melting into a pool, with arms fanned out like a goddess's, or
- * a smooth egg where the head should be.
+ * thin and tall, bored through with holes, melting into a pool, with arms fanned out like a goddess's, a
+ * smooth egg where the head should be, or `tormented`, starved to the ribs, clawed and screaming.
  */
 export type FigureStyle =
     | 'classical'
@@ -418,7 +499,8 @@ export type FigureStyle =
     | 'eggHead'
     | 'giantHands'
     | 'headless'
-    | 'stackedHeads';
+    | 'stackedHeads'
+    | 'tormented';
 
 /** How a body is built: a slight frame, an ordinary one, a broad one. */
 export type FigureBuild = 'slight' | 'average' | 'broad';
@@ -436,6 +518,7 @@ const styleStretch: Record<FigureStyle, number> = {
     giantHands: 1,
     headless: 1,
     stackedHeads: 1,
+    tormented: 1.06,
 };
 
 /** How tall a figure in `pose` stands in `style`, for fitting under a ceiling. */
@@ -518,6 +601,54 @@ const limbSolid = ([root, joint, end]: Limb, radii: Vec3, isLeg: boolean, handSi
     return smoothUnion(0.035, ...parts);
 };
 
+/** Four long fingers hooked from the wrist of `arm` like claws, spreading as they go. */
+const clawsOf = ([, joint, end]: Limb): Solid[] => {
+    const along = unit(minus(end, joint));
+    const across = unit(cross(along, Math.abs(along[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
+    const curl = cross(across, along);
+    const palm = plus(end, times(along, 0.07));
+    return [-1.5, -0.5, 0.5, 1.5].map((finger) => {
+        const root = plus(palm, times(across, finger * 0.022));
+        const knuckle = plus(root, plus(times(along, 0.08), times(across, finger * 0.016)));
+        const tip = plus(knuckle, plus(times(along, 0.07 - Math.abs(finger) * 0.01), times(curl, 0.04)));
+        return smoothUnion(0.008, roundCone(root, knuckle, 0.014, 0.01), roundCone(knuckle, tip, 0.01, 0.003));
+    });
+};
+
+/**
+ * A body starved and in agony, over `solid`: hooked claws at its wrists, ribs standing out over a sunken
+ * belly, sinews drawn tight under lumpy skin, its mouth torn open in a scream and its eyes hollow.
+ */
+const tormentedSolid = (solid: Solid, body: Skeleton, arms: readonly Limb[]): Solid => {
+    const spine = minus(body.neck, body.pelvis);
+    const spineLength = Math.hypot(...spine);
+    const upSpine = unit(spine);
+    const crown = unit(body.crown);
+    const forward = unit(minus([0, 0, 1], times(crown, crown[2])));
+    const right = cross(crown, forward);
+    const face = (x: number, y: number, z: number): Vec3 =>
+        plus(body.head, plus(times(right, x), plus(times(crown, y), times(forward, z))));
+    const ribbed = displace(
+        smoothUnion(0.012, solid, ...arms.flatMap(clawsOf)),
+        (x, y, z) => {
+            const offset = minus([x, y, z], body.pelvis);
+            const share = (offset[0] * upSpine[0] + offset[1] * upSpine[1] + offset[2] * upSpine[2]) / spineLength;
+            const ribs = smoothstep(0.42, 0.5, share) * smoothstep(0.88, 0.78, share) * Math.max(0, 0.12 - Math.abs(x));
+            const skin = valueNoise(x * 11, y * 11, z * 11) * 0.006 + valueNoise(x * 4, y * 4, z * 4) * 0.01;
+            return ribs * 0.12 * Math.sin((share * spineLength * Math.PI * 2) / 0.08) - 0.006 + skin;
+        },
+        0.03,
+    );
+    const belly = ellipsoid(
+        plus(lerp3(body.pelvis, body.neck, 0.28), times(forward, 0.14)),
+        [0.12, 0.1, 0.06],
+        upSpine,
+    );
+    const mouth = ellipsoid(face(0, -0.05, 0.1), [0.03, 0.052, 0.06], crown);
+    const eyes = [-1, 1].map((side) => sphere(face(side * 0.034, 0.028, 0.085), 0.024));
+    return subtract(subtract(ribbed, belly, 0.05), smoothUnion(0, mouth, ...eyes), 0.012);
+};
+
 /**
  * The body of a figure in `pose` and `style`, life size, as a distance field: torso, neck and head, arms
  * and legs melted into one surface the way a carving is all one stone.
@@ -525,7 +656,7 @@ const limbSolid = ([root, joint, end]: Limb, radii: Vec3, isLeg: boolean, handSi
 const figureSolid = (pose: FigurePose, style: FigureStyle, build: FigureBuild = 'average'): Solid => {
     const stretch = styleStretch[style];
     const body = stretched(skeletons[pose], stretch);
-    const thin = (style === 'elongated' ? 0.74 : 1) * buildGirth[build];
+    const thin = (style === 'elongated' ? 0.74 : style === 'tormented' ? 0.8 : 1) * buildGirth[build];
     const spine = unit(minus(body.neck, body.pelvis));
     const torso = smoothUnion(
         0.07,
@@ -548,7 +679,12 @@ const figureSolid = (pose: FigurePose, style: FigureStyle, build: FigureBuild = 
         });
     const limbs = [
         ...arms.map((arm) =>
-            limbSolid(arm, [0.058 * thin, 0.046 * thin, 0.034 * thin], false, style === 'giantHands' ? 2.6 : 1),
+            limbSolid(
+                arm,
+                [0.058 * thin, 0.046 * thin, 0.034 * thin],
+                false,
+                style === 'giantHands' ? 2.6 : style === 'tormented' ? 0.8 : 1,
+            ),
         ),
         ...body.legs.map((leg) => limbSolid(leg, [0.096 * thin, 0.062 * thin, 0.04 * thin], true)),
     ];
@@ -585,14 +721,23 @@ const figureSolid = (pose: FigurePose, style: FigureStyle, build: FigureBuild = 
             0.06,
         );
     }
+    if (style === 'tormented') solid = tormentedSolid(solid, body, arms);
     return solid;
 };
 
 /** Cube sizes figures are meshed with, by how big they stand: life size, crowds, giants. */
 const figureCells = [0.036, 0.025, 0.02, 0.017];
 
-/** The cube size of a figure in a crowd, which a crowd's many figures can only afford coarse. */
-const coarseFigureCell = 0.058;
+/** The cube size a tormented figure needs, for its ribs, claws and open mouth to show. */
+const tormentedCell = 0.028;
+
+/**
+ * How a crowd's many figures are meshed, which they can only afford coarse: a `loose` crowd a little finer
+ * than a `packed` one shoulder to shoulder.
+ */
+export type FigureCrowd = 'loose' | 'packed';
+
+const crowdCells: Record<FigureCrowd, number> = { loose: 0.046, packed: 0.058 };
 
 /** The body of a figure in `pose`, without colliders. A big frame gets a finer mesh, to stay smooth up close. */
 export const drawFigure = (
@@ -602,14 +747,24 @@ export const drawFigure = (
     style: FigureStyle = 'classical',
     decay?: Decay,
     build: FigureBuild = 'average',
-    coarse = false,
+    crowd?: FigureCrowd,
 ): void => {
     const scale = mesh.frameScale;
-    const cell = coarse ? coarseFigureCell : figureCells[scale > 3.5 ? 3 : scale > 2.2 ? 2 : scale > 1.3 ? 1 : 0];
+    const sized = figureCells[scale > 3.5 ? 3 : scale > 2.2 ? 2 : scale > 1.3 ? 1 : 0];
+    const cell = crowd ? crowdCells[crowd] : style === 'tormented' ? tormentedCell : sized;
     const named = build === 'average' ? `figure:${pose}:${style}` : `figure:${pose}:${style}:${build}`;
-    const name = coarse ? `${named}:coarse` : named;
+    const name = crowd ? `${named}:${crowd}` : named;
     drawDecayed(mesh, material, name, cell, () => figureSolid(pose, style, build), decay);
 };
+
+/**
+ * As much of a tormented figure in `pose` as strains out of a wall it is sunk in: from the hips up and the
+ * front of it, the rest left in the rock. It faces +z, with its back a little behind its origin.
+ */
+export const drawSunkFigure = (mesh: MeshBatcher, pose: FigurePose, material: MaterialKey): void =>
+    mesh.sculpture(material, `figure:${pose}:tormented:sunk`, tormentedCell, () =>
+        intersect(figureSolid(pose, 'tormented', 'slight'), roundBox([0, 1.6, 0.6], [1.2, 0.85, 0.75])),
+    );
 
 /**
  * A decay for a figure in `pose`, drawn from `random`: up from somewhere about the waist, so the body
@@ -774,7 +929,7 @@ export const addFigure = (
         build?: FigureBuild;
         outfit?: FigureOutfit;
         /** Meshed coarsely, as the figures of a crowd are. */
-        coarse?: boolean;
+        crowd?: FigureCrowd;
     },
 ): void =>
     context.withFrame(placement, () => {
@@ -786,7 +941,7 @@ export const addFigure = (
         context.mesh.withFrame(
             { position: [0, 0], turns: 0, pose: { scale: height } },
             () => {
-                drawFigure(context.mesh, options.pose, options.material, style, options.decay, build, options.coarse);
+                drawFigure(context.mesh, options.pose, options.material, style, options.decay, build, options.crowd);
                 drawOutfit(context.mesh, options.material, options.pose, outfit);
             },
             0,

@@ -10,7 +10,7 @@ import { addNeonTube } from '../elements/fittings';
 import { addGlow } from '../elements/lighting';
 import type { SlotInput } from '../MeshBatcher';
 import type { Quad } from '../quads';
-import { addFigure, type FigurePose } from './figures';
+import { addFigure, type FigureCrowd, type FigurePose } from './figures';
 
 /**
  * The club's lights and sound rigs, its dancers, its DJ's table and its ropes. The lights that move do so
@@ -39,6 +39,14 @@ export const clubBlink = (step: number, steps: number, periodSeconds: number, du
 
 export const laserMaterials = ['laserGreen', 'laserRed', 'laserViolet', 'laserCyan'] as const;
 export type LaserMaterial = (typeof laserMaterials)[number];
+
+/** The glowing point each colour of laser burns where it lands, and in its projector's lens. */
+const laserSpots = {
+    laserGreen: 'laserGreenSpot',
+    laserRed: 'laserRedSpot',
+    laserViolet: 'laserVioletSpot',
+    laserCyan: 'laserCyanSpot',
+} as const satisfies Record<LaserMaterial, MaterialKey>;
 
 const subtract = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a: Vec3, b: Vec3): Vec3 => [
@@ -139,7 +147,8 @@ export type LaserFan = {
 
 /**
  * A fan of lasers from a projector at `origin`: each beam is lit in turn, a step behind the one beside it,
- * so a point of light seems to sweep across the haze. They stop at the walls and the floor.
+ * so a point of light seems to sweep across the haze. They stop at the walls and the floor, burning a point
+ * of their colour there, and the haze glares round them, widening as they go.
  */
 export const addLaserFan = (context: ChunkContext, fan: LaserFan): void => {
     const steps = fan.steps ?? 6;
@@ -162,9 +171,18 @@ export const addLaserFan = (context: ChunkContext, fan: LaserFan): void => {
         const reach = reachInRoom(context, fan.origin, direction, fan.reach ?? 22);
         const to: Vec3 = [ox + direction[0] * reach, oy + direction[1] * reach, oz + direction[2] * reach];
         const animation = clubBlink(beam, steps, period, Math.min(0.85, 1.7 / steps));
-        addBeam(context, fan.origin, to, [0.014, 0.014], { material: fan.material, animation });
+        addBeam(
+            context,
+            fan.origin,
+            to,
+            [0.02, 0.02 + reach * 0.003],
+            { material: fan.material, animation },
+            { fade: 0.75 },
+        );
+        context.mesh.sphere({ material: laserSpots[fan.material], animation }, to, 0.025, 6);
     }
     context.mesh.box('metalDark', [ox - 0.12, oy - 0.08, oz - 0.12], [ox + 0.12, oy + 0.08, oz + 0.12]);
+    context.mesh.sphere(laserSpots[fan.material], [ox, oy, oz], 0.1, 8);
 };
 
 /**
@@ -486,9 +504,16 @@ export const addSmokeBank = (context: ChunkContext, rect: Rect, heights: readonl
     });
 };
 
-/** A dancer cast in pale plaster, frozen mid-move: a pose from the floor's few, turned any way. */
-export const addDancer = (context: ChunkContext, placement: PropPlacement, pose: FigurePose): void =>
-    addFigure(context, placement, { pose, material: 'clubStatue', outfit: {}, coarse: true, build: 'average' });
+/**
+ * A dancer cast in black lacquer, frozen mid-move: a pose from the floor's few, turned any way, meshed as
+ * finely as its `crowd` affords.
+ */
+export const addDancer = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    pose: FigurePose,
+    crowd: FigureCrowd = 'loose',
+): void => addFigure(context, placement, { pose, material: 'clubStatue', outfit: {}, crowd, build: 'average' });
 
 export const dancingPoses = [
     'dancingUp',

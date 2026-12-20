@@ -41,6 +41,8 @@ export type CaveOptions = {
     materials: readonly MaterialKey[];
     /** Whether the room beyond an edge is hollowed out alike, so that a passage runs on into it. */
     joins: (neighbor: ChunkRecord) => boolean;
+    /** How hard the rock bulges and creases in from the seams: 1 as caves are, more for crags and folds. */
+    rugged?: number;
 };
 
 /** A spot on the rock: a point on its surface and the unit normal pointing out into the cave. */
@@ -316,7 +318,7 @@ const bedMeters = 1.1;
  * walls than at the foot, and steps back bed by bed in ledges that catch the light. Along the seams it only
  * ever closes in, so a mouth stays inside the opening it fills.
  */
-const roughen = (open: number, [wx, wy, wz]: Vec3, y: number, blend: number): number => {
+const roughen = (open: number, [wx, wy, wz]: Vec3, y: number, blend: number, rugged: number): number => {
     const middle = valueNoise(wx * 0.95 + 31.7, wy * 1.1, wz * 0.95);
     const fine = valueNoise(wx * 2.3, wy * 2.3 + 11.1, wz * 2.3);
     const shrink = 0.035 * (2 + middle + fine);
@@ -326,16 +328,30 @@ const roughen = (open: number, [wx, wy, wz]: Vec3, y: number, blend: number): nu
     const bed = (wy + coarse * 0.8) / bedMeters;
     const ledge = (0.09 + 0.07 * middle) * smoothstep(0.5, 0.95, bed - Math.floor(bed)) * smoothstep(0.7, 1.6, y);
     const rough = (0.2 + 0.5 * smoothstep(1.8, 4.5, y)) * coarse + 0.16 * middle + 0.06 * fine + ledge;
-    return open + rough * blend + shrink * (1 - blend);
+    // Rock more rugged than a cave's folds into crags overhead, above the heads of those walking under it:
+    // bulges hanging out over the floor and creases cut back between them.
+    const crease = 0.5 - Math.abs(valueNoise(wx * 0.8, wy * 0.6, wz * 0.8));
+    const crags = (rugged - 1) * smoothstep(2.2, 4, y) * (0.35 * coarse + 0.5 * crease);
+    return open + (rough + crags) * blend + shrink * (1 - blend);
 };
 
 /** The air of a cave: negative in the open, positive in the rock. */
-const airOf = (context: ChunkContext, shape: CaveShape, mouths: readonly Mouth[], seams: Record<Side, Seam>): Field => {
+const airOf = (
+    context: ChunkContext,
+    shape: CaveShape,
+    mouths: readonly Mouth[],
+    seams: Record<Side, Seam>,
+    rugged: number,
+): Field => {
     const { size, info } = context;
     const [ox, oz] = context.origin;
     const shift = (info.worldSeed % 997) * 3.17;
     const ceiling = context.ceilingHeight;
     const mouthFields = mouths.map((mouth) => mouthField(mouth, size));
+    // The rock stops a hand under the floor, except down the pits, shafts and fissures already cut in it.
+    const holes = [...context.floorHoles];
+    const overHole = (x: number, z: number): boolean =>
+        holes.some((hole) => x > hole.x0 && x < hole.x1 && z > hole.z0 && z < hole.z1);
     const beyondSide = (x: number, z: number): Side | undefined =>
         x < 0 ? 'w' : x > size ? 'e' : z < 0 ? 'n' : z > size ? 's' : undefined;
     return (x, y, z) => {
@@ -358,8 +374,8 @@ const airOf = (context: ChunkContext, shape: CaveShape, mouths: readonly Mouth[]
         }
         open = Math.max(open, y - (ceiling - 0.3));
         for (const chimney of shape.chimneys) open = Math.min(open, chimney.field(x, y, z));
-        open = Math.max(open, -0.45 - y);
-        return roughen(open, [x + ox + shift, y + info.elevation, z + oz], y, blend);
+        open = overHole(x, z) ? Math.min(open, y * 3 - 0.8) : Math.max(open, -0.45 - y);
+        return roughen(open, [x + ox + shift, y + info.elevation, z + oz], y, blend, rugged);
     };
 };
 
@@ -385,7 +401,7 @@ const roofOver = (air: Field, ceiling: number, [x, z]: Vec2): number | undefined
 export const carveCave = (context: ChunkContext, options: CaveOptions): Cave => {
     const { size, random } = context;
     const { mouths, seams } = mouthsOf(context, options.joins);
-    const air = airOf(context, shapeOf(context, options.spaces, mouths), mouths, seams);
+    const air = airOf(context, shapeOf(context, options.spaces, mouths), mouths, seams, options.rugged ?? 1);
     meshRock(context, air, seams, options.materials);
     const blocked = stopAtRock(context, air);
     return {

@@ -304,11 +304,15 @@ Caves are hollowed out instead (`carveCave`, `elements/caveHollow.ts`):
   (`bedMeters`), level across chunk borders, so a lamp's light picks out its layers.
 - The rock is meshed from it on a lattice aligned to the world (`meshField`, `sculpt/surfaceNets.ts`). Two
   caves side by side shape their shared mouth from the edge alone, so their rock meets at the border.
+- Over a hole in the floor (a fissure, a pool, an abyss) the air reaches down into it, so the hole stays open.
+  `CaveOptions.rugged` folds the rock above head height into crags, leaving the walkable air as it was.
 - A carved cave hands back `roofAt`, `wallSpots` and `wallAt`, the rock's surface straight behind a spot at
   another height, which a sheet of lava pouring down a wall follows.
-- Hell's rock is carved the same way, and its lava lies in a fissure (`addFissure` with the `lava` material)
-  whose lip is a knee-high parapet that no one steps over, broken only where a bridge meets it. Its fires,
-  chains, cages, bones, stone figures and iron door are in `props/hellProps.ts`.
+- Hell's rock is carved the same way, and its lava lies brim-full in a fissure (`addFissure` with the `lava`
+  material and a `surface` just below the floor) whose lip is a parapet that no one steps over, broken only
+  where a bridge meets it. Its fires, chains, cages, bones, thorns, cracks of lava and statues of the damned
+  are in `props/hellProps.ts`. The damned are `figures.ts`'s `tormented` style in the poses `writhing`,
+  `screaming` and `clawingUp`; `drawSunkFigure` meshes only the chest and arms, for one sunk in the rock.
 
 ## Ruins and graves
 
@@ -399,7 +403,8 @@ The clubs' light moves by stepping, with no animated geometry (`props/clubProps.
 
 - **A chase or a sweep.** Fixtures or beams blink with phases a step apart, so a row of strobes chases down
   a corridor (`addStrobe`, `clubBlink`) and a fan of lasers seems to sweep (`addLaserFan`, `LaserFan`). A
-  laser is a four-sided prism of a `volume` material, stopped where it meets a wall, the floor or the ceiling.
+  laser is a four-sided prism of a `volume` material, flaring as it goes and stopped where it meets a wall,
+  the floor or the ceiling, with a glowing spot where it lands and a glaring lens at its source.
   Fans share two periods and six steps, so beams of one colour batch together.
 - **A wander through colours.** Floor tiles, LED cells, moving heads and their pools of light step through
   `clubColors`, each a few colours along from its neighbour (`clubCycle`, `addDiscoFloor`, `addLedWall`,
@@ -407,6 +412,6 @@ The clubs' light moves by stepping, with no animated geometry (`props/clubProps.
 - **Smoke.** `addSmokeBank` lays soft slabs of glowing air at a few heights, seen from below and above.
 
 Dancing crowds are statues in four poses (`dancingUp`, `dancingSway`, `dancingTwist` and `dancingHands` in
-`props/figures.ts`), cast in one pale material and meshed coarsely (`addFigure`'s `coarse`, about 1,500
-triangles a figure), so a crowd of twenty fits the budget. A hall scatters them with `dancersIn`, and the
+`props/figures.ts`), cast in black lacquer and meshed coarsely (`addFigure`'s `crowd`: `loose` about 2,400
+triangles a figure, `packed` fewer), so a crowd fits the budget. A hall scatters them with `dancersIn`, and the
 mirror maze stands a symmetric dancer either side of a slab as its reflection.

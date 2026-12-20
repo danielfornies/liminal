@@ -13,15 +13,7 @@ recorded too (§ The player's body).
 | `footsteps.ts` | Each surface's recorded step, varied every time, and how a wet foot or a puddle changes it |
 | `playerSounds.ts` | The recorded steps and breaths, loaded and split into takes |
 | `soundBeds.ts`, `water.ts`, `birdsong.ts` | The looping beds and their accents, the clubs' beat among them |
-| `soundEvents.ts` | The `techno` bed is the clubs' beat: two bars of four-on-the-floor at 128 beats a minute (`technoLoop`), a kick
-on every beat, an open hat between, a clap on the second and fourth, and a bass stab that ducks under the
-kick. It is not always on. It comes up for a spell of a minute or two, dies away, and returns after a longer
-silence (`beatPresence` in `design/nightlifeBeat.ts`, from a schedule seeded once a session). Where the player
-stands sets how much of it gets through (`hearBeat`, `beatPlaceOf`): all of it in a hall, only a dull thud
-through the walls of a club's small rooms, and a faint one in the arcades and back alleys beside it. The
-levels, spells and cutoffs are in `beatConfig`.
-
-Distant unexplained thuds, creaks, knocks and clanks |
+| `soundEvents.ts` | Distant unexplained thuds, creaks, knocks and clanks |
 | `doorSounds.ts` | Each kind of door's latch, hinges, rollers and thud |
 | `dread.ts` | The sounds of the uneasy moments (`design/AGENTS.md` § Unease) |
 | `breathing.ts` | The player's breathing as a run begins to tell, gasping when winded |
@@ -37,6 +29,17 @@ zones. The beds are `water`, `hum`, `buzz`, `rain`, `wind`, `steam`, `drone`, `c
 - drips come with water, ticks with rain and crackles with fire;
 - with birds come songs of a few kinds (`birdsong.ts`), heard from the window as you turn;
 - the clock ticks from its nightstand the same way.
+
+The `techno` bed is the clubs' beat: two bars of four-on-the-floor at 128 beats a minute (`technoLoop`), a
+kick on every beat, an open hat between, a clap on the second and fourth, and a bass stab that ducks under the
+kick. It comes and goes over minutes (`beatPresence` in `design/nightlifeBeat.ts`, seeded once a session):
+
+- a spell of two or three minutes with the beat on, then a shorter one with only the bass of another room
+  far off, so the clubs never fall quite silent;
+- where the player stands sets how much gets through (`hearBeat`, `beatPlaceOf`): all of it in a hall, a dull
+  thud through the walls of a club's small rooms, and a faint one in the arcades and back alleys beside it.
+
+The levels, spells and cutoffs are in `beatConfig`.
 
 Distant unexplained thuds, creaks, knocks and clanks (`soundEvents.ts`) come at the zone's
 `eventsPerMinute`. Everything passes through a reverb as wet as the zone's `reverb`. Indoors a wind bed is

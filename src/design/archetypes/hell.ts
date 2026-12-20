@@ -2,20 +2,25 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import type { Cave, CaveSpace } from '../../construction/elements/caveHollow';
 import { addPathGuard, addSlab } from '../../construction/elements/organic';
 import { addFissure, discKeepout, type Keepout, ragged, rectKeepout } from '../../construction/elements/rock';
+import { figureHeightOf } from '../../construction/props/figures';
 import {
     addBonePile,
     addChain,
+    addDamnedFigure,
     addFirePit,
     addHangingCage,
     addHookChain,
     addIronBrazier,
     addIronDoor,
+    addLavaCracks,
     addLavaSeam,
-    addReachingFigure,
     addScratches,
     addSpikeRack,
     addStandingCage,
+    addSunkFigure,
+    addThorns,
     addWallFire,
+    damnedPoses,
 } from '../../construction/props/hellProps';
 import {
     addBoulder,
@@ -25,7 +30,7 @@ import {
     addStalagmite,
 } from '../../construction/props/rockProps';
 import { boundsOf } from '../../shared/geometry';
-import { rectAround } from '../../shared/rect';
+import { expandRect, rectAround } from '../../shared/rect';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import type { Archetype } from './archetype';
@@ -47,17 +52,28 @@ import {
     pillars,
     scree,
 } from './cave';
-import { type AxisFrame, anyWay, layTrails, type Trail } from './recipes';
+import { type AxisFrame, anyWay, layTrails, randomTurns, type Trail } from './recipes';
 
 /**
- * Hell: the caves' rock gone hot. It is hollowed as the caves are, and lit by lava and by fires no one
- * tends; chains hang from the roof, and the way goes down.
+ * Hell: the caves' rock gone hot. It is hollowed as the caves are, but folded harder into crags, mostly low
+ * and close, now and then opening into a hall where lava glows on every side. It is lit by lava and by fires
+ * no one tends; chains hang from the roof, the damned writhe in black stone, and the way goes down.
  */
 
 const fire = { kind: 'fire' } as const satisfies LightBehavior;
 
 /** The colour of lava's light. */
 const lavaLight = 0xff5a14;
+
+/** How hard hell's rock is folded, against a cave's 1: close passages a little, open halls a lot. */
+const rugged = { close: 1.35, open: 2 } as const;
+
+/** Hollows a hot room out of the rock round `spaces`, folded `fold` hard. */
+const carve = (context: ChunkContext, spaces: readonly CaveSpace[], fold: keyof typeof rugged = 'open'): Cave =>
+    hollow(context, spaces, rugged[fold]);
+
+/** How far below the floor lava stands in a pool: brim-full, a hand under its rim of basalt. */
+const brimMeters = 0.2;
 
 /** How a hot hollow is dressed once it is carved: each is a count, and left out means none. */
 type Dressing = {
@@ -66,8 +82,15 @@ type Dressing = {
     stones?: number;
     seams?: number;
     scratches?: number;
+    /** The damned swallowed half into the walls. */
     figures?: number;
+    /** The damned standing free on the floor, in black stone. */
+    damned?: number;
     bones?: number;
+    /** Clusters of thorns raking out of the rock overhead. */
+    thorns?: number;
+    /** Places where the floor's crust has split over lava. */
+    cracks?: number;
 };
 
 /** Spikes of basalt standing from the floor and hanging from the roof of `cave`, up to `floor` and `roof`. */
@@ -97,11 +120,75 @@ const dressRock = (context: ChunkContext, cave: Cave, trails: readonly Trail[], 
     for (const spot of cave.wallSpots(dressing.seams ?? 0, [0.6, 2.4]))
         addLavaSeam(context, spot, random.range(0.9, 1.6));
     for (const spot of cave.wallSpots(dressing.scratches ?? 0, [0.9, 1.9])) addScratches(context, spot);
-    for (const spot of cave.wallSpots(dressing.figures ?? 0, [0.5, 1.4])) addReachingFigure(context, spot);
+    for (const spot of cave.wallSpots(dressing.figures ?? 0, [0.9, 1.4])) addSunkFigure(context, spot);
+    for (const spot of cave.wallSpots(dressing.thorns ?? 0, [2.6, 5.5])) addThorns(context, spot, random.integer(2, 4));
     for (let pile = dressing.bones ?? 0; pile > 0; pile--) {
         const at: Vec2 = [random.range(2, size - 2), random.range(2, size - 2)];
         if (placement.claim(rectAround(at, 0.8))) addBonePile(context, anyWay(random, at), random.range(0.35, 0.75));
     }
+    for (let figure = dressing.damned ?? 0; figure > 0; figure--) damnedAt(context, cave, anywhere(context, 2.5));
+    for (let crack = dressing.cracks ?? 0; crack > 0; crack--)
+        addLavaCracks(context, anywhere(context, 2.5), random.range(2, 4), random.integer(1, 3));
+};
+
+/**
+ * One of the damned standing at `at`, in black stone, where the floor is free and the roof clears its head.
+ * Returns whether it stands.
+ */
+const damnedAt = (context: ChunkContext, cave: Cave, at: Vec2, scale = 1): boolean => {
+    const { random, placement } = context;
+    const pose = random.pick(damnedPoses);
+    const top = cave.roofAt(at);
+    if (top === undefined || top < figureHeightOf(pose, 'tormented') * scale + 0.4) return false;
+    if (!placement.claim(rectAround(at, 0.36 * scale + 0.12))) return false;
+
+    addDamnedFigure(
+        context,
+        { position: at, turns: randomTurns(random), pose: { yaw: random.range(-0.6, 0.6), scale }, decay: 'whole' },
+        pose,
+    );
+    return true;
+};
+
+/** A colossus of the damned, up to `scale` times life size, somewhere near `near`: smaller where the floor is tight. */
+const colossusNear = (context: ChunkContext, cave: Cave, near: Vec2, scale: number): void => {
+    const { random } = context;
+    for (let attempt = 0; attempt < 48; attempt++) {
+        const reach = 1 + attempt * 0.2;
+        const at: Vec2 = [near[0] + random.range(-reach, reach), near[1] + random.range(-reach, reach)];
+        if (damnedAt(context, cave, at, scale * (1 - attempt / 96))) return;
+    }
+};
+
+/**
+ * A ragged pool of lava `radii` across, or smaller where the floor has no room for it, somewhere at least
+ * `inset` in from the walls and clear of the ways through. Returns its outline, if one fitted.
+ */
+const lavaPoolIn = (context: ChunkContext, radii: Vec2, inset: number): Vec2[] | undefined => {
+    const { random, placement } = context;
+    for (let attempt = 0; attempt < 60; attempt++) {
+        const shrink = 1 - attempt / 120;
+        const sized: Vec2 = [radii[0] * shrink, radii[1] * shrink];
+        const at = anywhere(context, inset + sized[0] * 0.5);
+        const outline = ragged(context, at, sized, { turn: random.range(0, Math.PI) });
+        if (!placement.claim(expandRect(boundsOf(outline), 0.45))) continue;
+
+        sinkLava(context, outline, 1.6);
+        return outline;
+    }
+    return undefined;
+};
+
+/** A pool of lava sunk in the floor along `outline`, `depth` deep, brim-full and lipped with a rim of basalt. */
+const sinkLava = (context: ChunkContext, outline: readonly Vec2[], depth: number): void => {
+    addFissure(context, outline, {
+        depth,
+        wall: 'hellBasalt',
+        bed: 'hellBasalt',
+        water: 'lava',
+        surface: -brimMeters,
+    });
+    addPathGuard(context, outline, 0, { closed: true, style: 'parapet', material: 'hellBasalt', height: 0.8 });
 };
 
 /** Chains hung from the roof of `cave`, some ending in hooks, their ends a body's height or two above the floor. */
@@ -184,8 +271,17 @@ const channelOutline = (
     };
 };
 
-/** How a channel of lava lies: how far below the floor it glows, how it is crossed, and whether it is bottomless. */
-type Channel = { depth: Vec2; bridge: 'rock' | 'iron'; deep: boolean };
+/**
+ * How a channel of lava lies: how far below the floor it glows, how it is crossed, and whether it is
+ * bottomless. A `hall` runs it wider through a vast hall instead of a long, low chamber, dressed as it says
+ * and then furnished with whatever else stands in it.
+ */
+type Channel = {
+    depth: Vec2;
+    bridge: 'rock' | 'iron';
+    deep: boolean;
+    hall?: { dressing: Dressing; furnish: (cave: Cave, hub: Vec2, roof: number) => void };
+};
 
 /**
  * The longest stretch along `frame` that a channel `width` across at `across` can run, wall to wall where
@@ -210,11 +306,11 @@ const channelSpan = (
  * A channel of lava across a long, low chamber, its banks lipped with knee-high basalt so that no one can step
  * in, and a bridge over it where the ways meet.
  */
-const buildLavaChannel = (context: ChunkContext, { depth: depths, bridge, deep }: Channel): void => {
+const buildLavaChannel = (context: ChunkContext, { depth: depths, bridge, deep, hall }: Channel): void => {
     const { random, size } = context;
-    const roof = random.range(7.5, 10);
+    const roof = hall ? random.range(13, 16) : random.range(7.5, 10);
     context.raiseCeiling(roof + 1.2);
-    const width = random.range(3.2, 4.2);
+    const width = hall ? random.range(4.6, 5.8) : random.range(3.2, 4.2);
     const half = 0.95;
     const { frame, across, short } = crackPlace(context, width);
     const span = channelSpan(context, frame, { across, width, short });
@@ -240,6 +336,7 @@ const buildLavaChannel = (context: ChunkContext, { depth: depths, bridge, deep }
             wall: 'hellBasalt',
             bed: 'hellBasalt',
             water: 'lava',
+            ...(deep ? {} : { surface: -brimMeters }),
         });
         addPathGuard(context, outline, 0, {
             closed: true,
@@ -266,7 +363,7 @@ const buildLavaChannel = (context: ChunkContext, { depth: depths, bridge, deep }
                 const [x, z] = frame.point(span[0] + share * (span[1] - span[0]), across + width / 2);
                 return [x, 0.8, z];
             }),
-            deep ? 30 : 22,
+            deep ? 30 : 34,
         );
         if (deep)
             glowOver(
@@ -279,8 +376,8 @@ const buildLavaChannel = (context: ChunkContext, { depth: depths, bridge, deep }
         kept.push(rectKeepout(boundsOf(outline), 2.4), discKeepout(from, 1.7), discKeepout(to, 1.7));
         spaces.push(...clearings(chasmLips(frame, size, across, width, stopsShort), 3.2));
     }
-    const [long, wide] = [size / 2 - 2, width / 2 + 2.8];
-    const cave = hollow(context, [
+    const [long, wide] = hall ? [size / 2 - 1.4, size / 2 - 1.4] : [size / 2 - 2, width / 2 + 2.8];
+    const cave = carve(context, [
         {
             kind: 'chamber',
             center: frame.point(size / 2, across + width / 2),
@@ -297,17 +394,26 @@ const buildLavaChannel = (context: ChunkContext, { depth: depths, bridge, deep }
         brazierAt(context, frame.point(bridgeAt - 1.9, across + width + 1.4));
     }
     hangChains(context, cave, random.integer(3, 6));
-    dressRock(context, cave, trails, {
-        spires: [random.integer(2, 5), random.integer(8, 14)],
-        stones: random.integer(6, 10),
-        seams: random.integer(1, 2),
-        bones: random.integer(1, 2),
-    });
+    dressRock(
+        context,
+        cave,
+        trails,
+        hall?.dressing ?? {
+            spires: [random.integer(2, 5), random.integer(8, 14)],
+            stones: random.integer(6, 10),
+            seams: random.integer(1, 2),
+            bones: random.integer(1, 2),
+            thorns: random.integer(1, 3),
+            figures: random.integer(0, 2),
+            cracks: random.integer(0, 2),
+        },
+    );
+    hall?.furnish(cave, hub, roof);
 };
 
 /**
- * A river of lava in a channel across a long chamber, glowing a body's length below the floor, lipped in
- * basalt, crossed by a natural bridge of rock or an iron one hung with chain.
+ * A river of lava in a channel across a long chamber, running bright just under its low lip of basalt,
+ * crossed by a natural bridge of rock or an iron one hung with chain.
  */
 const lavaRiver: Archetype = {
     zone: 'hell',
@@ -334,30 +440,25 @@ const lavaLake: Archetype = {
     label: 'Lava lake',
     weight: 2.2,
     build: (context) => {
-        const { random, placement } = context;
-        const roof = random.range(5.5, 7.5);
+        const { random } = context;
+        const roof = random.range(4, 5.6);
         context.raiseCeiling(roof + 1.2);
         const hub = hubOf(context, 2);
         const trails = layTrails(context, hub, 0.9);
-        const radii: Vec2 = [random.range(3.6, 4.6), random.range(2.6, 3.4)];
         const kept: Keepout[] = [];
-        let center: Vec2 | undefined;
-        for (let attempt = 0; attempt < 16 && !center; attempt++) {
-            const at = anywhere(context, 5.5);
-            if (placement.claim(rectAround(at, radii[0] + 1.3))) center = at;
-        }
-        if (center) {
-            const outline = ragged(context, center, radii, { turn: random.range(0, Math.PI) });
-            addFissure(context, outline, { depth: 1.8, wall: 'hellBasalt', bed: 'hellBasalt', water: 'lava' });
-            addPathGuard(context, outline, 0, { closed: true, style: 'parapet', material: 'hellBasalt', height: 0.85 });
-            kept.push(rectKeepout(boundsOf(outline), 0.8));
+        const outline = lavaPoolIn(context, [random.range(3.6, 4.6), random.range(2.6, 3.4)], 2.2);
+        if (outline) {
+            const bounds = boundsOf(outline);
+            const center: Vec2 = [(bounds.x0 + bounds.x1) / 2, (bounds.z0 + bounds.z1) / 2];
+            const radii: Vec2 = [(bounds.x1 - bounds.x0) / 2, (bounds.z1 - bounds.z0) / 2];
+            kept.push(rectKeepout(bounds, 0.8));
             for (let islet = random.integer(2, 4); islet > 0; islet--) {
                 const reach = random.range(0.4, 0.8);
                 addRockBlob(
                     context,
                     [
                         center[0] + random.range(-radii[0], radii[0]) * 0.45,
-                        -1.1,
+                        -0.5,
                         center[1] + random.range(-radii[1], radii[1]) * 0.45,
                     ],
                     [reach, 0.55, reach * 0.8],
@@ -366,21 +467,60 @@ const lavaLake: Archetype = {
             }
             glowOver(
                 context,
-                [-0.45, 0, 0.45].map((share): Vec3 => [center[0] + share * radii[0], 0.8, center[1]]),
-                28,
+                [-0.45, 0, 0.45].map((share): Vec3 => [center[0] + share * radii[0], 1, center[1]]),
+                34,
             );
         }
-        const cave = hollow(context, [
-            ...chamberWithPassages(context, { hub: center ?? hub, trails, roof, inset: 2 }),
+        const cave = carve(context, [
+            ...chamberWithPassages(context, { hub, trails, roof, inset: 2, passageRoof: 3 }),
             ...clearings(kept, 3),
         ]);
         dressRock(context, cave, trails, {
             spires: [random.integer(2, 4), random.integer(10, 16)],
             stones: random.integer(6, 10),
-            seams: random.integer(0, 2),
+            seams: random.integer(1, 3),
+            figures: random.integer(1, 2),
+            cracks: random.integer(0, 2),
         });
         hangChains(context, cave, random.integer(1, 3));
     },
+};
+
+/**
+ * Lava pouring down the rock of `cave` from as high as it reaches under `roof`, into a pool at its foot,
+ * the glow of it lighting the vault. Returns whether a wall had room for it.
+ */
+const pourLava = (context: ChunkContext, cave: Cave, roof: number): boolean => {
+    const { random, placement } = context;
+    const radii: Vec2 = [random.range(1.9, 2.4), random.range(1.5, 1.9)];
+    for (const spot of cave.wallSpots(60, [1.4, 2.4])) {
+        const foot = cave.wallAt(spot, 0.2);
+        if (!foot || Math.abs(spot.normal[1]) > 0.35) continue;
+
+        const out = Math.hypot(foot.normal[0], foot.normal[2]) || 1;
+        const [ux, uz] = [foot.normal[0] / out, foot.normal[2] / out];
+        const center: Vec2 = [foot.position[0] + ux * radii[1] * 0.55, foot.position[2] + uz * radii[1] * 0.55];
+        if (!placement.claim(rectAround(center, radii[0] + 0.5))) continue;
+
+        sinkLava(context, ragged(context, center, radii, { turn: Math.atan2(uz, ux) + Math.PI / 2 }), 1.8);
+        glowOver(context, [[center[0] + ux * 0.8, 2.2, center[1] + uz * 0.8]], 45);
+        glowOver(context, [[center[0], 0.8, center[1]]], 28);
+        const face: Vec3[] = [[foot.position[0] + ux * 0.1, -brimMeters, foot.position[2] + uz * 0.1]];
+        for (let height = 0.2; height < roof - 1; height += 0.9) {
+            const wall = cave.wallAt(spot, height);
+            if (!wall) break;
+
+            face.push([wall.position[0] + ux * 0.1, height, wall.position[2] + uz * 0.1]);
+        }
+        const across = (at: Vec3, reach: number): Vec3 => [at[0] - uz * reach, at[1], at[2] + ux * reach];
+        for (let step = 0; step + 1 < face.length; step++) {
+            const [a, b] = [face[step], face[step + 1]];
+            const [wa, wb] = [0.55 + step * 0.04, 0.55 + (step + 1) * 0.04];
+            context.mesh.quad('lavaFall', [across(a, -wa), across(a, wa), across(b, wb), across(b, -wb)], [ux, 0, uz]);
+        }
+        return true;
+    }
+    return false;
 };
 
 /**
@@ -392,57 +532,27 @@ const lavaFall: Archetype = {
     label: 'Lava fall',
     weight: 1.4,
     build: (context) => {
-        const { random, placement } = context;
+        const { random } = context;
         const roof = random.range(8.5, 11);
         context.raiseCeiling(roof + 1.2);
         const hub = hubOf(context, 1.5);
         const trails = layTrails(context, hub, 0.9);
-        const cave = hollow(context, chamberWithPassages(context, { hub, trails, roof }));
-        const radii: Vec2 = [random.range(1.9, 2.4), random.range(1.5, 1.9)];
-        for (const spot of cave.wallSpots(60, [1.4, 2.4])) {
-            const foot = cave.wallAt(spot, 0.2);
-            if (!foot || Math.abs(spot.normal[1]) > 0.35) continue;
-
-            const out = Math.hypot(foot.normal[0], foot.normal[2]) || 1;
-            const [ux, uz] = [foot.normal[0] / out, foot.normal[2] / out];
-            const center: Vec2 = [foot.position[0] + ux * radii[1] * 0.55, foot.position[2] + uz * radii[1] * 0.55];
-            if (!placement.claim(rectAround(center, radii[0] + 0.5))) continue;
-
-            const outline = ragged(context, center, radii, { turn: Math.atan2(uz, ux) + Math.PI / 2 });
-            addFissure(context, outline, { depth: 1.8, wall: 'hellBasalt', bed: 'hellBasalt', water: 'lava' });
-            addPathGuard(context, outline, 0, { closed: true, style: 'parapet', material: 'hellBasalt', height: 0.85 });
-            glowOver(context, [[center[0] + ux * 0.8, 2.2, center[1] + uz * 0.8]], 45);
-            glowOver(context, [[center[0], 0.8, center[1]]], 28);
-            const face: Vec3[] = [[foot.position[0] + ux * 0.1, -1, foot.position[2] + uz * 0.1]];
-            for (let height = 0.2; height < roof - 1; height += 0.9) {
-                const wall = cave.wallAt(spot, height);
-                if (!wall) break;
-
-                face.push([wall.position[0] + ux * 0.1, height, wall.position[2] + uz * 0.1]);
-            }
-            const across = (at: Vec3, reach: number): Vec3 => [at[0] - uz * reach, at[1], at[2] + ux * reach];
-            for (let step = 0; step + 1 < face.length; step++) {
-                const [a, b] = [face[step], face[step + 1]];
-                const [wa, wb] = [0.55 + step * 0.04, 0.55 + (step + 1) * 0.04];
-                context.mesh.quad(
-                    'lavaFall',
-                    [across(a, -wa), across(a, wa), across(b, wb), across(b, -wb)],
-                    [ux, 0, uz],
-                );
-            }
-            break;
-        }
+        const cave = carve(context, chamberWithPassages(context, { hub, trails, roof, passageRoof: 3 }));
+        pourLava(context, cave, roof);
         dressRock(context, cave, trails, {
             spires: [random.integer(2, 4), random.integer(8, 12)],
             stones: random.integer(6, 10),
             seams: 1,
+            thorns: random.integer(2, 4),
+            figures: random.integer(1, 3),
+            cracks: random.integer(1, 2),
         });
         hangChains(context, cave, random.integer(1, 2));
     },
 };
 
 /**
- * A hall of cages: iron cages hung from the roof on chains over the dark, some with what was left in them,
+ * A hall of cages: iron cages hung from a low roof on chains over the dark, some with what was left in them,
  * others standing on the floor with their doors open, racks of spikes, hooks, and fires at the mouths.
  */
 const cageHall: Archetype = {
@@ -451,19 +561,19 @@ const cageHall: Archetype = {
     weight: 2,
     build: (context) => {
         const { random, placement } = context;
-        const roof = random.range(8.5, 11);
+        const roof = random.range(6, 8);
         context.raiseCeiling(roof + 1.2);
         const hub = hubOf(context, 1.5);
         const trails = layTrails(context, hub, 0.9);
-        const cave = hollow(context, [
-            ...chamberWithPassages(context, { hub, trails, roof }),
-            ...pillars(context, random.integer(0, 2)),
+        const cave = carve(context, [
+            ...chamberWithPassages(context, { hub, trails, roof, passageRoof: 3 }),
+            ...pillars(context, random.integer(1, 3)),
         ]);
-        for (let cage = random.integer(3, 6); cage > 0; cage--) {
+        for (let cage = random.integer(4, 7); cage > 0; cage--) {
             const at = anywhere(context, 2.5);
             const top = cave.roofAt(at);
-            const bottom = random.range(2.5, 4.5);
-            if (top === undefined || top < bottom + 3) continue;
+            const bottom = random.range(2.2, 3.2);
+            if (top === undefined || top < bottom + 2.4) continue;
 
             addHangingCage(context, at, {
                 top: top + 0.1,
@@ -481,19 +591,21 @@ const cageHall: Archetype = {
             if (placement.claim(rectAround(at, 1.2))) addSpikeRack(context, anyWay(random, at), random.range(1.5, 2.2));
         }
         for (let brazier = random.integer(1, 2); brazier > 0; brazier--) brazierAt(context, anywhere(context, 2.5));
-        hangChains(context, cave, random.integer(4, 8));
+        hangChains(context, cave, random.integer(5, 9));
         dressRock(context, cave, trails, {
             stones: random.integer(6, 10),
             scratches: random.integer(2, 4),
-            figures: random.integer(0, 2),
+            figures: random.integer(1, 3),
+            damned: random.integer(0, 1),
             bones: random.integer(2, 4),
+            thorns: random.integer(1, 3),
         });
     },
 };
 
 /**
- * A hall of fire pits: great hearths burning in rings of blackened stone with no one to tend them, braziers
- * between, the heat shaking the air and sparks climbing into the vault.
+ * A hall of fire pits under a low, smoky vault: great hearths burning in rings of blackened stone with no
+ * one to tend them, braziers between, the heat shaking the air and the damned kneeling round them.
  */
 const firePits: Archetype = {
     zone: 'hell',
@@ -501,12 +613,12 @@ const firePits: Archetype = {
     weight: 2.4,
     build: (context) => {
         const { random, placement } = context;
-        const roof = random.range(8, 10.5);
+        const roof = random.range(4.5, 6.5);
         context.raiseCeiling(roof + 1.2);
         const hub = hubOf(context, 1.5);
         const trails = layTrails(context, hub, 0.9);
-        const cave = hollow(context, [
-            ...chamberWithPassages(context, { hub, trails, roof }),
+        const cave = carve(context, [
+            ...chamberWithPassages(context, { hub, trails, roof, passageRoof: 3 }),
             ...pillars(context, random.integer(1, 3)),
         ]);
         for (let pit = random.integer(3, 5); pit > 0; pit--) {
@@ -521,13 +633,16 @@ const firePits: Archetype = {
             stones: random.integer(8, 14),
             scratches: random.integer(1, 3),
             bones: random.integer(2, 4),
+            damned: random.integer(1, 2),
+            cracks: random.integer(1, 3),
         });
     },
 };
 
 /**
  * A gate in the rock: a great door of black iron under a lintel at the far end of a chamber, a red crack of
- * light between its leaves, figures of grey stone sunk in the walls with their arms reaching out.
+ * light between its leaves, two of the damned twice a body's height writhing either side of it, and more
+ * of them sunk in the walls with their arms reaching out.
  */
 const ironGate: Archetype = {
     zone: 'hell',
@@ -539,7 +654,7 @@ const ironGate: Archetype = {
         context.raiseCeiling(roof + 1.2);
         const hub = hubOf(context, 1.5);
         const trails = layTrails(context, hub, 0.9);
-        const cave = hollow(context, chamberWithPassages(context, { hub, trails, roof }));
+        const cave = carve(context, chamberWithPassages(context, { hub, trails, roof }));
         const distance = ({ position }: { position: Vec3 }) => Math.hypot(position[0] - hub[0], position[2] - hub[1]);
         const [far] = cave
             .wallSpots(80, [1.8, 2.4])
@@ -549,17 +664,22 @@ const ironGate: Archetype = {
             addIronDoor(context, far, [random.range(3, 3.6), random.range(4.2, 5)]);
             const out = Math.hypot(far.normal[0], far.normal[2]) || 1;
             const [ux, uz] = [far.normal[0] / out, far.normal[2] / out];
-            for (const side of [-1, 1])
-                brazierAt(context, [
-                    far.position[0] + ux * 1.6 - uz * side * 2.6,
-                    far.position[2] + uz * 1.6 + ux * side * 2.6,
-                ]);
+            for (const side of [-1, 1]) {
+                const beside = (reach: number, across: number): Vec2 => [
+                    far.position[0] + ux * reach - uz * side * across,
+                    far.position[2] + uz * reach + ux * side * across,
+                ];
+                brazierAt(context, beside(1.6, 2.6));
+                colossusNear(context, cave, beside(1.6, 4.2), random.range(1.8, 2.2));
+            }
         }
         dressRock(context, cave, trails, {
             stones: random.integer(6, 10),
             scratches: random.integer(3, 5),
-            figures: random.integer(4, 7),
+            figures: random.integer(2, 4),
             bones: random.integer(2, 3),
+            thorns: random.integer(2, 4),
+            cracks: random.integer(1, 2),
         });
         hangChains(context, cave, random.integer(2, 4));
     },
@@ -567,7 +687,8 @@ const ironGate: Archetype = {
 
 /**
  * A squeeze: the rock closing in until the passage is a shoulder's width and the roof a hand over your head,
- * seams of glowing stone down its walls and the heat pressing in from every side.
+ * seams of glowing stone down its walls, the crust cracked open underfoot and the heat pressing in from
+ * every side.
  */
 const hotSqueeze: Archetype = {
     zone: 'hell',
@@ -580,15 +701,107 @@ const hotSqueeze: Archetype = {
         const roof = random.range(2.7, 3.1);
         const hub: Vec2 = [size / 2 + random.range(-3, 3), size / 2 + random.range(-3, 3)];
         const trails = layTrails(context, hub, half);
-        const cave = hollow(context, [
-            ...passagesAlong(trails, half, roof),
-            chamberAt(context, hub, roof + 0.6, size / 2 - 2),
-        ]);
+        const cave = carve(
+            context,
+            [...passagesAlong(trails, half, roof), chamberAt(context, hub, roof + 0.4, size / 2 - 2)],
+            'close',
+        );
         dressRock(context, cave, trails, {
             stones: random.integer(3, 6),
-            seams: random.integer(3, 5),
+            seams: random.integer(4, 6),
             scratches: random.integer(1, 3),
-            figures: random.integer(0, 1),
+            figures: random.integer(1, 2),
+            cracks: random.integer(1, 2),
+        });
+    },
+};
+
+/**
+ * A warren: low, hot burrows twisting off one another, some looping back and some ending in a pocket where
+ * one of the damned waits in the dark, the walls seamed with fire and scored with claws.
+ */
+const hellWarren: Archetype = {
+    zone: 'hell',
+    label: 'Warren',
+    weight: 2.4,
+    takesStairs: false,
+    build: (context) => {
+        const { random, size } = context;
+        const half = random.range(1.05, 1.25);
+        const roof = random.range(2.8, 3.2);
+        const hub = hubOf(context, 3);
+        const trails = layTrails(context, hub, half);
+        const burrows: CaveSpace[] = [];
+        const ends: Vec2[] = [];
+        for (let burrow = random.integer(2, 4); burrow > 0 && trails.length; burrow--) {
+            const { points } = random.pick(trails);
+            const from = points[random.integer(0, points.length - 1)];
+            const to = anywhere(context, 2.8);
+            const bend: Vec2 = [
+                (from[0] + to[0]) / 2 + random.range(-2, 2),
+                (from[1] + to[1]) / 2 + random.range(-2, 2),
+            ];
+            burrows.push({ kind: 'passage', points: [from, bend, to], half: half * 0.9, roof });
+            burrows.push({
+                kind: 'chamber',
+                center: to,
+                radii: [1.7, 1.4],
+                turn: random.range(0, Math.PI),
+                roof: roof + 0.5,
+            });
+            ends.push(to);
+        }
+        const cave = carve(
+            context,
+            [...passagesAlong(trails, half, roof), chamberAt(context, hub, roof + 0.6, size / 2 - 2.2), ...burrows],
+            'close',
+        );
+        for (const end of ends.slice(0, 2)) if (random.chance(0.5)) damnedAt(context, cave, end);
+        dressRock(context, cave, trails, {
+            stones: random.integer(4, 7),
+            seams: random.integer(4, 7),
+            scratches: random.integer(2, 4),
+            figures: random.integer(1, 3),
+            bones: random.integer(1, 2),
+            cracks: random.integer(1, 3),
+        });
+    },
+};
+
+/**
+ * An inferno: a hall so high its vault is lost in smoke, a broad river of lava running through it, more
+ * pouring down its walls, the crust either side cracked with fire, a colossus of the damned writhing beside
+ * the bridge and thorns of basalt raking out of the rock overhead.
+ */
+const infernoHall: Archetype = {
+    zone: 'hell',
+    label: 'Inferno',
+    weight: 1.5,
+    build: (context) => {
+        const { random, size } = context;
+        buildLavaChannel(context, {
+            depth: [2.2, 3],
+            bridge: 'rock',
+            deep: false,
+            hall: {
+                dressing: {
+                    spires: [random.integer(3, 6), random.integer(14, 22)],
+                    stones: random.integer(8, 12),
+                    seams: random.integer(2, 4),
+                    figures: random.integer(2, 3),
+                    damned: random.integer(1, 2),
+                    thorns: random.integer(3, 6),
+                    cracks: random.integer(6, 9),
+                    bones: random.integer(1, 3),
+                },
+                furnish: (cave, hub, roof) => {
+                    colossusNear(context, cave, hub, random.range(2.4, 3.2));
+                    pourLava(context, cave, roof);
+                    for (let brazier = random.integer(2, 3); brazier > 0; brazier--)
+                        brazierAt(context, anywhere(context, 2.5));
+                    glowOver(context, [[size / 2, roof * 0.6, size / 2]], 60);
+                },
+            },
         });
     },
 };
@@ -663,6 +876,8 @@ export const hellArchetypes = {
     firePits,
     ironGate,
     hotSqueeze,
+    hellWarren,
+    infernoHall,
     hellDescent,
     slagFall,
 } satisfies Record<string, Archetype>;
