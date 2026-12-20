@@ -43,16 +43,7 @@ import { facingAlong } from '../seating';
 import { solidForms, stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { facingInto, innerRect, pointOnSide, randomSolidSide, scatterIn, sideStrip } from './cityRecipes';
-import {
-    type AxisFrame,
-    alongWall,
-    axisFrame,
-    facadeWindows,
-    isSolidAt,
-    nudged,
-    preferredAxis,
-    randomTurns,
-} from './recipes';
+import { type AxisFrame, alongWall, axisFrame, isSolidAt, nudged, preferredAxis, randomTurns } from './recipes';
 
 /** A point `depth` metres off the façade at `side`, `along` it, `height` up, in chunk space. */
 const offWall = (side: Side, along: number, height: number, depth: number): Vec3 =>
@@ -239,7 +230,6 @@ const backAlley: Archetype = {
             if (signAt !== null) bladeSign(context, side, signAt + 0.1);
             const doorAt = random.chance(0.7) ? free(1.2) : null;
             if (doorAt !== null && isSolidAt(context, side, doorAt + 0.6)) backDoor(context, side, doorAt + 0.6);
-            facadeWindows(context, side, { firstFloor: 4, lit: 0.08 });
         }
         for (const side of frame.acrossSides) {
             alongWall(context, side, 3.4, [2.1, 1.3], (position, turns) => {
@@ -383,7 +373,6 @@ const neonCourt: Archetype = {
                 else if (kind === 'hydrant') addHydrant(context, { position, turns });
                 else if (kind === 'bench') addStreetBench(context, { position, turns }, 0.9);
             });
-            facadeWindows(context, side, { firstFloor: 5, lit: 0.2 });
         }
     },
 };
@@ -550,13 +539,12 @@ const tenementDecks: Archetype = {
     },
 };
 
-/** What the back of a block has up its walls where it is solid: windows, a drainpipe, a unit or two, a sign. */
+/** What the back of a block has up its walls where it is solid: a drainpipe, a unit or two, a sign. */
 const backFacades = (context: ChunkContext, sides: readonly Side[]): void => {
     const { random, size } = context;
     for (const side of sides) {
         if (context.info.edges[side].shape.kind !== 'wall') continue;
 
-        facadeWindows(context, side, { firstFloor: 3.6, lit: 0.1 });
         if (random.chance(0.6)) pipes(context, side, random.range(1.5, size - 1.5));
         if (random.chance(0.6)) airConditioners(context, side);
         const signAt = random.range(2, size - 2);
@@ -845,7 +833,6 @@ const bikeShed: Archetype = {
             cableTop: roofHeight,
         });
         backFacades(context, sides);
-        if (random.chance(0.4)) facadeWindows(context, 'n', { lit: 0.2 });
     },
 };
 
@@ -865,7 +852,6 @@ const escapeWell: Archetype = {
 
             fireEscape(context, side, random.range(1.2, size - 5));
             if (random.chance(0.7)) pipes(context, side, random.range(1.5, size - 1.5));
-            facadeWindows(context, side, { firstFloor: 3.6, lit: 0.12 });
         }
         const frame = axisFrame(preferredAxis(context));
         washingLines(context, frame, [random.range(5, 11)]);

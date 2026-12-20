@@ -6,8 +6,9 @@ import type { Axis, Vec2, Vec3 } from '../types/geometry';
 import type { Side } from '../types/world';
 import type { ChunkContext } from './ChunkContext';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from './edgeFrame';
-import { addDoorCasing } from './elements/casings';
+import { addDoorCasing, type CasedDoorway } from './elements/casings';
 import { addThreshold } from './elements/doors';
+import { mouldWallRun } from './elements/mouldings';
 import type { BoxFace } from './MeshBatcher';
 import type { Quad } from './quads';
 
@@ -417,7 +418,7 @@ export const buildInteriorWall = (
     const radius = options.finish ? 0 : context.edgeRadius;
     const axis: Axis = Math.abs(to[0] - from[0]) >= Math.abs(to[1] - from[1]) ? 'x' : 'z';
     const [alongIndex, acrossIndex] = axis === 'x' ? [0, 1] : [1, 0];
-    buildWallRun(context, {
+    const run: WallRun = {
         axis,
         along: [Math.min(from[alongIndex], to[alongIndex]), Math.max(from[alongIndex], to[alongIndex])],
         across: [from[acrossIndex] - half, from[acrossIndex] + half],
@@ -426,7 +427,9 @@ export const buildInteriorWall = (
         finish: options.finish ?? zoneFinish(context),
         ...(options.bottom !== undefined ? { bottom: options.bottom } : {}),
         ...(radius > 0 ? { jambs: { radius, faces: [0, 1] } } : {}),
-    });
+    };
+    buildWallRun(context, run);
+    if (!options.finish && run.height >= context.ceilingHeight - 0.01) mouldWallRun(context, run, 0.08);
 };
 
 /**
@@ -611,6 +614,16 @@ export const edgeOpeningTop = (context: ChunkContext, side: Side): number =>
         ? 0
         : (edgeArch(context, side)?.crown ?? edgeOpeningLevel(context, side) + edgeOpeningHeight(context, side));
 
+/** The doorway in the edge wall at `side`, if a door hangs in it, as its casing frames it. */
+export const edgeDoorway = (context: ChunkContext, side: Side): CasedDoorway | undefined => {
+    const span = openSpanOf(context.info.edges[side].shape);
+    if (!span || context.info.edges[side].shape.kind !== 'door') return undefined;
+
+    const level = edgeOpeningLevel(context, side);
+    const height = edgeArch(context, side)?.springing ?? level + edgeOpeningHeight(context, side);
+    return { side, span, level, height, top: edgeWallHeight(context, side) };
+};
+
 /** This chunk's half of the wall on `side`, with its opening and, for doors, a frame. */
 export const buildEdgeWall = (context: ChunkContext, side: Side): void => {
     const span = openSpanOf(context.info.edges[side].shape);
@@ -650,7 +663,7 @@ export const buildEdgeWall = (context: ChunkContext, side: Side): void => {
             level,
         );
     }
-    if (span && context.info.edges[side].shape.kind === 'door')
-        addDoorCasing(context, { side, span, level, height, top: edgeWallHeight(context, side) });
+    const doorway = edgeDoorway(context, side);
+    if (doorway) addDoorCasing(context, doorway);
     addThreshold(context, side);
 };

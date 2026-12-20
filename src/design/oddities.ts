@@ -83,6 +83,7 @@ import {
     type PlinthRemains,
 } from '../construction/props/sculptureProps';
 import { addBench, addLounger, addPlant } from '../construction/props/spaProps';
+import { wallHeadOf } from '../construction/softening';
 import { lerp } from '../shared/math';
 import { typedKeys } from '../shared/objects';
 import { hash, SeededRandom } from '../shared/random';
@@ -1300,7 +1301,7 @@ const throughTheWall = (context: ChunkContext, random: SeededRandom): boolean =>
     const walls = sides.filter((side) => context.info.edges[side].shape.kind === 'wall');
     if (!walls.length || context.isOutdoor) return false;
 
-    const room = headroom(context) - (context.info.zone.form?.ceilingCove ?? 0);
+    const room = headroom(context) - (context.ceilingHeight - wallHeadOf(context).springing);
     const piece = wallPieces[random.weighted(wallPieceOdds)](context, random, room);
     if (!piece) return false;
 

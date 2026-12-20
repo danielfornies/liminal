@@ -18,9 +18,10 @@ openings) goes up afterwards around whatever holes the recipe cut. The building 
   (`construction/tests/budget.test.ts`).
 
 The registry (`index.ts`) spreads each file's `…Archetypes` object into `archetypes`. It wraps every
-recipe so that, around its own `build`, the room first climbs to raised openings. Afterwards it is dressed,
-has things left on its furniture and, on open land, grows its grass and moss. A recipe never calls
-`dressRoom`, `leaveThingsBehind` or `coverGround` itself.
+recipe so that, around its own `build`, the room first climbs to raised openings. Afterwards a hall raises
+its zone's order along its walls, and the room is dressed, has things left on its furniture and, on open
+land, grows its grass and moss. A recipe never calls `raiseWallOrder`, `dressRoom`, `leaveThingsBehind` or
+`coverGround` itself.
 
 | Field | Meaning |
 | --- | --- |

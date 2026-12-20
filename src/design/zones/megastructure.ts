@@ -14,6 +14,8 @@ export const megastructureZones = {
         enclosure: 'indoor',
         ceilingHeight: 30,
         wainscotHeight: 3.6,
+        // Its walls rake in over the halls from far overhead, held by buttresses slit with cold light.
+        form: { lean: { shape: 'straight', rise: 20, reach: 4.5 }, order: 'buttressed' },
         materials: { floor: 'megaFloor', ceiling: 'megaConcrete', wallLower: 'megaPanel', wallUpper: 'megaConcrete' },
         finishes: [
             // A works of riveted plate and tread steel, rusting where the water gets in, its shadows rust.

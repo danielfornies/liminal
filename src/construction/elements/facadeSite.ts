@@ -8,8 +8,9 @@ import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { openSpanOf, wallFacePoint } from '../edgeFrame';
 import type { MeshBatcher } from '../MeshBatcher';
-import { type CornerPlan, straightSpan } from '../softening';
-import { edgeOpeningLevel, edgeOpeningTop, edgeWallHeight } from '../walls';
+import { type CornerPlan, straightSpan } from '../perimeter';
+import { edgeDoorway, edgeOpeningLevel, edgeOpeningTop, edgeWallHeight } from '../walls';
+import { casingExtent } from './casings';
 
 const { chunkSize: size, wallHalfThickness } = worldConfig;
 
@@ -55,6 +56,10 @@ export class FacadeSite {
     readonly backRoom: number;
     /** The wall's opening, if it has one: along x, and from the wall's foot to its head. */
     readonly opening: FacadePatch | null;
+    /** How far the casing of the door in the opening reaches past its jambs and above its head; none without one. */
+    readonly casing: { reach: number; rise: number };
+    /** What the façade keeps clear round the opening: its margin, widened to clear a door's casing. */
+    private readonly keepOut: { side: number; head: number };
 
     constructor(
         readonly context: ChunkContext,
@@ -78,6 +83,12 @@ export class FacadeSite {
                   heights: [edgeOpeningLevel(context, side), edgeOpeningTop(context, side)],
               }
             : null;
+        const doorway = edgeDoorway(context, side);
+        this.casing = doorway ? casingExtent(context, doorway) : { reach: 0, rise: 0 };
+        this.keepOut = {
+            side: Math.max(openingMargin.side, this.casing.reach + 0.05),
+            head: Math.max(openingMargin.head, this.casing.rise + 0.05),
+        };
     }
 
     /** Draws `drawing` in the façade's frame. */
@@ -98,7 +109,7 @@ export class FacadeSite {
     }
 
     /** The floor in front of `span`, out to `depth` from the face, in chunk coordinates. */
-    private floorRect([x0, x1]: Vec2, depth: number): Rect {
+    protected floorRect([x0, x1]: Vec2, depth: number): Rect {
         const [ax, , az] = wallFacePoint(this.side, this.alongEdge(x0), 0, 0.02);
         const [bx, , bz] = wallFacePoint(this.side, this.alongEdge(x1), 0, depth);
         return rectOf(ax, az, bx, bz);
@@ -141,10 +152,10 @@ export class FacadeSite {
 
         const { span, heights } = this.opening;
         const keepOut: Rect = {
-            x0: span[0] - openingMargin.side,
+            x0: span[0] - this.keepOut.side,
             z0: Number.NEGATIVE_INFINITY,
-            x1: span[1] + openingMargin.side,
-            z1: heights[1] + openingMargin.head,
+            x1: span[1] + this.keepOut.side,
+            z1: heights[1] + this.keepOut.head,
         };
         if (!rectsOverlap(rect, keepOut)) return [patch];
 
@@ -188,14 +199,17 @@ export class FacadeSite {
 }
 
 /**
- * How a style dresses a wall: the widths its buildings come in, and how it draws each, returning how far
- * its front stands out of the wall. Between two neighbours at `x`, whatever runs down the joint stands on
- * `face`, the further out of their two fronts.
+ * How a style dresses a wall: the widths its bays come in, all alike where it keeps an `even` rhythm, how
+ * far beyond the opening the bay over it reaches (0.6 m when left out), and how it draws each bay,
+ * returning how far its front stands out of the wall. Between two neighbours at `x`, whatever runs down
+ * the joint stands on `face`, the further out of their two fronts.
  */
-export type FacadeBuilder = {
+export type FacadeBuilder<Site extends FacadeSite = FacadeSite> = {
     bayWidths: Vec2;
-    drawBay: (site: FacadeSite, bay: Bay) => number;
-    drawJoint?: (site: FacadeSite, x: number, bays: readonly [Bay, Bay], face: number) => void;
+    even?: boolean;
+    gatewayReach?: number;
+    drawBay: (site: Site, bay: Bay) => number;
+    drawJoint?: (site: Site, x: number, bays: readonly [Bay, Bay], face: number) => void;
 };
 
 /** The kinds of arch over a door or a window. */

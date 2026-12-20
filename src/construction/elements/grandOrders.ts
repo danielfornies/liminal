@@ -1,0 +1,345 @@
+import type { MaterialKey } from '../../materials/materialCatalog';
+import type { Vec2 } from '../../types/geometry';
+import type { WallOrder } from '../../types/zones';
+import { archCurve } from '../walls';
+import type { Bay, FacadePatch } from './facadeSite';
+import { cavettoHeight, entablatureHeight } from './mouldings';
+import { keystoned, type OrderBays, type OrderSite } from './orderSite';
+
+/**
+ * The orders of the grand halls: the palace's pilasters and gilded panelling, the hotel's timber panelling,
+ * and the amber halls' niches sunk between plain piers.
+ */
+
+/** The zone's own wall finishes, as the site's wing is done out. */
+const finishOf = (site: OrderSite) => site.context.info.zone.materials;
+
+/** A flat frame of mouldings round `patch`, `width` wide and `depth` proud of the face. */
+const panelFrame = (
+    site: OrderSite,
+    material: MaterialKey,
+    { span, heights }: FacadePatch,
+    width: number,
+    depth: number,
+) => {
+    const { mesh } = site;
+    const [x0, x1] = span;
+    const [y0, y1] = heights;
+    mesh.box(material, [x0, y0, 0], [x1, y0 + width, depth], ['n']);
+    mesh.box(material, [x0, y1 - width, 0], [x1, y1, depth], ['n']);
+    // The stiles end inside the rails, so their own ends are never seen.
+    mesh.box(material, [x0, y0 + width, 0], [x0 + width, y1 - width, depth], ['n', 'top', 'bottom']);
+    mesh.box(material, [x1 - width, y0 + width, 0], [x1, y1 - width, depth], ['n', 'top', 'bottom']);
+};
+
+/** Panels in a row along `span` between `heights`, each about `width` across, framed in `material`. */
+const panelRow = (
+    site: OrderSite,
+    material: MaterialKey,
+    [x0, x1]: Vec2,
+    heights: Vec2,
+    width: number,
+    frame: Vec2,
+) => {
+    const count = Math.max(1, Math.round((x1 - x0) / width));
+    const step = (x1 - x0) / count;
+    for (let index = 0; index < count; index++) {
+        const span: Vec2 = [x0 + index * step + 0.08, x0 + (index + 1) * step - 0.08];
+        if (span[1] - span[0] > 0.3) panelFrame(site, material, { span, heights }, frame[0], frame[1]);
+    }
+};
+
+/**
+ * A moulded surround over the opening of `bay`: an architrave up both sides and over the head, or, over an
+ * arched opening, a ring of alternating stones with a keystone. Over a door, a cornice above its casing.
+ */
+const drawSurround = (site: OrderSite, bay: Bay, materials: readonly [MaterialKey, MaterialKey], width: number) => {
+    const opening = bay.passage;
+    if (!opening) return;
+
+    const { mesh } = site;
+    const [x0, x1] = opening.span;
+    const [level, top] = opening.heights;
+    const isDoor = site.context.info.edges[site.side].shape.kind === 'door';
+    // The surround starts outside a door's casing.
+    const margin = site.casing.reach + 0.04;
+    const head = top + site.casing.rise;
+    if (!site.mount({ span: [x0 - margin - width, x1 + margin + width], heights: [level, head + width + 0.5] })) return;
+
+    if (site.archHeights && !isDoor) {
+        const [springing, crown] = site.archHeights;
+        const curve = archCurve({ start: x0, end: x1, springing, crown }, mesh.segments(12, 6));
+        keystoned(site, curve, width, materials);
+        for (const x of [x0 - margin - width, x1 + margin])
+            mesh.box(materials[0], [x, level, 0], [x + width, springing, 0.06], ['n']);
+        return;
+    }
+    for (const x of [x0 - margin - width, x1 + margin])
+        mesh.box(materials[0], [x, level, 0], [x + width, head, 0.06], ['n']);
+    mesh.box(materials[0], [x0 - margin - width, head, 0], [x1 + margin + width, head + width, 0.06], ['n']);
+    if (isDoor) {
+        mesh.box(
+            materials[1],
+            [x0 - margin - width - 0.08, head + width, 0],
+            [x1 + margin + width + 0.08, head + width + 0.1, 0.16],
+        );
+        mesh.box(
+            materials[0],
+            [x0 - margin - width - 0.12, head + width + 0.1, 0],
+            [x1 + margin + width + 0.12, head + width + 0.22, 0.22],
+        );
+    }
+};
+
+const classicalSizes = {
+    pedestal: 0.36,
+    shaft: 0.28,
+} as const;
+
+/** The pedestal under a pilaster, standing to the dado, its cap moulded. */
+const drawPedestal = (site: OrderSite, x: number, dado: number, material: MaterialKey) => {
+    const { mesh } = site;
+    const half = classicalSizes.pedestal;
+    mesh.box(material, [x - half - 0.03, 0, 0], [x + half + 0.03, 0.16, 0.24], ['n']);
+    mesh.box(material, [x - half, 0.16, 0], [x + half, dado - 0.08, 0.2], ['n']);
+    mesh.box(material, [x - half - 0.03, dado - 0.08, 0], [x + half + 0.03, dado, 0.24], ['n']);
+};
+
+/** A console under a pilaster lifted off the floor: a scroll of gilt stepping back into the wall. */
+const drawConsole = (site: OrderSite, x: number, foot: number) => {
+    site.mesh.extrudeSide(
+        'gold',
+        [
+            [0, foot - 0.7],
+            [0.05, foot - 0.7],
+            [0.08, foot - 0.45],
+            [0.2, foot - 0.12],
+            [0.2, foot],
+            [0, foot],
+        ],
+        [x - 0.22, x + 0.22],
+    );
+};
+
+/**
+ * A pilaster at `x`, on a pedestal or a console, its shaft sunk with a panel, under a gilded capital
+ * whose abacus carries the entablature.
+ */
+const drawPilaster = (site: OrderSite, x: number) => {
+    const { mesh } = site;
+    const { wallLower } = finishOf(site);
+    const dado = site.context.info.zone.wainscotHeight;
+    const top = site.springing - entablatureHeight;
+    if (top - dado < 2) return;
+
+    const half = classicalSizes.pedestal;
+    const foot = site.standUpright([x - half - 0.03, x + half + 0.03], 0.24, top - 0.01);
+    if (foot === undefined) return;
+
+    if (foot === 0) drawPedestal(site, x, dado, wallLower);
+    else drawConsole(site, x, foot);
+    const base = foot === 0 ? dado : foot;
+    const shaft = classicalSizes.shaft;
+    // The base: a plinth and a gilt torus.
+    mesh.box(wallLower, [x - shaft - 0.05, base, 0], [x + shaft + 0.05, base + 0.12, 0.17], ['n']);
+    mesh.box('gold', [x - shaft - 0.02, base + 0.12, 0], [x + shaft + 0.02, base + 0.17, 0.15], ['n']);
+    // The shaft: two stiles standing proud of a sunk panel, a gilt fillet down the panel's edges.
+    const [low, high] = [base + 0.17, top - 0.5];
+    mesh.box(wallLower, [x - shaft, low, 0], [x - shaft + 0.09, high, 0.12], ['n']);
+    mesh.box(wallLower, [x + shaft - 0.09, low, 0], [x + shaft, high, 0.12], ['n']);
+    mesh.box(wallLower, [x - shaft + 0.09, low, 0], [x + shaft - 0.09, high, 0.08], ['n']);
+    for (const edge of [x - shaft + 0.09, x + shaft - 0.1])
+        mesh.box('gold', [edge, low + 0.12, 0], [edge + 0.01, high - 0.12, 0.085], ['n']);
+    // The capital: an astragal, a bell flaring out, and the abacus.
+    mesh.box('gold', [x - shaft - 0.01, high, 0], [x + shaft + 0.01, high + 0.05, 0.14], ['n']);
+    mesh.extrudeSide(
+        'gold',
+        [
+            [0, high + 0.05],
+            [0.12, high + 0.05],
+            [0.2, high + 0.36],
+            [0, high + 0.36],
+        ],
+        [x - shaft - 0.06, x + shaft + 0.06],
+    );
+    mesh.box('gold', [x - shaft - 0.12, high + 0.36, 0], [x + shaft + 0.12, top, 0.23], ['n']);
+};
+
+const classicalOrder: OrderBays = {
+    bayWidths: [3.6, 4.6],
+    even: true,
+    gatewayReach: 0.9,
+    drawBay: (site, bay) => {
+        if (bay.passage) {
+            const { wallLower } = finishOf(site);
+            drawSurround(site, bay, [wallLower, 'gold'], 0.24);
+            return 0;
+        }
+        const dado = site.context.info.zone.wainscotHeight;
+        const top = site.springing - entablatureHeight;
+        const inner: Vec2 = [
+            bay.span[0] + classicalSizes.pedestal + 0.15,
+            bay.span[1] - classicalSizes.pedestal - 0.15,
+        ];
+        if (inner[1] - inner[0] < 0.8) return 0;
+
+        // Panels in the dado, and one tall gilt-framed panel over it in each bay.
+        const dadoPanels: FacadePatch = { span: inner, heights: [0.32, dado - 0.2] };
+        if (dado > 0.8 && site.isClearOfOpening(dadoPanels) && site.mount(dadoPanels))
+            panelRow(site, 'gold', inner, dadoPanels.heights, 1.4, [0.035, 0.025]);
+        const upper: FacadePatch = { span: inner, heights: [dado + 0.45, top - 0.55] };
+        if (upper.heights[1] - upper.heights[0] > 1.2 && site.isClearOfOpening(upper))
+            panelFrame(site, 'gold', upper, 0.04, 0.03);
+        return 0;
+    },
+    drawJoint: (site, x) => drawPilaster(site, x),
+};
+
+const panelledOrder: OrderBays = {
+    bayWidths: [1.7, 2.3],
+    even: true,
+    gatewayReach: 0.5,
+    drawBay: (site, bay) => {
+        const dado = site.context.info.zone.wainscotHeight;
+        if (bay.passage) {
+            drawSurround(site, bay, ['walnut', 'walnut'], 0.12);
+            return 0;
+        }
+        const panels: FacadePatch = {
+            span: [bay.span[0] + 0.12, bay.span[1] - 0.12],
+            heights: [0.26, dado - 0.12],
+        };
+        if (dado > 0.6 && site.isClearOfOpening(panels) && site.mount(panels))
+            panelRow(site, finishOf(site).wallLower, panels.span, panels.heights, 2.4, [0.05, 0.03]);
+        return 0;
+    },
+    drawJoint: (site, x) => {
+        const dado = site.context.info.zone.wainscotHeight;
+        const patch: FacadePatch = { span: [x - 0.06, x + 0.06], heights: [0.18, dado - 0.05] };
+        if (dado > 0.6 && site.isClearOfOpening(patch))
+            site.mesh.box(finishOf(site).wallLower, [x - 0.06, 0.18, 0], [x + 0.06, dado - 0.05, 0.03], ['n']);
+    },
+};
+
+/** A stepped frame round `patch`: rings of `widths`, each set further back towards the wall, cut square. */
+const steppedFrame = (
+    site: OrderSite,
+    material: MaterialKey,
+    { span, heights }: FacadePatch,
+    rings: readonly Vec2[],
+) => {
+    let [x0, x1, y0, y1] = [span[0], span[1], heights[0], heights[1]];
+    for (const [width, depth] of rings) {
+        panelFrame(site, material, { span: [x0, x1], heights: [y0, y1] }, width, depth);
+        [x0, x1, y0, y1] = [x0 + width, x1 - width, y0 + width, y1 - width];
+    }
+};
+
+/** How the amber halls' piers stand: a broad shaft on a plinth, up to a block under the cavetto. */
+const amberSizes = { pier: 0.5, plinth: 0.68 } as const;
+
+const steppedOrder: OrderBays = {
+    bayWidths: [4.2, 5.4],
+    even: true,
+    gatewayReach: 1.1,
+    drawBay: (site, bay) => {
+        const { wallUpper } = finishOf(site);
+        if (bay.passage) {
+            drawPortal(site, bay, wallUpper);
+            return 0;
+        }
+        const top = site.springing - cavettoHeight - 0.5;
+        const niche: FacadePatch = {
+            span: [bay.span[0] + amberSizes.plinth + 0.35, bay.span[1] - amberSizes.plinth - 0.35],
+            heights: [1, top],
+        };
+        if (niche.span[1] - niche.span[0] < 1 || top - 1 < 1.6) return 0;
+        if (!site.isClearOfOpening(niche) || !site.mount(niche)) return 0;
+
+        steppedFrame(site, wallUpper, niche, [
+            [0.3, 0.24],
+            [0.18, 0.12],
+        ]);
+        // A ledge for a sill, and a bronze fillet round the innermost reveal.
+        site.mesh.box(wallUpper, [niche.span[0] - 0.05, 0.86, 0], [niche.span[1] + 0.05, 1, 0.34], ['n']);
+        panelFrame(
+            site,
+            'amberBronze',
+            { span: [niche.span[0] + 0.48, niche.span[1] - 0.48], heights: [1.48, top - 0.48] },
+            0.025,
+            0.02,
+        );
+        return 0;
+    },
+    drawJoint: (site, x) => {
+        const { mesh } = site;
+        const { wallLower, wallUpper } = finishOf(site);
+        const top = site.springing - cavettoHeight;
+        const foot = site.standUpright([x - amberSizes.plinth, x + amberSizes.plinth], 0.44, top - 0.01, 3.2);
+        if (foot === undefined) return;
+
+        if (foot === 0) mesh.box(wallLower, [x - amberSizes.plinth, 0, 0], [x + amberSizes.plinth, 0.7, 0.44], ['n']);
+        else
+            mesh.extrudeSide(
+                wallLower,
+                [
+                    [0, foot - 1],
+                    [0.3, foot],
+                    [0, foot],
+                ],
+                [x - amberSizes.pier, x + amberSizes.pier],
+            );
+        mesh.box(
+            wallUpper,
+            [x - amberSizes.pier, foot === 0 ? 0.7 : foot, 0],
+            [x + amberSizes.pier, top - 0.4, 0.3],
+            ['n'],
+        );
+        mesh.box(wallLower, [x - amberSizes.pier - 0.08, top - 0.4, 0], [x + amberSizes.pier + 0.08, top, 0.38], ['n']);
+    },
+};
+
+/** A portal of stepped frames round the opening, under a lintel and its cavetto, as the amber halls cut them. */
+const drawPortal = (site: OrderSite, bay: Bay, material: MaterialKey) => {
+    const opening = bay.passage;
+    if (!opening) return;
+
+    const [x0, x1] = opening.span;
+    const [level, top] = opening.heights;
+    const margin = site.casing.reach + 0.04;
+    const outer: FacadePatch = {
+        span: [x0 - margin - 0.66, x1 + margin + 0.66],
+        heights: [level, top + site.casing.rise + 0.66],
+    };
+    if (!site.mount({ span: outer.span, heights: [level, outer.heights[1] + 0.7] })) return;
+
+    const { mesh } = site;
+    for (const [width, depth, inset] of [
+        [0.36, 0.3, 0],
+        [0.3, 0.16, 0.36],
+    ] as const) {
+        const [a, b] = [outer.span[0] + inset, outer.span[1] - inset];
+        const head = outer.heights[1] - inset;
+        mesh.box(material, [a, level, 0], [a + width, head, depth], ['n']);
+        mesh.box(material, [b - width, level, 0], [b, head, depth], ['n']);
+        mesh.box(material, [a + width, head - width, 0], [b - width, head, depth], ['n']);
+    }
+    mesh.extrudeSide(
+        material,
+        [
+            [0, outer.heights[1]],
+            [0.36, outer.heights[1]],
+            [0.36, outer.heights[1] + 0.12],
+            [0.62, outer.heights[1] + 0.6],
+            [0.62, outer.heights[1] + 0.7],
+            [0, outer.heights[1] + 0.7],
+        ],
+        [outer.span[0] - 0.1, outer.span[1] + 0.1],
+    );
+};
+
+export const grandOrders = {
+    classical: classicalOrder,
+    panelled: panelledOrder,
+    stepped: steppedOrder,
+} as const satisfies Partial<Record<WallOrder, OrderBays>>;

@@ -6,6 +6,7 @@ import type { Axis, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { hangRoomDoor, type RoomDoorLook } from '../elements/doors';
+import { mouldWallRun } from '../elements/mouldings';
 import { buildWallRun, type WallFinish } from '../walls';
 import { type CellRect, cellsToRect, planCell, planCells, spaces } from './grid';
 import { type FloorPlan, planWallHalf } from './plan';
@@ -126,7 +127,12 @@ const buildRun = (context: ChunkContext, run: Run, doors: PlanDoor[], options: P
                   upper: context.info.zone.materials.wallUpper,
                   wainscotHeight: context.info.zone.wainscotHeight,
               });
-    buildWallRun(context, { axis: run.axis, along, across, openings, height, finish });
+    const wall = { axis: run.axis, along, across, openings, height, finish };
+    buildWallRun(context, wall);
+    // A run along the chunk's edge lines the edge wall, whose mouldings the shell runs.
+    const isInner = run.line !== 0 && run.line !== planCells;
+    if (isInner && run.kind !== 'glass' && !options.finish && height >= context.ceilingHeight - 0.01)
+        mouldWallRun(context, wall, 0.08);
     if (options.caps || height < context.ceilingHeight - 0.01) {
         const [a, b] = [wallPoint(run.axis, along[0], 0, across[0]), wallPoint(run.axis, along[1], 0, across[1])];
         context.mesh.level(finish.upper, { x0: a[0], z0: a[2], x1: b[0], z1: b[2] }, height);

@@ -1,65 +1,39 @@
 import { worldConfig } from '../design/worldConfig';
-import { type MaterialKey, repeatMetersOf } from '../materials/materialCatalog';
 import { rectOf } from '../shared/rect';
 import type { ChunkInfo } from '../types/chunk';
 import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import type { Side } from '../types/world';
+import type { WallLean } from '../types/zones';
 import type { ChunkContext } from './ChunkContext';
 import { openSpanOf } from './edgeFrame';
-import { edgeJambRadius, edgeOpeningTop, edgeWallHeight } from './walls';
+import {
+    arcPoints,
+    bySide,
+    type Corner,
+    type CornerPlan,
+    type CornerShape,
+    cornerLayout,
+    corners,
+    obstructedRanges,
+    type Profile,
+    type ProfilePoint,
+    padded,
+    rangesNear,
+    sweepRound,
+    wallAt,
+} from './perimeter';
+import { edgeOpeningTop, edgeWallHeight } from './walls';
 
 /**
  * Takes the box out of a room: rounds the corners where two solid walls meet, and runs coves where walls
- * meet the ceiling and the floor, all as the zone's `form` asks. The coves sweep one profile round the
- * whole room, following the rounded corners, and stop with a clean end where an opening breaks them.
+ * meet the ceiling and the floor, all as the zone's `form` asks. In a hall, the walls lean in over the
+ * room instead of meeting the ceiling in a cove.
  */
 
 const { chunkSize: size, wallHalfThickness: half } = worldConfig;
 
-const corners = ['ne', 'se', 'sw', 'nw'] as const;
-type Corner = (typeof corners)[number];
-
-/**
- * The perimeter, walked with the room on the left-hand turn: along the north wall eastwards, round the
- * north-east corner, down the east wall, and so on. Each side runs from one corner to the next.
- */
-const sideLayout: Record<Side, { from: Corner; to: Corner; increasing: boolean; inward: Vec2 }> = {
-    n: { from: 'nw', to: 'ne', increasing: true, inward: [0, 1] },
-    e: { from: 'ne', to: 'se', increasing: true, inward: [-1, 0] },
-    s: { from: 'se', to: 'sw', increasing: false, inward: [0, -1] },
-    w: { from: 'sw', to: 'nw', increasing: false, inward: [1, 0] },
-};
-
-/** Each corner: its sides, which end of each side it sits at, its inner point, and the room's diagonal. */
-const cornerLayout: Record<
-    Corner,
-    { sides: [Side, Side]; atStart: boolean[]; point: Vec2; diagonal: Vec2; angle: number }
-> = {
-    ne: {
-        sides: ['n', 'e'],
-        atStart: [false, true],
-        point: [size - half, half],
-        diagonal: [-1, 1],
-        angle: 1.5 * Math.PI,
-    },
-    se: { sides: ['e', 's'], atStart: [false, false], point: [size - half, size - half], diagonal: [-1, -1], angle: 0 },
-    sw: {
-        sides: ['s', 'w'],
-        atStart: [true, false],
-        point: [half, size - half],
-        diagonal: [1, -1],
-        angle: 0.5 * Math.PI,
-    },
-    nw: { sides: ['w', 'n'], atStart: [true, true], point: [half, half], diagonal: [1, 1], angle: Math.PI },
-};
-
-/** How a corner is finished: rounded over a radius, a plain mitred corner, or none where a side is open. */
-type CornerShape = { kind: 'round'; radius: number } | { kind: 'sharp' } | { kind: 'none' };
-
 /** Gap kept between a rounded corner and an opening along either of its walls. */
 const openingClearance = 0.4;
-
-const wallAt = ({ edges }: ChunkInfo, side: Side) => edges[side].shape.kind !== 'open';
 
 /** The square a rounded corner of `radius` takes from the room, with a little room to spare. */
 const cornerSquare = (corner: Corner, radius: number): Rect => {
@@ -116,9 +90,6 @@ const cornerShape = (context: ChunkContext, corner: Corner): CornerShape => {
     return radius === undefined ? { kind: 'sharp' } : { kind: 'round', radius };
 };
 
-/** How each corner of a room is finished. */
-export type CornerPlan = Record<Corner, CornerShape>;
-
 /** Decides every corner before the edge walls go up, so their colliders do not count as clutter. */
 export const planCorners = (context: ChunkContext): CornerPlan => ({
     ne: cornerShape(context, 'ne'),
@@ -126,35 +97,6 @@ export const planCorners = (context: ChunkContext): CornerPlan => ({
     sw: cornerShape(context, 'sw'),
     nw: cornerShape(context, 'nw'),
 });
-
-/**
- * Where the wall at `side` runs straight, in metres along it from its lower coordinate: between the
- * rounded corners at its ends, or the faces of the walls it meets.
- */
-export const straightSpan = (plan: CornerPlan, side: Side): Vec2 => {
-    const { from, to, increasing } = sideLayout[side];
-    const reach = (corner: Corner): number => {
-        const shape = plan[corner];
-        return shape.kind === 'round' ? half + shape.radius : shape.kind === 'sharp' ? half : 0;
-    };
-    const [low, high] = increasing ? [from, to] : [to, from];
-    return [reach(low), size - reach(high)];
-};
-
-const arcCenter = (corner: Corner, radius: number): Vec2 => {
-    const { point, diagonal } = cornerLayout[corner];
-    return [point[0] + diagonal[0] * radius, point[1] + diagonal[1] * radius];
-};
-
-const arcPoints = (context: ChunkContext, corner: Corner, radius: number): Vec2[] => {
-    const center = arcCenter(corner, radius);
-    const start = cornerLayout[corner].angle;
-    const count = context.mesh.segments(Math.max(6, Math.round(radius * 7)), 4);
-    return Array.from({ length: count + 1 }, (_, index) => {
-        const angle = start + (Math.PI / 2) * (index / count);
-        return [center[0] + Math.cos(angle) * radius, center[1] + Math.sin(angle) * radius];
-    });
-};
 
 /** A rounded corner: a curved wall from floor to ceiling (or the lower façade top), solid to walk into. */
 const buildRoundedCorner = (context: ChunkContext, corner: Corner, radius: number): void => {
@@ -175,18 +117,6 @@ const buildRoundedCorner = (context: ChunkContext, corner: Corner, radius: numbe
     }
     for (let i = 0; i < arc.length - 1; i++) context.addSegmentCollider(arc[i], arc[i + 1], 0.05);
 };
-
-/**
- * A point on the perimeter with the direction a profile grows out from it (longer at a mitred corner)
- * and the wall's normal there, and how far round the room it lies, for textures.
- */
-type Station = { point: Vec2; offset: Vec2; normal: Vec2; distance: number };
-
-/** A point of a cove's cross-section: how far out from the wall, how high, its normal, and its length so far. */
-type ProfilePoint = { out: number; height: number; normal: Vec2; length: number };
-
-/** A cove's cross-section, and the corner of wall and ceiling (or floor) it hides. */
-type Profile = { points: ProfilePoint[]; corner: { out: number; height: number } };
 
 /** A quarter circle from the wall at `height - radius` curving out into the ceiling at `height`. */
 const ceilingCoveProfile = (radius: number, height: number, segments: number): Profile => ({
@@ -216,266 +146,182 @@ const floorCoveProfile = (radius: number, segments: number): Profile => ({
     corner: { out: 0, height: 0 },
 });
 
-const sidePoint = (side: Side, along: number): Vec2 => {
-    switch (side) {
-        case 'n':
-            return [along, half];
-        case 's':
-            return [along, size - half];
-        case 'w':
-            return [half, along];
-        case 'e':
-            return [size - half, along];
+const leanConfig = {
+    /** A lean springs no lower than this, so nobody walking along the wall meets it, nor anything against it. */
+    lowestSpringing: 2.8,
+    /** Less of a lean than this is left as a plumb wall under a cove. */
+    smallestRise: 0.6,
+} as const;
+
+/**
+ * The section of a lean from the wall at `springing` to the ceiling at `height`, `reach` in from the wall:
+ * a straight slope; a quarter ellipse whose head runs level into the ceiling; or an arc struck from the
+ * springing's level, which meets the ceiling at an angle.
+ */
+const leanProfile = ({ shape, reach }: WallLean, springing: number, height: number, segments: number): Profile => {
+    const rise = height - springing;
+    const corner = { out: 0, height };
+    if (shape === 'straight') {
+        const length = Math.hypot(reach, rise);
+        const normal: Vec2 = [rise / length, -reach / length];
+        return {
+            points: [
+                { out: 0, height: springing, normal, length: 0 },
+                { out: reach, height, normal, length },
+            ],
+            corner,
+        };
     }
+    // A pointed arc's centre lies level with the springing, as far out as its radius, which is wider than
+    // the reach; one rising less than it reaches would pass over the top, so it curves over as a barrel.
+    const radius = (reach * reach + rise * rise) / (2 * reach);
+    const pointed = shape === 'pointed' && rise >= reach;
+    const widest = pointed ? Math.asin(rise / radius) : Math.PI / 2;
+    const sample = (t: number): { out: number; height: number; normal: Vec2 } => {
+        const angle = t * widest;
+        const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+        if (pointed) return { out: radius * (1 - cos), height: springing + radius * sin, normal: [cos, -sin] };
+
+        const normal: Vec2 = [rise * cos, -reach * sin];
+        const length = Math.hypot(...normal);
+        return {
+            out: reach * (1 - cos),
+            height: springing + rise * sin,
+            normal: [normal[0] / length, normal[1] / length],
+        };
+    };
+    const points: ProfilePoint[] = [];
+    for (let index = 0; index <= segments; index++) {
+        const point = sample(index / segments);
+        const previous = points[points.length - 1];
+        const length = previous
+            ? previous.length + Math.hypot(point.out - previous.out, point.height - previous.height)
+            : 0;
+        points.push({ ...point, length });
+    }
+    return { points, corner };
 };
 
-/** Where a side starts or ends at `corner`, in metres along the edge. */
-const sideEnd = (shape: CornerShape, nearStart: boolean): number => {
-    const inset = shape.kind === 'round' ? half + shape.radius : shape.kind === 'sharp' ? half : 0;
-    return nearStart ? inset : size - inset;
+/** How high a head's section stands `out` metres from the wall, along its profile. */
+const headHeightAt = ({ points }: Profile, out: number): number => {
+    const index = points.findIndex((point) => point.out >= out);
+    if (index <= 0) return index === 0 ? points[0].height : points[points.length - 1].height;
+
+    const [a, b] = [points[index - 1], points[index]];
+    return a.height + ((b.height - a.height) * (out - a.out)) / Math.max(1e-6, b.out - a.out);
 };
 
 /**
- * The perimeter as stations, and for each stretch between one station and the next whether the cove runs
- * there: not across `blocked` ranges along a side, nor past a corner where a side is open.
+ * How the walls of a room meet its ceiling: plumb all the way, or plumb up to `springing` and then along
+ * `profile` to the ceiling, `reach` metres in from the wall, under a cove or as a hall's walls lean in.
  */
-const perimeter = (
-    context: ChunkContext,
-    shapes: CornerPlan,
-    blocked: Record<Side, Vec2[]>,
-): { stations: Station[]; covered: boolean[] } => {
-    const stations: Station[] = [];
-    const covered: boolean[] = [];
-    let distance = 0;
-    let joinCovered = shapes.nw.kind !== 'none';
-    const add = (station: Omit<Station, 'distance'>, isCovered: boolean) => {
-        if (stations.length) {
-            const last = stations[stations.length - 1].point;
-            distance += Math.hypot(station.point[0] - last[0], station.point[1] - last[1]);
-            covered.push(isCovered);
-        }
-        stations.push({ ...station, distance });
-    };
-    for (const side of ['n', 'e', 's', 'w'] as const) {
-        const { from, to, increasing, inward } = sideLayout[side];
-        if (wallAt(context.info, side)) {
-            const start = sideEnd(shapes[from], increasing);
-            const end = sideEnd(shapes[to], !increasing);
-            const cuts = blocked[side].flat().filter((cut) => (cut - start) * (end - cut) > 0);
-            const alongs = [start, ...cuts.sort((a, b) => (increasing ? a - b : b - a)), end];
-            alongs.forEach((along, index) => {
-                const atCorner = index === 0 ? shapes[from] : index === alongs.length - 1 ? shapes[to] : undefined;
-                const corner = index === 0 ? from : to;
-                const offset = atCorner?.kind === 'sharp' ? cornerLayout[corner].diagonal : inward;
-                const middle = index === 0 ? along : (along + alongs[index - 1]) / 2;
-                const open = blocked[side].some(([low, high]) => middle > low && middle < high);
-                add({ point: sidePoint(side, along), offset, normal: inward }, index === 0 ? joinCovered : !open);
-            });
-        }
-        const corner = to;
-        const shape = shapes[corner];
-        joinCovered = shape.kind !== 'none' && wallAt(context.info, side);
-        if (shape.kind === 'round') {
-            const center = arcCenter(corner, shape.radius);
-            for (const point of arcPoints(context, corner, shape.radius)) {
-                const normal: Vec2 = [(center[0] - point[0]) / shape.radius, (center[1] - point[1]) / shape.radius];
-                add({ point, offset: normal, normal }, joinCovered);
-            }
-        }
-    }
-    if (stations.length)
-        covered.push(shapes.nw.kind !== 'none' && wallAt(context.info, 'n') && wallAt(context.info, 'w'));
-    return { stations, covered };
-};
+export type WallHead =
+    | { kind: 'plumb'; springing: number }
+    | { kind: 'cove'; springing: number; reach: number; profile: Profile }
+    | { kind: 'lean'; lean: WallLean; springing: number; reach: number; profile: Profile };
 
-/** Maximal stretches of the perimeter the cove runs along; `closed` when it goes all the way round. */
-const runsOf = ({ stations, covered }: { stations: Station[]; covered: boolean[] }) => {
-    const count = stations.length;
-    if (count < 2) return [];
-    if (covered.every(Boolean))
-        return [
-            {
-                stations: [
-                    ...stations,
-                    {
-                        ...stations[0],
-                        distance:
-                            stations[count - 1].distance +
-                            Math.hypot(
-                                stations[0].point[0] - stations[count - 1].point[0],
-                                stations[0].point[1] - stations[count - 1].point[1],
-                            ),
-                    },
-                ],
-                closed: true,
-            },
-        ];
+/**
+ * Whether the room is a hall, one no walls of its own divide, so that its walls may lean. Ask before the
+ * edge walls go up, since their colliders count as walls.
+ */
+export const isHall = (context: ChunkContext): boolean => !context.isOutdoor && !context.isDivided;
 
-    const first = (covered.findIndex((isCovered) => !isCovered) + 1) % count;
-    const runs: { stations: Station[]; closed: boolean }[] = [];
-    let current: Station[] = [];
-    for (let step = 0; step < count; step++) {
-        const index = (first + step) % count;
-        if (!current.length) current.push(stations[index]);
-        if (covered[index]) {
-            current.push(stations[(index + 1) % count]);
-        } else {
-            if (current.length > 1) runs.push({ stations: current, closed: false });
-            current = [];
-        }
-    }
-    if (current.length > 1) runs.push({ stations: current, closed: false });
-    return runs;
-};
-
-const positionOf = (station: Station, out: number, height: number): Vec3 => [
-    station.point[0] + station.offset[0] * out,
-    height,
-    station.point[1] + station.offset[1] * out,
-];
-
-const normalOf = (station: Station, point: ProfilePoint): Vec3 => {
-    const normal: Vec3 = [station.normal[0] * point.normal[0], point.normal[1], station.normal[1] * point.normal[0]];
-    const length = Math.hypot(...normal) || 1;
-    return [normal[0] / length, normal[1] / length, normal[2] / length];
-};
-
-/** The profile swept along a run of stations, and a flat end wherever the run stops short. */
-const sweep = (
-    context: ChunkContext,
-    material: MaterialKey,
-    run: { stations: Station[]; closed: boolean },
-    profile: Profile,
-) => {
-    const [repeatU, repeatV] = repeatMetersOf(material);
-    const { stations } = run;
-    // A run that goes nowhere, as round a corner whose both sides are blocked, has no cove to cap. Its
-    // caps would have no direction to face, and a surface without a normal shades as NaN.
-    if (stations[stations.length - 1].distance - stations[0].distance < 1e-4) return;
-
-    const points = profile.points;
-    for (let i = 0; i < stations.length - 1; i++) {
-        const [a, b] = [stations[i], stations[i + 1]];
-        if (b.distance - a.distance < 1e-4) continue;
-
-        for (let j = 0; j < points.length - 1; j++) {
-            const [p, q] = [points[j], points[j + 1]];
-            context.mesh.smoothQuad(
-                material,
-                [
-                    positionOf(a, p.out, p.height),
-                    positionOf(b, p.out, p.height),
-                    positionOf(b, q.out, q.height),
-                    positionOf(a, q.out, q.height),
-                ],
-                [normalOf(a, p), normalOf(b, p), normalOf(b, q), normalOf(a, q)],
-                [
-                    [a.distance / repeatU, p.length / repeatV],
-                    [b.distance / repeatU, p.length / repeatV],
-                    [b.distance / repeatU, q.length / repeatV],
-                    [a.distance / repeatU, q.length / repeatV],
-                ],
-            );
-        }
-    }
-    if (run.closed) return;
-
-    const cap = (station: Station, toward: Station, sign: number) => {
-        const direction: Vec2 = [toward.point[0] - station.point[0], toward.point[1] - station.point[1]];
-        const length = Math.hypot(...direction) || 1;
-        const normal: Vec3 = [(-direction[0] / length) * sign, 0, (-direction[1] / length) * sign];
-        const base = positionOf(station, profile.corner.out, profile.corner.height);
-        for (let j = 0; j < points.length - 1; j++) {
-            const [p, q] = [points[j], points[j + 1]];
-            const end = positionOf(station, q.out, q.height);
-            context.mesh.quad(material, [base, positionOf(station, p.out, p.height), end, end], normal);
-        }
-    };
-    const distinct = (from: number, step: number) => {
-        for (let index = from + step; index >= 0 && index < stations.length; index += step) {
-            if (stations[index].distance - stations[from].distance !== 0) return stations[index];
-        }
-        return stations[from];
-    };
-    cap(stations[0], distinct(0, 1), 1);
-    cap(stations[stations.length - 1], distinct(stations.length - 1, -1), 1);
-};
-
-/** Ranges along `side` where `rects` come within `depth` of its wall face. */
-const rangesNear = (side: Side, rects: readonly Rect[], depth: number): Vec2[] =>
-    rects.flatMap((rect): Vec2[] => {
-        const near =
-            side === 'n'
-                ? rect.z0 < half + depth
-                : side === 's'
-                  ? rect.z1 > size - half - depth
-                  : side === 'w'
-                    ? rect.x0 < half + depth
-                    : rect.x1 > size - half - depth;
-        if (!near) return [];
-        return side === 'n' || side === 's' ? [[rect.x0 - 0.05, rect.x1 + 0.05]] : [[rect.z0 - 0.05, rect.z1 + 0.05]];
-    });
-
-const blockedBy = (
-    context: ChunkContext,
-    opening: (side: Side, span: Vec2) => Vec2 | undefined,
-    rects: readonly Rect[],
-    depth: number,
-): Record<Side, Vec2[]> => {
-    const forSide = (side: Side): Vec2[] => {
-        const span = openSpanOf(context.info.edges[side].shape);
-        const gap = span && opening(side, span);
-        return [...(gap ? [gap] : []), ...rangesNear(side, rects, depth)];
-    };
-    return { n: forSide('n'), e: forSide('e'), s: forSide('s'), w: forSide('w') };
-};
-
-/** An opening's span widened by `pad`, and by its jambs' rounding, so a cove stops before the jamb turns. */
-const padded = (context: ChunkContext, side: Side, [start, end]: Vec2, pad: number): Vec2 => {
-    const reach = pad + edgeJambRadius(context, side);
-    return [start - reach, end + reach];
-};
-
-/** Coves under the ceiling and along the floor, where the zone asks for them. Indoors only. */
-const buildCoves = (context: ChunkContext, shapes: CornerPlan): void => {
-    if (context.isOutdoor) return;
-
-    const { form, materials } = context.info.zone;
-    const segments = context.mesh.segments(6, 3);
+/**
+ * The head a room's walls take: a lean in a hall whose zone leans, a cove where its zone has one, plumb
+ * outdoors. Ask before the edge walls go up, as {@link isHall} does.
+ */
+export const wallHeadOf = (context: ChunkContext): WallHead => {
+    const { form } = context.info.zone;
     const height = context.ceilingHeight;
-    const ceilingCove = Math.min(form?.ceilingCove ?? 0, height * 0.25);
-    if (ceilingCove > 0) {
-        const blocked = blockedBy(
-            context,
-            (side, span) =>
-                edgeOpeningTop(context, side) > height - ceilingCove - 0.02
-                    ? padded(context, side, span, 0.02)
-                    : undefined,
-            context.ceilingHoles,
-            ceilingCove + 0.25,
-        );
-        const profile = ceilingCoveProfile(ceilingCove, height, segments);
-        for (const run of runsOf(perimeter(context, shapes, blocked))) sweep(context, materials.ceiling, run, profile);
+    if (context.isOutdoor) return { kind: 'plumb', springing: height };
+
+    const lean = form?.lean;
+    const springing = lean ? Math.max(height - lean.rise, leanConfig.lowestSpringing) : height;
+    if (lean && isHall(context) && height - springing >= leanConfig.smallestRise) {
+        const segments = context.mesh.segments(lean.shape === 'straight' ? 1 : 10, 4);
+        const profile = leanProfile(lean, springing, height, segments);
+        return { kind: 'lean', lean, springing, reach: lean.reach, profile };
+    }
+    const cove = Math.min(form?.ceilingCove ?? 0, height * 0.25);
+    if (cove <= 0) return { kind: 'plumb', springing: height };
+
+    const profile = ceilingCoveProfile(cove, height, context.mesh.segments(6, 3));
+    return { kind: 'cove', springing: height - cove, reach: cove, profile };
+};
+
+/** How far `position` stands out from the face of the wall at `side`. */
+const outFrom = (side: Side, [x, , z]: Vec3): number =>
+    ({ n: z - half, s: size - half - z, w: x - half, e: size - half - x })[side];
+
+/**
+ * The stretches along each wall a lean must stop short of: the opening, if it reaches the springing;
+ * whatever hangs on the wall up there; structure standing high within its reach, such as a column, a
+ * stair or a gallery; a hole in the ceiling; and a lamp the lean would hide.
+ */
+const leanBlocked = (context: ChunkContext, { springing, reach, profile }: Extract<WallHead, { kind: 'lean' }>) => {
+    const depth = reach + 0.25;
+    return bySide((side) => {
+        const hidden = context.lights.filter(({ position }) => {
+            const out = outFrom(side, position);
+            return out < depth && position[1] > headHeightAt(profile, Math.max(0, out)) - 0.3;
+        });
+        const lamps = hidden.map(({ position: [x, , z] }) => rectOf(x - 0.3, z - 0.3, x + 0.3, z + 0.3));
+        return [
+            ...obstructedRanges(context, side, depth, [springing, context.ceilingHeight]),
+            ...rangesNear(side, lamps, depth),
+        ];
+    });
+};
+
+/**
+ * The head of the walls, cove or lean, under the ceiling, and the cove along the floor, where the zone
+ * asks for them. Indoors only.
+ */
+const buildHeads = (context: ChunkContext, shapes: CornerPlan, head: WallHead): void => {
+    const { form, materials } = context.info.zone;
+    if (head.kind === 'lean') {
+        // A straight lean is the wall itself, sloping; a vault belongs with the ceiling.
+        const material = head.lean.shape === 'straight' ? materials.wallUpper : materials.ceiling;
+        sweepRound(context, shapes, leanBlocked(context, head), material, head.profile);
+    } else if (head.kind === 'cove') {
+        const blocked = bySide((side) => {
+            const span = openSpanOf(context.info.edges[side].shape);
+            const opening =
+                span && edgeOpeningTop(context, side) > head.springing - 0.02
+                    ? [padded(context, side, span, 0.02)]
+                    : [];
+            return [...opening, ...rangesNear(side, context.ceilingHoles, head.reach + 0.25)];
+        });
+        sweepRound(context, shapes, blocked, materials.ceiling, head.profile);
     }
     const floorCove = form?.floorCove ?? 0;
     if (floorCove > 0) {
-        const blocked = blockedBy(
+        const blocked = bySide((side) => {
+            const span = openSpanOf(context.info.edges[side].shape);
+            const pad = context.info.edges[side].shape.kind === 'door' ? 0.25 : 0.02;
+            return [
+                ...(span ? [padded(context, side, span, pad)] : []),
+                ...rangesNear(side, [...context.floorHoles, ...context.raisedFloors], floorCove + 0.2),
+            ];
+        });
+        sweepRound(
             context,
-            (side, span) => padded(context, side, span, context.info.edges[side].shape.kind === 'door' ? 0.25 : 0.02),
-            [...context.floorHoles, ...context.raisedFloors],
-            floorCove + 0.2,
+            shapes,
+            blocked,
+            materials.wallLower,
+            floorCoveProfile(floorCove, context.mesh.segments(6, 3)),
         );
-        const profile = floorCoveProfile(floorCove, segments);
-        for (const run of runsOf(perimeter(context, shapes, blocked)))
-            sweep(context, materials.wallLower, run, profile);
     }
 };
 
-/** Rounds the planned corners and runs the coves. Call after the edge walls are up. */
-export const softenRoom = (context: ChunkContext, shapes: CornerPlan): void => {
+/**
+ * Rounds the planned corners and gives the walls their `head` (see {@link wallHeadOf}): a cove, or in a
+ * hall a lean. Call after the edge walls are up.
+ */
+export const softenRoom = (context: ChunkContext, shapes: CornerPlan, head: WallHead): void => {
     for (const corner of corners) {
         const shape = shapes[corner];
         if (shape.kind === 'round') buildRoundedCorner(context, corner, shape.radius);
     }
-    buildCoves(context, shapes);
+    if (!context.isOutdoor) buildHeads(context, shapes, head);
 };

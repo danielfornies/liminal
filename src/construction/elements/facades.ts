@@ -2,22 +2,35 @@ import type { Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { FacadeStyle } from '../../types/zones';
 import type { ChunkContext } from '../ChunkContext';
-import type { CornerPlan } from '../softening';
+import type { CornerPlan } from '../perimeter';
+import { backsFacade } from './backsFacades';
 import { cityFacade } from './cityFacades';
 import { type Bay, type FacadeBuilder, FacadeSite } from './facadeSite';
 import { soukFacade } from './soukFacades';
 import { townFacade } from './townFacades';
 
-const facadeBuilders = { souk: soukFacade, town: townFacade, city: cityFacade } as const satisfies Record<
-    FacadeStyle,
-    FacadeBuilder
->;
+const facadeBuilders = {
+    souk: soukFacade,
+    town: townFacade,
+    city: cityFacade,
+    backs: backsFacade,
+} as const satisfies Record<FacadeStyle, FacadeBuilder>;
 
-/** How far either side of an opening the building over it reaches. */
-const gatewayReach = 0.6;
-
-/** `span` cut into widths between `widths[0]` and `widths[1]`, the last taking what is left. */
-const splitIntoBays = (site: FacadeSite, [start, end]: Vec2, [narrowest, widest]: Vec2): Vec2[] => {
+/**
+ * `span` cut into bays: widths between `widths[0]` and `widths[1]`, the last taking what is left, or, for
+ * a builder that keeps an even rhythm, all alike and as near the middle of the two as divides the span.
+ */
+const splitIntoBays = <Site extends FacadeSite>(
+    site: Site,
+    builder: FacadeBuilder<Site>,
+    [start, end]: Vec2,
+): Vec2[] => {
+    const [narrowest, widest] = builder.bayWidths;
+    if (builder.even) {
+        const count = Math.max(1, Math.round((end - start) / ((narrowest + widest) / 2)));
+        const width = (end - start) / count;
+        return Array.from({ length: count }, (_, index): Vec2 => [start + index * width, start + (index + 1) * width]);
+    }
     const spans: Vec2[] = [];
     for (let cursor = start; end - cursor > 0.01; ) {
         let width = site.random.range(narrowest, widest);
@@ -29,10 +42,10 @@ const splitIntoBays = (site: FacadeSite, [start, end]: Vec2, [narrowest, widest]
 };
 
 /**
- * The buildings along the façade: one over the opening, if there is one, its way through under it, and
- * the rest either side of it.
+ * The bays along the wall: one over the opening, if there is one, its way through under it, reaching
+ * `gatewayReach` beyond it either side, and the rest either side of it.
  */
-const layBays = (site: FacadeSite, widths: Vec2): Bay[] => {
+const layBays = <Site extends FacadeSite>(site: Site, builder: FacadeBuilder<Site>): Bay[] => {
     const [start, end] = site.span;
     if (end - start < 1.2) return [];
 
@@ -40,20 +53,35 @@ const layBays = (site: FacadeSite, widths: Vec2): Bay[] => {
         const [base, street] = site.groundRange(span);
         return { span, street, base, ...(passage ? { passage } : {}) };
     };
-    if (!site.opening) return splitIntoBays(site, site.span, widths).map((span) => bayOver(span));
+    const split = (span: Vec2) => splitIntoBays(site, builder, span).map((piece) => bayOver(piece));
+    if (!site.opening) return split(site.span);
 
-    const gate: Vec2 = [
-        Math.max(start, site.opening.span[0] - gatewayReach),
-        Math.min(end, site.opening.span[1] + gatewayReach),
-    ];
+    const reach = builder.gatewayReach ?? 0.6;
+    const gate: Vec2 = [Math.max(start, site.opening.span[0] - reach), Math.min(end, site.opening.span[1] + reach)];
     // A sliver left beside the gateway joins it.
-    if (gate[0] - start < widths[0] * 0.6) gate[0] = start;
-    if (end - gate[1] < widths[0] * 0.6) gate[1] = end;
+    const narrowest = builder.bayWidths[0];
+    if (gate[0] - start < narrowest * 0.6) gate[0] = start;
+    if (end - gate[1] < narrowest * 0.6) gate[1] = end;
     return [
-        ...(gate[0] > start ? splitIntoBays(site, [start, gate[0]], widths).map((span) => bayOver(span)) : []),
+        ...(gate[0] > start ? split([start, gate[0]]) : []),
         bayOver(gate, site.opening),
-        ...(gate[1] < end ? splitIntoBays(site, [gate[1], end], widths).map((span) => bayOver(span)) : []),
+        ...(gate[1] < end ? split([gate[1], end]) : []),
     ];
+};
+
+/** Draws `builder`'s bays along the wall of `site`, and whatever it runs down the joints between them. */
+export const drawBays = <Site extends FacadeSite>(site: Site, builder: FacadeBuilder<Site>): void => {
+    const bays = layBays(site, builder);
+    site.draw(() => {
+        const faces = bays.map((bay) => builder.drawBay(site, bay));
+        for (let index = 0; index + 1 < bays.length; index++)
+            builder.drawJoint?.(
+                site,
+                bays[index].span[1],
+                [bays[index], bays[index + 1]],
+                Math.max(faces[index], faces[index + 1]),
+            );
+    });
 };
 
 /**
@@ -65,17 +93,5 @@ export const buildFacade = (context: ChunkContext, side: Side, corners: CornerPl
     const style = context.info.zone.form?.facade;
     if (!style || !context.isOutdoor || context.info.edges[side].shape.kind === 'open') return;
 
-    const site = new FacadeSite(context, side, corners);
-    const builder = facadeBuilders[style];
-    const bays = layBays(site, builder.bayWidths);
-    site.draw(() => {
-        const faces = bays.map((bay) => builder.drawBay(site, bay));
-        for (let index = 0; index + 1 < bays.length; index++)
-            builder.drawJoint?.(
-                site,
-                bays[index].span[1],
-                [bays[index], bays[index + 1]],
-                Math.max(faces[index], faces[index + 1]),
-            );
-    });
+    drawBays(new FacadeSite(context, side, corners), facadeBuilders[style]);
 };

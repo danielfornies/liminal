@@ -16,7 +16,14 @@ export const grandZones = {
         enclosure: 'indoor',
         ceilingHeight: 3.1,
         wainscotHeight: 1,
-        form: { cornerRadius: 0.5, ceilingCove: 0.3, arches: true, edgeRadius: 0.02, propEdgeRadius: 0.015 },
+        form: {
+            cornerRadius: 0.5,
+            ceilingCove: 0.3,
+            arches: true,
+            order: 'panelled',
+            edgeRadius: 0.02,
+            propEdgeRadius: 0.015,
+        },
         materials: { floor: 'hotelCarpet', ceiling: 'hotelCeiling', wallLower: 'woodPanel', wallUpper: 'damask' },
         finishes: [
             {
@@ -62,7 +69,16 @@ export const grandZones = {
         enclosure: 'indoor',
         ceilingHeight: 9,
         wainscotHeight: 1.2,
-        form: { cornerRadius: 1.4, ceilingCove: 1.3, arches: true, edgeRadius: 0.03, propEdgeRadius: 0.015 },
+        // Its halls are vaulted over a cornice, between pilasters under gilded capitals.
+        form: {
+            cornerRadius: 1.4,
+            ceilingCove: 1.3,
+            arches: true,
+            lean: { shape: 'barrel', rise: 3.6, reach: 2.6 },
+            order: 'classical',
+            edgeRadius: 0.03,
+            propEdgeRadius: 0.015,
+        },
         materials: {
             floor: 'marbleChecker',
             ceiling: 'palaceCeiling',
@@ -109,7 +125,14 @@ export const grandZones = {
         enclosure: 'indoor',
         ceilingHeight: 8,
         wainscotHeight: 0,
-        form: { cornerRadius: 2.6, ceilingCove: 1.2, edgeRadius: 0.03 },
+        // Its halls' walls rake in over them above a downstand beam, between deep cast fins.
+        form: {
+            cornerRadius: 2.6,
+            ceilingCove: 1.2,
+            lean: { shape: 'straight', rise: 4.6, reach: 1.7 },
+            order: 'fins',
+            edgeRadius: 0.03,
+        },
         materials: {
             floor: 'polishedConcrete',
             ceiling: 'boardConcrete',
@@ -155,7 +178,9 @@ export const grandZones = {
         enclosure: 'indoor',
         ceilingHeight: 14,
         wainscotHeight: 0,
-        // Nothing here is rounded off: every edge is cut clean, as if from one block.
+        // Nothing here is rounded off: every edge is cut clean, as if from one block. The walls batter in as
+        // they rise, as a temple's do, over niches sunk between broad piers.
+        form: { lean: { shape: 'straight', rise: 8.5, reach: 2.4 }, order: 'stepped' },
         materials: { floor: 'amberFloor', ceiling: 'amberCeiling', wallLower: 'amberStone', wallUpper: 'amberStone' },
         finishes: [
             {

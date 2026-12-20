@@ -17,11 +17,14 @@ export const bathZones = {
         enclosure: 'indoor',
         ceilingHeight: 6.4,
         wainscotHeight: 2.2,
+        // The halls are barrel vaulted, as the old baths were, over blind arches between tiled piers.
         form: {
             cornerRadius: 1.6,
             ceilingCove: 0.8,
             floorCove: 0.16,
             arches: true,
+            lean: { shape: 'barrel', rise: 2.4, reach: 2.2 },
+            order: 'thermae',
             edgeRadius: 0.1,
             propEdgeRadius: 0.018,
         },
@@ -119,11 +122,14 @@ export const bathZones = {
         enclosure: 'indoor',
         ceilingHeight: 7.5,
         wainscotHeight: 3,
+        // Pointed vaults over pointed blind arches, as in a cistern or an old bath house of the east.
         form: {
             cornerRadius: 2,
             ceilingCove: 1,
             floorCove: 0.16,
             arches: true,
+            lean: { shape: 'pointed', rise: 3.6, reach: 2.4 },
+            order: 'thermae',
             edgeRadius: 0.1,
             propEdgeRadius: 0.018,
         },

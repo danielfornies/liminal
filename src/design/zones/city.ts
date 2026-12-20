@@ -60,7 +60,7 @@ export const cityZones = {
         enclosure: 'outdoor',
         ceilingHeight: 12,
         wainscotHeight: 2.2,
-        form: { cornerRadius: 0.9, arches: true, edgeRadius: 0.04 },
+        form: { cornerRadius: 0.9, arches: true, facade: 'backs', edgeRadius: 0.04 },
         materials: { floor: 'alleyAsphalt', ceiling: 'plaster', wallLower: 'grimeConcrete', wallUpper: 'brickRed' },
         // Whitewash and yellow brick sink into sodium amber, rusted iron into a red like old blood.
         finishes: [
@@ -251,8 +251,8 @@ export const cityZones = {
         enclosure: 'indoor',
         ceilingHeight: 4.6,
         wainscotHeight: 1.1,
-        // Brick vaulted over the tunnels: the walls curve into the roof.
-        form: { cornerRadius: 0.8, ceilingCove: 1.6, arches: true, edgeRadius: 0.08 },
+        // Brick vaulted over the tunnels: the walls curve into the roof, on brick ribs from pier to pier.
+        form: { cornerRadius: 0.8, ceilingCove: 1.6, arches: true, order: 'ribbed', edgeRadius: 0.08 },
         materials: { floor: 'sewerConcrete', ceiling: 'sewerBrick', wallLower: 'sewerSlime', wallUpper: 'sewerBrick' },
         finishes: [
             {

@@ -8,6 +8,7 @@ import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import { planarUv } from '../MeshBatcher';
+import { wallHeadOf } from '../softening';
 import { soilAt } from '../terrain';
 
 /**
@@ -508,7 +509,7 @@ export const addFloorBreach = (
 const wallSurface = (context: ChunkContext, side: Side, along: number, height: number): Surface => {
     const { wallLower, wallUpper } = context.info.zone.materials;
     const { wainscotHeight } = context.info.zone;
-    const room = context.ceilingHeight - (context.info.zone.form?.ceilingCove ?? 0) - 0.08;
+    const room = wallHeadOf(context).springing - 0.08;
     const sideways = Math.min(along, context.size - along) - 0.35;
     const [nx, , nz] = wallFaceNormal(side);
     return {

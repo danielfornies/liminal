@@ -357,6 +357,38 @@ export class ChunkContext {
     }
 
     /**
+     * Whether walls of the room's own divide it so far: rooms off a corridor, a burrow. The edge walls go
+     * up last, so before the shell only such walls count.
+     */
+    get isDivided(): boolean {
+        return this.colliders.some((collider) => collider.wall);
+    }
+
+    /**
+     * Where structure built so far stands between `heights`, in chunk coordinates: whatever says how tall
+     * it is, such as a column, a pier or a parapet, and floors off the floor plane with a person's headroom
+     * over them, such as a stair or a gallery. Furniture, which says nothing of its height, and walls are
+     * left out.
+     */
+    structureBetween([low, high]: Vec2): Rect[] {
+        const headroom = 2.2;
+        const solid = this.colliders.filter(
+            (collider) =>
+                !collider.wall && collider.top !== undefined && collider.top > low && (collider.bottom ?? 0) < high,
+        );
+        const floors = this.floorRegions.filter((region) => {
+            const { plane } = region;
+            const heights = plane
+                ? [region.x0, region.x1].flatMap((x) =>
+                      [region.z0, region.z1].map((z) => plane[0] + plane[1] * x + plane[2] * z),
+                  )
+                : [region.height];
+            return Math.max(...heights) + headroom > low && Math.min(...heights) - 0.3 < high;
+        });
+        return [...solid.map(colliderBounds), ...floors];
+    }
+
+    /**
      * Whether `point`, in the current frame, lies within `radius` of anything solid built so far, or of an edge
      * wall: a wall, a column, a piece of furniture. Collision shapes stand in for the things themselves, so it is a fair guess
      * rather than exact.
@@ -708,6 +740,11 @@ export class ChunkContext {
     /** The lights put up so far, in chunk coordinates. */
     get lights(): readonly LightFixture[] {
         return this.fixtures;
+    }
+
+    /** What hangs on the edge wall at `side` so far: the stretch along it and the heights each thing covers. */
+    mountsOn(side: Side): readonly { along: Vec2; heights: Vec2 }[] {
+        return this.wallMounts.filter((mount) => mount.side === side);
     }
 
     /**

@@ -92,19 +92,46 @@ export type Soundscape = {
     eventsPerMinute: number;
 };
 
-export const facadeStyles = ['souk', 'town', 'city'] as const;
+export const facadeStyles = ['souk', 'town', 'city', 'backs'] as const;
 /**
  * The buildings an outdoor zone's walls are dressed as, house by house: an old quarter of plastered
- * houses, arched doors and towers in the desert, the shopfronts and gabled houses of a small town, or a
- * city's blocks of flats over shops.
+ * houses, arched doors and towers in the desert, the shopfronts and gabled houses of a small town, a
+ * city's blocks of flats over shops, or the plain backs of the same blocks.
  */
 export type FacadeStyle = (typeof facadeStyles)[number];
+
+/**
+ * How the walls of a hall lean in over it on their way to the ceiling: from `rise` metres below the
+ * ceiling to `reach` metres in from the wall. `straight` leans in one slope, as battered stone or raked
+ * concrete; `barrel` curves over into the ceiling as a vault does; `pointed` climbs in a steep arc that
+ * meets the ceiling at an angle, as the halves of a pointed vault meet. A pointed lean rises at least as
+ * far as it reaches.
+ */
+export type WallLean = { shape: 'straight' | 'barrel' | 'pointed'; rise: number; reach: number };
+
+export const wallOrders = ['classical', 'panelled', 'stepped', 'fins', 'buttressed', 'ribbed', 'thermae'] as const;
+/**
+ * How the walls of a zone's rooms are worked: in mouldings round every room, partitions included, and bay
+ * by bay in a hall:
+ * - `classical`: pilasters on bases under gilded capitals, a panelled dado and an entablature.
+ * - `panelled`: timber panelling to the dado rail, a picture rail and a crown cornice.
+ * - `stepped`: tall niches sunk in stepped reveals between broad plain piers, under a deep cavetto.
+ * - `fins`: deep cast fins, a shadow gap along the foot and a downstand beam along the top.
+ * - `buttressed`: colossal stepped buttresses slit with seams of cold light, and ledges between them.
+ * - `ribbed`: brick ribs across the vault on piers, and a brick string course where it springs.
+ * - `thermae`: great blind arches between tiled piers, and a band of mosaic along their imposts.
+ */
+export type WallOrder = (typeof wallOrders)[number];
 
 /**
  * How a zone softens the box of its rooms. Where two solid walls meet, the corner rounds off over
  * `cornerRadius` metres. Indoors, `ceilingCove` curves the walls into the ceiling and `floorCove` into
  * the floor, each over that many metres. With `arches`, wide openings to or from the zone get an arched
  * head. Outdoors, `facade` dresses the walls as fronts of buildings. Left out, edges stay sharp and walls plain.
+ *
+ * A hall is a room no walls of its own divide. In a hall, the walls `lean` in over it in place of the
+ * ceiling cove, and the zone's `order` raises its bays along them. Every room indoors takes the order's
+ * mouldings; rooms off a corridor keep the cove.
  *
  * `edgeRadius` rounds the arris of what the zone builds, in metres: the jambs of bare openings, square
  * columns and piers, as bullnosed plaster, worn stone or eased concrete. `propEdgeRadius` eases the edges
@@ -117,6 +144,8 @@ export type ZoneForm = {
     floorCove?: number;
     arches?: boolean;
     facade?: FacadeStyle;
+    lean?: WallLean;
+    order?: WallOrder;
     edgeRadius?: number;
     propEdgeRadius?: number;
 };

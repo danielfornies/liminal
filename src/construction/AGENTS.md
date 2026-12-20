@@ -13,7 +13,7 @@ directory holds the pieces it is made from.
 | `ChunkContext.ts` | Everything a recipe builds through: `mesh`, `random`, `placement`, colliders, floors, holes, stairwells, lights, doors, seats, surfaces, emitters |
 | `MeshBatcher.ts` | The geometry primitives: boxes (eased inside softened props), bevelled and rounded boxes, rounded pillars, lathes, tubes, tori, extrusions, polygons, walls |
 | `Placement.ts` | Claimed floor, so nothing is placed on top of something else |
-| `shell.ts`, `walls.ts`, `edgeFrame.ts`, `softening.ts` | The room's shell, its openings and its softened corners and coves |
+| `shell.ts`, `walls.ts`, `edgeFrame.ts`, `softening.ts`, `perimeter.ts` | The room's shell, its openings, its softened corners, its coves and leaning walls, and the sweep of a profile round the room |
 | `elements/` | Building pieces: stairs, ramps, galleries, levels, pools, lighting, fittings, doors, nature and its overgrowth, rock, caves, burrows, sweeps, soft furnishings |
 | `props/` | Furniture and objects, one file per kind of place |
 | `floorPlan/` | Corridors, rooms and doors laid out on a 0.5 m grid |
@@ -77,6 +77,37 @@ Every room's shell is softened as its zone's `form` asks (`softening.ts`):
 - wide openings to or from an arching zone get an arched head, worked out alike by both chunks so the two
   halves of the wall meet.
 
+In a hall, a room no walls of its own divide, the walls lean in over it as the zone's `form.lean` asks, in
+place of the ceiling cove. They rise plumb to a springing, then lean in one raked slope (`straight`), curve
+over as a vault (`barrel`) or climb in the steep arc of a pointed vault (`pointed`). A lean stops short of
+tall openings, lamps on the wall and structure standing high, as a cove does. Coves, leans and mouldings
+are all one profile swept round the room's corners (`perimeter.ts`), meeting in a mitre where a corner is
+tighter than the profile is deep.
+
+A zone's `form.order` works its walls in an architectural order (`elements/wallOrders.ts`):
+
+- **Mouldings** run round every room indoors (`elements/mouldings.ts`): skirtings, dado and picture rails,
+  string courses, entablatures and cornices. They stop short of openings, of whatever hangs on the wall
+  and of structure standing close. The skirting and the crowning moulding also run down both faces of the
+  zone's own full-height partitions, in `buildInteriorWall` and in floor plans; the finer rails do not.
+- **Bays** are raised along a hall's walls once the room is built and before it is dressed, so whatever
+  hangs on the walls goes between them. Uprights stand on the floor where it is free, or on a corbel above
+  what stands there, and claim the floor they stand on (`OrderSite` in `elements/orderSite.ts`). The wall's
+  opening takes a surround in the order's idiom, outside a door's own casing: an architrave, a keystoned
+  ring or a stepped portal. What a casing reaches is measured from the casing itself (`casingExtent`).
+
+The orders:
+
+- `classical` (palace): pilasters on pedestals under gilded capitals, gilt-framed panels between them.
+- `panelled` (hotel): timber panelling to the dado, between stiles.
+- `stepped` (amber halls): tall niches in stepped reveals between broad plain piers.
+- `fins` (brutalist): deep board-marked fins with tie holes between them, under a downstand beam.
+- `buttressed` (megastructure): colossal buttresses stepping back in three tiers, slit with seams of light.
+- `ribbed` (sewers): brick piers, and ribs across the vault from them.
+- `thermae` (spa, night pools): great blind arches with tiled lunettes between piers.
+
+`grandOrders.ts`, `concreteOrders.ts` and `vaultOrders.ts` draw them, each in the wall's own frame.
+
 What the zone builds has its arrises rounded as `form.edgeRadius` asks, so a hall reads as soft plaster, worn
 stone or eased concrete rather than cut card:
 
@@ -117,6 +148,10 @@ its way through under it. Each style draws its houses in the wall's own frame (`
 - `city` (night streets): blocks of flats over shops (`cityFacades.ts`): brick tenements dressed in stone
   with iron fire escapes, rendered fronts with balconies and shutters, and post-war blocks of ribbon windows.
   Their shops are lit, dark or shuttered, a sign of glyphs over each and a neon blade sign here and there.
+- `backs` (back alleys): the other side of those blocks, in common brick and stained render. Small, uneven
+  windows are barred, bricked up, boarded or frosted, over concrete lintels. Extract vents, slung cables and
+  rust streaks run across them, under a stepped or scuppered parapet. The alley's own pipes, fire escapes,
+  units and back doors stay where the room hung them, and the front begins above the doors.
 
 The souk's and the town's houses are long abandoned: render flakes off, windows are boarded, shutters hang
 from one hinge. The city's are lived in still: a light on here and there behind a curtain or a blind, and

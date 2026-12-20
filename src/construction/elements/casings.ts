@@ -10,7 +10,7 @@ import { wallFacePoint } from '../edgeFrame';
  * A doorway in an edge wall, on this chunk's side of it: from `span[0]` to `span[1]` along the wall, from
  * the floor at `level` to its head at `height`, in a wall whose top is at `top`.
  */
-type CasedDoorway = { side: Side; span: Vec2; level: number; height: number; top: number };
+export type CasedDoorway = { side: Side; span: Vec2; level: number; height: number; top: number };
 
 /**
  * One piece of a casing in the wall's frame: `along` it, over `vertical`, and `depth` from inside this
@@ -124,4 +124,20 @@ const casings = {
 export const addDoorCasing = (context: ChunkContext, doorway: CasedDoorway): void => {
     const look = openingsOf(context.info.record.zone);
     casings[look.style](pieceOn(context, doorway.side), look.casing, doorway);
+};
+
+/** How far the casing of `doorway` reaches past its jambs (`reach`) and above its head (`rise`), in metres. */
+export const casingExtent = (context: ChunkContext, doorway: CasedDoorway): { reach: number; rise: number } => {
+    const look = openingsOf(context.info.record.zone);
+    const [start, end] = doorway.span;
+    let [reach, rise] = [0, 0];
+    casings[look.style](
+        (_, along, vertical) => {
+            reach = Math.max(reach, start - along[0], along[1] - end);
+            rise = Math.max(rise, vertical[1] - doorway.height);
+        },
+        look.casing,
+        doorway,
+    );
+    return { reach, rise };
 };
