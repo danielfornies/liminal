@@ -544,6 +544,11 @@ export class MeshBatcher {
         return { x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs) };
     }
 
+    /** Whether a frame is set, so what is drawn now is placed by it. */
+    get framed(): boolean {
+        return this.frame !== null;
+    }
+
     /** How much the current frame scales lengths: 1 unless a pose grows or shrinks a prop. */
     get frameScale(): number {
         return this.frame ? scratchVector.setFromMatrixColumn(this.frame, 0).length() : 1;

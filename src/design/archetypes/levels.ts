@@ -135,9 +135,11 @@ const levelStyles: Partial<Record<ZoneId, Partial<Omit<LevelStyle, 'guard'>>>> =
  * How often a zone's rooms cut their stairs into their own mass rather than set them before a wall, the mass
  * they cut them from, and how often the cut is a tunnel or the stair rises to a bridge across the room.
  * Only stairs of solid steps are cut; steel and floating ones stand free. A zone not listed takes the
- * defaults and cuts its stairs from their own sides.
+ * defaults and cuts its stairs from their own sides. A zone that `hews` its stairs leaves them in the rock of
+ * its caves, cheeks and landings and all, and its wall towers and balconies with them (see
+ * `construction/elements/hewn.ts`).
  */
-type CarvingOdds = { odds: number; mass?: MaterialKey; tunnels: number; bridges: number };
+type CarvingOdds = { odds: number; mass?: MaterialKey; tunnels: number; bridges: number; hews?: boolean };
 
 const carvingDefaults: CarvingOdds = { odds: 0.6, tunnels: 0.3, bridges: 0.25 };
 
@@ -159,7 +161,7 @@ const carvings: Partial<Record<ZoneId, Partial<CarvingOdds>>> = {
     parking: { odds: 0.7, mass: 'garageConcrete' },
     sewer: { odds: 0.9, mass: 'sewerBrick', tunnels: 0.5 },
     cave: { odds: 0.9, mass: 'caveRock', tunnels: 0.4, bridges: 0.15 },
-    hell: { odds: 0.9, mass: 'hellBasalt', tunnels: 0.5, bridges: 0.1 },
+    hell: { odds: 1, mass: 'hellBasalt', tunnels: 0.5, bridges: 0, hews: true },
     catacombs: { odds: 0.95, mass: 'catacombRock', tunnels: 0.7, bridges: 0 },
 };
 
@@ -190,7 +192,7 @@ const spirals: Partial<Record<ZoneId, Partial<SpiralOdds>>> = {
     sewer: { odds: 0.2, forms: { drum: 1 } },
     cave: { odds: 0.1, forms: { core: 1 } },
     catacombs: { odds: 0.35, forms: { core: 2, drum: 1 } },
-    hell: { odds: 0.15, forms: { core: 1 } },
+    hell: { odds: 0 },
     canyon: { odds: 0 },
 };
 
@@ -250,6 +252,7 @@ const carvingFor = (context: ChunkContext, style: LevelStyle): Carving | undefin
         mass: odds.mass ?? style.stair.sideMaterial ?? style.fascia,
         cheek: random.chance(odds.tunnels) ? 'tunnel' : 'raking',
         bridge: random.chance(odds.bridges),
+        hewn: odds.hews ?? false,
         random,
     };
 };
@@ -267,6 +270,7 @@ const levelStyleFor = (context: ChunkContext): LevelStyle => {
         depth: 2.2,
         thickness: 0.45,
         ...levelStyles[context.info.record.zone],
+        hewn: carvings[context.info.record.zone]?.hews,
     };
     return { ...base, stair: { ...base.stair, ...stairOf(look) } };
 };

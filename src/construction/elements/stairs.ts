@@ -924,7 +924,15 @@ export type SwitchbackOptions = {
     sideMaterial?: MaterialKey;
     guard?: GuardOptions;
     finish?: StairFinish;
+    /** Its first flight stands solid on the floor under its foot, as one cut from rock does, rather than floating. */
+    grounded?: boolean;
 };
+
+/** A flight laid from `start` to `end`, climbing through `heights` in steps of `rise`. */
+export type FlightRun = { start: Vec2; end: Vec2; heights: Vec2; rise: number };
+
+/** Where a switchback ends and faces, its two flights, and the ground its turn takes. */
+export type Switchback = { end: Vec2; heading: number; flights: FlightRun[]; turn: Vec2[] };
 
 /**
  * Where a switchback turns: the middle of the well between its flights where the first one ends, and
@@ -967,27 +975,28 @@ const addSwitchbackTurn = (
     options: SwitchbackOptions & { guard: GuardOptions; gap: number },
     turn: SwitchbackTurn,
     { half, tops, rise }: { half: number; tops: readonly number[]; rise: number },
-): void => {
+): Vec2[] => {
     const { finish, guard, gap } = options;
     const common = { material: options.material, sideMaterial: options.sideMaterial, guard };
     if (tops.length) {
         const { reach, across } = turn;
+        const outer = [
+            turnPoint(turn, 0, -across),
+            turnPoint(turn, reach, -across),
+            turnPoint(turn, reach, across),
+            turnPoint(turn, 0, across),
+        ];
         addWinders(context, {
             ...common,
             pivot: turn.pivot,
-            outer: [
-                turnPoint(turn, 0, -across),
-                turnPoint(turn, reach, -across),
-                turnPoint(turn, reach, across),
-                turnPoint(turn, 0, across),
-            ],
+            outer,
             tops,
             rise,
             finish,
             support: { kind: 'floating', thickness: 0.4 },
             newel: { radius: Math.max(0.1, gap / 2 + 0.02), material: finish?.trim ?? guard.material },
         });
-        return;
+        return outer;
     }
     const outline =
         turnOf(finish) === 'rounded'
@@ -1002,13 +1011,14 @@ const addSwitchbackTurn = (
     // Across the end of the well between the flights.
     const [a, b] = [turnPoint(turn, 0, -gap / 2), turnPoint(turn, 0, gap / 2)];
     addEdgeGuard(context, a, b, half, guard);
+    return outline;
 };
 
 /**
  * Two floating flights doubling back over a half landing, the second beside the first across a narrow
- * well, both guarded on every open side. Returns the head of the second flight and the way it faces.
+ * well, both guarded on every open side.
  */
-export const addSwitchback = (context: ChunkContext, options: SwitchbackOptions): { end: Vec2; heading: number } => {
+export const addSwitchback = (context: ChunkContext, options: SwitchbackOptions): Switchback => {
     const { width, heading } = options;
     const gap = options.gap ?? 0.5;
     const side = heading + (options.hand ?? 1) * (Math.PI / 2);
@@ -1017,8 +1027,9 @@ export const addSwitchback = (context: ChunkContext, options: SwitchbackOptions)
     // Free-standing, its flights have no wall to hang cantilevered treads from: they sit on a spine instead.
     const finish: StairFinish | undefined =
         options.finish?.form === 'cantilever' ? { ...options.finish, form: 'spine' } : options.finish;
-    const flight = (start: Vec2, towards: number, from: number, to: number) =>
-        addFlight(context, {
+    const flights: FlightRun[] = [];
+    const flight = (start: Vec2, towards: number, from: number, to: number, grounded = false) => {
+        const laid = addFlight(context, {
             start,
             heading: towards,
             width,
@@ -1026,11 +1037,14 @@ export const addSwitchback = (context: ChunkContext, options: SwitchbackOptions)
             to,
             material: options.material,
             sideMaterial: options.sideMaterial,
-            support: { kind: 'floating', thickness: 0.4 },
+            support: grounded ? { kind: 'solid', base: 0 } : { kind: 'floating', thickness: 0.4 },
             left: guard,
             right: guard,
             finish,
         });
+        flights.push({ start, end: laid.end, heights: [from, to], rise: (to - from) / laid.steps });
+        return laid;
+    };
     // Winders take some steps from the end of each flight and wind them round the turn instead, in the
     // ground the landing would have had and the flights have given up; the head stays where it was.
     const [below, above] = [half - foot, head - half].map((climb) =>
@@ -1040,8 +1054,8 @@ export const addSwitchback = (context: ChunkContext, options: SwitchbackOptions)
     const taken = turnOf(finish) !== 'winders' ? 0 : fewest >= 6 ? 3 : fewest >= 4 ? 2 : 0;
     const [riseBelow, riseAbove] = [(half - foot) / below, (head - half) / above];
     const [arrive, leave] = [half - taken * riseBelow, half + taken * riseAbove];
-    const first = flight(options.start, heading, foot, arrive);
-    addSwitchbackTurn(
+    const first = flight(options.start, heading, foot, arrive, options.grounded);
+    const ground = addSwitchbackTurn(
         context,
         { ...options, finish, guard, gap },
         {
@@ -1061,5 +1075,5 @@ export const addSwitchback = (context: ChunkContext, options: SwitchbackOptions)
         },
     );
     const second = flight(polar(first.end, side, width + gap), heading + Math.PI, leave, head);
-    return { end: second.end, heading: heading + Math.PI };
+    return { end: second.end, heading: heading + Math.PI, flights, turn: ground };
 };

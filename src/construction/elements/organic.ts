@@ -1,12 +1,14 @@
 import { stairLookFor } from '../../design/stairLooks';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { boundsOf } from '../../shared/geometry';
+import { hashUnit } from '../../shared/random';
 import { expandRect } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { signedArea } from '../MeshBatcher';
 import type { Quad } from '../quads';
+import { airOverFloor, hewRock, prismOfRock, slabOfRock } from './hewn';
 
 /**
  * Building blocks for architecture that is not a box: walls of any plan, floors of any outline and at
@@ -138,8 +140,9 @@ export type GuardOptions = {
      * a railing of several horizontal bars, or only the invisible stop. Some belong to one kind of place:
      * a massive parapet with a seam of cold light along both faces (`seamed`, the megastructure), a pool
      * rail of one thick tube on far-spaced posts (`tube`, the baths), a stone balustrade of turned
-     * balusters between a plinth and a broad handrail (`balustrade`, the grand halls), and square timber
-     * posts carrying a handrail and a middle rail (`timber`, the sauna and the woods).
+     * balusters between a plinth and a broad handrail (`balustrade`, the grand halls), square timber
+     * posts carrying a handrail and a middle rail (`timber`, the sauna and the woods), and a lip of a cave's
+     * own rock left standing when the rest was cut away (`rock`, hell; see `hewn.ts`).
      */
     style?:
         | 'railing'
@@ -151,6 +154,7 @@ export type GuardOptions = {
         | 'tube'
         | 'balustrade'
         | 'timber'
+        | 'rock'
         | 'none';
     material?: MaterialKey;
     height?: number;
@@ -203,7 +207,7 @@ const addSlopedParapet = (
 
 /** The height a guard of `style` stands to, unless it says otherwise. */
 const guardHeightOf = (style: NonNullable<GuardOptions['style']>): number =>
-    style === 'seamed' ? 1.1 : style === 'parapet' || style === 'balustrade' ? 1.05 : 1;
+    style === 'seamed' ? 1.1 : style === 'parapet' || style === 'balustrade' || style === 'rock' ? 1.05 : 1;
 
 /** A beam of `size` (width, depth) from `a` to `b`, along any slope: a handrail, a plinth, a timber rail. */
 const addBeam = (context: ChunkContext, material: MaterialKey, a: Vec3, b: Vec3, [width, depth]: Vec2): void => {
@@ -244,6 +248,47 @@ const addParapet = (
         context.mesh.strip('lightSeam', line(height * 0.78), line(height * 0.78 + 0.025), [nx * sign, 0, nz * sign]);
     }
 };
+
+/**
+ * Boulders of `material` heaped along an edge from `from` to `to` at `floor`, about `height` high: what a
+ * lip of rock is where no cave melds it. Sized by hashing where each lies, so heaping them draws nothing.
+ */
+const addRubble = (context: ChunkContext, from: Vec2, to: Vec2, floor: Vec2, material: MaterialKey, height: number) => {
+    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const count = Math.max(1, Math.round(length / 0.55));
+    for (let index = 0; index <= count; index++) {
+        const t = index / count;
+        const [x, z] = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+        const roll = (salt: string) => hashUnit(Math.round(x * 100), Math.round(z * 100), salt);
+        const radius = 0.28 + roll('rubble') * 0.16;
+        const y = floor[0] + (floor[1] - floor[0]) * t;
+        context.mesh.ellipsoid(
+            material,
+            [x, y + height * 0.3, z],
+            [radius * 1.2, height * (0.45 + roll('high') * 0.25), radius],
+            [roll('tilt') * 0.3 - 0.15, 1, roll('lean') * 0.3 - 0.15],
+            roll('spin') * Math.PI,
+            7,
+        );
+    }
+};
+
+/**
+ * A lip of rock along an edge, thick and running down into what is under it, which a carved cave melds into
+ * its own rock; where none does, a heap of boulders along it.
+ */
+const addRockLip = (
+    context: ChunkContext,
+    from: Vec2,
+    to: Vec2,
+    floor: Vec2,
+    { material, height }: { material: MaterialKey; height: number },
+): void =>
+    hewRock(
+        context,
+        [slabOfRock(from, to, 0.3, [floor[0] - 0.6, floor[1] - 0.6], [floor[0] + height, floor[1] + height])],
+        () => addRubble(context, from, to, floor, material, height),
+    );
 
 /** Turned balusters between a plinth and a broad handrail, as a palace stair or terrace has. */
 const addBalustrade = (context: ChunkContext, posts: readonly Vec3[], height: number, material: MaterialKey) => {
@@ -352,11 +397,13 @@ const addPostRailing = (
 const guardVisual = (context: ChunkContext, from: Vec2, to: Vec2, floor: Vec2, options: GuardOptions) => {
     const style = options.style ?? 'railing';
     const height = options.height ?? guardHeightOf(style);
-    const solid = style === 'parapet' || style === 'seamed' || style === 'balustrade';
+    const solid = style === 'parapet' || style === 'seamed' || style === 'balustrade' || style === 'rock';
     const material = options.material ?? (solid ? 'concrete' : 'metalDark');
     switch (style) {
         case 'none':
             return;
+        case 'rock':
+            return addRockLip(context, from, to, floor, { material, height });
         case 'parapet':
         case 'seamed':
             return addParapet(context, from, to, floor, { material, height, seamed: style === 'seamed' });
@@ -409,6 +456,11 @@ export const addEdgeGuard = (
 
 export type SlabOptions = {
     thickness?: number;
+    /**
+     * Left in the rock of a cave rather than built: the cave melds it into its own rock, and a level top is
+     * laid over it to walk on (see `hewn.ts`).
+     */
+    hewn?: boolean;
     material?: MaterialKey;
     sideMaterial?: MaterialKey;
     /** The soffit seen from below, when it differs from the sides. */
@@ -431,8 +483,22 @@ export const addSlab = (
     const thickness = options.thickness ?? 0.35;
     const material = options.material ?? 'concrete';
     const sides = options.sideMaterial ?? material;
-    context.mesh.prism(material, outline, [top - thickness, top], { sides, hidden: ['bottom'] });
-    context.mesh.polygon(options.underside ?? sides, outline, top - thickness, 'down');
+    // A slab laid in a frame is built where the frame puts it, never left to the cave.
+    const hewn = options.hewn === true && !context.mesh.framed;
+    const build = () => {
+        context.mesh.prism(material, outline, [top - thickness, top], {
+            sides,
+            hidden: hewn ? ['bottom', 'top'] : ['bottom'],
+        });
+        context.mesh.polygon(options.underside ?? sides, outline, top - thickness, 'down');
+    };
+    if (hewn) {
+        hewRock(context, [prismOfRock(outline, [top - thickness, top - 0.03])], build);
+        context.mesh.polygon(material, outline, top, 'up');
+        context.hewn.air.push(airOverFloor(outline, top));
+    } else {
+        build();
+    }
     context.addFloorPolygon(outline.map(([x, z]): Vec3 => [x, top, z]));
     context.addPolygonCollider(outline, { bottom: top - thickness, top: top - 0.02 });
     if (top - thickness < 2.3) context.placement.reserve(expandRect(boundsOf(outline), 0.3));

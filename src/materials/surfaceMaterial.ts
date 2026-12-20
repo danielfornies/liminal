@@ -60,7 +60,7 @@ import { grainOn } from './nodes/grain';
 import { type LavaFlow, lavaColor } from './nodes/lava';
 import { baseNormalOf, lightingContextOf, replaceNormal } from './nodes/lightingContext';
 import { nodeOf } from './nodes/nodeOf';
-import { solidPattern } from './nodes/solidPattern';
+import { solidFbm, solidPattern } from './nodes/solidPattern';
 import { gatherSpots, pointReach } from './nodes/spots';
 import { rippleHeight, waterDisturbance } from './nodes/waterDisturbance';
 import { wetnessOn } from './nodes/wetness';
@@ -203,6 +203,9 @@ type SurfaceSettings = {
     solidColor: Color;
     solidScale: number;
     solidAmount: number;
+    smoulderColor: Color;
+    smoulderLuminance: number;
+    smoulderReach: number;
     translucencyColor: Color;
     translucencyWrap: number;
     condensation: number;
@@ -235,6 +238,9 @@ const settingsOf = (spec: StandardSpec): SurfaceSettings => ({
     solidColor: new Color(spec.solid?.color ?? '#000000'),
     solidScale: spec.solid?.scale ?? 1,
     solidAmount: spec.solid?.amount ?? 1,
+    smoulderColor: new Color(spec.solid?.smoulders?.color ?? '#000000'),
+    smoulderLuminance: spec.solid?.smoulders?.luminance ?? 0,
+    smoulderReach: spec.solid?.smoulders?.reach ?? 1,
     translucencyColor: new Color(spec.translucency?.color ?? '#000000'),
     translucencyWrap: spec.translucency?.wrap ?? 0,
     condensation: spec.condensation ?? 0,
@@ -268,6 +274,7 @@ const programKeyOf = (spec: StandardSpec, hanging: boolean): string =>
     [
         hanging,
         spec.solid?.pattern ?? '',
+        !!spec.solid?.smoulders,
         !!spec.translucency,
         !!spec.condensation,
         !!spec.reflection,
@@ -314,6 +321,13 @@ class Surface {
                   color: setting('solidColor', 'color'),
                   scale: setting('solidScale', 'float'),
                   amount: setting('solidAmount', 'float'),
+                  smoulders: solid.smoulders
+                      ? {
+                            color: setting('smoulderColor', 'color'),
+                            luminance: setting('smoulderLuminance', 'float'),
+                            reach: setting('smoulderReach', 'float'),
+                        }
+                      : null,
               }
             : null;
         this.translucency = translucency
@@ -402,16 +416,33 @@ class Surface {
         return new SurfaceLightingModel(this.shared, this.finished(), this.translucency, flags);
     }
 
-    /** The lit colour with caustics and the floor's mirror over it, then the haze before it. */
+    /** The lit colour with caustics, a smouldering pattern's glow and the floor's mirror over it, then the haze before it. */
     output(outputNode: Node<'vec4'>): Node<'vec4'> {
         const { shared } = this;
         const finish = this.finished();
         let color: Node<'vec3'> = outputNode.rgb;
         if (this.caustics) color = withCaustics(shared, this.caustics, color);
+        if (this.solid?.smoulders && this.solidMix) color = color.add(this.smoulder(this.solidMix));
         if (this.reflection) color = withReflection(shared, this.reflection, finish.roughness, color);
         this.finish = null;
         this.solidMix = null;
         return vec4(applyAtmosphericFog(shared, color, positionWorld), outputNode.a);
+    }
+
+    /**
+     * The glow of a smouldering pattern where it shows, `mix`: in patches of heat, hottest at the foot of the
+     * surface, breathing slowly as the heat under it shifts.
+     */
+    private smoulder(mix: Node<'float'>): Node<'vec3'> {
+        const smoulders = this.solid?.smoulders;
+        if (!smoulders) return vec3(0);
+
+        const patches = smoothstep(0.44, 0.62, solidFbm(positionLocal.mul(0.45)));
+        const cooling = smoothstep(0, smoulders.reach, positionLocal.y).oneMinus();
+        const breath = sin(this.shared.u_time.mul(0.6).add(positionWorld.x.mul(0.4)).add(positionWorld.z.mul(0.3)))
+            .mul(0.25)
+            .add(0.75);
+        return smoulders.color.mul(mix).mul(patches).mul(smoulders.luminance).mul(cooling).mul(breath);
     }
 
     private finished(): Finish {

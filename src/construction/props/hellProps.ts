@@ -6,14 +6,14 @@ import { addGlow } from '../elements/lighting';
 import { addFigure, drawSunkFigure, type FigurePose } from './figures';
 
 /**
- * What hell is furnished with: fires that no one tends, chains and hooks, cages with something left in
- * them, racks of spikes, bones, thorns of basalt, cracks of lava in the floor, the damned cut in black
- * stone or swallowed half into the rock, and a great iron door.
+ * What hell is furnished with: fires that no one tends, little fires set in rows along the way, chains and
+ * hooks, cages with something left in them, racks of spikes, bones, thorns of basalt, cracks and threads of
+ * lava in the floor, the damned cut in black stone or swallowed half into the rock, and a great iron door.
  */
 
 const fire = { kind: 'fire' } as const satisfies LightBehavior;
 
-/** A lick of flame at `base`, `height` tall, with a flickering light a little above it. */
+/** A lick of flame at `base`, `height` tall, with a flickering light a little above it if `candela` gives one. */
 const addFlame = (context: ChunkContext, base: Vec3, height: number, candela: number): void => {
     const [x, y, z] = base;
     addGlow(context, 'fireGlow', { behavior: fire, lightPosition: [x, y + height * 0.6, z], candela }, (slot) => {
@@ -61,6 +61,24 @@ export const addFirePit = (context: ChunkContext, placement: PropPlacement, radi
         addFlame(context, [0, 0.1, 0], radius * 1.5, 16 + radius * 8);
         context.addCircleCollider([0, 0], radius + 0.1);
     });
+
+/**
+ * A little fire burning on a stone at `[x, z]`, as if set there for whoever comes; `lit`, it throws its light
+ * round it, else only glows.
+ */
+export const addLittleFire = (context: ChunkContext, [x, z]: Vec2, lit: boolean): void => {
+    const { mesh, random } = context;
+    const stone = random.range(0.07, 0.13);
+    mesh.ellipsoid(
+        'hellBasalt',
+        [x, stone * 0.4, z],
+        [stone * 1.3, stone * 0.7, stone],
+        [0, 1, 0],
+        random.range(0, 3),
+        6,
+    );
+    addFlame(context, [x, stone * 0.85, z], random.range(0.14, 0.24), lit ? 5 : 0);
+};
 
 /** An iron bowl of fire on three legs, its rim crusted with old soot. */
 export const addIronBrazier = (context: ChunkContext, placement: PropPlacement): void =>
@@ -304,20 +322,49 @@ export const addThorns = (context: ChunkContext, { position, normal }: RockSpot,
     }
 };
 
+/** Whether `[x, z]` lies on the floor's crust: in from the edges and clear of every hole cut in it. */
+const onCrust = (context: ChunkContext, [x, z]: Vec2): boolean =>
+    x > 0.6 &&
+    z > 0.6 &&
+    x < context.size - 0.6 &&
+    z < context.size - 0.6 &&
+    !context.floorHoles.some(
+        (hole) => x > hole.x0 - 0.3 && x < hole.x1 + 0.3 && z > hole.z0 - 0.3 && z < hole.z1 + 0.3,
+    );
+
+/**
+ * A thread of lava running over the floor along `path`, about `half` either side of it and swelling and
+ * narrowing as it goes: the crust split open along it. Flush with the floor, so it is stepped over; it
+ * stops short of any hole, and lights the rock round its middle.
+ */
+export const addLavaRill = (context: ChunkContext, path: readonly Vec2[], half: number): void => {
+    const { mesh, random } = context;
+    const stop = path.findIndex((point) => !onCrust(context, point));
+    const kept = stop === -1 ? path : path.slice(0, stop);
+    if (kept.length < 3) return;
+
+    const widths = kept.map((_, index) =>
+        index === 0 || index === kept.length - 1 ? 0.02 : half * random.range(0.6, 1.4),
+    );
+    const edge = (index: number, sign: number): Vec3 => {
+        const [a, b] = [kept[Math.max(0, index - 1)], kept[Math.min(kept.length - 1, index + 1)]];
+        const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        const [nx, nz] = [-(b[1] - a[1]) / length, (b[0] - a[0]) / length];
+        return [kept[index][0] + nx * widths[index] * sign, 0.012, kept[index][1] + nz * widths[index] * sign];
+    };
+    for (let index = 0; index + 1 < kept.length; index++)
+        mesh.quad('lava', [edge(index, -1), edge(index, 1), edge(index + 1, 1), edge(index + 1, -1)], [0, 1, 0]);
+    const [x, z] = kept[Math.floor(kept.length / 2)];
+    context.addLight([x, 0.5, z], { color: 0xff5a14, candela: 12, behavior: fire });
+};
+
 /**
  * Cracks of lava wandering over the floor from `from`, forking as they go: the crust split open and the
  * fire under it showing. Flush with the floor, so they are walked over; none runs over a hole.
  */
 export const addLavaCracks = (context: ChunkContext, from: Vec2, reach: number, forks = 2): void => {
-    const { mesh, random, size } = context;
-    const onFloor = ([x, z]: Vec2) =>
-        x > 0.6 &&
-        z > 0.6 &&
-        x < size - 0.6 &&
-        z < size - 0.6 &&
-        !context.floorHoles.some(
-            (hole) => x > hole.x0 - 0.3 && x < hole.x1 + 0.3 && z > hole.z0 - 0.3 && z < hole.z1 + 0.3,
-        );
+    const { mesh, random } = context;
+    const onFloor = (point: Vec2) => onCrust(context, point);
     const crack = (start: Vec2, heading: number, length: number, width: number, depth: number): void => {
         let at = start;
         let angle = heading;

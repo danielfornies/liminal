@@ -1024,7 +1024,7 @@ const crystalGrotto: Archetype = {
 };
 
 /** Which way a path runs at its point `index`, as a unit vector. */
-const headingAt = (points: readonly Vec2[], index: number): Vec2 => {
+export const headingAt = (points: readonly Vec2[], index: number): Vec2 => {
     const [a, b] = [points[Math.max(0, index - 1)], points[Math.min(points.length - 1, index + 1)]];
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     return [(b[0] - a[0]) / length, (b[1] - a[1]) / length];

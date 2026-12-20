@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { buildUnmelded } from '../../construction/elements/hewn';
 import { raiseWallOrder } from '../../construction/elements/wallOrders';
 import { typedEntries, typedKeys } from '../../shared/objects';
 import type { ZoneId } from '../../types/world';
@@ -67,7 +68,8 @@ import { sweepArchetypes } from './sweeps';
 
 /**
  * An archetype that first climbs to any raised opening it is not built to reach itself (see
- * {@link climbToRaisedOpenings}), and once its room is built, raises its zone's order along a hall's walls
+ * {@link climbToRaisedOpenings}), and once its room is built, builds whatever rock it hewed that no cave
+ * melded (see {@link buildUnmelded}), raises its zone's order along a hall's walls
  * (see {@link raiseWallOrder}), raises a dais where one belongs (see {@link raiseDais}), lets its
  * zone dress it (see {@link dressRoom}), leaves things on its furniture's tops (see {@link leaveThingsBehind}),
  * on open land lets the ground grow grass and moss (see {@link coverGround}), and where the world frays lets
@@ -83,6 +85,7 @@ const dressed = <T extends Record<string, Archetype>>(recipes: T): T =>
                     if (archetype.connector === undefined && archetype.takesStairs !== false)
                         climbToRaisedOpenings(context);
                     archetype.build(context);
+                    buildUnmelded(context);
                     raiseWallOrder(context);
                     raiseDais(context);
                     dressRoom(context);

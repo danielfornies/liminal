@@ -38,6 +38,8 @@ const parapet = (material: MaterialKey, height?: number): GuardOptions => ({
 });
 const seamed = (material: MaterialKey): GuardOptions => ({ style: 'seamed', material });
 const tube = (material: MaterialKey): GuardOptions => ({ style: 'tube', material });
+/** A lip of hell's own rock, left standing where its stairs and balconies were hewn. */
+const rock: GuardOptions = { style: 'rock', material: 'hellBasalt', height: 0.9 };
 const balustrade = (material: MaterialKey): GuardOptions => ({ style: 'balustrade', material });
 const timber = (material: MaterialKey): GuardOptions => ({ style: 'timber', material });
 
@@ -459,20 +461,9 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
         },
     ],
     hell: [
-        { material: 'hellBasalt', finish: { form: 'block' }, guard: parapet('hellBasalt', 0.85) },
-        { material: 'hellBasalt', finish: { form: 'hewn' }, guard: parapet('hellBasalt', 0.85), weight: 4 },
-        {
-            material: 'hellFloor',
-            sideMaterial: 'hellBasaltRed',
-            finish: { form: 'block', soffit: 'raked' },
-            guard: parapet('hellBasaltRed', 0.85),
-        },
-        {
-            material: 'grating',
-            sideMaterial: 'hellIron',
-            finish: { form: 'open', trim: 'hellIron' },
-            guard: bars('hellIron'),
-        },
+        { material: 'hellBasalt', finish: { form: 'hewn' }, guard: rock, weight: 3 },
+        { material: 'hellFloor', sideMaterial: 'hellBasalt', finish: { form: 'hewn' }, guard: rock, weight: 2 },
+        { material: 'hellBasaltRed', sideMaterial: 'hellBasalt', finish: { form: 'hewn' }, guard: rock },
     ],
     canyon: [
         { material: 'canyonRock', finish: { form: 'block' }, guard: parapet('canyonRock', 0.85) },

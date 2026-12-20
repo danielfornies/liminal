@@ -32,9 +32,16 @@ export type StandardSpec = Common & {
      * A pattern running through the material in three dimensions, as veins run through a block of stone,
      * so a carved or cast shape shows it without seams: `veins` of marble, the `crackle` of an old glaze,
      * blotches of `patina` (which also dull a metal where they lie). `color` is the pattern's, `scale` how
-     * many repeats a metre holds.
+     * many repeats a metre holds. A pattern that `smoulders` burns `color` at `luminance`, in patches, at
+     * the foot of what it covers, and cools to nothing `reach` metres up, as cracked rock hot from below.
      */
-    solid?: { pattern: SolidPattern; color: string; scale: number; amount?: number };
+    solid?: {
+        pattern: SolidPattern;
+        color: string;
+        scale: number;
+        amount?: number;
+        smoulders?: { color: string; luminance: number; reach: number };
+    };
     /**
      * Light that soaks into the material and comes out softer and tinted `color` on the shadowed side, as
      * in marble, alabaster and porcelain. `wrap` from 0 (none) to 1 is how far round it reaches.

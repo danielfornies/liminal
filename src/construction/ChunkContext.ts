@@ -26,6 +26,7 @@ import {
     type Spawn,
 } from '../types/world';
 import { pushOut, regionContains, regionHeight } from '../world/WorldPhysics';
+import { type HewnRock, noHewnRock } from './elements/hewn';
 import { MeshBatcher } from './MeshBatcher';
 import { Placement } from './Placement';
 import { type PropDecay, randomPropDecay } from './sculpt/propDecay';
@@ -246,6 +247,8 @@ export class ChunkContext {
     readonly stairwells: Rect[] = [];
     /** The stairwells whose stair is solid to the floor, walked onto only at its foot, never through. */
     readonly solidStairs: Rect[] = [];
+    /** Rock left standing where a cave is cut, for the cave to meld into its own (see `elements/hewn.ts`). */
+    readonly hewn: HewnRock = noHewnRock();
     /** Where each stair cut into the walls to a raised opening, by the opening's side, is stepped onto. */
     readonly stairFeet: Partial<Record<Side, Vec2>> = {};
     readonly ceilingHoles: Rect[] = [];

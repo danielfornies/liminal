@@ -1,10 +1,12 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SeededRandom } from '../../shared/random';
-import { rectCenter, rectsOverlap } from '../../shared/rect';
+import { expandRect, rectCenter, rectsOverlap } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
+import type { Solid } from '../sculpt/sdf';
+import { airOverFlight, airOverFloor, boxOfRock, hewRock, prismOfRock, slabOfRock } from './hewn';
 import { cornerSide, type LevelStyle, type RaisedOpening, raisedOpenings, towerGround, wallFrame } from './levels';
 import { addSlab, orientedRect, polar } from './organic';
 import { addFlight, flightLength, type StairFinish } from './stairs';
@@ -26,6 +28,11 @@ export type Carving = {
     cheek: 'raking' | 'tunnel';
     /** Whether a flight out in the room, rising to a bridge across to the opening, comes first where one may. */
     bridge: boolean;
+    /**
+     * Whether the stairs are hewn from the rock of a cave, their landings, cheeks and roofs melded into it
+     * (see `hewn.ts`), rather than built. A bridge is built either way.
+     */
+    hewn: boolean;
     random: SeededRandom;
 };
 
@@ -65,32 +72,58 @@ type Cut = {
     cap: MaterialKey;
     stair: LevelStyle['stair'];
     tunnel: boolean;
+    hewn: boolean;
 };
+
+/** What a cheek or block is cut from, and whether it is hewn from a cave's rock. */
+type Stone = Pick<Cut, 'mass' | 'hewn'>;
 
 /** A way to climb that may or may not fit: the ground it takes, the way onto it, and a builder returning its lamps. */
 type Climb = { rects: Rect[]; way: Rect; build: () => Vec3[] };
 
-/** A block of mass standing on the floor under `outline` to `top`: walkable there, or too high to climb. */
+/**
+ * A block of mass standing on the floor under `outline` to `top`: walkable there, or too high to climb.
+ * Hewn, it is rock with a level top laid over it to stand on.
+ */
 const addBlock = (
     context: ChunkContext,
     outline: readonly Vec2[],
     top: number,
-    { mass, cap, walkable }: { mass: MaterialKey; cap: MaterialKey; walkable: boolean },
+    { mass, cap, walkable, hewn }: Stone & { cap: MaterialKey; walkable: boolean },
 ): void => {
-    context.mesh.prism(cap, outline, [0, top], { sides: mass, hidden: ['bottom'] });
+    const laid = hewn && walkable;
+    const build = () =>
+        context.mesh.prism(cap, outline, [0, top], { sides: mass, hidden: laid ? ['bottom', 'top'] : ['bottom'] });
+    if (hewn) hewRock(context, [prismOfRock(outline, [-0.4, laid ? top - 0.03 : top])], build);
+    else build();
+    if (laid) {
+        context.mesh.polygon(cap, outline, top, 'up');
+        context.hewn.air.push(airOverFloor(outline, top));
+    }
     if (walkable) context.addFloorPolygon(outline.map(([x, z]): Vec3 => [x, top, z]));
     context.addPolygonCollider(outline, { bottom: 0, top: walkable ? top - 0.02 : top + 1 });
+};
+
+/** The height of a `[distance, height]` line at `distance`, between the points either side of it. */
+const heightAlong = (line: readonly Vec2[], distance: number): number => {
+    const sorted = [...line].sort((a, b) => a[0] - b[0]);
+    const after = sorted.findIndex(([at]) => at >= distance);
+    if (after <= 0) return sorted[Math.max(after, 0)][1];
+
+    const [[a, low], [b, high]] = [sorted[after - 1], sorted[after]];
+    return b - a > 1e-6 ? low + ((high - low) * (distance - a)) / (b - a) : high;
 };
 
 /**
  * A wall of mass `width` thick on the line from `start` along `heading`, rising to the heights of `profile`
  * (`[distance, height]` points, from 0 on) from the floor, or from the line `bottom` traces back to 0.
+ * Hewn, it is rock running down into the floor.
  */
 const addCheek = (
     context: ChunkContext,
     { start, heading, width }: { start: Vec2; heading: number; width: number },
     profile: readonly Vec2[],
-    material: MaterialKey,
+    { mass, hewn }: Stone,
     bottom?: readonly Vec2[],
 ): void => {
     const length = profile[profile.length - 1][0];
@@ -98,9 +131,32 @@ const addCheek = (
         [length, 0],
         [0, 0],
     ];
-    context.mesh.withFrame({ position: start, turns: 0, pose: { yaw: Math.PI / 2 - heading } }, () =>
-        context.mesh.extrudeSide(material, [...profile, ...under], [-width / 2, width / 2]),
-    );
+    const build = () =>
+        context.mesh.withFrame({ position: start, turns: 0, pose: { yaw: Math.PI / 2 - heading } }, () =>
+            context.mesh.extrudeSide(mass, [...profile, ...under], [-width / 2, width / 2]),
+        );
+    if (hewn) {
+        const foot = (distance: number) => (bottom ? heightAlong(bottom, distance) : -0.4);
+        const pieces = profile.slice(1).flatMap(([to, high], index): Solid[] => {
+            const [from, low] = profile[index];
+            if (to - from < 1e-6) return [];
+
+            const ends: Vec2 = [low, high];
+            const feet: Vec2 = [foot(from), foot(to)];
+            return [
+                slabOfRock(
+                    polar(start, heading, from),
+                    polar(start, heading, to),
+                    width / 2,
+                    [Math.min(ends[0], feet[0]), Math.min(ends[1], feet[1])],
+                    [Math.max(ends[0], feet[0]), Math.max(ends[1], feet[1])],
+                ),
+            ];
+        });
+        hewRock(context, pieces, build);
+    } else {
+        build();
+    }
     const top = Math.max(...profile.map(([, height]) => height));
     if (!bottom) context.addPolygonCollider(orientedRect(start, heading, length, width), { bottom: 0, top: top + 1 });
 };
@@ -109,7 +165,10 @@ const addCheek = (
 const alongHeading = (frame: ReturnType<typeof wallFrame>, sign: number): number =>
     sign > 0 ? frame.alongAngle : frame.alongAngle + Math.PI;
 
-/** A solid flight in a lane between cheeks, from `start` along `heading`, climbing `heights`. */
+/**
+ * A solid flight in a lane between cheeks, from `start` along `heading`, climbing `heights`; hewn, the air
+ * over it is kept clear of the rock.
+ */
 const addLaneFlight = (cut: Cut, start: Vec2, heading: number, [from, to]: Vec2): void => {
     // The lane's own cheeks stand in for a monolith's, and no curtail steps out past them.
     const form = cut.stair.finish?.form;
@@ -117,7 +176,7 @@ const addLaneFlight = (cut: Cut, start: Vec2, heading: number, [from, to]: Vec2)
         cut.stair.finish && (form === 'curtail' || form === 'monolith')
             ? { ...cut.stair.finish, form: form === 'curtail' ? 'nosed' : 'block' }
             : cut.stair.finish;
-    addFlight(cut.context, {
+    const flight = addFlight(cut.context, {
         start,
         heading,
         width: cut.width,
@@ -131,6 +190,7 @@ const addLaneFlight = (cut: Cut, start: Vec2, heading: number, [from, to]: Vec2)
         right: false,
         finish,
     });
+    if (cut.hewn) cut.context.hewn.air.push(airOverFlight(start, flight.end, cut.width, [from, to], cut.rise));
 };
 
 /**
@@ -146,17 +206,14 @@ const addLanding = (cut: Cut, head: number, far: number, wallAtFar: boolean): vo
         mass,
         cap,
         walkable: true,
+        hewn: cut.hewn,
     });
     if (!wallAtFar)
         addBlock(
             context,
             frame.outline([Math.min(end, far), Math.max(end, far)], [0, width]),
             opening.level + parapetHeight,
-            {
-                mass,
-                cap: mass,
-                walkable: false,
-            },
+            { mass, cap: mass, walkable: false, hewn: cut.hewn },
         );
     const [from, to] = [frame.point(head, width), frame.point(end, width)];
     context.addRail(from, to, opening.level, parapetHeight);
@@ -178,7 +235,7 @@ const snapToWall = (context: ChunkContext, along: number): number => {
 
 /** A tunnel's roof over the lane, from `start` along `heading` for `run` metres climbing to `level`: its lamp. */
 const addTunnelRoof = (cut: Cut, start: Vec2, heading: number, level: number): Vec3 => {
-    const { run, rise, width, mass } = cut;
+    const { run, rise, width } = cut;
     const top = level + rise + tunnelHeadroom + roofThickness;
     const soffit = (distance: number) => (level * distance) / run + rise + tunnelHeadroom;
     addCheek(
@@ -188,7 +245,7 @@ const addTunnelRoof = (cut: Cut, start: Vec2, heading: number, level: number): V
             [0, soffit(0)],
             [run, soffit(run)],
         ],
-        mass,
+        cut,
         [
             [run, top],
             [0, top],
@@ -231,7 +288,7 @@ const straightAlongWall = (cut: Cut, end: 0 | 1): Climb => {
         addLaneFlight(cut, frame.point(foot, width / 2), heading, [0, level]);
         addLanding(cut, head, far, atWall(context, far));
         const cheekLine = { start: frame.point(foot, width + cheek / 2), heading, width: cheek };
-        addCheek(context, cheekLine, flightCheek(cut, Math.abs(far - head)), cut.mass);
+        addCheek(context, cheekLine, flightCheek(cut, Math.abs(far - head)), cut);
         return cut.tunnel ? [addTunnelRoof(cut, frame.point(foot, width / 2), heading, level)] : [];
     };
     return { rects, way, build };
@@ -297,14 +354,14 @@ const buildDoubled = (
         [half, level + parapetHeight],
         [half + landing, level + parapetHeight],
     ];
-    addCheek(context, spine, spineTop, cut.mass);
+    addCheek(context, spine, spineTop, cut);
     const outside = { start: frame.point(head, lanes + cheek / 2), heading: alongHeading(frame, away), width: cheek };
     const outsideTop: Vec2[] = [
         [0, rise + parapetHeight],
         [half, level / 2 + parapetHeight],
         [Math.abs(back - head), level / 2 + parapetHeight],
     ];
-    addCheek(context, outside, outsideTop, cut.mass);
+    addCheek(context, outside, outsideTop, cut);
     return [];
 };
 
@@ -348,14 +405,9 @@ const roundTheCorner = (cut: Cut, atStart: boolean): Climb | undefined => {
                 [0, level + parapetHeight],
                 [Math.abs(far - arrival), level + parapetHeight],
             ],
-            cut.mass,
+            cut,
         );
-        addCheek(
-            context,
-            { start: side.point(foot, width + cheek / 2), heading, width: cheek },
-            flightCheek(cut),
-            cut.mass,
-        );
+        addCheek(context, { start: side.point(foot, width + cheek / 2), heading, width: cheek }, flightCheek(cut), cut);
         return cut.tunnel ? [addTunnelRoof(cut, side.point(foot, width / 2), heading, level)] : [];
     };
     return { rects, way, build };
@@ -383,7 +435,7 @@ const bridgeAcross = (cut: Cut): Climb[] => {
         const foot = length + run;
         const rects = [frame.rect([middle - half, middle + half], [0, foot])];
         const way = frame.rect([middle - half - roomward, middle + half + roomward], [foot, foot + apron]);
-        return { rects, way, build: () => buildBridge(cut, middle, length) };
+        return { rects, way, build: () => buildBridge({ ...cut, hewn: false }, middle, length) };
     });
 };
 
@@ -412,7 +464,7 @@ const buildBridge = (cut: Cut, middle: number, length: number): Vec3[] => {
             context,
             { start: frame.point(line, foot), heading, width: cheek },
             flightCheek({ ...cut, tunnel: false }),
-            mass,
+            cut,
         );
     }
     return [];
@@ -474,7 +526,19 @@ const cutFor = (
         cap: style.floor,
         stair: style.stair,
         tunnel: carving.cheek === 'tunnel' && roofed + 0.3 < context.ceilingHeight,
+        hewn: carving.hewn,
     };
+};
+
+/**
+ * Leaves a hewn climb standing in the cave's rock: its ground uncleared and stopped by its own colliders,
+ * and the way onto its foot cut open to a passage's height.
+ */
+const hewClimb = (context: ChunkContext, { rects, way }: Climb): void => {
+    const { hewn } = context;
+    hewn.stairwells.push(...rects, way);
+    hewn.ground.push(...rects);
+    hewn.air.push(boxOfRock(expandRect(way, 0.3), [-0.6, 3.2]));
 };
 
 export type CarveOptions = {
@@ -530,6 +594,7 @@ export const carveClimbs = (
         if (!climb) continue;
 
         lamps.push(...climb.build());
+        if (cut.hewn && !bridges.includes(climb)) hewClimb(context, climb);
         for (const rect of [...climb.rects, climb.way]) {
             context.placement.reserve(rect);
             context.stairwells.push(rect);

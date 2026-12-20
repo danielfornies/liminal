@@ -1,13 +1,15 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import { expandRect, rectsOverlap, subtractRects, unionRect } from '../../shared/rect';
+import { expandRect, rectOf, rectsOverlap, subtractRects, unionRect } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side, sides } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { edgeAxis, openSpanOf, wallFaceNormal, wallFacePoint } from '../edgeFrame';
+import type { Solid } from '../sculpt/sdf';
+import { airOverFlight, airOverFloor, boxOfRock, hewRock, prismOfRock, type RockStop, slabOfRock } from './hewn';
 import { addEdgeGuard, addSlab, type GuardOptions } from './organic';
 import { addStairs, stairsFootprint } from './platforms';
-import { addFlight, addSwitchback, type StairFinish } from './stairs';
+import { addFlight, addSwitchback, type StairFinish, type Switchback } from './stairs';
 
 /**
  * Rooms that climb between levels. Where a chunk stands below a neighbour, the layout opens the edge
@@ -40,6 +42,11 @@ export type LevelStyle = {
     /** How far balconies reach out from their wall. */
     depth: number;
     thickness: number;
+    /**
+     * Its wall towers and balconies are hewn from the rock of a cave carved round them, the flights running
+     * in tunnels through a buttress of it, rather than built (see `hewn.ts`).
+     */
+    hewn?: boolean;
 };
 
 /** The most a stair tower climbs in one switchback, so its flights stay short and stack with headroom. */
@@ -102,6 +109,9 @@ export type BalconyOptions = {
     openEnds?: [boolean, boolean];
 };
 
+/** How far a hewn balcony's rock reaches down under its floor, a ledge left in the wall. */
+const corbelDepth = 1.3;
+
 /**
  * A balcony along the wall at `side`, `along` it and `style.depth` deep, its floor at `height`: a slab,
  * walkable on top and solid at its own height, guarded along its front and its ends.
@@ -118,11 +128,16 @@ export const addBalcony = (
     const depth: Vec2 = [0, style.depth];
     const rect = frame.rect(along, depth);
     const { thickness } = style;
-    context.mesh.prism(style.fascia, frame.outline(along, depth), [height - thickness, height], {
-        hidden: ['top', 'bottom'],
-    });
+    const outline = frame.outline(along, depth);
+    const build = () => {
+        context.mesh.prism(style.fascia, outline, [height - thickness, height], { hidden: ['top', 'bottom'] });
+        context.mesh.level(style.underside, rect, height - thickness, 'down');
+    };
+    if (style.hewn) {
+        hewRock(context, [prismOfRock(outline, [height - corbelDepth, height - 0.03])], build);
+        context.hewn.air.push(airOverFloor(outline, height));
+    } else build();
     context.mesh.level(style.floor, rect, height);
-    context.mesh.level(style.underside, rect, height - thickness, 'down');
     context.addFloorRegion(rect, height);
     context.addBoxCollider(rect, { bottom: height - thickness, top: height - 0.02 });
     for (const [a, b] of outside(options.front ?? along, options.gaps ?? []))
@@ -187,6 +202,53 @@ export const towerFootprint = (options: Omit<StairTowerOptions, 'landings' | 'st
     );
 };
 
+/** Both lanes of a stair tower, as one range along its wall. */
+const lanesSpan = ({ leaving, arriving }: { leaving: Vec2; arriving: Vec2 }): Vec2 => [
+    Math.min(leaving[0], arriving[0]),
+    Math.max(leaving[1], arriving[1]),
+];
+
+/**
+ * The landings a stair tower lays at the front edge where no balcony meets it, guarded across the well
+ * between its lanes. Returns the rock they are ledges of, where the tower is hewn.
+ */
+const addTowerLandings = (
+    context: ChunkContext,
+    { side, depth, heights, landings, style }: StairTowerOptions,
+    lanes: { leaving: Vec2; arriving: Vec2 },
+): Solid[] => {
+    const width = style.stair.width;
+    const frame = wallFrame(side);
+    const [low, high] = lanesSpan(lanes);
+    const rock: Solid[] = [];
+    const between: Vec2 = [
+        Math.min(lanes.leaving[1], lanes.arriving[1]),
+        Math.max(lanes.leaving[0], lanes.arriving[0]),
+    ];
+    for (let index = 1; index < heights.length - 1; index++) {
+        if (!landings[index]) continue;
+        const outline = frame.outline([low, high], [depth - width, depth]);
+        addSlab(context, outline, heights[index], {
+            thickness: 0.4,
+            hewn: style.hewn,
+            material: style.stair.finish?.tread ?? style.stair.material,
+            sideMaterial: style.stair.sideMaterial ?? style.fascia,
+            guard: style.guard,
+            openEdges: [2],
+        });
+        // Hewn, over the floor before the first step, the landing is a ledge of the rock.
+        if (style.hewn) rock.push(prismOfRock(outline, [heights[index] - corbelDepth, heights[index] - 0.03]));
+        addEdgeGuard(
+            context,
+            frame.point(between[0], depth),
+            frame.point(between[1], depth),
+            heights[index],
+            style.guard,
+        );
+    }
+    return rock;
+};
+
 /**
  * A stair tower against the front edge of a balcony (or the floor beneath one): switchbacks stacked
  * one over another, each climbing between two of `heights`, leaving the front edge by one lane and
@@ -201,9 +263,12 @@ export const addStairTower = (context: ChunkContext, options: StairTowerOptions)
     // hand that puts it at greater `along` when ours is 1.
     const quarter = Math.cos(frame.heading + Math.PI / 2 - frame.alongAngle);
     const turn: 1 | -1 = quarter * options.hand > 0 ? 1 : -1;
+    // Hewn, the rock under every flight, turn and landing, and the first flights, which stand on it.
+    const rock: Solid[] = [];
+    const firstFlights: Rect[] = [];
     for (let index = 0; index < heights.length - 1; index++) {
         const [from, to] = [heights[index], heights[index + 1]];
-        addSwitchback(context, {
+        const laid = addSwitchback(context, {
             start: frame.point(options.along, depth),
             heading: frame.heading,
             width,
@@ -214,32 +279,18 @@ export const addStairTower = (context: ChunkContext, options: StairTowerOptions)
             sideMaterial: style.stair.sideMaterial ?? style.fascia,
             guard: style.guard,
             finish: style.stair.finish,
+            grounded: style.hewn && index === 0,
         });
+        if (!style.hewn) continue;
+
+        rock.push(...hewSwitchback(context, laid, width, (from + to) / 2));
+        const [first] = laid.flights;
+        if (index === 0) firstFlights.push(expandRect(rectOf(...first.start, ...first.end), width / 2));
     }
-    const [low, high] = [Math.min(lanes.leaving[0], lanes.arriving[0]), Math.max(lanes.leaving[1], lanes.arriving[1])];
-    const between: Vec2 = [
-        Math.min(lanes.leaving[1], lanes.arriving[1]),
-        Math.max(lanes.leaving[0], lanes.arriving[0]),
-    ];
-    for (let index = 1; index < heights.length - 1; index++) {
-        if (!options.landings[index]) continue;
-        const outline = frame.outline([low, high], [depth - width, depth]);
-        addSlab(context, outline, heights[index], {
-            thickness: 0.4,
-            material: style.stair.finish?.tread ?? style.stair.material,
-            sideMaterial: style.stair.sideMaterial ?? style.fascia,
-            guard: style.guard,
-            openEdges: [2],
-        });
-        addEdgeGuard(
-            context,
-            frame.point(between[0], depth),
-            frame.point(between[1], depth),
-            heights[index],
-            style.guard,
-        );
-    }
+    rock.push(...addTowerLandings(context, options, lanes));
     const footprint = towerFootprint(options, width);
+    if (style.hewn)
+        hewTower(context, { rock, footprint, ways: towerWays(context, options, lanes), heights, open: firstFlights });
     context.placement.reserve(footprint);
     return { footprint, ...lanes };
 };
@@ -320,19 +371,22 @@ const towerLanding = (
     frame: ReturnType<typeof wallFrame>,
     style: LevelStyle,
     [from, to, height, openAt]: [number, number, number, number],
-): void => {
+    thickness = 0.4,
+): Vec2[] => {
     const [u0, u1] = from < to ? [from, to] : [to, from];
     const width = style.stair.width;
     const outline = frame.outline([u0, u1], [0, wallTowerDepth(width)]);
     // Edge 0 lies against the wall; the edge at `openAt` meets the flights.
     addSlab(context, outline, height, {
-        thickness: 0.4,
+        thickness,
+        hewn: style.hewn,
         material: style.stair.finish?.tread ?? style.stair.material,
         sideMaterial: style.stair.sideMaterial ?? style.fascia,
         guard: style.guard,
         openEdges: [0, Math.abs(openAt - u1) < 1e-6 ? 1 : 3],
     });
     addEdgeGuard(context, frame.point(openAt, width), frame.point(openAt, width + laneGap), height, style.guard);
+    return outline;
 };
 
 /**
@@ -352,8 +406,12 @@ export const addWallTower = (context: ChunkContext, options: WallTowerOptions): 
         frame.point(arrive + direction, 0)[1] - frame.point(arrive, 0)[1],
         frame.point(arrive + direction, 0)[0] - frame.point(arrive, 0)[0],
     );
-    const flight = (start: Vec2, heading: number, [from, to]: Vec2, wallSide: boolean) =>
-        addFlight(context, {
+    // Hewn, the rock under every flight and landing, down to the floor.
+    const rock: Solid[] = [];
+    const flight = (start: Vec2, heading: number, [from, to]: Vec2, wallSide: boolean): Rect => {
+        // Hewn, the first flight stands on the rock it is cut from, which stops bodies under it.
+        const grounded = style.hewn && from === 0;
+        const { end, steps } = addFlight(context, {
             start,
             heading,
             width,
@@ -361,23 +419,110 @@ export const addWallTower = (context: ChunkContext, options: WallTowerOptions): 
             to,
             material: style.stair.material,
             sideMaterial: style.stair.sideMaterial ?? style.fascia,
-            support: { kind: 'floating', thickness: 0.4 },
+            support: grounded ? { kind: 'solid', base: 0 } : { kind: 'floating', thickness: 0.4 },
             finish: style.stair.finish,
             ...towerGuards(frame, style.guard, heading, wallSide),
         });
+        if (style.hewn) {
+            rock.push(rockUnderFlight(start, end, width, [from, to]));
+            context.hewn.air.push(airOverFlight(start, end, width, [from, to], (to - from) / steps));
+        }
+        return expandRect(rectOf(start[0], start[1], end[0], end[1]), width / 2);
+    };
+    const landing = (along: Vec2, height: number, openAt: number, thickness?: number) => {
+        const outline = towerLanding(context, frame, style, [along[0], along[1], height, openAt], thickness);
+        if (style.hewn) rock.push(prismOfRock(outline, [-0.4, height - 0.03]));
+    };
+    const footprint = wallTowerFootprint(options, width);
+    const foot = wallTowerFoot(options, width);
+    const firstFlights: Rect[] = [];
     for (let index = 0; index < heights.length - 1; index++) {
         const [from, to] = [heights[index], heights[index + 1]];
         const half = (from + to) / 2;
         const turn = arrive + direction * run;
-        flight(frame.point(arrive, outer), away, [from, half], false);
-        towerLanding(context, frame, style, [turn, turn + direction * (width + 0.4), half, turn]);
+        const climbing = flight(frame.point(arrive, outer), away, [from, half], false);
+        if (index === 0) firstFlights.push(climbing);
+        // Hewn, the first half landing is rock down to the floor.
+        const thickness = style.hewn && index === 0 ? half : 0.4;
+        landing([turn, turn + direction * (width + 0.4)], half, turn, thickness);
         flight(frame.point(turn, inner), away + Math.PI, [half, to], true);
-        if (index < heights.length - 2)
-            towerLanding(context, frame, style, [arrive - direction * (width + 0.4), arrive, to, arrive]);
+        if (index < heights.length - 2) landing([arrive - direction * (width + 0.4), arrive], to, arrive);
     }
-    const footprint = wallTowerFootprint(options, width);
+    if (style.hewn) hewTower(context, { rock, footprint, ways: [foot], heights, open: firstFlights });
     context.placement.reserve(footprint);
-    context.stairwells.push(wallTowerFoot(options, width), footprint);
+    context.stairwells.push(foot, footprint);
+};
+
+/** The rock a hewn flight is cut from, down to the floor and out under its guards. */
+const rockUnderFlight = (start: Vec2, end: Vec2, width: number, [from, to]: Vec2): Solid =>
+    slabOfRock(start, end, width / 2 + laneGap / 2, [-0.4, -0.4], [from - 0.03, to - 0.03]);
+
+/** How wide the aisles are that lead past a hewn stair tower to its foot. */
+const aisle = 1.4;
+
+/**
+ * The ways onto a hewn stair tower: the floor before its first step, under the floor it climbs to, and
+ * aisles along both its sides out into the room, which the rock would otherwise close.
+ */
+const towerWays = (
+    context: ChunkContext,
+    options: StairTowerOptions,
+    lanes: { leaving: Vec2; arriving: Vec2 },
+): Rect[] => {
+    const { side, depth, heights, style } = options;
+    const width = style.stair.width;
+    const frame = wallFrame(side);
+    const [low, high] = lanesSpan(lanes);
+    const skin = worldConfig.wallHalfThickness;
+    const [first, last] = [Math.max(skin, low - aisle), Math.min(context.size - skin, high + aisle)];
+    const far = depth + towerReach(heights, width);
+    return [
+        frame.rect([first, last], [depth - width - 0.2, depth]),
+        frame.rect([first, low - 0.15], [depth, far]),
+        frame.rect([high + 0.15, last], [depth, far]),
+    ].filter((rect) => rect.x1 - rect.x0 > 0.3 && rect.z1 - rect.z0 > 0.3);
+};
+
+/** The rock a hewn switchback is cut from, its turn at `half`, with the air over its steps kept open. */
+const hewSwitchback = (context: ChunkContext, laid: Switchback, width: number, half: number): Solid[] => {
+    for (const { start, end, heights, rise } of laid.flights)
+        context.hewn.air.push(airOverFlight(start, end, width, heights, rise));
+    context.hewn.air.push(airOverFloor(laid.turn, half));
+    return [
+        ...laid.flights.map(({ start, end, heights }) => rockUnderFlight(start, end, width, heights)),
+        prismOfRock(laid.turn, [-0.4, half - 0.03]),
+    ];
+};
+
+/**
+ * Leaves a stair tower standing in the rock: its flights cut as ledges into the `rock` under them, each
+ * roofed by the flight a storey up, with the `ways` onto it kept open and clear. The rock stops bodies on
+ * the floor over the tower's `footprint` everywhere but there and the `open` flights, which stop them
+ * themselves.
+ */
+const hewTower = (
+    context: ChunkContext,
+    {
+        rock,
+        footprint,
+        ways,
+        heights,
+        open,
+    }: {
+        rock: readonly Solid[];
+        footprint: Rect;
+        ways: readonly Rect[];
+        heights: readonly number[];
+        open: readonly Rect[];
+    },
+): void => {
+    const under = Math.min(2, (heights[0] + heights[1]) / 2 - 0.05);
+    const stops = subtractRects(footprint, [...ways, ...open]).map((rect): RockStop => ({ rect, top: under }));
+    hewRock(context, rock, () => {}, stops);
+    context.hewn.air.push(...ways.map((way) => boxOfRock(way, [-0.6, 2.4])));
+    context.hewn.ground.push(footprint, ...ways);
+    context.hewn.stairwells.push(footprint, ...ways);
+    for (const way of ways) context.placement.reserve(way);
 };
 
 /** The end of a wall run at `along` 0 or the chunk's size: the side of the chunk it meets there. */
@@ -499,7 +644,10 @@ const buildWallClimb = (context: ChunkContext, opening: RaisedOpening, climb: Wa
         );
     // Nothing tall may stand under the balcony and pierce its floor.
     context.placement.reserve(frame.rect(along, [0, depth + 0.3]));
-    context.stairwells.push(frame.rect(along, [0, depth]));
+    const stairwell = frame.rect(along, [0, depth]);
+    context.stairwells.push(stairwell);
+    // Hewn, the balcony is a ledge of the rock, which no clearing squares off round it.
+    if (style.hewn) context.hewn.stairwells.push(stairwell);
 };
 
 /**
@@ -619,7 +767,9 @@ export const reachRaisedOpenings = (
         addBalcony(context, side, along, level, style, { gaps: [tower.arriving] });
         // Nothing tall may stand under it and pierce its floor.
         context.placement.reserve(wallFrame(side).rect(along, [0, style.depth + 0.3]));
-        context.stairwells.push(wallFrame(side).rect(along, [0, style.depth]), tower.footprint);
+        const stairwell = wallFrame(side).rect(along, [0, style.depth]);
+        context.stairwells.push(stairwell, tower.footprint);
+        if (style.hewn) context.hewn.stairwells.push(stairwell);
         reached.push(opening);
     }
     return reached;

@@ -1,5 +1,5 @@
 import { planDoor } from '../../design/doors';
-import { openingConfig } from '../../design/worldConfig';
+import { openingConfig, worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { smoothstep } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
@@ -300,7 +300,7 @@ const shapeOf = (context: ChunkContext, spaces: readonly CaveSpace[], mouths: re
         else pillars.push(pillarField(space.center, space.radius, context.ceilingHeight));
     }
     const stairs = stairRoof(context);
-    for (const stairwell of context.stairwells)
+    for (const stairwell of context.stairwells.filter((rect) => !context.hewn.stairwells.includes(rect)))
         clearings.push(clearingSolid({ kind: 'rect', rect: stairwell, margin: 0.6, soft: false }, stairs));
     return {
         local: solids.length ? smoothUnion(1.4, ...solids).field : () => 4,
@@ -335,13 +335,70 @@ const roughen = (open: number, [wx, wy, wz]: Vec3, y: number, blend: number, rug
     return open + (rough + crags) * blend + shrink * (1 - blend);
 };
 
-/** The air of a cave: negative in the open, positive in the rock. */
+/** The nearest of `solids` to a point, skipping those whose bounds lie well away from it. */
+const nearestOf =
+    (solids: readonly Solid[]): Field =>
+    (x, y, z) => {
+        let nearest = 4;
+        for (const { field, bounds } of solids) {
+            const [low, high] = bounds;
+            if (
+                x < low[0] - 1 ||
+                y < low[1] - 1 ||
+                z < low[2] - 1 ||
+                x > high[0] + 1 ||
+                y > high[1] + 1 ||
+                z > high[2] + 1
+            )
+                continue;
+            nearest = Math.min(nearest, field(x, y, z));
+        }
+        return nearest;
+    };
+
+/** How far the rock stands back from where bodies walk on hewn stairs before it is roughened, in metres. */
+const hewnSlack = 0.45;
+
+/**
+ * The rock a room hewed and the air over its steps (see `hewn.ts`), as fields. Neither reaches the seams,
+ * where the mouths alone decide, and a skin of rock is left over the edge walls a stair climbs against.
+ */
+const hewnFieldsOf = (context: ChunkContext) => {
+    const { size } = context;
+    const air = nearestOf(context.hewn.air);
+    const rock = nearestOf(context.hewn.rock);
+    const skin = worldConfig.wallHalfThickness;
+    return {
+        any: context.hewn.air.length + context.hewn.rock.length > 0,
+        /** How far a point lies in from the edge walls' skin of rock, from 0 at it to 1 clear of it. */
+        reach: (x: number, z: number) => smoothstep(skin + 0.12, skin + 0.42, Math.min(x, z, size - x, size - z)),
+        air,
+        /**
+         * `open` with the hewn rock melded into it, lumpy as rock is cut and filleted into the walls round
+         * it, at a point in world space `world`.
+         */
+        meld: (open: number, [x, y, z]: Vec3, [wx, wy, wz]: Vec3, reach: number): number => {
+            const lumps =
+                0.2 * valueNoise(wx * 0.8 + 5.3, wy * 0.9, wz * 0.8) +
+                0.08 * valueNoise(wx * 2.2, wy * 2.2 + 3.1, wz * 2.2) +
+                0.03 * valueNoise(wx * 5, wy * 5, wz * 5);
+            const solid = -(rock(x, y, z) + lumps) - (1 - reach) * 2;
+            return -smoothMin(-open, -solid, 0.5);
+        },
+    };
+};
+
+/**
+ * The air of a cave: negative in the open, positive in the rock. `melded`, the rock it hewed for stairs and
+ * lips is in it; left out, the rest of the rock, which alone stops bodies, the hewn rock having colliders of
+ * its own.
+ */
 const airOf = (
     context: ChunkContext,
     shape: CaveShape,
     mouths: readonly Mouth[],
     seams: Record<Side, Seam>,
-    rugged: number,
+    { rugged, melded }: { rugged: number; melded: boolean },
 ): Field => {
     const { size, info } = context;
     const [ox, oz] = context.origin;
@@ -350,6 +407,7 @@ const airOf = (
     const mouthFields = mouths.map((mouth) => mouthField(mouth, size));
     // The rock stops a hand under the floor, except down the pits, shafts and fissures already cut in it.
     const holes = [...context.floorHoles];
+    const hewn = hewnFieldsOf(context);
     const overHole = (x: number, z: number): boolean =>
         holes.some((hole) => x > hole.x0 && x < hole.x1 && z > hole.z0 && z < hole.z1);
     const beyondSide = (x: number, z: number): Side | undefined =>
@@ -372,10 +430,17 @@ const airOf = (
             for (const pillar of shape.pillars) inner = -smoothMin(-inner, pillar(x, y, z), 0.9);
             open += (inner - open) * blend;
         }
+        const walked = hewn.any ? hewn.air(x, y, z) + (1 - hewn.reach(x, z)) * 2 : 4;
+        open = Math.min(open, walked + hewnSlack);
         open = Math.max(open, y - (ceiling - 0.3));
         for (const chimney of shape.chimneys) open = Math.min(open, chimney.field(x, y, z));
         open = overHole(x, z) ? Math.min(open, y * 3 - 0.8) : Math.max(open, -0.45 - y);
-        return roughen(open, [x + ox + shift, y + info.elevation, z + oz], y, blend, rugged);
+        const world: Vec3 = [x + ox + shift, y + info.elevation, z + oz];
+        open = roughen(open, world, y, blend, rugged);
+        if (!hewn.any) return open;
+
+        // Blended rather than cut, so the rock rounds off into the air kept over steps instead of meeting it square.
+        return smoothMin(melded ? hewn.meld(open, [x, y, z], world, hewn.reach(x, z)) : open, walked, 0.35);
     };
 };
 
@@ -401,9 +466,19 @@ const roofOver = (air: Field, ceiling: number, [x, z]: Vec2): number | undefined
 export const carveCave = (context: ChunkContext, options: CaveOptions): Cave => {
     const { size, random } = context;
     const { mouths, seams } = mouthsOf(context, options.joins);
-    const air = airOf(context, shapeOf(context, options.spaces, mouths), mouths, seams, options.rugged ?? 1);
+    context.hewn.melded = true;
+    const shape = shapeOf(context, options.spaces, mouths);
+    const rugged = options.rugged ?? 1;
+    const air = airOf(context, shape, mouths, seams, { rugged, melded: true });
     meshRock(context, air, seams, options.materials);
-    const blocked = stopAtRock(context, air);
+    const blocked = stopAtRock(
+        context,
+        context.hewn.rock.length ? airOf(context, shape, mouths, seams, { rugged, melded: false }) : air,
+    );
+    for (const { rect, top } of context.hewn.stops) {
+        context.addBoxCollider(rect, { bottom: -0.4, top });
+        context.placement.reserve(rect);
+    }
     return {
         roofAt: (point) => roofOver(air, context.ceilingHeight, point),
         wallSpots: (count, [low, high]) => {
@@ -518,13 +593,15 @@ const stopAtRock = (context: ChunkContext, air: Field): { edges: WallStep[] } =>
     const step = 0.25;
     const count = Math.round(size / step);
     const heights = [0.2, 0.7, 1.2, 1.7];
+    const { ground } = context.hewn;
     const solid = Array.from({ length: count * count }, (_, index) => {
         const [x, z] = [((index % count) + 0.5) * step, (Math.floor(index / count) + 0.5) * step];
+        if (ground.some((rect) => x > rect.x0 && x < rect.x1 && z > rect.z0 && z < rect.z1)) return false;
         return heights.some((y) => air(x, y, z) > -0.02);
     });
     const solidAt = (i: number, j: number) => i >= 0 && j >= 0 && i < count && j < count && solid[j * count + i];
     // The rock stops bodies on the floor it was sampled at, not those on stairs and landings above it or in a
-    // shaft below.
+    // shaft below; hewn stairs stop them with colliders of their own.
     for (const rect of mergeRuns(solidAt, count, step)) {
         context.addBoxCollider(rect, { bottom: -0.4, top: 2 });
         context.placement.reserve(rect);

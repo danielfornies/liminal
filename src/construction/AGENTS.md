@@ -195,8 +195,8 @@ Rooms are not limited to walls along the grid. `elements/` has the pieces for cu
 levels:
 
 - `organic.ts`: walls along any path (curved, sinuous, slanted), slabs of any outline at any height (bridges,
-  galleries, landings), shafts dropping out of sight, and guards (railing, parapet, glass) along any edge,
-  sloping with stairs.
+  galleries, landings), shafts dropping out of sight, and guards (railing, parapet, glass, a lip of rock)
+  along any edge, sloping with stairs. A slab and a lip of rock may be hewn (see Caves).
 - `stairs.ts`: straight flights in any direction (floating or solid, optionally wading into water),
   switchbacks, spiral stairs round a post or a well, and stairs winding down the walls of a shaft. Each
   zone's kinds of stair are chosen in `design/stairLooks.ts`.
@@ -229,13 +229,16 @@ levels:
   tier, and outdoor terraces with their retaining walls. A terrace's railed flight or stair tower goes where
   it keeps clear of the other terraces and their stairs, with room to step off its foot (`addTerraces`);
   a terrace before a door runs further along its wall where that makes room. A tower's landings between
-  floors stand in a recess under the terrace's top.
+  floors stand in a recess under the terrace's top. In a style that is `hewn`, the towers and balconies are
+  left in the rock: rock under every flight and landing, down to the floor, with aisles kept open to the foot
+  of a tower that stands out in the room.
 - `carvedStairs.ts`: stairs cut into the room's mass rather than set before a wall. A flight climbs in a lane
   between the wall and a solid cheek to a landing that is mass all the way down. It runs beside the opening,
   round the corner on the next wall, or doubles back on itself round a spine. The cheek rakes a parapet's
   height over the steps, or closes over them as a tunnel. In a room built round its climb, a flight out in the
   room, between cheeks, may rise onto a bridge across to the opening instead. A cut stair keeps off the floor
   before every other raised opening, where that opening's stair tower would stand if nothing else reaches it.
+  A hewn cut (`Carving.hewn`) leaves its cheeks and landings in the rock; a bridge is built either way.
 - `galleries.ts`: a balcony along chosen walls of a tall room, guarded along the well's edge, on piers,
   reached by a switchback.
 - `decks.ts`: a deck-access block. It has a building mass against one side, with open walkways stacked along
@@ -328,12 +331,18 @@ Caves are hollowed out instead (`carveCave`, `elements/caveHollow.ts`):
   caves side by side shape their shared mouth from the edge alone, so their rock meets at the border.
 - Over a hole in the floor (a fissure, a pool, an abyss) the air reaches down into it, so the hole stays open.
   `CaveOptions.rugged` folds the rock above head height into crags, leaving the walkable air as it was.
+- A room may hew rock instead of building it (`hewRock`, `elements/hewn.ts`): stairs, landings, tower
+  buttresses, balconies, rims and bridges. The cave melds that rock into its own after roughening it, lumpy
+  and filleted into the walls, and keeps open the air over every step and landing, blended into the rock.
+  Hewn stairwells get no clearing, and the cave lays no colliders over their ground: the steps stop bodies
+  themselves, and a tower's rock at the floor stops them with colliders of its own (`stops`). Where no cave
+  is carved, each piece is built as it would be.
 - A carved cave hands back `roofAt`, `wallSpots` and `wallAt`, the rock's surface straight behind a spot at
   another height, which a sheet of lava pouring down a wall follows.
 - Hell's rock is carved the same way, and its lava lies brim-full in a fissure (`addFissure` with the `lava`
-  material and a `surface` just below the floor) whose lip is a parapet that no one steps over, broken only
-  where a bridge meets it. Its fires, chains, cages, bones, thorns, cracks of lava and statues of the damned
-  are in `props/hellProps.ts`. The damned are `figures.ts`'s `tormented` style in the poses `writhing`,
+  material and a `surface` just below the floor) whose lip is a rim of rock that no one steps over, broken
+  only where a bridge meets it. Its fires little and great, chains, cages, bones, thorns, cracks and rills of
+  lava and statues of the damned are in `props/hellProps.ts`. The damned are `figures.ts`'s `tormented` style in the poses `writhing`,
   `screaming` and `clawingUp`; `drawSunkFigure` meshes only the chest and arms, for one sunk in the rock.
 
 ## Ruins and graves

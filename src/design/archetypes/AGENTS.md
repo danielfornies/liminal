@@ -190,10 +190,15 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
 - **Hell** (`hell.ts`, family `underworld`, a pocket of the `depths`): below the deepest caves, where the rock
   burns. It is hollowed out as the caves are, its rock folded into crags overhead, and goes down three storeys
   for every room in. Most rooms are low and close; now and then one opens into a vast hall of lava.
-  - Lava runs brim-full in a channel just below the floor, lipped in basalt and crossed by a bridge of rock or
-    of iron hung on chains. It lies in a lake round black islets, pours down a wall into a pool, and glows in
+  - Lava runs brim-full in a channel just below the floor, lipped with a rim of rock and crossed by a bridge
+    of rock or of iron hung on chains. Rills of it wander across the crust beside the ways, rows of little
+    fires line them, and the foot of every wall smoulders, its cracks burning orange and cooling as they climb
+    (`hellBasaltHot`). It lies in a lake round black islets, pours down a wall into a pool, and glows in
     cracks across the crust. An abyss with a red glow far down it is crossed on chains. The lava creeps and
     glows bright (`materials/nodes/lava.ts`), always behind a lip or a parapet, never where you can walk into it.
+  - Its stairs are hewn, never built: every flight, landing, tower and balcony is left standing in the rock as
+    the cave is carved, the flights climbing in tunnels and ledges cut into it, lipped with rock rather than
+    railed (`hews` in `carvings`, `levels.ts`; `construction/elements/hewn.ts`).
   - Black statues of the damned, thin and ribbed, clawed and gaping, writhe, scream and claw upward; others are
     sunk to the chest in the walls, and thorns of basalt rake out of the rock overhead (`props/hellProps.ts`).
   - A hall of cages hung on chains, racks of spikes and hooks; a hall of fire pits nobody tends; a great iron
@@ -434,7 +439,8 @@ never cuts one opening off from another. None of them climb (`takesStairs: false
       opening, since only a room built round its climb leaves the floor beneath a bridge free.
 
     The rest, and any opening no cut fits, get a balcony under the opening and a stair tower against the
-    wall (`addWallTower`). The stair halls and the balcony baths cut their stairs the same way.
+    wall (`addWallTower`). The stair halls and the balcony baths cut their stairs the same way. A zone that
+    `hews` its stairs (hell) leaves all of them in the rock of its caves, towers and balconies too.
   - **Rooms built to climb** (`connector`) turn up there now and then (`connectorChance`). Each one's stair
     leads to a real doorway, never to a blind balcony. They are:
     - a **stair hall** and a **spiral hall** in the zone's own finish, where the zone has no climbing room

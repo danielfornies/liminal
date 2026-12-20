@@ -13,9 +13,9 @@ export const underworldZones = {
         ceilingHeight: 11,
         wainscotHeight: 0,
         form: { cornerRadius: 3, ceilingCove: 2.4, floorCove: 0.8, edgeRadius: 0.12 },
-        materials: { floor: 'hellFloor', ceiling: 'hellBasalt', wallLower: 'hellBasalt', wallUpper: 'hellBasalt' },
+        materials: { floor: 'hellFloor', ceiling: 'hellBasalt', wallLower: 'hellBasaltHot', wallUpper: 'hellBasalt' },
         finishes: [
-            { floor: 'hellAsh', ceiling: 'hellBasaltRed', wallLower: 'hellBasaltRed', wallUpper: 'hellBasaltRed' },
+            { floor: 'hellAsh', ceiling: 'hellBasaltRed', wallLower: 'hellBasaltRedHot', wallUpper: 'hellBasaltRed' },
             {
                 floor: 'hellFloor',
                 ceiling: 'hellSulphur',
