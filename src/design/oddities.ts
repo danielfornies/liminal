@@ -115,7 +115,7 @@ import { worldConfig } from './worldConfig';
  */
 export const oddityConfig = {
     /** Odds that a room holds an oddity, where reality holds and where it frays most. */
-    chance: [0.1, 0.55] as Vec2,
+    chance: [0.03, 0.6] as Vec2,
     /** Odds of a second oddity in a room that has one. */
     another: 0.3,
     /** Rooms of the tiled dream are strange more often still. */

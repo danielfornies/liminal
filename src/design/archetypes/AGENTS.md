@@ -247,7 +247,8 @@ never cuts one opening off from another. None of them climb (`takesStairs: false
 
 ## Surreal rooms and the Tiled Dream
 
-Some rooms are surreal by design (`surreal.ts`):
+Some rooms are surreal by design (`surreal.ts`). They come up only where the world has grown strange
+(`plausibleOdds` in `index.ts`): never in the first rooms of the walk, and seldom where a new stretch begins. They are:
 
 - an inverted office;
 - a room built inside a palace hall;

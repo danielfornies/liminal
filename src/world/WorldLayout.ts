@@ -6,6 +6,7 @@ import {
     connectorWeights,
     descenderWeights,
     isArchetypeId,
+    plausibleOdds,
 } from '../design/archetypes';
 import type { Archetype } from '../design/archetypes/archetype';
 import { curatedWorld } from '../design/curated';
@@ -885,9 +886,10 @@ export class WorldLayout {
      * The odds of each room for a new chunk. Where a custom dream asks for one archetype, that one, unless
      * it cannot climb to a higher neighbour. Below a higher neighbour, only rooms that climb to it: now and
      * then one built for it, otherwise any of the zone's rooms with space for a stair, or where there are
-     * none, one built for it after all.
+     * none, one built for it after all. Rooms built to be strange come up only as the world frays.
      */
     private archetypeOdds(coordinates: ChunkCoordinates, zone: ZoneId, elevation: number) {
+        const strangeness = chunkStrangeness(this.seed, coordinates);
         const below = this.liesBelowNeighbor(coordinates, elevation);
         const asked = askedArchetype(this.seed, coordinates, zone);
         if (asked && (!below || climbsIn(asked, zone))) return { [asked]: 1 };
@@ -902,13 +904,13 @@ export class WorldLayout {
             return windingOdds(
                 this.seed,
                 coordinates,
-                streetOdds(this.seed, coordinates, zone, archetypeWeights(zone)),
+                streetOdds(this.seed, coordinates, zone, plausibleOdds(archetypeWeights(zone), strangeness)),
             );
         }
         if (hashUnit(this.seed, coordinates.x, coordinates.z, 'connector') < elevationConfig.connectorChance)
             return connectorWeights(zone);
 
-        const climbing = typedEntries(archetypeWeights(zone)).filter(
+        const climbing = typedEntries(plausibleOdds(archetypeWeights(zone), strangeness)).filter(
             ([id, weight]) => (weight ?? 0) > 0 && climbsIn(id, zone),
         );
         return climbing.length ? Object.fromEntries(climbing) : connectorWeights(zone);

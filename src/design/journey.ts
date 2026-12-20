@@ -429,13 +429,12 @@ const blendOf = (seed: number): number => {
 };
 
 /**
- * The stretches of the band at a point, in chunk units: they follow one another along it, each giving way
- * to the next over `blend` chunks either side of a border that wanders.
+ * Which stretch of the band a point lies in, in chunk units, by how far along the band it lies with the
+ * border's wander: its `index`, how far into that stretch it lies (`local`, in chunks) and each stretch's length.
  */
-export const stretchMixAt = (seed: number, point: { x: number; z: number }): StretchMix => {
+const stretchPlaceAt = (seed: number, point: { x: number; z: number }) => {
     const plan = journeyPlan(seed);
     const { borderWander } = journeyConfig;
-    const blend = blendOf(seed);
     const wander =
         valueNoise(
             point.x / borderWander.wavelength,
@@ -443,15 +442,33 @@ export const stretchMixAt = (seed: number, point: { x: number; z: number }): Str
             hash(seed, 'journey', 'border'),
         ) * borderWander.amount;
     const along = alongAt(seed, point) + wander;
+    const segment = plan.length / plan.stretches.length;
+    const index = clamp(Math.floor(along / segment), 0, plan.stretches.length - 1);
+    return { plan, along, index, local: along - index * segment, segment };
+};
+
+/**
+ * The stretches of the band at a point, in chunk units: they follow one another along it, each giving way
+ * to the next over `blend` chunks either side of a border that wanders.
+ */
+export const stretchMixAt = (seed: number, point: { x: number; z: number }): StretchMix => {
+    const { plan, index, local, segment } = stretchPlaceAt(seed, point);
+    const blend = blendOf(seed);
     const { stretches } = plan;
-    const segment = plan.length / stretches.length;
-    const index = clamp(Math.floor(along / segment), 0, stretches.length - 1);
-    const local = along - index * segment;
     if (index > 0 && local < blend)
         return { from: stretches[index - 1], to: stretches[index], t: smoothstep(-blend, blend, local) };
     if (index < stretches.length - 1 && segment - local < blend)
         return { from: stretches[index], to: stretches[index + 1], t: smoothstep(-blend, blend, local - segment) };
     return { from: stretches[index], to: stretches[index], t: 0 };
+};
+
+/**
+ * How far a point lies along the walk, in chunk units: `walk` from 0 at the bedroom to 1 at the far end,
+ * and `stretch` from 0 where its stretch of places begins to 1 where it gives way to the next.
+ */
+export const progressAt = (seed: number, point: { x: number; z: number }): { walk: number; stretch: number } => {
+    const { plan, along, local, segment } = stretchPlaceAt(seed, point);
+    return { walk: clamp(along / plan.length, 0, 1), stretch: clamp(local / segment, 0, 1) };
 };
 
 const normalized = (odds: ZoneOdds): ZoneOdds => {

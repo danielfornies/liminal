@@ -1,11 +1,12 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { raiseWallOrder } from '../../construction/elements/wallOrders';
-import { typedKeys } from '../../shared/objects';
+import { typedEntries, typedKeys } from '../../shared/objects';
 import type { ZoneId } from '../../types/world';
 import { dressRoom } from '../dressing';
 import { coverGround } from '../groundCover';
 import { leaveThingsBehind } from '../leftBehind';
 import { overgrowRoom } from '../overgrowth';
+import { surrealRoomOdds } from '../strangeness';
 import { zones } from '../zones';
 import { alleyArchetypes } from './alley';
 import { amberHallArchetypes } from './amberHalls';
@@ -123,6 +124,25 @@ export const archetypeWeights = (zone: ZoneId): Partial<Record<ArchetypeId, numb
             .filter((id) => archetypes[id].zone === (grownAs[zone] ?? zone))
             .map((id) => [id, archetypes[id].weight]),
     );
+
+/** Rooms built to be strange, which come up only as the world frays. */
+const surrealRooms: ReadonlySet<string> = new Set(Object.keys(surrealArchetypes));
+
+/**
+ * The odds of each room for a chunk whose strangeness is `strangeness`, those built to be strange held
+ * back where the world is plausible (`surrealRoomOdds`). Where they are all there is, as when a custom
+ * dream asks for one, the odds are left as they are.
+ */
+export const plausibleOdds = (
+    odds: Partial<Record<ArchetypeId, number>>,
+    strangeness: number,
+): Partial<Record<ArchetypeId, number>> => {
+    const scale = surrealRoomOdds(strangeness);
+    const held = typedEntries(odds).map(
+        ([id, weight = 0]) => [id, surrealRooms.has(id) ? weight * scale : weight] as const,
+    );
+    return held.some(([, weight]) => weight > 0) ? Object.fromEntries(held) : odds;
+};
 
 /** Whether an archetype's room is built to climb to openings above its floor. */
 export const isConnector = (id: ArchetypeId): boolean => archetypes[id].connector !== undefined;

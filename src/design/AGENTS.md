@@ -19,7 +19,7 @@ the save, physics, doors and unease.
 | `moods.ts` | What each place feels like, and what that does to its rooms, lamps, oddities, music and unease |
 | `zones/*.ts` | Each zone's height, enclosure, materials, form, edge odds, footsteps, soundscape and atmosphere, grouped by family |
 | `doors.ts` | Which doorways hang doors, and each zone's kind of door |
-| `oddities.ts`, `strangeness.ts` | Strange things in rooms, and the noise that says how strange a wing is |
+| `oddities.ts`, `strangeness.ts` | Strange things in rooms, and how strange each place is, rising along the walk |
 | `overgrowth.ts` | How far nature turns where the world frays: trees and plants turning, and growth in walls and floors |
 | `dressing.ts`, `artworks.ts`, `furnishings.ts`, `leftBehind.ts`, `seating.ts` | What every room is dressed with after it is built |
 | `groundCover.ts` | The grass and moss open land grows, and the young trees and ferns a wood sends out into the land beside it |
@@ -164,7 +164,7 @@ Themes belong to families (`regionConfig.families`), and `transitions.ts` says h
   one-chunk band of service corridors, so you pass through the back-of-house between them, as in a real
   building. Where unrelated places do touch, such as an office opening onto a street, they mostly meet
   through a door, with no wide gap.
-- **Where the world frays** (the same `strangenessAt` noise that brings oddities, above
+- **Where the world frays** (the same `strangenessAt` that brings oddities, above
   `transitionConfig.surrealFrom`), all of that falls away. There, the office door opens straight onto the
   desert, and a hotel corridor opens wide onto a bath hall.
 
@@ -300,9 +300,16 @@ Whatever has gone through a floor or a wall did so by force, and the surface bro
 
 The breakage is seeded by where it stands, so it never shifts a room's own stream.
 
-How strange a place gets follows a slow `strangenessAt` noise over the world, so whole wings stay ordinary
-while others drift into the uncanny. A room's mood lets in more or fewer (§ Moods). The odds and wing size
-are in `oddityConfig`. Oddities draw on their own
+The dream starts plausible and comes loose as it goes on (`strangenessAt`, tuned in `strangenessConfig`):
+
+- The first rooms past the bedroom are ordinary: hardly an oddity, no room built to be strange, and the
+  back-of-house between unrelated places.
+- It grows stranger the further the walk goes, and the deeper it goes into each stretch of places
+  (`progressAt` in `journey.ts`). A new stretch begins plausible again, though less so the later it comes.
+- Over that, a slow noise lets whole wings stay ordinary or fray together, so it never rises evenly.
+
+Rooms built to be strange (`surreal.ts`, `surrealDreams.ts`) come up only as it rises (`plausibleOdds`). A
+room's mood lets in more or fewer oddities (§ Moods). Their odds are in `oddityConfig`. Oddities draw on their own
 random stream, so they never disturb the rooms they visit. Each oddity has a `weight(context)`, which is 0
 where it cannot happen, and a `place(context, random)` that returns false when it found no room.
 
