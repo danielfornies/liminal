@@ -140,6 +140,12 @@ const framed = (
     context.mesh.box(frame, [w - border, 0, 0], [w, height, depth]);
     context.mesh.box(frame, [-w + border, 0, 0], [w - border, border, depth]);
     context.mesh.box(frame, [-w + border, height - border, 0], [w - border, height, depth]);
+    const bead = Math.min(0.012, border * 0.35);
+    const lip = depth * 0.8 + 0.004;
+    context.mesh.box(frame, [-w + border - bead, border - bead, 0], [w - border + bead, border, lip]);
+    context.mesh.box(frame, [-w + border - bead, height - border, 0], [w - border + bead, height - border + bead, lip]);
+    context.mesh.box(frame, [-w + border - bead, border, 0], [-w + border, height - border, lip]);
+    context.mesh.box(frame, [w - border, border, 0], [w - border + bead, height - border, lip]);
     void h;
 };
 
@@ -185,6 +191,7 @@ const decor: Record<WallDecor, DecorSpec> = {
             const rim = random.pick([...metals, 'plasticRed', 'ebony', 'plasticWhite'] as const);
             const radius = width / 2;
             mesh.tube(rim, [0, radius, 0], [0, radius, 0.05], radius, 16, true);
+            mesh.torus(rim, [0, radius, 0.05], radius * 0.93, radius * 0.07, { axis: 'z' });
             mesh.tube('plasticWhite', [0, radius, 0.05], [0, radius, 0.052], radius * 0.88, 16, true);
             for (let hour = 0; hour < 12; hour++) {
                 const angle = (hour / 12) * Math.PI * 2;
@@ -195,6 +202,23 @@ const decor: Record<WallDecor, DecorSpec> = {
                 );
             }
             const [a, b] = [random.range(0, 6.28), random.range(0, 6.28)];
+            for (const quarter of [0, 3, 6, 9]) {
+                const angle = (quarter / 12) * Math.PI * 2;
+                mesh.box(
+                    'inkBlack',
+                    [Math.sin(angle) * radius * 0.7 - 0.005, radius + Math.cos(angle) * radius * 0.7 - 0.005, 0.052],
+                    [Math.sin(angle) * radius * 0.7 + 0.005, radius + Math.cos(angle) * radius * 0.7 + 0.005, 0.057],
+                );
+            }
+            mesh.tube('inkBlack', [0, radius, 0.056], [0, radius, 0.062], 0.012, 8, true);
+            const second = a * 7.3;
+            mesh.tube(
+                'plasticRed',
+                [-Math.sin(second) * radius * 0.12, radius - Math.cos(second) * radius * 0.12, 0.06],
+                [Math.sin(second) * radius * 0.8, radius + Math.cos(second) * radius * 0.8, 0.06],
+                0.0025,
+                3,
+            );
             mesh.tube(
                 'inkBlack',
                 [0, radius, 0.056],
@@ -234,6 +258,16 @@ const decor: Record<WallDecor, DecorSpec> = {
                     true,
                 );
                 mesh.tube('plasticWhite', [x, y, 0.05], [x, y, 0.052], radius * 0.85, 12, true);
+                mesh.tube('metalDark', [x, y, 0.05], [x, y, 0.056], radius, 12);
+                for (const quarter of [0, 3, 6, 9]) {
+                    const angle = (quarter / 12) * Math.PI * 2;
+                    mesh.box(
+                        'inkBlack',
+                        [x + Math.sin(angle) * radius * 0.7 - 0.004, y + Math.cos(angle) * radius * 0.7 - 0.004, 0.052],
+                        [x + Math.sin(angle) * radius * 0.7 + 0.004, y + Math.cos(angle) * radius * 0.7 + 0.004, 0.055],
+                    );
+                }
+                mesh.tube('inkBlack', [x, y, 0.054], [x, y, 0.058], 0.008, 6, true);
                 const [a, b] = [random.range(0, 6.28), random.range(0, 6.28)];
                 mesh.tube(
                     'inkBlack',
@@ -280,7 +314,10 @@ const decor: Record<WallDecor, DecorSpec> = {
             const hooks = Math.max(2, Math.round(width / 0.2));
             for (let hook = 0; hook < hooks; hook++) {
                 const x = -width / 2 + 0.1 + (hook / (hooks - 1)) * (width - 0.2);
-                mesh.tube(random.pick(metals), [x, 0.06, 0.02], [x, 0.08, 0.1], 0.008, 4);
+                const hookMetal = random.pick(metals);
+                mesh.tube(hookMetal, [x, 0.06, 0.02], [x, 0.08, 0.1], 0.008, 4);
+                mesh.tube(hookMetal, [x, 0.06, 0.025], [x, 0.06, 0.03], 0.02, 6, true);
+                mesh.tube(hookMetal, [x, 0.08, 0.1], [x, 0.1, 0.106], 0.007, 4);
                 mesh.sphere(random.pick(metals), [x, 0.09, 0.105], 0.012, 4);
                 if (random.chance(0.4)) {
                     const coat = random.pick([
@@ -416,6 +453,15 @@ const decor: Record<WallDecor, DecorSpec> = {
             mesh.cylinder('chrome', [0, 0.08], 0.03, [0.38, 0.44], { segments: 8 });
             mesh.tube('rubber', [0.04, 0.42, 0.08], [0.1, 0.1, 0.12], 0.008, 4);
             mesh.box('plasticWhite', [-0.04, 0.2, 0.145], [0.04, 0.26, 0.146]);
+            mesh.cylinder('rubber', [0, 0.08], 0.067, [0, 0.03], { segments: 10 });
+            for (const y of [0.12, 0.28])
+                mesh.cylinder('metalDark', [0, 0.08], 0.068, [y, y + 0.025], { segments: 10 });
+            mesh.box('metalDark', [-0.04, 0.455, 0.05], [0.04, 0.47, 0.11]);
+            mesh.box('metalDark', [-0.03, 0.43, 0.095], [0.03, 0.445, 0.14]);
+            mesh.tube('chrome', [0.03, 0.41, 0.08], [0.052, 0.41, 0.08], 0.02, 8, true);
+            mesh.tube('inkBlack', [0.052, 0.41, 0.08], [0.053, 0.41, 0.08], 0.015, 8, true);
+            mesh.tube('rubber', [0.1, 0.1, 0.12], [0.1, 0.05, 0.13], 0.012, 5, true);
+            mesh.box('signalRed', [-0.04, 0.3, 0.146], [0.04, 0.34, 0.1465]);
         },
     },
     antlers: {
@@ -457,6 +503,20 @@ const decor: Record<WallDecor, DecorSpec> = {
             mesh.orientedBox(skin, [-width * 0.38, height / 2, 0.07], [0.02, height * 0.4, 0.1], [0, 0, 0.0]);
             mesh.sphere('inkBlack', [width * 0.28, height / 2 + 0.02, 0.1], 0.01, 4);
             mesh.orientedBox(skin, [0, height * 0.72, 0.07], [0.15, height * 0.18, 0.01], [0, 0, 0.3]);
+            mesh.orientedBox(
+                skin,
+                [-width * 0.46, height / 2 + height * 0.14, 0.07],
+                [0.04, height * 0.28, 0.008],
+                [0, 0, 0.5],
+            );
+            mesh.orientedBox(
+                skin,
+                [-width * 0.46, height / 2 - height * 0.14, 0.07],
+                [0.04, height * 0.28, 0.008],
+                [0, 0, -0.5],
+            );
+            mesh.orientedBox(skin, [0, height * 0.28, 0.07], [0.12, height * 0.12, 0.008], [0, 0, -0.4]);
+            mesh.box('brass', [width * 0.3, 0.015, 0.03], [width * 0.46, 0.05, 0.034]);
         },
     },
     pegboard: {
@@ -550,6 +610,19 @@ const decor: Record<WallDecor, DecorSpec> = {
                             [-width / 2 + 0.04 + column * ((width - 0.04) / 7), 0.045 + row * 0.04, 0.0075],
                         );
             mesh.torus('metalDark', [0, height, 0.01], 0.01, 0.003, { axis: 'z' });
+            mesh.box(
+                'inkBlack',
+                [-width / 2 + 0.02, height * 0.5 + 0.02, 0.008],
+                [width / 2 - 0.02, height * 0.5 + 0.03, 0.0085],
+            );
+            for (let ring = 0; ring < 5; ring++)
+                mesh.tube(
+                    'metalDark',
+                    [-width / 2 + 0.04 + ring * ((width - 0.08) / 4), height - 0.01, 0.002],
+                    [-width / 2 + 0.04 + ring * ((width - 0.08) / 4), height - 0.01, 0.012],
+                    0.003,
+                    3,
+                );
         },
     },
     blackboard: {
@@ -567,6 +640,9 @@ const decor: Record<WallDecor, DecorSpec> = {
                     [-width / 2 + 0.1 + random.range(0.2, width * 0.7), height - 0.132 - line * 0.1, 0.0135],
                 );
             mesh.box('woodPanel', [-width / 2, 0, 0], [width / 2, 0.02, 0.07]);
+            mesh.box('woodPanel', [-width / 2, 0.02, 0.06], [width / 2, 0.035, 0.07]);
+            mesh.box('feltRed', [width / 2 - 0.2, 0.02, 0.035], [width / 2 - 0.1, 0.05, 0.06]);
+            mesh.box('woodPanel', [width / 2 - 0.2, 0.05, 0.035], [width / 2 - 0.1, 0.06, 0.06]);
             mesh.box(
                 'plasticWhite',
                 [random.range(-0.2, 0.2), 0.02, 0.03],
@@ -607,6 +683,8 @@ const decor: Record<WallDecor, DecorSpec> = {
                         [-width / 2 + 0.05 + block * 0.1, 0.1 + block * 0.1, 0.004],
                         [-width / 2 + 0.17 + block * 0.1, 0.3 + block * 0.1, 0.0052],
                     );
+            for (const x of [-width / 2 + 0.02, width / 2 - 0.02])
+                mesh.sphere('metalDark', [x, height - 0.02, 0.006], 0.007, 4);
             if (random.chance(0.4))
                 mesh.orientedBox(
                     'plasticBeige',
@@ -626,6 +704,10 @@ const decor: Record<WallDecor, DecorSpec> = {
             mesh.box(metal, [-0.05, 0.05, 0], [0.05, 0.25, 0.015]);
             mesh.tube(metal, [0, 0.12, 0.015], [0, 0.12, 0.12], 0.01, 5);
             mesh.cylinder(metal, [0, 0.12], 0.04, [0.12, 0.125], { segments: 8 });
+            mesh.cylinder(metal, [0, 0.12], 0.012, [0.095, 0.12], { segments: 6, topRadius: 0.035 });
+            mesh.tube(metal, [0, 0.12, 0.015], [0, 0.12, 0.03], 0.028, 8, true);
+            mesh.tube(metal, [0, 0.07, 0.015], [0, 0.07, 0.06], 0.006, 4);
+            mesh.tube(metal, [0, 0.07, 0.06], [0, 0.105, 0.115], 0.005, 4);
             if (random.chance(0.8))
                 mesh.cylinder(
                     random.pick(['plasticWhite', 'plasticBeige', 'plasticRed'] as const),
@@ -644,6 +726,10 @@ const decor: Record<WallDecor, DecorSpec> = {
             const { mesh } = context;
             const grey = random.pick(['metalPaint', 'enamelGreen', 'metalDark', 'carSilver'] as const);
             mesh.box(grey, [-width / 2, 0, 0], [width / 2, height, 0.1]);
+            mesh.tube('metalDark', [0, height, 0.05], [0, height + 0.12, 0.05], 0.014, 6, true);
+            for (const y of [0.02, height - 0.02])
+                for (const x of [-width / 2 + 0.02, width / 2 - 0.02])
+                    mesh.tube('chrome', [x, y, 0.1], [x, y, 0.104], 0.006, 5, true);
             const open = random.chance(0.4);
             if (open) {
                 mesh.box('darkPaint', [-width / 2 + 0.03, 0.03, 0.09], [width / 2 - 0.03, height - 0.03, 0.1]);
@@ -658,6 +744,24 @@ const decor: Record<WallDecor, DecorSpec> = {
             } else {
                 mesh.box(grey, [-width / 2 + 0.01, 0.01, 0.1], [width / 2 - 0.01, height - 0.01, 0.112]);
                 mesh.box('signalAmber', [-0.02, height - 0.1, 0.112], [0.02, height - 0.06, 0.114]);
+                mesh.box('inkBlack', [-0.012, height - 0.095, 0.114], [0.012, height - 0.065, 0.1145]);
+                mesh.tube(
+                    'metalDark',
+                    [width / 2 - 0.03, height * 0.5, 0.112],
+                    [width / 2 - 0.03, height * 0.5, 0.125],
+                    0.012,
+                    6,
+                    true,
+                );
+                for (const y of [0.1, height - 0.1])
+                    mesh.tube(
+                        'chrome',
+                        [-width / 2 - 0.004, y, 0.03],
+                        [-width / 2 - 0.004, y + 0.06, 0.03],
+                        0.006,
+                        5,
+                        true,
+                    );
             }
         },
     },
@@ -723,6 +827,8 @@ const decor: Record<WallDecor, DecorSpec> = {
                     true,
                 );
                 mesh.tube('plasticWhite', [x, y, 0.025], [x, y, 0.027], radius * 0.7, 12, true);
+                mesh.tube('plasticWhite', [x, y, 0.027], [x, y, 0.029], radius * 0.3, 8, true);
+                mesh.tube('metalDark', [x, y + radius, 0.01], [x, y + radius + 0.012, 0.01], 0.003, 3);
             }
         },
     },
@@ -783,6 +889,12 @@ const decor: Record<WallDecor, DecorSpec> = {
             mesh.tube('chrome', [0, 0.14, 0.07], [0, 0.14, 0.072], 0.05, 12, true);
             mesh.tube(shell, [-0.1, 0.1, 0.07], [-0.1, 0.24, 0.09], 0.016, 6, true);
             mesh.tube('rubber', [-0.1, 0.1, 0.07], [-0.12, 0.0, 0.08], 0.003, 3);
+            mesh.sphere(shell, [-0.1, 0.1, 0.07], 0.024, 6);
+            mesh.sphere(shell, [-0.1, 0.24, 0.09], 0.024, 6);
+            mesh.tube('metalDark', [-0.05, 0.22, 0.07], [-0.065, 0.22, 0.095], 0.004, 4);
+            mesh.tube('metalDark', [-0.0, 0.14, 0.072], [0, 0.14, 0.074], 0.012, 8, true);
+            mesh.tube('rubber', [-0.12, 0.0, 0.08], [-0.1, -0.06, 0.09], 0.003, 3);
+            mesh.tube('chrome', [0, 0.25, 0.07], [0, 0.25, 0.074], 0.012, 6, true);
         },
     },
 };

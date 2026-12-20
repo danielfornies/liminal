@@ -65,6 +65,29 @@ const addTrofferTrim = (context: ChunkContext, [x, z]: Vec2, [halfX, halfZ]: Vec
     strip(x + halfX, z - halfZ, x + halfX + rim, z + halfZ);
     const [barX, barZ] = axis === 'x' ? [halfX, 0.006] : [0.006, halfZ];
     context.mesh.box('metalPaint', [x - barX, top - 0.014, z - barZ], [x + barX, top - 0.004, z + barZ], ['top']);
+    addTrofferLens(context, [x, z], [halfX, halfZ], axis);
+};
+
+/** The louvre bars across a troffer's lens, and the spring clips that hold its rim at the corners. */
+const addTrofferLens = (context: ChunkContext, [x, z]: Vec2, [halfX, halfZ]: Vec2, axis: Axis): void => {
+    const { mesh } = context;
+    const top = context.ceilingHeight;
+    const [long, short] = axis === 'x' ? [halfX, halfZ] : [halfZ, halfX];
+    for (const along of [-0.5, -0.25, 0.25, 0.5]) {
+        const [barX, barZ] = axis === 'x' ? [0.004, short] : [short, 0.004];
+        const [cx, cz] = axis === 'x' ? [x + along * long * 2 * 0.98, z] : [x, z + along * long * 2 * 0.98];
+        mesh.box('metalPaint', [cx - barX, top - 0.012, cz - barZ], [cx + barX, top - 0.004, cz + barZ], ['top']);
+    }
+    const rim = 0.03;
+    for (const [dx, dz] of [
+        [-1, -1],
+        [1, -1],
+        [-1, 1],
+        [1, 1],
+    ]) {
+        const [cx, cz] = [x + dx * (halfX + rim / 2), z + dz * (halfZ + rim / 2)];
+        mesh.box('metalDark', [cx - 0.012, top - 0.017, cz - 0.012], [cx + 0.012, top - 0.012, cz + 0.012], ['top']);
+    }
 };
 
 /** How far a troffer and its rim run either way along its long side. */
@@ -120,6 +143,10 @@ export const addTubeLight = (context: ChunkContext, [x, z]: Vec2, axis: Axis, st
         const [a, b] = [along(end - 0.025, -0.045, top - 0.13), along(end + 0.025, 0.045, top - 0.07)];
         mesh.box('plasticWhite', a, b, ['top']);
     }
+    for (const side of [-1, 1])
+        mesh.box('metalPaint', along(-0.64, side * 0.08, top - 0.07), along(0.64, side * 0.1, top - 0.062), ['top']);
+    for (const at of [-0.3, 0.3])
+        mesh.box('chrome', along(at - 0.008, -0.045, top - 0.108), along(at + 0.008, 0.045, top - 0.1), ['top']);
     const slot = emissiveSlot(state, 'tube');
     for (const across of [-0.03, 0.03])
         mesh.tube(slot, along(-0.6, across, top - 0.1), along(0.6, across, top - 0.1), 0.016, 8);
@@ -136,6 +163,10 @@ export const addTubeLight = (context: ChunkContext, [x, z]: Vec2, axis: Axis, st
  */
 export type LampFitting = 'cage' | 'globe' | 'enamel' | 'lantern' | 'drum' | 'rod' | 'halo' | 'slatted';
 
+/** A thin open hoop standing round `center`, as a rim, a collar or a band of a fitting. */
+const addBand = (context: ChunkContext, material: MaterialKey, center: Vec2, radius: number, heights: Vec2): void =>
+    context.mesh.cylinder(material, center, radius, heights, { segments: 12, capped: false });
+
 type FittingDrawing = { center: Vec3; size: number; frame: MaterialKey; lit: SlotInput };
 
 /** A bulb in a wire cage under a collar. */
@@ -150,7 +181,11 @@ const addCage = (context: ChunkContext, { center: [x, y, z], size, frame, lit }:
         context.mesh.tube(frame, [x + dx, waist, z + dz], [x, y - size * 1.33, z], size * 0.055, 3);
     }
     context.mesh.sphere(lit, [x, y - size * 0.22, z], size * 0.5, 8);
-    return y + size * 1.55;
+    const waist = y - size * 0.45;
+    addBand(context, frame, [x, z], cage, [waist - size * 0.03, waist + size * 0.03]);
+    addBand(context, frame, [x, z], size * 0.56, [y + size * 0.9, y + size * 1.0]);
+    context.mesh.cylinder(frame, [x, z], size * 0.3, [y + size * 1.55, y + size * 1.68], { segments: 6 });
+    return y + size * 1.68;
 };
 
 /** An opal globe under a turned cap. */
@@ -169,7 +204,9 @@ const addGlobe = (context: ChunkContext, { center: [x, y, z], size, frame, lit }
         16,
     );
     context.mesh.sphere(lit, [x, y, z], size, 20);
-    return y + size * 1.2;
+    addBand(context, frame, [x, z], size * 0.35, [y + size * 0.84, y + size * 0.92]);
+    context.mesh.cylinder(frame, [x, z], size * 0.1, [y + size * 1.22, y + size * 1.3], { segments: 8 });
+    return y + size * 1.3;
 };
 
 /** A cone of enamel over the light, its inside showing from below. */
@@ -193,7 +230,10 @@ const addEnamelShade = (context: ChunkContext, { center: [x, y, z], size, frame,
         16,
     );
     context.mesh.sphere(lit, [x, y, z], size * 0.45, 10);
-    return y + size * 0.95;
+    addBand(context, frame, [x, z], size * 1.31, [base[1] - size * 0.02, base[1] + size * 0.06]);
+    context.mesh.cylinder(frame, [x, z], size * 0.14, [y + size * 0.95, y + size * 1.1], { segments: 8 });
+    context.mesh.cylinder(frame, [x, z], size * 0.09, [y + size * 1.1, y + size * 1.16], { segments: 8 });
+    return y + size * 1.16;
 };
 
 /** A lantern: glass lit from within between four corner posts, on a plate, under an eight-sided roof. */
@@ -223,7 +263,21 @@ const addLantern = (context: ChunkContext, { center: [x, y, z], size, frame, lit
         8,
     );
     mesh.sphere(frame, [x, high + size * 0.75, z], size * 0.1, 6);
-    return high + size * 0.85;
+    const bar = size * 0.025;
+    mesh.box(frame, [x - half - bar, y - bar, z - half - bar], [x + half + bar, y + bar, z + half + bar]);
+    for (const [dx, dz] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+    ])
+        mesh.box(
+            frame,
+            [x + dx * (half + bar) - bar * (1 - Math.abs(dx)), low, z + dz * (half + bar) - bar * (1 - Math.abs(dz))],
+            [x + dx * (half - bar) + bar * (1 - Math.abs(dx)), high, z + dz * (half - bar) + bar * (1 - Math.abs(dz))],
+        );
+    mesh.tube(frame, [x, high + size * 0.85, z], [x, high + size * 1.05, z], size * 0.03, 4, true);
+    return high + size * 1.05;
 };
 
 /** A drum of fabric or cast stuff, a diffuser across its foot lit by what is inside. */
@@ -234,7 +288,10 @@ const addDrum = (context: ChunkContext, { center: [x, y, z], size, frame, lit }:
     mesh.ring(frame, [x, z], radius - 0.005, [low, high], 'inward');
     mesh.disc(frame, [x, z], [0, radius], high, 'up');
     mesh.disc(lit, [x, z], [0, radius - 0.01], y - size * 0.3, 'down');
-    return high;
+    addBand(context, frame, [x, z], radius + 0.002, [low - size * 0.04, low + size * 0.04]);
+    addBand(context, frame, [x, z], radius + 0.002, [high - size * 0.03, high + size * 0.03]);
+    mesh.cylinder(frame, [x, z], size * 0.16, [high, high + size * 0.12], { segments: 8 });
+    return high + size * 0.12;
 };
 
 /** A rod of light standing between two caps. */
@@ -244,7 +301,10 @@ const addRod = (context: ChunkContext, { center: [x, y, z], size, frame, lit }: 
     mesh.cylinder(lit, [x, z], size * 0.2, [y - half, y + half], { segments: 10 });
     mesh.cylinder(frame, [x, z], size * 0.28, [y + half, y + half + size * 0.15], { segments: 10 });
     mesh.cylinder(frame, [x, z], size * 0.28, [y - half - size * 0.15, y - half], { segments: 10 });
-    return y + half + size * 0.15;
+    mesh.cylinder(frame, [x, z], size * 0.34, [y + half + size * 0.15, y + half + size * 0.2], { segments: 10 });
+    mesh.cylinder(frame, [x, z], size * 0.34, [y - half - size * 0.2, y - half - size * 0.15], { segments: 10 });
+    mesh.cylinder(frame, [x, z], size * 0.1, [y - half - size * 0.3, y - half - size * 0.2], { segments: 6 });
+    return y + half + size * 0.4;
 };
 
 /** A ring of light lying level, hung on three wires that meet above its middle. */
@@ -254,9 +314,14 @@ const addHalo = (context: ChunkContext, { center: [x, y, z], size, frame, lit }:
     const apex: Vec3 = [x, y + radius, z];
     for (let wire = 0; wire < 3; wire++) {
         const angle = (wire / 3) * Math.PI * 2;
-        context.mesh.tube(frame, [x + Math.cos(angle) * radius, y, z + Math.sin(angle) * radius], apex, 0.006, 3);
+        const joint: Vec3 = [x + Math.cos(angle) * radius, y, z + Math.sin(angle) * radius];
+        context.mesh.tube(frame, joint, apex, 0.006, 3);
+        context.mesh.cylinder(frame, [joint[0], joint[2]], size * 0.07, [y + size * 0.08, y + size * 0.2], {
+            segments: 6,
+        });
     }
-    return apex[1];
+    context.mesh.sphere(frame, apex, size * 0.1, 6);
+    return apex[1] + size * 0.1;
 };
 
 /** A box of wooden slats round the light, as a sauna hangs it, under a lid. */
@@ -282,7 +347,20 @@ const addSlattedShade = (context: ChunkContext, { center: [x, y, z], size, frame
         }
     }
     mesh.box(frame, [x - size * 0.68, high, z - size * 0.68], [x + size * 0.68, high + size * 0.1, z + size * 0.68]);
-    return high + size * 0.1;
+    mesh.box(frame, [x - size * 0.68, low - size * 0.08, z - size * 0.68], [x + size * 0.68, low, z + size * 0.68]);
+    for (const [dx, dz] of [
+        [1, 1],
+        [1, -1],
+        [-1, 1],
+        [-1, -1],
+    ])
+        mesh.box(
+            frame,
+            [x + dx * out - size * 0.05, low, z + dz * out - size * 0.05],
+            [x + dx * out + size * 0.05, high, z + dz * out + size * 0.05],
+        );
+    mesh.cylinder(frame, [x, z], size * 0.14, [high + size * 0.1, high + size * 0.2], { segments: 8 });
+    return high + size * 0.2;
 };
 
 const fittingDrawers = {
@@ -322,6 +400,19 @@ export const addPendant = (context: ChunkContext, [x, z]: Vec2, globeHeight: num
             [0, 0.06],
         ],
         16,
+    );
+    mesh.lathe(
+        look.frame,
+        [x, top - 0.1, z],
+        [
+            [0, 0],
+            [0.03, 0],
+            [0.045, 0.02],
+            [0.035, 0.04],
+            [0.028, 0.044],
+            [0.0, 0.044],
+        ],
+        10,
     );
     const glow = look.glow ?? 'globe';
     const reach = addFitting(context, look, [x, globeHeight, z], 0.3, glow);
