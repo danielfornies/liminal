@@ -52,8 +52,11 @@ export type GradeSettings = {
  */
 const finite = (colour: Node<'vec4'>) => select(all(colour.abs().lessThan(vec4(65504))), colour, vec4(0, 0, 0, 1));
 
-/** The size bloom gathers its glare at, as a fraction of the picture's: the smaller, the wider the halo. */
-const bloomResolutionScale = 0.25;
+/**
+ * How strongly bloom adds its glare. BloomNode leaves out the factor of 3 UnrealBloomPass mixes its blurs by, so
+ * this is that pass's 0.6 tripled.
+ */
+const bloomStrength = 1.8;
 
 /**
  * The glare that bloom spreads: the light above `threshold`, eased in over `smoothWidth` either side as a
@@ -110,11 +113,9 @@ export class PostProcessing {
         const depth = this.scenePass.getTextureNode('depth');
         const lit = this.occlusion ? this.occluded(colour) : colour;
         const adapted = vec4(lit.rgb.mul(this.eye.stop(nodeOf<'float'>(toneMappingExposure, 'the exposure'))), 1);
-        const glare = bloom(adapted, 0.6, 0.6, 1.4);
+        const glare = bloom(adapted, bloomStrength, 0.6, 1.4);
         glare.smoothWidth.value = 0.6;
         glare.highPassFn = glareOf;
-        // Spread from a quarter of the picture's size, so each blur of the chain reaches as far across it.
-        glare.setResolutionScale(bloomResolutionScale);
         const display = convertToTexture(
             renderOutput(vec4(adapted.rgb.add(glare.rgb), 1), this.renderer.toneMapping, SRGBColorSpace),
         );
