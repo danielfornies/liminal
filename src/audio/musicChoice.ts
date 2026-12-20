@@ -63,26 +63,34 @@ const recentPenalty = (recording: string, recent: readonly string[]): number => 
 };
 
 /**
- * The passage to play next: the best suited one, passing over recordings heard lately, with a little chance
- * so the same place does not always bring the same music.
+ * The passage to play next: one of those suiting the situation within `choiceSpread` of the best, the better
+ * suited the likelier, passing over recordings heard lately, so the same place does not always bring the same
+ * music. A `random` of 0 takes the best.
  */
 export const choosePassage = (
     library: readonly MusicTrack[],
     situation: MusicSituation,
     { recent, unavailable, random }: ChoiceOptions,
 ): { ref: PassageRef; score: number } | undefined => {
-    let best: { ref: PassageRef; score: number; ranking: number } | undefined;
+    const candidates: { ref: PassageRef; score: number; ranking: number }[] = [];
     for (const track of library) {
         if (unavailable.has(track.id)) continue;
         track.passages.forEach((passage, index) => {
             if (passage.end - passage.start < shortestStart) return;
             const ref = { track, index };
             const score = suitability(ref, situation);
-            const ranking = score - recentPenalty(track.recording, recent) + random() * 0.08;
-            if (!best || ranking > best.ranking) best = { ref, score, ranking };
+            candidates.push({ ref, score, ranking: score - recentPenalty(track.recording, recent) });
         });
     }
-    return best && { ref: best.ref, score: best.score };
+    candidates.sort((a, b) => b.ranking - a.ranking);
+    if (!candidates.length) return undefined;
+
+    const floor = candidates[0].ranking - musicConfig.choiceSpread;
+    const near = candidates.filter(({ ranking }) => ranking > floor);
+    const weights = near.map(({ ranking }) => ranking - floor);
+    let roll = random() * weights.reduce((sum, weight) => sum + weight, 0);
+    const chosen = near.find((_, index) => (roll -= weights[index]) < 0) ?? near[near.length - 1];
+    return { ref: chosen.ref, score: chosen.score };
 };
 
 /**
@@ -91,7 +99,7 @@ export const choosePassage = (
  */
 export const startWithin = (passage: MusicPassage, pieceSeconds: number, random: () => number): number => {
     const spare = passage.end - passage.start - pieceSeconds;
-    if (spare <= 0 || random() < 0.5) return passage.start;
+    if (spare <= 0 || random() < 0.3) return passage.start;
     return Math.floor(passage.start + random() * spare);
 };
 

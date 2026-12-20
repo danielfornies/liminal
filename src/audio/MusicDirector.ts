@@ -214,7 +214,7 @@ export class MusicDirector {
         deck.free = false;
         this.piece = piece;
         this.recent.unshift(ref.track.recording);
-        this.recent.length = Math.min(this.recent.length, 6);
+        this.recent.length = Math.min(this.recent.length, musicConfig.remembered);
         const rate = 1 - musicConfig.strangeSlowdown * situation.strangeness ** 2;
         this.cue(deck, ref.track, from, rate)
             .then(() => {

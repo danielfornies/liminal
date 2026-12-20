@@ -170,16 +170,18 @@ others together. **Never edit `design/musicLibrary.ts` by hand**: the import wri
 
 - **A moment.** Music comes only when something asks for it (`musicMoments.ts`), and only by chance:
   - sitting, lying back, leaning on a rail or standing still for ten seconds;
-  - reaching a zone not reached before this session, even two minutes into a rest;
+  - reaching a zone not reached before this session, even a minute and a half into a rest;
   - a zone turning to a mood whose music is clearly different;
-  - wandering one zone for six minutes with no music.
-- **A piece.** At such a moment it picks the passage that best suits the place and fades it in. It plays a
-  piece of a minute or two, carrying on into the clip's next passage while that still suits.
+  - wandering one zone for four minutes with no music.
+- **A piece.** At such a moment it picks a passage that suits the place and fades it in. It chooses at
+  random among all those within `choiceSpread` of the best, the better suited the likelier, so a place keeps
+  to its own music but varies it. It plays a piece of a minute and a half to three, carrying on into the
+  clip's next passage while that still suits.
 - **A rest.** It then fades to silence, never into another track. No moment but a new zone brings music
-  for the next five to ten minutes, so most of the time there is only the ambience.
-- **A change of place.** Settle somewhere the piece does not suit and it fades out early. Recordings heard
-  lately are passed over for a while.
-- **The session.** No music comes in the first two minutes. A session starts quieter and opens out over its
+  for the next three to seven minutes, so most of the time there is only the ambience.
+- **A change of place.** Settle somewhere the piece does not suit and it fades out early. The last eight
+  recordings heard are passed over while others suit.
+- **The session.** No music comes in the first minute and a half. A session starts quieter and opens out over its
   first ten.
 - **Strange wings.** Where the world is strange (`design/strangeness.ts`, the same noise the oddities
   follow), the rests shorten, the dreamier recordings are favoured and the tape runs slightly slow.
@@ -198,4 +200,5 @@ others together. **Never edit `design/musicLibrary.ts` by hand**: the import wri
 
 Everything to tune is in `design/music.ts`: what each zone calls for (`zoneMusic`), each recording's zones
 and moods, how much they count (`hintWeights`), the timing (`musicConfig`), the giving way (`giveWay`), and
-the moments and their odds (`musicMoments`). What each mood does to the music is in `design/moods.ts`.
+the moments and their odds (`musicMoments`). What each mood does to the music is in `design/moods.ts`. A new zone
+needs at least one recording that names it, or `audio/tests/musicChoice.test.ts` fails.

@@ -14,17 +14,24 @@ export const musicConfig = {
     targetLoudness: -20,
     levelling: 0.6,
     /** Silence at the start of a session before any moment can bring a piece. */
-    firstPiece: 120,
+    firstPiece: 90,
     /** How long a piece plays before it fades, unless its passage ends first or carries on into the next. */
-    piece: [80, 160] as [number, number],
+    piece: [90, 180] as [number, number],
     /**
      * Silence after a piece before any moment brings another, unless the moment has a shorter `rest` of its
      * own (`musicMoments`). Strange wings shorten it by up to `strangeRest`.
      */
-    rest: [300, 600] as [number, number],
+    rest: [200, 420] as [number, number],
     strangeRest: 0.4,
     fadeIn: 10,
     fadeOut: 12,
+    /**
+     * How near the best suited passage another must come, in score, to have a chance of playing in its place.
+     * Of those near enough, the better suited are likelier, so a place keeps to its own music but varies it.
+     */
+    choiceSpread: 0.15,
+    /** How many of the recordings heard last are passed over while others remain. */
+    remembered: 8,
     /** Seconds in a new place before it counts as reached, so passing through a doorway changes nothing. */
     settle: 18,
     /** How much better, in score, another passage must suit the place for the piece playing to fade out. */
@@ -55,10 +62,10 @@ export const musicConfig = {
  * - `lingering`: wandering one zone for `after` seconds with no music.
  */
 export const musicMoments = {
-    resting: { chance: 0.75, after: 10, stillSpeed: 0.1 },
-    newZone: { chance: 0.85, rest: 120 },
-    moodShift: { chance: 0.6, least: 0.1 },
-    lingering: { chance: 0.6, after: 360 },
+    resting: { chance: 0.85, after: 10, stillSpeed: 0.1 },
+    newZone: { chance: 0.9, rest: 90 },
+    moodShift: { chance: 0.7, least: 0.1 },
+    lingering: { chance: 0.75, after: 240 },
 } as const;
 
 export type MusicMoment = keyof typeof musicMoments;
@@ -115,39 +122,65 @@ export const zoneMusic: Record<ZoneId, MusicMood> = {
  * are unused until the import keeps some.
  */
 export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: readonly Mood[] }> = {
-    alienscape: { zones: ['megastructure', 'brutalist', 'parking', 'cave'], moods: ['dreamy', 'eerie', 'menacing'] },
-    'equilibrium-1-1': { zones: ['spa', 'hotel', 'field'], moods: ['serene', 'hopeful'] },
+    alienscape: {
+        zones: ['megastructure', 'brutalist', 'parking', 'cave', 'catacombs', 'hell', 'club'],
+        moods: ['dreamy', 'eerie', 'menacing'],
+    },
+    'equilibrium-1-1': {
+        zones: ['spa', 'hotel', 'field', 'celestial', 'bedroom', 'realBedroom', 'house'],
+        moods: ['serene', 'hopeful'],
+    },
     'first-drone': {
-        zones: ['megastructure', 'brutalist', 'service', 'nightPools', 'sewer', 'cave', 'fairHall'],
+        zones: [
+            'megastructure',
+            'brutalist',
+            'service',
+            'nightPools',
+            'sewer',
+            'cave',
+            'fairHall',
+            'catacombs',
+            'hell',
+            'alley',
+        ],
         moods: ['menacing', 'eerie', 'creepy'],
     },
-    reflect: { zones: ['poolrooms', 'spa', 'palace', 'nightPools'], moods: ['dreamy', 'serene', 'melancholy'] },
-    solar1: { zones: ['desert', 'field', 'palace'], moods: ['hopeful', 'solitary'] },
+    reflect: {
+        zones: ['poolrooms', 'spa', 'palace', 'nightPools', 'sauna', 'celestial', 'bedroom', 'gallery'],
+        moods: ['dreamy', 'serene', 'melancholy'],
+    },
+    solar1: { zones: ['desert', 'field', 'palace', 'celestial', 'house'], moods: ['hopeful', 'solitary'] },
     'artemis-i': {
         zones: ['nightPools', 'street', 'field', 'forest', 'megablock'],
         moods: ['lonely', 'solitary', 'curious'],
     },
     'artemis-ii': {
-        zones: ['nightPools', 'street', 'field', 'megablock', 'amberHalls'],
+        zones: ['nightPools', 'street', 'field', 'megablock', 'amberHalls', 'arcade', 'club', 'alley', 'nightFair'],
         moods: ['lonely', 'melancholy', 'curious'],
     },
-    'artemis-iii': { zones: ['nightPools', 'street', 'field'], moods: ['solitary', 'lonely'] },
+    'artemis-iii': { zones: ['nightPools', 'street', 'field', 'cemetery', 'arcade'], moods: ['solitary', 'lonely'] },
     atbassphere1: { zones: ['parking', 'service', 'office', 'furnitureStore'], moods: ['lonely', 'curious'] },
-    atbassphere2: { zones: ['parking', 'service', 'brutalist', 'megastructure'], moods: ['menacing', 'eerie'] },
-    atbassphere3: { zones: ['parking', 'service', 'office'], moods: ['lonely', 'eerie'] },
+    atbassphere2: {
+        zones: ['parking', 'service', 'brutalist', 'megastructure', 'club', 'hell'],
+        moods: ['menacing', 'eerie'],
+    },
+    atbassphere3: { zones: ['parking', 'service', 'office', 'club', 'alley', 'school'], moods: ['lonely', 'eerie'] },
     atbassphere4: {
-        zones: ['parking', 'service', 'brutalist', 'megastructure', 'sewer'],
+        zones: ['parking', 'service', 'brutalist', 'megastructure', 'sewer', 'alley', 'catacombs', 'hell'],
         moods: ['creepy', 'menacing'],
     },
-    atbassphere5: { zones: ['parking', 'service', 'office'], moods: ['lonely', 'solitary'] },
-    cathedral: { zones: ['palace', 'amberHalls', 'hotel', 'poolrooms'], moods: ['serene', 'hopeful', 'dreamy'] },
+    atbassphere5: { zones: ['parking', 'service', 'office', 'school'], moods: ['lonely', 'solitary'] },
+    cathedral: {
+        zones: ['palace', 'amberHalls', 'hotel', 'poolrooms', 'cathedral', 'celestial', 'gallery'],
+        moods: ['serene', 'hopeful', 'dreamy'],
+    },
     'cathedral-ii': {
-        zones: ['palace', 'amberHalls', 'canyon', 'poolrooms'],
+        zones: ['palace', 'amberHalls', 'canyon', 'poolrooms', 'cathedral', 'cemetery'],
         moods: ['dreamy', 'melancholy', 'solitary'],
     },
-    'cave-of-poetry': { zones: ['sauna', 'service', 'spa'], moods: ['serene', 'curious'] },
+    'cave-of-poetry': { zones: ['sauna', 'service', 'spa', 'cave', 'gallery'], moods: ['serene', 'curious'] },
     'elsewhere-part-i': {
-        zones: ['poolrooms', 'furnitureStore', 'office', 'field'],
+        zones: ['poolrooms', 'furnitureStore', 'office', 'field', 'arcade', 'realBedroom', 'school'],
         moods: ['dreamy', 'curious', 'lonely'],
     },
     'my-road-leads-into-the-desert': {
@@ -161,17 +194,20 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['curious', 'lonely', 'melancholy'],
     },
     'the-breeze-above-the-horizon': { zones: ['field', 'desert', 'canyon'], moods: ['hopeful', 'serene', 'solitary'] },
-    'the-end-of-summer': { zones: ['field', 'desert', 'hotel', 'fair', 'ghostPark'], moods: ['melancholy', 'hopeful'] },
+    'the-end-of-summer': {
+        zones: ['field', 'desert', 'hotel', 'fair', 'ghostPark', 'house', 'cemetery', 'school'],
+        moods: ['melancholy', 'hopeful'],
+    },
     'the-void': {
-        zones: ['brutalist', 'nightPools', 'megastructure', 'cave', 'amberHalls'],
+        zones: ['brutalist', 'nightPools', 'megastructure', 'cave', 'amberHalls', 'cathedral', 'catacombs'],
         moods: ['eerie', 'dreamy', 'menacing'],
     },
     'the-stolen-child': {
-        zones: ['poolrooms', 'palace', 'forest', 'ghostPark'],
+        zones: ['poolrooms', 'palace', 'forest', 'ghostPark', 'cemetery', 'fair', 'nightFair'],
         moods: ['dreamy', 'eerie', 'melancholy'],
     },
     'third-encounter': {
-        zones: ['brutalist', 'palace', 'nightPools', 'megastructure', 'amberHalls'],
+        zones: ['brutalist', 'palace', 'nightPools', 'megastructure', 'amberHalls', 'nightFair'],
         moods: ['curious', 'eerie', 'dreamy'],
     },
     us: { zones: ['hotel', 'palace', 'poolrooms'], moods: ['melancholy', 'lonely'] },
@@ -200,4 +236,4 @@ export const kindredMoods = {
  * place's mood gains `mood`, one carrying only a kindred mood gains `kindred`, and one that clashes loses
  * `clash`, so the music keeps to the mood of the place before anything else.
  */
-export const hintWeights = { zone: 0.12, mood: 0.3, kindred: 0.1, clash: 0.35, dream: 0.18 } as const;
+export const hintWeights = { zone: 0.16, mood: 0.3, kindred: 0.1, clash: 0.35, dream: 0.18 } as const;

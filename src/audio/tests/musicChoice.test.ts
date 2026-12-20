@@ -42,6 +42,17 @@ describe('music choice', () => {
         expect(choosePassage(library, situation, without)).toBeUndefined();
     });
 
+    test('varies the music among passages that suit nearly as well, and never further off', () => {
+        const library = [track('best', [0.5]), track('near', [0.45]), track('far', [0])];
+        const pick = (roll: number) =>
+            choosePassage(library, situation, { recent: [], unavailable: new Set(), random: () => roll });
+        const best = pick(0)?.score ?? 0;
+        const picked = new Set([0, 0.25, 0.5, 0.75, 0.999].map((roll) => pick(roll)?.ref.track.recording));
+        expect(picked.size).toBeGreaterThan(1);
+        expect(picked).not.toContain('far');
+        expect(pick(0.999)?.score).toBeGreaterThan(best - musicConfig.choiceSpread);
+    });
+
     test('keeps the start of a session quieter', () => {
         const early = targetMood({ ...situation, minutes: 0 });
         const late = targetMood({ ...situation, minutes: musicConfig.openingMinutes });
@@ -132,18 +143,24 @@ describe('music library and zone moods', () => {
             }
     });
 
-    test('no place picks a recording whose moods clash with its own', () => {
+    test('no place picks a recording whose moods clash with its own, however the choice falls', () => {
         for (const zone of zoneIds)
-            for (const [mood] of typedEntries(moodConfig.zones[zone])) {
-                const choice = choosePassage(
-                    musicLibrary,
-                    { zone, strangeness: 0, mood, minutes: 30 },
-                    { recent: [], unavailable: new Set(), random: steady },
-                );
-                const carried = trackHints[choice?.ref.track.recording ?? '']?.moods ?? [];
-                const suited: readonly Mood[] = [mood, ...kindredMoods[mood]];
-                expect(carried.some((each) => suited.includes(each))).toBe(true);
-            }
+            for (const [mood] of typedEntries(moodConfig.zones[zone]))
+                for (const roll of [0, 0.5, 0.999]) {
+                    const choice = choosePassage(
+                        musicLibrary,
+                        { zone, strangeness: 0, mood, minutes: 30 },
+                        { recent: [], unavailable: new Set(), random: () => roll },
+                    );
+                    const carried = trackHints[choice?.ref.track.recording ?? '']?.moods ?? [];
+                    const suited: readonly Mood[] = [mood, ...kindredMoods[mood]];
+                    expect(carried.some((each) => suited.includes(each))).toBe(true);
+                }
+    });
+
+    test('every zone has recordings of its own', () => {
+        const hinted = new Set(musicLibrary.flatMap(({ recording }) => trackHints[recording]?.zones ?? []));
+        for (const zone of zoneIds) expect(hinted).toContain(zone);
     });
 
     test('kindred moods are kindred both ways round', () => {
