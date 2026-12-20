@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 21 December 2026, 00:29
+
+- Carry the title music on unbroken into a new world when Begin is pressed, and wake the sleeper with a real knock of knuckles on the bedroom door
+- Let pool water move as real water does: a fall punches a hole that closes into a jet and throws spray, rings run out and glance off the walls, a wader drives a bow wave and wake, foam gathers and thins, and the floor shows through bent and darkening with depth
+
 ## 21 December 2026, 00:01
 
 - Let a returning player's browser keep three.js between releases, so a new build downloads only the game
