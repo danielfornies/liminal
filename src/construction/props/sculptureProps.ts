@@ -889,8 +889,8 @@ export const addAbstractForm = (
             case 'hollowCube':
             case 'linkedRings': {
                 const seed = random.integer(0, 2);
-                // The cube's broad flat faces need no fine mesh; the thin rings and column do.
-                const unit = { twistedColumn: 0.012, hollowCube: 0.028, linkedRings: 0.01 }[kind];
+                // The cube's broad flat faces need no fine mesh; the thin column does, and the rings a little.
+                const unit = { twistedColumn: 0.012, hollowCube: 0.028, linkedRings: 0.016 }[kind];
                 mesh.withFrame(
                     { position: [0, 0], turns: 0, pose: { scale: height } },
                     () => mesh.sculpture(material, `abstract:${kind}:${seed}`, unit, () => abstractSolid(kind, seed)),
