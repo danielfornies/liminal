@@ -16,6 +16,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `weather/` | Wind, the weather laid over the air, lightning, particles, the cover map, rain splashes, pool mist |
 | `Glimpse.ts` | The figure at the edge of sight |
 | `quality.ts` | The quality presets: `geometryDetail`, `particles` and the rest |
+| `ShaderWarmer.ts` | Compiles a room's shaders before it is shown, so it never freezes the frame it appears in |
 
 ## Rules for rendering
 
@@ -37,6 +38,16 @@ does not. `PostProcessing.ts` builds each frame as one node pipeline:
    frame before;
 4. bloom of the light above a soft knee, gathered at half the picture's size, then tone mapping;
 5. the far distance blurred (`DistanceBlur.ts`), then the film grade (`filmGrade.ts`).
+
+A shader met for the first time mid-frame compiles there and then, and the view freezes until it is done.
+So nothing new is drawn before its shaders are ready (`ShaderWarmer.ts`):
+
+- each material needs one shader for the scene's multisampled pass and one for the floor's mirror, and both
+  are compiled, a piece at a time between frames, before a streamed chunk joins the scene;
+- loading compiles the whole scene that way, then draws one frame behind the title, which compiles the
+  shadows, the mirror and the passes after the scene;
+- three.js compiles one scene at a time, so warmings take turns, and between its steps it leaves its own
+  target bound: each frame starts by binding the screen again.
 
 - **Render targets read with v running down.** A lookup worked out with three.js's projection matrices,
   such as the floor's mirror or the sun's shadow map, flips its v.
@@ -94,8 +105,9 @@ casting their shadows. It then lets the light bounce once off whatever it falls 
 - a burgundy carpet warms the walls above it, and green tiles tint the ceiling of a white-lit corridor;
 - pale walls throw the light round a room, and bare concrete swallows most of it.
 
-Each chunk's built triangles are sorted once into patches 2 m across, one for each way a face looks, each
-with its area and its material's mean colour (`surfaces.ts`, `MaterialLibrary.albedo`). A patch takes in the
+The worker that draws a chunk sorts its triangles once into patches 2 m across, one for each way a face
+looks, each with its area and each material's share (`surfaceSums` in `surfaces.ts`). The page lays the
+materials' mean colours over them once their textures are baked (`patchesOf`, `MaterialLibrary.albedo`). A patch takes in the
 lamps it faces, little from a lamp below it, since most shine down. It sends its share on only to the side
 it faces, so a lit wall never lights the room behind it (`bounceConfig` in `bake.ts`). Walls are tested
 once for each 2 m square of the world, not for each patch, which keeps the bake as cheap as the floor-only

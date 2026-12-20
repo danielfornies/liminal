@@ -5,6 +5,10 @@ oddities slip in, then `shell.ts` puts up the floor, ceiling and edge walls arou
 A worker does all that (`chunkWorker.ts`), so a heavy room never stalls a frame, and hands back the drawing
 as plain data; the page only turns it into meshes. `world/ChunkStreamer.ts` asks for chunks nearest first,
 and draws in place only the chunk the player may step into before a worker is done.
+
+The worker also sums the drawing's faces for the light that bounces off them (`surfaceSums` in
+`rendering/lightField/surfaces.ts`). A built chunk stays out of the scene, its stand-in showing, until its
+shaders are compiled (`rendering/ShaderWarmer.ts`), so a room never freezes the frame it first appears in.
 What a room is made of is decided in [`../design/archetypes/AGENTS.md`](../design/archetypes/AGENTS.md); this
 directory holds the pieces it is made from.
 

@@ -10,7 +10,8 @@ stand-in asks for them (`MaterialLibrary.prepare`), on a pool of workers that la
 - the streamer holds a drawn chunk back, its stand-in showing, until its textures are baked; only the
   chunks round the player's own are built at once, drawn plain until their textures arrive;
 - a stand-in waits too, since its colours are its textures' means;
-- loading waits for the textures of the first chunks in reach (`settle`), and for nothing else.
+- loading waits for the textures of the first chunks in reach (`settle`), then for their shaders to
+  compile (`rendering/ShaderWarmer.ts`), and for nothing else.
 
 The workers keep what they bake in the browser's IndexedDB (`textures/TextureCache.ts`), so the next visit,
 or the next world, reads those textures back instead of baking them again. The cache belongs to

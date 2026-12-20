@@ -32,7 +32,7 @@ import {
     toFieldFixture,
 } from './bake';
 import { buildOccupancy } from './occupancy';
-import { surfacePatches } from './surfaces';
+import { patchesOf } from './surfaces';
 
 /**
  * What the field reads of the world: the loaded chunks, whether a chunk is open to the sky, the plan its
@@ -268,7 +268,7 @@ export class LightField {
     private surfacesOf(chunk: LoadedChunk): Float32Array {
         const size = worldConfig.chunkSize;
         const origin: Vec2 = [chunk.coordinates.x * size, chunk.coordinates.z * size];
-        return surfacePatches(chunk.batches, this.world.albedo, origin, chunk.elevation);
+        return patchesOf(chunk.surfaces, this.world.albedo, origin, chunk.elevation);
     }
 
     private sourceOf(chunk: LoadedChunk, neighbors: Neighborhood): BakeSource {

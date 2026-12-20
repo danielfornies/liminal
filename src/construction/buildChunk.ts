@@ -4,6 +4,7 @@ import { addOddities, type OddityOptions } from '../design/oddities';
 import { worldConfig } from '../design/worldConfig';
 import type { AnimatedMaterial, MaterialLibrary } from '../materials/MaterialLibrary';
 import type { MaterialKey } from '../materials/materialCatalog';
+import { type SurfaceSums, surfaceSums } from '../rendering/lightField/surfaces';
 import { hash } from '../shared/random';
 import type { Beam, ChunkContents, ChunkInfo } from '../types/chunk';
 import type { Door } from '../types/doors';
@@ -28,6 +29,8 @@ export type DrawnChunk = {
     hungDoors: readonly Door[];
     beams: Beam[];
     batches: BatchedGeometry[];
+    /** Its faces summed for the light that bounces off them, worked out where it is drawn. */
+    surfaces: SurfaceSums;
     leaves: BatchedGeometry[][][];
     flickerSeed: number;
 };
@@ -43,6 +46,7 @@ export type BuiltChunk = ChunkContents & {
     footing: FootingIndex;
     /** Every triangle the chunk draws, by material, in chunk-local coordinates. */
     batches: readonly BatchedGeometry[];
+    surfaces: SurfaceSums;
     /** The moving parts of each leaf of each door, in the order of `doors` and their leaves. */
     doorLeaves: LeafParts[][];
 };
@@ -199,23 +203,26 @@ export const drawChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptions =
         }),
     );
     const { ground, ...contents } = context.contents();
+    const batches = context.mesh.entries();
     return {
         contents,
         terrain: context.terrain,
         hungDoors: context.hungDoors,
         beams: context.beams,
-        batches: context.mesh.entries(),
+        batches,
+        surfaces: surfaceSums(batches),
         leaves,
         flickerSeed: hash(info.worldSeed, info.coordinates.x, info.coordinates.z, 'flicker'),
     };
 };
 
 /** The arrays of a drawn chunk's geometry, to hand to another thread rather than copy. */
-export const transferablesOf = ({ batches, leaves }: DrawnChunk): ArrayBuffer[] => [
+export const transferablesOf = ({ batches, surfaces, leaves }: DrawnChunk): ArrayBuffer[] => [
     ...new Set(
-        [...batches, ...leaves.flat(2)].flatMap(({ positions, normals, uvs }) =>
-            [positions, normals, uvs].flatMap(({ buffer }) => (buffer instanceof ArrayBuffer ? [buffer] : [])),
-        ),
+        [...batches, ...leaves.flat(2)]
+            .flatMap(({ positions, normals, uvs }) => [positions.buffer, normals.buffer, uvs.buffer])
+            .concat(surfaces.records.buffer)
+            .flatMap((buffer) => (buffer instanceof ArrayBuffer ? [buffer] : [])),
     ),
 ];
 
@@ -228,7 +235,7 @@ export const materialsOf = ({ beams, batches, leaves }: DrawnChunk): Set<Materia
 
 /** Turns a drawn chunk's batches into meshes. */
 export const buildChunk = (drawn: DrawnChunk, library: MaterialLibrary): BuiltChunk => {
-    const { contents, terrain, batches, flickerSeed } = drawn;
+    const { contents, terrain, batches, surfaces, flickerSeed } = drawn;
     const group = new Group();
     group.position.set(terrain.origin[0], contents.elevation, terrain.origin[1]);
     const animatedMaterials = addBatches(group, batches, library, flickerSeed);
@@ -244,6 +251,7 @@ export const buildChunk = (drawn: DrawnChunk, library: MaterialLibrary): BuiltCh
         flickerSeed,
         footing,
         batches,
+        surfaces,
         doorLeaves: doors.leaves,
         ...contents,
         ground: (position) => worldGroundHeight(terrain, position),

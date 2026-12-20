@@ -39,6 +39,7 @@ import {
     type ResolutionLevel,
     renderPixelRatio,
 } from './rendering/quality';
+import { ShaderWarmer } from './rendering/ShaderWarmer';
 import { SpotLights } from './rendering/SpotLights';
 import { WaterRipples } from './rendering/WaterRipples';
 import type { Strike } from './rendering/weather/Lightning';
@@ -132,12 +133,6 @@ const goingOutSeconds = 2;
 const playerRadius = 0.3;
 /** Seconds settled in a rest before the hint to get up fades, leaving the view to itself. */
 const restHintSeconds = 3;
-/**
- * The longest the title waits for the next of the first view's shaders to finish compiling, in seconds. Now
- * and then three.js's compile stalls with a few pipelines left, which settle only once frames are drawn, and a
- * shader still compiling only delays its own first frame, behind the title.
- */
-const compileStallSeconds = 3;
 const musicStorageKey = 'liminal.music';
 const saveIntervalSeconds = 5;
 
@@ -182,6 +177,7 @@ export class App {
     private readonly pointReach: PointReach;
     private readonly reflection: PlanarReflection;
     private readonly post: PostProcessing;
+    private readonly shaders: ShaderWarmer;
     private readonly audio = new AudioEngine();
     /** What each emitter of the loaded chunks plays, settled the first time it is within earshot; `null` if silent. */
     private readonly programmes = new WeakMap<SoundEmitter, Programme | null>();
@@ -245,7 +241,14 @@ export class App {
         this.doors = new DoorSystem(this.layout.save.doors);
         this.doors.onEvent = (event) => this.hearDoor(event);
         this.library = new MaterialLibrary(this.shared, this.renderer.getMaxAnisotropy());
-        this.streamer = new ChunkStreamer(this.scene, this.layout, this.library, preset.geometryDetail, options.oddity);
+        this.streamer = new ChunkStreamer(
+            this.scene,
+            this.layout,
+            this.library,
+            preset.geometryDetail,
+            options.oddity,
+            (group, wanted) => this.shaders.warm(group, wanted),
+        );
         this.standIns = this.createStandIns(preset.standInRadius);
         this.input = new PlayerInput(this.renderer.domElement);
         this.player = this.createPlayer();
@@ -265,6 +268,7 @@ export class App {
         this.pointReach = new PointReach(this.renderer, this.shared, this.fixtureLights.lights);
         this.reflection = new PlanarReflection(this.renderer, this.shared, preset.reflectionScale, 0, airLayer);
         this.post = new PostProcessing(this.renderer, this.scene, this.camera, preset);
+        this.shaders = new ShaderWarmer(this.renderer, this.scene, () => [this.post.scene, this.reflection.pass]);
         this.eyes = new Eyes(root);
         this.toast = new Toast(root);
         this.prompt = new Prompt(root);
@@ -413,26 +417,15 @@ export class App {
         if (!this.options.flatLight)
             this.lightField.update([this.player.position.x, this.player.position.z], Number.POSITIVE_INFINITY);
         this.atmosphere.update(0, this.camera, Number.POSITIVE_INFINITY);
-        await this.compileFirstView();
+        this.title.showProgress(0.97, 'Bringing the rooms into focus…');
+        await this.shaders.settledOrStalled(this.shaders.warm(this.scene));
+        // One frame behind the title compiles what draws the picture besides the scene: shadows, the mirror, the grade.
+        this.simulate(0);
+        this.draw();
         this.title.showReady(this.homecoming);
         if (this.options.debugView) this.title.visible = false;
         if (this.layout.save.wentOut) this.showGoneOut();
         requestAnimationFrame(this.frame);
-    }
-
-    /** Compiles the shaders of the first view, until done or until none has finished for a while. */
-    private async compileFirstView(): Promise<void> {
-        let settled = false;
-        let progressed = performance.now();
-        const compiling = this.renderer
-            .compileAsync(this.scene, this.camera, null, () => {
-                progressed = performance.now();
-            })
-            .finally(() => {
-                settled = true;
-            });
-        while (!settled && performance.now() - progressed < compileStallSeconds * 1000)
-            await Promise.race([compiling, new Promise((resolve) => setTimeout(resolve, 250))]);
     }
 
     /** Puts the player where they left off, at the debug view, or asleep in bed at the start of a game. */
@@ -699,6 +692,8 @@ export class App {
     }
 
     private draw(): void {
+        // A shader warming between its steps leaves its own target bound (see `ShaderWarmer`).
+        this.renderer.setRenderTarget(null);
         this.pointReach.update();
         this.reflection.update(this.scene, this.camera, this.atmosphere.reflectionIntensity);
         // When the lamps fail, the light they spread in the room goes with them.

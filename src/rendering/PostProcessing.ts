@@ -32,6 +32,7 @@ import { distanceBlur } from './DistanceBlur';
 import { EyeAdaptation } from './EyeAdaptation';
 import { createGradeUniforms, filmGrade } from './filmGrade';
 import type { QualityPreset } from './quality';
+import type { ScenePass } from './ShaderWarmer';
 
 /** `heat`, from 0 to 1, is how strongly the air shimmers over hot ground far off. */
 /** `dread`, from 0 to 1, closes the dark in from the edges of the view and drains its colour. */
@@ -147,6 +148,11 @@ export class PostProcessing {
             type: HalfFloatType,
         });
         return vec4(colour.rgb.mul(halved.r), colour.a);
+    }
+
+    /** The scene's own pass, for compiling shaders ahead of the frame (see `ShaderWarmer`). */
+    get scene(): ScenePass {
+        return { target: this.scenePass.renderTarget, camera: this.camera };
     }
 
     set ambientOcclusionVisible(visible: boolean) {

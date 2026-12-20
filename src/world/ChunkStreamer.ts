@@ -1,4 +1,4 @@
-import type { Scene } from 'three';
+import type { Object3D, Scene } from 'three';
 import {
     type BuiltChunk,
     buildChunk,
@@ -31,12 +31,15 @@ const urgentRadius = 1.5;
  * the budget is unlimited, or where there are no workers.
  *
  * A chunk whose textures are still baking is held back until they are, its stand-in showing meanwhile,
- * unless it lies so near that the player may step into it.
+ * unless it lies so near that the player may step into it. Once built, it stays out of the scene until its
+ * shaders are compiled (`warm`), so it never freezes the frame it first appears in.
  */
 export class ChunkStreamer {
     private readonly loaded = new Map<string, LoadedChunk>();
     /** Chunks drawn and waiting to be built, on their textures or on the budget, by chunk key. */
     private readonly held = new Map<string, DrawnChunk>();
+    /** Chunks built and compiling their shaders, out of the scene until they are ready, by chunk key. */
+    private readonly warming = new Map<string, LoadedChunk>();
     /** Chunks a worker is drawing, by chunk key, with the request whose answer is still wanted. */
     private readonly drawing = new Map<string, number>();
     private readonly drawers = new WorkerPool<DrawRequest, DrawnChunk>(
@@ -56,6 +59,11 @@ export class ChunkStreamer {
         private readonly detail = 1,
         /** An oddity to let into every room, to look at it; otherwise they come by chance. */
         private readonly oddity?: OddityId,
+        /**
+         * Compiles the shaders of a built chunk before it is shown, unless it is no longer `wanted` when its
+         * turn comes; without it, a chunk is shown at once.
+         */
+        private readonly warm?: (group: Object3D, wanted: () => boolean) => Promise<void>,
     ) {}
 
     get pendingCount(): number {
@@ -102,13 +110,17 @@ export class ChunkStreamer {
         this.pending = this.pending.filter((coordinates) => !this.loaded.has(chunkKey(coordinates)));
         const wanted = new Set(this.pending.map(chunkKey));
         for (const key of this.held.keys()) if (!wanted.has(key)) this.held.delete(key);
+        for (const key of this.warming.keys()) if (!wanted.has(key)) this.dropWarming(key);
     }
 
     /** The loaded chunk, building it now if needed. */
     ensure(coordinates: ChunkCoordinates): LoadedChunk {
+        const key = chunkKey(coordinates);
+        const warming = this.warming.get(key);
         return (
-            this.loaded.get(chunkKey(coordinates)) ??
-            this.load(coordinates, this.held.get(chunkKey(coordinates)) ?? this.drawNow(coordinates))
+            this.loaded.get(key) ??
+            (warming && this.show(key, warming)) ??
+            this.load(coordinates, this.held.get(key) ?? this.drawNow(coordinates))
         );
     }
 
@@ -147,6 +159,7 @@ export class ChunkStreamer {
             const key = chunkKey(target);
             this.held.delete(key);
             this.drawing.delete(key);
+            this.dropWarming(key);
             if (!this.loaded.has(key)) continue;
 
             this.unload(key);
@@ -157,6 +170,7 @@ export class ChunkStreamer {
     rebuildAll(): void {
         this.held.clear();
         this.drawing.clear();
+        for (const key of [...this.warming.keys()]) this.dropWarming(key);
         for (const key of [...this.loaded.keys()]) this.unload(key);
     }
 
@@ -171,14 +185,20 @@ export class ChunkStreamer {
 
     /**
      * Takes a pending chunk one step on: asks for its drawing, holds it back for its textures, or builds it.
-     * Near `center`, or `inPlace`, it is drawn here rather than waited for.
+     * Near `center`, or `inPlace`, it is drawn here rather than waited for, and shown before its shaders
+     * are ready.
      */
     private advance(coordinates: ChunkCoordinates, center: ChunkCoordinates, inPlace: boolean): void {
         const key = chunkKey(coordinates);
         const urgent = Math.hypot(coordinates.x - center.x, coordinates.z - center.z) <= urgentRadius;
+        const warming = this.warming.get(key);
+        if (warming) {
+            if (urgent || inPlace) this.show(key, warming);
+            return;
+        }
         const drawn = this.held.get(key) ?? (inPlace || urgent ? this.drawNow(coordinates) : undefined);
         if (!drawn) this.askDrawers(coordinates);
-        else if (urgent || this.library.prepare(materialsOf(drawn))) this.load(coordinates, drawn);
+        else if (urgent || this.library.prepare(materialsOf(drawn))) this.load(coordinates, drawn, !urgent && !inPlace);
         else this.held.set(key, drawn);
     }
 
@@ -220,14 +240,35 @@ export class ChunkStreamer {
         );
     }
 
-    private load(coordinates: ChunkCoordinates, drawn: DrawnChunk): LoadedChunk {
+    /** Builds the chunk, and shows it at once, or once its shaders are warm when `warmFirst`. */
+    private load(coordinates: ChunkCoordinates, drawn: DrawnChunk, warmFirst = false): LoadedChunk {
         const key = chunkKey(coordinates);
         this.held.delete(key);
         const chunk = { ...buildChunk(drawn, this.library), coordinates };
+        if (!warmFirst || !this.warm) return this.show(key, chunk);
+
+        this.warming.set(key, chunk);
+        const wanted = () => this.warming.get(key) === chunk;
+        void this.warm(chunk.group, wanted).then(() => {
+            if (wanted()) this.show(key, chunk);
+        });
+        return chunk;
+    }
+
+    private show(key: string, chunk: LoadedChunk): LoadedChunk {
+        this.warming.delete(key);
         this.loaded.set(key, chunk);
         this.scene.add(chunk.group);
         this.builds++;
         return chunk;
+    }
+
+    private dropWarming(key: string): void {
+        const chunk = this.warming.get(key);
+        if (!chunk) return;
+
+        this.warming.delete(key);
+        disposeChunk(chunk);
     }
 
     private unload(key: string): void {

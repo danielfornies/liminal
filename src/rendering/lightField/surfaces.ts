@@ -25,27 +25,52 @@ export const facingOf = (nx: number, ny: number, nz: number): number => {
     return nz >= 0 ? 4 : 5;
 };
 
-/** Patches summed up as faces land in them, by cell and facing: area and area-weighted position, normal and albedo. */
-type Sums = Map<number, Float64Array>;
+/**
+ * A chunk's faces summed into patches before anything is known of their colours, so a worker can do it as
+ * it draws the chunk: one record for each patch and each material in it. A record is
+ * {@link sumStride} floats: the patch's key, the material's index in `materials`, the area in square
+ * metres, then the area-weighted chunk-local position x, y, z and normal x, y, z.
+ */
+export type SurfaceSums = { materials: MaterialKey[]; records: Float64Array };
 
-/** Adds `area` square metres of a face looking `normal`, of colour `color`, at chunk-local `(x, y, z)`. */
-const addSample = (sums: Sums, [x, y, z]: Vec3, area: number, normal: Vec3, color: Vec3): void => {
-    const { cell, stride } = surfaceConfig;
+const sumStride = 9;
+
+/** Records summed up as faces land in them, by patch key and material index. */
+type Sums = Map<number, Map<number, Float64Array>>;
+
+/** Adds `area` square metres of a face of material `material` looking `normal`, at chunk-local `(x, y, z)`. */
+const addSample = (sums: Sums, material: number, x: number, y: number, z: number, area: number, normal: Vec3): void => {
+    const { cell } = surfaceConfig;
     const key =
         ((Math.floor(y / cell) + 512) * 64 + Math.floor(z / cell) + 16) * 64 * 6 +
         (Math.floor(x / cell) + 16) * 6 +
         facingOf(normal[0], normal[1], normal[2]);
-    const sum = sums.get(key) ?? new Float64Array(stride);
-    sums.set(key, sum);
-    const sample = [x, y, z, ...normal, 1, ...color];
-    for (let k = 0; k < stride; k++) sum[k] += sample[k] * area;
+    let patch = sums.get(key);
+    if (!patch) {
+        patch = new Map();
+        sums.set(key, patch);
+    }
+    let sum = patch.get(material);
+    if (!sum) {
+        sum = new Float64Array(sumStride);
+        sum[0] = key;
+        sum[1] = material;
+        patch.set(material, sum);
+    }
+    sum[2] += area;
+    sum[3] += x * area;
+    sum[4] += y * area;
+    sum[5] += z * area;
+    sum[6] += normal[0] * area;
+    sum[7] += normal[1] * area;
+    sum[8] += normal[2] * area;
 };
 
 /**
  * Adds triangle `i` of a batch, cut into sub-triangles no longer than `sampleMeters` on a side so a big
  * floor lands in every cell it covers, each added at its centroid.
  */
-const addTriangle = (sums: Sums, positions: Float32Array, normals: Float32Array, i: number, color: Vec3): void => {
+const addTriangle = (sums: Sums, material: number, positions: Float32Array, normals: Float32Array, i: number): void => {
     const [ax, ay, az] = [positions[i], positions[i + 1], positions[i + 2]];
     const u: Vec3 = [positions[i + 3] - ax, positions[i + 4] - ay, positions[i + 5] - az];
     const v: Vec3 = [positions[i + 6] - ax, positions[i + 7] - ay, positions[i + 8] - az];
@@ -62,49 +87,95 @@ const addTriangle = (sums: Sums, positions: Float32Array, normals: Float32Array,
     // The centroids of the cuts² sub-triangles of a regular split, upright ones and inverted ones.
     for (let s = 0; s < cuts; s++) {
         for (let t = 0; s + t < cuts; t++) {
-            for (const offset of s + t < cuts - 1 ? [1 / 3, 2 / 3] : [1 / 3]) {
+            for (let k = 0; k < (s + t < cuts - 1 ? 2 : 1); k++) {
+                const offset = k === 0 ? 1 / 3 : 2 / 3;
                 const [p, q] = [(s + offset) / cuts, (t + offset) / cuts];
-                const at: Vec3 = [ax + u[0] * p + v[0] * q, ay + u[1] * p + v[1] * q, az + u[2] * p + v[2] * q];
-                addSample(sums, at, share, normal, color);
+                const x = ax + u[0] * p + v[0] * q;
+                const y = ay + u[1] * p + v[1] * q;
+                const z = az + u[2] * p + v[2] * q;
+                addSample(sums, material, x, y, z, share, normal);
             }
         }
     }
 };
 
+/** Sums every face of a chunk into patches, by material (see {@link SurfaceSums}). */
+export const surfaceSums = (batches: readonly BatchedGeometry[]): SurfaceSums => {
+    const materials: MaterialKey[] = [];
+    const sums: Sums = new Map();
+    for (const { slot, positions, normals } of batches) {
+        let material = materials.indexOf(slot.material);
+        if (material < 0) material = materials.push(slot.material) - 1;
+        for (let i = 0; i < positions.length; i += 9) addTriangle(sums, material, positions, normals, i);
+    }
+    const records = new Float64Array([...sums.values()].reduce((count, patch) => count + patch.size, 0) * sumStride);
+    let index = 0;
+    for (const patch of sums.values()) {
+        for (const sum of patch.values()) {
+            records.set(sum, index);
+            index += sumStride;
+        }
+    }
+    return { materials, records };
+};
+
 /**
- * Sorts every face of a chunk that light can bounce off into patches. `albedo` gives a material's mean
- * linear colour, or nothing for what sends no light on: lamps, glass, water and haze. `origin` and `floor`
- * put the chunk-local batches into the world.
+ * The patches of a chunk's summed faces that light can bounce off. `albedo` gives a material's mean linear
+ * colour, or nothing for what sends no light on: lamps, glass, water and haze. `origin` and `floor` put the
+ * chunk-local sums into the world.
  */
-export const surfacePatches = (
-    batches: readonly BatchedGeometry[],
+export const patchesOf = (
+    { materials, records }: SurfaceSums,
     albedo: (key: MaterialKey) => { r: number; g: number; b: number } | undefined,
     origin: Vec2,
     floor: number,
 ): Float32Array => {
     const { maximumAlbedo, stride } = surfaceConfig;
-    const sums: Sums = new Map();
-    for (const { slot, positions, normals } of batches) {
-        const color = albedo(slot.material);
+    const colors = materials.map((key) => {
+        const color = albedo(key);
+        return (
+            color && [
+                Math.min(color.r, maximumAlbedo),
+                Math.min(color.g, maximumAlbedo),
+                Math.min(color.b, maximumAlbedo),
+            ]
+        );
+    });
+    /** By patch key: area, area-weighted position x, y, z, normal x, y, z and albedo r, g, b. */
+    const patches = new Map<number, Float64Array>();
+    for (let index = 0; index < records.length; index += sumStride) {
+        const color = colors[records[index + 1]];
         if (!color) continue;
 
-        const rgb: Vec3 = [
-            Math.min(color.r, maximumAlbedo),
-            Math.min(color.g, maximumAlbedo),
-            Math.min(color.b, maximumAlbedo),
-        ];
-        for (let i = 0; i < positions.length; i += 9) addTriangle(sums, positions, normals, i, rgb);
+        const key = records[index];
+        let patch = patches.get(key);
+        if (!patch) {
+            patch = new Float64Array(10);
+            patches.set(key, patch);
+        }
+        const area = records[index + 2];
+        patch[0] += area;
+        for (let k = 1; k < 7; k++) patch[k] += records[index + 2 + k];
+        for (let k = 0; k < 3; k++) patch[7 + k] += color[k] * area;
     }
 
-    const out = new Float32Array(sums.size * stride);
+    const out = new Float32Array(patches.size * stride);
     let index = 0;
-    for (const sum of sums.values()) {
-        const area = sum[6];
-        const length = Math.hypot(sum[3], sum[4], sum[5]) || 1;
-        const position = [origin[0] + sum[0] / area, floor + sum[1] / area, origin[1] + sum[2] / area];
-        const normal = [sum[3] / length, sum[4] / length, sum[5] / length];
+    for (const sum of patches.values()) {
+        const area = sum[0];
+        const length = Math.hypot(sum[4], sum[5], sum[6]) || 1;
+        const position = [origin[0] + sum[1] / area, floor + sum[2] / area, origin[1] + sum[3] / area];
+        const normal = [sum[4] / length, sum[5] / length, sum[6] / length];
         out.set([...position, ...normal, area, sum[7] / area, sum[8] / area, sum[9] / area], index);
         index += stride;
     }
     return out;
 };
+
+/** Sorts every face of a chunk that light can bounce off into patches: {@link surfaceSums}, then {@link patchesOf}. */
+export const surfacePatches = (
+    batches: readonly BatchedGeometry[],
+    albedo: (key: MaterialKey) => { r: number; g: number; b: number } | undefined,
+    origin: Vec2,
+    floor: number,
+): Float32Array => patchesOf(surfaceSums(batches), albedo, origin, floor);

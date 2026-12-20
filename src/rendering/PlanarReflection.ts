@@ -17,6 +17,7 @@ import {
 } from 'three';
 import { MeshStandardNodeMaterial, type WebGPURenderer } from 'three/webgpu';
 import type { SharedUniforms } from '../materials/sharedUniforms';
+import type { ScenePass } from './ShaderWarmer';
 
 const textureBias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 const clipBias = 0.003;
@@ -68,6 +69,11 @@ export class PlanarReflection {
         shared.u_reflectionMap.value = this.target.texture;
         this.mirrorCamera.coordinateSystem = renderer.coordinateSystem;
         if (extraLayer !== undefined) this.mirrorCamera.layers.enable(extraLayer);
+    }
+
+    /** The mirror's pass, for compiling shaders ahead of the frame (see `ShaderWarmer`). */
+    get pass(): ScenePass {
+        return { target: this.target, camera: this.mirrorCamera };
     }
 
     setSize(width: number, height: number, scale = this.scale): void {
