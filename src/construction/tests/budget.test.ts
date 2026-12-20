@@ -1,6 +1,7 @@
 import { type ArchetypeId, archetypes } from '../../design/archetypes';
 import { addOddities } from '../../design/oddities';
 import { overgrowthConfig } from '../../design/overgrowth';
+import { qualityPresets } from '../../rendering/quality';
 import { typedKeys } from '../../shared/objects';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
@@ -8,12 +9,14 @@ import { ChunkContext } from '../ChunkContext';
 import { buildShell } from '../shell';
 
 /**
- * About 30 chunks are in view at once, so what one chunk costs the GPU decides the frame rate. These caps
- * keep a world of the busiest archetype near a million triangles at full detail, even with an oddity in
- * every room. Where nature has turned, a room may spend its overgrowth's allowance on top of the average,
- * never past the most.
+ * About 30 chunks are in view at once, so what one chunk costs the GPU decides the frame rate. Drawn at the
+ * highest preset's detail, these caps keep a world of the busiest archetype near a million and a half
+ * triangles, even with an oddity in every room. Where nature has turned, a room may spend its overgrowth's
+ * allowance on top of the average, never past the most. A frame costs mostly its pixels, but triangles are
+ * drawn again for the floor's mirror and the sun's shadows.
  */
-const budget = { averageTriangles: 40_000, mostTriangles: 60_000, mostLights: 32 };
+const budget = { averageTriangles: 50_000, mostTriangles: 100_000, mostLights: 32 };
+const detail = qualityPresets.high.geometryDetail;
 const seeds = [5, 88];
 const chunksPerSeed = 5;
 
@@ -25,7 +28,7 @@ const countsOf = (id: ArchetypeId, overgrowth?: number) =>
     seeds.flatMap((seed) => {
         const layout = new WorldLayout(seed, emptySave(), { zone: archetypes[id].zone, archetype: id, overgrowth });
         return Array.from({ length: chunksPerSeed }, (_, index) => {
-            const context = new ChunkContext(layout.commitInfo({ x: 2 + index * 2, z: 3 }));
+            const context = new ChunkContext(layout.commitInfo({ x: 2 + index * 2, z: 3 }), detail);
             archetypes[id].build(context);
             addOddities(context, { always: true });
             buildShell(context);

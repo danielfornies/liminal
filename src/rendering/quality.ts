@@ -10,7 +10,11 @@ export type QualityPreset = {
     reflectionScale: number;
     /** Point lights following the nearest fixtures. Changing it recompiles every material. */
     pointLights: number;
-    /** Scales the segments of curved geometry: chair legs, pipes, lamps. Applies to chunks built after a change. */
+    /**
+     * Scales the segments of curved geometry (chair legs, pipes, lamps) and the fineness of sculpted forms.
+     * From 1 up, props also draw their finest parts: screws, seams, labels. Applies to chunks built after a
+     * change.
+     */
     geometryDetail: number;
     /** The share of each kind of particle's motes drawn: rain, dust, steam. Applies after a reload. */
     particles: number;
@@ -30,7 +34,7 @@ export const qualityPresets = {
         msaaSamples: 4,
         reflectionScale: 0.5,
         pointLights: 8,
-        geometryDetail: 1,
+        geometryDetail: 1.5,
         particles: 1,
         standInRadius: 7,
     },
@@ -42,7 +46,7 @@ export const qualityPresets = {
         msaaSamples: 2,
         reflectionScale: 0.4,
         pointLights: 6,
-        geometryDetail: 0.75,
+        geometryDetail: 1,
         particles: 0.75,
         standInRadius: 6,
     },
