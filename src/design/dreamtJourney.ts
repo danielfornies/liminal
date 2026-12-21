@@ -1,7 +1,7 @@
 import { typedEntries } from '../shared/objects';
 import { hash, SeededRandom } from '../shared/random';
 import type { ZoneId } from '../types/world';
-import { dreamerConfig, type Leaning } from './dreamer';
+import { dreamerConfig, favour, type Leaning } from './dreamer';
 import type { DreamtStretch } from './journey';
 import { moodConfig } from './moods';
 import { type FamilyId, regionConfig } from './worldConfig';
@@ -21,26 +21,6 @@ const familyFit = (family: FamilyId, leaning: Leaning): number => {
     const themes = typedEntries(regionConfig.families[family].zones);
     const total = themes.reduce((sum, [, weight = 0]) => sum + weight, 0);
     return themes.reduce((sum, [zone, weight = 0]) => sum + weight * zoneFit(zone, leaning), 0) / (total || 1);
-};
-
-/**
- * How much likelier each of `fits` makes its own: by how far it lies above or below their mean, the more as
- * the dream leans the harder (see `dreamerConfig.choosing`), and kept between `bounds`.
- */
-const favour = <K extends string>(
-    fits: [K, number][],
-    leaning: Leaning,
-    [lowest, highest]: readonly [number, number] = [0, Number.POSITIVE_INFINITY],
-): Partial<Record<K, number>> => {
-    const mean = fits.reduce((sum, [, fit]) => sum + fit, 0) / (fits.length || 1);
-    const power = leaning.strength * dreamerConfig.choosing.sharpness;
-    const { least } = dreamerConfig.choosing;
-    const favoured: Partial<Record<K, number>> = {};
-    for (const [key, fit] of fits) {
-        const leaned = mean > 0 ? Math.max(least, fit / mean) ** power : 1;
-        favoured[key] = Math.min(highest, Math.max(lowest, leaned));
-    }
-    return favoured;
 };
 
 /**

@@ -598,9 +598,14 @@ What the player did leans the places not yet built (`leaningOf`). Each sign lean
 that grow with all the signs together, up to `most`. The mood must be one its zone can have, so hell never
 turns hopeful. A room keeps the mood of a room of its wing already built beside it, so a wing stays of one mood.
 
-**Its rooms are drawn again for that mood** (`dreamtRoom` in `world/WorldLayout.ts`), but only among the rooms
-the rules could have built there that climb and descend as the rules' own choice does. So every edge stays as
-it was, and every way through the journey with it. The curated world pins every room, and nothing leans it.
+**Each room not yet built is drawn again** (`dreamtRoom` in `world/WorldLayout.ts`), for its wing's mood and
+towards the rooms that suit where the dream leans (`leanedRoomOdds` in `moods.ts`). A room suits the moods it
+brings or is listed under in `moodConfig.suits`. Its odds stay between `choosing.rooms[0]` and
+`choosing.rooms[1]` times its own, so every room of a zone still comes up.
+
+The room is drawn only among the rooms the rules could have built there that climb and descend as the rules'
+own choice does. So every edge stays as it was, and every way through the journey with it. A dream that leans
+nowhere keeps the rules' room. The curated world pins every room, and nothing leans it.
 
 **The dream grows stranger, or holds together, as it is walked** (`strangeningOf`, tuned in
 `dreamerConfig.strangening`):

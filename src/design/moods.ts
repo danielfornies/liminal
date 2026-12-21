@@ -1,13 +1,13 @@
 import { clamp } from '../shared/math';
 import { typedEntries } from '../shared/objects';
 import { hash, hashUnit, SeededRandom } from '../shared/random';
-import type { Mood } from '../types/moods';
+import { type Mood, moods } from '../types/moods';
 import { type MusicMood, moodAxes } from '../types/music';
 import type { WeatherState } from '../types/weather';
 import type { ChunkCoordinates, ChunkRecord, ZoneId } from '../types/world';
 import { voronoiCell } from '../world/zoneMap';
 import type { ArchetypeId } from './archetypes';
-import { type Leaning, leanedOdds } from './dreamer';
+import { dreamerConfig, favour, type Leaning, leanedOdds } from './dreamer';
 import { elevationConfig } from './elevation';
 import { strangenessAt } from './strangeness';
 import { worldConfig } from './worldConfig';
@@ -588,6 +588,24 @@ export const moodedOdds = (
     Object.fromEntries(
         typedEntries(odds).map(([id, weight = 0]) => [id, weight * (suits(id, mood) ? moodConfig.favour : 1)]),
     );
+
+/**
+ * The odds of each room, turned towards the rooms that suit where the dream leans, by how strongly it leans to
+ * each mood they suit, but kept between `dreamerConfig.choosing.rooms` times their own: a room that suits
+ * none of them still comes up.
+ */
+export const leanedRoomOdds = (
+    odds: Partial<Record<ArchetypeId, number>>,
+    leaning: Leaning,
+): Partial<Record<ArchetypeId, number>> => {
+    const rooms = typedEntries(odds);
+    const fits = rooms.map(([id]): [ArchetypeId, number] => [
+        id,
+        moods.reduce((sum, mood) => sum + (suits(id, mood) ? (leaning.moods[mood] ?? 0) : 0), 0),
+    ]);
+    const leaned = favour(fits, leaning, dreamerConfig.choosing.rooms);
+    return Object.fromEntries(rooms.map(([id, weight = 0]) => [id, weight * (leaned[id] ?? 1)]));
+};
 
 /** The mood its zone most often has. */
 const commonestMood = (zone: ZoneId): Mood =>

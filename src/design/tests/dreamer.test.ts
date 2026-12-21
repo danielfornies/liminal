@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'vitest';
-import { type ChunkCoordinates, sides } from '../../types/world';
+import { typedEntries } from '../../shared/objects';
+import { type ChunkCoordinates, sides, zoneIds } from '../../types/world';
 import { chunkOfKey } from '../../world/chunkKeys';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
+import { archetypeWeights } from '../archetypes';
 import { dreamerConfig, echoOf, fade, freshDreamer, leaningOf, strangeningOf } from '../dreamer';
 import { journeyPlan } from '../journey';
-import { dreamtWingMood, wingMood } from '../moods';
+import { dreamtWingMood, leanedRoomOdds, wingMood } from '../moods';
 
 /** A dreamer who has walked past four knocking doors in a row and stared at dreadful things. */
 const fleeing = () => ({
@@ -81,6 +83,26 @@ describe('the dreamer', () => {
         expect(turned).toBeGreaterThan(5);
     });
 
+    test('leans each zone towards the rooms that suit the dream, but never so far that one is all but lost', () => {
+        const [lowest, highest] = dreamerConfig.choosing.rooms;
+        let leaned = 0;
+        for (const zone of zoneIds) {
+            const odds = archetypeWeights(zone);
+            expect(leanedRoomOdds(odds, leaningOf(freshDreamer()))).toEqual(odds);
+            const turned = leanedRoomOdds(odds, leaningOf(fleeing()));
+            for (const [id, weight = 0] of typedEntries(odds)) {
+                if (!weight) continue;
+
+                const ratio = (turned[id] ?? 0) / weight;
+                expect(ratio, `${zone}: ${id}`).toBeGreaterThanOrEqual(lowest - 1e-9);
+                expect(ratio, `${zone}: ${id}`).toBeLessThanOrEqual(highest + 1e-9);
+                if (ratio !== 1) leaned++;
+            }
+        }
+        expect(leaned).toBeGreaterThan(20);
+        expect(leanedRoomOdds({ crawlDucts: 1, openOffice: 1 }, leaningOf(fleeing())).crawlDucts).toBeGreaterThan(1);
+    });
+
     test.each([4242, 17, 90210, 3])(
         'however world %i is walked, every room meets its neighbours as planned',
         (seed) => {
@@ -96,10 +118,12 @@ describe('the dreamer', () => {
                     return { key, shape, level, rise };
                 });
             let turned = 0;
+            let redrawn = 0;
             for (const chunk of band) {
                 expect(meeting(dreamt, chunk)).toEqual(meeting(plain, chunk));
                 expect(dreamt.chunk(chunk).elevation).toBe(plain.chunk(chunk).elevation);
                 if (dreamt.chunk(chunk).mood !== plain.chunk(chunk).mood) turned++;
+                if (dreamt.chunk(chunk).archetype !== plain.chunk(chunk).archetype) redrawn++;
                 expect(dreamt.chunk(chunk)).toMatchObject({
                     stranger: strangeningOf(fleeing()).odds,
                     held: 'dreadful',
@@ -107,6 +131,7 @@ describe('the dreamer', () => {
                 expect(plain.chunk(chunk).stranger).toBeUndefined();
             }
             expect(turned).toBeGreaterThan(0);
+            expect(redrawn).toBeGreaterThan(0);
         },
     );
 });

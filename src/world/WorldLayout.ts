@@ -29,7 +29,7 @@ import {
     useDreamtStretches,
     useJourneyEdition,
 } from '../design/journey';
-import { dreamtWingMood, moodConfig, moodedOdds, roomMood, sameWing, wingMood } from '../design/moods';
+import { dreamtWingMood, leanedRoomOdds, moodConfig, moodedOdds, roomMood, sameWing, wingMood } from '../design/moods';
 import { type Dream, defaultDream, useDream } from '../design/presets';
 import { chunkStrangeness } from '../design/strangeness';
 import { backOntoBlock, streetEdgeOdds, streetOdds } from '../design/streetGrid';
@@ -1084,7 +1084,7 @@ export class WorldLayout {
         const ruled = planned?.archetype ?? random.weighted(moodedOdds(roomOdds, ruledWing));
         const dreamt = !(overrides.zone || overrides.mood || planned);
         const wing = dreamt ? this.dreamtWing(coordinates, zone, deadEnd) : ruledWing;
-        const archetype = wing === ruledWing ? ruled : this.dreamtRoom(coordinates, zone, roomOdds, ruled, wing);
+        const archetype = dreamt ? this.dreamtRoom(coordinates, zone, roomOdds, ruled, wing) : ruled;
         return {
             zone,
             archetype,
@@ -1130,9 +1130,10 @@ export class WorldLayout {
     }
 
     /**
-     * The room of a new chunk in a wing whose mood the dreamer turned: drawn again for that mood, but only
-     * among the rooms the rules could have built there that climb and descend as `ruled` does, so every
-     * edge, and so every way through, stays as the journey planned it.
+     * The room of a new chunk the dream may turn: drawn again for the wing's `mood` and towards the rooms that
+     * suit where the dream leans (`leanedRoomOdds`), but only among the rooms the rules could have built there
+     * that climb and descend as `ruled` does, so every edge, and so every way through, stays as the journey
+     * planned it. A dream that leans nowhere keeps `ruled`.
      */
     private dreamtRoom(
         coordinates: ChunkCoordinates,
@@ -1141,10 +1142,13 @@ export class WorldLayout {
         ruled: ArchetypeId,
         mood: Mood,
     ): ArchetypeId {
+        const leaning = leaningOf(this.save.dreamer ?? freshDreamer());
+        if (leaning.strength <= 0) return ruled;
+
         const reach = (id: ArchetypeId) => `${climbsIn(id, zone)} ${archetypes[id].descender?.drops.join(' ') ?? ''}`;
         const alike = Object.fromEntries(typedEntries(odds).filter(([id]) => reach(id) === reach(ruled)));
         const random = new SeededRandom(hash(this.seed, coordinates.x, coordinates.z, 'dreamt archetype'));
-        return random.weighted(moodedOdds(alike, mood));
+        return random.weighted(leanedRoomOdds(moodedOdds(alike, mood), leaning));
     }
 
     /**

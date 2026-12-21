@@ -35,9 +35,10 @@ export const dreamerConfig = {
      * as `reach` chunks past where the stretch begins. A family's odds are its fit to the
      * leaning over the others', to the power of the leaning's strength times `sharpness`, and never below
      * `least`. A theme's within the family is reckoned likewise, but kept between `themes[0]` and `themes[1]`
-     * times its own odds, so the walk still meets most of every family's places, only more of some.
+     * times its own odds, so the walk still meets most of every family's places, only more of some. A room's
+     * within its zone, by the moods it suits, is kept between `rooms[0]` and `rooms[1]` times its own.
      */
-    choosing: { ahead: 22, from: 6, reach: 24, sharpness: 3, least: 0.05, themes: [0.4, 3] },
+    choosing: { ahead: 22, from: 6, reach: 24, sharpness: 3, least: 0.05, themes: [0.4, 3], rooms: [0.4, 3] },
     /**
      * What the dream leaves in the house woken to: the tones held in view at least `least` seconds over the
      * whole walk, at most `tones` of them.
@@ -183,6 +184,26 @@ export const strangeningOf = (dreamer: Dreamer): Strangening => {
     const odds = Math.round(100 * (lean > 0 ? lerp(1, most, lean) : lerp(1, fewest, -lean))) / 100;
     const [held, seconds = 0] = typedEntries(dreamer.looked).sort(([, a = 0], [, b = 0]) => b - a)[0] ?? [];
     return { odds, ...(held && seconds >= strangening.held.least ? { held } : {}) };
+};
+
+/**
+ * How much likelier each of `fits` makes its own: by how far it lies above or below their mean, the more as
+ * the dream leans the harder (see `dreamerConfig.choosing`), and kept between `bounds`.
+ */
+export const favour = <K extends string>(
+    fits: [K, number][],
+    leaning: Leaning,
+    [lowest, highest]: readonly [number, number] = [0, Number.POSITIVE_INFINITY],
+): Partial<Record<K, number>> => {
+    const mean = fits.reduce((sum, [, fit]) => sum + fit, 0) / (fits.length || 1);
+    const power = leaning.strength * dreamerConfig.choosing.sharpness;
+    const { least } = dreamerConfig.choosing;
+    const favoured: Partial<Record<K, number>> = {};
+    for (const [key, fit] of fits) {
+        const leaned = mean > 0 ? Math.max(least, fit / mean) ** power : 1;
+        favoured[key] = Math.min(highest, Math.max(lowest, leaned));
+    }
+    return favoured;
 };
 
 /** The odds of each mood, `odds`, turned towards `leaning`: only moods both allow stay. */
