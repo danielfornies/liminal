@@ -13,6 +13,7 @@ import { curatedWorld } from '../design/curated';
 import { dreamerConfig, echoOf, freshDreamer, leaningOf, strangeningOf, tintOf } from '../design/dreamer';
 import { dreamtStretch } from '../design/dreamtJourney';
 import { elevationConfig, isLand, landHeight, proceduralElevation } from '../design/elevation';
+import { fearAt } from '../design/fear';
 import { finishedZone, finishOf } from '../design/finishes';
 import {
     familyOddsAt,
@@ -155,6 +156,19 @@ const wholeBand: Span = {
 };
 
 /**
+ * The odds of the rooms among `odds` that climb and descend in `zone` as `room` does, so any of them meets
+ * its neighbours as `room` would.
+ */
+const alikeOdds = (
+    zone: ZoneId,
+    odds: Partial<Record<ArchetypeId, number>>,
+    room: ArchetypeId,
+): Partial<Record<ArchetypeId, number>> => {
+    const reach = (id: ArchetypeId) => `${climbsIn(id, zone)} ${archetypes[id].descender?.drops.join(' ') ?? ''}`;
+    return Object.fromEntries(typedEntries(odds).filter(([id]) => reach(id) === reach(room)));
+};
+
+/**
  * The world's plan: which zone and archetype each chunk has and what each edge between chunks is,
  * without building anything. Every answer comes from, in order: the save, the fixed chunks, the curated
  * world's plan (in that world alone), the seeded rules. Building a chunk commits its answers to the save, so
@@ -277,6 +291,11 @@ export class WorldLayout {
     /** Whether the edge is the door of one of the journey's dead ends. */
     isDeadEndDoor(key: string): boolean {
         return this.journey?.entrances.has(key) ?? false;
+    }
+
+    /** Whether the door on edge `key` leads into a room a fear the dreamer avoided returned into. */
+    isFearDoor(key: string): boolean {
+        return chunksOfEdge(key).some((chunk) => this.isCommitted(chunk) && this.chunk(chunk).fear !== undefined);
     }
 
     /**
@@ -1086,7 +1105,7 @@ export class WorldLayout {
         const dreamt = !(overrides.zone || overrides.mood || planned);
         const wing = dreamt ? this.dreamtWing(coordinates, zone, deadEnd) : ruledWing;
         const archetype = dreamt ? this.dreamtRoom(coordinates, zone, roomOdds, ruled, wing) : ruled;
-        return {
+        const record: ChunkRecord = {
             zone,
             archetype,
             variant: planned?.variant ?? 0,
@@ -1096,12 +1115,46 @@ export class WorldLayout {
             mood: overrides.mood ?? planned?.mood ?? roomMood(archetype, wing),
             ...this.dreamtTurns(coordinates, dreamt),
         };
+        return this.fearReturned(coordinates, dreamt, record, roomOdds);
+    }
+
+    /**
+     * `record`, or, where a fear the dreamer avoided returns into this room of the way (`fearAt`), the room
+     * that fear lies in: built as a dead end's last room would be in its zone, darker, as the very room behind
+     * the knocking door walked past where it can stand here, else a room with space for oddities. Only a
+     * `dreamt` room of the way ahead.
+     */
+    private fearReturned(
+        coordinates: ChunkCoordinates,
+        dreamt: boolean,
+        record: ChunkRecord,
+        odds: Partial<Record<ArchetypeId, number>>,
+    ): ChunkRecord {
+        const plan = this.journey;
+        const place = plan && placeOf(plan, coordinates);
+        if (!dreamt || !place || place.deadEnd !== undefined) return record;
+
+        const fear = fearAt(this.seed, coordinates, place.along, this.save.dreamer ?? freshDreamer());
+        if (!fear) return record;
+
+        const avoided = plan.deadEnds.find(({ entrance }) => entrance === fear);
+        const behind = avoided && this.chunk(avoided.terminus);
+        const alike = alikeOdds(record.zone, odds, record.archetype);
+        const random = new SeededRandom(hash(this.seed, coordinates.x, coordinates.z, 'fear'));
+        const archetype =
+            behind?.zone === record.zone && alike[behind.archetype]
+                ? behind.archetype
+                : archetypes[record.archetype].holdsOddities === false
+                  ? random.weighted(rarestFirst(roomForOddities(alike)))
+                  : record.archetype;
+        const mood = roomMood(archetype, wingMood(this.seed, coordinates, record.zone, true));
+        return { ...record, archetype, mood, fear };
     }
 
     /**
      * The mood of a new chunk's wing, turned by how the dream has been walked (`dreamtWingMood`). A wing
      * keeps one mood: where a room of the same wing and zone is already built beside it, its mood, unless
-     * that room brought a mood of its own.
+     * that room brought a mood of its own or is a fear returned.
      */
     private dreamtWing(coordinates: ChunkCoordinates, zone: ZoneId, deadEnd: boolean): Mood {
         for (const side of sides) {
@@ -1109,6 +1162,7 @@ export class WorldLayout {
             const built = this.save.chunks[chunkKey(neighbor)];
             if (
                 built?.mood &&
+                !built.fear &&
                 built.zone === zone &&
                 built.deadEnd === (deadEnd || undefined) &&
                 !moodConfig.rooms[built.archetype] &&
@@ -1157,8 +1211,7 @@ export class WorldLayout {
         const leaning = leaningOf(this.save.dreamer ?? freshDreamer());
         if (leaning.strength <= 0) return ruled;
 
-        const reach = (id: ArchetypeId) => `${climbsIn(id, zone)} ${archetypes[id].descender?.drops.join(' ') ?? ''}`;
-        const alike = Object.fromEntries(typedEntries(odds).filter(([id]) => reach(id) === reach(ruled)));
+        const alike = alikeOdds(zone, odds, ruled);
         const random = new SeededRandom(hash(this.seed, coordinates.x, coordinates.z, 'dreamt archetype'));
         return random.weighted(leanedRoomOdds(moodedOdds(alike, mood), leaning));
     }

@@ -34,16 +34,17 @@ const largest = (amounts: Partial<Record<string, number>>, count: number, digits
         .join(', ') || 'nothing';
 
 /** How a place is turned: its tint, its odds of an oddity and the tone whose oddities come up more. */
-const turning = ({ tint, stranger, held, returns }: Turning): string =>
+const turning = ({ tint, stranger, held, returns, fear }: Turning): string =>
     [
         tint ? `tint ${tint.mood} ${tint.share.toFixed(2)}` : 'no tint',
         `oddities ×${(stranger ?? 1).toFixed(2)}`,
         ...(held ? [`more ${held}`] : []),
         ...(returns ? [`back: ${motifName(returns)}`] : []),
+        ...(fear ? [`fear returned from ${fear}`] : []),
     ].join(' · ');
 
 /** How the dream turns a place, as its record keeps it. */
-type Turning = { tint?: MoodTint; stranger?: number; held?: string; returns?: Motif };
+type Turning = { tint?: MoodTint; stranger?: number; held?: string; returns?: Motif; fear?: string };
 
 /** A motif in a word or two. */
 const motifName = (motif: Motif): string => {

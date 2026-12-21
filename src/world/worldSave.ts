@@ -158,16 +158,17 @@ const isTint = (value: unknown): value is MoodTint =>
     isRecord(value) && isMood(value.mood) && typeof value.share === 'number' && value.share > 0 && value.share <= 1;
 
 /**
- * A chunk record as saved, less a mood, a strangening, a tone held, a tint or a thing come back this build
- * does not know, which read as none.
+ * A chunk record as saved, less a mood, a strangening, a tone held, a tint, a thing come back or a fear
+ * returned this build cannot read, which read as none.
  */
-const knownRecord = ({ mood, stranger, held, tint, returns, ...record }: ChunkRecord): ChunkRecord => ({
+const knownRecord = ({ mood, stranger, held, tint, returns, fear, ...record }: ChunkRecord): ChunkRecord => ({
     ...record,
     ...(isMood(mood) ? { mood } : {}),
     ...(typeof stranger === 'number' && Number.isFinite(stranger) && stranger > 0 ? { stranger } : {}),
     ...(tones.some((tone) => tone === held) ? { held } : {}),
     ...(isTint(tint) ? { tint } : {}),
     ...(isMotif(returns) ? { returns } : {}),
+    ...(typeof fear === 'string' ? { fear } : {}),
 });
 
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;

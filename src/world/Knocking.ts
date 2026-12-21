@@ -7,8 +7,11 @@ import type { Vec2 } from '../types/geometry';
 export type KnockingHooks = {
     /** A knock on the door at `at`, `level` times as loud as the bedroom's before its distance. */
     knock: (at: Vec2, level: number) => void;
-    /** Whether the door on this edge leads into a dead end. */
-    isDeadEnd: (key: string) => boolean;
+    /**
+     * What lies behind the door on this edge: a dead end, whose door may knock, or a fear returned, whose
+     * doors always knock; or neither.
+     */
+    behind: (key: string) => 'deadEnd' | 'fear' | undefined;
     /** How open a door stands, from 0 (shut) to 1. */
     openness: (door: Door) => number;
 };
@@ -44,8 +47,10 @@ export class KnockingDoors {
         const insistence = insistenceOf(this.dreamer);
         for (const door of doors) {
             const near = Math.hypot(door.center[0] - position[0], door.center[1] - position[1]);
-            if (near <= knockConfig.reach[insistence] && !this.met.has(door.key) && this.hooks.isDeadEnd(door.key))
-                this.meet(door, insistence);
+            if (near > knockConfig.reach[insistence] || this.met.has(door.key)) continue;
+
+            const behind = this.hooks.behind(door.key);
+            if (behind) this.meet(door, insistence, behind === 'fear');
         }
         for (const [key, knocking] of this.met) {
             if (knocking === 'quiet') continue;
@@ -81,11 +86,11 @@ export class KnockingDoors {
     }
 
     /**
-     * Decides, once, as the dreamer first comes in earshot, whether a dead end's door knocks: never one
-     * already standing open.
+     * Decides, once, as the dreamer first comes in earshot, whether a door knocks: a dead end's now and then,
+     * a fear's returned always, but never one already standing open.
      */
-    private meet(door: Door, insistence: number): void {
-        const knocks = this.hooks.openness(door) === 0 && knocksAt(this.seed, door.key, insistence);
+    private meet(door: Door, insistence: number, fear: boolean): void {
+        const knocks = this.hooks.openness(door) === 0 && (fear || knocksAt(this.seed, door.key, insistence));
         this.met.set(
             door.key,
             knocks ? { center: door.center, insistence, untilNext: between([0.5, 2]), heard: false } : 'quiet',

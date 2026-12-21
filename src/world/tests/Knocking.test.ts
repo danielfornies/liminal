@@ -36,12 +36,12 @@ const dreamerOf = (...answers: KnockAnswer[]): Dreamer => ({
     knocks: answers.map((answer, index) => ({ door: `v:${index}:0`, answer })),
 });
 
-/** Knocking doors that write down each knock, with every door a dead end's, shut. */
-const listen = (dreamer: Dreamer) => {
+/** Knocking doors that write down each knock, with every door shut and leading to what lies `behind` it. */
+const listen = (dreamer: Dreamer, behind: 'deadEnd' | 'fear' = 'deadEnd') => {
     const knocks: Vec2[] = [];
     const doors = new KnockingDoors(seed, dreamer, {
         knock: (at) => knocks.push(at),
-        isDeadEnd: () => true,
+        behind: () => behind,
         openness: () => 0,
     });
     return { doors, knocks };
@@ -105,6 +105,16 @@ describe('knocking doors', () => {
         stand(doors, [0, 80], [door], 1);
         expect(knocks).toHaveLength(0);
         expect(dreamer.knocks).toHaveLength(0);
+    });
+
+    test("a door into a fear returned always knocks, even where a dead end's would not, and opening it lets go", () => {
+        const dreamer = dreamerOf('passed');
+        const { doors, knocks } = listen(dreamer, 'fear');
+        const door = doorAt(keyWhere(false), [0, 0]);
+        stand(doors, [0, 5], [door], 30);
+        expect(knocks.length).toBeGreaterThan(0);
+        expect(doors.opened(door)).toBe(true);
+        expect(insistenceOf(dreamer)).toBe(0);
     });
 
     test('nothing knocks while the dreamer is not free to move, and a door already answered never knocks again', () => {

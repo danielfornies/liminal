@@ -1879,7 +1879,8 @@ export const addOddities = (context: ChunkContext, options: OddityOptions = {}):
     const stranger = record.stranger ?? 1;
     const chance =
         (lerp(oddityConfig.chance[0], oddityConfig.chance[1], strangenessAt(context)) + dream) * moodFactor * stranger;
-    const deadEnd = record.deadEnd === true;
+    // A fear returned is built as strange as the last room of a dead end.
+    const deadEnd = record.deadEnd === true || record.fear !== undefined;
     if (!options.always && !deadEnd && !random.chance(chance)) return [];
 
     const odds: Partial<Record<OddityId, number>> = {};

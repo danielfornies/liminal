@@ -661,7 +661,7 @@ come. It is marked as itself, so holding it in view again keeps it coming back.
 
 In architect mode the HUD shows what the dream makes of the walk: the moods it leans to and how hard, how it
 turns the places ahead and the one underfoot (tint, odds of an oddity, the tone whose oddities come up more,
-what comes back), and what it remembers, with the things stared at longest. `?dreamer=fleeing`, `facing`, `wandering` or `lingering` starts the walk as a dreamer
+what comes back, a fear returned), and what it remembers, with the things stared at longest. `?dreamer=fleeing`, `facing`, `wandering` or `lingering` starts the walk as a dreamer
 who has walked that way a while (`dreamerPresets`), in place of what the save remembers.
 
 ### Knocking doors
@@ -681,6 +681,24 @@ played out by `world/Knocking.ts`):
 So a fear avoided lingers: walk past one knocking door, and the next is likelier to knock, and harder. Open
 one, and the dream lets go. What waits behind is the dead end as it was always going to be. The curated
 world has no dead ends, so nothing knocks there yet.
+
+### The fear avoided returns
+
+While the last knocking door met was walked past, the fear behind it comes back ahead (`fear.ts`). A room of
+the way, never down a dead end and never within `fearConfig.from` chunks of the bedroom, may be planned as
+that fear returned, with odds that grow with insistence (`fearConfig.odds`). Its record keeps the door's key
+(`fear`).
+
+- It is built as the last room of a dead end would be in its zone: darker in mood (`wingMood` as for a dead
+  end), as strange (`addOddities` always lets two in where they fit), and pressing harder towards an uneasy
+  moment.
+- It is the very room behind the door walked past, where that room is of the same zone and climbs and
+  descends as the room the rules chose there; otherwise a room of those with space for oddities. Every edge
+  stays as the journey laid it (`WorldLayout.fearReturned`).
+- Its doors always knock, whatever the insistence (`isFearDoor`). It stands on the way on, so the dreamer
+  meets it sooner or later. Opening one answers it, and the dream lets go, as with any knocking door; walking
+  away from one heard knocking passes it again.
+- Its mood stays its own: the rooms of its wing do not take it up.
 
 ### Doors that shut behind
 

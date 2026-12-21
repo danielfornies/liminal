@@ -402,7 +402,8 @@ export class App {
                 const heard = this.placeSound(at);
                 this.audio.knockAtDoor({ ...heard, level: heard.level * level });
             },
-            isDeadEnd: (key) => this.layout.isDeadEndDoor(key),
+            behind: (key) =>
+                this.layout.isFearDoor(key) ? 'fear' : this.layout.isDeadEndDoor(key) ? 'deadEnd' : undefined,
             openness: (door) => this.doors.openness(door),
         });
     }
@@ -1243,7 +1244,7 @@ export class App {
         const pressure = pressureOf(
             record.zone,
             record.archetype,
-            record.deadEnd === true,
+            record.deadEnd === true || record.fear !== undefined,
             strangeness,
             mood,
             record.tint,
