@@ -12,8 +12,8 @@ const painting: Sight = { position: [0, -4], radius: 0.5, tone: 'nostalgic' };
 const watch = (gaze: Gaze, seconds: number, look: Look, sights: Sight[]) => {
     const counted: Tone[] = [];
     for (let t = 0; t < seconds; t += 0.1) {
-        const tone = gaze.update(0.1, look, sights);
-        if (tone) counted.push(tone);
+        const held = gaze.update(0.1, look, sights);
+        if (held) counted.push(held.tone);
     }
     return counted;
 };

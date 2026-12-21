@@ -7,7 +7,7 @@ import { buildInteriorWall } from '../../construction/walls';
 import { paintingAspect } from '../../materials/textures/paintingTexture';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
-import { abstractSubjects, paintingToneOf } from '../artworks';
+import { abstractSubjects, markPainting } from '../artworks';
 import { facingAlong } from '../seating';
 import type { Archetype } from './archetype';
 import { addRoofTruss, dressFloor, dressWalls } from './galleryKit';
@@ -124,7 +124,7 @@ const brickGallery: Archetype = {
                             );
                         },
                     );
-                    context.addSight(frame.point(along, across + sign * 0.104), width / 2, paintingToneOf(subject));
+                    markPainting(context, frame.point(along, across + sign * 0.104), width / 2, subject);
                     addGallerySpot(context, frame.point(along, across + sign * 1.4), ceiling, 10);
                 }
             }

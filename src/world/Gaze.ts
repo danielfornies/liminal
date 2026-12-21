@@ -1,5 +1,5 @@
 import { dreamerConfig } from '../design/dreamer';
-import type { Sight, Tone } from '../types/dreamer';
+import type { Motif, Sight, Tone } from '../types/dreamer';
 import type { Vec2 } from '../types/geometry';
 
 /** Where the eyes are and which way they look: `yaw` 0 looks down -z, `pitch` above the horizon. */
@@ -22,8 +22,11 @@ export class Gaze {
      */
     constructor(private readonly inSight: (from: Vec2, to: Vec2) => boolean) {}
 
-    /** The tone looked at these `deltaSeconds`, once the eye has rested on it long enough; otherwise none. */
-    update(deltaSeconds: number, look: Look, sights: Iterable<Sight>): Tone | undefined {
+    /**
+     * What is looked at these `deltaSeconds`, its tone and what it is, once the eye has rested on it long
+     * enough; otherwise nothing.
+     */
+    update(deltaSeconds: number, look: Look, sights: Iterable<Sight>): { tone: Tone; motif?: Motif } | undefined {
         const sight = this.aimedAt(look, sights);
         if (!sight) {
             this.held = undefined;
@@ -34,7 +37,8 @@ export class Gaze {
             return undefined;
         }
         this.held.seconds += deltaSeconds;
-        return this.held.seconds >= dreamerConfig.gaze.settleSeconds ? sight.tone : undefined;
+        const { tone, motif } = sight;
+        return tone && this.held.seconds >= dreamerConfig.gaze.settleSeconds ? { tone, motif } : undefined;
     }
 
     /** The sight with a tone the eye is turned to, the one nearest the middle of the view. */

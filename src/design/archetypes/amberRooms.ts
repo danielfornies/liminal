@@ -135,7 +135,7 @@ const sunChapel: Archetype = {
             const piece = pickPiece(context, random, 'large');
             if (piece) {
                 piece.draw({ position: [middle, middle], turns: 0, elevation: height });
-                context.addSight([middle, middle], Math.max(...piece.half), piece.tone);
+                context.addSight([middle, middle], Math.max(...piece.half), piece.tone, piece.motif);
             }
         }
         scatter(context, random.integer(4, 7), [1, 0.3], (placement) => addStoneBench(context, placement, 2), 0.7);

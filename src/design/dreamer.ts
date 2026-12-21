@@ -72,6 +72,8 @@ export const dreamerConfig = {
      * the place's own mood: its lamps, weather, music and unease (`tintOf`).
      */
     tint: 0.5,
+    /** Seconds held in view below which a thing stared at is forgotten as the walk goes on. */
+    forgotten: 0.5,
     /** Seconds over which time spent running, standing still or looking fades to a third. */
     fadeSeconds: 480,
     /** How much a knock answered counts, by how many answers ago: the latest first. */
@@ -112,14 +114,23 @@ type Sign = 'opened' | 'passed' | 'strayed' | 'kept' | 'lingering' | 'rushing' |
  */
 export type Leaning = { moods: Partial<Record<Mood, number>>; strength: number };
 
-export const freshDreamer = (): Dreamer => ({ knocks: [], ways: [], looked: {}, beheld: {}, rushing: 0, lingering: 0 });
+export const freshDreamer = (): Dreamer => ({
+    knocks: [],
+    ways: [],
+    stared: [],
+    looked: {},
+    beheld: {},
+    rushing: 0,
+    lingering: 0,
+});
 
 /** `count` answers of `answer`, in a row. */
 const answered = <A extends string>(answer: A, count: number) => Array.from({ length: count }, () => answer);
 
 /**
  * Dreamers who have walked the dream one way for a while, to try out how it answers them (`?dreamer=`):
- * one who flees, one who faces what knocks, one who strays down every blind way, and one who lingers.
+ * one who flees, one who faces what knocks, one who strays down every blind way, and one who lingers, each
+ * with a thing they stared at, for it to come back.
  */
 export const dreamerPresets = {
     fleeing: (): Dreamer => ({
@@ -127,20 +138,28 @@ export const dreamerPresets = {
         knocks: answered('passed' as const, 4).map((answer, index) => ({ door: `fleeing ${index}`, answer })),
         ways: answered('kept' as const, 4).map((answer, index) => ({ entrance: `fleeing ${index}`, answer })),
         looked: { dreadful: 60 },
+        stared: [{ motif: { kind: 'thing', id: 'doll' }, seconds: 45 }],
         rushing: 300,
     }),
     facing: (): Dreamer => ({
         ...freshDreamer(),
         knocks: answered('opened' as const, 4).map((answer, index) => ({ door: `facing ${index}`, answer })),
         looked: { tender: 60, nostalgic: 30 },
+        stared: [{ motif: { kind: 'furnishing', id: 'rockingHorse' }, seconds: 45 }],
         lingering: 150,
     }),
     wandering: (): Dreamer => ({
         ...freshDreamer(),
         ways: answered('strayed' as const, 5).map((answer, index) => ({ entrance: `wandering ${index}`, answer })),
         looked: { wondrous: 60 },
+        stared: [{ motif: { kind: 'animal', species: 'horse' }, seconds: 45 }],
     }),
-    lingering: (): Dreamer => ({ ...freshDreamer(), looked: { nostalgic: 60, sombre: 30 }, lingering: 300 }),
+    lingering: (): Dreamer => ({
+        ...freshDreamer(),
+        looked: { nostalgic: 60, sombre: 30 },
+        stared: [{ motif: { kind: 'painting', subject: 'house' }, seconds: 45 }],
+        lingering: 300,
+    }),
 } satisfies Record<string, () => Dreamer>;
 
 export type DreamerPresetId = keyof typeof dreamerPresets;
@@ -178,6 +197,8 @@ export const fade = (dreamer: Dreamer, deltaSeconds: number): void => {
     dreamer.rushing *= kept;
     dreamer.lingering *= kept;
     for (const [tone, seconds = 0] of typedEntries(dreamer.looked)) dreamer.looked[tone] = seconds * kept;
+    for (const stare of dreamer.stared) stare.seconds *= kept;
+    dreamer.stared = dreamer.stared.filter((stare) => stare.seconds >= dreamerConfig.forgotten);
 };
 
 /** Each thing the dreamer did, and how much it counts, a knock answered counting 1 at most. */

@@ -13,6 +13,7 @@ import {
     type PresetId,
     presetDream,
 } from '../design/presets';
+import { isMotif } from '../design/returning';
 import { type UneaseKind, uneaseKinds } from '../design/unease';
 import { type FamilyId, regionConfig } from '../design/worldConfig';
 import { hash } from '../shared/random';
@@ -156,13 +157,17 @@ const isChunkRecord = (value: unknown): value is ChunkRecord =>
 const isTint = (value: unknown): value is MoodTint =>
     isRecord(value) && isMood(value.mood) && typeof value.share === 'number' && value.share > 0 && value.share <= 1;
 
-/** A chunk record as saved, less a mood, a strangening, a tone held or a tint this build does not know, which read as none. */
-const knownRecord = ({ mood, stranger, held, tint, ...record }: ChunkRecord): ChunkRecord => ({
+/**
+ * A chunk record as saved, less a mood, a strangening, a tone held, a tint or a thing come back this build
+ * does not know, which read as none.
+ */
+const knownRecord = ({ mood, stranger, held, tint, returns, ...record }: ChunkRecord): ChunkRecord => ({
     ...record,
     ...(isMood(mood) ? { mood } : {}),
     ...(typeof stranger === 'number' && Number.isFinite(stranger) && stranger > 0 ? { stranger } : {}),
     ...(tones.some((tone) => tone === held) ? { held } : {}),
     ...(isTint(tint) ? { tint } : {}),
+    ...(isMotif(returns) ? { returns } : {}),
 });
 
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
@@ -211,6 +216,13 @@ const parseDreamer = (value: unknown): Dreamer | undefined => {
             : [],
         ways: Array.isArray(value.ways)
             ? value.ways.filter(isWay).map(({ entrance, answer }) => ({ entrance, answer }))
+            : [],
+        stared: Array.isArray(value.stared)
+            ? value.stared.flatMap((stare: unknown) =>
+                  isRecord(stare) && isMotif(stare.motif) && isSeconds(stare.seconds)
+                      ? [{ motif: stare.motif, seconds: stare.seconds }]
+                      : [],
+              )
             : [],
         looked: toneSeconds(value.looked),
         beheld: toneSeconds(value.beheld),

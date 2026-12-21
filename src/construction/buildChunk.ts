@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Float32BufferAttribute, Group, type Material, Mesh } from 'three';
 import { archetypes } from '../design/archetypes';
 import { addOddities, type OddityOptions } from '../design/oddities';
+import { bringBack } from '../design/returning';
 import { worldConfig } from '../design/worldConfig';
 import type { AnimatedMaterial, MaterialLibrary } from '../materials/MaterialLibrary';
 import type { MaterialKey } from '../materials/materialCatalog';
@@ -189,6 +190,11 @@ export const assembleChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptio
             `Archetype ${info.record.archetype} failed at ${info.coordinates.x},${info.coordinates.z}`,
             error,
         );
+    }
+    try {
+        bringBack(context);
+    } catch (error) {
+        console.error(`Returning failed at ${info.coordinates.x},${info.coordinates.z}`, error);
     }
     try {
         addOddities(context, oddities);

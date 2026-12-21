@@ -101,6 +101,7 @@ describe('worldSave', () => {
                 { door: 'v:5:1', answer: 'opened' },
             ],
             ways: [],
+            stared: [],
             looked: {},
             beheld: {},
             rushing: 0,
@@ -120,6 +121,7 @@ describe('worldSave', () => {
         expect(parseSave({ ...emptySave(), dreamer }).dreamer).toEqual({
             knocks: [],
             ways: [],
+            stared: [],
             looked: { tender: 12 },
             beheld: { sombre: 90 },
             rushing: 40,

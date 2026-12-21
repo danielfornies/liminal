@@ -17,7 +17,7 @@ type Things = Partial<Record<SmallThing, number>>;
  * What the things left behind that may hold the eye stir (see `design/dreamer.ts`): toys and keepsakes a
  * childhood, flowers and a cake warmth, a doll or a mask left alone dread, an hourglass or a medal sorrow.
  */
-const thingTones = {
+export const thingTones = {
     photoFrame: 'nostalgic',
     musicBox: 'nostalgic',
     snowGlobe: 'nostalgic',
@@ -967,7 +967,7 @@ const leaveOn = (
         );
         const tones: Partial<Record<SmallThing, Tone>> = thingTones;
         const tone = tones[thing];
-        if (tone) context.addLesserSight(at, reach, tone);
+        if (tone) context.addLesserSight(at, reach, tone, { kind: 'thing', id: thing });
     }
     return placed.length;
 };

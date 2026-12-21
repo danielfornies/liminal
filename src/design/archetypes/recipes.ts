@@ -505,6 +505,9 @@ export const quarterTurns =
 /** How many quarter turns carry the east side of the chunk round to `side`. */
 export const turnsToSide = (side: Side): number => ({ e: 0, s: 1, w: 2, n: 3 })[side];
 
+/** How much floor a free spot keeps clear round it and from the walls, in metres, and how hard it looks. */
+export type FreeSpotOptions = { clearance?: number; margin?: number; attempts?: number };
+
 /**
  * A free spot for something `half` wide each way, at least `margin` in from the chunk's border, with
  * `clearance` all round clear of structure, furniture and doorways: a walk round it stays open. Reserves
@@ -514,7 +517,7 @@ export const claimFreeSpot = (
     context: ChunkContext,
     random: SeededRandom,
     half: Vec2,
-    options: { clearance?: number; margin?: number; attempts?: number } = {},
+    options: FreeSpotOptions = {},
 ): Vec2 | undefined => {
     const { size } = context;
     const clearance = options.clearance ?? 0.9;

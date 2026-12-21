@@ -9,7 +9,7 @@ import type { PaintingSubject } from '../../materials/textures/paintingTexture';
 import { rectAround } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
-import { hangPainting, paintingToneOf } from '../artworks';
+import { hangPainting, markPainting } from '../artworks';
 import { facingAlong } from '../seating';
 import { type AxisFrame, footprintOf, turnsToward } from './recipes';
 
@@ -158,7 +158,7 @@ export const hangOnCurve = (
     context.withFrame({ position, ...facing, elevation: 0 }, () =>
         drawPainting(context.mesh, options.subject, options.width, options.bottom, options.frame),
     );
-    context.addSight(position, options.width / 2, paintingToneOf(options.subject));
+    markPainting(context, position, options.width / 2, options.subject);
 };
 
 /**

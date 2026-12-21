@@ -2,7 +2,7 @@ import { archetypes } from '../design/archetypes';
 import { dreamerConfig, fleeingOf, leaningOf, strangeningOf, tintOf } from '../design/dreamer';
 import { moodOf } from '../design/moods';
 import { type Dream, dreamName } from '../design/presets';
-import type { Dreamer } from '../types/dreamer';
+import type { Dreamer, Motif } from '../types/dreamer';
 import type { MoodTint } from '../types/moods';
 import type { WeatherState } from '../types/weather';
 import type { ChunkCoordinates, ChunkRecord } from '../types/world';
@@ -34,12 +34,28 @@ const largest = (amounts: Partial<Record<string, number>>, count: number, digits
         .join(', ') || 'nothing';
 
 /** How a place is turned: its tint, its odds of an oddity and the tone whose oddities come up more. */
-const turning = ({ tint, stranger, held }: { tint?: MoodTint; stranger?: number; held?: string }): string =>
+const turning = ({ tint, stranger, held, returns }: Turning): string =>
     [
         tint ? `tint ${tint.mood} ${tint.share.toFixed(2)}` : 'no tint',
         `oddities ×${(stranger ?? 1).toFixed(2)}`,
         ...(held ? [`more ${held}`] : []),
+        ...(returns ? [`back: ${motifName(returns)}`] : []),
     ].join(' · ');
+
+/** How the dream turns a place, as its record keeps it. */
+type Turning = { tint?: MoodTint; stranger?: number; held?: string; returns?: Motif };
+
+/** A motif in a word or two. */
+const motifName = (motif: Motif): string => {
+    switch (motif.kind) {
+        case 'painting':
+            return `painting of ${motif.subject}`;
+        case 'animal':
+            return motif.species;
+        default:
+            return motif.id;
+    }
+};
 
 /**
  * What the dream makes of how it is walked, for architect mode: where it leans and how hard, how it turns
@@ -59,6 +75,12 @@ const dreamerLines = (dreamer: Dreamer, record: ChunkRecord): string[] => {
         `here: ${turning(record)}`,
         `knocks ${tally(dreamer.knocks, 'opened')}, ${tally(dreamer.knocks, 'passed')} · ways ${tally(dreamer.ways, 'strayed')}, ${tally(dreamer.ways, 'kept')} · fleeing ${fleeingOf(dreamer)}`,
         `looked ${largest(dreamer.looked, 3, 0, 's')} · ran ${dreamer.rushing.toFixed(0)}s · still ${dreamer.lingering.toFixed(0)}s`,
+        `stared at ${
+            dreamer.stared
+                .slice(0, 3)
+                .map(({ motif, seconds }) => `${motifName(motif)} ${seconds.toFixed(0)}s`)
+                .join(', ') || 'nothing'
+        }`,
     ];
 };
 

@@ -57,7 +57,7 @@ import { abstractPaintingSubjects, type PaintingSubject, paintingAspect } from '
 import { typedKeys } from '../shared/objects';
 import type { SeededRandom } from '../shared/random';
 import { expandRect, rectAround } from '../shared/rect';
-import type { Tone } from '../types/dreamer';
+import type { Motif, Tone } from '../types/dreamer';
 import type { PropPlacement, QuarterTurns, Vec2 } from '../types/geometry';
 import { type Side, sides, type ZoneId } from '../types/world';
 import { claimFreeSpot, isSolidAt, randomTurns, turnsToward } from './archetypes/recipes';
@@ -158,7 +158,13 @@ const styleOf = (context: ChunkContext): ArtStyle => zoneStyles[context.info.rec
  * What a piece of art takes up, and how to set it down: `half` its footprint each way before turning. `tone`
  * is what it stirs in whoever looks at it.
  */
-export type Piece = { half: Vec2; height: number; draw: (placement: PropPlacement) => void; tone?: Tone };
+export type Piece = {
+    half: Vec2;
+    height: number;
+    draw: (placement: PropPlacement) => void;
+    tone?: Tone;
+    motif?: Motif;
+};
 
 /**
  * Makes a piece for a room `room` metres high, or nothing when none fits. `surface` is how high above the piece's
@@ -736,6 +742,7 @@ const animalPiece =
                     plinthHeight: plinth,
                     scale,
                 }),
+            motif: { kind: 'animal', species },
         };
     };
 
@@ -790,6 +797,7 @@ const buriedAnimal =
             half: [(half[0] + 0.1) * scale, (half[1] + 0.1) * scale],
             height: height * scale * (1 - sunk),
             draw: (placement) => addAnimal(context, placement, { species, pose, material, scale, sunk }),
+            motif: { kind: 'animal', species },
         };
     };
 
@@ -952,7 +960,7 @@ export const placePiece = (
     const square = Math.abs(piece.half[0] - piece.half[1]) < 0.05;
     if (context.isOutdoor) context.flatten(expandRect(rectAround(position, half[0], half[1]), 0.4));
     piece.draw({ position, turns: square ? facing : turns, elevation: options.elevation });
-    context.addSight(position, Math.max(...piece.half), piece.tone);
+    context.addSight(position, Math.max(...piece.half), piece.tone, piece.motif);
     return true;
 };
 
@@ -1299,7 +1307,7 @@ export const paintingSubjects: readonly PaintingSubject[] = [
 ];
 
 /** What each subject of a painting stirs in whoever stands before it (see `design/dreamer.ts`). */
-const paintingTones = {
+export const paintingTones = {
     portrait: 'sombre',
     shore: 'nostalgic',
     window: 'nostalgic',
@@ -1352,7 +1360,9 @@ const paintingTones = {
 } as const satisfies Record<PaintingSubject, Tone>;
 
 /** What a painting of `subject` stirs. */
-export const paintingToneOf = (subject: PaintingSubject): Tone => paintingTones[subject];
+/** Marks a painting of `subject` as worth looking at, `radius` across at `position` in the current frame. */
+export const markPainting = (context: ChunkContext, position: Vec2, radius: number, subject: PaintingSubject): void =>
+    context.addSight(position, radius, paintingTones[subject], { kind: 'painting', subject });
 
 /** The subjects of paintings that stir `tone`. */
 export const subjectsOfTone = (tone: Tone): PaintingSubject[] =>
@@ -1435,7 +1445,7 @@ export const hangPainting = (
 
     const [x, , z] = wallFacePoint(side, along, 0, options.turned ? 0.07 : 0.004);
     const turns = turnsToward(options.turned ? [-nx, -nz] : [nx, nz]);
-    if (!options.turned) context.addSight([x, z], options.width / 2, paintingTones[options.subject]);
+    if (!options.turned) markPainting(context, [x, z], options.width / 2, options.subject);
     context.withFrame({ position: [x, z], turns, elevation: 0 }, () => {
         drawPainting(context.mesh, options.subject, options.width, bottom, frame, options.variant);
     });

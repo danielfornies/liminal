@@ -563,6 +563,8 @@ walking is the right one: each is its own dream, and both reach the exit.
 - **What holds the eye** (`world/Gaze.ts`): seconds spent looking at things of each tone, counted once the
   eye has rested on one for `gaze.settleSeconds`, near the middle of the view, close enough and with no wall
   between. A glance counts for nothing.
+- **What it was**: seconds spent looking at each thing, by what it is (its `motif`), for the `kept` things held
+  longest (`dreamer.stared`, below).
 
 Time spent running, standing still and looking fades over `fadeSeconds` of walking, so the dream follows how
 the player walks now (`looked`). Knocks count by how recent they are (`knockRecency`), and blind ways likewise, each for less (`wayRecency`). The seconds spent
@@ -636,11 +638,30 @@ it presses towards an uneasy moment. So even a wing that keeps its own mood show
 Each room keeps both in its record as it is planned (`stranger` and `held`), so it is the same room whenever
 it is built again.
 
+### What you stare at comes back
+
+A thing worth looking at may say what it is (`motif` on its sight, `types/dreamer.ts`): an oddity, a
+painting of a subject (`markPainting`), an animal cast as art, a toned piece of furniture, or a toned thing
+left behind. Held in view, it is counted as itself as well as by its tone (`stare` in `returning.ts`).
+
+The thing held longest lately, once held `returningConfig.least` seconds, may come back into a room not yet
+built, with odds that grow to `odds` as it is held `full` seconds (`returnsAt`). The room keeps it in its
+record (`returns`), and it is set in before the room's oddities (`bringBack`), a little wrong:
+
+- an oddity slips in again;
+- a painting stands on easels in a row, all of that subject;
+- a piece of furniture stands three to five times over in a row;
+- an animal comes back cast in stone or metal, as much bigger than life as the free floor allows;
+- a small thing left behind comes back as big as a person.
+
+It takes only the floor the room left free (`returningConfig.room`), and where it finds none it does not
+come. It is marked as itself, so holding it in view again keeps it coming back.
+
 ### Seeing it
 
 In architect mode the HUD shows what the dream makes of the walk: the moods it leans to and how hard, how it
-turns the places ahead and the one underfoot (tint, odds of an oddity, the tone whose oddities come up more),
-and what it remembers. `?dreamer=fleeing`, `facing`, `wandering` or `lingering` starts the walk as a dreamer
+turns the places ahead and the one underfoot (tint, odds of an oddity, the tone whose oddities come up more,
+what comes back), and what it remembers, with the things stared at longest. `?dreamer=fleeing`, `facing`, `wandering` or `lingering` starts the walk as a dreamer
 who has walked that way a while (`dreamerPresets`), in place of what the save remembers.
 
 ### Knocking doors

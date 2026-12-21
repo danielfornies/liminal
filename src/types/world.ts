@@ -1,5 +1,5 @@
 import type { ArchetypeId } from '../design/archetypes';
-import type { Tone } from './dreamer';
+import type { Motif, Tone } from './dreamer';
 import type { Rect, Vec2, Vec3 } from './geometry';
 import type { Hang, LightBehavior } from './lights';
 import type { Mood, MoodTint } from './moods';
@@ -76,7 +76,8 @@ export type ChunkCoordinates = { x: number; z: number };
  * before there were moods, has none, and its lamps and oddities are as its zone's. `stranger` is how many
  * times its own odds of an oddity the dreamer's walk gave it, and `held` the tone whose oddities came up more
  * for what held their eye (see `strangeningOf` in `design/dreamer.ts`). `tint` is how far the dream coloured
- * it towards a mood of its own (`tintOf`). A room the dream did not turn has none of them.
+ * it towards a mood of its own (`tintOf`). `returns` is a thing the dreamer stared at, come back into it
+ * (`design/returning.ts`). A room the dream did not turn has none of them.
  */
 export type ChunkRecord = {
     zone: ZoneId;
@@ -89,6 +90,7 @@ export type ChunkRecord = {
     stranger?: number;
     held?: Tone;
     tint?: MoodTint;
+    returns?: Motif;
 };
 
 /** A chunk as a hand-made world pins it: always its zone, and as much else of its record as the plan says. */

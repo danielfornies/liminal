@@ -85,15 +85,16 @@ import {
 } from '../construction/props/sculptureProps';
 import { addBench, addLounger, addPlant } from '../construction/props/spaProps';
 import { wallHeadOf } from '../construction/softening';
+import type { PaintingSubject } from '../materials/textures/paintingTexture';
 import { lerp } from '../shared/math';
 import { typedKeys } from '../shared/objects';
 import { hash, SeededRandom } from '../shared/random';
 import { expandRect, rectArea, rectAround, rectContains, rectOf, rectsOverlap } from '../shared/rect';
-import type { Tone } from '../types/dreamer';
+import type { Motif, Tone } from '../types/dreamer';
 import type { PropPlacement, PropPose, QuarterTurns, Rect, Vec2 } from '../types/geometry';
 import { type FloorRegion, type Side, sides, type ZoneId } from '../types/world';
 import { regionContains } from '../world/WorldPhysics';
-import { claimFreeSpot, randomTurns, turnsToward } from './archetypes/recipes';
+import { claimFreeSpot, type FreeSpotOptions, randomTurns, turnsToward } from './archetypes/recipes';
 import {
     addArtwork,
     addTableau,
@@ -1169,21 +1170,38 @@ const wrongScaleAnimal = (context: ChunkContext, random: SeededRandom): boolean 
         });
         return true;
     }
-    const { species, pose } = pickAnimal(random, ['cat', 'hare', 'tortoise', 'owl', 'dog', 'swan', 'carp']);
-    const { half, height } = animalExtent(species, pose);
-    const scale = Math.min(random.range(3, 6), (headroom(context) - 0.3) / height, 3.4 / Math.max(...half));
-    if (scale < 2.2) return false;
+    return giantAnimal(context, random, ['cat', 'hare', 'tortoise', 'owl', 'dog', 'swan', 'carp']);
+};
+
+/**
+ * One of `species`, cast in stone or metal and three to six times its size, where it fits, and no less than
+ * `least` times, on free floor kept `room` clear. `shrinking`, it grows as large as the free floor allows.
+ */
+export const giantAnimal = (
+    context: ChunkContext,
+    random: SeededRandom,
+    species: readonly AnimalSpecies[],
+    { least = 2.2, room = {}, shrinking = false }: { least?: number; room?: FreeSpotOptions; shrinking?: boolean } = {},
+): boolean => {
+    const { species: kind, pose } = pickAnimal(random, species);
+    const { half, height } = animalExtent(kind, pose);
+    const largest = Math.min(random.range(3, 6), (headroom(context) - 0.3) / height, 3.4 / Math.max(...half));
+    if (largest < least) return false;
 
     const turns = randomTurns(random);
-    const position = claimFreeSpot(context, random, halfOf([half[0] * 2 * scale, half[1] * 2 * scale], turns, true));
-    if (!position) return false;
+    for (let scale = largest; scale >= least; scale = shrinking ? scale * 0.8 : 0) {
+        const extent = halfOf([half[0] * 2 * scale, half[1] * 2 * scale], turns, true);
+        const position = claimFreeSpot(context, random, extent, room);
+        if (!position) continue;
 
-    addAnimal(
-        context,
-        { position, turns, pose: { yaw: random.range(-0.4, 0.4) } },
-        { species, pose, material: random.pick(beastMaterials), scale },
-    );
-    return true;
+        addAnimal(
+            context,
+            { position, turns, pose: { yaw: random.range(-0.4, 0.4) } },
+            { species: kind, pose, material: random.pick(beastMaterials), scale },
+        );
+        return true;
+    }
+    return false;
 };
 
 /** Rows of animals sitting, or standing, all turned to a painting on an easel, as an audience. */
@@ -1480,10 +1498,21 @@ const mirrorStatue = (context: ChunkContext, random: SeededRandom): boolean => {
 };
 
 /** Easels in a row, every canvas a different picture, all turned to the same wall. */
-const easels = (context: ChunkContext, random: SeededRandom): boolean => {
+const easels = (context: ChunkContext, random: SeededRandom): boolean => easelRow(context, random);
+
+/**
+ * Two to four easels in a row, each with a painting of `subject`, or of any subject where none is given, on
+ * free floor kept `room` clear.
+ */
+export const easelRow = (
+    context: ChunkContext,
+    random: SeededRandom,
+    subject?: PaintingSubject,
+    room: FreeSpotOptions = { clearance: 0.7 },
+): boolean => {
     const count = random.integer(2, 4);
     const turns = randomTurns(random);
-    const center = claimFreeSpot(context, random, halfOf([count * 1.1, 1.2], turns, false), { clearance: 0.7 });
+    const center = claimFreeSpot(context, random, halfOf([count * 1.1, 1.2], turns, false), room);
     if (!center) return false;
 
     context.withFrame({ position: center, turns }, () => {
@@ -1491,7 +1520,7 @@ const easels = (context: ChunkContext, random: SeededRandom): boolean => {
             addEasel(
                 context,
                 { position: [(easel - (count - 1) / 2) * 1.1, 0], turns: 0, pose: { yaw: random.range(-0.12, 0.12) } },
-                random.pick(paintingSubjects),
+                subject ?? random.pick(paintingSubjects),
             );
     });
     return true;
@@ -1759,15 +1788,42 @@ export const oddityTones = {
  * lesser sight, worth looking at though no seat turns to it, and where it took no floor, as a sky indoors or
  * things adrift in a pool, the middle of the room does.
  */
-const markSight = (context: ChunkContext, tone: Tone, before: { sights: number; lesser: number; taken: number }) => {
+export const markSight = (
+    context: ChunkContext,
+    tone: Tone,
+    motif: Motif,
+    before: { sights: number; lesser: number; taken: number },
+) => {
     const sights = context.sights.slice(before.sights);
     const lesser = context.lesserSights.slice(before.lesser);
-    for (const sight of sights) sight.tone ??= tone;
+    for (const sight of sights) {
+        sight.tone ??= tone;
+        sight.motif ??= motif;
+    }
     // What the oddity brought in is worth a look for what it is there, not for what it would be elsewhere.
-    for (const sight of lesser) sight.tone = tone;
-    if (sights.length || lesser.length || context.addLesserSightOverClaims(before.taken, tone)) return;
+    for (const sight of lesser) {
+        sight.tone = tone;
+        sight.motif ??= motif;
+    }
+    if (sights.length || lesser.length || context.addLesserSightOverClaims(before.taken, tone, motif)) return;
 
-    context.lesserSights.push({ position: [context.size / 2, context.size / 2], radius: 2, tone });
+    context.lesserSights.push({ position: [context.size / 2, context.size / 2], radius: 2, tone, motif });
+};
+
+/** How many sights and lesser sights `context` has marked, and how much floor it has claimed, so far. */
+export const marksSoFar = (context: ChunkContext) => ({
+    sights: context.sights.length,
+    lesser: context.lesserSights.length,
+    taken: context.placement.taken,
+});
+
+/** Lets oddity `id` into the room, marked as worth a look, where it finds room. Returns whether it did. */
+export const letIn = (context: ChunkContext, random: SeededRandom, id: OddityId): boolean => {
+    const before = marksSoFar(context);
+    if (!oddities[id].place(context, random)) return false;
+
+    markSight(context, oddityTones[id], { kind: 'oddity', id }, before);
+    return true;
 };
 
 export const oddityIds = typedKeys(oddities);
@@ -1800,15 +1856,7 @@ const tryOddities = (
         if (!Object.values(weights).some((weight) => (weight ?? 0) > 0)) return;
 
         const id = random.weighted(weights);
-        const before = {
-            sights: context.sights.length,
-            lesser: context.lesserSights.length,
-            taken: context.placement.taken,
-        };
-        if (oddities[id].place(context, random)) {
-            placed.push(id);
-            markSight(context, oddityTones[id], before);
-        }
+        if (letIn(context, random, id)) placed.push(id);
         weights[id] = 0;
     }
 };

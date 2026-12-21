@@ -31,6 +31,7 @@ import {
 } from '../design/journey';
 import { dreamtWingMood, leanedRoomOdds, moodConfig, moodedOdds, roomMood, sameWing, wingMood } from '../design/moods';
 import { type Dream, defaultDream, useDream } from '../design/presets';
+import { returnsAt } from '../design/returning';
 import { chunkStrangeness } from '../design/strangeness';
 import { backOntoBlock, streetEdgeOdds, streetOdds } from '../design/streetGrid';
 import { enclosuresOf, kinship, transitionConfig } from '../design/transitions';
@@ -1093,7 +1094,7 @@ export class WorldLayout {
             ...(deadEnd ? { deadEnd: true as const } : {}),
             ...(finish ? { finish } : {}),
             mood: overrides.mood ?? planned?.mood ?? roomMood(archetype, wing),
-            ...this.dreamtTurns(dreamt),
+            ...this.dreamtTurns(coordinates, dreamt),
         };
     }
 
@@ -1119,16 +1120,25 @@ export class WorldLayout {
     }
 
     /**
-     * How the dream so far turns the strangeness of a new chunk, and how it colours it, as its record keeps
-     * them: nothing where it does not, or where the chunk is not `dreamt` but pinned by a plan or a preview.
+     * How the dream so far turns the strangeness of a new chunk, how it colours it and what it brings back
+     * into it, as its record keeps them: nothing where it does not, or where the chunk is not `dreamt` but pinned by a plan or a preview.
      */
-    private dreamtTurns(dreamt: boolean): Pick<ChunkRecord, 'stranger' | 'held' | 'tint'> {
+    private dreamtTurns(
+        coordinates: ChunkCoordinates,
+        dreamt: boolean,
+    ): Pick<ChunkRecord, 'stranger' | 'held' | 'tint' | 'returns'> {
         if (!dreamt) return {};
 
         const dreamer = this.save.dreamer ?? freshDreamer();
         const { odds, held } = strangeningOf(dreamer);
         const tint = tintOf(leaningOf(dreamer));
-        return { ...(odds === 1 ? {} : { stranger: odds }), ...(held ? { held } : {}), ...(tint ? { tint } : {}) };
+        const returns = returnsAt(this.seed, coordinates, dreamer);
+        return {
+            ...(odds === 1 ? {} : { stranger: odds }),
+            ...(held ? { held } : {}),
+            ...(tint ? { tint } : {}),
+            ...(returns ? { returns } : {}),
+        };
     }
 
     /**

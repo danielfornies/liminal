@@ -11,7 +11,7 @@ import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
 import { offsetRect, rectArea, rectCenter, rectContains, rectsOverlap } from '../shared/rect';
 import type { Beam, ChunkContents, ChunkInfo, ExitPortal } from '../types/chunk';
 import type { Door } from '../types/doors';
-import type { Sight, Tone } from '../types/dreamer';
+import type { Motif, Sight, Tone } from '../types/dreamer';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
 import { type Hang, type LightBehavior, type Spot, steadyLight } from '../types/lights';
 import type { EmitterKind, SoundEmitter } from '../types/samples';
@@ -820,12 +820,16 @@ export class ChunkContext {
         this.emitters.push({ kind, position: this.mesh.toChunk(position) });
     }
 
-    /** Marks something worth looking at, `radius` across, at `position` in the current frame, stirring `tone`. */
-    addSight(position: Vec2, radius: number, tone?: Tone): void {
+    /**
+     * Marks something worth looking at, `radius` across, at `position` in the current frame, stirring `tone`,
+     * and being `motif`, where the dream can bring it back.
+     */
+    addSight(position: Vec2, radius: number, tone?: Tone, motif?: Motif): void {
         this.sights.push({
             position: this.toChunkPoint(position),
             radius: radius * this.mesh.frameScale,
             ...(tone ? { tone } : {}),
+            ...(motif ? { motif } : {}),
         });
     }
 
@@ -833,15 +837,20 @@ export class ChunkContext {
      * Marks something at `position` in the current frame, `radius` across, that may hold the eye and stir
      * `tone`, though no seat turns to it (see {@link lesserSights}).
      */
-    addLesserSight(position: Vec2, radius: number, tone: Tone): void {
-        this.lesserSights.push({ position: this.toChunkPoint(position), radius: radius * this.mesh.frameScale, tone });
+    addLesserSight(position: Vec2, radius: number, tone: Tone, motif?: Motif): void {
+        this.lesserSights.push({
+            position: this.toChunkPoint(position),
+            radius: radius * this.mesh.frameScale,
+            tone,
+            ...(motif ? { motif } : {}),
+        });
     }
 
     /**
-     * Marks the floor claimed since `since` claims were taken as one lesser sight stirring `tone`, round all
-     * of it. Returns whether anything was claimed.
+     * Marks the floor claimed since `since` claims were taken as one lesser sight stirring `tone`, and being
+     * `motif` where it is given, round all of it. Returns whether anything was claimed.
      */
-    addLesserSightOverClaims(since: number, tone: Tone): boolean {
+    addLesserSightOverClaims(since: number, tone: Tone, motif?: Motif): boolean {
         const taken = this.placement.takenSince(since);
         if (!taken.length) return false;
 
@@ -851,6 +860,7 @@ export class ChunkContext {
             position: [(x0 + x1) / 2, (z0 + z1) / 2],
             radius: Math.max(x1 - x0, z1 - z0) / 2,
             tone,
+            ...(motif ? { motif } : {}),
         });
         return true;
     }

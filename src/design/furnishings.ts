@@ -56,12 +56,13 @@ import { addBoxStack, addFilingCabinet, addWaterCooler } from '../construction/p
 import { addPram, addRockingHorse } from '../construction/props/sculptureProps';
 import { addBench, addLounger, addPlant } from '../construction/props/spaProps';
 import { type PropDecayKind, randomPropDecay } from '../construction/sculpt/propDecay';
+import { typedKeys } from '../shared/objects';
 import type { SeededRandom } from '../shared/random';
 import { rectAround } from '../shared/rect';
 import type { Tone } from '../types/dreamer';
 import type { PropPlacement, Rect, Vec2 } from '../types/geometry';
 import type { Side } from '../types/world';
-import { claimAgainstRoomWall, claimFreeSpot } from './archetypes/recipes';
+import { claimAgainstRoomWall, claimFreeSpot, type FreeSpotOptions, randomTurns } from './archetypes/recipes';
 import { againstAWall, placeSeat, turnsToMiddle } from './seating';
 
 /**
@@ -236,11 +237,13 @@ const pieces = {
 
 export type FurnishingId = keyof typeof pieces;
 
+export const furnishingIds = typedKeys(pieces);
+
 /**
  * What the pieces that may hold the eye stir (see `design/dreamer.ts`): a piano or a rocking horse a
  * childhood, a fire warmth, an empty pram or a mannequin dread, a stopped clock or an iron bed sorrow.
  */
-const furnishingTones = {
+export const furnishingTones = {
     clock: 'sombre',
     piano: 'nostalgic',
     mirror: 'sombre',
@@ -278,7 +281,34 @@ const drawPiece = (context: ChunkContext, id: FurnishingId, placement: PropPlace
     pieces[id].draw(context, placement);
     const tones: Partial<Record<FurnishingId, Tone>> = furnishingTones;
     const tone = tones[id];
-    if (tone) context.addLesserSight(placement.position, Math.max(...pieces[id].size) / 2, tone);
+    if (tone)
+        context.addLesserSight(placement.position, Math.max(...pieces[id].size) / 2, tone, { kind: 'furnishing', id });
+};
+
+/**
+ * `count` of `id` side by side in a row, all turned one way, on free floor: one piece of furniture over and
+ * over where it should stand once, kept `room` clear. Returns whether the row found room.
+ */
+export const furnishingRow = (
+    context: ChunkContext,
+    random: SeededRandom,
+    id: FurnishingId,
+    count: number,
+    room: FreeSpotOptions = { clearance: 0.7 },
+): boolean => {
+    const [width, depth] = pieces[id].size;
+    const gap = 0.25;
+    const length = count * width + (count - 1) * gap;
+    const turns = randomTurns(random);
+    const half: Vec2 = turns % 2 ? [depth / 2, length / 2] : [length / 2, depth / 2];
+    const center = claimFreeSpot(context, random, half, room);
+    if (!center) return false;
+
+    context.withFrame({ position: center, turns }, () => {
+        for (let index = 0; index < count; index++)
+            drawPiece(context, id, { position: [(index - (count - 1) / 2) * (width + gap), 0], turns: 0 });
+    });
+    return true;
 };
 
 /**

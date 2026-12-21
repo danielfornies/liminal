@@ -15,6 +15,7 @@ import { musicMoments } from './design/music';
 import { beatPlaceOf } from './design/nightlifeBeat';
 import type { OddityId } from './design/oddities';
 import { type Dream, defaultDream, defaultPreset, stepId } from './design/presets';
+import { stare } from './design/returning';
 import { type Programme, programmeOf, sampleConfig } from './design/samples';
 import { strangenessAt } from './design/strangeness';
 import { isHaunted, pressureOf, type UneaseKind } from './design/unease';
@@ -1275,7 +1276,7 @@ export class App {
 
     /**
      * Remembers how the dream is walked, out in it: running, standing or sitting still, and what holds the
-     * eye among the sights of the chunks around.
+     * eye among the sights of the chunks around, and what it is.
      */
     private watchDreamer(deltaSeconds: number, focus: Vec2): void {
         if (!this.outInTheDream) return;
@@ -1287,11 +1288,13 @@ export class App {
         const { position, rotation } = this.camera;
         const sights = this.streamer.around(focus).flatMap((chunk) => chunk.sights);
         const look = { eye: [position.x, position.z] satisfies Vec2, yaw: rotation.y, pitch: rotation.x };
-        const tone = this.gaze.update(deltaSeconds, look, sights);
-        if (!tone) return;
+        const held = this.gaze.update(deltaSeconds, look, sights);
+        if (!held) return;
 
+        const { tone, motif } = held;
         this.dreamer.looked[tone] = (this.dreamer.looked[tone] ?? 0) + deltaSeconds;
         this.dreamer.beheld[tone] = (this.dreamer.beheld[tone] ?? 0) + deltaSeconds;
+        if (motif) stare(this.dreamer, motif, deltaSeconds);
     }
 
     /** Whether nothing solid stands, at eye height, between two points on the floor plane, short of the second. */

@@ -1,3 +1,8 @@
+import type { AnimalSpecies } from '../construction/props/animals';
+import type { SmallThing } from '../construction/props/smallThings';
+import type { FurnishingId } from '../design/furnishings';
+import type { OddityId } from '../design/oddities';
+import type { PaintingSubject } from '../materials/textures/paintingTexture';
 import type { Vec2 } from './geometry';
 
 export const knockAnswers = ['opened', 'passed'] as const;
@@ -22,15 +27,31 @@ export const tones = ['nostalgic', 'tender', 'wondrous', 'sombre', 'dreadful'] a
 export type Tone = (typeof tones)[number];
 
 /**
- * Something in a room worth looking at, such as a statue or a painting, `radius` across at `position` on the
- * floor plane: a seat may face it, and, where it has a `tone`, holding it in view stirs the dream.
+ * What a thing worth looking at is, so the dream can bring it back (see `design/returning.ts`): an oddity, a
+ * painting of a subject, a piece of furniture, an animal cast in stone or bronze, or a small thing left behind.
  */
-export type Sight = { position: Vec2; radius: number; tone?: Tone };
+export type Motif =
+    | { kind: 'oddity'; id: OddityId }
+    | { kind: 'painting'; subject: PaintingSubject }
+    | { kind: 'furnishing'; id: FurnishingId }
+    | { kind: 'animal'; species: AnimalSpecies }
+    | { kind: 'thing'; id: SmallThing };
+
+/** A motif held in view, and for how many seconds, fading as the walk goes on. */
+export type Stare = { motif: Motif; seconds: number };
+
+/**
+ * Something in a room worth looking at, such as a statue or a painting, `radius` across at `position` on the
+ * floor plane: a seat may face it, and, where it has a `tone`, holding it in view stirs the dream. Its `motif`
+ * is what it is, where the dream can bring it back.
+ */
+export type Sight = { position: Vec2; radius: number; tone?: Tone; motif?: Motif };
 
 /**
  * What the dream remembers of how it has been walked, kept in the save. `knocks` are the doors that knocked,
  * in the order they were answered (see `design/knocking.ts`), and `ways` the dead ends met, strayed down or
- * walked past, likewise (see `design/wandering.ts`). `looked` is how long the dreamer has held
+ * walked past, likewise (see `design/wandering.ts`). `stared` is how long they held the things they looked at
+ * longest in view, fading likewise, for the dream to bring them back. `looked` is how long the dreamer has held
  * things of each tone in view, and `rushing` and `lingering` how long they have run, and stood or sat still,
  * all in seconds that fade as the walk goes on (see `design/dreamer.ts`). `beheld` is how long they held
  * things of each tone in view over the whole walk, in seconds that never fade.
@@ -38,6 +59,7 @@ export type Sight = { position: Vec2; radius: number; tone?: Tone };
 export type Dreamer = {
     knocks: Knock[];
     ways: Way[];
+    stared: Stare[];
     looked: Partial<Record<Tone, number>>;
     beheld: Partial<Record<Tone, number>>;
     rushing: number;

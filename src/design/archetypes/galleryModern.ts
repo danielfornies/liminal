@@ -26,8 +26,8 @@ import {
     classicSubjects,
     hangPainting,
     hangPaintings,
+    markPainting,
     paintingSubjects,
-    paintingToneOf,
     surrealSubjects,
 } from '../artworks';
 import type { Archetype } from './archetype';
@@ -237,7 +237,7 @@ const cabinetEnfilade: Archetype = {
             context.withFrame({ position: frame.point(along, across), turns }, () =>
                 drawPainting(context.mesh, subject, width, bottom, random.pick(['gold', 'teak'] as const)),
             );
-            context.addSight(frame.point(along, across), width / 2, paintingToneOf(subject));
+            markPainting(context, frame.point(along, across), width / 2, subject);
         };
         const face = 0.074;
         for (let cabinet = 0; cabinet < 3; cabinet++) {
