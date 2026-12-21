@@ -221,7 +221,7 @@ levels:
   and sprinkler lines.
 - `slides.ts`: a straight slide down from a landing, its bed between low walls. Its floor is too slick to
   stand on (`addSlideFloor`): whoever steps onto it slides down to its foot, faster the steeper it is.
-- `rotunda.ts`: round rooms with gaps facing the chunk's openings, and domes with an oculus.
+- `rotunda.ts`: round rooms, or polygons of `sides` faces, with gaps facing the chunk's openings, and domes with an oculus.
 - `pool.ts`: pools sunk in the floor, square or round. A room may ask for a pool of another shape
   (`shape`, drawn in `poolShapes.ts`), always inside the rect it gives. Half the time it is a box, its
   corners rounded a little or a lot, or one corner left out as deck so the water turns an L. Otherwise it
@@ -366,8 +366,8 @@ Caves are hollowed out instead (`carveCave`, `elements/caveHollow.ts`):
   gap) with ragged tops and a collider for each standing bay, `addRuinArch` and `addRuinPier` stand alone,
   and `addFallenMasonry` strews what fell. A room claims floor bay by bay, so a trail through it becomes a
   breach.
-- The dead are in `props/catacombProps.ts` (candles, skulls, stacked bones, sarcophagi, ossuary arches and
-  chandeliers) and the graveyard in `props/graveProps.ts` (headstones, monuments, iron fences, yews, a
+- The dead are in `props/catacombProps.ts` (candles, skulls, stacked bones, loculi banks and arcosolia in relief,
+  sarcophagi, ossuary arches and chandeliers) and the graveyard in `props/graveProps.ts` (headstones, monuments, iron fences, yews, a
   lych-gate, mausoleums, pews). A catacomb burns at most 11 candles a chunk (`candleBurns`, in
   `design/archetypes/catacombKit.ts`), so its fire lights stay inside the budget.
 - An open grave and a family vault's pit are floor holes: a full-height collider closes each, so the pit floor

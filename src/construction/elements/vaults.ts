@@ -429,3 +429,115 @@ export const addDropCeiling = (context: ChunkContext, rect: Rect, height: number
         ['top'],
     );
 };
+
+export type CrossVaultOptions = {
+    /** Height of the capitals the vaults spring from. */
+    spring: number;
+    material: MaterialKey;
+    /** The stone of the ribs: the transverse arches both ways and the groins across each bay. */
+    rib: MaterialKey;
+    /** Bays across the chunk. The piers stand between them, so the chunk's edges run through the middle of bays. */
+    bays?: number;
+};
+
+/** The rib's thickness in metres. */
+const ribRadius = 0.09;
+
+/** The height under a groin vault at `[x, z]`: the higher of the two barrel vaults that cross there. */
+const crossVaultHeight = (size: number, bays: number, spring: number) => {
+    const pitch = size / bays;
+    const radius = pitch / 2;
+    const rise = (along: number): number => {
+        const offset = ((((along + radius) % pitch) + pitch) % pitch) - radius;
+        return Math.sqrt(Math.max(0, radius * radius - offset * offset));
+    };
+    return (x: number, z: number): number => spring + Math.max(rise(x), rise(z));
+};
+
+/** Ribs along every line of piers, both ways, and along the two groins of every bay, as far as they lie in the chunk. */
+const addCrossVaultRibs = (
+    context: ChunkContext,
+    height: (x: number, z: number) => number,
+    options: Required<CrossVaultOptions>,
+): void => {
+    const { size, mesh } = context;
+    const pitch = size / options.bays;
+    const radius = pitch / 2;
+    const rib = (from: Vec2, to: Vec2, segments: number) => {
+        for (let segment = 0; segment < segments; segment++) {
+            const [p, q] = [segment / segments, (segment + 1) / segments].map((t): Vec3 => {
+                const [x, z] = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+                return [x, height(x, z) - ribRadius * 0.6, z];
+            });
+            mesh.tube(options.rib, p, q, ribRadius, 5);
+        }
+    };
+    for (let index = 0; index < options.bays; index++) {
+        const line = radius + index * pitch;
+        rib([line, 0], [line, size], options.bays * 16);
+        rib([0, line], [size, line], options.bays * 16);
+    }
+    for (let i = 0; i <= options.bays; i++)
+        for (let j = 0; j <= options.bays; j++)
+            for (const slant of [1, -1]) {
+                const centre: Vec2 = [i * pitch, j * pitch];
+                const from: Vec2 = [centre[0] - radius, centre[1] - slant * radius];
+                const to: Vec2 = [centre[0] + radius, centre[1] + slant * radius];
+                const [t0, t1] = clipToChunk(from, to, size);
+                if (t1 - t0 < 0.05) continue;
+
+                const at = (t: number): Vec2 => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+                rib(at(t0), at(t1), 12);
+            }
+};
+
+/**
+ * A crypt's ceiling: groin vaults over a square grid of bays, each the crossing of two round barrel vaults,
+ * with a rib along every line of piers and along every groin. The chunk's edges pass through the crowns of
+ * bays, so the vaults run on unbroken into a neighbour built alike. Returns where the piers stand, which the
+ * caller builds, and the height of the crowns.
+ */
+export const addCrossVaults = (context: ChunkContext, given: CrossVaultOptions): { piers: Vec2[]; crown: number } => {
+    const { size } = context;
+    const options = { bays: 3, ...given };
+    const pitch = size / options.bays;
+    const height = crossVaultHeight(size, options.bays, options.spring);
+    const cells = options.bays * 8;
+    const step = size / cells;
+    const slope = (x: number, z: number): Vec3 => {
+        const e = step / 2;
+        const dx = (height(x + e, z) - height(x - e, z)) / (2 * e);
+        const dz = (height(x, z + e) - height(x, z - e)) / (2 * e);
+        const length = Math.hypot(dx, 1, dz);
+        return [dx / length, -1 / length, dz / length];
+    };
+    for (let i = 0; i < cells; i++)
+        for (let j = 0; j < cells; j++) {
+            const spots: Vec2[] = [
+                [i * step, j * step],
+                [(i + 1) * step, j * step],
+                [(i + 1) * step, (j + 1) * step],
+                [i * step, (j + 1) * step],
+            ];
+            const [a, b, c, d] = spots.map(([x, z]): Vec3 => [x, height(x, z), z]);
+            const [na, nb, nc, nd] = spots.map(([x, z]) => slope(x, z));
+            context.mesh.smoothQuad(options.material, [a, b, c, d], [na, nb, nc, nd]);
+        }
+    addCrossVaultRibs(context, height, options);
+    const lines = Array.from({ length: options.bays }, (_, index) => pitch / 2 + index * pitch);
+    return { piers: lines.flatMap((x) => lines.map((z): Vec2 => [x, z])), crown: options.spring + pitch / 2 };
+};
+
+/** The part of the line from `from` to `to`, as fractions of it, that lies inside the chunk. */
+const clipToChunk = (from: Vec2, to: Vec2, size: number): Vec2 => {
+    let [low, high] = [0, 1];
+    for (const axis of [0, 1] as const) {
+        const delta = to[axis] - from[axis];
+        if (Math.abs(delta) < 1e-9) continue;
+
+        const [a, b] = [(0 - from[axis]) / delta, (size - from[axis]) / delta];
+        low = Math.max(low, Math.min(a, b));
+        high = Math.min(high, Math.max(a, b));
+    }
+    return [low, high];
+};

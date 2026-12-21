@@ -12,6 +12,8 @@ export const circlePoints = (center: Vec2, radius: number, segments: number): Ve
 
 export type RoundRoomOptions = {
     radius: number;
+    /** A regular polygon of this many sides in place of a circle: `radius` to its corners, a face squarely to each edge. */
+    sides?: number;
     /** Where the round wall stops: under a dome, or at the ceiling. */
     height: number;
     thickness?: number;
@@ -24,13 +26,48 @@ export type RoundRoomOptions = {
 /** A gap in a round room's wall: the angles it spans and how high it reaches. */
 export type RoundRoomGap = { side: Side; from: number; to: number; height: number };
 
-/** The angle of the point on the circle reached by walking in from `side` at `along`. */
-const angleAt = (context: ChunkContext, side: Side, along: number, radius: number): number => {
+/** How far outside the polygon of `sides` faces and `apothem`, set squarely to the axes about `centre`, `point` lies. */
+const outsidePolygon = (point: Vec2, centre: Vec2, sides: number, apothem: number): number => {
+    let farthest = Number.NEGATIVE_INFINITY;
+    for (let face = 0; face < sides; face++) {
+        const angle = (face / sides) * Math.PI * 2;
+        const reach = (point[0] - centre[0]) * Math.cos(angle) + (point[1] - centre[1]) * Math.sin(angle);
+        farthest = Math.max(farthest, reach);
+    }
+    return farthest - apothem;
+};
+
+/** The point of a round room's wall at `angle` about its middle: on the circle, or on the polygon in its place. */
+const wallPoint = (centre: Vec2, options: RoundRoomOptions, angle: number): Vec2 => {
+    let radius = options.radius;
+    if (options.sides) {
+        const step = (Math.PI * 2) / options.sides;
+        const face = Math.round(angle / step) * step;
+        radius = (options.radius * Math.cos(step / 2)) / Math.cos(angle - face);
+    }
+    return [centre[0] + Math.cos(angle) * radius, centre[1] + Math.sin(angle) * radius];
+};
+
+/** The angle of the point on the wall reached by walking in from `side` at `along`. */
+const angleAt = (context: ChunkContext, side: Side, along: number, options: RoundRoomOptions): number => {
     const middle = context.size / 2;
     const [nx, , nz] = wallFaceNormal(side);
     const offset = along - middle;
-    const depth = Math.sqrt(Math.max(0, radius * radius - offset * offset));
-    const [x, z] = nx ? [middle - nx * depth, middle + offset] : [middle + offset, middle - nz * depth];
+    const at = (depth: number): Vec2 =>
+        nx ? [middle - nx * depth, middle + offset] : [middle + offset, middle - nz * depth];
+    if (options.sides) {
+        const apothem = options.radius * Math.cos(Math.PI / options.sides);
+        let [near, far]: Vec2 = [0, context.size];
+        for (let refine = 0; refine < 30; refine++) {
+            const halfway = (near + far) / 2;
+            if (outsidePolygon(at(halfway), [middle, middle], options.sides, apothem) < 0) near = halfway;
+            else far = halfway;
+        }
+        const [x, z] = at(near);
+        return Math.atan2(z - middle, x - middle);
+    }
+    const depth = Math.sqrt(Math.max(0, options.radius * options.radius - offset * offset));
+    const [x, z] = at(depth);
     return Math.atan2(z - middle, x - middle);
 };
 
@@ -78,7 +115,7 @@ export const addRoundRoom = (context: ChunkContext, options: RoundRoomOptions): 
         const clamped: Vec2 = [Math.max(span[0], reach[0]), Math.min(span[1], reach[1])];
         if (clamped[1] - clamped[0] < 1) continue;
         const height = Math.min(edgeOpeningHeight(context, side), options.height - 0.4);
-        const [first, second] = clamped.map((along) => angleAt(context, side, along, radius));
+        const [first, second] = clamped.map((along) => angleAt(context, side, along, options));
         const turn = Math.atan2(Math.sin(second - first), Math.cos(second - first));
         gaps.push({ side, from: Math.min(first, first + turn), to: Math.max(first, first + turn), height });
     }
@@ -122,8 +159,16 @@ const addCurvedWall = (context: ChunkContext, gaps: readonly RoundRoomGap[], opt
         wainscot: options.wainscot,
         smooth: true,
     };
-    const arcOf = (from: number, to: number) =>
-        arcPath(center, options.radius, from, to, Math.max(2, Math.ceil((to - from) / (Math.PI / 24))));
+    const arcOf = (from: number, to: number): Vec2[] => {
+        if (!options.sides)
+            return arcPath(center, options.radius, from, to, Math.max(2, Math.ceil((to - from) / (Math.PI / 24))));
+
+        const step = (Math.PI * 2) / options.sides;
+        const corners: number[] = [];
+        for (let corner = Math.ceil((from - step / 2) / step); (corner + 0.5) * step < to; corner++)
+            if ((corner + 0.5) * step > from + 1e-6) corners.push((corner + 0.5) * step);
+        return [from, ...corners, to].map((angle) => wallPoint(center, options, angle));
+    };
     const sorted = [...gaps].sort((a, b) => a.from - b.from);
     if (!sorted.length) {
         addPathWall(context, arcOf(0, Math.PI * 2), { ...wall, closed: false });

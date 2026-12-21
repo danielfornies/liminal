@@ -416,3 +416,77 @@ export const addCandelabra = (context: ChunkContext, placement: PropPlacement, l
         }
         context.addCircleCollider([0, 0], 0.16);
     });
+
+/** The rows of a loculi bank, each a hand's breadth taller than a body is deep. */
+const loculusTier = 0.42;
+
+/**
+ * A bank of loculi in relief on the wall behind it: tiers of long shelf-niches one over another, each framed
+ * by lips of stone, some sealed with a slab and some open on a skull and bones. Faces +z, `length` along x.
+ */
+export const addLoculiBank = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    length: number,
+    options: { tiers: number; sealed: number },
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const half = length / 2;
+        const lip = 0.06;
+        const proud = 0.06;
+        for (let tier = 0; tier < options.tiers; tier++) {
+            const floor = 0.2 + tier * (loculusTier + lip);
+            mesh.box('cryptStone', [-half, floor - lip, 0], [half, floor, proud]);
+            const sealed = random.chance(options.sealed);
+            if (sealed) {
+                mesh.roundedBox(
+                    'cryptStone',
+                    [-half + 0.06, floor, 0.01],
+                    [half - 0.06, floor + loculusTier, 0.045],
+                    0.01,
+                    1,
+                );
+                continue;
+            }
+            mesh.box('inkBlack', [-half + 0.06, floor, 0], [half - 0.06, floor + loculusTier, 0.012]);
+            if (!random.chance(0.6)) continue;
+
+            const at = random.range(-half + 0.35, half - 0.35);
+            drawSkull(mesh, [at, floor, 0.045], random.range(-0.5, 0.5) + Math.PI, 0.9, random.range(-0.3, 0));
+            drawLongBone(mesh, [at - 0.5, floor + 0.015, 0.035], [at - 0.15, floor + 0.015, 0.05]);
+        }
+        const top = 0.2 + options.tiers * (loculusTier + lip);
+        mesh.box('cryptStone', [-half, top - lip, 0], [half, top, proud]);
+        for (const side of [-1, 1])
+            mesh.box('cryptStone', [side * half - 0.03, 0.2 - lip, 0], [side * half + 0.03, top, proud]);
+    });
+
+/**
+ * An arcosolium in relief: a tomb trough set against the wall under a round arch, the dark of its lunette
+ * above the lid. Faces +z, `width` along x between its pilasters.
+ */
+export const addArcosolium = (context: ChunkContext, placement: PropPlacement, width: number): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        const half = width / 2;
+        const [trough, spring] = [0.85, 1.5];
+        mesh.roundedBox('cryptStone', [-half, 0, 0], [half, trough, 0.62], 0.02, 1);
+        mesh.roundedBox('cryptStone', [-half - 0.04, trough, 0], [half + 0.04, trough + 0.08, 0.66], 0.02, 1);
+        mesh.box('inkBlack', [-half, trough + 0.08, 0], [half, spring, 0.014]);
+        mesh.ellipsoid('inkBlack', [0, spring, 0.007], [half, half * 0.9, 0.007], [0, 0, 1], 0, 10);
+        for (const [from, to] of [
+            [-half - 0.07, -half],
+            [half, half + 0.07],
+        ])
+            mesh.box('cryptStone', [from, 0, 0], [to, spring, 0.12]);
+        const steps = 10;
+        for (let step = 0; step < steps; step++) {
+            const [from, to] = [step, step + 1].map((at): Vec3 => {
+                const angle = Math.PI - (at / steps) * Math.PI;
+                return [Math.cos(angle) * (half + 0.035), spring + Math.sin(angle) * half * 0.9, 0.06];
+            });
+            mesh.tube('cryptStone', from, to, 0.05, 5);
+        }
+        context.addBoxCollider({ x0: -half - 0.04, z0: 0, x1: half + 0.04, z1: 0.66 });
+    });

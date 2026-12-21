@@ -186,10 +186,11 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
   - The nave is an aisled hall between pointed arcades, with pews, grave slabs, a font and sometimes a pulpit.
   - The crossing lifts a lantern high over an effigy tomb or a font. The choir has facing oak stalls, and a
     high altar on a step before a gilt screen and a rose window.
-  - The chantry chapels are altar bays behind low oak screens with votive candles. The chapter house is a
-    vaulted ring of seats.
-  - The cloister walks round a mossy garth with a well, and the crypt is a low undercroft of stout piers and
-    tombs. The bell tower is a spiral stair up to a bell frame.
+  - The chantry chapels are altar bays behind low oak screens with votive candles. The chapter house is an
+    octagon with a window of three lancets in every face, ribs fanning from one pier, and stone seats round it.
+  - The cloister walks round a mossy garth with a well, and the crypt is an undercroft of groin vaults ribbed
+    over squat piers on a square grid, running on past the walls into the next crypt (`addCrossVaults`, in
+    `construction/elements/vaults.ts`). The bell tower is a spiral stair up to a bell frame.
   - The ruined nave stands open to the sky, its piers whole, broken or gone, among rubble, moss and ivy. The
     burnt chapel holds charred pews, fallen beams and embers.
 - **Golden Spires** (`celestial.ts`, family `heaven`): white marble and gold that climbs storey over storey into
@@ -197,7 +198,8 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
   - The hall of golden trees has white-trunked, gilt-limbed trees under a glowing vault, on a floor inlaid
     with gold rings.
   - The spire stair winds up round a column of gold light.
-  - The sanctuary is a ring of slender piers with one beam falling on a golden altar.
+  - The sanctuary is a round hall under a dome on a drum, open at the oculus to one beam that falls on a golden
+    altar, a ring of slender piers under a ring beam round it.
   - The blossom garden has white blossom trees on marble. The reliquary is a small gold chamber with a casket
     under a beam, between gilt screens.
 - **Flower Hills** (`heavenFields.ts`, zone `meadow`, family `heaven`): rolling hills in flower under a pink
@@ -234,10 +236,14 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
     gate in the clouds is a white arch across the round terrace, facing the first way in, under a rainbow.
 - **Catacombs** (`catacombs.ts`, `catacombHalls.ts`, families `sacred` and `underworld`): low galleries cut in
   soft rock under the church, sinking a storey for every room in, lit by candles that are mostly out.
-  - Burial galleries are niche on niche from floor to vault, some sealed with a scratched slab, some open on
-    bones. A maze of galleries is so narrow the walls brush both shoulders.
+  - Burial galleries are cut as the Romans cut them (`catacombGalleries.ts`): passages about a metre and a
+    half wide that bend and branch on the slant, their walls banks of loculi in relief (`addLoculiBank`), some
+    sealed with a slab, some open on bones. Cubicula, square chambers of three metres, open off them with no
+    door, arcosolia round their walls (`addArcosolium`) or a tomb along one. A branch ends in a cubiculum or
+    a bricked-up niche. A maze of galleries is the same with the walls brushing both shoulders.
   - An ossuary chapel has bone arches on piers of skulls and a chandelier of bones. A hall of effigies holds
-    stone coffins in rows, one lid pushed ajar, and mourners in stone at the walls.
+    stone coffins in rows under groin vaults on squat piers, one lid pushed ajar, and mourners in stone at the
+    walls.
   - A flooded crypt lies under black water but for a deck along the walls. A well of bones is a shaft walled
     in skulls, its stair winding down to the galleries below.
 - **Old Cemetery** (`cemetery.ts`, `abbey.ts`, family `sacred`): graves on rolling ground at dusk in the mist,

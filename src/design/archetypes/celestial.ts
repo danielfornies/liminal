@@ -1,4 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { addDome, addDomeRibs, addRoundRoom, openCeilingOverCircle } from '../../construction/elements/rotunda';
 import { addClusteredPier } from '../../construction/elements/sacred';
 import {
     addBlossomTree,
@@ -9,6 +10,7 @@ import {
     addReliquary,
 } from '../../construction/props/sacredProps';
 import { rectAround } from '../../shared/rect';
+import type { Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { Archetype } from './archetype';
 import { buildSpiralHall } from './levels';
@@ -79,46 +81,72 @@ const spireStair: Archetype = {
 };
 
 /**
- * A sanctuary: a ring of slender white piers round a golden altar, one beam of light falling on it from the
- * vault and gold rings inlaid in the floor about it.
+ * A sanctuary: a round hall under a coffered dome of gold-ribbed vault on a drum, open at the oculus to one
+ * beam of light that falls on the golden altar, a ring of slender white piers round it under a ring beam, and
+ * gold rings inlaid in the floor.
  */
 const sanctuary: Archetype = {
     zone: 'celestial',
     label: 'Sanctuary',
     weight: 1.3,
+    takesStairs: false,
+    holdsOddities: false,
     build: (context) => {
         const { random, size, placement } = context;
-        context.raiseCeiling(random.pick([10, 12]));
+        context.raiseCeiling(random.pick([8, 9]));
+        const ceiling = context.ceilingHeight;
         const middle = size / 2;
-        inlayRings(
-            context,
-            [middle, middle],
-            [
-                [1.6, 1.75],
-                [3.4, 3.55],
-                [4.9, 5],
-            ],
+        const centre: Vec2 = [middle, middle];
+        inlayRings(context, centre, [
+            [1.6, 1.75],
+            [3.4, 3.55],
+            [4.9, 5],
+        ]);
+        const radius = 7.4;
+        addRoundRoom(context, { radius, height: ceiling, inner: 'spireMarble' });
+        const rise = random.range(4.6, 5.6);
+        const oculus = random.range(1.3, 1.8);
+        const collarTop = ceiling + rise + 1.2;
+        openCeilingOverCircle(context, radius + 0.2, ceiling);
+        addDome(context, centre, radius - 0.2, [ceiling, rise], {
+            oculus,
+            collarTop,
+            rings: 10,
+            material: 'spireVault',
+        });
+        context.withDetail('domeRibs', () =>
+            addDomeRibs(context, centre, radius - 0.2, [ceiling, rise], {
+                oculus,
+                meridians: 16,
+                hoops: 3,
+                material: 'spireGold',
+            }),
         );
+        context.mesh.torus('spireGold', [middle, ceiling + 0.03, middle], radius - 0.22, 0.1, { axis: 'y' });
+        context.mesh.disc('sky', centre, [0, oculus], collarTop, 'down');
+        context.addDaylight(rectAround(centre, 2.4), collarTop - 1);
         const frame = axisFrame(preferredAxis(context));
         const altar = frame.rect([middle - 1.4, middle + 1.4], [middle - 0.8, middle + 0.8]);
         if (placement.claim(altar))
             addGoldenAltar(context, { position: [middle, middle], turns: frame.facingAcross(1) }, 2.2);
-        context.addBeam(rectAround([middle, middle], 0.9), context.ceilingHeight, 'spireShaft');
-        context.addLight([middle, context.ceilingHeight - 0.6, middle], {
+        context.addBeam(rectAround([middle, middle], 0.9), collarTop - 0.3, 'spireShaft');
+        context.addLight([middle, ceiling - 0.6, middle], {
             color: 0xfff0c0,
             candela: 14,
             fill: true,
             behavior: steadyLight,
         });
+        const ringRadius = 4.2;
         for (let pier = 0; pier < 8; pier++) {
             const angle = (pier / 8) * Math.PI * 2;
-            addClusteredPier(context, [middle + Math.cos(angle) * 4.2, middle + Math.sin(angle) * 4.2], {
-                height: context.ceilingHeight - 0.4,
+            addClusteredPier(context, [middle + Math.cos(angle) * ringRadius, middle + Math.sin(angle) * ringRadius], {
+                height: ceiling - 0.4,
                 radius: 0.3,
                 material: 'spireMarble',
                 capital: 'spireGold',
             });
         }
+        context.mesh.torus('spireMarble', [middle, ceiling - 0.25, middle], ringRadius, 0.18, { axis: 'y' });
     },
 };
 

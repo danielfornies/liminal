@@ -1,5 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { archHead, extrudeOutline } from '../../construction/elements/facadeSite';
 import { addLeafClump } from '../../construction/elements/nature';
+import { addRoundRoom, type RoundRoomGap } from '../../construction/elements/rotunda';
 import {
     addArchRib,
     addClusteredPier,
@@ -8,7 +10,7 @@ import {
     addRoseWindow,
 } from '../../construction/elements/sacred';
 import { addSkylight } from '../../construction/elements/structure';
-import { addDropCeiling } from '../../construction/elements/vaults';
+import { addCrossVaults } from '../../construction/elements/vaults';
 import { addGrassTuft, addMossCushion } from '../../construction/props/groundCover';
 import {
     addAltar,
@@ -26,9 +28,11 @@ import {
     addVotiveRack,
     addWell,
 } from '../../construction/props/sacredProps';
+import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround, rectOf, subtractRects } from '../../shared/rect';
-import type { Rect, Vec2 } from '../../types/geometry';
+import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
+import { facingAlong } from '../seating';
 import type { Archetype } from './archetype';
 import { cathedralRuinArchetypes } from './cathedralRuins';
 import { alongSolidWalls, scatter } from './grandKit';
@@ -269,45 +273,100 @@ const chapels: Archetype = {
 const vaultHeight = (distance: number): number =>
     13 + 9 * Math.sqrt(Math.max(0, 1 - (1 - Math.min(1, distance / 4.5)) ** 2));
 
+/** Whether `angle` falls within `margin` of one of a round room's `gaps`, however the angles wrap. */
+const inGap = (gaps: readonly RoundRoomGap[], angle: number, margin: number): boolean =>
+    gaps.some((gap) => {
+        const middle = (gap.from + gap.to) / 2;
+        const offset = Math.atan2(Math.sin(angle - middle), Math.cos(angle - middle));
+        return Math.abs(offset) <= (gap.to - gap.from) / 2 + margin;
+    });
+
+/** Three pointed lancets of coloured glass in a chapter house's face from `a` to `b`, from the sill up to their heads. */
+const addFaceLancets = (context: ChunkContext, [a, b]: [Vec2, Vec2], glass: MaterialKey, stone: MaterialKey): void => {
+    const { mesh } = context;
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const yaw = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
+    const [sill, springing, half] = [4.6, 11, 0.5];
+    mesh.withFrame({ position: a, turns: 0, pose: { yaw } }, () => {
+        for (const lancet of [-1, 0, 1]) {
+            const middle = length / 2 + lancet * 1.5;
+            const head = archHead('pointed', [middle - half, middle + half], springing, 8);
+            extrudeOutline(mesh, glass, [[middle - half, sill], ...head, [middle + half, sill]], [-0.24, 0.24]);
+            extrudeOutline(
+                mesh,
+                stone,
+                [
+                    [middle - half - 0.14, sill - 0.14],
+                    ...archHead('pointed', [middle - half - 0.14, middle + half + 0.14], springing, 8),
+                    [middle + half + 0.14, sill - 0.14],
+                ],
+                [-0.3, 0.3],
+            );
+        }
+    });
+};
+
 /**
- * A chapter house: a round of vault on a single clustered pier, eight ribs fanning from its capital to the
- * walls, stone benches along them where the chapter sat, and in the floor a ring of paving. Coloured light
- * comes through the windows, and a candle crown hangs low.
+ * A chapter house: an octagon of walls with a window of three lancets in every face, a single clustered
+ * pier in the middle, eight ribs fanning from its capital to the corners and eight more to the faces, stone
+ * benches along the faces where the chapter sat, and in the floor a ring of paving. Coloured light comes
+ * through the windows, and a candle crown hangs low.
  */
 const chapterHouse: Archetype = {
     zone: 'cathedral',
     label: 'Chapter house',
     weight: 1,
+    takesStairs: false,
     build: (context) => {
         const { random, size, mesh } = context;
         const middle = size / 2;
+        const centre: Vec2 = [middle, middle];
         const stone = context.info.zone.materials.wallLower;
-        const capital = 15;
-        context.placement.reserve(rectAround([middle, middle], 1.4));
-        addClusteredPier(context, [middle, middle], { height: capital, radius: 0.95, material: stone });
-        for (let rib = 0; rib < 8; rib++) {
-            const angle = (rib / 8) * Math.PI * 2 + Math.PI / 8;
+        const [capital, radius] = [15, 7.6];
+        const apothem = radius * Math.cos(Math.PI / 8);
+        const gaps = addRoundRoom(context, { radius, sides: 8, height: 16, material: stone });
+        context.placement.reserve(rectAround(centre, 1.4));
+        addClusteredPier(context, centre, { height: capital, radius: 0.95, material: stone });
+        for (let rib = 0; rib < 16; rib++) {
+            const toCorner = rib % 2 === 0;
+            const angle = (rib / 16) * Math.PI * 2 + Math.PI / 8;
             const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-            const toWall = Math.max(Math.abs(cos), Math.abs(sin));
-            const reach = middle / toWall - 0.4;
-            const points = Array.from({ length: 13 }, (_, step) => {
-                const radius = 0.9 + ((reach - 0.9) * step) / 12;
-                const blend = Math.min(1, Math.max(0, (radius - 0.9) / 2.6));
-                const height = capital * (1 - blend) + (vaultHeight(middle - radius * toWall) - 0.35) * blend;
-                return [middle + cos * radius, height, middle + sin * radius] as const;
+            const reach = (toCorner ? radius : apothem) - 0.2;
+            const wallGap = (at: number) => (toCorner ? (reach + 0.2 - at) * Math.cos(Math.PI / 8) : reach + 0.2 - at);
+            const points = Array.from({ length: 13 }, (_, step): Vec3 => {
+                const at = 0.9 + ((reach - 0.9) * step) / 12;
+                const blend = Math.min(1, Math.max(0, (at - 0.9) / 2.6));
+                const height = capital * (1 - blend) + (vaultHeight(wallGap(at)) - 0.35) * blend;
+                return [middle + cos * at, height, middle + sin * at];
             });
             for (let step = 0; step + 1 < points.length; step++)
-                mesh.tube(stone, [...points[step]], [...points[step + 1]], 0.16, 6);
+                mesh.tube(stone, points[step], points[step + 1], toCorner ? 0.16 : 0.1, 6);
         }
-        mesh.disc('ledger', [middle, middle], [1.4, 4.2], 0.012);
-        mesh.disc('gothicSoot', [middle, middle], [3.9, 4.2], 0.015);
-        alongSolidWalls(context, 3.1, [3, 0.9], (position, turns) =>
-            context.withFrame({ position, turns }, () => {
-                mesh.box(stone, [-1.5, 0, -0.45], [1.5, 0.5, 0.45]);
-                mesh.box(stone, [-1.5, 0.5, -0.45], [1.5, 1.2, -0.3]);
-                context.addBoxCollider({ x0: -1.5, z0: -0.45, x1: 1.5, z1: 0.45 }, { top: 1.2 });
-            }),
-        );
+        mesh.disc('ledger', centre, [1.4, 4.2], 0.012);
+        mesh.disc('gothicSoot', centre, [3.9, 4.2], 0.015);
+        for (let face = 0; face < 8; face++) {
+            const angle = (face / 8) * Math.PI * 2;
+            if (inGap(gaps, angle, Math.PI / 8)) continue;
+
+            const corners = [angle - Math.PI / 8, angle + Math.PI / 8].map(
+                (at): Vec2 => [middle + Math.cos(at) * radius, middle + Math.sin(at) * radius],
+            );
+            addFaceLancets(context, [corners[0], corners[1]], random.pick(windowGlasses), stone);
+            context.withFrame(
+                {
+                    position: [
+                        middle + Math.cos(angle) * (apothem - 0.75),
+                        middle + Math.sin(angle) * (apothem - 0.75),
+                    ],
+                    ...facingAlong([-Math.cos(angle), -Math.sin(angle)]),
+                },
+                () => {
+                    mesh.box(stone, [-2, 0, -0.3], [2, 0.5, 0.3]);
+                    mesh.box(stone, [-2, 0.5, 0.2], [2, 1.2, 0.3]);
+                    context.addBoxCollider({ x0: -2, z0: -0.3, x1: 2, z1: 0.3 }, { top: 1.2 });
+                },
+            );
+        }
         addCandleCrown(context, [middle + 2, middle - 2], random.range(5, 6), 0.7);
         lightFromWindows(context, 2, 11);
     },
@@ -384,8 +443,9 @@ const cloister: Archetype = {
 };
 
 /**
- * A crypt: a low vault on squat clustered piers in rows, dark but for candles, slabs of the dead let into
- * the floor, tombs with figures lying on them, racks of burning votive lights.
+ * A crypt: groin vaults ribbed along every line of squat clustered piers, three bays each way, the vaults
+ * running on past the walls into the next crypt. It is dark but for candles; slabs of the dead are let into
+ * the floor, tombs have figures lying on them, and racks of votive lights burn.
  */
 const crypt: Archetype = {
     zone: 'cathedral',
@@ -395,19 +455,15 @@ const crypt: Archetype = {
     takesStairs: false,
     build: (context) => {
         const { random, size } = context;
-        const soffit = 4.4;
-        const frame = axisFrame(preferredAxis(context));
-        addDropCeiling(context, rectOf(0, 0, size, size), soffit, context.info.zone.materials.ceiling);
-        for (const across of [2.5, 7.5, 13.5])
-            addPointedArcade(context, frame.point(1.5, across), frame.point(14.5, across), {
-                bays: 4,
-                pierRadius: 0.42,
-                springHeight: 2.6,
-                wallTop: soffit,
-                pierHeight: soffit,
-                material: context.info.zone.materials.wallLower,
-                thickness: 0.45,
-            });
+        const { materials } = context.info.zone;
+        const { piers } = addCrossVaults(context, {
+            spring: 2.7,
+            material: materials.ceiling,
+            rib: materials.wallLower,
+        });
+        for (const pier of piers)
+            if (context.placement.claim(rectAround(pier, 0.7)))
+                addClusteredPier(context, pier, { height: 2.7, radius: 0.46, material: materials.wallLower });
         scatter(context, random.integer(2, 3), [0.65, 1.2], (placement) => addEffigyTomb(context, placement), 0.9);
         scatter(context, random.integer(2, 4), [0.4, 0.4], (placement) => addVotiveRack(context, placement), 0.7);
         scatter(context, random.integer(1, 2), [0.4, 0.4], (placement) => addCandelabrum(context, placement, 1.5), 0.7);

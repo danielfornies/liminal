@@ -3,7 +3,7 @@ import { addDescendingShaft } from '../../construction/elements/descent';
 import { addPathGuard } from '../../construction/elements/organic';
 import { addPool } from '../../construction/elements/pool';
 import { addWellStair, wellStairEntry } from '../../construction/elements/stairs';
-import { addCeilingBeams } from '../../construction/elements/vaults';
+import { addCeilingBeams, addCrossVaults } from '../../construction/elements/vaults';
 import {
     addBoneAltar,
     addBoneArch,
@@ -112,7 +112,7 @@ const ossuaryChapel: Archetype = {
 };
 
 /**
- * A hall of tombs under a ribbed roof: stone coffins in rows, some with their dead carved lying on the lid with
+ * A hall of tombs under groin vaults on squat piers: stone coffins in rows, some with their dead carved lying on the lid with
  * hands crossed, one lid pushed ajar, mourners in stone standing at the walls and iron stands of candles.
  */
 const effigyHall: Archetype = {
@@ -121,15 +121,13 @@ const effigyHall: Archetype = {
     weight: 1.6,
     build: (context) => {
         const { random, size, placement } = context;
-        context.raiseCeiling(4.6);
+        context.raiseCeiling(5.3);
         const hub: Vec2 = [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)];
         layTrails(context, hub, 1.1);
-        addCeilingBeams(context, { x0: 0, z0: 0, x1: size, z1: size }, ['x', 'z'], {
-            spacing: 4,
-            width: 0.4,
-            depth: 0.5,
-            material: 'cryptStone',
-        });
+        const spring = 2.4;
+        const { piers } = addCrossVaults(context, { spring, material: 'catacombRock', rib: 'cryptStone' });
+        for (const position of piers)
+            if (placement.claim(rectAround(position, 0.6))) addCryptPier(context, position, spring, 'cryptStone', 0.34);
         const turns = randomTurns(random);
         let count = 0;
         for (let attempt = 0; attempt < 40 && count < 8; attempt++) {
@@ -148,18 +146,6 @@ const effigyHall: Archetype = {
                 { effigy: random.chance(0.7), ajar: random.chance(0.2) },
             );
             count++;
-        }
-        for (let pier = 0; pier < 6; pier++) {
-            const position: Vec2 = [random.range(1.5, size - 1.5), random.range(1.5, size - 1.5)];
-            const footprint = rectAround(position, 0.5);
-            if (
-                !context.isClear(footprint) ||
-                !context.clearOfStairs(footprint) ||
-                !placement.claim(footprint, { borderMargin: 0.4 })
-            )
-                continue;
-
-            addCryptPier(context, position, context.ceilingHeight - 0.2, 'cryptStone', 0.3);
         }
         const points = edgeWallPoints(context, 4);
         for (const point of random.shuffle([...points]).slice(0, 3)) {

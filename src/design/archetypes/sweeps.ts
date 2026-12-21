@@ -60,13 +60,13 @@ type SweepStyle = {
 };
 
 /** An opening the way leads to: where it meets the border, the way in, and how far either side it reaches. */
-type Mouth = { side: Side; entry: Vec2; inward: Vec2; half: number; span: Vec2 };
+export type Mouth = { side: Side; entry: Vec2; inward: Vec2; half: number; span: Vec2 };
 
 /**
  * A way laid out: its field, and lines along its middle that join every opening to every other, kept clear
  * and hung with lamps.
  */
-type Plan = { field: WayField; spines: Vec2[][] };
+export type Plan = { field: WayField; spines: Vec2[][] };
 
 const size = 16;
 
@@ -75,13 +75,13 @@ const inwardOf: Record<Side, Vec2> = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1,
 const pointOn = (side: Side, along: number): Vec2 =>
     ({ n: [along, 0], s: [along, size], w: [0, along], e: [size, along] })[side] as Vec2;
 
-const add = ([ax, az]: Vec2, [bx, bz]: Vec2, scale = 1): Vec2 => [ax + bx * scale, az + bz * scale];
-const unit = ([x, z]: Vec2): Vec2 => {
+export const add = ([ax, az]: Vec2, [bx, bz]: Vec2, scale = 1): Vec2 => [ax + bx * scale, az + bz * scale];
+export const unit = ([x, z]: Vec2): Vec2 => {
     const length = Math.hypot(x, z) || 1;
     return [x / length, z / length];
 };
 const dot = ([ax, az]: Vec2, [bx, bz]: Vec2) => ax * bx + az * bz;
-const perpendicular = ([x, z]: Vec2): Vec2 => [-z, x];
+export const perpendicular = ([x, z]: Vec2): Vec2 => [-z, x];
 
 /** Distance outside `rect`, or less than 0 inside it. */
 const boxField =
@@ -91,7 +91,7 @@ const boxField =
         return dx > 0 && dz > 0 ? Math.hypot(dx, dz) : Math.max(dx, dz);
     };
 
-const discField =
+export const discField =
     (centre: Vec2, radius: number): WayField =>
     ([x, z]) =>
         Math.hypot(x - centre[0], z - centre[1]) - radius;
@@ -118,7 +118,7 @@ const tubeField = (points: readonly Vec2[], halves: readonly number[]): WayField
 };
 
 /** A way along `points`, `half` either side, straight between them and mitred where it turns. */
-const mitredField = (points: readonly Vec2[], half: number): WayField => {
+export const mitredField = (points: readonly Vec2[], half: number): WayField => {
     const directions = points.slice(1).map((point, i) => unit([point[0] - points[i][0], point[1] - points[i][1]]));
     const runs = directions.map((direction, i) => ({
         from: points[i],
@@ -156,7 +156,7 @@ const polygonField = (centre: Vec2, radius: number, count: number, turn: number)
 };
 
 /** A hall `halves` across and along, its length running along `direction`. */
-const slabField =
+export const slabField =
     (centre: Vec2, direction: Vec2, [halfLength, halfWidth]: Vec2): WayField =>
     ([x, z]) => {
         const offset: Vec2 = [x - centre[0], z - centre[1]];
@@ -167,7 +167,7 @@ const slabField =
     };
 
 /** Every part joined, blended over `blend` metres where they meet so the corners between them round off. */
-const unionOf =
+export const unionOf =
     (parts: readonly WayField[], blend = 0): WayField =>
     (point) => {
         let value = Number.POSITIVE_INFINITY;
@@ -215,7 +215,7 @@ const curve = (a: Vec2, b: Vec2, c: Vec2, d: Vec2, step = 0.45): Vec2[] => {
  * The openings the way must reach. An open edge has no doorway of its own, so the way meets it where the
  * edge itself says, the same from either side, so two such rooms side by side meet in one street.
  */
-const mouthsOf = (context: ChunkContext): Mouth[] => {
+export const mouthsOf = (context: ChunkContext): Mouth[] => {
     const { coordinates, worldSeed } = context.info;
     return sides.flatMap((side) => {
         const { shape } = context.info.edges[side];
@@ -243,7 +243,7 @@ const mouthsOf = (context: ChunkContext): Mouth[] => {
 };
 
 /** The flat-sided bay inside each opening, so the way meets the border square and its jambs stay whole. */
-const bays = (mouths: readonly Mouth[]): WayField[] =>
+export const bays = (mouths: readonly Mouth[]): WayField[] =>
     mouths.map(({ side, span }) => {
         const along: Vec2 = [Math.max(0, span[0] - 0.35), Math.min(size, span[1] + 0.35)];
         const rect: Rect =
@@ -254,7 +254,7 @@ const bays = (mouths: readonly Mouth[]): WayField[] =>
     });
 
 /** Keeps `point` far enough in that a way `half` wide round it stays clear of the border. */
-const keptIn = ([x, z]: Vec2, half: number): Vec2 => {
+export const keptIn = ([x, z]: Vec2, half: number): Vec2 => {
     const margin = half + 0.7;
     return [clamp(x, margin, size - margin), clamp(z, margin, size - margin)];
 };
@@ -317,9 +317,9 @@ const curvedPlan = (context: ChunkContext, mouths: readonly Mouth[], half: numbe
 };
 
 /** The sharpest a mitred bend may turn, beyond which its outer corner would run out too far. */
-const sharpestTurn = 1.85;
+export const sharpestTurn = 1.85;
 
-const turnsOf = (points: readonly Vec2[]): number[] =>
+export const turnsOf = (points: readonly Vec2[]): number[] =>
     points.slice(1, -1).map((point, i) => {
         const [a, b] = [
             unit([point[0] - points[i][0], point[1] - points[i][1]]),
@@ -480,7 +480,7 @@ const lightWay = (context: ChunkContext, style: SweepStyle, plan: Plan, swept: S
 };
 
 /** Keeps a strip along every line of the way clear of whatever is placed later, so no way in is cut off. */
-const keepWayClear = (context: ChunkContext, plan: Plan): void => {
+export const keepWayClear = (context: ChunkContext, plan: Plan): void => {
     for (const line of plan.spines) {
         for (let i = 0; i + 1 < line.length; i++) {
             const [a, b] = [line[i], line[i + 1]];
@@ -496,7 +496,7 @@ const keepWayClear = (context: ChunkContext, plan: Plan): void => {
 };
 
 /** A stretch of wall straight enough to stand something flat against: its middle, its heading, and the way's side. */
-type WallSpot = { at: Vec2; heading: Vec2; normal: Vec2 };
+export type WallSpot = { at: Vec2; heading: Vec2; normal: Vec2 };
 
 /** How far a wall may stray from the line between the ends of a piece set flat against it, in metres. */
 const flatEnough = 0.05;
@@ -505,7 +505,7 @@ const flatEnough = 0.05;
  * Spots about `spacing` apart along the way's walls where a piece `length` long stands flat against the wall,
  * well inside the chunk, so nothing hangs out over a bend or into a doorway's bay.
  */
-const flatSpots = (swept: Swept, length: number, spacing: number): WallSpot[] => {
+export const flatSpots = (swept: Swept, length: number, spacing: number): WallSpot[] => {
     const spots: WallSpot[] = [];
     const half = length / 2;
     for (const wall of swept.walls) {
@@ -546,7 +546,7 @@ const flatSpots = (swept: Swept, length: number, spacing: number): WallSpot[] =>
  * bands so a slanting wall's square cells give a fair answer. The strip along the wall is the mass's own
  * (`buildSweep` reserves it), so the bands start beyond it and reach at least that far out into the way.
  */
-const claimAgainst = (context: ChunkContext, { heading, normal }: WallSpot, at: Vec2, [length, depth]: Vec2) => {
+export const claimAgainst = (context: ChunkContext, { heading, normal }: WallSpot, at: Vec2, [length, depth]: Vec2) => {
     const { placement } = context;
     const [near, far] = [0.3, Math.max(depth, 0.45)];
     const count = Math.max(1, Math.ceil(length / 0.4));
