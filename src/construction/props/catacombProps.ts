@@ -36,19 +36,51 @@ export const drawCandle = (context: ChunkContext, [x, y, z]: Vec3, lit: boolean,
  */
 export const addCandleLedge = (context: ChunkContext, placement: PropPlacement, lit: boolean, height = 1.4): void =>
     context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        mesh.box('cryptStone', [-0.18, height - 0.06, 0], [0.18, height, 0.2]);
-        mesh.box('cryptStone', [-0.1, height - 0.2, 0], [0.1, height - 0.06, 0.1]);
+        const { random } = context;
+        context.withDetail('corbel', () => drawCorbel(context, height));
         const count = random.integer(1, 3);
+        const feet: Vec3[] = [];
         // Only one of a ledge's candles lights the place, since the rest stand in its glow.
-        for (let candle = 0; candle < count; candle++)
-            drawCandle(
-                context,
-                [(candle - (count - 1) / 2) * 0.1, height, 0.1 + random.range(-0.03, 0.03)],
-                lit && candle === 0,
-                random.range(0.04, 0.2),
-            );
+        for (let candle = 0; candle < count; candle++) {
+            const foot: Vec3 = [(candle - (count - 1) / 2) * 0.1, height, 0.1 + random.range(-0.03, 0.03)];
+            drawCandle(context, foot, lit && candle === 0, random.range(0.04, 0.2));
+            feet.push(foot);
+        }
+        context.withDetail('wax', () => drawRunWax(context, feet, height));
     });
+
+/** The stone of a candle ledge: a slab with a rounded lip, carried on corbel courses stepping back into the wall. */
+const drawCorbel = ({ mesh }: ChunkContext, height: number): void => {
+    mesh.roundedBox('cryptStone', [-0.18, height - 0.06, 0], [0.18, height, 0.2], 0.012, 1);
+    mesh.tube('cryptStone', [-0.16, height - 0.07, 0.165], [0.16, height - 0.07, 0.165], 0.022, 8, true);
+    for (const [half, top, bottom, depth] of [
+        [0.13, 0.07, 0.11, 0.15],
+        [0.1, 0.11, 0.16, 0.1],
+        [0.07, 0.16, 0.22, 0.06],
+    ] as const)
+        mesh.roundedBox('cryptStone', [-half, height - bottom, 0], [half, height - top, depth], 0.01, 1);
+};
+
+/** Wax pooled round the feet of candles burnt down on a ledge, and run over its edge in tears that set as they fell. */
+const drawRunWax = (context: ChunkContext, feet: readonly Vec3[], height: number): void => {
+    const { mesh, random } = context;
+    for (const [x, y, z] of feet) {
+        mesh.ellipsoid('candleWax', [x, y, z], [0.04, 0.006, 0.035], [0, 1, 0], random.range(0, 3), 8);
+        const drips = random.integer(0, 2);
+        for (let drip = 0; drip < drips; drip++) {
+            const length = random.range(0.03, 0.12);
+            const along = x + random.range(-0.04, 0.04);
+            mesh.ellipsoid(
+                'candleWax',
+                [along, height - length / 2, 0.203],
+                [0.008, length / 2, 0.005],
+                [0, 1, 0],
+                0,
+                5,
+            );
+        }
+    }
+};
 
 /** A skull at `at`, turned by `yaw` and tipped `tilt` forwards: cranium, jaw, and two dark sockets. */
 export const drawSkull = (mesh: MeshBatcher, [x, y, z]: Vec3, yaw: number, scale = 1, tilt = 0): void => {

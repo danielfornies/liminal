@@ -1,9 +1,9 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import type { SeededRandom } from '../../shared/random';
+import { hashUnit, type SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
-import { addLeafClump, addLimb } from '../elements/nature';
+import { addLeafClump, addLimb, addLump } from '../elements/nature';
 import type { MeshBatcher } from '../MeshBatcher';
 import { drawCandle } from './catacombProps';
 import { addStatue } from './sculptureProps';
@@ -84,12 +84,52 @@ const drawHeadstone = (
         [-width / 2 - 0.05, -0.05, -thickness / 2 - 0.05],
         [width / 2 + 0.05, 0.08, thickness / 2 + 0.05],
     );
-    // The outline is drawn across z and thick along x, so turn a quarter to face the stone to +z.
-    mesh.withFrame(
-        { position: [0, 0], turns: 3 },
-        () => mesh.extrudeSide('graveStone', stoneOutline(shape, width, height), [-thickness / 2, thickness / 2]),
-        0.06,
-    );
+    // Settled as the ground gave under it, by where it stands, so the room's own stream is left alone.
+    const [x, , z] = mesh.toChunk([0, 0, 0]);
+    const { worldSeed, coordinates } = context.info;
+    const settle = (axis: string) =>
+        hashUnit(worldSeed, coordinates.x, coordinates.z, Math.round(x * 100), Math.round(z * 100), axis);
+    const pose = { pitch: (settle('pitch') - 0.5) * 0.12, roll: (settle('roll') - 0.5) * 0.08 };
+    mesh.withFrame({ position: [0, 0], turns: 0, pose }, () => {
+        // The outline is drawn across z and thick along x, so turn a quarter to face the stone to +z.
+        mesh.withFrame(
+            { position: [0, 0], turns: 3 },
+            () => mesh.extrudeSide('graveStone', stoneOutline(shape, width, height), [-thickness / 2, thickness / 2]),
+            0.06,
+        );
+        context.withDetail('epitaph', () => drawEpitaph(context, shape, width, height, thickness / 2));
+    });
+};
+
+/**
+ * What time has left on a headstone's face, `front` out from its middle: lines of lettering worn to broken
+ * strokes, and lichen spreading from its top.
+ */
+const drawEpitaph = (context: ChunkContext, shape: StoneShape, width: number, height: number, front: number) => {
+    const { mesh, random } = context;
+    const face = front + 0.0015;
+    if (shape !== 'cross') {
+        const rows = random.integer(2, 5);
+        const span = width * 0.32;
+        for (let row = 0; row < rows; row++) {
+            const y = 0.06 + height * (0.62 - row * 0.09);
+            const wide = span * (row === 0 ? 1 : random.range(0.5, 0.9));
+            for (let at = -wide; at < wide; ) {
+                const word = Math.min(random.range(0.03, 0.09), wide - at);
+                if (random.chance(0.8)) mesh.box('inkBlack', [at, y, front], [at + word, y + 0.014, face]);
+                at += word + 0.02;
+            }
+        }
+    }
+    for (let patch = random.integer(1, 4); patch > 0; patch--)
+        mesh.ellipsoid(
+            'moss',
+            [random.range(-width, width) * 0.35, 0.06 + height * random.range(0.55, 0.9), face],
+            [random.range(0.02, 0.06), random.range(0.015, 0.04), 0.003],
+            [0, 1, 0],
+            0,
+            6,
+        );
 };
 
 type GraveOptions = {
@@ -111,7 +151,15 @@ export const addGrave = (context: ChunkContext, placement: PropPlacement, option
         const { shape, width, height } = options;
         const thickness = shape === 'cross' ? 0.14 : random.range(0.1, 0.16);
         drawHeadstone(context, shape, width, height, thickness);
-        if (options.mound) mesh.ellipsoid('moss', [0, 0, 1.05], [0.42, 0.13, 0.98], [0, 1, 0], 0, 6);
+        if (options.mound)
+            context.withDetail('mound', () =>
+                addLump(context, 'moss', [0, 0, 1.05], {
+                    radii: [0.42, 0.13, 0.98],
+                    roughness: 0.15,
+                    sag: 0.4,
+                    detail: 2,
+                }),
+            );
         if (options.kerb) {
             for (const x of [-0.5, 0.5]) mesh.box('graveStone', [x - 0.04, 0, 0.3], [x + 0.04, 0.12, 1.95]);
             mesh.box('graveStone', [-0.5, 0, 1.91], [0.5, 0.12, 1.99]);

@@ -49,6 +49,49 @@ export const addStanchionRope = (context: ChunkContext, from: Vec2, to: Vec2): v
         context.addSegmentCollider([0, 0], [dx, dz], 0.06, { top: 1 });
     });
 
+/** The ways a gallery bench is made (see {@link addGalleryBench}). */
+type GalleryBenchMake = 'slab' | 'leather' | 'block';
+
+/**
+ * A gallery bench `half` either side of its middle with its seat at `seat`: an oak slab on frames of black
+ * flat bar, a cube of buttoned leather piped along its edges, or a plaster block over a shadow gap.
+ */
+const drawGalleryBench = ({ mesh }: ChunkContext, make: GalleryBenchMake, half: number, seat: number): void => {
+    if (make === 'slab') {
+        for (const sign of [-1, 1]) {
+            const x = sign * (half - 0.2);
+            for (const z of [-0.22, 0.22])
+                mesh.box('metalDark', [x - 0.02, 0.012, z - 0.015], [x + 0.02, seat - 0.08, z + 0.015]);
+            mesh.box('metalDark', [x - 0.02, 0, -0.25], [x + 0.02, 0.012, 0.25]);
+            mesh.box('metalDark', [x - 0.02, seat - 0.08, -0.25], [x + 0.02, seat - 0.06, 0.25]);
+        }
+        mesh.roundedBox('galleryOak', [-half, seat - 0.06, -0.28], [half, seat, 0.28], 0.01, 1);
+        return;
+    }
+    if (make === 'leather') {
+        mesh.roundedBox('metalDark', [-half, 0, -0.3], [half, 0.06, 0.3], 0.01, 1);
+        mesh.roundedBox('galleryBlack', [-half + 0.02, 0.06, -0.3], [half - 0.02, seat, 0.3], 0.05, 2);
+        for (const z of [-0.3, 0.3])
+            mesh.tube('galleryBlack', [-half + 0.06, seat - 0.02, z], [half - 0.06, seat - 0.02, z], 0.008, 5);
+        const columns = Math.max(2, Math.round((half * 2 - 0.2) / 0.22));
+        for (let column = 0; column < columns; column++)
+            for (const z of [-0.14, 0, 0.14]) {
+                const x = -half + 0.1 + ((column + (z === 0 ? 0.5 : 0)) / columns) * (half * 2 - 0.2);
+                if (x > half - 0.1) continue;
+
+                mesh.box(
+                    'inkBlack',
+                    [x - 0.008, seat - 0.002, z - 0.008],
+                    [x + 0.008, seat + 0.002, z + 0.008],
+                    ['bottom'],
+                );
+            }
+        return;
+    }
+    mesh.roundedBox('metalDark', [-half + 0.03, 0, -0.29], [half - 0.03, 0.04, 0.29], 0.005, 1);
+    mesh.roundedBox('galleryWhite', [-half, 0.04, -0.32], [half, seat, 0.32], 0.02, 1);
+};
+
 /**
  * A bench to sit before a picture, `length` along x and facing +z: a slab of pale oak on two blocks of
  * black steel, a cube of black leather, or a long low block of white plaster. It seats two.
@@ -57,20 +100,9 @@ export const addGalleryBench = (context: ChunkContext, placement: PropPlacement,
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         const half = length / 2;
-        const make = random.weighted({ slab: 3, leather: 2, block: 1.5 });
+        const make = random.weighted({ slab: 3, leather: 2, block: 1.5 } satisfies Record<GalleryBenchMake, number>);
         const seat = 0.45;
-        if (make === 'slab') {
-            for (const sign of [-1, 1])
-                mesh.box(
-                    'metalDark',
-                    [sign * (half - 0.2) - 0.05, 0, -0.25],
-                    [sign * (half - 0.2) + 0.05, seat - 0.06, 0.25],
-                );
-            mesh.roundedBox('galleryOak', [-half, seat - 0.06, -0.28], [half, seat, 0.28], 0.01, 1);
-        } else if (make === 'leather') {
-            mesh.roundedBox('metalDark', [-half, 0, -0.3], [half, 0.06, 0.3], 0.01, 1);
-            mesh.roundedBox('galleryBlack', [-half + 0.02, 0.06, -0.3], [half - 0.02, seat, 0.3], 0.05, 2);
-        } else mesh.roundedBox('galleryWhite', [-half, 0, -0.32], [half, seat, 0.32], 0.02, 1);
+        context.withDetail('gallery bench', () => drawGalleryBench(context, make, half, seat));
         context.addBoxCollider({ x0: -half, z0: -0.3, x1: half, z1: 0.3 });
         context.addSeat([-half / 2, seat, 0], { span: half / 2 - 0.3, backless: true });
         context.addSeat([half / 2, seat, 0], { span: half / 2 - 0.3, backless: true });
