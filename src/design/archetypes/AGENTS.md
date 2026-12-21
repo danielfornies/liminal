@@ -105,7 +105,7 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
     windows go down storey after storey into the rain, neon running down its walls;
   - an underpass beneath a block raised on pillars as wide as rooms.
 - **Sewers** (`sewer.ts`, family `sprawl`). None of them climbs (`takesStairs: false`).
-  - a brick channel tunnel between walkways;
+  - a brick channel tunnel: a metre-wide cunette of sewage down its middle between broad benched walkways;
   - a junction chamber round a deep sump under a manhole's beam;
   - a storm cistern of massive pillars standing in water;
   - an overflow cascade, a shaft of stepped weirs with a stair winding down beside it.

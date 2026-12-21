@@ -226,12 +226,16 @@ const walkwayLitter = (context: ChunkContext, frame: AxisFrame, across: Vec2[]):
 /** The water down the middle of a channel room and the footbridges over it: its axis, banks and reach. */
 type Channel = { frame: AxisFrame; across: Vec2; reach: Vec2; lanes: Vec2[] };
 
-/** Lays a channel of sewage down the room's long axis between two walkways, bridged where doorways face. */
-const layChannel = (context: ChunkContext, depth = 1.4): Channel => {
+/**
+ * Lays a channel of sewage down the room's long axis between two walkways, bridged where doorways face. A
+ * `cunette` is the narrow U of a real sewer's invert, a metre across and left without a coping, the
+ * benching either side running down into it.
+ */
+const layChannel = (context: ChunkContext, depth = 1.4, cunette = false): Channel => {
     const { random, size } = context;
     const frame = axisFrame(preferredAxis(context));
     const middle = size / 2 + random.range(-1.2, 1.2);
-    const half = random.range(1.5, 1.9);
+    const half = cunette ? random.range(0.5, 0.62) : random.range(1.5, 1.9);
     const across: Vec2 = [middle - half, middle + half];
     // Water runs on to the end walls, but stops short of a doorway there so no one steps off into it.
     const [startSide, endSide] = [frame.startSide, frame.endSide];
@@ -240,7 +244,12 @@ const layChannel = (context: ChunkContext, depth = 1.4): Channel => {
         return span && span[0] < across[1] + 0.6 && span[1] > across[0] - 0.6 ? 2.8 : 0.6;
     });
     const reach: Vec2 = [ends[0], size - ends[1]];
-    addPool(context, frame.rect(reach, across), { depth, copingWidth: 0.3, finish, underwaterLights: false });
+    addPool(context, frame.rect(reach, across), {
+        depth,
+        copingWidth: cunette ? 0.05 : 0.3,
+        finish,
+        underwaterLights: false,
+    });
     const lanes: Vec2[] = [
         [0.5, across[0] - 0.6],
         [across[1] + 0.6, size - 0.5],
@@ -263,7 +272,7 @@ const sewerChannel: Archetype = {
     takesStairs: false,
     build: (context) => {
         const { random, size } = context;
-        const { frame, across, reach, lanes } = layChannel(context);
+        const { frame, across, reach, lanes } = layChannel(context, 1.4, true);
         wallPipes(context, frame.acrossSides, [2.3, 3.1]);
         workLamps(context, frame.acrossSides, [2.5, 8, 13.5], 2.7);
         for (let outfall = 0; outfall < random.integer(1, 2); outfall++)
@@ -271,7 +280,7 @@ const sewerChannel: Archetype = {
                 context,
                 frame.point(
                     random.range(reach[0] + 1.5, reach[1] - 1.5),
-                    random.range(across[0] + 0.7, across[1] - 0.7),
+                    (across[0] + across[1]) / 2 + random.range(-0.3, 0.3),
                 ),
                 random.range(2.8, 3.5),
             );
@@ -796,6 +805,33 @@ const addCabinet = (context: ChunkContext, [x, z]: Vec2): void => {
 };
 
 /**
+ * A rib of brick across the chamber at `along`: an egg-section arch, broader at its shoulders than at its
+ * crown, springing from the floor at the walls and stopping short of the ceiling.
+ */
+const addEggRib = (context: ChunkContext, frame: AxisFrame, along: number): void => {
+    const { mesh, size, ceilingHeight } = context;
+    const [half, rise, steps] = [size / 2 - 0.45, ceilingHeight - 0.5, 24];
+    const profile = Array.from({ length: steps + 1 }, (_, step): Vec2 => {
+        const angle = Math.PI - (step / steps) * Math.PI;
+        // The crown narrows: the egg's small end up.
+        return [half * Math.cos(angle) * (1 - 0.14 * Math.sin(angle)), rise * Math.sin(angle)];
+    });
+    const [x, z] = frame.point(along, size / 2);
+    mesh.withFrame({ position: [x, z], turns: frame.axis === 'x' ? 1 : 0 }, () => {
+        for (let step = 0; step < steps; step++) {
+            const [a, b] = [profile[step], profile[step + 1]];
+            const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+            mesh.orientedBox(
+                'sewerBrick',
+                [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0],
+                [length + 0.02, 0.4, 0.45],
+                [0, 0, Math.atan2(b[1] - a[1], b[0] - a[0])],
+            );
+        }
+    });
+};
+
+/**
  * A brick egg-section junction: great ribs of brick arching over the chamber at intervals, narrow culvert
  * mouths in its walls, a shallow channel down the middle on a stepped floor and rusted rungs up to a manhole.
  */
@@ -806,16 +842,9 @@ const eggJunction: Archetype = {
     takesStairs: false,
     build: (context) => {
         const { random, size } = context;
-        const { frame, lanes } = layChannel(context, 1.2);
+        const { frame, lanes } = layChannel(context, 1.2, true);
         const ribs = random.integer(3, 4);
-        for (let rib = 0; rib < ribs; rib++) {
-            const along = 1.8 + ((size - 3.6) / (ribs - 1)) * rib;
-            const [cx, cz] = frame.point(along, size / 2);
-            context.mesh.torus('sewerBrick', [cx, 0.3, cz], size / 2 - 0.5, 0.22, {
-                axis: frame.axis === 'x' ? 'x' : 'z',
-                arc: Math.PI,
-            });
-        }
+        for (let rib = 0; rib < ribs; rib++) addEggRib(context, frame, 1.8 + ((size - 3.6) / (ribs - 1)) * rib);
         for (const side of frame.acrossSides) {
             const alongs = [4.5, 11.5];
             for (const along of alongs) if (isSolidAt(context, side, along, 1.4)) addCulvertMouth(context, side, along);
