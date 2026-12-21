@@ -200,8 +200,9 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
     (`swing`), so a way runs on through many rooms as one long curve.
   - The ways are one distance field, and one slab is traced round it and railed along its sides
     (`traceField` in `construction/elements/sweep.ts`). A cloud walk is paved in glass a third of the time
-    (`glass`, the `skyGlass` material), its terrace still of stone. Half of its edges to its own kind stay
-    unjoined, so its ways run on in lines rather than branching at every room.
+    (`glass`, the `skyGlass` material), in panes with white joints across the way (`addPaneJoints`), its
+    terrace still of stone. The glass shines more as the look glances (`GlassSpec.reflection`). Half of its
+    edges to its own kind stay unjoined, so its ways run on in lines rather than branching at every room.
   - **A climb is a straight stair with a straight slide beside it** (`addSlide`), the slide for coming back
     down. A long one slants across the room to fit (`tilts`), its foot kept clear of the borders. A spiral
     winds up only where no straight stair fits.

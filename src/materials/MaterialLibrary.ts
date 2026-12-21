@@ -1,4 +1,5 @@
 import { Color, DoubleSide, LinearSRGBColorSpace, type Material, SRGBColorSpace } from 'three';
+import { abs, clamp, dot, float, mix, normalize, normalView, positionView, pow } from 'three/tsl';
 import type { BatchSlot } from '../construction/MeshBatcher';
 import { isAnimated } from '../shared/lightBehavior';
 import type { Beam } from '../types/chunk';
@@ -334,14 +335,21 @@ export class MaterialLibrary {
     }
 }
 
-/** Glass: a glossy surface seen through, lit and hazed as every surface is. */
+/**
+ * Glass: a glossy surface seen through, lit and hazed as every surface is. A floor of glass turns from clear
+ * to a mirror as the look glances, as the light it gives back grows (Schlick's approximation).
+ */
 const createGlass = (spec: GlassSpec, shared: SharedUniforms, hanging: boolean): SurfaceMaterial => {
-    const glass = new SurfaceMaterial({ kind: 'standard' }, shared, hanging);
+    const glass = new SurfaceMaterial({ kind: 'standard', reflection: spec.reflection }, shared, hanging);
     glass.color.set(spec.color);
     glass.roughness = 0.05;
     glass.metalness = 0;
     glass.transparent = true;
     glass.opacity = spec.opacity;
+    if (spec.reflection) {
+        const facing = clamp(abs(dot(normalView, normalize(positionView.negate()))), 0, 1);
+        glass.opacityNode = mix(float(spec.opacity), float(0.92), pow(facing.oneMinus(), 5));
+    }
     glass.depthWrite = false;
     glass.side = DoubleSide;
     return glass;

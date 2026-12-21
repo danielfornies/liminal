@@ -66,8 +66,11 @@ const landingDepth = 1.5;
 const footRoom = 2.6;
 /** The slide beside each straight stair: the width of its bed, and the gap between it and the stair. */
 const slide = { width: 0.9, gap: 0.16, wall: 0.08 } as const;
-/** The odds that a plain way over the clouds is floored with glass, and how thick the glass is. */
-const glass = { odds: 0.35, thickness: 0.12 } as const;
+/**
+ * The odds that a plain way over the clouds is floored with glass, how thick the glass is, how long each pane
+ * runs along the way and how wide the white joint between two panes is.
+ */
+const glass = { odds: 0.35, thickness: 0.12, paneMeters: 1.6, jointWidth: 0.06 } as const;
 /** How high the stairway to heaven may climb, and how deep its landing at the top is. */
 const stairway = { highest: 12, landing: 2.2 } as const;
 /** How much headroom over a way lets it pass under a stair. */
@@ -801,6 +804,37 @@ const paveField = (
     return chains;
 };
 
+/**
+ * The white joints across a way of glass between one pane and the next, every `glass.paneMeters` along it,
+ * each flush with the glass and as deep as it. None lies on the stone of `terraces`.
+ */
+const addPaneJoints = (context: ChunkContext, ribbon: Ribbon, terraces: WayField): void => {
+    const { path, halves } = ribbon;
+    const onWay = ribbonField(ribbon);
+    let walked = 0;
+    let next = glass.paneMeters;
+    for (let i = 0; i < path.length - 1; i++) {
+        const [from, to] = [path[i], path[i + 1]];
+        const length = distanceBetween(from, to);
+        const heading = Math.atan2(to[1] - from[1], to[0] - from[0]);
+        for (; next <= walked + length; next += glass.paneMeters) {
+            const along = (next - walked) / length;
+            const at: Vec2 = [from[0] + (to[0] - from[0]) * along, from[1] + (to[1] - from[1]) * along];
+            const inside = at.every((value) => value > 0.1 && value < context.size - 0.1);
+            if (!inside || onWay(at) > -0.2 || terraces(at) < 0.3) continue;
+
+            const half = halves[0] + ((halves[1] - halves[0]) * (i + along)) / (path.length - 1);
+            context.mesh.orientedBox(
+                'heavenWhite',
+                [at[0], 0.004 - glass.thickness / 2, at[1]],
+                [glass.jointWidth, glass.thickness + 0.008, 2 * half],
+                [0, -heading, 0],
+            );
+        }
+        walked += length;
+    }
+};
+
 /** The nearest of `fields` at each point: the floor any of them leaves open. */
 const unionOf =
     (fields: readonly WayField[]): WayField =>
@@ -842,7 +876,10 @@ const layWays = (context: ChunkContext, options: WayOptions = {}): Ways => {
         field,
         options.glass ? { ...stone, material: 'skyGlass', thickness: glass.thickness } : stone,
     );
-    if (options.glass && discs.length) paveField(context, terraces, { ...stone, level: 0.02 });
+    if (options.glass) {
+        for (const ribbon of ways.ribbons) addPaneJoints(context, ribbon, terraces);
+        if (discs.length) paveField(context, terraces, { ...stone, level: 0.02 });
+    }
     const feet = ways.climbs.flatMap((climb) => (climb.kind === 'flight' ? [expandRect(climb.ground, 0.02)] : []));
     for (const chain of chains)
         addPathGuard(context, chain, 0, { ...ways.look.guard, gaps: stretchesWithin(chain, feet) });

@@ -79,8 +79,8 @@ export const heavenMaterials = {
         footstep: 'tile',
         reflection: { intensity: 0.5 },
     },
-    /** Glass paving a way over the clouds, the sky showing through it. */
-    skyGlass: { kind: 'glass', color: '#e4f3ff', opacity: 0.24 },
+    /** Thick glass paving a way over the clouds, green-blue at heart, the sky showing through it and shining off it. */
+    skyGlass: { kind: 'glass', color: '#bfe8e0', opacity: 0.4, reflection: { intensity: 0.8 } },
     flowerTuft: { ...tuft, textures: textures.flowerTuft },
     poppyTuft: { ...tuft, textures: textures.poppyTuft },
     signGreen: { ...plain('#1d9a52', 0.35), clearcoat: { amount: 0.6, roughness: 0.1 } },

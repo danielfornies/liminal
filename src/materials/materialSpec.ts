@@ -105,7 +105,11 @@ export type EmissiveSpec = Common & {
     lava?: LavaFlow;
 };
 
-export type GlassSpec = { kind: 'glass'; color: string; opacity: number };
+/**
+ * Glass, `opacity` where it is looked through straight on. Glass with a `reflection` lies on the floor plane,
+ * as a floor of glass: it mirrors what stands over it, and grows brighter and less clear as the look glances.
+ */
+export type GlassSpec = { kind: 'glass'; color: string; opacity: number; reflection?: StandardSpec['reflection'] };
 
 /** Pool water. `clarity` from 0 (murky) to 1 (clear) sets how much of the basin shows through. */
 export type WaterSpec = { kind: 'water'; color: string; clarity?: number };
