@@ -143,9 +143,13 @@ const isChunkRecord = (value: unknown): value is ChunkRecord =>
     isArchetypeId(value.archetype) &&
     typeof value.variant === 'number';
 
-/** A chunk record as saved, less a mood this build does not know, which reads as none. */
-const knownMood = (record: ChunkRecord): ChunkRecord =>
-    record.mood === undefined || isMood(record.mood) ? record : { ...record, mood: undefined };
+/** A chunk record as saved, less a mood, a strangening or a tone held this build does not know, which read as none. */
+const knownRecord = ({ mood, stranger, held, ...record }: ChunkRecord): ChunkRecord => ({
+    ...record,
+    ...(isMood(mood) ? { mood } : {}),
+    ...(typeof stranger === 'number' && Number.isFinite(stranger) && stranger > 0 ? { stranger } : {}),
+    ...(tones.some((tone) => tone === held) ? { held } : {}),
+});
 
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
 
@@ -275,7 +279,10 @@ export const parseSave = (value: unknown): WorldSave => {
     const steps = Array.isArray(value.steps) ? value.steps.flatMap((step) => readStep(step) ?? []) : [];
     return {
         chunks: Object.fromEntries(
-            Object.entries(validEntries(value.chunks, isChunkRecord)).map(([key, record]) => [key, knownMood(record)]),
+            Object.entries(validEntries(value.chunks, isChunkRecord)).map(([key, record]) => [
+                key,
+                knownRecord(record),
+            ]),
         ),
         edges: validEntries(value.edges, isEdgeShape),
         player: parsePlayer(value.player),

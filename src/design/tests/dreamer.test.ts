@@ -3,7 +3,7 @@ import { type ChunkCoordinates, sides } from '../../types/world';
 import { chunkOfKey } from '../../world/chunkKeys';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
-import { dreamerConfig, echoOf, fade, freshDreamer, leaningOf } from '../dreamer';
+import { dreamerConfig, echoOf, fade, freshDreamer, leaningOf, strangeningOf } from '../dreamer';
 import { journeyPlan } from '../journey';
 import { dreamtWingMood, wingMood } from '../moods';
 
@@ -50,6 +50,22 @@ describe('the dreamer', () => {
         expect(echoOf(still)).toEqual({ tones: [], knocks: 'opened', pace: 'lingering' });
     });
 
+    test('grows stranger for a dreamer who flees and stares at dread, plainer for one who opens and holds tender things', () => {
+        const [fewest, most] = dreamerConfig.strangening.odds;
+        expect(strangeningOf(freshDreamer())).toEqual({ odds: 1 });
+        const fled = strangeningOf(fleeing());
+        expect(fled.odds).toBeGreaterThan(1);
+        expect(fled.odds).toBeLessThanOrEqual(most);
+        expect(fled.held).toBe('dreadful');
+
+        const opened = { door: 'a', answer: 'opened' as const };
+        const facing = strangeningOf({ ...freshDreamer(), knocks: [opened, opened, opened], looked: { tender: 200 } });
+        expect(facing.odds).toBeLessThan(1);
+        expect(facing.odds).toBeGreaterThanOrEqual(fewest);
+        expect(facing.held).toBe('tender');
+        expect(strangeningOf({ ...freshDreamer(), looked: { wondrous: 5 } }).held).toBeUndefined();
+    });
+
     test('a wing keeps its own mood where the dream leans nowhere, and never takes one its zone cannot have', () => {
         const leaning = leaningOf(fleeing());
         let turned = 0;
@@ -84,6 +100,11 @@ describe('the dreamer', () => {
                 expect(meeting(dreamt, chunk)).toEqual(meeting(plain, chunk));
                 expect(dreamt.chunk(chunk).elevation).toBe(plain.chunk(chunk).elevation);
                 if (dreamt.chunk(chunk).mood !== plain.chunk(chunk).mood) turned++;
+                expect(dreamt.chunk(chunk)).toMatchObject({
+                    stranger: strangeningOf(fleeing()).odds,
+                    held: 'dreadful',
+                });
+                expect(plain.chunk(chunk).stranger).toBeUndefined();
             }
             expect(turned).toBeGreaterThan(0);
         },

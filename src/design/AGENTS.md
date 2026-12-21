@@ -338,7 +338,7 @@ The dream starts plausible and comes loose as it goes on (`strangenessAt`, tuned
 - Over that, a slow noise lets whole wings stay ordinary or fray together, so it never rises evenly.
 
 Rooms built to be strange (`surreal.ts`, `surrealDreams.ts`) come up only as it rises (`plausibleOdds`). A
-room's mood lets in more or fewer oddities (§ Moods). Their odds are in `oddityConfig`. Oddities draw on their own
+room's mood lets in more or fewer oddities (§ Moods), and so does the way the dream was walked (§ The dreamer). Their odds are in `oddityConfig`. Oddities draw on their own
 random stream, so they never disturb the rooms they visit. Each oddity has a `weight(context)`, which is 0
 where it cannot happen, and a `place(context, random)` that returns false when it found no room. The last
 room of a dead end goes through every oddity there is, again and again (`deadEndRounds`), until two fit.
@@ -602,6 +602,19 @@ turns hopeful. A room keeps the mood of a room of its wing already built beside 
 the rules could have built there that climb and descend as the rules' own choice does. So every edge stays as
 it was, and every way through the journey with it. The curated world pins every room, and nothing leans it.
 
+**The dream grows stranger, or holds together, as it is walked** (`strangeningOf`, tuned in
+`dreamerConfig.strangening`):
+
+- Walking past knocking doors and lingering over wondrous or dreadful things loosen it. Opening knocking doors
+  and lingering over tender or nostalgic things keep it plausible.
+- A room not yet built takes its odds of an oddity times between `odds[0]` and `odds[1]`, by all the signs
+  together.
+- The tone looked at longest lately, once held `held.least` seconds, brings its own oddities `held.more` times
+  as often. The others only give way to them, so every oddity can still come up.
+
+Each room keeps both in its record as it is planned (`stranger` and `held`), so it is the same room whenever
+it is built again.
+
 ### Knocking doors
 
 Now and then someone knocks on the door of a dead end, as someone knocked on the bedroom door (`knocking.ts`,
@@ -668,10 +681,6 @@ Home through the exit, the house beyond the bedroom door holds something of the 
   on the coffee table someone who lingered.
 
 A dream that left nothing leaves the house as it always was.
-
-### Still to come
-
-- **How strange the dream grows**, leaning with what held the eye.
 
 ## The bedroom
 

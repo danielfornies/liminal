@@ -1,3 +1,4 @@
+import { lerp } from '../shared/math';
 import { typedEntries } from '../shared/objects';
 import type { DreamEcho, Dreamer, Tone } from '../types/dreamer';
 import { type Mood, moods } from '../types/moods';
@@ -42,6 +43,27 @@ export const dreamerConfig = {
      * whole walk, at most `tones` of them.
      */
     echo: { least: 20, tones: 3 },
+    /**
+     * How strange the dream grows as it is walked (`strangeningOf`). Each sign loosens it (above 0) or keeps it
+     * plausible (below), and all of them together, at full strength, make a room's odds of an oddity
+     * `odds[1]` times its own, or `odds[0]` times. The tone looked at longest, once held `held.least` seconds,
+     * brings its own oddities `held.more` times as often.
+     */
+    strangening: {
+        signs: {
+            opened: -0.6,
+            passed: 0.8,
+            lingering: 0.3,
+            rushing: 0,
+            nostalgic: -0.5,
+            tender: -0.7,
+            wondrous: 1,
+            sombre: 0,
+            dreadful: 0.8,
+        },
+        odds: [0.6, 1.8],
+        held: { least: 15, more: 2.5 },
+    },
     /** Seconds over which time spent running, standing still or looking fades to a third. */
     fadeSeconds: 480,
     /** How much a knock answered counts, by how many answers ago: the latest first. */
@@ -63,8 +85,11 @@ export const dreamerConfig = {
         wondrous: { dreamy: 1, curious: 0.8 },
         sombre: { melancholy: 0.9, lonely: 0.8 },
         dreadful: { creepy: 1, eerie: 0.8, menacing: 0.4 },
-    } satisfies Record<'opened' | 'passed' | 'lingering' | 'rushing' | Tone, Partial<Record<Mood, number>>>,
+    } satisfies Record<Sign, Partial<Record<Mood, number>>>,
 } as const;
+
+/** Something the dreamer did that leans the dream: answered a knock, ran, stood still, or looked at something. */
+type Sign = 'opened' | 'passed' | 'lingering' | 'rushing' | Tone;
 
 /**
  * Where the dream leans: `moods`, how strongly towards each, and `strength`, the odds a wing not yet built
@@ -109,26 +134,55 @@ export const fade = (dreamer: Dreamer, deltaSeconds: number): void => {
     for (const [tone, seconds = 0] of typedEntries(dreamer.looked)) dreamer.looked[tone] = seconds * kept;
 };
 
-/** Where the dream leans, from what the dreamer has done. */
-export const leaningOf = (dreamer: Dreamer): Leaning => {
-    const { leans, perSign, knockRecency, full, most } = dreamerConfig;
-    const signs: [keyof typeof leans, number][] = [
+/** Each thing the dreamer did, and how much it counts, a knock answered counting 1 at most. */
+const signsOf = (dreamer: Dreamer): [Sign, number][] => {
+    const { perSign, knockRecency } = dreamerConfig;
+    return [
         ['rushing', dreamer.rushing / perSign.rushing],
         ['lingering', dreamer.lingering / perSign.lingering],
         ...typedEntries(dreamer.looked).map(([tone, seconds = 0]): [Tone, number] => [tone, seconds / perSign.looking]),
         ...dreamer.knocks
             .slice(-knockRecency.length)
             .reverse()
-            .map(({ answer }, index): [keyof typeof leans, number] => [answer, knockRecency[index]]),
+            .map(({ answer }, index): [Sign, number] => [answer, knockRecency[index]]),
     ];
+};
+
+/** Where the dream leans, from what the dreamer has done. */
+export const leaningOf = (dreamer: Dreamer): Leaning => {
+    const { leans, full, most } = dreamerConfig;
     const toward: Partial<Record<Mood, number>> = {};
     let total = 0;
-    for (const [sign, amount] of signs) {
+    for (const [sign, amount] of signsOf(dreamer)) {
         total += amount;
         const lean: Partial<Record<Mood, number>> = leans[sign];
         for (const [mood, weight = 0] of typedEntries(lean)) toward[mood] = (toward[mood] ?? 0) + weight * amount;
     }
     return { moods: toward, strength: Math.min(1, total / full) * most };
+};
+
+/**
+ * How the dream, walked as `dreamer` walked it, turns the strangeness of a room not yet built: `odds`, how
+ * many times its own odds of an oddity it has, and `held`, the tone whose oddities come up more there.
+ */
+export type Strangening = { odds: number; held?: Tone };
+
+/**
+ * How much stranger, or more plausible, the dream grows ahead. Lingering over wondrous or dreadful things
+ * and walking past knocking doors loosen it; tender and nostalgic things, and doors opened, hold it together.
+ */
+export const strangeningOf = (dreamer: Dreamer): Strangening => {
+    const { strangening, full } = dreamerConfig;
+    const signs = signsOf(dreamer);
+    const total = signs.reduce((sum, [, amount]) => sum + amount, 0);
+    const loosening =
+        total > 0 ? signs.reduce((sum, [sign, amount]) => sum + strangening.signs[sign] * amount, 0) / total : 0;
+    const lean = loosening * Math.min(1, total / full);
+    const [fewest, most] = strangening.odds;
+    // Kept to two places, as the save holds it, so a room reads the same before and after it is saved.
+    const odds = Math.round(100 * (lean > 0 ? lerp(1, most, lean) : lerp(1, fewest, -lean))) / 100;
+    const [held, seconds = 0] = typedEntries(dreamer.looked).sort(([, a = 0], [, b = 0]) => b - a)[0] ?? [];
+    return { odds, ...(held && seconds >= strangening.held.least ? { held } : {}) };
 };
 
 /** The odds of each mood, `odds`, turned towards `leaning`: only moods both allow stay. */

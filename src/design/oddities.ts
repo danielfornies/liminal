@@ -106,6 +106,7 @@ import {
     placePiece,
 } from './artworks';
 import { indoorStyle } from './doors';
+import { dreamerConfig } from './dreamer';
 import { moodConfig } from './moods';
 import { stairLookFor } from './stairLooks';
 import { chunkStrangeness } from './strangeness';
@@ -1713,7 +1714,7 @@ const oddities = {
 export type OddityId = keyof typeof oddities;
 
 /** What each oddity stirs in whoever stops to look at it (see `design/dreamer.ts`). */
-const oddityTones = {
+export const oddityTones = {
     strayObject: 'wondrous',
     invertedRoom: 'wondrous',
     doorToNowhere: 'sombre',
@@ -1816,7 +1817,8 @@ const tryOddities = (
  * Lets something strange into a finished room, now and then: an object from another place, a door to
  * nowhere, furniture on the ceiling, a sky indoors. Runs after the room's archetype and before its shell,
  * and only takes floor the room left free, so every opening stays reachable. A dreamy room lets more in, a
- * hopeful one fewer (see `design/moods.ts`). Returns what it let in.
+ * hopeful one fewer (see `design/moods.ts`), and the way the dream was walked turns both how often and which
+ * (`strangeningOf` in `design/dreamer.ts`). Returns what it let in.
  */
 export const addOddities = (context: ChunkContext, options: OddityOptions = {}): OddityId[] => {
     const { coordinates, worldSeed, record } = context.info;
@@ -1826,12 +1828,16 @@ export const addOddities = (context: ChunkContext, options: OddityOptions = {}):
     const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'oddity'));
     const dream = homeOf(context) === 'dream' ? oddityConfig.dreamBonus : 0;
     const moodFactor = record.mood ? moodConfig.traits[record.mood].strangeness : 1;
-    const chance = (lerp(oddityConfig.chance[0], oddityConfig.chance[1], strangenessAt(context)) + dream) * moodFactor;
+    const stranger = record.stranger ?? 1;
+    const chance =
+        (lerp(oddityConfig.chance[0], oddityConfig.chance[1], strangenessAt(context)) + dream) * moodFactor * stranger;
     const deadEnd = record.deadEnd === true;
     if (!options.always && !deadEnd && !random.chance(chance)) return [];
 
     const odds: Partial<Record<OddityId, number>> = {};
-    for (const id of oddityIds) odds[id] = options.only && options.only !== id ? 0 : oddities[id].weight(context);
+    const held = (id: OddityId) => (oddityTones[id] === record.held ? dreamerConfig.strangening.held.more : 1);
+    for (const id of oddityIds)
+        odds[id] = options.only && options.only !== id ? 0 : oddities[id].weight(context) * held(id);
     const count = deadEnd ? oddityConfig.deadEnd : random.chance(oddityConfig.another) ? 2 : 1;
     const placed: OddityId[] = [];
     const rounds = deadEnd ? oddityConfig.deadEndRounds : 1;

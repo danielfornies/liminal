@@ -10,7 +10,7 @@ import {
 } from '../design/archetypes';
 import type { Archetype } from '../design/archetypes/archetype';
 import { curatedWorld } from '../design/curated';
-import { dreamerConfig, echoOf, freshDreamer, leaningOf } from '../design/dreamer';
+import { dreamerConfig, echoOf, freshDreamer, leaningOf, strangeningOf } from '../design/dreamer';
 import { dreamtStretch } from '../design/dreamtJourney';
 import { elevationConfig, isLand, landHeight, proceduralElevation } from '../design/elevation';
 import { finishedZone, finishOf } from '../design/finishes';
@@ -1082,8 +1082,8 @@ export class WorldLayout {
         const roomOdds = deadEnd ? rarestFirst(roomForOddities(odds)) : odds;
         const finish = planned?.finish ?? finishOf(this.seed, coordinates, zone);
         const ruled = planned?.archetype ?? random.weighted(moodedOdds(roomOdds, ruledWing));
-        const wing =
-            overrides.zone || overrides.mood || planned ? ruledWing : this.dreamtWing(coordinates, zone, deadEnd);
+        const dreamt = !(overrides.zone || overrides.mood || planned);
+        const wing = dreamt ? this.dreamtWing(coordinates, zone, deadEnd) : ruledWing;
         const archetype = wing === ruledWing ? ruled : this.dreamtRoom(coordinates, zone, roomOdds, ruled, wing);
         return {
             zone,
@@ -1093,6 +1093,7 @@ export class WorldLayout {
             ...(deadEnd ? { deadEnd: true as const } : {}),
             ...(finish ? { finish } : {}),
             mood: overrides.mood ?? planned?.mood ?? roomMood(archetype, wing),
+            ...this.strangening(dreamt),
         };
     }
 
@@ -1115,6 +1116,17 @@ export class WorldLayout {
                 return built.mood;
         }
         return dreamtWingMood(this.seed, coordinates, zone, deadEnd, leaningOf(this.save.dreamer ?? freshDreamer()));
+    }
+
+    /**
+     * How the dream so far turns the strangeness of a new chunk, as its record keeps it: nothing where it
+     * does not, or where the chunk is not `dreamt` but pinned by a plan or a preview.
+     */
+    private strangening(dreamt: boolean): Pick<ChunkRecord, 'stranger' | 'held'> {
+        if (!dreamt) return {};
+
+        const { odds, held } = strangeningOf(this.save.dreamer ?? freshDreamer());
+        return { ...(odds === 1 ? {} : { stranger: odds }), ...(held ? { held } : {}) };
     }
 
     /**

@@ -1,4 +1,5 @@
 import type { ArchetypeId } from '../design/archetypes';
+import type { Tone } from './dreamer';
 import type { Rect, Vec2, Vec3 } from './geometry';
 import type { Hang, LightBehavior } from './lights';
 import type { Mood } from './moods';
@@ -72,7 +73,9 @@ export type ChunkCoordinates = { x: number; z: number };
  * marks the last room of a dead end, built stranger than any other. `finish` picks which of its zone's
  * finishes it is done out in (0, or left out, for the zone's own materials; see `design/finishes.ts`).
  * `mood` is what it feels like to walk through (see `design/moods.ts`); a chunk placed by hand, or saved
- * before there were moods, has none, and its lamps and oddities are as its zone's.
+ * before there were moods, has none, and its lamps and oddities are as its zone's. `stranger` is how many
+ * times its own odds of an oddity the dreamer's walk gave it, and `held` the tone whose oddities came up more
+ * for what held their eye (see `strangeningOf` in `design/dreamer.ts`); a room the dream did not turn has neither.
  */
 export type ChunkRecord = {
     zone: ZoneId;
@@ -82,6 +85,8 @@ export type ChunkRecord = {
     deadEnd?: true;
     finish?: number;
     mood?: Mood;
+    stranger?: number;
+    held?: Tone;
 };
 
 /** A chunk as a hand-made world pins it: always its zone, and as much else of its record as the plan says. */
