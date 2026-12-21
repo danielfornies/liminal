@@ -73,7 +73,7 @@ export const elevationConfig = {
         art: 0.3,
     } satisfies Record<FamilyId, number>,
     profiles: {
-        spa: { perChunk: 0, limit: 0, jitter: 0.6 },
+        spa: { perChunk: 0, limit: 0, jitter: 0.2 },
         service: { perChunk: -0.8, limit: -9, jitter: 0.2 },
         nightPools: { perChunk: -3, limit: -22.5, jitter: 0.3 },
         sauna: { perChunk: 0, limit: 0, jitter: 0.3 },

@@ -151,7 +151,7 @@ type CarvingOdds = { odds: number; mass?: MaterialKey; tunnels: number; bridges:
 const carvingDefaults: CarvingOdds = { odds: 0.6, tunnels: 0.3, bridges: 0.25 };
 
 const carvings: Partial<Record<ZoneId, Partial<CarvingOdds>>> = {
-    spa: { odds: 0.9, mass: 'spaWall', tunnels: 0.35, bridges: 0.35 },
+    spa: { odds: 1, mass: 'marbleWhite', tunnels: 0.65, bridges: 0.1 },
     nightPools: { odds: 0.9, mass: 'nightTile', bridges: 0.35 },
     poolrooms: { odds: 0.95, mass: 'dreamWall', tunnels: 0.5, bridges: 0.35 },
     service: { mass: 'serviceWall' },
@@ -182,7 +182,7 @@ type SpiralOdds = { odds: number; forms: Partial<Record<SpiralForm, number>> };
 const spiralDefaults: SpiralOdds = { odds: 0.3, forms: { newel: 2, core: 1, drum: 1 } };
 
 const spirals: Partial<Record<ZoneId, Partial<SpiralOdds>>> = {
-    spa: { odds: 0.4, forms: { core: 2, drum: 1, newel: 1 } },
+    spa: { odds: 0.25, forms: { core: 2, drum: 2 } },
     poolrooms: { odds: 0.45, forms: { core: 2, drum: 2 } },
     office: { forms: { newel: 3, core: 1 } },
     school: { odds: 0.15, forms: { newel: 1, core: 1 } },
@@ -523,13 +523,13 @@ const balconyBaths: Archetype = {
     zone: 'spa',
     label: 'Balcony baths',
     weight: 0,
-    connector: 3,
+    connector: 1.5,
     build: (context) => {
         const { random } = context;
         const style = levelStyleFor(context);
         const openings = raisedOpenings(context);
         const highest = openings[0]?.level ?? 0;
-        const count = Math.max(random.integer(2, 4), Math.round(highest / storey));
+        const count = Math.max(random.integer(1, 2), Math.round(highest / storey));
         const tiers = Array.from({ length: count }, (_, index) => storey * (index + 1));
         raiseOver(context, tiers[tiers.length - 1], storey);
         // Walls with a raised opening off the tiers keep clear of the galleries, for its own balcony.
