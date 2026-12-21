@@ -38,7 +38,7 @@ import {
     addStreetTree,
 } from '../../construction/props/streetProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
-import { rectAround, rectOf } from '../../shared/rect';
+import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { Side } from '../../types/world';
@@ -62,6 +62,76 @@ const markingHeight = 0.004;
 
 const sidewalk = (context: ChunkContext, rect: Rect): void =>
     addPlatform(context, rect, { height: curbHeight, material: 'concrete', sideMaterial: 'curb' });
+
+/** Kerb radii of a crossing's pavement corners: real junctions round them off, 3 to 6 m. */
+const kerbRadius = { crossroads: 3.6, roundabout: 3.2 } as const;
+
+/** The corner of `rect` nearest the middle of the chunk, and the unit vectors running from it along its two edges. */
+const cornerTowardsCentre = (context: ChunkContext, rect: Rect): { corner: Vec2; along: [Vec2, Vec2] } => {
+    const middle = context.size / 2;
+    const [x, sx] = Math.abs(rect.x0 - middle) < Math.abs(rect.x1 - middle) ? [rect.x0, 1] : [rect.x1, -1];
+    const [z, sz] = Math.abs(rect.z0 - middle) < Math.abs(rect.z1 - middle) ? [rect.z0, 1] : [rect.z1, -1];
+    return {
+        corner: [x, z],
+        along: [
+            [sx, 0],
+            [0, sz],
+        ],
+    };
+};
+
+/** The middle of the circle a rounded corner follows, `radius` in from the corner along both its edges. */
+const kerbCentre = ({ corner, along: [a, b] }: ReturnType<typeof cornerTowardsCentre>, radius: number): Vec2 => [
+    corner[0] + (a[0] + b[0]) * radius,
+    corner[1] + (a[1] + b[1]) * radius,
+];
+
+/**
+ * A kerbed pavement block whose corner towards the crossing is rounded to `radius`, so the road turns the
+ * corner as a real junction's does.
+ */
+const roundedPavement = (context: ChunkContext, rect: Rect, radius: number): void => {
+    const towards = cornerTowardsCentre(context, rect);
+    const { corner, along } = towards;
+    const centre = kerbCentre(towards, radius);
+    const corners: Vec2[] = [
+        [rect.x0, rect.z0],
+        [rect.x1, rect.z0],
+        [rect.x1, rect.z1],
+        [rect.x0, rect.z1],
+    ];
+    const index = corners.findIndex(([x, z]) => x === corner[0] && z === corner[1]);
+    // Swept from the foot on one edge to the foot on the other, bulging towards the corner.
+    const arc = Array.from({ length: 9 }, (_, step): Vec2 => {
+        const angle = (step / 8) * (Math.PI / 2);
+        return [
+            centre[0] - (along[0][0] * Math.cos(angle) + along[1][0] * Math.sin(angle)) * radius,
+            centre[1] - (along[0][1] * Math.cos(angle) + along[1][1] * Math.sin(angle)) * radius,
+        ];
+    });
+    const previous = corners[(index + 3) % 4];
+    const nearer = (point: Vec2) => Math.hypot(point[0] - previous[0], point[1] - previous[1]);
+    if (nearer(arc[0]) > nearer(arc[8])) arc.reverse();
+    corners.splice(index, 1, ...arc);
+    context.flatten(expandRect(rect, 1));
+    addSlab(context, corners, curbHeight, {
+        thickness: curbHeight,
+        material: 'concrete',
+        sideMaterial: 'curb',
+        guard: false,
+    });
+};
+
+/** Where a lamp or signal stands on a rounded pavement corner, `inset` metres in from its kerb. */
+const kerbPost = (context: ChunkContext, rect: Rect, radius: number, inset: number): Vec2 => {
+    const towards = cornerTowardsCentre(context, rect);
+    const [a, b] = towards.along;
+    const centre = kerbCentre(towards, radius);
+    return [
+        centre[0] - (a[0] + b[0]) * Math.SQRT1_2 * (radius - inset),
+        centre[1] - (a[1] + b[1]) * Math.SQRT1_2 * (radius - inset),
+    ];
+};
 
 const lampState = (context: ChunkContext): FixtureState =>
     fixtureState(context.random, { flickering: 0.2, dead: 0.15 });
@@ -206,7 +276,7 @@ const crossroads: Archetype = {
             [0, far],
             [far, far],
         ]) {
-            sidewalk(context, rectOf(x, z, x + block, z + block));
+            roundedPavement(context, rectOf(x, z, x + block, z + block), kerbRadius.crossroads);
         }
         for (const frame of [axisFrame('x'), axisFrame('z')]) {
             zebra(context, frame, [block + 0.2, far - 0.2], [1.4, 3.8]);
@@ -218,11 +288,13 @@ const crossroads: Archetype = {
             [0, 0.35],
             markingHeight,
         );
+        const post = (x: number, z: number): Vec2 =>
+            kerbPost(context, rectOf(x, z, x + block, z + block), kerbRadius.crossroads, 0.5);
         const corners: { position: Vec2; reach: Vec2 }[] = [
-            { position: [block - 0.5, block - 0.5], reach: [1, 0] },
-            { position: [far + 0.5, block - 0.5], reach: [0, 1] },
-            { position: [block - 0.5, far + 0.5], reach: [0, -1] },
-            { position: [far + 0.5, far + 0.5], reach: [-1, 0] },
+            { position: post(0, 0), reach: [1, 0] },
+            { position: post(far, 0), reach: [0, 1] },
+            { position: post(0, far), reach: [0, -1] },
+            { position: post(far, far), reach: [-1, 0] },
         ];
         const signal = random.integer(0, 3);
         corners.forEach(({ position, reach }, index) => {
@@ -623,8 +695,9 @@ const roundabout: Archetype = {
             [0, size - block],
             [size - block, size - block],
         ] as const) {
-            sidewalk(context, rectOf(x, z, x + block, z + block));
-            const corner: Vec2 = [x + (x ? 0.6 : block - 0.6), z + (z ? 0.6 : block - 0.6)];
+            const rect = rectOf(x, z, x + block, z + block);
+            roundedPavement(context, rect, kerbRadius.roundabout);
+            const corner = kerbPost(context, rect, kerbRadius.roundabout, 0.6);
             if (context.placement.claim(rectAround(corner, 0.3)))
                 addStreetLamp(
                     context,

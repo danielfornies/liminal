@@ -90,7 +90,7 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
   street grid), the fronts of the blocks either side of every street:
   - on a street: a boulevard with cars parked nose to tail along both kerbs (`parkingLane`), a tram stop, a
     bus station, a petrol station, a crossing with barriers, an overpass, a deck-access block;
-  - on a crossing: crossroads and a roundabout;
+  - on a crossing: crossroads and a roundabout, their pavement corners rounded to a 3 to 4 m kerb radius;
   - in a square: a square ruled into flags round a statue, a fountain or a column, with trees, benches and a
     café's tables under parasols; a market and a pocket park.
   - Where the grid frays (`streetFraying.ts`): blocks adrift, turned every way across the street, leaning,
