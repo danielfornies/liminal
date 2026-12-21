@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 21 December 2026, 21:54
+
+- Let someone knock at the doors of dead ends now and then; walk past and the knocking follows, likelier, louder and nearer, until a door is opened
+- Let the dream lean towards how it is walked: rooms not yet reached take the moods of what you open, flee, linger over and stare at, and doors shut and stay shut behind someone who keeps running
+- Let the dreamer choose the way ahead, each family of places drawn as it nears by how the dream has been walked, and come home to a house holding what the dream showed
+- Open a heaven of flower hills and ways above the clouds: gravel paths over hills in flower among white walls and arches, and white stone ways climbing from them through a deck of fluffy cloud, running long and straight or sweeping in long curves, up spiral stairs into the sky
+- Give many more things a feeling to stir as they are looked at, and let the dream lean within a family without losing any of its places
+
 ## 21 December 2026, 00:29
 
 - Carry the title music on unbroken into a new world when Begin is pressed, and wake the sleeper with a real knock of knuckles on the bedroom door
