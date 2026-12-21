@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 21 December 2026, 22:18
+
+- Let the dream grow stranger or hold together as it is walked: more oddities for a dreamer who flees and stares at wonders or dread, fewer for one who opens doors and lingers over tender things, and more of the kind that held the eye
+- Let the rooms of every zone lean with how the dream is walked, towards those that suit it, while every room still comes up
+
 ## 21 December 2026, 21:54
 
 - Let someone knock at the doors of dead ends now and then; walk past and the knocking follows, likelier, louder and nearer, until a door is opened
