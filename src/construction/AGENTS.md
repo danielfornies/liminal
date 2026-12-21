@@ -205,7 +205,10 @@ levels:
   clears the turn below, and so that its foot faces the way in. It counts as a solid stairwell with an open
   foot (`context.solidStairs`), so a floor plan built round it leaves the foot in corridor.
 
-- `ramps.ts`: helical ramps whose turns pass over one another.
+- `ramps.ts`: helical ramps whose turns pass over one another, and straight sloping flights and landings
+  for a square ramp well.
+- `ceilingPlant.ts`: what hangs under a ceiling on rods: rectangular and round ducts, jet fans, cable trays
+  and sprinkler lines.
 - `slides.ts`: a straight slide down from a landing, its bed between low walls. Its floor is too slick to
   stand on (`addSlideFloor`): whoever steps onto it slides down to its foot, faster the steeper it is.
 - `rotunda.ts`: round rooms with gaps facing the chunk's openings, and domes with an oculus.

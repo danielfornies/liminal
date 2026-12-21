@@ -70,3 +70,65 @@ export const addHelixRamp = (context: ChunkContext, options: HelixOptions): void
         context.addPolygonCollider(outline, { bottom: low - thickness, top: low - 0.02 });
     }
 };
+
+export type FlightOptions = {
+    /** The flight's middle line, from its high end to its low one, and half the width across it. */
+    from: Vec2;
+    to: Vec2;
+    halfWidth: number;
+    /** Floor height at each end; equal heights make a landing. */
+    heights: Vec2;
+    thickness?: number;
+    material?: MaterialKey;
+};
+
+/**
+ * A straight sloping band of slab, a ramp of a car park's switchback or square spiral. It is cut into pieces
+ * a couple of metres long, each walkable and stopping whoever is below it once it is too low to walk under.
+ */
+export const addRampFlight = (context: ChunkContext, options: FlightOptions): void => {
+    const { from, to, halfWidth, heights } = options;
+    const material = options.material ?? 'concrete';
+    const thickness = options.thickness ?? 0.35;
+    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const [ux, uz] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+    const pieces = Math.max(1, Math.ceil(length / 2));
+    const at = (piece: number, side: number, lift = 0): Vec3 => {
+        const t = piece / pieces;
+        return [
+            from[0] + (to[0] - from[0]) * t - uz * halfWidth * side,
+            heights[0] + (heights[1] - heights[0]) * t + lift,
+            from[1] + (to[1] - from[1]) * t + ux * halfWidth * side,
+        ];
+    };
+    const { mesh } = context;
+    for (let piece = 0; piece < pieces; piece++) {
+        const top: Quad = [at(piece, -1), at(piece, 1), at(piece + 1, 1), at(piece + 1, -1)];
+        const bottom = top.map(([x, y, z]): Vec3 => [x, y - thickness, z]) as Quad;
+        mesh.quad(material, top, facing(normalOf(top), [0, 1, 0]));
+        mesh.quad(material, bottom, facing(normalOf(bottom), [0, -1, 0]));
+        for (const [a, b, side] of [
+            [0, 3, -1],
+            [1, 2, 1],
+        ] as const) {
+            const edge: Quad = [top[a], top[b], bottom[b], bottom[a]];
+            mesh.quad(material, edge, facing(normalOf(edge), [-uz * side, 0, ux * side]));
+        }
+        mesh.quad(
+            material,
+            [top[0], top[1], bottom[1], bottom[0]],
+            facing(normalOf([top[0], top[1], bottom[1]]), [-ux, 0, -uz]),
+        );
+        mesh.quad(
+            material,
+            [top[3], top[2], bottom[2], bottom[3]],
+            facing(normalOf([top[3], top[2], bottom[2]]), [ux, 0, uz]),
+        );
+        context.addFloorPolygon(top);
+        const low = Math.min(top[0][1], top[2][1]);
+        context.addPolygonCollider(
+            top.map(([x, , z]): Vec2 => [x, z]),
+            { bottom: low - thickness, top: low - 0.02 },
+        );
+    }
+};

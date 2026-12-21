@@ -9,6 +9,7 @@ import type { Vec2 } from '../types/geometry';
 import { type FloorRegion, sides, type ZoneId } from '../types/world';
 import { regionContains } from '../world/WorldPhysics';
 import { claimFreeSpot, isSolidAt, randomTurns } from './archetypes/recipes';
+import { hangCeilingPlant } from './ceilingPlant';
 import { type ArtScale, addArtwork, addTableau, type PieceKind, pieceOf } from './artworks';
 import { type FurnishingPool, furnishFreely } from './furnishings';
 import { hangings, hangOnWalls, type WallDressing } from './hangings';
@@ -522,6 +523,7 @@ export const dressRoom = (context: ChunkContext): void => {
     const { coordinates, worldSeed, record } = context.info;
     if (coordinates.x === 0 && coordinates.z === 0) return;
 
+    hangCeilingPlant(context);
     const fans = fanDressings[record.zone];
     const fanRandom = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'fans'));
     if (fans && fanRandom.chance(fans.chance)) placeFan(context, fanRandom, fans);

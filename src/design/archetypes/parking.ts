@@ -70,7 +70,7 @@ import {
 const paintHeight = 0.004;
 
 /** A painted rect on the floor. */
-const paint = (context: ChunkContext, rect: Rect, material: MaterialKey = 'paintYellow'): void =>
+export const paint = (context: ChunkContext, rect: Rect, material: MaterialKey = 'paintYellow'): void =>
     context.mesh.level(material, rect, paintHeight);
 
 /** A low box on the floor, such as a wheel stop. */
@@ -93,7 +93,7 @@ const floorBox = (
 };
 
 /** A painted arrow down the lane, pointing towards the frame's end. */
-const laneArrow = (context: ChunkContext, frame: AxisFrame, along: number, across: number): void => {
+export const laneArrow = (context: ChunkContext, frame: AxisFrame, along: number, across: number): void => {
     paint(context, frame.rect([along - 1.2, along + 0.2], [across - 0.12, across + 0.12]), 'roadPaint');
     const tip = (a: number, c: number): Vec3 => {
         const [x, z] = frame.point(a, c);
@@ -133,16 +133,35 @@ const hatching = (context: ChunkContext, frame: AxisFrame, along: Vec2, across: 
     for (const c of across) paint(context, frame.rect(along, [c - 0.05, c + 0.05]));
 };
 
-type BayRow = { across: Vec2; nose: 1 | -1 };
+export type BayRow = { across: Vec2; nose: 1 | -1 };
 
-const bayWidth = 2.5;
+export const bayWidth = 2.5;
+
+/** The line along the back of a row of bays, the kerb line at the lane, and one bay painted for the disabled. */
+const paintBayEnds = (context: ChunkContext, frame: AxisFrame, row: BayRow, along: Vec2, middle: number): void => {
+    const [laneEdge, wallEdge] = row.nose > 0 ? [row.across[0], row.across[1]] : [row.across[1], row.across[0]];
+    paint(context, frame.rect(along, [wallEdge - 0.05 - row.nose * 0.1, wallEdge + 0.05 - row.nose * 0.1]));
+    paint(context, frame.rect(along, [laneEdge - 0.04 + row.nose * 0.4, laneEdge + 0.04 + row.nose * 0.4]));
+    if (!context.random.chance(0.3)) return;
+
+    const bay = along[0] + bayWidth * context.random.integer(0, Math.round((along[1] - along[0]) / bayWidth) - 1);
+    paint(context, frame.rect([bay + 0.15, bay + bayWidth - 0.15], [middle - 1.2, middle + 1.2]), 'paintBlue');
+    paint(context, frame.rect([bay + 0.9, bay + 1.6], [middle - 0.35, middle + 0.35]), 'paintCream');
+};
 
 /** Six painted bays along one side of the lane, a column every second line, some bays taken. */
-const bayRow = (context: ChunkContext, frame: AxisFrame, row: BayRow, start: number, occupancy: number): void => {
+export const bayRow = (
+    context: ChunkContext,
+    frame: AxisFrame,
+    row: BayRow,
+    start: number,
+    occupancy: number,
+    count = 6,
+): void => {
     const { random } = context;
     const rowMiddle = (row.across[0] + row.across[1]) / 2;
     const [laneEdge, wallEdge] = row.nose > 0 ? [row.across[0], row.across[1]] : [row.across[1], row.across[0]];
-    for (let index = 0; index < 6; index++) {
+    for (let index = 0; index < count; index++) {
         const center = start + (index + 0.5) * bayWidth;
         const wheelStop = wallEdge - row.nose * 0.9;
         floorBox(context, frame, [center - 0.8, center + 0.8], [wheelStop - 0.08, wheelStop + 0.08], 0.1, 'curb');
@@ -155,7 +174,8 @@ const bayRow = (context: ChunkContext, frame: AxisFrame, row: BayRow, start: num
         if (context.placement.claim(footprint, { borderMargin: 0.15, ignoreOpenEdges: true }))
             addParkedCar(context, nudged(random, { position, turns: frame.facingAcross(noseIn) }, 0.03, 0.12), random);
     }
-    for (let index = 0; index <= 6; index++) {
+    paintBayEnds(context, frame, row, [start, start + count * bayWidth], rowMiddle);
+    for (let index = 0; index <= count; index++) {
         const along = start + index * bayWidth;
         paint(context, frame.rect([along - 0.05, along + 0.05], [row.across[0] + 0.4, row.across[1] - 0.2]));
         if (index === 2 || index === 4) {
@@ -204,7 +224,7 @@ const deckThing = (context: ChunkContext, placement: PropPlacement): void => {
 };
 
 /** A few things against the walls of the deck that are solid, where the bays leave room. */
-const deckLitter = (context: ChunkContext, odds: number): void => {
+export const deckLitter = (context: ChunkContext, odds: number): void => {
     const { random } = context;
     for (const side of solidSides(context))
         alongWall(context, side, 3.4, [2.1, 1.3], (position, turns) => {
@@ -334,7 +354,7 @@ const liftLobby: Archetype = {
  * level the rest of the car park does not have.
  */
 /** Tube lights on a 4 m grid over the deck, except within `clearance` of `center`. */
-const addTubesAround = (context: ChunkContext, center: Vec2, clearance: number): void => {
+export const addTubesAround = (context: ChunkContext, center: Vec2, clearance: number): void => {
     for (const x of gridCenters(context.size, 4)) {
         for (const z of gridCenters(context.size, 4)) {
             if (Math.hypot(x - center[0], z - center[1]) <= clearance) continue;
@@ -609,7 +629,7 @@ const serviceDeck: Archetype = {
 };
 
 /** Dim tube lamps on a grid, fewer where daylight comes in. */
-const deckLamps = (context: ChunkContext, frame: AxisFrame, spacing = 4): void =>
+export const deckLamps = (context: ChunkContext, frame: AxisFrame, spacing = 4): void =>
     ceilingLightGrid(context, { kind: 'tube', spacing, axis: frame.axis, odds: { flickering: 0.2, dead: 0.25 } });
 
 /**

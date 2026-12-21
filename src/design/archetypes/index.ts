@@ -52,6 +52,7 @@ import { nightPoolArchetypes } from './nightPools';
 import { officeArchetypes } from './office';
 import { palaceArchetypes } from './palace';
 import { parkingArchetypes } from './parking';
+import { parkingLevelArchetypes } from './parkingLevels';
 import { poolroomArchetypes } from './poolrooms';
 import { saunaArchetypes } from './sauna';
 import { schoolArchetypes } from './school';
@@ -116,6 +117,7 @@ export const archetypes = dressed({
     ...brutalistArchetypes,
     ...megastructureArchetypes,
     ...parkingArchetypes,
+    ...parkingLevelArchetypes,
     ...arcadeArchetypes,
     ...streetArchetypes,
     ...streetFrayingArchetypes,

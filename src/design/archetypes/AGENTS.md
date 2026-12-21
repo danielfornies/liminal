@@ -135,6 +135,13 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
 - **Furniture store** (`furnitureStore.ts`, family `retail`, with the car park and the arcade): a showroom
   path with arrows on the floor between staged room sets, a self-serve warehouse of pallet racking, a bed
   department, and the checkouts.
+- **Car park** (`parking.ts`, `parkingLevels.ts`): bays are painted in full, with a back line, a kerb line at
+  the lane, columns every second line and now and then a blue bay for the disabled (`bayRow`). The rooms are
+  the bay rows either side of a lane, an island of back-to-back bays (`bayHall`), a four-metre drive lane
+  between long walls with parallel bays behind them (`driveTunnel`), the helix ramp, and a square **ramp
+  well** (`rampWell`): five flights between corner landings wind down round a concrete block to the storey
+  below, the way out running under the second flight. Ducts, jet fans, cable trays and sprinkler lines hang
+  from its ceilings (`design/ceilingPlant.ts`).
 - **Fairs**, one set of rides in four places. Each room in `fair.ts` is a factory over a `FairStyle`: the
   zone, its odds of lit bulbs, its kind of light, its stripes, its rink deck and whether its iron has rusted.
   Every fair is laid out as a theme park gone to seed (`fairPark.ts`):
@@ -534,7 +541,7 @@ corridor and the catacombs' burial passage.
 - **Descending.** A room above a neighbour storeys below may be a shaft that falls to it (`descender`, with
   the drops it takes; `descentChance`). The rooms that do are:
   - the brutalist **abyss** and the megastructure **void crossing**;
-  - the office **stairwell void** and the car park **helix ramp**;
+  - the office **stairwell void** and the car park **helix ramp** and **ramp well**;
   - the sewers' **overflow cascade** and the caves' **sinkhole**;
   - the catacombs' **well of bones** and hell's **descent**.
 
