@@ -190,6 +190,12 @@ its way through under it. Each style draws its houses in the wall's own frame (`
   rust streaks run across them, under a stepped or scuppered parapet. The alley's own pipes, fire escapes,
   units and back doors stay where the room hung them, and the front begins above the doors.
 
+- `slab` (the neon rain): the megacity's blocks (`slabFacades.ts`), after the tong lau of Hong Kong: an arcade
+  of pilotis and roller shutters at the foot, then storeys 3.1 m apart, each marked by a slab edge, with
+  grilled windows, caged balconies, grids of air-conditioning units and laundry poles. Bays stand a little
+  proud of one another and drainpipes run down the joints. `addWindowRows` draws the same front on the blocks
+  the rooms build inside a chunk.
+
 The souk's and the town's houses are long abandoned: render flakes off, windows are boarded, shutters hang
 from one hinge. The city's are lived in still: a light on here and there behind a curtain or a blind, and
 a lit shop lighting the pavement in front of it. A façade draws from a stream of its own, after the room is furnished. Anything jutting out goes only where

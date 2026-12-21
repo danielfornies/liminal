@@ -238,7 +238,7 @@ export const cityZones = {
         // Blocks too tall to see the top of: the façades go up into the rain and the dark.
         ceilingHeight: 38,
         wainscotHeight: 4.6,
-        form: { cornerRadius: 0.6, edgeRadius: 0.03 },
+        form: { cornerRadius: 0.6, facade: 'slab', edgeRadius: 0.03 },
         materials: { floor: 'blockPaving', ceiling: 'plaster', wallLower: 'blockPanel', wallUpper: 'blockConcrete' },
         // Corrugated iron sinks into cyan-green, blue panels into deep blue.
         finishes: [

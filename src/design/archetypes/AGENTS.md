@@ -96,7 +96,8 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
   - Where the grid frays (`streetFraying.ts`): blocks adrift, turned every way across the street, leaning,
     sunk or hanging over the way; and fronts with nothing behind, propped on timbers round an empty middle.
 - **Neon Rain** (the megablocks, `megablock.ts`, family `sprawl`, with the sewers and the back alleys). The signs
-  spell nothing: abstract glyphs of light, no words or names.
+  spell nothing: abstract glyphs of light, no words or names. Every block and edge wall is a `slab` front
+  (`construction/AGENTS.md`): a pilotis arcade, then storeys 3.1 m apart of caged balconies and units.
   - night streets between blocks that rise out of sight, hung with neon at every height and huge adverts,
     with food stalls, steam and puddles;
   - a plaza at the foot of the blocks round a drained fountain;

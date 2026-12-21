@@ -25,6 +25,18 @@ const sideFrames: Record<Side, { turns: QuarterTurns; mirrored: boolean }> = {
     w: { turns: 1, mirrored: true },
 };
 
+/**
+ * Draws `drawing` in the frame of a vertical face parallel to the edge wall at `side`, `depth` metres into
+ * the room: x runs along the face, y up and z out of it.
+ */
+export const drawInWallFrame = (mesh: MeshBatcher, side: Side, depth: number, drawing: () => void): void => {
+    const [x, , z] = wallFacePoint(side, sideFrames[side].mirrored ? size : 0, 0, depth);
+    mesh.withFrame({ position: [x, z], turns: sideFrames[side].turns }, drawing);
+};
+
+/** Where `along` the edge at `side` lies on the x of a face drawn with {@link drawInWallFrame}. */
+export const alongToFaceX = (side: Side, along: number): number => (sideFrames[side].mirrored ? size - along : along);
+
 /** What a façade keeps clear round an opening, along the wall and above its head. */
 const openingMargin = { side: 0.35, head: 0.4 } as const;
 
@@ -93,9 +105,7 @@ export class FacadeSite {
 
     /** Draws `drawing` in the façade's frame. */
     draw(drawing: () => void): void {
-        const along = sideFrames[this.side].mirrored ? size : 0;
-        const [x, , z] = wallFacePoint(this.side, along, 0);
-        this.mesh.withFrame({ position: [x, z], turns: sideFrames[this.side].turns }, drawing);
+        drawInWallFrame(this.mesh, this.side, 0, drawing);
     }
 
     /** Metres along the edge, from its lower coordinate, of `x` along the façade. */

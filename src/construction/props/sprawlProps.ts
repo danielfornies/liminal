@@ -1,9 +1,12 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { hash, SeededRandom } from '../../shared/random';
 import type { Axis, PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../edgeFrame';
+import { alongToFaceX, drawInWallFrame } from '../elements/facadeSite';
 import { addBulb, addGlow, behaviorOf, type FixtureState } from '../elements/lighting';
+import { drawSlabFront } from '../elements/slabFacades';
 import type { BoxFace, SlotInput } from '../MeshBatcher';
 import type { Quad } from '../quads';
 import { neonColors } from './cityProps';
@@ -52,27 +55,31 @@ export type HoloColor = 'holoCyan' | 'holoMagenta' | 'holoAmber';
 
 const holoColors = ['holoCyan', 'holoMagenta', 'holoAmber'] as const satisfies readonly HoloColor[];
 
-/** Rows of windows up `face` from `firstFloor` to `top`, mostly dark, a few lit by someone still awake. */
+/**
+ * A slab block's front up `face` over `along`: an arcade at its foot where `ground` is given, then storeys
+ * from `firstFloor` to `top` of grilled windows, caged balconies and air-conditioning units (see
+ * `slabFacades.ts`), mostly dark, a few lit by someone still awake.
+ */
 export const addWindowRows = (
     context: ChunkContext,
     face: Face,
     along: Vec2,
-    options: { firstFloor: number; top: number; lit: number },
+    options: { ground?: number; firstFloor: number; top: number; lit: number },
 ): void => {
-    const { random } = context;
-    const spacing = 2.1;
-    const columns = Math.max(1, Math.floor((along[1] - along[0]) / spacing));
-    const margin = (along[1] - along[0] - (columns - 1) * spacing) / 2;
-    for (let bottom = options.firstFloor; bottom + 1.8 < options.top; bottom += 3.2) {
-        for (let column = 0; column < columns; column++) {
-            const middle = along[0] + margin + column * spacing;
-            const material = random.chance(options.lit) ? 'litWindow' : 'darkWindow';
-            faceQuad(context, material, face, [middle - 0.5, middle + 0.5], [bottom, bottom + 1.4]);
-        }
-        // A ledge every few storeys catches the rain and breaks the façade's long climb.
-        if (Math.round((bottom - options.firstFloor) / 3.2) % 3 === 0)
-            faceBox(context, 'concrete', face, along, [bottom - 0.45, bottom - 0.2], [0, 0.22], [face.side]);
-    }
+    const { side, depth } = face;
+    const { x, z } = context.info.coordinates;
+    const random = new SeededRandom(hash(context.info.worldSeed, x, z, 'slabFront', side, Math.round(depth * 100)));
+    const span = [alongToFaceX(side, along[0]), alongToFaceX(side, along[1])].sort((a, b) => a - b) as Vec2;
+    drawInWallFrame(context.mesh, side, depth, () =>
+        drawSlabFront({ context, mesh: context.mesh, random, isClear: () => true }, span, {
+            base: 0,
+            ground: options.ground ?? null,
+            firstFloor: options.firstFloor,
+            top: options.top,
+            front: 0,
+            lit: options.lit,
+        }),
+    );
 };
 
 /** Neon glyph pieces of one sign cell, as `[off, height]` ranges in a cell `0.5` tall and `1.05` deep. */

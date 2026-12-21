@@ -133,7 +133,7 @@ const addBlockRow = (context: ChunkContext, side: Side, depth: number): Elevatio
             context.addBoxCollider(rect);
             const face: Face = { side, depth: reach - wall };
             const lit = random.range(0.04, 0.16);
-            addWindowRows(context, face, [along[0] + 0.5, along[1] - 0.5], { firstFloor: 4.8, top, lit });
+            addWindowRows(context, face, [along[0] + 0.5, along[1] - 0.5], { ground: 4.6, firstFloor: 4.6, top, lit });
             found.push({ face, along: [along[0] + 0.3, along[1] - 0.3], height: top });
         }
     }

@@ -6,6 +6,7 @@ import type { CornerPlan } from '../perimeter';
 import { backsFacade } from './backsFacades';
 import { cityFacade } from './cityFacades';
 import { type Bay, type FacadeBuilder, FacadeSite } from './facadeSite';
+import { slabFacade } from './slabFacades';
 import { soukFacade } from './soukFacades';
 import { townFacade } from './townFacades';
 
@@ -14,6 +15,7 @@ const facadeBuilders = {
     town: townFacade,
     city: cityFacade,
     backs: backsFacade,
+    slab: slabFacade,
 } as const satisfies Record<FacadeStyle, FacadeBuilder>;
 
 /**
