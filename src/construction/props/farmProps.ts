@@ -164,12 +164,31 @@ const drawRoundBaleDetails = (context: ChunkContext, x: number, wrapped: boolean
 };
 
 /** A short row of round bales on their sides, plain or wrapped in white plastic. */
+/** A round bale end to end, `[radius, length]`, its shoulders rolled where the baler wound it. */
+const roundBaleProfile: Vec2[] = [
+    [0, 0],
+    [0.48, 0],
+    [0.56, 0.025],
+    [0.6, 0.1],
+    [0.6, 1.1],
+    [0.56, 1.175],
+    [0.48, 1.2],
+    [0, 1.2],
+];
+
 const drawRoundBales = (context: ChunkContext, wrapped: boolean): void => {
     const { mesh, random } = context;
     const bales = random.integer(1, 3);
     for (let bale = 0; bale < bales; bale++) {
         const x = bale * 1.35;
-        mesh.tube(wrapped ? 'plasticWhite' : 'hay', [x, 0.6, -0.6], [x, 0.6, 0.6], 0.6, 14, true);
+        context.withDetail('round bale', () =>
+            // Turned on its side, so the lathe's upright runs along z from one flat end to the other.
+            mesh.withFrame(
+                { position: [x, -0.6], turns: 0, pose: { pitch: Math.PI / 2 } },
+                () => mesh.lathe(wrapped ? 'plasticWhite' : 'hay', [0, 0, 0], roundBaleProfile, 14),
+                0.6,
+            ),
+        );
         if (!wrapped) mesh.torus('rope', [x, 0.6, 0.6], 0.42, 0.012, { axis: 'z' });
         drawRoundBaleDetails(context, x, wrapped);
         context.addCircleCollider([x, 0], 0.7);

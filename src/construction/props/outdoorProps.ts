@@ -665,17 +665,41 @@ export const addLoneDoorframe = (context: ChunkContext, placement: PropPlacement
         context.addBoxCollider({ x0: half, z0: -0.08, x1: half + 0.1, z1: 0.08 });
     });
 
+/**
+ * A tyre in section, `[radius, height]` round the middle of its section `radius` out and `half` either side:
+ * flat sidewalls rolling over its shoulders into a flat tread, and the bead turned in round its hole.
+ */
+const tyreProfile = (radius: number, half: number): Vec2[] => [
+    [radius - 0.06, -half * 0.7],
+    [radius + 0.04, -half],
+    [radius + 0.085, -half * 0.75],
+    [radius + 0.095, -half * 0.4],
+    [radius + 0.095, half * 0.4],
+    [radius + 0.085, half * 0.75],
+    [radius + 0.04, half],
+    [radius - 0.06, half * 0.7],
+    [radius - 0.075, 0],
+    [radius - 0.06, -half * 0.7],
+];
+
 /** A tyre, or a short stack of them, lying flat, stood on its edge, filled with earth, or hung from a rope. */
 export const addTyres = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         if (random.chance(0.3)) {
             const radius = random.range(0.28, 0.36);
-            mesh.torus('rubber', [0, radius + 0.02, 0], radius, 0.1, { axis: 'z' });
-            for (const z of [-0.097, 0.097]) thinRing(mesh, 'darkPaint', [0, radius + 0.02, z], radius, 'z');
-            thinRing(mesh, 'darkPaint', [0, radius + 0.02, 0], radius + 0.097, 'z');
-            if (random.chance(0.4))
-                mesh.cylinder('metalRust', [0, 0], radius * 0.45, [radius - 0.04, radius + 0.08], { segments: 8 });
+            const hub = random.chance(0.4);
+            context.withDetail('standing tyre', () =>
+                // Stood on its edge: the lathe's upright turned to run along z, and a rusted wheel left in it.
+                mesh.withFrame(
+                    { position: [0, 0], turns: 0, pose: { pitch: Math.PI / 2 } },
+                    () => {
+                        mesh.lathe('rubber', [0, 0, 0], tyreProfile(radius, 0.1), 20);
+                        if (hub) mesh.cylinder('metalRust', [0, 0], radius * 0.75, [-0.06, 0.06], { segments: 16 });
+                    },
+                    radius + 0.02,
+                ),
+            );
             context.addCircleCollider([0, 0], radius + 0.1);
             return;
         }
@@ -684,10 +708,7 @@ export const addTyres = (context: ChunkContext, placement: PropPlacement): void 
             const [dx, dz] = tyre ? [random.range(-0.06, 0.06), random.range(-0.06, 0.06)] : [0, 0];
             const radius = random.range(0.26, 0.35);
             const y = 0.09 + tyre * 0.17;
-            mesh.torus('rubber', [dx, y, dz], radius, 0.09, { axis: 'y' });
-            thinRing(mesh, 'darkPaint', [dx, y + 0.087, dz], radius, 'y');
-            thinRing(mesh, 'darkPaint', [dx, y - 0.087, dz], radius, 'y');
-            thinRing(mesh, 'darkPaint', [dx, y, dz], radius + 0.088, 'y');
+            context.withDetail(`tyre ${tyre}`, () => mesh.lathe('rubber', [dx, y, dz], tyreProfile(radius, 0.09), 20));
         }
         const filled = random.chance(0.3);
         if (filled) {

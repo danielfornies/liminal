@@ -999,15 +999,17 @@ export class MeshBatcher {
 
     /**
      * A solid of revolution around the vertical axis through `base`: `profile` lists `[radius, height]`
-     * points from bottom to top, as on a lathe. Vases, lamp bases, bollards, turned legs.
+     * points from bottom to top, as on a lathe. Vases, lamp bases, bollards, turned legs. `stretch` draws it
+     * oval, its radius scaled along x and along z: a toilet bowl, a basin.
      */
-    lathe(input: SlotInput, base: Vec3, profile: readonly Vec2[], segments = 24): void {
+    lathe(input: SlotInput, base: Vec3, profile: readonly Vec2[], segments = 24, stretch: Vec2 = [1, 1]): void {
         const around = this.segments(segments, 5);
         const shape = cachedShape(`lathe:${profile.join(';')}:${around}`, () => {
             const points = profile.map(([radius, height]) => new Vector2(Math.max(radius, 0), height));
             return new LatheGeometry(points, around);
         });
-        this.appendShape(input, shape, scratchShapeMatrix.makeTranslation(...base), 'planar', 1);
+        const matrix = scratchShapeMatrix.makeScale(stretch[0], 1, stretch[1]).setPosition(...base);
+        this.appendShape(input, shape, matrix, 'planar', 1);
     }
 
     /**

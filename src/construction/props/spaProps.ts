@@ -4,6 +4,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { band, rivet } from '../elements/fixings';
+import { addLeafClump } from '../elements/nature';
 import { drawDrape } from '../elements/soft';
 import type { MeshBatcher } from '../MeshBatcher';
 import { addParkBench } from './outdoorProps';
@@ -713,14 +714,26 @@ const addBlades = (context: ChunkContext, rim: number, height: number): void => 
 const addShrub = (context: ChunkContext, rim: number, height: number): void => {
     const { mesh, random } = context;
     const lobes = random.integer(4, 6);
+    const clumps: [Vec3, number][] = [];
     for (let lobe = 0; lobe < lobes; lobe++) {
         const angle = random.range(0, Math.PI * 2);
         const r = random.range(0, 0.15);
         const y = rim + height * random.range(0.35, 0.85);
         const center: Vec3 = [Math.cos(angle) * r, y, Math.sin(angle) * r];
         mesh.tube('teak', [0, rim, 0], center, 0.012, 4);
-        mesh.sphere('leaf', center, random.range(0.12, 0.2), 6);
+        clumps.push([center, random.range(0.12, 0.2)]);
     }
+    const heart: Vec3 = [0, rim + height * 0.6, 0];
+    context.withDetail('shrub leaves', () => {
+        for (const [center, radius] of clumps)
+            addLeafClump(
+                context,
+                'foliageDark',
+                center,
+                { radii: [radius, radius * 0.85, radius], roughness: 0.3, detail: 1 },
+                heart,
+            );
+    });
 };
 
 /** A fern: a low fountain of arching fronds. */

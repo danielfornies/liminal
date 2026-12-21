@@ -3,6 +3,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SeededRandom } from '../../shared/random';
 import type { PropPlacement, PropPose, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
+import { addLeafClump, type Foliage } from '../elements/nature';
 import { addSmallThing, type SmallThing } from './smallThings';
 
 /** A pose turned up to `yaw` radians either way. */
@@ -2493,7 +2494,11 @@ const drawOfficeTreeDetails = (context: ChunkContext, height: number, lean: numb
             Math.sin(angle) * reach,
         ];
         mesh.tube('bark', [lean * (rise / (height * 0.7)), rise, 0], tip, 0.014, 4);
-        mesh.ellipsoid('leaf', [tip[0], tip[1] + 0.05, tip[2]], [0.16, 0.12, 0.16], [0, 1, 0], 0, 7);
+        addLeafClump(context, 'foliageOlive', [tip[0], tip[1] + 0.05, tip[2]], {
+            radii: [0.16, 0.12, 0.16],
+            roughness: 0.3,
+            detail: 1,
+        });
     }
     for (let leaf = 0; leaf < 6; leaf++) {
         const angle = own.range(0, Math.PI * 2);
@@ -2519,19 +2524,21 @@ export const addOfficeTree = (context: ChunkContext, placement: PropPlacement, h
         mesh.cylinder('forestFloor', [0, 0], 0.3, [0.45, 0.47], { segments: 10 });
         const lean = random.range(-0.15, 0.15);
         mesh.tube('bark', [0, 0.45, 0], [lean, height * 0.7, 0], 0.035, 5);
-        const crown = random.chance(0.3) ? 'plasticYellow' : 'leaf';
-        for (let tuft = 0; tuft < 5; tuft++) {
+        const crown = random.chance(0.3) ? 'leafGold' : 'foliageOlive';
+        const tufts = Array.from({ length: 5 }, (_, tuft): [Foliage, Vec3] => {
             const angle = tuft * 1.3;
-            mesh.ellipsoid(
-                tuft === 0 ? 'leaf' : crown === 'leaf' ? 'leaf' : random.pick(['leaf', 'plasticYellow'] as const),
-                [
-                    lean + Math.cos(angle) * 0.25 * (tuft > 0 ? 1 : 0),
-                    height * 0.75 + tuft * 0.06,
-                    Math.sin(angle) * 0.25 * (tuft > 0 ? 1 : 0),
-                ],
-                [0.38, 0.3, 0.38],
-            );
-        }
+            const leaves =
+                tuft === 0 || crown === 'foliageOlive'
+                    ? 'foliageOlive'
+                    : random.pick(['foliageOlive', 'leafGold'] as const);
+            const out = tuft > 0 ? 0.25 : 0;
+            return [leaves, [lean + Math.cos(angle) * out, height * 0.75 + tuft * 0.06, Math.sin(angle) * out]];
+        });
+        const heart: Vec3 = [lean, height * 0.82, 0];
+        context.withDetail('office-tree leaves', () => {
+            for (const [leaves, at] of tufts)
+                addLeafClump(context, leaves, at, { radii: [0.38, 0.3, 0.38], roughness: 0.3, detail: 1 }, heart);
+        });
         context.withDetail('office-tree', () => drawOfficeTreeDetails(context, height, lean));
         context.addCircleCollider([0, 0], 0.34);
     });

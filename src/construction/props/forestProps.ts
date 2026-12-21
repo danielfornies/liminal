@@ -1095,6 +1095,51 @@ export const addFern = (context: ChunkContext, placement: PropPlacement, size = 
         );
     });
 
+/**
+ * One toadstool at `at`: a stem swelling at its foot into the litter, and a cap `width` in radius domed over
+ * gills that run in to the stem, its rim curled under.
+ */
+const drawToadstool = (context: ChunkContext, [x, z]: Vec2, height: number, width: number, cap: MaterialKey) => {
+    const { mesh } = context;
+    const segments = mesh.segments(10, 6);
+    const stem = Math.max(0.008, width * 0.16);
+    const underside = height - width * 0.14;
+    mesh.lathe(
+        'plasticWhite',
+        [x, -0.02, z],
+        [
+            [stem * 1.6, 0],
+            [stem * 1.45, 0.02 + height * 0.08],
+            [stem * 1.05, 0.02 + height * 0.4],
+            [stem * 0.9, 0.02 + underside],
+        ],
+        segments,
+    );
+    mesh.lathe(
+        'plasticWhite',
+        [x, height, z],
+        [
+            [stem * 0.9, -width * 0.14],
+            [width * 0.7, -width * 0.1],
+            [width * 0.97, -width * 0.04],
+        ],
+        segments,
+    );
+    mesh.lathe(
+        cap,
+        [x, height, z],
+        [
+            [width * 0.97, -width * 0.04],
+            [width, width * 0.04],
+            [width * 0.92, width * 0.2],
+            [width * 0.7, width * 0.38],
+            [width * 0.38, width * 0.5],
+            [0, width * 0.54],
+        ],
+        segments,
+    );
+};
+
 /** A few toadstools in the leaf litter: pale, or, now and then, red-capped, or grown in a ring. */
 export const addToadstools = (context: ChunkContext, placement: PropPlacement): void =>
     context.withFrame(placement, () => {
@@ -1115,16 +1160,14 @@ export const addToadstools = (context: ChunkContext, placement: PropPlacement): 
                 ? [Math.cos(angle) * 0.35, Math.sin(angle) * 0.35]
                 : [random.range(-0.25, 0.25), random.range(-0.25, 0.25)];
             const height = lone ? random.range(0.15, 0.25) : random.range(0.04, 0.14);
-            mesh.cylinder('plasticWhite', [x, z], 0.012, [-0.02, height], { segments: 5 });
             const width = lone ? random.range(0.07, 0.1) : random.range(0.025, 0.06);
-            mesh.ellipsoid(cap, [x, height, z], [width, width * 0.5, width], [0, 1, 0], 0, 6);
+            context.withDetail(`toadstool ${stool}`, () => drawToadstool(context, [x, z], height, width, cap));
             if (lone) gilled.push({ at: [x, z], height, width });
         }
         context.withDetail(
             'gills',
             () => {
-                for (const { at, height, width } of gilled) {
-                    mesh.cylinder('plasticWhite', at, width * 0.9, [height - 0.01, height], { segments: 6 });
+                for (const { at, height } of gilled) {
                     mesh.cylinder('plasticWhite', at, 0.018, [height * 0.45, height * 0.5], {
                         segments: 5,
                         topRadius: 0.012,
