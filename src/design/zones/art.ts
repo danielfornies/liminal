@@ -13,7 +13,7 @@ export const artZones = {
         ceilingHeight: 6,
         wainscotHeight: 0.1,
         // The white cube: every edge cut clean, every wall plain.
-        form: { edgeRadius: 0.01, propEdgeRadius: 0.008 },
+        form: { trim: 'shadowGap', edgeRadius: 0.01, propEdgeRadius: 0.008 },
         materials: {
             floor: 'galleryOak',
             ceiling: 'galleryCeiling',

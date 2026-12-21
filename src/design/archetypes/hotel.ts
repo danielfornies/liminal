@@ -77,6 +77,7 @@ import {
     dressCore,
     freeInRoom,
     lightPlan,
+    lowerCorridors,
     placeHall,
     roomShape,
     roomSides,
@@ -756,11 +757,13 @@ const hotelWing: Archetype = {
         // The open rooms' doors are real ones, hung once the rooms are furnished.
         buildFloorPlan(context, plan, { leaf: 'woodPanel', casing: 'doorFrame', leafOpen: 0, fireDoors: 10 });
         dressCore(context, plan, 'brass');
+        lowerCorridors(context, plan);
         layRunners(context, plan);
         const used = lightPlan(context, plan, {
             spacing: 4,
             odds: { flickering: 0.04, dead: 0.1 },
             budget: 14,
+            soffit: true,
             corridor: (point, _axis, state) => {
                 if (state !== 'dead') addFlushLight(context, point, state === 'flickering' ? 4 : 6);
             },

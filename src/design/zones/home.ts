@@ -7,7 +7,7 @@ const bedroomMaterials = {
     wallUpper: 'bedroomWallpaper',
 } as const;
 
-const homeForm = { propEdgeRadius: 0.015 } as const;
+const homeForm = { propEdgeRadius: 0.015, trim: 'timber' } as const;
 
 /**
  * The bedroom every game starts in: a low, quiet room before dawn, the only place in the world that is

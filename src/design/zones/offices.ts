@@ -8,7 +8,7 @@ export const officeZones = {
         enclosure: 'indoor',
         ceilingHeight: 2.85,
         wainscotHeight: 0.12,
-        form: { cornerRadius: 0.6, edgeRadius: 0.025, propEdgeRadius: 0.01 },
+        form: { trim: 'skirting', cornerRadius: 0.6, edgeRadius: 0.025, propEdgeRadius: 0.01 },
         materials: { floor: 'carpet', ceiling: 'ceilingTile', wallLower: 'baseboard', wallUpper: 'wallpaper' },
         // Other buildings of the same offices, each under a yellow of its own: green lino under painted block
         // in a sickly yellow-green, carpet tiles under fabric panels in a paler cream, parquet under panelling

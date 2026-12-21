@@ -1,6 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { Vec2 } from '../../types/geometry';
-import type { WallOrder, ZoneDefinition } from '../../types/zones';
+import type { WallOrder, WallTrim, ZoneDefinition } from '../../types/zones';
 import type { ChunkContext } from '../ChunkContext';
 import type { WallRun } from '../walls';
 
@@ -212,10 +212,41 @@ const orderMouldings = {
     ],
 } as const satisfies Record<WallOrder, MouldingsOf>;
 
-/** The mouldings a wall of the chunk's zone takes, rising plumb to `springing`: none outdoors, or without an order. */
+/** Each plain trim's mouldings, for a zone without an order. */
+const trimMouldings = {
+    timber: ({ materials }, top) => [
+        { outline: skirting(0.14, 0.02), material: materials.wallLower, on: 'all' },
+        { outline: rail(top - 0.35, 0.02, 0.04), material: materials.wallLower, on: 'edges' },
+        {
+            outline: [
+                [0, top - 0.1],
+                [0.025, top - 0.1],
+                [0.07, top - 0.03],
+                [0.07, top],
+                [0, top],
+            ],
+            material: materials.ceiling,
+            on: 'all',
+        },
+    ],
+    skirting: ({ materials }) => [{ outline: skirting(0.1, 0.014), material: materials.wallLower, on: 'all' }],
+    shadowGap: () => [{ outline: band([0.003, 0.045], 0.004), material: 'darkPaint', on: 'all' }],
+    tiledBase: ({ materials }) => [{ outline: band([0.003, 0.12], 0.012), material: materials.wallLower, on: 'all' }],
+    kerb: ({ materials }) => [{ outline: band([0.003, 0.18], 0.05), material: materials.wallLower, on: 'all' }],
+    vinylBase: () => [{ outline: band([0.003, 0.1], 0.01), material: 'darkPaint', on: 'all' }],
+} as const satisfies Record<WallTrim, MouldingsOf>;
+
+/**
+ * The mouldings a wall of the chunk's zone takes, rising plumb to `springing`: none outdoors, those of
+ * its order if it has one, else its plain trim.
+ */
 export const mouldingsOf = (context: ChunkContext, springing: number): Moulding[] => {
-    const order = context.info.zone.form?.order;
-    return order && !context.isOutdoor ? orderMouldings[order](context.info.zone, springing) : [];
+    if (context.isOutdoor) return [];
+
+    const { order, trim } = context.info.zone.form ?? {};
+    if (order) return orderMouldings[order](context.info.zone, springing);
+
+    return trim ? trimMouldings[trim](context.info.zone, springing) : [];
 };
 
 /** The lowest and highest point of `outline`. */

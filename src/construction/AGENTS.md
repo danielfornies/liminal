@@ -112,6 +112,11 @@ tall openings, lamps on the wall and structure standing high, as a cove does. Co
 are all one profile swept round the room's corners (`perimeter.ts`), meeting in a mitre where a corner is
 tighter than the profile is deep.
 
+A zone without an order may set `form.trim` (`WallTrim`) for a plain skirting round its indoor rooms: a
+timber skirting with a picture rail and cornice at home, a low skirting in offices and stores, a shadow gap in
+the gallery and the club, a rubber base in schools, a kerb in car parks and arcades. Caves, the underworld,
+catacombs and every outdoor zone have none.
+
 A zone's `form.order` works its walls in an architectural order (`elements/wallOrders.ts`):
 
 - **Mouldings** run round every room indoors (`elements/mouldings.ts`): skirtings, dado and picture rails,

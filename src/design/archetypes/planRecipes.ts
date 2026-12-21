@@ -12,6 +12,7 @@ import {
     planCells,
     planWallHalf,
     roomCentre,
+    spaces,
 } from '../../construction/floorPlan';
 import { addPlant } from '../../construction/props/spaProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
@@ -51,6 +52,8 @@ export type PlanLighting = {
     /** The most lights the plan may give; dead fixtures do not count. */
     budget: number;
     corridor: (point: Vec2, axis: Axis, state: FixtureState) => void;
+    /** Hangs the corridors' fixtures from the soffit that `lowerCorridors` lowered. */
+    soffit?: boolean;
     /**
      * How far a corridor fixture runs either way along its corridor, so that it keeps clear of the walls at the
      * corridor's ends: 0 for a fixture hanging at a point.
@@ -74,7 +77,8 @@ export const lightPlan = (context: ChunkContext, plan: FloorPlan, lighting: Plan
     };
     for (const { point, axis } of corridorLightPoints(plan, lighting.spacing, lighting.reach)) {
         const chosen = state(point);
-        lighting.corridor(point, axis, chosen);
+        if (lighting.soffit) context.underSoffit(corridorSoffit, () => lighting.corridor(point, axis, chosen));
+        else lighting.corridor(point, axis, chosen);
         if (chosen !== 'dead') used++;
     }
     if (!lighting.room) return used;
@@ -313,6 +317,13 @@ export const lowerCeilingOver = (
         for (const key of [...open.keys()]) if (!runs.has(key)) close(key, j);
     }
 };
+
+/** How low a corridor's suspended soffit hangs, the rooms off it keeping their height: clear of a 2.4 m door. */
+export const corridorSoffit = 2.55;
+
+/** Lowers the corridors' ceiling to the soffit, as the services run above it in a real building. */
+export const lowerCorridors = (context: ChunkContext, plan: FloorPlan): void =>
+    lowerCeilingOver(context, plan, (space) => space === spaces.corridor, corridorSoffit);
 
 /** A metre value drawn from `range`, rounded to the half metre the plan grid can draw. */
 export const halfMetres = (context: ChunkContext, [from, to]: Vec2): number =>

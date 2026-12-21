@@ -173,7 +173,7 @@ export const bathZones = {
         enclosure: 'indoor',
         ceilingHeight: 2.6,
         wainscotHeight: 0,
-        form: { cornerRadius: 0.6, ceilingCove: 0.3, edgeRadius: 0.03, propEdgeRadius: 0.012 },
+        form: { trim: 'skirting', cornerRadius: 0.6, ceilingCove: 0.3, edgeRadius: 0.03, propEdgeRadius: 0.012 },
         materials: { floor: 'saunaFloor', ceiling: 'saunaWood', wallLower: 'saunaWood', wallUpper: 'saunaWood' },
         finishes: [
             {

@@ -12,7 +12,7 @@ export const nightlifeZones = {
         enclosure: 'indoor',
         ceilingHeight: 6,
         wainscotHeight: 1.2,
-        form: { cornerRadius: 0.3, edgeRadius: 0.02 },
+        form: { trim: 'shadowGap', cornerRadius: 0.3, edgeRadius: 0.02 },
         materials: { floor: 'clubFloor', ceiling: 'clubBlack', wallLower: 'clubBlack', wallUpper: 'clubBlack' },
         // A warehouse rave of raw brick and board-marked concrete, and a plush eighties club of plum velvet.
         // The rest are an old arcade the club took over: its grimy or pink tile still round the foot of the

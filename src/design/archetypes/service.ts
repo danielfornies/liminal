@@ -37,11 +37,13 @@ import {
     addRoomWallPanel,
     alongRoomWall,
     backWallOf,
+    corridorSoffit,
     doorApproaches,
     doorSidesOf,
     dressCore,
     freeInRoom,
     lightPlan,
+    lowerCorridors,
     roomShape,
     roomSides,
 } from './planRecipes';
@@ -254,6 +256,7 @@ const changingSuite = (
     const plan = layFloorPlan(context, changingPlan, { halls });
     buildFloorPlan(context, plan, { leaf: 'metalPaint', casing: 'metalDark', leafOpen: 0.7 });
     dressCore(context, plan, 'metalPaint');
+    if (!context.stairwells.length) lowerCorridors(context, plan);
     const rooms = openRooms(plan);
     const area = (room: PlanRoom) => roomShape(room).short * roomShape(room).long;
     const largest = rooms.reduce<PlanRoom | undefined>(
@@ -265,6 +268,7 @@ const changingSuite = (
         spacing: 3.6,
         odds: { flickering: 0.12, dead: 0.12 },
         budget: 16,
+        soffit: !context.stairwells.length,
         corridor: (point, axis, state) => addTubeLight(context, point, axis, state),
         reach: tubeReach,
         room: (room, state) => {
@@ -363,11 +367,19 @@ const pipeCorridors = (context: ChunkContext, plan: FloorPlan, avoid?: Rect): vo
                       [across, rect.z0],
                       [across, rect.z1],
                   ];
-        addCeilingPipe(context, from, to, { drop: 0.22, radius: 0.08, material: 'metalRust' });
+        context.underSoffit(corridorSoffit, () =>
+            addCeilingPipe(context, from, to, { drop: 0.22, radius: 0.08, material: 'metalRust' }),
+        );
         const shifted = (point: Vec2): Vec2 =>
             axis === 'x' ? [point[0], point[1] + 0.22] : [point[0] + 0.22, point[1]];
         if (context.random.chance(0.5))
-            addCeilingPipe(context, shifted(from), shifted(to), { drop: 0.18, radius: 0.045, material: 'metalDark' });
+            context.underSoffit(corridorSoffit, () =>
+                addCeilingPipe(context, shifted(from), shifted(to), {
+                    drop: 0.18,
+                    radius: 0.045,
+                    material: 'metalDark',
+                }),
+            );
     }
 };
 
@@ -478,10 +490,12 @@ const serviceWarren: Archetype = {
         const plan = layFloorPlan(context, warrenPlan);
         buildFloorPlan(context, plan, { leaf: 'metalPaint', casing: 'metalDark', leafOpen: 0.6, fireDoors: 7 });
         dressCore(context, plan, 'metalPaint');
+        lowerCorridors(context, plan);
         lightPlan(context, plan, {
             spacing: 3.4,
             odds: { flickering: 0.15, dead: 0.18 },
             budget: 20,
+            soffit: true,
             corridor: (point, axis, state) => addTubeLight(context, point, axis, state),
             reach: tubeReach,
             room: (room, state) => addTubeLight(context, roomCentre(room), 'x', state),
@@ -548,10 +562,12 @@ const fillPlantFloor = (context: ChunkContext, basement: Basement): void => {
         leafOpen: 0.7,
     });
     dressCore(context, plan, 'metalPaint');
+    lowerCorridors(context, plan);
     lightPlan(context, plan, {
         spacing: 4,
         odds: { flickering: 0.3, dead: 0.25 },
         budget: 9,
+        soffit: true,
         corridor: (point, _axis, state) =>
             addBulb(context, [point[0], context.ceilingHeight - 0.5, point[1]], {
                 state,

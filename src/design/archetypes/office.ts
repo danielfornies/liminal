@@ -65,6 +65,7 @@ import {
     dressCore,
     freeInRoom,
     lightPlan,
+    lowerCorridors,
     placeHall,
     roomShape,
     roomSides,
@@ -657,6 +658,7 @@ const lightOfficePlan = (context: ChunkContext, plan: FloorPlan, budget: number,
         spacing: 3.6,
         odds: { flickering: 0.08, dead: 0.12 },
         budget,
+        soffit: true,
         corridor: (point, axis, state) => fixture(context, point, axis, state),
         reach: kind === 'troffer' ? trofferReach : tubeReach,
         room: (room, state) => {
@@ -680,6 +682,7 @@ const officeWing: Archetype = {
         const plan = layFloorPlan(context, officePlan);
         buildFloorPlan(context, plan, { leaf: 'teak', casing: 'doorFrame', leafOpen: 0, fireDoors: 9 });
         const courtLights = dressCore(context, plan);
+        lowerCorridors(context, plan);
         lightOfficePlan(context, plan, 20 - courtLights, 'troffer');
         for (const room of openRooms(plan)) furnishOffice(context, room);
         hangPlanDoors(context, plan, () => officeDoor(context.random, 0.1));

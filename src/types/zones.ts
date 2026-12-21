@@ -134,6 +134,18 @@ export const wallOrders = [
     'gothic',
     'aureate',
 ] as const;
+export const wallTrims = ['timber', 'skirting', 'shadowGap', 'tiledBase', 'kerb', 'vinylBase'] as const;
+/**
+ * The plain trim a zone's rooms take at the foot of their walls where it has no `order`:
+ * - `timber`: a timber skirting, a picture rail and a plaster cornice, as a house has.
+ * - `skirting`: a low skirting board in the wall's lower finish.
+ * - `shadowGap`: a dark reveal along the foot, as a white cube or a club has in place of a skirting.
+ * - `tiledBase`: a thin tiled upstand, as a wet room has.
+ * - `kerb`: a stout concrete or stone plinth that shields the wall from trolleys and wheels.
+ * - `vinylBase`: a dark rubber base, as a school or shop has.
+ */
+export type WallTrim = (typeof wallTrims)[number];
+
 /**
  * How the walls of a zone's rooms are worked: in mouldings round every room, partitions included, and bay
  * by bay in a hall:
@@ -159,6 +171,8 @@ export type WallOrder = (typeof wallOrders)[number];
  * ceiling cove, and the zone's `order` raises its bays along them. Every room indoors takes the order's
  * mouldings; rooms off a corridor keep the cove.
  *
+ * Without an `order`, `trim` runs a plain skirting round every indoor room, partitions included.
+ *
  * `edgeRadius` rounds the arris of what the zone builds, in metres: the jambs of bare openings, square
  * columns and piers, as bullnosed plaster, worn stone or eased concrete. `propEdgeRadius` eases the edges
  * of the furniture and fittings in its rooms, more where they are moulded, polished or upholstered rather
@@ -172,6 +186,7 @@ export type ZoneForm = {
     facade?: FacadeStyle;
     lean?: WallLean;
     order?: WallOrder;
+    trim?: WallTrim;
     edgeRadius?: number;
     propEdgeRadius?: number;
 };

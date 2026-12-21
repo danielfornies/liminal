@@ -36,7 +36,9 @@ land, grows its grass and moss. A recipe never calls `raiseWallOrder`, `dressRoo
 | `streetPlace` | Where on a street grid it belongs: `way`, `crossing` or `square` (`design/streetGrid.ts`). In a gridded zone, a room without one comes up only where the grid frays. |
 
 Shared layout helpers are in `recipes.ts`: axis frames, grids, partitions, cellular plans, claiming spots,
-turning to face things and `layTrails`. Helpers for furnishing floor plans are in `planRecipes.ts`.
+turning to face things and `layTrails`. Helpers for furnishing floor plans are in `planRecipes.ts`. A wing of a hotel, office, service or changing
+suite hangs a suspended soffit over its corridors, rooms keeping their height (`lowerCorridors`), and the
+corridor's lights, pipes and bulbs hang from it (`lightPlan`'s `soffit`).
 
 Rooms on open ground that fill up with obstacles, such as the forest and the fair, first wind a trail from
 every opening to a hub with `layTrails`. The trail is kept clear, so no tree or stall can cut one way in off

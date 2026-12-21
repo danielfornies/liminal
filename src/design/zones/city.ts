@@ -112,7 +112,14 @@ export const cityZones = {
         enclosure: 'indoor',
         ceilingHeight: 4.2,
         wainscotHeight: 1.2,
-        form: { cornerRadius: 1, ceilingCove: 0.45, arches: true, edgeRadius: 0.05, propEdgeRadius: 0.012 },
+        form: {
+            trim: 'kerb',
+            cornerRadius: 1,
+            ceilingCove: 0.45,
+            arches: true,
+            edgeRadius: 0.05,
+            propEdgeRadius: 0.012,
+        },
         materials: { floor: 'grimeTile', ceiling: 'darkPaint', wallLower: 'grimeTileWall', wallUpper: 'darkPaint' },
         // Pink tile sinks into magenta, teal tile into cyan. The rougher wings are games set up in an old
         // warehouse, as a club would be: worn tile under raw brick, stripped to stained concrete, or rusted
@@ -183,7 +190,7 @@ export const cityZones = {
         enclosure: 'indoor',
         ceilingHeight: 2.7,
         wainscotHeight: 1.2,
-        form: { cornerRadius: 0.9, ceilingCove: 0.2, edgeRadius: 0.05 },
+        form: { trim: 'kerb', cornerRadius: 0.9, ceilingCove: 0.2, edgeRadius: 0.05 },
         materials: {
             floor: 'garageFloor',
             ceiling: 'garageConcrete',

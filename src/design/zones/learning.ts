@@ -13,7 +13,7 @@ export const learningZones = {
         enclosure: 'indoor',
         ceilingHeight: 3.3,
         wainscotHeight: 1.3,
-        form: { cornerRadius: 0.3, edgeRadius: 0.02, propEdgeRadius: 0.01 },
+        form: { trim: 'vinylBase', cornerRadius: 0.3, edgeRadius: 0.02, propEdgeRadius: 0.01 },
         materials: {
             floor: 'schoolVinyl',
             ceiling: 'schoolCeiling',

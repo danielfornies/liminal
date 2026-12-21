@@ -297,6 +297,7 @@ export class ChunkContext {
     private spawn?: Spawn;
     private exit?: ExitPortal;
     private raisedCeiling?: number;
+    private soffitHeight?: number;
     private droppedCeiling?: number;
 
     /** @param detail Scales curved surfaces' segments, from the quality setting. */
@@ -327,7 +328,17 @@ export class ChunkContext {
 
     /** Where the ceiling is: the zone's, unless raised. For outdoor zones, the height of the façades. */
     get ceilingHeight(): number {
-        return this.raisedCeiling ?? this.info.zone.ceilingHeight;
+        return this.soffitHeight ?? this.raisedCeiling ?? this.info.zone.ceilingHeight;
+    }
+
+    /** Runs `build` with the ceiling at `height`, so that fixtures made in it hang from a soffit lower than the room's ceiling. */
+    underSoffit(height: number, build: () => void): void {
+        this.soffitHeight = height;
+        try {
+            build();
+        } finally {
+            this.soffitHeight = undefined;
+        }
     }
 
     /**

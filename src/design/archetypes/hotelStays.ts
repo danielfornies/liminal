@@ -52,7 +52,7 @@ import {
     skinWalls,
     stayFrame,
 } from './hotelStayKit';
-import { alongRoomWall, lightPlan, roomShape, roomSides } from './planRecipes';
+import { alongRoomWall, lightPlan, lowerCorridors, roomShape, roomSides } from './planRecipes';
 import { anyWay, askew, cellularPlan, claimAgainstRoomWall, claimFreeSpot, gridCenters, nudged } from './recipes';
 
 /** The most lights a floor of flats or staff rooms gives, corridor and rooms together. */
@@ -190,11 +190,13 @@ const apartmentFloor: Archetype = {
         const { random } = context;
         const plan = layFloorPlan(context, flatPlan);
         buildFloorPlan(context, plan, { leaf: 'woodPanel', casing: 'doorFrame', leafOpen: 0, fireDoors: 10 });
+        lowerCorridors(context, plan);
         layRunners(context, plan);
         const used = lightPlan(context, plan, {
             spacing: 4.5,
             odds: { flickering: 0.04, dead: 0.08 },
             budget: 8,
+            soffit: true,
             corridor: (point, _axis, state) => {
                 if (state !== 'dead') addFlushLight(context, point, state === 'flickering' ? 4 : 6);
             },
@@ -340,10 +342,12 @@ const staffQuarters: Archetype = {
             leafOpen: 0,
         });
         for (const { rect } of plan.corridors) context.mesh.level('laminate', rect, 0.004);
+        lowerCorridors(context, plan);
         const used = lightPlan(context, plan, {
             spacing: 4,
             odds: { flickering: 0.12, dead: 0.12 },
             budget: 8,
+            soffit: true,
             corridor: (point, axis, state) => addTubeLight(context, point, axis, state),
             reach: 0.67,
         });
