@@ -2,6 +2,19 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026, 00:37
+
+- Bring back what the dreamer stares at: the thing held in view longest turns up again in a room ahead, a little wrong
+- Let a fear walked past return ahead: a room on the way on becomes the dead end left knocking, darker and strange, its doors knocking until one is opened
+- Make the glass ways over the clouds read as glass: a green-blue tint, white joints between the panes, and a shine as the look glances
+- Fill the car park with painted bays, bay halls and drive tunnels, wind a square ramp down to the storey below, and hang ducts, jet fans, cable trays and sprinkler lines from its ceilings and those of other places
+- Fill the galleries with sculptures scanned in museums, morphed, melted together, glued from broken halves or sprouting heads the further the dream frays
+- Turn the bathroom fittings, toadstools, tyres and bales into their real shapes, and let potted shrubs and office trees grow leaves instead of green balls
+- Carry the catacomb candle ledges on corbels with wax run down their faces, lean the headstones with their lettering worn, and build the gallery benches on steel frames, buttoned leather and shadow gaps
+- Keep the baths on fewer floors, with lower balcony halls, and cut their stairs into the marble, climbing through arched tunnels in the stone
+- Let waking answer the walk: what the dreamer could not stop looking at waits in the real bedroom, and the last card says how the dream was walked
+- Let go of every room left behind, so a long walk no longer gathers memory and slows
+
 ## 21 December 2026, 23:02
 
 - Colour every place ahead towards the mood the dream leans to most: its lamps, trees, weather, music and unease drift part of the way there, even in a wing that keeps its own mood
