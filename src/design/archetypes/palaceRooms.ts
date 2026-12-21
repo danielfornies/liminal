@@ -1,6 +1,11 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { addBacklitCeiling } from '../../construction/elements/backlit';
+import { addGallery, gallerySides } from '../../construction/elements/galleries';
+import { addEdgeGuard } from '../../construction/elements/organic';
+import { addPlatform } from '../../construction/elements/platforms';
 import { addColumn, addFountain } from '../../construction/elements/structure';
+import { addDropCeiling } from '../../construction/elements/vaults';
 import { addWallPanel } from '../../construction/elements/wallDecor';
 import {
     addArmchair,
@@ -38,8 +43,9 @@ import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { rectAround } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { addArtwork, hangPaintings, linePlinths } from '../artworks';
+import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
-import { alongSolidWalls, fullRect, maybeDaylight, scatter } from './grandKit';
+import { alongSolidWalls, buildNave, fullRect, maybeDaylight, scatter } from './grandKit';
 import {
     askew,
     axisFrame,
@@ -48,6 +54,7 @@ import {
     gridCenters,
     preferredAxis,
     solidSides,
+    turnsToward,
 } from './recipes';
 
 /** Chandeliers down the room's length, hung `drop` under the ceiling, unless the day lights it. */
@@ -101,76 +108,121 @@ const orangery: Archetype = {
 };
 
 /**
- * A throne hall: a long carpet running to a low dais with the throne on it, columns marching down either
- * side, tapestries on the walls, tall windows of leaded glass, and only a few chandeliers.
+ * A throne hall: a nave nine metres high between arcaded aisles under lower ceilings, a clerestory above,
+ * a long carpet running to a stepped dais with the throne under a baldachin, tapestries on the aisle walls.
  */
 const throneHall: Archetype = {
     zone: 'palace',
     label: 'Throne hall',
+    takesStairs: false,
     weight: 1.5,
     build: (context) => {
         const { random, size, mesh } = context;
+        context.raiseCeiling(9);
+        const aisleHeight = 4.6;
         const daylit = maybeDaylight(context, 0.7, {
             walls: 2,
             glass: ['backlitLeaded', 'backlitPanesWarm'],
             layout: 'tall',
             frame: 'gold',
+            top: aisleHeight - 0.6,
         });
         const frame = axisFrame(preferredAxis(context));
-        const end = random.chance(0.5);
-        const dais = end
-            ? frame.rect([size - 5, size - 0.3], [4.5, size - 4.5])
-            : frame.rect([0.3, 5], [4.5, size - 4.5]);
-        context.mesh.box('marbleWhite', [dais.x0, 0, dais.z0], [dais.x1, 0.4, dais.z1], ['bottom']);
-        context.addFloorRegion(dais, 0.4);
-        context.placement.reserve(dais);
-        const throneAt = frame.point(end ? size - 2.5 : 2.5, size / 2);
-        addThrone(context, { position: throneAt, turns: frame.facingAlong(end ? -1 : 1), elevation: 0.4 });
+        buildNave(context, frame, {
+            aisle: 4,
+            aisleHeight,
+            bays: 5,
+            material: random.pick(['marbleWhite', 'grandRoseMarble'] as const),
+            clerestory: random.pick(['backlitLeaded', 'backlitPanesWarm'] as const),
+        });
+        // The dais backs against a solid end wall; where neither end is one, it stands in the nave.
+        const walled = [frame.startSide, frame.endSide].filter(
+            (side) => context.info.edges[side].shape.kind === 'wall',
+        );
+        const against = walled.length ? random.pick(walled) : undefined;
+        const end = against === frame.endSide;
+        const dais = !against
+            ? frame.rect([5.2, 9.8], [4.8, size - 4.8])
+            : end
+              ? frame.rect([size - 4.6, size - 0.3], [4.8, size - 4.8])
+              : frame.rect([0.3, 4.6], [4.8, size - 4.8]);
+        addPlatform(context, dais, {
+            height: 0.6,
+            material: 'marbleWhite',
+            stairs: [{ side: end || !against ? frame.startSide : frame.endSide, width: 3.6 }],
+            railing: false,
+        });
+        const throneAt = against ? frame.point(end ? size - 2.4 : 2.4, size / 2) : frame.point(8.6, size / 2);
+        const facing = frame.facingAlong(end ? -1 : 1);
+        addThrone(context, { position: throneAt, turns: facing, elevation: 0.6 });
+        addCanopyFrame(context, { position: throneAt, turns: facing, elevation: 0.6 }, 1.5);
         mesh.level('velvet', frame.rect([2, size - 2], [size / 2 - 1.1, size / 2 + 1.1]), 0.008);
-        for (let at = 3; at < size - 2; at += 3.2)
-            for (const by of [3.2, size - 3.2]) {
-                const centre = frame.point(at, by);
-                if (context.placement.claim(rectAround(centre, 0.5)))
-                    addColumn(context, centre, {
-                        style: 'round',
-                        radius: 0.3,
-                        material: random.pick(['marbleWhite', 'grandRoseMarble'] as const),
-                    });
-            }
         for (const side of solidSides(context))
             for (let along = 3.2; along < size - 2; along += 4.8)
                 addWallPanel(
                     context,
                     side,
                     [along - 1.1, along + 1.1],
-                    [1.8, context.ceilingHeight - 1.8],
+                    [1.4, aisleHeight - 0.7],
                     random.pick(['grandTapestry', 'grandTapestryBlue'] as const),
                     'gold',
                 );
-        chandeliersAlong(context, 5.33, 4, 1.2, daylit);
+        chandeliersAlong(context, 5.33, 4.4, 1.2, daylit);
         scatter(context, random.integer(0, 2), [0.5, 0.5], (placement) => addGiltChair(context, placement));
     },
 };
 
 /**
- * A chapel: rows of pews facing an altar table at one end, a lectern at its side, and tall leaded windows
- * down the walls so bright the room needs no other light.
+ * A chapel: a lofty nave between low arcaded aisles with a clerestory of leaded glass, rows of pews facing an
+ * altar table at one end, a lectern at its side, and over the entrance a gallery for those who do not kneel.
  */
 const chapel: Archetype = {
     zone: 'palace',
     label: 'Chapel',
+    takesStairs: false,
     weight: 1.3,
     build: (context) => {
         const { random, size } = context;
+        context.raiseCeiling(8.6);
+        const aisleHeight = 4.2;
         maybeDaylight(context, 1, {
             walls: 2,
             glass: ['backlitLeaded', 'backlitLeaded', 'backlitPanesWarm'],
             layout: 'tall',
             frame: 'marbleWhite',
             strength: 1.3,
+            top: aisleHeight - 0.6,
         });
         const frame = axisFrame(preferredAxis(context));
         const toEnd = random.chance(0.5) ? 1 : -1;
+        const entry = toEnd === 1 ? frame.startSide : frame.endSide;
+        const tribune = 3.4;
+        const upstairs = gallerySides(context, 3.8, 0.4).includes(entry);
+        const reach = upstairs ? tribune + 0.4 : 0;
+        buildNave(context, frame, {
+            aisle: 3,
+            aisleHeight,
+            along: toEnd === 1 ? [reach, size] : [0, size - reach],
+            bays: upstairs ? 4 : 5,
+            material: 'marbleWhite',
+            clerestory: 'backlitLeaded',
+        });
+        if (upstairs)
+            addGallery(context, {
+                sides: [entry],
+                height: 3.8,
+                depth: tribune,
+                thickness: 0.4,
+                floor: 'woodPanel',
+                fascia: 'marbleWhite',
+                underside: 'palaceWall',
+                guard: { style: 'balustrade', material: 'marbleWhite' },
+                stair: {
+                    width: 1.3,
+                    ...stairOf(stairLookFor(context)),
+                    guard: { style: 'balustrade', material: 'marbleWhite' },
+                },
+            });
         const altarAt = toEnd === 1 ? size - 2.2 : 2.2;
         const altar = frame.point(altarAt, size / 2);
         if (context.placement.claim(rectAround(altar, 1.4))) {
@@ -180,9 +232,9 @@ const chapel: Archetype = {
                 turns: frame.facingAlong(-toEnd as 1 | -1),
             });
         }
-        const rows = Math.floor((size - 8) / 1.7);
+        const rows = Math.floor((size - 8 - reach) / 1.7);
         for (let row = 0; row < rows; row++) {
-            const along = toEnd === 1 ? 2.5 + row * 1.7 : size - 2.5 - row * 1.7;
+            const along = toEnd === 1 ? 2.5 + reach + row * 1.7 : size - 2.5 - reach - row * 1.7;
             for (const by of [size / 2 - 2.6, size / 2 + 2.6]) {
                 const position = frame.point(along, by);
                 if (context.placement.claim(frame.rect([along - 0.5, along + 0.5], [by - 1.1, by + 1.1])))
@@ -198,8 +250,9 @@ const chapel: Archetype = {
 };
 
 /**
- * A library two bookcases high along every wall, a rolling ladder at each, reading tables under a high
- * clerestory of frosted glass, leather armchairs and now and then a desk with a lamp.
+ * A library two storeys high: bookcases two high down every wall under a balcony gallery on two or three of
+ * them, more bookcases along the balcony, a stair up to it, a rolling ladder, reading tables in the well under
+ * a high clerestory of frosted glass, and leather armchairs.
  */
 const library: Archetype = {
     zone: 'palace',
@@ -207,6 +260,7 @@ const library: Archetype = {
     weight: 1.6,
     build: (context) => {
         const { random } = context;
+        context.raiseCeiling(9);
         const daylit = maybeDaylight(context, 0.8, {
             walls: 2,
             glass: ['backlitMilk', 'backlitReeded', 'backlitPanesWarm'],
@@ -214,10 +268,38 @@ const library: Archetype = {
             frame: 'grandEbony',
         });
         const wood = random.pick(['grandOak', 'grandEbony', 'woodPanel'] as const);
+        const height = 4.6;
+        const balcony = { style: 'balusters', material: wood } as const;
+        const galleryOn = random.shuffle(gallerySides(context, height, 0.4)).slice(0, random.integer(2, 3));
+        const gallery =
+            galleryOn.length > 0 &&
+            addGallery(context, {
+                sides: galleryOn,
+                height,
+                depth: 1.8,
+                thickness: 0.4,
+                floor: 'grandParquet',
+                fascia: wood,
+                underside: wood,
+                guard: balcony,
+                stair: { width: 1.3, ...stairOf(stairLookFor(context)), guard: balcony },
+            });
         alongSolidWalls(context, 1.7, [1.6, 0.45], (position, turns) => {
             addBookcase(context, { position, turns }, 1.6, wood);
             addBookcase(context, { position, turns, elevation: 2.1 }, 1.6, wood);
         });
+        if (gallery)
+            for (const { side } of gallery.strips)
+                for (let along = 1.7; along < context.size - 1.7; along += 1.7) {
+                    const [x, , z] = wallFacePoint(side, along, 0, 0.225);
+                    const [normalX, , normalZ] = wallFaceNormal(side);
+                    addBookcase(
+                        context,
+                        { position: [x, z], turns: turnsToward([normalX, normalZ]), elevation: height },
+                        1.6,
+                        wood,
+                    );
+                }
         alongSolidWalls(context, 8, [1, 0.5], (position, turns) => {
             if (random.chance(0.5)) addLibraryLadder(context, { position, turns }, 3.8);
         });
@@ -384,14 +466,24 @@ const stateBedroom: Archetype = {
             frame: 'gold',
         });
         const frame = axisFrame(preferredAxis(context));
-        const bedAt = frame.point(3.2, size / 2);
-        const dais = frame.rect([1.2, 5.2], [size / 2 - 2, size / 2 + 2]);
-        if (context.placement.claim(dais)) {
-            context.mesh.box('marbleWhite', [dais.x0, 0, dais.z0], [dais.x1, 0.3, dais.z1], ['bottom']);
-            context.addFloorRegion(dais, 0.3);
+        // The bed stands in an alcove under a lowered ceiling, a step up from the room and railed off from it.
+        const alcove = frame.rect([0.3, 5.4], [3.6, size - 3.6]);
+        const bedAt = frame.point(2.9, size / 2);
+        if (context.placement.claim(alcove)) {
+            addDropCeiling(context, alcove, 4.2, 'palaceWall');
+            context.mesh.box('marbleWhite', [alcove.x0, 0, alcove.z0], [alcove.x1, 0.3, alcove.z1], ['bottom']);
+            context.addFloorRegion(alcove, 0.3);
             const turns = frame.facingAlong(1);
             addCanopyFrame(context, { position: bedAt, turns, elevation: 0.3 });
             addBed(context, { position: bedAt, turns, elevation: 0.3 }, 'velvet');
+            const rail = { style: 'balustrade', material: 'gold' } as const;
+            for (const [from, to] of [
+                [3.6, size / 2 - 1.3],
+                [size / 2 + 1.3, size - 3.6],
+            ])
+                addEdgeGuard(context, frame.point(5.4, from), frame.point(5.4, to), 0.3, rail);
+            for (const across of [3.6, size - 3.6])
+                addColumn(context, frame.point(5.4, across), { style: 'round', radius: 0.22, material: 'marbleWhite' });
         }
         scatter(context, 1, [1.1, 0.5], (placement) => addSofa(context, placement, 'grandSilkRose', 1.8));
         alongSolidWalls(context, 3.2, [1.4, 0.6], (position, turns) => {

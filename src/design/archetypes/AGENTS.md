@@ -367,7 +367,7 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
     and a figure at its foot.
   - **White rooms** (`gallery.ts`, `galleryModern.ts`):
     - a white cube, now and then walled in grey, lilac, blue or ochre; a salon hang in silk;
-    - a hall of vast canvases 9 to 11 m high; a sculpture hall; a cast court of plaster;
+    - a hall of vast canvases 9 to 11 m high; a sculpture hall, barrel-vaulted with a statue in every blind arch; a cast court of plaster, two storeys with a gallery on piers;
     - a museum atrium (`museumAtrium`): a stair hall with an information desk and a colossal piece;
     - an installation hall, huge abstract forms and a work that takes the floor;
     - a quiet room; a black box with a film; an enfilade of cabinets (`cabinetEnfilade`); a print room.
@@ -396,9 +396,9 @@ Each zone has many more rooms than the few above. The larger sets live in files 
 | Offices | `officeHalls.ts` | a call centre, a typing pool, a cubicle maze, a server room, an atrium, a floor half moved out, an office of one desk |
 | Furniture store | `furnitureStoreHalls.ts` | a kitchen showroom, the lighting department, the canteen, returns, a mattress hall, a showroom of the unsold |
 | Hotel | `hotelRooms.ts`, `hotelStays.ts`, `hotelSuite.ts` | a bar lounge, the breakfast room, a linen store, a conservatory, a reception of echoes; guest rooms with open doors and bathrooms of their own, a grand suite, a floor of flats, a penthouse over a night city, the staff quarters |
-| Palace | `palaceRooms.ts` | an orangery, a throne hall, a chapel, a library, a portrait gallery, a state bedroom |
+| Palace | `palace.ts`, `palaceRooms.ts`, `palaceStair.ts` | a barrel-vaulted hall of mirrors, an imperial grand staircase, an enfilade, state apartments, a salon with cabinets; an orangery, a throne hall and a chapel built as naves between arcaded aisles, a double-height library with a balcony, a portrait gallery, a state bedroom with its bed in a railed alcove |
 | Amber halls | `amberRooms.ts` | a scriptorium, a cistern, a sun chapel, a granary, a hall of the stopped sun |
-| Concrete halls | `brutalistHalls.ts` | a lecture theatre, a council chamber, a waffle hall, a light well, a field of monoliths, a bridge shaft over a drop to a pale glow |
+| Concrete halls | `brutalistHalls.ts` | a lecture theatre, a council chamber, a waffle hall, a light court, a field of monoliths, a bridge shaft over a drop to a pale glow |
 | Megastructure | `megastructureHalls.ts` | a stair lattice, a cooling tower, a conveyor hall, a cable forest, a room in the wall |
 | Spa, sauna, service | `spaPlaces.ts`, `saunaPlaces.ts`, `servicePlaces.ts` | a hammam, a caldarium, a swim hall, a cloister bath whose pool lies in a court ringed by a low-ceilinged walk; a banya, a smoke sauna; a boiler room, a laundry |
 | Night pools, Tiled Dream | `nightPlaces.ts`, `dreamPlaces.ts` | a pier hall, a moon cistern, lap lanes; pool corridors, terraced basins, a dive hall |
@@ -583,3 +583,15 @@ twice.
 The **Tiled Dream** zone (`zones/baths.ts`, `poolrooms.ts`) is a family of white-tiled pool halls under even,
 sourceless light. It has wading halls, a sky basin with a door standing in the water, a slide hall with a
 spiral stair, and tiled quarters. The pieces these rooms share are in `construction/elements/surreal.ts`.
+
+## Grand halls shared by the palace and the gallery (`grandKit.ts`)
+
+- **Inset walls** (`buildInsetWall`, `buildArcadedWall`, `doorwayOf`): two walls down a vaulted hall's length,
+  `inset` metres in from the chunk's sides, a doorway in each where the chunk opens, and a lowered ceiling over
+  the strip behind. The gallery's long and gilded halls, the palace's hall of mirrors and the sculpture hall
+  all build on them; the arcaded wall faces its wall with blind arches and puts the doorway in the nearest bay.
+- **Nave** (`buildNave`): arcades down both sides of a hall, a lowered ceiling over each aisle and a clerestory
+  wall rising to the nave's ceiling, glazed on request. The palace's throne hall and chapel are naves.
+  Rooms that use it set `takesStairs: false`, since its arcades run the room's length.
+- The palace's **grand staircase** (`palaceStair.ts`) is an imperial stair: one flight to a half landing, two
+  returns up to a gallery that crosses the hall over the stair's foot.

@@ -1,9 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { openSpanOf } from '../../construction/edgeFrame';
 import { addBacklitCeiling, type BacklitGlass } from '../../construction/elements/backlit';
 import {
     addBarrelVault,
-    addDropCeiling,
     addVaultCoffers,
     addVaultLunettes,
     addVaultRib,
@@ -11,7 +9,6 @@ import {
 } from '../../construction/elements/vaults';
 import { addGalleryBench, addPilaster, addStanchionRope, addVitrine } from '../../construction/props/galleryProps';
 import { addStatue, drawPainting } from '../../construction/props/sculptureProps';
-import { buildInteriorWall } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { paintingAspect } from '../../materials/textures/paintingTexture';
 import type { SeededRandom } from '../../shared/random';
@@ -19,6 +16,7 @@ import type { PropPlacement, Vec2 } from '../../types/geometry';
 import { classicSubjects, hangPainting, markPainting } from '../artworks';
 import type { Archetype } from './archetype';
 import { dressFloor, dressWalls, vastSubjects } from './galleryKit';
+import { buildInsetWall, doorwayOf, type InsetHall, insetFaceOffset } from './grandKit';
 import { type AxisFrame, axisFrame, footprintOf, preferredAxis } from './recipes';
 
 /** How a hall under a barrel vault is done out: what it is floored, walled, roofed and hung with. */
@@ -38,10 +36,9 @@ type VaultedStyle = {
     dado?: { material: MaterialKey; height: number };
 };
 
-const springing = 4.2;
-/** Where the inset walls stand, from the edge of the chunk: the hall is the chunk's width less twice this. */
-const inset = 2;
-const faceOffset = 0.2;
+const hall: InsetHall = { inset: 2, springing: 4.2 };
+const { inset, springing } = hall;
+const faceOffset = insetFaceOffset;
 
 /** The walls' faces in the hall: the across coordinate each looks from, and which way it faces. */
 const faces = (size: number) => [
@@ -49,36 +46,17 @@ const faces = (size: number) => [
     { across: size - inset - faceOffset, sign: -1 as const },
 ];
 
-/** The doorway through an inset wall: where the edge's opening lies on that side, else the middle. */
-const doorwayOf = (context: ChunkContext, frame: AxisFrame, index: 0 | 1): Vec2 => {
-    const span = openSpanOf(context.info.edges[frame.acrossSides[index]].shape);
-    const middle = span ? Math.min(context.size - 1.6, Math.max(1.6, (span[0] + span[1]) / 2)) : context.size / 2;
-    return [middle - 1.2, middle + 1.2];
-};
-
 /** Builds the two long walls, a doorway in each, and the lowered strips behind them. */
-const buildInsetWalls = (context: ChunkContext, frame: AxisFrame, style: VaultedStyle, wall: MaterialKey): Vec2[] => {
-    const { size } = context;
-    const doorways: Vec2[] = [];
-    for (const index of [0, 1] as const) {
-        const across = index === 0 ? inset : size - inset;
+const buildInsetWalls = (context: ChunkContext, frame: AxisFrame, style: VaultedStyle, wall: MaterialKey): Vec2[] =>
+    ([0, 1] as const).map((index) => {
         const doorway = doorwayOf(context, frame, index);
-        doorways.push(doorway);
-        context.placement.reserve(frame.rect([0, size], [across - 0.25, across + 0.25]));
-        buildInteriorWall(context, frame.point(0, across), frame.point(size, across), {
-            thickness: faceOffset * 2,
-            height: springing,
-            openings: [{ start: doorway[0], end: doorway[1], height: 3.4 }],
+        buildInsetWall(context, frame, hall, index, {
+            doorway,
+            doorHeight: 3.4,
             finish: { lower: style.dado?.material ?? wall, upper: wall, wainscotHeight: style.dado?.height ?? 0 },
         });
-        addDropCeiling(
-            context,
-            index === 0 ? frame.rect([0, size], [0, inset]) : frame.rect([0, size], [size - inset, size]),
-            springing + 0.2,
-        );
-    }
-    return doorways;
-};
+        return doorway;
+    });
 
 /** The canvases in a row at eye level on both inset walls, a rope before each, between pilaster pairs under the ribs. */
 const hangRow = (

@@ -246,7 +246,7 @@ const waffleHall: Archetype = {
  */
 const lightWell: Archetype = {
     zone: 'brutalist',
-    label: 'Light well',
+    label: 'Light court',
     weight: 1.4,
     build: (context) => {
         const { random, size } = context;

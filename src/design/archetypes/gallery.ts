@@ -1,6 +1,8 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { wallFacePoint } from '../../construction/edgeFrame';
 import { addBacklitCeiling } from '../../construction/elements/backlit';
+import { addGallery, gallerySides } from '../../construction/elements/galleries';
+import { addBarrelVault, addVaultRib, type VaultSurface } from '../../construction/elements/vaults';
 import { addCastColumn, addGalleryBench, addStanchionRope } from '../../construction/props/galleryProps';
 import { addBanquette, addReceptionDesk } from '../../construction/props/grandProps';
 import { addColossalHead, addStatue, drawPainting, modernFrames } from '../../construction/props/sculptureProps';
@@ -16,12 +18,13 @@ import {
     classicSubjects,
     hangPainting,
     hangPaintings,
-    linePlinths,
     surrealSubjects,
 } from '../artworks';
+import { stairLookFor, stairOf } from '../stairLooks';
 import type { Archetype } from './archetype';
 import { benchBeforeWall, dressWalls, hangLabelled, vastSubjects } from './galleryKit';
-import { alongSolidWalls, scatter } from './grandKit';
+import { addSkylightWell } from './galleryVaults';
+import { alongSolidWalls, buildArcadedWall, type InsetHall, scatter } from './grandKit';
 import { buildStairHall } from './levels';
 import { axisFrame, claimFreeSpot, footprintOf, preferredAxis, solidSides } from './recipes';
 
@@ -218,25 +221,79 @@ const greatCanvas: Archetype = {
     },
 };
 
+const sculptureWalls: InsetHall = { inset: 2.5, springing: 5 };
+
 /**
- * A sculpture hall: a tall room under a laylight, a colossal figure standing in it, and statues on plinths
- * round its walls, marble and bronze, turned to face in, with benches to sit among them.
+ * A sculpture hall: a barrel-vaulted hall eleven metres wide under a glazed slot down its crown, its two
+ * long walls faced with blind arches and a statue on a plinth standing in each, a colossal figure on the axis.
  */
 const sculptureHall: Archetype = {
     zone: 'gallery',
     label: 'Sculpture hall',
     weight: 2,
+    takesStairs: false,
     build: (context) => {
         const { random, size } = context;
-        context.raiseCeiling(random.pick([8, 10]));
-        addBacklitCeiling(context, rectOf(1.4, 1.4, size - 1.4, size - 1.4), context.ceilingHeight, {
-            glass: 'backlitLaylight',
-            frame: 'galleryWhite',
-            strength: 1.1,
+        const frame = axisFrame(preferredAxis(context));
+        const { inset, springing } = sculptureWalls;
+        const radius = size / 2 - inset;
+        const slot = 1.2;
+        context.raiseCeiling(springing + radius + 0.9);
+        const wall = random.pick(['galleryWhite', 'galleryGrey', 'limestone'] as const);
+        dressWalls(context, wall, springing + 0.2);
+        const bays = 5;
+        const stone = random.pick(['marbleStatuary', 'bronze'] as const);
+        for (const index of [0, 1] as const) {
+            const centres = buildArcadedWall(context, frame, sculptureWalls, index, {
+                bays,
+                springHeight: 3.2,
+                material: 'limestone',
+                finish: { lower: wall, upper: wall, wainscotHeight: 0 },
+                doorWidth: 2,
+                doorHeight: 3,
+            });
+            const sign = index === 0 ? 1 : -1;
+            const across = index === 0 ? inset + 0.95 : size - inset - 0.95;
+            for (const along of centres.slice(0, -1).filter((_, each) => each % 2 === index)) {
+                const position = frame.point(along, across);
+                if (!context.placement.claim(rectAround(position, 0.6))) continue;
+
+                addStatue(
+                    context,
+                    { position, turns: frame.facingAcross(sign) },
+                    {
+                        pose: random.pick(['standing', 'reaching', 'mourning', 'armsOpen'] as const),
+                        material: stone,
+                        plinth: 'marbleBlack',
+                        plinthHeight: random.range(0.5, 1),
+                    },
+                );
+            }
+        }
+        const surface: VaultSurface = { springHeight: springing, radius, centre: size / 2 };
+        addBarrelVault(context, frame.rect([0, size], [inset, size - inset]), frame.axis, {
+            springHeight: springing,
+            material: 'galleryWhite',
+            slot,
         });
+        for (let along = size / bays; along < size - 0.5; along += size / bays)
+            addVaultRib(context, frame.axis, {
+                ...surface,
+                along,
+                width: 0.5,
+                drop: 0.2,
+                material: 'galleryWhite',
+                slot,
+            });
+        addSkylightWell(
+            context,
+            frame,
+            [0.4, size - 0.4],
+            slot,
+            springing + Math.sqrt(radius * radius - slot * slot) - 0.1,
+        );
         if (!addArtwork(context, random, 'colossal', { clearance: 1.6 }))
             addArtwork(context, random, 'large', { clearance: 1.4 });
-        linePlinths(context, random, random.integer(6, 10), 'small');
         scatter(context, 2, [1.1, 0.4], (placement) => addGalleryBench(context, placement, 2.2), 0.8);
     },
 };
@@ -253,6 +310,22 @@ const castCourt: Archetype = {
     build: (context) => {
         const { random, size } = context;
         context.raiseCeiling(random.pick([9, 11]));
+        // The upper storey is a gallery on piers round two or three walls, looking down into the court.
+        const upper = random.shuffle(gallerySides(context, 4.6, 0.4)).slice(0, random.integer(2, 3));
+        const balustrade = { style: 'balustrade', material: 'plasterCast' } as const;
+        if (upper.length)
+            addGallery(context, {
+                sides: upper,
+                height: 4.6,
+                depth: 2.4,
+                thickness: 0.4,
+                floor: 'galleryGranite',
+                fascia: 'plasterCast',
+                underside: 'plasterCast',
+                guard: balustrade,
+                stair: { width: 1.4, ...stairOf(stairLookFor(context)), guard: balustrade },
+                piers: { material: 'plasterCast', half: 0.3, spacing: 3.2 },
+            });
         addBacklitCeiling(context, rectOf(2, 2, size - 2, size - 2), context.ceilingHeight, {
             glass: 'backlitLaylight',
             frame: 'galleryWhite',
