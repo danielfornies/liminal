@@ -1,7 +1,7 @@
-import { clamp } from '../shared/math';
+import { clamp, lerp } from '../shared/math';
 import { typedEntries } from '../shared/objects';
 import { hash, hashUnit, SeededRandom } from '../shared/random';
-import { type Mood, moods } from '../types/moods';
+import { type Mood, type MoodTint, moods } from '../types/moods';
 import { type MusicMood, moodAxes } from '../types/music';
 import type { WeatherState } from '../types/weather';
 import type { ChunkCoordinates, ChunkRecord, ZoneId } from '../types/world';
@@ -617,9 +617,50 @@ const commonestMood = (zone: ZoneId): Mood =>
  */
 export const moodOf = (record: ChunkRecord): Mood => record.mood ?? commonestMood(record.zone);
 
-/** What music suits a place of `mood`: `music` shifted by the mood's `sound`, each axis kept within 0 to 1. */
-export const moodedMusic = (music: MusicMood, mood: Mood): MusicMood => {
-    const sound: Partial<MusicMood> = moodConfig.traits[mood].sound;
+/** Each of `keys` in `own` and `other`, `share` of the way from one to the other, `absent` where one has none. */
+const blended = <K extends string>(
+    own: Partial<Record<K, number>>,
+    other: Partial<Record<K, number>>,
+    share: number,
+    absent: number,
+): Partial<Record<K, number>> => {
+    const mixed: Partial<Record<K, number>> = {};
+    for (const [key] of [...typedEntries(own), ...typedEntries(other)])
+        mixed[key] = lerp(own[key] ?? absent, other[key] ?? absent, share);
+    return mixed;
+};
+
+/**
+ * What a place of `mood`, coloured by the dream as `tint` says, does to its lamps, weather, music, unease and
+ * trees: its own mood's traits, `tint.share` of the way to those of `tint.mood`. Its strangeness and winding
+ * ways stay its own mood's, as the dream turns strangeness on its own (`strangeningOf`).
+ */
+export const tintedTraits = (mood: Mood, tint?: MoodTint): MoodTraits => {
+    const own = moodConfig.traits[mood];
+    if (!tint || tint.mood === mood) return own;
+
+    const other = moodConfig.traits[tint.mood];
+    const toward = (key: 'unease' | 'lamps' | 'warmth' | 'music' | 'weatherPace' | 'blight') =>
+        lerp(own[key], other[key], tint.share);
+    return {
+        ...own,
+        unease: toward('unease'),
+        lamps: toward('lamps'),
+        warmth: toward('warmth'),
+        music: toward('music'),
+        weatherPace: toward('weatherPace'),
+        blight: toward('blight'),
+        sound: blended<keyof MusicMood>(own.sound, other.sound, tint.share, 0),
+        weather: blended<WeatherState>(own.weather, other.weather, tint.share, 1),
+    };
+};
+
+/**
+ * What music suits a place of `mood`, coloured as `tint` says: `music` shifted by the mood's `sound`, each
+ * axis kept within 0 to 1.
+ */
+export const moodedMusic = (music: MusicMood, mood: Mood, tint?: MoodTint): MusicMood => {
+    const sound: Partial<MusicMood> = tintedTraits(mood, tint).sound;
     const shifted = { ...music };
     for (const axis of moodAxes) shifted[axis] = clamp(music[axis] + (sound[axis] ?? 0), 0, 1);
     return shifted;

@@ -644,9 +644,9 @@ export class App {
         const record = this.layout.chunk(here);
         const mood = moodOf(record);
         const standingStill = this.input.locked && this.player.speed < musicMoments.resting.stillSpeed;
-        this.audio.update(zone, strangeness, mood, this.repose !== undefined || standingStill);
+        this.audio.update(zone, strangeness, mood, this.repose !== undefined || standingStill, record.tint);
         this.audio.hearBeat(beatPlaceOf(zone, record.archetype));
-        const sky = this.weatherSpells.update(deltaSeconds, { zone: record.zone, archetype: record.archetype, mood });
+        const sky = this.weatherSpells.update(deltaSeconds, { ...record, mood });
         this.weatherState = sky.state;
         this.audio.emitters(this.heardEmitters(focus));
         this.feelUneasy(deltaSeconds, here, record, strangeness);
@@ -1214,7 +1214,14 @@ export class App {
      */
     private feelUneasy(deltaSeconds: number, here: ChunkCoordinates, record: ChunkRecord, strangeness: number): void {
         const mood = moodOf(record);
-        const pressure = pressureOf(record.zone, record.archetype, record.deadEnd === true, strangeness, mood);
+        const pressure = pressureOf(
+            record.zone,
+            record.archetype,
+            record.deadEnd === true,
+            strangeness,
+            mood,
+            record.tint,
+        );
         this.uneaseEffects = this.unease.update({
             deltaSeconds,
             place: chunkKey(here),

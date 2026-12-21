@@ -1,12 +1,12 @@
 import { moodedMusic } from '../design/moods';
 import { hintWeights, kindredMoods, musicConfig, trackHints, zoneMusic } from '../design/music';
 import { clamp } from '../shared/math';
-import type { Mood } from '../types/moods';
+import type { Mood, MoodTint } from '../types/moods';
 import { type MusicMood, type MusicPassage, type MusicTrack, moodAxes } from '../types/music';
 import type { ZoneId } from '../types/world';
 
 /** Where the player is, as far as the music cares. */
-export type MusicPlace = { zone: ZoneId; strangeness: number; mood: Mood };
+export type MusicPlace = { zone: ZoneId; strangeness: number; mood: Mood; tint?: MoodTint };
 
 /** The place, and how long this session has been playing, in `minutes`. */
 export type MusicSituation = MusicPlace & { minutes: number };
@@ -19,9 +19,9 @@ export const passageOf = ({ track, index }: PassageRef): MusicPassage => track.p
 /** Passages shorter than this are left for continuing into, never started on. */
 const shortestStart = 30;
 
-/** The music the place calls for: its zone's, shifted by its mood, and kept quieter early in a session. */
-export const targetMood = ({ zone, mood: placeMood, minutes }: MusicSituation): MusicMood => {
-    const mood = moodedMusic(zoneMusic[zone], placeMood);
+/** The music the place calls for: its zone's, shifted by its mood as the dream coloured it, and kept quieter early in a session. */
+export const targetMood = ({ zone, mood: placeMood, tint, minutes }: MusicSituation): MusicMood => {
+    const mood = moodedMusic(zoneMusic[zone], placeMood, tint);
     const calm = musicConfig.openingCalm * (1 - clamp(minutes / musicConfig.openingMinutes, 0, 1));
     return { ...mood, intensity: Math.max(0, mood.intensity - calm) };
 };

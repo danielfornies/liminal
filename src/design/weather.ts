@@ -1,14 +1,14 @@
 import { typedEntries } from '../shared/objects';
-import type { Mood } from '../types/moods';
+import type { Mood, MoodTint } from '../types/moods';
 import type { WeatherState, WeatherTraits } from '../types/weather';
 import type { ZoneId } from '../types/world';
 import type { ArchetypeId } from './archetypes';
-import { moodConfig } from './moods';
+import { tintedTraits } from './moods';
 
 type WeatherOdds = Partial<Record<WeatherState, number>>;
 
 /** Where the player stands, as the weather reads it. */
-export type WeatherPlace = { zone: ZoneId; archetype: ArchetypeId; mood: Mood };
+export type WeatherPlace = { zone: ZoneId; archetype: ArchetypeId; mood: Mood; tint?: MoodTint };
 
 /**
  * The weather over the open air. One weather holds over the player for a spell, then turns slowly into
@@ -252,16 +252,16 @@ export const weatherConfig = {
  * The odds of each weather over `place`: its zone's, leaned by its room and its mood. Under a roof there are
  * none.
  */
-export const weatherOdds = ({ zone, archetype, mood }: WeatherPlace): WeatherOdds | undefined => {
+export const weatherOdds = ({ zone, archetype, mood, tint }: WeatherPlace): WeatherOdds | undefined => {
     const odds = weatherConfig.zones[zone];
     if (!odds) return undefined;
 
     const room = weatherConfig.rooms[archetype] ?? {};
-    const leaning: WeatherOdds = moodConfig.traits[mood].weather;
+    const leaning: WeatherOdds = tintedTraits(mood, tint).weather;
     return Object.fromEntries(
         typedEntries(odds).map(([state, weight = 0]) => [state, weight * (room[state] ?? 1) * (leaning[state] ?? 1)]),
     );
 };
 
-/** How quickly the weather turns in a place of `mood`, 1 as usual. */
-export const weatherPace = (mood: Mood): number => moodConfig.traits[mood].weatherPace;
+/** How quickly the weather turns over `place`, by its mood as the dream coloured it, 1 as usual. */
+export const weatherPace = ({ mood, tint }: WeatherPlace): number => tintedTraits(mood, tint).weatherPace;

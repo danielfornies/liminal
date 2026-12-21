@@ -37,7 +37,7 @@ export class MusicMoments {
 
         current.counted = true;
         this.settled = current.place;
-        const { zone, mood } = current.place;
+        const { zone, mood, tint } = current.place;
         if (!settled || settled.zone !== zone) this.lingeringFrom = current.since;
         if (!settled) {
             this.reached.add(zone);
@@ -47,7 +47,10 @@ export class MusicMoments {
             this.reached.add(zone);
             return 'newZone';
         }
-        const shift = moodDistance(moodedMusic(zoneMusic[zone], settled.mood), moodedMusic(zoneMusic[zone], mood));
+        const shift = moodDistance(
+            moodedMusic(zoneMusic[zone], settled.mood, settled.tint),
+            moodedMusic(zoneMusic[zone], mood, tint),
+        );
         return settled.zone === zone && shift >= musicMoments.moodShift.least ? 'moodShift' : undefined;
     }
 

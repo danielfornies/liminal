@@ -22,3 +22,9 @@ export const moods = [
 export type Mood = (typeof moods)[number];
 
 export const isMood = (value: unknown): value is Mood => moods.some((mood) => mood === value);
+
+/**
+ * How far the dream colours a place towards a mood not its own: its lamps, weather, music and unease lie
+ * `share` of the way, from 0 to 1, from its own mood's towards `mood`'s (see `tintedTraits` in `design/moods.ts`).
+ */
+export type MoodTint = { mood: Mood; share: number };

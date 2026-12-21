@@ -1,7 +1,7 @@
 import { type BeatPlace, beatConfig, beatPresence } from '../design/nightlifeBeat';
 import { zones } from '../design/zones';
 import type { DoorMotion, DoorStyle } from '../types/doors';
-import type { Mood } from '../types/moods';
+import type { Mood, MoodTint } from '../types/moods';
 import type { FootstepSurface, ZoneId } from '../types/world';
 import { type SoundBed, soundBeds } from '../types/zones';
 import { birdsong } from './birdsong';
@@ -457,15 +457,16 @@ export class AudioEngine {
 
     /**
      * Plays the accents of the zone's beds and its distant events as their time comes, and lets the music
-     * follow the place; `strangeness` (0 to 1) is how much the world frays here, `mood` how it feels, and
-     * `resting` whether the player keeps still: sitting, lying back, leaning on a rail or standing.
+     * follow the place; `strangeness` (0 to 1) is how much the world frays here, `mood` how it feels, `tint`
+     * how the dream coloured it, and `resting` whether the player keeps still: sitting, lying back, leaning on
+     * a rail or standing.
      */
-    update(zone: ZoneId, strangeness: number, mood: Mood, resting: boolean): void {
+    update(zone: ZoneId, strangeness: number, mood: Mood, resting: boolean, tint?: MoodTint): void {
         const { context, noise } = this;
         if (!context || !noise) return;
 
         this.recorded?.update(zone, mood);
-        this.music?.update({ zone, strangeness, mood }, this.recorded?.presence ?? 0, resting);
+        this.music?.update({ zone, strangeness, mood, tint }, this.recorded?.presence ?? 0, resting);
         if (zone !== this.mixedZone) this.setZone(zone);
         const { beds, eventsPerMinute } = zones[zone].soundscape;
         const streams = [

@@ -33,13 +33,31 @@ describe('worldSave', () => {
         expect(parsed.chunks['2,0'].mood).toBeUndefined();
     });
 
-    test('keeps how the dream turned the strangeness of each place, less what this build does not know', () => {
+    test('keeps how the dream turned the strangeness of each place and coloured it, less what this build does not know', () => {
         const chunks = {
-            '1,0': { zone: 'office', archetype: 'openOffice', variant: 0, stranger: 1.4, held: 'wondrous' },
-            '2,0': { zone: 'office', archetype: 'openOffice', variant: 0, stranger: 'very', held: 'giddy' },
+            '1,0': {
+                zone: 'office',
+                archetype: 'openOffice',
+                variant: 0,
+                stranger: 1.4,
+                held: 'wondrous',
+                tint: { mood: 'eerie', share: 0.3 },
+            },
+            '2,0': {
+                zone: 'office',
+                archetype: 'openOffice',
+                variant: 0,
+                stranger: 'very',
+                held: 'giddy',
+                tint: { mood: 'giddy', share: 0.3 },
+            },
         };
         const parsed = parseSave({ ...emptySave(), chunks });
-        expect(parsed.chunks['1,0']).toMatchObject({ stranger: 1.4, held: 'wondrous' });
+        expect(parsed.chunks['1,0']).toMatchObject({
+            stranger: 1.4,
+            held: 'wondrous',
+            tint: { mood: 'eerie', share: 0.3 },
+        });
         expect(parsed.chunks['2,0']).toEqual({ zone: 'office', archetype: 'openOffice', variant: 0 });
     });
 

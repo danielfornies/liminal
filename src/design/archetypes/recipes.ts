@@ -11,7 +11,7 @@ import { expandRect, rectAround, rectCenter, rectOf, rectsOverlap } from '../../
 import type { Axis, PropPlacement, PropPose, QuarterTurns, Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { edgeKey } from '../../world/chunkKeys';
-import { moodConfig, moodOf } from '../moods';
+import { moodOf, tintedTraits } from '../moods';
 import { worldConfig } from '../worldConfig';
 
 /**
@@ -598,7 +598,8 @@ export const layTrails = (context: ChunkContext, hub: Vec2, halfWidth: number, s
 };
 
 /** The share of a room's trees that stand bare, dead or dying back, as its mood has it (`blight`). */
-export const blightOf = (context: ChunkContext): number => moodConfig.traits[moodOf(context.info.record)].blight;
+export const blightOf = (context: ChunkContext): number =>
+    tintedTraits(moodOf(context.info.record), context.info.record.tint).blight;
 
 /**
  * Whether the tree at `position` has died back to bare limbs, as often as the room's mood lets its trees

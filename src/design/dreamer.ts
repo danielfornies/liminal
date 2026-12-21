@@ -1,7 +1,7 @@
 import { lerp } from '../shared/math';
 import { typedEntries } from '../shared/objects';
 import type { DreamEcho, Dreamer, Tone } from '../types/dreamer';
-import { type Mood, moods } from '../types/moods';
+import { type Mood, type MoodTint, moods } from '../types/moods';
 import { insistenceOf } from './knocking';
 
 /**
@@ -65,6 +65,11 @@ export const dreamerConfig = {
         odds: [0.6, 1.8],
         held: { least: 15, more: 2.5 },
     },
+    /**
+     * How far, at most, the dream colours a place not yet built towards the mood it leans to most, whatever
+     * the place's own mood: its lamps, weather, music and unease (`tintOf`).
+     */
+    tint: 0.5,
     /** Seconds over which time spent running, standing still or looking fades to a third. */
     fadeSeconds: 480,
     /** How much a knock answered counts, by how many answers ago: the latest first. */
@@ -204,6 +209,16 @@ export const favour = <K extends string>(
         favoured[key] = Math.min(highest, Math.max(lowest, leaned));
     }
     return favoured;
+};
+
+/**
+ * How the dream, leaning as `leaning`, colours a place not yet built: towards the mood it leans to most, as
+ * far as it leans, up to `dreamerConfig.tint`. Kept to two places, as the save holds it. None where it leans nowhere.
+ */
+export const tintOf = (leaning: Leaning): MoodTint | undefined => {
+    const [mood, weight = 0] = typedEntries(leaning.moods).sort(([, a = 0], [, b = 0]) => b - a)[0] ?? [];
+    const share = Math.round((100 * leaning.strength * dreamerConfig.tint) / dreamerConfig.most) / 100;
+    return mood && weight > 0 && share > 0 ? { mood, share } : undefined;
 };
 
 /** The odds of each mood, `odds`, turned towards `leaning`: only moods both allow stay. */

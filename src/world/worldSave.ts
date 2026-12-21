@@ -18,7 +18,7 @@ import { type FamilyId, regionConfig } from '../design/worldConfig';
 import { hash } from '../shared/random';
 import { type DreamEcho, type Dreamer, type Knock, knockAnswers, paces, type Tone, tones } from '../types/dreamer';
 import type { Vec3 } from '../types/geometry';
-import { isMood } from '../types/moods';
+import { isMood, type MoodTint } from '../types/moods';
 import {
     type ChunkCoordinates,
     type ChunkRecord,
@@ -143,12 +143,16 @@ const isChunkRecord = (value: unknown): value is ChunkRecord =>
     isArchetypeId(value.archetype) &&
     typeof value.variant === 'number';
 
-/** A chunk record as saved, less a mood, a strangening or a tone held this build does not know, which read as none. */
-const knownRecord = ({ mood, stranger, held, ...record }: ChunkRecord): ChunkRecord => ({
+const isTint = (value: unknown): value is MoodTint =>
+    isRecord(value) && isMood(value.mood) && typeof value.share === 'number' && value.share > 0 && value.share <= 1;
+
+/** A chunk record as saved, less a mood, a strangening, a tone held or a tint this build does not know, which read as none. */
+const knownRecord = ({ mood, stranger, held, tint, ...record }: ChunkRecord): ChunkRecord => ({
     ...record,
     ...(isMood(mood) ? { mood } : {}),
     ...(typeof stranger === 'number' && Number.isFinite(stranger) && stranger > 0 ? { stranger } : {}),
     ...(tones.some((tone) => tone === held) ? { held } : {}),
+    ...(isTint(tint) ? { tint } : {}),
 });
 
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;

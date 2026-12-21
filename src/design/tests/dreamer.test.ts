@@ -5,9 +5,9 @@ import { chunkOfKey } from '../../world/chunkKeys';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { archetypeWeights } from '../archetypes';
-import { dreamerConfig, echoOf, fade, freshDreamer, leaningOf, strangeningOf } from '../dreamer';
+import { dreamerConfig, echoOf, fade, freshDreamer, leaningOf, strangeningOf, tintOf } from '../dreamer';
 import { journeyPlan } from '../journey';
-import { dreamtWingMood, leanedRoomOdds, wingMood } from '../moods';
+import { dreamtWingMood, leanedRoomOdds, moodConfig, tintedTraits, wingMood } from '../moods';
 
 /** A dreamer who has walked past four knocking doors in a row and stared at dreadful things. */
 const fleeing = () => ({
@@ -66,6 +66,21 @@ describe('the dreamer', () => {
         expect(facing.odds).toBeGreaterThanOrEqual(fewest);
         expect(facing.held).toBe('tender');
         expect(strangeningOf({ ...freshDreamer(), looked: { wondrous: 5 } }).held).toBeUndefined();
+    });
+
+    test('colours every place ahead towards the mood it leans to most, at most part of the way', () => {
+        expect(tintOf(leaningOf(freshDreamer()))).toBeUndefined();
+        const tint = tintOf(leaningOf(fleeing()));
+        expect(tint).toEqual({ mood: 'creepy', share: dreamerConfig.tint });
+
+        const { serene, creepy } = moodConfig.traits;
+        expect(tintedTraits('serene')).toBe(serene);
+        expect(tintedTraits('creepy', tint)).toBe(creepy);
+        const tinted = tintedTraits('serene', tint);
+        expect(tinted.lamps).toBeCloseTo((serene.lamps + creepy.lamps) / 2);
+        expect(tinted.unease).toBeCloseTo((serene.unease + creepy.unease) / 2);
+        expect(tinted.strangeness).toBe(serene.strangeness);
+        expect(tinted.weather.clear).toBeCloseTo(((serene.weather.clear ?? 1) + (creepy.weather.clear ?? 1)) / 2);
     });
 
     test('a wing keeps its own mood where the dream leans nowhere, and never takes one its zone cannot have', () => {
@@ -129,6 +144,8 @@ describe('the dreamer', () => {
                     held: 'dreadful',
                 });
                 expect(plain.chunk(chunk).stranger).toBeUndefined();
+                expect(dreamt.chunk(chunk).tint).toEqual(tintOf(leaningOf(fleeing())));
+                expect(plain.chunk(chunk).tint).toBeUndefined();
             }
             expect(turned).toBeGreaterThan(0);
             expect(redrawn).toBeGreaterThan(0);

@@ -489,7 +489,8 @@ of offices is lonely and the next eerie. The mood and the place shape each other
 The mood is chosen when a chunk is first committed and kept in its record (`mood`), so a visited room keeps
 it. Chunks placed by hand, or saved before there were moods, have none: their lamps and oddities are as
 their zone's, and the music and unease read them as the zone's commonest mood (`moodOf`). `?mood=<mood>`
-gives every new chunk that mood, to look at it.
+gives every new chunk that mood, to look at it. The dream colours a place's traits towards a mood of its own
+(`tint`, § The dreamer).
 
 ## Weather
 
@@ -606,6 +607,12 @@ brings or is listed under in `moodConfig.suits`. Its odds stay between `choosing
 The room is drawn only among the rooms the rules could have built there that climb and descend as the rules'
 own choice does. So every edge stays as it was, and every way through the journey with it. A dream that leans
 nowhere keeps the rules' room. The curated world pins every room, and nothing leans it.
+
+**Every room not yet built is coloured towards the mood the dream leans to most** (`tintOf`, kept in its
+record as `tint`), whatever its own mood. Its traits lie part of the way towards that mood's, as far as the
+dream leans and at most `dreamerConfig.tint` (`tintedTraits` in `moods.ts`): its lamps and their warmth, how
+bare its trees stand, its weather and how fast it turns, the music it calls for and how readily, and how hard
+it presses towards an uneasy moment. So even a wing that keeps its own mood shows something of the dreamer.
 
 **The dream grows stranger, or holds together, as it is walked** (`strangeningOf`, tuned in
 `dreamerConfig.strangening`):

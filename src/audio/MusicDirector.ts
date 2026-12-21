@@ -1,4 +1,4 @@
-import { moodConfig } from '../design/moods';
+import { tintedTraits } from '../design/moods';
 import { type MusicMoment, musicConfig, musicMoments } from '../design/music';
 import { musicLibrary } from '../design/musicLibrary';
 import { clamp } from '../shared/math';
@@ -30,8 +30,8 @@ type Piece = {
     weighedIn?: string;
 };
 
-/** A place as the music tells one from another: a zone in a mood. */
-const placeKey = ({ zone, mood }: MusicPlace): string => `${zone}/${mood}`;
+/** A place as the music tells one from another: a zone in a mood, and the mood the dream coloured it towards. */
+const placeKey = ({ zone, mood, tint }: MusicPlace): string => `${zone}/${mood}/${tint?.mood ?? ''}`;
 
 /** Where a clip of the music library is served. */
 export const sourceOf = (track: MusicTrack): string => `${import.meta.env.BASE_URL}music/${track.id}.m4a`;
@@ -132,7 +132,7 @@ export class MusicDirector {
         if (!piece) {
             if (!moment || !this.on || !this.rested(moment, now)) return;
 
-            const chance = musicMoments[moment].chance * moodConfig.traits[place.mood].music;
+            const chance = musicMoments[moment].chance * tintedTraits(place.mood, place.tint).music;
             if (crowdedFor === undefined && Math.random() < chance) this.begin(situation);
         } else if (!piece.loading && !piece.fading) {
             if (crowdedFor !== undefined && crowdedFor >= musicConfig.giveWay.patience)
@@ -184,7 +184,7 @@ export class MusicDirector {
         if (now - this.placeSince < musicConfig.settle || piece.weighedIn === key) return;
 
         piece.weighedIn = key;
-        if (moodConfig.traits[situation.mood].music <= 0 || !this.stillSuits(piece.ref, situation))
+        if (tintedTraits(situation.mood, situation.tint).music <= 0 || !this.stillSuits(piece.ref, situation))
             this.fadeOut(piece, musicConfig.fadeOut, situation.strangeness);
     }
 

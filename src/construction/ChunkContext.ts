@@ -1,5 +1,5 @@
 import { Color } from 'three';
-import { type MoodTraits, moodConfig } from '../design/moods';
+import { type MoodTraits, tintedTraits } from '../design/moods';
 import { sampleConfig } from '../design/samples';
 import { chunkStrangeness, frayingOf } from '../design/strangeness';
 import { worldConfig } from '../design/worldConfig';
@@ -904,10 +904,10 @@ export class ChunkContext {
         };
     }
 
-    /** What the room's mood does to it, if its record holds one. */
+    /** What the room's mood, as the dream coloured it, does to it, if its record holds one. */
     private get mood(): MoodTraits | undefined {
-        const { mood } = this.info.record;
-        return mood && moodConfig.traits[mood];
+        const { mood, tint } = this.info.record;
+        return mood && tintedTraits(mood, tint);
     }
 
     /** A lamp's `candela` as the room's mood dims or brightens it. */

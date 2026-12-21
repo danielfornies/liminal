@@ -1,8 +1,8 @@
 import { hashUnit } from '../shared/random';
-import type { Mood } from '../types/moods';
+import type { Mood, MoodTint } from '../types/moods';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
 import type { ArchetypeId } from './archetypes';
-import { moodConfig } from './moods';
+import { tintedTraits } from './moods';
 
 /**
  * Now and then, something is wrong. Steps keep pace a beat behind yours; the lights stutter and die; the
@@ -123,7 +123,7 @@ export const uneaseConfig = {
 
 /**
  * How strongly a place presses towards a moment, from its zone, its room, a dead end, strangeness and its
- * mood.
+ * mood, as the dream coloured it (`tint`).
  */
 export const pressureOf = (
     zone: ZoneId,
@@ -131,8 +131,9 @@ export const pressureOf = (
     deadEnd: boolean,
     strangeness: number,
     mood: Mood,
+    tint?: MoodTint,
 ): number => {
-    const base = uneaseConfig.zones[zone] * moodConfig.traits[mood].unease;
+    const base = uneaseConfig.zones[zone] * tintedTraits(mood, tint).unease;
     if (base <= 0) return 0;
 
     const roomFactor = uneaseConfig.rooms[room] ?? 1;

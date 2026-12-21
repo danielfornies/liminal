@@ -83,7 +83,7 @@ export class WeatherSpells {
         if (odds) {
             const first = !this.odds;
             this.odds = odds;
-            this.pace = weatherPace(place.mood);
+            this.pace = weatherPace(place);
             // The first open place the player comes to already has its weather: they were not there to see it turn.
             if (first) {
                 this.from = this.to = this.draw(odds);

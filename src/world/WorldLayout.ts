@@ -10,7 +10,7 @@ import {
 } from '../design/archetypes';
 import type { Archetype } from '../design/archetypes/archetype';
 import { curatedWorld } from '../design/curated';
-import { dreamerConfig, echoOf, freshDreamer, leaningOf, strangeningOf } from '../design/dreamer';
+import { dreamerConfig, echoOf, freshDreamer, leaningOf, strangeningOf, tintOf } from '../design/dreamer';
 import { dreamtStretch } from '../design/dreamtJourney';
 import { elevationConfig, isLand, landHeight, proceduralElevation } from '../design/elevation';
 import { finishedZone, finishOf } from '../design/finishes';
@@ -1093,7 +1093,7 @@ export class WorldLayout {
             ...(deadEnd ? { deadEnd: true as const } : {}),
             ...(finish ? { finish } : {}),
             mood: overrides.mood ?? planned?.mood ?? roomMood(archetype, wing),
-            ...this.strangening(dreamt),
+            ...this.dreamtTurns(dreamt),
         };
     }
 
@@ -1119,14 +1119,16 @@ export class WorldLayout {
     }
 
     /**
-     * How the dream so far turns the strangeness of a new chunk, as its record keeps it: nothing where it
-     * does not, or where the chunk is not `dreamt` but pinned by a plan or a preview.
+     * How the dream so far turns the strangeness of a new chunk, and how it colours it, as its record keeps
+     * them: nothing where it does not, or where the chunk is not `dreamt` but pinned by a plan or a preview.
      */
-    private strangening(dreamt: boolean): Pick<ChunkRecord, 'stranger' | 'held'> {
+    private dreamtTurns(dreamt: boolean): Pick<ChunkRecord, 'stranger' | 'held' | 'tint'> {
         if (!dreamt) return {};
 
-        const { odds, held } = strangeningOf(this.save.dreamer ?? freshDreamer());
-        return { ...(odds === 1 ? {} : { stranger: odds }), ...(held ? { held } : {}) };
+        const dreamer = this.save.dreamer ?? freshDreamer();
+        const { odds, held } = strangeningOf(dreamer);
+        const tint = tintOf(leaningOf(dreamer));
+        return { ...(odds === 1 ? {} : { stranger: odds }), ...(held ? { held } : {}), ...(tint ? { tint } : {}) };
     }
 
     /**
