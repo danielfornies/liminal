@@ -309,6 +309,7 @@ const serviceCorridor: Archetype = {
         const { rooms } = cellularPlan(context, {
             corridorWidth: 2.4,
             roomLength: [3, 5.3],
+            corridorAt: 5.4,
             lights: { kind: 'tube', odds: { flickering: 0.15, dead: 0.15 } },
         });
         const { random } = context;

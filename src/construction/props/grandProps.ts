@@ -175,7 +175,7 @@ const drawChandelierDetails = (
  */
 export const addChandelier = (context: ChunkContext, [x, z]: Vec2, bottom: number, radius = 0.8): void => {
     const { mesh } = context;
-    const top = context.ceilingHeight;
+    const top = context.headroom;
     const hub = bottom + 0.35;
     mesh.lathe('gold', [x, top - 0.12, z], chandelierProfiles.canopy, 14);
     mesh.tube('gold', [x, hub + 0.5, z], [x, top - 0.1, z], 0.015, 6);
@@ -901,7 +901,7 @@ export const addBed = (context: ChunkContext, placement: PropPlacement, cover?: 
 
 /** A frosted dish flush with the ceiling, in a brass rim with a finial at its middle. At 0 candela it is off. */
 export const addFlushLight = (context: ChunkContext, [x, z]: Vec2, candela = 7): void => {
-    const y = context.ceilingHeight;
+    const y = context.headroom;
     const { mesh } = context;
     mesh.lathe(
         'brass',

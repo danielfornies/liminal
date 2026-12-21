@@ -166,6 +166,25 @@ const scatterLeftovers = (context: ChunkContext, count: number): void => {
     }
 };
 
+/**
+ * The structure of an open floor: a column in the aisle between every third pair of cubicle rows, one
+ * bay (three cubicles, 7.2 m) from the next along it, so each run of workstations is keyed to the grid.
+ */
+const addAisleColumns = (
+    context: ChunkContext,
+    frame: AxisFrame,
+    aisleAt: number,
+    firstColumn: number,
+    columns: number,
+    cell: number,
+): void => {
+    for (let column = 0; column < columns; column += 3) {
+        const centre = frame.point(firstColumn + (column + 0.5) * cell, aisleAt);
+        if (context.placement.claim(rectAround(centre, 0.4)))
+            addColumn(context, centre, { style: 'square', radius: 0.3, material: 'wallpaper' });
+    }
+};
+
 const openPlan: Archetype = {
     zone: 'office',
     label: 'Open-plan cubicles',
@@ -174,6 +193,9 @@ const openPlan: Archetype = {
         const frame = axisFrame(preferredAxis(context));
         const cell = 2.4;
         const rows = gridCenters(context.size - 2, cell).map((center) => center + 1);
+        rows.forEach((across, row) => {
+            if (row % 3 === 2) addAisleColumns(context, frame, across, rows[0], rows.length, cell);
+        });
         rows.forEach((across, row) => {
             if (row % 3 === 2) return;
 
@@ -313,9 +335,10 @@ const cellular: Archetype = {
     takesStairs: false,
     weight: 2,
     build: (context) => {
-        const { rooms } = cellularPlan(context, {
+        const { rooms, frame } = cellularPlan(context, {
             corridorWidth: 2.2,
             roomLength: [3.2, 5.3],
+            corridorAt: 5.6,
             lights: { kind: 'troffer', odds: { flickering: 0.08, dead: 0.1 } },
         });
         for (const room of rooms) {
@@ -332,7 +355,8 @@ const cellular: Archetype = {
                 claimAgainstRoomWall(context, room.rect, room.doorSide, [0.46, 0.63], 0.4, 1.2);
             if (cabinet) addFilingCabinet(context, cabinet);
             cellExtra(context, room.rect, back);
-            if (context.random.chance(0.35)) {
+            const deep = (frame.axis === 'x' ? room.rect.z1 - room.rect.z0 : room.rect.x1 - room.rect.x0) > 6;
+            if (context.random.chance(deep ? 0.9 : 0.35)) {
                 const sideWall = context.random.pick(
                     back === 'n' || back === 's' ? (['w', 'e'] as const) : (['n', 's'] as const),
                 );
@@ -355,9 +379,9 @@ const voidOffice: Archetype = {
     label: 'Empty floor',
     weight: 0.7,
     build: (context) => {
-        for (const x of gridCenters(context.size, context.size / 3)) {
-            for (const z of gridCenters(context.size, context.size / 3))
-                addColumn(context, [x, z], { style: 'bare', radius: 0.3, material: 'wallpaper' });
+        for (const x of gridCenters(context.size, 8)) {
+            for (const z of gridCenters(context.size, 8))
+                addColumn(context, [x, z], { style: 'bare', radius: 0.35, material: 'wallpaper' });
         }
         daylight(context, 0.5);
         ceilingLightGrid(context, troffers(context, { flickering: 0.12, dead: 0.25 }));
@@ -712,6 +736,8 @@ const deskRows = (context: ChunkContext, frame: AxisFrame, along: Vec2, across: 
     const columns = Math.floor((along[1] - along[0] - 2 * walk) / cell);
     const firstRow = (across[0] + across[1]) / 2 - (rows * cell) / 2 + cell / 2;
     const firstColumn = (along[0] + along[1]) / 2 - (columns * cell) / 2 + cell / 2;
+    for (let row = 2; row < rows; row += 3)
+        addAisleColumns(context, frame, firstRow + row * cell, firstColumn, columns, cell);
     for (let row = 0; row < rows; row++) {
         if (row % 3 === 2) continue;
         const at = firstRow + row * cell;

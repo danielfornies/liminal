@@ -36,9 +36,16 @@ land, grows its grass and moss. A recipe never calls `raiseWallOrder`, `dressRoo
 | `streetPlace` | Where on a street grid it belongs: `way`, `crossing` or `square` (`design/streetGrid.ts`). In a gridded zone, a room without one comes up only where the grid frays. |
 
 Shared layout helpers are in `recipes.ts`: axis frames, grids, partitions, cellular plans, claiming spots,
-turning to face things and `layTrails`. Helpers for furnishing floor plans are in `planRecipes.ts`. A wing of a hotel, office, service or changing
-suite hangs a suspended soffit over its corridors, rooms keeping their height (`lowerCorridors`), and the
-corridor's lights, pipes and bulbs hang from it (`lightPlan`'s `soffit`).
+turning to face things and `layTrails`. Helpers for furnishing floor plans are in `planRecipes.ts`.
+
+A wing of a hotel, office, service or changing suite hangs a suspended soffit over its corridors, while its
+rooms keep their height (`lowerCorridors`). The corridor's lights, pipes and bulbs hang from the soffit
+(`lightPlan`'s `soffit`).
+
+A cellular plan runs its corridor down the middle by default. With `corridorAt` the corridor lies off-centre on a
+side drawn at random: a shallow row of rooms one side, a deep one the other. The hotel guest corridor, the
+service corridor and the office corridor use it. In the guest corridor the deep rooms have an entry bay and a
+bathroom of their own (`furnishStay`), and in the office they hold a second run of desks.
 
 Rooms on open ground that fill up with obstacles, such as the forest and the fair, first wind a trail from
 every opening to a hub with `layTrails`. The trail is kept clear, so no tree or stall can cut one way in off
@@ -393,9 +400,9 @@ Each zone has many more rooms than the few above. The larger sets live in files 
 
 | Zone | File | Some of its rooms |
 | --- | --- | --- |
-| Offices | `officeHalls.ts` | a call centre, a typing pool, a cubicle maze, a server room, an atrium, a floor half moved out, an office of one desk |
+| Offices | `officeHalls.ts` | a call centre, a typing pool (open floors carry a column in the aisle every 7.2 m, the empty floor a grid of 8 m), a cubicle maze, a server room, an atrium, a floor half moved out, an office of one desk |
 | Furniture store | `furnitureStoreHalls.ts` | a kitchen showroom, the lighting department, the canteen, returns, a mattress hall, a showroom of the unsold |
-| Hotel | `hotelRooms.ts`, `hotelStays.ts`, `hotelSuite.ts` | a bar lounge, the breakfast room, a linen store, a conservatory, a reception of echoes; guest rooms with open doors and bathrooms of their own, a grand suite, a floor of flats, a penthouse over a night city, the staff quarters |
+| Hotel | `hotel.ts` (the lobby and dining room stand 5 to 7 m tall under beamed ceilings, their side rooms under ceilings of 3 m), `hotelRooms.ts`, `hotelStays.ts`, `hotelSuite.ts` | a bar lounge under a low ceiling, the breakfast room, a linen store, a conservatory, a reception of echoes, a lift lobby (`hotelLiftLobby`: a landing under a lowered ceiling with a bank of two to four lifts, the stair door at its end, a console under a mirror across from it); guest rooms with open doors and bathrooms of their own, a grand suite, a floor of flats, a penthouse over a night city, the staff quarters |
 | Palace | `palace.ts`, `palaceRooms.ts`, `palaceStair.ts` | a barrel-vaulted hall of mirrors, an imperial grand staircase, an enfilade, state apartments, a salon with cabinets; an orangery, a throne hall and a chapel built as naves between arcaded aisles, a double-height library with a balcony, a portrait gallery, a state bedroom with its bed in a railed alcove |
 | Amber halls | `amberRooms.ts` | a scriptorium, a cistern, a sun chapel, a granary, a hall of the stopped sun |
 | Concrete halls | `brutalistHalls.ts` | a lecture theatre, a council chamber, a waffle hall, a light court, a field of monoliths, a bridge shaft over a drop to a pale glow |

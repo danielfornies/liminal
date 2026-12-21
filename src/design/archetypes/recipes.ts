@@ -233,6 +233,11 @@ export type CellularRoom = { rect: Rect; doorSide: Side; doorway?: RoomDoorway }
 export type CellularOptions = {
     corridorWidth: number;
     roomLength: Vec2;
+    /**
+     * How far the corridor's middle lies from the nearer long wall, on a side drawn at random: a shallow row of
+     * rooms one side, a deep one the other. Down the middle of the chunk, by default.
+     */
+    corridorAt?: number;
     /** How far from its room's start along the corridor a door may begin, from and to; anywhere, by default. */
     doorBand?: Vec2;
     /** Ceiling fixtures down the corridor and one per room; left out, the archetype lights its own. */
@@ -247,7 +252,10 @@ export const cellularPlan = (context: ChunkContext, options: CellularOptions): C
     const frame = axisFrame(preferredAxis(context));
     const { size, random } = context;
     const half = options.corridorWidth / 2;
-    const corridor: Vec2 = [size / 2 - half, size / 2 + half];
+    const middle =
+        options.corridorAt === undefined || random.chance(0.5) ? options.corridorAt : size - options.corridorAt;
+    const corridorMiddle = middle ?? size / 2;
+    const corridor: Vec2 = [corridorMiddle - half, corridorMiddle + half];
     const rows: { across: Vec2; wallAt: number; doorSide: Side; edge: Side; into: 1 | -1 }[] = [
         {
             across: [0, corridor[0]],
@@ -314,7 +322,7 @@ export const cellularPlan = (context: ChunkContext, options: CellularOptions): C
     const { lights } = options;
     if (lights) {
         const addFixture = ceilingFixture(lights.kind);
-        const corridorLights = gridCenters(size, 4).map((along) => frame.point(along, size / 2));
+        const corridorLights = gridCenters(size, 4).map((along) => frame.point(along, corridorMiddle));
         for (const center of [...corridorLights, ...rooms.map((room) => rectCenter(room.rect))]) {
             addFixture(context, center, frame.axis, fixtureState(random, lights.odds, context.blackoutAt(center)));
         }
