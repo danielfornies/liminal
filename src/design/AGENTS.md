@@ -556,13 +556,16 @@ walking is the right one: each is its own dream, and both reach the exit.
 ### What it remembers
 
 - **Knocking doors**, and how each was answered (below).
+- **Blind ways** (`wandering.ts`): each dead end the player steps into is strayed down, and each whose door
+  they walk `keptBeyond` chunks past without stepping in is kept past (`dreamer.ways`). One kept past and
+  strayed down later counts as strayed.
 - **Pace**: seconds spent running faster than `rushingSpeed`, and standing or sitting still (`lingeringSpeed`).
 - **What holds the eye** (`world/Gaze.ts`): seconds spent looking at things of each tone, counted once the
   eye has rested on one for `gaze.settleSeconds`, near the middle of the view, close enough and with no wall
   between. A glance counts for nothing.
 
 Time spent running, standing still and looking fades over `fadeSeconds` of walking, so the dream follows how
-the player walks now (`looked`). Knocks count by how recent they are (`knockRecency`). The seconds spent
+the player walks now (`looked`). Knocks count by how recent they are (`knockRecency`), and blind ways likewise, each for less (`wayRecency`). The seconds spent
 looking are also kept whole, never fading (`beheld`), for the house woken to.
 
 ### Things to look at
@@ -594,6 +597,8 @@ What the player did leans the places not yet built (`leaningOf`). Each sign lean
 
 - opening a knocking door towards serene, hopeful and curious places, and passing one towards eerie and
   creepy ones;
+- straying down dead ends towards curious and dreamy places, and keeping past them towards lonely and solitary
+  ones;
 - standing still towards serene and dreamy places, and running towards lonely and eerie ones;
 - looking at nostalgic things towards melancholy, at tender ones towards hopeful, at wondrous ones towards
   dreamy and curious, at sombre ones towards lonely, and at dreadful ones towards creepy and eerie.
@@ -620,8 +625,9 @@ it presses towards an uneasy moment. So even a wing that keeps its own mood show
 **The dream grows stranger, or holds together, as it is walked** (`strangeningOf`, tuned in
 `dreamerConfig.strangening`):
 
-- Walking past knocking doors and lingering over wondrous or dreadful things loosen it. Opening knocking doors
-  and lingering over tender or nostalgic things keep it plausible.
+- Walking past knocking doors, straying down dead ends and lingering over wondrous or dreadful things loosen
+  it. Opening knocking doors, keeping to the way and lingering over tender or nostalgic things keep it
+  plausible.
 - A room not yet built takes its odds of an oddity times between `odds[0]` and `odds[1]`, by all the signs
   together.
 - The tone looked at longest lately, once held `held.least` seconds, brings its own oddities `held.more` times
@@ -629,6 +635,13 @@ it presses towards an uneasy moment. So even a wing that keeps its own mood show
 
 Each room keeps both in its record as it is planned (`stranger` and `held`), so it is the same room whenever
 it is built again.
+
+### Seeing it
+
+In architect mode the HUD shows what the dream makes of the walk: the moods it leans to and how hard, how it
+turns the places ahead and the one underfoot (tint, odds of an oddity, the tone whose oddities come up more),
+and what it remembers. `?dreamer=fleeing`, `facing`, `wandering` or `lingering` starts the walk as a dreamer
+who has walked that way a while (`dreamerPresets`), in place of what the save remembers.
 
 ### Knocking doors
 

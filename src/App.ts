@@ -8,7 +8,7 @@ import { airLayer, reflectiveLayer, standInLayer, weatherLayer } from './constru
 import { wallFacePoint } from './construction/edgeFrame';
 import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
-import { dreamerConfig, fade, fleeingOf, freshDreamer } from './design/dreamer';
+import { type DreamerPresetId, dreamerConfig, dreamerPresets, fade, fleeingOf, freshDreamer } from './design/dreamer';
 import { landHeight } from './design/elevation';
 import { moodOf } from './design/moods';
 import { musicMoments } from './design/music';
@@ -18,6 +18,7 @@ import { type Dream, defaultDream, defaultPreset, stepId } from './design/preset
 import { type Programme, programmeOf, sampleConfig } from './design/samples';
 import { strangenessAt } from './design/strangeness';
 import { isHaunted, pressureOf, type UneaseKind } from './design/unease';
+import { answerWays } from './design/wandering';
 import { bedroomConfig, worldConfig } from './design/worldConfig';
 import { zones } from './design/zones';
 import { MaterialLibrary } from './materials/MaterialLibrary';
@@ -115,6 +116,8 @@ export type AppOptions = {
     unease?: UneaseKind;
     /** Holds this weather over the open air always, to look at it. */
     weather?: WeatherState;
+    /** Starts the walk as this dreamer, in place of what the save remembers, to try how the dream answers them. */
+    dreamer?: DreamerPresetId;
 };
 
 const qualityStorageKey = 'liminal.quality';
@@ -225,6 +228,8 @@ export class App {
     private lastFrameMilliseconds = performance.now();
     private lastSaveSeconds = 0;
     private lastOverlaySeconds = 0;
+    /** How far along the band the player last stood, in chunks, for the dead ends they walk past. */
+    private alongBand?: number;
     /** The chunk the player stood in last frame: the dreamer chooses the way ahead on stepping into another. */
     private lastChunk?: ChunkCoordinates;
     private zone: ZoneId = 'spa';
@@ -263,7 +268,7 @@ export class App {
             options.overrides,
         );
         this.layout.save.doors ??= {};
-        this.dreamer = this.layout.save.dreamer ??= freshDreamer();
+        this.dreamer = this.layout.save.dreamer = this.startingDreamer(options.dreamer);
         this.doors = new DoorSystem(this.layout.save.doors, (this.layout.save.locked ??= []));
         this.doors.onEvent = (event) => this.hearDoor(event);
         this.library = new MaterialLibrary(this.shared, this.renderer.getMaxAnisotropy(), preset.textureDetail);
@@ -382,6 +387,11 @@ export class App {
             // Moments tried out, or played in a preview, leave the world's count alone.
             { counts: this.previewing || only ? {} : (this.layout.save.unease ??= {}), only },
         );
+    }
+
+    /** The dreamer the walk goes on as: the one `preset` asks for, else the one the save remembers, if any. */
+    private startingDreamer(preset: DreamerPresetId | undefined): Dreamer {
+        return preset ? dreamerPresets[preset]() : (this.layout.save.dreamer ?? freshDreamer());
     }
 
     /** The knocking at the dead ends' doors, heard where each door stands. */
@@ -617,13 +627,18 @@ export class App {
         requestAnimationFrame(this.frame);
     };
 
-    /** Marks the chunk the player stands in as found and, stepping into another, lets the dreamer choose the way ahead. */
+    /**
+     * Marks the chunk the player stands in as found and, stepping into another, lets the dreamer choose the
+     * way ahead, and remembers the dead ends they strayed down or kept past.
+     */
     private enterChunk(here: ChunkCoordinates): void {
         this.layout.discover(here);
         if (here.x === this.lastChunk?.x && here.z === this.lastChunk.z) return;
 
         this.lastChunk = here;
         this.layout.dreamAhead(here);
+        const plan = this.layout.journey;
+        if (plan && this.outInTheDream) this.alongBand = answerWays(plan, this.dreamer, here, this.alongBand);
     }
 
     private simulate(deltaSeconds: number): void {
@@ -806,6 +821,7 @@ export class App {
             dream: this.layout.dream,
             weather: this.weatherState,
             architect: this.architecting,
+            dreamer: this.dreamer,
         });
         this.minimap.draw({
             position,

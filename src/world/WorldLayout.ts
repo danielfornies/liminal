@@ -239,7 +239,7 @@ export class WorldLayout {
      * The shape of this world's journey, or undefined where the world has none: previews, the curated world,
      * and worlds whose exit was chosen before there were journeys.
      */
-    private get journey(): JourneyPlan | undefined {
+    get journey(): JourneyPlan | undefined {
         if (this.overrides.zone || this.overrides.archetype || this.plan) return undefined;
         if (this.save.exit && !this.save.journey) return undefined;
         return journeyPlan(this.seed);

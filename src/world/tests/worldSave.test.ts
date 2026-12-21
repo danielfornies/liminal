@@ -61,6 +61,17 @@ describe('worldSave', () => {
         expect(parsed.chunks['2,0']).toEqual({ zone: 'office', archetype: 'openOffice', variant: 0 });
     });
 
+    test('keeps the dead ends the dreamer strayed down or kept past, less any it cannot read', () => {
+        const ways = [
+            { entrance: 'v:1:3', answer: 'strayed' },
+            { entrance: 'h:4:2', answer: 'kept' },
+            { entrance: 'h:5:2', answer: 'ignored' },
+        ];
+        const parsed = parseSave({ ...emptySave(), dreamer: { knocks: [], ways } });
+        expect(parsed.dreamer?.ways).toEqual(ways.slice(0, 2));
+        expect(parseSave({ ...emptySave(), dreamer: { knocks: [] } }).dreamer?.ways).toEqual([]);
+    });
+
     test('keeps what the architect reshaped, less anything but keys', () => {
         const edits = { chunks: ['1,-3', 4], edges: ['v:1:-3'] };
         expect(parseSave({ ...emptySave(), edits }).edits).toEqual({ chunks: ['1,-3'], edges: ['v:1:-3'] });
@@ -89,6 +100,7 @@ describe('worldSave', () => {
                 { door: 'h:4:9', answer: 'passed' },
                 { door: 'v:5:1', answer: 'opened' },
             ],
+            ways: [],
             looked: {},
             beheld: {},
             rushing: 0,
@@ -107,6 +119,7 @@ describe('worldSave', () => {
         };
         expect(parseSave({ ...emptySave(), dreamer }).dreamer).toEqual({
             knocks: [],
+            ways: [],
             looked: { tender: 12 },
             beheld: { sombre: 90 },
             rushing: 40,

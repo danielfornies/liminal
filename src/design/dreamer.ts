@@ -54,6 +54,8 @@ export const dreamerConfig = {
         signs: {
             opened: -0.6,
             passed: 0.8,
+            strayed: 0.5,
+            kept: -0.2,
             lingering: 0.3,
             rushing: 0,
             nostalgic: -0.5,
@@ -74,6 +76,8 @@ export const dreamerConfig = {
     fadeSeconds: 480,
     /** How much a knock answered counts, by how many answers ago: the latest first. */
     knockRecency: [1, 0.6, 0.35, 0.2],
+    /** How much a dead end strayed down or walked past counts, likewise. */
+    wayRecency: [0.6, 0.45, 0.3, 0.2, 0.1],
     /** Seconds of each that count as much as one knock answered. */
     perSign: { rushing: 90, lingering: 75, looking: 15 },
     /** How much the signs, all told, take to lean the dream as far as it goes. */
@@ -84,6 +88,8 @@ export const dreamerConfig = {
     leans: {
         opened: { serene: 1, hopeful: 1, curious: 0.6 },
         passed: { eerie: 1, creepy: 0.8, menacing: 0.5 },
+        strayed: { curious: 1, dreamy: 0.5, solitary: 0.3 },
+        kept: { lonely: 0.7, solitary: 0.7, melancholy: 0.3 },
         lingering: { serene: 0.8, dreamy: 0.8, solitary: 0.5 },
         rushing: { lonely: 0.8, solitary: 0.5, eerie: 0.5 },
         nostalgic: { melancholy: 1, dreamy: 0.6, serene: 0.3 },
@@ -94,8 +100,11 @@ export const dreamerConfig = {
     } satisfies Record<Sign, Partial<Record<Mood, number>>>,
 } as const;
 
-/** Something the dreamer did that leans the dream: answered a knock, ran, stood still, or looked at something. */
-type Sign = 'opened' | 'passed' | 'lingering' | 'rushing' | Tone;
+/**
+ * Something the dreamer did that leans the dream: answered a knock, strayed down a dead end or kept past it,
+ * ran, stood still, or looked at something.
+ */
+type Sign = 'opened' | 'passed' | 'strayed' | 'kept' | 'lingering' | 'rushing' | Tone;
 
 /**
  * Where the dream leans: `moods`, how strongly towards each, and `strength`, the odds a wing not yet built
@@ -103,7 +112,38 @@ type Sign = 'opened' | 'passed' | 'lingering' | 'rushing' | Tone;
  */
 export type Leaning = { moods: Partial<Record<Mood, number>>; strength: number };
 
-export const freshDreamer = (): Dreamer => ({ knocks: [], looked: {}, beheld: {}, rushing: 0, lingering: 0 });
+export const freshDreamer = (): Dreamer => ({ knocks: [], ways: [], looked: {}, beheld: {}, rushing: 0, lingering: 0 });
+
+/** `count` answers of `answer`, in a row. */
+const answered = <A extends string>(answer: A, count: number) => Array.from({ length: count }, () => answer);
+
+/**
+ * Dreamers who have walked the dream one way for a while, to try out how it answers them (`?dreamer=`):
+ * one who flees, one who faces what knocks, one who strays down every blind way, and one who lingers.
+ */
+export const dreamerPresets = {
+    fleeing: (): Dreamer => ({
+        ...freshDreamer(),
+        knocks: answered('passed' as const, 4).map((answer, index) => ({ door: `fleeing ${index}`, answer })),
+        ways: answered('kept' as const, 4).map((answer, index) => ({ entrance: `fleeing ${index}`, answer })),
+        looked: { dreadful: 60 },
+        rushing: 300,
+    }),
+    facing: (): Dreamer => ({
+        ...freshDreamer(),
+        knocks: answered('opened' as const, 4).map((answer, index) => ({ door: `facing ${index}`, answer })),
+        looked: { tender: 60, nostalgic: 30 },
+        lingering: 150,
+    }),
+    wandering: (): Dreamer => ({
+        ...freshDreamer(),
+        ways: answered('strayed' as const, 5).map((answer, index) => ({ entrance: `wandering ${index}`, answer })),
+        looked: { wondrous: 60 },
+    }),
+    lingering: (): Dreamer => ({ ...freshDreamer(), looked: { nostalgic: 60, sombre: 30 }, lingering: 300 }),
+} satisfies Record<string, () => Dreamer>;
+
+export type DreamerPresetId = keyof typeof dreamerPresets;
 
 /**
  * How hard the dreamer is fleeing, from 0 up to 4: one step for each knocking door walked past in a row
@@ -142,7 +182,7 @@ export const fade = (dreamer: Dreamer, deltaSeconds: number): void => {
 
 /** Each thing the dreamer did, and how much it counts, a knock answered counting 1 at most. */
 const signsOf = (dreamer: Dreamer): [Sign, number][] => {
-    const { perSign, knockRecency } = dreamerConfig;
+    const { perSign, knockRecency, wayRecency } = dreamerConfig;
     return [
         ['rushing', dreamer.rushing / perSign.rushing],
         ['lingering', dreamer.lingering / perSign.lingering],
@@ -151,6 +191,10 @@ const signsOf = (dreamer: Dreamer): [Sign, number][] => {
             .slice(-knockRecency.length)
             .reverse()
             .map(({ answer }, index): [Sign, number] => [answer, knockRecency[index]]),
+        ...dreamer.ways
+            .slice(-wayRecency.length)
+            .reverse()
+            .map(({ answer }, index): [Sign, number] => [answer, wayRecency[index]]),
     ];
 };
 

@@ -23,7 +23,7 @@ pnpm build
 | N | music on / off |
 | Esc | pause |
 
-**Architect mode** is switched on and off with the key left of 1 (`§` on a Mac ISO keyboard, `` ` `` elsewhere), in development and in the deployed game alike. On purpose, no list of controls in the game mentions it. Its edits apply to the chunk you stand in or the edge you face. Changes are saved and the area rebuilds in place.
+**Architect mode** is switched on and off with the key left of 1 (`§` on a Mac ISO keyboard, `` ` `` elsewhere), in development and in the deployed game alike. On purpose, no list of controls in the game mentions it. Its edits apply to the chunk you stand in or the edge you face. Changes are saved and the area rebuilds in place. Its HUD also shows what the dream makes of how you walk: the moods it leans to, how it colours the places ahead and the one you stand in, and what it remembers.
 
 | Key | Edit |
 | --- | --- |
@@ -48,6 +48,7 @@ pnpm build
 - `?mood=<mood>`: gives every chunk that mood, which shapes its rooms, lamps, oddities, music and uneasy moments: `serene`, `dreamy`, `curious`, `hopeful`, `solitary`, `lonely`, `melancholy`, `eerie`, `creepy` or `menacing`.
 - `?overgrowth=0..1`: turns nature that far in every chunk, as where the world frays most: trees and plants bloom, mottle, wring, swell, double, turn to crystal or grow round a body, and roots, mould, boughs and bodies grow into the walls and the floor.
 - `?weather=<weather>`: holds that weather over the open air always: `clear`, `overcast`, `fog`, `gale`, `drizzle`, `rain`, `dustStorm` (seen only over the desert), `distantStorm` or `storm`.
+- `?dreamer=fleeing|facing|wandering|lingering`: starts the walk as a dreamer who has already walked that way a while, in place of what the save remembers, to try how the dream answers them. It fades as you walk on, as any walk does.
 - `?unease=<kind>`: plays that uneasy moment a few seconds after entering and every half minute after, wherever you are, for trying one out: `follower`, `brownout`, `hush`, `breath`, `whisper`, `runner`, `knock`, `doorShut`, `swell` or `glimpse`.
 
 ## How it is made

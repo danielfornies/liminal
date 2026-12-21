@@ -2,11 +2,13 @@ import './ui/styles.css';
 import { App, type DebugView, storedQuality } from './App';
 import { isArchetypeId } from './design/archetypes';
 import { curatedWorld } from './design/curated';
+import { dreamerPresets } from './design/dreamer';
 import { parseSteps } from './design/dreamSteps';
 import { oddityIds } from './design/oddities';
 import { curatedDream, type Dream, defaultDream, isPresetId, presetDream } from './design/presets';
 import { uneaseKinds } from './design/unease';
 import { defaultResolution, isQualityLevel, isResolutionLevel } from './rendering/quality';
+import { typedKeys } from './shared/objects';
 import { randomSeed, seedFromText } from './shared/random';
 import { moods } from './types/moods';
 import { weatherStates } from './types/weather';
@@ -88,5 +90,6 @@ if (root) {
         flatLight: parameters.get('light') === 'flat',
         unease: uneaseKinds.find((kind) => kind === parameters.get('unease')),
         weather: weatherStates.find((state) => state === parameters.get('weather')),
+        dreamer: typedKeys(dreamerPresets).find((id) => id === parameters.get('dreamer')),
     }).catch((error: unknown) => showFatal(root, error));
 }

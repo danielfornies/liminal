@@ -16,7 +16,17 @@ import {
 import { type UneaseKind, uneaseKinds } from '../design/unease';
 import { type FamilyId, regionConfig } from '../design/worldConfig';
 import { hash } from '../shared/random';
-import { type DreamEcho, type Dreamer, type Knock, knockAnswers, paces, type Tone, tones } from '../types/dreamer';
+import {
+    type DreamEcho,
+    type Dreamer,
+    type Knock,
+    knockAnswers,
+    paces,
+    type Tone,
+    tones,
+    type Way,
+    wayAnswers,
+} from '../types/dreamer';
 import type { Vec3 } from '../types/geometry';
 import { isMood, type MoodTint } from '../types/moods';
 import {
@@ -163,6 +173,9 @@ const parseUneaseCounts = (value: unknown): WorldSave['unease'] => {
     return Object.fromEntries(uneaseKinds.filter((kind) => kind in counts).map((kind) => [kind, counts[kind]]));
 };
 
+const isWay = (value: unknown): value is Way =>
+    isRecord(value) && typeof value.entrance === 'string' && wayAnswers.some((answer) => answer === value.answer);
+
 const isKnock = (value: unknown): value is Knock =>
     isRecord(value) && typeof value.door === 'string' && knockAnswers.some((answer) => answer === value.answer);
 
@@ -195,6 +208,9 @@ const parseDreamer = (value: unknown): Dreamer | undefined => {
     return {
         knocks: Array.isArray(value.knocks)
             ? value.knocks.filter(isKnock).map(({ door, answer }) => ({ door, answer }))
+            : [],
+        ways: Array.isArray(value.ways)
+            ? value.ways.filter(isWay).map(({ entrance, answer }) => ({ entrance, answer }))
             : [],
         looked: toneSeconds(value.looked),
         beheld: toneSeconds(value.beheld),

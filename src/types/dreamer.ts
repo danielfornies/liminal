@@ -7,6 +7,13 @@ export type KnockAnswer = (typeof knockAnswers)[number];
 /** A door that knocked, by its edge key, and how the dreamer answered it. */
 export type Knock = { door: string; answer: KnockAnswer };
 
+export const wayAnswers = ['strayed', 'kept'] as const;
+/** How the dreamer met a dead end: strayed down it, or kept to the way on past its door. */
+export type WayAnswer = (typeof wayAnswers)[number];
+
+/** A dead end met, by the edge key of its door, and how the dreamer answered it. */
+export type Way = { entrance: string; answer: WayAnswer };
+
 /**
  * What a thing worth looking at stirs: a childhood or a home long gone, warmth, wonder, sorrow, or dread.
  * See `design/dreamer.ts` for what looking at each does to the dream.
@@ -22,13 +29,15 @@ export type Sight = { position: Vec2; radius: number; tone?: Tone };
 
 /**
  * What the dream remembers of how it has been walked, kept in the save. `knocks` are the doors that knocked,
- * in the order they were answered (see `design/knocking.ts`). `looked` is how long the dreamer has held
+ * in the order they were answered (see `design/knocking.ts`), and `ways` the dead ends met, strayed down or
+ * walked past, likewise (see `design/wandering.ts`). `looked` is how long the dreamer has held
  * things of each tone in view, and `rushing` and `lingering` how long they have run, and stood or sat still,
  * all in seconds that fade as the walk goes on (see `design/dreamer.ts`). `beheld` is how long they held
  * things of each tone in view over the whole walk, in seconds that never fade.
  */
 export type Dreamer = {
     knocks: Knock[];
+    ways: Way[];
     looked: Partial<Record<Tone, number>>;
     beheld: Partial<Record<Tone, number>>;
     rushing: number;

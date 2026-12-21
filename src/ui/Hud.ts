@@ -1,6 +1,9 @@
 import { archetypes } from '../design/archetypes';
+import { dreamerConfig, fleeingOf, leaningOf, strangeningOf, tintOf } from '../design/dreamer';
 import { moodOf } from '../design/moods';
 import { type Dream, dreamName } from '../design/presets';
+import type { Dreamer } from '../types/dreamer';
+import type { MoodTint } from '../types/moods';
 import type { WeatherState } from '../types/weather';
 import type { ChunkCoordinates, ChunkRecord } from '../types/world';
 import type { ZoneDefinition } from '../types/zones';
@@ -14,11 +17,54 @@ export type HudState = {
     dream: Dream;
     weather: WeatherState;
     architect: boolean;
+    dreamer: Dreamer;
+};
+
+/** How many of `items` have `answer`, as `"<count> <answer>"`. */
+const tally = (items: { answer: string }[], answer: string): string =>
+    `${items.filter((item) => item.answer === answer).length} ${answer}`;
+
+/** The largest of `amounts`, at most `count` of them, as `"<key> <amount>"` with `digits` places. */
+const largest = (amounts: Partial<Record<string, number>>, count: number, digits: number, unit = ''): string =>
+    Object.entries(amounts)
+        .filter(([, amount = 0]) => amount > 0)
+        .sort(([, a = 0], [, b = 0]) => b - a)
+        .slice(0, count)
+        .map(([key, amount = 0]) => `${key} ${amount.toFixed(digits)}${unit}`)
+        .join(', ') || 'nothing';
+
+/** How a place is turned: its tint, its odds of an oddity and the tone whose oddities come up more. */
+const turning = ({ tint, stranger, held }: { tint?: MoodTint; stranger?: number; held?: string }): string =>
+    [
+        tint ? `tint ${tint.mood} ${tint.share.toFixed(2)}` : 'no tint',
+        `oddities ×${(stranger ?? 1).toFixed(2)}`,
+        ...(held ? [`more ${held}`] : []),
+    ].join(' · ');
+
+/**
+ * What the dream makes of how it is walked, for architect mode: where it leans and how hard, how it turns
+ * the places ahead and the one underfoot, and what it remembers.
+ */
+const dreamerLines = (dreamer: Dreamer, record: ChunkRecord): string[] => {
+    const leaning = leaningOf(dreamer);
+    const { odds, held } = strangeningOf(dreamer);
+    const total = Object.values(leaning.moods).reduce((sum: number, weight = 0) => sum + weight, 0) || 1;
+    const shares = Object.fromEntries(
+        Object.entries(leaning.moods).map(([mood, weight = 0]) => [mood, (100 * weight) / total]),
+    );
+    const strength = (100 * leaning.strength) / dreamerConfig.most;
+    return [
+        `dream leans ${largest(shares, 3, 0, '%')} · as hard as ${strength.toFixed(0)}% of the most`,
+        `ahead: ${turning({ tint: tintOf(leaning), stranger: odds, held })}`,
+        `here: ${turning(record)}`,
+        `knocks ${tally(dreamer.knocks, 'opened')}, ${tally(dreamer.knocks, 'passed')} · ways ${tally(dreamer.ways, 'strayed')}, ${tally(dreamer.ways, 'kept')} · fleeing ${fleeingOf(dreamer)}`,
+        `looked ${largest(dreamer.looked, 3, 0, 's')} · ran ${dreamer.rushing.toFixed(0)}s · still ${dreamer.lingering.toFixed(0)}s`,
+    ];
 };
 
 /**
  * Silent while playing; in architect mode, the zone in the dreamer's voice, and beneath it in type where you
- * stand and what the generator put there.
+ * stand, what the generator put there, and what the dream makes of how it is walked.
  */
 export class Hud {
     private readonly root = element('div', { className: 'hud' });
@@ -28,13 +74,14 @@ export class Hud {
         parent.append(this.root);
     }
 
-    update({ zone, coordinates, record, seed, dream, weather, architect }: HudState): void {
+    update({ zone, coordinates, record, seed, dream, weather, architect, dreamer }: HudState): void {
         const lines = architect
             ? [
                   zone.label,
                   `chunk ${coordinates.x}, ${coordinates.z} · ${archetypes[record.archetype].label} · variant ${record.variant}`,
                   `${moodOf(record)} · ${weather}`,
                   `${dreamName(dream)} · seed ${seed}`,
+                  ...dreamerLines(dreamer, record),
               ]
             : [];
         const text = lines.join('\n');
