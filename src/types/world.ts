@@ -152,9 +152,10 @@ export type Collider = (
 /**
  * A patch of floor at a height other than 0, such as a pool basin, one of its steps or a bridge. The rect
  * bounds it; `polygon`, when given, is its exact outline. `plane` tilts it into a ramp: its height at
- * `(x, z)` is `plane[0] + plane[1] * x + plane[2] * z`, and `height` is then only its lowest point.
+ * `(x, z)` is `plane[0] + plane[1] * x + plane[2] * z`, and `height` is then only its lowest point. A
+ * `slide` is a ramp too slick to stand on: whoever steps onto it slides down it, and cannot walk back up.
  */
-export type FloorRegion = Rect & { height: number; water: boolean; polygon?: Vec2[]; plane?: Vec3 };
+export type FloorRegion = Rect & { height: number; water: boolean; polygon?: Vec2[]; plane?: Vec3; slide?: true };
 
 /**
  * A point light source. `candela` is its three.js intensity; its reach grows with it. A `fill` light only

@@ -86,8 +86,11 @@ export const elevationConfig = {
         celestial: { perChunk: 3, limit: 27, jitter: 0.4 },
         /** Flower hills roll with the land. */
         meadow: { perChunk: 0, limit: 0, jitter: 0 },
-        /** The ways above the clouds climb a storey for every chunk in, up to twelve, and rarely stagger. */
-        skyway: { perChunk: 4.5, limit: 54, jitter: 0.2 },
+        /**
+         * The ways above the clouds climb steadily, two storeys for every three chunks in, up to twelve, and
+         * never stagger: so a straight stair, or a slanting one, climbs from each room to the next.
+         */
+        skyway: { perChunk: 3, limit: 54, jitter: 0, steady: true },
         brutalist: { perChunk: -4.5, limit: -36, jitter: 0.35 },
         parking: { perChunk: -2.6, limit: -18, jitter: 0.3 },
         arcade: { perChunk: 0, limit: 0, jitter: 0.5 },

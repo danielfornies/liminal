@@ -9,7 +9,6 @@ import {
     floor,
     fract,
     If,
-    int,
     Loop,
     length,
     max,
@@ -28,8 +27,9 @@ import {
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import { namedLoop } from '../materials/nodes/namedLoop';
 import type { SharedUniforms } from '../materials/sharedUniforms';
+import { skyAir } from './skyAir';
 import { structureBeyond } from './structureBeyond';
-import { lightningInSky, weatheredSky } from './weather/weatherAir';
+import { lightningInSky } from './weather/weatherAir';
 
 /**
  * Metres the sky's air is read out to: about where every place's haze has closed in. The dome itself is
@@ -39,16 +39,6 @@ const skyDistance = 120;
 /** Height of the cloud deck in metres: where a ray upward meets the sky of the place beneath it. */
 const cloudDeck = 70;
 const skyHazeSteps = 6;
-
-/**
- * The sky's soft copy of the air (see `skyChannels` in AtmosphereMap.ts) at a world point: 0 haze colour and
- * density, 1 zenith and stars, 2 sun (or moon) and cloud cover, each under the weather (`weatherAir.ts`).
- */
-const skyAir = (shared: SharedUniforms, position: Node<'vec2'>, layer: number): Node<'vec4'> => {
-    const coordinates = position.sub(shared.u_atmosphereWindow.xy).div(shared.u_atmosphereWindow.z);
-    const air = shared.u_skyAir.sample(coordinates).depth(int(layer)).level(float(0));
-    return weatheredSky(shared, air, layer, position);
-};
 
 const skyHash = Fn(
     ([point]: [Node<'vec2'>]) => {

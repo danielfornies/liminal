@@ -14,8 +14,11 @@ export type ChunkSource = {
     moving?: (position: Vec2) => Collider[];
 };
 
-/** A floor under a point: its height, whether it lies under water, and the height of that water's surface. */
-export type FloorSample = { height: number; water: boolean; surface: number };
+/**
+ * A floor under a point: its height, whether it lies under water, and the height of that water's surface. On a
+ * slide, `downhill` is how far it falls for each metre along `x` and `z`.
+ */
+export type FloorSample = { height: number; water: boolean; surface: number; downhill?: Vec2 };
 
 const awayFrom = ([x, z]: Vec2, [cx, cz]: Vec2, overlap: number): Vec2 | null => {
     if (overlap <= 0) return null;
@@ -183,7 +186,11 @@ export class WorldPhysics {
         const ground = chunk?.ground(position) ?? 0;
         const surface = (chunk?.elevation ?? 0) + worldConfig.waterLevel;
         const region = chunk && chooseFloorRegion(chunk.floorRegions, position, feet, ground);
-        if (region) return { height: regionHeight(region, position), water: region.water, surface };
+        if (region) {
+            const floor = { height: regionHeight(region, position), water: region.water, surface };
+            if (!region.slide || !region.plane) return floor;
+            return { ...floor, downhill: [-region.plane[1], -region.plane[2]] };
+        }
 
         return { height: ground, water: false, surface };
     }

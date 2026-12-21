@@ -1,6 +1,6 @@
 import { type MaterialSpec, recipe, type StandardSpec } from '../materialSpec';
 import { gravelTexture } from '../textures/groundTextures';
-import { cloudTopTexture, flowerLawnTexture, flowerTuftTexture } from '../textures/heavenTextures';
+import { flowerLawnTexture, flowerTuftTexture } from '../textures/heavenTextures';
 import { marbleTexture } from '../textures/stoneTextures';
 import { leafClusterTexture } from '../textures/wildTextures';
 import { fringe, glow, hex, plain } from './helpers';
@@ -18,7 +18,6 @@ const textures = {
     skyPaving: recipe(() =>
         marbleTexture({ seed: 9603, base: hex('#ebe7df'), vein: hex('#d8c8a6'), alternate: hex('#e3ddd2'), slabs: 2 }),
     ),
-    cloudTop: recipe(() => cloudTopTexture({ seed: 9604, color: hex('#ffffff') })),
     flowerTuft: recipe(() =>
         flowerTuftTexture({
             seed: 9605,
@@ -63,8 +62,8 @@ const tuft = {
 } satisfies Partial<MaterialSpec>;
 
 /**
- * Heaven: hills of flowering grass and pale paths, glossy white walls standing in them, white stone ways
- * over a sea of cloud, and a rainbow over it all.
+ * Heaven: hills of flowering grass and pale paths, glossy white walls standing in them, ways of white stone
+ * and of glass high over the hills, and a rainbow over it all.
  */
 export const heavenMaterials = {
     heavenLawn: lawn,
@@ -80,13 +79,8 @@ export const heavenMaterials = {
         footstep: 'tile',
         reflection: { intensity: 0.5 },
     },
-    cloudTop: {
-        kind: 'standard',
-        textures: textures.cloudTop,
-        repeatMeters: [9, 9],
-        translucency: { color: '#ffe4f2', wrap: 0.6 },
-    },
-    cloudPuff: { ...plain('#e4e2ec', 1), translucency: { color: '#ffe0ee', wrap: 0.25 } },
+    /** Glass paving a way over the clouds, the sky showing through it. */
+    skyGlass: { kind: 'glass', color: '#e4f3ff', opacity: 0.24 },
     flowerTuft: { ...tuft, textures: textures.flowerTuft },
     poppyTuft: { ...tuft, textures: textures.poppyTuft },
     signGreen: { ...plain('#1d9a52', 0.35), clearcoat: { amount: 0.6, roughness: 0.1 } },

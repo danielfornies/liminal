@@ -137,8 +137,13 @@ export const createSharedUniforms = () => ({
     u_spots: sharedArray(Array.from({ length: spotCount * 4 }, () => new Vector4(0, 0, 0, -1))),
     /** The air around the player, layer by layer: see `AtmosphereMap`. */
     u_atmosphere: texture(placeholderLayers()),
-    /** The air the sky shows, coarse and soft over the same window: haze, zenith, sun with cloud cover, and the structure beyond. */
+    /**
+     * The air the sky shows, coarse and soft over the same window: haze, zenith, sun with cloud cover, and the
+     * structure beyond with the sea of cloud and the height of its base.
+     */
     u_skyAir: texture(placeholderLayers()),
+    /** The most of a sea of cloud anywhere in `u_skyAir`, from 0 to 1: 0 where none lies near (see `CloudSea`). */
+    u_cloudSeaNear: sharedNumber(0),
     /** The atmosphere map's world corner `x`, `z`, its width in metres, and how fast haze thins with height. */
     u_atmosphereWindow: sharedVector4(new Vector4(0, 0, 1, 0)),
     /**

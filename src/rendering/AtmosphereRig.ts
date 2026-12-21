@@ -71,8 +71,10 @@ export class AtmosphereRig {
         shadowMapSize: number,
         world: AtmosphereWorld,
         skyLayer: number,
+        /** The world height of the land at a world point, which a sea of cloud floats over. */
+        landAt: (point: Vec2) => number,
     ) {
-        this.map = new AtmosphereMap(shared, world);
+        this.map = new AtmosphereMap(shared, world, landAt);
         shared.u_sunDirection.value.copy(sunDirection);
         new SkyDome(scene, shared, skyLayer);
         scene.background = null;

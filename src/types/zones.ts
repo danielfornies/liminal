@@ -79,6 +79,12 @@ export type Atmosphere = {
      * there is only sky.
      */
     beyond?: number;
+    /**
+     * How much of a sea of cloud lies over the land below, from 0 to 1: heaped cumulus with flat bases a
+     * little above the land, drifting on the wind, the land showing far below through its gaps
+     * (`rendering/CloudSea.ts`). Left out, there is none.
+     */
+    cloudSea?: number;
 };
 
 /**
@@ -191,10 +197,11 @@ export type ZoneDefinition = {
     /** Outdoor zones have no ceiling: their walls rise as façades `ceilingHeight` tall, open to the sky. */
     enclosure: 'indoor' | 'outdoor';
     /**
-     * Its chunks hang in the air over nothing. Where two such chunks meet, no edge wall stands between
-     * them: their ways' own railings keep anyone from the drop.
+     * Its chunks hang in the air over land of `land`, which falls away `depth` metres below where it would
+     * lie, from the side of a neighbour on the ground to a chunk in. Where two such chunks meet, no edge wall
+     * stands between them: their ways' own railings keep anyone from the drop.
      */
-    aloft?: true;
+    aloft?: { land: MaterialKey; depth: number };
     ceilingHeight: number;
     /** Where wall tiles (or a skirting board) give way to the upper finish. */
     wainscotHeight: number;

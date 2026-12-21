@@ -193,22 +193,26 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
     sunflowers in rows taller than a head.
   - At the rainbow's foot, a rainbow comes down into the field over a lamp of soft light.
 - **Above the Clouds** (`skyway.ts`, zone `skyway`, family `heaven`): the floor gives way, and white stone
-  ways on railed slabs cross the air over the flower hills far below. **There are no right angles and no
-  mazes**: a way runs long and straight, or sweeps in a long curve, from opening to opening.
-  - Two ends make one way (`wayAcross`). Three or more meet on a round terrace (`hubRadius`), and a spiral
-    stands on a round terrace of its own. A low climb is a straight flight whose foot the way stops at.
-  - The ways are one distance field, and one slab of stone is traced round it and railed along its sides
-    (`traceField` in `construction/elements/sweep.ts`). Half of its edges to its own kind stay unjoined, so
-    its ways run on in lines rather than branching at every room.
-  - A deck of cumulus floats at one height over the land (`deckAbove`), its billows laid on a grid over the
-    whole world, with gaps wandering through it (`cloudDeck`). The skyway climbs a storey a chunk from the
-    hills, so its ways pass under the deck, up through it between the billows, and out over it.
-  - No billow stands over a way, a terrace or a climb below the headroom above it, so they pass through
-    the cloud in the open. Two chunks of it meet with no wall between (`aloft` on the zone).
+  ways on railed slabs cross the air high over a sea of cloud. **There are no right angles and no mazes**: a
+  way runs long and straight, or sweeps in a long curve, from opening to opening.
+  - Two ends make one way (`wayAcross`). Three or more meet on a round terrace (`hubRadius`). Where a
+    neighbour is skyway too, the crossing follows a slow swing in the world shared by its whole row of rooms
+    (`swing`), so a way runs on through many rooms as one long curve.
+  - The ways are one distance field, and one slab is traced round it and railed along its sides
+    (`traceField` in `construction/elements/sweep.ts`). A cloud walk is paved in glass a third of the time
+    (`glass`, the `skyGlass` material), its terrace still of stone. Half of its edges to its own kind stay
+    unjoined, so its ways run on in lines rather than branching at every room.
+  - **A climb is a straight stair with a straight slide beside it** (`addSlide`), the slide for coming back
+    down. A long one slants across the room to fit (`tilts`), its foot kept clear of the borders. A spiral
+    winds up only where no straight stair fits.
+  - The land falls away 200 m under the skyway, from the edge of the flower hills to a chunk in (`aloft` on the
+    zone, `buildLandBelow` in `construction/shell.ts`). Out of reach of what is drawn, the hills and mountains
+    below are marched in the frame (`rendering/landBelow.ts`), under a sea of cloud with flat bases at the
+    height of the hills (`rendering/CloudSea.ts`). The skyway climbs steadily, a storey a chunk from the hills,
+    so its ways pass under the sea, up through it and out over it.
   - The cloud walk is the plain way, with lamps of soft light by the rail, or on its terrace with a bench.
-  - The stair into the sky winds up round a gilt pole, and a straight bridge runs from its head to the next
-    height. With no height to reach, it stands in the middle and a way runs on from its head into the air
-    to a gate of light.
+  - The stair into the sky climbs to its raised openings. With none to reach, it is a stairway to heaven: a
+    long straight stair from a round terrace across the room, up to a landing in the sky and a gate of light.
   - The island in the sky is a round lawn in flower on a cone of rock, with a tree in blossom on it. The
     gate in the clouds is a white arch across the round terrace, facing the first way in, under a rainbow.
 - **Catacombs** (`catacombs.ts`, `catacombHalls.ts`, families `sacred` and `underworld`): low galleries cut in

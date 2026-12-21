@@ -1,8 +1,11 @@
+import { landHeight } from '../design/elevation';
 import { worldConfig } from '../design/worldConfig';
+import { zones } from '../design/zones';
 import type { MaterialKey } from '../materials/materialCatalog';
-import { clamp } from '../shared/math';
+import { clamp, smoothstep } from '../shared/math';
 import { recordOf } from '../shared/objects';
 import { rectContains, rectsOverlap, subtractRects } from '../shared/rect';
+import type { ChunkInfo } from '../types/chunk';
 import type { Rect, Vec2, Vec3 } from '../types/geometry';
 import { sides } from '../types/world';
 import type { ChunkContext } from './ChunkContext';
@@ -10,6 +13,7 @@ import { addEdgeDoors } from './elements/doors';
 import { buildFacade } from './elements/facades';
 import { runWallMouldings } from './elements/wallOrders';
 import type { MeshBatcher } from './MeshBatcher';
+import type { Quad } from './quads';
 import { planCorners, softenRoom, wallHeadOf } from './softening';
 import { groundHeight, isFlat, soilAt, soilBeside, type TerrainShape } from './terrain';
 import { buildEdgeWall, edgeOpeningHeight, edgeOpeningLevel, edgeWallHeight } from './walls';
@@ -309,6 +313,55 @@ const buildFringes = (mesh: MeshBatcher, terrain: TerrainShape, grid: GroundGrid
             }
         }
     }
+};
+
+/**
+ * How far the land under a chunk in the air (`ZoneDefinition.aloft`) falls away below where it would lie at
+ * `point`: none at a side shared with a place on the ground, all of the zone's `depth` a chunk in from it.
+ */
+const fallAt = (info: ChunkInfo, depth: number, [x, z]: Vec2): number => {
+    const size = worldConfig.chunkSize;
+    const toSide = { n: z, s: size - z, w: x, e: size - x } as const;
+    const nearest = Math.min(
+        size,
+        ...sides.filter((side) => !zones[info.edges[side].neighbor.zone].aloft).map((side) => toSide[side]),
+    );
+    return depth * smoothstep(0, size, nearest);
+};
+
+/**
+ * The land far below a chunk in the air (`ZoneDefinition.aloft`), in squares `cellMeters` across, rolling on
+ * from chunk to chunk and falling away from the places on the ground beside it, never nearer under the
+ * chunk's floor than `clearance`.
+ */
+export const buildLandBelow = (mesh: MeshBatcher, info: ChunkInfo, cellMeters: number, clearance: number): void => {
+    const { aloft } = info.zone;
+    if (!aloft) return;
+    const size = worldConfig.chunkSize;
+    const [ox, oz] = [info.coordinates.x * size, info.coordinates.z * size];
+    const at = (x: number, z: number): Vec3 => {
+        const land = landHeight(info.worldSeed, [ox + x, oz + z]) - fallAt(info, aloft.depth, [x, z]);
+        return [x, Math.min(land - info.elevation, -clearance), z];
+    };
+    const up: Vec3 = [0, 1, 0];
+    for (let x = 0; x < size; x += cellMeters)
+        for (let z = 0; z < size; z += cellMeters) {
+            const corners: Quad = [
+                at(x, z),
+                at(x + cellMeters, z),
+                at(x + cellMeters, z + cellMeters),
+                at(x, z + cellMeters),
+            ];
+            // Land fallen its whole depth lies past all that is drawn, and `rendering/landBelow.ts` shows it.
+            if (
+                corners.every(
+                    ([cornerX, , cornerZ]) => fallAt(info, aloft.depth, [cornerX, cornerZ]) >= aloft.depth * 0.999,
+                )
+            )
+                continue;
+
+            mesh.smoothQuad(aloft.land, corners, [up, up, up, up]);
+        }
 };
 
 /**

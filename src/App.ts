@@ -9,6 +9,7 @@ import { wallFacePoint } from './construction/edgeFrame';
 import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
 import { dreamerConfig, fade, fleeingOf, freshDreamer } from './design/dreamer';
+import { landHeight } from './design/elevation';
 import { moodOf } from './design/moods';
 import { musicMoments } from './design/music';
 import { beatPlaceOf } from './design/nightlifeBeat';
@@ -296,7 +297,7 @@ export class App {
         this.reflection = new PlanarReflection(this.renderer, this.shared, preset.reflectionScale, 0, airLayer);
         this.waterSurface = new WaterSurface(this.renderer, this.shared, preset.waterTexels);
         this.spray = new WaterSpray(this.scene, this.shared, weatherLayer, preset.particles);
-        this.post = new PostProcessing(this.renderer, this.scene, this.camera, preset);
+        this.post = new PostProcessing(this.renderer, this.scene, this.camera, preset, this.shared);
         this.shaders = new ShaderWarmer(this.renderer, this.scene, () => [this.post.scene, this.reflection.pass]);
         this.eyes = new Eyes(root);
         this.toast = new Toast(root);
@@ -418,7 +419,15 @@ export class App {
 
     /** The light and air of the world, read from the plan; the sky and glowing air share a layer. */
     private createAtmosphere(shadowMapSize: number): AtmosphereRig {
-        return new AtmosphereRig(this.scene, this.renderer, this.shared, shadowMapSize, this.plan(), airLayer);
+        return new AtmosphereRig(
+            this.scene,
+            this.renderer,
+            this.shared,
+            shadowMapSize,
+            this.plan(),
+            airLayer,
+            (point) => landHeight(this.layout.seed, point),
+        );
     }
 
     static async create(root: HTMLElement, options: AppOptions): Promise<App> {

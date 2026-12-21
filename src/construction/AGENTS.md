@@ -77,7 +77,7 @@ directory holds the pieces it is made from.
 Past the built chunks, the world goes on in rough stand-ins out to the quality preset's `standInRadius`
 (`world/StandInRing.ts`). Each one is drawn from the chunk's plan alone, by the same rules as its real shell:
 
-- its rolling ground on coarser cells, or its floor;
+- its rolling ground on coarser cells, or its floor, or in the air the land falling away below it;
 - its ceiling and roof indoors;
 - its edge walls round their openings.
 
@@ -206,6 +206,8 @@ levels:
   foot (`context.solidStairs`), so a floor plan built round it leaves the foot in corridor.
 
 - `ramps.ts`: helical ramps whose turns pass over one another.
+- `slides.ts`: a straight slide down from a landing, its bed between low walls. Its floor is too slick to
+  stand on (`addSlideFloor`): whoever steps onto it slides down to its foot, faster the steeper it is.
 - `rotunda.ts`: round rooms with gaps facing the chunk's openings, and domes with an oculus.
 - `pool.ts`: pools sunk in the floor, square or round. A room may ask for a pool of another shape
   (`shape`, drawn in `poolShapes.ts`), always inside the rect it gives. Half the time it is a box, its
@@ -391,7 +393,7 @@ and turns crystal whatever lies below a line part way up.
 
 ## Layered physics
 
-Floors can stack. A floor region can be any polygon, flat or sloped. A collider can carry a
+Floors can stack. A floor region can be any polygon, flat or sloped, and a sloped one may be a slide. A collider can carry a
 `{ bottom, top }` span, so it stops only bodies at its height: you walk under a bridge and over the pit
 beneath it. A body stands on the highest floor within a step (`worldConfig.maximumStep`) of its feet, or on
 the bare ground beneath a gallery.

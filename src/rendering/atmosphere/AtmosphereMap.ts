@@ -27,15 +27,18 @@ export const atmosphereMapConfig = {
 
 /**
  * What the sky reads, one texture layer each: haze colour and density, zenith and stars, sun and clouds,
- * and the structure beyond (in every component of its layer).
+ * and the structure beyond, the sea of cloud, the land's height (see {@link landComponent}) and how far it
+ * falls away.
  */
 const skyChannels = [
     [channels.fog, channels.fog + 1, channels.fog + 2, channels.fogDensity],
     [channels.zenith, channels.zenith + 1, channels.zenith + 2, channels.stars],
     [channels.sun, channels.sun + 1, channels.sun + 2, channels.clouds],
-    [channels.beyond, channels.beyond, channels.beyond, channels.beyond],
+    [channels.beyond, channels.cloudSea, undefined, channels.landFall],
 ] as const;
 const skyLayers = skyChannels.length;
+/** Where in the sky's map the world height of the land lies, read from the land under each cell. */
+const landComponent = { layer: 3, component: 2 } as const;
 
 type Job = { grid: AtmosphereGrid; data: Uint16Array; sky: Float32Array; row: number };
 
@@ -76,6 +79,8 @@ export class AtmosphereMap {
     constructor(
         private readonly shared: SharedUniforms,
         plan: AtmosphereWorld,
+        /** The world height of the land at a world point, which the sea of cloud floats over. */
+        private readonly landAt: (point: Vec2) => number,
     ) {
         this.world = {
             placeOf: (coordinates) =>
@@ -174,10 +179,23 @@ export class AtmosphereMap {
             const skyBase = (skyRow * skyTexels + Math.floor(column / skyTexelsPerCell)) * 4;
             for (let layer = 0; layer < skyLayers; layer++) {
                 const index = skyBase + layer * skyLayerStride;
-                for (let component = 0; component < 4; component++)
-                    job.sky[index + component] += scratch[skyChannels[layer][component]];
+                skyChannels[layer].forEach((channel, component) => {
+                    if (channel !== undefined) job.sky[index + component] += scratch[channel];
+                });
+            }
+            // The land is read once a cell, at its corner, and counted for every fine texel in the cell.
+            if (row % skyTexelsPerCell === 0 && column % skyTexelsPerCell === 0) {
+                const cellTexels = this.cellTexels(skyRow) * this.cellTexels(column / skyTexelsPerCell);
+                const land = this.landAt([x0 + (column + 0.5) * texelMeters, z]);
+                job.sky[skyBase + landComponent.layer * skyLayerStride + landComponent.component] += land * cellTexels;
             }
         }
+    }
+
+    /** How many fine texels fall in the sky's cell `cell` along one axis: the last may be cut short. */
+    private cellTexels(cell: number): number {
+        const { skyTexelsPerCell } = atmosphereMapConfig;
+        return Math.min(skyTexelsPerCell, this.texels - cell * skyTexelsPerCell);
     }
 
     /**
@@ -186,9 +204,8 @@ export class AtmosphereMap {
      */
     private blurSky(job: Job): Uint16Array {
         const { skyTexels } = this;
-        const { skyTexelsPerCell, skyBlurPasses } = atmosphereMapConfig;
-        const counts = new Float32Array(skyTexels);
-        for (let fine = 0; fine < this.texels; fine++) counts[Math.floor(fine / skyTexelsPerCell)]++;
+        const { skyBlurPasses } = atmosphereMapConfig;
+        const counts = Array.from({ length: skyTexels }, (_, cell) => this.cellTexels(cell));
         const values = job.sky;
         const stride = skyTexels * skyTexels * 4;
         for (let layer = 0; layer < skyLayers; layer++) {
@@ -210,10 +227,21 @@ export class AtmosphereMap {
         return data;
     }
 
+    /** The most of a sea of cloud anywhere in the sky's map, so the eye skips it where there is none. */
+    private mostCloudSea(sky: Uint16Array): number {
+        const cells = this.skyTexels * this.skyTexels;
+        const offset = cells * 4 * landComponent.layer + 1;
+        let most = 0;
+        for (let cell = 0; cell < cells; cell++) most = Math.max(most, DataUtils.fromHalfFloat(sky[offset + cell * 4]));
+        return most;
+    }
+
     private show(job: Job): void {
         this.texture.image.data = job.data;
         this.texture.needsUpdate = true;
-        this.skyTexture.image.data = this.blurSky(job);
+        const sky = this.blurSky(job);
+        this.skyTexture.image.data = sky;
+        this.shared.u_cloudSeaNear.value = this.mostCloudSea(sky);
         this.skyTexture.needsUpdate = true;
         const [x0, z0] = this.originOf(job.grid);
         this.shared.u_atmosphereWindow.value.set(

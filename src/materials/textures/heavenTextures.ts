@@ -1,4 +1,4 @@
-import { clamp, smoothstep } from '../../shared/math';
+import { clamp } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
@@ -100,19 +100,4 @@ export const flowerTuftTexture = ({
             }
         })
         .toTextureSet(1);
-};
-
-/** The tops of clouds seen from above: soft heaps of white, shadowed lilac in their hollows. */
-export const cloudTopTexture = ({ seed, color, size = 512 }: Options) => {
-    const noise = new PeriodicNoise(seed);
-    const hollow: Rgb = [0.78, 0.76, 0.92];
-    return new TexelCanvas(size)
-        .paint((texel, { u, v }) => {
-            const heap = noise.fractal(u, v, 3, 5);
-            const puff = smoothstep(0.3, 0.75, heap);
-            writeRgb(texel.color, mixRgb(hollow, color, puff), 0.92 + puff * 0.1);
-            texel.relief = puff;
-            texel.roughness = 1;
-        })
-        .toTextureSet(0.8);
 };

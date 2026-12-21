@@ -33,6 +33,8 @@ export type QualityPreset = {
     standInRadius: number;
     /** Texels across the pools' simulated water round the player, 6 cm each. Applies after a reload. */
     waterTexels: number;
+    /** Steps each ray takes through a sea of cloud (see `CloudSea`). Applies after a reload. */
+    cloudSteps: number;
 };
 
 export const qualityPresets = {
@@ -50,6 +52,7 @@ export const qualityPresets = {
         particles: 1,
         standInRadius: 7,
         waterTexels: 256,
+        cloudSteps: 48,
     },
     medium: {
         pixelRatioMax: 1.25,
@@ -65,6 +68,7 @@ export const qualityPresets = {
         particles: 0.75,
         standInRadius: 6,
         waterTexels: 256,
+        cloudSteps: 36,
     },
     low: {
         pixelRatioMax: 1,
@@ -80,6 +84,7 @@ export const qualityPresets = {
         particles: 0.5,
         standInRadius: 5,
         waterTexels: 192,
+        cloudSteps: 24,
     },
 } as const satisfies Record<string, QualityPreset>;
 

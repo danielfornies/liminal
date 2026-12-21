@@ -43,18 +43,18 @@ export const heavenZones = {
         label: 'Above the Clouds',
         mapColor: '#cfe4ff',
         enclosure: 'outdoor',
-        aloft: true,
+        aloft: { land: 'heavenLawn', depth: 200 },
         // Only the glossy white of a wall where a way meets another place it cannot open onto.
         ceilingHeight: 3.2,
         wainscotHeight: 0,
         form: { cornerRadius: 1.2, arches: true, edgeRadius: 0.06, propEdgeRadius: 0.04 },
-        materials: { floor: 'cloudTop', ceiling: 'plaster', wallLower: 'heavenWhite', wallUpper: 'heavenWhite' },
+        materials: { floor: 'skyPaving', ceiling: 'plaster', wallLower: 'heavenWhite', wallUpper: 'heavenWhite' },
         // Half its neighbours left unjoined, so its ways run on in long lines rather than branching at every room.
         edges: { open: 0.5, wall: 0.5 },
         footsteps: 'tile',
         soundscape: { beds: { wind: 0.65, drone: 0.15 }, reverb: 0.02, eventsPerMinute: 0.15 },
         atmosphere: {
-            fog: { color: '#cfe0fb', densityPerMeter: 0.0012 },
+            fog: { color: '#cfe0fb', densityPerMeter: 0.0018 },
             sky: { zenithColor: '#2a64d8', stars: 0, clouds: 0.3 },
             hemisphere: { skyColor: '#d8e6ff', groundColor: '#f6e8f2', intensity: 0.8 },
             sun: { intensity: 6.5, color: '#ffe8c4' },
@@ -70,6 +70,7 @@ export const heavenZones = {
             },
             particles: { dust: 0.1 },
             weather: { wind: 0.8 },
+            cloudSea: 1,
         },
     },
 } as const satisfies Record<string, ZoneDefinition>;

@@ -30,6 +30,9 @@ const movement = {
     crouchSoftening: 0.5,
     /** How far ahead a ceiling too low to walk under upright is noticed. */
     lowAhead: 0.55,
+    /** How much a slide's polish holds back whoever slides down it, and the fastest they go. */
+    slideFriction: 0.2,
+    slideSpeed: 7,
 } as const;
 
 const { crouch } = worldConfig;
@@ -78,6 +81,8 @@ export class PlayerController {
     private heldDown = false;
     /** World height of the surface of the water underfoot, or of the pools of the floor stood on. */
     private waterSurface: number = worldConfig.waterLevel;
+    /** On a slide, how far it falls for each metre along `x` and `z`; nothing on a floor that can be stood on. */
+    private slope?: Vec2;
 
     constructor(
         private readonly camera: PerspectiveCamera,
@@ -213,7 +218,8 @@ export class PlayerController {
             -cos * intent.forward - sin * intent.strafe,
         );
         if (wish.lengthSq() > 1) wish.normalize();
-        this.velocity.lerp(wish.multiplyScalar(speed), dampFactor(movement.accelerationPerSecond, deltaSeconds));
+        if (this.slope) this.slideDown(this.slope, deltaSeconds);
+        else this.velocity.lerp(wish.multiplyScalar(speed), dampFactor(movement.accelerationPerSecond, deltaSeconds));
 
         const step = this.velocity.clone().multiplyScalar(deltaSeconds);
         const substeps = Math.max(1, Math.ceil(step.length() / 0.15));
@@ -225,14 +231,33 @@ export class PlayerController {
         }
     }
 
-    /** Falls into pools under gravity and climbs out of them smoothly, as if up their steps. */
+    /**
+     * Carried down a slide by its slope, whatever the player asks: gravity pulls along it, the polish holds a
+     * little back, and the body keeps to the slide's line.
+     */
+    private slideDown([dx, dz]: Vec2, deltaSeconds: number): void {
+        const grade = Math.hypot(dx, dz);
+        if (grade < 1e-4) return;
+        const angle = Math.atan(grade);
+        const pull = movement.gravity * (Math.sin(angle) - movement.slideFriction * Math.cos(angle));
+        const [ux, uz] = [dx / grade, dz / grade];
+        const along = this.velocity.x * ux + this.velocity.y * uz;
+        const speed = clamp(Math.max(along, 0) + pull * deltaSeconds, 0, movement.slideSpeed);
+        this.velocity.set(ux * speed, uz * speed);
+    }
+
+    /** Falls into pools under gravity and climbs out of them smoothly, as if up their steps; a slide holds the feet. */
     private followFloor(deltaSeconds: number): void {
         const wasWet = this.waterDepth > 0;
         const floor = this.physics.floorAt([this.position.x, this.position.z], this.position.y);
         this.standingInWater = floor.water;
         this.waterSurface = floor.surface;
+        this.slope = floor.downhill;
         let impact = 0;
-        if (floor.height < this.position.y) {
+        if (this.slope) {
+            this.fallSpeed = 0;
+            this.position.y = floor.height;
+        } else if (floor.height < this.position.y) {
             this.fallSpeed += movement.gravity * deltaSeconds;
             impact = this.fallSpeed;
             this.position.y = Math.max(floor.height, this.position.y - this.fallSpeed * deltaSeconds);
@@ -253,7 +278,8 @@ export class PlayerController {
     }
 
     private updateCamera(deltaSeconds: number): void {
-        const speed = this.velocity.length();
+        // Sliding, the feet are still.
+        const speed = this.slope ? 0 : this.velocity.length();
         const previousStep = Math.floor(this.stridePhase / Math.PI);
         this.stridePhase += (deltaSeconds * speed * Math.PI) / movement.strideMeters;
         const step = Math.floor(this.stridePhase / Math.PI);

@@ -4,7 +4,7 @@ import type { Rect } from '../types/geometry';
 import { type Side, sides } from '../types/world';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from './edgeFrame';
 import type { MeshBatcher } from './MeshBatcher';
-import { buildGround } from './shell';
+import { buildGround, buildLandBelow } from './shell';
 import { groundHeight, isFlat, type TerrainShape } from './terrain';
 import {
     type EdgeOwner,
@@ -18,11 +18,12 @@ import {
 } from './walls';
 
 /**
- * How a stand-in is drawn. Its ground is a grid of `groundCellMeters` cells. Its walls stand `wallInset`
+ * How a stand-in is drawn. Its ground is a grid of `groundCellMeters` cells, and the land far below a chunk
+ * in the air one of `landCellMeters`. Its walls stand `wallInset`
  * metres behind the faces of the chunk's real walls, so the two never flicker into each other while one
  * gives way to the other.
  */
-export const standInConfig = { groundCellMeters: 2, wallInset: 0.06 } as const;
+export const standInConfig = { groundCellMeters: 2, landCellMeters: 4, wallInset: 0.06 } as const;
 
 /** One edge wall as its pieces round the opening, inward faces only, lower and upper finish split at the wainscot. */
 const drawEdgeWall = (owner: EdgeOwner, mesh: MeshBatcher, side: Side): void => {
@@ -82,7 +83,8 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher): void => {
     };
     const { floor, ceiling, wallUpper } = zone.materials;
     const area: Rect = { x0: 0, z0: 0, x1: size, z1: size };
-    if (isFlat(terrain)) mesh.level(floor, area, 0);
+    if (zone.aloft) buildLandBelow(mesh, info, standInConfig.landCellMeters, 0.6);
+    else if (isFlat(terrain)) mesh.level(floor, area, 0);
     else buildGround(mesh, terrain, floor, standInConfig.groundCellMeters);
     if (!owner.isOutdoor) {
         mesh.level(ceiling, area, zone.ceilingHeight, 'down');

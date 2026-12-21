@@ -52,9 +52,13 @@ export const channels = {
     shade: afterParticles + 8,
     /** How much of an endless structure stands in place of the sky (`Atmosphere.beyond`). Sky map only. */
     beyond: afterParticles + 11,
+    /** How much of a sea of cloud lies below (`Atmosphere.cloudSea`). Sky map only. */
+    cloudSea: afterParticles + 12,
+    /** How far the land falls away under a place in the air (`ZoneDefinition.aloft`). Sky map only. */
+    landFall: afterParticles + 13,
 } as const;
 
-export const vectorLength = channels.beyond + 1;
+export const vectorLength = channels.landFall + 1;
 /** Enough layers for every particle kind, the wind and the open sky, which the shaders read on the GPU. */
 export const textureLayers = Math.ceil((channels.open + 1) / 4);
 
@@ -74,7 +78,7 @@ const linear = (hex: string, scale = 1): [number, number, number] => {
 /** A zone's atmosphere, in the wing done out in `finish`, flattened into numbers that blend linearly. */
 export const atmosphereVector = (zone: ZoneId, finish = 0): Float32Array => {
     const vector = new Float32Array(vectorLength);
-    const { atmosphere, enclosure } = finishedZone(zones[zone], finish);
+    const { atmosphere, enclosure, aloft } = finishedZone(zones[zone], finish);
     const { hemisphere } = atmosphere;
     vector.set(linear(hemisphere.skyColor, hemisphere.intensity), channels.sky);
     vector[channels.environment] = atmosphere.environment.intensity;
@@ -95,6 +99,8 @@ export const atmosphereVector = (zone: ZoneId, finish = 0): Float32Array => {
     vector[channels.heat] = atmosphere.weather?.heat ?? 0;
     vector[channels.darkness] = atmosphere.darkness ?? defaultDarkness(enclosure === 'outdoor');
     vector[channels.beyond] = atmosphere.beyond ?? 0;
+    vector[channels.cloudSea] = atmosphere.cloudSea ?? 0;
+    vector[channels.landFall] = aloft?.depth ?? 0;
     return vector;
 };
 

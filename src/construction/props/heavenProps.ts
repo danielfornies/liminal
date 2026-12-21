@@ -1,5 +1,4 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
-import type { SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
@@ -183,36 +182,6 @@ export const addRainbow = (context: ChunkContext, center: Vec3, radius: number, 
         }
     });
 };
-
-/**
- * A billow of cumulus `size` across, its base flat at `base`: a broad soft foot, puffs heaped on it rising
- * to a crown in the middle, and small puffs bubbling on the crown. Draws from `random`, a stream of its own.
- */
-export const addBillow = (context: ChunkContext, random: SeededRandom, [x, y, z]: Vec3, size: number): void =>
-    context.mesh.withoutRefinement(() => {
-        const { mesh } = context;
-        const half = size / 2;
-        const puff = (center: Vec3, radius: number, squash: number) =>
-            mesh.ellipsoid('cloudPuff', center, [radius, radius * squash, radius], [0, 1, 0], 0, 9);
-        puff([x, y + half * 0.2, z], half * 1.05, 0.25);
-        const crown = half * random.range(0.6, 0.72);
-        const crownHeight = y + half * 0.35 + crown * 0.55;
-        puff([x, crownHeight, z], crown, 0.85);
-        for (let around = random.integer(4, 6); around > 0; around--) {
-            const angle = random.range(0, Math.PI * 2);
-            const out = half * random.range(0.4, 0.75);
-            const radius = half * random.range(0.3, 0.46);
-            const rise = y + half * 0.25 + radius * 0.6 * (1.2 - out / half);
-            puff([x + Math.cos(angle) * out, rise, z + Math.sin(angle) * out], radius, 0.8);
-        }
-        for (let bubble = random.integer(2, 4); bubble > 0; bubble--) {
-            const angle = random.range(0, Math.PI * 2);
-            const out = crown * random.range(0.2, 0.6);
-            const radius = crown * random.range(0.35, 0.5);
-            const lift = Math.sqrt(Math.max(0, 1 - (out / crown) ** 2)) * crown * 0.8;
-            puff([x + Math.cos(angle) * out, crownHeight + lift, z + Math.sin(angle) * out], radius, 0.85);
-        }
-    });
 
 /** A bench of glossy white, one smooth slab on two plinths, `length` long, facing its frame's +z. */
 export const addWhiteBench = (context: ChunkContext, placement: PropPlacement, length = 1.8): void =>

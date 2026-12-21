@@ -10,6 +10,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `structureBeyond.ts` | The endless structure a place may have where its sky would be |
 | `EyeAdaptation.ts`, `PostProcessing.ts`, `filmGrade.ts` | Exposure, glare, bloom, grade, heat shimmer and the dark of dread |
 | `DistanceBlur.ts` | The far distance melting into a soft blur |
+| `CloudSea.ts`, `landBelow.ts` | The sea of cloud marched through the view, and the hills and mountains far below it |
 | `lightField/` | Baked spread of every fixture's light through the rooms, with one bounce off every surface, and the wall map that stops it |
 | `FixtureLights.ts`, `SpotLights.ts` | Real point lights for the nearest fixtures, and light in shapes: shafts, cones, pools and fans |
 | `PointReach.ts` | How far each point light gets past the walls, drawn once a frame into a tile around the lamp |
@@ -38,10 +39,11 @@ does not. `PostProcessing.ts` builds each frame as one node pipeline:
 1. the scene, drawn once into a half-float target, multisampled as the quality asks; the water copies what
    has been drawn behind it once, to see the floor through it bent (`viewportSharedTexture`);
 2. ambient occlusion at half resolution, from normals found from the scene's depth, then denoised;
-3. the eye stopping down against glare or opening in the dark (`EyeAdaptation.ts`), metered from the
+3. where a place has one, the sea of cloud and the land far below it (`CloudSea.ts`, see Light and air);
+4. the eye stopping down against glare or opening in the dark (`EyeAdaptation.ts`), metered from the
    frame before;
-4. bloom of the light above a soft knee, gathered at half the picture's size, then tone mapping;
-5. the far distance blurred (`DistanceBlur.ts`), then the film grade (`filmGrade.ts`).
+5. bloom of the light above a soft knee, gathered at half the picture's size, then tone mapping;
+6. the far distance blurred (`DistanceBlur.ts`), then the film grade (`filmGrade.ts`).
 
 After the frame, the small shadows under the lamps are found in its depth for the next frame
 (`ContactShadows.ts`, see Light and air).
@@ -88,6 +90,19 @@ Where a place has one (`Atmosphere.beyond`), an endless structure stands in plac
 
 The megastructure has one: it shows through the roofs its halls cut open and down the voids with no bottom. Only what belongs to
 the eye follows the player: exposure and grade adapt, gradually, to the places in view.
+
+Where a place has one (`Atmosphere.cloudSea`), a sea of cloud lies over the land below (`CloudSea.ts`):
+
+- its bases are flat, at the height of the land where the ways climb from it and sinking with it further out;
+  its heaps rise in rounded crowns, frayed at their edges, thick over wide stretches and opening in gaps;
+- each pixel marches its ray through the deck, up to what the depth shows or out to the horizon;
+- it drifts and reshapes with the sky's clouds (`u_cloudDrift`), and its shadows drift over the land below;
+- where the land has fallen away (`ZoneDefinition.aloft`), rays looking down past all that is drawn march a
+  relief of hills and ranges of mountains, with forests, rock, snow and lakes, paling into the haze
+  (`landBelow.ts`).
+
+Their noise is baked the first time a sea of cloud comes near (`u_cloudSeaNear`), and elsewhere the pass
+costs one comparison a pixel.
 
 A place can give its shadows a colour of their own while its lights stay white (`grade.shade` in
 `types/zones.ts`). The pool halls sink into olive-green in their corners, and the night pools into olive murk.
@@ -311,8 +326,8 @@ and showers come and go with it:
   the same function and the same wind sampled at the lamp's hook.
 - **Clouds** ride the wind's heading, idling in a calm and racing in a gale, a little faster over exposed
   places, and swelling slowly with the gusts. They reshape as they go: billows part and merge, and whole
-  banks build and thin away. The mist banks along the horizon ride the same wind (`cloudConfig` in
-  `weather/WeatherRig.ts`).
+  banks build and thin away. The mist banks along the horizon and the sea of cloud ride the same wind
+  (`cloudConfig` in `weather/WeatherRig.ts`).
 - **Heat**: over the desert the far distance shimmers, rising ripples displacing only what is far from the
   eye (`heat` in the grade pass).
 

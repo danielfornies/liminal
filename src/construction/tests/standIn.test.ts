@@ -1,3 +1,4 @@
+import { zones } from '../../design/zones';
 import { zoneIds } from '../../types/world';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
@@ -22,7 +23,8 @@ describe('stand-ins', () => {
         const layout = new WorldLayout(5, emptySave(), { zone });
         for (const coordinates of chunks) {
             const triangles = trianglesOf(drawn(layout, coordinates));
-            expect(triangles).toBeGreaterThan(0);
+            // A chunk in the air may have nothing under it in reach: its land has fallen far out of sight.
+            if (!zones[zone].aloft) expect(triangles).toBeGreaterThan(0);
             expect(triangles).toBeLessThanOrEqual(mostTriangles);
         }
     });

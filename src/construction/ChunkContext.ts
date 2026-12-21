@@ -697,6 +697,15 @@ export class ChunkContext {
      * heights agree, otherwise a ramp through the plane of its first, middle and last corners.
      */
     addFloorPolygon(corners: readonly Vec3[], water = false): void {
+        this.floorRegions.push(this.floorOf(corners, water));
+    }
+
+    /** A ramp too slick to stand on, whose corners carry their heights as {@link addFloorPolygon}'s do. */
+    addSlideFloor(corners: readonly Vec3[]): void {
+        this.floorRegions.push({ ...this.floorOf(corners, false), slide: true });
+    }
+
+    private floorOf(corners: readonly Vec3[], water: boolean): FloorRegion {
         const points = corners.map((corner) => this.mesh.toChunk(corner));
         const outline = points.map(([x, , z]): Vec2 => [x, z]);
         const heights = points.map(([, y]) => y);
@@ -704,7 +713,7 @@ export class ChunkContext {
         const height = Math.min(...heights);
         const flat = Math.max(...heights) - height < 1e-4;
         const plane = flat ? undefined : planeThrough(points);
-        this.floorRegions.push({ ...bounds, height, water, polygon: outline, ...(plane ? { plane } : {}) });
+        return { ...bounds, height, water, polygon: outline, ...(plane ? { plane } : {}) };
     }
 
     /**
