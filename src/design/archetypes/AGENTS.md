@@ -109,6 +109,9 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
   - a junction chamber round a deep sump under a manhole's beam;
   - a storm cistern of massive pillars standing in water;
   - an overflow cascade, a shaft of stepped weirs with a stair winding down beside it.
+  - the back alley is a lane 3 to 5 m wide between the tall brick backs of two blocks, built out from the
+    walls (`laneOf`, `backBlock` in `alley.ts`) and kept as wide as its doorways; the fire escape well climbs
+    on a switchback stair, a landing and a steep flight to each storey.
 - **Amber halls** (`amberHalls.ts`, family `grand`): bare stone interiors in warm, low sun.
   - a hall of still water crossed by timber causeways to an island;
   - a stepped atrium three storeys high with a beam of light on one plinth;

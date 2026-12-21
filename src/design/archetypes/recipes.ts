@@ -452,7 +452,8 @@ export const claimAgainstRoomWall = (
 /**
  * Props spaced along the inner face of a wall, facing into the room, each placed only where its `footprint`
  * (width along the wall, depth into the room) is free. `originDepth` is how far the prop's origin stands off
- * the wall: the middle of its depth unless its origin is elsewhere, such as at a locker's front.
+ * the wall: the middle of its depth unless its origin is elsewhere, such as at a locker's front. `inset` is
+ * how far a block built out from the wall stands in front of it.
  */
 export const alongWall = (
     context: ChunkContext,
@@ -461,15 +462,16 @@ export const alongWall = (
     footprint: Vec2,
     place: (position: Vec2, turns: ReturnType<typeof turnsToward>) => void,
     originDepth = footprint[1] / 2,
+    inset = 0,
 ): void => {
     const [nx, , nz] = wallFaceNormal(side);
     const turns = turnsToward([nx, nz]);
     for (let along = 1.2 + spacing / 2; along < context.size - 1.2; along += spacing) {
-        const [cx, , cz] = wallFacePoint(side, along, 0, footprint[1] / 2);
+        const [cx, , cz] = wallFacePoint(side, along, 0, inset + footprint[1] / 2);
         const [halfX, halfZ] = nx ? [footprint[1] / 2, footprint[0] / 2] : [footprint[0] / 2, footprint[1] / 2];
         if (!context.placement.claim(rectAround([cx, cz], halfX, halfZ), { borderMargin: 0.1 })) continue;
 
-        const [x, , z] = wallFacePoint(side, along, 0, originDepth);
+        const [x, , z] = wallFacePoint(side, along, 0, inset + originDepth);
         place([x, z], turns);
     }
 };

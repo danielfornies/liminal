@@ -1,6 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
+import { openSpanOf, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { addDeckBlock, deckBlockPassage, deckBlockSides } from '../../construction/elements/decks';
+import { alongToFaceX, drawInWallFrame } from '../../construction/elements/facadeSite';
 import { addNeonTube, addRailing } from '../../construction/elements/fittings';
 import { addBulb, addGlow } from '../../construction/elements/lighting';
 import { addLightCone } from '../../construction/elements/lightVolumes';
@@ -26,7 +27,7 @@ import {
 } from '../../construction/props/cityProps';
 import { addBoxStack } from '../../construction/props/officeProps';
 import { addWires } from '../../construction/props/outdoorProps';
-import { addSteamVent } from '../../construction/props/sprawlProps';
+import { addSteamVent, faceBox } from '../../construction/props/sprawlProps';
 import {
     addBicycle,
     addBikeRack,
@@ -41,6 +42,7 @@ import type { Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { facingAlong } from '../seating';
 import { solidForms, stairLookFor, stairOf } from '../stairLooks';
+import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
 import { facingInto, innerRect, pointOnSide, randomSolidSide, scatterIn, sideStrip } from './cityRecipes';
 import { type AxisFrame, alongWall, axisFrame, isSolidAt, nudged, preferredAxis, randomTurns } from './recipes';
@@ -50,32 +52,38 @@ const offWall = (side: Side, along: number, height: number, depth: number): Vec3
     wallFacePoint(side, along, height, depth);
 
 /** Rusty pipes climbing a façade, with a horizontal run joining them. */
-const pipes = (context: ChunkContext, side: Side, along: number): void => {
+const pipes = (context: ChunkContext, side: Side, along: number, inset = 0): void => {
     const { random, ceilingHeight } = context;
     const top = random.range(6, ceilingHeight);
     for (const offset of [0, 0.3]) {
         context.mesh.tube(
             'metalRust',
-            offWall(side, along + offset, 0, 0.12),
-            offWall(side, along + offset, top, 0.12),
+            offWall(side, along + offset, 0, 0.12 + inset),
+            offWall(side, along + offset, top, 0.12 + inset),
             0.06,
             8,
         );
     }
     const run = random.range(3, 4.5);
     const runEnd = Math.min(context.size - 0.3, Math.max(0.3, along + random.range(-4, 4)));
-    context.mesh.tube('metalRust', offWall(side, along, run, 0.12), offWall(side, runEnd, run, 0.12), 0.05, 8);
+    context.mesh.tube(
+        'metalRust',
+        offWall(side, along, run, 0.12 + inset),
+        offWall(side, runEnd, run, 0.12 + inset),
+        0.05,
+        8,
+    );
 };
 
 /** Air-conditioning boxes stuck to a façade above head height. */
-const airConditioners = (context: ChunkContext, side: Side): void => {
+const airConditioners = (context: ChunkContext, side: Side, inset = 0): void => {
     const { random, size } = context;
     for (let unit = 0; unit < random.integer(1, 4); unit++) {
         const along = random.range(1.5, size - 1.5);
         const height = random.range(3, 8);
         if (!context.mountOnWall(side, [along - 0.4, along + 0.4], [height, height + 0.55])) continue;
-        const a = offWall(side, along - 0.4, height, 0);
-        const b = offWall(side, along + 0.4, height + 0.55, 0.5);
+        const a = offWall(side, along - 0.4, height, inset);
+        const b = offWall(side, along + 0.4, height + 0.55, 0.5 + inset);
         context.mesh.box(
             'metalPaint',
             [Math.min(a[0], b[0]), a[1], Math.min(a[2], b[2])],
@@ -85,20 +93,20 @@ const airConditioners = (context: ChunkContext, side: Side): void => {
 };
 
 /** Landings and a ladder bolted to a façade, all above head height so nothing collides. */
-const fireEscape = (context: ChunkContext, side: Side, start: number): void => {
+const fireEscape = (context: ChunkContext, side: Side, start: number, inset = 0): void => {
     const { mesh } = context;
     const length = 3.6;
     for (const height of [3.6, 6.8]) {
         // Its landings take their stretch of wall, so nothing is fixed to the wall through them.
         context.mountOnWall(side, [start, start + length], [height, height + 0.06]);
-        const a = offWall(side, start, height, 0);
-        const b = offWall(side, start + length, height + 0.06, 1.2);
+        const a = offWall(side, start, height, inset);
+        const b = offWall(side, start + length, height + 0.06, 1.2 + inset);
         mesh.box(
             'metalDark',
             [Math.min(a[0], b[0]), a[1], Math.min(a[2], b[2])],
             [Math.max(a[0], b[0]), b[1], Math.max(a[2], b[2])],
         );
-        const corners = [offWall(side, start, 0, 1.15), offWall(side, start + length, 0, 1.15)].map(
+        const corners = [offWall(side, start, 0, 1.15 + inset), offWall(side, start + length, 0, 1.15 + inset)].map(
             ([x, , z]): Vec2 => [x, z],
         );
         addRailing(context, corners[0], corners[1], height + 0.06, { collides: false, postSpacing: 0.9 });
@@ -107,27 +115,27 @@ const fireEscape = (context: ChunkContext, side: Side, start: number): void => {
     for (const offset of [-0.2, 0.2])
         mesh.tube(
             'metalDark',
-            offWall(side, ladder + offset, 2.6, 1.1),
-            offWall(side, ladder + offset, 6.8, 1.1),
+            offWall(side, ladder + offset, 2.6, 1.1 + inset),
+            offWall(side, ladder + offset, 6.8, 1.1 + inset),
             0.02,
             6,
         );
     for (let rung = 2.8; rung < 6.8; rung += 0.3)
         mesh.tube(
             'metalDark',
-            offWall(side, ladder - 0.2, rung, 1.1),
-            offWall(side, ladder + 0.2, rung, 1.1),
+            offWall(side, ladder - 0.2, rung, 1.1 + inset),
+            offWall(side, ladder + 0.2, rung, 1.1 + inset),
             0.015,
             5,
         );
 };
 
 /** A blade sign sticking out from a façade, outlined in neon on both faces, glowing over the alley. */
-const bladeSign = (context: ChunkContext, side: Side, along: number): void => {
+const bladeSign = (context: ChunkContext, side: Side, along: number, inset = 0): void => {
     const { random, mesh } = context;
     const [bottom, top] = [3.2, random.range(5.5, 7.5)];
-    const a = offWall(side, along - 0.06, bottom, 0.2);
-    const b = offWall(side, along + 0.06, top, 1.4);
+    const a = offWall(side, along - 0.06, bottom, 0.2 + inset);
+    const b = offWall(side, along + 0.06, top, 1.4 + inset);
     mesh.box(
         'darkPaint',
         [Math.min(a[0], b[0]), a[1], Math.min(a[2], b[2])],
@@ -136,10 +144,10 @@ const bladeSign = (context: ChunkContext, side: Side, along: number): void => {
     const material = random.pick(neonColors);
     for (const offset of [-0.09, 0.09]) {
         const outline = [
-            offWall(side, along + offset, bottom + 0.15, 0.35),
-            offWall(side, along + offset, bottom + 0.15, 1.25),
-            offWall(side, along + offset, top - 0.15, 1.25),
-            offWall(side, along + offset, top - 0.15, 0.35),
+            offWall(side, along + offset, bottom + 0.15, 0.35 + inset),
+            offWall(side, along + offset, bottom + 0.15, 1.25 + inset),
+            offWall(side, along + offset, top - 0.15, 1.25 + inset),
+            offWall(side, along + offset, top - 0.15, 0.35 + inset),
         ];
         const [nx, , nz] = wallFaceNormal(side);
         addNeonTube(
@@ -152,7 +160,7 @@ const bladeSign = (context: ChunkContext, side: Side, along: number): void => {
 };
 
 /** A metal back door with a caged bulb over it, its light cone on the wet ground. */
-const backDoor = (context: ChunkContext, side: Side, along: number): void => {
+const backDoor = (context: ChunkContext, side: Side, along: number, inset = 0): void => {
     const door = context.random.pick([
         'metalPaint',
         'metalPaint',
@@ -161,9 +169,13 @@ const backDoor = (context: ChunkContext, side: Side, along: number): void => {
         'paintGreen',
         'plasticRed',
     ] as const);
-    addWallPanel(context, side, [along - 0.5, along + 0.5], [0.02, 2.1], door, 'frame');
+    if (inset > 0) {
+        const face = { side, depth: inset };
+        faceBox(context, 'metalDark', face, [along - 0.58, along + 0.58], [0, 2.18], [0, 0.03], [side]);
+        faceBox(context, door, face, [along - 0.5, along + 0.5], [0.02, 2.1], [0.03, 0.07], [side]);
+    } else addWallPanel(context, side, [along - 0.5, along + 0.5], [0.02, 2.1], door, 'frame');
     // Some have a worn step in front, or a hand-lettered card taped beside them.
-    const [sx, , sz] = offWall(side, along, 0, 0.15);
+    const [sx, , sz] = offWall(side, along, 0, 0.15 + inset);
     const [nx, , nz] = wallFaceNormal(side);
     if (context.random.chance(0.3))
         context.mesh.box(
@@ -171,7 +183,7 @@ const backDoor = (context: ChunkContext, side: Side, along: number): void => {
             [sx - Math.abs(nz) * 0.45 - Math.abs(nx) * 0.15, 0, sz - Math.abs(nx) * 0.45 - Math.abs(nz) * 0.15],
             [sx + Math.abs(nz) * 0.45 + Math.abs(nx) * 0.15, 0.1, sz + Math.abs(nx) * 0.45 + Math.abs(nz) * 0.15],
         );
-    const bulb = offWall(side, along, 2.55, 0.22);
+    const bulb = offWall(side, along, 2.55, 0.22 + inset);
     const behavior = context.random.chance(0.4) ? ({ kind: 'flicker' } as const) : ({ kind: 'steady' } as const);
     addGlow(context, 'bulbWarm', { behavior, lightPosition: [bulb[0], bulb[1] - 0.2, bulb[2]], candela: 6 }, (slot) =>
         context.mesh.sphere(slot, bulb, 0.06, 8),
@@ -184,20 +196,61 @@ const backDoor = (context: ChunkContext, side: Side, along: number): void => {
     addLightCone(context, [bulb[0], bulb[1] - 0.05, bulb[2]], 1.1, { behavior, candela: 5 });
 };
 
-/** A brick annex jutting out of a façade, narrowing the alley. */
-const annex = (context: ChunkContext, frame: AxisFrame, side: Side, along: Vec2, depth: number): void => {
-    const { random } = context;
-    const height = random.range(4.5, 8);
-    const across: Vec2 = side === frame.acrossSides[0] ? [0, depth] : [context.size - depth, context.size];
-    const rect = frame.rect(along, across);
-    context.mesh.box('brickRed', [rect.x0, 0, rect.z0], [rect.x1, height, rect.z1], ['bottom']);
-    context.mesh.box(
-        'grimeConcrete',
-        [rect.x0 - 0.05, height, rect.z0 - 0.05],
-        [rect.x1 + 0.05, height + 0.3, rect.z1 + 0.05],
-    );
+/**
+ * The span across a back alley left open as its lane, 3 to 5 m wide, widened to take in the doorways at its
+ * two ends; none where an end is too wide to narrow.
+ */
+const laneOf = (context: ChunkContext, frame: AxisFrame): Vec2 | null => {
+    const { random, size } = context;
+    const width = random.range(3.2, 5);
+    const middle = size / 2 + random.range(-2.5, 2.5);
+    const lane: Vec2 = [middle - width / 2, middle + width / 2];
+    for (const side of [frame.startSide, frame.endSide]) {
+        const { kind } = context.info.edges[side].shape;
+        const span = kind === 'open' ? null : openSpanOf(context.info.edges[side].shape);
+        if (!span) continue;
+
+        lane[0] = Math.min(lane[0], span[0] - 0.5);
+        lane[1] = Math.max(lane[1], span[1] + 0.5);
+    }
+    return lane[1] - lane[0] > 7 ? null : lane;
+};
+
+/**
+ * The back of a block along the whole of an alley's side, standing the lane's edge out from the wall: brick
+ * to the top, its storeys of small dark windows over concrete lintels, a few lit. Returns how far its face
+ * stands out of the wall.
+ */
+const backBlock = (context: ChunkContext, frame: AxisFrame, side: Side, lane: Vec2): number => {
+    const { random, size, ceilingHeight } = context;
+    const depth = side === frame.acrossSides[0] ? lane[0] : size - lane[1];
+    const inset = depth - worldConfig.wallHalfThickness;
+    if (inset < 0.5) return 0;
+
+    const across: Vec2 = side === frame.acrossSides[0] ? [0, depth] : [size - depth, size];
+    const rect = frame.rect([0, size], across);
+    context.mesh.box('brickRed', [rect.x0, 0, rect.z0], [rect.x1, ceilingHeight, rect.z1], ['top', 'bottom']);
     context.addBoxCollider(rect);
     context.placement.reserve(rect);
+    const face = { side, depth: inset };
+    faceBox(context, 'grimeConcrete', face, [0, size], [0, 1.2], [0, 0.05], [side]);
+    faceBox(context, 'concrete', face, [0, size], [ceilingHeight - 0.4, ceilingHeight], [0, 0.3], [side]);
+    for (let floor = 3.3; floor + 1.7 < ceilingHeight; floor += 3.1)
+        for (let along = 1.4; along < size - 1; along += 2.6) {
+            const glass = random.chance(0.1) ? 'litWindow' : 'darkWindow';
+            faceBox(context, glass, face, [along - 0.45, along + 0.45], [floor, floor + 1.2], [0, 0.02], [side]);
+            faceBox(
+                context,
+                'concrete',
+                face,
+                [along - 0.55, along + 0.55],
+                [floor + 1.2, floor + 1.3],
+                [0, 0.1],
+                [side],
+            );
+            faceBox(context, 'concrete', face, [along - 0.55, along + 0.55], [floor - 0.1, floor], [0, 0.14], [side]);
+        }
+    return inset;
 };
 
 const backAlley: Archetype = {
@@ -207,63 +260,63 @@ const backAlley: Archetype = {
     build: (context) => {
         const { random, size } = context;
         const frame = axisFrame(preferredAxis(context));
+        const lane = laneOf(context, frame);
+        const insets = new Map<Side, number>();
         for (const side of frame.acrossSides) {
             if (context.info.edges[side].shape.kind !== 'wall') continue;
 
-            const start = random.range(2.6, 5);
-            const blocked: Vec2 = random.chance(0.6) ? [start, start + random.range(4, 8)] : [0, 0];
-            if (blocked[1] > 0) annex(context, frame, side, blocked, random.range(2.4, 4));
-            /** A spot `length` long along the façade, clear of the annex, or null. */
-            const free = (length: number): number | null => {
-                for (let attempt = 0; attempt < 8; attempt++) {
-                    const along = random.range(1, size - 1 - length);
-                    if (along + length < blocked[0] - 0.3 || along > blocked[1] + 0.3) return along;
-                }
-                return null;
-            };
-            const pipeAt = free(0.3);
-            if (pipeAt !== null) pipes(context, side, pipeAt);
-            const escapeAt = random.chance(0.5) ? free(3.6) : null;
-            if (escapeAt !== null) fireEscape(context, side, escapeAt);
-            airConditioners(context, side);
-            const signAt = random.chance(0.7) ? free(0.2) : null;
-            if (signAt !== null) bladeSign(context, side, signAt + 0.1);
+            const inset = lane ? backBlock(context, frame, side, lane) : 0;
+            insets.set(side, inset);
+            /** A spot `length` long along the façade, or null. */
+            const free = (length: number): number => random.range(1, size - 1 - length);
+            pipes(context, side, free(0.3), inset);
+            if (random.chance(0.5)) fireEscape(context, side, free(3.6), inset);
+            airConditioners(context, side, inset);
+            if (random.chance(0.7)) bladeSign(context, side, free(0.2) + 0.1, inset);
             const doorAt = random.chance(0.7) ? free(1.2) : null;
-            if (doorAt !== null && isSolidAt(context, side, doorAt + 0.6)) backDoor(context, side, doorAt + 0.6);
+            if (doorAt !== null && isSolidAt(context, side, doorAt + 0.6)) backDoor(context, side, doorAt + 0.6, inset);
         }
         for (const side of frame.acrossSides) {
-            alongWall(context, side, 3.4, [2.1, 1.3], (position, turns) => {
-                const placement = nudged(random, { position, turns }, 0.05, 0.1);
-                const kind = random.weighted({
-                    dumpster: 2.5,
-                    bags: 2,
-                    bin: 1.5,
-                    crates: 1.8,
-                    cones: 0.8,
-                    hydrant: 0.8,
-                    streetBin: 1,
-                    news: 0.6,
-                    bench: 0.7,
-                    chair: 0.6,
-                    drum: 1.2,
-                    bicycle: 1,
-                    scooter: 0.5,
-                    none: 1.8,
-                });
-                if (kind === 'dumpster') addDumpster(context, nudged(random, { position, turns }, 0.04));
-                else if (kind === 'bags') addTrashBags(context, placement);
-                else if (kind === 'bin') addWheelieBin(context, nudged(random, { position, turns }, 0.5, 0.2));
-                else if (kind === 'crates') addCrateStack(context, placement);
-                else if (kind === 'cones') addTrafficCones(context, placement);
-                else if (kind === 'hydrant') addHydrant(context, placement);
-                else if (kind === 'streetBin') addStreetBin(context, placement);
-                else if (kind === 'news') addNewspaperBox(context, placement);
-                else if (kind === 'bench') addStreetBench(context, placement, random.range(1.4, 1.9));
-                else if (kind === 'chair') addCafeChair(context, nudged(random, { position, turns }, 0.5, 0.3));
-                else if (kind === 'drum') addDrum(context, placement);
-                else if (kind === 'bicycle') addBicycle(context, nudged(random, { position, turns }, 0.4, 0.1));
-                else if (kind === 'scooter') addScooter(context, nudged(random, { position, turns }, 0.4, 0.1));
-            });
+            alongWall(
+                context,
+                side,
+                3.4,
+                [2.1, 1.3],
+                (position, turns) => {
+                    const placement = nudged(random, { position, turns }, 0.05, 0.1);
+                    const kind = random.weighted({
+                        dumpster: 2.5,
+                        bags: 2,
+                        bin: 1.5,
+                        crates: 1.8,
+                        cones: 0.8,
+                        hydrant: 0.8,
+                        streetBin: 1,
+                        news: 0.6,
+                        bench: 0.7,
+                        chair: 0.6,
+                        drum: 1.2,
+                        bicycle: 1,
+                        scooter: 0.5,
+                        none: 1.8,
+                    });
+                    if (kind === 'dumpster') addDumpster(context, nudged(random, { position, turns }, 0.04));
+                    else if (kind === 'bags') addTrashBags(context, placement);
+                    else if (kind === 'bin') addWheelieBin(context, nudged(random, { position, turns }, 0.5, 0.2));
+                    else if (kind === 'crates') addCrateStack(context, placement);
+                    else if (kind === 'cones') addTrafficCones(context, placement);
+                    else if (kind === 'hydrant') addHydrant(context, placement);
+                    else if (kind === 'streetBin') addStreetBin(context, placement);
+                    else if (kind === 'news') addNewspaperBox(context, placement);
+                    else if (kind === 'bench') addStreetBench(context, placement, random.range(1.4, 1.9));
+                    else if (kind === 'chair') addCafeChair(context, nudged(random, { position, turns }, 0.5, 0.3));
+                    else if (kind === 'drum') addDrum(context, placement);
+                    else if (kind === 'bicycle') addBicycle(context, nudged(random, { position, turns }, 0.4, 0.1));
+                    else if (kind === 'scooter') addScooter(context, nudged(random, { position, turns }, 0.4, 0.1));
+                },
+                undefined,
+                insets.get(side) ?? 0,
+            );
         }
         if (random.chance(0.6)) {
             const at = random.range(4, 10);
@@ -837,6 +890,55 @@ const bikeShed: Archetype = {
 };
 
 /**
+ * A fire escape up a back as the codes draw it: a grated landing at every storey and a steep flight between
+ * each pair, switching back along the front, with a counterweighted ladder hung short of the ground. All
+ * above head height, so nothing collides.
+ */
+const escapeStair = (context: ChunkContext, side: Side, start: number, top: number): void => {
+    const { mesh } = context;
+    const length = 3.6;
+    const [x0, x1] = [alongToFaceX(side, start), alongToFaceX(side, start + length)].sort((a, b) => a - b);
+    const [front, back, storey] = [1.1, 0.4, 3.1];
+    const floors: number[] = [];
+    for (let floor = 3.4; floor + 0.8 < top; floor += storey) floors.push(floor);
+    if (!context.mountOnWall(side, [start, start + length], [floors[0] - 0.4, floors[floors.length - 1] + 1.2])) return;
+
+    drawInWallFrame(mesh, side, 0, () => {
+        for (const [index, floor] of floors.entries()) {
+            mesh.box('grating', [x0, floor - 0.05, 0], [x1, floor, front]);
+            mesh.box('metalDark', [x0, floor - 0.14, 0], [x1, floor - 0.05, 0.03], ['n']);
+            mesh.tube('metalDark', [x0, floor + 1, front], [x1, floor + 1, front], 0.02, 4);
+            for (const x of [x0, x1]) mesh.tube('metalDark', [x, floor, front], [x, floor + 1, front], 0.02, 4);
+            const next = floors[index + 1];
+            if (next === undefined) continue;
+
+            const run = length - 0.8;
+            const direction = index % 2 === 0 ? 1 : -1;
+            const foot = direction > 0 ? x0 + 0.3 : x1 - 0.3;
+            const treads = Math.round((next - floor) / 0.2);
+            for (let tread = 0; tread < treads; tread++) {
+                const [a, b] = [
+                    foot + (direction * run * tread) / treads,
+                    foot + (direction * run * (tread + 1)) / treads,
+                ];
+                const height = floor + ((next - floor) * (tread + 1)) / treads;
+                mesh.box(
+                    'grating',
+                    [Math.min(a, b), height - 0.02, back],
+                    [Math.max(a, b), height + 0.01, front - 0.1],
+                );
+            }
+            for (const z of [back, front - 0.1])
+                mesh.tube('metalDark', [foot, floor + 0.9, z], [foot + direction * run, next + 0.9, z], 0.016, 4);
+        }
+        for (const x of [x1 - 0.4, x1 - 0.1])
+            mesh.tube('metalDark', [x, 2.4, front - 0.1], [x, floors[0], front - 0.1], 0.015, 4);
+        for (let rung = 2.6; rung < floors[0]; rung += 0.3)
+            mesh.tube('metalDark', [x1 - 0.4, rung, front - 0.1], [x1 - 0.1, rung, front - 0.1], 0.012, 4);
+    });
+};
+
+/**
  * A narrow well between blocks climbing out of sight, every wall hung with fire escapes, washing and
  * pipework, one bulb on a long cable and a ladder dangling short of the ground. Now and then the escapes
  * have melted into one another.
@@ -850,7 +952,7 @@ const escapeWell: Archetype = {
         for (const side of sides) {
             if (context.info.edges[side].shape.kind !== 'wall') continue;
 
-            fireEscape(context, side, random.range(1.2, size - 5));
+            escapeStair(context, side, random.range(1.2, size - 5), Math.min(context.ceilingHeight, 12));
             if (random.chance(0.7)) pipes(context, side, random.range(1.5, size - 1.5));
         }
         const frame = axisFrame(preferredAxis(context));
