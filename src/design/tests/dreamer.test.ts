@@ -1,0 +1,78 @@
+import { describe, expect, test } from 'vitest';
+import { type ChunkCoordinates, sides } from '../../types/world';
+import { chunkOfKey } from '../../world/chunkKeys';
+import { WorldLayout } from '../../world/WorldLayout';
+import { emptySave } from '../../world/worldSave';
+import { dreamerConfig, fade, freshDreamer, leaningOf } from '../dreamer';
+import { journeyPlan } from '../journey';
+import { dreamtWingMood, wingMood } from '../moods';
+
+/** A dreamer who has walked past four knocking doors in a row and stared at dreadful things. */
+const fleeing = () => ({
+    ...freshDreamer(),
+    knocks: ['passed', 'passed', 'passed', 'passed'].map((answer, index) => ({
+        door: `h:${index}:0`,
+        answer: answer as 'passed',
+    })),
+    looked: { dreadful: 60 },
+});
+
+describe('the dreamer', () => {
+    test('a dream not yet walked leans nowhere, and one walked hard leans as far as it goes', () => {
+        expect(leaningOf(freshDreamer()).strength).toBe(0);
+        const leaning = leaningOf(fleeing());
+        expect(leaning.strength).toBeCloseTo(dreamerConfig.most);
+        expect(leaning.moods.creepy ?? 0).toBeGreaterThan(leaning.moods.serene ?? 0);
+    });
+
+    test('the latest knock counts most, and time spent fades', () => {
+        const opened = { door: 'a', answer: 'opened' as const };
+        const passed = { door: 'b', answer: 'passed' as const };
+        const lately = leaningOf({ ...freshDreamer(), knocks: [passed, opened] });
+        expect(lately.moods.hopeful ?? 0).toBeGreaterThan(lately.moods.eerie ?? 0);
+
+        const dreamer = { ...freshDreamer(), rushing: 100, looked: { tender: 30 } };
+        fade(dreamer, dreamerConfig.fadeSeconds);
+        expect(dreamer.rushing).toBeCloseTo(100 / Math.E);
+        expect(dreamer.looked.tender).toBeCloseTo(30 / Math.E);
+    });
+
+    test('a wing keeps its own mood where the dream leans nowhere, and never takes one its zone cannot have', () => {
+        const leaning = leaningOf(fleeing());
+        let turned = 0;
+        for (let x = 0; x < 60; x++) {
+            const at = { x: x * 3, z: 7 };
+            expect(dreamtWingMood(5, at, 'office', false, leaningOf(freshDreamer()))).toBe(
+                wingMood(5, at, 'office', false),
+            );
+            const dreamt = dreamtWingMood(5, at, 'field', false, leaning);
+            expect(['creepy', 'eerie', 'menacing', wingMood(5, at, 'field', false)]).toContain(dreamt);
+            if (dreamt !== wingMood(5, at, 'field', false)) turned++;
+        }
+        expect(turned).toBeGreaterThan(5);
+    });
+
+    test.each([4242, 17, 90210, 3])(
+        'however world %i is walked, every room meets its neighbours as planned',
+        (seed) => {
+            const plain = new WorldLayout(seed, emptySave());
+            const dreamt = new WorldLayout(seed, emptySave());
+            dreamt.save.dreamer = fleeing();
+            const band = [...journeyPlan(seed).places.entries()]
+                .filter(([, place]) => place.along > 8 && place.along < 70)
+                .map(([key]) => chunkOfKey(key));
+            const meeting = (layout: WorldLayout, chunk: ChunkCoordinates) =>
+                sides.map((side) => {
+                    const { key, shape, level, rise } = layout.edgesOf(chunk)[side];
+                    return { key, shape, level, rise };
+                });
+            let turned = 0;
+            for (const chunk of band) {
+                expect(meeting(dreamt, chunk)).toEqual(meeting(plain, chunk));
+                expect(dreamt.chunk(chunk).elevation).toBe(plain.chunk(chunk).elevation);
+                if (dreamt.chunk(chunk).mood !== plain.chunk(chunk).mood) turned++;
+            }
+            expect(turned).toBeGreaterThan(0);
+        },
+    );
+});

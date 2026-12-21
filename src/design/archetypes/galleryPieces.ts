@@ -199,6 +199,6 @@ export const addHugePiece = (
     else if (kind === 'stilts')
         addLongLegged(context, placement, height, random.pick(['bronze', 'pewter', 'plasticWhite'] as const));
     else addAbstractForm(context, placement, random.pick(abstractKinds), height, random.pick(formMaterials));
-    context.addSight(position, half);
+    context.addSight(position, half, kind === 'spider' ? 'dreadful' : 'wondrous');
     return true;
 };

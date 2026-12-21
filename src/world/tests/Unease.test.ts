@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { UneasySound } from '../../audio/AudioEngine';
+import { dreamerConfig } from '../../design/dreamer';
 import { moodConfig } from '../../design/moods';
 import { isHaunted, pressureOf, type UneaseKind, uneaseConfig } from '../../design/unease';
 import { moods } from '../../types/moods';
@@ -7,14 +8,23 @@ import { Unease, type UneaseCounts, type UneaseHooks, type UneaseState } from '.
 
 /** Hooks that write down what the director asks for. */
 const recorder = (options: { doors?: boolean; glimpses?: boolean } = {}) => {
-    const log = { sounds: [] as UneasySound[], hushes: [] as number[], steps: 0, doors: 0, glimpses: 0, tries: 0 };
+    const log = {
+        sounds: [] as UneasySound[],
+        hushes: [] as number[],
+        steps: 0,
+        doors: 0,
+        locks: 0,
+        glimpses: 0,
+        tries: 0,
+    };
     const hooks: UneaseHooks = {
         sound: (sound) => log.sounds.push(sound),
         hush: (level) => log.hushes.push(level),
         step: () => log.steps++,
-        shutDoorBehind: () => {
+        shutDoorBehind: (lock) => {
             log.tries++;
             if (options.doors) log.doors++;
+            if (options.doors && lock) log.locks++;
             return !!options.doors;
         },
         glimpse: () => {
@@ -34,6 +44,7 @@ const frame = (state: Partial<UneaseState> = {}): UneaseState => ({
     active: true,
     moving: true,
     yaw: 0,
+    fleeing: 0,
     ...state,
 });
 
@@ -184,5 +195,21 @@ describe('Unease', () => {
         expect(run(new Unease(open.hooks, { only: 'doorShut' }), 20)).toEqual(['doorShut']);
         expect(open.log.doors).toBe(1);
         expect(log.doors).toBe(0);
+    });
+
+    test('the harder the dreamer flees, the oftener a door shuts behind them, and at the last it stays shut', () => {
+        const shareOfDoors = (fleeing: number) => {
+            const kinds = run(new Unease(recorder({ doors: true, glimpses: true }).hooks), 4 * 3600, { fleeing });
+            return kinds.filter((kind) => kind === 'doorShut').length / kinds.length;
+        };
+        expect(shareOfDoors(3)).toBeGreaterThan(2 * shareOfDoors(0));
+
+        const locking = (fleeing: number) => {
+            const { hooks, log } = recorder({ doors: true });
+            run(new Unease(hooks, { only: 'doorShut' }), 20, { fleeing });
+            return log.locks;
+        };
+        expect(locking(dreamerConfig.fleeing.locksFrom - 1)).toBe(0);
+        expect(locking(dreamerConfig.fleeing.locksFrom)).toBe(1);
     });
 });

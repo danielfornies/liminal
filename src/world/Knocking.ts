@@ -67,13 +67,17 @@ export class KnockingDoors {
         }
     }
 
-    /** Hears a door being opened: if it was knocking, the knocking stops, answered. */
-    opened(door: Door): void {
+    /** Hears a door being opened. Returns whether that answered a door heard knocking, whose knocking then stops. */
+    opened(door: Door): boolean {
         const knocking = this.met.get(door.key);
-        if (knocking === undefined || knocking === 'quiet') return;
+        if (knocking === undefined || knocking === 'quiet') return false;
 
-        if (knocking.heard) this.answer(door.key, 'opened');
-        else this.met.set(door.key, 'quiet');
+        if (!knocking.heard) {
+            this.met.set(door.key, 'quiet');
+            return false;
+        }
+        this.answer(door.key, 'opened');
+        return true;
     }
 
     /**

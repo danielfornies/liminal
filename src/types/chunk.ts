@@ -1,5 +1,6 @@
 import type { MaterialKey } from '../materials/materialCatalog';
 import type { Door } from './doors';
+import type { Sight } from './dreamer';
 import type { Rect, Vec2 } from './geometry';
 import type { Spot } from './lights';
 import type { SoundEmitter } from './samples';
@@ -91,6 +92,8 @@ export type ChunkContents = {
     seats: Seat[];
     /** Level guards along edges, such as a balcony's railing, that the player may lean on. */
     rails: Rail[];
+    /** What is worth looking at in the chunk: paintings, statues, strange things. */
+    sights: Sight[];
     /** What may sound in the chunk: sets left playing, statues standing together (`design/samples.ts`). */
     emitters: SoundEmitter[];
     /**

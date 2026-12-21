@@ -15,7 +15,7 @@ import {
 } from '../design/presets';
 import { type UneaseKind, uneaseKinds } from '../design/unease';
 import { hash } from '../shared/random';
-import { type Dreamer, type Knock, knockAnswers } from '../types/dreamer';
+import { type Dreamer, type Knock, knockAnswers, tones } from '../types/dreamer';
 import type { Vec3 } from '../types/geometry';
 import { isMood } from '../types/moods';
 import {
@@ -75,11 +75,13 @@ export type WorldSave = {
     edits?: { chunks: string[]; edges: string[] };
     /** Doors someone moved, by key: how open each was left, from 0 (shut) to 1 (open). */
     doors?: Record<string, number>;
+    /** Doors the dream shut behind someone fleeing and will not let open, by key, until a knocking door is opened. */
+    locked?: string[];
     /** The chunks the player has stood in, by key: all the map shows. */
     discovered?: string[];
     /** How many times each kind of uneasy moment has played in this world, for those that may only play so often. */
     unease?: Partial<Record<UneaseKind, number>>;
-    /** What the dream remembers of how it has been walked: the doors that knocked, and how each was answered. */
+    /** What the dream remembers of how it has been walked: doors that knocked, pace, and what held the eye. */
     dreamer?: Dreamer;
 };
 
@@ -145,10 +147,23 @@ const parseUneaseCounts = (value: unknown): WorldSave['unease'] => {
 const isKnock = (value: unknown): value is Knock =>
     isRecord(value) && typeof value.door === 'string' && knockAnswers.some((answer) => answer === value.answer);
 
-const parseDreamer = (value: unknown): Dreamer | undefined =>
-    isRecord(value) && Array.isArray(value.knocks)
-        ? { knocks: value.knocks.filter(isKnock).map(({ door, answer }) => ({ door, answer })) }
-        : undefined;
+const isSeconds = (value: unknown): value is number =>
+    typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
+/** What the dream remembers of how it was walked, less what this build cannot read. */
+const parseDreamer = (value: unknown): Dreamer | undefined => {
+    if (!isRecord(value)) return undefined;
+
+    const looked = validEntries(value.looked, isSeconds);
+    return {
+        knocks: Array.isArray(value.knocks)
+            ? value.knocks.filter(isKnock).map(({ door, answer }) => ({ door, answer }))
+            : [],
+        looked: Object.fromEntries(tones.filter((tone) => tone in looked).map((tone) => [tone, looked[tone]])),
+        rushing: isSeconds(value.rushing) ? value.rushing : 0,
+        lingering: isSeconds(value.lingering) ? value.lingering : 0,
+    };
+};
 
 const isEdgeShape = (value: unknown): value is EdgeShape => {
     if (!isRecord(value) || !edgeKinds.some((kind) => kind === value.kind)) return false;
@@ -231,6 +246,7 @@ export const parseSave = (value: unknown): WorldSave => {
         wentOut: value.wentOut === true ? true : undefined,
         edits: parseEdits(value.edits),
         doors: validEntries(value.doors, isOpenness),
+        locked: strings(value.locked),
         discovered: strings(value.discovered),
         unease: isRecord(value.unease) ? parseUneaseCounts(value.unease) : undefined,
         dreamer: parseDreamer(value.dreamer),

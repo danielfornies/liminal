@@ -61,8 +61,21 @@ describe('worldSave', () => {
                 { door: 'h:4:9', answer: 'passed' },
                 { door: 'v:5:1', answer: 'opened' },
             ],
+            looked: {},
+            rushing: 0,
+            lingering: 0,
         });
         expect(parseSave(emptySave()).dreamer).toBeUndefined();
+    });
+
+    test('keeps how long the dreamer ran, lingered and looked at each kind of thing, less what it cannot read', () => {
+        const dreamer = { knocks: [], looked: { tender: 12, eerie: 3, dreadful: -1 }, rushing: 40, lingering: 'long' };
+        expect(parseSave({ ...emptySave(), dreamer }).dreamer).toEqual({
+            knocks: [],
+            looked: { tender: 12 },
+            rushing: 40,
+            lingering: 0,
+        });
     });
 
     test('keeps the places of a custom dream, in place of any preset, and drops those the game no longer has', () => {

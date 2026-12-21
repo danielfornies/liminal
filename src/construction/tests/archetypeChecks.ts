@@ -506,6 +506,14 @@ const checkOddity = (oddity: OddityId): void => {
         const placed = rooms.filter(({ context }) => placedOddities.get(context)?.includes(oddity));
         expect(placed.length, `${oddity} placed in ${placed.length} of ${rooms.length} rooms`).toBeGreaterThan(2);
     });
+
+    test('leaves something with a tone to look at wherever it went in', () => {
+        const placed = rooms.filter(({ context }) => placedOddities.get(context)?.includes(oddity));
+        const toned = placed.filter(({ context }) =>
+            [...context.sights, ...context.strangeSights].some((sight) => sight.tone),
+        );
+        expect(toned.length, `${oddity} left a sight in ${toned.length} of ${placed.length} rooms`).toBe(placed.length);
+    });
 };
 
 /** Every group of rooms checked, each named as its failures are. */

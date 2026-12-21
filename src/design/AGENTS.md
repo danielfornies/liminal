@@ -30,6 +30,7 @@ the save, physics, doors and unease.
 | `furnitureLooks.ts` | Each zone's kinds of bench, chair, table and desk: gilt chairs in the palace, split-plank benches in the woods, cast blocks in the megastructure |
 | `weather.ts` | What weather each open place can have, what each weather does, and how it turns |
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
+| `dreamer.ts` | How the way the dream is walked leans the places not yet built, and what holds the eye |
 | `knocking.ts` | Which dead ends' doors knock, and how the knocking grows more insistent the more of them are walked past |
 | `music.ts`, `musicLibrary.ts` | What music suits each zone, each recording's zones and moods, kindred moods, the timing and how the music gives way to recorded sounds; the library is written by the import script |
 | `samples.ts`, `sampleLibrary.ts` | What each mood lets be heard of the recorded sounds (sets left playing, statues murmuring, things running on their own, whispers), what each zone hears far off, and where each recording came from |
@@ -516,7 +517,7 @@ Now and then, something is wrong (`unease.ts`, played out by `world/Unease.ts`):
 - a breath, or a whisper, comes close at one shoulder, often from just behind;
 - someone runs far off;
 - three knocks sound on the wall beside you;
-- a door you passed swings shut behind you;
+- a door you passed swings shut behind you, the oftener the more you flee (§ The dreamer);
 - a low drone swells with a quickening heartbeat as the dark closes in from the edges of the view, and cuts
   off dead;
 - a dark figure stands at the edge of sight, gone when you look (`rendering/Glimpse.ts`).
@@ -539,10 +540,53 @@ them. Unease, and the beat of a knocking door (§ The dreamer), are the only par
 
 ## The dreamer
 
-The dream answers how it is walked. Opening a door or walking past it, facing something or running from it,
-lingering or hurrying, stopping to look or passing by: the save remembers some of it (`dreamer`,
-`types/dreamer.ts`). The dream reads that memory, never a guess at what the player feels, so the same world
-walked the same way is the same dream.
+The dream answers how it is walked. Opening a door or walking past it, running or standing still, holding
+something in view: the save remembers it (`dreamer`, `types/dreamer.ts`). The dream reads what the player did,
+never a guess at what they feel, so the same world walked the same way is the same dream. Neither way of
+walking is the right one: each is its own dream, and both reach the exit.
+
+### What it remembers
+
+- **Knocking doors**, and how each was answered (below).
+- **Pace**: seconds spent running faster than `rushingSpeed`, and standing or sitting still (`lingeringSpeed`).
+- **What holds the eye** (`world/Gaze.ts`): seconds spent looking at things of each tone, counted once the
+  eye has rested on one for `gaze.settleSeconds`, near the middle of the view, close enough and with no wall
+  between. A glance counts for nothing.
+
+Time spent running, standing still and looking fades over `fadeSeconds` of walking, so the dream follows how
+the player walks now. Knocks count by how recent they are (`knockRecency`).
+
+### Things to look at
+
+A room marks what is worth looking at (`ChunkContext.addSight`). Seats turn to face those sights, and each may
+carry a tone (`tones` in `types/dreamer.ts`): `nostalgic`, `tender`, `wondrous`, `sombre` or `dreadful`.
+
+- **Paintings** take the tone of their subject (`paintingTones` in `artworks.ts`): a house at night is
+  nostalgic, a pastoral tender, a battle dreadful.
+- **Art** takes the tone of its maker (`toned` in `artworks.ts`): a plaster cast of a rocking horse is
+  nostalgic, a veiled figure or one buried to its shoulders dreadful, a giant head wondrous.
+- **Oddities** take theirs from `oddityTones` in `oddities.ts`. One that marks no sight of its own leaves a
+  strange sight on the floor it took (`strangeSights`), or at the middle of the room where it took none, as a
+  sky indoors does. No seat turns to a strange sight, so the rooms built around them stay as they were.
+
+### Where the dream leans
+
+What the player did leans the places not yet built (`leaningOf`). Each sign leans towards some moods
+(`dreamerConfig.leans`):
+
+- opening a knocking door towards serene, hopeful and curious places, and passing one towards eerie and
+  creepy ones;
+- standing still towards serene and dreamy places, and running towards lonely and eerie ones;
+- looking at nostalgic things towards melancholy, at tender ones towards hopeful, at wondrous ones towards
+  dreamy and curious, at sombre ones towards lonely, and at dreadful ones towards creepy and eerie.
+
+**A new wing may take a mood of the dreamer's** in place of its own (`dreamtWingMood` in `moods.ts`), with odds
+that grow with all the signs together, up to `most`. The mood must be one its zone can have, so hell never
+turns hopeful. A room keeps the mood of a room of its wing already built beside it, so a wing stays of one mood.
+
+**Its rooms are drawn again for that mood** (`dreamtRoom` in `world/WorldLayout.ts`), but only among the rooms
+the rules could have built there that climb and descend as the rules' own choice does. So every edge stays as
+it was, and every way through the journey with it. The curated world pins every room, and nothing leans it.
 
 ### Knocking doors
 
@@ -562,21 +606,23 @@ So a fear avoided lingers: walk past one knocking door, and the next is likelier
 one, and the dream lets go. What waits behind is the dead end as it was always going to be. The curated
 world has no dead ends, so nothing knocks there yet.
 
+### Doors that shut behind
+
+A player who flees (`fleeingOf`: a step for each knocking door passed in a row, and one more while they run
+more than they stand still) hears more doors swing shut behind them: the uneasy moment `doorShut` is
+`fleeing.doorShut` times likelier for each step. From `fleeing.locksFrom` steps on, the door shut stays shut,
+and only rattles in its frame when tried (`save.locked`). A door locks only between two chunks that still meet
+another way within a few chunks (`WorldLayout.meetsWithout`), never a dead end's door, so no room and no exit
+is ever cut off. Opening a knocking door lets every lock go.
+
 ### Where it leads
 
-What the dreamer does is meant to shape what lies ahead, never what has been walked:
-
-- **The rooms, places and families ahead.** Facing and lingering lean them towards light and open air.
-  Avoiding leans them towards the deep places: sewers, catacombs, caves. Rushing leans them towards long
-  corridors and rooms that repeat. Clear choices, such as a knocking door, weigh more than pace, and the
-  memory fades, so the dream follows how the player walks now.
-- **Things to stare at**, some tender or nostalgic and some dark, whose kind and the time spent looking
-  lean the same way, and lean how strange the dream grows.
-- **Doors that shut behind someone who keeps fleeing**, and later stay shut, though never in the way of the
-  exit, nor shut on a dead end with someone inside.
+- **The places and families ahead**: avoiding leaning towards the deep places, sewers, catacombs and caves,
+  and facing towards light and open air. A zone sets its own levels, so choosing zones by the dreamer means
+  checking the way through again as each stretch is chosen.
+- **Many more things to look at**, tender, nostalgic and dark, and how strange the dream grows leaning with
+  them.
 - **The house after waking**, holding something of what the dream showed.
-
-Neither way of walking is the right one. Each is its own dream, and both reach the exit.
 
 ## The bedroom
 

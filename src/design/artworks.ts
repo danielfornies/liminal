@@ -56,6 +56,7 @@ import type { MaterialKey } from '../materials/materialCatalog';
 import { abstractPaintingSubjects, type PaintingSubject, paintingAspect } from '../materials/textures/paintingTexture';
 import type { SeededRandom } from '../shared/random';
 import { expandRect, rectAround } from '../shared/rect';
+import type { Tone } from '../types/dreamer';
 import type { PropPlacement, QuarterTurns, Vec2 } from '../types/geometry';
 import { type Side, sides, type ZoneId } from '../types/world';
 import { claimFreeSpot, isSolidAt, randomTurns, turnsToward } from './archetypes/recipes';
@@ -150,8 +151,11 @@ const zoneStyles: Record<ZoneId, ArtStyle> = {
 
 const styleOf = (context: ChunkContext): ArtStyle => zoneStyles[context.info.record.zone];
 
-/** What a piece of art takes up, and how to set it down: `half` its footprint each way before turning. */
-export type Piece = { half: Vec2; height: number; draw: (placement: PropPlacement) => void };
+/**
+ * What a piece of art takes up, and how to set it down: `half` its footprint each way before turning. `tone`
+ * is what it stirs in whoever looks at it.
+ */
+export type Piece = { half: Vec2; height: number; draw: (placement: PropPlacement) => void; tone?: Tone };
 
 /**
  * Makes a piece for a room `room` metres high, or nothing when none fits. `surface` is how high above the piece's
@@ -826,59 +830,67 @@ const animalMonumental = animalPiece({
     reach: 6.8,
 });
 
+/** A maker whose pieces stir `tone` in whoever looks at them (see `design/dreamer.ts`). */
+const toned =
+    (tone: Tone, maker: PieceMaker): PieceMaker =>
+    (...parameters) => {
+        const piece = maker(...parameters);
+        return piece && { ...piece, tone };
+    };
+
 /** The makers of each size of piece, and their odds. */
 const makers: Record<ArtScale, [PieceMaker, number][]> = {
     small: [
-        [statue, 4],
-        [bust, 3],
-        [veiled, 2],
-        [castPerson, 2.4],
-        [castMemory, 1.8],
-        [easel, 1.2],
-        [abstractForm, 2.4],
-        [animalSmall, 5],
+        [toned('wondrous', statue), 4],
+        [toned('sombre', bust), 3],
+        [toned('dreadful', veiled), 2],
+        [toned('sombre', castPerson), 2.4],
+        [toned('nostalgic', castMemory), 1.8],
+        [toned('tender', easel), 1.2],
+        [toned('wondrous', abstractForm), 2.4],
+        [toned('tender', animalSmall), 5],
     ],
     large: [
-        [heroicStatue, 3],
-        [giantHead(1.4, 2.4), 2.4],
-        [giantHand(1.8, 3), 2],
-        [abstractForm, 1.4],
-        [animalLarge, 3.4],
-        [animalPair, 1.8],
+        [toned('wondrous', heroicStatue), 3],
+        [toned('wondrous', giantHead(1.4, 2.4)), 2.4],
+        [toned('wondrous', giantHand(1.8, 3)), 2],
+        [toned('wondrous', abstractForm), 1.4],
+        [toned('wondrous', animalLarge), 3.4],
+        [toned('tender', animalPair), 1.8],
     ],
     colossal: [
-        [colossalFigure([3, 7], 2.4, 0.5), 3],
-        [giantHead(2.8, 6), 2.6],
-        [giantHand(3.2, 8), 2],
-        [toppledColossus, 1.8],
-        [buriedColossus([3, 6], 2.2), 1.8],
-        [animalColossal, 3.4],
-        [buriedAnimal([3, 6], 2.2), 1.6],
+        [toned('wondrous', colossalFigure([3, 7], 2.4, 0.5)), 3],
+        [toned('wondrous', giantHead(2.8, 6)), 2.6],
+        [toned('wondrous', giantHand(3.2, 8)), 2],
+        [toned('sombre', toppledColossus), 1.8],
+        [toned('dreadful', buriedColossus([3, 6], 2.2)), 1.8],
+        [toned('wondrous', animalColossal), 3.4],
+        [toned('dreadful', buriedAnimal([3, 6], 2.2)), 1.6],
     ],
     // As big as a building, for the open air: seen from three streets away through the haze.
     monumental: [
-        [colossalFigure([7, 12], 5.5, 0.6), 3],
-        [giantHead(7, 12), 2],
-        [giantHand(9, 16), 1.6],
-        [buriedColossus([8, 14], 6), 2],
-        [animalMonumental, 3],
-        [buriedAnimal([8, 14], 5.5), 2],
+        [toned('wondrous', colossalFigure([7, 12], 5.5, 0.6)), 3],
+        [toned('wondrous', giantHead(7, 12)), 2],
+        [toned('wondrous', giantHand(9, 16)), 1.6],
+        [toned('dreadful', buriedColossus([8, 14], 6)), 2],
+        [toned('wondrous', animalMonumental), 3],
+        [toned('dreadful', buriedAnimal([8, 14], 5.5)), 2],
     ],
 };
 
 /** Pieces an archetype may ask for by name. */
 const namedMakers = {
-    statue,
-    bust,
-    veiled,
-    castPerson,
-    castMemory,
-    easel,
-    abstractForm,
-    heroicStatue,
-    animal: animalAny,
-    animalPair,
-    buriedBeast: buriedAnimal([1.2, 3], 0.9),
+    statue: toned('wondrous', statue),
+    bust: toned('sombre', bust),
+    veiled: toned('dreadful', veiled),
+    castPerson: toned('sombre', castPerson),
+    castMemory: toned('nostalgic', castMemory),
+    easel: toned('tender', easel),
+    abstractForm: toned('wondrous', abstractForm),
+    heroicStatue: toned('wondrous', heroicStatue),
+    animal: toned('tender', animalAny),
+    animalPair: toned('tender', animalPair),
+    buriedBeast: toned('dreadful', buriedAnimal([1.2, 3], 0.9)),
 } satisfies Record<string, PieceMaker>;
 
 export type PieceKind = keyof typeof namedMakers;
@@ -937,7 +949,7 @@ export const placePiece = (
     const square = Math.abs(piece.half[0] - piece.half[1]) < 0.05;
     if (context.isOutdoor) context.flatten(expandRect(rectAround(position, half[0], half[1]), 0.4));
     piece.draw({ position, turns: square ? facing : turns, elevation: options.elevation });
-    context.addSight(position, Math.max(...piece.half));
+    context.addSight(position, Math.max(...piece.half), piece.tone);
     return true;
 };
 
@@ -1283,6 +1295,59 @@ export const paintingSubjects: readonly PaintingSubject[] = [
     'crowd',
 ];
 
+/** What each subject of a painting stirs in whoever stands before it (see `design/dreamer.ts`). */
+const paintingTones = {
+    portrait: 'sombre',
+    shore: 'nostalgic',
+    window: 'nostalgic',
+    house: 'nostalgic',
+    horse: 'tender',
+    table: 'nostalgic',
+    crowd: 'sombre',
+    vanitas: 'sombre',
+    seaStorm: 'dreadful',
+    mythology: 'wondrous',
+    courtGroup: 'wondrous',
+    goldPanel: 'wondrous',
+    pastoral: 'tender',
+    battle: 'dreadful',
+    blackFigures: 'dreadful',
+    winterSkaters: 'nostalgic',
+    nightCity: 'sombre',
+    baroque: 'wondrous',
+    panelScene: 'wondrous',
+    corridor: 'sombre',
+    stairs: 'wondrous',
+    moon: 'wondrous',
+    pool: 'tender',
+    draped: 'dreadful',
+    floatingRock: 'wondrous',
+    hiddenFace: 'dreadful',
+    giantFruit: 'wondrous',
+    arcadedPiazza: 'sombre',
+    loneDoor: 'sombre',
+    dayNight: 'wondrous',
+    cloudRoom: 'tender',
+    chessPlain: 'wondrous',
+    jungleFigure: 'wondrous',
+    stripedHorse: 'wondrous',
+    melons: 'tender',
+    colourField: 'wondrous',
+    stripes: 'wondrous',
+    squares: 'wondrous',
+    monochrome: 'sombre',
+    gesture: 'wondrous',
+    gridBlocks: 'wondrous',
+    targets: 'wondrous',
+    opWaves: 'wondrous',
+    facets: 'wondrous',
+    floatingShapes: 'tender',
+    pours: 'wondrous',
+    dots: 'tender',
+    chevrons: 'wondrous',
+    biomorphs: 'wondrous',
+} as const satisfies Record<PaintingSubject, Tone>;
+
 /** What a gallery hangs of dreams painted plainly: stairs, a moon too near, a giant fruit, a door alone in a plain. */
 export const surrealSubjects: readonly PaintingSubject[] = [
     'moon',
@@ -1360,7 +1425,7 @@ export const hangPainting = (
 
     const [x, , z] = wallFacePoint(side, along, 0, options.turned ? 0.07 : 0.004);
     const turns = turnsToward(options.turned ? [-nx, -nz] : [nx, nz]);
-    if (!options.turned) context.addSight([x, z], options.width / 2);
+    if (!options.turned) context.addSight([x, z], options.width / 2, paintingTones[options.subject]);
     context.withFrame({ position: [x, z], turns, elevation: 0 }, () => {
         drawPainting(context.mesh, options.subject, options.width, bottom, frame, options.variant);
     });

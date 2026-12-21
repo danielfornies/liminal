@@ -121,8 +121,29 @@ export class DoorSystem {
     onEvent?: (event: DoorEvent) => void;
     private readonly states = new Map<string, DoorState>();
 
-    /** @param saved The save's record of doors moved by hand, by key: how open each was left. */
-    constructor(private readonly saved: Record<string, number>) {}
+    /**
+     * @param saved The save's record of doors moved by hand, by key: how open each was left.
+     * @param locked The save's record of doors that will not open, by key.
+     */
+    constructor(
+        private readonly saved: Record<string, number>,
+        private readonly locked: string[] = [],
+    ) {}
+
+    /** Whether a door will not open. */
+    isLocked(door: Door): boolean {
+        return this.locked.includes(door.key);
+    }
+
+    /** Keeps the door with this key from opening again, until {@link unlockAll}. */
+    lock(key: string): void {
+        if (!this.locked.includes(key)) this.locked.push(key);
+    }
+
+    /** Lets every locked door open again. */
+    unlockAll(): void {
+        this.locked.length = 0;
+    }
 
     /** How open a door stands, from 0 (shut) to 1 (fully open). */
     openness(door: Door): number {
@@ -140,9 +161,16 @@ export class DoorSystem {
         this.states.set(key, { openness: 0, target: 0 });
     }
 
-    /** Opens a door that is shut or closing, closes one that is open or opening. */
+    /**
+     * Opens a door that is shut or closing, closes one that is open or opening. A locked door only
+     * rattles in its frame: heard as the latch catching, and staying shut.
+     */
     toggle(door: Door): void {
         const state = this.stateOf(door);
+        if (state.target <= 0.5 && this.isLocked(door)) {
+            this.onEvent?.({ door, kind: 'shut' });
+            return;
+        }
         state.target = state.target > 0.5 ? 0 : 1;
         this.saved[door.key] = state.target;
         this.onEvent?.({ door, kind: state.target > 0 ? 'open' : 'close' });

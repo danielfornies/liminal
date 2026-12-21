@@ -87,6 +87,26 @@ describe('DoorSystem', () => {
         expect(saved[open.key]).toBe(0);
     });
 
+    test('a locked door only rattles in its frame, until every lock is let go', () => {
+        const locked: string[] = [];
+        const system = new DoorSystem({}, locked);
+        const shut = door();
+        const events: string[] = [];
+        system.onEvent = ({ kind }) => events.push(kind);
+        system.lock(shut.key);
+        expect(locked).toEqual([shut.key]);
+        system.toggle(shut);
+        run(system, [shut], 2);
+        expect(system.openness(shut)).toBe(0);
+        expect(events).toEqual(['shut']);
+
+        system.unlockAll();
+        expect(locked).toEqual([]);
+        system.toggle(shut);
+        run(system, [shut], 2);
+        expect(system.openness(shut)).toBe(1);
+    });
+
     test('opens a shut door over its swing, remembers it, and closes it again', () => {
         const saved: Record<string, number> = {};
         const system = new DoorSystem(saved);
@@ -184,6 +204,33 @@ describe('DoorSystem', () => {
     test('a save keeps only sensible door states', () => {
         const save = parseSave({ chunks: {}, edges: {}, doors: { a: 1, b: 0.2, c: 4, d: 'open' } });
         expect(save.doors).toEqual({ a: 1, b: 0.2 });
+        expect(parseSave({ chunks: {}, edges: {}, locked: ['h:1:2', 3] }).locked).toEqual(['h:1:2']);
+    });
+
+    test('a door locks only where the rooms either side of it still meet another way', () => {
+        const layout = new WorldLayout(31, emptySave());
+        const bedroomDoor = sides
+            .map((side) => layout.edgesOf({ x: 0, z: 0 })[side])
+            .find((edge) => edge.shape.kind === 'door');
+        expect(bedroomDoor).toBeDefined();
+        expect(layout.meetsWithout(bedroomDoor?.key ?? '', [])).toBe(false);
+
+        const around = Array.from({ length: 49 }, (_, index) => ({ x: (index % 7) - 3, z: Math.floor(index / 7) - 3 }));
+        const openings = [
+            ...new Set(
+                around.flatMap((chunk) =>
+                    sides.map((side) => layout.edgesOf(chunk)[side]).filter(({ shape }) => shape.kind !== 'wall'),
+                ),
+            ),
+        ].map(({ key }) => key);
+        const spare = openings.filter((key) => layout.meetsWithout(key, []));
+        expect(spare.length).toBeGreaterThan(0);
+        expect(
+            layout.meetsWithout(
+                spare[0],
+                openings.filter((key) => key !== spare[0]),
+            ),
+        ).toBe(false);
     });
 });
 

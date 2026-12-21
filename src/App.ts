@@ -8,6 +8,7 @@ import { airLayer, reflectiveLayer, standInLayer, weatherLayer } from './constru
 import { wallFacePoint } from './construction/edgeFrame';
 import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
+import { dreamerConfig, fade, fleeingOf, freshDreamer } from './design/dreamer';
 import { moodOf } from './design/moods';
 import { musicMoments } from './design/music';
 import { beatPlaceOf } from './design/nightlifeBeat';
@@ -53,6 +54,7 @@ import { WeatherRig } from './rendering/weather/WeatherRig';
 import { dampFactor } from './shared/math';
 import { hash, randomSeed, SeededRandom, seedFromText } from './shared/random';
 import type { Door } from './types/doors';
+import type { Dreamer } from './types/dreamer';
 import type { Vec2, Vec3 } from './types/geometry';
 import type { Hang } from './types/lights';
 import type { EmitterKind, SoundEmitter } from './types/samples';
@@ -69,6 +71,7 @@ import { Toast } from './ui/Toast';
 import { ChunkStreamer } from './world/ChunkStreamer';
 import { chunkAt, chunkKey, edgeKey } from './world/chunkKeys';
 import { type DoorEvent, DoorSystem, doorSeconds } from './world/DoorSystem';
+import { Gaze } from './world/Gaze';
 import { KnockingDoors } from './world/Knocking';
 import {
     type AimedSeat,
@@ -209,8 +212,12 @@ export class App {
     private uneaseEffects: UneaseEffects = { power: 1, dread: 0 };
     /** A figure seen at the edge of sight in one of them. */
     private readonly glimpse: Glimpse;
-    /** The dead ends' doors that knock as the player walks by, and what the dream remembers of the answers. */
+    /** The dead ends' doors that knock as the player walks by. */
     private readonly knocking: KnockingDoors;
+    /** What the dream remembers of how it is walked, which leans the places not yet built. */
+    private readonly dreamer: Dreamer;
+    /** What holds the player's eye, and for how long. */
+    private readonly gaze = new Gaze((from, to) => this.inSight(from, to));
     private quality: QualityLevel;
     private resolution: ResolutionLevel;
     private seconds = 0;
@@ -253,7 +260,8 @@ export class App {
             options.overrides,
         );
         this.layout.save.doors ??= {};
-        this.doors = new DoorSystem(this.layout.save.doors);
+        this.dreamer = this.layout.save.dreamer ??= freshDreamer();
+        this.doors = new DoorSystem(this.layout.save.doors, (this.layout.save.locked ??= []));
         this.doors.onEvent = (event) => this.hearDoor(event);
         this.library = new MaterialLibrary(this.shared, this.renderer.getMaxAnisotropy(), preset.textureDetail);
         this.streamer = new ChunkStreamer(
@@ -365,7 +373,7 @@ export class App {
                 hush: (level, seconds) => this.audio.hush(level, seconds),
                 step: (surface, intensity, echo) =>
                     this.audio.footstep(surface, intensity, { echo, wetness: this.player.feetWetness }),
-                shutDoorBehind: () => this.shutDoorBehind(),
+                shutDoorBehind: (lock) => this.shutDoorBehind(lock),
                 glimpse: () => this.placeGlimpse(),
             },
             // Moments tried out, or played in a preview, leave the world's count alone.
@@ -373,10 +381,9 @@ export class App {
         );
     }
 
-    /** The knocking at the dead ends' doors, heard where each door stands. A preview remembers no answer. */
+    /** The knocking at the dead ends' doors, heard where each door stands. */
     private createKnocking(): KnockingDoors {
-        const dreamer = this.previewing ? { knocks: [] } : (this.layout.save.dreamer ??= { knocks: [] });
-        return new KnockingDoors(this.layout.seed, dreamer, {
+        return new KnockingDoors(this.layout.seed, this.dreamer, {
             knock: (at, level) => {
                 const heard = this.placeSound(at);
                 this.audio.knockAtDoor({ ...heard, level: heard.level * level });
@@ -634,6 +641,7 @@ export class App {
         this.feelUneasy(deltaSeconds, here, record, strangeness);
         const nearbyDoors = this.streamer.around(focus).flatMap((chunk) => chunk.doors);
         this.knocking.update(deltaSeconds, focus, nearbyDoors, this.outInTheDream);
+        this.watchDreamer(deltaSeconds, focus);
         this.wade(deltaSeconds);
         // Paused, nothing is breathed; with the head under water the breath is held.
         const breathing = this.input.locked && !this.player.isUnderwater;
@@ -1089,7 +1097,7 @@ export class App {
     /** Plays a door's sound from where it stands relative to the player. */
     private hearDoor({ door, kind }: DoorEvent): void {
         this.audio.door(door.style, door.motion, kind, this.placeSound(door.center), doorSeconds(door));
-        if (kind === 'open') this.knocking.opened(door);
+        if (kind === 'open' && this.knocking.opened(door)) this.doors.unlockAll();
     }
 
     /**
@@ -1205,6 +1213,7 @@ export class App {
             active: this.outInTheDream,
             moving: this.player.speed > 0.4,
             yaw: this.player.yaw,
+            fleeing: fleeingOf(this.dreamer),
         });
         this.glimpse.update(deltaSeconds, this.camera);
     }
@@ -1221,6 +1230,35 @@ export class App {
         );
     }
 
+    /**
+     * Remembers how the dream is walked, out in it: running, standing or sitting still, and what holds the
+     * eye among the sights of the chunks around.
+     */
+    private watchDreamer(deltaSeconds: number, focus: Vec2): void {
+        if (!this.outInTheDream) return;
+
+        fade(this.dreamer, deltaSeconds);
+        const { speed } = this.player;
+        if (this.repose || speed < dreamerConfig.lingeringSpeed) this.dreamer.lingering += deltaSeconds;
+        else if (speed > dreamerConfig.rushingSpeed) this.dreamer.rushing += deltaSeconds;
+        const { position, rotation } = this.camera;
+        const sights = this.streamer.around(focus).flatMap((chunk) => chunk.sights);
+        const look = { eye: [position.x, position.z] satisfies Vec2, yaw: rotation.y, pitch: rotation.x };
+        const tone = this.gaze.update(deltaSeconds, look, sights);
+        if (tone) this.dreamer.looked[tone] = (this.dreamer.looked[tone] ?? 0) + deltaSeconds;
+    }
+
+    /** Whether nothing solid stands, at eye height, between two points on the floor plane, short of the second. */
+    private inSight(from: Vec2, to: Vec2): boolean {
+        const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+        const steps = Math.floor((length - 1) / 0.5);
+        const points = Array.from({ length: Math.max(0, steps) }, (_, index): Vec2 => {
+            const along = ((index + 1) * 0.5) / length;
+            return [from[0] + (to[0] - from[0]) * along, from[1] + (to[1] - from[1]) * along];
+        });
+        return !this.physics.isAnyBlocked(points, this.player.position.y + 1.2, 0.5);
+    }
+
     /** How much light a lamp at `position` gives in an uneasy moment: those near the player fail first. */
     private powerAt([x, y, z]: Vec3): number {
         const { power } = this.uneaseEffects;
@@ -1231,8 +1269,11 @@ export class App {
         return 1 - (1 - power) * reach;
     }
 
-    /** Swings shut an open door behind the player and out of sight, as if someone had closed it. */
-    private shutDoorBehind(): boolean {
+    /**
+     * Swings shut an open door behind the player and out of sight, as if someone had closed it. `lock`ing,
+     * it stays shut, if it stands between two chunks that still meet another way and is no dead end's door.
+     */
+    private shutDoorBehind(lock: boolean): boolean {
         const { x, z } = this.player.position;
         const forward: Vec2 = [-Math.sin(this.player.yaw), -Math.cos(this.player.yaw)];
         const behind = this.streamer
@@ -1247,7 +1288,13 @@ export class App {
             .filter(({ distance, facing }) => distance > 3 && distance < 15 && facing < -0.15)
             .sort((a, b) => a.distance - b.distance);
         if (!behind.length) return false;
-        this.doors.toggle(behind[0].door);
+
+        const { door } = behind[0];
+        this.doors.toggle(door);
+        const betweenChunks = /^[hv]:/.test(door.key);
+        const locked = this.layout.save.locked ?? [];
+        if (lock && betweenChunks && !this.layout.isDeadEndDoor(door.key) && this.layout.meetsWithout(door.key, locked))
+            this.doors.lock(door.key);
         return true;
     }
 

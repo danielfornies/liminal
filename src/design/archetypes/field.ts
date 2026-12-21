@@ -295,7 +295,7 @@ const monument: Archetype = {
             context.flatten(footprint);
             context.placement.reserve(footprint);
             piece.draw({ position: middle, turns });
-            context.addSight(middle, Math.max(...piece.half));
+            context.addSight(middle, Math.max(...piece.half), piece.tone);
         }
         const path = frame.rect([0, size], [pathAcross - 0.7, pathAcross + 0.7]);
         context.flatten(path);

@@ -1,4 +1,5 @@
 import type { StepEcho, UneasySound } from '../audio/AudioEngine';
+import { dreamerConfig } from '../design/dreamer';
 import { type UneaseKind, uneaseConfig, uneaseKinds } from '../design/unease';
 import { clamp, smoothstep } from '../shared/math';
 import type { Mood } from '../types/moods';
@@ -18,6 +19,8 @@ export type UneaseState = {
     active: boolean;
     moving: boolean;
     yaw: number;
+    /** How hard the dreamer is fleeing (see `fleeingOf`): doors shut behind them the more often, and lock. */
+    fleeing: number;
 };
 
 /**
@@ -33,8 +36,11 @@ export type UneaseHooks = {
     hush: (level: number, seconds: number) => void;
     /** Someone else's step on `surface`, after the player's. */
     step: (surface: FootstepSurface, intensity: number, echo: StepEcho) => void;
-    /** Swings shut an open door behind the player, out of sight; false where there is none. */
-    shutDoorBehind: () => boolean;
+    /**
+     * Swings shut an open door behind the player, out of sight, and, `lock`ing, keeps it shut where that
+     * leaves every way on open; false where there is none.
+     */
+    shutDoorBehind: (lock: boolean) => boolean;
     /** Stands a figure at the edge of sight, gone when looked at; false where there is no room for one. */
     glimpse: () => boolean;
 };
@@ -137,7 +143,9 @@ export class Unease {
 
     /** Starts a moment fit for where the player is, if one will play there. */
     private begin(state: UneaseState): void {
-        const weights: Partial<Record<UneaseKind, number>> = this.only ? { [this.only]: 1 } : this.fitting(state.mood);
+        const weights: Partial<Record<UneaseKind, number>> = this.only
+            ? { [this.only]: 1 }
+            : this.fitting(state.mood, state.fleeing);
         if (!state.moving) weights.follower = 0;
         for (let attempt = 0; attempt < 3; attempt++) {
             const kind = pick(weights);
@@ -156,14 +164,18 @@ export class Unease {
         this.nextAllowed = this.played + 5;
     }
 
-    /** The odds of each kind of moment in a place of `mood`, leaving out those played as often as they may. */
-    private fitting(mood: Mood): Partial<Record<UneaseKind, number>> {
+    /**
+     * The odds of each kind of moment in a place of `mood`, leaving out those played as often as they may.
+     * The harder the dreamer flees, the likelier a door shuts behind them.
+     */
+    private fitting(mood: Mood, fleeing: number): Partial<Record<UneaseKind, number>> {
         const weights: Partial<Record<UneaseKind, number>> = {};
         for (const kind of uneaseKinds) {
             const { weight, moods, times } = uneaseConfig.kinds[kind];
             const spent = times !== undefined && (this.counts[kind] ?? 0) >= times;
             weights[kind] = moods.includes(mood) && !spent ? weight : 0;
         }
+        weights.doorShut = (weights.doorShut ?? 0) * (1 + fleeing * dreamerConfig.fleeing.doorShut);
         return weights;
     }
 
@@ -179,7 +191,9 @@ export class Unease {
             case 'swell':
                 return swelling(hooks);
             case 'doorShut':
-                return hooks.shutDoorBehind() ? lingering(kind, 6, 0.3) : undefined;
+                return hooks.shutDoorBehind(state.fleeing >= dreamerConfig.fleeing.locksFrom)
+                    ? lingering(kind, 6, 0.3)
+                    : undefined;
             case 'glimpse':
                 return hooks.glimpse() ? lingering(kind, 5, 0.25) : undefined;
             case 'runner':

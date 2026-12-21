@@ -81,6 +81,16 @@ export class Placement {
         return true;
     }
 
+    /** How many rects have been taken so far: where to read {@link takenSince} from. */
+    get taken(): number {
+        return this.claimed.length;
+    }
+
+    /** The rects taken since `taken` stood at `count`. */
+    takenSince(count: number): readonly Rect[] {
+        return this.claimed.slice(count);
+    }
+
     /** Takes `rect` unconditionally, for structure that was decided before furniture. */
     reserve(rect: Rect): void {
         this.claimed.push(rect);

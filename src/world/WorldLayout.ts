@@ -10,6 +10,7 @@ import {
 } from '../design/archetypes';
 import type { Archetype } from '../design/archetypes/archetype';
 import { curatedWorld } from '../design/curated';
+import { freshDreamer, leaningOf } from '../design/dreamer';
 import { elevationConfig, isLand, landHeight, proceduralElevation } from '../design/elevation';
 import { finishedZone, finishOf } from '../design/finishes';
 import {
@@ -23,7 +24,7 @@ import {
     placeOf,
     useJourneyEdition,
 } from '../design/journey';
-import { moodConfig, moodedOdds, roomMood, wingMood } from '../design/moods';
+import { dreamtWingMood, moodConfig, moodedOdds, roomMood, sameWing, wingMood } from '../design/moods';
 import { type Dream, defaultDream, useDream } from '../design/presets';
 import { chunkStrangeness } from '../design/strangeness';
 import { backOntoBlock, streetEdgeOdds, streetOdds } from '../design/streetGrid';
@@ -223,6 +224,34 @@ export class WorldLayout {
         if (this.overrides.zone || this.overrides.archetype || this.plan) return undefined;
         if (this.save.exit && !this.save.journey) return undefined;
         return journeyPlan(this.seed);
+    }
+
+    /**
+     * Whether the two rooms either side of edge `key` still meet another way, within `reach` chunks, with
+     * it and the edges `closed` shut: then shutting it for good keeps every room, and the exit, within reach.
+     * Every room joins each of its openings to every other, so the way between their edges is all there is to find.
+     */
+    meetsWithout(key: string, closed: readonly string[], reach = 5): boolean {
+        const [from, to] = chunksOfEdge(key);
+        const shut = new Set([key, ...closed]);
+        const seen = new Set([chunkKey(from)]);
+        const queue = [from];
+        return this.memoised(() => {
+            for (const chunk of queue) {
+                if (chunk.x === to.x && chunk.z === to.z) return true;
+
+                for (const side of sides) {
+                    const neighbor = neighborOf(chunk, side);
+                    const edge = edgeKey(chunk, side);
+                    const far = Math.max(Math.abs(neighbor.x - from.x), Math.abs(neighbor.z - from.z)) > reach;
+                    if (far || seen.has(chunkKey(neighbor)) || shut.has(edge) || this.edge(edge).kind === 'wall')
+                        continue;
+                    seen.add(chunkKey(neighbor));
+                    queue.push(neighbor);
+                }
+            }
+            return false;
+        });
     }
 
     /** Whether the edge is the door of one of the journey's dead ends. */
@@ -951,12 +980,14 @@ export class WorldLayout {
         const random = new SeededRandom(hash(this.seed, coordinates.x, coordinates.z, 'archetype'));
         const plan = this.journey;
         const deadEnd = planned?.deadEnd ?? (!!plan && placeOf(plan, coordinates)?.terminus === true);
-        const wing = overrides.mood ?? wingMood(this.seed, coordinates, zone, deadEnd);
-        const odds = this.archetypeOdds(coordinates, zone, elevation, wing);
+        const ruledWing = overrides.mood ?? wingMood(this.seed, coordinates, zone, deadEnd);
+        const odds = this.archetypeOdds(coordinates, zone, elevation, ruledWing);
+        const roomOdds = deadEnd ? rarestFirst(roomForOddities(odds)) : odds;
         const finish = planned?.finish ?? finishOf(this.seed, coordinates, zone);
-        const archetype =
-            planned?.archetype ??
-            random.weighted(moodedOdds(deadEnd ? rarestFirst(roomForOddities(odds)) : odds, wing));
+        const ruled = planned?.archetype ?? random.weighted(moodedOdds(roomOdds, ruledWing));
+        const wing =
+            overrides.zone || overrides.mood || planned ? ruledWing : this.dreamtWing(coordinates, zone, deadEnd);
+        const archetype = wing === ruledWing ? ruled : this.dreamtRoom(coordinates, zone, roomOdds, ruled, wing);
         return {
             zone,
             archetype,
@@ -966,6 +997,45 @@ export class WorldLayout {
             ...(finish ? { finish } : {}),
             mood: overrides.mood ?? planned?.mood ?? roomMood(archetype, wing),
         };
+    }
+
+    /**
+     * The mood of a new chunk's wing, turned by how the dream has been walked (`dreamtWingMood`). A wing
+     * keeps one mood: where a room of the same wing and zone is already built beside it, its mood, unless
+     * that room brought a mood of its own.
+     */
+    private dreamtWing(coordinates: ChunkCoordinates, zone: ZoneId, deadEnd: boolean): Mood {
+        for (const side of sides) {
+            const neighbor = neighborOf(coordinates, side);
+            const built = this.save.chunks[chunkKey(neighbor)];
+            if (
+                built?.mood &&
+                built.zone === zone &&
+                built.deadEnd === (deadEnd || undefined) &&
+                !moodConfig.rooms[built.archetype] &&
+                sameWing(this.seed, coordinates, neighbor)
+            )
+                return built.mood;
+        }
+        return dreamtWingMood(this.seed, coordinates, zone, deadEnd, leaningOf(this.save.dreamer ?? freshDreamer()));
+    }
+
+    /**
+     * The room of a new chunk in a wing whose mood the dreamer turned: drawn again for that mood, but only
+     * among the rooms the rules could have built there that climb and descend as `ruled` does, so every
+     * edge, and so every way through, stays as the journey planned it.
+     */
+    private dreamtRoom(
+        coordinates: ChunkCoordinates,
+        zone: ZoneId,
+        odds: Partial<Record<ArchetypeId, number>>,
+        ruled: ArchetypeId,
+        mood: Mood,
+    ): ArchetypeId {
+        const reach = (id: ArchetypeId) => `${climbsIn(id, zone)} ${archetypes[id].descender?.drops.join(' ') ?? ''}`;
+        const alike = Object.fromEntries(typedEntries(odds).filter(([id]) => reach(id) === reach(ruled)));
+        const random = new SeededRandom(hash(this.seed, coordinates.x, coordinates.z, 'dreamt archetype'));
+        return random.weighted(moodedOdds(alike, mood));
     }
 
     /**

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { freshDreamer } from '../../design/dreamer';
 import { insistenceOf, knockConfig, knocksAt } from '../../design/knocking';
 import type { Door } from '../../types/doors';
 import type { Dreamer, KnockAnswer } from '../../types/dreamer';
@@ -31,6 +32,7 @@ const keyWhere = (knocks: boolean, insistence = 0): string => {
 };
 
 const dreamerOf = (...answers: KnockAnswer[]): Dreamer => ({
+    ...freshDreamer(),
     knocks: answers.map((answer, index) => ({ door: `v:${index}:0`, answer })),
 });
 
@@ -111,7 +113,7 @@ describe('knocking doors', () => {
         stand(paused.doors, [0, 5], [door], 30, false);
         expect(paused.knocks).toHaveLength(0);
 
-        const answered = listen({ knocks: [{ door: door.key, answer: 'passed' }] });
+        const answered = listen({ ...freshDreamer(), knocks: [{ door: door.key, answer: 'passed' }] });
         stand(answered.doors, [0, 5], [door], 30);
         expect(answered.knocks).toHaveLength(0);
     });

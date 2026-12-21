@@ -407,7 +407,7 @@ const placeInWater = (
     if (!position) return false;
 
     piece.draw({ position, turns: randomTurns(random), elevation: water.height });
-    context.addSight(position, Math.max(...piece.half));
+    context.addSight(position, Math.max(...piece.half), piece.tone);
     return true;
 };
 

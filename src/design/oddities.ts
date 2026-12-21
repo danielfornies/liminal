@@ -89,6 +89,7 @@ import { lerp } from '../shared/math';
 import { typedKeys } from '../shared/objects';
 import { hash, SeededRandom } from '../shared/random';
 import { expandRect, rectArea, rectAround, rectContains, rectOf, rectsOverlap } from '../shared/rect';
+import type { Tone } from '../types/dreamer';
 import type { PropPlacement, PropPose, QuarterTurns, Rect, Vec2 } from '../types/geometry';
 import { type FloorRegion, type Side, sides, type ZoneId } from '../types/world';
 import { regionContains } from '../world/WorldPhysics';
@@ -1709,6 +1710,70 @@ const oddities = {
 
 export type OddityId = keyof typeof oddities;
 
+/** What each oddity stirs in whoever stops to look at it (see `design/dreamer.ts`). */
+const oddityTones = {
+    strayObject: 'wondrous',
+    invertedRoom: 'wondrous',
+    doorToNowhere: 'sombre',
+    stairToNowhere: 'sombre',
+    floatingThing: 'wondrous',
+    impossibleSky: 'tender',
+    tinyDoor: 'wondrous',
+    falseDoor: 'dreadful',
+    audience: 'dreadful',
+    curtain: 'dreadful',
+    drift: 'sombre',
+    misplacedPool: 'tender',
+    wrongScale: 'wondrous',
+    strayChandelier: 'wondrous',
+    endlessCable: 'dreadful',
+    sculpture: 'wondrous',
+    colossus: 'wondrous',
+    tableau: 'nostalgic',
+    paintings: 'sombre',
+    strayAnimal: 'wondrous',
+    herd: 'wondrous',
+    chimera: 'dreadful',
+    wrongScaleAnimal: 'wondrous',
+    animalAudience: 'wondrous',
+    beastInFloor: 'dreadful',
+    throughTheWall: 'dreadful',
+    drownedAnimals: 'sombre',
+    emptyPlinths: 'sombre',
+    strangeForm: 'wondrous',
+    hallOfStatues: 'wondrous',
+    mirrorStatue: 'sombre',
+    easels: 'sombre',
+    birdMobile: 'tender',
+    stackedAnimals: 'wondrous',
+    veiledBeast: 'dreadful',
+    mourningPet: 'tender',
+} as const satisfies Record<OddityId, Tone>;
+
+/**
+ * Gives what an oddity just let in a tone: the sights it marked that have none take `tone`. Where it marked
+ * none, the floor it took becomes a strange sight, worth looking at though no seat turns to it, and where it
+ * took no floor, as a sky indoors or things adrift in a pool, the middle of the room does.
+ */
+const markSight = (context: ChunkContext, tone: Tone, before: { sights: number; strange: number; taken: number }) => {
+    const marked = [...context.sights.slice(before.sights), ...context.strangeSights.slice(before.strange)];
+    for (const sight of marked) sight.tone ??= tone;
+    if (marked.length) return;
+
+    const taken = context.placement.takenSince(before.taken);
+    if (!taken.length) {
+        context.strangeSights.push({ position: [context.size / 2, context.size / 2], radius: 2, tone });
+        return;
+    }
+    const [x0, z0] = [Math.min(...taken.map((rect) => rect.x0)), Math.min(...taken.map((rect) => rect.z0))];
+    const [x1, z1] = [Math.max(...taken.map((rect) => rect.x1)), Math.max(...taken.map((rect) => rect.z1))];
+    context.strangeSights.push({
+        position: [(x0 + x1) / 2, (z0 + z1) / 2],
+        radius: Math.max(x1 - x0, z1 - z0) / 2,
+        tone,
+    });
+};
+
 export const oddityIds = typedKeys(oddities);
 
 /** How strange the wing around a chunk is, from 0 (plausible) to 1 (fraying), by slow noise over the world. */
@@ -1739,7 +1804,15 @@ const tryOddities = (
         if (!Object.values(weights).some((weight) => (weight ?? 0) > 0)) return;
 
         const id = random.weighted(weights);
-        if (oddities[id].place(context, random)) placed.push(id);
+        const before = {
+            sights: context.sights.length,
+            strange: context.strangeSights.length,
+            taken: context.placement.taken,
+        };
+        if (oddities[id].place(context, random)) {
+            placed.push(id);
+            markSight(context, oddityTones[id], before);
+        }
         weights[id] = 0;
     }
 };

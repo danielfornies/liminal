@@ -169,7 +169,7 @@ const showOnPlinth = (context: ChunkContext, position: Vec2): void => {
     if (!piece || Math.max(...piece.half) > 2.1) return;
 
     piece.draw({ position, turns: 0, elevation: height });
-    context.addSight(position, Math.max(...piece.half));
+    context.addSight(position, Math.max(...piece.half), piece.tone);
 };
 
 /**

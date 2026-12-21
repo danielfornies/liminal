@@ -11,6 +11,7 @@ import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
 import { offsetRect, rectArea, rectCenter, rectContains, rectsOverlap } from '../shared/rect';
 import type { Beam, ChunkContents, ChunkInfo, ExitPortal } from '../types/chunk';
 import type { Door } from '../types/doors';
+import type { Sight, Tone } from '../types/dreamer';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
 import { type Hang, type LightBehavior, type Spot, steadyLight } from '../types/lights';
 import type { EmitterKind, SoundEmitter } from '../types/samples';
@@ -109,11 +110,8 @@ const offsetCollider = (collider: Collider, origin: Vec2): Collider => {
     }
 };
 
-/** Something in a room worth sitting down to look at, such as a statue or a painting, in chunk coordinates. */
 /** Zones the dream never reaches into: the bedroom and the house you wake in. */
 const homeZones: ReadonlySet<string> = new Set(['bedroom', 'realBedroom', 'house']);
-
-export type Sight = { position: Vec2; radius: number };
 
 export type SeatOptions = {
     /** How far along the seat, either side of its middle, one can sit: half a bench's length. */
@@ -280,6 +278,8 @@ export class ChunkContext {
     readonly surfaces: Surface[] = [];
     /** What the room holds worth looking at, for seats to face. */
     readonly sights: Sight[] = [];
+    /** Strange things worth a look that no seat turns to, in chunk coordinates. */
+    readonly strangeSights: Sight[] = [];
 
     private readonly flatAreas: Rect[] = [];
     /**
@@ -794,9 +794,13 @@ export class ChunkContext {
         this.emitters.push({ kind, position: this.mesh.toChunk(position) });
     }
 
-    /** Marks something worth looking at, `radius` across, at `position` in the current frame. */
-    addSight(position: Vec2, radius: number): void {
-        this.sights.push({ position: this.toChunkPoint(position), radius: radius * this.mesh.frameScale });
+    /** Marks something worth looking at, `radius` across, at `position` in the current frame, stirring `tone`. */
+    addSight(position: Vec2, radius: number, tone?: Tone): void {
+        this.sights.push({
+            position: this.toChunkPoint(position),
+            radius: radius * this.mesh.frameScale,
+            ...(tone ? { tone } : {}),
+        });
     }
 
     /** The lights put up so far, in chunk coordinates. */
@@ -1189,6 +1193,10 @@ export class ChunkContext {
                 to: offsetPoint(rail.to, origin),
                 floor: rail.floor + elevation,
                 top: rail.top + elevation,
+            })),
+            sights: [...this.sights, ...this.strangeSights].map((sight) => ({
+                ...sight,
+                position: offsetPoint(sight.position, origin),
             })),
             emitters: groupStatues(this.emitters).map((emitter) => ({
                 ...emitter,

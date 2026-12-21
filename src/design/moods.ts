@@ -1,12 +1,13 @@
 import { clamp } from '../shared/math';
 import { typedEntries } from '../shared/objects';
-import { hash, SeededRandom } from '../shared/random';
+import { hash, hashUnit, SeededRandom } from '../shared/random';
 import type { Mood } from '../types/moods';
 import { type MusicMood, moodAxes } from '../types/music';
 import type { WeatherState } from '../types/weather';
 import type { ChunkCoordinates, ChunkRecord, ZoneId } from '../types/world';
 import { voronoiCell } from '../world/zoneMap';
 import type { ArchetypeId } from './archetypes';
+import { type Leaning, leanedOdds } from './dreamer';
 import { elevationConfig } from './elevation';
 import { strangenessAt } from './strangeness';
 import { worldConfig } from './worldConfig';
@@ -527,12 +528,47 @@ const moodOdds = (zone: ZoneId, strangeness: number, deadEnd: boolean): Partial<
  * (see `elevation.ts`), so a whole stretch of rooms feels one way. The last room of a dead end draws again,
  * leaning darker.
  */
-export const wingMood = (seed: number, { x, z }: ChunkCoordinates, zone: ZoneId, deadEnd: boolean): Mood => {
-    const { cell, point } = voronoiCell(x + 0.5, z + 0.5, elevationConfig.wingCellSize, hash(seed, 'wings'));
-    const size = worldConfig.chunkSize;
-    const strangeness = strangenessAt(seed, [point.x * size, point.z * size]);
+export const wingMood = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId, deadEnd: boolean): Mood => {
+    const { cell, strangeness } = wingOf(seed, coordinates);
     const random = new SeededRandom(hash(seed, 'mood', zone, cell.x, cell.z, deadEnd ? 'deadEnd' : ''));
     return random.weighted(moodOdds(zone, strangeness, deadEnd));
+};
+
+/** The wing a chunk lies in, by its cell, and how strange the world is at the wing's heart. */
+const wingOf = (seed: number, { x, z }: ChunkCoordinates) => {
+    const { cell, point } = voronoiCell(x + 0.5, z + 0.5, elevationConfig.wingCellSize, hash(seed, 'wings'));
+    const size = worldConfig.chunkSize;
+    return { cell, strangeness: strangenessAt(seed, [point.x * size, point.z * size]) };
+};
+
+/** Whether two chunks lie in the same wing. */
+export const sameWing = (seed: number, a: ChunkCoordinates, b: ChunkCoordinates): boolean => {
+    const [first, second] = [wingOf(seed, a).cell, wingOf(seed, b).cell];
+    return first.x === second.x && first.z === second.z;
+};
+
+/**
+ * The mood of the wing a new chunk lies in, turned by how the dream has been walked (see `design/dreamer.ts`):
+ * with odds `leaning.strength`, a mood of the dreamer's that the zone can have, drawn for the whole wing;
+ * otherwise, and at home, the wing's own.
+ */
+export const dreamtWingMood = (
+    seed: number,
+    coordinates: ChunkCoordinates,
+    zone: ZoneId,
+    deadEnd: boolean,
+    leaning: Leaning,
+): Mood => {
+    const own = wingMood(seed, coordinates, zone, deadEnd);
+    if (leaning.strength <= 0 || zone in homeZones) return own;
+
+    const { cell, strangeness } = wingOf(seed, coordinates);
+    if (hashUnit(seed, 'dreamt', zone, cell.x, cell.z, deadEnd ? 'deadEnd' : '') >= leaning.strength) return own;
+
+    const odds = leanedOdds(moodOdds(zone, strangeness, deadEnd), leaning);
+    if (!Object.values(odds).some((weight) => (weight ?? 0) > 0)) return own;
+
+    return new SeededRandom(hash(seed, 'dreamt mood', zone, cell.x, cell.z, deadEnd ? 'deadEnd' : '')).weighted(odds);
 };
 
 /** The mood of a room of `archetype` in a wing of `mood`: its own, if it brings one. */
