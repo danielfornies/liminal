@@ -147,6 +147,18 @@ describe('worldSave', () => {
         const echo = { tones: ['dreadful', 'grey', 'tender'], knocks: 'ignored', pace: 'rushing' };
         expect(parseSave({ ...emptySave(), echo }).echo).toEqual({ tones: ['dreadful', 'tender'], pace: 'rushing' });
         expect(parseSave({ ...emptySave(), echo: { pace: 'rushing' } }).echo).toBeUndefined();
+        const kept = { kind: 'animal', species: 'horse' };
+        expect(parseSave({ ...emptySave(), echo: { tones: [], ways: 'kept', kept } }).echo).toEqual({
+            tones: [],
+            ways: 'kept',
+            kept,
+        });
+        expect(
+            parseSave({
+                ...emptySave(),
+                echo: { tones: [], ways: 'lost', kept: { kind: 'animal', species: 'gryphon' } },
+            }).echo,
+        ).toEqual({ tones: [] });
     });
 
     test('keeps the places of a custom dream, in place of any preset, and drops those the game no longer has', () => {

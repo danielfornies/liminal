@@ -41,9 +41,9 @@ export const dreamerConfig = {
     choosing: { ahead: 22, from: 6, reach: 24, sharpness: 3, least: 0.05, themes: [0.4, 3], rooms: [0.4, 3] },
     /**
      * What the dream leaves in the house woken to: the tones held in view at least `least` seconds over the
-     * whole walk, at most `tones` of them.
+     * whole walk, at most `tones` of them, and the thing held in view longest lately, once held `kept` seconds.
      */
-    echo: { least: 20, tones: 3 },
+    echo: { least: 20, tones: 3, kept: 8 },
     /**
      * How strange the dream grows as it is walked (`strangeningOf`). Each sign loosens it (above 0) or keeps it
      * plausible (below), and all of them together, at full strength, make a room's odds of an oddity
@@ -171,6 +171,13 @@ export type DreamerPresetId = keyof typeof dreamerPresets;
 export const fleeingOf = (dreamer: Dreamer): number =>
     insistenceOf(dreamer) + (dreamer.rushing > Math.max(dreamerConfig.perSign.rushing, dreamer.lingering) ? 1 : 0);
 
+/** Which of two answers most of `answered` were given, where one was given more. */
+const mostOf = <A extends string>(answered: { answer: A }[], one: A, other: A): A | undefined => {
+    const ones = answered.filter(({ answer }) => answer === one).length;
+    const others = answered.length - ones;
+    return ones > others ? one : others > ones ? other : undefined;
+};
+
 /** What the dream, walked as `dreamer` walked it, leaves in the house woken to. */
 export const echoOf = (dreamer: Dreamer): DreamEcho => {
     const { echo, perSign } = dreamerConfig;
@@ -179,16 +186,23 @@ export const echoOf = (dreamer: Dreamer): DreamEcho => {
         .sort(([, a = 0], [, b = 0]) => b - a)
         .slice(0, echo.tones)
         .map(([tone]) => tone);
-    const opened = dreamer.knocks.filter(({ answer }) => answer === 'opened').length;
-    const passed = dreamer.knocks.length - opened;
-    const knocks = opened > passed ? 'opened' : passed > opened ? 'passed' : undefined;
+    const knocks = mostOf(dreamer.knocks, 'opened', 'passed');
+    const ways = mostOf(dreamer.ways, 'strayed', 'kept');
+    const [longest] = dreamer.stared;
+    const kept = longest && longest.seconds >= echo.kept ? longest.motif : undefined;
     const pace =
         dreamer.rushing > Math.max(perSign.rushing, dreamer.lingering)
             ? 'rushing'
             : dreamer.lingering > Math.max(perSign.lingering, dreamer.rushing)
               ? 'lingering'
               : undefined;
-    return { tones, ...(knocks ? { knocks } : {}), ...(pace ? { pace } : {}) };
+    return {
+        tones,
+        ...(knocks ? { knocks } : {}),
+        ...(ways ? { ways } : {}),
+        ...(pace ? { pace } : {}),
+        ...(kept ? { kept } : {}),
+    };
 };
 
 /** Lets time spent running, standing still and looking fade by `deltaSeconds` of walking. */

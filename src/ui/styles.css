@@ -627,6 +627,17 @@ body {
     color: var(--paper-faint);
 }
 
+/* What the dream makes of how it was walked, in the dreamer's voice. */
+.end-screen .answer {
+    margin-top: 16px;
+    font: italic 17px / 1.6 var(--serif);
+    color: var(--paper-dim);
+}
+
+.end-screen .answer:empty {
+    display: none;
+}
+
 @media (max-width: 760px), (max-height: 560px) {
     .title-screen .controls {
         display: none;

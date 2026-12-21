@@ -199,12 +199,15 @@ const parseEcho = (value: unknown): DreamEcho | undefined => {
     if (!isRecord(value) || !Array.isArray(value.tones)) return undefined;
 
     const knocks = knockAnswers.find((answer) => answer === value.knocks);
+    const ways = wayAnswers.find((answer) => answer === value.ways);
     const pace = paces.find((kind) => kind === value.pace);
     const saved: unknown[] = value.tones;
     return {
         tones: saved.flatMap((tone) => tones.find((known) => known === tone) ?? []),
         ...(knocks ? { knocks } : {}),
+        ...(ways ? { ways } : {}),
         ...(pace ? { pace } : {}),
+        ...(isMotif(value.kept) ? { kept: value.kept } : {}),
     };
 };
 

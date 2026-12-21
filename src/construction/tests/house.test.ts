@@ -132,6 +132,31 @@ describe('the bedroom', () => {
         expect(light(real)).toBeGreaterThan(light(dream) * 2);
     });
 
+    test('keeps, for real, what the dreamer could not stop looking at, and is otherwise as it was', () => {
+        const realFor = (stared: Dreamer['stared']) => {
+            const layout = new WorldLayout(3, emptySave());
+            layout.save.dreamer = { ...freshDreamer(), stared };
+            layout.wakeHome();
+            return build(layout.commitInfo({ x: 0, z: 0 }));
+        };
+        const plain = realFor([]);
+        for (const motif of [
+            { kind: 'thing', id: 'doll' },
+            { kind: 'animal', species: 'horse' },
+            { kind: 'painting', subject: 'moon' },
+        ] as const) {
+            const kept = realFor([{ motif, seconds: 60 }]);
+            expect(kept.info.echo?.kept).toEqual(motif);
+            expect(kept.mesh.entries(), motif.kind).not.toEqual(plain.mesh.entries());
+            // A figurine keeps an animal's collider, up on the bedside table out of anyone's way.
+            const added = kept.contents().colliders.length - plain.contents().colliders.length;
+            expect(added).toBe(motif.kind === 'animal' ? 1 : 0);
+        }
+        expect(realFor([{ motif: { kind: 'oddity', id: 'curtain' }, seconds: 60 }]).mesh.entries()).toEqual(
+            plain.mesh.entries(),
+        );
+    });
+
     test('wakes the player in bed, and lets them walk between the door, the bedside and the way in', () => {
         for (const context of bedrooms()) {
             const { spawn } = context.contents();

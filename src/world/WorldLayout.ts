@@ -488,7 +488,9 @@ export class WorldLayout {
             ...(isLand(record.zone) ? { ground: this.groundInfo(coordinates) } : {}),
             worldSeed: this.seed,
             sameInEveryWorld: archetype.sameInEveryWorld,
-            ...(record.archetype === 'house' && this.save.echo ? { echo: this.save.echo } : {}),
+            ...((record.archetype === 'house' || record.zone === 'realBedroom') && this.save.echo
+                ? { echo: this.save.echo }
+                : {}),
             ...(this.overrides.overgrowth === undefined ? {} : { overgrowth: this.overrides.overgrowth }),
         };
     }

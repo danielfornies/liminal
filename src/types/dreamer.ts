@@ -71,8 +71,9 @@ export const paces = ['rushing', 'lingering'] as const;
 export type Pace = (typeof paces)[number];
 
 /**
- * What the dream leaves in the house woken to (see `design/archetypes/house.ts`): the tones of what held the
- * eye longest over the whole walk, the longest first; how most knocking doors were answered, where most were
- * answered one way; and how the dream was last walked, where it was walked one way more.
+ * What the dream leaves in the house and the bedroom woken to (see `design/archetypes/house.ts`), and says on
+ * the last card: the tones of what held the eye longest over the whole walk, the longest first; how most
+ * knocking doors were answered, and most dead ends, where most were answered one way; how the dream was last
+ * walked, where it was walked one way more; and the thing held in view longest lately, as `kept`.
  */
-export type DreamEcho = { tones: Tone[]; knocks?: KnockAnswer; pace?: Pace };
+export type DreamEcho = { tones: Tone[]; knocks?: KnockAnswer; ways?: WayAnswer; pace?: Pace; kept?: Motif };

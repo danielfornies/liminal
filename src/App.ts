@@ -1083,7 +1083,7 @@ export class App {
         const { save } = this.layout;
         save.awake = true;
         this.save();
-        if (save.escaped) this.ending.show(save.escaped);
+        if (save.escaped) this.ending.show(save.escaped, 'awake', save.echo);
         document.exitPointerLock();
     }
 
@@ -1130,6 +1130,7 @@ export class App {
         this.ending.show(
             save.escaped ?? { seconds: save.playSeconds ?? 0, places: this.layout.discoveredCount },
             'out',
+            save.echo,
         );
     }
 
@@ -1209,7 +1210,7 @@ export class App {
             return;
         }
         this.save();
-        this.ending.show(save.escaped);
+        this.ending.show(save.escaped, 'awake', save.echo);
         document.exitPointerLock();
     }
 

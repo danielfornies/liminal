@@ -767,8 +767,8 @@ The choices go into the save, in order (`save.stretches`). Nothing built ever ch
 
 ### The house woken to
 
-Home through the exit, the house beyond the bedroom door holds something of the dream (`echoOf`, saved as
-`save.echo` once the house is made, read by `archetypes/house.ts`):
+Home through the exit, the bedroom and the house beyond its door hold something of the dream (`echoOf`,
+saved as `save.echo` once the house is made, read by `archetypes/house.ts` and `archetypes/bedroom.ts`):
 
 - **Its three paintings** take the tones of what held the eye longest over the whole walk (`beheld`), the
   longest first: the living room's, then the hall's, then the entrance's. A tone needs `echo.least` seconds.
@@ -777,7 +777,16 @@ Home through the exit, the house beyond the bedroom door holds something of the 
 - **Shoes kicked off and a jacket dropped** greet someone who ran the dream's last stretch, and **an open book**
   on the coffee table someone who lingered.
 
-A dream that left nothing leaves the house as it always was.
+- **The thing held in view longest lately** (`kept`, once held `echo.kept` seconds) waits in the real
+  bedroom, ordinary: a small thing left behind on the bedside table without a lamp, an animal there as a
+  porcelain figurine, a painting's subject in the frame over the bed (`keepFromTheDream`). Furniture and
+  oddities leave nothing.
+
+The last card answers the walk in a line for each thing the dream remembers (`answersOf` in
+`ui/EndScreen.ts`): what the dreamer could not stop looking at, whether they opened the doors that knocked or
+left them knocking, wandered down the blind ways or kept to the way (`ways`), took their time or ran.
+
+A dream that left nothing leaves the house as it always was, and the card says nothing of it.
 
 ## The bedroom
 
@@ -801,7 +810,8 @@ Where it is depends on the seed and is kept in the save. Walking through it take
 out and clears on you standing just inside your bedroom door. This time it is the real bedroom, in daylight
 with the lamp off, the alarm clock ticking and birds singing outside the window, its door locked on the dream
 behind you. Look at the bed and press **E** to sleep: you lie down, your eyes close, and you wake again, in
-the real world. Then the card shows how long it took and how many places you dreamed through.
+the real world. Then the card shows how long it took, how many places you dreamed through, and what the
+dream made of how you walked it (§ The house woken to).
 
 Keep wandering, and the bedroom door opens on your house (`archetypes/house.ts`, zone `house`), not on the
 dream. It has a hall, a tiled bathroom, a kitchen with the table laid, and a living room in the same

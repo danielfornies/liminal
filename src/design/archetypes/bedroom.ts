@@ -1,9 +1,13 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addPathWall } from '../../construction/elements/organic';
 import { addPlainChair, addSkyWindow } from '../../construction/elements/surreal';
+import { addAnimal, animalExtent, animalPoses } from '../../construction/props/animals';
 import { addBed, addFlushLight, addLampTable } from '../../construction/props/grandProps';
 import { addBookcase, addWardrobe } from '../../construction/props/homeProps';
 import { drawPainting } from '../../construction/props/sculptureProps';
+import { addSmallThing } from '../../construction/props/smallThings';
+import type { PaintingSubject } from '../../materials/textures/paintingTexture';
+import { hash, SeededRandom } from '../../shared/random';
 import { rectOf } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
@@ -24,6 +28,10 @@ const bed = { center: [2.6, 3.6] as Vec2, pillow: [2.98, 0.78, 4.25] as const };
 const standing: Vec2 = [3.95, 3];
 /** The bedside table on the sleeper's side, with the lamp and the alarm clock. */
 const nightstand: Vec2 = [bed.center[0] + 1.3, room.z1 - 0.42];
+/** The other bedside table, with no lamp on it: in the real bedroom, what the dreamer stared at waits there. */
+const otherBedside: Vec2 = [bed.center[0] - 1.3, room.z1 - 0.42];
+/** How high a bedside table's top stands. */
+const bedsideTop = 0.645;
 /** Where the alarm clock stands on it, in chunk coordinates: its ticking comes from here in the real bedroom. */
 export const alarmClock: Vec2 = [nightstand[0] - 0.2, nightstand[1] - 0.04];
 
@@ -49,6 +57,30 @@ const addWritingDesk = (context: ChunkContext, position: Vec2): void =>
         context.addBoxCollider({ x0: -halfWidth, z0: -halfDepth, x1: halfWidth, z1: halfDepth });
     });
 
+/** The subject of the painting the dreamer stared at longest, where that is what they kept from the dream. */
+const keptPainting = (context: ChunkContext): PaintingSubject | undefined => {
+    const kept = context.info.echo?.kept;
+    return kept?.kind === 'painting' ? kept.subject : undefined;
+};
+
+/**
+ * What the dreamer stared at longest, waiting on the other bedside table of the real bedroom, ordinary and
+ * the size of a real one: a small thing left behind as it was, an animal as a porcelain figurine. A painting
+ * hangs over the bed instead (`keptPainting`).
+ */
+const keepFromTheDream = (context: ChunkContext): void => {
+    const kept = context.info.echo?.kept;
+    const placement = { position: otherBedside, turns: 0 as const, elevation: bedsideTop };
+    const random = new SeededRandom(hash(context.info.worldSeed, 'kept from the dream'));
+    if (kept?.kind === 'thing') addSmallThing(context, placement, kept.id, random);
+    if (kept?.kind !== 'animal') return;
+
+    const pose = animalPoses[kept.species][0];
+    const { height, length } = animalExtent(kept.species, pose);
+    const scale = Math.min(0.22 / height, 0.3 / length);
+    addAnimal(context, { ...placement, turns: 1 }, { species: kept.species, pose, material: 'porcelain', scale });
+};
+
 /**
  * The player's bedroom, where every game starts: the same room in every world, as it was when they fell
  * asleep. A made double bed with the lamp beside it still on (the ceiling light off) and the alarm clock glowing, a window onto
@@ -56,7 +88,8 @@ const addWritingDesk = (context: ChunkContext, position: Vec2): void =>
  * Out through that door lies the world; the way out of it is the way to wake.
  *
  * Built in the `realBedroom` zone, it is the same room as it really is, found on coming home through the
- * exit: broad daylight through the window, the lamp switched off, and the clock ticking.
+ * exit: broad daylight through the window, the lamp switched off, and the clock ticking, and something the
+ * dreamer could not stop looking at in the dream, here, ordinary (`keepFromTheDream`).
  */
 const bedroom: Archetype = {
     zone: 'bedroom',
@@ -91,7 +124,8 @@ const bedroom: Archetype = {
         mesh.box('bedroomRug', [1.25, 0, 1.55], [3.95, 0.012, 4.45], ['bottom']);
 
         addBed(context, { position: bed.center, turns: 2 }, 'quilt');
-        addLampTable(context, { position: [bed.center[0] - 1.3, room.z1 - 0.42], turns: 0 }, false);
+        addLampTable(context, { position: otherBedside, turns: 0 }, false);
+        if (real) keepFromTheDream(context);
         addLampTable(context, { position: nightstand, turns: 0 }, true, !real);
         // The alarm clock, its red figures turned towards the pillow.
         const [clockX, clockZ] = alarmClock;
@@ -104,7 +138,7 @@ const bedroom: Archetype = {
         );
         mesh.box('signalRed', [clockX - 0.046, 0.665, clockZ - 0.05], [clockX - 0.04, 0.705, clockZ + 0.05]);
         context.withFrame({ position: [bed.center[0], room.z1], turns: 2 }, () =>
-            drawPainting(mesh, 'house', 0.9, 1.45, 'woodPanel'),
+            drawPainting(mesh, keptPainting(context) ?? 'house', 0.9, 1.45, 'woodPanel'),
         );
         for (const z of [3.18, 3.34]) mesh.roundedBox('fabricDark', [3.52, 0, z], [3.79, 0.05, z + 0.1], 0.02, 1);
 

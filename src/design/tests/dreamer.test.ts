@@ -50,6 +50,12 @@ describe('the dreamer', () => {
         const opened = { door: 'a', answer: 'opened' as const };
         const still = { ...freshDreamer(), knocks: [opened, opened], lingering: dreamerConfig.perSign.lingering * 2 };
         expect(echoOf(still)).toEqual({ tones: [], knocks: 'opened', pace: 'lingering' });
+        const strayed = { entrance: 'b', answer: 'strayed' as const };
+        const doll = { kind: 'thing', id: 'doll' } as const;
+        const wandered = { ...freshDreamer(), ways: [strayed, strayed], stared: [{ motif: doll, seconds: 30 }] };
+        expect(echoOf(wandered)).toEqual({ tones: [], ways: 'strayed', kept: doll });
+        const glanced = { ...freshDreamer(), stared: [{ motif: doll, seconds: dreamerConfig.echo.kept - 1 }] };
+        expect(echoOf(glanced)).toEqual({ tones: [] });
     });
 
     test('grows stranger for a dreamer who flees and stares at dread, plainer for one who opens and holds tender things', () => {
