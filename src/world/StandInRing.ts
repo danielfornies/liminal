@@ -220,6 +220,8 @@ export class StandInRing {
         if (sector.mesh) {
             this.scene.remove(sector.mesh);
             sector.mesh.geometry.dispose();
+            // Its material is the ring's, so the mesh frees what the renderer keeps for it (see `disposeChunk`).
+            sector.mesh.dispatchEvent({ type: 'dispose' });
             sector.mesh = undefined;
         }
         if (!sector.members.size) {

@@ -277,8 +277,11 @@ export const buildChunk = (drawn: DrawnChunk, library: MaterialLibrary): BuiltCh
 };
 
 export const disposeChunk = (chunk: BuiltChunk): void => {
+    // The renderer keeps what it drew each object with, GPU buffers and all, until the object, or its material,
+    // says it is disposed. Most materials are shared and outlive every chunk, so each object says so itself.
     chunk.group.traverse((object) => {
         if (object instanceof Mesh) object.geometry.dispose();
+        object.dispatchEvent({ type: 'dispose' });
     });
     for (const { material } of chunk.animatedMaterials) material.dispose();
     for (const material of chunk.ownedMaterials) material.dispose();
