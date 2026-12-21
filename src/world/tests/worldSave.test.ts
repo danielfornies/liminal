@@ -62,6 +62,7 @@ describe('worldSave', () => {
                 { door: 'v:5:1', answer: 'opened' },
             ],
             looked: {},
+            beheld: {},
             rushing: 0,
             lingering: 0,
         });
@@ -69,13 +70,40 @@ describe('worldSave', () => {
     });
 
     test('keeps how long the dreamer ran, lingered and looked at each kind of thing, less what it cannot read', () => {
-        const dreamer = { knocks: [], looked: { tender: 12, eerie: 3, dreadful: -1 }, rushing: 40, lingering: 'long' };
+        const dreamer = {
+            knocks: [],
+            looked: { tender: 12, eerie: 3, dreadful: -1 },
+            beheld: { sombre: 90, wondrous: 'long' },
+            rushing: 40,
+            lingering: 'long',
+        };
         expect(parseSave({ ...emptySave(), dreamer }).dreamer).toEqual({
             knocks: [],
             looked: { tender: 12 },
+            beheld: { sombre: 90 },
             rushing: 40,
             lingering: 0,
         });
+    });
+
+    test('keeps the stretches the dreamer chose, in order, up to the first it cannot read', () => {
+        const stretches = [
+            { family: 'grand', themes: { hotel: 1.4, palace: 0.6, nowhere: 2 } },
+            { family: 'depths' },
+            { family: 'nowhere' },
+            { family: 'land' },
+        ];
+        expect(parseSave({ ...emptySave(), stretches }).stretches).toEqual([
+            { family: 'grand', themes: { hotel: 1.4, palace: 0.6 } },
+            { family: 'depths' },
+        ]);
+        expect(parseSave({ ...emptySave(), stretches: [{ family: 'toString' }] }).stretches).toBeUndefined();
+    });
+
+    test('keeps what the dream left in the house, less what it cannot read', () => {
+        const echo = { tones: ['dreadful', 'grey', 'tender'], knocks: 'ignored', pace: 'rushing' };
+        expect(parseSave({ ...emptySave(), echo }).echo).toEqual({ tones: ['dreadful', 'tender'], pace: 'rushing' });
+        expect(parseSave({ ...emptySave(), echo: { pace: 'rushing' } }).echo).toBeUndefined();
     });
 
     test('keeps the places of a custom dream, in place of any preset, and drops those the game no longer has', () => {

@@ -1,18 +1,40 @@
+import { dreamerConfig, freshDreamer } from '../../design/dreamer';
 import { bedroomConfig } from '../../design/worldConfig';
+import type { Dreamer } from '../../types/dreamer';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import type { ChunkContext } from '../ChunkContext';
 import { build, cellMeters, checkRooms, flood, openingCells, walkGraph } from './archetypeChecks';
 
-/** The house, where it stands once the player is home for real: beyond the bedroom door, the dream walked first. */
-const houses = () =>
+/**
+ * The house, where it stands once the player is home for real: beyond the bedroom door, the dream walked
+ * first, as `dreamer` walked it.
+ */
+const houses = (dreamer?: Dreamer) =>
     [3, 41, 977].map((seed) => {
         const layout = new WorldLayout(seed, emptySave());
+        layout.save.dreamer = dreamer;
         layout.commitInfo(bedroomConfig.house);
         layout.wakeHome();
         const info = layout.commitInfo(bedroomConfig.house);
         return { info, context: build(info) };
     });
+
+/** One who fled the knocking, ran and stared at dreadful and sombre things. */
+const fled = (): Dreamer => ({
+    ...freshDreamer(),
+    knocks: [{ door: 'a', answer: 'passed' }],
+    beheld: { dreadful: 300, sombre: 100, nostalgic: 60 },
+    rushing: dreamerConfig.perSign.rushing * 3,
+});
+
+/** One who opened the knocking doors, lingered and looked long at tender things. */
+const faced = (): Dreamer => ({
+    ...freshDreamer(),
+    knocks: [{ door: 'a', answer: 'opened' }],
+    beheld: { tender: 300 },
+    lingering: dreamerConfig.perSign.lingering * 3,
+});
 
 describe('the house', () => {
     checkRooms('house', houses);
@@ -44,6 +66,39 @@ describe('the house', () => {
                 ).toBe(true);
             }
         }
+    });
+});
+
+describe('the house one who fled comes home to', () => {
+    checkRooms('house', () => houses(fled()));
+});
+
+describe('the house one who faced the dream comes home to', () => {
+    checkRooms('house', () => houses(faced()));
+});
+
+describe('what the dream leaves in the house', () => {
+    test('is nothing for a dream that left nothing', () => {
+        const [plain] = houses();
+        const [walked] = houses(freshDreamer());
+        expect(walked.info.echo).toEqual({ tones: [] });
+        expect(walked.context.mesh.entries()).toEqual(plain.context.mesh.entries());
+    });
+
+    test('shows in the paintings and the small things, each dream its own', () => {
+        const [plain] = houses();
+        const [fleeing] = houses(fled());
+        const [facing] = houses(faced());
+        expect(fleeing.info.echo).toEqual({
+            tones: ['dreadful', 'sombre', 'nostalgic'],
+            knocks: 'passed',
+            pace: 'rushing',
+        });
+        for (const house of [fleeing, facing]) {
+            expect(house.context.mesh.entries()).not.toEqual(plain.context.mesh.entries());
+            expect(house.context.contents().colliders).toEqual(plain.context.contents().colliders);
+        }
+        expect(fleeing.context.mesh.entries()).not.toEqual(facing.context.mesh.entries());
     });
 });
 

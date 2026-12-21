@@ -3,7 +3,7 @@ import { type ChunkCoordinates, sides } from '../../types/world';
 import { chunkOfKey } from '../../world/chunkKeys';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
-import { dreamerConfig, fade, freshDreamer, leaningOf } from '../dreamer';
+import { dreamerConfig, echoOf, fade, freshDreamer, leaningOf } from '../dreamer';
 import { journeyPlan } from '../journey';
 import { dreamtWingMood, wingMood } from '../moods';
 
@@ -35,6 +35,19 @@ describe('the dreamer', () => {
         fade(dreamer, dreamerConfig.fadeSeconds);
         expect(dreamer.rushing).toBeCloseTo(100 / Math.E);
         expect(dreamer.looked.tender).toBeCloseTo(30 / Math.E);
+    });
+
+    test('leaves in the house the tones held longest over the whole walk, and how it was mostly walked', () => {
+        expect(echoOf(freshDreamer())).toEqual({ tones: [] });
+        const dreamer = {
+            ...fleeing(),
+            beheld: { tender: 30, dreadful: 200, wondrous: 5, sombre: 80 },
+            rushing: dreamerConfig.perSign.rushing * 2,
+        };
+        expect(echoOf(dreamer)).toEqual({ tones: ['dreadful', 'sombre', 'tender'], knocks: 'passed', pace: 'rushing' });
+        const opened = { door: 'a', answer: 'opened' as const };
+        const still = { ...freshDreamer(), knocks: [opened, opened], lingering: dreamerConfig.perSign.lingering * 2 };
+        expect(echoOf(still)).toEqual({ tones: [], knocks: 'opened', pace: 'lingering' });
     });
 
     test('a wing keeps its own mood where the dream leans nowhere, and never takes one its zone cannot have', () => {

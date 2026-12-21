@@ -1,7 +1,7 @@
 import { isArchetypeId } from '../design/archetypes';
 import { curatedWorld } from '../design/curated';
 import { parseSteps, readStep } from '../design/dreamSteps';
-import { isJourneyEdition, type JourneyEdition } from '../design/journey';
+import { type DreamtStretch, isJourneyEdition, type JourneyEdition } from '../design/journey';
 import {
     curatedDream,
     type Dream,
@@ -14,8 +14,9 @@ import {
     presetDream,
 } from '../design/presets';
 import { type UneaseKind, uneaseKinds } from '../design/unease';
+import { type FamilyId, regionConfig } from '../design/worldConfig';
 import { hash } from '../shared/random';
-import { type Dreamer, type Knock, knockAnswers, tones } from '../types/dreamer';
+import { type DreamEcho, type Dreamer, type Knock, knockAnswers, paces, type Tone, tones } from '../types/dreamer';
 import type { Vec3 } from '../types/geometry';
 import { isMood } from '../types/moods';
 import {
@@ -50,6 +51,11 @@ export type WorldSave = {
      * room before it.
      */
     rises?: Rise[];
+    /**
+     * The stretches of the band after the first, in order, as the dreamer chose each on nearing it (see
+     * `dreamtJourney.ts`): only in a world whose journey is chosen as walked, and only so far as it has been.
+     */
+    stretches?: DreamtStretch[];
     /** The kind of dream the world is (see `presets.ts`), chosen when it was made; worlds without one drift. */
     preset?: PresetId;
     /** The places of a custom dream, in order, which the world is laid by in place of any preset. */
@@ -83,6 +89,8 @@ export type WorldSave = {
     unease?: Partial<Record<UneaseKind, number>>;
     /** What the dream remembers of how it has been walked: doors that knocked, pace, and what held the eye. */
     dreamer?: Dreamer;
+    /** What the dream left in the house, made once the player came home through the exit. */
+    echo?: DreamEcho;
 };
 
 /**
@@ -123,6 +131,9 @@ const dreamOfKey = (key: string | null): Dream => {
 
 const isZoneId = (value: unknown): value is ZoneId => zoneIds.some((zone) => zone === value);
 
+const isFamilyId = (value: unknown): value is FamilyId =>
+    typeof value === 'string' && Object.hasOwn(regionConfig.families, value);
+
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
 const isChunkRecord = (value: unknown): value is ChunkRecord =>
@@ -151,15 +162,34 @@ const isSeconds = (value: unknown): value is number =>
     typeof value === 'number' && Number.isFinite(value) && value >= 0;
 
 /** What the dream remembers of how it was walked, less what this build cannot read. */
+/** Seconds by tone, keeping only the tones there are. */
+const toneSeconds = (value: unknown): Partial<Record<Tone, number>> => {
+    const seconds = validEntries(value, isSeconds);
+    return Object.fromEntries(tones.filter((tone) => tone in seconds).map((tone) => [tone, seconds[tone]]));
+};
+
+const parseEcho = (value: unknown): DreamEcho | undefined => {
+    if (!isRecord(value) || !Array.isArray(value.tones)) return undefined;
+
+    const knocks = knockAnswers.find((answer) => answer === value.knocks);
+    const pace = paces.find((kind) => kind === value.pace);
+    const saved: unknown[] = value.tones;
+    return {
+        tones: saved.flatMap((tone) => tones.find((known) => known === tone) ?? []),
+        ...(knocks ? { knocks } : {}),
+        ...(pace ? { pace } : {}),
+    };
+};
+
 const parseDreamer = (value: unknown): Dreamer | undefined => {
     if (!isRecord(value)) return undefined;
 
-    const looked = validEntries(value.looked, isSeconds);
     return {
         knocks: Array.isArray(value.knocks)
             ? value.knocks.filter(isKnock).map(({ door, answer }) => ({ door, answer }))
             : [],
-        looked: Object.fromEntries(tones.filter((tone) => tone in looked).map((tone) => [tone, looked[tone]])),
+        looked: toneSeconds(value.looked),
+        beheld: toneSeconds(value.beheld),
         rushing: isSeconds(value.rushing) ? value.rushing : 0,
         lingering: isSeconds(value.lingering) ? value.lingering : 0,
     };
@@ -197,6 +227,21 @@ const parseRises = (value: unknown): Rise[] | undefined => {
           })
         : [];
     return rises.length ? rises : undefined;
+};
+
+const parseStretches = (value: unknown): DreamtStretch[] | undefined => {
+    if (!Array.isArray(value)) return undefined;
+
+    const stretches: DreamtStretch[] = [];
+    for (const stretch of value) {
+        if (!isRecord(stretch) || !isFamilyId(stretch.family)) break;
+
+        const themes: Partial<Record<ZoneId, number>> = {};
+        for (const [zone, weight] of Object.entries(isRecord(stretch.themes) ? stretch.themes : {}))
+            if (isZoneId(zone) && typeof weight === 'number' && weight >= 0) themes[zone] = weight;
+        stretches.push(Object.keys(themes).length ? { family: stretch.family, themes } : { family: stretch.family });
+    }
+    return stretches.length ? stretches : undefined;
 };
 
 const parseCoordinates = (value: unknown): ChunkCoordinates | undefined => {
@@ -237,6 +282,7 @@ export const parseSave = (value: unknown): WorldSave => {
         exit: parseCoordinates(value.exit),
         journey: isJourneyEdition(value.journey) ? value.journey : undefined,
         rises: parseRises(value.rises),
+        stretches: parseStretches(value.stretches),
         preset: isPresetId(value.preset) && value.preset !== defaultPreset && !steps.length ? value.preset : undefined,
         steps: steps.length ? steps : undefined,
         curated: Number.isInteger(value.curated) ? Number(value.curated) : undefined,
@@ -250,6 +296,7 @@ export const parseSave = (value: unknown): WorldSave => {
         discovered: strings(value.discovered),
         unease: isRecord(value.unease) ? parseUneaseCounts(value.unease) : undefined,
         dreamer: parseDreamer(value.dreamer),
+        echo: parseEcho(value.echo),
     };
 };
 

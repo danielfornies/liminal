@@ -224,6 +224,8 @@ export class App {
     private lastFrameMilliseconds = performance.now();
     private lastSaveSeconds = 0;
     private lastOverlaySeconds = 0;
+    /** The chunk the player stood in last frame: the dreamer chooses the way ahead on stepping into another. */
+    private lastChunk?: ChunkCoordinates;
     private zone: ZoneId = 'spa';
     /** The streamer's version when the sun's shadows last heard of it. */
     private castersVersion = -1;
@@ -606,10 +608,19 @@ export class App {
         requestAnimationFrame(this.frame);
     };
 
+    /** Marks the chunk the player stands in as found and, stepping into another, lets the dreamer choose the way ahead. */
+    private enterChunk(here: ChunkCoordinates): void {
+        this.layout.discover(here);
+        if (here.x === this.lastChunk?.x && here.z === this.lastChunk.z) return;
+
+        this.lastChunk = here;
+        this.layout.dreamAhead(here);
+    }
+
     private simulate(deltaSeconds: number): void {
         const focus: Vec2 = [this.player.position.x, this.player.position.z];
         const here = chunkAt(focus[0], focus[1], worldConfig.chunkSize);
-        this.layout.discover(here);
+        this.enterChunk(here);
         this.streamer.update(focus, this.options.debugView ? Number.POSITIVE_INFINITY : 6);
         this.standIns.update(focus, deltaSeconds, this.options.debugView ? Number.POSITIVE_INFINITY : 1.5);
         this.streamer.animate(this.seconds);
@@ -1245,7 +1256,10 @@ export class App {
         const sights = this.streamer.around(focus).flatMap((chunk) => chunk.sights);
         const look = { eye: [position.x, position.z] satisfies Vec2, yaw: rotation.y, pitch: rotation.x };
         const tone = this.gaze.update(deltaSeconds, look, sights);
-        if (tone) this.dreamer.looked[tone] = (this.dreamer.looked[tone] ?? 0) + deltaSeconds;
+        if (!tone) return;
+
+        this.dreamer.looked[tone] = (this.dreamer.looked[tone] ?? 0) + deltaSeconds;
+        this.dreamer.beheld[tone] = (this.dreamer.beheld[tone] ?? 0) + deltaSeconds;
     }
 
     /** Whether nothing solid stands, at eye height, between two points on the floor plane, short of the second. */

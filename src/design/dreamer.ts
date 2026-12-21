@@ -1,5 +1,5 @@
 import { typedEntries } from '../shared/objects';
-import type { Dreamer, Tone } from '../types/dreamer';
+import type { DreamEcho, Dreamer, Tone } from '../types/dreamer';
 import { type Mood, moods } from '../types/moods';
 import { insistenceOf } from './knocking';
 
@@ -26,6 +26,21 @@ export const dreamerConfig = {
      * times likelier again, and from `locksFrom` steps on, the door shut stays shut.
      */
     fleeing: { doorShut: 1.5, locksFrom: 3 },
+    /**
+     * How the dreamer chooses the way ahead (`dreamtJourney.ts`). Each stretch of the band after the first
+     * takes its family when the dreamer comes within `ahead` chunks of it, far enough off that none of the
+     * places it may change is built or glimpsed yet (`WorldLayout.layAhead`), or, for a stretch that begins
+     * within `from` chunks more of the bedroom, as the rules laid it. The way on is then found again as far
+     * as `reach` chunks past where the stretch begins. A family's odds are its fit to the
+     * leaning over the others', to the power of the leaning's strength times `sharpness`, and never below
+     * `least`; a theme's within the family likewise.
+     */
+    choosing: { ahead: 22, from: 6, reach: 24, sharpness: 3, least: 0.05 },
+    /**
+     * What the dream leaves in the house woken to: the tones held in view at least `least` seconds over the
+     * whole walk, at most `tones` of them.
+     */
+    echo: { least: 20, tones: 3 },
     /** Seconds over which time spent running, standing still or looking fades to a third. */
     fadeSeconds: 480,
     /** How much a knock answered counts, by how many answers ago: the latest first. */
@@ -56,7 +71,7 @@ export const dreamerConfig = {
  */
 export type Leaning = { moods: Partial<Record<Mood, number>>; strength: number };
 
-export const freshDreamer = (): Dreamer => ({ knocks: [], looked: {}, rushing: 0, lingering: 0 });
+export const freshDreamer = (): Dreamer => ({ knocks: [], looked: {}, beheld: {}, rushing: 0, lingering: 0 });
 
 /**
  * How hard the dreamer is fleeing, from 0 up to 4: one step for each knocking door walked past in a row
@@ -64,6 +79,26 @@ export const freshDreamer = (): Dreamer => ({ knocks: [], looked: {}, rushing: 0
  */
 export const fleeingOf = (dreamer: Dreamer): number =>
     insistenceOf(dreamer) + (dreamer.rushing > Math.max(dreamerConfig.perSign.rushing, dreamer.lingering) ? 1 : 0);
+
+/** What the dream, walked as `dreamer` walked it, leaves in the house woken to. */
+export const echoOf = (dreamer: Dreamer): DreamEcho => {
+    const { echo, perSign } = dreamerConfig;
+    const tones = typedEntries(dreamer.beheld)
+        .filter(([, seconds = 0]) => seconds >= echo.least)
+        .sort(([, a = 0], [, b = 0]) => b - a)
+        .slice(0, echo.tones)
+        .map(([tone]) => tone);
+    const opened = dreamer.knocks.filter(({ answer }) => answer === 'opened').length;
+    const passed = dreamer.knocks.length - opened;
+    const knocks = opened > passed ? 'opened' : passed > opened ? 'passed' : undefined;
+    const pace =
+        dreamer.rushing > Math.max(perSign.rushing, dreamer.lingering)
+            ? 'rushing'
+            : dreamer.lingering > Math.max(perSign.lingering, dreamer.rushing)
+              ? 'lingering'
+              : undefined;
+    return { tones, ...(knocks ? { knocks } : {}), ...(pace ? { pace } : {}) };
+};
 
 /** Lets time spent running, standing still and looking fade by `deltaSeconds` of walking. */
 export const fade = (dreamer: Dreamer, deltaSeconds: number): void => {

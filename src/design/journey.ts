@@ -69,6 +69,8 @@ type JourneyShape = {
     families: [number, number] | 'every';
     blend: number;
     stepLength: number;
+    /** Whether the families of the stretches ahead are chosen as the dream is walked (`dreamtJourney.ts`). */
+    asWalked?: true;
 };
 
 /**
@@ -86,12 +88,14 @@ export const journeyEditions = {
      * way to the next sooner.
      */
     3: { length: [210, 250], families: 'every', blend: 2.5, stepLength: 12 },
+    /** The whole dream as the third, each family after the first chosen by how the dream is walked as it nears. */
+    4: { length: [210, 250], families: 'every', blend: 2.5, stepLength: 12, asWalked: true },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
 
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 3;
+export const latestJourney: JourneyEdition = 4;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;
@@ -110,10 +114,29 @@ export const useJourneyEdition = (seed: number, edition: JourneyEdition): void =
 export const journeyEditionOf = (seed: number): JourneyEdition => editions.get(seed) ?? latestJourney;
 
 /**
- * A key for caches of anything worked out from a world's seed and its journey: the seed, with the edition
- * of its journey and its dream, so worlds of one seed laid by different rules never share what they work out.
+ * A stretch the dreamer chose as they neared it: its family, and how much likelier each of its themes is
+ * than the family's own odds make it.
  */
-export const worldKey = (seed: number): string => `${seed}/${journeyEditionOf(seed)}/${dreamKey(dreamOf(seed))}`;
+export type DreamtStretch = { family: FamilyId; themes?: Partial<Record<ZoneId, number>> };
+
+/** The stretches each world's dreamer has chosen so far, by seed, after the first, with a key that names them. */
+const dreamtStretches = new Map<number, { stretches: DreamtStretch[]; key: string }>();
+
+/** Lays the journey of the world of `seed` through the stretches its dreamer has chosen so far. */
+export const useDreamtStretches = (seed: number, stretches: readonly DreamtStretch[]): void => {
+    if (!stretches.length) dreamtStretches.delete(seed);
+    else dreamtStretches.set(seed, { stretches: [...stretches], key: String(hash(JSON.stringify(stretches))) });
+};
+
+const dreamtOf = (seed: number): DreamtStretch[] => dreamtStretches.get(seed)?.stretches ?? [];
+
+/**
+ * A key for caches of anything worked out from a world's seed and its journey: the seed, with the edition
+ * of its journey, its dream and the stretches its dreamer chose, so worlds of one seed laid by different
+ * rules, or walked differently, never share what they work out.
+ */
+export const worldKey = (seed: number): string =>
+    `${seed}/${journeyEditionOf(seed)}/${dreamKey(dreamOf(seed))}/${dreamtStretches.get(seed)?.key ?? ''}`;
 
 /** A point along the band's middle line, `along` chunks from the bedroom, and the way it runs there. */
 type SpineSample = { x: number; z: number; along: number; tangent: Vec2 };
@@ -190,20 +213,24 @@ const couldWalkThrough = (from: FamilyId, left: FamilyId[], ties: Map<FamilyId, 
 };
 
 /**
- * The families of themes along the band, in order: the preset's first (the baths, in most dreams), then
- * each a relative of the one before, so one gives way to the next through the themes they share. Only the
- * preset's families come up, each drawn by its weight, times the preset's multiplier, among the relatives
- * left; where a draw leaves no relative for the next, another is tried, and only where no chain of
- * relatives runs long enough do unrelated families carry on from the longest. A journey of every family
- * draws only a family from which all those left can still be walked, where any chain could walk them all. A preset of few families has as many
- * on its journey as it holds, each lasting longer; a preset of strangers draws every family after the first
- * by its weight alone.
+ * What a walk through families weighs: the families it may take, how many, each one's weight, and whether a
+ * family next keeps every family left walkable, where a journey of every family asks it.
  */
-const chooseFamilies = (seed: number, preset: WorldPreset, count: number | 'every'): FamilyId[] => {
-    const random = new SeededRandom(hash(seed, 'journey', 'families'));
+type FamilyTies = {
+    all: FamilyId[];
+    wanted: number;
+    weightOf: (id: FamilyId) => number;
+    keepsTheRest: (id: FamilyId, left: FamilyId[]) => boolean;
+};
+
+/** What `familyTies` worked out, by preset and count of families. */
+const tiesOf = new WeakMap<WorldPreset, Map<number | 'every', FamilyTies>>();
+
+const familyTies = (preset: WorldPreset, count: number | 'every'): FamilyTies => {
+    const known = tiesOf.get(preset)?.get(count);
+    if (known) return known;
+
     const all = typedKeys(regionConfig.families).filter((id) => (preset.families[id] ?? 0) > 0);
-    const weightOf = (id: FamilyId) => regionConfig.families[id].weight * (preset.families[id] ?? 0);
-    const wanted = count === 'every' ? all.length : Math.min(count, all.length);
     const ties = new Map(
         all.map((id) => [
             id,
@@ -212,18 +239,63 @@ const chooseFamilies = (seed: number, preset: WorldPreset, count: number | 'ever
     );
     const others = (id: FamilyId, among: FamilyId[]) => among.filter((other) => other !== id);
     const pruned = count === 'every' && couldWalkThrough(preset.start, others(preset.start, all), ties);
+    const worked: FamilyTies = {
+        all,
+        wanted: count === 'every' ? all.length : Math.min(count, all.length),
+        weightOf: (id: FamilyId) => regionConfig.families[id].weight * (preset.families[id] ?? 0),
+        keepsTheRest: (id: FamilyId, left: FamilyId[]) => !pruned || couldWalkThrough(id, others(id, left), ties),
+    };
+    const byCount = tiesOf.get(preset) ?? new Map();
+    byCount.set(count, worked);
+    tiesOf.set(preset, byCount);
+    return worked;
+};
+
+/** The odds of each family coming next after `order`: its weight, among the relatives of the last that keep the rest walkable. */
+const nextOdds = (
+    preset: WorldPreset,
+    count: number | 'every',
+    order: FamilyId[],
+): Partial<Record<FamilyId, number>> => {
+    const { all, weightOf, keepsTheRest } = familyTies(preset, count);
+    const last = order[order.length - 1];
+    const left = all.filter((id) => !order.includes(id));
+    return Object.fromEntries(
+        left
+            .filter((id) => keepsTheRest(id, left))
+            .map((id) => [id, weightOf(id) * (preset.strangers ? 1 : affinity(last, id))])
+            .filter(([, weight]) => (weight as number) > 0),
+    );
+};
+
+/**
+ * The families of themes along the band, in order: the preset's first (the baths, in most dreams), then
+ * the families the dreamer chose, `chosen`, then each a relative of the one before, so one gives way to the
+ * next through the themes they share. Only the preset's families come up, each drawn by its weight, times
+ * the preset's multiplier, among the relatives left; where a draw leaves no relative for the next, another
+ * is tried, and only where no chain of relatives runs long enough do unrelated families carry on from the
+ * longest. A journey of every family draws only a family from which all those left can still be walked,
+ * where any chain could walk them all. A preset of few families has as many on its journey as it holds,
+ * each lasting longer; a preset of strangers draws every family after the first by its weight alone. The
+ * families after those chosen are drawn on a stream of their own, unless the dreamer chose as the rules would.
+ */
+const chooseFamilies = (
+    seed: number,
+    preset: WorldPreset,
+    count: number | 'every',
+    chosen: readonly FamilyId[] = [],
+): FamilyId[] => {
+    const ruled = chosen.length ? chooseFamilies(seed, preset, count) : undefined;
+    const asRuled = !ruled || chosen.every((id, index) => ruled[index + 1] === id);
+    if (ruled && asRuled) return ruled;
+
+    const random = new SeededRandom(hash(seed, 'journey', 'families', ...chosen));
+    const { all, wanted, weightOf } = familyTies(preset, count);
     let longest: FamilyId[] = [];
     const extend = (order: FamilyId[]): FamilyId[] | undefined => {
         if (order.length > longest.length) longest = order;
-        if (order.length === wanted) return order;
-        const last = order[order.length - 1];
-        const left = all.filter((id) => !order.includes(id));
-        const related = Object.fromEntries(
-            left
-                .filter((id) => !pruned || couldWalkThrough(id, others(id, left), ties))
-                .map((id) => [id, weightOf(id) * (preset.strangers ? 1 : affinity(last, id))])
-                .filter(([, weight]) => (weight as number) > 0),
-        ) as Partial<Record<FamilyId, number>>;
+        if (order.length >= wanted) return order;
+        const related = nextOdds(preset, count, order);
         while (Object.keys(related).length) {
             const next = random.weighted(related);
             const chain = extend([...order, next]);
@@ -232,7 +304,7 @@ const chooseFamilies = (seed: number, preset: WorldPreset, count: number | 'ever
         }
         return undefined;
     };
-    const order = extend([preset.start]) ?? [...longest];
+    const order = extend([preset.start, ...chosen.filter((id) => all.includes(id))]) ?? [...longest];
     while (order.length < wanted) {
         const left = all.filter((id) => !order.includes(id));
         const odds = Object.fromEntries(left.map((id) => [id, weightOf(id)]));
@@ -241,9 +313,13 @@ const chooseFamilies = (seed: number, preset: WorldPreset, count: number | 'ever
     return order;
 };
 
-const familyStretch = (id: FamilyId): Stretch => {
+/** A family's stretch, its themes each made likelier by `themes`, as a dreamer may have chosen. */
+const familyStretch = (id: FamilyId, themes: Partial<Record<ZoneId, number>> = {}): Stretch => {
     const { zones: districts, pockets } = regionConfig.families[id];
-    return { family: id, zones: districts, pockets };
+    const leaned = Object.fromEntries(
+        typedEntries(districts).map(([zone, weight]) => [zone, (weight ?? 0) * (themes[zone] ?? 1)]),
+    );
+    return { family: id, zones: Object.keys(themes).length ? leaned : districts, pockets };
 };
 
 /** The family whose districts hold a zone most, by its share of them. */
@@ -392,8 +468,11 @@ const growDeadEnds = (seed: number, length: number, spine: SpineSample[], places
     return deadEnds;
 };
 
-const layJourney = (seed: number, edition: JourneyEdition): JourneyPlan => {
-    const { length: span, families, stepLength } = journeyEditions[edition];
+/** The lie of a journey, which the families along it never change: its length, its band and its dead ends. */
+type JourneyShapeLaid = Pick<JourneyPlan, 'length' | 'spine' | 'places' | 'deadEnds' | 'entrances'>;
+
+const layShape = (seed: number, edition: JourneyEdition): JourneyShapeLaid => {
+    const { length: span, stepLength } = journeyEditions[edition];
     const [shortest, longest] = span;
     const dream = dreamOf(seed);
     const roll = hashUnit(seed, 'journey', 'length');
@@ -415,33 +494,82 @@ const layJourney = (seed: number, edition: JourneyEdition): JourneyPlan => {
         }
     }
     const deadEnds = growDeadEnds(seed, length, spine, places);
-    const familyCount = families === 'every' ? families : Math.round(families[0] + roll * (families[1] - families[0]));
+    return { length, spine, places, deadEnds, entrances: new Set(deadEnds.map(({ entrance }) => entrance)) };
+};
+
+/** How many families a world's journey runs through, as `edition` lays it: a number, or every one. */
+const familyCount = (seed: number, edition: JourneyEdition): number | 'every' => {
+    const { families } = journeyEditions[edition];
+    const roll = hashUnit(seed, 'journey', 'length');
+    return families === 'every' ? families : Math.round(families[0] + roll * (families[1] - families[0]));
+};
+
+/** The families of a world's stretches, in order, as laid by `edition` and chosen so far by its dreamer. */
+const familiesOf = (seed: number, edition: JourneyEdition): FamilyId[] => {
+    const dream = dreamOf(seed);
+    if (dream.kind !== 'preset') return [];
+
+    const chosen = dreamtOf(seed).map(({ family }) => family);
+    return chooseFamilies(seed, worldPreset(dream.preset), familyCount(seed, edition), chosen);
+};
+
+const layJourney = (seed: number, edition: JourneyEdition, shape: JourneyShapeLaid): JourneyPlan => {
+    const dream = dreamOf(seed);
+    const dreamt = dreamtOf(seed);
     return {
         edition,
-        length,
+        ...shape,
         stretches:
             dream.kind === 'custom'
                 ? dream.steps.map(stepStretch)
-                : chooseFamilies(seed, worldPreset(dream.preset), familyCount).map(familyStretch),
-        spine,
-        places,
-        deadEnds,
-        entrances: new Set(deadEnds.map(({ entrance }) => entrance)),
+                : familiesOf(seed, edition).map((id, index) => familyStretch(id, dreamt[index - 1]?.themes)),
     };
 };
 
 const plans = new Map<string, JourneyPlan>();
+const shapes = new Map<string, JourneyShapeLaid>();
 
-/** The shape of a world's journey: pure, from the seed and the edition of the rules it is laid by. */
+/** The shape of a world's journey: pure, from the seed, the edition of the rules it is laid by and what its dreamer chose. */
 export const journeyPlan = (seed: number): JourneyPlan => {
     const key = worldKey(seed);
     let plan = plans.get(key);
     if (!plan) {
         if (plans.size > 16) plans.clear();
-        plan = layJourney(seed, journeyEditionOf(seed));
+        if (shapes.size > 16) shapes.clear();
+        const edition = journeyEditionOf(seed);
+        const shapeKey = `${seed}/${edition}/${dreamKey(dreamOf(seed))}`;
+        const shape = shapes.get(shapeKey) ?? layShape(seed, edition);
+        shapes.set(shapeKey, shape);
+        plan = layJourney(seed, edition, shape);
         plans.set(key, plan);
     }
     return plan;
+};
+
+/**
+ * The next stretch of a world's band its dreamer has not chosen yet: its index, and where along the band it
+ * begins, in chunks. Undefined where nothing is left to choose, or the world's journey is not chosen as walked.
+ */
+export const nextStretch = (seed: number): { index: number; border: number } | undefined => {
+    const shape: JourneyShape = journeyEditions[journeyEditionOf(seed)];
+    if (!shape.asWalked || dreamOf(seed).kind !== 'preset') return undefined;
+
+    const plan = journeyPlan(seed);
+    const index = dreamtOf(seed).length + 1;
+    if (index >= plan.stretches.length) return undefined;
+
+    return { index, border: (index * plan.length) / plan.stretches.length };
+};
+
+/** The odds the rules give each family of coming at stretch `index` of a world's band, after those before it. */
+export const familyOddsAt = (seed: number, index: number): Partial<Record<FamilyId, number>> => {
+    const dream = dreamOf(seed);
+    if (dream.kind !== 'preset') return {};
+
+    const order = journeyPlan(seed)
+        .stretches.slice(0, index)
+        .map(({ family }) => family);
+    return nextOdds(worldPreset(dream.preset), familyCount(seed, journeyEditionOf(seed)), order);
 };
 
 /** The chunk's place in the world, or undefined outside it. */

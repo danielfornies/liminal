@@ -1,8 +1,9 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import type { UneasySound } from '../../audio/AudioEngine';
 import { dreamerConfig } from '../../design/dreamer';
 import { moodConfig } from '../../design/moods';
 import { isHaunted, pressureOf, type UneaseKind, uneaseConfig } from '../../design/unease';
+import { SeededRandom } from '../../shared/random';
 import { moods } from '../../types/moods';
 import { Unease, type UneaseCounts, type UneaseHooks, type UneaseState } from '../Unease';
 
@@ -198,6 +199,9 @@ describe('Unease', () => {
     });
 
     test('the harder the dreamer flees, the oftener a door shuts behind them, and at the last it stays shut', () => {
+        // Seeded, so the moments drawn are the same on every run.
+        const random = new SeededRandom(7);
+        vi.spyOn(Math, 'random').mockImplementation(() => random.next());
         const shareOfDoors = (fleeing: number) => {
             const kinds = run(new Unease(recorder({ doors: true, glimpses: true }).hooks), 4 * 3600, { fleeing });
             return kinds.filter((kind) => kind === 'doorShut').length / kinds.length;
@@ -211,5 +215,6 @@ describe('Unease', () => {
         };
         expect(locking(dreamerConfig.fleeing.locksFrom - 1)).toBe(0);
         expect(locking(dreamerConfig.fleeing.locksFrom)).toBe(1);
+        vi.restoreAllMocks();
     });
 });

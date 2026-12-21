@@ -16,11 +16,15 @@ import {
 import { addWasteBin } from '../../construction/props/officeProps';
 import { drawPainting } from '../../construction/props/sculptureProps';
 import { addWashstand } from '../../construction/props/serviceProps';
+import { addSmallThing, addVase } from '../../construction/props/smallThings';
 import { addPlant } from '../../construction/props/spaProps';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { type PaintingSubject, paintingAspect } from '../../materials/textures/paintingTexture';
+import { hash, SeededRandom } from '../../shared/random';
 import { rectOf } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
+import { subjectsOfTone } from '../artworks';
 import type { Archetype } from './archetype';
 
 /**
@@ -174,15 +178,29 @@ const addShoes = (context: ChunkContext, position: Vec2, turns: 0 | 1 | 2 | 3, m
             context.mesh.roundedBox(material, [x - 0.045, 0, -0.13], [x + 0.045, 0.09, 0.13], 0.035, 2);
     });
 
-/** A painting hung on the wall whose face is at `position`, looking the way `turns` faces. */
+/**
+ * A painting hung on the wall whose face is at `position`, looking the way `turns` faces: of `subject`, or,
+ * where the dream left a tone for this painting, the `echo`th, of something in that tone, narrowed to clear
+ * the ceiling.
+ */
 const hangPainting = (
     context: ChunkContext,
     position: Vec2,
     turns: 0 | 1 | 2 | 3,
-    subject: Parameters<typeof drawPainting>[1],
+    { subject, echo }: { subject: PaintingSubject; echo: number },
     width: number,
     bottom: number,
-) => context.withFrame({ position, turns }, () => drawPainting(context.mesh, subject, width, bottom, 'woodPanel'));
+) => {
+    const tone = context.info.echo?.tones[echo];
+    const random = new SeededRandom(hash(context.info.worldSeed, 'echoed painting', echo));
+    const hung = tone ? random.pick(subjectsOfTone(tone)) : subject;
+    const fits = tone ? Math.min(width, (context.ceilingHeight - bottom - 0.25) * paintingAspect[hung]) : width;
+    context.withFrame({ position, turns }, () => drawPainting(context.mesh, hung, fits, bottom, 'woodPanel'));
+};
+
+/** Where what the dream left in the house draws from: the same in every world walked the same way. */
+const echoRandom = (context: ChunkContext, what: string): SeededRandom =>
+    new SeededRandom(hash(context.info.worldSeed, 'echo', what));
 
 /** The faces of the walls, where rooms meet them: the edge walls', and the walls inside the house. */
 const faces = {
@@ -249,27 +267,49 @@ const furnishLivingRoom = (context: ChunkContext): void => {
     addBookcase(context, { position: [faces.east - 0.16, 5.6], turns: 3 }, 1.2);
     addFloorLamp(context, { position: [9.05, 0.6], turns: 3 }, false);
     addPlant(context, { position: [0.6, 0.65], turns: 0 }, 1.2);
-    hangPainting(context, [faces.edge, 4], 1, 'shore', 1.1, 1.25);
+    hangPainting(context, [faces.edge, 4], 1, { subject: 'shore', echo: 0 }, 1.1, 1.25);
+    if (context.info.echo?.pace === 'lingering')
+        addSmallThing(
+            context,
+            { position: [4.9, 3], turns: 1, elevation: 0.4 },
+            'openBook',
+            echoRandom(context, 'book'),
+        );
     context.addDaylight(rectOf(0.6, 0.6, 9, faces.livingSouth - 0.5), context.ceilingHeight);
 };
 
-/** The entrance hall, the front door at its west end, with a mat, shoes, coats and the telephone. */
+/**
+ * The entrance hall, the front door at its west end, with a mat, shoes, coats and the telephone. Someone who
+ * ran through the dream comes home to shoes kicked off and a jacket dropped; someone who walked past its
+ * knocking doors, to letters pushed under the door, lying on the mat.
+ */
 const furnishEntrance = (context: ChunkContext): void => {
     const { along } = frontDoor;
+    const { echo } = context.info;
     addFalseDoor(context, frontDoor.side, along, { style: 'panel', behind: 'sky', leadsOut: true });
     context.mesh.box('fabricDark', [faces.edge + 0.02, 0, along - 0.4], [0.8, 0.008, along + 0.4], ['bottom']);
-    addShoes(context, [1.25, 7.75], 2, 'rubber');
-    addShoes(context, [1.5, 7.8], 2, 'fabricDark');
+    if (echo?.pace === 'rushing') {
+        addShoes(context, [1.1, 8.35], 1, 'rubber');
+        addShoes(context, [1.75, 7.7], 3, 'fabricDark');
+        addSmallThing(context, { position: [2.1, 8.5], turns: 1 }, 'jacket', echoRandom(context, 'jacket'));
+    } else {
+        addShoes(context, [1.25, 7.75], 2, 'rubber');
+        addShoes(context, [1.5, 7.8], 2, 'fabricDark');
+    }
+    if (echo?.knocks === 'passed') {
+        const letters = { position: [0.45, along - 0.1] satisfies Vec2, turns: 1 as const, elevation: 0.008 };
+        addSmallThing(context, letters, 'papers', echoRandom(context, 'letters'));
+    }
     addCoatStand(context, { position: [1.55, faces.entranceSouth - 0.35], turns: 0 });
     addTelephoneTable(context, { position: [3, faces.entranceSouth - 0.18], turns: 2 });
-    hangPainting(context, [3, faces.entranceSouth], 2, 'window', 0.55, 1.3);
+    hangPainting(context, [3, faces.entranceSouth], 2, { subject: 'window', echo: 2 }, 0.55, 1.3);
     context.addDaylight(rectOf(0.4, plan.living + 0.3, 5.3, faces.entranceSouth - 0.2), context.ceilingHeight);
 };
 
 /** The hall from the bedroom door, a runner down it. */
 const furnishHall = (context: ChunkContext): void => {
     context.mesh.box('bedroomRug', [4.15, 0, 10.2], [5.05, 0.01, 15.4], ['bottom']);
-    hangPainting(context, [faces.hallEast, 13.7], 3, 'house', 0.7, 1.35);
+    hangPainting(context, [faces.hallEast, 13.7], 3, { subject: 'house', echo: 1 }, 0.7, 1.35);
     addFlushLight(context, [4.6, 12.9], 0);
     const rect = rectOf(faces.hallWest + 0.1, faces.entranceSouth + 0.2, faces.hallEast - 0.1, faces.south - 0.3);
     context.addDaylight(rect, context.ceilingHeight);
@@ -293,7 +333,10 @@ const furnishBathroom = (context: ChunkContext): void => {
     context.addDaylight(rectOf(0.4, bathNorth + 0.2, bathEast - 0.2, south - 0.2), context.ceilingHeight);
 };
 
-/** The kitchen: units down its east wall, the fridge in the corner, and a table laid for breakfast. */
+/**
+ * The kitchen: units down its east wall, the fridge in the corner, and a table laid for breakfast, with
+ * fresh flowers on it for someone who opened the dream's knocking doors.
+ */
 const furnishKitchen = (context: ChunkContext): void => {
     const { east, south, kitchenWest, livingSouth } = faces;
     context.mesh.box('serviceFloor', [kitchenWest, 0, livingSouth + 2 * wallHalf], [east, 0.005, south], ['bottom']);
@@ -301,6 +344,8 @@ const furnishKitchen = (context: ChunkContext): void => {
     addFridge(context, east, [15.05, south - 0.02]);
     addWasteBin(context, { position: [8.55, 15.55], turns: 2 });
     addDiningTable(context, { position: [7.4, 8.85], turns: 0 }, { seats: 4 });
+    if (context.info.echo?.knocks === 'opened')
+        addVase(context, { position: [7.4, 8.85], turns: 0, elevation: 0.76 }, 'fresh', echoRandom(context, 'flowers'));
     context.addDaylight(rectOf(kitchenWest + 0.2, livingSouth + 0.4, east - 0.2, south - 0.3), context.ceilingHeight);
 };
 
@@ -308,7 +353,9 @@ const furnishKitchen = (context: ChunkContext): void => {
  * The rest of the player's home, beyond the bedroom door: a hall, a bathroom, a kitchen with a table laid
  * for breakfast, a living room, and the front door. It stands only once the player has come home through
  * the exit, in place of the dream that lay beyond the door, and walls it off on every side: the dream is
- * over. Opening the front door is going out into the morning, and the end of the game.
+ * over. What the dream left (`ChunkInfo.echo`) shows in it: its paintings take the tones of what held the
+ * eye longest, and small things tell how the dream was walked. Opening the front door is going out into
+ * the morning, and the end of the game.
  */
 const house: Archetype = {
     zone: 'house',

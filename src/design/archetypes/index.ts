@@ -168,13 +168,21 @@ export const isArchetypeId = (value: string): value is ArchetypeId => value in a
 /** Zones that grow another zone's rooms: the real bedroom is the dream's own room. */
 const grownAs: Partial<Record<ZoneId, ZoneId>> = { realBedroom: 'bedroom' };
 
+/** The archetypes of each zone, by zone: the rules ask for them for every room they lay. */
+const archetypesOf = new Map<ZoneId, ArchetypeId[]>();
+
+const ownArchetypes = (zone: ZoneId): ArchetypeId[] => {
+    let own = archetypesOf.get(zone);
+    if (!own) {
+        own = typedKeys(archetypes).filter((id) => archetypes[id].zone === zone);
+        archetypesOf.set(zone, own);
+    }
+    return own;
+};
+
 /** Relative odds of each archetype that grows in `zone`. */
 export const archetypeWeights = (zone: ZoneId): Partial<Record<ArchetypeId, number>> =>
-    Object.fromEntries(
-        typedKeys(archetypes)
-            .filter((id) => archetypes[id].zone === (grownAs[zone] ?? zone))
-            .map((id) => [id, archetypes[id].weight]),
-    );
+    Object.fromEntries(ownArchetypes(grownAs[zone] ?? zone).map((id) => [id, archetypes[id].weight]));
 
 /** Rooms built to be strange, which come up only as the world frays. */
 const surrealRooms: ReadonlySet<string> = new Set(Object.keys(surrealArchetypes));
@@ -207,9 +215,9 @@ export const climbsIn = (id: ArchetypeId, zone: ZoneId): boolean =>
 
 /** Relative odds of each room that descends to a lower neighbour in `zone`, each with the drops it takes. */
 export const descenderWeights = (zone: ZoneId): { id: ArchetypeId; weight: number; drops: [number, number] }[] =>
-    typedKeys(archetypes).flatMap((id) => {
+    ownArchetypes(zone).flatMap((id) => {
         const { descender } = archetypes[id];
-        return archetypes[id].zone === zone && descender ? [{ id, ...descender }] : [];
+        return descender ? [{ id, ...descender }] : [];
     });
 
 /**

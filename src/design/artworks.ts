@@ -54,6 +54,7 @@ import {
 import type { Decay } from '../construction/sculpt/degenerate';
 import type { MaterialKey } from '../materials/materialCatalog';
 import { abstractPaintingSubjects, type PaintingSubject, paintingAspect } from '../materials/textures/paintingTexture';
+import { typedKeys } from '../shared/objects';
 import type { SeededRandom } from '../shared/random';
 import { expandRect, rectAround } from '../shared/rect';
 import type { Tone } from '../types/dreamer';
@@ -1347,6 +1348,10 @@ const paintingTones = {
     chevrons: 'wondrous',
     biomorphs: 'wondrous',
 } as const satisfies Record<PaintingSubject, Tone>;
+
+/** The subjects of paintings that stir `tone`. */
+export const subjectsOfTone = (tone: Tone): PaintingSubject[] =>
+    typedKeys(paintingTones).filter((subject) => paintingTones[subject] === tone);
 
 /** What a gallery hangs of dreams painted plainly: stairs, a moon too near, a giant fruit, a door alone in a plain. */
 export const surrealSubjects: readonly PaintingSubject[] = [

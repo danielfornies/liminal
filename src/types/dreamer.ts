@@ -24,11 +24,24 @@ export type Sight = { position: Vec2; radius: number; tone?: Tone };
  * What the dream remembers of how it has been walked, kept in the save. `knocks` are the doors that knocked,
  * in the order they were answered (see `design/knocking.ts`). `looked` is how long the dreamer has held
  * things of each tone in view, and `rushing` and `lingering` how long they have run, and stood or sat still,
- * all in seconds that fade as the walk goes on (see `design/dreamer.ts`).
+ * all in seconds that fade as the walk goes on (see `design/dreamer.ts`). `beheld` is how long they held
+ * things of each tone in view over the whole walk, in seconds that never fade.
  */
 export type Dreamer = {
     knocks: Knock[];
     looked: Partial<Record<Tone, number>>;
+    beheld: Partial<Record<Tone, number>>;
     rushing: number;
     lingering: number;
 };
+
+/** How the dream was last walked, where it was walked one way more than the other. */
+export const paces = ['rushing', 'lingering'] as const;
+export type Pace = (typeof paces)[number];
+
+/**
+ * What the dream leaves in the house woken to (see `design/archetypes/house.ts`): the tones of what held the
+ * eye longest over the whole walk, the longest first; how most knocking doors were answered, where most were
+ * answered one way; and how the dream was last walked, where it was walked one way more.
+ */
+export type DreamEcho = { tones: Tone[]; knocks?: KnockAnswer; pace?: Pace };

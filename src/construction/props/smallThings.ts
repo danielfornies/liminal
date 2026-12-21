@@ -315,6 +315,56 @@ const vaseProfile = (belly: number, height: number): Vec2[] => [
     [0, height],
 ];
 
+/** What a vase holds: nothing, fresh flowers or dead ones. */
+type Flowering = 'none' | 'fresh' | 'dead';
+
+/** A vase on its foot, of `random`'s make, holding flowers as `flowering` says, or as `random` has it. */
+const drawVase = (mesh: MeshBatcher, random: SeededRandom, flowering?: Flowering): void => {
+    const material = pick(random, [
+        'celadon',
+        'porcelain',
+        'terracotta',
+        'glass',
+        'bottle',
+        'gold',
+        'marbleBlack',
+        'roomSetNavy',
+    ] as const);
+    const height = cm(random.range(0.16, 0.34));
+    const belly = cm(random.range(0.05, 0.08));
+    mesh.lathe(material, [0, 0, 0], vaseProfile(belly, height), 10);
+    mesh.cylinder('gold', [0, 0], belly * 1.012, [height * 0.31, height * 0.34], { segments: 10 });
+    const flowers = flowering ?? random.weighted({ none: 1.5, fresh: 2, dead: 1.5 });
+    if (flowers === 'none') return;
+    const bloom =
+        flowers === 'dead'
+            ? pick(random, ['cardboard', 'carBrown', 'terracotta'] as const)
+            : pick(random, [
+                  'plasticRed',
+                  'plasticWhite',
+                  'plasticYellow',
+                  'velvet',
+                  'signOrange',
+                  'fairCream',
+              ] as const);
+    for (let stem = 0; stem < random.integer(3, 7); stem++) {
+        const angle = stem * 2.3;
+        const lean = flowers === 'dead' ? 0.2 : 0.1;
+        const tip: Vec3 = [
+            Math.cos(angle) * lean,
+            height + random.range(0.12, 0.25) - (flowers === 'dead' ? 0.05 : 0),
+            Math.sin(angle) * lean,
+        ];
+        mesh.tube(flowers === 'dead' ? 'carBrown' : 'leaf', [0, height - 0.02, 0], tip, 0.003, 3);
+        mesh.sphere(
+            bloom,
+            flowers === 'dead' ? [tip[0] * 1.2, tip[1] - 0.03, tip[2] * 1.2] : tip,
+            flowers === 'dead' ? 0.016 : 0.025,
+            6,
+        );
+    }
+};
+
 const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
     mug: (mesh, random) => {
         const material = pick(random, ceramics);
@@ -1311,51 +1361,7 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
                 6,
             );
     },
-    vase: (mesh, random) => {
-        const material = pick(random, [
-            'celadon',
-            'porcelain',
-            'terracotta',
-            'glass',
-            'bottle',
-            'gold',
-            'marbleBlack',
-            'roomSetNavy',
-        ] as const);
-        const height = cm(random.range(0.16, 0.34));
-        const belly = cm(random.range(0.05, 0.08));
-        mesh.lathe(material, [0, 0, 0], vaseProfile(belly, height), 10);
-        mesh.cylinder('gold', [0, 0], belly * 1.012, [height * 0.31, height * 0.34], { segments: 10 });
-        const flowers = random.weighted({ none: 1.5, fresh: 2, dead: 1.5 });
-        if (flowers === 'none') return;
-        const bloom =
-            flowers === 'dead'
-                ? pick(random, ['cardboard', 'carBrown', 'terracotta'] as const)
-                : pick(random, [
-                      'plasticRed',
-                      'plasticWhite',
-                      'plasticYellow',
-                      'velvet',
-                      'signOrange',
-                      'fairCream',
-                  ] as const);
-        for (let stem = 0; stem < random.integer(3, 7); stem++) {
-            const angle = stem * 2.3;
-            const lean = flowers === 'dead' ? 0.2 : 0.1;
-            const tip: Vec3 = [
-                Math.cos(angle) * lean,
-                height + random.range(0.12, 0.25) - (flowers === 'dead' ? 0.05 : 0),
-                Math.sin(angle) * lean,
-            ];
-            mesh.tube(flowers === 'dead' ? 'carBrown' : 'leaf', [0, height - 0.02, 0], tip, 0.003, 3);
-            mesh.sphere(
-                bloom,
-                flowers === 'dead' ? [tip[0] * 1.2, tip[1] - 0.03, tip[2] * 1.2] : tip,
-                flowers === 'dead' ? 0.016 : 0.025,
-                6,
-            );
-        }
-    },
+    vase: (mesh, random) => drawVase(mesh, random),
     candle: (mesh, random) => {
         const wax = pick(random, ['plasticWhite', 'fairCream', 'velvet', 'plasticBeige'] as const);
         const holder = pick(random, ['brass', 'gold', 'chrome', 'glass', 'porcelain'] as const);
@@ -1738,6 +1744,14 @@ const draws: Record<Exclude<SmallThing, Curio>, Draw> = {
             );
     },
 };
+
+/** Stands a vase at `placement`, of `random`'s make, holding flowers as `flowering` says. */
+export const addVase = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    flowering: Flowering,
+    random: SeededRandom,
+): void => context.withFrame(placement, () => drawVase(context.mesh, random, flowering));
 
 /** Leaves `thing` at `placement`, in a make and colour of `random`'s choosing. No collider: it is too small to stop anyone. */
 export const addSmallThing = (

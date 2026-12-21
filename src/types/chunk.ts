@@ -1,6 +1,6 @@
 import type { MaterialKey } from '../materials/materialCatalog';
 import type { Door } from './doors';
-import type { Sight } from './dreamer';
+import type { DreamEcho, Sight } from './dreamer';
 import type { Rect, Vec2 } from './geometry';
 import type { Spot } from './lights';
 import type { SoundEmitter } from './samples';
@@ -64,6 +64,8 @@ export type ChunkInfo = {
     worldSeed: number;
     /** Built the same in every world: the room's random stream leaves out the world's seed. */
     sameInEveryWorld?: boolean;
+    /** What the dream left in the house woken to: only the house's, and only once the dream has left something. */
+    echo?: DreamEcho;
     /**
      * How far nature has turned here, from 0 to 1, in place of what the wing's strangeness and mood say (see
      * `design/overgrowth.ts`): a preview's.

@@ -31,6 +31,7 @@ the save, physics, doors and unease.
 | `weather.ts` | What weather each open place can have, what each weather does, and how it turns |
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
 | `dreamer.ts` | How the way the dream is walked leans the places not yet built, and what holds the eye |
+| `dreamtJourney.ts` | Which family each stretch ahead takes, and which of its themes come up most, by how the dream has been walked |
 | `knocking.ts` | Which dead ends' doors knock, and how the knocking grows more insistent the more of them are walked past |
 | `music.ts`, `musicLibrary.ts` | What music suits each zone, each recording's zones and moods, kindred moods, the timing and how the music gives way to recorded sounds; the library is written by the import script |
 | `samples.ts`, `sampleLibrary.ts` | What each mood lets be heard of the recorded sounds (sets left playing, statues murmuring, things running on their own, whispers), what each zone hears far off, and where each recording came from |
@@ -151,6 +152,8 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   room is built from its zone's rarer rooms (the rarer, the likelier) that leave floor for something strange
   (`holdsOddities`), and always holds an oddity, two where they fit. Half the
   time it is a glimpse of a theme from further on, or, past the last family, the white-tiled dream.
+- **Families chosen as walked.** From edition 4 on, each family after the first is chosen as the player
+  nears it, by how the dream has been walked (§ The dreamer, The way ahead).
 - **The way through.** When a world is first played, the layout finds every room of the band within reach
   of the bedroom by the rules (`reachFarEnd` in `world/WorldLayout.ts`), and makes sure the far end is one
   of them:
@@ -554,7 +557,8 @@ walking is the right one: each is its own dream, and both reach the exit.
   between. A glance counts for nothing.
 
 Time spent running, standing still and looking fades over `fadeSeconds` of walking, so the dream follows how
-the player walks now. Knocks count by how recent they are (`knockRecency`).
+the player walks now (`looked`). Knocks count by how recent they are (`knockRecency`). The seconds spent
+looking are also kept whole, never fading (`beheld`), for the house woken to.
 
 ### Things to look at
 
@@ -615,14 +619,48 @@ and only rattles in its frame when tried (`save.locked`). A door locks only betw
 another way within a few chunks (`WorldLayout.meetsWithout`), never a dead end's door, so no room and no exit
 is ever cut off. Opening a knocking door lets every lock go.
 
-### Where it leads
+### The way ahead
 
-- **The places and families ahead**: avoiding leaning towards the deep places, sewers, catacombs and caves,
-  and facing towards light and open air. A zone sets its own levels, so choosing zones by the dreamer means
-  checking the way through again as each stretch is chosen.
+In a world of journey edition 4 on, the dreamer chooses each family as they come near it
+(`dreamtJourney.ts`, `WorldLayout.dreamAhead`):
+
+- **When.** Each stretch after the first takes its family once the player stands within `choosing.ahead`
+  chunks of where it begins. That is far enough off that nothing it may change is built, or seen as a
+  stand-in, yet. A stretch beginning within `choosing.from` chunks more of the bedroom keeps the rules' family.
+- **Which.** Among the families the rules allow next (`familyOddsAt`), a family is likelier the better its
+  places' moods suit where the dream leans. A dreamer who passes knocking doors and stares at dreadful
+  things is led down into caves, sewers and the underworld more often. One who opens them and lingers over
+  tender things is led out into open air and light. Within the family chosen, its themes that suit the
+  leaning best come up more (`DreamtStretch.themes`). The families after it follow on by the rules, so the
+  walk still passes through every family once.
+- **A dreamer who leans nowhere** walks the journey the rules laid, unchanged.
+- **The way through, found again.** A zone sets its own levels, so a stretch chosen differently can leave a
+  cliff no room climbs. The layout forgets the rises and opened walls planning laid where the change reaches
+  (`layAhead`), from where the stretch's districts may begin on, wherever nothing is built. Then it finds the
+  way on from where the player stands, as at the start (`reachFarEnd`), as far as `choosing.reach` chunks
+  past the stretch's start. Each stretch chosen later finds it on from there. The last reaches the far end,
+  and chooses the exit again if it can no longer be reached.
+
+The choices go into the save, in order (`save.stretches`). Nothing built ever changes.
+
+### The house woken to
+
+Home through the exit, the house beyond the bedroom door holds something of the dream (`echoOf`, saved as
+`save.echo` once the house is made, read by `archetypes/house.ts`):
+
+- **Its three paintings** take the tones of what held the eye longest over the whole walk (`beheld`), the
+  longest first: the living room's, then the hall's, then the entrance's. A tone needs `echo.least` seconds.
+- **Letters pushed under the door** lie on the mat for someone who walked past most knocking doors, and
+  **fresh flowers** stand on the kitchen table for someone who opened most.
+- **Shoes kicked off and a jacket dropped** greet someone who ran the dream's last stretch, and **an open book**
+  on the coffee table someone who lingered.
+
+A dream that left nothing leaves the house as it always was.
+
+### Still to come
+
 - **Many more things to look at**, tender, nostalgic and dark, and how strange the dream grows leaning with
   them.
-- **The house after waking**, holding something of what the dream showed.
 
 ## The bedroom
 

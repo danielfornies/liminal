@@ -10,18 +10,23 @@ import {
 } from '../design/archetypes';
 import type { Archetype } from '../design/archetypes/archetype';
 import { curatedWorld } from '../design/curated';
-import { freshDreamer, leaningOf } from '../design/dreamer';
+import { dreamerConfig, echoOf, freshDreamer, leaningOf } from '../design/dreamer';
+import { dreamtStretch } from '../design/dreamtJourney';
 import { elevationConfig, isLand, landHeight, proceduralElevation } from '../design/elevation';
 import { finishedZone, finishOf } from '../design/finishes';
 import {
+    familyOddsAt,
     forwardness,
     glimpseZone,
     type JourneyEdition,
     type JourneyPlan,
     journeyConfig,
+    journeyEditions,
     journeyPlan,
     latestJourney,
+    nextStretch,
     placeOf,
+    useDreamtStretches,
     useJourneyEdition,
 } from '../design/journey';
 import { dreamtWingMood, moodConfig, moodedOdds, roomMood, sameWing, wingMood } from '../design/moods';
@@ -37,6 +42,7 @@ import {
     enclosureEdgeRules,
     fixedChunks,
     openingConfig,
+    regionConfig,
     worldConfig,
     zonePairKey,
 } from '../design/worldConfig';
@@ -136,6 +142,18 @@ const decidedAround = offsetsWithin(0, 2);
 const landRampOffsets = offsetsWithin(2, elevationConfig.landRamp);
 
 /**
+ * The stretch of the band planning reaches through: from the room `from`, among the places between `least`
+ * and `most` chunks along it.
+ */
+type Span = { from: ChunkCoordinates; least: number; most: number };
+
+const wholeBand: Span = {
+    from: bedroomConfig.chunk,
+    least: Number.NEGATIVE_INFINITY,
+    most: Number.POSITIVE_INFINITY,
+};
+
+/**
  * The world's plan: which zone and archetype each chunk has and what each edge between chunks is,
  * without building anything. Every answer comes from, in order: the save, the fixed chunks, the curated
  * world's plan (in that world alone), the seeded rules. Building a chunk commits its answers to the save, so
@@ -178,6 +196,7 @@ export class WorldLayout {
     ) {
         this.journeyEdition = save.journey ?? (save.exit ? 1 : latestJourney);
         useJourneyEdition(seed, this.journeyEdition);
+        useDreamtStretches(seed, save.stretches ?? []);
         const { dream } = this;
         // Beyond the curated world's walls, the rules lay the world as they lay any other.
         useDream(seed, dream.kind === 'curated' ? defaultDream : dream);
@@ -257,6 +276,72 @@ export class WorldLayout {
     /** Whether the edge is the door of one of the journey's dead ends. */
     isDeadEndDoor(key: string): boolean {
         return this.journey?.entrances.has(key) ?? false;
+    }
+
+    /**
+     * Lets the dreamer choose the next stretch of the band, once they come within `dreamerConfig.choosing.ahead`
+     * chunks of it standing at `here`: its family and themes by how the dream has been walked
+     * (`dreamtJourney.ts`), saved. Where that differs from what the rules laid, the way from `here` to the
+     * exit is found again through it (`layAhead`). Returns whether the plan ahead changed.
+     */
+    dreamAhead(here: ChunkCoordinates): boolean {
+        const plan = this.journey;
+        const next = plan && this.save.journey ? nextStretch(this.seed) : undefined;
+        const place = plan && placeOf(plan, here);
+        const { ahead, from } = dreamerConfig.choosing;
+        if (!plan || !next || !place || place.along < next.border - ahead) return false;
+
+        const ruled = plan.stretches[next.index].family;
+        const choice =
+            next.border - ahead < from
+                ? { family: ruled }
+                : dreamtStretch(
+                      this.seed,
+                      next.index,
+                      familyOddsAt(this.seed, next.index),
+                      ruled,
+                      leaningOf(this.save.dreamer ?? freshDreamer()),
+                  );
+        this.save.stretches = [...(this.save.stretches ?? []), choice];
+        useDreamtStretches(this.seed, this.save.stretches);
+        this.dirty = true;
+        if (choice.family === ruled && !choice.themes) return false;
+
+        this.layAhead(here, next.border);
+        return true;
+    }
+
+    /**
+     * Finds the way on from `here` again, after the stretch beginning `border` chunks along the band changed,
+     * as far as `dreamerConfig.choosing.reach` chunks past it: each stretch chosen later finds it on from
+     * there. What planning laid for the places the change may reach is forgotten first: rises and opened walls
+     * from where its districts begin on, wherever nothing is built.
+     */
+    private layAhead(here: ChunkCoordinates, border: number): void {
+        const plan = journeyPlan(this.seed);
+        const { borderWander } = journeyConfig;
+        const reshaped =
+            border - borderWander.amount - journeyEditions[plan.edition].blend - regionConfig.districts.cellSize;
+        const ahead = (chunk: ChunkCoordinates) => (placeOf(plan, chunk)?.along ?? 0) >= reshaped;
+        const rises = this.save.rises?.filter(({ along }) => along < reshaped);
+        if (rises?.length) this.save.rises = rises;
+        else delete this.save.rises;
+        for (const key of Object.keys(this.save.edges)) {
+            const chunks = chunksOfEdge(key);
+            if (chunks.every((chunk) => ahead(chunk) && !this.isCommitted(chunk))) delete this.save.edges[key];
+        }
+        this.landOnBand.clear();
+        this.planning = true;
+        this.memo = { chunks: new Map(), elevations: new Map() };
+        try {
+            const least = (placeOf(plan, here)?.along ?? 0) - journeyConfig.exit.tipDepth;
+            const span = { from: here, least, most: border + dreamerConfig.choosing.reach };
+            this.save.exit = this.planJourney(plan, span, this.save.exit);
+        } finally {
+            this.planning = false;
+            this.memo = undefined;
+        }
+        this.landOnBand.clear();
     }
 
     /**
@@ -383,6 +468,7 @@ export class WorldLayout {
             ...(isLand(record.zone) ? { ground: this.groundInfo(coordinates) } : {}),
             worldSeed: this.seed,
             sameInEveryWorld: archetype.sameInEveryWorld,
+            ...(record.archetype === 'house' && this.save.echo ? { echo: this.save.echo } : {}),
             ...(this.overrides.overgrowth === undefined ? {} : { overgrowth: this.overrides.overgrowth }),
         };
     }
@@ -614,7 +700,8 @@ export class WorldLayout {
 
     /**
      * Makes the home real, as found on coming home through the exit: the bedroom the real one, and beyond
-     * its door, in place of the dream, the rest of the house, walled off from the dream on every other side.
+     * its door, in place of the dream, the rest of the house, walled off from the dream on every other side,
+     * with what the dream left in it (`echoOf`).
      * Returns whether anything changed: not where it already is, nor where the origin holds something other
      * than the bedroom, as in a world first played before there was one.
      */
@@ -632,6 +719,7 @@ export class WorldLayout {
             const bedroomDoor = edgeKey(chunk, door.side);
             this.save.edges[bedroomDoor] = this.bedroomEdge(bedroomDoor) ?? { kind: 'wall' };
             this.save.chunks[chunkKey(house)] = { zone: 'house', archetype: 'house', variant: 0, elevation: 0 };
+            this.save.echo = echoOf(this.save.dreamer ?? freshDreamer());
             this.landOnBand.clear();
             for (const side of sides) {
                 const key = edgeKey(house, side);
@@ -720,15 +808,24 @@ export class WorldLayout {
      * Plans the journey for a new world and returns its exit. Reaches the band's far end from the bedroom
      * (`reachFarEnd`), then picks the exit among the rooms in reach: most often at the far end, otherwise
      * anywhere in the later part of the band, never where anything is already decided, and level with its
-     * neighbours where it can be.
+     * neighbours where it can be. Planning again, it reaches only through `span`, and keeps the exit it had,
+     * `kept`, if that still opens onto the rooms reached, or lies beyond the span: the last stretch chosen
+     * reaches to the far end, and finds it again.
      */
-    private planJourney(plan: JourneyPlan): ChunkCoordinates {
+    private planJourney(plan: JourneyPlan, span: Span = wholeBand, kept?: ChunkCoordinates): ChunkCoordinates {
         const { tipDepth, farEndOdds, elsewhereFrom } = journeyConfig.exit;
         const onBand = (chunk: ChunkCoordinates) => {
             const place = placeOf(plan, chunk);
             return place && place.deadEnd === undefined ? place : undefined;
         };
-        const reached = this.reachFarEnd(plan, onBand);
+        const reached = this.reachFarEnd(plan, onBand, span);
+        const opensOnto = (candidate: ChunkCoordinates) =>
+            sides.some(
+                (side) =>
+                    reached.has(chunkKey(neighborOf(candidate, side))) &&
+                    this.edge(edgeKey(candidate, side)).kind !== 'wall',
+            );
+        if (kept && (opensOnto(kept) || span.most < plan.length)) return kept;
         const random = new SeededRandom(hash(this.seed, 'exit'));
         const origin = bedroomConfig.chunk;
         const decided = (chunk: ChunkCoordinates) =>
@@ -753,47 +850,47 @@ export class WorldLayout {
         for (const candidate of candidates) {
             this.save.exit = candidate;
             this.memo = { chunks: new Map(), elevations: new Map() };
-            const opens = sides.some(
-                (side) =>
-                    reached.has(chunkKey(neighborOf(candidate, side))) &&
-                    this.edge(edgeKey(candidate, side)).kind !== 'wall',
-            );
-            if (opens) return candidate;
+            if (opensOnto(candidate)) return candidate;
         }
         delete this.save.exit;
         return candidates[0] ?? neighborOf(origin, bedroomConfig.door.side);
     }
 
     /**
-     * Finds every room of the band within reach of the bedroom by the rules, and returns them. Where they
-     * leave the far end out of reach, opens, one at a time, the wall nearest it that two rooms on the band
-     * could cross. Where none can be crossed, it moves the built floors ahead to meet the way in
-     * (`raiseAhead`), and failing that levels the next room (`bridgeCliff`). All it changes is saved.
+     * Finds every room of the band within reach of `span.from` by the rules, among the places the span holds,
+     * and returns them. Where they leave its furthest out of reach, opens, one at a time, the
+     * wall nearest it that two rooms on the band could cross, never one already built. Where none can be
+     * crossed, it moves the built floors ahead to meet the way in (`raiseAhead`), and failing that levels
+     * the next room (`bridgeCliff`). All it changes is saved.
      */
     private reachFarEnd(
         plan: JourneyPlan,
         onBand: (chunk: ChunkCoordinates) => { along: number } | undefined,
+        { from: start, least, most }: Span,
     ): Map<string, ChunkCoordinates> {
         const reached = new Map<string, ChunkCoordinates>();
         const flood = (from: ChunkCoordinates) => {
             const queue = [from];
             reached.set(chunkKey(from), from);
-            while (queue.length) {
-                const chunk = queue.pop() as ChunkCoordinates;
+            for (let chunk = queue.pop(); chunk; chunk = queue.pop()) {
                 for (const side of sides) {
                     const neighbor = neighborOf(chunk, side);
                     const key = chunkKey(neighbor);
-                    if (reached.has(key) || !placeOf(plan, neighbor)) continue;
+                    const place = placeOf(plan, neighbor);
+                    if (reached.has(key) || !place || place.along < least || place.along > most) continue;
                     if (this.edge(edgeKey(chunk, side)).kind === 'wall') continue;
                     reached.set(key, neighbor);
                     queue.push(neighbor);
                 }
             }
         };
-        flood(bedroomConfig.chunk);
+        flood(start);
 
-        const furthest = Math.max(
-            ...[...plan.places.values()].filter((place) => place.deadEnd === undefined).map(({ along }) => along),
+        const furthest = Math.min(
+            most,
+            Math.max(
+                ...[...plan.places.values()].filter((place) => place.deadEnd === undefined).map(({ along }) => along),
+            ),
         );
         const reachedFurthest = () => Math.max(0, ...[...reached.values()].map((chunk) => onBand(chunk)?.along ?? 0));
         const raised = new Set<string>();
@@ -805,13 +902,13 @@ export class WorldLayout {
                     const place = onBand(to);
                     if (!place || reached.has(chunkKey(to)) || (best && place.along <= best.along)) continue;
                     const key = edgeKey(chunk, side);
-                    if (this.sealed(key) || !this.crossing(chunk, to)) continue;
+                    if (this.sealed(key) || key in this.save.edges || !this.crossing(chunk, to)) continue;
                     best = { key, to, along: place.along };
                 }
             }
             if (!best && this.raiseAhead(reached, onBand, raised)) {
                 reached.clear();
-                flood(bedroomConfig.chunk);
+                flood(start);
                 continue;
             }
             if (!best) best = this.bridgeCliff(reached, onBand);
