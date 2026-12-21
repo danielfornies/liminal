@@ -15,6 +15,7 @@ import {
 } from '../design/presets';
 import { type UneaseKind, uneaseKinds } from '../design/unease';
 import { hash } from '../shared/random';
+import { type Dreamer, type Knock, knockAnswers } from '../types/dreamer';
 import type { Vec3 } from '../types/geometry';
 import { isMood } from '../types/moods';
 import {
@@ -78,6 +79,8 @@ export type WorldSave = {
     discovered?: string[];
     /** How many times each kind of uneasy moment has played in this world, for those that may only play so often. */
     unease?: Partial<Record<UneaseKind, number>>;
+    /** What the dream remembers of how it has been walked: the doors that knocked, and how each was answered. */
+    dreamer?: Dreamer;
 };
 
 /**
@@ -138,6 +141,14 @@ const parseUneaseCounts = (value: unknown): WorldSave['unease'] => {
     const counts = validEntries(value, isCount);
     return Object.fromEntries(uneaseKinds.filter((kind) => kind in counts).map((kind) => [kind, counts[kind]]));
 };
+
+const isKnock = (value: unknown): value is Knock =>
+    isRecord(value) && typeof value.door === 'string' && knockAnswers.some((answer) => answer === value.answer);
+
+const parseDreamer = (value: unknown): Dreamer | undefined =>
+    isRecord(value) && Array.isArray(value.knocks)
+        ? { knocks: value.knocks.filter(isKnock).map(({ door, answer }) => ({ door, answer })) }
+        : undefined;
 
 const isEdgeShape = (value: unknown): value is EdgeShape => {
     if (!isRecord(value) || !edgeKinds.some((kind) => kind === value.kind)) return false;
@@ -222,6 +233,7 @@ export const parseSave = (value: unknown): WorldSave => {
         doors: validEntries(value.doors, isOpenness),
         discovered: strings(value.discovered),
         unease: isRecord(value.unease) ? parseUneaseCounts(value.unease) : undefined,
+        dreamer: parseDreamer(value.dreamer),
     };
 };
 

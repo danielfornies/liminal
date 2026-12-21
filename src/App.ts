@@ -69,6 +69,7 @@ import { Toast } from './ui/Toast';
 import { ChunkStreamer } from './world/ChunkStreamer';
 import { chunkAt, chunkKey, edgeKey } from './world/chunkKeys';
 import { type DoorEvent, DoorSystem, doorSeconds } from './world/DoorSystem';
+import { KnockingDoors } from './world/Knocking';
 import {
     type AimedSeat,
     aimedSeat,
@@ -208,6 +209,8 @@ export class App {
     private uneaseEffects: UneaseEffects = { power: 1, dread: 0 };
     /** A figure seen at the edge of sight in one of them. */
     private readonly glimpse: Glimpse;
+    /** The dead ends' doors that knock as the player walks by, and what the dream remembers of the answers. */
+    private readonly knocking: KnockingDoors;
     private quality: QualityLevel;
     private resolution: ResolutionLevel;
     private seconds = 0;
@@ -304,6 +307,7 @@ export class App {
         this.architect = this.createArchitect(root);
         this.glimpse = new Glimpse(this.scene);
         this.unease = this.createUnease(options.unease);
+        this.knocking = this.createKnocking();
         this.bindEvents();
     }
 
@@ -367,6 +371,19 @@ export class App {
             // Moments tried out, or played in a preview, leave the world's count alone.
             { counts: this.previewing || only ? {} : (this.layout.save.unease ??= {}), only },
         );
+    }
+
+    /** The knocking at the dead ends' doors, heard where each door stands. A preview remembers no answer. */
+    private createKnocking(): KnockingDoors {
+        const dreamer = this.previewing ? { knocks: [] } : (this.layout.save.dreamer ??= { knocks: [] });
+        return new KnockingDoors(this.layout.seed, dreamer, {
+            knock: (at, level) => {
+                const heard = this.placeSound(at);
+                this.audio.knockAtDoor({ ...heard, level: heard.level * level });
+            },
+            isDeadEnd: (key) => this.layout.isDeadEndDoor(key),
+            openness: (door) => this.doors.openness(door),
+        });
     }
 
     /** Whether this world previews one zone, archetype, mood or overgrowth everywhere: such a world is never saved. */
@@ -615,6 +632,8 @@ export class App {
         this.weatherState = sky.state;
         this.audio.emitters(this.heardEmitters(focus));
         this.feelUneasy(deltaSeconds, here, record, strangeness);
+        const nearbyDoors = this.streamer.around(focus).flatMap((chunk) => chunk.doors);
+        this.knocking.update(deltaSeconds, focus, nearbyDoors, this.outInTheDream);
         this.wade(deltaSeconds);
         // Paused, nothing is breathed; with the head under water the breath is held.
         const breathing = this.input.locked && !this.player.isUnderwater;
@@ -1070,6 +1089,7 @@ export class App {
     /** Plays a door's sound from where it stands relative to the player. */
     private hearDoor({ door, kind }: DoorEvent): void {
         this.audio.door(door.style, door.motion, kind, this.placeSound(door.center), doorSeconds(door));
+        if (kind === 'open') this.knocking.opened(door);
     }
 
     /**
@@ -1176,24 +1196,29 @@ export class App {
     private feelUneasy(deltaSeconds: number, here: ChunkCoordinates, record: ChunkRecord, strangeness: number): void {
         const mood = moodOf(record);
         const pressure = pressureOf(record.zone, record.archetype, record.deadEnd === true, strangeness, mood);
-        const active =
-            this.input.locked &&
-            !this.architecting &&
-            !this.bedScene &&
-            this.goingOut === undefined &&
-            !this.homecoming &&
-            !this.player.isUnderwater;
         this.uneaseEffects = this.unease.update({
             deltaSeconds,
             place: chunkKey(here),
             mood,
             pressure,
             haunted: isHaunted(this.layout.seed, here, pressure),
-            active,
+            active: this.outInTheDream,
             moving: this.player.speed > 0.4,
             yaw: this.player.yaw,
         });
         this.glimpse.update(deltaSeconds, this.camera);
+    }
+
+    /** Whether the player is out in the dream and free to move: not paused, in bed, at home or under water. */
+    private get outInTheDream(): boolean {
+        return (
+            this.input.locked &&
+            !this.architecting &&
+            !this.bedScene &&
+            this.goingOut === undefined &&
+            !this.homecoming &&
+            !this.player.isUnderwater
+        );
     }
 
     /** How much light a lamp at `position` gives in an uneasy moment: those near the player fail first. */

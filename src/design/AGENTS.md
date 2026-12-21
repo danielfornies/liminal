@@ -30,6 +30,7 @@ the save, physics, doors and unease.
 | `furnitureLooks.ts` | Each zone's kinds of bench, chair, table and desk: gilt chairs in the palace, split-plank benches in the woods, cast blocks in the megastructure |
 | `weather.ts` | What weather each open place can have, what each weather does, and how it turns |
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
+| `knocking.ts` | Which dead ends' doors knock, and how the knocking grows more insistent the more of them are walked past |
 | `music.ts`, `musicLibrary.ts` | What music suits each zone, each recording's zones and moods, kindred moods, the timing and how the music gives way to recorded sounds; the library is written by the import script |
 | `samples.ts`, `sampleLibrary.ts` | What each mood lets be heard of the recorded sounds (sets left playing, statues murmuring, things running on their own, whispers), what each zone hears far off, and where each recording came from |
 
@@ -533,7 +534,49 @@ harder, and so does the world where it frays. Some uneasy places are haunted (`i
 walking into one sets a moment off, even a little before the rest after the last is over. The same places
 are haunted every time. The sounds are in `audio/dread.ts`. The dark closing in is the
 grade's `u_dread`. Failing lamps dim the fixture and spot lights near the player, and the room's light with
-them. Unease is the one part of the world that rolls `Math.random`: it leaves nothing behind.
+them. Unease, and the beat of a knocking door (§ The dreamer), are the only parts of the world that roll
+`Math.random`: they leave nothing behind.
+
+## The dreamer
+
+The dream answers how it is walked. Opening a door or walking past it, facing something or running from it,
+lingering or hurrying, stopping to look or passing by: the save remembers some of it (`dreamer`,
+`types/dreamer.ts`). The dream reads that memory, never a guess at what the player feels, so the same world
+walked the same way is the same dream.
+
+### Knocking doors
+
+Now and then someone knocks on the door of a dead end, as someone knocked on the bedroom door (`knocking.ts`,
+played out by `world/Knocking.ts`):
+
+- **Whether a door knocks** is decided as the player first comes within earshot of it, seeded by the door,
+  and only for a dead end's door still shut. The odds rise with `insistence`: how many knocking doors in a
+  row the player has walked past since they last opened one.
+- **It knocks while the player is in earshot**, more often, louder and heard from further off the more
+  insistent it is (`knockConfig`). It is the bedroom's recording, heard from where the door stands.
+- **Opening it answers it**, and the knocking stops. Walking on until it is out of earshot, and
+  `passedBeyond` further, leaves it passed. Either answer goes into the save, in order (`dreamer.knocks`),
+  and that door never knocks again.
+
+So a fear avoided lingers: walk past one knocking door, and the next is likelier to knock, and harder. Open
+one, and the dream lets go. What waits behind is the dead end as it was always going to be. The curated
+world has no dead ends, so nothing knocks there yet.
+
+### Where it leads
+
+What the dreamer does is meant to shape what lies ahead, never what has been walked:
+
+- **The rooms, places and families ahead.** Facing and lingering lean them towards light and open air.
+  Avoiding leans them towards the deep places: sewers, catacombs, caves. Rushing leans them towards long
+  corridors and rooms that repeat. Clear choices, such as a knocking door, weigh more than pace, and the
+  memory fades, so the dream follows how the player walks now.
+- **Things to stare at**, some tender or nostalgic and some dark, whose kind and the time spent looking
+  lean the same way, and lean how strange the dream grows.
+- **Doors that shut behind someone who keeps fleeing**, and later stay shut, though never in the way of the
+  exit, nor shut on a dead end with someone inside.
+- **The house after waking**, holding something of what the dream showed.
+
+Neither way of walking is the right one. Each is its own dream, and both reach the exit.
 
 ## The bedroom
 

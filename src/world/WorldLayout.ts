@@ -225,6 +225,11 @@ export class WorldLayout {
         return journeyPlan(this.seed);
     }
 
+    /** Whether the edge is the door of one of the journey's dead ends. */
+    isDeadEndDoor(key: string): boolean {
+        return this.journey?.entrances.has(key) ?? false;
+    }
+
     /**
      * Whether the journey, or the curated world's plan, walls an edge off: between the world and what lies
      * beyond it, between a dead end and anything but the room its door opens from, and between two dead ends.

@@ -49,6 +49,22 @@ describe('worldSave', () => {
         expect(parseSave(emptySave()).unease).toBeUndefined();
     });
 
+    test('keeps how each knocking door was answered, in order, less what it cannot read', () => {
+        const knocks = [
+            { door: 'h:4:9', answer: 'passed' },
+            { door: 'v:2:7', answer: 'ignored' },
+            { door: 3, answer: 'opened' },
+            { door: 'v:5:1', answer: 'opened' },
+        ];
+        expect(parseSave({ ...emptySave(), dreamer: { knocks } }).dreamer).toEqual({
+            knocks: [
+                { door: 'h:4:9', answer: 'passed' },
+                { door: 'v:5:1', answer: 'opened' },
+            ],
+        });
+        expect(parseSave(emptySave()).dreamer).toBeUndefined();
+    });
+
     test('keeps the places of a custom dream, in place of any preset, and drops those the game no longer has', () => {
         const steps = [
             { zone: 'spa', archetype: 'grandPool' },
