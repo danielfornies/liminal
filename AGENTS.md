@@ -54,6 +54,7 @@ ship unless the user asked for it.
 | `scripts/music/` | The music import (README → Music) | |
 | `scripts/sounds/` | The imports of the player's recorded steps and breathing, and of the recorded sounds of places | [`src/audio/AGENTS.md`](src/audio/AGENTS.md) |
 | `scripts/curated/` | The curated world's map, freeze and patch | [`src/design/AGENTS.md`](src/design/AGENTS.md) |
+| `scripts/scans/` | The import of sculptures scanned in museums into `public/scans/` | [`src/design/AGENTS.md`](src/design/AGENTS.md) |
 | `scripts/thumbnails/` | Photographs every room for the title card's gallery of places, into `public/thumbnails/` | |
 
 ## Rules that hold everywhere

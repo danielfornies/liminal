@@ -639,6 +639,11 @@ export class ChunkContext {
         return !!this.info.sameInEveryWorld || homeZones.has(this.info.record.zone);
     }
 
+    /** How far the wing here has frayed, from 0 where the world is plausible to 1 (see `design/strangeness.ts`). */
+    get fraying(): number {
+        return frayingOf(chunkStrangeness(this.info.worldSeed, this.info.coordinates));
+    }
+
     private dreamOddsMemo?: number;
 
     /**
@@ -647,7 +652,7 @@ export class ChunkContext {
      */
     private get dreamOdds(): number {
         if (this.dreamOddsMemo === undefined) {
-            const fraying = frayingOf(chunkStrangeness(this.info.worldSeed, this.info.coordinates));
+            const { fraying } = this;
             const odds = this.info.record.deadEnd ? 0.06 + fraying * 0.14 : fraying * fraying * 0.12;
             this.dreamOddsMemo = odds * (this.mood?.strangeness ?? 1);
         }

@@ -387,6 +387,31 @@ shifts, and never reach home. Only a thing standing on its own comes apart: noth
 nothing the size of a room. A room may ask for it outright with `PropPlacement.decay`, or keep a prop whole
 with `decay: 'whole'`.
 
+### Scanned sculptures
+
+Some of the art is real sculpture scanned in museums: Mars and Mercury, Hermes fastening his sandal, a
+sleeping Hermaphroditus, a skeletal *transi*, busts of Napoleon and double herms of philosophers.
+`scans.ts` lists each, with where it is held, what it shows (`ScanKind`) and how tall it stands.
+
+- **Where they stand.** `addStatue` stands a scan of a fitting kind in place of a plain carved figure about
+  three times in five, as tall as the figure would be. A seated pose may take a seated scan. In
+  `artworks.ts`, most busts are scans, and seated figures, groups and sleepers lying on low blocks come up
+  among the small pieces.
+- **How the dream sees them** (`scanVisionOf` in `construction/sculpt/scanVisions.ts`). Where the wing is
+  plausible a scan is nearly always whole; the further it frays, the more often it is dreamt, and the
+  stranger the ways weigh. It may be:
+  - decayed partway up, as the modelled statues are;
+  - morphed partway into another scan of its kind;
+  - blended with another, melted into one;
+  - broken and glued to the top of another, turned and tipped, a crust of glue round the seam;
+  - evolved, buds of its own head sprouting from its shoulders.
+
+  Whole scans may still come apart as any prop does (see above).
+- **Adding one.** Add its entry to `scans.ts` from a page on Three D Scans, then run
+  `node scripts/scans/import.ts --look <id>`. Set `upright` until its look stands it on its feet facing
+  front, and run `node scripts/scans/import.ts <id>` to write its file. Take only works long in the public
+  domain.
+
 ## Winding stretches
 
 The world is not all square halls. In stretches some four chunks across, the rooms that sweep a way through

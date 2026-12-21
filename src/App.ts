@@ -1,11 +1,11 @@
 import { AgXToneMapping, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3 } from 'three';
-
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { PMREMGenerator, WebGPURenderer } from 'three/webgpu';
 import { AudioEngine } from './audio/AudioEngine';
 import type { HeardEmitter } from './audio/RecordedSounds';
 import { airLayer, reflectiveLayer, standInLayer, weatherLayer } from './construction/buildChunk';
 import { wallFacePoint } from './construction/edgeFrame';
+import { fetchScans } from './construction/sculpt/scans';
 import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
 import { type DreamerPresetId, dreamerConfig, dreamerPresets, fade, fleeingOf, freshDreamer } from './design/dreamer';
@@ -445,7 +445,8 @@ export class App {
     static async create(root: HTMLElement, options: AppOptions): Promise<App> {
         // WebGPU where the browser has it, WebGL 2 where it does not; either way the same node materials.
         const renderer = new WebGPURenderer({ antialias: false, powerPreference: 'high-performance' });
-        await renderer.init();
+        // The scanned sculptures load meanwhile: no chunk is built without them.
+        await Promise.all([renderer.init(), fetchScans()]);
         const app = new App(root, options, renderer);
         await app.load();
         return app;

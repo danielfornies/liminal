@@ -17,14 +17,16 @@ import {
     Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import type { ScanId } from '../design/scans';
 import { type MaterialKey, repeatMetersOf } from '../materials/materialCatalog';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../types/geometry';
 import type { Hang, LightBehavior } from '../types/lights';
 import type { Side } from '../types/world';
 import { axisQuad, levelQuad, type Quad } from './quads';
 import { decaySoups, extentOf, type PropDecay, type Soup } from './sculpt/propDecay';
+import { scanMesh, scanTriangles } from './sculpt/scans';
 import type { Solid } from './sculpt/sdf';
-import { meshSolid } from './sculpt/surfaceNets';
+import { meshSolid, type SculptedMesh } from './sculpt/surfaceNets';
 
 /** A material plus how its light animates. Animated slots get their own material instance per chunk. */
 export type BatchSlot = { material: MaterialKey; animation?: LightBehavior };
@@ -195,6 +197,23 @@ const easedBoxGeometry = (size: Vec3, radius: number): BufferGeometry => {
  */
 const sculptureCache = new Map<string, BufferGeometry>();
 const sculptureCacheLimit = 160;
+
+/** The geometry remembered under `key`, made from `mesh` the first time it is asked for. */
+const sculptedGeometry = (key: string, mesh: () => SculptedMesh): BufferGeometry => {
+    let geometry = sculptureCache.get(key);
+    if (!geometry) {
+        if (sculptureCache.size >= sculptureCacheLimit) {
+            for (const old of sculptureCache.values()) old.dispose();
+            sculptureCache.clear();
+        }
+        const { positions, normals } = mesh();
+        geometry = new BufferGeometry();
+        geometry.setAttribute('position', new BufferAttribute(positions, 3));
+        geometry.setAttribute('normal', new BufferAttribute(normals, 3));
+        sculptureCache.set(key, geometry);
+    }
+    return geometry;
+};
 
 const identity = new Matrix4();
 
@@ -811,20 +830,19 @@ export class MeshBatcher {
      */
     sculpture(input: SlotInput, name: string, cell: number, solid: () => Solid): void {
         const size = cell / Math.max(this.detail, 0.25);
-        const key = `${name}@${size.toFixed(4)}`;
-        let geometry = sculptureCache.get(key);
-        if (!geometry) {
-            if (sculptureCache.size >= sculptureCacheLimit) {
-                for (const old of sculptureCache.values()) old.dispose();
-                sculptureCache.clear();
-            }
-            const { positions, normals } = meshSolid(solid(), size);
-            geometry = new BufferGeometry();
-            geometry.setAttribute('position', new BufferAttribute(positions, 3));
-            geometry.setAttribute('normal', new BufferAttribute(normals, 3));
-            sculptureCache.set(key, geometry);
-        }
+        const geometry = sculptedGeometry(`${name}@${size.toFixed(4)}`, () => meshSolid(solid(), size));
         if (geometry.attributes.position.count) this.appendShape(input, geometry, identity, 'planar', 2);
+    }
+
+    /**
+     * A sculpture scanned in a museum (`sculpt/scans.ts`) as it was carved, its fine surface from detail 1
+     * up and its coarse one below. It counts in {@link layoutTriangles} as its fine surface, whichever is drawn.
+     */
+    scan(input: SlotInput, id: ScanId): void {
+        const fine = this.detail >= 1;
+        const geometry = sculptedGeometry(`scan:${id}:${fine}`, () => scanMesh(id, fine));
+        this.withoutHolding(() => this.appendShape(input, geometry, identity, 'planar'));
+        this.hold(scanTriangles(id));
     }
 
     /** The side of a vertical cylinder, facing out of or into it, without caps. */

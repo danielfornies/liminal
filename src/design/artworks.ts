@@ -38,6 +38,7 @@ import {
     addPram,
     addRecliningForm,
     addRockingHorse,
+    addScannedSculpture,
     addStandingRing,
     addStatue,
     addTricycle,
@@ -50,8 +51,11 @@ import {
     headDecay,
     type PaintingFrame,
     paintingFrameTrim,
+    scanHalf,
 } from '../construction/props/sculptureProps';
 import type { Decay } from '../construction/sculpt/degenerate';
+import { scanBounds } from '../construction/sculpt/scans';
+import { scanVisionOf, visionSpread } from '../construction/sculpt/scanVisions';
 import type { MaterialKey } from '../materials/materialCatalog';
 import { abstractPaintingSubjects, type PaintingSubject, paintingAspect } from '../materials/textures/paintingTexture';
 import { typedKeys } from '../shared/objects';
@@ -61,6 +65,7 @@ import type { Motif, Tone } from '../types/dreamer';
 import type { PropPlacement, QuarterTurns, Vec2 } from '../types/geometry';
 import { type Side, sides, type ZoneId } from '../types/world';
 import { claimFreeSpot, isSolidAt, randomTurns, turnsToward } from './archetypes/recipes';
+import { type ScanId, type ScanKind, scanIds, scans } from './scans';
 
 /**
  * Art the world keeps of the people who are not in it: statues and busts, heads and hands at a giant's
@@ -245,9 +250,61 @@ const statue: PieceMaker = (context, random, room, style, surface) => {
     };
 };
 
+/** Scans showing one of `kinds`. */
+const scansOf = (kinds: readonly ScanKind[]): ScanId[] => scanIds.filter((id) => kinds.includes(scans[id].kind));
+
+/**
+ * A sculpture scanned in a museum, showing one of `kinds`, `sizes` times as big as it is listed at, no
+ * smaller than `smallest`, on a plinth whose height is drawn from `plinths`; seen as the fraying of the wing
+ * has it (`scanVisionOf`).
+ */
+const scanned =
+    (kinds: readonly ScanKind[], sizes: Vec2, smallest: number, plinths: Vec2): PieceMaker =>
+    (context, random, room, style) => {
+        const scan = random.pick(scansOf(kinds));
+        const vision = scanVisionOf(random, scan, context.fraying);
+        const height = scanBounds(scan)[1][1] * (1 + visionSpread(vision) * 0.5);
+        const plinth = random.range(...plinths);
+        const scale = Math.min(random.range(...sizes), (room - plinth - 0.15) / height);
+        if (scale < smallest) return undefined;
+
+        const spread = 1 + visionSpread(vision);
+        const [halfX, halfZ] = scanHalf(scan, scale * spread);
+        const metal = random.chance(scans[scan].kind === 'bust' || scans[scan].kind === 'head' ? 0.3 : 0.4);
+        return {
+            half: [halfX + 0.12, halfZ + 0.12],
+            height: plinth + height * scale,
+            draw: (placement) =>
+                addScannedSculpture(context, placement, {
+                    scan,
+                    material: random.pick(metal ? style.metal : style.stone),
+                    vision,
+                    scale,
+                    plinth: {
+                        material: random.pick(style.plinth),
+                        height: plinth,
+                        style: random.weighted({ moulded: 3, plain: 2, round: 1 }),
+                    },
+                }),
+        };
+    };
+
+/** A scanned head and shoulders, a herm or a head on a plinth about chest high. */
+const scannedBust = scanned(['bust', 'head'], [0.95, 1.1], 0.85, [1.05, 1.25]);
+
+/** A scanned figure seated, crouching, or a group of figures, on a plinth. */
+const scannedGroup = scanned(['seated', 'group'], [0.95, 1.15], 0.85, [0.45, 0.95]);
+
+/** A scanned figure lying asleep on a long low block. */
+const scannedReclining = scanned(['reclining'], [1, 1.2], 0.9, [0.35, 0.6]);
+
+/** How often a bust is one scanned in a museum rather than one modelled here. */
+const scannedBustShare = 0.75;
+
 /** A head and shoulders on a plinth: whole, turned to the wall, headless, or under a cloth. */
 const bust: PieceMaker = (context, random, room, style) => {
     if (room < 2) return undefined;
+    if (random.chance(scannedBustShare)) return scannedBust(context, random, room, style);
     const material = random.pick([...style.stone, ...style.metal]);
     const plinth = random.pick(style.plinth);
     const variant = random.weighted({ whole: 4, turned: 2, headless: 1.2, veiled: 1.5 });
@@ -853,6 +910,8 @@ const toned =
 const makers: Record<ArtScale, [PieceMaker, number][]> = {
     small: [
         [toned('wondrous', statue), 4],
+        [toned('wondrous', scannedGroup), 2.6],
+        [toned('tender', scannedReclining), 1.4],
         [toned('sombre', bust), 3],
         [toned('dreadful', veiled), 2],
         [toned('sombre', castPerson), 2.4],
@@ -892,6 +951,8 @@ const makers: Record<ArtScale, [PieceMaker, number][]> = {
 /** Pieces an archetype may ask for by name. */
 const namedMakers = {
     statue: toned('wondrous', statue),
+    scannedGroup: toned('wondrous', scannedGroup),
+    reclining: toned('tender', scannedReclining),
     bust: toned('sombre', bust),
     veiled: toned('dreadful', veiled),
     castPerson: toned('sombre', castPerson),

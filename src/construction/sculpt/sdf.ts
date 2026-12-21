@@ -293,6 +293,24 @@ export const placed = (solid: Solid, { at, turn = [0, 0, 0], scale = 1 }: SolidP
     );
 };
 
+/** One solid `amount` of the way into another, from 0 (all `from`) to 1 (all `into`): a shape between both. */
+export const morph = (from: Solid, into: Solid, amount: number): Solid => ({
+    field: (x, y, z) => from.field(x, y, z) * (1 - amount) + into.field(x, y, z) * amount,
+    bounds: merge([from.bounds, into.bounds]),
+});
+
+/** What of a solid lies below the level `y`, cut off flat there. */
+export const below = (solid: Solid, y: number): Solid => ({
+    field: (px, py, pz) => Math.max(solid.field(px, py, pz), py - y),
+    bounds: [solid.bounds[0], [solid.bounds[1][0], Math.min(solid.bounds[1][1], y), solid.bounds[1][2]]],
+});
+
+/** What of a solid lies above the level `y`, cut off flat there. */
+export const above = (solid: Solid, y: number): Solid => ({
+    field: (px, py, pz) => Math.max(solid.field(px, py, pz), y - py),
+    bounds: [[solid.bounds[0][0], Math.max(solid.bounds[0][1], y), solid.bounds[0][2]], solid.bounds[1]],
+});
+
 /** A box that contains a solid with `margin` to spare. */
 export const padded = (solid: Solid, margin: number): Bounds => grow(solid.bounds, margin);
 

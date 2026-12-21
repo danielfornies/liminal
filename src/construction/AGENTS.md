@@ -21,10 +21,15 @@ directory holds the pieces it is made from.
 | `elements/` | Building pieces: stairs, ramps, galleries, levels, pools, lighting, fittings, doors, nature and its overgrowth, rock, caves, burrows, sweeps, soft furnishings, the small fixings props are finished with |
 | `props/` | Furniture and objects, one file per kind of place |
 | `floorPlan/` | Corridors, rooms and doors laid out on a 0.5 m grid |
-| `sculpt/` | Signed distance fields meshed by surface nets, for figures, sculptures and caves; decays for sculptures and for any prop |
+| `sculpt/` | Signed distance fields meshed by surface nets, for figures, sculptures and caves; decays for sculptures and for any prop; scanned sculptures, their files and the ways the dream sees them |
 | `terrain.ts` | Open ground, the pads levelled into it, and which ground it is where two kinds run into each other (`soilAt`) |
 | `standIn.ts` | The rough likeness of a chunk too far off to build: its ground or floor, ceiling and edge walls |
 | `chunkWorker.ts` | The worker that lays out and draws chunks, on a `shared/WorkerPool.ts` pool |
+
+**Scans load before any chunk is built.** What a room draws depends on the scanned sculptures in
+`public/scans/` (`sculpt/scans.ts`). The page and each worker fetch them first, and the tests read them from
+disk (`scripts/tests/loadScans.ts`). Building without them throws. A scan is drawn whole from its own
+surface (`MeshBatcher.scan`), and dreamt from its distance field like any sculpted solid.
 
 ## Rules for building
 

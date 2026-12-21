@@ -84,6 +84,8 @@ export default defineConfig({
         globals: true,
         environment: 'node',
         passWithNoTests: true,
+        // Rooms draw scanned sculptures, which the page fetches before building any; the tests read them from disk.
+        setupFiles: ['scripts/tests/loadScans.ts'],
         // Some suites plan or build hundreds of chunks for half a minute at a stretch, longer on a busy machine.
         // The limit is only there to stop a test that hangs.
         testTimeout: 120_000,

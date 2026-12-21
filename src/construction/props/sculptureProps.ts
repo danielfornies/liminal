@@ -1,3 +1,4 @@
+import { type ScanId, type ScanKind, scanIds, scans } from '../../design/scans';
 import { paintingMaterialOf } from '../../materials/catalog/artMaterials';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import {
@@ -6,12 +7,14 @@ import {
     type PaintingSubject,
     paintingAspect,
 } from '../../materials/textures/paintingTexture';
-import { hash, type SeededRandom } from '../../shared/random';
+import { hash, SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addFloorBreach } from '../elements/breach';
 import type { MeshBatcher } from '../MeshBatcher';
 import { type Decay, decayed, decayKinds, drawDecayed } from '../sculpt/degenerate';
+import { scanBounds } from '../sculpt/scans';
+import { drawScan, type ScanVision, scanVisionOf } from '../sculpt/scanVisions';
 import {
     capsule,
     clipped,
@@ -37,6 +40,7 @@ import {
     type FigureOutfit,
     type FigurePose,
     type FigureStyle,
+    figureHeight,
     figureOutfit,
 } from './figures';
 
@@ -158,9 +162,61 @@ export const drawPlinth = (
     return height;
 };
 
+/** The kind of scanned sculpture that may stand in for a carved figure in each pose. */
+const scanKindOfPose: Partial<Record<FigurePose, ScanKind>> = {
+    standing: 'standing',
+    walking: 'standing',
+    reaching: 'standing',
+    armsOpen: 'standing',
+    mourning: 'standing',
+    coveringEyes: 'standing',
+    running: 'standing',
+    throwing: 'standing',
+    seated: 'seated',
+    kneeling: 'seated',
+    praying: 'seated',
+    crouching: 'seated',
+};
+
+/** How often a plain carved figure gives way to a scanned sculpture of a fitting kind. */
+const scannedShare = 0.6;
+
 /**
- * A plinth with a statue of a person on it, `scale` times life size. Statues standing together may murmur
- * like a crowd far off (`design/samples.ts`).
+ * A scanned sculpture to stand in for a plain figure in `pose`, drawn in the figure's frame on a plinth
+ * `half` wide, as tall as the figure would be; or none. Drawn from a stream of its own seeded by where it
+ * stands, so the room's own stream is left alone.
+ */
+const scanInPlaceOf = (
+    context: ChunkContext,
+    pose: FigurePose,
+    half: number,
+): { id: ScanId; scale: number; vision: ScanVision } | undefined => {
+    const kind = scanKindOfPose[pose];
+    if (!kind) return undefined;
+
+    const { worldSeed, coordinates } = context.info;
+    const [x, , z] = context.mesh.toChunk([0, 0, 0]);
+    const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, 'scanned statue', x * 977, z * 131));
+    if (!random.chance(scannedShare)) return undefined;
+
+    const height = figureHeight[pose];
+    const fitting = scanIds.filter((id) => {
+        if (scans[id].kind !== kind) return false;
+
+        const [min, max] = scanBounds(id);
+        const reach = Math.max(-min[0], max[0], -min[2], max[2]) * (height / max[1]);
+        return reach < half * 1.3;
+    });
+    if (!fitting.length) return undefined;
+
+    const id = random.pick(fitting);
+    return { id, scale: height / scanBounds(id)[1][1], vision: scanVisionOf(random, id, context.fraying) };
+};
+
+/**
+ * A plinth with a statue of a person on it, `scale` times life size: a carved figure in `pose`, or now and
+ * then, where the figure would be plain, a sculpture scanned in a museum that stands as tall
+ * (`design/scans.ts`). Statues standing together may murmur like a crowd far off (`design/samples.ts`).
  */
 export const addStatue = (
     context: ChunkContext,
@@ -182,9 +238,13 @@ export const addStatue = (
         const { mesh, random } = context;
         const scale = options.scale ?? 1;
         const style = options.style ?? 'classical';
+        const half = 0.38 * scale;
+        const scanned =
+            style === 'classical' && !options.decay && !options.outfit
+                ? scanInPlaceOf(context, options.pose, 0.38)
+                : undefined;
         const build = options.build ?? random.pick(['slight', 'average', 'average', 'broad'] as const);
         const outfit = options.outfit ?? (style === 'classical' ? figureOutfit(random, options.pose, 0.35) : {});
-        const half = 0.38 * scale;
         const plinthStyle = options.plinthStyle ?? random.weighted({ moulded: 3, plain: 1.5, stepped: 1, round: 1 });
         // Now and then the plinth has settled, and the whole piece stands a hair out of true.
         const settled = options.plinth && random.chance(0.3) ? 0.035 : 0;
@@ -198,6 +258,14 @@ export const addStatue = (
                 mesh.withFrame(
                     { position: [0, 0], turns: 0, pose: { scale } },
                     () => {
+                        if (scanned) {
+                            mesh.withFrame(
+                                { position: [0, 0], turns: 0, pose: { scale: scanned.scale } },
+                                () => drawScan(mesh, options.material, scanned.id, scanned.vision),
+                                0,
+                            );
+                            return;
+                        }
                         drawFigure(mesh, options.pose, options.material, style, options.decay, build);
                         drawOutfit(mesh, options.material, options.pose, outfit);
                     },
@@ -209,6 +277,54 @@ export const addStatue = (
         context.addBoxCollider({ x0: -half - 0.05, z0: -half - 0.05, x1: half + 0.05, z1: half + 0.05 });
         context.addEmitter('statue', [0, (options.plinth ? (options.plinthHeight ?? 0.9) : 0) + 1.2 * scale, 0]);
     });
+
+/**
+ * A sculpture scanned in a museum, `scale` times the size it is listed at, seen as `vision`: on a `plinth`
+ * fitted to its footprint, or on the floor without one. A reclining figure lies on a long low block.
+ */
+export const addScannedSculpture = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    options: {
+        scan: ScanId;
+        material: MaterialKey;
+        vision: ScanVision;
+        scale: number;
+        plinth?: { material: MaterialKey; height: number; style?: PlinthStyle };
+    },
+): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        const { scan, material, vision, scale, plinth } = options;
+        const [halfX, halfZ] = scanHalf(scan, scale);
+        let top = 0;
+        if (plinth && scans[scan].kind === 'reclining') {
+            mesh.roundedBox(
+                plinth.material,
+                [-halfX - 0.08, 0, -halfZ - 0.08],
+                [halfX + 0.08, plinth.height, halfZ + 0.08],
+                0.02,
+                1,
+            );
+            top = plinth.height;
+        } else if (plinth)
+            top = drawPlinth(mesh, plinth.material, Math.max(halfX, halfZ) + 0.04, plinth.height, plinth.style);
+        mesh.withFrame(
+            { position: [0, 0], turns: 0, pose: { scale } },
+            () => drawScan(mesh, material, scan, vision),
+            top,
+        );
+        const [reachX, reachZ] = plinth ? [halfX + 0.1, halfZ + 0.1] : [halfX, halfZ];
+        context.addBoxCollider({ x0: -reachX, z0: -reachZ, x1: reachX, z1: reachZ });
+        if (scans[scan].kind !== 'bust' && scans[scan].kind !== 'head')
+            context.addEmitter('statue', [0, top + scanBounds(scan)[1][1] * scale * 0.7, 0]);
+    });
+
+/** Half the floor a scan at `scale` covers, across and along its frame, about its origin. */
+export const scanHalf = (scan: ScanId, scale: number): Vec2 => {
+    const [min, max] = scanBounds(scan);
+    return [Math.max(-min[0], max[0]) * scale, Math.max(-min[2], max[2]) * scale];
+};
 
 /** What a plinth keeps of what stood on it. */
 export type PlinthRemains = 'none' | 'feet' | 'rubble' | 'cloth' | 'wreath' | 'urn' | 'sandal';
