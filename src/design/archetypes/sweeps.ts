@@ -16,6 +16,7 @@ import { expandRect, rectAround } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { edgeKey } from '../../world/chunkKeys';
+import { paintingToneOf } from '../artworks';
 import { facingAlong } from '../seating';
 import type { Archetype } from './archetype';
 import { candleBurns } from './catacombKit';
@@ -573,10 +574,11 @@ const dressings: Record<WallDressing, (context: ChunkContext, swept: Swept) => v
 
             const width = random.range(0.7, 1.1);
             const position = add(spot.at, spot.normal, 0.02);
+            const subject = random.pick(subjects);
             context.withFrame({ position, ...facingAlong(spot.normal), elevation: 0 }, () =>
-                drawPainting(context.mesh, random.pick(subjects), width, random.range(1.15, 1.35), frame),
+                drawPainting(context.mesh, subject, width, random.range(1.15, 1.35), frame),
             );
-            context.addSight(position, width / 2);
+            context.addSight(position, width / 2, paintingToneOf(subject));
         }
     },
     lockers: (context, swept) => {

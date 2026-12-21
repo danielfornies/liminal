@@ -22,7 +22,14 @@ import { paintingAspect } from '../../materials/textures/paintingTexture';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { PropPlacement, QuarterTurns, Rect, Vec2 } from '../../types/geometry';
 import { sides } from '../../types/world';
-import { classicSubjects, hangPainting, hangPaintings, paintingSubjects, surrealSubjects } from '../artworks';
+import {
+    classicSubjects,
+    hangPainting,
+    hangPaintings,
+    paintingSubjects,
+    paintingToneOf,
+    surrealSubjects,
+} from '../artworks';
 import type { Archetype } from './archetype';
 import { benchBeforeWall, solidSpans } from './galleryKit';
 import { addHugePiece } from './galleryPieces';
@@ -230,7 +237,7 @@ const cabinetEnfilade: Archetype = {
             context.withFrame({ position: frame.point(along, across), turns }, () =>
                 drawPainting(context.mesh, subject, width, bottom, random.pick(['gold', 'teak'] as const)),
             );
-            context.addSight(frame.point(along, across), width / 2);
+            context.addSight(frame.point(along, across), width / 2, paintingToneOf(subject));
         };
         const face = 0.074;
         for (let cabinet = 0; cabinet < 3; cabinet++) {

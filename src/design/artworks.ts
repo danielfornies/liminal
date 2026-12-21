@@ -1351,6 +1351,9 @@ const paintingTones = {
     biomorphs: 'wondrous',
 } as const satisfies Record<PaintingSubject, Tone>;
 
+/** What a painting of `subject` stirs. */
+export const paintingToneOf = (subject: PaintingSubject): Tone => paintingTones[subject];
+
 /** The subjects of paintings that stir `tone`. */
 export const subjectsOfTone = (tone: Tone): PaintingSubject[] =>
     typedKeys(paintingTones).filter((subject) => paintingTones[subject] === tone);

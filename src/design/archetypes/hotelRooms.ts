@@ -371,7 +371,7 @@ const receptionEchoes: Archetype = {
         );
         addChandelier(context, [middle, middle], context.ceilingHeight - 1.0, 1.0);
         for (const at of gridCenters(size, 5.4)) addFlushLight(context, [at, at], 5);
-        context.addSight([middle, middle], 3);
+        context.addSight([middle, middle], 3, 'wondrous');
         scatter(context, 2, [0.5, 0.5], (placement) =>
             addUrn(context, { ...placement, decay: randomPropDecay(random) }, 1.4),
         );

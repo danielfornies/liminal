@@ -22,7 +22,7 @@ import { paintingAspect } from '../../materials/textures/paintingTexture';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { Vec2 } from '../../types/geometry';
 import { sides } from '../../types/world';
-import { classicSubjects, hangPainting, hangPaintings } from '../artworks';
+import { classicSubjects, hangPainting, hangPaintings, paintingToneOf } from '../artworks';
 import { facingAlong } from '../seating';
 import type { Archetype } from './archetype';
 import { dressFloor, dressWalls, hangOnCurve, vastSubjects } from './galleryKit';
@@ -212,7 +212,7 @@ const smallMasterpiece: Archetype = {
             mesh.box('brass', [-0.42, 1.08, 0.07], [0.42, 1.1, 0.1]);
             mesh.box('brass', [-0.42, 2.05, 0.07], [0.42, 2.07, 0.1]);
         });
-        context.addSight(face(front), 1);
+        context.addSight(face(front), 1, paintingToneOf('portrait'));
         context.withFrame({ position: face(back), turns: frame.facingAcross(back) }, () => {
             const subject = random.pick(vastSubjects);
             const width = 5;

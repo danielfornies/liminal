@@ -278,8 +278,11 @@ export class ChunkContext {
     readonly surfaces: Surface[] = [];
     /** What the room holds worth looking at, for seats to face. */
     readonly sights: Sight[] = [];
-    /** Strange things worth a look that no seat turns to, in chunk coordinates. */
-    readonly strangeSights: Sight[] = [];
+    /**
+     * Things worth a look that no seat turns to, in chunk coordinates: small things, what hangs on the walls,
+     * what furnishes a room as dressing, and what is strange.
+     */
+    readonly lesserSights: Sight[] = [];
 
     private readonly flatAreas: Rect[] = [];
     /**
@@ -803,6 +806,32 @@ export class ChunkContext {
         });
     }
 
+    /**
+     * Marks something at `position` in the current frame, `radius` across, that may hold the eye and stir
+     * `tone`, though no seat turns to it (see {@link lesserSights}).
+     */
+    addLesserSight(position: Vec2, radius: number, tone: Tone): void {
+        this.lesserSights.push({ position: this.toChunkPoint(position), radius: radius * this.mesh.frameScale, tone });
+    }
+
+    /**
+     * Marks the floor claimed since `since` claims were taken as one lesser sight stirring `tone`, round all
+     * of it. Returns whether anything was claimed.
+     */
+    addLesserSightOverClaims(since: number, tone: Tone): boolean {
+        const taken = this.placement.takenSince(since);
+        if (!taken.length) return false;
+
+        const [x0, z0] = [Math.min(...taken.map((rect) => rect.x0)), Math.min(...taken.map((rect) => rect.z0))];
+        const [x1, z1] = [Math.max(...taken.map((rect) => rect.x1)), Math.max(...taken.map((rect) => rect.z1))];
+        this.lesserSights.push({
+            position: [(x0 + x1) / 2, (z0 + z1) / 2],
+            radius: Math.max(x1 - x0, z1 - z0) / 2,
+            tone,
+        });
+        return true;
+    }
+
     /** The lights put up so far, in chunk coordinates. */
     get lights(): readonly LightFixture[] {
         return this.fixtures;
@@ -1194,7 +1223,7 @@ export class ChunkContext {
                 floor: rail.floor + elevation,
                 top: rail.top + elevation,
             })),
-            sights: [...this.sights, ...this.strangeSights].map((sight) => ({
+            sights: [...this.sights, ...this.lesserSights].map((sight) => ({
                 ...sight,
                 position: offsetPoint(sight.position, origin),
             })),

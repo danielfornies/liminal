@@ -1753,27 +1753,20 @@ const oddityTones = {
 } as const satisfies Record<OddityId, Tone>;
 
 /**
- * Gives what an oddity just let in a tone: the sights it marked that have none take `tone`. Where it marked
- * none, the floor it took becomes a strange sight, worth looking at though no seat turns to it, and where it
- * took no floor, as a sky indoors or things adrift in a pool, the middle of the room does.
+ * Gives what an oddity just let in a tone: the sights it marked that have none take `tone`, and the lesser
+ * sights of what it brought in take it whatever their own. Where it marked none, the floor it took becomes a
+ * lesser sight, worth looking at though no seat turns to it, and where it took no floor, as a sky indoors or
+ * things adrift in a pool, the middle of the room does.
  */
-const markSight = (context: ChunkContext, tone: Tone, before: { sights: number; strange: number; taken: number }) => {
-    const marked = [...context.sights.slice(before.sights), ...context.strangeSights.slice(before.strange)];
-    for (const sight of marked) sight.tone ??= tone;
-    if (marked.length) return;
+const markSight = (context: ChunkContext, tone: Tone, before: { sights: number; lesser: number; taken: number }) => {
+    const sights = context.sights.slice(before.sights);
+    const lesser = context.lesserSights.slice(before.lesser);
+    for (const sight of sights) sight.tone ??= tone;
+    // What the oddity brought in is worth a look for what it is there, not for what it would be elsewhere.
+    for (const sight of lesser) sight.tone = tone;
+    if (sights.length || lesser.length || context.addLesserSightOverClaims(before.taken, tone)) return;
 
-    const taken = context.placement.takenSince(before.taken);
-    if (!taken.length) {
-        context.strangeSights.push({ position: [context.size / 2, context.size / 2], radius: 2, tone });
-        return;
-    }
-    const [x0, z0] = [Math.min(...taken.map((rect) => rect.x0)), Math.min(...taken.map((rect) => rect.z0))];
-    const [x1, z1] = [Math.max(...taken.map((rect) => rect.x1)), Math.max(...taken.map((rect) => rect.z1))];
-    context.strangeSights.push({
-        position: [(x0 + x1) / 2, (z0 + z1) / 2],
-        radius: Math.max(x1 - x0, z1 - z0) / 2,
-        tone,
-    });
+    context.lesserSights.push({ position: [context.size / 2, context.size / 2], radius: 2, tone });
 };
 
 export const oddityIds = typedKeys(oddities);
@@ -1808,7 +1801,7 @@ const tryOddities = (
         const id = random.weighted(weights);
         const before = {
             sights: context.sights.length,
-            strange: context.strangeSights.length,
+            lesser: context.lesserSights.length,
             taken: context.placement.taken,
         };
         if (oddities[id].place(context, random)) {

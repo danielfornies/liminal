@@ -836,4 +836,136 @@ export const moreHangings = {
                 for (const y of [border / 2, height - border / 2]) mesh.sphere(frame, [x, y, 0.055], border * 0.4, 6);
         },
     },
+    childsDrawing: {
+        width: [0.3, 0.42],
+        height: [0.22, 0.3],
+        foot: [0.85, 1.25],
+        draw: (context, random, width, height) => {
+            const { mesh } = context;
+            const x = (across: number) => across * width - width / 2;
+            const y = (up: number) => up * height;
+            mesh.box('plasticWhite', [-width / 2, 0, 0], [width / 2, height, 0.002]);
+            // Tape at the top corners holds it to the wall.
+            for (const corner of [-1, 1])
+                mesh.orientedBox(
+                    'plasticBeige',
+                    [corner * (width / 2 - 0.012), height - 0.012, 0.003],
+                    [0.05, 0.016, 0.001],
+                    [0, 0, corner * 0.7],
+                );
+            // Grass along the bottom, a house under its roof, the sun in a corner, and the family beside them.
+            mesh.box('leaf', [x(0.04), y(0.1), 0.0025], [x(0.96), y(0.13), 0.003]);
+            const left = random.range(0.06, 0.14);
+            const walls = random.pick(['plasticRed', 'plasticYellow', 'roomSetNavy'] as const);
+            mesh.box(walls, [x(left), y(0.13), 0.0025], [x(left + 0.3), y(0.45), 0.003]);
+            const roof: Vec2[] = [
+                [x(left - 0.04), y(0.45)],
+                [x(left + 0.34), y(0.45)],
+                [x(left + 0.15), y(0.68)],
+            ];
+            plate(context, 'plasticRed', roof, [0.0025, 0.003]);
+            mesh.box('inkBlack', [x(left + 0.11), y(0.13), 0.003], [x(left + 0.19), y(0.3), 0.0035]);
+            disc(context, 'plasticYellow', [x(0.85), y(0.8)], height * 0.09, [0.0025, 0.003], 10);
+            const people = random.integer(2, 4);
+            for (let person = 0; person < people; person++) {
+                const at = x(0.52 + person * 0.12);
+                const tall = y(person < 2 ? 0.36 : 0.24);
+                const ink = random.pick(['inkBlack', 'roomSetNavy', 'plasticRed'] as const);
+                const [hip, shoulder] = [y(0.13) + tall * 0.35, y(0.13) + tall * 0.75];
+                disc(context, ink, [at, y(0.13) + tall * 0.88], tall * 0.13, [0.003, 0.0035], 8);
+                mesh.box(ink, [at - 0.0015, hip, 0.003], [at + 0.0015, shoulder, 0.0035]);
+                mesh.box(
+                    ink,
+                    [at - tall * 0.25, shoulder - 0.004, 0.003],
+                    [at + tall * 0.25, shoulder - 0.001, 0.0035],
+                );
+                for (const leg of [-1, 1])
+                    mesh.orientedBox(
+                        ink,
+                        [at + leg * tall * 0.08, (y(0.13) + hip) / 2, 0.00325],
+                        [0.003, hip - y(0.13), 0.0005],
+                        [0, 0, leg * 0.35],
+                    );
+            }
+        },
+    },
+    childHeights: {
+        width: [0.24, 0.32],
+        height: [0.9, 1.2],
+        foot: [0.4, 0.55],
+        fixed: true,
+        draw: (context, random, width, height) => {
+            const { mesh } = context;
+            // A line in pencil each year, a little higher than the last, and a scrawl of a name and an age beside it.
+            let up = random.range(0, 0.08);
+            while (up < height) {
+                const length = random.range(0.1, 0.16);
+                const start = -width / 2 + random.range(0, 0.03);
+                mesh.box('inkBlack', [start, up, 0], [start + length, up + 0.0025, 0.0008]);
+                mesh.box(
+                    'inkBlack',
+                    [start + length + 0.015, up + 0.004, 0],
+                    [start + length + 0.015 + random.range(0.03, 0.07), up + 0.014, 0.0006],
+                );
+                up += random.range(0.06, 0.14);
+            }
+        },
+    },
+    coveredMirror: {
+        width: [0.5, 0.75],
+        height: [0.7, 1.05],
+        foot: [0.95, 1.25],
+        leans: true,
+        draw: (context, random, width, height) => {
+            const { mesh } = context;
+            const frame = random.pick(['gold', 'ebony', 'walnut', 'mahogany'] as const);
+            const border = 0.05;
+            framed(context, frame, width, height, 0.04, border);
+            field(context, 'mirrorSilver', width, height, border, 0.01);
+            // A black cloth thrown over it, as a house in mourning covers its mirrors, hanging uneven below.
+            const cloth = random.pick(['fabricDark', 'inkBlack'] as const);
+            mesh.box(cloth, [-width / 2 - 0.03, height - 0.02, 0], [width / 2 + 0.03, height + 0.02, 0.07]);
+            const folds = 5;
+            for (let fold = 0; fold < folds; fold++) {
+                const [from, to] = [
+                    -width / 2 - 0.03 + ((width + 0.06) * fold) / folds,
+                    -width / 2 - 0.03 + ((width + 0.06) * (fold + 1)) / folds,
+                ];
+                const hem = height * random.range(0.08, 0.3);
+                mesh.box(cloth, [from, hem, 0.045 + (fold % 2) * 0.012], [to, height, 0.058 + (fold % 2) * 0.012]);
+            }
+        },
+    },
+    tally: {
+        width: [0.3, 0.6],
+        height: [0.14, 0.3],
+        foot: [0.5, 1.4],
+        fixed: true,
+        draw: (context, random, width, height) => {
+            const { mesh } = context;
+            // Days counted off, five at a time, scratched into the wall.
+            const rows = Math.max(1, Math.floor(height / 0.12));
+            for (let row = 0; row < rows; row++) {
+                const top = height - row * 0.12;
+                const groups =
+                    row === rows - 1 ? random.integer(1, Math.floor(width / 0.08)) : Math.floor(width / 0.08);
+                for (let group = 0; group < groups; group++) {
+                    const left = -width / 2 + group * 0.08;
+                    for (let mark = 0; mark < 4; mark++)
+                        mesh.orientedBox(
+                            'inkBlack',
+                            [left + mark * 0.012, top - 0.045, 0.0004],
+                            [0.0025, 0.09, 0.0008],
+                            [0, 0, random.range(-0.08, 0.08)],
+                        );
+                    mesh.orientedBox(
+                        'inkBlack',
+                        [left + 0.018, top - 0.045, 0.0008],
+                        [0.0025, 0.1, 0.0008],
+                        [0, 0, -0.9],
+                    );
+                }
+            }
+        },
+    },
 } satisfies Record<string, DecorSpec>;

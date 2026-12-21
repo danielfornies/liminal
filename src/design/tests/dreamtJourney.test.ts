@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { typedEntries } from '../../shared/objects';
+import { typedEntries, typedKeys } from '../../shared/objects';
 import type { Dreamer } from '../../types/dreamer';
 import { type ChunkCoordinates, sides, type ZoneId } from '../../types/world';
 import { chunkKey, edgeKey, neighborOf } from '../../world/chunkKeys';
@@ -133,5 +133,18 @@ describe('the way ahead, chosen as the dream is walked', () => {
         expect(themes).toBeDefined();
         expect(faced).toBeDefined();
         expect(themes).not.toEqual(faced);
+    });
+
+    test('however hard the dream leans, every theme of every family still comes up', () => {
+        const [lowest, highest] = dreamerConfig.choosing.themes;
+        for (const dreamer of [fleeing(), facing()]) {
+            for (const family of typedKeys(regionConfig.families)) {
+                const { themes = {} } = dreamtStretch(5, 3, { [family]: 1 }, family, leaningOf(dreamer));
+                for (const [zone, weight = 1] of typedEntries(themes)) {
+                    expect(weight, `${family} ${zone}`).toBeGreaterThanOrEqual(lowest);
+                    expect(weight, `${family} ${zone}`).toBeLessThanOrEqual(highest);
+                }
+            }
+        }
     });
 });

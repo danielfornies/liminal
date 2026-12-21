@@ -16,7 +16,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import { paintingAspect } from '../../materials/textures/paintingTexture';
 import type { SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec2 } from '../../types/geometry';
-import { classicSubjects, hangPainting } from '../artworks';
+import { classicSubjects, hangPainting, paintingToneOf } from '../artworks';
 import type { Archetype } from './archetype';
 import { dressFloor, dressWalls, vastSubjects } from './galleryKit';
 import { type AxisFrame, axisFrame, footprintOf, preferredAxis } from './recipes';
@@ -115,7 +115,7 @@ const hangRow = (
             context.withFrame({ position, turns: frame.facingAcross(sign) }, () =>
                 drawPainting(context.mesh, subject, width, Math.max(0.8, 1.95 - height / 2), random.pick(style.frames)),
             );
-            context.addSight(position, width / 2);
+            context.addSight(position, width / 2, paintingToneOf(subject));
             const rope = (at: number): Vec2 => frame.point(at, across + sign * 1.1);
             const strip = frame.rect(
                 [along - width / 2, along + width / 2],

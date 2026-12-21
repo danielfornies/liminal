@@ -25,21 +25,28 @@ const familyFit = (family: FamilyId, leaning: Leaning): number => {
 
 /**
  * How much likelier each of `fits` makes its own: by how far it lies above or below their mean, the more as
- * the dream leans the harder (see `dreamerConfig.choosing`).
+ * the dream leans the harder (see `dreamerConfig.choosing`), and kept between `bounds`.
  */
-const favour = <K extends string>(fits: [K, number][], leaning: Leaning): Partial<Record<K, number>> => {
+const favour = <K extends string>(
+    fits: [K, number][],
+    leaning: Leaning,
+    [lowest, highest]: readonly [number, number] = [0, Number.POSITIVE_INFINITY],
+): Partial<Record<K, number>> => {
     const mean = fits.reduce((sum, [, fit]) => sum + fit, 0) / (fits.length || 1);
     const power = leaning.strength * dreamerConfig.choosing.sharpness;
     const { least } = dreamerConfig.choosing;
     const favoured: Partial<Record<K, number>> = {};
-    for (const [key, fit] of fits) favoured[key] = mean > 0 ? Math.max(least, fit / mean) ** power : 1;
+    for (const [key, fit] of fits) {
+        const leaned = mean > 0 ? Math.max(least, fit / mean) ** power : 1;
+        favoured[key] = Math.min(highest, Math.max(lowest, leaned));
+    }
     return favoured;
 };
 
 /**
  * The stretch a dreamer leaning as `leaning` takes at stretch `index` of the world of `seed`: a family among
  * `odds`, the families the rules allow there, each likelier the better its places suit the leaning, and
- * within it the themes that suit it best made likelier. A dreamer who leans nowhere takes `ruled`, as the
+ * within it the themes that suit it best made likelier, though none so unlikely it is all but never met. A dreamer who leans nowhere takes `ruled`, as the
  * rules laid it.
  */
 export const dreamtStretch = (
@@ -66,6 +73,7 @@ export const dreamtStretch = (
             zoneFit(zone, leaning),
         ]),
         leaning,
+        dreamerConfig.choosing.themes,
     );
     const rounded = typedEntries(themes).map(([zone, weight = 1]): [ZoneId, number] => [
         zone,

@@ -1,6 +1,7 @@
 import type { ChunkContext, Surface, SurfaceKind } from '../construction/ChunkContext';
 import { addSmallThing, type SmallThing, smallThingReach } from '../construction/props/smallThings';
 import { hash, SeededRandom } from '../shared/random';
+import type { Tone } from '../types/dreamer';
 import type { Vec2 } from '../types/geometry';
 import type { ZoneId } from '../types/world';
 
@@ -11,6 +12,56 @@ import type { ZoneId } from '../types/world';
  */
 
 type Things = Partial<Record<SmallThing, number>>;
+
+/**
+ * What the things left behind that may hold the eye stir (see `design/dreamer.ts`): toys and keepsakes a
+ * childhood, flowers and a cake warmth, a doll or a mask left alone dread, an hourglass or a medal sorrow.
+ */
+const thingTones = {
+    photoFrame: 'nostalgic',
+    musicBox: 'nostalgic',
+    snowGlobe: 'nostalgic',
+    record: 'nostalgic',
+    cassette: 'nostalgic',
+    seashell: 'nostalgic',
+    matryoshka: 'nostalgic',
+    pocketWatch: 'nostalgic',
+    toyBlocks: 'nostalgic',
+    toyTrain: 'nostalgic',
+    spinningTop: 'nostalgic',
+    toyCar: 'nostalgic',
+    tinSoldiers: 'nostalgic',
+    rubberDuck: 'nostalgic',
+    paperBoat: 'nostalgic',
+    sewingBasket: 'nostalgic',
+    woolBall: 'nostalgic',
+    trophy: 'nostalgic',
+    letters: 'nostalgic',
+    plush: 'tender',
+    flowers: 'tender',
+    birthdayCake: 'tender',
+    birdhouse: 'tender',
+    hotWaterBottle: 'tender',
+    letter: 'tender',
+    cakeStand: 'tender',
+    teapot: 'tender',
+    hourglass: 'sombre',
+    medal: 'sombre',
+    handMirror: 'sombre',
+    metronome: 'sombre',
+    candle: 'sombre',
+    doll: 'dreadful',
+    puppet: 'dreadful',
+    mask: 'dreadful',
+    shards: 'dreadful',
+    globe: 'wondrous',
+    telescope: 'wondrous',
+    compass: 'wondrous',
+    cardHouse: 'wondrous',
+    fishBowl: 'wondrous',
+    terrarium: 'wondrous',
+    crown: 'wondrous',
+} as const satisfies Partial<Record<SmallThing, Tone>>;
 
 /** What a zone leaves on tables, desks and counters, and what on seats and beds. */
 type Leavings = { tops: Things; seats: Things; desks?: Things; shelves?: Things };
@@ -914,6 +965,9 @@ const leaveOn = (
             thing,
             random,
         );
+        const tones: Partial<Record<SmallThing, Tone>> = thingTones;
+        const tone = tones[thing];
+        if (tone) context.addLesserSight(at, reach, tone);
     }
     return placed.length;
 };

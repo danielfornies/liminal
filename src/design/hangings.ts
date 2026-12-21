@@ -16,6 +16,7 @@ import {
 import { typedEntries } from '../shared/objects';
 import { SeededRandom } from '../shared/random';
 import { rectOf } from '../shared/rect';
+import type { Tone } from '../types/dreamer';
 import type { Vec2 } from '../types/geometry';
 import { type Side, sides } from '../types/world';
 import { isSolidAt } from './archetypes/recipes';
@@ -27,6 +28,48 @@ import { worldConfig } from './worldConfig';
  * cluster, certificates run in a row, a phone hangs beside its calendar, a picture stands on the floor never
  * hung, and in a neglected place half of it hangs askew.
  */
+
+/**
+ * What the hangings that may hold the eye stir (see `design/dreamer.ts`): photographs, keepsakes and old
+ * calendars a time gone, a wreath, an empty frame or a clock a loss, a wall of clocks wonder, and trophies
+ * of dead animals, crossed blades, a mirror under a cloth or days scratched off on a wall dread.
+ */
+const hangingTones = {
+    photo: 'nostalgic',
+    silhouette: 'nostalgic',
+    shadowBox: 'nostalgic',
+    plateRack: 'nostalgic',
+    certificate: 'nostalgic',
+    calendar: 'nostalgic',
+    bunting: 'tender',
+    wallPlanter: 'tender',
+    mirror: 'sombre',
+    wreath: 'sombre',
+    emptyFrame: 'sombre',
+    wallClock: 'sombre',
+    plaque: 'sombre',
+    mountedFish: 'sombre',
+    antlers: 'dreadful',
+    crossedSwords: 'dreadful',
+    tapestry: 'wondrous',
+    salonHang: 'wondrous',
+    map: 'wondrous',
+    clockWall: 'wondrous',
+    childsDrawing: 'tender',
+    childHeights: 'nostalgic',
+    coveredMirror: 'dreadful',
+    tally: 'dreadful',
+} as const satisfies Partial<Record<WallDecor, Tone>>;
+
+/** Marks `hanging`, gone up on the edge wall at `side`, as worth a look where its kind stirs anything. */
+const markHanging = (context: ChunkContext, side: Side, hanging: Hanging): void => {
+    const tones: Partial<Record<WallDecor, Tone>> = hangingTones;
+    const tone = tones[hanging.kind];
+    if (!tone) return;
+
+    const [x, , z] = wallFacePoint(side, hanging.along, 0, 0.1);
+    context.addLesserSight([x, z], Math.max(hanging.width, hanging.height) / 2, tone);
+};
 
 /** What one kind of place hangs on its walls, by odds, and how often a piece hangs askew there. */
 export type HangingSet = { kinds: Partial<Record<WallDecor, number>>; askew: number };
@@ -142,6 +185,8 @@ export const hangings = {
             callPoint: 0.5,
             ventGrille: 0.4,
             emptyFrame: 0.05,
+            childsDrawing: 0.6,
+            childHeights: 0.2,
         },
     },
     works: {
@@ -171,6 +216,7 @@ export const hangings = {
             rulesBoard: 0.8,
             dartboard: 0.4,
             keyBoard: 0.3,
+            tally: 0.1,
         },
     },
     hall: {
@@ -225,6 +271,7 @@ export const hangings = {
             plaque: 0.4,
             wreath: 0.3,
             wallPlanter: 0.3,
+            coveredMirror: 0.2,
         },
     },
     gallery: {
@@ -270,6 +317,9 @@ export const hangings = {
             towelRail: 0.3,
             exitSign: 0.3,
             dartboard: 0.1,
+            childsDrawing: 0.5,
+            childHeights: 0.4,
+            coveredMirror: 0.15,
         },
     },
     store: {
@@ -325,6 +375,7 @@ export const hangings = {
             firstAid: 0.3,
             rulesBoard: 0.3,
             callPoint: 0.3,
+            tally: 0.3,
         },
     },
     amber: {
@@ -369,6 +420,7 @@ export const hangings = {
             gauges: 0.3,
             photo: 0.3,
             dartboard: 0.2,
+            tally: 0.2,
         },
     },
 } satisfies Record<string, HangingSet>;
@@ -524,7 +576,8 @@ const hangTogether = (
     );
     if (fitting.length < least) return false;
     for (const { hanging, seed } of fitting)
-        hangWallDecor(context, seed === undefined ? random : new SeededRandom(seed), spot.side, hanging);
+        if (hangWallDecor(context, seed === undefined ? random : new SeededRandom(seed), spot.side, hanging))
+            markHanging(context, spot.side, hanging);
     return true;
 };
 
@@ -747,7 +800,10 @@ const leaning = (context: ChunkContext, random: SeededRandom, set: HangingSet): 
     if (!kinds) return false;
     const hanging = hangingOf(random, random.weighted(kinds), 0, context.ceilingHeight);
     const spot = spotOnWall(context, random, hanging.width);
-    return spot !== undefined && leanWallDecor(context, random, spot.side, { ...hanging, along: spot.along });
+    if (!spot || !leanWallDecor(context, random, spot.side, { ...hanging, along: spot.along })) return false;
+
+    markHanging(context, spot.side, { ...hanging, along: spot.along });
+    return true;
 };
 
 /** The ways a room's things go up on its walls. */

@@ -4,15 +4,15 @@ exports[`the curated world > builds its rooms as they were 1`] = `
 {
   "-1,-3": {
     "archetype": "breakfastRoom",
-    "fingerprint": "d76879644ad104a",
+    "fingerprint": "5380f1d0b41e4765",
     "lights": 4,
-    "triangles": 36950,
+    "triangles": 37450,
     "variant": 0,
     "zone": "hotel",
   },
   "0,-1": {
     "archetype": "hotelCorridor",
-    "fingerprint": "503b7c90f102bd5b",
+    "fingerprint": "2ad923f83c7f80a1",
     "lights": 17,
     "triangles": 57506,
     "variant": 0,
@@ -20,7 +20,7 @@ exports[`the curated world > builds its rooms as they were 1`] = `
   },
   "0,-2": {
     "archetype": "lobby",
-    "fingerprint": "492cba18bf05025b",
+    "fingerprint": "a4e8a2226f4f27",
     "lights": 9,
     "triangles": 49872,
     "variant": 0,
@@ -28,9 +28,9 @@ exports[`the curated world > builds its rooms as they were 1`] = `
   },
   "0,-3": {
     "archetype": "hotelWing",
-    "fingerprint": "7c9142708b10bc91",
+    "fingerprint": "fdff7ab1c6cdf34f",
     "lights": 9,
-    "triangles": 37990,
+    "triangles": 37648,
     "variant": 0,
     "zone": "hotel",
   },
@@ -52,7 +52,7 @@ exports[`the curated world > builds its rooms as they were 1`] = `
   },
   "1,-4": {
     "archetype": "library",
-    "fingerprint": "c518fa8247fcc4d5",
+    "fingerprint": "57af99a27d398876",
     "lights": 9,
     "triangles": 62304,
     "variant": 0,

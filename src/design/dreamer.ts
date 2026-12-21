@@ -33,9 +33,10 @@ export const dreamerConfig = {
      * within `from` chunks more of the bedroom, as the rules laid it. The way on is then found again as far
      * as `reach` chunks past where the stretch begins. A family's odds are its fit to the
      * leaning over the others', to the power of the leaning's strength times `sharpness`, and never below
-     * `least`; a theme's within the family likewise.
+     * `least`. A theme's within the family is reckoned likewise, but kept between `themes[0]` and `themes[1]`
+     * times its own odds, so the walk still meets most of every family's places, only more of some.
      */
-    choosing: { ahead: 22, from: 6, reach: 24, sharpness: 3, least: 0.05 },
+    choosing: { ahead: 22, from: 6, reach: 24, sharpness: 3, least: 0.05, themes: [0.4, 3] },
     /**
      * What the dream leaves in the house woken to: the tones held in view at least `least` seconds over the
      * whole walk, at most `tones` of them.

@@ -570,9 +570,18 @@ carry a tone (`tones` in `types/dreamer.ts`): `nostalgic`, `tender`, `wondrous`,
   nostalgic, a pastoral tender, a battle dreadful.
 - **Art** takes the tone of its maker (`toned` in `artworks.ts`): a plaster cast of a rocking horse is
   nostalgic, a veiled figure or one buried to its shoulders dreadful, a giant head wondrous.
+- **Lesser sights** (`ChunkContext.addLesserSight`) are things worth a look that no seat turns to, so the
+  rooms built around them stay as they were. These are small things, hangings, furnishings and oddities.
+- **Hangings** take theirs from `hangingTones` in `hangings.ts`: an old photograph or calendar is nostalgic,
+  a wall clock or wreath sombre, crossed blades dreadful. A child's drawing is tender and pencil marks of a
+  child's heights nostalgic. A mirror under a cloth and days scratched off on a wall are dreadful.
+- **Things left behind** take theirs from `thingTones` in `leftBehind.ts`: toys and keepsakes nostalgic,
+  flowers and plush tender, a doll or a mask dreadful, a globe wondrous.
+- **Furnishings** take theirs from `furnishingTones` in `furnishings.ts`: a piano or a rocking horse
+  nostalgic, a cot tender, a dress form or a pram dreadful, the surreal pieces mostly wondrous.
+- **Toys afloat** in a pool are nostalgic, and a **tableau** is sombre (`dressing.ts`).
 - **Oddities** take theirs from `oddityTones` in `oddities.ts`. One that marks no sight of its own leaves a
-  strange sight on the floor it took (`strangeSights`), or at the middle of the room where it took none, as a
-  sky indoors does. No seat turns to a strange sight, so the rooms built around them stay as they were.
+  lesser sight on the floor it took, or at the middle of the room where it took none, as a sky indoors does.
 
 ### Where the dream leans
 
@@ -632,8 +641,10 @@ In a world of journey edition 4 on, the dreamer chooses each family as they come
   places' moods suit where the dream leans. A dreamer who passes knocking doors and stares at dreadful
   things is led down into caves, sewers and the underworld more often. One who opens them and lingers over
   tender things is led out into open air and light. Within the family chosen, its themes that suit the
-  leaning best come up more (`DreamtStretch.themes`). The families after it follow on by the rules, so the
-  walk still passes through every family once.
+  leaning best come up more (`DreamtStretch.themes`), but at most `choosing.themes[1]` times as often and
+  never less than `choosing.themes[0]` times, so the walk still meets most of each family's places. The
+  families after it follow on by the rules, so the walk still passes through every family once, behaviour
+  choosing only their order.
 - **A dreamer who leans nowhere** walks the journey the rules laid, unchanged.
 - **The way through, found again.** A zone sets its own levels, so a stretch chosen differently can leave a
   cliff no room climbs. The layout forgets the rises and opened walls planning laid where the change reaches
@@ -660,8 +671,7 @@ A dream that left nothing leaves the house as it always was.
 
 ### Still to come
 
-- **Many more things to look at**, tender, nostalgic and dark, and how strange the dream grows leaning with
-  them.
+- **How strange the dream grows**, leaning with what held the eye.
 
 ## The bedroom
 

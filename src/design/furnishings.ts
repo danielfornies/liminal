@@ -58,6 +58,7 @@ import { addBench, addLounger, addPlant } from '../construction/props/spaProps';
 import { type PropDecayKind, randomPropDecay } from '../construction/sculpt/propDecay';
 import type { SeededRandom } from '../shared/random';
 import { rectAround } from '../shared/rect';
+import type { Tone } from '../types/dreamer';
 import type { PropPlacement, Rect, Vec2 } from '../types/geometry';
 import type { Side } from '../types/world';
 import { claimAgainstRoomWall, claimFreeSpot } from './archetypes/recipes';
@@ -234,6 +235,51 @@ const pieces = {
 } satisfies Record<string, Furnishing>;
 
 export type FurnishingId = keyof typeof pieces;
+
+/**
+ * What the pieces that may hold the eye stir (see `design/dreamer.ts`): a piano or a rocking horse a
+ * childhood, a fire warmth, an empty pram or a mannequin dread, a stopped clock or an iron bed sorrow.
+ */
+const furnishingTones = {
+    clock: 'sombre',
+    piano: 'nostalgic',
+    mirror: 'sombre',
+    birdcage: 'sombre',
+    rockingChair: 'nostalgic',
+    dressForm: 'dreadful',
+    gramophone: 'nostalgic',
+    ironBed: 'sombre',
+    wheelchair: 'dreadful',
+    mannequin: 'dreadful',
+    suitcases: 'sombre',
+    rockingHorse: 'nostalgic',
+    pram: 'dreadful',
+    cot: 'tender',
+    fourPoster: 'wondrous',
+    harp: 'wondrous',
+    easel: 'wondrous',
+    aquarium: 'wondrous',
+    fireplace: 'tender',
+    sewingMachine: 'nostalgic',
+    trunk: 'nostalgic',
+    vitrine: 'wondrous',
+    meltedClock: 'wondrous',
+    twistedWardrobe: 'dreadful',
+    hollowPiano: 'sombre',
+    stretchedLamp: 'wondrous',
+    doubledArmchair: 'wondrous',
+    slicedSofa: 'wondrous',
+    pixelatedBed: 'wondrous',
+    grownBookcase: 'wondrous',
+} as const satisfies Partial<Record<FurnishingId, Tone>>;
+
+/** Draws `id` at `placement`, and marks it as worth a look where it stirs anything. */
+const drawPiece = (context: ChunkContext, id: FurnishingId, placement: PropPlacement): void => {
+    pieces[id].draw(context, placement);
+    const tones: Partial<Record<FurnishingId, Tone>> = furnishingTones;
+    const tone = tones[id];
+    if (tone) context.addLesserSight(placement.position, Math.max(...pieces[id].size) / 2, tone);
+};
 
 /**
  * Where a piece belongs: a seat where it looks at something (see {@link placeSeat}), a cabinet, a bed or a
@@ -920,7 +966,7 @@ export const furnishFreely = (
             options.neglected && random.chance(0.3)
                 ? { yaw: (placement.pose?.yaw ?? 0) + random.range(-0.25, 0.25), roll: random.range(-0.06, 0.06) }
                 : placement.pose;
-        piece.draw(context, { ...placement, pose });
+        drawPiece(context, id, { ...placement, pose });
         if ((id === 'armchair' || id === 'sofa' || id === 'rockingChair') && !context.isOutdoor && random.chance(0.45))
             besideSeat(context, random, placement, piece.size);
         placed++;
@@ -940,10 +986,10 @@ export const furnishSpot = (
     room: number,
 ): boolean => {
     for (let attempt = 0; attempt < 6; attempt++) {
-        const piece = pieces[pickFrom(random, pool)];
-        if (Math.hypot(...piece.size) > room) continue;
+        const id = pickFrom(random, pool);
+        if (Math.hypot(...pieces[id].size) > room) continue;
 
-        piece.draw(context, {
+        drawPiece(context, id, {
             position,
             turns: turnsToMiddle(context, position),
             pose: { yaw: random.range(-0.3, 0.3) },
@@ -969,6 +1015,6 @@ export const furnishAgainstWall = (
     const piece = pieces[id];
     const placement = claimAgainstRoomWall(context, room, side, piece.size, piece.size[1] / 2, offset);
     if (!placement) return false;
-    piece.draw(context, settled(random, placement, roles[id] === 'free' ? 'free' : 'wall', piece.size));
+    drawPiece(context, id, settled(random, placement, roles[id] === 'free' ? 'free' : 'wall', piece.size));
     return true;
 };

@@ -459,6 +459,7 @@ const placeToys = (context: ChunkContext, random: SeededRandom, toys: NonNullabl
             },
             toy,
         );
+        context.addLesserSight(position, reach, 'nostalgic');
     }
 };
 
@@ -544,7 +545,9 @@ export const dressRoom = (context: ChunkContext): void => {
             neglected: dressing.furniture.neglected,
             clearance: 0.7,
         });
-    if (dressing.tableau && random.chance(dressing.tableau)) addTableau(context, random);
+    const claimed = context.placement.taken;
+    if (dressing.tableau && random.chance(dressing.tableau) && addTableau(context, random))
+        context.addLesserSightOverClaims(claimed, 'sombre');
     // From a stream of their own, so the rest of the dressing stays as it was.
     const toyRandom = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'toys'));
     if (dressing.toys && toyRandom.chance(dressing.toys.chance)) placeToys(context, toyRandom, dressing.toys);
