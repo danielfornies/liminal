@@ -114,7 +114,9 @@ export const cityZones = {
         wainscotHeight: 1.2,
         form: { cornerRadius: 1, ceilingCove: 0.45, arches: true, edgeRadius: 0.05, propEdgeRadius: 0.012 },
         materials: { floor: 'grimeTile', ceiling: 'darkPaint', wallLower: 'grimeTileWall', wallUpper: 'darkPaint' },
-        // Pink tile sinks into magenta, teal tile into cyan.
+        // Pink tile sinks into magenta, teal tile into cyan. The rougher wings are games set up in an old
+        // warehouse, as a club would be: worn tile under raw brick, stripped to stained concrete, or rusted
+        // sheet under a concrete slab, the shadows going rust and sodium.
         finishes: [
             {
                 floor: 'arcadeLino',
@@ -129,6 +131,27 @@ export const cityZones = {
                 wallLower: 'tealTile',
                 wallUpper: 'darkPaint',
                 grade: { tint: [0.95, 1, 1.07], shade: [0.76, 1, 1.05] },
+            },
+            {
+                floor: 'clubSlab',
+                ceiling: 'darkPaint',
+                wallLower: 'pinkTile',
+                wallUpper: 'clubBrick',
+                grade: { tint: [1.05, 0.96, 1], shade: [1.05, 0.78, 0.82] },
+            },
+            {
+                floor: 'grimeTile',
+                ceiling: 'darkPaint',
+                wallLower: 'tealTile',
+                wallUpper: 'grimeConcrete',
+                grade: { tint: [0.98, 1, 1.04], shade: [0.82, 0.96, 1] },
+            },
+            {
+                floor: 'arcadeLino',
+                ceiling: 'clubSlab',
+                wallLower: 'corrugatedRust',
+                wallUpper: 'streakedDark',
+                grade: { tint: [1.06, 0.98, 0.92], shade: [1.05, 0.86, 0.7] },
             },
         ],
         // Game floors open into one another now and then, but more often through a door or a gap in a wall.

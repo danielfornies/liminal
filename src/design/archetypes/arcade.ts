@@ -43,7 +43,7 @@ import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import { oppositeSide, type Side } from '../../types/world';
 import type { Archetype } from './archetype';
-import { innerRect, placeBeastIn, scatterIn } from './cityRecipes';
+import { innerRect, lowerCeiling, placeBeastIn, scatterIn } from './cityRecipes';
 import { alongRoomWall, backWallOf, freeInRoom, placeHall, roomShape, roomSides } from './planRecipes';
 import {
     type AxisFrame,
@@ -59,6 +59,9 @@ import {
     solidSides,
 } from './recipes';
 
+/** How often a game floor's ceiling comes down to a hand or two over the head, the neon all but on your hair. */
+const crushingOdds = 0.3;
+
 const neonBehavior = (context: ChunkContext): LightBehavior =>
     context.random.chance(0.85) ? { kind: 'buzz' } : { kind: 'flicker' };
 
@@ -70,7 +73,7 @@ const ceilingNeon = (
     material: MaterialKey,
     [from, to]: Vec2 = [1.2, context.size - 1.2],
 ): void => {
-    const y = context.ceilingHeight - 0.08;
+    const y = context.headroom - 0.08;
     const point = (along: number): Vec3 => {
         const [x, z] = frame.point(along, across);
         return [x, y, z];
@@ -144,6 +147,7 @@ const gameHall: Archetype = {
     weight: 2,
     build: (context) => {
         const { size, random } = context;
+        lowerCeiling(context, context.ceilingHeight, crushingOdds);
         const frame = axisFrame(preferredAxis(context));
         for (const across of [4, 8, 12]) cabinetRow(context, frame, across);
         for (const across of [2, 6, 10, 14]) {
@@ -255,7 +259,11 @@ const neonPassage: Archetype = {
     weight: 2,
     build: (context) => {
         const { random } = context;
+        lowerCeiling(context, context.ceilingHeight, crushingOdds);
         const { rooms, frame, corridor } = cellularPlan(context, { corridorWidth: 2.8, roomLength: [3, 4.4] });
+        // Over the shop fronts if the room is tall enough, squeezed into the strip over their doors if not.
+        const signTop = Math.min(3.55, context.headroom - 0.1);
+        const signs: Vec2 = [Math.min(2.65, signTop - 0.2), signTop];
         ceilingNeon(context, frame, corridor[0] + 0.5, random.pick(neonColors));
         if (random.chance(0.6)) ceilingNeon(context, frame, corridor[1] - 0.5, random.pick(neonColors));
         for (const room of rooms) {
@@ -264,7 +272,7 @@ const neonPassage: Archetype = {
             const facesHigher = acrossRange[1] <= corridor[0] + 0.01;
             const wall = facesHigher ? corridor[0] + 0.09 : corridor[1] - 0.09;
             if (random.chance(0.85)) {
-                const outline = signOutlines(context, [along[0] + 0.5, along[1] - 0.5], [2.65, 3.55]);
+                const outline = signOutlines(context, [along[0] + 0.5, along[1] - 0.5], signs);
                 neonSign(context, frame, wall, outline.points, {
                     material: random.pick(neonColors),
                     closed: outline.closed,
@@ -571,6 +579,7 @@ const pachinkoHall: Archetype = {
     weight: 2,
     build: (context) => {
         const { random, size } = context;
+        lowerCeiling(context, context.ceilingHeight, crushingOdds);
         const frame = axisFrame(preferredAxis(context));
         const decay = random.chance(0.18) ? randomPropDecay(random) : undefined;
         const islands = decay ? [8] : [5.2, 10.8];
@@ -624,6 +633,7 @@ const foodCourt: Archetype = {
     weight: 1.8,
     build: (context) => {
         const { random, size } = context;
+        lowerCeiling(context, context.ceilingHeight, crushingOdds);
         blockLight(context, 1);
         const frame = axisFrame(preferredAxis(context));
         const columns = gridCentersWithin(size, 3.2, 3.2);
@@ -657,7 +667,7 @@ const foodCourt: Archetype = {
             );
             neonStrip(context, side);
         }
-        if (random.chance(0.3)) placeBeastIn(context, innerRect(context, 4));
+        if (random.chance(0.3) && context.headroom > 3.5) placeBeastIn(context, innerRect(context, 4));
         ceilingNeon(context, frame, size / 2, random.pick(neonColors));
     },
 };
@@ -717,6 +727,7 @@ const gamesAnnex: Archetype = {
     weight: 2,
     build: (context) => {
         const { random, size } = context;
+        lowerCeiling(context, context.ceilingHeight, crushingOdds);
         blockLight(context, 0.5);
         const frame = axisFrame(preferredAxis(context));
         context.mesh.level('arcadeCarpetChecker', frame.rect([1.4, size - 1.4], [1.4, size - 1.4]), 0.004);

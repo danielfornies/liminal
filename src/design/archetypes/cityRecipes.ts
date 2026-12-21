@@ -1,4 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { addDropCeiling } from '../../construction/elements/vaults';
+import { hash, SeededRandom } from '../../shared/random';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
@@ -13,6 +15,27 @@ import { solidSides } from './recipes';
 /** The floor inside a ring `margin` metres wide, left clear all round the chunk. */
 export const innerRect = (context: ChunkContext, margin = 2): Rect =>
     rectOf(margin, margin, context.size - margin, context.size - margin);
+
+/** How low a close room's ceiling comes down now and then, in metres: a hand or two over a head. */
+const crushingCeiling: Vec2 = [2.4, 2.55];
+
+/**
+ * Drops the ceiling to `height` over the whole chunk, so the room is low and close, and returns where the
+ * ceiling is now. As often as `crushing` says it comes down to {@link crushingCeiling} instead, drawn from a
+ * stream of its own. Where a stair climbs through the room the real ceiling stays.
+ */
+export const lowerCeiling = (context: ChunkContext, height: number, crushing = 0): number => {
+    if (context.stairwells.length || context.ceilingHoles.length) return context.ceilingHeight;
+
+    const { worldSeed, coordinates, record } = context.info;
+    const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'crushing'));
+    const low = random.chance(crushing) ? random.range(...crushingCeiling) : height;
+    if (low >= context.ceilingHeight) return context.ceilingHeight;
+
+    addDropCeiling(context, rectOf(0, 0, context.size, context.size), low);
+    context.dropCeiling(low);
+    return low;
+};
 
 /** Claims the floor `half` either side of `position` (a number, or half the width and depth), true if it was free. */
 export const claimSpot = (context: ChunkContext, position: Vec2, half: number | Vec2, borderMargin = 0.25): boolean => {

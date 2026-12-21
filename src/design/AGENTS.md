@@ -457,6 +457,9 @@ colour of the shadows changes from building to building:
 
 - The offices are yellow: mustard among the wallpaper, a sickly yellow-green over the lino, a paler cream among
   the fabric panels and honey along the panelling.
+- The arcade and the club run into each other: games set up in an old warehouse, worn tile under raw brick,
+  stained concrete or rusted sheet, the shadows going rust; and a club in an old arcade, its tile still round
+  the foot of the walls.
 - Mustard tile in the store sinks into old-kitchen mustard, yellow brick on the streets into sodium orange, and
   rusted alleys into a red like old blood.
 - Autumn birch turns the forest's moss to amber, violet cliffs give the canyon a lavender shade, and the salt

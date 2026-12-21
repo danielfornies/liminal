@@ -73,7 +73,7 @@ export const drawBacklitPane = (
     );
     if (options.frame) {
         const style = openingsOf(context.info.record.zone).style;
-        const pane: FramedPane = { length, bottom, top, frame: options.frame, ceiling: context.ceilingHeight };
+        const pane: FramedPane = { length, bottom, top, frame: options.frame, ceiling: context.headroom };
         windowSurrounds[style](mesh, pane);
         drawBeads(mesh, pane);
         if (!barredStyles.has(style)) drawMullions(mesh, pane);
@@ -377,7 +377,7 @@ export const letDaylightIn = (
         strength?: number;
     } = {},
 ): number => {
-    const top = options.top ?? context.ceilingHeight;
+    const top = options.top ?? context.headroom;
     if (top < 2.3) return 0;
     const glass = options.glass ?? random.pick(backlitGlasses);
     const layout =

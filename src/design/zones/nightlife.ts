@@ -11,10 +11,12 @@ export const nightlifeZones = {
         mapColor: '#6a1f8a',
         enclosure: 'indoor',
         ceilingHeight: 6,
-        wainscotHeight: 0,
+        wainscotHeight: 1.2,
         form: { cornerRadius: 0.3, edgeRadius: 0.02 },
         materials: { floor: 'clubFloor', ceiling: 'clubBlack', wallLower: 'clubBlack', wallUpper: 'clubBlack' },
         // A warehouse rave of raw brick and board-marked concrete, and a plush eighties club of plum velvet.
+        // The rest are an old arcade the club took over: its grimy or pink tile still round the foot of the
+        // walls, raw brick or stained concrete above, and rusted sheet where the warehouse shows through.
         finishes: [
             {
                 floor: 'clubSlab',
@@ -29,6 +31,27 @@ export const nightlifeZones = {
                 wallLower: 'clubVelvet',
                 wallUpper: 'clubVelvet',
                 grade: { tint: [1.04, 0.94, 1.04], shade: [1.1, 0.74, 1] },
+            },
+            {
+                floor: 'arcadeTerrazzo',
+                ceiling: 'clubBlack',
+                wallLower: 'grimeTileWall',
+                wallUpper: 'clubBrick',
+                grade: { tint: [1.02, 0.96, 1], shade: [1, 0.8, 0.9] },
+            },
+            {
+                floor: 'clubSlab',
+                ceiling: 'clubSlab',
+                wallLower: 'pinkTile',
+                wallUpper: 'streakedDark',
+                grade: { tint: [1.04, 0.95, 1.03], shade: [1.05, 0.78, 0.98] },
+            },
+            {
+                floor: 'clubSlab',
+                ceiling: 'clubBlack',
+                wallLower: 'corrugatedRust',
+                wallUpper: 'clubBrick',
+                grade: { tint: [1.05, 0.97, 0.92], shade: [1.04, 0.82, 0.72] },
             },
         ],
         edges: { door: 0.45, wide: 0.3, open: 0.1, wall: 0.15 },

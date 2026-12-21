@@ -57,11 +57,11 @@ export const dancerStyle = (context: ChunkContext, pose: FigurePose, strange: nu
     if (!context.random.chance(strange)) return undefined;
 
     const style = context.random.pick(hystericalStyles);
-    return figureHeightOf(pose, style) < context.ceilingHeight - 0.15 ? style : undefined;
+    return figureHeightOf(pose, style) < context.headroom - 0.15 ? style : undefined;
 };
 
 /** The heading on the floor plane, in radians, from `from` towards `to` (0 along +z, π/2 along +x). */
-const headingTo = (from: Vec2, to: Vec2): number => Math.atan2(to[0] - from[0], to[1] - from[1]);
+export const headingTo = (from: Vec2, to: Vec2): number => Math.atan2(to[0] - from[0], to[1] - from[1]);
 
 /**
  * A scatter of dancers in `area`, each caught in one of the floor's few moves and turned any way: towards
@@ -116,7 +116,7 @@ export const fusedIn = (
     let placed = 0;
     for (let attempt = 0; attempt < count * 8 && placed < count; attempt++) {
         const form = random.pick(forms);
-        if (fusedHeight[form] > context.ceilingHeight - 0.2) continue;
+        if (fusedHeight[form] > context.headroom - 0.2) continue;
 
         const half = Math.max(...fusedFootprint[form]);
         const position: Vec2 = [
@@ -310,7 +310,7 @@ const warehouse: Archetype = {
         const floor = frame.rect([4.2, size - 5.2], [3.6, 12.4]);
         const focus = frame.point(size - 3.2, size / 2);
         throngsIn(context, floor, 1, focus);
-        dancersIn(context, floor, 8, { focus });
+        dancersIn(context, floor, 12, { focus, crowd: 'packed' });
         addSmokeBank(context, innerRect(context, 0.5), [1.4, 2.8, 4.4]);
         context.addLight([size / 2, 3, size / 2], {
             color: clubColors[random.integer(0, 5)],
@@ -383,7 +383,7 @@ const mainRoom: Archetype = {
         }
         const focus = frame.point(size - 5.2, size / 2);
         throngsIn(context, floor, 1, focus);
-        dancersIn(context, floor, 7, { focus });
+        dancersIn(context, floor, 12, { focus, crowd: 'packed' });
         addSmokeBank(context, innerRect(context, 0.5), [1.6, 3.4]);
     },
 };
@@ -485,7 +485,7 @@ const laserHall: Archetype = {
             });
         headsAlong(context, atHeight(frame, 2.4, middle, high), atHeight(frame, size - 2.4, middle, high), 4, 1);
         cornerSpeakers(context, 1.5, 2);
-        crowdIn(context, innerRect(context, 3.4), 9);
+        crowdIn(context, innerRect(context, 3.4), 15, { crowd: 'packed' });
         addSmokeBank(context, innerRect(context, 0.5), [1.2, 2.4, 3.8, 5.4]);
         context.addLight([middle, 2.6, middle], {
             color: 0x30ff80,
@@ -524,7 +524,7 @@ const packedFloor: Archetype = {
         const focus: Vec2 = [size / 2, size / 2];
         const area = innerRect(context, 1.6);
         throngsIn(context, area, 2, focus);
-        crowdIn(context, area, 9, { focus, crowd: 'packed' });
+        crowdIn(context, area, 15, { focus, crowd: 'packed' });
         colourWash(context, 4);
         addSmokeBank(context, innerRect(context, 0.5), [1.1, 2.3, 3.6]);
     },
@@ -591,7 +591,7 @@ const arena: Archetype = {
         const floor = frame.rect([1.8, front - 1.2], [2, size - 2]);
         const focus = frame.point(size - 3, size / 2);
         throngsIn(context, floor, 2, focus);
-        dancersIn(context, floor, 6, { focus, crowd: 'packed' });
+        dancersIn(context, floor, 7, { focus, crowd: 'packed' });
         colourWash(context, 3);
         addSmokeBank(context, innerRect(context, 0.5), [1.6, 3.4, 5.6]);
         if (!staged) cornerSpeakers(context, 1.6, 3);
@@ -618,7 +618,7 @@ const fusedHall: Archetype = {
         fusedIn(context, area, 1, ['tower'], hub);
         fusedIn(context, area, 1, ['mound']);
         fusedIn(context, area, hysteria > 0.6 ? 3 : 2, ['knot', 'chain', 'siamese', 'siamese'], hub);
-        dancersIn(context, area, 4, { focus: hub, crowd: 'packed', strange: 0.3 + hysteria * 0.4 });
+        dancersIn(context, area, 7, { focus: hub, crowd: 'packed', strange: 0.3 + hysteria * 0.4 });
         colourWash(context, 3, 4.5);
         const strobes = 6;
         for (let strobe = 0; strobe < strobes; strobe++) {

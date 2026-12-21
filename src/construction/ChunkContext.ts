@@ -297,6 +297,7 @@ export class ChunkContext {
     private spawn?: Spawn;
     private exit?: ExitPortal;
     private raisedCeiling?: number;
+    private droppedCeiling?: number;
 
     /** @param detail Scales curved surfaces' segments, from the quality setting. */
     constructor(
@@ -335,6 +336,19 @@ export class ChunkContext {
      */
     raiseCeiling(height: number): void {
         if (!this.isOutdoor) this.raisedCeiling = Math.max(height, this.ceilingHeight);
+    }
+
+    /**
+     * The underside of the ceiling the room shows: a drop ceiling hung over the whole chunk, or the real one.
+     * What stands in the room fits under it, and what hangs from the ceiling hangs from it.
+     */
+    get headroom(): number {
+        return this.droppedCeiling ?? this.ceilingHeight;
+    }
+
+    /** Records a drop ceiling hung at `height` over the whole chunk, under the real one. */
+    dropCeiling(height: number): void {
+        this.droppedCeiling = Math.min(height, this.ceilingHeight);
     }
 
     get isOutdoor(): boolean {

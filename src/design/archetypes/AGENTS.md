@@ -259,6 +259,8 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
     behind a velvet rope, their tables ringed with light under a ceiling of LED dots; a chill-out room of
     beanbags, lava lamps and dance machines; the DJ's back room; and a hall of mirrors where a frozen dancer
     on one side of the glass has its twin on the other.
+  - Frozen dancers line the corridors, the strobe run and the tunnel of light (`lineTheWay`), against one
+    wall and then the other but never two abreast, and stand about in every small room too.
   - Close rooms that press in: the crush, a low room under LED dots so packed that only a path a shoulder
     wide is left, the dancers either side turned in to it and strobes chasing overhead; and a tunnel of light
     hooped with rings that roll through colours, small rooms off it holding fused dancers, a figure with its
@@ -403,6 +405,11 @@ with `openLand.ts`: an orchard and a glasshouse, an open-air lido, an oasis and 
 and a hall of mirrors, a rope bridge and a pictograph wall, a crystal grotto and a lake shore. Pieces the
 grand rooms share are in `grandKit.ts`, and those of the baths in `bathRecipes.ts`, `nightRecipes.ts` and
 `dreamRecipes.ts`.
+
+Now and then a close room comes down on you: its ceiling drops to a hand or two over your head, 2.4 to 2.55 m
+(`lowerCeiling` in `cityRecipes.ts`, odds `crushingOdds` in each file). The arcade's game hall, neon passage,
+pachinko hall, food court and games annex do so, as do the club's corridors, toilets, chill-out room and crush.
+The odds draw from a stream of their own. What hangs or stands reads the drop ceiling from `context.headroom`.
 
 The pools of most baths, and the lido's, take a shape of their own (`shape: 'varied'` on `addPool`): a box
 rounded or turned an L, ends rounded off, round bays out of a side, an hourglass, a dumbbell or a kidney,
