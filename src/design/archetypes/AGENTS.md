@@ -282,9 +282,11 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
     wide is left, the dancers either side turned in to it and strobes chasing overhead; and a tunnel of light
     hooped with rings that roll through colours, small rooms off it holding fused dancers, a figure with its
     face in the corner, a blinder that flashes at whoever looks in, or a mirror.
-  - Huge halls rising 8 to 12 m into smoke: a warehouse rave under trusses of moving heads and blinders; the
-    main room, with a DJ's island stage, a floor of lit tiles, a mirror ball bursting into beams, an LED wall
-    and a mezzanine; a laser hall of crossing fans of green, red, violet and cyan; a packed floor of dancers
+  - Huge halls rising 8 to 12 m into smoke: a warehouse rave on a grid of concrete pillars under trusses of
+    moving heads and blinders; the main room, with a DJ's island stage, a floor of lit tiles, a mirror ball
+    bursting into beams, an LED wall and a mezzanine. Both have a bar along a wall (`barAlongWall` in
+    `clubHalls.ts`) under a ceiling dropped over it. The VIP booths stand on a dais of three low steps behind
+    their rope; a laser hall of crossing fans of green, red, violet and cyan; a packed floor of dancers
     under chasing strobes; the arena, a stage under an LED wall, beams crossing in an X from its truss, CO2
     jets firing off it and blinders flashing at banks of the crowd; and the hall of the fused (below).
   - The crowds are black lacquered dancers frozen mid-move, arms up and heads back, turned every way, the
@@ -407,7 +409,7 @@ Each zone has many more rooms than the few above. The larger sets live in files 
 | Amber halls | `amberRooms.ts` | a scriptorium, a cistern, a sun chapel, a granary, a hall of the stopped sun |
 | Concrete halls | `brutalistHalls.ts` | a lecture theatre, a council chamber, a waffle hall, a light court, a field of monoliths, a bridge shaft over a drop to a pale glow |
 | Megastructure | `megastructureHalls.ts` | a stair lattice, a cooling tower, a conveyor hall, a cable forest, a room in the wall |
-| Spa, sauna, service | `spaPlaces.ts`, `saunaPlaces.ts`, `servicePlaces.ts` | a hammam, a caldarium, a swim hall, a cloister bath whose pool lies in a court ringed by a low-ceilinged walk; a banya, a smoke sauna; a boiler room, a laundry |
+| Spa, sauna, service | `spaPlaces.ts`, `saunaPlaces.ts`, `servicePlaces.ts` | a hammam, a caldarium, a swim hall with a spectator deck and a strip of changing cabins, a cloister bath whose pool lies in a court ringed by a low-ceilinged walk, a grand pool in a vaulted nave with arcaded aisles, plunge baths in bays along a wall, an onsen whose wash row comes before the water (`addPoolBays`, `addWashRow`, `addVaultOnArcades` in `bathRecipes.ts`); a banya, salt, smoke and lakeside sauna each a small house of rooms off a resting hall (`saunaPlaces.ts`); a boiler room, a laundry |
 | Night pools, Tiled Dream | `nightPlaces.ts`, `dreamPlaces.ts` | a pier hall, a moon cistern, lap lanes; pool corridors, terraced basins, a dive hall |
 
 The hotel's rooms to stay in share `hotelStayKit.ts`. A guest room is drawn in a frame of its own (`stayFrame`),

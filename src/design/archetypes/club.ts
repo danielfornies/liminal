@@ -1,6 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addNeonTube } from '../../construction/elements/fittings';
 import { addBulb, addGlow } from '../../construction/elements/lighting';
+import { addPlatform } from '../../construction/elements/platforms';
 import { addWallPanel } from '../../construction/elements/wallDecor';
 import { addDanceMachine } from '../../construction/props/arcadeProps';
 import { addArcadeCabinet, addCrateStack, addVendingMachine, neonColors } from '../../construction/props/cityProps';
@@ -378,6 +379,30 @@ const ropeOff = (context: ChunkContext, area: Rect, side: Side): void => {
     addVelvetRope(context, point(gap + 0.9), point(to));
 };
 
+/** How high the VIP booths stand above the dance floor: three low steps, a rise anyone may step over. */
+const vipLift = 0.4;
+
+/** A round table of chrome on the VIP dais, ringed by light and a candle, a plum sofa on three sides of it. */
+const vipTable = (context: ChunkContext, table: Vec2, dx: number): void => {
+    context.mesh.cylinder('chrome', table, 0.4, [vipLift + 0.5, vipLift + 0.54], { segments: 14 });
+    context.mesh.cylinder('chrome', table, 0.05, [vipLift, vipLift + 0.5], { segments: 6 });
+    addGlow(context, 'ledStrip', { behavior: clubCycle(dx < 0 ? 0 : 3, 2.4) }, (slot) =>
+        context.mesh.torus(slot, [table[0], vipLift + 0.52, table[1]], 0.4, 0.018, { axis: 'y' }),
+    );
+    context.addCircleCollider(table, 0.4);
+    addGlow(context, 'bulbWarm', { lightPosition: [table[0], vipLift + 1, table[1]], candela: 3 }, (slot) =>
+        context.mesh.sphere(slot, [table[0], vipLift + 0.6, table[1]], 0.05, 6),
+    );
+    for (const [sx, sz] of [
+        [0, -1],
+        [0, 1],
+        [dx < 0 ? -1 : 1, 0],
+    ] as Vec2[]) {
+        const position: Vec2 = [table[0] + sx * 1.25, table[1] + sz * 1.25];
+        addSofa(context, { position, turns: turnsToward([-sx, -sz]), elevation: vipLift }, 'clubVelvet', 1.4);
+    }
+};
+
 /**
  * Booths behind a velvet rope: round tables each ringed by plum sofas and by a ring of light round its rim,
  * a carpet under them, a candle on every table, a ceiling of LED dots rolling with colour over them, a purple
@@ -395,28 +420,15 @@ const vip: Archetype = {
             size / 2,
             size / 2,
         ];
-        context.mesh.level('clubCarpet', rectAround(centre, 3.6, 3), 0.006);
-        for (const dx of [-1.8, 1.8]) {
-            const table: Vec2 = [centre[0] + dx, centre[1]];
-            context.mesh.cylinder('chrome', table, 0.4, [0.5, 0.54], { segments: 14 });
-            context.mesh.cylinder('chrome', table, 0.05, [0, 0.5], { segments: 6 });
-            addGlow(context, 'ledStrip', { behavior: clubCycle(dx < 0 ? 0 : 3, 2.4) }, (slot) =>
-                context.mesh.torus(slot, [table[0], 0.52, table[1]], 0.4, 0.018, { axis: 'y' }),
-            );
-            context.addCircleCollider(table, 0.4);
-            addGlow(context, 'bulbWarm', { lightPosition: [table[0], 1, table[1]], candela: 3 }, (slot) =>
-                context.mesh.sphere(slot, [table[0], 0.6, table[1]], 0.05, 6),
-            );
-            for (const [sx, sz] of [
-                [0, -1],
-                [0, 1],
-                [dx < 0 ? -1 : 1, 0],
-            ] as Vec2[]) {
-                const position: Vec2 = [table[0] + sx * 1.25, table[1] + sz * 1.25];
-                addSofa(context, { position, turns: turnsToward([-sx, -sz]) }, 'clubVelvet', 1.4);
-            }
-        }
-        ropeOff(context, rectAround(centre, 4.2, 3.6), random.pick(['n', 's', 'w', 'e'] as const));
+        const ropeSide = random.pick(['n', 's', 'w', 'e'] as const);
+        addPlatform(context, rectAround(centre, 3.6, 3), {
+            height: vipLift,
+            material: 'clubCarpet',
+            sideMaterial: 'clubBlack',
+            stairs: [{ side: ropeSide, width: 1.8 }],
+        });
+        for (const dx of [-1.8, 1.8]) vipTable(context, [centre[0] + dx, centre[1]], dx);
+        ropeOff(context, rectAround(centre, 4.2, 3.6), ropeSide);
         addLedDots(context, rectAround(centre, 4.6, 3.8), ceiling - 0.02, preferredAxis(context), [0.45, 0.18]);
         for (const side of solidSides(context))
             glowBar(

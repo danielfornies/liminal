@@ -1,4 +1,13 @@
+import type { ChunkContext } from '../../construction/ChunkContext';
 import { addPool, bathPoolFinishes } from '../../construction/elements/pool';
+import {
+    buildFloorPlan,
+    type FloorPlan,
+    layFloorPlan,
+    openRooms,
+    type PlanRoom,
+    roomCentre,
+} from '../../construction/floorPlan';
 import { addFlushLight } from '../../construction/props/grandProps';
 import {
     addBucket,
@@ -6,44 +15,165 @@ import {
     addLogStack,
     addSaltLamp,
     addSaltWall,
-    addSaunaStove,
     addSaunaThermometer,
     addStoneKiln,
     addTieredBenches,
     addVihta,
     addWoodenTub,
 } from '../../construction/props/saunaProps';
-import { addBench, addLounger, addPlant, addSpaStool, addTowelStand } from '../../construction/props/spaProps';
-import { randomPropDecay } from '../../construction/sculpt/propDecay';
-import { rectAround } from '../../shared/rect';
-import type { Vec2 } from '../../types/geometry';
+import {
+    addBench,
+    addLounger,
+    addPlant,
+    addPoolsideTable,
+    addSpaStool,
+    addTowelStand,
+} from '../../construction/props/spaProps';
+import { expandRect, rectAround, rectsOverlap } from '../../shared/rect';
+import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import { oppositeSide, type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
-import { againstWall, maybeDaylight } from './bathRecipes';
-import { anyWay, claimFreeSpot, gridCenters, nudged, randomTurns } from './recipes';
+import { againstWall, fitSauna, maybeDaylight } from './bathRecipes';
+import {
+    backWallOf,
+    doorApproaches,
+    doorSidesOf,
+    type HallPlacement,
+    halfMetres,
+    placeHall,
+    roomShape,
+} from './planRecipes';
+import { anyWay, axisFrame, claimAgainstRoomWall, claimFreeSpot, gridCenters, nudged, randomTurns } from './recipes';
 
-/** Benches in two tiers down the back wall and a stove against a side wall, as every sauna in this zone has them. */
-const fitBenches = (context: Parameters<Archetype['build']>[0], back: (typeof sides)[number], length: number) => {
-    const { random } = context;
-    againstWall(context, back, [length, 1.22], (placement) => addTieredBenches(context, placement, length), {
-        stand: 0.62,
-    });
-    const stoveSide = random.pick(sides.filter((side) => side !== back && side !== oppositeSide[back]));
-    againstWall(
+/** What a house of steam is made of: a hall for resting, and rooms off it for the heat and the wash. */
+type SaunaHouse = {
+    hall: HallPlacement;
+    plan: FloorPlan;
+    /** Its open rooms, the biggest first. */
+    rooms: PlanRoom[];
+};
+
+const floorOf = (room: PlanRoom): number =>
+    (room.interior.x1 - room.interior.x0) * (room.interior.z1 - room.interior.z0);
+
+/**
+ * Lays a plan of rooms `roomWidth` wide round `hall`, with odds `locked` that a room off it stays shut,
+ * and hangs its doors in sauna wood.
+ */
+const layHouse = (context: ChunkContext, hall: HallPlacement, roomWidth: Vec2, locked: number): SaunaHouse => {
+    const plan = layFloorPlan(
         context,
-        stoveSide,
-        [1.3, 1.3],
-        (placement) => addSaunaStove(context, nudged(random, placement, 0.06)),
         {
-            stand: 0.75,
-            offset: random.range(-1.5, 1.5),
+            layouts: { hall: 1 },
+            corridorWidth: [1.6, 2],
+            roomWidth,
+            roomDepth: 5.5,
+            hall: 0,
+            door: { width: 0.9, height: 2 },
+            locked,
+            connecting: 0,
         },
+        { halls: [hall.rect] },
+    );
+    buildFloorPlan(context, plan, { leaf: 'saunaWood', casing: 'saunaBench', leafOpen: 0.5 });
+    const rooms = openRooms(plan).sort((first, second) => floorOf(second) - floorOf(first));
+    return { hall, plan, rooms };
+};
+
+/** The floor of a plan its ways in need: the corridors' mouths and the approach to every doorway. */
+const keptClearOf = (plan: FloorPlan): Rect[] => [
+    ...plan.corridors.map(({ rect: way }) => expandRect(way, 0.4)),
+    ...plan.rooms.flatMap(doorApproaches),
+];
+
+/** One bench, stool, towel stand, table or stack of logs at `offset` along the wall of `side`, where it is free. */
+const restingPiece = (context: ChunkContext, rect: Rect, side: Side, offset: number, avoid: readonly Rect[]): void => {
+    const { random } = context;
+    const kind = random.weighted({ bench: 3, stool: 2, stand: 2, table: 1.5, logs: 1 });
+    const size: Vec2 = kind === 'bench' ? [1.6, 0.5] : kind === 'logs' ? [1.4, 0.5] : [0.7, 0.5];
+    const spot = claimAgainstRoomWall(context, rect, side, size, 0.3, offset, avoid);
+    if (!spot) return;
+
+    if (kind === 'bench') addBench(context, nudged(random, spot, 0.05), 1.5);
+    else if (kind === 'stool') addSpaStool(context, nudged(random, spot, 0.5));
+    else if (kind === 'stand') addTowelStand(context, spot);
+    else if (kind === 'table') addPoolsideTable(context, nudged(random, spot, 0.3));
+    else addLogStack(context, spot, 1.2);
+};
+
+/**
+ * Seats and stands along the long walls of a resting hall, where no doorway claims the floor: benches, stools,
+ * towel stands and small tables, as many as `crowd` of the spots take.
+ */
+const furnishRestHall = (
+    context: ChunkContext,
+    { hall: { frame, along, across, rect }, plan }: SaunaHouse,
+    crowd: number,
+    onlySide?: Side,
+): void => {
+    const { random } = context;
+    const keptClear = keptClearOf(plan);
+    for (const side of onlySide ? [onlySide] : frame.acrossSides) {
+        for (let offset = -4.5; offset <= 4.5; offset += 1.8) {
+            if (!random.chance(crowd)) continue;
+
+            restingPiece(context, rect, side, offset, keptClear);
+        }
+    }
+    const middle = (across[0] + across[1]) / 2;
+    for (const at of gridCenters(along[1] - along[0], 4)) {
+        if (random.chance(0.8)) addFlushLight(context, frame.point(along[0] + at, middle), 4);
+    }
+};
+
+/** A thing hung on or stood against the wall of `room` at `side`, in the middle of it. */
+const againstRoom = (
+    context: ChunkContext,
+    room: PlanRoom,
+    side: Side,
+    size: Vec2,
+    place: (placement: PropPlacement) => void,
+    stand = size[1] / 2,
+): void => {
+    const spot = claimAgainstRoomWall(
+        context,
+        room.rect,
+        side,
+        size,
+        stand,
+        context.random.range(-1, 1),
+        doorApproaches(room),
+    );
+    if (spot) place(spot);
+};
+
+/** The hot room's trimmings: switches softening on a wall, an hourglass and a thermometer. */
+const trimHeatRoom = (context: ChunkContext, room: PlanRoom): void => {
+    const { random } = context;
+    const free = sides.filter((side) => side !== backWallOf(room));
+    againstRoom(context, room, random.pick(free), [0.5, 0.2], (placement) => addVihta(context, placement), 0.1);
+    againstRoom(
+        context,
+        room,
+        random.pick(free),
+        [0.4, 0.3],
+        (placement) => addHourglass(context, placement, 1.3),
+        0.1,
+    );
+    againstRoom(
+        context,
+        room,
+        random.pick(free),
+        [0.3, 0.2],
+        (placement) => addSaunaThermometer(context, placement),
+        0.05,
     );
 };
 
 /**
- * A Russian banya: a big steam room with benches stacked up to the ceiling, a heap of hot stones, birch
- * switches hung to soften on the wall, a wooden tub of cold water to climb into and a stack of logs outside.
+ * A Russian banya: down a hall, the predbannik where bathers sit in their sheets between rounds, and off it a
+ * steam room of tiered benches under the ceiling with a stove of hot stones and birch switches hung to soften, and a
+ * wash room with a wooden tub of cold water to climb into and buckets by it.
  */
 const banya: Archetype = {
     zone: 'sauna',
@@ -51,45 +181,33 @@ const banya: Archetype = {
     takesStairs: false,
     weight: 2,
     build: (context) => {
-        const { random, size } = context;
-        const back = random.pick(sides);
-        fitBenches(context, back, random.range(6.5, 9));
-        for (const side of random.shuffle([...sides]).slice(0, 3))
-            againstWall(context, side, [0.5, 0.2], (placement) => addVihta(context, placement), {
-                stand: 0.1,
-                offset: random.range(-4, 4),
-            });
-        againstWall(context, random.pick(sides), [0.4, 0.3], (placement) => addHourglass(context, placement, 1.3), {
-            stand: 0.1,
-            offset: random.range(-3, 3),
-        });
-        againstWall(context, random.pick(sides), [0.3, 0.2], (placement) => addSaunaThermometer(context, placement), {
-            stand: 0.05,
-            offset: random.range(-3, 3),
-        });
-        const tub = claimFreeSpot(context, random, [1, 1.3], { clearance: 0.8 });
-        if (tub)
-            addWoodenTub(
-                context,
-                { ...anyWay(random, tub), decay: random.chance(0.2) ? randomPropDecay(random, 2.4) : undefined },
-                random.range(0.7, 0.9),
-            );
-        for (let bucket = 0; bucket < random.integer(1, 3); bucket++) {
-            const at = claimFreeSpot(context, random, [0.25, 0.25], { clearance: 0.5 });
-            if (at) addBucket(context, anyWay(random, at));
+        const { random } = context;
+        const house = layHouse(context, placeHall(context, [4.5, 6]), [4, 5.5], 0.1);
+        const [steam, wash, ...others] = house.rooms;
+        if (steam) {
+            fitSauna(context, steam);
+            trimHeatRoom(context, steam);
         }
-        againstWall(context, random.pick(sides), [1.4, 0.5], (placement) => addLogStack(context, placement, 1.2), {
-            stand: 0.25,
-            offset: random.range(-3, 3),
-        });
-        for (const x of gridCenters(size, 8))
-            for (const z of gridCenters(size, 8)) if (random.chance(0.7)) addFlushLight(context, [x, z], 4);
+        if (wash) {
+            const middle = roomCentre(wash);
+            if (context.placement.claim(rectAround(middle, 0.9)))
+                addWoodenTub(context, { position: middle, turns: randomTurns(random) }, random.range(0.7, 0.9));
+            for (const side of sides) {
+                if (random.chance(0.6))
+                    againstRoom(context, wash, side, [0.4, 0.4], (placement) => addBucket(context, placement));
+                if (random.chance(0.5))
+                    againstRoom(context, wash, side, [0.5, 0.5], (placement) => addSpaStool(context, placement));
+            }
+            if (random.chance(0.85)) addFlushLight(context, middle, 4);
+        }
+        for (const room of others) fitSauna(context, room);
+        furnishRestHall(context, house, 0.6);
     },
 };
 
 /**
- * A salt sauna: walls of rose salt bricks glowing from behind, lamps of rock salt on the floor, loungers laid
- * out in the pink warmth, no flame but the stove's.
+ * A salt sauna: a room three or four metres across with walls of rose salt bricks glowing from behind and
+ * lamps of rock salt on the floor, off a lounge where loungers lie in the pink warmth.
  */
 const saltSauna: Archetype = {
     zone: 'sauna',
@@ -97,28 +215,58 @@ const saltSauna: Archetype = {
     takesStairs: false,
     weight: 1.6,
     build: (context) => {
-        const { random, size } = context;
-        for (const side of random.shuffle([...sides]).slice(0, 2))
-            againstWall(context, side, [3.6, 0.3], (placement) => addSaltWall(context, placement, 3.6), {
-                stand: 0.1,
-                offset: random.range(-3, 3),
-            });
-        fitBenches(context, random.pick(sides), 5);
-        for (let lounger = 0; lounger < random.integer(2, 4); lounger++) {
-            const spot = claimFreeSpot(context, random, [0.4, 1], { clearance: 0.7 });
-            if (spot) addLounger(context, anyWay(random, spot));
+        const { random } = context;
+        const house = layHouse(context, placeHall(context, [5, 6]), [3, 4.5], 0.3);
+        for (const room of house.rooms.slice(0, 2)) {
+            const back = backWallOf(room);
+            const doors = doorSidesOf(room);
+            const lined = sides.filter((side) => side !== back && !doors.includes(side));
+            const walled = random.pick(lined);
+            if (walled) {
+                const length = Math.min(3.6, roomShape(room).short - 0.6);
+                againstRoom(
+                    context,
+                    room,
+                    walled,
+                    [length, 0.3],
+                    (placement) => addSaltWall(context, placement, length),
+                    0.1,
+                );
+            }
+            fitSauna(context, room);
+            for (let lamp = 0; lamp < 4; lamp++) {
+                const at: Vec2 = [
+                    random.range(room.interior.x0 + 0.4, room.interior.x1 - 0.4),
+                    random.range(room.interior.z0 + 0.4, room.interior.z1 - 0.4),
+                ];
+                if (
+                    !keptClearOf(house.plan).some((rect) => rectsOverlap(rect, rectAround(at, 0.2))) &&
+                    context.placement.claim(rectAround(at, 0.2))
+                )
+                    addSaltLamp(context, { position: at, turns: 0 });
+            }
         }
-        for (let lamp = 0; lamp < 6; lamp++) {
-            const at = claimFreeSpot(context, random, [0.2, 0.2], { clearance: 0.4, margin: 0.5 });
-            if (at) addSaltLamp(context, { position: at, turns: 0 });
+        for (const side of house.hall.frame.acrossSides) {
+            for (let lounger = 0; lounger < random.integer(1, 3); lounger++) {
+                const spot = claimAgainstRoomWall(
+                    context,
+                    house.hall.rect,
+                    side,
+                    [0.9, 1.7],
+                    0.85,
+                    random.range(-4, 4),
+                    keptClearOf(house.plan),
+                );
+                if (spot) addLounger(context, spot);
+            }
         }
-        if (random.chance(0.5)) addFlushLight(context, [size / 2, size / 2], 3);
+        furnishRestHall(context, house, 0.3);
     },
 };
 
 /**
- * A smoke sauna: black timber, a kiln of stones that has burned all day, benches round it and a single hole in
- * the roof of paper-pale light where the smoke went out.
+ * A smoke sauna: a log cabin of black timber. A small dressing room with pegs and a bench opens onto the sauna
+ * itself, a kiln of stones that has burned all day by its door and tiers of benches against the walls.
  */
 const smokeSauna: Archetype = {
     zone: 'sauna',
@@ -126,33 +274,47 @@ const smokeSauna: Archetype = {
     takesStairs: false,
     weight: 1.4,
     build: (context) => {
-        const { random, size } = context;
-        maybeDaylight(context, 1, { glass: 'backlitPaper', layout: 'squares', walls: 1, strength: 0.6 });
-        const kiln = claimFreeSpot(context, random, [0.8, 0.8], { clearance: 1.4, margin: 2 });
-        if (kiln) addStoneKiln(context, { position: kiln, turns: randomTurns(random) });
-        for (const side of random.shuffle([...sides]).slice(0, 2))
-            againstWall(context, side, [6, 1.22], (placement) => addTieredBenches(context, placement, 6), {
-                stand: 0.62,
-            });
-        for (let bucket = 0; bucket < 2; bucket++) {
-            const at = claimFreeSpot(context, random, [0.25, 0.25], { clearance: 0.5 });
-            if (at) addBucket(context, anyWay(random, at));
+        const { random } = context;
+        const house = layHouse(context, placeHall(context, [2.5, 3.5]), [4, 5.5], 0.45);
+        const [smoke, ...others] = house.rooms;
+        if (smoke) {
+            const back = backWallOf(smoke);
+            const near = random.pick(sides.filter((side) => side !== back && side !== oppositeSide[back]));
+            againstRoom(context, smoke, near, [0.8, 0.8], (placement) => addStoneKiln(context, placement), 0.45);
+            const benchLength = Math.min(6, roomShape(smoke).long - 0.6);
+            for (const side of [back, oppositeSide[near]]) {
+                againstRoom(
+                    context,
+                    smoke,
+                    side,
+                    [benchLength, 1.22],
+                    (placement) => addTieredBenches(context, placement, benchLength),
+                    0.62,
+                );
+            }
+            for (let bucket = 0; bucket < 2; bucket++)
+                againstRoom(context, smoke, random.pick(sides), [0.25, 0.25], (placement) =>
+                    addBucket(context, placement),
+                );
+            againstRoom(
+                context,
+                smoke,
+                back,
+                [0.3, 0.3],
+                (placement) => addSaunaThermometer(context, placement, 1.8),
+                0.05,
+            );
+            if (random.chance(0.3)) addFlushLight(context, roomCentre(smoke), 2);
         }
-        againstWall(
-            context,
-            random.pick(sides),
-            [0.3, 0.3],
-            (placement) => addSaunaThermometer(context, placement, 1.8),
-            { stand: 0.05, offset: random.range(-3, 3) },
-        );
-        if (random.chance(0.3)) addFlushLight(context, [size / 2, size / 2], 2);
+        for (const room of others) fitSauna(context, room);
+        furnishRestHall(context, house, 0.5);
     },
 };
 
 /**
- * A lakeside sauna: one wall of frosted glass with the white of a lake behind it, tiered benches against the
- * wall across from it so that everyone sits facing the lake, a cold plunge pool let into the floor at the
- * window's foot, a stove to one side and warm lamps over the benches.
+ * A lakeside sauna: a hall of frosted glass along one wall with the white of a lake behind it and a cold plunge
+ * pool let into the floor at the window's foot, benches to cool on, and the steam rooms behind, so that everyone
+ * who comes out of the heat walks towards the lake.
  */
 const lakeSauna: Archetype = {
     zone: 'sauna',
@@ -163,17 +325,12 @@ const lakeSauna: Archetype = {
         const { random, size } = context;
         const walled = sides.filter((side) => context.info.edges[side].shape.kind !== 'open');
         const lake: Side = random.pick(walled.length ? walled : sides);
-        /** A point `along` the lake wall and `depth` in from it. */
-        const fromLake = (along: number, depth: number): Vec2 => {
-            const points: Record<Side, Vec2> = {
-                n: [along, depth],
-                s: [along, size - depth],
-                w: [depth, along],
-                e: [size - depth, along],
-            };
-            return points[lake];
-        };
-        const across = lake === 'n' || lake === 's';
+        const frame = axisFrame(lake === 'n' || lake === 's' ? 'x' : 'z');
+        const width = halfMetres(context, [4.5, 5.5]);
+        const atStart = lake === frame.acrossSides[0];
+        const across: Vec2 = atStart ? [0, width] : [size - width, size];
+        const along: Vec2 = [0, size];
+        const hall = { frame, along, across, rect: frame.rect(along, across) };
         const panes = maybeDaylight(context, 1, {
             glass: random.pick(['backlitMilk', 'backlitDappled', 'backlitPanes'] as const),
             layout: 'wall',
@@ -181,13 +338,10 @@ const lakeSauna: Archetype = {
             walls: 1,
             top: 2.4,
         });
-        fitBenches(context, oppositeSide[lake], 5.5);
-        const centers: Vec2[] = [fromLake(size / 2, 2.8), [size / 2, size / 2]];
-        const pools = centers.map((center) => (across ? rectAround(center, 2, 1) : rectAround(center, 1, 2)));
-        const pool = pools.find(
-            (rect) => context.placement.isFree(rect) && context.clearOfStairs(rect) && context.isClear(rect),
-        );
-        if (panes && pool)
+        const house = layHouse(context, hall, [3.5, 5], 0.1);
+        const footing: Vec2 = atStart ? [0.5, 2.3] : [size - 2.3, size - 0.5];
+        const pool = frame.rect([size / 2 - 2, size / 2 + 2], footing);
+        if (panes && context.placement.isFree(pool) && context.clearOfStairs(pool) && context.isClear(pool))
             addPool(context, pool, {
                 depth: 1.2,
                 copingWidth: 0.3,
@@ -195,15 +349,8 @@ const lakeSauna: Archetype = {
                 finish: bathPoolFinishes.cold,
                 shape: 'varied',
             });
-        const bench: Vec2 = [random.range(3, size - 3), random.range(3, size - 3)];
-        if (context.placement.claim(rectAround(bench, 0.9, 0.4)))
-            addBench(context, { position: bench, turns: randomTurns(random) }, 1.6);
-        againstWall(context, random.pick(sides), [0.5, 0.5], (placement) => addTowelStand(context, placement), {
-            stand: 0.3,
-            offset: random.range(-3, 3),
-        });
-        for (const along of [size * 0.3, size * 0.7])
-            if (random.chance(0.85)) addFlushLight(context, fromLake(along, size * 0.68), 4);
+        for (const room of house.rooms) fitSauna(context, room);
+        furnishRestHall(context, house, 0.55, atStart ? frame.acrossSides[1] : frame.acrossSides[0]);
     },
 };
 

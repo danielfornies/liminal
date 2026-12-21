@@ -1,5 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { addPlatform } from '../../construction/elements/platforms';
+import { addColumn } from '../../construction/elements/structure';
+import { addDropCeiling } from '../../construction/elements/vaults';
 import {
     addBlinder,
     addCo2Jet,
@@ -25,15 +27,25 @@ import {
 } from '../../construction/props/clubProps';
 import { type FigureCrowd, type FigurePose, type FigureStyle, figureHeightOf } from '../../construction/props/figures';
 import { addFusedBodies, type FusedForm, fusedFootprint, fusedHeight } from '../../construction/props/fusedBodies';
-import { rectAround } from '../../shared/rect';
+import { addBarCounter } from '../../construction/props/salonProps';
+import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
-import type { Side } from '../../types/world';
+import { type Side, sides } from '../../types/world';
 import { chunkStrangeness, frayingOf } from '../strangeness';
 import type { Archetype } from './archetype';
 import { claimSpot, innerRect, scatterIn, sideStrip } from './cityRecipes';
 import { raisedCeiling } from './levels';
-import { type AxisFrame, axisFrame, layTrails, preferredAxis, solidSides, turnsToward } from './recipes';
+import {
+    type AxisFrame,
+    axisFrame,
+    claimAgainstRoomWall,
+    footprintOf,
+    layTrails,
+    preferredAxis,
+    solidSides,
+    turnsToward,
+} from './recipes';
 
 /** Raises the hall to one of `heights`, or higher where a raised opening asks for it, and returns it. */
 const raiseHall = (context: ChunkContext, heights: readonly number[]): number => {
@@ -252,6 +264,36 @@ const cornerSpeakers = (context: ChunkContext, inset: number, tiers: number): vo
     }
 };
 
+/**
+ * A bar along a wall of the hall, other than those in `avoid`: a counter backed against it with its stools drawn up,
+ * under a ceiling dropped over it to a drinking room's height, so the bar is a low room of its own at the hall's edge.
+ */
+const barAlongWall = (context: ChunkContext, avoid: readonly Side[]): void => {
+    const { random, size } = context;
+    const length = random.pick([4.4, 5.2]);
+    const wall = rectOf(0, 0, size, size);
+    for (const side of random.shuffle(sides.filter((candidate) => !avoid.includes(candidate)))) {
+        for (const offset of [random.range(-3, 3), -4, 4]) {
+            const bar = claimAgainstRoomWall(context, wall, side, [length, 1.9], 0.45, offset);
+            if (!bar) continue;
+
+            addBarCounter(context, bar, length);
+            const front = footprintOf(bar, [length, 1.9]);
+            const under = expandRect(
+                {
+                    x0: side === 'w' ? 0 : front.x0,
+                    z0: side === 'n' ? 0 : front.z0,
+                    x1: side === 'e' ? size : front.x1,
+                    z1: side === 's' ? size : front.z1,
+                },
+                0.3,
+            );
+            if (context.clearOfStairs(under)) addDropCeiling(context, under, 3.2);
+            return;
+        }
+    }
+};
+
 /** A DJ's table backed against the far end of the hall, facing down it, where there is room. */
 const boothAtEnd = (context: ChunkContext, frame: AxisFrame, elevation?: number): void => {
     const { size } = context;
@@ -280,6 +322,13 @@ const warehouse: Archetype = {
         const frame = axisFrame(preferredAxis(context));
         const rig = ceiling - rigDrop;
         boothAtEnd(context, frame);
+        for (const along of [4, 12])
+            for (const across of [4, 12]) {
+                const at = frame.point(along, across);
+                if (context.placement.claim(rectAround(at, 0.5)))
+                    addColumn(context, at, { style: 'bare', radius: 0.35, material: 'clubSlab' });
+            }
+        barAlongWall(context, [frame.endSide]);
         cornerSpeakers(context, 1.6, 3);
         const trusses = [4.8, 11.2];
         trusses.forEach((across, index) => {
@@ -365,6 +414,7 @@ const mainRoom: Archetype = {
         const centre = frame.point(size / 2 - 2, size / 2);
         addMirrorBall(context, centre, 0.55, 12, { burst: 20 });
         mezzanine(context, frame);
+        barAlongWall(context, [frame.endSide]);
         const rig = ceiling - rigDrop;
         for (const across of [3, size - 3]) {
             const [start, end] = [atHeight(frame, 2.4, across, rig), atHeight(frame, size - 2.4, across, rig)];
@@ -383,7 +433,7 @@ const mainRoom: Archetype = {
         }
         const focus = frame.point(size - 5.2, size / 2);
         throngsIn(context, floor, 1, focus);
-        dancersIn(context, floor, 12, { focus, crowd: 'packed' });
+        dancersIn(context, floor, 10, { focus, crowd: 'packed' });
         addSmokeBank(context, innerRect(context, 0.5), [1.6, 3.4]);
     },
 };

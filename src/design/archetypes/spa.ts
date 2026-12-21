@@ -1,40 +1,77 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
+import { otherAxis } from '../../construction/edgeFrame';
 import { addPendant, fixtureLights } from '../../construction/elements/lighting';
 import { addSunShaft } from '../../construction/elements/lightVolumes';
 import { polar } from '../../construction/elements/organic';
 import { addPool, addRoundPool } from '../../construction/elements/pool';
-import { addDome, addRoundRoom, openCeilingOverCircle, type RoundRoomGap } from '../../construction/elements/rotunda';
+import {
+    addDome,
+    addDomeRibs,
+    addRoundRoom,
+    openCeilingOverCircle,
+    type RoundRoomGap,
+} from '../../construction/elements/rotunda';
 import { addColumn, addFountain, addSkylight } from '../../construction/elements/structure';
+import { addDropCeiling } from '../../construction/elements/vaults';
 import { addBench, addLounger, addPoolsideTable, addSpaStool, addTowelStand } from '../../construction/props/spaProps';
 import { expandRect, rectAround } from '../../shared/rect';
-import type { Rect, Vec2 } from '../../types/geometry';
-import { sides } from '../../types/world';
+import type { Vec2 } from '../../types/geometry';
+import { oppositeSide, sides } from '../../types/world';
 import { facingAlong } from '../seating';
 import type { Archetype } from './archetype';
-import { decorateWalls, furnishWalls, loungerRow, maybeDaylight } from './bathRecipes';
 import {
+    addPoolBays,
+    addVaultOnArcades,
+    decorateWalls,
+    furnishWalls,
+    loungerRow,
+    maybeDaylight,
+    poolsideSeat,
+} from './bathRecipes';
+import {
+    type AxisFrame,
     axisFrame,
     columnGrid,
     gridCenters,
     nudged,
     preferredAxis,
-    randomTurns,
+    solidSides,
     turnsToward,
     yawToward,
 } from './recipes';
 import { spaPlaceArchetypes } from './spaPlaces';
 
+/** The aisles of a bath hall, down both sides of a nave `half` either side of the middle, lowered to `height`. */
+const lowerAisles = (context: ChunkContext, frame: AxisFrame, half: number, height: number): void => {
+    const { size } = context;
+    const middle = size / 2;
+    for (const aisle of [
+        [0, middle - half - 0.25],
+        [middle + half + 0.25, size],
+    ] as const)
+        addDropCeiling(context, frame.rect([0, size], [...aisle]), height, 'hammamPlaster');
+};
+
+/**
+ * A great bath in a nave: a long pool under a barrel vault carried on marble arcades, and aisles either side
+ * of them under a lowered ceiling, where loungers lie with their feet to the water. Where a stair stands in the
+ * way of the vault the pool lies in a hall of round columns instead.
+ */
 const grandPool: Archetype = {
     zone: 'spa',
     label: 'Grand pool',
     weight: 2.5,
     build: (context) => {
         const { size, random } = context;
-        maybeDaylight(context, 0.45, { layout: 'tall' });
-        const frame = axisFrame(preferredAxis(context));
-        const length = random.range(9, 11);
-        const width = random.range(5, 6.4);
         const middle = size / 2;
+        const preferred = preferredAxis(context);
+        const vaulted = [axisFrame(preferred), axisFrame(otherAxis(preferred))].find((candidate) =>
+            addVaultOnArcades(context, candidate),
+        );
+        const frame = vaulted ?? axisFrame(preferred);
+        maybeDaylight(context, 0.45, { layout: vaulted ? 'ribbon' : 'tall' });
+        const length = vaulted ? size - 5.2 : random.range(9, 11);
+        const width = vaulted ? 4.4 : random.range(5, 6.4);
         const pool = frame.rect([middle - length / 2, middle + length / 2], [middle - width / 2, middle + width / 2]);
         addPool(context, pool, {
             depth: random.range(1.3, 1.7),
@@ -45,11 +82,15 @@ const grandPool: Archetype = {
                 { side: frame.endSide, along: middle + width / 4 },
             ],
         });
-        addSkylight(context, expandRect(pool, 0.3), { mullionSpacing: 1.2 });
-        columnGrid(context, { spacing: 4, style: 'round', avoid: [pool] });
+        if (vaulted) lowerAisles(context, frame, 3.4, 4.4);
+        else {
+            addSkylight(context, expandRect(pool, 0.3), { mullionSpacing: 1.2 });
+            columnGrid(context, { spacing: 4, style: 'round', avoid: [pool] });
+        }
         // A metre of walk along the edge, then the loungers, their feet to it.
-        loungerRow(context, frame, middle - width / 2 - 2.1, 1, [2.4, size - 2.4]);
-        if (random.chance(0.85)) loungerRow(context, frame, middle + width / 2 + 2.1, -1, [2.4, size - 2.4]);
+        const lounging = vaulted ? 5.4 : width / 2 + 2.1;
+        loungerRow(context, frame, middle - lounging, 1, [2.4, size - 2.4]);
+        if (random.chance(0.85)) loungerRow(context, frame, middle + lounging, -1, [2.4, size - 2.4]);
         // By the steps: a towel stand, and a stool for whoever sat to dry their feet.
         const steps = frame.point(middle - length / 2 - 0.9, middle + random.pick([-1, 1]) * (width / 2 + 0.1));
         if (random.chance(0.6) && context.placement.claim(rectAround(steps, 0.5)))
@@ -60,6 +101,10 @@ const grandPool: Archetype = {
     },
 };
 
+/**
+ * A basilica of baths: a lap pool in a high nave lit from above, a colonnade down each side of it carrying
+ * the lowered ceilings of the aisles, with pendants and loungers in the aisles.
+ */
 const colonnade: Archetype = {
     zone: 'spa',
     label: 'Colonnade with lap pool',
@@ -76,6 +121,7 @@ const colonnade: Archetype = {
             laneCount: 2,
             ladders: [{ side: frame.endSide, along: middle }],
         });
+        lowerAisles(context, frame, 3.4, 4.6);
         for (const along of gridCenters(size, 4)) {
             addSkylight(context, frame.rect([along - 1.3, along + 1.3], [middle - 1.6, middle + 1.6]));
             for (const across of [middle - 3.4, middle + 3.4])
@@ -83,7 +129,7 @@ const colonnade: Archetype = {
         }
         for (const along of gridCenters(size, 4)) {
             for (const across of [middle - 5.2, middle + 5.2]) {
-                if (random.chance(0.6)) addPendant(context, frame.point(along, across), context.ceilingHeight - 2.2);
+                if (random.chance(0.6)) addPendant(context, frame.point(along, across), 3.2);
             }
         }
         for (const side of random.shuffle([-1, 1]).slice(0, random.integer(0, 2)))
@@ -93,40 +139,35 @@ const colonnade: Archetype = {
     },
 };
 
+/**
+ * Plunge baths: a row of pools of different depths, each in its own bay along a wall under a lowered ceiling,
+ * piers of the wall between them, and now and then a second row facing the first across the walk they share.
+ */
 const plungeBaths: Archetype = {
     zone: 'spa',
     label: 'Plunge baths',
     weight: 2,
     build: (context) => {
-        const { size, random } = context;
-        const pools: Rect[] = [];
-        for (let attempt = 0; attempt < 24 && pools.length < 4; attempt++) {
-            const [width, depth] = [random.range(2.4, 4), random.range(2.4, 4)];
-            const x = random.range(1.6, size - 1.6 - width);
-            const z = random.range(1.6, size - 1.6 - depth);
-            const rect = { x0: x, z0: z, x1: x + width, z1: z + depth };
-            if (!context.placement.isFree(expandRect(rect, 1.1))) continue;
-
-            pools.push(rect);
-            addPool(context, rect, {
-                depth: random.pick([1, 1.2, 1.5, 2.4]),
-                copingWidth: 0.3,
-                stepsFrom: random.pick(sides),
-                shape: 'varied',
+        const { random } = context;
+        const rows = random.chance(0.4) ? 2 : 1;
+        const walls = random.shuffle([...(solidSides(context).length ? solidSides(context) : sides)]);
+        for (const side of rows === 2 ? [walls[0], oppositeSide[walls[0]]] : [walls[0]])
+            addPoolBays(context, side, {
+                count: random.integer(2, 3),
+                width: [2.6, 3.4],
+                depth: [2.6, 3.4],
+                soffit: 3.4,
+                bay: (rect) => {
+                    addPool(context, rect, {
+                        depth: random.pick([1, 1.2, 1.5, 2.4]),
+                        copingWidth: 0.3,
+                        stepsFrom: oppositeSide[side],
+                        shape: 'varied',
+                    });
+                    addSkylight(context, expandRect(rect, 0.2));
+                    poolsideSeat(context, rect, side);
+                },
             });
-            addSkylight(context, expandRect(rect, 0.2));
-        }
-        // A stool or a little table at the edge of some of the pools.
-        for (const pool of pools) {
-            if (!random.chance(0.6)) continue;
-
-            const edge: Vec2 = [random.chance(0.5) ? pool.x0 - 0.55 : pool.x1 + 0.55, random.range(pool.z0, pool.z1)];
-            if (!context.placement.claim(rectAround(edge, 0.35))) continue;
-
-            if (random.chance(0.6)) addSpaStool(context, { position: edge, turns: randomTurns(random) });
-            else addPoolsideTable(context, { position: edge, turns: randomTurns(random) });
-        }
-        columnGrid(context, { spacing: 16 / 3, style: 'square', radius: 0.32, avoid: pools, clearance: 1 });
         decorateWalls(context);
         furnishWalls(context);
     },
@@ -202,26 +243,6 @@ const addTholos = (context: ChunkContext, center: Vec2, radius: number, count: n
     context.mesh.ring('coping', center, band[0] - 0.04, [top - 0.78, top - 0.7], 'inward');
 };
 
-/** The meridian ribs of a dome, from its springing up to the oculus. */
-const addDomeRibs = (context: ChunkContext, center: Vec2, radius: number, [spring, rise]: Vec2, oculus: number) => {
-    const top = Math.acos(oculus / radius);
-    for (let rib = 0; rib < 16; rib++) {
-        const theta = (rib / 16) * Math.PI * 2;
-        let previous: [number, number, number] | null = null;
-        for (let step = 0; step <= 8; step++) {
-            const phi = (step / 8) * top;
-            const r = radius * Math.cos(phi) - 0.05;
-            const point: [number, number, number] = [
-                center[0] + Math.cos(theta) * r,
-                spring + rise * Math.sin(phi) - 0.05,
-                center[1] + Math.sin(theta) * r,
-            ];
-            if (previous) context.mesh.tube('coping', previous, point, 0.07, 5);
-            previous = point;
-        }
-    }
-};
-
 /** Whether `angle` falls within `margin` of a round room's gap, however the angles wrap. */
 const inGap = (angle: number, gap: RoundRoomGap, margin: number): boolean => {
     const middle = (gap.from + gap.to) / 2;
@@ -250,7 +271,7 @@ const rotunda: Archetype = {
         const collarTop = ceilingHeight + dome[1] + 1.4;
         openCeilingOverCircle(context, radius + 0.2, ceilingHeight);
         addDome(context, center, inner, dome, { oculus, collarTop, rings: 10 });
-        addDomeRibs(context, center, inner, dome, oculus);
+        addDomeRibs(context, center, inner, dome, { oculus, meridians: 16, hoops: 0, material: 'coping' });
         context.mesh.disc('sky', center, [0, oculus], collarTop, 'down');
         addSunShaft(context, rectAround(center, oculus * 0.7), collarTop);
         context.addDaylight(rectAround(center, oculus), collarTop - 1);

@@ -1,7 +1,11 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { type BacklitGlass, letDaylightIn } from '../../construction/elements/backlit';
+import { addArcade, addBarrelVault, addDropCeiling } from '../../construction/elements/vaults';
 import { addWallPanel, addWindowRow } from '../../construction/elements/wallDecor';
+import { type PlanRoom, roomCentre } from '../../construction/floorPlan';
+import { addFlushLight } from '../../construction/props/grandProps';
+import { addBucket, addSaunaStove, addTieredBenches } from '../../construction/props/saunaProps';
 import {
     addBench,
     addLounger,
@@ -14,14 +18,17 @@ import {
     addWallSpout,
 } from '../../construction/props/spaProps';
 import { muralMaterials } from '../../materials/materialCatalog';
-import { rectAround, rectOf } from '../../shared/rect';
+import { expandRect, rectAround, rectCenter, rectOf } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
-import { sides } from '../../types/world';
+import { oppositeSide, sides } from '../../types/world';
 import { pieceOf } from '../artworks';
+import { sideStrip } from './cityRecipes';
+import { backWallOf, doorSidesOf, roomShape } from './planRecipes';
 import {
     type AxisFrame,
     claimAgainstRoomWall,
+    footprintOf,
     gridCenters,
     nudged,
     randomTurns,
@@ -205,4 +212,209 @@ export const placeAnimal = (context: ChunkContext, at: Vec2, kind: 'animal' | 'a
 
     piece.draw({ position: at, turns: randomTurns(context.random) });
     return true;
+};
+
+/** Against one side wall of `room`, a little nearer its door than its back: where the stove goes. */
+export const stoveSpot = (room: Rect, back: Side, random: ChunkContext['random']): PropPlacement => {
+    const [x, z] = rectCenter(room);
+    const [ux, , uz] = wallFaceNormal(back);
+    const side = random.pick(sides.filter((candidate) => candidate !== back && candidate !== oppositeSide[back]));
+    const [nx, , nz] = wallFaceNormal(side);
+    const half = nx ? (room.x1 - room.x0) / 2 : (room.z1 - room.z0) / 2;
+    const inset = half - 0.75;
+    return { position: [x + ux * 0.6 - nx * inset, z + uz * 0.6 - nz * inset], turns: turnsToward([nx, nz]) };
+};
+
+/** What else a sauna room holds beside its benches and stove: a bucket or two, a stool, a towel stand. */
+export const addSaunaExtras = (context: ChunkContext, room: Rect, buckets: number): void => {
+    const { random } = context;
+    const [cx, cz] = rectCenter(room);
+    for (let bucket = 0; bucket < buckets; bucket++) {
+        const at: Vec2 = [cx + random.range(-0.5, 0.5), cz + random.range(-0.5, 0.5)];
+        if (context.placement.claim(rectAround(at, 0.25)))
+            addBucket(context, { position: at, turns: randomTurns(random), pose: { yaw: random.range(-3, 3) } });
+    }
+    const roll = random.next();
+    const order: Side[] = random.shuffle([...sides]);
+    for (const side of order) {
+        if (roll > 0.5) break;
+
+        const spot = claimAgainstRoomWall(context, room, side, [0.8, 0.5], 0.3, random.range(-0.5, 0.5));
+        if (!spot) continue;
+
+        if (roll < 0.2) addSpaStool(context, nudged(random, spot, 0.5));
+        else if (roll < 0.35) addTowelStand(context, spot);
+        else addPoolsideTable(context, nudged(random, spot, 0.3));
+        break;
+    }
+};
+
+/**
+ * A sauna in `room`: tiered benches across the back wall, and down a side wall too in a big one, the stove
+ * against the other side near the door, a bucket by it and a dish of light overhead.
+ */
+export const fitSauna = (context: ChunkContext, room: PlanRoom): void => {
+    const { random } = context;
+    const back = backWallOf(room);
+    const backLength = back === 'n' || back === 's' ? room.rect.x1 - room.rect.x0 : room.rect.z1 - room.rect.z0;
+    const benchLength = Math.min(4.2, backLength - 0.4);
+    const benches = claimAgainstRoomWall(context, room.rect, back, [benchLength, 1.22], 0.62);
+    if (benches) addTieredBenches(context, benches, benchLength);
+    const stove = stoveSpot(room.rect, back, random);
+    if (context.placement.claim(footprintOf(stove, [1.3, 1.3]))) addSaunaStove(context, nudged(random, stove, 0.08));
+    if (roomShape(room).short >= 4.2) {
+        const doors = doorSidesOf(room);
+        for (const side of random.shuffle(sides.filter((side) => side !== back && side !== oppositeSide[back]))) {
+            if (doors.includes(side)) continue;
+            const sideLength =
+                (side === 'n' || side === 's' ? room.rect.x1 - room.rect.x0 : room.rect.z1 - room.rect.z0) - 2.8;
+            const offset = (back === 'n' || back === 'w' ? -1 : 1) * 1.2;
+            const along =
+                sideLength >= 1.6 && claimAgainstRoomWall(context, room.rect, side, [sideLength, 1.22], 0.62, offset);
+            if (along) addTieredBenches(context, along, sideLength);
+            break;
+        }
+    }
+    const [cx, cz] = roomCentre(room);
+    addSaunaExtras(context, room.rect, random.pick([0, 0, 0, 1, 1, 1, 1, 2, 2]));
+    if (random.chance(0.85)) addFlushLight(context, [cx, cz], 4);
+};
+
+/**
+ * A barrel vault down the middle of the room along `frame`, 6.8 m across, carried on a marble arcade under each
+ * side, with an aisle beyond each arcade. Returns false, and builds nothing, where a stair stands in the way.
+ */
+export const addVaultOnArcades = (context: ChunkContext, frame: AxisFrame): boolean => {
+    const { size, ceilingHeight } = context;
+    const middle = size / 2;
+    const radius = 3.4;
+    if (!context.clearOfStairs(frame.rect([0, size], [middle - radius - 0.3, middle + radius + 0.3]))) return false;
+
+    const springing = ceilingHeight - radius;
+    addBarrelVault(context, frame.rect([0, size], [middle - radius, middle + radius]), frame.axis, {
+        springHeight: springing,
+        material: 'hammamPlaster',
+        capEnds: true,
+    });
+    // The arches crown under the vault's springing, so it rises from solid wall along the top of each arcade.
+    const bays = 5;
+    const pierWidth = 0.6;
+    const archRadius = (size / bays - pierWidth) / 2;
+    for (const across of [middle - radius, middle + radius])
+        addArcade(context, frame.point(0, across), frame.point(size, across), {
+            bays,
+            pierWidth,
+            springHeight: springing - archRadius - 0.2,
+            top: ceilingHeight,
+            thickness: 0.4,
+            material: 'marbleWhite',
+        });
+    return true;
+};
+
+/** The wall stretch `along` at `side` and its point on the wall's face, where nothing opens it and the spout's plate may hang. */
+const wallMount = (context: ChunkContext, side: Side, along: number, heights: Vec2): PropPlacement | null => {
+    const span = openSpanOf(context.info.edges[side].shape);
+    const stretch: Vec2 = [along - 0.35, along + 0.35];
+    if (span && stretch[1] >= span[0] && stretch[0] <= span[1]) return null;
+    if (!context.mountOnWall(side, stretch, heights)) return null;
+
+    const [x, , z] = wallFacePoint(side, along, 0);
+    const [nx, , nz] = wallFaceNormal(side);
+    return { position: [x, z], turns: turnsToward([nx, nz]) };
+};
+
+/**
+ * A row of wash stations along the wall at `side`, as a bathhouse has them: at each a low stool, a bucket, and
+ * a tap on the wall over them, to sit and scrub before the water. A ceiling is lowered over the row.
+ * Returns how many stations stand.
+ */
+export const addWashRow = (context: ChunkContext, side: Side, spacing = 1.1): number => {
+    const { random, size } = context;
+    const [nx, , nz] = wallFaceNormal(side);
+    const turns = turnsToward([nx, nz]);
+    let stations = 0;
+    for (let along = 1.6; along <= size - 1.6; along += spacing) {
+        const [x, , z] = wallFacePoint(side, along, 0, 0.55);
+        if (!context.placement.claim(rectAround([x, z], nx ? 0.5 : 0.45, nz ? 0.5 : 0.45))) continue;
+
+        const tap = wallMount(context, side, along, [0.55, 1.2]);
+        if (tap) addWallSpout(context, tap, 0.9);
+        addSpaStool(context, nudged(random, { position: [x, z], turns }, 0.02));
+        const [bx, , bz] = wallFacePoint(side, along + 0.3, 0, 0.45);
+        addBucket(context, { position: [bx, bz], turns: randomTurns(random) });
+        stations++;
+    }
+    return stations;
+};
+
+/**
+ * Pools set in bays along the wall at `side`, off a walk they share: each `depth` metres from the wall, its width
+ * in `width`, with a pier of the wall between bays and a lowered ceiling over them all. `bay` draws the pool in the
+ * rect it is given, and where it cannot stand beside a doorway that bay is left out. Returns the pools' rects.
+ */
+export const addPoolBays = (
+    context: ChunkContext,
+    side: Side,
+    options: { count: number; width: Vec2; depth: Vec2; soffit: number; bay: (rect: Rect, index: number) => void },
+): Rect[] => {
+    const { random, size } = context;
+    const widths = Array.from({ length: options.count }, () => random.range(...options.width));
+    const depth = random.range(...options.depth);
+    const pier = 0.7;
+    const length = widths.reduce((sum, width) => sum + width, 0) + pier * (options.count - 1);
+    let along = (size - length) / 2 + random.range(-1, 1);
+    const pools: Rect[] = [];
+    const reach = depth + 0.7;
+    const alongSide = side === 'n' || side === 's';
+    for (const [index, width] of widths.entries()) {
+        const rect = sideStrip(context, side, depth, [along, along + width], 0.7);
+        const start = along;
+        along += width + pier;
+        if (
+            !context.placement.isFree(expandRect(rect, 0.6)) ||
+            !context.isClear(expandRect(rect, 0.6)) ||
+            !context.clearOfStairs(rect)
+        )
+            continue;
+
+        options.bay(rect, index);
+        pools.push(rect);
+        const post = sideStrip(context, side, reach, [start + width + 0.1, start + width + pier - 0.1]);
+        if (index < options.count - 1 && context.placement.claim(post)) {
+            context.mesh.box(
+                'marbleWhite',
+                [post.x0, 0, post.z0],
+                [post.x1, options.soffit, post.z1],
+                ['bottom', 'top'],
+            );
+            context.addBoxCollider(post);
+        }
+    }
+    if (pools.length === 0) return pools;
+
+    const from = Math.min(...pools.map((pool) => (alongSide ? pool.x0 : pool.z0)));
+    const to = Math.max(...pools.map((pool) => (alongSide ? pool.x1 : pool.z1)));
+    const under = sideStrip(context, side, reach + 1, [from, to]);
+    if (context.clearOfStairs(under)) addDropCeiling(context, under, options.soffit);
+    return pools;
+};
+
+/** A stool or a little table on the walk, at the middle of the front of a pool in a bay along the wall at `side`, now and then. */
+export const poolsideSeat = (context: ChunkContext, pool: Rect, side: Side): void => {
+    const { random } = context;
+    if (!random.chance(0.6)) return;
+
+    const [middleX, middleZ] = rectCenter(pool);
+    const points: Record<Side, Vec2> = {
+        n: [middleX, pool.z1 + 0.6],
+        s: [middleX, pool.z0 - 0.6],
+        w: [pool.x1 + 0.6, middleZ],
+        e: [pool.x0 - 0.6, middleZ],
+    };
+    const at = points[side];
+    if (!context.placement.claim(rectAround(at, 0.35))) return;
+
+    if (random.chance(0.6)) addSpaStool(context, { position: at, turns: randomTurns(random) });
+    else addPoolsideTable(context, { position: at, turns: randomTurns(random) });
 };
