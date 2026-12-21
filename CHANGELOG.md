@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 21 December 2026, 23:02
+
+- Colour every place ahead towards the mood the dream leans to most: its lamps, trees, weather, music and unease drift part of the way there, even in a wing that keeps its own mood
+- Raise heaven's ways some two hundred metres over hills and mountains, under a thick sea of real cloud that drifts with the wind and opens in holes onto the land, and climb to them up straight stairs with straight slides beside them to come down
+- Bring the arcade and club ceilings down to a hand over your head now and then, line the club's corridors with frozen dancers, and run the two into each other's walls
+- Let the dream notice whether the dreamer strays down blind ways or keeps to the way on, and show in architect mode what it makes of the walk
+
 ## 21 December 2026, 22:18
 
 - Let the dream grow stranger or hold together as it is walked: more oddities for a dreamer who flees and stares at wonders or dread, fewer for one who opens doors and lingers over tender things, and more of the kind that held the eye
