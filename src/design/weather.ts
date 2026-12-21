@@ -206,6 +206,10 @@ export const weatherConfig = {
         alley: { rain: 4, drizzle: 3, fog: 1.2, overcast: 0.8, storm: 1 },
         // It always rains on the megablocks; only how hard changes.
         megablock: { rain: 5, drizzle: 2, storm: 1.5 },
+        // Heaven is fair: a morning mist over the flowers now and then, a shower with a rainbow after it.
+        meadow: { clear: 6, overcast: 0.6, fog: 0.8, drizzle: 0.6 },
+        // Above the clouds the sky is always clear, but for a bank of cloud rolling through.
+        skyway: { clear: 7, fog: 1 },
     } satisfies Partial<Record<ZoneId, WeatherOdds>> as Partial<Record<ZoneId, WeatherOdds>>,
     /** Rooms that lean the weather over them: each weather's odds there are multiplied by these. */
     rooms: {

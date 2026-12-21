@@ -50,6 +50,8 @@ const lamps = {
         pendant: { fitting: 'lantern', frame: 'spireGold' },
         bulb: { fitting: 'lantern', frame: 'spireGold' },
     },
+    meadow: { pendant: { fitting: 'lantern', frame: 'spireGold' }, bulb: { fitting: 'lantern', frame: 'spireGold' } },
+    skyway: { pendant: { fitting: 'lantern', frame: 'spireGold' }, bulb: { fitting: 'lantern', frame: 'spireGold' } },
     brutalist: { pendant: { fitting: 'drum', frame: 'boardConcrete' }, bulb: { fitting: 'cage', frame: 'metalDark' } },
     amberHalls: {
         pendant: { fitting: 'lantern', frame: 'amberBronze' },

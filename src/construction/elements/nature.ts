@@ -221,6 +221,7 @@ const foliages = {
     cropGreen: { core: 'foliageOlive', spray: 'leafGreen' },
     leafGold: { core: 'goldShade', spray: 'leafGold' },
     blossom: { core: 'blossomShade', spray: 'blossom' },
+    blossomPink: { core: 'blossomPinkShade', spray: 'blossomPink' },
 } as const satisfies Partial<Record<MaterialKey, { core: MaterialKey; spray: MaterialKey }>>;
 
 export type Foliage = keyof typeof foliages;

@@ -15,7 +15,8 @@ import { askew, standsBare } from './archetypes/recipes';
  * apart): tufts of grass, more of them where this ground meets another (`edgeGrass`, where the light gets
  * in at the edge of a wood), and cushions of moss. `sward` is how many short tufts crowd each spot in the
  * thick of a drift. `stray` is what it carries with it where it reaches into a place of another kind:
- * ferns and young trees run out from the wood into the sand.
+ * ferns and young trees run out from the wood into the sand. `flowers` are the odds per spot of a tuft of
+ * flowering stems, thicker in a drift, and how tall they stand.
  */
 type Growth = {
     grass: number;
@@ -25,6 +26,7 @@ type Growth = {
     sward: number;
     moss: number;
     stray?: { fern: number; tree: number; kinds: Partial<Record<TreeKind, number>> };
+    flowers?: { odds: number; height: Vec2 };
 };
 
 const growths: Partial<Record<MaterialKey, Growth>> = {
@@ -51,6 +53,16 @@ const growths: Partial<Record<MaterialKey, Growth>> = {
     },
     sand: { grass: 0.06, edgeGrass: 0.2, tuft: 'dryTuft', height: [0.2, 0.45], sward: 4, moss: 0 },
     canyonSand: { grass: 0.006, edgeGrass: 0.05, tuft: 'dryTuft', height: [0.2, 0.4], sward: 0, moss: 0 },
+    // Heaven's hills: a deep sward, and flowers of every colour all through it.
+    heavenLawn: {
+        grass: 0.3,
+        edgeGrass: 0.4,
+        tuft: 'grassTuft',
+        height: [0.25, 0.5],
+        sward: 14,
+        moss: 0,
+        flowers: { odds: 0.5, height: [0.3, 0.6] },
+    },
 };
 
 const coverConfig = {
@@ -200,8 +212,11 @@ export const coverGround = (context: ChunkContext): void => {
             const drift = driftAt(context, point);
             const moss = growth.moss * (1 - edge);
             const grass = (growth.grass + (growth.edgeGrass - growth.grass) * edge) * (0.2 + 1.8 * drift);
+            const flowers = (growth.flowers?.odds ?? 0) * (0.4 + 0.9 * drift);
             if (roll < moss) addMossCushion(context, random, point, random.range(0.45, 1.1));
-            else if (roll < moss + grass) addTussock(context, random, point, growth, drift);
+            else if (growth.flowers && roll < moss + flowers)
+                addGrassTuft(context, random, point, random.range(...growth.flowers.height), 'flowerTuft');
+            else if (roll < moss + flowers + grass) addTussock(context, random, point, growth, drift);
             else if (soil !== own) addStray(context, random, point, growth.stray);
             addSward(context, random, point, growth, drift);
         }

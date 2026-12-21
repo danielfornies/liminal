@@ -342,6 +342,36 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             guard: balusters('spireGold'),
         },
     ],
+    meadow: [
+        {
+            material: 'heavenWhite',
+            finish: { form: 'block', soffit: 'raked' },
+            guard: parapet('heavenWhite', 0.95),
+            weight: 2,
+        },
+        {
+            material: 'skyPaving',
+            sideMaterial: 'heavenWhite',
+            finish: { form: 'nosed', trim: 'spireGold' },
+            guard: balusters('spireGold'),
+        },
+    ],
+    skyway: [
+        {
+            material: 'skyPaving',
+            sideMaterial: 'heavenWhite',
+            finish: { form: 'block', soffit: 'raked' },
+            guard: balustrade('heavenWhite'),
+            weight: 3,
+        },
+        {
+            material: 'skyPaving',
+            sideMaterial: 'heavenWhite',
+            finish: { form: 'nosed', trim: 'spireGold' },
+            guard: balusters('spireGold'),
+            weight: 2,
+        },
+    ],
     brutalist: [
         {
             material: 'boardConcrete',

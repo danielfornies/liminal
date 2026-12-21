@@ -10,6 +10,7 @@ import { hash, hashUnit, type SeededRandom } from '../../shared/random';
 import { expandRect, rectAround, rectCenter, rectOf, rectsOverlap } from '../../shared/rect';
 import type { Axis, PropPlacement, PropPose, QuarterTurns, Rect, Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
+import { edgeKey } from '../../world/chunkKeys';
 import { moodConfig, moodOf } from '../moods';
 import { worldConfig } from '../worldConfig';
 
@@ -538,11 +539,19 @@ export const claimFreeSpot = (
 export type Trail = { side: Side; points: Vec2[] };
 
 /**
+ * Where along an open side a way crosses it, the same from the chunks either side of it, so ways laid by
+ * both meet at the border and run on as one.
+ */
+export const crossingOf = (context: ChunkContext, side: Side): number =>
+    3 + hashUnit(hash(context.info.worldSeed, 'crossing', edgeKey(context.info.coordinates, side)), 1) * 10;
+
+/**
  * A trail winding in a smooth curve from every opening of the chunk to `hub`, `halfWidth` either side of it kept clear of
  * anything placed later, so trees, stalls or rubble never cut one opening off from another. A trail enters
  * a doorway at its middle and an open side anywhere along it, or starts where the stair cut up to it does.
+ * `joined` trails cross an open side where the next chunk's do (see {@link crossingOf}).
  */
-export const layTrails = (context: ChunkContext, hub: Vec2, halfWidth: number, step = 0.4): Trail[] => {
+export const layTrails = (context: ChunkContext, hub: Vec2, halfWidth: number, step = 0.4, joined = false): Trail[] => {
     const { random, size } = context;
     return sides.flatMap((side) => {
         const span = openSpanOf(context.info.edges[side].shape);
@@ -550,7 +559,9 @@ export const layTrails = (context: ChunkContext, hub: Vec2, halfWidth: number, s
 
         const along =
             context.info.edges[side].shape.kind === 'open'
-                ? random.range(Math.max(span[0], 3), Math.min(span[1], size - 3))
+                ? joined
+                    ? crossingOf(context, side)
+                    : random.range(Math.max(span[0], 3), Math.min(span[1], size - 3))
                 : (span[0] + span[1]) / 2;
         const [nx, , nz] = wallFaceNormal(side);
         const foot = context.stairFeet[side];

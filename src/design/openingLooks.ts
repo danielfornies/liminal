@@ -43,6 +43,8 @@ const openings = {
     palace: { style: 'architrave', casing: 'doorFrame', frames: ['doorFrame', 'gold'] },
     cathedral: { style: 'stone', casing: 'gothicStone', frames: ['gothicStone'] },
     celestial: { style: 'architrave', casing: 'spireMarble', frames: ['spireGold', 'spireMarble'] },
+    meadow: { style: 'reveal', casing: 'heavenWhite', frames: ['heavenWhite'] },
+    skyway: { style: 'reveal', casing: 'heavenWhite', frames: ['spireGold', 'heavenWhite'] },
     brutalist: { style: 'lintel', casing: 'boardConcrete', frames: ['boardConcrete', 'concrete'] },
     amberHalls: { style: 'stone', casing: 'amberStone', frames: ['amberStone', 'amberBronze'] },
     bedroom: { style: 'architrave', casing: 'doorFrame', frames: ['doorFrame'] },

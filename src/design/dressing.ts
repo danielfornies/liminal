@@ -108,6 +108,8 @@ const dressings: Partial<Record<ZoneId, Dressing>> = {
         tableau: 0.05,
     },
     megastructure: { art: { chance: 0.12, scales: { large: 1, colossal: 3 } } },
+    // White statues standing among the flowers, now and then as big as the hill.
+    meadow: { art: { chance: 0.14, scales: { large: 2, colossal: 1 } }, tableau: 0.03 },
     megablock: {
         art: { chance: 0.1, scales: { large: 1, colossal: 1 } },
         furniture: { chance: 0.18, pool: 'dumped', most: 2, neglected: true },

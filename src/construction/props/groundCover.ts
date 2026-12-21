@@ -23,15 +23,15 @@ type TuftSpread = { cards?: number; width?: number };
 
 /**
  * A tuft of grass at `position` on the ground, `height` tall: cards crossed about its middle, three unless
- * its spread says otherwise, each showing one clump of the texture's blades fanning up from a tight root.
- * Nothing stops a body walking through it.
+ * its spread says otherwise, each showing one clump of the texture's blades, or flowering stems, fanning up
+ * from a tight root. Nothing stops a body walking through it.
  */
 export const addGrassTuft = (
     context: ChunkContext,
     random: SeededRandom,
     position: Vec2,
     height: number,
-    material: Extract<MaterialKey, 'grassTuft' | 'dryTuft'>,
+    material: Extract<MaterialKey, 'grassTuft' | 'dryTuft' | 'flowerTuft' | 'poppyTuft'>,
     { cards = 3, width = height * random.range(0.95, 1.35) }: TuftSpread = {},
 ): void => {
     const ground = context.groundHeight(position) - rootDepth;

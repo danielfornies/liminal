@@ -66,6 +66,10 @@ export type ArchHead = { start: number; end: number; springing: number; crown: n
  */
 export type EdgeOwner = Pick<ChunkContext, 'info' | 'isOutdoor' | 'ceilingHeight' | 'size' | 'groundHeight'>;
 
+/** Whether no wall stands on `side`, both this chunk and the next hanging in the air (`ZoneDefinition.aloft`). */
+export const isAloftEdge = (owner: EdgeOwner, side: Side): boolean =>
+    !!owner.info.zone.aloft && !!zones[owner.info.edges[side].neighbor.zone].aloft;
+
 /** Splits a wall into full-height pieces between openings, header pieces above them and sills below. */
 export const wallSegments = (
     [from, to]: Vec2,
@@ -627,6 +631,8 @@ export const edgeDoorway = (context: ChunkContext, side: Side): CasedDoorway | u
 
 /** This chunk's half of the wall on `side`, with its opening and, for doors, a frame. */
 export const buildEdgeWall = (context: ChunkContext, side: Side): void => {
+    if (isAloftEdge(context, side)) return;
+
     const span = openSpanOf(context.info.edges[side].shape);
     const arch = edgeArch(context, side);
     const level = edgeOpeningLevel(context, side);

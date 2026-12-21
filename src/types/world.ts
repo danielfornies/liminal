@@ -42,6 +42,8 @@ export const zoneIds = [
     'house',
     'cathedral',
     'celestial',
+    'meadow',
+    'skyway',
     'catacombs',
     'cemetery',
     'hell',

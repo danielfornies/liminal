@@ -190,6 +190,11 @@ export type ZoneDefinition = {
     mapColor: string;
     /** Outdoor zones have no ceiling: their walls rise as façades `ceilingHeight` tall, open to the sky. */
     enclosure: 'indoor' | 'outdoor';
+    /**
+     * Its chunks hang in the air over nothing. Where two such chunks meet, no edge wall stands between
+     * them: their ways' own railings keep anyone from the drop.
+     */
+    aloft?: true;
     ceilingHeight: number;
     /** Where wall tiles (or a skirting board) give way to the upper finish. */
     wainscotHeight: number;

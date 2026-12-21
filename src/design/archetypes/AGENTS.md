@@ -40,7 +40,9 @@ turning to face things and `layTrails`. Helpers for furnishing floor plans are i
 
 Rooms on open ground that fill up with obstacles, such as the forest and the fair, first wind a trail from
 every opening to a hub with `layTrails`. The trail is kept clear, so no tree or stall can cut one way in off
-from another. A trail to a raised opening starts at the foot of the stair cut up to it (`context.stairFeet`).
+from another. A room that asks for joined trails meets each open side where its neighbour does
+(`crossingOf`), so paths run on from one chunk into the next. A trail to a raised opening starts at the foot
+of the stair cut up to it (`context.stairFeet`).
 Something too big to stand between the trails, such as a ghost train or a big top, is set in the middle
 first. The trails end at it, and a ring of clear ground round it joins them (`centrePiece` in `fair.ts`).
 
@@ -182,6 +184,33 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
   - The sanctuary is a ring of slender piers with one beam falling on a golden altar.
   - The blossom garden has white blossom trees on marble. The reliquary is a small gold chamber with a casket
     under a beam, between gilt screens.
+- **Flower Hills** (`heavenFields.ts`, zone `meadow`, family `heaven`): rolling hills in flower under a pink
+  sky, gravel paths winding over their tops from every opening to a hub, and white walls and arches standing
+  in the flowers. Its ground grows tufts of flowers among the grass (`flowers` in `design/groundCover.ts`).
+  - The flower hill has beds of tufts, trees in pink and white blossom and a white bench by the path.
+  - The poppy walls are white slabs standing in red poppies, green arrows on them pointing along the path.
+  - The white arches stand astride the paths with flowers spilling through. The sunflower field is
+    sunflowers in rows taller than a head.
+  - At the rainbow's foot, a rainbow comes down into the field over a lamp of soft light.
+- **Above the Clouds** (`skyway.ts`, zone `skyway`, family `heaven`): the floor gives way, and white stone
+  ways on railed slabs cross the air over the flower hills far below. **There are no right angles and no
+  mazes**: a way runs long and straight, or sweeps in a long curve, from opening to opening.
+  - Two ends make one way (`wayAcross`). Three or more meet on a round terrace (`hubRadius`), and a spiral
+    stands on a round terrace of its own. A low climb is a straight flight whose foot the way stops at.
+  - The ways are one distance field, and one slab of stone is traced round it and railed along its sides
+    (`traceField` in `construction/elements/sweep.ts`). Half of its edges to its own kind stay unjoined, so
+    its ways run on in lines rather than branching at every room.
+  - A deck of cumulus floats at one height over the land (`deckAbove`), its billows laid on a grid over the
+    whole world, with gaps wandering through it (`cloudDeck`). The skyway climbs a storey a chunk from the
+    hills, so its ways pass under the deck, up through it between the billows, and out over it.
+  - No billow stands over a way, a terrace or a climb below the headroom above it, so they pass through
+    the cloud in the open. Two chunks of it meet with no wall between (`aloft` on the zone).
+  - The cloud walk is the plain way, with lamps of soft light by the rail, or on its terrace with a bench.
+  - The stair into the sky winds up round a gilt pole, and a straight bridge runs from its head to the next
+    height. With no height to reach, it stands in the middle and a way runs on from its head into the air
+    to a gate of light.
+  - The island in the sky is a round lawn in flower on a cone of rock, with a tree in blossom on it. The
+    gate in the clouds is a white arch across the round terrace, facing the first way in, under a rainbow.
 - **Catacombs** (`catacombs.ts`, `catacombHalls.ts`, families `sacred` and `underworld`): low galleries cut in
   soft rock under the church, sinking a storey for every room in, lit by candles that are mostly out.
   - Burial galleries are niche on niche from floor to vault, some sealed with a scratched slab, some open on
@@ -484,6 +513,7 @@ corridor and the catacombs' burial passage.
     - the megastructure's **stair canyon** and the spa's **balcony baths**;
     - the caves' **rockfall** and hell's **slag fall**;
     - the cathedral's **bell tower** and the golden spires' **spire stair**;
+    - the **stair into the sky** above the clouds;
     - the gallery's **museum atrium**;
     - outdoors, **terraces** against a retaining wall.
 

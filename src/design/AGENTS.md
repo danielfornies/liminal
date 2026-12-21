@@ -236,7 +236,8 @@ climb and descend is in [`archetypes/AGENTS.md`](archetypes/AGENTS.md) § Rooms 
 Doorways hang real doors (`doors.ts`). They hang almost always between different places, and inside a theme
 as often as it is used to: every hotel room has one, a spa hall rarely does. Each zone has its own kind:
 
-- panelled wood in the hotel, and gilded double doors in the palace and the golden spires;
+- panelled wood in the hotel, and gilded double doors in the palace, the golden spires, the flower hills
+  and above the clouds;
 - heavy oak under iron straps and studs in the cathedral;
 - padded black leather in tufted pillows, with a round window ringed in chrome, in the clubs;
 - bronze studded with bosses in the amber halls, and boarded teak in the concrete halls;

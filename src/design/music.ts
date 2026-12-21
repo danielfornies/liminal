@@ -93,6 +93,8 @@ export const zoneMusic: Record<ZoneId, MusicMood> = {
     palace: { brightness: 0.85, depth: 0.2, motion: 0.6, intensity: 0.6, texture: 0.85 },
     cathedral: { brightness: 0.35, depth: 0.9, motion: 0.15, intensity: 0.7, texture: 0.5 },
     celestial: { brightness: 1, depth: 0.6, motion: 0.25, intensity: 0.55, texture: 0.35 },
+    meadow: { brightness: 1, depth: 0.45, motion: 0.35, intensity: 0.5, texture: 0.4 },
+    skyway: { brightness: 1, depth: 0.7, motion: 0.2, intensity: 0.5, texture: 0.3 },
     brutalist: { brightness: 0.1, depth: 0.9, motion: 0.3, intensity: 0.85, texture: 0.65 },
     parking: { brightness: 0.25, depth: 0.8, motion: 0.8, intensity: 0.4, texture: 0.15 },
     arcade: { brightness: 0.4, depth: 0.65, motion: 0.65, intensity: 0.7, texture: 0.9 },
@@ -135,7 +137,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['dreamy', 'eerie', 'menacing'],
     },
     'equilibrium-1-1': {
-        zones: ['spa', 'hotel', 'field', 'celestial', 'bedroom', 'realBedroom', 'house'],
+        zones: ['spa', 'hotel', 'field', 'celestial', 'meadow', 'skyway', 'bedroom', 'realBedroom', 'house'],
         moods: ['serene', 'hopeful'],
     },
     'first-drone': {
@@ -154,10 +156,10 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
         moods: ['menacing', 'eerie', 'creepy'],
     },
     reflect: {
-        zones: ['poolrooms', 'spa', 'palace', 'nightPools', 'sauna', 'celestial', 'bedroom', 'gallery'],
+        zones: ['poolrooms', 'spa', 'palace', 'nightPools', 'sauna', 'celestial', 'skyway', 'bedroom', 'gallery'],
         moods: ['dreamy', 'serene', 'melancholy'],
     },
-    solar1: { zones: ['desert', 'field', 'palace', 'celestial', 'house'], moods: ['hopeful', 'solitary'] },
+    solar1: { zones: ['desert', 'field', 'palace', 'celestial', 'meadow', 'house'], moods: ['hopeful', 'solitary'] },
     'artemis-i': {
         zones: ['nightPools', 'street', 'field', 'forest', 'megablock'],
         moods: ['lonely', 'solitary', 'curious'],
@@ -179,7 +181,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
     },
     atbassphere5: { zones: ['parking', 'service', 'office', 'school'], moods: ['lonely', 'solitary'] },
     cathedral: {
-        zones: ['palace', 'amberHalls', 'hotel', 'poolrooms', 'cathedral', 'celestial', 'gallery'],
+        zones: ['palace', 'amberHalls', 'hotel', 'poolrooms', 'cathedral', 'celestial', 'skyway', 'gallery'],
         moods: ['serene', 'hopeful', 'dreamy'],
     },
     'cathedral-ii': {

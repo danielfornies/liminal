@@ -1,0 +1,75 @@
+import type { ZoneDefinition } from '../../types/zones';
+
+/**
+ * Heaven out of doors: hills thick with flowers under a sky going pink at its edges, pale paths winding over
+ * their tops between walls and arches of glossy white; and above them, white stone ways and stairs climbing
+ * on over a sea of cloud.
+ */
+export const heavenZones = {
+    meadow: {
+        label: 'Flower Hills',
+        mapColor: '#8fd06a',
+        enclosure: 'outdoor',
+        // The white walls that stand in the flowers, about twice a body's height.
+        ceilingHeight: 4.2,
+        wainscotHeight: 0,
+        form: { cornerRadius: 1.6, arches: true, edgeRadius: 0.06, propEdgeRadius: 0.04 },
+        materials: { floor: 'heavenLawn', ceiling: 'plaster', wallLower: 'heavenWhite', wallUpper: 'heavenWhite' },
+        terrain: { amplitude: 2.8 },
+        edges: { open: 0.85, wide: 0.15 },
+        footsteps: 'grass',
+        soundscape: { beds: { wind: 0.4, rain: 0.4 }, reverb: 0.04, eventsPerMinute: 0.3 },
+        atmosphere: {
+            fog: { color: '#f6dcec', densityPerMeter: 0.011 },
+            sky: { zenithColor: '#5d8fe6', stars: 0, clouds: 0.75 },
+            hemisphere: { skyColor: '#fff2f8', groundColor: '#86b85a', intensity: 1.35 },
+            sun: { intensity: 8, color: '#fff0d6' },
+            environment: { intensity: 0.45 },
+            exposure: 0.8,
+            reflection: { intensity: 0 },
+            grade: {
+                tint: [1.04, 1, 0.98],
+                shade: [1.02, 0.9, 1.08],
+                saturation: 1.22,
+                contrast: 1.02,
+                vignette: 0.3,
+            },
+            // Thistledown and motes of light drifting over the flowers.
+            particles: { rain: 0.8, seeds: 0.12, fireflies: 0.03, dust: 0.08 },
+            weather: { wind: 0.55 },
+        },
+    },
+    skyway: {
+        label: 'Above the Clouds',
+        mapColor: '#cfe4ff',
+        enclosure: 'outdoor',
+        aloft: true,
+        // Only the glossy white of a wall where a way meets another place it cannot open onto.
+        ceilingHeight: 3.2,
+        wainscotHeight: 0,
+        form: { cornerRadius: 1.2, arches: true, edgeRadius: 0.06, propEdgeRadius: 0.04 },
+        materials: { floor: 'cloudTop', ceiling: 'plaster', wallLower: 'heavenWhite', wallUpper: 'heavenWhite' },
+        // Half its neighbours left unjoined, so its ways run on in long lines rather than branching at every room.
+        edges: { open: 0.5, wall: 0.5 },
+        footsteps: 'tile',
+        soundscape: { beds: { wind: 0.65, drone: 0.15 }, reverb: 0.02, eventsPerMinute: 0.15 },
+        atmosphere: {
+            fog: { color: '#cfe0fb', densityPerMeter: 0.0012 },
+            sky: { zenithColor: '#2a64d8', stars: 0, clouds: 0.3 },
+            hemisphere: { skyColor: '#d8e6ff', groundColor: '#f6e8f2', intensity: 0.8 },
+            sun: { intensity: 6.5, color: '#ffe8c4' },
+            environment: { intensity: 0.35 },
+            exposure: 0.62,
+            reflection: { intensity: 0.3 },
+            grade: {
+                tint: [1.03, 1, 0.98],
+                shade: [0.9, 0.92, 1.12],
+                saturation: 1.2,
+                contrast: 1.1,
+                vignette: 0.25,
+            },
+            particles: { dust: 0.1 },
+            weather: { wind: 0.8 },
+        },
+    },
+} as const satisfies Record<string, ZoneDefinition>;

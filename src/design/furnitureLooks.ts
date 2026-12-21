@@ -97,6 +97,8 @@ const furniture = {
         table: { turned: 1 },
         desk: { teacher: 1 },
     },
+    meadow: { ...homely, bench: { slab: 2, park: 1 }, woods: ['woodPanel'], chair: { gilt: 1 }, table: { turned: 1 } },
+    skyway: { ...homely, bench: { slab: 1 }, woods: ['woodPanel'], chair: { gilt: 1 }, table: { turned: 1 } },
     brutalist: {
         ...institutional,
         bench: { slab: 4, slats: 1 },

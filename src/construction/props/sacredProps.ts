@@ -4,7 +4,7 @@ import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { archHead, extrudeOutline } from '../elements/facadeSite';
 import { addLightCone } from '../elements/lightVolumes';
-import { addLeafClump, addLimb, addLump, wanderingPath } from '../elements/nature';
+import { addLeafClump, addLimb, addLump, type Foliage, wanderingPath } from '../elements/nature';
 import { circlePoints } from '../elements/rotunda';
 
 /**
@@ -399,8 +399,13 @@ export const addGoldenTree = (context: ChunkContext, [x, z]: Vec2, height: numbe
     context.placement.reserve(rectAround([x, z], 0.9));
 };
 
-/** A tree in white blossom, its trunk gilt and low and wide-set, `height` tall. */
-export const addBlossomTree = (context: ChunkContext, [x, z]: Vec2, height: number): void => {
+/** A tree in blossom, white unless `foliage` says pink, its trunk gilt and low and wide-set, `height` tall. */
+export const addBlossomTree = (
+    context: ChunkContext,
+    [x, z]: Vec2,
+    height: number,
+    foliage: Extract<Foliage, 'blossom' | 'blossomPink'> = 'blossom',
+): void => {
     const { random } = context;
     addLimb(
         context,
@@ -422,7 +427,7 @@ export const addBlossomTree = (context: ChunkContext, [x, z]: Vec2, height: numb
         const reach = random.range(0.8, 1.5);
         addLeafClump(
             context,
-            'blossom',
+            foliage,
             [x + Math.cos(angle) * reach, height * random.range(0.8, 1), z + Math.sin(angle) * reach],
             { radii: [1.3, 0.85, 1.3], roughness: 0.3, detail: 1 },
             [x, height * 0.9, z],

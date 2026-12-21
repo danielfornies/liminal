@@ -120,6 +120,8 @@ const zoneStyles: Record<ZoneId, ArtStyle> = {
     palace: styles.classical,
     cathedral: styles.classical,
     celestial: styles.classical,
+    meadow: styles.classical,
+    skyway: styles.classical,
     brutalist: styles.civic,
     arcade: styles.civic,
     club: styles.civic,

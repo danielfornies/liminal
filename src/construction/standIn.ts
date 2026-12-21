@@ -12,6 +12,7 @@ import {
     edgeOpeningLevel,
     edgeWallBottom,
     edgeWallHeight,
+    isAloftEdge,
     type WallOpening,
     wallSegments,
 } from './walls';
@@ -87,5 +88,5 @@ export const drawStandIn = (info: ChunkInfo, mesh: MeshBatcher): void => {
         mesh.level(ceiling, area, zone.ceilingHeight, 'down');
         mesh.level(wallUpper, area, zone.ceilingHeight);
     }
-    for (const side of sides) drawEdgeWall(owner, mesh, side);
+    for (const side of sides) if (!isAloftEdge(owner, side)) drawEdgeWall(owner, mesh, side);
 };

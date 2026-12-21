@@ -171,6 +171,23 @@ const trace = (values: Float32Array): Vec2[][] => {
     return chains;
 };
 
+/**
+ * The zero line of `field` over the chunk, smoothed of the grid's steps: chains from border to border with
+ * the open side where {@link wallNormal} points, and loops, their last point their first.
+ */
+export const traceField = (field: WayField): Vec2[][] =>
+    // A side passing exactly through a corner of the grid would break its line there, so it is nudged off.
+    trace(sample((point) => field(point) || 1e-6)).map((chain) => {
+        const [first, last] = [chain[0], chain[chain.length - 1]];
+        if (chain.length < 4 || first[0] !== last[0] || first[1] !== last[1]) return simplifyPath(chain, 0.012);
+        // A loop is simplified in two halves, as its ends meet.
+        const middle = Math.floor(chain.length / 2);
+        return [
+            ...simplifyPath(chain.slice(0, middle + 1), 0.012),
+            ...simplifyPath(chain.slice(middle), 0.012).slice(1),
+        ];
+    });
+
 /** `chain` broken where it turns sharper than a corner should be shaded round. */
 const breakAtCorners = (chain: readonly Vec2[]): Vec2[][] => {
     const pieces: Vec2[][] = [[chain[0]]];

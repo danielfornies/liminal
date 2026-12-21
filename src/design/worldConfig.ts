@@ -135,11 +135,14 @@ export const regionConfig = {
             zones: { cathedral: 3, cemetery: 1.6, catacombs: 1.4, palace: 0.4 },
             pockets: { catacombs: 1.2, celestial: 0.6, cemetery: 0.8, poolrooms: 0.3 },
         },
-        /** Spires of white stone and gold climbing into a light without a source, and the cathedral below. */
+        /**
+         * Hills of flowers under a pink-edged sky, white walls and arches standing in them, and white ways and
+         * stairs climbing on above the clouds to spires of white stone and gold; the cathedral below.
+         */
         heaven: {
-            weight: 1,
-            zones: { celestial: 4, cathedral: 1.2, palace: 0.6 },
-            pockets: { cathedral: 0.8, amberHalls: 0.6, poolrooms: 0.4 },
+            weight: 1.2,
+            zones: { meadow: 4, skyway: 2.6, celestial: 1.4, cathedral: 0.5, palace: 0.3 },
+            pockets: { celestial: 0.8, skyway: 0.6, cathedral: 0.5, poolrooms: 0.3 },
         },
         /** Down past the catacombs and the deepest caves, where the rock burns. */
         underworld: {
@@ -231,6 +234,10 @@ export const edgeOverrides: Partial<Record<ZonePairKey, EdgeOdds>> = {
     'cathedral|celestial': { wide: 0.5, door: 0.35, wall: 0.15 },
     'cathedral|palace': { door: 0.6, wide: 0.2, wall: 0.2 },
     'celestial|palace': { wide: 0.4, door: 0.4, wall: 0.2 },
+    'meadow|skyway': { open: 0.9, wide: 0.1 },
+    'celestial|meadow': { door: 0.65, wall: 0.35 },
+    'celestial|skyway': { door: 0.7, wall: 0.3 },
+    'cathedral|meadow': { door: 0.6, wall: 0.4 },
     'arcade|club': { door: 0.6, wide: 0.25, wall: 0.15 },
     'alley|club': { door: 0.75, wall: 0.25 },
     'office|school': { door: 0.75, wide: 0.1, wall: 0.15 },

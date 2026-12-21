@@ -103,7 +103,7 @@ export const worldPresets = {
         themes: { canyon: 0.3, desert: 0 },
         pockets: 0.16,
     },
-    /** From the graves round a cathedral down through its catacombs into hell, or up into spires of gold. */
+    /** From the graves round a cathedral down through its catacombs into hell, or up into spires of gold, hills in flower and the ways above the clouds. */
     holyGround: {
         name: 'Holy Ground',
         start: 'sacred',

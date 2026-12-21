@@ -39,6 +39,7 @@ import { galleryModernArchetypes } from './galleryModern';
 import { galleryTurbineArchetypes } from './galleryTurbine';
 import { galleryVaultArchetypes } from './galleryVaults';
 import { ghostParkArchetypes } from './ghostPark';
+import { heavenFieldArchetypes } from './heavenFields';
 import { hellArchetypes } from './hell';
 import { hotelArchetypes } from './hotel';
 import { houseArchetypes } from './house';
@@ -60,6 +61,7 @@ import { schoolStairArchetypes } from './schoolStairs';
 import { schoolStudyArchetypes } from './schoolStudies';
 import { serviceArchetypes } from './service';
 import { sewerArchetypes } from './sewer';
+import { skywayArchetypes } from './skyway';
 import { spaArchetypes } from './spa';
 import { spaSuiteArchetypes } from './spaSuites';
 import { streetArchetypes } from './street';
@@ -142,6 +144,8 @@ export const archetypes = dressed({
     ...houseArchetypes,
     ...cathedralArchetypes,
     ...celestialArchetypes,
+    ...heavenFieldArchetypes,
+    ...skywayArchetypes,
     ...catacombsArchetypes,
     ...cemeteryArchetypes,
     ...hellArchetypes,

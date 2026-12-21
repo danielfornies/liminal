@@ -5,6 +5,7 @@ import { roomsUnderTest } from '../../construction/tests/roomsUnderTest';
 import { archetypes } from '../../design/archetypes';
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { rectContains } from '../../shared/rect';
 import { FootingIndex } from '../FootingIndex';
 import { WorldLayout } from '../WorldLayout';
 import { chooseFloorRegion, regionHeight } from '../WorldPhysics';
@@ -63,6 +64,30 @@ describe('FootingIndex', () => {
     });
 });
 
+/** How many points on a metre grid over a built room's floor have a known surface underfoot, of how many. */
+const footingOf = (context: ChunkContext): { known: number; total: number } => {
+    const contents = context.contents();
+    const footing = new FootingIndex(context.mesh.entries(), worldConfig.chunkSize);
+    const [ox, oz] = context.origin;
+    let known = 0;
+    let total = 0;
+    for (let x = 0.5; x < worldConfig.chunkSize; x += 1) {
+        for (let z = 0.5; z < worldConfig.chunkSize; z += 1) {
+            const point: [number, number] = [ox + x, oz + z];
+            const ground = contents.ground(point);
+            const region = chooseFloorRegion(contents.floorRegions, point, ground, ground);
+            if (region?.water) continue;
+            // Nobody stands on the ground where the floor is cut away and no floor covers the hole.
+            if (!region && context.floorHoles.some((hole) => rectContains(hole, [x, z]))) continue;
+
+            const feet = region ? regionHeight(region, point) : ground;
+            total++;
+            if (footing.surfaceAt([x, z], feet - contents.elevation)) known++;
+        }
+    }
+    return { known, total };
+};
+
 describe('every archetype', () => {
     test.each(roomsUnderTest)('%s has a known surface under most of its floor', (id) => {
         const layout = new WorldLayout(7, emptySave(), { zone: archetypes[id].zone, archetype: id });
@@ -72,20 +97,9 @@ describe('every archetype', () => {
             const context = new ChunkContext(layout.commitInfo({ x: 2 + i * 2, z: 3 }));
             archetypes[id].build(context);
             buildShell(context);
-            const contents = context.contents();
-            const footing = new FootingIndex(context.mesh.entries(), worldConfig.chunkSize);
-            const [ox, oz] = context.origin;
-            for (let x = 0.5; x < worldConfig.chunkSize; x += 1) {
-                for (let z = 0.5; z < worldConfig.chunkSize; z += 1) {
-                    const point: [number, number] = [ox + x, oz + z];
-                    const ground = contents.ground(point);
-                    const region = chooseFloorRegion(contents.floorRegions, point, ground, ground);
-                    if (region?.water) continue;
-                    const feet = region ? regionHeight(region, point) : ground;
-                    total++;
-                    if (footing.surfaceAt([x, z], feet - contents.elevation)) known++;
-                }
-            }
+            const footing = footingOf(context);
+            known += footing.known;
+            total += footing.total;
         }
         expect(known / total).toBeGreaterThan(0.6);
     });

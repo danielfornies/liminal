@@ -62,6 +62,8 @@ export const moodConfig = {
         palace: { curious: 3, serene: 1.5, melancholy: 1.5, dreamy: 1.5, eerie: 1 },
         cathedral: { solitary: 2.5, melancholy: 2.5, eerie: 2, serene: 1.5, curious: 1.5, menacing: 0.8 },
         celestial: { serene: 3, hopeful: 3, dreamy: 2.5, curious: 1.5, eerie: 0.5 },
+        meadow: { hopeful: 3, serene: 3, dreamy: 3, curious: 1, solitary: 1, eerie: 0.3 },
+        skyway: { dreamy: 3.5, serene: 3, hopeful: 2, solitary: 1, eerie: 0.3 },
         brutalist: { eerie: 2.5, solitary: 2, menacing: 1.5, lonely: 1.5, curious: 1 },
         parking: { lonely: 2.5, eerie: 2, creepy: 2, menacing: 1.5, solitary: 0.6 },
         arcade: { curious: 2.5, melancholy: 2, dreamy: 1.5, lonely: 1, eerie: 1 },

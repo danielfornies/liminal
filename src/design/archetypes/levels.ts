@@ -86,6 +86,13 @@ const levelStyles: Partial<Record<ZoneId, Partial<Omit<LevelStyle, 'guard'>>>> =
         stair: { width: 1.4, material: 'gothicStone' },
         depth: 2.6,
     },
+    skyway: {
+        floor: 'skyPaving',
+        fascia: 'heavenWhite',
+        underside: 'heavenWhite',
+        stair: { width: 1.6, material: 'skyPaving' },
+        depth: 2.6,
+    },
     celestial: {
         floor: 'spireFloor',
         fascia: 'spireMarble',
