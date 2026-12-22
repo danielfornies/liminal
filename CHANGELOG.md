@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026, 19:44
+
+- The game runs more smoothly. The gain is greatest under open skies and high among the clouds, where a frame can take less than half the time it did: the fairs, the flower hills, the forest, and the ways over heaven and hell
+- The clouds around the high ways, and the land far below them, look a little softer
+
 ## 22 December 2026, 19:28
 
 - The dream now learns which uneasy moments get to you. It notices when you look back, stop short or break into a run: what moves you comes more often, and what you walk past comes less
