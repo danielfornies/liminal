@@ -6,6 +6,8 @@ What changed in the game with each update of the live site, newest first.
 
 - Twenty-eight animals and creatures, scanned from real sculptures, now stand in the meadows, forests, deserts and caves. Now and then a row of statues turns from one beast into another as you pass, or sinks back into its stone
 - Places with many glazed doors, such as the schools and the offices, ask a little less of your computer
+- The music repeats itself far less. Every place now turns between at least six recordings, always in its mood, and what you heard lately rests a while, even from one walk to the next
+- There are more quiet stretches of music to come across, and one recording, Us, plays for the first time
 
 ## 22 December 2026, 21:48
 
