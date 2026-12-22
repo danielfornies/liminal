@@ -340,6 +340,7 @@ export const moodConfig = {
             'cageHall',
             'ironGate',
             'boilerRoom',
+            'airPlant',
             'plantBasement',
             'pumpHall',
             'laundry',

@@ -13,12 +13,18 @@ import {
 } from '../../construction/floorPlan';
 import { addCeilingPipe, addShelving, addTank } from '../../construction/props/basementProps';
 import { addBoxStack } from '../../construction/props/officeProps';
+import { addAirHandler } from '../../construction/props/plantProps';
 import {
+    addBoiler,
     addChangingCabin,
     addCleaningTrolley,
+    addCrashRail,
+    addDoorSurround,
     addLaundryCart,
     addLockerBank,
     addMopBucket,
+    addPumpUnit,
+    addSafetySigns,
     addServiceBench,
     addServiceDrum,
     addShowerStall,
@@ -47,7 +53,17 @@ import {
     roomShape,
     roomSides,
 } from './planRecipes';
-import { anyWay, askew, axisFrame, cellularPlan, claimAgainstRoomWall, nudged } from './recipes';
+import {
+    anyWay,
+    askew,
+    axisFrame,
+    type CellularPlan,
+    cellularPlan,
+    claimAgainstRoomWall,
+    forwardOf,
+    interiorWallHalfThickness,
+    nudged,
+} from './recipes';
 import { servicePlaceArchetypes } from './servicePlaces';
 
 /** A bench to sit on to change: the spa's teak-slatted one, or one of the changing room's own. */
@@ -299,6 +315,56 @@ const showers: Archetype = {
         changingSuite(context, 'showers', { showers: 3, lockers: 2, washroom: 1.5, cabins: 1, stores: 0.4 }),
 };
 
+/** The runs of a corridor wall, `from` to `to` along it, that no doorway in `blocked` crosses and are at least a metre long. */
+const clearRuns = (from: number, to: number, blocked: Vec2[]): Vec2[] => {
+    const runs: Vec2[] = [];
+    let cursor = from;
+    for (const [start, end] of [...blocked].sort((a, b) => a[0] - b[0])) {
+        if (start - cursor >= 1) runs.push([cursor, start]);
+        cursor = Math.max(cursor, end);
+    }
+    if (to - cursor >= 1) runs.push([cursor, to]);
+    return runs;
+};
+
+/**
+ * What a service corridor keeps on its walls: a crash rail and kick plate between the doorways, steel guards
+ * on the jambs and a plate over each lintel, a row of notices on a stretch of wall and a trolley parked
+ * against the rail.
+ */
+const fitServiceCorridor = (context: ChunkContext, { rooms, frame, corridor }: CellularPlan): void => {
+    const { random, size } = context;
+    for (const { wall, toward } of [
+        { wall: corridor[0], toward: 1 },
+        { wall: corridor[1], toward: -1 },
+    ] as const) {
+        const face = wall + toward * interiorWallHalfThickness;
+        const turns = frame.facingAcross(toward);
+        const doorways = rooms.flatMap((room) => (room.doorway?.into === -toward ? [room.doorway] : []));
+        for (const { span } of doorways)
+            addDoorSurround(
+                context,
+                { position: frame.point((span[0] + span[1]) / 2, face), turns },
+                span[1] - span[0],
+            );
+        const runs = clearRuns(
+            1.7,
+            size - 1.7,
+            doorways.map(({ span }): Vec2 => [span[0] - 0.25, span[1] + 0.25]),
+        );
+        for (const [start, end] of runs)
+            addCrashRail(context, { position: frame.point((start + end) / 2, face), turns }, end - start);
+        const [notices, parked] = random.shuffle(runs);
+        if (notices && random.chance(0.6))
+            addSafetySigns(context, { position: frame.point((notices[0] + notices[1]) / 2, face), turns }, 2);
+        if (parked && parked[1] - parked[0] >= 1.8 && random.chance(0.4)) {
+            const position = frame.point((parked[0] + parked[1]) / 2, face + toward * 0.45);
+            if (random.chance(0.5)) addLaundryCart(context, { position, turns: frame.facingAlong(1) }, 'cage');
+            else addCleaningTrolley(context, { position, turns: frame.facingAlong(1) });
+        }
+    }
+};
+
 const serviceCorridor: Archetype = {
     zone: 'service',
     label: 'Service corridor',
@@ -306,14 +372,15 @@ const serviceCorridor: Archetype = {
     weight: 2,
     build: (context) => {
         maybeDaylight(context, 0.4, { layout: 'ribbon', walls: 1 });
-        const { rooms } = cellularPlan(context, {
+        const plan = cellularPlan(context, {
             corridorWidth: 2.4,
             roomLength: [3, 5.3],
             corridorAt: 5.4,
             lights: { kind: 'tube', odds: { flickering: 0.15, dead: 0.15 } },
         });
+        fitServiceCorridor(context, plan);
         const { random } = context;
-        for (const room of rooms) {
+        for (const room of plan.rooms) {
             if (!random.chance(0.5)) continue;
 
             const back = oppositeSide[room.doorSide];
@@ -520,8 +587,8 @@ const plantPlan: PlanStyle = {
     core: { rooms: 1, sealed: 1 },
 };
 
-/** Tanks in a plant room, standing clear of its doors. */
-const fillPlantRoom = (context: ChunkContext, room: PlanRoom): void => {
+/** A tank in a plant room, standing clear of its doors. */
+const standTank = (context: ChunkContext, room: PlanRoom): void => {
     const { random } = context;
     const { interior } = room;
     const radius = random.range(0.55, 0.85);
@@ -531,10 +598,40 @@ const fillPlantRoom = (context: ChunkContext, room: PlanRoom): void => {
             random.range(interior.z0 + radius + 0.3, interior.z1 - radius - 0.3),
         ];
         if (!freeInRoom(room, centre, [radius + 0.6, radius + 0.6])) continue;
+
         addTank(context, centre, radius, random.range(1.8, context.ceilingHeight - 0.6));
-        break;
+        return;
     }
-    // Round the walls: a bench for the fitters, shelves of spares, drums of whatever the tanks were fed.
+};
+
+/** What a room of the plant floor is for: tanks, a boiler, a pump pair or an air handling unit against its back wall. */
+const equipPlantRoom = (context: ChunkContext, room: PlanRoom): void => {
+    const { random } = context;
+    const back = backWallOf(room);
+    const avoid = doorApproaches(room);
+    const kind = random.weighted({ tanks: 2, boiler: 1.2, pumps: 1.3, handler: 1 });
+    if (kind === 'tanks') standTank(context, room);
+    else if (kind === 'boiler') {
+        const spot = claimAgainstRoomWall(context, room.rect, back, [1.8, 1.8], 1.2, 0, avoid);
+        if (spot) addBoiler(context, spot, random.range(0.5, 0.65));
+    } else if (kind === 'pumps') {
+        const spot = claimAgainstRoomWall(context, room.rect, back, [2.8, 0.7], 0.9, 0, avoid);
+        if (!spot) return;
+
+        const [x, z] = forwardOf(spot.turns);
+        for (const side of [-0.7, 0.7])
+            addPumpUnit(context, { ...spot, position: [spot.position[0] - z * side, spot.position[1] + x * side] });
+    } else {
+        const length = random.pick([2.4, 3]);
+        const spot = claimAgainstRoomWall(context, room.rect, back, [length + 0.2, 1.3], 0.65, 0, avoid);
+        if (spot) addAirHandler(context, spot, length);
+    }
+};
+
+/** Tanks, boilers, pumps or air handling in a plant room, and round the walls a bench, shelves of spares or drums. */
+const fillPlantRoom = (context: ChunkContext, room: PlanRoom): void => {
+    const { random } = context;
+    equipPlantRoom(context, room);
     const back = backWallOf(room);
     const avoid = doorApproaches(room);
     for (const kind of random.shuffle(['workshop', 'shelved', 'drums'] as const).slice(0, random.integer(0, 2))) {

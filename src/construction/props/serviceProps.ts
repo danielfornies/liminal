@@ -663,11 +663,55 @@ export const addWorkbench = (context: ChunkContext, placement: PropPlacement, le
     });
 
 /**
- * A laundry cart: a canvas bin on four casters, its linen heaped over the rim, half full, or empty and
- * waiting for the morning.
+ * A roll cage trolley: a steel base on four castors, mesh on three sides and a hinged bar across the open
+ * front, linen stacked in it to any height, a label holder on the side.
  */
-export const addLaundryCart = (context: ChunkContext, placement: PropPlacement): void =>
+const drawRollCage = (context: ChunkContext): void => {
+    const { mesh, random } = context;
+    const [hw, hd, top] = [0.4, 0.35, 1.7];
+    for (const x of [-hw + 0.05, hw - 0.05])
+        for (const z of [-hd + 0.05, hd - 0.05]) mesh.cylinder('rubber', [x, z], 0.04, [0, 0.1], { segments: 6 });
+    mesh.box('metalPaint', [-hw, 0.1, -hd], [hw, 0.15, hd]);
+    for (const [x, z] of [
+        [-hw, -hd],
+        [hw, -hd],
+        [-hw, hd],
+        [hw, hd],
+    ])
+        mesh.tube('metalDark', [x, 0.15, z], [x, top, z], 0.012, 5);
+    for (let rail = 0; rail < 6; rail++) {
+        const y = 0.45 + rail * 0.25;
+        mesh.tube('metalDark', [-hw, y, -hd], [hw, y, -hd], 0.005, 4);
+        for (const x of [-hw, hw]) mesh.tube('metalDark', [x, y, -hd], [x, y, hd], 0.005, 4);
+    }
+    for (const x of [-hw / 3, hw / 3]) mesh.tube('metalDark', [x, 0.15, -hd], [x, top, -hd], 0.005, 4);
+    for (const z of [-hd / 3, hd / 3])
+        for (const x of [-hw, hw]) mesh.tube('metalDark', [x, 0.15, z], [x, top, z], 0.005, 4);
+    mesh.tube('metalDark', [-hw, top, -hd], [hw, top, -hd], 0.012, 5);
+    for (const x of [-hw, hw]) mesh.tube('metalDark', [x, top, -hd], [x, top, hd], 0.012, 5);
+    mesh.tube('metalDark', [-hw, 0.9, hd], [hw, 0.9, hd], 0.01, 5);
+    const stack = random.pick([0.4, 0.8, 1.2, 1.5] as const);
+    mesh.roundedBox(
+        random.pick(['linen', 'plasticWhite', 'fabric', 'plasticBeige'] as const),
+        [-hw + 0.03, 0.15, -hd + 0.03],
+        [hw - 0.03, 0.15 + stack, hd - 0.03],
+        0.04,
+        1,
+    );
+    mesh.box('plasticWhite', [hw + 0.012, 1.4, -0.1], [hw + 0.02, 1.52, 0.1], ['w']);
+    context.addBoxCollider({ x0: -hw, z0: -hd, x1: hw, z1: hd });
+};
+
+/**
+ * A laundry cart: a canvas bin on four casters, its linen heaped over the rim, half full, or empty and
+ * waiting for the morning; or, as a `cage`, the roll cage trolley the linen travels in.
+ */
+export const addLaundryCart = (context: ChunkContext, placement: PropPlacement, form: 'bin' | 'cage' = 'bin'): void =>
     context.withFrame(placement, () => {
+        if (form === 'cage') {
+            drawRollCage(context);
+            return;
+        }
         const { mesh, random } = context;
         const [w, d] = [random.range(0.6, 0.8), random.range(0.45, 0.55)];
         const [hw, hd] = [w / 2, d / 2];
@@ -902,9 +946,45 @@ export const addPumpUnit = (context: ChunkContext, placement: PropPlacement): vo
         context.addBoxCollider({ x0: -0.62, z0: -0.32, x1: 0.78, z1: 0.32 });
     });
 
-/** A row of industrial washing machines side by side, `length` along x, round doors at +z, each cycle somewhere different. */
-export const addLaundryMachines = (context: ChunkContext, placement: PropPlacement, length: number): void =>
+/** A row of tumble dryers `length` along x, tall steel cabinets with a big round door each and a duct to the ceiling behind. */
+const drawTumbleDryers = (context: ChunkContext, length: number): void => {
+    const { mesh, random } = context;
+    const count = Math.max(1, Math.round(length / 1.1));
+    const width = length / count;
+    context.addEmitter('washer', [0, 1, 0]);
+    const body = random.pick(['metalPaint', 'plasticWhite', 'greyPaint'] as const);
+    for (let machine = 0; machine < count; machine++) {
+        const x = -length / 2 + (machine + 0.5) * width;
+        mesh.roundedBox(body, [x - width / 2 + 0.02, 0, -0.45], [x + width / 2 - 0.02, 1.85, 0.45], 0.02, 1);
+        mesh.torus('chrome', [x, 1.05, 0.46], 0.3, 0.035, { axis: 'z' });
+        mesh.cylinder(random.chance(0.2) ? 'metalDark' : 'glass', [x, 0.46], 0.27, [1.05 - 0.27, 1.05 + 0.27], {
+            segments: 14,
+            capped: false,
+        });
+        mesh.box('metalDark', [x - 0.25, 0.28, 0.45], [x + 0.25, 0.42, 0.462], ['n']);
+        mesh.box('screen', [x - 0.2, 1.62, 0.45], [x + 0.2, 1.74, 0.455], ['n']);
+        mesh.box('signalAmber', [x + 0.24, 1.66, 0.45], [x + 0.27, 1.7, 0.455]);
+        mesh.tube('metalDark', [x, 1.85, -0.35], [x, context.ceilingHeight, -0.35], 0.1, 8, true);
+        mesh.box('metalDark', [x - 0.12, 1.78, -0.45], [x + 0.12, 1.85, -0.3]);
+    }
+    context.addBoxCollider({ x0: -length / 2, z0: -0.45, x1: length / 2, z1: 0.47 });
+};
+
+/**
+ * A row of industrial washing machines side by side, `length` along x, round doors at +z, each cycle
+ * somewhere different; or, as `dryer`, the tall tumble dryers that stand across the aisle from them.
+ */
+export const addLaundryMachines = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    length: number,
+    kind: 'washer' | 'dryer' = 'washer',
+): void =>
     context.withFrame(placement, () => {
+        if (kind === 'dryer') {
+            drawTumbleDryers(context, length);
+            return;
+        }
         const { mesh, random } = context;
         const count = Math.max(1, Math.round(length / 0.85));
         const width = length / count;
@@ -1168,4 +1248,82 @@ export const addShoeCubbies = (context: ChunkContext, placement: PropPlacement, 
                 }
         mesh.box('woodPanel', [-half, 0, 0], [half, 0.1, 0.32], ['bottom']);
         context.addBoxCollider({ x0: -half, z0: -0.02, x1: half, z1: 0.34 });
+    });
+
+/**
+ * A crash rail `length` long along a corridor wall, its back at -z: a pale rail at trolley height on
+ * aluminium brackets and a steel kick plate under it. Nothing stops a body, being a hand's width deep.
+ */
+export const addCrashRail = (context: ChunkContext, placement: PropPlacement, length: number): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const half = length / 2;
+        const rail = random.pick(['plasticWhite', 'plasticBeige', 'plasticWhite', 'fairCream'] as const);
+        mesh.roundedBox(rail, [-half, 0.8, 0.005], [half, 0.98, 0.075], 0.02, 1);
+        mesh.box('chrome', [-half, 0.78, 0.005], [half, 0.8, 0.08]);
+        mesh.box('chrome', [-half, 0.98, 0.005], [half, 1.0, 0.08]);
+        mesh.box('chrome', [-half, 0, 0.003], [half, 0.3, 0.009]);
+        for (let post = 0; post <= Math.max(1, Math.round(length / 1.2)); post++) {
+            const x = -half + (post * length) / Math.max(1, Math.round(length / 1.2));
+            mesh.box('chrome', [x - 0.02, 0.84, 0.0], [x + 0.02, 0.94, 0.012]);
+        }
+    });
+
+/**
+ * The fittings of a doorway in a service corridor, centred on its opening `width` wide and facing +z: a
+ * steel angle guard up each jamb, so trolleys glance off the plaster, and a plate over the lintel, white on
+ * red or on the staff green.
+ */
+export const addDoorSurround = (context: ChunkContext, placement: PropPlacement, width = 1): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const half = width / 2;
+        for (const side of [-1, 1]) {
+            mesh.box('chrome', [side * half, 0, 0.003], [side * (half + 0.06), 1.5, 0.008]);
+            mesh.box('chrome', [side * half, 0, -0.07], [side * (half + 0.005), 1.5, 0.003]);
+        }
+        const plate = random.weighted({ signalRed: 1, signalGreen: 1.4, plasticWhite: 1, darkPaint: 0.8 });
+        mesh.box(plate, [-0.2, 2.2, 0.003], [0.2, 2.34, 0.014], ['n']);
+        mesh.box(plate === 'plasticWhite' ? 'darkPaint' : 'plasticWhite', [-0.14, 2.25, 0.014], [0.14, 2.29, 0.016]);
+    });
+
+const safetyColours = ['paintYellow', 'signalRed', 'fairBlue', 'signalGreen'] as const;
+
+/**
+ * A row of `count` safety signs on a wall, facing +z: a yellow warning triangle, a red prohibition, a blue
+ * instruction, a green way out. The first of them is always the warning.
+ */
+export const addSafetySigns = (context: ChunkContext, placement: PropPlacement, count = 3): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        for (let sign = 0; sign < count; sign++) {
+            const x = (sign - (count - 1) / 2) * 0.34;
+            const colour = sign === 0 ? 'paintYellow' : random.pick(safetyColours);
+            mesh.box('plasticWhite', [x - 0.15, 1.45, 0], [x + 0.15, 1.85, 0.008], ['n']);
+            mesh.box(colour, [x - 0.13, 1.5, 0.008], [x + 0.13, 1.8, 0.011], ['n']);
+            mesh.box('darkPaint', [x - 0.025, 1.58, 0.011], [x + 0.025, 1.72, 0.013], ['n']);
+            mesh.box('darkPaint', [x - 0.025, 1.53, 0.011], [x + 0.025, 1.56, 0.013], ['n']);
+        }
+    });
+
+/**
+ * A clocking-in station on a wall, facing +z: a grey time recorder with its slot and a lit window, and a
+ * rack of cards in pigeonholes below, most with a card in them.
+ */
+export const addTimeClock = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        mesh.box('greyPaint', [-0.17, 1.3, 0], [0.17, 1.7, 0.14], ['n']);
+        mesh.box('screen', [-0.12, 1.55, 0.14], [0.12, 1.65, 0.145], ['n']);
+        mesh.box('metalDark', [-0.08, 1.42, 0.14], [0.08, 1.46, 0.148]);
+        mesh.box('signalGreen', [0.1, 1.34, 0.14], [0.13, 1.37, 0.145]);
+        mesh.box('plasticBeige', [-0.3, 0.9, 0], [0.3, 1.2, 0.04], ['n']);
+        for (let row = 0; row < 2; row++)
+            for (let slot = 0; slot < 6; slot++) {
+                const [x, y] = [-0.26 + slot * 0.09, 0.93 + row * 0.14];
+                mesh.box('metalDark', [x, y, 0.04], [x + 0.08, y + 0.12, 0.06], ['n']);
+                if (random.chance(0.6))
+                    mesh.box('cardboard', [x + 0.01, y + 0.02, 0.06], [x + 0.07, y + 0.13, 0.065], ['n']);
+            }
+        context.addBoxCollider({ x0: -0.3, z0: 0, x1: 0.3, z1: 0.14 }, { bottom: 0.9, top: 1.7 });
     });
