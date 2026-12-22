@@ -2,6 +2,15 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026, 17:42
+
+- Heaven is now reached in one great climb from the ground: a round tower stands in the flower hills, a stair winding up inside its wall to ways hung high above the clouds. Long straight slides take you back down
+- The ways above the clouds and over hell on earth run on in long lines, no longer a maze, with hardly a dead end, and stairs keep out of your way
+- Most of those ways are now glossy, see-through glass, in clear, rose, amber or violet, and in ruby or smoke over hell
+- The clouds heap low in one place and tower in the next, change shape as they drift, and sometimes roll right over the way you are on. The red aurora over hell folds and shimmers in two sheets
+- The rails and the air there are full of dreams: melted clocks, hands, owls and eyes, whales and jellyfish drifting by, doors of light, houses upside down. Over hell, cages, claws and falling figures
+- The new layout of the ways comes with worlds you begin from now on. A world already begun keeps the ways it had
+
 ## 22 December 2026, 17:35
 
 - Walking off the edge of a pool is now a small hop: you splash in, sink more slowly through the water, and your knees give as your feet find the floor
