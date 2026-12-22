@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026, 06:04
+
+- Mirrors show the room they hang in, softly and a beat late, as in a dream, and never the one looking into them: over hotel basins, on walls and stands, in the club's toilets and its mirror maze, and bent out of shape in the fair's hall of mirrors
+
 ## 22 December 2026
 
 - The arcade is laid out as real game centres are: crane games in a rank, change machines, medal pushers, bowling lanes in pairs with settees and scoring screens, pachinko islands with boxes of balls, food stalls under lit menus and karaoke booths in back-to-back ranks
