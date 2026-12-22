@@ -793,12 +793,18 @@ const giantHandSolid = (gesture: HandGesture, pitch: number): Solid => {
 
 /**
  * A hand `height` metres tall rising out of the floor at the wrist: reaching up, clutching at nothing,
- * pointing, or held out palm up with something small left on it.
+ * pointing, or held out palm up with something small left on it. One `adrift` hangs in the air, breaking no floor.
  */
 export const addGiantHand = (
     context: ChunkContext,
     placement: PropPlacement,
-    options: { height: number; material: MaterialKey; gesture: HandGesture; holding?: 'chair' | 'sphere' | 'house' },
+    options: {
+        height: number;
+        material: MaterialKey;
+        gesture: HandGesture;
+        holding?: 'chair' | 'sphere' | 'house';
+        adrift?: true;
+    },
 ): void => {
     context.withFrame(placement, () => {
         const { mesh } = context;
@@ -823,6 +829,8 @@ export const addGiantHand = (
         });
         context.addCircleCollider([0, 0], 0.2 * s);
     });
+    if (options.adrift) return;
+
     const s = options.height / 1.3;
     addFloorBreach(context, placement, {
         radii: [0.16 * s, 0.16 * s],

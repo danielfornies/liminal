@@ -11,6 +11,7 @@ the save, physics, doors and unease.
 | `journey.ts` | The shape of each world as one long walk |
 | `curated/` | The curated world, made by hand: its acts, their rooms and the edges between them, and its exit (`?world=curated`) |
 | `presets.ts`, `dreamSteps.ts` | The kinds of dream a world can be, chosen on the title card (`?preset=`), and the places of a custom dream (`?dream=`) |
+| `skyLines.ts` | How the ways over the clouds run on in lines from room to room, how high they hang and how they are climbed to |
 | `transitions.ts` | How two zones meet |
 | `elevation.ts` | How the world rises and falls |
 | `finishes.ts` | Which of its zone's finishes a wing is done out in |
@@ -154,6 +155,13 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   room is built from its zone's rarer rooms (the rarer, the likelier) that leave floor for something strange
   (`holdsOddities`), and always holds an oddity, two where they fit. Half the
   time it is a glimpse of a theme from further on, or, past the last family, the white-tiled dream.
+- **Lines over the clouds.** From edition 5 on, the ways above the clouds and hell on earth are no maze
+  (`skyLines.ts`, `skyLine` in `world/WorldLayout.ts`):
+  - Each room opens on the neighbour that leads furthest on and on the one that leads furthest back, or on one
+    to its side where it has only one of these. So the ways run side by side in long lines, a bridge between two
+    now and then (`bridgeOdds`), and hardly any comes to a dead end. No blind way hangs off them.
+  - They hang `altitude` metres over their own level. Where they meet open land, a room stands on it at the foot
+    of the sky, level with the ground, and climbs `lift` metres in one go to a single room beyond (`isAscent`).
 - **Families chosen as walked.** From edition 4 on, each family after the first is chosen as the player
   nears it, by how the dream has been walked (§ The dreamer, The way ahead).
 - **The way through.** When a world is first played, the layout finds every room of the band within reach
@@ -400,7 +408,8 @@ does not. Where the way on is not known, or does not run along what the arrow is
 shows a plain mark in its place.
 
 - The layout finds the side each room of the journey is left by (`onwardFrom` in `world/WorldLayout.ts`): the
-  first step of the shortest way through the rooms ahead to one further along the band, or to the exit. The
+  first step of the shortest way through the rooms ahead to one further along the band that itself leads on, or
+  to the exit, and never back against an arrow already kept. The
   room keeps it in its record (`onward`), so an arrow never turns once it is seen. Dead ends lead nowhere on,
   and have none, nor has a preview of one room.
 - On a room's floors and signs, ask `wayAlong` (`construction/elements/wayOn.ts`). On its walls, ask `wayOn`

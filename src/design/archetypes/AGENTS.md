@@ -227,28 +227,38 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
   - The white arches stand astride the paths with flowers spilling through. The sunflower field is
     sunflowers in rows taller than a head.
   - At the rainbow's foot, a rainbow comes down into the field over a lamp of soft light.
-- **Above the Clouds** (`skyway.ts`, zone `skyway`, family `heaven`): the floor gives way, and white stone
-  ways on railed slabs cross the air high over a sea of cloud. **There are no right angles and no mazes**: a
-  way runs long and straight, or sweeps in a long curve, from opening to opening.
+- **Above the Clouds** (`skyway.ts`, zone `skyway`, family `heaven`): the floor gives way, and railed ways of
+  glass and white stone cross the air very high over the land. **There are no right angles and no mazes**: a
+  way runs long and straight, or sweeps in a long curve, from opening to opening, and the rooms join in long
+  lines (`design/skyLines.ts`, see `design/AGENTS.md` § The journey).
   - Two ends make one way (`wayAcross`). Three or more meet on a round terrace (`hubRadius`). Where a
     neighbour is skyway too, the crossing follows a slow swing in the world shared by its whole row of rooms
     (`swing`), so a way runs on through many rooms as one long curve.
   - The ways are one distance field, and one slab is traced round it and railed along its sides
-    (`traceField` in `construction/elements/sweep.ts`). A cloud walk is paved in glass a third of the time
-    (`glass`, the `skyGlass` material), in panes with white joints across the way (`addPaneJoints`), its
-    terrace still of stone. The glass shines more as the look glances (`GlassSpec.reflection`). Half of its
-    edges to its own kind stay unjoined, so its ways run on in lines rather than branching at every room.
-  - **A climb is a straight stair with a straight slide beside it** (`addSlide`), the slide for coming back
-    down. A long one slants across the room to fit (`tilts`), its foot kept clear of the borders. A spiral
-    winds up only where no straight stair fits.
-  - The land falls away 200 m under the skyway, from the edge of the flower hills to a chunk in (`aloft` on the
-    zone, `buildLandBelow` in `construction/shell.ts`). Out of reach of what is drawn, the hills and mountains
-    below are marched in the frame (`rendering/landBelow.ts`), under a sea of cloud with flat bases at the
-    height of the hills (`rendering/CloudSea.ts`). The skyway climbs steadily, a storey a chunk from the hills,
-    so its ways pass under the sea, up through it and out over it.
-  - The cloud walk is the plain way, with lamps of soft light by the rail, or on its terrace with a bench.
-  - The stair into the sky climbs to its raised openings. With none to reach, it is a stairway to heaven: a
-    long straight stair from a round terrace across the room, up to a landing in the sky and a gate of light.
+    (`traceField` in `construction/elements/sweep.ts`). A line of the field that lies exactly on the tracing
+    grid breaks the outline, so keep cuts off it.
+  - Most ways are paved in glossy glass (`glass.odds`), in panes with gilt joints (`addPaneJoints`). Its colour
+    holds for a stretch of rooms (`glassTints`): clear, rose, amber or violet, and ruby or smoke in hell on earth.
+  - **They are climbed to from the ground in one great climb** at the foot of the sky (`skyFoot`), wherever a
+    room over the clouds lies beside open land. The hill carries on under it (`standsOnLand`), and in the
+    middle stands a round tower 36 m high or more (`planAscent`, `construction/elements/roundTower.ts`), a
+    stair winding up against the inside of its wall round a thread of light. From its head, straight slides fall
+    side after side round the tower, back down to the hill, leaving room under them for every way in
+    (`ascentCorners`).
+  - **Between the ways, a climb is a straight stair with a straight slide beside it** (`addSlide`). A long one
+    slants across the room to fit (`tilts`), its foot kept clear of the borders and facing the way that comes to
+    it. A round tower stands in the air only where no straight stair fits (`towersTo`).
+  - The land falls away 200 m under the skyway, from the foot of the sky to a chunk in (`aloft` on the zone,
+    `buildLandBelow` in `construction/shell.ts`). Out of reach of what is drawn, the hills and mountains below
+    are marched in the frame (`rendering/landBelow.ts`), under a sea of cloud whose loose banks drift over the
+    ways at times (`rendering/CloudSea.ts`).
+  - **The rails and the air are dreamt** (`dreamRound`), on a stream of its own. Along a stretch of rail hang
+    melted clocks, gripping hands, owls, eyes, candles or keepsakes (`props/railDreams.ts`). Out of reach in the
+    air drift a whale, a shoal, jellyfish, a door of light, a swing, rows of chairs, an upside-down house
+    (`props/adriftDreams.ts`), kept clear of every way and climb. Neither can be touched
+    (`ChunkContext.outOfReach`).
+  - The cloud walk is the plain way, with lamps of soft light by the rail, or on its terrace with a bench. The
+    stair into the sky climbs to its raised openings, and is built only where there is one.
   - The island in the sky is a round lawn in flower on a cone of rock, with a tree in blossom on it. The
     gate in the clouds is a white arch across the round terrace, facing the first way in, under a rainbow.
 - **Hell on Earth** (zone `fallenSky`, in `skyway.ts`, family `underworld`, a pocket of `heaven`): the ways
@@ -256,13 +266,16 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
   (`fallen` in `world/zoneMap.ts`), and its mood stays menacing. Because the underworld holds it too, heaven
   and the underworld are kin, so a dreamer who leans dark is led on from heaven down into hell.
   - Its rooms are the skyway's own, built again in its zone: the path above the storm (`fallenWalk`), the
-    stair into the red sky (`fallenStair`) and the gate over the storm (`fallenGate`), with no rainbow.
+    stair into the red sky (`fallenStair`), its foot on the land (`fallenFoot`) and the gate over the storm
+    (`fallenGate`), with no rainbow. Where a way meets a place it cannot open onto, the wall is a black cliff.
+  - Its rails and air are dreamt darker: more hands and eyes, cages on chains, falling figures, people turned
+    away, claws and ribs.
   - Its lamps and gates burn the red of blood (`skyGlows`, `bloodGlow`). Over it hangs a blood-red aurora
     (`Atmosphere.aurora`), and a storm is nearly always rolling in the cloud below, flashing through the sea
     of cloud, its thunder coming from under your feet.
-  - Where hell lies storeys below, a way may end at the slide into hell (`hellChute`): one unbroken
-    corkscrew slide down round a black column, from 13.5 m to 90 m into the earth, to a terrace at the door
-    to hell. A stair winds up inside the column, so the way back is on foot.
+  - Where hell lies storeys below, a way may end at the slide into hell (`hellChute`): straight slides, their
+    rims lit red, fall side after side round a hollow black tower, from 13.5 m to 90 m into the earth, to a
+    floor at the door to hell. A stair winds up inside the tower, so the way back is on foot.
 - **Catacombs** (`catacombs.ts`, `catacombHalls.ts`, families `sacred` and `underworld`): low galleries cut in
   soft rock under the church, sinking a storey for every room in, lit by candles that are mostly out.
   - Burial galleries are cut as the Romans cut them (`catacombGalleries.ts`): passages about a metre and a
@@ -620,7 +633,8 @@ corridor and the catacombs' burial passage.
     - the megastructure's **stair canyon** and the spa's **balcony baths**;
     - the caves' **rockfall** and hell's **slag fall**;
     - the cathedral's **bell tower** and the golden spires' **spire stair**;
-    - the **stair into the sky** above the clouds;
+    - the **stair into the sky** above the clouds, and the **foot of the sky**, which alone climbs further than
+      `maximumRise` (`skyLineConfig.ascent`);
     - the gallery's **museum atrium**;
     - outdoors, **terraces** against a retaining wall.
 

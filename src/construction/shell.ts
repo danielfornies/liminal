@@ -1,6 +1,6 @@
 import { landHeight } from '../design/elevation';
+import { standsOnLand } from '../design/skyLines';
 import { worldConfig } from '../design/worldConfig';
-import { zones } from '../design/zones';
 import type { MaterialKey } from '../materials/materialCatalog';
 import { clamp, smoothstep } from '../shared/math';
 import { recordOf } from '../shared/objects';
@@ -318,16 +318,49 @@ const buildFringes = (mesh: MeshBatcher, terrain: TerrainShape, grid: GroundGrid
 
 /**
  * How far the land under a chunk in the air (`ZoneDefinition.aloft`) falls away below where it would lie at
- * `point`: none at a side shared with a place on the ground, all of the zone's `depth` a chunk in from it.
+ * `point`: none under a room that stands on the land itself, nor at a side shared with one, all of the zone's
+ * `depth` a chunk in from it.
  */
 const fallAt = (info: ChunkInfo, depth: number, [x, z]: Vec2): number => {
+    if (standsOnLand(info.record)) return 0;
+
     const size = worldConfig.chunkSize;
     const toSide = { n: z, s: size - z, w: x, e: size - x } as const;
     const nearest = Math.min(
         size,
-        ...sides.filter((side) => !zones[info.edges[side].neighbor.zone].aloft).map((side) => toSide[side]),
+        ...sides.filter((side) => standsOnLand(info.edges[side].neighbor)).map((side) => toSide[side]),
     );
     return depth * smoothstep(0, size, nearest);
+};
+
+/** The height over its floor of the land under a chunk in the air, at a point of it, never nearer than `clearance`. */
+export const landBelowAt = (info: ChunkInfo, depth: number, [x, z]: Vec2, clearance: number): number => {
+    const size = worldConfig.chunkSize;
+    const { x: ox, z: oz } = info.coordinates;
+    const land = landHeight(info.worldSeed, [ox * size + x, oz * size + z]) - fallAt(info, depth, [x, z]);
+    return Math.min(land - info.elevation, -clearance);
+};
+
+/** How far down the banks at the edges of the land a room stands on go. */
+const landBankMeters = 5;
+
+/** Banks down the sides of the land under a room at the foot of the sky, wherever the land beside it lies lower. */
+const buildLandBanks = (
+    mesh: MeshBatcher,
+    land: MaterialKey,
+    at: (x: number, z: number) => Vec3,
+    cellMeters: number,
+): void => {
+    const size = worldConfig.chunkSize;
+    const down = ([x, y, z]: Vec3): Vec3 => [x, y - landBankMeters, z];
+    for (let along = 0; along < size; along += cellMeters)
+        for (const [a, b, normal] of [
+            [at(along, 0), at(along + cellMeters, 0), [0, 0, -1]],
+            [at(along, size), at(along + cellMeters, size), [0, 0, 1]],
+            [at(0, along), at(0, along + cellMeters), [-1, 0, 0]],
+            [at(size, along), at(size, along + cellMeters), [1, 0, 0]],
+        ] as [Vec3, Vec3, Vec3][])
+            mesh.quad(land, [a, b, down(b), down(a)], normal);
 };
 
 /**
@@ -339,11 +372,7 @@ export const buildLandBelow = (mesh: MeshBatcher, info: ChunkInfo, cellMeters: n
     const { aloft } = info.zone;
     if (!aloft) return;
     const size = worldConfig.chunkSize;
-    const [ox, oz] = [info.coordinates.x * size, info.coordinates.z * size];
-    const at = (x: number, z: number): Vec3 => {
-        const land = landHeight(info.worldSeed, [ox + x, oz + z]) - fallAt(info, aloft.depth, [x, z]);
-        return [x, Math.min(land - info.elevation, -clearance), z];
-    };
+    const at = (x: number, z: number): Vec3 => [x, landBelowAt(info, aloft.depth, [x, z], clearance), z];
     const up: Vec3 = [0, 1, 0];
     for (let x = 0; x < size; x += cellMeters)
         for (let z = 0; z < size; z += cellMeters) {
@@ -363,6 +392,7 @@ export const buildLandBelow = (mesh: MeshBatcher, info: ChunkInfo, cellMeters: n
 
             mesh.smoothQuad(aloft.land, corners, [up, up, up, up]);
         }
+    if (standsOnLand(info.record)) buildLandBanks(mesh, aloft.land, at, cellMeters);
 };
 
 /**

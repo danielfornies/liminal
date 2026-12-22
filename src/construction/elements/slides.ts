@@ -22,6 +22,9 @@ export type SlideOptions = {
 /** How thick a slide's bed is, how thick its walls, and how high they stand over the bed. */
 const slideBuild = { bed: 0.14, wall: 0.08, rim: 0.42 } as const;
 
+/** How long each stretch of a slide's walls is that stops a body as one. */
+const colliderStretch = 1;
+
 const subtract = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 
 const normalOf = (a: Vec3, b: Vec3, c: Vec3): Vec3 => {
@@ -29,6 +32,27 @@ const normalOf = (a: Vec3, b: Vec3, c: Vec3): Vec3 => {
     const n: Vec3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
     const length = Math.hypot(...n) || 1;
     return [n[0] / length, n[1] / length, n[2] / length];
+};
+
+/**
+ * Stops a body along a slide's wall, in short stretches each no taller than its own fall, so a way may cross
+ * over or under a long slide.
+ */
+const addRimCollider = (
+    context: ChunkContext,
+    pointAt: (along: number) => Vec2,
+    length: number,
+    heightAt: (along: number) => number,
+): void => {
+    const { bed, wall, rim } = slideBuild;
+    const stretches = Math.max(1, Math.ceil(length / colliderStretch));
+    for (let index = 0; index < stretches; index++) {
+        const [a, b] = [(length * index) / stretches, (length * (index + 1)) / stretches];
+        context.addSegmentCollider(pointAt(a), pointAt(b), wall / 2, {
+            bottom: Math.min(heightAt(a), heightAt(b)) - bed,
+            top: Math.max(heightAt(a), heightAt(b)) + rim,
+        });
+    }
 };
 
 /**
@@ -87,52 +111,7 @@ export const addSlide = (context: ChunkContext, options: SlideOptions): void => 
                 scaled(ahead, facing),
             );
         const line = (along: number) => polar(polar(top, heading, along), across, sign * (half + wall / 2));
-        context.addSegmentCollider(line(0), line(length), wall / 2, {
-            bottom: Math.min(from, to) - 1,
-            top: Math.max(from, to) + rim,
-        });
+        addRimCollider(context, line, length, (along) => at(along, 0, 0)[1]);
     }
     context.addSlideFloor([at(0, half, 0), at(length, half, 0), at(length, -half, 0), at(0, -half, 0)]);
-};
-
-export type CorkscrewOptions = Omit<SlideOptions, 'top' | 'heading' | 'length' | 'from' | 'to'> & {
-    /** The middle the slide winds round, and how far out its bed's middle runs. */
-    center: Vec2;
-    radius: number;
-    /** Where round the middle its top lies, as an angle on the floor plane, and how far round it winds to its foot. */
-    start: number;
-    sweep: number;
-    /** Its bed's height `around` radians round from its top, falling all the way. */
-    heightAt: (around: number) => number;
-};
-
-/** The angle a corkscrew slide turns through from one straight length of its bed to the next. */
-const corkscrewStep = Math.PI / 12;
-
-/**
- * A slide winding down round `center`, as far round as `sweep`, made of short straight slides end to end
- * (see {@link addSlide}), so whoever steps on at its top is carried round and round and down to its foot.
- * A positive `sweep` winds the way the angle grows. Returns where its foot is, and the way it runs off there.
- */
-export const addCorkscrewSlide = (
-    context: ChunkContext,
-    options: CorkscrewOptions,
-): { foot: Vec2; heading: number } => {
-    const { center, radius, start, sweep, heightAt, ...slide } = options;
-    const pieces = Math.max(1, Math.ceil(Math.abs(sweep) / corkscrewStep));
-    const pointAt = (index: number): Vec2 => polar(center, start + (sweep * index) / pieces, radius);
-    let heading = 0;
-    for (let index = 0; index < pieces; index++) {
-        const [from, to] = [pointAt(index), pointAt(index + 1)];
-        heading = Math.atan2(to[1] - from[1], to[0] - from[0]);
-        addSlide(context, {
-            ...slide,
-            top: from,
-            heading,
-            length: Math.hypot(to[0] - from[0], to[1] - from[1]),
-            from: heightAt((sweep * index) / pieces),
-            to: heightAt((sweep * (index + 1)) / pieces),
-        });
-    }
-    return { foot: pointAt(pieces), heading };
 };

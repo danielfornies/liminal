@@ -3,30 +3,39 @@ import { openSpanOf } from '../../construction/edgeFrame';
 import { type Descent, shaftDescent } from '../../construction/elements/descent';
 import { type RaisedOpening, raisedOpenings, wallFrame } from '../../construction/elements/levels';
 import { addPathGuard, addSlab, arcPath, type GuardOptions, polar } from '../../construction/elements/organic';
-import { addCorkscrewSlide, addSlide, type SlideOptions } from '../../construction/elements/slides';
+import {
+    addRoundTower,
+    type TowerSize,
+    towerReach,
+    towerSizes,
+    towerWalkingLine,
+} from '../../construction/elements/roundTower';
+import { addSlide, type SlideOptions } from '../../construction/elements/slides';
 import { addFlight, addSpiralStair, type FlightOptions, flightLength } from '../../construction/elements/stairs';
 import { traceField, type WayField, wallNormal } from '../../construction/elements/sweep';
 import { signedArea } from '../../construction/MeshBatcher';
+import { type Adrift, type AdriftPlace, addAdrift, pickAdrift } from '../../construction/props/adriftDreams';
 import { addGrassTuft } from '../../construction/props/groundCover';
 import {
     addArchway,
-    addGateOfLight,
     addOrbLamp,
     addRainbow,
     addWhiteBench,
     type SkyGlow,
     skyGlows,
 } from '../../construction/props/heavenProps';
+import { addRailDream, type RailDream, type RailSpot, railDreams } from '../../construction/props/railDreams';
 import { addBlossomTree } from '../../construction/props/sacredProps';
-import { buildLandBelow } from '../../construction/shell';
+import { buildLandBelow, landBelowAt } from '../../construction/shell';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { boundsOf, closestOnSegment, distanceBetween, pointInPolygon } from '../../shared/geometry';
 import { clamp } from '../../shared/math';
-import { hash, valueNoise } from '../../shared/random';
+import { hash, SeededRandom, valueNoise } from '../../shared/random';
 import { expandRect, rectAround, rectContains, rectsOverlap } from '../../shared/rect';
 import type { QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
-import { type Side, sides, type ZoneId } from '../../types/world';
+import { type Side, sides } from '../../types/world';
+import { isSkyway, standsOnLand } from '../skyLines';
 import { type StairLook, stairLookFor } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
@@ -41,32 +50,33 @@ import { crossingOf, turnsToward } from './recipes';
  * (`fallenSky`) is built of the same ways under a dark sky, its lamps and gates burning red.
  */
 
-/** Whether a zone is one of the ways over the clouds, fair or fallen into hell on earth. */
-const isSkyway = (zone: ZoneId): boolean => zone === 'skyway' || zone === 'fallenSky';
-
 /** Whether the room is of hell on earth. */
 const fallen = (context: ChunkContext): boolean => context.info.record.zone === 'fallenSky';
 
 /** The glow of the room's lamps and gates: warm over the fair ways, blood red over the fallen. */
 const glowOf = (context: ChunkContext): SkyGlow => (fallen(context) ? skyGlows.fallen : skyGlows.fair);
 
+/** The colour of the room's glass, one for a stretch of rooms at a time. */
+const glassOf = (context: ChunkContext): MaterialKey => {
+    const { worldSeed, coordinates } = context.info;
+    const tints = glassTints[fallen(context) ? 'fallen' : 'fair'];
+    const [x, z] = [coordinates.x, coordinates.z].map((value) => Math.floor(value / glassTints.stretch));
+    return tints[hash(worldSeed, 'sky glass', x, z) % tints.length];
+};
+
 /** Half the width of a way over the clouds. */
 const wayHalf = 1.1;
-/** The spiral stairs': the radius of their pole, and the width of their steps. */
-const pole = 0.3;
+/** How wide the straight stairs are. */
 const stairWidth = 1.5;
-const spiralReach = pole + stairWidth;
-/** The radius the spirals are walked round, along the middle of their steps. */
-const walkingLine = pole + stairWidth / 2;
-/** The ring of terrace round a spiral, walked round to its foot. */
+/** The ring of terrace round a tower, walked round to its door. */
 const padRing = 1.2;
-/** The least a spiral climbs in each turn, so the turn above clears a head. */
-const risePerTurn = 2.7;
 /** The round terrace where three ways or more meet, unless the room asks for a larger one. */
 const hubRadius = 2.2;
 /** How far past a mouth a way's line runs on, so it crosses the border square. */
 const runOn = 1.2;
 const landStep = 2;
+/** The least the land lies under the ways. */
+const landClearance = 0.6;
 const slabThickness = 0.5;
 /**
  * How far the ways swing from side to side of the rooms they run through, and over what length a swing
@@ -82,12 +92,21 @@ const footRoom = 2.6;
 /** The slide beside each straight stair: the width of its bed, and the gap between it and the stair. */
 const slide = { width: 0.9, gap: 0.16, wall: 0.08 } as const;
 /**
- * The odds that a plain way over the clouds is floored with glass, how thick the glass is, how long each pane
- * runs along the way and how wide the white joint between two panes is.
+ * The foot of the sky: the odds that it is climbed by a round tower where a straight stair would fit too, the
+ * furthest and least far the slide down from the tower's bridge runs, and the flowers on the land round it.
  */
-const glass = { odds: 0.35, thickness: 0.12, paneMeters: 1.6, jointWidth: 0.06 } as const;
-/** How high the stairway to heaven may climb, and how deep its landing at the top is. */
-const stairway = { highest: 12, landing: 2.2 } as const;
+const foot = { towerOdds: 0.7, slideRun: [11, 7], tufts: 260, trees: [1, 3], footing: 1.5 } as const;
+/**
+ * The odds that the ways of a room are floored with glass, and that its terrace is too; how thick the glass is,
+ * how long each pane runs along the way and how wide the gilt joint between two panes is.
+ */
+const glass = { odds: 0.85, terraceOdds: 0.4, thickness: 0.12, paneMeters: 1.6, jointWidth: 0.05 } as const;
+/** The glass of the ways, fair and fallen; and how many rooms across a stretch of one colour is. */
+const glassTints = {
+    fair: ['skyGlass', 'skyGlassRose', 'skyGlassAmber', 'skyGlassViolet'],
+    fallen: ['skyGlassRuby', 'skyGlassSmoke'],
+    stretch: 4,
+} as const;
 /** How much headroom over a way lets it pass under a stair. */
 const headroom = 2.5;
 
@@ -108,25 +127,35 @@ type Ribbon = { path: Vec2[]; halves: Vec2; cuts: { point: Vec2; heading: number
 
 /**
  * A way up from the floor: a straight stair from a way's end, the floor it stands on too low to walk under
- * (`ground`); or, where a climb is too tall for a straight stair to fit, a spiral standing on a round
- * terrace, its bridge high in the air (`aloft`).
+ * (`ground`), all it takes with its slide and landing its `span`; or, where a climb is too tall for a straight stair to fit, a round tower standing on a
+ * terrace, its bridge high in the air (`aloft`) `half` either side of a line `along` the wall, the tower standing on
+ * the `hand` side of it.
  */
 type Climb =
-    | { kind: 'flight'; end: WayEnd; ground: Rect; build: () => void }
-    | { kind: 'spiral'; center: Vec2; aloft: Rect; build: () => void };
+    | { kind: 'flight'; end: WayEnd; ground: Rect; span: Rect; build: () => void }
+    | {
+          kind: 'tower';
+          center: Vec2;
+          reach: number;
+          aloft: Rect;
+          bridge: { along: number; half: number; hand: number };
+          build: () => void;
+      };
 
-type Spiral = Extract<Climb, { kind: 'spiral' }>;
+type Tower = Extract<Climb, { kind: 'tower' }>;
 type Flight = Extract<Climb, { kind: 'flight' }>;
 
 /** A room's ways over the clouds: where they meet, if anywhere, its ways, its climbs and what stands on it. */
 type Ways = { hub?: Disc; ribbons: Ribbon[]; climbs: Climb[]; look: StairLook; spots: Rect[] };
 
+/** A room's ways once laid: how far any point is from their floor, their railed sides, and where those rails are open. */
+type LaidWays = Ways & { field: WayField; sides: Vec2[][]; gaps: Rect[]; hasChute: boolean };
+
 /**
- * What a room over the clouds asks of its ways: a round terrace that large, a stairway up into the sky
- * (`heavenward`), whether they are floored with glass, and a slide winding down from the terrace into hell
- * (`chute`).
+ * What a room over the clouds asks of its ways: a round terrace that large, and slides down from the
+ * terrace into hell (`chute`), or to stand on the land at the `foot` of the sky, climbed by a tower.
  */
-type WayOptions = { hub?: number; heavenward?: true; glass?: true; chute?: true };
+type WayOptions = { hub?: number; chute?: true; foot?: true };
 
 /** The way out of the room at `side`, as an angle on the floor plane. */
 const outwardOf = (side: Side): number => wallFrame(side).heading + Math.PI;
@@ -267,7 +296,13 @@ const addStairAndSlide = (
         right: look.guard,
         finish: look.finish,
     });
-    addSlide(context, { ...chute, to: 0.02, width: slide.width, material: 'heavenWhite' });
+    addSlide(context, {
+        ...chute,
+        to: 0.02,
+        width: slide.width,
+        material: glassOf(context),
+        sideMaterial: 'heavenWhite',
+    });
 };
 
 /** How far up from its foot a straight stair `length` long rising `rise` is too low to walk under. */
@@ -278,6 +313,14 @@ const tilts = [0, 0.4, -0.4, 0.7, -0.7] as const;
 
 /** How far a slanting stair's foot room keeps from every border, so a way can swing round into it. */
 const slantedFootClear = 2.5;
+
+/** The ways a straight stair may be set at one tilt, best first: its treads, its slide's side, and what its foot's way faces. */
+const placings = (preferred: number) =>
+    treads.flatMap((tread) =>
+        [preferred, -preferred].flatMap((hand) =>
+            (['stair', 'both'] as const).map((faces) => [tread, hand, faces] as const),
+        ),
+    );
 
 /**
  * A straight stair up to `opening` from the room, a straight slide beside it coming back down, and a landing
@@ -291,202 +334,201 @@ const flightTo = (context: ChunkContext, opening: RaisedOpening, look: StairLook
     const preferred = along < size / 2 ? 1 : -1;
     const top = frame.point(along, landingDepth);
     for (const tilt of tilts)
-        for (const tread of treads)
-            for (const hand of [preferred, -preferred]) {
-                const down = frame.heading + tilt;
-                const length = flightLength(opening.level, tread);
-                const at = (across: number, on: number): Vec2 =>
-                    polar(polar(top, frame.alongAngle + tilt, across), down, on);
-                const { slideAlong, span } = lanesOf(0, hand);
-                const corners = [at(span[0], 0), at(span[1], 0), at(span[0], length), at(span[1], length)];
-                const middle = (span[0] + span[1]) / 2;
-                if (
-                    !insideChunk(context, corners, 0.3) ||
-                    !insideChunk(context, [at(middle, length + footRoom)], tilt === 0 ? 0.4 : slantedFootClear)
-                )
-                    continue;
-                // The landing reaches back to the border at least as wide as the way that meets it there.
-                const border = (across: number): Vec2 => frame.point(across, -worldConfig.wallHalfThickness);
-                const reach = [
-                    Math.min(along + span[0] * Math.cos(tilt), along - wayHalf),
-                    Math.max(along + span[1] * Math.cos(tilt), along + wayHalf),
-                ];
-                const landing = [border(reach[0]), border(reach[1]), corners[1], corners[0]];
-                return {
-                    kind: 'flight',
-                    end: {
-                        point: at(middle, length),
-                        heading: down + Math.PI,
-                        half: (span[1] - span[0]) / 2 + 0.1,
-                        stops: true,
-                    },
-                    // Only the stair's foot is too low to walk under; higher, a way may pass beneath it.
-                    ground: boundsOf(
-                        [span[0], span[1]].flatMap((across) => [
-                            at(across, length),
-                            at(across, Math.max(0, length - lowLengthOf(length, opening.level))),
-                        ]),
-                    ),
-                    build: () => {
-                        addLanding(context, look, landing, opening.level, [0, 2]);
-                        addStairAndSlide(
-                            context,
-                            look,
-                            { start: top, heading: down, from: opening.level, to: 0, tread },
-                            { top: at(slideAlong, 0), heading: down, length, from: opening.level },
-                        );
-                    },
-                };
-            }
+        for (const [tread, hand, faces] of placings(preferred)) {
+            const down = frame.heading + tilt;
+            const length = flightLength(opening.level, tread);
+            const at = (across: number, on: number): Vec2 =>
+                polar(polar(top, frame.alongAngle + tilt, across), down, on);
+            const { slideAlong, span } = lanesOf(0, hand);
+            const corners = [at(span[0], 0), at(span[1], 0), at(span[0], length), at(span[1], length)];
+            // Straight on from the way lies the stair where there is room for it, the slide off to its side.
+            const middle = faces === 'stair' ? 0 : (span[0] + span[1]) / 2;
+            const half = Math.max(span[1] - middle, middle - span[0]) + 0.1;
+            if (
+                !insideChunk(context, corners, 0.3) ||
+                !insideChunk(context, [at(middle, length + footRoom)], tilt === 0 ? 0.4 : slantedFootClear) ||
+                !insideChunk(context, [at(middle - half, length), at(middle + half, length)], 0.2)
+            )
+                continue;
+            // The landing reaches back to the border at least as wide as the way that meets it there.
+            const border = (across: number): Vec2 => frame.point(across, -worldConfig.wallHalfThickness);
+            const reach = [
+                Math.min(along + span[0] * Math.cos(tilt), along - wayHalf),
+                Math.max(along + span[1] * Math.cos(tilt), along + wayHalf),
+            ];
+            const landing = [border(reach[0]), border(reach[1]), corners[1], corners[0]];
+            return {
+                kind: 'flight',
+                end: {
+                    point: at(middle, length),
+                    heading: down + Math.PI,
+                    half,
+                    stops: true,
+                },
+                span: boundsOf([...landing, ...corners]),
+                // Only the stair's foot is too low to walk under; higher, a way may pass beneath it.
+                ground: boundsOf(
+                    [span[0], span[1]].flatMap((across) => [
+                        at(across, length),
+                        at(across, Math.max(0, length - lowLengthOf(length, opening.level))),
+                    ]),
+                ),
+                build: () => {
+                    addLanding(context, look, landing, opening.level, [0, 2]);
+                    addStairAndSlide(
+                        context,
+                        look,
+                        { start: top, heading: down, from: opening.level, to: 0, tread },
+                        { top: at(slideAlong, 0), heading: down, length, from: opening.level },
+                    );
+                },
+            };
+        }
     return undefined;
 };
 
-/**
- * Winds up to the point `top` at `level`, round `center`, arriving heading `heading`, and from the ground
- * at the same point heading the same way: as many whole turns as keep a head clear under each.
- */
-const windUp = (context: ChunkContext, look: StairLook, center: Vec2, top: Vec2, level: number, heading: number) => {
-    const angle = Math.atan2(top[1] - center[1], top[0] - center[0]);
-    // Climbing turns the way that walks the steps at `top` towards `heading`.
-    const turning = Math.cos(angle + Math.PI / 2 - heading) > 0 ? 1 : -1;
-    const sweep = turning * Math.PI * 2 * Math.max(1, Math.floor(level / risePerTurn));
-    addSpiralStair(context, {
-        center,
-        inner: pole,
-        outer: spiralReach,
-        startAngle: angle - sweep,
-        sweep,
-        from: 0,
-        to: level,
-        material: look.material,
-        finish: look.finish,
-        guard: look.guard,
-        post: 'spireGold',
-    });
-};
-
-/** The floor a spiral's terrace takes, whole within the chunk. */
-const padFits = (context: ChunkContext, [x, z]: Vec2): boolean => {
-    const reach = spiralReach + padRing + 0.3;
+/** Whether the terrace round a tower of `size` lies whole within the chunk. */
+const padFits = (context: ChunkContext, [x, z]: Vec2, size: TowerSize): boolean => {
+    const reach = towerReach(size) + padRing + 0.15;
     return Math.min(x, z) > reach && Math.max(x, z) < context.size - reach;
 };
 
+/** A round tower at `center`, its stair winding up to leave it over `top` on the way `heading`. */
+const buildTower = (
+    context: ChunkContext,
+    look: StairLook,
+    { center, size, top, level, heading }: { center: Vec2; size: TowerSize; top: Vec2; level: number; heading: number },
+): void => {
+    const { aloft } = context.info.zone;
+    const grounded = aloft && standsOnLand(context.info.record);
+    const angle = Math.atan2(top[1] - center[1], top[0] - center[0]);
+    addRoundTower(context, {
+        center,
+        size,
+        level,
+        ...(grounded ? { footing: foot.footing - landBelowAt(context.info, aloft.depth, center, landClearance) } : {}),
+        angle,
+        // Climbing turns the way that walks the steps at `top` towards `heading`.
+        turning: Math.cos(angle + Math.PI / 2 - heading) > 0 ? 1 : -1,
+        material: 'skyPaving',
+        finish: look.finish.form === 'nosed' ? look.finish : { form: 'nosed', trim: 'spireGold' },
+        wall: 'heavenWhite',
+        window: glassOf(context),
+        glow: glowOf(context),
+    });
+};
+
 /**
- * Every place a spiral could stand to wind up to `opening`, too high for a straight stair, its bridge running
- * straight from its head to the opening: the farthest out into the room first, the nearest its wall last.
+ * Every place a round tower could stand to climb to `opening`, too high for a straight stair, its bridge
+ * running straight from its head to `bridgeTo` from the opening: the widest first, and of those the farthest out
+ * into the room.
  */
-const spiralsTo = (context: ChunkContext, opening: RaisedOpening, look: StairLook): Spiral[] => {
-    const { size } = context;
+const towersTo = (
+    context: ChunkContext,
+    opening: RaisedOpening,
+    look: StairLook,
+    bridgeTo = -worldConfig.wallHalfThickness,
+): Tower[] => {
+    const { size: chunk } = context;
     const frame = wallFrame(opening.side);
     const { along } = crossingAt(context, opening.side, opening.span);
-    const half = stairWidth / 2;
-    const inward = along < size / 2 ? 1 : -1;
-    return [size / 2 - 0.5, 6.5, 5.5, 4.5, 3.6].flatMap((depth) =>
-        [inward, -inward].flatMap((hand): Spiral[] => {
-            const center = frame.point(along + hand * walkingLine, depth);
-            if (!padFits(context, center)) return [];
-            return [
-                {
-                    kind: 'spiral',
-                    center,
-                    aloft: frame.rect([along - half, along + half], [0, depth]),
-                    build: () => {
-                        windUp(
-                            context,
-                            look,
-                            center,
-                            frame.point(along, depth),
-                            opening.level,
-                            frame.heading + Math.PI,
-                        );
-                        addLanding(
-                            context,
-                            look,
-                            frame.outline([along - half, along + half], [-worldConfig.wallHalfThickness, depth]),
-                            opening.level,
-                            [0, 2],
-                        );
+    const inward = along < chunk / 2 ? 1 : -1;
+    return towerSizes.flatMap((size) =>
+        [chunk / 2 - 0.5, 6.5, 5.5, 4.5, 3.6].flatMap((depth) =>
+            [inward, -inward].flatMap((hand): Tower[] => {
+                const center = frame.point(along + hand * towerWalkingLine(size), depth);
+                if (!padFits(context, center, size)) return [];
+
+                const half = (size.outer - size.inner) / 2;
+                const across: Vec2 = [along - half, along + half];
+                return [
+                    {
+                        kind: 'tower',
+                        center,
+                        reach: towerReach(size),
+                        aloft: frame.rect(across, [0, depth]),
+                        bridge: { along, half, hand },
+                        build: () => {
+                            buildTower(context, look, {
+                                center,
+                                size,
+                                top: frame.point(along, depth),
+                                level: opening.level,
+                                heading: frame.heading + Math.PI,
+                            });
+                            addLanding(context, look, frame.outline(across, [bridgeTo, depth]), opening.level, [0, 2]);
+                        },
                     },
-                },
-            ];
-        }),
+                ];
+            }),
+        ),
     );
+};
+
+/**
+ * A straight slide down to the floor from a landing before `opening`, on the far side of the bridge of `tower` from
+ * the tower, the landing across both: as long as the room allows, and nothing where there is no floor to come
+ * down to.
+ */
+const slideBeside = (
+    context: ChunkContext,
+    opening: RaisedOpening,
+    { bridge }: Tower,
+    look: StairLook,
+): Flight | undefined => {
+    const frame = wallFrame(opening.side);
+    const half = slide.width / 2 + slide.wall;
+    const middle = bridge.along - bridge.hand * (bridge.half + slide.gap + half);
+    const ends = [bridge.along + bridge.hand * bridge.half, middle - bridge.hand * half];
+    const across: Vec2 = [Math.min(...ends), Math.max(...ends)];
+    for (const length of foot.slideRun) {
+        const end = frame.point(middle, landingDepth + length);
+        const strip = frame.outline([middle - half, middle + half], [landingDepth, landingDepth + length]);
+        if (
+            !insideChunk(context, strip, 0.3) ||
+            !insideChunk(context, [frame.point(middle, landingDepth + length + footRoom)], 0.4)
+        )
+            continue;
+        const low = lowLengthOf(length, opening.level);
+        return {
+            kind: 'flight',
+            end: { point: end, heading: frame.heading + Math.PI, half: half + 0.1, stops: true },
+            span: boundsOf([...strip, frame.point(middle, 0)]),
+            ground: boundsOf(
+                frame.outline([middle - half, middle + half], [landingDepth + length - low, landingDepth + length]),
+            ),
+            build: () => {
+                addLanding(
+                    context,
+                    look,
+                    frame.outline(across, [-worldConfig.wallHalfThickness, landingDepth]),
+                    opening.level,
+                    [0, 2],
+                );
+                addSlide(context, {
+                    top: frame.point(middle, landingDepth),
+                    heading: frame.heading,
+                    length,
+                    from: opening.level,
+                    to: 0.02,
+                    width: slide.width,
+                    material: glassOf(context),
+                    sideMaterial: 'heavenWhite',
+                });
+            },
+        };
+    }
+    return undefined;
 };
 
 /** Whether every corner of `outline` lies `margin` inside the chunk. */
 const insideChunk = (context: ChunkContext, outline: readonly Vec2[], margin: number): boolean =>
     outline.every(([x, z]) => Math.min(x, z) > margin && Math.max(x, z) < context.size - margin);
 
-/** How far a stairway along `heading` through the middle of the room reaches: back to its terrace, on to its landing's end. */
-const stairwayReach = (context: ChunkContext, at: (along: number, across?: number) => Vec2, span: Vec2) => {
-    let back = 0;
-    while (insideChunk(context, [at(-back - 0.1)], hubRadius + 0.5)) back += 0.1;
-    let on = 0;
-    while (insideChunk(context, [at(on + 0.1, span[0]), at(on + 0.1, span[1])], 0.4)) on += 0.1;
-    return { back, on };
-};
-
-/** The stairway to heaven climbing along `heading`, its slide on the `hand` side of it. */
-const stairwayAlong = (context: ChunkContext, look: StairLook, heading: number, hand: number) => {
-    const middle: Vec2 = [context.size / 2, context.size / 2];
-    const { slideAlong, span } = lanesOf(0, hand);
-    /** A point `along` the stairway's line from the middle of the room and `across` it. */
-    const at = (along: number, across = 0): Vec2 => polar(polar(middle, heading, along), heading + Math.PI / 2, across);
-    const { back, on } = stairwayReach(context, at, span);
-    const foot = -back + hubRadius + 0.2;
-    const rise = Math.min(stairway.highest, Math.floor((on - stairway.landing - foot) / treads[0]) * 0.18);
-    const length = flightLength(rise);
-    const head = foot + length;
-    const lowLength = lowLengthOf(length, rise);
-    const climb: Flight = {
-        kind: 'flight',
-        end: { point: at(foot, (span[0] + span[1]) / 2), heading, half: (span[1] - span[0]) / 2 + 0.1, stops: true },
-        ground: boundsOf([span[0], span[1]].flatMap((across) => [at(foot, across), at(foot + lowLength, across)])),
-        build: () => {
-            addStairAndSlide(
-                context,
-                look,
-                { start: at(foot), heading, from: 0, to: rise },
-                { top: at(head, slideAlong), heading: heading + Math.PI, length, from: rise },
-            );
-            addLanding(
-                context,
-                look,
-                [at(head, span[1]), at(head, span[0]), at(on, span[0]), at(on, span[1])],
-                rise,
-                [0],
-            );
-            addGateOfLight(
-                context,
-                {
-                    position: at(head + stairway.landing * 0.6),
-                    turns: 0,
-                    elevation: rise,
-                    pose: { yaw: Math.atan2(Math.cos(heading), Math.sin(heading)) },
-                },
-                glowOf(context),
-            );
-        },
-    };
-    return { hub: { center: at(-back), radius: hubRadius }, climb, rise };
-};
-
-/**
- * A stairway to heaven: a long straight stair climbing from a round terrace across the room into the sky, a
- * straight slide beside it, and at its head a landing with a gate of light. Every way it could climb, the
- * highest first; the stair passes high over the ways beyond its foot.
- */
-const stairwaysToHeaven = (context: ChunkContext, look: StairLook): { hub: Disc; climb: Flight; rise: number }[] => {
-    const hand = context.random.chance(0.5) ? 1 : -1;
-    return Array.from({ length: 8 }, (_, index) => stairwayAlong(context, look, (index * Math.PI) / 4, hand))
-        .filter((plan) => plan.rise >= 4.5)
-        .sort((a, b) => b.rise - a.rise);
-};
-
 /** A stretch of a way within any of `rects`, unless the way stops at a stair whose foot the rect is. */
 const blockedBy = (point: Vec2, climb: Climb, cuts: Ribbon['cuts']): boolean =>
-    climb.kind === 'spiral'
-        ? distanceBetween(point, climb.center) <= spiralReach + 0.3
+    climb.kind === 'tower'
+        ? distanceBetween(point, climb.center) <= climb.reach + 0.3
         : !cuts.some((cut) => cut.point === climb.end.point) && rectContains(expandRect(climb.ground, 0.5), point);
 
 /** Points along the cubic from `p0` to `p3` that leaves towards `p1` and arrives from `p2`. */
@@ -509,7 +551,9 @@ const wayOut = (start: Vec2, end: WayEnd): Ribbon => {
     const bend = distanceBetween(start, end.point) * 0.45;
     const { inside, beyond, cuts } = endOf(end, bend);
     const leaving = polar(start, toward(start, inside), bend * 0.5);
-    return { path: [...bezier(start, leaving, inside, end.point), ...beyond], halves: [end.half, end.half], cuts };
+    // A way in by a narrow door widens as it comes to the terrace.
+    const halves: Vec2 = [Math.max(end.half, wayHalf), end.half];
+    return { path: [...bezier(start, leaving, inside, end.point), ...beyond], halves, cuts };
 };
 
 /** One way from `a` to `b`: straight where they face each other, else a long sweeping curve. */
@@ -523,24 +567,24 @@ const wayAcross = (a: WayEnd, b: WayEnd): Ribbon => {
     };
 };
 
-/** The point on the ring round the spiral at `center` facing `target`, where a way meets it. */
-const ringPoint = (center: Vec2, target: Vec2): Vec2 =>
-    polar(center, toward(center, target), spiralReach + padRing / 2);
+/** The point on the ring round `tower` facing `target`, where a way meets it. */
+const ringPoint = (tower: Tower, target: Vec2): Vec2 =>
+    polar(tower.center, toward(tower.center, target), tower.reach + padRing / 2);
 
 /**
- * The ways joining every end and every spiral: to the round terrace or the spiral at `main`, or with
+ * The ways joining every end and every tower: to the round terrace or the tower at `main`, or with
  * neither, from one end straight or sweeping to the other.
  */
-const connect = (ends: readonly WayEnd[], spirals: readonly Spiral[], main: Disc | Spiral | undefined): Ribbon[] => {
+const connect = (ends: readonly WayEnd[], towers: readonly Tower[], main: Disc | Tower | undefined): Ribbon[] => {
     if (!main) return ends.length === 2 ? [wayAcross(ends[0], ends[1])] : [];
-    const from = (target: Vec2) => ('kind' in main ? ringPoint(main.center, target) : main.center);
+    const from = (target: Vec2) => ('kind' in main ? ringPoint(main, target) : main.center);
     return [
         ...ends.map((end) => wayOut(from(end.point), end)),
-        ...spirals
-            .filter((spiral) => spiral !== main)
+        ...towers
+            .filter((tower) => tower !== main)
             .map(
-                (spiral): Ribbon => ({
-                    path: [from(spiral.center), ringPoint(spiral.center, main.center)],
+                (tower): Ribbon => ({
+                    path: [from(tower.center), ringPoint(tower, main.center)],
                     halves: [wayHalf, wayHalf],
                     cuts: [],
                 }),
@@ -549,7 +593,7 @@ const connect = (ends: readonly WayEnd[], spirals: readonly Spiral[], main: Disc
 };
 
 /**
- * Whether the middle of every way keeps off every spiral's steps and every stair it does not end at, and
+ * Whether the middle of every way keeps off every tower's steps and every stair it does not end at, and
  * inside the chunk but where it crosses the border at a mouth.
  */
 const waysFit = (context: ChunkContext, ribbons: readonly Ribbon[], climbs: readonly Climb[]): boolean => {
@@ -567,23 +611,23 @@ const waysFit = (context: ChunkContext, ribbons: readonly Ribbon[], climbs: read
     });
 };
 
-/** Whether `spiral` stands clear of the climbs already placed and of the first few metres of every mouth's way. */
-const spiralFits = (context: ChunkContext, spiral: Spiral, placed: readonly Climb[], mouths: readonly Mouth[]) => {
-    const steps = rectAround(spiral.center, spiralReach + 0.3);
+/** Whether `tower` stands clear of the climbs already placed and of the first few metres of every mouth's way. */
+const towerFits = (context: ChunkContext, tower: Tower, placed: readonly Climb[], mouths: readonly Mouth[]) => {
+    const steps = rectAround(tower.center, tower.reach + 0.3);
     if (mouths.some((mouth) => rectsOverlap(steps, stripRect(context, mouth.side, mouth.along, mouthSpread(mouth), 3))))
         return false;
     return placed.every((other) =>
         other.kind === 'flight'
             ? !rectsOverlap(steps, expandRect(other.ground, 0.6))
-            : distanceBetween(spiral.center, other.center) > 2 * spiralReach + 1.2 &&
-              !rectsOverlap(spiral.aloft, rectAround(other.center, spiralReach + 0.2)) &&
-              !rectsOverlap(other.aloft, rectAround(spiral.center, spiralReach + 0.2)),
+            : distanceBetween(tower.center, other.center) > tower.reach + other.reach + 1.2 &&
+              !rectsOverlap(tower.aloft, rectAround(other.center, other.reach + 0.2)) &&
+              !rectsOverlap(other.aloft, rectAround(tower.center, tower.reach + 0.2)),
     );
 };
 
 /**
  * The climbs to every raised opening, a straight stair where one fits clear of those already placed, the
- * highest first; and the openings left over, which a spiral must climb to.
+ * highest first; and the openings left over, which a tower must climb to.
  */
 const straightClimbs = (context: ChunkContext, look: StairLook) =>
     raisedOpenings(context).reduce<{ flights: Flight[]; left: RaisedOpening[] }>(
@@ -597,27 +641,27 @@ const straightClimbs = (context: ChunkContext, look: StairLook) =>
     );
 
 /**
- * The spirals to try for the openings no straight stair reaches, best first: each place the spiral to the
+ * The towers to try for the openings no straight stair reaches, best first: each place the tower to the
  * highest can stand, the others where they first fit beside it.
  */
-const spiralPlans = (
+const towerPlans = (
     context: ChunkContext,
     look: StairLook,
     mouths: readonly Mouth[],
     flights: readonly Climb[],
     left: readonly RaisedOpening[],
-): Spiral[][] => {
-    const [first, ...rest] = left.map((opening) => spiralsTo(context, opening, look));
+): Tower[][] => {
+    const [first, ...rest] = left.map((opening) => towersTo(context, opening, look));
     if (!first) return [[]];
     const plans = first
-        .filter((spiral) => spiralFits(context, spiral, flights, mouths))
-        .map((spiral) =>
-            rest.reduce<Spiral[]>(
+        .filter((tower) => towerFits(context, tower, flights, mouths))
+        .map((tower) =>
+            rest.reduce<Tower[]>(
                 (placed, choices) => {
-                    const fits = choices.find((choice) => spiralFits(context, choice, [...flights, ...placed], mouths));
+                    const fits = choices.find((choice) => towerFits(context, choice, [...flights, ...placed], mouths));
                     return fits ? [...placed, fits] : placed;
                 },
-                [spiral],
+                [tower],
             ),
         );
     return plans.length ? plans : [[]];
@@ -626,24 +670,28 @@ const spiralPlans = (
 /** One way of laying a room's ways: where they meet, if anywhere, the ways, and the climbs they reach. */
 type Layout = { hub?: Disc; ribbons: Ribbon[]; climbs: Climb[] };
 
-/** Ways from every mouth to a stairway to heaven's terrace, for each way the stairway could climb. */
-const heavenwardLayouts = (context: ChunkContext, look: StairLook, mouths: readonly Mouth[]): Layout[] =>
-    stairwaysToHeaven(context, look).map(({ hub, climb }) => ({
-        hub,
-        ribbons: connect([...mouths.map((mouth) => mouthEnd(context, mouth)), climb.end], [], hub),
-        climbs: [climb],
-    }));
+/**
+ * The ways of a room at the foot of the sky with a round tower to climb by and a slide to come down by, for each
+ * place the tower could stand. None where it climbs to no opening, or to more than one.
+ */
+const footPlans = (context: ChunkContext, look: StairLook, mouths: readonly Mouth[]): Layout[] => {
+    const [opening, ...others] = raisedOpenings(context);
+    if (!opening || others.length || !context.random.chance(foot.towerOdds)) return [];
+
+    return towersTo(context, opening, look, landingDepth).flatMap((tower): Layout[] => {
+        const down = slideBeside(context, opening, tower, look);
+        if (!down || !towerFits(context, tower, [down], mouths)) return [];
+
+        const ends = [...mouths.map((mouth) => mouthEnd(context, mouth)), down.end];
+        return [{ ribbons: connect(ends, [tower], tower), climbs: [down, tower] }];
+    });
+};
 
 /** Lays out a room's ways and climbs: the first plan whose ways fit, or the first of all where none does. */
 const planWays = (context: ChunkContext, look: StairLook, options: WayOptions): Ways => {
     const { size } = context;
     const mouths = mouthsOf(context);
     const finish = (layout: Layout): Ways => ({ ...layout, look, spots: [] });
-    if (options.heavenward) {
-        const layouts = heavenwardLayouts(context, look, mouths);
-        const chosen = layouts.find((each) => waysFit(context, each.ribbons, each.climbs)) ?? layouts[0];
-        if (chosen) return finish(chosen);
-    }
     const { flights, left } = straightClimbs(context, look);
     const ends = [...mouths.map((mouth) => mouthEnd(context, mouth)), ...flights.map((flight) => flight.end)];
     const middle = size / 2;
@@ -654,15 +702,15 @@ const planWays = (context: ChunkContext, look: StairLook, options: WayOptions): 
         [0, 1.5],
         [0, -1.5],
     ].map(([dx, dz]): Disc => ({ center: [middle + dx, middle + dz], radius: options.hub ?? hubRadius }));
-    const tries = spiralPlans(context, look, mouths, flights, left).flatMap((spirals): Layout[] => {
-        const climbs = [...flights, ...spirals];
-        if (spirals.length && options.hub === undefined)
-            return [{ ribbons: connect(ends, spirals, spirals[0]), climbs }];
-        if (ends.length === 2 && !spirals.length && options.hub === undefined)
-            return [{ ribbons: connect(ends, spirals, undefined), climbs }];
-        return hubs.map((hub) => ({ hub, ribbons: connect(ends, spirals, hub), climbs }));
+    const tries = towerPlans(context, look, mouths, flights, left).flatMap((towers): Layout[] => {
+        const climbs = [...flights, ...towers];
+        if (towers.length && options.hub === undefined) return [{ ribbons: connect(ends, towers, towers[0]), climbs }];
+        if (ends.length === 2 && !towers.length && options.hub === undefined)
+            return [{ ribbons: connect(ends, towers, undefined), climbs }];
+        return hubs.map((hub) => ({ hub, ribbons: connect(ends, towers, hub), climbs }));
     });
-    return finish(tries.find((each) => waysFit(context, each.ribbons, each.climbs)) ?? tries[0]);
+    const feet = options.foot ? footPlans(context, look, mouths) : [];
+    return finish([...feet, ...tries].find((each) => waysFit(context, each.ribbons, each.climbs)) ?? tries[0]);
 };
 
 /** The signed distance from the side of `ribbon`, negative on it. */
@@ -866,10 +914,10 @@ const polygonField =
     };
 
 /**
- * The white joints across a way of glass between one pane and the next, every `glass.paneMeters` along it,
+ * The gilt joints across a way of glass between one pane and the next, every `glass.paneMeters` along it,
  * each flush with the glass and as deep as it. None lies on the stone of `terraces`.
  */
-const addPaneJoints = (context: ChunkContext, ribbon: Ribbon, terraces: WayField): void => {
+const addPaneJoints = (context: ChunkContext, ribbon: Ribbon, terraces: WayField | undefined): void => {
     const { path, halves } = ribbon;
     const onWay = ribbonField(ribbon);
     let walked = 0;
@@ -882,11 +930,11 @@ const addPaneJoints = (context: ChunkContext, ribbon: Ribbon, terraces: WayField
             const along = (next - walked) / length;
             const at: Vec2 = [from[0] + (to[0] - from[0]) * along, from[1] + (to[1] - from[1]) * along];
             const inside = at.every((value) => value > 0.1 && value < context.size - 0.1);
-            if (!inside || onWay(at) > -0.2 || terraces(at) < 0.3) continue;
+            if (!inside || onWay(at) > -0.2 || (terraces && terraces(at) < 0.3)) continue;
 
             const half = halves[0] + ((halves[1] - halves[0]) * (i + along)) / (path.length - 1);
             context.mesh.orientedBox(
-                'heavenWhite',
+                'spireGold',
                 [at[0], 0.004 - glass.thickness / 2, at[1]],
                 [glass.jointWidth, glass.thickness + 0.008, 2 * half],
                 [0, -heading, 0],
@@ -903,43 +951,35 @@ const unionOf =
         fields.reduce((nearest, each) => Math.min(nearest, each(point)), Number.POSITIVE_INFINITY);
 
 /**
- * The slide into hell and the column it winds round, in metres. The round terrace (`hub`) rings a stairwell
- * down the hollow column (`well` inside, `column` outside), a spiral stair in it falling `stairPerTurn` a
- * turn from a landing `landingSweep` radians round. The slide runs `radius` out, first diving `dive` in the first `diveSweep` radians round, then falling
- * about `perTurn` a turn. At the foot a landing rings the column, `landing` out.
+ * The slides into hell and the tower they run round, in metres. The round terrace (`hub`) rings a stairwell
+ * down the hollow tower (`well` inside, `column` outside); a spiral stair against its wall, `eye` from its
+ * middle, falls `stairPerTurn` a turn from a landing `landingSweep` radians round. Straight slides run round
+ * the tower along the sides of the chunk, each falling at most `fall` from one square landing (`pad` either
+ * side of its middle, `inset` from both borders) to the next. At the foot a floor rings the tower, `landing` out.
  */
 const chuteLook = {
     hub: 4.2,
     well: 2.95,
-    landingSweep: 0.8,
     column: 3.2,
-    stairPerTurn: 3.6,
-    radius: 5,
+    eye: 1.2,
+    landingSweep: 0.8,
+    stairPerTurn: 4.4,
     width: 1,
-    dive: 3.5,
-    diveSweep: Math.PI / 3,
-    perTurn: 12,
-    landing: 5.9,
+    fall: 10,
+    inset: 1.6,
+    pad: 1.3,
+    landing: 5.2,
 } as const;
 
+/** The least a slide has fallen where a way crosses over it, so whoever rides it passes under. */
+const chuteClearance = 2.9;
+
 /**
- * A slide into hell from the round terrace: the pad it is stepped onto from, the outline of the stairwell
- * cut out of the terrace, the gaps in the rail where the slide and the stair begin, and how to build it.
+ * Slides into hell from the round terrace: the floor out to where the first is stepped onto, the outline of the
+ * stairwell cut out of the terrace, the gaps in the rail where the slides and the stair begin, and how to
+ * build it.
  */
-type Chute = { pad: Disc; well: Vec2[]; gaps: Rect[]; build: () => void };
-
-/** Where a way first crosses the circle `radius` round `center`, as an angle round it, if it does. */
-const crossingRound = (path: readonly Vec2[], center: Vec2, radius: number): number | undefined => {
-    for (let i = 0; i < path.length - 1; i++) {
-        const [a, b] = [distanceBetween(path[i], center), distanceBetween(path[i + 1], center)];
-        if ((a - radius) * (b - radius) > 0) continue;
-
-        const t = (radius - a) / (b - a || 1);
-        const [x, z] = [path[i][0] + (path[i + 1][0] - path[i][0]) * t, path[i][1] + (path[i + 1][1] - path[i][1]) * t];
-        return Math.atan2(z - center[1], x - center[0]);
-    }
-    return undefined;
-};
+type Chute = { floor: WayField; path: Vec2[]; well?: Vec2[]; gaps: Rect[]; build: () => void };
 
 /** `angle` brought within half a turn either side of nothing. */
 const wrapped = (angle: number): number => Math.atan2(Math.sin(angle), Math.cos(angle));
@@ -953,42 +993,66 @@ const sweepToward = (start: number, nominal: number, toward: number, least: numb
     return sweep;
 };
 
-/**
- * Where the slide into hell starts round the column: just past a way crossing over it, where the widest
- * stretch follows before the next, so its first plunge runs under no way.
- */
-const chuteStart = (ribbons: readonly Ribbon[], center: Vec2): number => {
-    const { radius } = chuteLook;
-    const crossings = ribbons
-        .flatMap(({ path, halves }) => {
-            const angle = crossingRound(path, center, radius);
-            const reach = Math.asin(Math.min(1, (Math.max(...halves) + 0.35) / radius));
-            return angle === undefined ? [] : [{ angle, reach }];
-        })
-        .sort((a, b) => a.angle - b.angle);
-    if (!crossings.length) return 0;
+/** The signed distance from the edge of a square landing round `center`, negative on it. */
+const padField =
+    (center: Vec2): WayField =>
+    (point) =>
+        Math.max(Math.abs(point[0] - center[0]), Math.abs(point[1] - center[1])) - chuteLook.pad;
 
-    const gaps = crossings.map((crossing, index) => {
-        const next = crossings[(index + 1) % crossings.length];
-        const span = wrapped(next.angle - crossing.angle - 1e-6) + Math.PI;
-        return { from: crossing.angle + crossing.reach, open: span - crossing.reach - next.reach };
-    });
-    return gaps.reduce((best, gap) => (gap.open > best.open ? gap : best)).from + 0.1;
+/** The corners the slides turn at, from the north-west one round clockwise, and the side between each and the next. */
+const chuteCorners = (size: number): { point: Vec2; next: Side }[] => {
+    const [near, far] = [chuteLook.inset, size - chuteLook.inset];
+    return [
+        { point: [near, near], next: 'n' },
+        { point: [far, near], next: 'e' },
+        { point: [far, far], next: 's' },
+        { point: [near, far], next: 'w' },
+    ];
+};
+
+/** The landings of the slides falling `depth` in runs of `fall`: the first corner and the way round that leave most room under every way. */
+const chuteRun = (context: ChunkContext, depth: number): { corners: Vec2[]; fall: number } => {
+    const { size } = context;
+    const runs = Math.max(2, Math.ceil(depth / chuteLook.fall));
+    const fall = depth / runs;
+    const round = chuteCorners(size);
+    const mouths = mouthsOf(context);
+    const length = size - 2 * (chuteLook.inset + chuteLook.pad);
+    const plans = [0, 1, 2, 3].flatMap((first) =>
+        [1, -1].map((turn) => {
+            const corner = (index: number) => round[(((first + turn * index) % 4) + 4) % 4];
+            const side = turn > 0 ? corner(0).next : corner(1).next;
+            const axis = side === 'n' || side === 's' ? 0 : 1;
+            const clearance = mouths
+                .filter((mouth) => mouth.side === side)
+                .map((mouth) => {
+                    const run = Math.abs(mouth.along - corner(0).point[axis]) - mouthSpread(mouth) - chuteLook.pad;
+                    return (fall * run) / length;
+                });
+            return {
+                corners: Array.from({ length: runs + 1 }, (_, index) => corner(index).point),
+                clearance: Math.min(chuteClearance, ...clearance),
+            };
+        }),
+    );
+    const best = plans.reduce((chosen, plan) => (plan.clearance > chosen.clearance + 1e-6 ? plan : chosen));
+    return { corners: best.corners, fall };
 };
 
 /** The way out of the room at `side`, as an angle on the floor plane round the middle of the room. */
 const sideAngle: Record<Side, number> = { n: -Math.PI / 2, e: 0, s: Math.PI / 2, w: Math.PI };
 
 /**
- * The hollow column of black rock the slide into hell winds round, `depth` down from under the terrace,
- * ringed outside with seams of red light, a doorway at its foot facing `side`, a spiral stair winding down
- * inside it from `top` round to the doorway.
+ * The hollow tower of black rock the slides run round, `depth` down from under the terrace, ringed outside
+ * with seams of red light, a doorway at its foot facing `side`. A stair winds down against the inside of its
+ * wall from `top` round to the doorway, a thread of red light hanging down its open eye.
  */
-const addChuteColumn = (context: ChunkContext, center: Vec2, depth: number, side: Side, top: number): void => {
-    const { well, column, stairPerTurn } = chuteLook;
+const addChuteTower = (context: ChunkContext, center: Vec2, depth: number, side: Side, top: number): void => {
+    const { well, column, eye, stairPerTurn } = chuteLook;
+    const { mesh } = context;
     const facing = sideAngle[side];
     const doorHeight = 2.4;
-    // The column's walls, inside and out, open at the doorway and over it from the doorway's head up.
+    // The tower's walls, inside and out, open at the doorway and over it from the doorway's head up.
     for (const [radius, inward] of [
         [column, -1],
         [well, 1],
@@ -996,105 +1060,293 @@ const addChuteColumn = (context: ChunkContext, center: Vec2, depth: number, side
         const gap = Math.asin(0.7 / radius);
         const round = arcPath(center, radius, facing + gap, facing + Math.PI * 2 - gap, 30);
         const over = arcPath(center, radius, facing - gap, facing + gap, 3);
-        context.mesh.wall('hellBasalt', round, [-depth, -slabThickness], inward, { smooth: true });
-        context.mesh.wall('hellBasalt', over, [-depth + doorHeight, -slabThickness], inward, { smooth: true });
+        mesh.wall('hellBasalt', round, [-depth, -slabThickness], inward, { smooth: true });
+        mesh.wall('hellBasalt', over, [-depth + doorHeight, -slabThickness], inward, { smooth: true });
         const span = { bottom: -depth - 1, top: -slabThickness };
         for (let i = 0; i < round.length - 1; i++) context.addSegmentCollider(round[i], round[i + 1], 0.06, span);
         context.addSegmentCollider(over[0], over[over.length - 1], 0.06, { ...span, bottom: -depth + doorHeight });
     }
     const floor = arcPath(center, well, 0, Math.PI * 2, 32).slice(0, -1);
-    context.mesh.polygon('hellFloor', floor, -depth);
+    mesh.polygon('hellFloor', floor, -depth);
     context.addFloorPolygon(floor.map(([x, z]): Vec3 => [x, -depth, z]));
     for (let y = -slabThickness - 6; y > -depth + 3; y -= 9)
-        context.mesh.cylinder('bloodGlow', center, column + 0.02, [y, y + 0.1], { segments: 28, capped: false });
-    const turns = depth / stairPerTurn;
+        mesh.cylinder('bloodGlow', center, column + 0.02, [y, y + 0.1], { segments: 28, capped: false });
+
+    const sweep = sweepToward(top, (depth / stairPerTurn) * Math.PI * 2, facing - 0.6, Math.PI);
     addSpiralStair(context, {
         center,
-        inner: 0.3,
+        inner: eye,
         outer: well - 0.1,
         startAngle: top,
-        sweep: sweepToward(top, turns * Math.PI * 2, facing - 0.6, Math.PI),
+        sweep,
         from: 0,
         to: -depth,
         material: 'hellBasalt',
         guard: { style: 'none' },
-        post: 'hellBasalt',
     });
-    for (let y = -6; y > -depth; y -= 18)
+    // One rail winds down the eye the whole way, on a post every few steps.
+    const pieces = Math.ceil(sweep / 0.35);
+    const railAt = (index: number, lift: number): Vec3 => {
+        const [x, z] = polar(center, top + (sweep * index) / pieces, eye + 0.05);
+        return [x, (-depth * index) / pieces + lift, z];
+    };
+    for (let index = 0; index < pieces; index++) {
+        mesh.tube('spireGold', railAt(index, 1), railAt(index + 1, 1), 0.025, 5);
+        if (index % 2 === 0) mesh.tube('spireGold', railAt(index, -0.2), railAt(index, 1), 0.014, 4);
+    }
+    mesh.cylinder('bloodGlow', center, 0.03, [-depth, -0.6], { segments: 6 });
+    context.addCircleCollider(center, 0.1, { bottom: -depth, top: -0.6 });
+    for (let y = -6; y > -Math.min(depth, 38); y -= 9)
         context.addLight([center[0], y, center[1]], {
             color: skyGlows.fallen.color,
-            candela: 4,
+            candela: 6,
             behavior: steadyLight,
         });
 };
 
-/**
- * The landing ringing the foot of the column, `depth` down, where the slide runs off at `foot`: railed, a
- * way from it to the doorway of `descent`, a red lamp beside it, its rail open at the column's doorway.
- */
-const addChuteLanding = (context: ChunkContext, center: Vec2, descent: Descent, guard: GuardOptions): void => {
-    const { landing, column, radius } = chuteLook;
-    const depth = descent.depth;
-    const door = borderPoint(context.size, descent.side, (descent.span[0] + descent.span[1]) / 2);
-    const toward = Math.atan2(door[1] - center[1], door[0] - center[0]);
-    const half = Math.min(wayHalf, (descent.span[1] - descent.span[0]) / 2 - 0.05);
-    const field = unionOf([
-        (point: Vec2) =>
-            Math.max(distanceBetween(point, center) - landing, column - 0.1 - distanceBetween(point, center)),
-        ribbonField({ path: [polar(center, toward, radius), door], halves: [wayHalf, half], cuts: [] }),
-    ]);
-    const chains = paveField(context, field, { material: 'skyPaving', thickness: slabThickness, level: -depth });
-    const gaps = [rectAround(door, half + 0.3), rectAround(polar(center, sideAngle[descent.side], column), 0.9)];
-    for (const chain of chains) addPathGuard(context, chain, -depth, { ...guard, gaps: stretchesWithin(chain, gaps) });
-    const lamp = polar(center, toward + 0.9, landing - 0.4);
-    addOrbLamp(context, { position: lamp, turns: 0, elevation: -depth }, 2.6, skyGlows.fallen);
+/** A gap in the rail of a landing round `corner` where a slide meets it on its way to or from `other`. */
+const chuteGap = (corner: Vec2, other: Vec2): Rect =>
+    rectAround(polar(corner, toward(corner, other), chuteLook.pad), chuteLook.width / 2 + 0.04);
+
+/** One straight slide from the landing at `from` to the one at `to`, its rims lined with light. */
+const addChuteSlide = (context: ChunkContext, [from, to]: [Vec2, Vec2], [high, low]: Vec2): void => {
+    const glow = glowOf(context).material;
+    const heading = toward(from, to);
+    const { pad, width } = chuteLook;
+    const [top, foot] = [polar(from, heading, pad - 0.02), polar(to, heading, -pad + 0.02)];
+    addSlide(context, {
+        top,
+        heading,
+        length: distanceBetween(top, foot),
+        from: high,
+        to: low + 0.02,
+        width,
+        material: glassOf(context),
+        sideMaterial: fallen(context) ? 'hellBasalt' : 'heavenWhite',
+    });
+    for (const across of [1, -1]) {
+        const [a, b] = [top, foot].map((point) => polar(point, heading + Math.PI / 2, across * (width / 2 + 0.04)));
+        context.mesh.tube(glow, [a[0], high + 0.43, a[1]], [b[0], low + 0.45, b[1]], 0.022, 5);
+    }
+};
+
+/** The slides from landing to landing down round the tower from `top`, but the last landing, which is the floor at its foot. */
+const addChuteSlides = (
+    context: ChunkContext,
+    corners: readonly Vec2[],
+    { top, fall }: { top: number; fall: number },
+    guard: GuardOptions,
+): void => {
+    const { pad } = chuteLook;
+    for (let index = 0; index < corners.length - 1; index++) {
+        const [corner, next] = [corners[index], corners[index + 1]];
+        const level = top - index * fall;
+        addChuteSlide(context, [corner, next], [level, level - fall]);
+        if (index === 0) continue;
+
+        const outline: Vec2[] = [
+            [corner[0] - pad, corner[1] - pad],
+            [corner[0] + pad, corner[1] - pad],
+            [corner[0] + pad, corner[1] + pad],
+            [corner[0] - pad, corner[1] + pad],
+        ];
+        addSlab(context, outline, level, {
+            thickness: 0.3,
+            material: 'skyPaving',
+            sideMaterial: 'heavenWhite',
+            guard: false,
+        });
+        const gaps = stretchesWithin(
+            [...outline, outline[0]],
+            [chuteGap(corner, corners[index - 1]), chuteGap(corner, next)],
+        );
+        addPathGuard(context, outline, level, { ...guard, closed: true, gaps });
+    }
 };
 
 /**
- * The slide into hell, where the room descends to a neighbour far below (`shaftDescent`): from a pad beside
- * the round terrace it winds down round a hollow column of black rock under it, unbroken, and runs off onto
- * a landing by the doorway at the neighbour's floor; a stair winds back up inside the column. With no
+ * The floor ringing the foot of the tower, `descent.depth` down, reaching out to where the last slide runs off
+ * at `foot` and to the doorway of `descent`: railed, a red lamp on it, its rail open at the tower's doorway.
+ */
+const addChuteLanding = (
+    context: ChunkContext,
+    center: Vec2,
+    descent: Descent,
+    [before, foot]: [Vec2, Vec2],
+    guard: GuardOptions,
+): void => {
+    const { landing, column } = chuteLook;
+    const depth = descent.depth;
+    const door = borderPoint(context.size, descent.side, (descent.span[0] + descent.span[1]) / 2);
+    const half = Math.min(wayHalf, (descent.span[1] - descent.span[0]) / 2 - 0.05);
+    const ground = unionOf([
+        (point: Vec2) => distanceBetween(point, center) - landing,
+        padField(foot),
+        ribbonField({ path: [center, foot], halves: [wayHalf, wayHalf], cuts: [] }),
+        ribbonField({ path: [center, door], halves: [wayHalf, half], cuts: [] }),
+    ]);
+    const field: WayField = (point) => Math.max(ground(point), column - 0.1 - distanceBetween(point, center));
+    const chains = paveField(context, field, { material: 'skyPaving', thickness: slabThickness, level: -depth });
+    const gaps = [
+        rectAround(door, half + 0.3),
+        rectAround(polar(center, sideAngle[descent.side], column), 0.9),
+        chuteGap(foot, before),
+    ];
+    for (const chain of chains) addPathGuard(context, chain, -depth, { ...guard, gaps: stretchesWithin(chain, gaps) });
+    const lamp = polar(center, sideAngle[descent.side] + Math.PI, landing - 0.4);
+    if (depth < 36) addOrbLamp(context, { position: lamp, turns: 0, elevation: -depth }, 2.6, skyGlows.fallen);
+};
+
+/**
+ * The slides into hell, where the room descends to a neighbour far below (`shaftDescent`): from a landing out
+ * beyond the round terrace, straight slides run down round a hollow tower of black rock, side after side, and
+ * off onto a floor by the doorway at the neighbour's level; a stair winds back up inside the tower. With no
  * neighbour below, there is only the terrace.
  */
 const planChute = (context: ChunkContext, ways: Ways, { center }: Disc): Chute | undefined => {
     const descent = shaftDescent(context);
     if (!descent) return undefined;
 
-    const { radius, width, dive, diveSweep, perTurn, well, landingSweep } = chuteLook;
-    const depth = descent.depth;
-    const start = chuteStart(ways.ribbons, center);
-    const head = polar(center, start, radius);
-    const door = borderPoint(context.size, descent.side, (descent.span[0] + descent.span[1]) / 2);
-    const toward = Math.atan2(door[1] - center[1], door[0] - center[0]);
-    // Round as far as falls `perTurn` a turn after the dive, then on to where the foot faces the doorway.
-    const nominal = diveSweep + ((depth - dive) / perTurn) * Math.PI * 2;
-    const sweep = sweepToward(start, nominal, toward, diveSweep + Math.PI);
-    const fall = (depth - dive) / (sweep - diveSweep);
-    const heightAt = (around: number) =>
-        around < diveSweep ? (-dive * around) / diveSweep : -dive - (around - diveSweep) * fall;
-    const stairTop = start + Math.PI;
+    const { well, landingSweep } = chuteLook;
+    const { corners, fall } = chuteRun(context, descent.depth);
+    const [first, second] = corners;
+    const path: Vec2[] = [center, first];
+    const stairTop = toward(center, first) + Math.PI;
     return {
-        pad: { center: polar(head, start - Math.PI / 2, 0.9), radius: 1 },
+        floor: unionOf([padField(first), ribbonField({ path, halves: [wayHalf, wayHalf], cuts: [] })]),
+        path: [polar(center, toward(center, first), well + 0.6), first],
         // The well, but for a landing before the stair's top step.
         well: [center, ...arcPath(center, well, stairTop, stairTop + Math.PI * 2 - landingSweep, 28)],
         gaps: [
-            rectAround(polar(head, start - Math.PI / 2, 0.2), 0.7),
+            chuteGap(first, second),
             ...[0.6, 1.2, 1.8, 2.4].map((out) => rectAround(polar(center, stairTop - 0.03, out), 0.35)),
         ],
         build: () => {
-            addChuteColumn(context, center, depth, descent.side, stairTop);
-            const material = 'heavenWhite';
-            addCorkscrewSlide(context, {
-                center,
-                radius,
-                start,
-                sweep,
-                heightAt,
-                width,
-                material,
-                sideMaterial: 'hellBasalt',
-            });
-            addChuteLanding(context, center, descent, ways.look.guard);
+            addChuteTower(context, center, descent.depth, descent.side, stairTop);
+            addChuteSlides(context, corners, { top: 0, fall }, ways.look.guard);
+            const [before, foot] = corners.slice(-2);
+            addChuteLanding(context, center, descent, [before, foot], ways.look.guard);
+        },
+    };
+};
+
+/** The great climb at the foot of the sky: how high it is at the least, how steeply its slides may fall, and the least room over a way. */
+const ascentLook = { least: 20, falls: [6.5, 11.5], clearance: 2.7, bridge: 3.8 } as const;
+
+/**
+ * The corners slides fall round from beside the opening at `side`, `level` up, down to the floor: off along
+ * the side next to it first, in as few runs as leave room under them for every way in at the floor. Nothing where none do.
+ */
+const ascentCorners = (context: ChunkContext, side: Side, level: number): Vec2[] | undefined => {
+    const round = chuteCorners(context.size);
+    const start = round.findIndex(({ next }) => next === side);
+    const mouths = mouthsOf(context);
+    const [gentle, steep] = ascentLook.falls;
+    const length = context.size - 2 * (chuteLook.inset + chuteLook.pad);
+    for (let runs = Math.ceil(level / steep); runs <= Math.floor(level / gentle); runs++)
+        for (const turn of [1, -1]) {
+            // The corner at the end of the opening's side that turns off it.
+            const first = turn > 0 ? start + 1 : start;
+            const corner = (index: number) => round[(((first + turn * index) % 4) + 4) % 4];
+            const last = corner(runs).point;
+            const under = turn > 0 ? corner(runs - 1).next : corner(runs).next;
+            const axis = under === 'n' || under === 's' ? 0 : 1;
+            const clear = mouths
+                .filter((mouth) => mouth.side === under)
+                .every((mouth) => {
+                    const from = Math.abs(mouth.along - last[axis]) - mouthSpread(mouth) - chuteLook.pad;
+                    return ((level / runs) * from) / length > ascentLook.clearance;
+                });
+            if (clear) return Array.from({ length: runs + 1 }, (_, index) => corner(index).point);
+        }
+    return undefined;
+};
+
+/**
+ * The floor high at the head of the great climb, `level` up: from the last step of the tower at `top` out over its
+ * wall, on to the opening, and to the corner the slides set off from; railed, but where any of them begins.
+ */
+const addAscentHead = (
+    context: ChunkContext,
+    look: StairLook,
+    { opening, center, top, corners }: { opening: RaisedOpening; center: Vec2; top: Vec2; corners: readonly Vec2[] },
+): void => {
+    const { level, side, span } = opening;
+    const outward = outwardOf(side);
+    const half = (towerSizes[0].outer - towerSizes[0].inner) / 2;
+    const bridgeEnd = polar(top, outward, ascentLook.bridge);
+    const crossing = crossingAt(context, side, span);
+    const mouth = mouthEnd(context, { side, half: wayHalf, ...crossing });
+    const reach = towerReach(towerSizes[0]);
+    const bridge = ribbonField({
+        path: [top, bridgeEnd],
+        halves: [half, half],
+        // Just short of the last step, off the grid the outline is traced on, which would break it there.
+        cuts: [{ point: polar(top, outward, -0.03), heading: outward + Math.PI }],
+    });
+    const beyond = unionOf([
+        ribbonField(
+            wayAcross({ point: polar(top, outward, 3.2), heading: outward + Math.PI, half, stops: false }, mouth),
+        ),
+        ribbonField({ path: [bridgeEnd, corners[0]], halves: [half, wayHalf], cuts: [] }),
+        padField(corners[0]),
+    ]);
+    const field: WayField = (point) =>
+        Math.min(bridge(point), Math.max(beyond(point), reach + 0.05 - distanceBetween(point, center)));
+    const chains = paveField(context, field, { material: glassOf(context), thickness: glass.thickness, level });
+    const gaps = [rectAround(top, half + 0.1, half + 0.1), chuteGap(corners[0], corners[1])];
+    for (const chain of chains)
+        addPathGuard(context, chain, level, { ...look.guard, gaps: stretchesWithin(chain, gaps) });
+};
+
+/**
+ * The great climb from the land up to the ways over the clouds: a tall round tower standing in the middle of the room,
+ * its stair winding up to a floor of glass by the opening; and from there straight slides falling side after side
+ * round the tower to the ways at its foot. Nothing where the room climbs to no single opening high enough.
+ */
+const planAscent = (context: ChunkContext, look: StairLook): { ways: Ways; slides: Chute } | undefined => {
+    const [opening, ...others] = raisedOpenings(context);
+    if (!opening || others.length || opening.level < ascentLook.least) return undefined;
+
+    const corners = ascentCorners(context, opening.side, opening.level);
+    if (!corners) return undefined;
+
+    const { size: chunk } = context;
+    const [size] = towerSizes;
+    const frame = wallFrame(opening.side);
+    const center: Vec2 = [chunk / 2, chunk / 2];
+    const { along } = crossingAt(context, opening.side, opening.span);
+    const hand = along < chunk / 2 ? 1 : -1;
+    const line = chunk / 2 - hand * towerWalkingLine(size);
+    const half = (size.outer - size.inner) / 2;
+    const top = frame.point(line, chunk / 2 - worldConfig.wallHalfThickness);
+    const tower: Tower = {
+        kind: 'tower',
+        center,
+        reach: towerReach(size),
+        aloft: frame.rect([line - half, line + half], [0, chunk / 2]),
+        bridge: { along: line, half, hand },
+        build: () => {
+            buildTower(context, look, { center, size, top, level: opening.level, heading: outwardOf(opening.side) });
+            addAscentHead(context, look, { opening, center, top, corners });
+        },
+    };
+    const [before, last] = corners.slice(-2);
+    const landing = [ringPoint(tower, last), last];
+    const ends = mouthsOf(context).map((mouth) => mouthEnd(context, mouth));
+    return {
+        ways: { ribbons: connect(ends, [tower], tower), climbs: [tower], look, spots: [] },
+        slides: {
+            floor: unionOf([padField(last), ribbonField({ path: landing, halves: [wayHalf, wayHalf], cuts: [] })]),
+            path: landing,
+            gaps: [chuteGap(last, before)],
+            build: () =>
+                addChuteSlides(
+                    context,
+                    corners,
+                    { top: opening.level, fall: opening.level / (corners.length - 1) },
+                    look.guard,
+                ),
         },
     };
 };
@@ -1106,23 +1358,72 @@ const borderPoint = (size: number, side: Side, along: number): Vec2 => {
 };
 
 /**
+ * Lays the floor of the ways over all `field` leaves open: of glass in panes, its `terraces` of stone or now and
+ * then of glass too where one is `plainTerrace`, nothing standing on it, or all of it stone. Returns its traced sides.
+ */
+const layFloor = (
+    context: ChunkContext,
+    ways: Ways,
+    {
+        field,
+        terraces,
+        cut,
+        well,
+        plainTerrace,
+    }: {
+        field: WayField;
+        terraces: WayField | undefined;
+        cut?: WayField;
+        well?: readonly Vec2[];
+        plainTerrace: boolean;
+    },
+): Vec2[][] => {
+    const stone: { material: MaterialKey; thickness: number; level: number } = {
+        material: 'skyPaving',
+        thickness: slabThickness,
+        level: 0,
+    };
+    const { random } = context;
+    const glazed = random.chance(glass.odds);
+    const stoneTerraces = !glazed || !plainTerrace || !random.chance(glass.terraceOdds);
+    const chains = paveField(
+        context,
+        field,
+        glazed ? { ...stone, material: glassOf(context), thickness: glass.thickness } : stone,
+        well,
+    );
+    if (glazed) {
+        for (const ribbon of ways.ribbons) addPaneJoints(context, ribbon, terraces);
+        if (terraces && stoneTerraces)
+            paveField(
+                context,
+                cut ? (point) => Math.max(terraces(point), -cut(point)) : terraces,
+                { ...stone, level: 0.02 },
+                well,
+            );
+    }
+    return chains;
+};
+
+/**
  * Lays a room over the clouds: cuts away the floor for the sky below, and lays the railed ways from every
- * opening at the floor, every stair's foot and every spiral's round terrace, as one slab traced round them
- * all: of white stone, or with `glass` of glass between terraces of stone. The middle of every way is kept
+ * opening at the floor, every stair's foot and every tower's round terrace, as one slab traced round them
+ * all: mostly of glass, its terraces of stone or glass, else of white stone. The middle of every way is kept
  * clear, and every other spot of floor is taken but what the room sets on its round terrace. The land lies
  * far below.
  */
-const layWays = (context: ChunkContext, options: WayOptions = {}): Ways => {
+const layWays = (context: ChunkContext, options: WayOptions = {}): LaidWays => {
     const { size } = context;
     context.floorHoles.push({ x0: 0, z0: 0, x1: size, z1: size });
-    buildLandBelow(context.mesh, context.info, landStep, 0.6);
-    const ways = planWays(context, stairLookFor(context), options);
-    const spirals = ways.climbs.flatMap((climb) => (climb.kind === 'spiral' ? [climb] : []));
-    const chute = options.chute && ways.hub ? planChute(context, ways, ways.hub) : undefined;
+    buildLandBelow(context.mesh, context.info, landStep, landClearance);
+    const look = stairLookFor(context);
+    const ascent = options.foot ? planAscent(context, look) : undefined;
+    const ways = ascent?.ways ?? planWays(context, look, options);
+    const towers = ways.climbs.flatMap((climb) => (climb.kind === 'tower' ? [climb] : []));
+    const chute = ascent?.slides ?? (options.chute && ways.hub ? planChute(context, ways, ways.hub) : undefined);
     const discs = [
         ...(ways.hub ? [ways.hub] : []),
-        ...spirals.map((spiral): Disc => ({ center: spiral.center, radius: spiralReach + padRing })),
-        ...(chute ? [chute.pad] : []),
+        ...towers.map((tower): Disc => ({ center: tower.center, radius: tower.reach + padRing })),
     ];
     const terraces = unionOf(
         discs.map(
@@ -1131,25 +1432,17 @@ const layWays = (context: ChunkContext, options: WayOptions = {}): Ways => {
                     distanceBetween(point, center) - radius,
         ),
     );
-    const ground = unionOf([...ways.ribbons.map(ribbonField), terraces]);
+    const ground = unionOf([...ways.ribbons.map(ribbonField), terraces, ...(chute ? [chute.floor] : [])]);
     const well = chute?.well;
     const cut = well && polygonField(well);
     const field: WayField = cut ? (point) => Math.max(ground(point), -cut(point)) : ground;
-    const stone: { material: MaterialKey; thickness: number; level: number } = {
-        material: 'skyPaving',
-        thickness: slabThickness,
-        level: 0,
-    };
-    const chains = paveField(
-        context,
+    const chains = layFloor(context, ways, {
         field,
-        options.glass ? { ...stone, material: 'skyGlass', thickness: glass.thickness } : stone,
+        terraces: discs.length ? terraces : undefined,
+        cut,
         well,
-    );
-    if (options.glass) {
-        for (const ribbon of ways.ribbons) addPaneJoints(context, ribbon, terraces);
-        if (discs.length) paveField(context, terraces, { ...stone, level: 0.02 });
-    }
+        plainTerrace: options.hub === undefined && towers.length === 0,
+    });
     const feet = [
         ...ways.climbs.flatMap((climb) => (climb.kind === 'flight' ? [expandRect(climb.ground, 0.02)] : [])),
         ...(chute?.gaps ?? []),
@@ -1159,13 +1452,15 @@ const layWays = (context: ChunkContext, options: WayOptions = {}): Ways => {
     borderGuards(context, mouthsOf(context), ways.look.guard);
     for (const climb of ways.climbs) climb.build();
     chute?.build();
-    const lanes = ways.ribbons.flatMap(({ path }) => path.map((point) => rectAround(point, 0.5)));
+    const lanes = [...ways.ribbons.map(({ path }) => path), ...(chute ? [chute.path] : [])].flatMap((path) =>
+        path.map((point) => rectAround(point, 0.5)),
+    );
     context.keptClear.push(...lanes, ...(well ? [expandRect(boundsOf(well), 0.3)] : []));
     context.placement.reserve({ x0: 0, z0: 0, x1: size, z1: size });
-    return ways;
+    return { ...ways, field, sides: chains, gaps: feet, hasChute: chute !== undefined };
 };
 
-/** A free spot `radius` across on the round terrace, off the ways across it and clear of its spiral, or nothing. */
+/** A free spot `radius` across on the round terrace, off the ways across it and clear of its tower, or nothing. */
 const terraceSpot = (context: ChunkContext, ways: Ways, radius: number): Vec2 | undefined => {
     const { random } = context;
     const { hub } = ways;
@@ -1179,7 +1474,7 @@ const terraceSpot = (context: ChunkContext, ways: Ways, radius: number): Vec2 | 
         const spot = rectAround(position, radius);
         if (context.isKeptClear(position, radius) || ways.spots.some((other) => rectsOverlap(spot, other))) continue;
         const onStairs = ways.climbs.some(
-            (climb) => climb.kind === 'spiral' && distanceBetween(position, climb.center) < spiralReach + radius + 0.3,
+            (climb) => climb.kind === 'tower' && distanceBetween(position, climb.center) < climb.reach + radius + 0.3,
         );
         if (onStairs) continue;
 
@@ -1189,11 +1484,132 @@ const terraceSpot = (context: ChunkContext, ways: Ways, radius: number): Vec2 | 
     return undefined;
 };
 
+/** What the rails of the ways are dreamt with, and how often. */
+const railOdds = {
+    fair: { clocks: 2.4, hands: 1.2, birds: 2, eyes: 0.7, candles: 1.4, keepsakes: 1.6 },
+    fallen: { clocks: 0.8, hands: 3, birds: 1.4, eyes: 1.8, candles: 2 },
+} as const satisfies Record<string, Partial<Record<RailDream, number>>>;
+
+/** How a room over the clouds is dreamt: how many things drift round it, and how long a stretch of its rails is. */
+const dreams = { adrift: [1, 3], railOdds: 0.85, railMeters: [4, 11], railTop: 1.02 } as const;
+
+/** Points along the rails of the ways, `spacing` apart over one stretch of them, clear of every gap. */
+const railSpots = (context: ChunkContext, { sides: chains, gaps }: LaidWays, spacing: number): RailSpot[] => {
+    const { random, size } = context;
+    const lengthOf = (chain: readonly Vec2[]) =>
+        chain.slice(1).reduce((sum, point, index) => sum + distanceBetween(chain[index], point), 0);
+    const long = chains.filter((chain) => lengthOf(chain) > 4);
+    if (!long.length) return [];
+
+    const chain = random.pick(long);
+    const length = lengthOf(chain);
+    const stretch = Math.min(length - 1, random.range(...dreams.railMeters));
+    const start = random.range(0.5, length - stretch - 0.5);
+    const spots: RailSpot[] = [];
+    let walked = 0;
+    let next = start;
+    for (let index = 0; index < chain.length - 1; index++) {
+        const [a, b] = [chain[index], chain[index + 1]];
+        const run = distanceBetween(a, b);
+        const [nx, nz] = wallNormal(a, b);
+        for (; next < walked + run && next < start + stretch; next += spacing) {
+            const t = (next - walked) / run;
+            const point: Vec2 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+            const inside = point.every((value) => value > 0.5 && value < size - 0.5);
+            if (inside && !gaps.some((gap) => rectContains(expandRect(gap, 0.4), point)))
+                spots.push({ point, outward: [-nx, -nz], top: dreams.railTop });
+        }
+        walked += run;
+    }
+    return spots;
+};
+
+/** Whether a thing reaching `reach` round `position` keeps off every stair, slide, tower and bridge. */
+const clearOfClimbs = (climbs: readonly Climb[], position: Vec2, reach: number): boolean =>
+    climbs.every((climb) =>
+        climb.kind === 'tower'
+            ? distanceBetween(position, climb.center) > climb.reach + reach + 0.3 &&
+              !rectsOverlap(climb.aloft, rectAround(position, reach + 0.3))
+            : !rectsOverlap(climb.span, rectAround(position, reach + 0.3)),
+    );
+
+/** Where something hangs by the ways: beside them, far under them, or overhead. */
+type Band = 'beside' | 'below' | 'above';
+
+/**
+ * Where `thing` hangs clear of the ways and of all that is `placed` already: out beside them, far under them,
+ * where it shows through the glass, or overhead where nothing climbs. Nothing where it finds no room.
+ */
+const adriftPlace = (
+    context: ChunkContext,
+    ways: LaidWays,
+    { reach, tall: [low, high], faces }: Adrift,
+    placed: readonly { position: Vec2; reach: number }[],
+): AdriftPlace | undefined => {
+    const { random, size } = context;
+    const slight = high - low < 12;
+    const bands: Band[] = ['beside', 'beside'];
+    // At the foot of the sky the land lies close under the ways, and things hang over it.
+    const grounded = standsOnLand(context.info.record);
+    if (slight && !ways.hasChute && !grounded) bands.push('below');
+    if (slight && !ways.climbs.length) bands.push('above');
+    const heights = {
+        beside: () =>
+            grounded
+                ? 1 - low + random.range(0, 2)
+                : random.range(-1.8, 1.2) - (slight ? Math.max(0, (high + low) / 4) : 0),
+        below: () => -high - random.range(3, 8),
+        above: () => 4 - low + random.range(0, 3.5),
+    } satisfies Record<Band, () => number>;
+    for (let attempt = 0; attempt < 30; attempt++) {
+        const band = random.pick(bands);
+        const margin = band === 'beside' ? reach * 0.75 : 1.2;
+        const position: Vec2 = [random.range(margin, size - margin), random.range(margin, size - margin)];
+        if (placed.some((other) => distanceBetween(position, other.position) < other.reach + reach)) continue;
+        if (band === 'beside' && (ways.field(position) < reach + 0.6 || !clearOfClimbs(ways.climbs, position, reach)))
+            continue;
+
+        const way = toward(position, [size / 2, size / 2]) + (faces === 'away' ? Math.PI : 0);
+        const heading = faces ? way + random.range(-0.3, 0.3) : random.range(0, Math.PI * 2);
+        return { position, elevation: heights[band](), yaw: Math.PI / 2 - heading };
+    }
+    return undefined;
+};
+
+/**
+ * What the dream sets about the ways: something along a stretch of their rails, and a few things too large, too
+ * far from home or too alive to be there, adrift in the air round them. Drawn from a stream of its own.
+ */
+const dreamRound = (context: ChunkContext, ways: LaidWays): void => {
+    const { worldSeed, coordinates, record } = context.info;
+    const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'sky dreams'));
+    const isFallen = fallen(context);
+    context.withRandom(random, () => {
+        if (random.chance(dreams.railOdds)) {
+            const dream = random.weighted<RailDream>(isFallen ? railOdds.fallen : railOdds.fair);
+            const spots = railSpots(context, ways, railDreams[dream].spacing);
+            context.outOfReach(() => addRailDream(context, dream, spots, isFallen));
+        }
+        const look = { glass: glassOf(context), glow: glowOf(context) };
+        const placed: { position: Vec2; reach: number; thing: Adrift }[] = [];
+        for (let left = random.integer(...dreams.adrift); left > 0; left--) {
+            const taken = placed.map((other) => other.thing);
+            const thing = pickAdrift(context, isFallen, taken);
+            const place = adriftPlace(context, ways, thing, placed);
+            if (!place) continue;
+
+            addAdrift(context, thing, place, look);
+            placed.push({ position: place.position, reach: thing.reach, thing });
+        }
+    });
+};
+
 /**
  * Lamps of soft light and now and then a bench facing the middle, on the round terrace; or, with none, a
  * lamp or two by the rail along the way.
  */
-const furnishWays = (context: ChunkContext, ways: Ways): void => {
+const furnishWays = (context: ChunkContext, ways: LaidWays): void => {
+    dreamRound(context, ways);
     const { random } = context;
     const { hub } = ways;
     if (!hub) {
@@ -1232,23 +1648,20 @@ const cloudWalk: Archetype = {
     label: 'Path above the clouds',
     weight: 3,
     holdsOddities: false,
-    build: (context) =>
-        furnishWays(context, layWays(context, context.random.chance(glass.odds) ? { glass: true } : {})),
+    build: (context) => furnishWays(context, layWays(context)),
 };
 
 /**
- * A stair straight up into the sky, a slide beside it coming back down: to the next height; or, where there
- * is no higher way, a stairway to heaven climbing from a round terrace high over the ways to a gate of
- * light. A room built to climb.
+ * A stair straight up into the sky to the next height, a slide beside it coming back down, or a round tower
+ * where the climb is too tall. The layout builds it only where there is somewhere to climb to.
  */
 const skyStair: Archetype = {
     zone: 'skyway',
     label: 'Stair into the sky',
-    weight: 0.8,
+    weight: 0,
     connector: 1,
     holdsOddities: false,
-    build: (context) =>
-        furnishWays(context, layWays(context, raisedOpenings(context).length > 0 ? {} : { heavenward: true })),
+    build: (context) => furnishWays(context, layWays(context)),
 };
 
 /**
@@ -1334,9 +1747,9 @@ const cloudGate: Archetype = {
 };
 
 /**
- * The slide into hell: the ways of hell on earth meet on a round terrace crowning a column of black rock, and
- * from beside it a slide winds down and down round the column, through the storm in the cloud, to a doorway
- * into hell far below. It stands only above a room of hell it can descend to.
+ * The slide into hell: the ways of hell on earth meet on a round terrace crowning a tower of black rock, and
+ * from beside it straight slides run down and down round the tower, through the storm in the cloud, to a
+ * doorway into hell far below. It stands only above a room of hell it can descend to.
  */
 const hellChute: Archetype = {
     zone: 'fallenSky',
@@ -1347,18 +1760,72 @@ const hellChute: Archetype = {
     build: (context) => furnishWays(context, layWays(context, { hub: chuteLook.hub, chute: true })),
 };
 
+/**
+ * The land at the foot of the sky in flower round the ways, with a tree or two in blossom, or left bare under hell
+ * on earth. Nobody walks on it: the ways cross it a step above.
+ */
+const growLand = (context: ChunkContext, ways: LaidWays): void => {
+    const { random, size, info } = context;
+    const { aloft } = info.zone;
+    if (!aloft || fallen(context)) return;
+
+    const spotOf = (margin: number) =>
+        [random.range(margin, size - margin), random.range(margin, size - margin)] as Vec2;
+    const onLand = (position: Vec2, draw: () => void) =>
+        context.withFrame(
+            { position, turns: 0, elevation: landBelowAt(info, aloft.depth, position, landClearance) },
+            draw,
+        );
+    context.outOfReach(() => {
+        for (let tree = random.integer(...foot.trees); tree > 0; tree--) {
+            const position = spotOf(2);
+            if (ways.field(position) < 2.2 || !clearOfClimbs(ways.climbs, position, 1.6)) continue;
+            onLand(position, () =>
+                addBlossomTree(context, [0, 0], random.range(3.2, 4.6), random.pick(['blossom', 'blossomPink'])),
+            );
+        }
+        for (let tuft = 0; tuft < foot.tufts; tuft++) {
+            const position = spotOf(0.3);
+            if (ways.field(position) > 0.3)
+                onLand(position, () => addGrassTuft(context, random, [0, 0], random.range(0.35, 0.7), 'flowerTuft'));
+        }
+    });
+};
+
+/**
+ * The foot of the sky: where the hills end, the ways cross them a step above the flowers to a tall round tower
+ * standing on the ground, and climb it to the ways far overhead. Long straight slides fall round it, back down to
+ * the hills. Where the climb is low, a small tower or a straight stair makes it, a straight slide beside it.
+ * The layout builds it wherever a room over the clouds lies beside open ground.
+ */
+const skyFoot: Archetype = {
+    zone: 'skyway',
+    label: 'Foot of the sky',
+    weight: 0,
+    connector: 0,
+    holdsOddities: false,
+    build: (context) => {
+        const ways = layWays(context, { foot: true });
+        furnishWays(context, ways);
+        growLand(context, ways);
+    },
+};
+
 /** Hell on earth: the same ways over the clouds, gone dark. Its gates stand with no rainbow over them. */
 const fallenWalk: Archetype = { ...cloudWalk, zone: 'fallenSky', label: 'Path above the storm' };
 const fallenStair: Archetype = { ...skyStair, zone: 'fallenSky', label: 'Stair into the red sky' };
+const fallenFoot: Archetype = { ...skyFoot, zone: 'fallenSky', label: 'Foot of the red sky' };
 const fallenGate: Archetype = { ...cloudGate, zone: 'fallenSky', label: 'Gate over the storm' };
 
 export const skywayArchetypes = {
     cloudWalk,
     skyStair,
+    skyFoot,
     skyIsland,
     cloudGate,
     fallenWalk,
     fallenStair,
+    fallenFoot,
     fallenGate,
     hellChute,
 } satisfies Record<string, Archetype>;

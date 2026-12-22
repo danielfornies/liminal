@@ -96,10 +96,14 @@ the eye follows the player: exposure and grade adapt, gradually, to the places i
 
 Where a place has one (`Atmosphere.cloudSea`), a sea of cloud lies over the land below (`CloudSea.ts`):
 
-- its bases are flat, at the height of the land where the ways climb from it and sinking with it further out;
-  its heaps rise in rounded crowns, frayed at their edges, thick over wide stretches and opening in gaps;
+- its bases roll gently near the height of the land where the ways climb from it, sinking with it further out;
+  its heaps rise in rounded crowns, low in one stretch and towering in the next, and open in gaps;
+- loose banks ride a sheet that climbs and sinks across the sky (`banks`), so some pass over the ways at every
+  height. The cloud thins right round the eye (`clearAround`), so nobody walks blind;
 - each pixel marches its ray through the deck, up to what the depth shows or out to the horizon;
-- it drifts and reshapes with the sky's clouds (`u_cloudDrift`), and its shadows drift over the land below;
+- **glass over the sky has cloud behind it and before it**: the dome writes `skyOpacity` as its alpha, glass with
+  `overSky` lowers it by what it hides, and the pass reads from what is left how much sky shows through;
+- it drifts and reshapes with the sky's clouds (`u_cloudDrift`), each size of billow at its own pace (`churn`), and its shadows drift over the land below;
 - where the land has fallen away (`ZoneDefinition.aloft`), rays looking down past all that is drawn march a
   relief of hills and ranges of mountains, with forests, rock, snow and lakes, paling into the haze
   (`landBelow.ts`).
@@ -109,7 +113,8 @@ costs one comparison a pixel. Lightning lights the deck from within, brightest r
 (`u_weatherFlash`), so a storm below flashes through the clouds under your feet.
 
 Where a place has one (`Atmosphere.aurora`), an aurora the red of blood hangs in its sky (`auroraOver` in
-`SkyDome.ts`): curtains folding high overhead, their hems brightest, rays shimmering up through them. It
+`SkyDome.ts`): two sheets of curtain folding high overhead at different paces, their
+hems brightest, rays shimmering up through them, brightening and dying away stretch by stretch. It
 reads its strength from the sky's map, so it fades in and out at the borders of the place.
 
 A place can give its shadows a colour of their own while its lights stay white (`grade.shade` in

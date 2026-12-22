@@ -545,6 +545,18 @@ export class ChunkContext {
         }
     }
 
+    /**
+     * Builds what `draw` draws only to be looked at, far out of anyone's reach: it stops nobody, and is neither
+     * sat on, leant on, walked on nor set with things.
+     */
+    outOfReach(draw: () => void): void {
+        const kept = [this.colliders, this.floorRegions, this.surfaces, this.seats, this.rails, this.emitters].map(
+            (list) => ({ list, length: list.length }),
+        );
+        draw();
+        for (const { list, length } of kept) list.length = length;
+    }
+
     /** The doors hung so far, in chunk coordinates. */
     get hungDoors(): readonly Door[] {
         return this.doors;

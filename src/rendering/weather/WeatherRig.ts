@@ -64,8 +64,8 @@ const cloudConfig = {
     /** How much of that a sheltered place still sees: the wind aloft blows over walls. */
     sheltered: 0.4,
     /** How fast the clouds reshape, at rest and as a share of their drift. */
-    calmChurn: 0.004,
-    churnPerDrift: 0.25,
+    calmChurn: 0.012,
+    churnPerDrift: 0.6,
     /** How quickly the drift follows the wind, per second: the air aloft swells with the gusts, slowly. */
     followRate: 0.15,
 } as const;

@@ -3,7 +3,7 @@ import { type MaterialKey, materialCatalog } from './materialCatalog';
 import type { MaterialSpec } from './materialSpec';
 
 /**
- * How a step sounds on each material one can stand on. Materials left out (glass, lights, walls, cloth
+ * How a step sounds on each material one can stand on. Materials left out (window glass, lights, walls, cloth
  * hangings) are never taken for the ground: the floor below them is heard instead.
  */
 export const footstepSurfaceOf: Partial<Record<MaterialKey, FootstepSurface>> = {
@@ -275,5 +275,5 @@ export const footstepOf = (material: MaterialKey): FootstepSurface | undefined =
     const listed = footstepSurfaceOf[material];
     if (listed) return listed;
     const spec: MaterialSpec = materialCatalog[material];
-    return spec.kind === 'standard' ? spec.footstep : undefined;
+    return spec.kind === 'standard' || spec.kind === 'glass' ? spec.footstep : undefined;
 };

@@ -16,13 +16,14 @@ export const wanderingConfig = {
 /**
  * Answers the dead ends the dreamer has met in stepping into `here`, from `previousAlong` chunks along the
  * band, into `dreamer.ways`. Returns how far along the band `here` lies, to pass in next time, or
- * `previousAlong` where it lies off the band.
+ * `previousAlong` where it lies off the band. A dead end walled off (`isOpen`) is never met, so never answered.
  */
 export const answerWays = (
     plan: JourneyPlan,
     dreamer: Dreamer,
     here: ChunkCoordinates,
     previousAlong: number | undefined,
+    isOpen: (entrance: string) => boolean = () => true,
 ): number | undefined => {
     const place = placeOf(plan, here);
     if (!place) return previousAlong;
@@ -40,7 +41,7 @@ export const answerWays = (
     for (const { entrance, from } of plan.deadEnds) {
         const passed = (placeOf(plan, from)?.along ?? Number.NEGATIVE_INFINITY) + wanderingConfig.keptBeyond;
         const met = passed > previousAlong && passed <= place.along;
-        if (met && !dreamer.ways.some((way) => way.entrance === entrance))
+        if (met && isOpen(entrance) && !dreamer.ways.some((way) => way.entrance === entrance))
             dreamer.ways.push({ entrance, answer: 'kept' });
     }
     return place.along;

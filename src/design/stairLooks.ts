@@ -83,21 +83,34 @@ const generic: Weighted[] = [
     },
 ];
 
-/** The ways above the clouds, white stone and gilt, fair or fallen. */
-const skywayStairs: Weighted[] = [
+/** The ways above the clouds, fair or fallen: glass and gilt, or white stone. */
+const skywayStairs = (tread: MaterialKey): Weighted[] => [
     {
-        material: 'skyPaving',
+        material: tread,
+        sideMaterial: 'spireGold',
+        finish: { form: 'spine', trim: 'spireGold' },
+        guard: glass('spireGold'),
+        weight: 4,
+    },
+    {
+        material: tread,
         sideMaterial: 'heavenWhite',
-        finish: { form: 'block', soffit: 'raked' },
-        guard: balustrade('heavenWhite'),
+        finish: { form: 'open', trim: 'heavenWhite' },
+        guard: glass('heavenWhite'),
         weight: 3,
     },
     {
         material: 'skyPaving',
         sideMaterial: 'heavenWhite',
         finish: { form: 'nosed', trim: 'spireGold' },
-        guard: balusters('spireGold'),
+        guard: glass('spireGold'),
         weight: 2,
+    },
+    {
+        material: 'skyPaving',
+        sideMaterial: 'heavenWhite',
+        finish: { form: 'nosed', trim: 'spireGold' },
+        guard: balusters('spireGold'),
     },
 ];
 
@@ -375,8 +388,8 @@ const looks: Partial<Record<ZoneId, Weighted[]>> = {
             guard: balusters('spireGold'),
         },
     ],
-    skyway: skywayStairs,
-    fallenSky: skywayStairs,
+    skyway: skywayStairs('skyGlass'),
+    fallenSky: skywayStairs('skyGlassRuby'),
     brutalist: [
         {
             material: 'boardConcrete',

@@ -41,6 +41,16 @@ describe('a dreamer who strays or keeps to the way', () => {
         expect(dreamer.ways).toEqual([{ entrance: deadEnd.entrance, answer: 'strayed' }]);
     });
 
+    test('a dead end walled off is never counted as kept past', () => {
+        const plan = journeyPlan(4242);
+        const [[key]] = [...plan.places.entries()]
+            .filter(([, place]) => place.deadEnd === undefined)
+            .sort(([, a], [, b]) => b.along - a.along);
+        const dreamer = freshDreamer();
+        answerWays(plan, dreamer, chunkOfKey(key), 0, () => false);
+        expect(dreamer.ways).toEqual([]);
+    });
+
     test('straying leans the dream curious, and keeping to the way lonely', () => {
         const ways = (answer: 'strayed' | 'kept') =>
             Array.from({ length: 5 }, (_, index) => ({ entrance: `${index}`, answer }));

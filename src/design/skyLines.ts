@@ -1,0 +1,73 @@
+import { hashUnit } from '../shared/random';
+import type { Vec2 } from '../types/geometry';
+import { type ChunkRecord, type Side, sides, type ZoneId } from '../types/world';
+import { zones } from './zones';
+
+/**
+ * How the ways over the clouds run from room to room. Each room opens on the neighbour that leads furthest
+ * on, and on the one that leads furthest back. Neighbours choose alike, so the ways run side by side in long
+ * lines, join only where one runs out, and none of them comes to a dead end.
+ */
+export const skyLineConfig = {
+    /** Odds of a bridge between two lines side by side, on one level. */
+    bridgeOdds: 0.05,
+    /** The least a neighbour must lie on or back along the way to be chosen, from 0 (beside it) to 1 (straight on). */
+    leastOnward: 0.12,
+    /** What a neighbour's worth falls by for each metre it lies above or below: a level way goes first. */
+    climbCost: 0.02,
+    /** How much higher the ways hang than their own level would have them, over the land and the clouds. */
+    altitude: 36,
+    /**
+     * How high the ways set off over the land they are climbed to from, at the least and the most, and how much
+     * lower or higher they may lie for each room further in.
+     */
+    lift: { least: 36, most: 45, lower: 9, higher: 13.5 },
+    /** The most the room at the foot of the sky climbs, from the land up to the ways. */
+    ascent: 58.5,
+    /** The way the lines run where a world has no journey, such as a preview of one zone. */
+    aimless: [1, 0] as Vec2,
+} as const;
+
+/** Whether a zone is one of the ways over the clouds, fair or fallen into hell on earth. */
+export const isSkyway = (zone: ZoneId): boolean => zones[zone].aloft !== undefined;
+
+/** The room at the foot of the sky in each zone over the clouds, where the ways are climbed to from the land. */
+export const skyFeet = { skyway: 'skyFoot', fallenSky: 'fallenFoot' } as const;
+
+/** Whether a room stands on the land: any but one over the clouds, and of those the ones at the foot of the sky. */
+export const standsOnLand = ({ zone, archetype }: Pick<ChunkRecord, 'zone' | 'archetype'>): boolean =>
+    !isSkyway(zone) || Object.values<string>(skyFeet).includes(archetype);
+
+const steps: Record<Side, Vec2> = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
+
+/** A side a room could open on, and how far its neighbour's floor lies above or below. */
+export type SkyChoice = { side: Side; rise: number };
+
+/**
+ * The sides a room over the clouds opens on, of those it could (`choices`), where the walk runs along
+ * `heading`: the best way on and the best way back. Where there is only one of them, the best other side as well,
+ * so nobody has to turn back.
+ */
+export const skyWaysFrom = (choices: readonly SkyChoice[], heading: Vec2): Side[] => {
+    const { leastOnward, climbCost } = skyLineConfig;
+    const worthOf = (sense: 1 | -1) =>
+        choices
+            .map(({ side, rise }) => {
+                const [dx, dz] = steps[side];
+                const onward = sense * (dx * heading[0] + dz * heading[1]);
+                return { side, onward, worth: onward - Math.abs(rise) * climbCost };
+            })
+            .sort((a, b) => b.worth - a.worth || sides.indexOf(a.side) - sides.indexOf(b.side));
+    const ways = ([1, -1] as const).flatMap((sense) => {
+        const best = worthOf(sense).find(({ onward }) => onward > leastOnward);
+        return best ? [best.side] : [];
+    });
+    if (ways.length !== 1) return ways;
+
+    const other = worthOf(1).find(({ side }) => side !== ways[0]);
+    return other ? [...ways, other.side] : ways;
+};
+
+/** Whether a bridge joins two lines side by side across the edge `key`. */
+export const bridgesLines = (seed: number, key: string): boolean =>
+    hashUnit(seed, 'sky bridge', key) < skyLineConfig.bridgeOdds;

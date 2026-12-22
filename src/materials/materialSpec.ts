@@ -113,8 +113,18 @@ export type EmissiveSpec = Common & {
 /**
  * Glass, `opacity` where it is looked through straight on. Glass with a `reflection` lies on the floor plane,
  * as a floor of glass: it mirrors what stands over it, and grows brighter and less clear as the look glances.
+ * Glass `overSky` hangs in the open with the sky behind it: it stands in the frame's depth, so the sea of cloud
+ * passes before it and behind it (`rendering/CloudSea.ts`).
  */
-export type GlassSpec = { kind: 'glass'; color: string; opacity: number; reflection?: StandardSpec['reflection'] };
+export type GlassSpec = {
+    kind: 'glass';
+    color: string;
+    opacity: number;
+    reflection?: StandardSpec['reflection'];
+    overSky?: true;
+    /** How a step on it sounds, where it is walked on. */
+    footstep?: FootstepSurface;
+};
 
 /** Pool water. `clarity` from 0 (murky) to 1 (clear) sets how much of the basin shows through. */
 export type WaterSpec = { kind: 'water'; color: string; clarity?: number };

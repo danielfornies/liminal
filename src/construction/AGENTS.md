@@ -245,7 +245,9 @@ levels:
   and sprinkler lines.
 - `slides.ts`: a straight slide down from a landing, its bed between low walls. Its floor is too slick to
   stand on (`addSlideFloor`): whoever steps onto it slides down to its foot, faster the steeper it is.
-  `addCorkscrewSlide` chains such slides round a centre, falling as a given curve of the angle.
+  Its walls stop a body in short stretches, so a way may cross over or under a long slide.
+- `roundTower.ts`: a round tower with a stair winding up against the inside of its wall, from a doorway at its
+  foot to a gap at its head where a bridge leaves it, tall windows between its piers.
 - `rotunda.ts`: round rooms, or polygons of `sides` faces, with gaps facing the chunk's openings, and domes with an oculus.
 - `pool.ts`: pools sunk in the floor, square or round. A room may ask for a pool of another shape
   (`shape`, drawn in `poolShapes.ts`), always inside the rect it gives. Half the time it is a box, its

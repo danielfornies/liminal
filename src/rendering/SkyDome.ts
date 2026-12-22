@@ -27,6 +27,7 @@ import {
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import { namedLoop } from '../materials/nodes/namedLoop';
 import type { SharedUniforms } from '../materials/sharedUniforms';
+import { skyOpacity } from './CloudSea';
 import { skyAir } from './skyAir';
 import { structureBeyond } from './structureBeyond';
 import { lightningInSky } from './weather/weatherAir';
@@ -165,36 +166,63 @@ const skyViewOf = (shared: SharedUniforms): SkyView => {
 };
 
 /**
- * An aurora the red of blood: curtains of light folding across the sky high overhead, their hems brightest,
- * rays shimmering up through them, the whole slowly writhing. Nothing where the place has none.
+ * One sheet of the aurora's curtains, where the ray meets it at `sheet`: `x` how bright its folds hang there, and
+ * `y` how near their hems, the lower, brighter edges. The folds are carried about by a slow noise that is itself
+ * carried by another, so they part, double back and close again as they go.
+ */
+const auroraSheet = Fn(
+    ([sheet, time]: [Node<'vec2'>, Node<'float'>]) => {
+        const slow = vec2(
+            valueNoise(sheet.mul(0.16).add(vec2(time.mul(0.021), 40.3))),
+            valueNoise(sheet.mul(0.16).add(vec2(12.7, time.mul(-0.026)))),
+        )
+            .sub(0.5)
+            .mul(5)
+            .toVar();
+        const writhe = valueNoise(
+            sheet
+                .mul(0.34)
+                .add(slow)
+                .add(vec2(time.mul(-0.045), time.mul(0.034))),
+        )
+            .sub(0.5)
+            .toVar();
+        const fold = sheet.y.add(slow.y).add(writhe.mul(4.2)).toVar();
+        const band = sin(fold.mul(1.05)).mul(0.5).add(0.5).toVar();
+        // Whole curtains kindle and die away along their length.
+        const kindled = smoothstep(0.25, 0.7, valueNoise(sheet.mul(0.2).add(slow.mul(0.5)).add(time.mul(0.03))));
+        const shimmer = valueNoise(vec2(sheet.x.mul(4.5).add(fold.mul(1.7)).add(slow.x.mul(3)), time.mul(0.55)));
+        const rays = shimmer.mul(shimmer).mul(1.1).add(0.22);
+        const hem = pow(band, 20);
+        return vec2(pow(band, 4).mul(rays).add(hem.mul(0.55)).mul(kindled), hem);
+    },
+    { sheet: 'vec2', time: 'float', return: 'vec2' },
+);
+
+/**
+ * An aurora the red of blood: two sheets of curtains, one high over the other, folding across the sky and
+ * reshaping as they go, rays shimmering up through them. Its colour wanders between crimson, ember and a
+ * bruised violet. Nothing where the place has none.
  */
 const auroraOver = (shared: SharedUniforms, view: SkyView): Node<'vec3'> => {
     const { up, height, direction, aurora } = view;
     const glow = vec3(0).toVar();
-    If(aurora.greaterThan(0.002), () => {
+    If(aurora.greaterThan(0.002).and(up.greaterThan(0.02)), () => {
         const time = shared.u_time;
         // Where the ray meets a sheet high above, so the curtains close in towards the horizon.
         const sheet = direction.xz.div(height.add(0.12)).mul(2.5).toVar();
-        const writhe = valueNoise(sheet.mul(0.22).add(vec2(time.mul(0.012), time.mul(-0.008)))).sub(0.5);
-        const fold = sheet.y
-            .add(writhe.mul(4))
-            .add(sin(sheet.x.mul(0.45).add(time.mul(0.05))).mul(0.9))
-            .toVar();
-        const band = sin(fold.mul(1.15)).mul(0.5).add(0.5).toVar();
-        const curtain = pow(band, 5).toVar();
-        // The hem is the lower, brighter edge of each fold.
-        const hem = pow(band, 18);
-        const rays = valueNoise(vec2(sheet.x.mul(5).add(fold.mul(1.5)), time.mul(0.35)))
-            .mul(0.7)
-            .add(0.3);
-        const color = mix(vec3(0.42, 0.0, 0.03), vec3(1.0, 0.08, 0.04), hem);
-        const above = smoothstep(0.04, 0.3, up);
+        const near = auroraSheet(sheet, time).toVar();
+        const far = auroraSheet(vec2(sheet.y, sheet.x.negate()).mul(0.62).add(71.3), time.mul(0.7).add(90)).toVar();
+        const wander = valueNoise(sheet.mul(0.12).add(vec2(time.mul(0.018), time.mul(-0.013)))).toVar();
+        const veil = mix(vec3(0.5, 0.0, 0.05), vec3(0.34, 0.01, 0.42), smoothstep(0.4, 0.75, wander));
+        const edge = mix(vec3(1.0, 0.3, 0.05), vec3(1.0, 0.06, 0.05), smoothstep(0.2, 0.5, wander));
         glow.assign(
-            color
-                .mul(curtain.mul(rays).add(hem.mul(0.6)))
-                .mul(above)
+            mix(veil, edge, near.y)
+                .mul(near.x)
+                .add(veil.mul(far.x).mul(0.55))
+                .mul(smoothstep(0.04, 0.3, up))
                 .mul(aurora)
-                .mul(3),
+                .mul(3.6),
         );
     });
     return glow;
@@ -235,6 +263,13 @@ const cloudsOver = (shared: SharedUniforms, view: SkyView, sky: Node<'vec3'>): N
         .sub(u_cloudDrift.xy)
         .toVar();
     const churn = u_cloudDrift.z.toVar();
+    // Each part of the deck is drawn out its own way, and the way it is drawn wanders.
+    const drawn = deck.mul(0.55).toVar();
+    deck.addAssign(
+        vec2(valueNoise(drawn.add(vec2(churn, 5.2))), valueNoise(drawn.add(vec2(19.1, churn.negate()))))
+            .sub(0.5)
+            .mul(0.9),
+    );
     const shape = cloudNoise(deck, churn);
     const detail = cloudNoise(deck.sub(u_cloudDrift.xy.mul(0.15)).mul(2.7).add(4.3), churn.mul(3));
     const swell = valueNoise(
@@ -341,7 +376,7 @@ export class SkyDome {
     /** `layer` keeps the dome out of passes that take it for a solid surface, such as ambient occlusion. */
     constructor(scene: Scene, shared: SharedUniforms, layer: number) {
         const material = new MeshBasicNodeMaterial({ name: 'sky', side: BackSide, depthWrite: false, fog: false });
-        material.colorNode = vec4(skyColour(shared), 1);
+        material.outputNode = vec4(skyColour(shared), skyOpacity);
         this.mesh = new Mesh(new SphereGeometry(skyDistance, 48, 24), material);
         this.mesh.frustumCulled = false;
         this.mesh.renderOrder = 1000;

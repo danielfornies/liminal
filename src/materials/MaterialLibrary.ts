@@ -362,7 +362,7 @@ const createGlass = (spec: GlassSpec, shared: SharedUniforms, hanging: boolean):
         const facing = clamp(abs(dot(normalView, normalize(positionView.negate()))), 0, 1);
         glass.opacityNode = mix(float(spec.opacity), float(0.92), pow(facing.oneMinus(), 5));
     }
-    glass.depthWrite = false;
+    glass.depthWrite = spec.overSky === true;
     glass.side = DoubleSide;
     return glass;
 };

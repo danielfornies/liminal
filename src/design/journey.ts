@@ -76,6 +76,8 @@ type JourneyShape = {
     stepLength: number;
     /** Whether the families of the stretches ahead are chosen as the dream is walked (`dreamtJourney.ts`). */
     asWalked?: true;
+    /** Whether the ways over the clouds run on in lines that never come to a dead end (`skyLines.ts`). */
+    skyLines?: true;
 };
 
 /**
@@ -95,12 +97,27 @@ export const journeyEditions = {
     3: { length: [210, 250], families: 'every', blend: 2.5, stepLength: 12 },
     /** The whole dream as the third, each family after the first chosen by how the dream is walked as it nears. */
     4: { length: [210, 250], families: 'every', blend: 2.5, stepLength: 12, asWalked: true },
+    /** As the fourth, the ways over the clouds running on in long lines. */
+    5: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: true,
+    },
 } as const satisfies Record<number, JourneyShape>;
 
 export type JourneyEdition = keyof typeof journeyEditions;
 
+/** Whether the ways over the clouds run on in lines in worlds planned by `edition`. */
+export const laysSkyLines = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.skyLines === true;
+};
+
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 4;
+export const latestJourney: JourneyEdition = 5;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;
@@ -587,6 +604,10 @@ export const isDeadEndEntrance = (seed: number, key: string): boolean => journey
 /** How far along the band a point lies, in chunks from the bedroom, by the nearest point of its middle line. */
 export const alongAt = (seed: number, point: { x: number; z: number }): number =>
     nearestSample(journeyPlan(seed).spine, point.x, point.z).along;
+
+/** The way the band runs at a point, in chunks: the walk's way on there, on the floor plane. */
+export const headingAt = (seed: number, point: { x: number; z: number }): Vec2 =>
+    nearestSample(journeyPlan(seed).spine, point.x, point.z).tangent;
 
 /**
  * How much the edge between two neighbouring chunks runs across the band's way on, from 0 (along the way,

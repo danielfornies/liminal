@@ -707,7 +707,14 @@ export class App {
         this.lastChunk = here;
         this.layout.dreamAhead(here);
         const plan = this.layout.journey;
-        if (plan && this.outInTheDream) this.alongBand = answerWays(plan, this.dreamer, here, this.alongBand);
+        if (plan && this.outInTheDream)
+            this.alongBand = answerWays(
+                plan,
+                this.dreamer,
+                here,
+                this.alongBand,
+                (entrance) => this.layout.edge(entrance).kind !== 'wall',
+            );
     }
 
     private simulate(deltaSeconds: number): void {

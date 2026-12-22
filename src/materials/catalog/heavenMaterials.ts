@@ -63,6 +63,16 @@ const tuft = {
     castShadow: false,
 } satisfies Partial<MaterialSpec>;
 
+const skyGlass = (color: string, opacity: number) =>
+    ({
+        kind: 'glass',
+        color,
+        opacity,
+        reflection: { intensity: 0.8 },
+        overSky: true,
+        footstep: 'tile',
+    }) satisfies MaterialSpec;
+
 /**
  * Heaven: hills of flowering grass and pale paths, glossy white walls standing in them, ways of white stone
  * and of glass high over the hills, and a rainbow over it all.
@@ -81,8 +91,16 @@ export const heavenMaterials = {
         footstep: 'tile',
         reflection: { intensity: 0.5 },
     },
-    /** Thick glass paving a way over the clouds, green-blue at heart, the sky showing through it and shining off it. */
-    skyGlass: { kind: 'glass', color: '#bfe8e0', opacity: 0.4, reflection: { intensity: 0.8 } },
+    /** Thick glass paving the ways over the clouds, the sky showing through it and shining off it: fair, then fallen. */
+    skyGlass: skyGlass('#a9ece2', 0.34),
+    skyGlassRose: skyGlass('#ffb3cf', 0.36),
+    skyGlassAmber: skyGlass('#ffd68f', 0.36),
+    skyGlassViolet: skyGlass('#c3b0ff', 0.38),
+    skyGlassRuby: skyGlass('#c4162a', 0.5),
+    skyGlassSmoke: skyGlass('#2a1c26', 0.58),
+    /** What the dream leaves about those ways: hands and birds of glossy black, eyes with a clear blue iris. */
+    dreamInk: { ...plain('#0a090c', 0.22), clearcoat: { amount: 0.9, roughness: 0.06 } },
+    dreamIris: { ...plain('#2a86c8', 0.15), clearcoat: { amount: 1, roughness: 0.04 } },
     flowerTuft: { ...tuft, textures: textures.flowerTuft },
     poppyTuft: { ...tuft, textures: textures.poppyTuft },
     signGreen: { ...plain('#1d9a52', 0.35), clearcoat: { amount: 0.6, roughness: 0.1 } },
