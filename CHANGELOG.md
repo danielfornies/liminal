@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026, 22:33
+
+- Now and then, when you turn round, someone made of worn stone is standing where nobody stood. You never see them move. How they stand, and where you find them next, depends on what you do
+- The dark that comes on behind you no longer spends one of its visits before it has come anywhere near, and the dream leaves you be for a while once it has gone
+
 ## 22 December 2026, 22:05
 
 - Twenty-eight animals and creatures, scanned from real sculptures, now stand in the meadows, forests, deserts and caves. Now and then a row of statues turns from one beast into another as you pass, or sinks back into its stone
