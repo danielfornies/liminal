@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026, 16:56
+
+- Real fog now rolls in outdoors at times: low banks drift over the ground, far buildings and trees melt into the sky, and lamps glow into it. It comes often in the forest and the graveyard, now and then in the fields, at the fairs and, for the first time, in the canyons, and rarely over the desert
+- The dark slabs that stood on the horizon of open places are gone: the far distance now fades into the haze, on clear days too
+
 ## 22 December 2026, 16:46
 
 - The mirror in the glass ways of the sky no longer fails behind the scenes as you walk them
