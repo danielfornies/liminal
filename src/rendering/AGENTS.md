@@ -40,7 +40,7 @@ The game draws with three.js's `WebGPURenderer`, on WebGPU where the browser has
 does not. `PostProcessing.ts` builds each frame as one node pipeline:
 
 1. the scene, drawn once into a half-float target, multisampled as the quality asks; the water copies what
-   has been drawn behind it once, to see the floor through it bent (`viewportSharedTexture`);
+   has been drawn behind it once, to see the floor through it bent (`viewUnderWater`);
 2. ambient occlusion at half resolution, from normals found from the scene's depth, then denoised;
 3. where a place has one, the sea of cloud and the land far below it (`CloudSea.ts`, see Light and air);
 4. the eye stopping down against glare or opening in the dark (`EyeAdaptation.ts`), metered from the

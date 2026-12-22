@@ -28,7 +28,7 @@ import {
     vec2,
     vec3,
     vec4,
-    viewportSharedTexture,
+    viewportTexture,
 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import { coverAt } from '../rendering/weather/CoverMap';
@@ -106,6 +106,12 @@ const foam = (shared: SharedUniforms, at: Node<'vec2'>, amount: Node<'float'>): 
         return covered;
     })();
 
+/**
+ * The view so far, copied once a pass for all water. Each target it is drawn into has a copy of its own: one for
+ * all of them (`viewportSharedTexture`) is remade at each change of size, under the water still reading the last.
+ */
+const viewUnderWater = viewportTexture();
+
 /** How light passing a body of water fares: its colour, how clear it is, and the sky it shows. */
 type WaterLook = { waterColor: Node<'color'>; clarity: Node<'float'>; sky: Node<'color'> };
 
@@ -158,7 +164,7 @@ const seenThrough = (
     const thickness = select(simulated.greaterThan(0.5), min(depth, 2), float(0.8));
     const bend = cameraViewMatrix.mul(vec4(normal.x, 0, normal.z, 0)).xy.mul(thickness.mul(0.25).div(distance));
     // Screen coordinates run down the view; the camera's own frame runs up it.
-    const behind = viewportSharedTexture(screenUV.add(vec2(bend.x, bend.y.negate()))).rgb;
+    const behind = viewUnderWater.sample(screenUV.add(vec2(bend.x, bend.y.negate()))).rgb;
     const along = clamp(dot(normal, toCamera), 0.05, 1);
     const refracted = sqrt(
         along

@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026, 16:00
+
+- The water of a pool no longer turns from clear to dark and back as rooms further off come into being
+
 ## 22 December 2026, 15:00
 
 - Polished floors, wet streets, glazed tiles and metal mirror the room they stand in again: stained glass on the cathedral floor, blue walls in a wet street. This time the picture stays put as you walk
