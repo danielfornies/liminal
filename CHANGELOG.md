@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026, 21:48
+
+- Flood the cathedral with coloured light, and open five halls after the Sagrada Família, their statues grown from the rock or cut in cubist planes
+- Pack the clubs so tight you can barely get through, everyone watching you come, to a new techno track every time
+
 ## 22 December 2026, 21:10
 
 - Rooms full of small things and blinking lights ask less of your computer. It shows most in the club, with all its lamps, lasers and lit floors, and a little in the schools and the offices
