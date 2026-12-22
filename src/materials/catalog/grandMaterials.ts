@@ -28,7 +28,9 @@ const textures = {
     ),
     marbleWhite: recipe(() => marbleTexture({ seed: 66, base: hex('#f1ece4'), vein: hex('#a39a8f') })),
     palaceWall: recipe(() => plasterTexture({ seed: 67, color: hex('#e9c9bd') })),
-    boardConcrete: recipe(() => boardFormedConcreteTexture({ seed: 68, color: hex('#9a978f') })),
+    boardConcrete: laidAt([3, 1.8], (meters) =>
+        boardFormedConcreteTexture({ seed: 68, color: hex('#9a978f'), meters }),
+    ),
     polishedConcrete: recipe(() => plasterTexture({ seed: 69, color: hex('#8c8a85') })),
     grandTartan: recipe(() =>
         tartanTexture({ seed: 8001, ground: hex('#1f3a2c'), inks: [hex('#8a2630'), hex('#d8c27a')] }),
@@ -241,9 +243,8 @@ export const grandMaterials = {
     },
     boardConcrete: {
         kind: 'standard',
-        textures: textures.boardConcrete,
+        ...textures.boardConcrete,
         patches: { cover: 0.09, meters: 1, amount: 0.35 },
-        repeatMeters: [3, 1.8],
         normalScale: 1.2,
     },
     polishedConcrete: {

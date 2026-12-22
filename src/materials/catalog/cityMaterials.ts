@@ -10,12 +10,14 @@ import {
 import { asphaltTexture } from '../textures/groundTextures';
 import { boardFormedConcreteTexture } from '../textures/stoneTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
-import { glow, grout, hex, plain, swatches, tiles } from './helpers';
+import { glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
 const textures = {
-    wetAsphalt: recipe(() => asphaltTexture({ seed: 51, color: hex('#3a3b3e'), wetness: 0.55 })),
-    alleyAsphalt: recipe(() => asphaltTexture({ seed: 52, color: hex('#2f2e2c'), wetness: 0.85 })),
-    garageFloor: recipe(() => asphaltTexture({ seed: 53, color: hex('#77746d'), wetness: 0.1 })),
+    wetAsphalt: laidAt([4, 4], (meters) => asphaltTexture({ seed: 51, color: hex('#3a3b3e'), wetness: 0.55, meters })),
+    alleyAsphalt: laidAt([3, 3], (meters) =>
+        asphaltTexture({ seed: 52, color: hex('#2f2e2c'), wetness: 0.85, meters }),
+    ),
+    garageFloor: laidAt([3, 3], (meters) => asphaltTexture({ seed: 53, color: hex('#77746d'), wetness: 0.1, meters })),
     brickDark: tiles({
         seed: 54,
         size: 512,
@@ -64,7 +66,9 @@ const textures = {
         roughnessRange: [0.85, 0.97],
         grime: 0.45,
     }),
-    garageConcrete: recipe(() => boardFormedConcreteTexture({ seed: 58, color: hex('#8e8b84'), boards: 4 })),
+    garageConcrete: laidAt([3, 3], (meters) =>
+        boardFormedConcreteTexture({ seed: 58, color: hex('#8e8b84'), boards: 4, meters }),
+    ),
     grimeConcrete: recipe(() => plasterTexture({ seed: 59, color: hex('#55534f') })),
     cobbleStreet: recipe(() => cobbleTexture({ seed: 7101, color: hex('#5b5d62'), wetness: 0.75, moss: 0.3 })),
     cobbleAlley: recipe(() =>
@@ -212,24 +216,21 @@ export const cityMaterials = {
     carCover: { ...plain('#8c8f8a', 0.96), translucency: { color: '#f0ece0', wrap: 0.4 } },
     wetAsphalt: {
         kind: 'standard',
-        textures: textures.wetAsphalt,
-        repeatMeters: [4, 4],
+        ...textures.wetAsphalt,
         reflection: { intensity: 1 },
         normalScale: 0.6,
         puddles: true,
     },
     alleyAsphalt: {
         kind: 'standard',
-        textures: textures.alleyAsphalt,
-        repeatMeters: [3, 3],
+        ...textures.alleyAsphalt,
         reflection: { intensity: 1 },
         normalScale: 0.6,
         puddles: true,
     },
     garageFloor: {
         kind: 'standard',
-        textures: textures.garageFloor,
-        repeatMeters: [3, 3],
+        ...textures.garageFloor,
         reflection: { intensity: 0.4 },
     },
     brickDark: { kind: 'standard', textures: textures.brickDark, repeatMeters: [1, 1.2], normalScale: 1.2 },
@@ -239,9 +240,8 @@ export const cityMaterials = {
     concreteBlock: { kind: 'standard', textures: textures.concreteBlock, repeatMeters: [0.8, 0.8] },
     garageConcrete: {
         kind: 'standard',
-        textures: textures.garageConcrete,
+        ...textures.garageConcrete,
         patches: { cover: 0.09, meters: 1.2, amount: 0.35 },
-        repeatMeters: [3, 3],
     },
     grimeConcrete: {
         kind: 'standard',

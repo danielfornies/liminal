@@ -9,7 +9,7 @@ import {
     waterStainedConcreteTexture,
 } from '../textures/megaTextures';
 import { boardFormedConcreteTexture } from '../textures/stoneTextures';
-import { glow, grout, hex, plain, swatches, tiles } from './helpers';
+import { glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
 const textures = {
     megaFluted: recipe(() => flutedConcreteTexture({ seed: 411, color: hex('#62635f') })),
@@ -19,7 +19,9 @@ const textures = {
     megaHazard: recipe(() => hazardStripeTexture({ seed: 415, base: hex('#262626'), stripe: hex('#a88a28') })),
     megaBelt: recipe(() => conveyorBeltTexture({ seed: 416, color: hex('#2b2c2c') })),
     megaSlats: recipe(() => slatFloorTexture({ seed: 417, color: hex('#6b5f50') })),
-    megaPaleConcrete: recipe(() => boardFormedConcreteTexture({ seed: 418, color: hex('#9a9a94'), boards: 5 })),
+    megaPaleConcrete: laidAt([4, 3.6], (meters) =>
+        boardFormedConcreteTexture({ seed: 418, color: hex('#9a9a94'), boards: 5, meters }),
+    ),
     megaPaleFloor: tiles({
         seed: 419,
         size: 512,
@@ -45,7 +47,9 @@ const textures = {
         brightnessJitter: 0.1,
         grime: 0.6,
     }),
-    megaConcrete: recipe(() => boardFormedConcreteTexture({ seed: 111, color: hex('#5f605e'), boards: 3 })),
+    megaConcrete: laidAt([4, 3.6], (meters) =>
+        boardFormedConcreteTexture({ seed: 111, color: hex('#5f605e'), boards: 3, meters }),
+    ),
     megaPanel: tiles({
         seed: 112,
         size: 512,
@@ -80,9 +84,8 @@ const textures = {
 export const megastructureMaterials = {
     megaConcrete: {
         kind: 'standard',
-        textures: textures.megaConcrete,
+        ...textures.megaConcrete,
         patches: { cover: 0.09, meters: 1.5, amount: 0.35 },
-        repeatMeters: [4, 3.6],
     },
     megaPanel: { kind: 'standard', textures: textures.megaPanel, repeatMeters: [4, 6] },
     megaFloor: { kind: 'standard', textures: textures.megaFloor, repeatMeters: [4, 4], reflection: { intensity: 0.2 } },
@@ -101,9 +104,8 @@ export const megastructureMaterials = {
     megaSlats: { kind: 'standard', textures: textures.megaSlats, repeatMeters: [2, 2], footstep: 'wood' },
     megaPaleConcrete: {
         kind: 'standard',
-        textures: textures.megaPaleConcrete,
+        ...textures.megaPaleConcrete,
         patches: { cover: 0.09, meters: 1.5, amount: 0.35 },
-        repeatMeters: [4, 3.6],
     },
     megaPaleFloor: {
         kind: 'standard',

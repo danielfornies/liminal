@@ -32,7 +32,9 @@ const textures = {
         brightnessJitter: 0.05,
         grime: 0.05,
     }),
-    amberCeiling: recipe(() => boardFormedConcreteTexture({ seed: 153, color: hex('#3e352c'), boards: 2 })),
+    amberCeiling: laidAt([4, 3], (meters) =>
+        boardFormedConcreteTexture({ seed: 153, color: hex('#3e352c'), boards: 2, meters }),
+    ),
     amberWood: laidAt([2.4, 1.2], (meters) =>
         plankTexture({ seed: 154, color: hex('#7a5330'), boards: 4, gap: 0.02, contrast: 0.16, length: 1.2, meters }),
     ),
@@ -88,9 +90,8 @@ export const amberMaterials = {
     },
     amberCeiling: {
         kind: 'standard',
-        textures: textures.amberCeiling,
+        ...textures.amberCeiling,
         patches: { cover: 0.09, meters: 1.4, amount: 0.35 },
-        repeatMeters: [4, 3],
     },
     amberWood: { kind: 'standard', ...textures.amberWood, footstep: 'wood' },
     amberSand: { kind: 'standard', textures: textures.amberSand, repeatMeters: [3.6, 2.4] },

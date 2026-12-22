@@ -1,20 +1,20 @@
-import { type MaterialSpec, recipe } from '../materialSpec';
+import { type MaterialSpec } from '../materialSpec';
 import { photoGroundTexture } from '../textures/groundTextures';
 import { caveRockTexture } from '../textures/rockTextures';
 import { glow, hex, laidAt, plain } from './helpers';
 
 const textures = {
-    basalt: recipe(() =>
-        caveRockTexture({ seed: 9701, color: hex('#2b2a2d'), stain: hex('#4a2418'), wetness: 0.15, pits: 0.9 }),
+    basalt: laidAt([3.2, 3.2], (meters) =>
+        caveRockTexture({ seed: 9701, color: hex('#2b2a2d'), stain: hex('#4a2418'), wetness: 0.15, pits: 0.9, meters }),
     ),
-    basaltRed: recipe(() =>
-        caveRockTexture({ seed: 9702, color: hex('#4a2a22'), stain: hex('#1e1210'), wetness: 0.1, pits: 0.7 }),
+    basaltRed: laidAt([3.2, 3.2], (meters) =>
+        caveRockTexture({ seed: 9702, color: hex('#4a2a22'), stain: hex('#1e1210'), wetness: 0.1, pits: 0.7, meters }),
     ),
-    sulphur: recipe(() =>
-        caveRockTexture({ seed: 9703, color: hex('#7a6a2a'), stain: hex('#3a2a14'), wetness: 0.05, pits: 0.5 }),
+    sulphur: laidAt([3.2, 3.2], (meters) =>
+        caveRockTexture({ seed: 9703, color: hex('#7a6a2a'), stain: hex('#3a2a14'), wetness: 0.05, pits: 0.5, meters }),
     ),
-    floor: recipe(() =>
-        caveRockTexture({ seed: 9704, color: hex('#1a1514'), stain: hex('#3a1408'), wetness: 0.04, pits: 1 }),
+    floor: laidAt([2.6, 2.6], (meters) =>
+        caveRockTexture({ seed: 9704, color: hex('#1a1514'), stain: hex('#3a1408'), wetness: 0.04, pits: 1, meters }),
     ),
     ash: laidAt([2.2, 2.2], (meters) =>
         photoGroundTexture({ seed: 9705, color: hex('#2e2a29'), meters, ground: 'gravel' }),
@@ -25,31 +25,27 @@ const textures = {
 export const infernalMaterials = {
     hellBasalt: {
         kind: 'standard',
-        textures: textures.basalt,
+        ...textures.basalt,
         patches: { cover: 0.06, meters: 1.3, amount: 0.55, color: '#4a2418' },
-        repeatMeters: [3.2, 3.2],
         normalScale: 1.7,
     },
     hellBasaltRed: {
         kind: 'standard',
-        textures: textures.basaltRed,
+        ...textures.basaltRed,
         patches: { cover: 0.06, meters: 1.3, amount: 0.55, color: '#1e1210' },
-        repeatMeters: [3.2, 3.2],
         normalScale: 1.6,
     },
     hellSulphur: {
         kind: 'standard',
-        textures: textures.sulphur,
+        ...textures.sulphur,
         patches: { cover: 0.06, meters: 1.3, amount: 0.55, color: '#3a2a14' },
-        repeatMeters: [3.2, 3.2],
         normalScale: 1.5,
     },
     /** The foot of hell's walls, cracked over the heat below, the cracks burning orange and cooling as they climb. */
     hellBasaltHot: {
         kind: 'standard',
-        textures: textures.basalt,
+        ...textures.basalt,
         patches: { cover: 0.06, meters: 1.3, amount: 0.55, color: '#4a2418' },
-        repeatMeters: [3.2, 3.2],
         normalScale: 1.7,
         solid: {
             pattern: 'crackle',
@@ -61,9 +57,8 @@ export const infernalMaterials = {
     },
     hellBasaltRedHot: {
         kind: 'standard',
-        textures: textures.basaltRed,
+        ...textures.basaltRed,
         patches: { cover: 0.06, meters: 1.3, amount: 0.55, color: '#1e1210' },
-        repeatMeters: [3.2, 3.2],
         normalScale: 1.6,
         solid: {
             pattern: 'crackle',
@@ -76,9 +71,8 @@ export const infernalMaterials = {
     /** The floor of hell: black basalt pitted and scorched, the crust over the lava. */
     hellFloor: {
         kind: 'standard',
-        textures: textures.floor,
+        ...textures.floor,
         patches: { cover: 0.06, meters: 1, amount: 0.55, color: '#3a1408' },
-        repeatMeters: [2.6, 2.6],
         normalScale: 1.5,
         footstep: 'gravel',
     },

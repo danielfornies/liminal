@@ -11,4 +11,7 @@ list.
 - `grass/`: "Leafy Grass" by Charlotte Baglioni, https://polyhaven.com/a/leafy_grass, 2 m across
 - `gravel/`: "Gravel Floor 02" by Jenelle van Heerden, Dimitrios Savva, https://polyhaven.com/a/gravel_floor_02, 2 m across
 - `sand/`: "Dense Sand" by Dimitrios Savva, https://polyhaven.com/a/dense_sand, 1.8 m across
+- `rock/`: "Rock Boulder Dry" by Dimitrios Savva, Rico Cilliers, https://polyhaven.com/a/rock_boulder_dry, 1.8 m across
+- `concrete/`: "Concrete Wall 008" by Dario Barresi, Charlotte Baglioni, https://polyhaven.com/a/concrete_wall_008, 2.71 m across
+- `asphalt/`: "Asphalt 01" by Dario Barresi, Charlotte Baglioni, https://polyhaven.com/a/asphalt_01, 2.08 m across
 - `bark/`: "Bark Willow 02" by Charlotte Baglioni, https://polyhaven.com/a/bark_willow_02, 2.15 m across

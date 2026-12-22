@@ -1,7 +1,9 @@
 import { smoothstep } from '../../shared/math';
 import { hash, hashUnit } from '../../shared/random';
+import type { Vec2 } from '../../types/geometry';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
+import { overlayPhoto, scatteredPhoto } from './surfacePhotos';
 import { TexelCanvas, type TextureSet } from './TexelCanvas';
 
 export type MarbleOptions = {
@@ -38,19 +40,23 @@ export const marbleTexture = ({ seed, base, vein, alternate, slabs = 0, size = 1
         .toTextureSet(1.2);
 };
 
-/** Concrete cast against timber boards: horizontal planks, their grain and tie holes. */
+/** Concrete cast against timber boards: horizontal planks, their grain and tie holes, its pores from a photograph. */
 export const boardFormedConcreteTexture = ({
     seed,
     color,
+    meters,
     boards = 6,
     size = 512,
 }: {
     seed: number;
     color: Rgb;
+    /** The metres the texture covers along `u` and `v`, as its material's `repeatMeters`. */
+    meters: Vec2;
     boards?: number;
     size?: number;
 }): TextureSet => {
     const noise = new PeriodicNoise(seed);
+    const concrete = scatteredPhoto({ seed, meters, photo: 'concrete', patch: 1.4 });
     return new TexelCanvas(size)
         .paint((texel, { u, v }) => {
             const board = Math.floor(v * boards);
@@ -63,6 +69,7 @@ export const boardFormedConcreteTexture = ({
             writeRgb(texel.color, color, (0.9 + shade * 0.1 + grain * 0.08 - joint * 0.12) * (hole ? 0.45 : 1));
             texel.relief = hole ? 0 : 0.6 + grain * 0.3 - joint * 0.3;
             texel.roughness = 0.88;
+            overlayPhoto(texel, concrete, u, v);
         })
         .toTextureSet(2);
 };

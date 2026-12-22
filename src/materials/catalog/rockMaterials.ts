@@ -15,22 +15,22 @@ const textures = {
     canyonRock: recipe(() => strataTexture({ seed: 161, color: hex('#b06a3c'), band: hex('#7c3a22'), beds: 9 })),
     canyonRockPale: recipe(() => strataTexture({ seed: 162, color: hex('#c99a6c'), band: hex('#a0603a'), beds: 6 })),
     canyonSand: recipe(canyonSandSurface),
-    caveRock: recipe(() =>
-        caveRockTexture({ seed: 164, color: hex('#55504a'), stain: hex('#3a2f26'), wetness: 0.35, pits: 0.2 }),
+    caveRock: laidAt([4, 3], (meters) =>
+        caveRockTexture({ seed: 164, color: hex('#55504a'), stain: hex('#3a2f26'), wetness: 0.35, pits: 0.2, meters }),
     ),
-    caveRockWet: recipe(() =>
-        caveRockTexture({ seed: 165, color: hex('#3f3d38'), stain: hex('#263028'), wetness: 0.9, pits: 0.1 }),
+    caveRockWet: laidAt([4, 3], (meters) =>
+        caveRockTexture({ seed: 165, color: hex('#3f3d38'), stain: hex('#263028'), wetness: 0.9, pits: 0.1, meters }),
     ),
     caveFloor: laidAt([2.2, 2.2], (meters) =>
         photoGroundTexture({ seed: 166, color: hex('#4a4540'), meters, ground: 'gravel' }),
     ),
     canyonRockViolet: recipe(() => strataTexture({ seed: 751, color: hex('#8a5a62'), band: hex('#4c2e3e'), beds: 8 })),
     canyonRockBuff: recipe(() => strataTexture({ seed: 752, color: hex('#d2b078'), band: hex('#9a7a4a'), beds: 11 })),
-    caveLimestone: recipe(() =>
-        caveRockTexture({ seed: 753, color: hex('#b4ab96'), stain: hex('#8a6a46'), wetness: 0.5, pits: 0.05 }),
+    caveLimestone: laidAt([4, 3], (meters) =>
+        caveRockTexture({ seed: 753, color: hex('#b4ab96'), stain: hex('#8a6a46'), wetness: 0.5, pits: 0.05, meters }),
     ),
-    caveBasalt: recipe(() =>
-        caveRockTexture({ seed: 754, color: hex('#36373c'), stain: hex('#4a3a30'), wetness: 0.4, pits: 0.8 }),
+    caveBasalt: laidAt([3.2, 3.2], (meters) =>
+        caveRockTexture({ seed: 754, color: hex('#36373c'), stain: hex('#4a3a30'), wetness: 0.4, pits: 0.8, meters }),
     ),
     flowstone: recipe(() => flowstoneTexture({ seed: 755, color: hex('#cbbfa6') })),
     dripstone: recipe(() => flowstoneTexture({ seed: 761, color: hex('#8e8473'), size: 256 })),
@@ -79,16 +79,14 @@ export const rockMaterials = {
     canyonSunShaft: { kind: 'volume', color: '#ffd29a', intensity: 0.16, daylight: true },
     caveRock: {
         kind: 'standard',
-        textures: textures.caveRock,
+        ...textures.caveRock,
         patches: { cover: 0.06, meters: 1.4, amount: 0.55, color: '#3a2f26' },
-        repeatMeters: [4, 3],
         normalScale: 1.5,
     },
     caveRockWet: {
         kind: 'standard',
-        textures: textures.caveRockWet,
+        ...textures.caveRockWet,
         patches: { cover: 0.06, meters: 1.4, amount: 0.55, color: '#263028' },
-        repeatMeters: [4, 3],
         normalScale: 1.4,
         condensation: 0.6,
     },
@@ -106,17 +104,15 @@ export const rockMaterials = {
     canyonRockBuff: { kind: 'standard', textures: textures.canyonRockBuff, repeatMeters: [5, 3.8], normalScale: 1.3 },
     caveLimestone: {
         kind: 'standard',
-        textures: textures.caveLimestone,
+        ...textures.caveLimestone,
         patches: { cover: 0.06, meters: 1.4, amount: 0.55, color: '#8a6a46' },
-        repeatMeters: [4, 3],
         normalScale: 1.4,
         condensation: 0.5,
     },
     caveBasalt: {
         kind: 'standard',
-        textures: textures.caveBasalt,
+        ...textures.caveBasalt,
         patches: { cover: 0.06, meters: 1.3, amount: 0.55, color: '#4a3a30' },
-        repeatMeters: [3.2, 3.2],
         normalScale: 1.6,
     },
     /** Calcite poured smooth over stone, rippled, cream and rose. */

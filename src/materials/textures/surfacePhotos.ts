@@ -1,3 +1,5 @@
+import { hashUnit } from '../../shared/random';
+import type { Vec2 } from '../../types/geometry';
 import type { Rgb } from './colors';
 import { type PhotoName, photoCatalog } from './photoCatalog';
 import type { Texel } from './TexelCanvas';
@@ -178,3 +180,83 @@ export const paintPhoto = (
  */
 export const fittedTo = (meters: number, photo: SurfacePhoto): number =>
     (Math.max(1, Math.round(meters / photo.meters)) * photo.meters) / meters;
+
+export type ScatterOptions = {
+    seed: number;
+    /** The metres the texture covers along `u` and `v`, as its material's `repeatMeters`. */
+    meters: Vec2;
+    photo: PhotoName;
+    /** Rough metres across a patch. */
+    patch?: number;
+    /** Whether the patches are turned, as on the ground, or only shifted, for bark whose furrows run along `v`. */
+    turned?: boolean;
+};
+
+/**
+ * A photograph laid over a texture `meters` across in patches about `patch` metres across, each shifted its
+ * own way, turned too unless it has a grain, and blended into the next, so its own repeat never shows: `at`
+ * says what it shows at a point of the texture, in a sample shared from one call to the next.
+ */
+export const scatteredPhoto = ({ seed, meters, photo: name, patch = 0.8, turned = true }: ScatterOptions) => {
+    const surface = photo(name);
+    const [across, down] = meters.map((length) => Math.max(1, Math.round(length / patch)));
+    const sample = photoTexel();
+    const blended = photoTexel();
+    const add = (weight: number) => {
+        for (let channel = 0; channel < 3; channel++) blended.color[channel] += sample.color[channel] * weight;
+        blended.tilt[0] += sample.tilt[0] * weight;
+        blended.tilt[1] += sample.tilt[1] * weight;
+        blended.roughness += sample.roughness * weight;
+        blended.occlusion += sample.occlusion * weight;
+    };
+    const at = (u: number, v: number): PhotoTexel => {
+        const [x, y] = [u * meters[0], v * meters[1]];
+        const [column, row] = [Math.floor(u * across), Math.floor(v * down)];
+        let total = 0;
+        blended.color.fill(0);
+        blended.tilt.fill(0);
+        blended.roughness = 0;
+        blended.occlusion = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+                const cell = [(column + dx + across) % across, (row + dy + down) % down] as const;
+                const centreX = ((column + dx + 0.2 + hashUnit(seed, ...cell, 1) * 0.6) * meters[0]) / across;
+                const centreY = ((row + dy + 0.2 + hashUnit(seed, ...cell, 2) * 0.6) * meters[1]) / down;
+                const reach = 1 - Math.hypot(x - centreX, y - centreY) / (patch * 1.25);
+                if (reach <= 0) continue;
+
+                surface.sample(
+                    x - centreX + hashUnit(seed, ...cell, 3) * surface.meters,
+                    y - centreY + hashUnit(seed, ...cell, 4) * surface.meters,
+                    sample,
+                    turned ? hashUnit(seed, ...cell, 5) * Math.PI * 2 : 0,
+                );
+                add(reach ** 4);
+                total += reach ** 4;
+            }
+        }
+        for (let channel = 0; channel < 3; channel++) blended.color[channel] /= total;
+        blended.tilt[0] /= total;
+        blended.tilt[1] /= total;
+        blended.roughness /= total;
+        blended.occlusion /= total;
+        return blended;
+    };
+    return { photo: surface, at };
+};
+
+/**
+ * Lays the photograph `scattered` shows at `u`, `v` over a texel a generator has already painted: its colour
+ * and roughness vary round the texel's own, `contrast` times as strongly as the photograph's, and its relief
+ * tilts the normal.
+ */
+export const overlayPhoto = (
+    texel: Texel,
+    scattered: ReturnType<typeof scatteredPhoto>,
+    u: number,
+    v: number,
+    contrast = 1,
+): void => {
+    const own: Rgb = [texel.color[0], texel.color[1], texel.color[2]];
+    paintPhoto(texel, scattered.photo, scattered.at(u, v), { color: own, roughness: texel.roughness, contrast });
+};

@@ -4,17 +4,24 @@ import type { Vec2 } from '../../types/geometry';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
 import type { PhotoName } from './photoCatalog';
-import { paintPhoto, photo, photoTexel } from './surfacePhotos';
+import { overlayPhoto, paintPhoto, type ScatterOptions, scatteredPhoto } from './surfacePhotos';
 import { TexelCanvas, type TextureSet } from './TexelCanvas';
 
 type GroundOptions = { seed: number; color: Rgb; size?: number };
 
 /**
- * Worn asphalt: aggregate speckle, tar seams and, with `wetness`, standing puddles that turn glossy and
+ * Worn asphalt from a photograph of the real thing, with tar seams and, with `wetness`, standing puddles that turn glossy and
  * dark so they mirror neon. `wetness` from 0 (dry) to 1 (flooded).
  */
-export const asphaltTexture = ({ seed, color, size = 1024, wetness = 0 }: GroundOptions & { wetness?: number }) => {
+export const asphaltTexture = ({
+    seed,
+    color,
+    meters,
+    size = 1024,
+    wetness = 0,
+}: GroundOptions & { meters: Vec2; wetness?: number }) => {
     const noise = new PeriodicNoise(seed);
+    const asphalt = scatteredPhoto({ seed, meters, photo: 'asphalt' });
     const tar: Rgb = [0.05, 0.05, 0.055];
     return new TexelCanvas(size)
         .paint((texel, { u, v, x, y }) => {
@@ -28,78 +35,34 @@ export const asphaltTexture = ({ seed, color, size = 1024, wetness = 0 }: Ground
             writeRgb(texel.color, base, stone * (1 - puddle * 0.45) * (0.92 + patch * 0.16));
             texel.relief = puddle > 0.5 ? 0.3 : grain * 0.5 + (1 - crack) * 0.4 + patch * 0.1;
             texel.roughness = Math.max(0.04, (0.86 - wetness * 0.35) * (1 - puddle) + puddle * 0.03);
+            overlayPhoto(texel, asphalt, u, v, 1 - puddle * 0.8);
         })
         .toTextureSet(1.6);
 };
 
 /**
- * Ground from a photograph of the real thing, toned to `color`: the photograph laid in patches about `patch`
- * metres across, each turned and shifted its own way and blended into the next, so its own repeat never shows
- * across the `meters` the texture covers.
+ * Ground from a photograph of the real thing, toned to `color` and laid in patches (see {@link scatteredPhoto}).
  */
 export const photoGroundTexture = ({
     seed,
     color,
     meters,
     ground,
-    patch = 0.8,
+    patch,
     roughness = 0.9,
     contrast = 1,
-    turned = true,
+    turned,
     size = 1024,
-}: GroundOptions & {
-    /** The metres the texture covers along `u` and `v`, as its material's `repeatMeters`. */
-    meters: Vec2;
-    ground: PhotoName;
-    patch?: number;
-    roughness?: number;
-    contrast?: number;
-    /** Whether the patches are turned, as on the ground, or only shifted, for bark whose furrows run along `v`. */
-    turned?: boolean;
-}) => {
-    const surface = photo(ground);
-    const [across, down] = meters.map((length) => Math.max(1, Math.round(length / patch)));
-    const sample = photoTexel();
-    const blended = photoTexel();
+}: GroundOptions &
+    Omit<ScatterOptions, 'photo'> & {
+        ground: PhotoName;
+        roughness?: number;
+        contrast?: number;
+    }) => {
+    const scattered = scatteredPhoto({ seed, meters, photo: ground, patch, turned });
     return new TexelCanvas(size)
         .paint((texel, { u, v }) => {
-            const [x, y] = [u * meters[0], v * meters[1]];
-            const [column, row] = [Math.floor(u * across), Math.floor(v * down)];
-            let total = 0;
-            blended.color.fill(0);
-            blended.tilt.fill(0);
-            blended.roughness = 0;
-            blended.occlusion = 0;
-            for (let dy = -1; dy <= 1; dy++) {
-                for (let dx = -1; dx <= 1; dx++) {
-                    const cell = [(column + dx + across) % across, (row + dy + down) % down] as const;
-                    const centreX = ((column + dx + 0.2 + hashUnit(seed, ...cell, 1) * 0.6) * meters[0]) / across;
-                    const centreY = ((row + dy + 0.2 + hashUnit(seed, ...cell, 2) * 0.6) * meters[1]) / down;
-                    const reach = 1 - Math.hypot(x - centreX, y - centreY) / (patch * 1.25);
-                    if (reach <= 0) continue;
-
-                    const weight = reach ** 4;
-                    surface.sample(
-                        x - centreX + hashUnit(seed, ...cell, 3) * surface.meters,
-                        y - centreY + hashUnit(seed, ...cell, 4) * surface.meters,
-                        sample,
-                        turned ? hashUnit(seed, ...cell, 5) * Math.PI * 2 : 0,
-                    );
-                    for (let channel = 0; channel < 3; channel++)
-                        blended.color[channel] += sample.color[channel] * weight;
-                    blended.tilt[0] += sample.tilt[0] * weight;
-                    blended.tilt[1] += sample.tilt[1] * weight;
-                    blended.roughness += sample.roughness * weight;
-                    blended.occlusion += sample.occlusion * weight;
-                    total += weight;
-                }
-            }
-            for (let channel = 0; channel < 3; channel++) blended.color[channel] /= total;
-            blended.tilt[0] /= total;
-            blended.tilt[1] /= total;
-            blended.roughness /= total;
-            blended.occlusion /= total;
-            paintPhoto(texel, surface, blended, { color, roughness, contrast });
+            paintPhoto(texel, scattered.photo, scattered.at(u, v), { color, roughness, contrast });
             texel.relief = 0.5;
         })
         .toTextureSet(1);

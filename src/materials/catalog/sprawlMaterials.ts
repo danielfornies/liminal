@@ -9,10 +9,10 @@ import {
 import { asphaltTexture } from '../textures/groundTextures';
 import { boardFormedConcreteTexture } from '../textures/stoneTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
-import { glow, grout, hex, plain, swatches, tiles } from './helpers';
+import { glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
 const textures = {
-    blockPaving: recipe(() => asphaltTexture({ seed: 141, color: hex('#46484b'), wetness: 0.8 })),
+    blockPaving: laidAt([4, 4], (meters) => asphaltTexture({ seed: 141, color: hex('#46484b'), wetness: 0.8, meters })),
     blockPanel: tiles({
         seed: 142,
         size: 512,
@@ -26,7 +26,9 @@ const textures = {
         brightnessJitter: 0.14,
         grime: 0.9,
     }),
-    blockConcrete: recipe(() => boardFormedConcreteTexture({ seed: 143, color: hex('#3b3e42'), boards: 2 })),
+    blockConcrete: laidAt([3.5, 3], (meters) =>
+        boardFormedConcreteTexture({ seed: 143, color: hex('#3b3e42'), boards: 2, meters }),
+    ),
     sewerBrick: tiles({
         seed: 144,
         size: 512,
@@ -138,8 +140,7 @@ const textures = {
 export const sprawlMaterials = {
     blockPaving: {
         kind: 'standard',
-        textures: textures.blockPaving,
-        repeatMeters: [4, 4],
+        ...textures.blockPaving,
         reflection: { intensity: 1 },
         normalScale: 0.6,
         puddles: true,
@@ -147,9 +148,8 @@ export const sprawlMaterials = {
     blockPanel: { kind: 'standard', textures: textures.blockPanel, repeatMeters: [3, 6] },
     blockConcrete: {
         kind: 'standard',
-        textures: textures.blockConcrete,
+        ...textures.blockConcrete,
         patches: { cover: 0.09, meters: 1.3, amount: 0.35 },
-        repeatMeters: [3.5, 3],
     },
     /** The brick of the old sewers, dark with damp. */
     sewerBrick: { kind: 'standard', textures: textures.sewerBrick, repeatMeters: [1, 1.2], normalScale: 1.2 },

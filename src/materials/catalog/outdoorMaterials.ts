@@ -37,7 +37,9 @@ const textures = {
         photoGroundTexture({ seed: 73, color: hex('#7d776c'), meters, ground: 'gravel' }),
     ),
     sandstone: recipe(() => plasterTexture({ seed: 74, color: hex('#c79f72') })),
-    panelConcrete: recipe(() => boardFormedConcreteTexture({ seed: 75, color: hex('#a7a49b'), boards: 2 })),
+    panelConcrete: laidAt([3.2, 2.8], (meters) =>
+        boardFormedConcreteTexture({ seed: 75, color: hex('#a7a49b'), boards: 2, meters }),
+    ),
     forestFloor: recipe(forestFloorSurface),
     bark: laidAt([1.2, 2.4], (meters) =>
         photoGroundTexture({ seed: 77, color: hex('#3b3128'), meters, ground: 'bark', turned: false, roughness: 0.95 }),
@@ -144,9 +146,8 @@ export const outdoorMaterials = {
     },
     panelConcrete: {
         kind: 'standard',
-        textures: textures.panelConcrete,
+        ...textures.panelConcrete,
         patches: { cover: 0.09, meters: 1.2, amount: 0.35 },
-        repeatMeters: [3.2, 2.8],
     },
     forestFloor,
     forestFloorFringe: fringe(forestFloor, forestFloorSurface, 8232),

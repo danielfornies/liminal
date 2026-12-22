@@ -1,7 +1,9 @@
 import { smoothstep } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
+import type { Vec2 } from '../../types/geometry';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
+import { overlayPhoto, scatteredPhoto } from './surfacePhotos';
 import { TexelCanvas } from './TexelCanvas';
 
 type RockOptions = { seed: number; color: Rgb; size?: number };
@@ -13,14 +15,18 @@ type CaveRockOptions = RockOptions & {
     wetness: number;
     /** How deeply it is pocked with small holes, as a gas-blown basalt is, from 0 to 1. */
     pits: number;
+    /** The metres the texture covers along `u` and `v`, as its material's `repeatMeters`. */
+    meters: Vec2;
 };
 
 /**
  * The rock of a cave wall as water leaves it: knobbly and dished at every scale, mottled rather than
- * bedded, with streaks of wet and mineral stain running straight down it and a glisten where they run.
+ * bedded, with streaks of wet and mineral stain running straight down it and a glisten where they run, its
+ * fissures and grit from a photograph of real rock.
  */
-export const caveRockTexture = ({ seed, color, size = 512, stain, wetness, pits }: CaveRockOptions) => {
+export const caveRockTexture = ({ seed, color, size = 512, stain, wetness, pits, meters }: CaveRockOptions) => {
     const noise = new PeriodicNoise(seed);
+    const rock = scatteredPhoto({ seed, meters, photo: 'rock', patch: 1.2 });
     return new TexelCanvas(size)
         .paint((texel, { u, v, x, y }) => {
             const knobs = noise.fractal(u, v, 3, 4);
@@ -37,6 +43,7 @@ export const caveRockTexture = ({ seed, color, size = 512, stain, wetness, pits 
             );
             texel.relief = knobs * 0.7 + (1 - dish) * 0.2 - pit * 0.4 + noise.sample(u, v, 96) * 0.12;
             texel.roughness = 0.86 - wet * 0.5;
+            overlayPhoto(texel, rock, u, v);
         })
         .toTextureSet(2.6);
 };

@@ -19,6 +19,12 @@ export const photoCatalog = {
     gravel: { asset: 'gravel_floor_02', meters: 2 },
     /** Dry sand, trodden. */
     sand: { asset: 'dense_sand', meters: 1.8 },
+    /** Weathered rock, pale, pitted and fissured. */
+    rock: { asset: 'rock_boulder_dry', meters: 1.8 },
+    /** Smooth cast concrete, its pores and blowholes open. */
+    concrete: { asset: 'concrete_wall_008', meters: 2.71 },
+    /** Worn asphalt, its stones showing. */
+    asphalt: { asset: 'asphalt_01', meters: 2.08 },
     /** The deep-furrowed bark of an old willow, its furrows running down the image. */
     bark: { asset: 'bark_willow_02', meters: 2.15 },
 } as const satisfies Record<string, { asset: string; meters: number; grain?: true }>;

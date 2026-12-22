@@ -7,8 +7,15 @@ import { thicketTexture } from '../textures/wildTextures';
 import { glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
 const textures = {
-    catacombRock: recipe(() =>
-        caveRockTexture({ seed: 9511, color: hex('#b3a583'), stain: hex('#76593a'), wetness: 0.25, pits: 0.08 }),
+    catacombRock: laidAt([4, 3], (meters) =>
+        caveRockTexture({
+            seed: 9511,
+            color: hex('#b3a583'),
+            stain: hex('#76593a'),
+            wetness: 0.25,
+            pits: 0.08,
+            meters,
+        }),
     ),
     catacombLoculi: recipe(() => loculiWallTexture({ seed: 9512, color: hex('#ab9c7a') })),
     boneStack: recipe(() => boneStackTexture({ seed: 9513, color: hex('#d4c8a6') })),
@@ -65,9 +72,8 @@ export const graveMaterials = {
     /** Pale tufa, cut into galleries, stained brown where the damp comes through. */
     catacombRock: {
         kind: 'standard',
-        textures: textures.catacombRock,
+        ...textures.catacombRock,
         patches: { cover: 0.06, meters: 1.4, amount: 0.55, color: '#76593a' },
-        repeatMeters: [4, 3],
         normalScale: 1.2,
         condensation: 0.3,
     },

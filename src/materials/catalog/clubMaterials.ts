@@ -1,7 +1,7 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
 import { boardFormedConcreteTexture } from '../textures/stoneTextures';
 import { carpetTexture, plasterTexture } from '../textures/surfaceTextures';
-import { glow, grout, hex, plain, swatches, tiles } from './helpers';
+import { glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
 const textures = {
     blackWall: recipe(() => plasterTexture({ seed: 9801, color: hex('#0e0c12') })),
@@ -20,7 +20,9 @@ const textures = {
         roughnessRange: [0.4, 0.85],
         grime: 0.9,
     }),
-    warehouseSlab: recipe(() => boardFormedConcreteTexture({ seed: 9805, color: hex('#46454a'), boards: 3 })),
+    warehouseSlab: laidAt([4, 4], (meters) =>
+        boardFormedConcreteTexture({ seed: 9805, color: hex('#46454a'), boards: 3, meters }),
+    ),
     toiletTile: tiles({
         seed: 9806,
         size: 512,
@@ -78,9 +80,8 @@ export const clubMaterials = {
     /** Board-marked concrete for a warehouse floor and ceiling, gone dark and slick with years of spilt drink. */
     clubSlab: {
         kind: 'standard',
-        textures: textures.warehouseSlab,
+        ...textures.warehouseSlab,
         patches: { cover: 0.09, meters: 1.6, amount: 0.35 },
-        repeatMeters: [4, 4],
         roughness: 0.38,
         reflection: { intensity: 0.4 },
         footstep: 'concrete',
