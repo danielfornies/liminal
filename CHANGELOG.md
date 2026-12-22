@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026, 13:20
+
+- You no longer get stuck in pitch darkness: in caves, hell, sewers, catacombs, crawl passages and other dark indoor places, there is now a small light to walk towards from almost anywhere you can stand
+- In the caves it is a patch of glowing moss on the rock; elsewhere it is a dim lamp of the place's own. Dark rooms you have already visited get them too
+
 ## 22 December 2026, 12:11
 
 - Walls everywhere are worked as their place would work them: mosaic borders and murals of reefs, herons and divers in the baths, painted stripes sweeping up the walls of offices, schools and car parks, and carved friezes in the hotel, the palace and the cathedral
