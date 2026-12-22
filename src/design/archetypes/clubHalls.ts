@@ -13,6 +13,7 @@ import {
     addLedWall,
     addMirrorBall,
     addMovingHead,
+    addPartySmoke,
     addSmokeBank,
     addSpeakerStack,
     addStrobe,
@@ -366,6 +367,7 @@ const warehouse: Archetype = {
             candela: 16,
             behavior: { kind: 'pulse', periodSeconds: 0.9375, minimum: 0.25 },
         });
+        addPartySmoke(context, innerRect(context, 1.5), 10);
     },
 };
 
@@ -435,6 +437,7 @@ const mainRoom: Archetype = {
         throngsIn(context, floor, 1, focus);
         dancersIn(context, floor, 10, { focus, crowd: 'packed' });
         addSmokeBank(context, innerRect(context, 0.5), [1.6, 3.4]);
+        addPartySmoke(context, innerRect(context, 1.5), 10);
     },
 };
 
@@ -542,6 +545,7 @@ const laserHall: Archetype = {
             candela: 14,
             behavior: { kind: 'pulse', periodSeconds: 1.5, minimum: 0.3 },
         });
+        addPartySmoke(context, innerRect(context, 1.5), 12);
     },
 };
 

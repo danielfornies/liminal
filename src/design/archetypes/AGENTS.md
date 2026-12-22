@@ -292,7 +292,8 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
     wide is left, the dancers either side turned in to it and strobes chasing overhead; and a tunnel of light
     hooped with rings that roll through colours, small rooms off it holding fused dancers, a figure with its
     face in the corner, a blinder that flashes at whoever looks in, or a mirror.
-  - Huge halls rising 8 to 12 m into smoke: a warehouse rave on a grid of concrete pillars under trusses of
+  - Huge halls rising 8 to 12 m into smoke, billows of it rolling over the warehouse's, the main room's and
+    the laser hall's floors: a warehouse rave on a grid of concrete pillars under trusses of
     moving heads and blinders; the main room, with a DJ's island stage, a floor of lit tiles, a mirror ball
     bursting into beams, an LED wall and a mezzanine. Both have a bar along a wall (`barAlongWall` in
     `clubHalls.ts`) under a ceiling dropped over it. The VIP booths stand on a dais of three low steps behind

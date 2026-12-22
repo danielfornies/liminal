@@ -121,19 +121,21 @@ export const clubMaterials = {
     clubRedLight: glow('#ff1a2a', 5),
     lavaLamp: glow('#ff7a28', 3),
     /** Lasers: beams of one colour through the haze, burning so bright the air round them glares, */
-    laserGreen: { kind: 'volume', color: '#38ff60', intensity: 2.4 },
-    laserRed: { kind: 'volume', color: '#ff2a30', intensity: 2.2 },
-    laserViolet: { kind: 'volume', color: '#a040ff', intensity: 2.8 },
-    laserCyan: { kind: 'volume', color: '#30e8ff', intensity: 2.2 },
+    laserGreen: { kind: 'volume', color: '#38ff60', intensity: 3.6 },
+    laserRed: { kind: 'volume', color: '#ff2a30', intensity: 3.4 },
+    laserViolet: { kind: 'volume', color: '#a040ff', intensity: 4.2 },
+    laserCyan: { kind: 'volume', color: '#30e8ff', intensity: 3.4 },
     /** and the point of each where it lands, and the lens it leaves. */
-    laserGreenSpot: glow('#38ff60', 6),
-    laserRedSpot: glow('#ff2a30', 6),
-    laserVioletSpot: glow('#a040ff', 7),
-    laserCyanSpot: glow('#30e8ff', 6),
+    laserGreenSpot: glow('#38ff60', 12),
+    laserRedSpot: glow('#ff2a30', 12),
+    laserVioletSpot: glow('#a040ff', 14),
+    laserCyanSpot: glow('#30e8ff', 12),
     /** A moving head's beam and the cloud of smoke a machine leaves behind it. */
     beamWhite: { kind: 'volume', color: '#e8ecff', intensity: 0.26 },
     /** The beams a mirror ball throws off, and a jet of CO2 lit from within. */
     beamGlare: { kind: 'volume', color: '#dfe6ff', intensity: 0.6 },
     co2Plume: { kind: 'volume', color: '#e6ecff', intensity: 0.45 },
     clubSmoke: { kind: 'volume', color: '#a090c8', intensity: 0.04 },
+    /** A smoke machine's billows rolling over the floor, thick enough to catch whatever light crosses them. */
+    partySmoke: { kind: 'volume', color: '#c0b0ff', intensity: 0.07 },
 } as const satisfies Record<string, MaterialSpec>;

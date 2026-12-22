@@ -1,5 +1,6 @@
 import { worldConfig } from '../../design/worldConfig';
-import type { MaterialKey } from '../../materials/materialCatalog';
+import { type MaterialKey, materialCatalog } from '../../materials/materialCatalog';
+import { lerp } from '../../shared/math';
 import { rectAround, rectOf } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
@@ -148,12 +149,14 @@ export type LaserFan = {
 /**
  * A fan of lasers from a projector at `origin`: each beam is lit in turn, a step behind the one beside it,
  * so a point of light seems to sweep across the haze. They stop at the walls and the floor, burning a point
- * of their colour there, and the haze glares round them, widening as they go.
+ * of their colour there, and the haze glares round them, widening as they go. Their colour washes over
+ * what stands where they land, the walls, the floor and the dancers among them.
  */
 export const addLaserFan = (context: ChunkContext, fan: LaserFan): void => {
     const steps = fan.steps ?? 6;
     const period = fan.periodSeconds ?? 1.8;
     const [ox, oy, oz] = fan.origin;
+    const landing: Vec3 = [0, 0, 0];
     for (let beam = 0; beam < fan.beams; beam++) {
         const spread = (fan.beams > 1 ? beam / (fan.beams - 1) - 0.5 : 0) * fan.spread;
         const direction: Vec3 =
@@ -170,19 +173,25 @@ export const addLaserFan = (context: ChunkContext, fan: LaserFan): void => {
                   ];
         const reach = reachInRoom(context, fan.origin, direction, fan.reach ?? 22);
         const to: Vec3 = [ox + direction[0] * reach, oy + direction[1] * reach, oz + direction[2] * reach];
+        for (let axis = 0; axis < 3; axis++) landing[axis] += to[axis] / fan.beams;
         const animation = clubBlink(beam, steps, period, Math.min(0.85, 1.7 / steps));
         addBeam(
             context,
             fan.origin,
             to,
-            [0.02, 0.02 + reach * 0.003],
+            [0.03, 0.03 + reach * 0.004],
             { material: fan.material, animation },
-            { fade: 0.75 },
+            { fade: 0.8 },
         );
-        context.mesh.sphere({ material: laserSpots[fan.material], animation }, to, 0.025, 6);
+        context.mesh.sphere({ material: laserSpots[fan.material], animation }, to, 0.035, 6);
     }
     context.mesh.box('metalDark', [ox - 0.12, oy - 0.08, oz - 0.12], [ox + 0.12, oy + 0.08, oz + 0.12]);
     context.mesh.sphere(laserSpots[fan.material], [ox, oy, oz], 0.1, 8);
+    context.addLight([lerp(ox, landing[0], 0.75), lerp(oy, landing[1], 0.75), lerp(oz, landing[2], 0.75)], {
+        color: Number.parseInt(materialCatalog[fan.material].color.slice(1), 16),
+        candela: 12,
+        behavior: { kind: 'pulse', periodSeconds: period, minimum: 0.45 },
+    });
 };
 
 /**
@@ -647,6 +656,54 @@ export const addSmokeBank = (context: ChunkContext, rect: Rect, heights: readonl
             );
         }
     });
+};
+
+/**
+ * A smoke machine's billows rolling over the floor of `rect`: `billows` low domes of smoke, each lit in the
+ * club's colours as they change, so the light seems to catch in the smoke and wander through it.
+ */
+export const addPartySmoke = (context: ChunkContext, rect: Rect, billows: number): void => {
+    const { random } = context;
+    const sides = 9;
+    const rings = 3;
+    for (let billow = 0; billow < billows; billow++) {
+        const radius = random.range(1, 2.2);
+        const [x, z] = [
+            random.range(rect.x0 + radius, Math.max(rect.x0 + radius, rect.x1 - radius)),
+            random.range(rect.z0 + radius, Math.max(rect.z0 + radius, rect.z1 - radius)),
+        ];
+        const height = radius * random.range(0.3, 0.5);
+        const spin = random.range(0, Math.PI * 2);
+        const slot = { material: 'partySmoke', animation: clubCycle(billow % 3, 1.6 + (billow % 3) * 0.35) } as const;
+        const point = (ring: number, side: number): [Vec3, Vec3] => {
+            const polar = (ring / rings) * (Math.PI / 2);
+            const azimuth = spin + (side / sides) * Math.PI * 2;
+            const out: Vec3 = [
+                Math.cos(polar) * Math.cos(azimuth),
+                Math.sin(polar),
+                Math.cos(polar) * Math.sin(azimuth),
+            ];
+            return [[x + out[0] * radius, out[1] * height, z + out[2] * radius], out];
+        };
+        for (let ring = 0; ring < rings; ring++)
+            for (let side = 0; side < sides; side++) {
+                const corners = [
+                    point(ring, side),
+                    point(ring, side + 1),
+                    point(ring + 1, side + 1),
+                    point(ring + 1, side),
+                ];
+                const quad: Quad = [corners[0][0], corners[1][0], corners[2][0], corners[3][0]];
+                const normals: Quad = [corners[0][1], corners[1][1], corners[2][1], corners[3][1]];
+                const [low, high] = [ring ? 0.3 + (ring / rings) * 0.5 : 0.04, 0.3 + ((ring + 1) / rings) * 0.5];
+                context.mesh.smoothQuad(slot, quad, normals, [
+                    [0.5, low],
+                    [0.5, low],
+                    [0.5, high],
+                    [0.5, high],
+                ]);
+            }
+    }
 };
 
 /**

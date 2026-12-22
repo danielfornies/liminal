@@ -456,12 +456,15 @@ The clubs' light moves by stepping, with no animated geometry (`props/clubProps.
 - **A chase or a sweep.** Fixtures or beams blink with phases a step apart, so a row of strobes chases down
   a corridor (`addStrobe`, `clubBlink`) and a fan of lasers seems to sweep (`addLaserFan`, `LaserFan`). A
   laser is a four-sided prism of a `volume` material, flaring as it goes and stopped where it meets a wall,
-  the floor or the ceiling, with a glowing spot where it lands and a glaring lens at its source.
+  the floor or the ceiling, with a glowing spot where it lands and a glaring lens at its source. Each fan
+  hangs a light of its colour near where its beams land, so walls, floor and dancers take its colour.
   Fans share two periods and six steps, so beams of one colour batch together.
 - **A wander through colours.** Floor tiles, LED cells, moving heads and their pools of light step through
   `clubColors`, each a few colours along from its neighbour (`clubCycle`, `addDiscoFloor`, `addLedWall`,
   `addMovingHead`). A lit floor is at most twelve slots, whatever its size.
 - **Smoke.** `addSmokeBank` lays soft slabs of glowing air at a few heights, seen from below and above.
+  In the warehouse, the main room and the laser hall, `addPartySmoke` rolls low billows of a smoke machine
+  over the floor, lit through the club's colours as they change.
 - **Glare.** Some rigs are there to dazzle: blinders that flash four lamps in the eyes (`addBlinder`), a
   mirror ball bursting into beams (`addMirrorBall`'s `burst`), jets of CO2 lit from inside as they fire
   (`addCo2Jet`), ceilings of LED dots rolling with colour (`addLedDots`) and chevrons of light bars chasing
