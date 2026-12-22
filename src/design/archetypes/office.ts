@@ -167,8 +167,8 @@ const scatterLeftovers = (context: ChunkContext, count: number): void => {
 };
 
 /**
- * The structure of an open floor: a column in the aisle between every third pair of cubicle rows, one
- * bay (three cubicles, 7.2 m) from the next along it, so each run of workstations is keyed to the grid.
+ * The structure of an open floor: a column in the aisle between every third pair of cubicle rows, `every`
+ * cubicles from the next along it, so each run of workstations is keyed to the grid.
  */
 const addAisleColumns = (
     context: ChunkContext,
@@ -177,8 +177,9 @@ const addAisleColumns = (
     firstColumn: number,
     columns: number,
     cell: number,
+    every: number,
 ): void => {
-    for (let column = 0; column < columns; column += 3) {
+    for (let column = 0; column < columns; column += every) {
         const centre = frame.point(firstColumn + (column + 0.5) * cell, aisleAt);
         if (context.placement.claim(rectAround(centre, 0.4)))
             addColumn(context, centre, { style: 'square', radius: 0.3, material: 'wallpaper' });
@@ -194,7 +195,7 @@ const openPlan: Archetype = {
         const cell = 2.4;
         const rows = gridCenters(context.size - 2, cell).map((center) => center + 1);
         rows.forEach((across, row) => {
-            if (row % 3 === 2) addAisleColumns(context, frame, across, rows[0], rows.length, cell);
+            if (row % 3 === 2) addAisleColumns(context, frame, across, rows[0], rows.length, cell, 3);
         });
         rows.forEach((across, row) => {
             if (row % 3 === 2) return;
@@ -737,7 +738,7 @@ const deskRows = (context: ChunkContext, frame: AxisFrame, along: Vec2, across: 
     const firstRow = (across[0] + across[1]) / 2 - (rows * cell) / 2 + cell / 2;
     const firstColumn = (along[0] + along[1]) / 2 - (columns * cell) / 2 + cell / 2;
     for (let row = 2; row < rows; row += 3)
-        addAisleColumns(context, frame, firstRow + row * cell, firstColumn, columns, cell);
+        addAisleColumns(context, frame, firstRow + row * cell, firstColumn, columns, cell, 6);
     for (let row = 0; row < rows; row++) {
         if (row % 3 === 2) continue;
         const at = firstRow + row * cell;
