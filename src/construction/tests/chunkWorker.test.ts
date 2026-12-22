@@ -1,7 +1,7 @@
 import { archetypes } from '../../design/archetypes';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
-import { drawChunk, transferablesOf } from '../buildChunk';
+import { buffersOf, drawChunk, drawStatue, transferablesOf } from '../buildChunk';
 import { roomsUnderTest } from './roomsUnderTest';
 
 /**
@@ -19,5 +19,14 @@ describe('drawing a chunk in a worker', () => {
         const buffers = transferablesOf(drawn);
         expect(buffers.length).toBeGreaterThan(0);
         expect(new Set(buffers).size).toBe(buffers.length);
+    });
+});
+
+describe('carving the statue in a worker', () => {
+    test('crosses between threads unchanged, and is coarser where the picture is', () => {
+        const statue = drawStatue('waiting', 1);
+        expect(structuredClone(statue)).toStrictEqual(statue);
+        expect(buffersOf([statue]).length).toBe(4);
+        expect(drawStatue('waiting', 0.5).indices.length).toBeLessThan(statue.indices.length / 2);
     });
 });

@@ -202,6 +202,31 @@ describe('Unease', () => {
         expect(log.hushes.at(-1)).toBe(1);
     });
 
+    test('counts the dark only once it could be noticed, or has turned back unnoticed again and again', () => {
+        const { hooks } = recorder();
+        const counts: UneaseCounts = {};
+        const unease = new Unease(hooks, { counts, only: 'dark' });
+        const setOut = () => {
+            for (let t = 0; t < 60 && unease.playing !== 'dark'; t += 1 / 30) unease.update(frame());
+            expect(unease.playing).toBe('dark');
+        };
+        const standStill = () => run(unease, 20, { moving: false, velocity: [0, 0] });
+        for (let time = 1; time < uneaseConfig.dark.unnoticed; time++) {
+            setOut();
+            standStill();
+            expect(unease.playing).toBeUndefined();
+            expect(counts.dark).toBeUndefined();
+        }
+        setOut();
+        standStill();
+        expect(counts.dark).toBe(1);
+
+        setOut();
+        expect(counts.dark).toBe(1);
+        run(unease, 20);
+        expect(counts.dark).toBe(2);
+    });
+
     test('keeps the dark to roofed places, and to someone on the move', () => {
         const elsewhere = new Unease(recorder().hooks, { only: 'dark' });
         expect(run(elsewhere, 20, { roofed: false })).toEqual([]);

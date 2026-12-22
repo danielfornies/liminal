@@ -49,6 +49,24 @@ describe('the house', () => {
         }
     });
 
+    test("always hangs the statue's coat by the front door, and nothing else with it", () => {
+        for (const dreamer of [undefined, fled(), faced()])
+            for (const { context } of houses(dreamer)) {
+                const cloth = context.mesh.entries().find(({ slot }) => slot.material === 'fabricDark');
+                const heights: number[] = [];
+                const { positions } = cloth ?? { positions: [] };
+                for (let i = 0; i < positions.length; i += 3)
+                    if (Math.hypot(positions[i] - 1.55, positions[i + 2] - 9.18) < 0.45) heights.push(positions[i + 1]);
+                const [lowest, highest] = [Math.min(...heights), Math.max(...heights)];
+                expect(heights.length / 3).toBeGreaterThan(5000);
+                expect(heights.length / 3).toBeLessThan(10000);
+                // A coat as long as the statue's, clear of the floor; the coats of other stands reach lower.
+                expect(lowest).toBeGreaterThan(0.7);
+                expect(highest - lowest).toBeGreaterThan(0.75);
+                expect(highest - lowest).toBeLessThan(0.95);
+            }
+    });
+
     test('lets the player walk from the bedroom door to the front door and up to every door in it', () => {
         for (const { context } of houses()) {
             const graph = walkGraph(context);

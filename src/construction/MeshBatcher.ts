@@ -832,11 +832,18 @@ export class MeshBatcher {
     /**
      * A solid modelled as a distance field (see `sculpt/sdf.ts`), meshed with cubes `cell` metres across in
      * its own frame (finer at higher detail) and remembered under `name`, which must say everything that
-     * shapes it. `solid` is only called when no mesh is remembered.
+     * shapes it. `solid` is only called when no mesh is remembered, and `settle` then has the last word on
+     * the mesh.
      */
-    sculpture(input: SlotInput, name: string, cell: number, solid: () => Solid): void {
+    sculpture(
+        input: SlotInput,
+        name: string,
+        cell: number,
+        solid: () => Solid,
+        settle: (mesh: SculptedMesh) => SculptedMesh = (mesh) => mesh,
+    ): void {
         const size = cell / Math.max(this.detail, 0.25);
-        const geometry = sculptedGeometry(`${name}@${size.toFixed(4)}`, () => meshSolid(solid(), size));
+        const geometry = sculptedGeometry(`${name}@${size.toFixed(4)}`, () => settle(meshSolid(solid(), size)));
         if (geometry.attributes.position.count) this.appendShape(input, geometry, identity, 'planar', 2);
     }
 

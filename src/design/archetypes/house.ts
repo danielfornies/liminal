@@ -300,7 +300,7 @@ const furnishEntrance = (context: ChunkContext): void => {
         const letters = { position: [0.45, along - 0.1] satisfies Vec2, turns: 1 as const, elevation: 0.008 };
         addSmallThing(context, letters, 'papers', echoRandom(context, 'letters'));
     }
-    addCoatStand(context, { position: [1.55, faces.entranceSouth - 0.35], turns: 0 });
+    addCoatStand(context, { position: [1.55, faces.entranceSouth - 0.35], turns: 0 }, { left: 'dreamerCoat' });
     addTelephoneTable(context, { position: [3, faces.entranceSouth - 0.18], turns: 2 });
     hangPainting(context, [3, faces.entranceSouth], 2, { subject: 'window', echo: 2 }, 0.55, 1.3);
     context.addDaylight(rectOf(0.4, plan.living + 0.3, 5.3, faces.entranceSouth - 0.2), context.ceilingHeight);

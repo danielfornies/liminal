@@ -34,6 +34,7 @@ the save, physics, doors and unease.
 | `weather.ts` | What weather each open place can have, what each weather does, and how it turns |
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
 | `followingDark.ts` | How the dark that follows comes on, waits, draws off and catches up |
+| `dreamerStatue.ts` | How often the statue of the dreamer comes, how near, and which pose answers what the player did |
 | `reactions.ts` | What the dream learns from how each uneasy moment is met: its odds, how it returns changed, and when to stay quiet |
 | `dreamer.ts` | How the way the dream is walked leans the places not yet built, and what holds the eye |
 | `dreamtJourney.ts` | Which family each stretch ahead takes, and which of its themes come up most, by how the dream has been walked |
@@ -656,6 +657,8 @@ Nothing ever happens.
 They come only where the mood is uneasy: `eerie`, `creepy` or `menacing` (the mood's `unease` trait). Each
 kind plays only in the moods it lists (`uneaseConfig.kinds`), and some only a few times in a world (`times`):
 the far-off runner and the swell once, the dark twice, the figure and the hush three times. The save counts them (`unease`).
+The dark counts once it has come `near`. One turned back before that was hardly noticed, and counts only after
+`uneaseConfig.dark.unnoticed` of them.
 
 None comes in the first minutes of play, and after each the world lets things be for a while
 (`settleSeconds`, `cooldown`). Their odds follow each zone's `pressure`: high in the sewers, the caves, the
@@ -664,8 +667,8 @@ harder, and so does the world where it frays. Some uneasy places are haunted (`i
 walking into one sets a moment off, even a little before the rest after the last is over. The same places
 are haunted every time. The sounds are in `audio/dread.ts`. The dark closing in is the
 grade's `u_dread`. Failing lamps dim the fixture and spot lights near the player, and the room's light with
-them. Unease, and the beat of a knocking door (§ The dreamer), are the only parts of the world that roll
-`Math.random`: they leave nothing behind.
+them. Unease, the statue that comes and goes (§ The statue behind you) and the beat of a knocking door (§ The
+dreamer) are the only parts of the world that roll `Math.random`: they leave nothing behind.
 
 ### The dark that follows
 
@@ -682,6 +685,29 @@ If it catches them, all goes black for a few seconds with only their own breathi
 returns to the same room, and they can walk and open doors all the while. It swings round behind them as they
 turn a corner, and leaves by itself after `longest`. It comes only to someone walking under a roof, and draws off
 where they come out under the sky. It leaves nothing in the world.
+
+### The statue behind you
+
+Turn round, and someone in worn stone stands where nobody stood (`dreamerStatue.ts`, played out by
+`world/DreamerStatue.ts`; the figure itself is in `construction/AGENTS.md`). It is no uneasy moment and has no
+mood of its own: it waits while one plays, and makes no sound.
+
+- **It never changes while it could be seen.** It comes and goes only outside the view and a margin round it, its
+  shadow too, or behind a wall. Where the player's room or its own holds a looking-glass, it does neither.
+- **It stands on open, level, dry floor** (`world/statuePlaces.ts`), clear of doors, openings and stairs, with room
+  to pass it all round. It is never found at home, nor in the first minutes (`settleSeconds`).
+- **Behind means avoided.** The first time it waits at the far end of the room. Each time the player breaks into a
+  run from it, it stands a step nearer (`distances`), never within arm's reach.
+- **Its pose answers what they last did** (`postures`): fled, stared, sat down by it, or passed on. It sits only on a
+  free bench or pew with nothing at its knees, and stands where a look round finds none.
+- **Walk up to it and it stays.** It goes only once they have left it and turned away. The next time it stands
+  ahead, beside the opening the journey leaves the room by, and points through it. **It never lies**: with no
+  way on known, it does not point.
+- **It is seen `times.behind` times in a world, and `times.ahead` ahead.** A coming nobody noticed does not count.
+
+The save keeps the counts, the nearness and the last answer (`statue`, `types/statue.ts`), and nothing of it is in
+a chunk. Architect mode shows them. `?statue=behind`, `ahead` or a pose brings it within seconds, again and again,
+and leaves the save as it was. Pointing ahead needs a journey, so try it in a whole world, not with `?zone=`.
 
 ### What works on the dreamer
 
@@ -949,6 +975,10 @@ daylight, birds outside every window. It is built on reaching the exit (`WorldLa
 chunk beyond the bedroom door (`bedroomConfig.house`), in place of whatever of the dream stood there, and
 walled off from the dream on every side. A world whose exit was reached before the house existed finds it
 there on loading. Like the bedroom, it is the same in every world and no oddity reaches it.
+
+On the coat stand by the front door hangs one coat, dark and plain, whatever the dream left: the coat the
+statue of the dreamer wears (`construction/AGENTS.md` § The statue of the dreamer). The house says nothing
+of it, and hangs nothing else there.
 
 Its front door, at the end of the entrance hall, is the end of the game. When you open it, the morning rises
 to fill the view, then the last card shows, with only a new world to follow. Reloading that world shows the

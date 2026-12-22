@@ -10,6 +10,7 @@ import { fetchScans } from './construction/sculpt/scans';
 import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
 import { type DreamerPresetId, dreamerConfig, dreamerPresets, fade, fleeingOf, freshDreamer } from './design/dreamer';
+import { freshStatue, statueConfig } from './design/dreamerStatue';
 import { landHeight } from './design/elevation';
 import { lampBefore } from './design/followingDark';
 import { moodOf } from './design/moods';
@@ -52,6 +53,7 @@ import {
 import { RoomSheens } from './rendering/RoomSheens';
 import { ShaderWarmer } from './rendering/ShaderWarmer';
 import { type SeededSpot, SpotLights } from './rendering/SpotLights';
+import { StatueFigure, statueReach } from './rendering/StatueFigure';
 import { WaterRipples } from './rendering/WaterRipples';
 import { WaterSpray } from './rendering/WaterSpray';
 import { WaterSurface, waterSurfaceConfig } from './rendering/WaterSurface';
@@ -66,11 +68,13 @@ import type { Dreamer } from './types/dreamer';
 import type { Vec2, Vec3 } from './types/geometry';
 import type { Hang } from './types/lights';
 import type { EmitterKind, SoundEmitter } from './types/samples';
+import type { Standing, StatueMemory } from './types/statue';
 import type { WeatherState } from './types/weather';
 import type {
     Bed,
     ChunkCoordinates,
     ChunkRecord,
+    Collider,
     FootstepSurface,
     LightFixture,
     Side,
@@ -89,6 +93,8 @@ import { Toast } from './ui/Toast';
 import { ChunkStreamer } from './world/ChunkStreamer';
 import { chunkAt, chunkKey, edgeKey } from './world/chunkKeys';
 import { type DoorEvent, DoorSystem, doorSeconds } from './world/DoorSystem';
+import { DreamerStatue, type StatueTrial } from './world/DreamerStatue';
+import { headingOf, hiddenByWalls, walkOut } from './world/footholds';
 import { Gaze } from './world/Gaze';
 import { KnockingDoors } from './world/Knocking';
 import {
@@ -102,6 +108,7 @@ import {
     sittingOn,
 } from './world/restingPlaces';
 import { StandInRing } from './world/StandInRing';
+import { placeForStatue, type WayOn } from './world/statuePlaces';
 import { type ShutDoor, Unease, type UneaseCounts, type UneaseEffects } from './world/Unease';
 import { type WeatherNow, WeatherSpells } from './world/WeatherSpells';
 import { type LayoutOverrides, WorldLayout } from './world/WorldLayout';
@@ -130,6 +137,8 @@ export type AppOptions = {
     flatLight?: boolean;
     /** Plays this uneasy moment soon after entering and every half minute after, to try it. */
     unease?: UneaseKind;
+    /** Has the statue of the dreamer come soon and often, where and how this says, to try it. */
+    statue?: StatueTrial;
     /** Holds this weather over the open air always, to look at it. */
     weather?: WeatherState;
     /** Starts the walk as this dreamer, in place of what the save remembers, to try how the dream answers them. */
@@ -211,7 +220,10 @@ export class App {
     private readonly physics = new WorldPhysics({
         around: (position, radius) => this.streamer.around(position, radius),
         chunkAt: (position) => this.streamer.chunkAt(position),
-        moving: (position) => this.doors.colliders(this.streamer.around(position).flatMap((chunk) => chunk.doors)),
+        moving: (position) => [
+            ...this.doors.colliders(this.streamer.around(position).flatMap((chunk) => chunk.doors)),
+            ...this.statueColliders(),
+        ],
     });
     private readonly player: PlayerController;
     private readonly atmosphere: AtmosphereRig;
@@ -261,6 +273,10 @@ export class App {
     private lastFooting?: Vec2;
     /** A figure seen at the edge of sight in one of them. */
     private readonly glimpse: Glimpse;
+    /** The statue of the dreamer: what it remembers, its comings and goings, and how it is drawn. */
+    private readonly statueMemory: StatueMemory;
+    private readonly statue: DreamerStatue;
+    private readonly statueFigure: StatueFigure;
     /** The dead ends' doors that knock as the player walks by. */
     private readonly knocking: KnockingDoors;
     /** What the dream remembers of how it is walked, which leans the places not yet built. */
@@ -278,8 +294,8 @@ export class App {
     /** The chunk the player stood in last frame: the dreamer chooses the way ahead on stepping into another. */
     private lastChunk?: ChunkCoordinates;
     private zone: ZoneId = 'spa';
-    /** The streamer's version when the sun's shadows last heard of it. */
-    private castersVersion = -1;
+    /** The versions of the streamer and the statue when the sun's shadows last heard of them. */
+    private castersVersion = '';
     /** Off while the player stands in the exit's light, so stepping back out and in again is needed. */
     private exitArmed = false;
     /** Whether the haze has found the player's level once; until then it jumps there. */
@@ -401,6 +417,14 @@ export class App {
         this.reactions = passing ? {} : (save.reactions ??= {});
         this.unease = this.createUnease(passing ? {} : (save.unease ??= {}), options.unease);
         this.knocking = this.createKnocking();
+        this.statueFigure = new StatueFigure(
+            this.scene,
+            this.library,
+            (pose) => this.streamer.carveStatue(pose),
+            (mesh) => this.shaders.warm(mesh),
+        );
+        this.statueMemory = this.previewing || options.statue ? freshStatue() : (save.statue ??= freshStatue());
+        this.statue = this.createStatue(options.statue);
         this.bindEvents();
     }
 
@@ -447,6 +471,32 @@ export class App {
                 glimpseLookedAt: () => this.glimpse.wasLookedAt,
             },
             { counts, reactions: this.reactions, only },
+        );
+    }
+
+    /** The comings and goings of the statue, stood where nobody looks on the floors of the built chunks. */
+    private createStatue(trial?: StatueTrial): DreamerStatue {
+        const world = {
+            physics: this.physics,
+            around: (position: Vec2) => this.streamer.around(position),
+            builtZone: (coordinates: ChunkCoordinates) =>
+                this.streamer.chunk(coordinates) && this.layout.chunk(coordinates).zone,
+            wayOn: (coordinates: ChunkCoordinates) => this.wayOnFrom(coordinates),
+            inSight: (from: Vec2, to: Vec2, feet: number) => this.inSight(from, to, feet, 0.12),
+        };
+        return new DreamerStatue(
+            this.statueMemory,
+            {
+                prepare: (pose) => this.statueFigure.prepare(pose),
+                isReady: (pose) => this.statueFigure.isReady(pose),
+                find: (wish) => placeForStatue(world, wish, this.feet, this.player.yaw),
+                couldBeSeen: (standing) => this.couldBeSeen(standing),
+                offCentre: (standing) => this.offCentre(standing),
+                arrive: (pose, standing) => this.statueFigure.show(pose, standing),
+                leave: () => this.statueFigure.hide(),
+            },
+            this.layout.save.playSeconds ?? 0,
+            trial,
         );
     }
 
@@ -775,6 +825,7 @@ export class App {
         this.feelUneasy(deltaSeconds, here, record, strangeness);
         const nearbyDoors = this.streamer.around(focus).flatMap((chunk) => chunk.doors);
         this.knocking.update(deltaSeconds, focus, nearbyDoors, this.outInTheDream);
+        this.moveStatue(deltaSeconds, focus);
         this.watchDreamer(deltaSeconds, focus);
         this.wade(deltaSeconds);
         // Paused, nothing is breathed; with the head under water the breath is held.
@@ -786,8 +837,7 @@ export class App {
             radius: playerRadius,
             feet: this.player.position.y,
         });
-        const castersMoved = doorsTurned || this.streamer.version !== this.castersVersion;
-        this.castersVersion = this.streamer.version;
+        const castersMoved = this.haveCastersChanged() || doorsTurned;
         const atmosphereBudget = this.options.debugView ? Number.POSITIVE_INFINITY : 3;
         this.atmosphere.update(deltaSeconds, this.camera, atmosphereBudget, castersMoved, sky.traits);
         this.lightLamps(focus, sky);
@@ -795,6 +845,14 @@ export class App {
         this.checkExit(focus);
         this.followLevel(deltaSeconds);
         if (this.seconds - this.lastSaveSeconds > saveIntervalSeconds) this.save();
+    }
+
+    /** Whether anything that throws a shadow was built, taken down, or came or went since this was last asked. */
+    private haveCastersChanged(): boolean {
+        const version = `${this.streamer.version}:${this.statueFigure.version}`;
+        const changed = version !== this.castersVersion;
+        this.castersVersion = version;
+        return changed;
     }
 
     /** The wind, rain and lightning over the player under `sky`, seen and heard. */
@@ -875,7 +933,8 @@ export class App {
         this.spotLights.update(position, spots, this.seconds, () => [0, 0]);
         this.fixtureLights.shineFrom(position, fixtures, () => {
             this.pointReach.update();
-            draw();
+            // A room's sheen is kept, and the statue is not.
+            this.statueFigure.without(draw);
         });
         this.lightSpots();
         this.shared.u_contactStrength.value = contact;
@@ -980,6 +1039,7 @@ export class App {
             architect: this.architecting,
             dreamer: this.dreamer,
             reactions: this.reactions,
+            statue: { ...this.statueMemory, standing: this.statue.standing !== undefined },
         });
         this.minimap.draw({
             position,
@@ -1057,7 +1117,7 @@ export class App {
             eye,
             [look.x, look.y, look.z],
             feet,
-            nearby.flatMap((chunk) => chunk.seats),
+            nearby.flatMap((chunk) => chunk.seats).filter((seat) => seat !== this.statue.standing?.seat),
         );
         if (aimed && !this.physics.isAnyBlocked(approachTo(aimed.seat, body), feet)) return { kind: 'seat', aimed };
 
@@ -1513,15 +1573,80 @@ export class App {
         if (motif) stare(this.dreamer, motif, deltaSeconds);
     }
 
-    /** Whether nothing solid stands, at eye height, between two points on the floor plane, short of the second. */
-    private inSight(from: Vec2, to: Vec2): boolean {
+    /**
+     * Whether nothing solid stands, at the eye height of someone with their feet at `feet`, between two points on the
+     * floor plane, short of the second, for a gaze as wide as `width` metres either side.
+     */
+    private inSight(from: Vec2, to: Vec2, feet = this.player.position.y, width?: number): boolean {
         const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-        const steps = Math.floor((length - 1) / 0.5);
+        const stride = width ? width * 2 : 0.5;
+        const steps = Math.floor((length - 1) / stride);
         const points = Array.from({ length: Math.max(0, steps) }, (_, index): Vec2 => {
-            const along = ((index + 1) * 0.5) / length;
+            const along = ((index + 1) * stride) / length;
             return [from[0] + (to[0] - from[0]) * along, from[1] + (to[1] - from[1]) * along];
         });
-        return !this.physics.isAnyBlocked(points, this.player.position.y + 1.2, 0.5);
+        return !this.physics.isAnyBlocked(points, feet + 1.2, 0.5, width);
+    }
+
+    /** Where the player's feet are, in the world. */
+    private get feet(): Vec3 {
+        const { x, y, z } = this.player.position;
+        return [x, y, z];
+    }
+
+    /** Lets the statue come, watch or go, as the player walks. */
+    private moveStatue(deltaSeconds: number, position: Vec2): void {
+        this.statue.update({
+            deltaSeconds,
+            active: this.outInTheDream,
+            busy: this.unease.playing !== undefined,
+            position,
+            moving: this.player.speed > 0.4,
+            running: this.player.speed > dreamerConfig.rushingSpeed,
+            resting: this.repose !== undefined,
+            yaw: this.player.yaw,
+        });
+    }
+
+    /** The statue is stone: it stops a body, but never where one could not walk round it. On a seat, the seat does. */
+    private statueColliders(): Collider[] {
+        const standing = this.statue?.standing;
+        if (!standing || standing.seat) return [];
+
+        const [x, bottom, z] = standing.feet;
+        return [{ shape: 'circle', center: [x, z], radius: 0.3, bottom, top: bottom + 1.9 }];
+    }
+
+    /** Whether the statue, standing there, might be seen: in view or nearly, with no wall before it, or in a looking-glass. */
+    private couldBeSeen(standing: Standing): boolean {
+        const { position } = this.camera;
+        const [x, , z] = standing.feet;
+        const mirrored = [this.streamer.chunkAt([position.x, position.z]), this.streamer.chunkAt([x, z])].some(
+            (chunk) => chunk?.batches.some(({ slot }) => this.library.roleOf(slot.material).mirror),
+        );
+        if (mirrored) return true;
+        if (!this.statueFigure.nearView(this.camera, standing)) return false;
+
+        const colliders = this.streamer.around([position.x, position.z], 2).flatMap((chunk) => chunk.colliders);
+        return !hiddenByWalls(colliders, [position.x, position.y, position.z], standing.feet, statueReach);
+    }
+
+    /** How far from the middle of the view the statue is, in radians, while the player sees it. */
+    private offCentre(standing: Standing): number | undefined {
+        const { x, z } = this.camera.position;
+        const [sx, sy, sz] = standing.feet;
+        if (Math.hypot(sx - x, sz - z) > statueConfig.answers.sight) return undefined;
+
+        const angle = this.statueFigure.offCentre(this.camera, standing);
+        return angle !== undefined && this.inSight([x, z], [sx, sz], sy, 0.12) ? angle : undefined;
+    }
+
+    /** The opening the way on to the exit leaves a built chunk by, where the layout knows one. */
+    private wayOnFrom(coordinates: ChunkCoordinates): WayOn | undefined {
+        if (!this.streamer.chunk(coordinates)) return undefined;
+
+        const { onward, edges, elevation } = this.layout.commitInfo(coordinates);
+        return onward && { side: onward, shape: edges[onward].shape, height: elevation + edges[onward].level };
     }
 
     /** How much light the dark that follows leaves a lamp at `position`, from 0 to 1. */
@@ -1581,20 +1706,12 @@ export class App {
         const spread = Math.min(far, 1 - far);
         for (let attempt = 0; attempt < 6; attempt++) {
             const heading = this.player.yaw - side * (attempt % 2 ? -1 : 1) * (0.5 + Math.random() * 0.3);
-            const direction: Vec2 = [-Math.sin(heading), -Math.cos(heading)];
-            let reach = 0;
-            let floor = y;
-            for (let distance = 1; distance <= 18; distance += 0.4) {
-                const point: Vec2 = [x + direction[0] * distance, z + direction[1] * distance];
-                const under = this.physics.floorAt(point, y);
-                if (under.water || Math.abs(under.height - y) > 0.3) break;
-                if (this.physics.isAnyBlocked([point], y, undefined, 0.35)) break;
-                reach = distance;
-                floor = under.height;
-            }
-            if (reach < 7) continue;
+            const direction = headingOf(heading);
+            const furthest = walkOut(this.physics, [x, y, z], direction, 18).at(-1);
+            const reach = furthest ? Math.hypot(furthest[0] - x, furthest[2] - z) : 0;
+            if (!furthest || reach < 7) continue;
             const distance = Math.min(reach - 0.6, 7 * (1 + far + spread * (2 * Math.random() - 1)));
-            this.glimpse.show([x + direction[0] * distance, floor, z + direction[1] * distance], [x, y, z]);
+            this.glimpse.show([x + direction[0] * distance, furthest[1], z + direction[1] * distance], [x, y, z]);
             return true;
         }
         return false;

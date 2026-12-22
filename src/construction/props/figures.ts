@@ -727,7 +727,7 @@ const limbSolid = (limb: Limb, radii: Vec3, isLeg: boolean, handSize = 1): Solid
 };
 
 /** The point where the skin of `solid` is met coming from `from` in the direction `inward`, if it is. */
-const skinAt = (solid: Solid, from: Vec3, inward: Vec3): Vec3 | undefined => {
+export const skinAt = (solid: Solid, from: Vec3, inward: Vec3): Vec3 | undefined => {
     let point = from;
     for (let step = 0; step < 24; step++) {
         const distance = solid.field(...point);

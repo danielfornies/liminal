@@ -5,9 +5,12 @@ import {
     type DrawnChunk,
     disposeChunk,
     drawChunk,
+    drawStatue,
     materialsOf,
 } from '../construction/buildChunk';
-import type { DrawRequest } from '../construction/chunkWorker';
+import type { Drawing, DrawRequest } from '../construction/chunkWorker';
+import type { DrawnMesh } from '../construction/merge';
+import type { DreamerPose } from '../construction/props/dreamer/poses';
 import type { OddityId, OddityOptions } from '../design/oddities';
 import { worldConfig } from '../design/worldConfig';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
@@ -42,7 +45,7 @@ export class ChunkStreamer {
     private readonly warming = new Map<string, LoadedChunk>();
     /** Chunks a worker is drawing, by chunk key, with the request whose answer is still wanted. */
     private readonly drawing = new Map<string, number>();
-    private readonly drawers = new WorkerPool<DrawRequest, DrawnChunk>(
+    private readonly drawers = new WorkerPool<DrawRequest, Drawing>(
         () => new Worker(new URL('../construction/chunkWorker.ts', import.meta.url), { type: 'module' }),
         spareCores(3),
     );
@@ -69,6 +72,15 @@ export class ChunkStreamer {
     /** Stops the workers drawing chunks, for a world left behind. */
     dispose(): void {
         this.drawers.terminate();
+    }
+
+    /** Has a worker carve the statue of the dreamer in `pose`, between two chunks. */
+    async carveStatue(pose: DreamerPose): Promise<DrawnMesh> {
+        if (!this.drawers.size) return drawStatue(pose, this.detail);
+
+        const drawing = await this.drawers.run({ kind: 'statue', pose, detail: this.detail });
+        if (drawing.kind !== 'statue') throw new Error('A worker drew a chunk where the statue was asked for');
+        return drawing.statue;
     }
 
     get pendingCount(): number {
@@ -229,12 +241,12 @@ export class ChunkStreamer {
         this.drawing.set(key, request);
         const info = this.layout.commitInfo(coordinates);
         const current = () => this.drawing.get(key) === request;
-        this.drawers.run({ info, detail: this.detail, oddities: this.oddities }).then(
-            (drawn) => {
-                if (!current()) return;
+        this.drawers.run({ kind: 'chunk', info, detail: this.detail, oddities: this.oddities }).then(
+            (drawing) => {
+                if (!current() || drawing.kind !== 'chunk') return;
 
                 this.drawing.delete(key);
-                if (!this.loaded.has(key)) this.held.set(key, drawn);
+                if (!this.loaded.has(key)) this.held.set(key, drawing.chunk);
             },
             (error: Error) => {
                 if (!current()) return;

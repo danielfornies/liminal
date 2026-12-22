@@ -21,6 +21,8 @@ import { drawLeaf } from './elements/doors';
 import { hungGlass, isPane, type Pane } from './leafGlass';
 import { MeshBatcher } from './MeshBatcher';
 import { type DrawnMesh, merged } from './merge';
+import type { DreamerPose } from './props/dreamer/poses';
+import { drawDreamerStatue } from './props/dreamer/statue';
 import { buildShell } from './shell';
 import { type TerrainShape, worldGroundHeight } from './terrain';
 import { type WeldedGeometry, welded } from './weld';
@@ -202,40 +204,42 @@ const materialFor = ({ paint, parts, corners }: DrawnMesh, library: MaterialLibr
     return { material: library.paintMaterial(paint, hanging), animated, rows };
 };
 
-/** Turns drawn triangles into meshes on `group`, with the materials and layers their roles ask for. */
-const addMeshes = (
-    group: Group,
-    meshes: DrawnMesh[],
+/** Turns drawn triangles into a mesh, with the material and the layer its role asks for. */
+export const meshFrom = (
+    drawn: DrawnMesh,
     library: MaterialLibrary,
     flickerSeed: number,
-): AnimatedGlow[] => {
-    const animatedGlows: AnimatedGlow[] = [];
-    for (const drawn of meshes) {
-        const { positions, normals, uvs, hangs } = drawn.corners;
-        const geometry = new BufferGeometry();
-        geometry.setIndex(new BufferAttribute(drawn.indices, 1));
-        geometry.setAttribute('position', new BufferAttribute(positions, 3));
-        geometry.setAttribute('normal', new BufferAttribute(normals, 3));
-        geometry.setAttribute('uv', new BufferAttribute(uvs, 2));
-        if (hangs) geometry.setAttribute(hangAttribute, new BufferAttribute(hangs, 4));
-        geometry.computeBoundingSphere();
-        // A swinging lamp reaches past where it hangs at rest.
-        if (hangs && geometry.boundingSphere) geometry.boundingSphere.radius += hangingReach;
-        const { material, animated, rows } = materialFor(drawn, library, flickerSeed);
-        if (rows) geometry.setAttribute(paintAttribute, new BufferAttribute(rows, 1));
-        animatedGlows.push(...animated);
-        const role = library.roleOf(drawn.parts[0].slot.material);
-        const mesh = new Mesh(geometry, material);
-        mesh.castShadow = role.castShadow;
-        mesh.receiveShadow = true;
-        if (role.reflective) mesh.layers.set(reflectiveLayer);
-        if (role.air) mesh.layers.set(airLayer);
-        if (role.mirror) mesh.layers.set(mirrorLayer);
-        mesh.matrixAutoUpdate = false;
-        group.add(mesh);
-    }
-    return animatedGlows;
+): { mesh: Mesh; animated: AnimatedGlow[] } => {
+    const { positions, normals, uvs, hangs } = drawn.corners;
+    const geometry = new BufferGeometry();
+    geometry.setIndex(new BufferAttribute(drawn.indices, 1));
+    geometry.setAttribute('position', new BufferAttribute(positions, 3));
+    geometry.setAttribute('normal', new BufferAttribute(normals, 3));
+    geometry.setAttribute('uv', new BufferAttribute(uvs, 2));
+    if (hangs) geometry.setAttribute(hangAttribute, new BufferAttribute(hangs, 4));
+    geometry.computeBoundingSphere();
+    // A swinging lamp reaches past where it hangs at rest.
+    if (hangs && geometry.boundingSphere) geometry.boundingSphere.radius += hangingReach;
+    const { material, animated, rows } = materialFor(drawn, library, flickerSeed);
+    if (rows) geometry.setAttribute(paintAttribute, new BufferAttribute(rows, 1));
+    const role = library.roleOf(drawn.parts[0].slot.material);
+    const mesh = new Mesh(geometry, material);
+    mesh.castShadow = role.castShadow;
+    mesh.receiveShadow = true;
+    if (role.reflective) mesh.layers.set(reflectiveLayer);
+    if (role.air) mesh.layers.set(airLayer);
+    if (role.mirror) mesh.layers.set(mirrorLayer);
+    mesh.matrixAutoUpdate = false;
+    return { mesh, animated };
 };
+
+/** Turns drawn triangles into meshes on `group`. */
+const addMeshes = (group: Group, meshes: DrawnMesh[], library: MaterialLibrary, flickerSeed: number): AnimatedGlow[] =>
+    meshes.flatMap((drawn) => {
+        const { mesh, animated } = meshFrom(drawn, library, flickerSeed);
+        group.add(mesh);
+        return animated;
+    });
 
 /**
  * The leaves of the chunk's doors, each in its own groups pivoting on its hinge and sliding along it, so
@@ -332,10 +336,20 @@ export const drawChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptions =
     };
 };
 
-/** The arrays of a drawn chunk's geometry, to hand to another thread rather than copy. */
-export const transferablesOf = ({ meshes, surfaces, leaves }: DrawnChunk): ArrayBuffer[] => [
+/**
+ * The statue of the dreamer by itself in `pose`, to stand outside any chunk. It takes about half a second,
+ * so it is made in a worker.
+ */
+export const drawStatue = (pose: DreamerPose, detail: number): DrawnMesh => {
+    const mesh = new MeshBatcher([0, 0], Math.min(1, detail));
+    drawDreamerStatue(mesh, pose);
+    return merged(mesh.entries().map(welded)).meshes[0];
+};
+
+/** The arrays of `meshes`, and of `others`, to hand to another thread rather than copy. */
+export const buffersOf = (meshes: readonly DrawnMesh[], ...others: ArrayBufferView[]): ArrayBuffer[] => [
     ...new Set(
-        [...meshes, ...leaves.flat(2)]
+        meshes
             .flatMap(({ indices, corners: { positions, normals, uvs, hangs } }) => [
                 indices.buffer,
                 positions.buffer,
@@ -343,10 +357,14 @@ export const transferablesOf = ({ meshes, surfaces, leaves }: DrawnChunk): Array
                 uvs.buffer,
                 ...(hangs ? [hangs.buffer] : []),
             ])
-            .concat(surfaces.records.buffer)
+            .concat(others.map(({ buffer }) => buffer))
             .flatMap((buffer) => (buffer instanceof ArrayBuffer ? [buffer] : [])),
     ),
 ];
+
+/** The arrays of a drawn chunk's geometry. */
+export const transferablesOf = ({ meshes, surfaces, leaves }: DrawnChunk): ArrayBuffer[] =>
+    buffersOf([...meshes, ...leaves.flat(2)], surfaces.records);
 
 /** Every material a drawn chunk shows. */
 export const materialsOf = ({ beams, meshes, leaves }: DrawnChunk): Set<MaterialKey> =>

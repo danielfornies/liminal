@@ -1,3 +1,4 @@
+import { dreamerPoses } from '../construction/props/dreamer/poses';
 import { isArchetypeId } from '../design/archetypes';
 import { curatedWorld } from '../design/curated';
 import { parseSteps, readStep } from '../design/dreamSteps';
@@ -31,6 +32,7 @@ import {
 } from '../types/dreamer';
 import type { Vec3 } from '../types/geometry';
 import { isMood, type MoodTint } from '../types/moods';
+import { type StatueMemory, statueAnswers } from '../types/statue';
 import {
     type ChunkCoordinates,
     type ChunkRecord,
@@ -102,6 +104,8 @@ export type WorldSave = {
     unease?: Partial<Record<UneaseKind, number>>;
     /** How the player met each kind of uneasy moment lately (see `design/reactions.ts`). */
     reactions?: LearntReactions;
+    /** What the statue of the dreamer remembers of how it was met (see `design/dreamerStatue.ts`). */
+    statue?: StatueMemory;
     /** What the dream remembers of how it has been walked: doors that knocked, pace, and what held the eye. */
     dreamer?: Dreamer;
     /** What the dream left in the house, made once the player came home through the exit. */
@@ -197,6 +201,22 @@ const parseReactions = (value: unknown): WorldSave['reactions'] => {
             return known.length ? [[kind, Object.fromEntries(known.map((reaction) => [reaction, met[reaction]]))]] : [];
         }),
     );
+};
+
+/** What the statue remembers, less an answer or a pose this build does not know. */
+const parseStatue = (value: unknown): StatueMemory | undefined => {
+    if (!isRecord(value)) return undefined;
+
+    const countOf = (count: unknown) => (isCount(count) ? count : 0);
+    const last = statueAnswers.find((answer) => answer === value.last);
+    const pose = dreamerPoses.find((each) => each === value.pose);
+    return {
+        behind: countOf(value.behind),
+        ahead: countOf(value.ahead),
+        nearness: countOf(value.nearness),
+        ...(last ? { last } : {}),
+        ...(pose ? { pose } : {}),
+    };
 };
 
 const isWay = (value: unknown): value is Way =>
@@ -356,6 +376,7 @@ export const parseSave = (value: unknown): WorldSave => {
         discovered: strings(value.discovered),
         unease: isRecord(value.unease) ? parseUneaseCounts(value.unease) : undefined,
         reactions: parseReactions(value.reactions),
+        statue: parseStatue(value.statue),
         dreamer: parseDreamer(value.dreamer),
         echo: parseEcho(value.echo),
     };

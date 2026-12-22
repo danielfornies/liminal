@@ -1,0 +1,139 @@
+import { Box3, Frustum, Matrix4, type Mesh, type Object3D, type PerspectiveCamera, type Scene, Vector3 } from 'three';
+import { meshFrom } from '../construction/buildChunk';
+import type { DrawnMesh } from '../construction/merge';
+import type { DreamerPose } from '../construction/props/dreamer/poses';
+import { dreamerStone } from '../construction/props/dreamer/statue';
+import { worldConfig } from '../design/worldConfig';
+import type { MaterialLibrary } from '../materials/MaterialLibrary';
+import type { Standing } from '../types/statue';
+
+/** How far out the statue reaches from where it stands, with an arm held out, and how tall it is, in metres. */
+export const statueReach = 1.1;
+const statueHeight = 2.05;
+/** How far past the edges of the view, in radians, it still counts as one that might be seen. */
+const viewMargin = 0.26;
+/** Where on it the eye rests, over its feet. */
+const chest = 1.35;
+
+/** The statue carved in one pose: being made, or ready to stand. */
+type Carving = { mesh?: Mesh; ready: boolean };
+
+/** How far the sun throws the shadow of its head along the floor, `x` and `z`. */
+const [sunX, sunY, sunZ] = worldConfig.sunDirection;
+const shadow = { x: (-sunX / sunY) * statueHeight, z: (-sunZ / sunY) * statueHeight };
+
+/**
+ * The statue of the dreamer as it is drawn: carved ahead of time in a worker, its shaders compiled, and set down
+ * whole between two frames. It keeps no more than the one that stands and the one to come.
+ */
+export class StatueFigure {
+    /** Counts every coming and going, so the sun's shadows can be drawn again. */
+    version = 0;
+    private readonly carvings = new Map<DreamerPose, Carving>();
+    private shown?: DreamerPose;
+    private readonly frustum = new Frustum();
+    private readonly matrix = new Matrix4();
+    private readonly box = new Box3();
+    private readonly point = new Vector3();
+    private readonly look = new Vector3();
+
+    constructor(
+        private readonly scene: Scene,
+        private readonly library: MaterialLibrary,
+        private readonly carve: (pose: DreamerPose) => Promise<DrawnMesh>,
+        private readonly warm: (mesh: Object3D) => Promise<void>,
+    ) {}
+
+    /** Has the statue carved in `pose`, and lets go of any other but the one that stands. */
+    prepare(pose: DreamerPose): void {
+        if (this.carvings.has(pose)) return;
+
+        for (const [other, carving] of this.carvings) if (other !== this.shown) this.drop(other, carving);
+        const carving: Carving = { ready: false };
+        this.carvings.set(pose, carving);
+        const wanted = () => this.carvings.get(pose) === carving;
+        void this.carve(pose).then(
+            async (geometry) => {
+                if (!wanted()) return;
+
+                const { mesh } = meshFrom(geometry, this.library, 0);
+                carving.mesh = mesh;
+                await this.warm(mesh);
+                if (wanted()) carving.ready = true;
+            },
+            (error: Error) => console.error(`The statue could not be carved ${pose}`, error),
+        );
+    }
+
+    isReady(pose: DreamerPose): boolean {
+        return this.carvings.get(pose)?.ready === true && this.library.prepare([dreamerStone]);
+    }
+
+    show(pose: DreamerPose, { feet, turn }: Standing): void {
+        this.hide();
+        const mesh = this.carvings.get(pose)?.mesh;
+        if (!mesh) return;
+
+        mesh.position.set(...feet);
+        mesh.rotation.set(0, turn, 0);
+        mesh.updateMatrix();
+        mesh.updateMatrixWorld(true);
+        this.scene.add(mesh);
+        this.shown = pose;
+        this.version++;
+    }
+
+    hide(): void {
+        const mesh = this.shown && this.carvings.get(this.shown)?.mesh;
+        if (!mesh) return;
+
+        this.scene.remove(mesh);
+        this.shown = undefined;
+        this.version++;
+    }
+
+    /** Calls `draw` with the statue out of the picture, for a picture that is kept. */
+    without(draw: () => void): void {
+        const mesh = this.shown && this.carvings.get(this.shown)?.mesh;
+        if (mesh) mesh.visible = false;
+        draw();
+        if (mesh) mesh.visible = true;
+    }
+
+    /** Whether any of it, or of its shadow, standing there, would be in the view of `camera` or just past its edges. */
+    nearView(camera: PerspectiveCamera, { feet: [x, y, z] }: Standing): boolean {
+        const up = Math.tan(Math.min(1.45, (camera.fov * Math.PI) / 360 + viewMargin));
+        const across = Math.tan(
+            Math.min(1.45, Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) + viewMargin),
+        );
+        const near = 0.05;
+        this.matrix.makePerspective(-across * near, across * near, up * near, -up * near, near, 200);
+        camera.updateMatrixWorld();
+        this.matrix.multiply(camera.matrixWorldInverse);
+        this.frustum.setFromProjectionMatrix(this.matrix);
+        this.box.min.set(x - statueReach + Math.min(0, shadow.x), y - 0.2, z - statueReach + Math.min(0, shadow.z));
+        this.box.max.set(
+            x + statueReach + Math.max(0, shadow.x),
+            y + statueHeight,
+            z + statueReach + Math.max(0, shadow.z),
+        );
+        return this.frustum.intersectsBox(this.box);
+    }
+
+    /** How far from the middle of the view of `camera` its chest is, in radians, or none where it is out of view. */
+    offCentre(camera: PerspectiveCamera, { feet: [x, y, z] }: Standing): number | undefined {
+        camera.updateMatrixWorld();
+        this.point.set(x, y + chest, z);
+        const angle = this.look.copy(this.point).sub(camera.position).angleTo(camera.getWorldDirection(new Vector3()));
+        this.point.project(camera);
+        const inView = angle < Math.PI / 2 && Math.abs(this.point.x) < 0.97 && Math.abs(this.point.y) < 0.97;
+        return inView ? angle : undefined;
+    }
+
+    private drop(pose: DreamerPose, { mesh }: Carving): void {
+        this.carvings.delete(pose);
+        mesh?.geometry.dispose();
+        // The renderer keeps what it drew the mesh with until the mesh says it is gone.
+        mesh?.dispatchEvent({ type: 'dispose' } as never);
+    }
+}

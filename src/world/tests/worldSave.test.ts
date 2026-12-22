@@ -94,6 +94,17 @@ describe('worldSave', () => {
         expect(parseSave(emptySave()).reactions).toBeUndefined();
     });
 
+    test('keeps what the statue remembers, less what it does not know', () => {
+        const statue = { behind: 2, ahead: -1, nearness: 1, last: 'fled', pose: 'stopping' };
+        expect(parseSave({ ...emptySave(), statue }).statue).toEqual({ ...statue, ahead: 0 });
+        expect(parseSave({ ...emptySave(), statue: { last: 'danced', pose: 'flying' } }).statue).toEqual({
+            behind: 0,
+            ahead: 0,
+            nearness: 0,
+        });
+        expect(parseSave(emptySave()).statue).toBeUndefined();
+    });
+
     test('keeps how each knocking door was answered, in order, less what it cannot read', () => {
         const knocks = [
             { door: 'h:4:9', answer: 'passed' },

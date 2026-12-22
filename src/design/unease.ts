@@ -159,6 +159,8 @@ export const uneaseConfig = {
         lampSoftness: 0.8,
         /** The share of the light left in it. */
         left: 0.006,
+        /** How many times it may turn back before it is `near` until that counts as one of its `times`. */
+        unnoticed: 3,
         /** Caught: seconds for all to go black, to stay so with only a breath to hear, and for the light to return. */
         closes: 0.5,
         holds: 4.5,

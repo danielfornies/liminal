@@ -7,6 +7,7 @@ import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
 import { drawCushion } from '../elements/soft';
 import { addPlainChair } from '../elements/surreal';
+import { drawHangingCoat, dreamerCloth } from './dreamer/hangingCoat';
 import { drawFigure } from './figures';
 
 /**
@@ -1095,45 +1096,74 @@ const drawCoatStandFittings = (mesh: ChunkContext['mesh'], wood: MaterialKey, hi
     mesh.cylinder(wood, [0, 0], 0.03, [0.79, 0.81], { segments: 6 });
 };
 
-/** A stand of coat hooks, bentwood or brass, a coat, a hat or an umbrella still hanging from it. */
-export const addCoatStand = (context: ChunkContext, placement: PropPlacement): void =>
+/** What somebody left on a coat stand: a coat and a hat of such a cloth or none, and perhaps an umbrella. */
+const drawLeftOnCoatStand = (
+    mesh: ChunkContext['mesh'],
+    high: number,
+    { coat, hat, umbrella }: { coat: MaterialKey | false; hat: MaterialKey | false; umbrella: boolean },
+): void => {
+    if (coat)
+        mesh.shapedLathe(
+            coat,
+            [0.14, 0.55, 0],
+            [
+                [0, 0],
+                [0.2, 0],
+                [0.16, 0.6],
+                [0.12, 1.05],
+                [0.04, 1.2],
+                [0, 1.21],
+            ],
+            { scale: [0.8, 1, 0.5], segments: 10 },
+        );
+    if (hat) mesh.cylinder(hat, [-0.12, 0.09], 0.09, [high - 0.06, high + 0.03], { segments: 8, topRadius: 0.065 });
+    if (!umbrella) return;
+
+    // Hooked by its handle.
+    mesh.tube('fabricDark', [-0.1, high - 0.1, -0.12], [-0.12, high - 0.9, -0.14], 0.012, 4);
+    mesh.cylinder('fabricDark', [-0.12, -0.14], 0.05, [high - 1.0, high - 0.5], { segments: 6, topRadius: 0.02 });
+};
+
+/** The statue's coat on a coat stand, empty, caught by its loop on the first hook, its front turned away from the pole. */
+const hangDreamerCoat = (mesh: ChunkContext['mesh'], high: number): void => {
+    const [knob, collar]: Vec3[] = [
+        [0.16, high - 0.07, 0],
+        [0.165, high - 0.085, 0],
+    ];
+    mesh.withFrame({ position: [0, 0], turns: 1 }, () => {
+        for (const side of [-1, 1])
+            mesh.tube(
+                dreamerCloth,
+                [side * 0.02, collar[1] - 0.02, collar[0] + 0.004],
+                [0, knob[1] + 0.016, knob[0]],
+                0.004,
+                4,
+            );
+        drawHangingCoat(mesh, [0, collar[1], collar[0]]);
+    });
+};
+
+/**
+ * A stand of coat hooks, bentwood or brass. What still hangs from it is `left`: whatever coat, hat or umbrella
+ * somebody happened to leave, or the coat the statue of the dreamer wears, and nothing else.
+ */
+export const addCoatStand = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    { left = 'anything' }: { left?: 'anything' | 'dreamerCoat' } = {},
+): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         const wood = random.pick(['woodPanel', 'woodPanel', 'teak', 'brass', 'metalDark'] as const);
         const hooks = random.integer(3, 6);
         const high = random.range(1.7, 1.95);
         drawCoatStandFrame(mesh, wood, high, hooks);
-        if (random.chance(0.7)) {
-            mesh.shapedLathe(
-                random.pick(['fabricDark', 'velvet', 'fabric', 'damask'] as const),
-                [0.14, 0.55, 0],
-                [
-                    [0, 0],
-                    [0.2, 0],
-                    [0.16, 0.6],
-                    [0.12, 1.05],
-                    [0.04, 1.2],
-                    [0, 1.21],
-                ],
-                { scale: [0.8, 1, 0.5], segments: 10 },
-            );
-        }
-        if (random.chance(0.35))
-            mesh.cylinder(
-                random.pick(['fabricDark', 'woodPanel', 'rubber'] as const),
-                [-0.12, 0.09],
-                0.09,
-                [high - 0.06, high + 0.03],
-                { segments: 8, topRadius: 0.065 },
-            );
-        if (random.chance(0.25)) {
-            // An umbrella hooked by its handle.
-            mesh.tube('fabricDark', [-0.1, high - 0.1, -0.12], [-0.12, high - 0.9, -0.14], 0.012, 4);
-            mesh.cylinder('fabricDark', [-0.12, -0.14], 0.05, [high - 1.0, high - 0.5], {
-                segments: 6,
-                topRadius: 0.02,
-            });
-        }
+        // Every stand draws the same numbers, whatever hangs from it, so the rest of its room stays the same.
+        const coat = random.chance(0.7) && random.pick(['fabricDark', 'velvet', 'fabric', 'damask'] as const);
+        const hat = random.chance(0.35) && random.pick(['fabricDark', 'woodPanel', 'rubber'] as const);
+        const umbrella = random.chance(0.25);
+        if (left === 'dreamerCoat') mesh.withoutHolding(() => hangDreamerCoat(mesh, high));
+        else drawLeftOnCoatStand(mesh, high, { coat, hat, umbrella });
         context.withDetail('coatStandFittings', () => {
             drawCoatStandFittings(mesh, wood, high, hooks);
         });

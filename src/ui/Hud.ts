@@ -6,6 +6,7 @@ import { type LearntReactions, learntOdds } from '../design/reactions';
 import { typedEntries } from '../shared/objects';
 import type { Dreamer, Motif } from '../types/dreamer';
 import type { MoodTint } from '../types/moods';
+import type { StatueMemory } from '../types/statue';
 import type { WeatherState } from '../types/weather';
 import type { ChunkCoordinates, ChunkRecord } from '../types/world';
 import type { ZoneDefinition } from '../types/zones';
@@ -21,6 +22,7 @@ export type HudState = {
     architect: boolean;
     dreamer: Dreamer;
     reactions: LearntReactions;
+    statue: StatueMemory & { standing: boolean };
 };
 
 /** How many of `items` have `answer`, as `"<count> <answer>"`. */
@@ -96,6 +98,10 @@ const reactionsLine = (reactions: LearntReactions): string =>
             .join(', ') || 'nothing learnt'
     }`;
 
+/** What the statue makes of the dreamer: how often it was found, how near it has come, and how they last took it. */
+const statueLine = ({ behind, ahead, nearness, last, standing }: HudState['statue']): string =>
+    `statue ${standing ? 'stands' : 'away'} · found ${behind} behind, ${ahead} ahead · nearness ${nearness} · ${last ?? 'not met'}`;
+
 /**
  * Silent while playing; in architect mode, the zone in the dreamer's voice, and beneath it in type where you
  * stand, what the generator put there, and what the dream makes of how it is walked.
@@ -108,7 +114,7 @@ export class Hud {
         parent.append(this.root);
     }
 
-    update({ zone, coordinates, record, seed, dream, weather, architect, dreamer, reactions }: HudState): void {
+    update({ zone, coordinates, record, seed, dream, weather, architect, dreamer, reactions, statue }: HudState): void {
         const lines = architect
             ? [
                   zone.label,
@@ -117,6 +123,7 @@ export class Hud {
                   `${dreamName(dream)} · seed ${seed}`,
                   ...dreamerLines(dreamer, record),
                   reactionsLine(reactions),
+                  statueLine(statue),
               ]
             : [];
         const text = lines.join('\n');

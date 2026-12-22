@@ -110,6 +110,8 @@ type Episode = {
     done: boolean;
     /** Whether the player goes on noticing it for as long as it plays. */
     lasting?: true;
+    /** Set while the player has had no way to notice it yet: it counts among its kind's `times` once they could. */
+    unnoticed?: boolean;
 };
 
 const calm: UneaseEffects = { power: 1, dread: 0 };
@@ -137,6 +139,8 @@ export class Unease {
     private episode?: Episode;
     private place?: string;
     private readonly counts: UneaseCounts;
+    /** How many times the dark turned back before the player could notice it, since it last counted. */
+    private unnoticed = 0;
     private readonly reactions: LearntReactions;
     private readonly only?: UneaseKind;
     private readonly stage: Stage;
@@ -193,10 +197,16 @@ export class Unease {
             if (!state.active) this.episode.done = true;
             else {
                 this.episode.seconds += state.deltaSeconds;
+                const { unnoticed } = this.episode;
                 this.episode.advance(state, effects);
+                if (unnoticed && !this.episode.unnoticed) this.count(this.episode.kind);
             }
             if (this.episode.done) {
                 this.episode.finish();
+                // The rest after a moment that lasts begins once it is over.
+                if (this.episode.lasting) this.nextAllowed += this.episode.seconds;
+                if (this.episode.unnoticed && ++this.unnoticed >= uneaseConfig.dark.unnoticed)
+                    this.count(this.episode.kind);
                 this.episode = undefined;
                 return calm;
             }
@@ -260,10 +270,15 @@ export class Unease {
         this.last = kind;
         this.variations[kind] = variation;
         this.wary = 0;
-        this.counts[kind] = (this.counts[kind] ?? 0) + 1;
+        if (!episode.unnoticed) this.count(kind);
         const [low, high] = this.only ? trial.cooldown : uneaseConfig.cooldown;
         this.nextAllowed = this.played + between(low, high);
         return true;
+    }
+
+    private count(kind: UneaseKind): void {
+        this.counts[kind] = (this.counts[kind] ?? 0) + 1;
+        if (kind === 'dark') this.unnoticed = 0;
     }
 
     /**
@@ -601,12 +616,16 @@ const creepingDark = (stage: Stage, { velocity, yaw }: UneaseState, variation: V
     const episode: Episode = {
         kind: 'dark',
         lasting: true,
+        unnoticed: true,
         seconds: 0,
         advance: (state, effects) => {
             if (caughtAt === undefined) {
                 dark = advanceDark(dark, state, 1 / variation.slow);
                 if (!state.roofed) dark = { ...dark, withdrawing: true };
-                if (dark.gap <= near && !dark.withdrawing) stage.notice();
+                if (dark.gap <= near && !dark.withdrawing) {
+                    stage.notice();
+                    episode.unnoticed = false;
+                }
                 const closeness = smoothstep(near + 4, 1, dark.gap);
                 effects.dread = 0.45 * closeness;
                 drainTo(1 - 0.85 * closeness, 1);

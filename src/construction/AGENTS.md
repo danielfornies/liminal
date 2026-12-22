@@ -21,6 +21,7 @@ directory holds the pieces it is made from.
 | `beamWalls.ts` | Where the walls inside a chunk stop its sunbeams |
 | `elements/` | Building pieces: stairs, ramps, galleries, levels, pools, lighting, fittings, doors, nature and its overgrowth, rock, caves, burrows, sweeps, soft furnishings, the small fixings props are finished with |
 | `props/` | Furniture and objects, one file per kind of place |
+| `props/dreamer/` | The statue of the dreamer: its poses, hands, head and clothes (below) |
 | `floorPlan/` | Corridors, rooms and doors laid out on a 0.5 m grid |
 | `sculpt/` | Signed distance fields meshed by surface nets, for figures, sculptures and caves; decays for sculptures and for any prop; scanned sculptures, their files and the ways the dream sees them |
 | `terrain.ts` | Open ground, the pads levelled into it, and which ground it is where two kinds run into each other (`soilAt`) |
@@ -29,7 +30,7 @@ directory holds the pieces it is made from.
 | `weld.ts` | Tells each corner of a drawing's triangles once, so the GPU places about a third as many |
 | `merge.ts` | Draws every flat colour of a chunk together, and every lamp, however it blinks (`materials/paints.ts`) |
 | `leafGlass.ts` | Draws the glass of all a chunk's doors together, each pane carried along as its leaf moves |
-| `chunkWorker.ts` | The worker that lays out and draws chunks, on a `shared/WorkerPool.ts` pool |
+| `chunkWorker.ts` | The worker that lays out and draws chunks, and carves the statue of the dreamer, on a `shared/WorkerPool.ts` pool |
 
 **Scans load before any chunk is built.** What a room draws depends on the scanned sculptures in
 `public/scans/` (`sculpt/scans.ts`). The page and each worker fetch them first, and the tests read them from
@@ -533,3 +534,35 @@ drawn `packed`. Those behind it are `behind`, meshed coarser still, and neither 
 Dancers who have run together are one sculpture each (`props/fusedBodies.ts`): figures' bodies set down
 turned and moved (`placed` in `sculpt/sdf.ts`) and melted into one. Each form comes in three shapes, cached
 by name, and a whole `throng` of eight costs about what four dancers standing apart do.
+
+## The statue of the dreamer
+
+One statue is always the same person: someone of today, of no clear age or gender, a little taller than the
+player, in a coat a size too big and stone rubbed smooth by years of hands (`props/dreamer/`). It has no face.
+No room draws it, and none of its poses are among those the world's own statues pick from (`figures.ts`).
+
+- **Poses** (`poses.ts`) place the hips, the neck, each wrist and each ankle, and say which way elbows and
+  knees point. `dreamerBody` works out the joints. A new pose is a new entry in `dreamerPoses` and `poses`.
+- **Which way to turn it.** It faces +z. `pointing` points to its own right, towards -x, so turn the whole
+  statue to aim it. `lookingBack` and `facingWall` are meant to be met from behind, and `facingWall` lays its
+  hands on a wall about 0.36 m in front of its origin. `sitting` and `grieving` need a seat about 0.45 m high.
+- **Hands** (`hand.ts`) take a gesture, the way the fingers run and the way the palm faces. They are a little
+  bigger than life, so a gesture reads across a dim room.
+- **The head** (`head.ts`) has short hair over one smooth surface, with only the turn of a brow, cheeks and a
+  chin to tell which way it looks. **Never give it eyes, a nose or a mouth.** What it feels shows in the tilt
+  of its head, its shoulders and its hands, so a pose has to say it all.
+- **The coat** (`coat.ts`) is plain and straight, open in front, and ends halfway down the thigh, lying along
+  each thigh when it sits or crouches. Its edges are bands of their own, meshed finer than its cloth.
+- **The same coat, empty** (`hangingCoat.ts`), hangs in dark cloth from the stand by the front door of the
+  house (`addCoatStand` with `left: 'dreamerCoat'`), and nowhere else. It is `coat.ts` and the collar of
+  `clothes.ts` meshed as they are worn, then let fall from the hook by `fallen`, so **a change to the coat
+  changes both**. It adds about 9,000 triangles, not counted in `layoutTriangles`.
+- **Under the coat** (`clothes.ts`) are a sweatshirt, whose hood lies down over the coat's collar, straight
+  trousers and trainers on thick soles. Nothing on them carries a mark or a word.
+
+`dreamerStatue(pose)` draws it by itself, to show outside any chunk, as plain data a worker can hand
+over. It takes about half a second, far more than a frame, so **make it ahead in a worker**, never as
+it is needed. `drawDreamerStatue` draws it into a chunk's mesh, where it takes about half the chunk's triangles.
+
+The one that comes and goes behind the player is no chunk's. `ChunkStreamer.carveStatue` asks a chunk worker for it
+(`drawStatue` in `buildChunk.ts`), coarser on low quality, and `rendering/StatueFigure.ts` stands it in the world.
