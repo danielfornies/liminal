@@ -115,7 +115,17 @@ export const deadTrees = (context: ChunkContext, count: number): void => {
 /** Graves in `era` set one after another down a row from `from` towards `to`, every `gap` metres, their stones facing `turns`. */
 export const layRow = (
     context: ChunkContext,
-    options: { from: Vec2; to: Vec2; gap: number; turns: 0 | 1 | 2 | 3; era: StoneEra; skip?: number; ruin?: number },
+    options: {
+        from: Vec2;
+        to: Vec2;
+        gap: number;
+        turns: 0 | 1 | 2 | 3;
+        era: StoneEra;
+        skip?: number;
+        ruin?: number;
+        /** Odds of a kerb round a grave, by default one in seven. */
+        kerb?: number;
+    },
 ): void => {
     const { random, placement } = context;
     const [dx, dz] = [options.to[0] - options.from[0], options.to[1] - options.from[1]];
@@ -147,9 +157,40 @@ export const layRow = (
                 width,
                 height: shape === 'slab' ? random.range(0.35, 0.55) : random.range(0.7, 1.35),
                 mound: random.chance(0.8),
-                kerb: random.chance(0.14),
+                kerb: random.chance(options.kerb ?? 0.14),
                 wreath: random.chance(0.07),
             },
         );
+    }
+};
+
+/**
+ * The stone wall round a cemetery, running across the way `at` faces, a metre and a half high under a coping,
+ * left open `gateHalf` either side of `at` for a gate and wherever a path of the chunk breaks through it.
+ */
+export const boundaryWall = (context: ChunkContext, at: Vec2, turns: 0 | 1 | 2 | 3, gateHalf: number): void => {
+    const { size, placement, mesh } = context;
+    const alongX = turns % 2 === 0;
+    const line = alongX ? at[1] : at[0];
+    const gate = alongX ? at[0] : at[1];
+    const segment = 1.6;
+    for (let from = 0.2; from < size - 0.2; from += segment) {
+        const to = Math.min(from + segment, size - 0.2);
+        if ((from + to) / 2 > gate - gateHalf - segment / 2 && (from + to) / 2 < gate + gateHalf + segment / 2)
+            continue;
+
+        const rect = alongX
+            ? { x0: from, z0: line - 0.22, x1: to, z1: line + 0.22 }
+            : { x0: line - 0.22, z0: from, x1: line + 0.22, z1: to };
+        if (!placement.claim(rect, { borderMargin: 0.1 })) continue;
+
+        const base = context.groundHeight([(rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2]) - 0.3;
+        mesh.box('graveStone', [rect.x0, base, rect.z0], [rect.x1, base + 1.8, rect.z1], ['bottom']);
+        mesh.box(
+            'abbeyStone',
+            [rect.x0 - 0.04, base + 1.8, rect.z0 - 0.04],
+            [rect.x1 + 0.04, base + 1.92, rect.z1 + 0.04],
+        );
+        context.addBoxCollider(rect);
     }
 };

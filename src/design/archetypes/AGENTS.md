@@ -112,11 +112,17 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
   - the back alley is a lane 3 to 5 m wide between the tall brick backs of two blocks, built out from the
     walls (`laneOf`, `backBlock` in `alley.ts`) and kept as wide as its doorways; the fire escape well climbs
     on a switchback stair, a landing and a steep flight to each storey.
-- **Amber halls** (`amberHalls.ts`, family `grand`): bare stone interiors in warm, low sun.
+- **Amber halls** (`amberHalls.ts`, `amberRooms.ts`, family `grand`): bare stone interiors in warm, low sun,
+  drawn from Kahn's slots of light, Ando's walls and water, Zumthor's stone baths and Scarpa's channels, and
+  from desert granaries and cisterns.
   - a hall of still water crossed by timber causeways to an island;
   - a stepped atrium three storeys high with a beam of light on one plinth;
   - a gallery of stone fins with bars of sun across the floor;
   - an archive of bronze drawer stacks round a single lamp-lit table.
+  - Its rooms (`amberRooms.ts`): a scriptorium with one row of carrels facing the glazed wall; a cistern of
+    columns on a 4.8 m grid out of dark water, with two timber walks; a chapel of light, benches in rows either
+    side of an aisle facing a wall cut through with a cross of sun; a granary of jars in two ranks down the long
+    walls; and stone baths, four pools (or a resting slab) in blocks cut by a cross of dry walkways under slits of sun.
 - **Megastructure** (`megastructure.ts`, its own family, kin to the concrete halls). Brutalism at a scale
   no one was meant for, with something of the far future in it. Its halls rise 30 m and often 40 to 60 m to
   a ceiling lost in the haze, and its chunks mostly open wide into one another. Every solid wall is
@@ -266,12 +272,18 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
   - A flooded crypt lies under black water but for a deck along the walls. A well of bones is a shaft walled
     in skulls, its stair winding down to the galleries below.
 - **Old Cemetery** (`cemetery.ts`, `abbey.ts`, family `sacred`): graves on rolling ground at dusk in the mist,
-  walled in old stone and yew.
-  - Rows of leaning stones with an angel here and there and a lantern on a post; family plots behind iron
-    railings round a cross, an obelisk or an urn; mausoleums on the rise, one grille hanging open; a lych-gate
-    over the way in with an avenue of yews; an open grave with a spade standing in the clay.
-  - A ruined abbey, roofless, with empty pointed windows, a ragged arcade and ivy; a wayside chapel whose roof
-    is all rafters, its pews still in rows; and a family vault whose stair winds down into the dark.
+  walled in old stone and yew, laid out as Victorian garden cemeteries and parish churchyards are.
+  - Sections of three rows of stones all facing one way with a grass path between sections (`layRow`); family
+    plots behind iron railings round a cross, an obelisk or an urn; an avenue of mausolea of one size in two
+    ranks, their fronts to a gravel way, one grille hanging open; an open grave shored and bearered, a runway of
+    boards to its edge and a spade in the clay.
+  - The ways in: a lych-gate set in the churchyard wall (`boundaryWall`) with an avenue of yews, and the gate
+    chapels, two small chapels for the two faiths under one lintel over the drive (`addGateChapels`).
+  - A ruined Cistercian abbey on its real plan: the church, an aisled nave between two broken arcades with a
+    square east end of three lancets (`ruinedAbbey`), and the cloister, a garth with a lavabo ringed by an arcade
+    and walked round, the church wall to the north, chapter house east, refectory south, cellarer west (`abbeyCloister`).
+  - A parish church gone to ruin, its roof all rafters over a nave of pews, a chancel arch and a narrower
+    chancel with a triple lancet and an altar slab; and a family vault whose stair winds down into the dark.
 - **Hell** (`hell.ts`, family `underworld`, a pocket of the `depths`): below the deepest caves, where the rock
   burns. It is hollowed out as the caves are, its rock folded into crags overhead, and goes down three storeys
   for every room in. Most rooms are low and close; now and then one opens into a vast hall of lava.
@@ -432,7 +444,7 @@ Each zone has many more rooms than the few above. The larger sets live in files 
 | Furniture store | `furnitureStoreHalls.ts` | a kitchen showroom, the lighting department, the restaurant (a serving line along a wall, oblong tables for four), returns, a mattress hall (beds to try along the walls, stock stacked behind), a market hall (a gondola of shelving between rows of bins), the exit bistro, a showroom of the unsold |
 | Hotel | `hotel.ts` (the lobby and dining room stand 5 to 7 m tall under beamed ceilings, their side rooms under ceilings of 3 m), `hotelRooms.ts`, `hotelStays.ts`, `hotelSuite.ts` | a bar lounge under a low ceiling, the breakfast room, a linen store, a conservatory, a reception of echoes, a lift lobby (`hotelLiftLobby`: a landing under a lowered ceiling with a bank of two to four lifts, the stair door at its end, a console under a mirror across from it); guest rooms with open doors and bathrooms of their own, a grand suite, a floor of flats, a penthouse over a night city, the staff quarters |
 | Palace | `palace.ts`, `palaceRooms.ts`, `palaceStair.ts` | a barrel-vaulted hall of mirrors, an imperial grand staircase, an enfilade, state apartments, a salon with cabinets; an orangery, a throne hall and a chapel built as naves between arcaded aisles, a double-height library with a balcony, a portrait gallery, a state bedroom with its bed in a railed alcove |
-| Amber halls | `amberRooms.ts` | a scriptorium, a cistern, a sun chapel, a granary, a hall of the stopped sun |
+| Amber halls | `amberRooms.ts` | a scriptorium, a cistern, a sun chapel, a granary, a hall of the stopped sun, stone baths |
 | Concrete halls | `brutalistHalls.ts` | a lecture theatre, a council chamber, a waffle hall, a light court, a field of monoliths, a bridge shaft over a drop to a pale glow |
 | Megastructure | `megastructureHalls.ts` | a stair lattice, a cooling tower, a conveyor hall, a cable forest, a room in the wall |
 | Spa, sauna, service | `spaPlaces.ts`, `saunaPlaces.ts`, `servicePlaces.ts` | a hammam, a caldarium, a swim hall with a spectator deck and a strip of changing cabins, a cloister bath whose pool lies in a court ringed by a low-ceilinged walk, a grand pool in a vaulted nave with arcaded aisles, plunge baths in bays along a wall, an onsen whose wash row comes before the water (`addPoolBays`, `addWashRow`, `addVaultOnArcades` in `bathRecipes.ts`); a banya, salt, smoke and lakeside sauna each a small house of rooms off a resting hall (`saunaPlaces.ts`); a boiler room, a laundry |

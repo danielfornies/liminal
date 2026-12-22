@@ -5,8 +5,8 @@ import { addColumn, addSkylight } from '../../construction/elements/structure';
 import { addWallPanel } from '../../construction/elements/wallDecor';
 import {
     addBrazier,
+    addDeck,
     addGranaryJar,
-    addGreatPlinth,
     addLoom,
     addSackHeap,
     addScribeDesk,
@@ -14,17 +14,20 @@ import {
     addStoneBasin,
     addStoneBench,
     addWellHead,
+    slotAbove,
 } from '../../construction/props/amberProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
-import { rectAround } from '../../shared/rect';
+import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
-import { pickPiece } from '../artworks';
 import type { Archetype } from './archetype';
-import { alongSolidWalls, fullRect, maybeDaylight, scatter } from './grandKit';
-import { axisFrame, claimFreeSpot, gridCenters, preferredAxis, randomTurns, solidSides } from './recipes';
+import { alongSolidWalls, maybeDaylight, scatter } from './grandKit';
+import { axisFrame, axisFrameTowards, preferredAxis, randomTurns, solidSides } from './recipes';
 
 /** Low gold sun through louvres or leaded panes, strong enough to read by and no more. */
 const amberGlasses = ['backlitLouvre', 'backlitLouvre', 'backlitPanesWarm', 'backlitLeaded'] as const;
+
+/** The pool's finish in the baths and the cistern: dark stone under tea-coloured water, with gold lamps under it. */
+const darkPool = { coping: 'amberStone', tile: 'amberBasaltFloor', water: 'amberWater', light: 'amberGlow' } as const;
 
 /** A shallow step up, `height` high, over `rect`: walked on, claimed. */
 const addStep = (context: ChunkContext, rect: Rect, height: number): boolean => {
@@ -36,41 +39,46 @@ const addStep = (context: ChunkContext, rect: Rect, height: number): boolean => 
 };
 
 /**
- * A scriptorium: rows of slanted desks facing a wall of louvred glass the colour of honey, a stool at each, rolls of
- * parchment lying open, racks of scrolls along the other walls. No lamp; the sun is enough while it lasts.
+ * A scriptorium as a monastery cut it: a single row of carrels along the glazed wall, one desk and one stool to
+ * each, every scribe facing the light, a brazier in the middle for the cold, and the armaria, the book
+ * chests, along the other walls. No lamp; the sun is enough while it lasts.
  */
 const scriptorium: Archetype = {
     zone: 'amberHalls',
     label: 'Scriptorium',
     weight: 2,
     build: (context) => {
-        const { random } = context;
-        context.raiseCeiling(random.pick([9, 11]));
+        const { random, size } = context;
+        context.raiseCeiling(random.pick([8, 9]));
+        const solid = solidSides(context);
+        const lit = solid.length ? random.pick(solid) : random.pick(['n', 's', 'w', 'e'] as const);
         maybeDaylight(context, 1, {
-            walls: random.integer(1, 2),
+            sides: [lit],
+            walls: 1,
             glass: [...amberGlasses],
             layout: 'ribbon',
             top: 5,
             frame: 'amberBronze',
-            strength: 1.2,
+            strength: 1.3,
         });
-        const frame = axisFrame(preferredAxis(context));
-        for (let row = 0; row < 3; row++)
-            for (let desk = 0; desk < 2; desk++) {
-                const position = frame.point(3.2 + row * 3.4, 4.6 + desk * 4.8);
-                if (!random.chance(0.85) || !context.placement.claim(rectAround(position, 1.1, 1.1))) continue;
+        const frame = axisFrameTowards(lit);
+        for (let carrel = 0; carrel < 6; carrel++) {
+            const position = frame.point(size - 1.9, 1.9 + carrel * 2.44);
+            if (!random.chance(0.9) || !context.placement.claim(rectAround(position, 1.1, 0.9))) continue;
 
-                addScribeDesk(context, { position, turns: frame.facingAlong(1) }, 1.6);
-            }
-        alongSolidWalls(context, 2.4, [2, 0.6], (position, turns) => {
-            if (random.chance(0.3)) addScrollRack(context, { position, turns }, 2);
+            addScribeDesk(context, { position, turns: frame.facingAlong(1) }, 1.6);
+        }
+        scatter(context, 1, [0.6, 0.6], (placement) => addBrazier(context, placement), 0.6);
+        alongSolidWalls(context, 2.4, [2, 0.6], (position, turns, side) => {
+            if (side !== lit && random.chance(0.4)) addScrollRack(context, { position, turns }, 2);
         });
     },
 };
 
 /**
- * A cistern: a hall nearly filled by dark water, round columns standing up out of it in a grid, a dry
- * path round it, and high windows of dappled glass letting down a light like the bottom of a lake.
+ * A cistern after the great ones of Constantinople: a hall nearly filled by dark water, round columns standing up
+ * out of it on a grid of 4.8 m, two timber walks among them, a dry path round the edge, and high windows of
+ * dappled glass letting down a light like the bottom of a lake.
  */
 const cistern: Archetype = {
     zone: 'amberHalls',
@@ -78,7 +86,7 @@ const cistern: Archetype = {
     weight: 2,
     build: (context) => {
         const { random, size } = context;
-        context.raiseCeiling(random.pick([12, 14]));
+        context.raiseCeiling(random.pick([9, 10]));
         maybeDaylight(context, 1, {
             walls: 2,
             glass: 'backlitDappled',
@@ -86,19 +94,19 @@ const cistern: Archetype = {
             frame: 'amberBronze',
             strength: 1.1,
         });
-        const inset = 3;
-        const pool = { x0: inset, z0: inset, x1: size - inset, z1: size - inset };
-        addPool(context, pool, {
-            depth: 1.4,
-            copingWidth: 0.35,
-            finish: { coping: 'amberStone', tile: 'amberBasaltFloor', water: 'amberWater', light: 'amberGlow' },
-        });
-        for (const x of [5.4, 8, 10.6])
-            for (const z of [5.4, 8, 10.6])
-                if (random.chance(0.8))
+        const inset = 2.2;
+        const pool = rectOf(inset, inset, size - inset, size - inset);
+        addPool(context, pool, { depth: 1.4, copingWidth: 0.35, finish: darkPool });
+        const frame = axisFrame(preferredAxis(context));
+        const walks = [frame.rect([0, size], [5.6 - 0.7, 5.6 + 0.7]), frame.rect([0, size], [10.4 - 0.7, 10.4 + 0.7])];
+        for (const walk of walks) addDeck(context, walk);
+        const columns = [3.2, 8, 12.8];
+        for (const x of columns)
+            for (const z of columns)
+                if (random.chance(0.9))
                     addColumn(context, [x, z], {
                         style: 'round',
-                        radius: 0.42,
+                        radius: 0.45,
                         material: random.pick(['amberStone', 'amberSand', 'amberDarkStone'] as const),
                     });
         scatter(context, random.integer(0, 2), [1.2, 0.3], (placement) => addStoneBench(context, placement, 2.4), 0.5);
@@ -106,8 +114,9 @@ const cistern: Archetype = {
 };
 
 /**
- * A sun chapel: a whole wall of warm glass, the sun in it as large as a door, stone benches set in arcs
- * facing it, and at the middle a plinth on which one piece is shown to it.
+ * A chapel of light after the small churches of Osaka: a bare room of plain stone and nothing in it but rows of
+ * benches facing one wall, in which a cross is cut clean through, vertical and crossbar, so the sun stands there
+ * as a cross of its own. The aisle is down the middle.
  */
 const sunChapel: Archetype = {
     zone: 'amberHalls',
@@ -115,30 +124,26 @@ const sunChapel: Archetype = {
     weight: 1.6,
     build: (context) => {
         const { random, size } = context;
-        context.raiseCeiling(random.pick([12, 16]));
-        const sides = solidSides(context);
-        if (sides.length) {
-            const side = random.pick(sides);
-            addBacklitWindow(context, side, [2, size - 2], [0.8, Math.min(context.ceilingHeight - 1, 9)], {
-                glass: 'backlitPanesWarm',
-                frame: 'amberBronze',
-                strength: 1.7,
-            });
+        context.raiseCeiling(random.pick([8, 10]));
+        const solid = solidSides(context);
+        const facing = solid.length ? random.pick(solid) : random.pick(['n', 's', 'w', 'e'] as const);
+        const top = context.ceilingHeight - 0.6;
+        const bar = Math.round(top * 0.6);
+        const [middle, stem, arm] = [size / 2, 0.3, 4.6];
+        const glass = { glass: 'backlitPanesWarm', frame: 'amberBronze', strength: 1.8 } as const;
+        if (context.info.edges[facing].shape.kind === 'wall') {
+            addBacklitWindow(context, facing, [middle - stem, middle + stem], [0.3, top], glass);
+            addBacklitWindow(context, facing, [middle - arm, middle - stem], [bar, bar + 0.6], glass);
+            addBacklitWindow(context, facing, [middle + stem, middle + arm], [bar, bar + 0.6], glass);
         }
-        maybeDaylight(context, 0.4, { walls: 1, glass: 'backlitLouvre', layout: 'clerestory', frame: 'amberBronze' });
-        const middle = size / 2;
-        if (
-            context.clearOfStairs(rectAround([middle, middle], 2)) &&
-            context.placement.isFree(rectAround([middle, middle], 2))
-        ) {
-            const height = addGreatPlinth(context, [middle, middle], 1.2, random.range(0.9, 1.2));
-            const piece = pickPiece(context, random, 'large');
-            if (piece) {
-                piece.draw({ position: [middle, middle], turns: 0, elevation: height });
-                context.addSight([middle, middle], Math.max(...piece.half), piece.tone, piece.motif);
+        const frame = axisFrameTowards(facing);
+        for (let along = 3; along < size - 4.4; along += 1.3)
+            for (const sign of [-1, 1]) {
+                const across = middle + sign * 2.1;
+                const seat = frame.rect([along - 0.45, along + 0.45], [across - 1.25, across + 1.25]);
+                if (context.placement.claim(seat, { borderMargin: 0.1 }))
+                    addStoneBench(context, { position: frame.point(along, across), turns: frame.facingAlong(1) }, 2.4);
             }
-        }
-        scatter(context, random.integer(4, 7), [1, 0.3], (placement) => addStoneBench(context, placement, 2), 0.7);
     },
 };
 
@@ -217,8 +222,9 @@ const loomRoom: Archetype = {
 };
 
 /**
- * A granary: great clay jars in rows, higher than a person, sacks heaped between them on a floor of timber, a
- * clerestory of louvres under the roof laying slats of light across the lids.
+ * A granary as the desert towns and the Roman horrea kept grain: two ranks of great clay jars, higher than a
+ * person, down both long walls with a wide aisle between them for the carts, sacks heaped at the end where the
+ * grain came in, and a clerestory of louvres under the roof laying slats of light across the lids.
  */
 const granary: Archetype = {
     zone: 'amberHalls',
@@ -234,12 +240,13 @@ const granary: Archetype = {
             frame: 'amberBronze',
             strength: 1.1,
         });
-        for (const x of gridCenters(size, 3.2))
-            for (const z of gridCenters(size, 3.2)) {
-                const position: Vec2 = [x + random.range(-0.2, 0.2), z + random.range(-0.2, 0.2)];
-                if (random.chance(0.35) || !context.placement.claim(rectAround(position, 1))) continue;
+        const frame = axisFrame(preferredAxis(context));
+        for (const across of [1.7, 4.1, size - 4.1, size - 1.7])
+            for (let along = 1.9; along < size - 1; along += 2.5) {
+                const position = frame.point(along + random.range(-0.15, 0.15), across + random.range(-0.1, 0.1));
+                if (random.chance(0.15) || !context.placement.claim(rectAround(position, 1))) continue;
 
-                addGranaryJar(context, { position, turns: randomTurns(random) }, random.range(1.1, 2.1));
+                addGranaryJar(context, { position, turns: randomTurns(random) }, random.range(1.3, 2.1));
             }
         scatter(
             context,
@@ -284,8 +291,55 @@ const stoppedSun: Archetype = {
                 if (random.chance(0.5)) addStoneBasin(context, placement, random.range(0.6, 0.9));
                 else addGranaryJar(context, placement, random.range(1.1, 1.8));
             }
-        void claimFreeSpot;
-        void fullRect;
+    },
+};
+
+/**
+ * Stone baths after the thermal baths of Vals: a hall of dark stone cut into four blocks by a cross of dry
+ * walkways, a pool sunk in each block, one of them a slab to rest on instead. Slits in the roof slabs lay thin bars
+ * of sun along the walkways and the water throws them back up the stone.
+ */
+const stoneBaths: Archetype = {
+    zone: 'amberHalls',
+    label: 'Stone baths',
+    weight: 1.4,
+    build: (context) => {
+        const { random, size } = context;
+        context.raiseCeiling(random.pick([6, 7]));
+        const [margin, walk] = [2.2, 1.8];
+        const block = (size - 2 * margin - walk) / 2;
+        const spans = [
+            [margin, margin + block],
+            [margin + block + walk, size - margin],
+        ] as const;
+        const resting = random.integer(0, 3);
+        spans.forEach(([x0, x1], column) =>
+            spans.forEach(([z0, z1], row) => {
+                const rect = rectOf(x0, z0, x1, z1);
+                if (!context.clearOfStairs(expandRect(rect, 0.6))) return;
+
+                if (column * 2 + row === resting && random.chance(0.6)) {
+                    addStep(context, rect, 0.42);
+                    return;
+                }
+                addPool(context, rect, {
+                    depth: random.pick([0.9, 1.1, 1.3]),
+                    copingWidth: 0.3,
+                    stepsFrom: column ? 'w' : 'e',
+                    finish: darkPool,
+                });
+            }),
+        );
+        const middle = size / 2;
+        const slots = [
+            slotAbove(context, [middle, 3.4], [0.3, 1.5]),
+            slotAbove(context, [middle, size - 3.4], [0.3, 1.5]),
+            slotAbove(context, [3.4, middle], [1.5, 0.3]),
+            slotAbove(context, [size - 3.4, middle], [1.5, 0.3]),
+        ];
+        for (const slot of slots)
+            addSkylight(context, slot, { mullionSpacing: 30, shaftHeight: 1.6, beam: 'amberShaft' });
+        scatter(context, random.integer(1, 3), [1.2, 0.3], (placement) => addStoneBench(context, placement, 2.2), 0.5);
     },
 };
 
@@ -297,4 +351,5 @@ export const amberRoomArchetypes = {
     loomRoom,
     granary,
     stoppedSun,
+    stoneBaths,
 } satisfies Record<string, Archetype>;

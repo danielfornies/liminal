@@ -1,6 +1,7 @@
 import { addSunkenFloor } from '../../construction/elements/platforms';
 import {
     addCrossMonument,
+    addGateChapels,
     addGraveAngel,
     addGraveUrn,
     addIronFence,
@@ -11,17 +12,27 @@ import {
     addSpadeAndSpoil,
     addYew,
 } from '../../construction/props/graveProps';
-import { expandRect, rectAround, rectCenter } from '../../shared/rect';
+import { expandRect, rectAround, rectCenter, rectOf } from '../../shared/rect';
 import type { Rect, Vec2 } from '../../types/geometry';
 import { abbeyArchetypes } from './abbey';
 import type { Archetype } from './archetype';
-import { deadTrees, lanternBeside, layRow, plantYews, setMonument, stoneEras, yewAvenue } from './cemeteryKit';
+import {
+    boundaryWall,
+    deadTrees,
+    lanternBeside,
+    layRow,
+    plantYews,
+    setMonument,
+    stoneEras,
+    yewAvenue,
+} from './cemeteryKit';
 import { askew, axisFrame, footprintOf, forwardOf, layTrails, randomTurns, turnsToward } from './recipes';
 
 /**
- * Rows of graves on the rolling ground, the stones leaning every way and the mounds before them gone green,
- * paths of trodden grass between, yews along the old walls, here and there an angel with her face in her hands
- * and a lantern left burning on a post.
+ * Rows of graves on the rolling ground as a Victorian cemetery lays them out: sections of three rows, every stone
+ * facing the same way, a plot's pitch of a metre and a half, a grass path between the sections. Kerbs and
+ * leaning stones are the older ones' mark. Yews stand along the old walls and here and there an angel with her
+ * face in her hands, and a lantern is left burning on a post.
  */
 const graveRows: Archetype = {
     zone: 'cemetery',
@@ -38,16 +49,21 @@ const graveRows: Archetype = {
         >);
         const frame = axisFrame(random.chance(0.5) ? 'x' : 'z');
         const turns = frame.facingAcross(random.chance(0.5) ? 1 : -1);
-        const rowGap = random.range(2.8, 3.3);
-        for (let across = 1.5 + random.range(0, 1); across < size - 1.4; across += rowGap)
+        const [rowGap, pathGap] = [random.range(2.8, 3.1), random.range(4.2, 4.8)];
+        let inSection = 0;
+        for (let across = 1.5 + random.range(0, 1); across < size - 1.4; ) {
             layRow(context, {
                 from: frame.point(1.1, across),
                 to: frame.point(size - 1.1, across),
-                gap: random.range(1.35, 1.75),
+                gap: 1.5,
                 turns,
                 era,
-                ruin: random.range(0.05, 0.2),
+                ruin: era === 'old' ? random.range(0.15, 0.3) : random.range(0.04, 0.12),
+                kerb: era === 'victorian' ? 0.4 : 0.14,
             });
+            inSection = (inSection + 1) % 3;
+            across += inSection ? rowGap : pathGap;
+        }
         plantYews(context, random.integer(2, 4), { cone: 2, stacked: 1, ancient: 0.8 });
         if (random.chance(0.6)) setMonument(context, 'angel');
         if (random.chance(0.4)) setMonument(context, 'urn');
@@ -156,9 +172,10 @@ const familyPlots: Archetype = {
 };
 
 /**
- * Mausoleums standing on the rise, small houses of stone with a pitched roof and two pillars at the door, the
- * grille of one hanging open on a bench of flags, a tomb and a candle, the other shut on what it keeps. Yews
- * stand clipped either side.
+ * An avenue of mausolea, as on the terraced rises of the great garden cemeteries: tomb-houses of one size
+ * standing in two ranks either side of a gravel way, their fronts to it, each with a pitched roof and two pillars
+ * at the door. The grille of one hangs open on a bench of flags, a tomb and a candle, the others are shut on what
+ * they keep. Yews stand clipped at their doors, and an urn closes the avenue.
  */
 const mausoleumRow: Archetype = {
     zone: 'cemetery',
@@ -166,55 +183,51 @@ const mausoleumRow: Archetype = {
     weight: 1.8,
     build: (context) => {
         const { random, size, placement } = context;
-        const hub: Vec2 = [size / 2 + random.range(-2, 2), size / 2 + random.range(-2, 2)];
+        const hub: Vec2 = [size / 2 + random.range(-1, 1), size / 2 + random.range(-1, 1)];
         const trails = layTrails(context, hub, 0.95);
         placement.reserve(rectAround(hub, 1.2));
-        const wanted = random.integer(1, 3);
-        let built = 0;
-        for (let attempt = 0; attempt < 40 && built < wanted; attempt++) {
-            const [width, depth] = [random.range(3, 3.8), random.range(3.6, 4.6)];
-            const position: Vec2 = [random.range(3.5, size - 3.5), random.range(3.5, size - 3.5)];
-            const turns = turnsToward([hub[0] - position[0], hub[1] - position[1]]);
-            const [fx, fz] = forwardOf(turns);
-            const centre: Vec2 = [position[0] + fx * 0.8, position[1] + fz * 0.8];
-            const footprint = expandRect(footprintOf({ position: centre, turns }, [width + 0.8, depth + 1.8]), 0.3);
-            if (!placement.claim(footprint, { borderMargin: 0.3 })) continue;
+        const frame = axisFrame(random.chance(0.5) ? 'x' : 'z');
+        const [width, depth] = [random.range(3, 3.6), random.range(3.6, 4.2)];
+        const stone = random.pick(['graveStone', 'abbeyStone'] as const);
+        const avenue = 1.55 + depth / 2 + 0.9;
+        for (const side of [-1, 1] as const)
+            for (const along of [2.9, 7.7, 12.5]) {
+                if (random.chance(0.12)) continue;
 
-            context.flatten(footprint);
-            addMausoleum(
-                context,
-                { position, turns },
-                { width, depth, enterable: random.chance(0.65), lit: random.chance(0.5) },
-            );
-            const side: Vec2 = [-fz, fx];
-            for (const sign of [-1, 1]) {
-                const spot: Vec2 = [
-                    position[0] + fx * (depth / 2 + 1.2) + side[0] * sign * (width / 2 + 0.2),
-                    position[1] + fz * (depth / 2 + 1.2) + side[1] * sign * (width / 2 + 0.2),
-                ];
-                if (placement.claim(rectAround(spot, 0.6), { borderMargin: 0.2 }))
-                    addYew(context, { position: spot, turns: 0 }, { height: random.range(2.4, 3.1), kind: 'cone' });
+                const position = frame.point(along, size / 2 + side * avenue);
+                const turns = frame.facingAcross(side === -1 ? 1 : -1);
+                const [fx, fz] = forwardOf(turns);
+                const centre: Vec2 = [position[0] + fx * 0.8, position[1] + fz * 0.8];
+                const footprint = expandRect(footprintOf({ position: centre, turns }, [width + 0.8, depth + 1.8]), 0.3);
+                if (!placement.claim(footprint, { borderMargin: 0.3 })) continue;
+
+                context.flatten(footprint);
+                addMausoleum(
+                    context,
+                    { position, turns },
+                    { width, depth, enterable: random.chance(0.3), lit: random.chance(0.5), stone },
+                );
+                const yewSide: Vec2 = [-fz, fx];
+                for (const sign of [-1, 1]) {
+                    const spot: Vec2 = [
+                        position[0] + fx * (depth / 2 + 1.2) + yewSide[0] * sign * (width / 2 + 0.2),
+                        position[1] + fz * (depth / 2 + 1.2) + yewSide[1] * sign * (width / 2 + 0.2),
+                    ];
+                    if (random.chance(0.6) && placement.claim(rectAround(spot, 0.6), { borderMargin: 0.2 }))
+                        addYew(context, { position: spot, turns: 0 }, { height: random.range(2.4, 3.1), kind: 'cone' });
+                }
             }
-            built++;
-        }
-        const [first] = trails;
-        if (first && random.chance(0.6)) yewAvenue(context, first, 3.2, 1.7);
-        for (let urn = random.integer(0, 2); urn > 0; urn--) setMonument(context, 'urn');
-        layRow(context, {
-            from: [1, size - 1.4],
-            to: [size - 1, size - 1.4],
-            gap: 1.5,
-            turns: 2,
-            era: 'victorian',
-            skip: 0.35,
-        });
+        const end = frame.point(random.chance(0.5) ? 1.3 : size - 1.3, size / 2);
+        if (placement.claim(rectAround(end, 0.9), { borderMargin: 0.2 }))
+            addGraveUrn(context, { position: end, turns: 0 }, random.range(1.3, 1.7));
         if (random.chance(0.5)) lanternBeside(context, trails, true);
     },
 };
 
 /**
- * The lych-gate over the way in: a timber roof of slate on four posts with a bench in it where the coffin
- * rested, an avenue of clipped yews leading on between the graves, and a lantern still alight on its post.
+ * The lych-gate of a parish churchyard: a timber roof of slate on four posts with a bench in it where the coffin
+ * rested, set in the churchyard wall, an avenue of clipped yews leading on between the graves, and a lantern still
+ * alight on its post.
  */
 const lychGate: Archetype = {
     zone: 'cemetery',
@@ -231,6 +244,7 @@ const lychGate: Archetype = {
         const turns = turnsToward([next[0] - at[0], next[1] - at[1]]);
         placement.reserve(rectAround(at, 2.2));
         addLychGate(context, { position: at, turns });
+        boundaryWall(context, at, turns, 2.2);
         for (const trailed of trails) yewAvenue(context, trailed, 2.8, 1.7);
         layRow(context, { from: [1.1, 1.4], to: [size - 1.1, 1.4], gap: 1.5, turns: 0, era: 'old', skip: 0.25 });
         layRow(context, {
@@ -247,8 +261,9 @@ const lychGate: Archetype = {
 };
 
 /**
- * A grave dug and waiting: a pit a man deep with a few boards over its mouth, the clay heaped beside it with
- * a spade standing in it, and old stones all round, with a lantern on a post to see by.
+ * A grave dug and waiting, as a sexton leaves it: a pit eight feet by three and six deep with its sides shored,
+ * two timber bearers laid either side of it for the lowering straps, a runway of boards to its edge, the clay
+ * heaped beside it with a spade standing in it, and old stones all round, with a lantern on a post to see by.
  */
 const openGrave: Archetype = {
     zone: 'cemetery',
@@ -260,15 +275,51 @@ const openGrave: Archetype = {
         const trails = layTrails(context, hub, 0.95);
         placement.reserve(rectAround(hub, 1.2));
         const turns = randomTurns(random);
+        const alongX = turns % 2 === 1;
         for (let attempt = 0; attempt < 30; attempt++) {
-            const middle: Vec2 = [random.range(4, size - 4), random.range(4, size - 4)];
-            if (!placement.claim(rectAround(middle, 3), { borderMargin: 0.3 })) continue;
+            const middle: Vec2 = [random.range(4.5, size - 4.5), random.range(4.5, size - 4.5)];
+            if (!placement.claim(rectAround(middle, 3.4), { borderMargin: 0.3 })) continue;
 
-            const pit = turns % 2 ? rectAround(middle, 1.1, 0.55) : rectAround(middle, 0.55, 1.1);
-            addSunkenFloor(context, pit, { depth: 1.5, floor: 'plotSoil', wall: 'plotSoil' });
+            const [half, narrow] = [1.2, 0.45];
+            const pit = alongX ? rectAround(middle, half, narrow) : rectAround(middle, narrow, half);
+            addSunkenFloor(context, pit, { depth: 1.8, floor: 'plotSoil', wall: 'plotSoil' });
             context.addBoxCollider(expandRect(pit, 0.02));
-            const alongX = turns % 2 === 1;
-            const spoil: Vec2 = alongX ? [middle[0], middle[1] + 1.5] : [middle[0] + 1.5, middle[1]];
+            const ground = context.groundHeight(middle);
+            for (const sign of [-1, 1]) {
+                const offset = narrow + 0.3;
+                const bearer = alongX
+                    ? rectOf(
+                          middle[0] - half - 0.6,
+                          middle[1] + sign * offset - 0.1,
+                          middle[0] + half + 0.6,
+                          middle[1] + sign * offset + 0.1,
+                      )
+                    : rectOf(
+                          middle[0] + sign * offset - 0.1,
+                          middle[1] - half - 0.6,
+                          middle[0] + sign * offset + 0.1,
+                          middle[1] + half + 0.6,
+                      );
+                context.mesh.box(
+                    'oakBeam',
+                    [bearer.x0, ground - 0.02, bearer.z0],
+                    [bearer.x1, ground + 0.1, bearer.z1],
+                );
+            }
+            for (let board = 0; board < 4; board++) {
+                const reach = half + 0.9 + board * 0.45;
+                const planks = alongX
+                    ? rectOf(middle[0] + reach, middle[1] - 0.5, middle[0] + reach + 0.38, middle[1] + 0.5)
+                    : rectOf(middle[0] - 0.5, middle[1] + reach, middle[0] + 0.5, middle[1] + reach + 0.38);
+                context.mesh.box(
+                    'oakBeam',
+                    [planks.x0, ground - 0.02, planks.z0],
+                    [planks.x1, ground + 0.05, planks.z1],
+                );
+            }
+            const spoil: Vec2 = alongX
+                ? [middle[0] - 0.3, middle[1] + (narrow + 1.4) * (random.chance(0.5) ? 1 : -1)]
+                : [middle[0] + (narrow + 1.4) * (random.chance(0.5) ? 1 : -1), middle[1] - 0.3];
             addSpadeAndSpoil(context, { position: spoil, turns: alongX ? 0 : 1 }, 2.4);
             break;
         }
@@ -287,11 +338,57 @@ const openGrave: Archetype = {
     },
 };
 
+/**
+ * The gate of a Victorian garden cemetery, the way in running between two small chapels of stone under one
+ * lintel, one chapel for each faith, with the cemetery wall running off either side of them and clipped yews along
+ * the drive beyond. Graves lie on either hand, and a lantern burns at the gate.
+ */
+const gatehouse: Archetype = {
+    zone: 'cemetery',
+    label: 'Gate chapels',
+    weight: 1.1,
+    build: (context) => {
+        const { random, size, placement } = context;
+        const hub: Vec2 = [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)];
+        const trails = layTrails(context, hub, 1.1);
+        placement.reserve(rectAround(hub, 1.2));
+        const gap = 3.2;
+        for (let attempt = 0; attempt < 8 && trails.length; attempt++) {
+            const trail = random.pick(trails);
+            const index = Math.min(trail.points.length - 2, Math.round(trail.points.length * random.range(0.25, 0.4)));
+            const [at, next] = [trail.points[index], trail.points[index + 1]];
+            const turns = turnsToward([next[0] - at[0], next[1] - at[1]]);
+            const [fx, fz] = forwardOf(turns);
+            const chapels = [-1, 1].map((sign) =>
+                footprintOf(
+                    {
+                        position: [at[0] - fz * sign * (gap / 2 + 1.7), at[1] + fx * sign * (gap / 2 + 1.7)],
+                        turns,
+                    },
+                    [3.6, 5.2],
+                ),
+            );
+            if (!chapels.every((chapel) => placement.isFree(chapel, { borderMargin: 0.2 }))) continue;
+
+            for (const chapel of chapels) placement.claim(chapel, { borderMargin: 0.2 });
+            context.flatten(rectAround(at, 5.5));
+            addGateChapels(context, { position: at, turns }, { gap });
+            boundaryWall(context, at, turns, gap / 2 + 3.4 + 0.3);
+            yewAvenue(context, trail, 3.2, 1.8);
+            break;
+        }
+        layRow(context, { from: [1.1, 1.4], to: [size - 1.1, 1.4], gap: 1.5, turns: 0, era: 'victorian', skip: 0.3 });
+        plantYews(context, random.integer(1, 3), { cone: 1, stacked: 1, ancient: 0.6 });
+        lanternBeside(context, trails, true);
+    },
+};
+
 export const cemeteryArchetypes = {
     graveRows,
     familyPlots,
     mausoleumRow,
     lychGate,
     openGrave,
+    gatehouse,
     ...abbeyArchetypes,
 } satisfies Record<string, Archetype>;

@@ -491,16 +491,17 @@ const drawGable = (
     { eaves, rise }: RoofRise,
     outside: MaterialKey,
     inside: MaterialKey,
+    centre = 0,
 ): void => {
     const [half, run] = [width / 2 + 0.15, depth / 2 + 0.15];
     for (const side of [-1, 1]) {
         const length = Math.hypot(half, rise);
         const normal: Vec3 = [(side * rise) / length, half / length, 0];
         const corners: [Vec3, Vec3, Vec3, Vec3] = [
-            [side * half, eaves, -run],
-            [side * half, eaves, run],
-            [0, eaves + rise, run],
-            [0, eaves + rise, -run],
+            [centre + side * half, eaves, -run],
+            [centre + side * half, eaves, run],
+            [centre, eaves + rise, run],
+            [centre, eaves + rise, -run],
         ];
         mesh.quad(outside, corners, normal);
         mesh.quad(inside, corners, [-normal[0], -normal[1], 0]);
@@ -509,13 +510,40 @@ const drawGable = (
         mesh.triangle(
             outside,
             [
-                [-width / 2, eaves, z],
-                [width / 2, eaves, z],
-                [0, eaves + rise * 0.93, z],
+                [centre - width / 2, eaves, z],
+                [centre + width / 2, eaves, z],
+                [centre, eaves + rise * 0.93, z],
             ],
             [0, 0, Math.sign(z)],
         );
 };
+
+/**
+ * The gate of a cemetery, the way running through it along z: two small chapels of stone, one for each faith,
+ * their gables to the road, joined over the carriage way by a heavy lintel, and a door of oak in the front of each.
+ */
+export const addGateChapels = (context: ChunkContext, placement: PropPlacement, options: { gap: number }): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        const [width, depth, eaves, rise, bridge] = [3.4, 4.8, 3.5, 1.9, 3.1];
+        const half = options.gap / 2;
+        for (const side of [-1, 1]) {
+            const [near, far] = [side * half, side * (half + width)];
+            const [x0, x1] = [Math.min(near, far), Math.max(near, far)];
+            mesh.box('graveStone', [x0, 0, -depth / 2], [x1, eaves, depth / 2], ['bottom']);
+            mesh.box('graveMarble', [x0 - 0.06, eaves - 0.12, -depth / 2 - 0.06], [x1 + 0.06, eaves, depth / 2 + 0.06]);
+            drawGable(mesh, [width, depth], { eaves, rise }, 'slate', 'cryptStone', side * (half + width / 2));
+            context.addBoxCollider({ x0, z0: -depth / 2, x1, z1: depth / 2 });
+            const door = side * (half + width / 2);
+            for (const front of [-1, 1]) {
+                const z = front * (depth / 2);
+                mesh.box('oakBeam', [door - 0.55, 0, z - 0.05 * front], [door + 0.55, 2.1, z + 0.02 * front]);
+                mesh.box('graveMarble', [door - 0.7, 2.1, z - 0.08 * front], [door + 0.7, 2.22, z + 0.06 * front]);
+            }
+        }
+        mesh.box('graveStone', [-half, bridge, -depth / 2 + 0.5], [half, eaves + 0.3, depth / 2 - 0.5], ['bottom']);
+        mesh.box('graveMarble', [-half, eaves + 0.3, -depth / 2 + 0.4], [half, eaves + 0.5, depth / 2 - 0.4]);
+    });
 
 /**
  * A small stone house for the dead, its front to +z: a pitched roof over walls a hand thick, a doorway behind
@@ -695,4 +723,15 @@ export const addFloorSlab = (context: ChunkContext, placement: PropPlacement, ra
             0,
             5,
         );
+    });
+
+/** A lavabo, the washing fountain of a cloister garth, its basin cracked and dry: a drum, a stem and a wide bowl on top. */
+export const addLavabo = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        mesh.cylinder('abbeyStone', [0, 0], 0.8, [0, 0.4], { segments: 10 });
+        mesh.cylinder('abbeyStone', [0, 0], 0.3, [0.4, 0.95], { segments: 8 });
+        mesh.cylinder('abbeyStone', [0, 0], 0.62, [0.95, 1.12], { segments: 10 });
+        mesh.ellipsoid('moss', [0.2, 1.12, 0.1], [0.25, 0.04, 0.2], [0, 1, 0], 0, 5);
+        context.addCircleCollider([0, 0], 0.85);
     });
