@@ -22,6 +22,7 @@ the save, physics, doors and unease.
 | `oddities.ts`, `strangeness.ts` | Strange things in rooms, and how strange each place is, rising along the walk |
 | `overgrowth.ts` | How far nature turns where the world frays: trees and plants turning, and growth in walls and floors |
 | `dressing.ts`, `artworks.ts`, `furnishings.ts`, `hangings.ts`, `leftBehind.ts`, `seating.ts` | What every room is dressed with after it is built |
+| `wallWorks.ts` | What each place's walls are worked with: borders, stripes, murals, posters, sprayed names, glass onto other rooms, and the rare arrow |
 | `daises.ts` | The low platform a step or two up raised in the rooms where one belongs |
 | `groundCover.ts` | The grass and moss open land grows, and the young trees and ferns a wood sends out into the land beside it |
 | `stairLooks.ts` | Each zone's kinds of stair, in form and finish, and the guard of every rail its rooms leave to the builder |
@@ -367,6 +368,44 @@ Nothing goes up where furniture or a wall would hide it. Each set's `askew` says
 crooked, and a neglected place has more left leaning on the floor. The pieces themselves, over forty kinds,
 most in several forms, are in `construction/elements/wallDecor.ts` and `wallHangings.ts`. The home furniture lives in `construction/props/homeProps.ts`
 and `homeFurniture.ts`, and the small things left about in `smallThings.ts` and `curios.ts`.
+
+### Worked walls
+
+Over what hangs on them, walls are worked as their place would work them (`wallWorks.ts`, drawn by
+`construction/elements/wallWorks.ts`):
+
+- the baths run mosaic borders round their halls and lay murals of reefs, herons and divers;
+- the hotel, the palace, the amber halls, the cathedral and the spires run carved friezes in plaster, gilt or
+  stone, and the sauna in pine;
+- offices, schools, concrete halls, car parks and the megastructure sweep painted stripes up their walls, and
+  the back-of-house stripes them in the colours of its pipes;
+- the infants' corridors have friezes of hands and paper dolls, and the fair under the roof one of a big top;
+- alleys, streets, megablocks, sewers, car parks, clubs and the abandoned park are sprayed with names, tags and
+  stencils that spell nothing, and pasted with posters;
+- the cathedral, the catacombs and the palace keep old frescoes, flaking off their walls;
+- most indoor places now and then have a window of glass nobody sees clearly through, onto the light of another
+  kind of room: a classroom behind the school's corridor, a club behind the night pools;
+- caves and hell have pictures painted on the rock itself (`paintedByHand` in `archetypes/cave.ts`).
+
+A room takes at most `wallWorkConfig.most` of its zone's works. They go up after the oddities, each on a stream
+of its own, so nothing in the room moves for them. The forest, the meadow, the skyway, the cemetery, the canyons,
+the desert and the fairs out of doors have no walls that would take them: rock, open air, or fronts with
+dressing of their own.
+
+### The way on
+
+**An arrow always points the way on to the exit.** A player follows one, so nothing may draw an arrow that
+does not. Where the way on is not known, or does not run along what the arrow is on, no arrow is drawn: a sign
+shows a plain mark in its place.
+
+- The layout finds the side each room of the journey is left by (`onwardFrom` in `world/WorldLayout.ts`): the
+  first step of the shortest way through the rooms ahead to one further along the band, or to the exit. The
+  room keeps it in its record (`onward`), so an arrow never turns once it is seen. Dead ends lead nowhere on,
+  and have none, nor has a preview of one room.
+- On a room's floors and signs, ask `wayAlong` (`construction/elements/wayOn.ts`). On its walls, ask `wayOn`
+  of the wall's faces (`wallFace.ts`), which follows the way on foot round the partitions between.
+- One room in fourteen or so points the way on with an arrow on its wall (`wallWorkConfig.arrow`), in its
+  place's manner: brass plates in the hotel, white paint in the car park.
 
 Before it is dressed, a room where a raised platform belongs may raise a dais on its free floor (`raiseDais`
 in `daises.ts`): a throne room, a chapel, a lecture theatre, a bar with a stage, a showroom, a lido. `daisConfig.rooms`

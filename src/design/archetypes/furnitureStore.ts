@@ -28,6 +28,7 @@ import { addDesk, addOfficeChair } from '../../construction/props/officeProps';
 import { addRockingHorse, addTricycle } from '../../construction/props/sculptureProps';
 import { addPlant } from '../../construction/props/spaProps';
 import {
+    addAisleArrows,
     addAisleEnd,
     addCheckout,
     addCoffeeTable,
@@ -57,16 +58,6 @@ import {
 
 const storeLights = (context: ChunkContext, frame: AxisFrame): void =>
     ceilingLightGrid(context, { kind: 'tube', spacing: 4, axis: frame.axis, odds: { flickering: 0.06, dead: 0.18 } });
-
-/** The heading, in radians on the floor plane, of the frame's axis running towards its end (`1`) or start. */
-const headingAlong = (frame: AxisFrame, sign: 1 | -1): number =>
-    frame.axis === 'x' ? (sign > 0 ? 0 : Math.PI) : sign > 0 ? Math.PI / 2 : -Math.PI / 2;
-
-/** Arrows down the middle of an aisle at `across`, all one way, as the store wants you to walk. */
-const aisleArrows = (context: ChunkContext, frame: AxisFrame, across: number, sign: 1 | -1): void => {
-    for (let along = 1.6; along < context.size - 1; along += 2.8)
-        addFloorArrow(context, frame.point(along, across), headingAlong(frame, sign));
-};
 
 const roomSetColors = ['roomSetSage', 'roomSetClay', 'roomSetNavy', 'roomSetMustard', 'showroomWall'] as const;
 const covers = ['sofaGrey', 'sofaOat', 'fabric', 'velvet', 'fabricDark', 'damask', 'linen', 'quilt'] as const;
@@ -390,7 +381,9 @@ const showroomPath: Archetype = {
         const halfAisle = random.range(1.2, 1.5);
         const aisle: Vec2 = [middle - halfAisle, middle + halfAisle];
         storeLights(context, frame);
-        aisleArrows(context, frame, middle, random.chance(0.5) ? 1 : -1);
+        addAisleArrows(context, frame.axis, middle);
+        // Spent whatever the arrows do, so that the room after them stands as visited worlds hold it.
+        random.next();
         addHangingSign(context, frame.point(random.range(4, 12), middle), frame.axis === 'x' ? 'z' : 'x', 2.2, 3.1);
         context.placement.reserve(frame.rect([0, size], aisle));
         const finish = { lower: 'baseboard', upper: 'showroomWall', wainscotHeight: 0.1 } as const;
@@ -628,7 +621,9 @@ const bedDepartment: Archetype = {
         const frame = axisFrame(preferredAxis(context));
         storeLights(context, frame);
         const aisle = random.pick([5.8, 8, 10.2]);
-        aisleArrows(context, frame, aisle, random.chance(0.5) ? 1 : -1);
+        addAisleArrows(context, frame.axis, aisle);
+        // Spent whatever the arrows do, so that the room after them stands as visited worlds hold it.
+        random.next();
         context.placement.reserve(frame.rect([0, size], [aisle - 0.9, aisle + 0.9]));
         const cover = random.pick(['quilt', 'linen', 'sofaOat', 'damask', 'fabric', 'sofaGrey'] as const);
         const spacing = random.pick([2.6, 2.6, 2.9]);
@@ -781,8 +776,7 @@ const checkouts: Archetype = {
                     random.pick([1, 1.3, 1.6]),
                 );
         }
-        for (const across of [3, 8, 13])
-            addFloorArrow(context, frame.point(line + flow * 3.2, across), headingAlong(frame, flow));
+        for (const across of [3, 8, 13]) addFloorArrow(context, frame.point(line + flow * 3.2, across), frame.axis);
         addHangingSign(context, frame.point(line + flow * 2, size / 2), frame.axis === 'x' ? 'z' : 'x', 3, 3);
         const cafe = line + flow * 5.2;
         for (let table = random.integer(1, 4); table > 0; table--) {

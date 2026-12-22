@@ -1,6 +1,7 @@
 import { type ArchetypeId, archetypes } from '../../design/archetypes';
 import { addOddities } from '../../design/oddities';
 import { overgrowthConfig } from '../../design/overgrowth';
+import { workWalls } from '../../design/wallWorks';
 import { qualityPresets } from '../../rendering/quality';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
@@ -31,6 +32,7 @@ const countsOf = (id: ArchetypeId, overgrowth?: number) =>
             const context = new ChunkContext(layout.commitInfo({ x: 2 + index * 2, z: 3 }), detail);
             archetypes[id].build(context);
             addOddities(context, { always: true });
+            workWalls(context);
             buildShell(context);
             return { triangles: trianglesOf(context), lights: context.contents().fixtures.length };
         });

@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, Float32BufferAttribute, Group, type Ma
 import { archetypes } from '../design/archetypes';
 import { addOddities, type OddityOptions } from '../design/oddities';
 import { bringBack } from '../design/returning';
+import { workWalls } from '../design/wallWorks';
 import { worldConfig } from '../design/worldConfig';
 import type { AnimatedMaterial, MaterialLibrary } from '../materials/MaterialLibrary';
 import type { MaterialKey } from '../materials/materialCatalog';
@@ -207,6 +208,11 @@ export const assembleChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptio
         addOddities(context, oddities);
     } catch (error) {
         console.error(`Oddities failed at ${info.coordinates.x},${info.coordinates.z}`, error);
+    }
+    try {
+        workWalls(context);
+    } catch (error) {
+        console.error(`Wall works failed at ${info.coordinates.x},${info.coordinates.z}`, error);
     }
     buildShell(context);
     return context;

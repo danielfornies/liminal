@@ -2,6 +2,7 @@ import { planDoor } from '../../design/doors';
 import { openingConfig, worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { smoothstep } from '../../shared/math';
+import type { SeededRandom } from '../../shared/random';
 import { hashUnit } from '../../shared/random';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkRecord, Side } from '../../types/world';
@@ -52,8 +53,8 @@ export type RockSpot = { position: Vec3; normal: Vec3 };
 export type Cave = {
     /** How high the rock overhead stands at `point`, if the point is in the open. */
     roofAt: (point: Vec2) => number | undefined;
-    /** Up to `count` spots on the walls, between `heights` above the floor. */
-    wallSpots: (count: number, heights: Vec2) => RockSpot[];
+    /** Up to `count` spots on the walls, between `heights` above the floor, drawn from the room's stream or `from`. */
+    wallSpots: (count: number, heights: Vec2, from?: SeededRandom) => RockSpot[];
     /** The rock's surface at `height` straight behind a spot taken from {@link wallSpots}, if it lies there. */
     wallAt: (spot: RockSpot, height: number) => RockSpot | undefined;
 };
@@ -481,11 +482,11 @@ export const carveCave = (context: ChunkContext, options: CaveOptions): Cave => 
     }
     return {
         roofAt: (point) => roofOver(air, context.ceilingHeight, point),
-        wallSpots: (count, [low, high]) => {
+        wallSpots: (count, [low, high], from = random) => {
             const spots: RockSpot[] = [];
             for (let attempt = 0; attempt < count * 8 && spots.length < count && blocked.edges.length; attempt++) {
-                const { from, toward } = random.pick(blocked.edges);
-                const spot = surfaceToward(air, from, toward, random.range(low, high));
+                const edge = from.pick(blocked.edges);
+                const spot = surfaceToward(air, edge.from, edge.toward, from.range(low, high));
                 const [x, , z] = spot?.position ?? [-1, 0, -1];
                 if (spot && Math.min(x, z, size - x, size - z) > 0.3) spots.push(spot);
             }

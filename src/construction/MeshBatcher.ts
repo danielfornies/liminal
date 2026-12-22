@@ -401,6 +401,12 @@ export class MeshBatcher {
         if (!this.unheld) this.held += triangles / this.detail ** this.growth;
     }
 
+    /** Hands `look` the corners of every triangle drawn so far, in chunk coordinates, and what it is drawn in. */
+    eachTriangle(look: (positions: readonly number[], start: number, material: MaterialKey) => void): void {
+        for (const { slot, positions } of this.buckets.values())
+            for (let start = 0; start < positions.length; start += 9) look(positions, start, slot.material);
+    }
+
     /** Whether drawing happens inside a prop frame. */
     get isInFrame(): boolean {
         return this.frame !== null;

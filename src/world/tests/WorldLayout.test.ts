@@ -262,4 +262,37 @@ describe('the exit', () => {
     test('previews have none', () => {
         expect(new WorldLayout(3, emptySave(), { zone: 'desert' }).exit).toBeUndefined();
     });
+
+    test.each([3, 7, 41, 977])(
+        'points every room of the way on, and following it reaches the exit (seed %i)',
+        (seed) => {
+            const layout = new WorldLayout(seed, emptySave());
+            const { door, house } = bedroomConfig;
+            expect(layout.commitInfo(bedroomConfig.chunk).onward).toBe(door.side);
+            let chunk = house;
+            for (let step = 0; step < 900 && !layout.isExit(chunk); step++) {
+                layout.dreamAhead(chunk);
+                const { onward, edges } = layout.commitInfo(chunk);
+                if (!onward) throw new Error(`Nothing leads on from ${chunkKey(chunk)}`);
+                expect(edges[onward].shape.kind).not.toBe('wall');
+                chunk = neighborOf(chunk, onward);
+            }
+            expect(layout.isExit(chunk)).toBe(true);
+            expect(layout.commitInfo(chunk).onward).toBeUndefined();
+        },
+    );
+
+    test('points nowhere from a dead end, nor in a preview, and keeps the way a room pointed', () => {
+        const save = emptySave();
+        const layout = new WorldLayout(7, save);
+        const plan = journeyPlan(7);
+        const [blind] = plan.deadEnds[0].chunks;
+        expect(layout.commitInfo(blind).onward).toBeUndefined();
+        expect(new WorldLayout(7, emptySave(), { zone: 'spa' }).commitInfo({ x: 1, z: 1 }).onward).toBeUndefined();
+
+        const { onward } = layout.commitInfo(bedroomConfig.house);
+        const kept = parseSave(JSON.parse(JSON.stringify(save)));
+        expect(kept.chunks[chunkKey(bedroomConfig.house)].onward).toBe(onward);
+        expect(new WorldLayout(7, kept).commitInfo(bedroomConfig.house).onward).toBe(onward);
+    });
 });

@@ -80,6 +80,8 @@ export type ChunkCoordinates = { x: number; z: number };
  * it towards a mood of its own (`tintOf`). `returns` is a thing the dreamer stared at, come back into it
  * (`design/returning.ts`). `fear` is the edge key of a knocking door walked past whose fear returned into
  * it (`design/fear.ts`). A room the dream did not turn has none of them.
+ *
+ * `onward` is the side the way on to the exit leaves by, as the room was first built, where one was found.
  */
 export type ChunkRecord = {
     zone: ZoneId;
@@ -94,6 +96,7 @@ export type ChunkRecord = {
     tint?: MoodTint;
     returns?: Motif;
     fear?: string;
+    onward?: Side;
 };
 
 /** A chunk as a hand-made world pins it: always its zone, and as much else of its record as the plan says. */

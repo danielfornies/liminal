@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { paperCells } from '../../materials/wallSheets';
 import { typedKeys } from '../../shared/objects';
 import type { SeededRandom } from '../../shared/random';
 import type { QuarterTurns, Vec2, Vec3 } from '../../types/geometry';
@@ -21,6 +22,7 @@ import {
     picture,
     pictures,
     plate,
+    sheetPiece,
     woods,
     writing,
 } from './hangingParts';
@@ -249,7 +251,7 @@ const seaChart = (context: ChunkContext, random: SeededRandom, width: number, he
         mesh.orientedBox(angle ? 'inkBlack' : 'plasticRed', rose, [0.012, size, 0.002], [0, 0, angle]);
 };
 
-/** What a poster shows, in one ink and black: a sun, stripes, a figure, mountains, waves, an arrow, blocks. */
+/** What a poster shows, in one ink and black: a sun, stripes, a figure, mountains, waves, a target, blocks. */
 const posterMotifs = {
     sun: (context, ink, width, height) => {
         context.mesh.tube(ink, [0, height * 0.55, 0.004], [0, height * 0.55, 0.0062], width * 0.28, 14, true);
@@ -293,17 +295,12 @@ const posterMotifs = {
                     [0, 0, crest % 2 ? 0.5 : -0.5],
                 );
     },
-    arrow: (context, ink, width, height) => {
-        context.mesh.box(ink, [-width * 0.06, height * 0.15, 0.004], [width * 0.06, height * 0.55, 0.005]);
-        context.mesh.triangle(
-            ink,
-            [
-                [-width * 0.22, height * 0.55, 0.005],
-                [width * 0.22, height * 0.55, 0.005],
-                [0, height * 0.82, 0.005],
-            ],
-            [0, 0, 1],
-        );
+    target: (context, ink, width, height) => {
+        for (const [ring, radius] of [0.36, 0.24, 0.12].entries())
+            disc(context, ring % 2 ? 'inkBlack' : ink, [0, height * 0.55], width * radius, [
+                0.004,
+                0.005 + ring * 0.0005,
+            ]);
     },
     blocks: (context, ink, width) => {
         for (let block = 0; block < 4; block++)
@@ -322,7 +319,7 @@ const posterOdds = {
     blocks: 1.5,
     mountains: 1.5,
     waves: 1.2,
-    arrow: 0.8,
+    target: 0.8,
 } satisfies Record<keyof typeof posterMotifs, number>;
 
 /** Beetles pinned in rows in a case, each over its label, most of one gleaming kind. */
@@ -412,18 +409,32 @@ const ownKinds = {
             const form = random.weighted({ plain: 3, glazed: 1, strung: 0.6 });
             framed(context, random.pick(form === 'glazed' ? metals : woods), width, height, 0.035, 0.035);
             field(context, 'cork', width, height, 0.035, 0.02);
+            context.withDetail('olderPapers', () => {
+                // Older papers under the rest, half covered.
+                for (let left = Math.round(width * 6); left > 0; left--) {
+                    const side = context.random.range(0.12, 0.2);
+                    sheetPiece(context, 'housePapers', context.random.pick(paperCells), [side, side], {
+                        askew: context.random.range(-0.08, 0.08),
+                        at: [
+                            context.random.range(side / 2 + 0.05 - width / 2, width / 2 - side / 2 - 0.05),
+                            context.random.range(0.05, height - side - 0.05),
+                        ],
+                        out: 0.0205 + left * 0.0001,
+                    });
+                }
+            });
             const pins: Vec3[] = [];
             const notes = random.integer(3, 9);
             for (let note = 0; note < notes; note++) {
                 const [x, y] = [random.range(-width / 2 + 0.15, width / 2 - 0.15), random.range(0.12, height - 0.12)];
                 const [w, h] = [random.range(0.08, 0.2), random.range(0.1, 0.26)];
-                mesh.orientedBox(
-                    random.pick([...paperWhites, 'plasticYellow', 'fairRed', 'fairBlue', 'leaf'] as const),
-                    [x, y, 0.024],
-                    [w, h, 0.002],
-                    [0, 0, random.range(-0.2, 0.2)],
-                );
-                pins.push([x, y + h / 2 - 0.02, 0.028]);
+                const side = (w + h) / 2;
+                sheetPiece(context, 'housePapers', random.pick(paperCells), [side, side], {
+                    askew: random.range(-0.2, 0.2),
+                    at: [x, y - side / 2],
+                    out: 0.022 + note * 0.0002,
+                });
+                pins.push([x, y + side / 2 - 0.02, 0.028]);
                 mesh.sphere('plasticRed', pins[note], 0.007, 4);
             }
             if (form === 'glazed') {
@@ -1068,7 +1079,7 @@ const ownKinds = {
                     [-width / 2 + 0.1 + random.range(0.2, width * 0.6), height - 0.132 - line * 0.1, 0.0135],
                 );
             if (white) {
-                // A box drawn and an arrow out of it, from a meeting nobody wiped away.
+                // A box drawn and a line out of it, from a meeting nobody wiped away.
                 const [x, y, w, h] = [width * 0.2, height * 0.45, width * 0.18, height * 0.25];
                 for (const [from, to] of [
                     [

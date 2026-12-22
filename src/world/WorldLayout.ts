@@ -450,7 +450,62 @@ export class WorldLayout {
     /** What a builder needs for this chunk. Commits the chunk, so it stays as built. */
     commitInfo(coordinates: ChunkCoordinates): ChunkInfo {
         this.commit(coordinates);
-        return this.plannedInfo(coordinates);
+        const onward = this.onwardFrom(coordinates);
+        return { ...this.plannedInfo(coordinates), ...(onward ? { onward } : {}) };
+    }
+
+    /**
+     * The side the way on to the exit leaves a chunk by. On a journey it is worked out as the chunk is first
+     * built and kept in its record, so a room built again points the way it always did. The curated world's
+     * edges are pinned, so its answer never changes and is not kept.
+     */
+    private onwardFrom(coordinates: ChunkCoordinates): Side | undefined {
+        const { exit, journey } = this;
+        if (!exit || this.isExit(coordinates)) return undefined;
+        if (this.plan) return this.wayTo(coordinates, (chunk) => this.isExit(chunk));
+
+        const record = this.save.chunks[chunkKey(coordinates)];
+        const place = journey && placeOf(journey, coordinates);
+        const kept = record?.onward;
+        if (kept && this.edge(edgeKey(coordinates, kept)).kind !== 'wall') return kept;
+        if (!place || place.deadEnd !== undefined) return undefined;
+
+        // Rooms along the same stretch make for the same line across the band, so no two point at each other.
+        const { every, least } = journeyConfig.onward;
+        const line = Math.ceil((place.along + least) / every) * every;
+        const isPast = (chunk: ChunkCoordinates) => {
+            const reached = placeOf(journey, chunk);
+            return !!reached && reached.deadEnd === undefined && reached.along >= line;
+        };
+        const isNear = !isPast(exit);
+        const onward = this.wayTo(coordinates, (chunk) => (isNear ? this.isExit(chunk) : isPast(chunk)));
+        if (onward && record) {
+            record.onward = onward;
+            this.dirty = true;
+        }
+        return onward;
+    }
+
+    /** The side the shortest way on foot leaves `from` by to a chunk that is a `goal`, if one lies within reach. */
+    private wayTo(from: ChunkCoordinates, isGoal: (chunk: ChunkCoordinates) => boolean): Side | undefined {
+        const seen = new Set([chunkKey(from)]);
+        const queue: { chunk: ChunkCoordinates; first?: Side }[] = [{ chunk: from }];
+        return this.memoised(() => {
+            for (const { chunk, first } of queue) {
+                if (isGoal(chunk)) return first;
+                if (seen.size > journeyConfig.onward.mostRooms) return undefined;
+
+                for (const side of sides) {
+                    const neighbor = neighborOf(chunk, side);
+                    const key = chunkKey(neighbor);
+                    if (seen.has(key) || this.edge(edgeKey(chunk, side)).kind === 'wall') continue;
+
+                    seen.add(key);
+                    queue.push({ chunk: neighbor, first: first ?? side });
+                }
+            }
+            return undefined;
+        });
     }
 
     /**

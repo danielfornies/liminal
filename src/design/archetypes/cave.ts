@@ -13,6 +13,7 @@ import {
     ragged,
     rectKeepout,
 } from '../../construction/elements/rock';
+import { paintRock } from '../../construction/elements/rockArt';
 import { addFlight, addWellStair, wellStairEntry } from '../../construction/elements/stairs';
 import { addFern } from '../../construction/props/forestProps';
 import {
@@ -45,7 +46,9 @@ import {
 } from '../../construction/props/rockProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { rockPictureCells } from '../../materials/wallSheets';
 import { boundsOf } from '../../shared/geometry';
+import { hash, SeededRandom } from '../../shared/random';
 import { expandRect, rectAround, rectsOverlap } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkRecord, Side } from '../../types/world';
@@ -101,9 +104,41 @@ const hollowedAlike = (record: ChunkRecord): boolean =>
         ? record.archetype in caveArchetypes
         : record.zone === 'hell' && !(record.archetype in burrowArchetypes);
 
-/** Hollows the chunk out of the zone's rock round `spaces`, as `rugged` as `CaveOptions` says. */
-export const hollow = (context: ChunkContext, spaces: readonly CaveSpace[], rugged = 1): Cave =>
-    carveCave(context, { spaces, materials: stoneOf(context), joins: hollowedAlike, rugged });
+/** Odds that someone painted a cave's walls, and the most pictures they left. */
+const rockArtConfig = { chance: 0.4, most: 3, width: [1.1, 1.9] as Vec2 };
+
+/**
+ * Pictures left on the rock at eye height: hands, herds and hunts in ochre in the caves, the same in soot in
+ * hell. They draw from a stream of their own, so the cave round them stands as it would without them.
+ */
+const paintedByHand = (context: ChunkContext, cave: Cave): void => {
+    const { coordinates, worldSeed, record } = context.info;
+    const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'rockArt'));
+    if (!random.chance(rockArtConfig.chance)) return;
+
+    const material = record.zone === 'hell' ? 'sootPictures' : 'rockPictures';
+    context.mesh.withoutHolding(() => {
+        for (let left = random.integer(1, rockArtConfig.most); left > 0; left--)
+            paintRock(
+                context,
+                cave,
+                random,
+                material,
+                random.pick(rockPictureCells),
+                random.range(...rockArtConfig.width),
+            );
+    });
+};
+
+/**
+ * Hollows the chunk out of the zone's rock round `spaces`, as `rugged` as `CaveOptions` says, now and then
+ * with pictures painted on its walls.
+ */
+export const hollow = (context: ChunkContext, spaces: readonly CaveSpace[], rugged = 1): Cave => {
+    const cave = carveCave(context, { spaces, materials: stoneOf(context), joins: hollowedAlike, rugged });
+    paintedByHand(context, cave);
+    return cave;
+};
 
 /** A passage along each trail, `half` either side of it at the floor and `roof` high. */
 export const passagesAlong = (trails: readonly Trail[], half: number, roof: number): CaveSpace[] =>

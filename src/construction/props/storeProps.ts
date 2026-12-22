@@ -3,6 +3,7 @@ import { rectOf } from '../../shared/rect';
 import type { Axis, PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addGlow } from '../elements/lighting';
+import { wayAlong } from '../elements/wayOn';
 
 /** The finer parts of a price tag, drawn only where detail allows. */
 const drawPriceTagDetails = (context: ChunkContext, high: number, wide: number, tall: number, y: number): void => {
@@ -80,7 +81,7 @@ export const addHangingSign = (
         [x + bx, bottom + tall / 2 + strip / 2, z + bz],
     );
     if (random.chance(0.35)) {
-        // A small arrow board hung below it, pointing on.
+        // A small board hung below it.
         const [ax, az] = axis === 'x' ? [0.3, 0.02] : [0.02, 0.3];
         mesh.box('signOrange', [x - ax, bottom - 0.3, z - az], [x + ax, bottom - 0.05, z + az]);
     }
@@ -107,10 +108,13 @@ export const addHangingSign = (
         );
 };
 
-/** A chevron painted on the floor at `center`, pointing along `heading` (radians, 0 along +x). */
-export const addFloorArrow = (context: ChunkContext, center: Vec2, heading: number, length = 0.9): void => {
+/** An arrow painted on the floor at `center`, along `axis` the way on; none where the way on lies off to the side. */
+export const addFloorArrow = (context: ChunkContext, center: Vec2, axis: Axis, length = 0.9): void => {
     const [cx, cz] = center;
-    const [dx, dz] = [Math.cos(heading), Math.sin(heading)];
+    const way = wayAlong(context, [cx, 0, cz], axis === 'x' ? [1, 0, 0] : [0, 0, 1]);
+    if (!way) return;
+
+    const [dx, dz] = axis === 'x' ? [way, 0] : [0, way];
     const point = (along: number, across: number): Vec2 => [
         cx + dx * along - dz * across,
         cz + dz * along + dx * across,
@@ -134,6 +138,12 @@ export const addFloorArrow = (context: ChunkContext, center: Vec2, heading: numb
             0.002,
         );
     });
+};
+
+/** Arrows down the middle of an aisle along `axis` at `across`, from `start`: the way on, as the store wants you to walk. */
+export const addAisleArrows = (context: ChunkContext, axis: Axis, across: number, start = 1.6): void => {
+    for (let along = start; along < context.size - 1; along += 2.8)
+        addFloorArrow(context, axis === 'x' ? [along, across] : [across, along], axis);
 };
 
 /**

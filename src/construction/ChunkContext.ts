@@ -30,6 +30,7 @@ import { pushOut, regionContains, regionHeight } from '../world/WorldPhysics';
 import { type HewnRock, noHewnRock } from './elements/hewn';
 import { MeshBatcher } from './MeshBatcher';
 import { Placement } from './Placement';
+import type { WallBand } from './perimeter';
 import { type PropDecay, randomPropDecay } from './sculpt/propDecay';
 import { cornerReservations } from './softening';
 import { groundHeight, type TerrainShape, worldGroundHeight } from './terrain';
@@ -294,6 +295,8 @@ export class ChunkContext {
     private skyRim?: number;
     /** What hangs on the edge walls so far: windows, panels, paintings, false doors. */
     private readonly wallMounts: { side: Side; along: Vec2; heights: Vec2 }[] = [];
+    /** Bands to run round the room once its corners are up (see `elements/wallWorks.ts`). */
+    readonly wallBands: WallBand[] = [];
     private spawn?: Spawn;
     private exit?: ExitPortal;
     private raisedCeiling?: number;
@@ -403,6 +406,13 @@ export class ChunkContext {
      */
     get isDivided(): boolean {
         return this.colliders.some((collider) => collider.wall);
+    }
+
+    /** What stands square on the floor with no top to it: walls, marked `wall`, and blocks of building. */
+    get solidWalls(): readonly (Rect & { wall?: true })[] {
+        return this.colliders.flatMap((collider) =>
+            collider.shape === 'box' && collider.top === undefined && (collider.bottom ?? 0) <= 0 ? [collider] : [],
+        );
     }
 
     /**

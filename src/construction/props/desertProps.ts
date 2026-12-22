@@ -3,6 +3,7 @@ import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addBacklitPanel, type BacklitGlass } from '../elements/backlit';
 import { addLimb, wanderingPath } from '../elements/nature';
+import { wayAlong } from '../elements/wayOn';
 
 /**
  * What lies in the desert: palms at a spring, a water tower rusting on its legs, a motel with its sign,
@@ -412,9 +413,13 @@ const drawSignGlyph = (
             );
         }
     } else {
-        mesh.tube(glyph, [-0.8, cy, 0.15], [0.7, cy, 0.15], 0.03, 5);
-        mesh.tube(glyph, [0.7, cy, 0.15], [0.4, cy + 0.35, 0.15], 0.03, 5);
-        mesh.tube(glyph, [0.7, cy, 0.15], [0.4, cy - 0.35, 0.15], 0.03, 5);
+        // An arrow points the way on, and is a bare bar where it could not.
+        const way = wayAlong(context, [0, 0, 0], [1, 0, 0]);
+        mesh.tube(glyph, [-0.75, cy, 0.15], [0.75, cy, 0.15], 0.03, 5);
+        if (!way) return;
+
+        for (const rise of [0.35, -0.35])
+            mesh.tube(glyph, [way * 0.75, cy, 0.15], [way * 0.45, cy + rise, 0.15], 0.03, 5);
     }
 };
 

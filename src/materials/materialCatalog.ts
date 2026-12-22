@@ -23,6 +23,7 @@ import { sacredMaterials } from './catalog/sacredMaterials';
 import { schoolMaterials } from './catalog/schoolMaterials';
 import { sprawlMaterials } from './catalog/sprawlMaterials';
 import { storeMaterials } from './catalog/storeMaterials';
+import { wallMaterials } from './catalog/wallMaterials';
 import type { MaterialSpec } from './materialSpec';
 
 /** Every surface in the world, by key. Builders and zones name materials only through these keys. */
@@ -51,6 +52,7 @@ export const materialCatalog = {
     ...schoolMaterials,
     ...galleryMaterials,
     ...heavenMaterials,
+    ...wallMaterials,
 } as const satisfies Record<string, MaterialSpec>;
 
 export type MaterialKey = keyof typeof materialCatalog;

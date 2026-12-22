@@ -8,9 +8,9 @@ import { addMailTrolley } from '../../construction/props/officeProps';
 import { addRockingHorse, addTricycle } from '../../construction/props/sculptureProps';
 import { addPlant } from '../../construction/props/spaProps';
 import {
+    addAisleArrows,
     addCafeCounter,
     addDisplayKitchen,
-    addFloorArrow,
     addGlasswareUnit,
     addGoodsBin,
     addHangingSign,
@@ -45,9 +45,6 @@ import {
 
 const storeLights = (context: ChunkContext, frame: AxisFrame, dead = 0.18): void =>
     ceilingLightGrid(context, { kind: 'tube', spacing: 4, axis: frame.axis, odds: { flickering: 0.06, dead } });
-
-const headingAlong = (frame: AxisFrame, sign: 1 | -1): number =>
-    frame.axis === 'x' ? (sign > 0 ? 0 : Math.PI) : sign > 0 ? Math.PI / 2 : -Math.PI / 2;
 
 const wholeRoom = (context: ChunkContext): Rect => rectOf(0, 0, context.size, context.size);
 
@@ -115,8 +112,7 @@ const kitchenShowroom: Archetype = {
                 }
             }
         }
-        for (let along = 1.6; along < size - 1; along += 2.8)
-            addFloorArrow(context, frame.point(along, size / 2), headingAlong(frame, 1));
+        addAisleArrows(context, frame.axis, size / 2);
         addHangingSign(context, frame.point(random.range(4, 12), size / 2), frame.axis === 'x' ? 'z' : 'x', 2.2, 3.1);
         const tag = frame.point(random.range(4, 12), size / 2 + 1.7);
         if (context.placement.claim(rectAround(tag, 0.3)))
@@ -484,8 +480,7 @@ const marketHall: Archetype = {
             }
         }
         addHangingSign(context, frame.point(8, size / 2), frame.axis === 'x' ? 'z' : 'x', 2.8, 3.1);
-        for (let along = 2; along < size - 1; along += 2.8)
-            addFloorArrow(context, frame.point(along, size / 2), headingAlong(frame, 1));
+        addAisleArrows(context, frame.axis, size / 2, 2);
         storeLights(context, frame);
     },
 };
@@ -531,8 +526,7 @@ const exitBistro: Archetype = {
             const bay = hug(context, side, [0.9, 0.6 + count * 0.2], 0.3, random.range(-3.5, 3.5));
             if (bay) addTrolleyBay(context, bay, count);
         }
-        for (let along = 2; along < size - 1; along += 2.8)
-            addFloorArrow(context, frame.point(along, size / 2), headingAlong(frame, 1));
+        addAisleArrows(context, frame.axis, size / 2, 2);
         addHangingSign(context, frame.point(8, size / 2), frame.axis === 'x' ? 'z' : 'x', 2.6, 3.1);
         storeLights(context, frame, 0.15);
     },
@@ -571,8 +565,9 @@ const dreamShowroom: Archetype = {
                 else if (kind === 'lamp') addLampStand(context, { position, turns, decay }, { lit: true });
                 else addIronBed(context, { position, turns, decay });
             }
-        for (let along = 1.6; along < size - 1; along += 2.8)
-            addFloorArrow(context, frame.point(along, size / 2), headingAlong(frame, random.chance(0.5) ? 1 : -1));
+        addAisleArrows(context, frame.axis, size / 2);
+        // Spent whatever the arrows do, so that the room after them stands as visited worlds hold it.
+        for (let arrow = 0; arrow < 5; arrow++) random.next();
         storeLights(context, frame, 0.3);
     },
 };

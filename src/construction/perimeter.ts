@@ -338,6 +338,9 @@ export const sweepRound = (
     for (const run of runsOf(perimeter(context, shapes, blocked))) sweep(context, material, run, profile);
 };
 
+/** A band to run round a room's edge walls, and the ranges along each side it stops short of. */
+export type WallBand = { material: MaterialKey; profile: Profile; blocked: Record<Side, Vec2[]> };
+
 /** Ranges along `side` where `rects` come within `depth` of its wall face. */
 export const rangesNear = (side: Side, rects: readonly Rect[], depth: number): Vec2[] =>
     rects.flatMap((rect): Vec2[] => {

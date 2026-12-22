@@ -13,6 +13,7 @@ import { addEdgeDoors } from './elements/doors';
 import { buildFacade } from './elements/facades';
 import { runWallMouldings } from './elements/wallOrders';
 import type { MeshBatcher } from './MeshBatcher';
+import { sweepRound } from './perimeter';
 import type { Quad } from './quads';
 import { planCorners, softenRoom, wallHeadOf } from './softening';
 import { groundHeight, isFlat, soilAt, soilBeside, type TerrainShape } from './terrain';
@@ -451,6 +452,8 @@ export const buildShell = (context: ChunkContext): void => {
     const head = wallHeadOf(context);
     for (const side of sides) buildEdgeWall(context, side);
     softenRoom(context, corners, head);
+    for (const { material, profile, blocked } of context.wallBands)
+        mesh.withoutHolding(() => sweepRound(context, corners, blocked, material, profile));
     runWallMouldings(context, corners, head);
     addEdgeDoors(
         context,

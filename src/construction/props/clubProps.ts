@@ -9,6 +9,7 @@ import type { ChunkContext } from '../ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import { addNeonTube } from '../elements/fittings';
 import { addGlow } from '../elements/lighting';
+import { wayAlong } from '../elements/wayOn';
 import type { SlotInput } from '../MeshBatcher';
 import type { Quad } from '../quads';
 import { addFigure, type FigureCrowd, type FigurePose, type FigureStyle } from './figures';
@@ -356,19 +357,27 @@ export const addStrobe = (
     );
 };
 
-/** A neon outline hung on the edge wall at `side`: a ring, a bolt or an arrow, buzzing now and then. */
+/**
+ * A neon outline hung on the edge wall at `side`: a ring, a bolt or an arrow, buzzing now and then. An arrow
+ * points the way on, and is a ring where it could not.
+ */
 export const addClubSign = (
     context: ChunkContext,
     side: Side,
     along: number,
     height: number,
     material: MaterialKey,
-    shape: 'ring' | 'bolt' | 'arrow',
+    asked: 'ring' | 'bolt' | 'arrow',
 ): void => {
     const spans: Vec2 = [along - 0.8, along + 0.8];
     if (!context.mountOnWall(side, spans, [height - 0.7, height + 0.7])) return;
 
     const at = (a: number, h: number): Vec3 => wallFacePoint(side, along + a, height + h, 0.05);
+    const [start, ahead] = [at(0, 0), at(1, 0)];
+    const way = wayAlong(context, start, [ahead[0] - start[0], 0, ahead[2] - start[2]]);
+    const shape = asked === 'arrow' && !way ? 'ring' : asked;
+    const reach = 0.7 * (way ?? 1);
+    const barb = 0.25 * (way ?? 1);
     const outline: Vec3[] =
         shape === 'ring'
             ? Array.from({ length: 16 }, (_, index) => {
@@ -377,7 +386,7 @@ export const addClubSign = (
               })
             : shape === 'bolt'
               ? [at(0.2, 0.6), at(-0.3, 0.05), at(0.1, 0.05), at(-0.2, -0.6)]
-              : [at(-0.7, 0), at(0.7, 0), at(0.25, 0.4), at(0.7, 0), at(0.25, -0.4)];
+              : [at(-reach, 0), at(reach, 0), at(barb, 0.4), at(reach, 0), at(barb, -0.4)];
     const [nx, , nz] = wallFaceNormal(side);
     addNeonTube(context, outline, { material, closed: shape === 'ring', behavior: { kind: 'buzz' }, candela: 5 }, [
         nx * 0.5,

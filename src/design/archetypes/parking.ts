@@ -8,6 +8,7 @@ import { addPuddle } from '../../construction/elements/puddles';
 import { addHelixRamp } from '../../construction/elements/ramps';
 import { circlePoints } from '../../construction/elements/rotunda';
 import { addColumn } from '../../construction/elements/structure';
+import { wayAlong } from '../../construction/elements/wayOn';
 import {
     buildFloorPlan,
     layFloorPlan,
@@ -92,21 +93,23 @@ const floorBox = (
     );
 };
 
-/** A painted arrow down the lane, pointing towards the frame's end. */
+/** A painted arrow down the lane, the way on; none where the way on lies off to the side. */
 export const laneArrow = (context: ChunkContext, frame: AxisFrame, along: number, across: number): void => {
-    paint(context, frame.rect([along - 1.2, along + 0.2], [across - 0.12, across + 0.12]), 'roadPaint');
+    const [ax, az] = frame.point(along, across);
+    const way = wayAlong(context, [ax, 0, az], frame.axis === 'x' ? [1, 0, 0] : [0, 0, 1]);
+    if (!way) return;
+
+    const head = along + way * 0.2;
+    const point = along + way * 0.9;
+    const [low, high] = [Math.min(along - way * 1.2, head), Math.max(along - way * 1.2, head)];
+    paint(context, frame.rect([low, high], [across - 0.12, across + 0.12]), 'roadPaint');
     const tip = (a: number, c: number): Vec3 => {
         const [x, z] = frame.point(a, c);
         return [x, paintHeight, z];
     };
     context.mesh.quad(
         'roadPaint',
-        [
-            tip(along + 0.2, across - 0.45),
-            tip(along + 0.9, across),
-            tip(along + 0.9, across),
-            tip(along + 0.2, across + 0.45),
-        ],
+        [tip(head, across - 0.45), tip(point, across), tip(point, across), tip(head, across + 0.45)],
         [0, 1, 0],
     );
 };

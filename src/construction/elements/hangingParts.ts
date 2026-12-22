@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import type { SheetCell } from '../../materials/wallSheets';
 import type { SeededRandom } from '../../shared/random';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
@@ -193,4 +194,33 @@ export const writing = (
         const end = span[0] + (span[1] - span[0]) * random.range(0.45, 1);
         context.mesh.box(ink, [span[0], y - spacing * 0.22, depth], [end, y, depth + 0.002]);
     }
+};
+
+/** The texture coordinates of a cell of a sheet at its corners, from its lower left round to its upper left. */
+export const sheetCorners = ({ u, v }: SheetCell): [Vec2, Vec2, Vec2, Vec2] => [
+    [u[0], v[0]],
+    [u[1], v[0]],
+    [u[1], v[1]],
+    [u[0], v[1]],
+];
+
+/**
+ * A piece cut from a sheet (see `materials/wallSheets.ts`), flat on the wall: its foot at `at`, turned `askew`
+ * about its middle and lying `out` from the wall.
+ */
+export const sheetPiece = (
+    { mesh }: ChunkContext,
+    material: MaterialKey,
+    cell: SheetCell,
+    [width, height]: Vec2,
+    { askew = 0, at = [0, 0], out = 0.006 }: { askew?: number; at?: Vec2; out?: number } = {},
+): void => {
+    const [sin, cos] = [Math.sin(askew), Math.cos(askew)];
+    const corner = (x: number, y: number): Vec3 => [
+        at[0] + x * cos - y * sin,
+        at[1] + height / 2 + x * sin + y * cos,
+        out,
+    ];
+    const [w, h] = [width / 2, height / 2];
+    mesh.quad(material, [corner(-w, -h), corner(w, -h), corner(w, h), corner(-w, h)], [0, 0, 1], sheetCorners(cell));
 };

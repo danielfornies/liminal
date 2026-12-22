@@ -77,6 +77,7 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
   as lights, and scree lies at the foot of its walls (`lightTheWay`). Most chambers have a floodlight
   aimed at the rock, on a tripod or bolted high on a wall, so a lit patch shows how far the chamber goes.
   These lamps were strung on a line of their own, so a wing whose power is failing takes fewer of them.
+  Some caves have hands, herds and hunts painted in ochre on the rock at eye height.
   - a cavern of stalagmites, stalactites and a black pool;
   - a crawlway a body's width or two wide, lit by a cable of work lamps, some of them dead;
   - a chasm crossed by a plank bridge;
@@ -152,7 +153,8 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
     canyon and the shaft platform always fall away. Above and below lie storeys of slab and colossal pylons, drawn where the sky would be
     (`rendering/structureBeyond.ts`). These choices draw from a stream of their own (`openingRandom`).
 - **Furniture store** (`furnitureStore.ts`, family `retail`, with the car park and the arcade): a showroom
-  path with arrows on the floor between staged room sets, where some sets have a lightbox for a window; a
+  path between staged room sets, with arrows on the floor where it is the way on (`design/AGENTS.md` § The way
+  on), where some sets have a lightbox for a window; a
   self-serve warehouse of pallet racking five beams high to 8.8 m, its blocks back to back with a numbered
   board and guard posts at each aisle head and location cards on the beams; a bed department; and the
   checkouts. Beyond them lie a restaurant with a serving line and its tray slide, and an exit with a hot-dog
@@ -219,7 +221,8 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
   sky, gravel paths winding over their tops from every opening to a hub, and white walls and arches standing
   in the flowers. Its ground grows tufts of flowers among the grass (`flowers` in `design/groundCover.ts`).
   - The flower hill has beds of tufts, trees in pink and white blossom and a white bench by the path.
-  - The poppy walls are white slabs standing in red poppies, green arrows on them pointing along the path.
+  - The poppy walls are white slabs standing in red poppies, green arrows on them pointing along the path
+    where that is the way on.
   - The white arches stand astride the paths with flowers spilling through. The sunflower field is
     sunflowers in rows taller than a head.
   - At the rainbow's foot, a rainbow comes down into the field over a lamp of soft light.

@@ -15,6 +15,7 @@ import {
     woods,
     writing,
 } from './hangingParts';
+import { wayAlong } from './wayOn';
 
 /** A head in profile, facing +x, across −0.5 to 0.5 and up from 0 to 1: the sitter of a silhouette. */
 const profile: readonly Vec2[] = [
@@ -431,7 +432,9 @@ export const moreHangings = {
             const { mesh } = context;
             mesh.box('plasticWhite', [-width / 2, 0, 0], [width / 2, height, 0.05]);
             mesh.box('signalGreen', [-width / 2 + 0.012, 0.012, 0.05], [width / 2 - 0.012, height - 0.012, 0.052]);
-            const facing = random.chance(0.5) ? 1 : -1;
+            const either = random.chance(0.5) ? 1 : -1;
+            const way = wayAlong(context, [0, 0, 0], [1, 0, 0]);
+            const facing = way ?? either;
             const [x, size, base] = [-facing * width * 0.22, height * 0.6, height * 0.18];
             const at = (dx: number, dy: number): Vec3 => [x + dx * facing * size, base + dy * size, 0.054];
             mesh.sphere('plasticWhite', at(0.12, 0.92), size * 0.1, 5);
@@ -440,6 +443,8 @@ export const moreHangings = {
             for (const foot of [at(0.25, 0), at(-0.3, 0.1)]) mesh.tube('plasticWhite', hip, foot, size * 0.045, 3);
             for (const hand of [at(0.3, 0.55), at(-0.28, 0.75)])
                 mesh.tube('plasticWhite', shoulder, hand, size * 0.04, 3);
+            if (!way) return;
+
             const arrow = facing * width * 0.12;
             mesh.box(
                 'plasticWhite',

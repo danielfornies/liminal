@@ -62,6 +62,11 @@ export type ChunkInfo = {
     /** Open ground, for zones whose floor is the land itself; built floors have none. */
     ground?: GroundInfo;
     worldSeed: number;
+    /**
+     * The side the way on to the exit leaves by, for whatever points somewhere. None in a dead end, in a
+     * preview, in the exit's own room, or where no way on was found: there, nothing points.
+     */
+    onward?: Side;
     /** Built the same in every world: the room's random stream leaves out the world's seed. */
     sameInEveryWorld?: boolean;
     /**

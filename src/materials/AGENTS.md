@@ -38,6 +38,7 @@ generator or helper they use empties it on the next load, in development too.
 | --- | --- |
 | `catalog/*.ts` | Material recipes, one file per kind of place; `helpers.ts` has `plain`, `glow`, `tiles`, `grout`, `swatches`, `hex`, `laidAt` |
 | `materialSpec.ts` | What a recipe can say: `standard`, `emissive`, `glass`, `water` and `volume`, with their options |
+| `wallSheets.ts` | Where each band, poster, picture and flat colour lies on the sheets that walls are worked from |
 | `materialCatalog.ts` | The table, `MaterialKey`, and `muralMaterials` |
 | `textures/` | The procedural generators (tiles, plaster, wood, stone, panels, patterns, murals, paintings, the grain every surface shares), the photographs they lay (`photoCatalog.ts`, `surfacePhotos.ts`) and the worker that bakes them; a place's own surfaces, such as zellige or granite setts, in a file per kind of place beside its catalog file |
 | `MaterialLibrary.ts` | Makes the three.js materials from the recipes on first use, bakes their textures, and shares them |
@@ -86,6 +87,20 @@ needs, since each one costs on every pixel it covers:
 | `clearcoat` | A thin clear layer: a glaze, a lacquer, car paint |
 | `iridescence` | An oily film whose colour runs through the rainbow as the eye moves: crystal and lichen where nature has turned |
 | `cutout` | Holes where the texture's alpha is low: fences, leaves, grilles |
+
+## Sheets of many things
+
+Walls are worked from sheets (`catalog/wallMaterials.ts`): one texture holds eight bands, eight posters and
+sixteen papers, or twelve sprayed pieces, so a wall full of them is one material and one draw. `wallSheets.ts`
+says where on its sheet each thing lies. The painters in `textures/` lay the sheet out by it, and the builders cut
+it by it, so change a layout there alone.
+
+- A band runs on without a seam along the sheet's width, so it repeats along a wall. All friezes share one
+  carved texture, in the colour of what they are cut from.
+- `wallPaint` holds the flat colours of stripes and arrows, a row to each.
+- What is written on a poster or sprayed on a wall is made of strokes of no alphabet, and spells nothing.
+- `muralMaterials` is what the oldest murals draw from. Add a new mural to the place that hangs it, not to that
+  list, or the murals of visited baths change.
 
 ## Photographs
 

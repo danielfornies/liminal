@@ -207,6 +207,22 @@ arrangements in `design/hangings.ts` can hang things a hand's breadth apart. `te
 checks every kind, tilted and in its every form. A hanging from a nail turns about its middle when hung
 askew; one screwed to the wall (`fixed`) never does.
 
+Walls are worked last, once the oddities are in and before the shell goes up (`elements/wallWorks.ts`):
+bands, stripes, papers, sprayed names, murals, windows and arrows, all but flat.
+
+- **`wallFacesOf` finds the bare wall** (`elements/wallFace.ts`), on the edge walls and on both faces of the
+  room's own walls. It reads what the room has really drawn on and before each face, so nothing lands behind a
+  locker, over a board or on a pane of glass. A wall no one can walk up to takes nothing.
+- **Take the stretch you draw on** (`takeSpot`, `take`), so that nothing else goes up there and the mouldings
+  stop short of it.
+- **Bands on the edge walls wait for the shell** (`ChunkContext.wallBands`), which sweeps them round the
+  room's corners once it has planned them.
+- **Cut pieces from a sheet** (`sheetPiece` in `hangingParts.ts`), so that a dozen posters cost one draw.
+- **What reads the drawing must come out alike at every quality**: it is read in steps of 5 cm, so the flats a
+  curve is cut into do not matter.
+
+On the rock of a cave, `paintRock` (`elements/rockArt.ts`) lays a picture over every bulge.
+
 Rooms are not limited to walls along the grid. `elements/` has the pieces for curves, diagonals and many
 levels:
 

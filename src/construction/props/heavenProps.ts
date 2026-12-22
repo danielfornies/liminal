@@ -2,6 +2,7 @@ import type { MaterialKey } from '../../materials/materialCatalog';
 import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { ChunkContext } from '../ChunkContext';
+import { wayAlong } from '../elements/wayOn';
 
 /** The bands of a rainbow, outermost first. */
 const rainbowBands = [
@@ -36,18 +37,12 @@ export const addWhiteSlab = (context: ChunkContext, from: Vec2, to: Vec2, height
 /**
  * A green sign with a white arrow, as for the way out, on the face of a wall running from `from` to `to`,
  * `along` metres from `from` and `height` up, on the side `facing` (1 the left of the way from `from`).
- * The arrow points along the wall, towards `to` when `ahead`.
+ * The arrow points along the wall, the way on; where the way on does not lie along it, there is no sign.
  */
 export const addArrowSign = (
     context: ChunkContext,
     [from, to]: [Vec2, Vec2],
-    {
-        along,
-        height,
-        facing,
-        ahead,
-        thickness,
-    }: { along: number; height: number; facing: 1 | -1; ahead: boolean; thickness: number },
+    { along, height, facing, thickness }: { along: number; height: number; facing: 1 | -1; thickness: number },
 ): void => {
     const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
     const direction: Vec2 = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
@@ -58,6 +53,9 @@ export const addArrowSign = (
         base + y,
         from[1] + direction[1] * u + out[1] * w,
     ];
+    const sign = wayAlong(context, point(along, 0, 0), [direction[0], 0, direction[1]]);
+    if (!sign) return;
+
     const face = thickness / 2;
     const half = 0.28;
     const center = point(along, height, face + 0.015);
@@ -69,7 +67,6 @@ export const addArrowSign = (
         0.01,
     );
     // The arrow: a shaft and a head, in the plane of the sign's face.
-    const sign = ahead ? 1 : -1;
     const arrow: Vec2[] = [
         [-0.17, -0.045],
         [0.04, -0.045],

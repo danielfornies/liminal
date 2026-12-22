@@ -35,6 +35,7 @@ import {
     type ChunkRecord,
     type EdgeShape,
     edgeKinds,
+    sides,
     type WorldPlan,
     type ZoneId,
     zoneIds,
@@ -161,7 +162,7 @@ const isTint = (value: unknown): value is MoodTint =>
  * A chunk record as saved, less a mood, a strangening, a tone held, a tint, a thing come back or a fear
  * returned this build cannot read, which read as none.
  */
-const knownRecord = ({ mood, stranger, held, tint, returns, fear, ...record }: ChunkRecord): ChunkRecord => ({
+const knownRecord = ({ mood, stranger, held, tint, returns, fear, onward, ...record }: ChunkRecord): ChunkRecord => ({
     ...record,
     ...(isMood(mood) ? { mood } : {}),
     ...(typeof stranger === 'number' && Number.isFinite(stranger) && stranger > 0 ? { stranger } : {}),
@@ -169,6 +170,7 @@ const knownRecord = ({ mood, stranger, held, tint, returns, fear, ...record }: C
     ...(isTint(tint) ? { tint } : {}),
     ...(isMotif(returns) ? { returns } : {}),
     ...(typeof fear === 'string' ? { fear } : {}),
+    ...(sides.some((side) => side === onward) ? { onward } : {}),
 });
 
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;

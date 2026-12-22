@@ -170,14 +170,16 @@ const poppyWalls: Archetype = {
             );
             if (!context.placement.claim(footprint, { borderMargin: 0.4 })) continue;
             addWhiteSlab(context, from, to, random.range(2.8, 3.8), thickness);
-            if (random.chance(0.55))
+            if (random.chance(0.55)) {
                 addArrowSign(context, [from, to], {
                     along: random.range(0.6, length - 0.6),
                     height: random.range(1.9, 2.4),
                     facing: random.pick([1, -1] as const),
-                    ahead: random.chance(0.5),
                     thickness,
                 });
+                // Spent whatever the arrows do, so that the room after them stands as visited worlds hold it.
+                random.next();
+            }
         }
         // Poppies everywhere the walls and the ways leave, thick as a crop.
         for (let x = 0.3; x < size; x += 0.42)

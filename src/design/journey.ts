@@ -57,6 +57,11 @@ export const journeyConfig = {
         tipDepth: 2.5,
         elsewhereFrom: 0.55,
     },
+    /**
+     * What points the way on makes for the next line across the band, one `every` this many chunks along it
+     * and at `least` this far ahead, or for the exit before it, looking through at most `mostRooms` rooms.
+     */
+    onward: { every: 6, least: 2, mostRooms: 260 },
 } as const;
 
 /**
