@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026, 12:00
+
+- The light in a room holds steady as you walk: floors, walls and far rooms no longer flicker, or turn suddenly brighter or darker, and lamps and the small shadows under furniture fade gently instead of switching
+- Polished floors, tiles, marble and metal have their earlier, steadier sheen again, since mirroring the room round them was what made them flicker; real mirrors still show their room
+
 ## 22 December 2026, 10:15
 
 - The hum of lights, the buzz of neon, lapping water, steam, fires and far-off crowds, fairs and traffic now come from somewhere, and move round you as you turn your head
