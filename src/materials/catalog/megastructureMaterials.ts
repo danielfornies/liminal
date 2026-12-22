@@ -129,7 +129,7 @@ export const megastructureMaterials = {
      * A seam of cold light cut into the concrete, along a parapet, a stair's cheek or up a pylon, by
      * builders who no longer need to see.
      */
-    lightSeam: glow('#b9e2ff', 5),
+    lightSeam: glow('#b9e2ff', 4),
     /** A sign burning red over a door no one is meant to reach. */
     warningRed: glow('#ff4128', 5),
     /** A strip of daylight at the end of a tunnel that has no other reason to be lit. */
@@ -137,5 +137,5 @@ export const megastructureMaterials = {
     /** Cold light falling the whole height of a hall onto a patch of floor. */
     wellPatch: glow('#e4f0f5', 1.3),
     /** The column of pale air under an opening in a far roof. */
-    wellShaft: { kind: 'volume', color: '#d9e9f1', intensity: 0.27 },
+    wellShaft: { kind: 'volume', color: '#d9e9f1', intensity: 0.34 },
 } as const satisfies Record<string, MaterialSpec>;
