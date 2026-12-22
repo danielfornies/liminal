@@ -1,4 +1,5 @@
 import { Color, type Vector3, type Vector4 } from 'three';
+import { packWindow } from '../materials/nodes/stainedLight';
 import { type SharedUniforms, vectorsOf } from '../materials/sharedUniforms';
 import { lightColor, lightLevel } from '../shared/lightBehavior';
 import { smoothstep } from '../shared/math';
@@ -13,7 +14,10 @@ export type SeededSpot = { spot: Spot; seed: number };
 /** Spots fade out between these distances from the eye, before they are swapped for nearer ones. */
 const fade = { from: 46, to: 30 };
 
-const kinds = { shaft: 0, cone: 1, pool: 2, fan: 3, flood: 4 } as const;
+const kinds = { shaft: 0, cone: 1, pool: 2, fan: 3, flood: 4, window: 5 } as const;
+
+/** The kinds the day lights, which burn on when the power fails. */
+const daylit: ReadonlySet<Spot['kind']> = new Set(['shaft', 'window']);
 
 /** The point of a spot that counts for its distance from the eye. */
 const anchorOf = (spot: Spot, eye: Vector3): [number, number, number] => {
@@ -31,6 +35,10 @@ const anchorOf = (spot: Spot, eye: Vector3): [number, number, number] => {
             const ahead = spot.reach * 0.4;
             const [x, y, z] = spot.apex;
             return [x + spot.axis[0] * ahead, y + spot.axis[1] * ahead, z + spot.axis[2] * ahead];
+        }
+        case 'window': {
+            const { base, facing, height } = spot.window;
+            return [base[0] + facing[0] * 6, base[1] + height * 0.3, base[2] + facing[1] * 6];
         }
         case 'pool':
             return [
@@ -94,7 +102,7 @@ export class SpotLights {
                 this.pack(
                     index,
                     candidate.entry,
-                    candidate.weight * (candidate.entry.spot.kind === 'shaft' ? 1 : power(candidate.anchor)),
+                    candidate.weight * (daylit.has(candidate.entry.spot.kind) ? 1 : power(candidate.anchor)),
                     seconds,
                     swing,
                 );
@@ -142,6 +150,14 @@ export class SpotLights {
                 color
                     .setHex(lightColor(spot.behavior, spot.color, seconds, seed))
                     .multiplyScalar(spot.candela * lightLevel(spot.behavior, seconds, seed) * weight);
+                break;
+            }
+            case 'window': {
+                const { base, facing, slant, width } = spot.window;
+                first.set(...base, width);
+                second.set(facing[0], facing[1], slant.along, slant.down);
+                fourth.set(...packWindow(spot.window));
+                color.setScalar(spot.level * this.shared.u_daylight.value * weight);
                 break;
             }
             case 'pool': {

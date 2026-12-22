@@ -11,7 +11,7 @@ import { paintAttribute } from '../materials/PaintTable';
 import { type SurfaceSums, surfaceSums } from '../rendering/lightField/surfaces';
 import { hangAttribute } from '../rendering/weather/swing';
 import { hash } from '../shared/random';
-import type { Beam, ChunkContents, ChunkInfo } from '../types/chunk';
+import type { Beam, ChunkContents, ChunkInfo, SunBeam, WindowBeam } from '../types/chunk';
 import type { Door } from '../types/doors';
 import type { Vec2 } from '../types/geometry';
 import { type LeafParts, poseLeaf } from '../world/DoorSystem';
@@ -61,7 +61,7 @@ export type BuiltChunk = ChunkContents & {
 };
 
 /** The box a beam fills, slanted: its top rect and its bottom rect slid along the sun. */
-const beamGeometry = ({ rect, top, bottom, shear }: Beam): BufferGeometry => {
+const sunBeamGeometry = ({ rect, top, bottom, shear }: SunBeam): BufferGeometry => {
     const fall = top - bottom;
     const corners: Vec2[] = [
         [rect.x0, rect.z0],
@@ -88,13 +88,66 @@ const beamGeometry = ({ rect, top, bottom, shear }: Beam): BufferGeometry => {
     return geometry;
 };
 
+/** The part of the outline `points` above the level `bottom`, cut off flat there. */
+const aboveLevel = (points: readonly Vec2[], bottom: number): Vec2[] =>
+    points.flatMap((point, index) => {
+        const next = points[(index + 1) % points.length];
+        const kept = point[1] >= bottom ? [point] : [];
+        if (point[1] >= bottom === next[1] >= bottom) return kept;
+
+        const t = (bottom - point[1]) / (next[1] - point[1]);
+        return [...kept, [point[0] + (next[0] - point[0]) * t, bottom] satisfies Vec2];
+    });
+
+/** The slanting block a window's light fills, from in front of its wall down to the floor. */
+const windowBeamGeometry = ({ window, bottom, reach: [near, far] }: WindowBeam): BufferGeometry => {
+    const { base, facing, slant, width, height } = window;
+    const heightAt = (out: number, up: number): Vec2 => [out, base[1] + up - out * slant.down];
+    const section = aboveLevel(
+        [heightAt(near, 0), heightAt(near, height), heightAt(far, height), heightAt(far, 0)],
+        bottom,
+    );
+    const count = section.length;
+    const positions = [-width / 2, width / 2].flatMap((side) =>
+        section.flatMap(([out, y]) => {
+            const along = side + out * slant.along;
+            return [base[0] + facing[1] * along + facing[0] * out, y, base[2] - facing[0] * along + facing[1] * out];
+        }),
+    );
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+    const caps = Array.from({ length: Math.max(0, count - 2) }, (_, index) => [
+        [0, index + 1, index + 2],
+        [count, count + index + 2, count + index + 1],
+    ]);
+    const flanks = section.map((_, index) => {
+        const next = (index + 1) % count;
+        return [index, next, count + next, index, count + next, count + index];
+    });
+    geometry.setIndex([...caps.flat(2), ...flanks.flat()]);
+    geometry.computeBoundingSphere();
+    return geometry;
+};
+
+const beamGeometry = (beam: Beam): BufferGeometry =>
+    beam.kind === 'sun' ? sunBeamGeometry(beam) : windowBeamGeometry(beam);
+
+/** The beam lifted to its chunk's elevation. */
+const liftBeam = (beam: Beam, elevation: number): Beam => {
+    if (beam.kind === 'sun') return { ...beam, top: beam.top + elevation, bottom: beam.bottom + elevation };
+
+    const [x, y, z] = beam.window.base;
+    return {
+        ...beam,
+        bottom: beam.bottom + elevation,
+        window: { ...beam.window, base: [x, y + elevation, z] },
+    };
+};
+
 /** The beams' meshes, in chunk coordinates; their materials see them in the world, at the chunk's elevation. */
 const addBeams = (group: Group, beams: Beam[], library: MaterialLibrary, origin: Vec2, elevation: number): Material[] =>
     beams.map((beam) => {
-        const material = library.createBeam(
-            { ...beam, top: beam.top + elevation, bottom: beam.bottom + elevation },
-            origin,
-        );
+        const material = library.createBeam(liftBeam(beam, elevation), origin);
         const mesh = new Mesh(beamGeometry(beam), material);
         mesh.layers.set(airLayer);
         mesh.matrixAutoUpdate = false;

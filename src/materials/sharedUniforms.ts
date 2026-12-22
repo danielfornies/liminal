@@ -14,6 +14,7 @@ import {
 } from 'three';
 import { cubeTexture, renderGroup, texture, texture3D, uniform, uniformArray } from 'three/tsl';
 import { CubeRenderTarget } from 'three/webgpu';
+import { windowPaletteIds, windowPalettes } from '../shared/windowDesign';
 
 /** The light field's slots, one a chunk: `lightFieldConfig.slots` squared. */
 export const lightFieldSlotCount = 100;
@@ -172,6 +173,15 @@ export const createSharedUniforms = () => ({
      * front stands in the world, and how dark it is behind it, 0 while there is none.
      */
     u_followingDark: sharedVector4(new Vector4(1, 0, 0, 0)),
+    /** The colours of the great windows' glass, linear, six a palette: see `nodes/stainedLight.ts`. */
+    u_windowPalettes: sharedArray(
+        windowPaletteIds.flatMap((id) =>
+            [...windowPalettes[id].stops, ...windowPalettes[id].accents].map((hex) => {
+                const { r, g, b } = new Color(hex);
+                return new Vector4(r, g, b, 1);
+            }),
+        ),
+    ),
     /** The air around the player, layer by layer: see `AtmosphereMap`. */
     u_atmosphere: texture(placeholderLayers()),
     /**

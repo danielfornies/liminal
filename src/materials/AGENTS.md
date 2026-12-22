@@ -44,7 +44,7 @@ generator or helper they use empties it on the next load, in development too.
 | `MaterialLibrary.ts` | Makes the three.js materials from the recipes on first use, bakes their textures, and shares them |
 | `paints.ts`, `PaintTable.ts` | Which materials are a few numbers alone, and the table those numbers lie in (see Paints) |
 | `surfaceMaterial.ts`, `nodes/` | The node materials every standard surface is drawn with, and the shader pieces they share |
-| `waterMaterial.ts`, `volumeMaterial.ts`, `beamMaterial.ts` | Water, light volumes and beams |
+| `waterMaterial.ts`, `volumeMaterial.ts`, `beamMaterial.ts`, `windowBeamMaterial.ts` | Water, light volumes, beams, and the air lit by a stained window |
 | `footstepSurfaces.ts` | How a step sounds on each material one can stand on |
 
 ## Adding a material

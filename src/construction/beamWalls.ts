@@ -1,5 +1,5 @@
 import { colliderBounds } from '../shared/geometry';
-import type { Beam } from '../types/chunk';
+import type { SunBeam } from '../types/chunk';
 import type { Rect, Vec2 } from '../types/geometry';
 import type { Collider } from '../types/world';
 
@@ -22,7 +22,7 @@ const coveredLength = ([start, end]: Vec2, stretches: readonly Vec2[]): number =
 };
 
 /** The rect a beam passes over between its top and its bottom. */
-const sweptBy = ({ rect, top, bottom, shear }: Beam): Rect => {
+const sweptBy = ({ rect, top, bottom, shear }: SunBeam): Rect => {
     const [dx, dz] = shear.map((slide) => slide * (top - bottom));
     return {
         x0: rect.x0 + Math.min(0, dx),
@@ -36,7 +36,7 @@ const sweptBy = ({ rect, top, bottom, shear }: Beam): Rect => {
  * The beam stopped at the first line of `walls` it slants into on each side of its opening. Light past such a
  * line could only have come through the walls, or through a doorway in them, whose sliver of glow is let go.
  */
-export const stopAtWalls = (beam: Beam, colliders: readonly Collider[]): Beam => {
+export const stopAtWalls = (beam: SunBeam, colliders: readonly Collider[]): SunBeam => {
     const { rect } = beam;
     const swept = sweptBy(beam);
     const walls = colliders.filter(({ wall }) => wall).map(colliderBounds);

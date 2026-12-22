@@ -1,5 +1,4 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { archHead, extrudeOutline } from '../../construction/elements/facadeSite';
 import { addLeafClump } from '../../construction/elements/nature';
 import { addRoundRoom, type RoundRoomGap } from '../../construction/elements/rotunda';
 import {
@@ -9,6 +8,7 @@ import {
     addPointedArcade,
     addRoseWindow,
 } from '../../construction/elements/sacred';
+import { addStainedWindow } from '../../construction/elements/stainedWindow';
 import { addSkylight } from '../../construction/elements/structure';
 import { addCrossVaults } from '../../construction/elements/vaults';
 import { addGrassTuft, addMossCushion } from '../../construction/props/groundCover';
@@ -28,17 +28,18 @@ import {
     addVotiveRack,
     addWell,
 } from '../../construction/props/sacredProps';
-import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround, rectOf, subtractRects } from '../../shared/rect';
+import { windowPaletteIds } from '../../shared/windowDesign';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { facingAlong } from '../seating';
 import type { Archetype } from './archetype';
+import { cathedralGrownArchetypes } from './cathedralGrown';
 import { cathedralRuinArchetypes } from './cathedralRuins';
 import { alongSolidWalls, scatter } from './grandKit';
 import { buildSpiralHall } from './levels';
 import { type AxisFrame, axisFrame, claimFreeSpot, preferredAxis } from './recipes';
-import { beamOf, lightFromWindows, windowGlasses } from './sacredKit';
+import { beamOf, windowGlasses } from './sacredKit';
 
 /** The end of `frame`'s axis, `1` or `-1`, that has a solid wall: `prefer` if it does, else the other. */
 const solidEnd = (context: ChunkContext, frame: AxisFrame, prefer: 1 | -1): 1 | -1 | undefined => {
@@ -123,7 +124,6 @@ const nave: Archetype = {
                 turns: frame.facingAlong(1),
             });
         for (const along of [5, 11]) addCandleCrown(context, frame.point(along, middle), random.range(5.5, 7));
-        lightFromWindows(context, 2, 11);
     },
 };
 
@@ -174,7 +174,6 @@ const crossing: Archetype = {
         context.mesh.disc('gothicSoot', [middle, middle], [3, 3.4], 0.015);
         context.mesh.disc('gothicFloor', [middle, middle], [1, 1.4], 0.015);
         scatter(context, random.integer(1, 3), [0.5, 0.5], (placement) => addCandelabrum(context, placement), 0.9);
-        lightFromWindows(context, 1, 11);
     },
 };
 
@@ -233,7 +232,6 @@ const choir: Archetype = {
         }
         stallRows(context, frame, toward === 1 ? [2.4, 10.4] : [5.6, 13.6]);
         addCandleCrown(context, frame.point(size / 2, middle), random.range(5.5, 6.5));
-        lightFromWindows(context, 2, 12);
     },
 };
 
@@ -265,7 +263,6 @@ const chapels: Archetype = {
             else addFont(context, { position: heart, turns: 0 });
         }
         addCandleCrown(context, [size / 2, size / 2], random.range(5, 6.5), 0.8);
-        lightFromWindows(context, 1, 10);
     },
 };
 
@@ -281,33 +278,8 @@ const inGap = (gaps: readonly RoundRoomGap[], angle: number, margin: number): bo
         return Math.abs(offset) <= (gap.to - gap.from) / 2 + margin;
     });
 
-/** Three pointed lancets of coloured glass in a chapter house's face from `a` to `b`, from the sill up to their heads. */
-const addFaceLancets = (context: ChunkContext, [a, b]: [Vec2, Vec2], glass: MaterialKey, stone: MaterialKey): void => {
-    const { mesh } = context;
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const yaw = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
-    const [sill, springing, half] = [4.6, 11, 0.5];
-    mesh.withFrame({ position: a, turns: 0, pose: { yaw } }, () => {
-        for (const lancet of [-1, 0, 1]) {
-            const middle = length / 2 + lancet * 1.5;
-            const head = archHead('pointed', [middle - half, middle + half], springing, 8);
-            extrudeOutline(mesh, glass, [[middle - half, sill], ...head, [middle + half, sill]], [-0.24, 0.24]);
-            extrudeOutline(
-                mesh,
-                stone,
-                [
-                    [middle - half - 0.14, sill - 0.14],
-                    ...archHead('pointed', [middle - half - 0.14, middle + half + 0.14], springing, 8),
-                    [middle + half + 0.14, sill - 0.14],
-                ],
-                [-0.3, 0.3],
-            );
-        }
-    });
-};
-
 /**
- * A chapter house: an octagon of walls with a window of three lancets in every face, a single clustered
+ * A chapter house: an octagon of walls with a great window of four lancets in every solid face, a single clustered
  * pier in the middle, eight ribs fanning from its capital to the corners and eight more to the faces, stone
  * benches along the faces where the chapter sat, and in the floor a ring of paving. Coloured light comes
  * through the windows, and a candle crown hangs low.
@@ -342,23 +314,32 @@ const chapterHouse: Archetype = {
             for (let step = 0; step + 1 < points.length; step++)
                 mesh.tube(stone, points[step], points[step + 1], toCorner ? 0.16 : 0.1, 6);
         }
+        const palettes = random.shuffle([...windowPaletteIds]);
         mesh.disc('ledger', centre, [1.4, 4.2], 0.012);
         mesh.disc('gothicSoot', centre, [3.9, 4.2], 0.015);
         for (let face = 0; face < 8; face++) {
             const angle = (face / 8) * Math.PI * 2;
             if (inGap(gaps, angle, Math.PI / 8)) continue;
 
-            const corners = [angle - Math.PI / 8, angle + Math.PI / 8].map(
-                (at): Vec2 => [middle + Math.cos(at) * radius, middle + Math.sin(at) * radius],
+            const inward = facingAlong([-Math.cos(angle), -Math.sin(angle)]);
+            const wallAt: Vec2 = [
+                middle + Math.cos(angle) * (apothem - 0.2),
+                middle + Math.sin(angle) * (apothem - 0.2),
+            ];
+            mesh.withFrame({ position: wallAt, ...inward }, () =>
+                addStainedWindow(
+                    context,
+                    { style: 'tracery', width: 4.5, height: 10.5, lights: 4 },
+                    { palette: palettes[face % palettes.length], stone, sill: 2.6, reach: 10.5 },
+                ),
             );
-            addFaceLancets(context, [corners[0], corners[1]], random.pick(windowGlasses), stone);
             context.withFrame(
                 {
                     position: [
                         middle + Math.cos(angle) * (apothem - 0.75),
                         middle + Math.sin(angle) * (apothem - 0.75),
                     ],
-                    ...facingAlong([-Math.cos(angle), -Math.sin(angle)]),
+                    ...inward,
                 },
                 () => {
                     mesh.box(stone, [-2, 0, -0.3], [2, 0.5, 0.3]);
@@ -368,7 +349,6 @@ const chapterHouse: Archetype = {
             );
         }
         addCandleCrown(context, [middle + 2, middle - 2], random.range(5, 6), 0.7);
-        lightFromWindows(context, 2, 11);
     },
 };
 
@@ -431,14 +411,9 @@ const cloister: Archetype = {
         }
         addMossCushion(context, random, [garth.x0 + 2, garth.z1 - 2], 1.2);
         const edge = walk / 2;
-        for (const along of [4, 12])
-            for (const [x, z] of [
-                [along, edge],
-                [along, size - edge],
-                [edge, along],
-                [size - edge, along],
-            ] satisfies Vec2[])
-                context.addLight([x, soffit - 0.6, z], { color: 0xffb35c, candela: 3, behavior: { kind: 'fire' } });
+        for (const x of [edge, size - edge])
+            for (const z of [edge, size - edge])
+                context.addLight([x, soffit - 0.6, z], { color: 0xffb35c, candela: 5, behavior: { kind: 'fire' } });
     },
 };
 
@@ -501,4 +476,5 @@ export const cathedralArchetypes = {
     crypt,
     bellTower,
     ...cathedralRuinArchetypes,
+    ...cathedralGrownArchetypes,
 } satisfies Record<string, Archetype>;

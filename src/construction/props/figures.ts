@@ -541,6 +541,9 @@ const stretched = (body: Skeleton, stretch: number): Skeleton => {
     };
 };
 
+/** The bones of a figure in `pose`, drawn out to `stretch` times its height, for bodies modelled another way. */
+export const skeletonOf = (pose: FigurePose, stretch = 1): Skeleton => stretched(skeletons[pose], stretch);
+
 /** An arm swung `angle` radians about the shoulder, in the plane facing forward. */
 const swung = ([root, joint, end]: Limb, angle: number, lift: number): Limb => {
     const turn = (point: Vec3): Vec3 => {

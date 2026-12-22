@@ -1,4 +1,6 @@
 import type { MaterialKey } from '../../materials/materialCatalog';
+import { hash } from '../../shared/random';
+import type { WindowPalette } from '../../shared/windowDesign';
 import type { Vec2 } from '../../types/geometry';
 import { steadyLight } from '../../types/lights';
 import type { WallOrder } from '../../types/zones';
@@ -7,6 +9,7 @@ import { type ArchKind, archHead, archOpening, type Bay, type FacadePatch, vouss
 import { impostHeight } from './mouldings';
 import { keystoned, type OrderBays, type OrderSite } from './orderSite';
 import { glassLight } from './sacred';
+import { addStainedWindow, widestTracery } from './stainedWindow';
 
 /**
  * The orders of vaulted places: brick ribs over the sewers' tunnels, and the baths' great blind arches
@@ -298,12 +301,73 @@ const gothicBays = (style: GothicStyle): OrderBays => ({
     drawJoint: (site, x) => drawShaftCluster(site, x, style),
 });
 
-const gothicOrder = gothicBays({
+/** The glass a church wall is most often filled with, by the mood the wing was given. */
+const palettesOf = (site: OrderSite): readonly WindowPalette[] => {
+    switch (site.context.info.record.mood) {
+        case 'menacing':
+        case 'creepy':
+            return ['sunset', 'sunset', 'ember'];
+        case 'eerie':
+        case 'melancholy':
+        case 'lonely':
+            return ['tide', 'jewel', 'ember'];
+        default:
+            return ['ember', 'jewel', 'sunset', 'tide'];
+    }
+};
+
+/** One wall's glass, all of a kind along it, so each side of a room throws a colour of its own. */
+const paletteOf = (site: OrderSite): WindowPalette => {
+    const { coordinates, worldSeed } = site.context.info;
+    const palettes = palettesOf(site);
+    return palettes[hash(worldSeed, coordinates.x, coordinates.z, site.side, 'glass') % palettes.length];
+};
+
+/** The least a great window of the cathedral is tall and wide, and the stone left over it. */
+const greatWindow = { height: 3.2, width: 1.5, over: 0.75, sill: 2.7 } as const;
+
+/**
+ * The great window of a bay: traceried lancets as tall as the wall lets them be, from above the way through, or
+ * from over a man's head, up to where the vault springs. A bay too low for one keeps its plain surround.
+ */
+const drawGreatWindow = (site: OrderSite, bay: Bay, palette: WindowPalette) => {
+    const { passage } = bay;
+    if (passage) drawBrickArch(site, bay, ['gothicStone', 'gothicStone']);
+    const sill = passage ? passage.heights[1] + Math.max(0.9, site.casing.rise + 0.6) : greatWindow.sill;
+    const height = Math.min(site.springing - greatWindow.over - sill, 14);
+    if (height < greatWindow.height) return;
+
+    const [middle, room] = [(bay.span[0] + bay.span[1]) / 2, bay.span[1] - bay.span[0] - 1.7];
+    const width = Math.min(room, widestTracery(height), 7.4);
+    if (width < greatWindow.width) return;
+
+    const reach = width / 2 + 0.35;
+    if (!site.mount({ span: [middle - reach, middle + reach], heights: [sill - 0.4, sill + height + 0.35] })) return;
+
+    addStainedWindow(
+        site.context,
+        { style: 'tracery', width, height, lights: width > 4.2 ? 4 : width > 1.9 ? 2 : 1 },
+        { palette, stone: 'gothicStone', sill, x: middle },
+    );
+};
+
+const gothicStyle = {
     trim: 'gothicStone',
     capital: 'gothicStone',
-    glasses: ['stainedBlue', 'stainedBlue', 'stainedRuby', 'stainedAmber'],
+    glasses: ['stainedBlue', 'stainedRuby', 'stainedAmber'],
     candela: 16,
-});
+} as const satisfies GothicStyle;
+
+const gothicOrder: OrderBays = {
+    bayWidths: [4.6, 5.6],
+    even: true,
+    gatewayReach: 2,
+    drawBay: (site, bay) => {
+        drawGreatWindow(site, bay, paletteOf(site));
+        return 0;
+    },
+    drawJoint: (site, x) => drawShaftCluster(site, x, gothicStyle),
+};
 
 const aureateOrder = gothicBays({
     trim: 'spireMarble',

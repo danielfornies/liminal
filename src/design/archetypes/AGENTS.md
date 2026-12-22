@@ -33,6 +33,7 @@ land, grows its grass and moss. A recipe never calls `raiseWallOrder`, `dressRoo
 | `holdsOddities: false` | Its ways or pools often fill it, leaving no floor for anything strange, so no dead end ends in it. |
 | `descender` | It falls through a shaft to a neighbour storeys below: `{ weight, drops, into }`, `into` the zones it may fall to, any if left out. |
 | `winds` | Its way curves or slants through solid mass; a winding stretch of the world favours it (`design/winding.ts`). |
+| `worksWalls` | It works its own walls, windows and all, so its zone's order raises nothing along them. |
 | `sameInEveryWorld` | Its random stream leaves out the seed, as for the bedroom and the house. |
 | `streetPlace` | Where on a street grid it belongs: `way`, `crossing` or `square` (`design/streetGrid.ts`). In a gridded zone, a room without one comes up only where the grid frays. |
 
@@ -196,19 +197,32 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
     down on each ride (`underTheRoof`). Its centre rides fill the floor, so they take no stairs.
   - The walk runs from day to night through them, never straight from the park to the night fair.
 
-- **Cathedral** (`cathedral.ts`, `cathedralRuins.ts`, family `sacred`, which also reaches into `heaven`): a
+- **Cathedral** (`cathedral.ts`, `cathedralGrown.ts`, `cathedralRuins.ts`, family `sacred`, which also reaches into `heaven`): a
   Gothic church of grey stone, done out pale, soot-dark or ruined, under pointed vaults on clustered shafts
-  (the `gothic` order). Lancets of ruby, blue and amber glass throw coloured shafts across the floor.
+  (the `gothic` order). Tall windows of coloured glass throw their own pattern across the floor, through dusty air.
   - The nave is an aisled hall between pointed arcades, with pews, grave slabs, a font and sometimes a pulpit.
   - The crossing lifts a lantern high over an effigy tomb or a font. The choir has facing oak stalls, and a
     high altar on a step before a gilt screen and a rose window.
   - The chantry chapels are altar bays behind low oak screens with votive candles. The chapter house is an
-    octagon with a window of three lancets in every face, ribs fanning from one pier, and stone seats round it.
+    octagon with a window of lancets under tracery in every face, ribs fanning from one pier, and stone seats round it.
   - The cloister walks round a mossy garth with a well, and the crypt is an undercroft of groin vaults ribbed
     over squat piers on a square grid, running on past the walls into the next crypt (`addCrossVaults`, in
     `construction/elements/vaults.ts`). The bell tower is a spiral stair up to a bell frame.
   - The ruined nave stands open to the sky, its piers whole, broken or gone, among rubble, moss and ivy. The
     burnt chapel holds charred pews, fallen beams and embers.
+  - Five rooms are grown rather than laid (`cathedralGrown.ts`), after Gaudí's Sagrada Família. Their glass runs
+    from cool blues and greens on the sunrise walls to crimson and amber on the sunset ones.
+    - The forest of stone: columns that branch from glowing knots into a vault of folded stars, tiers of windows
+      round it. Giants stand half in the rock, and bodies have grown into the feet of some trees. Where the world
+      frays, the knots are eyes.
+    - The crown of stone: eight columns leaning in to one enormous eye of light, with someone in stone hanging
+      in the air under it.
+    - The hall of the Nativity: a crowd coming out of the wall in one mass that drips like wax, and a pillar of
+      bodies winding up to the vault. Everything in it is soft.
+    - The hall of the Passion: its opposite, all hard planes, after Subirachs and Picasso. Somebody stands bound to
+      a broken column among people with two faces, helms or no face at all.
+    - The chapel of glass: a great traceried window in every wall that can take one, and one figure kneeling
+      where the colours meet, or a giant's head sunk in the floor.
 - **Golden Spires** (`celestial.ts`, family `heaven`): white marble and gold that climbs storey over storey into
   a light with no source, its walls worked in gilt tracery (the `aureate` order).
   - The hall of golden trees has white-trunked, gilt-limbed trees under a glowing vault, on a floor inlaid

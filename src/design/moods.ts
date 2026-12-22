@@ -176,6 +176,8 @@ export const moodConfig = {
             'gardenFloor',
             'marbleSteps',
             'goldenSteps',
+            'glassChapel',
+            'stoneCrown',
         ],
         dreamy: [
             'indoorBeach',
@@ -203,6 +205,8 @@ export const moodConfig = {
             'dreamSteps',
         ],
         curious: [
+            'nativityHall',
+            'stoneForest',
             'scienceLab',
             'schoolLibrary',
             'library',
@@ -283,6 +287,7 @@ export const moodConfig = {
             'hallDodgems',
         ],
         melancholy: [
+            'passionHall',
             'infantsClassroom',
             'assemblyHall',
             'dinnerHall',
@@ -310,6 +315,7 @@ export const moodConfig = {
             'checkouts',
         ],
         eerie: [
+            'passionHall',
             'lockerCorridor',
             'assemblyHall',
             'sportsHall',

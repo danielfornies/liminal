@@ -55,6 +55,8 @@ export type Archetype = {
      * a crossing, or a square. A room of a gridded zone without one comes up only where the grid frays.
      */
     streetPlace?: 'way' | 'crossing' | 'square';
+    /** True for a room that works its walls itself, so its zone's order raises no bays along them. */
+    worksWalls?: true;
     /** Built the same in every world: its random stream leaves out the world's seed. */
     sameInEveryWorld?: boolean;
     build: (context: ChunkContext) => void;

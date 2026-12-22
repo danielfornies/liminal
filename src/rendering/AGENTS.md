@@ -246,6 +246,11 @@ these spots each frame (`types/lights.ts`, `materials/nodes/spots.ts`):
 
 - **Shafts**: sunlight or moonlight through a skylight lands in a sharp patch, barred by the glazing,
   blurring the further it falls, down into a pool's basin.
+- **Windows**: day through a stained window lands on floor, walls and figures as the window's own panes and
+  tracery, in its own colours (`materials/nodes/stainedLight.ts`, `ChunkContext.addWindowLight`). The dusty air
+  before it glows with the same pattern (`materials/windowBeamMaterial.ts`), marched in a few steps, thinner for
+  larger windows, and gone beyond 44 m. The shafts cost about 6 to 8 ms a frame at 1080p on a laptop in rooms
+  that are all window, so measure before adding steps.
 - **Cones**: a hooded lamp (a street lamp, a bulb over a back door) throws a pool of light with a soft rim.
 - **Floods**: a work floodlight aimed at the rock of a cave throws a soft-edged patch where it lands, and
   the lit patch glows back into the chamber as a fixture of the light field (`addFloodlight`). Drips and

@@ -36,6 +36,7 @@ import { causticPattern } from './caustics';
 import { fanOpening } from './fan';
 import { namedLoop } from './namedLoop';
 import { nodeOf } from './nodeOf';
+import { glassPanes, throughWindow, windowOpen } from './stainedLight';
 import { wallsBetween } from './walls';
 import { worldToView } from './wetness';
 
@@ -307,6 +308,41 @@ const spotFlood = (
         return result;
     })();
 
+/** How far out of its wall a window's light is followed, in metres: across its own room and no further. */
+const windowReach = 15.7;
+
+/**
+ * The day through a great window (see `throughWindow` and `packWindow` for what its vectors hold): its lancets
+ * laid across the room in the colours of their glass, sharp by the wall and softer the further the light travels.
+ */
+const spotWindow = (
+    shared: SharedUniforms,
+    first: Node<'vec4'>,
+    second: Node<'vec4'>,
+    packed: Node<'vec4'>,
+    position: Node<'vec3'>,
+    normal: Node<'vec3'>,
+): Node<'vec3'> =>
+    Fn(() => {
+        const result = vec3(0).toVar();
+        const { at, out, toLight } = throughWindow(first, second, position);
+        const facing = dot(normal, toLight).toVar();
+        const inFront = out.greaterThan(0.3).and(out.lessThan(windowReach)).and(facing.greaterThan(0));
+        If(inFront.and(at.y.greaterThan(-0.2)).and(at.y.lessThan(packed.x.add(0.2))), () => {
+            const blur = out.mul(0.008).add(0.015).toVar();
+            const open = windowOpen(at, first.w, packed, blur).toVar();
+            If(open.greaterThan(0), () => {
+                const start = first.xz
+                    .add(vec2(second.y, second.x.negate()).mul(at.x.add(second.z.mul(0.5))))
+                    .add(second.xy.mul(0.5));
+                const from = vec3(start.x, first.y.add(at.y), start.y);
+                const reached = spotReach(shared, from, position, normal, 0.35, 40);
+                result.assign(glassPanes(shared, packed, at, blur).mul(open.mul(facing).mul(reached)));
+            });
+        });
+        return result;
+    })();
+
 /**
  * The lamps along one wall of a pool, one every 3 m from `start` along `along`, shining towards `inward`. Water
  * swallows red first, then green, so far light turns blue-green and fades.
@@ -447,7 +483,7 @@ type SpotLight = {
 /**
  * The light of the spots near the player on a surface at world `position` facing world `normal`
  * (`surfaceNormal` without its bumps), four vectors a spot as `SpotLights` packs them: the third holds its
- * colour times its strength, and its kind in w (0 shaft, 1 cone, 2 pool, 3 fan, 4 flood, below 0 off).
+ * colour times its strength, and its kind in w (0 shaft, 1 cone, 2 pool, 3 fan, 4 flood, 5 window, below 0 off).
  * `rainGloss` is how much rain has left the surface a mirror: the hooded lamps glint in it.
  */
 export const gatherSpots = (
@@ -495,8 +531,11 @@ export const gatherSpots = (
             .ElseIf(light.w.lessThan(3.5), () => {
                 fanLight.addAssign(light.rgb.mul(spotFan(shared, first, second, third, position, normal, fanShade)));
             })
-            .Else(() => {
+            .ElseIf(light.w.lessThan(4.5), () => {
                 irradiance.addAssign(light.rgb.mul(spotFlood(shared, first, second, third, position, normal)));
+            })
+            .Else(() => {
+                irradiance.addAssign(light.rgb.mul(spotWindow(shared, first, second, third, position, normal)));
             });
     });
     return { irradiance, fanLight, fanShade, glint };

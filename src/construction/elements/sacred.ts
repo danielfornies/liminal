@@ -6,6 +6,7 @@ import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
 import { wallFaceNormal, wallFacePoint } from '../edgeFrame';
 import { archHead, extrudeOutline } from './facadeSite';
+import { drawGlassWheel } from './stainedWindow';
 
 /**
  * The stonework of holy places: clustered piers, pointed arcades and the ribs of a vault, and the lantern
@@ -275,24 +276,7 @@ export const addRoseWindow = (
     const [x, , z] = wallFacePoint(side, along, 0, 0);
     const { mesh } = context;
     mesh.withFrame({ position: [x, z], turns: 0, pose: { yaw: Math.atan2(nx, nz) } }, () => {
-        mesh.quad(
-            'stainedRose',
-            [
-                [-radius, height - radius, 0.03],
-                [radius, height - radius, 0.03],
-                [radius, height + radius, 0.03],
-                [-radius, height + radius, 0.03],
-            ],
-            [0, 0, 1],
-            [
-                [0, 0],
-                [1, 0],
-                [1, 1],
-                [0, 1],
-            ],
-        );
-        mesh.torus(ring, [0, height, 0.1], radius, 0.12, { axis: 'z' });
-        mesh.torus(ring, [0, height, 0.1], radius * 0.18, 0.08, { axis: 'z' });
+        drawGlassWheel(context, height, radius, ring);
         context.addLight([0, height, 1.8], { color: 0xff7a7a, candela: 40, behavior: steadyLight, fill: true });
     });
     return true;

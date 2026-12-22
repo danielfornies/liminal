@@ -17,6 +17,7 @@ import type { PixelImage } from './textures/TexelCanvas';
 import { TextureBaker } from './textures/TextureBaker';
 import { createVolumeMaterial } from './volumeMaterial';
 import { createWaterMaterial } from './waterMaterial';
+import { createWindowBeamMaterial } from './windowBeamMaterial';
 
 /**
  * A glow whose light changes over time, owned by one chunk and disposed of with it: a row of the paints, or a
@@ -262,7 +263,9 @@ export class MaterialLibrary {
     createBeam(beam: Beam, origin: Vec2): Material {
         const spec: MaterialSpec = materialCatalog[beam.material];
         if (spec.kind !== 'volume') throw new Error(`Beam material ${beam.material} is not a volume`);
-        return createBeamMaterial(spec, this.shared, beam, origin);
+        return beam.kind === 'sun'
+            ? createBeamMaterial(spec, this.shared, beam, origin)
+            : createWindowBeamMaterial(spec, this.shared, beam, origin);
     }
 
     private create(key: MaterialKey, hanging: boolean): Material {

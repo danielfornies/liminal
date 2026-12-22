@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { rectOf } from '../../shared/rect';
-import type { Beam } from '../../types/chunk';
+import type { SunBeam } from '../../types/chunk';
 import type { Rect } from '../../types/geometry';
 import type { Collider } from '../../types/world';
 import { stopAtWalls } from '../beamWalls';
@@ -8,7 +8,8 @@ import { stopAtWalls } from '../beamWalls';
 const square = rectOf(0, 0, 16, 16);
 
 /** Falls 4 m from an opening 4 m square, sliding 2 m towards −x. */
-const beam: Beam = {
+const beam: SunBeam = {
+    kind: 'sun',
     rect: rectOf(6, 6, 10, 10),
     top: 4,
     bottom: 0,

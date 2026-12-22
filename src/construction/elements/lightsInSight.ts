@@ -40,6 +40,11 @@ const sourceOf = (spot: Spot): Vec3 | undefined => {
     if (spot.kind === 'shaft')
         return [(spot.rect.x0 + spot.rect.x1) / 2, spot.bottom + 1, (spot.rect.z0 + spot.rect.z1) / 2];
 
+    if (spot.kind === 'window') {
+        const { base, facing, height } = spot.window;
+        return [base[0] + facing[0], base[1] + height / 2, base[2] + facing[1]];
+    }
+
     if (spot.candela < faintestCandela) return undefined;
 
     switch (spot.kind) {

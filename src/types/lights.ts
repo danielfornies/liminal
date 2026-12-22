@@ -1,3 +1,4 @@
+import type { WindowLight } from '../shared/windowDesign';
 import type { Rect, Vec2, Vec3 } from './geometry';
 
 /**
@@ -40,6 +41,8 @@ export type Hang = { pivot: Vec3; length: number };
  *   every metre it travels, out to `reach`: it throws a soft-edged patch onto whatever it is aimed at.
  * - `pool`: lamps every 3 m round the walls of the pool `rect`, at height `lamps`, under water standing
  *   at `water`: they light the basin, and the water throws their shimmer up onto the ceiling and walls.
+ * - `window`: day falling through a great window of coloured glass, throwing the shape of its lancets and the
+ *   colours of its panes across the room. `level` is its irradiance where it lands.
  * - `fan`: a lamp `depth` behind a ventilation fan of `radius` at `center`, shining along `axis` through
  *   its turning blades (turned by `phase`) for `reach` metres, so their shadows sweep the room.
  */
@@ -95,4 +98,5 @@ export type Spot =
           color: number;
           candela: number;
           behavior: LightBehavior;
-      };
+      }
+    | { kind: 'window'; window: WindowLight; level: number };

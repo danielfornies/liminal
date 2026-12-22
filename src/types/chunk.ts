@@ -1,4 +1,5 @@
 import type { MaterialKey } from '../materials/materialCatalog';
+import type { WindowLight } from '../shared/windowDesign';
 import type { Door } from './doors';
 import type { DreamEcho, Sight } from './dreamer';
 import type { Rect, Vec2 } from './geometry';
@@ -121,7 +122,8 @@ export type ExitPortal = { position: Vec2; radius: number };
  * own shadows let it through, so the rock or the roof it falls past cuts its shape. None shows outside `within`,
  * the chunk-local rect the walls round its room leave it.
  */
-export type Beam = {
+export type SunBeam = {
+    kind: 'sun';
     rect: Rect;
     top: number;
     bottom: number;
@@ -130,3 +132,11 @@ export type Beam = {
     material: MaterialKey;
     shadowed: boolean;
 };
+
+/**
+ * The shafts a great window throws through dusty air, one from each lancet, in its colours: from just in front of
+ * the wall to `reach` metres out of it, down to the floor at `bottom`.
+ */
+export type WindowBeam = { kind: 'window'; window: WindowLight; bottom: number; reach: Vec2; material: MaterialKey };
+
+export type Beam = SunBeam | WindowBeam;

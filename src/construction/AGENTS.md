@@ -142,12 +142,24 @@ The orders:
 - `buttressed` (megastructure): colossal buttresses stepping back in three tiers, slit with seams of light.
 - `ribbed` (sewers): brick piers, and ribs across the vault from them.
 - `thermae` (spa, night pools): great blind arches with tiled lunettes between piers.
-- `gothic` (cathedral): pointed lancets of coloured glass between clustered shafts, ribs springing from them.
+- `gothic` (cathedral): great windows of coloured glass between clustered shafts, ribs springing from them.
 - `aureate` (Golden Spires): slender white piers under gilt capitals either side of tall windows of pale cloud.
 
 `grandOrders.ts`, `concreteOrders.ts` and `vaultOrders.ts` draw them, each in the wall's own frame.
 
 `elements/sacred.ts` holds the cathedral's own pieces (clustered piers, arch ribs, pointed arcades, lanterns, rose windows), and `props/sacredProps.ts` its furniture and the spires' trees, altars and reliquaries.
+
+The cathedral's windows and its rooms after Gaudí have pieces of their own:
+
+- `elements/stainedWindow.ts`: a window of lancets, roundels and roses in a plate of stone (`addStainedWindow`).
+  Its design is `shared/windowDesign.ts`, which the shaders read too, so the light on the floor has the
+  window's own shape (`rendering/AGENTS.md`).
+- `elements/gaudi.ts`: columns fluted both ways that branch like trees, and vaults of folded stars round an eye.
+- `props/rockFigures.ts`: people the rock has not let go of, in walls and columns. They are sculptures, soft all over.
+- `props/cubistFigures.ts`: people cut with a saw, all planes and sharp edges, a face seen from the front and the
+  side at once. They are flat blocks, not sculptures, since surface nets round every edge. Draw them in
+  `sawnStone`, whose grain is too faint to blur the planes.
+- `ChunkContext.wallIn` does one room's walls out in a material of its own.
 
 What the zone builds has its arrises rounded as `form.edgeRadius` asks, so a hall reads as soft plaster, worn
 stone or eased concrete rather than cut card:

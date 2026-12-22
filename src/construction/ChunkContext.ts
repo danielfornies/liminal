@@ -9,6 +9,7 @@ import { boundsOf, colliderBounds, distanceToSegment, pointInPolygon } from '../
 import { clamp, smoothstep } from '../shared/math';
 import { hash, hashUnit, SeededRandom, valueNoise } from '../shared/random';
 import { offsetRect, rectArea, rectCenter, rectContains, rectsOverlap } from '../shared/rect';
+import { type WindowDesign, type WindowLight, type WindowPalette, windowFill } from '../shared/windowDesign';
 import type { Beam, ChunkContents, ChunkInfo, ExitPortal } from '../types/chunk';
 import type { Door } from '../types/doors';
 import type { Motif, Sight, Tone } from '../types/dreamer';
@@ -47,6 +48,18 @@ const shaftGain = 30;
 
 /** The share of a floodlight's candela that the patch it lights sends back into the room. */
 const floodSpill = 0.06;
+
+/** The most great windows of one room that throw their shape across it, since each costs every pixel in view. */
+const mostWindows = 4;
+
+/** The most great windows of one room that glow into it, so a hall of them stays within its lights. */
+const mostGlowingWindows = 10;
+
+/** The irradiance a great window's light lands with, and the candela of its glow for each square metre of it. */
+const windowLevel = 9;
+const windowGlow = 0.5;
+/** The most of a window, in square metres, that fills its room, so a wall of glass leaves the shadows dark. */
+const mostGlowing = 34;
 
 /** How far a sunbeam slides away from the sun for every metre it falls. */
 const sunShear = (): Vec2 => {
@@ -96,6 +109,8 @@ const liftSpot = (spot: Spot, origin: Vec2, elevation: number): Spot => {
                 water: spot.water + elevation,
                 lamps: spot.lamps + elevation,
             };
+        case 'window':
+            return { ...spot, window: { ...spot.window, base: liftPoint(spot.window.base, origin, elevation) } };
     }
 };
 
@@ -236,6 +251,7 @@ const defaultPropEdgeRadius = 0.01;
 export class ChunkContext {
     readonly size = worldConfig.chunkSize;
     readonly mesh: MeshBatcher;
+    private glowingWindows = 0;
     private drawingRandom: SeededRandom;
     private readonly drawingSeed: number;
     readonly placement: Placement;
@@ -305,10 +321,11 @@ export class ChunkContext {
     private droppedCeiling?: number;
 
     /** @param detail Scales curved surfaces' segments, from the quality setting. */
-    constructor(
-        readonly info: ChunkInfo,
-        detail = 1,
-    ) {
+    /** What the chunk is, done out as its room asks (see {@link wallIn}). */
+    private room: ChunkInfo;
+
+    constructor(info: ChunkInfo, detail = 1) {
+        this.room = info;
         const { coordinates, record, worldSeed } = info;
         this.mesh = new MeshBatcher(this.origin, detail, info.zone.form?.propEdgeRadius ?? defaultPropEdgeRadius);
         const roomSeed = info.sameInEveryWorld ? 0 : worldSeed;
@@ -323,6 +340,18 @@ export class ChunkContext {
             elevation: info.elevation,
             flatAreas: this.flatAreas,
         };
+    }
+
+    /** What the chunk is: its zone in its wing's finish, its record and its edges. */
+    get info(): ChunkInfo {
+        return this.room;
+    }
+
+    /** Does this one room's walls out in `material`, whatever its wing's finish. Call it before anything is built. */
+    wallIn(material: MaterialKey): void {
+        const { zone } = this.room;
+        const materials = { ...zone.materials, wallLower: material, wallUpper: material };
+        this.room = { ...this.room, zone: { ...zone, materials } };
     }
 
     /** The chunk's corner in world metres. */
@@ -1037,6 +1066,7 @@ export class ChunkContext {
         if (daylit.kind === 'volume' && daylit.daylight)
             this.naturalLights.push({ rect: chunkRect, reach: 2.5 + Math.sqrt(rectArea(chunkRect)) });
         this.castBeams.push({
+            kind: 'sun',
             rect: chunkRect,
             top: top + bottom,
             bottom,
@@ -1082,6 +1112,7 @@ export class ChunkContext {
         const chunkRect = this.mesh.toChunkRect(rect);
         const [high, low] = [top + this.lift, bottom + this.lift];
         this.castBeams.push({
+            kind: 'sun',
             rect: chunkRect,
             top: high,
             bottom: low,
@@ -1092,9 +1123,56 @@ export class ChunkContext {
         });
     }
 
+    /**
+     * Day through a great window of `design` in a wall, the middle of its sill at `sill` in the current frame,
+     * whose z runs out of the wall's face: its lancets thrown across the room in their colours, a shaft through
+     * the air from each, and the glow of it all in the room. The light leans back towards the room's middle, a
+     * little differently for every window. Only the first {@link mostWindows} of a room throw their shapes; the
+     * rest glow. The shafts stop `reach` metres out, short of a wall nearer than the chunk's. Returns whether this one threw its own.
+     */
+    addWindowLight(design: WindowDesign, sill: Vec3, palette: WindowPalette, reach = this.size - 0.7): boolean {
+        const base = this.mesh.toChunk(sill);
+        const ahead = this.mesh.toChunk([sill[0], sill[1], sill[2] + 1]);
+        const facing: Vec2 = [ahead[0] - base[0], ahead[2] - base[2]];
+        const { coordinates, worldSeed } = this.info;
+        const roll = (salt: string) =>
+            hashUnit(hash(worldSeed, coordinates.x, coordinates.z, salt), base[0] * 31 + base[1], base[2] * 17);
+        const area = Math.min(mostGlowing, design.width * design.height);
+        const [glowing, room] = [1.5, this.size / 2];
+        if (this.glowingWindows++ < mostGlowingWindows)
+            this.addLight([sill[0], sill[1] + design.height * 0.45, sill[2] + glowing], {
+                color: windowFill[palette],
+                candela: area * windowGlow,
+                behavior: steadyLight,
+                fill: true,
+            });
+        if (this.spots.filter((spot) => spot.kind === 'window').length >= mostWindows) return false;
+
+        // How far along the wall, the way the window's own x runs, the middle of the room lies.
+        const toMiddle = (room - base[0]) * facing[1] - (room - base[2]) * facing[0];
+        const along = Math.sign(toMiddle || roll('hand') - 0.5) * (0.08 + roll('along') * 0.22);
+        const window: WindowLight = {
+            ...design,
+            base,
+            facing,
+            slant: { along, down: 0.78 + roll('down') * 0.3 },
+            palette,
+            seed: Math.floor(roll('panes') * 64),
+        };
+        this.spots.push({ kind: 'window', window, level: windowLevel });
+        this.castBeams.push({
+            kind: 'window',
+            window,
+            bottom: 0.02,
+            reach: [0.35, reach],
+            material: 'windowShaft',
+        });
+        return true;
+    }
+
     /** The beams falling here, each stopped at the walls raised so far. */
     get beams(): Beam[] {
-        return this.castBeams.map((beam) => stopAtWalls(beam, this.colliders));
+        return this.castBeams.map((beam) => (beam.kind === 'sun' ? stopAtWalls(beam, this.colliders) : beam));
     }
 
     /** What the walls on the chunk's edges leave of its square, a chunk further out past each edge without one. */

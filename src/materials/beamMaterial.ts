@@ -26,7 +26,7 @@ import {
     vec4,
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
-import type { Beam } from '../types/chunk';
+import type { SunBeam } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
 import type { VolumeSpec } from './materialSpec';
 import { fadeIntoHaze } from './nodes/air';
@@ -73,7 +73,7 @@ const thickness = ({ boxMin, boxMax }: BeamBox, point: Node<'vec3'>, shadowed: b
 };
 
 /** Dust drifting through the beam, around 1. */
-const dust = (shared: SharedUniforms, point: Node<'vec3'>): Node<'float'> =>
+export const dust = (shared: SharedUniforms, point: Node<'vec3'>): Node<'float'> =>
     dustNoise(point.mul(1.7).add(vec3(0, shared.u_time.mul(0.08), shared.u_time.mul(0.05))))
         .mul(0.4)
         .add(0.6);
@@ -157,7 +157,7 @@ const withinShadowReach = ({ boxMin, boxMax, shear }: BeamBox): Node => {
 export const createBeamMaterial = (
     spec: VolumeSpec,
     shared: SharedUniforms,
-    beam: Beam,
+    beam: SunBeam,
     origin: Vec2,
 ): MeshBasicNodeMaterial => {
     const { shadowed } = beam;

@@ -15,7 +15,6 @@ import type { Vec2 } from '../../types/geometry';
 import type { Archetype } from './archetype';
 import { scatter } from './grandKit';
 import { axisFrame, claimFreeSpot, preferredAxis } from './recipes';
-import { lightFromWindows } from './sacredKit';
 
 /** How a pier of a ruin stands: whole, or broken off at some height, or gone to its stump of plinth. */
 type Ruin = { kind: 'whole' } | { kind: 'broken'; height: number } | { kind: 'gone' };
@@ -104,7 +103,6 @@ const ruinedNave: Archetype = {
                 position: [random.range(2, size - 2), random.range(2, size - 2)],
                 turns: random.pick([0, 1] as const),
             });
-        lightFromWindows(context, 1, 12);
     },
 };
 

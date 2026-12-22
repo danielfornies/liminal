@@ -1,6 +1,8 @@
 import { smoothstep } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
-import { mixRgb, type Rgb, writeRgb } from './colors';
+import type { WindowPalette } from '../../shared/windowDesign';
+import { windowPalettes } from '../../shared/windowDesign';
+import { mixRgb, type Rgb, rgbFromHex, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
 import { TexelCanvas, type TextureSet } from './TexelCanvas';
 
@@ -70,41 +72,56 @@ export const stainedGlassTexture = (
     };
 };
 
+/** The panes across and up the glass of a great window: irregular pieces, taller than they are wide. */
+const greatPanes = [22, 26] as const;
+
 /**
- * A rose window: a wheel of spokes between a hub and a rim, a ring of roundels between them, the rest
- * jewel-coloured petals, all in lead. The square's corners are dark stone, where the wheel does not reach.
+ * The glass of one great window from its sill (v 0) to its head (v 1), in the colours of `palette`: hundreds of
+ * irregular pieces in lead, each its own shade of the colour at its height, some of an accent, streaked and
+ * shaded as painted glass is.
  */
-export const roseWindowTexture = (seed: number, size = 512): TextureSet => {
-    const spokes = 12;
+export const greatGlassTexture = (seed: number, palette: WindowPalette, size = 512): TextureSet => {
+    const noise = new PeriodicNoise(seed);
+    const { stops, accents } = windowPalettes[palette];
+    const colors = stops.map(rgbFromHex);
+    const rare = accents.map(rgbFromHex);
+    const at = (up: number): Rgb => {
+        const place = Math.min(0.9999, Math.max(0, up)) * 3;
+        return mixRgb(colors[Math.floor(place)], colors[Math.floor(place) + 1], smoothstep(0, 1, place % 1));
+    };
+    const [columns, rows] = greatPanes;
+    const pieceAt = (column: number, row: number): [number, number] => [
+        column + 0.5 + (hashUnit(seed, column, row, 1) - 0.5) * 0.85,
+        row + 0.5 + (hashUnit(seed, column, row, 2) - 0.5) * 0.85,
+    ];
     return {
         map: new TexelCanvas(size)
             .paint((texel, { u, v }) => {
-                const [x, y] = [u - 0.5, v - 0.5];
-                const radius = Math.hypot(x, y) * 2;
-                if (radius > 1) {
-                    writeRgb(texel.color, lead, 0.4);
-                    return;
-                }
-                const angle = Math.atan2(y, x);
-                const wedge = ((angle / (Math.PI * 2) + 1) * spokes) % 1;
-                const spoke = Math.min(wedge, 1 - wedge) * radius * Math.PI * 2 * 0.5;
-                const ring = [0.16, 0.5, 0.78, 0.97].some((at) => Math.abs(radius - at) < 0.022);
-                if (radius > 0.96 || radius < 0.14 || ring || spoke < 0.012) {
+                const [x, y] = [u * columns, v * rows];
+                let [nearest, second] = [9, 9];
+                let [pieceX, pieceY] = [0, 0];
+                for (let row = Math.floor(y) - 1; row <= Math.floor(y) + 1; row++)
+                    for (let column = Math.floor(x) - 1; column <= Math.floor(x) + 1; column++) {
+                        const [px, py] = pieceAt(column, row);
+                        const distance = Math.hypot(px - x, py - y);
+                        if (distance < nearest) {
+                            second = nearest;
+                            nearest = distance;
+                            [pieceX, pieceY] = [column, row];
+                        } else if (distance < second) second = distance;
+                    }
+                if (second - nearest < 0.075) {
                     writeRgb(texel.color, lead);
                     return;
                 }
-                const band = radius < 0.5 ? 0 : radius < 0.78 ? 1 : 2;
-                const petal = Math.floor(((angle / (Math.PI * 2) + 1) * spokes) % spokes);
-                const roundel = band === 1 && Math.hypot(wedge - 0.5, (radius - 0.64) * 3.2) < 0.34;
-                const palette: Partial<Record<Jewel, number>> =
-                    band === 0
-                        ? { amber: 3, ruby: 1 }
-                        : band === 1
-                          ? { ruby: 2, violet: 1, sapphire: 1 }
-                          : { sapphire: 3, emerald: 1, ruby: 1 };
-                const color = paneColor(seed + band, palette, petal, roundel ? 1 : 0);
-                const glow = 0.7 + 0.3 * smoothstep(0, 0.5, 1 - radius);
-                writeRgb(texel.color, color, glow);
+                const roll = hashUnit(seed, pieceX, pieceY, 3);
+                const shade = hashUnit(seed, pieceX, pieceY, 4);
+                const wander = hashUnit(seed, pieceX, pieceY, 5) - 0.5;
+                const color = roll > 0.86 ? rare[roll > 0.93 ? 1 : 0] : at(v + wander * 0.5);
+                const painted = 0.8 + (noise.sample(u, v, 40) - 0.5) * 0.7;
+                const rim = smoothstep(0.075, 0.3, second - nearest) * 0.35 + 0.65;
+                const deep = color.map((channel) => channel ** 1.5) as Rgb;
+                writeRgb(texel.color, deep, Math.min(1, (0.5 + shade * 0.6) * painted * rim * 1.15));
             })
             .colorImage(),
     };

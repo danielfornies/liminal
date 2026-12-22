@@ -75,7 +75,7 @@ import { sweepArchetypes } from './sweeps';
  * An archetype that first climbs to any raised opening it is not built to reach itself (see
  * {@link climbToRaisedOpenings}), and once its room is built, builds whatever rock it hewed that no cave
  * melded (see {@link buildUnmelded}), raises its zone's order along a hall's walls
- * (see {@link raiseWallOrder}), raises a dais where one belongs (see {@link raiseDais}), lets its
+ * (see {@link raiseWallOrder}) unless it works them itself, raises a dais where one belongs (see {@link raiseDais}), lets its
  * zone dress it (see {@link dressRoom}), leaves things on its furniture's tops (see {@link leaveThingsBehind}),
  * on open land lets the ground grow grass and moss (see {@link coverGround}), and where the world frays lets
  * nature grow into it (see {@link overgrowRoom}).
@@ -91,7 +91,7 @@ const dressed = <T extends Record<string, Archetype>>(recipes: T): T =>
                         climbToRaisedOpenings(context, archetype.windingStairs);
                     archetype.build(context);
                     buildUnmelded(context);
-                    raiseWallOrder(context);
+                    if (!archetype.worksWalls) raiseWallOrder(context);
                     raiseDais(context);
                     dressRoom(context);
                     leaveThingsBehind(context);

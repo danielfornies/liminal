@@ -1,7 +1,8 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
 import { courseStoneTexture } from '../textures/grandTextures';
-import { roseWindowTexture, stainedGlassTexture } from '../textures/sacredTextures';
+import { greatGlassTexture, stainedGlassTexture } from '../textures/sacredTextures';
 import { marbleTexture } from '../textures/stoneTextures';
+import { plasterTexture } from '../textures/surfaceTextures';
 import { leafClusterTexture } from '../textures/wildTextures';
 import { plankTexture } from '../textures/woodTextures';
 import { glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
@@ -83,7 +84,12 @@ const textures = {
     stainedBlue: recipe(() => stainedGlassTexture(9411, { sapphire: 5, ruby: 1.5, amber: 1, clear: 0.4 })),
     stainedRuby: recipe(() => stainedGlassTexture(9412, { ruby: 5, amber: 1.5, violet: 1.5, sapphire: 1 })),
     stainedAmber: recipe(() => stainedGlassTexture(9413, { amber: 5, emerald: 1.2, ruby: 1.2, clear: 1 })),
-    stainedRose: recipe(() => roseWindowTexture(9414)),
+    glassEmber: recipe(() => greatGlassTexture(9420, 'ember')),
+    glassJewel: recipe(() => greatGlassTexture(9421, 'jewel')),
+    glassSunset: recipe(() => greatGlassTexture(9422, 'sunset')),
+    glassTide: recipe(() => greatGlassTexture(9423, 'tide')),
+    grownStone: recipe(() => plasterTexture({ seed: 9424, color: hex('#a5835c') })),
+    grownStoneAsh: recipe(() => plasterTexture({ seed: 9425, color: hex('#81776f') })),
     spireMarble: recipe(() => marbleTexture({ seed: 9415, base: hex('#f7f2e8'), vein: hex('#dcb860') })),
     spireFloor: recipe(() =>
         marbleTexture({ seed: 9416, base: hex('#f4efe3'), vein: hex('#d6b158'), alternate: hex('#efe0b8'), slabs: 2 }),
@@ -163,7 +169,34 @@ export const sacredMaterials = {
         textures: textures.stainedAmber,
         repeatMeters: [1.5, 4],
     },
-    stainedRose: { kind: 'emissive', color: '#ffffff', luminance: 2.4, textures: textures.stainedRose },
+    /** The great windows' glass, each lit from sill to head in the colours of its palette (`shared/windowDesign.ts`). */
+    glassEmber: { kind: 'emissive', color: '#ffffff', luminance: 2.3, textures: textures.glassEmber },
+    glassJewel: { kind: 'emissive', color: '#ffffff', luminance: 2.3, textures: textures.glassJewel },
+    glassSunset: { kind: 'emissive', color: '#ffffff', luminance: 2.3, textures: textures.glassSunset },
+    glassTide: { kind: 'emissive', color: '#ffffff', luminance: 2.6, textures: textures.glassTide },
+    /** The air the great windows' light falls through; the glass gives it its colour. */
+    windowShaft: { kind: 'volume', color: '#ffffff', intensity: 0.54, daylight: true },
+    /** Smooth stone that grew rather than was laid: honey-coloured trunks, vaults and the bodies in them, and an ashen kind. */
+    grownStone: { kind: 'standard', textures: textures.grownStone, repeatMeters: [2.4, 2.4], roughness: 0.85 },
+    grownStoneAsh: { kind: 'standard', textures: textures.grownStoneAsh, repeatMeters: [2.4, 2.4], roughness: 0.85 },
+    /** The same stones cut with a saw, so a figure's planes lie flat and only their arrises catch the light. */
+    sawnStone: {
+        kind: 'standard',
+        textures: textures.grownStone,
+        repeatMeters: [2.4, 2.4],
+        roughness: 0.7,
+        normalScale: 0.12,
+    },
+    sawnStoneAsh: {
+        kind: 'standard',
+        textures: textures.grownStoneAsh,
+        repeatMeters: [2.4, 2.4],
+        roughness: 0.7,
+        normalScale: 0.12,
+    },
+    /** The light in the knots of the stone trees and behind the scales of the crown: honey, and leaf green. */
+    honeyLight: glow('#ffb040', 5),
+    leafLight: glow('#d8f07a', 4),
     /** Coloured light falling from a window through the dusty air onto the floor. */
     shaftBlue: { kind: 'volume', color: '#6a8cff', intensity: 0.3, daylight: true },
     shaftRuby: { kind: 'volume', color: '#ff5a5a', intensity: 0.28, daylight: true },

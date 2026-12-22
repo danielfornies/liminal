@@ -3,6 +3,7 @@ import type { Node } from 'three/webgpu';
 import { atmosphereLayer, lightFieldLevel, sampleLightField } from '../../materials/nodes/air';
 import { leftByDark } from '../../materials/nodes/followingDark';
 import { namedLoop } from '../../materials/nodes/namedLoop';
+import { glassTint, throughWindow, windowOpen } from '../../materials/nodes/stainedLight';
 import { type SharedUniforms, spotCount } from '../../materials/sharedUniforms';
 
 /**
@@ -82,6 +83,19 @@ const shaftOnMote = (position: Node<'vec3'>, spot: PackedSpot): Node<'vec3'> => 
     return received;
 };
 
+/** A great window's light (see `spotWindow` in `materials/nodes/spots.ts`): dust takes the colour of the glass. */
+const windowOnMote = (shared: SharedUniforms, position: Node<'vec3'>, spot: PackedSpot): Node<'vec3'> => {
+    const { first, second, light, shape } = spot;
+    const received = vec3(0).toVar();
+    const { at, out } = throughWindow(first, second, position);
+    If(out.greaterThan(0.3).and(out.lessThan(15.7)), () => {
+        received.assign(
+            light.rgb.mul(glassTint(shared, shape, at.y.div(shape.x))).mul(windowOpen(at, first.w, shape, float(0.1))),
+        );
+    });
+    return received;
+};
+
 /**
  * A cone from `first.xyz` down to `first.w`, soft between the slopes `second.y` and `second.x`, gone past
  * `second.z` metres.
@@ -127,9 +141,12 @@ const particleSpots = (shared: SharedUniforms, position: Node<'vec3'>): Node<'ve
                 light,
                 shape: shared.u_spots.element(base.add(3)),
             };
-            If(light.w.greaterThan(3.5), () => {
-                sum.addAssign(workLampOnMote(shared, position, spot));
+            If(light.w.greaterThan(4.5), () => {
+                sum.addAssign(windowOnMote(shared, position, spot));
             })
+                .ElseIf(light.w.greaterThan(3.5), () => {
+                    sum.addAssign(workLampOnMote(shared, position, spot));
+                })
                 .ElseIf(light.w.greaterThan(1.5), () => {
                     sum.addAssign(poolGlowOnMote(position, spot));
                 })

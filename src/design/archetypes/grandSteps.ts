@@ -27,7 +27,6 @@ import type { Archetype } from './archetype';
 import { buildStairHall, climbToTheRest, raisedCeiling, raisedOpeningWithin } from './levels';
 import { coldBulb } from './megastructureParts';
 import { solidSides, turnsToward } from './recipes';
-import { lightFromWindows } from './sacredKit';
 
 /**
  * Broad steps, as before a temple, a cathedral or a great museum: rooms where a short run of steps, as wide
@@ -124,7 +123,6 @@ const styles = {
                 [context.size - 2.6, context.size - 2.6],
             ] as const)
                 addCandleCrown(context, [x, z], 5);
-            lightFromWindows(context, 2, 12);
         },
     },
     amberHalls: {
