@@ -16,6 +16,7 @@ import {
     max,
     min,
     mix,
+    packUnorm4x8,
     select,
     smoothstep,
     sqrt,
@@ -23,6 +24,8 @@ import {
     textureStore,
     uint,
     uniform,
+    unpackUnorm4x8,
+    uvec2,
     vec2,
     vec3,
     vec4,
@@ -36,6 +39,7 @@ import {
 } from 'three/webgpu';
 import { worldConfig } from '../../design/worldConfig';
 import { namedLoop } from '../../materials/nodes/namedLoop';
+import { nodeOf } from '../../materials/nodes/nodeOf';
 import type { Vec2 } from '../../types/geometry';
 import { ambientConfig, type BakeSource, bounceConfig, lightFieldConfig, lowestCell, luminanceWeights } from './bake';
 import { type PackedBake, packBake, packingCapacity, squaresAcross } from './packing';
@@ -45,6 +49,8 @@ const squareCount = squaresAcross * squaresAcross;
 const columnCount = lightFieldConfig.cellsPerChunk ** 2;
 /** How far a column sees the light a square sends on: the light's reach, from anywhere in the square. */
 const squareReach = bounceConfig.reach + surfaceConfig.cell * Math.SQRT1_2;
+/** Cells in one chunk's slot of the field. */
+const cellCount = columnCount * lightFieldConfig.layers;
 const luminance = vec3(...luminanceWeights);
 
 /** What a bake reads and writes on the GPU; `packing.ts` says what each buffer read from the CPU holds. */
@@ -62,6 +68,8 @@ const createBuffers = () => ({
     sent: instancedArray(packingCapacity.groups * 3, 'vec4'),
     /** 1 where a column sees a fixture, then a square, past the walls, column by column. */
     columnSight: instancedArray(columnCount * (packingCapacity.fixtures + squareCount), 'uint'),
+    /** The light each cell of the field eases from, and the light it eases to, slot by slot. */
+    easing: instancedArray(lightFieldConfig.slots ** 2 * cellCount, 'uvec2'),
 });
 
 /** What a bake knows of the chunk it bakes, besides its buffers. */
@@ -77,6 +85,8 @@ const createUniforms = () => ({
     wallSize: uniform(new Vector2(), 'ivec2'),
     /** The texel of the field where the chunk's slot starts, along x and z. */
     slot: uniform(new Vector2(), 'ivec2'),
+    /** How far the slot has eased to its latest bake, from 0 to 1. */
+    eased: uniform(1),
 });
 
 type Buffers = ReturnType<typeof createBuffers>;
@@ -291,11 +301,51 @@ const bouncedLight = (inputs: Inputs, position: Node<'vec3'>, sight: Node<'uint'
         return light;
     })();
 
-/** Lights every cell of the chunk and writes it into its slot of `field`: one invocation for each cell. */
-const cellsKernel = (inputs: Inputs, field: Storage3DTexture): ComputeNode =>
+/** The cell of the slot this invocation is for: its place in `easing`, and its texel of the field. */
+const cellOf = ({ uniforms }: Inputs, column: Node<'uint'>, layer: Node<'uint'>) => {
+    const { slots, cellsPerChunk } = lightFieldConfig;
+    const side = uint(cellsPerChunk);
+    const slot = uniforms.slot.div(cellsPerChunk);
+    return {
+        place: uint(slot.x.add(slot.y.mul(slots)))
+            .mul(uint(cellCount))
+            .add(instanceIndex),
+        texel: ivec3(
+            uniforms.slot.x.add(int(column.mod(side))),
+            int(layer),
+            uniforms.slot.y.add(int(column.div(side))),
+        ),
+    };
+};
+
+/** `light` as one word of `easing`. */
+const packCell = (light: Node<'vec4'>): Node<'uint'> => nodeOf<'uint'>(packUnorm4x8(light), 'A packed cell');
+
+/** The light a cell shows, `eased` of the way between the two it holds. */
+const easedLight = (held: Node<'uvec2'>, eased: Node<'float'>): Node<'vec4'> =>
+    mix(
+        nodeOf<'vec4'>(unpackUnorm4x8(held.x), 'An unpacked cell'),
+        nodeOf<'vec4'>(unpackUnorm4x8(held.y), 'An unpacked cell'),
+        eased,
+    );
+
+/** Writes the slot as far as it has eased to its latest bake into `field`: one invocation for each cell. */
+const easeKernel = (inputs: Inputs, field: Storage3DTexture): ComputeNode =>
     Fn(() => {
         const { buffers, uniforms } = inputs;
-        const { cellsPerChunk, lightRange, ambientRange } = lightFieldConfig;
+        const column = instanceIndex.mod(uint(columnCount)).toVar();
+        const { place, texel } = cellOf(inputs, column, instanceIndex.div(uint(columnCount)));
+        const held = buffers.easing.element(place).toVar();
+        textureStore(storageTexture3D(field).toWriteOnly(), texel, easedLight(held, uniforms.eased));
+    })()
+        .compute(cellCount)
+        .setName('lightFieldEase');
+
+/** Lights every cell of the chunk and sets it as what its slot eases to, from what it shows: one invocation for each cell. */
+const cellsKernel = (inputs: Inputs): ComputeNode =>
+    Fn(() => {
+        const { buffers, uniforms } = inputs;
+        const { lightRange, ambientRange } = lightFieldConfig;
         const column = instanceIndex.mod(uint(columnCount)).toVar();
         const layer = instanceIndex.div(uint(columnCount)).toVar();
         const centre = columnCentre(inputs, column).toVar();
@@ -317,14 +367,10 @@ const cellsKernel = (inputs: Inputs, field: Storage3DTexture): ComputeNode =>
         const ambient = clamp(terms.x.add(terms.y.mul(lit)), ambientConfig.least, ambientRange).mul(
             buffers.sky.element(layer),
         );
-        const side = uint(cellsPerChunk);
-        const texel = ivec3(
-            uniforms.slot.x.add(int(column.mod(side))),
-            int(layer),
-            uniforms.slot.y.add(int(column.div(side))),
-        );
         const stored = vec4(sqrt(clamp(light.div(lightRange), 0, 1)), clamp(ambient.div(ambientRange), 0, 1));
-        textureStore(storageTexture3D(field).toWriteOnly(), texel, stored);
+        const held = buffers.easing.element(cellOf(inputs, column, layer).place);
+        const shown = packCell(easedLight(held.toVar(), uniforms.eased));
+        held.assign(uvec2(shown, packCell(stored)));
     })()
         .compute(1)
         .setName('lightFieldCells');
@@ -341,7 +387,7 @@ const fill = <TNodeType>(buffer: StorageBufferNode<TNodeType>, data: Float32Arra
 };
 
 /**
- * Bakes a chunk's light field on the GPU, as `bakeChunk` of `bake.ts` does on the CPU, straight into the
+ * Bakes a chunk's light field on the GPU, as `bakeChunk` of `bake.ts` does on the CPU, for the
  * field texture: which fixtures and squares each place sees past the walls, the light each group of
  * patches sends on, then every cell. Four compute passes, each over everything at once, a chunk at a time.
  */
@@ -354,6 +400,7 @@ export class ComputeBake {
         gather: ComputeNode;
         columnSight: ComputeNode;
         cells: ComputeNode;
+        ease: ComputeNode;
     };
 
     constructor(private readonly renderer: WebGPURenderer) {
@@ -364,19 +411,23 @@ export class ComputeBake {
             squareSight: squareSightKernel(this.inputs),
             gather: gatherKernel(this.inputs),
             columnSight: columnSightKernel(this.inputs),
-            cells: cellsKernel(this.inputs, this.field),
+            cells: cellsKernel(this.inputs),
+            ease: easeKernel(this.inputs, this.field),
         };
     }
 
     /**
-     * Bakes `source` into the slot whose first texel is `slot` along x and z. Answers false, baking nothing,
-     * when the source holds more than the bake has room for (see `packingCapacity`).
+     * Bakes `source` for the slot whose first texel is `slot` along x and z, which `ease` then brings in from
+     * what it shows, `eased` of the way to its bake before. Answers false, baking nothing, when the source
+     * holds more than the bake has room for (see `packingCapacity`).
      */
-    bake(source: BakeSource, slot: Vec2): boolean {
+    bake(source: BakeSource, slot: Vec2, eased: number): boolean {
         const packed = packBake(source);
         if (!packed) return false;
 
-        this.load(source, packed, slot);
+        this.load(source, packed);
+        this.inputs.uniforms.slot.value.set(...slot);
+        this.inputs.uniforms.eased.value = eased;
         const { squareSight, gather, columnSight, cells } = this.kernels;
         const passes: ComputeNode[] = [];
         const pass = (kernel: ComputeNode, count: number) => {
@@ -387,12 +438,19 @@ export class ComputeBake {
         pass(squareSight, squareCount * packed.fixtureCount);
         pass(gather, packed.groupCount);
         pass(columnSight, columnCount * (packed.fixtureCount + squareCount));
-        pass(cells, columnCount * lightFieldConfig.layers);
+        pass(cells, cellCount);
         this.renderer.compute(passes);
         return true;
     }
 
-    private load(source: BakeSource, packed: PackedBake, slot: Vec2): void {
+    /** Shows the slot at `slot` as far as `eased` of the way to its latest bake. */
+    ease(slot: Vec2, eased: number): void {
+        this.inputs.uniforms.slot.value.set(...slot);
+        this.inputs.uniforms.eased.value = eased;
+        this.renderer.compute(this.kernels.ease);
+    }
+
+    private load(source: BakeSource, packed: PackedBake): void {
         const { buffers, uniforms } = this.inputs;
         fill(buffers.fixtures, packed.fixtures);
         fill(buffers.patches, packed.patches);
@@ -407,6 +465,5 @@ export class ComputeBake {
         uniforms.wallCorner.value.set(...source.occupancy.origin);
         uniforms.wallCell.value = source.occupancy.cell;
         uniforms.wallSize.value.set(source.occupancy.columns, source.occupancy.rows);
-        uniforms.slot.value.set(...slot);
     }
 }

@@ -342,7 +342,7 @@ export class App {
         this.sheens = preset.sheenTexels
             ? new RoomSheens(this.renderer, this.shared, preset.sheenTexels, [reflectiveLayer, airLayer], {
                   chunks: () => this.streamer.chunks,
-                  isLit: (chunk) => this.lightField.isBaked(chunk),
+                  isLit: (chunk) => this.lightField.isSettled(chunk),
                   ceilingOf: (chunk) => zones[this.layout.chunk(chunk.coordinates).zone].ceilingHeight,
                   lampsFrom: (position, draw) => this.lampsFrom(position, draw),
               })
@@ -530,7 +530,7 @@ export class App {
         surround();
         this.title.showProgress(0.95, 'Spreading the light…');
         if (!this.options.flatLight)
-            this.lightField.update([this.player.position.x, this.player.position.z], Number.POSITIVE_INFINITY);
+            this.lightField.update([this.player.position.x, this.player.position.z], 0, Number.POSITIVE_INFINITY);
         this.atmosphere.update(0, this.camera, Number.POSITIVE_INFINITY);
         this.title.showProgress(0.97, 'Bringing the rooms into focus…');
         await this.shaders.settledOrStalled(this.shaders.warm(this.scene));
@@ -714,7 +714,7 @@ export class App {
         this.standIns.update(focus, deltaSeconds, this.options.debugView ? Number.POSITIVE_INFINITY : 1.5);
         this.streamer.animate(this.seconds);
         if (!this.options.flatLight)
-            this.lightField.update(focus, this.options.debugView ? Number.POSITIVE_INFINITY : 2.5);
+            this.lightField.update(focus, this.seconds, this.options.debugView ? Number.POSITIVE_INFINITY : 2.5);
         const zone = this.zoneAt(focus);
         if (zone !== this.zone) {
             this.zone = zone;

@@ -16,6 +16,7 @@ import type { Storage3DTexture, WebGPURenderer } from 'three/webgpu';
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
+import { clamp, smoothstep } from '../../shared/math';
 import type { Vec2 } from '../../types/geometry';
 import type { ChunkCoordinates } from '../../types/world';
 import type { LoadedChunk } from '../../world/ChunkStreamer';
@@ -72,6 +73,9 @@ type Job = {
  */
 export const occlusionConfig = { cellsPerMetre: 4, radius: 0.15 } as const;
 
+/** How long a chunk's light takes to ease over to a later bake, once more of what is around it is known. */
+const easeSeconds = 3;
+
 const offsets = [-1, 0, 1].flatMap((dz) => [-1, 0, 1].map((dx) => [dx, dz] as const));
 
 const slotOf = (coordinates: ChunkCoordinates): number => {
@@ -120,9 +124,10 @@ const computeBakeFor = (renderer: WebGPURenderer): ComputeBake | undefined =>
 /**
  * Bakes, chunk by chunk, how the light of every fixture spreads through the rooms around it, walls
  * casting their shadows, into a texture all lit surfaces sample. It makes rooms with working lights
- * bright, rooms without them dark, and lets light spill through doorways. A chunk is baked once its
- * neighbours are loaded, or at once when the player is near, and again when a neighbour changes: on the
- * GPU where it can be (see `ComputeBake.ts`), otherwise on the CPU a few rows a frame.
+ * bright, rooms without them dark, and lets light spill through doorways. A chunk is baked as soon as it is
+ * loaded, by what is loaded around it, and again once all its neighbours are, or at each change of one when
+ * the player is near. The later bake eases in, so a room far off never changes its light at a stroke. Bakes run
+ * on the GPU where they can (see `ComputeBake.ts`), otherwise on the CPU a few rows a frame, uneased.
  */
 export class LightField {
     private readonly texture: Data3DTexture | Storage3DTexture;
@@ -131,6 +136,9 @@ export class LightField {
     private readonly block: Data3DTexture;
     private readonly slotOwners = new Map<number, LoadedChunk>();
     private readonly baked = new Map<LoadedChunk, Neighborhood>();
+    /** How far each chunk baked on the GPU has eased to its latest bake, from 0 to 1. */
+    private readonly eased = new Map<LoadedChunk, number>();
+    private lastSeconds?: number;
     /** Each chunk's surface patches, worked out once (see `surfaces.ts`). */
     private readonly surfaces = new WeakMap<LoadedChunk, Float32Array>();
     private readonly neutral = new Uint8Array(blockLength());
@@ -206,14 +214,18 @@ export class LightField {
         return texture;
     }
 
-    /** Whether the light of `chunk` is in the field. */
-    isBaked(chunk: LoadedChunk): boolean {
-        return this.baked.has(chunk);
+    /** Whether the light of `chunk` is in the field as it will stay, with all its neighbours known. */
+    isSettled(chunk: LoadedChunk): boolean {
+        return !!this.baked.get(chunk)?.every(Boolean) && (this.eased.get(chunk) ?? 1) === 1;
     }
 
-    /** Claims texture slots for new chunks, then bakes the most urgent chunk for up to `budgetMilliseconds`. */
-    update(focus: Vec2, budgetMilliseconds: number): void {
+    /**
+     * Claims texture slots for new chunks and eases the light of others on to the time `seconds`, then bakes
+     * the most urgent chunk for up to `budgetMilliseconds`.
+     */
+    update(focus: Vec2, seconds: number, budgetMilliseconds: number): void {
         this.claimSlots();
+        this.ease(seconds);
         const deadline = performance.now() + budgetMilliseconds;
         while (performance.now() < deadline) {
             if (!this.job || !this.isCurrent(this.job)) this.job = this.nextJob(focus);
@@ -236,7 +248,13 @@ export class LightField {
     /** Takes the next step of `job`'s own bake, answering whether its cells are in the field. */
     private bakeStep(job: Job, source: BakeSource): boolean {
         const corner = slotCorner(slotOf(job.chunk.coordinates));
-        if (!job.bounce && this.compute?.bake(source, corner)) return true;
+        // Light worked out on the GPU eases on from there; the first of a chunk is there in full at once.
+        const before = this.eased.get(job.chunk);
+        if (!job.bounce && this.compute?.bake(source, corner, smoothstep(0, 1, before ?? 1))) {
+            this.eased.set(job.chunk, before === undefined ? 1 : 0);
+            if (before === undefined) this.compute.ease(corner, 1);
+            return true;
+        }
 
         if (!job.bounce) {
             job.bounce = gatherBounce(source);
@@ -248,7 +266,22 @@ export class LightField {
         if (job.row < lightFieldConfig.cellsPerChunk) return false;
 
         this.upload(job.chunk.coordinates, job.data);
+        this.eased.delete(job.chunk);
         return true;
+    }
+
+    private ease(seconds: number): void {
+        const step = clamp(seconds - (this.lastSeconds ?? seconds), 0, 0.1) / easeSeconds;
+        this.lastSeconds = seconds;
+        if (step === 0) return;
+
+        for (const [chunk, before] of this.eased) {
+            if (before === 1) continue;
+
+            const eased = Math.min(1, before + step);
+            this.eased.set(chunk, eased);
+            this.compute?.ease(slotCorner(slotOf(chunk.coordinates)), smoothstep(0, 1, eased));
+        }
     }
 
     private finish(job: Job): void {
@@ -263,7 +296,10 @@ export class LightField {
             if (this.slotOwners.get(slot) === chunk) continue;
 
             const previous = this.slotOwners.get(slot);
-            if (previous) this.baked.delete(previous);
+            if (previous) {
+                this.baked.delete(previous);
+                this.eased.delete(previous);
+            }
             this.slotOwners.set(slot, chunk);
             this.levels[slot] = chunk.elevation;
             this.upload(chunk.coordinates, this.neutral);
@@ -279,7 +315,7 @@ export class LightField {
         return offsets.map(([dx, dz]) => this.world.chunk({ x: x + dx, z: z + dz }));
     }
 
-    /** The nearest chunk whose bake is missing or stale and whose surroundings are known well enough. */
+    /** The nearest chunk whose bake is missing, or stale with its surroundings known well enough. */
     private nextJob(focus: Vec2): Job | undefined {
         const size = worldConfig.chunkSize;
         const center = { x: Math.floor(focus[0] / size), z: Math.floor(focus[1] / size) };
@@ -295,7 +331,7 @@ export class LightField {
                 Math.abs(chunk.coordinates.x - center.x),
                 Math.abs(chunk.coordinates.z - center.z),
             );
-            if (distance > 1 && neighbors.some((neighbor) => !neighbor)) continue;
+            if (done && distance > 1 && neighbors.some((neighbor) => !neighbor)) continue;
             if (!best || distance < best.distance) best = { chunk, neighbors, distance };
         }
         if (!best) return undefined;

@@ -160,7 +160,12 @@ lit windows over it. Each chunk within two of the player's is seen once, from a 
   how bright, so a dark room beside a lit one stays dark and a power cut dims both;
 - it is drawn under the lamps nearest its own point, burning steadily, not those nearest the player
   (`App.lampsFrom`);
-- it comes in over two seconds, and before it a surface mirrors three.js's studio. Looking-glasses have no
+- three.js brings a lamp's colour up to date once a frame, however many views the frame draws, so
+  `surfaceMaterial.ts` has the lamps' nodes do so for each view. Otherwise the player's view is lit by the
+  capture's lamps on every frame that draws one, and flickers;
+- a capture hides the chunks far from it, so it never draws the sun's shadow map, which would miss their walls
+  and let the sun through them for a frame (`RoomCapture.drawFace`);
+- it comes in over two seconds, once the light of its chunk is settled, and before it a surface mirrors three.js's studio. Looking-glasses have no
   texture to spare for it, and show their own capture.
 
 The distance melts into a soft blur, the further the more (`distanceBlurConfig` in `DistanceBlur.ts`). A
@@ -193,9 +198,13 @@ the night pools and the car park sink nearly black between their lamps, while da
 their fill. The darkness blends across borders with the rest of the air (`channels.darkness`), so a dark
 wood thins into the bright land beside it rather than ending at the chunk's edge.
 
-Under WebGPU the GPU bakes the field (`ComputeBake.ts`), a chunk at a time, straight into the texture the
-surfaces sample. The page only packs what the bake reads (`packing.ts`), about a millisecond a chunk, and
-four compute passes do the rest:
+**A room seen from afar never changes its light at a stroke.** A chunk is lit as soon as it is built, by the
+lamps and walls built around it so far, and once more when all its neighbours are, which may be only as the
+player walks towards it. The second bake eases in over a few seconds (`easeSeconds` in `LightField.ts`).
+
+Under WebGPU the GPU bakes the field (`ComputeBake.ts`), a chunk at a time, and a small pass a frame eases each
+slot that has a new bake into the texture the surfaces sample. The page only packs what the bake reads
+(`packing.ts`), about a millisecond a chunk, and four compute passes do the rest:
 
 1. which fixtures each 2 m square of surfaces sees past the walls;
 2. the light the patches of each square send on;

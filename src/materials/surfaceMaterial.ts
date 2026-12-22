@@ -53,6 +53,7 @@ import {
     MeshStandardNodeMaterial,
     type Node,
     type NodeBuilder,
+    NodeUpdateType,
     PhysicalLightingModel,
     PointLightNode,
 } from 'three/webgpu';
@@ -140,6 +141,8 @@ class SurfaceLightingModel extends PhysicalLightingModel {
             this.shine(input, builder);
             return;
         }
+        // three.js brings a lamp's colour up to date once a frame, but a frame also draws views under other lamps.
+        lightNode.updateType = NodeUpdateType.RENDER;
         const reach = pointReach(
             this.shared,
             index,

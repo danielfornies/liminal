@@ -1,6 +1,7 @@
 import {
     Box3,
     CubeCamera,
+    DirectionalLight,
     HalfFloatType,
     LinearFilter,
     LinearMipmapLinearFilter,
@@ -97,6 +98,12 @@ export class RoomCapture {
         const { renderer, shared, target } = this;
         const hidden = chunks.filter((chunk) => chunk.group.visible && chunkBeyond(chunk, this.cubeCamera.position, 1));
         for (const chunk of hidden) chunk.group.visible = false;
+        // The sun's shadows due to be drawn again wait for a view with every chunk in it: drawn here, they would
+        // miss the walls hidden above, and the sun would shine through them.
+        const waiting = scene.children.filter(
+            (child): child is DirectionalLight => child instanceof DirectionalLight && child.shadow.needsUpdate,
+        );
+        for (const sun of waiting) sun.shadow.needsUpdate = false;
         const reflection = shared.u_reflectionIntensity.value;
         shared.u_reflectionIntensity.value = 0;
         // Mipmaps once the last view is in.
@@ -106,6 +113,7 @@ export class RoomCapture {
         renderer.render(scene, this.faceCamera(face));
         renderer.setRenderTarget(previous);
         shared.u_reflectionIntensity.value = reflection;
+        for (const sun of waiting) sun.shadow.needsUpdate = true;
         for (const chunk of hidden) chunk.group.visible = true;
     }
 
