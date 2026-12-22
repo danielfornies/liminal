@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 23 December 2026, 00:14
+
+- Five great new clubs to walk into: a hall of podiums with gold and chrome dancers on top, an island club round a lit pool at dusk, a velvet room whose whole ceiling is a mirror, a rusted works with people shut in behind chain-link and dancers in hanging cages, and a concrete power station thick with smoke and lasers
+- Walk under the mirrored ceiling and look up: the whole room is dancing upside down over your head
+
 ## 22 December 2026, 22:33
 
 - Now and then, when you turn round, someone made of worn stone is standing where nobody stood. You never see them move. How they stand, and where you find them next, depends on what you do
