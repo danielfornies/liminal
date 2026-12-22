@@ -27,6 +27,7 @@ import {
     type Spawn,
 } from '../types/world';
 import { pushOut, regionContains, regionHeight } from '../world/WorldPhysics';
+import { stopAtWalls } from './beamWalls';
 import { type HewnRock, noHewnRock } from './elements/hewn';
 import { MeshBatcher } from './MeshBatcher';
 import { Placement } from './Placement';
@@ -272,7 +273,7 @@ export class ChunkContext {
     private readonly taken: Vec3[] = [];
     private seatsWithheld = 0;
     /** Beams of light through the air, in chunk coordinates. */
-    readonly beams: Beam[] = [];
+    private readonly castBeams: Beam[] = [];
     /** Light thrown onto surfaces in shapes, in chunk coordinates. */
     private readonly spots: Spot[] = [];
     /** Level tops things could be left on, in chunk coordinates (see {@link addSurface}). */
@@ -1023,7 +1024,7 @@ export class ChunkContext {
         const daylit: MaterialSpec = materialCatalog[material];
         if (daylit.kind === 'volume' && daylit.daylight)
             this.naturalLights.push({ rect: chunkRect, reach: 2.5 + Math.sqrt(rectArea(chunkRect)) });
-        this.beams.push({
+        this.castBeams.push({
             rect: chunkRect,
             top: top + bottom,
             bottom,
@@ -1068,7 +1069,7 @@ export class ChunkContext {
     addShadowedBeam(rect: Rect, top: number, bottom: number, material: MaterialKey): void {
         const chunkRect = this.mesh.toChunkRect(rect);
         const [high, low] = [top + this.lift, bottom + this.lift];
-        this.beams.push({
+        this.castBeams.push({
             rect: chunkRect,
             top: high,
             bottom: low,
@@ -1077,6 +1078,11 @@ export class ChunkContext {
             material,
             shadowed: true,
         });
+    }
+
+    /** The beams falling here, each stopped at the walls raised so far. */
+    get beams(): Beam[] {
+        return this.castBeams.map((beam) => stopAtWalls(beam, this.colliders));
     }
 
     /** What the walls on the chunk's edges leave of its square, a chunk further out past each edge without one. */

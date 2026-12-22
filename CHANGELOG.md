@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026, 16:46
+
+- The mirror in the glass ways of the sky no longer fails behind the scenes as you walk them
+- Sunbeams stop at every wall round their room, so no slab of light hangs on the wall of the bathroom, cell or office next door
+
 ## 22 December 2026, 16:20
 
 - About half of all indoor stairs are now cut into the stone, marble, concrete or rock of the walls, where before most doubled back on themselves in a tower. They wind down round the room, over the doorways in their way, and their tunnels look out through a row of openings

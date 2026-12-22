@@ -151,6 +151,8 @@ export class MaterialLibrary {
                 };
             case 'water':
                 return { castShadow: false, reflective: true, air: false, mirror: false };
+            case 'glass':
+                return { castShadow: false, reflective: !!spec.reflection, air: false, mirror: false };
             default:
                 return { castShadow: false, reflective: false, air: spec.kind === 'volume', mirror: false };
         }

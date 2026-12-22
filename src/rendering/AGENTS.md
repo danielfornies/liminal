@@ -219,11 +219,14 @@ both ways in the browser and comparing the texels.
 A place sunk between walls, such as a slot canyon, gets little of the sky down to its floor: its fill
 grows from faint on the sand to full at the rim (`skyRim` on a chunk, `sunkenFill` in `bake.ts`).
 
-A sunbeam under a skylight slants, and stops at the walls on its chunk's edges (`Beam.within`), so it never hangs
-in the room next door.
+A sunbeam under a skylight slants, and stops at the walls round its room (`Beam.within`), so it never hangs in
+the room next door. The walls on the chunk's edges always stop it, and a line of walls inside the chunk does
+where it closes at least half of the beam's width (`construction/beamWalls.ts`).
 
 The floor's mirror lies in one plane at a time: the floor of the chunk the player is in, even from a stair high
-over it (`App.followLevel`). It fades out of one plane before it fades into the next.
+over it (`App.followLevel`). It fades out of one plane before it fades into the next. **Whatever reads the mirror
+must be `reflective` in `MaterialLibrary.roleOf`**, glass floors too: the mirror's own camera leaves those out, as
+WebGPU refuses to draw a picture that reads itself.
 
 Sunbeams down into the canyons are cut by the sun itself. A shadowed beam (`addShadowedSunShaft`) leans
 along the sun from the canyon's rim and is ray-marched through the sun's own shadow map (`sunlit` in

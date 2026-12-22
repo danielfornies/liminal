@@ -18,6 +18,7 @@ directory holds the pieces it is made from.
 | `MeshBatcher.ts` | The geometry primitives: boxes (eased inside softened props), bevelled and rounded boxes, rounded pillars, lathes, tubes, tori, extrusions, polygons, walls |
 | `Placement.ts` | Claimed floor, so nothing is placed on top of something else |
 | `shell.ts`, `walls.ts`, `edgeFrame.ts`, `softening.ts`, `perimeter.ts` | The room's shell, its openings, its softened corners, its coves and leaning walls, and the sweep of a profile round the room |
+| `beamWalls.ts` | Where the walls inside a chunk stop its sunbeams |
 | `elements/` | Building pieces: stairs, ramps, galleries, levels, pools, lighting, fittings, doors, nature and its overgrowth, rock, caves, burrows, sweeps, soft furnishings, the small fixings props are finished with |
 | `props/` | Furniture and objects, one file per kind of place |
 | `floorPlan/` | Corridors, rooms and doors laid out on a 0.5 m grid |
