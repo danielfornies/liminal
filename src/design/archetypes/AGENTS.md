@@ -146,8 +146,11 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
     canyon and the shaft platform always fall away. Above and below lie storeys of slab and colossal pylons, drawn where the sky would be
     (`rendering/structureBeyond.ts`). These choices draw from a stream of their own (`openingRandom`).
 - **Furniture store** (`furnitureStore.ts`, family `retail`, with the car park and the arcade): a showroom
-  path with arrows on the floor between staged room sets, a self-serve warehouse of pallet racking, a bed
-  department, and the checkouts.
+  path with arrows on the floor between staged room sets, where some sets have a lightbox for a window; a
+  self-serve warehouse of pallet racking five beams high to 8.8 m, its blocks back to back with a numbered
+  board and guard posts at each aisle head and location cards on the beams; a bed department; and the
+  checkouts. Beyond them lie a restaurant with a serving line and its tray slide, and an exit with a hot-dog
+  bistro, tall tables and bays of nested trolleys.
 - **Car park** (`parking.ts`, `parkingLevels.ts`): bays are painted in full, with a back line, a kerb line at
   the lane, columns every second line and now and then a blue bay for the disabled (`bayRow`). The rooms are
   the bay rows either side of a lane, an island of back-to-back bays (`bayHall`), a four-metre drive lane
@@ -426,7 +429,7 @@ Each zone has many more rooms than the few above. The larger sets live in files 
 | Zone | File | Some of its rooms |
 | --- | --- | --- |
 | Offices | `officeHalls.ts` | a call centre, a typing pool (cubicle floors carry a column in the aisle every 7.2 m, the open office every 14.4 m, the empty floor a grid of 8 m), a cubicle maze, a server room, an atrium, a floor half moved out, an office of one desk |
-| Furniture store | `furnitureStoreHalls.ts` | a kitchen showroom, the lighting department, the canteen, returns, a mattress hall, a showroom of the unsold |
+| Furniture store | `furnitureStoreHalls.ts` | a kitchen showroom, the lighting department, the restaurant (a serving line along a wall, oblong tables for four), returns, a mattress hall (beds to try along the walls, stock stacked behind), a market hall (a gondola of shelving between rows of bins), the exit bistro, a showroom of the unsold |
 | Hotel | `hotel.ts` (the lobby and dining room stand 5 to 7 m tall under beamed ceilings, their side rooms under ceilings of 3 m), `hotelRooms.ts`, `hotelStays.ts`, `hotelSuite.ts` | a bar lounge under a low ceiling, the breakfast room, a linen store, a conservatory, a reception of echoes, a lift lobby (`hotelLiftLobby`: a landing under a lowered ceiling with a bank of two to four lifts, the stair door at its end, a console under a mirror across from it); guest rooms with open doors and bathrooms of their own, a grand suite, a floor of flats, a penthouse over a night city, the staff quarters |
 | Palace | `palace.ts`, `palaceRooms.ts`, `palaceStair.ts` | a barrel-vaulted hall of mirrors, an imperial grand staircase, an enfilade, state apartments, a salon with cabinets; an orangery, a throne hall and a chapel built as naves between arcaded aisles, a double-height library with a balcony, a portrait gallery, a state bedroom with its bed in a railed alcove |
 | Amber halls | `amberRooms.ts` | a scriptorium, a cistern, a sun chapel, a granary, a hall of the stopped sun |

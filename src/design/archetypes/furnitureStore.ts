@@ -1,5 +1,6 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf } from '../../construction/edgeFrame';
+import { addBacklitWindow } from '../../construction/elements/backlit';
 import { addPlainChair } from '../../construction/elements/surreal';
 import { addWallPanel } from '../../construction/elements/wallDecor';
 import { addShelving } from '../../construction/props/basementProps';
@@ -27,6 +28,7 @@ import { addDesk, addOfficeChair } from '../../construction/props/officeProps';
 import { addRockingHorse, addTricycle } from '../../construction/props/sculptureProps';
 import { addPlant } from '../../construction/props/spaProps';
 import {
+    addAisleEnd,
     addCheckout,
     addCoffeeTable,
     addFloorArrow,
@@ -34,6 +36,7 @@ import {
     addPalletRack,
     addPriceTag,
     addShowroomPendant,
+    addTrolley,
 } from '../../construction/props/storeProps';
 import { buildInteriorWall } from '../../construction/walls';
 import type { MaterialKey } from '../../materials/materialCatalog';
@@ -360,6 +363,9 @@ const roomSets = {
     },
 } as const;
 
+/** The room sets that have a wall with a window in it. */
+const windowedSets = new Set<keyof typeof roomSets>(['living', 'dining', 'bedroom', 'study', 'nursery']);
+
 /** A bay with a door from the next room at its back: left nearly bare, so the way through stays clear. */
 const passageBay = (context: ChunkContext, bay: Bay): void => {
     placeInBay(context, bay, [bayWidth(bay) / 2 - 0.4, 3.4], [0.6, 0.6], 0, (p) =>
@@ -410,23 +416,33 @@ const showroomPath: Archetype = {
                 }
                 const bay: Bay = { frame, along: [start, end], back, front, facing };
                 const color: MaterialKey = random.pick(roomSetColors);
-                if (edge.kind === 'wall')
-                    addWallPanel(context, side, [start + 0.15, end - 0.15], [0.12, 2.7], color, 'baseboard');
                 const isPassage = !!doorway && edge.kind !== 'open' && doorway[0] < end && doorway[1] > start;
+                const kind = random.weighted({
+                    living: 3,
+                    dining: 2,
+                    bedroom: 2,
+                    study: 1.4,
+                    nursery: 1,
+                    wardrobes: 1,
+                    hall: 0.9,
+                    music: 0.8,
+                });
+                // A lightbox for a window: the sets with somewhere to look out of show a day nobody has.
+                const middle = (start + end) / 2;
+                const windowed =
+                    edge.kind === 'wall' &&
+                    !isPassage &&
+                    windowedSets.has(kind) &&
+                    random.chance(0.5) &&
+                    addBacklitWindow(context, side, [middle - 0.75, middle + 0.75], [0.9, 2.2], {
+                        glass: random.pick(['backlitPanes', 'backlitPanesWarm', 'backlitMilk'] as const),
+                        frame: 'plasticWhite',
+                        sill: 0.1,
+                    });
+                if (edge.kind === 'wall' && !windowed)
+                    addWallPanel(context, side, [start + 0.15, end - 0.15], [0.12, 2.7], color, 'baseboard');
                 if (isPassage) passageBay(context, bay);
-                else
-                    roomSets[
-                        random.weighted({
-                            living: 3,
-                            dining: 2,
-                            bedroom: 2,
-                            study: 1.4,
-                            nursery: 1,
-                            wardrobes: 1,
-                            hall: 0.9,
-                            music: 0.8,
-                        })
-                    ](context, bay);
+                else roomSets[kind](context, bay);
                 placeInBay(
                     context,
                     bay,
@@ -530,8 +546,9 @@ const addFlatCart = (context: ChunkContext, placement: PropPlacement): void =>
     });
 
 /**
- * The self-serve warehouse: pallet racking three storeys high in long rows, flat-packed boxes on every
- * level, a cross aisle through the middle, and a sign hanging over it with nothing written on it.
+ * The self-serve warehouse: pallet racking five beams high, the lowest reached from the floor and the rest
+ * left to the forklifts, in back-to-back blocks with a numbered board and guard posts at the head of each
+ * aisle, a yellow-edged cross aisle through the middle and a sign hanging over it with nothing written on it.
  */
 const warehouse: Archetype = {
     zone: 'furnitureStore',
@@ -539,10 +556,10 @@ const warehouse: Archetype = {
     weight: 2,
     build: (context) => {
         const { size, random, mesh } = context;
-        context.raiseCeiling(9);
+        context.raiseCeiling(9.6);
         const frame = axisFrame(preferredAxis(context));
         storeLights(context, frame);
-        const levels = [0, 2.2, 4.4, 6.4];
+        const levels = [0, 1.9, 3.8, 5.7, 7.6];
         const walls = solidSides(context);
         const rows: { across: number; sides: (1 | -1)[] }[] = [
             ...(walls.includes(frame.acrossSides[0]) ? [{ across: 0.9, sides: [1] as (1 | -1)[] }] : []),
@@ -550,13 +567,15 @@ const warehouse: Archetype = {
             { across: 10.8, sides: [-1, 1] },
             ...(walls.includes(frame.acrossSides[1]) ? [{ across: size - 0.9, sides: [-1] as (1 | -1)[] }] : []),
         ];
+        const ranges: Vec2[] = [
+            [1.2, 6.6],
+            [9.4, 14.8],
+        ];
+        let aisle = random.integer(1, 24);
         for (const row of rows) {
             for (const sign of row.sides) {
                 const across = row.sides.length === 2 ? row.across + sign * 0.6 : row.across;
-                for (const range of [
-                    [1.2, 6.6],
-                    [9.4, 14.8],
-                ] as Vec2[]) {
+                for (const range of ranges) {
                     const placement: PropPlacement = {
                         position: frame.point((range[0] + range[1]) / 2, across),
                         turns: frame.axis === 'x' ? 0 : 1,
@@ -565,6 +584,19 @@ const warehouse: Archetype = {
                         addPalletRack(context, placement, 2, levels);
                 }
             }
+            if (row.sides.length < 2) continue;
+
+            // Each block's two ends on the cross aisle carry the aisle's number.
+            for (const [range, sign] of [
+                [ranges[0][1], 1],
+                [ranges[1][0], -1],
+            ] as const) {
+                const position = frame.point(range + sign * 0.3, row.across);
+                const head = frame.axis === 'x' ? rectAround(position, 0.1, 1.35) : rectAround(position, 1.35, 0.1);
+                if (context.placement.claim(head))
+                    addAisleEnd(context, { position, turns: frame.facingAlong(sign) }, aisle, 2.3);
+            }
+            aisle++;
         }
         for (const across of [3, 8, 13]) {
             mesh.level('paintYellow', frame.rect([0.4, size - 0.4], [across - 0.04, across + 0.04]), 0.004);
@@ -631,23 +663,6 @@ const bedDepartment: Archetype = {
             addWallPanel(context, side, [1, size - 1], [0.12, 3], random.pick(roomSetColors), 'baseboard');
     },
 };
-
-/** A shopping trolley left where it was let go: a wire basket on a frame and four little wheels, its handle at -z. */
-const addTrolley = (context: ChunkContext, placement: PropPlacement): void =>
-    context.withFrame(placement, () => {
-        const { mesh, random } = context;
-        mesh.box('chrome', [-0.28, 0.14, -0.4], [0.28, 0.17, 0.35]);
-        for (const x of [-0.24, 0.24])
-            for (const z of [-0.34, 0.3]) mesh.cylinder('rubber', [x, z], 0.04, [0.02, 0.12], { segments: 6 });
-        mesh.orientedBox('chrome', [0, 0.6, 0], [0.56, 0.4, 0.74], [0, 0, 0], 0.01);
-        mesh.box('signOrange', [-0.3, 0.8, -0.42], [0.3, 0.84, -0.38]);
-        mesh.tube('chrome', [-0.28, 0.8, -0.4], [-0.28, 1.0, -0.5], 0.012, 4);
-        mesh.tube('chrome', [0.28, 0.8, -0.4], [0.28, 1.0, -0.5], 0.012, 4);
-        mesh.tube('chrome', [-0.28, 1.0, -0.5], [0.28, 1.0, -0.5], 0.012, 4);
-        if (random.chance(0.3))
-            mesh.orientedBox('cardboard', [0, 0.5, 0.05], [0.4, 0.2, 0.5], [0, random.range(-0.4, 0.4), 0]);
-        context.addBoxCollider({ x0: -0.3, z0: -0.5, x1: 0.3, z1: 0.38 });
-    });
 
 /** A café table on the far side of the checkouts: round or square, one leg or four, a cup left on it, its chairs not put up. */
 const addCafeTable = (context: ChunkContext, center: Vec2, frame: AxisFrame): void => {
@@ -752,7 +767,11 @@ const checkouts: Archetype = {
                     context.addSurface(rectOf(-0.16, -0.1, 0.16, 0.1), 0.22, 'table');
                 });
             else if (random.chance(0.2) && context.placement.claim(rectAround(mouth, 0.5)))
-                addTrolley(context, { position: mouth, turns: frame.facingAlong(flow), pose: askew(random, 0.15) });
+                addTrolley(
+                    context,
+                    { position: mouth, turns: frame.facingAlong(flow), pose: askew(random, 0.15) },
+                    false,
+                );
             const shelf = frame.point(line - flow * 2.1, across - 0.1);
             if (random.chance(0.5) && context.placement.claim(rectAround(shelf, 0.6, 0.6)))
                 addShelving(

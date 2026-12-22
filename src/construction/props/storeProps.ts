@@ -416,8 +416,22 @@ const drawPalletRackDetails = (
     bay: number,
     half: number,
     length: number,
+    levels: number[],
 ): void => {
     const { mesh } = context;
+    // A bin's location card on each beam's face: white, three dark bars where its numbers run.
+    for (const level of levels)
+        for (let index = 0; index < bays && level > 0; index++)
+            for (const side of [-1, 1]) {
+                const [x, z] = [-length / 2 + index * bay + 0.35, side * (half + 0.032)];
+                mesh.box('plasticWhite', [x, level - 0.1, z - 0.002], [x + 0.3, level - 0.03, z + 0.002]);
+                for (let bar = 0; bar < 3; bar++)
+                    mesh.box(
+                        'darkPaint',
+                        [x + 0.03 + bar * 0.09, level - 0.085, z + side * 0.002],
+                        [x + 0.05 + bar * 0.09, level - 0.045, z + side * 0.0035],
+                    );
+            }
     for (let post = 0; post <= bays; post++) {
         const x = -length / 2 + post * bay;
         for (const z of [-half, half]) {
@@ -435,7 +449,8 @@ const drawPalletRackDetails = (
 
 /**
  * Pallet racking along x, `bays` of 2.7 m and 1.1 m deep, its beams at `levels` heights, each bay holding
- * flat-packed boxes on a pallet or nothing. Its footprint is `bays * 2.7` by 1.1.
+ * flat-packed boxes on a pallet or nothing and, in the finer drawing, a location card on its beam. Its
+ * footprint is `bays * 2.7` by 1.1.
  */
 export const addPalletRack = (context: ChunkContext, placement: PropPlacement, bays: number, levels: number[]): void =>
     context.withFrame(placement, () => {
@@ -450,7 +465,11 @@ export const addPalletRack = (context: ChunkContext, placement: PropPlacement, b
             for (let brace = 0; brace * 1.2 < top - 0.6; brace++)
                 mesh.tube('metalPaint', [x, brace * 1.2 + 0.2, -half], [x, brace * 1.2 + 0.8, half], 0.012, 4);
         }
-        context.withDetail('rack-uprights', () => drawPalletRackDetails(context, bays, bay, half, length), true);
+        context.withDetail(
+            'rack-uprights',
+            () => drawPalletRackDetails(context, bays, bay, half, length, levels),
+            true,
+        );
         for (const level of levels) {
             for (const z of level > 0 ? [-half, half] : [])
                 mesh.box('signOrange', [-length / 2, level - 0.12, z - 0.03], [length / 2, level, z + 0.03]);
@@ -1088,19 +1107,22 @@ const drawCafeCounterDetails = (
     half: number,
     case0: number,
     machine: number,
+    bistro: boolean,
 ): void => {
     const { mesh } = context;
-    mesh.box('glass', [case0 + 0.02, 1.105, -0.28], [case0 + 0.98, 1.108, 0.28]);
-    for (let pastry = 0; pastry < 6; pastry++) {
-        const level = pastry < 3 ? 0.98 : 1.108;
-        mesh.cylinder('plasticWhite', [case0 + 0.12 + (pastry % 3) * 0.3, 0], 0.08, [level, level + 0.008], {
-            segments: 10,
-        });
+    if (!bistro) {
+        mesh.box('glass', [case0 + 0.02, 1.105, -0.28], [case0 + 0.98, 1.108, 0.28]);
+        for (let pastry = 0; pastry < 6; pastry++) {
+            const level = pastry < 3 ? 0.98 : 1.108;
+            mesh.cylinder('plasticWhite', [case0 + 0.12 + (pastry % 3) * 0.3, 0], 0.08, [level, level + 0.008], {
+                segments: 10,
+            });
+        }
+        for (const x of [case0 + 0.2, case0 + 0.5, case0 + 0.8])
+            mesh.box('plasticWhite', [x - 0.03, 0.98, 0.26], [x + 0.03, 1.02, 0.262]);
     }
     for (const x of [case0 + 0.01, case0 + 0.99])
         for (const z of [-0.29, 0.29]) mesh.box('chrome', [x - 0.01, 0.98, z - 0.01], [x + 0.01, 1.35, z + 0.01]);
-    for (const x of [case0 + 0.2, case0 + 0.5, case0 + 0.8])
-        mesh.box('plasticWhite', [x - 0.03, 0.98, 0.26], [x + 0.03, 1.02, 0.262]);
     for (const x of [machine - 0.15, machine + 0.15]) {
         mesh.tube('metalDark', [x, 1.1, 0.2], [x, 1.1, 0.34], 0.012, 5);
         mesh.tube('rubber', [x, 1.1, 0.3], [x, 1.1, 0.4], 0.015, 5);
@@ -1141,8 +1163,23 @@ const drawCafeCounterDetails = (
     for (const x of [-half + 0.1, 0, half - 0.1]) mesh.tube('chrome', [x, 0.15, 0.35], [x, 0.15, 0.4], 0.012, 4);
 };
 
-/** A café counter: a glass case of pastries under plastic, a coffee machine, a till, a menu board nobody wrote. */
-export const addCafeCounter = (context: ChunkContext, placement: PropPlacement, length = 3): void =>
+/** The roller grill of a hot-dog bistro under its glass case: sausages turning on six rollers, a bun warmer beside them. */
+const drawRollerGrill = (context: ChunkContext, case0: number): void => {
+    const { mesh, random } = context;
+    mesh.box('metalDark', [case0 + 0.02, 1.0, -0.26], [case0 + 0.98, 1.05, 0.26]);
+    for (let roller = 0; roller < 6; roller++) {
+        const x = case0 + 0.12 + roller * 0.15;
+        mesh.tube('chrome', [x, 1.075, -0.24], [x, 1.075, 0.24], 0.022, 6);
+        if (random.chance(0.7)) mesh.tube('roomSetClay', [x + 0.075, 1.1, -0.2], [x + 0.075, 1.1, 0.2], 0.025, 6, true);
+    }
+    mesh.box('signOrange', [case0 + 0.04, 1.3, -0.26], [case0 + 0.96, 1.315, 0.26]);
+};
+
+/**
+ * A café counter along x, its back at -z: a glass case of pastries under plastic, a coffee machine, a till, a
+ * menu board nobody wrote. A `bistro` has a roller grill of sausages in the case instead, as at a store's exit.
+ */
+export const addCafeCounter = (context: ChunkContext, placement: PropPlacement, length = 3, bistro = false): void =>
     context.withFrame(placement, () => {
         const { mesh, random } = context;
         const half = length / 2;
@@ -1161,18 +1198,20 @@ export const addCafeCounter = (context: ChunkContext, placement: PropPlacement, 
         mesh.box('glass', [case0, 0.98, -0.3], [case0 + 1.0, 1.35, 0.3]);
         mesh.box('chrome', [case0, 0.98, -0.3], [case0 + 1.0, 1.0, 0.3]);
         mesh.box('chrome', [case0, 1.35, -0.3], [case0 + 1.0, 1.37, 0.3]);
-        for (let pastry = 0; pastry < 6; pastry++)
-            if (random.chance(0.65))
-                mesh.sphere(
-                    random.pick(['roomSetClay', 'plasticBeige', 'plasticWhite'] as const),
-                    [
-                        case0 + 0.12 + (pastry % 3) * 0.3,
-                        1.04 + Math.floor(pastry / 3) * 0.14,
-                        random.range(-0.15, 0.15),
-                    ],
-                    0.06,
-                    6,
-                );
+        if (bistro) drawRollerGrill(context, case0);
+        else
+            for (let pastry = 0; pastry < 6; pastry++)
+                if (random.chance(0.65))
+                    mesh.sphere(
+                        random.pick(['roomSetClay', 'plasticBeige', 'plasticWhite'] as const),
+                        [
+                            case0 + 0.12 + (pastry % 3) * 0.3,
+                            1.04 + Math.floor(pastry / 3) * 0.14,
+                            random.range(-0.15, 0.15),
+                        ],
+                        0.06,
+                        6,
+                    );
         const machine = half - 0.5;
         mesh.roundedBox('chrome', [machine - 0.3, 0.98, -0.3], [machine + 0.3, 1.4, 0.1], 0.03, 1);
         mesh.box('metalDark', [machine - 0.2, 1.0, 0.1], [machine - 0.1, 1.2, 0.2]);
@@ -1186,7 +1225,11 @@ export const addCafeCounter = (context: ChunkContext, placement: PropPlacement, 
                 [-half + 0.6, 2.35 - line * 0.14, -0.349],
                 [-half + 0.6 + random.range(0.4, 1.2), 2.37 - line * 0.14, -0.347],
             );
-        context.withDetail('cafe-counter', () => drawCafeCounterDetails(context, length, half, case0, machine), true);
+        context.withDetail(
+            'cafe-counter',
+            () => drawCafeCounterDetails(context, length, half, case0, machine, bistro),
+            true,
+        );
         mesh.tube('metalDark', [-half + 0.5, 2.5, -0.36], [-half + 0.5, context.ceilingHeight, -0.36], 0.008, 3);
         mesh.tube('metalDark', [half - 0.5, 2.5, -0.36], [half - 0.5, context.ceilingHeight, -0.36], 0.008, 3);
         context.addSurface({ x0: -0.5, z0: -0.3, x1: -0.1, z1: 0.3 }, 0.98, 'counter');
@@ -1384,4 +1427,180 @@ export const addGlasswareUnit = (context: ChunkContext, placement: PropPlacement
         }
         context.withDetail('glassware-unit', () => drawGlasswareUnitDetails(context, half));
         context.addBoxCollider({ x0: -half, z0: -0.2, x1: half, z1: 0.22 });
+    });
+
+/** Which bars of a seven-segment numeral burn for each digit, as top, upper right, lower right, bottom, lower left, upper left, middle. */
+const numeralBars = [
+    '1111110',
+    '0110000',
+    '1101101',
+    '1111001',
+    '0110011',
+    '1011011',
+    '1011111',
+    '1110000',
+    '1111111',
+    '1111011',
+] as const;
+
+/**
+ * A number in dark bars on a plate whose face lies in the plane `z`, read from +z with its left edge at `x`,
+ * its digits `height` tall and their lowest bar at `bottom`.
+ */
+const drawNumber = (
+    context: ChunkContext,
+    value: number,
+    z: number,
+    x: number,
+    bottom: number,
+    height: number,
+): void => {
+    const { mesh } = context;
+    const [width, bar] = [height * 0.55, height * 0.1];
+    String(value)
+        .split('')
+        .forEach((digit, place) => {
+            const left = x + place * (width + bar * 2);
+            const bars = numeralBars[Number(digit)];
+            const span = (from: number, to: number, y0: number, y1: number) =>
+                mesh.box('darkPaint', [left + from, bottom + y0, z], [left + to, bottom + y1, z + 0.004]);
+            if (bars[0] === '1') span(0, width, height - bar, height);
+            if (bars[3] === '1') span(0, width, 0, bar);
+            if (bars[6] === '1') span(0, width, height / 2 - bar / 2, height / 2 + bar / 2);
+            if (bars[5] === '1') span(0, bar, height / 2, height);
+            if (bars[1] === '1') span(width - bar, width, height / 2, height);
+            if (bars[4] === '1') span(0, bar, 0, height / 2);
+            if (bars[2] === '1') span(width - bar, width, 0, height / 2);
+        });
+};
+
+/** How wide `value` reads at digits `height` tall. */
+const numberWidth = (value: number, height: number): number => {
+    const digits = String(value).length;
+    return digits * height * 0.55 + (digits - 1) * height * 0.2;
+};
+
+/**
+ * The head of a rack aisle, its racking `width` across x and facing +z out into the cross aisle: a yellow and
+ * black guard post at each corner of the racking, and an aisle number on a board hung over it.
+ */
+export const addAisleEnd = (context: ChunkContext, placement: PropPlacement, aisle: number, width: number): void =>
+    context.withFrame(placement, () => {
+        const { mesh, ceilingHeight } = context;
+        const half = width / 2;
+        for (const x of [-half, half]) {
+            mesh.cylinder('paintYellow', [x, 0], 0.07, [0, 1.0], { segments: 8 });
+            for (const y of [0.25, 0.55]) mesh.cylinder('darkPaint', [x, 0], 0.073, [y, y + 0.12], { segments: 8 });
+            context.addCircleCollider([x, 0], 0.08);
+        }
+        const [bottom, top] = [3.1, 3.8];
+        mesh.box('plasticWhite', [-half, bottom, -0.02], [half, top, 0.02]);
+        mesh.box('metalDark', [-half, top - 0.03, -0.025], [half, top, 0.025]);
+        for (const x of [-half + 0.1, half - 0.1]) mesh.tube('metalDark', [x, top, 0], [x, ceilingHeight, 0], 0.006, 3);
+        const height = 0.46;
+        drawNumber(context, aisle, 0.02, -numberWidth(aisle, height) / 2, bottom + 0.12, height);
+    });
+
+/**
+ * A restaurant's serving line along x, the kitchen behind it at -z and the queue at +z: a tray slide on
+ * brackets, hot dishes in steel pans under a glass guard and a heat lamp, a stack of trays at its start, cutlery
+ * and a till at its end.
+ */
+export const addTrayLine = (context: ChunkContext, placement: PropPlacement, length = 5): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const half = length / 2;
+        mesh.box('metalPaint', [-half, 0, -0.45], [half, 0.86, 0.3], ['bottom']);
+        mesh.box('chrome', [-half - 0.02, 0.86, -0.5], [half + 0.02, 0.89, 0.34]);
+        mesh.box('chrome', [-half, 0.8, 0.3], [half, 0.83, 0.74]);
+        for (const x of [-half + 0.1, 0, half - 0.1]) mesh.box('chrome', [x - 0.015, 0.7, 0.3], [x + 0.015, 0.8, 0.74]);
+        const sections = Math.max(2, Math.floor((length - 1.6) / 0.9));
+        const pans = (length - 1.6) / sections;
+        for (let section = 0; section < sections; section++) {
+            const x = -half + 0.7 + section * pans;
+            mesh.box('metalDark', [x + 0.04, 0.89, -0.3], [x + pans - 0.04, 0.925, 0.2]);
+            if (random.chance(0.75))
+                mesh.box(
+                    random.pick([
+                        'roomSetClay',
+                        'plasticBeige',
+                        'roomSetSage',
+                        'plasticWhite',
+                        'roomSetMustard',
+                    ] as const),
+                    [x + 0.08, 0.925, -0.26],
+                    [x + pans - 0.08, 0.95, 0.16],
+                );
+            mesh.orientedBox('glass', [x + pans / 2, 1.3, 0.2], [pans - 0.06, 0.34, 0.01], [-0.45, 0, 0]);
+        }
+        for (const x of [-half + 0.7, half - 0.9]) mesh.tube('chrome', [x, 0.89, 0.22], [x, 1.46, 0.22], 0.012, 5);
+        mesh.box('metalDark', [-half + 0.7, 1.62, -0.35], [half - 0.9, 1.7, 0.25]);
+        mesh.box('signOrange', [-half + 0.8, 1.6, -0.2], [half - 1.0, 1.62, 0.15]);
+        for (const x of [-half + 0.75, half - 0.95])
+            mesh.tube('metalDark', [x, 1.7, -0.3], [x, context.ceilingHeight, -0.3], 0.008, 3);
+        const trays = random.integer(4, 12);
+        for (let tray = 0; tray < trays; tray++)
+            mesh.box(
+                'plasticBeige',
+                [-half + 0.12, 0.83 + tray * 0.026, 0.38],
+                [-half + 0.52, 0.855 + tray * 0.026, 0.7],
+            );
+        mesh.box('chrome', [half - 0.7, 0.89, 0.0], [half - 0.2, 0.97, 0.25]);
+        mesh.box('metalDark', [half - 0.55, 0.89, -0.25], [half - 0.15, 1.05, -0.05]);
+        mesh.box('screen', [half - 0.52, 1.0, -0.06], [half - 0.18, 1.04, -0.055]);
+        mesh.box('roomSetNavy', [-half + 0.4, 2.0, -0.47], [half - 0.4, 2.55, -0.45]);
+        for (let line = 0; line < 4; line++)
+            mesh.box(
+                'plasticWhite',
+                [-half + 0.6, 2.4 - line * 0.12, -0.449],
+                [-half + 0.6 + random.range(0.5, 1.6), 2.42 - line * 0.12, -0.447],
+            );
+        context.addSurface({ x0: -half + 0.1, z0: 0.3, x1: half - 0.1, z1: 0.74 }, 0.83, 'counter');
+        context.addBoxCollider({ x0: -half, z0: -0.5, x1: half, z1: 0.76 });
+    });
+
+/** A shopping trolley left where it was let go: a wire basket on a frame and four little wheels, its handle at -z. */
+export const addTrolley = (context: ChunkContext, placement: PropPlacement, loaded = true): void =>
+    context.withFrame(placement, () => {
+        drawTrolley(context, 0, 0, loaded);
+        context.addBoxCollider({ x0: -0.3, z0: -0.5, x1: 0.3, z1: 0.38 });
+    });
+
+/** One trolley, nested `shift` metres along z and `lift` up, with its handle only where `handle` is set. */
+const drawTrolley = (context: ChunkContext, shift: number, lift: number, loaded: boolean, handle = true): void => {
+    const { mesh, random } = context;
+    mesh.box('chrome', [-0.28, 0.14 + lift, -0.4 + shift], [0.28, 0.17 + lift, 0.35 + shift]);
+    for (const x of [-0.24, 0.24])
+        for (const z of [-0.34, 0.3])
+            mesh.cylinder('rubber', [x, z + shift], 0.04, [0.02 + lift, 0.12 + lift], { segments: 6 });
+    mesh.orientedBox('chrome', [0, 0.6 + lift, shift], [0.56, 0.4, 0.74], [0, 0, 0], 0.01);
+    if (!handle) return;
+
+    mesh.box('signOrange', [-0.3, 0.8 + lift, -0.42 + shift], [0.3, 0.84 + lift, -0.38 + shift]);
+    mesh.tube('chrome', [-0.28, 0.8 + lift, -0.4 + shift], [-0.28, 1.0 + lift, -0.5 + shift], 0.012, 4);
+    mesh.tube('chrome', [0.28, 0.8 + lift, -0.4 + shift], [0.28, 1.0 + lift, -0.5 + shift], 0.012, 4);
+    mesh.tube('chrome', [-0.28, 1.0 + lift, -0.5 + shift], [0.28, 1.0 + lift, -0.5 + shift], 0.012, 4);
+    if (loaded && random.chance(0.3))
+        mesh.orientedBox('cardboard', [0, 0.5 + lift, 0.05 + shift], [0.4, 0.2, 0.5], [0, random.range(-0.4, 0.4), 0]);
+};
+
+/**
+ * A bay of shopping trolleys, nested in one long file, `count` of them: the one at the front shows its
+ * handle and the rest only their baskets, each a hand's breadth further up the slope of the line. The bay
+ * lies along z, open at -z, its footprint 0.9 wide and `0.6 + count * 0.2` long.
+ */
+export const addTrolleyBay = (context: ChunkContext, placement: PropPlacement, count: number): void =>
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        const length = 0.6 + count * 0.2;
+        for (const x of [-0.42, 0.42]) {
+            mesh.tube('chrome', [x, 0.95, -0.2], [x, 0.95, length - 0.2], 0.013, 4);
+            mesh.tube('chrome', [x, 0.5, -0.2], [x, 0.5, length - 0.2], 0.013, 4);
+            for (const z of [-0.2, length - 0.2])
+                mesh.box('chrome', [x - 0.015, 0, z - 0.015], [x + 0.015, 0.95, z + 0.015]);
+        }
+        mesh.box('chrome', [-0.42, 0.93, length - 0.22], [0.42, 0.97, length - 0.18]);
+        for (let trolley = count - 1; trolley >= 0; trolley--)
+            drawTrolley(context, 0.15 + trolley * 0.2, trolley * 0.012, false, trolley === 0);
+        context.addBoxCollider({ x0: -0.45, z0: -0.25, x1: 0.45, z1: length - 0.15 });
     });

@@ -2,6 +2,7 @@ import type { ChunkContext } from '../../construction/ChunkContext';
 import { letDaylightIn } from '../../construction/elements/backlit';
 import { addPlainChair } from '../../construction/elements/surreal';
 import { addShelving } from '../../construction/props/basementProps';
+import { addBed } from '../../construction/props/grandProps';
 import { addFootstool, addIronBed, addSofa, addWardrobe } from '../../construction/props/homeProps';
 import { addMailTrolley } from '../../construction/props/officeProps';
 import { addRockingHorse, addTricycle } from '../../construction/props/sculptureProps';
@@ -21,6 +22,8 @@ import {
     addShowroomPendant,
     addTextileBolts,
     addToyShelf,
+    addTrayLine,
+    addTrolleyBay,
 } from '../../construction/props/storeProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { rectAround, rectOf } from '../../shared/rect';
@@ -33,6 +36,7 @@ import {
     axisFrame,
     ceilingLightGrid,
     claimAgainstRoomWall,
+    footprintOf,
     nudged,
     preferredAxis,
     randomTurns,
@@ -256,44 +260,88 @@ const childrensDepartment: Archetype = {
     },
 };
 
-/** The canteen at the end of the way through: a counter, tables with chairs not put up, trays, glass to the car park. */
+/** A table of the restaurant: an oblong top on two trestles, four chairs not put up, a tray and a cup left on it. */
+const addRestaurantTable = (context: ChunkContext, frame: AxisFrame, centre: Vec2): void => {
+    const { random, mesh } = context;
+    const [length, width, high] = [1.4, 0.8, 0.74];
+    const turns = frame.axis === 'x' ? 0 : 1;
+    context.withFrame({ position: centre, turns }, () => {
+        mesh.roundedBox(
+            random.pick(['birch', 'woodPanel', 'plasticWhite', 'storePine'] as const),
+            [-length / 2, high - 0.03, -width / 2],
+            [length / 2, high, width / 2],
+            0.01,
+            1,
+        );
+        for (const x of [-length / 2 + 0.1, length / 2 - 0.1])
+            mesh.box('chrome', [x - 0.025, 0, -width / 2 + 0.05], [x + 0.025, high - 0.03, width / 2 - 0.05]);
+        context.addBoxCollider({ x0: -length / 2, z0: -width / 2, x1: length / 2, z1: width / 2 });
+        context.addSurface(
+            rectOf(-length / 2 + 0.1, -width / 2 + 0.1, length / 2 - 0.1, width / 2 - 0.1),
+            high,
+            'table',
+        );
+        if (random.chance(0.3)) {
+            mesh.box('plasticBeige', [-0.3, high, -0.18], [0.1, high + 0.02, 0.18]);
+            mesh.cylinder('plasticWhite', [0.2, 0.05], 0.04, [high, high + 0.08], { topRadius: 0.05, segments: 6 });
+        }
+    });
+    for (const side of [-1, 1])
+        for (const slot of [-0.35, 0.35]) {
+            if (random.chance(0.15)) continue;
+
+            const offset = frame.axis === 'x' ? [slot, side * 0.62] : [side * 0.62, slot];
+            addPlainChair(
+                context,
+                {
+                    position: [centre[0] + offset[0], centre[1] + offset[1]],
+                    turns: frame.facingAcross(side > 0 ? -1 : 1),
+                    pose: { yaw: random.range(-0.25, 0.25) },
+                },
+                random.pick(['birch', 'teak'] as const),
+            );
+        }
+};
+
+/**
+ * The restaurant above the showrooms, set out as a works canteen is: a serving line of hot dishes along a
+ * wall with its tray slide and queue, and rows of oblong tables for four on the open floor, a trolley of trays
+ * to be cleared standing by.
+ */
 const cafeCanteen: Archetype = {
     zone: 'furnitureStore',
-    label: 'Canteen',
+    label: 'Restaurant',
     weight: 1.6,
     build: (context) => {
         const { random, size } = context;
         const frame = axisFrame(preferredAxis(context));
         letStoreDay(context, 0.8, 'wall');
         const walls = solidSides(context);
+        const queueDepth = 3.2;
         for (const side of random.shuffle(walls).slice(0, 1)) {
-            const counter = hug(context, side, [3.4, 0.9], 0.45, random.range(-2.5, 2.5));
-            if (counter) addCafeCounter(context, counter, 3.2);
+            const length = random.pick([4.6, 5.6, 6.4]);
+            const line = hug(context, side, [length, 1.5], 0.45, random.range(-2, 2));
+            if (!line) continue;
+
+            addTrayLine(context, line, length);
+            // The queue's floor stays clear all the way to the line's ends.
+            const [x, z] = line.position;
+            const reach = length / 2 + 0.4;
+            const strip = {
+                n: rectOf(x - reach, 0, x + reach, queueDepth),
+                s: rectOf(x - reach, size - queueDepth, x + reach, size),
+                w: rectOf(0, z - reach, queueDepth, z + reach),
+                e: rectOf(size - queueDepth, z - reach, size, z + reach),
+            }[side];
+            context.placement.reserve(strip);
         }
-        for (let x = 2.4; x < size - 1.8; x += 2.9)
-            for (let z = 4; z < size - 1.8; z += 2.9) {
-                if (random.chance(0.25) || !context.placement.claim(rectAround([x, z], 1.2))) continue;
+        const pitch = random.pick([2.6, 2.8]);
+        for (let along = 2.6; along < size - 1.6; along += pitch)
+            for (let across = 3.2; across < size - 2; across += 2.6) {
+                if (random.chance(0.2)) continue;
 
-                const top = random.pick(['birch', 'woodPanel', 'plasticWhite', 'storePine'] as const);
-                const radius = random.range(0.35, 0.45);
-                context.mesh.cylinder(top, [x, z], radius, [0.72, 0.75], { segments: 14 });
-                context.mesh.cylinder('chrome', [x, z], 0.03, [0, 0.72], { segments: 6 });
-                context.mesh.cylinder('chrome', [x, z], 0.18, [0, 0.015], { segments: 8 });
-                context.addCircleCollider([x, z], radius);
-                context.addSurface(rectOf(x - 0.25, z - 0.25, x + 0.25, z + 0.25), 0.75, 'table');
-                for (const sign of [-1, 1]) {
-                    if (random.chance(0.25)) continue;
-
-                    addPlainChair(
-                        context,
-                        {
-                            position: [x + sign * random.range(0.55, 0.8), z + random.range(-0.15, 0.15)],
-                            turns: sign > 0 ? 3 : 1,
-                            pose: { yaw: random.range(-0.3, 0.3) },
-                        },
-                        random.pick(['birch', 'teak'] as const),
-                    );
-                }
+                const centre = frame.point(along, across);
+                if (context.placement.claim(rectAround(centre, 0.95))) addRestaurantTable(context, frame, centre);
             }
         for (const spot of [
             [2, 2],
@@ -357,7 +405,7 @@ const returnsHall: Archetype = {
     },
 };
 
-/** Mattresses stacked to the rafters on pallets, ladders against them, ticking in every blue and grey. */
+/** Beds made up along the walls to lie on, and behind them mattresses stacked to the rafters on pallets, ladders against them, ticking in every blue and grey. */
 const mattressHall: Archetype = {
     zone: 'furnitureStore',
     label: 'Mattress hall',
@@ -367,7 +415,18 @@ const mattressHall: Archetype = {
         context.raiseCeiling(8);
         const frame = axisFrame(preferredAxis(context));
         letStoreDay(context, 0.3, 'clerestory');
-        for (const across of [3.4, 8, 12.6])
+        // The beds to lie on, made up in a row along each wall as a store tries them: the way a shopper tests one.
+        const cover = random.pick(['quilt', 'linen', 'sofaOat', 'fabric', 'sofaGrey'] as const);
+        for (const across of [1.8, size - 1.8])
+            for (let along = 2.3; along < size - 1.5; along += 3.4) {
+                if (random.chance(0.12)) continue;
+
+                const base: PropPlacement = { position: frame.point(along, across), turns: frame.facingAlong(1) };
+                if (context.placement.claim(footprintOf(base, [1.7, 2.25])))
+                    addBed(context, nudged(random, base, 0.05), cover);
+            }
+        // Stock stacked behind them, the stacks the beds were chosen from.
+        for (const across of [5.4, 8, 10.6])
             for (const along of [3, 7, 11]) {
                 if (random.chance(0.2)) continue;
 
@@ -382,7 +441,11 @@ const mattressHall: Archetype = {
     },
 };
 
-/** The market hall: bins of cutlery, mugs and candles in rows under a hanging sign, glass shelves along the walls. */
+/**
+ * The market hall, laid out as a shop of small goods is: a double-sided gondola of shelving down the middle of
+ * each half, bins of cutlery, mugs and candles in rows between them under a hanging sign, glass shelves along
+ * the walls.
+ */
 const marketHall: Archetype = {
     zone: 'furnitureStore',
     label: 'Market hall',
@@ -391,7 +454,18 @@ const marketHall: Archetype = {
         const { random, size } = context;
         const frame = axisFrame(preferredAxis(context));
         letStoreDay(context, 0.55, random.pick(['clerestory', 'ribbon'] as const));
-        for (const across of [3.6, 6.4, 9.6, 12.4]) {
+        // A gondola is two runs of shelving back to back, a little under head height so a shopper sees over it.
+        const gondola = random.pick([3.8, 12.2]);
+        for (let along = 2.2; along < size - 1.2; along += 2.4)
+            for (const facing of [1, -1] as const) {
+                const placement: PropPlacement = {
+                    position: frame.point(along, gondola + facing * 0.27),
+                    turns: frame.facingAcross(facing),
+                };
+                if (context.placement.claim(footprintOf(placement, [2.4, 0.5])))
+                    addShelving(context, placement, 2.4, 1.6);
+            }
+        for (const across of [7.2, 8.8, gondola < 8 ? 11.4 : 4.6]) {
             for (let along = 2.4; along < size - 1.6; along += 1.5) {
                 if (random.chance(0.25)) continue;
 
@@ -413,6 +487,54 @@ const marketHall: Archetype = {
         for (let along = 2; along < size - 1; along += 2.8)
             addFloorArrow(context, frame.point(along, size / 2), headingAlong(frame, 1));
         storeLights(context, frame);
+    },
+};
+
+/**
+ * The way out of the store: a hot-dog bistro at a wall with its queue posts, tall tables to stand at, trolley
+ * bays nested with trolleys, a bin of bags, a glass front and arrows leading on to the doors.
+ */
+const exitBistro: Archetype = {
+    zone: 'furnitureStore',
+    label: 'Bistro and trolley bay',
+    weight: 1.1,
+    build: (context) => {
+        const { random, size, mesh } = context;
+        const frame = axisFrame(preferredAxis(context));
+        letStoreDay(context, 0.9, 'wall');
+        const [counterSide] = random.shuffle(solidSides(context));
+        if (counterSide) {
+            const counter = hug(context, counterSide, [3.6, 0.9], 0.45, random.range(-2.5, 2.5));
+            if (counter) addCafeCounter(context, counter, 3.4, true);
+        }
+        // Tall round tables, chest high, with no chairs: nobody stays long.
+        for (let across = 3; across < size - 2; across += 2.4)
+            for (let along = 3.4; along < size - 2; along += 2.4) {
+                if (random.chance(0.45)) continue;
+
+                const [x, z] = frame.point(along, across);
+                if (!context.placement.claim(rectAround([x, z], 0.45))) continue;
+
+                mesh.cylinder(random.pick(['birch', 'plasticWhite', 'laminate'] as const), [x, z], 0.3, [1.02, 1.06], {
+                    segments: 12,
+                });
+                mesh.cylinder('chrome', [x, z], 0.03, [0, 1.02], { segments: 6 });
+                mesh.cylinder('chrome', [x, z], 0.2, [0, 0.015], { segments: 8 });
+                context.addCircleCollider([x, z], 0.3);
+                context.addSurface(rectOf(x - 0.2, z - 0.2, x + 0.2, z + 0.2), 1.06, 'table');
+            }
+        // Trolley bays along the walls the counter does not stand on, each a file of nested trolleys.
+        for (const side of solidSides(context)
+            .filter((wall) => wall !== counterSide)
+            .slice(0, 2)) {
+            const count = random.integer(4, 12);
+            const bay = hug(context, side, [0.9, 0.6 + count * 0.2], 0.3, random.range(-3.5, 3.5));
+            if (bay) addTrolleyBay(context, bay, count);
+        }
+        for (let along = 2; along < size - 1; along += 2.8)
+            addFloorArrow(context, frame.point(along, size / 2), headingAlong(frame, 1));
+        addHangingSign(context, frame.point(8, size / 2), frame.axis === 'x' ? 'z' : 'x', 2.6, 3.1);
+        storeLights(context, frame, 0.15);
     },
 };
 
@@ -464,5 +586,6 @@ export const furnitureStoreHallArchetypes = {
     returnsHall,
     mattressHall,
     marketHall,
+    exitBistro,
     dreamShowroom,
 } satisfies Record<string, Archetype>;
