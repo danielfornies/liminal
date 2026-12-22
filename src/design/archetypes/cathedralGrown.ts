@@ -172,6 +172,7 @@ const stoneForest: Archetype = {
     label: 'Forest of stone',
     weight: 2,
     takesStairs: false,
+    holdsOddities: false,
     worksWalls: true,
     build: (context) => {
         const { random, size, mesh } = context;

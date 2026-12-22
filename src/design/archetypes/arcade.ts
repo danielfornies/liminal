@@ -339,7 +339,7 @@ const boothPlan: PlanStyle = {
     roomDepth: 4.5,
     hall: 0.05,
     door: { width: 1, height: 2.2 },
-    locked: 0.25,
+    locked: 0.1,
     connecting: 0.1,
 };
 
@@ -558,7 +558,7 @@ const boothHall: Archetype = {
         const { random } = context;
         const { frame, along, across, rect } = placeHall(context, [7, 10]);
         const plan = layFloorPlan(context, boothPlan, { halls: [rect] });
-        buildFloorPlan(context, plan, { leaf: 'metalPaint', casing: 'metalDark', leafOpen: 0.85 });
+        buildFloorPlan(context, plan, { leaf: 'metal', casing: 'metalDark', leafOpen: 0.85 });
         const [a0, a1] = along;
         const [c0, c1] = across;
         // Rows of cabinets two metres deep, 3.6 apart, an aisle at least 1.6 wide between the outer ones and the walls.

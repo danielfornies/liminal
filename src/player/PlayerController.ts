@@ -11,8 +11,8 @@ import { WetFeet } from './WetFeet';
 import { holdOfWater, sinkingSpeed, wadingAcceleration, wadingPace, wadingSurge } from './wading';
 
 const movement = {
-    walkSpeed: 1.55,
-    runSpeed: 2.2,
+    walkSpeed: 1.45,
+    runSpeed: 2.05,
     radius: 0.3,
     lookRadiansPerPixel: 0.0022,
     pitchLimit: 1.45,

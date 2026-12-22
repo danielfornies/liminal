@@ -47,6 +47,7 @@ const rotunda: Archetype = {
     label: 'Rotunda',
     weight: 2,
     takesStairs: false,
+    holdsOddities: false,
     build: (context) => {
         const { random, size } = context;
         context.raiseCeiling(random.pick([9, 10]));

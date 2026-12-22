@@ -128,7 +128,8 @@ the walk is, and how many families it holds, belong to the edition of the rules 
 (`journeyEditions`), so a world already played keeps its own:
 
 - **The band.** It sets off roughly the way the bedroom door faces, winds from side to side and swells and
-  narrows as it goes. Round the bedroom it opens as a disc. In a dream that starts in the baths the disc
+  narrows as it goes. Round the bedroom it opens as a disc, and from edition 6 on that disc lies almost wholly
+  ahead of the bedroom door (`aheadOfTheBedroom`), so the first rooms lead somewhere. In a dream that starts in the baths the disc
   holds the spa and its back-of-house. In any other, the bedroom door opens straight into the dream's own
   first places. Every edge
   where it meets the world beyond is walled, so the world goes on past its walls (outdoors you see it over
@@ -153,12 +154,18 @@ the walk is, and how many families it holds, belong to the edition of the rules 
   - The title card chooses steps from a gallery (`ui/DreamGallery.ts`): every place in `stepZones`, kin
     together, then its rooms (`roomsOf`), each pictured by a photograph in `public/thumbnails/`.
 - **Dead ends.** Off the band's sides hang blind ways, a few rooms deep. They sometimes turn once and
-  sometimes end in a chamber of four rooms. Each opens onto the band by one narrow door, always hung and
+  sometimes end in a chamber of four rooms. **From edition 6 on they are one or two rooms deep, fewer
+  and never plain** (`shortBlindWays`): most end in one of their zone's surreal rooms, where it has any
+  (`wondrousOdds` in `archetypes/index.ts`). Each opens onto the band by one narrow door, always hung and
   always shut: a plain steel door indoors, a gate in the open, easy to pass by on the way on. A dead end is
   one wing of the theme behind its door, on one floor or on the open ground, with no wall inside it. Its last
   room is built from its zone's rarer rooms (the rarer, the likelier) that leave floor for something strange
   (`holdsOddities`), and always holds an oddity, two where they fit. Half the
   time it is a glimpse of a theme from further on, or, past the last family, the white-tiled dream.
+- **No dead ends by accident.** Planning looks for pockets, a few rooms of the band behind a single way in
+  (`world/pockets.ts`). It opens a second way out of each, on the level and as far along the band as it can, or
+  walls off a small one that can have none (`openPockets` in `WorldLayout`, `journeyConfig.pockets`). A few are
+  left where neither can be done, most of them by the ways over the clouds.
 - **Lines over the clouds.** From edition 5 on, the ways above the clouds and hell on earth are no maze
   (`skyLines.ts`, `skyLine` in `world/WorldLayout.ts`):
   - Each room opens on the neighbour that leads furthest on and on the one that leads furthest back, or on one
@@ -283,7 +290,18 @@ one of three ways:
 - **Sinking** into the floor through a slot in the sill, only where the world frays
   (`doorConfig.sinkOdds`), and never over a basement or a pit that would show it.
 
-Sliding and sinking leaves have flush pulls, and they roll or grind instead of creaking. Doors start shut, ajar
+Sliding and sinking leaves have flush pulls, and they roll or grind instead of creaking.
+
+**A door is worked by its handle.** The knob turns, the lever dips, the ring lifts or the bar gives, and only
+then does the latch let the leaf go. It moves off briskly and drifts to its stop, or gathers way and is slowed
+into its frame. The pace, the handle's travel and the rattle are in `doorMotion` (`world/DoorSystem.ts`).
+
+**A door that will not open says so.** Tried, its handle turns twice, its leaf jolts against the latch and it
+rattles, and from then on the prompt says it is locked. A door is `sealed` where nothing lies behind it: a
+locked room of a floor plan, a gallery's painted doors, an alley's back doors. Keep these few, since a locked
+door reads as a way on: the odds of a locked room are at most 0.12 (`locked` in each `PlanStyle`).
+
+Doors start shut, ajar
 or open. A leaf stops for anyone standing in its way, and you cannot walk through a shut one. Every door you
 move is kept in the save. The code behind each part:
 

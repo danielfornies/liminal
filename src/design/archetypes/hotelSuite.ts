@@ -241,7 +241,7 @@ const grandSuite: Archetype = {
     build: (context) => {
         const { random } = context;
         const plan = layFloorPlan(context, suitePlan);
-        buildFloorPlan(context, plan, { leaf: 'woodPanel', casing: 'doorFrame', leafOpen: 0 });
+        buildFloorPlan(context, plan, { leaf: 'panel', casing: 'doorFrame', leafOpen: 0 });
         layRunners(context, plan);
         lightPlan(context, plan, {
             spacing: 4,

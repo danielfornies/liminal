@@ -466,7 +466,7 @@ const plantRooms: PlanStyle = {
     roomDepth: 5,
     hall: 0.04,
     door: { width: 1.2, height: 2.1 },
-    locked: 0.3,
+    locked: 0.1,
     connecting: 0.1,
 };
 
@@ -597,7 +597,7 @@ const serviceDeck: Archetype = {
         const plan = layFloorPlan(context, plantRooms, { halls: [rect] });
         buildFloorPlan(context, plan, {
             finish: { lower: 'garageConcrete', upper: 'garageConcrete', wainscotHeight: 1.2 },
-            leaf: 'metalPaint',
+            leaf: 'metal',
             casing: 'metalDark',
             leafOpen: 0.7,
         });

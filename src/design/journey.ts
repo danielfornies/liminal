@@ -26,8 +26,6 @@ export const journeyConfig = {
     meander: { amplitude: 6, wavelength: 26, straightFor: 8 },
     /** Half the band's width: swelling and narrowing along it, never below `least`. */
     halfWidth: { base: 4.2, swing: 1.8, wavelength: 13, least: 2.6 },
-    /** The band opens round the bedroom as a disc this wide: the spa and its back-of-house, in a dream that starts in the baths. */
-    startRadius: 6,
     /** Half the stretch over which one step of a custom dream gives way to the next: short, so each step holds most of its own. */
     stepBlend: 1.5,
     /** Family borders wander this far either way, so they run in fingers rather than straight across. */
@@ -36,20 +34,11 @@ export const journeyConfig = {
     leaksAnywhere: ['poolrooms'] as readonly ZoneId[],
     /** Walls across the band's run, between rooms one after the other on the way, are this much rarer. */
     forwardWalls: 0.5,
-    deadEnds: {
-        /** One every this many chunks along the band, give or take, on either side. */
-        spacing: 7,
-        /** None this close to the bedroom, nor this close to the far end. */
-        from: 9,
-        before: 5,
-        /** How many rooms deep the blind way runs before any chamber at its end. */
-        reach: [2, 5] as [number, number],
-        /** Odds that it turns once on its way, and that it ends in a chamber of four rooms. */
-        turnChance: 0.3,
-        chamberChance: 0.55,
-        /** Odds that its last room is a glimpse of what lies further on, in a theme from up ahead. */
-        glimpseChance: 0.5,
-    },
+    /**
+     * How many times planning looks for pockets of rooms with one way in, as opening one may leave another, and
+     * the most rooms of a pocket it walls off where no second way can be opened.
+     */
+    pockets: { passes: 12, mostWalled: 6 },
     exit: {
         /** Odds that the exit stands at the far end; otherwise anywhere in the band past `elsewhereFrom`. */
         farEndOdds: 0.8,
@@ -78,6 +67,59 @@ type JourneyShape = {
     asWalked?: true;
     /** Whether the ways over the clouds run on in lines that never come to a dead end (`skyLines.ts`). */
     skyLines?: true;
+    start: StartShape;
+    blindWays: BlindWays;
+};
+
+/**
+ * How the band opens round the bedroom: as a disc `radius` wide, holding the spa and its back-of-house in a
+ * dream that starts in the baths, and how far it reaches `behind` the bedroom, away from the way on.
+ */
+type StartShape = { radius: number; behind: number };
+
+/** The dead ends hung off the band's sides. */
+type BlindWays = {
+    /** One every this many chunks along the band, give or take, on either side. */
+    spacing: number;
+    /** None this close to the bedroom, nor this close to the far end. */
+    from: number;
+    before: number;
+    /** How many rooms deep the blind way runs before any chamber at its end. */
+    reach: [number, number];
+    /** Odds that it turns once on its way, and that it ends in a chamber of four rooms. */
+    turnChance: number;
+    chamberChance: number;
+    /** Odds that its last room is a glimpse of what lies further on, in a theme from up ahead. */
+    glimpseChance: number;
+    /** Whether its last room favours the rooms built to be strange, however plausible the world is there. */
+    wondrous?: true;
+};
+
+const roundTheBedroom: StartShape = { radius: 6, behind: 6 };
+
+/** Out of the bedroom and on: the few rooms behind it only close the way round it. */
+const aheadOfTheBedroom: StartShape = { radius: 4.5, behind: 1.5 };
+
+const deepBlindWays: BlindWays = {
+    spacing: 7,
+    from: 9,
+    before: 5,
+    reach: [2, 5],
+    turnChance: 0.3,
+    chamberChance: 0.55,
+    glimpseChance: 0.5,
+};
+
+/** Fewer, and never more than a room on the way to the wonder at the end. */
+const shortBlindWays: BlindWays = {
+    spacing: 10,
+    from: 9,
+    before: 5,
+    reach: [1, 2],
+    turnChance: 0.3,
+    chamberChance: 0,
+    glimpseChance: 0.5,
+    wondrous: true,
 };
 
 /**
@@ -87,16 +129,45 @@ type JourneyShape = {
  */
 export const journeyEditions = {
     /** The first journeys: a short walk through four families. */
-    1: { length: [36, 46], families: [4, 4], blend: 4, stepLength: 12 },
+    1: {
+        length: [36, 46],
+        families: [4, 4],
+        blend: 4,
+        stepLength: 12,
+        start: roundTheBedroom,
+        blindWays: deepBlindWays,
+    },
     /** A long walk, each family lasting a good stretch of it. */
-    2: { length: [120, 160], families: [5, 6], blend: 4, stepLength: 12 },
+    2: {
+        length: [120, 160],
+        families: [5, 6],
+        blend: 4,
+        stepLength: 12,
+        start: roundTheBedroom,
+        blindWays: deepBlindWays,
+    },
     /**
      * The whole dream, an hour or two on foot: every family it holds, each for a dozen rooms or so, giving
      * way to the next sooner.
      */
-    3: { length: [210, 250], families: 'every', blend: 2.5, stepLength: 12 },
+    3: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        start: roundTheBedroom,
+        blindWays: deepBlindWays,
+    },
     /** The whole dream as the third, each family after the first chosen by how the dream is walked as it nears. */
-    4: { length: [210, 250], families: 'every', blend: 2.5, stepLength: 12, asWalked: true },
+    4: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        start: roundTheBedroom,
+        blindWays: deepBlindWays,
+    },
     /** As the fourth, the ways over the clouds running on in long lines. */
     5: {
         length: [210, 250],
@@ -105,6 +176,19 @@ export const journeyEditions = {
         stepLength: 12,
         asWalked: true,
         skyLines: true,
+        start: roundTheBedroom,
+        blindWays: deepBlindWays,
+    },
+    /** As the fifth, setting straight off from the bedroom, its dead ends few, short and always a wonder. */
+    6: {
+        length: [210, 250],
+        families: 'every',
+        blend: 2.5,
+        stepLength: 12,
+        asWalked: true,
+        skyLines: true,
+        start: aheadOfTheBedroom,
+        blindWays: shortBlindWays,
     },
 } as const satisfies Record<number, JourneyShape>;
 
@@ -116,8 +200,14 @@ export const laysSkyLines = (edition: JourneyEdition): boolean => {
     return shape.skyLines === true;
 };
 
+/** Whether the dead ends of worlds planned by `edition` end in the rooms built to be strange. */
+export const endsInWonder = (edition: JourneyEdition): boolean => {
+    const shape: JourneyShape = journeyEditions[edition];
+    return shape.blindWays.wondrous === true;
+};
+
 /** The edition new worlds are planned by. */
-export const latestJourney: JourneyEdition = 5;
+export const latestJourney: JourneyEdition = 6;
 
 export const isJourneyEdition = (value: unknown): value is JourneyEdition =>
     typeof value === 'number' && value in journeyEditions;
@@ -410,8 +500,13 @@ const halfWidthAt = (seed: number, along: number): number => {
 };
 
 /** The blind ways hanging off the band, each grown outwards from a room on its edge. */
-const growDeadEnds = (seed: number, length: number, spine: SpineSample[], places: Map<string, Place>): DeadEnd[] => {
-    const { spacing, from, before, reach, turnChance, chamberChance, glimpseChance } = journeyConfig.deadEnds;
+const growDeadEnds = (
+    seed: number,
+    { spacing, from, before, reach, turnChance, chamberChance, glimpseChance }: BlindWays,
+    length: number,
+    spine: SpineSample[],
+    places: Map<string, Place>,
+): DeadEnd[] => {
     const random = new SeededRandom(hash(seed, 'journey', 'dead ends'));
     const deadEnds: DeadEnd[] = [];
     const step = (chunk: ChunkCoordinates, [dx, dz]: Vec2): ChunkCoordinates => ({ x: chunk.x + dx, z: chunk.z + dz });
@@ -494,28 +589,31 @@ const growDeadEnds = (seed: number, length: number, spine: SpineSample[], places
 type JourneyShapeLaid = Pick<JourneyPlan, 'length' | 'spine' | 'places' | 'deadEnds' | 'entrances'>;
 
 const layShape = (seed: number, edition: JourneyEdition): JourneyShapeLaid => {
-    const { length: span, stepLength } = journeyEditions[edition];
+    const { length: span, stepLength, start, blindWays } = journeyEditions[edition];
     const [shortest, longest] = span;
     const dream = dreamOf(seed);
     const roll = hashUnit(seed, 'journey', 'length');
     const length = dream.kind === 'custom' ? dream.steps.length * stepLength : shortest + roll * (longest - shortest);
     const spine = laySpine(seed, length);
-    const reach = journeyConfig.halfWidth.base + journeyConfig.halfWidth.swing + journeyConfig.deadEnds.reach[1] + 4;
+    const reach = journeyConfig.halfWidth.base + journeyConfig.halfWidth.swing + blindWays.reach[1] + 4;
     const xs = spine.map(({ x }) => x);
     const zs = spine.map(({ z }) => z);
     const places = new Map<string, Place>();
     const origin: Vec2 = [bedroomConfig.chunk.x + 0.5, bedroomConfig.chunk.z + 0.5];
+    const [setOff] = spine;
     for (let x = Math.floor(Math.min(...xs) - reach); x <= Math.ceil(Math.max(...xs) + reach); x++) {
         for (let z = Math.floor(Math.min(...zs) - reach); z <= Math.ceil(Math.max(...zs) + reach); z++) {
             const [cx, cz] = [x + 0.5, z + 0.5];
             const nearest = nearestSample(spine, cx, cz);
+            const behind = (origin[0] - cx) * setOff.tangent[0] + (origin[1] - cz) * setOff.tangent[1];
             const inside =
-                Math.hypot(nearest.x - cx, nearest.z - cz) <= halfWidthAt(seed, nearest.along) ||
-                Math.hypot(origin[0] - cx, origin[1] - cz) <= journeyConfig.startRadius;
+                behind <= start.behind &&
+                (Math.hypot(nearest.x - cx, nearest.z - cz) <= halfWidthAt(seed, nearest.along) ||
+                    Math.hypot(origin[0] - cx, origin[1] - cz) <= start.radius);
             if (inside) places.set(chunkKey({ x, z }), { along: nearest.along });
         }
     }
-    const deadEnds = growDeadEnds(seed, length, spine, places);
+    const deadEnds = growDeadEnds(seed, blindWays, length, spine, places);
     return { length, spine, places, deadEnds, entrances: new Set(deadEnds.map(({ entrance }) => entrance)) };
 };
 

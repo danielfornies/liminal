@@ -381,7 +381,7 @@ const cabinetPlan: PlanStyle = {
     roomDepth: 5.5,
     hall: 0.04,
     door: { width: 1.6, height: 3.2 },
-    locked: 0.15,
+    locked: 0.06,
     connecting: 0.35,
 };
 

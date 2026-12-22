@@ -2,7 +2,8 @@ import type { Object3D } from 'three';
 import { worldConfig } from '../design/worldConfig';
 import { leafPose, leafYaw } from '../shared/doorMath';
 import { distanceToSegment } from '../shared/geometry';
-import type { Door, DoorLeaf, DoorMotion, DoorStyle } from '../types/doors';
+import { clamp, lerp, smoothFraction } from '../shared/math';
+import type { Door, DoorDeed, DoorHandle, DoorLeaf, DoorMotion, DoorStyle } from '../types/doors';
 import type { Vec2, Vec3 } from '../types/geometry';
 import type { Collider } from '../types/world';
 
@@ -32,48 +33,134 @@ export const doorMotion = {
      * leaf sinking into the floor takes its time.
      */
     pace: { swing: 1, slide: 0.85, sink: 1.8 } satisfies Record<DoorMotion, number>,
+    /**
+     * How the weight of a leaf shows, as its pace at the start of its way and at the end: pushed open it goes
+     * quickly and then drifts to its stop, and drawn shut it gathers way and is slowed into its frame. Either
+     * takes as long as an even pace would.
+     */
+    weight: { opening: [1.34, 0.72], closing: [1.26, 0.78] },
+    handle: {
+        /** Seconds a hand takes to work a handle all the way, and as long for it to spring back. */
+        workSeconds: 0.17,
+        /** How far it is worked when the latch lets go and the leaf begins to move. */
+        latchAt: 0.85,
+        /** The leaf is let go once this open; drawn shut, the handle is worked again from here until it is home. */
+        releasedAt: 0.12,
+    },
+    /**
+     * A locked door tried: when the hand works the handle and lets it back, in seconds, how far it gives, and how
+     * far the free edge of the leaf jolts against its latch, in metres, how often a second and how soon it stills.
+     */
+    rattle: {
+        tugs: [
+            [0, 0.15],
+            [0.27, 0.42],
+        ] as Vec2[],
+        gives: 0.55,
+        jolt: 0.009,
+        rate: 6.5,
+        stilling: 4.5,
+        after: 0.1,
+        seconds: 1,
+    },
+    /** How far the free edge springs back off the frame as a leaf falls shut, in metres. */
+    rebound: 0.004,
     /** How far from the eyes a door can be reached, in metres. */
     reach: 2.4,
 } as const;
 
-/** Seconds a door takes to open fully, or to shut. */
+/** Seconds a door takes to open fully, or to shut, once its latch has let go. */
 export const doorSeconds = (door: Door): number => doorMotion.swingSeconds[door.style] * doorMotion.pace[door.motion];
 
 /**
  * The moving parts of one leaf: `turn` pivots on its hinge, and `slide`, inside it, carries the leaf along
- * its own frame as it slides or sinks. `follow` brings along what is drawn apart from them (`leafGlass.ts` in
- * `construction/`), each time they have moved.
+ * its own frame as it slides or sinks. `handles` move on the leaf as a hand works them. `follow` brings along what
+ * is drawn apart from them (`hungLeaves.ts` in `construction/`), each time they have moved.
  */
-export type LeafParts = { turn: Object3D; slide: Object3D; follow?: () => void };
+export type LeafParts = {
+    turn: Object3D;
+    slide: Object3D;
+    handles: readonly { part: Object3D; handle: DoorHandle }[];
+    follow?: () => void;
+};
 
 /** A door in a loaded chunk, with the parts of each leaf that move. */
 export type HungDoor = { door: Door; leaves: readonly LeafParts[] };
 
-/**
- * Something a door did that can be heard: it began to open (the latch, then the hinges), began to close,
- * or came to rest shut (the thud and the latch catching).
- */
-export type DoorEvent = { door: Door; kind: 'open' | 'close' | 'shut' };
+/** Something a door did that can be heard. */
+export type DoorEvent = { door: Door; kind: DoorDeed };
 
-/** Turns and slides a leaf's parts to stand `openness` of the way open. Returns whether they moved. */
-export const poseLeaf = (parts: LeafParts, door: Door, leaf: DoorLeaf, openness: number): boolean => {
+/**
+ * Turns and slides a leaf's parts to stand `openness` of the way open, its free edge knocked `jolt` metres off
+ * where it stands. Returns whether they moved.
+ */
+export const poseLeaf = (parts: LeafParts, door: Door, leaf: DoorLeaf, openness: number, jolt = 0): boolean => {
     const { angle, shift } = leafPose(door, leaf, openness);
-    const yaw = leafYaw(leaf, angle);
+    const swings = door.motion === 'swing';
+    const yaw = leafYaw(leaf, angle + (swings ? jolt / leaf.width : 0));
+    const x = shift[0] - (swings ? 0 : jolt);
     const { rotation } = parts.turn;
     const { position } = parts.slide;
-    if (rotation.y === yaw && position.x === shift[0] && position.y === shift[1] && position.z === shift[2])
-        return false;
+    if (rotation.y === yaw && position.x === x && position.y === shift[1] && position.z === shift[2]) return false;
 
     rotation.y = yaw;
-    position.set(...shift);
+    position.set(x, shift[1], shift[2]);
     parts.follow?.();
     return true;
+};
+
+/** Works a leaf's handles `grip` of the way, from 0 (at rest) to 1. */
+const poseHandles = ({ handles, follow }: LeafParts, grip: number): void => {
+    const eased = smoothFraction(grip);
+    let moved = false;
+    for (const { part, handle } of handles) {
+        const [turned, pressed] = [handle.turn * eased, handle.press * eased];
+        if (part.rotation.z === turned && part.position.z === pressed) continue;
+
+        part.rotation.z = turned;
+        part.position.z = pressed;
+        moved = true;
+    }
+    if (moved) follow?.();
 };
 
 /** Who might stand in a door's way: where on the floor, how wide, and the height of their feet. */
 export type DoorBody = { position: Vec2; radius: number; feet: number };
 
-type DoorState = { openness: number; target: number };
+/**
+ * How a door stands and what a hand is doing to it. `grip` is how far its handle is worked, from 0 to 1. `knocked`
+ * is how long ago, in seconds, its leaf was last jolted, by someone who `tried` it locked or by falling shut.
+ */
+type DoorState = {
+    openness: number;
+    target: number;
+    grip: number;
+    knocked?: { by: 'tried' | 'shut'; seconds: number };
+};
+
+const { handle: grasp, rattle, rebound, weight } = doorMotion;
+
+/** How far a hand wants the handle worked now. */
+const gripWanted = ({ openness, target, knocked }: DoorState): number => {
+    if (knocked?.by === 'tried') {
+        const tugged = rattle.tugs.some(([from, to]) => knocked.seconds >= from && knocked.seconds < to);
+        return tugged ? rattle.gives : 0;
+    }
+    if (openness === target) return 0;
+
+    return openness < grasp.releasedAt ? 1 : 0;
+};
+
+/** How far the free edge of a leaf stands off its place, `seconds` after it was knocked: only ever into its room. */
+const joltOf = ({ knocked }: DoorState): number => {
+    if (!knocked) return 0;
+
+    const since = knocked.seconds - (knocked.by === 'tried' ? rattle.after : 0);
+    if (since <= 0) return 0;
+
+    const reach = knocked.by === 'tried' ? rattle.jolt : rebound;
+    return (reach * (1 - Math.cos(2 * Math.PI * rattle.rate * since)) * Math.exp(-rattle.stilling * since)) / 2;
+};
 
 const cross = (a: Vec2, b: Vec2) => a[0] * b[1] - a[1] * b[0];
 
@@ -122,6 +209,8 @@ const blocks = (door: Door, openness: number, body: DoorBody): boolean => {
 export class DoorSystem {
     onEvent?: (event: DoorEvent) => void;
     private readonly states = new Map<string, DoorState>();
+    /** The doors someone has tried and found locked. */
+    private readonly tried = new Set<string>();
 
     /**
      * @param saved The save's record of doors moved by hand, by key: how open each was left.
@@ -134,7 +223,12 @@ export class DoorSystem {
 
     /** Whether a door will not open. */
     isLocked(door: Door): boolean {
-        return this.locked.includes(door.key);
+        return door.sealed === true || this.locked.includes(door.key);
+    }
+
+    /** Whether someone has tried a door and found it locked, as it still is. */
+    isKnownLocked(door: Door): boolean {
+        return this.tried.has(door.key) && this.isLocked(door);
     }
 
     /** Keeps the door with this key from opening again, until {@link unlockAll}. */
@@ -142,7 +236,7 @@ export class DoorSystem {
         if (!this.locked.includes(key)) this.locked.push(key);
     }
 
-    /** Lets every locked door open again. */
+    /** Lets every locked door open again, but for those with nothing behind them. */
     unlockAll(): void {
         this.locked.length = 0;
     }
@@ -160,19 +254,22 @@ export class DoorSystem {
     /** Shuts a door at once, wherever it stood, without a sound: as it was all along. */
     shut(key: string): void {
         this.saved[key] = 0;
-        this.states.set(key, { openness: 0, target: 0 });
+        this.states.set(key, { openness: 0, target: 0, grip: 0 });
     }
 
     /**
      * Opens a door that is shut or closing, closes one that is open or opening. A locked door only
-     * rattles in its frame: heard as the latch catching, and staying shut.
+     * rattles in its frame: its handle gives a little, twice, and its leaf jolts against the latch.
      */
     toggle(door: Door): void {
         const state = this.stateOf(door);
         if (state.target <= 0.5 && this.isLocked(door)) {
-            this.onEvent?.({ door, kind: 'shut' });
+            this.tried.add(door.key);
+            state.knocked = { by: 'tried', seconds: 0 };
+            this.onEvent?.({ door, kind: 'rattle' });
             return;
         }
+        delete state.knocked;
         state.target = state.target > 0.5 ? 0 : 1;
         this.saved[door.key] = state.target;
         this.onEvent?.({ door, kind: state.target > 0 ? 'open' : 'close' });
@@ -213,17 +310,22 @@ export class DoorSystem {
     }
 
     /**
-     * Swings every moving door on by `deltaSeconds` and moves the leaves to match. Returns whether any leaf
+     * Swings every moving door on by `deltaSeconds` and moves the leaves and their handles to match. Returns whether any leaf
      * moved, as the shadows it casts then need drawing again.
      */
     update(deltaSeconds: number, doors: Iterable<HungDoor>, body?: DoorBody): boolean {
         let moved = false;
         for (const { door, leaves } of doors) {
             const state = this.stateOf(door);
+            this.handle(state, deltaSeconds);
             if (state.openness !== state.target) this.swing(door, state, deltaSeconds, body);
+            const jolt = joltOf(state);
             door.leaves.forEach((leaf, index) => {
                 const parts = leaves[index];
-                if (parts && poseLeaf(parts, door, leaf, state.openness)) moved = true;
+                if (!parts) return;
+
+                poseHandles(parts, state.grip);
+                if (poseLeaf(parts, door, leaf, state.openness, jolt)) moved = true;
             });
         }
         return moved;
@@ -249,24 +351,43 @@ export class DoorSystem {
         return colliders;
     }
 
+    /** Works a door's handle as the hand on it wants, and lets the leaf still where it was knocked. */
+    private handle(state: DoorState, deltaSeconds: number): void {
+        if (state.knocked) {
+            state.knocked.seconds += deltaSeconds;
+            if (state.knocked.seconds > rattle.seconds) delete state.knocked;
+        }
+        const wanted = gripWanted(state);
+        const step = deltaSeconds / grasp.workSeconds;
+        state.grip = wanted > state.grip ? Math.min(wanted, state.grip + step) : Math.max(wanted, state.grip - step);
+    }
+
     private swing(door: Door, state: DoorState, deltaSeconds: number, body?: DoorBody): void {
-        const step = deltaSeconds / doorSeconds(door);
-        const next =
-            state.target > state.openness
-                ? Math.min(state.target, state.openness + step)
-                : Math.max(state.target, state.openness - step);
+        // The latch holds a shut leaf until the handle is worked. One that slides or sinks has none.
+        if (state.openness === 0 && door.motion === 'swing' && state.grip < grasp.latchAt) return;
+
+        const opening = state.target > state.openness;
+        const [start, end] = opening ? weight.opening : weight.closing;
+        const pace = lerp(start, end, clamp(opening ? state.openness : 1 - state.openness, 0, 1));
+        const step = (deltaSeconds * pace) / doorSeconds(door);
+        const next = opening
+            ? Math.min(state.target, state.openness + step)
+            : Math.max(state.target, state.openness - step);
         if (body && blocks(door, next, body) && !blocks(door, state.openness, body)) return;
 
         const wasOpen = state.openness > 0;
         state.openness = next;
-        if (wasOpen && next === 0) this.onEvent?.({ door, kind: 'shut' });
+        if (!wasOpen || next > 0) return;
+
+        state.knocked = { by: 'shut', seconds: 0 };
+        this.onEvent?.({ door, kind: 'shut' });
     }
 
     private stateOf(door: Door): DoorState {
         let state = this.states.get(door.key);
         if (!state) {
             const openness = this.saved[door.key] ?? door.initial;
-            state = { openness, target: openness };
+            state = { openness: door.sealed ? 0 : openness, target: door.sealed ? 0 : openness, grip: 0 };
             this.states.set(door.key, state);
         }
         return state;

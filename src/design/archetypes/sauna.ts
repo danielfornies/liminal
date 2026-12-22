@@ -81,7 +81,7 @@ const steamHall: Archetype = {
         const along: Vec2 = random.chance(0.5) ? [shortened, size] : [0, size - shortened];
         const across: Vec2 = [left, left + width];
         const plan = layFloorPlan(context, coolingPlan, { halls: [frame.rect(along, across)] });
-        buildFloorPlan(context, plan, { leaf: 'saunaWood', casing: 'saunaBench', leafOpen: 0.5 });
+        buildFloorPlan(context, plan, { leaf: 'sauna', casing: 'saunaBench', leafOpen: 0.5 });
         const middle = (across[0] + across[1]) / 2;
         const centre = (along[0] + along[1]) / 2;
         const half = Math.min(1.6, (along[1] - along[0]) / 2 - 2.6);

@@ -29,7 +29,7 @@ directory holds the pieces it is made from.
 | `standIn.ts` | The rough likeness of a chunk too far off to build: its ground or floor, ceiling and edge walls |
 | `weld.ts` | Tells each corner of a drawing's triangles once, so the GPU places about a third as many |
 | `merge.ts` | Draws every flat colour of a chunk together, and every lamp, however it blinks (`materials/paints.ts`) |
-| `leafGlass.ts` | Draws the glass of all a chunk's doors together, each pane carried along as its leaf moves |
+| `hungLeaves.ts` | Draws all of a chunk's doors together, glass and handles too, each carried along as its leaf or its handle moves |
 | `chunkWorker.ts` | The worker that lays out and draws chunks, and carves the statue of the dreamer, on a `shared/WorkerPool.ts` pool |
 
 **Scans load before any chunk is built.** What a room draws depends on the scanned sculptures in
@@ -490,14 +490,15 @@ and builds it:
 2. **Rooms** fill the blocks left between corridors, in rows facing the corridor. A deep block gets a second
    row, reached through the first (inner rooms) or from a back corridor. Slivers become alcoves or sealed
    space.
-3. **Doors**: each room gets a door off the corridor. Some rooms are locked (a shut leaf, nothing inside).
+3. **Doors**: each room gets a door off the corridor, a real one that opens and shuts (`hangRoomDoor`). A few
+   rooms are locked: nothing is inside, and the door only rattles (`Door.sealed`), a blind down behind any glass.
    Neighbours may be joined by connecting doors, lined up into an enfilade where the style asks. An open
    leaf stands back into the room only where the room has floor for it and a way round its edge, and that
    floor is kept clear, so a leaf never shuts a narrow room off.
 
 `PlanStyle` sets the layouts allowed, the corridor width, room sizes, door size and the odds of locked and
-connecting rooms. `PlanFinish` sets the wall finish, door leaves and casings, and fire screens across long
-corridors. The archetype calls `layFloorPlan` and `buildFloorPlan`, then furnishes `openRooms(plan)` and
+connecting rooms. `PlanFinish` sets the wall finish, the style of its doors and their casings, and fire
+screens across long corridors. The archetype calls `layFloorPlan` and `buildFloorPlan`, then furnishes `openRooms(plan)` and
 lights the corridors, with helpers from `design/archetypes/planRecipes.ts`.
 
 ## The club's lights and crowds

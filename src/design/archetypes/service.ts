@@ -104,7 +104,7 @@ const changingPlan: PlanStyle = {
     roomDepth: 5.5,
     hall: 0.2,
     door: { width: 1.1, height: 2.1 },
-    locked: 0.15,
+    locked: 0.06,
     connecting: 0.2,
     core: { rooms: 2, sealed: 1 },
 };
@@ -270,7 +270,7 @@ const changingSuite = (
 ): void => {
     maybeDaylight(context, 0.35, { layout: 'clerestory', glass: 'backlitGlassBlock', walls: 1 });
     const plan = layFloorPlan(context, changingPlan, { halls });
-    buildFloorPlan(context, plan, { leaf: 'metalPaint', casing: 'metalDark', leafOpen: 0.7 });
+    buildFloorPlan(context, plan, { leaf: 'metal', casing: 'metalDark', leafOpen: 0.7 });
     dressCore(context, plan, 'metalPaint');
     if (!context.stairwells.length) lowerCorridors(context, plan);
     const rooms = openRooms(plan);
@@ -414,7 +414,7 @@ const warrenPlan: PlanStyle = {
     roomDepth: 4,
     hall: 0.1,
     door: { width: 0.9, height: 2.05 },
-    locked: 0.45,
+    locked: 0.12,
     connecting: 0.12,
     core: { sealed: 2, rooms: 1 },
 };
@@ -548,7 +548,7 @@ const furnishServiceRoom = (context: ChunkContext, room: PlanRoom): void => {
 
 /**
  * The service warren behind everything: passages a little over a metre wide branching and doubling back,
- * steel doors on both sides, most of them locked, pipes overhead and the tubes failing.
+ * steel doors on both sides, a few of them locked, pipes overhead and the tubes failing.
  */
 const serviceWarren: Archetype = {
     zone: 'service',
@@ -556,7 +556,7 @@ const serviceWarren: Archetype = {
     weight: 3,
     build: (context) => {
         const plan = layFloorPlan(context, warrenPlan);
-        buildFloorPlan(context, plan, { leaf: 'metalPaint', casing: 'metalDark', leafOpen: 0.6, fireDoors: 7 });
+        buildFloorPlan(context, plan, { leaf: 'metal', casing: 'metalDark', leafOpen: 0.6, fireDoors: 7 });
         dressCore(context, plan, 'metalPaint');
         lowerCorridors(context, plan);
         lightPlan(context, plan, {
@@ -582,7 +582,7 @@ const plantPlan: PlanStyle = {
     roomDepth: 6.5,
     hall: 0.5,
     door: { width: 1.2, height: 2.2 },
-    locked: 0.25,
+    locked: 0.1,
     connecting: 0.3,
     core: { rooms: 1, sealed: 1 },
 };
@@ -655,7 +655,7 @@ const fillPlantFloor = (context: ChunkContext, basement: Basement): void => {
     buildFloorPlan(context, plan, {
         finish: { lower: 'serviceWall', upper: 'concrete', wainscotHeight: 1.6 },
         caps: true,
-        leaf: 'metalPaint',
+        leaf: 'metal',
         casing: 'metalDark',
         leafOpen: 0.7,
     });

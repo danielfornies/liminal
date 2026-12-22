@@ -1,11 +1,12 @@
 import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import type { SeededRandom } from '../../shared/random';
+import { hash, SeededRandom } from '../../shared/random';
 import { rectCenter, rectOf } from '../../shared/rect';
+import type { DoorStyle } from '../../types/doors';
 import type { Axis, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import type { ChunkContext } from '../ChunkContext';
-import { hangRoomDoor, type RoomDoorLook } from '../elements/doors';
+import { hangRoomDoor, leftDoor, type RoomDoorLook } from '../elements/doors';
 import { mouldWallRun } from '../elements/mouldings';
 import { buildWallRun, type WallFinish } from '../walls';
 import { type CellRect, cellsToRect, planCell, planCells, spaces } from './grid';
@@ -20,14 +21,27 @@ export type PlanFinish = {
     height?: number;
     /** Caps the wall tops even at full height, for walls seen from above, as down a stairwell. */
     caps?: boolean;
-    /** Door leaves; doorways stay empty without. */
-    leaf?: MaterialKey;
+    /** The doors hung in its doorways; they stay empty without. */
+    leaf?: PlanLeaf;
     casing?: MaterialKey;
-    /** Odds that an open doorway keeps its leaf, swung back into the room, where the room has floor for it. */
+    /** Odds that a doorway to a room that is not locked keeps its door, where the room has floor for it to open onto. */
     leafOpen?: number;
+    /** Odds that a locked room's door asks not to be disturbed. */
+    signs?: number;
     /** Fire doors across long corridors, about this many metres apart. */
     fireDoors?: number;
 };
+
+/** The kinds of door a plan hangs, and what the leaves of its fire screens are made of beside them. */
+const planLeaves = {
+    panel: 'woodPanel',
+    flush: 'teak',
+    metal: 'metalPaint',
+    sauna: 'saunaWood',
+    porthole: 'teak',
+} as const satisfies Partial<Record<DoorStyle, MaterialKey>>;
+
+type PlanLeaf = keyof typeof planLeaves;
 
 const glass: WallFinish = { lower: 'glass', upper: 'glass', wainscotHeight: 0 };
 const leafThickness = 0.045;
@@ -156,7 +170,7 @@ const addCasing = (context: ChunkContext, door: PlanDoor, thickness: number, mat
 };
 
 /**
- * A door leaf hung at `hinge` (metres along the wall at `at`) and turned `angle` from shut into the
+ * A leaf of a fire screen, held back open, hung at `hinge` (metres along the wall at `at`) and turned `angle` from shut into the
  * `into` side, `width` long; it collides as a thin line.
  */
 const addLeaf = (
@@ -187,22 +201,32 @@ const addLeaf = (
     context.addSegmentCollider([hx, hz], [tx, tz], 0.03);
 };
 
-/** A shut leaf filling the doorway: the room behind it is never seen. */
-const addShutLeaf = (context: ChunkContext, door: PlanDoor, material: MaterialKey): void => {
-    const { axis, at, height } = door;
-    const [start, end] = door.span;
-    const half = leafThickness / 2;
+/**
+ * The door of a room no one enters: it hangs like any other, and never opens. Whatever glass it has is blind,
+ * as nothing is built behind it.
+ */
+const hangLockedDoor = (
+    context: ChunkContext,
+    door: PlanDoor,
+    look: Omit<RoomDoorLook, 'initial' | 'sealed'>,
+    lockedSide: 1 | -1,
+): void => {
+    const { axis, at, span, height, into } = door;
+    const [near, far] = [planWallHalf + 0.021, planWallHalf + 0.03].map((depth) => at + lockedSide * depth);
     context.mesh.box(
-        material,
-        wallPoint(axis, start, 0.008, at - half),
-        wallPoint(axis, end, height - 0.008, at + half),
+        'inkBlack',
+        wallPoint(axis, span[0] - 0.05, 0.002, near),
+        wallPoint(axis, span[1] + 0.05, height + 0.05, far),
     );
-    for (const sign of [-1, 1]) {
-        const knob = wallPoint(axis, end - 0.09, 1.02, at + sign * (half + 0.03));
-        context.mesh.orientedBox('chrome', knob, [0.14, 0.03, 0.03], [0, axis === 'x' ? 0 : Math.PI / 2, 0]);
-    }
-    const [a, b] = [wallPoint(axis, start, 0, at - half), wallPoint(axis, end, 0, at + half)];
+    hangRoomDoor(context, { axis, at, span, height, half: planWallHalf, into }, { ...look, initial: 0, sealed: true });
+    const [a, b] = [wallPoint(axis, span[0], 0, at - 0.02), wallPoint(axis, span[1], 0, at + 0.02)];
     context.addBoxCollider({ x0: a[0], z0: a[2], x1: b[0], z1: b[2] });
+};
+
+/** What decides how a door of the plan is hung and found, apart from the stream its room is built from. */
+const doorRandom = ({ info }: ChunkContext, { axis, at, span }: PlanDoor): SeededRandom => {
+    const { x, z } = info.coordinates;
+    return new SeededRandom(hash(info.worldSeed, x, z, 'plan door', axis, at.toFixed(2), span[0].toFixed(2)));
 };
 
 /** Floor kept clear past an open leaf's tip, so one can walk round it. */
@@ -233,31 +257,27 @@ const doorFittings = (
     addCasing(context, door, planWallHalf * 2, options.casing ?? 'doorFrame');
     const { leaf } = options;
     if (!leaf) return;
-    if (door.spaces.some((space) => locked.has(space))) {
-        addShutLeaf(context, door, leaf);
+    const own = doorRandom(context, door);
+    const lockedAt = door.spaces.findIndex((space) => locked.has(space));
+    if (lockedAt >= 0) {
+        const sign = own.chance(options.signs ?? 0) ? ('doNotDisturb' as const) : undefined;
+        hangLockedDoor(context, door, { style: leaf, hingeAtStart: own.chance(0.5), sign }, lockedAt === 1 ? 1 : -1);
         return;
     }
     if (!random.chance(options.leafOpen ?? 0.7)) return;
 
     const width = door.span[1] - door.span[0] - 0.02;
-    const atStart = random.chance(0.5);
-    // Drawn before the leaf may be left off, so what the room draws after it stays as it was.
-    const angle = (random.range(82, 98) * Math.PI) / 180;
-    // Left off where the floor it stands back onto is too shallow for it and a way round it.
+    // Left off where the floor it opens onto is too shallow for it and a way round it.
     const reach = width + pastLeaf;
-    const { into } = door;
+    const { axis, at, span, height, into } = door;
     if (depthBeyond(plan, door, into, reach) < reach) return;
 
-    addLeaf(context, door, leaf, {
-        hinge: atStart ? door.span[0] + 0.01 : door.span[1] - 0.01,
-        width,
-        angle,
-        toward: atStart ? 1 : -1,
-    });
-    const [a, b] = [
-        wallPoint(door.axis, door.span[0] - 0.25, 0, door.at),
-        wallPoint(door.axis, door.span[1] + 0.25, 0, door.at + into * reach),
-    ];
+    hangRoomDoor(
+        context,
+        { axis, at, span, height, half: planWallHalf, into },
+        leftDoor(own, leaf, { shut: 4, ajar: 2.5, open: 5 }),
+    );
+    const [a, b] = [wallPoint(axis, span[0] - 0.25, 0, at), wallPoint(axis, span[1] + 0.25, 0, at + into * reach)];
     context.placement.reserve(rectOf(a[0], a[2], b[0], b[2]));
 };
 
@@ -315,7 +335,12 @@ const addFireScreen = (context: ChunkContext, axis: Axis, along: number, across:
         [opening.start + 0.01, 1],
         [opening.end - 0.01, -1],
     ] as const) {
-        addLeaf(context, { ...door, into }, options.leaf ?? 'doorFrame', { hinge, width, angle: Math.PI / 2, toward });
+        addLeaf(context, { ...door, into }, options.leaf ? planLeaves[options.leaf] : 'doorFrame', {
+            hinge,
+            width,
+            angle: Math.PI / 2,
+            toward,
+        });
     }
 };
 
@@ -371,7 +396,7 @@ const reservePlan = (context: ChunkContext, plan: FloorPlan, locked: Set<number>
 };
 
 /**
- * Builds a laid-out plan: its walls on the grid lines (glass round a court of light), casings and leaves
+ * Builds a laid-out plan: its walls on the grid lines (glass round a court of light), casings and doors
  * in its doorways, fire doors across long corridors, and keeps the corridors clear of furniture.
  */
 export const buildFloorPlan = (context: ChunkContext, plan: FloorPlan, options: PlanFinish = {}): void => {
@@ -418,8 +443,7 @@ export const roomCentre = (room: { interior: Rect }): Vec2 => rectCenter(room.in
 /**
  * Real doors in the doorways of `plan`'s rooms, each swinging into the space the plan has it open into,
  * as `look` has it hung and left. Hung once the rooms are furnished, so each knows what stands in its
- * way; built with `leafOpen: 0`, so no drawn leaf stands where a real one goes. A locked room keeps its
- * shut leaf.
+ * way; built with `leafOpen: 0`, so no other door hangs there already. A locked room keeps its own.
  */
 export const hangPlanDoors = (context: ChunkContext, plan: FloorPlan, look: (door: PlanDoor) => RoomDoorLook): void => {
     const locked = new Set(plan.rooms.filter((room) => room.locked).map((room) => room.id));

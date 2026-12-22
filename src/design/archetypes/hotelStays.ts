@@ -99,7 +99,7 @@ const flatPlan: PlanStyle = {
     roomDepth: 4.5,
     hall: 0,
     door: { width: 0.95, height: 2.15 },
-    locked: 0.15,
+    locked: 0.06,
     connecting: 0.1,
     core: { sealed: 3, rooms: 1 },
 };
@@ -189,7 +189,7 @@ const apartmentFloor: Archetype = {
     build: (context) => {
         const { random } = context;
         const plan = layFloorPlan(context, flatPlan);
-        buildFloorPlan(context, plan, { leaf: 'woodPanel', casing: 'doorFrame', leafOpen: 0, fireDoors: 10 });
+        buildFloorPlan(context, plan, { leaf: 'panel', casing: 'doorFrame', leafOpen: 0, fireDoors: 10 });
         lowerCorridors(context, plan);
         layRunners(context, plan);
         const used = lightPlan(context, plan, {
@@ -254,7 +254,7 @@ const staffPlan: PlanStyle = {
     roomDepth: 5,
     hall: 0,
     door: { width: 0.9, height: 2.05 },
-    locked: 0.2,
+    locked: 0.08,
     connecting: 0.05,
 };
 
@@ -337,7 +337,7 @@ const staffQuarters: Archetype = {
         const plan = layFloorPlan(context, staffPlan);
         buildFloorPlan(context, plan, {
             finish: { lower: 'serviceWall', upper: 'plaster', wainscotHeight: 1.3 },
-            leaf: 'laminate',
+            leaf: 'flush',
             casing: 'doorFrame',
             leafOpen: 0,
         });

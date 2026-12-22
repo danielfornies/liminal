@@ -1,3 +1,4 @@
+import { Object3D } from 'three';
 import { ChunkContext } from '../../construction/ChunkContext';
 import { buildShell } from '../../construction/shell';
 import { archetypes } from '../../design/archetypes';
@@ -7,7 +8,7 @@ import type { Door, DoorMotion } from '../../types/doors';
 import type { Vec2 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { chunksOfEdge } from '../chunkKeys';
-import { DoorSystem, rayToUpright } from '../DoorSystem';
+import { DoorSystem, type LeafParts, rayToUpright } from '../DoorSystem';
 import { WorldLayout } from '../WorldLayout';
 import { emptySave, parseSave } from '../worldSave';
 
@@ -45,6 +46,21 @@ const run = (system: DoorSystem, doors: Door[], seconds: number, body?: Paramete
             doors.map((each) => ({ door: each, leaves: [] })),
             body,
         );
+};
+
+/** `each` with one leaf that moves and a lever on it, and a way to let time pass for it a frame at a time. */
+const hung = (system: DoorSystem, each: Door) => {
+    const parts: LeafParts = {
+        turn: new Object3D(),
+        slide: new Object3D(),
+        handles: [{ part: new Object3D(), handle: { pivot: [0.9, 1], turn: 0.6, press: 0 } }],
+    };
+    const update = (seconds: number) => system.update(seconds, [{ door: each, leaves: [parts] }]);
+    update(0);
+    const step = (seconds: number) => {
+        for (let left = seconds; left > 1e-6; left -= 1 / 60) update(Math.min(left, 1 / 60));
+    };
+    return { parts, step };
 };
 
 describe('door leaves', () => {
@@ -98,9 +114,11 @@ describe('DoorSystem', () => {
         system.toggle(shut);
         run(system, [shut], 2);
         expect(system.openness(shut)).toBe(0);
-        expect(events).toEqual(['shut']);
+        expect(events).toEqual(['rattle']);
+        expect(system.isKnownLocked(shut)).toBe(true);
 
         system.unlockAll();
+        expect(system.isKnownLocked(shut)).toBe(false);
         expect(locked).toEqual([]);
         system.toggle(shut);
         run(system, [shut], 2);
@@ -129,6 +147,45 @@ describe('DoorSystem', () => {
         expect(system.openness(shut)).toBe(0);
         expect(events).toEqual(['close', 'shut']);
         expect(new DoorSystem({ test: 1 }).openness(shut)).toBe(1);
+    });
+
+    test('works its handle before the leaf leaves its frame, and lets the handle go as it swings', () => {
+        const system = new DoorSystem({});
+        const shut = door();
+        const { parts, step } = hung(system, shut);
+        const [{ part: handle }] = parts.handles;
+        const rest = parts.turn.rotation.y;
+        system.toggle(shut);
+        step(0.08);
+        expect(handle.rotation.z).toBeGreaterThan(0);
+        expect(system.openness(shut)).toBe(0);
+        step(0.4);
+        expect(parts.turn.rotation.y).not.toBe(rest);
+        step(2);
+        expect(handle.rotation.z).toBe(0);
+        expect(system.openness(shut)).toBe(1);
+    });
+
+    test('a sealed door shakes a little when tried, comes back to rest, and no unlocking opens it', () => {
+        const system = new DoorSystem({ test: 1 });
+        const sealed: Door = { ...door(), sealed: true };
+        const { parts, step } = hung(system, sealed);
+        const rest = parts.turn.rotation.y;
+        system.unlockAll();
+        system.toggle(sealed);
+        let [shaken, turned] = [0, 0];
+        for (let frame = 0; frame < 60; frame++) {
+            step(1 / 60);
+            shaken = Math.max(shaken, Math.abs(parts.turn.rotation.y - rest));
+            turned = Math.max(turned, parts.handles[0].part.rotation.z);
+        }
+        expect(shaken).toBeGreaterThan(0.002);
+        expect(shaken).toBeLessThan(0.02);
+        expect(turned).toBeGreaterThan(0.1);
+        step(0.5);
+        expect(parts.turn.rotation.y).toBeCloseTo(rest, 6);
+        expect(parts.handles[0].part.rotation.z).toBeCloseTo(0, 6);
+        expect(system.openness(sealed)).toBe(0);
     });
 
     test('waits for someone standing in its way', () => {

@@ -75,7 +75,7 @@ const layHouse = (context: ChunkContext, hall: HallPlacement, roomWidth: Vec2, l
         },
         { halls: [hall.rect] },
     );
-    buildFloorPlan(context, plan, { leaf: 'saunaWood', casing: 'saunaBench', leafOpen: 0.5 });
+    buildFloorPlan(context, plan, { leaf: 'sauna', casing: 'saunaBench', leafOpen: 0.5 });
     const rooms = openRooms(plan).sort((first, second) => floorOf(second) - floorOf(first));
     return { hall, plan, rooms };
 };
@@ -216,7 +216,7 @@ const saltSauna: Archetype = {
     weight: 1.6,
     build: (context) => {
         const { random } = context;
-        const house = layHouse(context, placeHall(context, [5, 6]), [3, 4.5], 0.3);
+        const house = layHouse(context, placeHall(context, [5, 6]), [3, 4.5], 0.1);
         for (const room of house.rooms.slice(0, 2)) {
             const back = backWallOf(room);
             const doors = doorSidesOf(room);
@@ -275,7 +275,7 @@ const smokeSauna: Archetype = {
     weight: 1.4,
     build: (context) => {
         const { random } = context;
-        const house = layHouse(context, placeHall(context, [2.5, 3.5]), [4, 5.5], 0.45);
+        const house = layHouse(context, placeHall(context, [2.5, 3.5]), [4, 5.5], 0.15);
         const [smoke, ...others] = house.rooms;
         if (smoke) {
             const back = backWallOf(smoke);

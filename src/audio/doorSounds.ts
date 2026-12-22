@@ -1,4 +1,4 @@
-import type { DoorMotion, DoorStyle } from '../types/doors';
+import type { DoorDeed, DoorMotion, DoorStyle } from '../types/doors';
 import { within } from './musicChoice';
 import type { NoiseBank } from './soundBeds';
 import { noiseBurst, type Output, type Placement } from './soundEvents';
@@ -274,25 +274,59 @@ const run = (
         });
 };
 
+/** Someone trying a locked door: the handle worked twice against its latch, and the leaf knocking in its frame. */
+const rattle = (context: AudioContext, output: Output, noise: NoiseBank, voice: DoorVoice, at: DoorPlacement) => {
+    for (const [delay, level] of [
+        [0.08, 0.8],
+        [0.16, 0.45],
+        [0.36, 1],
+        [0.44, 0.5],
+    ]) {
+        const jitter = delay + Math.random() * 0.02;
+        noiseBurst(context, output, noise, {
+            frequency: voice.latch * (0.75 + Math.random() * 0.2),
+            q: 5,
+            seconds: 0.03,
+            level: 0.11 * level * at.level,
+            reverb: 1.2,
+            pan: at.pan,
+            delay: jitter,
+        });
+        noiseBurst(context, output, noise, {
+            frequency: voice.thump.frequency * 4,
+            q: 1.4,
+            seconds: 0.06,
+            level: voice.thump.level * 0.55 * level * at.level,
+            reverb: 1.6,
+            pan: at.pan,
+            delay: jitter + 0.012,
+        });
+    }
+};
+
 /** Which door is heard: what it is made of, and how it opens. */
 export type DoorKind = { style: DoorStyle; motion: DoorMotion };
 
 /**
- * A door being used, `kind` as {@link DoorEvent} names it. A swinging door: opening sounds the latch,
+ * A door being used. A swinging door: opening sounds the latch,
  * then the swing and perhaps the hinges; closing the swing; coming to rest shut, the thud and the latch
  * catching. A leaf that slides or sinks has no latch to give: it runs in its track, and meets its stop
- * more softly.
+ * more softly. A locked one rattles.
  */
 export const doorSound = (
     context: AudioContext,
     output: Output,
     noise: NoiseBank,
     { style, motion }: DoorKind,
-    kind: 'open' | 'close' | 'shut',
+    kind: DoorDeed,
     at: DoorPlacement,
     seconds: number,
 ): void => {
     const voice = voices[style];
+    if (kind === 'rattle') {
+        rattle(context, output, noise, voice, at);
+        return;
+    }
     if (motion !== 'swing') {
         if (kind === 'shut') thud(context, output, noise, voice, { ...at, level: at.level * 0.55 });
         else run(context, output, noise, voice, motion, at, seconds);

@@ -1,3 +1,4 @@
+import type { MaterialKey } from '../materials/materialCatalog';
 import type { Vec2 } from './geometry';
 
 export const doorStyles = [
@@ -29,6 +30,16 @@ export const doorMotions = ['swing', 'slide', 'sink'] as const;
  */
 export type DoorMotion = (typeof doorMotions)[number];
 
+/** What a door does that can be heard: it opens, closes, comes to rest shut, or rattles in its frame, locked. */
+export type DoorDeed = 'open' | 'close' | 'shut' | 'rattle';
+
+/**
+ * A part of a leaf that gives to the hand: a lever, a knob, a ring, a latch or a push bar. `pivot` is its spindle
+ * on the leaf, metres along it and up it. Worked all the way it has turned `turn` radians about the spindle and
+ * gone `press` metres along the leaf's own z.
+ */
+export type DoorHandle = { pivot: Vec2; turn: number; press: number };
+
 /**
  * One leaf. Shut, it runs `width` metres from `hinge` (on the floor plane, at its room-side face) along
  * the unit vector `closed`; its body lies behind that face, away from the room. A swinging leaf turns
@@ -58,6 +69,10 @@ export type Door = {
     initial: number;
     /** A card hung on the handle of its first leaf, on the side away from the room it opens into. */
     sign?: 'doNotDisturb';
+    /** Never opens: what lies behind it is not there. Tried, it gives a little and rattles. */
+    sealed?: true;
+    /** What its body is painted, on a style that is painted, in place of the style's own. */
+    paint?: MaterialKey;
     /** The front door of the player's real home: opening it is going out, and the end of the game. */
     leadsOut?: true;
 };

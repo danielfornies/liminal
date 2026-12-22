@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Float32BufferAttribute, Group, type Material, Mesh } from 'three';
+import { BufferAttribute, BufferGeometry, Float32BufferAttribute, Group, type Material, Mesh, Vector3 } from 'three';
 import { archetypes } from '../design/archetypes';
 import { addOddities, type OddityOptions } from '../design/oddities';
 import { bringBack } from '../design/returning';
@@ -12,13 +12,13 @@ import { type SurfaceSums, surfaceSums } from '../rendering/lightField/surfaces'
 import { hangAttribute } from '../rendering/weather/swing';
 import { hash } from '../shared/random';
 import type { Beam, ChunkContents, ChunkInfo, SunBeam, WindowBeam } from '../types/chunk';
-import type { Door } from '../types/doors';
+import type { Door, DoorHandle } from '../types/doors';
 import type { Vec2 } from '../types/geometry';
 import { type LeafParts, poseLeaf } from '../world/DoorSystem';
 import { FootingIndex } from '../world/FootingIndex';
 import { ChunkContext } from './ChunkContext';
 import { drawLeaf } from './elements/doors';
-import { hungGlass, isPane, type Pane } from './leafGlass';
+import { type DrawnLeaf, hangLeaves, partsOf } from './hungLeaves';
 import { MeshBatcher } from './MeshBatcher';
 import { type DrawnMesh, merged } from './merge';
 import type { DreamerPose } from './props/dreamer/poses';
@@ -43,7 +43,7 @@ export type DrawnChunk = {
     batches: WeldedGeometry[];
     /** Its faces summed for the light that bounces off them, worked out where it is drawn. */
     surfaces: SurfaceSums;
-    leaves: DrawnMesh[][][];
+    leaves: DrawnLeaf[][];
     flickerSeed: number;
 };
 
@@ -241,37 +241,26 @@ const addMeshes = (group: Group, meshes: DrawnMesh[], library: MaterialLibrary, 
         return animated;
     });
 
-/**
- * The leaves of the chunk's doors, each in its own groups pivoting on its hinge and sliding along it, so
- * they can move while the rest of the chunk stays one batch per material. Their glass is drawn together
- * (`leafGlass.ts`). Doors are in chunk coordinates.
- */
+/** Hangs the leaves of the chunk's doors, given in chunk coordinates, each standing as it does until it is moved. */
 const addDoorLeaves = (
     group: Group,
     doors: readonly Door[],
-    leafMeshes: DrawnMesh[][][],
+    drawnLeaves: DrawnLeaf[][],
     library: MaterialLibrary,
     flickerSeed: number,
 ): { leaves: LeafParts[][]; animated: AnimatedGlow[] } => {
-    const animated: AnimatedGlow[] = [];
-    const panes: Pane[] = [];
-    const leaves = doors.map((door, doorIndex) =>
+    const hung = doors.map((door, doorIndex) =>
         door.leaves.map((leaf, leafIndex) => {
-            const slide = new Group();
-            const parts: LeafParts = { turn: new Group(), slide };
-            parts.turn.position.set(leaf.hinge[0], door.bottom, leaf.hinge[1]);
-            parts.turn.add(slide);
+            const drawn = drawnLeaves[doorIndex][leafIndex];
+            const parts = partsOf(drawn, new Vector3(leaf.hinge[0], door.bottom, leaf.hinge[1]));
             poseLeaf(parts, door, leaf, door.initial);
-            const drawn = leafMeshes[doorIndex][leafIndex];
-            const solid = drawn.filter((mesh) => !isPane(mesh));
-            animated.push(...addMeshes(slide, solid, library, flickerSeed));
-            panes.push(...drawn.filter(isPane).map((pane) => ({ drawn: pane, parts })));
             group.add(parts.turn);
-            return parts;
+            return { drawn, parts };
         }),
     );
-    for (const glass of hungGlass(panes, library)) group.add(glass);
-    return { leaves, animated };
+    const { meshes, animated } = hangLeaves(hung.flat(), library, (drawn) => meshFrom(drawn, library, flickerSeed));
+    for (const mesh of meshes) group.add(mesh);
+    return { leaves: hung.map((leaves) => leaves.map(({ parts }) => parts)), animated };
 };
 
 /**
@@ -316,10 +305,18 @@ export const assembleChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptio
 export const drawChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptions = {}): DrawnChunk => {
     const context = assembleChunk(info, detail, oddities);
     const leaves = context.hungDoors.map((door) =>
-        door.leaves.map((leaf) => {
+        door.leaves.map((leaf): DrawnLeaf => {
+            const meshesOf = (mesh: MeshBatcher) => merged(mesh.entries().map(welded)).meshes;
             const mesh = new MeshBatcher([0, 0], detail);
-            drawLeaf(mesh, door, leaf);
-            return merged(mesh.entries().map(welded)).meshes;
+            const moving = new Map<string, { handle: DoorHandle; mesh: MeshBatcher }>();
+            drawLeaf(mesh, door, leaf, (handle) => {
+                const key = JSON.stringify(handle);
+                const part = moving.get(key) ?? { handle, mesh: new MeshBatcher([0, 0], detail) };
+                moving.set(key, part);
+                return part.mesh;
+            });
+            const handles = [...moving.values()].map((part) => ({ handle: part.handle, meshes: meshesOf(part.mesh) }));
+            return { meshes: meshesOf(mesh), handles };
         }),
     );
     const { ground, ...contents } = context.contents();
@@ -362,14 +359,18 @@ export const buffersOf = (meshes: readonly DrawnMesh[], ...others: ArrayBufferVi
     ),
 ];
 
+/** Every draw a drawn chunk's doors are made of. */
+const leafMeshesOf = (leaves: DrawnLeaf[][]): DrawnMesh[] =>
+    leaves.flat().flatMap(({ meshes, handles }) => [...meshes, ...handles.flatMap((part) => part.meshes)]);
+
 /** The arrays of a drawn chunk's geometry. */
 export const transferablesOf = ({ meshes, surfaces, leaves }: DrawnChunk): ArrayBuffer[] =>
-    buffersOf([...meshes, ...leaves.flat(2)], surfaces.records);
+    buffersOf([...meshes, ...leafMeshesOf(leaves)], surfaces.records);
 
 /** Every material a drawn chunk shows. */
 export const materialsOf = ({ beams, meshes, leaves }: DrawnChunk): Set<MaterialKey> =>
     new Set([
-        ...[...meshes, ...leaves.flat(2)].flatMap(({ parts }) => parts.map(({ slot }) => slot.material)),
+        ...[...meshes, ...leafMeshesOf(leaves)].flatMap(({ parts }) => parts.map(({ slot }) => slot.material)),
         ...beams.map((beam) => beam.material),
     ]);
 

@@ -1,6 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { addDeckBlock, deckBlockPassage, deckBlockSides } from '../../construction/elements/decks';
+import { addLockedDoor } from '../../construction/elements/doors';
 import { alongToFaceX, drawInWallFrame } from '../../construction/elements/facadeSite';
 import { addNeonTube, addRailing } from '../../construction/elements/fittings';
 import { addBulb, addGlow } from '../../construction/elements/lighting';
@@ -8,7 +9,6 @@ import { addLightCone } from '../../construction/elements/lightVolumes';
 import { addEdgeGuard, addShaft, addSlab } from '../../construction/elements/organic';
 import { addPlatform } from '../../construction/elements/platforms';
 import { addFlight } from '../../construction/elements/stairs';
-import { addWallPanel } from '../../construction/elements/wallDecor';
 import { addParkedCar } from '../../construction/props/car';
 import {
     addCafeChair,
@@ -159,7 +159,7 @@ const bladeSign = (context: ChunkContext, side: Side, along: number, inset = 0):
     }
 };
 
-/** A metal back door with a caged bulb over it, its light cone on the wet ground. */
+/** A locked metal back door with a caged bulb over it, its light cone on the wet ground. */
 const backDoor = (context: ChunkContext, side: Side, along: number, inset = 0): void => {
     const door = context.random.pick([
         'metalPaint',
@@ -169,11 +169,7 @@ const backDoor = (context: ChunkContext, side: Side, along: number, inset = 0): 
         'paintGreen',
         'plasticRed',
     ] as const);
-    if (inset > 0) {
-        const face = { side, depth: inset };
-        faceBox(context, 'metalDark', face, [along - 0.58, along + 0.58], [0, 2.18], [0, 0.03], [side]);
-        faceBox(context, door, face, [along - 0.5, along + 0.5], [0.02, 2.1], [0.03, 0.07], [side]);
-    } else addWallPanel(context, side, [along - 0.5, along + 0.5], [0.02, 2.1], door, 'frame');
+    addLockedDoor(context, side, along, { style: 'metal', paint: door, width: 1, inset });
     // Some have a worn step in front, or a hand-lettered card taped beside them.
     const [sx, , sz] = offWall(side, along, 0, 0.15 + inset);
     const [nx, , nz] = wallFaceNormal(side);

@@ -50,7 +50,9 @@ describe('what the dreamer stares at', () => {
         { kind: 'animal', species: 'cat' },
         { kind: 'oddity', id: 'floatingThing' },
     ])('comes back into an open office as $kind, marked as what it is', (motif) => {
-        const back = [1, 2, 3, 4, 5, 6].filter((seed) => {
+        // It finds room in about two open offices of five.
+        const seeds = Array.from({ length: 20 }, (_, index) => index + 1);
+        const back = seeds.filter((seed) => {
             const layout = new WorldLayout(seed, emptySave(), { zone: 'office', archetype: 'openOffice' });
             const info = layout.commitInfo({ x: 3, z: 1 });
             const context = new ChunkContext({ ...info, record: { ...info.record, returns: motif } });
@@ -63,6 +65,6 @@ describe('what the dreamer stares at', () => {
             expect(marked.length).toBeGreaterThan(0);
             return true;
         });
-        expect(back.length).toBeGreaterThanOrEqual(3);
+        expect(back.length).toBeGreaterThanOrEqual(4);
     });
 });

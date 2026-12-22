@@ -1,6 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf, otherAxis, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { addDescendingShaft } from '../../construction/elements/descent';
+import { addLockedDoor } from '../../construction/elements/doors';
 import { addGallery } from '../../construction/elements/galleries';
 import {
     addBalcony,
@@ -727,14 +728,14 @@ const curvedGallery: Archetype = {
     },
 };
 
-/** Steel doors along the walls at `sides`, `height` up on a gallery, clear of the openings there. */
+/** Locked steel doors along the walls at `sides`, `height` up on a gallery, clear of the openings there. */
 const steelDoorsAlong = (context: ChunkContext, sides: readonly Side[], height: number): void => {
     const { random } = context;
     for (const side of sides) {
         const span = openSpanOf(context.info.edges[side].shape);
         for (let along = 2.4; along < context.size - 2; along += random.range(3.4, 5)) {
             if (span && along + 0.55 > span[0] - 0.4 && along - 0.55 < span[1] + 0.4) continue;
-            addWallPanel(context, side, [along - 0.55, along + 0.55], [height, height + 2.2], 'metalPaint', 'concrete');
+            addLockedDoor(context, side, along, { style: 'metal', width: 1, elevation: height });
         }
     }
 };
@@ -815,7 +816,7 @@ const concourseRooms: PlanStyle = {
     roomDepth: 5.5,
     hall: 0.05,
     door: { width: 1.2, height: 2.5 },
-    locked: 0.25,
+    locked: 0.1,
     connecting: 0.15,
 };
 
@@ -989,7 +990,7 @@ const concourse: Archetype = {
         const { random } = context;
         const { frame, along, across, rect } = placeHall(context, [7.5, 10.5]);
         const plan = layFloorPlan(context, concourseRooms, { halls: [rect] });
-        buildFloorPlan(context, plan, { leaf: 'metalPaint', casing: 'boardConcrete', leafOpen: 0.85 });
+        buildFloorPlan(context, plan, { leaf: 'metal', casing: 'boardConcrete', leafOpen: 0.85 });
         const ceiling = halfMetres(context, [3.5, 4.5]);
         const rooms = openRooms(plan);
         for (const room of rooms) lowerRoomCeiling(context, room, ceiling, 'boardConcrete');

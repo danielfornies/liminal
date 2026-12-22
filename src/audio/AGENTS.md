@@ -15,7 +15,7 @@ recorded too (§ The player's body).
 | `soundBeds.ts`, `water.ts`, `birdsong.ts` | The looping beds and their accents, the clubs' beat among them |
 | `ClubBeat.ts`, `technoTrack.ts`, `technoSynth.ts`, `technoWorker.ts` | The clubs' DJ, the tracks it writes and how they are played into sound |
 | `soundEvents.ts` | Distant unexplained thuds, creaks, knocks and clanks |
-| `doorSounds.ts` | Each kind of door's latch, hinges, rollers and thud |
+| `doorSounds.ts` | Each kind of door's latch, hinges, rollers and thud, and its rattle when it is locked |
 | `dread.ts` | The sounds of the uneasy moments (`design/AGENTS.md` § Unease) |
 | `breathing.ts` | The player's breathing as a run begins to tell, gasping when winded |
 | `MusicDirector.ts`, `musicMoments.ts`, `musicChoice.ts` | When to play recorded music, and which passage |

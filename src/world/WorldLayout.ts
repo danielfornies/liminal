@@ -7,6 +7,7 @@ import {
     descenderWeights,
     isArchetypeId,
     plausibleOdds,
+    wondrousOdds,
 } from '../design/archetypes';
 import type { Archetype, Descender } from '../design/archetypes/archetype';
 import { curatedWorld } from '../design/curated';
@@ -16,6 +17,7 @@ import { elevationConfig, isLand, landHeight, proceduralElevation } from '../des
 import { fearAt } from '../design/fear';
 import { finishedZone, finishOf } from '../design/finishes';
 import {
+    endsInWonder,
     familyOddsAt,
     forwardness,
     glimpseZone,
@@ -73,6 +75,7 @@ import {
     zoneIds,
 } from '../types/world';
 import { chunkAt, chunkKey, chunksOfEdge, edgeKey, neighborOf } from './chunkKeys';
+import { pocketsOf } from './pockets';
 import { planVersion, savedDream, type WorldSave } from './worldSave';
 import { askedArchetype, proceduralZone } from './zoneMap';
 
@@ -241,9 +244,10 @@ export class WorldLayout {
         if (!this.save.exit) {
             this.planning = true;
             this.memo = { chunks: new Map(), elevations: new Map() };
+            // Before planning, which tries exits out in the save: an exit saved alone means a world without a journey.
+            this.save.journey = this.journeyEdition;
             try {
                 this.save.exit = this.planJourney(journeyPlan(this.seed));
-                this.save.journey = this.journeyEdition;
             } finally {
                 this.planning = false;
                 this.memo = undefined;
@@ -950,15 +954,29 @@ export class WorldLayout {
      * anywhere in the later part of the band, never where anything is already decided, and level with its
      * neighbours where it can be. Planning again, it reaches only through `span`, and keeps the exit it had,
      * `kept`, if that still opens onto the rooms reached, or lies beyond the span: the last stretch chosen
-     * reaches to the far end, and finds it again.
+     * reaches to the far end, and finds it again. Last, the rooms reached that lead nowhere are given a second
+     * way out (`openPockets`).
      */
     private planJourney(plan: JourneyPlan, span: Span = wholeBand, kept?: ChunkCoordinates): ChunkCoordinates {
-        const { tipDepth, farEndOdds, elsewhereFrom } = journeyConfig.exit;
         const onBand = (chunk: ChunkCoordinates) => {
             const place = placeOf(plan, chunk);
             return place && place.deadEnd === undefined ? place : undefined;
         };
         const reached = this.reachFarEnd(plan, onBand, span);
+        const exit = this.chooseExit(plan, reached, onBand, span, kept);
+        this.openPockets(plan, reached, onBand, span, exit);
+        return exit;
+    }
+
+    /** The exit among the rooms `reached`, as {@link planJourney} says. */
+    private chooseExit(
+        plan: JourneyPlan,
+        reached: Map<string, ChunkCoordinates>,
+        onBand: (chunk: ChunkCoordinates) => { along: number } | undefined,
+        span: Span,
+        kept?: ChunkCoordinates,
+    ): ChunkCoordinates {
+        const { tipDepth, farEndOdds, elsewhereFrom } = journeyConfig.exit;
         const opensOnto = (candidate: ChunkCoordinates) =>
             sides.some(
                 (side) =>
@@ -1057,6 +1075,91 @@ export class WorldLayout {
             flood(best.to);
         }
         return reached;
+    }
+
+    /**
+     * Sees that no room of the band is a dead end by accident. A pocket is a few rooms behind a single way in
+     * (`pocketsOf`). Each gets a second way out, on the level, as far along the band as one can be opened, so
+     * whoever walks in walks on; and one that can have none is walled off, so nobody walks in at all. The only
+     * dead ends left are those the journey means (`BlindWays`). The bedroom, the exit, the ways over the clouds
+     * and whatever is built stay as they are.
+     */
+    private openPockets(
+        plan: JourneyPlan,
+        reached: Map<string, ChunkCoordinates>,
+        onBand: (chunk: ChunkCoordinates) => { along: number } | undefined,
+        { least, most }: Span,
+        exit: ChunkCoordinates,
+    ): void {
+        const rooms = new Map([...reached].filter(([, chunk]) => onBand(chunk)));
+        const along = (key: string) => onBand(rooms.get(key) as ChunkCoordinates)?.along ?? 0;
+        const doorsFrom = new Set(plan.deadEnds.map(({ from }) => chunkKey(from)));
+        const ends = new Set([chunkKey(exit), chunkKey(bedroomConfig.chunk)]);
+        const isFixed = (key: string) =>
+            ends.has(key) ||
+            isSkyway(this.zoneOf(rooms.get(key) as ChunkCoordinates)) ||
+            along(key) < least + 1 ||
+            (most < plan.length && along(key) > most - 1);
+        const ways = new Map<string, boolean>();
+        const isOpen = (key: string) => {
+            const known = ways.get(key) ?? this.edge(key).kind !== 'wall';
+            ways.set(key, known);
+            return known;
+        };
+        const settle = (key: string, shape: EdgeShape) => {
+            this.save.edges[key] = shape;
+            ways.set(key, shape.kind !== 'wall');
+        };
+        const { passes, mostWalled } = journeyConfig.pockets;
+        const given = new Set<string>();
+        for (let pass = 0; pass < passes; pass++) {
+            const pockets = pocketsOf(rooms, isOpen).filter(
+                ({ inside, way }) => !given.has(way) && ![...inside].some(isFixed),
+            );
+            if (!pockets.length) return;
+
+            for (const { inside, way } of pockets) {
+                given.add(way);
+                const out = [...inside]
+                    .flatMap((key) => sides.map((side) => ({ key, side })))
+                    .map(({ key, side }) => {
+                        const chunk = rooms.get(key) as ChunkCoordinates;
+                        const to = chunkKey(neighborOf(chunk, side));
+                        return { chunk, edge: edgeKey(chunk, side), to };
+                    })
+                    .filter(({ to }) => rooms.has(to) && !inside.has(to) && !isFixed(to))
+                    .filter(({ chunk, edge, to }) => {
+                        if (isOpen(edge) || edge in this.save.edges || this.sealed(edge)) return false;
+
+                        const beyond = rooms.get(to) as ChunkCoordinates;
+                        const crossing = this.crossing(chunk, beyond);
+                        return !!crossing && !crossing.raised && !crossing.sunk && this.mayOpen(chunk, beyond);
+                    })
+                    .sort((a, b) => along(b.to) - along(a.to))[0];
+                if (out) {
+                    settle(out.edge, this.openedEdge(out.edge));
+                    continue;
+                }
+                const built = [...inside].some((key) => this.isBuilt(rooms.get(key) as ChunkCoordinates));
+                const holdsDoor = [...inside].some((key) => doorsFrom.has(key));
+                if (inside.size > mostWalled || built || holdsDoor) continue;
+                if (chunksOfEdge(way).some((chunk) => ends.has(chunkKey(chunk)) || this.isBuilt(chunk))) continue;
+
+                settle(way, { kind: 'wall' });
+                for (const key of inside) rooms.delete(key);
+            }
+        }
+    }
+
+    /** Whether the rules let the places of two neighbouring chunks open onto each other at all. */
+    private mayOpen(a: ChunkCoordinates, b: ChunkCoordinates): boolean {
+        const odds = this.edgeOdds(this.zoneOf(a), this.zoneOf(b), [a, b]);
+        return typedEntries(odds).some(([kind, weight]) => kind !== 'wall' && (weight ?? 0) > 0);
+    }
+
+    /** Whether a chunk has been built, so all its edges are decided. */
+    private isBuilt(coordinates: ChunkCoordinates): boolean {
+        return this.isCommitted(coordinates) && sides.every((side) => edgeKey(coordinates, side) in this.save.edges);
     }
 
     /**
@@ -1219,7 +1322,9 @@ export class WorldLayout {
         const deadEnd = planned?.deadEnd ?? (!!plan && placeOf(plan, coordinates)?.terminus === true);
         const ruledWing = overrides.mood ?? wingMood(this.seed, coordinates, zone, deadEnd);
         const odds = this.archetypeOdds(coordinates, zone, elevation, ruledWing);
-        const roomOdds = deadEnd ? rarestFirst(roomForOddities(odds)) : odds;
+        const rarest = deadEnd ? rarestFirst(roomForOddities(odds)) : odds;
+        const wondrous = deadEnd && !!plan && endsInWonder(plan.edition);
+        const roomOdds = wondrous ? wondrousOdds(zone, rarest) : rarest;
         const finish = planned?.finish ?? finishOf(this.seed, coordinates, zone);
         const ruled = planned?.archetype ?? random.weighted(moodedOdds(roomOdds, ruledWing));
         const dreamt = !(overrides.zone || overrides.mood || planned);

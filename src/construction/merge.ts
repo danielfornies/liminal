@@ -39,6 +39,22 @@ export const joinedMesh = (batches: readonly WeldedGeometry[], paint?: PaintKind
     return [{ paint, parts, indices, corners }, views];
 };
 
+/** Draws that are alike in what draws them as a single one, and which of its corners are each one's. */
+export const joinedDraws = (draws: readonly DrawnMesh[]): [DrawnMesh, { from: number; to: number }[]] => {
+    const [{ indices, corners, parts }] = joinedMesh(
+        draws.map((draw) => ({ slot: draw.parts[0].slot, indices: draw.indices, corners: draw.corners })),
+    );
+    const stretches = parts.map(({ from, to }) => ({ from, to }));
+    const slots = draws.flatMap((draw, index) =>
+        draw.parts.map(({ slot, from, to }) => ({
+            slot,
+            from: from + stretches[index].from,
+            to: to + stretches[index].from,
+        })),
+    );
+    return [{ paint: draws[0].paint, indices, corners, parts: slots }, stretches];
+};
+
 /**
  * As few draws as the batches of one drawing can be made in: those of one paint together, lamps that swing apart
  * from those that do not, and every other by itself. The `batches` come back as views into the draws.

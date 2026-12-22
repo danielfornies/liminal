@@ -501,7 +501,7 @@ const officePlan: PlanStyle = {
     roomDepth: 5.5,
     hall: 0.15,
     door: { width: 0.95, height: 2.1 },
-    locked: 0.3,
+    locked: 0.1,
     connecting: 0.12,
     core: { sealed: 2, lightwell: 1, rooms: 1 },
 };
@@ -705,7 +705,7 @@ const officeWing: Archetype = {
     weight: 3,
     build: (context) => {
         const plan = layFloorPlan(context, officePlan);
-        buildFloorPlan(context, plan, { leaf: 'teak', casing: 'doorFrame', leafOpen: 0, fireDoors: 9 });
+        buildFloorPlan(context, plan, { leaf: 'flush', casing: 'doorFrame', leafOpen: 0, fireDoors: 9 });
         const courtLights = dressCore(context, plan);
         lowerCorridors(context, plan);
         lightOfficePlan(context, plan, 20 - courtLights, 'troffer');
@@ -722,7 +722,7 @@ const sideRoomPlan: PlanStyle = {
     roomDepth: 5,
     hall: 0.06,
     door: { width: 0.95, height: 2.1 },
-    locked: 0.25,
+    locked: 0.1,
     connecting: 0.1,
 };
 
@@ -845,7 +845,7 @@ const openOffice: Archetype = {
     build: (context) => {
         const { frame, along, across, rect } = placeHall(context, [7.5, 11]);
         const plan = layFloorPlan(context, sideRoomPlan, { halls: [rect] });
-        buildFloorPlan(context, plan, { leaf: 'teak', casing: 'doorFrame', leafOpen: 0 });
+        buildFloorPlan(context, plan, { leaf: 'flush', casing: 'doorFrame', leafOpen: 0 });
         deskRows(context, frame, along, across);
         daylight(context, 0.4);
         ceilingLightGrid(context, troffers(context), rect);
@@ -864,7 +864,7 @@ const archivePlan: PlanStyle = {
     roomDepth: 6,
     hall: 0.25,
     door: { width: 0.95, height: 2.05 },
-    locked: 0.25,
+    locked: 0.1,
     connecting: 0.2,
     core: { rooms: 2, sealed: 1 },
 };
@@ -895,7 +895,7 @@ const fillArchive = (context: ChunkContext, basement: Basement): void => {
     buildFloorPlan(context, plan, {
         finish: { lower: 'concrete', upper: 'plaster', wainscotHeight: 1.1 },
         caps: true,
-        leaf: 'metalPaint',
+        leaf: 'metal',
         leafOpen: 0,
         fireDoors: 8,
     });

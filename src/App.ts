@@ -1167,6 +1167,7 @@ export class App {
             door: () => {
                 if (action?.kind !== 'door') return undefined;
                 if (action.door.leadsOut) return 'go out';
+                if (this.doors.isKnownLocked(action.door)) return 'locked';
                 return this.doors.isOpening(action.door) ? 'close' : 'open';
             },
             seat: () => (action?.kind === 'seat' && action.aimed.seat.posture === 'reclined' ? 'lie back' : 'sit'),

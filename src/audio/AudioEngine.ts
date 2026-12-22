@@ -1,6 +1,6 @@
 import { type BeatPlace, beatConfig, beatSpell } from '../design/nightlifeBeat';
 import { zones } from '../design/zones';
-import type { DoorMotion, DoorStyle } from '../types/doors';
+import type { DoorDeed, DoorMotion, DoorStyle } from '../types/doors';
 import type { Mood, MoodTint } from '../types/moods';
 import type { FootstepSurface, ZoneId } from '../types/world';
 import { type SoundBed, soundBeds } from '../types/zones';
@@ -396,14 +396,8 @@ export class AudioEngine {
         this.wading?.update(state);
     }
 
-    /** A door at `at` beginning to open or close, or coming to rest shut. */
-    door(
-        style: DoorStyle,
-        motion: DoorMotion,
-        kind: 'open' | 'close' | 'shut',
-        at: DoorPlacement,
-        seconds: number,
-    ): void {
+    /** A door at `at` being used. */
+    door(style: DoorStyle, motion: DoorMotion, kind: DoorDeed, at: DoorPlacement, seconds: number): void {
         const { context, noise } = this;
         if (!context || !noise) return;
 

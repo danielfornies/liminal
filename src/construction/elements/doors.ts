@@ -6,7 +6,7 @@ import { leafPose, leafSegment, swingToward } from '../../shared/doorMath';
 import { distanceToSegment } from '../../shared/geometry';
 import { hashUnit, type SeededRandom } from '../../shared/random';
 import { rectContains } from '../../shared/rect';
-import type { Door, DoorLeaf, DoorMotion, DoorStyle } from '../../types/doors';
+import type { Door, DoorHandle, DoorLeaf, DoorMotion, DoorStyle } from '../../types/doors';
 import type { Vec2, Vec3 } from '../../types/geometry';
 import { type Side, sides } from '../../types/world';
 import { chunksOfEdge } from '../../world/chunkKeys';
@@ -405,57 +405,87 @@ const addFalseFill = (context: ChunkContext, side: Side, [a0, a1]: Vec2, height:
     );
 };
 
+/** How a false door is made, and how it stands: `elevation` metres up the wall, `inset` metres out from it. */
+type FalseDoorOptions = Pick<Door, 'style' | 'paint' | 'leadsOut' | 'sealed'> & {
+    behind: FalseDoorBehind;
+    width?: number;
+    height?: number;
+    elevation?: number;
+    inset?: number;
+};
+
 /**
  * A real door, cased and hung on a solid wall at `side`, `along` metres down it. It opens like any other,
- * into the room, and behind it there is only what `behind` says. The caller keeps clear the floor its
- * leaf sweeps.
+ * into the room, and behind it there is only what `behind` says; a `sealed` one never opens. The caller keeps
+ * clear the floor its leaf sweeps.
  */
-export const addFalseDoor = (
-    context: ChunkContext,
-    side: Side,
-    along: number,
-    options: { style: DoorStyle; behind: FalseDoorBehind; width?: number; height?: number; leadsOut?: boolean },
-): void => {
-    const width = options.width ?? 0.92;
-    const height = options.height ?? 2.1;
-    const thickness = thicknesses[options.style];
+export const addFalseDoor = (context: ChunkContext, side: Side, along: number, options: FalseDoorOptions): void => {
+    const { style, paint, sealed, leadsOut, width = 0.92, height = 2.1, elevation = 0, inset: out = 0 } = options;
+    const thickness = thicknesses[style];
     const span: Vec2 = [along - width / 2, along + width / 2];
     const proudBy = thickness + 0.03;
-    addFalseCasing(context, side, span, height, proudBy);
-    addFalseFill(context, side, span, height, options.behind);
     const normal = toPlan(wallFaceNormal(side));
     const closed = along2(side);
     const inset = thickness + 0.006;
     // The stop on the hinge side, behind the leaf, so the fill never shows through the gap there.
     const behindLeaf = proudBy - 0.012 - thickness - 0.003;
-    context.mesh.box(
-        'doorFrame',
-        wallFacePoint(side, span[0], 0, 0),
-        wallFacePoint(side, span[0] + inset + 0.02, height, behindLeaf),
-    );
+    const { mesh } = context;
+    const draw = () => {
+        addFalseCasing(context, side, span, height, proudBy);
+        addFalseFill(context, side, span, height, options.behind);
+        mesh.box(
+            'doorFrame',
+            wallFacePoint(side, span[0], 0, 0),
+            wallFacePoint(side, span[0] + inset + 0.02, height, behindLeaf),
+        );
+    };
+    if (elevation || out) mesh.withFrame({ position: [normal[0] * out, normal[1] * out], turns: 0 }, draw, elevation);
+    else draw();
+    const { x, z } = context.info.coordinates;
+    const storey = elevation ? `:${elevation.toFixed(2)}` : '';
     context.addDoor({
-        key: `${context.info.coordinates.x},${context.info.coordinates.z}:${side}:${along.toFixed(2)}:false`,
-        style: options.style,
+        key: `${x},${z}:${side}:${along.toFixed(2)}${storey}:false`,
+        style,
         motion: 'swing',
         leaves: [
             {
-                hinge: toPlan(wallFacePoint(side, span[0] + inset, 0, proudBy - 0.012)),
+                hinge: toPlan(wallFacePoint(side, span[0] + inset, 0, out + proudBy - 0.012)),
                 closed,
                 width: width - inset - doorLayout.latchGap,
                 swing: swingToward(closed, normal),
-                maxAngle: doorConfig.widestSwing - 0.1,
+                maxAngle: sealed ? 0 : doorConfig.widestSwing - 0.1,
                 travel: 0,
             },
         ],
         height: height - 0.02,
         thickness,
-        bottom: 0.01,
-        center: toPlan(wallFacePoint(side, along, 0, 0)),
+        bottom: elevation + 0.01,
+        center: toPlan(wallFacePoint(side, along, 0, out)),
         normal,
         halfWidth: width / 2,
         initial: 0,
-        ...(options.leadsOut ? { leadsOut: true as const } : {}),
+        ...(paint ? { paint } : {}),
+        ...(sealed ? { sealed } : {}),
+        ...(leadsOut ? { leadsOut } : {}),
     });
+};
+
+/**
+ * A locked door on the edge wall at `side`, `along` metres down it, `elevation` up, as off a gallery: it looks
+ * like a way on, and only rattles when tried. None where something already hangs on that stretch of wall.
+ */
+export const addLockedDoor = (
+    context: ChunkContext,
+    side: Side,
+    along: number,
+    options: Omit<FalseDoorOptions, 'behind' | 'sealed' | 'leadsOut'>,
+): void => {
+    const { width = 0.92, height = 2.1, elevation = 0, inset = 0 } = options;
+    const reach = width / 2 + 0.15;
+    const heights: Vec2 = [elevation, elevation + height + 0.17];
+    if (inset === 0 && !context.mountOnWall(side, [along - reach, along + reach], heights)) return;
+
+    addFalseDoor(context, side, along, { ...options, behind: 'dark', sealed: true });
 };
 
 // ── the leaves ────────────────────────────────────────────────────────────────
@@ -463,9 +493,21 @@ export const addFalseDoor = (
 /**
  * A leaf in its own frame: `x` from the hinge (0) to the latch edge (`width`), `y` up from its bottom
  * edge, its body between `z0` and `z1`. A `flush` leaf slides or sinks out of sight, so nothing on it may
- * stand proud enough to catch: it has flush pulls for handles, and no hinges.
+ * stand proud enough to catch: it has flush pulls for handles, and no hinges. `moving` gives the drawing of a
+ * part that gives to the hand, in a frame whose origin is its pivot.
  */
-type LeafFrame = { width: number; height: number; z0: number; z1: number; flush: boolean };
+type LeafFrame = {
+    width: number;
+    height: number;
+    z0: number;
+    z1: number;
+    flush: boolean;
+    paint?: MaterialKey;
+    moving: MovingParts;
+};
+
+/** The drawing of the part of a leaf that moves as `handle` says, the same for every part that moves alike. */
+export type MovingParts = (handle: DoorHandle) => MeshBatcher;
 
 /** One face of the leaf: where it is and which way it looks. */
 type Face = { z: number; out: 1 | -1 };
@@ -513,8 +555,6 @@ const beadWindow = (mesh: MeshBatcher, leaf: LeafFrame, material: MaterialKey, [
         proud(mesh, material, face, [x1, x1 + width], [y0, y1], 0.012);
     }
 };
-
-/** Whether the finest parts of a leaf, screws and keyholes, are drawn: see `ChunkContext.withDetail`. */
 
 /** A screw head on a face, a flat disc of `material`. */
 const screw = (mesh: MeshBatcher, material: MaterialKey, face: Face, x: number, y: number): void => {
@@ -590,11 +630,24 @@ const edgePull = (mesh: MeshBatcher, leaf: LeafFrame, material: MaterialKey): vo
     mesh.box(material, [leaf.width - 0.002, 0.92, middle - half], [leaf.width + 0.002, 1.12, middle + half]);
 };
 
+/** A handle on one face of a leaf: what holds still is drawn in `mesh`, what gives to the hand in `moving`. */
+type HandleKind = (
+    mesh: MeshBatcher,
+    moving: MovingParts,
+    material: MaterialKey,
+    face: Face,
+    x: number,
+    y: number,
+) => void;
+
 /** A handle drawn as `kind`, or flush with the face on a leaf that slides or sinks. */
 const handle =
-    (leaf: LeafFrame, kind: typeof knob): typeof knob =>
-    (mesh, material, face, x, y) =>
-        (leaf.flush ? flushPull : kind)(mesh, material, face, x, y);
+    (leaf: LeafFrame, kind: HandleKind) =>
+    (mesh: MeshBatcher, material: MaterialKey, face: Face, x: number, y: number): void =>
+        leaf.flush ? flushPull(mesh, material, face, x, y) : kind(mesh, leaf.moving, material, face, x, y);
+
+/** How far each kind of handle goes when it is worked, in radians, and a push bar, in metres. */
+const handleTravel = { knob: 0.95, lever: 0.62, ring: 0.5, latch: 0.4, bar: 0.024 } as const;
 
 /** A push bar, or on a leaf that slides or sinks a flush pull near its latch edge. */
 const bar =
@@ -602,27 +655,57 @@ const bar =
     (mesh, material, face, xs, y) =>
         leaf.flush ? flushPull(mesh, material, face, xs[1] - 0.04, y) : pushBar(mesh, material, face, xs, y);
 
-const knob = (mesh: MeshBatcher, material: MaterialKey, face: Face, x: number, y: number): void => {
+/** A push bar that gives as it is leant on, letting go the latch: a flush pull on a leaf that slides or sinks. */
+const panicBar =
+    (leaf: LeafFrame): typeof pushBar =>
+    (mesh, material, face, xs, y) => {
+        if (leaf.flush) {
+            bar(leaf)(mesh, material, face, xs, y);
+            return;
+        }
+        const press = -face.out * handleTravel.bar;
+        pushBar(mesh, material, face, xs, y, leaf.moving({ pivot: [0, 0], turn: 0, press }));
+    };
+
+const knob: HandleKind = (mesh, moving, material, face, x, y) => {
     proud(mesh, material, face, [x - 0.03, x + 0.03], [y - 0.03, y + 0.03], 0.008);
     rose(mesh, material, face, x, y, 0.024);
+    const part = moving({ pivot: [x, y], turn: handleTravel.knob, press: 0 });
     const reach = face.z + face.out * 0.06;
-    mesh.tube(material, [x, y, face.z], [x, y, reach], 0.011, mesh.segments(8, 5));
-    mesh.sphere(material, [x, y, reach + face.out * 0.012], 0.028, mesh.segments(10, 6));
+    part.tube(material, [0, 0, face.z], [0, 0, reach], 0.011, mesh.segments(8, 5));
+    part.sphere(material, [0, 0, reach + face.out * 0.012], 0.028, mesh.segments(10, 6));
+    // A grip across the face of the knob, so its turning shows.
+    proud(part, material, { z: reach + face.out * 0.034, out: face.out }, [-0.019, 0.019], [-0.005, 0.005], 0.01);
 };
 
-const lever = (mesh: MeshBatcher, material: MaterialKey, face: Face, x: number, y: number): void => {
+const lever: HandleKind = (mesh, moving, material, face, x, y) => {
     proud(mesh, material, face, [x - 0.025, x + 0.025], [y - 0.08, y + 0.08], 0.008);
     rose(mesh, material, face, x, y, 0.022);
+    const part = moving({ pivot: [x, y], turn: handleTravel.lever, press: 0 });
     const reach = face.z + face.out * 0.055;
-    mesh.tube(material, [x, y, face.z], [x, y, reach], 0.01, mesh.segments(8, 5));
-    mesh.tube(material, [x + 0.01, y, reach], [x - 0.12, y, reach], 0.011, mesh.segments(8, 5), true);
+    part.tube(material, [0, 0, face.z], [0, 0, reach], 0.01, mesh.segments(8, 5));
+    part.tube(material, [0.01, 0, reach], [-0.12, 0, reach], 0.011, mesh.segments(8, 5), true);
 };
 
-const pushBar = (mesh: MeshBatcher, material: MaterialKey, face: Face, [x0, x1]: Vec2, y: number): void => {
+/** A bar across the leaf, standing off it on two brackets; the bar itself is drawn in `part`, if it gives. */
+const pushBar = (
+    mesh: MeshBatcher,
+    material: MaterialKey,
+    face: Face,
+    [x0, x1]: Vec2,
+    y: number,
+    part: MeshBatcher = mesh,
+): void => {
     const reach = face.z + face.out * 0.065;
-    mesh.tube(material, [x0, y, reach], [x1, y, reach], 0.017, mesh.segments(10, 6), true);
+    part.tube(material, [x0, y, reach], [x1, y, reach], 0.017, mesh.segments(10, 6), true);
     for (const x of [x0 + 0.03, x1 - 0.03])
-        proud(mesh, material, face, [x - 0.02, x + 0.02], [y - 0.03, y + 0.03], 0.065);
+        proud(mesh, material, face, [x - 0.02, x + 0.02], [y - 0.03, y + 0.03], part === mesh ? 0.065 : 0.045);
+};
+
+/** The latch of a gate: a bar on a pivot, reaching over the edge into its keeper, that lifts out of it. */
+const gateLatch = (leaf: LeafFrame, material: MaterialKey, face: Face): void => {
+    const part = leaf.moving({ pivot: [leaf.width - 0.1, 1.04], turn: handleTravel.latch, press: 0 });
+    proud(part, material, face, [0, 0.1], [-0.04, 0.04], 0.03);
 };
 
 /** A bar pull standing off the face, upright from `ys[0]` to `ys[1]`. */
@@ -634,9 +717,10 @@ const uprightPull = (mesh: MeshBatcher, material: MaterialKey, face: Face, x: nu
 };
 
 /** A ring hanging from a boss, to pull the door by. */
-const ringPull = (mesh: MeshBatcher, material: MaterialKey, face: Face, x: number, y: number): void => {
+const ringPull: HandleKind = (mesh, moving, material, face, x, y) => {
     proud(mesh, material, face, [x - 0.025, x + 0.025], [y + 0.05, y + 0.1], 0.03);
-    mesh.torus(material, [x, y, face.z + face.out * 0.035], 0.07, 0.012, { axis: 'z' });
+    const part = moving({ pivot: [x, y + 0.07], turn: handleTravel.ring, press: 0 });
+    part.torus(material, [0, -0.07, face.z + face.out * 0.035], 0.07, 0.012, { axis: 'z' });
 };
 
 /** The dark joints between boards, about `spacing` apart, run from foot to head. */
@@ -761,10 +845,10 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
     /** A painted steel fire door: wired glass, a push bar and a kick plate. */
     metal: (mesh, leaf) => {
         const middle = leaf.width * 0.45;
-        glazedBody(mesh, leaf, 'metalPaint', [middle - 0.12, middle + 0.12], [1.35, 1.75], 'metalDark');
+        glazedBody(mesh, leaf, leaf.paint ?? 'metalPaint', [middle - 0.12, middle + 0.12], [1.35, 1.75], 'metalDark');
         for (const [index, face] of facesOf(leaf).entries()) {
             kickPlate(mesh, 'metalDark', face, [0.02, leaf.width - 0.02], 0.3);
-            bar(leaf)(mesh, 'metalDark', face, [0.12, leaf.width - 0.06], 0.98);
+            panicBar(leaf)(mesh, 'metalDark', face, [0.12, leaf.width - 0.06], 0.98);
             if (leaf.flush) continue;
             proud(mesh, 'metalDark', face, [leaf.width - 0.07, leaf.width - 0.02], [1.2, 1.3], 0.004);
             proud(mesh, 'plasticWhite', face, [leaf.width - 0.065, leaf.width - 0.025], [1.22, 1.28], 0.006);
@@ -806,7 +890,7 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
             slab(mesh, 'metalDark', [x - 0.011, x + 0.011], [0.08, height - 0.05], [middle - 0.011, middle + 0.011]);
         }
         for (const face of facesOf(leaf)) {
-            proud(mesh, 'metalRust', face, [width - 0.1, width], [1.0, 1.08], 0.03);
+            gateLatch(leaf, 'metalRust', face);
             proud(mesh, 'metalRust', face, [width - 0.14, width - 0.04], [0.96, 1.12], 0.012);
             proud(mesh, 'metalDark', face, [0.05, 0.06], [0.08, height - 0.05], 0.004);
             for (const y of [0.08, height * 0.5, height - 0.05])
@@ -896,7 +980,7 @@ const leafStyles: Record<DoorStyle, (mesh: MeshBatcher, leaf: LeafFrame) => void
             slab(mesh, 'plankOld', [x - 0.036, x + 0.036], [0.06, height - 0.04], depth);
         }
         for (const face of facesOf(leaf)) {
-            proud(mesh, 'metalRust', face, [width - 0.1, width], [1.0, 1.08], 0.03);
+            gateLatch(leaf, 'metalRust', face);
             proud(mesh, 'metalRust', face, [0, width * 0.6], [0.3 - 0.02, 0.3 + 0.02], 0.03);
             proud(mesh, 'metalRust', face, [0, width * 0.6], [height - 0.37, height - 0.33], 0.03);
         }
@@ -1036,21 +1120,6 @@ const doNotDisturb = (mesh: MeshBatcher, leaf: LeafFrame, face: Face, key: strin
 };
 
 /**
- * A "do not disturb" card hung on a knob at `knob` (on the floor plan, at the door's face), facing the
- * way `out` points, for a door drawn into the room rather than hung, such as a shut leaf no one opens.
- */
-export const addDoNotDisturb = (context: ChunkContext, knob: Vec2, out: Vec2, height = 1.02): void => {
-    const length = Math.hypot(out[0], out[1]);
-    const [ux, uz] = [out[0] / length, out[1] / length];
-    const turns = Math.abs(ux) > Math.abs(uz) ? (ux > 0 ? 1 : 3) : uz > 0 ? 0 : 2;
-    const position: Vec2 = [knob[0] + ux * cardStandoff, knob[1] + uz * cardStandoff];
-    const roll = (hashUnit(position[0] * 100, position[1] * 100) - 0.5) * 0.3;
-    context.withFrame({ position, turns, elevation: height + 0.01, pose: { pitch: 0.12, roll } }, () =>
-        drawCard(context.mesh),
-    );
-};
-
-/**
  * A doorway in a wall inside the room: the wall runs along `axis` at `at` metres across, `half` thick
  * each side of that line, and the opening fills `span` along it, `height` tall from the floor. The door
  * swings towards `into` (+1 the higher side), the room it opens into.
@@ -1058,7 +1127,7 @@ export const addDoNotDisturb = (context: ChunkContext, knob: Vec2, out: Vec2, he
 export type RoomDoorway = { axis: 'x' | 'z'; at: number; span: Vec2; height: number; half: number; into: 1 | -1 };
 
 /** How a room's door is hung and how it is found: its style, how open, which jamb its hinges are on. */
-export type RoomDoorLook = { style: DoorStyle; initial: number; hingeAtStart: boolean; sign?: Door['sign'] };
+export type RoomDoorLook = Pick<Door, 'style' | 'initial' | 'sign' | 'sealed'> & { hingeAtStart: boolean };
 
 /**
  * A room's door as it was left: shut, ajar or standing open, by the weights in `odds`, hinged on either
@@ -1078,13 +1147,13 @@ export const leftDoor = (
  * A real door in a doorway of a wall inside the room, as one between chunks: one leaf, hinged at the
  * start of the opening or its end, swinging into the room as far as the room lets it, with stops round
  * the opening behind it. Hung once the room is furnished, so it knows what stands in its way; returns
- * whether it went up, which it does not where it could not open far enough. Hung inside a frame, the
+ * whether it went up, which it does not where it could not open far enough. A `sealed` one never needs to. Hung inside a frame, the
  * frame may lift it, as onto a basement's floor, but not move or turn it.
  */
 export const hangRoomDoor = (context: ChunkContext, doorway: RoomDoorway, options: RoomDoorLook): boolean => {
     const { axis, at, height, half, into } = doorway;
     const [start, end] = doorway.span;
-    const { style, initial, hingeAtStart, sign } = options;
+    const { style, initial, hingeAtStart, sign, sealed } = options;
     const thickness = thicknesses[style];
     const { recess, latchGap, underGap, overGap, stopWidth } = doorLayout;
     const point = (along: number, across: number): Vec2 => (axis === 'x' ? [along, across] : [across, along]);
@@ -1118,9 +1187,12 @@ export const hangRoomDoor = (context: ChunkContext, doorway: RoomDoorway, option
         halfWidth: (end - start) / 2,
         initial,
         ...(sign ? { sign } : {}),
+        ...(sealed ? { sealed } : {}),
     };
-    leaf.maxAngle = freeSwing(context, door, leaf);
-    if (leaf.maxAngle < doorConfig.narrowestSwing) return false;
+    if (!sealed) {
+        leaf.maxAngle = freeSwing(context, door, leaf);
+        if (leaf.maxAngle < doorConfig.narrowestSwing) return false;
+    }
 
     // The stops, from the back of the shut leaf to the far face of the wall, where the wall is deep enough.
     const behind = face - into * (recess + thickness + 0.004);
@@ -1140,9 +1212,10 @@ export const hangRoomDoor = (context: ChunkContext, doorway: RoomDoorway, option
 
 /**
  * Draws one leaf of `door` in its own frame, its hinge (or pocket edge) at the origin and +x along the
- * leaf, ready to turn about +y or slide along x. Its body lies away from the room that owns it.
+ * leaf, ready to turn about +y or slide along x. Its body lies away from the room that owns it. The parts of it
+ * that give to the hand are drawn apart, in `moving`.
  */
-export const drawLeaf = (mesh: MeshBatcher, door: Door, leaf: DoorLeaf): void => {
+export const drawLeaf = (mesh: MeshBatcher, door: Door, leaf: DoorLeaf, moving: MovingParts): void => {
     const far = leaf.swing * door.thickness;
     const frame: LeafFrame = {
         width: leaf.width,
@@ -1150,6 +1223,8 @@ export const drawLeaf = (mesh: MeshBatcher, door: Door, leaf: DoorLeaf): void =>
         z0: Math.min(0, far),
         z1: Math.max(0, far),
         flush: door.motion !== 'swing',
+        paint: door.paint,
+        moving,
     };
     leafStyles[door.style](mesh, frame);
     if (door.motion === 'slide') edgePull(mesh, frame, 'metalDark');

@@ -213,6 +213,26 @@ export const plausibleOdds = (
     return held.some(([, weight]) => weight > 0) ? Object.fromEntries(held) : odds;
 };
 
+/**
+ * The odds of the last room of a dead end that ends in wonder: `odds`, but, at `share` of the draws, one of
+ * the rooms `zone` has that are built to be strange, however plausible the world is there.
+ */
+export const wondrousOdds = (
+    zone: ZoneId,
+    odds: Partial<Record<ArchetypeId, number>>,
+    share = 0.65,
+): Partial<Record<ArchetypeId, number>> => {
+    const strange = ownArchetypes(zone).filter(
+        (id) => surrealRooms.has(id) && archetypes[id].weight > 0 && archetypes[id].holdsOddities !== false,
+    );
+    const ordinary = typedEntries(odds).filter(([id]) => !surrealRooms.has(id));
+    const total = ordinary.reduce((sum, [, weight]) => sum + (weight ?? 0), 0);
+    if (!strange.length || total <= 0) return odds;
+
+    const each = (total * share) / (1 - share) / strange.length;
+    return Object.fromEntries([...ordinary, ...strange.map((id) => [id, each] as const)]);
+};
+
 /** Whether an archetype's room is built to climb to openings above its floor. */
 export const isConnector = (id: ArchetypeId): boolean => archetypes[id].connector !== undefined;
 

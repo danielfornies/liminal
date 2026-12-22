@@ -625,9 +625,10 @@ the fair hall under its roof among them, whose paths wind from every opening.
 
 `construction/elements/sweep.ts` traces the walls from the way's distance field (see
 `construction/AGENTS.md`). A strip along the middle of every way is kept clear, so whatever dresses the room
-never cuts one opening off from another. None of them climb (`takesStairs: false`). Four leave no
-floor for an oddity (`holdsOddities: false`): the sewers' tunnel, the night pools' corridor, the club's black
-corridor, its crush, circle and queue, and the catacombs' burial passage.
+never cuts one opening off from another. None of them climb (`takesStairs: false`). Some leave no
+floor for an oddity (`holdsOddities: false`): the school's bending corridor, the gallery's curving one, the
+sewers' tunnel, the night pools' corridor, the club's black corridor, its crush, circle and queue, and the
+catacombs' burial passage.
 
 ## Rooms on more than one level
 

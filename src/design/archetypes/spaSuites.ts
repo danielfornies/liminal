@@ -65,7 +65,7 @@ import {
  */
 
 /** Teak doors in stone casings, mostly standing open. */
-const bathDoors: PlanFinish = { leaf: 'teak', casing: 'coping', leafOpen: 0.75 };
+const bathDoors: PlanFinish = { leaf: 'porthole', casing: 'coping', leafOpen: 0.75 };
 
 const lightOdds = { flickering: 0.08, dead: 0.12 };
 
@@ -225,7 +225,7 @@ const hallRooms: PlanStyle = {
     roomDepth: 4.6,
     hall: 0.04,
     door: { width: 1.2, height: 2.4 },
-    locked: 0.15,
+    locked: 0.06,
     connecting: 0.2,
 };
 
@@ -362,7 +362,7 @@ const treatmentPlan: PlanStyle = {
     roomDepth: 4.4,
     hall: 0.08,
     door: { width: 1.05, height: 2.25 },
-    locked: 0.3,
+    locked: 0.1,
     connecting: 0.12,
     core: { lightwell: 2, rooms: 1 },
 };
