@@ -137,5 +137,5 @@ export const megastructureMaterials = {
     /** Cold light falling the whole height of a hall onto a patch of floor. */
     wellPatch: glow('#e4f0f5', 1.3),
     /** The column of pale air under an opening in a far roof. */
-    wellShaft: { kind: 'volume', color: '#d9e9f1', intensity: 0.34 },
+    wellShaft: { kind: 'volume', color: '#d9e9f1', intensity: 0.27 },
 } as const satisfies Record<string, MaterialSpec>;
