@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026, 16:20
+
+- About half of all indoor stairs are now cut into the stone, marble, concrete or rock of the walls, where before most doubled back on themselves in a tower. They wind down round the room, over the doorways in their way, and their tunnels look out through a row of openings
+- The palace, the cathedral, the baths, the gallery and other grand places have new halls where broad steps go up to a platform among columns, with an altar, a statue or a monolith at the top
+- In the same places, one great flight as wide as a street can now climb straight up between columns to a doorway a storey above
+- Places you have already visited stay as they were
+
 ## 22 December 2026, 16:00
 
 - The water of a pool no longer turns from clear to dark and back as rooms further off come into being
