@@ -5,20 +5,13 @@ import {
     fabricPanelTexture,
     linoleumTexture,
     paintedBlockTexture,
-    parquetTexture,
     slatCeilingTexture,
     whiteboardTexture,
-    woodPanellingTexture,
 } from '../textures/officeTextures';
 import { ceilingTileTexture } from '../textures/panelTextures';
-import {
-    carpetTexture,
-    fabricTexture,
-    plasterTexture,
-    wallpaperTexture,
-    woodTexture,
-} from '../textures/surfaceTextures';
-import { hex, plain } from './helpers';
+import { carpetTexture, fabricTexture, plasterTexture, wallpaperTexture } from '../textures/surfaceTextures';
+import { panellingTexture, parquetTexture, woodTexture } from '../textures/woodTextures';
+import { hex, laidAt, plain } from './helpers';
 
 const textures = {
     carpet: recipe(() => carpetTexture({ seed: 24, color: hex('#7b7a62') })),
@@ -28,12 +21,14 @@ const textures = {
     linoBlue: recipe(() => linoleumTexture(7002, hex('#6f8491'), hex('#b9c7cc'))),
     carpetTiles: recipe(() => carpetTilesTexture(7003, hex('#6d7279'), hex('#7d6f66'))),
     carpetTilesRust: recipe(() => carpetTilesTexture(7004, hex('#8a5a44'), hex('#5f6a73'))),
-    parquet: recipe(() => parquetTexture(7005, hex('#a8794a'))),
+    parquet: laidAt([2, 2], (meters) =>
+        parquetTexture({ laid: 'herringbone', seed: 7005, color: hex('#a8794a'), meters }),
+    ),
     blockGreen: recipe(() => paintedBlockTexture(7006, hex('#a6b69c'))),
     blockCream: recipe(() => paintedBlockTexture(7007, hex('#d6cdb0'))),
     fabricPanel: recipe(() => fabricPanelTexture(7008, hex('#8d96a0'))),
     fabricPanelRust: recipe(() => fabricPanelTexture(7009, hex('#a8715a'))),
-    panelling: recipe(() => woodPanellingTexture(7010, hex('#9c6a3f'))),
+    panelling: laidAt([1.5, 2.4], (meters) => panellingTexture({ seed: 7010, color: hex('#9c6a3f'), meters })),
     slats: recipe(() => slatCeilingTexture(7011, hex('#b88a5a'))),
     plasterCeiling: recipe(() => plasterTexture({ seed: 7012, color: hex('#e3dfd2') })),
     cork: recipe(() => corkTexture(7013)),
@@ -41,8 +36,8 @@ const textures = {
     chairTeal: recipe(() => fabricTexture({ seed: 7015, color: hex('#3f7a7c') })),
     chairMustard: recipe(() => fabricTexture({ seed: 7016, color: hex('#c19a3a') })),
     chairOrange: recipe(() => fabricTexture({ seed: 7017, color: hex('#c0622e') })),
-    oak: recipe(() => woodTexture({ seed: 7018, color: hex('#c19a68'), contrast: 0.14 })),
-    walnut: recipe(() => woodTexture({ seed: 7019, color: hex('#5e3f2a'), contrast: 0.2 })),
+    oak: laidAt([1.2, 1.2], (meters) => woodTexture({ seed: 7018, color: hex('#c19a68'), contrast: 0.14, meters })),
+    walnut: laidAt([1.2, 1.2], (meters) => woodTexture({ seed: 7019, color: hex('#5e3f2a'), contrast: 0.2, meters })),
     greyCarpet: recipe(() => carpetTexture({ seed: 7020, color: hex('#5c5f63') })),
 };
 
@@ -88,9 +83,8 @@ export const officeMaterials = {
     officeGreyCarpet: { kind: 'standard', textures: textures.greyCarpet, repeatMeters: [1.5, 1.5], footstep: 'carpet' },
     officeParquet: {
         kind: 'standard',
-        textures: textures.parquet,
+        ...textures.parquet,
         patches: { cover: 0.15, meters: 0.7, amount: 0.19, roughness: 0.32 },
-        repeatMeters: [2, 2],
         footstep: 'wood',
         clearcoat: { amount: 0.25, roughness: 0.5 },
     },
@@ -98,7 +92,7 @@ export const officeMaterials = {
     officeBlockCream: { kind: 'standard', textures: textures.blockCream, repeatMeters: [1.6, 1.6] },
     officeFabricPanel: { kind: 'standard', textures: textures.fabricPanel, repeatMeters: [1.2, 1.2] },
     officeFabricPanelRust: { kind: 'standard', textures: textures.fabricPanelRust, repeatMeters: [1.2, 1.2] },
-    officePanelling: { kind: 'standard', textures: textures.panelling, repeatMeters: [1.5, 2.4] },
+    officePanelling: { kind: 'standard', ...textures.panelling },
     officeSlatCeiling: { kind: 'standard', textures: textures.slats, repeatMeters: [1.6, 1.6] },
     officePlasterCeiling: {
         kind: 'standard',
@@ -114,8 +108,8 @@ export const officeMaterials = {
     chairTeal: { kind: 'standard', textures: textures.chairTeal, repeatMeters: [0.5, 0.5] },
     chairMustard: { kind: 'standard', textures: textures.chairMustard, repeatMeters: [0.5, 0.5] },
     chairOrange: { kind: 'standard', textures: textures.chairOrange, repeatMeters: [0.5, 0.5] },
-    deskOak: { kind: 'standard', textures: textures.oak, repeatMeters: [1.2, 1.2] },
-    deskWalnut: { kind: 'standard', textures: textures.walnut, repeatMeters: [1.2, 1.2] },
+    deskOak: { kind: 'standard', ...textures.oak },
+    deskWalnut: { kind: 'standard', ...textures.walnut },
     plantPotWhite: plain('#d9d6cc', 0.5),
     serverBlack: plain('#1c1f22', 0.4, 0.5),
     vendingBlue: plain('#2b4a78', 0.35, 0.3),

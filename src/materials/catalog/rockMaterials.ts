@@ -1,9 +1,9 @@
 import { type MaterialSpec, recipe, type StandardSpec } from '../materialSpec';
 import { gravelTexture, sandTexture } from '../textures/groundTextures';
-import { plankTexture } from '../textures/patternTextures';
 import { caveRockTexture, flowstoneTexture, guanoTexture, pictographTexture } from '../textures/rockTextures';
 import { strataTexture } from '../textures/stoneTextures';
-import { fringe, glow, hex, plain } from './helpers';
+import { plankTexture } from '../textures/woodTextures';
+import { fringe, glow, hex, laidAt, plain } from './helpers';
 
 /** The canyon's red sand, painted again for the ragged fringe it lays over the ground beside it. */
 const canyonSandSurface = () => sandTexture({ seed: 163, color: hex('#b98058') });
@@ -32,8 +32,28 @@ const textures = {
     pictograph: recipe(() => pictographTexture({ seed: 756, color: hex('#cfa070') })),
     guano: recipe(() => guanoTexture({ seed: 757, color: hex('#2a2622') })),
     caveSand: recipe(() => sandTexture({ seed: 758, color: hex('#5e564a') })),
-    minePlank: recipe(() => plankTexture({ seed: 759, color: hex('#5a4a34'), boards: 1, gap: 0.04, contrast: 0.4 })),
-    plankOld: recipe(() => plankTexture({ seed: 167, color: hex('#6e6048'), boards: 1, gap: 0.03, contrast: 0.3 })),
+    minePlank: laidAt([0.3, 1.4], (meters) =>
+        plankTexture({
+            seed: 759,
+            color: hex('#5a4a34'),
+            boards: 1,
+            gap: 0.04,
+            contrast: 0.4,
+            wood: 'weatheredWood',
+            meters,
+        }),
+    ),
+    plankOld: laidAt([0.25, 1.2], (meters) =>
+        plankTexture({
+            seed: 167,
+            color: hex('#6e6048'),
+            boards: 1,
+            gap: 0.03,
+            contrast: 0.3,
+            wood: 'weatheredWood',
+            meters,
+        }),
+    ),
 };
 
 const canyonSand = { kind: 'standard', textures: textures.canyonSand, repeatMeters: [3, 3] } satisfies StandardSpec;
@@ -105,7 +125,7 @@ export const rockMaterials = {
     /** Fine pale sand on the shore of a dark lake. */
     caveSand: { kind: 'standard', textures: textures.caveSand, repeatMeters: [2.4, 2.4], footstep: 'sand' },
     /** Timber of a mine: dark with damp, split along the grain. */
-    minePlank: { kind: 'standard', textures: textures.minePlank, repeatMeters: [0.3, 1.4] },
+    minePlank: { kind: 'standard', ...textures.minePlank },
     /** Rails, bolts and a cart's body, brown with rust. */
     railIron: { ...plain('#4a3426', 0.8, 0.6) },
     /** A crystal that lights from within, cold and blue-white. */
@@ -121,7 +141,7 @@ export const rockMaterials = {
     /** Rainwater left standing in a rock basin, tea-dark and still. */
     canyonWater: { kind: 'water', color: '#2f4640', clarity: 0.5 },
     /** Planks of a bridge no one has mended: grey, split and dry. */
-    plankOld: { kind: 'standard', textures: textures.plankOld, repeatMeters: [0.25, 1.2] },
+    plankOld: { kind: 'standard', ...textures.plankOld },
     /** Rope gone stiff and the colour of straw. */
     rope: plain('#8a7650', 0.95),
     /** Wood bleached white by years of sun. */

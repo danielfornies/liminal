@@ -1,20 +1,25 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
 import { corkTexture, kilimTexture, tartanTexture, tickingTexture } from '../textures/homeTextures';
-import { damaskTexture, patternCarpetTexture, plankTexture } from '../textures/patternTextures';
-import { fabricTexture, plasterTexture, wallpaperTexture, woodTexture } from '../textures/surfaceTextures';
-import { hex, plain } from './helpers';
+import { damaskTexture, patternCarpetTexture } from '../textures/patternTextures';
+import { fabricTexture, plasterTexture, wallpaperTexture } from '../textures/surfaceTextures';
+import { plankTexture, woodTexture } from '../textures/woodTextures';
+import { hex, laidAt, plain } from './helpers';
 
 const textures = {
-    floorboards: recipe(() => plankTexture({ seed: 101, color: hex('#8a6440'), boards: 6, gap: 0.025, contrast: 0.2 })),
+    floorboards: laidAt([2.4, 0.9], (meters) =>
+        plankTexture({ seed: 101, color: hex('#8a6440'), boards: 6, gap: 0.025, contrast: 0.2, length: 1.2, meters }),
+    ),
     bedroomWallpaper: recipe(() => wallpaperTexture({ seed: 102, color: hex('#a7b29c') })),
     bedroomCeiling: recipe(() => plasterTexture({ seed: 103, color: hex('#ece7dc') })),
     bedroomRug: recipe(() =>
         patternCarpetTexture({ seed: 104, ground: hex('#6e3d34'), inks: [hex('#d1b27a'), hex('#33485c')] }),
     ),
-    mahogany: recipe(() => woodTexture({ seed: 211, color: hex('#6a2f1f'), contrast: 0.28 })),
-    walnut: recipe(() => woodTexture({ seed: 212, color: hex('#4d3626'), contrast: 0.22 })),
-    pineWood: recipe(() => woodTexture({ seed: 213, color: hex('#c99f66'), contrast: 0.2 })),
-    oakBleached: recipe(() => woodTexture({ seed: 214, color: hex('#b9a888'), contrast: 0.14 })),
+    mahogany: laidAt([1.3, 1.3], (meters) => woodTexture({ seed: 211, color: hex('#6a2f1f'), contrast: 0.28, meters })),
+    walnut: laidAt([1.3, 1.3], (meters) => woodTexture({ seed: 212, color: hex('#4d3626'), contrast: 0.22, meters })),
+    pineWood: laidAt([1.2, 1.2], (meters) => woodTexture({ seed: 213, color: hex('#c99f66'), contrast: 0.2, meters })),
+    oakBleached: laidAt([1.2, 1.2], (meters) =>
+        woodTexture({ seed: 214, color: hex('#b9a888'), contrast: 0.14, meters }),
+    ),
     tartan: recipe(() => tartanTexture({ seed: 215, ground: hex('#3c5b3e'), bands: [hex('#8c2b2b'), hex('#e0d6a8')] })),
     tartanBlue: recipe(() =>
         tartanTexture({ seed: 216, ground: hex('#2c3d5c'), bands: [hex('#9a8a3a'), hex('#c9c3b4')] }),
@@ -42,8 +47,7 @@ const textures = {
 export const homeMaterials = {
     floorboards: {
         kind: 'standard',
-        textures: textures.floorboards,
-        repeatMeters: [2.4, 0.9],
+        ...textures.floorboards,
         reflection: { intensity: 0.25 },
     },
     bedroomWallpaper: {
@@ -58,13 +62,12 @@ export const homeMaterials = {
     // Woods and lacquers for the furniture of other rooms.
     mahogany: {
         kind: 'standard',
-        textures: textures.mahogany,
-        repeatMeters: [1.3, 1.3],
+        ...textures.mahogany,
         clearcoat: { amount: 0.3, roughness: 0.4 },
     },
-    walnut: { kind: 'standard', textures: textures.walnut, repeatMeters: [1.3, 1.3] },
-    pineWood: { kind: 'standard', textures: textures.pineWood, repeatMeters: [1.2, 1.2] },
-    oakBleached: { kind: 'standard', textures: textures.oakBleached, repeatMeters: [1.2, 1.2] },
+    walnut: { kind: 'standard', ...textures.walnut },
+    pineWood: { kind: 'standard', ...textures.pineWood },
+    oakBleached: { kind: 'standard', ...textures.oakBleached },
     ebony: { kind: 'standard', color: '#16120f', roughness: 0.3, clearcoat: { amount: 0.9, roughness: 0.12 } },
     lacquerRed: { kind: 'standard', color: '#8a1f1a', roughness: 0.28, clearcoat: { amount: 0.9, roughness: 0.1 } },
     enamelGreen: { kind: 'standard', color: '#2e5b46', roughness: 0.45 },

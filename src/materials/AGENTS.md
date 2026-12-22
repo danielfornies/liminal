@@ -2,8 +2,8 @@
 
 Every surface in the world is a recipe in `catalog/*.ts`, spread into one table, `materialCatalog`. Builders,
 props and zones name a material only by its `MaterialKey`, so `tsc` catches a key that does not exist.
-Textures are generated procedurally. The one image in the repository is a scan of a worn floor,
-`public/textures/wear/` (CC0, credited in its `CREDITS.md`), which only lends its scuffs to the `wear` option.
+Textures are generated procedurally. Wood and some grounds take their detail from photographs of the real
+thing, laid by the generators at their real size (see Photographs).
 
 Only what the dream shows is ever baked. A material and its texture are made the first time a chunk or a
 stand-in asks for them (`MaterialLibrary.prepare`), on a pool of workers that lasts as long as the world:
@@ -36,10 +36,10 @@ generator or helper they use empties it on the next load, in development too.
 
 | Path | What it holds |
 | --- | --- |
-| `catalog/*.ts` | Material recipes, one file per kind of place; `helpers.ts` has `plain`, `glow`, `tiles`, `grout`, `swatches`, `hex` |
+| `catalog/*.ts` | Material recipes, one file per kind of place; `helpers.ts` has `plain`, `glow`, `tiles`, `grout`, `swatches`, `hex`, `laidAt` |
 | `materialSpec.ts` | What a recipe can say: `standard`, `emissive`, `glass`, `water` and `volume`, with their options |
 | `materialCatalog.ts` | The table, `MaterialKey`, and `muralMaterials` |
-| `textures/` | The procedural generators (tiles, plaster, wood, stone, panels, patterns, murals, paintings, the grain every surface shares) and the worker that bakes them; a place's own surfaces, such as zellige or granite setts, in a file per kind of place beside its catalog file |
+| `textures/` | The procedural generators (tiles, plaster, wood, stone, panels, patterns, murals, paintings, the grain every surface shares), the photographs they lay (`photoCatalog.ts`, `surfacePhotos.ts`) and the worker that bakes them; a place's own surfaces, such as zellige or granite setts, in a file per kind of place beside its catalog file |
 | `MaterialLibrary.ts` | Makes the three.js materials from the recipes on first use, bakes their textures, and shares them |
 | `surfaceMaterial.ts`, `nodes/` | The node materials every standard surface is drawn with, and the shader pieces they share |
 | `waterMaterial.ts`, `volumeMaterial.ts`, `beamMaterial.ts` | Water, light volumes and beams |
@@ -77,7 +77,7 @@ needs, since each one costs on every pixel it covers:
 | `caustics` | Shows the ripple of light under or near water |
 | `condensation` | Beads with drops that glint and, on walls, run |
 | `puddles` | Gathers puddles in its hollows in the rain, spreading as the shower builds |
-| `wear` | The scuffs and scratches of years of use, from the scanned floor (see Grain) |
+| `wear` | The scuffs and scratches of years of use, from the photograph of a worn floor (see Grain) |
 | `patches` | Blotches that never repeat: damp stains, scuffs, polish worn into lanes, dry grass, moss (see Grain) |
 | `sway` | Leans and flutters with the wind |
 | `afloat` | Rides a pool's swell and ripples (`Surface.position` in `surfaceMaterial.ts`) |
@@ -86,6 +86,30 @@ needs, since each one costs on every pixel it covers:
 | `clearcoat` | A thin clear layer: a glaze, a lacquer, car paint |
 | `iridescence` | An oily film whose colour runs through the rainbow as the eye moves: crystal and lichen where nature has turned |
 | `cutout` | Holes where the texture's alpha is low: fences, leaves, grilles |
+
+## Photographs
+
+Wood and some grounds look real because they are: their grain, needles and pebbles come from CC0
+photographs of real surfaces from Poly Haven, each listed in `textures/photoCatalog.ts` with the metres it
+covers. The generator still draws the layout, so seeded variety stays:
+
+- wood (`textures/woodTextures.ts`) cuts each board, block or panel from a stretch of its own of `oak` or
+  `weatheredWood`, its grain along the board. Floors with a `length` are butted end to end;
+- a ground (`photoGroundTexture`) lays its photograph in patches, each turned and shifted its own way and
+  blended into the next, so the photograph's own repeat never shows;
+- `paintPhoto` tones the photograph to the material's `color` and roughness, keeping its variation, and
+  lends its normal map to the texture's (`Texel.tilt`).
+
+A generator that lays a photograph draws for the metres its texture covers, so its material spreads
+`laidAt(repeatMeters, (meters) => …)` rather than naming a `recipe` and `repeatMeters` apart. The bake
+loads a photograph the first time a generator asks for it (`photo(name)` throws `MissingPhoto`, and
+`bakeJob` loads it and bakes again), so a player downloads only what the dream shows.
+
+To add one, add its Poly Haven id and size to `photoCatalog.ts` and run `node scripts/photos/import.ts`. It
+fetches the 1K colour, normal and AO/roughness/metal maps into `public/textures/<name>/`, writes
+`public/textures/CREDITS.md` and warns where the catalogue's metres differ from Poly Haven's.
+**Changing a photograph's files under the same name keeps the textures players have cached**: give it a new
+asset or name.
 
 ## Grain
 
@@ -98,8 +122,8 @@ Its mottling counts from the world's origin, through the object's own, so it run
 
 Two options lay more over the grain, in the same pass and counted from the world's origin too:
 
-- `wear` takes the scuffs, scratches and specks of the scan, baked as `u_wear` with its broad stains taken
-  out and its loudest marks eased back (`textures/wearTexture.ts`). It is laid in two layers of different
+- `wear` takes the scuffs, scratches and specks of the photograph `wear`, a worn concrete floor, baked as
+  `u_wear` with its broad stains taken out and its loudest marks eased back (`textures/wearTexture.ts`). It is laid in two layers of different
   sizes and turns, one or the other showing in broad stretches, so no mark comes back on a grid.
 - `patches` draws blotches from two layers of the mottling at sizes that never line up. Each material sets
   how much of it they cover, their size, the colour they turn it towards and the roughness they add.

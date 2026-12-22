@@ -1,5 +1,5 @@
 import { smoothstep } from '../../shared/math';
-import { hash, hashUnit } from '../../shared/random';
+import { hashUnit } from '../../shared/random';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
 import { TexelCanvas, type TextureSet } from './TexelCanvas';
@@ -51,31 +51,6 @@ export const carpetTilesTexture = (seed: number, base: Rgb, odd: Rgb, size = 512
         .toTextureSet(1.4);
 };
 
-/** Parquet in short blocks laid in a herringbone, each block its own tone, a varnish worn at the walking lines. */
-export const parquetTexture = (seed: number, color: Rgb, size = 512): TextureSet => {
-    const noise = new PeriodicNoise(seed);
-    const cells = 8;
-    return new TexelCanvas(size)
-        .paint((texel, { u, v }) => {
-            const [cu, cv] = [u * cells, v * cells];
-            // Two blocks to a cell, one lying across and one along, and the next cell turned the other way.
-            const [column, row] = [Math.floor(cu), Math.floor(cv)];
-            const flip = (column + row) % 2;
-            const [lu, lv] = [cu % 1, cv % 1];
-            const [a, b] = flip ? [lv, lu] : [lu, lv];
-            const half = a < 0.5 ? 0 : 1;
-            const along = flip ? lu : lv;
-            const block = hash(seed, column, row, half);
-            const tone = 0.82 + ((block % 100) / 100) * 0.3;
-            const gap = Math.min(Math.abs(a - 0.5), a, 1 - a) < 0.018 || b < 0.02 || b > 0.98;
-            const grain = 0.5 + 0.5 * Math.sin((along * 9 + noise.sample(u, v, 24) * 3) * Math.PI);
-            writeRgb(texel.color, color, gap ? 0.4 : tone * (0.92 + grain * 0.1));
-            texel.relief = gap ? 0 : 0.6 + grain * 0.1;
-            texel.roughness = 0.4;
-        })
-        .toTextureSet(1.2);
-};
-
 /** Painted cinder block: courses of blocks with sunk joints under thick gloss paint that has run and chipped. */
 export const paintedBlockTexture = (seed: number, paint: Rgb, size = 512): TextureSet => {
     const noise = new PeriodicNoise(seed);
@@ -112,25 +87,6 @@ export const fabricPanelTexture = (seed: number, color: Rgb, size = 512): Textur
             texel.roughness = 1;
         })
         .toTextureSet(1.4);
-};
-
-/** Panelling of tall veneered boards with a groove between them and a rail of darker wood a third up. */
-export const woodPanellingTexture = (seed: number, color: Rgb, size = 512): TextureSet => {
-    const noise = new PeriodicNoise(seed);
-    return new TexelCanvas(size)
-        .paint((texel, { u, v }) => {
-            const boards = 6;
-            const board = Math.floor(u * boards);
-            const local = (u * boards) % 1;
-            const groove = local < 0.04 || local > 0.96;
-            const rail = Math.abs(v - 0.33) < 0.03 || Math.abs(v - 0.9) < 0.02;
-            const tone = 0.86 + hashUnit(seed, board) * 0.22;
-            const grain = 0.5 + 0.5 * Math.sin((local * 5 + noise.fractal(u, v, 3, 3, 12) * 4) * Math.PI);
-            writeRgb(texel.color, color, (groove ? 0.35 : rail ? 0.8 : tone) * (0.9 + grain * 0.14));
-            texel.relief = groove ? 0 : rail ? 1 : 0.55;
-            texel.roughness = 0.5 + grain * 0.1;
-        })
-        .toTextureSet(2);
 };
 
 /** A ceiling of timber slats on dark felt: boards a hand wide with the gaps showing black between them. */

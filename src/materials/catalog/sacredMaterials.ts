@@ -1,10 +1,10 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
 import { courseStoneTexture } from '../textures/grandTextures';
-import { plankTexture } from '../textures/patternTextures';
 import { roseWindowTexture, stainedGlassTexture } from '../textures/sacredTextures';
 import { marbleTexture } from '../textures/stoneTextures';
 import { leafClusterTexture } from '../textures/wildTextures';
-import { glow, grout, hex, plain, swatches, tiles } from './helpers';
+import { plankTexture } from '../textures/woodTextures';
+import { glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
 const textures = {
     gothicStone: recipe(() => courseStoneTexture({ seed: 9401, color: hex('#aaa59a'), courses: 5 })),
@@ -63,8 +63,12 @@ const textures = {
         brightnessJitter: 0.05,
         grime: 0.3,
     }),
-    oakDoor: recipe(() => plankTexture({ seed: 9409, color: hex('#2f1d10'), boards: 4, gap: 0.05, contrast: 0.2 })),
-    pewOak: recipe(() => plankTexture({ seed: 9410, color: hex('#4a2c18'), boards: 3, gap: 0.03, contrast: 0.18 })),
+    oakDoor: laidAt([1.2, 1.2], (meters) =>
+        plankTexture({ seed: 9409, color: hex('#2f1d10'), boards: 4, gap: 0.05, contrast: 0.2, meters }),
+    ),
+    pewOak: laidAt([1.8, 1], (meters) =>
+        plankTexture({ seed: 9410, color: hex('#4a2c18'), boards: 3, gap: 0.03, contrast: 0.18, meters }),
+    ),
     stainedBlue: recipe(() => stainedGlassTexture(9411, { sapphire: 5, ruby: 1.5, amber: 1, clear: 0.4 })),
     stainedRuby: recipe(() => stainedGlassTexture(9412, { ruby: 5, amber: 1.5, violet: 1.5, sapphire: 1 })),
     stainedAmber: recipe(() => stainedGlassTexture(9413, { amber: 5, emerald: 1.2, ruby: 1.2, clear: 1 })),
@@ -121,8 +125,8 @@ export const sacredMaterials = {
     /** A grave slab let into the floor. */
     ledger: { kind: 'standard', textures: textures.ledger, repeatMeters: [1.4, 2.4], footstep: 'tile' },
     /** Heavy oak for doors, and the darker oak of pews and stalls. */
-    oakDoor: { kind: 'standard', textures: textures.oakDoor, repeatMeters: [1.2, 1.2], footstep: 'wood' },
-    pewOak: { kind: 'standard', textures: textures.pewOak, repeatMeters: [1.8, 1], footstep: 'wood' },
+    oakDoor: { kind: 'standard', ...textures.oakDoor, footstep: 'wood' },
+    pewOak: { kind: 'standard', ...textures.pewOak, footstep: 'wood' },
     wroughtIron: plain('#232326', 0.5, 0.85),
     candleWax: plain('#e9dfc4', 0.6),
     candleFlame: glow('#ffb45a', 7),

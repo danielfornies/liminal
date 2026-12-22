@@ -53,21 +53,6 @@ export const wallpaperTexture = ({ seed, color, size = 512 }: SurfaceOptions) =>
         .toTextureSet(0.8);
 };
 
-/** Wood with grain running along u. */
-export const woodTexture = ({ seed, color, size = 512, contrast = 0.18 }: SurfaceOptions & { contrast?: number }) => {
-    const noise = new PeriodicNoise(seed);
-    return new TexelCanvas(size)
-        .paint((texel, { u, v }) => {
-            const warp = noise.fractal(u, v, 2, 3, 16) * 6;
-            const rings = 0.5 + 0.5 * Math.sin((v * 40 + warp) * Math.PI);
-            const streak = noise.sample(u, v, 4, 64);
-            writeRgb(texel.color, color, 1 - contrast + contrast * rings * 0.8 + (streak - 0.5) * 0.15);
-            texel.relief = rings * 0.3 + streak * 0.2;
-            texel.roughness = 0.55 + rings * 0.12;
-        })
-        .toTextureSet(1);
-};
-
 /** Woven fabric, as on cubicle partitions and office chairs. */
 export const fabricTexture = ({ seed, color, size = 256 }: SurfaceOptions) => {
     const noise = new PeriodicNoise(seed);

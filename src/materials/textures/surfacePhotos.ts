@@ -1,0 +1,180 @@
+import type { Rgb } from './colors';
+import { type PhotoName, photoCatalog } from './photoCatalog';
+import type { Texel } from './TexelCanvas';
+
+/** The pixels of a decoded image, RGBA8, its bottom row first. */
+export type DecodedImage = { columns: number; rows: number; pixels: Uint8ClampedArray };
+
+/**
+ * The pixels of one image under `public/textures/`, with its bottom row first, as three.js lays an image
+ * it loads, so a normal map's green still points up the texture.
+ */
+export const decodeImage = async (path: string): Promise<DecodedImage> => {
+    const response = await fetch(`${import.meta.env.BASE_URL}textures/${path}`);
+    if (!response.ok) throw new Error(`No image at ${path}: ${response.status}`);
+
+    const bitmap = await createImageBitmap(await response.blob(), {
+        colorSpaceConversion: 'none',
+        premultiplyAlpha: 'none',
+    });
+    const { width: columns, height: rows } = bitmap;
+    const context = new OffscreenCanvas(columns, rows).getContext('2d', { willReadFrequently: true });
+    if (!context) throw new Error('No 2D canvas to decode an image on');
+
+    context.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    const read = context.getImageData(0, 0, columns, rows).data;
+    const pixels = new Uint8ClampedArray(read.length);
+    const rowBytes = columns * 4;
+    for (let row = 0; row < rows; row++) {
+        pixels.set(read.subarray((rows - 1 - row) * rowBytes, (rows - row) * rowBytes), row * rowBytes);
+    }
+    return { columns, rows, pixels };
+};
+
+/** The three images of a photographed surface: its colour, its OpenGL normal map and its AO/roughness/metal. */
+export const decodePhotoImages = (name: PhotoName): Promise<[DecodedImage, DecodedImage, DecodedImage]> =>
+    Promise.all([decodeImage(`${name}/color.jpg`), decodeImage(`${name}/normal.jpg`), decodeImage(`${name}/arm.jpg`)]);
+
+/**
+ * What a photograph shows at a point: its sRGB `color`, the `tilt` of its relief as the slope of the normal
+ * along the caller's two axes, its `roughness`, and its `occlusion`, from 0 in a deep crevice to 1 in the open.
+ */
+export type PhotoTexel = { color: Rgb; tilt: [number, number]; roughness: number; occlusion: number };
+
+/** Bytes kept for each pixel: red, green, blue, the normal's x, y and z, roughness and occlusion. */
+const stride = 8;
+
+/**
+ * A photograph of a real surface, `meters` across, tiling, read at any point in metres. Its `mean` colour
+ * and roughness let a generator tone it to the colour a material asks for while keeping its variation.
+ */
+export class SurfacePhoto {
+    readonly mean: { color: Rgb; roughness: number; occlusion: number };
+
+    private constructor(
+        readonly meters: number,
+        private readonly columns: number,
+        private readonly rows: number,
+        private readonly data: Uint8Array,
+    ) {
+        const sums = new Float64Array(stride);
+        for (let i = 0; i < data.length; i++) sums[i % stride] += data[i];
+        const count = columns * rows * 255;
+        this.mean = {
+            color: [sums[0] / count, sums[1] / count, sums[2] / count],
+            roughness: sums[6] / count,
+            occlusion: sums[7] / count,
+        };
+    }
+
+    /** A photograph `meters` across from its three images, as {@link decodePhotoImages} reads them. */
+    static fromImages(meters: number, [color, normal, arm]: [DecodedImage, DecodedImage, DecodedImage]): SurfacePhoto {
+        const { columns, rows } = color;
+        const data = new Uint8Array(columns * rows * stride);
+        for (let i = 0; i < columns * rows; i++) {
+            data.set([color.pixels[i * 4], color.pixels[i * 4 + 1], color.pixels[i * 4 + 2]], i * stride);
+            data.set([normal.pixels[i * 4], normal.pixels[i * 4 + 1], normal.pixels[i * 4 + 2]], i * stride + 3);
+            // The AO/roughness/metal map keeps roughness in green and occlusion in red.
+            data[i * stride + 6] = arm.pixels[i * 4 + 1];
+            data[i * stride + 7] = arm.pixels[i * 4];
+        }
+        return new SurfacePhoto(meters, columns, rows, data);
+    }
+
+    /**
+     * Writes into `into` what the photograph shows at `x`, `y` metres along the caller's axes, those axes
+     * turned `turn` radians against the photograph's, blended between its four nearest pixels.
+     */
+    sample(x: number, y: number, into: PhotoTexel, turn = 0): PhotoTexel {
+        const [cos, sin] = turn ? [Math.cos(turn), Math.sin(turn)] : [1, 0];
+        const column = ((x * cos - y * sin) / this.meters) * this.columns - 0.5;
+        const row = ((x * sin + y * cos) / this.meters) * this.rows - 0.5;
+        const [left, bottom] = [Math.floor(column), Math.floor(row)];
+        const [across, up] = [column - left, row - bottom];
+        const at = (dx: number, dy: number) =>
+            ((((bottom + dy) % this.rows) + this.rows) % this.rows) * this.columns +
+            ((((left + dx) % this.columns) + this.columns) % this.columns);
+        const corners = [at(0, 0), at(1, 0), at(0, 1), at(1, 1)].map((index) => index * stride);
+        const weights = [(1 - across) * (1 - up), across * (1 - up), (1 - across) * up, across * up];
+        const channel = (offset: number) =>
+            (this.data[corners[0] + offset] * weights[0] +
+                this.data[corners[1] + offset] * weights[1] +
+                this.data[corners[2] + offset] * weights[2] +
+                this.data[corners[3] + offset] * weights[3]) /
+            255;
+        into.color[0] = channel(0);
+        into.color[1] = channel(1);
+        into.color[2] = channel(2);
+        const normalZ = Math.max(0.05, channel(5) * 2 - 1);
+        const slopeX = (channel(3) * 2 - 1) / normalZ;
+        const slopeY = (channel(4) * 2 - 1) / normalZ;
+        into.tilt[0] = slopeX * cos + slopeY * sin;
+        into.tilt[1] = slopeY * cos - slopeX * sin;
+        into.roughness = channel(6);
+        into.occlusion = channel(7);
+        return into;
+    }
+}
+
+/** A photograph a generator asked for before it was loaded; the bake loads it and runs the generator again. */
+export class MissingPhoto extends Error {
+    constructor(readonly name: PhotoName) {
+        super(`The photograph ${name} is not loaded`);
+    }
+}
+
+const loaded = new Map<PhotoName, SurfacePhoto>();
+const loading = new Map<PhotoName, Promise<void>>();
+
+/** The photograph `name`, or a {@link MissingPhoto} thrown for the bake to load it first. */
+export const photo = (name: PhotoName): SurfacePhoto => {
+    const found = loaded.get(name);
+    if (!found) throw new MissingPhoto(name);
+
+    return found;
+};
+
+/** Loads the photograph `name` for {@link photo} to find, once in each worker. */
+export const loadPhoto = (name: PhotoName): Promise<void> => {
+    let load = loading.get(name);
+    if (!load) {
+        load = decodePhotoImages(name).then((images) => {
+            loaded.set(name, SurfacePhoto.fromImages(photoCatalog[name].meters, images));
+        });
+        loading.set(name, load);
+    }
+    return load;
+};
+
+/** A blank {@link PhotoTexel} for a generator to sample into, texel after texel. */
+export const photoTexel = (): PhotoTexel => ({ color: [0, 0, 0], tilt: [0, 0], roughness: 0, occlusion: 1 });
+
+/**
+ * Paints `texel` with what `photo` showed at `sample`: its colour toned so the photograph's mean becomes
+ * `color` times `shade`, its roughness moved so its mean becomes `roughness`, each keeping the photograph's
+ * own variation `contrast` times as strong, its crevices darkened by their occlusion and its relief tilting
+ * the normal.
+ */
+export const paintPhoto = (
+    texel: Texel,
+    { mean }: SurfacePhoto,
+    sample: PhotoTexel,
+    { color, roughness, shade = 1, contrast = 1 }: { color: Rgb; roughness: number; shade?: number; contrast?: number },
+): void => {
+    const lit = (shade * (0.4 + 0.6 * sample.occlusion)) / (0.4 + 0.6 * mean.occlusion);
+    for (let channel = 0; channel < 3; channel++) {
+        const ratio = sample.color[channel] / Math.max(mean.color[channel], 0.01);
+        texel.color[channel] = color[channel] * lit * Math.max(0, 1 + (ratio - 1) * contrast);
+    }
+    texel.roughness = Math.min(1, Math.max(0.05, roughness + (sample.roughness - mean.roughness) * contrast));
+    texel.tilt[0] = sample.tilt[0];
+    texel.tilt[1] = sample.tilt[1];
+};
+
+/**
+ * How many times finer than its own `photo.meters` to read a photograph so a whole number of its repeats spans
+ * `meters`, so a texture that many metres long runs on unbroken across its edge.
+ */
+export const fittedTo = (meters: number, photo: SurfacePhoto): number =>
+    (Math.max(1, Math.round(meters / photo.meters)) * photo.meters) / meters;

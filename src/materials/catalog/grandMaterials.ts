@@ -3,23 +3,25 @@ import {
     aggregateTexture,
     bushHammeredTexture,
     lozengeTileTexture,
-    parquetTexture,
     ribbedConcreteTexture,
     stripeWallTexture,
     tartanTexture,
     wovenTextileTexture,
 } from '../textures/grandTextures';
-import { damaskTexture, patternCarpetTexture, plankTexture } from '../textures/patternTextures';
+import { damaskTexture, patternCarpetTexture } from '../textures/patternTextures';
 import { boardFormedConcreteTexture, marbleTexture, terrazzoTexture } from '../textures/stoneTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
-import { hex, plain } from './helpers';
+import { parquetTexture, plankTexture } from '../textures/woodTextures';
+import { hex, laidAt, plain } from './helpers';
 
 const textures = {
     hotelCarpet: recipe(() =>
         patternCarpetTexture({ seed: 61, ground: hex('#5a1f22'), inks: [hex('#c19a4b'), hex('#2a3a4a')] }),
     ),
     damask: recipe(() => damaskTexture({ seed: 62, ground: hex('#6f6a4a'), ink: hex('#8f8556') })),
-    woodPanel: recipe(() => plankTexture({ seed: 63, color: hex('#5a3520'), boards: 3, gap: 0.03, contrast: 0.15 })),
+    woodPanel: laidAt([1.8, 1], (meters) =>
+        plankTexture({ seed: 63, color: hex('#5a3520'), boards: 3, gap: 0.03, contrast: 0.15, meters }),
+    ),
     hotelCeiling: recipe(() => plasterTexture({ seed: 64, color: hex('#e8dfc8') })),
     marbleChecker: recipe(() =>
         marbleTexture({ seed: 65, base: hex('#ece6dc'), vein: hex('#8d8478'), alternate: hex('#2a2626'), slabs: 2 }),
@@ -31,19 +33,25 @@ const textures = {
     grandTartan: recipe(() =>
         tartanTexture({ seed: 8001, ground: hex('#1f3a2c'), inks: [hex('#8a2630'), hex('#d8c27a')] }),
     ),
-    grandParquet: recipe(() => parquetTexture({ seed: 8002, color: hex('#8a5a30') })),
-    grandParquetPale: recipe(() => parquetTexture({ seed: 8003, color: hex('#c9a46a'), pairs: 4 })),
+    grandParquet: laidAt([2.4, 2.4], (meters) =>
+        parquetTexture({ laid: 'chevron', seed: 8002, color: hex('#8a5a30'), meters }),
+    ),
+    grandParquetPale: laidAt([3, 3], (meters) =>
+        parquetTexture({ laid: 'chevron', seed: 8003, color: hex('#c9a46a'), pairs: 4, meters }),
+    ),
     grandStripe: recipe(() => stripeWallTexture({ seed: 8004, ground: hex('#d9cfb0'), ink: hex('#6f8a6a') })),
     grandStripeRose: recipe(() =>
         stripeWallTexture({ seed: 8005, ground: hex('#e8d4c8'), ink: hex('#b0707a'), bands: 4 }),
     ),
     grandBlueDamask: recipe(() => damaskTexture({ seed: 8006, ground: hex('#2d4468'), ink: hex('#6a86b0') })),
-    grandOak: recipe(() => plankTexture({ seed: 8007, color: hex('#a8794a'), boards: 4, gap: 0.02, contrast: 0.2 })),
-    grandEbony: recipe(() =>
-        plankTexture({ seed: 8008, color: hex('#2a1f1a'), boards: 3, gap: 0.015, contrast: 0.12 }),
+    grandOak: laidAt([1.8, 1], (meters) =>
+        plankTexture({ seed: 8007, color: hex('#a8794a'), boards: 4, gap: 0.02, contrast: 0.2, length: 1.2, meters }),
     ),
-    grandLacquer: recipe(() =>
-        plankTexture({ seed: 8009, color: hex('#2f5a44'), boards: 2, gap: 0.01, contrast: 0.08 }),
+    grandEbony: laidAt([1.8, 1], (meters) =>
+        plankTexture({ seed: 8008, color: hex('#2a1f1a'), boards: 3, gap: 0.015, contrast: 0.12, meters }),
+    ),
+    grandLacquer: laidAt([1.6, 1.2], (meters) =>
+        plankTexture({ seed: 8009, color: hex('#2f5a44'), boards: 2, gap: 0.01, contrast: 0.08, meters }),
     ),
     grandLozenge: recipe(() =>
         lozengeTileTexture({ seed: 8010, octagon: hex('#e4dccb'), dot: hex('#3a4a5a'), grout: hex('#6a645a') }),
@@ -93,7 +101,7 @@ export const grandMaterials = {
         patches: { cover: 0.04, meters: 0.8, amount: 0.3, color: '#665433' },
         repeatMeters: [1.2, 1.6],
     },
-    woodPanel: { kind: 'standard', textures: textures.woodPanel, repeatMeters: [1.8, 1] },
+    woodPanel: { kind: 'standard', ...textures.woodPanel },
     hotelCeiling: {
         kind: 'standard',
         textures: textures.hotelCeiling,
@@ -127,11 +135,10 @@ export const grandMaterials = {
     grandCanvas: plain('#c8bfa4', 0.95),
     grandWickerPale: plain('#b89a64', 0.85),
     grandTartan: { kind: 'standard', textures: textures.grandTartan, repeatMeters: [2, 2], footstep: 'carpet' },
-    grandParquet: { kind: 'standard', textures: textures.grandParquet, repeatMeters: [2.4, 2.4], footstep: 'wood' },
+    grandParquet: { kind: 'standard', ...textures.grandParquet, footstep: 'wood' },
     grandParquetPale: {
         kind: 'standard',
-        textures: textures.grandParquetPale,
-        repeatMeters: [3, 3],
+        ...textures.grandParquetPale,
         footstep: 'wood',
         reflection: { intensity: 0.3 },
     },
@@ -153,14 +160,13 @@ export const grandMaterials = {
         patches: { cover: 0.04, meters: 0.8, amount: 0.3, color: '#665433' },
         repeatMeters: [1.2, 1.6],
     },
-    grandOak: { kind: 'standard', textures: textures.grandOak, repeatMeters: [1.8, 1] },
+    grandOak: { kind: 'standard', ...textures.grandOak },
     grandEbony: {
         kind: 'standard',
-        textures: textures.grandEbony,
-        repeatMeters: [1.8, 1],
+        ...textures.grandEbony,
         clearcoat: { amount: 0.7, roughness: 0.15 },
     },
-    grandLacquer: { kind: 'standard', textures: textures.grandLacquer, repeatMeters: [1.6, 1.2] },
+    grandLacquer: { kind: 'standard', ...textures.grandLacquer },
     grandLozenge: {
         kind: 'standard',
         textures: textures.grandLozenge,

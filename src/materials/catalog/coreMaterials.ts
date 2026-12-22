@@ -1,14 +1,15 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
 import { diffuserTexture, windowPaneTexture } from '../textures/panelTextures';
-import { fabricTexture, plasterTexture, woodTexture } from '../textures/surfaceTextures';
-import { glow, hex, plain } from './helpers';
+import { fabricTexture, plasterTexture } from '../textures/surfaceTextures';
+import { woodTexture } from '../textures/woodTextures';
+import { glow, hex, laidAt, plain } from './helpers';
 
 const textures = {
     plaster: recipe(() => plasterTexture({ seed: 21, color: hex('#e6e2d8') })),
     concrete: recipe(() => plasterTexture({ seed: 23, color: hex('#a9a69e') })),
     darkPaint: recipe(() => plasterTexture({ seed: 33, color: hex('#2a2c30') })),
-    teak: recipe(() => woodTexture({ seed: 27, color: hex('#8a5a33'), contrast: 0.25 })),
-    laminate: recipe(() => woodTexture({ seed: 28, color: hex('#c7a77d'), contrast: 0.1 })),
+    teak: laidAt([1.5, 1.5], (meters) => woodTexture({ seed: 27, color: hex('#8a5a33'), contrast: 0.25, meters })),
+    laminate: laidAt([1.6, 1.6], (meters) => woodTexture({ seed: 28, color: hex('#c7a77d'), contrast: 0.1, meters })),
     fabric: recipe(() => fabricTexture({ seed: 29, color: hex('#7c838c') })),
     fabricDark: recipe(() => fabricTexture({ seed: 30, color: hex('#3c3f46') })),
     windowPanes: recipe(() => windowPaneTexture(2, 4)),
@@ -43,8 +44,8 @@ export const coreMaterials = {
         repeatMeters: [2.5, 2.5],
     },
     doorFrame: plain('#d9d3c2', 0.5),
-    teak: { kind: 'standard', textures: textures.teak, repeatMeters: [1.5, 1.5] },
-    laminate: { kind: 'standard', textures: textures.laminate, repeatMeters: [1.6, 1.6] },
+    teak: { kind: 'standard', ...textures.teak },
+    laminate: { kind: 'standard', ...textures.laminate },
     fabric: { kind: 'standard', textures: textures.fabric, repeatMeters: [0.6, 0.6] },
     fabricDark: { kind: 'standard', textures: textures.fabricDark, repeatMeters: [0.4, 0.4] },
     frame: plain('#2a2e2f', 0.5, 0.6),

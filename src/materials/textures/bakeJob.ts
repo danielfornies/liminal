@@ -1,6 +1,7 @@
 import { isMaterialKey, materialCatalog } from '../materialCatalog';
 import type { MaterialSpec } from '../materialSpec';
 import { grainImage } from './grainTexture';
+import { loadPhoto, MissingPhoto } from './surfacePhotos';
 import { type TextureSet, withTextureScale } from './TexelCanvas';
 import { wearImage } from './wearTexture';
 
@@ -18,5 +19,16 @@ export const bakeJob = async (job: BakeJob): Promise<TextureSet | undefined> => 
 
     const spec: MaterialSpec = materialCatalog[job.key];
     const textures = 'textures' in spec ? spec.textures : undefined;
-    return textures && withTextureScale(job.detail, textures);
+    if (!textures) return undefined;
+
+    // A generator asks for the photographs it lays as it runs; each one missing is loaded and the bake begun again.
+    for (;;) {
+        try {
+            return withTextureScale(job.detail, textures);
+        } catch (error) {
+            if (!(error instanceof MissingPhoto)) throw error;
+
+            await loadPhoto(error.name);
+        }
+    }
 };

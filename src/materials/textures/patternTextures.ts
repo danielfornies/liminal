@@ -1,4 +1,3 @@
-import { smoothstep } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
@@ -64,43 +63,4 @@ export const damaskTexture = ({
             texel.roughness = motif ? 0.45 : 0.8;
         })
         .toTextureSet(1);
-};
-
-/** Boards side by side along u, with gaps, grain and per-board tone: sauna benches, floors, panelling. */
-export const plankTexture = ({
-    seed,
-    color,
-    boards = 6,
-    gap = 0.04,
-    contrast = 0.2,
-    size = 512,
-}: {
-    seed: number;
-    color: Rgb;
-    boards?: number;
-    /** Gap as a fraction of a board's width. */
-    gap?: number;
-    contrast?: number;
-    size?: number;
-}): TextureSet => {
-    const noise = new PeriodicNoise(seed);
-    return new TexelCanvas(size)
-        .paint((texel, { u, v }) => {
-            const board = Math.floor(v * boards);
-            const local = (v * boards) % 1;
-            const tone = hashUnit(seed, board);
-            const offset = hashUnit(seed, board, 1);
-            const warp = noise.fractal((u + offset) % 1, v, 2, 3, 16) * 4;
-            const grain = 0.5 + 0.5 * Math.sin((local * 6 + warp) * Math.PI);
-            const knot = smoothstep(0.86, 0.95, noise.sample((u + offset) % 1, v, 12, 12 * boards));
-            const isGap = local < gap / 2 || local > 1 - gap / 2;
-            writeRgb(
-                texel.color,
-                color,
-                isGap ? 0.25 : 1 - contrast + contrast * (tone * 0.6 + grain * 0.5) - knot * 0.35,
-            );
-            texel.relief = isGap ? 0 : 0.7 + grain * 0.2;
-            texel.roughness = isGap ? 1 : 0.62 + grain * 0.12;
-        })
-        .toTextureSet(1.5);
 };

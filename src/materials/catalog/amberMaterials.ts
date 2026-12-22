@@ -1,8 +1,9 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
 import { courseStoneTexture, wovenTextileTexture } from '../textures/grandTextures';
-import { plankTexture } from '../textures/patternTextures';
 import { boardFormedConcreteTexture } from '../textures/stoneTextures';
-import { glow, grout, hex, plain, swatches, tiles } from './helpers';
+import { plasterTexture } from '../textures/surfaceTextures';
+import { plankTexture } from '../textures/woodTextures';
+import { glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
 const textures = {
     amberStone: tiles({
@@ -32,7 +33,9 @@ const textures = {
         grime: 0.05,
     }),
     amberCeiling: recipe(() => boardFormedConcreteTexture({ seed: 153, color: hex('#3e352c'), boards: 2 })),
-    amberWood: recipe(() => plankTexture({ seed: 154, color: hex('#7a5330'), boards: 4, gap: 0.02, contrast: 0.16 })),
+    amberWood: laidAt([2.4, 1.2], (meters) =>
+        plankTexture({ seed: 154, color: hex('#7a5330'), boards: 4, gap: 0.02, contrast: 0.16, length: 1.2, meters }),
+    ),
     amberSand: recipe(() => courseStoneTexture({ seed: 8040, color: hex('#b58f5e') })),
     amberSandFloor: tiles({
         seed: 8041,
@@ -67,7 +70,7 @@ const textures = {
     amberClothIndigo: recipe(() =>
         wovenTextileTexture({ seed: 8045, warp: hex('#2a3250'), weft: hex('#b09a70'), pattern: hex('#d8b060') }),
     ),
-    amberPlaster: recipe(() => plankTexture({ seed: 8046, color: hex('#d8b88a'), boards: 1, gap: 0.0, contrast: 0.1 })),
+    amberPlaster: recipe(() => plasterTexture({ seed: 8046, color: hex('#d8b88a') })),
 };
 
 /**
@@ -89,7 +92,7 @@ export const amberMaterials = {
         patches: { cover: 0.09, meters: 1.4, amount: 0.35 },
         repeatMeters: [4, 3],
     },
-    amberWood: { kind: 'standard', textures: textures.amberWood, repeatMeters: [2.4, 1.2], footstep: 'wood' },
+    amberWood: { kind: 'standard', ...textures.amberWood, footstep: 'wood' },
     amberSand: { kind: 'standard', textures: textures.amberSand, repeatMeters: [3.6, 2.4] },
     amberSandFloor: {
         kind: 'standard',

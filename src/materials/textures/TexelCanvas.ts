@@ -9,8 +9,11 @@ export type PixelImage = { columns: number; rows: number; pixels: Uint8Array; is
  */
 export type TextureSet = { map: PixelImage; normalMap?: PixelImage; roughnessMap?: PixelImage };
 
-/** One texel being painted. `color` is sRGB in `[0, 1]`; `relief` is height in `[0, 1]`; `alpha` is coverage. */
-export type Texel = { color: Vec3; relief: number; roughness: number; alpha: number };
+/**
+ * One texel being painted. `color` is sRGB in `[0, 1]`; `relief` is height in `[0, 1]`; `alpha` is coverage.
+ * `tilt` is a slope along `u` and `v` added to the one the relief makes, as a photograph's normal map gives it.
+ */
+export type Texel = { color: Vec3; relief: number; roughness: number; alpha: number; tilt: [number, number] };
 
 /**
  * Texture coordinates of the texel being painted, in `[0, 1)`, and where it lies on the grid the generator
@@ -54,6 +57,7 @@ export class TexelCanvas {
     readonly relief: Float32Array;
     readonly roughness: Float32Array;
     readonly alpha: Float32Array;
+    readonly tilt: Float32Array;
 
     /** Texels per generator texel along each side. */
     private readonly scaleX: number;
@@ -78,10 +82,11 @@ export class TexelCanvas {
         this.relief = new Float32Array(count);
         this.roughness = new Float32Array(count).fill(0.8);
         this.alpha = new Float32Array(count).fill(1);
+        this.tilt = new Float32Array(count * 2);
     }
 
     paint(shader: (texel: Texel, position: TexelPosition) => void): this {
-        const texel: Texel = { color: [0, 0, 0], relief: 0, roughness: 0.8, alpha: 1 };
+        const texel: Texel = { color: [0, 0, 0], relief: 0, roughness: 0.8, alpha: 1, tilt: [0, 0] };
         const position: TexelPosition = { u: 0, v: 0, x: 0, y: 0, fx: 0, fy: 0 };
         for (let y = 0; y < this.rows; y++) {
             for (let x = 0; x < this.columns; x++) {
@@ -92,12 +97,15 @@ export class TexelCanvas {
                 position.u = (x + 0.5) / this.columns;
                 position.v = (y + 0.5) / this.rows;
                 texel.alpha = 1;
+                texel.tilt[0] = 0;
+                texel.tilt[1] = 0;
                 shader(texel, position);
                 const index = y * this.columns + x;
                 this.color.set(texel.color, index * 3);
                 this.relief[index] = texel.relief;
                 this.roughness[index] = texel.roughness;
                 this.alpha[index] = texel.alpha;
+                this.tilt.set(texel.tilt, index * 2);
             }
         }
         return this;
@@ -139,8 +147,8 @@ export class TexelCanvas {
         return this.image(false, (pixels, i) => {
             const x = i % columns;
             const y = Math.floor(i / columns);
-            const nx = (at(x - 1, y) - at(x + 1, y)) * strength;
-            const ny = (at(x, y - 1) - at(x, y + 1)) * strength;
+            const nx = (at(x - 1, y) - at(x + 1, y)) * strength + this.tilt[i * 2];
+            const ny = (at(x, y - 1) - at(x, y + 1)) * strength + this.tilt[i * 2 + 1];
             const length = Math.hypot(nx, ny, 1);
             pixels[i * 4] = toByte((nx / length) * 0.5 + 0.5);
             pixels[i * 4 + 1] = toByte((ny / length) * 0.5 + 0.5);

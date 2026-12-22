@@ -32,37 +32,6 @@ export const stripeWallTexture = ({
         .toTextureSet(0.8);
 };
 
-/** Herringbone parquet: short boards laid in chevrons, each its own tone, waxed. */
-export const parquetTexture = ({
-    seed,
-    color,
-    pairs = 6,
-    size = 512,
-}: {
-    seed: number;
-    color: Rgb;
-    pairs?: number;
-    size?: number;
-}): TextureSet => {
-    const noise = new PeriodicNoise(seed);
-    return new TexelCanvas(size)
-        .paint((texel, { u, v }) => {
-            // Boards run at forty-five degrees, a column of them leaning one way and the next the other.
-            const column = Math.floor(u * pairs);
-            const lean = column % 2 ? 1 : -1;
-            const along = (v * pairs * 2 + lean * ((u * pairs) % 1) * 2 + column) % 2;
-            const board = Math.floor(v * pairs * 2 + lean * ((u * pairs) % 1) * 2 + column);
-            const edge = Math.min((u * pairs) % 1, 1 - ((u * pairs) % 1));
-            const seam = edge < 0.03 || Math.abs(along - Math.round(along)) < 0.03;
-            const tone = hashUnit(seed, column, board);
-            const grain = 0.5 + 0.5 * Math.sin(((u * pairs * 12) % 1) * Math.PI * 2 + noise.fractal(u, v, 2, 3) * 5);
-            writeRgb(texel.color, color, seam ? 0.3 : 0.72 + tone * 0.22 + grain * 0.1);
-            texel.relief = seam ? 0 : 0.7;
-            texel.roughness = seam ? 1 : 0.4 + grain * 0.1;
-        })
-        .toTextureSet(1.4);
-};
-
 /** Tartan carpet: crossed bands of two inks over a ground, a hotel corridor's idea of the Highlands. */
 export const tartanTexture = ({
     seed,

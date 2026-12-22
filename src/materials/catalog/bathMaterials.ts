@@ -10,9 +10,9 @@ import {
 } from '../textures/bathTextures';
 import { muralTexture } from '../textures/muralTexture';
 import { lockerTexture } from '../textures/panelTextures';
-import { plankTexture } from '../textures/patternTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
-import { glow, grout, hex, plain, swatches, tiles } from './helpers';
+import { plankTexture } from '../textures/woodTextures';
+import { glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
 const textures = {
     spaFloor: tiles({
@@ -108,8 +108,12 @@ const textures = {
     plasterGreen: recipe(() => plasterTexture({ seed: 22, color: hex('#9fb59c') })),
     darkPlaster: recipe(() => plasterTexture({ seed: 34, color: hex('#20282c') })),
     locker: recipe(() => lockerTexture(31, hex('#5f8580'))),
-    saunaWood: recipe(() => plankTexture({ seed: 35, color: hex('#6b4426'), boards: 8, contrast: 0.3 })),
-    saunaBench: recipe(() => plankTexture({ seed: 36, color: hex('#a0703f'), boards: 5, gap: 0.12 })),
+    saunaWood: laidAt([1.6, 1.2], (meters) =>
+        plankTexture({ seed: 35, color: hex('#6b4426'), boards: 8, contrast: 0.3, meters }),
+    ),
+    saunaBench: laidAt([1.2, 0.5], (meters) =>
+        plankTexture({ seed: 36, color: hex('#a0703f'), boards: 5, gap: 0.12, meters }),
+    ),
     saunaFloor: tiles({
         seed: 37,
         columns: 6,
@@ -264,10 +268,27 @@ const textures = {
         grime: 0.2,
     }),
     saltBrick: recipe(() => saltBrickTexture({ seed: 6123 })),
-    charWood: recipe(() => plankTexture({ seed: 6124, color: hex('#1e1612'), boards: 7, contrast: 0.35 })),
-    charFloor: recipe(() => plankTexture({ seed: 6125, color: hex('#2a1e17'), boards: 5, gap: 0.08, contrast: 0.3 })),
-    birchWood: recipe(() => plankTexture({ seed: 6126, color: hex('#d9c7a0'), boards: 7, gap: 0.05, contrast: 0.18 })),
-    pineWood: recipe(() => plankTexture({ seed: 6127, color: hex('#c08b4f'), boards: 6, gap: 0.05, contrast: 0.25 })),
+    charWood: laidAt([1.6, 1.2], (meters) =>
+        plankTexture({ seed: 6124, color: hex('#1e1612'), boards: 7, contrast: 0.35, wood: 'weatheredWood', meters }),
+    ),
+    charFloor: laidAt([1.4, 1.4], (meters) =>
+        plankTexture({
+            seed: 6125,
+            color: hex('#2a1e17'),
+            boards: 5,
+            gap: 0.08,
+            contrast: 0.3,
+            wood: 'weatheredWood',
+            length: 1.2,
+            meters,
+        }),
+    ),
+    birchWood: laidAt([1.6, 1.2], (meters) =>
+        plankTexture({ seed: 6126, color: hex('#d9c7a0'), boards: 7, gap: 0.05, contrast: 0.18, meters }),
+    ),
+    pineWood: laidAt([1.6, 1.2], (meters) =>
+        plankTexture({ seed: 6127, color: hex('#c08b4f'), boards: 6, gap: 0.05, contrast: 0.25, meters }),
+    ),
     stonePath: tiles({
         seed: 6128,
         columns: 3,
@@ -358,8 +379,8 @@ export const bathMaterials = {
         patches: { cover: 0.07, meters: 0.9, amount: 0.47 },
         repeatMeters: [3, 3],
     },
-    saunaWood: { kind: 'standard', textures: textures.saunaWood, repeatMeters: [1.6, 1.2] },
-    saunaBench: { kind: 'standard', textures: textures.saunaBench, repeatMeters: [1.2, 0.5] },
+    saunaWood: { kind: 'standard', ...textures.saunaWood },
+    saunaBench: { kind: 'standard', ...textures.saunaBench },
     saunaFloor: { kind: 'standard', textures: textures.saunaFloor, repeatMeters: [1.2, 1.2] },
     hammamFloor: {
         kind: 'standard',
@@ -499,10 +520,10 @@ export const bathMaterials = {
         repeatMeters: [1.2, 1.2],
         translucency: { color: '#ff9a6a', wrap: 0.4 },
     },
-    charWood: { kind: 'standard', textures: textures.charWood, repeatMeters: [1.6, 1.2] },
-    charFloor: { kind: 'standard', textures: textures.charFloor, repeatMeters: [1.4, 1.4], footstep: 'wood' },
-    birchWood: { kind: 'standard', textures: textures.birchWood, repeatMeters: [1.6, 1.2] },
-    pineWood: { kind: 'standard', textures: textures.pineWood, repeatMeters: [1.6, 1.2] },
+    charWood: { kind: 'standard', ...textures.charWood },
+    charFloor: { kind: 'standard', ...textures.charFloor, footstep: 'wood' },
+    birchWood: { kind: 'standard', ...textures.birchWood },
+    pineWood: { kind: 'standard', ...textures.pineWood },
     stonePath: { kind: 'standard', textures: textures.stonePath, repeatMeters: [1.8, 1.8], footstep: 'gravel' },
     saltGlow: glow('#ffb68a', 2.2),
     lanternGlow: glow('#ffc47a', 3),

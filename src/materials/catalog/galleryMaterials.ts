@@ -1,13 +1,17 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
-import { plankTexture } from '../textures/patternTextures';
 import { fabricTexture, plasterTexture } from '../textures/surfaceTextures';
-import { hex, plain } from './helpers';
+import { plankTexture } from '../textures/woodTextures';
+import { hex, laidAt, plain } from './helpers';
 
 const textures = {
     whiteWall: recipe(() => plasterTexture({ seed: 12101, color: hex('#f1efea') })),
     greyWall: recipe(() => plasterTexture({ seed: 12102, color: hex('#b9b8b4') })),
-    oakBoards: recipe(() => plankTexture({ seed: 12103, color: hex('#c9a87c'), boards: 4, gap: 0.02, contrast: 0.14 })),
-    darkBoards: recipe(() => plankTexture({ seed: 12104, color: hex('#5a3e2a'), boards: 4, gap: 0.02, contrast: 0.2 })),
+    oakBoards: laidAt([3, 1.2], (meters) =>
+        plankTexture({ seed: 12103, color: hex('#c9a87c'), boards: 4, gap: 0.02, contrast: 0.14, length: 1.2, meters }),
+    ),
+    darkBoards: laidAt([3, 1.2], (meters) =>
+        plankTexture({ seed: 12104, color: hex('#5a3e2a'), boards: 4, gap: 0.02, contrast: 0.2, length: 1.2, meters }),
+    ),
     salonRed: recipe(() => fabricTexture({ seed: 12105, color: hex('#7c2228') })),
     salonGreen: recipe(() => fabricTexture({ seed: 12106, color: hex('#2f4a3e') })),
     resin: recipe(() => plasterTexture({ seed: 12107, color: hex('#d6d4cf') })),
@@ -34,16 +38,14 @@ export const galleryMaterials = {
     /** Wide boards of pale oak, oiled, running the length of the room. */
     galleryOak: {
         kind: 'standard',
-        textures: textures.oakBoards,
-        repeatMeters: [3, 1.2],
+        ...textures.oakBoards,
         footstep: 'wood',
         reflection: { intensity: 0.25 },
     },
     /** Dark stained boards in an old museum's rooms. */
     galleryDarkOak: {
         kind: 'standard',
-        textures: textures.darkBoards,
-        repeatMeters: [3, 1.2],
+        ...textures.darkBoards,
         footstep: 'wood',
         reflection: { intensity: 0.35 },
     },

@@ -1,3 +1,4 @@
+import { decodePhotoImages } from './surfacePhotos';
 import type { PixelImage } from './TexelCanvas';
 
 /** The encoded value that means "no change" in every channel of the wear. */
@@ -6,33 +7,6 @@ const centre = 128;
 const toLinear = (value: number) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
 
 const toByte = (value: number) => Math.max(0, Math.min(255, Math.round(value)));
-
-/**
- * The pixels of one image under `public/textures/`, with its bottom row first, as three.js lays an image
- * it loads, so a normal map's green still points up the texture.
- */
-const decode = async (path: string): Promise<{ columns: number; rows: number; pixels: Uint8ClampedArray }> => {
-    const response = await fetch(`${import.meta.env.BASE_URL}textures/${path}`);
-    if (!response.ok) throw new Error(`No scan at ${path}: ${response.status}`);
-
-    const bitmap = await createImageBitmap(await response.blob(), {
-        colorSpaceConversion: 'none',
-        premultiplyAlpha: 'none',
-    });
-    const { width: columns, height: rows } = bitmap;
-    const context = new OffscreenCanvas(columns, rows).getContext('2d', { willReadFrequently: true });
-    if (!context) throw new Error('No 2D canvas to decode a scan on');
-
-    context.drawImage(bitmap, 0, 0);
-    bitmap.close();
-    const read = context.getImageData(0, 0, columns, rows).data;
-    const pixels = new Uint8ClampedArray(read.length);
-    const rowBytes = columns * 4;
-    for (let row = 0; row < rows; row++) {
-        pixels.set(read.subarray((rows - 1 - row) * rowBytes, (rows - row) * rowBytes), row * rowBytes);
-    }
-    return { columns, rows, pixels };
-};
 
 /**
  * Marks broader than this, in texels of the 1024-texel scan (about 15 cm), are taken out of the wear: a stain
@@ -87,18 +61,14 @@ const broadOf = (values: Float32Array, size: number): Float32Array => {
 };
 
 /**
- * The scuffs and scratches of use, taken from a scan of a worn concrete floor (`public/textures/wear/`, CC0
- * from Poly Haven, 3 m across), with its broad stains taken out, as one tiling image of linear data, each channel centred on no change:
- * the slope of its relief along `u` and `v` in red and green, how much lighter or darker it is than its mean
- * in blue, and how much rougher or glossier in alpha, each against its own surroundings. The scan's own colour is dropped, so it wears any
- * surface without tinting it.
+ * The scuffs and scratches of use, taken from a photograph of a worn concrete floor (`wear` in
+ * `photoCatalog.ts`) with its broad stains taken out, as one tiling image of linear data, each channel centred
+ * on no change: the slope of its relief along `u` and `v` in red and green, how much lighter or darker it is
+ * than its mean in blue, and how much rougher or glossier in alpha, each against its own surroundings. The
+ * photograph's own colour is dropped, so it wears any surface without tinting it.
  */
 export const wearImage = async (): Promise<PixelImage> => {
-    const [color, normal, roughness] = await Promise.all([
-        decode('wear/color.jpg'),
-        decode('wear/normal.jpg'),
-        decode('wear/roughness.jpg'),
-    ]);
+    const [color, normal, roughness] = await decodePhotoImages('wear');
     const { columns, rows } = color;
     if (columns !== rows) throw new Error(`The wear scan is ${columns}×${rows}, not square`);
 

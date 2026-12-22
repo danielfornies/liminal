@@ -1,22 +1,35 @@
+import type { Vec2 } from '../../types/geometry';
 import { type MaterialSpec, recipe, type StandardSpec } from '../materialSpec';
 import { blackLacquerTexture, canvasTexture, corrugatedTinTexture, hoardingTexture } from '../textures/fairTextures';
-import { gravelTexture, leafLitterTexture } from '../textures/groundTextures';
+import { gravelTexture, photoGroundTexture } from '../textures/groundTextures';
 import { diamondPlateTexture } from '../textures/megaTextures';
-import { plankTexture } from '../textures/patternTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
-import { fringe, glow, grout, hex, plain, swatches, tiles } from './helpers';
+import { plankTexture } from '../textures/woodTextures';
+import { fringe, glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
 /** The fairground's trodden gravel, painted again for the ragged fringe it lays over the ground beside it. */
 const fairGroundSurface = () => gravelTexture({ seed: 131, color: hex('#6b5f4e') });
 
 /** The overgrown park's broken tarmac under a litter of birch leaves, painted again for its fringe. */
-const parkGroundSurface = () => leafLitterTexture({ seed: 8109, color: hex('#7d7462') });
+const parkGroundMeters: Vec2 = [3, 3];
+const parkGroundSurface = () =>
+    photoGroundTexture({ seed: 8109, color: hex('#7d7462'), meters: parkGroundMeters, ground: 'forestFloor' });
 
 const textures = {
     fairGround: recipe(fairGroundSurface),
     parkGround: recipe(parkGroundSurface),
     fairDeck: recipe(() => diamondPlateTexture({ seed: 8108, color: hex('#a3a8ab'), diamonds: 10 })),
-    fairFence: recipe(() => plankTexture({ seed: 132, color: hex('#6a5a46'), boards: 5, gap: 0.05, contrast: 0.35 })),
+    fairFence: laidAt([2.4, 2.4], (meters) =>
+        plankTexture({
+            seed: 132,
+            color: hex('#6a5a46'),
+            boards: 5,
+            gap: 0.05,
+            contrast: 0.35,
+            wood: 'weatheredWood',
+            meters,
+        }),
+    ),
     fairBoards: recipe(() => hoardingTexture({ seed: 8101, color: hex('#9a3a32') })),
     fairBoardsTeal: recipe(() => hoardingTexture({ seed: 8102, color: hex('#2f6f6a'), boards: 6 })),
     fairTin: recipe(() => corrugatedTinTexture({ seed: 8103, color: hex('#8d9496') })),
@@ -27,8 +40,16 @@ const textures = {
     renderRose: recipe(() => plasterTexture({ seed: 8304, color: hex('#ad8276') })),
     renderOchre: recipe(() => plasterTexture({ seed: 8305, color: hex('#b38f55') })),
     renderSage: recipe(() => plasterTexture({ seed: 8306, color: hex('#87927a') })),
-    weatherboard: recipe(() =>
-        plankTexture({ seed: 8307, color: hex('#7f8c88'), boards: 6, gap: 0.04, contrast: 0.32 }),
+    weatherboard: laidAt([2.4, 2.4], (meters) =>
+        plankTexture({
+            seed: 8307,
+            color: hex('#7f8c88'),
+            boards: 6,
+            gap: 0.04,
+            contrast: 0.32,
+            wood: 'weatheredWood',
+            meters,
+        }),
     ),
     slate: tiles({
         seed: 8308,
@@ -50,7 +71,7 @@ const fairGround = { kind: 'standard', textures: textures.fairGround, repeatMete
 const parkGround = {
     kind: 'standard',
     textures: textures.parkGround,
-    repeatMeters: [2.6, 2.6],
+    repeatMeters: parkGroundMeters,
     patches: { cover: 0.12, meters: 0.8, amount: 0.65, color: '#263317', roughness: -0.08 },
 } satisfies StandardSpec;
 
@@ -66,7 +87,7 @@ export const fairMaterials = {
     parkGroundFringe: fringe(parkGround, parkGroundSurface, 8234),
     /** Aluminium tread plate, the deck of a ride that still runs. */
     fairDeck: { kind: 'standard', textures: textures.fairDeck, repeatMeters: [1.2, 1.2], metalness: 0.7 },
-    fairFence: { kind: 'standard', textures: textures.fairFence, repeatMeters: [2.4, 2.4] },
+    fairFence: { kind: 'standard', ...textures.fairFence },
     renderRose: {
         kind: 'standard',
         textures: textures.renderRose,
@@ -85,7 +106,7 @@ export const fairMaterials = {
         patches: { cover: 0.07, meters: 0.9, amount: 0.73 },
         repeatMeters: [3, 3],
     },
-    weatherboard: { kind: 'standard', textures: textures.weatherboard, repeatMeters: [2.4, 2.4] },
+    weatherboard: { kind: 'standard', ...textures.weatherboard },
     slate: { kind: 'standard', textures: textures.slate, repeatMeters: [1.2, 1.2] },
     /** The dark oak of a timber-framed house front. */
     oakBeam: plain('#3b2d22', 0.85),

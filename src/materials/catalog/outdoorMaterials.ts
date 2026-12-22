@@ -1,5 +1,6 @@
+import type { Vec2 } from '../../types/geometry';
 import { type MaterialSpec, recipe, type StandardSpec } from '../materialSpec';
-import { grassTexture, gravelTexture, leafLitterTexture, sandTexture } from '../textures/groundTextures';
+import { grassTexture, gravelTexture, photoGroundTexture, sandTexture } from '../textures/groundTextures';
 import { boardFormedConcreteTexture } from '../textures/stoneTextures';
 import { barkTexture, plasterTexture } from '../textures/surfaceTextures';
 import {
@@ -22,7 +23,9 @@ import { fringe, grout, hex, plain, swatches, tiles } from './helpers';
 /** The open grounds' surfaces, painted again for the ragged fringes they lay over the ground beside them. */
 const sandSurface = () => sandTexture({ seed: 71, color: hex('#d8b98a') });
 const grassSurface = () => grassTexture({ seed: 72, color: hex('#5c7a3a') });
-const forestFloorSurface = () => leafLitterTexture({ seed: 76, color: hex('#4a3a26') });
+const forestFloorMeters: Vec2 = [3, 3];
+const forestFloorSurface = () =>
+    photoGroundTexture({ seed: 76, color: hex('#4a3a26'), meters: forestFloorMeters, ground: 'forestFloor' });
 
 const textures = {
     sand: recipe(sandSurface),
@@ -107,7 +110,7 @@ const grass = {
 const forestFloor = {
     kind: 'standard',
     textures: textures.forestFloor,
-    repeatMeters: [2.6, 2.6],
+    repeatMeters: forestFloorMeters,
     patches: { cover: 0.12, meters: 0.8, amount: 0.65, color: '#263317', roughness: -0.08 },
 } satisfies StandardSpec;
 

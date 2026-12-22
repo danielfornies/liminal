@@ -1,5 +1,4 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
-import { plankTexture } from '../textures/patternTextures';
 import {
     corrugatedTexture,
     kitchenTileTexture,
@@ -7,8 +6,9 @@ import {
     rugTexture,
     terrazzoTexture,
 } from '../textures/storeTextures';
-import { plasterTexture, woodTexture } from '../textures/surfaceTextures';
-import { grout, hex, plain, swatches, tiles } from './helpers';
+import { plasterTexture } from '../textures/surfaceTextures';
+import { plankTexture, woodTexture } from '../textures/woodTextures';
+import { grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
 const textures = {
     showroomFloor: tiles({
@@ -24,15 +24,19 @@ const textures = {
         grime: 0.15,
     }),
     showroomWall: recipe(() => plasterTexture({ seed: 122, color: hex('#e8e6df') })),
-    birch: recipe(() => woodTexture({ seed: 123, color: hex('#d4b994'), contrast: 0.12 })),
+    birch: laidAt([1.2, 1.2], (meters) => woodTexture({ seed: 123, color: hex('#d4b994'), contrast: 0.12, meters })),
     terrazzo: recipe(() =>
         terrazzoTexture(7101, hex('#d6d2c6'), [hex('#7e8a82'), hex('#b4846a'), hex('#e9e5da'), hex('#505a62')]),
     ),
     terrazzoPink: recipe(() =>
         terrazzoTexture(7102, hex('#d8c3b8'), [hex('#a8625a'), hex('#efe4da'), hex('#6a7f72'), hex('#8a8a92')]),
     ),
-    oakPlank: recipe(() => plankTexture({ seed: 7103, color: hex('#c9a574'), boards: 5, gap: 0.02, contrast: 0.18 })),
-    greyPlank: recipe(() => plankTexture({ seed: 7104, color: hex('#8f8c84'), boards: 6, gap: 0.02, contrast: 0.12 })),
+    oakPlank: laidAt([1.6, 1.6], (meters) =>
+        plankTexture({ seed: 7103, color: hex('#c9a574'), boards: 5, gap: 0.02, contrast: 0.18, length: 1.2, meters }),
+    ),
+    greyPlank: laidAt([1.6, 1.6], (meters) =>
+        plankTexture({ seed: 7104, color: hex('#8f8c84'), boards: 6, gap: 0.02, contrast: 0.12, length: 1.2, meters }),
+    ),
     whiteBrick: recipe(() => paintedBrickTexture(7105, hex('#ebe6da'))),
     sageTile: recipe(() => kitchenTileTexture(7106, hex('#9fb5a4'))),
     mustardTile: recipe(() => kitchenTileTexture(7107, hex('#d2a844'), 6)),
@@ -41,8 +45,8 @@ const textures = {
     rugBlue: recipe(() => rugTexture(7110, hex('#34506f'), hex('#d9d2bd'))),
     rugOchre: recipe(() => rugTexture(7111, hex('#c08a3e'), hex('#4a3a2c'))),
     corrugated: recipe(() => corrugatedTexture(7112, hex('#a8acae'))),
-    pine: recipe(() => woodTexture({ seed: 7113, color: hex('#dcc08a'), contrast: 0.2 })),
-    beech: recipe(() => woodTexture({ seed: 7114, color: hex('#b98a5a'), contrast: 0.16 })),
+    pine: laidAt([1.2, 1.2], (meters) => woodTexture({ seed: 7113, color: hex('#dcc08a'), contrast: 0.2, meters })),
+    beech: laidAt([1.2, 1.2], (meters) => woodTexture({ seed: 7114, color: hex('#b98a5a'), contrast: 0.16, meters })),
 };
 
 /** A furniture showroom: pale vinyl floors, white partitions, birch veneer and the colours of its room sets. */
@@ -54,7 +58,7 @@ export const storeMaterials = {
         reflection: { intensity: 0.45 },
     },
     showroomWall: { kind: 'standard', textures: textures.showroomWall, repeatMeters: [3, 3] },
-    birch: { kind: 'standard', textures: textures.birch, repeatMeters: [1.2, 1.2] },
+    birch: { kind: 'standard', ...textures.birch },
     /** Room-set feature walls, each painted a colour no one would choose at home. */
     roomSetSage: plain('#8d9b84', 0.85),
     roomSetClay: plain('#b47d62', 0.85),
@@ -81,8 +85,8 @@ export const storeMaterials = {
         footstep: 'tile',
         reflection: { intensity: 0.4 },
     },
-    storeOakFloor: { kind: 'standard', textures: textures.oakPlank, repeatMeters: [1.6, 1.6], footstep: 'wood' },
-    storeGreyFloor: { kind: 'standard', textures: textures.greyPlank, repeatMeters: [1.6, 1.6], footstep: 'wood' },
+    storeOakFloor: { kind: 'standard', ...textures.oakPlank, footstep: 'wood' },
+    storeGreyFloor: { kind: 'standard', ...textures.greyPlank, footstep: 'wood' },
     storeWhiteBrick: { kind: 'standard', textures: textures.whiteBrick, repeatMeters: [2, 2] },
     storeSageTile: { kind: 'standard', textures: textures.sageTile, repeatMeters: [1.2, 1.2] },
     storeMustardTile: { kind: 'standard', textures: textures.mustardTile, repeatMeters: [1.2, 1.2] },
@@ -98,8 +102,8 @@ export const storeMaterials = {
     rugBlue: { kind: 'standard', textures: textures.rugBlue, repeatMeters: [1.6, 1.6] },
     rugOchre: { kind: 'standard', textures: textures.rugOchre, repeatMeters: [1.6, 1.6] },
     storeCorrugated: { kind: 'standard', textures: textures.corrugated, repeatMeters: [1, 1], metalness: 0.4 },
-    storePine: { kind: 'standard', textures: textures.pine, repeatMeters: [1.2, 1.2] },
-    storeBeech: { kind: 'standard', textures: textures.beech, repeatMeters: [1.2, 1.2] },
+    storePine: { kind: 'standard', ...textures.pine },
+    storeBeech: { kind: 'standard', ...textures.beech },
     /** Lacquered fronts of the display kitchens and the toys of the children's department. */
     kitchenWhite: plain('#e9e8e2', 0.3),
     kitchenGreen: plain('#5d7a68', 0.35),

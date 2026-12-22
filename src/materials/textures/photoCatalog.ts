@@ -1,0 +1,23 @@
+/**
+ * The photographs of real surfaces the generators lay at their real size, each a CC0 texture from Poly Haven:
+ * its `asset` id there and the metres one image covers. Wood is photographed with its `grain` running down
+ * the image. `scripts/photos/import.ts` fetches each into `public/textures/<name>/`; `surfacePhotos.ts` reads
+ * them.
+ */
+export const photoCatalog = {
+    /** A worn concrete floor, lending only its scuffs to the `wear` option. */
+    wear: { asset: 'concrete_floor_worn_001', meters: 3 },
+    /** Flat-sawn oak. */
+    oak: { asset: 'oak_veneer_01', meters: 1.83, grain: true },
+    /** Grey timber split and checked by years out of doors. */
+    weatheredWood: { asset: 'rough_wood', meters: 0.5, grain: true },
+    /** Pine needles, twigs and fallen leaves over dark earth. */
+    forestFloor: { asset: 'forest_leaves_04', meters: 1.5 },
+} as const satisfies Record<string, { asset: string; meters: number; grain?: true }>;
+
+export type PhotoName = keyof typeof photoCatalog;
+
+/** The photographs of wood, to cut boards from. */
+export type WoodPhoto = {
+    [Name in PhotoName]: (typeof photoCatalog)[Name] extends { grain: true } ? Name : never;
+}[PhotoName];

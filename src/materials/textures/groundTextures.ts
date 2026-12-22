@@ -1,7 +1,10 @@
 import { clamp, smoothstep } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
+import type { Vec2 } from '../../types/geometry';
 import { mixRgb, type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
+import type { PhotoName } from './photoCatalog';
+import { paintPhoto, photo, photoTexel } from './surfacePhotos';
 import { TexelCanvas, type TextureSet } from './TexelCanvas';
 
 type GroundOptions = { seed: number; color: Rgb; size?: number };
@@ -77,25 +80,73 @@ export const gravelTexture = ({ seed, color, size = 512 }: GroundOptions) => {
 };
 
 /**
- * A forest floor: matted leaf litter in browns and olives, dark earth showing between the leaves. Moss
- * creeping over it is the material's `patches`.
+ * Ground from a photograph of the real thing, toned to `color`: the photograph laid in patches about `patch`
+ * metres across, each turned and shifted its own way and blended into the next, so its own repeat never shows
+ * across the `meters` the texture covers.
  */
-export const leafLitterTexture = ({ seed, color, size = 512 }: GroundOptions) => {
-    const noise = new PeriodicNoise(seed);
-    const earth: Rgb = [0.08, 0.065, 0.045];
+export const photoGroundTexture = ({
+    seed,
+    color,
+    meters,
+    ground,
+    patch = 0.8,
+    roughness = 0.9,
+    contrast = 1,
+    size = 1024,
+}: GroundOptions & {
+    /** The metres the texture covers along `u` and `v`, as its material's `repeatMeters`. */
+    meters: Vec2;
+    ground: PhotoName;
+    patch?: number;
+    roughness?: number;
+    contrast?: number;
+}) => {
+    const surface = photo(ground);
+    const [across, down] = meters.map((length) => Math.max(1, Math.round(length / patch)));
+    const sample = photoTexel();
+    const blended = photoTexel();
     return new TexelCanvas(size)
-        .paint((texel, { u, v, x, y }) => {
-            const leaves = noise.sample(u, v, 40);
-            const fine = noise.sample(u, v, 120);
-            const leaf = smoothstep(0.42, 0.6, leaves);
-            const tone = hashUnit(seed, Math.floor(leaves * 24), Math.floor(fine * 5));
-            const gap = smoothstep(0.36, 0.24, leaves) * 0.75;
-            const base = mixRgb(color, earth, gap);
-            writeRgb(texel.color, base, 0.72 + tone * 0.45 + (hashUnit(seed, x, y) - 0.5) * 0.1);
-            texel.relief = leaf * 0.6 + fine * 0.3;
-            texel.roughness = 0.92;
+        .paint((texel, { u, v }) => {
+            const [x, y] = [u * meters[0], v * meters[1]];
+            const [column, row] = [Math.floor(u * across), Math.floor(v * down)];
+            let total = 0;
+            blended.color.fill(0);
+            blended.tilt.fill(0);
+            blended.roughness = 0;
+            blended.occlusion = 0;
+            for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                    const cell = [(column + dx + across) % across, (row + dy + down) % down] as const;
+                    const centreX = ((column + dx + 0.2 + hashUnit(seed, ...cell, 1) * 0.6) * meters[0]) / across;
+                    const centreY = ((row + dy + 0.2 + hashUnit(seed, ...cell, 2) * 0.6) * meters[1]) / down;
+                    const reach = 1 - Math.hypot(x - centreX, y - centreY) / (patch * 1.25);
+                    if (reach <= 0) continue;
+
+                    const weight = reach ** 4;
+                    surface.sample(
+                        x - centreX + hashUnit(seed, ...cell, 3) * surface.meters,
+                        y - centreY + hashUnit(seed, ...cell, 4) * surface.meters,
+                        sample,
+                        hashUnit(seed, ...cell, 5) * Math.PI * 2,
+                    );
+                    for (let channel = 0; channel < 3; channel++)
+                        blended.color[channel] += sample.color[channel] * weight;
+                    blended.tilt[0] += sample.tilt[0] * weight;
+                    blended.tilt[1] += sample.tilt[1] * weight;
+                    blended.roughness += sample.roughness * weight;
+                    blended.occlusion += sample.occlusion * weight;
+                    total += weight;
+                }
+            }
+            for (let channel = 0; channel < 3; channel++) blended.color[channel] /= total;
+            blended.tilt[0] /= total;
+            blended.tilt[1] /= total;
+            blended.roughness /= total;
+            blended.occlusion /= total;
+            paintPhoto(texel, surface, blended, { color, roughness, contrast });
+            texel.relief = 0.5;
         })
-        .toTextureSet(1.8);
+        .toTextureSet(1);
 };
 
 /**
