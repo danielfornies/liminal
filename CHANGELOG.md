@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026, 20:15
+
+- Once or twice in a dream, indoors and where the mood is uneasy, the lamps start to go out one by one behind you and a wall of dark comes on. How you move decides what it does: the harder you run from it, the faster it gains
+- If it catches you, nothing is left but the black and your own breathing for a few seconds, and then the same ordinary room
+
 ## 22 December 2026, 19:44
 
 - The game runs more smoothly. The gain is greatest under open skies and high among the clouds, where a frame can take less than half the time it did: the fairs, the flower hills, the forest, and the ways over heaven and hell
