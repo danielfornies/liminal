@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026, 02:06
+
+- Cave walls, canyon cliffs, cut stone and cobbles show the grit, pits and fissures of real rock, beneath their own stains, beds and joints
+- Cast concrete has the pores and blowholes of the real thing, and streets and car parks are paved with real asphalt under their puddles
+- Allotment furrows and the root banks of the woods are dug from real tilled earth
+- The finest detail of the new real surfaces blurs gently with distance instead of shimmering
+
 ## 22 December 2026, 01:54
 
 - Sometimes the ways above the clouds turn to hell on earth: the sky goes dark under a blood-red aurora, the lamps burn red, and a storm flashes in the cloud below, its thunder rolling up from under your feet
