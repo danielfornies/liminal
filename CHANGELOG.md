@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026, 15:00
+
+- Polished floors, wet streets, glazed tiles and metal mirror the room they stand in again: stained glass on the cathedral floor, blue walls in a wet street. This time the picture stays put as you walk
+- A room seen from afar no longer turns suddenly bright or dark as you step sideways, and nothing flashes while new rooms come into being
+- Sunbeams fall into the slot canyons again
+
 ## 22 December 2026, 13:20
 
 - You no longer get stuck in pitch darkness: in caves, hell, sewers, catacombs, crawl passages and other dark indoor places, there is now a small light to walk towards from almost anywhere you can stand
