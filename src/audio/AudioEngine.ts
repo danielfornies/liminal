@@ -7,7 +7,7 @@ import { type SoundBed, soundBeds } from '../types/zones';
 import { birdsong } from './birdsong';
 import { Breathing } from './breathing';
 import { type DoorPlacement, doorSound } from './doorSounds';
-import { breath, knockBeside, ringing, runner, slam, swell, whisper } from './dread';
+import { breath, knockBeside, ringing, runner, type SoundChange, slam, swell, whisper } from './dread';
 import { playFootstep, type StepEcho } from './footsteps';
 import { MusicDirector } from './MusicDirector';
 import { PlayerSounds } from './playerSounds';
@@ -74,10 +74,11 @@ type GustVoice = { level: GainNode; band: BiquadFilterNode; rustle: GainNode };
 
 /**
  * A sound of an uneasy moment (see `dread.ts`), placed by `pan`; `seconds` for those that last, `near` from
- * 0 to 1 for a slam.
+ * 0 to 1 for a slam, and `change` how this one differs from the usual.
  */
 export type UneasySound =
-    | { kind: 'breath' | 'whisper' | 'knock' | 'runner'; pan: number }
+    | { kind: 'breath' | 'whisper' | 'knock'; pan: number; change?: SoundChange }
+    | { kind: 'runner'; pan: number }
     | { kind: 'slam'; pan: number; near: number }
     | { kind: 'swell' | 'ringing'; seconds: number };
 
@@ -417,30 +418,38 @@ export class AudioEngine {
         this.breathing?.update(breathlessness);
     }
 
-    /** Plays a sound of an uneasy moment. */
-    uneasy(sound: UneasySound): void {
+    /** Plays a sound of an uneasy moment; false where it is held back, and nothing is heard. */
+    uneasy(sound: UneasySound): boolean {
         const { context, noise } = this;
-        if (!context || !noise) return;
+        if (!context || !noise) return false;
 
-        if (sound.kind === 'swell') return swell(context, this.output, sound.seconds);
-        if (sound.kind === 'ringing') return ringing(context, this.output, sound.seconds);
+        if (this.music?.playing && voicedUneasy.includes(sound.kind)) return false;
 
-        if (this.music?.playing && voicedUneasy.includes(sound.kind)) return;
+        if (sound.kind === 'swell' || sound.kind === 'ringing') {
+            const inside = sound.kind === 'swell' ? swell : ringing;
+            inside(context, this.output, sound.seconds);
+            return true;
+        }
 
         const { behind, elevation } = uneasyBearings[sound.kind];
         const out = this.around(Math.random() < behind, elevation);
         switch (sound.kind) {
             case 'breath':
-                return breath(context, out, noise, sound.pan);
+                breath(context, out, noise, sound.pan, sound.change);
+                break;
             case 'whisper':
-                return whisper(context, out, noise, sound.pan);
+                whisper(context, out, noise, sound.pan, sound.change);
+                break;
             case 'knock':
-                return knockBeside(context, out, noise, sound.pan);
+                knockBeside(context, out, noise, sound.pan, sound.change);
+                break;
             case 'runner':
-                return runner(context, out, noise, sound.pan);
+                runner(context, out, noise, sound.pan);
+                break;
             case 'slam':
-                return slam(context, out, noise, sound.pan, sound.near);
+                slam(context, out, noise, sound.pan, sound.near);
         }
+        return true;
     }
 
     /** Someone knocking at a door, heard from where it stands, `at`. */

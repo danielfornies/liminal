@@ -88,6 +88,12 @@ describe('worldSave', () => {
         expect(parseSave(emptySave()).unease).toBeUndefined();
     });
 
+    test('keeps how each uneasy moment was met, less what it does not know', () => {
+        const reactions = { knock: { turned: 1.5, danced: 2 }, breath: { ignored: -1 }, roar: { ran: 1 }, hush: 3 };
+        expect(parseSave({ ...emptySave(), reactions }).reactions).toEqual({ knock: { turned: 1.5 } });
+        expect(parseSave(emptySave()).reactions).toBeUndefined();
+    });
+
     test('keeps how each knocking door was answered, in order, less what it cannot read', () => {
         const knocks = [
             { door: 'h:4:9', answer: 'passed' },

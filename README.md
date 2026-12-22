@@ -23,7 +23,7 @@ pnpm build
 | N | music on / off |
 | Esc | pause |
 
-**Architect mode** is switched on and off with the key left of 1 (`§` on a Mac ISO keyboard, `` ` `` elsewhere), in development and in the deployed game alike. On purpose, no list of controls in the game mentions it. Its edits apply to the chunk you stand in or the edge you face. Changes are saved and the area rebuilds in place. Its HUD also shows what the dream makes of how you walk: the moods it leans to, how it colours the places ahead and the one you stand in, and what it remembers.
+**Architect mode** is switched on and off with the key left of 1 (`§` on a Mac ISO keyboard, `` ` `` elsewhere), in development and in the deployed game alike. On purpose, no list of controls in the game mentions it. Its edits apply to the chunk you stand in or the edge you face. Changes are saved and the area rebuilds in place. Its HUD also shows what the dream makes of how you walk: the moods it leans to, how it colours the places ahead and the one you stand in, what it remembers, and which uneasy moments move you.
 
 | Key | Edit |
 | --- | --- |

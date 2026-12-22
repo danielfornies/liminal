@@ -1,3 +1,4 @@
+import type { UneasySound } from '../audio/AudioEngine';
 import { hashUnit } from '../shared/random';
 import type { Mood, MoodTint } from '../types/moods';
 import type { ChunkCoordinates, ZoneId } from '../types/world';
@@ -120,6 +121,58 @@ export const uneaseConfig = {
      * seconds before the rest after the last one is over.
      */
     haunting: { chance: 0.3, most: 0.8, early: 40 },
+    /** How the dream reads what a moment made the player do, and what it makes of it (see `reactions.ts`). */
+    reactions: {
+        /**
+         * What counts as a reaction. The player `turned` when their heading leaves the way they have faced, which
+         * follows it over `easeSeconds`, by `angle` radians: more than any corner. One more look back within
+         * `restSeconds` is the same one, and having looked back `calmSeconds` before, they already were.
+         * They `froze` when still for `seconds`, and `ran` when running for as long, against the share of the
+         * last `baselineSeconds` they had been moving, at least, or running, at most.
+         */
+        signs: {
+            turned: { angle: 1.7, easeSeconds: 1, restSeconds: 4, calmSeconds: 8 },
+            froze: { seconds: 1, moving: 0.5 },
+            ran: { seconds: 0.5, running: 0.35 },
+            baselineSeconds: 4,
+        },
+        /** Seconds into a sound before it can be made out; those left out are heard at once. */
+        madeOutAfter: { swell: 3, ringing: 2.5, runner: 0.4, breath: 0.4 } as Partial<
+            Record<UneasySound['kind'], number>
+        >,
+        /** Seconds after the last of a moment in which what the player does still answers it. */
+        afterSeconds: 4,
+        /** How near a door shutting behind must be, in metres, for walking on to mean it was ignored. */
+        doorHeardWithin: 8,
+        /** Seconds of walking over which a reaction fades to about a third, and what is too little to keep. */
+        fadeSeconds: 1800,
+        forgotten: 0.05,
+        /** Reactions' worth of doubt: the higher, the more of them it takes to lean the odds. */
+        doubt: 1.5,
+        /** The least and the most a kind's odds are scaled by, always ignored or always moving the player. */
+        odds: [0.4, 2] as [number, number],
+        /** A kind that works at least `changesFrom` returns changed, within these ranges (see `Variation`). */
+        variation: {
+            changesFrom: 0.3,
+            near: [0, 0.25] as [number, number],
+            far: [0.75, 1] as [number, number],
+            quick: [0.7, 0.85] as [number, number],
+            slow: [1.2, 1.5] as [number, number],
+            extras: [-1, 1, 2],
+        },
+        /**
+         * Each sign, after a moment, that the player expects another, adds to their wariness, up to `most`, and
+         * it fades over `fadeSeconds`. From `from` on, nothing comes, for at most `longestHold` seconds beyond
+         * the usual rest.
+         */
+        wariness: {
+            signs: { turned: 1, froze: 0.5, ran: 0, ignored: 0 },
+            from: 1.3,
+            most: 3,
+            fadeSeconds: 60,
+            longestHold: 150,
+        },
+    },
 } as const;
 
 /**

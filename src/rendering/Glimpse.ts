@@ -20,6 +20,7 @@ const glimpseConfig = { seen: 0.26, near: 4, seconds: 3.5 } as const;
 export class Glimpse {
     private readonly figure = new Group();
     private shownFor = 0;
+    private lookedAt = false;
     private readonly toFigure = new Vector3();
     private readonly look = new Vector3();
 
@@ -39,12 +40,18 @@ export class Glimpse {
         return this.figure.visible;
     }
 
+    /** Whether the last figure to stand there was looked at, rather than come near or left unseen. */
+    get wasLookedAt(): boolean {
+        return this.lookedAt;
+    }
+
     /** Stands the figure with its feet at `feet`, facing `toward`. */
     show(feet: Vec3, toward: Vec3): void {
         this.figure.position.set(...feet);
         this.figure.rotation.set(0, Math.atan2(toward[0] - feet[0], toward[2] - feet[2]), 0);
         this.figure.visible = true;
         this.shownFor = 0;
+        this.lookedAt = false;
     }
 
     /** Takes the figure away once it is looked at, come near, or has stood long enough. */
@@ -58,8 +65,8 @@ export class Glimpse {
             .sub(camera.position);
         const distance = this.toFigure.length();
         const angle = this.toFigure.angleTo(camera.getWorldDirection(this.look));
-        if (angle < glimpseConfig.seen || distance < glimpseConfig.near || this.shownFor > glimpseConfig.seconds)
-            this.hide();
+        this.lookedAt = angle < glimpseConfig.seen;
+        if (this.lookedAt || distance < glimpseConfig.near || this.shownFor > glimpseConfig.seconds) this.hide();
     }
 
     hide(): void {

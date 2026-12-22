@@ -1,3 +1,4 @@
+import type { Variation } from '../design/reactions';
 import type { NoiseBank } from './soundBeds';
 import { noiseBurst, type Output, thump } from './soundEvents';
 
@@ -7,53 +8,75 @@ import { noiseBurst, type Output, thump } from './soundEvents';
  * Each plays once, placed by `pan` (-1 left to 1 right).
  */
 
+/** How a voice or a knock is changed from how it usually sounds. */
+export type SoundChange = Omit<Variation, 'side'>;
+
+const unchanged: SoundChange = { far: 0.5, slow: 1, extra: 0 };
+
+/** How much louder a sound is, and how much more of the room is in it, for how far off it comes from. */
+const heardFrom = (far: number) => ({ loud: 1.3 - 0.6 * far, room: 0.5 + far });
+
 const randomBetween = (low: number, high: number) => low + Math.random() * (high - low);
 
 /** Two or three slow breaths, close by: in through the nose, out through the mouth. */
-export const breath = (context: AudioContext, output: Output, noise: NoiseBank, pan: number): void => {
-    const count = Math.random() < 0.5 ? 2 : 3;
+export const breath = (
+    context: AudioContext,
+    output: Output,
+    noise: NoiseBank,
+    pan: number,
+    { far, slow, extra } = unchanged,
+): void => {
+    const { loud, room } = heardFrom(far);
+    const count = (Math.random() < 0.5 ? 2 : 3) + extra;
     let delay = 0;
     for (let index = 0; index < count; index++) {
-        const inhale = randomBetween(1, 1.4);
+        const inhale = randomBetween(1, 1.4) * slow;
         noiseBurst(context, output, noise, {
             frequency: randomBetween(1300, 1700),
             q: 0.9,
             seconds: inhale,
             attack: inhale * 0.7,
-            level: 0.05,
-            reverb: 0.15,
+            level: 0.05 * loud,
+            reverb: 0.15 * room,
             pan,
             delay,
         });
-        const exhale = randomBetween(1.3, 1.8);
+        const exhale = randomBetween(1.3, 1.8) * slow;
         noiseBurst(context, output, noise, {
             frequency: randomBetween(600, 800),
             q: 0.7,
             seconds: exhale,
             attack: exhale * 0.25,
-            level: 0.07,
-            reverb: 0.15,
+            level: 0.07 * loud,
+            reverb: 0.15 * room,
             pan,
             delay: delay + inhale + 0.15,
         });
-        delay += inhale + exhale + randomBetween(0.6, 1.4);
+        delay += inhale + exhale + randomBetween(0.6, 1.4) * slow;
     }
 };
 
 /** A whisper too low to make out: hissed consonants and murmured vowels, close at one side. */
-export const whisper = (context: AudioContext, output: Output, noise: NoiseBank, pan: number): void => {
-    const syllables = Math.floor(randomBetween(9, 16));
+export const whisper = (
+    context: AudioContext,
+    output: Output,
+    noise: NoiseBank,
+    pan: number,
+    { far, slow, extra } = unchanged,
+): void => {
+    const { loud, room } = heardFrom(far);
+    const syllables = Math.floor(randomBetween(9, 16)) + 3 * extra;
     let delay = 0;
     for (let index = 0; index < syllables; index++) {
         const hiss = Math.random() < 0.45;
-        const seconds = hiss ? randomBetween(0.05, 0.14) : randomBetween(0.08, 0.2);
+        const seconds = (hiss ? randomBetween(0.05, 0.14) : randomBetween(0.08, 0.2)) * slow;
         noiseBurst(context, output, noise, {
             frequency: hiss ? randomBetween(3500, 6000) : randomBetween(700, 1500),
             q: hiss ? 3 : 6,
             seconds,
             attack: seconds * 0.4,
-            level: hiss ? 0.03 : 0.045,
-            reverb: 0.3,
+            level: (hiss ? 0.03 : 0.045) * loud,
+            reverb: 0.3 * room,
             pan: pan + randomBetween(-0.05, 0.05),
             delay,
         });
@@ -61,21 +84,36 @@ export const whisper = (context: AudioContext, output: Output, noise: NoiseBank,
     }
 };
 
-/** Three knocks on the wall right beside you, flat and dry. */
-export const knockBeside = (context: AudioContext, output: Output, noise: NoiseBank, pan: number): void => {
-    const gap = randomBetween(0.32, 0.5);
-    for (let knock = 0; knock < 3; knock++) {
-        const delay = knock * gap + (knock === 2 ? randomBetween(0.2, 0.5) : 0);
+/** Knocks on the wall right beside you, usually three, flat and dry. */
+export const knockBeside = (
+    context: AudioContext,
+    output: Output,
+    noise: NoiseBank,
+    pan: number,
+    { far, slow, extra } = unchanged,
+): void => {
+    const { loud, room } = heardFrom(far);
+    const gap = randomBetween(0.32, 0.5) * slow;
+    const count = 3 + extra;
+    for (let knock = 0; knock < count; knock++) {
+        const delay = knock * gap + (knock === count - 1 ? randomBetween(0.2, 0.5) : 0);
         noiseBurst(context, output, noise, {
             frequency: 260,
             q: 2.5,
             seconds: 0.11,
-            level: 0.2,
-            reverb: 0.5,
+            level: 0.2 * loud,
+            reverb: 0.5 * room,
             pan,
             delay,
         });
-        thump(context, output, { frequency: 70, seconds: 0.12, level: 0.08, reverb: 0.5, pan, delay });
+        thump(context, output, {
+            frequency: 70,
+            seconds: 0.12,
+            level: 0.08 * loud,
+            reverb: 0.5 * room,
+            pan,
+            delay,
+        });
     }
 };
 

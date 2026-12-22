@@ -13,6 +13,7 @@ import {
     type PresetId,
     presetDream,
 } from '../design/presets';
+import { type LearntReactions, reactions } from '../design/reactions';
 import { isMotif } from '../design/returning';
 import { type UneaseKind, uneaseKinds } from '../design/unease';
 import { type FamilyId, regionConfig } from '../design/worldConfig';
@@ -99,6 +100,8 @@ export type WorldSave = {
     discovered?: string[];
     /** How many times each kind of uneasy moment has played in this world, for those that may only play so often. */
     unease?: Partial<Record<UneaseKind, number>>;
+    /** How the player met each kind of uneasy moment lately (see `design/reactions.ts`). */
+    reactions?: LearntReactions;
     /** What the dream remembers of how it has been walked: doors that knocked, pace, and what held the eye. */
     dreamer?: Dreamer;
     /** What the dream left in the house, made once the player came home through the exit. */
@@ -181,19 +184,31 @@ const parseUneaseCounts = (value: unknown): WorldSave['unease'] => {
     return Object.fromEntries(uneaseKinds.filter((kind) => kind in counts).map((kind) => [kind, counts[kind]]));
 };
 
+const isAmount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
+/** How each kind of uneasy moment was met, less kinds and reactions this build does not know. */
+const parseReactions = (value: unknown): WorldSave['reactions'] => {
+    if (!isRecord(value)) return undefined;
+
+    return Object.fromEntries(
+        uneaseKinds.flatMap((kind) => {
+            const met = validEntries(value[kind], isAmount);
+            const known = reactions.filter((reaction) => reaction in met);
+            return known.length ? [[kind, Object.fromEntries(known.map((reaction) => [reaction, met[reaction]]))]] : [];
+        }),
+    );
+};
+
 const isWay = (value: unknown): value is Way =>
     isRecord(value) && typeof value.entrance === 'string' && wayAnswers.some((answer) => answer === value.answer);
 
 const isKnock = (value: unknown): value is Knock =>
     isRecord(value) && typeof value.door === 'string' && knockAnswers.some((answer) => answer === value.answer);
 
-const isSeconds = (value: unknown): value is number =>
-    typeof value === 'number' && Number.isFinite(value) && value >= 0;
-
 /** What the dream remembers of how it was walked, less what this build cannot read. */
 /** Seconds by tone, keeping only the tones there are. */
 const toneSeconds = (value: unknown): Partial<Record<Tone, number>> => {
-    const seconds = validEntries(value, isSeconds);
+    const seconds = validEntries(value, isAmount);
     return Object.fromEntries(tones.filter((tone) => tone in seconds).map((tone) => [tone, seconds[tone]]));
 };
 
@@ -225,15 +240,15 @@ const parseDreamer = (value: unknown): Dreamer | undefined => {
             : [],
         stared: Array.isArray(value.stared)
             ? value.stared.flatMap((stare: unknown) =>
-                  isRecord(stare) && isMotif(stare.motif) && isSeconds(stare.seconds)
+                  isRecord(stare) && isMotif(stare.motif) && isAmount(stare.seconds)
                       ? [{ motif: stare.motif, seconds: stare.seconds }]
                       : [],
               )
             : [],
         looked: toneSeconds(value.looked),
         beheld: toneSeconds(value.beheld),
-        rushing: isSeconds(value.rushing) ? value.rushing : 0,
-        lingering: isSeconds(value.lingering) ? value.lingering : 0,
+        rushing: isAmount(value.rushing) ? value.rushing : 0,
+        lingering: isAmount(value.lingering) ? value.lingering : 0,
     };
 };
 
@@ -340,6 +355,7 @@ export const parseSave = (value: unknown): WorldSave => {
         locked: strings(value.locked),
         discovered: strings(value.discovered),
         unease: isRecord(value.unease) ? parseUneaseCounts(value.unease) : undefined,
+        reactions: parseReactions(value.reactions),
         dreamer: parseDreamer(value.dreamer),
         echo: parseEcho(value.echo),
     };

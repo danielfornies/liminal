@@ -1,9 +1,20 @@
 import type { StepEcho, UneasySound } from '../audio/AudioEngine';
 import { dreamerConfig } from '../design/dreamer';
+import {
+    fadeReactions,
+    holdsBack,
+    type LearntReactions,
+    learn,
+    learntOdds,
+    type Variation,
+    variationOf,
+    warinessAfter,
+} from '../design/reactions';
 import { type UneaseKind, uneaseConfig, uneaseKinds } from '../design/unease';
 import { clamp, smoothstep } from '../shared/math';
 import type { Mood } from '../types/moods';
 import type { FootstepSurface } from '../types/world';
+import { Bearing, type Sign, turnBetween } from './Bearing';
 
 /** What the director needs to know each frame. */
 export type UneaseState = {
@@ -18,6 +29,9 @@ export type UneaseState = {
     /** Whether the player is out in the dream and free to move: no moment starts otherwise. */
     active: boolean;
     moving: boolean;
+    running: boolean;
+    /** Whether the player sits, reclines or leans, so the body does not say how they take a moment. */
+    resting: boolean;
     yaw: number;
     /** How hard the dreamer is fleeing (see `fleeingOf`): doors shut behind them the more often, and lock. */
     fleeing: number;
@@ -29,24 +43,52 @@ export type UneaseState = {
  */
 export type UneaseEffects = { power: number; dread: number };
 
+/** A door shut behind the player: how far off, and how many seconds it takes to fall shut. */
+export type ShutDoor = { distance: number; seconds: number };
+
 /** What the director acts through. */
 export type UneaseHooks = {
-    sound: (sound: UneasySound) => void;
+    /** Plays a sound; false where it was held back, and nothing is heard. */
+    sound: (sound: UneasySound) => boolean;
     /** Drains the place's sound towards `level` (1 as it was) over about `seconds`. */
     hush: (level: number, seconds: number) => void;
     /** Someone else's step on `surface`, after the player's. */
     step: (surface: FootstepSurface, intensity: number, echo: StepEcho) => void;
     /**
      * Swings shut an open door behind the player, out of sight, and, `lock`ing, keeps it shut where that
-     * leaves every way on open; false where there is none.
+     * leaves every way on open; none where there is none to shut.
      */
-    shutDoorBehind: (lock: boolean) => boolean;
+    shutDoorBehind: (lock: boolean, variation: Variation) => ShutDoor | undefined;
     /** Stands a figure at the edge of sight, gone when looked at; false where there is no room for one. */
-    glimpse: () => boolean;
+    glimpse: (variation: Variation) => boolean;
+    /** Whether the player looked at the last figure. */
+    glimpseLookedAt: () => boolean;
 };
 
 /** How many times each kind of moment has played in this world. */
 export type UneaseCounts = Partial<Record<UneaseKind, number>>;
+
+/** What a moment plays through: the hooks, and a way to say when the player can first tell something is wrong. */
+type Stage = UneaseHooks & {
+    /** Something can be noticed `delay` seconds from now; `surely`, unless the player may well miss it. */
+    notice: (delay?: number, surely?: boolean) => void;
+    /** The player looked at what there was to see. */
+    lookedAt: () => void;
+};
+
+/**
+ * What the player does about a moment, being read: `from` when they could notice it, and `until` when it is
+ * too late to be an answer, in seconds of play. `surely` is whether they cannot have missed it. `walking` and
+ * `lookingRound` are what they were doing before it.
+ */
+type Reading = {
+    kind: UneaseKind;
+    from?: number;
+    until: number;
+    surely: boolean;
+    walking: boolean;
+    lookingRound: boolean;
+};
 
 /** A moment in progress: it advances each frame, may hear the player's steps, and ends. */
 type Episode = {
@@ -57,6 +99,8 @@ type Episode = {
     /** Leaves everything as it was, whether it ran its course or was cut short. */
     finish: () => void;
     done: boolean;
+    /** Whether the player goes on noticing it for as long as it plays. */
+    lasting?: true;
 };
 
 const calm: UneaseEffects = { power: 1, dread: 0 };
@@ -65,15 +109,15 @@ const calm: UneaseEffects = { power: 1, dread: 0 };
 const trial = { settle: 6, cooldown: [28, 32] as [number, number] };
 
 const between = (low: number, high: number) => low + Math.random() * (high - low);
+/** How a sound beside the player is changed from the usual. */
+const changeOf = ({ far, slow, extra }: Variation) => ({ far, slow, extra });
 const eitherSide = (low: number, high: number) => (Math.random() < 0.5 ? -1 : 1) * between(low, high);
-
-/** The difference between two headings, in radians from 0 to pi. */
-const turnBetween = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
 /**
  * The director of uneasy moments: after the player has settled in, and once in a while after that, the
  * more often the more the place presses, it plays one fit for the place's mood (see `design/unease.ts`),
- * then lets things be. Walking into a haunted place sets one off, if the last has rested long enough.
+ * then lets things be. Walking into a haunted place sets one off, if the last has rested long enough. It
+ * watches what each moment makes the player do, and learns which work on them (see `design/reactions.ts`).
  */
 export class Unease {
     private played = 0;
@@ -81,19 +125,44 @@ export class Unease {
     private episode?: Episode;
     private place?: string;
     private readonly counts: UneaseCounts;
+    private readonly reactions: LearntReactions;
     private readonly only?: UneaseKind;
+    private readonly stage: Stage;
+    private readonly bearing = new Bearing();
+    private reading?: Reading;
+    /** The kind of the last moment, and how each kind last played. */
+    private last?: UneaseKind;
+    private readonly variations: Partial<Record<UneaseKind, Variation>> = {};
+    /** How much the player seems to expect something, since the last moment. */
+    private wary = 0;
 
     /**
      * @param options.counts How many times each kind has played in this world so far; counted on as they play.
+     * @param options.reactions What was learnt in this world so far; learnt on as they play.
      * @param options.only Plays only this kind of moment, a few seconds after entering and every half minute
      * after, wherever the player is and whatever the mood: for trying one out.
      */
     constructor(
-        private readonly hooks: UneaseHooks,
-        options: { counts?: UneaseCounts; only?: UneaseKind } = {},
+        hooks: UneaseHooks,
+        options: { counts?: UneaseCounts; reactions?: LearntReactions; only?: UneaseKind } = {},
     ) {
         this.counts = options.counts ?? {};
+        this.reactions = options.reactions ?? {};
         this.only = options.only;
+        this.stage = {
+            ...hooks,
+            sound: (sound) => {
+                const heard = hooks.sound(sound);
+                if (heard) this.notice(uneaseConfig.reactions.madeOutAfter[sound.kind]);
+                return heard;
+            },
+            step: (surface, intensity, echo) => {
+                hooks.step(surface, intensity, echo);
+                this.notice(echo.delay);
+            },
+            notice: (delay, surely) => this.notice(delay, surely),
+            lookedAt: () => this.answer({ kind: 'turned', began: this.played }),
+        };
         this.nextAllowed = this.only ? trial.settle : uneaseConfig.settleSeconds;
     }
 
@@ -106,6 +175,7 @@ export class Unease {
         this.played += state.deltaSeconds;
         const entered = state.place !== this.place;
         this.place = state.place;
+        this.watch(state);
         const effects = { ...calm };
         if (this.episode) {
             if (!state.active) this.episode.done = true;
@@ -130,6 +200,8 @@ export class Unease {
         }
         if (state.pressure <= 0 || this.played < uneaseConfig.settleSeconds) return calm;
 
+        if (holdsBack(this.wary, this.played - this.nextAllowed)) return calm;
+
         const haunting = entered && state.haunted && this.played >= this.nextAllowed - uneaseConfig.haunting.early;
         const chance = (uneaseConfig.perMinute / 60) * state.pressure * state.deltaSeconds;
         if (haunting || (this.played >= this.nextAllowed && Math.random() < chance)) this.begin(state);
@@ -147,59 +219,128 @@ export class Unease {
             ? { [this.only]: 1 }
             : this.fitting(state.mood, state.fleeing);
         if (!state.moving) weights.follower = 0;
-        for (let attempt = 0; attempt < 3; attempt++) {
-            const kind = pick(weights);
-            if (!kind) break;
-            const episode = this.start(kind, state);
-            if (episode) {
-                this.episode = episode;
-                this.counts[kind] = (this.counts[kind] ?? 0) + 1;
-                const [low, high] = this.only ? trial.cooldown : uneaseConfig.cooldown;
-                this.nextAllowed = this.played + between(low, high);
-                return;
-            }
+        // The same kind comes twice running only where no other will play.
+        const again = this.last && weights[this.last] ? this.last : undefined;
+        if (again) weights[again] = 0;
+        for (let kind = pick(weights); kind; kind = pick(weights)) {
+            if (this.play(kind, state)) return;
+
             weights[kind] = 0;
         }
+        if (again && this.play(again, state)) return;
+
         // Nothing would play here: try again a little later.
         this.nextAllowed = this.played + 5;
     }
 
+    /** Plays a moment of `kind`, if it will play where the player is, and starts reading how they take it. */
+    private play(kind: UneaseKind, state: UneaseState): boolean {
+        const variation = variationOf(this.reactions[kind], this.variations[kind]);
+        const { walking, lookingRound } = this.bearing;
+        this.reading = { kind, until: 0, surely: false, walking, lookingRound };
+        const episode = this.start(kind, state, variation);
+        if (!episode) {
+            this.reading = undefined;
+            return false;
+        }
+        this.episode = episode;
+        this.last = kind;
+        this.variations[kind] = variation;
+        this.wary = 0;
+        this.counts[kind] = (this.counts[kind] ?? 0) + 1;
+        const [low, high] = this.only ? trial.cooldown : uneaseConfig.cooldown;
+        this.nextAllowed = this.played + between(low, high);
+        return true;
+    }
+
+    /**
+     * Watches the player's body: what it does as a moment comes answers it, and what it does once a moment is
+     * past shows whether they expect another. Out of the dream, or at rest, it says nothing.
+     */
+    private watch(state: UneaseState): void {
+        if (state.active) fadeReactions(this.reactions, state.deltaSeconds);
+        if (!state.active || state.resting) {
+            this.bearing.restart();
+            this.reading = undefined;
+            this.wary = warinessAfter(this.wary, state.deltaSeconds, []);
+            return;
+        }
+        const signs = this.bearing.update(state);
+        const unasked = this.reading || !this.last ? [] : signs.map(({ kind }) => kind);
+        this.wary = warinessAfter(this.wary, state.deltaSeconds, unasked);
+        for (const sign of signs) this.answer({ ...sign, began: this.played - sign.heldSeconds });
+        this.stopReading();
+    }
+
+    /** Marks that something of the moment can be noticed `delay` seconds from now. */
+    private notice(delay = 0, surely = true): void {
+        const { reading } = this;
+        if (!reading) return;
+
+        reading.from ??= this.played + delay;
+        reading.until = Math.max(reading.until, this.played + delay + uneaseConfig.reactions.afterSeconds);
+        reading.surely ||= surely;
+    }
+
+    /** Takes what the player did as their answer to the moment, if it began once they could notice it. */
+    private answer({ kind, began }: { kind: Sign['kind']; began: number }): void {
+        const { reading } = this;
+        if (reading?.from === undefined || began < reading.from) return;
+        if (kind === 'turned' && reading.lookingRound) return;
+
+        learn(this.reactions, reading.kind, kind);
+        this.reading = undefined;
+    }
+
+    /**
+     * Stops reading once it is too late for an answer. The player ignored the moment if they cannot have
+     * missed it and were walking: someone already still may have frozen, or be away.
+     */
+    private stopReading(): void {
+        const { reading, episode } = this;
+        if (!reading) return;
+        if (episode?.lasting && reading.from !== undefined) this.notice();
+        if (reading.from === undefined ? episode : this.played <= reading.until) return;
+
+        if (reading.surely && reading.walking) learn(this.reactions, reading.kind, 'ignored');
+        this.reading = undefined;
+    }
+
     /**
      * The odds of each kind of moment in a place of `mood`, leaving out those played as often as they may.
-     * The harder the dreamer flees, the likelier a door shuts behind them.
+     * Those that move the player come more, and those they ignore less. The harder the dreamer flees, the
+     * likelier a door shuts behind them.
      */
     private fitting(mood: Mood, fleeing: number): Partial<Record<UneaseKind, number>> {
         const weights: Partial<Record<UneaseKind, number>> = {};
         for (const kind of uneaseKinds) {
             const { weight, moods, times } = uneaseConfig.kinds[kind];
             const spent = times !== undefined && (this.counts[kind] ?? 0) >= times;
-            weights[kind] = moods.includes(mood) && !spent ? weight : 0;
+            weights[kind] = moods.includes(mood) && !spent ? weight * learntOdds(this.reactions[kind]) : 0;
         }
         weights.doorShut = (weights.doorShut ?? 0) * (1 + fleeing * dreamerConfig.fleeing.doorShut);
         return weights;
     }
 
-    private start(kind: UneaseKind, state: UneaseState): Episode | undefined {
-        const { hooks } = this;
+    private start(kind: UneaseKind, state: UneaseState, variation: Variation): Episode | undefined {
+        const { stage } = this;
         switch (kind) {
             case 'follower':
-                return follower(hooks, state.yaw);
+                return follower(stage, state.yaw, variation);
             case 'brownout':
-                return brownout(hooks);
+                return brownout(stage, variation);
             case 'hush':
-                return silence(hooks);
+                return silence(stage, variation);
             case 'swell':
-                return swelling(hooks);
+                return swelling(stage);
             case 'doorShut':
-                return hooks.shutDoorBehind(state.fleeing >= dreamerConfig.fleeing.locksFrom)
-                    ? lingering(kind, 6, 0.3)
-                    : undefined;
+                return doorShutting(stage, state.fleeing >= dreamerConfig.fleeing.locksFrom, variation);
             case 'glimpse':
-                return hooks.glimpse() ? lingering(kind, 5, 0.25) : undefined;
+                return glimpsed(stage, variation);
             case 'runner':
-                return running(hooks);
+                return running(stage);
             default:
-                hooks.sound({ kind, pan: eitherSide(0.45, 0.85) });
+                stage.sound({ kind, pan: variation.side * between(0.45, 0.85), change: changeOf(variation) });
                 return lingering(kind, 7, 0.35);
         }
     }
@@ -232,14 +373,45 @@ const lingering = (kind: UneaseKind, seconds: number, dread: number): Episode =>
     return episode;
 };
 
+/** A door swinging shut behind the player, which they may not hear from far off. */
+const doorShutting = (stage: Stage, lock: boolean, variation: Variation): Episode | undefined => {
+    const door = stage.shutDoorBehind(lock, variation);
+    if (!door) return undefined;
+
+    const heard = door.distance <= uneaseConfig.reactions.doorHeardWithin;
+    stage.notice(0, heard);
+    stage.notice(door.seconds, heard);
+    return lingering('doorShut', 6, 0.3);
+};
+
+/** A figure at the edge of sight, which the player may never see: only looking at it says they did. */
+const glimpsed = (stage: Stage, variation: Variation): Episode | undefined => {
+    if (!stage.glimpse(variation)) return undefined;
+
+    stage.notice(0, false);
+    const episode = lingering('glimpse', 5, 0.25);
+    const ebb = episode.advance;
+    let looked = false;
+    episode.advance = (state, effects) => {
+        ebb(state, effects);
+        if (looked || !stage.glimpseLookedAt()) return;
+
+        looked = true;
+        stage.lookedAt();
+    };
+    return episode;
+};
+
 /**
  * Steps keeping pace with the player's, a beat behind and from behind, on the same floor. When the player
- * stops, one more lands; when they turn round, there is nothing, and silence.
+ * stops, one more lands, or a few; when they turn round, there is nothing, and silence.
  */
-const follower = (hooks: UneaseHooks, startYaw: number): Episode => {
+const follower = (stage: Stage, startYaw: number, { side, far, slow, extra }: Variation): Episode => {
     const length = between(14, 24);
-    const lag = between(0.28, 0.42);
-    const pan = eitherSide(0.05, 0.25);
+    const lag = between(0.28, 0.42) * slow;
+    const pan = side * between(0.05, 0.25);
+    const level = 0.55 * (1.3 - 0.6 * far);
+    const last = Math.max(1, 1 + extra);
     let stillFor = 0;
     let lastStep: { surface: FootstepSurface; intensity: number } | undefined;
     const episode: Episode = {
@@ -251,15 +423,17 @@ const follower = (hooks: UneaseHooks, startYaw: number): Episode => {
             // Turned round to look: nothing there, and no more steps.
             if (turnBetween(state.yaw, startYaw) > 2.3) episode.done = true;
             if (stillFor > 0.5 || episode.seconds > length) {
-                if (lastStep && stillFor > 0.5)
-                    hooks.step(lastStep.surface, lastStep.intensity, { delay: between(0.3, 0.7), pan, level: 0.55 });
+                for (let step = 0; lastStep && stillFor > 0.5 && step < last; step++) {
+                    const delay = between(0.3, 0.7) + 0.6 * slow * step;
+                    stage.step(lastStep.surface, lastStep.intensity, { delay, pan, level });
+                }
                 episode.done = true;
             }
         },
         heardStep: (surface, intensity) => {
             lastStep = { surface, intensity };
             const swell = clamp(episode.seconds / 6, 0.25, 1);
-            hooks.step(surface, intensity, { delay: lag + between(-0.03, 0.03), pan, level: 0.55 * swell });
+            stage.step(surface, intensity, { delay: lag + between(-0.03, 0.03), pan, level: level * swell });
         },
         finish: () => {},
         done: false,
@@ -268,9 +442,9 @@ const follower = (hooks: UneaseHooks, startYaw: number): Episode => {
 };
 
 /** Someone running far off, across from one side to the other; sometimes a door slams after them. */
-const running = (hooks: UneaseHooks): Episode => {
+const running = (stage: Stage): Episode => {
     const from = eitherSide(0.7, 1);
-    hooks.sound({ kind: 'runner', pan: from });
+    stage.sound({ kind: 'runner', pan: from });
     let slam = Math.random() < 0.4;
     const episode = lingering('runner', 5, 0.3);
     const ebb = episode.advance;
@@ -278,7 +452,7 @@ const running = (hooks: UneaseHooks): Episode => {
         ebb(state, effects);
         if (slam && episode.seconds > 2.4) {
             slam = false;
-            hooks.sound({ kind: 'slam', pan: -from * 0.6, near: 0.3 });
+            stage.sound({ kind: 'slam', pan: -from * 0.6, near: 0.3 });
         }
     };
     return episode;
@@ -288,11 +462,12 @@ const running = (hooks: UneaseHooks): Episode => {
  * The lamps around the player stutter and die, the hum with them, and stay dead a few seconds, sometimes
  * with a breath or a knock in the dark, before they stutter back.
  */
-const brownout = (hooks: UneaseHooks): Episode => {
-    const length = between(4.5, 8);
+const brownout = (stage: Stage, variation: Variation): Episode => {
+    const length = between(4.5, 8) * variation.slow;
     const something = Math.random() < 0.55;
     let heard = false;
-    hooks.hush(0.35, 0.8);
+    stage.hush(0.35, 0.8);
+    stage.notice();
     // The lamps stutter a few times a second, not every frame: a failing supply, not a strobe.
     let held = { until: -1, level: 1 };
     const stutter = (t: number) => {
@@ -302,6 +477,7 @@ const brownout = (hooks: UneaseHooks): Episode => {
     };
     const episode: Episode = {
         kind: 'brownout',
+        lasting: true,
         seconds: 0,
         advance: (_, effects) => {
             const t = episode.seconds;
@@ -309,11 +485,15 @@ const brownout = (hooks: UneaseHooks): Episode => {
             effects.dread = 0.5 * smoothstep(0, 1.5, t) * smoothstep(length, length - 1, t);
             if (something && !heard && t > length * 0.5) {
                 heard = true;
-                hooks.sound({ kind: Math.random() < 0.5 ? 'breath' : 'knock', pan: eitherSide(0.4, 0.8) });
+                stage.sound({
+                    kind: Math.random() < 0.5 ? 'breath' : 'knock',
+                    pan: variation.side * between(0.4, 0.8),
+                    change: changeOf(variation),
+                });
             }
             if (t > length) episode.done = true;
         },
-        finish: () => hooks.hush(1, 1.5),
+        finish: () => stage.hush(1, 1.5),
         done: false,
     };
     return episode;
@@ -323,13 +503,15 @@ const brownout = (hooks: UneaseHooks): Episode => {
  * The sound of the place drains away until only a ringing is left; it holds; then something, a door
  * slammed or knocks, and the hum comes back.
  */
-const silence = (hooks: UneaseHooks): Episode => {
-    const length = between(7, 11);
-    hooks.hush(0.03, 2.5);
-    hooks.sound({ kind: 'ringing', seconds: length - 0.5 });
+const silence = (stage: Stage, variation: Variation): Episode => {
+    const { side, far, slow } = variation;
+    const length = between(7, 11) * slow;
+    stage.hush(0.03, 2.5);
+    stage.sound({ kind: 'ringing', seconds: length - 0.5 });
     let broken = false;
     const episode: Episode = {
         kind: 'hush',
+        lasting: true,
         seconds: 0,
         advance: (_, effects) => {
             const t = episode.seconds;
@@ -337,12 +519,12 @@ const silence = (hooks: UneaseHooks): Episode => {
             if (!broken && t > length) {
                 broken = true;
                 if (Math.random() < 0.6)
-                    hooks.sound({ kind: 'slam', pan: eitherSide(0.2, 0.8), near: between(0.4, 1) });
-                else hooks.sound({ kind: 'knock', pan: eitherSide(0.5, 0.9) });
+                    stage.sound({ kind: 'slam', pan: side * between(0.2, 0.8), near: between(0.9 - far, 1.5 - far) });
+                else stage.sound({ kind: 'knock', pan: side * between(0.5, 0.9), change: changeOf(variation) });
             }
             if (t > length + 0.6) episode.done = true;
         },
-        finish: () => hooks.hush(1, 4),
+        finish: () => stage.hush(1, 4),
         done: false,
     };
     return episode;
@@ -352,24 +534,25 @@ const silence = (hooks: UneaseHooks): Episode => {
  * A low drone swells with a quickening heartbeat under it, the dark closing in, as if something were
  * coming; then it cuts off dead, into total silence, and nothing has happened.
  */
-const swelling = (hooks: UneaseHooks): Episode => {
+const swelling = (stage: Stage): Episode => {
     const length = between(7, 10);
-    hooks.sound({ kind: 'swell', seconds: length });
-    hooks.hush(0.35, length);
+    stage.sound({ kind: 'swell', seconds: length });
+    stage.hush(0.35, length);
     let cut = false;
     const episode: Episode = {
         kind: 'swell',
+        lasting: true,
         seconds: 0,
         advance: (_, effects) => {
             const t = episode.seconds;
             effects.dread = t < length ? 0.85 * (t / length) ** 2 : 0;
             if (!cut && t >= length) {
                 cut = true;
-                hooks.hush(0, 0.1);
+                stage.hush(0, 0.1);
             }
             if (t > length + 1.8) episode.done = true;
         },
-        finish: () => hooks.hush(1, 5),
+        finish: () => stage.hush(1, 5),
         done: false,
     };
     return episode;

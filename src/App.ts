@@ -16,6 +16,7 @@ import { musicMoments } from './design/music';
 import { beatPlaceOf } from './design/nightlifeBeat';
 import type { OddityId } from './design/oddities';
 import { type Dream, defaultDream } from './design/presets';
+import type { LearntReactions, Variation } from './design/reactions';
 import { stare } from './design/returning';
 import { type Programme, programmeOf, sampleConfig } from './design/samples';
 import { strangenessAt } from './design/strangeness';
@@ -90,7 +91,7 @@ import {
     sittingOn,
 } from './world/restingPlaces';
 import { StandInRing } from './world/StandInRing';
-import { Unease, type UneaseEffects } from './world/Unease';
+import { type ShutDoor, Unease, type UneaseCounts, type UneaseEffects } from './world/Unease';
 import { type WeatherNow, WeatherSpells } from './world/WeatherSpells';
 import { type LayoutOverrides, WorldLayout } from './world/WorldLayout';
 import { WorldPhysics } from './world/WorldPhysics';
@@ -240,6 +241,8 @@ export class App {
     private readonly prompt: Prompt;
     /** The uneasy moments, and what the one playing does to the light and the picture. */
     private readonly unease: Unease;
+    /** What the dream has learnt of how the player meets each kind of uneasy moment. */
+    private readonly reactions: LearntReactions;
     private uneaseEffects: UneaseEffects = { power: 1, dread: 0 };
     /** A figure seen at the edge of sight in one of them. */
     private readonly glimpse: Glimpse;
@@ -377,7 +380,11 @@ export class App {
         });
         this.architect = this.createArchitect(root);
         this.glimpse = new Glimpse(this.scene);
-        this.unease = this.createUnease(options.unease);
+        // Moments tried out, or played in a preview, leave what the world remembers alone.
+        const { save } = this.layout;
+        const passing = this.previewing || options.unease !== undefined;
+        this.reactions = passing ? {} : (save.reactions ??= {});
+        this.unease = this.createUnease(passing ? {} : (save.unease ??= {}), options.unease);
         this.knocking = this.createKnocking();
         this.bindEvents();
     }
@@ -413,18 +420,18 @@ export class App {
     }
 
     /** The director of uneasy moments, acting through the sound, the doors and the figure at the edge of sight. */
-    private createUnease(only?: UneaseKind): Unease {
+    private createUnease(counts: UneaseCounts, only?: UneaseKind): Unease {
         return new Unease(
             {
                 sound: (sound) => this.audio.uneasy(sound),
                 hush: (level, seconds) => this.audio.hush(level, seconds),
                 step: (surface, intensity, echo) =>
                     this.audio.footstep(surface, intensity, { echo, wetness: this.player.feetWetness }),
-                shutDoorBehind: (lock) => this.shutDoorBehind(lock),
-                glimpse: () => this.placeGlimpse(),
+                shutDoorBehind: (lock, variation) => this.shutDoorBehind(lock, variation),
+                glimpse: (variation) => this.placeGlimpse(variation),
+                glimpseLookedAt: () => this.glimpse.wasLookedAt,
             },
-            // Moments tried out, or played in a preview, leave the world's count alone.
-            { counts: this.previewing || only ? {} : (this.layout.save.unease ??= {}), only },
+            { counts, reactions: this.reactions, only },
         );
     }
 
@@ -946,6 +953,7 @@ export class App {
             weather: this.weatherState,
             architect: this.architecting,
             dreamer: this.dreamer,
+            reactions: this.reactions,
         });
         this.minimap.draw({
             position,
@@ -1390,6 +1398,8 @@ export class App {
             haunted: isHaunted(this.layout.seed, here, pressure),
             active: this.outInTheDream,
             moving: this.player.speed > 0.4,
+            running: this.player.speed > dreamerConfig.rushingSpeed,
+            resting: this.repose !== undefined,
             yaw: this.player.yaw,
             fleeing: fleeingOf(this.dreamer),
         });
@@ -1455,8 +1465,9 @@ export class App {
     /**
      * Swings shut an open door behind the player and out of sight, as if someone had closed it. `lock`ing,
      * it stays shut, if it stands between two chunks that still meet another way and is no dead end's door.
+     * It is the nearest such door, or, for a moment come from `far` off, the next.
      */
-    private shutDoorBehind(lock: boolean): boolean {
+    private shutDoorBehind(lock: boolean, { far }: Variation): ShutDoor | undefined {
         const { x, z } = this.player.position;
         const forward: Vec2 = [-Math.sin(this.player.yaw), -Math.cos(this.player.yaw)];
         const behind = this.streamer
@@ -1470,26 +1481,27 @@ export class App {
             })
             .filter(({ distance, facing }) => distance > 3 && distance < 15 && facing < -0.15)
             .sort((a, b) => a.distance - b.distance);
-        if (!behind.length) return false;
+        if (!behind.length) return undefined;
 
-        const { door } = behind[0];
+        const { door, distance } = behind[far > 0.5 && behind.length > 1 ? 1 : 0];
         this.doors.toggle(door);
         const betweenChunks = /^[hv]:/.test(door.key);
         const locked = this.layout.save.locked ?? [];
         if (lock && betweenChunks && !this.layout.isDeadEndDoor(door.key) && this.layout.meetsWithout(door.key, locked))
             this.doors.lock(door.key);
-        return true;
+        return { distance, seconds: doorSeconds(door) };
     }
 
     /**
      * Stands a figure at the edge of sight, a little off to one side, at the far end of the floor the
-     * player can see there; false when no floor reaches far enough.
+     * player can see there; false when no floor reaches far enough. It tries the `side` asked for first.
      */
-    private placeGlimpse(): boolean {
+    private placeGlimpse({ side, far }: Variation): boolean {
         const { x, y, z } = this.player.position;
-        const side = Math.random() < 0.5 ? -1 : 1;
+        // From 7 to 14 metres off: anywhere between for the usual moment, and closer to `far` for a changed one.
+        const spread = Math.min(far, 1 - far);
         for (let attempt = 0; attempt < 6; attempt++) {
-            const heading = this.player.yaw + side * (attempt % 2 ? -1 : 1) * (0.5 + Math.random() * 0.3);
+            const heading = this.player.yaw - side * (attempt % 2 ? -1 : 1) * (0.5 + Math.random() * 0.3);
             const direction: Vec2 = [-Math.sin(heading), -Math.cos(heading)];
             let reach = 0;
             let floor = y;
@@ -1502,7 +1514,7 @@ export class App {
                 floor = under.height;
             }
             if (reach < 7) continue;
-            const distance = Math.min(reach - 0.6, 7 + Math.random() * 7);
+            const distance = Math.min(reach - 0.6, 7 * (1 + far + spread * (2 * Math.random() - 1)));
             this.glimpse.show([x + direction[0] * distance, floor, z + direction[1] * distance], [x, y, z]);
             return true;
         }

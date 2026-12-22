@@ -2,13 +2,14 @@ import { describe, expect, test, vi } from 'vitest';
 import type { UneasySound } from '../../audio/AudioEngine';
 import { dreamerConfig } from '../../design/dreamer';
 import { moodConfig } from '../../design/moods';
+import type { LearntReactions } from '../../design/reactions';
 import { isHaunted, pressureOf, type UneaseKind, uneaseConfig } from '../../design/unease';
 import { SeededRandom } from '../../shared/random';
 import { moods } from '../../types/moods';
 import { Unease, type UneaseCounts, type UneaseHooks, type UneaseState } from '../Unease';
 
 /** Hooks that write down what the director asks for. */
-const recorder = (options: { doors?: boolean; glimpses?: boolean } = {}) => {
+const recorder = (options: { doors?: boolean; glimpses?: boolean; muffled?: boolean; doorDistance?: number } = {}) => {
     const log = {
         sounds: [] as UneasySound[],
         hushes: [] as number[],
@@ -17,21 +18,26 @@ const recorder = (options: { doors?: boolean; glimpses?: boolean } = {}) => {
         locks: 0,
         glimpses: 0,
         tries: 0,
+        lookedAt: false,
     };
     const hooks: UneaseHooks = {
-        sound: (sound) => log.sounds.push(sound),
+        sound: (sound) => {
+            log.sounds.push(sound);
+            return !options.muffled;
+        },
         hush: (level) => log.hushes.push(level),
         step: () => log.steps++,
         shutDoorBehind: (lock) => {
             log.tries++;
             if (options.doors) log.doors++;
             if (options.doors && lock) log.locks++;
-            return !!options.doors;
+            return options.doors ? { distance: options.doorDistance ?? 5, seconds: 1 } : undefined;
         },
         glimpse: () => {
             if (options.glimpses) log.glimpses++;
             return !!options.glimpses;
         },
+        glimpseLookedAt: () => log.lookedAt,
     };
     return { hooks, log };
 };
@@ -44,6 +50,8 @@ const frame = (state: Partial<UneaseState> = {}): UneaseState => ({
     haunted: false,
     active: true,
     moving: true,
+    running: false,
+    resting: false,
     yaw: 0,
     fleeing: 0,
     ...state,
@@ -216,5 +224,103 @@ describe('Unease', () => {
         expect(locking(dreamerConfig.fleeing.locksFrom - 1)).toBe(0);
         expect(locking(dreamerConfig.fleeing.locksFrom)).toBe(1);
         vi.restoreAllMocks();
+    });
+});
+
+describe('what the dream learns', () => {
+    /** Tries out one `kind` of moment, the player walking until it starts and then as `after`. */
+    const tried = (
+        kind: UneaseKind,
+        after: Partial<UneaseState>,
+        options: Parameters<typeof recorder>[0] & { before?: Partial<UneaseState> } = {},
+    ) => {
+        const reactions: LearntReactions = {};
+        const { hooks, log } = recorder({ doors: true, glimpses: true, ...options });
+        const unease = new Unease(hooks, { only: kind, reactions });
+        while (!unease.playing) unease.update(frame(options.before));
+        return { reactions, log, unease, go: (seconds: number) => run(unease, seconds, after) };
+    };
+    const met = (reactions: LearntReactions, kind: UneaseKind) => Object.keys(reactions[kind] ?? {});
+
+    test('reads looking back, stopping short, running and walking on', () => {
+        for (const [after, reaction] of [
+            [{ yaw: Math.PI }, 'turned'],
+            [{ moving: false }, 'froze'],
+            [{ running: true }, 'ran'],
+            [{}, 'ignored'],
+        ] as const) {
+            const { reactions, unease, go } = tried('knock', after);
+            run(unease, 0.3);
+            go(8);
+            expect(met(reactions, 'knock')).toEqual([reaction]);
+        }
+    });
+
+    test('takes nothing from someone already still, and no run from someone already running', () => {
+        const still = tried('knock', { moving: false }, { before: { moving: false } });
+        still.go(8);
+        expect(still.reactions).toEqual({});
+        const running = tried('knock', { running: true }, { before: { running: true } });
+        running.go(8);
+        expect(met(running.reactions, 'knock')).toEqual(['ignored']);
+    });
+
+    test('waits until a sound can be made out', () => {
+        const { reactions, unease, go } = tried('swell', {});
+        // Stopping before the swell can be heard is no answer to it.
+        run(unease, 1.5, { moving: false });
+        expect(reactions).toEqual({});
+        go(18);
+        expect(met(reactions, 'swell')).toHaveLength(1);
+    });
+
+    test('learns nothing from what the player may never have noticed', () => {
+        for (const [kind, options] of [
+            ['doorShut', { doorDistance: 14 }],
+            ['glimpse', {}],
+            ['breath', { muffled: true }],
+        ] as const) {
+            const { reactions, go } = tried(kind, {}, options);
+            go(15);
+            expect(reactions).toEqual({});
+        }
+        const near = tried('doorShut', {});
+        near.go(10);
+        expect(met(near.reactions, 'doorShut')).toEqual(['ignored']);
+        const seen = tried('glimpse', {});
+        seen.log.lookedAt = true;
+        seen.go(1);
+        expect(met(seen.reactions, 'glimpse')).toEqual(['turned']);
+    });
+
+    test('reads nothing from a player at rest', () => {
+        const { reactions, go } = tried('knock', { moving: false, resting: true });
+        go(10);
+        expect(reactions).toEqual({});
+    });
+
+    test('never plays a kind twice running where another fits', () => {
+        const kinds = run(new Unease(recorder({ doors: true, glimpses: true }).hooks), 4 * 3600, { pressure: 50 });
+        expect(kinds.length).toBeGreaterThan(20);
+        expect(kinds.some((kind, index) => kind === kinds[index - 1])).toBe(false);
+    });
+
+    test('goes quiet for a player who keeps looking back, but not for ever', () => {
+        const unease = new Unease(recorder({ doors: true, glimpses: true }).hooks);
+        // Walks on, looking over a shoulder every ten seconds.
+        const nextMoment = (watchful: boolean) => {
+            let seconds = 0;
+            while (unease.playing) unease.update(frame({ pressure: 1000 }));
+            for (; !unease.playing && seconds < 1000; seconds += 1 / 30)
+                unease.update(frame({ pressure: 1000, yaw: watchful && seconds % 10 < 1 ? Math.PI : 0 }));
+            return seconds;
+        };
+        nextMoment(false);
+        const [shortest, longest] = uneaseConfig.cooldown;
+        const { longestHold } = uneaseConfig.reactions.wariness;
+        const held = nextMoment(true);
+        expect(held).toBeGreaterThan(shortest + longestHold - 20);
+        expect(held).toBeLessThan(longest + longestHold + 5);
+        expect(nextMoment(false)).toBeLessThan(longest + 5);
     });
 });

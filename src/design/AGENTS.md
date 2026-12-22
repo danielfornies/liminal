@@ -33,6 +33,7 @@ the save, physics, doors and unease.
 | `furnitureLooks.ts` | Each zone's kinds of bench, chair, table and desk: gilt chairs in the palace, split-plank benches in the woods, cast blocks in the megastructure |
 | `weather.ts` | What weather each open place can have, what each weather does, and how it turns |
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
+| `reactions.ts` | What the dream learns from how each uneasy moment is met: its odds, how it returns changed, and when to stay quiet |
 | `dreamer.ts` | How the way the dream is walked leans the places not yet built, and what holds the eye |
 | `dreamtJourney.ts` | Which family each stretch ahead takes, and which of its themes come up most, by how the dream has been walked |
 | `knocking.ts` | Which dead ends' doors knock, and how the knocking grows more insistent the more of them are walked past |
@@ -645,6 +646,29 @@ are haunted every time. The sounds are in `audio/dread.ts`. The dark closing in 
 grade's `u_dread`. Failing lamps dim the fixture and spot lights near the player, and the room's light with
 them. Unease, and the beat of a knocking door (§ The dreamer), are the only parts of the world that roll
 `Math.random`: they leave nothing behind.
+
+### What works on the dreamer
+
+The dream learns which moments move the player (`reactions.ts`, tuned in `uneaseConfig.reactions`). It reads
+what they do, never what they may feel:
+
+- **The reaction** is the first thing they do that breaks from how they were moving (`world/Bearing.ts`): they
+  look back, stop short or break into a run. It counts from when the moment can be made out until
+  `afterSeconds` after the last of it. Going on standing still, running or looking round is no reaction.
+- **Walking on ignores it**, but only where they cannot have missed it. A figure never looked at, a door shut
+  further off than `doorHeardWithin` or a voice held back by the music teaches nothing. Neither does a moment
+  met sitting down, or already standing still.
+- **The odds lean.** A kind that moves them comes up to `odds[1]` times as often, and one they ignore no less
+  than `odds[0]` times. Each kind keeps its moods and its `times`, and none comes twice running where another
+  fits.
+- **What works returns changed** (`variationOf`): from the other side, nearer or further, quicker or slower,
+  with more or fewer knocks, breaths or steps. A kind that does not work plays as it always does.
+- **The dream goes quiet for someone who expects it.** Looking back or stopping short again and again after a
+  moment holds the next one off, a haunted place's too, for at most `longestHold` seconds beyond the usual rest.
+
+The save keeps what was learnt (`reactions`), and it fades over `fadeSeconds` of walking. The HUD in architect
+mode shows each kind's odds and how it was met. A moment tried out with `?unease=` learns for that visit alone,
+and keeps to its schedule.
 
 ## The dreamer
 

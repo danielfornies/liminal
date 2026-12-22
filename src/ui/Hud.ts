@@ -2,6 +2,8 @@ import { archetypes } from '../design/archetypes';
 import { dreamerConfig, fleeingOf, leaningOf, strangeningOf, tintOf } from '../design/dreamer';
 import { moodOf } from '../design/moods';
 import { type Dream, dreamName } from '../design/presets';
+import { type LearntReactions, learntOdds } from '../design/reactions';
+import { typedEntries } from '../shared/objects';
 import type { Dreamer, Motif } from '../types/dreamer';
 import type { MoodTint } from '../types/moods';
 import type { WeatherState } from '../types/weather';
@@ -18,6 +20,7 @@ export type HudState = {
     weather: WeatherState;
     architect: boolean;
     dreamer: Dreamer;
+    reactions: LearntReactions;
 };
 
 /** How many of `items` have `answer`, as `"<count> <answer>"`. */
@@ -85,6 +88,14 @@ const dreamerLines = (dreamer: Dreamer, record: ChunkRecord): string[] => {
     ];
 };
 
+/** What the dream has learnt of each kind of uneasy moment: its odds, and how it was met. */
+const reactionsLine = (reactions: LearntReactions): string =>
+    `uneasy moments: ${
+        typedEntries(reactions)
+            .map(([kind, met = {}]) => `${kind} ×${learntOdds(met).toFixed(2)} (${largest(met, 4, 1)})`)
+            .join(', ') || 'nothing learnt'
+    }`;
+
 /**
  * Silent while playing; in architect mode, the zone in the dreamer's voice, and beneath it in type where you
  * stand, what the generator put there, and what the dream makes of how it is walked.
@@ -97,7 +108,7 @@ export class Hud {
         parent.append(this.root);
     }
 
-    update({ zone, coordinates, record, seed, dream, weather, architect, dreamer }: HudState): void {
+    update({ zone, coordinates, record, seed, dream, weather, architect, dreamer, reactions }: HudState): void {
         const lines = architect
             ? [
                   zone.label,
@@ -105,6 +116,7 @@ export class Hud {
                   `${moodOf(record)} · ${weather}`,
                   `${dreamName(dream)} · seed ${seed}`,
                   ...dreamerLines(dreamer, record),
+                  reactionsLine(reactions),
               ]
             : [];
         const text = lines.join('\n');
