@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026, 19:28
+
+- The dream now learns which uneasy moments get to you. It notices when you look back, stop short or break into a run: what moves you comes more often, and what you walk past comes less
+- A moment that worked comes back changed: from the other side, closer or further off, quicker or slower, with another knock or another step
+- Keep looking over your shoulder and the dream goes quiet for a while, and waits until you stop expecting it
+
 ## 22 December 2026, 17:42
 
 - Heaven is now reached in one great climb from the ground: a round tower stands in the flower hills, a stair winding up inside its wall to ways hung high above the clouds. Long straight slides take you back down
