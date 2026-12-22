@@ -453,6 +453,20 @@ Now and then a close room comes down on you: its ceiling drops to a hand or two 
 pachinko hall, food court and games annex do so, as do the club's corridors, toilets, chill-out room and crush.
 The odds draw from a stream of their own. What hangs or stands reads the drop ceiling from `context.headroom`.
 
+The arcade (`arcade.ts`) follows Japanese game centres, bowling centres, pachinko parlours and karaoke complexes:
+
+- **Game hall and floor with booths**: cabinets back to back in rows with a service aisle between, neon over every aisle,
+  a rank of crane games against one wall (`craneRank`) and change machines against another (`changeCorner`). The
+  floor with booths adds a prize redemption desk, toilets and a staff room off the floor (`serviceCounter`).
+- **Bowling alley**: lanes in pairs a ball return apart, the approach in carpet before the foul lines, a ball rack
+  at each pair, a settee and a hung scoring monitor to every pair, a shoe-hire counter on the wall and the
+  pinsetters' masking unit across the far ends. It takes no stairs.
+- **Pachinko hall**: three islands of machines back to back, a stool at almost every machine, boxes of balls at
+  the island ends, change machines and the prize exchange along the walls.
+- **Food court**: stalls along the walls, each a `serviceCounter` under a lit menu, a grid of tables between, a tray
+  return by a wall. **Karaoke booths**: four ranks of booths back to back on three corridors, a reception desk at
+  one end and a drinks machine at the other. **Games annex**: claw machines, air hockey, medal pushers and a dance machine.
+
 The pools of most baths, and the lido's, take a shape of their own (`shape: 'varied'` on `addPool`): a box
 rounded or turned an L, ends rounded off, round bays out of a side, an hourglass, a dumbbell or a kidney,
 often shallow at the steps and deep at the far end. The bigger the pool, the likelier an hourglass, and a

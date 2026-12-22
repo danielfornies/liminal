@@ -666,3 +666,112 @@ export const addFoodCourtTable = (context: ChunkContext, placement: PropPlacemen
         detailFoodCourtTable(context, top);
         context.addCircleCollider([0, 0], 0.5, { top: 0.8 });
     });
+
+/** A change machine, back to a wall and facing +z: a tall steel kiosk with a note slot, a lit display and a coin tray. */
+export const addChangeMachine = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const paint = random.pick(['metalPaint', 'plasticRed', 'paintGreen'] as const satisfies readonly MaterialKey[]);
+        mesh.box(paint, [-0.32, 0, -0.25], [0.32, 1.85, 0.25]);
+        mesh.box('metalDark', [-0.32, 0, -0.25], [0.32, 0.1, 0.27]);
+        mesh.box('chrome', [-0.2, 1.3, 0.25], [0.2, 1.36, 0.27]);
+        mesh.box('metalDark', [-0.14, 1.325, 0.27], [0.14, 1.34, 0.28]);
+        mesh.box('metalDark', [-0.22, 0.5, 0.25], [0.22, 0.72, 0.3]);
+        mesh.box('chrome', [-0.16, 0.54, 0.3], [0.16, 0.68, 0.31]);
+        mesh.box('plasticWhite', [-0.25, 1.55, 0.25], [0.25, 1.8, 0.26]);
+        addGlow(
+            context,
+            'screenGlow',
+            { behavior: { kind: 'buzz' }, lightPosition: [0, 1.7, 0.6], candela: 1.5 },
+            (slot) => mesh.box(slot, [-0.18, 1.6, 0.26], [0.18, 1.75, 0.27]),
+        );
+        context.addBoxCollider({ x0: -0.32, z0: -0.25, x1: 0.32, z1: 0.27 });
+    });
+
+/** A medal pusher, facing +z: a glass-hooded deck of gold medals, a shelf that sweeps them to the edge, a lit marquee. */
+export const addMedalPusher = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const [hw, hd] = [0.8, 0.65];
+        mesh.box('darkPaint', [-hw, 0, -hd], [hw, 0.85, hd]);
+        mesh.box('metalDark', [-hw, 0.85, -hd], [hw, 0.9, hd]);
+        mesh.box('gold', [-hw + 0.06, 0.9, -hd + 0.1], [hw - 0.06, 0.94, hd - 0.35]);
+        for (const x of [-hw, hw]) mesh.box('metalDark', [x - 0.03, 0.9, -hd], [x + 0.03, 1.55, hd - 0.2]);
+        mesh.box('glass', [-hw, 0.9, hd - 0.22], [hw, 1.45, hd - 0.2]);
+        mesh.box('glass', [-hw, 1.45, -hd], [hw, 1.47, hd - 0.2]);
+        mesh.box('darkPaint', [-hw, 1.47, -hd], [hw, 2.0, -hd + 0.12]);
+        for (let medal = 0; medal < 40; medal++)
+            mesh.cylinder(
+                'gold',
+                [random.range(-hw + 0.1, hw - 0.1), random.range(-hd + 0.3, hd - 0.4)],
+                0.04,
+                [0.94, 0.955],
+                {
+                    segments: 6,
+                },
+            );
+        mesh.box('metalDark', [-0.3, 0.7, hd], [0.3, 0.78, hd + 0.04]);
+        addGlow(context, random.pick(neonColors), { behavior: { kind: 'flicker' } }, (slot) =>
+            mesh.box(slot, [-hw + 0.1, 1.55, -hd + 0.12], [hw - 0.1, 1.95, -hd + 0.15]),
+        );
+        context.addBoxCollider({ x0: -hw, z0: -hd, x1: hw, z1: hd + 0.04 }, { top: 0.9 });
+    });
+
+/** A bowling ball rack, facing +z: a low steel frame of two tiers, a ball in most cradles, for shelf and lane alike. */
+export const addBallRack = (context: ChunkContext, placement: PropPlacement, length = 1.6): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        const half = length / 2;
+        mesh.box('metalDark', [-half, 0, -0.25], [half, 0.12, 0.25]);
+        mesh.box('metalPaint', [-half, 0.12, -0.25], [half, 0.18, 0.25]);
+        mesh.box('metalPaint', [-half, 0.6, -0.25], [half, 0.66, 0.25]);
+        for (const x of [-half, half]) mesh.box('metalDark', [x - 0.03, 0, -0.25], [x + 0.03, 0.95, 0.25]);
+        for (const y of [0.18, 0.66])
+            for (let cradle = 0; cradle < Math.floor(length / 0.26); cradle++) {
+                if (random.chance(0.2)) continue;
+
+                mesh.sphere(
+                    random.pick(['carOxblood', 'carTeal', 'carBlack', 'plasticRed', 'signOrange'] as const),
+                    [-half + 0.2 + cradle * 0.26, y + 0.11, 0],
+                    0.11,
+                    8,
+                );
+            }
+        context.addBoxCollider({ x0: -half - 0.03, z0: -0.25, x1: half + 0.03, z1: 0.25 }, { top: 0.95 });
+    });
+
+/** A food court tray return, facing +z: a steel trolley of slotted shelves, trays and cups stacked on them. */
+export const addTrayReturn = (context: ChunkContext, placement: PropPlacement): void =>
+    context.withFrame(placement, () => {
+        const { mesh, random } = context;
+        for (const [x, z] of [
+            [-0.3, -0.25],
+            [0.3, -0.25],
+            [-0.3, 0.25],
+            [0.3, 0.25],
+        ])
+            mesh.tube('chrome', [x, 0.08, z], [x, 1.6, z], 0.015, 5);
+        for (let shelf = 0; shelf < 6; shelf++) {
+            const y = 0.2 + shelf * 0.26;
+            mesh.box('chrome', [-0.32, y, -0.27], [0.32, y + 0.02, 0.27]);
+            if (random.chance(0.7))
+                mesh.box(
+                    random.pick(['plasticRed', 'plasticYellow', 'plasticWhite', 'laminate'] as const),
+                    [-0.27, y + 0.02, -0.2],
+                    [0.27, y + 0.05, 0.2],
+                );
+            if (random.chance(0.4))
+                mesh.cylinder(
+                    'plasticWhite',
+                    [random.range(-0.2, 0.2), random.range(-0.1, 0.1)],
+                    0.04,
+                    [y + 0.05, y + 0.12],
+                    { segments: 6 },
+                );
+        }
+        for (const x of [-0.28, 0.28]) {
+            mesh.cylinder('rubber', [x, -0.2], 0.04, [0, 0.08], { segments: 6 });
+            mesh.cylinder('rubber', [x, 0.2], 0.04, [0, 0.08], { segments: 6 });
+        }
+        context.addBoxCollider({ x0: -0.34, z0: -0.29, x1: 0.34, z1: 0.29 });
+    });

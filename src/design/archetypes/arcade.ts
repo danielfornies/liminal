@@ -1,7 +1,7 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { letDaylightIn } from '../../construction/elements/backlit';
 import { addNeonTube } from '../../construction/elements/fittings';
-import { addTubeLight } from '../../construction/elements/lighting';
+import { addGlow, addTubeLight } from '../../construction/elements/lighting';
 import {
     buildFloorPlan,
     layFloorPlan,
@@ -12,14 +12,18 @@ import {
 } from '../../construction/floorPlan';
 import {
     addAirHockeyTable,
+    addBallRack,
     addBowlingLane,
+    addChangeMachine,
     addClawMachine,
     addDanceMachine,
     addFoodCourtTable,
     addKaraokeBooth,
+    addMedalPusher,
     addPachinkoMachine,
     addPhotoBooth,
     addPrizeCase,
+    addTrayReturn,
 } from '../../construction/props/arcadeProps';
 import { addShelving } from '../../construction/props/basementProps';
 import {
@@ -39,7 +43,7 @@ import { addChangingCabin, addLockerBank, addWashstand } from '../../constructio
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import { rectAround, rectOf } from '../../shared/rect';
-import type { Rect, Vec2, Vec3 } from '../../types/geometry';
+import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import { oppositeSide, type Side } from '../../types/world';
 import type { Archetype } from './archetype';
@@ -141,6 +145,44 @@ const gridCentersWithin = (size: number, pitch: number, margin: number): number[
     return centres;
 };
 
+/**
+ * A rank of crane games against a wall, back to it, each facing out into the aisle: the front of a Japanese
+ * game centre, where the prizes show from the street.
+ */
+const craneRank = (context: ChunkContext, side: Side): void => {
+    const { random } = context;
+    let placed = 0;
+    alongWall(
+        context,
+        side,
+        1.15,
+        [1.1, 1.1],
+        (position, turns) => {
+            if (placed >= 4 || random.chance(0.12)) return;
+
+            placed++;
+            addClawMachine(context, { position, turns });
+        },
+        0.55,
+    );
+};
+
+/** Change machines in a pair or alone against a wall, where whoever came with notes feeds them in. */
+const changeCorner = (context: ChunkContext, side: Side): void => {
+    const { random } = context;
+    let placed = 0;
+    alongWall(context, side, 1.1, [0.7, 0.6], (position, turns) => {
+        if (placed >= 2 || random.chance(0.6)) return;
+
+        placed++;
+        addChangeMachine(context, nudged(random, { position, turns }, 0.03, 0.02));
+    });
+};
+
+/**
+ * A game centre floor: cabinets back to back in rows with a service aisle between, neon over every aisle, a
+ * rank of crane games and the change machines against a wall, and a drinks machine or two.
+ */
 const gameHall: Archetype = {
     zone: 'arcade',
     label: 'Game hall',
@@ -149,11 +191,15 @@ const gameHall: Archetype = {
         const { size, random } = context;
         lowerCeiling(context, context.ceilingHeight, crushingOdds);
         const frame = axisFrame(preferredAxis(context));
-        for (const across of [4, 8, 12]) cabinetRow(context, frame, across);
-        for (const across of [2, 6, 10, 14]) {
+        for (const across of [4.8, 8.8, 12.8]) cabinetRow(context, frame, across);
+        for (const across of [2.8, 6.8, 10.8, 14.8]) {
             if (random.chance(0.8)) ceilingNeon(context, frame, across, random.pick(neonColors));
         }
-        for (const side of solidSides(context)) {
+        const walls = random.shuffle([...solidSides(context)]);
+        const [craneWall, changeWall] = walls;
+        if (craneWall) craneRank(context, craneWall);
+        if (changeWall) changeCorner(context, changeWall);
+        for (const side of walls) {
             alongWall(context, side, 3.2, [0.9, 0.8], (position, turns) => {
                 const placement = nudged(random, { position, turns }, 0.06, 0.05);
                 const kind = random.weighted({ vending: 4, news: 0.6, streetBin: 0.8, crates: 0.5, none: 4 });
@@ -297,26 +343,23 @@ const boothPlan: PlanStyle = {
     connecting: 0.1,
 };
 
-/**
- * Shelves of prizes against the back wall, a counter before them with a way round either end: a laminate
- * one with a till at one end, a glass case of the best prizes, or a bare slab. Its free top is somewhere to
- * leave things; a stool or two stand behind.
- */
-const prizeCounter = (context: ChunkContext, room: PlanRoom): void => {
-    const { random } = context;
-    const back = backWallOf(room);
-    const width =
-        back === 'n' || back === 's' ? room.interior.x1 - room.interior.x0 : room.interior.z1 - room.interior.z0;
-    const shelf = claimAgainstRoomWall(context, room.rect, back, [Math.min(3, width - 0.6), 0.6], 0.3);
-    if (shelf) addShelving(context, shelf, Math.min(3, width - 0.6), 2.2);
-    const length = width - 2.6;
-    const counter = length >= 1.2 && claimAgainstRoomWall(context, room.rect, back, [length, 0.6], 1.7);
-    if (!counter) return;
+/** What stands on a service counter: a till at one end, a glass case of the best things, or a bare slab. */
+type CounterStyle = 'till' | 'case' | 'bare';
 
+/**
+ * A service counter `length` long, its front to +z and a way round either end: laminate or paint below, a
+ * white top, and a till, a glass case or nothing on it. A prize redemption desk, a shoe hire, a food stall.
+ */
+const serviceCounter = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    length: number,
+    style: CounterStyle = context.random.weighted({ till: 3, case: 1.5, bare: 1.5 }),
+): void => {
+    const { random } = context;
     const front = random.pick(['laminate', 'laminate', 'teak', 'metalPaint', 'darkPaint'] as const);
-    const style = random.weighted({ till: 3, case: 1.5, bare: 1.5 });
     const end = random.pick([-1, 1]);
-    context.withFrame(counter, () => {
+    context.withFrame(placement, () => {
         const { mesh } = context;
         mesh.box(front, [-length / 2, 0, -0.3], [length / 2, 1, 0.3], ['bottom']);
         mesh.box('plasticWhite', [-length / 2 - 0.02, 1, -0.32], [length / 2 + 0.02, 1.04, 0.32]);
@@ -357,6 +400,24 @@ const prizeCounter = (context: ChunkContext, room: PlanRoom): void => {
             context.addSurface({ x0: -length / 2 + 0.1, z0: -0.28, x1: length / 2 - 0.1, z1: 0.28 }, 1.04, 'counter');
         context.addBoxCollider({ x0: -length / 2, z0: -0.3, x1: length / 2, z1: 0.3 });
     });
+};
+
+/**
+ * A prize redemption desk: shelves of prizes against the back wall to the ceiling, a counter before them with
+ * a way round either end, and a stool or two behind.
+ */
+const prizeCounter = (context: ChunkContext, room: PlanRoom): void => {
+    const { random } = context;
+    const back = backWallOf(room);
+    const width =
+        back === 'n' || back === 's' ? room.interior.x1 - room.interior.x0 : room.interior.z1 - room.interior.z0;
+    const shelf = claimAgainstRoomWall(context, room.rect, back, [Math.min(3, width - 0.6), 0.6], 0.3);
+    if (shelf) addShelving(context, shelf, Math.min(3, width - 0.6), 2.2);
+    const length = width - 2.6;
+    const counter = length >= 1.2 && claimAgainstRoomWall(context, room.rect, back, [length, 0.6], 1.7);
+    if (!counter) return;
+
+    serviceCounter(context, counter, length);
     if (random.chance(0.5)) {
         const behind = claimAgainstRoomWall(context, room.rect, back, [0.4, 0.4], 0.95, random.range(-0.6, 0.6));
         if (behind) addArcadeStool(context, nudged(random, behind, 0.6));
@@ -528,50 +589,93 @@ const blockLight = (context: ChunkContext, odds: number): void => {
     });
 };
 
+/** Where the lanes of a bowling alley lie across the room: pairs a ball return apart, aisles between the pairs. */
+const laneCentres = (size: number, lanes: number): number[] => {
+    const [inside, between] = [1.55, 2.3];
+    const pairs = lanes / 2;
+    return Array.from({ length: lanes }, (_, lane) => {
+        const pair = Math.floor(lane / 2);
+        const middle = size / 2 + (pair - (pairs - 1) / 2) * (inside + between);
+        return middle + (lane % 2 ? inside / 2 : -inside / 2);
+    });
+};
+
+/** A scoring monitor hung from the ceiling over a pair of lanes, a screen of glyphs on each face. */
+const scoreMonitor = (context: ChunkContext, position: Vec2, turns: PropPlacement['turns']): void => {
+    const top = Math.min(2.5, context.headroom - 0.3);
+    context.withFrame({ position, turns }, () => {
+        const { mesh } = context;
+        mesh.tube('metalDark', [0, top + 0.5, 0], [0, context.headroom, 0], 0.02, 5);
+        mesh.roundedBox('metalDark', [-0.5, top - 0.1, -0.1], [0.5, top + 0.5, 0.1], 0.02, 1);
+        addGlow(
+            context,
+            'screenGlow',
+            { behavior: { kind: 'buzz' }, lightPosition: [0, top + 0.2, 0.5], candela: 3 },
+            (slot) => mesh.box(slot, [-0.44, top - 0.04, 0.1], [0.44, top + 0.44, 0.12]),
+        );
+    });
+};
+
 /**
- * A bowling alley: three or four lanes of polished boards running across the room, pins gleaming at the far
- * ends under neon, balls on racks, the approach in carpet, and a bench of scoring seats down the near side.
+ * A bowling centre as the real ones are laid: lanes in pairs a ball return apart, the approach in carpet
+ * before the foul lines, a settee area behind it with a bench to every pair under hung scoring monitors,
+ * a shoe-hire counter on the wall, and the pinsetters' masking unit across the far ends over the pin decks.
  */
 const bowlingAlley: Archetype = {
     zone: 'arcade',
     label: 'Bowling alley',
+    takesStairs: false,
     weight: 2,
     build: (context) => {
         const { random, size } = context;
         const frame = axisFrame(preferredAxis(context));
-        const lanes = random.integer(3, 4);
-        const pitch = 2.1;
-        const first = size / 2 - ((lanes - 1) * pitch) / 2;
-        const length = 6.4;
-        const start = 3.2;
-        context.mesh.level(
-            'arcadeCarpetChecker',
-            frame.rect([1.8, start], [first - 1, first + (lanes - 1) * pitch + 1]),
-            0.004,
-        );
-        for (let lane = 0; lane < lanes; lane++) {
-            const across = first + lane * pitch;
+        const lanes = random.pick([4, 6]);
+        const centres = laneCentres(size, lanes);
+        const [first, last] = [centres[0] ?? size / 2, centres[lanes - 1] ?? size / 2];
+        const start = 5.6;
+        const length = 7;
+        context.mesh.level('arcadeCarpetChecker', frame.rect([3.9, start], [first - 1, last + 1]), 0.004);
+        for (const across of centres) {
             context.placement.reserve(frame.rect([start, start + length + 0.7], [across - 0.8, across + 0.8]));
             addBowlingLane(context, { position: frame.point(start, across), turns: frame.facingAlong(1) }, length);
             ceilingNeon(context, frame, across, random.pick(neonColors), [start, start + length]);
         }
-        for (let seat = 0; seat < 4; seat++) {
-            const position = frame.point(2.2, first - 1.6 + seat * ((lanes * pitch + 1) / 4));
-            if (context.placement.claim(rectAround(position, 0.5)))
-                addArcadeStool(context, { position, turns: frame.facingAlong(1) });
+        const top = context.headroom - 0.05;
+        const masking = frame.rect([start + length - 0.2, start + length + 0.7], [first - 0.9, last + 0.9]);
+        context.mesh.box('metalPaint', [masking.x0, top - 0.75, masking.z0], [masking.x1, top, masking.z1]);
+        for (let pair = 0; pair < lanes / 2; pair++) {
+            const across = ((centres[pair * 2] ?? 0) + (centres[pair * 2 + 1] ?? 0)) / 2;
+            const bench = frame.point(3.5, across);
+            if (context.placement.claim(frame.rect([3.0, 4.0], [across - 1.2, across + 1.2])))
+                addSofa(
+                    context,
+                    { position: bench, turns: frame.facingAlong(1) },
+                    random.pick(['velvet', 'fabricDark'] as const),
+                    2.4,
+                );
+            const rack = frame.point(start - 0.4, across);
+            if (context.placement.claim(frame.rect([start - 0.7, start - 0.1], [across - 0.5, across + 0.5])))
+                addBallRack(context, { position: rack, turns: frame.facingAlong(-1) }, 1);
+            scoreMonitor(context, frame.point(start - 1.8, across), frame.facingAlong(-1));
         }
-        if (random.chance(0.6)) {
-            const spot = claimAgainstRoomWall(context, rectOf(0, 0, size, size), frame.endSide, [2.4, 1], 0.6);
-            if (spot) addPrizeCase(context, spot, 2.4);
+        const wall = frame.startSide;
+        const room = rectOf(0, 0, size, size);
+        const offset = random.pick([-4, 4]);
+        const shelf = claimAgainstRoomWall(context, room, wall, [2.4, 0.6], 0.3, offset);
+        const counter = shelf && claimAgainstRoomWall(context, room, wall, [2.4, 0.6], 1.5, offset);
+        if (shelf && counter) {
+            addShelving(context, shelf, 2.4, 2.2);
+            serviceCounter(context, counter, 2.4, 'till');
         }
         blockLight(context, 0.35);
     },
 };
 
 /**
- * A pachinko hall: long islands of machines back to back under a roar no one is making, a stool at every
- * one, an aisle of checkered carpet between. In the dream most of the machines have gone soft, or stretched,
- * or been cut into slabs, all alike, with a few still whole among them.
+ * A pachinko hall: long islands of machines back to back under a roar no one is making, a stool at almost every
+ * one, boxes of balls stacked at the island ends, an aisle of checkered carpet between, change machines and the
+ * prize exchange along the walls. In the dream most of the machines have gone soft, or stretched, or been cut
+ * into slabs, all alike, with a few still whole among them.
  */
 const pachinkoHall: Archetype = {
     zone: 'arcade',
@@ -582,7 +686,7 @@ const pachinkoHall: Archetype = {
         lowerCeiling(context, context.ceilingHeight, crushingOdds);
         const frame = axisFrame(preferredAxis(context));
         const decay = random.chance(0.18) ? randomPropDecay(random) : undefined;
-        const islands = decay ? [8] : [5.2, 10.8];
+        const islands = decay ? [8] : [3.6, 8, 12.4];
         context.mesh.level('arcadeCarpetChecker', frame.rect([1.4, size - 1.4], [1.4, size - 1.4]), 0.004);
         let lit = 0;
         for (const across of islands)
@@ -609,7 +713,7 @@ const pachinkoHall: Archetype = {
                         lights,
                     );
                     const stool = frame.point(along, center - sign * 0.95);
-                    if (random.chance(0.45) && context.placement.claim(rectAround(stool, 0.22)))
+                    if (random.chance(0.88) && context.placement.claim(rectAround(stool, 0.22)))
                         addArcadeStool(context, {
                             position: stool,
                             turns: randomTurns(random),
@@ -617,15 +721,47 @@ const pachinkoHall: Archetype = {
                         });
                 }
             }
-        for (const across of [1.6, 8, 14.4])
+        for (const across of islands) {
+            const boxes = frame.point(2.2, across);
+            if (context.placement.claim(rectAround(boxes, 0.4))) addBoxStack(context, anyWay(random, boxes));
+        }
+        const [exchangeWall, changeWall] = random.shuffle([...solidSides(context)]);
+        if (exchangeWall) {
+            const exchange = claimAgainstRoomWall(context, rectOf(0, 0, size, size), exchangeWall, [3, 1.1], 0.55);
+            if (exchange) addPrizeCase(context, exchange, 3);
+        }
+        if (changeWall) changeCorner(context, changeWall);
+        for (const across of decay ? [2.2, 8, 13.8] : [1.6, 6, 10.2, 14.4])
             if (random.chance(0.7)) ceilingNeon(context, frame, across, random.pick(neonColors));
         blockLight(context, 0.15);
     },
 };
 
 /**
- * A food court under a sagging ceiling: stalls along the walls with lit menus of glyphs, rows of tables with
- * stools fixed to them, trays left where people stood. Daylight comes through blocks of milky glass.
+ * A food stall: a counter with a steel splashback behind it and a lit menu of glyphs above, a queue's width from
+ * the tables.
+ */
+const foodStall = (context: ChunkContext, placement: PropPlacement): void => {
+    const { random } = context;
+    serviceCounter(context, placement, 2.4, random.pick(['till', 'till', 'case'] as const));
+    const top = Math.min(2.6, context.headroom - 0.1);
+    context.withFrame(placement, () => {
+        const { mesh } = context;
+        addGlow(
+            context,
+            random.pick(neonColors),
+            { behavior: { kind: 'buzz' }, lightPosition: [0, top - 0.2, -1.2], candela: 3 },
+            (slot) => mesh.box(slot, [-1.1, top - 0.45, -1.46], [1.1, top, -1.44]),
+        );
+        mesh.box('metalPaint', [-1.2, 0.9, -1.5], [1.2, top - 0.45, -1.46]);
+        mesh.box('chrome', [-1.2, 0.88, -1.5], [1.2, 0.92, -1.2]);
+    });
+};
+
+/**
+ * A food court under a sagging ceiling: stalls along the walls, each a counter under a lit menu of glyphs, a
+ * grid of tables with stools fixed to them between, a tray return and bins by a wall. Daylight comes through
+ * blocks of milky glass.
  */
 const foodCourt: Archetype = {
     zone: 'arcade',
@@ -638,34 +774,47 @@ const foodCourt: Archetype = {
         const frame = axisFrame(preferredAxis(context));
         const columns = gridCentersWithin(size, 3.2, 3.2);
         for (const along of columns)
-            for (const across of [5.4, 10.6]) {
+            for (const across of [4.8, 8, 11.2]) {
                 const position = frame.point(along, across);
                 if (random.chance(0.12) || !context.placement.claim(rectAround(position, 1.0))) continue;
 
                 addFoodCourtTable(context, { position, turns: randomTurns(random) });
             }
-        for (const side of solidSides(context)) {
+        const walls = solidSides(context);
+        for (const side of walls) {
             alongWall(
                 context,
                 side,
                 3.2,
-                [2.4, 1],
+                [2.6, 1.8],
                 (position, turns) => {
-                    const kind = random.weighted({ vending: 2, shutter: 3, crates: 0.6, bin: 1 });
+                    const kind = random.weighted({ stall: 5, vending: 1.5, crates: 0.5, bin: 1 });
                     const placement = nudged(random, { position, turns }, 0.04, 0.04);
-                    if (kind === 'vending')
+                    if (kind === 'stall') foodStall(context, placement);
+                    else if (kind === 'vending')
                         addVendingMachine(
                             context,
                             placement,
                             random.pick(['plasticRed', 'metalPaint', 'plasticYellow'] as const),
                         );
                     else if (kind === 'crates') addCrateStack(context, placement);
-                    else if (kind === 'bin') addStreetBin(context, placement);
-                    else addPrizeCase(context, placement, 2.2);
+                    else addStreetBin(context, placement);
                 },
-                0.6,
+                1.5,
             );
             neonStrip(context, side);
+        }
+        const returnWall = random.pick(walls);
+        if (returnWall) {
+            const spot = claimAgainstRoomWall(
+                context,
+                rectOf(0, 0, size, size),
+                returnWall,
+                [0.7, 0.6],
+                0.35,
+                random.range(-5, 5),
+            );
+            if (spot) addTrayReturn(context, spot);
         }
         if (random.chance(0.3) && context.headroom > 3.5) placeBeastIn(context, innerRect(context, 4));
         ceilingNeon(context, frame, size / 2, random.pick(neonColors));
@@ -680,8 +829,9 @@ const neonStrip = (context: ChunkContext, side: Side): void => {
 };
 
 /**
- * A corridor of karaoke booths: glass boxes either side of a carpeted way, a neon strip over each, a screen
- * glowing in the dark inside, a photo booth at the end with its curtain drawn and two feet beneath it.
+ * A karaoke floor as the real ones are planned: ranks of booths back to back, each rank's doors on a carpeted
+ * corridor of its own, a neon strip over every corridor, reception at one end and a drinks machine at the
+ * other, a photo booth at the end of the middle way with its curtain drawn and two feet beneath it.
  */
 const karaokeRow: Archetype = {
     zone: 'arcade',
@@ -690,36 +840,50 @@ const karaokeRow: Archetype = {
     build: (context) => {
         const { random, size } = context;
         const frame = axisFrame(preferredAxis(context));
-        context.mesh.level('arcadeCarpetChecker', frame.rect([1, size - 1], [5.4, 10.6]), 0.004);
-        for (const sign of [-1, 1] as const) {
-            for (let along = 3.4; along < size - 2; along += 2.5) {
-                const center = size / 2 + sign * 4.6;
+        const middle = size / 2;
+        // Inner ranks face the middle corridor, outer ranks the corridors along the walls.
+        const ranks = [
+            { across: middle - 2.5, facing: 1 },
+            { across: middle + 2.5, facing: -1 },
+            { across: middle - 4.5, facing: -1 },
+            { across: middle + 4.5, facing: 1 },
+        ] as const;
+        for (const [from, to] of [
+            [middle - 1.5, middle + 1.5],
+            [0.2, middle - 5.5],
+            [middle + 5.5, size - 0.2],
+        ])
+            context.mesh.level('arcadeCarpetChecker', frame.rect([1, size - 1], [from ?? 0, to ?? 0]), 0.004);
+        for (const { across, facing } of ranks)
+            for (let along = 3.4; along < size - 2.4; along += 2.5) {
                 if (
-                    random.chance(0.12) ||
-                    !context.placement.claim(frame.rect([along - 1.2, along + 1.2], [center - 1.1, center + 1.1]), {
+                    random.chance(0.1) ||
+                    !context.placement.claim(frame.rect([along - 1.2, along + 1.2], [across - 1.0, across + 1.0]), {
                         borderMargin: 0.2,
                     })
                 )
                     continue;
 
-                addKaraokeBooth(context, {
-                    position: frame.point(along, center),
-                    turns: frame.facingAcross(-sign as 1 | -1),
-                });
+                addKaraokeBooth(context, { position: frame.point(along, across), turns: frame.facingAcross(facing) });
             }
-        }
-        const end = frame.point(size - 1.6, size / 2);
+        const end = frame.point(size - 1.6, middle);
         if (context.placement.claim(rectAround(end, 0.7)))
             addPhotoBooth(context, { position: end, turns: frame.facingAlong(-1) });
-        for (const across of [5.4, 10.6]) ceilingNeon(context, frame, across, random.pick(neonColors));
+        const room = rectOf(0, 0, size, size);
+        const desk = claimAgainstRoomWall(context, room, frame.startSide, [2.6, 0.6], 1.3, random.range(-3, 3));
+        if (desk) serviceCounter(context, desk, 2.6, 'till');
+        const drinks = claimAgainstRoomWall(context, room, frame.endSide, [0.9, 0.8], 0.45, random.pick([-4, 4]));
+        if (drinks)
+            addVendingMachine(context, drinks, random.pick(['plasticRed', 'metalPaint', 'plasticYellow'] as const));
+        for (const across of [middle, 2.2, size - 2.2]) ceilingNeon(context, frame, across, random.pick(neonColors));
         for (const side of solidSides(context)) neonStrip(context, side);
         blockLight(context, 0.15);
     },
 };
 
 /**
- * A games annex: claw machines in a row with their plush heaped inside, air hockey tables mid-game, a dance
- * machine in the corner, carpet gone grey where feet have been. A strip of glass block lets in the day.
+ * A games annex: claw machines in a row with their plush heaped inside, air hockey tables mid-game, medal
+ * pushers and a dance machine in the corners, carpet gone grey where feet have been. A strip of glass block lets in the day.
  */
 const gamesAnnex: Archetype = {
     zone: 'arcade',
@@ -748,6 +912,11 @@ const gamesAnnex: Archetype = {
                 })
             )
                 addAirHockeyTable(context, { position, turns: frame.facingAcross(1) });
+        }
+        for (const along of [3.4, 12.6]) {
+            const position = frame.point(along, size / 2 + 3.4);
+            if (context.placement.claim(rectAround(position, 0.9)))
+                addMedalPusher(context, { position, turns: frame.facingAcross(-1) });
         }
         scatterIn(context, innerRect(context, 2), 1, 1.1, (position) =>
             addDanceMachine(context, { position, turns: randomTurns(random) }),
