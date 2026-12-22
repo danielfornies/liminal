@@ -439,7 +439,7 @@ export class WadingSound {
         const now = context.currentTime;
         const wading = depth > 0;
         const deep = clamp(depth / 0.9, 0, 1.3);
-        const moving = clamp(speed / 1.4, 0, 1.2);
+        const moving = clamp(speed / 1.1, 0, 1.2);
         const swing = Math.abs(Math.sin(stride));
         const swishLevel = wading ? moving * (0.2 + 0.8 * swing ** 1.5) * (0.35 + 0.65 * deep) * 0.08 : 0;
         this.swish.gain.setTargetAtTime(swishLevel, now, 0.05);

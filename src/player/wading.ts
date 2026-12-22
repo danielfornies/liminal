@@ -1,0 +1,46 @@
+import { clamp } from '../shared/math';
+
+/** How water slows, holds up and jostles a body in it. */
+const wading = {
+    /** How much harder each metre of depth makes a stride, down to `deepest`, where the water is about the chest. */
+    dragPerMeter: 1.35,
+    deepest: 1.2,
+    /** The speed factor on a pool's steps, which lift the legs out of the water stride by stride. */
+    stepsPace: 0.8,
+    /** The depth at which the water has all its hold over the stride, about the waist. */
+    waist: 0.9,
+    /** How far the speed rises and falls as each leg shoves through. */
+    surge: 0.35,
+    /** How quickly the body gets going and stops, a second, on a dry floor, on a pool's steps and waist-deep. */
+    acceleration: { dry: 9, steps: 7, deep: 3.2 },
+    /** Sinking: the share of its weight the water carries, how hard it brakes a fall, a second, and from what depth fully. */
+    buoyancy: 0.6,
+    sinkingDrag: 5,
+    submerged: 0.7,
+} as const;
+
+/** How much hold water `depth` metres deep has over the stride, from 0 (dry) to 1 (waist-deep). */
+export const holdOfWater = (depth: number): number => clamp(depth / wading.waist, 0, 1);
+
+/** The speed factor of a body in water `depth` metres deep, `onSteps` if it climbs or descends a pool's steps. */
+export const wadingPace = (depth: number, onSteps: boolean): number => {
+    const pace = 1 / (1 + wading.dragPerMeter * clamp(depth, 0, wading.deepest));
+    return onSteps ? Math.max(pace, wading.stepsPace) : pace;
+};
+
+/** How the speed swells and ebbs over a `stride` (its phase, a footfall at each multiple of pi): 1 on average. */
+export const wadingSurge = (depth: number, stride: number): number =>
+    1 + wading.surge * holdOfWater(depth) * Math.cos(stride * 2);
+
+/** How quickly, a second, a body in water `depth` metres deep reaches the speed it is after. */
+export const wadingAcceleration = (depth: number, onSteps: boolean): number => {
+    const { dry, steps, deep } = wading.acceleration;
+    return dry + ((onSteps ? steps : deep) - dry) * holdOfWater(depth);
+};
+
+/** The speed of a fall `deltaSeconds` later under `gravity`, held up and braked as far as the body is in the water. */
+export const sinkingSpeed = (fallSpeed: number, depth: number, gravity: number, deltaSeconds: number): number => {
+    const submerged = clamp(depth / wading.submerged, 0, 1);
+    const pulled = fallSpeed + gravity * (1 - wading.buoyancy * submerged) * deltaSeconds;
+    return pulled * Math.exp(-wading.sinkingDrag * submerged * deltaSeconds);
+};

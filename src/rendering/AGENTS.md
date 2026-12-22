@@ -286,6 +286,8 @@ about 15 m across that follows the player (`waterSurfaceConfig`, `waterTexels` i
   ahead of short ones, as on real water;
 - the rings glance off the pool's walls and steps, cross one another and die away over a few seconds;
 - a body wading pushes a bow wave ahead and leaves a hollow and a wake behind, out of the water itself;
+- each leg shoving through leaves a hollow of its own, wider and deeper the deeper the water, and the water closes
+  over the place a body heaves itself out of;
 - foam gathers where the water is struck hard or crests steeply, and thins over a few seconds.
 
 It stays cheap:

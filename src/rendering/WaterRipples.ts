@@ -9,6 +9,10 @@ export type Wader = { position: Vec2; velocity: Vec2; depth: number };
 /** How hard each thing strikes the water, as the dip it punches: metres deep for a strength of 1, and across. */
 const strikes = {
     foot: { height: 0.006, radius: 0.08 },
+    /** The hollow a leg shoving through waist-deep water leaves behind the foot's own. */
+    leg: { height: 0.014, radius: 0.17 },
+    /** The hollow a body heaved out of waist-deep water leaves, which the water closes over. */
+    leaving: { height: 0.03, radius: 0.28 },
     /** The hole a body falling in punches, wider and deeper the harder it falls. */
     fall: { height: 0.1, radius: 0.25, widening: 0.25 },
     /** The jet that rises out of that hole as it closes, falling back into its middle. */
@@ -37,10 +41,15 @@ export class WaterRipples {
 
     constructor(private readonly shared: SharedUniforms) {}
 
-    /** A foot coming down at `position` at `seconds`, of `strength` from about 0.1 (a stir) to 1.5 (a stamp). */
-    add(position: Vec2, seconds: number, strength: number): void {
-        const { height, radius } = strikes.foot;
-        this.strike(position, seconds, radius, -height * strength);
+    /**
+     * A foot coming down at `position` at `seconds`, of `strength` from about 0.1 (a stir) to 1.5 (a stamp), its leg
+     * shoving through water `depth` metres deep.
+     */
+    add(position: Vec2, seconds: number, strength: number, depth = 0): void {
+        const { foot, leg } = strikes;
+        const deep = clamp(depth / 0.9, 0, 1);
+        const radius = foot.radius + (leg.radius - foot.radius) * deep;
+        this.strike(position, seconds, radius, -(foot.height + (leg.height - foot.height) * deep) * strength);
     }
 
     /**
@@ -65,8 +74,13 @@ export class WaterRipples {
         }
     }
 
-    /** Legs climbing out at `position` from water `depth` deep: water running off them drips back behind. */
+    /**
+     * Legs climbing out at `position` from water `depth` deep: the water closes over where they were, and what runs
+     * off them drips back behind.
+     */
     drip([x, z]: Vec2, seconds: number, depth: number): void {
+        const { leaving } = strikes;
+        this.strike([x, z], seconds, leaving.radius, -leaving.height * clamp(depth / 0.9, 0, 1));
         const [vx, vz] = this.wading.velocity;
         const speed = Math.hypot(vx, vz);
         const back = speed > 0.05 ? 0.3 / speed : 0;

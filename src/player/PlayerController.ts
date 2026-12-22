@@ -5,15 +5,14 @@ import type { Vec2, Vec3 } from '../types/geometry';
 import type { FootstepSurface } from '../types/world';
 import type { WorldPhysics } from '../world/WorldPhysics';
 import type { MovementIntent, PlayerInput } from './PlayerInput';
+import { isLedge, PoolClimb, wayOut } from './PoolClimb';
 import { Stamina } from './Stamina';
 import { WetFeet } from './WetFeet';
+import { holdOfWater, sinkingSpeed, wadingAcceleration, wadingPace, wadingSurge } from './wading';
 
 const movement = {
     walkSpeed: 1.55,
     runSpeed: 2.2,
-    /** Speed factor while wading. */
-    waterFactor: 0.55,
-    accelerationPerSecond: 9,
     radius: 0.3,
     lookRadiansPerPixel: 0.0022,
     pitchLimit: 1.45,
@@ -45,6 +44,17 @@ const movement = {
     /** How much a slide's polish holds back whoever slides down it, and the fastest they go. */
     slideFriction: 0.2,
     slideSpeed: 7,
+    /**
+     * The hop off a pool's edge into the water: how fast it leaves the ground, the least it carries the body
+     * forward, the headroom it needs, and how hard the knees give as the feet find the floor.
+     */
+    hop: { lift: 1.9, forward: 1.5, headroom: 0.25, kneesGive: 4, kneesGiveMost: 7 },
+    /** How far to either side of the body a pool's steps are felt for, about a tread. */
+    stepsReach: 0.36,
+    /** Wading waist-deep: how much shorter the stride is, and how the body leans into it and rolls, in radians. */
+    wadingStride: 0.75,
+    wadingLean: 0.03,
+    wadingRoll: 0.012,
 } as const;
 
 const { crouch } = worldConfig;
@@ -99,6 +109,10 @@ export class PlayerController {
     private waterSurface: number = worldConfig.waterLevel;
     /** On a slide, how far it falls for each metre along `x` and `z`; nothing on a floor that can be stood on. */
     private slope?: Vec2;
+    /** The way into a pool from its edge: in the air, then sinking until the feet find the floor. */
+    private plunge?: 'airborne' | 'sinking';
+    /** Climbing out of a pool over its edge; the player only looks round until it is done. */
+    private climb?: PoolClimb;
 
     constructor(
         private readonly camera: PerspectiveCamera,
@@ -166,13 +180,19 @@ export class PlayerController {
         this.yaw = yaw;
         this.pitch = pitch;
         this.velocity.set(0, 0);
+        this.fallSpeed = 0;
+        this.plunge = undefined;
+        this.climb = undefined;
         this.updateCamera(0);
     }
 
     update(deltaSeconds: number): void {
         this.look();
-        this.walk(deltaSeconds);
-        this.followFloor(deltaSeconds);
+        if (this.climb) this.climbOut(this.climb, deltaSeconds);
+        else {
+            this.walk(deltaSeconds);
+            this.followFloor(deltaSeconds);
+        }
         this.updateCamera(deltaSeconds);
     }
 
@@ -232,8 +252,6 @@ export class PlayerController {
         const moving = intent.forward !== 0 || intent.strafe !== 0;
         this.stamina.update(running && moving, deltaSeconds);
         const upright = running ? movement.runSpeed : movement.walkSpeed;
-        const speed =
-            upright * (1 + (movement.crouchFactor - 1) * this.duck) * (this.standingInWater ? movement.waterFactor : 1);
         const sin = Math.sin(this.yaw);
         const cos = Math.cos(this.yaw);
         const wish = new Vector2(
@@ -241,17 +259,100 @@ export class PlayerController {
             -cos * intent.forward - sin * intent.strafe,
         );
         if (wish.lengthSq() > 1) wish.normalize();
-        if (this.slope) this.slideDown(this.slope, deltaSeconds);
-        else this.velocity.lerp(wish.multiplyScalar(speed), dampFactor(movement.accelerationPerSecond, deltaSeconds));
+        if (moving && this.takeHoldOfEdge(wish.clone().normalize())) return;
 
+        const depth = this.waterDepth;
+        const onSteps = depth > 0 && moving && this.isOnPoolSteps(wish);
+        const pace = depth > 0 ? wadingPace(depth, onSteps) * wadingSurge(depth, this.stridePhase) : 1;
+        const speed = upright * (1 + (movement.crouchFactor - 1) * this.duck) * pace;
+        if (this.slope) this.slideDown(this.slope, deltaSeconds);
+        else if (this.plunge !== 'airborne')
+            this.velocity.lerp(
+                wish.multiplyScalar(speed),
+                dampFactor(wadingAcceleration(depth, onSteps), deltaSeconds),
+            );
+        this.advance(deltaSeconds);
+    }
+
+    /** Moves the body by its velocity, out of whatever stops it and, wading, along the walls of the pool. */
+    private advance(deltaSeconds: number): void {
         const step = this.velocity.clone().multiplyScalar(deltaSeconds);
         const substeps = Math.max(1, Math.ceil(step.length() / 0.15));
         for (let i = 0; i < substeps; i++) {
-            const next: Vec2 = [this.position.x + step.x / substeps, this.position.z + step.y / substeps];
+            const next = this.keepOffLedges([step.x / substeps, step.y / substeps]);
             const [x, z] = this.physics.resolveCircle(next, movement.radius, this.position.y, this.bodyHeight);
             this.position.x = x;
             this.position.z = z;
         }
+    }
+
+    /** Where a move by `[dx, dz]` leads: wading, no further than an edge that must be climbed, but along it. */
+    private keepOffLedges([dx, dz]: Vec2): Vec2 {
+        const { x, y, z } = this.position;
+        const next: Vec2 = [x + dx, z + dz];
+        if (this.waterDepth <= 0) return next;
+
+        const ways: Vec2[] = [next, [x + dx, z], [x, z + dz]];
+        return ways.find((way) => !isLedge(this.physics, way, y)) ?? [x, z];
+    }
+
+    /** Whether the floor a tread ahead of or behind a body going `wish` steps up or down, as a pool's steps do. */
+    private isOnPoolSteps(wish: Vector2): boolean {
+        const { x, y, z } = this.position;
+        const { height } = this.physics.floorAt([x, z], y);
+        const reach = movement.stepsReach / Math.max(wish.length(), 1e-6);
+        return [reach, -reach].some((along) => {
+            const rise = Math.abs(this.physics.floorAt([x + wish.x * along, z + wish.y * along], y).height - height);
+            return rise > 0.1 && rise <= worldConfig.maximumStep;
+        });
+    }
+
+    /** Starts climbing out when a body standing in water pushes towards `wish` (of length 1) at the pool's edge. */
+    private takeHoldOfEdge(wish: Vector2): boolean {
+        if (this.waterDepth <= 0 || this.plunge) return false;
+
+        const from: Vec3 = [this.position.x, this.position.y, this.position.z];
+        const body = { surface: this.waterSurface, radius: movement.radius };
+        const landing = wayOut(this.physics, from, [wish.x, wish.y], body);
+        if (!landing) return false;
+
+        this.climb = new PoolClimb(from, landing, this.waterSurface);
+        this.velocity.set(0, 0);
+        this.fallSpeed = 0;
+        // The legs kick off through the water.
+        this.onFootstep?.({
+            surface: 'water',
+            intensity: 0.6,
+            position: [from[0], from[2]],
+            waterDepth: this.waterDepth,
+            wetness: this.wetFeet.wetness,
+        });
+        return true;
+    }
+
+    /** Heaves the body on over the pool's edge, the water running off it. */
+    private climbOut(climb: PoolClimb, deltaSeconds: number): void {
+        this.stamina.update(false, deltaSeconds);
+        const wasWet = this.waterDepth > 0;
+        const landed = climb.advance(deltaSeconds);
+        this.position.set(...climb.pose.position);
+        this.wetFeet.update(this.waterDepth, deltaSeconds);
+        this.noticeWaterCrossing(wasWet, 0);
+        const { landing } = climb;
+        if (landed && landing[1] > this.waterSurface)
+            this.onFootstep?.({
+                surface: this.surfaceAt([landing[0], landing[2]], landing[1]),
+                intensity: 0.45,
+                position: [landing[0], landing[2]],
+                waterDepth: 0,
+                wetness: this.wetFeet.step(false),
+            });
+        if (!climb.done) return;
+
+        this.climb = undefined;
+        // Under a ceiling too low to stand up in, the body stays down.
+        const headroom = this.physics.hasHeadroom([landing[0], landing[2]], movement.radius, landing[1]);
+        if (!headroom) this.duck = this.duckEye = 1;
     }
 
     /**
@@ -269,46 +370,82 @@ export class PlayerController {
         this.velocity.set(ux * speed, uz * speed);
     }
 
-    /** Falls into pools under gravity and climbs out of them smoothly, as if up their steps; a slide holds the feet. */
+    /**
+     * Hops off a pool's edge when the feet leave it for water too far down to step into: up a little and forward,
+     * less so crouched, and only down under a low ceiling.
+     */
+    private hopIn(): void {
+        const { lift, forward, headroom } = movement.hop;
+        const { x, y, z } = this.position;
+        this.plunge = 'airborne';
+        this.velocity.setLength(Math.max(this.speed, forward * (1 - 0.5 * this.duck)));
+        const clear = this.physics.hasHeadroom([x, z], movement.radius, y + headroom);
+        this.fallSpeed = clear ? -lift * (1 - 0.6 * this.duck) : 0;
+    }
+
+    /** Drops into pools, sinking to their floor, and follows steps up and down smoothly; a slide holds the feet. */
     private followFloor(deltaSeconds: number): void {
         const wasWet = this.waterDepth > 0;
+        const wasSupported = !this.standingInWater && !this.slope && this.fallSpeed < 1.5;
         const floor = this.physics.floorAt([this.position.x, this.position.z], this.position.y);
         this.standingInWater = floor.water;
         this.waterSurface = floor.surface;
         this.slope = floor.downhill;
+        const drop = this.position.y - floor.height;
+        if (floor.water && !this.slope && wasSupported && !this.plunge)
+            if (drop > worldConfig.maximumStep && this.speed > 0.2) this.hopIn();
         let impact = 0;
         if (this.slope) {
             this.fallSpeed = 0;
             this.position.y = floor.height;
-        } else if (floor.height < this.position.y) {
-            this.fallSpeed += movement.gravity * deltaSeconds;
+        } else if (drop > 0) {
+            this.fallSpeed = sinkingSpeed(this.fallSpeed, this.waterDepth, movement.gravity, deltaSeconds);
             impact = this.fallSpeed;
             this.position.y = Math.max(floor.height, this.position.y - this.fallSpeed * deltaSeconds);
         } else {
             this.fallSpeed = 0;
-            this.position.y += (floor.height - this.position.y) * dampFactor(10, deltaSeconds);
+            this.position.y -= drop * dampFactor(10, deltaSeconds);
         }
-        const isWet = this.waterDepth > 0;
         this.wetFeet.update(this.waterDepth, deltaSeconds);
-        if (isWet !== wasWet) {
-            this.onWaterCrossing?.({
-                entering: isWet,
-                strength: clamp(0.3 + impact * 0.35 + this.speed * 0.2, 0.3, 1.5),
-                position: [this.position.x, this.position.z],
-                surface: this.waterSurface,
-            });
-        }
+        // Let down by a leg still on the step above, the foot goes in softly.
+        this.noticeWaterCrossing(wasWet, drop > worldConfig.maximumStep ? impact : impact * 0.4);
+        this.followPlunge(floor.height, impact);
+    }
+
+    /** Follows a hop into the water, and down until the feet find the floor and the knees give. */
+    private followPlunge(floorHeight: number, impact: number): void {
+        if (!this.plunge) return;
+
+        if (this.waterDepth > 0) this.plunge = 'sinking';
+        if (this.position.y > floorHeight) return;
+
+        this.plunge = undefined;
+        this.duckSpeed += Math.min(impact * movement.hop.kneesGive, movement.hop.kneesGiveMost);
+    }
+
+    /** Reports the feet going into the water, hitting it at `impact` metres a second, or coming out of it. */
+    private noticeWaterCrossing(wasWet: boolean, impact: number): void {
+        const isWet = this.waterDepth > 0;
+        if (isWet === wasWet) return;
+
+        this.onWaterCrossing?.({
+            entering: isWet,
+            strength: clamp(0.3 + impact * 0.35 + this.speed * 0.2, 0.3, 1.5),
+            position: [this.position.x, this.position.z],
+            surface: this.waterSurface,
+        });
     }
 
     private updateCamera(deltaSeconds: number): void {
-        // Sliding, the feet are still.
-        const speed = this.slope ? 0 : this.velocity.length();
+        // Sliding, or on the way into a pool, the feet are still.
+        const speed = this.slope || this.plunge ? 0 : this.velocity.length();
+        const wading = holdOfWater(this.waterDepth);
+        const strideMeters = movement.strideMeters * (1 + (movement.wadingStride - 1) * wading);
         const previousStep = Math.floor(this.stridePhase / Math.PI);
-        this.stridePhase += (deltaSeconds * speed * Math.PI) / movement.strideMeters;
+        this.stridePhase += (deltaSeconds * speed * Math.PI) / strideMeters;
         const step = Math.floor(this.stridePhase / Math.PI);
         if (step !== previousStep && speed > 0.3) this.footstep(step, speed);
         // Wading, the water holds the body up and drags at the legs: less bounce, more roll from side to side.
-        const wading = clamp(this.waterDepth / 0.9, 0, 1);
         const bob = clamp(speed / movement.walkSpeed, 0, 1.4);
         // Crouched, the steps are short and the head low and steady, rolling a little from side to side.
         const vertical =
@@ -318,18 +455,30 @@ export class PlayerController {
             (1 - 0.5 * wading) *
             (1 - 0.4 * this.duck);
         const swing = Math.cos(this.stridePhase);
-        const sway = swing * movement.bobSway * bob * (1 + 0.7 * wading) * (1 + 0.5 * this.duck);
+        const sway = swing * movement.bobSway * bob * (1 + 1.4 * wading) * (1 + 0.5 * this.duck);
         const eye = worldConfig.eyeHeight + (crouch.eyeHeight - worldConfig.eyeHeight) * this.duckEye;
         const lean = movement.crouchLean * this.duckEye;
         const roll =
-            -swing * bob * (movement.strideRoll + (movement.crouchedStrideRoll - movement.strideRoll) * this.duck);
-        const nod = clamp(this.duckSpeed * movement.duckNod, -0.06, 0.06);
+            -swing *
+            bob *
+            (movement.strideRoll +
+                (movement.crouchedStrideRoll - movement.strideRoll) * this.duck +
+                movement.wadingRoll * wading);
+        // Wading, the head dips as each leg shoves through.
+        const shove = movement.wadingLean * wading * bob * (1 + 0.5 * Math.cos(this.stridePhase * 2));
+        const nod = clamp(this.duckSpeed * movement.duckNod, -0.06, 0.06) + shove;
+        const climbing = this.climb?.pose;
         this.camera.position.set(
             this.position.x + Math.cos(this.yaw) * sway - Math.sin(this.yaw) * lean,
-            this.position.y + eye + vertical,
+            this.position.y + eye + vertical - (climbing?.lower ?? 0),
             this.position.z - Math.sin(this.yaw) * sway - Math.cos(this.yaw) * lean,
         );
-        this.camera.rotation.set(this.pitch - nod, this.yaw, roll, 'YXZ');
+        this.camera.rotation.set(
+            clamp(this.pitch - nod - (climbing?.nod ?? 0), -movement.pitchLimit, movement.pitchLimit),
+            this.yaw,
+            roll + (climbing?.roll ?? 0),
+            'YXZ',
+        );
     }
 
     /** Reports footfall number `step`, left and right feet in turn, landing a little ahead of the body. */
@@ -341,15 +490,16 @@ export class PlayerController {
             this.position.x + cos * side * movement.footSpread - sin * movement.footReach,
             this.position.z - sin * side * movement.footSpread - cos * movement.footReach,
         ];
-        const surface = this.standingInWater
-            ? 'water'
-            : this.surfaceAt([this.position.x, this.position.z], this.position.y);
+        const inWater = this.waterDepth > 0;
+        const surface = inWater ? 'water' : this.surfaceAt([this.position.x, this.position.z], this.position.y);
+        // A slow stride through deep water is as hard a one.
+        const effort = inWater ? speed * Math.max(1, 0.55 / wadingPace(this.waterDepth, false)) : speed;
         this.onFootstep?.({
             surface,
-            intensity: clamp(speed / movement.runSpeed, 0.3, 1) * (1 - movement.crouchSoftening * this.duck),
+            intensity: clamp(effort / movement.runSpeed, 0.3, 1) * (1 - movement.crouchSoftening * this.duck),
             position,
             waterDepth: this.waterDepth,
-            wetness: this.standingInWater ? this.wetFeet.wetness : this.wetFeet.step(surface === 'water'),
+            wetness: inWater ? this.wetFeet.wetness : this.wetFeet.step(surface === 'water'),
         });
     }
 }

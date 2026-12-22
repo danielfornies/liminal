@@ -1345,7 +1345,7 @@ export class App {
             this.unease.heardStep(surface, intensity);
             if (waterDepth <= 0) return;
 
-            this.ripples.add(position, this.seconds, 0.5 + 0.6 * intensity);
+            this.ripples.add(position, this.seconds, 0.5 + 0.6 * intensity, waterDepth);
             // A foot kicked through shallow water throws a little of it up ahead.
             const kick = intensity * (1 - waterDepth / 0.5);
             if (kick > 0.2) this.spray.burst(position, this.player.position.y + waterDepth, this.seconds, 0.2 * kick);

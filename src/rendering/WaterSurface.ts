@@ -444,7 +444,7 @@ export class WaterSurface {
         const toBody = meters.sub(this.body.xy).toVar();
         const reachSquared = 0.18 * 0.18;
         const footprint = this.body.z
-            .mul(0.035)
+            .mul(0.06)
             .mul(exp(dot(toBody, toBody).negate().div(reachSquared)))
             .toVar();
         const push = dot(this.shared.u_waderFlow.xy, toBody)
