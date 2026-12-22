@@ -28,6 +28,7 @@ directory holds the pieces it is made from.
 | `standIn.ts` | The rough likeness of a chunk too far off to build: its ground or floor, ceiling and edge walls |
 | `weld.ts` | Tells each corner of a drawing's triangles once, so the GPU places about a third as many |
 | `merge.ts` | Draws every flat colour of a chunk together, and every lamp, however it blinks (`materials/paints.ts`) |
+| `leafGlass.ts` | Draws the glass of all a chunk's doors together, each pane carried along as its leaf moves |
 | `chunkWorker.ts` | The worker that lays out and draws chunks, on a `shared/WorkerPool.ts` pool |
 
 **Scans load before any chunk is built.** What a room draws depends on the scanned sculptures in

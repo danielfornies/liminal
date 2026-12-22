@@ -19,7 +19,7 @@ const joined = (arrays: readonly Float32Array[]): Float32Array => {
 };
 
 /** The batches in one draw, and each of them again as a stretch of that draw's own arrays. */
-const joinedMesh = (batches: readonly WeldedGeometry[], paint: PaintKind): [DrawnMesh, WeldedGeometry[]] => {
+export const joinedMesh = (batches: readonly WeldedGeometry[], paint?: PaintKind): [DrawnMesh, WeldedGeometry[]] => {
     const corners = {
         positions: joined(batches.map((batch) => batch.corners.positions)),
         normals: joined(batches.map((batch) => batch.corners.normals)),

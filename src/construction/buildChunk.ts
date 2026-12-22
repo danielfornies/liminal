@@ -18,6 +18,7 @@ import { type LeafParts, poseLeaf } from '../world/DoorSystem';
 import { FootingIndex } from '../world/FootingIndex';
 import { ChunkContext } from './ChunkContext';
 import { drawLeaf } from './elements/doors';
+import { hungGlass, isPane, type Pane } from './leafGlass';
 import { MeshBatcher } from './MeshBatcher';
 import { type DrawnMesh, merged } from './merge';
 import { buildShell } from './shell';
@@ -238,7 +239,8 @@ const addMeshes = (
 
 /**
  * The leaves of the chunk's doors, each in its own groups pivoting on its hinge and sliding along it, so
- * they can move while the rest of the chunk stays one batch per material. Doors are in chunk coordinates.
+ * they can move while the rest of the chunk stays one batch per material. Their glass is drawn together
+ * (`leafGlass.ts`). Doors are in chunk coordinates.
  */
 const addDoorLeaves = (
     group: Group,
@@ -248,6 +250,7 @@ const addDoorLeaves = (
     flickerSeed: number,
 ): { leaves: LeafParts[][]; animated: AnimatedGlow[] } => {
     const animated: AnimatedGlow[] = [];
+    const panes: Pane[] = [];
     const leaves = doors.map((door, doorIndex) =>
         door.leaves.map((leaf, leafIndex) => {
             const slide = new Group();
@@ -255,11 +258,15 @@ const addDoorLeaves = (
             parts.turn.position.set(leaf.hinge[0], door.bottom, leaf.hinge[1]);
             parts.turn.add(slide);
             poseLeaf(parts, door, leaf, door.initial);
-            animated.push(...addMeshes(slide, leafMeshes[doorIndex][leafIndex], library, flickerSeed));
+            const drawn = leafMeshes[doorIndex][leafIndex];
+            const solid = drawn.filter((mesh) => !isPane(mesh));
+            animated.push(...addMeshes(slide, solid, library, flickerSeed));
+            panes.push(...drawn.filter(isPane).map((pane) => ({ drawn: pane, parts })));
             group.add(parts.turn);
             return parts;
         }),
     );
+    for (const glass of hungGlass(panes, library)) group.add(glass);
     return { leaves, animated };
 };
 

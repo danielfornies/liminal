@@ -41,9 +41,10 @@ export const doorSeconds = (door: Door): number => doorMotion.swingSeconds[door.
 
 /**
  * The moving parts of one leaf: `turn` pivots on its hinge, and `slide`, inside it, carries the leaf along
- * its own frame as it slides or sinks.
+ * its own frame as it slides or sinks. `follow` brings along what is drawn apart from them (`leafGlass.ts` in
+ * `construction/`), each time they have moved.
  */
-export type LeafParts = { turn: Object3D; slide: Object3D };
+export type LeafParts = { turn: Object3D; slide: Object3D; follow?: () => void };
 
 /** A door in a loaded chunk, with the parts of each leaf that move. */
 export type HungDoor = { door: Door; leaves: readonly LeafParts[] };
@@ -65,6 +66,7 @@ export const poseLeaf = (parts: LeafParts, door: Door, leaf: DoorLeaf, openness:
 
     rotation.y = yaw;
     position.set(...shift);
+    parts.follow?.();
     return true;
 };
 
