@@ -35,6 +35,11 @@ export type QualityPreset = {
     waterTexels: number;
     /** Steps each ray takes through a sea of cloud (see `CloudSea`). Applies after a reload. */
     cloudSteps: number;
+    /**
+     * Texels along each side of the capture of the room the nearest mirror shows (see `MirrorProbe`); 0 leaves
+     * mirrors showing nothing. Applies after a reload.
+     */
+    mirrorTexels: number;
 };
 
 export const qualityPresets = {
@@ -53,6 +58,7 @@ export const qualityPresets = {
         standInRadius: 7,
         waterTexels: 256,
         cloudSteps: 48,
+        mirrorTexels: 128,
     },
     medium: {
         pixelRatioMax: 1.25,
@@ -69,6 +75,7 @@ export const qualityPresets = {
         standInRadius: 6,
         waterTexels: 256,
         cloudSteps: 36,
+        mirrorTexels: 96,
     },
     low: {
         pixelRatioMax: 1,
@@ -85,6 +92,7 @@ export const qualityPresets = {
         standInRadius: 5,
         waterTexels: 192,
         cloudSteps: 24,
+        mirrorTexels: 0,
     },
 } as const satisfies Record<string, QualityPreset>;
 

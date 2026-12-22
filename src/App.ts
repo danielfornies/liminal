@@ -4,7 +4,7 @@ import { PMREMGenerator, WebGPURenderer } from 'three/webgpu';
 import { AudioEngine } from './audio/AudioEngine';
 import type { HeardEmitter } from './audio/RecordedSounds';
 import type { TitleMusic } from './audio/TitleMusic';
-import { airLayer, reflectiveLayer, standInLayer, weatherLayer } from './construction/buildChunk';
+import { airLayer, mirrorLayer, reflectiveLayer, standInLayer, weatherLayer } from './construction/buildChunk';
 import { wallFacePoint } from './construction/edgeFrame';
 import { fetchScans } from './construction/sculpt/scans';
 import { alarmClock } from './design/archetypes/bedroom';
@@ -35,6 +35,7 @@ import { ContactShadows } from './rendering/ContactShadows';
 import { FixtureLights } from './rendering/FixtureLights';
 import { Glimpse } from './rendering/Glimpse';
 import { LightField } from './rendering/lightField/LightField';
+import { MirrorProbe } from './rendering/MirrorProbe';
 import { PlanarReflection } from './rendering/PlanarReflection';
 import { PointReach } from './rendering/PointReach';
 import { PostProcessing } from './rendering/PostProcessing';
@@ -212,6 +213,7 @@ export class App {
     private readonly spray: WaterSpray;
     private readonly contactShadows: ContactShadows;
     private readonly reflection: PlanarReflection;
+    private readonly mirrors: MirrorProbe | undefined;
     private readonly post: PostProcessing;
     private readonly shaders: ShaderWarmer;
     private readonly audio = new AudioEngine();
@@ -281,7 +283,8 @@ export class App {
         this.audio.musicEnabled = storedMusicOn();
         const preset = qualityPresets[this.quality];
         this.configureRenderer();
-        for (const layer of [reflectiveLayer, airLayer, weatherLayer, standInLayer]) this.camera.layers.enable(layer);
+        for (const layer of [reflectiveLayer, airLayer, weatherLayer, standInLayer, mirrorLayer])
+            this.camera.layers.enable(layer);
         this.layout = new WorldLayout(
             options.seed,
             this.previewing ? emptySave() : loadSave(options.seed, options.dream),
@@ -319,11 +322,27 @@ export class App {
         this.pointReach = new PointReach(this.renderer, this.shared, this.fixtureLights.lights);
         this.contactShadows = new ContactShadows(this.renderer, this.shared, this.fixtureLights.lights);
         this.contactShadows.enabled = preset.contactShadows;
-        this.reflection = new PlanarReflection(this.renderer, this.shared, preset.reflectionScale, 0, airLayer);
+        this.reflection = new PlanarReflection(this.renderer, this.shared, preset.reflectionScale, 0, [
+            airLayer,
+            mirrorLayer,
+        ]);
+        this.mirrors = preset.mirrorTexels
+            ? new MirrorProbe(
+                  this.renderer,
+                  this.shared,
+                  preset.mirrorTexels,
+                  [reflectiveLayer, airLayer],
+                  (key) => this.library.roleOf(key).mirror,
+              )
+            : undefined;
         this.waterSurface = new WaterSurface(this.renderer, this.shared, preset.waterTexels);
         this.spray = new WaterSpray(this.scene, this.shared, weatherLayer, preset.particles);
         this.post = new PostProcessing(this.renderer, this.scene, this.camera, preset, this.shared);
-        this.shaders = new ShaderWarmer(this.renderer, this.scene, () => [this.post.scene, this.reflection.pass]);
+        this.shaders = new ShaderWarmer(this.renderer, this.scene, () => [
+            this.post.scene,
+            this.reflection.pass,
+            ...(this.mirrors ? [this.mirrors.pass] : []),
+        ]);
         this.eyes = new Eyes(root);
         this.toast = new Toast(root);
         this.prompt = new Prompt(root);
@@ -828,6 +847,12 @@ export class App {
         // A shader warming between its steps leaves its own target bound (see `ShaderWarmer`).
         this.renderer.setRenderTarget(null);
         this.pointReach.update();
+        this.mirrors?.update(
+            this.scene,
+            this.camera,
+            Array.from(this.streamer.chunks),
+            (chunk) => zones[this.layout.chunk(chunk.coordinates).zone].ceilingHeight,
+        );
         this.reflection.update(this.scene, this.camera, this.atmosphere.reflectionIntensity);
         // When the lamps fail, the light they spread in the room goes with them.
         const dimmed = 0.45 + 0.55 * this.uneaseEffects.power;

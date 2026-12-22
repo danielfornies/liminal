@@ -62,13 +62,13 @@ export class PlanarReflection {
         private scale: number,
         /** World height of the mirror plane; it follows the floor the player stands on. */
         public height = 0,
-        /** A layer the mirror shows besides the default, such as the sky and glowing air. */
-        extraLayer?: number,
+        /** Layers the mirror shows besides the default, such as the sky and glowing air. */
+        extraLayers: readonly number[] = [],
     ) {
         this.target.texture.name = 'mirror';
         shared.u_reflectionMap.value = this.target.texture;
         this.mirrorCamera.coordinateSystem = renderer.coordinateSystem;
-        if (extraLayer !== undefined) this.mirrorCamera.layers.enable(extraLayer);
+        for (const layer of extraLayers) this.mirrorCamera.layers.enable(layer);
     }
 
     /** The mirror's pass, for compiling shaders ahead of the frame (see `ShaderWarmer`). */

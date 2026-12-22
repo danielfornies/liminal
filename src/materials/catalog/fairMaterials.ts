@@ -139,7 +139,7 @@ export const fairMaterials = {
     fairBone: plain('#cfc6ae', 0.65),
     fairSoot: plain('#1b1618', 0.5),
     /** A mirror gone grey and blotched, curved so it bends what it shows. */
-    fairMirror: plain('#aab5bb', 0.05, 1),
+    fairMirror: { ...plain('#aab5bb', 0.05, 1), mirror: { blur: 1.8 } },
     /** Sign lights: dim abstract glyphs, amber, red and cold white. */
     fairSignAmber: glow('#ffb54a', 3.4),
     fairSignRed: glow('#ff4a3a', 3.4),

@@ -3,6 +3,7 @@ import {
     abs,
     atan,
     BRDF_Lambert,
+    cameraPosition,
     clamp,
     cos,
     diffuseColor,
@@ -13,9 +14,12 @@ import {
     If,
     length,
     lightPosition,
+    materialColor,
     materialReference,
     materialRoughness,
+    max,
     metalness,
+    min,
     mix,
     modelWorldMatrix,
     normalize,
@@ -27,10 +31,12 @@ import {
     positionView,
     positionWorld,
     pow,
+    reflect,
     roughness,
     select,
     sin,
     smoothstep,
+    step,
     uv,
     vec2,
     vec3,
@@ -210,6 +216,7 @@ type SurfaceSettings = {
     translucencyWrap: number;
     condensation: number;
     reflection: number;
+    mirrorBlur: number;
     causticsIntensity: number;
     causticsWaterLevel: number;
     sway: number;
@@ -245,6 +252,7 @@ const settingsOf = (spec: StandardSpec): SurfaceSettings => ({
     translucencyWrap: spec.translucency?.wrap ?? 0,
     condensation: spec.condensation ?? 0,
     reflection: spec.reflection?.intensity ?? 0,
+    mirrorBlur: spec.mirror?.blur ?? 0,
     causticsIntensity: spec.caustics?.intensity ?? 0,
     causticsWaterLevel: spec.caustics?.waterLevel ?? 0,
     sway: spec.sway ?? 0,
@@ -278,6 +286,7 @@ const programKeyOf = (spec: StandardSpec, hanging: boolean): string =>
         !!spec.translucency,
         !!spec.condensation,
         !!spec.reflection,
+        !!spec.mirror,
         !!spec.caustics,
         !!spec.sway,
         !!spec.afloat,
@@ -299,6 +308,7 @@ class Surface {
     private readonly translucency: Translucency | null;
     private readonly condensation;
     private readonly reflection;
+    private readonly mirror;
     private readonly caustics: Caustics | null;
     private readonly wear;
     private readonly patches;
@@ -335,6 +345,7 @@ class Surface {
             : null;
         this.condensation = condensation ? setting('condensation', 'float') : null;
         this.reflection = reflection ? setting('reflection', 'float') : null;
+        this.mirror = spec.mirror ? setting('mirrorBlur', 'float') : null;
         this.wear = spec.wear ? setting('wear', 'float') : null;
         this.patches = spec.patches
             ? {
@@ -416,7 +427,10 @@ class Surface {
         return new SurfaceLightingModel(this.shared, this.finished(), this.translucency, flags);
     }
 
-    /** The lit colour with caustics, a smouldering pattern's glow and the floor's mirror over it, then the haze before it. */
+    /**
+     * The lit colour with caustics, a smouldering pattern's glow and the floor's mirror over it, or the room a
+     * looking-glass shows, then the haze before it.
+     */
     output(outputNode: Node<'vec4'>): Node<'vec4'> {
         const { shared } = this;
         const finish = this.finished();
@@ -424,6 +438,7 @@ class Surface {
         if (this.caustics) color = withCaustics(shared, this.caustics, color);
         if (this.solid?.smoulders && this.solidMix) color = color.add(this.smoulder(this.solidMix));
         if (this.reflection) color = withReflection(shared, this.reflection, finish.roughness, color);
+        if (this.mirror) color = withMirror(shared, this.mirror, finish.surfaceNormal, color);
         this.finish = null;
         this.solidMix = null;
         return vec4(applyAtmosphericFog(shared, color, positionWorld), outputNode.a);
@@ -580,6 +595,30 @@ const withReflection = (
         1,
     );
     return mix(color, reflection, amount);
+};
+
+/**
+ * What a looking-glass shows: the room round the nearest mirror (see `MirrorProbe`), found where the ray
+ * reflected off the glass's own face leaves the box the room is taken as, softened by `blur` and tinted by the
+ * glass. A glass outside that box keeps its own lit colour.
+ */
+const withMirror = (
+    shared: SharedUniforms,
+    blur: Node<'float'>,
+    surfaceNormal: Node<'vec3'>,
+    color: Node<'vec3'>,
+): Node<'vec3'> => {
+    const ray = reflect(normalize(positionWorld.sub(cameraPosition)), surfaceNormal).toVar();
+    const toFar = max(
+        shared.u_mirrorBoxMax.sub(positionWorld).div(ray),
+        shared.u_mirrorBoxMin.sub(positionWorld).div(ray),
+    ).toVar();
+    const leaves = positionWorld.add(ray.mul(min(min(toFar.x, toFar.y), toFar.z)));
+    const seen = shared.u_mirrorMap.sample(leaves.sub(shared.u_mirrorProbe)).level(blur).rgb;
+    const above = step(shared.u_mirrorBoxMin.sub(0.3), positionWorld);
+    const below = step(positionWorld, shared.u_mirrorBoxMax.add(0.3));
+    const inside = above.x.mul(above.y).mul(above.z).mul(below.x).mul(below.y).mul(below.z);
+    return mix(color, seen.mul(materialColor.rgb), inside);
 };
 
 /** A lit surface of the world: three.js's standard material with all that {@link Surface} adds. */

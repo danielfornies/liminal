@@ -78,7 +78,7 @@ export const homeMaterials = {
     pewter: { kind: 'standard', color: '#8d8f8c', roughness: 0.5, metalness: 0.7 },
     parchment: plain('#e6dcc0', 0.96),
     chalkboard: plain('#1f2a24', 0.92),
-    mirrorSilver: plain('#b9c2c6', 0.04, 1),
+    mirrorSilver: { ...plain('#b9c2c6', 0.04, 1), mirror: { blur: 1 } },
     inkBlack: plain('#14161a', 0.6),
     // Cloths: checks, ticking, baize, velvet, rugs, chintz.
     tartan: { kind: 'standard', textures: textures.tartan, repeatMeters: [0.5, 0.5] },

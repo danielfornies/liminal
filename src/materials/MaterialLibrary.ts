@@ -30,7 +30,7 @@ export type AnimatedMaterial = {
 };
 
 /** How a material's meshes take part in rendering. `air` is glowing air, not a surface. */
-export type MaterialRole = { castShadow: boolean; reflective: boolean; air: boolean };
+export type MaterialRole = { castShadow: boolean; reflective: boolean; air: boolean; mirror: boolean };
 
 type DaylightMaterial = { material: HazedMaterial; base: Color };
 
@@ -143,11 +143,16 @@ export class MaterialLibrary {
         const spec: MaterialSpec = materialCatalog[key];
         switch (spec.kind) {
             case 'standard':
-                return { castShadow: spec.castShadow ?? true, reflective: !!spec.reflection, air: false };
+                return {
+                    castShadow: spec.castShadow ?? true,
+                    reflective: !!spec.reflection,
+                    air: false,
+                    mirror: !!spec.mirror,
+                };
             case 'water':
-                return { castShadow: false, reflective: true, air: false };
+                return { castShadow: false, reflective: true, air: false, mirror: false };
             default:
-                return { castShadow: false, reflective: false, air: spec.kind === 'volume' };
+                return { castShadow: false, reflective: false, air: spec.kind === 'volume', mirror: false };
         }
     }
 

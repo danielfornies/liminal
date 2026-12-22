@@ -16,6 +16,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `PointReach.ts` | How far each point light gets past the walls, drawn once a frame into a tile around the lamp |
 | `ContactShadows.ts` | The small shadows furniture throws under the lamps that light the view, found in each frame's depth |
 | `PlanarReflection.ts` | The floor's one shared reflection |
+| `MirrorProbe.ts` | The room the looking-glasses show |
 | `WaterSurface.ts`, `WaterRipples.ts`, `WaterSpray.ts` | The pools' water simulated round the player, what strikes it, and the spray a splash throws up |
 | `weather/` | Wind, the weather laid over the air, lightning, particles, the cover map, rain splashes, pool mist, swinging lamps |
 | `Glimpse.ts` | The figure at the edge of sight |
@@ -131,6 +132,18 @@ Two more rules keep bright surfaces from blinding:
 Floors share one planar reflection, and only the nearest ceiling fixtures get real point lights. The mirror
 shows the next room or two and nothing too small for its distance, with the hazed sky beyond, but every lamp
 (`reflectionCut` in `PlanarReflection.ts`). So it costs a fraction of the view rather than a second one.
+
+Looking-glasses show their room as a dream would: soft, a beat late, and with no one in them. A material
+with `mirror` shows the room round the nearest mirror, seen from a point out in front of it in six small views
+(`MirrorProbe.ts`, `mirrorTexels` in `quality.ts`). A flat glass and the fair's bent ones read it alike:
+
+- the reflected ray is followed to the walls of the room, taken as a box, and the view looked up there, so the
+  room stands where it should in the glass as the eye moves;
+- one view is drawn every other frame, and only within 12 m of a mirror, under a millisecond, where a planar
+  pass for each glass would draw the room a second time and could not bend;
+- the capture draws only the chunks round it, and its texture is drawn into before any shader binds it:
+  three.js remakes a sampled texture that is drawn into later, under shaders still bound to the old one;
+- the capture leaves the glass out, so mirrors facing each other show the wall behind the other.
 
 The distance melts into a soft blur, the further the more (`distanceBlurConfig` in `DistanceBlur.ts`). A
 quarter-size copy of the far part of the view is blurred, each pixel weighted by its distance, so nothing

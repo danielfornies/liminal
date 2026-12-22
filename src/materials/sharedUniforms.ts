@@ -4,13 +4,15 @@ import {
     DataArrayTexture,
     DataTexture,
     DepthTexture,
+    HalfFloatType,
     LessEqualCompare,
     LinearFilter,
     Matrix4,
     Vector3,
     Vector4,
 } from 'three';
-import { renderGroup, texture, texture3D, uniform, uniformArray } from 'three/tsl';
+import { cubeTexture, renderGroup, texture, texture3D, uniform, uniformArray } from 'three/tsl';
+import { CubeRenderTarget } from 'three/webgpu';
 
 /** The light field's slots, one a chunk: `lightFieldConfig.slots` squared. */
 export const lightFieldSlotCount = 100;
@@ -58,14 +60,8 @@ const sharedVector4 = (value: Vector4) => uniform(value).setGroup(renderGroup);
 const sharedMatrix = (value: Matrix4) => uniform(value).setGroup(renderGroup);
 const sharedArray = (values: Vector4[]) => uniformArray<'vec4'>(values, 'vec4').setGroup(renderGroup);
 
-/**
- * What every shader of the world reads, as TSL nodes: one set shared by all materials, so a value set here
- * reaches them all, uploaded once a render. Scalars, vectors and textures change through `.value`; the
- * arrays through `.array`, in place. A texture starts as a placeholder of the same kind as the real one,
- * which its owner sets before anything is drawn.
- */
-export const createSharedUniforms = () => ({
-    u_time: sharedNumber(0),
+/** What the floors and the looking-glasses mirror. */
+const mirrorUniforms = () => ({
     /** The floors' shared mirror image: see `PlanarReflection`. */
     u_reflectionMap: texture(placeholder([0, 0, 0, 255])),
     /** World position to reflection texture coordinates. */
@@ -74,6 +70,24 @@ export const createSharedUniforms = () => ({
     u_reflectionIntensity: sharedNumber(0),
     /** World height of the mirror plane: floors far above or below it show no reflection. */
     u_reflectionHeight: sharedNumber(0),
+    /** The room round the nearest looking-glass, seen from in front of it: see `MirrorProbe`. */
+    u_mirrorMap: cubeTexture(new CubeRenderTarget(1, { type: HalfFloatType }).texture),
+    /** World position the room was seen from. */
+    u_mirrorProbe: sharedVector3(new Vector3()),
+    /** World corners of the box the room is taken as; a mirror outside it shows none of it. */
+    u_mirrorBoxMin: sharedVector3(new Vector3(1e9, 1e9, 1e9)),
+    u_mirrorBoxMax: sharedVector3(new Vector3(-1e9, -1e9, -1e9)),
+});
+
+/**
+ * What every shader of the world reads, as TSL nodes: one set shared by all materials, so a value set here
+ * reaches them all, uploaded once a render. Scalars, vectors and textures change through `.value`; the
+ * arrays through `.array`, in place. A texture starts as a placeholder of the same kind as the real one,
+ * which its owner sets before anything is drawn.
+ */
+export const createSharedUniforms = () => ({
+    u_time: sharedNumber(0),
+    ...mirrorUniforms(),
     /** Strength of daylight where the player is, about 0 at night to 1 under a clear sun. */
     u_daylight: sharedNumber(1),
     /** Unit vector towards the sun. */

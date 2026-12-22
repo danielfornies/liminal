@@ -94,7 +94,7 @@ export const clubMaterials = {
         footstep: 'tile',
     },
     /** Mirror: dark glass backed with silver, a sheen of whatever lights are about. */
-    clubMirror: plain('#aab0c4', 0.05, 0.45),
+    clubMirror: { ...plain('#aab0c4', 0.05, 0.45), mirror: { blur: 0.8 } },
     /** Black steel truss and rigging. */
     clubTruss: plain('#34373d', 0.45, 0.9),
     clubSpeaker: plain('#0a0a0c', 0.7),

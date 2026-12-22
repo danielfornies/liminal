@@ -116,6 +116,12 @@ export const weatherLayer = 3;
  */
 export const standInLayer = 4;
 
+/**
+ * Mesh layer of looking-glasses: the main camera and the floor's mirror draw them, but not the capture of the
+ * room they show (`rendering/MirrorProbe.ts`), which they read from.
+ */
+export const mirrorLayer = 5;
+
 /** Metres a hanging lamp may swing from where it hangs at rest: more than any wind takes it. */
 const hangingReach = 2;
 
@@ -144,6 +150,7 @@ const addBatches = (
         mesh.receiveShadow = true;
         if (role.reflective) mesh.layers.set(reflectiveLayer);
         if (role.air) mesh.layers.set(airLayer);
+        if (role.mirror) mesh.layers.set(mirrorLayer);
         mesh.matrixAutoUpdate = false;
         group.add(mesh);
     }
