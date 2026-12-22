@@ -27,6 +27,7 @@ const blendTraits = (from: WeatherTraits, to: WeatherTraits, t: number): Weather
         haze: mix('haze'),
         hazeFloor: mix('hazeFloor'),
         hazeGlow: mix('hazeGlow'),
+        groundMist: mix('groundMist'),
         hazeTint: from.hazeTint.map((value, index) => lerp(value, to.hazeTint[index], t)) as Vec3,
         clouds: mix('clouds'),
         wind: mix('wind'),

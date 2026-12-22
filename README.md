@@ -56,7 +56,7 @@ A URL naming a world, or a way of looking at one, opens it at once, without the 
 - `?oddity=<id>`: puts that oddity in every chunk where it fits, for checking one in isolation.
 - `?mood=<mood>`: gives every chunk that mood, which shapes its rooms, lamps, oddities, music and uneasy moments: `serene`, `dreamy`, `curious`, `hopeful`, `solitary`, `lonely`, `melancholy`, `eerie`, `creepy` or `menacing`.
 - `?overgrowth=0..1`: turns nature that far in every chunk, as where the world frays most: trees and plants bloom, mottle, wring, swell, double, turn to crystal or grow round a body, and roots, mould, boughs and bodies grow into the walls and the floor.
-- `?weather=<weather>`: holds that weather over the open air always: `clear`, `overcast`, `fog`, `gale`, `drizzle`, `rain`, `dustStorm` (seen only over the desert), `distantStorm` or `storm`.
+- `?weather=<weather>`: holds that weather over the open air always: `clear`, `overcast`, `mist`, `fog`, `gale`, `drizzle`, `rain`, `dustStorm` (seen only over the desert), `distantStorm` or `storm`.
 - `?dreamer=fleeing|facing|wandering|lingering`: starts the walk as a dreamer who has already walked that way a while, in place of what the save remembers, to try how the dream answers them. It fades as you walk on, as any walk does.
 - `?unease=<kind>`: plays that uneasy moment a few seconds after entering and every half minute after, wherever you are, for trying one out: `follower`, `brownout`, `hush`, `breath`, `whisper`, `runner`, `knock`, `doorShut`, `swell` or `glimpse`.
 

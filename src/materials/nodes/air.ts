@@ -19,7 +19,7 @@ import {
 import type { Node } from 'three/webgpu';
 import { channels, gpuChannel, particleChannels } from '../../rendering/atmosphere/atmosphereBlend';
 import { lightFieldConfig } from '../../rendering/lightField/bake';
-import { weatheredAir } from '../../rendering/weather/weatherAir';
+import { groundMistAt, lampsInMist, throughHaze, weatheredAir } from '../../rendering/weather/weatherAir';
 import type { SharedUniforms } from '../sharedUniforms';
 import { namedLoop } from './namedLoop';
 
@@ -90,13 +90,12 @@ export const rainAt = (shared: SharedUniforms, position: Node<'vec2'>): Node<'fl
 };
 
 /**
- * How brightly the haze at `position` is lit, as a factor on its colour: dark in an unlit wing, glowing
- * under working lights. Far off, past the chunks the light field holds, the haze keeps its own colour.
+ * How brightly haze where the light field reads `field` is lit, as a factor on its colour: dark in an unlit wing,
+ * glowing under working lights. Past the chunks the light field holds (`beyond` 1), the haze keeps its own colour.
  */
-export const hazeLight = (shared: SharedUniforms, position: Node<'vec3'>, distanceFromEye: Node<'float'>) => {
-    const field = sampleLightField(shared, position).toVar();
+const hazeLight = (field: Node<'vec4'>, beyond: Node<'float'>): Node<'float'> => {
     const lit = clamp(field.a.add(dot(field.rgb, luminance).mul(0.12)), 0.07, 1.05);
-    return mix(lit, 1, smoothstep(40, 64, distanceFromEye));
+    return mix(lit, 1, beyond);
 };
 
 /**
@@ -116,7 +115,8 @@ const fogSteps = 6;
  * The haze between the eye and `position`, marched through every place the ray crosses: each stretch
  * dims what lies behind it and adds its own lit haze, so looking from a dark street into a sandstorm
  * shows the street's night first and the desert's glow beyond. Mist out in the weather is lit by the sky
- * as well as the lamps (`u_weatherGlow`), so fog in a dark wood is a pale wall rather than a black one.
+ * as well as the lamps (`u_weatherGlow`), so fog in a dark wood is a pale wall rather than a black one. Low over
+ * the ground it lies thicker, and lamps glow into it.
  */
 export const applyAtmosphericFog = (
     shared: SharedUniforms,
@@ -134,15 +134,15 @@ export const applyAtmosphericFog = (
         const point = cameraPosition.add(ray.mul(along)).toVar();
         const fog = atmosphereLayer(shared, point.xz, 3).toVar();
         const thinning = exp(max(point.y.sub(shared.u_hazeBase).sub(4), 0).negate().mul(shared.u_atmosphereWindow.w));
-        opticalDepth.addAssign(fog.a.mul(thinning).mul(stepLength));
-        // Squared depth, as exponential-squared fog: clear near the eye, closing in quickly beyond.
-        const remaining = exp(opticalDepth.mul(opticalDepth).negate()).toVar();
-        const lit = mix(
-            hazeLight(shared, point, rayLength.mul(along)),
-            1,
-            shared.u_weatherGlow.mul(openAt(shared, point.xz)),
-        );
-        scattered.addAssign(transmittance.sub(remaining).mul(fog.rgb).mul(lit));
+        const open = openAt(shared, point.xz).toVar();
+        const density = fog.a.mul(thinning).add(groundMistAt(shared, point, open));
+        opticalDepth.addAssign(density.mul(stepLength));
+        const remaining = throughHaze(shared, opticalDepth).toVar();
+        const field = sampleLightField(shared, point).toVar();
+        const beyond = smoothstep(40, 64, rayLength.mul(along)).toVar();
+        const lit = mix(hazeLight(field, beyond), 1, shared.u_weatherGlow.mul(open));
+        const lamps = lampsInMist(shared, field.rgb, open).mul(beyond.oneMinus());
+        scattered.addAssign(transmittance.sub(remaining).mul(fog.rgb.mul(lit).add(lamps)));
         transmittance.assign(remaining);
     });
     return color.mul(transmittance).add(scattered);

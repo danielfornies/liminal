@@ -1,4 +1,22 @@
-import { clamp, dot, floor, fract, max, mix, mod, normalize, pow, sin, smoothstep, vec2, vec3, vec4 } from 'three/tsl';
+import {
+    clamp,
+    dot,
+    exp,
+    float,
+    floor,
+    fract,
+    If,
+    max,
+    mix,
+    mod,
+    normalize,
+    pow,
+    sin,
+    smoothstep,
+    vec2,
+    vec3,
+    vec4,
+} from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import type { SharedUniforms } from '../../materials/sharedUniforms';
 import type { WeatherTraits } from '../../types/weather';
@@ -12,6 +30,23 @@ export const hazeBankConfig = { meters: 28, cells: 256 } as const;
 /** Metres the air can drift before it wraps round to where its banks repeat. */
 export const hazeBankPeriod = hazeBankConfig.meters * hazeBankConfig.cells;
 
+/**
+ * The mist low over the ground: how much it adds to the haze per metre at its thickest, how high it stands between
+ * its hollows and its crests, and how many times finer its billows are than the haze's banks (a power of two, so
+ * they wrap with them). `pale` is how far mist loses the colour of its place, `lampGlow` how brightly it takes the
+ * lamps' light, `body` how far it veils what is near rather than closing in only beyond, and `overhead` how much
+ * thicker it hides the sky.
+ */
+const groundMistConfig = {
+    perMeter: 0.2,
+    height: [0.4, 2.8],
+    finer: 4,
+    pale: 0.75,
+    lampGlow: 0.1,
+    body: 0.5,
+    overhead: 1.5,
+} as const;
+
 /** The colour of a flash of lightning. */
 export const lightningColor = vec3(0.75, 0.82, 1.0);
 
@@ -19,9 +54,12 @@ export const lightningColor = vec3(0.75, 0.82, 1.0);
 const hazeBankHash = (cell: Node<'vec2'>): Node<'float'> =>
     fract(sin(dot(mod(cell, hazeBankConfig.cells), vec2(127.1, 311.7))).mul(43758.5453));
 
-/** TSL: how thick the haze lies at `position`, from 0 in a thin gap to 1 in a bank, drifting on the wind. */
-const hazeBank = (shared: SharedUniforms, position: Node<'vec2'>): Node<'float'> => {
-    const p = position.sub(shared.u_weatherWind.zw).div(hazeBankConfig.meters);
+/**
+ * TSL: how thick the haze lies at `position`, from 0 in a thin gap to 1 in a bank, drifting on the wind. The banks
+ * are `finer` times smaller than `hazeBankConfig` lays them.
+ */
+const hazeBank = (shared: SharedUniforms, position: Node<'vec2'>, finer = 1): Node<'float'> => {
+    const p = position.sub(shared.u_weatherWind.zw).div(hazeBankConfig.meters / finer);
     const cell = floor(p).toVar();
     const f = fract(p);
     const u = f.mul(f).mul(f.mul(-2).add(3));
@@ -39,6 +77,50 @@ const weatheredHaze = (shared: SharedUniforms, density: Node<'float'>, position:
 };
 
 /**
+ * TSL: the haze's colour out in the weather as the sky shows it, paler the more mist there is. In mist the surfaces
+ * take the same colour, so what is far off melts into the sky rather than standing against it.
+ */
+const skyHaze = (shared: SharedUniforms, haze: Node<'vec3'>): Node<'vec3'> => {
+    const grey = vec3(dot(haze, vec3(0.2126, 0.7152, 0.0722)));
+    return mix(haze, grey, shared.u_groundMist.mul(groundMistConfig.pale))
+        .mul(shared.u_weatherHaze.rgb)
+        .mul(mix(1, shared.u_weatherAir.x, 0.5))
+        .mul(shared.u_weatherGlow.add(1));
+};
+
+/**
+ * TSL: what the mist low over the ground adds to the haze at `position`, per metre, `open` to the sky as far as that
+ * says: thickest at the player's feet and below, its top rising and sinking in billows that roll on the wind.
+ */
+export const groundMistAt = (shared: SharedUniforms, position: Node<'vec3'>, open: Node<'float'>): Node<'float'> => {
+    const { perMeter, height, finer } = groundMistConfig;
+    const density = float(0).toVar();
+    If(shared.u_groundMist.mul(open).greaterThan(0.001), () => {
+        const billow = hazeBank(shared, position.xz, finer).toVar();
+        const above = max(position.y.sub(shared.u_hazeBase), 0);
+        density.assign(
+            exp(above.div(mix(height[0], height[1], billow)).negate())
+                .mul(billow.mul(billow).mul(1.3).add(0.15))
+                .mul(shared.u_groundMist)
+                .mul(open)
+                .mul(perMeter),
+        );
+    });
+    return density;
+};
+
+/**
+ * TSL: what the haze lets through after `opticalDepth` of it: squared depth, as exponential-squared fog, clear near
+ * the eye and closing in quickly beyond. Mist has more body close by.
+ */
+export const throughHaze = (shared: SharedUniforms, opticalDepth: Node<'float'>): Node<'float'> =>
+    exp(mix(opticalDepth.mul(opticalDepth), opticalDepth, shared.u_groundMist.mul(groundMistConfig.body)).negate());
+
+/** TSL: the light of the lamps, `field`, that the mist in the weather scatters towards the eye. */
+export const lampsInMist = (shared: SharedUniforms, field: Node<'vec3'>, open: Node<'float'>): Node<'vec3'> =>
+    field.mul(shared.u_groundMist.mul(open).mul(groundMistConfig.lampGlow));
+
+/**
  * TSL: layer `layer` of the air at `position` (see `channels` in atmosphereBlend.ts), `open` to the sky as far
  * as that says: the fill and the sun dimmed under cloud, lightning flashing, the haze thickened, tinted and lit
  * as mist by the sky's `fill` there. Layers past the haze are as they are.
@@ -51,7 +133,7 @@ export const weatheredAir = (
     position: Node<'vec2'>,
     fill: Node<'vec3'>,
 ): Node<'vec4'> => {
-    const { u_weatherAir, u_weatherFlash, u_weatherGlow, u_weatherHaze } = shared;
+    const { u_weatherAir, u_weatherFlash, u_weatherGlow, u_weatherHaze, u_groundMist } = shared;
     const flash = lightningColor.mul(u_weatherFlash.w).mul(u_weatherFlash.z).mul(open);
     const dimmed = (factor: Node<'float'>) => air.rgb.mul(mix(1, factor, open));
     switch (layer) {
@@ -63,9 +145,13 @@ export const weatheredAir = (
             return vec4(dimmed(u_weatherAir.y), air.a);
         case 3:
             return vec4(
-                mix(air.rgb, max(air.rgb, fill.mul(0.9)), u_weatherGlow.mul(open))
-                    .mul(mix(vec3(1), u_weatherHaze.rgb, open))
-                    .add(flash.mul(0.3)),
+                mix(
+                    mix(air.rgb, max(air.rgb, fill.mul(0.9)), u_weatherGlow.mul(open)).mul(
+                        mix(vec3(1), u_weatherHaze.rgb, open),
+                    ),
+                    skyHaze(shared, air.rgb),
+                    u_groundMist.mul(open),
+                ).add(flash.mul(0.3)),
                 mix(air.a, weatheredHaze(shared, air.a, position), open),
             );
         default:
@@ -83,16 +169,13 @@ export const weatheredSky = (
     layer: number,
     position: Node<'vec2'>,
 ): Node<'vec4'> => {
-    const { u_weatherAir, u_weatherGlow, u_weatherHaze } = shared;
+    const { u_weatherAir, u_weatherHaze, u_groundMist } = shared;
     const cover = clamp(u_weatherHaze.a, 0, 1);
     switch (layer) {
         case 0:
             return vec4(
-                air.rgb
-                    .mul(u_weatherHaze.rgb)
-                    .mul(mix(1, u_weatherAir.x, 0.5))
-                    .mul(u_weatherGlow.add(1)),
-                weatheredHaze(shared, air.a, position),
+                skyHaze(shared, air.rgb),
+                weatheredHaze(shared, air.a, position).mul(u_groundMist.mul(groundMistConfig.overhead).add(1)),
             );
         case 1:
             return vec4(air.rgb.mul(u_weatherAir.x).mul(u_weatherHaze.rgb), air.a.mul(cover.oneMinus()));
@@ -130,6 +213,7 @@ export const showWeatherAir = (shared: SharedUniforms, { traits, drift, flash }:
     shared.u_weatherWind.value.set(traits.gustiness, traits.banks * 0.85, drift[0], drift[1]);
     shared.u_weatherFlash.value.set(flash.toward[0], flash.toward[1], flash.near, flash.brightness);
     shared.u_weatherGlow.value = traits.hazeGlow;
+    shared.u_groundMist.value = traits.groundMist;
 };
 
 /**

@@ -202,6 +202,8 @@ export const createSharedUniforms = () => ({
     u_weatherFlash: sharedVector4(new Vector4(1, 0, 0, 0)),
     /** How far the haze of the open air is lit as mist by the sky's fill, from 0 to 1 (`hazeGlow`). */
     u_weatherGlow: sharedNumber(0),
+    /** How much mist lies low over the ground of the open air, from 0 to 1 (`groundMist`). */
+    u_groundMist: sharedNumber(0),
     /**
      * How soaked whatever lies in the rain near the player is, from 0 to 1: it soaks up as the rain falls and
      * dries slowly once it stops. 0 where no rain falls near, so surfaces skip all their rain work there.

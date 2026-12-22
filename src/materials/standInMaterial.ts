@@ -1,6 +1,7 @@
 import {
     attribute,
     dot,
+    Fn,
     floor,
     fract,
     max,
@@ -43,7 +44,8 @@ export const createStandInMaterial = (shared: SharedUniforms): MeshBasicNodeMate
     const light = attribute<'vec2'>('a_light', 'vec2');
     const presence = attribute<'float'>('a_presence', 'float');
     const material = new MeshBasicNodeMaterial({ fog: false });
-    material.colorNode = (() => {
+    // Inside an `Fn`, since the march through the haze needs a shader's statements to stand in.
+    material.colorNode = Fn(() => {
         const normal = normalize(normalWorld).toVar();
         // The air of the place this surface faces, as the surface material reads it.
         const point = positionWorld.xz.add(normal.xz.mul(0.6)).toVar();

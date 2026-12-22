@@ -73,6 +73,16 @@ describe('weather over the open air', () => {
         expect(weatherConfig.zones.desert?.dustStorm).toBeGreaterThan(0);
     });
 
+    test('fog can come over every open-air place but heaven, which has only mist, and the ever rainy megablocks', () => {
+        const heaven = ['meadow', 'skyway', 'fallenSky'];
+        for (const zone of outdoors) {
+            const { fog = 0, mist = 0 } = weatherConfig.zones[zone] ?? {};
+            const foggy = !heaven.includes(zone) && zone !== 'megablock';
+            expect({ zone, fog: fog > 0 }).toEqual({ zone, fog: foggy });
+            if (!heaven.includes(zone)) expect({ zone, mist }).toEqual({ zone, mist: 0 });
+        }
+    });
+
     test('a storm comes on only through a distant one or out of the rain', () => {
         for (const from of weatherStates)
             if (weatherConfig.turns[from].includes('storm')) expect(['distantStorm', 'rain']).toContain(from);

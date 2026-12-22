@@ -586,12 +586,15 @@ gives every new chunk that mood, to look at it. The dream colours a place's trai
 ## Weather
 
 The open air has weather, and it changes as you walk (`weather.ts`, words in `types/weather.ts`): `clear`,
-`overcast`, `fog`, `gale`, `drizzle`, `rain`, `dustStorm`, `distantStorm` or `storm`.
+`overcast`, `mist`, `fog`, `gale`, `drizzle`, `rain`, `dustStorm`, `distantStorm` or `storm`.
 
 - **What a place can have.** Each open-air zone has its odds of each weather (`weatherConfig.zones`). The
   fields see everything, the desert is mostly clear with gales and dust storms (only there), and it always
   rains on the megablocks. Some rooms lean it (`rooms`): fog over the bog, storms at the pylon line. The mood
   leans it too (`weather` in `MoodTraits`): fog where it is eerie, storms where it is menacing.
+- **Fog and mist.** Fog can come over every open-air place outside heaven but the megablocks, where it always
+  rains: often in the forest and the graveyard, now and then at the fairs and in the canyon, rarely in the desert.
+  Heaven has only `mist`, thin and high, with nothing low over the ground.
 - **How it turns.** One weather holds over the player for a spell of a few minutes (`spellSeconds`), then
   stays, or turns over `turnSeconds` into one it can become (`turns`). So a storm comes on through a distant
   one or out of the rain. The mood sets the pace (`weatherPace`): menacing places turn quickly, serene ones
