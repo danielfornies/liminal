@@ -1,10 +1,11 @@
 /**
- * The work of `import.ts` on a scan's mesh: reading it from an OBJ or STL file, simplifying it, measuring
+ * The work of `import.ts` on a scan's mesh: reading it from an OBJ, STL or glTF file, simplifying it, measuring
  * its distance field, and drawing a quick picture of it to check how it stands.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
-import { BufferAttribute, BufferGeometry, DoubleSide, Euler, Matrix4, Ray, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, Euler, Matrix4, Quaternion, Ray, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 
 /** A mesh of triangles over shared vertices. */
@@ -59,7 +60,80 @@ const readStl = (file: string): Mesh => {
     };
 };
 
-export const readMesh = (file: string): Mesh => (/\.stl$/i.test(file) ? readStl(file) : readObj(file));
+type GltfNode = {
+    mesh?: number;
+    children?: number[];
+    matrix?: number[];
+    translation?: Vec3;
+    rotation?: number[];
+    scale?: Vec3;
+};
+
+/** As much of a glTF file as says where its triangles are. Component types: 5123 and 5125 whole numbers, 5126 a float. */
+type Gltf = {
+    accessors: { bufferView: number; byteOffset?: number; componentType: 5123 | 5125 | 5126; count: number }[];
+    bufferViews: { buffer: number; byteOffset?: number; byteStride?: number }[];
+    buffers: { uri: string }[];
+    meshes: { primitives: { attributes: { POSITION: number }; indices: number }[] }[];
+    nodes: GltfNode[];
+    scenes: { nodes: number[] }[];
+    scene?: number;
+};
+
+/** The numbers a glTF accessor points at, `width` to an element: vertices' places, or triangles' corners. */
+const readAccessor = ({ accessors, bufferViews }: Gltf, buffers: Buffer[], index: number, width: 1 | 3): number[] => {
+    const { bufferView, byteOffset = 0, componentType, count } = accessors[index];
+    const view = bufferViews[bufferView];
+    const buffer = buffers[view.buffer];
+    const [bytes, read] = {
+        5123: [2, (at: number) => buffer.readUInt16LE(at)] as const,
+        5125: [4, (at: number) => buffer.readUInt32LE(at)] as const,
+        5126: [4, (at: number) => buffer.readFloatLE(at)] as const,
+    }[componentType];
+    const start = (view.byteOffset ?? 0) + byteOffset;
+    const stride = view.byteStride ?? bytes * width;
+    return Array.from({ length: count * width }, (_, i) =>
+        read(start + Math.floor(i / width) * stride + (i % width) * bytes),
+    );
+};
+
+const matrixOf = ({ matrix, translation, rotation, scale }: GltfNode): Matrix4 =>
+    matrix
+        ? new Matrix4().fromArray(matrix)
+        : new Matrix4().compose(
+              new Vector3(...(translation ?? [0, 0, 0])),
+              new Quaternion().fromArray(rotation ?? [0, 0, 0, 1]),
+              new Vector3(...(scale ?? [1, 1, 1])),
+          );
+
+/** Reads every mesh of a glTF file's scene, each set where its node puts it, from the buffers beside it. */
+const readGltf = (file: string): Mesh => {
+    const gltf = JSON.parse(readFileSync(file, 'utf8')) as Gltf;
+    const buffers = gltf.buffers.map(({ uri }) => readFileSync(join(dirname(file), basename(uri))));
+    const positions: number[] = [];
+    const indices: number[] = [];
+    const point = new Vector3();
+    const visit = (id: number, parent: Matrix4): void => {
+        const node = gltf.nodes[id];
+        const world = parent.clone().multiply(matrixOf(node));
+        for (const primitive of node.mesh === undefined ? [] : gltf.meshes[node.mesh].primitives) {
+            const start = positions.length / 3;
+            const places = readAccessor(gltf, buffers, primitive.attributes.POSITION, 3);
+            for (let i = 0; i < places.length; i += 3)
+                positions.push(...point.fromArray(places, i).applyMatrix4(world).toArray());
+            for (const corner of readAccessor(gltf, buffers, primitive.indices, 1)) indices.push(start + corner);
+        }
+        for (const child of node.children ?? []) visit(child, world);
+    };
+    for (const root of gltf.scenes[gltf.scene ?? 0].nodes) visit(root, new Matrix4());
+    return { positions: Float32Array.from(positions), indices: Uint32Array.from(indices) };
+};
+
+export const readMesh = (file: string): Mesh => {
+    if (/\.gltf$/i.test(file)) return readGltf(file);
+
+    return /\.stl$/i.test(file) ? readStl(file) : readObj(file);
+};
 
 /** Keeps only the vertices `indices` use, renumbered in the order they are first used. */
 const compacted = (
@@ -130,6 +204,21 @@ export const boundsOf = (positions: Float32Array): [Vec3, Vec3] => {
         max[i % 3] = Math.max(max[i % 3], positions[i]);
     }
     return [min, max];
+};
+
+/** The mesh with its faces wound to face outwards: some scans are given away inside out, holding less than nothing. */
+export const facingOut = ({ positions, indices }: Mesh): Mesh => {
+    let volume = 0;
+    const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
+    for (let t = 0; t < indices.length; t += 3) {
+        a.fromArray(positions, indices[t] * 3);
+        b.fromArray(positions, indices[t + 1] * 3);
+        c.fromArray(positions, indices[t + 2] * 3);
+        volume += a.dot(b.cross(c));
+    }
+    if (volume >= 0) return { positions, indices };
+
+    return { positions, indices: indices.map((_, i) => indices[i % 3 === 0 ? i : i % 3 === 1 ? i + 1 : i - 1]) };
 };
 
 /**

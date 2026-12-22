@@ -1,12 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { scanIds, scans } from '../../../design/scans';
+import { type ScanId, scanIds, scans } from '../../../design/scans';
 import { SeededRandom } from '../../../shared/random';
+import type { Vec3 } from '../../../types/geometry';
 import { MeshBatcher } from '../../MeshBatcher';
 import { decodeScan, encodeScan, scanBounds, scanOf, scanSolid } from '../scans';
-import { drawScan, type ScanVision, scanVisionOf } from '../scanVisions';
+import { drawScan, type ScanVision, scanVisionOf, visionReach } from '../scanVisions';
 
 const triangles = (mesh: MeshBatcher): number =>
     mesh.entries().reduce((sum, { positions }) => sum + positions.length / 9, 0);
+
+const boundsOfMesh = (mesh: MeshBatcher): [Vec3, Vec3] => {
+    const min: Vec3 = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY];
+    const max: Vec3 = [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY];
+    for (const { positions } of mesh.entries())
+        for (let i = 0; i < positions.length; i++) {
+            min[i % 3] = Math.min(min[i % 3], positions[i]);
+            max[i % 3] = Math.max(max[i % 3], positions[i]);
+        }
+    return [min, max];
+};
 
 describe('scanned sculptures', () => {
     it('keeps a scan whole through its file', () => {
@@ -76,6 +88,44 @@ describe('scanned sculptures', () => {
             expect(triangles(mesh), vision.kind).toBeGreaterThan(500);
             expect(triangles(mesh), vision.kind).toBeLessThan(60_000);
         }
+    });
+
+    it('draws every way the dream sees an animal', () => {
+        const visions: ScanVision[] = [
+            { kind: 'morphed', into: 'glycon', amount: 0.5 },
+            { kind: 'evolved', seed: 1 },
+            { kind: 'mirrored', cut: 0.5 },
+            { kind: 'stilted', stretch: 4 },
+            { kind: 'echoed', count: 4 },
+            { kind: 'unhewn', freed: 0.55, seed: 1 },
+        ];
+        for (const vision of visions) {
+            const mesh = new MeshBatcher([0, 0], 0.5);
+            drawScan(mesh, 'mossStone', 'khmerLion', vision);
+            expect(triangles(mesh), vision.kind).toBeGreaterThan(500);
+            expect(triangles(mesh), vision.kind).toBeLessThan(20_000);
+
+            const [min, max] = boundsOfMesh(mesh);
+            const [across, up, along] = visionReach('khmerLion', vision);
+            const [, own] = scanBounds('khmerLion');
+            const slack = 1.12;
+            expect(max[1], vision.kind).toBeLessThan(own[1] * up * slack);
+            expect(Math.max(-min[0], max[0]), vision.kind).toBeLessThan(own[0] * across * slack);
+            expect(Math.max(-min[2], max[2]), vision.kind).toBeLessThan(own[2] * along * slack);
+        }
+    });
+
+    it('puts animals alone on stilts, back to back or half in the rock', () => {
+        const random = new SeededRandom(9);
+        const kindsOf = (id: ScanId) =>
+            new Set(Array.from({ length: 600 }, () => scanVisionOf(random, id, 1)).map(({ kind }) => kind));
+        const ofAnimals = ['mirrored', 'stilted', 'echoed', 'unhewn'] as const;
+        for (const kind of ofAnimals) {
+            expect(kindsOf('khmerLion')).toContain(kind);
+            expect(kindsOf('mars')).not.toContain(kind);
+        }
+        // Lying down, it has no legs to stand on.
+        expect(kindsOf('restingGoat')).not.toContain('stilted');
     });
 
     it('keeps scans whole where the world is plausible, and dreams most of them where it frays', () => {

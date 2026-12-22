@@ -1234,6 +1234,15 @@ const animalAudience = (context: ChunkContext, random: SeededRandom): boolean =>
     return true;
 };
 
+/** A row of statues in which one animal turns, step by step, into another, or back into the rock it was cut from. */
+const metamorphosis = (context: ChunkContext, random: SeededRandom): boolean => {
+    for (let attempt = 0; attempt < 4; attempt++) {
+        const piece = pieceOf(context, random, 'metamorphosis', headroom(context));
+        if (piece && placePiece(context, random, piece, { clearance: 0.7, margin: 0.3 })) return true;
+    }
+    return false;
+};
+
 /** A beast buried to the back in the floor, the ridge of its spine and its head breaking the ground. */
 const beastInFloor = (context: ChunkContext, random: SeededRandom): boolean => {
     const room = headroom(context);
@@ -1607,7 +1616,7 @@ const stackedAnimals = (context: ChunkContext, random: SeededRandom): boolean =>
         addAnimal(
             context,
             { position: [0, 0], turns: 0 },
-            { species: base, pose: 'standing', material, scale: baseScale },
+            { species: base, pose: 'standing', material, modelled: true, scale: baseScale },
         );
         for (const tier of stack.slice(1))
             context.withFrame({ position: [0, tier.z], turns: 0, elevation: tier.y, pose: { scale: tier.scale } }, () =>
@@ -1715,6 +1724,7 @@ const oddities = {
     chimera: { weight: (context) => (headroom(context) > 2 ? 1.4 : 0), place: chimera },
     wrongScaleAnimal: { weight: () => 1.1, place: wrongScaleAnimal },
     animalAudience: { weight: unlessCrowded((context) => (headroom(context) > 1.6 ? 1 : 0)), place: animalAudience },
+    metamorphosis: { weight: unlessCrowded((context) => (headroom(context) > 1.8 ? 1.4 : 0)), place: metamorphosis },
     beastInFloor: {
         weight: (context) => (context.isOutdoor ? 1.6 : headroom(context) > 2.4 ? 1 : 0),
         place: beastInFloor,
@@ -1769,6 +1779,7 @@ export const oddityTones = {
     chimera: 'dreadful',
     wrongScaleAnimal: 'wondrous',
     animalAudience: 'wondrous',
+    metamorphosis: 'wondrous',
     beastInFloor: 'dreadful',
     throughTheWall: 'dreadful',
     drownedAnimals: 'sombre',

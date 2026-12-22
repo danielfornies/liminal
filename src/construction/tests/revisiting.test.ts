@@ -1,4 +1,5 @@
 import type { ChunkCoordinates } from '../../types/world';
+import * as loadedScans from '../sculpt/scans';
 import { chunkFingerprint } from './fingerprint';
 
 /**
@@ -9,6 +10,8 @@ import { chunkFingerprint } from './fingerprint';
 /** A fresh copy of everything a world is built by, as on a new page load: no rules worked out yet. */
 const freshModules = async () => {
     vi.resetModules();
+    // Files, not rules: the scans stay loaded, since a room that draws one does not build without them.
+    vi.doMock('../sculpt/scans', () => loadedScans);
     const [{ WorldLayout }, { parseSave, emptySave }, { journeyPlan }, { assembleChunk }] = await Promise.all([
         import('../../world/WorldLayout'),
         import('../../world/worldSave'),

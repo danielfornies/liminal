@@ -1,10 +1,13 @@
+import { type Scan, type ScanId, scanIds, scans } from '../../design/scans';
 import type { MaterialKey } from '../../materials/materialCatalog';
-import type { SeededRandom } from '../../shared/random';
+import { hash, SeededRandom } from '../../shared/random';
 import type { PropPlacement, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addFloorBreach } from '../elements/breach';
 import type { MeshBatcher } from '../MeshBatcher';
 import { type Decay, decayKinds, drawDecayed } from '../sculpt/degenerate';
+import { scanBounds } from '../sculpt/scans';
+import { drawScan, type ScanVision, scanVisionOf, visionReach } from '../sculpt/scanVisions';
 import {
     capsule,
     clipped,
@@ -1862,9 +1865,56 @@ export const pickAnimal = (
     return { species, pose: random.pick(animalPoses[species]) };
 };
 
+/** How often a plain modelled animal gives way to a scanned sculpture of its kind. */
+const scannedShare = 0.7;
+
+/** How far past the modelled animal's own reach a scan in its place may stand, and how much shorter it may be. */
+const [scanOverhang, scanShortest] = [1.15, 0.7];
+
+/**
+ * A scanned sculpture of `species` in `pose` to stand where the modelled one would, no taller and hardly wider; or
+ * none. Drawn from a stream of its own seeded by where it stands, so the room's own stream is left alone.
+ */
+const scanInPlaceOf = (
+    context: ChunkContext,
+    species: AnimalSpecies,
+    pose: AnimalPose,
+): { id: ScanId; scale: number; vision: ScanVision } | undefined => {
+    const { worldSeed, coordinates } = context.info;
+    const [x, , z] = context.mesh.toChunk([0, 0, 0]);
+    const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, 'scanned animal', x * 977, z * 131));
+    if (!random.chance(scannedShare)) return undefined;
+
+    const fitting = scanIds.filter((id) => {
+        const { carves }: Scan = scans[id];
+        return carves?.species === species && carves.poses.includes(pose);
+    });
+    if (!fitting.length) return undefined;
+
+    const id = random.pick(fitting);
+    const { half, height, length } = animalExtent(species, pose);
+    const [min, max] = scanBounds(id);
+    /** How big the scan may stand here seen as `vision`, where that is no less than a fair share of the animal's height. */
+    const scaleAs = (vision: ScanVision): number | undefined => {
+        const [across, up, along] = visionReach(id, vision);
+        const scale = Math.min(
+            height / (max[1] * up),
+            (half[0] * scanOverhang) / (max[0] * across),
+            (length * scanOverhang) / ((max[2] - min[2]) * along),
+        );
+        return scale * max[1] * up >= height * scanShortest ? scale : undefined;
+    };
+    for (const vision of [scanVisionOf(random, id, context.fraying), { kind: 'whole' } as const]) {
+        const scale = scaleAs(vision);
+        if (scale !== undefined) return { id, scale, vision };
+    }
+    return undefined;
+};
+
 /**
  * An animal on a plain plinth that fits it, life size unless its placement scales it, with a collider
- * round its body. `plinthHeight` 0 stands it straight on the floor.
+ * round its body. `plinthHeight` 0 stands it straight on the floor. A plain one may be a sculpture scanned in a
+ * museum instead (`design/scans.ts`).
  */
 export const addAnimal = (
     context: ChunkContext,
@@ -1887,12 +1937,15 @@ export const addAnimal = (
         cut?: number;
         /** A human head in place of its own: a sphinx, a winged bull, a ram-bodied man. */
         humanHead?: boolean;
+        /** Keeps the animal modelled here, never a scan on a base of its own: one in the air, or carrying another. */
+        modelled?: boolean;
     },
 ): void => {
     const scale = options.scale ?? 1;
     const style = options.humanHead ? 'headless' : (options.style ?? 'natural');
     const { half, zRange, height } = animalExtent(options.species, options.pose, style);
     const middle = (zRange[0] + zRange[1]) / 2;
+    const plain = style === 'natural' && !options.decay && !options.sunk && options.cut === undefined;
     // A big carving is already a great many triangles: the dream does not take it apart a second time.
     context.withFrame({ ...placement, decay: placement.decay ?? (scale > 1.6 ? 'whole' : undefined) }, () => {
         const { mesh, random } = context;
@@ -1926,6 +1979,14 @@ export const addAnimal = (
         mesh.withFrame(
             { position: [0, 0], turns: 0, pose: { scale, ...pose } },
             () => {
+                const scanned =
+                    plain && !options.modelled ? scanInPlaceOf(context, options.species, options.pose) : undefined;
+                if (scanned) {
+                    mesh.withFrame({ position: [0, middle], turns: 0, pose: { scale: scanned.scale } }, () =>
+                        drawScan(mesh, options.material, scanned.id, scanned.vision),
+                    );
+                    return;
+                }
                 drawAnimal(mesh, options.species, options.pose, options.material, style, options.decay, options.cut);
                 if (!options.humanHead) return;
                 const { head } = anatomyOf(options.species, options.pose, style);

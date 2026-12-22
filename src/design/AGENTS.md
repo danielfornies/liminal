@@ -321,6 +321,7 @@ room of a dead end:
   - a beast life size where no beast belongs, such as a horse in an office or a bull in a pool hall;
   - a procession nose to tail, a herd, or an audience of animals turned to a painting;
   - a small animal as big as a car, or a whole ark of them the size of mice;
+  - a row in which one beast turns, statue by statue, into another, or back into raw rock;
   - a sphinx or a winged bull, a beast buried to its back in the floor, or one under a dust sheet;
   - water animals adrift in a pool, birds hung turning from the ceiling, animals stacked on one another's
     backs, someone kneeling by a dog lying down;
@@ -457,14 +458,23 @@ with `decay: 'whole'`.
 
 ### Scanned sculptures
 
-Some of the art is real sculpture scanned in museums: Mars and Mercury, Hermes fastening his sandal, a
-sleeping Hermaphroditus, a skeletal *transi*, busts of Napoleon and double herms of philosophers.
+Some of the art is real sculpture. Most is scanned in museums: Mars and Mercury, Hermes fastening his sandal, a
+sleeping Hermaphroditus, a skeletal *transi*, busts of Napoleon and double herms of philosophers. Beasts stand
+among them: Jacquemart's rhinoceros, a Khmer lion, the Townley greyhounds, a polar bear over a seal, Glycon the
+snake god, a siren and four kinds of sphinx. A few animals are modelled as sculpture instead.
 `scans.ts` lists each, with where it is held, what it shows (`ScanKind`) and how tall it stands.
 
 - **Where they stand.** `addStatue` stands a scan of a fitting kind in place of a plain carved figure about
   three times in five, as tall as the figure would be. A seated pose may take a seated scan. In
   `artworks.ts`, most busts are scans, and seated figures, groups and sleepers lying on low blocks come up
-  among the small pieces.
+  among the small pieces, and animals among the small and the large.
+- **Animals in place of modelled ones.** A plain animal from `addAnimal` gives way to a scan of its species in
+  its pose about seven times in ten (`carves` in `scans.ts`), where the scan fits the room it would have taken.
+  One in the air or carrying another stays as modelled (`modelled`).
+- **Animals at large.** `letBeastIn` (`dressing.ts`) stands an animal straight on the ground in many rooms of the
+  forest, the meadow, the waste ground, the desert, the canyons, the caves, the cemetery and the abandoned park.
+  Each zone has its odds in `beastOdds`. They are carved in moss, weathered stone and old bronze, and in white
+  stone in the meadow. Where trees or rock stand close, a smaller one stands among them.
 - **How the dream sees them** (`scanVisionOf` in `construction/sculpt/scanVisions.ts`). Where the wing is
   plausible a scan is nearly always whole; the further it frays, the more often it is dreamt, and the
   stranger the ways weigh. It may be:
@@ -472,13 +482,20 @@ sleeping Hermaphroditus, a skeletal *transi*, busts of Napoleon and double herms
   - morphed partway into another scan of its kind;
   - blended with another, melted into one;
   - broken and glued to the top of another, turned and tipped, a crust of glue round the seam;
-  - evolved, buds of its own head sprouting from its shoulders.
+  - evolved, buds of its own head sprouting from its shoulders;
+  - and an animal alone: `mirrored`, two foreparts grown together back to back; `stilted`, its legs drawn out up
+    to four times as long; `echoed`, caught in several moments of one movement, melted into one; or `unhewn`,
+    half of it still in the rough block.
 
-  Whole scans may still come apart as any prop does (see above).
-- **Adding one.** Add its entry to `scans.ts` from a page on Three D Scans, then run
+  Whole scans may still come apart as any prop does (see above). A scan with parts too thin for its distance
+  field, such as a crab's legs, is marked `slight` and stays whole.
+- **A row of them changing.** The `metamorphosis` piece and oddity stand four or five statues nose to tail, each a
+  step further on: one beast turning into another, or worn back into the rock it was cut from.
+- **Adding one.** Add its entry to `scans.ts` from a page on Three D Scans or Poly Haven, then run
   `node scripts/scans/import.ts --look <id>`. Set `upright` until its look stands it on its feet facing
-  front, and run `node scripts/scans/import.ts <id>` to write its file. Take only works long in the public
-  domain.
+  front, and run `node scripts/scans/import.ts <id>` to write its file. Give an animal its `legs`, if it
+  stands clear on them. Take only works long in the public domain, or models under CC0. Every scan is fetched before
+  the first room is built, at 80 to 200 KB each, so take one only for something no other shows.
 
 ## Winding stretches
 

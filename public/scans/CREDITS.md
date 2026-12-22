@@ -1,8 +1,9 @@
 # Scanned sculptures
 
-Every scan here is from Three D Scans (https://threedscans.com), an archive of free scans of museum
-sculpture begun by Oliver Laric, who claims no copyright in them; the works themselves are in the public
-domain. `scripts/scans/import.ts` stands each upright, simplifies it and measures its distance field.
+These are free to use, from two archives. Those with a page on Three D Scans (https://threedscans.com), an
+archive of free scans begun by Oliver Laric, are scans he claims no copyright in, of works in the public
+domain. Those with a page on Poly Haven (https://polyhaven.com) are models given to the public domain under
+CC0. `scripts/scans/import.ts` stands each upright, simplifies it and measures its distance field.
 
 | File | Work | By | Held by | Source |
 | --- | --- | --- | --- | --- |
@@ -36,3 +37,31 @@ domain. `scripts/scans/import.ts` stands each upright, simplifies it and measure
 | `thucydidesHerodotus.scan` | Double Herm of Thucydides and Herodotus | Unknown, Roman | Institut für Klassische Archäologie, Vienna | https://threedscans.com/institut-fur-klassische-archaologie/thucydides-and-herodotus/ |
 | `baptist.scan` | Head of John the Baptist on a Dish | Unknown, 1430 | Bode Museum, Berlin | https://threedscans.com/bode-museum/haupt-johannes-des-taufers-in-einer-schussel/ |
 | `goethe.scan` | Life Mask of Goethe | Karl Gottlieb Weißer, 1807 | Three D Scans | https://threedscans.com/lifemask/goethe-lifemask/ |
+| `packHounds.scan` | Two Pack Hounds on the Leash | Georges Lucien Vacossin, 1911 | Dépôt des sculptures de la Ville de Paris | https://threedscans.com/depot-des-sculptures-de-la-ville-de-paris/deuxchiensdemeutealattache/ |
+| `desertDrama.scan` | Drama in the Desert | Georges Gardet, 1887 | Dépôt des sculptures de la Ville de Paris | https://threedscans.com/depot-des-sculptures-de-la-ville-de-paris/drameaudesert/ |
+| `panther.scan` | Panther | Unknown, 19th century | Dépôt des sculptures de la Ville de Paris | https://threedscans.com/depot-des-sculptures-de-la-ville-de-paris/panther/ |
+| `rhinoceros.scan` | Rhinoceros | Henri-Alfred Jacquemart, 1878 | Dépôt des sculptures de la Ville de Paris | https://threedscans.com/depot-des-sculptures-de-la-ville-de-paris/rhino/ |
+| `restingGoat.scan` | Statue of a Resting Goat | Unknown, 3rd century BC | Fondazione Torlonia | https://threedscans.com/fondazione-torlonia/statue-of-resting-goat/ |
+| `seatedLion.scan` | Seated Lion | Unknown, Medieval | The Collection, Lincoln | https://threedscans.com/lincoln/leon/ |
+| `khmerLion.scan` | Lion of Preah Khan | Unknown, 12th–13th century | Musée Guimet, Paris | https://threedscans.com/uncategorized/lion/ |
+| `stridingEagle.scan` | Striding Eagle | Unknown, 16th century | Saint Louis Art Museum | https://threedscans.com/saint-louis-art-museum/striding-eagle/ |
+| `townleyGreyhounds.scan` | The Townley Greyhounds | Unknown, 1st–2nd century | The British Museum | https://threedscans.com/uncategorized/the-townley-greyhounds/ |
+| `polarBear.scan` | Polar Bear and Seal | Otto Jarl, 1902 | Pezzlpark, Vienna | https://threedscans.com/vienna/eisbaer_und_seehund/ |
+| `centaur.scan` | Centaur | Unknown, 1st century | Villa Poppaea, Oplontis | https://threedscans.com/uncategorized/centaur/ |
+| `glycon.scan` | Glycon | Unknown, 2nd century | National History and Archeology Museum, Constanța | https://threedscans.com/uncategorized/glycon/ |
+| `colchesterSphinx.scan` | Colchester Sphinx | Unknown, 1st century | Colchester Castle Museum | https://threedscans.com/uncategorized/colchester-sphinx/ |
+| `griffinSphinx.scan` | Seated Sphinx with Griffin Head | Unknown, 1st–2nd century | Three D Scans | https://threedscans.com/uncategorized/seated-sphinx-with-griffin-head/ |
+| `fourHeadedSphinx.scan` | Four-headed Sphinx | Unknown, 2nd century | Kunsthistorisches Museum Wien | https://threedscans.com/kunsthistorisches-museum-wien/four-headed-sphinx/ |
+| `gardenSphinx.scan` | Sphinx | Unknown, 18th century | Hohenbergstraße, Vienna | https://threedscans.com/vienna/sphinx_3/ |
+| `siren.scan` | Siren | Unknown, 4th century | National Archaeological Museum, Athens | https://threedscans.com/uncategorized/siren/ |
+| `ulyssesRam.scan` | Ulysses Escaping from Polyphemus | Unknown, 2nd century | Doria Pamphilj Gallery, Rome | https://threedscans.com/doria-pamphili-gallery/ulysses-escaping-from-polyphemus-the-cyclops/ |
+| `ghostCrab.scan` | Ghost Crab | Unknown, scanned 2016 | Three D Scans | https://threedscans.com/crab/ghost-crab/ |
+| `rearingHorse.scan` | Horse Statue | Rico Cilliers, 21st century | Poly Haven | https://polyhaven.com/a/horse_statue_01 |
+| `maneHorse.scan` | Horse Head | Tina, 21st century | Poly Haven | https://polyhaven.com/a/horse_head |
+| `maneLion.scan` | Lion Head | Tina, 21st century | Poly Haven | https://polyhaven.com/a/lion_head |
+| `hornedBull.scan` | Bull Head | Tina, 21st century | Poly Haven | https://polyhaven.com/a/bull_head |
+| `concreteCat.scan` | Concrete Cat Statue | Riley Queen, 21st century | Poly Haven | https://polyhaven.com/a/concrete_cat_statue |
+| `carvedElephant.scan` | Carved Wooden Elephant | Greg Zaal, 21st century | Poly Haven | https://polyhaven.com/a/carved_wooden_elephant |
+| `bronzeWhale.scan` | Bronze Whale Statue | Tina, 21st century | Poly Haven | https://polyhaven.com/a/bronze_whale_statue |
+| `bronzeShark.scan` | Bronze Shark Statue | Tina, 21st century | Poly Haven | https://polyhaven.com/a/bronze_shark_statue |
+| `bronzeRay.scan` | Bronze Ray Statue | Tina, 21st century | Poly Haven | https://polyhaven.com/a/bronze_ray_statue |

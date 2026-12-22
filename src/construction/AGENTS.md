@@ -33,7 +33,9 @@ directory holds the pieces it is made from.
 **Scans load before any chunk is built.** What a room draws depends on the scanned sculptures in
 `public/scans/` (`sculpt/scans.ts`). The page and each worker fetch them first, and the tests read them from
 disk (`scripts/tests/loadScans.ts`). Building without them throws. A scan is drawn whole from its own
-surface (`MeshBatcher.scan`), and dreamt from its distance field like any sculpted solid.
+surface (`MeshBatcher.scan`), and dreamt from its distance field like any sculpted solid. Its file is unpacked
+only when first drawn. A dreamt animal is meshed by how much surface it has (`cellOf` in `sculpt/scanVisions.ts`),
+and no finer than detail 1, so it comes to 20,000 triangles or so at most.
 
 ## Rules for building
 

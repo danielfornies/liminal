@@ -1,18 +1,25 @@
+import type { AnimalPose, AnimalSpecies } from '../construction/props/animals';
 import { typedKeys } from '../shared/objects';
-import type { Vec3 } from '../types/geometry';
+import type { Vec2, Vec3 } from '../types/geometry';
 
 /**
- * Sculptures scanned in museums, which galleries, halls and gardens set on plinths among the ones the game
- * models itself. Every scan comes from Three D Scans (https://threedscans.com), whose maker claims no
- * copyright in them, of works long in the public domain. `scripts/scans/import.ts` turns each into a file
- * in `public/scans/`, and `construction/sculpt/scans.ts` loads and draws them.
+ * Sculptures scanned in museums, or modelled as sculpture, which galleries, halls, gardens and the open country
+ * set about among the ones the game models itself. They come from two places:
+ *
+ * - Three D Scans (https://threedscans.com), whose maker claims no copyright in its scans, of works long in the
+ *   public domain;
+ * - Poly Haven (https://polyhaven.com), whose models are given to the public domain under CC0.
+ *
+ * `scripts/scans/import.ts` turns each into a file in `public/scans/`, and `construction/sculpt/scans.ts` loads
+ * and draws them.
  */
 
 /**
  * What a scan shows, which decides where it may stand: a figure `standing`, one `seated` or crouching, a
- * `group` of figures, a figure `reclining` along the floor, a `bust` or a `head` on a plinth.
+ * `group` of figures, a figure `reclining` along the floor, a `bust` or a `head` on a plinth, an `animal` or a
+ * beast of legend, or an `animalHead` on a plinth.
  */
-export type ScanKind = 'standing' | 'seated' | 'group' | 'reclining' | 'bust' | 'head';
+export type ScanKind = 'standing' | 'seated' | 'group' | 'reclining' | 'bust' | 'head' | 'animal' | 'animalHead';
 
 export type Scan = {
     title: string;
@@ -20,7 +27,7 @@ export type Scan = {
     artist?: string;
     made: string;
     museum: string;
-    /** The scan's page on Three D Scans, and the archive of its mesh. */
+    /** The page it is given away on, and the archive of its mesh. */
     page: string;
     archive: string;
     kind: ScanKind;
@@ -28,11 +35,20 @@ export type Scan = {
     height: number;
     /** Turns, in radians about x, y and z in that order, that stand it upright facing +z from how it was scanned. */
     upright?: Vec3;
+    /** Between which heights it stands on its legs alone, for the dream to draw them out. */
+    legs?: Vec2;
+    /** Whether parts of it are too thin for its distance field to hold, so that the dream leaves it whole. */
+    slight?: true;
+    /** The carved animal it may stand in for (`construction/props/animals.ts`). */
+    carves?: { species: AnimalSpecies; poses: readonly AnimalPose[] };
     /** Its triangles where it is drawn finest, at the default quality. */
     triangles: number;
 };
 
 const page = (path: string): string => `https://threedscans.com/${path}/`;
+const polyHavenPage = (id: string): string => `https://polyhaven.com/a/${id}`;
+const polyHavenArchive = (id: string, resolution: '4k' | '8k'): string =>
+    `https://dl.polyhaven.org/file/ph-assets/Models/gltf/${resolution}/${id}/${id}_${resolution}.gltf`;
 const archive = (path: string): string => `https://threedscans.com/wp-content/uploads/${path}`;
 
 export const scans = {
@@ -375,6 +391,344 @@ export const scans = {
         kind: 'head',
         height: 0.25,
         triangles: 7000,
+    },
+    packHounds: {
+        title: 'Two Pack Hounds on the Leash',
+        artist: 'Georges Lucien Vacossin',
+        made: '1911',
+        museum: 'Dépôt des sculptures de la Ville de Paris',
+        page: page('depot-des-sculptures-de-la-ville-de-paris/deuxchiensdemeutealattache'),
+        archive: archive('2016/10/Georges-Lucien-Vacossin.OBJ.zip'),
+        kind: 'animal',
+        height: 1.0,
+        upright: [0, -Math.PI / 2, 0],
+        legs: [0.13, 0.42],
+        carves: { species: 'dog', poses: ['standing'] },
+        triangles: 12000,
+    },
+    desertDrama: {
+        title: 'Drama in the Desert',
+        artist: 'Georges Gardet',
+        made: '1887',
+        museum: 'Dépôt des sculptures de la Ville de Paris',
+        page: page('depot-des-sculptures-de-la-ville-de-paris/drameaudesert'),
+        archive: archive('2016/10/Georges-Gardet.OBJ.zip'),
+        kind: 'animal',
+        height: 1.0,
+        upright: [Math.PI, -Math.PI / 2, 0],
+        triangles: 12000,
+    },
+    panther: {
+        title: 'Panther',
+        made: '19th century',
+        museum: 'Dépôt des sculptures de la Ville de Paris',
+        page: page('depot-des-sculptures-de-la-ville-de-paris/panther'),
+        archive: archive('2016/10/P.stl.zip'),
+        kind: 'animal',
+        height: 0.9,
+        upright: [-Math.PI / 2, Math.PI / 2, 0],
+        legs: [0.1, 0.34],
+        carves: { species: 'cat', poses: ['standing'] },
+        triangles: 10000,
+    },
+    rhinoceros: {
+        title: 'Rhinoceros',
+        artist: 'Henri-Alfred Jacquemart',
+        made: '1878',
+        museum: 'Dépôt des sculptures de la Ville de Paris',
+        page: page('depot-des-sculptures-de-la-ville-de-paris/rhino'),
+        archive: archive('2016/10/Alfred-Jacquemart.OBJ.zip'),
+        kind: 'animal',
+        height: 1.7,
+        upright: [Math.PI / 2, Math.PI, 0],
+        legs: [0.5, 0.8],
+        triangles: 12000,
+    },
+    restingGoat: {
+        title: 'Statue of a Resting Goat',
+        made: '3rd century BC',
+        museum: 'Fondazione Torlonia',
+        page: page('fondazione-torlonia/statue-of-resting-goat'),
+        archive: archive('2022/01/GOAT.obj.zip'),
+        kind: 'animal',
+        height: 0.95,
+        upright: [0, Math.PI / 2, 0],
+        carves: { species: 'ram', poses: ['lying'] },
+        triangles: 10000,
+    },
+    seatedLion: {
+        title: 'Seated Lion',
+        made: 'Medieval',
+        museum: 'The Collection, Lincoln',
+        page: page('lincoln/leon'),
+        archive: archive('2016/02/Lion.stl.zip'),
+        kind: 'animal',
+        height: 1.1,
+        upright: [Math.PI / 2, -Math.PI / 2, 0],
+        carves: { species: 'lion', poses: ['sitting'] },
+        triangles: 8000,
+    },
+    khmerLion: {
+        title: 'Lion of Preah Khan',
+        made: '12th–13th century',
+        museum: 'Musée Guimet, Paris',
+        page: page('uncategorized/lion'),
+        archive: archive('2016/10/Bayon-Lion.OBJ.zip'),
+        kind: 'animal',
+        height: 1.3,
+        upright: [Math.PI, 0, 0],
+        legs: [0.16, 0.5],
+        carves: { species: 'lion', poses: ['sitting', 'standing'] },
+        triangles: 10000,
+    },
+    stridingEagle: {
+        title: 'Striding Eagle',
+        made: '16th century',
+        museum: 'Saint Louis Art Museum',
+        page: page('saint-louis-art-museum/striding-eagle'),
+        archive: archive('2019/02/Eagle_custom_Normals.obj.zip'),
+        kind: 'animal',
+        height: 0.8,
+        upright: [0, -Math.PI / 2, 0],
+        legs: [0.08, 0.24],
+        triangles: 10000,
+    },
+    townleyGreyhounds: {
+        title: 'The Townley Greyhounds',
+        made: '1st–2nd century',
+        museum: 'The British Museum',
+        page: page('uncategorized/the-townley-greyhounds'),
+        archive: archive('2020/02/Townley-Greyhounds.OBJ.zip'),
+        kind: 'animal',
+        height: 0.7,
+        upright: [-Math.PI / 2, Math.PI / 2, 0],
+        carves: { species: 'dog', poses: ['sitting'] },
+        triangles: 12000,
+    },
+    polarBear: {
+        title: 'Polar Bear and Seal',
+        artist: 'Otto Jarl',
+        made: '1902',
+        museum: 'Pezzlpark, Vienna',
+        page: page('vienna/eisbaer_und_seehund'),
+        archive: archive('2016/02/Eisbar.stl.zip'),
+        kind: 'animal',
+        height: 1.2,
+        upright: [-Math.PI / 2, 0, 0],
+        carves: { species: 'bear', poses: ['standing', 'sitting'] },
+        triangles: 12000,
+    },
+    centaur: {
+        title: 'Centaur',
+        made: '1st century',
+        museum: 'Villa Poppaea, Oplontis',
+        page: page('uncategorized/centaur'),
+        archive: archive('2025/10/Centaur.stl.zip'),
+        kind: 'animal',
+        height: 1.6,
+        upright: [0, Math.PI, 0],
+        triangles: 13000,
+    },
+    glycon: {
+        title: 'Glycon',
+        made: '2nd century',
+        museum: 'National History and Archeology Museum, Constanța',
+        page: page('uncategorized/glycon'),
+        archive: archive('2023/02/Glykon.obj.zip'),
+        kind: 'animal',
+        height: 0.9,
+        upright: [0, Math.PI, 0],
+        carves: { species: 'snake', poses: ['curled', 'rearing'] },
+        triangles: 12000,
+    },
+    colchesterSphinx: {
+        title: 'Colchester Sphinx',
+        made: '1st century',
+        museum: 'Colchester Castle Museum',
+        page: page('uncategorized/colchester-sphinx'),
+        archive: archive('2025/10/Colchester-Sphinx.stl.zip'),
+        kind: 'animal',
+        height: 1.1,
+        upright: [0, Math.PI, 0],
+        triangles: 12000,
+    },
+    griffinSphinx: {
+        title: 'Seated Sphinx with Griffin Head',
+        made: '1st–2nd century',
+        museum: 'Three D Scans',
+        page: page('uncategorized/seated-sphinx-with-griffin-head'),
+        archive: archive('2025/10/Seated-Sphinx-with-Griffin-Head.stl.zip'),
+        kind: 'animal',
+        height: 1.1,
+        upright: [0, Math.PI, 0],
+        triangles: 12000,
+    },
+    fourHeadedSphinx: {
+        title: 'Four-headed Sphinx',
+        made: '2nd century',
+        museum: 'Kunsthistorisches Museum Wien',
+        page: page('kunsthistorisches-museum-wien/four-headed-sphinx'),
+        archive: archive('2025/10/4headed.stl.zip'),
+        kind: 'animal',
+        height: 1.0,
+        upright: [0, Math.PI, 0],
+        triangles: 12000,
+    },
+    gardenSphinx: {
+        title: 'Sphinx',
+        made: '18th century',
+        museum: 'Hohenbergstraße, Vienna',
+        page: page('vienna/sphinx_3'),
+        archive: archive('2016/04/Sphinx_3.stl.zip'),
+        kind: 'animal',
+        height: 1.5,
+        upright: [-Math.PI / 2, -Math.PI / 2, 0],
+        triangles: 12000,
+    },
+    siren: {
+        title: 'Siren',
+        made: '4th century',
+        museum: 'National Archaeological Museum, Athens',
+        page: page('uncategorized/siren'),
+        archive: archive('2025/10/Siren-1.stl.zip'),
+        kind: 'animal',
+        height: 1.3,
+        upright: [0, Math.PI, 0],
+        legs: [0.17, 0.42],
+        triangles: 12000,
+    },
+    ulyssesRam: {
+        title: 'Ulysses Escaping from Polyphemus',
+        made: '2nd century',
+        museum: 'Doria Pamphilj Gallery, Rome',
+        page: page('doria-pamphili-gallery/ulysses-escaping-from-polyphemus-the-cyclops'),
+        archive: archive('2020/04/sheep_version_06.stl.zip'),
+        kind: 'animal',
+        height: 1.0,
+        upright: [-Math.PI / 2, 0, 0],
+        legs: [0.09, 0.28],
+        carves: { species: 'ram', poses: ['standing'] },
+        triangles: 12000,
+    },
+    ghostCrab: {
+        title: 'Ghost Crab',
+        made: 'scanned 2016',
+        museum: 'Three D Scans',
+        page: page('crab/ghost-crab'),
+        archive: archive('2016/04/Ghost_Crab.stl.zip'),
+        kind: 'animal',
+        height: 0.4,
+        upright: [0, Math.PI, 0],
+        slight: true,
+        triangles: 9000,
+    },
+    rearingHorse: {
+        title: 'Horse Statue',
+        artist: 'Rico Cilliers',
+        made: '21st century',
+        museum: 'Poly Haven',
+        page: polyHavenPage('horse_statue_01'),
+        archive: polyHavenArchive('horse_statue_01', '8k'),
+        kind: 'animal',
+        height: 1.9,
+        upright: [0, Math.PI / 2, 0],
+        carves: { species: 'horse', poses: ['rearing'] },
+        triangles: 9000,
+    },
+    maneHorse: {
+        title: 'Horse Head',
+        artist: 'Tina',
+        made: '21st century',
+        museum: 'Poly Haven',
+        page: polyHavenPage('horse_head'),
+        archive: polyHavenArchive('horse_head', '8k'),
+        kind: 'animalHead',
+        height: 0.7,
+        triangles: 9000,
+    },
+    maneLion: {
+        title: 'Lion Head',
+        artist: 'Tina',
+        made: '21st century',
+        museum: 'Poly Haven',
+        page: polyHavenPage('lion_head'),
+        archive: polyHavenArchive('lion_head', '8k'),
+        kind: 'animalHead',
+        height: 0.7,
+        triangles: 9000,
+    },
+    hornedBull: {
+        title: 'Bull Head',
+        artist: 'Tina',
+        made: '21st century',
+        museum: 'Poly Haven',
+        page: polyHavenPage('bull_head'),
+        archive: polyHavenArchive('bull_head', '8k'),
+        kind: 'animalHead',
+        height: 0.65,
+        triangles: 9000,
+    },
+    concreteCat: {
+        title: 'Concrete Cat Statue',
+        artist: 'Riley Queen',
+        made: '21st century',
+        museum: 'Poly Haven',
+        page: polyHavenPage('concrete_cat_statue'),
+        archive: polyHavenArchive('concrete_cat_statue', '8k'),
+        kind: 'animal',
+        height: 0.5,
+        carves: { species: 'cat', poses: ['sitting'] },
+        triangles: 9000,
+    },
+    carvedElephant: {
+        title: 'Carved Wooden Elephant',
+        artist: 'Greg Zaal',
+        made: '21st century',
+        museum: 'Poly Haven',
+        page: polyHavenPage('carved_wooden_elephant'),
+        archive: polyHavenArchive('carved_wooden_elephant', '4k'),
+        kind: 'animal',
+        height: 2,
+        upright: [0, Math.PI / 2, 0],
+        legs: [0.05, 0.75],
+        carves: { species: 'elephant', poses: ['standing', 'calling'] },
+        triangles: 9000,
+    },
+    bronzeWhale: {
+        title: 'Bronze Whale Statue',
+        artist: 'Tina',
+        made: '21st century',
+        museum: 'Poly Haven',
+        page: polyHavenPage('bronze_whale_statue'),
+        archive: polyHavenArchive('bronze_whale_statue', '4k'),
+        kind: 'animal',
+        height: 1,
+        carves: { species: 'whale', poses: ['lying', 'curled'] },
+        triangles: 9000,
+    },
+    bronzeShark: {
+        title: 'Bronze Shark Statue',
+        artist: 'Tina',
+        made: '21st century',
+        museum: 'Poly Haven',
+        page: polyHavenPage('bronze_shark_statue'),
+        archive: polyHavenArchive('bronze_shark_statue', '4k'),
+        kind: 'animal',
+        height: 1,
+        slight: true,
+        triangles: 9000,
+    },
+    bronzeRay: {
+        title: 'Bronze Ray Statue',
+        artist: 'Tina',
+        made: '21st century',
+        museum: 'Poly Haven',
+        page: polyHavenPage('bronze_ray_statue'),
+        archive: polyHavenArchive('bronze_ray_statue', '4k'),
+        kind: 'animal',
+        height: 1,
+        slight: true,
+        triangles: 9000,
     },
 } as const satisfies Record<string, Scan>;
 

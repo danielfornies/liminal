@@ -9,7 +9,16 @@ import type { Vec2 } from '../types/geometry';
 import { type FloorRegion, sides, type ZoneId } from '../types/world';
 import { regionContains } from '../world/WorldPhysics';
 import { claimFreeSpot, isSolidAt, randomTurns } from './archetypes/recipes';
-import { type ArtScale, addArtwork, addTableau, type PieceKind, pieceOf } from './artworks';
+import {
+    type ArtScale,
+    addArtwork,
+    addTableau,
+    type PieceKind,
+    pieceOf,
+    placePiece,
+    tuckedBeast,
+    wildBeast,
+} from './artworks';
 import { hangCeilingPlant } from './ceilingPlant';
 import { type FurnishingPool, furnishFreely } from './furnishings';
 import { hangings, hangOnWalls, type WallDressing } from './hangings';
@@ -512,6 +521,42 @@ const dressFurther = (context: ChunkContext): void => {
     });
     const rugRandom = stream('rug+');
     if (more.rug && rugRandom.chance(more.rug)) layRug(context, rugRandom);
+};
+
+/** Odds that a room in each kind of open country, or under the ground, has an animal in stone or bronze standing about in it. */
+const beastOdds: Partial<Record<ZoneId, number>> = {
+    forest: 0.42,
+    meadow: 0.4,
+    field: 0.34,
+    desert: 0.32,
+    canyon: 0.3,
+    cave: 0.3,
+    cemetery: 0.22,
+    ghostPark: 0.25,
+};
+
+/** What a room may already draw, in triangles, and still take an animal: well short of what a chunk may cost. */
+const roomForBeast = 62_000;
+
+/**
+ * Lets an animal of the open country into a room that has none, now and then, on a stream of its own. It goes down
+ * after the dressing and before the ground cover, so grass grows round its feet.
+ */
+export const letBeastIn = (context: ChunkContext): void => {
+    const { coordinates, worldSeed, record } = context.info;
+    const random = new SeededRandom(hash(worldSeed, coordinates.x, coordinates.z, record.variant, 'beast'));
+    if (!random.chance(beastOdds[record.zone] ?? 0) || context.mesh.layoutTriangles > roomForBeast) return;
+    if (context.sights.some(({ motif }) => motif?.kind === 'animal')) return;
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+        const piece = wildBeast(context, random);
+        if (piece && placePiece(context, random, piece, { clearance: 0.8, margin: 0.4 })) return;
+    }
+    // Where trees or rock stand too close for that, a smaller one stands among them, off the ways kept clear.
+    for (let attempt = 0; attempt < 4; attempt++) {
+        const piece = tuckedBeast(context, random);
+        if (piece && placePiece(context, random, piece, { clearance: 0.3, margin: 0.3, attempts: 120 })) return;
+    }
 };
 
 /** The furniture a zone is dressed with, if any. */

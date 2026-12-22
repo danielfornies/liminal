@@ -14,7 +14,7 @@ import { addFloorBreach } from '../elements/breach';
 import type { MeshBatcher } from '../MeshBatcher';
 import { type Decay, decayed, decayKinds, drawDecayed } from '../sculpt/degenerate';
 import { scanBounds } from '../sculpt/scans';
-import { drawScan, type ScanVision, scanVisionOf } from '../sculpt/scanVisions';
+import { drawScan, type ScanVision, scanVisionOf, visionReach } from '../sculpt/scanVisions';
 import {
     capsule,
     clipped,
@@ -278,9 +278,15 @@ export const addStatue = (
         context.addEmitter('statue', [0, (options.plinth ? (options.plinthHeight ?? 0.9) : 0) + 1.2 * scale, 0]);
     });
 
+/** The kinds of scan that lie or stand along a block fitted to them, being much longer than wide. */
+const fittedBlocks: readonly ScanKind[] = ['reclining', 'animal'];
+
+/** The kinds that are only a head, too small to murmur. */
+const headsOnly: readonly ScanKind[] = ['bust', 'head', 'animalHead'];
+
 /**
  * A sculpture scanned in a museum, `scale` times the size it is listed at, seen as `vision`: on a `plinth`
- * fitted to its footprint, or on the floor without one. A reclining figure lies on a long low block.
+ * fitted to its footprint, or on the floor without one. A reclining figure or an animal goes on a long low block.
  */
 export const addScannedSculpture = (
     context: ChunkContext,
@@ -296,9 +302,12 @@ export const addScannedSculpture = (
     context.withFrame(placement, () => {
         const { mesh } = context;
         const { scan, material, vision, scale, plinth } = options;
-        const [halfX, halfZ] = scanHalf(scan, scale);
+        const [across, up, along] = visionReach(scan, vision);
+        const [ownX, ownZ] = scanHalf(scan, scale);
+        // An echoed or mirrored animal is longer than it was carved, and its block with it.
+        const [halfX, halfZ] = scans[scan].kind === 'animal' ? [ownX * across, ownZ * along] : [ownX, ownZ];
         let top = 0;
-        if (plinth && scans[scan].kind === 'reclining') {
+        if (plinth && fittedBlocks.includes(scans[scan].kind)) {
             mesh.roundedBox(
                 plinth.material,
                 [-halfX - 0.08, 0, -halfZ - 0.08],
@@ -316,8 +325,8 @@ export const addScannedSculpture = (
         );
         const [reachX, reachZ] = plinth ? [halfX + 0.1, halfZ + 0.1] : [halfX, halfZ];
         context.addBoxCollider({ x0: -reachX, z0: -reachZ, x1: reachX, z1: reachZ });
-        if (scans[scan].kind !== 'bust' && scans[scan].kind !== 'head')
-            context.addEmitter('statue', [0, top + scanBounds(scan)[1][1] * scale * 0.7, 0]);
+        if (!headsOnly.includes(scans[scan].kind))
+            context.addEmitter('statue', [0, top + scanBounds(scan)[1][1] * up * scale * 0.7, 0]);
     });
 
 /** Half the floor a scan at `scale` covers, across and along its frame, about its origin. */

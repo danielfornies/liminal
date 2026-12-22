@@ -56,7 +56,14 @@ const swimmer = (
     addAnimal(
         context,
         { position: [x, z], turns: 0, elevation: y, pose: { yaw, pitch }, decay: 'whole' },
-        { species, pose, material, plinthHeight: 0, scale: length / animalExtent(species, pose).length },
+        {
+            species,
+            pose,
+            material,
+            modelled: true,
+            plinthHeight: 0,
+            scale: length / animalExtent(species, pose).length,
+        },
     );
 };
 

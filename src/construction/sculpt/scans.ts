@@ -173,7 +173,7 @@ export const encodeScan = ({ bounds, surface, field }: ScanSource): Uint8Array =
 /** Reads what {@link encodeScan} wrote. */
 export const decodeScan = (buffer: ArrayBuffer): ScanData => {
     const view = new DataView(buffer);
-    if (view.getUint32(0, true) !== magic) throw new Error('Not a scan');
+    if (!isScan(buffer)) throw new Error('Not a scan');
 
     const read = (offset: number, count: number) =>
         Array.from({ length: count }, (_, i) => view.getFloat32(offset + i * 4, true));
@@ -218,8 +218,11 @@ export const decodeScan = (buffer: ArrayBuffer): ScanData => {
     };
 };
 
-/** The scans loaded so far, by id. */
-const library = new Map<ScanId, ScanData>();
+/** The scans loaded so far, by id: each its file's bytes until it is first drawn, since most rooms draw few of them. */
+const library = new Map<ScanId, ArrayBuffer | ScanData>();
+
+const isScan = (buffer: ArrayBuffer): boolean =>
+    buffer.byteLength > 4 && new DataView(buffer).getUint32(0, true) === magic;
 
 /** Whether a file's bytes are gzipped. */
 const isGzipped = (bytes: Uint8Array): boolean => bytes[0] === 0x1f && bytes[1] === 0x8b;
@@ -241,7 +244,11 @@ export const loadScans = async (read: (file: string) => Promise<ArrayBuffer>): P
         scanIds.map(async (id) => {
             if (library.has(id)) return;
 
-            library.set(id, decodeScan(await gunzipped(await read(scanFile(id)))));
+            const bytes = await gunzipped(await read(scanFile(id)));
+            // Unpacked only when drawn, so a page served in a file's place is caught here, not halfway through a room.
+            if (!isScan(bytes)) throw new Error(`${scanFile(id)} is not a scan`);
+
+            library.set(id, bytes);
         }),
     );
 };
@@ -257,7 +264,11 @@ export const fetchScans = (): Promise<void> =>
 export const scanOf = (id: ScanId): ScanData => {
     const scan = library.get(id);
     if (!scan) throw new Error(`Scan ${id} is not loaded: call loadScans before building`);
-    return scan;
+    if (!(scan instanceof ArrayBuffer)) return scan;
+
+    const decoded = decodeScan(scan);
+    library.set(id, decoded);
+    return decoded;
 };
 
 /** The box a scan's surface fits in, feet at y 0. */

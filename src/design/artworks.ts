@@ -55,7 +55,7 @@ import {
 } from '../construction/props/sculptureProps';
 import type { Decay } from '../construction/sculpt/degenerate';
 import { scanBounds } from '../construction/sculpt/scans';
-import { scanVisionOf, visionSpread } from '../construction/sculpt/scanVisions';
+import { drawScan, isDreamt, type ScanVision, scanVisionOf, visionReach } from '../construction/sculpt/scanVisions';
 import type { MaterialKey } from '../materials/materialCatalog';
 import { abstractPaintingSubjects, type PaintingSubject, paintingAspect } from '../materials/textures/paintingTexture';
 import { typedKeys } from '../shared/objects';
@@ -64,7 +64,7 @@ import { expandRect, rectAround } from '../shared/rect';
 import type { Motif, Tone } from '../types/dreamer';
 import type { PropPlacement, QuarterTurns, Vec2 } from '../types/geometry';
 import { type Side, sides, type ZoneId } from '../types/world';
-import { claimFreeSpot, isSolidAt, randomTurns, turnsToward } from './archetypes/recipes';
+import { claimFreeSpot, type FreeSpotOptions, isSolidAt, randomTurns, turnsToward } from './archetypes/recipes';
 import { type ScanId, type ScanKind, scanIds, scans } from './scans';
 
 /**
@@ -106,6 +106,12 @@ const styles = {
         stone: ['sandstone', 'basalt', 'concrete', 'alabaster', 'terracotta', 'limestone'],
         metal: ['verdigris', 'bronze', 'metalRust'],
         plinth: ['sandstone', 'concrete', 'basalt'],
+    },
+    // Sculpture left out in the wild so long the ground has begun to take it back.
+    wild: {
+        stone: ['mossStone', 'mossStone', 'limestone', 'sandstone', 'basalt', 'marbleStatuary', 'alabaster'],
+        metal: ['verdigris', 'verdigris', 'bronze', 'metalRust'],
+        plinth: ['mossStone', 'limestone', 'basalt'],
     },
     dream: {
         stone: ['porcelain', 'celadon', 'plasterCast', 'marbleStatuary', 'jade', 'terracotta'],
@@ -256,24 +262,34 @@ const scansOf = (kinds: readonly ScanKind[]): ScanId[] => scanIds.filter((id) =>
 
 /**
  * A sculpture scanned in a museum, showing one of `kinds`, `sizes` times as big as it is listed at, no
- * smaller than `smallest`, on a plinth whose height is drawn from `plinths`; seen as the fraying of the wing
- * has it (`scanVisionOf`).
+ * smaller than `smallest`, on a plinth whose height is drawn from `plinths`, or on the ground where that is 0;
+ * seen as the fraying of the wing has it (`scanVisionOf`), or stranger by `strangeness`.
  */
 const scanned =
-    (kinds: readonly ScanKind[], sizes: Vec2, smallest: number, plinths: Vec2): PieceMaker =>
+    (
+        kinds: readonly ScanKind[],
+        sizes: Vec2,
+        smallest: number,
+        plinths: Vec2 | 0,
+        { strangeness = 0, reach = Number.POSITIVE_INFINITY }: { strangeness?: number; reach?: number } = {},
+    ): PieceMaker =>
     (context, random, room, style) => {
         const scan = random.pick(scansOf(kinds));
-        const vision = scanVisionOf(random, scan, context.fraying);
-        const height = scanBounds(scan)[1][1] * (1 + visionSpread(vision) * 0.5);
-        const plinth = random.range(...plinths);
-        const scale = Math.min(random.range(...sizes), (room - plinth - 0.15) / height);
+        const vision = scanVisionOf(random, scan, Math.min(1, context.fraying + strangeness));
+        const [across, up, along] = visionReach(scan, vision);
+        const height = scanBounds(scan)[1][1] * up;
+        const plinth = plinths ? random.range(...plinths) : 0;
+        const [halfX, halfZ] = scanHalf(scan, 1);
+        const scale = Math.min(
+            random.range(...sizes),
+            (room - plinth - 0.15) / height,
+            reach / Math.max(halfX * across, halfZ * along),
+        );
         if (scale < smallest) return undefined;
 
-        const spread = 1 + visionSpread(vision);
-        const [halfX, halfZ] = scanHalf(scan, scale * spread);
         const metal = random.chance(scans[scan].kind === 'bust' || scans[scan].kind === 'head' ? 0.3 : 0.4);
         return {
-            half: [halfX + 0.12, halfZ + 0.12],
+            half: [halfX * scale * across + 0.12, halfZ * scale * along + 0.12],
             height: plinth + height * scale,
             draw: (placement) =>
                 addScannedSculpture(context, placement, {
@@ -281,11 +297,13 @@ const scanned =
                     material: random.pick(metal ? style.metal : style.stone),
                     vision,
                     scale,
-                    plinth: {
-                        material: random.pick(style.plinth),
-                        height: plinth,
-                        style: random.weighted({ moulded: 3, plain: 2, round: 1 }),
-                    },
+                    plinth: plinth
+                        ? {
+                              material: random.pick(style.plinth),
+                              height: plinth,
+                              style: random.weighted({ moulded: 3, plain: 2, round: 1 }),
+                          }
+                        : undefined,
                 }),
         };
     };
@@ -298,6 +316,74 @@ const scannedGroup = scanned(['seated', 'group'], [0.95, 1.15], 0.85, [0.45, 0.9
 
 /** A scanned figure lying asleep on a long low block. */
 const scannedReclining = scanned(['reclining'], [1, 1.2], 0.9, [0.35, 0.6]);
+
+/** A scanned animal, or a beast of legend, on a block fitted to it. */
+const scannedAnimal = scanned(['animal'], [0.9, 1.3], 0.7, [0.35, 0.8], { strangeness: 0.15, reach: 2.6 });
+
+/** A scanned animal bigger than life, on a low block. */
+const scannedAnimalLarge = scanned(['animal'], [1.5, 2.3], 1.2, [0.3, 0.6], { strangeness: 0.25, reach: 3.2 });
+
+/** A scanned animal standing straight on the ground, as if it had walked there. */
+const scannedAnimalAtLarge = scanned(['animal'], [1, 2.4], 0.8, 0, { strangeness: 0.25, reach: 3 });
+
+/** A scanned animal no bigger than life, for between the trees or on a ledge. */
+const scannedAnimalTucked = scanned(['animal'], [0.7, 1.15], 0.5, 0, { strangeness: 0.25, reach: 0.95 });
+
+/** The head of a scanned animal on a plinth about chest high. */
+const scannedAnimalHead = scanned(['animalHead'], [0.8, 1.2], 0.7, [0.9, 1.2], { strangeness: 0.1 });
+
+/**
+ * One animal becoming something else over a row of statues, nose to tail as in a chart of evolution, each a step
+ * further on than the last: a beast turning into another beast, or a beast worn back into the rough rock it was
+ * cut from. Which way it goes depends on the end it is walked from.
+ */
+const metamorphosis: PieceMaker = (context, random, room, style) => {
+    const steps = random.integer(4, 5);
+    const beasts = scansOf(['animal']).filter(isDreamt);
+    const from = random.pick(beasts);
+    const into = random.pick(beasts.filter((other) => other !== from));
+    const returning = random.chance(0.4);
+    const visions = Array.from({ length: steps }, (_, step): ScanVision => {
+        const amount = step / (steps - 1);
+        if (!step) return { kind: 'whole' };
+        if (returning) return { kind: 'unhewn', freed: 1 - amount * 0.85, seed: step };
+
+        return { kind: 'morphed', into, amount };
+    });
+    const plinth = random.range(0.15, 0.4);
+    const tall = Math.min(random.range(0.7, 1), room - plinth - 0.3);
+    if (tall < 0.6) return undefined;
+
+    /** Half the floor `id` covers once it stands `tall`. */
+    const halfOf = (id: ScanId): Vec2 => scanHalf(id, tall / scanBounds(id)[1][1]);
+    const [ownHalf, otherHalf] = [halfOf(from), halfOf(returning ? from : into)];
+    const [halfX, halfZ] = [0, 1].map((axis) => Math.max(ownHalf[axis], otherHalf[axis]));
+    const pitch = halfZ * 2 + 0.1;
+    const half: Vec2 = [halfX + 0.15, (pitch * steps) / 2 + 0.1];
+    if (half[1] > 4.2) return undefined;
+
+    const [material, base] = [random.pick([...style.stone, ...style.metal]), random.pick(style.plinth)];
+    return {
+        half,
+        height: plinth + tall,
+        draw: (placement) =>
+            context.withFrame({ ...placement, decay: 'whole' }, () => {
+                const { mesh } = context;
+                // Dug into open ground, which may slope away under so long a block.
+                const foot = context.isOutdoor ? -0.45 : 0;
+                mesh.roundedBox(base, [-half[0], foot, -half[1]], [half[0], plinth, half[1]], 0.03, 1);
+                visions.forEach((vision, step) => {
+                    const at: Vec2 = [0, (step - (steps - 1) / 2) * pitch];
+                    mesh.withFrame(
+                        { position: at, turns: 0, pose: { scale: tall / scanBounds(from)[1][1] } },
+                        () => drawScan(mesh, material, from, vision, 1.7),
+                        plinth,
+                    );
+                });
+                context.addBoxCollider({ x0: -half[0], z0: -half[1], x1: half[0], z1: half[1] });
+            }),
+    };
+};
 
 /** How often a bust is one scanned in a museum rather than one modelled here. */
 const scannedBustShare = 0.75;
@@ -919,14 +1005,18 @@ const makers: Record<ArtScale, [PieceMaker, number][]> = {
         [toned('nostalgic', castMemory), 1.8],
         [toned('tender', easel), 1.2],
         [toned('wondrous', abstractForm), 2.4],
-        [toned('tender', animalSmall), 5],
+        [toned('tender', animalSmall), 3.5],
+        [toned('wondrous', scannedAnimal), 4],
+        [toned('sombre', scannedAnimalHead), 1.2],
     ],
     large: [
         [toned('wondrous', heroicStatue), 3],
         [toned('wondrous', giantHead(1.4, 2.4)), 2.4],
         [toned('wondrous', giantHand(1.8, 3)), 2],
         [toned('wondrous', abstractForm), 1.4],
-        [toned('wondrous', animalLarge), 3.4],
+        [toned('wondrous', animalLarge), 2.4],
+        [toned('wondrous', scannedAnimalLarge), 3],
+        [toned('wondrous', metamorphosis), 1.4],
         [toned('tender', animalPair), 1.8],
     ],
     colossal: [
@@ -962,6 +1052,9 @@ const namedMakers = {
     abstractForm: toned('wondrous', abstractForm),
     heroicStatue: toned('wondrous', heroicStatue),
     animal: toned('tender', animalAny),
+    scannedAnimal: toned('wondrous', scannedAnimal),
+    scannedAnimalAtLarge: toned('wondrous', scannedAnimalAtLarge),
+    metamorphosis: toned('wondrous', metamorphosis),
     animalPair: toned('tender', animalPair),
     buriedBeast: toned('dreadful', buriedAnimal([1.2, 3], 0.9)),
 } satisfies Record<string, PieceMaker>;
@@ -976,6 +1069,38 @@ export const pieceOf = (
     room = artHeadroom(context),
     surface?: number,
 ): Piece | undefined => namedMakers[kind](context, random, room, styleOf(context), surface);
+
+/** What the open country's animals are carved in: weathered stone, moss and old bronze, but white in heaven's meadows. */
+const wildStyleOf = (context: ChunkContext): ArtStyle =>
+    context.info.record.zone === 'meadow' ? styleOf(context) : styles.wild;
+
+/** What stands about in the wild, and its odds: scanned beasts on the ground more than anything raised. */
+const wildMakers = {
+    atLarge: [toned('wondrous', scannedAnimalAtLarge), 5],
+    onBlock: [toned('wondrous', scannedAnimal), 1.6],
+    pair: [toned('tender', animalPair), 1],
+    modelled: [toned('tender', animalAny), 1.6],
+    metamorphosis: [toned('wondrous', metamorphosis), 1.2],
+    buried: [toned('dreadful', buriedAnimal([1.2, 3], 0.9)), 1],
+} satisfies Record<string, [PieceMaker, number]>;
+
+/** An animal for the open country; none when what was drawn does not fit. */
+export const wildBeast = (context: ChunkContext, random: SeededRandom): Piece | undefined => {
+    const [maker] =
+        wildMakers[
+            random.weighted(
+                Object.fromEntries(typedKeys(wildMakers).map((id) => [id, wildMakers[id][1]])) as Record<
+                    keyof typeof wildMakers,
+                    number
+                >,
+            )
+        ];
+    return maker(context, random, artHeadroom(context), wildStyleOf(context));
+};
+
+/** An animal of the open country small enough for close quarters. */
+export const tuckedBeast = (context: ChunkContext, random: SeededRandom): Piece | undefined =>
+    toned('wondrous', scannedAnimalTucked)(context, random, artHeadroom(context), wildStyleOf(context));
 
 /** The highest a piece may stand in this room: under its ceiling, or as high as a building outdoors. */
 export const artHeadroom = (context: ChunkContext): number => (context.isOutdoor ? 24 : context.ceilingHeight - 0.2);
@@ -1005,13 +1130,14 @@ export const placePiece = (
     context: ChunkContext,
     random: SeededRandom,
     piece: Piece,
-    options: { clearance?: number; margin?: number; averted?: boolean; elevation?: number } = {},
+    options: FreeSpotOptions & { averted?: boolean; elevation?: number } = {},
 ): boolean => {
     const turns = randomTurns(random);
     const half: Vec2 = turns % 2 ? [piece.half[1], piece.half[0]] : piece.half;
     const position = claimFreeSpot(context, random, half, {
         clearance: options.clearance ?? 0.9,
         margin: options.margin,
+        attempts: options.attempts,
     });
     if (!position) return false;
 

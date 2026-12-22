@@ -12,11 +12,11 @@
  * A look is a picture of the front, the right side and the top, in the cache's `looks` folder.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { createServer, createServerModuleRunner } from 'vite';
-import { boundsOf, distanceGrid, drawLook, levels, readMesh, reduced, stoodUp, welded } from './meshes.ts';
+import { boundsOf, distanceGrid, drawLook, facingOut, levels, readMesh, reduced, stoodUp, welded } from './meshes.ts';
 
 const root = resolve(import.meta.dirname, '../..');
 const cacheFolder = join(root, 'node_modules/.cache/liminal-scans');
@@ -42,14 +42,31 @@ type Vec3 = [number, number, number];
 type Scan = { title: string; artist?: string; made: string; museum: string; page: string; archive: string };
 type Imported = Scan & { height: number; upright?: Vec3; triangles: number };
 
+/** Fetches `url` into `file`, unless an earlier run left it there. */
+const downloaded = (url: string, file: string): void => {
+    if (existsSync(file)) return;
+
+    console.log(`Downloading ${url}`);
+    execFileSync('curl', ['-sSfL', '-A', 'Mozilla/5.0', '-o', file, url]);
+};
+
+/** A glTF model and the buffers it names beside it, downloaded into `folder`. */
+const gltfFileOf = (url: string, folder: string): string => {
+    mkdirSync(folder, { recursive: true });
+    const file = join(folder, basename(url));
+    downloaded(url, file);
+    const { buffers } = JSON.parse(readFileSync(file, 'utf8')) as { buffers: { uri: string }[] };
+    for (const { uri } of buffers) downloaded(new URL(uri, url).href, join(folder, basename(uri)));
+    return file;
+};
+
 /** The scan's mesh file, downloaded and unpacked into the cache if it is not there yet. */
 const meshFileOf = (id: string, { archive }: Scan): string => {
     const folder = join(cacheFolder, id);
+    if (archive.endsWith('.gltf')) return gltfFileOf(archive, folder);
+
     const download = join(cacheFolder, basename(decodeURIComponent(archive)));
-    if (!existsSync(download)) {
-        console.log(`Downloading ${archive}`);
-        execFileSync('curl', ['-sSfL', '-A', 'Mozilla/5.0', '-o', download, archive]);
-    }
+    downloaded(archive, download);
     if (!existsSync(folder)) {
         mkdirSync(folder, { recursive: true });
         execFileSync('unzip', ['-qq', '-o', download, '-d', folder]);
@@ -64,7 +81,7 @@ const meshFileOf = (id: string, { archive }: Scan): string => {
 
 const standing = async (id: string, scan: Imported) => {
     const mesh = await reduced(await welded(readMesh(meshFileOf(id, scan))), workingTriangles);
-    return stoodUp(mesh, scan.upright ?? [0, 0, 0], scan.height);
+    return facingOut(stoodUp(mesh, scan.upright ?? [0, 0, 0], scan.height));
 };
 
 const look = async (id: string, scan: Imported) => {
@@ -100,9 +117,10 @@ const writeCredits = () => {
         [
             '# Scanned sculptures',
             '',
-            'Every scan here is from Three D Scans (https://threedscans.com), an archive of free scans of museum',
-            'sculpture begun by Oliver Laric, who claims no copyright in them; the works themselves are in the public',
-            'domain. `scripts/scans/import.ts` stands each upright, simplifies it and measures its distance field.',
+            'These are free to use, from two archives. Those with a page on Three D Scans (https://threedscans.com), an',
+            'archive of free scans begun by Oliver Laric, are scans he claims no copyright in, of works in the public',
+            'domain. Those with a page on Poly Haven (https://polyhaven.com) are models given to the public domain under',
+            'CC0. `scripts/scans/import.ts` stands each upright, simplifies it and measures its distance field.',
             '',
             '| File | Work | By | Held by | Source |',
             '| --- | --- | --- | --- | --- |',
