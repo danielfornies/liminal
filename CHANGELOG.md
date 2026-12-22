@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026, 21:10
+
+- Rooms full of small things and blinking lights ask less of your computer. It shows most in the club, with all its lamps, lasers and lit floors, and a little in the schools and the offices
+
 ## 22 December 2026, 20:15
 
 - Once or twice in a dream, indoors and where the mood is uneasy, the lamps start to go out one by one behind you and a wall of dark comes on. How you move decides what it does: the harder you run from it, the faster it gains
