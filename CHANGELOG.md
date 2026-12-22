@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026, 10:15
+
+- The hum of lights, the buzz of neon, lapping water, steam, fires and far-off crowds, fairs and traffic now come from somewhere, and move round you as you turn your head
+- The arcade no longer buzzes all over: each lit cabinet hums with its own electricity or plays its tune, heard from where it stands
+- Once a piece of music begins, no whisper, radio, murmuring crowd, ringing phone or far laughter breaks into it; they wait until it has faded
+
 ## 22 December 2026
 
 - Polished floors, glazed tiles, marble and metal now reflect the room they stand in, lit as it is: a palace's black marble shows its pink walls and white ceiling, and a bath's tiles show its arches and windows
