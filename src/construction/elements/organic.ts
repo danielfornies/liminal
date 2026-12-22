@@ -206,7 +206,7 @@ const addSlopedParapet = (
 };
 
 /** The height a guard of `style` stands to, unless it says otherwise. */
-const guardHeightOf = (style: NonNullable<GuardOptions['style']>): number =>
+export const guardHeightOf = (style: NonNullable<GuardOptions['style']>): number =>
     style === 'seamed' ? 1.1 : style === 'parapet' || style === 'balustrade' || style === 'rock' ? 1.05 : 1;
 
 /** A beam of `size` (width, depth) from `a` to `b`, along any slope: a handrail, a plinth, a timber rail. */
@@ -394,11 +394,21 @@ const addPostRailing = (
     }
 };
 
+/** Whether a guard is a mass in itself, such as a parapet, rather than a rail on posts. */
+export const isMassive = (style: GuardOptions['style']): boolean =>
+    style === 'parapet' || style === 'seamed' || style === 'balustrade' || style === 'rock';
+
+/**
+ * The material of the handrail that goes on a wall where `guard` would otherwise stand before it: none where
+ * the guard is massive or unseen, since the wall itself is all such a place asks.
+ */
+export const wallRailOf = (guard: GuardOptions): MaterialKey | undefined =>
+    guard.style === 'none' || isMassive(guard.style) ? undefined : (guard.material ?? 'metalDark');
+
 const guardVisual = (context: ChunkContext, from: Vec2, to: Vec2, floor: Vec2, options: GuardOptions) => {
     const style = options.style ?? 'railing';
     const height = options.height ?? guardHeightOf(style);
-    const solid = style === 'parapet' || style === 'seamed' || style === 'balustrade' || style === 'rock';
-    const material = options.material ?? (solid ? 'concrete' : 'metalDark');
+    const material = options.material ?? (isMassive(style) ? 'concrete' : 'metalDark');
     switch (style) {
         case 'none':
             return;
@@ -422,7 +432,7 @@ const guardVisual = (context: ChunkContext, from: Vec2, to: Vec2, floor: Vec2, o
  * The guard asked for, or where it names neither a style nor a material, the guard of the room's stairs: so a
  * bridge or a pool's edge left to the builder is railed in its place's own way, as its stairs and balconies are.
  */
-const guardFor = (context: ChunkContext, options: GuardOptions): GuardOptions =>
+export const guardFor = (context: ChunkContext, options: GuardOptions): GuardOptions =>
     options.style || options.material
         ? options
         : { ...stairLookFor(context).guard, ...(options.height ? { height: options.height } : {}) };

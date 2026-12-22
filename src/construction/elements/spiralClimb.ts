@@ -2,10 +2,10 @@ import { worldConfig } from '../../design/worldConfig';
 import type { MaterialKey } from '../../materials/materialCatalog';
 import type { SeededRandom } from '../../shared/random';
 import { rectAround, rectsOverlap } from '../../shared/rect';
-import type { Rect, Vec2 } from '../../types/geometry';
+import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addBalcony, type LevelStyle, type RaisedOpening, wallFrame } from './levels';
-import { addSlab, polar } from './organic';
+import { addPathWall, addSlab, arcPath, polar, wallRailOf } from './organic';
 import { addSpiralStair } from './stairs';
 
 /**
@@ -34,7 +34,8 @@ const drumThickness = 0.2;
 /** The arc before the first step where a drum opens at its foot, in radians, and how tall that door is. */
 const doorArc = 0.9;
 const doorHeight = 2.2;
-const drumSegments = 32;
+/** The most of the drum's round each flat of its wall takes, in radians. */
+const drumStep = 0.14;
 
 const fullTurn = Math.PI * 2;
 /** `angle` brought into `[0, 2π)`. */
@@ -62,10 +63,6 @@ const sweepOf = (level: number, end: number, turning: 1 | -1, heading: number, r
     return { start: end - turning * turns * fullTurn, sweep: turning * turns * fullTurn };
 };
 
-/** Whether `angle` lies within the arc turning `turning` from `from` through `arc` radians. */
-const within = (angle: number, from: number, arc: number, turning: 1 | -1): boolean =>
-    unwound(turning * (angle - from)) <= arc;
-
 /**
  * A round drum wall about the stair, to the rail's height over the balcony: lower where the landing crosses
  * it, and open at its foot just before the first step.
@@ -83,24 +80,36 @@ const addDrum = (
     }: { start: number; end: number; turning: 1 | -1; level: number; mass: MaterialKey },
 ): void => {
     const top = level + 1.1;
-    for (let i = 0; i < drumSegments; i++) {
-        const [a0, a1] = [(i * fullTurn) / drumSegments, ((i + 1) * fullTurn) / drumSegments];
-        const middle = (a0 + a1) / 2;
-        const piece = [
-            polar(center, a0, radii.outer),
-            polar(center, a1, radii.outer),
-            polar(center, a1, radii.reach),
-            polar(center, a0, radii.reach),
-        ];
-        const underLanding = within(middle, end, Math.PI / 2, turning);
-        const door = within(middle, start - turning * doorArc, doorArc + 0.1, turning);
-        const bottom = door ? doorHeight : 0;
-        const height = underLanding ? level - landingThickness : top;
-        if (height - bottom < 0.05) continue;
+    const thickness = radii.reach - radii.outer;
+    // Every break in the wall, measured from the head of the stair the way it turns: the landing and the door.
+    const foot = unwound(turning * (start - end) - doorArc);
+    const breaks = [0, Math.PI / 2, foot, unwound(foot + doorArc + 0.1)].sort((a, b) => a - b);
+    breaks.forEach((from, index) => {
+        const to = breaks[index + 1] ?? fullTurn;
+        if (to - from < 1e-3) return;
 
-        context.mesh.prism(mass, piece, [bottom, height]);
-        context.addPolygonCollider(piece, { bottom, top: height });
-    }
+        const middle = (from + to) / 2;
+        const bottom = unwound(middle - foot) <= doorArc + 0.1 ? doorHeight : 0;
+        const height = middle < Math.PI / 2 ? level - landingThickness : top;
+        if (height - bottom < 0.05) return;
+
+        const angles = [end + turning * from, end + turning * to].sort((a, b) => a - b);
+        const arc = (radius: number) =>
+            arcPath(center, radius, angles[0], angles[1], Math.max(2, Math.ceil((to - from) / drumStep)));
+        addPathWall(context, arc(radii.outer + thickness / 2), {
+            bottom,
+            height,
+            thickness,
+            material: mass,
+            smooth: true,
+        });
+        if (!bottom) return;
+
+        const [inside, outside] = [radii.outer, radii.reach].map((radius) =>
+            arc(radius).map(([x, z]): Vec3 => [x, bottom, z]),
+        );
+        context.mesh.strip(mass, inside, outside, [0, -1, 0]);
+    });
 };
 
 /**
@@ -284,6 +293,7 @@ export const reachBySpiral = (context: ChunkContext, opening: RaisedOpening, opt
         material: newel ? style.stair.material : mass,
         finish: newel ? style.stair.finish : undefined,
         guard: style.guard,
+        ...(form === 'drum' ? { wall: { radius: radii.outer, rail: wallRailOf(style.guard) } } : {}),
         post: newel ? (style.stair.finish?.trim ?? style.fascia) : mass,
     });
     if (form === 'core')

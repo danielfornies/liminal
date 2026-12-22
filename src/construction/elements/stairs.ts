@@ -6,6 +6,7 @@ import { expandRect } from '../../shared/rect';
 import type { Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { ChunkContext } from '../ChunkContext';
 import { addEdgeGuard, addSlab, type GuardOptions, orientedRect, polar } from './organic';
+import { addSpiralGuard, addWallHandrail } from './spiralGuards';
 
 /** The steepest rise of one step, in metres: every flight splits its climb into steps no taller. */
 const maximumRise = 0.18;
@@ -546,6 +547,11 @@ export type SpiralOptions = {
     /** A post filling the middle, of this material; without it the middle is an open well, guarded. */
     post?: MaterialKey;
     guard?: GuardOptions;
+    /**
+     * A round wall the stair winds up against, its inner face `radius` from the middle. It stops a body by itself, so
+     * the steps' outer edge has no guard: only a handrail of `rail` on brackets from the wall, or nothing.
+     */
+    wall?: { radius: number; rail?: MaterialKey };
     /** Thin treads for the open forms, a nosing strip for `nosed`; other forms are drawn as blocks. */
     finish?: StairFinish;
 };
@@ -685,6 +691,22 @@ const addWinders = (context: ChunkContext, options: WinderOptions): void => {
     context.addCircleCollider(pivot, newel.radius, { bottom: base, top: head });
 };
 
+/** A strip of trim along the edge a spiral's step drops from, the step turning from `a0` to `a1`. */
+const addSpiralNosing = (context: ChunkContext, options: SpiralOptions, [a0, a1]: Vec2, top: number): void => {
+    const { center, inner, outer, material = 'concrete' } = options;
+    const climbs = options.to > options.from;
+    const edge = climbs ? a0 : a1;
+    const strip = (Math.sign(a1 - a0) * (climbs ? 1 : -1) * 0.05) / ((inner + outer) / 2);
+    const outline = wedge(center, [inner + 0.02, outer - 0.02], [edge, edge + strip]);
+    context.mesh.prism(options.finish?.trim ?? material, outline, [top - 0.035, top + 0.006], { hidden: ['bottom'] });
+};
+
+/** A spiral's open edges, as the radius of each: its outer one unless a wall stands there, and round an open well. */
+const openEdgesOf = ({ inner, outer, wall, post }: SpiralOptions) => [
+    ...(wall ? [] : [{ radius: outer, inset: -0.04 }]),
+    ...(post ? [] : [{ radius: inner, inset: 0.04 }]),
+];
+
 /**
  * A spiral stair winding round a post or an open well, from `from` up (or down) to `to`. It may turn
  * more than once, as long as each turn clears a head. Returns the angle its last step ends at.
@@ -702,7 +724,6 @@ export const addSpiralStair = (context: ChunkContext, options: SpiralOptions): n
     const form = finish.form ?? 'block';
     const skeletal = isSkeletal(form);
     const thickness = options.thickness ?? (skeletal ? (form === 'cantilever' ? 0.1 : 0.06) : 0.28);
-    const climbs = options.to > options.from;
     for (let step = 1; step <= steps; step++) {
         const top = options.from + step * rise;
         // Each step reaches a little under the next; the last stops where the stair does, at its landing.
@@ -710,23 +731,18 @@ export const addSpiralStair = (context: ChunkContext, options: SpiralOptions): n
         const angles: Vec2 = [startAngle + (step - 1) * turn, startAngle + step * turn + overlap];
         const outline = wedge(center, [inner, outer], angles);
         context.mesh.prism(finish.tread ?? material, outline, [top - thickness, top], { sides: material });
-        if (isNosed(form)) {
-            const edge = climbs ? angles[0] : startAngle + step * turn;
-            const strip = (Math.sign(turn) * (climbs ? 1 : -1) * 0.05) / middle;
-            const outlineOfNosing = wedge(center, [inner + 0.02, outer - 0.02], [edge, edge + strip]);
-            context.mesh.prism(finish.trim ?? material, outlineOfNosing, [top - 0.035, top + 0.006], {
-                hidden: ['bottom'],
-            });
-        }
+        if (isNosed(form)) addSpiralNosing(context, options, [angles[0], angles[0] + turn], top);
         context.addFloorPolygon(outline.map(([x, z]): Vec3 => [x, top, z]));
         context.addPolygonCollider(outline, { bottom: top - thickness, top: top - 0.02 });
-        const [a, b] = [polar(center, angles[0], outer - 0.04), polar(center, angles[0] + turn, outer - 0.04)];
-        addEdgeGuard(context, a, b, [top, top + rise], options.guard ?? {});
-        if (!options.post) {
-            const [c, d] = [polar(center, angles[0], inner + 0.04), polar(center, angles[0] + turn, inner + 0.04)];
-            addEdgeGuard(context, c, d, [top, top + rise], options.guard ?? {});
+        for (const { radius, inset } of openEdgesOf(options)) {
+            const [a, b] = [angles[0], angles[0] + turn].map((angle) => polar(center, angle, radius + inset));
+            addEdgeGuard(context, a, b, [top, top + rise], { style: 'none' });
         }
     }
+    const curve = { center, startAngle, sweep, from: options.from, to: options.to };
+    for (const { radius } of openEdgesOf(options))
+        addSpiralGuard(context, { ...curve, radius }, steps, options.guard ?? {});
+    if (options.wall?.rail) addWallHandrail(context, { ...curve, radius: options.wall.radius }, options.wall.rail);
     if (options.post) {
         const bottom = Math.min(options.from, options.to);
         context.mesh.cylinder(options.post, center, inner, [bottom, Math.max(options.from, options.to) + 1.1], {

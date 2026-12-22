@@ -256,6 +256,12 @@ levels:
   landing on a quarter of slab that meets the balcony. It turns enough metres per turn that the landing
   clears the turn below, and so that its foot faces the way in. It counts as a solid stairwell with an open
   foot (`context.solidStairs`), so a floor plan built round it leaves the foot in corridor.
+  - A spiral wound up against a round wall (`SpiralOptions.wall`: a drum, a round tower) has no guard along that
+    wall, which stops a body by itself. A drum hangs a slim handrail on brackets there, in the metal or timber
+    of its room's railings; where those are massive, such as a parapet, its wall stays bare.
+  - A spiral's open edges are guarded in one curve the whole way round (`spiralGuards.ts`), in the manner of its
+    room's guard: a solid band, a bent sheet of glass with no posts, or bent bars on a few posts far apart. Never
+    rail a spiral step by step, which stands a post on every tread.
 
 - `ramps.ts`: helical ramps whose turns pass over one another, and straight sloping flights and landings
   for a square ramp well.

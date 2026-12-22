@@ -78,6 +78,7 @@ export const addRoundTower = (context: ChunkContext, options: RoundTowerOptions)
         to: level,
         material: options.material,
         finish: options.finish,
+        wall: { radius: outer + gap },
         guard: hasEye ? { style: 'railing', material: 'spireGold' } : { style: 'none' },
         ...(hasEye ? {} : { post: 'spireGold' as const }),
     });

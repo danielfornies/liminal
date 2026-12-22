@@ -2,7 +2,14 @@ import { archetypes } from '../../design/archetypes';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import { ChunkContext } from '../ChunkContext';
-import { addFlight, addSwitchback, addWellStair, type StairForm, type StairTurn } from '../elements/stairs';
+import {
+    addFlight,
+    addSpiralStair,
+    addSwitchback,
+    addWellStair,
+    type StairForm,
+    type StairTurn,
+} from '../elements/stairs';
 
 const forms: StairForm[] = ['block', 'nosed', 'runner', 'boxed', 'hewn', 'open', 'sawtooth', 'spine', 'cantilever'];
 const turns: StairTurn[] = ['landing', 'winders', 'rounded'];
@@ -111,5 +118,62 @@ describe('stair turns', () => {
         );
         const lowest = Math.min(...context.raisedFloors.map((floor) => floor.height));
         expect(lowest).toBeCloseTo(-9, 6);
+    });
+});
+
+describe('spirals', () => {
+    const spiral = (wall?: { radius: number; rail?: 'brass' }) => {
+        const context = emptyRoom();
+        addSpiralStair(context, {
+            center: [8, 8],
+            inner: 0.1,
+            outer: 1.5,
+            startAngle: 0,
+            sweep: Math.PI * 3,
+            from: 0,
+            to: 4.5,
+            material: 'concrete',
+            post: 'concrete',
+            guard: { style: 'railing', material: 'brass' },
+            wall,
+        });
+        return context;
+    };
+    const brassOf = (context: ChunkContext) =>
+        context.mesh.entries().flatMap(({ slot, positions }) => (slot.material === 'brass' ? [...positions] : []));
+
+    test('a spiral against a round wall hangs its handrail from the wall, with nothing standing on the steps', () => {
+        const brass = brassOf(spiral({ radius: 1.5, rail: 'brass' }));
+        expect(brass.length).toBeGreaterThan(0);
+        for (let i = 0; i < brass.length; i += 3) {
+            const [x, y, z] = brass.slice(i, i + 3);
+            const step = ((Math.atan2(z - 8, x - 8) + Math.PI * 4) % (Math.PI * 2)) / (Math.PI * 2);
+            // How far it is above the stair's slope, on whichever turn is nearest below it.
+            const above = (((y - step * 3) % 3) + 3) % 3;
+            expect(above).toBeGreaterThan(0.7);
+            expect(Math.hypot(x - 8, z - 8)).toBeGreaterThan(1.35);
+        }
+    });
+
+    test('a spiral against a round wall may leave it bare', () => {
+        expect(brassOf(spiral({ radius: 1.5 }))).toHaveLength(0);
+    });
+
+    test('a spiral standing free is railed in one curve on a few posts, and stops a body at its edge', () => {
+        const context = spiral();
+        const brass = brassOf(context);
+        // The feet of the posts are all of the rail that comes down as low as the steps.
+        const feet = new Set<string>();
+        for (let i = 0; i < brass.length; i += 3) {
+            const [x, y, z] = brass.slice(i, i + 3);
+            const step = ((Math.atan2(z - 8, x - 8) + Math.PI * 4) % (Math.PI * 2)) / (Math.PI * 2);
+            const above = (((y - step * 3 + 0.5) % 3) + 3) % 3;
+            if (above < 0.5) feet.add(`${Math.round((step * Math.PI * 2 * 1.5) / 0.3)}:${Math.round(y)}`);
+        }
+        const steps = context.raisedFloors.length;
+        expect(feet.size).toBeGreaterThan(0);
+        expect(feet.size).toBeLessThan(steps * 0.6);
+        const guards = context.contents().colliders.filter((collider) => collider.shape === 'segment');
+        expect(guards.length).toBeGreaterThanOrEqual(steps);
     });
 });
