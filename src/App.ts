@@ -11,6 +11,7 @@ import { alarmClock } from './design/archetypes/bedroom';
 import { houseWindows } from './design/archetypes/house';
 import { type DreamerPresetId, dreamerConfig, dreamerPresets, fade, fleeingOf, freshDreamer } from './design/dreamer';
 import { landHeight } from './design/elevation';
+import { lampBefore } from './design/followingDark';
 import { moodOf } from './design/moods';
 import { musicMoments } from './design/music';
 import { beatPlaceOf } from './design/nightlifeBeat';
@@ -20,7 +21,7 @@ import type { LearntReactions, Variation } from './design/reactions';
 import { stare } from './design/returning';
 import { type Programme, programmeOf, sampleConfig } from './design/samples';
 import { strangenessAt } from './design/strangeness';
-import { isHaunted, pressureOf, type UneaseKind } from './design/unease';
+import { isHaunted, pressureOf, type UneaseKind, uneaseConfig } from './design/unease';
 import { answerWays } from './design/wandering';
 import { bedroomConfig, worldConfig } from './design/worldConfig';
 import { zones } from './design/zones';
@@ -66,7 +67,17 @@ import type { Vec2, Vec3 } from './types/geometry';
 import type { Hang } from './types/lights';
 import type { EmitterKind, SoundEmitter } from './types/samples';
 import type { WeatherState } from './types/weather';
-import type { Bed, ChunkCoordinates, ChunkRecord, FootstepSurface, Side, Spawn, Stance, ZoneId } from './types/world';
+import type {
+    Bed,
+    ChunkCoordinates,
+    ChunkRecord,
+    FootstepSurface,
+    LightFixture,
+    Side,
+    Spawn,
+    Stance,
+    ZoneId,
+} from './types/world';
 import { ArchitectTools } from './ui/ArchitectTools';
 import { EndScreen } from './ui/EndScreen';
 import { Eyes } from './ui/Eyes';
@@ -244,6 +255,10 @@ export class App {
     /** What the dream has learnt of how the player meets each kind of uneasy moment. */
     private readonly reactions: LearntReactions;
     private uneaseEffects: UneaseEffects = { power: 1, dread: 0 };
+    /** The lamps the dark that follows has taken, when one was last heard to die, and where the player last stood. */
+    private readonly deadLamps = new Set<LightFixture>();
+    private lastLampHeard = Number.NEGATIVE_INFINITY;
+    private lastFooting?: Vec2;
     /** A figure seen at the edge of sight in one of them. */
     private readonly glimpse: Glimpse;
     /** The dead ends' doors that knock as the player walks by. */
@@ -764,7 +779,8 @@ export class App {
         this.wade(deltaSeconds);
         // Paused, nothing is breathed; with the head under water the breath is held.
         const breathing = this.input.locked && !this.player.isUnderwater;
-        this.audio.breathe(breathing ? this.player.stamina.breathlessness : 0);
+        const caught = (this.uneaseEffects.blackout ?? 0) > 0.5 ? uneaseConfig.dark.breathlessness : 0;
+        this.audio.breathe(breathing ? Math.max(this.player.stamina.breathlessness, caught) : 0);
         const doorsTurned = this.doors.update(deltaSeconds, this.streamer.hungDoors(), {
             position: focus,
             radius: playerRadius,
@@ -828,7 +844,13 @@ export class App {
             this.powerAt(position),
         );
         this.lightSpots = () =>
-            this.spotLights.update(this.camera.position, spots, this.seconds, swing, this.uneaseEffects.power);
+            this.spotLights.update(
+                this.camera.position,
+                spots,
+                this.seconds,
+                swing,
+                (position) => this.uneaseEffects.power * this.suppliedAt(position),
+            );
         this.lightSpots();
     }
 
@@ -846,8 +868,10 @@ export class App {
     private lampsFrom(position: Vector3, draw: () => void): void {
         const { fixtures, spots } = this.lampsAround([position.x, position.z]);
         const contact = this.shared.u_contactStrength.value;
-        // Those shadows are found in the player's own view.
+        // Those shadows are found in the player's own view, and the dark that follows passes.
+        const dark = this.shared.u_followingDark.value.w;
         this.shared.u_contactStrength.value = 0;
+        this.shared.u_followingDark.value.w = 0;
         this.spotLights.update(position, spots, this.seconds, () => [0, 0]);
         this.fixtureLights.shineFrom(position, fixtures, () => {
             this.pointReach.update();
@@ -855,6 +879,7 @@ export class App {
         });
         this.lightSpots();
         this.shared.u_contactStrength.value = contact;
+        this.shared.u_followingDark.value.w = dark;
     }
 
     /** The pools near `focus` whose places steam, and how thickly, nearest first. */
@@ -932,6 +957,7 @@ export class App {
             underwaterIntensity: this.player.isUnderwater ? 1 : 0,
             heat: this.atmosphere.heat,
             dread: this.uneaseEffects.dread,
+            blackout: this.uneaseEffects.blackout,
         });
         this.contactShadows.update(this.post.depth, this.camera, this.seconds);
         document.body.dataset.frames = String(Number(document.body.dataset.frames ?? 0) + 1);
@@ -1382,6 +1408,7 @@ export class App {
      */
     private feelUneasy(deltaSeconds: number, here: ChunkCoordinates, record: ChunkRecord, strangeness: number): void {
         const mood = moodOf(record);
+        const position: Vec2 = [this.player.position.x, this.player.position.z];
         const pressure = pressureOf(
             record.zone,
             record.archetype,
@@ -1401,9 +1428,54 @@ export class App {
             running: this.player.speed > dreamerConfig.rushingSpeed,
             resting: this.repose !== undefined,
             yaw: this.player.yaw,
+            position,
+            velocity: this.velocityTo(position, deltaSeconds),
+            roofed: zones[record.zone].enclosure === 'indoor' && this.atmosphere.open < 0.3,
             fleeing: fleeingOf(this.dreamer),
         });
+        this.spreadDark(position);
         this.glimpse.update(deltaSeconds, this.camera);
+    }
+
+    /** How the player has moved over the ground since the last frame, however hard they push at a wall. */
+    private velocityTo([x, z]: Vec2, deltaSeconds: number): Vec2 {
+        const [fromX, fromZ] = this.lastFooting ?? [x, z];
+        this.lastFooting = [x, z];
+        return deltaSeconds > 0 ? [(x - fromX) / deltaSeconds, (z - fromZ) / deltaSeconds] : [0, 0];
+    }
+
+    /** Stands the dark that follows where it is now, and lets each lamp it takes be heard as it dies. */
+    private spreadDark(focus: Vec2): void {
+        const { front } = this.uneaseEffects;
+        const { value } = this.shared.u_followingDark;
+        if (!front) {
+            value.w = 0;
+            this.deadLamps.clear();
+            return;
+        }
+        value.set(...front.heading, front.edge, front.strength);
+        for (const { fixture } of this.lampsAround(focus).fixtures) {
+            if (fixture.fill) continue;
+
+            const [x, , z] = fixture.position;
+            const lit = lampBefore(front, [x, z]);
+            if (lit > 0.9) this.deadLamps.delete(fixture);
+            if (lit > 0.5 || this.deadLamps.has(fixture)) continue;
+
+            this.deadLamps.add(fixture);
+            this.hearLampDie([x, z]);
+        }
+    }
+
+    /** The clunk of a lamp dying at `at`; of a row dying together, the first is heard for all. */
+    private hearLampDie(at: Vec2): void {
+        if (this.seconds - this.lastLampHeard < 0.22) return;
+
+        this.lastLampHeard = this.seconds;
+        const { x, z } = this.player.position;
+        const { yaw } = this.player;
+        const behind = (at[0] - x) * -Math.sin(yaw) + (at[1] - z) * -Math.cos(yaw) < 0;
+        this.audio.lampDies({ ...this.placeSound(at), behind });
     }
 
     /** Whether the player is out in the dream and free to move: not paused, in bed, at home or under water. */
@@ -1452,10 +1524,17 @@ export class App {
         return !this.physics.isAnyBlocked(points, this.player.position.y + 1.2, 0.5);
     }
 
+    /** How much light the dark that follows leaves a lamp at `position`, from 0 to 1. */
+    private suppliedAt([x, , z]: Vec3): number {
+        const { front } = this.uneaseEffects;
+        return front ? lampBefore(front, [x, z]) : 1;
+    }
+
     /** How much light a lamp at `position` gives in an uneasy moment: those near the player fail first. */
     private powerAt([x, y, z]: Vec3): number {
         const { power } = this.uneaseEffects;
-        if (power >= 1) return 1;
+        if (power >= 1) return this.suppliedAt([x, y, z]);
+
         const { position } = this.camera;
         const distance = Math.hypot(x - position.x, y - position.y, z - position.z);
         const reach = Math.max(0, Math.min(1, (22 - distance) / 12));

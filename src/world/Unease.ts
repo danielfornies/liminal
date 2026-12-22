@@ -1,5 +1,6 @@
 import type { StepEcho, UneasySound } from '../audio/AudioEngine';
 import { dreamerConfig } from '../design/dreamer';
+import { advanceDark, type DarkFront, darkBehind, frontOf, hasCaught, isGone } from '../design/followingDark';
 import {
     fadeReactions,
     holdsBack,
@@ -12,6 +13,7 @@ import {
 } from '../design/reactions';
 import { type UneaseKind, uneaseConfig, uneaseKinds } from '../design/unease';
 import { clamp, smoothstep } from '../shared/math';
+import type { Vec2 } from '../types/geometry';
 import type { Mood } from '../types/moods';
 import type { FootstepSurface } from '../types/world';
 import { Bearing, type Sign, turnBetween } from './Bearing';
@@ -33,15 +35,22 @@ export type UneaseState = {
     /** Whether the player sits, reclines or leans, so the body does not say how they take a moment. */
     resting: boolean;
     yaw: number;
+    /** Where the player stands, `[x, z]`, and how they move over the ground, in metres a second. */
+    position: Vec2;
+    velocity: Vec2;
+    /** Whether the place has a roof, and lamps to go out. */
+    roofed: boolean;
     /** How hard the dreamer is fleeing (see `fleeingOf`): doors shut behind them the more often, and lock. */
     fleeing: number;
 };
 
 /**
  * What a moment does to the picture: `power` is how much light the lamps near the player give (1 as
- * normal), `dread` how far the dark closes in from the edges and the colour drains, from 0 to 1.
+ * normal), `dread` how far the dark closes in from the edges and the colour drains, from 0 to 1. `front` is
+ * where the dark that follows stands, while it does, and `blackout` how far all has gone black once it has caught
+ * the player, from 0 to 1, with only their breath to hear.
  */
-export type UneaseEffects = { power: number; dread: number };
+export type UneaseEffects = { power: number; dread: number; front?: DarkFront; blackout?: number };
 
 /** A door shut behind the player: how far off, and how many seconds it takes to fall shut. */
 export type ShutDoor = { distance: number; seconds: number };
@@ -107,6 +116,9 @@ const calm: UneaseEffects = { power: 1, dread: 0 };
 
 /** When a moment being tried out plays: seconds after entering, and seconds between. */
 const trial = { settle: 6, cooldown: [28, 32] as [number, number] };
+
+/** The moments that come only to someone on the move. */
+const setOffWalking: readonly UneaseKind[] = ['follower', 'dark'];
 
 const between = (low: number, high: number) => low + Math.random() * (high - low);
 /** How a sound beside the player is changed from the usual. */
@@ -193,7 +205,7 @@ export class Unease {
         if (!state.active) return calm;
 
         if (this.only) {
-            if (this.played < this.nextAllowed || (this.only === 'follower' && !state.moving)) return calm;
+            if (this.played < this.nextAllowed || (setOffWalking.includes(this.only) && !state.moving)) return calm;
 
             this.begin(state);
             return effects;
@@ -219,6 +231,7 @@ export class Unease {
             ? { [this.only]: 1 }
             : this.fitting(state.mood, state.fleeing);
         if (!state.moving) weights.follower = 0;
+        if (!state.moving || !state.roofed) weights.dark = 0;
         // The same kind comes twice running only where no other will play.
         const again = this.last && weights[this.last] ? this.last : undefined;
         if (again) weights[again] = 0;
@@ -266,7 +279,7 @@ export class Unease {
             return;
         }
         const signs = this.bearing.update(state);
-        const unasked = this.reading || !this.last ? [] : signs.map(({ kind }) => kind);
+        const unasked = this.reading || this.episode?.lasting || !this.last ? [] : signs.map(({ kind }) => kind);
         this.wary = warinessAfter(this.wary, state.deltaSeconds, unasked);
         for (const sign of signs) this.answer({ ...sign, began: this.played - sign.heldSeconds });
         this.stopReading();
@@ -339,6 +352,8 @@ export class Unease {
                 return glimpsed(stage, variation);
             case 'runner':
                 return running(stage);
+            case 'dark':
+                return creepingDark(stage, state, variation);
             default:
                 stage.sound({ kind, pan: variation.side * between(0.45, 0.85), change: changeOf(variation) });
                 return lingering(kind, 7, 0.35);
@@ -556,4 +571,66 @@ const swelling = (stage: Stage): Episode => {
         done: false,
     };
     return episode;
+};
+
+/**
+ * Lamps go out one after another behind the player, up to a front that follows them (see
+ * `design/followingDark.ts`), the hum fading as it nears. Stopping holds it and facing it drives it off, the lamps
+ * coming back. If it catches them all goes black, with only their own breath to hear; then the light returns, and
+ * nothing has happened.
+ */
+const creepingDark = (stage: Stage, { velocity, yaw }: UneaseState, variation: Variation): Episode => {
+    const { near, closes, holds, returns } = uneaseConfig.dark;
+    let dark = darkBehind(Math.hypot(...velocity) > 0.1 ? unit(velocity) : [-Math.sin(yaw), -Math.cos(yaw)]);
+    let caughtAt: number | undefined;
+    // The sound is drained in steps, as each asks the sound engine for a new fade.
+    let hushed = 1;
+    const drainTo = (level: number, seconds: number) => {
+        if (Math.abs(level - hushed) < 0.1 && level !== 0) return;
+
+        hushed = level;
+        stage.hush(level, seconds);
+    };
+    const inTheBlack = (effects: UneaseEffects, since: number) => {
+        const black = smoothstep(0, closes, since) * smoothstep(closes + holds + returns, closes + holds, since);
+        effects.blackout = black;
+        effects.dread = black;
+        if (since > closes + holds) drainTo(1, returns);
+        if (since > closes + holds + returns) episode.done = true;
+    };
+    const episode: Episode = {
+        kind: 'dark',
+        lasting: true,
+        seconds: 0,
+        advance: (state, effects) => {
+            if (caughtAt === undefined) {
+                dark = advanceDark(dark, state, 1 / variation.slow);
+                if (!state.roofed) dark = { ...dark, withdrawing: true };
+                if (dark.gap <= near && !dark.withdrawing) stage.notice();
+                const closeness = smoothstep(near + 4, 1, dark.gap);
+                effects.dread = 0.45 * closeness;
+                drainTo(1 - 0.85 * closeness, 1);
+                if (isGone(dark)) episode.done = true;
+                if (!hasCaught(dark)) {
+                    effects.front = frontOf(dark, state.position, smoothstep(0, 1.5, episode.seconds));
+                    return;
+                }
+                caughtAt = episode.seconds;
+                drainTo(0, closes);
+            }
+            const since = episode.seconds - caughtAt;
+            // Until all is black the front still stands where it caught them.
+            if (since < closes) effects.front = frontOf(dark, state.position, 1);
+            inTheBlack(effects, since);
+        },
+        finish: () => stage.hush(1, 3),
+        done: false,
+    };
+    return episode;
+};
+
+/** `vector` at a length of 1. */
+const unit = ([x, z]: Vec2): Vec2 => {
+    const length = Math.hypot(x, z);
+    return [x / length, z / length];
 };

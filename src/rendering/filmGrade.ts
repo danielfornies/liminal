@@ -54,6 +54,8 @@ export const createGradeUniforms = () => ({
     heat: uniform(0),
     /** From 0 to 1: the dark closing in from the edges and the colour draining, in an uneasy moment. */
     dread: uniform(0),
+    /** From 0 to 1: how far everything has gone black. */
+    blackout: uniform(0),
 });
 
 type GradeUniforms = ReturnType<typeof createGradeUniforms>;
@@ -214,5 +216,6 @@ export const filmGrade = (
             .mul(dream.glow);
         colour.assign(float(1).sub(float(1).sub(colour).mul(float(1).sub(halo))));
         placeLook(colour, settings, fromCentre);
-        return vec4(clamp(printed(colour, settings.seconds, texel), 0, 1), 1);
+        const print = printed(colour, settings.seconds, texel).mul(settings.blackout.oneMinus());
+        return vec4(clamp(print, 0, 1), 1);
     })();

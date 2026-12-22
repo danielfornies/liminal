@@ -164,7 +164,7 @@ steps three.js builds a material in:
   and ground fill, the light field, spots and fans;
 - caustics, the smoulder in a solid pattern's cracks, the floor's mirror and the room a looking-glass shows
   (`mirror` on a material), then the haze before it
-  (`nodes/air.ts`), in the output.
+  (`nodes/air.ts`) and the dark that follows (`nodes/followingDark.ts`), in the output.
 
 `HazedMaterial` is the plain, unlit material that glowing things are drawn with, hazed the same way.
 

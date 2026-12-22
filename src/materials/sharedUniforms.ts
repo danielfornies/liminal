@@ -167,6 +167,11 @@ export const createSharedUniforms = () => ({
     u_contactStrength: sharedNumber(0),
     /** The spots nearest the player, four vectors each: see `SpotLights`. */
     u_spots: sharedArray(Array.from({ length: spotCount * 4 }, () => new Vector4(0, 0, 0, -1))),
+    /**
+     * The dark that follows (see `nodes/followingDark.ts`): the way it comes on, `x`, `z`, how far along that its
+     * front stands in the world, and how dark it is behind it, 0 while there is none.
+     */
+    u_followingDark: sharedVector4(new Vector4(1, 0, 0, 0)),
     /** The air around the player, layer by layer: see `AtmosphereMap`. */
     u_atmosphere: texture(placeholderLayers()),
     /**

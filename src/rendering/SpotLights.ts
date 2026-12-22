@@ -68,15 +68,22 @@ export class SpotLights {
 
     /**
      * Packs the spots nearest `eye`, swinging those whose lamps hang as `swing` says; `power`, from 0 to 1, dims
-     * those lamps light, as when the power fails.
+     * those lamps light by where they stand, as when the power fails.
      */
-    update(eye: Vector3, spots: SeededSpot[], seconds: number, swing: SwingOf, power = 1): void {
+    update(
+        eye: Vector3,
+        spots: SeededSpot[],
+        seconds: number,
+        swing: SwingOf,
+        power: (position: Vec3) => number = () => 1,
+    ): void {
         const count = this.vectors.length / 4;
         const ranked = spots
             .map((entry) => {
-                const [x, y, z] = anchorOf(entry.spot, eye);
+                const anchor = anchorOf(entry.spot, eye);
+                const [x, y, z] = anchor;
                 const range = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
-                return { entry, range, weight: smoothstep(fade.from, fade.to, range) };
+                return { entry, anchor, range, weight: smoothstep(fade.from, fade.to, range) };
             })
             .filter(({ weight }) => weight > 0)
             .sort((a, b) => a.range - b.range)
@@ -87,7 +94,7 @@ export class SpotLights {
                 this.pack(
                     index,
                     candidate.entry,
-                    candidate.weight * (candidate.entry.spot.kind === 'shaft' ? 1 : power),
+                    candidate.weight * (candidate.entry.spot.kind === 'shaft' ? 1 : power(candidate.anchor)),
                     seconds,
                     swing,
                 );

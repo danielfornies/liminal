@@ -25,6 +25,7 @@ import { channels, gpuChannel, particleChannels } from '../../rendering/atmosphe
 import { lightFieldConfig } from '../../rendering/lightField/bake';
 import { groundMistAt, lampsInMist, throughHaze, weatheredAir } from '../../rendering/weather/weatherAir';
 import type { SharedUniforms } from '../sharedUniforms';
+import { leftByDark } from './followingDark';
 import { namedLoop } from './namedLoop';
 
 export const luminance = vec3(0.2126, 0.7152, 0.0722);
@@ -134,7 +135,7 @@ const fogSteps = { stretch: 3, fewest: 2, most: 6 } as const;
  * dims what lies behind it and adds its own lit haze, so looking from a dark street into a sandstorm
  * shows the street's night first and the desert's glow beyond. Mist out in the weather is lit by the sky
  * as well as the lamps (`u_weatherGlow`), so fog in a dark wood is a pale wall rather than a black one. Low over
- * the ground it lies thicker, and lamps glow into it.
+ * the ground it lies thicker, and lamps glow into it. The dark that follows takes the light of both.
  */
 export const applyAtmosphericFog = (
     shared: SharedUniforms,
@@ -168,8 +169,10 @@ export const applyAtmosphericFog = (
         const beyond = smoothstep(40, 64, rayLength.mul(along)).toVar();
         const lit = mix(hazeLight(field, beyond), 1, shared.u_weatherGlow.mul(open));
         const lamps = lampsInMist(shared, field.rgb, open).mul(beyond.oneMinus());
-        scattered.addAssign(transmittance.sub(remaining).mul(fog.rgb.mul(lit).add(lamps)));
+        scattered.addAssign(
+            transmittance.sub(remaining).mul(fog.rgb.mul(lit).add(lamps)).mul(leftByDark(shared, point.xz)),
+        );
         transmittance.assign(remaining);
     });
-    return color.mul(transmittance).add(scattered);
+    return color.mul(transmittance).mul(leftByDark(shared, position.xz)).add(scattered);
 };

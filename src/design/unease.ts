@@ -8,7 +8,8 @@ import { tintedTraits } from './moods';
 /**
  * Now and then, something is wrong. Steps keep pace a beat behind yours; the lights stutter and die; the
  * hum drains out of the air and leaves a ringing; breath, close, at one shoulder; a door you passed swings
- * shut; something dark stands at the edge of sight and is gone when you look. Nothing ever happens. These
+ * shut; something dark stands at the edge of sight and is gone when you look; the lamps go out one by one behind
+ * you, and the dark comes on. Nothing ever happens. These
  * moments come only where the mood is uneasy (see `design/moods.ts`), some of them only once.
  *
  * `pressure` scales how often they come: a place's zone sets it, its room may raise it, dead ends and the
@@ -27,6 +28,7 @@ export const uneaseKinds = [
     'doorShut',
     'swell',
     'glimpse',
+    'dark',
 ] as const;
 export type UneaseKind = (typeof uneaseKinds)[number];
 
@@ -111,6 +113,7 @@ export const uneaseConfig = {
         doorShut: { weight: 1.6, moods: ['creepy', 'eerie'] },
         swell: { weight: 1.8, moods: ['menacing', 'creepy'], times: 1 },
         glimpse: { weight: 1.1, moods: ['creepy', 'eerie'], times: 3 },
+        dark: { weight: 1.4, moods: ['menacing', 'creepy', 'eerie'], times: 2 },
     } satisfies Record<UneaseKind, { weight: number; moods: readonly Mood[]; times?: number }> as Record<
         UneaseKind,
         { weight: number; moods: readonly Mood[]; times?: number }
@@ -121,6 +124,48 @@ export const uneaseConfig = {
      * seconds before the rest after the last one is over.
      */
     haunting: { chance: 0.3, most: 0.8, early: 40 },
+    /**
+     * The dark that follows, under a roof alone (see `followingDark.ts`). Distances are metres behind the player,
+     * and speeds metres a second.
+     */
+    dark: {
+        /** Where it sets out from, and where it is gone again. */
+        from: 34,
+        /** It comes on by `arriving` faster than the player moves until it is `near`, where it can be noticed. */
+        near: 11,
+        arriving: 2.4,
+        /** Someone walking it closes on by `closing`, as far as `follows`, and then keeps pace with. */
+        follows: 5,
+        closing: 0.6,
+        /** How much faster than someone running it runs, as a share of their speed. */
+        gaining: 0.3,
+        /** It catches them here, and comes no closer than `armsLength` to someone walking into it. */
+        caughtAt: 0.4,
+        armsLength: 1.5,
+        /**
+         * Walking more than `facing` radians away from the way they were going, for `faced` seconds, drives it off
+         * once it is near, and so does standing still for `patience` seconds. After `longest` it leaves by itself.
+         */
+        facing: 2.1,
+        faced: 0.7,
+        patience: 7,
+        longest: 75,
+        withdrawing: 7,
+        /** Slower than this over the ground is standing still, and how fast it swings round behind a turn. */
+        stillSpeed: 0.3,
+        turnRate: 1.4,
+        /** How far either side of its front the light gives way, on what is lit and for a lamp itself. */
+        softness: 2.6,
+        lampSoftness: 0.8,
+        /** The share of the light left in it. */
+        left: 0.006,
+        /** Caught: seconds for all to go black, to stay so with only a breath to hear, and for the light to return. */
+        closes: 0.5,
+        holds: 4.5,
+        returns: 3,
+        /** How out of breath the player then sounds, at least (see `Stamina`). */
+        breathlessness: 0.62,
+    },
     /** How the dream reads what a moment made the player do, and what it makes of it (see `reactions.ts`). */
     reactions: {
         /**

@@ -33,6 +33,7 @@ the save, physics, doors and unease.
 | `furnitureLooks.ts` | Each zone's kinds of bench, chair, table and desk: gilt chairs in the palace, split-plank benches in the woods, cast blocks in the megastructure |
 | `weather.ts` | What weather each open place can have, what each weather does, and how it turns |
 | `unease.ts` | Uneasy moments, the moods each plays in, how often, and each zone's `pressure` |
+| `followingDark.ts` | How the dark that follows comes on, waits, draws off and catches up |
 | `reactions.ts` | What the dream learns from how each uneasy moment is met: its odds, how it returns changed, and when to stay quiet |
 | `dreamer.ts` | How the way the dream is walked leans the places not yet built, and what holds the eye |
 | `dreamtJourney.ts` | Which family each stretch ahead takes, and which of its themes come up most, by how the dream has been walked |
@@ -629,13 +630,14 @@ Now and then, something is wrong (`unease.ts`, played out by `world/Unease.ts`):
 - a door you passed swings shut behind you, the oftener the more you flee (§ The dreamer);
 - a low drone swells with a quickening heartbeat as the dark closes in from the edges of the view, and cuts
   off dead;
-- a dark figure stands at the edge of sight, gone when you look (`rendering/Glimpse.ts`).
+- a dark figure stands at the edge of sight, gone when you look (`rendering/Glimpse.ts`);
+- the lamps go out one after another behind you, and the dark comes on after you (§ The dark that follows).
 
 Nothing ever happens.
 
 They come only where the mood is uneasy: `eerie`, `creepy` or `menacing` (the mood's `unease` trait). Each
 kind plays only in the moods it lists (`uneaseConfig.kinds`), and some only a few times in a world (`times`):
-the far-off runner and the swell once, the figure and the hush three times. The save counts them (`unease`).
+the far-off runner and the swell once, the dark twice, the figure and the hush three times. The save counts them (`unease`).
 
 None comes in the first minutes of play, and after each the world lets things be for a while
 (`settleSeconds`, `cooldown`). Their odds follow each zone's `pressure`: high in the sewers, the caves, the
@@ -646,6 +648,22 @@ are haunted every time. The sounds are in `audio/dread.ts`. The dark closing in 
 grade's `u_dread`. Failing lamps dim the fixture and spot lights near the player, and the room's light with
 them. Unease, and the beat of a knocking door (§ The dreamer), are the only parts of the world that roll
 `Math.random`: they leave nothing behind.
+
+### The dark that follows
+
+Lamps die behind the player with a clunk each, up to a front that stands in the world, and the place's sound
+drains as it nears (`followingDark.ts`, tuned in `uneaseConfig.dark`). It moves by how they move:
+
+- **Walk**, and it comes up to `follows` metres behind, then keeps pace.
+- **Run**, and it gains on them, `gaining` faster than they go, so a long run brings it up to them.
+- **Stop**, and it stops where it is. After `patience` seconds of standing still it draws off.
+- **Turn and walk into it**, and in under a second (`faced`) it draws off for good, the lamps coming back on.
+  Before it is `near` they cannot make it out, so walking its way only holds it there.
+
+If it catches them, all goes black for a few seconds with only their own breathing to hear. Then the light
+returns to the same room, and they can walk and open doors all the while. It swings round behind them as they
+turn a corner, and leaves by itself after `longest`. It comes only to someone walking under a roof, and draws off
+where they come out under the sky. It leaves nothing in the world.
 
 ### What works on the dreamer
 

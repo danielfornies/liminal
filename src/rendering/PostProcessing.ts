@@ -39,6 +39,7 @@ import type { ScenePass } from './ShaderWarmer';
 
 /** `heat`, from 0 to 1, is how strongly the air shimmers over hot ground far off. */
 /** `dread`, from 0 to 1, closes the dark in from the edges of the view and drains its colour. */
+/** `blackout`, from 0 to 1, is how far everything has gone black. */
 /** `shade` is the colour of the shadows in the places in view (`Atmosphere.grade.shade`). */
 export type GradeSettings = {
     seconds: number;
@@ -47,6 +48,7 @@ export type GradeSettings = {
     underwaterIntensity: number;
     heat: number;
     dread?: number;
+    blackout?: number;
 };
 
 /**
@@ -189,6 +191,7 @@ export class PostProcessing {
         grade.underwater.value = settings.underwaterIntensity;
         grade.heat.value = settings.heat;
         grade.dread.value = settings.dread ?? 0;
+        grade.blackout.value = settings.blackout ?? 0;
         this.pipeline.render();
     }
 }

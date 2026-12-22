@@ -53,6 +53,9 @@ const frame = (state: Partial<UneaseState> = {}): UneaseState => ({
     running: false,
     resting: false,
     yaw: 0,
+    position: [0, 0],
+    velocity: [0, -1.5],
+    roofed: true,
     fleeing: 0,
     ...state,
 });
@@ -180,6 +183,34 @@ describe('Unease', () => {
         }
         expect(dimmed).toBe(true);
         expect(unease.update(frame())).toEqual({ power: 1, dread: 0 });
+    });
+
+    test('brings the dark up on someone who runs, blacks out, and gives the light back', () => {
+        const { hooks, log } = recorder();
+        const unease = new Unease(hooks, { only: 'dark' });
+        const seen = { front: false, black: 0 };
+        const running = { running: true, velocity: [0, -2.2] as [number, number] };
+        for (let t = 0; t < 60 && !(seen.black && !unease.playing); t += 1 / 30) {
+            const { front, blackout = 0 } = unease.update(frame(running));
+            if (front) seen.front = true;
+            seen.black = Math.max(seen.black, blackout);
+        }
+        expect(seen).toEqual({ front: true, black: 1 });
+        expect(unease.playing).toBeUndefined();
+        expect(unease.update(frame())).toEqual({ power: 1, dread: 0 });
+        expect(log.hushes).toContain(0);
+        expect(log.hushes.at(-1)).toBe(1);
+    });
+
+    test('keeps the dark to roofed places, and to someone on the move', () => {
+        const elsewhere = new Unease(recorder().hooks, { only: 'dark' });
+        expect(run(elsewhere, 20, { roofed: false })).toEqual([]);
+        expect(run(elsewhere, 20, { moving: false })).toEqual([]);
+        run(elsewhere, 10);
+        expect(elsewhere.playing).toBe('dark');
+        // Out under the sky it draws off.
+        run(elsewhere, 8, { roofed: false });
+        expect(elsewhere.playing).toBeUndefined();
     });
 
     test('keeps pace with the player, and stops when they turn round to look', () => {

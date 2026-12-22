@@ -7,7 +7,7 @@ import { type SoundBed, soundBeds } from '../types/zones';
 import { birdsong } from './birdsong';
 import { Breathing } from './breathing';
 import { type DoorPlacement, doorSound } from './doorSounds';
-import { breath, knockBeside, ringing, runner, type SoundChange, slam, swell, whisper } from './dread';
+import { breath, knockBeside, lampDying, ringing, runner, type SoundChange, slam, swell, whisper } from './dread';
 import { playFootstep, type StepEcho } from './footsteps';
 import { MusicDirector } from './MusicDirector';
 import { PlayerSounds } from './playerSounds';
@@ -450,6 +450,12 @@ export class AudioEngine {
                 slam(context, out, noise, sound.pan, sound.near);
         }
         return true;
+    }
+
+    /** A lamp dying, heard from where it hangs, `at`. */
+    lampDies({ behind, ...at }: Placement & { behind: boolean }): void {
+        const { context, noise } = this;
+        if (context && noise) lampDying(context, this.around(behind, 0.3), noise, at);
     }
 
     /** Someone knocking at a door, heard from where it stands, `at`. */

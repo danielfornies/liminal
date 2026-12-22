@@ -63,6 +63,7 @@ only a steady draught (`draught`), whatever blows outside. Outdoors the wind and
 The sounds of uneasy moments (`dread.ts`) are heard around the head as the ears themselves hear it
 (`aroundTheHead` in `soundEvents.ts`, an HRTF panner), so on headphones a breath or a whisper seems to come
 from just beside or behind you. How often each comes from behind is `uneasyBearings` in `AudioEngine.ts`.
+A lamp the dark takes is heard to die from where it hangs (`lampDies`).
 
 Thunder follows each strike of lightning as long after the flash as sound takes to come that far
 (`thunder.ts`). A near strike cracks and rolls, a far one only rumbles, duller and quieter the further it

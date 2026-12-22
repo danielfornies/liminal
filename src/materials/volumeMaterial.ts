@@ -23,6 +23,7 @@ import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import { hangingPosition } from '../rendering/weather/swing';
 import type { VolumeSpec } from './materialSpec';
 import { fadeIntoHaze } from './nodes/air';
+import { leftByDark } from './nodes/followingDark';
 import type { SharedUniforms } from './sharedUniforms';
 
 export const hash13 = Fn(
@@ -79,7 +80,8 @@ export const createVolumeMaterial = (spec: VolumeSpec, shared: SharedUniforms, h
         .mul(dust)
         .mul(near)
         .mul(daylight)
-        .mul(fadeIntoHaze(shared, positionView.z.negate()));
+        .mul(fadeIntoHaze(shared, positionView.z.negate()))
+        .mul(leftByDark(shared, positionWorld.xz));
     const material = new MeshBasicNodeMaterial({
         name: 'volume',
         transparent: true,

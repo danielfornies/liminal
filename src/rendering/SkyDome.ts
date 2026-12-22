@@ -25,6 +25,7 @@ import {
     vec4,
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
+import { leftByDark } from '../materials/nodes/followingDark';
 import { namedLoop } from '../materials/nodes/namedLoop';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { skyOpacity } from './CloudSea';
@@ -37,6 +38,8 @@ import { lightningInSky } from './weather/weatherAir';
  * drawn just inside the far plane.
  */
 const skyDistance = 120;
+/** How far out along a ray, in metres, the sky goes dark with the room the dark that follows has taken. */
+const darkenedFrom = 30;
 /** Height of the cloud deck in metres: where a ray upward meets the sky of the place beneath it. */
 const cloudDeck = 70;
 const skyHazeSteps = 6;
@@ -360,7 +363,8 @@ const skyColour = (shared: SharedUniforms): Node<'vec3'> =>
         const structure = structureBeyond(shared, view.direction, (position, layer) =>
             skyAir(shared, position, layer),
         ).toVar();
-        return horizonMist(shared, view, mix(hazed, structure.rgb, structure.a));
+        const beyondRoom = cameraPosition.xz.add(view.direction.xz.mul(darkenedFrom));
+        return horizonMist(shared, view, mix(hazed, structure.rgb, structure.a)).mul(leftByDark(shared, beyondRoom));
     })();
 
 /**

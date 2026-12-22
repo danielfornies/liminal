@@ -30,6 +30,7 @@ import type { Beam } from '../types/chunk';
 import type { Vec2 } from '../types/geometry';
 import type { VolumeSpec } from './materialSpec';
 import { fadeIntoHaze } from './nodes/air';
+import { leftByDark } from './nodes/followingDark';
 import { namedLoop } from './nodes/namedLoop';
 import { nodeOf } from './nodes/nodeOf';
 import type { SharedUniforms } from './sharedUniforms';
@@ -195,8 +196,10 @@ export const createBeamMaterial = (
         const depth = total.div(steps).mul(leave.sub(from)).mul(rayLength);
         const amount = exp(depth.mul(-0.35)).oneMinus().mul(1.8);
         const daylight = mix(1, shared.u_daylight, daylightFactor);
-        const hazed = fadeIntoHaze(shared, from.add(leave).mul(0.5).mul(rayLength));
-        return select(drawn, glow.mul(amount).mul(daylight).mul(hazed), vec3(0));
+        const halfway = from.add(leave).mul(0.5).toVar();
+        const hazed = fadeIntoHaze(shared, halfway.mul(rayLength));
+        const lit = leftByDark(shared, cameraPosition.add(ray.mul(halfway)).xz);
+        return select(drawn, glow.mul(amount).mul(daylight).mul(hazed).mul(lit), vec3(0));
     })();
 
     const material = new MeshBasicNodeMaterial({

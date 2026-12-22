@@ -287,6 +287,18 @@ A pixel a lamp does not reach, because it is out, out of its range or behind a w
 **The sun is the first light shaded, and is never skipped this way**: three.js works out there what every later light
 shares, so within an `If` it would leave the lamps unlit wherever the sun does not shine.
 
+The dark that follows the player (`design/AGENTS.md` § The dark that follows) is a line across the world,
+`u_followingDark`, with nothing lit behind it. The dead lamps give no point light or spot (`App.suppliedAt`), and
+`leftByDark` (`materials/nodes/followingDark.ts`) takes what light is left from everything drawn there:
+
+- it is the last thing done to a surface, a glow and each stretch of the haze, in `applyAtmosphericFog`, so the
+  light field, daylight, reflections and glowing lamps all go dark together;
+- **whatever is drawn without that haze calls `leftByDark` itself**, as beams, volumes, particles and the sky do;
+- it is always in the shaders, at strength 0, so none compiles as it comes;
+- the rooms' sheens are captured without it, since a capture is kept (`App.lampsFrom`).
+
+Caught, the picture goes black in the grade (`blackout`).
+
 ## Water
 
 The pools' water round the player is simulated on the GPU (`WaterSurface.ts`), in a window of 6 cm texels

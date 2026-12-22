@@ -138,6 +138,25 @@ export const runner = (context: AudioContext, output: Output, noise: NoiseBank, 
     }
 };
 
+/** A lamp dying: the clunk of its switchgear, a tick of cooling glass after it. `level` is how loud it arrives. */
+export const lampDying = (
+    context: AudioContext,
+    output: Output,
+    noise: NoiseBank,
+    { pan, level }: { pan: number; level: number },
+): void => {
+    thump(context, output, { frequency: 78, seconds: 0.16, level: 0.3 * level, reverb: 1.6, pan });
+    noiseBurst(context, output, noise, { frequency: 900, q: 2, seconds: 0.05, level: 0.32 * level, reverb: 2, pan });
+    noiseBurst(context, output, noise, {
+        frequency: randomBetween(3200, 4600),
+        q: 8,
+        seconds: 0.03,
+        level: 0.07 * level,
+        pan,
+        delay: randomBetween(0.12, 0.3),
+    });
+};
+
 /** A door slammed somewhere, the hall ringing with it. */
 export const slam = (context: AudioContext, output: Output, noise: NoiseBank, pan: number, near: number): void => {
     thump(context, output, { frequency: 55, seconds: 0.5, level: 0.12 * near + 0.05, reverb: 3, pan });

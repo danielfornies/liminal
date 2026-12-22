@@ -1,6 +1,7 @@
 import { Continue, dot, exp, Fn, float, If, length, max, min, smoothstep, vec3 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import { atmosphereLayer, lightFieldLevel, sampleLightField } from '../../materials/nodes/air';
+import { leftByDark } from '../../materials/nodes/followingDark';
 import { namedLoop } from '../../materials/nodes/namedLoop';
 import { type SharedUniforms, spotCount } from '../../materials/sharedUniforms';
 
@@ -157,5 +158,6 @@ export const particleLight = (shared: SharedUniforms, position: Node<'vec3'>): N
         .add(field.rgb)
         .add(sun.mul(0.5))
         .add(particleSpots(shared, position))
-        .mul(1 / Math.PI);
+        .mul(1 / Math.PI)
+        .mul(leftByDark(shared, position.xz));
 };
