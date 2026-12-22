@@ -2,6 +2,11 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026
+
+- The club's lasers burn brighter, and their colour washes over the walls, the floor and the frozen dancers where they land
+- A smoke machine's billows roll low over the floors of the warehouse rave, the main room and the laser hall, catching the light as it changes colour
+
 ## 22 December 2026, 01:03
 
 - Wake up as a body does: a stretch under the covers, up onto an elbow, a moment sitting on the edge of the bed with the head hung and a slow blink, then a lean over the knees and a push up onto your feet
