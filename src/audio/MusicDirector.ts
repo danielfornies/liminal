@@ -1,5 +1,5 @@
 import { tintedTraits } from '../design/moods';
-import { type MusicMoment, musicConfig, musicMoments } from '../design/music';
+import { type MusicMoment, musicConfig, musicMoments, titleMusic } from '../design/music';
 import { musicLibrary } from '../design/musicLibrary';
 import { clamp } from '../shared/math';
 import type { MusicTrack } from '../types/music';
@@ -8,9 +8,10 @@ import {
     type MusicPlace,
     type MusicSituation,
     type PassageRef,
+    passageKey,
     passageOf,
     startWithin,
-    suitability,
+    stillSuits,
     within,
 } from './musicChoice';
 import { MusicMoments } from './musicMoments';
@@ -35,6 +36,15 @@ const placeKey = ({ zone, mood, tint }: MusicPlace): string => `${zone}/${mood}/
 
 /** Where a clip of the music library is served. */
 export const sourceOf = (track: MusicTrack): string => `${import.meta.env.BASE_URL}music/${track.id}.m4a`;
+
+const heardStorageKey = 'liminal.musicHeard';
+
+/** The passages heard in this session and those before it, most recent first, the title card's the last heard. */
+const storedHeard = (): string[] => {
+    const stored = localStorage.getItem(heardStorageKey)?.split(' ') ?? [];
+    const title = `${titleMusic.track}#0`;
+    return [title, ...stored.filter((key) => key !== title)];
+};
 
 /** Waits for `element` to fire `event`, failing on an error. */
 const once = (element: HTMLAudioElement, event: 'loadedmetadata'): Promise<void> =>
@@ -66,7 +76,8 @@ export class MusicDirector {
     /** Sinks the music under the recorded sounds heard close by. */
     private readonly yielding: GainNode;
     private readonly decks: Deck[];
-    private readonly recent: string[] = [];
+    /** The passages heard, most recent first (`passageKey`). */
+    private heard = storedHeard();
     private readonly unavailable = new Set<string>();
     private readonly moments = new MusicMoments();
     private piece?: Piece;
@@ -189,6 +200,7 @@ export class MusicDirector {
             const budgetLeft = piece.ends - passage.end > musicConfig.fadeOut;
             if (budgetLeft && next.index < next.track.passages.length && this.stillSuits(next, situation)) {
                 piece.ref = next;
+                this.remember(next);
             } else {
                 this.fadeOut(piece, musicConfig.fadeOut, situation.strangeness);
             }
@@ -202,15 +214,13 @@ export class MusicDirector {
             this.fadeOut(piece, musicConfig.fadeOut, situation.strangeness);
     }
 
-    /** Whether a passage still suits the place about as well as anything else would. */
     private stillSuits(ref: PassageRef, situation: MusicSituation): boolean {
-        const best = this.choose(situation);
-        return !best || suitability(ref, situation) >= best.score - musicConfig.changeMargin;
+        return stillSuits(musicLibrary, ref, situation, this.unavailable);
     }
 
     private choose(situation: MusicSituation) {
         return choosePassage(musicLibrary, situation, {
-            recent: this.recent,
+            heard: this.heard,
             unavailable: this.unavailable,
             random: Math.random,
         });
@@ -228,16 +238,22 @@ export class MusicDirector {
         piece.weighedIn = placeKey(situation);
         deck.free = false;
         this.piece = piece;
-        this.recent.unshift(ref.track.recording);
-        this.recent.length = Math.min(this.recent.length, musicConfig.remembered);
         const rate = 1 - musicConfig.strangeSlowdown * situation.strangeness ** 2;
         this.cue(deck, ref.track, from, rate)
             .then(() => {
                 piece.loading = false;
+                this.remember(ref);
                 if (piece.fading) deck.element.pause();
                 else this.rampTo(deck, this.levelOf(ref), musicConfig.fadeIn);
             })
             .catch(() => this.missing(piece, situation));
+    }
+
+    /** Keeps a passage in mind as the last heard, for this session and the next. */
+    private remember(ref: PassageRef): void {
+        const key = passageKey(ref);
+        this.heard = [key, ...this.heard.filter((each) => each !== key)].slice(0, musicConfig.remembered);
+        localStorage.setItem(heardStorageKey, this.heard.join(' '));
     }
 
     private async cue(deck: Deck, track: MusicTrack, from: number, rate: number): Promise<void> {

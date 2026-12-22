@@ -37,9 +37,9 @@ const silenceBelowPeak = 28;
 const encodeBitRate = 128_000;
 /**
  * The most seconds kept from any one recording: its stillest passages up to this, the last cut down to its
- * stillest stretch. A piece plays a minute or two, so more of one recording adds size more than variety.
+ * stillest stretch. A piece plays a minute or two, so beyond this one recording adds size more than variety.
  */
-const longestPerRecording = 8 * 60;
+const longestPerRecording = 12 * 60;
 
 type Measured = {
     id: string;
@@ -241,10 +241,12 @@ const round = (value: number, places = 2): number => Number(value.toFixed(places
  */
 const stillest = 0.5;
 /**
- * A recording with nothing in the stillest share still gives its stillest passage, if that passage ranks
- * among the stillest this fraction: a drone that drifts a little more than the rest is still heard.
+ * A recording with less than `leastOfEach` seconds in the stillest share gives its next stillest passages too,
+ * up to that long, as far as they rank among the stillest this fraction: a drone that drifts a little more
+ * than the rest is still heard, and in more than one stretch.
  */
-const stillestOfEach = 2 / 3;
+const stillestOfEach = 0.7;
+const leastOfEach = 6 * 60;
 
 /** An unbroken run of kept passages from one recording, cut out and served as a file of its own. */
 type Clip = { id: string; track: Measured; start: number; end: number; passages: Passage[] };
@@ -290,16 +292,14 @@ const clipsOf = (entries: { track: Measured; passages: Passage[] }[], share: num
     const clips: Clip[] = [];
     for (const { track, passages: all } of entries) {
         const ranked = all.map((passage) => ({ passage, motion: motion[index++] }));
-        const still = ranked.filter((each) => each.motion <= share);
-        const stillestHere = ranked.reduce<(typeof ranked)[number] | undefined>(
-            (best, each) => (best && best.motion <= each.motion ? best : each),
-            undefined,
-        );
-        if (still.length === 0 && stillestHere && stillestHere.motion <= stillestOfEach) still.push(stillestHere);
-        const passages = capped(
-            track,
-            still.map((each) => each.passage),
-        );
+        const still: Passage[] = [];
+        let seconds = 0;
+        for (const { passage, motion } of ranked.sort((a, b) => a.motion - b.motion)) {
+            if (motion > share && (motion > stillestOfEach || seconds >= leastOfEach)) break;
+            still.push(passage);
+            seconds += passage.end - passage.start;
+        }
+        const passages = capped(track, still);
         let run: Passage[] = [];
         const close = () => {
             if (run.length === 0) return;

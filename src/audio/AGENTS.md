@@ -189,8 +189,9 @@ then cuts the recordings down in three steps:
 1. **Passages.** It splits each track into passages where its character shifts. A passage longer than three
    minutes, where a recording drifts on with no clear seam, is judged in equal parts (`longestPassage`).
 2. **The stillest.** It keeps only the stillest half of the passages by pulse and change (`stillest` in the
-   script), and at most eight minutes of any one recording (`longestPerRecording`). A recording with nothing
-   in that half still gives its stillest passage, if it ranks among the stillest two thirds (`stillestOfEach`).
+   script), and at most twelve minutes of any one recording (`longestPerRecording`). A recording with less than
+   six minutes in that half (`leastOfEach`) gives its next stillest passages too, as far as they rank among
+   the stillest seven tenths (`stillestOfEach`).
 3. **Clips.** It cuts each unbroken run of kept passages out of its recording as a clip.
 
 It ranks every kept passage on five mood axes against the rest: `brightness`, `depth`, `motion`,
@@ -210,14 +211,17 @@ list: one marked "(nothing still enough)" adds nothing to the game.
   - reaching a zone not reached before this session, even a minute and a half into a rest;
   - a zone turning to a mood whose music is clearly different;
   - wandering one zone for four minutes with no music.
-- **A piece.** At such a moment it picks a passage that suits the place and fades it in. It chooses at
-  random among all those within `choiceSpread` of the best, the better suited the likelier, so a place keeps
-  to its own music but varies it. It plays a piece of a minute and a half to three, carrying on into the
-  clip's next passage while that still suits.
+- **A piece.** At such a moment it picks a passage that suits the place and fades it in (`choosePassage`):
+  - it weighs the recordings within `choiceSpread` of the best, and at least six (`fewestSuited`), never one
+    whose moods clash with the place's;
+  - it passes over the half heard most lately and draws one of the rest, the better suited the likelier;
+  - the recording gives a passage it has not played lately, for a minute and a half to three, carrying on into
+    the clip's next passage while that still suits.
 - **A rest.** It then fades to silence, never into another track. No moment but a new zone brings music
   for the next three to seven minutes, so most of the time there is only the ambience.
-- **A change of place.** Settle somewhere the piece does not suit and it fades out early. The last eight
-  recordings heard are passed over while others suit.
+- **A change of place.** Settle somewhere the piece does not suit and it fades out early.
+- **What was heard.** The last sixty passages (`remembered`) are kept in the browser from one session and one
+  world to the next, so a new walk does not open on the last one's music. The title card's counts as heard.
 - **The session.** No music comes in the first minute and a half. A session starts quieter and opens out over its
   first ten.
 - **Strange wings.** Where the world is strange (`design/strangeness.ts`, the same noise the oddities

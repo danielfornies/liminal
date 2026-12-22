@@ -27,15 +27,16 @@ export const musicConfig = {
     fadeOut: 12,
     /**
      * How near the best suited passage another must come, in score, to have a chance of playing in its place.
-     * Of those near enough, the better suited are likelier, so a place keeps to its own music but varies it.
+     * Wide enough to take in recordings of a kindred mood, and narrower than what a clash costs
+     * (`hintWeights`). Of those near enough, the better suited are likelier.
      */
-    choiceSpread: 0.15,
-    /** How many of the recordings heard last are passed over while others remain. */
-    remembered: 8,
+    choiceSpread: 0.3,
+    /** The fewest recordings a place turns between: the next best suited join until there are as many, never a clash. */
+    fewestSuited: 6,
+    /** How many of the passages heard last are remembered, from one session to the next. */
+    remembered: 60,
     /** Seconds in a new place before it counts as reached, so passing through a doorway changes nothing. */
     settle: 18,
-    /** How much better, in score, another passage must suit the place for the piece playing to fade out. */
-    changeMargin: 0.15,
     /** How far the playback slows (and its pitch sinks) in the strangest wings, like a tape running slow. */
     strangeSlowdown: 0.06,
     /** Minutes over which a session's music opens out from quiet towards the full range of intensity. */
@@ -57,7 +58,7 @@ export const musicConfig = {
  * fades in over `fadeIn` seconds, dips over `seam` seconds where the passage comes round, and fades out over
  * `fadeOut` as the player enters, just before the knock at the bedroom door. `volume` is from 0 to 1.
  */
-export const titleMusic = { track: 'equilibrium-1-1-9-318', volume: 0.5, fadeIn: 6, seam: 8, fadeOut: 2 } as const;
+export const titleMusic = { track: 'equilibrium-1-1-9-696', volume: 0.5, fadeIn: 6, seam: 8, fadeOut: 2 } as const;
 
 /**
  * The moments that may bring a piece, each at its `chance` times the place's mood's `music` trait, and only

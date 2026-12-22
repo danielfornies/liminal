@@ -5,7 +5,7 @@ import { typedEntries } from '../../shared/objects';
 import { type Mood, moods } from '../../types/moods';
 import { type MusicTrack, moodAxes } from '../../types/music';
 import { zoneIds } from '../../types/world';
-import { choosePassage, moodDistance, startWithin, suitability, targetMood } from '../musicChoice';
+import { choosePassage, moodDistance, passageKey, startWithin, suitability, targetMood } from '../musicChoice';
 
 const mood = (value: number) => ({ brightness: value, depth: value, motion: value, intensity: value, texture: value });
 
@@ -29,27 +29,31 @@ describe('music choice', () => {
     test('picks the passage closest to the place', () => {
         const target = targetMood(situation);
         const library = [track('far', [0, 1]), track('near', [0.1, (target.brightness + target.depth) / 2])];
-        const choice = choosePassage(library, situation, { recent: [], unavailable: new Set(), random: steady });
+        const choice = choosePassage(library, situation, { heard: [], unavailable: new Set(), random: steady });
         expect(choice?.ref.track.recording).toBe('near');
         expect(choice?.ref.index).toBe(1);
     });
 
     test('passes over recordings heard lately and clips that will not play', () => {
         const library = [track('a', [0.5]), track('b', [0.45])];
-        const options = { recent: ['a'], unavailable: new Set<string>(), random: steady };
+        const options = {
+            heard: [passageKey({ track: library[0], index: 0 })],
+            unavailable: new Set<string>(),
+            random: steady,
+        };
         expect(choosePassage(library, situation, options)?.ref.track.recording).toBe('b');
-        const without = { recent: [], unavailable: new Set(library.map(({ id }) => id)), random: steady };
+        const without = { heard: [], unavailable: new Set(library.map(({ id }) => id)), random: steady };
         expect(choosePassage(library, situation, without)).toBeUndefined();
     });
 
-    test('varies the music among passages that suit nearly as well, and never further off', () => {
-        const library = [track('best', [0.5]), track('near', [0.45]), track('far', [0])];
+    test('varies the music among passages that suit, and never one whose mood clashes', () => {
+        const library = [track('best', [0.5]), track('near', [0.45]), track('atbassphere4', [0.5])];
         const pick = (roll: number) =>
-            choosePassage(library, situation, { recent: [], unavailable: new Set(), random: () => roll });
+            choosePassage(library, situation, { heard: [], unavailable: new Set(), random: () => roll });
         const best = pick(0)?.score ?? 0;
         const picked = new Set([0, 0.25, 0.5, 0.75, 0.999].map((roll) => pick(roll)?.ref.track.recording));
         expect(picked.size).toBeGreaterThan(1);
-        expect(picked).not.toContain('far');
+        expect(picked).not.toContain('atbassphere4');
         expect(pick(0.999)?.score).toBeGreaterThan(best - musicConfig.choiceSpread);
     });
 
@@ -81,7 +85,7 @@ describe('music choice', () => {
         const kindred = suitability(passage('solar1'), serene);
         const clashing = suitability(passage('first-drone'), serene);
         expect(own).toBeGreaterThan(kindred);
-        expect(kindred).toBeGreaterThan(clashing + musicConfig.changeMargin);
+        expect(kindred).toBeGreaterThan(clashing + musicConfig.choiceSpread);
     });
 
     test('leans to dreamy recordings where the world frays', () => {
@@ -144,7 +148,7 @@ describe('music library and zone moods', () => {
                 const choice = choosePassage(
                     musicLibrary,
                     { zone, strangeness: 0, mood, minutes: 30 },
-                    { recent: [], unavailable: new Set(), random: steady },
+                    { heard: [], unavailable: new Set(), random: steady },
                 );
                 expect(choice?.score).toBeGreaterThan(0.75);
             }
@@ -157,12 +161,32 @@ describe('music library and zone moods', () => {
                     const choice = choosePassage(
                         musicLibrary,
                         { zone, strangeness: 0, mood, minutes: 30 },
-                        { recent: [], unavailable: new Set(), random: () => roll },
+                        { heard: [], unavailable: new Set(), random: () => roll },
                     );
                     const carried = trackHints[choice?.ref.track.recording ?? '']?.moods ?? [];
                     const suited: readonly Mood[] = [mood, ...kindredMoods[mood]];
                     expect(carried.some((each) => suited.includes(each))).toBe(true);
                 }
+    });
+
+    test('every place turns between at least six recordings, and none comes back within the next two pieces', () => {
+        for (const zone of zoneIds)
+            for (const [mood] of typedEntries(moodConfig.zones[zone])) {
+                const heard: string[] = [];
+                const recordings: string[] = [];
+                for (let piece = 0; piece < 24; piece++) {
+                    const random = () => ((piece * 7) % 24) / 24;
+                    const place = { zone, strangeness: 0, mood, minutes: 30 };
+                    const choice = choosePassage(musicLibrary, place, { heard, unavailable: new Set(), random });
+                    if (!choice) throw new Error(`no music for ${zone} in a ${mood} mood`);
+                    heard.unshift(passageKey(choice.ref));
+                    recordings.push(choice.ref.track.recording);
+                }
+                expect(new Set(recordings).size, `${zone}, ${mood}`).toBeGreaterThanOrEqual(musicConfig.fewestSuited);
+                recordings.forEach((recording, index) => {
+                    expect(recordings.slice(Math.max(0, index - 2), index)).not.toContain(recording);
+                });
+            }
     });
 
     test('every zone has recordings of its own', () => {
