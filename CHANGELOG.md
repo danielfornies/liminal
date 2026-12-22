@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026, 12:11
+
+- Walls everywhere are worked as their place would work them: mosaic borders and murals of reefs, herons and divers in the baths, painted stripes sweeping up the walls of offices, schools and car parks, and carved friezes in the hotel, the palace and the cathedral
+- Alleys, streets, sewers and clubs are sprayed with names and tags and pasted with posters, and old frescoes flake off the walls of the cathedral, the catacombs and the palace
+- Now and then a wall has a window of clouded glass, with the light of quite another kind of room behind it
+- Corkboards are pinned with real papers, and some caves have hands, herds and hunts painted on the rock
+- Here and there an arrow points the way, and it can be trusted: in places you have not yet visited, an arrow on a wall, a floor or a sign always leads on towards the exit
+
 ## 22 December 2026, 12:00
 
 - The light in a room holds steady as you walk: floors, walls and far rooms no longer flicker, or turn suddenly brighter or darker, and lamps and the small shadows under furniture fade gently instead of switching
