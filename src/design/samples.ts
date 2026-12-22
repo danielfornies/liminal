@@ -138,8 +138,8 @@ export const sampleConfig = {
             presence: 0,
         },
         arcadeMachine: {
-            chance: 0.7,
-            plays: { arcade: 1 },
+            chance: 1,
+            plays: { arcade: 2, hum: 1 },
             level: 0.14,
             reach: 9,
             band: [200, 7000],
@@ -169,6 +169,20 @@ export const sampleConfig = {
     /** How many things are heard sounding at once, the nearest first, and how many of them of one kind. */
     voices: 6,
     ofAKind: 2,
+    /**
+     * What waits while a piece of music plays, so no voice breaks into it: a whisper does not come, a set,
+     * a statue group or a cabinet playing one of these falls silent until the piece is over, and a far call
+     * of one of these is not heard.
+     */
+    heldUnderMusic: [
+        'whispers',
+        'crowd',
+        'song',
+        'organ',
+        'arcade',
+        'ringing',
+        'laughter',
+    ] as const satisfies readonly SampleKind[],
     /** Seconds a thing takes to fade in as it comes into reach, or out as it leaves. */
     fade: 1.5,
     /**

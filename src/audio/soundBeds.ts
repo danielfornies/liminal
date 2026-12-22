@@ -353,32 +353,33 @@ const techno: BedMaker = (context) => {
 };
 
 /**
- * How each bed is made, how much of it reaches the reverb, and either the place it is heard from or, if it
- * fills the air all around, how wide it spreads between the ears.
+ * How each bed is made, how much of it reaches the reverb, and how it is heard: from somewhere in the world,
+ * turning as the player turns (`'somewhere'`); from a place in the room; or, if it fills the air all around,
+ * spread between the ears as wide as its `width`.
  */
 export const bedVoices = {
-    water: { make: water, reverb: 0.6, width: 0.9 },
-    hum: { make: hum, reverb: 0.2, width: 0.7 },
-    buzz: { make: buzz, reverb: 0.15, width: 0.6 },
-    rain: { make: rain, reverb: 0.25, width: 1 },
-    wind: { make: wind, reverb: 0.4, width: 1 },
-    steam: { make: steam, reverb: 0.3, width: 0.8 },
-    drone: { make: drone, reverb: 0.8, width: 0.85 },
-    city: { make: city, reverb: 0.4, width: 0.9 },
-    fire: { make: fire, reverb: 0.2, width: 0.45 },
-    birds: { make: birds, reverb: 0.1, from: 'outdoors' },
-    clock: { make: clock, reverb: 0.05, from: 'clock' },
-    techno: { make: techno, reverb: 0.45, width: 0.35 },
+    water: { make: water, reverb: 0.6, heard: 'somewhere' },
+    hum: { make: hum, reverb: 0.2, heard: 'somewhere' },
+    buzz: { make: buzz, reverb: 0.15, heard: 'somewhere' },
+    rain: { make: rain, reverb: 0.25, heard: { width: 1 } },
+    wind: { make: wind, reverb: 0.4, heard: { width: 1 } },
+    steam: { make: steam, reverb: 0.3, heard: 'somewhere' },
+    drone: { make: drone, reverb: 0.8, heard: { width: 0.85 } },
+    city: { make: city, reverb: 0.4, heard: 'somewhere' },
+    fire: { make: fire, reverb: 0.2, heard: 'somewhere' },
+    birds: { make: birds, reverb: 0.1, heard: { from: 'outdoors' } },
+    clock: { make: clock, reverb: 0.05, heard: { from: 'clock' } },
+    techno: { make: techno, reverb: 0.45, heard: { width: 0.35 } },
 } as const satisfies Record<SoundBed, BedVoice>;
 
-type BedVoice = { make: BedMaker; reverb: number; width?: number; from?: SoundPlace };
+type BedVoice = { make: BedMaker; reverb: number; heard: 'somewhere' | { from: SoundPlace } | { width: number } };
 
 /**
- * A bed as it reaches the ears: one heard from a place is made once, to be panned there; one all around is
- * made once for each ear and spread to its width.
+ * A bed as it reaches the ears: one heard from somewhere or from a place is made once, to be placed there;
+ * one all around is made once for each ear and spread to its width.
  */
 export const makeBed = (context: BaseAudioContext, noise: NoiseBank, bed: SoundBed): AudioNode => {
-    const { make, width }: BedVoice = bedVoices[bed];
-    if (width === undefined) return make(context, noise, 1);
-    return spread(context, make(context, noise, -1), make(context, noise, 1), width);
+    const { make, heard }: BedVoice = bedVoices[bed];
+    if (typeof heard === 'string' || 'from' in heard) return make(context, noise, 1);
+    return spread(context, make(context, noise, -1), make(context, noise, 1), heard.width);
 };

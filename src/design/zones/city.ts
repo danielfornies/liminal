@@ -164,7 +164,8 @@ export const cityZones = {
         // Game floors open into one another now and then, but more often through a door or a gap in a wall.
         edges: { open: 0.2, wide: 0.35, door: 0.33, wall: 0.12 },
         footsteps: 'tile',
-        soundscape: { beds: { buzz: 0.6, drone: 0.3, city: 0.2, techno: 1 }, reverb: 0.35, eventsPerMinute: 1.5 },
+        // The machines' own electric hum is theirs (`arcadeMachine` in `design/samples.ts`), not the room's.
+        soundscape: { beds: { drone: 0.3, city: 0.2, techno: 1 }, reverb: 0.35, eventsPerMinute: 1.5 },
         atmosphere: {
             fog: { color: '#120a1c', densityPerMeter: 0.035 },
             sky: { zenithColor: '#0a0510', stars: 0, clouds: 0 },

@@ -722,6 +722,7 @@ export class App {
         const mood = moodOf(record);
         const standingStill = this.input.locked && this.player.speed < musicMoments.resting.stillSpeed;
         this.audio.update(zone, strangeness, mood, this.repose !== undefined || standingStill, record.tint);
+        this.audio.face(this.player.yaw);
         this.audio.hearBeat(beatPlaceOf(zone, record.archetype));
         const sky = this.weatherSpells.update(deltaSeconds, { ...record, mood });
         this.weatherState = sky.state;

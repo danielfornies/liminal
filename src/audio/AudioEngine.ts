@@ -22,6 +22,7 @@ import {
     type Output,
     type Placement,
     rainTick,
+    Somewhere,
     type SoundPlace,
     soundPlaces,
     type Voice,
@@ -91,6 +92,9 @@ const uneasyBearings = {
     runner: { behind: 0.5, elevation: 0 },
     slam: { behind: 0.5, elevation: 0.05 },
 } as const satisfies Record<Extract<UneasySound, { pan: number }>['kind'], { behind: number; elevation: number }>;
+
+/** The sounds of uneasy moments that are a voice, held back while a piece of music plays. */
+const voicedUneasy: readonly UneasySound['kind'][] = ['breath', 'whisper'];
 
 export type { StepEcho } from './footsteps';
 
@@ -186,6 +190,9 @@ export class AudioEngine {
     >;
     /** The pan and the fall-off with distance of the beds heard from each place. */
     private readonly placedBeds: { place: SoundPlace; panner: StereoPannerNode; near: GainNode }[] = [];
+    /** The beds heard from somewhere in the world, and when they were last turned to the player's heading. */
+    private readonly somewheres: Somewhere[] = [];
+    private lastTurn?: number;
 
     /** Lets the quiet passage under the title card play on until `start`, following the music toggle. */
     playTitleMusic(music: TitleMusic): void {
@@ -291,6 +298,21 @@ export class AudioEngine {
     setZone(zone: ZoneId): void {
         this.zone = zone;
         this.mix(zone);
+    }
+
+    /**
+     * Turns what is heard from somewhere in the world (the beds, what is heard far off) to where a player
+     * facing `yaw` hears it. Called every frame.
+     */
+    face(yaw: number): void {
+        const { context } = this;
+        if (!context) return;
+
+        const now = context.currentTime;
+        const seconds = now - (this.lastTurn ?? now);
+        this.lastTurn = now;
+        for (const somewhere of this.somewheres) somewhere.turn(yaw, seconds);
+        this.recorded?.face(yaw, seconds);
     }
 
     /**
@@ -403,6 +425,8 @@ export class AudioEngine {
         if (sound.kind === 'swell') return swell(context, this.output, sound.seconds);
         if (sound.kind === 'ringing') return ringing(context, this.output, sound.seconds);
 
+        if (this.music?.playing && voicedUneasy.includes(sound.kind)) return;
+
         const { behind, elevation } = uneasyBearings[sound.kind];
         const out = this.around(Math.random() < behind, elevation);
         switch (sound.kind) {
@@ -470,7 +494,7 @@ export class AudioEngine {
         const { context, noise } = this;
         if (!context || !noise) return;
 
-        this.recorded?.update(zone, mood);
+        this.recorded?.update(zone, mood, this.music?.playing ?? false);
         this.music?.update({ zone, strangeness, mood, tint }, this.recorded?.presence ?? 0, resting);
         if (zone !== this.mixedZone) this.setZone(zone);
         const { beds, eventsPerMinute } = zones[zone].soundscape;
@@ -507,7 +531,7 @@ export class AudioEngine {
     }
 
     private makeBed(context: AudioContext, noise: NoiseBank, bed: SoundBed): GainNode {
-        const voice: { reverb: number; from?: SoundPlace } = bedVoices[bed];
+        const { reverb, heard }: (typeof bedVoices)[SoundBed] = bedVoices[bed];
         const level = context.createGain();
         level.gain.value = 0;
         const scale = gain(context, 1);
@@ -522,17 +546,24 @@ export class AudioEngine {
             made.connect(this.beatWalls).connect(scale);
         } else made.connect(scale);
         scale.connect(hush).connect(level);
-        if (!voice.from) {
-            this.output(level, voice.reverb);
+        if (heard === 'somewhere') {
+            const somewhere = new Somewhere(context);
+            this.somewheres.push(somewhere);
+            level.connect(somewhere.panner);
+            this.output(somewhere.panner, reverb);
             return level;
         }
-        const at = this.places[voice.from];
+        if (!('from' in heard)) {
+            this.output(level, reverb);
+            return level;
+        }
+        const at = this.places[heard.from];
         const near = gain(context, at.level);
         const panner = context.createStereoPanner();
         panner.pan.value = at.pan;
         level.connect(near).connect(panner);
-        this.placedBeds.push({ place: voice.from, panner, near });
-        this.output(panner, voice.reverb);
+        this.placedBeds.push({ place: heard.from, panner, near });
+        this.output(panner, reverb);
         return level;
     }
 

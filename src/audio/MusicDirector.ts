@@ -58,7 +58,8 @@ const once = (element: HTMLAudioElement, event: 'loadedmetadata'): Promise<void>
  * sooner if the player settles somewhere it does not suit. In strange wings the rests are shorter, and
  * pieces lean to the dreamier recordings and run slightly slow. A place's mood leans to the recordings that
  * carry it, and says how readily a piece comes there at all. Whispers and sets left playing nearby come
- * first: the music sinks under them, lets their moments pass, and ends if they go on.
+ * first: no piece begins over them, and a piece that has begun is never broken into by a voice
+ * (`sampleConfig.heldUnderMusic`). Anything else close by it sinks under, and ends if that goes on.
  */
 export class MusicDirector {
     private readonly bus: GainNode;
@@ -98,6 +99,11 @@ export class MusicDirector {
 
     get enabled(): boolean {
         return this.on;
+    }
+
+    /** Whether a piece is playing, fading out included: voices close by wait until it is over. */
+    get playing(): boolean {
+        return this.piece !== undefined || this.decks.some((deck) => !deck.free);
     }
 
     set enabled(on: boolean) {

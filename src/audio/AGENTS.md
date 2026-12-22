@@ -25,7 +25,15 @@ recorded too (§ The player's body).
 
 Each zone's `soundscape` mixes twelve looping beds at its own levels, and crossfades as you walk between
 zones. The beds are `water`, `hum`, `buzz`, `rain`, `wind`, `steam`, `drone`, `city`, `fire`, `birds`,
-`clock` and `techno` (`soundBeds.ts`). Beds bring their accents with them:
+`clock` and `techno` (`soundBeds.ts`). **A sound that comes from something is heard from somewhere**, never
+evenly in both ears (`heard` in `bedVoices`):
+
+- the hum, the buzz, lapping water, steam, a fire and the city far off each come from one bearing in the
+  world (`Somewhere` in `soundEvents.ts`), which holds still as the player turns and wanders slowly round;
+- only what fills the air everywhere, the rain, the wind, the building's low drone and the clubs' beat, is
+  spread around the head.
+
+Beds bring their accents with them:
 
 - drips come with water, ticks with rain and crackles with fire;
 - with birds come songs of a few kinds (`birdsong.ts`), heard from the window as you turn;
@@ -104,19 +112,20 @@ Where the mood lets them, places hold sounds that were recorded rather than made
   hisses with static. When the song ends, the record runs on in silence a moment and starts again.
 - **Statues murmuring.** Statues standing together murmur like a crowd far off, dulled and echoing.
 - **Things that run on their own.** A fountain splashes, a spout trickles into its basin, a stove crackles,
-  a drinks machine and a boiler hum, servers whir, a washer churns, a tank bubbles, an arcade cabinet that
-  is lit plays its tune, a longcase clock whose pendulum swings ticks, bees hum at their hives, frogs call
-  from the reeds and bats chitter at their roost. A food stall sizzles.
+  a drinks machine and a boiler hum, servers whir, a washer churns, a tank bubbles, a longcase clock whose
+  pendulum swings ticks, bees hum at their hives, frogs call from the reeds and bats chitter at their roost.
+  A food stall sizzles. An arcade cabinet that is lit plays its tune or hums with its own electricity, and
+  is all the buzz the arcade has.
 - **Swayed by the mood.** A carousel's organ plays a tune and pauses, and a telephone rings three times and
   falls quiet, as often as a set would play.
 - **Whispers.** In eerie and creepy places, voices whisper for a few seconds from somewhere close by,
   anywhere around the head, behind as often as in front (`aroundTheHead`).
 - **Far off.** Each zone hears beds far off: traffic over the streets, crickets over the fields, a factory
   through the megastructure, the office beyond the partitions, the fair beyond the dark rides, birds in the
-  open and never indoors. Now and then a call comes from somewhere around: a siren, a dog, a train's horn,
-  a lift arriving, a telephone ringing on another floor, a clock striking in the palace, an owl, a hawk, a
-  bell tolling over the cathedral and its graves, rock falling in the catacombs and hell. Crows take over from
-  the songbirds where the mood darkens.
+  open and never indoors. Each comes from somewhere, as a zone's hum does. Now and then a call comes from
+  somewhere around: a siren, a dog, a train's horn, a lift arriving, a telephone ringing on another floor,
+  a clock striking in the palace, an owl, a hawk, a bell tolling over the cathedral and its graves, rock
+  falling in the catacombs and hell. Crows take over from the songbirds where the mood darkens.
 
 The darker the mood, the more of a set, a statue group or a carousel is worn: it plays slowed and
 wavering, and may whisper instead of playing. A thing that runs on its own sounds true in any mood. No more
@@ -213,10 +222,16 @@ list: one marked "(nothing still enough)" adds nothing to the game.
   - the mood shifts what the place calls for: darker where it is creepy, brighter where it is hopeful;
   - it says how readily a piece comes at all (the mood's `music` trait): at a moment in a creepy place,
     most often none does.
-- **Giving way.** The music does not play over the recorded sounds close by. Under a whisper it sinks
-  almost to nothing and comes back after. While a set plays nearby no moment brings a piece, and a piece
-  that has to give way for long fades out. How far each sound counts is its `presence` in
-  `design/samples.ts`.
+- **No voice breaks in.** While a piece plays, or fades, nothing with a voice or a tune of its own is
+  heard (`heldUnderMusic` in `design/samples.ts`):
+  - no whisper comes, and an uneasy moment brings no breath or whisper (`voicedUneasy`);
+  - a set, a statue group or a cabinet playing its tune falls silent until the piece is over;
+  - far laughter is not heard.
+
+  A cabinet's hum, a fountain and the like go on.
+- **Giving way.** While a whisper or a set plays nearby no moment brings a piece. Anything else close by
+  that asks it to, the music sinks under, and fades out if that goes on long. How far each sound counts
+  is its `presence` in `design/samples.ts`.
 
 **The title card.** The opening of *Equilibrium 1.1*, its stillest stretch, plays under the title card:
 deep, dark and slow, as if from inside the sleep (`titleMusic` in `design/music.ts`).

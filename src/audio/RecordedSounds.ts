@@ -4,10 +4,16 @@ import { clamp, lerp } from '../shared/math';
 import { typedEntries } from '../shared/objects';
 import { randomSeed, SeededRandom } from '../shared/random';
 import type { Mood } from '../types/moods';
-import { type DistantBedKind, type DistantCallKind, distantBedKinds, type EmitterKind } from '../types/samples';
+import {
+    type DistantBedKind,
+    type DistantCallKind,
+    distantBedKinds,
+    type EmitterKind,
+    type SampleKind,
+} from '../types/samples';
 import type { ZoneId } from '../types/world';
 import { filter, gain, type NoiseBank } from './soundBeds';
-import { aroundTheHead, nextInterval, type Output, type Placement } from './soundEvents';
+import { aroundTheHead, nextInterval, type Output, type Placement, Somewhere } from './soundEvents';
 
 /**
  * Something sounding within earshot: what it plays, where it is as the player hears it, and how far off in
@@ -24,8 +30,13 @@ type EmitterVoice = {
     stop: () => void;
 };
 
-/** A bed heard far off: which recording, and how loud. */
-type DistantBed = { id: SampleId; level: GainNode; stop: () => void };
+/** A bed heard far off: which recording, how loud, and where it is heard from. */
+type DistantBed = { id: SampleId; level: GainNode; somewhere: Somewhere; stop: () => void };
+
+const heldKinds: readonly SampleKind[] = sampleConfig.heldUnderMusic;
+
+/** Whether a sample of `kind` waits while a piece of music plays. */
+const heldUnderMusic = (kind: SampleKind): boolean => heldKinds.includes(kind);
 
 const between = (low: number, high: number): number => lerp(low, high, Math.random());
 
@@ -87,6 +98,8 @@ export class RecordedSounds {
     private whisperEnds = 0;
     /** How much the music gives way to the nearest thing playing, as `hear` last found it. */
     private playing = 0;
+    /** Whether a piece of music is playing, so voices wait (`sampleConfig.heldUnderMusic`). */
+    private underMusic = false;
 
     constructor(
         private readonly context: AudioContext,
@@ -114,8 +127,12 @@ export class RecordedSounds {
         return Math.max(whispering, this.playing);
     }
 
-    /** Lets whispers come, and what is heard far off, as the place's mood and zone have them. */
-    update(zone: ZoneId, mood: Mood): void {
+    /**
+     * Lets whispers come, and what is heard far off, as the place's mood and zone have them, and no voice
+     * while `underMusic` a piece of music plays.
+     */
+    update(zone: ZoneId, mood: Mood, underMusic: boolean): void {
+        this.underMusic = underMusic;
         const now = this.context.currentTime;
         const perSecond = sampleConfig.moods[mood].whispers / 60;
         if (perSecond <= 0) {
@@ -124,7 +141,7 @@ export class RecordedSounds {
             this.nextWhisper = now + nextInterval(perSecond);
             for (const id of samplesFor('whispers', mood)) this.buffer(id);
         } else if (now >= this.nextWhisper) {
-            this.whisper(mood);
+            if (!underMusic) this.whisper(mood);
             this.nextWhisper = now + nextInterval(perSecond);
         }
         const distant: DistantSounds = sampleConfig.distant.zones[zone];
@@ -149,12 +166,18 @@ export class RecordedSounds {
             const voice = this.voices.get(each.key) ?? this.startEmitter(each);
             if (!voice) continue;
 
-            this.playing = Math.max(this.playing, presenceOf(each.kind, each.distance));
+            const held = this.underMusic && heldUnderMusic(each.programme.kind);
+            if (!held) this.playing = Math.max(this.playing, presenceOf(each.kind, each.distance));
             const { level, reach, band } = sampleConfig.emitters[each.kind];
-            voice.near.gain.setTargetAtTime(level * each.at.level, now, 0.08);
+            voice.near.gain.setTargetAtTime(held ? 0 : level * each.at.level, now, held ? 0.6 : 0.08);
             voice.panner.pan.setTargetAtTime(each.at.pan, now, 0.08);
             voice.dull.frequency.setTargetAtTime(band[1] * clamp(1.2 - each.distance / reach, 0.3, 1), now, 0.2);
         }
+    }
+
+    /** Turns the beds heard far off to where a player facing `yaw` hears them, `seconds` after the last turn. */
+    face(yaw: number, seconds: number): void {
+        for (const bed of this.beds.values()) bed.somewhere.turn(yaw, seconds);
     }
 
     /**
@@ -329,9 +352,10 @@ export class RecordedSounds {
     private startBed(kind: DistantBedKind, id: SampleId, buffer: AudioBuffer): DistantBed {
         const { source, stop } = this.play(buffer, 0);
         const level = gain(this.context, 0);
+        const somewhere = new Somewhere(this.context);
         source.connect(filter(this.context, 'lowpass', sampleConfig.distant.bedBands[kind])).connect(level);
-        level.connect(this.far);
-        return { id, level, stop };
+        level.connect(somewhere.panner).connect(this.far);
+        return { id, level, somewhere, stop };
     }
 
     private fadeBed(kind: DistantBedKind, bed: DistantBed): void {
@@ -367,7 +391,10 @@ export class RecordedSounds {
         if (now < this.nextCall) return;
 
         this.nextCall = now + nextInterval(perSecond);
-        this.call(anyOf(samplesFor(new SeededRandom(randomSeed()).weighted(this.callOdds), mood)));
+        const kind = new SeededRandom(randomSeed()).weighted(this.callOdds);
+        if (this.underMusic && heldUnderMusic(kind)) return;
+
+        this.call(anyOf(samplesFor(kind, mood)));
     }
 
     /** One call from somewhere around, at a distance between its nearest and its farthest. */

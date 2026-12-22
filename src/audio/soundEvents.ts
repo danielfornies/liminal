@@ -35,6 +35,33 @@ export const aroundTheHead = (context: BaseAudioContext, bearing: number, elevat
         positionZ: -Math.cos(bearing) * Math.cos(elevation),
     });
 
+/** Radians a second a sound heard from somewhere wanders round the player, at its slowest and its fastest. */
+const wander = [0.012, 0.04] as const;
+
+/**
+ * A looping sound heard from somewhere in the world rather than inside the head: from a bearing that holds
+ * still as the player turns, and wanders slowly round, so a hum or a far crowd is over there, never everywhere.
+ */
+export class Somewhere {
+    readonly panner: PannerNode;
+    /** Where it is heard from in the world, as a heading like the player's `yaw`. */
+    private heading = Math.random() * 2 * Math.PI;
+    private readonly drift = (Math.random() < 0.5 ? -1 : 1) * (wander[0] + Math.random() * (wander[1] - wander[0]));
+
+    constructor(private readonly context: BaseAudioContext) {
+        this.panner = aroundTheHead(context, 0);
+    }
+
+    /** Turns it to where a player facing `yaw` hears it, `seconds` after the last turn. */
+    turn(yaw: number, seconds: number): void {
+        this.heading += this.drift * seconds;
+        const bearing = yaw - this.heading;
+        const now = this.context.currentTime;
+        this.panner.positionX.setTargetAtTime(Math.sin(bearing), now, 0.03);
+        this.panner.positionZ.setTargetAtTime(-Math.cos(bearing), now, 0.03);
+    }
+}
+
 /** The bearing of `pan`, from -1 (left) to 1 (right), turned through the front or, `behind`, through the back. */
 export const bearingOf = (pan: number, behind: boolean): number => {
     const ahead = (Math.max(-1, Math.min(1, pan)) * Math.PI) / 2;
