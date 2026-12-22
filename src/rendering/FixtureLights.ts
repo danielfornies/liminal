@@ -1,4 +1,5 @@
 import { PointLight, type Scene, type Vector3 } from 'three';
+import { HeldSlots } from '../shared/heldSlots';
 import { lightColor, lightLevel } from '../shared/lightBehavior';
 import { clamp, smoothstep } from '../shared/math';
 import type { Vec2, Vec3 } from '../types/geometry';
@@ -16,13 +17,20 @@ export type SwingOf = (hang: Hang) => Vec2;
 export const reachOf = (fixture: LightFixture): number => clamp(Math.sqrt(fixture.candela) * 3.6, 8, 24);
 
 /**
- * A fixed handful of point lights that jump to the fixtures nearest the player, ranked by how much light
- * they bring. Their count never changes, since that would recompile every material; distant ones fade
- * out before they are swapped. Each follows its fixture's behaviour: flicker, buzz, pulse, colour cycles.
+ * How lamps hand on the point lights, and the shadows of `ContactShadows`: see `HeldSlots`. So a room never
+ * turns lit or dark at a stroke as the player walks.
+ */
+export const lampHandover = { keepBias: 1.5, fadeSeconds: 0.6 } as const;
+
+/**
+ * A fixed handful of point lights handed to the fixtures nearest the player, ranked by how much light they
+ * bring (see {@link lampHandover}). Their count never changes, since that would recompile every
+ * material. Each follows its fixture's behaviour: flicker, buzz, pulse, colour cycles.
  */
 export class FixtureLights {
     /** In the order they were added to the scene, which is the order three.js lights them in. */
     readonly lights: readonly PointLight[];
+    private readonly slots: HeldSlots<LightFixture>;
 
     constructor(scene: Scene, count: number) {
         this.lights = Array.from({ length: count }, () => {
@@ -30,6 +38,7 @@ export class FixtureLights {
             scene.add(light);
             return light;
         });
+        this.slots = new HeldSlots(count, lampHandover);
     }
 
     /**
@@ -43,31 +52,34 @@ export class FixtureLights {
         swing: SwingOf,
         power?: (position: Vec3) => number,
     ): void {
-        const ranked = fixtures
-            .filter((entry) => !entry.fixture.fill)
-            .map((entry) => {
-                const [x, y, z] = entry.fixture.position;
-                const distance = Math.hypot(x - focus.x, y - focus.y, z - focus.z);
-                const reach = reachOf(entry.fixture);
-                return { entry, distance, reach, weight: smoothstep(reach, reach * 0.55, distance) };
-            })
-            .filter(({ weight }) => weight > 0)
-            .sort(
-                (a, b) => b.weight * Math.sqrt(b.entry.fixture.candela) - a.weight * Math.sqrt(a.entry.fixture.candela),
-            )
-            .slice(0, this.lights.length);
+        const candidates = new Map<LightFixture, { seed: number; weight: number; reach: number }>();
+        const scores = new Map<LightFixture, number>();
+        for (const { fixture, seed } of fixtures) {
+            if (fixture.fill) continue;
+
+            const [x, y, z] = fixture.position;
+            const reach = reachOf(fixture);
+            const weight = smoothstep(reach, reach * 0.55, Math.hypot(x - focus.x, y - focus.y, z - focus.z));
+            if (weight <= 0) continue;
+
+            candidates.set(fixture, { seed, weight, reach });
+            scores.set(fixture, weight * Math.sqrt(fixture.candela));
+        }
+        const slots = this.slots.update(scores, seconds);
         this.lights.forEach((light, index) => {
-            const candidate = ranked[index];
-            if (!candidate) {
+            const slot = slots[index];
+            const candidate = slot && candidates.get(slot.key);
+            if (!slot || !candidate) {
                 light.intensity = 0;
                 return;
             }
-            const { fixture, seed } = candidate.entry;
+            const fixture = slot.key;
             const { hang } = fixture;
             light.position.set(...(hang ? swungPoint(fixture.position, hang.pivot, swing(hang)) : fixture.position));
-            light.color.setHex(lightColor(fixture.behavior, fixture.color, seconds, seed));
+            light.color.setHex(lightColor(fixture.behavior, fixture.color, seconds, candidate.seed));
             const supply = power ? power(fixture.position) : 1;
-            light.intensity = fixture.candela * lightLevel(fixture.behavior, seconds, seed) * candidate.weight * supply;
+            const level = lightLevel(fixture.behavior, seconds, candidate.seed);
+            light.intensity = fixture.candela * level * candidate.weight * slot.presence * supply;
             light.distance = candidate.reach * 1.4;
         });
     }

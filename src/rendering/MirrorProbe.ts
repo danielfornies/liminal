@@ -17,39 +17,34 @@ import { colliderBounds } from '../shared/geometry';
 import type { ScenePass } from './ShaderWarmer';
 
 /**
- * How the room is seen. Within `mirrorReachMeters` of a mirror facing the eye it is seen from `standOffMeters`
- * out in front of the glass, elsewhere from the eye, as far as `farMeters`, one of its six views every
- * `framesPerView` frames. It is seen from a new place only once that is `moveMeters` from the old one.
+ * How the mirrors' room is seen. Only within `reachMeters` of a mirror is it seen at all, from `standOffMeters`
+ * out from the nearest glass facing the eye, as far as `farMeters`, one of its six views every `framesPerView`
+ * frames. It is seen from a new place only once the nearest mirror wants it `moveMeters` from the old one.
  */
-export const roomProbeConfig = {
-    mirrorReachMeters: 12,
+const mirrorProbeConfig = {
+    reachMeters: 12,
     standOffMeters: 1.5,
     farMeters: 16,
     moveMeters: 1,
     framesPerView: 2,
-    /** The capture's mip level a surface of roughness 1 reads (see `roomSeen` in `materials/surfaceMaterial.ts`). */
-    roughestLevel: 5,
 } as const;
 
 /** One triangle of a looking-glass, in world coordinates. */
-type Facet = { centre: Vector3; normal: Vector3 };
+type Facet = { centre: Vector3; normal: Vector3; floor: number };
 
 /** Glass too small to stand a probe in front of, in square metres: the rims and edges of a mirror's slab. */
 const smallestFacet = 0.01;
 
 /**
- * The room round the eye, or round the nearest mirror, as six low views from a point in it. Every glossy
- * surface in that room mirrors it through its box, and every looking-glass shows it (`roomSeen` in
- * `materials/surfaceMaterial.ts`). One view is drawn every other frame, under a millisecond: soft, a beat late,
- * and empty of the one looking. The six are drawn into one capture while the surfaces read the other, and the
- * two change places once all six are in.
+ * The room round the nearest mirror, as six low views from a point in front of it, which every looking-glass
+ * in that room shows through its box (`withMirror` in `materials/surfaceMaterial.ts`). One view is drawn every
+ * other frame, and only near a mirror, so a dream's mirrors cost under a millisecond: soft, a beat late, and
+ * empty of the one looking into them. Seen from somewhere new, the room comes in over the next twelve frames.
  */
-export class RoomProbe {
+export class MirrorProbe {
     private readonly cubeCamera: CubeCamera;
-    /** The capture the surfaces read, and the one being drawn. */
-    private shown: CubeRenderTarget;
-    private drawn: CubeRenderTarget;
-    /** Where the room being drawn is seen from, and the box it is taken as: empty until it is first placed. */
+    private readonly target: CubeRenderTarget;
+    /** Where the room is seen from, and the box it is taken as: empty until it is first seen. */
     private readonly probe = new Vector3();
     private readonly box = new Box3();
     private face = 0;
@@ -65,37 +60,33 @@ export class RoomProbe {
         layers: readonly number[],
         private readonly isMirror: (key: MaterialKey) => boolean,
     ) {
-        const capture = () =>
-            new CubeRenderTarget(texels, {
-                type: HalfFloatType,
-                generateMipmaps: true,
-                minFilter: LinearMipmapLinearFilter,
-                magFilter: LinearFilter,
-            });
-        this.shown = capture();
-        this.drawn = capture();
-        // Each capture is drawn into before any shader binds it: three.js remakes a sampled texture drawn into
-        // later, under the shaders still bound to the old one.
-        for (const target of [this.shown, this.drawn]) {
-            for (let face = 0; face < 6; face++) {
-                renderer.setRenderTarget(target, face);
-                renderer.clear();
-            }
+        this.target = new CubeRenderTarget(texels, {
+            type: HalfFloatType,
+            generateMipmaps: true,
+            minFilter: LinearMipmapLinearFilter,
+            magFilter: LinearFilter,
+        });
+        // The shaders bind the capture as they compile, so it is set once, before any of them is. Drawn into
+        // first, it is made a target from the start: three.js remakes a sampled texture drawn into later, under
+        // the shaders still bound to the old one.
+        shared.u_mirrorMap.value = this.target.texture;
+        for (let face = 0; face < 6; face++) {
+            renderer.setRenderTarget(this.target, face);
+            renderer.clear();
         }
         renderer.setRenderTarget(null);
-        shared.u_roomMap.value = this.shown.texture;
-        this.cubeCamera = new CubeCamera(0.05, roomProbeConfig.farMeters, this.drawn);
+        this.cubeCamera = new CubeCamera(0.05, mirrorProbeConfig.farMeters, this.target);
         for (const layer of layers) this.cubeCamera.layers.enable(layer);
     }
 
     /** The capture's pass, for compiling shaders ahead of the frame (see `ShaderWarmer`). */
     get pass(): ScenePass {
-        return { target: this.drawn, camera: this.faceCamera(0) };
+        return { target: this.target, camera: this.faceCamera(0) };
     }
 
     /**
-     * Draws the next view of the room round the mirror nearest the eye among the loaded `chunks`, or else round
-     * the eye. `ceilingOf` is how high a chunk's rooms rise over its floor.
+     * Draws the next view of the room round the mirror nearest the eye among the loaded `chunks`, if one is in
+     * reach. `ceilingOf` is how high a chunk's rooms rise over its floor.
      */
     update<Chunk extends BuiltChunk>(
         scene: Scene,
@@ -103,55 +94,16 @@ export class RoomProbe {
         chunks: readonly Chunk[],
         ceilingOf: (chunk: Chunk) => number,
     ): void {
-        this.frame = (this.frame + 1) % roomProbeConfig.framesPerView;
-        if (this.frame !== 0) return;
-
-        if (this.face === 0) this.place(camera, chunks, ceilingOf);
-        this.drawFace(scene, chunks);
-        this.face = (this.face + 1) % 6;
-        if (this.face === 0) this.show();
-    }
-
-    /** Stands the probe in front of the mirror nearest the eye, or else at the eye, in the room round it. */
-    private place<Chunk extends BuiltChunk>(
-        camera: PerspectiveCamera,
-        chunks: readonly Chunk[],
-        ceilingOf: (chunk: Chunk) => number,
-    ): void {
         camera.getWorldPosition(this.eye);
         const nearest = this.nearestFacet(chunks);
-        if (nearest) {
-            const { facet, chunk } = nearest;
-            const wanted = facet.centre.clone().addScaledVector(facet.normal, roomProbeConfig.standOffMeters);
-            const start = facet.centre.clone().addScaledVector(facet.normal, 0.3);
-            this.placeProbe(start, wanted, chunk, ceilingOf(chunk));
-            return;
-        }
-        const chunk = this.chunkUnder(this.eye, chunks);
-        if (chunk) this.placeProbe(this.eye.clone(), this.eye.clone(), chunk, ceilingOf(chunk));
-    }
+        if (!nearest) return;
 
-    /** The chunk whose floor `point` stands over, the highest beneath it where chunks are stacked. */
-    private chunkUnder<Chunk extends BuiltChunk>(point: Vector3, chunks: readonly Chunk[]): Chunk | undefined {
-        let under: Chunk | undefined;
-        for (const chunk of chunks) {
-            const { elements } = chunk.group.matrixWorld;
-            const [x, floor, z] = [elements[12], elements[13], elements[14]];
-            const size = worldConfig.chunkSize;
-            if (point.x < x || point.x >= x + size || point.z < z || point.z >= z + size || floor > point.y) continue;
-            if (!under || floor > under.group.matrixWorld.elements[13]) under = chunk;
-        }
-        return under;
-    }
+        this.frame = (this.frame + 1) % mirrorProbeConfig.framesPerView;
+        if (this.frame !== 0) return;
 
-    /** Lets the surfaces read the capture just drawn, from where it was seen. */
-    private show(): void {
-        [this.shown, this.drawn] = [this.drawn, this.shown];
-        const { shared } = this;
-        shared.u_roomMap.value = this.shown.texture;
-        shared.u_roomProbe.value.copy(this.probe);
-        shared.u_roomBoxMin.value.copy(this.box.min);
-        shared.u_roomBoxMax.value.copy(this.box.max);
+        if (this.face === 0) this.placeProbe(nearest.facet, nearest.chunk, ceilingOf(nearest.chunk));
+        this.drawFace(scene, chunks);
+        this.face = (this.face + 1) % 6;
     }
 
     /** Whether `chunk` lies more than `chunks` chunks from `point` along either axis, by its middle. */
@@ -168,7 +120,7 @@ export class RoomProbe {
         chunks: readonly Chunk[],
     ): { facet: Facet; chunk: Chunk } | undefined {
         let nearest: { facet: Facet; chunk: Chunk } | undefined;
-        let nearestDistance: number = roomProbeConfig.mirrorReachMeters;
+        let nearestDistance: number = mirrorProbeConfig.reachMeters;
         const toEye = new Vector3();
         for (const chunk of chunks) {
             if (this.beyond(chunk, this.eye, 1)) continue;
@@ -206,7 +158,7 @@ export class RoomProbe {
                 if (area < smallestFacet || Math.abs(normal.y) > 0.5) continue;
 
                 const centre = a.clone().add(b).add(c).divideScalar(3).add(origin);
-                found.push({ centre, normal });
+                found.push({ centre, normal, floor: chunk.elevation });
             }
         }
         this.facets.set(chunk, found);
@@ -214,12 +166,13 @@ export class RoomProbe {
     }
 
     /**
-     * Takes the room as far as the walls of `chunk` along each axis from `start`, up to `ceiling`, and stands the
-     * probe at `wanted` within it, unless the last capture was seen from near enough there.
+     * Takes the room as far as the walls of `chunk` along each axis from just before `facet`, up to `ceiling`,
+     * and stands the probe out in front of the glass within it, unless the last capture was seen from near
+     * enough there.
      */
-    private placeProbe(start: Vector3, wanted: Vector3, chunk: BuiltChunk, ceiling: number): void {
-        const elevation = chunk.group.matrixWorld.elements[13];
-        const floor = start.y - elevation > ceiling ? start.y - 1.5 : elevation;
+    private placeProbe(facet: Facet, chunk: BuiltChunk, ceiling: number): void {
+        const floor = facet.centre.y - facet.floor > ceiling ? facet.centre.y - 1.5 : facet.floor;
+        const start = facet.centre.clone().addScaledVector(facet.normal, 0.3);
         const span = worldConfig.chunkSize;
         const box = new Box3();
         box.min.set(start.x - span, floor, start.z - span);
@@ -237,12 +190,17 @@ export class RoomProbe {
                 if (z1 <= start.z) box.min.z = Math.max(box.min.z, z1);
             }
         }
-        wanted.y = Math.max(wanted.y, floor + 1.2);
+        const wanted = facet.centre.clone().addScaledVector(facet.normal, mirrorProbeConfig.standOffMeters);
+        wanted.y = Math.max(facet.centre.y, floor + 1.2);
         wanted.clamp(box.min.clone().addScalar(0.25), box.max.clone().subScalar(0.25));
-        if (!this.box.isEmpty() && this.probe.distanceTo(wanted) < roomProbeConfig.moveMeters) return;
+        if (!this.box.isEmpty() && this.probe.distanceTo(wanted) < mirrorProbeConfig.moveMeters) return;
 
         this.probe.copy(wanted);
         this.box.copy(box);
+        const { shared } = this;
+        shared.u_mirrorProbe.value.copy(wanted);
+        shared.u_mirrorBoxMin.value.copy(box.min);
+        shared.u_mirrorBoxMax.value.copy(box.max);
         this.cubeCamera.position.copy(wanted);
         this.cubeCamera.updateMatrixWorld();
     }
@@ -267,9 +225,9 @@ export class RoomProbe {
         const reflection = shared.u_reflectionIntensity.value;
         shared.u_reflectionIntensity.value = 0;
         // Mipmaps once the last view is in.
-        this.drawn.texture.mipmapsAutoUpdate = this.face === 5;
+        this.target.texture.mipmapsAutoUpdate = this.face === 5;
         const previous = renderer.getRenderTarget();
-        renderer.setRenderTarget(this.drawn, this.face);
+        renderer.setRenderTarget(this.target, this.face);
         renderer.render(scene, this.faceCamera(this.face));
         renderer.setRenderTarget(previous);
         shared.u_reflectionIntensity.value = reflection;

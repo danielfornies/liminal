@@ -35,6 +35,7 @@ import { ContactShadows } from './rendering/ContactShadows';
 import { FixtureLights } from './rendering/FixtureLights';
 import { Glimpse } from './rendering/Glimpse';
 import { LightField } from './rendering/lightField/LightField';
+import { MirrorProbe } from './rendering/MirrorProbe';
 import { PlanarReflection } from './rendering/PlanarReflection';
 import { PointReach } from './rendering/PointReach';
 import { PostProcessing } from './rendering/PostProcessing';
@@ -46,7 +47,6 @@ import {
     type ResolutionLevel,
     renderPixelRatio,
 } from './rendering/quality';
-import { RoomProbe } from './rendering/RoomProbe';
 import { ShaderWarmer } from './rendering/ShaderWarmer';
 import { SpotLights } from './rendering/SpotLights';
 import { WaterRipples } from './rendering/WaterRipples';
@@ -213,7 +213,7 @@ export class App {
     private readonly spray: WaterSpray;
     private readonly contactShadows: ContactShadows;
     private readonly reflection: PlanarReflection;
-    private readonly room: RoomProbe | undefined;
+    private readonly mirrors: MirrorProbe | undefined;
     private readonly post: PostProcessing;
     private readonly shaders: ShaderWarmer;
     private readonly audio = new AudioEngine();
@@ -326,11 +326,11 @@ export class App {
             airLayer,
             mirrorLayer,
         ]);
-        this.room = preset.roomTexels
-            ? new RoomProbe(
+        this.mirrors = preset.mirrorTexels
+            ? new MirrorProbe(
                   this.renderer,
                   this.shared,
-                  preset.roomTexels,
+                  preset.mirrorTexels,
                   [reflectiveLayer, airLayer],
                   (key) => this.library.roleOf(key).mirror,
               )
@@ -341,7 +341,7 @@ export class App {
         this.shaders = new ShaderWarmer(this.renderer, this.scene, () => [
             this.post.scene,
             this.reflection.pass,
-            ...(this.room ? [this.room.pass] : []),
+            ...(this.mirrors ? [this.mirrors.pass] : []),
         ]);
         this.eyes = new Eyes(root);
         this.toast = new Toast(root);
@@ -848,7 +848,7 @@ export class App {
         // A shader warming between its steps leaves its own target bound (see `ShaderWarmer`).
         this.renderer.setRenderTarget(null);
         this.pointReach.update();
-        this.room?.update(
+        this.mirrors?.update(
             this.scene,
             this.camera,
             Array.from(this.streamer.chunks),
@@ -866,7 +866,7 @@ export class App {
             heat: this.atmosphere.heat,
             dread: this.uneaseEffects.dread,
         });
-        this.contactShadows.update(this.post.depth, this.camera);
+        this.contactShadows.update(this.post.depth, this.camera, this.seconds);
         document.body.dataset.frames = String(Number(document.body.dataset.frames ?? 0) + 1);
     }
 

@@ -16,7 +16,7 @@ materials that read all of it are in [`../materials/AGENTS.md`](../materials/AGE
 | `PointReach.ts` | How far each point light gets past the walls, drawn once a frame into a tile around the lamp |
 | `ContactShadows.ts` | The small shadows furniture throws under the lamps that light the view, found in each frame's depth |
 | `PlanarReflection.ts` | The floor's one shared reflection |
-| `RoomProbe.ts` | The room round the eye, which glossy surfaces and looking-glasses mirror |
+| `MirrorProbe.ts` | The room the looking-glasses show |
 | `WaterSurface.ts`, `WaterRipples.ts`, `WaterSpray.ts` | The pools' water simulated round the player, what strikes it, and the spray a splash throws up |
 | `weather/` | Wind, the weather laid over the air, lightning, particles, the cover map, rain splashes, pool mist, swinging lamps |
 | `Glimpse.ts` | The figure at the edge of sight |
@@ -129,26 +129,23 @@ Two more rules keep bright surfaces from blinding:
 - the light a pool throws up onto its ceiling and walls is its lamps' light spread over the water, seen
   through the water's view factor, so a big pool is no brighter overhead than a small one.
 
-Floors share one planar reflection, and only the nearest ceiling fixtures get real point lights. The mirror
+Floors share one planar reflection, and only the nearest ceiling fixtures get real point lights. A lamp keeps
+its point light until another clearly outranks it, and fades as it gains or loses one (`lampHandover` in
+`FixtureLights.ts`, `shared/heldSlots.ts`), so a room never turns lit or dark at a stroke as you walk. The mirror
 shows the next room or two and nothing too small for its distance, with the hazed sky beyond, but every lamp
 (`reflectionCut` in `PlanarReflection.ts`). So it costs a fraction of the view rather than a second one.
 
-Glossy surfaces mirror the room they stand in, lit as it is: polished marble shows the pink walls round it, a
-tiled bath its arches and windows. The room round the eye is seen in six small views from a point in it
-(`RoomProbe.ts`, `roomTexels` in `quality.ts`), and each surface in it reads its sheen there, by its roughness.
+Looking-glasses show their room as a dream would: soft, a beat late, and with no one in them. A material
+with `mirror` shows the room round the nearest mirror, seen from a point out in front of it in six small views
+(`MirrorProbe.ts`, `mirrorTexels` in `quality.ts`). A flat glass and the fair's bent ones read it alike:
 
-Beyond that room, a surface mirrors three.js's studio environment, dimmed by its own place's light.
-Looking-glasses show the capture as a dream would: soft, a beat late, and with no one in them.
-
-- Within 12 m of a mirror facing the eye, the room is seen from out in front of the glass instead.
-- The reflected ray is followed to the walls of the room, taken as a box, and the view looked up there, so the
-  room stands where it should in a glass or a floor as the eye moves.
-- One view is drawn every other frame, under a millisecond, into one capture while surfaces read the other.
-  The two change places once all six are in, since a surface cannot read the texture it is being drawn into.
-- Each capture is drawn into before any shader binds it: three.js remakes a sampled texture that is drawn into
-  later, under shaders still bound to the old one.
-- The capture draws only the chunks round it, and leaves the glass out, so mirrors facing each other show the
-  wall behind the other.
+- the reflected ray is followed to the walls of the room, taken as a box, and the view looked up there, so the
+  room stands where it should in the glass as the eye moves;
+- one view is drawn every other frame, and only within 12 m of a mirror, under a millisecond, where a planar
+  pass for each glass would draw the room a second time and could not bend;
+- the capture draws only the chunks round it, and its texture is drawn into before any shader binds it:
+  three.js remakes a sampled texture that is drawn into later, under shaders still bound to the old one;
+- the capture leaves the glass out, so mirrors facing each other show the wall behind the other.
 
 The distance melts into a soft blur, the further the more (`distanceBlurConfig` in `DistanceBlur.ts`). A
 quarter-size copy of the far part of the view is blurred, each pixel weighted by its distance, so nothing
@@ -240,6 +237,7 @@ about a metre towards each of the three lamps that light the view most, through 
 - the next frame's surfaces read the shadow where they stood in this one, and dim both that lamp's light and
   part of the light field's fill (`contactConfig.fill`), which lets furniture pass;
 - a surface turned from a lamp, or hidden a frame ago, takes no shadow from it;
+- they fade as they pass from one lamp to another, by the same `lampHandover` as the point lights;
 - the shadows fade out between 14 and 22 m, and the `contactShadows` quality setting turns them off.
 
 A pixel a lamp does not reach, out of its range or behind a wall, skips that lamp's shading altogether
@@ -368,6 +366,12 @@ A new kind takes a channel of the atmosphere vector, which grows its GPU layers 
 fixed layer.
 
 ## Measuring
+
+**Light must not depend on where the eye stands.** To check it, hold the view still and move only the position
+that picks the lamps and captures: any patch of the view that changes brightness at a stroke is a fault.
+
+A surface may read 16 textures, WebGPU's default limit, and the lit surfaces are close to it. A material that
+passes it silently fails to draw, with only an error in the console, so read the console after adding one.
 
 Measure in headless Chrome on the real GPU (`--use-angle=metal`, see the `view-in-game` skill). Timings on a
 busy machine swing by half, so count rather than time where you can:

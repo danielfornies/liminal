@@ -70,13 +70,13 @@ const mirrorUniforms = () => ({
     u_reflectionIntensity: sharedNumber(0),
     /** World height of the mirror plane: floors far above or below it show no reflection. */
     u_reflectionHeight: sharedNumber(0),
-    /** The room round the eye or the nearest looking-glass: see `RoomProbe`. */
-    u_roomMap: cubeTexture(new CubeRenderTarget(1, { type: HalfFloatType }).texture),
+    /** The room round the nearest looking-glass, seen from in front of it: see `MirrorProbe`. */
+    u_mirrorMap: cubeTexture(new CubeRenderTarget(1, { type: HalfFloatType }).texture),
     /** World position the room was seen from. */
-    u_roomProbe: sharedVector3(new Vector3()),
-    /** World corners of the box the room is taken as; a surface outside it mirrors none of it. */
-    u_roomBoxMin: sharedVector3(new Vector3(1e9, 1e9, 1e9)),
-    u_roomBoxMax: sharedVector3(new Vector3(-1e9, -1e9, -1e9)),
+    u_mirrorProbe: sharedVector3(new Vector3()),
+    /** World corners of the box the room is taken as; a mirror outside it shows none of it. */
+    u_mirrorBoxMin: sharedVector3(new Vector3(1e9, 1e9, 1e9)),
+    u_mirrorBoxMax: sharedVector3(new Vector3(-1e9, -1e9, -1e9)),
 });
 
 /**

@@ -33,6 +33,8 @@ import {
 import { DepthTexture, MeshBasicNodeMaterial, type Node, QuadMesh, type WebGPURenderer } from 'three/webgpu';
 import { namedLoop } from '../materials/nodes/namedLoop';
 import { contactShadowLights, type SharedUniforms } from '../materials/sharedUniforms';
+import { HeldSlots } from '../shared/heldSlots';
+import { lampHandover } from './FixtureLights';
 
 /**
  * How the small shadows things cast under the lamps are found. `reach` is how far, in metres, a ray
@@ -83,11 +85,12 @@ export class ContactShadows {
     private readonly cameraWorld = uniform(new Matrix4());
     private readonly near = uniform(0.1);
     private readonly far = uniform(1000);
-    /** Each lamp's world position, and 1 while it shines. */
+    /** Each lamp's world position, and how far its shadows have faded in, from 0 to 1. */
     private readonly lamps = uniformArray<'vec4'>(
         Array.from({ length: contactShadowLights }, () => new Vector4()),
         'vec4',
     );
+    private readonly slots = new HeldSlots<PointLight>(contactShadowLights, lampHandover);
     private readonly ahead = new Vector3();
     private visible = true;
 
@@ -164,7 +167,7 @@ export class ContactShadows {
                                     );
                                 });
                             });
-                            shadow.mulAssign(nearness.mul(turned));
+                            shadow.mulAssign(nearness.mul(turned).mul(lamp.w));
                         },
                     );
                 });
@@ -180,40 +183,38 @@ export class ContactShadows {
 
     /**
      * Gives the shadows to the lamps that light the view most: the brightest for a point a little ahead of the
-     * eye, wherever they rank among the point lights round the player.
+     * eye, wherever they rank among the point lights round the player. They fade as they pass from lamp to lamp.
      */
-    private chooseLamps(camera: PerspectiveCamera): void {
+    private chooseLamps(camera: PerspectiveCamera, seconds: number): void {
         camera.getWorldDirection(this.ahead).multiplyScalar(contactConfig.lookAhead).add(camera.position);
-        const chosen = this.lights
-            .map((light, index) => ({
-                light,
-                index,
-                lightAhead: light.intensity / Math.max(1, light.position.distanceToSquared(this.ahead)),
-            }))
-            .filter(({ light }) => light.intensity > 0)
-            .sort((a, b) => b.lightAhead - a.lightAhead)
-            .slice(0, contactShadowLights);
+        const lightAhead = new Map(
+            this.lights
+                .filter(({ intensity }) => intensity > 0)
+                .map((light) => [light, light.intensity / Math.max(1, light.position.distanceToSquared(this.ahead))]),
+        );
+        const slots = this.slots.update(lightAhead, seconds);
         const channels = this.shared.u_contactChannels.array;
         channels.fill(-1);
-        const total = chosen.reduce((sum, { lightAhead }) => sum + lightAhead, 0);
-        const share = (channel: number) => {
-            const lit = chosen[channel];
-            return lit ? (contactConfig.fill * lit.lightAhead) / total : 0;
-        };
-        this.shared.u_contactFill.value.set(share(0), share(1), share(2));
+        const shares = slots.map((slot) => (slot ? (lightAhead.get(slot.key) ?? 0) * slot.presence : 0));
+        const total = shares.reduce((sum, share) => sum + share, 0);
+        const [first = 0, second = 0, third = 0] = shares.map((share) =>
+            total > 0 ? (contactConfig.fill * share) / total : 0,
+        );
+        this.shared.u_contactFill.value.set(first, second, third);
         this.lamps.array.forEach((lamp, channel) => {
-            const lit = chosen[channel];
+            const slot = slots[channel];
             if (!(lamp instanceof Vector4)) return;
 
-            if (lit) {
-                lamp.set(lit.light.position.x, lit.light.position.y, lit.light.position.z, 1);
-                channels[lit.index] = channel;
+            if (slot) {
+                const { x, y, z } = slot.key.position;
+                lamp.set(x, y, z, slot.presence);
+                channels[this.lights.indexOf(slot.key)] = channel;
             } else lamp.set(0, 0, 0, 0);
         });
     }
 
     /** Finds the shadows in the frame just drawn into `depth` by `camera`, for the next frame's surfaces to read. */
-    update(depth: DepthTexture, camera: PerspectiveCamera): void {
+    update(depth: DepthTexture, camera: PerspectiveCamera, seconds: number): void {
         if (!this.visible) return;
 
         this.depth.value = depth;
@@ -221,7 +222,7 @@ export class ContactShadows {
         this.cameraWorld.value.copy(camera.matrixWorld);
         this.near.value = camera.near;
         this.far.value = camera.far;
-        this.chooseLamps(camera);
+        this.chooseLamps(camera, seconds);
         this.shared.u_contactViewProjection.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
         const previous = this.renderer.getRenderTarget();
         this.renderer.setRenderTarget(this.target);

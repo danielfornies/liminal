@@ -118,7 +118,7 @@ export const standInLayer = 4;
 
 /**
  * Mesh layer of looking-glasses: the main camera and the floor's mirror draw them, but not the capture of the
- * room they show (`rendering/RoomProbe.ts`), which they read from.
+ * room they show (`rendering/MirrorProbe.ts`), which they read from.
  */
 export const mirrorLayer = 5;
 
