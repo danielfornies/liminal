@@ -7,6 +7,7 @@ What changed in the game with each update of the live site, newest first.
 - Polished floors, wet streets, glazed tiles and metal mirror the room they stand in again: stained glass on the cathedral floor, blue walls in a wet street. This time the picture stays put as you walk
 - A room seen from afar no longer turns suddenly bright or dark as you step sideways, and nothing flashes while new rooms come into being
 - Sunbeams fall into the slot canyons again
+- Climbing a stair no longer wipes the reflections off the floor below, sunbeams stop at the wall instead of hanging in the room next door, and the shimmer of a pool upstairs no longer draws a hard line across the walls below
 
 ## 22 December 2026, 13:20
 

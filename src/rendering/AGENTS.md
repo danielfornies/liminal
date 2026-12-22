@@ -163,8 +163,8 @@ lit windows over it. Each chunk within two of the player's is seen once, from a 
 - three.js brings a lamp's colour up to date once a frame, however many views the frame draws, so
   `surfaceMaterial.ts` has the lamps' nodes do so for each view. Otherwise the player's view is lit by the
   capture's lamps on every frame that draws one, and flickers;
-- a capture hides the chunks far from it, so it never draws the sun's shadow map, which would miss their walls
-  and let the sun through them for a frame (`RoomCapture.drawFace`);
+- a capture hides the chunks far from it, as the floor's mirror does, so neither draws the sun's shadow map, which
+  would miss their walls and let the sun through them (`withoutSunShadows`);
 - it comes in over two seconds, once the light of its chunk is settled, and before it a surface mirrors three.js's studio. Looking-glasses have no
   texture to spare for it, and show their own capture.
 
@@ -218,6 +218,12 @@ both ways in the browser and comparing the texels.
 
 A place sunk between walls, such as a slot canyon, gets little of the sky down to its floor: its fill
 grows from faint on the sand to full at the rim (`skyRim` on a chunk, `sunkenFill` in `bake.ts`).
+
+A sunbeam under a skylight slants, and stops at the walls on its chunk's edges (`Beam.within`), so it never hangs
+in the room next door.
+
+The floor's mirror lies in one plane at a time: the floor of the chunk the player is in, even from a stair high
+over it (`App.followLevel`). It fades out of one plane before it fades into the next.
 
 Sunbeams down into the canyons are cut by the sun itself. A shadowed beam (`addShadowedSunShaft`) leans
 along the sun from the canyon's rim and is ray-marched through the sun's own shadow map (`sunlit` in

@@ -57,7 +57,7 @@ import type { Strike } from './rendering/weather/Lightning';
 import type { SteamingPool } from './rendering/weather/PoolMist';
 import { swingTilt } from './rendering/weather/swing';
 import { WeatherRig } from './rendering/weather/WeatherRig';
-import { dampFactor } from './shared/math';
+import { clamp, dampFactor } from './shared/math';
 import { hash, randomSeed, SeededRandom } from './shared/random';
 import type { Door } from './types/doors';
 import type { Dreamer } from './types/dreamer';
@@ -167,6 +167,8 @@ const playerRadius = 0.3;
 const restHintSeconds = 3;
 const musicStorageKey = 'liminal.music';
 const saveIntervalSeconds = 5;
+/** How long the floor's mirror takes to fade out of one floor's height, and again into the next's. */
+const mirrorFadeSeconds = 0.6;
 
 /** What pressing E would do: lie down in the bed, work a door, sit down, lean on a rail, or get up. */
 type Action =
@@ -264,6 +266,8 @@ export class App {
     private exitArmed = false;
     /** Whether the haze has found the player's level once; until then it jumps there. */
     private hazeSettled = false;
+    /** How far the floor's mirror has faded in at its height, from 0 to 1. */
+    private mirrorPresence = 1;
     /**
      * Getting into or out of bed: while it plays, the eye moves on its own and the controls are set aside.
      * `then` runs once it is done, with the pose it ended in.
@@ -859,24 +863,37 @@ export class App {
     }
 
     /**
-     * Puts the mirror on the floor plane the player stands on, or the nearest beneath their feet among the
-     * chunks around, so the floors of the level they walk on reflect; and lets the haze settle, slowly, to
-     * thin above that level, so deep places are no foggier than high ones.
+     * Puts the mirror on the floor plane of the chunk the player is in, even from a landing or a stair high over
+     * it, or in a pit the nearest beneath their feet among the chunks around. It fades out of one plane before it
+     * fades into the next, so no floor loses its reflections at a stroke. Lets the haze settle, slowly, to thin
+     * above the player's feet, so deep places are no foggier than high ones.
      */
     private followLevel(deltaSeconds: number): void {
         const feet = this.player.position.y;
-        const planes = this.streamer
-            .around([this.player.position.x, this.player.position.z])
-            .map((chunk) => chunk.elevation);
-        const below = planes.filter((plane) => plane <= feet + 0.3);
-        const candidates = below.length ? below : planes;
-        if (candidates.length)
-            this.reflection.height = candidates.reduce((best, plane) =>
-                Math.abs(plane - feet) < Math.abs(best - feet) ? plane : best,
-            );
+        const plane = this.floorPlane(feet);
+        const settled = plane === undefined || plane === this.reflection.height;
+        this.mirrorPresence = this.hazeSettled
+            ? clamp(this.mirrorPresence + ((settled ? 1 : -1) * deltaSeconds) / mirrorFadeSeconds, 0, 1)
+            : 0;
+        if (plane !== undefined && this.mirrorPresence === 0) this.reflection.height = plane;
+        if (!this.hazeSettled) this.mirrorPresence = 1;
         const haze = this.shared.u_hazeBase;
         haze.value += (feet - haze.value) * (this.hazeSettled ? dampFactor(0.4, deltaSeconds) : 1);
         this.hazeSettled = true;
+    }
+
+    /** The height of the floor to mirror for a player whose feet are at `feet`: see {@link followLevel}. */
+    private floorPlane(feet: number): number | undefined {
+        const here: Vec2 = [this.player.position.x, this.player.position.z];
+        const own = this.streamer.chunkAt(here)?.elevation;
+        if (own !== undefined && own <= feet + 0.3) return own;
+
+        const planes = this.streamer.around(here).map((chunk) => chunk.elevation);
+        const below = planes.filter((plane) => plane <= feet + 0.3);
+        return (below.length ? below : planes).reduce<number | undefined>(
+            (best, plane) => (best === undefined || Math.abs(plane - feet) < Math.abs(best - feet) ? plane : best),
+            undefined,
+        );
     }
 
     private draw(): void {
@@ -890,7 +907,7 @@ export class App {
             Array.from(this.streamer.chunks),
             (chunk) => zones[this.layout.chunk(chunk.coordinates).zone].ceilingHeight,
         );
-        this.reflection.update(this.scene, this.camera, this.atmosphere.reflectionIntensity);
+        this.reflection.update(this.scene, this.camera, this.atmosphere.reflectionIntensity * this.mirrorPresence);
         // When the lamps fail, the light they spread in the room goes with them.
         const dimmed = 0.45 + 0.55 * this.uneaseEffects.power;
         const [r, g, b] = this.atmosphere.tint;

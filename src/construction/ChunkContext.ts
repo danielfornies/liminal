@@ -1023,7 +1023,15 @@ export class ChunkContext {
         const daylit: MaterialSpec = materialCatalog[material];
         if (daylit.kind === 'volume' && daylit.daylight)
             this.naturalLights.push({ rect: chunkRect, reach: 2.5 + Math.sqrt(rectArea(chunkRect)) });
-        this.beams.push({ rect: chunkRect, top: top + bottom, bottom, shear, material, shadowed: false });
+        this.beams.push({
+            rect: chunkRect,
+            top: top + bottom,
+            bottom,
+            shear,
+            within: this.betweenEdgeWalls(),
+            material,
+            shadowed: false,
+        });
         // The patch where it lands, sharp-edged and barred by the glazing, brighter the brighter the beam.
         const spec: MaterialSpec = materialCatalog[material];
         if (spec.kind === 'volume') {
@@ -1060,7 +1068,23 @@ export class ChunkContext {
     addShadowedBeam(rect: Rect, top: number, bottom: number, material: MaterialKey): void {
         const chunkRect = this.mesh.toChunkRect(rect);
         const [high, low] = [top + this.lift, bottom + this.lift];
-        this.beams.push({ rect: chunkRect, top: high, bottom: low, shear: sunShear(), material, shadowed: true });
+        this.beams.push({
+            rect: chunkRect,
+            top: high,
+            bottom: low,
+            shear: sunShear(),
+            within: this.betweenEdgeWalls(),
+            material,
+            shadowed: true,
+        });
+    }
+
+    /** What the walls on the chunk's edges leave of its square, a chunk further out past each edge without one. */
+    private betweenEdgeWalls(): Rect {
+        const { size } = this;
+        const inset = (side: Side) =>
+            this.info.edges[side].shape.kind === 'open' ? -size : worldConfig.wallHalfThickness;
+        return { x0: inset('w'), z0: inset('n'), x1: size - inset('e'), z1: size - inset('s') };
     }
 
     /** Sinks the room between walls that open to the sky `rim` metres above its floor: see {@link ChunkContents.skyRim}. */

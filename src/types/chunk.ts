@@ -118,6 +118,15 @@ export type ExitPortal = { position: Vec2; radius: number };
 /**
  * A beam of light slanting down through the air: the chunk-local `rect` at height `top`, sliding by
  * `shear` metres for every metre it falls, down to `bottom`. A `shadowed` beam shows only where the sun's
- * own shadows let it through, so the rock or the roof it falls past cuts its shape.
+ * own shadows let it through, so the rock or the roof it falls past cuts its shape. None shows outside `within`,
+ * the chunk-local rect its chunk's walls leave it.
  */
-export type Beam = { rect: Rect; top: number; bottom: number; shear: Vec2; material: MaterialKey; shadowed: boolean };
+export type Beam = {
+    rect: Rect;
+    top: number;
+    bottom: number;
+    shear: Vec2;
+    within: Rect;
+    material: MaterialKey;
+    shadowed: boolean;
+};

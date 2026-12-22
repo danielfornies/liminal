@@ -381,7 +381,10 @@ const spotPool = (
             const surface = vec3(nearest.x, water, nearest.y).toVar();
             const toWater = surface.sub(position).toVar();
             const range = length(toWater).add(1e-3).toVar();
-            const facing = max(dot(normal, toWater.div(range)), 0).toVar();
+            // Flat water sends its light up, and none along its own level: walls beside it take it up by degrees.
+            const facing = max(dot(normal, toWater.div(range)), 0)
+                .mul(smoothstep(0, 0.6, position.y.sub(water).div(range)))
+                .toVar();
             If(range.lessThanEqual(14).and(facing.greaterThan(0)), () => {
                 // The water throws its light only into its own room, never through a wall.
                 facing.mulAssign(spotReach(shared, surface, position, normal, 0.2, 40));

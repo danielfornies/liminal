@@ -38,8 +38,17 @@ import { dustNoise, hash13 } from './volumeMaterial';
 /** Past this distance from the eye a shadowed beam is outside the sun's shadow map, where it shows nothing. */
 const shadowedReach = 32;
 
-/** The box a beam fills once sheared upright: each metre below the top slides it by `shear`, along the sun's slant. */
-type BeamBox = { boxMin: Node<'vec3'>; boxMax: Node<'vec3'>; shear: Node<'vec2'> };
+/**
+ * The box a beam fills once sheared upright: each metre below the top slides it by `shear`, along the sun's slant.
+ * Walls stop it at `withinMin` and `withinMax` on the ground.
+ */
+type BeamBox = {
+    boxMin: Node<'vec3'>;
+    boxMax: Node<'vec3'>;
+    shear: Node<'vec2'>;
+    withinMin: Node<'vec2'>;
+    withinMax: Node<'vec2'>;
+};
 
 /** Soft across the beam: full in the middle, fading to nothing at its sides. */
 const across = (value: Node<'float'>, low: Node<'float'>, high: Node<'float'>): Node<'float'> => {
@@ -84,9 +93,10 @@ const sunlit = (shared: SharedUniforms, point: Node<'vec3'>): Node<'float'> => {
 /**
  * The view ray through a beam's box, sheared upright. Along the ray t = 0 at the eye and t = 1 at this fragment;
  * it crosses the box from `from` to `leave`. Seen from outside, the face where the ray enters draws the whole beam
- * and the far face nothing, so `drawn` says whether this fragment draws it.
+ * and the far face nothing, so `drawn` says whether this fragment draws it. Nor does a ray that meets the beam
+ * outside the walls round it: the slant carries the box on into the room next door, but not the light.
  */
-const rayThroughBox = ({ boxMin, boxMax, shear }: BeamBox) => {
+const rayThroughBox = ({ boxMin, boxMax, shear, withinMin, withinMax }: BeamBox) => {
     const ray = positionWorld.sub(cameraPosition).toVar();
     const descent = boxMax.y.sub(cameraPosition.y);
     const start = vec3(
@@ -95,24 +105,33 @@ const rayThroughBox = ({ boxMin, boxMax, shear }: BeamBox) => {
         cameraPosition.z.sub(shear.y.mul(descent)),
     ).toVar();
     const direction = vec3(ray.x.add(shear.x.mul(ray.y)), ray.y, ray.z.add(shear.y.mul(ray.y))).toVar();
-    const safe = sign(direction)
-        .mul(max(abs(direction), vec3(1e-5)))
-        .add(step(abs(direction), vec3(0)).mul(1e-5));
+    const awayFromZero = (value: Node<'vec3'>) =>
+        sign(value)
+            .mul(max(abs(value), vec3(1e-5)))
+            .add(step(abs(value), vec3(0)).mul(1e-5));
+    const safe = awayFromZero(direction);
     const first = boxMin.sub(start).div(safe).toVar();
     const second = boxMax.sub(start).div(safe).toVar();
     const nearest = min(first, second).toVar();
     const farthest = max(first, second).toVar();
     const enter = max(max(nearest.x, nearest.y), nearest.z).toVar();
-    const leave = min(min(farthest.x, farthest.y), farthest.z).toVar();
-    const entering = abs(enter.sub(1)).lessThan(abs(leave.sub(1)));
+    const leaveBox = min(min(farthest.x, farthest.y), farthest.z).toVar();
+    const entering = abs(enter.sub(1)).lessThan(abs(leaveBox.sub(1)));
     const from = max(enter, 0).toVar();
+    const overGround = awayFromZero(ray).xz;
+    const firstWall = withinMin.sub(cameraPosition.xz).div(overGround).toVar();
+    const secondWall = withinMax.sub(cameraPosition.xz).div(overGround).toVar();
+    const nearWalls = min(firstWall, secondWall);
+    const farWalls = max(firstWall, secondWall);
+    const inside = max(nearWalls.x, nearWalls.y).lessThanEqual(from.add(1e-4));
+    const leave = min(leaveBox, min(farWalls.x, farWalls.y)).toVar();
     return {
         ray,
         start,
         direction,
         from,
         leave,
-        drawn: entering.or(enter.lessThanEqual(0)).and(leave.greaterThan(from)),
+        drawn: entering.or(enter.lessThanEqual(0)).and(inside).and(leave.greaterThan(from)),
         rayLength: length(ray).toVar(),
     };
 };
@@ -145,6 +164,8 @@ export const createBeamMaterial = (
         boxMin: uniform(new Vector3(beam.rect.x0 + origin[0], beam.bottom, beam.rect.z0 + origin[1])),
         boxMax: uniform(new Vector3(beam.rect.x1 + origin[0], beam.top, beam.rect.z1 + origin[1])),
         shear: uniform(new Vector2(...beam.shear)),
+        withinMin: uniform(new Vector2(beam.within.x0 + origin[0], beam.within.z0 + origin[1])),
+        withinMax: uniform(new Vector2(beam.within.x1 + origin[0], beam.within.z1 + origin[1])),
     };
     const glow = uniform(new Color(spec.color).multiplyScalar(spec.intensity));
     const daylightFactor = uniform(spec.daylight ? 1 : 0);

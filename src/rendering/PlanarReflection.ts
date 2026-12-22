@@ -18,6 +18,7 @@ import {
 import { MeshStandardNodeMaterial, type WebGPURenderer } from 'three/webgpu';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import type { ScenePass } from './ShaderWarmer';
+import { withoutSunShadows } from './sunShadows';
 
 const textureBias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 const clipBias = 0.003;
@@ -148,7 +149,7 @@ export class PlanarReflection {
         renderer.setRenderTarget(this.target);
         renderer.clear();
         this.leaveOutDistant(scene);
-        renderer.render(scene, this.mirrorCamera);
+        withoutSunShadows(scene, () => renderer.render(scene, this.mirrorCamera));
         for (const object of this.leftOut) object.visible = true;
         this.leftOut.length = 0;
         renderer.setRenderTarget(previousTarget);
