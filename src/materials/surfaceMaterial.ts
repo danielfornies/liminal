@@ -4,6 +4,7 @@ import {
     atan,
     BRDF_Lambert,
     cameraPosition,
+    cameraWorldMatrix,
     clamp,
     cos,
     diffuseColor,
@@ -29,6 +30,7 @@ import {
     normalWorldGeometry,
     positionLocal,
     positionView,
+    positionViewDirection,
     positionWorld,
     pow,
     reflect,
@@ -36,7 +38,6 @@ import {
     select,
     sin,
     smoothstep,
-    step,
     uv,
     vec2,
     vec3,
@@ -55,6 +56,7 @@ import {
 } from 'three/webgpu';
 import { channels } from '../rendering/atmosphere/atmosphereBlend';
 import { reachIndexOf } from '../rendering/PointReach';
+import { roomProbeConfig } from '../rendering/RoomProbe';
 import { hangingPosition } from '../rendering/weather/swing';
 import { windGustAt } from '../rendering/weather/wind';
 import type { StandardSpec } from './materialSpec';
@@ -81,6 +83,8 @@ type Finish = {
     roughness: Node<'float'>;
     /** The surface's own normal, without bumps, in world space. */
     surfaceNormal: Node<'vec3'>;
+    /** The normal it is lit with, bumps and all, in view space. */
+    normal: Node<'vec3'>;
     rainGloss: Node<'float'>;
     /** The small shadows of the lamps that light the view most (see `contactShadowsAt`). */
     contactShadows: Node<'vec3'>;
@@ -192,6 +196,12 @@ class SurfaceLightingModel extends PhysicalLightingModel {
         radiance.mulAssign(spots.fanShade);
         reflectedLight.directDiffuse.mulAssign(spots.fanShade);
         reflectedLight.directSpecular.mulAssign(spots.fanShade);
+
+        // Within the captured room, what a surface mirrors is that room, not three.js's studio environment.
+        const ray = reflect(positionViewDirection.negate(), finish.normal).transformDirection(cameraWorldMatrix);
+        const level = finish.roughness.clamp().mul(roomProbeConfig.roughestLevel);
+        const room = roomSeen(shared, ray.toVar(), level);
+        radiance.assign(mix(radiance, room.colour, room.inside));
 
         super.indirect(builder);
     }
@@ -418,6 +428,7 @@ class Surface {
         this.finish = {
             roughness: finishedRoughness,
             surfaceNormal,
+            normal,
             rainGloss: wet.rainGloss,
             contactShadows: contactShadowsAt(shared, positionWorld).toVar(),
         };
@@ -598,10 +609,28 @@ const withReflection = (
 };
 
 /**
- * What a looking-glass shows: the room round the nearest mirror (see `MirrorProbe`), found where the ray
- * reflected off the glass's own face leaves the box the room is taken as, softened by `blur` and tinted by the
- * glass. A glass outside that box keeps its own lit colour.
+ * What the world `ray` leaves the surface along meets of the room round the eye or the nearest mirror (see
+ * `RoomProbe`): the capture looked up where the ray leaves the box the room is taken as, at mip `level`.
+ * `inside` is how far the surface stands within that box, fading out over a metre past its walls.
  */
+const roomSeen = (
+    shared: SharedUniforms,
+    ray: Node<'vec3'>,
+    level: Node<'float'>,
+): { colour: Node<'vec3'>; inside: Node<'float'> } => {
+    const toFar = max(
+        shared.u_roomBoxMax.sub(positionWorld).div(ray),
+        shared.u_roomBoxMin.sub(positionWorld).div(ray),
+    ).toVar();
+    const leaves = positionWorld.add(ray.mul(min(min(toFar.x, toFar.y), toFar.z)));
+    const colour = shared.u_roomMap.sample(leaves.sub(shared.u_roomProbe)).level(level).rgb;
+    const outside = length(
+        max(shared.u_roomBoxMin.sub(positionWorld), 0).add(max(positionWorld.sub(shared.u_roomBoxMax), 0)),
+    );
+    return { colour, inside: smoothstep(1.3, 0.3, outside) };
+};
+
+/** What a looking-glass shows: the room off its own face, softened by `blur` and tinted by the glass. */
 const withMirror = (
     shared: SharedUniforms,
     blur: Node<'float'>,
@@ -609,16 +638,8 @@ const withMirror = (
     color: Node<'vec3'>,
 ): Node<'vec3'> => {
     const ray = reflect(normalize(positionWorld.sub(cameraPosition)), surfaceNormal).toVar();
-    const toFar = max(
-        shared.u_mirrorBoxMax.sub(positionWorld).div(ray),
-        shared.u_mirrorBoxMin.sub(positionWorld).div(ray),
-    ).toVar();
-    const leaves = positionWorld.add(ray.mul(min(min(toFar.x, toFar.y), toFar.z)));
-    const seen = shared.u_mirrorMap.sample(leaves.sub(shared.u_mirrorProbe)).level(blur).rgb;
-    const above = step(shared.u_mirrorBoxMin.sub(0.3), positionWorld);
-    const below = step(positionWorld, shared.u_mirrorBoxMax.add(0.3));
-    const inside = above.x.mul(above.y).mul(above.z).mul(below.x).mul(below.y).mul(below.z);
-    return mix(color, seen.mul(materialColor.rgb), inside);
+    const seen = roomSeen(shared, ray, blur);
+    return mix(color, seen.colour.mul(materialColor.rgb), seen.inside);
 };
 
 /** A lit surface of the world: three.js's standard material with all that {@link Surface} adds. */

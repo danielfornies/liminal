@@ -28,7 +28,7 @@ export type StandardSpec = Common & {
     reflection?: { intensity: number };
     /**
      * A looking-glass on a wall or a stand, flat or bent: it shows the room it stands in, softened by `blur`
-     * (0 sharp, 3 a grey haze), tinted by `color` (see `rendering/MirrorProbe.ts`).
+     * (0 sharp, 3 a grey haze), tinted by `color` (see `rendering/RoomProbe.ts`).
      */
     mirror?: { blur: number };
     /** Animated light patterns cast by water above the surface. */
