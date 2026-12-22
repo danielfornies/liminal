@@ -2,6 +2,7 @@ import { type ArchetypeId, archetypes } from '../../design/archetypes';
 import { addOddities } from '../../design/oddities';
 import { overgrowthConfig } from '../../design/overgrowth';
 import { workWalls } from '../../design/wallWorks';
+import { lightTheDark } from '../../design/wayLights';
 import { qualityPresets } from '../../rendering/quality';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
@@ -34,6 +35,7 @@ const countsOf = (id: ArchetypeId, overgrowth?: number) =>
             addOddities(context, { always: true });
             workWalls(context);
             buildShell(context);
+            lightTheDark(context);
             return { triangles: trianglesOf(context), lights: context.contents().fixtures.length };
         });
     });

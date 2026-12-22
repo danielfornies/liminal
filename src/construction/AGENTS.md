@@ -23,6 +23,7 @@ directory holds the pieces it is made from.
 | `floorPlan/` | Corridors, rooms and doors laid out on a 0.5 m grid |
 | `sculpt/` | Signed distance fields meshed by surface nets, for figures, sculptures and caves; decays for sculptures and for any prop; scanned sculptures, their files and the ways the dream sees them |
 | `terrain.ts` | Open ground, the pads levelled into it, and which ground it is where two kinds run into each other (`soilAt`) |
+| `walkGraph.ts` | Every floor of a built chunk a player can stand on, and which can be reached on foot |
 | `standIn.ts` | The rough likeness of a chunk too far off to build: its ground or floor, ceiling and edge walls |
 | `chunkWorker.ts` | The worker that lays out and draws chunks, on a `shared/WorkerPool.ts` pool |
 
@@ -402,6 +403,9 @@ Skylights, sunbeams and backlit glass mark where the day comes in (`ChunkContext
 up after them mostly stay off where the day already lights the floor (`lampsOffAt`, seeded by where the lamp
 hangs): `ceilingLightGrid` and `lightPlan` do this themselves, and hand-placed lamps ask `lampsOffAt`. So a
 room lets its daylight in first and puts its lamps up after.
+
+Once the shell is up, small lights go up in a dark room wherever none is in sight (`design/AGENTS.md` § A light in
+the dark). `elements/lightsInSight.ts` finds what can be seen from where.
 
 ## Things coming apart
 

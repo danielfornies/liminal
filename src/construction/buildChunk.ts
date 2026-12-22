@@ -3,6 +3,7 @@ import { archetypes } from '../design/archetypes';
 import { addOddities, type OddityOptions } from '../design/oddities';
 import { bringBack } from '../design/returning';
 import { workWalls } from '../design/wallWorks';
+import { lightTheDark } from '../design/wayLights';
 import { worldConfig } from '../design/worldConfig';
 import type { AnimatedMaterial, MaterialLibrary } from '../materials/MaterialLibrary';
 import type { MaterialKey } from '../materials/materialCatalog';
@@ -215,6 +216,11 @@ export const assembleChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptio
         console.error(`Wall works failed at ${info.coordinates.x},${info.coordinates.z}`, error);
     }
     buildShell(context);
+    try {
+        lightTheDark(context);
+    } catch (error) {
+        console.error(`Lighting the dark failed at ${info.coordinates.x},${info.coordinates.z}`, error);
+    }
     return context;
 };
 

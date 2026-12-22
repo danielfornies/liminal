@@ -27,6 +27,7 @@ the save, physics, doors and unease.
 | `groundCover.ts` | The grass and moss open land grows, and the young trees and ferns a wood sends out into the land beside it |
 | `stairLooks.ts` | Each zone's kinds of stair, in form and finish, and the guard of every rail its rooms leave to the builder |
 | `lampLooks.ts` | Each zone's pendant and bulb: a lantern in the palace, an enamel shade in the back-of-house, a ring of light in the megastructure |
+| `wayLights.ts` | The small lights put up in a dark room wherever a player could stand and see none |
 | `openingLooks.ts` | How each zone cases its doorways and frames its windows |
 | `furnitureLooks.ts` | Each zone's kinds of bench, chair, table and desk: gilt chairs in the palace, split-plank benches in the woods, cast blocks in the megastructure |
 | `weather.ts` | What weather each open place can have, what each weather does, and how it turns |
@@ -406,6 +407,22 @@ shows a plain mark in its place.
   of the wall's faces (`wallFace.ts`), which follows the way on foot round the partitions between.
 - One room in fourteen or so points the way on with an arrow on its wall (`wallWorkConfig.arrow`), in its
   place's manner: brass plates in the hotel, white paint in the car park.
+
+### A light in the dark
+
+**Nobody is ever left in the pitch dark.** Lamps fail at random, and in a wing whose power is failing nearly all of
+them do. So once a dark room is finished, its shell up, `lightTheDark` (`wayLights.ts`) walks every floor in reach
+and puts up a small light wherever none is in sight:
+
+- **Which rooms**: those under a roof whose zone's `darkness` is `wayLightConfig.darkness` or more, and every
+  burrow. The home is left alone.
+- **What counts as a light**: a lamp that burns, a shape of light, or a glowing surface such as lava, with no wall
+  and no floor between (`construction/elements/lightsInSight.ts`).
+- **What goes up**: glow moss on the rock of the caves, and elsewhere the zone's own bulb, burning low, on the
+  nearest wall or hung from the roof. Each goes where it shows from the most blind places, up to `most`.
+
+A lamp a recipe hangs may therefore fail as often as suits the place. `tests/wayLights.test.ts` checks the darkest
+zones and every burrow. The uneasy moment when the lamps die still darkens these lights too, for a few seconds.
 
 Before it is dressed, a room where a raised platform belongs may raise a dais on its free floor (`raiseDais`
 in `daises.ts`): a throne room, a chapel, a lecture theatre, a bar with a stage, a showroom, a lido. `daisConfig.rooms`

@@ -4,7 +4,8 @@ import type { Dreamer } from '../../types/dreamer';
 import { WorldLayout } from '../../world/WorldLayout';
 import { emptySave } from '../../world/worldSave';
 import type { ChunkContext } from '../ChunkContext';
-import { build, cellMeters, checkRooms, flood, openingCells, walkGraph } from './archetypeChecks';
+import { cellMeters, flood, openingCells } from '../walkGraph';
+import { build, checkRooms, walkGraph } from './archetypeChecks';
 
 /**
  * The house, where it stands once the player is home for real: beyond the bedroom door, the dream walked
