@@ -5,8 +5,9 @@ import { bringBack } from '../design/returning';
 import { workWalls } from '../design/wallWorks';
 import { lightTheDark } from '../design/wayLights';
 import { worldConfig } from '../design/worldConfig';
-import type { AnimatedMaterial, MaterialLibrary } from '../materials/MaterialLibrary';
+import type { AnimatedGlow, MaterialLibrary } from '../materials/MaterialLibrary';
 import type { MaterialKey } from '../materials/materialCatalog';
+import { paintAttribute } from '../materials/PaintTable';
 import { type SurfaceSums, surfaceSums } from '../rendering/lightField/surfaces';
 import { hangAttribute } from '../rendering/weather/swing';
 import { hash } from '../shared/random';
@@ -18,6 +19,7 @@ import { FootingIndex } from '../world/FootingIndex';
 import { ChunkContext } from './ChunkContext';
 import { drawLeaf } from './elements/doors';
 import { MeshBatcher } from './MeshBatcher';
+import { type DrawnMesh, merged } from './merge';
 import { buildShell } from './shell';
 import { type TerrainShape, worldGroundHeight } from './terrain';
 import { type WeldedGeometry, welded } from './weld';
@@ -33,17 +35,19 @@ export type DrawnChunk = {
     terrain: TerrainShape;
     hungDoors: readonly Door[];
     beams: Beam[];
+    /** What it draws, and the same triangles by material, as views into it. */
+    meshes: DrawnMesh[];
     batches: WeldedGeometry[];
     /** Its faces summed for the light that bounces off them, worked out where it is drawn. */
     surfaces: SurfaceSums;
-    leaves: WeldedGeometry[][][];
+    leaves: DrawnMesh[][][];
     flickerSeed: number;
 };
 
 /** A chunk ready for the scene. Flickering lights and flickering panels share `flickerSeed`. */
 export type BuiltChunk = ChunkContents & {
     group: Group;
-    animatedMaterials: AnimatedMaterial[];
+    animatedGlows: AnimatedGlow[];
     /** Materials made for this chunk alone, such as each beam's, disposed of with it. */
     ownedMaterials: Material[];
     flickerSeed: number;
@@ -128,18 +132,34 @@ export const mirrorLayer = 5;
 /** Metres a hanging lamp may swing from where it hangs at rest: more than any wind takes it. */
 const hangingReach = 2;
 
-/** Turns batched geometry into meshes on `group`, with the materials and layers their roles ask for. */
-const addBatches = (
+/** The material that draws `mesh`, and where it is a paint, the row of each corner in the table. */
+const materialFor = ({ paint, parts, corners }: DrawnMesh, library: MaterialLibrary, flickerSeed: number) => {
+    const hanging = !!corners.hangs;
+    if (!paint) {
+        const { material, animated } = library.instantiate(parts[0].slot, flickerSeed, hanging);
+        return { material, animated: animated ? [animated] : [] };
+    }
+    const rows = new Float32Array(corners.positions.length / 3);
+    const animated = parts.flatMap(({ slot, from, to }) => {
+        const painted = library.paintFor(slot, flickerSeed);
+        rows.fill(painted.row, from, to);
+        return painted.animated ? [painted.animated] : [];
+    });
+    return { material: library.paintMaterial(paint, hanging), animated, rows };
+};
+
+/** Turns drawn triangles into meshes on `group`, with the materials and layers their roles ask for. */
+const addMeshes = (
     group: Group,
-    batches: WeldedGeometry[],
+    meshes: DrawnMesh[],
     library: MaterialLibrary,
     flickerSeed: number,
-): AnimatedMaterial[] => {
-    const animatedMaterials: AnimatedMaterial[] = [];
-    for (const batch of batches) {
-        const { positions, normals, uvs, hangs } = batch.corners;
+): AnimatedGlow[] => {
+    const animatedGlows: AnimatedGlow[] = [];
+    for (const drawn of meshes) {
+        const { positions, normals, uvs, hangs } = drawn.corners;
         const geometry = new BufferGeometry();
-        geometry.setIndex(new BufferAttribute(batch.indices, 1));
+        geometry.setIndex(new BufferAttribute(drawn.indices, 1));
         geometry.setAttribute('position', new BufferAttribute(positions, 3));
         geometry.setAttribute('normal', new BufferAttribute(normals, 3));
         geometry.setAttribute('uv', new BufferAttribute(uvs, 2));
@@ -147,9 +167,10 @@ const addBatches = (
         geometry.computeBoundingSphere();
         // A swinging lamp reaches past where it hangs at rest.
         if (hangs && geometry.boundingSphere) geometry.boundingSphere.radius += hangingReach;
-        const { material, animated } = library.instantiate(batch.slot, flickerSeed, !!hangs);
-        if (animated) animatedMaterials.push(animated);
-        const role = library.roleOf(batch.slot.material);
+        const { material, animated, rows } = materialFor(drawn, library, flickerSeed);
+        if (rows) geometry.setAttribute(paintAttribute, new BufferAttribute(rows, 1));
+        animatedGlows.push(...animated);
+        const role = library.roleOf(drawn.parts[0].slot.material);
         const mesh = new Mesh(geometry, material);
         mesh.castShadow = role.castShadow;
         mesh.receiveShadow = true;
@@ -159,7 +180,7 @@ const addBatches = (
         mesh.matrixAutoUpdate = false;
         group.add(mesh);
     }
-    return animatedMaterials;
+    return animatedGlows;
 };
 
 /**
@@ -169,11 +190,11 @@ const addBatches = (
 const addDoorLeaves = (
     group: Group,
     doors: readonly Door[],
-    leafBatches: WeldedGeometry[][][],
+    leafMeshes: DrawnMesh[][][],
     library: MaterialLibrary,
     flickerSeed: number,
-): { leaves: LeafParts[][]; animated: AnimatedMaterial[] } => {
-    const animated: AnimatedMaterial[] = [];
+): { leaves: LeafParts[][]; animated: AnimatedGlow[] } => {
+    const animated: AnimatedGlow[] = [];
     const leaves = doors.map((door, doorIndex) =>
         door.leaves.map((leaf, leafIndex) => {
             const slide = new Group();
@@ -181,7 +202,7 @@ const addDoorLeaves = (
             parts.turn.position.set(leaf.hinge[0], door.bottom, leaf.hinge[1]);
             parts.turn.add(slide);
             poseLeaf(parts, door, leaf, door.initial);
-            animated.push(...addBatches(slide, leafBatches[doorIndex][leafIndex], library, flickerSeed));
+            animated.push(...addMeshes(slide, leafMeshes[doorIndex][leafIndex], library, flickerSeed));
             group.add(parts.turn);
             return parts;
         }),
@@ -234,7 +255,7 @@ export const drawChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptions =
         door.leaves.map((leaf) => {
             const mesh = new MeshBatcher([0, 0], detail);
             drawLeaf(mesh, door, leaf);
-            return mesh.entries().map(welded);
+            return merged(mesh.entries().map(welded)).meshes;
         }),
     );
     const { ground, ...contents } = context.contents();
@@ -244,7 +265,7 @@ export const drawChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptions =
         terrain: context.terrain,
         hungDoors: context.hungDoors,
         beams: context.beams,
-        batches: loose.map(welded),
+        ...merged(loose.map(welded)),
         surfaces: surfaceSums(loose),
         leaves,
         flickerSeed: hash(info.worldSeed, info.coordinates.x, info.coordinates.z, 'flicker'),
@@ -252,9 +273,9 @@ export const drawChunk = (info: ChunkInfo, detail = 1, oddities: OddityOptions =
 };
 
 /** The arrays of a drawn chunk's geometry, to hand to another thread rather than copy. */
-export const transferablesOf = ({ batches, surfaces, leaves }: DrawnChunk): ArrayBuffer[] => [
+export const transferablesOf = ({ meshes, surfaces, leaves }: DrawnChunk): ArrayBuffer[] => [
     ...new Set(
-        [...batches, ...leaves.flat(2)]
+        [...meshes, ...leaves.flat(2)]
             .flatMap(({ indices, corners: { positions, normals, uvs, hangs } }) => [
                 indices.buffer,
                 positions.buffer,
@@ -268,9 +289,9 @@ export const transferablesOf = ({ batches, surfaces, leaves }: DrawnChunk): Arra
 ];
 
 /** Every material a drawn chunk shows. */
-export const materialsOf = ({ beams, batches, leaves }: DrawnChunk): Set<MaterialKey> =>
+export const materialsOf = ({ beams, meshes, leaves }: DrawnChunk): Set<MaterialKey> =>
     new Set([
-        ...[...batches, ...leaves.flat(2)].map((batch) => batch.slot.material),
+        ...[...meshes, ...leaves.flat(2)].flatMap(({ parts }) => parts.map(({ slot }) => slot.material)),
         ...beams.map((beam) => beam.material),
     ]);
 
@@ -279,15 +300,15 @@ export const buildChunk = (drawn: DrawnChunk, library: MaterialLibrary): BuiltCh
     const { contents, terrain, batches, surfaces, flickerSeed } = drawn;
     const group = new Group();
     group.position.set(terrain.origin[0], contents.elevation, terrain.origin[1]);
-    const animatedMaterials = addBatches(group, batches, library, flickerSeed);
+    const animatedGlows = addMeshes(group, drawn.meshes, library, flickerSeed);
     const doors = addDoorLeaves(group, drawn.hungDoors, drawn.leaves, library, flickerSeed);
-    animatedMaterials.push(...doors.animated);
+    animatedGlows.push(...doors.animated);
     const ownedMaterials = addBeams(group, drawn.beams, library, terrain.origin, contents.elevation);
     group.updateMatrixWorld(true);
     const footing = new FootingIndex(batches, worldConfig.chunkSize);
     return {
         group,
-        animatedMaterials,
+        animatedGlows,
         ownedMaterials,
         flickerSeed,
         footing,
@@ -306,6 +327,6 @@ export const disposeChunk = (chunk: BuiltChunk): void => {
         if (object instanceof Mesh) object.geometry.dispose();
         object.dispatchEvent({ type: 'dispose' });
     });
-    for (const { material } of chunk.animatedMaterials) material.dispose();
+    for (const { dispose } of chunk.animatedGlows) dispose();
     for (const material of chunk.ownedMaterials) material.dispose();
 };

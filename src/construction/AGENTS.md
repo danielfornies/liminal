@@ -27,6 +27,7 @@ directory holds the pieces it is made from.
 | `walkGraph.ts` | Every floor of a built chunk a player can stand on, and which can be reached on foot |
 | `standIn.ts` | The rough likeness of a chunk too far off to build: its ground or floor, ceiling and edge walls |
 | `weld.ts` | Tells each corner of a drawing's triangles once, so the GPU places about a third as many |
+| `merge.ts` | Draws every flat colour of a chunk together, and every lamp, however it blinks (`materials/paints.ts`) |
 | `chunkWorker.ts` | The worker that lays out and draws chunks, on a `shared/WorkerPool.ts` pool |
 
 **Scans load before any chunk is built.** What a room draws depends on the scanned sculptures in

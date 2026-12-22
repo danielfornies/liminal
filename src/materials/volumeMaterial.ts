@@ -1,4 +1,4 @@
-import { AdditiveBlending, Color, DoubleSide } from 'three';
+import { AdditiveBlending, DoubleSide } from 'three';
 import {
     abs,
     cameraPosition,
@@ -14,16 +14,15 @@ import {
     positionWorld,
     pow,
     smoothstep,
-    uniform,
     uv,
     vec3,
     vec4,
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import { hangingPosition } from '../rendering/weather/swing';
-import type { VolumeSpec } from './materialSpec';
 import { fadeIntoHaze } from './nodes/air';
 import { leftByDark } from './nodes/followingDark';
+import type { PaintTable } from './PaintTable';
 import type { SharedUniforms } from './sharedUniforms';
 
 export const hash13 = Fn(
@@ -51,16 +50,17 @@ export const dustNoise = Fn(
     { point: 'vec3', return: 'float' },
 );
 
-/** Glowing air whose light can be dimmed and recoloured as it flickers: see `AnimatedMaterial`. */
-export type VolumeMaterial = MeshBasicNodeMaterial & { glow: { value: Color } };
-
 /**
  * Glowing air, added on top of the scene: soft at its silhouette, dusty, faded by the haze. A `hanging` one
- * swings with the lamp that throws it (see `rendering/weather/swing.ts`).
+ * swings with the lamp that throws it (see `rendering/weather/swing.ts`). Its colour, and how far it fades with
+ * the day, come from its row of `paints`.
  */
-export const createVolumeMaterial = (spec: VolumeSpec, shared: SharedUniforms, hanging = false): VolumeMaterial => {
-    const glow = uniform(new Color(spec.color).multiplyScalar(spec.intensity));
-    const daylightFactor = uniform(spec.daylight ? 1 : 0);
+export const createVolumeMaterial = (
+    paints: PaintTable,
+    shared: SharedUniforms,
+    hanging = false,
+): MeshBasicNodeMaterial => {
+    const { color: glow, extra: daylightFactor } = paints.read();
     const { u_time, u_daylight } = shared;
     const toCamera = cameraPosition.sub(positionWorld).toVar();
     const distanceToCamera = length(toCamera).toVar();
@@ -92,5 +92,5 @@ export const createVolumeMaterial = (spec: VolumeSpec, shared: SharedUniforms, h
     });
     material.colorNode = vec4(color, 1);
     if (hanging) material.positionNode = hangingPosition(shared);
-    return Object.assign(material, { glow });
+    return material;
 };

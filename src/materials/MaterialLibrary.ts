@@ -1,5 +1,5 @@
 import { Color, DoubleSide, LinearSRGBColorSpace, type Material, SRGBColorSpace } from 'three';
-import { abs, clamp, dot, float, mix, normalize, normalView, positionView, pow } from 'three/tsl';
+import { abs, clamp, dot, float, mix, normalize, normalView, positionView, pow, vec4 } from 'three/tsl';
 import type { BatchSlot } from '../construction/MeshBatcher';
 import { isAnimated } from '../shared/lightBehavior';
 import type { Beam } from '../types/chunk';
@@ -8,8 +8,10 @@ import type { LightBehavior } from '../types/lights';
 import { createBeamMaterial } from './beamMaterial';
 import { type MaterialKey, materialCatalog } from './materialCatalog';
 import type { EmissiveSpec, GlassSpec, MaterialSpec, StandardSpec } from './materialSpec';
+import { type Paint, PaintTable } from './PaintTable';
+import type { PaintKind } from './paints';
 import type { SharedUniforms } from './sharedUniforms';
-import { HazedMaterial, PhysicalSurfaceMaterial, SurfaceMaterial } from './surfaceMaterial';
+import { HazedMaterial, PaintedSurfaceMaterial, PhysicalSurfaceMaterial, SurfaceMaterial } from './surfaceMaterial';
 import { type GpuTextures, toGpuTextures, toTexture } from './textures/gpuTextures';
 import type { PixelImage } from './textures/TexelCanvas';
 import { TextureBaker } from './textures/TextureBaker';
@@ -17,11 +19,12 @@ import { createVolumeMaterial } from './volumeMaterial';
 import { createWaterMaterial } from './waterMaterial';
 
 /**
- * A material instance whose light changes over time, owned by one chunk and disposed of with it.
- * `apply` sets its brightness factor and colour, as {@link lightLevel} and {@link lightColor} give them.
+ * A glow whose light changes over time, owned by one chunk and disposed of with it: a row of the paints, or a
+ * material of its own where it has a texture. `apply` sets its brightness factor and colour, as {@link lightLevel}
+ * and {@link lightColor} give them.
  */
-export type AnimatedMaterial = {
-    material: Material;
+export type AnimatedGlow = {
+    dispose: () => void;
     behavior: LightBehavior;
     seed: number;
     /** The material's own colour, as an sRGB hex. */
@@ -32,7 +35,25 @@ export type AnimatedMaterial = {
 /** How a material's meshes take part in rendering. `air` is glowing air, not a surface. */
 export type MaterialRole = { castShadow: boolean; reflective: boolean; air: boolean; mirror: boolean };
 
-type DaylightMaterial = { material: HazedMaterial; base: Color };
+/** Something that dims with the day: its full glow, and how to show it another. */
+type DaylightGlow = { base: Color; show: (color: Color) => void };
+
+const dimmed = new Color();
+
+/** What a paint's row says of a material (see `paintKindOf`). */
+const paintOf = (spec: MaterialSpec): Paint => {
+    const color = new Color(spec.color ?? 0xffffff);
+    switch (spec.kind) {
+        case 'standard':
+            return { color, extra: spec.metalness ?? 0, roughness: spec.roughness ?? 1 };
+        case 'emissive':
+            return { color: color.multiplyScalar(spec.luminance), extra: 0, roughness: 1 };
+        case 'volume':
+            return { color: color.multiplyScalar(spec.intensity), extra: spec.daylight ? 1 : 0, roughness: 1 };
+        default:
+            throw new Error(`A ${spec.kind} is no paint`);
+    }
+};
 
 /** The grain's and the wear's bakes, among the materials' in {@link MaterialLibrary.baking}. */
 const grainBake = Symbol('grain');
@@ -73,7 +94,11 @@ export class MaterialLibrary {
     private readonly baking = new Map<unknown, { done: Promise<void>; waiting: ((textures: GpuTextures) => void)[] }>();
     private readonly baker: TextureBaker;
     private readonly distantColors = new Map<MaterialKey, Color>();
-    private readonly daylightMaterials: DaylightMaterial[] = [];
+    private readonly daylightGlows: DaylightGlow[] = [];
+    private readonly paints = new PaintTable();
+    /** The materials that draw each kind of paint, and the row of each paint that never changes. */
+    private readonly paintMaterials = new Map<string, Material>();
+    private readonly paintRows = new Map<MaterialKey, number>();
 
     constructor(
         private readonly shared: SharedUniforms,
@@ -88,6 +113,7 @@ export class MaterialLibrary {
     /** Stops the bakes, for a world left behind. */
     dispose(): void {
         this.baker.dispose();
+        this.paints.dispose();
     }
 
     /** Starts baking whatever textures these materials need, and says whether all of them are baked. */
@@ -160,14 +186,14 @@ export class MaterialLibrary {
 
     /** Dims daylight surfaces, such as skylights and windows, to `level` of their full glow. */
     setDaylight(level: number): void {
-        for (const { material, base } of this.daylightMaterials) material.color.copy(base).multiplyScalar(level);
+        for (const { base, show } of this.daylightGlows) show(dimmed.copy(base).multiplyScalar(level));
     }
 
     /**
      * The material for a batch slot, `hanging` if its batch swings. An animated slot gets a fresh instance,
      * returned as `animated` too.
      */
-    instantiate(slot: BatchSlot, seed: number, hanging = false): { material: Material; animated?: AnimatedMaterial } {
+    instantiate(slot: BatchSlot, seed: number, hanging = false): { material: Material; animated?: AnimatedGlow } {
         const behavior = slot.animation;
         const spec: MaterialSpec = materialCatalog[slot.material];
         if (!behavior || !isAnimated(behavior)) return { material: this.get(slot.material, hanging) };
@@ -177,15 +203,59 @@ export class MaterialLibrary {
             const brightness = spec.luminance;
             const apply = (level: number, color: number) =>
                 material.color.setHex(color).multiplyScalar(brightness * level);
-            return { material, animated: { material, behavior, seed, color: new Color(spec.color).getHex(), apply } };
-        }
-        if (spec.kind === 'volume') {
-            const material = createVolumeMaterial(spec, this.shared, hanging);
-            const apply = (level: number, color: number) =>
-                material.glow.value.setHex(color).multiplyScalar(spec.intensity * level);
-            return { material, animated: { material, behavior, seed, color: new Color(spec.color).getHex(), apply } };
+            const color = new Color(spec.color).getHex();
+            return { material, animated: { dispose: () => material.dispose(), behavior, seed, color, apply } };
         }
         return { material: this.get(slot.material, hanging) };
+    }
+
+    /** The one material that draws every paint of a kind, `hanging` if they swing. */
+    paintMaterial(kind: PaintKind, hanging = false): Material {
+        const key = `${kind}:${hanging}`;
+        let material = this.paintMaterials.get(key);
+        if (!material) {
+            material = this.createPaintMaterial(kind, hanging);
+            this.paintMaterials.set(key, material);
+        }
+        return material;
+    }
+
+    /** The row of the paints that colours a slot. An animated slot gets a row of its own, returned as `animated` too. */
+    paintFor(slot: BatchSlot, seed: number): { row: number; animated?: AnimatedGlow } {
+        const spec: MaterialSpec = materialCatalog[slot.material];
+        const behavior = slot.animation;
+        if (behavior && isAnimated(behavior) && (spec.kind === 'emissive' || spec.kind === 'volume')) {
+            const row = this.paints.take(paintOf(spec));
+            const brightness = spec.kind === 'emissive' ? spec.luminance : spec.intensity;
+            const shown = new Color();
+            const apply = (level: number, color: number) =>
+                this.paints.recolor(row, shown.setHex(color).multiplyScalar(brightness * level));
+            const color = new Color(spec.color).getHex();
+            return { row, animated: { dispose: () => this.paints.release(row), behavior, seed, color, apply } };
+        }
+        const known = this.paintRows.get(slot.material);
+        if (known !== undefined) return { row: known };
+
+        const paint = paintOf(spec);
+        const row = this.paints.take(paint);
+        this.paintRows.set(slot.material, row);
+        if (spec.kind === 'emissive' && spec.daylight)
+            this.daylightGlows.push({ base: paint.color, show: (color) => this.paints.recolor(row, color) });
+        return { row };
+    }
+
+    private createPaintMaterial(kind: PaintKind, hanging: boolean): Material {
+        switch (kind) {
+            case 'surface':
+                return new PaintedSurfaceMaterial(this.paints, this.shared, hanging);
+            case 'glow': {
+                const material = new HazedMaterial(this.shared, {}, { hanging });
+                material.colorNode = vec4(this.paints.read().color, 1);
+                return material;
+            }
+            case 'air':
+                return createVolumeMaterial(this.paints, this.shared, hanging);
+        }
     }
 
     /** A material for one beam of light, which knows the box it fills. `origin` is its chunk's world corner. */
@@ -207,7 +277,7 @@ export class MaterialLibrary {
             case 'water':
                 return createWaterMaterial(spec, this.shared);
             case 'volume':
-                return createVolumeMaterial(spec, this.shared, hanging);
+                throw new Error(`Glowing air such as ${key} is drawn as a paint`);
         }
     }
 
@@ -342,7 +412,8 @@ export class MaterialLibrary {
     }
 
     private registerDaylight(spec: EmissiveSpec, material: HazedMaterial): HazedMaterial {
-        if (spec.daylight) this.daylightMaterials.push({ material, base: material.color.clone() });
+        if (spec.daylight)
+            this.daylightGlows.push({ base: material.color.clone(), show: (color) => material.color.copy(color) });
         return material;
     }
 }

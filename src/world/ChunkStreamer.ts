@@ -182,7 +182,7 @@ export class ChunkStreamer {
     /** Steps every animated light surface to `seconds`, in step with the point lights of its fixture. */
     animate(seconds: number): void {
         for (const chunk of this.loaded.values()) {
-            for (const { behavior, seed, color, apply } of chunk.animatedMaterials) {
+            for (const { behavior, seed, color, apply } of chunk.animatedGlows) {
                 apply(lightLevel(behavior, seconds, seed), lightColor(behavior, color, seconds, seed));
             }
         }

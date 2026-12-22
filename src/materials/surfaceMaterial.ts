@@ -75,6 +75,7 @@ import { solidFbm, solidPattern } from './nodes/solidPattern';
 import { gatherSpots, pointReach, storeyOf } from './nodes/spots';
 import { waderChurn, waterFocusAt, waterHeightAt } from './nodes/waterDisturbance';
 import { wetnessOn } from './nodes/wetness';
+import type { PaintTable } from './PaintTable';
 import type { SharedUniforms } from './sharedUniforms';
 
 /** World height of the frame a surface was built in: its chunk's floor, which caustics and running water measure from. */
@@ -425,11 +426,12 @@ class Surface {
 
     /**
      * Runs after three.js's own variants: patina dulls the metal it covers, then the grain and the water on the
-     * surface tilt its normal, change its gloss and darken it. `baseNormal` is the normal-mapped normal.
+     * surface tilt its normal, change its gloss and darken it. `baseNormal` is the normal-mapped normal, and
+     * `ownRoughness` the surface's before all that.
      */
-    variants(builder: NodeBuilder, baseNormal: Node<'vec3'>): void {
+    variants(builder: NodeBuilder, baseNormal: Node<'vec3'>, ownRoughness: Node<'float'> = materialRoughness): void {
         const { shared, spec, solid, solidMix } = this;
-        let surfaceRoughness: Node<'float'> = materialRoughness;
+        let surfaceRoughness = ownRoughness;
         if (solid?.pattern === 'patina' && solidMix) {
             metalness.mulAssign(solidMix.oneMinus());
             surfaceRoughness = mix(surfaceRoughness, 0.9, solidMix);
@@ -679,6 +681,11 @@ export class SurfaceMaterial extends MeshStandardNodeMaterial {
         this.positionNode = this.surface.position(this);
     }
 
+    /** How rough it is before the grain and the weather. */
+    protected get ownRoughness(): Node<'float'> {
+        return materialRoughness;
+    }
+
     customProgramCacheKey(): string {
         return `${super.customProgramCacheKey()}:${this.surface.programKey}`;
     }
@@ -690,7 +697,7 @@ export class SurfaceMaterial extends MeshStandardNodeMaterial {
 
     setupVariants(builder: NodeBuilder): void {
         super.setupVariants(builder);
-        this.surface.variants(builder, baseNormalOf(builder));
+        this.surface.variants(builder, baseNormalOf(builder), this.ownRoughness);
         this.setupSpecular();
         diffuseContribution.assign(diffuseColor.rgb.mul(metalness.oneMinus()));
     }
@@ -701,6 +708,23 @@ export class SurfaceMaterial extends MeshStandardNodeMaterial {
 
     setupOutput(builder: NodeBuilder, outputNode: Node): Node {
         return super.setupOutput(builder, this.surface.output(nodeOf<'vec4'>(outputNode, 'The lit colour')));
+    }
+}
+
+/** Flat lit surfaces of any colour, drawn together: each corner's colour and gloss come from its row of `paints`. */
+export class PaintedSurfaceMaterial extends SurfaceMaterial {
+    private readonly paint: ReturnType<PaintTable['read']>;
+
+    constructor(paints: PaintTable, shared: SharedUniforms, hanging = false) {
+        super({ kind: 'standard' }, shared, hanging);
+        this.paint = paints.read();
+        this.colorNode = vec4(this.paint.color, 1);
+        this.metalnessNode = this.paint.extra;
+        this.roughnessNode = this.paint.roughness;
+    }
+
+    protected get ownRoughness(): Node<'float'> {
+        return this.paint.roughness;
     }
 }
 

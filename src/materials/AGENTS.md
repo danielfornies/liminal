@@ -42,6 +42,7 @@ generator or helper they use empties it on the next load, in development too.
 | `materialCatalog.ts` | The table, `MaterialKey`, and `muralMaterials` |
 | `textures/` | The procedural generators (tiles, plaster, wood, stone, panels, patterns, murals, paintings, the grain every surface shares), the photographs they lay (`photoCatalog.ts`, `surfacePhotos.ts`) and the worker that bakes them; a place's own surfaces, such as zellige or granite setts, in a file per kind of place beside its catalog file |
 | `MaterialLibrary.ts` | Makes the three.js materials from the recipes on first use, bakes their textures, and shares them |
+| `paints.ts`, `PaintTable.ts` | Which materials are a few numbers alone, and the table those numbers lie in (see Paints) |
 | `surfaceMaterial.ts`, `nodes/` | The node materials every standard surface is drawn with, and the shader pieces they share |
 | `waterMaterial.ts`, `volumeMaterial.ts`, `beamMaterial.ts` | Water, light volumes and beams |
 | `footstepSurfaces.ts` | How a step sounds on each material one can stand on |
@@ -87,6 +88,18 @@ needs, since each one costs on every pixel it covers:
 | `clearcoat` | A thin clear layer: a glaze, a lacquer, car paint |
 | `iridescence` | An oily film whose colour runs through the rainbow as the eye moves: crystal and lichen where nature has turned |
 | `cutout` | Holes where the texture's alpha is low: fences, leaves, grilles |
+
+## Paints
+
+Each draw costs the processor time, so a chunk draws alike materials together. A flat colour with no texture or
+option (`plain`), a flat glow (`glow`) and glowing air are **paints**: `paintKindOf` says which, and `merge.ts` in
+`construction/` lays all of one kind in a single mesh. Each corner names its row in the `PaintTable`, which holds
+its colour, metalness and roughness.
+
+- A lamp that blinks, flickers or cycles has a row of its own in each chunk, and changes that row alone. So a wall
+  of lights all out of step is one draw.
+- **A new option on a flat surface makes it a draw of its own** in every chunk that shows it. Prefer a `plain`
+  for small parts of props.
 
 ## Sheets of many things
 
