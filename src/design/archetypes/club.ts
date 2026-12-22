@@ -16,10 +16,10 @@ import {
     addSpeakerStack,
     addStrobe,
     addVelvetRope,
+    addWatcher,
     clubBlink,
     clubCycle,
-    dancerSpace,
-    dancingPoses,
+    watchingPoses,
 } from '../../construction/props/clubProps';
 import { addFusedBodies, type FusedForm, fusedFootprint } from '../../construction/props/fusedBodies';
 import { addAshStand } from '../../construction/props/hallProps';
@@ -34,7 +34,9 @@ import { type LightBehavior, steadyLight } from '../../types/lights';
 import type { Side } from '../../types/world';
 import type { Archetype } from './archetype';
 import { innerRect, lowerCeiling, randomSolidSide } from './cityRecipes';
-import { clubHallArchetypes, dancerStyle, dancersIn, fusedIn, headingTo, hysteriaOf } from './clubHalls';
+import { dancerStyle, dancersIn, headingTo, hysteriaOf } from './clubCrowd';
+import { clubCrushArchetypes } from './clubCrushes';
+import { clubHallArchetypes } from './clubHalls';
 import {
     alongWall,
     anyWay,
@@ -44,7 +46,6 @@ import {
     cellularPlan,
     claimAgainstRoomWall,
     claimFreeSpot,
-    layTrails,
     nudged,
     preferredAxis,
     solidSides,
@@ -53,8 +54,8 @@ import {
 
 /**
  * The club's tight rooms: black corridors, the toilets, booths behind a rope, a room of beanbags, the DJ's
- * back room and a maze of mirrors. Each is low and close, and the beat comes through its walls. The halls
- * are in `clubHalls.ts`.
+ * back room and a maze of mirrors. Each is low and close, and the beat comes through its walls. The rooms
+ * packed with people are in `clubCrushes.ts`, and the halls in `clubHalls.ts`.
  */
 
 /** How often a close room's ceiling comes down to a hand or two over the head. */
@@ -215,14 +216,36 @@ const backOf = (room: CellularRoom, frame: ReturnType<typeof axisFrame>, span: V
 };
 
 /**
- * Dancers frozen against the walls of a corridor `span` across, as many as `count`, along one wall and then
- * the other but never two abreast, so the way between them stays a shoulder or more wide. Most face into the
- * corridor or down it; now and then one stands with its face to the wall. The plan holds the corridor's floor
- * for the way, so they keep off it only where a door of `rooms` opens.
+ * Someone at `position` against a corridor's wall: watching whoever comes to its `middle`, as most do, dancing
+ * towards it or `down` the corridor, or with their face to the `wall`.
+ */
+const standInTheWay = (
+    context: ChunkContext,
+    position: Vec2,
+    toward: Record<'middle' | 'down' | 'wall', Vec2>,
+): void => {
+    const { random } = context;
+    const facing = random.weighted({ watching: 5, middle: 1, down: 1, wall: 1 });
+    const yaw = headingTo(position, toward[facing === 'watching' ? 'middle' : facing]) + random.range(-0.4, 0.4);
+    const placement = { position, turns: 0, pose: { yaw } } as const;
+    if (facing === 'watching') {
+        addWatcher(context, placement, random.pick(watchingPoses));
+        return;
+    }
+    const pose = facing === 'wall' ? 'dancingHands' : random.pick(['dancingHands', 'dancingUp'] as const);
+    const style = dancerStyle(context, pose, hysteriaOf(context) * 0.35);
+    addDancer(context, placement, pose, { crowd: 'packed', style });
+};
+
+/**
+ * People against the walls of a corridor `span` across, as many as `count`, along one wall and then the other
+ * but never two abreast, so whoever comes down it has to turn a shoulder to each. Most of them watch: arms
+ * folded, a word in the next one's ear, a phone held up. The rest dance on, and now and then one stands with
+ * its face to the wall. The plan holds the corridor's floor for the way, so they keep off it only where a door
+ * of `rooms` opens.
  */
 const lineTheWay = (context: ChunkContext, { rooms, frame, corridor: span }: CellularPlan, count: number): void => {
     const { random, size } = context;
-    const strange = hysteriaOf(context) * 0.35;
     const doorways = rooms.flatMap(({ doorway }) =>
         doorway
             ? [frame.rect([doorway.span[0] - 0.4, doorway.span[1] + 0.4], [doorway.at - 0.6, doorway.at + 0.6])]
@@ -230,24 +253,32 @@ const lineTheWay = (context: ChunkContext, { rooms, frame, corridor: span }: Cel
     );
     let side = random.pick([-1, 1] as const);
     let placed = 0;
-    for (let along = random.range(1.6, 2.6); along < size - 1.6 && placed < count; along += random.range(1.3, 2.4)) {
-        if (random.chance(0.7)) side = side < 0 ? 1 : -1;
-        const across = side < 0 ? span[0] + 0.52 : span[1] - 0.52;
-        const position = frame.point(along, across);
-        const footprint = dancerSpace(position);
-        if (doorways.some((doorway) => rectsOverlap(doorway, footprint)) || !context.isClear(footprint)) continue;
+    /** Where someone may stand against one wall, unless a door opens there. */
+    const against = (along: number, wall: -1 | 1): Vec2 | undefined => {
+        const position = frame.point(along, wall < 0 ? span[0] + 0.4 : span[1] - 0.4);
+        const footprint = rectAround(position, 0.3);
+        if (doorways.some((doorway) => rectsOverlap(doorway, footprint)) || !context.isClear(footprint))
+            return undefined;
 
         context.placement.reserve(footprint);
-        const facing = random.weighted({ across: 3, down: 2, wall: 1 });
-        const toward =
-            facing === 'across'
-                ? frame.point(along, (span[0] + span[1]) / 2)
-                : facing === 'down'
-                  ? frame.point(along + random.pick([-3, 3]), across)
-                  : frame.point(along, across + side);
-        const pose = facing === 'wall' ? 'dancingHands' : random.pick(dancingPoses);
-        const yaw = headingTo(position, toward) + random.range(-0.4, 0.4);
-        addDancer(context, { position, turns: 0, pose: { yaw } }, pose, { style: dancerStyle(context, pose, strange) });
+        return position;
+    };
+    for (let along = random.range(1.6, 2.6); along < size - 1.6 && placed < count; along += random.range(1.05, 1.7)) {
+        if (random.chance(0.7)) side = side < 0 ? 1 : -1;
+        let position = against(along, side);
+        if (!position) {
+            side = side < 0 ? 1 : -1;
+            position = against(along, side);
+        }
+        if (!position) continue;
+
+        const wall = frame.point(along, side < 0 ? span[0] : span[1]);
+        const middle = frame.point(along, (span[0] + span[1]) / 2);
+        standInTheWay(context, position, {
+            middle,
+            wall,
+            down: frame.point(along + random.pick([-3, 3]), (span[0] + span[1]) / 2),
+        });
         placed++;
     }
 };
@@ -265,20 +296,20 @@ const corridor: Archetype = {
     build: (context) => {
         const { random } = context;
         const ceiling = lowerCeiling(context, 3.1, crushingOdds);
-        const plan = cellularPlan(context, { corridorWidth: 2.4, roomLength: [3, 4.4] });
+        const plan = cellularPlan(context, { corridorWidth: 2.1, roomLength: [3, 4.4] });
         const { rooms, frame, corridor: span } = plan;
         const middle = (span[0] + span[1]) / 2;
         for (const along of [2.5, 8, 13.5]) {
             const at = frame.point(along, middle);
             hungTube(context, at, ceiling, frame.axis, random.chance(0.4) ? { kind: 'flicker' } : { kind: 'buzz' });
         }
-        lineTheWay(context, plan, random.integer(3, 6));
+        lineTheWay(context, plan, random.integer(7, 10));
         for (const room of rooms) {
             if (room.doorway) redOverDoor(context, frame, room.doorway, ceiling);
             const kind = random.weighted<CellKind>({ coats: 2, store: 2, cleaner: 1, smoking: 1.4, bare: 1.5 });
             furnishCell(context, room.rect, backOf(room, frame, span), kind);
             if (kind === 'smoking' || kind === 'bare')
-                dancersIn(context, expandRect(room.rect, -0.7), random.integer(1, 2));
+                dancersIn(context, expandRect(room.rect, -0.7), random.integer(1, 3), { crowd: 'packed' });
             const lamp: Vec2 = [(room.rect.x0 + room.rect.x1) / 2, (room.rect.z0 + room.rect.z1) / 2];
             if (random.chance(0.5))
                 context.addLight([lamp[0], ceiling - 0.4, lamp[1]], {
@@ -302,7 +333,7 @@ const strobeRun: Archetype = {
     build: (context) => {
         const { random } = context;
         const ceiling = lowerCeiling(context, 3, crushingOdds);
-        const plan = cellularPlan(context, { corridorWidth: 1.9, roomLength: [3.4, 4] });
+        const plan = cellularPlan(context, { corridorWidth: 2, roomLength: [3.4, 4] });
         const { rooms, frame, corridor: span } = plan;
         const middle = (span[0] + span[1]) / 2;
         const strobes = 7;
@@ -313,7 +344,7 @@ const strobeRun: Archetype = {
                 lit: strobe % 2 === 0,
             });
         }
-        lineTheWay(context, plan, random.integer(3, 5));
+        lineTheWay(context, plan, random.integer(7, 10));
         for (const room of rooms) {
             if (room.doorway) redOverDoor(context, frame, room.doorway, ceiling);
             if (random.chance(0.3)) furnishCell(context, room.rect, backOf(room, frame, span), 'store');
@@ -364,7 +395,7 @@ const toilets: Archetype = {
             );
         const mess = claimFreeSpot(context, random, [0.4, 0.4], { clearance: 0.8 });
         if (mess) addBoxStack(context, anyWay(random, mess));
-        dancersIn(context, innerRect(context, 2.4), random.integer(2, 3));
+        dancersIn(context, innerRect(context, 2.4), random.integer(5, 8), { crowd: 'packed', watching: 0.6 });
     },
 };
 
@@ -449,7 +480,11 @@ const vip: Archetype = {
                 random.pick(['neonPink', 'neonCyan', 'neonAmber'] as const),
                 random.pick(['ring', 'bolt', 'arrow'] as const),
             );
-        dancersIn(context, innerRect(context, 1.6), random.integer(3, 5), { focus: centre });
+        dancersIn(context, innerRect(context, 1.6), random.integer(8, 11), {
+            focus: centre,
+            crowd: 'packed',
+            watching: 0.6,
+        });
     },
 };
 
@@ -507,7 +542,7 @@ const chillOut: Archetype = {
             addBulb(context, [x, ceiling - 0.45, z], { candela: 2.5, cableTop: ceiling });
         }
         glowBar(context, [1, ceiling - 0.1, 1], [size - 1, ceiling - 0.1, 1], 'neonViolet', clubCycle(4, 6), 6);
-        dancersIn(context, innerRect(context, 2.4), random.integer(3, 5));
+        dancersIn(context, innerRect(context, 2.4), random.integer(7, 10), { crowd: 'packed', watching: 0.7 });
     },
 };
 
@@ -549,75 +584,7 @@ const djRoom: Archetype = {
         const seat = claimFreeSpot(context, random, [1.1, 0.7], { clearance: 0.8 });
         if (seat) addSofa(context, anyWay(random, seat), 'fabricDark', 1.9);
         hungTube(context, [size / 2, size / 2], ceiling, 'x', { kind: 'flicker' });
-        dancersIn(context, innerRect(context, 2), random.integer(1, 3));
-    },
-};
-
-/** A unit vector at right angles to the way from `from` to `to` on the floor plane. */
-const sideways = (from: Vec2, to: Vec2): Vec2 => {
-    const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
-    const length = Math.hypot(dx, dz) || 1;
-    return [-dz / length, dx / length];
-};
-
-/**
- * The crush: a low black room under a ceiling of LED dots, so packed that only a path a shoulder wide is
- * left from each way in to the middle, the dancers either side of it turned in towards whoever pushes past.
- * Strobes chase overhead down every path, and the crowd at the middle has run together.
- */
-const crush: Archetype = {
-    zone: 'club',
-    label: 'The crush',
-    weight: 1.6,
-    takesStairs: false,
-    build: (context) => {
-        const { random, size } = context;
-        const ceiling = lowerCeiling(context, 2.6, crushingOdds);
-        const hub: Vec2 = [size / 2 + random.range(-2, 2), size / 2 + random.range(-2, 2)];
-        const trails = layTrails(context, hub, 0.45);
-        const hysteria = hysteriaOf(context);
-        fusedIn(context, rectAround(hub, 3.2), random.chance(hysteria) ? 1 : 0, ['siamese', 'chain', 'knot'], hub);
-        let dancers = 0;
-        let strobes = 0;
-        for (const { points } of trails) {
-            let walked = 0;
-            for (let index = 1; index < points.length; index++) {
-                const [previous, point] = [points[index - 1], points[index]];
-                walked += Math.hypot(point[0] - previous[0], point[1] - previous[1]);
-                if (walked < 0.9) continue;
-
-                walked = 0;
-                const [nx, nz] = sideways(previous, point);
-                for (const side of [-1, 1]) {
-                    if (dancers >= 24) break;
-
-                    const out = side * random.range(0.95, 1.2);
-                    const position: Vec2 = [point[0] + nx * out, point[1] + nz * out];
-                    if (!context.placement.claim(rectAround(position, 0.42), { borderMargin: 0.3 })) continue;
-
-                    const pose = random.pick(dancingPoses);
-                    const yaw = Math.atan2(point[0] - position[0], point[1] - position[1]) + random.range(-0.6, 0.6);
-                    addDancer(context, { position, turns: 0, pose: { yaw } }, pose, {
-                        crowd: 'packed',
-                        style: dancerStyle(context, pose, hysteria * 0.35),
-                    });
-                    dancers++;
-                }
-                if (strobes < 10 && index % 2 === 0) {
-                    addStrobe(context, [point[0], ceiling - 0.05, point[1]], clubBlink(strobes, 8, 0.9, 0.08), {
-                        lit: strobes % 3 === 0,
-                    });
-                    strobes++;
-                }
-            }
-        }
-        addLedDots(context, innerRect(context, 0.6), ceiling - 0.02, preferredAxis(context), [0.6, 0.24]);
-        context.addLight([hub[0], ceiling - 0.4, hub[1]], {
-            color: 0xff1a50,
-            candela: 8,
-            behavior: { kind: 'pulse', periodSeconds: 0.47, minimum: 0.2 },
-        });
-        addSmokeBank(context, innerRect(context, 0.4), [1.2, 2.1]);
+        dancersIn(context, innerRect(context, 2), random.integer(5, 8), { crowd: 'packed', watching: 0.8 });
     },
 };
 
@@ -630,8 +597,13 @@ const furnishPeepRoom = (context: ChunkContext, rect: Rect, back: Side, kind: Pe
     if (kind === 'fused') {
         const form = random.pick<FusedForm>(['siamese', 'chain', 'knot']);
         const half = Math.max(...fusedFootprint[form]);
-        if (context.placement.claim(rectAround(centre, half), { borderMargin: 0 }))
-            addFusedBodies(context, { position: centre, turns: 0, pose: { yaw: random.range(0, Math.PI * 2) } }, form);
+        // Against one of the side walls, since a way may run through the room past it.
+        const across = back === 'n' || back === 's' ? rect.x1 - rect.x0 : rect.z1 - rect.z0;
+        const aside = Math.max(0, across / 2 - half - 0.12) * random.pick([-1, 1]);
+        const position: Vec2 =
+            back === 'n' || back === 's' ? [centre[0] + aside, centre[1]] : [centre[0], centre[1] + aside];
+        if (context.placement.claim(rectAround(position, half), { borderMargin: 0 }))
+            addFusedBodies(context, { position, turns: 0, pose: { yaw: random.range(0, Math.PI * 2) } }, form);
     } else if (kind === 'facing') {
         // One dancer with its face in the corner, its back to the door.
         const spot = claimAgainstRoomWall(context, rect, back, [0.45, 0.45], 0.35, random.chance(0.5) ? -1 : 1);
@@ -664,7 +636,7 @@ const tunnel: Archetype = {
     build: (context) => {
         const { random, size } = context;
         const ceiling = lowerCeiling(context, 2.7);
-        const plan = cellularPlan(context, { corridorWidth: 2.2, roomLength: [2.6, 3.4] });
+        const plan = cellularPlan(context, { corridorWidth: 2, roomLength: [2.6, 3.4] });
         const { rooms, frame, corridor: span } = plan;
         addLightBars(
             context,
@@ -690,7 +662,7 @@ const tunnel: Archetype = {
             const [x, z] = frame.point(lamp, size / 2);
             context.addLight([x, ceiling - 0.5, z], { color: 0x5a70ff, candela: 6, behavior: clubCycle(lamp, 0.7) });
         }
-        lineTheWay(context, plan, random.integer(2, 4));
+        lineTheWay(context, plan, random.integer(5, 8));
         let blinders = 0;
         for (const room of rooms) {
             if (room.doorway) redOverDoor(context, frame, room.doorway, ceiling);
@@ -792,7 +764,7 @@ export const clubArchetypes = {
     clubChillOut: chillOut,
     clubDjRoom: djRoom,
     clubMirrorMaze: mirrorMaze,
-    clubCrush: crush,
     clubTunnel: tunnel,
+    ...clubCrushArchetypes,
     ...clubHallArchetypes,
 } satisfies Record<string, Archetype>;

@@ -39,6 +39,7 @@ the save, physics, doors and unease.
 | `dreamtJourney.ts` | Which family each stretch ahead takes, and which of its themes come up most, by how the dream has been walked |
 | `knocking.ts` | Which dead ends' doors knock, and how the knocking grows more insistent the more of them are walked past |
 | `music.ts`, `musicLibrary.ts` | What music suits each zone, each recording's zones and moods, kindred moods, the timing and how the music gives way to recorded sounds; the library is written by the import script |
+| `nightlifeBeat.ts`, `technoStyles.ts` | When the clubs' beat is on and how much of it each room hears, and the styles its tracks are written in |
 | `samples.ts`, `sampleLibrary.ts` | What each mood lets be heard of the recorded sounds (sets left playing, statues murmuring, things running on their own, whispers), what each zone hears far off, and where each recording came from |
 
 **Adding a zone touches many tables here.** Most are `satisfies Record<ZoneId, …>`, so `pnpm type-check`

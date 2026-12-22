@@ -61,6 +61,11 @@ export type FigurePose =
     | 'dancingSway'
     | 'dancingTwist'
     | 'dancingHands'
+    | 'armsCrossed'
+    | 'whispering'
+    | 'pointing'
+    | 'filming'
+    | 'drinking'
     | 'writhing'
     | 'screaming'
     | 'clawingUp';
@@ -342,6 +347,76 @@ const skeletons: Record<FigurePose, Skeleton> = {
             [0.2, 0.08, 0.04],
         ]),
     },
+    armsCrossed: {
+        pelvis: [0.04, 0.97, 0],
+        neck: [0, 1.46, -0.03],
+        head: [0, 1.6, -0.05],
+        crown: [0.12, 1, -0.38],
+        arms: [
+            [mirrored(shoulders), [-0.27, 1.16, 0.1], [0.08, 1.17, 0.21]],
+            [shoulders, [0.27, 1.17, 0.12], [-0.1, 1.23, 0.23]],
+        ],
+        legs: [
+            [
+                [-0.07, 0.94, 0],
+                [-0.13, 0.52, 0.08],
+                [-0.19, 0.08, 0.08],
+            ],
+            [
+                [0.13, 0.94, 0],
+                [0.13, 0.51, 0.01],
+                [0.11, 0.08, -0.03],
+            ],
+        ],
+    },
+    whispering: {
+        pelvis: [0, 0.97, 0],
+        neck: [0.09, 1.45, 0.04],
+        head: [0.18, 1.57, 0.08],
+        crown: [0.45, 1, 0.1],
+        arms: [
+            [
+                [-0.11, 1.43, 0.02],
+                [-0.17, 1.14, 0.06],
+                [-0.14, 0.89, 0.15],
+            ],
+            [
+                [0.27, 1.38, 0.04],
+                [0.41, 1.2, 0.22],
+                [0.3, 1.46, 0.24],
+            ],
+        ],
+        legs: legsStanding,
+    },
+    pointing: {
+        ...upright,
+        neck: [0, 1.46, -0.03],
+        head: [-0.02, 1.59, -0.06],
+        crown: [-0.15, 1, -0.5],
+        arms: [
+            [mirrored(shoulders), [-0.33, 1.2, 0.02], [-0.12, 1.08, 0.18]],
+            [shoulders, [0.22, 1.34, 0.27], [0.13, 1.37, 0.53]],
+        ],
+        legs: legsStanding,
+    },
+    filming: {
+        ...upright,
+        head: [0, 1.61, 0.02],
+        crown: [0, 1, 0.1],
+        arms: pair([shoulders, [0.24, 1.22, 0.16], [0.06, 1.44, 0.34]]),
+        legs: legsStanding,
+    },
+    drinking: {
+        pelvis: [-0.04, 0.97, 0],
+        neck: [0, 1.47, -0.01],
+        head: [0.02, 1.61, 0],
+        crown: [0.28, 1, -0.12],
+        arms: [
+            [mirrored(shoulders), [-0.4, 1.2, -0.08], [-0.2, 1.01, 0.06]],
+            [shoulders, [0.25, 1.15, 0.06], [0.17, 1.24, 0.29]],
+        ],
+        legs: legsStanding,
+    },
     writhing: {
         pelvis: [0, 0.9, 0.04],
         neck: [0, 1.38, -0.1],
@@ -433,6 +508,11 @@ const footprints: Record<FigurePose, [number, number, number][]> = {
     dancingSway: [[0.08, 0, 0.34]],
     dancingTwist: [[-0.1, 0.03, 0.4]],
     dancingHands: [[0, 0.05, 0.34]],
+    armsCrossed: [[0, 0.03, 0.29]],
+    whispering: [[0.06, 0.03, 0.29]],
+    pointing: [[0, 0.04, 0.3]],
+    filming: [[0, 0.05, 0.3]],
+    drinking: [[0, 0.03, 0.3]],
     writhing: [[0, 0.03, 0.38]],
     screaming: [[0, 0.05, 0.34]],
     clawingUp: [[0, -0.05, 0.38]],
@@ -458,6 +538,11 @@ export const figureHeight: Record<FigurePose, number> = {
     dancingSway: 1.92,
     dancingTwist: 1.82,
     dancingHands: 1.88,
+    armsCrossed: 1.74,
+    whispering: 1.71,
+    pointing: 1.73,
+    filming: 1.75,
+    drinking: 1.75,
     writhing: 1.98,
     screaming: 1.6,
     clawingUp: 1.9,
@@ -927,11 +1012,13 @@ const tormentedCell = 0.028;
 
 /**
  * How a crowd's many figures are meshed, which they can only afford coarse: a `loose` crowd a little finer
- * than a `packed` one shoulder to shoulder.
+ * than a `packed` one shoulder to shoulder, and those `behind` its front row, whom no one comes near, at half
+ * the triangles again. Neither of these two is drawn any finer at a higher quality, nor given fingers and
+ * toes, which cost as much as the rest of a body.
  */
-export type FigureCrowd = 'loose' | 'packed';
+export type FigureCrowd = 'loose' | 'packed' | 'behind';
 
-const crowdCells: Record<FigureCrowd, number> = { loose: 0.046, packed: 0.058 };
+const crowdCells: Record<FigureCrowd, number> = { loose: 0.046, packed: 0.058, behind: 0.08 };
 
 /** The body of a figure in `pose`, without colliders. A big frame gets a finer mesh, to stay smooth up close. */
 export const drawFigure = (
@@ -948,8 +1035,11 @@ export const drawFigure = (
     const cell = crowd ? crowdCells[crowd] : style === 'tormented' ? tormentedCell : sized;
     const named = build === 'average' ? `figure:${pose}:${style}` : `figure:${pose}:${style}:${build}`;
     const name = crowd ? `${named}:${crowd}` : named;
-    drawDecayed(mesh, material, name, cell, () => figureSolid(pose, style, build), decay);
-    if (!decay && mesh.showsFineParts && keepsExtremities.has(style)) drawExtremities(mesh, material, pose, style);
+    const draw = () => drawDecayed(mesh, material, name, cell, () => figureSolid(pose, style, build), decay);
+    if (crowd && crowd !== 'loose') mesh.withoutRefinement(draw);
+    else draw();
+    if (!decay && (!crowd || crowd === 'loose') && mesh.showsFineParts && keepsExtremities.has(style))
+        drawExtremities(mesh, material, pose, style);
 };
 
 /**

@@ -334,9 +334,9 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
     and an inferno, a hall lost in smoke above a broad river of lava with a colossus beside it.
   - A hot squeeze a shoulder's width wide; the descent, a shaft ringed with fires whose stair winds down past
     lava far below; and a slope of slag banked into a stair up to a ledge.
-- **Nightclub** (`club.ts`, `clubHalls.ts`, family `nightlife`, a pocket of the city and the sprawl, kin to the
-  arcade and the back alleys): a club that never closes and has no one in it, done out in black paint, raw
-  brick and slab, or plum velvet. Its beat plays for minutes at a time and rests a little: a distant thud
+- **Nightclub** (`club.ts`, `clubHalls.ts`, `clubCrushes.ts`, `clubCrowd.ts`, family `nightlife`, a pocket of the city and the sprawl, kin to the
+  arcade and the back alleys): a club that never closes, its crowds cast in black and most of them looking at you, done out in black paint, raw
+  brick and slab, or plum velvet. Its beat plays for minutes at a time, a new track each time, and rests a little: a distant thud
   through the walls of its small rooms, loud in its halls (`design/nightlifeBeat.ts`). The light
   moves by steps: strobes that chase, lasers that sweep, tiles and panels that wander through colours.
   - Tight rooms: a black corridor with a coat check, a store and a smokers' room off it, a red light over every
@@ -344,10 +344,16 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
     behind a velvet rope, their tables ringed with light under a ceiling of LED dots; a chill-out room of
     beanbags, lava lamps and dance machines; the DJ's back room; and a hall of mirrors where a frozen dancer
     on one side of the glass has its twin on the other.
-  - Frozen dancers line the corridors, the strobe run and the tunnel of light (`lineTheWay`), against one
-    wall and then the other but never two abreast, and stand about in every small room too.
-  - Close rooms that press in: the crush, a low room under LED dots so packed that only a path a shoulder
-    wide is left, the dancers either side turned in to it and strobes chasing overhead; and a tunnel of light
+  - The corridors, the strobe run and the tunnel of light are about two metres wide, and people line them
+    (`lineTheWay`) against one wall and then the other, never two abreast. Most watch you come. More stand
+    about in every small room.
+  - Rooms packed from wall to wall (`clubCrushes.ts`), where winding ways a body wide are all that is left:
+    - The crush: low, under LED dots and chasing strobes, nearly everyone along the way turned to look at you.
+    - The circle: the crowd has drawn back round a hard white light, every way crosses the middle of it, and
+      nobody is dancing.
+    - The queue: velvet ropes under a strip light, the crowd behind them looking you up and down, and two on the
+      door a head taller than anyone, arms folded, pointing you out.
+  - A close passage that presses in too: a tunnel of light
     hooped with rings that roll through colours, small rooms off it holding fused dancers, a figure with its
     face in the corner, a blinder that flashes at whoever looks in, or a mirror.
   - Huge halls rising 8 to 12 m into smoke, billows of it rolling over the warehouse's, the main room's and
@@ -607,7 +613,7 @@ the fair hall under its roof among them, whose paths wind from every opening.
 `construction/AGENTS.md`). A strip along the middle of every way is kept clear, so whatever dresses the room
 never cuts one opening off from another. None of them climb (`takesStairs: false`). Four leave no
 floor for an oddity (`holdsOddities: false`): the sewers' tunnel, the night pools' corridor, the club's black
-corridor and the catacombs' burial passage.
+corridor, its crush, circle and queue, and the catacombs' burial passage.
 
 ## Rooms on more than one level
 

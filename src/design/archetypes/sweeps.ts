@@ -97,7 +97,7 @@ export const discField =
         Math.hypot(x - centre[0], z - centre[1]) - radius;
 
 /** A way along `points`, `halves[i]` either side of each: round at its ends and wherever it bends. */
-const tubeField = (points: readonly Vec2[], halves: readonly number[]): WayField => {
+export const tubeField = (points: readonly Vec2[], halves: readonly number[]): WayField => {
     const reach = expandRect(boundsOf(points), Math.max(...halves) + 1.5);
     const outside = boxField(reach);
     return (point) => {
@@ -197,7 +197,7 @@ const circle = (centre: Vec2, radius: number): Vec2[] =>
     });
 
 /** Points along a cubic curve from `a` to `d`, about `step` apart. */
-const curve = (a: Vec2, b: Vec2, c: Vec2, d: Vec2, step = 0.45): Vec2[] => {
+export const curve = (a: Vec2, b: Vec2, c: Vec2, d: Vec2, step = 0.45): Vec2[] => {
     const rough = Math.hypot(b[0] - a[0], b[1] - a[1]) + Math.hypot(c[0] - b[0], c[1] - b[1]);
     const count = Math.max(4, Math.ceil((rough + Math.hypot(d[0] - c[0], d[1] - c[1])) / step));
     return Array.from({ length: count + 1 }, (_, index) => {

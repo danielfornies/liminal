@@ -1,7 +1,7 @@
 import { worldConfig } from '../../design/worldConfig';
 import { type MaterialKey, materialCatalog } from '../../materials/materialCatalog';
 import { lerp } from '../../shared/math';
-import { rectAround, rectOf } from '../../shared/rect';
+import { rectOf } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import type { Side } from '../../types/world';
@@ -726,6 +726,39 @@ export const addDancer = (
     { crowd = 'loose', style }: { crowd?: FigureCrowd; style?: FigureStyle } = {},
 ): void => addFigure(context, placement, { pose, material: 'clubStatue', outfit: {}, crowd, build: 'average', style });
 
+/** Poses of those who stand and watch: arms folded, a word in the next one's ear, a finger, a phone held up, a glass. */
+export const watchingPoses = [
+    'armsCrossed',
+    'whispering',
+    'pointing',
+    'filming',
+    'drinking',
+] as const satisfies readonly FigurePose[];
+
+type WatchingPose = (typeof watchingPoses)[number];
+
+/** What someone watching holds: a phone, its screen lit on their side and its lamp on yours, or a glass. */
+const drawWatchersThing = ({ mesh }: ChunkContext, pose: WatchingPose): void => {
+    if (pose === 'filming') {
+        mesh.box('clubSpeaker', [-0.075, 1.5, 0.415], [0.075, 1.58, 0.425]);
+        mesh.box('screenGlow', [-0.07, 1.505, 0.411], [0.07, 1.575, 0.415]);
+        mesh.box('neonWhite', [-0.066, 1.558, 0.425], [-0.054, 1.57, 0.428]);
+    }
+    if (pose === 'drinking')
+        mesh.cylinder('glass', [0.16, 0.34], 0.034, [1.27, 1.41], { segments: 6, topRadius: 0.04 });
+};
+
+/** Someone standing at the edge of the way in black lacquer, watching whoever comes down it, facing +z. */
+export const addWatcher = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    pose: WatchingPose,
+    crowd: FigureCrowd = 'packed',
+): void => {
+    addDancer(context, placement, pose, { crowd });
+    context.withFrame(placement, () => drawWatchersThing(context, pose));
+};
+
 /** The styles a dancer is cast in where the crowd has lost itself: arms fanned out, heads stacked, none at all. */
 export const hystericalStyles = [
     'manyArmed',
@@ -742,6 +775,3 @@ export const dancingPoses = [
     'dancingTwist',
     'dancingHands',
 ] as const satisfies readonly FigurePose[];
-
-/** The footprint a dancer claims for itself. */
-export const dancerSpace = (position: Vec2): Rect => rectAround(position, 0.42);

@@ -22,20 +22,17 @@ import {
     clubColors,
     clubCycle,
     dancingPoses,
-    hystericalStyles,
     type LaserMaterial,
     laserMaterials,
 } from '../../construction/props/clubProps';
-import { type FigureCrowd, type FigurePose, type FigureStyle, figureHeightOf } from '../../construction/props/figures';
-import { addFusedBodies, type FusedForm, fusedFootprint, fusedHeight } from '../../construction/props/fusedBodies';
 import { addBarCounter } from '../../construction/props/salonProps';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
 import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
-import { chunkStrangeness, frayingOf } from '../strangeness';
 import type { Archetype } from './archetype';
-import { claimSpot, innerRect, scatterIn, sideStrip } from './cityRecipes';
+import { innerRect, lowerCeiling, sideStrip } from './cityRecipes';
+import { dancersIn, fusedIn, headingTo, hysteriaOf, perhapsFused, pressIn, throngsIn } from './clubCrowd';
 import { raisedCeiling } from './levels';
 import {
     type AxisFrame,
@@ -45,6 +42,7 @@ import {
     layTrails,
     preferredAxis,
     solidSides,
+    type Trail,
     turnsToward,
 } from './recipes';
 
@@ -54,142 +52,6 @@ const raiseHall = (context: ChunkContext, heights: readonly number[]): number =>
     context.raiseCeiling(height);
     return height;
 };
-
-/**
- * How far the club's crowd has lost itself, from a quarter where the world is plausible to all the way where
- * it frays most: how many of its dancers are cast strange, and how many have run together.
- */
-export const hysteriaOf = (context: ChunkContext): number =>
-    0.25 + 0.75 * frayingOf(chunkStrangeness(context.info.worldSeed, context.info.coordinates));
-
-/**
- * The style a dancer in `pose` is cast in: now and then, as often as `strange` says, one of the dream's,
- * so long as it stands under the ceiling.
- */
-export const dancerStyle = (context: ChunkContext, pose: FigurePose, strange: number): FigureStyle | undefined => {
-    if (!context.random.chance(strange)) return undefined;
-
-    const style = context.random.pick(hystericalStyles);
-    return figureHeightOf(pose, style) < context.headroom - 0.15 ? style : undefined;
-};
-
-/** The heading on the floor plane, in radians, from `from` towards `to` (0 along +z, π/2 along +x). */
-export const headingTo = (from: Vec2, to: Vec2): number => Math.atan2(to[0] - from[0], to[1] - from[1]);
-
-/**
- * A scatter of dancers in `area`, each caught in one of the floor's few moves and turned any way: towards
- * `focus` now and then, as a crowd faces the stage. As often as `strange` says (by default, as the place's
- * hysteria has it), one is cast in a style of the dream's.
- */
-export const dancersIn = (
-    context: ChunkContext,
-    area: Rect,
-    count: number,
-    {
-        focus,
-        elevation,
-        crowd,
-        strange = hysteriaOf(context) * 0.3,
-    }: { focus?: Vec2; elevation?: number; crowd?: FigureCrowd; strange?: number } = {},
-): number =>
-    scatterIn(
-        context,
-        area,
-        count,
-        0.45,
-        (position) => {
-            const { random } = context;
-            const yaw =
-                focus && random.chance(0.65)
-                    ? headingTo(position, focus) + random.range(-0.5, 0.5)
-                    : random.range(0, Math.PI * 2);
-            const pose = random.pick(dancingPoses);
-            addDancer(
-                context,
-                { position, turns: 0, pose: { yaw }, ...(elevation === undefined ? {} : { elevation }) },
-                pose,
-                { crowd, style: dancerStyle(context, pose, strange) },
-            );
-        },
-        count * 9,
-    );
-
-/**
- * Dancers run together into one of `forms` in `area`, as many as `count`, each where it fits under the
- * ceiling, turned any way or towards `focus`. Most are cast in pale wax, so they stand out of the black crowd.
- */
-export const fusedIn = (
-    context: ChunkContext,
-    area: Rect,
-    count: number,
-    forms: readonly FusedForm[],
-    focus?: Vec2,
-): number => {
-    const { random } = context;
-    let placed = 0;
-    for (let attempt = 0; attempt < count * 8 && placed < count; attempt++) {
-        const form = random.pick(forms);
-        if (fusedHeight[form] > context.headroom - 0.2) continue;
-
-        const half = Math.max(...fusedFootprint[form]);
-        const position: Vec2 = [
-            random.range(area.x0 + half, area.x1 - half),
-            random.range(area.z0 + half, area.z1 - half),
-        ];
-        if (!context.clearOfStairs(rectAround(position, half)) || !claimSpot(context, position, half)) continue;
-
-        const yaw = focus ? headingTo(position, focus) : random.range(0, Math.PI * 2);
-        const material = random.chance(0.7) ? 'clubWax' : 'clubStatue';
-        addFusedBodies(context, { position, turns: 0, pose: { yaw } }, form, material);
-        placed++;
-    }
-    return placed;
-};
-
-/**
- * A crowd of `count` dancers in `area`, as {@link dancersIn} scatters them, where, as often as the place's
- * hysteria says, three of them have run together into one.
- */
-const crowdIn = (
-    context: ChunkContext,
-    area: Rect,
-    count: number,
-    options: { focus?: Vec2; crowd?: FigureCrowd } = {},
-): void => {
-    const odds = hysteriaOf(context);
-    const fused = fusedIn(
-        context,
-        area,
-        context.random.chance(odds) ? 1 : 0,
-        ['knot', 'chain', 'siamese'],
-        options.focus,
-    );
-    dancersIn(context, area, count - fused * 3, options);
-};
-
-/**
- * Banks of the crowd in `area`, each two rows deep and pressed together, turned to face `focus` give or
- * take: from behind they are a sea of raised arms, and only close to do they turn out to be one body.
- */
-const throngsIn = (context: ChunkContext, area: Rect, count: number, focus: Vec2): number =>
-    scatterIn(
-        context,
-        area,
-        count,
-        fusedFootprint.throng[0],
-        (position) =>
-            addFusedBodies(
-                context,
-                {
-                    position,
-                    turns: 0,
-                    pose: { yaw: headingTo(position, focus) + context.random.range(-0.25, 0.25) },
-                },
-                'throng',
-                'clubStatue',
-            ),
-        count * 8,
-    );
 
 /**
  * Lamps hung low round the middle of the hall, each stepping through the club's colours a few along from
@@ -308,6 +170,20 @@ const boothAtEnd = (context: ChunkContext, frame: AxisFrame, elevation?: number)
     });
 };
 
+/** A lane down the length of `floor`, off its middle, for a crowd to press up to: the short way to the stage. */
+const laneAcross = (frame: AxisFrame, floor: Rect): Trail[] => {
+    const [from, to, across] =
+        frame.axis === 'x'
+            ? [floor.x0, floor.x1, (floor.z0 + floor.z1) / 2]
+            : [floor.z0, floor.z1, (floor.x0 + floor.x1) / 2];
+    const steps = Math.ceil((to - from) / 0.4);
+    const points = Array.from({ length: steps + 1 }, (_, step) => {
+        const along = from + ((to - from) * step) / steps;
+        return frame.point(along, across + Math.sin((along / 16) * Math.PI * 3) * 0.6);
+    });
+    return [{ side: frame.startSide, points }];
+};
+
 /**
  * A warehouse given to a rave: board-marked ceiling lost in smoke, black trusses across it hung with moving
  * heads and blinders that flash in your eyes, a fan of lasers sweeping the floor, speaker stacks in the
@@ -359,8 +235,7 @@ const warehouse: Archetype = {
         });
         const floor = frame.rect([4.2, size - 5.2], [3.6, 12.4]);
         const focus = frame.point(size - 3.2, size / 2);
-        throngsIn(context, floor, 1, focus);
-        dancersIn(context, floor, 12, { focus, crowd: 'packed' });
+        pressIn(context, floor, { trails: laneAcross(frame, floor) }, { most: 58, front: 16, watching: 0.45, focus });
         addSmokeBank(context, innerRect(context, 0.5), [1.4, 2.8, 4.4]);
         context.addLight([size / 2, 3, size / 2], {
             color: clubColors[random.integer(0, 5)],
@@ -434,8 +309,7 @@ const mainRoom: Archetype = {
             });
         }
         const focus = frame.point(size - 5.2, size / 2);
-        throngsIn(context, floor, 1, focus);
-        dancersIn(context, floor, 10, { focus, crowd: 'packed' });
+        pressIn(context, floor, { trails: laneAcross(frame, floor) }, { most: 58, front: 16, watching: 0.45, focus });
         addSmokeBank(context, innerRect(context, 0.5), [1.6, 3.4]);
         addPartySmoke(context, innerRect(context, 1.5), 10);
     },
@@ -538,7 +412,12 @@ const laserHall: Archetype = {
             });
         headsAlong(context, atHeight(frame, 2.4, middle, high), atHeight(frame, size - 2.4, middle, high), 4, 1);
         cornerSpeakers(context, 1.5, 2);
-        crowdIn(context, innerRect(context, 3.4), 15, { crowd: 'packed' });
+        pressIn(
+            context,
+            innerRect(context, 3.4),
+            { trails: laneAcross(frame, innerRect(context, 3.4)) },
+            { most: 58, front: 16, watching: 0.5, strange: hysteriaOf(context) * 0.3 },
+        );
         addSmokeBank(context, innerRect(context, 0.5), [1.2, 2.4, 3.8, 5.4]);
         context.addLight([middle, 2.6, middle], {
             color: 0x30ff80,
@@ -550,37 +429,41 @@ const laserHall: Archetype = {
 };
 
 /**
- * A floor so crowded with frozen dancers that the way through it has to be felt for: figures shoulder to
- * shoulder, arms up, heads back, in every direction, banks of them pressed into one, under a strobe that
- * chases across the ceiling.
+ * A floor so crowded that the only way through it is a body wide: people shoulder to shoulder from wall to wall
+ * under a ceiling brought down close over their raised arms, half of those along the way turned to look at
+ * whoever is pushing past, under a strobe that chases across it.
  */
 const packedFloor: Archetype = {
     zone: 'club',
     label: 'Packed floor',
-    weight: 1.4,
+    weight: 2.2,
     build: (context) => {
         const { random, size } = context;
-        const ceiling = raiseHall(context, [8, 9]);
+        const ceiling = lowerCeiling(context, 3.4);
         const frame = axisFrame(preferredAxis(context));
-        layTrails(context, [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)], 0.85);
+        const hub: Vec2 = [size / 2 + random.range(-1.5, 1.5), size / 2 + random.range(-1.5, 1.5)];
+        const trails = layTrails(context, hub, 0.3);
         const rows = 6;
         for (let row = 0; row < rows; row++) {
             const across = 1.8 + (row * (size - 3.6)) / (rows - 1);
             for (const along of [3, 8, 13])
                 addStrobe(
                     context,
-                    atHeight(frame, along, across, ceiling - 0.6),
+                    atHeight(frame, along, across, ceiling - 0.05),
                     clubBlink(row + (along > 6 ? 2 : 0), 6, 1.8, 0.07),
                     { lit: row % 2 === 0 },
                 );
         }
+        const fused = perhapsFused(context, innerRect(context, 1.6), hub);
+        pressIn(
+            context,
+            innerRect(context, 0.5),
+            { trails },
+            { most: 74 - fused * 8, front: 20, watching: 0.55, strange: hysteriaOf(context) * 0.3 },
+        );
         cornerSpeakers(context, 1.4, 3);
-        const focus: Vec2 = [size / 2, size / 2];
-        const area = innerRect(context, 1.6);
-        throngsIn(context, area, 2, focus);
-        crowdIn(context, area, 15, { focus, crowd: 'packed' });
         colourWash(context, 4);
-        addSmokeBank(context, innerRect(context, 0.5), [1.1, 2.3, 3.6]);
+        addSmokeBank(context, innerRect(context, 0.5), [1.1, 2.3]);
     },
 };
 
@@ -644,8 +527,8 @@ const arena: Archetype = {
         addMirrorBall(context, frame.point(size / 2 - 1.5, size / 2), 0.75, 12, { burst: 28 });
         const floor = frame.rect([1.8, front - 1.2], [2, size - 2]);
         const focus = frame.point(size - 3, size / 2);
-        throngsIn(context, floor, 2, focus);
-        dancersIn(context, floor, 7, { focus, crowd: 'packed' });
+        throngsIn(context, floor, 1, focus);
+        pressIn(context, floor, { trails: laneAcross(frame, floor) }, { most: 42, front: 12, watching: 0.4, focus });
         colourWash(context, 3);
         addSmokeBank(context, innerRect(context, 0.5), [1.6, 3.4, 5.6]);
         if (!staged) cornerSpeakers(context, 1.6, 3);

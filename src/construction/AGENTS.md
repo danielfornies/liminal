@@ -523,6 +523,10 @@ Dancing crowds are statues in four poses (`dancingUp`, `dancingSway`, `dancingTw
 triangles a figure, `packed` fewer), so a crowd fits the budget. A hall scatters them with `dancersIn`, and the
 mirror maze stands a symmetric dancer either side of a slab as its reflection.
 
+Others do not dance: they watch whoever comes (`addWatcher`), arms crossed, whispering behind a hand, pointing,
+filming on a lit phone or drinking (`watchingPoses`). In a room packed wall to wall, only the front row is
+drawn `packed`. Those behind it are `behind`, meshed coarser still, and neither has fingers.
+
 Dancers who have run together are one sculpture each (`props/fusedBodies.ts`): figures' bodies set down
 turned and moved (`placed` in `sculpt/sdf.ts`) and melted into one. Each form comes in three shapes, cached
 by name, and a whole `throng` of eight costs about what four dancers standing apart do.

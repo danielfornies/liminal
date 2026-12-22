@@ -13,6 +13,7 @@ recorded too (§ The player's body).
 | `footsteps.ts` | Each surface's recorded step, varied every time, how a wet foot or a puddle changes it, and wading |
 | `playerSounds.ts` | The recorded steps and breaths, loaded and split into takes |
 | `soundBeds.ts`, `water.ts`, `birdsong.ts` | The looping beds and their accents, the clubs' beat among them |
+| `ClubBeat.ts`, `technoTrack.ts`, `technoSynth.ts`, `technoWorker.ts` | The clubs' DJ, the tracks it writes and how they are played into sound |
 | `soundEvents.ts` | Distant unexplained thuds, creaks, knocks and clanks |
 | `doorSounds.ts` | Each kind of door's latch, hinges, rollers and thud |
 | `dread.ts` | The sounds of the uneasy moments (`design/AGENTS.md` § Unease) |
@@ -39,16 +40,22 @@ Beds bring their accents with them:
 - with birds come songs of a few kinds (`birdsong.ts`), heard from the window as you turn;
 - the clock ticks from its nightstand the same way.
 
-The `techno` bed is the clubs' beat: two bars of four-on-the-floor at 128 beats a minute (`technoLoop`), a
-kick on every beat, an open hat between, a clap on the second and fourth, and a bass stab that ducks under the
-kick. It comes and goes over minutes (`beatPresence` in `design/nightlifeBeat.ts`, seeded once a session):
+The `techno` bed is the clubs' beat, played by a DJ of its own (`ClubBeat.ts`). It comes and goes over minutes
+(`beatSpell` in `design/nightlifeBeat.ts`, seeded once a session):
 
 - a spell of two or three minutes with the beat on, then a shorter one with only the bass of another room
   far off, so the clubs never fall quite silent;
+- **every spell plays a track never heard before.** `composeTrack` (`technoTrack.ts`) writes one from the
+  session's seed and the spell's number, in one of the styles of `design/technoStyles.ts`: warehouse, acid,
+  dub, hypnotic and so on, each with its own tempo, swing, scales and odds of each sound. Every style comes up
+  before any returns, and none plays twice running;
+- a worker plays the track into loops, one for each part (`technoSynth.ts`, `technoWorker.ts`), every track as
+  loud as the last. The DJ brings the parts in and out as the track builds, drops and strips down, and
+  fades one track into the next;
 - where the player stands sets how much gets through (`hearBeat`, `beatPlaceOf`): all of it in a hall, a dull
   thud through the walls of a club's small rooms, and a faint one in the arcades and back alleys beside it.
 
-The levels, spells and cutoffs are in `beatConfig`.
+The levels, spells and cutoffs are in `beatConfig`. A new style is an entry in `technoStyles.ts`.
 
 Distant unexplained thuds, creaks, knocks and clanks (`soundEvents.ts`) come at the zone's
 `eventsPerMinute`. Everything passes through a reverb as wet as the zone's `reverb`. Indoors a wind bed is

@@ -1,4 +1,4 @@
-import { type BeatPlace, beatConfig, beatPresence } from '../design/nightlifeBeat';
+import { type BeatPlace, beatConfig, beatSpell } from '../design/nightlifeBeat';
 import { zones } from '../design/zones';
 import type { DoorMotion, DoorStyle } from '../types/doors';
 import type { Mood, MoodTint } from '../types/moods';
@@ -6,13 +6,14 @@ import type { FootstepSurface, ZoneId } from '../types/world';
 import { type SoundBed, soundBeds } from '../types/zones';
 import { birdsong } from './birdsong';
 import { Breathing } from './breathing';
+import { ClubBeat } from './ClubBeat';
 import { type DoorPlacement, doorSound } from './doorSounds';
 import { breath, knockBeside, lampDying, ringing, runner, type SoundChange, slam, swell, whisper } from './dread';
 import { playFootstep, type StepEcho } from './footsteps';
 import { MusicDirector } from './MusicDirector';
 import { PlayerSounds } from './playerSounds';
 import { type HeardEmitter, RecordedSounds } from './RecordedSounds';
-import { bedVoices, filter, gain, makeBed, type NoiseBank, noiseBuffer, stereoLoop } from './soundBeds';
+import { bedVoices, filter, gain, type MadeBed, makeBed, type NoiseBank, noiseBuffer, stereoLoop } from './soundBeds';
 import {
     aroundTheHead,
     bearingOf,
@@ -171,6 +172,8 @@ export class AudioEngine {
     private readonly bedScales = new Map<SoundBed, GainNode>();
     /** The walls the club's beat passes through before it reaches the ears. */
     private beatWalls?: BiquadFilterNode;
+    /** The clubs' DJ, with a new track for every spell of the beat. */
+    private clubBeat?: ClubBeat;
     /** Which spells of the beat this session has: its schedule starts at a random point. */
     private readonly beatSeed = Math.floor(Math.random() * 2 ** 31);
     private readonly beatOffset = Math.random() * 400;
@@ -204,6 +207,7 @@ export class AudioEngine {
     /** Falls silent for good, for a world left behind. */
     dispose(): void {
         this.music?.silence();
+        this.clubBeat?.dispose();
         void this.context?.close();
     }
 
@@ -231,7 +235,12 @@ export class AudioEngine {
         earlyReflections(context, this.reverbSend, this.master);
         const noise = { white: noiseBuffer(context, 2, 'white'), brown: noiseBuffer(context, 6, 'brown') };
         this.noise = noise;
-        this.beds = new Map(soundBeds.map((bed) => [bed, this.makeBed(context, noise, bed)]));
+        this.beds = new Map(
+            soundBeds.map((bed) => [
+                bed,
+                bed === 'techno' ? this.makeBeat(context) : this.makeBed(context, noise, bed),
+            ]),
+        );
         this.roomTone(context, noise);
         this.gustVoice = this.makeGusts(context, noise);
         this.thunder = new Thunder(context, this.output, noise);
@@ -333,18 +342,19 @@ export class AudioEngine {
 
     /**
      * The club's beat as it reaches the player standing at `place`: it comes and goes over minutes
-     * (`beatPresence`), loud in a hall and a dull thud through the walls of a room, and between its spells
-     * the bass of another room far off.
+     * (`beatSpell`), loud in a hall and a dull thud through the walls of a room, and between its spells
+     * the bass of another room far off. Every spell brings a track of its own.
      */
     hearBeat(place: BeatPlace): void {
-        const { context, beatWalls } = this;
+        const { context, beatWalls, clubBeat, mixedZone } = this;
         const scale = this.bedScales.get('techno');
-        if (!context || !beatWalls || !scale) return;
+        if (!context || !beatWalls || !scale || !clubBeat) return;
 
         const now = context.currentTime;
         const { level, cutoffHertz } = beatConfig.places[place];
         const { far } = beatConfig;
-        const presence = beatPresence(now + this.beatOffset, this.beatSeed);
+        const { index, presence } = beatSpell(now + this.beatOffset, this.beatSeed);
+        if (mixedZone && 'techno' in zones[mixedZone].soundscape.beds) clubBeat.play(index);
         const cutoff = Math.min(cutoffHertz, far.cutoffHertz);
         scale.gain.setTargetAtTime(level * (far.share + (1 - far.share) * presence), now, 0.8);
         beatWalls.frequency.setTargetAtTime(cutoff * (cutoffHertz / cutoff) ** presence, now, 0.6);
@@ -545,21 +555,27 @@ export class AudioEngine {
         this.reverbSend.gain.setTargetAtTime(reverb, now, 1.2);
     }
 
-    private makeBed(context: AudioContext, noise: NoiseBank, bed: SoundBed): GainNode {
-        const { reverb, heard }: (typeof bedVoices)[SoundBed] = bedVoices[bed];
+    /** The clubs' beat: its tracks, the walls between, and how far off it is, silent until `hearBeat` has said. */
+    private makeBeat(context: AudioContext): GainNode {
+        const [level, scale, hush] = [gain(context, 0), gain(context, 0), gain(context, 1)];
+        this.bedScales.set('techno', scale);
+        this.hushes.push(hush);
+        this.clubBeat = new ClubBeat(context, this.beatSeed);
+        this.beatWalls = filter(context, 'lowpass', beatConfig.places.room.cutoffHertz, 0.9);
+        this.clubBeat.output.connect(this.beatWalls).connect(scale).connect(hush).connect(level);
+        this.output(level, beatConfig.reverb);
+        return level;
+    }
+
+    private makeBed(context: AudioContext, noise: NoiseBank, bed: MadeBed): GainNode {
+        const { reverb, heard }: (typeof bedVoices)[MadeBed] = bedVoices[bed];
         const level = context.createGain();
         level.gain.value = 0;
         const scale = gain(context, 1);
-        // The beat stays silent until `hearBeat` has said how far away it is.
-        if (bed === 'techno') scale.gain.value = 0;
         this.bedScales.set(bed, scale);
         const hush = gain(context, 1);
         this.hushes.push(hush);
-        const made = makeBed(context, noise, bed);
-        if (bed === 'techno') {
-            this.beatWalls = filter(context, 'lowpass', beatConfig.places.room.cutoffHertz, 0.9);
-            made.connect(this.beatWalls).connect(scale);
-        } else made.connect(scale);
+        makeBed(context, noise, bed).connect(scale);
         scale.connect(hush).connect(level);
         if (heard === 'somewhere') {
             const somewhere = new Somewhere(context);

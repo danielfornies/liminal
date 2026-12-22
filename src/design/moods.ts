@@ -156,6 +156,9 @@ export const moodConfig = {
         clubStrobeRun: 'creepy',
         clubMirrorMaze: 'eerie',
         clubPackedFloor: 'eerie',
+        clubCrush: 'menacing',
+        clubCircle: 'creepy',
+        clubQueue: 'creepy',
     } satisfies Partial<Record<ArchetypeId, Mood>> as Partial<Record<ArchetypeId, Mood>>,
     /** Rooms that suit a mood, chosen `favour` times as often in a wing of it. A room's own mood suits it too. */
     suits: {
