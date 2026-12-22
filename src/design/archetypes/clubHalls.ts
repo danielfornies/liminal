@@ -17,7 +17,6 @@ import {
     addSmokeBank,
     addSpeakerStack,
     addStrobe,
-    addTruss,
     clubBlink,
     clubColors,
     clubCycle,
@@ -27,13 +26,13 @@ import {
 } from '../../construction/props/clubProps';
 import { addBarCounter } from '../../construction/props/salonProps';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
-import type { PropPlacement, Rect, Vec2, Vec3 } from '../../types/geometry';
+import type { PropPlacement, Vec2, Vec3 } from '../../types/geometry';
 import type { LightBehavior } from '../../types/lights';
 import { type Side, sides } from '../../types/world';
 import type { Archetype } from './archetype';
 import { innerRect, lowerCeiling, sideStrip } from './cityRecipes';
 import { dancersIn, fusedIn, headingTo, hysteriaOf, perhapsFused, pressIn, throngsIn } from './clubCrowd';
-import { raisedCeiling } from './levels';
+import { atHeight, boothAtEnd, hangTruss, laneAcross, raiseHall, rigDrop } from './clubRigging';
 import {
     type AxisFrame,
     axisFrame,
@@ -42,16 +41,8 @@ import {
     layTrails,
     preferredAxis,
     solidSides,
-    type Trail,
     turnsToward,
 } from './recipes';
-
-/** Raises the hall to one of `heights`, or higher where a raised opening asks for it, and returns it. */
-const raiseHall = (context: ChunkContext, heights: readonly number[]): number => {
-    const height = Math.max(context.random.pick(heights), raisedCeiling(context, 4));
-    context.raiseCeiling(height);
-    return height;
-};
 
 /**
  * Lamps hung low round the middle of the hall, each stepping through the club's colours a few along from
@@ -69,21 +60,6 @@ const colourWash = (context: ChunkContext, lamps: number, height = 2.8): void =>
     }
 };
 
-/** Rigging hangs from the ceiling of a hall this far below it, to the truss's middle. */
-const rigDrop = 1.9;
-
-/** A truss between two points of a hall, hung from the ceiling on thin cables every few metres. */
-const hangTruss = (context: ChunkContext, from: Vec3, to: Vec3): void => {
-    addTruss(context, from, to);
-    const length = Math.hypot(to[0] - from[0], to[2] - from[2]);
-    const hangers = Math.max(2, Math.round(length / 4));
-    for (let hanger = 0; hanger < hangers; hanger++) {
-        const t = (hanger + 0.5) / hangers;
-        const [x, z] = [from[0] + (to[0] - from[0]) * t, from[2] + (to[2] - from[2]) * t];
-        context.mesh.tube('clubTruss', [x, from[1] + 0.15, z], [x, context.ceilingHeight, z], 0.012, 4);
-    }
-};
-
 /** Moving heads along a truss, each thrown at a different patch of the floor, stepping through the colours. */
 const headsAlong = (context: ChunkContext, from: Vec3, to: Vec3, count: number, mark: number): void => {
     const { random, size } = context;
@@ -98,12 +74,6 @@ const headsAlong = (context: ChunkContext, from: Vec3, to: Vec3, count: number, 
         ];
         addMovingHead(context, [x, from[1] - 0.2, z], target, { shift: mark + head });
     }
-};
-
-/** Points of a hall's frame as chunk positions at `height`. */
-const atHeight = (frame: AxisFrame, along: number, across: number, height: number): Vec3 => {
-    const [x, z] = frame.point(along, across);
-    return [x, height, z];
 };
 
 /** Where a point stands on the floor plane. */
@@ -155,33 +125,6 @@ const barAlongWall = (context: ChunkContext, avoid: readonly Side[]): void => {
             return;
         }
     }
-};
-
-/** A DJ's table backed against the far end of the hall, facing down it, where there is room. */
-const boothAtEnd = (context: ChunkContext, frame: AxisFrame, elevation?: number): void => {
-    const { size } = context;
-    const rect = frame.rect([size - 4.4, size - 2.2], [5.6, 10.4]);
-    if (!context.clearOfStairs(rect) || !context.placement.claim(rect)) return;
-
-    addDjBooth(context, {
-        position: frame.point(size - 3.2, size / 2),
-        turns: frame.facingAlong(-1),
-        ...(elevation === undefined ? {} : { elevation }),
-    });
-};
-
-/** A lane down the length of `floor`, off its middle, for a crowd to press up to: the short way to the stage. */
-const laneAcross = (frame: AxisFrame, floor: Rect): Trail[] => {
-    const [from, to, across] =
-        frame.axis === 'x'
-            ? [floor.x0, floor.x1, (floor.z0 + floor.z1) / 2]
-            : [floor.z0, floor.z1, (floor.x0 + floor.x1) / 2];
-    const steps = Math.ceil((to - from) / 0.4);
-    const points = Array.from({ length: steps + 1 }, (_, step) => {
-        const along = from + ((to - from) * step) / steps;
-        return frame.point(along, across + Math.sin((along / 16) * Math.PI * 3) * 0.6);
-    });
-    return [{ side: frame.startSide, points }];
 };
 
 /**

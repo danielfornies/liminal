@@ -334,11 +334,25 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
     and an inferno, a hall lost in smoke above a broad river of lava with a colossus beside it.
   - A hot squeeze a shoulder's width wide; the descent, a shaft ringed with fires whose stair winds down past
     lava far below; and a slope of slag banked into a stair up to a ledge.
-- **Nightclub** (`club.ts`, `clubHalls.ts`, `clubCrushes.ts`, `clubCrowd.ts`, family `nightlife`, a pocket of the city and the sprawl, kin to the
+- **Nightclub** (`club.ts`, `clubVenues.ts`, `clubHalls.ts`, `clubCrushes.ts`, `clubCrowd.ts`, `clubRigging.ts`, family `nightlife`, a pocket of the city and the sprawl, kin to the
   arcade and the back alleys): a club that never closes, its crowds cast in black and most of them looking at you, done out in black paint, raw
   brick and slab, or plum velvet. Its beat plays for minutes at a time, a new track each time, and rests a little: a distant thud
   through the walls of its small rooms, loud in its halls (`design/nightlifeBeat.ts`). The light
   moves by steps: strobes that chase, lasers that sweep, tiles and panels that wander through colours.
+  - Great rooms after the clubs there really are (`clubVenues.ts`), each done out in its own floor and walls whatever
+    its wing's finish (`ChunkContext.finishIn`). The dancers over the crowd are cast in gold, chrome or sequins
+    (`props/clubStageProps.ts`).
+    - The podium hall, a superclub's: a great drum with three dancing on it under rings of light, four lesser
+      podiums with poles round it, and fins of light running colour along the walls.
+    - The island pool club, after Ibiza: white walls and neon arches, open to the dusk over a lit pool with
+      dancers on drums in the water, palms, linen-hung daybeds and strings of bulbs.
+    - The mirrored room: low and velvet, its whole ceiling mirror, so the dancers dance upside down overhead,
+      with mirrored columns and horseshoe booths.
+    - The cages: a rusted works with people shut in pens of chain-link down its walls, black against red tubes, and
+      dancers in cages hung on chains.
+    - The power station: colossal concrete piers, shuttered windows, speakers hung on chains, hard white beams.
+    - Smoke comes and goes with the room: thick in the power station, now and then on the podium hall's and the
+      cages' floors, hardly ever in the mirrored room or on the island.
   - Tight rooms: a black corridor with a coat check, a store and a smokers' room off it, a red light over every
     door; a narrow strobe corridor of identical doors; the toilets, with ultraviolet tags on the walls; booths
     behind a velvet rope, their tables ringed with light under a ceiling of LED dots; a chill-out room of

@@ -517,6 +517,9 @@ The clubs' light moves by stepping, with no animated geometry (`props/clubProps.
 - **Smoke.** `addSmokeBank` lays soft slabs of glowing air at a few heights, seen from below and above.
   In the warehouse, the main room and the laser hall, `addPartySmoke` rolls low billows of a smoke machine
   over the floor, lit through the club's colours as they change.
+- **Stages** (`props/clubStageProps.ts`): podiums, hung cages and pens of chain-link, mirrored ceilings and columns,
+  rings and fins of light, and an island club's daybeds. A lamp whose light nothing shows is left out: many
+  overlapping lamps cost more of a frame than the props they stand by.
 - **Glare.** Some rigs are there to dazzle: blinders that flash four lamps in the eyes (`addBlinder`), a
   mirror ball bursting into beams (`addMirrorBall`'s `burst`), jets of CO2 lit from inside as they fire
   (`addCo2Jet`), ceilings of LED dots rolling with colour (`addLedDots`) and chevrons of light bars chasing

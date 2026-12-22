@@ -45,6 +45,10 @@ const hallRooms: readonly ArchetypeId[] = [
     'clubFusedHall',
     'clubCrush',
     'clubCircle',
+    'clubPodiums',
+    'clubIsland',
+    'clubCages',
+    'clubPowerStation',
 ];
 
 /** Where the beat is heard from, standing in `archetype` of `zone`. */

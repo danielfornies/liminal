@@ -321,7 +321,7 @@ export class ChunkContext {
     private droppedCeiling?: number;
 
     /** @param detail Scales curved surfaces' segments, from the quality setting. */
-    /** What the chunk is, done out as its room asks (see {@link wallIn}). */
+    /** What the chunk is, done out as its room asks (see {@link finishIn}). */
     private room: ChunkInfo;
 
     constructor(info: ChunkInfo, detail = 1) {
@@ -349,9 +349,13 @@ export class ChunkContext {
 
     /** Does this one room's walls out in `material`, whatever its wing's finish. Call it before anything is built. */
     wallIn(material: MaterialKey): void {
+        this.finishIn({ wallLower: material, wallUpper: material });
+    }
+
+    /** Does this one room out in `materials`, whatever its wing's finish. Call it before anything is built. */
+    finishIn(materials: Partial<ChunkInfo['zone']['materials']>): void {
         const { zone } = this.room;
-        const materials = { ...zone.materials, wallLower: material, wallUpper: material };
-        this.room = { ...this.room, zone: { ...zone, materials } };
+        this.room = { ...this.room, zone: { ...zone, materials: { ...zone.materials, ...materials } } };
     }
 
     /** The chunk's corner in world metres. */

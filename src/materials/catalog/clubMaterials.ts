@@ -1,4 +1,5 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
+import { chainLinkTexture } from '../textures/fenceTextures';
 import { boardFormedConcreteTexture } from '../textures/stoneTextures';
 import { carpetTexture, plasterTexture } from '../textures/surfaceTextures';
 import { glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
@@ -35,6 +36,7 @@ const textures = {
         roughnessRange: [0.15, 0.5],
         grime: 1,
     }),
+    chainLink: recipe(() => chainLinkTexture({ color: hex('#8d9298') })),
     mirrorBall: tiles({
         seed: 9807,
         size: 256,
@@ -97,10 +99,21 @@ export const clubMaterials = {
     clubMirror: { ...plain('#aab0c4', 0.05, 0.45), mirror: { blur: 0.8 } },
     /** Black steel truss and rigging. */
     clubTruss: plain('#34373d', 0.45, 0.9),
+    /** Steel mesh stretched over the frames of the cages. */
+    chainLink: {
+        kind: 'standard',
+        textures: textures.chainLink,
+        repeatMeters: [0.44, 0.44],
+        metalness: 0.6,
+        cutout: true,
+        castShadow: false,
+    },
     clubSpeaker: plain('#0a0a0c', 0.7),
     clubSpeakerCone: plain('#18181c', 0.5),
     /** Plum velvet booths and cord. */
     clubVelvet: plain('#4a0c3a', 0.92),
+    /** The hot pink of an island club's cushions. */
+    magentaCloth: plain('#d01f78', 0.85),
     clubRope: plain('#8a0f2a', 0.7),
     /** The black every frozen dancer is cast in, glossy enough that the lights run over it as they change. */
     clubStatue: plain('#030204', 0.26),
@@ -120,6 +133,10 @@ export const clubMaterials = {
     blinderLamp: glow('#fff0d8', 40),
     /** A hatch of red light over a door, a bar of it along a corridor. */
     clubRedLight: glow('#ff1a2a', 5),
+    /** The last of the dusk over an island's open roof, the stars in it, and a cold night behind steel shutters. */
+    islandDusk: glow('#2a1a6a', 0.9),
+    islandStar: glow('#ffffff', 5),
+    shutterLight: glow('#9fc4ea', 1.5),
     lavaLamp: glow('#ff7a28', 3),
     /** Lasers: beams of one colour through the haze, burning so bright the air round them glares, */
     laserGreen: { kind: 'volume', color: '#38ff60', intensity: 3.6 },

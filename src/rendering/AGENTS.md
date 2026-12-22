@@ -156,7 +156,9 @@ with `mirror` shows the room round the nearest mirror, seen from a point out in 
   pass for each glass would draw the room a second time and could not bend;
 - the capture draws only the chunks round it, and its texture is drawn into before any shader binds it:
   three.js remakes a sampled texture that is drawn into later, under shaders still bound to the old one;
-- the capture leaves the glass out, so mirrors facing each other show the wall behind the other.
+- the capture leaves the glass out, so mirrors facing each other show the wall behind the other;
+- a room with glass overhead, as the club's mirrored room has, is seen from one point in its middle for all its
+  glass, so walking under pane after pane never has the capture drawn anew.
 
 Glossy surfaces mirror the room they stand in: polished marble shows the pink walls round it, a wet street the
 lit windows over it. Each chunk within two of the player's is seen once, from a fixed point in its widest room

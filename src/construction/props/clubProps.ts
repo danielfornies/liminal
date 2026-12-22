@@ -716,15 +716,20 @@ export const addPartySmoke = (context: ChunkContext, rect: Rect, billows: number
 };
 
 /**
- * A dancer cast in black lacquer, frozen mid-move: a pose from the floor's few, turned any way, meshed as
- * finely as its `crowd` affords, and cast in a `style` of the dream's where the crowd has lost itself.
+ * A dancer frozen mid-move, cast in black lacquer unless in another `material`: a pose from the floor's few,
+ * turned any way, meshed as finely as its `crowd` affords, and cast in a `style` of the dream's where the
+ * crowd has lost itself.
  */
 export const addDancer = (
     context: ChunkContext,
     placement: PropPlacement,
     pose: FigurePose,
-    { crowd = 'loose', style }: { crowd?: FigureCrowd; style?: FigureStyle } = {},
-): void => addFigure(context, placement, { pose, material: 'clubStatue', outfit: {}, crowd, build: 'average', style });
+    {
+        crowd = 'loose',
+        style,
+        material = 'clubStatue',
+    }: { crowd?: FigureCrowd; style?: FigureStyle; material?: MaterialKey } = {},
+): void => addFigure(context, placement, { pose, material, outfit: {}, crowd, build: 'average', style });
 
 /** Poses of those who stand and watch: arms folded, a word in the next one's ear, a finger, a phone held up, a glass. */
 export const watchingPoses = [

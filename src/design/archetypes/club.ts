@@ -37,6 +37,7 @@ import { innerRect, lowerCeiling, randomSolidSide } from './cityRecipes';
 import { dancerStyle, dancersIn, headingTo, hysteriaOf } from './clubCrowd';
 import { clubCrushArchetypes } from './clubCrushes';
 import { clubHallArchetypes } from './clubHalls';
+import { clubVenueArchetypes } from './clubVenues';
 import {
     alongWall,
     anyWay,
@@ -767,4 +768,5 @@ export const clubArchetypes = {
     clubTunnel: tunnel,
     ...clubCrushArchetypes,
     ...clubHallArchetypes,
+    ...clubVenueArchetypes,
 } satisfies Record<string, Archetype>;

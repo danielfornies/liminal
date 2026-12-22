@@ -1,6 +1,7 @@
 import { Box3, type PerspectiveCamera, type Scene, Vector3 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { BuiltChunk } from '../construction/buildChunk';
+import { worldConfig } from '../design/worldConfig';
 import type { MaterialKey } from '../materials/materialCatalog';
 import type { SharedUniforms } from '../materials/sharedUniforms';
 import { chunkBeyond, RoomCapture, roomBoxFrom } from './RoomCapture';
@@ -9,16 +10,21 @@ import type { ScenePass } from './ShaderWarmer';
 /**
  * How the mirrors' room is seen. Only within `reachMeters` of a mirror is it seen at all, from `standOffMeters`
  * out from the nearest glass facing the eye, one of its six views every `framesPerView` frames. It is seen from a new place only once the nearest mirror wants it `moveMeters` from the old one.
+ * Glass facing down is a mirrored ceiling from `overheadFrom` metres up, and the underside of something lower.
  */
 const mirrorProbeConfig = {
     reachMeters: 12,
     standOffMeters: 1.5,
     moveMeters: 1,
+    overheadFrom: 2,
     framesPerView: 2,
 } as const;
 
 /** One triangle of a looking-glass, in world coordinates. */
 type Facet = { centre: Vector3; normal: Vector3; floor: number };
+
+/** A chunk's looking-glasses, and whether any of them hangs overhead, facing down off the ceiling. */
+type Glasses = { facets: Facet[]; overhead: boolean };
 
 /** Glass too small to stand a probe in front of, in square metres: the rims and edges of a mirror's slab. */
 const smallestFacet = 0.01;
@@ -36,7 +42,7 @@ export class MirrorProbe {
     private readonly box = new Box3();
     private face = 0;
     private frame = 0;
-    private readonly facets = new WeakMap<BuiltChunk, Facet[]>();
+    private readonly facets = new WeakMap<BuiltChunk, Glasses>();
     private readonly eye = new Vector3();
 
     constructor(
@@ -88,7 +94,7 @@ export class MirrorProbe {
         for (const chunk of chunks) {
             if (chunkBeyond(chunk, this.eye, 1)) continue;
 
-            for (const facet of this.facetsOf(chunk)) {
+            for (const facet of this.glassesOf(chunk).facets) {
                 toEye.subVectors(this.eye, facet.centre);
                 const distance = toEye.length();
                 if (distance >= nearestDistance || toEye.dot(facet.normal) <= 0) continue;
@@ -100,13 +106,13 @@ export class MirrorProbe {
         return nearest;
     }
 
-    /** The upright triangles of a chunk's looking-glasses, found once. */
-    private facetsOf(chunk: BuiltChunk): Facet[] {
+    /** The triangles of a chunk's looking-glasses, upright or overhead, found once. */
+    private glassesOf(chunk: BuiltChunk): Glasses {
         const known = this.facets.get(chunk);
         if (known) return known;
 
         const origin = new Vector3().setFromMatrixPosition(chunk.group.matrixWorld);
-        const found: Facet[] = [];
+        const found: Glasses = { facets: [], overhead: false };
         const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
         for (const { slot, indices, corners } of chunk.batches) {
             if (!this.isMirror(slot.material)) continue;
@@ -118,10 +124,12 @@ export class MirrorProbe {
                 const normal = b.clone().sub(a).cross(c.clone().sub(a));
                 const area = normal.length() / 2;
                 normal.normalize();
-                if (area < smallestFacet || Math.abs(normal.y) > 0.5) continue;
-
                 const centre = a.clone().add(b).add(c).divideScalar(3).add(origin);
-                found.push({ centre, normal, floor: chunk.elevation });
+                const overhead = normal.y < -0.5 && centre.y > chunk.elevation + mirrorProbeConfig.overheadFrom;
+                if (area < smallestFacet || (Math.abs(normal.y) > 0.5 && !overhead)) continue;
+
+                found.facets.push({ centre, normal, floor: chunk.elevation });
+                found.overhead ||= overhead;
             }
         }
         this.facets.set(chunk, found);
@@ -131,14 +139,21 @@ export class MirrorProbe {
     /**
      * Takes the room as far as the walls of `chunk` along each axis from just before `facet`, up to `ceiling`,
      * and stands the probe out in front of the glass within it, unless the last capture was seen from near
-     * enough there.
+     * enough there. Under a mirrored ceiling, all the room's glass shows it as seen from its middle, so walking
+     * from pane to pane never has it drawn anew.
      */
     private placeProbe(facet: Facet, chunk: BuiltChunk, ceiling: number): void {
         const floor = facet.centre.y - facet.floor > ceiling ? facet.centre.y - 1.5 : facet.floor;
-        const start = facet.centre.clone().addScaledVector(facet.normal, 0.3);
+        const middle = new Vector3()
+            .setFromMatrixPosition(chunk.group.matrixWorld)
+            .addScalar(worldConfig.chunkSize / 2);
+        const { overhead } = this.glassesOf(chunk);
+        const start = overhead ? middle : facet.centre.clone().addScaledVector(facet.normal, 0.3);
         const box = roomBoxFrom(start, floor, ceiling, chunk);
-        const wanted = facet.centre.clone().addScaledVector(facet.normal, mirrorProbeConfig.standOffMeters);
-        wanted.y = Math.max(facet.centre.y, floor + 1.2);
+        const wanted = overhead
+            ? middle.setY(floor + mirrorProbeConfig.overheadFrom)
+            : facet.centre.clone().addScaledVector(facet.normal, mirrorProbeConfig.standOffMeters);
+        if (!overhead) wanted.y = Math.max(facet.centre.y, floor + 1.2);
         wanted.clamp(box.min.clone().addScalar(0.25), box.max.clone().subScalar(0.25));
         if (!this.box.isEmpty() && this.probe.distanceTo(wanted) < mirrorProbeConfig.moveMeters) return;
 
