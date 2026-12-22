@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026, 09:07
+
+- The lines of cold light along the megastructure's parapets, stairs and pylons, and its ring lamps, glow a little softer, and the pale columns falling from its roofs shine as brightly as before
+
 ## 22 December 2026, 06:04
 
 - Mirrors show the room they hang in, softly and a beat late, as in a dream, and never the one looking into them: over hotel basins, on walls and stands, in the club's toilets and its mirror maze, and bent out of shape in the fair's hall of mirrors
