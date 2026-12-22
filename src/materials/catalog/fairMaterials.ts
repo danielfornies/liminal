@@ -1,14 +1,16 @@
 import type { Vec2 } from '../../types/geometry';
 import { type MaterialSpec, recipe, type StandardSpec } from '../materialSpec';
 import { blackLacquerTexture, canvasTexture, corrugatedTinTexture, hoardingTexture } from '../textures/fairTextures';
-import { gravelTexture, photoGroundTexture } from '../textures/groundTextures';
+import { photoGroundTexture } from '../textures/groundTextures';
 import { diamondPlateTexture } from '../textures/megaTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
 import { plankTexture } from '../textures/woodTextures';
 import { fringe, glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
 /** The fairground's trodden gravel, painted again for the ragged fringe it lays over the ground beside it. */
-const fairGroundSurface = () => gravelTexture({ seed: 131, color: hex('#6b5f4e') });
+const fairGroundMeters: Vec2 = [2.4, 2.4];
+const fairGroundSurface = () =>
+    photoGroundTexture({ seed: 131, color: hex('#6b5f4e'), meters: fairGroundMeters, ground: 'gravel' });
 
 /** The overgrown park's broken tarmac under a litter of birch leaves, painted again for its fringe. */
 const parkGroundMeters: Vec2 = [3, 3];
@@ -67,7 +69,11 @@ const textures = {
     }),
 };
 
-const fairGround = { kind: 'standard', textures: textures.fairGround, repeatMeters: [2.4, 2.4] } satisfies StandardSpec;
+const fairGround = {
+    kind: 'standard',
+    textures: textures.fairGround,
+    repeatMeters: fairGroundMeters,
+} satisfies StandardSpec;
 const parkGround = {
     kind: 'standard',
     textures: textures.parkGround,

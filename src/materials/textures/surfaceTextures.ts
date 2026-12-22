@@ -1,6 +1,5 @@
-import { smoothstep } from '../../shared/math';
 import { hashUnit } from '../../shared/random';
-import { mixRgb, type Rgb, writeRgb } from './colors';
+import { type Rgb, writeRgb } from './colors';
 import { PeriodicNoise } from './PeriodicNoise';
 import { TexelCanvas } from './TexelCanvas';
 
@@ -65,21 +64,4 @@ export const fabricTexture = ({ seed, color, size = 256 }: SurfaceOptions) => {
             texel.roughness = 1;
         })
         .toTextureSet(1.2);
-};
-
-/** Bark: deep furrows running along v between corky ridges, with grey-green lichen here and there. */
-export const barkTexture = ({ seed, color, size = 512 }: SurfaceOptions) => {
-    const noise = new PeriodicNoise(seed);
-    const lichen: Rgb = [0.32, 0.36, 0.27];
-    return new TexelCanvas(size)
-        .paint((texel, { u, v }) => {
-            const warp = noise.fractal(u, v, 2, 3) * 0.7;
-            const ridge = smoothstep(0.12, 0.65, Math.abs(Math.sin((u * 12 + warp) * Math.PI)));
-            const plates = noise.sample(u, v, 12, 4);
-            const patch = smoothstep(0.68, 0.84, noise.fractal(u, v, 4, 3));
-            writeRgb(texel.color, mixRgb(color, lichen, patch * 0.6), 0.42 + ridge * 0.55 + plates * 0.15);
-            texel.relief = ridge * 0.8 + plates * 0.2;
-            texel.roughness = 0.95;
-        })
-        .toTextureSet(2.2);
 };

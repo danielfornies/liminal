@@ -32,53 +32,6 @@ export const asphaltTexture = ({ seed, color, size = 1024, wetness = 0 }: Ground
         .toTextureSet(1.6);
 };
 
-/** Wind-rippled sand with scattered darker grains. */
-export const sandTexture = ({ seed, color, size = 512 }: GroundOptions) => {
-    const noise = new PeriodicNoise(seed);
-    return new TexelCanvas(size)
-        .paint((texel, { u, v, x, y }) => {
-            const warp = noise.fractal(u, v, 3, 3) * 2.2;
-            const ripple = 0.5 + 0.5 * Math.sin((v * 22 + u * 4 + warp) * Math.PI * 2);
-            const grain = hashUnit(seed, x, y);
-            const tone = noise.fractal(u, v, 4, 4);
-            writeRgb(texel.color, color, 0.9 + tone * 0.16 + ripple * 0.05 + (grain - 0.5) * 0.08);
-            texel.relief = ripple * 0.7 + grain * 0.3;
-            texel.roughness = 0.92;
-        })
-        .toTextureSet(1.4);
-};
-
-/** Urban grass: blades of several greens, with bare earth showing through. Dry patches are the material's `patches`. */
-export const grassTexture = ({ seed, color, size = 512 }: GroundOptions) => {
-    const noise = new PeriodicNoise(seed);
-    const earth: Rgb = [0.3, 0.25, 0.18];
-    return new TexelCanvas(size)
-        .paint((texel, { u, v, x, y }) => {
-            const blade = hashUnit(seed, x, Math.floor(y / 3));
-            const bare = smoothstep(0.7, 0.82, noise.fractal(u, v, 4, 3));
-            const tint = mixRgb(color, earth, bare * 0.85);
-            writeRgb(texel.color, tint, 0.7 + blade * 0.5);
-            texel.relief = blade * (1 - bare * 0.7);
-            texel.roughness = 0.95;
-        })
-        .toTextureSet(2);
-};
-
-/** Packed earth and gravel. */
-export const gravelTexture = ({ seed, color, size = 512 }: GroundOptions) => {
-    const noise = new PeriodicNoise(seed);
-    return new TexelCanvas(size)
-        .paint((texel, { u, v }) => {
-            const pebbles = noise.sample(u, v, 96);
-            const pebble = smoothstep(0.55, 0.7, pebbles);
-            const tone = noise.fractal(u, v, 4, 4);
-            writeRgb(texel.color, color, 0.8 + tone * 0.25 + pebble * 0.25);
-            texel.relief = pebble * 0.8 + tone * 0.2;
-            texel.roughness = 0.9;
-        })
-        .toTextureSet(2.5);
-};
-
 /**
  * Ground from a photograph of the real thing, toned to `color`: the photograph laid in patches about `patch`
  * metres across, each turned and shifted its own way and blended into the next, so its own repeat never shows
@@ -92,6 +45,7 @@ export const photoGroundTexture = ({
     patch = 0.8,
     roughness = 0.9,
     contrast = 1,
+    turned = true,
     size = 1024,
 }: GroundOptions & {
     /** The metres the texture covers along `u` and `v`, as its material's `repeatMeters`. */
@@ -100,6 +54,8 @@ export const photoGroundTexture = ({
     patch?: number;
     roughness?: number;
     contrast?: number;
+    /** Whether the patches are turned, as on the ground, or only shifted, for bark whose furrows run along `v`. */
+    turned?: boolean;
 }) => {
     const surface = photo(ground);
     const [across, down] = meters.map((length) => Math.max(1, Math.round(length / patch)));
@@ -127,7 +83,7 @@ export const photoGroundTexture = ({
                         x - centreX + hashUnit(seed, ...cell, 3) * surface.meters,
                         y - centreY + hashUnit(seed, ...cell, 4) * surface.meters,
                         sample,
-                        hashUnit(seed, ...cell, 5) * Math.PI * 2,
+                        turned ? hashUnit(seed, ...cell, 5) * Math.PI * 2 : 0,
                     );
                     for (let channel = 0; channel < 3; channel++)
                         blended.color[channel] += sample.color[channel] * weight;

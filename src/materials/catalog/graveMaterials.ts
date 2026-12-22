@@ -1,10 +1,10 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
 import { boneStackTexture, loculiWallTexture } from '../textures/graveTextures';
-import { gravelTexture } from '../textures/groundTextures';
+import { photoGroundTexture } from '../textures/groundTextures';
 import { caveRockTexture } from '../textures/rockTextures';
 import { plasterTexture } from '../textures/surfaceTextures';
 import { thicketTexture } from '../textures/wildTextures';
-import { glow, grout, hex, plain, swatches, tiles } from './helpers';
+import { glow, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
 const textures = {
     catacombRock: recipe(() =>
@@ -12,7 +12,9 @@ const textures = {
     ),
     catacombLoculi: recipe(() => loculiWallTexture({ seed: 9512, color: hex('#ab9c7a') })),
     boneStack: recipe(() => boneStackTexture({ seed: 9513, color: hex('#d4c8a6') })),
-    catacombFloor: recipe(() => gravelTexture({ seed: 9514, color: hex('#5c4f3f') })),
+    catacombFloor: laidAt([2.2, 2.2], (meters) =>
+        photoGroundTexture({ seed: 9514, color: hex('#5c4f3f'), meters, ground: 'gravel' }),
+    ),
     cryptStone: tiles({
         seed: 9515,
         size: 512,
@@ -81,8 +83,7 @@ export const graveMaterials = {
     boneStack: { kind: 'standard', textures: textures.boneStack, repeatMeters: [1.6, 1.6], normalScale: 1.4 },
     catacombFloor: {
         kind: 'standard',
-        textures: textures.catacombFloor,
-        repeatMeters: [2.2, 2.2],
+        ...textures.catacombFloor,
         footstep: 'gravel',
     },
     /** Cut limestone blocks, black in the joints: tombs, arches and piers. */

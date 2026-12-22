@@ -1,7 +1,7 @@
 import { type MaterialSpec, recipe } from '../materialSpec';
-import { gravelTexture } from '../textures/groundTextures';
+import { photoGroundTexture } from '../textures/groundTextures';
 import { caveRockTexture } from '../textures/rockTextures';
-import { glow, hex, plain } from './helpers';
+import { glow, hex, laidAt, plain } from './helpers';
 
 const textures = {
     basalt: recipe(() =>
@@ -16,7 +16,9 @@ const textures = {
     floor: recipe(() =>
         caveRockTexture({ seed: 9704, color: hex('#1a1514'), stain: hex('#3a1408'), wetness: 0.04, pits: 1 }),
     ),
-    ash: recipe(() => gravelTexture({ seed: 9705, color: hex('#2e2a29') })),
+    ash: laidAt([2.2, 2.2], (meters) =>
+        photoGroundTexture({ seed: 9705, color: hex('#2e2a29'), meters, ground: 'gravel' }),
+    ),
 };
 
 /** Hell's black basalt, its lava and its embers, and the iron and bone left lying about. */
@@ -80,7 +82,7 @@ export const infernalMaterials = {
         normalScale: 1.5,
         footstep: 'gravel',
     },
-    hellAsh: { kind: 'standard', textures: textures.ash, repeatMeters: [2.2, 2.2], footstep: 'gravel' },
+    hellAsh: { kind: 'standard', ...textures.ash, footstep: 'gravel' },
     /** Iron gone black and scaled in the heat. */
     hellIron: plain('#241d1a', 0.62, 0.75),
     hellBone: plain('#8a7e68', 0.8),

@@ -13,6 +13,14 @@ export const photoCatalog = {
     weatheredWood: { asset: 'rough_wood', meters: 0.5, grain: true },
     /** Pine needles, twigs and fallen leaves over dark earth. */
     forestFloor: { asset: 'forest_leaves_04', meters: 1.5 },
+    /** Short grass and clover, earth showing between. */
+    grass: { asset: 'leafy_grass', meters: 2 },
+    /** Fine grey gravel, packed. */
+    gravel: { asset: 'gravel_floor_02', meters: 2 },
+    /** Dry sand, trodden. */
+    sand: { asset: 'dense_sand', meters: 1.8 },
+    /** The deep-furrowed bark of an old willow, its furrows running down the image. */
+    bark: { asset: 'bark_willow_02', meters: 2.15 },
 } as const satisfies Record<string, { asset: string; meters: number; grain?: true }>;
 
 export type PhotoName = keyof typeof photoCatalog;

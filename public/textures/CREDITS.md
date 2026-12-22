@@ -8,3 +8,7 @@ list.
 - `oak/`: "Oak Veneer 01" by Jenelle van Heerden, https://polyhaven.com/a/oak_veneer_01, 1.83 m across
 - `weatheredWood/`: "Rough Wood" by Rob Tuytel, https://polyhaven.com/a/rough_wood, 0.5 m across
 - `forestFloor/`: "Forest Leaves 04" by Rob Tuytel, https://polyhaven.com/a/forest_leaves_04, 1.5 m across
+- `grass/`: "Leafy Grass" by Charlotte Baglioni, https://polyhaven.com/a/leafy_grass, 2 m across
+- `gravel/`: "Gravel Floor 02" by Jenelle van Heerden, Dimitrios Savva, https://polyhaven.com/a/gravel_floor_02, 2 m across
+- `sand/`: "Dense Sand" by Dimitrios Savva, https://polyhaven.com/a/dense_sand, 1.8 m across
+- `bark/`: "Bark Willow 02" by Charlotte Baglioni, https://polyhaven.com/a/bark_willow_02, 2.15 m across

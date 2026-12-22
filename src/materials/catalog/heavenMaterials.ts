@@ -1,9 +1,9 @@
 import { type MaterialSpec, recipe, type StandardSpec } from '../materialSpec';
-import { gravelTexture } from '../textures/groundTextures';
+import { photoGroundTexture } from '../textures/groundTextures';
 import { flowerLawnTexture, flowerTuftTexture } from '../textures/heavenTextures';
 import { marbleTexture } from '../textures/stoneTextures';
 import { leafClusterTexture } from '../textures/wildTextures';
-import { fringe, glow, hex, plain } from './helpers';
+import { fringe, glow, hex, laidAt, plain } from './helpers';
 
 const lawnSurface = () =>
     flowerLawnTexture({
@@ -14,7 +14,9 @@ const lawnSurface = () =>
 
 const textures = {
     heavenLawn: recipe(lawnSurface),
-    heavenPath: recipe(() => gravelTexture({ seed: 9602, color: hex('#efe2c4') })),
+    heavenPath: laidAt([2, 2], (meters) =>
+        photoGroundTexture({ seed: 9602, color: hex('#efe2c4'), meters, ground: 'gravel' }),
+    ),
     skyPaving: recipe(() =>
         marbleTexture({ seed: 9603, base: hex('#ebe7df'), vein: hex('#d8c8a6'), alternate: hex('#e3ddd2'), slabs: 2 }),
     ),
@@ -68,7 +70,7 @@ const tuft = {
 export const heavenMaterials = {
     heavenLawn: lawn,
     heavenLawnFringe: fringe(lawn, lawnSurface, 9607),
-    heavenPath: { kind: 'standard', textures: textures.heavenPath, repeatMeters: [2, 2], footstep: 'gravel' },
+    heavenPath: { kind: 'standard', ...textures.heavenPath, footstep: 'gravel' },
     /** Smooth white render glazed like porcelain, as the walls that stand in the flowers. */
     heavenWhite: { ...plain('#e8e5e0', 0.2), clearcoat: { amount: 0.8, roughness: 0.08 } },
     skyPaving: {

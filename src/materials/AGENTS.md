@@ -95,8 +95,8 @@ covers. The generator still draws the layout, so seeded variety stays:
 
 - wood (`textures/woodTextures.ts`) cuts each board, block or panel from a stretch of its own of `oak` or
   `weatheredWood`, its grain along the board. Floors with a `length` are butted end to end;
-- a ground (`photoGroundTexture`) lays its photograph in patches, each turned and shifted its own way and
-  blended into the next, so the photograph's own repeat never shows;
+- a ground or bark (`photoGroundTexture`) lays its photograph in patches, each shifted its own way, turned
+  too unless it has a grain (bark), and blended into the next, so the photograph's own repeat never shows;
 - `paintPhoto` tones the photograph to the material's `color` and roughness, keeping its variation, and
   lends its normal map to the texture's (`Texel.tilt`).
 

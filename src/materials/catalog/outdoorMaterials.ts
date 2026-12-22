@@ -1,8 +1,8 @@
 import type { Vec2 } from '../../types/geometry';
 import { type MaterialSpec, recipe, type StandardSpec } from '../materialSpec';
-import { grassTexture, gravelTexture, photoGroundTexture, sandTexture } from '../textures/groundTextures';
+import { photoGroundTexture } from '../textures/groundTextures';
 import { boardFormedConcreteTexture } from '../textures/stoneTextures';
-import { barkTexture, plasterTexture } from '../textures/surfaceTextures';
+import { plasterTexture } from '../textures/surfaceTextures';
 import {
     adobeTexture,
     birchBarkTexture,
@@ -18,11 +18,14 @@ import {
     thicketTexture,
     willowStrandTexture,
 } from '../textures/wildTextures';
-import { fringe, grout, hex, plain, swatches, tiles } from './helpers';
+import { fringe, grout, hex, laidAt, plain, swatches, tiles } from './helpers';
 
 /** The open grounds' surfaces, painted again for the ragged fringes they lay over the ground beside them. */
-const sandSurface = () => sandTexture({ seed: 71, color: hex('#d8b98a') });
-const grassSurface = () => grassTexture({ seed: 72, color: hex('#5c7a3a') });
+const sandMeters: Vec2 = [3, 3];
+const sandSurface = () => photoGroundTexture({ seed: 71, color: hex('#d8b98a'), meters: sandMeters, ground: 'sand' });
+const grassMeters: Vec2 = [2.5, 2.5];
+const grassSurface = () =>
+    photoGroundTexture({ seed: 72, color: hex('#5c7a3a'), meters: grassMeters, ground: 'grass' });
 const forestFloorMeters: Vec2 = [3, 3];
 const forestFloorSurface = () =>
     photoGroundTexture({ seed: 76, color: hex('#4a3a26'), meters: forestFloorMeters, ground: 'forestFloor' });
@@ -30,11 +33,15 @@ const forestFloorSurface = () =>
 const textures = {
     sand: recipe(sandSurface),
     grass: recipe(grassSurface),
-    gravel: recipe(() => gravelTexture({ seed: 73, color: hex('#7d776c') })),
+    gravel: laidAt([2, 2], (meters) =>
+        photoGroundTexture({ seed: 73, color: hex('#7d776c'), meters, ground: 'gravel' }),
+    ),
     sandstone: recipe(() => plasterTexture({ seed: 74, color: hex('#c79f72') })),
     panelConcrete: recipe(() => boardFormedConcreteTexture({ seed: 75, color: hex('#a7a49b'), boards: 2 })),
     forestFloor: recipe(forestFloorSurface),
-    bark: recipe(() => barkTexture({ seed: 77, color: hex('#3b3128') })),
+    bark: laidAt([1.2, 2.4], (meters) =>
+        photoGroundTexture({ seed: 77, color: hex('#3b3128'), meters, ground: 'bark', turned: false, roughness: 0.95 }),
+    ),
     mossStone: tiles({
         seed: 78,
         size: 512,
@@ -100,11 +107,11 @@ const textures = {
     }),
 };
 
-const sand = { kind: 'standard', textures: textures.sand, repeatMeters: [3, 3] } satisfies StandardSpec;
+const sand = { kind: 'standard', textures: textures.sand, repeatMeters: sandMeters } satisfies StandardSpec;
 const grass = {
     kind: 'standard',
     textures: textures.grass,
-    repeatMeters: [2.5, 2.5],
+    repeatMeters: grassMeters,
     patches: { cover: 0.24, meters: 0.8, amount: 0.7, color: '#8c804d' },
 } satisfies StandardSpec;
 const forestFloor = {
@@ -128,7 +135,7 @@ export const outdoorMaterials = {
     sandFringe: fringe(sand, sandSurface, 8230),
     grass,
     grassFringe: fringe(grass, grassSurface, 8231),
-    gravel: { kind: 'standard', textures: textures.gravel, repeatMeters: [2, 2] },
+    gravel: { kind: 'standard', ...textures.gravel },
     sandstone: {
         kind: 'standard',
         textures: textures.sandstone,
@@ -143,7 +150,7 @@ export const outdoorMaterials = {
     },
     forestFloor,
     forestFloorFringe: fringe(forestFloor, forestFloorSurface, 8232),
-    bark: { kind: 'standard', textures: textures.bark, repeatMeters: [1.2, 2.4] },
+    bark: { kind: 'standard', ...textures.bark },
     /** An old dry-stone wall gone green, where the woods are walled in. */
     mossStone: { kind: 'standard', textures: textures.mossStone, repeatMeters: [2.4, 1.6] },
     /** Undergrowth too dense to see into, where a wall of the woods rises. */

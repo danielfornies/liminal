@@ -1,12 +1,15 @@
+import type { Vec2 } from '../../types/geometry';
 import { type MaterialSpec, recipe, type StandardSpec } from '../materialSpec';
-import { gravelTexture, sandTexture } from '../textures/groundTextures';
+import { photoGroundTexture } from '../textures/groundTextures';
 import { caveRockTexture, flowstoneTexture, guanoTexture, pictographTexture } from '../textures/rockTextures';
 import { strataTexture } from '../textures/stoneTextures';
 import { plankTexture } from '../textures/woodTextures';
 import { fringe, glow, hex, laidAt, plain } from './helpers';
 
 /** The canyon's red sand, painted again for the ragged fringe it lays over the ground beside it. */
-const canyonSandSurface = () => sandTexture({ seed: 163, color: hex('#b98058') });
+const canyonSandMeters: Vec2 = [3, 3];
+const canyonSandSurface = () =>
+    photoGroundTexture({ seed: 163, color: hex('#b98058'), meters: canyonSandMeters, ground: 'sand' });
 
 const textures = {
     canyonRock: recipe(() => strataTexture({ seed: 161, color: hex('#b06a3c'), band: hex('#7c3a22'), beds: 9 })),
@@ -18,7 +21,9 @@ const textures = {
     caveRockWet: recipe(() =>
         caveRockTexture({ seed: 165, color: hex('#3f3d38'), stain: hex('#263028'), wetness: 0.9, pits: 0.1 }),
     ),
-    caveFloor: recipe(() => gravelTexture({ seed: 166, color: hex('#4a4540') })),
+    caveFloor: laidAt([2.2, 2.2], (meters) =>
+        photoGroundTexture({ seed: 166, color: hex('#4a4540'), meters, ground: 'gravel' }),
+    ),
     canyonRockViolet: recipe(() => strataTexture({ seed: 751, color: hex('#8a5a62'), band: hex('#4c2e3e'), beds: 8 })),
     canyonRockBuff: recipe(() => strataTexture({ seed: 752, color: hex('#d2b078'), band: hex('#9a7a4a'), beds: 11 })),
     caveLimestone: recipe(() =>
@@ -31,7 +36,9 @@ const textures = {
     dripstone: recipe(() => flowstoneTexture({ seed: 761, color: hex('#8e8473'), size: 256 })),
     pictograph: recipe(() => pictographTexture({ seed: 756, color: hex('#cfa070') })),
     guano: recipe(() => guanoTexture({ seed: 757, color: hex('#2a2622') })),
-    caveSand: recipe(() => sandTexture({ seed: 758, color: hex('#5e564a') })),
+    caveSand: laidAt([2.4, 2.4], (meters) =>
+        photoGroundTexture({ seed: 758, color: hex('#5e564a'), meters, ground: 'sand' }),
+    ),
     minePlank: laidAt([0.3, 1.4], (meters) =>
         plankTexture({
             seed: 759,
@@ -56,7 +63,11 @@ const textures = {
     ),
 };
 
-const canyonSand = { kind: 'standard', textures: textures.canyonSand, repeatMeters: [3, 3] } satisfies StandardSpec;
+const canyonSand = {
+    kind: 'standard',
+    textures: textures.canyonSand,
+    repeatMeters: canyonSandMeters,
+} satisfies StandardSpec;
 
 /** Bare rock: sandstone canyons cut by water long gone, and the dark, wet stone of caves. */
 export const rockMaterials = {
@@ -83,8 +94,7 @@ export const rockMaterials = {
     },
     caveFloor: {
         kind: 'standard',
-        textures: textures.caveFloor,
-        repeatMeters: [2.2, 2.2],
+        ...textures.caveFloor,
         reflection: { intensity: 0.3 },
     },
     canyonRockViolet: {
@@ -123,7 +133,7 @@ export const rockMaterials = {
     /** Dark droppings and dust under a roost. */
     guano: { kind: 'standard', textures: textures.guano, repeatMeters: [2, 2], footstep: 'gravel' },
     /** Fine pale sand on the shore of a dark lake. */
-    caveSand: { kind: 'standard', textures: textures.caveSand, repeatMeters: [2.4, 2.4], footstep: 'sand' },
+    caveSand: { kind: 'standard', ...textures.caveSand, footstep: 'sand' },
     /** Timber of a mine: dark with damp, split along the grain. */
     minePlank: { kind: 'standard', ...textures.minePlank },
     /** Rails, bolts and a cart's body, brown with rust. */
