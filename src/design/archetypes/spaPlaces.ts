@@ -493,6 +493,7 @@ const swimHall: Archetype = {
     zone: 'spa',
     label: 'Swim hall',
     weight: 2,
+    windingStairs: false,
     build: (context) => {
         const { size, random, ceilingHeight } = context;
         const frame = axisFrame(preferredAxis(context));

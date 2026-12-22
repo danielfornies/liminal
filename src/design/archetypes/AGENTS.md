@@ -29,6 +29,7 @@ land, grows its grass and moss. A recipe never calls `raiseWallOrder`, `dressRoo
 | `weight` | Its odds among its zone's archetypes. 0 means the layout places it only by hand, as for the exit. |
 | `connector` | It is built to climb to openings above its floor; its odds among its zone's climbing rooms. |
 | `takesStairs: false` | No room for a stair tower, so the layout keeps it off the low side of a level change. |
+| `windingStairs: false` | Its pit, pool or galleries leave only a walk along its walls, so no cut stair winds round them. |
 | `holdsOddities: false` | Its ways or pools often fill it, leaving no floor for anything strange, so no dead end ends in it. |
 | `descender` | It falls through a shaft to a neighbour storeys below: `{ weight, drops, into }`, `into` the zones it may fall to, any if left out. |
 | `winds` | Its way curves or slants through solid mass; a winding stretch of the world favours it (`design/winding.ts`). |
@@ -589,14 +590,18 @@ corridor and the catacombs' burial passage.
     the room builds round its stair (`context.stairwells` keeps columns and walls off it). Most rooms whose
     stairs have solid steps cut them into their own walls, as often as their zone does and from its own
     mass (`carvings` in `levels.ts`; `construction/elements/carvedStairs.ts`):
-    - a flight between the wall and a solid cheek, up to a landing of solid mass before the opening;
-    - the same flight climbing through a tunnel in the mass, a bulb hanging in it;
+    - a flight between the wall and a solid cheek, winding down round the corners of the room from a landing of
+      solid mass before the opening, over the doorways in its way and past any other raised opening it can serve;
+    - the same stair climbing through a tunnel in the mass, open to the room between piers, a bulb hanging in it;
     - in a stair hall only, a flight out in the room between cheeks, rising onto a bridge across to the
       opening, since only a room built round its climb leaves the floor beneath a bridge free.
 
+    A walk is kept clear along every cut stair, so nothing set down shuts in its foot.
+
     The rest, and any opening no cut fits, get a balcony under the opening and a stair tower against the
-    wall (`addWallTower`). The stair halls and the balcony baths cut their stairs the same way. A zone that
-    `hews` its stairs (hell) leaves all of them in the rock of its caves, towers and balconies too.
+    wall (`addWallTower`), cast in the mass the zone cuts its stairs from. The stair halls and the
+    balcony baths cut their stairs the same way. A zone that `hews` its stairs (hell) leaves all of them in the
+    rock of its caves, towers and balconies too.
   - **Rooms built to climb** (`connector`) turn up there now and then (`connectorChance`). Each one's stair
     leads to a real doorway, never to a blind balcony. They are:
     - a **stair hall** and a **spiral hall** in the zone's own finish, where the zone has no climbing room
@@ -607,6 +612,9 @@ corridor and the catacombs' burial passage.
       newel, round a core of the zone's mass that rises to the ceiling, or round a newel inside a round
       drum of that mass, through a door at its foot. Rooms not built to climb never wind up, since they
       do not keep clear of a spiral's ground;
+    - the **grand flight** (`grandSteps.ts`), shared by the places built on a grand scale: one flight up to 8 m
+      wide, straight up between columns to a platform before a doorway a storey up. With no doorway at that
+      height, or too many others to reach, it is a stair hall;
     - the brutalist **monolith stair** and **gallery atrium**;
     - the hotel's **spiral** and **ballroom galleries**;
     - the megastructure's **stair canyon** and the spa's **balcony baths**;
@@ -685,3 +693,17 @@ The pieces these rooms share are in `construction/elements/surreal.ts`.
   Rooms that use it set `takesStairs: false`, since its arcades run the room's length.
 - The palace's **grand staircase** (`palaceStair.ts`) is an imperial stair: one flight to a half landing, two
   returns up to a gallery that crosses the hall over the stair's foot.
+
+## Broad steps (`grandSteps.ts`)
+
+Nine places have a hall where a short run of steps, as before a temple or a cathedral, goes up about a metre
+to a platform among columns: the palace's **temple hall**, the cathedral's **great steps**, the amber halls'
+**sun terrace**, the spa's **marble steps**, the golden spires' **golden steps**, the gallery's **sculpture steps**,
+the concrete halls' **tribune**, the megastructure's **pylon steps** and the Tiled Dream's **tiled steps**.
+
+- **One recipe builds them all** (`steppedHall`), from a `StepStyle` for each zone: its stone, its columns, what
+  the steps lead up to (a statue, an altar, a monolith), what stands at their foot and how the hall is lit.
+- **The platform** (`addPodium`) stands against a solid wall, its steps the width of the hall or falling away
+  on three sides, or out in the middle, square or round, with a walk all about it.
+- **The columns** run along the head of the steps, up to the ceiling or carrying a lintel under it.
+- None of them climbs (`takesStairs: false`).

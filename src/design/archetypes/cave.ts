@@ -818,6 +818,7 @@ const chasm: Archetype = {
     zone: 'cave',
     label: 'Chasm',
     weight: 1.4,
+    windingStairs: false,
     build: (context) => {
         const { random, size, placement } = context;
         const roof = random.range(7.5, 10);

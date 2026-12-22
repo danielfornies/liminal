@@ -48,6 +48,7 @@ const installationHall: Archetype = {
     zone: 'gallery',
     label: 'Installation hall',
     weight: 1.6,
+    windingStairs: false,
     build: (context) => {
         const { random, size } = context;
         context.raiseCeiling(random.pick([7, 9]));

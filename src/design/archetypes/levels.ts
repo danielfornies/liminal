@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { type Carving, carveClimbs } from '../../construction/elements/carvedStairs';
+import { type CarveOptions, type Carving, carveClimbs } from '../../construction/elements/carvedStairs';
 import { gallerySides } from '../../construction/elements/galleries';
 import {
     addRingTiers,
@@ -152,28 +152,28 @@ const levelStyles: Partial<Record<ZoneId, Partial<Omit<LevelStyle, 'guard'>>>> =
  */
 type CarvingOdds = { odds: number; mass?: MaterialKey; tunnels: number; bridges: number; hews?: boolean };
 
-const carvingDefaults: CarvingOdds = { odds: 0.6, tunnels: 0.3, bridges: 0.25 };
+const carvingDefaults: CarvingOdds = { odds: 0.9, tunnels: 0.35, bridges: 0.25 };
 
 const carvings: Partial<Record<ZoneId, Partial<CarvingOdds>>> = {
-    spa: { odds: 1, mass: 'marbleWhite', tunnels: 0.65, bridges: 0.1 },
-    nightPools: { odds: 0.9, mass: 'nightTile', bridges: 0.35 },
-    poolrooms: { odds: 0.95, mass: 'dreamWall', tunnels: 0.5, bridges: 0.35 },
-    service: { mass: 'serviceWall' },
-    office: { odds: 0.5, mass: 'plaster' },
-    school: { odds: 0.5, mass: 'schoolBlockCream', tunnels: 0.2 },
-    gallery: { odds: 0.85, mass: 'galleryWhite', tunnels: 0.2, bridges: 0.45 },
-    hotel: { odds: 0.5, mass: 'woodPanel', tunnels: 0.15 },
-    palace: { odds: 0.7, mass: 'marbleWhite', tunnels: 0.15, bridges: 0.4 },
-    cathedral: { odds: 0.85, mass: 'gothicStone', tunnels: 0.4, bridges: 0.2 },
-    celestial: { odds: 0.6, mass: 'spireMarble', tunnels: 0.1, bridges: 0.5 },
-    brutalist: { odds: 0.9, mass: 'boardConcrete', tunnels: 0.45, bridges: 0.4 },
-    megastructure: { odds: 0.9, mass: 'megaConcrete', tunnels: 0.4, bridges: 0.45 },
-    amberHalls: { odds: 0.85, mass: 'amberStone' },
-    parking: { odds: 0.7, mass: 'garageConcrete' },
-    sewer: { odds: 0.9, mass: 'sewerBrick', tunnels: 0.5 },
-    cave: { odds: 0.9, mass: 'caveRock', tunnels: 0.4, bridges: 0.15 },
+    spa: { odds: 1, mass: 'marbleWhite', tunnels: 0.6, bridges: 0.1 },
+    nightPools: { odds: 1, mass: 'nightTile', bridges: 0.35 },
+    poolrooms: { odds: 1, mass: 'dreamWall', tunnels: 0.5, bridges: 0.35 },
+    service: { odds: 0.85, mass: 'serviceWall' },
+    office: { odds: 0.8, mass: 'plaster' },
+    school: { odds: 0.8, mass: 'schoolBlockCream', tunnels: 0.2 },
+    gallery: { odds: 0.95, mass: 'galleryWhite', tunnels: 0.25, bridges: 0.45 },
+    hotel: { odds: 0.85, mass: 'woodPanel', tunnels: 0.15 },
+    palace: { odds: 0.95, mass: 'marbleWhite', tunnels: 0.25, bridges: 0.4 },
+    cathedral: { odds: 1, mass: 'gothicStone', tunnels: 0.45, bridges: 0.2 },
+    celestial: { odds: 0.9, mass: 'spireMarble', tunnels: 0.15, bridges: 0.5 },
+    brutalist: { odds: 1, mass: 'boardConcrete', tunnels: 0.45, bridges: 0.4 },
+    megastructure: { odds: 1, mass: 'megaConcrete', tunnels: 0.4, bridges: 0.45 },
+    amberHalls: { odds: 1, mass: 'amberStone' },
+    parking: { mass: 'garageConcrete' },
+    sewer: { odds: 1, mass: 'sewerBrick', tunnels: 0.5 },
+    cave: { odds: 1, mass: 'caveRock', tunnels: 0.5, bridges: 0.15 },
     hell: { odds: 1, mass: 'hellBasalt', tunnels: 0.5, bridges: 0, hews: true },
-    catacombs: { odds: 0.95, mass: 'catacombRock', tunnels: 0.7, bridges: 0 },
+    catacombs: { odds: 1, mass: 'catacombRock', tunnels: 0.7, bridges: 0 },
 };
 
 /**
@@ -211,7 +211,7 @@ const spirals: Partial<Record<ZoneId, Partial<SpiralOdds>>> = {
  * How a room climbs along its walls: as `ReachOptions` asks, rising out to bridges where it is built round its
  * climb (`bridges`), and always by spirals where it `winds`.
  */
-type ClimbOptions = ReachOptions & { bridges?: boolean; winds?: boolean };
+type ClimbOptions = ReachOptions & Pick<CarveOptions, 'bridges' | 'winding'> & { winds?: boolean };
 
 /**
  * Reaches what raised openings it can by spiral stairs, where a room built round its climb winds its way up: drawn from a stream
@@ -320,6 +320,20 @@ const lightBalconies = (context: ChunkContext, openings: readonly RaisedOpening[
     }
 };
 
+/** How wide a walk is left along a cut stair. */
+const walkMeters = 0.9;
+
+/** The style of a tower and balcony standing where no cut fits: cast in the mass the room cuts its stairs from. */
+const castIn = (style: LevelStyle, { mass, hewn }: Carving): LevelStyle =>
+    hewn
+        ? style
+        : {
+              ...style,
+              fascia: mass,
+              guard: { style: 'parapet', material: mass },
+              stair: { ...style.stair, sideMaterial: mass },
+          };
+
 /**
  * Reaches the room's raised openings: by spiral stairs where it winds its way up, along its walls by stairs
  * cut into its mass where it cuts them, with a lamp in each tunnel, and by balconies and stair towers to the rest. A room built round its climb says so
@@ -338,6 +352,7 @@ const climbAlongWalls = (context: ChunkContext, style: LevelStyle, asked: ClimbO
     if (!carving) return [...wound, ...reachRaisedOpenings(context, style, options)];
 
     const carvedFrom = context.stairwells.length;
+    const solidFrom = context.solidStairs.length;
     const carved = carveClimbs(context, style, carving, options);
     for (const lamp of carved.lamps) {
         const state = fixtureState(
@@ -350,20 +365,25 @@ const climbAlongWalls = (context: ChunkContext, style: LevelStyle, asked: ClimbO
     const skip = (opening: RaisedOpening) =>
         options.skip(opening) || carved.reached.some((each) => each.side === opening.side);
     const avoid = [...options.avoid, ...context.stairwells.slice(carvedFrom)];
-    return [...wound, ...carved.reached, ...reachRaisedOpenings(context, style, { ...options, skip, avoid })];
+    const cuts = context.solidStairs.slice(solidFrom);
+    const towered = reachRaisedOpenings(context, castIn(style, carving), { ...options, skip, avoid });
+    // A walk along every cut stair, so nothing set down against its flank shuts in its foot.
+    for (const rect of cuts) context.placement.reserve(expandRect(rect, walkMeters));
+    return [...wound, ...carved.reached, ...towered];
 };
 
 /**
  * For a room not built to climb, where the layout raised openings in its walls: lifts its ceiling over
- * them and, before the room claims its floor, climbs to each along its walls (see {@link climbAlongWalls}).
+ * them and, before the room claims its floor, climbs to each along its walls (see {@link climbAlongWalls}),
+ * `winding` round their corners where the room leaves floor for it.
  */
-export const climbToRaisedOpenings = (context: ChunkContext): void => {
+export const climbToRaisedOpenings = (context: ChunkContext, winding = true): void => {
     const openings = raisedOpenings(context);
     if (context.isOutdoor || !openings.length) return;
 
     const style = levelStyleFor(context);
     raiseOver(context, openings[0].level, Math.max(context.info.zone.ceilingHeight, 3.2));
-    lightBalconies(context, climbAlongWalls(context, style, { hug: true }), style);
+    lightBalconies(context, climbAlongWalls(context, style, { hug: true, winding }), style);
 };
 
 /** The lowest raised opening between `low` and `high` metres up, for a room whose own stair can climb that far. */

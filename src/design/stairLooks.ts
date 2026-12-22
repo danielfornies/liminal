@@ -3,7 +3,8 @@ import type { GuardOptions } from '../construction/elements/organic';
 import type { StairFinish, StairTurn } from '../construction/elements/stairs';
 import type { MaterialKey } from '../materials/materialCatalog';
 import { hash, SeededRandom } from '../shared/random';
-import type { ZoneId } from '../types/world';
+import type { ChunkEdge } from '../types/chunk';
+import { sides, type ZoneId } from '../types/world';
 
 /**
  * How the stairs of a room look: what they are made of, their form, how they turn and their guard. Every zone has a
@@ -985,6 +986,25 @@ const pickLook = (random: SeededRandom, palette: readonly Weighted[]): StairLook
 /** The looks a zone's stairs may take. */
 export const stairLooksOf = (zone: ZoneId): readonly StairLook[] => looks[zone] ?? generic;
 
+/** Forms that keep a solid mass under their steps, for stairs sunk in wells or wading into water. */
+export const solidForms = [
+    'block',
+    'nosed',
+    'runner',
+    'boxed',
+    'hewn',
+    'monolith',
+    'bullnose',
+    'curtail',
+] as const satisfies readonly NonNullable<StairFinish['form']>[];
+
+const isSolid = (look: StairLook): boolean => solidForms.some((form) => form === (look.finish.form ?? 'block'));
+
+const climbsAt = ({ shape, level }: ChunkEdge): boolean => shape.kind !== 'wall' && level > 0.05;
+
+/** How far the odds of open and floating stairs fall in a room that climbs. */
+const skeletalShare = 0.2;
+
 /**
  * The look of a room's stairs, the same for every stair it builds. `salt` asks for another look, for a
  * stair that is a thing of its own rather than the room's way up. Looks are kept to `allowed` forms
@@ -1002,27 +1022,20 @@ export const stairLookFor = (
         'stairLook',
         options.salt ?? '',
     );
-    const palette = stairLooksOf(info.record.zone).filter(
+    const own: readonly Weighted[] = stairLooksOf(info.record.zone).filter(
         (look) => !options.allowed || options.allowed.includes(look.finish.form ?? 'block'),
     );
+    // A room with a doorway to climb to mostly takes steps of solid mass, which can be cut into its walls.
+    const climbs = !context.isOutdoor && sides.some((side) => climbsAt(info.edges[side]));
+    const palette = climbs
+        ? own.map((look) => (isSolid(look) ? look : { ...look, weight: (look.weight ?? 1) * skeletalShare }))
+        : own;
     const random = new SeededRandom(seed);
     const look = pickLook(random, palette.length ? palette : stairLooksOf(info.record.zone));
     // Drawn after the look, so a room's stairs turn their own way whatever they are made of.
     const turn = look.finish.turn ?? pickTurn(random);
     return { ...look, finish: { ...look.finish, turn } };
 };
-
-/** Forms that keep a solid mass under their steps, for stairs sunk in wells or wading into water. */
-export const solidForms = [
-    'block',
-    'nosed',
-    'runner',
-    'boxed',
-    'hewn',
-    'monolith',
-    'bullnose',
-    'curtail',
-] as const satisfies readonly NonNullable<StairFinish['form']>[];
 
 /** A look as the material, sides and finish a stair builder takes. */
 export const stairOf = (look: StairLook) => ({

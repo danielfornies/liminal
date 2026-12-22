@@ -174,6 +174,8 @@ export const moodConfig = {
             'hangingGarden',
             'picnicSite',
             'gardenFloor',
+            'marbleSteps',
+            'goldenSteps',
         ],
         dreamy: [
             'indoorBeach',
@@ -198,6 +200,7 @@ export const moodConfig = {
             'piercedRoof',
             'clubLaserHall',
             'clubChillOut',
+            'dreamSteps',
         ],
         curious: [
             'scienceLab',

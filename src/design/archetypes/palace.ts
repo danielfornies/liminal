@@ -533,6 +533,7 @@ const salon: Archetype = {
     zone: 'palace',
     label: 'Salon with cabinets',
     weight: 2.5,
+    windingStairs: false,
     build: (context) => {
         const { random, size, ceilingHeight } = context;
         const { frame, along, across, rect } = placeHall(context, [8, 11]);

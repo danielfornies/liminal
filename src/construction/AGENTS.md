@@ -272,12 +272,22 @@ levels:
   left in the rock: rock under every flight and landing, down to the floor, with aisles kept open to the foot
   of a tower that stands out in the room.
 - `carvedStairs.ts`: stairs cut into the room's mass rather than set before a wall. A flight climbs in a lane
-  between the wall and a solid cheek to a landing that is mass all the way down. It runs beside the opening,
-  round the corner on the next wall, or doubles back on itself round a spine. The cheek rakes a parapet's
-  height over the steps, or closes over them as a tunnel. In a room built round its climb, a flight out in the
-  room, between cheeks, may rise onto a bridge across to the opening instead. A cut stair keeps off the floor
-  before every other raised opening, where that opening's stair tower would stand if nothing else reaches it.
-  A hewn cut (`Carving.hewn`) leaves its cheeks and landings in the rock; a bridge is built either way.
+  between the wall and a solid cheek, under a coping, to a landing that is mass all the way down. The cheek
+  rakes a parapet's height over the steps, or closes over them as a tunnel that looks into the room between
+  piers. It tries these in turn, and leaves the opening to a tower where none fits:
+  - a course winding down round the walls (`carvedCourse.ts`), at an easy pitch, then as steep as old stairs
+    cut in stone. It turns in the corners, passes over doorways as deep portals through its mass, and lands
+    before every other raised opening it meets;
+  - a flight that doubles back on itself round a spine;
+  - in a room built round its climb, a flight out in the room, between cheeks, onto a bridge across to the
+    opening.
+
+  A cut stair keeps off the floor before every raised opening it does not reach, where that opening's stair
+  tower would stand. A hewn cut (`Carving.hewn`) leaves its cheeks and landings in the rock and makes no
+  portals; a bridge is built either way.
+- `podium.ts`: a platform of solid mass up a run of broad steps (`addPodium`), square and stepped along the
+  sides it is open to, or round and stepped all about. Things set down on its top stand at its height, and
+  `addColumn` stands on it with `between`.
 - `galleries.ts`: a balcony along chosen walls of a tall room, guarded along the well's edge, on piers,
   reached by a switchback.
 - `decks.ts`: a deck-access block. It has a building mass against one side, with open walkways stacked along

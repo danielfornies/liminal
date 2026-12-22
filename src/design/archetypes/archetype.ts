@@ -28,6 +28,11 @@ export type Archetype = {
      */
     takesStairs?: false;
     /**
+     * False for rooms whose pit, pool or galleries leave only a walk along their walls: a stair cut winding round
+     * those walls would close it, so they climb on one wall alone.
+     */
+    windingStairs?: false;
+    /**
      * False for rooms whose ways and pools often fill them, with no floor to spare for anything strange: a
      * dead end, whose last room always holds oddities, never ends in one.
      */

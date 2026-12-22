@@ -108,6 +108,8 @@ export type FlightOptions = {
     from: number;
     to: number;
     tread?: number;
+    /** How many steps it takes, for a flight that is part of a longer one; else as many as its climb asks. */
+    steps?: number;
     material?: MaterialKey;
     sideMaterial?: MaterialKey;
     /**
@@ -477,7 +479,7 @@ const addFlightGuards = (context: ChunkContext, options: FlightOptions, length: 
  */
 export const addFlight = (context: ChunkContext, options: FlightOptions): Flight => {
     const tread = options.tread ?? 0.3;
-    const steps = stepCount(options.to - options.from);
+    const steps = options.steps ?? stepCount(options.to - options.from);
     const rise = (options.to - options.from) / steps;
     const support = options.support ?? { kind: 'solid', base: Math.min(options.from, options.to) };
     const form = options.finish?.form ?? 'block';

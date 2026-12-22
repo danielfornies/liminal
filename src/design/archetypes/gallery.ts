@@ -307,6 +307,7 @@ const castCourt: Archetype = {
     zone: 'gallery',
     label: 'Cast court',
     weight: 1.2,
+    windingStairs: false,
     build: (context) => {
         const { random, size } = context;
         context.raiseCeiling(random.pick([9, 11]));

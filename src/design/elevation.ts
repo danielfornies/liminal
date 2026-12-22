@@ -136,7 +136,7 @@ export const elevationConfig = {
     /** Odds that a chunk above a neighbour storeys below, which a room of its zone can descend to, does. */
     descentChance: 0.6,
     /** Odds that a chunk below a neighbouring level takes a room built to climb, not one of its zone's own. */
-    connectorChance: 0.3,
+    connectorChance: 0.4,
     /** A built floor within this of open ground beside it meets it, the ground sloping to its openings. */
     groundReach: 6,
     /**

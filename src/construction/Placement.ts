@@ -10,6 +10,8 @@ export type PlacementOptions = {
     borderMargin?: number;
     /** Allow standing in front of openings, as columns may. */
     ignoreDoorways?: boolean;
+    /** Sides whose doorway may be stood before, as a stair may that leaves a passage through to it. */
+    passableDoorways?: readonly Side[];
     /**
      * Allow standing in the strip kept clear along open edges, but not in front of doors: for things that
      * belong against the border, such as cars nosed into bays, where the rest of the edge stays open.
@@ -22,7 +24,7 @@ export type PlacementOptions = {
     ignoreCorners?: boolean;
 };
 
-type Doorway = { rect: Rect; isOpenEdge: boolean };
+type Doorway = { side: Side; rect: Rect; isOpenEdge: boolean };
 
 const doorwayDepth = 2.2;
 const openEdgeDepth = 1;
@@ -56,7 +58,8 @@ export class Placement {
 
             const isOpen = edges[side].shape.kind === 'open';
             const padded: [number, number] = isOpen ? span : [span[0] - 0.4, span[1] + 0.4];
-            return [{ rect: doorwayRect(side, padded, isOpen ? openEdgeDepth : doorwayDepth), isOpenEdge: isOpen }];
+            const rect = doorwayRect(side, padded, isOpen ? openEdgeDepth : doorwayDepth);
+            return [{ side, rect, isOpenEdge: isOpen }];
         });
     }
 
@@ -69,7 +72,10 @@ export class Placement {
         if (options.ignoreDoorways) return true;
 
         return !this.doorways.some(
-            (doorway) => !(options.ignoreOpenEdges && doorway.isOpenEdge) && rectsOverlap(rect, doorway.rect),
+            (doorway) =>
+                !(options.ignoreOpenEdges && doorway.isOpenEdge) &&
+                !options.passableDoorways?.includes(doorway.side) &&
+                rectsOverlap(rect, doorway.rect),
         );
     }
 

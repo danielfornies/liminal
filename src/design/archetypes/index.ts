@@ -39,6 +39,7 @@ import { galleryModernArchetypes } from './galleryModern';
 import { galleryTurbineArchetypes } from './galleryTurbine';
 import { galleryVaultArchetypes } from './galleryVaults';
 import { ghostParkArchetypes } from './ghostPark';
+import { grandStepArchetypes } from './grandSteps';
 import { heavenFieldArchetypes } from './heavenFields';
 import { hellArchetypes } from './hell';
 import { hotelArchetypes } from './hotel';
@@ -87,7 +88,7 @@ const dressed = <T extends Record<string, Archetype>>(recipes: T): T =>
                 ...archetype,
                 build: (context: ChunkContext) => {
                     if (archetype.connector === undefined && archetype.takesStairs !== false)
-                        climbToRaisedOpenings(context);
+                        climbToRaisedOpenings(context, archetype.windingStairs);
                     archetype.build(context);
                     buildUnmelded(context);
                     raiseWallOrder(context);
@@ -141,6 +142,7 @@ export const archetypes = dressed({
     ...burrowArchetypes,
     ...sweepArchetypes,
     ...levelArchetypes,
+    ...grandStepArchetypes,
     ...exitArchetypes,
     ...bedroomArchetypes,
     ...houseArchetypes,
@@ -226,14 +228,24 @@ export const descenderWeights = (zone: ZoneId): ({ id: ArchetypeId } & Descender
         return descender ? [{ id, ...descender }] : [];
     });
 
+/** The odds of a hall climbed by one wide flight, in the places built on a grand scale. */
+const grandFlight = { grandFlight: 1.6 };
+
 /**
- * Zones with climbing rooms of their own that also build a stair hall and a spiral hall among them, in their
- * own materials, their stairs cut into their mass or wound round it: their odds against theirs.
+ * Climbing rooms a zone builds in its own materials besides its own, or besides the stair hall and the spiral
+ * hall where it has none: their odds against the others'.
  */
 const sharedConnectors: Partial<Record<ZoneId, Partial<Record<ArchetypeId, number>>>> = {
-    spa: { stairHall: 1.5, spiralHall: 1 },
-    brutalist: { stairHall: 1.5, spiralHall: 1 },
-    megastructure: { stairHall: 1.5, spiralHall: 1 },
+    spa: { stairHall: 1.5, spiralHall: 1, ...grandFlight },
+    brutalist: { stairHall: 1.5, spiralHall: 1, ...grandFlight },
+    megastructure: { stairHall: 1.5, spiralHall: 1, ...grandFlight },
+    palace: grandFlight,
+    cathedral: grandFlight,
+    amberHalls: grandFlight,
+    celestial: grandFlight,
+    gallery: grandFlight,
+    poolrooms: grandFlight,
+    nightPools: grandFlight,
 };
 
 /**
@@ -249,5 +261,7 @@ export const connectorWeights = (zone: ZoneId): Partial<Record<ArchetypeId, numb
             ...sharedConnectors[zone],
         };
 
-    return zones[zone].enclosure === 'outdoor' ? { terraces: 1 } : { stairHall: 1, spiralHall: 0.8 };
+    return zones[zone].enclosure === 'outdoor'
+        ? { terraces: 1 }
+        : { stairHall: 1, spiralHall: 0.8, ...sharedConnectors[zone] };
 };
