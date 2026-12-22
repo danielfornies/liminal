@@ -2,6 +2,12 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026, 17:35
+
+- Walking off the edge of a pool is now a small hop: you splash in, sink more slowly through the water, and your knees give as your feet find the floor
+- Getting out over the edge takes effort: push at the wall and you heave yourself up on your arms, get a knee over and stand. The pool's steps are the quicker way out
+- Wading is slower the deeper the water. You sway and surge with each leg, and push more of the water around you
+
 ## 22 December 2026, 16:56
 
 - Real fog now rolls in outdoors at times: low banks drift over the ground, far buildings and trees melt into the sky, and lamps glow into it. It comes often in the forest and the graveyard, now and then in the fields, at the fairs and, for the first time, in the canyons, and rarely over the desert
