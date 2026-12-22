@@ -1,9 +1,33 @@
-import { type Dream, defaultPreset, type PresetId, presetDream, presetIds, worldPreset } from '../design/presets';
+import {
+    type Dream,
+    defaultPreset,
+    dreamName,
+    type PresetId,
+    presetDream,
+    presetIds,
+    worldPreset,
+} from '../design/presets';
 import { clamp } from '../shared/math';
+import { randomSeed, seedFromText } from '../shared/random';
 import { CustomDreamEditor } from './CustomDreamEditor';
 import { element } from './dom';
 
-export type TitleScreenActions = { enter: () => void; newWorld: (seedText: string, dream: Dream) => void };
+export type TitleScreenActions = {
+    /** Takes up the world played last, where it was left. */
+    continueLast: () => void;
+    newWorld: (seed: number, dream: Dream) => void;
+    /** Steps into the world loaded behind the card. */
+    enter: () => void;
+};
+
+/** A world as the card names it: its dream, and how long it was walked, or undefined if it is new. */
+export type WorldOnCard = { seed: number; dream: Dream; walkedSeconds?: number };
+
+/**
+ * What the card shows: the choice of the world played last or a new one, what a new world will be, the
+ * world loading, the way into it once loaded, or, paused in it, the way back in or on to a new world.
+ */
+type Mode = 'choosing' | 'newWorld' | 'loading' | 'ready' | 'paused';
 
 /** What the dream dial can be set to: each preset, then a dream of places named one by one. */
 type DreamChoice = PresetId | 'custom';
@@ -33,15 +57,19 @@ export const dateStamp = (seed: number, today = new Date()): string => {
 
 /**
  * The dreamer's overlay, shared by the title and end screens: the world behind it faded and out of focus,
- * haze, grain, a light leak, and the camera's date in the corner.
+ * haze, grain, a light leak, and the camera's date, `stamp`, in the corner.
  */
-export const dreamOverlay = (className: string, seed: number, children: (Node | string)[]): HTMLDivElement =>
+export const dreamOverlay = (className: string, stamp: HTMLElement, children: (Node | string)[]): HTMLDivElement =>
     element('div', { className: `title-screen ${className}` }, [
         element('div', { className: 'light-leak' }),
         element('div', { className: 'grain' }),
         ...children,
-        element('div', { className: 'date-stamp', text: dateStamp(seed) }),
+        stamp,
     ]);
+
+/** The camera's date in the corner of a card, for the world of `seed`. */
+export const dateStampElement = (seed: number): HTMLDivElement =>
+    element('div', { className: 'date-stamp', text: dateStamp(seed) });
 
 /** Shows a new line of the dreamer's voice, surfacing slowly. */
 export const murmur = (line: HTMLElement, text: string): void => {
@@ -66,37 +94,44 @@ const walkedFor = (seconds: number): string => {
     return [...counted(Math.floor(minutes / 60), 'hour'), ...counted(minutes % 60, 'minute')].join(' ');
 };
 
-/** Which world the card opens onto: a new one, or one walked before, taken up where it was left. */
-const worldLine = (walkedSeconds: number | undefined): string => {
-    if (walkedSeconds === undefined) return 'From the beginning';
+/** Which world the card is about: its dream, and whether it is new or taken up where it was left. */
+const worldLine = ({ dream, walkedSeconds }: WorldOnCard): string => {
+    if (walkedSeconds === undefined) return `${dreamName(dream)} · a new world`;
 
     const walked = walkedFor(walkedSeconds);
-    return walked ? `Where you left off · ${walked} in` : 'Where you left off';
+    return `${dreamName(dream)} · where you left off${walked ? ` · ${walked} in` : ''}`;
 };
 
 /**
- * The title card: whether the world behind it is new or taken up again, loading progress, and two ways on
- * that never show together. Either the way into this world, or, once *New world* is pressed, what a new
- * world will be: the kind of dream, chosen by stepping through the presets or set to the places of a custom
- * dream, and the seed, with *Back* to return.
+ * The title card, one for the page, over whichever world is loaded behind it. It opens on a choice: take
+ * up the world played last, or make a new one. *New world* shows what that will be: the kind of dream,
+ * stepped through the presets or set to the places of a custom dream, and the seed. Only once the choice
+ * is made does a world load, its progress shown, and then *Enter* steps into it. Paused, the card offers
+ * the way back in, or on to a new world.
  */
 export class TitleScreen {
     private readonly root: HTMLDivElement;
+    private readonly stamp = dateStampElement(0);
+    private readonly worldText = element('p', { className: 'world' });
     private readonly progress = element('div', { className: 'progress', attributes: { 'aria-hidden': 'true' } });
-    private readonly status = element('p', {
-        className: 'status',
-        text: 'Generating surfaces…',
-        attributes: { 'aria-live': 'polite' },
-    });
+    private readonly status = element('p', { className: 'status', attributes: { 'aria-live': 'polite' } });
     private readonly seedInput = element('input', {
         attributes: { type: 'text', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'World seed' },
     });
-    private readonly enterButton = element('button', { text: 'Enter', attributes: { disabled: '' } });
+    private readonly continueButton = element('button', { text: 'Continue' });
     private readonly newWorldButton = element('button', { text: 'New world' });
+    /** The opening choice: the world played last, or a new one. */
+    private readonly opening = element('div', { className: 'buttons' }, [this.continueButton, this.newWorldButton]);
+    private readonly enterButton = element('button', { text: 'Enter' });
+    private readonly leaveButton = element('button', { text: 'New world' });
+    /** The way into the world loaded, and, paused in it, the way on to a new one. */
+    private readonly inWorld = element('div', { className: 'buttons' }, [this.enterButton, this.leaveButton]);
     private readonly beginButton = element('button', { text: 'Begin' });
     private readonly backButton = element('button', { text: 'Back' });
-    /** The way into this world, with the way to a new one beside it. */
-    private readonly thisWorld = element('div', { className: 'buttons' }, [this.enterButton, this.newWorldButton]);
+    private readonly forgetting = element('p', {
+        className: 'forgetting',
+        text: 'A new world takes the place of the one you were walking.',
+    });
     /** What a new world will be, and the way into it or back. */
     private readonly newWorld: HTMLDivElement;
     /** Every choice's name, stacked in one place so the dial is as wide as the longest and never shifts. */
@@ -110,28 +145,26 @@ export class TitleScreen {
         attributes: { 'aria-label': 'Dream of places of your own choosing' },
     });
     private readonly custom: CustomDreamEditor;
-    private choice: DreamChoice;
+    private choice: DreamChoice = defaultPreset;
+    private mode: Mode = 'choosing';
+    /** Where *Back* returns from the new world's settings, or undefined where there is nowhere to go back to. */
+    private backTo?: Mode;
 
-    /** @param walkedSeconds How long the world was walked before, or undefined for a new world. */
-    constructor(parent: HTMLElement, seed: number, dream: Dream, actions: TitleScreenActions, walkedSeconds?: number) {
-        this.seedInput.value = String(seed);
-        if (walkedSeconds !== undefined) this.enterButton.textContent = 'Continue';
-        this.choice = dream.kind === 'custom' ? 'custom' : dream.kind === 'preset' ? dream.preset : defaultPreset;
-        this.custom = new CustomDreamEditor(dream.kind === 'custom' ? dream.steps : []);
-        this.showPreset();
+    constructor(parent: HTMLElement, actions: TitleScreenActions) {
+        this.custom = new CustomDreamEditor();
         this.newWorld = this.newWorldPanel(actions);
+        this.continueButton.addEventListener('click', actions.continueLast);
+        this.newWorldButton.addEventListener('click', () => this.chooseNewWorld('choosing'));
+        this.leaveButton.addEventListener('click', () => this.chooseNewWorld('paused'));
         this.enterButton.addEventListener('click', actions.enter);
-        this.newWorldButton.addEventListener('click', () => {
-            this.choosingNewWorld(true);
-            this.presetButton.focus();
-        });
-        this.root = dreamOverlay('loading', seed, [
+        this.root = dreamOverlay('', this.stamp, [
             element('div', { className: 'card' }, [
                 element('h1', { text: 'WAKE UP', attributes: { 'data-text': 'WAKE UP' } }),
-                element('p', { className: 'world', text: worldLine(walkedSeconds) }),
+                this.worldText,
                 this.status,
                 this.progress,
-                this.thisWorld,
+                this.opening,
+                this.inWorld,
                 this.newWorld,
             ]),
             element(
@@ -144,15 +177,67 @@ export class TitleScreen {
         parent.append(this.root);
     }
 
+    /**
+     * Opens on the choice between the world played last and a new one, or straight on what a new world will
+     * be where none was played. The new world's dream starts as the last one's.
+     */
+    choose(last: WorldOnCard | undefined, dream: Dream): void {
+        this.setDream(dream);
+        this.showStamp(last?.seed ?? randomSeed());
+        if (!last) {
+            this.chooseNewWorld(undefined);
+            return;
+        }
+        murmur(this.worldText, worldLine(last));
+        this.show('choosing');
+        this.visible = true;
+        this.continueButton.focus();
+    }
+
+    /** Shows the world now loading, new or taken up again, and its progress from nothing. */
+    load(world: WorldOnCard): void {
+        this.setDream(world.dream);
+        this.showStamp(world.seed);
+        murmur(this.worldText, worldLine(world));
+        this.showProgress(0, 'Falling asleep…');
+        this.enterButton.textContent = 'Enter';
+        this.show('loading');
+        this.visible = true;
+    }
+
+    showProgress(fraction: number, message: string): void {
+        this.progress.style.setProperty('--progress', String(clamp(fraction, 0, 1)));
+        murmur(this.status, message);
+    }
+
+    /**
+     * Offers the way into the world once loaded, saying nothing under the title unless the dream has ended:
+     * `home` when the player came home through the exit and has yet to sleep; `awake` once they have woken.
+     */
+    showReady(ending?: 'home' | 'awake'): void {
+        const message =
+            ending === 'home' ? 'You are home. Get some sleep.' : ending === 'awake' ? 'You are awake, at home.' : '';
+        this.showProgress(1, message);
+        this.show('ready');
+    }
+
+    /** Shown while the player is out of the world loaded behind it, paused once they have stepped in. */
+    set visible(visible: boolean) {
+        this.root.classList.toggle('hidden', !visible);
+        if (!visible && (this.mode === 'ready' || this.mode === 'newWorld')) this.show('paused');
+    }
+
     /** What a new world will be: the dream dial, a custom dream's places and the seed, then Begin or Back. */
     private newWorldPanel(actions: TitleScreenActions): HTMLDivElement {
         this.backButton.addEventListener('click', () => {
-            this.choosingNewWorld(false);
-            this.newWorldButton.focus();
+            if (!this.backTo) return;
+
+            this.show(this.backTo);
+            (this.backTo === 'choosing' ? this.newWorldButton : this.leaveButton).focus();
         });
         this.beginButton.addEventListener('click', () => {
             const chosen = this.chosenDream();
-            if (chosen) actions.newWorld(this.seedInput.value, chosen);
+            if (chosen) actions.newWorld(seedFromText(this.seedInput.value), chosen);
             else this.custom.openGallery();
         });
         this.presetButton.addEventListener('click', () => this.stepPreset(1));
@@ -172,7 +257,7 @@ export class TitleScreen {
             this.presetButton,
             this.arrowButton('›', 'Next dream', 1),
         ];
-        return element('div', { className: 'new-world', attributes: { hidden: '' } }, [
+        return element('div', { className: 'new-world' }, [
             element('div', { className: 'setting dream' }, [
                 element('span', { text: 'dream' }),
                 element('span', { className: 'dial' }, dial),
@@ -180,6 +265,7 @@ export class TitleScreen {
             ]),
             this.custom.element,
             element('label', { className: 'setting seed' }, [element('span', { text: 'seed' }), this.seedInput]),
+            this.forgetting,
             element('div', { className: 'buttons' }, [this.beginButton, this.backButton]),
         ]);
     }
@@ -195,10 +281,38 @@ export class TitleScreen {
         return button;
     }
 
-    /** Shows what a new world will be in place of the way into this one, or the way into this one again. */
-    private choosingNewWorld(choosing: boolean): void {
-        this.newWorld.hidden = !choosing;
-        this.thisWorld.hidden = choosing;
+    /** Shows what a new world will be, with a fresh seed, and *Back* to `from` where there is one. */
+    private chooseNewWorld(from: Mode | undefined): void {
+        this.backTo = from;
+        this.seedInput.value = String(randomSeed());
+        this.backButton.hidden = !from;
+        this.forgetting.hidden = !from;
+        murmur(this.worldText, 'A new world');
+        this.show('newWorld');
+        this.visible = true;
+        this.presetButton.focus();
+    }
+
+    private show(mode: Mode): void {
+        this.mode = mode;
+        this.root.classList.toggle('loading', mode === 'loading');
+        this.opening.hidden = mode !== 'choosing';
+        this.newWorld.hidden = mode !== 'newWorld';
+        this.inWorld.hidden = mode !== 'ready' && mode !== 'paused';
+        this.leaveButton.hidden = mode !== 'paused';
+        if (mode === 'paused') this.enterButton.textContent = 'Continue';
+        if (mode === 'choosing' || mode === 'newWorld') this.status.textContent = '';
+    }
+
+    private showStamp(seed: number): void {
+        this.stamp.textContent = dateStamp(seed);
+    }
+
+    /** Sets the dial and a custom dream's places to `dream`, for the next new world. */
+    private setDream(dream: Dream): void {
+        this.choice = dream.kind === 'custom' ? 'custom' : dream.kind === 'preset' ? dream.preset : defaultPreset;
+        if (dream.kind === 'custom') this.custom.setSteps(dream.steps);
+        this.showPreset();
     }
 
     /** Steps to the next kind of dream, or back to the one before, for the next new world. */
@@ -222,28 +336,5 @@ export class TitleScreen {
         );
         this.custom.element.hidden = this.choice !== 'custom';
         this.customButton.hidden = this.choice === 'custom';
-    }
-
-    showProgress(fraction: number, message: string): void {
-        this.progress.style.setProperty('--progress', String(clamp(fraction, 0, 1)));
-        murmur(this.status, message);
-    }
-
-    /**
-     * Says nothing under the title once loaded, unless the dream has ended: `home` when the player came home
-     * through the exit and has yet to sleep; `awake` once they have woken.
-     */
-    showReady(ending?: 'home' | 'awake'): void {
-        const message =
-            ending === 'home' ? 'You are home. Get some sleep.' : ending === 'awake' ? 'You are awake, at home.' : '';
-        this.showProgress(1, message);
-        this.root.classList.remove('loading');
-        this.enterButton.removeAttribute('disabled');
-    }
-
-    set visible(visible: boolean) {
-        this.root.classList.toggle('hidden', !visible);
-        if (!visible) this.choosingNewWorld(false);
-        if (visible) this.enterButton.textContent = this.enterButton.hasAttribute('disabled') ? 'Enter' : 'Continue';
     }
 }

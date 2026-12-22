@@ -202,7 +202,7 @@ const load = async (tab: Tab, server: string, room: string, view: string): Promi
     if (frames < settleFrames) throw new Error(`${room} drew only ${frames} frames`);
 
     // The title card fades only once the room is built, which can come after its first frames.
-    const titleGone = `document.querySelector('.title-screen')?.classList.contains('hidden') ?? true`;
+    const titleGone = `document.querySelector('.title-screen:not(.end-screen)')?.classList.contains('hidden') ?? true`;
     while (Date.now() - started < pageTimeoutMilliseconds && !(await evaluate(tab, titleGone).catch(() => false)))
         await sleep(500);
     await sleep(1000);

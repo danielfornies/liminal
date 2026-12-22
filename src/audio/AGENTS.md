@@ -222,8 +222,8 @@ deep, dark and slow, as if from inside the sleep (`titleMusic` in `design/music.
 
 - It comes round again and again, dipping at the seam, and follows the music toggle.
 - A browser that will not play sound before the page is touched starts it at the first click or key.
-- *Begin* on a new world opens a new page, and the passage carries on there from where it was, without
-  fading in again (`carryOver` in `TitleMusic.ts`).
+- It plays on unbroken from the card's first choice through the loading of the world chosen, since a new
+  world opens in the same page (`Game.ts`). Leaving a world for another brings it back as the next loads.
 - It fades out as the player enters, just before a knock at the bedroom door. The eyes open a moment after
   (`wakingUp` in `player/sleep.ts`).
 - The knock is a recording, CC0 from Freesound (`knock-bedroom-door`): three knuckles on a wooden door,

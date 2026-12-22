@@ -26,7 +26,7 @@ import {
     soundPlaces,
     type Voice,
 } from './soundEvents';
-import { TitleMusic } from './TitleMusic';
+import type { TitleMusic } from './TitleMusic';
 import { type Peal, Thunder } from './thunder';
 import { drip, lap, runoff, splash, WadingSound, type WadingState } from './water';
 
@@ -187,14 +187,16 @@ export class AudioEngine {
     /** The pan and the fall-off with distance of the beds heard from each place. */
     private readonly placedBeds: { place: SoundPlace; panner: StereoPannerNode; near: GainNode }[] = [];
 
-    /** Plays the quiet passage under the title card, until `start`. */
-    playTitleMusic(): void {
-        this.titleMusic ??= new TitleMusic(this.musicOn);
+    /** Lets the quiet passage under the title card play on until `start`, following the music toggle. */
+    playTitleMusic(music: TitleMusic): void {
+        this.titleMusic = music;
+        music.enabled = this.musicOn;
     }
 
-    /** Lets the title card's music carry on into the page that opens next, for a new world. */
-    carryTitleMusicOver(): void {
-        this.titleMusic?.carryOver();
+    /** Falls silent for good, for a world left behind. */
+    dispose(): void {
+        this.music?.silence();
+        void this.context?.close();
     }
 
     /** Starts audio; browsers only allow it inside a user gesture. */

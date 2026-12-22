@@ -49,7 +49,7 @@ ship unless the user asked for it.
 | `src/audio/` | Procedural ambience, footsteps, doors, dread, the music director | [`src/audio/AGENTS.md`](src/audio/AGENTS.md) |
 | `src/player/` | Input, controller, stamina, wet feet, sitting, waking up | |
 | `src/ui/` | Title, eyelids, HUD, minimap, prompts, architect tools | |
-| `src/App.ts`, `src/main.ts` | Composition root; URL parameters | |
+| `src/App.ts`, `src/Game.ts`, `src/main.ts` | One world and its frame loop; the title card, its music and the switch between worlds without a reload; URL parameters | |
 | `infra/`, `.github/workflows/` | Hosting, the music store, deploys | [`infra/AGENTS.md`](infra/AGENTS.md) |
 | `scripts/music/` | The music import (README → Music) | |
 | `scripts/sounds/` | The imports of the player's recorded steps and breathing, and of the recorded sounds of places | [`src/audio/AGENTS.md`](src/audio/AGENTS.md) |

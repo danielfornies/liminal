@@ -35,7 +35,16 @@ pnpm build
 | X / I | export / import the world as JSON |
 | P | in the curated world, save what you reshaped as a plan patch, `curated-patch.json`, for `pnpm curated:patch` to lay into its plan |
 
+## Starting
+
+The game opens on a choice: *Continue* the world you walked last, where you left it, or start a *New world*,
+choosing its kind of dream and its seed. Only then does a world load, and *Enter* steps into it. Paused,
+*New world* leaves the world you are in for another, without reloading the page. One world is kept at a
+time, so a new one takes the place of the last.
+
 ## URL parameters
+
+A URL naming a world, or a way of looking at one, opens it at once, without the choice.
 
 - `?world=curated`: the curated world, made by hand rather than drawn from a seed. Its first draft is a short walk from the bedroom through a hotel and a palace to the exit.
 - `?seed=anything`: the world seed. The same seed always gives the same world.

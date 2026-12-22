@@ -6,7 +6,7 @@ Textures are generated procedurally. The one image in the repository is a scan o
 `public/textures/wear/` (CC0, credited in its `CREDITS.md`), which only lends its scuffs to the `wear` option.
 
 Only what the dream shows is ever baked. A material and its texture are made the first time a chunk or a
-stand-in asks for them (`MaterialLibrary.prepare`), on a pool of workers that lasts as long as the page:
+stand-in asks for them (`MaterialLibrary.prepare`), on a pool of workers that lasts as long as the world:
 
 - the streamer holds a drawn chunk back, its stand-in showing, until its textures are baked; only the
   chunks round the player's own are built at once, drawn plain until their textures arrive;

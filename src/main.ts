@@ -1,5 +1,5 @@
 import './ui/styles.css';
-import { App, type DebugView, storedQuality } from './App';
+import { type DebugView, storedQuality } from './App';
 import { isArchetypeId } from './design/archetypes';
 import { curatedWorld } from './design/curated';
 import { dreamerPresets } from './design/dreamer';
@@ -7,6 +7,7 @@ import { parseSteps } from './design/dreamSteps';
 import { oddityIds } from './design/oddities';
 import { curatedDream, type Dream, defaultDream, isPresetId, presetDream } from './design/presets';
 import { uneaseKinds } from './design/unease';
+import { Game } from './Game';
 import { defaultResolution, isQualityLevel, isResolutionLevel } from './rendering/quality';
 import { typedKeys } from './shared/objects';
 import { randomSeed, seedFromText } from './shared/random';
@@ -22,8 +23,8 @@ import { lastPlayedWorld } from './world/worldSave';
  * `?archetype=grandPool` previews one zone or room everywhere, without touching the save. `?light=flat`
  * leaves out the light the fixtures spread, for comparison. `?preset=greyHours` names the kind of dream a
  * world is, and `?dream=spa,hotel,grandPool,desert` a custom dream of those places in that order; a seed
- * without either drifts. `?world=curated` opens the curated world, made by hand. With no seed, the world
- * played last opens.
+ * without either drifts. `?world=curated` opens the curated world, made by hand. A URL naming any of these
+ * opens its world at once; without one, the card offers the world played last or a new one.
  */
 const parseView = (text: string | null): DebugView | undefined => {
     const values = text?.split(',').map(Number) ?? [];
@@ -68,28 +69,36 @@ const dream: Dream = curated
       : isPresetId(presetParameter)
         ? presetDream(presetParameter)
         : (lastWorld?.dream ?? defaultDream);
+/** Whether the URL names a world or a way of looking at one, besides the picture's quality and size. */
+const namesAWorld = [...parameters.keys()].some((name) => name !== 'quality' && name !== 'resolution');
 const root = document.getElementById('app');
 if (root) {
-    App.create(root, {
-        seed: curated
+    const game = new Game(
+        root,
+        {
+            quality: isQualityLevel(qualityParameter) ? qualityParameter : 'high',
+            resolution: isResolutionLevel(resolutionParameter) ? resolutionParameter : defaultResolution,
+            debugView: parseView(parameters.get('view')),
+            overrides: {
+                zone: isZoneId(zoneParameter) ? zoneParameter : undefined,
+                archetype: isArchetypeId(archetypeParameter) ? archetypeParameter : undefined,
+                mood: moods.find((mood) => mood === parameters.get('mood')),
+                overgrowth: overgrowthParameter,
+            },
+            oddity: oddityIds.find((id) => id === oddityParameter),
+            flatLight: parameters.get('light') === 'flat',
+            unease: uneaseKinds.find((kind) => kind === parameters.get('unease')),
+            weather: weatherStates.find((state) => state === parameters.get('weather')),
+            dreamer: typedKeys(dreamerPresets).find((id) => id === parameters.get('dreamer')),
+        },
+        (error) => showFatal(root, error),
+    );
+    if (namesAWorld) {
+        const seed = curated
             ? curatedWorld.seed
             : seedParameter
               ? seedFromText(seedParameter)
-              : (lastWorld?.seed ?? randomSeed()),
-        dream,
-        quality: isQualityLevel(qualityParameter) ? qualityParameter : 'high',
-        resolution: isResolutionLevel(resolutionParameter) ? resolutionParameter : defaultResolution,
-        debugView: parseView(parameters.get('view')),
-        overrides: {
-            zone: isZoneId(zoneParameter) ? zoneParameter : undefined,
-            archetype: isArchetypeId(archetypeParameter) ? archetypeParameter : undefined,
-            mood: moods.find((mood) => mood === parameters.get('mood')),
-            overgrowth: overgrowthParameter,
-        },
-        oddity: oddityIds.find((id) => id === oddityParameter),
-        flatLight: parameters.get('light') === 'flat',
-        unease: uneaseKinds.find((kind) => kind === parameters.get('unease')),
-        weather: weatherStates.find((state) => state === parameters.get('weather')),
-        dreamer: typedKeys(dreamerPresets).find((id) => id === parameters.get('dreamer')),
-    }).catch((error: unknown) => showFatal(root, error));
+              : (lastWorld?.seed ?? randomSeed());
+        void game.open(seed, dream);
+    } else game.offer();
 }

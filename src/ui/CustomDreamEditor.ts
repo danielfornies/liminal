@@ -25,15 +25,20 @@ export class CustomDreamEditor {
     );
     private readonly strip = element('ol', { className: 'strip' });
     private readonly addButton = element('button', { className: 'add' });
-    private readonly steps: DreamStep[];
+    private readonly steps: DreamStep[] = [];
 
-    constructor(steps: readonly DreamStep[]) {
-        this.steps = [...steps];
+    constructor() {
         this.element = element('div', { className: 'setting steps' }, [
             element('span', { text: 'places' }),
             element('div', { className: 'walk' }, [this.strip, this.addButton]),
         ]);
         this.addButton.addEventListener('click', () => this.openGallery());
+        this.showSteps();
+    }
+
+    /** Sets the places to `steps`, as a custom dream walked before named them. */
+    setSteps(steps: readonly DreamStep[]): void {
+        this.steps.splice(0, this.steps.length, ...steps);
         this.showSteps();
     }
 

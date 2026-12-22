@@ -85,6 +85,11 @@ export class MaterialLibrary {
         this.bakeWear();
     }
 
+    /** Stops the bakes, for a world left behind. */
+    dispose(): void {
+        this.baker.dispose();
+    }
+
     /** Starts baking whatever textures these materials need, and says whether all of them are baked. */
     prepare(keys: Iterable<MaterialKey>): boolean {
         let ready = true;

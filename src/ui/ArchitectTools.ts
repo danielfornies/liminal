@@ -23,6 +23,8 @@ export type ArchitectHost = {
     save: () => void;
     /** Switches to an imported world. */
     openWorld: (world: WorldExport) => void;
+    /** Takes the tools' keys away when the world is left. */
+    signal: AbortSignal;
 };
 
 type Binding = { keys: string; action: string };
@@ -78,7 +80,7 @@ export class ArchitectTools {
             ),
         );
         parent.append(this.panel);
-        window.addEventListener('keydown', (event) => this.onKey(event));
+        window.addEventListener('keydown', (event) => this.onKey(event), { signal: host.signal });
     }
 
     get isActive(): boolean {

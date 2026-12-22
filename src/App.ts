@@ -3,6 +3,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { PMREMGenerator, WebGPURenderer } from 'three/webgpu';
 import { AudioEngine } from './audio/AudioEngine';
 import type { HeardEmitter } from './audio/RecordedSounds';
+import type { TitleMusic } from './audio/TitleMusic';
 import { airLayer, reflectiveLayer, standInLayer, weatherLayer } from './construction/buildChunk';
 import { wallFacePoint } from './construction/edgeFrame';
 import { fetchScans } from './construction/sculpt/scans';
@@ -14,7 +15,7 @@ import { moodOf } from './design/moods';
 import { musicMoments } from './design/music';
 import { beatPlaceOf } from './design/nightlifeBeat';
 import type { OddityId } from './design/oddities';
-import { type Dream, defaultDream, defaultPreset, stepId } from './design/presets';
+import { type Dream, defaultDream } from './design/presets';
 import { stare } from './design/returning';
 import { type Programme, programmeOf, sampleConfig } from './design/samples';
 import { strangenessAt } from './design/strangeness';
@@ -55,7 +56,7 @@ import type { SteamingPool } from './rendering/weather/PoolMist';
 import { swingTilt } from './rendering/weather/swing';
 import { WeatherRig } from './rendering/weather/WeatherRig';
 import { dampFactor } from './shared/math';
-import { hash, randomSeed, SeededRandom, seedFromText } from './shared/random';
+import { hash, randomSeed, SeededRandom } from './shared/random';
 import type { Door } from './types/doors';
 import type { Dreamer } from './types/dreamer';
 import type { Vec2, Vec3 } from './types/geometry';
@@ -69,7 +70,7 @@ import { Eyes } from './ui/Eyes';
 import { Hud } from './ui/Hud';
 import { Minimap } from './ui/Minimap';
 import { Prompt } from './ui/Prompt';
-import { TitleScreen } from './ui/TitleScreen';
+import type { TitleScreen } from './ui/TitleScreen';
 import { Toast } from './ui/Toast';
 import { ChunkStreamer } from './world/ChunkStreamer';
 import { chunkAt, chunkKey, edgeKey } from './world/chunkKeys';
@@ -121,6 +122,17 @@ export type AppOptions = {
     dreamer?: DreamerPresetId;
 };
 
+/**
+ * What a world needs of the page around it: the title card and its music, which outlast every world, and
+ * the way to another world, which leaves this one behind.
+ */
+export type AppHost = {
+    title: TitleScreen;
+    /** The music under the title card, playing until the player enters; none for a pinned camera. */
+    titleMusic?: TitleMusic;
+    openWorld: (seed: number, dream: Dream) => void;
+};
+
 const qualityStorageKey = 'liminal.quality';
 /** The bedroom's door onto the world, locked once the player is home. */
 const bedroomDoorKey = edgeKey(bedroomConfig.chunk, bedroomConfig.door.side);
@@ -162,7 +174,10 @@ type Action =
     | { kind: 'rail'; ahead: RailAhead }
     | { kind: 'rise' };
 
-/** Builds every system, wires them together and runs the frame loop. */
+/**
+ * One world: builds every system, wires them together and runs the frame loop, until `dispose` leaves the
+ * world behind for another.
+ */
 export class App {
     private readonly scene = new Scene();
     private readonly camera = new PerspectiveCamera(72, 1, 0.05, 140);
@@ -207,6 +222,9 @@ export class App {
     private readonly hud: Hud;
     private readonly minimap: Minimap;
     private readonly title: TitleScreen;
+    /** Every listener on the window and the document, taken away with the world. */
+    private readonly listening = new AbortController();
+    private disposed = false;
     private readonly ending: EndScreen;
     /** Architect mode, behind a key no list of controls mentions. */
     private readonly architect: ArchitectTools;
@@ -256,10 +274,11 @@ export class App {
         private readonly root: HTMLElement,
         private readonly options: AppOptions,
         private readonly renderer: WebGPURenderer,
+        private readonly host: AppHost,
     ) {
         this.quality = options.quality;
         this.resolution = options.resolution;
-        this.audio.musicEnabled = localStorage.getItem(musicStorageKey) !== 'off';
+        this.audio.musicEnabled = storedMusicOn();
         const preset = qualityPresets[this.quality];
         this.configureRenderer();
         for (const layer of [reflectiveLayer, airLayer, weatherLayer, standInLayer]) this.camera.layers.enable(layer);
@@ -310,11 +329,11 @@ export class App {
         this.prompt = new Prompt(root);
         this.hud = new Hud(root);
         this.minimap = new Minimap(root, this.layout);
-        this.title = this.createTitle(root);
+        this.title = host.title;
         this.ending = new EndScreen(root, options.seed, {
             newWorld: () => {
                 const { dream } = this.layout;
-                this.openSeed(randomSeed(), dream.kind === 'curated' ? defaultDream : dream);
+                host.openWorld(randomSeed(), dream.kind === 'curated' ? defaultDream : dream);
             },
             keepWandering: () => {
                 this.ending.hide();
@@ -326,23 +345,6 @@ export class App {
         this.unease = this.createUnease(options.unease);
         this.knocking = this.createKnocking();
         this.bindEvents();
-    }
-
-    /** The title card, saying whether this world is new or taken up where it was left. */
-    private createTitle(root: HTMLElement): TitleScreen {
-        const { seed } = this.options;
-        const { save } = this.layout;
-        return new TitleScreen(
-            root,
-            seed,
-            this.layout.dream,
-            {
-                enter: () => this.enter(),
-                newWorld: (text, dream) =>
-                    this.openSeed(text.trim() === String(seed) ? randomSeed() : seedFromText(text), dream),
-            },
-            save.player && (save.playSeconds ?? 0),
-        );
     }
 
     /** Rough stand-ins carrying the world on, `radius` chunks out, past the chunks built round the player. */
@@ -371,6 +373,7 @@ export class App {
                 this.save();
             },
             openWorld: (world) => this.openWorld(world),
+            signal: this.listening.signal,
         });
     }
 
@@ -442,14 +445,30 @@ export class App {
         );
     }
 
-    static async create(root: HTMLElement, options: AppOptions): Promise<App> {
+    /** Builds the world in `root`, which it fills and takes away again when disposed of. */
+    static async create(root: HTMLElement, options: AppOptions, host: AppHost): Promise<App> {
         // WebGPU where the browser has it, WebGL 2 where it does not; either way the same node materials.
         const renderer = new WebGPURenderer({ antialias: false, powerPreference: 'high-performance' });
         // The scanned sculptures load meanwhile: no chunk is built without them.
         await Promise.all([renderer.init(), fetchScans()]);
-        const app = new App(root, options, renderer);
+        const app = new App(root, options, renderer, host);
         await app.load();
         return app;
+    }
+
+    /** Saves the world and leaves it behind: its loop, listeners, workers, sound, GPU and elements. */
+    dispose(): void {
+        if (this.disposed) return;
+
+        this.save();
+        this.disposed = true;
+        this.listening.abort();
+        this.input.dispose();
+        this.audio.dispose();
+        this.streamer.dispose();
+        this.library.dispose();
+        void this.renderer.dispose();
+        this.root.remove();
     }
 
     private configureRenderer(): void {
@@ -464,7 +483,7 @@ export class App {
     }
 
     private async load(): Promise<void> {
-        if (!this.options.debugView) this.audio.playTitleMusic();
+        if (this.host.titleMusic) this.audio.playTitleMusic(this.host.titleMusic);
         this.resize();
         this.title.showProgress(0.05, 'Laying out the halls…');
         void this.layout.exit;
@@ -548,25 +567,35 @@ export class App {
     }
 
     private bindEvents(): void {
-        window.addEventListener('resize', () => this.resize());
+        const { signal } = this.listening;
+        window.addEventListener('resize', () => this.resize(), { signal });
         this.renderer.domElement.addEventListener('click', () => this.enter());
-        document.addEventListener('pointerlockchange', () => {
-            if (!this.options.debugView) this.title.visible = !this.input.locked && !this.ending.visible;
-        });
-        window.addEventListener('keydown', (event) => {
-            // Letters typed into the title card's seed or places are words, not keys.
-            if (event.target instanceof HTMLInputElement) return;
+        document.addEventListener(
+            'pointerlockchange',
+            () => {
+                if (!this.options.debugView) this.title.visible = !this.input.locked && !this.ending.visible;
+            },
+            { signal },
+        );
+        window.addEventListener(
+            'keydown',
+            (event) => {
+                // Letters typed into the title card's seed or places are words, not keys.
+                if (event.target instanceof HTMLInputElement) return;
 
-            if (event.code === 'KeyM') this.minimap.visible = !this.minimap.visible;
-            if (event.code === 'KeyG') this.cycleQuality();
-            if (event.code === 'KeyR') this.cycleResolution();
-            if (event.code === 'KeyE' && !event.repeat) this.use();
-            if (event.code === 'KeyN') this.toggleMusic();
-        });
-        window.addEventListener('beforeunload', () => this.save());
+                if (event.code === 'KeyM') this.minimap.visible = !this.minimap.visible;
+                if (event.code === 'KeyG') this.cycleQuality();
+                if (event.code === 'KeyR') this.cycleResolution();
+                if (event.code === 'KeyE' && !event.repeat) this.use();
+                if (event.code === 'KeyN') this.toggleMusic();
+            },
+            { signal },
+        );
+        window.addEventListener('beforeunload', () => this.save(), { signal });
     }
 
-    private enter(): void {
+    /** Steps into the world from the title card, or back in from a pause. */
+    enter(): void {
         if (this.layout.save.wentOut) return;
         this.audio.start();
         this.input.requestLock();
@@ -611,6 +640,8 @@ export class App {
     }
 
     private readonly frame = (milliseconds: number): void => {
+        if (this.disposed) return;
+
         const deltaSeconds = Math.min(0.05, (milliseconds - this.lastFrameMilliseconds) / 1000);
         this.lastFrameMilliseconds = milliseconds;
         this.seconds += deltaSeconds;
@@ -1448,26 +1479,14 @@ export class App {
         this.layout.dirty = false;
     }
 
-    /**
-     * Opens the world of this seed and dream: a new one, or where it was left if it was played before. The
-     * curated world has a seed of its own, so its URL names only it.
-     */
-    private openSeed(seed: number, dream: Dream): void {
-        const url = new URL(location.href);
-        for (const name of ['seed', 'preset', 'dream', 'world']) url.searchParams.delete(name);
-        if (dream.kind === 'curated') url.searchParams.set('world', 'curated');
-        else url.searchParams.set('seed', String(seed));
-        if (dream.kind === 'custom') url.searchParams.set('dream', dream.steps.map(stepId).join(','));
-        if (dream.kind === 'preset' && dream.preset !== defaultPreset) url.searchParams.set('preset', dream.preset);
-        this.audio.carryTitleMusicOver();
-        location.assign(url);
-    }
-
     private openWorld(world: WorldExport): void {
         const { seed, ...save } = world;
         storeSave(seed, save);
-        this.openSeed(seed, savedDream(save));
+        this.host.openWorld(seed, savedDream(save));
     }
 }
 
 export const storedQuality = (): string | null => localStorage.getItem(qualityStorageKey);
+
+/** Whether the music is on, as the player last left it with N. */
+export const storedMusicOn = (): boolean => localStorage.getItem(musicStorageKey) !== 'off';

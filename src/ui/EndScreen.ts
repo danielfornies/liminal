@@ -1,6 +1,6 @@
 import type { DreamEcho, Motif } from '../types/dreamer';
 import { element } from './dom';
-import { dreamOverlay } from './TitleScreen';
+import { dateStampElement, dreamOverlay } from './TitleScreen';
 
 export type EndScreenActions = { newWorld: () => void; keepWandering: () => void };
 
@@ -66,7 +66,7 @@ export class EndScreen {
         const newWorldButton = element('button', { text: 'New world' });
         newWorldButton.addEventListener('click', actions.newWorld);
         this.wanderButton.addEventListener('click', actions.keepWandering);
-        this.root = dreamOverlay('end-screen hidden', seed, [
+        this.root = dreamOverlay('end-screen hidden', dateStampElement(seed), [
             element('div', { className: 'card' }, [
                 element('h1', { text: 'AWAKE', attributes: { 'data-text': 'AWAKE' } }),
                 this.summary,

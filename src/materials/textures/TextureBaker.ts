@@ -52,6 +52,11 @@ export class TextureBaker {
         return set.map;
     }
 
+    /** Stops the workers, for a world left behind. */
+    dispose(): void {
+        this.pool.terminate();
+    }
+
     private run(job: BakeJob): Promise<TextureSet | undefined> {
         if (!this.pool.size) return bakeJob(job);
 

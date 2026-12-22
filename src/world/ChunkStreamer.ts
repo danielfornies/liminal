@@ -66,6 +66,11 @@ export class ChunkStreamer {
         private readonly warm?: (group: Object3D, wanted: () => boolean) => Promise<void>,
     ) {}
 
+    /** Stops the workers drawing chunks, for a world left behind. */
+    dispose(): void {
+        this.drawers.terminate();
+    }
+
     get pendingCount(): number {
         return this.pending.length;
     }

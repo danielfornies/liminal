@@ -15,11 +15,12 @@ export const spareCores = (most: number): number =>
 
 /**
  * A pool of module workers, each answering one request at a time, in the order they were asked. The pool
- * lasts as long as the page. Where there are no workers, as in the tests, it is empty: `size` is 0 and
- * the caller does the work in place.
+ * lasts as long as the world it works for. Where there are no workers, as in the tests, it is empty: `size`
+ * is 0 and the caller does the work in place.
  */
 export class WorkerPool<Request, Response> {
     readonly size: number;
+    private readonly workers: Worker[] = [];
     private readonly idle: Worker[] = [];
     private readonly queue: Job<Request, Response>[] = [];
     private readonly running = new Map<number, Job<Request, Response>>();
@@ -30,8 +31,16 @@ export class WorkerPool<Request, Response> {
         for (let i = 0; i < this.size; i++) {
             const worker = create();
             worker.onmessage = (event: MessageEvent<PoolReply<Response>>) => this.settle(worker, event.data);
+            this.workers.push(worker);
             this.idle.push(worker);
         }
+    }
+
+    /** Stops every worker. A request still waiting is never answered. */
+    terminate(): void {
+        for (const worker of this.workers) worker.terminate();
+        this.queue.length = 0;
+        this.running.clear();
     }
 
     /** Asks the next free worker, handing over `transfer` rather than copying it. */

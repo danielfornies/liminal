@@ -63,7 +63,7 @@ body {
     transition-duration: 0.7s;
 }
 
-/* Coming back, it fades in from nothing; the first card, while the world loads, is there at once. */
+/* It fades in from nothing, on opening and on coming back; while a world loads it is there at once. */
 @starting-style {
     .title-screen:not(.loading) {
         opacity: 0;
@@ -175,6 +175,17 @@ body {
     letter-spacing: 0.3em;
     text-transform: uppercase;
     color: var(--paper-faint);
+}
+
+/* Under a new world's seed, when it would take the place of a world walked: quiet, but there. */
+.title-screen .forgetting {
+    margin: 14px 0 0;
+    font: italic 14px / 1.5 var(--serif);
+    color: var(--paper-faint);
+}
+
+.title-screen .forgetting[hidden] {
+    display: none;
 }
 
 .title-screen .world + .status {

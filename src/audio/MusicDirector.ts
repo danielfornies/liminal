@@ -166,6 +166,14 @@ export class MusicDirector {
         if (this.piece) this.fadeOut(this.piece, 3);
     }
 
+    /** Falls silent at once, for a world left behind. */
+    silence(): void {
+        for (const { element } of this.decks) {
+            element.pause();
+            element.removeAttribute('src');
+        }
+    }
+
     private follow(piece: Piece, situation: MusicSituation, now: number): void {
         const time = piece.deck.element.currentTime;
         const passage = passageOf(piece.ref);
