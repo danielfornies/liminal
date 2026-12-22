@@ -2,6 +2,14 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026, 01:54
+
+- Sometimes the ways above the clouds turn to hell on earth: the sky goes dark under a blood-red aurora, the lamps burn red, and a storm flashes in the cloud below, its thunder rolling up from under your feet
+- On hell on earth a corkscrew slide may fall from the sky deep into the earth, down to the door of hell, with a stair winding back up inside its black column
+- Lawns, gravel paths, desert sand, cave floors and tree bark now look like the real ground and trees they are
+- Wooden floors, parquet and panelling show real oak and weathered timber, and the forest floor is strewn with real needles, twigs and leaves
+- The title card opens on a plain choice, to continue the world you walked last or start a new one, and switching worlds no longer leaves the page, so the title music plays on
+
 ## 22 December 2026
 
 - The club's lasers burn brighter, and their colour washes over the walls, the floor and the frozen dancers where they land
