@@ -24,10 +24,22 @@ const movement = {
     /** How far each foot lands from the middle of the body, sideways and ahead. */
     footSpread: 0.13,
     footReach: 0.22,
-    /** Crouched: the speed factor, how fast the body ducks or rises (per second), and how much softer a step lands. */
+    /** Crouched: the speed factor, and how much softer a step lands. */
     crouchFactor: 0.48,
-    duckPerSecond: 7,
     crouchSoftening: 0.5,
+    /**
+     * How the body ducks and rises, as a spring: how quick (radians a second) and how damped. Ducking, the knees
+     * give a little past the crouch before they hold; rising, the body straightens without bobbing past upright.
+     */
+    ducking: { quickness: 15, damping: 0.7 },
+    rising: { quickness: 12, damping: 1 },
+    /** Crouched, how far forward the head leans over the knees, in metres. */
+    crouchLean: 0.07,
+    /** How far the head nods with the body ducking or rising, in radians for each unit of crouch a second. */
+    duckNod: 0.01,
+    /** How far the head rolls from side to side with each stride, upright and crouched, in radians. */
+    strideRoll: 0.004,
+    crouchedStrideRoll: 0.009,
     /** How far ahead a ceiling too low to walk under upright is noticed. */
     lowAhead: 0.55,
     /** How much a slide's polish holds back whoever slides down it, and the fastest they go. */
@@ -75,6 +87,10 @@ export class PlayerController {
     private readonly wetFeet = new WetFeet();
     /** How far down the body is, from 0 (upright) to 1 (crouched). */
     private duck = 0;
+    /** How far down the head is, as `duck` but free to sink past the crouch as the knees give. */
+    private duckEye = 0;
+    /** How fast the head ducks, in units of crouch a second: rising below 0. */
+    private duckSpeed = 0;
     /** Whether a ceiling just ahead stops the body upright but not crouched. */
     private lowCeilingAhead = false;
     /** Whether something overhead keeps the body crouched though the player has asked to stand. */
@@ -178,12 +194,19 @@ export class PlayerController {
         this.heldDown =
             !wanted && this.duck > 0 && !this.physics.hasHeadroom(position, movement.radius, this.position.y);
         const target = wanted || this.heldDown ? 1 : 0;
-        const step = movement.duckPerSecond * deltaSeconds * (target > this.duck ? 1 : 0.7);
-        this.duck = clamp(
-            this.duck + Math.sign(target - this.duck) * Math.min(step, Math.abs(target - this.duck)),
-            0,
-            1,
-        );
+        const { quickness, damping } = target > this.duckEye ? movement.ducking : movement.rising;
+        // In short steps, so that a slow frame cannot throw the spring.
+        const steps = Math.ceil(deltaSeconds * 120);
+        for (let i = 0; i < steps; i++) {
+            const pull = quickness * quickness * (target - this.duckEye) - 2 * damping * quickness * this.duckSpeed;
+            this.duckSpeed += (pull * deltaSeconds) / steps;
+            this.duckEye += (this.duckSpeed * deltaSeconds) / steps;
+        }
+        if (Math.abs(target - this.duckEye) < 1e-3 && Math.abs(this.duckSpeed) < 1e-2) {
+            this.duckEye = target;
+            this.duckSpeed = 0;
+        }
+        this.duck = clamp(this.duckEye, 0, 1);
     }
 
     /** Whether, upright, the body walks into a ceiling just ahead that it could pass crouched. */
@@ -294,14 +317,19 @@ export class PlayerController {
             bob *
             (1 - 0.5 * wading) *
             (1 - 0.4 * this.duck);
-        const sway = Math.cos(this.stridePhase) * movement.bobSway * bob * (1 + 0.7 * wading) * (1 + 0.5 * this.duck);
-        const eye = worldConfig.eyeHeight + (crouch.eyeHeight - worldConfig.eyeHeight) * this.duck;
+        const swing = Math.cos(this.stridePhase);
+        const sway = swing * movement.bobSway * bob * (1 + 0.7 * wading) * (1 + 0.5 * this.duck);
+        const eye = worldConfig.eyeHeight + (crouch.eyeHeight - worldConfig.eyeHeight) * this.duckEye;
+        const lean = movement.crouchLean * this.duckEye;
+        const roll =
+            -swing * bob * (movement.strideRoll + (movement.crouchedStrideRoll - movement.strideRoll) * this.duck);
+        const nod = clamp(this.duckSpeed * movement.duckNod, -0.06, 0.06);
         this.camera.position.set(
-            this.position.x + Math.cos(this.yaw) * sway,
+            this.position.x + Math.cos(this.yaw) * sway - Math.sin(this.yaw) * lean,
             this.position.y + eye + vertical,
-            this.position.z - Math.sin(this.yaw) * sway,
+            this.position.z - Math.sin(this.yaw) * sway - Math.cos(this.yaw) * lean,
         );
-        this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+        this.camera.rotation.set(this.pitch - nod, this.yaw, roll, 'YXZ');
     }
 
     /** Reports footfall number `step`, left and right feet in turn, landing a little ahead of the body. */

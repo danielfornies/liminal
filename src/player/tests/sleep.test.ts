@@ -63,7 +63,7 @@ describe('waking up', () => {
 describe('falling asleep', () => {
     test('starts where the eye is, open', () => {
         const sleeping = fallingAsleep(bed, spawn, somewhere);
-        expect(sleeping.pose).toEqual(somewhere);
+        expect(sleeping.pose).toEqual({ ...somewhere, roll: 0 });
         expect(sleeping.eyesOpen).toBe(1);
     });
 

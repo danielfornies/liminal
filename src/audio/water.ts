@@ -78,15 +78,17 @@ const rush = (
 /**
  * A step through water `depth` metres deep. In the shallows the foot slaps down and throws spray and droplets;
  * deeper, the leg mostly shoves water aside, a slower, lower slosh with less splashing. Unless the water is
- * over the knees, the foot rising for the next step brings water pouring off it.
+ * over the knees, the foot rising for the next step brings water pouring off it. `loudness` scales it all, 1 when
+ * it is heard alone.
  */
 export const wadeStep = (
     context: BaseAudioContext,
     output: Output,
     noise: NoiseBank,
-    { intensity, depth }: { intensity: number; depth: number },
+    { intensity: hardness, depth, loudness = 1 }: { intensity: number; depth: number; loudness?: number },
 ): void => {
     const now = context.currentTime;
+    const intensity = hardness * loudness;
     const deep = clamp(depth / 0.9, 0, 1);
     const shallow = 1 - deep;
     const pan = between(-0.15, 0.15);

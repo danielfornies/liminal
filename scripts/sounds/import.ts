@@ -1,7 +1,7 @@
 /**
  * Cuts the game's recorded sounds from free recordings, every one in the public domain (CC0):
  *
- *   node scripts/sounds/import.ts
+ *   node scripts/sounds/import.ts [set…]
  *
  * Each source is downloaded once into a cache and decoded with macOS's `afconvert`. In the stretch of it that
  * is used, the script finds each step or breath, keeps the cleanest takes, evens their loudness and trims the
@@ -74,6 +74,16 @@ const sources = {
     grass: [
         freesound('HenKonen', 682128, '10938187', 'Footsteps Grass', { takes: 7 }),
         freesound('Adielees9', 331167, '4800355', 'Grass_Footsteps', { takes: 7 }),
+    ],
+    wading: [
+        freesound('ryansitz', 342932, '5800259', 'Wading in Shallow Water.wav', { takes: 10, rise: 14 }),
+        freesound('ChristopherJngs', 861369, '8154783', 'Splashing Footsteps Shallow Water', { takes: 6, rise: 14 }),
+    ],
+    wadingDeep: [
+        freesound('kyles', 637953, '612689', 'water movements more sudden leg out of water.flac', {
+            takes: 8,
+            gap: 0.8,
+        }),
     ],
     breathing: [
         freesound('exe2be', 512741, '2587400', 'Man breathing regularly then faster', {
@@ -247,5 +257,8 @@ const writeCredits = (): void => {
     writeFileSync(join(soundFolder, 'CREDITS.md'), credits.join('\n'));
 };
 
-for (const [id, list] of Object.entries(sources)) importSet(id as PlayerRecording, list);
+/** The sets named after the script, or every set. */
+const only = process.argv.slice(2);
+for (const [id, list] of Object.entries(sources))
+    if (only.length === 0 || only.includes(id)) importSet(id as PlayerRecording, list);
 writeCredits();

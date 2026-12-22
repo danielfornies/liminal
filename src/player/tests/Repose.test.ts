@@ -68,4 +68,28 @@ describe('Repose', () => {
         ]);
         expect(turnBetween(repose.standing.yaw, rest.yaw + 0.5)).toBeCloseTo(0);
     });
+
+    test('sinks a little past the seat as it takes the weight, then comes to rest on it', () => {
+        const repose = new Repose(standing, rest);
+        let lowest = Number.POSITIVE_INFINITY;
+        for (let step = 0; step < 600 && !repose.settled; step++) {
+            repose.advance(1 / 60);
+            lowest = Math.min(lowest, repose.pose.position[1]);
+        }
+        expect(lowest).toBeLessThan(rest.eye[1] - 0.01);
+        expect(repose.pose.position[1]).toBeCloseTo(rest.eye[1], 1);
+    });
+
+    test('getting up, pushes down and leans forward before it rises', () => {
+        const repose = new Repose(standing, rest);
+        settle(repose);
+        const seated = repose.pose.position;
+        repose.rise();
+        let lowest = Number.POSITIVE_INFINITY;
+        for (let step = 0; step < 20; step++) {
+            repose.advance(1 / 60);
+            lowest = Math.min(lowest, repose.pose.position[1]);
+        }
+        expect(lowest).toBeLessThan(seated[1]);
+    });
 });

@@ -10,7 +10,7 @@ recorded too (§ The player's body).
 | --- | --- |
 | `AudioEngine.ts` | The mix: beds crossfading between zones, reverb, footsteps, weather |
 | `thunder.ts` | Thunder after lightning, from recordings in `public/sounds/thunder/` |
-| `footsteps.ts` | Each surface's recorded step, varied every time, and how a wet foot or a puddle changes it |
+| `footsteps.ts` | Each surface's recorded step, varied every time, how a wet foot or a puddle changes it, and wading |
 | `playerSounds.ts` | The recorded steps and breaths, loaded and split into takes |
 | `soundBeds.ts`, `water.ts`, `birdsong.ts` | The looping beds and their accents, the clubs' beat among them |
 | `soundEvents.ts` | Distant unexplained thuds, creaks, knocks and clanks |
@@ -69,7 +69,9 @@ Each step is a recorded step on that kind of floor (`footsteps.ts`), a different
 - a harder step is louder, brighter and a little quicker, and a creeping one soft and dull (`stepTouch`);
 - each foot is heard a little to its own side, the left to the left (`side`);
 - a wet foot dulls it, and adds its slaps, squelches and drips (`wetStep` in `water.ts`);
-- someone else's echoing step plays lower and further off, more of it heard through the hall.
+- someone else's echoing step plays lower and further off, more of it heard through the hall;
+- in water, a recorded foot splashes through the shallows and a recorded leg shoves through deeper water,
+  crossfading by depth (`wadingVoice`), over the made bubbles, spray and water pouring off (`wadeStep`).
 
 The breathing follows how out of breath the body is (`breathlessness` in `player/Stamina.ts`). It builds
 over a run, is full the moment the body is winded and eases while it catches its breath, sitting or walking:
@@ -87,7 +89,8 @@ being too loud: change them only after someone has listened. The recordings are 
 2. It keeps the clearest takes of a typical level, evens their loudness and trims the room behind them.
 3. It lays each set's takes `slotSeconds` apart (`playerRecordings`) in one AAC file per set.
 
-The game splits each file back into its takes, each from just before it sounds to where it dies away.
+`node scripts/sounds/import.ts wading` cuts only the sets it names. The game splits each file back into its
+takes, each from just before it sounds to where it dies away.
 Until a set has loaded, its steps or breaths are silent. A new set needs its entry in `playerRecordings`, its
 sources in the script and the file the script makes, or `audio/tests/playerSounds.test.ts` fails.
 

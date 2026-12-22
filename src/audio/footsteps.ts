@@ -5,7 +5,7 @@ import type { NoiseBank } from './soundBeds';
 import type { Output } from './soundEvents';
 import { wadeStep, wetStep } from './water';
 
-/** A floor a step can land on, each with steps recorded on it (`playerSounds.ts`). Water is waded instead. */
+/** A floor a step can land on, each with steps recorded on it (`playerSounds.ts`). Water is waded instead (`wade`). */
 type Floor = Exclude<FootstepSurface, 'water'>;
 
 /**
@@ -70,10 +70,53 @@ export type Step = {
 const jitter = (amount: number) => 1 + (Math.random() * 2 - 1) * amount;
 
 /**
+ * How a step through water sounds. Recorded feet slap and splash in the `shallows`, recorded legs shove water
+ * aside once it is `deep`, both by depth in metres, crossfading between; `level` is each at a walking step.
+ * Under them the made water (`wadeStep`) adds its bubbles, drops and water pouring off, at `madeLevel`.
+ */
+const wadingVoice = {
+    shallows: 0.15,
+    deep: 0.6,
+    level: { wading: 0.3, wadingDeep: 0.42 },
+    reverb: 0.7,
+    brightest: 16_000,
+    dullest: 2500,
+    madeLevel: 0.55,
+} as const;
+
+/** A step through water: a recorded splash or shove (see `wadingVoice`) over the bubbles and drops it throws. */
+const wade = (context: AudioContext, output: Output, noise: NoiseBank, sounds: PlayerSounds, step: Step): void => {
+    const { intensity, waterDepth, foot } = step;
+    const { shallows, deep, level, reverb, brightest, dullest, madeLevel } = wadingVoice;
+    wadeStep(context, output, noise, { intensity, depth: waterDepth, loudness: madeLevel });
+    const depth = clamp((waterDepth - shallows) / (deep - shallows), 0, 1);
+    const hardness = clamp(intensity, 0, 1);
+    const pace = (hardness - stepTouch.walking) / (1 - stepTouch.walking);
+    const weights = { wading: 1 - depth, wadingDeep: depth } as const;
+    for (const id of ['wading', 'wadingDeep'] as const) {
+        const weight = Math.sqrt(weights[id]);
+        if (weight < 0.05) continue;
+
+        const take = sounds.pick(id);
+        if (!take) continue;
+
+        // Deep water slows a leg down: the shove plays slower and lower the deeper it is.
+        const rate = (1 + 0.06 * pace - (id === 'wadingDeep' ? 0.12 * depth : 0)) * jitter(0.05);
+        sounds.play(take, output, {
+            rate,
+            level: level[id] * weight * (intensity / stepTouch.walking) ** stepTouch.loudness * jitter(0.12),
+            brightness: dullest + (brightest - dullest) * hardness,
+            pan: foot * stepTouch.side * jitter(0.3),
+            reverb,
+        });
+    }
+};
+
+/**
  * Plays a step: a recorded step on the floor, a different one each time and a little varied. A harder step is
  * louder, brighter and quicker, a creeping one soft and dull. A wet foot slaps and peels on hard floors and
- * squelches on soft ones (see `wetStep`), and dulls the step; a puddle splashes. In deeper water the wading
- * voices take over.
+ * squelches on soft ones (see `wetStep`), and dulls the step; a puddle splashes. In deeper water the foot
+ * wades instead (`wade`).
  */
 export const playFootstep = (
     context: AudioContext,
@@ -84,7 +127,7 @@ export const playFootstep = (
 ): void => {
     const { intensity, echo } = step;
     if (step.surface === 'water' && step.waterDepth > 0) {
-        if (!echo) wadeStep(context, output, noise, { intensity, depth: step.waterDepth });
+        if (!echo) wade(context, output, noise, sounds, step);
         return;
     }
     const puddle = step.surface === 'water';

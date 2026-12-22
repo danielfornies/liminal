@@ -542,9 +542,9 @@ export class App {
         this.player.teleport([position[0], 0, position[2]], yaw, pitch);
     }
 
-    private showEye({ position, yaw, pitch }: EyePose): void {
+    private showEye({ position, yaw, pitch, roll = 0 }: EyePose): void {
         this.camera.position.set(...position);
-        this.camera.rotation.set(pitch, yaw, 0, 'YXZ');
+        this.camera.rotation.set(pitch, yaw, roll, 'YXZ');
     }
 
     private bindEvents(): void {
@@ -967,7 +967,12 @@ export class App {
     private settle(rest: Rest): void {
         const { position } = this.camera;
         this.repose = new Repose(
-            { position: [position.x, position.y, position.z], yaw: this.player.yaw, pitch: this.player.pitch },
+            {
+                position: [position.x, position.y, position.z],
+                yaw: this.player.yaw,
+                pitch: this.player.pitch,
+                roll: this.camera.rotation.z,
+            },
             rest,
         );
         this.movementReleased = false;
@@ -1069,7 +1074,12 @@ export class App {
     /** Back to bed in the real bedroom: the player lies down and sleeps, then wakes, for real this time. */
     private goToSleep(home: Spawn & { bed: Bed }): void {
         const { x, y, z } = this.camera.position;
-        const eye: EyePose = { position: [x, y, z], yaw: this.player.yaw, pitch: this.player.pitch };
+        const eye: EyePose = {
+            position: [x, y, z],
+            yaw: this.player.yaw,
+            pitch: this.player.pitch,
+            roll: this.camera.rotation.z,
+        };
         this.playScene(fallingAsleep(home.bed, home, eye), () =>
             this.playScene(wakingUp(home.bed, home), (stood) => {
                 this.standUp(stood);

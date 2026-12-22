@@ -1,7 +1,8 @@
 import type { Output } from './soundEvents';
 
 /**
- * The player's own recorded sounds: footsteps on each kind of floor, and breathing, slow and deep or quick. Each set is
+ * The player's own recorded sounds: footsteps on each kind of floor, steps through shallow water and legs
+ * pushing through deeper water, and breathing, slow and deep or quick. Each set is
  * a file in `public/sounds/player/` of takes laid `slotSeconds` apart, cut from free recordings by
  * `scripts/sounds/import.ts`.
  */
@@ -14,6 +15,8 @@ export const playerRecordings = {
     sand: { slotSeconds: 0.8 },
     gravel: { slotSeconds: 0.8 },
     grass: { slotSeconds: 0.8 },
+    wading: { slotSeconds: 0.9 },
+    wadingDeep: { slotSeconds: 1.4 },
     breathing: { slotSeconds: 3 },
     panting: { slotSeconds: 1 },
 } as const;

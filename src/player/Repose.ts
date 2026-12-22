@@ -1,37 +1,107 @@
 import { worldConfig } from '../design/worldConfig';
 import { clamp, lerp, smoothFraction } from '../shared/math';
-import type { Vec3 } from '../types/geometry';
+import type { Vec2 } from '../types/geometry';
 import type { Rest, RestKind } from '../world/restingPlaces';
+import { curveThrough, wander } from './motion';
 import type { EyePose } from './sleep';
 
 /** Seconds to settle into each kind of rest, and to get up out of it. */
 const timing: Record<RestKind, { settle: number; rise: number }> = {
-    sit: { settle: 1.1, rise: 0.95 },
-    recline: { settle: 1.5, rise: 1.3 },
-    lean: { settle: 0.8, rise: 0.6 },
+    sit: { settle: 1.35, rise: 1.2 },
+    recline: { settle: 1.8, rise: 1.5 },
+    lean: { settle: 0.95, rise: 0.75 },
 };
 
-/** How far the head dips forward on the way down or up, at the middle of the motion. */
-const bow: Record<RestKind, number> = { sit: 0.14, recline: 0.1, lean: 0.06 };
+/**
+ * How each kind of rest moves the body. `bow` is how far the head leans forward over the knees on the way
+ * down and on the way up, in metres; `give`, how far past the seat it sinks as the cushion takes the weight,
+ * as a share of the drop; `nod`, how far the gaze drops while bowing, in radians.
+ */
+const bodily: Record<RestKind, { bow: number; rising: number; give: number; nod: number }> = {
+    sit: { bow: 0.16, rising: 0.22, give: 0.05, nod: 0.22 },
+    recline: { bow: 0.1, rising: 0.16, give: 0.04, nod: 0.15 },
+    lean: { bow: 0.06, rising: 0.04, give: 0.02, nod: 0.08 },
+};
+
+/**
+ * The shape of each motion over its fraction from 0 to 1, as `[fraction, share]` keys. Settling, the body
+ * turns and steps first, bows, then drops late and sinks a little into the seat; rising, it leans forward
+ * and pushes down first, then rises, a little past upright before it finds its balance.
+ */
+const shapes = {
+    settle: {
+        across: [
+            [0, 0],
+            [0.55, 0.88],
+            [0.85, 1],
+        ],
+        turn: [
+            [0, 0],
+            [0.45, 0.85],
+            [0.75, 1],
+        ],
+        down: [
+            [0, 0],
+            [0.3, 0.1],
+            [0.78, 1],
+            [1, 1],
+        ],
+        bow: [
+            [0, 0],
+            [0.5, 1],
+            [0.82, 0.25],
+            [1, 0],
+        ],
+        give: [
+            [0, 0],
+            [0.65, 0],
+            [0.8, 1],
+            [1, 0],
+        ],
+        gaze: [
+            [0, 0],
+            [0.7, 0.6],
+            [1, 1],
+        ],
+    },
+    rise: {
+        across: [
+            [0, 0],
+            [0.25, 0.1],
+            [0.7, 0.85],
+            [0.95, 1],
+        ],
+        up: [
+            [0, 0],
+            [0.22, -0.04],
+            [0.8, 1.02],
+            [1, 1],
+        ],
+        bow: [
+            [0, 0],
+            [0.35, 1],
+            [0.75, 0.3],
+            [1, 0],
+        ],
+        gaze: [
+            [0, 0],
+            [0.35, 0.1],
+            [1, 1],
+        ],
+    },
+} as const satisfies Record<string, Record<string, Vec2[]>>;
+
+/** How the head, settled, is never quite still: how far it sways in metres and turns in radians. */
+const settledSway = { sway: 0.004, turn: 0.006, inSeconds: 4 };
 
 /** The short way round from one angle to another. */
 const angleBetween = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
-/** The eye `t` of the way from `from` to `to`, dipping forward by `dip` along `yaw` in the middle. */
-const between = (from: Vec3, to: Vec3, t: number, yaw: number, dip: number): Vec3 => {
-    const arc = Math.sin(t * Math.PI) * dip;
-    return [
-        lerp(from[0], to[0], t) - Math.sin(yaw) * arc,
-        lerp(from[1], to[1], t) - arc * 0.5,
-        lerp(from[2], to[2], t) - Math.cos(yaw) * arc,
-    ];
-};
-
 /**
- * Sitting down, lying back or leaning on a rail, and getting up again: the eye eases from where the player
- * stood into the rest, stays there breathing slowly while they look about as far as the body lets them,
- * and on {@link rise} eases back up onto their feet. Only the eye moves; the player is handed the standing
- * pose once it is done.
+ * Sitting down, lying back or leaning on a rail, and getting up again: the body turns, bows and sinks into
+ * the rest (`shapes`), stays there breathing, never quite still, while they look about as far as the body
+ * lets them, and on {@link rise} leans forward and pushes back up onto their feet. Only the eye moves; the
+ * player is handed the standing pose once it is done.
  */
 export class Repose {
     private seconds = 0;
@@ -88,24 +158,48 @@ export class Repose {
     /** Where the eye is now. */
     get pose(): EyePose {
         const { rest, start } = this;
+        const { bow, rising, give, nod } = bodily[rest.kind];
+        const forward: Vec2 = [-Math.sin(rest.yaw), -Math.cos(rest.yaw)];
         if (this.risingFrom) {
             const { at, pose } = this.risingFrom;
-            const t = smoothFraction(Math.min(1, (this.seconds - at) / timing[rest.kind].rise));
+            const t = Math.min(1, (this.seconds - at) / timing[rest.kind].rise);
+            const { across, up, bow: bowing, gaze } = shapes.rise;
             const standing = this.standing;
+            const h = curveThrough(across, t);
+            const lean = curveThrough(bowing, t) * rising;
+            const quiet = 1 - smoothFraction(t);
             return {
-                position: between(pose.position, standing.position, t, pose.yaw, bow[rest.kind]),
+                position: [
+                    lerp(pose.position[0], standing.position[0], h) + forward[0] * lean,
+                    lerp(pose.position[1], standing.position[1], curveThrough(up, t)) - lean * 0.3,
+                    lerp(pose.position[2], standing.position[2], h) + forward[1] * lean,
+                ],
                 yaw: pose.yaw,
-                pitch: lerp(pose.pitch, standing.pitch, t),
+                pitch: lerp(pose.pitch, standing.pitch, curveThrough(gaze, t)) - curveThrough(bowing, t) * nod,
+                roll: (pose.roll ?? 0) * quiet,
             };
         }
-        const t = smoothFraction(Math.min(1, this.seconds / timing[rest.kind].settle));
-        const yaw = rest.yaw + this.turned;
-        const position = between(start.position, rest.eye, t, rest.yaw, bow[rest.kind]);
-        position[1] += this.breath * t;
+        const t = Math.min(1, this.seconds / timing[rest.kind].settle);
+        const { across, turn, down, bow: bowing, give: sinking, gaze } = shapes.settle;
+        const h = curveThrough(across, t);
+        const lean = curveThrough(bowing, t) * bow;
+        const drop = start.position[1] - rest.eye[1];
+        const turning = angleBetween(start.yaw, rest.yaw + this.turned);
+        const sway = this.sway;
         return {
-            position,
-            yaw: start.yaw + angleBetween(start.yaw, yaw) * t,
-            pitch: lerp(start.pitch, this.gazePitch, t),
+            position: [
+                lerp(start.position[0], rest.eye[0], h) + forward[0] * lean + sway.x,
+                lerp(start.position[1], rest.eye[1], curveThrough(down, t)) -
+                    lean * 0.3 -
+                    curveThrough(sinking, t) * give * drop +
+                    this.breath * smoothFraction(t),
+                lerp(start.position[2], rest.eye[2], h) + forward[1] * lean + sway.z,
+            ],
+            yaw: start.yaw + turning * curveThrough(turn, t) + sway.yaw,
+            pitch:
+                lerp(start.pitch, this.gazePitch, curveThrough(gaze, t)) - curveThrough(bowing, t) * nod + sway.pitch,
+            // Turning to sit, the head tips a little into the turn, and comes level as the body settles.
+            roll: (start.roll ?? 0) * (1 - h) + Math.sign(turning) * 0.04 * Math.sin(Math.PI * curveThrough(turn, t)),
         };
     }
 
@@ -124,5 +218,18 @@ export class Repose {
     private get breath(): number {
         const depth = this.rest.kind === 'recline' ? 0.007 : 0.005;
         return Math.sin(this.seconds * 1.3) * depth;
+    }
+
+    /** How far the settled head has wandered, along `x` and `z` and in its turn and tilt, growing over the first seconds at rest. */
+    private get sway(): { x: number; z: number; yaw: number; pitch: number } {
+        const { sway, turn, inSeconds } = settledSway;
+        const seconds = this.restedSeconds;
+        const grown = smoothFraction(Math.min(1, seconds / inSeconds));
+        return {
+            x: wander(seconds, 1) * sway * grown,
+            z: wander(seconds, 2) * sway * grown,
+            yaw: wander(seconds, 3) * turn * grown,
+            pitch: wander(seconds, 4) * turn * grown,
+        };
     }
 }
