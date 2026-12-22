@@ -889,8 +889,7 @@ const carrels = (context: ChunkContext, room: PlanRoom): void => {
             [1.3, 1.5],
             (placement) => {
                 if (!random.chance(0.85)) return;
-                const desk = turnedAround(placement);
-                context.withFrame(desk, () => {
+                context.withFrame(placement, () => {
                     if (cast) addCastTable(context, { position: [0, -0.37], turns: 0 }, [1.2, 0.7]);
                     else addDesk(context, { position: [0, -0.37], turns: 0 }, random.pick([1.1, 1.2, 1.2, 1.3]), 0.7);
                     carrelSeat(context);
