@@ -30,7 +30,7 @@ land, grows its grass and moss. A recipe never calls `raiseWallOrder`, `dressRoo
 | `connector` | It is built to climb to openings above its floor; its odds among its zone's climbing rooms. |
 | `takesStairs: false` | No room for a stair tower, so the layout keeps it off the low side of a level change. |
 | `holdsOddities: false` | Its ways or pools often fill it, leaving no floor for anything strange, so no dead end ends in it. |
-| `descender` | It falls through a shaft to a neighbour storeys below: `{ weight, drops }`. |
+| `descender` | It falls through a shaft to a neighbour storeys below: `{ weight, drops, into }`, `into` the zones it may fall to, any if left out. |
 | `winds` | Its way curves or slants through solid mass; a winding stretch of the world favours it (`design/winding.ts`). |
 | `sameInEveryWorld` | Its random stream leaves out the seed, as for the bedroom and the house. |
 | `streetPlace` | Where on a street grid it belongs: `way`, `crossing` or `square` (`design/streetGrid.ts`). In a gridded zone, a room without one comes up only where the grid frays. |
@@ -238,6 +238,18 @@ first. The trails end at it, and a ring of clear ground round it joins them (`ce
     long straight stair from a round terrace across the room, up to a landing in the sky and a gate of light.
   - The island in the sky is a round lawn in flower on a cone of rock, with a tree in blossom on it. The
     gate in the clouds is a white arch across the round terrace, facing the first way in, under a rainbow.
+- **Hell on Earth** (zone `fallenSky`, in `skyway.ts`, family `underworld`, a pocket of `heaven`): the ways
+  above the clouds gone dark. A wing of the skyway whose mood is menacing is laid as hell on earth instead
+  (`fallen` in `world/zoneMap.ts`), and its mood stays menacing. Because the underworld holds it too, heaven
+  and the underworld are kin, so a dreamer who leans dark is led on from heaven down into hell.
+  - Its rooms are the skyway's own, built again in its zone: the path above the storm (`fallenWalk`), the
+    stair into the red sky (`fallenStair`) and the gate over the storm (`fallenGate`), with no rainbow.
+  - Its lamps and gates burn the red of blood (`skyGlows`, `bloodGlow`). Over it hangs a blood-red aurora
+    (`Atmosphere.aurora`), and a storm is nearly always rolling in the cloud below, flashing through the sea
+    of cloud, its thunder coming from under your feet.
+  - Where hell lies storeys below, a way may end at the slide into hell (`hellChute`): one unbroken
+    corkscrew slide down round a black column, from 13.5 m to 90 m into the earth, to a terrace at the door
+    to hell. A stair winds up inside the column, so the way back is on foot.
 - **Catacombs** (`catacombs.ts`, `catacombHalls.ts`, families `sacred` and `underworld`): low galleries cut in
   soft rock under the church, sinking a storey for every room in, lit by candles that are mostly out.
   - Burial galleries are cut as the Romans cut them (`catacombGalleries.ts`): passages about a metre and a
@@ -565,7 +577,8 @@ corridor and the catacombs' burial passage.
   - the brutalist **abyss** and the megastructure **void crossing**;
   - the office **stairwell void** and the car park **helix ramp** and **ramp well**;
   - the sewers' **overflow cascade** and the caves' **sinkhole**;
-  - the catacombs' **well of bones** and hell's **descent**.
+  - the catacombs' **well of bones** and hell's **descent**;
+  - hell on earth's **slide into hell**, which falls only into hell.
 
   The edge opens as a door at the neighbour's floor (`sunk`). A short passage runs from the foot of the shaft
   to it (`construction/elements/descent.ts`). The well stair starts on the wall that ends its last flight

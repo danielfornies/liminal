@@ -133,6 +133,8 @@ type SkyView = {
     sunStrength: Node<'float'>;
     toSun: Node<'float'>;
     lightning: Node<'vec3'>;
+    /** How bright the aurora hangs over the eye, from 0 to 1. */
+    aurora: Node<'float'>;
 };
 
 const skyViewOf = (shared: SharedUniforms): SkyView => {
@@ -158,10 +160,50 @@ const skyViewOf = (shared: SharedUniforms): SkyView => {
         sunStrength,
         toSun: max(dot(direction, normalize(shared.u_sunDirection)), 0).toVar(),
         lightning: lightningInSky(shared, direction).toVar(),
+        aurora: skyAir(shared, cameraPosition.xz, 4).r.toVar(),
     };
 };
 
-/** Clear sky: the zenith overhead, paling into the haze towards the horizon, brightest near the sun; then stars. */
+/**
+ * An aurora the red of blood: curtains of light folding across the sky high overhead, their hems brightest,
+ * rays shimmering up through them, the whole slowly writhing. Nothing where the place has none.
+ */
+const auroraOver = (shared: SharedUniforms, view: SkyView): Node<'vec3'> => {
+    const { up, height, direction, aurora } = view;
+    const glow = vec3(0).toVar();
+    If(aurora.greaterThan(0.002), () => {
+        const time = shared.u_time;
+        // Where the ray meets a sheet high above, so the curtains close in towards the horizon.
+        const sheet = direction.xz.div(height.add(0.12)).mul(2.5).toVar();
+        const writhe = valueNoise(sheet.mul(0.22).add(vec2(time.mul(0.012), time.mul(-0.008)))).sub(0.5);
+        const fold = sheet.y
+            .add(writhe.mul(4))
+            .add(sin(sheet.x.mul(0.45).add(time.mul(0.05))).mul(0.9))
+            .toVar();
+        const band = sin(fold.mul(1.15)).mul(0.5).add(0.5).toVar();
+        const curtain = pow(band, 5).toVar();
+        // The hem is the lower, brighter edge of each fold.
+        const hem = pow(band, 18);
+        const rays = valueNoise(vec2(sheet.x.mul(5).add(fold.mul(1.5)), time.mul(0.35)))
+            .mul(0.7)
+            .add(0.3);
+        const color = mix(vec3(0.42, 0.0, 0.03), vec3(1.0, 0.08, 0.04), hem);
+        const above = smoothstep(0.04, 0.3, up);
+        glow.assign(
+            color
+                .mul(curtain.mul(rays).add(hem.mul(0.6)))
+                .mul(above)
+                .mul(aurora)
+                .mul(3),
+        );
+    });
+    return glow;
+};
+
+/**
+ * Clear sky: the zenith overhead, paling into the haze towards the horizon, brightest near the sun; then stars,
+ * and the aurora where there is one.
+ */
 const clearSky = (shared: SharedUniforms, view: SkyView): Node<'vec3'> => {
     const { direction, up, height, zenith, haze, cover, clearness, sunLight, toSun } = view;
     const toZenith = exp(height.negate().mul(clearness.mul(3).add(3.2))).oneMinus();
@@ -175,6 +217,7 @@ const clearSky = (shared: SharedUniforms, view: SkyView): Node<'vec3'> => {
         .mul(smoothstep(0.06, 0.35, up));
     sky.addAssign(vec3(0.9, 0.93, 1).mul(stars));
     sky.addAssign(sunLight.mul(smoothstep(0.99955, 0.99985, toSun).mul(5)));
+    sky.addAssign(auroraOver(shared, view));
     return sky;
 };
 

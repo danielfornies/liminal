@@ -27,14 +27,15 @@ export const atmosphereMapConfig = {
 
 /**
  * What the sky reads, one texture layer each: haze colour and density, zenith and stars, sun and clouds,
- * and the structure beyond, the sea of cloud, the land's height (see {@link landComponent}) and how far it
- * falls away.
+ * the structure beyond, the sea of cloud, the land's height (see {@link landComponent}) and how far it
+ * falls away, and the aurora.
  */
 const skyChannels = [
     [channels.fog, channels.fog + 1, channels.fog + 2, channels.fogDensity],
     [channels.zenith, channels.zenith + 1, channels.zenith + 2, channels.stars],
     [channels.sun, channels.sun + 1, channels.sun + 2, channels.clouds],
     [channels.beyond, channels.cloudSea, undefined, channels.landFall],
+    [channels.aurora, undefined, undefined, undefined],
 ] as const;
 const skyLayers = skyChannels.length;
 /** Where in the sky's map the world height of the land lies, read from the land under each cell. */

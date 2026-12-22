@@ -56,9 +56,11 @@ export const channels = {
     cloudSea: afterParticles + 12,
     /** How far the land falls away under a place in the air (`ZoneDefinition.aloft`). Sky map only. */
     landFall: afterParticles + 13,
+    /** How bright an aurora hangs in the sky (`Atmosphere.aurora`). Sky map only. */
+    aurora: afterParticles + 14,
 } as const;
 
-export const vectorLength = channels.landFall + 1;
+export const vectorLength = channels.aurora + 1;
 /** Enough layers for every particle kind, the wind and the open sky, which the shaders read on the GPU. */
 export const textureLayers = Math.ceil((channels.open + 1) / 4);
 
@@ -101,6 +103,7 @@ export const atmosphereVector = (zone: ZoneId, finish = 0): Float32Array => {
     vector[channels.beyond] = atmosphere.beyond ?? 0;
     vector[channels.cloudSea] = atmosphere.cloudSea ?? 0;
     vector[channels.landFall] = aloft?.depth ?? 0;
+    vector[channels.aurora] = atmosphere.aurora ?? 0;
     return vector;
 };
 

@@ -58,7 +58,8 @@ from just beside or behind you. How often each comes from behind is `uneasyBeari
 
 Thunder follows each strike of lightning as long after the flash as sound takes to come that far
 (`thunder.ts`). A near strike cracks and rolls, a far one only rumbles, duller and quieter the further it
-fell, and muffled under a roof. The peals are recordings, CC0 from Freesound, credited in
+fell, and muffled under a roof. Over a sea of cloud the storm lies below, and its thunder comes from under
+the ears (`thunderBelow`). The peals are recordings, CC0 from Freesound, credited in
 `public/sounds/thunder/CREDITS.md`. Until they have loaded, or if they cannot, a rumble of filtered noise
 stands in.
 

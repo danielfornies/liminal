@@ -509,7 +509,9 @@ of offices is lonely and the next eerie. The mood and the place shape each other
   fields hopeful. Where the world frays, wings lean dreamy and eerie (`fraying`), and the last room of a dead
   end leans darker (`deadEnd`). Some rooms bring their own mood whatever the wing's (`rooms`): crawls and
   secret passages are creepy, rooms gone wrong eerie, and the night fair's ghost trains and fun houses
-  creepy.
+  creepy. A zone of one mood keeps it wherever it lies, as hell on earth stays menacing.
+- **A mood can change the place.** A wing of the ways above the clouds whose mood is menacing is laid as hell
+  on earth (`fallen` in `world/zoneMap.ts`, `archetypes/AGENTS.md`).
 - **Mood to place.** A wing's mood makes the rooms that suit it (`suits`) `favour` times likelier. Its
   `traits` dim or brighten the lamps and lean them warm or cold, let in more oddities and decay or fewer,
   bend more or fewer of its ways (§ Winding stretches), say which music suits the place and how readily it comes (`audio/AGENTS.md` § Music), and how hard the

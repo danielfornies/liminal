@@ -1,10 +1,12 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
 import { openSpanOf } from '../../construction/edgeFrame';
+import { type Descent, shaftDescent } from '../../construction/elements/descent';
 import { type RaisedOpening, raisedOpenings, wallFrame } from '../../construction/elements/levels';
 import { addPathGuard, addSlab, arcPath, type GuardOptions, polar } from '../../construction/elements/organic';
-import { addSlide, type SlideOptions } from '../../construction/elements/slides';
+import { addCorkscrewSlide, addSlide, type SlideOptions } from '../../construction/elements/slides';
 import { addFlight, addSpiralStair, type FlightOptions, flightLength } from '../../construction/elements/stairs';
 import { traceField, type WayField, wallNormal } from '../../construction/elements/sweep';
+import { signedArea } from '../../construction/MeshBatcher';
 import { addGrassTuft } from '../../construction/props/groundCover';
 import {
     addArchway,
@@ -12,6 +14,8 @@ import {
     addOrbLamp,
     addRainbow,
     addWhiteBench,
+    type SkyGlow,
+    skyGlows,
 } from '../../construction/props/heavenProps';
 import { addBlossomTree } from '../../construction/props/sacredProps';
 import { buildLandBelow } from '../../construction/shell';
@@ -20,8 +24,9 @@ import { boundsOf, closestOnSegment, distanceBetween, pointInPolygon } from '../
 import { clamp } from '../../shared/math';
 import { hash, valueNoise } from '../../shared/random';
 import { expandRect, rectAround, rectContains, rectsOverlap } from '../../shared/rect';
-import type { QuarterTurns, Rect, Vec2 } from '../../types/geometry';
-import { type Side, sides } from '../../types/world';
+import type { QuarterTurns, Rect, Vec2, Vec3 } from '../../types/geometry';
+import { steadyLight } from '../../types/lights';
+import { type Side, sides, type ZoneId } from '../../types/world';
 import { type StairLook, stairLookFor } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
@@ -32,8 +37,18 @@ import { crossingOf, turnsToward } from './recipes';
  * railed slabs, in long straights and long sweeping curves from opening to opening, meeting on a round
  * terrace where three or more come together. A sea of cloud lies over the flower hills far below
  * (`Atmosphere.cloudSea`), so the ways, climbing from the hills, pass under it, up through it and out over it.
- * They climb by straight stairs, each with a straight slide beside it for coming back down.
+ * They climb by straight stairs, each with a straight slide beside it for coming back down. Hell on earth
+ * (`fallenSky`) is built of the same ways under a dark sky, its lamps and gates burning red.
  */
+
+/** Whether a zone is one of the ways over the clouds, fair or fallen into hell on earth. */
+const isSkyway = (zone: ZoneId): boolean => zone === 'skyway' || zone === 'fallenSky';
+
+/** Whether the room is of hell on earth. */
+const fallen = (context: ChunkContext): boolean => context.info.record.zone === 'fallenSky';
+
+/** The glow of the room's lamps and gates: warm over the fair ways, blood red over the fallen. */
+const glowOf = (context: ChunkContext): SkyGlow => (fallen(context) ? skyGlows.fallen : skyGlows.fair);
 
 /** Half the width of a way over the clouds. */
 const wayHalf = 1.1;
@@ -108,9 +123,10 @@ type Ways = { hub?: Disc; ribbons: Ribbon[]; climbs: Climb[]; look: StairLook; s
 
 /**
  * What a room over the clouds asks of its ways: a round terrace that large, a stairway up into the sky
- * (`heavenward`), and whether they are floored with glass.
+ * (`heavenward`), whether they are floored with glass, and a slide winding down from the terrace into hell
+ * (`chute`).
  */
-type WayOptions = { hub?: number; heavenward?: true; glass?: true };
+type WayOptions = { hub?: number; heavenward?: true; glass?: true; chute?: true };
 
 /** The way out of the room at `side`, as an angle on the floor plane. */
 const outwardOf = (side: Side): number => wallFrame(side).heading + Math.PI;
@@ -145,16 +161,16 @@ const swingAt = (context: ChunkContext, side: Side): { along: number; heading: n
 const crossingAt = (context: ChunkContext, side: Side, span: Vec2): { along: number; heading: number } => {
     const edge = context.info.edges[side];
     if (edge.shape.kind !== 'open') return { along: (span[0] + span[1]) / 2, heading: outwardOf(side) };
-    if (edge.neighbor.zone === 'skyway') return swingAt(context, side);
+    if (isSkyway(edge.neighbor.zone)) return swingAt(context, side);
     return { along: crossingOf(context, side), heading: outwardOf(side) };
 };
 
-/** The openings at the floor, each with the way's half width as far as the opening allows. */
+/** The openings at the floor, not above it or sunk below it, each with the way's half width as far as the opening allows. */
 const mouthsOf = (context: ChunkContext): Mouth[] =>
     sides.flatMap((side) => {
         const edge = context.info.edges[side];
         const span = openSpanOf(edge.shape);
-        if (!span || edge.level > 0.05) return [];
+        if (!span || Math.abs(edge.level) > 0.05) return [];
         const half = edge.shape.kind === 'open' ? wayHalf : Math.min(wayHalf, (span[1] - span[0]) / 2 - 0.05);
         return [{ side, half, ...crossingAt(context, side, span) }];
     });
@@ -440,12 +456,16 @@ const stairwayAlong = (context: ChunkContext, look: StairLook, heading: number, 
                 rise,
                 [0],
             );
-            addGateOfLight(context, {
-                position: at(head + stairway.landing * 0.6),
-                turns: 0,
-                elevation: rise,
-                pose: { yaw: Math.atan2(Math.cos(heading), Math.sin(heading)) },
-            });
+            addGateOfLight(
+                context,
+                {
+                    position: at(head + stairway.landing * 0.6),
+                    turns: 0,
+                    elevation: rise,
+                    pose: { yaw: Math.atan2(Math.cos(heading), Math.sin(heading)) },
+                },
+                glowOf(context),
+            );
         },
     };
     return { hub: { center: at(-back), radius: hubRadius }, climb, rise };
@@ -766,7 +786,7 @@ const borderGuards = (context: ChunkContext, mouths: readonly Mouth[], guard: Gu
     for (const side of sides) {
         const edge = context.info.edges[side];
         if (edge.shape.kind === 'wall' || edge.level > 0.05) continue;
-        if (edge.neighbor.zone === 'skyway' && Math.abs(edge.rise) < 0.05) continue;
+        if (isSkyway(edge.neighbor.zone) && Math.abs(edge.rise) < 0.05) continue;
         const line: [Vec2, Vec2] = {
             n: [
                 [inset, inset],
@@ -797,12 +817,53 @@ const paveField = (
     context: ChunkContext,
     field: WayField,
     { material, thickness, level }: { material: MaterialKey; thickness: number; level: number },
+    hole?: readonly Vec2[],
 ): Vec2[][] => {
     const chains = traceField(field).filter((chain) => chain.length > 1);
     for (const outline of outlinesOf(context, chains, field))
-        addSlab(context, outline, level, { thickness, material, sideMaterial: 'heavenWhite', guard: false });
+        addSlab(context, hole ? pierced(outline, hole) : outline, level, {
+            thickness,
+            material,
+            sideMaterial: 'heavenWhite',
+            guard: false,
+        });
     return chains;
 };
+
+/**
+ * `outline` with `hole` cut out of it, where it lies inside: the hole joined to the outline's nearest corner
+ * by a seam of no width, so the slab is still one outline.
+ */
+const pierced = (outline: readonly Vec2[], hole: readonly Vec2[]): Vec2[] => {
+    if (!hole.every((point) => pointInPolygon(point, outline))) return [...outline];
+
+    const distanceTo = (point: Vec2) => Math.min(...hole.map((corner) => distanceBetween(point, corner)));
+    const nearest = outline.reduce(
+        (best, point, index) => (distanceTo(point) < distanceTo(outline[best]) ? index : best),
+        0,
+    );
+    const entry = hole.reduce(
+        (best, corner, index) =>
+            distanceBetween(corner, outline[nearest]) < distanceBetween(hole[best], outline[nearest]) ? index : best,
+        0,
+    );
+    // Round the hole the other way from the outline, so the cut is a hole and not more slab.
+    const round = [...hole.slice(entry), ...hole.slice(0, entry + 1)];
+    const turned = Math.sign(signedArea(outline)) === Math.sign(signedArea(hole)) ? round.reverse() : round;
+    return [...outline.slice(0, nearest + 1), ...turned, ...outline.slice(nearest)];
+};
+
+/** The signed distance from the edge of the polygon `outline`, negative inside it. */
+const polygonField =
+    (outline: readonly Vec2[]): WayField =>
+    (point) => {
+        let nearest = Number.POSITIVE_INFINITY;
+        for (let i = 0; i < outline.length; i++) {
+            const closest = closestOnSegment(point, outline[i], outline[(i + 1) % outline.length]);
+            nearest = Math.min(nearest, distanceBetween(point, closest));
+        }
+        return pointInPolygon(point, outline) ? -nearest : nearest;
+    };
 
 /**
  * The white joints across a way of glass between one pane and the next, every `glass.paneMeters` along it,
@@ -842,6 +903,209 @@ const unionOf =
         fields.reduce((nearest, each) => Math.min(nearest, each(point)), Number.POSITIVE_INFINITY);
 
 /**
+ * The slide into hell and the column it winds round, in metres. The round terrace (`hub`) rings a stairwell
+ * down the hollow column (`well` inside, `column` outside), a spiral stair in it falling `stairPerTurn` a
+ * turn from a landing `landingSweep` radians round. The slide runs `radius` out, first diving `dive` in the first `diveSweep` radians round, then falling
+ * about `perTurn` a turn. At the foot a landing rings the column, `landing` out.
+ */
+const chuteLook = {
+    hub: 4.2,
+    well: 2.95,
+    landingSweep: 0.8,
+    column: 3.2,
+    stairPerTurn: 3.6,
+    radius: 5,
+    width: 1,
+    dive: 3.5,
+    diveSweep: Math.PI / 3,
+    perTurn: 12,
+    landing: 5.9,
+} as const;
+
+/**
+ * A slide into hell from the round terrace: the pad it is stepped onto from, the outline of the stairwell
+ * cut out of the terrace, the gaps in the rail where the slide and the stair begin, and how to build it.
+ */
+type Chute = { pad: Disc; well: Vec2[]; gaps: Rect[]; build: () => void };
+
+/** Where a way first crosses the circle `radius` round `center`, as an angle round it, if it does. */
+const crossingRound = (path: readonly Vec2[], center: Vec2, radius: number): number | undefined => {
+    for (let i = 0; i < path.length - 1; i++) {
+        const [a, b] = [distanceBetween(path[i], center), distanceBetween(path[i + 1], center)];
+        if ((a - radius) * (b - radius) > 0) continue;
+
+        const t = (radius - a) / (b - a || 1);
+        const [x, z] = [path[i][0] + (path[i + 1][0] - path[i][0]) * t, path[i][1] + (path[i + 1][1] - path[i][1]) * t];
+        return Math.atan2(z - center[1], x - center[0]);
+    }
+    return undefined;
+};
+
+/** `angle` brought within half a turn either side of nothing. */
+const wrapped = (angle: number): number => Math.atan2(Math.sin(angle), Math.cos(angle));
+
+/**
+ * The sweep that winds from `start` about `nominal` round and on to face `toward`, never less than `least`.
+ */
+const sweepToward = (start: number, nominal: number, toward: number, least: number): number => {
+    let sweep = nominal + wrapped(toward - (start + nominal));
+    while (sweep < least) sweep += Math.PI * 2;
+    return sweep;
+};
+
+/**
+ * Where the slide into hell starts round the column: just past a way crossing over it, where the widest
+ * stretch follows before the next, so its first plunge runs under no way.
+ */
+const chuteStart = (ribbons: readonly Ribbon[], center: Vec2): number => {
+    const { radius } = chuteLook;
+    const crossings = ribbons
+        .flatMap(({ path, halves }) => {
+            const angle = crossingRound(path, center, radius);
+            const reach = Math.asin(Math.min(1, (Math.max(...halves) + 0.35) / radius));
+            return angle === undefined ? [] : [{ angle, reach }];
+        })
+        .sort((a, b) => a.angle - b.angle);
+    if (!crossings.length) return 0;
+
+    const gaps = crossings.map((crossing, index) => {
+        const next = crossings[(index + 1) % crossings.length];
+        const span = wrapped(next.angle - crossing.angle - 1e-6) + Math.PI;
+        return { from: crossing.angle + crossing.reach, open: span - crossing.reach - next.reach };
+    });
+    return gaps.reduce((best, gap) => (gap.open > best.open ? gap : best)).from + 0.1;
+};
+
+/** The way out of the room at `side`, as an angle on the floor plane round the middle of the room. */
+const sideAngle: Record<Side, number> = { n: -Math.PI / 2, e: 0, s: Math.PI / 2, w: Math.PI };
+
+/**
+ * The hollow column of black rock the slide into hell winds round, `depth` down from under the terrace,
+ * ringed outside with seams of red light, a doorway at its foot facing `side`, a spiral stair winding down
+ * inside it from `top` round to the doorway.
+ */
+const addChuteColumn = (context: ChunkContext, center: Vec2, depth: number, side: Side, top: number): void => {
+    const { well, column, stairPerTurn } = chuteLook;
+    const facing = sideAngle[side];
+    const doorHeight = 2.4;
+    // The column's walls, inside and out, open at the doorway and over it from the doorway's head up.
+    for (const [radius, inward] of [
+        [column, -1],
+        [well, 1],
+    ] as const) {
+        const gap = Math.asin(0.7 / radius);
+        const round = arcPath(center, radius, facing + gap, facing + Math.PI * 2 - gap, 30);
+        const over = arcPath(center, radius, facing - gap, facing + gap, 3);
+        context.mesh.wall('hellBasalt', round, [-depth, -slabThickness], inward, { smooth: true });
+        context.mesh.wall('hellBasalt', over, [-depth + doorHeight, -slabThickness], inward, { smooth: true });
+        const span = { bottom: -depth - 1, top: -slabThickness };
+        for (let i = 0; i < round.length - 1; i++) context.addSegmentCollider(round[i], round[i + 1], 0.06, span);
+        context.addSegmentCollider(over[0], over[over.length - 1], 0.06, { ...span, bottom: -depth + doorHeight });
+    }
+    const floor = arcPath(center, well, 0, Math.PI * 2, 32).slice(0, -1);
+    context.mesh.polygon('hellFloor', floor, -depth);
+    context.addFloorPolygon(floor.map(([x, z]): Vec3 => [x, -depth, z]));
+    for (let y = -slabThickness - 6; y > -depth + 3; y -= 9)
+        context.mesh.cylinder('bloodGlow', center, column + 0.02, [y, y + 0.1], { segments: 28, capped: false });
+    const turns = depth / stairPerTurn;
+    addSpiralStair(context, {
+        center,
+        inner: 0.3,
+        outer: well - 0.1,
+        startAngle: top,
+        sweep: sweepToward(top, turns * Math.PI * 2, facing - 0.6, Math.PI),
+        from: 0,
+        to: -depth,
+        material: 'hellBasalt',
+        guard: { style: 'none' },
+        post: 'hellBasalt',
+    });
+    for (let y = -6; y > -depth; y -= 18)
+        context.addLight([center[0], y, center[1]], {
+            color: skyGlows.fallen.color,
+            candela: 4,
+            behavior: steadyLight,
+        });
+};
+
+/**
+ * The landing ringing the foot of the column, `depth` down, where the slide runs off at `foot`: railed, a
+ * way from it to the doorway of `descent`, a red lamp beside it, its rail open at the column's doorway.
+ */
+const addChuteLanding = (context: ChunkContext, center: Vec2, descent: Descent, guard: GuardOptions): void => {
+    const { landing, column, radius } = chuteLook;
+    const depth = descent.depth;
+    const door = borderPoint(context.size, descent.side, (descent.span[0] + descent.span[1]) / 2);
+    const toward = Math.atan2(door[1] - center[1], door[0] - center[0]);
+    const half = Math.min(wayHalf, (descent.span[1] - descent.span[0]) / 2 - 0.05);
+    const field = unionOf([
+        (point: Vec2) =>
+            Math.max(distanceBetween(point, center) - landing, column - 0.1 - distanceBetween(point, center)),
+        ribbonField({ path: [polar(center, toward, radius), door], halves: [wayHalf, half], cuts: [] }),
+    ]);
+    const chains = paveField(context, field, { material: 'skyPaving', thickness: slabThickness, level: -depth });
+    const gaps = [rectAround(door, half + 0.3), rectAround(polar(center, sideAngle[descent.side], column), 0.9)];
+    for (const chain of chains) addPathGuard(context, chain, -depth, { ...guard, gaps: stretchesWithin(chain, gaps) });
+    const lamp = polar(center, toward + 0.9, landing - 0.4);
+    addOrbLamp(context, { position: lamp, turns: 0, elevation: -depth }, 2.6, skyGlows.fallen);
+};
+
+/**
+ * The slide into hell, where the room descends to a neighbour far below (`shaftDescent`): from a pad beside
+ * the round terrace it winds down round a hollow column of black rock under it, unbroken, and runs off onto
+ * a landing by the doorway at the neighbour's floor; a stair winds back up inside the column. With no
+ * neighbour below, there is only the terrace.
+ */
+const planChute = (context: ChunkContext, ways: Ways, { center }: Disc): Chute | undefined => {
+    const descent = shaftDescent(context);
+    if (!descent) return undefined;
+
+    const { radius, width, dive, diveSweep, perTurn, well, landingSweep } = chuteLook;
+    const depth = descent.depth;
+    const start = chuteStart(ways.ribbons, center);
+    const head = polar(center, start, radius);
+    const door = borderPoint(context.size, descent.side, (descent.span[0] + descent.span[1]) / 2);
+    const toward = Math.atan2(door[1] - center[1], door[0] - center[0]);
+    // Round as far as falls `perTurn` a turn after the dive, then on to where the foot faces the doorway.
+    const nominal = diveSweep + ((depth - dive) / perTurn) * Math.PI * 2;
+    const sweep = sweepToward(start, nominal, toward, diveSweep + Math.PI);
+    const fall = (depth - dive) / (sweep - diveSweep);
+    const heightAt = (around: number) =>
+        around < diveSweep ? (-dive * around) / diveSweep : -dive - (around - diveSweep) * fall;
+    const stairTop = start + Math.PI;
+    return {
+        pad: { center: polar(head, start - Math.PI / 2, 0.9), radius: 1 },
+        // The well, but for a landing before the stair's top step.
+        well: [center, ...arcPath(center, well, stairTop, stairTop + Math.PI * 2 - landingSweep, 28)],
+        gaps: [
+            rectAround(polar(head, start - Math.PI / 2, 0.2), 0.7),
+            ...[0.6, 1.2, 1.8, 2.4].map((out) => rectAround(polar(center, stairTop - 0.03, out), 0.35)),
+        ],
+        build: () => {
+            addChuteColumn(context, center, depth, descent.side, stairTop);
+            const material = 'heavenWhite';
+            addCorkscrewSlide(context, {
+                center,
+                radius,
+                start,
+                sweep,
+                heightAt,
+                width,
+                material,
+                sideMaterial: 'hellBasalt',
+            });
+            addChuteLanding(context, center, descent, ways.look.guard);
+        },
+    };
+};
+
+/** The point on the chunk's border `along` the side `side`. */
+const borderPoint = (size: number, side: Side, along: number): Vec2 => {
+    const points: Record<Side, Vec2> = { n: [along, 0], s: [along, size], w: [0, along], e: [size, along] };
+    return points[side];
+};
+
+/**
  * Lays a room over the clouds: cuts away the floor for the sky below, and lays the railed ways from every
  * opening at the floor, every stair's foot and every spiral's round terrace, as one slab traced round them
  * all: of white stone, or with `glass` of glass between terraces of stone. The middle of every way is kept
@@ -854,9 +1118,11 @@ const layWays = (context: ChunkContext, options: WayOptions = {}): Ways => {
     buildLandBelow(context.mesh, context.info, landStep, 0.6);
     const ways = planWays(context, stairLookFor(context), options);
     const spirals = ways.climbs.flatMap((climb) => (climb.kind === 'spiral' ? [climb] : []));
+    const chute = options.chute && ways.hub ? planChute(context, ways, ways.hub) : undefined;
     const discs = [
         ...(ways.hub ? [ways.hub] : []),
         ...spirals.map((spiral): Disc => ({ center: spiral.center, radius: spiralReach + padRing })),
+        ...(chute ? [chute.pad] : []),
     ];
     const terraces = unionOf(
         discs.map(
@@ -865,7 +1131,10 @@ const layWays = (context: ChunkContext, options: WayOptions = {}): Ways => {
                     distanceBetween(point, center) - radius,
         ),
     );
-    const field = unionOf([...ways.ribbons.map(ribbonField), terraces]);
+    const ground = unionOf([...ways.ribbons.map(ribbonField), terraces]);
+    const well = chute?.well;
+    const cut = well && polygonField(well);
+    const field: WayField = cut ? (point) => Math.max(ground(point), -cut(point)) : ground;
     const stone: { material: MaterialKey; thickness: number; level: number } = {
         material: 'skyPaving',
         thickness: slabThickness,
@@ -875,18 +1144,23 @@ const layWays = (context: ChunkContext, options: WayOptions = {}): Ways => {
         context,
         field,
         options.glass ? { ...stone, material: 'skyGlass', thickness: glass.thickness } : stone,
+        well,
     );
     if (options.glass) {
         for (const ribbon of ways.ribbons) addPaneJoints(context, ribbon, terraces);
         if (discs.length) paveField(context, terraces, { ...stone, level: 0.02 });
     }
-    const feet = ways.climbs.flatMap((climb) => (climb.kind === 'flight' ? [expandRect(climb.ground, 0.02)] : []));
+    const feet = [
+        ...ways.climbs.flatMap((climb) => (climb.kind === 'flight' ? [expandRect(climb.ground, 0.02)] : [])),
+        ...(chute?.gaps ?? []),
+    ];
     for (const chain of chains)
         addPathGuard(context, chain, 0, { ...ways.look.guard, gaps: stretchesWithin(chain, feet) });
     borderGuards(context, mouthsOf(context), ways.look.guard);
     for (const climb of ways.climbs) climb.build();
+    chute?.build();
     const lanes = ways.ribbons.flatMap(({ path }) => path.map((point) => rectAround(point, 0.5)));
-    context.keptClear.push(...lanes);
+    context.keptClear.push(...lanes, ...(well ? [expandRect(boundsOf(well), 0.3)] : []));
     context.placement.reserve({ x0: 0, z0: 0, x1: size, z1: size });
     return ways;
 };
@@ -930,13 +1204,13 @@ const furnishWays = (context: ChunkContext, ways: Ways): void => {
             const [a, b] = [way.path[i], way.path[i + 1]];
             const side = (index % 2 ? 1 : -1) * (Math.min(...way.halves) - 0.35);
             const position = polar(a, toward(a, b) + Math.PI / 2, side);
-            addOrbLamp(context, { position, turns: 0 }, random.range(2.4, 3));
+            addOrbLamp(context, { position, turns: 0 }, random.range(2.4, 3), glowOf(context));
         }
         return;
     }
     for (let lamp = random.integer(1, 2); lamp > 0; lamp--) {
         const position = terraceSpot(context, ways, 0.3);
-        if (position) addOrbLamp(context, { position, turns: 0 }, random.range(2.4, 3));
+        if (position) addOrbLamp(context, { position, turns: 0 }, random.range(2.4, 3), glowOf(context));
     }
     if (random.chance(0.6)) {
         const position = terraceSpot(context, ways, 1.1);
@@ -1053,9 +1327,38 @@ const cloudGate: Archetype = {
                 { width, height: 4.2, opening: 3, spring: 2.8, thickness: 0.4 },
             );
         }
-        addRainbow(context, [size / 2, -8, size / 2], random.range(14, 17), random.range(0, Math.PI));
+        if (!fallen(context))
+            addRainbow(context, [size / 2, -8, size / 2], random.range(14, 17), random.range(0, Math.PI));
         furnishWays(context, ways);
     },
 };
 
-export const skywayArchetypes = { cloudWalk, skyStair, skyIsland, cloudGate } satisfies Record<string, Archetype>;
+/**
+ * The slide into hell: the ways of hell on earth meet on a round terrace crowning a column of black rock, and
+ * from beside it a slide winds down and down round the column, through the storm in the cloud, to a doorway
+ * into hell far below. It stands only above a room of hell it can descend to.
+ */
+const hellChute: Archetype = {
+    zone: 'fallenSky',
+    label: 'The slide into hell',
+    weight: 0,
+    holdsOddities: false,
+    descender: { weight: 4, drops: [13.5, 90], into: ['hell'] },
+    build: (context) => furnishWays(context, layWays(context, { hub: chuteLook.hub, chute: true })),
+};
+
+/** Hell on earth: the same ways over the clouds, gone dark. Its gates stand with no rainbow over them. */
+const fallenWalk: Archetype = { ...cloudWalk, zone: 'fallenSky', label: 'Path above the storm' };
+const fallenStair: Archetype = { ...skyStair, zone: 'fallenSky', label: 'Stair into the red sky' };
+const fallenGate: Archetype = { ...cloudGate, zone: 'fallenSky', label: 'Gate over the storm' };
+
+export const skywayArchetypes = {
+    cloudWalk,
+    skyStair,
+    skyIsland,
+    cloudGate,
+    fallenWalk,
+    fallenStair,
+    fallenGate,
+    hellChute,
+} satisfies Record<string, Archetype>;

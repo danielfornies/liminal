@@ -205,6 +205,7 @@ export const sampleConfig = {
             celestial: { beds: {}, calls: { bell: 2, chime: 1 }, callsPerMinute: 0.3 },
             meadow: { beds: { birds: 1, insects: 0.5 }, calls: { bell: 1, chime: 1 }, callsPerMinute: 0.25 },
             skyway: { beds: {}, calls: { chime: 2, bell: 1 }, callsPerMinute: 0.2 },
+            fallenSky: { beds: {}, calls: { bell: 2, rockfall: 1 }, callsPerMinute: 0.25 },
             brutalist: { beds: { traffic: 0.25 }, calls: { train: 1, siren: 1, helicopter: 1 }, callsPerMinute: 0.5 },
             amberHalls: { beds: {}, calls: { gong: 2, rockfall: 1 }, callsPerMinute: 0.3 },
             street: {

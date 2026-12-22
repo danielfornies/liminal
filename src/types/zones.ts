@@ -85,6 +85,11 @@ export type Atmosphere = {
      * (`rendering/CloudSea.ts`). Left out, there is none.
      */
     cloudSea?: number;
+    /**
+     * How bright an aurora of blood red hangs in the sky, from 0 to 1: curtains of light rippling high over
+     * the place (`rendering/SkyDome.ts`). Left out, there is none.
+     */
+    aurora?: number;
 };
 
 /**

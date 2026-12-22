@@ -12,7 +12,8 @@ export const hazeBankConfig = { meters: 28, cells: 256 } as const;
 /** Metres the air can drift before it wraps round to where its banks repeat. */
 export const hazeBankPeriod = hazeBankConfig.meters * hazeBankConfig.cells;
 
-const lightningColor = vec3(0.75, 0.82, 1.0);
+/** The colour of a flash of lightning. */
+export const lightningColor = vec3(0.75, 0.82, 1.0);
 
 /** A value from 0 to 1 for each cell of the haze's banks, repeating after `hazeBankConfig.cells` of them. */
 const hazeBankHash = (cell: Node<'vec2'>): Node<'float'> =>

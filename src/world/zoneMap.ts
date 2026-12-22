@@ -1,5 +1,6 @@
 import type { ArchetypeId } from '../design/archetypes';
 import { drawTheme, type Stretch, stretchMixAt, worldKey } from '../design/journey';
+import { wingMood } from '../design/moods';
 import { dreamOf, type WorldPreset, worldPreset } from '../design/presets';
 import { chunkStrangeness } from '../design/strangeness';
 import { kinship, transitionConfig, yieldsTo } from '../design/transitions';
@@ -221,8 +222,12 @@ const computeRawZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => 
 
     const { stretch, zone } = districtAt(seed, point);
     const pocket = pocketAt(seed, point, stretch.pockets);
-    return pocket && pocket !== zone && distance > pocketsFrom ? pocket : zone;
+    return fallen(seed, coordinates, pocket && pocket !== zone && distance > pocketsFrom ? pocket : zone);
 };
+
+/** A wing of the ways above the clouds whose mood is menacing is hell on earth: the same ways, gone dark. */
+const fallen = (seed: number, coordinates: ChunkCoordinates, zone: ZoneId): ZoneId =>
+    zone === 'skyway' && wingMood(seed, coordinates, zone, false) === 'menacing' ? 'fallenSky' : zone;
 
 /** The zone after stray single chunks are smoothed away: a chunk alone joins the theme most neighbours share. */
 const settledZone = (seed: number, coordinates: ChunkCoordinates): ZoneId => {

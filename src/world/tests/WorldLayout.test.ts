@@ -189,8 +189,8 @@ describe('the exit', () => {
     }, 180_000);
 
     test('is walked to from the bedroom, inside a world walled off from what lies beyond', () => {
-        // 229652 meets a cliff on its way that no room can climb.
-        for (const seed of [...seeds.slice(0, 12), 229652]) {
+        // 229658 meets a cliff on its way that no room can climb.
+        for (const seed of [...seeds.slice(0, 12), 229658]) {
             const layout = new WorldLayout(seed, emptySave());
             const exit = layout.exit;
             if (!exit) throw new Error('no exit');
@@ -212,7 +212,7 @@ describe('the exit', () => {
     }, 180_000);
 
     test('meets a cliff no room can climb by moving the way ahead to the height of the way in, and keeps the move', () => {
-        const seed = 229652;
+        const seed = 229658;
         const save = emptySave();
         const layout = new WorldLayout(seed, save);
         const exit = layout.exit;

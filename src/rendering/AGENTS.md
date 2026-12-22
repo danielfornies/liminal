@@ -102,7 +102,12 @@ Where a place has one (`Atmosphere.cloudSea`), a sea of cloud lies over the land
   (`landBelow.ts`).
 
 Their noise is baked the first time a sea of cloud comes near (`u_cloudSeaNear`), and elsewhere the pass
-costs one comparison a pixel.
+costs one comparison a pixel. Lightning lights the deck from within, brightest round where it struck
+(`u_weatherFlash`), so a storm below flashes through the clouds under your feet.
+
+Where a place has one (`Atmosphere.aurora`), an aurora the red of blood hangs in its sky (`auroraOver` in
+`SkyDome.ts`): curtains folding high overhead, their hems brightest, rays shimmering up through them. It
+reads its strength from the sky's map, so it fades in and out at the borders of the place.
 
 A place can give its shadows a colour of their own while its lights stay white (`grade.shade` in
 `types/zones.ts`). The pool halls sink into olive-green in their corners, and the night pools into olive murk.

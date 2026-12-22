@@ -26,8 +26,14 @@ export const thunderConfig = {
     indoors: { level: 0.45, highs: 0.15 },
 } as const;
 
-/** A peal of thunder to sound: how far off the strike fell, from which side (-1 left to 1 right), and how open to the sky the player stands. */
-export type Peal = { meters: number; pan: number; open: number };
+/**
+ * A peal of thunder to sound: how far off the strike fell, from which side (-1 left to 1 right), how open to
+ * the sky the player stands, and whether the storm lies below, in a sea of cloud under the player's feet.
+ */
+export type Peal = { meters: number; pan: number; open: number; below?: true };
+
+/** How far under the ears, in radians, thunder from a storm below seems to come from. */
+export const thunderBelow = -0.7;
 
 /**
  * Thunder after lightning. It plays recordings once they have loaded, and until then, or if they cannot
@@ -45,8 +51,8 @@ export class Thunder {
             for (const name of thunderRecordings[distance]) void this.load(distance, name);
     }
 
-    /** Sounds the thunder of `peal`, as long after its flash as the sound takes to come. */
-    peal({ meters, pan, open }: Peal): void {
+    /** Sounds the thunder of `peal` into `output`, as long after its flash as the sound takes to come. */
+    peal({ meters, pan, open }: Peal, output: Output = this.output): void {
         const { context } = this;
         const start = context.currentTime + Math.min(meters / thunderConfig.speedOfSound, thunderConfig.longestDelay);
         const { loudest, brightest, dullest, indoors } = thunderConfig;
@@ -59,7 +65,7 @@ export class Thunder {
         const volume = context.createGain();
         volume.gain.value = level;
         dull.connect(volume);
-        this.output(volume, lerp(0.9, 0.4, open), clamp(pan, -0.8, 0.8));
+        output(volume, lerp(0.9, 0.4, open), clamp(pan, -0.8, 0.8));
         const distance: Distance = meters < thunderConfig.nearMeters ? 'near' : 'far';
         const recordings = this.recordings[distance];
         if (recordings.length) {

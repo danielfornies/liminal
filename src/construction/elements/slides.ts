@@ -94,3 +94,45 @@ export const addSlide = (context: ChunkContext, options: SlideOptions): void => 
     }
     context.addSlideFloor([at(0, half, 0), at(length, half, 0), at(length, -half, 0), at(0, -half, 0)]);
 };
+
+export type CorkscrewOptions = Omit<SlideOptions, 'top' | 'heading' | 'length' | 'from' | 'to'> & {
+    /** The middle the slide winds round, and how far out its bed's middle runs. */
+    center: Vec2;
+    radius: number;
+    /** Where round the middle its top lies, as an angle on the floor plane, and how far round it winds to its foot. */
+    start: number;
+    sweep: number;
+    /** Its bed's height `around` radians round from its top, falling all the way. */
+    heightAt: (around: number) => number;
+};
+
+/** The angle a corkscrew slide turns through from one straight length of its bed to the next. */
+const corkscrewStep = Math.PI / 12;
+
+/**
+ * A slide winding down round `center`, as far round as `sweep`, made of short straight slides end to end
+ * (see {@link addSlide}), so whoever steps on at its top is carried round and round and down to its foot.
+ * A positive `sweep` winds the way the angle grows. Returns where its foot is, and the way it runs off there.
+ */
+export const addCorkscrewSlide = (
+    context: ChunkContext,
+    options: CorkscrewOptions,
+): { foot: Vec2; heading: number } => {
+    const { center, radius, start, sweep, heightAt, ...slide } = options;
+    const pieces = Math.max(1, Math.ceil(Math.abs(sweep) / corkscrewStep));
+    const pointAt = (index: number): Vec2 => polar(center, start + (sweep * index) / pieces, radius);
+    let heading = 0;
+    for (let index = 0; index < pieces; index++) {
+        const [from, to] = [pointAt(index), pointAt(index + 1)];
+        heading = Math.atan2(to[1] - from[1], to[0] - from[0]);
+        addSlide(context, {
+            ...slide,
+            top: from,
+            heading,
+            length: Math.hypot(to[0] - from[0], to[1] - from[1]),
+            from: heightAt((sweep * index) / pieces),
+            to: heightAt((sweep * (index + 1)) / pieces),
+        });
+    }
+    return { foot: pointAt(pieces), heading };
+};

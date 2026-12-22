@@ -196,22 +196,40 @@ export const addWhiteBench = (context: ChunkContext, placement: PropPlacement, l
         context.addSeat([0, seat, 0], { span: Math.max(0, half - 0.3), backless: true });
     });
 
-/** A lamp of the heavens: a slender white post and a ball of soft light on top, `height` tall, lit. */
-export const addOrbLamp = (context: ChunkContext, placement: PropPlacement, height = 2.6): void =>
+/** The light of the heavens, in the glow it shines from and the colour of the light it casts. */
+export type SkyGlow = { material: MaterialKey; color: number };
+
+/** Soft warm light over the ways above the clouds, and the red of blood over hell on earth. */
+export const skyGlows = {
+    fair: { material: 'heavenGlow', color: 0xfff0d8 },
+    fallen: { material: 'bloodGlow', color: 0xff2a14 },
+} as const satisfies Record<string, SkyGlow>;
+
+/** A lamp of the heavens: a slender white post and a ball of `glow` on top, `height` tall, lit. */
+export const addOrbLamp = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    height = 2.6,
+    glow: SkyGlow = skyGlows.fair,
+): void =>
     context.withFrame({ ...placement, decay: 'whole' }, () => {
         const { mesh } = context;
         mesh.cylinder('heavenWhite', [0, 0], 0.05, [-0.1, height - 0.18], { segments: 8 });
         mesh.cylinder('spireGold', [0, 0], 0.09, [height - 0.22, height - 0.16], { segments: 10 });
-        mesh.sphere('heavenGlow', [0, height, 0], 0.18, 12);
+        mesh.sphere(glow.material, [0, height, 0], 0.18, 12);
         context.addCircleCollider([0, 0], 0.1);
-        context.addLight([0, height, 0], { color: 0xfff0d8, candela: 6, behavior: steadyLight });
+        context.addLight([0, height, 0], { color: glow.color, candela: 6, behavior: steadyLight });
     });
 
 /**
  * A gate of light at the end of a way into the sky: a white arch, gilt along its edges, its opening filled
- * with a glow there is no seeing through. It stands across its frame's z axis, as {@link addArchway} does.
+ * with `glow` there is no seeing through. It stands across its frame's z axis, as {@link addArchway} does.
  */
-export const addGateOfLight = (context: ChunkContext, placement: PropPlacement): void => {
+export const addGateOfLight = (
+    context: ChunkContext,
+    placement: PropPlacement,
+    glow: SkyGlow = skyGlows.fair,
+): void => {
     const [opening, spring] = [1.5, 2.1];
     addArchway(context, placement, { width: 2.6, height: spring + 1.3, opening, spring, thickness: 0.32 });
     context.withFrame({ ...placement, decay: 'whole' }, () => {
@@ -220,8 +238,8 @@ export const addGateOfLight = (context: ChunkContext, placement: PropPlacement):
             const angle = (index / 10) * Math.PI;
             return [Math.cos(angle) * half, spring + Math.sin(angle) * half];
         });
-        context.mesh.extrudeSide('heavenGlow', [[half, 0], ...arc, [-half, 0]], [-0.03, 0.03]);
+        context.mesh.extrudeSide(glow.material, [[half, 0], ...arc, [-half, 0]], [-0.03, 0.03]);
         context.mesh.box('spireGold', [-0.18, spring + 1.3, -1.3], [0.18, spring + 1.36, 1.3]);
-        context.addLight([0.6, spring, 0], { color: 0xfff1d0, candela: 14, behavior: steadyLight });
+        context.addLight([0.6, spring, 0], { color: glow.color, candela: 14, behavior: steadyLight });
     });
 };

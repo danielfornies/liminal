@@ -49,6 +49,7 @@ export const uneaseConfig = {
         celestial: 0.3,
         meadow: 0.2,
         skyway: 0.25,
+        fallenSky: 1.2,
         brutalist: 0.8,
         parking: 1,
         arcade: 0.6,

@@ -63,7 +63,8 @@ export const moodConfig = {
         cathedral: { solitary: 2.5, melancholy: 2.5, eerie: 2, serene: 1.5, curious: 1.5, menacing: 0.8 },
         celestial: { serene: 3, hopeful: 3, dreamy: 2.5, curious: 1.5, eerie: 0.5 },
         meadow: { hopeful: 3, serene: 3, dreamy: 3, curious: 1, solitary: 1, eerie: 0.3 },
-        skyway: { dreamy: 3.5, serene: 3, hopeful: 2, solitary: 1, eerie: 0.3 },
+        skyway: { dreamy: 3.5, serene: 3, hopeful: 2, solitary: 1, eerie: 0.3, menacing: 0.7 },
+        fallenSky: { menacing: 1 },
         brutalist: { eerie: 2.5, solitary: 2, menacing: 1.5, lonely: 1.5, curious: 1 },
         parking: { lonely: 2.5, eerie: 2, creepy: 2, menacing: 1.5, solitary: 0.6 },
         arcade: { curious: 2.5, melancholy: 2, dreamy: 1.5, lonely: 1, eerie: 1 },
@@ -513,10 +514,13 @@ export const moodConfig = {
     } satisfies Record<Mood, MoodTraits>,
 } as const;
 
-/** The odds of each mood in a wing of `zone`, as strange as `strangeness`, at a dead end or not. */
+/**
+ * The odds of each mood in a wing of `zone`, as strange as `strangeness`, at a dead end or not. A zone of
+ * one mood, as home and hell on earth are, keeps it.
+ */
 const moodOdds = (zone: ZoneId, strangeness: number, deadEnd: boolean): Partial<Record<Mood, number>> => {
     const odds = { ...moodConfig.zones[zone] };
-    if (zone in homeZones) return odds;
+    if (zone in homeZones || Object.keys(odds).length === 1) return odds;
 
     for (const [mood, lean = 0] of typedEntries(moodConfig.fraying))
         odds[mood] = (odds[mood] ?? 0) + lean * strangeness;

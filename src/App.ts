@@ -750,11 +750,15 @@ export class App {
         if (heard.strike) this.hearThunder(heard.strike);
     }
 
-    /** The thunder of `strike`, from the side it fell on as the player faces, muffled under a roof. */
+    /**
+     * The thunder of `strike`, from the side it fell on as the player faces, muffled under a roof; from below,
+     * over a sea of cloud.
+     */
     private hearThunder({ meters, toward }: Strike): void {
         const { x, z } = this.player.position;
         const { pan } = this.placeSound([x + toward[0] * meters, z + toward[1] * meters]);
-        this.audio.peal({ meters, pan, open: this.atmosphere.open });
+        const below = zones[this.zone].atmosphere.cloudSea ? { below: true as const } : {};
+        this.audio.peal({ meters, pan, open: this.atmosphere.open, ...below });
     }
 
     /**

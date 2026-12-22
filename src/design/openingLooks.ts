@@ -45,6 +45,7 @@ const openings = {
     celestial: { style: 'architrave', casing: 'spireMarble', frames: ['spireGold', 'spireMarble'] },
     meadow: { style: 'reveal', casing: 'heavenWhite', frames: ['heavenWhite'] },
     skyway: { style: 'reveal', casing: 'heavenWhite', frames: ['spireGold', 'heavenWhite'] },
+    fallenSky: { style: 'reveal', casing: 'heavenWhite', frames: ['spireGold', 'heavenWhite'] },
     brutalist: { style: 'lintel', casing: 'boardConcrete', frames: ['boardConcrete', 'concrete'] },
     amberHalls: { style: 'stone', casing: 'amberStone', frames: ['amberStone', 'amberBronze'] },
     bedroom: { style: 'architrave', casing: 'doorFrame', frames: ['doorFrame'] },

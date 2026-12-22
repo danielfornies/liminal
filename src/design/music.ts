@@ -95,6 +95,7 @@ export const zoneMusic: Record<ZoneId, MusicMood> = {
     celestial: { brightness: 1, depth: 0.6, motion: 0.25, intensity: 0.55, texture: 0.35 },
     meadow: { brightness: 1, depth: 0.45, motion: 0.35, intensity: 0.5, texture: 0.4 },
     skyway: { brightness: 1, depth: 0.7, motion: 0.2, intensity: 0.5, texture: 0.3 },
+    fallenSky: { brightness: 0.05, depth: 0.95, motion: 0.3, intensity: 0.95, texture: 0.7 },
     brutalist: { brightness: 0.1, depth: 0.9, motion: 0.3, intensity: 0.85, texture: 0.65 },
     parking: { brightness: 0.25, depth: 0.8, motion: 0.8, intensity: 0.4, texture: 0.15 },
     arcade: { brightness: 0.4, depth: 0.65, motion: 0.65, intensity: 0.7, texture: 0.9 },
@@ -133,7 +134,7 @@ export const zoneMusic: Record<ZoneId, MusicMood> = {
  */
 export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: readonly Mood[] }> = {
     alienscape: {
-        zones: ['megastructure', 'brutalist', 'parking', 'cave', 'catacombs', 'hell', 'club'],
+        zones: ['megastructure', 'brutalist', 'parking', 'cave', 'catacombs', 'hell', 'fallenSky', 'club'],
         moods: ['dreamy', 'eerie', 'menacing'],
     },
     'equilibrium-1-1': {
@@ -151,6 +152,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
             'fairHall',
             'catacombs',
             'hell',
+            'fallenSky',
             'alley',
         ],
         moods: ['menacing', 'eerie', 'creepy'],
@@ -171,7 +173,7 @@ export const trackHints: Record<string, { zones?: readonly ZoneId[]; moods?: rea
     'artemis-iii': { zones: ['nightPools', 'street', 'field', 'cemetery', 'arcade'], moods: ['solitary', 'lonely'] },
     atbassphere1: { zones: ['parking', 'service', 'office', 'furnitureStore'], moods: ['lonely', 'curious'] },
     atbassphere2: {
-        zones: ['parking', 'service', 'brutalist', 'megastructure', 'club', 'hell'],
+        zones: ['parking', 'service', 'brutalist', 'megastructure', 'club', 'hell', 'fallenSky'],
         moods: ['menacing', 'eerie'],
     },
     atbassphere3: { zones: ['parking', 'service', 'office', 'club', 'alley', 'school'], moods: ['lonely', 'eerie'] },

@@ -8,7 +8,7 @@ import {
     isArchetypeId,
     plausibleOdds,
 } from '../design/archetypes';
-import type { Archetype } from '../design/archetypes/archetype';
+import type { Archetype, Descender } from '../design/archetypes/archetype';
 import { curatedWorld } from '../design/curated';
 import { dreamerConfig, echoOf, freshDreamer, leaningOf, strangeningOf, tintOf } from '../design/dreamer';
 import { dreamtStretch } from '../design/dreamtJourney';
@@ -574,7 +574,7 @@ export class WorldLayout {
     /** The side a chunk's room descends by through its shaft, if it is built to and a neighbour lies at a drop it takes. */
     descentSide(coordinates: ChunkCoordinates): Side | undefined {
         const { descender } = archetypes[this.chunk(coordinates).archetype];
-        return descender && this.sideDropping(coordinates, this.elevation(coordinates), descender.drops);
+        return descender && this.sideDropping(coordinates, this.elevation(coordinates), descender);
     }
 
     /** Whether the room of `high` descends to its neighbour `low`. */
@@ -585,11 +585,16 @@ export class WorldLayout {
         return neighbor.x === low.x && neighbor.z === low.z;
     }
 
-    /** The first side of a chunk at `elevation` whose built neighbour lies between `drops` below it. */
-    private sideDropping(coordinates: ChunkCoordinates, elevation: number, [least, most]: [number, number]) {
+    /**
+     * The first side of a chunk at `elevation` whose built neighbour lies between `drops` below it, of a zone
+     * the room descends `into` where it names some.
+     */
+    private sideDropping(coordinates: ChunkCoordinates, elevation: number, { drops, into }: Descender) {
+        const [least, most] = drops;
         return sides.find((side) => {
             const neighbor = neighborOf(coordinates, side);
-            if (this.sealed(edgeKey(coordinates, side)) || isLand(this.zoneOf(neighbor))) return false;
+            const zone = this.zoneOf(neighbor);
+            if (this.sealed(edgeKey(coordinates, side)) || isLand(zone) || (into && !into.includes(zone))) return false;
             const drop = elevation - this.elevation(neighbor);
             return drop > least - 0.05 && drop < most + 0.05;
         });
@@ -1233,7 +1238,7 @@ export class WorldLayout {
         if (!below) {
             const descending = isLand(zone)
                 ? []
-                : descenderWeights(zone).filter(({ drops }) => this.sideDropping(coordinates, elevation, drops));
+                : descenderWeights(zone).filter((descender) => this.sideDropping(coordinates, elevation, descender));
             const descends =
                 hashUnit(this.seed, coordinates.x, coordinates.z, 'descent') < elevationConfig.descentChance;
             if (descending.length && descends)

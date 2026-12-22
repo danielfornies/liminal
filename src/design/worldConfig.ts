@@ -142,12 +142,15 @@ export const regionConfig = {
         heaven: {
             weight: 1.2,
             zones: { meadow: 4, skyway: 2.6, celestial: 1.4, cathedral: 0.5, palace: 0.3 },
-            pockets: { celestial: 0.8, skyway: 0.6, cathedral: 0.5, poolrooms: 0.3 },
+            pockets: { celestial: 0.8, skyway: 0.6, cathedral: 0.5, poolrooms: 0.3, fallenSky: 0.2 },
         },
-        /** Down past the catacombs and the deepest caves, where the rock burns. */
+        /**
+         * Down past the catacombs and the deepest caves, where the rock burns; and above, hell on earth, the
+         * ways over the clouds gone dark, which joins it to heaven.
+         */
         underworld: {
             weight: 1.2,
-            zones: { hell: 4, cave: 1.2, catacombs: 0.8 },
+            zones: { hell: 4, cave: 1.2, catacombs: 0.8, fallenSky: 0.8 },
             pockets: { catacombs: 1, cave: 0.8, sewer: 0.3 },
         },
         /** Black rooms and huge halls that throb with a beat, next door to the arcades and the night streets. */
@@ -237,6 +240,8 @@ export const edgeOverrides: Partial<Record<ZonePairKey, EdgeOdds>> = {
     'meadow|skyway': { open: 0.9, wide: 0.1 },
     'celestial|meadow': { door: 0.65, wall: 0.35 },
     'celestial|skyway': { door: 0.7, wall: 0.3 },
+    'fallenSky|skyway': { open: 0.5, wall: 0.5 },
+    'fallenSky|hell': { door: 0.6, wall: 0.4 },
     'cathedral|meadow': { door: 0.6, wall: 0.4 },
     'arcade|club': { door: 0.6, wide: 0.25, wall: 0.15 },
     'alley|club': { door: 0.75, wall: 0.25 },

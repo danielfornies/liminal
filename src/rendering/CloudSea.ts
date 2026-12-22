@@ -18,6 +18,7 @@ import {
     screenCoordinate,
     select,
     smoothstep,
+    sqrt,
     texture3D,
     uniform,
     uv,
@@ -33,6 +34,7 @@ import { hash, SeededRandom } from '../shared/random';
 import { LandBelow } from './landBelow';
 import { periodicLumps, periodicNoise } from './periodicNoise';
 import { skyAir } from './skyAir';
+import { lightningColor } from './weather/weatherAir';
 
 /**
  * The sea of cloud where a place has one (`Atmosphere.cloudSea`). Lengths are in metres.
@@ -304,6 +306,9 @@ export class CloudSea {
         // Light through thin cloud towards the sun: a silver lining.
         const forward = pow(facing, 6).mul(0.6).add(pow(facing, 40).mul(1.2)).add(0.55).toVar();
         const skylight = zenith.mul(0.8).add(haze.mul(1.1)).toVar();
+        // Lightning in the deck lights it from within round where it struck, out towards the far strikes.
+        const flash = shared.u_weatherFlash;
+        const struck = eye.xz.add(flash.xy.mul(mix(1200, 160, flash.z))).toVar();
         const belly = vec3(1.0, 0.82, 0.94);
         const jitter = interleavedGradientNoise(screenCoordinate.xy).toVar();
         const length = span.y.sub(span.x).toVar();
@@ -324,7 +329,14 @@ export class CloudSea {
                     const ambient = skylight
                         .mul(mix(belly, vec3(1), smoothstep(0, 0.8, height)))
                         .mul(height.mul(0.65).add(0.35));
-                    const lit = sun.mul(sunlit).mul(forward).mul(0.75).add(ambient);
+                    const fromStrike = point.xz.sub(struck);
+                    const nearStrike = exp(sqrt(dot(fromStrike, fromStrike)).div(-380))
+                        .mul(0.9)
+                        .add(0.1);
+                    const lightning = lightningColor
+                        .mul(flash.w.mul(nearStrike).mul(0.4))
+                        .mul(height.oneMinus().mul(0.6).add(0.4));
+                    const lit = sun.mul(sunlit).mul(forward).mul(0.75).add(ambient).add(lightning);
                     const aired = mix(lit, haze, exp(distance.mul(-hazePerMeter)).oneMinus());
                     const absorbed = exp(density.mul(stepLength).mul(-extinction)).toVar();
                     light.addAssign(aired.mul(transmittance.mul(absorbed.oneMinus())));

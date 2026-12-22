@@ -94,6 +94,8 @@ export const heavenMaterials = {
     blossomPinkShade: { ...plain('#c98aa2', 0.8), sway: 0.2 },
     /** A gate of light where a stair runs out into the sky. */
     heavenGlow: glow('#fff4d6', 6),
+    /** The lamps and gates of hell on earth, burning the red of blood. */
+    bloodGlow: glow('#ff2a18', 6),
     rainbowRed: { kind: 'volume', color: '#ff3b3b', intensity: 0.5, daylight: true },
     rainbowOrange: { kind: 'volume', color: '#ff9a2e', intensity: 0.5, daylight: true },
     rainbowYellow: { kind: 'volume', color: '#ffe93b', intensity: 0.5, daylight: true },

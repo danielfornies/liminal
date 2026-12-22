@@ -13,7 +13,7 @@ import { zones } from '../zones';
 import { alleyArchetypes } from './alley';
 import { amberHallArchetypes } from './amberHalls';
 import { arcadeArchetypes } from './arcade';
-import type { Archetype } from './archetype';
+import type { Archetype, Descender } from './archetype';
 import { bedroomArchetypes } from './bedroom';
 import { brutalistArchetypes } from './brutalist';
 import { burrowArchetypes } from './burrows';
@@ -220,7 +220,7 @@ export const climbsIn = (id: ArchetypeId, zone: ZoneId): boolean =>
     isConnector(id) || (zones[zone].enclosure === 'indoor' && archetypes[id].takesStairs !== false);
 
 /** Relative odds of each room that descends to a lower neighbour in `zone`, each with the drops it takes. */
-export const descenderWeights = (zone: ZoneId): { id: ArchetypeId; weight: number; drops: [number, number] }[] =>
+export const descenderWeights = (zone: ZoneId): ({ id: ArchetypeId } & Descender)[] =>
     ownArchetypes(zone).flatMap((id) => {
         const { descender } = archetypes[id];
         return descender ? [{ id, ...descender }] : [];

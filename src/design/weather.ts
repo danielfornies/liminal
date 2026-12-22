@@ -210,6 +210,8 @@ export const weatherConfig = {
         meadow: { clear: 6, overcast: 0.6, fog: 0.8, drizzle: 0.6 },
         // Above the clouds the sky is always clear, but for a bank of cloud rolling through.
         skyway: { clear: 7, fog: 1 },
+        // Over hell on earth a storm is nearly always rolling in the cloud below, never breaking over the ways.
+        fallenSky: { distantStorm: 6, gale: 1, clear: 0.5 },
     } satisfies Partial<Record<ZoneId, WeatherOdds>> as Partial<Record<ZoneId, WeatherOdds>>,
     /** Rooms that lean the weather over them: each weather's odds there are multiplied by these. */
     rooms: {

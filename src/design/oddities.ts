@@ -146,6 +146,7 @@ const homes: Record<ZoneId, Home> = {
     celestial: 'grand',
     meadow: 'land',
     skyway: 'grand',
+    fallenSky: 'grand',
     brutalist: 'grand',
     arcade: 'street',
     club: 'street',

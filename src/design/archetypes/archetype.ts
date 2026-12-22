@@ -6,6 +6,9 @@ import type { ZoneId } from '../../types/world';
  * edge walls with their openings) is added afterwards around whatever holes the recipe cut.
  * It must draw randomness only from `context.random`, so the same chunk always comes out the same.
  */
+/** How a room descends to a neighbour below: see `Archetype.descender`. */
+export type Descender = { weight: number; drops: [number, number]; into?: readonly ZoneId[] };
+
 export type Archetype = {
     /** The zone it grows in. It runs in any zone, taking that zone's materials. */
     zone: ZoneId;
@@ -31,11 +34,12 @@ export type Archetype = {
     holdsOddities?: false;
     /**
      * Set for rooms that descend through a shaft to a neighbour storeys below, its foot opening onto it:
-     * its odds among its zone's descending rooms, and the drops in metres it can take. The layout puts it
-     * only above such a neighbour, and the edge between them opens at the foot of the shaft, as
-     * `context.info.edges[side].level` gives it below the floor.
+     * its odds among its zone's descending rooms, the drops in metres it can take, and the zones it
+     * descends into, where only some (any, left out). The layout puts it only above such a neighbour, and
+     * the edge between them opens at the foot of the shaft, as `context.info.edges[side].level` gives it
+     * below the floor.
      */
-    descender?: { weight: number; drops: [number, number] };
+    descender?: Descender;
     /**
      * Set for rooms whose way curves or slants through solid mass between the openings: in a winding stretch
      * of the world their odds rise, so several come in a row (see `design/winding.ts`).

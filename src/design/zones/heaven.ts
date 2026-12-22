@@ -3,7 +3,8 @@ import type { ZoneDefinition } from '../../types/zones';
 /**
  * Heaven out of doors: hills thick with flowers under a sky going pink at its edges, pale paths winding over
  * their tops between walls and arches of glossy white; and above them, white stone ways and stairs climbing
- * on over a sea of cloud.
+ * on over a sea of cloud. Where the mood turns menacing the sky over those ways goes dark: a blood-red aurora
+ * hangs over them, storms flash in the cloud below, and their lamps burn red (hell on earth).
  */
 export const heavenZones = {
     meadow: {
@@ -71,6 +72,41 @@ export const heavenZones = {
             particles: { dust: 0.1 },
             weather: { wind: 0.8 },
             cloudSea: 1,
+        },
+    },
+    fallenSky: {
+        label: 'Hell on Earth',
+        mapColor: '#7a1c22',
+        enclosure: 'outdoor',
+        aloft: { land: 'heavenLawn', depth: 200 },
+        ceilingHeight: 3.2,
+        wainscotHeight: 0,
+        form: { cornerRadius: 1.2, arches: true, edgeRadius: 0.06, propEdgeRadius: 0.04 },
+        materials: { floor: 'skyPaving', ceiling: 'plaster', wallLower: 'heavenWhite', wallUpper: 'heavenWhite' },
+        edges: { open: 0.5, wall: 0.5 },
+        footsteps: 'tile',
+        soundscape: { beds: { wind: 0.75, drone: 0.55, fire: 0.08 }, reverb: 0.03, eventsPerMinute: 0.5 },
+        atmosphere: {
+            fog: { color: '#1e0507', densityPerMeter: 0.0024 },
+            sky: { zenithColor: '#050102', stars: 0.4, clouds: 0.08 },
+            hemisphere: { skyColor: '#4a1214', groundColor: '#120304', intensity: 0.06 },
+            sun: { intensity: 0.15, color: '#ff4a30' },
+            environment: { intensity: 0.08 },
+            exposure: 0.75,
+            darkness: 0.75,
+            reflection: { intensity: 0.35 },
+            grade: {
+                tint: [1.06, 0.92, 0.9],
+                shade: [1, 0.66, 0.66],
+                saturation: 1,
+                contrast: 1.18,
+                vignette: 0.6,
+            },
+            // Ash and sparks blown up out of the burning below.
+            particles: { ash: 0.25, embers: 0.05 },
+            weather: { wind: 0.9 },
+            cloudSea: 1,
+            aurora: 1,
         },
     },
 } as const satisfies Record<string, ZoneDefinition>;

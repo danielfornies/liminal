@@ -38,6 +38,15 @@ import { fixtureState, gridCenters } from './recipes';
 const storey = 4.5;
 
 /** Balconies and stairs in a zone's own finish; zones without one take their floor, walls and ceiling. */
+/** The ways above the clouds, fair or fallen. */
+const skywayLevel: Partial<Omit<LevelStyle, 'guard'>> = {
+    floor: 'skyPaving',
+    fascia: 'heavenWhite',
+    underside: 'heavenWhite',
+    stair: { width: 1.6, material: 'skyPaving' },
+    depth: 2.6,
+};
+
 const levelStyles: Partial<Record<ZoneId, Partial<Omit<LevelStyle, 'guard'>>>> = {
     spa: {
         floor: 'spaFloor',
@@ -86,13 +95,8 @@ const levelStyles: Partial<Record<ZoneId, Partial<Omit<LevelStyle, 'guard'>>>> =
         stair: { width: 1.4, material: 'gothicStone' },
         depth: 2.6,
     },
-    skyway: {
-        floor: 'skyPaving',
-        fascia: 'heavenWhite',
-        underside: 'heavenWhite',
-        stair: { width: 1.6, material: 'skyPaving' },
-        depth: 2.6,
-    },
+    skyway: skywayLevel,
+    fallenSky: skywayLevel,
     celestial: {
         floor: 'spireFloor',
         fascia: 'spireMarble',

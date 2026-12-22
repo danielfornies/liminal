@@ -27,7 +27,7 @@ import {
     type Voice,
 } from './soundEvents';
 import type { TitleMusic } from './TitleMusic';
-import { type Peal, Thunder } from './thunder';
+import { type Peal, Thunder, thunderBelow } from './thunder';
 import { drip, lap, runoff, splash, WadingSound, type WadingState } from './water';
 
 /** Accents that come with a bed, so many a second when the bed plays at full level. */
@@ -279,9 +279,12 @@ export class AudioEngine {
         gustVoice.rustle.gain.setTargetAtTime(rustle.level * leafy * windHere * gust * gust * gust, now, follow);
     }
 
-    /** The thunder of a strike of lightning, coming as long after the flash as the sound takes. */
+    /**
+     * The thunder of a strike of lightning, coming as long after the flash as the sound takes: from under the
+     * ears where the storm lies below.
+     */
     peal(peal: Peal): void {
-        this.thunder?.peal(peal);
+        this.thunder?.peal(peal, peal.below ? this.around(false, thunderBelow) : undefined);
     }
 
     /** Fades the beds and the reverb towards `zone`'s soundscape. */
