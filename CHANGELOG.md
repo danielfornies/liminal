@@ -2,6 +2,10 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026
+
+- Polished floors, glazed tiles, marble and metal now reflect the room they stand in, lit as it is: a palace's black marble shows its pink walls and white ceiling, and a bath's tiles show its arches and windows
+
 ## 22 December 2026, 09:07
 
 - The lines of cold light along the megastructure's parapets, stairs and pylons, and its ring lamps, glow a little softer, and the pale columns falling from its roofs shine as brightly as before
