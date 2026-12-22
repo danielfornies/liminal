@@ -2,6 +2,13 @@
 
 What changed in the game with each update of the live site, newest first.
 
+## 22 December 2026, 01:03
+
+- Wake up as a body does: a stretch under the covers, up onto an elbow, a moment sitting on the edge of the bed with the head hung and a slow blink, then a lean over the knees and a push up onto your feet
+- Sit, lie back and lean on rails more naturally: turning first, bowing forward and sinking a little into the cushion, the head never quite still while you rest, and leaning forward over your feet to stand again
+- Crouch with a give in the knees and a lean forward, and feel each stride roll gently from side to side
+- Hear real water as you wade: feet splashing through the shallows, and legs shoving slowly through deeper water
+
 ## 22 December 2026, 00:37
 
 - Bring back what the dreamer stares at: the thing held in view longest turns up again in a room ahead, a little wrong
