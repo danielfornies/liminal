@@ -1,12 +1,14 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
+import { otherAxis, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { addBacklitCeiling } from '../../construction/elements/backlit';
-import { addGlow, addTroffer } from '../../construction/elements/lighting';
+import { addRailing } from '../../construction/elements/fittings';
+import { addGlow } from '../../construction/elements/lighting';
 import { addSlab } from '../../construction/elements/organic';
 import { addColumn, addSkylight } from '../../construction/elements/structure';
 import { addCeilingBeams } from '../../construction/elements/vaults';
+import { addWallPanel } from '../../construction/elements/wallDecor';
 import { signedArea } from '../../construction/MeshBatcher';
-import { addCastBench } from '../../construction/props/castProps';
+import { addCastBench, addCastTable } from '../../construction/props/castProps';
 import {
     addAshStand,
     addCouncilChair,
@@ -21,27 +23,22 @@ import { addMonolith } from '../../construction/props/sculptureProps';
 import { addPlant } from '../../construction/props/spaProps';
 import { randomPropDecay } from '../../construction/sculpt/propDecay';
 import { expandRect, rectAround, rectOf } from '../../shared/rect';
-import type { Vec2 } from '../../types/geometry';
+import type { QuarterTurns, Vec2 } from '../../types/geometry';
 import type { Side } from '../../types/world';
 import { addArtwork, linePlinths } from '../artworks';
 import type { Archetype } from './archetype';
 import { leftBehind } from './brutalist';
+import { addRibs, dimLights } from './brutalistKit';
+import { lowerCeiling } from './cityRecipes';
 import { addTier, alongSolidWalls, maybeDaylight, scatter } from './grandKit';
 import { addWallFlights, cornersOf, type Face, guardRim, rectFaces } from './megastructureParts';
 import { axisFrame, gridCenters, preferredAxis, randomTurns, solidSides } from './recipes';
 
-/** A few troffers over the hall, dead as often as not, left off where the day already lights it. */
-const dimLights = (context: ChunkContext, spacing: number, deadOdds: number): void => {
-    for (const x of gridCenters(context.size, spacing))
-        for (const z of gridCenters(context.size, spacing)) {
-            const dead = context.lampsOffAt([x, z]) || context.random.chance(deadOdds);
-            addTroffer(context, [x, z], 'x', dead ? 'dead' : 'lit');
-        }
-};
-
 /**
- * A lecture theatre: seats bolted to the concrete in rows, each row a step higher than the one before,
- * an aisle down the middle, and below them a lectern and a blank screen. A windowless room, lit by troffers.
+ * A lecture theatre as a university built one in concrete: seven rows of tip-up seats on a rake of steps,
+ * three blocks of four seats with an aisle between each, a low dais at the front with a lectern and a long
+ * demonstration bench, a bank of sliding blackboards on the front wall under a projection screen, and deep
+ * ribs across the ceiling. A windowless room, lit by troffers.
  */
 const lectureTheatre: Archetype = {
     zone: 'brutalist',
@@ -52,50 +49,72 @@ const lectureTheatre: Archetype = {
         const { random, size } = context;
         const frame = axisFrame(preferredAxis(context));
         const toEnd = random.chance(0.5) ? 1 : -1;
-        const tiers = 5;
-        for (let tier = 0; tier < tiers; tier++) {
-            const along: Vec2 =
-                toEnd === 1
-                    ? [6.4 + tier * 1.35, 6.4 + (tier + 1) * 1.35]
-                    : [size - 6.4 - (tier + 1) * 1.35, size - 6.4 - tier * 1.35];
-            const height = (tier + 1) * 0.3;
-            const rect = frame.rect(along, [3.4, size - 3.4]);
+        // Distances run from the front wall, the speaker's end, whichever end of the axis that is.
+        const span = (from: number, to: number): Vec2 => (toEnd === 1 ? [from, to] : [size - to, size - from]);
+        const along = (distance: number): number => (toEnd === 1 ? distance : size - distance);
+        const [rows, pitch, riser, first] = [7, 1, 0.22, 6.2];
+        for (let row = 0; row < rows; row++) {
+            const height = (row + 1) * riser;
+            const rect = frame.rect(span(first + row * pitch, first + (row + 1) * pitch), [3.4, size - 3.4]);
             if (!addTier(context, rect, height, 'hallAggregate')) break;
-            const middle = (along[0] + along[1]) / 2;
-            for (const [from, to] of [
-                [3.8, size / 2 - 0.8],
-                [size / 2 + 0.8, size - 3.8],
-            ]) {
-                const count = Math.floor((to - from) / 0.55);
-                if (count < 2) continue;
 
+            for (const block of [-1, 0, 1])
                 addLectureRow(
                     context,
                     {
-                        position: frame.point(middle - 0.1, (from + to) / 2),
+                        position: frame.point(along(first + (row + 0.5) * pitch + 0.15), size / 2 + block * 3.3),
                         turns: frame.facingAlong(-toEnd as 1 | -1),
                         elevation: height,
                     },
-                    count,
+                    4,
                 );
-            }
         }
-        addLectern(
-            context,
-            {
-                position: frame.point(toEnd === 1 ? 4.2 : size - 4.2, size / 2 - 2),
-                turns: frame.facingAlong(toEnd as 1 | -1),
-            },
-            'boardConcrete',
-        );
+        const dais = 0.18;
+        if (addTier(context, frame.rect(span(2.4, 5.4), [3.4, size - 3.4]), dais, 'boardConcrete')) {
+            addLectern(
+                context,
+                {
+                    position: frame.point(along(3.2), size / 2 - 2.4),
+                    turns: frame.facingAlong(toEnd),
+                    elevation: dais,
+                },
+                'boardConcrete',
+            );
+            addCastTable(
+                context,
+                {
+                    position: frame.point(along(4.6), size / 2 + 1.8),
+                    turns: frame.axis === 'x' ? 1 : 0,
+                    elevation: dais,
+                },
+                [3.2, 0.9],
+            );
+        }
+        const front = toEnd === 1 ? frame.startSide : frame.endSide;
+        for (const [from, to] of [
+            [3.6, 6.4],
+            [6.6, 9.4],
+            [9.6, 12.4],
+        ])
+            addWallPanel(context, front, [from, to], [1, 2.3], 'darkPaint', 'metalDark');
+        addWallPanel(context, front, [5.8, 10.2], [2.7, 4.7], 'plaster', 'metalDark');
+        addRibs(context, context.ceilingHeight, {
+            axis: otherAxis(frame.axis),
+            offset: 1.6,
+            pitch: 3.2,
+            width: 0.4,
+            depth: 0.9,
+            material: 'boardConcrete',
+        });
         dimLights(context, 4, 0.3);
-        scatter(context, random.integer(0, 2), [0.4, 0.4], (placement) => addAshStand(context, placement));
+        scatter(context, random.integer(0, 1), [0.4, 0.4], (placement) => addAshStand(context, placement));
     },
 };
 
 /**
- * A council chamber: a horseshoe of long tables with a leather chair at every place, a public gallery of
- * tip-up seats on a step behind a rail of steel, a high clerestory of frosted glass and a flag-pole socket.
+ * A council chamber: the chair on a dais at one end behind a desk, the clerk's table below, a horseshoe of
+ * tables with a leather chair outside each arm, members facing the chair, and behind them a public gallery
+ * of tip-up seats raked in two steps behind a steel rail. Daylight, when it comes, falls from a clerestory.
  */
 const councilChamber: Archetype = {
     zone: 'brutalist',
@@ -111,30 +130,79 @@ const councilChamber: Archetype = {
         });
         const middle = size / 2;
         const frame = axisFrame(preferredAxis(context));
-        const table = rectAround([middle, middle], 3.4);
-        if (context.placement.claim(table)) {
-            addHorseshoeTable(context, { position: [middle, middle - 0.5], turns: frame.axis === 'x' ? 0 : 1 }, 5.4);
-            for (let seat = 0; seat < 9; seat++) {
-                const angle = Math.PI * (0.15 + (seat / 8) * 0.7);
-                const position: Vec2 = [
-                    middle + Math.cos(angle) * 2.4 * (frame.axis === 'x' ? -1 : 1),
-                    middle - 1.2 - Math.sin(angle) * 1.2,
-                ];
-                if (random.chance(0.85))
-                    addCouncilChair(context, {
-                        position,
-                        turns: random.pick([0, 1, 2, 3]),
-                        pose: { yaw: random.range(-0.5, 0.5) },
-                    });
-            }
-        }
-        const gallery = frame.rect([size - 5.4, size - 3.2], [3.4, size - 3.4]);
-        if (addTier(context, gallery, 0.3, 'boardConcrete'))
-            addLectureRow(
+        const toEnd = random.chance(0.5) ? 1 : -1;
+        // Distances run from the chair's wall, whichever end of the axis that is.
+        const span = (from: number, to: number): Vec2 => (toEnd === 1 ? [from, to] : [size - to, size - from]);
+        const along = (distance: number): number => (toEnd === 1 ? distance : size - distance);
+        const toChair = frame.facingAlong(-toEnd as 1 | -1);
+        const acrossTurns = frame.axis === 'x' ? 1 : 0;
+        const dais = 0.3;
+        if (addTier(context, frame.rect(span(1.2, 3.6), [4.4, size - 4.4]), dais, 'hallAggregate')) {
+            addCastTable(
                 context,
-                { position: frame.point(size - 4, size / 2), turns: frame.facingAlong(-1), elevation: 0.3 },
-                12,
+                { position: frame.point(along(2.9), middle), turns: acrossTurns, elevation: dais },
+                [2.8, 0.9],
             );
+            addCouncilChair(context, {
+                position: frame.point(along(1.9), middle),
+                turns: frame.facingAlong(toEnd),
+                elevation: dais,
+            });
+        }
+        if (context.placement.claim(frame.rect(span(3.9, 5.3), [middle - 1.3, middle + 1.3]))) {
+            addCastTable(context, { position: frame.point(along(4.9), middle), turns: acrossTurns }, [1.8, 0.8]);
+            addCouncilChair(context, { position: frame.point(along(4.2), middle), turns: frame.facingAlong(toEnd) });
+        }
+        const table = frame.rect(span(5.9, 10.9), [middle - 3.5, middle + 3.5]);
+        if (context.placement.claim(table)) {
+            const centre = frame.point(along(8), middle);
+            addHorseshoeTable(context, { position: centre, turns: toChair }, 5.4);
+            // Outside the back and the two arms, as local places of the horseshoe facing its table.
+            const places: [Vec2, QuarterTurns][] = [
+                ...[-2, -1, 0, 1, 2].map((x): [Vec2, QuarterTurns] => [[x, -2.4], 0]),
+                ...[-0.5, 0.5, 1.5].flatMap((z): [Vec2, QuarterTurns][] => [
+                    [[-3.2, z], 1],
+                    [[3.2, z], 3],
+                ]),
+            ];
+            context.withFrame({ position: centre, turns: toChair }, () => {
+                for (const [position, turns] of places)
+                    if (random.chance(0.85))
+                        addCouncilChair(context, { position, turns, pose: { yaw: random.range(-0.4, 0.4) } });
+            });
+        }
+        // The upper step only where the lower one stands to climb by.
+        const tiers: [Vec2, number][] = [
+            [[11.5, 12.9], 0.3],
+            [[12.9, 14.3], 0.6],
+        ];
+        let gallery = 0;
+        for (const [distances, height] of tiers) {
+            if (!addTier(context, frame.rect(span(...distances), [3.4, size - 3.4]), height, 'boardConcrete')) break;
+
+            gallery++;
+            for (const side of [-1, 1])
+                addLectureRow(
+                    context,
+                    {
+                        position: frame.point(along((distances[0] + distances[1]) / 2 + 0.2), middle + side * 2.25),
+                        turns: toChair,
+                        elevation: height,
+                    },
+                    6,
+                );
+        }
+        for (const [from, to] of gallery
+            ? [
+                  [3.4, middle - 0.6],
+                  [middle + 0.6, size - 3.4],
+              ]
+            : [])
+            addRailing(context, frame.point(along(11.1), from), frame.point(along(11.1), to), 0, {
+                height: 1,
+                material: 'metalDark',
+                postSpacing: 1.5,
+            });
         dimLights(context, 5.4, daylit ? 0.6 : 0.2);
         if (random.chance(0.4)) addNoticeBoard(context, { position: [2, 2], turns: 0 });
     },
@@ -201,40 +269,38 @@ const exhibitionHall: Archetype = {
 };
 
 /**
- * A waffle hall: a slab of deep square coffers over the whole room carried on mushroom columns, a few coffers
- * glowing with daylight from a laylight above, the rest dark.
+ * A waffle hall: a two-way slab of square coffers 1.6 m across, ribs of bush-hammered concrete between
+ * them, carried on square columns 8 m apart whose heads flare into solid drop panels. Some coffers glow as
+ * luminous panels, the rest are dark. The ceiling is 4 to 5 m up where a stair does not climb through.
  */
 const waffleHall: Archetype = {
     zone: 'brutalist',
     label: 'Waffle hall',
     weight: 1.5,
     build: (context) => {
-        const { random, size, ceilingHeight } = context;
-        addCeilingBeams(context, { x0: 0, z0: 0, x1: size, z1: size }, ['x', 'z'], {
-            spacing: 4,
-            width: 0.4,
-            depth: 1.2,
-            material: 'hallRibbed',
-        });
-        for (const x of [4, 12])
-            for (const z of [4, 12]) {
-                addColumn(context, [x, z], { style: 'shaft', radius: 0.5, material: 'hallBush' });
-                context.mesh.box(
-                    'hallBush',
-                    [x - 1.1, ceilingHeight - 0.9, z - 1.1],
-                    [x + 1.1, ceilingHeight - 0.6, z + 1.1],
-                    ['top'],
-                );
+        const { random, size } = context;
+        const top = lowerCeiling(context, random.pick([4.4, 5.2]));
+        const columns = [4, 12];
+        for (const axis of ['x', 'z'] as const)
+            addRibs(context, top, { axis, offset: 0.8, pitch: 1.6, width: 0.18, depth: 0.55, material: 'hallRibbed' });
+        for (const x of columns)
+            for (const z of columns) {
+                addColumn(context, [x, z], { style: 'bare', radius: 0.4, material: 'hallBush' });
+                context.mesh.box('hallBush', [x - 1.2, top - 0.7, z - 1.2], [x + 1.2, top, z + 1.2], ['top']);
             }
-        const coffers = gridCenters(size, 4);
-        for (const x of coffers)
-            for (const z of coffers)
-                if (random.chance(0.28))
-                    addBacklitCeiling(context, { x0: x - 1.5, z0: z - 1.5, x1: x + 1.5, z1: z + 1.5 }, ceilingHeight, {
-                        glass: random.pick(['backlitLaylight', 'backlitMilk'] as const),
-                        frame: 'metalDark',
-                        strength: 0.9,
-                    });
+        const nearColumn = (at: number): boolean => columns.some((column) => Math.abs(at - column) < 1.8);
+        const coffers = Array.from({ length: Math.floor(size / 1.6) - 1 }, (_, index) => 1.6 * (index + 1)).flatMap(
+            (x) => Array.from({ length: Math.floor(size / 1.6) - 1 }, (_, index): Vec2 => [x, 1.6 * (index + 1)]),
+        );
+        const lit = random
+            .shuffle(coffers.filter(([x, z]) => !(nearColumn(x) && nearColumn(z))))
+            .slice(0, random.integer(3, 6));
+        for (const [x, z] of lit)
+            addBacklitCeiling(context, rectAround([x, z], 0.66), top, {
+                glass: random.pick(['backlitLaylight', 'backlitMilk'] as const),
+                frame: 'metalDark',
+                strength: 0.9,
+            });
         scatter(context, random.integer(1, 3), [1, 0.3], (placement) => addCastBench(context, placement, 2.4), 0.8);
         leftBehind(context, random.integer(1, 3));
     },

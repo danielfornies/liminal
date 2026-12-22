@@ -1,5 +1,5 @@
 import type { ChunkContext } from '../../construction/ChunkContext';
-import { openSpanOf, otherAxis } from '../../construction/edgeFrame';
+import { openSpanOf, otherAxis, wallFaceNormal, wallFacePoint } from '../../construction/edgeFrame';
 import { addDescendingShaft } from '../../construction/elements/descent';
 import { addGallery } from '../../construction/elements/galleries';
 import {
@@ -33,7 +33,7 @@ import {
     roomCentre,
 } from '../../construction/floorPlan';
 import { addCastBench, addCastBlock, addCastTable } from '../../construction/props/castProps';
-import { addConferenceTable, addDesk } from '../../construction/props/officeProps';
+import { addConferenceTable, addDesk, addReceptionCounter, addRoundTable } from '../../construction/props/officeProps';
 import {
     addCableDrum,
     addCrateStack,
@@ -53,9 +53,13 @@ import { placeSeat } from '../seating';
 import { stairLookFor, stairOf } from '../stairLooks';
 import { worldConfig } from '../worldConfig';
 import type { Archetype } from './archetype';
+import { brutalistCivicArchetypes } from './brutalistCivic';
 import { brutalistHallArchetypes } from './brutalistHalls';
+import { addRibs } from './brutalistKit';
+import { lowerCeiling } from './cityRecipes';
 import { buildStairHall, climbTo, planGalleryClimb, raisedCeiling, raisedOpeningWithin } from './levels';
 import {
+    addCeilingGlobe,
     alongRoomWall,
     backWallOf,
     freeInRoom,
@@ -72,7 +76,6 @@ import {
     claimAgainstRoomWall,
     claimFreeSpot,
     fixtureState,
-    gridCenters,
     nudged,
     preferredAxis,
     quarterTurns,
@@ -80,6 +83,7 @@ import {
     solidSides,
     turnedAround,
     turnsToSide,
+    turnsToward,
 } from './recipes';
 
 /** Deep beams across the room with a strip of sky between each pair, light raking down between them. */
@@ -213,6 +217,68 @@ const planter = (context: ChunkContext, center: Vec2): void => {
     });
 };
 
+/** The side opposite each side of the hall. */
+const opposite = { n: 's', s: 'n', w: 'e', e: 'w' } as const;
+
+/** The raised floor `depth` out from the wall at `side`, across the middle of it. */
+const terraceRect = (side: Side, depth: number, size: number): Rect => {
+    const span: Vec2 = [2.6, size - 2.6];
+    return {
+        n: { x0: span[0], z0: 0.12, x1: span[1], z1: depth },
+        s: { x0: span[0], z0: size - depth, x1: span[1], z1: size - 0.12 },
+        w: { x0: 0.12, z0: span[0], x1: depth, z1: span[1] },
+        e: { x0: size - depth, z0: span[0], x1: size - 0.12, z1: span[1] },
+    }[side];
+};
+
+/** A terrace against the wall at `side` under a broad flight of steps, as a theatre's foyers step down to its entrance. */
+const addTerrace = (context: ChunkContext, side: Side, height: number, depth: number): Rect => {
+    const rect = terraceRect(side, depth, context.size);
+    addPlatform(context, rect, {
+        height,
+        material: 'polishedConcrete',
+        sideMaterial: 'boardConcrete',
+        stairs: [{ side: opposite[side], width: context.random.range(4.2, 6) }],
+        railing: { material: 'metalDark', postSpacing: 2 },
+    });
+    return rect;
+};
+
+/**
+ * What stands on a foyer terrace at `side`: a bar of cast and timber against the wall under a sign, if
+ * `bar`, and small café tables in a row before it, each with a chair or two, as many as the terrace seats.
+ */
+const furnishTerrace = (context: ChunkContext, side: Side, rect: Rect, height: number, bar: boolean): void => {
+    const { random } = context;
+    const [normalX, , normalZ] = wallFaceNormal(side);
+    const turns = turnsToward([normalX, normalZ]);
+    const reach: Vec2 = side === 'n' || side === 's' ? [rect.x0, rect.x1] : [rect.z0, rect.z1];
+    const counterAt = random.range(reach[0] + 2.4, reach[1] - 2.4);
+    if (bar) {
+        const [x, , z] = wallFacePoint(side, counterAt, 0, 0.6);
+        addReceptionCounter(context, { position: [x, z], turns, elevation: height }, 3.4);
+        addWallPanel(
+            context,
+            side,
+            [counterAt - 1.6, counterAt + 1.6],
+            [height + 1.9, height + 2.6],
+            'metalPaint',
+            'darkPaint',
+        );
+    }
+    for (let along = reach[0] + 1.2; along < reach[1] - 1; along += 2.2) {
+        if ((bar && Math.abs(along - counterAt) < 2.4) || !random.chance(0.65)) continue;
+
+        const [x, , z] = wallFacePoint(side, along, 0, 2.3);
+        addRoundTable(context, { position: [x, z], turns: 0, elevation: height }, 0.45, random.integer(1, 3));
+    }
+};
+
+/**
+ * A foyer in the split levels of a theatre: a terrace of two storeys' height against one wall, a bar on it
+ * under its sign, a lower terrace against the wall opposite where that is solid, each under a broad flight of
+ * steps wide as a stair of the building; café tables on both. Beams and slots of sky cross the hall.
+ */
 const terraceAtrium: Archetype = {
     zone: 'brutalist',
     label: 'Terrace atrium',
@@ -222,33 +288,23 @@ const terraceAtrium: Archetype = {
         const { size, random } = context;
         const walls = solidSides(context);
         const side = walls.length ? random.pick(walls) : null;
-        const height = 2.04;
         if (side) {
-            const depth = random.range(3.6, 4.6);
-            const span: Vec2 = [2.6, size - 2.6];
-            const terrace = {
-                n: { x0: span[0], z0: 0.12, x1: span[1], z1: depth },
-                s: { x0: span[0], z0: size - depth, x1: span[1], z1: size - 0.12 },
-                w: { x0: 0.12, z0: span[0], x1: depth, z1: span[1] },
-                e: { x0: size - depth, z0: span[0], x1: size - 0.12, z1: span[1] },
-            }[side] satisfies Rect;
-            const stairsSide = { n: 's', s: 'n', w: 'e', e: 'w' } as const;
-            addPlatform(context, terrace, {
-                height,
-                material: 'polishedConcrete',
-                sideMaterial: 'boardConcrete',
-                stairs: [{ side: stairsSide[side], width: 1.8, along: random.pick([5, size - 5]) }],
-                railing: { material: 'metalDark', postSpacing: 2 },
-            });
+            const height = random.pick([1.7, 2.04]);
+            furnishTerrace(context, side, addTerrace(context, side, height, 3.6), height, true);
+            if (walls.includes(opposite[side]))
+                furnishTerrace(context, opposite[side], addTerrace(context, opposite[side], 1.02, 3.2), 1.02, false);
         } else {
             const middle = size / 2;
             const frame = axisFrame(preferredAxis(context));
-            const terrace = frame.rect([middle - 2.4, middle + 2.4], [middle - 1.6, middle + 1.6]);
+            const terrace = frame.rect([middle - 2.4, middle + 2.4], [middle - 2.4, middle + 2.4]);
             addPlatform(context, terrace, {
-                height,
+                height: 2.04,
                 material: 'polishedConcrete',
                 sideMaterial: 'boardConcrete',
-                stairs: [{ side: frame.startSide }, { side: frame.endSide }],
+                stairs: [
+                    { side: frame.startSide, width: 4 },
+                    { side: frame.endSide, width: 4 },
+                ],
                 railing: { material: 'metalDark', postSpacing: 2 },
             });
         }
@@ -330,31 +386,46 @@ const sunkenForum: Archetype = {
     },
 };
 
+/**
+ * An undercroft beneath a podium: square columns of bush-hammered concrete on an 8 m grid, a deep beam down
+ * each column line one way and slim ribs every two metres the other way, globes lit between them.
+ * The soffit hangs 4 to 5 m up where a stair does not climb through.
+ */
 const pillarHall: Archetype = {
     zone: 'brutalist',
     label: 'Pillar hall',
     weight: 1.5,
     build: (context) => {
-        const { size, random } = context;
-        const spacing = size / 3;
-        for (const x of gridCenters(size, spacing)) {
-            for (const z of gridCenters(size, spacing)) {
-                addColumn(context, [x, z], { style: 'bare', radius: 0.62, material: 'boardConcrete' });
-            }
-        }
+        const { random } = context;
+        const top = lowerCeiling(context, random.pick([4.2, 4.4, 4.8]));
+        const columns = [4, 12];
+        for (const x of columns)
+            for (const z of columns) addColumn(context, [x, z], { style: 'bare', radius: 0.42, material: 'hallBush' });
         const beamAxis = random.chance(0.5) ? 'x' : 'z';
-        addCeilingBeams(context, { x0: 0, z0: 0, x1: size, z1: size }, [beamAxis], {
-            spacing,
-            width: 1.3,
-            depth: 1.6,
+        addRibs(context, top, {
+            axis: beamAxis,
+            offset: 4,
+            pitch: 8,
+            width: 0.7,
+            depth: 1.1,
             material: 'boardConcrete',
         });
-        const frame = axisFrame(otherAxis(beamAxis));
-        for (const along of [spacing, spacing * 2]) {
-            if (random.chance(0.75))
-                addSkylight(context, frame.rect([along - 0.5, along + 0.5], [0.8, size - 0.8]), { mullionSpacing: 4 });
-        }
-        monument(context, 0.35);
+        addRibs(context, top, {
+            axis: otherAxis(beamAxis),
+            offset: 1,
+            pitch: 2,
+            width: 0.25,
+            depth: 0.6,
+            material: 'hallRibbed',
+        });
+        for (const x of [6, 10])
+            for (const z of [6, 10])
+                addCeilingGlobe(
+                    context,
+                    [x, z],
+                    top,
+                    fixtureState(random, { flickering: 0.15, dead: 0.25 }, context.blackoutAt([x, z])),
+                );
         leftBehind(context, random.integer(2, 4));
     },
 };
@@ -960,4 +1031,5 @@ export const brutalistArchetypes = {
     galleryAtrium,
     concourse,
     ...brutalistHallArchetypes,
+    ...brutalistCivicArchetypes,
 } satisfies Record<string, Archetype>;
